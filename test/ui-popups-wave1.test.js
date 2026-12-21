@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPathPop } from '../src/path-pop.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -61,7 +62,7 @@ function makeEl(tag = 'div', id = '', cls = '') {
 }
 
 test('n-1219-121612: wayChosen centres on the chosen trajectory and starts Play when off', () => {
-  const js = read('page.js');
+  const js = pageSrc();
   const at = js.indexOf('function wayChosen() {');
   assert.ok(at > 0, 'wayChosen exists in page.js');
   const body = js.slice(at, js.indexOf('\n}', at));
@@ -71,7 +72,7 @@ test('n-1219-121612: wayChosen centres on the chosen trajectory and starts Play 
 });
 
 test('n-1220-112505: closePopups covers every floating popup/menu and every opener routes through it', () => {
-  const js = read('page.js');
+  const js = pageSrc();
   const at = js.indexOf('function closePopups(');
   assert.ok(at > 0, 'closePopups exists in page.js');
   const body = js.slice(at, js.indexOf('\n}', at));
@@ -147,7 +148,7 @@ test('n-1220-114027: tabs are labelled 2D view and 3D view without mentioning Po
 });
 
 test('n-1219-153741: print switches (including Quotient) and skip-log never mutate topline state', () => {
-  const pageJs = read('page.js');
+  const pageJs = pageSrc();
   const setPrint = pageJs.slice(pageJs.indexOf('function setPrint('), pageJs.indexOf('\n}\n', pageJs.indexOf('function setPrint(')));
   assert.doesNotMatch(setPrint, /setTopline|no-topline|TOPLINE_KEY|toplineOff/);
   const inputJs = read('page-ui-input.js');

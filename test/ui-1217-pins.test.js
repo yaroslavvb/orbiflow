@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const keyOf = (html, id) => { const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, id + ' is in the page'); return html.slice(i, html.indexOf('</button>', i)); };
@@ -30,7 +31,7 @@ test("n-1217-114850: Reload's two keys draw a target, the one the cut cards' cen
 });
 
 test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a feature out where no cut is left', () => {
-  const js = read('page.js');
+  const js = pageSrc();
   const cut = js.slice(js.indexOf('function cutNow() {'), js.indexOf('function joinNow(id) {'));
   assert.match(cut, /page\.choice\.sel = \[\]; page\.choice\.pv = null; page\.choice\.openCut = r\.id;/, 'what was chosen is let go as the cut is made');
   // (a guard that let a tap choose nothing where no cut is left was written on Thu 17 Dec 2026 and taken out the same
@@ -41,14 +42,14 @@ test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a
 });
 
 test("Reload's centre-on finds its place in the scene of the home view, not of the view before the move", () => {
-  const js = read('page.js');
+  const js = pageSrc();
   const f = js.slice(js.indexOf('function centreOn(pt) {'), js.indexOf('function centreOnWay() {'));
   const home = f.indexOf('centre(keepGo);'), stale = f.indexOf('scStale = true;'), scene = f.indexOf('ensureScene()');
   assert.ok(home > 0 && stale > home && scene > stale, 'centre(), then the scene told stale, then the scene asked for');
 });
 
 test('n-1217-135114: every way home is one act (wayHome), and Play goes on through it', () => {
-  const js = read('page.js'), ui = read('page-ui-input.js');
+  const js = pageSrc(), ui = read('page-ui-input.js');
   const at = js.indexOf('function wayHome() {');
   assert.ok(at > 0, 'the way home is one function');
   const f = js.slice(at, js.indexOf('\n}\n', at));

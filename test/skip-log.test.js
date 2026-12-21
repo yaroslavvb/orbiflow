@@ -26,6 +26,7 @@ import { computePlayDirDeg, createPlayController } from '../src/play-controller.
 import { makeModel, parseSignature } from '../src/model.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
 import { withPage } from './support/page-of.js';
+import { pageSrc } from './support/page-src.js';
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -1685,13 +1686,13 @@ test('skip-log: preserves ghostMax/ghostFrames across view-switch flush (#5652) 
   assert.equal(sent[0].ghostGrade, 'severe');
 
   // Verify page.js calls skipLog.onViewChange before fidelity.resetMetrics in setChart, load, and setPrint
-  const pageSrc = fs.readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const src = pageSrc();
   for (const [fnName, reason] of [['setChart', 'chart'], ['load', 'orbifold'], ['setPrint', 'print']]) {
-    const fnStart = pageSrc.indexOf(`function ${fnName}(`);
+    const fnStart = src.indexOf(`function ${fnName}(`);
     assert.ok(fnStart >= 0, `page.js must define ${fnName}`);
-    const fnEnd = pageSrc.indexOf('\n  markViewSwitch();', fnStart);
+    const fnEnd = src.indexOf('\n  markViewSwitch();', fnStart);
     assert.ok(fnEnd > fnStart, `${fnName} must call markViewSwitch()`);
-    const nextBlock = pageSrc.slice(fnStart, fnEnd + 32);
+    const nextBlock = src.slice(fnStart, fnEnd + 32);
     const viewIdx = nextBlock.indexOf(`skipLog.onViewChange('${reason}')`);
     const resetIdx = nextBlock.indexOf('fidelity.resetMetrics()');
     assert.ok(viewIdx > 0, `${fnName} must call skipLog.onViewChange('${reason}')`);

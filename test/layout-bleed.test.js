@@ -10,10 +10,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 // (without its comments, which name the class too)
-const CSS = read('page.css').replace(/\/\*[\s\S]*?\*\//g, ''), JS = read('page.js'), HTML = read('page.template.html');
+const CSS = read('page.css').replace(/\/\*[\s\S]*?\*\//g, ''), JS = pageSrc(), HTML = read('page.template.html');
 const QUERY = '@media (min-width: 900px) and (min-aspect-ratio: 6/5) and (min-height: 561px) {';
 const block = () => { const a = CSS.indexOf(QUERY); return CSS.slice(a, CSS.indexOf('\n}\n', a)); };
 

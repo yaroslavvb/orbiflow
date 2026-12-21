@@ -11,6 +11,7 @@ import { CHART_NEXT, SPHERE_CHART_NEXT, nextChart, nextSphereChart } from '../sr
 import { CHARTS, CHARTS_OFFERED, CHART_NAMES, chartsListed, chartGeom, project } from '../src/chart.js';
 import { SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, SPHERE_CHART_NAMES, sphereChartGeom, projectSphere, s2ToPeirce, peirceToS2, peirceConformalScale, PEIRCE_K } from '../src/sphere-chart.js';
 import { euclidChartsFor, euclidChartName, euclidChartNext, euclidChartGeom, projectEuclid, RING_KAPPA } from '../src/euclid-chart.js';
+import { pageSrc } from './support/page-src.js';
 
 const { viewFamily, viewRows, viewsHead } = NOTE;
 /** Each family's views, in the order the page steps through them, and their names, from the charts' own lists. */
@@ -53,7 +54,7 @@ test('the selector has the views\' names and no description, on any kind of surf
   assert.deepEqual([...note.matchAll(/ (?:aria-label|title|aria-describedby)="([^"]+)"/g)].map((m) => m[1]), ['The view in front']);
   const store = /<span class="chart-cycle chart-store"[^>]*>/.exec(tpl)[0];
   assert.ok(!/aria-label|title=/.test(store), 'the store of the drawings is out of sight, and says nothing');
-  for (const rel of ['page-views.js', 'page.js', 'page.css', 'page.template.html']) assert.ok(!/views-says|views-now-says|\b(?:VIEW|CHART)_SAYS\b/.test(read(rel)), rel);
+  for (const [rel, text] of [['page.js', pageSrc()], ...['page-views.js', 'page.css', 'page.template.html'].map((f) => [f, read(f)])]) assert.ok(!/views-says|views-now-says|\b(?:VIEW|CHART)_SAYS\b/.test(text), rel);
 });
 
 // (found on Sat 12 Dec 2026: "3D Globe" and "Peirce Quincuncial" stood in one list's place and "Flat plane" in another's)

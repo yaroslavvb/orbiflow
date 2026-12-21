@@ -9,6 +9,7 @@ import { CATALOG_TABS, SIGNS, quickTrays, trayLayout, TRAY_PLAIN as TRAY } from 
 import { FAMOUS } from '../src/famous-data.js';
 import { fullAddress as buildFullAddress } from '../src/page-address.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -74,7 +75,7 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
   const inputJs = read('page-ui-input.js');
   assert.match(inputJs, /\$\('path-pop'\)\.addEventListener\('contextmenu'/);
   assert.match(inputJs, /centreOnWayId\(b\.dataset\.way\)/);
-  const pageJs = read('page.js');
+  const pageJs = pageSrc();
   assert.match(pageJs, /onCentreGen: \(base, setIdx, genIdx\) => centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnWayId\(wayId\)/);

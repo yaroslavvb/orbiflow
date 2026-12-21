@@ -32,6 +32,8 @@ import { attachFastStepUpPacer } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { takesTc, usesScrollLayout } from '../src/motifs.js';
 import { planCanvas, settle } from '../src/plan-pattern.js';
+import { pageSrc } from './support/page-src.js';
+import { PRINTS } from '../src/print-kinds.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -368,12 +370,12 @@ test('with no assignment every copy is the one kind: one colour, one time', () =
 });
 
 test('the page is wired for the print: its entry in the list, its canvas under the marks, the assignment it takes', () => {
-  const html = read('src/page.template.html'), page = read('src/page.js'), css = read('src/page.css'), ui = read('src/page-ui-input.js'), api = read('src/page-api.js');
+  const html = read('src/page.template.html'), page = pageSrc(), css = read('src/page.css'), ui = read('src/page-ui-input.js'), api = read('src/page-api.js');
   assert.match(html, /data-print="clocks"[^>]*>.*<span class="print-name">Clocks<\/span>/, 'an entry in the list of prints');
   assert.ok(html.includes('data-print="scrolls"') && html.indexOf('data-print="clocks"') > html.indexOf('data-print="scrolls"') && html.indexOf('data-print="clocks"') < html.indexOf('data-print="weave"') && html.indexOf('data-print="draw"') < html.indexOf('id="print-visc"'), 'grouped on the Scrolls line');
   assert.match(html, /<canvas id="clocks" class="clocks" aria-hidden="true" hidden><\/canvas>/);
   assert.match(css, /\.clocks \{ z-index: 1; pointer-events: none; \}/, 'under the marks (which are at 2), and it takes no touch');
-  assert.ok(page.includes("'jets', 'waves', 'clocks', 'draw'];"), 'a print of the page');
+  assert.ok(PRINTS.includes('clocks'), 'a print of the page');
   assert.ok(takesTc('clocks') && page.includes('tcSetLiveTest(() => takesTc(print.kind));'), 'an assignment is live for it');
   assert.ok(page.includes('if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };'), 'where the Jets\' fluid holds this assignment, the Clocks count the copies by it');
   // (whose canvas holds the picture is the plan's to say: src/plan-pattern.js, planCanvas. The fluid is not even asked

@@ -9,14 +9,15 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 import { contextOf, pick } from '../tools/lib/devices.mjs';
+import { pageSrc } from './support/page-src.js';
+import { HOME_PRINT } from '../src/print-kinds.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGE_JS = path.join(REPO, 'src', 'page.js');
 const DEFAULT_ADDRESS = 'k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1';
 
-test('src/page.js keeps HOME_PRINT as jets and sets HOME_HASH without print= so printExplicit stays false', () => {
-  const src = fs.readFileSync(PAGE_JS, 'utf8');
-  assert.match(src, /const HOME_PRINT = 'jets';/);
+test('the page opens in the Jets, and src/page.js sets HOME_HASH without print= so printExplicit stays false', () => {
+  const src = pageSrc();
+  assert.equal(HOME_PRINT, 'jets');
   assert.match(src, /const HOME_HASH = 'k=\*642&p=k0-k1-k2&c=&tc=c2\.0\.0\.1_t2\.0\.0\.1';/);
   const m = src.match(/const HOME_HASH = '([^']*)';/);
   assert.ok(m && !/(^|&)print=/.test(m[1]), 'HOME_HASH omits print= so default boot leaves printExplicit false');

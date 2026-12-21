@@ -7,8 +7,8 @@
 // that name back, which is what the second test is for. And the page reports by itself from both of its hosts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from '../src/skip-log.js';
+import { pageSrc } from './support/page-src.js';
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -69,7 +69,7 @@ test('an episode sent from either host says that it is Orbiflow\'s', () => {
 });
 
 test('the page starts its telemetry as Orbiflow, and not as the page it came from', () => {
-  const src = fs.readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const src = pageSrc();
   const m = /pageFidelity\.initTelemetry\(\{\s*app:\s*'([^']+)'/.exec(src);
   assert.ok(m, 'page.js calls pageFidelity.initTelemetry({ app: ... })');
   assert.equal(m[1], 'orbiflow');

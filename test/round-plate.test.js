@@ -5,7 +5,6 @@
 // (describe.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { spherePolygon, layRound, roundPoint, homeAxes, HOME_EYE, LUNE_DIP, DOME_TIP, DOME_SINK } from '../src/round-plate.js';
 import { piecesSphere, SPHERE_FAMILIES } from '../src/sphere.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
@@ -13,6 +12,7 @@ import { build, pose } from '../src/figure.js';
 import { EYE0 } from '../src/gl3.js';
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { nameOf } from '../src/describe.js';
+import { pageSrc } from './support/page-src.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -321,6 +321,6 @@ test('the words: a mirror polygon of the sphere is said to be the part of the sp
 test('the eye at home is told in one place', () => {
   assert.deepEqual(EYE0, { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 }, 'the stage takes its home view from round-plate.js');
   // (the page's own copy, for the address: the same two numbers. page.js is the page itself, which no test can import)
-  const page = fs.readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const page = pageSrc();
   assert.ok(page.includes(`const EYE0 = { az: ${HOME_EYE.az}, el: ${HOME_EYE.el}, zoom: 1, roll: 0 };`), 'and the page’s copy agrees');
 });

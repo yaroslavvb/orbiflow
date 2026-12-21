@@ -23,6 +23,7 @@ import { createPageAsk } from '../src/page-ask.js';
 import { noPrintOn } from '../src/print-kinds.js';
 import { build } from '../src/figure.js';
 import { FAMOUS } from '../src/famous-data.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0';
@@ -303,7 +304,7 @@ test('the cut is in the address under the Pants alone, by its name, and read bac
 });
 
 test('the page: the Pants in the list beside Quotient, their slider like the Jets\', and the layer drawn in tiles of both kinds', () => {
-  const html = read('src/page.template.html'), page = read('src/page.js'), ui = read('src/page-ui-input.js'), css = read('src/page.css');
+  const html = read('src/page.template.html'), page = pageSrc(), ui = read('src/page-ui-input.js'), css = read('src/page.css');
   const opts = [...html.matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((x) => x[1]);
   assert.equal(opts[opts.indexOf('quotient') + 1], 'pants', 'the Pants stand after Quotient');
   assert.match(html, /data-print="pants"[^>]*>(?:(?!<\/button>)[\s\S])*class="print-name">Pants</, 'by one word');

@@ -23,6 +23,7 @@ import { createWavesGL } from '../src/waves-gl.js';
 import { overWallXYGLSL } from '../src/fluid-shaders-common.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { createProxyMockGl } from './_gl-mock.js';
+import { pageSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -627,7 +628,7 @@ function builtShaders() {
 }
 
 test('saved links still open Ripples, the fluid\'s loop runs it as a programme with a renderer of its own, and an address names it', () => {
-  const js = read('src/page.js') + '\n' + read('src/page-ui-input.js'), html = read('src/page.template.html'), css = read('src/page.css'), gl = read('src/waves-gl.js');
+  const js = pageSrc() + '\n' + read('src/page-ui-input.js'), html = read('src/page.template.html'), css = read('src/page.css'), gl = read('src/waves-gl.js');
   assert.ok(PRINTS.includes('waves'), 'a print of the page');
   assert.doesNotMatch(html, /data-print="waves"/, 'Ripples is available only through an explicit selection');
   assert.ok(enginePrint('waves') === 'jets' && jetsLike('waves') && isFlow('waves'), 'it has the Jets\' place on the page');

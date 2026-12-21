@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { RADIAL_PAINTER, radialViewDraws } from '../src/plan-views.js';
 import { PRINTS } from '../src/print-kinds.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 
@@ -74,7 +75,7 @@ test('each painter the table names has the radial projection: the fluid\'s displ
 });
 
 test('the page asks the plan at each place a radial view meets a print, and keeps no list of its own', () => {
-  const page = read('page.js');
+  const page = pageSrc();
   assert.match(page, /^import \{ radialViewDraws \} from '\.\/plan-views\.js';$/m);
   const asks = page.match(/!radialViewDraws\(print\.kind\)/g) || [];
   assert.equal(asks.length, 4, 'setChart, the load, setPrint and the card\'s gray options');

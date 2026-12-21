@@ -13,6 +13,7 @@ import { sphereChartGeom } from '../src/sphere-chart.js';
 import { sceneSphere } from '../src/sphere.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { softEnd } from '../src/exposure.js';
+import { pageSrc } from './support/page-src.js';
 
 function graphics() {
   const canvas = Object.assign(new EventTarget(), { setAttribute() {}, remove() {}, getContext: () => gl });
@@ -438,7 +439,7 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.equal(fs.split('n += weight;').length - 1, 4);
   assert.ok(!/acc \+= light\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
   // the page tells its meter the exposure's length and the moments in one step of it
-  const page = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const page = pageSrc();
   assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: clocksView.shutterPasses(), blurSteps: steps'));
   // (Draw, whose shutter is of the same make, goes round the pane in a block of its own and tells the meter the same of its own passes)
   assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: drawView.shutterPasses(), blurSteps: steps'));

@@ -26,6 +26,7 @@ import { setFlags, resetFlags } from '../src/flags.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure.js';
+import { pageSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -162,7 +163,7 @@ test('the ground of a window has the dim floor the base picture has', () => {
 });
 
 test('the page has no Multiscale box: the Jets are at one scale, and the fluid can still be told otherwise through the API', () => {
-  const html = read('src/page.template.html'), css = read('src/page.css'), js = ['src/page.js', 'src/page-ui-input.js', 'src/page-api.js'].map(read).join('\n');
+  const html = read('src/page.template.html'), css = read('src/page.css'), js = pageSrc() + '\n' + ['src/page-ui-input.js', 'src/page-api.js'].map(read).join('\n');
   assert.equal(MULTISCALE_DEFAULT, false, 'the page opens at one scale');
   assert.doesNotMatch(html, /print-multi|multi-check|Multiscale/, 'no box in the list of prints');
   assert.doesNotMatch(css, /\.print-multi/, 'and no styles for one');

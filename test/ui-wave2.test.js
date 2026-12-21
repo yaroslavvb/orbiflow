@@ -14,6 +14,7 @@ import { parseSignature } from '../src/signature.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { patchOf } from '../src/zipword.js';
 import { stepCountOf } from '../src/zipview.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -45,7 +46,7 @@ test('n-1220-112435: log radial disc replaces Klein disc in offered charts and K
 });
 
 test('n-1220-114121: print menu keeps Jets, Quotient, Scrolls, Clocks, Weave and hides the rest behind long press', () => {
-  const tpl = read('page.template.html'), css = read('page.css'), js = read('page.js');
+  const tpl = read('page.template.html'), css = read('page.css'), js = pageSrc();
   for (const id of ['chain', 'pebbles', 'pants', 'draw']) {
     assert.match(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} marked data-more="1"`);
   }

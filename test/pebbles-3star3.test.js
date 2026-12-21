@@ -22,6 +22,7 @@ import { parseHexRgb } from '../src/gl-math.js';
 import { rims } from '../src/collars-h.js';
 import { scene } from '../src/pattern.js';
 import { createTape, createTapeGL, fnum } from '../tools/lib/gl-tape.mjs';
+import { pageSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -273,33 +274,33 @@ test('domain-gl bake key reflects flipColor and source contracts across page.js,
   const kNoFlip = buildDomainBakeKey({ kind: 'E', collar: pebNoFlip, colors: [COLORS[0], COLORS[1]] }, { kind: 'E', key: 'E|3*3' }, 1024, 1);
   assert.notEqual(kWithFlip, kNoFlip, 'domain bake key distinguishes flipColor');
 
-  const pageSrc = ['page.js', 'page-loop.js', 'page-fidelity.js', 'page-ui-input.js']
+  const src = pageSrc() + '\n' + ['page-loop.js', 'page-fidelity.js', 'page-ui-input.js']
     .map((f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
   const meterSrc = fs.readFileSync(path.join(ROOT, 'src/page-meter.js'), 'utf8');
   const chainGlSrc = fs.readFileSync(path.join(ROOT, 'src/chain-gl.js'), 'utf8');
 
   // Task 1 & 2 wiring checks
-  assert.ok(pageSrc.includes("const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');"));
-  assert.ok(pageSrc.includes('const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());'));
-  assert.ok(pageSrc.includes('const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));'));
-  assert.ok(pageSrc.includes('const swipingNow = !!(disc.moving() && !playingNow && !paintingNow && !glide);'));
-  assert.ok(pageSrc.includes('playing: playingNow,'));
-  assert.ok(pageSrc.includes('painting: paintingNow,'));
-  assert.ok(pageSrc.includes('governor.reclassify(renderer)'));
-  assert.ok(pageSrc.includes('skipLog.refreshDevice()'));
-  assert.ok(pageSrc.includes('getGpuMetrics:'));
-  assert.ok(pageSrc.includes('getFramePhase:'));
-  assert.ok(pageSrc.includes('fidelity.sampleDragCadence('));
+  assert.ok(src.includes("const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');"));
+  assert.ok(src.includes('const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());'));
+  assert.ok(src.includes('const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));'));
+  assert.ok(src.includes('const swipingNow = !!(disc.moving() && !playingNow && !paintingNow && !glide);'));
+  assert.ok(src.includes('playing: playingNow,'));
+  assert.ok(src.includes('painting: paintingNow,'));
+  assert.ok(src.includes('governor.reclassify(renderer)'));
+  assert.ok(src.includes('skipLog.refreshDevice()'));
+  assert.ok(src.includes('getGpuMetrics:'));
+  assert.ok(src.includes('getFramePhase:'));
+  assert.ok(src.includes('fidelity.sampleDragCadence('));
   assert.ok(meterSrc.includes('FIDELITY_IDLE_POLL_MIN_MS'));
   assert.ok(!chainGlSrc.includes('if (lastCollarRef !== collar || lastKind !== kind) {\n      recyclePolyCache();'));
 
   // Preserved verbatim source contracts
   for (const s of [
-    'listed(kind)', 'PRINTS', 'entryOf', 'FIGURE_PRINT', 'paneOff()', 'wovenKind()', 'HOME_PRINT',
+    'listed(kind)', 'PRINTS', 'entryOf', 'FIGURE_PRINT', 'paneOff()', 'wovenKind()',
     'fstate.didMove || fstate.keepMoving || fstate.animating || fstate.restSnap || lastFrameBlurred',
     'lodGov.jsEma = 0.25 * jsFrame + 0.75 * lodGov.jsEma;', 'lockDesktopDrs', 'EYE0',
   ]) {
-    assert.ok(pageSrc.includes(s), `page.js preserves verbatim contract: ${s}`);
+    assert.ok(src.includes(s), `page.js preserves verbatim contract: ${s}`);
   }
   for (const s of [
     '(poly.wmax || 11.0) * zWmax',

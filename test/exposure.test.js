@@ -3,8 +3,8 @@
 // "maybe I just need the trailing motion [blur] and not the leading".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { SOFT_FROM_PX, SOFT_FULL_PX, SOFT_SPAN_PX, softSizes, softEnd, exposureSteps, parseSoftSizes, setSoftSizes } from '../src/exposure.js';
+import { pageSrc } from './support/page-src.js';
 
 test('up to the first step size the exposure is the plain box of one step', () => {
   for (const px of [0, 0.5, 3, 12, SOFT_FROM_PX]) {
@@ -150,7 +150,7 @@ test('the address moves the two sizes for a look at the other choices, and nothi
   assert.deepEqual(setSoftSizes({ from: 30, full: 10 }), { from: SOFT_FROM_PX, full: SOFT_FULL_PX });
   assert.deepEqual(setSoftSizes({ from: NaN, full: 10 }), { from: SOFT_FROM_PX, full: SOFT_FULL_PX });
   // the page reads it once, at its start
-  const page = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const page = pageSrc();
   assert.equal(page.split('setSoftSizes(').length - 1, 1);
   assert.ok(page.includes('setSoftSizes(parseSoftSizes(INITIAL_SEARCH, INITIAL_HASH));'));
 });

@@ -14,12 +14,12 @@ import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 import { contextOf, pick } from '../tools/lib/devices.mjs';
 import { createPageState } from '../src/page-state.js';
 import { HOME_PRINT, FN_PRINT, canUseFnPrint } from '../src/print-kinds.js';
+import { pageSrc } from './support/page-src.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGE_JS = path.join(REPO, 'src', 'page.js');
 
 test('the page opens in the Jets, a cut in the Pebbles, and printExplicit stays out of factory bags', () => {
-  const src = fs.readFileSync(PAGE_JS, 'utf8');
+  const src = pageSrc();
   assert.equal(HOME_PRINT, 'jets');
   assert.equal(FN_PRINT, 'pebbles');
   assert.equal(createPageState().choice.printExplicit, false);

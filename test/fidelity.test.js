@@ -29,6 +29,7 @@ import { createFidelityGL } from '../src/fidelity-gl.js';
 import { computeMeshSanity } from '../src/gl3.js';
 import { checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { withPage } from './support/page-of.js';
+import { pageSrc } from './support/page-src.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('regional pitch keeps independent episode peaks and skips unsampled regions', () => {
@@ -3304,16 +3305,16 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
     assert.equal(redrawCount, 1, 'triggerImmediateProbe on Surface must request Surface redraw instead of reading cleared canvas');
 
     const fs = await import('node:fs');
-    const pageSrc = ['../src/page.js', '../src/page-loop.js', '../src/page-fidelity.js']
+    const src = pageSrc() + '\n' + ['../src/page-loop.js', '../src/page-fidelity.js']
       .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
     // (Until Sun 13 Dec 2026 a line here read draw2's text for the order of two of its lines: `cones`, what is chosen,
     // before `needMarkUnitsNow`, which is decided from their count. The second is the plan's now (src/plan-pattern.js,
     // planScene), and what the order stood for is tested as what draw2 does: test/plan-pattern.test.js runs the real
     // draw2 with features chosen and the marks off, and holds that the painter is handed the mark units they need.)
-    assert.ok(pageSrc.includes('fstate.drewSurface3'), 'page.js tracks freshly drawn #c3 surface frames');
-    assert.ok(pageSrc.includes('bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0'), 'page.js passes effectiveTaps to sampleGhosting');
-    assert.ok(pageSrc.includes('tiler.epochSync'), 'page.js keeps tiler epoch synced across skipped domain-gl scenes');
-    assert.ok(pageSrc.includes("document.addEventListener('visibilitychange'"), 'page.js forces surface redraw on visibilitychange');
+    assert.ok(src.includes('fstate.drewSurface3'), 'page.js tracks freshly drawn #c3 surface frames');
+    assert.ok(src.includes('bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0'), 'page.js passes effectiveTaps to sampleGhosting');
+    assert.ok(src.includes('tiler.epochSync'), 'page.js keeps tiler epoch synced across skipped domain-gl scenes');
+    assert.ok(src.includes("document.addEventListener('visibilitychange'"), 'page.js forces surface redraw on visibilitychange');
   }
 
   // 6. Tiler epoch + stepDist sync prevents "the view was set anew" / "the view jumped" fullRebuild after multi-epoch drag on domain-gl

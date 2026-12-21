@@ -17,6 +17,7 @@ import { FAMOUS } from '../src/famous-data.js';
 import { parseSignature, classifySignature } from '../src/signature.js';
 import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
 import { apply, inv, det, mul, mcross, unitLn, reflect, dist } from '../src/hyp.js';
+import { pageSrc } from './support/page-src.js';
 
 // ---- the painters, in small: where each entry is laid, and what colour is over a point
 
@@ -440,7 +441,7 @@ test('one painter draws the layer at rest and in motion, on the flat surfaces as
 test('the list names the layer\'s line for the surface: "Fan" where it is the fan, "Quotient" elsewhere, and the address keeps its one word', async () => {
   const { createPrintMenuUI } = await import('../src/page-ui-input.js');
   assert.equal(typeof createPrintMenuUI, 'function');
-  const ui = read('src/page-ui-input.js'), page = read('src/page.js');
+  const ui = read('src/page-ui-input.js'), page = pageSrc();
   assert.match(ui, /quotientName = \(\) => 'Quotient'/, 'the list takes the name from the page, and says Quotient where it is given none');
   assert.match(ui, /if \(kind === 'quotient'\) \{ const nm = b\.querySelector\('\.print-name'\), want = \(m && quotientName\(m\)\) \|\| 'Quotient'; if \(nm && nm\.textContent !== want\) nm\.textContent = want; \}/, 'at every surface the line is named anew');
   assert.match(page, /quotientName: \(model\) => subtilingName\(model\) \|\| 'Quotient'/, 'the page hands the list subtilingName');

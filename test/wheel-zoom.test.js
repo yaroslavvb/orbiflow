@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { attachPatternGestures } from '../src/pattern-gestures.js';
 import { WHEEL } from '../src/wheel-kind.js';
 import { makeModel, pan, shift } from '../src/model.js';
@@ -9,6 +8,7 @@ import { euclidChartGeom, unprojectEuclid, projectEuclid, defaultRiemannView } f
 import { flatFit } from '../src/euclidean.js';
 import { fromDisc, apply, inv } from '../src/hyp.js';
 import { invMove } from '../src/flat.js';
+import { pageSrc } from './support/page-src.js';
 
 function makeWheelRig(opts = {}) {
   const listeners = new Map();
@@ -491,8 +491,8 @@ test('pure Euclidean scroll-wheel zoom centered at pointer (interior, rim bounda
   }
 
   // 4. Source contract on page.js: screen-space pure Euclidean zoom via disc.setZoomAbout (no hyperbolic translation on disc/klein)
-  const pageSrc = fs.readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
-  const zoomFn = pageSrc.slice(pageSrc.indexOf('function zoomPattern('), pageSrc.indexOf('function setZoom('));
+  const src = pageSrc();
+  const zoomFn = src.slice(src.indexOf('function zoomPattern('), src.indexOf('function setZoom('));
   assert.match(zoomFn, /if \(zoomAxis && patZoom === 1 && !playCtrl\.getPlay\(\)\)[^}]*movePattern\(\[0, 1\], \[0, factor\]/,
     'only the catalog opening at 1× takes the unbounded vertical route');
   assert.match(zoomFn, /disc\.setZoomAbout\(page\.view\.patZoom,\s*x,\s*y\)/, 'zoomPattern uses disc.setZoomAbout for pure Euclidean screen zoom');

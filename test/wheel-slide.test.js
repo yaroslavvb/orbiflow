@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { wheelSlide } from '../src/wheel-slide.js';
 import { fakeClock } from './_clock.js';
+import { pageSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -92,5 +93,5 @@ test('every slider of the page has it', () => {
   has('src/page-ui-input.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');
   has('src/page-ui-input.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
   has('src/page-cards.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
-  has('src/page.js', "nav: $('zip-nav')");
+  assert.ok(pageSrc().includes("nav: $('zip-nav')"));
 });

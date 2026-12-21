@@ -12,6 +12,7 @@ import { weave, bandOf, linesOf } from '../src/weave.js';
 import { scene } from '../src/pattern.js';
 import { groupsOf } from '../src/weaving.js';
 import { looseWeave, throughOf } from '../src/page-scene.js';
+import { pageSrc } from './support/page-src.js';
 
 test('S11: signature constants preserve valid bounds while enforcing total corner and input length limits', () => {
   assert.equal(MAX_ORDER, 99);
@@ -107,7 +108,7 @@ test('P1: Weave displays >= 2 distinct colors on 22*∞, 33*23, 222f, and 23f', 
 
 test('P7: page.template.html has Orbiflow branding + COI SW wiring, and a title row with the title alone', () => {
   const pageHtml = readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
-  const pageJs = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const pageJs = pageSrc();
   const swJs = readFileSync(new URL('../src/orbiflow-coi-sw.js', import.meta.url), 'utf8');
   // (his note of Fri 11 Dec 2026, 18:10: "The two left and right arrows and the question mark in the main interface
   //  should be removed". The famous orbifolds are still walked by the arrow keys and a swipe across the head, and

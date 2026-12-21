@@ -20,6 +20,7 @@ import { createFidelityTracker } from '../src/fidelity.js';
 import { defaultState, geometry } from '../src/tree.js';
 import { scene } from '../src/pattern.js';
 import { figuresFor } from '../src/commas.js';
+import { pageSrc } from './support/page-src.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.resolve(__dirname, '../src');
@@ -165,13 +166,13 @@ test('disc suppresses ff waist rungs on scrolls and marks=false while keeping th
 });
 
 test('page.js drs-snap abrupt guard uses valid fstate motion flags rather than nonexistent fstate.moving', () => {
-  const src = ['page.js', 'page-fidelity.js'].map((f) => fs.readFileSync(path.join(SRC_DIR, f), 'utf8')).join('\n');
+  const src = pageSrc() + '\n' + fs.readFileSync(path.join(SRC_DIR, 'page-fidelity.js'), 'utf8');
   assert.equal(/\bfstate\.moving\b/.test(src), false, 'page.js must not reference nonexistent fstate.moving');
   assert.match(src, /fstate\.didMove \|\| fstate\.keepMoving \|\| fstate\.animating \|\| fstate\.restSnap \|\| lastFrameBlurred/);
 });
 
 test('page.js keeps desktop_high Tier 0 locked against velocity-only DRS drops and damps initial jsEma spikes', () => {
-  const src = ['page.js', 'page-loop.js'].map((f) => fs.readFileSync(path.join(SRC_DIR, f), 'utf8')).join('\n');
+  const src = pageSrc() + '\n' + fs.readFileSync(path.join(SRC_DIR, 'page-loop.js'), 'utf8');
   assert.equal(src.includes('lodGov.jsEma = lodGov.jsEma === 0 ? jsFrame'), false);
   assert.match(src, /lodGov\.jsEma = 0\.25 \* jsFrame \+ 0\.75 \* lodGov\.jsEma;/);
   assert.match(src, /const lockDesktopDrs = !!\(govSnap && govSnap\.tier === 0 && \(govSnap\.gpuClass === 'desktop_high' \|\| govSnap\.mode === 'manual'\)\);/);

@@ -10,8 +10,8 @@
 // (tools/check/meters/).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createDrawView } from '../src/draw-view.js';
+import { pageSrc } from './support/page-src.js';
 
 const stand = () => {
   const asked = [], cancelled = [], framed = [];
@@ -55,7 +55,7 @@ test('a frame in which Draw drew nothing that moves is no frame to the meters, a
 });
 
 test('the page hands the prints with a loop of their own its clock and its meters: the Clocks and Draw alike', () => {
-  const page = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
+  const page = pageSrc();
   const wiringOf = (name) => { const i = page.indexOf(`${name}({`); assert.ok(i > 0, name); return page.slice(i, page.indexOf('\n});', i)); };
   for (const name of ['createClocksView', 'createDrawView']) {
     const wiring = wiringOf(name);

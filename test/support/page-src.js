@@ -1,0 +1,11 @@
+// page-src.js — the page's own source as one text: src/page.js and the files that its parts were moved to, for a test
+// that reads a line of it wherever the line stands. A part's lines stand two spaces in, within its factory, and are
+// given back at the margin.
+import fs from 'node:fs';
+
+/** The files that hold what was page.js's own (a part that always had a file is read by its name). */
+export const PAGE_PARTS = ['src/page-ask.js'];
+
+const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+
+export const pageSrc = () => [read('src/page.js'), ...PAGE_PARTS.map((file) => read(file).replace(/^ {2}/gm, ''))].join('\n');
