@@ -451,6 +451,9 @@ export function incidence(st) {
   return { sides, home, corner };
 }
 
+/** Across the cut c from its side at the end i of pants y: the other side's { y, i } (`sides` as incidence gives it). */
+export const acrossCut = (sides, c, y, i) => (sides[c][0].y === y && sides[c][0].i === i ? sides[c][1] : sides[c][0]);
+
 export function checkState(st) {
   if (st.elementary) {
     if (!['ff', 'f*', 'fx'].includes(st.elementary)) return 'unknown elementary surface: ' + st.elementary;
@@ -485,11 +488,6 @@ export function checkState(st) {
   return null;
 }
 
-/**
- * Everything the pictures need of a state. cross(c) says which cuts a walk over tiles may cross (default: all).
- *   hex[y], M[y] (where pants y stands), nb[y][par] = [{ M, y, par, via }] the tiles next to a tile of pants y
- *   (multiply the tile's motion by M on the right); via = { seam } or { cut }.
- */
 function spreadRootMatrices(st, sides, glueOf) {
   const M = new Array(st.pants.length).fill(null);
   M[st.root] = st.view.slice();
@@ -499,7 +497,7 @@ function spreadRootMatrices(st, sides, glueOf) {
     for (let i = 0; i < 3; i++) {
       const e = st.pants[y][i];
       if (e.c === undefined || e.twin || st.cuts[e.c].mir !== undefined || st.cuts[e.c].cross !== undefined) continue;
-      const o = sides[e.c][0].y === y && sides[e.c][0].i === i ? sides[e.c][1] : sides[e.c][0];
+      const o = acrossCut(sides, e.c, y, i);
       if (M[o.y]) continue;
       M[o.y] = mul(M[y], glueOf[y + ':' + i]);
       todo.push(o.y);
@@ -508,6 +506,11 @@ function spreadRootMatrices(st, sides, glueOf) {
   return M;
 }
 
+/**
+ * Everything the pictures need of a state. cross(c) says which cuts a walk over tiles may cross (default: all).
+ *   hex[y], M[y] (where pants y stands), nb[y][par] = [{ M, y, par, via }] the tiles next to a tile of pants y
+ *   (multiply the tile's motion by M on the right); via = { seam } or { cut }.
+ */
 export function geometry(st) {
   if (st.elementary) {
     return {
@@ -539,7 +542,7 @@ export function geometry(st) {
       if (e.c === undefined || e.twin) continue;
       if (st.cuts[e.c].mir !== undefined) { if (!st.cuts[e.c].open) pushMirrorNb(y, i, e.c); continue; }
       if (st.cuts[e.c].cross !== undefined) { pushCrossNb(y, i, e.c); continue; }
-      const cut = st.cuts[e.c], L = cut.len, o = sides[e.c][0].y === y && sides[e.c][0].i === i ? sides[e.c][1] : sides[e.c][0];
+      const cut = st.cuts[e.c], L = cut.len, o = acrossCut(sides, e.c, y, i);
       const HB = hex[o.y], s = L / 2 + cut.tw * L, Ki = H.end[i].K, Kji = inv(HB.end[o.i].K), eps = 1e-9 * L;
       glueOf[y + ':' + i] = mulAll(Ki, tx(s), ROT_PI, Kji);
       const Ac = mul(Ci[y], Ki), Bc = mul(Kji, C[o.y]);
@@ -609,7 +612,7 @@ export function stepOf(geo, y, par, via) {
   }
   const i = via.i;
   if (via.mirror !== undefined) return { M: reflect(H.end[i].n), Mc: reflect(apply(Ci[y], H.end[i].n)), y, par };
-  const e = st.pants[y][i], cut = st.cuts[e.c], L = cut.len, o = sides[e.c][0].y === y && sides[e.c][0].i === i ? sides[e.c][1] : sides[e.c][0];
+  const e = st.pants[y][i], cut = st.cuts[e.c], L = cut.len, o = acrossCut(sides, e.c, y, i);
   const Ki = H.end[i].K, Kji = inv(hex[o.y].end[o.i].K), u = L / 2 + cut.tw * L + via.m * L, D = via.d ? FLIP_Y : ROT_PI;
   const Ac = mul(Ci[y], Ki), Bc = mul(Kji, C[o.y]);
   if (par === 0) return { M: mulAll(Ki, tx(u), D, Kji), Mc: mul(mul(Ac, mul(tx(u), D)), Bc), y: o.y, par: via.d };
@@ -653,7 +656,6 @@ export class TileSet {
   }
   /** How loosely a place of height z (cosh of its distance from the origin) may be matched: what rounding leaves of it, with room. */
   static slack(z) { return Math.max(1e-6, 4e-13 * z * z); }
-  static key(ix, iy, tag) { return ((ix + 2097152) * 4194304 + (iy + 2097152)) * 64 + tag; }
 
   /** O(1) reset using generation tags. */
   clear() {
@@ -727,10 +729,6 @@ export class TileSet {
     return s >= 0 ? this.slotIdx[s] : -1;
   }
 
-  findIdx(y, par, c, near = 1e-6) {
-    return this.findIdxXYZ(y, par, c[0], c[1], c[2], near);
-  }
-
   hasXYZ(y, par, c0, c1, c2, near = 1e-6) {
     return this._probeXYZ(y, par, c0, c1, c2, near) >= 0;
   }
@@ -755,10 +753,6 @@ export class TileSet {
     this.slotX[s0] = this._px; this.slotW[s0] = this._pw;
     this.n++;
     return true;
-  }
-
-  addIdx(y, par, c, near = 1e-6, idx = 0) {
-    return this.addIdxXYZ(y, par, c[0], c[1], c[2], near, idx);
   }
 
   /**
@@ -818,11 +812,15 @@ export class TileSet {
   }
 }
 
+/** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
+const alongWaist = (p) => Math.asinh(p[0] / Math.hypot(1, p[1]));
+/** The k-th power of the glide along the waist of f×, whose length is L. */
+const glide = (L, k) => (((k % 2) + 2) % 2 ? mul(tx((k * L) / 2), FLIP_Y) : tx((k * L) / 2));
+
 /** Periodic deck elements for elementary 2-funnel cylinders (ff, f*, f×) within hyperbolic reach R of the picture origin. */
 export function elementaryTiles(geo, R = 6, max = 800) {
   const st = geo.st, elem = st.elementary, L = st.cuts[1].len, V = st.view;
-  const p = apply(inv(V), ORIGIN);
-  const s0 = Math.asinh(p[0] / Math.hypot(1, p[1]));
+  const s0 = alongWaist(apply(inv(V), ORIGIN));
   const step = elem === 'fx' ? L / 2 : L;
   const k0 = Math.round(s0 / step);
   const span = Math.min(Math.floor(max / 2), Math.ceil((R + L + 2) / Math.max(0.05, step)) + 2);
@@ -835,16 +833,21 @@ export function elementaryTiles(geo, R = 6, max = 800) {
       const M0 = mul(V, tx(k * L)), M1 = mul(V, mul(tx(k * L), FLIP_Y));
       out.push({ y: 0, par: 0, M: M0, Mc: M0, k }, { y: 0, par: 1, M: M1, Mc: M1, k });
     } else {
-      const par = ((k % 2) + 2) % 2;
-      const M = mul(V, par ? mul(tx((k * L) / 2), FLIP_Y) : tx((k * L) / 2));
-      out.push({ y: 0, par, M, Mc: M, k });
+      const M = mul(V, glide(L, k));
+      out.push({ y: 0, par: ((k % 2) + 2) % 2, M, Mc: M, k });
     }
   }
   return out;
 }
 
+/** The tile the page stands on: where a walk starts that is given no other. */
+const rootTile = (geo) => ({ y: geo.st.root, par: 0, M: geo.M[geo.st.root] });
+/** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
+const barred = (via, cross) => (via.mirror !== undefined ? !cross(via.mirror) : via.cross !== undefined ? !cross(via.cross) : via.cut !== undefined && !cross(via.cut));
+
 const _twSeenPool = [];
-function geoMaxHexR(geo) {
+/** The radius of the largest hexagon of the surface. */
+export function geoMaxHexR(geo) {
   let r = geo._maxHexR;
   if (r === undefined) {
     r = 0;
@@ -909,6 +912,9 @@ function normalizeUhpFrustum(raw, geo) {
   return { cosA, sinA, xMin, xMax, maxDen, sh, coreZ };
 }
 
+/** The numbers of a walk with no such window. */
+const NO_FRUSTUM = { cosA: 0, sinA: 0, xMin: -Infinity, xMax: Infinity, maxDen: Infinity, sh: 0, coreZ: 0, band: false };
+
 function uhpPointInFrustum(uf, cx, cy, cz) {
   if (uf.coreZ > 0 && cz <= uf.coreZ) return true;
   const rx = uf.cosA * cx - uf.sinA * cy;
@@ -953,7 +959,7 @@ export function tilesWithin(geo, zmax, { from = null, cross = null, max = 60000,
     const R = Math.acosh(Math.max(1, zmax));
     return elementaryTiles(geo, R, max).filter((t) => t.M[8] <= zmax * (1 + 1e-9));
   }
-  const start = from || { y: geo.st.root, par: 0, M: geo.M[geo.st.root] };
+  const start = from || rootTile(geo);
   const seen = _twSeenPool.pop() || new TileSet(512);
   seen.clear();
   const out = [start], hex = geo.hex, nb = geo.nb;
@@ -964,16 +970,14 @@ export function tilesWithin(geo, zmax, { from = null, cross = null, max = 60000,
     const scz = sM[6] * s0[0] + sM[7] * s0[1] + sM[8] * s0[2];
     let uf = normalizeUhpFrustum(uhpFrustum, geo);
     if (uf && !uhpPointInFrustum(uf, scx, scy, scz)) uf = null;
-    const uCos = uf ? uf.cosA : 0, uSin = uf ? uf.sinA : 0;
-    const uXMin = uf ? uf.xMin : -Infinity, uXMax = uf ? uf.xMax : Infinity;
-    const uMaxDen = uf ? uf.maxDen : Infinity, uSh = uf ? uf.sh : 0, uCoreZ = uf ? uf.coreZ : 0, uBand = !!uf && !!uf.band;
+    const { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uMaxDen, sh: uSh, coreZ: uCoreZ, band: uBand = false } = uf || NO_FRUSTUM;
     seen.addXYZ(start.y, start.par, scx, scy, scz);
     for (let q = 0; q < out.length && out.length < max; q++) {
       const t = out[q], list = nb[t.y][t.par], a = t.M;
       const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7], a8 = a[8];
       for (let k = 0; k < list.length; k++) {
         const r = list[k];
-        if (cross && (r.via.mirror !== undefined ? !cross(r.via.mirror) : r.via.cross !== undefined ? !cross(r.via.cross) : r.via.cut !== undefined && !cross(r.via.cut))) continue;
+        if (cross && barred(r.via, cross)) continue;
         let rc = r._rc;
         if (!rc) {
           const c0 = hex[r.y].centre, rm = r.M;
@@ -1089,32 +1093,33 @@ function fillZLim(hc, zmax, shmax, scale = 1, out = null) {
   return arr;
 }
 
+/** The heights a picture that moves lets in, from its front (rFront) round to its back, rSpan nearer, in 33 steps: made once for a cull and kept on it (zLut, their cosh; shLut, their sinh). */
+export function cullByDirection(dirCull, rFront, rSpan) {
+  if (!dirCull.zLut) {
+    const zLut = new Float64Array(33), shLut = new Float64Array(33);
+    for (let i = 0; i <= 32; i++) {
+      const rr = rFront - (rSpan * i) / 32;
+      zLut[i] = Math.cosh(rr);
+      shLut[i] = Math.sinh(rr);
+    }
+    dirCull.zLut = zLut;
+    dirCull.shLut = shLut;
+  }
+  return dirCull;
+}
+
 const _tnSeenPool = [];
 let _zLimFrontBuf = new Float64Array(16);
 export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uhpFrustum = null } = {}) {
   if (geo.st.elementary) return elementaryTiles(geo, dirCull ? dirCull.rFront : R, max);
-  const start = from || tileHere(geo) || { y: geo.st.root, par: 0, M: geo.M[geo.st.root] };
+  const start = from || tileHere(geo) || rootTile(geo);
   const zFront = dirCull ? dirCull.zFront : Math.cosh(R), shFront = Math.sqrt(Math.max(0, zFront * zFront - 1));
   const seen = _tnSeenPool.pop() || new TileSet(512);
   seen.clear();
   const rFront = dirCull ? dirCull.rFront : R, rBack = dirCull ? dirCull.rBack : R, rSpan = rFront - rBack;
   const ux = dirCull ? dirCull.ux : 0, uy = dirCull ? dirCull.uy : 0, stats = dirCull ? dirCull.stats : null;
   let zLut = null, shLut = null;
-  if (dirCull && rSpan > 1e-6) {
-    zLut = dirCull.zLut;
-    shLut = dirCull.shLut;
-    if (!zLut) {
-      zLut = new Float64Array(33);
-      shLut = new Float64Array(33);
-      for (let i = 0; i <= 32; i++) {
-        const rr = rFront - (rSpan * i) / 32;
-        zLut[i] = Math.cosh(rr);
-        shLut[i] = Math.sinh(rr);
-      }
-      dirCull.zLut = zLut;
-      dirCull.shLut = shLut;
-    }
-  }
+  if (dirCull && rSpan > 1e-6) ({ zLut, shLut } = cullByDirection(dirCull, rFront, rSpan));
   const hc = geo.hc, nb = geo.nb, Ci = geo.Ci;
   _zLimFrontBuf = fillZLim(hc, zFront, shFront, 1 + 1e-9, _zLimFrontBuf);
   const zLimFront = _zLimFrontBuf;
@@ -1122,9 +1127,7 @@ export function tilesNear(geo, R, { from = null, max = 60000, dirCull = null, uh
   const firstMc = mul(start.M, geo.C[start.y]);
   let uf = normalizeUhpFrustum(uhpFrustum, geo);
   if (uf && !uhpPointInFrustum(uf, firstMc[2], firstMc[5], firstMc[8])) uf = null;
-  const uCos = uf ? uf.cosA : 0, uSin = uf ? uf.sinA : 0;
-  const uXMin = uf ? uf.xMin : -Infinity, uXMax = uf ? uf.xMax : Infinity;
-  const uMaxDen = uf ? uf.maxDen : Infinity, uSh = uf ? uf.sh : 0, uCoreZ = uf ? uf.coreZ : 0, uBand = !!uf && !!uf.band;
+  const { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uMaxDen, sh: uSh, coreZ: uCoreZ, band: uBand = false } = uf || NO_FRUSTUM;
   const first = { y: start.y, par: start.par, M: start.M, Mc: firstMc }, out = [first];
   try {
     seen.addXYZ(first.y, first.par, firstMc[2], firstMc[5], firstMc[8]);
@@ -1387,11 +1390,8 @@ export function createIncrementalTiler() {
     releaseActive();
     queue.length = 0;
     evicted.length = 0;
-    maxHexR = 0;
-    for (let y = 0; y < geo.hc.length; y++) {
-      if (geo.hc[y].radius > maxHexR) maxHexR = geo.hc[y].radius;
-    }
-    const start = tileHere(geo) || { y: geo.st.root, par: 0, M: geo.M[geo.st.root] };
+    maxHexR = geoMaxHexR(geo);
+    const start = tileHere(geo) || rootTile(geo);
     walk(geo, start, R, max, needM, activeSet, active, uf);
     if (!geo.cam) geo.cam = I3.slice();
     anchorNo++;
@@ -1439,10 +1439,7 @@ export function createIncrementalTiler() {
   function advanceBfs(job, sliced, deadline) {
     const { geo, list: into, set, max, needM, zmax, shmax, zLimByY, useUf, uCoreNearZ } = job;
     const hc = geo.hc, nb = geo.nb, Ci = geo.Ci;
-    const uCos = useUf ? useUf.cosA : 0, uSin = useUf ? useUf.sinA : 0;
-    const uXMin = useUf ? useUf.xMin : -Infinity, uXMax = useUf ? useUf.xMax : Infinity;
-    const uMaxDen = useUf ? useUf.maxDen : Infinity, uSh = useUf ? useUf.sh : 0;
-    const uCoreZ = useUf ? useUf.coreZ : 0, uBand = !!useUf && !!useUf.band;
+    const { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uMaxDen, sh: uSh, coreZ: uCoreZ, band: uBand = false } = useUf || NO_FRUSTUM;
     let q = job.q, processed = 0;
     for (; q < into.length && into.length < max; q++) {
       const t = into[q], list = nb[t.y][t.par], a = t.Mca;
@@ -1524,7 +1521,7 @@ export function createIncrementalTiler() {
 
   function makeAhead(geo, R, max, needM, cam, defer, warm, uf = null) {
     if (ahead) dropAhead();
-    const start = tileHere(geo) || { y: geo.st.root, par: 0, M: geo.M[geo.st.root] };
+    const start = tileHere(geo) || rootTile(geo);
     const sm = start.M, aheadUf = expandAheadFrustum(uf);
     const job = ahead = {
       geo, R, max, needM, y: start.y, par: start.par,
@@ -1589,6 +1586,92 @@ export function createIncrementalTiler() {
     travelDist = Math.acosh(Math.max(1, rel[8]));
   }
 
+  /**
+   * The page's own view as the tiles count it (geo.cam), moved on by what the page's motion (st.view) has moved by since
+   * the last step where nobody moved it: the camera. Or the reason why the tiles cannot follow the view, in words.
+   */
+  function cameraNow(geo) {
+    if (!geo.cam) return 'no view to go by';
+    const ep = geo.camEpoch || 0;
+    if (ep !== prevEpoch) {
+      if (ep !== prevEpoch + 1 || !geo.camPrev) return 'the view was set anew';
+      const invP = inv(geo.camPrev);
+      anchorCam = tidy(mul(anchorCam, invP));
+      prevCam = tidy(mul(prevCam, invP));
+      if (ahead) ahead.cam = tidy(mul(ahead.cam, invP));
+      prevEpoch = ep;
+    }
+    if (geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view)) return geo.cam;
+    if (geo.st.root !== prevRoot || !prevRootM) return 'the view was set anew';
+    mulInto(stepMat, geo.st.view, invInto(_inv, prevRootM));
+    if (!(stepMat[8] <= Math.cosh(1.2) && det(stepMat) > 0)) return 'the view jumped';
+    const cam = tidy(mul(stepMat, prevCam));
+    geo.cam = cam.slice();
+    geo._expectedView = geo.st.view.slice();
+    geo._expectedRoot = geo.st.root;
+    return cam;
+  }
+
+  /** The view the tiles stand at now, for the next step to go from. */
+  function noteView(geo, R, relViewIn, curCam) {
+    lastViewR = R;
+    if (relViewIn) prevRelIn = relViewIn.slice();
+    else prevCam = curCam.slice();
+    prevRoot = geo.st.root;
+    prevRootM = geo.st.view.slice();
+  }
+
+  /** The tiles in view where nothing moved: those of the step before, asked again if the reach is another. */
+  function tilesStill(geo, R, rViewChanged) {
+    const out = [];
+    if (rViewChanged) {
+      const zView = Math.cosh(R), shView = Math.sinh(R), hc = geo.hc;
+      for (let i = 0; i < active.length; i++) {
+        const t = active[i], mc = t.Mc;
+        const ok = coshGapLe(hc[t.y], mc[6], mc[7], mc[8], zView, shView);
+        t.inView = ok;
+        if (ok) out.push(t);
+      }
+    } else {
+      for (let i = 0; i < active.length; i++) if (active[i].inView) out.push(active[i]);
+    }
+    return out;
+  }
+
+  // Pure SO(2) rotation about the hyperbolic origin on Disc/Klein: every tile's hyperbolic distance to the
+  // origin is strictly invariant, so rotate Mc (and M) rows 0..1 in-place without coshGapRow, eviction, or BFS.
+  function tilesTurned(geo, R, rViewChanged, needM) {
+    const cRaw = 0.5 * (stepMat[0] + stepMat[4]);
+    const sRaw = 0.5 * (stepMat[3] - stepMat[1]);
+    const invL = 1 / Math.hypot(cRaw, sRaw);
+    const rc = cRaw * invL, rs = sRaw * invL;
+    const hc = geo.hc, Ci = geo.Ci;
+    const zView = rViewChanged ? Math.cosh(R) : 0;
+    const shView = rViewChanged ? Math.sinh(R) : 0;
+    const out = [];
+    for (let i = 0; i < active.length; i++) {
+      const t = active[i], mc = t.Mc;
+      const m0 = mc[0], m1 = mc[1], m2 = mc[2], m3 = mc[3], m4 = mc[4], m5 = mc[5];
+      mc[0] = rc * m0 - rs * m3; mc[1] = rc * m1 - rs * m4; mc[2] = rc * m2 - rs * m5;
+      mc[3] = rs * m0 + rc * m3; mc[4] = rs * m1 + rc * m4; mc[5] = rs * m2 + rc * m5;
+      t.cx = mc[2]; t.cy = mc[5];
+      if (needM) {
+        if (!t.M) {
+          t.M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          mulInto(t.M, mc, Ci[t.y]);
+        } else {
+          const tm = t.M;
+          const u0 = tm[0], u1 = tm[1], u2 = tm[2], u3 = tm[3], u4 = tm[4], u5 = tm[5];
+          tm[0] = rc * u0 - rs * u3; tm[1] = rc * u1 - rs * u4; tm[2] = rc * u2 - rs * u5;
+          tm[3] = rs * u0 + rc * u3; tm[4] = rs * u1 + rc * u4; tm[5] = rs * u2 + rc * u5;
+        }
+      }
+      if (rViewChanged) t.inView = coshGapLe(hc[t.y], mc[6], mc[7], mc[8], zView, shView);
+      if (t.inView) out.push(t);
+    }
+    return out;
+  }
+
   // Hysteresis for zoom-in/out: keep covered radius RRef pinned across modest zoom-in (up to 0.85) so
   // zooming in and back out reuses active tiles with 0 rebuilds; when R grows past RRef by <= 1.5,
   // expand incrementally from existing boundary tiles (with +0.25 headroom) instead of fullRebuild.
@@ -1638,34 +1721,8 @@ export function createIncrementalTiler() {
       mulInto(relView, relViewIn, invInto(_inv, anchorRel));
       mulInto(stepMat, relViewIn, invInto(_inv, prevRelIn));
     } else {
-      if (!geo.cam) return fullRebuild(geo, R, max, null, needM, 'no view to go by', uf);
-      const ep = geo.camEpoch || 0;
-      if (ep !== prevEpoch) {
-        if (ep === prevEpoch + 1 && geo.camPrev) {
-          const invP = inv(geo.camPrev);
-          anchorCam = tidy(mul(anchorCam, invP));
-          prevCam = tidy(mul(prevCam, invP));
-          if (ahead) ahead.cam = tidy(mul(ahead.cam, invP));
-          prevEpoch = ep;
-        } else {
-          return fullRebuild(geo, R, max, null, needM, 'the view was set anew', uf);
-        }
-      }
-      if (geo.cam && geo._expectedRoot === geo.st.root && sameMat9(geo._expectedView, geo.st.view)) {
-        curCam = geo.cam;
-      } else if (geo.st.root === prevRoot && prevRootM) {
-        mulInto(stepMat, geo.st.view, invInto(_inv, prevRootM));
-        if (stepMat[8] <= Math.cosh(1.2) && det(stepMat) > 0) {
-          curCam = tidy(mul(stepMat, prevCam));
-          geo.cam = curCam.slice();
-          geo._expectedView = geo.st.view.slice();
-          geo._expectedRoot = geo.st.root;
-        } else {
-          return fullRebuild(geo, R, max, null, needM, 'the view jumped', uf);
-        }
-      } else {
-        return fullRebuild(geo, R, max, null, needM, 'the view was set anew', uf);
-      }
+      curCam = cameraNow(geo);
+      if (typeof curCam === 'string') return fullRebuild(geo, R, max, null, needM, curCam, uf);
       mulInto(relView, curCam, invInto(_inv, anchorCam));
       mulInto(stepMat, curCam, invInto(_inv, prevCam));
     }
@@ -1678,63 +1735,11 @@ export function createIncrementalTiler() {
 
     const stepTrans = Math.hypot(stepMat[2], stepMat[5]);
     const stepRot = Math.abs(stepMat[0] - 1) + Math.abs(stepMat[1]);
-    if (stepTrans < 1e-11 && stepRot < 1e-11 && !rShrinkDrop && !rGrew && !fShrank && (!rViewChanged || !uf)) {
-      const out = [];
-      if (rViewChanged) {
-        const zView = Math.cosh(R), shView = Math.sinh(R), hc = geo.hc;
-        for (let i = 0; i < active.length; i++) {
-          const t = active[i], mc = t.Mc;
-          const ok = coshGapLe(hc[t.y], mc[6], mc[7], mc[8], zView, shView);
-          t.inView = ok;
-          if (ok) out.push(t);
-        }
-      } else {
-        for (let i = 0; i < active.length; i++) if (active[i].inView) out.push(active[i]);
-      }
-      lastViewR = R;
-      if (relViewIn) prevRelIn = relViewIn.slice();
-      else prevCam = curCam.slice();
-      prevRoot = geo.st.root;
-      prevRootM = geo.st.view.slice();
-      return { tiles: out, rebuilt: false, reused: out.length, added: 0, evicted: 0, relView };
-    }
-
-    // Pure SO(2) rotation about the hyperbolic origin on Disc/Klein: every tile's hyperbolic distance to the
-    // origin is strictly invariant, so rotate Mc (and M) rows 0..1 in-place without coshGapRow, eviction, or BFS.
-    if (stepTrans < 1e-9 && !uf && !rShrinkDrop && !rGrew && !fShrank && relView[8] <= Math.cosh(3.0)) {
-      const cRaw = 0.5 * (stepMat[0] + stepMat[4]);
-      const sRaw = 0.5 * (stepMat[3] - stepMat[1]);
-      const invL = 1 / Math.hypot(cRaw, sRaw);
-      const rc = cRaw * invL, rs = sRaw * invL;
-      const hc = geo.hc, Ci = geo.Ci;
-      const zView = rViewChanged ? Math.cosh(R) : 0;
-      const shView = rViewChanged ? Math.sinh(R) : 0;
-      const out = [];
-      for (let i = 0; i < active.length; i++) {
-        const t = active[i], mc = t.Mc;
-        const m0 = mc[0], m1 = mc[1], m2 = mc[2], m3 = mc[3], m4 = mc[4], m5 = mc[5];
-        mc[0] = rc * m0 - rs * m3; mc[1] = rc * m1 - rs * m4; mc[2] = rc * m2 - rs * m5;
-        mc[3] = rs * m0 + rc * m3; mc[4] = rs * m1 + rc * m4; mc[5] = rs * m2 + rc * m5;
-        t.cx = mc[2]; t.cy = mc[5];
-        if (needM) {
-          if (!t.M) {
-            t.M = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-            mulInto(t.M, mc, Ci[t.y]);
-          } else {
-            const tm = t.M;
-            const u0 = tm[0], u1 = tm[1], u2 = tm[2], u3 = tm[3], u4 = tm[4], u5 = tm[5];
-            tm[0] = rc * u0 - rs * u3; tm[1] = rc * u1 - rs * u4; tm[2] = rc * u2 - rs * u5;
-            tm[3] = rs * u0 + rc * u3; tm[4] = rs * u1 + rc * u4; tm[5] = rs * u2 + rc * u5;
-          }
-        }
-        if (rViewChanged) t.inView = coshGapLe(hc[t.y], mc[6], mc[7], mc[8], zView, shView);
-        if (t.inView) out.push(t);
-      }
-      lastViewR = R;
-      if (relViewIn) prevRelIn = relViewIn.slice();
-      else prevCam = curCam.slice();
-      prevRoot = geo.st.root;
-      prevRootM = geo.st.view.slice();
+    const sameReach = !rShrinkDrop && !rGrew && !fShrank;
+    const still = sameReach && stepTrans < 1e-11 && stepRot < 1e-11 && (!rViewChanged || !uf);
+    if (still || (sameReach && stepTrans < 1e-9 && !uf && relView[8] <= Math.cosh(3.0))) {
+      const out = still ? tilesStill(geo, R, rViewChanged) : tilesTurned(geo, R, rViewChanged, needM);
+      noteView(geo, R, relViewIn, curCam);
       return { tiles: out, rebuilt: false, reused: out.length, added: 0, evicted: 0, relView };
     }
 
@@ -1765,10 +1770,7 @@ export function createIncrementalTiler() {
     const hc = geo.hc, nb = geo.nb, Ci = geo.Ci;
     const zEvictLim = fillZLim(hc, zEvict, shEvict, 1);
     const zCenterLim = fillZLim(hc, maxCenterGap, shCenter, 1);
-    const uCos = uf ? uf.cosA : 0, uSin = uf ? uf.sinA : 0;
-    const uXMin = uf ? uf.xMin : -Infinity, uXMax = uf ? uf.xMax : Infinity;
-    const uMaxDen = uf ? uf.maxDen : Infinity, uSh = uf ? uf.sh : 0;
-    const uCoreZ = uf ? uf.coreZ : 0, uBand = !!uf && !!uf.band;
+    const { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uMaxDen, sh: uSh, coreZ: uCoreZ, band: uBand = false } = uf || NO_FRUSTUM;
     const evBand = uBand ? bandWindow(uf.xHalf + 0.15, uf.slack + 0.1, uf.maxDen, 0) : null;
     const evCoreZ = uCoreZ > 0 ? Math.cosh(Math.acosh(Math.max(1, uCoreZ)) + 0.15) : 0;
     const uCoreNearZ = uCoreZ > 0 ? Math.cosh(Math.acosh(Math.max(1, uCoreZ)) + 2 * maxHexR + 0.15) : 0;
@@ -2013,16 +2015,12 @@ export function createIncrementalTiler() {
       t.cx = t.Mc[2]; t.cy = t.Mc[5]; t.cz = t.Mc[8];
       if (t.inView) out.push(t);
     }
-    lastViewR = R;
-    if (relViewIn) prevRelIn = relViewIn.slice();
-    else prevCam = curCam.slice();
-    prevRoot = geo.st.root;
-    prevRootM = geo.st.view.slice();
+    noteView(geo, R, relViewIn, curCam);
     if (defer && curCam && !ahead && (relView[8] > Z_AHEAD_AT || travelDist > TRAVEL_AHEAD_AT)) makeAhead(geo, rCov, max, needM, curCam, defer, warm, uf);
     return { tiles: out, rebuilt: false, swapped, reused: reusedCount, added: addedCount, evicted: evictedCount, relView };
   }
 
-  return { update, reset, fullRebuild, makeAhead, dropAhead, get anchorNo() { return anchorNo; } };
+  return { update, reset, fullRebuild, makeAhead, get anchorNo() { return anchorNo; } };
 }
 
 /**
@@ -2053,6 +2051,20 @@ export function tilesIncremental(geo, R, relView = null, dirVec = null, opts = {
 /** The motion of even parity that stands for a tile at one of its ends: the tile's own, or its mirror image in a seam at that end. */
 export const evenAt = (geo, t, i) => (t.par === 0 ? t.M : mul(t.M, geo.hex[t.y].refl[(i + 1) % 3]));
 
+/** How far the point x lies beyond the farthest of the sides of the tile of hexagon H carried by M (the sinh of it); 0 if beyond none. (The chord where a hexagon with a cusp is cut off for measuring is no side of it.) */
+function beyondSides(H, M, x) {
+  applyInto(_locV, invInto(_locInv, M), x);
+  let far = 0;
+  for (let k = 0; k < H.sides.length; k++) {
+    const s = H.sides[k];
+    if (s.chord === undefined) {
+      const d = mdot(_locV, s.n);
+      if (d > far) far = d;
+    }
+  }
+  return far;
+}
+
 const _locatePool = [], _locM = new Float64Array(9), _locInv = new Float64Array(9), _locV = new Float64Array(3);
 /**
  * In an OPEN FUNNEL no tile holds x, and a walk for one would go through all its `max` tiles to say so. So: a tile
@@ -2078,50 +2090,38 @@ export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-
     if (highAlt) seen.add(start.y, start.par, _locV, TileSet.slack(_locV[2]));
     else seen.add(start.y, start.par, _locV);
     const scoreOf = (tM, H, centreDist) => {
-      if (!highAlt) return centreDist;
-      if (flatOk || !H.flat) {
-        applyInto(_locV, invInto(_locInv, tM), x);
-        let maxD = 0;
-        for (let k = 0; k < H.sides.length; k++) {
-          const s = H.sides[k];
-          if (s.chord === undefined) {
-            const sd = mdot(_locV, s.n);
-            if (sd > maxD) maxD = sd;
-          }
-        }
-        return (maxD > 1 ? Math.asinh(maxD) : maxD) + 1e-10 * centreDist;
-      }
-      return centreDist;
+      if (!highAlt || (H.flat && !flatOk)) return centreDist;
+      const maxD = beyondSides(H, tM, x);
+      return (maxD > 1 ? Math.asinh(maxD) : maxD) + 1e-10 * centreDist;
     };
     push(start, scoreOf(startM, geo.hex[start.y], -mdot(_locV, x)));
     let count = 0, edge = null, left = 0, best = Infinity;
     while (heap.length && count++ < max) {
       const t = pop(), H = geo.hex[t.y], op = geo.open ? geo.open[t.y] : null;
       if (t.d < best - 1e-12) { best = t.d; left = 24; }
+      const near = highAlt ? Math.max(tol, 1e-12 * Math.abs(t.M[8]) * Math.max(1, Math.abs(x[2]))) : tol;
       let haveLoc = false;
       if (flatOk || !H.flat) {
         applyInto(_locV, invInto(_locInv, t.M), x);
         haveLoc = true;
-        const scaleTol = highAlt ? Math.max(tol, 1e-12 * Math.abs(t.M[8]) * Math.max(1, Math.abs(x[2]))) : tol;
         let inside = true;
         // (all of the tile: where a hexagon with a cusp is cut off for measuring, its chord, is no side of it)
-        for (let k = 0; k < H.sides.length; k++) { const s = H.sides[k]; if (s.chord === undefined && mdot(_locV, s.n) > scaleTol) { inside = false; break; } }
+        for (let k = 0; k < H.sides.length; k++) { const s = H.sides[k]; if (s.chord === undefined && mdot(_locV, s.n) > near) { inside = false; break; } }
         if (inside && (!accept || accept(t))) return t;
       }
       if (op) {
         if (!haveLoc) applyInto(_locV, invInto(_locInv, t.M), x);
-        const opTol = highAlt ? Math.max(tol, 1e-12 * Math.abs(t.M[8]) * Math.max(1, Math.abs(x[2]))) : tol;
         for (let k = 0; k < op.length; k++) {
           const i = op[k], s = mdot(_locV, H.end[i].n);
-          if (s < -opTol) { if (out) { out.funnel = t; out.end = i; } return null; }
-          if (out && s <= opTol && !edge) edge = { t, i };
+          if (s < -near) { if (out) { out.funnel = t; out.end = i; } return null; }
+          if (out && s <= near && !edge) edge = { t, i };
         }
       }
       if (edge && --left < 0) break;
       const list = geo.nb[t.y][t.par];
       for (let k = 0; k < list.length; k++) {
         const r = list[k];
-        if (cross && (r.via.mirror !== undefined ? !cross(r.via.mirror) : r.via.cross !== undefined ? !cross(r.via.cross) : r.via.cut !== undefined && !cross(r.via.cut))) continue;
+        if (cross && barred(r.via, cross)) continue;
         if (highAlt) {
           mulInto(_locM, t.rel, r.M);
           const nRel = Math.abs(_locM[8]) > 512 ? tidyHigh(_locM) : _locM.slice();
@@ -2164,12 +2164,10 @@ export function funnelAt(geo, x = ORIGIN, from = null) {
   return { t, i: out.end, n, depth: Math.asinh(Math.max(0, -mdot(x, n))), foot: footOn(x, n) };
 }
 
-/** Stand the tree on the tile that holds the picture's centre, so that numbers stay small. The pattern does not change. */
 /** Is the tile q no mirror image? (Its motion keeps the plane's hand exactly when it is a front hexagon.) */
 const plain = (q) => (det(q.M) > 0) === (q.par === 0);
 /** Is the point x on the border of the tile t that holds it: within `near` of one of its sides? (Then another tile holds it too.) */
 const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); return geo.hex[t.y].sides.some((s) => s.chord === undefined && mdot(loc, s.n) > -near); };
-/** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it); null if none is found. */
 /** Re-orthonormalize SO(2,1) from row 2 (ORIGIN image) without cosh^2 cancellation at high cusp altitudes. */
 export function tidyHigh(M) {
   if (Math.abs(M[8]) <= 512) return tidy(M);
@@ -2181,20 +2179,19 @@ export function tidyHigh(M) {
   return inv(mul(fromOrigin(p), R));
 }
 
-/** The tile under the middle of the picture, or null (in an open funnel there is none: funnelAt). */
+/** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it), or null (in an open funnel there is none: funnelAt). */
 export const tileHere = (geo, from = null) => {
   if (geo.st.elementary) return null;
   const maxSteps = (geo.st.view && Math.abs(geo.st.view[8]) > 512) ? 16000 : 4000;
   return locate(geo, ORIGIN, from, maxSteps, null, 1e-9, false, null, geo.open ? {} : null);
 };
+/** Stand the tree on the tile that holds the picture's centre, so that numbers stay small. The pattern does not change. */
 export function reroot(st, geo = null) {
   if (st.elementary) {
     const L = st.cuts[1].len, p = apply(inv(st.view), ORIGIN);
-    const s = Math.asinh(p[0] / Math.hypot(1, p[1]));
+    const s = alongWaist(p);
     if (st.elementary === 'fx') {
-      const k = Math.round(s / (L / 2));
-      const G = ((k % 2) + 2) % 2 ? mul(tx((k * L) / 2), FLIP_Y) : tx((k * L) / 2);
-      st.view = tidyHigh(mul(st.view, G));
+      st.view = tidyHigh(mul(st.view, glide(L, Math.round(s / (L / 2)))));
     } else {
       const k = Math.round(s / L);
       let V = mul(st.view, tx(k * L));
@@ -2242,20 +2239,11 @@ export function reroot(st, geo = null) {
     // At high altitude (deep inside a cusp), refl[2] can reflect across the far bottom seam away from ORIGIN;
     // prefer whichever self-seam (y===t.y, par===0) keeps ORIGIN closest to the root tile.
     if (Math.abs(t.M[8]) > 512 && geo.nb && geo.nb[t.y] && geo.nb[t.y][1]) {
-      const sideErr = (M) => {
-        applyInto(_locV, invInto(_locInv, M), ORIGIN);
-        let mx = 0;
-        for (let k = 0; k < H.sides.length; k++) {
-          const s = H.sides[k];
-          if (s.chord === undefined) { const d = mdot(_locV, s.n); if (d > mx) mx = d; }
-        }
-        return mx;
-      };
-      let bestErr = sideErr(bestM);
+      let bestErr = beyondSides(H, bestM, ORIGIN);
       for (const r of geo.nb[t.y][1]) {
         if (r.y !== t.y || r.par !== 0) continue;
         const cand = mul(t.M, r.M);
-        const err = sideErr(cand);
+        const err = beyondSides(H, cand, ORIGIN);
         if (err < bestErr - 1e-6) { bestErr = err; bestM = cand; }
       }
     }
