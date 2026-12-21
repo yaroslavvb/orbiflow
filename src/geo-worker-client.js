@@ -26,13 +26,15 @@ export function computeSyncFast(req) {
 const canCreateWorkerBlob = () => typeof Worker === 'function' && typeof Blob === 'function'
   && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
 
+const revoke = (url) => { if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') { try { URL.revokeObjectURL(url); } catch { /* ignore */ } } };
+
 function defaultWorkerFactory(source) {
   if (!canCreateWorkerBlob()) return null;
   const blobUrl = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
   try {
     return { worker: new Worker(blobUrl), blobUrl };
   } catch (err) {
-    if (typeof URL.revokeObjectURL === 'function') { try { URL.revokeObjectURL(blobUrl); } catch { /* ignore */ } }
+    revoke(blobUrl);
     throw err;
   }
 }
@@ -73,9 +75,7 @@ export function createGeoWorkerClient(opts = {}) {
     if (!blobUrl) return;
     const u = blobUrl;
     blobUrl = '';
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-      try { URL.revokeObjectURL(u); } catch { /* ignore */ }
-    }
+    revoke(u);
   }
 
   function terminateWorker() {
@@ -85,6 +85,10 @@ export function createGeoWorkerClient(opts = {}) {
     if (oldW && typeof oldW.terminate === 'function') { try { oldW.terminate(); } catch { /* ignore */ } }
     revokeBlob();
   }
+
+  const tell = (res) => { if (onResult) { try { onResult(res); } catch { /* ignore */ } } };
+  /** A job nobody will compute: its promise is answered all the same. */
+  const drop = (entry, why) => entry.resolve({ id: entry.id, seq: entry.seq, key: entry.key, ok: true, dropped: true, ...why });
 
   function postEntry(entry) {
     inFlight = entry;
@@ -104,7 +108,7 @@ export function createGeoWorkerClient(opts = {}) {
     if (errMsg && !fb.workerError) fb.workerError = errMsg;
     if (!fb.stale && fb.seq >= lastAppliedSeq) {
       lastAppliedSeq = fb.seq;
-      if (onResult && fb.ok && entry.notifyOnComplete) { try { onResult(fb); } catch { /* ignore */ } }
+      if (fb.ok && entry.notifyOnComplete) tell(fb);
     }
     entry.resolve(fb);
   }
@@ -144,7 +148,7 @@ export function createGeoWorkerClient(opts = {}) {
     if (pending) dispatchPending();
     if (out.ok && !stale && resSeq >= lastAppliedSeq) {
       lastAppliedSeq = resSeq;
-      if (onResult && (!entry || entry.notifyOnComplete)) { try { onResult(out); } catch { /* ignore */ } }
+      if (!entry || entry.notifyOnComplete) tell(out);
     }
     if (entry) entry.resolve(out);
   }
@@ -173,8 +177,8 @@ export function createGeoWorkerClient(opts = {}) {
     }
   }
 
-  function enqueueWorker(normReq, seq, notifyOnComplete = true) {
-    const { id, key } = normReq, m = normReq.m;
+  function enqueueWorker(normReq, notifyOnComplete) {
+    const { id, seq, key, m } = normReq;
     const payload = {
       id, seq, key,
       m: serializeModel(m),
@@ -189,7 +193,7 @@ export function createGeoWorkerClient(opts = {}) {
       else {
         if (pending) {
           droppedCount++;
-          pending.resolve({ id: pending.id, seq: pending.seq, key: pending.key, ok: true, dropped: true, supersededBy: seq });
+          drop(pending, { supersededBy: seq });
         }
         pending = entry;
       }
@@ -221,15 +225,15 @@ export function createGeoWorkerClient(opts = {}) {
       const result = runSync(normReq);
       return { mode: 'sync', seq, result };
     }
-    if (!workerReady) return { mode: 'warmup-fallback', seq, result: runSync(normReq), promise: enqueueWorker(normReq, seq, true) };
+    if (!workerReady) return { mode: 'warmup-fallback', seq, result: runSync(normReq), promise: enqueueWorker(normReq, true) };
     const queued = !!inFlight;
-    return { mode: 'worker', seq, queued, promise: enqueueWorker(normReq, seq, true) };
+    return { mode: 'worker', seq, queued, promise: enqueueWorker(normReq, true) };
   }
 
   function request(req) {
     const normReq = normalizeReq(req);
     if (!canUseWorker() || !ensureWorker()) return Promise.resolve(runSync(normReq));
-    return enqueueWorker(normReq, normReq.seq, false);
+    return enqueueWorker(normReq, false);
   }
 
   function cancelPending(reason = { cancelled: true }) {
@@ -237,7 +241,7 @@ export function createGeoWorkerClient(opts = {}) {
     const prev = pending;
     pending = null;
     droppedCount++;
-    prev.resolve({ id: prev.id, seq: prev.seq, key: prev.key, ok: true, dropped: true, ...reason });
+    drop(prev, reason);
     return true;
   }
 
@@ -252,7 +256,7 @@ export function createGeoWorkerClient(opts = {}) {
     if (inFlight) {
       const cur = inFlight;
       inFlight = null;
-      cur.resolve({ id: cur.id, seq: cur.seq, key: cur.key, ok: true, dropped: true, disposed: true });
+      drop(cur, { disposed: true });
     }
     terminateWorker();
     warmupSent = false;

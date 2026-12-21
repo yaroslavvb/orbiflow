@@ -91,20 +91,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return print.torusMode === 'paint' && (print.kind === 'jets' || print.kind === 'fluid') &&
       page.view.m?.st?.key === 'o' ? cell : null;
   }
+  /** Is another cell asked for by now: the disc's chart at another reach, or the plane's repeat another one? */
+  function stale() {
+    if (cell.disc) return cell.reach !== undefined && radialParam('equi') !== cell.reach;
+    const next = periodCell(page.view.m, page.print.kind);
+    return next && next.key !== cell.key;
+  }
   function paint() {
     if (!cell || page.print.torusMode !== 'paint') return;
-    if (cell.disc && cell.reach !== undefined && radialParam('equi') !== cell.reach) {
+    if (stale()) {
       reset(page.print.torusMode, zoom);
       onCellChange?.();
       return;
-    }
-    if (!cell.disc) {
-      const next = periodCell(page.view.m, page.print.kind);
-      if (next && next.key !== cell.key) {
-        reset(page.print.torusMode, zoom);
-        onCellChange?.();
-        return;
-      }
     }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
