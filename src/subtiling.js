@@ -27,21 +27,21 @@
 //   subtilingName(model)        -> 'Quotient' | 'Fan': the name of the layer's line in the list, on this surface
 
 import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf } from './hyp.js';
-import { clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, sampleHypSeg, pantsColouring, shapeKey } from './hyp-pieces.js';
+import {
+  clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
+  EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX,
+} from './hyp-pieces.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
 import { famousOf, famousInfo } from './famous-shapes.js';
 import { QUOTIENT_PALETTE } from './quotient-palette.js';
 
-export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE };
+export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE, SUB_EDGE_RIB, SUB_EDGE_WMAX };
 
-/** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
-export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;
 /** A seam, the side a hexagon shares with its own mirror image. */
 export const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
 
-const segsOf = (a, b) => Math.max(2, Math.min(16, Math.ceil(dist(a, b) / 0.4)));
-const thinLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color, segs: segsOf(a, b) });
+const thinLine = (a, b, color) => hypLineStrand(a, b, { color, segs: segsOf(a, b) });
 // Use look: 'edge' so every painter mixes seam lines with edge ink (like thinLine and kaleido.js);
 // look: 'plain' drew raw `deep`, disappearing against the deep fill on ∗23∞, 23∞, ∞∞∞, and 22f.
 const seamLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: BOUND_RIB, wmax: BOUND_WMAX, color, segs: segsOf(a, b) });
@@ -108,7 +108,6 @@ function rigidGroup(orders) {
 // ---- the fan: a hexagon cut from its middle to its corners and to the middles of its sides
 
 const unit2 = (v) => { const r = Math.hypot(v[0], v[1]) || 1; return [v[0] / r, v[1] / r]; };
-const midOf = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 /**
  * The directions of a fan's lines from the tile's middle (the origin of its own coordinates), counter-clockwise:
  * to every corner ('v') and to the middle of every side ('e'), in turn. A cusp is one corner, at the end of the
@@ -153,22 +152,13 @@ function fanPieces(H, Ci) {
  */
 function tileEntry(H, Ci, pieces, [light, deep], strips = null) {
   const strands = strips ? strips.fills.slice() : [], lines = strips ? strips.lines.slice() : [], drawn = new Set(), whole = wholeOf(H).map((v) => apply(Ci, v));
-  const sides = whole.length >= 3 ? normalsOf(whole) : [];
-  const onRim = (m) => sides.some((n) => Math.abs(mdot(m, n)) < 1e-7 * (1 + m[2]));
+  const sides = whole.length >= 3 ? normalsOf(whole) : [], line = (p, q) => { const ln = thinLine(p, q, deep); if (ln) lines.push(ln); };
   let fills = 0;
   for (const { poly, odd } of pieces) {
     const f = poly.length >= 3 ? fillStrand(poly, odd ? deep : light, odd ? light : deep) : null;
     if (!f) continue;
     strands.push(f); fills++;
-    for (let k = 0; k < poly.length; k++) {
-      const p = poly[k], q = poly[(k + 1) % poly.length], m = midOf(p, q), s = Math.sqrt(Math.max(1e-300, m[2] * m[2] - m[0] * m[0] - m[1] * m[1]));
-      if (onRim([m[0] / s, m[1] / s, m[2] / s])) continue;
-      const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
-      if (drawn.has(key)) continue;
-      drawn.add(key);
-      const ln = thinLine(p, q, deep);
-      if (ln) lines.push(ln);
-    }
+    innerSides(poly, sides, drawn, line);
   }
   const { cuffs, seams } = partsOf(H);
   for (const [a, b] of seams) { const ln = seamLine(apply(Ci, a), apply(Ci, b), deep); if (ln) lines.push(ln); }
@@ -264,7 +254,7 @@ function squeezedStrips(st, y, H, Ci, [light, deep]) {
   const n = H.verts.length, a = H.verts[side.from], b = H.verts[(side.from + 1) % n], w = dist(a, b);
   if (!(w > 1e-6)) return null;
   // (a frame at the middle of the stretch, heading along it; the funnel is beyond the cuff, where its normal points)
-  const F0 = frameToward(unitPt([a[0] + b[0], a[1] + b[1], a[2] + b[2]]), b), F = mul(Ci, F0), out = mdot(leftOf(F0), side.n) > 0 ? 1 : -1;
+  const F0 = frameToward(unitPt(midOf(a, b)), b), F = mul(Ci, F0), out = mdot(leftOf(F0), side.n) > 0 ? 1 : -1;
   const h = out * stripHeight(cut.len), fill = stripFill(F, -w / 2, w / 2, h, light, deep);
   if (!fill) return null;
   const at = (u, q) => apply(F, offWaist(u, q));

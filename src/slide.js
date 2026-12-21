@@ -52,10 +52,11 @@ export function runSlide({ width, place, done = () => {}, still = false, ms = SL
     if (!on) return;
     const t = clock();
     if (t0 === null) { t0 = t; tWas = t; id = raf(tick); return; }
-    el += stall > 0 ? Math.min(stall, t - tWas) : t - tWas;
+    const step = stall > 0 ? Math.min(stall, t - tWas) : t - tWas;
+    el += step;
     const u = el / ms;
     if (u >= 1) { end(); return; }
-    const p = ease(u), dt = Math.max(1, stall > 0 ? Math.min(stall, t - tWas) : t - tWas);
+    const p = ease(u), dt = Math.max(1, step);
     // (the speed in px a frame of sixty to the second, whatever the screen's own rate; `way(p)` says how far a
     //  thing has gone at p where that is not p of the width)
     const went = way ? way(p) - way(pWas) : (p - pWas) * width;
@@ -94,8 +95,10 @@ export function runBookSlide({
   const finish = () => {
     if (!on) return;
     on = false;
-    phase = null;
     if (holdId) { caf(holdId); holdId = 0; }
+    const running = phase;
+    phase = null;
+    if (running) running.cancel();
     doSwap();
     place(0, 1);
     done();
@@ -150,20 +153,7 @@ export function runBookSlide({
     caf,
     clock,
   });
-  return {
-    cancel() {
-      if (!on) return;
-      if (holdId) { caf(holdId); holdId = 0; }
-      const p = phase;
-      phase = null;
-      on = false;
-      if (p) p.cancel();
-      doSwap();
-      place(0, 1);
-      done();
-    },
-    running: () => on,
-  };
+  return { cancel: finish, running: () => on };
 }
 
 // Critically-damped spring glides for catalog cards (sampled at 120 Hz for Web Animations keyframes with quantized blur).

@@ -67,6 +67,23 @@ export function clipSegment(a, b, normals) {
   }
   return dist(a, b) > 1e-6 ? [a, b] : null;
 }
+/** The way to the middle of a and b (unitPt of it is the point half-way between them). */
+export const midOf = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+/**
+ * The lines between the pieces of a polygon, each once: draw(p, q) for every side of the piece `poly` that lies on no side
+ * of the polygon (`sides`, their normals) and is not in `drawn` yet, the set of those met.
+ */
+export function innerSides(poly, sides, drawn, draw) {
+  const onRim = (m) => sides.some((n) => Math.abs(mdot(m, n)) < 1e-7 * (1 + m[2]));
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], m = midOf(p, q), s = Math.sqrt(Math.max(1e-300, m[2] * m[2] - m[0] * m[0] - m[1] * m[1]));
+    if (onRim([m[0] / s, m[1] / s, m[2] / s])) continue;
+    const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
+    if (drawn.has(key)) continue;
+    drawn.add(key);
+    draw(p, q);
+  }
+}
 /** The area of a convex polygon. */
 export function areaOf(poly) {
   let s = 0;
@@ -147,8 +164,12 @@ export function sampleHypSeg(a, b, steps = 4) {
   return out;
 }
 
+/** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
+export const EDGE_RIB = 0.008, EDGE_WMAX = 1.6;
+/** In how many steps the painters are given a line from a to b. */
+export const segsOf = (a, b) => Math.max(2, Math.min(16, Math.ceil(dist(a, b) / 0.4)));
 /** Build an open hyperbolic geodesic line strand from `a` to `b`. */
-export function hypLineStrand(a, b, { look = 'edge', rib = 0.008, wmax = 1.6, color = null, segs = 4 } = {}) {
+export function hypLineStrand(a, b, { look = 'edge', rib = EDGE_RIB, wmax = EDGE_WMAX, color = null, segs = 4 } = {}) {
   const d = dist(a, b);
   if (!(d > 1e-5)) return null;
   const pts = sampleHypSeg(a, b, segs);

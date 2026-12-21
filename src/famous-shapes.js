@@ -23,7 +23,7 @@
 import { decode } from './model.js';
 import { geometry, cloneState, tilesWithin } from './tree.js';
 import { I3, apply, mul, inv, mdot, mcross, unitLn, reflect, dist, det } from './hyp.js';
-import { clipConvex, normalsOf, wholeOf, partsOf, areaOf, fillStrand, hypLineStrand, shapeKey } from './hyp-pieces.js';
+import { clipConvex, normalsOf, wholeOf, partsOf, areaOf, fillStrand, hypLineStrand, innerSides, segsOf, shapeKey } from './hyp-pieces.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 
 /**
@@ -163,11 +163,6 @@ function memoOf(model) {
 
 // ---- the layer at a shape
 
-const segsOf = (a, b) => Math.max(2, Math.min(16, Math.ceil(dist(a, b) / 0.4)));
-const midOf = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-/** A line between two triangles: half its width on the surface, and its width on the screen at most (px). As subtiling.js. */
-const EDGE_RIB = 0.008, EDGE_WMAX = 1.6;
-
 /**
  * The triangles of the group that lie within `reach` of the middle of the root hexagon's coordinates, the first of
  * them at the frame F: [{ tri: [three points], odd }], odd for an image by an odd count of mirrors.
@@ -213,7 +208,10 @@ function buildAt(sh, lay, hue, palette) {
     // (how far the hexagon reaches from its own middle, to pass by the triangles that cannot touch it)
     const mid = H.centre, wide = Math.max(...whole.map((v) => dist(mid, v)));
     const strands = [], lines = [], drawn = new Set();
-    const onRim = (m) => sides.some((n) => Math.abs(mdot(m, n)) < 1e-7 * (1 + m[2]));
+    const line = (p, q, color, look) => {
+      const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { ...look, color, segs: segsOf(p, q) });
+      if (ln) { ln.flipColor = color; lines.push(ln); }
+    };
     for (const { tri: T, odd } of all) {
       let Th = T.map((v) => apply(Mi, v));
       if (Math.min(dist(mid, Th[0]), dist(mid, Th[1]), dist(mid, Th[2])) > wide + 1.2) continue;
@@ -226,25 +224,11 @@ function buildAt(sh, lay, hue, palette) {
       const tone = odd ? deep : light, f = fillStrand(piece.map((v) => apply(Ci, v)), tone, tone);
       if (!f) continue;
       strands.push(f); fills++; area += a;
-      for (let i = 0; i < piece.length; i++) {
-        const p = piece[i], q = piece[(i + 1) % piece.length], m = midOf(p, q), s = Math.sqrt(Math.max(1e-300, m[2] * m[2] - m[0] * m[0] - m[1] * m[1]));
-        if (onRim([m[0] / s, m[1] / s, m[2] / s])) continue;
-        const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], id = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
-        if (drawn.has(id)) continue;
-        drawn.add(id);
-        const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { look: 'edge', rib: EDGE_RIB, wmax: EDGE_WMAX, color: deep, segs: segsOf(p, q) });
-        if (ln) { ln.flipColor = deep; lines.push(ln); }
-      }
+      innerSides(piece, sides, drawn, (p, q) => line(p, q, deep));
     }
     const hexParts = partsOf(H);
-    for (const [p, q] of hexParts.seams) {
-      const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { look: 'edge', rib: EDGE_RIB, wmax: EDGE_WMAX, color: deep, segs: segsOf(p, q) });
-      if (ln) { ln.flipColor = deep; lines.push(ln); }
-    }
-    for (const [p, q] of hexParts.cuffs) {
-      const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: segsOf(p, q) });
-      if (ln) { ln.flipColor = PANTS_INK; lines.push(ln); }
-    }
+    for (const [p, q] of hexParts.seams) line(p, q, deep);
+    for (const [p, q] of hexParts.cuffs) line(p, q, PANTS_INK, { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX });
     let far = 0;
     for (const s of strands) if (s.reach > far) far = s.reach;
     out[k] = Object.assign([...strands, ...lines], { strands: true, reach: far });

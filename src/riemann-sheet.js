@@ -301,14 +301,14 @@ export function sheetShutterTaps(reachPx, stepPx, nTaps, onePass, out) {
   // of some 350 px and more), the longest stride and the most strides, and the moments stand further apart.
   const inStep = Math.ceil(want / (1 + soft) - 1e-9), least = Math.ceil(1 / soft - 1e-9);
   let most = Math.floor((SHEET_NODES_MAX + 1) / (1 + soft));
-  while (most > 0 && most + Math.ceil(soft * most - 1e-9) - 1 > SHEET_NODES_MAX) most--;
+  while (most > 0 && sheetNodes(most, soft) > SHEET_NODES_MAX) most--;
   if (most < least) return out;
   let n1 = SHEET_STRIDE_MAX, n = most, reads = Infinity;
   for (let k = 2; k <= SHEET_STRIDE_MAX; k++) {
     let nk = Math.max(Math.ceil(inStep / k), least);
     while (nk <= most && sheetSoftEndOff(nk, soft) > 0.01) nk++;
     if (nk > most) continue;
-    const r = 2 * k - 1 + nk + Math.ceil(soft * nk - 1e-9) - 1;
+    const r = 2 * k - 1 + sheetNodes(nk, soft);
     if (r < reads) { reads = r; n1 = k; n = nk; }
   }
   const nodes = sheetNodes(n, soft);
