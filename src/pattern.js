@@ -15,9 +15,9 @@
 //
 // A model is { kind: 'H', st, geo } or { kind: 'E', st } (model.js builds them).
 
-import { I3, mul, apply, inv, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, frameToward, pointOn, horo, tx, ORIGIN } from './hyp.js';
+import { I3, mul, apply, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, pointOn, posOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler } from './tree.js';
+import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder } from './tree.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
 import { neighboursFlat, modelOf } from './flat.js';
@@ -25,10 +25,10 @@ import { collarsEuclid } from './euclidean.js';
 import { collarsSphere, clipHalfPlane } from './sphere.js';
 import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,
-  ringCount, softenArr, cornerFrame, neckDepth, around, rims, pick,
+  ringCount, softenArr, cornerFrame, cornerBase, neckDepth, rims, pick,
 } from './collars-h.js';
 
-const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1], FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
+const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 const SAMPLES = 40;
 export {
@@ -242,230 +242,150 @@ export const protoStats = {
   },
 };
 
+/**
+ * The stretches of mirror in a collar's pair of pants: { segs: [{ a, b: the ends; ai, bi: which of `verts` they are; Xa, Xb:
+ * the corner at infinity such an end runs to; aExt, bExt: how far it goes on where an open half-funnel lies beyond }],
+ * verts }. The top pants of a collar have their middle line alone, the others the seams. Null where there is none.
+ */
+function collarStretches(st, H, pp) {
+  const segs = [], verts = [];
+  const vert = (p) => { const at = verts.indexOf(p); return at >= 0 ? at : verts.push(p) - 1; };
+  const cuspOf = (E) => (E && E.kind === 'cusp' ? E.X : null);
+  if (pp[1].twin) {
+    const E = H.end[2];
+    const far = E.kind === 'cone' ? E.P : E.kind === 'cusp' ? cuspMiddle(E) : apply(E.K, [Math.sinh(E.len / 4), 0, Math.cosh(E.len / 4)]);
+    if (dist(ORIGIN, far) > 1e-9) segs.push({ a: ORIGIN, b: far, ai: vert(ORIGIN), bi: vert(far), Xa: null, Xb: cuspOf(E), aExt: null, bExt: null });
+  } else {
+    const goesOn = (i) => st.mirrorDouble === 'half-funnel' && pp[i].c !== undefined && !!st.cuts[pp[i].c].open;
+    const past = (a, b) => pointOn(frameAt(a, neg(tangentToward(a, b))), FAR);      // (beyond a, on the line from b)
+    for (const sd of H.sides) {
+      if (sd.seam === undefined) continue;
+      const a = H.verts[sd.from], b = H.verts[(sd.from + 1) % H.verts.length], i = (sd.seam + 1) % 3, j = (sd.seam + 2) % 3;
+      if (!(dist(a, b) > 1e-9)) continue;
+      segs.push({ a, b, ai: vert(a), bi: vert(b), Xa: cuspOf(H.end[i]), Xb: cuspOf(H.end[j]), aExt: goesOn(i) ? past(a, b) : null, bExt: goesOn(j) ? past(b, a) : null });
+    }
+  }
+  return segs.length ? { segs, verts } : null;
+}
+
+// what an end's record shows, by `kind`, beside its corner, row or edge (0: nothing more)
+const CUSP = 1, CONE = 2, FUNNEL = 3, LINE = 4;
+/**
+ * What the end i of the pair of pants y shows, in the frame of the pants as they lie (0) and of their mirror image (1), so
+ * that a copy of it takes one matrix product: a corner, the row of a waist, the edge of a mirror, and its `kind`. Null for
+ * an end that only stands for another's mirror image. `collar`: the pants belong to a crown's collar, whose mirrors are
+ * drawn as stretches.
+ */
+function endRecord(geo, st, y, i, collar) {
+  const H = geo.hex[y], pp = st.pants[y], top = !!pp[1].twin, e = pp[i], end = H.end[i], refl = H.refl[(i + 1) % 3];
+  const twinCone = !!(e.twin && e.f !== undefined), border = twinBorder(st, e);
+  if (e.twin && !twinCone && !border) return null;
+  const cut = e.c !== undefined ? st.cuts[e.c] : null;
+  const isMirror = !!(cut && cut.mir !== undefined), isCross = !!(cut && cut.cross !== undefined), isTrans = !!(cut && cut.o !== undefined);
+  const edgeOk = !collar || st.mirrorDouble === 'half-funnel' || (st.mirrorDouble === 'two-border' && (isMirror || isCross));
+  const isRow = e.s !== undefined, isEdge = !isRow && !!cut && edgeOk && (isMirror || cut.crown !== undefined || isCross);
+  const isOpen = !!(cut && cut.open), isHalfFunnelOpen = isEdge && st.mirrorDouble === 'half-funnel' && isOpen;
+
+  let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null;
+  const isCorner = e.k !== undefined, isCornerCusp = isCorner && end.kind === 'cusp';
+  if (isCorner) {
+    cornerT0 = cornerBase(H, i, top);
+    cornerT1 = top ? mul(refl, cornerT0) : cornerT0;
+    cornerP0 = posOf(cornerT0);
+    cornerP1 = posOf(cornerT1);
+  }
+
+  // The frame it is laid in: its own, or for the twin of a cone point the first end's turned over.
+  const E = twinCone ? H.end[0] : end, T0 = twinCone ? FLIP_X : null, T1 = twinCone ? mul(refl, FLIP_X) : refl;
+  const kind = isCorner ? 0 : e.f !== undefined ? (E.kind === 'cusp' ? CUSP : CONE) : isOpen ? FUNNEL : cut && cut.vis ? LINE : 0;
+
+  let K0 = null, K1 = null, Kp0 = null, Kp1 = null;
+  let edgeBeside0 = null, edgeBeside1 = null, edgeFlip = 0, hfPr = null;
+  if (kind === CUSP || (!isCorner && (isRow || isEdge))) {
+    // Use the reflected origin of the first cuff. The twin's own frame
+    // starts half a cuff away, so the nearer copy could move the source.
+    K0 = border ? mul(FLIP_X, H.end[0].K) : T0 ? mul(T0, E.K) : E.K;
+    K1 = mul(T1, T0 ? E.K : K0);
+    Kp0 = posOf(K0);
+    Kp1 = posOf(K1);
+    if (isEdge) {
+      edgeBeside0 = apply(K0, BESIDE);
+      edgeBeside1 = apply(K1, BESIDE);
+      edgeFlip = det(K0) < 0 ? 1 : 0;
+      if (isHalfFunnelOpen) {
+        const qh = 0.25 * (end.len || 2.4);
+        hfPr = apply(end.K, [Math.sinh(qh), 0, Math.cosh(qh)]);
+      }
+    }
+  }
+  let P0 = null, P1 = null, X0 = null, X1 = null;
+  if (kind === CUSP) { X0 = T0 ? apply(T0, E.X) : E.X; X1 = apply(T1, E.X); }
+  else if (kind === CONE) { P0 = T0 ? apply(T0, E.P) : E.P; P1 = apply(T1, E.P); }
+
+  // Precompute canonical side-0 origin for side-1 translation waists (tree.js glues s=0 onto s=1 with shift L/2 + tw*L)
+  let transP0 = null, transP1 = null;
+  if (isTrans && e.s === 1 && cut.len > 0 && K0) {
+    transP0 = apply(mul(K0, tx(0.5 * cut.len + (cut.tw || 0) * cut.len)), ORIGIN);
+    transP1 = apply(refl, transP0);
+  }
+  return {
+    f: e.f,
+    k: e.k,
+    c: e.c,
+    cInt: cut ? (Number(e.c) | 0) : 0,
+    s: e.s,
+    refl,
+    end,
+    isCorner,
+    isCornerCusp,
+    cornerT0, cornerT1, cornerP0, cornerP1,
+    cornerX: isCornerCusp ? end.X : null,
+    halfLenLim: cut ? cut.len / 2 + 0.6 : 0,
+    isRow,
+    isEdge,
+    isHalfFunnelOpen,
+    edgeBeside0, edgeBeside1, edgeFlip, hfPr,
+    isMirror,
+    isCross,
+    isArc: !!(cut && cut.arc !== undefined),
+    isTrans,
+    baseOrient: kind === LINE && K0 && end.n && !(mdot([K0[0], K0[3], K0[6]], mcross(end.n, Kp0)) >= 0) ? -1 : 1,
+    K0, K1, Kp0, Kp1,
+    transP0, transP1,
+    T0, T1, P0, P1, X0, X1,
+    n: kind === FUNNEL || kind === LINE ? end.n : null,
+    kind,
+  };
+}
+/** The closed line of a handle: what a waist's first end (s = 0) shows besides its row, or null. */
+function loopRecord(geo, y, i, e) {
+  const G = geo.glueOf && geo.glueOf[y + ':' + i], gd = G ? describeIso('H', G) : null;
+  if (!(gd && gd.axis && (gd.type === 'slide' || gd.type === 'glide'))) return null;
+  const ax = gd.axis, q = unitPt([ax[2] * ax[0], ax[2] * ax[1], 1 + ax[2] * ax[2]]);
+  return {
+    f: undefined, k: undefined, c: undefined, cInt: (Number(e.c) | 0) + 10000, s: undefined,
+    isCorner: false, isRow: false, isEdge: false, isHalfFunnelOpen: false,
+    isMirror: false, isCross: false, isArc: false, isTrans: true, isLoop: true,
+    loopOrigin: q, loopLen: gd.length || 0,
+    baseOrient: mdot(apply(G, q), mcross(ax, q)) >= 0 ? 1 : -1, n: ax, kind: LINE,
+  };
+}
+/** What each pair of pants shows: { collarSegs, collarVerts, activeEnds, lineEnds }; lineEnds: the ends that show a line or a funnel. */
 function getSceneMeta(geo, st) {
   if (geo._sceneMeta) return geo._sceneMeta;
-  const meta = new Array(st.pants.length);
   const allMirSeams = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel';
-  for (let y = 0; y < st.pants.length; y++) {
-    const H = geo.hex[y], pp = st.pants[y], top = !!pp[1].twin, collar = top || allMirSeams || pp.some((e) => e.k !== undefined);
-    let collarSegs = null, collarVerts = null;
-    if (collar) {
-      const E2 = H.end[2], nv = H.verts.length;
-      const far = top ? (E2.kind === 'cone' ? E2.P : E2.kind === 'cusp' ? apply(mul(E2.K, horo(0.25)), ORIGIN) : apply(E2.K, [Math.sinh(E2.len / 4), 0, Math.cosh(E2.len / 4)])) : null;
-      const rawSegs = [];
-      const verts = [];
-      const addVert = (pt) => {
-        for (let vi = 0; vi < verts.length; vi++) if (verts[vi] === pt) return vi;
-        verts.push(pt);
-        return verts.length - 1;
-      };
-      if (top) {
-        if (dist(ORIGIN, far) > 1e-9) {
-          rawSegs.push({ a: ORIGIN, b: far, ai: addVert(ORIGIN), bi: addVert(far), Xa: null, Xb: E2 && E2.kind === 'cusp' ? E2.X : null, aExt: null, bExt: null });
-        }
-      } else if (st.mirrorDouble === 'half-funnel') {
-        for (let si = 0; si < H.sides.length; si++) {
-          const sd = H.sides[si];
-          if (sd.seam === undefined) continue;
-          const a = H.verts[sd.from], b = H.verts[(sd.from + 1) % nv];
-          if (!(dist(a, b) > 1e-9)) continue;
-          const eA = (sd.seam + 1) % 3, eB = (sd.seam + 2) % 3;
-          const Ea = H.end[eA], Eb = H.end[eB];
-          const openA = pp[eA].c !== undefined && !!st.cuts[pp[eA].c].open;
-          const openB = pp[eB].c !== undefined && !!st.cuts[pp[eB].c].open;
-          const aExt = openA ? pointOn(frameAt(a, neg(tangentToward(a, b))), FAR) : null;
-          const bExt = openB ? pointOn(frameAt(b, neg(tangentToward(b, a))), FAR) : null;
-          rawSegs.push({ a, b, ai: addVert(a), bi: addVert(b), Xa: Ea && Ea.kind === 'cusp' ? Ea.X : null, Xb: Eb && Eb.kind === 'cusp' ? Eb.X : null, aExt, bExt });
-        }
-      } else {
-        for (let si = 0; si < H.sides.length; si++) {
-          const sd = H.sides[si];
-          if (sd.seam === undefined) continue;
-          const a = H.verts[sd.from], b = H.verts[(sd.from + 1) % nv];
-          if (!(dist(a, b) > 1e-9)) continue;
-          const Ea = H.end[(sd.seam + 1) % 3], Eb = H.end[(sd.seam + 2) % 3];
-          rawSegs.push({ a, b, ai: addVert(a), bi: addVert(b), Xa: Ea && Ea.kind === 'cusp' ? Ea.X : null, Xb: Eb && Eb.kind === 'cusp' ? Eb.X : null, aExt: null, bExt: null });
-        }
-      }
-      if (rawSegs.length) { collarSegs = rawSegs; collarVerts = verts; }
-    }
-    const activeEnds = [];
+  geo._sceneMeta = st.pants.map((pp, y) => {
+    const collar = !!pp[1].twin || allMirSeams || pp.some((e) => e.k !== undefined);
+    const mirror = collar ? collarStretches(st, geo.hex[y], pp) : null, activeEnds = [];
     for (let i = 0; i < 3; i++) {
-      const e = pp[i];
-      const twinCone = !!(e.twin && e.f !== undefined);
-      const twinBorder = !!(e.twin && st.mirrorDouble === 'two-border' && e.c !== undefined && (st.cuts[e.c].mir !== undefined || st.cuts[e.c].cross !== undefined));
-      if (e.twin && !twinCone && !twinBorder) continue;
-      const end = H.end[i], refl = H.refl[(i + 1) % 3];
-      const cut = e.c !== undefined ? st.cuts[e.c] : null;
-      const isMir = !!(cut && cut.mir !== undefined);
-      const isCr = !!(cut && cut.cross !== undefined);
-      const isArcCut = !!(cut && cut.arc !== undefined);
-      const isTr = !!(cut && cut.o !== undefined);
-      const edgeOk = !collar || st.mirrorDouble === 'half-funnel' || (st.mirrorDouble === 'two-border' && (isMir || isCr));
-      const isRow = e.s !== undefined;
-      const isEdge = !isRow && e.c !== undefined && edgeOk && (isMir || cut.crown !== undefined || isCr);
-      const isOpen = !!(cut && cut.open);
-      const isVis = !!(cut && !cut.open && cut.vis);
-      const isHalfFunnelOpen = isEdge && st.mirrorDouble === 'half-funnel' && isOpen;
-
-      let cornerT0 = null, cornerT1 = null, cornerP0 = null, cornerP1 = null;
-      let cuspCornerF0 = null, cuspCornerF1 = null, cuspCornerP0 = null, cuspCornerP1 = null;
-      const isCorner = e.k !== undefined;
-      const isCornerCusp = isCorner && end.kind === 'cusp';
-      if (isCorner) {
-        if (isCornerCusp) {
-          cuspCornerF0 = top ? mul(end.K, horo(0.25)) : end.K;
-          cuspCornerF1 = top ? mul(refl, cuspCornerF0) : cuspCornerF0;
-          cuspCornerP0 = [cuspCornerF0[2], cuspCornerF0[5], cuspCornerF0[8]];
-          cuspCornerP1 = [cuspCornerF1[2], cuspCornerF1[5], cuspCornerF1[8]];
-        } else {
-          const P = end.P;
-          if (top) {
-            cornerT0 = frameToward(P, ORIGIN);
-          } else {
-            const idx = H.verts.indexOf(P);
-            let q = P;
-            for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(idx + s) % H.verts.length];
-            cornerT0 = dist(q, P) > 1e-9 ? frameToward(P, q) : I3.slice();
-          }
-          cornerT1 = top ? mul(refl, cornerT0) : cornerT0;
-          cornerP0 = [cornerT0[2], cornerT0[5], cornerT0[8]];
-          cornerP1 = [cornerT1[2], cornerT1[5], cornerT1[8]];
-        }
-      }
-
-      // Precompute parity-folded K / P / X / beside so par === 1 needs only ONE matrix multiply instead of TWO
-      let K0 = null, K1 = null, Kp0 = null, Kp1 = null;
-      let edgeBeside0 = null, edgeBeside1 = null, edgeFlip = 0, hfPr = null;
-      if (!isCorner && (isRow || isEdge || (!twinCone && e.f !== undefined && end.kind === 'cusp'))) {
-        // Use the reflected origin of the first cuff. The twin's own frame
-        // starts half a cuff away, so the nearer copy could move the source.
-        K0 = twinBorder ? mul(FLIP_X, H.end[0].K) : end.K;
-        K1 = mul(refl, K0);
-        Kp0 = [K0[2], K0[5], K0[8]];
-        Kp1 = [K1[2], K1[5], K1[8]];
-        if (isEdge) {
-          edgeBeside0 = apply(K0, BESIDE);
-          edgeBeside1 = apply(K1, BESIDE);
-          edgeFlip = det(K0) < 0 ? 1 : 0;
-          if (isHalfFunnelOpen) {
-            const qh = 0.25 * (end.len || 2.4);
-            hfPr = apply(end.K, [Math.sinh(qh), 0, Math.cosh(qh)]);
-          }
-        }
-      }
-
-      let P0 = null, P1 = null, X0 = null, X1 = null, twinT0 = null, twinT1 = null, twinK0 = null, twinK1 = null, twinKp0 = null, twinKp1 = null;
-      let twinIsCusp = false;
-      if (twinCone) {
-        const E0 = H.end[0];
-        twinIsCusp = E0.kind === 'cusp';
-        twinT0 = FLIP_X;
-        twinT1 = mul(refl, FLIP_X);
-        if (twinIsCusp) {
-          twinK0 = mul(twinT0, E0.K);
-          twinK1 = mul(twinT1, E0.K);
-          twinKp0 = [twinK0[2], twinK0[5], twinK0[8]];
-          twinKp1 = [twinK1[2], twinK1[5], twinK1[8]];
-          X0 = apply(twinT0, E0.X);
-          X1 = apply(twinT1, E0.X);
-        } else {
-          P0 = apply(twinT0, E0.P);
-          P1 = apply(twinT1, E0.P);
-        }
-      } else if (!isCorner && e.f !== undefined) {
-        if (end.kind === 'cusp') {
-          X0 = end.X;
-          X1 = apply(refl, end.X);
-        } else {
-          P0 = end.P;
-          P1 = apply(refl, end.P);
-        }
-      }
-
-      // Main classification for phase 3 (mutually exclusive)
-      // 0: none, 1: twinCusp, 2: twinCone, 3: cusp, 4: cone, 5: funnel, 6: line
-      let kind3 = 0;
-      if (!isCorner) {
-        if (twinCone) kind3 = twinIsCusp ? 1 : 2;
-        else if (e.f !== undefined) kind3 = end.kind === 'cusp' ? 3 : 4;
-        else if (isOpen) kind3 = 5;
-        else if (isVis) kind3 = 6;
-      }
-
-      const baseOrient = (kind3 === 6 && K0 && end && end.n)
-        ? (mdot([K0[0], K0[3], K0[6]], mcross(end.n, Kp0)) >= 0 ? 1 : -1)
-        : 1;
-
-      // Precompute canonical side-0 origin for side-1 translation waists (tree.js glues s=0 onto s=1 with shift L/2 + tw*L)
-      let transP0 = null, transP1 = null;
-      if (isTr && e.s === 1 && cut && cut.len > 0 && K0) {
-        transP0 = apply(mul(K0, tx(0.5 * cut.len + (cut.tw || 0) * cut.len)), ORIGIN);
-        transP1 = apply(refl, transP0);
-      }
-
-      const endObj = {
-        e,
-        f: e.f,
-        k: e.k,
-        c: e.c,
-        cNum: e.c !== undefined ? Number(e.c) : 0,
-        cInt: e.c !== undefined ? (Number(e.c) | 0) : 0,
-        s: e.s,
-        refl,
-        end,
-        isCorner,
-        isCornerCusp,
-        cornerT0, cornerT1, cornerP0, cornerP1,
-        cuspCornerF0, cuspCornerF1, cuspCornerP0, cuspCornerP1,
-        cornerX: isCornerCusp ? end.X : null,
-        halfLenLim: cut ? cut.len / 2 + 0.6 : 0,
-        isRow,
-        isEdge,
-        isHalfFunnelOpen,
-        edgeBeside0, edgeBeside1, edgeFlip, hfPr,
-        isMirror: isMir,
-        isCross: isCr,
-        isArc: isArcCut,
-        isTrans: isTr,
-        baseOrient,
-        K0, K1, Kp0, Kp1,
-        transP0, transP1,
-        P0, P1, X0, X1,
-        twinT0, twinT1, twinK0, twinK1, twinKp0, twinKp1,
-        n: (kind3 === 5 || kind3 === 6) ? end.n : null,
-        kind3,
-      };
-      activeEnds.push(endObj);
-      if (isTr && e.s === 0 && geo.glueOf) {
-        const G = geo.glueOf[y + ':' + i];
-        const gd = G ? describeIso('H', G) : null;
-        if (gd && gd.axis && (gd.type === 'slide' || gd.type === 'glide')) {
-          const ax = gd.axis;
-          const q = unitPt([ax[2] * ax[0], ax[2] * ax[1], 1 + ax[2] * ax[2]]);
-          const loopOrient = mdot(apply(G, q), mcross(ax, q)) >= 0 ? 1 : -1;
-          activeEnds.push({
-            e, f: undefined, k: undefined, c: undefined, cNum: Number(e.c) + 10000, cInt: (Number(e.c) | 0) + 10000, s: undefined,
-            isCorner: false, isRow: false, isEdge: false, isHalfFunnelOpen: false,
-            isMirror: false, isCross: false, isArc: false, isTrans: true, isLoop: true,
-            loopOrigin: q, loopLen: gd.length || 0,
-            baseOrient: loopOrient, n: ax, kind3: 6,
-          });
-        }
-      }
+      const em = endRecord(geo, st, y, i, collar), loop = em && em.isTrans && em.s === 0 ? loopRecord(geo, y, i, pp[i]) : null;
+      if (em) activeEnds.push(em);
+      if (loop) activeEnds.push(loop);
     }
-    let lineEnds = null;
-    for (let i = 0; i < activeEnds.length; i++) {
-      const k3 = activeEnds[i].kind3;
-      if (k3 === 5 || k3 === 6) {
-        if (!lineEnds) lineEnds = [activeEnds[i]];
-        else lineEnds.push(activeEnds[i]);
-      }
-    }
-    meta[y] = { top, collar, collarSegs, collarVerts, activeEnds, lineEnds };
-  }
-  geo._sceneMeta = meta;
-  return meta;
+    const lineEnds = activeEnds.filter((em) => em.kind === FUNNEL || em.kind === LINE);
+    return { collarSegs: mirror && mirror.segs, collarVerts: mirror && mirror.verts, activeEnds, lineEnds: lineEnds.length ? lineEnds : null };
+  });
+  return geo._sceneMeta;
 }
 
 function mul9(a, b) {
@@ -490,14 +410,12 @@ function apply3(a, v) {
 // Carry the origin of each dashed line in the same frame as its normal.
 // A walk made ahead of a pan starts from an earlier camera. Reconstructing
 // this point later from the camera at draw time would move the dashes.
+const cuffOrigin = (em, par) => (par === 0 ? em.Kp0 || em.end.a : em.Kp1 || (em.end.a && apply3(em.refl, em.end.a)));
 function tileLine(em, Ma, par, flip, n) {
   const line = { c: em.c, orient: flip * (em.baseOrient || 1), n };
   if (em.isMirror) line.mirror = true;
   if (em.isCross || em.isArc || em.isTrans) {
-    const p = em.isLoop ? em.loopOrigin
-      : (em.isTrans && em.s === 1 && em.transP0) ? (par === 0 ? em.transP0 : em.transP1)
-        : (par === 0 ? em.Kp0 || (em.end && em.end.a)
-          : em.Kp1 || (em.refl && em.end && em.end.a ? apply3(em.refl, em.end.a) : em.end && em.end.a));
+    const p = em.isLoop ? em.loopOrigin : em.isTrans && em.s === 1 && em.transP0 ? (par === 0 ? em.transP0 : em.transP1) : cuffOrigin(em, par);
     if (p) line.dashOrigin = apply3(Ma, p);
     if (em.isCross) line.cross = true;
     if (em.isArc) line.arc = true;
@@ -508,18 +426,19 @@ function tileLine(em, Ma, par, flip, n) {
 }
 
 function tileFunnel(em, Ma, par, flip, n) {
-  const fn = { c: em.c, orient: flip, n };
-  const p = par === 0 ? em.Kp0 || (em.end && em.end.a)
-    : em.Kp1 || (em.refl && em.end && em.end.a ? apply3(em.refl, em.end.a) : em.end && em.end.a);
+  const fn = { c: em.c, orient: flip, n }, p = cuffOrigin(em, par);
   if (p) fn.dashOrigin = apply3(Ma, p);
   return fn;
 }
+/** -1 on a tile that is a mirror image, 1 on any other. */
+const flipOf = (Ma) => (det(Ma) < 0 ? -1 : 1);
 
 const _extVerts = new Array(8);
+/** The list with x added to it: a new one, where there was none yet. */
+const add = (list, x) => { if (!list) return [x]; list.push(x); return list; };
 /** Extract all tile-local features in the tile's anchor frame (t.Ma), attached to t.feats. */
 export function extractTileFeats(geo, st, t) {
-  const meta = geo._sceneMeta || getSceneMeta(geo, st);
-  const m = meta[t.y], Ma = t.Ma || t.M, par = t.par;
+  const m = (geo._sceneMeta || getSceneMeta(geo, st))[t.y], Ma = t.Ma || t.M, par = t.par;
   let segs = null, corners = null, tips = null, rows = null, edges = null, cusps = null, ideal = null, cones = null, funnels = null, lines = null;
   let maCopy = null;
   const cSegs = m.collarSegs;
@@ -544,57 +463,29 @@ export function extractTileFeats(geo, st, t) {
   for (let i = 0; i < activeEnds.length; i++) {
     const em = activeEnds[i];
     if (em.isCorner) {
-      if (em.isCornerCusp) {
-        const F = mul9(Ma, par === 0 ? em.cuspCornerF0 : em.cuspCornerF1);
-        const ci = { k: em.k, T: F, p: [F[2], F[5], F[8]], ideal: true };
-        if (corners) corners.push(ci); else corners = [ci];
-        const ti = { k: em.k, X: apply3(Ma, em.cornerX) };
-        if (tips) tips.push(ti); else tips = [ti];
-      } else {
-        const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
-        const ci = { k: em.k, T, p: [T[2], T[5], T[8]], ideal: false };
-        if (corners) corners.push(ci); else corners = [ci];
-      }
+      const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
+      corners = add(corners, { k: em.k, T, p: posOf(T), ideal: em.isCornerCusp });
+      if (em.isCornerCusp) tips = add(tips, { k: em.k, X: apply3(Ma, em.cornerX) });
       continue;
     }
     if (em.isRow) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
-      const ri = { c: em.c, s: em.s, halfLenLim: em.halfLenLim, F, p: [F[2], F[5], F[8]] };
-      if (rows) rows.push(ri); else rows = [ri];
+      rows = add(rows, { c: em.c, s: em.s, halfLenLim: em.halfLenLim, F, p: posOf(F) });
     } else if (em.isEdge) {
       const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
       const beside = apply3(Ma, par === 0 ? em.edgeBeside0 : em.edgeBeside1);
-      const ei = { c: em.c, halfLenLim: em.halfLenLim, flip: em.edgeFlip, beside, F, p: [F[2], F[5], F[8]] };
-      if (edges) edges.push(ei); else edges = [ei];
-      if (em.isHalfFunnelOpen) {
-        const Fr = mul9(Ma, em.K0);
-        const pr = apply3(Ma, em.hfPr);
-        const ri = { c: em.c, s: par ? 1 - em.edgeFlip : em.edgeFlip, halfLenLim: em.halfLenLim, F: Fr, p: pr };
-        if (rows) rows.push(ri); else rows = [ri];
-      }
+      edges = add(edges, { c: em.c, halfLenLim: em.halfLenLim, flip: em.edgeFlip, beside, F, p: posOf(F) });
+      if (em.isHalfFunnelOpen) rows = add(rows, { c: em.c, s: par ? 1 - em.edgeFlip : em.edgeFlip, halfLenLim: em.halfLenLim, F: mul9(Ma, em.K0), p: apply3(Ma, em.hfPr) });
     }
-    const k3 = em.kind3;
-    if (k3 === 4 || k3 === 2) {
-      const T = k3 === 4
-        ? (par === 0 ? (maCopy || (maCopy = Ma.slice(0, 9))) : mul9(Ma, em.refl))
-        : mul9(Ma, par === 0 ? em.twinT0 : em.twinT1);
-      const ci = { f: em.f, T, p: apply3(Ma, par === 0 ? em.P0 : em.P1) };
-      if (cones) cones.push(ci); else cones = [ci];
-    } else if (k3 === 3 || k3 === 1) {
-      const F = mul9(Ma, par === 0 ? (k3 === 3 ? em.K0 : em.twinK0) : (k3 === 3 ? em.K1 : em.twinK1));
-      const cui = { f: em.f, F, p: [F[2], F[5], F[8]] };
-      if (cusps) cusps.push(cui); else cusps = [cui];
-      const idi = { f: em.f, X: apply3(Ma, par === 0 ? em.X0 : em.X1) };
-      if (ideal) ideal.push(idi); else ideal = [idi];
-    } else if (k3 === 6) {
-      const maFlip = det(Ma) < 0 ? -1 : 1;
-      const li = tileLine(em, Ma, par, maFlip, apply3(Ma, em.n));
-      if (lines) lines.push(li); else lines = [li];
-    } else if (k3 === 5) {
-      const maFlip = det(Ma) < 0 ? -1 : 1;
-      const fi = tileFunnel(em, Ma, par, maFlip, apply3(Ma, em.n));
-      if (funnels) funnels.push(fi); else funnels = [fi];
-    }
+    if (em.kind === CONE) {
+      const T = par === 1 ? mul9(Ma, em.T1) : em.T0 ? mul9(Ma, em.T0) : maCopy || (maCopy = Ma.slice(0, 9));
+      cones = add(cones, { f: em.f, T, p: apply3(Ma, par === 0 ? em.P0 : em.P1) });
+    } else if (em.kind === CUSP) {
+      const F = mul9(Ma, par === 0 ? em.K0 : em.K1);
+      cusps = add(cusps, { f: em.f, F, p: posOf(F) });
+      ideal = add(ideal, { f: em.f, X: apply3(Ma, par === 0 ? em.X0 : em.X1) });
+    } else if (em.kind === LINE) lines = add(lines, tileLine(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
+    else if (em.kind === FUNNEL) funnels = add(funnels, tileFunnel(em, Ma, par, flipOf(Ma), apply3(Ma, em.n)));
   }
   return { segs, corners, tips, rows, edges, cusps, ideal, cones, funnels, lines };
 }
@@ -609,12 +500,6 @@ const TILER_OPTS = { needM: false, defer: sceneDefer, warm: defaultWarmTile, uhp
 export function setSceneDefer(fn) { sceneDefer = fn || null; TILER_OPTS.defer = sceneDefer; }
 
 let _uhpViewport = null;
-// The band's window (chart.js; tree.js, bandWindow) is cut out by the half-plane's tests with other numbers in them: `den`
-// is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
-// three numbers. While a scene of the band is listed _bandRow is the row that gives that number in the kept features'
-// coordinates, [0, 1, 0] where they are the picture's own; null otherwise.
-let _bandRow = null;
-const OWN_ROW = [0, 1, 0];
 const _tilesGeoMap = new WeakMap();
 /**
  * Sync the current Upper Half-Plane viewport geometry from disc.js so scene() can prune tiles and features
@@ -732,38 +617,7 @@ function horoMarkInto(out, X) {
   return out;
 }
 
-function createAnchorFeatureCache() {
-  return {
-    geo: null,
-    epoch: 0,
-    lastR: NaN,
-    needsCompact: false,
-    evictedSinceCompact: 0,
-    hasSegs: false,
-    seenP: new TileSet(512), seenR: new TileSet(256), seenK: new TileSet(128), seenE: new TileSet(128),
-    seenC: new TileSet(256), seenI: new TileSet(128), seenJ: new TileSet(128), seenS: new TileSet(512),
-    seenL: new NormKeySet(64), seenF: new NormKeySet(64),
-    cones: [], cusps: [], ideal: [], corners: [], tips: [], rows: [], edges: [], funnels: [], lines: [], segs: [],
-    hm: new Float64Array(3),
-  };
-}
-
-function resetAnchorFeatureCache(fc, geo, R) {
-  fc.geo = geo;
-  fc.epoch = (fc.epoch + 1) | 0;
-  if (fc.epoch <= 0) fc.epoch = 1;
-  fc.lastR = R;
-  fc.needsCompact = false;
-  fc.evictedSinceCompact = 0;
-  fc.hasSegs = false;
-  fc.seenP.clear(); fc.seenR.clear(); fc.seenK.clear(); fc.seenE.clear();
-  fc.seenC.clear(); fc.seenI.clear(); fc.seenJ.clear(); fc.seenS.clear();
-  fc.seenL.clear(); fc.seenF.clear();
-  fc.cones.length = 0; fc.cusps.length = 0; fc.ideal.length = 0;
-  fc.corners.length = 0; fc.tips.length = 0; fc.rows.length = 0;
-  fc.edges.length = 0; fc.funnels.length = 0; fc.lines.length = 0; fc.segs.length = 0;
-}
-
+/** The lines met on the tiles walked, each once, in the coordinates of the tiles' anchor: kept from frame to frame. */
 function createAnchorLineCache() {
   return {
     geo: null,
@@ -778,17 +632,43 @@ function createAnchorLineCache() {
   };
 }
 
-function resetAnchorLineCache(lc, geo, R) {
+function resetAnchorLineCache(lc, geo) {
   lc.geo = geo;
   lc.epoch = (lc.epoch + 1) | 0;
   if (lc.epoch <= 0) lc.epoch = 1;
-  lc.lastR = R;
   lc.needsCompact = false;
   lc.evictedSinceCompact = 0;
   lc.seenL.clear();
   lc.seenF.clear();
   lc.lines.length = 0;
   lc.funnels.length = 0;
+}
+
+/** The same of all the marks. */
+function createAnchorFeatureCache() {
+  return {
+    ...createAnchorLineCache(),
+    seenP: new TileSet(512), seenR: new TileSet(256), seenK: new TileSet(128), seenE: new TileSet(128),
+    seenC: new TileSet(256), seenI: new TileSet(128), seenJ: new TileSet(128), seenS: new TileSet(512),
+    cones: [], cusps: [], ideal: [], corners: [], tips: [], rows: [], edges: [], segs: [],
+    hm: new Float64Array(3),
+  };
+}
+
+function resetAnchorFeatureCache(fc, geo) {
+  resetAnchorLineCache(fc, geo);
+  fc.seenP.clear(); fc.seenR.clear(); fc.seenK.clear(); fc.seenE.clear();
+  fc.seenC.clear(); fc.seenI.clear(); fc.seenJ.clear(); fc.seenS.clear();
+  fc.cones.length = 0; fc.cusps.length = 0; fc.ideal.length = 0;
+  fc.corners.length = 0; fc.tips.length = 0; fc.rows.length = 0;
+  fc.edges.length = 0; fc.segs.length = 0;
+}
+
+/** What is kept, ready for this frame's tiles: begun anew (`reset`) for another shape or anchor (walkKept says so), for a nearer reach, or once many of its tiles have gone. Returns its epoch. */
+function keepOn(cache, reset, geo, R, tiles) {
+  if (cache.geo !== geo || cache.needsCompact || R < cache.lastR || cache.evictedSinceCompact >= Math.max(256, tiles.length * 2)) reset(cache, geo);
+  cache.lastR = R;
+  return cache.epoch;
 }
 
 function addCanonicalLine(seenL, cInt, n0, n1, n2) {
@@ -822,30 +702,24 @@ function ingestCachedLinesAndFunnels(target, tf) {
   }
 }
 
-function tileInUhpFrustum(t, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh) {
+/** Can the tile touch the half plane's window? (asked here only where the walk was given no window to keep to) */
+function tileInUhpFrustum(t, win) {
   let tcx, tcy, tcz;
   if (t.cz !== undefined) { tcx = t.cx; tcy = t.cy; tcz = t.cz; }
   else if (t.Mc) { tcx = t.Mc[2]; tcy = t.Mc[5]; tcz = t.Mc[8]; }
-  if (tcz !== undefined && tcz > uTileCoreZ) {
-    const rx = uCos * tcx - uSin * tcy;
-    const den = tcz - (uSin * tcx + uCos * tcy);
-    if (den > uTileMaxDen || rx < uXMin * den - uTileSh || rx > uXMax * den + uTileSh) return false;
+  if (tcz !== undefined && tcz > win.uTileCoreZ) {
+    const rx = win.uCos * tcx - win.uSin * tcy;
+    const den = tcz - (win.uSin * tcx + win.uCos * tcy);
+    if (den > win.uTileMaxDen || rx < win.uXMin * den - win.uTileSh || rx > win.uXMax * den + win.uTileSh) return false;
   }
   return true;
 }
 
-function emitCachedFunnelsAndLines(srcFunnels, srcLines, funnels, lines, shmax, rvIsId, rv) {
+/** The lines (or funnels) kept in the anchor's coordinates, as they lie now (rv), those that come within the reach. */
+function emitCachedLines(src, out, shmax, rvIsId, rv) {
   const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
-  for (let k = 0; k < srcFunnels.length; k++) {
-    const fn = srcFunnels[k], na = fn.n;
-    const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
-    if (Math.abs(n2) > shmax) continue;
-    const entry = { c: fn.c, orient: fn.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] };
-    if (fn.dashOrigin) entry.dashOrigin = rvIsId ? fn.dashOrigin : apply3(rv, fn.dashOrigin);
-    funnels.push(entry);
-  }
-  for (let k = 0; k < srcLines.length; k++) {
-    const ln = srcLines[k], na = ln.n;
+  for (let k = 0; k < src.length; k++) {
+    const ln = src[k], na = ln.n;
     const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
     if (Math.abs(n2) > shmax) continue;
     const entry = { c: ln.c, orient: ln.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] };
@@ -856,8 +730,21 @@ function emitCachedFunnelsAndLines(srcFunnels, srcLines, funnels, lines, shmax, 
     if (ln.trans) entry.trans = true;
     if (ln.loop) entry.loop = true;
     if (ln.loopLen) entry.loopLen = ln.loopLen;
-    lines.push(entry);
+    out.push(entry);
   }
+}
+
+/** The line or the funnel of an end's record as the tile Ma has it, where it comes within the reach and is not in the scene yet. */
+function addTileLine(out, sc, em, Ma, par, shmax) {
+  const na = em.n;
+  const n2 = Ma[6] * na[0] + Ma[7] * na[1] + Ma[8] * na[2];
+  if (Math.abs(n2) > shmax) return;
+  const n0 = Ma[0] * na[0] + Ma[1] * na[1] + Ma[2] * na[2];
+  const n1 = Ma[3] * na[0] + Ma[4] * na[1] + Ma[5] * na[2];
+  if (em.kind === LINE) {
+    const sgn = addCanonicalLine(sc.seenL, em.cInt, n0, n1, n2);
+    if (sgn) out.lines.push(tileLine(em, Ma, par, sgn * flipOf(Ma), [sgn * n0, sgn * n1, sgn * n2]));
+  } else if (addFunnelNorm(sc.seenF, em.cInt, n0, n1, n2)) out.funnels.push(tileFunnel(em, Ma, par, flipOf(Ma), [n0, n1, n2]));
 }
 
 function ingestTileLinesIntoCache(lc, meta, t) {
@@ -866,7 +753,7 @@ function ingestTileLinesIntoCache(lc, meta, t) {
   const lEnds = meta[t.y].lineEnds;
   if (!lEnds) return;
   const Ma = t.Ma || t.M;
-  const maFlip = det(Ma) < 0 ? -1 : 1;
+  const maFlip = flipOf(Ma);
   const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
   const seenL = lc.seenL, seenF = lc.seenF, outL = lc.lines, outF = lc.funnels;
   for (let i = 0; i < lEnds.length; i++) {
@@ -874,7 +761,7 @@ function ingestTileLinesIntoCache(lc, meta, t) {
     const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
     const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
     const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
-    if (em.kind3 === 6) {
+    if (em.kind === LINE) {
       if (addCanonicalLine(seenL, em.cInt, n0, n1, n2)) {
         outL.push(tileLine(em, Ma, t.par, maFlip, [n0, n1, n2]));
       }
@@ -886,7 +773,6 @@ function ingestTileLinesIntoCache(lc, meta, t) {
 
 function ingestTileIntoCache(fc, tf) {
   if (tf.segs) {
-    fc.hasSegs = true;
     const arr = tf.segs, out = fc.segs, seen = fc.seenS;
     for (let k = 0; k < arr.length; k++) {
       const sg = arr[k], a = sg.a, b = sg.b;
@@ -925,45 +811,6 @@ function ingestTileIntoCache(fc, tf) {
   ingestCachedLinesAndFunnels(fc, tf);
 }
 
-function uhpOk(px, py, pz, uCos, uSin, uXMin, uXMax, uMinDen, maxDen, sh) {
-  const rx = uCos * px - uSin * py, den = _bandRow ? pz : pz - (uSin * px + uCos * py);
-  if (_bandRow) return Math.abs(py) <= maxDen && rx >= uXMin * den - sh && rx <= uXMax * den + sh;
-  return den <= maxDen && den >= uMinDen && rx >= uXMin * den - sh && rx <= uXMax * den + sh;
-}
-
-function idealOk(ix, iy, iz, uCos, uSin, uXMin, uXMax, idealMaxDen) {
-  if (_bandRow) return Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz && ix <= uXMax * iz;
-  const rx = uCos * ix - uSin * iy, den = iz - (uSin * ix + uCos * iy);
-  return !(den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den || rx > uXMax * den));
-}
-
-function cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, maxDen, sh) {
-  const den = ud0 * a0 + ud1 * a1 + ud2 * a2;
-  if (_bandRow ? Math.abs(_bandRow[0] * a0 + _bandRow[1] * a1 + _bandRow[2] * a2) > maxDen : den > maxDen || den < uMinDen) return false;
-  const rx = ur0 * a0 + ur1 * a1 + ur2 * a2;
-  return rx >= uXMin * den - sh && rx <= uXMax * den + sh;
-}
-
-function emitCachedIdeal(
-  src, out, keyName, hasIdealCull, ud0, ud1, ud2, ur0, ur1, ur2,
-  uXMin, uXMax, idealMaxDen, rvIsId, rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8,
-) {
-  for (let k = 0; k < src.length; k++) {
-    const it = src[k], xa = it.X, a0 = xa[0], a1 = xa[1], a2 = xa[2];
-    const iz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-    if (hasIdealCull) {
-      const den = ud0 * a0 + ud1 * a1 + ud2 * a2;
-      if (den > 1e-6 * iz) {
-        if ((_bandRow ? Math.abs(_bandRow[0] * a0 + _bandRow[1] * a1 + _bandRow[2] * a2) : den) > idealMaxDen) continue;
-        const rx = ur0 * a0 + ur1 * a1 + ur2 * a2;
-        if (rx < uXMin * den || rx > uXMax * den) continue;
-      }
-    }
-    const X = rvIsId ? xa : [rv0 * a0 + rv1 * a1 + rv2 * a2, rv3 * a0 + rv4 * a1 + rv5 * a2, iz];
-    out.push(keyName === 'f' ? { f: it.f, X } : { k: it.k, X });
-  }
-}
-
 function pushCollarSeg(segs, A, Bp, Ae, Be, sgXa, sgXb, M) {
   if (!sgXa && !sgXb) { segs.push([Ae, Be]); return; }
   const Xa = sgXa ? (M ? apply3(M, sgXa) : sgXa) : null;
@@ -976,112 +823,22 @@ function pushCollarSeg(segs, A, Bp, Ae, Be, sgXa, sgXb, M) {
   ]);
 }
 
-function emitDirectIdeal(out, seen, key, idField, Xv, m0, m1, m2, m3, m4, m5, m6, m7, m8,
-  hasIdealCull, uCos, uSin, uXMin, uXMax, idealMaxDen, v3, hm) {
-  const ix = m0 * Xv[0] + m1 * Xv[1] + m2 * Xv[2];
-  const iy = m3 * Xv[0] + m4 * Xv[1] + m5 * Xv[2];
-  const iz = m6 * Xv[0] + m7 * Xv[1] + m8 * Xv[2];
-  if (hasIdealCull && !idealOk(ix, iy, iz, uCos, uSin, uXMin, uXMax, idealMaxDen)) return;
-  v3[0] = ix; v3[1] = iy; v3[2] = iz;
-  horoMarkInto(hm, v3);
-  if (seen.add(key, 0, hm)) out.push(idField === 'f' ? { f: key, X: [ix, iy, iz] } : { k: key, X: [ix, iy, iz] });
-}
-
-function sceneOnlyLinesH(
-  kept, geo, st, tiles, R, tilerReset, useCache, shmax,
-  rv, rvIsId,
-  hasUhp, tileFrustum, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh,
-  lines, funnels,
-) {
-  const meta = geo._sceneMeta || getSceneMeta(geo, st);
-  if (!useCache) {
-    const sc = acquireSceneScratch();
-    const { seenL, seenF } = sc;
-    try {
-      for (let ti = 0; ti < tiles.length; ti++) {
-        const t = tiles[ti];
-        const lEnds = meta[t.y].lineEnds;
-        if (!lEnds) continue;
-        if (hasUhp && !tileFrustum && !tileInUhpFrustum(t, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh)) continue;
-        const Ma = t.Ma || t.M;
-        const maFlip = det(Ma) < 0 ? -1 : 1;
-        const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
-        for (let i = 0; i < lEnds.length; i++) {
-          const em = lEnds[i], na = em.n;
-          const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
-          if (Math.abs(n2) > shmax) continue;
-          const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
-          const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
-          if (em.kind3 === 6) {
-            const sgn = addCanonicalLine(seenL, em.cInt, n0, n1, n2);
-            if (!sgn) continue;
-            lines.push(tileLine(em, Ma, t.par, sgn * maFlip, [sgn * n0, sgn * n1, sgn * n2]));
-          } else if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) {
-            funnels.push(tileFunnel(em, Ma, t.par, maFlip, [n0, n1, n2]));
-          }
-        }
-      }
-    } finally {
-      _scenePool.push(sc);
-    }
-    return;
-  }
-  let lc = kept._lineCache;
-  if (!lc) lc = kept._lineCache = createAnchorLineCache();
-  const evictLimit = Math.max(256, tiles.length * 2);
-  if (tilerReset || lc.geo !== geo || lc.needsCompact || R < lc.lastR || (lc.evictedSinceCompact >= evictLimit)) {
-    resetAnchorLineCache(lc, geo, R);
-  } else {
-    lc.lastR = R;
-  }
-  const lineEpoch = lc.epoch;
-  for (let ti = 0; ti < tiles.length; ti++) {
-    const t = tiles[ti];
-    if (t._lineEpoch === lineEpoch) continue;
-    t._lineEpoch = lineEpoch;
-    if (!t.Ma) t.Ma = t.M;
-    ingestTileLinesIntoCache(lc, meta, t);
-  }
-  emitCachedFunnelsAndLines(lc.funnels, lc.lines, funnels, lines, shmax, rvIsId, rv);
-  if (lc.evictedSinceCompact >= Math.max(128, tiles.length >> 1) && lc.lines.length + lc.funnels.length > 2.2 * (lines.length + funnels.length) + 512) {
-    lc.needsCompact = true;
-  }
-}
-
-export function scene(model, R, opts = null) {
-  const onlyLines = !!(opts && opts.onlyLines);
-  if (model.kind === 'B') {
-    return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
-  }
-  if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
-    if (!opts || opts.cache !== false) protoStats.frames++;
-    return featureScene(model, R, opts);
-  }
-  const dirCull = opts && opts.dirCull ? opts.dirCull : null;
-  const rEff = dirCull ? dirCull.rFront : R;
-  const { st, geo } = model, zmax = dirCull ? dirCull.zFront : Math.cosh(R);
-  let zLut = null, shLut = null;
-  const dcUx = dirCull ? dirCull.ux : 0, dcUy = dirCull ? dirCull.uy : 0, dcStats = dirCull ? dirCull.stats : null;
-  if (dirCull && rEff > dirCull.rBack + 1e-6) {
-    zLut = dirCull.zLut;
-    shLut = dirCull.shLut;
-    if (!zLut) {
-      const rSpan = rEff - dirCull.rBack;
-      zLut = new Float64Array(33);
-      shLut = new Float64Array(33);
-      for (let i = 0; i <= 32; i++) {
-        const rr = rEff - (rSpan * i) / 32;
-        zLut[i] = Math.cosh(rr);
-        shLut[i] = Math.sinh(rr);
-      }
-      dirCull.zLut = zLut;
-      dirCull.shLut = shLut;
-    }
-  }
+const expOf = (radii, pad, k) => { const out = new Float64Array(radii.length); for (let i = 0; i < out.length; i++) out[i] = k * Math.exp(radii[i] + pad); return out; };
+const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for (let i = 0; i < out.length; i++) out[i] = Math.sinh(radii[i] + pad); return out; };
+/**
+ * The window of the half plane a scene is to fill, by the page's options (uhpCull, page-scene.js; uhpViewport) and the size
+ * the pane last told (setUhpViewport). With rx = uCos x - uSin y and den = z - (uSin x + uCos y) a place (x, y, z) stands at
+ * rx / den along the axis and at the height 1 / den: what reaches sh from it is in sight while den <= uMaxDen, den >=
+ * uMinDen and rx is no more than sh beyond uXMin den and uXMax den. (uTile..: the same of a tile, uSeg..: of a stretch of
+ * mirror; cone.. and cusp..: by feature, where the pane has measured them; idealMaxDen: of an ideal point.) Nothing within
+ * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tree.js), or null.
+ * The band's window (chart.js; tree.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
+ * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
+ * three numbers.
+ */
+function windowOf(geo, opts) {
   const uhpCull = opts && opts.uhpCull ? opts.uhpCull : null;
   const uhpViewportOpt = opts && opts.uhpViewport ? opts.uhpViewport : null;
-  const scaleCullOpt = opts && opts.scaleCull && opts.scaleCull.Rpx > 0 ? opts.scaleCull : null;
-  const skipSegs = !!(opts && opts.skipSegs);
   const pruneOn = !!flag('uhp.frustumPrune');
   let hasUhp = false;
   let uCos = 0, uSin = 0;
@@ -1092,16 +849,9 @@ export function scene(model, R, opts = null) {
   let uCoreZ = 0, uTileCoreZ = 0;
   let idealMaxDen = Infinity;
   let coneMaxDen = null, coneSh = null, cuspMaxDen = null, cuspSh = null;
-  let tileFrustum = null;
-  let maxHexR = geo._maxHexR;
-  if ((uhpCull || (pruneOn && uhpViewportOpt) || scaleCullOpt) && maxHexR === undefined) {
-    maxHexR = 0;
-    for (let y = 0; y < geo.hc.length; y++) {
-      if (geo.hc[y].radius > maxHexR) maxHexR = geo.hc[y].radius;
-    }
-    geo._maxHexR = maxHexR;
-  }
+  let tileFrustum = null, walled = false;
   if (uhpCull || (pruneOn && uhpViewportOpt)) {
+    const maxHexR = geoMaxHexR(geo);
     uCoreZ = UHP_CORE_Z;
     uTileCoreZ = Math.cosh(UHP_CORE_R + maxHexR);
     if (pruneOn && uhpViewportOpt) {
@@ -1132,7 +882,7 @@ export function scene(model, R, opts = null) {
       uSegMaxDen = yMin > 0 ? Math.min(uTileMaxDen, Math.exp(segSlackR) / (yMin * 0.45)) : Infinity;
       uSegSh = Math.sinh(segSlackR);
       idealMaxDen = yMin > 0 ? (S > 0 ? S / 1.5 : 1 / yMin) : Infinity;
-      tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
+      walled = true;
     } else if (uhpCull) {
       hasUhp = true;
       uCos = uhpCull.cosA;
@@ -1168,24 +918,8 @@ export function scene(model, R, opts = null) {
           const baseFeatR = ci.maxR;
           uMaxDen = (S / kMin) * Math.exp(baseFeatR + featPad);
           uFeatSh = Math.sinh(baseFeatR + featPad);
-          if (ci.coneR && ci.coneR.length) {
-            coneMaxDen = new Float64Array(ci.coneR.length);
-            coneSh = new Float64Array(ci.coneR.length);
-            for (let fi = 0; fi < ci.coneR.length; fi++) {
-              const r = ci.coneR[fi] + featPad;
-              coneMaxDen[fi] = (S / kMin) * Math.exp(r);
-              coneSh[fi] = Math.sinh(r);
-            }
-          }
-          if (ci.originR && ci.originR.length) {
-            cuspMaxDen = new Float64Array(ci.originR.length);
-            cuspSh = new Float64Array(ci.originR.length);
-            for (let fi = 0; fi < ci.originR.length; fi++) {
-              const r = ci.originR[fi] + featPad;
-              cuspMaxDen[fi] = (S / kMin) * Math.exp(r);
-              cuspSh[fi] = Math.sinh(r);
-            }
-          }
+          if (ci.coneR && ci.coneR.length) { coneMaxDen = expOf(ci.coneR, featPad, S / kMin); coneSh = sinhOf(ci.coneR, featPad); }
+          if (ci.originR && ci.originR.length) { cuspMaxDen = expOf(ci.originR, featPad, S / kMin); cuspSh = sinhOf(ci.originR, featPad); }
           const tileSlackR = maxHexR + baseFeatR + 0.08;
           uTileMaxDen = (S / kMin) * Math.exp(tileSlackR);
           uTileSh = Math.sinh(tileSlackR);
@@ -1220,7 +954,7 @@ export function scene(model, R, opts = null) {
           uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch;
           if (coneSh) for (let i = 0; i < coneSh.length; i++) coneSh[i] /= ch;
           if (cuspSh) for (let i = 0; i < cuspSh.length; i++) cuspSh[i] /= ch;
-        } else tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
+        } else walled = true;
       } else if (uhpCull.band) {
         hasUhp = false;                                              // (no word of the picture's size: the whole round is walked)
       } else {
@@ -1234,25 +968,42 @@ export function scene(model, R, opts = null) {
         uSegMaxDen = uTileMaxDen;
         uSegSh = uTileSh;
         if (pruneOn) {
-          tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
+          walled = true;
         }
       }
     }
   }
-  const hasIdealCull = hasUhp && Number.isFinite(idealMaxDen);
-  const inBand = hasUhp && !!uhpCull && !!uhpCull.band;
-  _bandRow = inBand ? OWN_ROW : null;
+  if (walled) tileFrustum = { cosA: uCos, sinA: uSin, xMin: uXMin, xMax: uXMax, maxDen: uTileMaxDen, sh: uTileSh, coreZ: uTileCoreZ };
+  return {
+    hasUhp, inBand: hasUhp && !!uhpCull && !!uhpCull.band, hasIdealCull: hasUhp && Number.isFinite(idealMaxDen),
+    uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uTileMaxDen, uTileSh, uSegMaxDen, uSegSh, uCoreZ, uTileCoreZ, idealMaxDen,
+    coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum,
+  };
+}
+/** What a list by feature says for f, or `all` where it says nothing. */
+const ofFeature = (list, f, all) => (list && f < list.length ? list[f] : all);
+
+/**
+ * How far out a scene goes: rWalk, the tiles; and as the cosh of a distance zFeatMax a mark, zCuspLim a cusp or a corner at
+ * infinity, zSegMax a stretch of mirror, zmax all of it; shmax: the sinh, of a line. dirCull: a picture that moves reaches
+ * less far behind it (page-scene.js). scaleCull: the disc's far copies, too small to see, are left out.
+ */
+function reachOf(geo, R, opts, hasUhp) {
+  const dirCull = opts && opts.dirCull ? opts.dirCull : null;
+  const rEff = dirCull ? dirCull.rFront : R, zmax = dirCull ? dirCull.zFront : Math.cosh(R);
+  let zLut = null, shLut = null;
+  if (dirCull && rEff > dirCull.rBack + 1e-6) ({ zLut, shLut } = cullByDirection(dirCull, rEff, rEff - dirCull.rBack));
   // Conformal disc scale pruning (`k = Rpx / (1 + pz)`): skips sub-pixel tiles/edges/cones in Disc/Klein fallbacks.
-  const hasScaleCull = !hasUhp && !!scaleCullOpt;
+  const scaleCull = !hasUhp && opts && opts.scaleCull && opts.scaleCull.Rpx > 0 ? opts.scaleCull : null;
   let rWalk = R, zFeatMax = zmax, zSegMax = zmax, rFeatEff = rEff, rSegEff = rEff, tileScaleZMax = Infinity;
-  if (hasScaleCull) {
-    const scRpx = scaleCullOpt.Rpx;
-    const scKMin = scaleCullOpt.kMin > 0 ? scaleCullOpt.kMin : 0.75;
-    const scSegKMin = scaleCullOpt.segKMin > 0 ? scaleCullOpt.segKMin : Math.max(0.25, scKMin * 0.65);
+  if (scaleCull) {
+    const scRpx = scaleCull.Rpx;
+    const scKMin = scaleCull.kMin > 0 ? scaleCull.kMin : 0.75;
+    const scSegKMin = scaleCull.segKMin > 0 ? scaleCull.segKMin : Math.max(0.25, scKMin * 0.65);
     // (`zOf`: a chart that is not the disc says itself how far out a unit still has so many px, as cosh of it: a radial
     //  view, page-scene.js, where it is the scale across the radius that gives out first)
-    const scZMax = scaleCullOpt.zOf ? scaleCullOpt.zOf(scKMin) : Math.max(1.0, scRpx / scKMin - 1.0);
-    const scSegZMax = scaleCullOpt.zOf ? scaleCullOpt.zOf(scSegKMin) : Math.max(1.0, scRpx / scSegKMin - 1.0);
+    const scZMax = scaleCull.zOf ? scaleCull.zOf(scKMin) : Math.max(1.0, scRpx / scKMin - 1.0);
+    const scSegZMax = scaleCull.zOf ? scaleCull.zOf(scSegKMin) : Math.max(1.0, scRpx / scSegKMin - 1.0);
     const rScaleFeat = Math.acosh(scZMax);
     const rScaleSeg = Math.acosh(scSegZMax);
     const rScaleMax = Math.max(rScaleFeat, rScaleSeg);
@@ -1261,404 +1012,444 @@ export function scene(model, R, opts = null) {
     rFeatEff = Math.min(rEff, rScaleFeat);
     rSegEff = Math.min(rEff, rScaleMax);
     rWalk = Math.min(R, Math.max(0.25, rScaleMax + 0.15));
-    tileScaleZMax = Math.cosh(rWalk + (maxHexR || 0) + 0.15);
+    tileScaleZMax = Math.cosh(rWalk + geoMaxHexR(geo) + 0.15);
   }
-  const shmax = Math.sinh(rSegEff);
-  const useCache = !opts || opts.cache !== false;
-  let tiles, rv, tilerReset = false, tilerEvicted = 0;
-  // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
-  // painter's moving picture, page-scene.js, keeps its few apart: narrowed to them, the whole picture's thousands were
-  // thrown out one by one in the first frame of a drag, and walked again when it stopped)
-  const kept = uhpCull && uhpCull.apart ? (model._apart || (model._apart = {})) : model;
-  if (useCache) {
-    if (!kept._tiler) kept._tiler = createIncrementalTiler();
-    // Keep tiler cached at stable base R so velocity/LOD ramps preserve 96%+ tile reuse.
-    TILER_OPTS.uhpFrustum = tileFrustum;
-    TILER_OPTS.warm = onlyLines ? null : defaultWarmTile;
-    let res;
-    try {
-      res = kept._tiler.update(geo, rWalk, null, null, TILER_OPTS);
-    } finally {
-      TILER_OPTS.uhpFrustum = null;
-      TILER_OPTS.warm = defaultWarmTile;
-    }
-    tiles = res.tiles;
-    rv = res.relView;
-    // (the marks kept below are in the coordinates of the tiles' anchor. The page walks the tiles at rest too
-    // (page-loop.js, tiler.epochSync), and where that walk moved the anchor this one says neither rebuilt nor swapped:
-    // the marks stood where the old anchor had them, until Sat 12 Dec 2026)
-    tilerReset = !!(res.rebuilt || res.swapped) || kept._anchorNo !== kept._tiler.anchorNo;
-    kept._anchorNo = kept._tiler.anchorNo;
-    tilerEvicted = res.evicted || 0;
-    protoStats.frames++;
-    if (res.rebuilt) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = res.why || ''; }
-    if (res.swapped) protoStats.aheadSwaps++;
-    protoStats.reusedTiles += res.reused;
-    protoStats.addedTiles += res.added;
-    protoStats.evictedTiles += tilerEvicted;
-    if (tilerReset) {
-      if (kept._featCache) kept._featCache.needsCompact = true;
-      if (kept._lineCache) kept._lineCache.needsCompact = true;
-    } else if (tilerEvicted > 0) {
-      if (kept._featCache) kept._featCache.evictedSinceCompact += tilerEvicted;
-      if (kept._lineCache) kept._lineCache.evictedSinceCompact += tilerEvicted;
-    }
-  } else {
-    tiles = tilesNear(geo, rWalk, { from: tileHere(geo) || undefined, dirCull, uhpFrustum: tileFrustum });
-    rv = I3;
+  return { dirCull, zLut, shLut, trig: zLut ? new Map() : null, zmax, zFeatMax, zSegMax, zCuspLim: Math.cosh(rFeatEff + 1.1), shmax: Math.sinh(rSegEff), rWalk, tileScaleZMax, rFeatEff, zLims: new Map() };
+}
+/** The cosh of how far out what reaches `lim` beyond its place is taken (worked out once a scene for each lim). */
+function zReach(reach, lim) {
+  let z = reach.zLims.get(lim);
+  if (z === undefined) { z = Math.cosh(reach.rFeatEff + lim); reach.zLims.set(lim, z); }
+  return z;
+}
+/** Is the place out of reach: farther than zFull, or behind a picture that moves and farther than it goes there (what is there reaches `extra`)? */
+function dirExceeds(reach, px, py, pz, extra, zFull) {
+  if (pz > zFull) return true;
+  const { zLut, shLut, dirCull } = reach;
+  if (!zLut || pz <= 2.2) return false;
+  const r2 = px * px + py * py;
+  if (!(r2 > 1e-18)) return false;
+  const dot = px * dirCull.ux + py * dirCull.uy;
+  if (dot > 0 && dot * dot >= 0.04 * r2) return false;
+  const dir = dot / Math.sqrt(r2);
+  const backFrac = dir <= -1 ? 1 : (0.2 - dir) / 1.2;
+  const li = (backFrac * 32 + 0.5) | 0;
+  let zLim = zLut[li];
+  if (extra > 0) {
+    let et = reach.trig.get(extra);
+    if (!et) { et = [Math.cosh(extra), Math.sinh(extra)]; reach.trig.set(extra, et); }
+    zLim = zLut[li] * et[0] + shLut[li] * et[1];
   }
+  if (pz > zLim) {
+    if (dirCull.stats) dirCull.stats.culledTrailing++;
+    return true;
+  }
+  return false;
+}
 
-  const funnels = [], cones = [], rows = [], lines = [], corners = [], segs = [], edges = [], cusps = [], ideal = [], tips = [];
-  const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
-  const rvIsId = rv === I3 || (rv0 === 1 && rv4 === 1 && rv8 === 1 && rv1 === 0 && rv2 === 0 && rv3 === 0 && rv5 === 0 && rv6 === 0 && rv7 === 0);
-  const zCuspLim = Math.cosh(rFeatEff + 1.1);
-  const coshLimCache = new Map();
-  const getCoshLim = (lim) => { let v = coshLimCache.get(lim); if (v === undefined) { v = Math.cosh(rFeatEff + lim); coshLimCache.set(lim, v); } return v; };
-  const extraCache = new Map();
-  const getExtraTrig = (extra) => {
-    let e = extraCache.get(extra);
-    if (!e) { e = [Math.cosh(extra), Math.sinh(extra)]; extraCache.set(extra, e); }
-    return e;
-  };
-  const dirExceeds = (px, py, pz, extra, zFull) => {
-    if (pz > zFull) return true;
-    if (!zLut || pz <= 2.2) return false;
-    const r2 = px * px + py * py;
-    if (!(r2 > 1e-18)) return false;
-    const dot = px * dcUx + py * dcUy;
-    if (dot > 0 && dot * dot >= 0.04 * r2) return false;
-    const dir = dot / Math.sqrt(r2);
-    const backFrac = dir <= -1 ? 1 : (0.2 - dir) / 1.2;
-    const li = (backFrac * 32 + 0.5) | 0;
-    let zLim = zLut[li];
-    if (extra > 0) {
-      const et = getExtraTrig(extra);
-      zLim = zLut[li] * et[0] + shLut[li] * et[1];
-    }
-    if (pz > zLim) {
-      if (dcStats) dcStats.culledTrailing++;
-      return true;
-    }
-    return false;
-  };
+function tellCache(cache, reset, evicted) {
+  if (!cache) return;
+  if (reset) cache.needsCompact = true;
+  else cache.evictedSinceCompact += evicted;
+}
+/**
+ * The tiles within R by the walk that is kept from frame to frame (tree.js, createIncrementalTiler): its answer, { tiles,
+ * relView: how the picture stands to the anchor the tiles are laid from, .. }. The caches of what was found in the tiles
+ * are told of the tiles that went, and to begin anew where the anchor is another.
+ */
+function walkKept(kept, geo, R, uhpFrustum, onlyLines) {
+  if (!kept._tiler) kept._tiler = createIncrementalTiler();
+  // Keep tiler cached at stable base R so velocity/LOD ramps preserve 96%+ tile reuse.
+  TILER_OPTS.uhpFrustum = uhpFrustum;
+  TILER_OPTS.warm = onlyLines ? null : defaultWarmTile;
+  let res;
+  try {
+    res = kept._tiler.update(geo, R, null, null, TILER_OPTS);
+  } finally {
+    TILER_OPTS.uhpFrustum = null;
+    TILER_OPTS.warm = defaultWarmTile;
+  }
+  // (the marks kept below are in the coordinates of the tiles' anchor. The page walks the tiles at rest too
+  // (page-loop.js, tiler.epochSync), and where that walk moved the anchor this one says neither rebuilt nor swapped:
+  // the marks stood where the old anchor had them, until Sat 12 Dec 2026)
+  const reset = !!(res.rebuilt || res.swapped) || kept._anchorNo !== kept._tiler.anchorNo, evicted = res.evicted || 0;
+  kept._anchorNo = kept._tiler.anchorNo;
+  protoStats.frames++;
+  if (res.rebuilt) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = res.why || ''; }
+  if (res.swapped) protoStats.aheadSwaps++;
+  protoStats.reusedTiles += res.reused;
+  protoStats.addedTiles += res.added;
+  protoStats.evictedTiles += evicted;
+  tellCache(kept._featCache, reset, evicted);
+  tellCache(kept._lineCache, reset, evicted);
+  return res;
+}
 
-  if (onlyLines) {
-    sceneOnlyLinesH(
-      kept, geo, st, tiles, rWalk, tilerReset, useCache, shmax,
-      rv, rvIsId,
-      hasUhp, tileFrustum, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh,
-      lines, funnels,
-    );
-  } else if (!useCache) {
-    const sc = acquireSceneScratch();
-    const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, seenL, seenF, v3, hm } = sc;
-    try {
-      // Direct single-pass extraction for uncached walks (rv === I3):
-      // rejects 72-94% of features via 3-mul pz + spatial dedup BEFORE computing 27-mul T/F frames or allocating tile.feats!
-      const meta = geo._sceneMeta || getSceneMeta(geo, st);
-      for (let ti = 0; ti < tiles.length; ti++) {
-        const t = tiles[ti];
-        if (hasUhp && !tileFrustum && !tileInUhpFrustum(t, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh)) continue;
-        const m = meta[t.y], Ma = t.Ma || t.M, par = t.par;
-        if (hasScaleCull && Ma[8] > tileScaleZMax) continue;
-        const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
-        const cSegs = m.collarSegs;
-        if (cSegs && !skipSegs) {
-          for (let s = 0; s < cSegs.length; s++) {
-            const sg = cSegs[s], a = sg.a, b = sg.b;
-            const az = m6 * a[0] + m7 * a[1] + m8 * a[2];
-            const bz = m6 * b[0] + m7 * b[1] + m8 * b[2];
-            if (az > zSegMax && bz > zSegMax) continue;
-            const ax = m0 * a[0] + m1 * a[1] + m2 * a[2];
-            const ay = m3 * a[0] + m4 * a[1] + m5 * a[2];
-            const bx = m0 * b[0] + m1 * b[1] + m2 * b[2];
-            const by = m3 * b[0] + m4 * b[1] + m5 * b[2];
-            const plain = !sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt;
-            if (hasUhp && plain && az > uCoreZ && bz > uCoreZ) {
-              const rxA = uCos * ax - uSin * ay, denA = inBand ? az : az - (uSin * ax + uCos * ay);
-              const rxB = uCos * bx - uSin * by, denB = inBand ? bz : bz - (uSin * bx + uCos * by);
-              if (inBand ? Math.min(Math.abs(ay), Math.abs(by)) > uSegMaxDen && ay * by > 0 : denA > uSegMaxDen && denB > uSegMaxDen) continue;
-              if ((rxA < uXMin * denA - uSegSh && rxB < uXMin * denB - uSegSh)
-                || (rxA > uXMax * denA + uSegSh && rxB > uXMax * denB + uSegSh)) continue;
-            }
-            if (zLut && plain && dirExceeds(ax, ay, az, 0.3, zmax) && dirExceeds(bx, by, bz, 0.3, zmax)) continue;
-            const A = [ax, ay, az], Bp = [bx, by, bz];
-            const Ae = sg.aExt ? apply3(Ma, sg.aExt) : A;
-            const Be = sg.bExt ? apply3(Ma, sg.bExt) : Bp;
-            pushCollarSeg(segs, A, Bp, Ae, Be, sg.Xa, sg.Xb, Ma);
-          }
-        }
-        const activeEnds = m.activeEnds;
-        for (let i = 0; i < activeEnds.length; i++) {
-          const em = activeEnds[i];
-          if (em.isCorner) {
-            const cusp = em.isCornerCusp;
-            const cp = cusp ? (par === 0 ? em.cuspCornerP0 : em.cuspCornerP1) : (par === 0 ? em.cornerP0 : em.cornerP1);
-            const zLim = cusp ? zCuspLim : zFeatMax;
-            const pz = m6 * cp[0] + m7 * cp[1] + m8 * cp[2];
-            if (pz <= zLim) {
-              const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
-              const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
-              if (!(zLut && dirExceeds(px, py, pz, cusp ? 1.1 : 0, zLim))
-                && (!hasUhp || pz <= uCoreZ || uhpOk(px, py, pz, uCos, uSin, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh))
-                && seenK.addXYZ(em.k, 0, px, py, pz)) {
-                const T = mul9(Ma, par === 0 ? (cusp ? em.cuspCornerF0 : em.cornerT0) : (cusp ? em.cuspCornerF1 : em.cornerT1));
-                corners.push(cusp ? { k: em.k, T, p: [px, py, pz], ideal: true } : { k: em.k, T, p: [px, py, pz] });
-              }
-            }
-            if (cusp) emitDirectIdeal(tips, seenJ, em.k, 'k', em.cornerX, m0, m1, m2, m3, m4, m5, m6, m7, m8, hasIdealCull, uCos, uSin, uXMin, uXMax, idealMaxDen, v3, hm);
-            continue;
-          }
-          if (em.isRow || em.isEdge) {
-            const kp = par === 0 ? em.Kp0 : em.Kp1;
-            const pz = m6 * kp[0] + m7 * kp[1] + m8 * kp[2];
-            const zFull = getCoshLim(em.halfLenLim);
-            if (pz <= zFull) {
-              const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
-              const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
-              if (!(zLut && dirExceeds(px, py, pz, em.halfLenLim, zFull))
-                && (!hasUhp || pz <= uCoreZ || uhpOk(px, py, pz, uCos, uSin, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh))) {
-                if (em.isRow) {
-                  if (seenR.addXYZ(em.cNum, em.s, px, py, pz)) {
-                    rows.push({ c: em.c, s: em.s, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
-                  }
-                } else {
-                  const ba = par === 0 ? em.edgeBeside0 : em.edgeBeside1;
-                  const bx = m0 * ba[0] + m1 * ba[1] + m2 * ba[2];
-                  const by = m3 * ba[0] + m4 * ba[1] + m5 * ba[2];
-                  const bz = m6 * ba[0] + m7 * ba[1] + m8 * ba[2];
-                  if (seenE.addXYZ(em.cNum, em.edgeFlip, bx, by, bz)) {
-                    edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
-                  }
-                }
-              }
-            }
-            if (em.isEdge && em.isHalfFunnelOpen) {
-              const hp = em.hfPr;
-              const pz2 = m6 * hp[0] + m7 * hp[1] + m8 * hp[2];
-              if (pz2 <= zFull) {
-                const px2 = m0 * hp[0] + m1 * hp[1] + m2 * hp[2];
-                const py2 = m3 * hp[0] + m4 * hp[1] + m5 * hp[2];
-                if (!(zLut && dirExceeds(px2, py2, pz2, em.halfLenLim, zFull))
-                  && (!hasUhp || pz2 <= uCoreZ || uhpOk(px2, py2, pz2, uCos, uSin, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh))) {
-                  const s2 = par ? 1 - em.edgeFlip : em.edgeFlip;
-                  if (seenR.addXYZ(em.cNum, s2, px2, py2, pz2)) {
-                    rows.push({ c: em.c, s: s2, F: mul9(Ma, em.K0), p: [px2, py2, pz2] });
-                  }
-                }
-              }
-            }
-          }
-          const k3 = em.kind3;
-          if (k3 === 4 || k3 === 2) {
-            const P = par === 0 ? em.P0 : em.P1;
-            const pz = m6 * P[0] + m7 * P[1] + m8 * P[2];
-            if (pz > zFeatMax) continue;
-            const px = m0 * P[0] + m1 * P[1] + m2 * P[2];
-            const py = m3 * P[0] + m4 * P[1] + m5 * P[2];
-            if (zLut && dirExceeds(px, py, pz, 0, zFeatMax)) continue;
-            if (hasUhp && pz > uCoreZ) {
-              const fDen = coneMaxDen && em.f < coneMaxDen.length ? coneMaxDen[em.f] : uMaxDen;
-              const fSh = coneSh && em.f < coneSh.length ? coneSh[em.f] : uFeatSh;
-              if (!uhpOk(px, py, pz, uCos, uSin, uXMin, uXMax, uMinDen, fDen, fSh)) continue;
-            }
-            if (!seenP.addXYZ(em.f, 0, px, py, pz)) continue;
-            const T = k3 === 4
-              ? (par === 0 ? [m0, m1, m2, m3, m4, m5, m6, m7, m8] : mul9(Ma, em.refl))
-              : mul9(Ma, par === 0 ? em.twinT0 : em.twinT1);
-            cones.push({ f: em.f, T, p: [px, py, pz] });
-          } else if (k3 === 3 || k3 === 1) {
-            const kp = par === 0 ? (k3 === 3 ? em.Kp0 : em.twinKp0) : (k3 === 3 ? em.Kp1 : em.twinKp1);
-            const pz = m6 * kp[0] + m7 * kp[1] + m8 * kp[2];
-            if (pz <= zCuspLim) {
-              const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
-              const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
-              let ok = !(zLut && dirExceeds(px, py, pz, 1.1, zCuspLim));
-              if (ok && hasUhp && pz > uCoreZ) {
-                const fDen = cuspMaxDen && em.f < cuspMaxDen.length ? cuspMaxDen[em.f] : uMaxDen;
-                const fSh = cuspSh && em.f < cuspSh.length ? cuspSh[em.f] : uFeatSh;
-                if (!uhpOk(px, py, pz, uCos, uSin, uXMin, uXMax, uMinDen, fDen, fSh)) ok = false;
-              }
-              if (ok && seenC.addXYZ(em.f, 0, px, py, pz)) {
-                const F = mul9(Ma, par === 0 ? (k3 === 3 ? em.K0 : em.twinK0) : (k3 === 3 ? em.K1 : em.twinK1));
-                cusps.push({ f: em.f, F, p: [px, py, pz] });
-              }
-            }
-            emitDirectIdeal(ideal, seenI, em.f, 'f', par === 0 ? em.X0 : em.X1, m0, m1, m2, m3, m4, m5, m6, m7, m8, hasIdealCull, uCos, uSin, uXMin, uXMax, idealMaxDen, v3, hm);
-          } else if (k3 === 6) {
-            const na = em.n;
-            const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
-            if (Math.abs(n2) > shmax) continue;
-            const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
-            const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
-            const sgn = addCanonicalLine(seenL, em.cInt, n0, n1, n2);
-            if (!sgn) continue;
-            const maFlip = det(Ma) < 0 ? -1 : 1;
-            lines.push(tileLine(em, Ma, t.par, sgn * maFlip, [sgn * n0, sgn * n1, sgn * n2]));
-          } else if (k3 === 5) {
-            const na = em.n;
-            const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
-            if (Math.abs(n2) > shmax) continue;
-            const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
-            const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
-            const maFlip = det(Ma) < 0 ? -1 : 1;
-            if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) funnels.push(tileFunnel(em, Ma, t.par, maFlip, [n0, n1, n2]));
-          }
-        }
+/** Is the motion the identity? (a scene whose tiles were walked from where the picture stands now) */
+const isId = (M) => M === I3 || (M[0] === 1 && M[4] === 1 && M[8] === 1 && M[1] === 0 && M[2] === 0 && M[3] === 0 && M[5] === 0 && M[6] === 0 && M[7] === 0);
+
+// Direct single-pass extraction for uncached walks (rv === I3):
+// rejects 72-94% of features via 3-mul pz + spatial dedup BEFORE computing 27-mul T/F frames or allocating tile.feats!
+function freshMarks(out, geo, st, tiles, win, reach, skipSegs) {
+  const { hasUhp, inBand, hasIdealCull, uCos, uSin, uXMin, uXMax, uMaxDen, uMinDen, uFeatSh, uSegMaxDen, uSegSh, uCoreZ, idealMaxDen, coneMaxDen, coneSh, cuspMaxDen, cuspSh, tileFrustum } = win;
+  const { zLut, zmax, zFeatMax, zSegMax, zCuspLim, shmax, tileScaleZMax } = reach;
+  const { cones, rows, corners, segs, edges, cusps, ideal, tips } = out;
+  // Is the place in the picture, with what reaches `extra` (and sh) from it?
+  const shown = (px, py, pz, extra, zFull, maxDen = uMaxDen, sh = uFeatSh) => {
+    if (zLut && dirExceeds(reach, px, py, pz, extra, zFull)) return false;
+    if (!hasUhp || !(pz > uCoreZ)) return true;
+    const rx = uCos * px - uSin * py, den = inBand ? pz : pz - (uSin * px + uCos * py);
+    return (inBand ? Math.abs(py) <= maxDen : den <= maxDen && den >= uMinDen) && rx >= uXMin * den - sh && rx <= uXMax * den + sh;
+  };
+  const sc = acquireSceneScratch();
+  const { seenP, seenR, seenK, seenE, seenC, seenI, seenJ, v3, hm } = sc;
+  // The ideal point X of a record on the tile Ma, once, where the window can show it.
+  const isNew = (seen, key, X, Ma) => {
+    const ix = Ma[0] * X[0] + Ma[1] * X[1] + Ma[2] * X[2];
+    const iy = Ma[3] * X[0] + Ma[4] * X[1] + Ma[5] * X[2];
+    const iz = Ma[6] * X[0] + Ma[7] * X[1] + Ma[8] * X[2];
+    if (hasIdealCull) {
+      if (inBand) { if (!(Math.abs(iy) <= idealMaxDen && ix >= uXMin * iz && ix <= uXMax * iz)) return false; }
+      else {
+        const rx = uCos * ix - uSin * iy, den = iz - (uSin * ix + uCos * iy);
+        if (den > 1e-6 * iz && (den > idealMaxDen || rx < uXMin * den || rx > uXMax * den)) return false;
       }
-    } finally {
-      _scenePool.push(sc);
     }
-  } else {
-    let fc = kept._featCache;
-    if (!fc) fc = kept._featCache = createAnchorFeatureCache();
-    const evictLimit = Math.max(256, tiles.length * 2);
-    if (tilerReset || fc.geo !== geo || fc.needsCompact || rWalk < fc.lastR || (fc.evictedSinceCompact >= evictLimit)) {
-      resetAnchorFeatureCache(fc, geo, rWalk);
-    } else {
-      fc.lastR = rWalk;
-    }
-    const epoch = fc.epoch;
+    v3[0] = ix; v3[1] = iy; v3[2] = iz;
+    return seen.add(key, 0, horoMarkInto(hm, v3));
+  };
+  try {
+    const meta = geo._sceneMeta || getSceneMeta(geo, st);
     for (let ti = 0; ti < tiles.length; ti++) {
       const t = tiles[ti];
-      if (t._featEpoch === epoch) continue;
-      t._featEpoch = epoch;
-      if (!t.Ma) t.Ma = t.M;
-      if (!t.feats) t.feats = extractTileFeats(geo, st, t);
-      ingestTileIntoCache(fc, t.feats);
-    }
-
-    const ur0 = hasUhp ? (rvIsId ? uCos : (uCos * rv0 - uSin * rv3)) : 0;
-    const ur1 = hasUhp ? (rvIsId ? -uSin : (uCos * rv1 - uSin * rv4)) : 0;
-    const ur2 = hasUhp ? (rvIsId ? 0 : (uCos * rv2 - uSin * rv5)) : 0;
-    const ud0 = hasUhp ? (inBand ? (rvIsId ? 0 : rv6) : rvIsId ? -uSin : (rv6 - (uSin * rv0 + uCos * rv3))) : 0;
-    const ud1 = hasUhp ? (inBand ? (rvIsId ? 0 : rv7) : rvIsId ? -uCos : (rv7 - (uSin * rv1 + uCos * rv4))) : 0;
-    const ud2 = hasUhp ? (inBand ? (rvIsId ? 1 : rv8) : rvIsId ? 1 : (rv8 - (uSin * rv2 + uCos * rv5))) : 0;
-    if (inBand && !rvIsId) _bandRow = [rv3, rv4, rv5];
-    const bw0 = inBand ? _bandRow[0] : 0, bw1 = inBand ? _bandRow[1] : 0, bw2 = inBand ? _bandRow[2] : 0;
-
-    if (fc.hasSegs && !skipSegs) {
-      const fcSegs = fc.segs;
-      for (let k = 0; k < fcSegs.length; k++) {
-        const sg = fcSegs[k], a = sg.a, b = sg.b;
-        const az = rvIsId ? a[2] : (rv6 * a[0] + rv7 * a[1] + rv8 * a[2]);
-        const bz = rvIsId ? b[2] : (rv6 * b[0] + rv7 * b[1] + rv8 * b[2]);
-        if (az > zSegMax && bz > zSegMax) continue;
-        const plain = !sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt;
-        if (hasUhp && plain && az > uCoreZ && bz > uCoreZ) {
-          const denA = ud0 * a[0] + ud1 * a[1] + ud2 * a[2];
-          const denB = ud0 * b[0] + ud1 * b[1] + ud2 * b[2];
-          if (inBand) {
-            const hA = bw0 * a[0] + bw1 * a[1] + bw2 * a[2], hB = bw0 * b[0] + bw1 * b[1] + bw2 * b[2];
-            if (Math.min(Math.abs(hA), Math.abs(hB)) > uSegMaxDen && hA * hB > 0) continue;
-          } else if (denA > uSegMaxDen && denB > uSegMaxDen) continue;
-          const rxA = ur0 * a[0] + ur1 * a[1] + ur2 * a[2];
-          const rxB = ur0 * b[0] + ur1 * b[1] + ur2 * b[2];
-          if ((rxA < uXMin * denA - uSegSh && rxB < uXMin * denB - uSegSh)
-            || (rxA > uXMax * denA + uSegSh && rxB > uXMax * denB + uSegSh)) continue;
+      if (hasUhp && !tileFrustum && !tileInUhpFrustum(t, win)) continue;
+      const m = meta[t.y], Ma = t.Ma || t.M, par = t.par;
+      if (Ma[8] > tileScaleZMax) continue;
+      const m0 = Ma[0], m1 = Ma[1], m2 = Ma[2], m3 = Ma[3], m4 = Ma[4], m5 = Ma[5], m6 = Ma[6], m7 = Ma[7], m8 = Ma[8];
+      const cSegs = m.collarSegs;
+      if (cSegs && !skipSegs) {
+        for (let s = 0; s < cSegs.length; s++) {
+          const sg = cSegs[s], a = sg.a, b = sg.b;
+          const az = m6 * a[0] + m7 * a[1] + m8 * a[2];
+          const bz = m6 * b[0] + m7 * b[1] + m8 * b[2];
+          if (az > zSegMax && bz > zSegMax) continue;
+          const ax = m0 * a[0] + m1 * a[1] + m2 * a[2];
+          const ay = m3 * a[0] + m4 * a[1] + m5 * a[2];
+          const bx = m0 * b[0] + m1 * b[1] + m2 * b[2];
+          const by = m3 * b[0] + m4 * b[1] + m5 * b[2];
+          const plain = !sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt;
+          if (hasUhp && plain && az > uCoreZ && bz > uCoreZ) {
+            const rxA = uCos * ax - uSin * ay, denA = inBand ? az : az - (uSin * ax + uCos * ay);
+            const rxB = uCos * bx - uSin * by, denB = inBand ? bz : bz - (uSin * bx + uCos * by);
+            if (inBand ? Math.min(Math.abs(ay), Math.abs(by)) > uSegMaxDen && ay * by > 0 : denA > uSegMaxDen && denB > uSegMaxDen) continue;
+            if ((rxA < uXMin * denA - uSegSh && rxB < uXMin * denB - uSegSh)
+              || (rxA > uXMax * denA + uSegSh && rxB > uXMax * denB + uSegSh)) continue;
+          }
+          if (zLut && plain && dirExceeds(reach, ax, ay, az, 0.3, zmax) && dirExceeds(reach, bx, by, bz, 0.3, zmax)) continue;
+          const A = [ax, ay, az], Bp = [bx, by, bz];
+          const Ae = sg.aExt ? apply3(Ma, sg.aExt) : A;
+          const Be = sg.bExt ? apply3(Ma, sg.bExt) : Bp;
+          pushCollarSeg(segs, A, Bp, Ae, Be, sg.Xa, sg.Xb, Ma);
         }
-        const ax = rvIsId ? a[0] : (rv0 * a[0] + rv1 * a[1] + rv2 * a[2]);
-        const ay = rvIsId ? a[1] : (rv3 * a[0] + rv4 * a[1] + rv5 * a[2]);
-        const bx = rvIsId ? b[0] : (rv0 * b[0] + rv1 * b[1] + rv2 * b[2]);
-        const by = rvIsId ? b[1] : (rv3 * b[0] + rv4 * b[1] + rv5 * b[2]);
-        if (zLut && plain && dirExceeds(ax, ay, az, 0.3, zmax) && dirExceeds(bx, by, bz, 0.3, zmax)) continue;
-        const A = rvIsId ? a : [ax, ay, az], Bp = rvIsId ? b : [bx, by, bz];
-        const rvM = rvIsId ? null : rv;
-        const Ae = sg.aExt ? (rvM ? apply(rvM, sg.aExt) : sg.aExt) : A;
-        const Be = sg.bExt ? (rvM ? apply(rvM, sg.bExt) : sg.bExt) : Bp;
-        pushCollarSeg(segs, A, Bp, Ae, Be, sg.Xa, sg.Xb, rvM);
+      }
+      const activeEnds = m.activeEnds;
+      for (let i = 0; i < activeEnds.length; i++) {
+        const em = activeEnds[i];
+        if (em.isCorner) {
+          const cusp = em.isCornerCusp, cp = par === 0 ? em.cornerP0 : em.cornerP1;
+          const zLim = cusp ? zCuspLim : zFeatMax;
+          const pz = m6 * cp[0] + m7 * cp[1] + m8 * cp[2];
+          if (pz <= zLim) {
+            const px = m0 * cp[0] + m1 * cp[1] + m2 * cp[2];
+            const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
+            if (shown(px, py, pz, cusp ? 1.1 : 0, zLim) && seenK.addXYZ(em.k, 0, px, py, pz)) {
+              const T = mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1);
+              corners.push(cusp ? { k: em.k, T, p: [px, py, pz], ideal: true } : { k: em.k, T, p: [px, py, pz] });
+            }
+          }
+          if (cusp && isNew(seenJ, em.k, em.cornerX, Ma)) tips.push({ k: em.k, X: [v3[0], v3[1], v3[2]] });
+          continue;
+        }
+        if (em.isRow || em.isEdge) {
+          const kp = par === 0 ? em.Kp0 : em.Kp1;
+          const pz = m6 * kp[0] + m7 * kp[1] + m8 * kp[2];
+          const zFull = zReach(reach, em.halfLenLim);
+          if (pz <= zFull) {
+            const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
+            const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
+            if (shown(px, py, pz, em.halfLenLim, zFull)) {
+              if (em.isRow) {
+                if (seenR.addXYZ(em.cInt, em.s, px, py, pz)) rows.push({ c: em.c, s: em.s, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
+              } else {
+                const ba = par === 0 ? em.edgeBeside0 : em.edgeBeside1;
+                const bx = m0 * ba[0] + m1 * ba[1] + m2 * ba[2];
+                const by = m3 * ba[0] + m4 * ba[1] + m5 * ba[2];
+                const bz = m6 * ba[0] + m7 * ba[1] + m8 * ba[2];
+                if (seenE.addXYZ(em.cInt, em.edgeFlip, bx, by, bz)) edges.push({ c: em.c, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
+              }
+            }
+          }
+          if (em.isHalfFunnelOpen) {
+            const hp = em.hfPr;
+            const pz2 = m6 * hp[0] + m7 * hp[1] + m8 * hp[2];
+            if (pz2 <= zFull) {
+              const px2 = m0 * hp[0] + m1 * hp[1] + m2 * hp[2];
+              const py2 = m3 * hp[0] + m4 * hp[1] + m5 * hp[2];
+              if (shown(px2, py2, pz2, em.halfLenLim, zFull)) {
+                const s2 = par ? 1 - em.edgeFlip : em.edgeFlip;
+                if (seenR.addXYZ(em.cInt, s2, px2, py2, pz2)) rows.push({ c: em.c, s: s2, F: mul9(Ma, em.K0), p: [px2, py2, pz2] });
+              }
+            }
+          }
+        }
+        if (em.kind === CONE) {
+          const P = par === 0 ? em.P0 : em.P1;
+          const pz = m6 * P[0] + m7 * P[1] + m8 * P[2];
+          if (pz > zFeatMax) continue;
+          const px = m0 * P[0] + m1 * P[1] + m2 * P[2];
+          const py = m3 * P[0] + m4 * P[1] + m5 * P[2];
+          if (!shown(px, py, pz, 0, zFeatMax, ofFeature(coneMaxDen, em.f, uMaxDen), ofFeature(coneSh, em.f, uFeatSh))) continue;
+          if (!seenP.addXYZ(em.f, 0, px, py, pz)) continue;
+          const T = par === 1 ? mul9(Ma, em.T1) : em.T0 ? mul9(Ma, em.T0) : [m0, m1, m2, m3, m4, m5, m6, m7, m8];
+          cones.push({ f: em.f, T, p: [px, py, pz] });
+        } else if (em.kind === CUSP) {
+          const kp = par === 0 ? em.Kp0 : em.Kp1;
+          const pz = m6 * kp[0] + m7 * kp[1] + m8 * kp[2];
+          if (pz <= zCuspLim) {
+            const px = m0 * kp[0] + m1 * kp[1] + m2 * kp[2];
+            const py = m3 * kp[0] + m4 * kp[1] + m5 * kp[2];
+            if (shown(px, py, pz, 1.1, zCuspLim, ofFeature(cuspMaxDen, em.f, uMaxDen), ofFeature(cuspSh, em.f, uFeatSh)) && seenC.addXYZ(em.f, 0, px, py, pz)) {
+              cusps.push({ f: em.f, F: mul9(Ma, par === 0 ? em.K0 : em.K1), p: [px, py, pz] });
+            }
+          }
+          if (isNew(seenI, em.f, par === 0 ? em.X0 : em.X1, Ma)) ideal.push({ f: em.f, X: [v3[0], v3[1], v3[2]] });
+        } else if (em.kind) addTileLine(out, sc, em, Ma, par, shmax);
       }
     }
+  } finally {
+    _scenePool.push(sc);
+  }
+}
 
-    const fcCones = fc.cones;
-    for (let k = 0; k < fcCones.length; k++) {
-      const cn = fcCones[k], pa = cn.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
-      const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-      if (pz > zFeatMax) continue;
-      if (hasUhp && pz > uCoreZ) {
-        const fDen = coneMaxDen && cn.f < coneMaxDen.length ? coneMaxDen[cn.f] : uMaxDen;
-        const fSh = coneSh && cn.f < coneSh.length ? coneSh[cn.f] : uFeatSh;
-        if (!cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, fDen, fSh)) continue;
+// What is kept lies as the view rv says, and the window is asked in the coordinates it is kept in: `w` has the window's rows
+// there, ur for rx, ud for den, bw for the distance from the band's line. (The loops below write out what they share, and
+// take nothing from a closure: they go over all that is kept, every frame.)
+function windowOfKept(win, rv, rvIsId) {
+  const { inBand, uCos, uSin } = win, [rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8] = rv;
+  return {
+    ur0: rvIsId ? uCos : uCos * rv0 - uSin * rv3,
+    ur1: rvIsId ? -uSin : uCos * rv1 - uSin * rv4,
+    ur2: rvIsId ? 0 : uCos * rv2 - uSin * rv5,
+    ud0: inBand ? (rvIsId ? 0 : rv6) : rvIsId ? -uSin : rv6 - (uSin * rv0 + uCos * rv3),
+    ud1: inBand ? (rvIsId ? 0 : rv7) : rvIsId ? -uCos : rv7 - (uSin * rv1 + uCos * rv4),
+    ud2: inBand ? (rvIsId ? 1 : rv8) : rvIsId ? 1 : rv8 - (uSin * rv2 + uCos * rv5),
+    bw0: inBand && !rvIsId ? rv3 : 0, bw1: inBand ? (rvIsId ? 1 : rv4) : 0, bw2: inBand && !rvIsId ? rv5 : 0,
+  };
+}
+/** Is what is kept at (a0, a1, a2) in the window, with what reaches sh from it? */
+function keptInWindow(win, w, a0, a1, a2, maxDen, sh) {
+  const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
+  if (win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) > maxDen : den > maxDen || den < win.uMinDen) return false;
+  const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
+  return rx >= win.uXMin * den - sh && rx <= win.uXMax * den + sh;
+}
+/** The ideal points kept (of cusps, by `f`, or of corners, by `k`) that the window can show. */
+function layIdeals(src, out, key, win, w, rv, rvIsId) {
+  const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
+  for (let k = 0; k < src.length; k++) {
+    const it = src[k], xa = it.X, a0 = xa[0], a1 = xa[1], a2 = xa[2];
+    const iz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (win.hasIdealCull) {
+      const den = w.ud0 * a0 + w.ud1 * a1 + w.ud2 * a2;
+      if (den > 1e-6 * iz) {
+        if ((win.inBand ? Math.abs(w.bw0 * a0 + w.bw1 * a1 + w.bw2 * a2) : den) > win.idealMaxDen) continue;
+        const rx = w.ur0 * a0 + w.ur1 * a1 + w.ur2 * a2;
+        if (rx < win.uXMin * den || rx > win.uXMax * den) continue;
       }
-      const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
-      const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
-      if (zLut && dirExceeds(px, py, pz, 0, zmax)) continue;
-      cones.push({ f: cn.f, T: rvIsId ? cn.T : mul9(rv, cn.T), p: rvIsId ? pa : [px, py, pz] });
     }
+    const X = rvIsId ? xa : [rv0 * a0 + rv1 * a1 + rv2 * a2, rv3 * a0 + rv4 * a1 + rv5 * a2, iz];
+    out.push(key === 'f' ? { f: it.f, X } : { k: it.k, X });
+  }
+}
+/** All the marks, from the tiles that are kept: each tile's are taken in once (fc), and laid anew by the view rv every frame. */
+function keptMarks(out, kept, geo, st, tiles, rv, win, reach, skipSegs) {
+  const { hasUhp, uMaxDen, uFeatSh, uCoreZ, coneMaxDen, coneSh, cuspMaxDen, cuspSh } = win;
+  const { zLut, zFeatMax, zCuspLim } = reach;
+  const { cones, rows, corners, edges, cusps } = out;
+  const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
+  const rvIsId = isId(rv), w = hasUhp ? windowOfKept(win, rv, rvIsId) : null;
+  const fc = kept._featCache || (kept._featCache = createAnchorFeatureCache());
+  const epoch = keepOn(fc, resetAnchorFeatureCache, geo, reach.rWalk, tiles);
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const t = tiles[ti];
+    if (t._featEpoch === epoch) continue;
+    t._featEpoch = epoch;
+    if (!t.Ma) t.Ma = t.M;
+    if (!t.feats) t.feats = extractTileFeats(geo, st, t);
+    ingestTileIntoCache(fc, t.feats);
+  }
 
-    const fcCusps = fc.cusps;
-    for (let k = 0; k < fcCusps.length; k++) {
-      const cu = fcCusps[k], pa = cu.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
-      const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-      if (pz > zCuspLim) continue;
-      if (hasUhp && pz > uCoreZ) {
-        const fDen = cuspMaxDen && cu.f < cuspMaxDen.length ? cuspMaxDen[cu.f] : uMaxDen;
-        const fSh = cuspSh && cu.f < cuspSh.length ? cuspSh[cu.f] : uFeatSh;
-        if (!cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, fDen, fSh)) continue;
+  if (!skipSegs) {
+    const { inBand, uXMin, uXMax, uSegMaxDen, uSegSh } = win, { zmax, zSegMax } = reach, fcSegs = fc.segs;
+    for (let k = 0; k < fcSegs.length; k++) {
+      const sg = fcSegs[k], a = sg.a, b = sg.b;
+      const az = rvIsId ? a[2] : (rv6 * a[0] + rv7 * a[1] + rv8 * a[2]);
+      const bz = rvIsId ? b[2] : (rv6 * b[0] + rv7 * b[1] + rv8 * b[2]);
+      if (az > zSegMax && bz > zSegMax) continue;
+      const plain = !sg.Xa && !sg.Xb && !sg.aExt && !sg.bExt;
+      if (hasUhp && plain && az > uCoreZ && bz > uCoreZ) {
+        const { ud0, ud1, ud2, ur0, ur1, ur2, bw0, bw1, bw2 } = w;
+        const denA = ud0 * a[0] + ud1 * a[1] + ud2 * a[2];
+        const denB = ud0 * b[0] + ud1 * b[1] + ud2 * b[2];
+        if (inBand) {
+          const hA = bw0 * a[0] + bw1 * a[1] + bw2 * a[2], hB = bw0 * b[0] + bw1 * b[1] + bw2 * b[2];
+          if (Math.min(Math.abs(hA), Math.abs(hB)) > uSegMaxDen && hA * hB > 0) continue;
+        } else if (denA > uSegMaxDen && denB > uSegMaxDen) continue;
+        const rxA = ur0 * a[0] + ur1 * a[1] + ur2 * a[2];
+        const rxB = ur0 * b[0] + ur1 * b[1] + ur2 * b[2];
+        if ((rxA < uXMin * denA - uSegSh && rxB < uXMin * denB - uSegSh)
+          || (rxA > uXMax * denA + uSegSh && rxB > uXMax * denB + uSegSh)) continue;
       }
-      const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
-      const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
-      if (zLut && dirExceeds(px, py, pz, 1.1, zCuspLim)) continue;
-      cusps.push({ f: cu.f, F: rvIsId ? cu.F : mul9(rv, cu.F), p: rvIsId ? pa : [px, py, pz] });
-    }
-
-    emitCachedIdeal(fc.ideal, ideal, 'f', hasIdealCull, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, idealMaxDen, rvIsId, rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8);
-
-    const fcCorners = fc.corners;
-    for (let k = 0; k < fcCorners.length; k++) {
-      const c = fcCorners[k], pa = c.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
-      const zFull = c.ideal ? zCuspLim : zFeatMax;
-      const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-      if (pz > zFull) continue;
-      if (hasUhp && pz > uCoreZ && !cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh)) continue;
-      const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
-      const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
-      if (zLut && dirExceeds(px, py, pz, c.ideal ? 1.1 : 0, zFull)) continue;
-      const T = rvIsId ? c.T : mul9(rv, c.T);
-      const pOut = rvIsId ? pa : [px, py, pz];
-      corners.push(c.ideal ? { k: c.k, T, p: pOut, ideal: true } : { k: c.k, T, p: pOut });
-    }
-
-    emitCachedIdeal(fc.tips, tips, 'k', hasIdealCull, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, idealMaxDen, rvIsId, rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8);
-
-    const fcRows = fc.rows;
-    for (let k = 0; k < fcRows.length; k++) {
-      const rw = fcRows[k], pa = rw.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
-      const zFull = getCoshLim(rw.halfLenLim);
-      const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-      if (pz > zFull) continue;
-      if (hasUhp && pz > uCoreZ && !cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh)) continue;
-      const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
-      const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
-      if (zLut && dirExceeds(px, py, pz, rw.halfLenLim, zFull)) continue;
-      rows.push({ c: rw.c, s: rw.s, F: rvIsId ? rw.F : mul9(rv, rw.F), p: rvIsId ? pa : [px, py, pz] });
-    }
-
-    const fcEdges = fc.edges;
-    for (let k = 0; k < fcEdges.length; k++) {
-      const ed = fcEdges[k], pa = ed.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
-      const zFull = getCoshLim(ed.halfLenLim);
-      const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
-      if (pz > zFull) continue;
-      if (hasUhp && pz > uCoreZ && !cachedUhpOk(a0, a1, a2, ud0, ud1, ud2, ur0, ur1, ur2, uXMin, uXMax, uMinDen, uMaxDen, uFeatSh)) continue;
-      const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
-      const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
-      if (zLut && dirExceeds(px, py, pz, ed.halfLenLim, zFull)) continue;
-      edges.push({ c: ed.c, F: rvIsId ? ed.F : mul9(rv, ed.F), p: rvIsId ? pa : [px, py, pz] });
-    }
-
-    emitCachedFunnelsAndLines(fc.funnels, fc.lines, funnels, lines, shmax, rvIsId, rv);
-
-    const cachedTotal = fcCones.length + fcCusps.length + fcCorners.length + fcRows.length + fcEdges.length;
-    const emittedTotal = cones.length + cusps.length + corners.length + rows.length + edges.length;
-    if (fc.evictedSinceCompact >= Math.max(128, tiles.length >> 1) && cachedTotal > 2.2 * emittedTotal + 512) {
-      fc.needsCompact = true;
+      const ax = rvIsId ? a[0] : (rv0 * a[0] + rv1 * a[1] + rv2 * a[2]);
+      const ay = rvIsId ? a[1] : (rv3 * a[0] + rv4 * a[1] + rv5 * a[2]);
+      const bx = rvIsId ? b[0] : (rv0 * b[0] + rv1 * b[1] + rv2 * b[2]);
+      const by = rvIsId ? b[1] : (rv3 * b[0] + rv4 * b[1] + rv5 * b[2]);
+      if (zLut && plain && dirExceeds(reach, ax, ay, az, 0.3, zmax) && dirExceeds(reach, bx, by, bz, 0.3, zmax)) continue;
+      const A = rvIsId ? a : [ax, ay, az], Bp = rvIsId ? b : [bx, by, bz];
+      const rvM = rvIsId ? null : rv;
+      const Ae = sg.aExt ? (rvM ? apply(rvM, sg.aExt) : sg.aExt) : A;
+      const Be = sg.bExt ? (rvM ? apply(rvM, sg.bExt) : sg.bExt) : Bp;
+      pushCollarSeg(out.segs, A, Bp, Ae, Be, sg.Xa, sg.Xb, rvM);
     }
   }
-  if (tiles) _tilesGeoMap.set(tiles, geo);
+  const fcCones = fc.cones;
+  for (let k = 0; k < fcCones.length; k++) {
+    const cn = fcCones[k], pa = cn.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
+    const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (pz > zFeatMax || (hasUhp && pz > uCoreZ && !keptInWindow(win, w, a0, a1, a2, ofFeature(coneMaxDen, cn.f, uMaxDen), ofFeature(coneSh, cn.f, uFeatSh)))) continue;
+    const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
+    const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
+    if (zLut && dirExceeds(reach, px, py, pz, 0, zFeatMax)) continue;
+    cones.push({ f: cn.f, T: rvIsId ? cn.T : mul9(rv, cn.T), p: rvIsId ? pa : [px, py, pz] });
+  }
+  const fcCusps = fc.cusps;
+  for (let k = 0; k < fcCusps.length; k++) {
+    const cu = fcCusps[k], pa = cu.p, a0 = pa[0], a1 = pa[1], a2 = pa[2];
+    const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (pz > zCuspLim || (hasUhp && pz > uCoreZ && !keptInWindow(win, w, a0, a1, a2, ofFeature(cuspMaxDen, cu.f, uMaxDen), ofFeature(cuspSh, cu.f, uFeatSh)))) continue;
+    const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
+    const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
+    if (zLut && dirExceeds(reach, px, py, pz, 1.1, zCuspLim)) continue;
+    cusps.push({ f: cu.f, F: rvIsId ? cu.F : mul9(rv, cu.F), p: rvIsId ? pa : [px, py, pz] });
+  }
+  layIdeals(fc.ideal, out.ideal, 'f', win, w, rv, rvIsId);
+  const fcCorners = fc.corners;
+  for (let k = 0; k < fcCorners.length; k++) {
+    const c = fcCorners[k], pa = c.p, a0 = pa[0], a1 = pa[1], a2 = pa[2], zFull = c.ideal ? zCuspLim : zFeatMax;
+    const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (pz > zFull || (hasUhp && pz > uCoreZ && !keptInWindow(win, w, a0, a1, a2, uMaxDen, uFeatSh))) continue;
+    const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
+    const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
+    if (zLut && dirExceeds(reach, px, py, pz, c.ideal ? 1.1 : 0, zFull)) continue;
+    const T = rvIsId ? c.T : mul9(rv, c.T), p = rvIsId ? pa : [px, py, pz];
+    corners.push(c.ideal ? { k: c.k, T, p, ideal: true } : { k: c.k, T, p });
+  }
+  layIdeals(fc.tips, out.tips, 'k', win, w, rv, rvIsId);
+  const fcRows = fc.rows;
+  for (let k = 0; k < fcRows.length; k++) {
+    const rw = fcRows[k], pa = rw.p, a0 = pa[0], a1 = pa[1], a2 = pa[2], zFull = zReach(reach, rw.halfLenLim);
+    const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (pz > zFull || (hasUhp && pz > uCoreZ && !keptInWindow(win, w, a0, a1, a2, uMaxDen, uFeatSh))) continue;
+    const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
+    const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
+    if (zLut && dirExceeds(reach, px, py, pz, rw.halfLenLim, zFull)) continue;
+    rows.push({ c: rw.c, s: rw.s, F: rvIsId ? rw.F : mul9(rv, rw.F), p: rvIsId ? pa : [px, py, pz] });
+  }
+  const fcEdges = fc.edges;
+  for (let k = 0; k < fcEdges.length; k++) {
+    const ed = fcEdges[k], pa = ed.p, a0 = pa[0], a1 = pa[1], a2 = pa[2], zFull = zReach(reach, ed.halfLenLim);
+    const pz = rvIsId ? a2 : (rv6 * a0 + rv7 * a1 + rv8 * a2);
+    if (pz > zFull || (hasUhp && pz > uCoreZ && !keptInWindow(win, w, a0, a1, a2, uMaxDen, uFeatSh))) continue;
+    const px = rvIsId ? a0 : (rv0 * a0 + rv1 * a1 + rv2 * a2);
+    const py = rvIsId ? a1 : (rv3 * a0 + rv4 * a1 + rv5 * a2);
+    if (zLut && dirExceeds(reach, px, py, pz, ed.halfLenLim, zFull)) continue;
+    edges.push({ c: ed.c, F: rvIsId ? ed.F : mul9(rv, ed.F), p: rvIsId ? pa : [px, py, pz] });
+  }
+  emitCachedLines(fc.funnels, out.funnels, reach.shmax, rvIsId, rv);
+  emitCachedLines(fc.lines, out.lines, reach.shmax, rvIsId, rv);
+
+  const cachedTotal = fcCones.length + fcCusps.length + fcCorners.length + fcRows.length + fcEdges.length;
+  const emittedTotal = cones.length + cusps.length + corners.length + rows.length + edges.length;
+  if (fc.evictedSinceCompact >= Math.max(128, tiles.length >> 1) && cachedTotal > 2.2 * emittedTotal + 512) {
+    fc.needsCompact = true;
+  }
+}
+
+/** The lines and the funnels alone, from tiles walked afresh. */
+function freshLines(out, geo, st, tiles, win, shmax) {
+  const meta = geo._sceneMeta || getSceneMeta(geo, st), sc = acquireSceneScratch();
+  try {
+    for (let ti = 0; ti < tiles.length; ti++) {
+      const t = tiles[ti], lEnds = meta[t.y].lineEnds;
+      if (!lEnds) continue;
+      if (win.hasUhp && !win.tileFrustum && !tileInUhpFrustum(t, win)) continue;
+      for (let i = 0; i < lEnds.length; i++) addTileLine(out, sc, lEnds[i], t.Ma || t.M, t.par, shmax);
+    }
+  } finally {
+    _scenePool.push(sc);
+  }
+}
+
+/** The lines and the funnels alone, from the tiles that are kept. */
+function keptLines(out, kept, geo, st, tiles, rv, reach) {
+  const meta = geo._sceneMeta || getSceneMeta(geo, st);
+  const lc = kept._lineCache || (kept._lineCache = createAnchorLineCache());
+  const lineEpoch = keepOn(lc, resetAnchorLineCache, geo, reach.rWalk, tiles);
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const t = tiles[ti];
+    if (t._lineEpoch === lineEpoch) continue;
+    t._lineEpoch = lineEpoch;
+    if (!t.Ma) t.Ma = t.M;
+    ingestTileLinesIntoCache(lc, meta, t);
+  }
+  const rvIsId = isId(rv), { lines, funnels } = out;
+  emitCachedLines(lc.funnels, funnels, reach.shmax, rvIsId, rv);
+  emitCachedLines(lc.lines, lines, reach.shmax, rvIsId, rv);
+  if (lc.evictedSinceCompact >= Math.max(128, tiles.length >> 1) && lc.lines.length + lc.funnels.length > 2.2 * (lines.length + funnels.length) + 512) {
+    lc.needsCompact = true;
+  }
+}
+
+export function scene(model, R, opts = null) {
+  if (model.kind === 'B') {
+    return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
+  }
+  const useCache = !opts || opts.cache !== false;
+  if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
+    if (useCache) protoStats.frames++;
+    return featureScene(model, R, opts);
+  }
+  const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs);
+  const win = windowOf(geo, opts), reach = reachOf(geo, R, opts, win.hasUhp);
   // (tiles: the walk itself, for what else is laid tile by tile: the weave's lines)
   // (funnels: the cuffs of the open funnels, each { c, n }: n towards the pattern)
-  return { kind: 'H', cones, rows, lines, corners, segs, edges, cusps, ideal, tips, tiles, funnels };
+  const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
+  if (useCache) {
+    // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
+    // painter's moving picture, page-scene.js, keeps its few apart: narrowed to them, the whole picture's thousands were
+    // thrown out one by one in the first frame of a drag, and walked again when it stopped)
+    const kept = opts && opts.uhpCull && opts.uhpCull.apart ? (model._apart || (model._apart = {})) : model;
+    const { tiles, relView: rv } = walkKept(kept, geo, reach.rWalk, win.tileFrustum, onlyLines);
+    out.tiles = tiles;
+    if (onlyLines) keptLines(out, kept, geo, st, tiles, rv, reach);
+    else keptMarks(out, kept, geo, st, tiles, rv, win, reach, skipSegs);
+  } else {
+    const tiles = out.tiles = tilesNear(geo, reach.rWalk, { from: tileHere(geo) || undefined, dirCull: reach.dirCull, uhpFrustum: win.tileFrustum });
+    if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
+    else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
+  }
+  if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
+  return out;
 }
 
 /**
@@ -1697,8 +1488,7 @@ export function playableNearH(model, pt, reach) {
           }
           continue;
         }
-        const k3 = em.kind3;
-        if (k3 === 4 || k3 === 2) {
+        if (em.kind === CONE) {
           const P = par === 0 ? em.P0 : em.P1;
           const px = m0 * P[0] + m1 * P[1] + m2 * P[2];
           const py = m3 * P[0] + m4 * P[1] + m5 * P[2];
@@ -1706,7 +1496,7 @@ export function playableNearH(model, pt, reach) {
           if (pz * pz0 - px * px0 - py * py0 <= zNear) {
             if (seenP.addXYZ(em.f, 0, px, py, pz, TileSet.slack(pz))) cones.push({ f: em.f, p: [px, py, pz] });
           }
-        } else if (k3 === 3 || k3 === 1) {
+        } else if (em.kind === CUSP) {
           const Xv = par === 0 ? em.X0 : em.X1;
           const ix = m0 * Xv[0] + m1 * Xv[1] + m2 * Xv[2];
           const iy = m3 * Xv[0] + m4 * Xv[1] + m5 * Xv[2];

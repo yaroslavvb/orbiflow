@@ -623,7 +623,11 @@ export function stepOf(geo, y, par, via) {
  * The cone point f where the standing pants put it (one of its copies). A cusp is no point of the plane: what stands
  * for it here is the middle of the arc of its horocycle of length 1 that its hexagon holds.
  */
-export const conePoint = (geo, f) => { const h = geo.home[f], e = geo.hex[h.y].end[h.i]; return apply(geo.M[h.y], e.kind === 'cusp' ? apply(mul(e.K, horo(0.25)), ORIGIN) : e.P); };
+export const conePoint = (geo, f) => { const h = geo.home[f], e = geo.hex[h.y].end[h.i]; return apply(geo.M[h.y], e.kind === 'cusp' ? cuspMiddle(e) : e.P); };
+/** The middle of the arc of a cusp's horocycle of length 1 that its hexagon holds. */
+export const cuspMiddle = (e) => apply(mul(e.K, horo(0.25)), ORIGIN);
+/** Does the end e, which stands for the first one's mirror image, show a border of its own: a mirror or a crosscap of a surface with two? */
+export const twinBorder = (st, e) => !!(e.twin && st.mirrorDouble === 'two-border' && e.c !== undefined && (st.cuts[e.c].mir !== undefined || st.cuts[e.c].cross !== undefined));
 
 // ---------------------------------------------------------------------------------------------------------------
 // a set of tiles, looked up by where their centre lies in the disc (flat open-addressing typed-array hash table)

@@ -3,7 +3,7 @@
 // Re-exported verbatim from pattern.js so all existing importers remain unbroken.
 
 import { I3, mul, apply, inv, mdot, dist, frameToward, tx, rot, ty, horo, horoDist, ORIGIN } from './hyp.js';
-import { TileSet, inCollar, coshGap } from './tree.js';
+import { TileSet, inCollar, coshGap, twinBorder } from './tree.js';
 import { gapTo, _segStart as segStart } from './carve.js';
 import { pickEuclid } from './euclidean.js';
 import { pickSphere } from './sphere.js';
@@ -40,36 +40,25 @@ export function softenArr(rs, v, fast = false) {
   return out;
 }
 
+/** The next corner of the hexagon after P, going round, that is another place (P itself where they are all one). */
+function nextCorner(H, P) {
+  const at = H.verts.indexOf(P);
+  let q = P;
+  for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(at + s) % H.verts.length];
+  return q;
+}
 /** The cone point's own frame on its pair of pants: at the corner, heading along the hexagon's side that leaves it. */
 export function cornerFrame(geo, f) {
-  const h = geo.home[f], H = geo.hex[h.y], P = H.end[h.i].P;
-  if (H.end[h.i].kind === 'cusp') return H.end[h.i].K;                    // (a cusp: its frame on its horocycle)
-  let k = H.verts.indexOf(P), q = P;
-  for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(k + s) % H.verts.length];
-  return frameToward(P, q);
+  const h = geo.home[f], H = geo.hex[h.y], end = H.end[h.i];
+  return end.kind === 'cusp' ? end.K : frameToward(end.P, nextCorner(H, end.P));    // (a cusp: its frame on its horocycle)
 }
-
-/** A corner's base frame on pants y end i (reuses geo._sceneMeta when present, else computes identically). */
-function cornerEndFrame(geo, st, y, i) {
-  const m = geo._sceneMeta && geo._sceneMeta[y];
-  if (m && m.activeEnds) {
-    const e = st.pants[y][i];
-    for (let j = 0; j < m.activeEnds.length; j++) {
-      const ae = m.activeEnds[j];
-      if (ae.e === e && ae.isCorner) {
-        const cached = ae.isCornerCusp ? ae.cuspCornerF0 : ae.cornerT0;
-        if (cached) return cached;
-      }
-    }
-  }
-  const H = geo.hex[y], top = !!st.pants[y][1].twin;
-  if (H.end[i].kind === 'cusp') return top ? mul(H.end[i].K, horo(0.25)) : H.end[i].K;
-  const P = H.end[i].P;
-  if (top) return frameToward(P, ORIGIN);
-  const idx = H.verts.indexOf(P);
-  let q = P;
-  for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(idx + s) % H.verts.length];
-  return dist(q, P) > 1e-9 ? frameToward(P, q) : I3.slice();
+/** The frame a mirror's corner is laid from, at the end i of the hexagon H; `top`: H is the top of a collar, turned to its middle. */
+export function cornerBase(H, i, top) {
+  const end = H.end[i];
+  if (end.kind === 'cusp') return top ? mul(end.K, horo(0.25)) : end.K;
+  if (top) return frameToward(end.P, ORIGIN);
+  const q = nextCorner(H, end.P);
+  return dist(q, end.P) > 1e-9 ? frameToward(end.P, q) : I3.slice();
 }
 
 /** A rim stands this far from its feature at most: where nothing else comes as near for longer, it runs at this distance. */
@@ -286,7 +275,6 @@ function ensureHexSideTrig(H) {
   H.sideSinh = s;
   H.sideInvS = invS;
   H.coshR = Math.cosh(H.radius);
-  H.sinhR = Math.sinh(H.radius + 1e-9);
   const vf = new Float64Array(m * 3), sf = new Float64Array(m * 3);
   const sides = H.sides;
   for (let k = 0; k < m; k++) {
@@ -522,9 +510,7 @@ export function around(model, key, start, from, oneSide, ownCut = null, deeps = 
       }
       for (let i = 0; i < 3; i++) {
         const e = pp[i];
-        const twinCone = !!(e.twin && e.f !== undefined);
-        const twinBorder = !!(e.twin && st.mirrorDouble === 'two-border' && e.c !== undefined && (st.cuts[e.c].mir !== undefined || st.cuts[e.c].cross !== undefined));
-        if (e.twin && !twinCone && !twinBorder) continue;
+        if (e.twin && e.f === undefined && !twinBorder(st, e)) continue;
         if (e.k !== undefined || e.f !== undefined) {
           const isCorner = e.k !== undefined;
           const tag = isCorner ? -(e.k + 1) : e.f;
@@ -662,6 +648,250 @@ export function around(model, key, start, from, oneSide, ownCut = null, deeps = 
 }
 let _hnInUse = 0;
 
+// ---- which tiles a rim's walk needs (rims, below: `wantedFor` of feel). Each makes the test of one sort of feature, given
+// T, tanh of how far the rays of each stretch can still be held back from, and getVer, the number that goes up as T changes.
+const INV_TAU = 1 / (2 * Math.PI);
+/** Which of a cone point's CONE_NB stretches of rays the direction (cx, cy) lies in. */
+function binOfVec(cx, cy) {
+  const ax = cx < 0 ? -cx : cx, ay = cy < 0 ? -cy : cy;
+  let sub;
+  if (ay <= ax) {
+    sub = ay < ax * TAN15 ? 0 : (ay < ax * TAN30 ? 1 : 2);
+  } else {
+    sub = ax < ay * TAN15 ? 5 : (ax < ay * TAN30 ? 4 : 3);
+  }
+  if (cx >= 0) return cy >= 0 ? sub : 23 - sub;
+  return cy >= 0 ? 11 - sub : 12 + sub;
+}
+/** Round a cone point: does the tile come within reach of the rays that look its way? (T by the stretch of rays, as binOfVec counts them) */
+function coneWanted(T, getVer) {
+  let ver = -1, maxT = 0;
+  const ordT = _coneOrdT, ordCos = _coneOrdCos, ordSin = _coneOrdSin;
+  const syncBins = () => {
+    const cv = getVer();
+    if (cv === ver) return;
+    ver = cv;
+    // Insertion sort 24 bins descending by T[b] so bin loop breaks early as soon as Tb < th!
+    for (let b = 0; b < CONE_NB; b++) {
+      const tb = T[b], bc = CONE_BIN_COS[b], bs = CONE_BIN_SIN[b];
+      let j = b;
+      while (j > 0 && ordT[j - 1] < tb) {
+        ordT[j] = ordT[j - 1]; ordCos[j] = ordCos[j - 1]; ordSin[j] = ordSin[j - 1];
+        j--;
+      }
+      ordT[j] = tb; ordCos[j] = bc; ordSin[j] = bs;
+    }
+    maxT = ordT[0];
+  };
+  const fn = (tlb, vx, vy, vz, m, _H, cx, cy, thPre = -1) => {
+    syncBins();
+    if (tlb <= 0) return maxT >= 0;
+    const th = thPre >= 0 ? thPre : Math.tanh(tlb * 0.5);
+    if (th > maxT) return false;
+    const rc2 = cx * cx + cy * cy;
+    if (!(rc2 > 1e-18)) return true;
+    const invRc = 1 / Math.sqrt(rc2);
+    const ux0 = cx * invRc, uy0 = cy * invRc;
+    let aLo = 0, bLo = 0, aHi = 0, bHi = 0, allFront = true;
+    for (let j = 0; j < m; j++) {
+      const x = vx[j], y = vy[j];
+      const a = x * ux0 + y * uy0;
+      if (!(a > 1e-12)) { allFront = false; break; }
+      const b = -x * uy0 + y * ux0;
+      if (j === 0) {
+        aLo = a; bLo = b; aHi = a; bHi = b;
+      } else {
+        if (b * aLo < bLo * a) { aLo = a; bLo = b; }
+        if (b * aHi > bHi * a) { aHi = a; bHi = b; }
+      }
+    }
+    let ux, uy, ch, sh;
+    if (allFront) {
+      const invLo = 1 / Math.sqrt(aLo * aLo + bLo * bLo);
+      const invHi = 1 / Math.sqrt(aHi * aHi + bHi * bHi);
+      const cLo = aLo * invLo, sLo = bLo * invLo, cHi = aHi * invHi, sHi = bHi * invHi;
+      const bx = cLo + cHi, by = sLo + sHi, blen2 = bx * bx + by * by;
+      if (!(blen2 > 1e-24)) return true;
+      const blen = Math.sqrt(blen2), invBlen = 1 / blen;
+      const mx = bx * invBlen, my = by * invBlen;
+      ux = ux0 * mx - uy0 * my;
+      uy = uy0 * mx + ux0 * my;
+      const cosH = blen * 0.5, sinH2 = 1 - cosH * cosH, sinH = sinH2 > 0 ? Math.sqrt(sinH2) : 0;
+      ch = cosH * CONE_COS_HW - sinH * CONE_SIN_HW;
+      sh = sinH * CONE_COS_HW + cosH * CONE_SIN_HW;
+    } else {
+      let lo = 0, hi = 0;
+      const base = Math.atan2(vy[0], vx[0]);
+      for (let j = 1; j < m; j++) {
+        let d = Math.atan2(vy[j], vx[j]) - base;
+        d -= 2 * Math.PI * Math.round(d * INV_TAU);
+        if (d < lo) lo = d;
+        if (d > hi) hi = d;
+      }
+      const half = (hi - lo) * 0.5 + CONE_HW;
+      if (half >= Math.PI) return true;
+      const mid = base + (lo + hi) * 0.5;
+      ux = Math.cos(mid); uy = Math.sin(mid);
+      ch = Math.cos(half); sh = Math.sin(half);
+    }
+    for (let i = 0; i < CONE_NB; i++) {
+      const Tb = ordT[i];
+      if (Tb < th) break;
+      const bc = ordCos[i], bs = ordSin[i];
+      const dot = ux * bc + uy * bs;
+      if (dot >= ch) return true;
+      const cr = ux * bs - uy * bc;
+      const ad = cr < 0 ? -cr : cr;
+      if (Tb * (dot * ch + ad * sh) >= th) return true;
+    }
+    return false;
+  };
+  // O(1) pre-vertex check: returns +1 (guaranteed accept: center bin >= th), -1 (guaranteed reject: th > maxT), 0 (need vertex check)
+  fn.quickAccept = (tlb, thPre, cx, cy) => {
+    syncBins();
+    if (tlb <= 0) return maxT >= 0 ? 1 : -1;
+    const th = thPre >= 0 ? thPre : Math.tanh(tlb * 0.5);
+    if (th > maxT) return -1;
+    if (T[binOfVec(cx, cy)] >= th) return 1;
+    return 0;
+  };
+  return fn;
+}
+/** Beside a cusp, whose NB stretches of rays set out wb apart along its horocycle, the first at `first`. */
+const cuspWanted = (NB, first, wb) => (T) => (_tlb, vx, vy, vz, m) => {
+  let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = 0;
+  for (let j = 0; j < m; j++) {
+    const lam = vy[j] + vz[j], xj = vx[j] / lam, yj = 1 / lam;
+    _arXs[j] = xj; _arYs[j] = yj;
+    if (xj < x1) x1 = xj; if (xj > x2) x2 = xj; if (yj < y1) y1 = yj;
+  }
+  for (let j = 0; j < m; j++) {
+    const i2 = j + 1 < m ? j + 1 : 0, xj = _arXs[j], yj = _arYs[j], x2j = _arXs[i2], y2j = _arYs[i2], dx = xj - x2j;
+    let top = yj > y2j ? yj : y2j;
+    if (Math.abs(dx) > 1e-12) {
+      const c = (xj * xj + yj * yj - x2j * x2j - y2j * y2j) / (2 * dx);
+      if ((c - xj) * (c - x2j) < 0) top = Math.hypot(xj - c, yj);
+    }
+    if (top > y2) y2 = top;
+  }
+  for (let b = 0; b < NB; b++) {
+    const Tb = T[b];
+    if (!(Tb > 0)) continue;
+    const E = (1 - Tb) / (1 + Tb), lo = y1 > E ? y1 : E, hi = y2 < 1 ? y2 : 1;
+    if (lo > hi) continue;
+    const ym = Math.max(lo, Math.min(hi, (1 + E) * 0.5)), most = (ym - E) * (1 - ym);
+    const gap = Math.max(0, x1 - (first + (b + 1) * wb), first + b * wb - x2);
+    if (gap * gap <= most) return true;
+  }
+  return false;
+};
+/** Beside a line, whose NB stretches of rays set out wb apart along it, from a curve beyond it (chd, shd: how far, as its cosh and sinh). */
+const bandWanted = (NB, first, wb, chd, shd) => (T, getVer) => {
+  // Cache per-bin hyperbolic coefficients whenever T changes (zero atanh/cosh per tile!)
+  const bKk = new Float64Array(NB), bT2 = new Float64Array(NB), bHyp = new Float64Array(NB), bYLim = new Float64Array(NB);
+  const bTLo = new Float64Array(NB), bTHi = new Float64Array(NB);
+  const bChLo = new Float64Array(NB), bShLo = new Float64Array(NB);
+  const bChHi = new Float64Array(NB), bShHi = new Float64Array(NB);
+  for (let b = 0; b < NB; b++) {
+    const lo = first + b * wb, hi = first + (b + 1) * wb;
+    bTLo[b] = Math.tanh(lo); bTHi[b] = Math.tanh(hi);
+    bChLo[b] = Math.cosh(lo); bShLo[b] = Math.sinh(lo);
+    bChHi[b] = Math.cosh(hi); bShHi[b] = Math.sinh(hi);
+  }
+  let ver = -1, maxYLim = Infinity;
+  return (_tlb, vx, vy, vz, m, H) => {
+    const cv = getVer();
+    if (cv !== ver) {
+      ver = cv;
+      let myl = -1;
+      for (let b = 0; b < NB; b++) {
+        const Tb = T[b];
+        if (!(Tb > 0)) { bKk[b] = 0; bYLim[b] = -1; continue; }
+        const kk = 1 / (chd - Tb * shd), T2 = (Tb * chd - shd) * kk;
+        const hyp2 = kk * kk + T2 * T2;
+        bKk[b] = kk; bT2[b] = T2; bHyp[b] = Math.sqrt(hyp2);
+        let ylim = -1;
+        if (hyp2 >= 1) {
+          const den = 1 - T2 * T2;
+          ylim = den > 1e-12 ? (kk * T2 + Math.sqrt(hyp2 - 1)) / den : Infinity;
+        }
+        bYLim[b] = ylim;
+        if (ylim > myl) myl = ylim;
+      }
+      maxYLim = myl;
+    }
+    const sideCosh = H.sideCosh, sideSinh = H.sideSinh, sideInvS = H.sideInvS;
+    let xMin = vx[0], zMin = vz[0], xMax = xMin, zMax = zMin, ymin = Infinity;
+    for (let j = 0; j < m; j++) {
+      const j2 = j + 1 < m ? j + 1 : 0;
+      const p1 = vy[j], q1 = vy[j2];
+      const xv = vx[j], zv = vz[j];
+      if (j > 0) {
+        if (xv * zMin < xMin * zv) { xMin = xv; zMin = zv; }
+        if (xv * zMax > xMax * zv) { xMax = xv; zMax = zv; }
+      }
+      let low = p1 < q1 ? p1 : q1;
+      const invS = sideInvS[j];
+      if (p1 > 0 && invS > 0) {
+        const C = sideCosh[j], be = (q1 - p1 * C) * invS;
+        if (be < 0 && -be * C < p1 * sideSinh[j]) {
+          const d2 = p1 * p1 - be * be;
+          if (d2 < low * low) low = d2 > 0 ? Math.sqrt(d2) : 0;
+        }
+      }
+      if (low < ymin) ymin = low;
+    }
+    if (ymin < 0) ymin = 0;
+    if (ymin > maxYLim) return false;
+    let r1 = xMin / zMin, r2 = xMax / zMax;
+    if (r1 < -1 + 1e-15) r1 = -1 + 1e-15; else if (r1 > 1 - 1e-15) r1 = 1 - 1e-15;
+    if (r2 < -1 + 1e-15) r2 = -1 + 1e-15; else if (r2 > 1 - 1e-15) r2 = 1 - 1e-15;
+    const tFirst = bTLo[0], tLast = bTHi[NB - 1];
+    // Disjoint right of all bins: only need ch1/sh1 (no overlap possible, no ch2/sh2)
+    if (r1 > tLast) {
+      const ch1 = 1 / Math.sqrt(1 - r1 * r1), sh1 = r1 * ch1;
+      const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
+      for (let b = NB - 1; b >= 0; b--) {
+        if (ymin > bYLim[b]) continue;
+        const kk = bKk[b], T2 = bT2[b];
+        const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
+        if (ch1 * bChHi[b] - sh1 * bShHi[b] <= most) return true;
+      }
+      return false;
+    }
+    // Disjoint left of all bins: only need ch2/sh2
+    if (r2 < tFirst) {
+      const ch2 = 1 / Math.sqrt(1 - r2 * r2), sh2 = r2 * ch2;
+      const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
+      for (let b = 0; b < NB; b++) {
+        if (ymin > bYLim[b]) continue;
+        const kk = bKk[b], T2 = bT2[b];
+        const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
+        if (bChLo[b] * ch2 - bShLo[b] * sh2 <= most) return true;
+      }
+      return false;
+    }
+    // Overlaps [tFirst, tLast]: check overlapping bins first (zero sqrt!), then check remaining bins
+    for (let b = 0; b < NB; b++) {
+      if (r1 <= bTHi[b] && r2 >= bTLo[b] && ymin <= bYLim[b]) return true;
+    }
+    const ch1 = 1 / Math.sqrt(1 - r1 * r1), sh1 = r1 * ch1;
+    const ch2 = 1 / Math.sqrt(1 - r2 * r2), sh2 = r2 * ch2;
+    const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
+    for (let b = 0; b < NB; b++) {
+      if (ymin > bYLim[b]) continue;
+      const kk = bKk[b], T2 = bT2[b];
+      const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
+      if (r1 > bTHi[b]) {
+        if (ch1 * bChHi[b] - sh1 * bShHi[b] <= most) return true;
+      } else if (r2 < bTLo[b]) {
+        if (bChLo[b] * ch2 - bShLo[b] * sh2 <= most) return true;
+      }
+    }
+    return false;
+  };
+};
+
 /**
  * The chainmail: a rim for EVERY feature (his note from the page's board, Mon 30 Nov 2026, on oo2: "I only have a
  * single color of the chainmail, and I have the commas also. For the chainmail, I don't need the commas"). A
@@ -742,17 +972,17 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
   }
   /**
    * How far the rim stands off along each of n rays. A, V: the rays' feet and directions; G: the feature's
-   * neighbours; bins(k) -> which stretch of the rays the ray k belongs to (of nb); wanted(T) -> the test a tile must
+   * neighbours; nb: into how many stretches the rays are told apart; wantedFor(T) -> the test a tile must
    * pass, given T[b]: tanh of how far the rays of stretch b can still be held back from.
    */
-  const feel = (G, n, A, V, nb, binOf, wantedFor, extra = 0, wantedUsesLb = true) => {
+  const feel = (G, n, A, V, nb, wantedFor, extra = 0, wantedUsesLb = true) => {
     const tOwn = new Float64Array(n).fill(tmax), tOth = new Float64Array(n).fill(tmax), rs = new Float64Array(n), T = new Float64Array(nb);
     const binIdx = new Int32Array(n), binMaxR = new Float64Array(nb);
     const ax = new Float64Array(n), ay = new Float64Array(n), az = new Float64Array(n);
     const vx = new Float64Array(n), vy = new Float64Array(n), vz = new Float64Array(n);
     let allOriginRays = true, allUpAxisRays = true;
     for (let k = 0; k < n; k++) {
-      binIdx[k] = binOf(k);
+      binIdx[k] = Math.min(nb - 1, Math.floor((k * nb) / n));
       const ak = A[k], vk = V[k];
       ax[k] = ak[0]; ay[k] = ak[1]; az[k] = ak[2];
       vx[k] = vk[0]; vy[k] = vk[1]; vz[k] = vk[2];
@@ -966,116 +1196,11 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     if (raw || !(v > 0)) return rs;
     return softenArr(rs, v, coarse);
   };
-  const INV_TAU = 1 / (2 * Math.PI);
-  const binOfVec = (cx, cy) => {
-    const ax = cx < 0 ? -cx : cx, ay = cy < 0 ? -cy : cy;
-    let sub;
-    if (ay <= ax) {
-      sub = ay < ax * TAN15 ? 0 : (ay < ax * TAN30 ? 1 : 2);
-    } else {
-      sub = ax < ay * TAN15 ? 5 : (ax < ay * TAN30 ? 4 : 3);
-    }
-    if (cx >= 0) return cy >= 0 ? sub : 23 - sub;
-    return cy >= 0 ? 11 - sub : 12 + sub;
-  };
-  const makeConeWantedFor = (T, getVer) => {
-    let ver = -1, maxT = 0;
-    const ordT = _coneOrdT, ordCos = _coneOrdCos, ordSin = _coneOrdSin;
-    const syncBins = () => {
-      const cv = getVer();
-      if (cv === ver) return;
-      ver = cv;
-      // Insertion sort 24 bins descending by T[b] so bin loop breaks early as soon as Tb < th!
-      for (let b = 0; b < CONE_NB; b++) {
-        const tb = T[b], bc = CONE_BIN_COS[b], bs = CONE_BIN_SIN[b];
-        let j = b;
-        while (j > 0 && ordT[j - 1] < tb) {
-          ordT[j] = ordT[j - 1]; ordCos[j] = ordCos[j - 1]; ordSin[j] = ordSin[j - 1];
-          j--;
-        }
-        ordT[j] = tb; ordCos[j] = bc; ordSin[j] = bs;
-      }
-      maxT = ordT[0];
-    };
-    const fn = (tlb, vx, vy, vz, m, _H, cx, cy, thPre = -1) => {
-      syncBins();
-      if (tlb <= 0) return maxT >= 0;
-      const th = thPre >= 0 ? thPre : Math.tanh(tlb * 0.5);
-      if (th > maxT) return false;
-      const rc2 = cx * cx + cy * cy;
-      if (!(rc2 > 1e-18)) return true;
-      const invRc = 1 / Math.sqrt(rc2);
-      const ux0 = cx * invRc, uy0 = cy * invRc;
-      let aLo = 0, bLo = 0, aHi = 0, bHi = 0, allFront = true;
-      for (let j = 0; j < m; j++) {
-        const x = vx[j], y = vy[j];
-        const a = x * ux0 + y * uy0;
-        if (!(a > 1e-12)) { allFront = false; break; }
-        const b = -x * uy0 + y * ux0;
-        if (j === 0) {
-          aLo = a; bLo = b; aHi = a; bHi = b;
-        } else {
-          if (b * aLo < bLo * a) { aLo = a; bLo = b; }
-          if (b * aHi > bHi * a) { aHi = a; bHi = b; }
-        }
-      }
-      let ux, uy, ch, sh;
-      if (allFront) {
-        const invLo = 1 / Math.sqrt(aLo * aLo + bLo * bLo);
-        const invHi = 1 / Math.sqrt(aHi * aHi + bHi * bHi);
-        const cLo = aLo * invLo, sLo = bLo * invLo, cHi = aHi * invHi, sHi = bHi * invHi;
-        const bx = cLo + cHi, by = sLo + sHi, blen2 = bx * bx + by * by;
-        if (!(blen2 > 1e-24)) return true;
-        const blen = Math.sqrt(blen2), invBlen = 1 / blen;
-        const mx = bx * invBlen, my = by * invBlen;
-        ux = ux0 * mx - uy0 * my;
-        uy = uy0 * mx + ux0 * my;
-        const cosH = blen * 0.5, sinH2 = 1 - cosH * cosH, sinH = sinH2 > 0 ? Math.sqrt(sinH2) : 0;
-        ch = cosH * CONE_COS_HW - sinH * CONE_SIN_HW;
-        sh = sinH * CONE_COS_HW + cosH * CONE_SIN_HW;
-      } else {
-        let lo = 0, hi = 0;
-        const base = Math.atan2(vy[0], vx[0]);
-        for (let j = 1; j < m; j++) {
-          let d = Math.atan2(vy[j], vx[j]) - base;
-          d -= 2 * Math.PI * Math.round(d * INV_TAU);
-          if (d < lo) lo = d;
-          if (d > hi) hi = d;
-        }
-        const half = (hi - lo) * 0.5 + CONE_HW;
-        if (half >= Math.PI) return true;
-        const mid = base + (lo + hi) * 0.5;
-        ux = Math.cos(mid); uy = Math.sin(mid);
-        ch = Math.cos(half); sh = Math.sin(half);
-      }
-      for (let i = 0; i < CONE_NB; i++) {
-        const Tb = ordT[i];
-        if (Tb < th) break;
-        const bc = ordCos[i], bs = ordSin[i];
-        const dot = ux * bc + uy * bs;
-        if (dot >= ch) return true;
-        const cr = ux * bs - uy * bc;
-        const ad = cr < 0 ? -cr : cr;
-        if (Tb * (dot * ch + ad * sh) >= th) return true;
-      }
-      return false;
-    };
-    // O(1) pre-vertex check: returns +1 (guaranteed accept: center bin >= th), -1 (guaranteed reject: th > maxT), 0 (need vertex check)
-    fn.quickAccept = (tlb, thPre, cx, cy) => {
-      syncBins();
-      if (tlb <= 0) return maxT >= 0 ? 1 : -1;
-      const th = thPre >= 0 ? thPre : Math.tanh(tlb * 0.5);
-      if (th > maxT) return -1;
-      if (T[binOfVec(cx, cy)] >= th) return 1;
-      return 0;
-    };
-    return fn;
-  };
   const feelCone = (key, p, y, Phi, outFrame) => {
     const G = around(model, key, { kind: 'pt', p: ORIGIN }, { y, par: 0, M: inv(Phi) }, false, null, deeps, maxLooked);
-    const n = ringFor(p), dirs = [], feet = [], NB = CONE_NB;
+    const n = ringFor(p), dirs = [], feet = [];
     for (let k = 0; k < n; k++) { const a = (2 * Math.PI * k) / n; dirs.push([Math.cos(a), Math.sin(a), 0]); feet.push(ORIGIN); }
-    const felt = feel(G, n, feet, dirs, NB, (k) => Math.min(NB - 1, Math.floor((k * NB) / n)), makeConeWantedFor, 0, true), blur = ((ROUND * n) / (2 * Math.PI)) ** 2;
+    const felt = feel(G, n, feet, dirs, CONE_NB, coneWanted, 0, true), blur = ((ROUND * n) / (2 * Math.PI)) ** 2;
     if (make) {
       out[key] = make({ kind: 'cone', key, order: p, n, open: false, rs: felt, round: (a) => soften(a, blur), gap: (r) => ((2 * Math.PI) / n) * Math.sinh(r), reach: (r) => r,
         pt: (k, r) => { const a = (2 * Math.PI * k) / n; return apply(outFrame, [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)]); } });
@@ -1090,34 +1215,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     for (let k = 0; k < N; k++) { const u = first + h * k, q = (u * u) / 2; feet.push([u, -q, 1 + q]); outs.push([u, 1 - q, q]); }
     const G = around(model, key, { kind: 'pt', p: ORIGIN, slack: 0.27, cusp: true }, { y, par: 0, M: inv(Kr) }, false, null, deeps, maxLooked);
     const NB = 4, wb = turn / NB;
-    const wantedFor = (T) => (_tlb, vx, vy, vz, m) => {
-      let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = 0;
-      for (let j = 0; j < m; j++) {
-        const lam = vy[j] + vz[j], xj = vx[j] / lam, yj = 1 / lam;
-        _arXs[j] = xj; _arYs[j] = yj;
-        if (xj < x1) x1 = xj; if (xj > x2) x2 = xj; if (yj < y1) y1 = yj;
-      }
-      for (let j = 0; j < m; j++) {
-        const i2 = j + 1 < m ? j + 1 : 0, xj = _arXs[j], yj = _arYs[j], x2j = _arXs[i2], y2j = _arYs[i2], dx = xj - x2j;
-        let top = yj > y2j ? yj : y2j;
-        if (Math.abs(dx) > 1e-12) {
-          const c = (xj * xj + yj * yj - x2j * x2j - y2j * y2j) / (2 * dx);
-          if ((c - xj) * (c - x2j) < 0) top = Math.hypot(xj - c, yj);
-        }
-        if (top > y2) y2 = top;
-      }
-      for (let b = 0; b < NB; b++) {
-        const Tb = T[b];
-        if (!(Tb > 0)) continue;
-        const E = (1 - Tb) / (1 + Tb), lo = y1 > E ? y1 : E, hi = y2 < 1 ? y2 : 1;
-        if (lo > hi) continue;
-        const ym = Math.max(lo, Math.min(hi, (1 + E) * 0.5)), most = (ym - E) * (1 - ym);
-        const gap = Math.max(0, x1 - (first + (b + 1) * wb), first + b * wb - x2);
-        if (gap * gap <= most) return true;
-      }
-      return false;
-    };
-    const felt = feel(G, N, feet, outs, NB, (k) => Math.min(NB - 1, Math.floor((k * NB) / N)), wantedFor, 0, false);
+    const felt = feel(G, N, feet, outs, NB, cuspWanted(NB, first, wb), 0, false);
     if (make) {
       out[key] = make({ kind: 'cusp', key, n: N, open: true, rs: felt, round: (a) => soften(a, (SOFT / (h / turn)) ** 2), gap: (r) => h * Math.exp(r), reach: (r) => Math.max(0, r - CUSP_DEEP), i0: Math.ceil((-turn / 2 - s0) / h - 1e-9), floor: -9,
         pt: (k, r) => { const u = first + h * k, e = Math.exp(r), q = (u * u * e) / 2; return apply(down, [u * e, Math.sinh(r) - q, Math.cosh(r) + q]); } });
@@ -1148,112 +1246,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     const at = (u, r) => { const q = r - deep; return [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)]; };
     const G = around(model, key, segStart(tx(-len / 2), len + h), { y: sd.y, par: 0, M: inv(K) }, true, String(c), deeps, maxLooked);
     const NB = Math.max(1, Math.ceil(len / 0.25)), wb = len / NB;
-    const wantedFor = (T, getVer) => {
-      // Cache per-bin hyperbolic coefficients whenever T changes (zero atanh/cosh per tile!)
-      const bKk = new Float64Array(NB), bT2 = new Float64Array(NB), bHyp = new Float64Array(NB), bYLim = new Float64Array(NB);
-      const bTLo = new Float64Array(NB), bTHi = new Float64Array(NB);
-      const bChLo = new Float64Array(NB), bShLo = new Float64Array(NB);
-      const bChHi = new Float64Array(NB), bShHi = new Float64Array(NB);
-      for (let b = 0; b < NB; b++) {
-        const lo = first + b * wb, hi = first + (b + 1) * wb;
-        bTLo[b] = Math.tanh(lo); bTHi[b] = Math.tanh(hi);
-        bChLo[b] = Math.cosh(lo); bShLo[b] = Math.sinh(lo);
-        bChHi[b] = Math.cosh(hi); bShHi[b] = Math.sinh(hi);
-      }
-      let ver = -1, maxYLim = Infinity;
-      return (_tlb, vx, vy, vz, m, H) => {
-        const cv = getVer();
-        if (cv !== ver) {
-          ver = cv;
-          let myl = -1;
-          for (let b = 0; b < NB; b++) {
-            const Tb = T[b];
-            if (!(Tb > 0)) { bKk[b] = 0; bYLim[b] = -1; continue; }
-            const kk = 1 / (chd - Tb * shd), T2 = (Tb * chd - shd) * kk;
-            const hyp2 = kk * kk + T2 * T2;
-            bKk[b] = kk; bT2[b] = T2; bHyp[b] = Math.sqrt(hyp2);
-            let ylim = -1;
-            if (hyp2 >= 1) {
-              const den = 1 - T2 * T2;
-              ylim = den > 1e-12 ? (kk * T2 + Math.sqrt(hyp2 - 1)) / den : Infinity;
-            }
-            bYLim[b] = ylim;
-            if (ylim > myl) myl = ylim;
-          }
-          maxYLim = myl;
-        }
-        const sideCosh = H.sideCosh, sideSinh = H.sideSinh, sideInvS = H.sideInvS;
-        let xMin = vx[0], zMin = vz[0], xMax = xMin, zMax = zMin, ymin = Infinity;
-        for (let j = 0; j < m; j++) {
-          const j2 = j + 1 < m ? j + 1 : 0;
-          const p1 = vy[j], q1 = vy[j2];
-          const xv = vx[j], zv = vz[j];
-          if (j > 0) {
-            if (xv * zMin < xMin * zv) { xMin = xv; zMin = zv; }
-            if (xv * zMax > xMax * zv) { xMax = xv; zMax = zv; }
-          }
-          let low = p1 < q1 ? p1 : q1;
-          const invS = sideInvS[j];
-          if (p1 > 0 && invS > 0) {
-            const C = sideCosh[j], be = (q1 - p1 * C) * invS;
-            if (be < 0 && -be * C < p1 * sideSinh[j]) {
-              const d2 = p1 * p1 - be * be;
-              if (d2 < low * low) low = d2 > 0 ? Math.sqrt(d2) : 0;
-            }
-          }
-          if (low < ymin) ymin = low;
-        }
-        if (ymin < 0) ymin = 0;
-        if (ymin > maxYLim) return false;
-        let r1 = xMin / zMin, r2 = xMax / zMax;
-        if (r1 < -1 + 1e-15) r1 = -1 + 1e-15; else if (r1 > 1 - 1e-15) r1 = 1 - 1e-15;
-        if (r2 < -1 + 1e-15) r2 = -1 + 1e-15; else if (r2 > 1 - 1e-15) r2 = 1 - 1e-15;
-        const tFirst = bTLo[0], tLast = bTHi[NB - 1];
-        // Disjoint right of all bins: only need ch1/sh1 (no overlap possible, no ch2/sh2)
-        if (r1 > tLast) {
-          const ch1 = 1 / Math.sqrt(1 - r1 * r1), sh1 = r1 * ch1;
-          const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
-          for (let b = NB - 1; b >= 0; b--) {
-            if (ymin > bYLim[b]) continue;
-            const kk = bKk[b], T2 = bT2[b];
-            const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
-            if (ch1 * bChHi[b] - sh1 * bShHi[b] <= most) return true;
-          }
-          return false;
-        }
-        // Disjoint left of all bins: only need ch2/sh2
-        if (r2 < tFirst) {
-          const ch2 = 1 / Math.sqrt(1 - r2 * r2), sh2 = r2 * ch2;
-          const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
-          for (let b = 0; b < NB; b++) {
-            if (ymin > bYLim[b]) continue;
-            const kk = bKk[b], T2 = bT2[b];
-            const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
-            if (bChLo[b] * ch2 - bShLo[b] * sh2 <= most) return true;
-          }
-          return false;
-        }
-        // Overlaps [tFirst, tLast]: check overlapping bins first (zero sqrt!), then check remaining bins
-        for (let b = 0; b < NB; b++) {
-          if (r1 <= bTHi[b] && r2 >= bTLo[b] && ymin <= bYLim[b]) return true;
-        }
-        const ch1 = 1 / Math.sqrt(1 - r1 * r1), sh1 = r1 * ch1;
-        const ch2 = 1 / Math.sqrt(1 - r2 * r2), sh2 = r2 * ch2;
-        const invSqrtY = 1 / Math.sqrt(1 + ymin * ymin);
-        for (let b = 0; b < NB; b++) {
-          if (ymin > bYLim[b]) continue;
-          const kk = bKk[b], T2 = bT2[b];
-          const most = T2 > 0 && ymin * kk <= T2 ? bHyp[b] : (kk + T2 * ymin) * invSqrtY;
-          if (r1 > bTHi[b]) {
-            if (ch1 * bChHi[b] - sh1 * bShHi[b] <= most) return true;
-          } else if (r2 < bTLo[b]) {
-            if (bChLo[b] * ch2 - bShLo[b] * sh2 <= most) return true;
-          }
-        }
-        return false;
-      };
-    };
-    const felt = feel(G, N, feet, ups, NB, (k) => Math.min(NB - 1, Math.floor((k * NB) / N)), wantedFor, deep, false);
+    const felt = feel(G, N, feet, ups, NB, bandWanted(NB, first, wb, chd, shd), deep, false);
     if (make) {
       // (an open funnel's distances are counted from the hypercycle its rim is measured from, `deep` beyond its cuff:
       // the floor of its cell is that curve)
@@ -1279,12 +1272,11 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
     for (let k = 0; k < st.corners.length; k++) {
       const hm = geo.corner[k];
       if (!hm) continue;
-      const key = 'k' + k, p = st.corners[k];
-      if (p === Infinity) {
-        feelCusp(key, cornerEndFrame(geo, st, hm.y, hm.i), hm.y);
-      } else {
-        const sAng = starts[key] || 0, Phi = mul(cornerEndFrame(geo, st, hm.y, hm.i), rot(sAng));
-        feelCone(key, p, hm.y, Phi, rot(sAng));
+      const key = 'k' + k, p = st.corners[k], base = cornerBase(geo.hex[hm.y], hm.i, !!st.pants[hm.y][1].twin);
+      if (p === Infinity) feelCusp(key, base, hm.y);
+      else {
+        const sAng = starts[key] || 0;
+        feelCone(key, p, hm.y, mul(base, rot(sAng)), rot(sAng));
       }
     }
   }
