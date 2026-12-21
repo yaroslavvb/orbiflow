@@ -86,7 +86,7 @@ export function shouldAutoUnlockOnLoad({
   }
   if (crossOriginIsolated) return false;
   if (meta && meta.autoDisabled) return false;
-  let coiParam = null;
+  let coiParam;
   try {
     coiParam = new URL(href).searchParams.get('coi');
   } catch {
@@ -244,7 +244,7 @@ export function createIos120HzController({
   const { meta } = verifyLandingMeta(rawMeta, actualCoi, Date.now(), urlNonce);
   if (urlNonce || rawMeta) safeWriteJson(store, metaKey, meta);
 
-  const pendingRestore = consumeFlipState(store, Date.now(), urlNonce, restoreKey);
+  consumeFlipState(store, Date.now(), urlNonce, restoreKey);
 
   let swSupported = false;
   let tabPoisoned = false;
@@ -271,6 +271,9 @@ export function createIos120HzController({
     } catch {}
   }
 
+  const isOnline = () => (typeof navigator === 'object' ? navigator.onLine !== false : true);
+  const relockAllowed = () => (typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true);
+
   function notify() {
     onChange(getState());
   }
@@ -292,7 +295,7 @@ export function createIos120HzController({
 
   async function flip(reason = 'manual') {
     if (flipping || !swSupported || inCrossOriginFrame || !isSecure || !hasSw) return false;
-    if (typeof navigator === 'object' && navigator.onLine === false) return false;
+    if (!isOnline()) return false;
     flipping = true;
     notify();
 
@@ -370,13 +373,13 @@ export function createIos120HzController({
     relockTimer = setTimeout(() => {
       relockTimer = 0;
       if (typeof document !== 'undefined' && document.hidden) return;
-      const allowExtra = typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true;
+      const allowExtra = relockAllowed();
       const ctx = allowExtra ? canAutoRelockNow() : null;
       const allowed = allowExtra && canAutoRelock({
         supported: swSupported,
         autoEnabled: autoRelock,
         autoDisabled: meta.autoDisabled,
-        isOnline: typeof navigator === 'object' ? navigator.onLine !== false : true,
+        isOnline: isOnline(),
         tab: ctx && typeof ctx === 'object' ? ctx.tab : 'play',
         editingCustomInput: !!(ctx && typeof ctx === 'object' && ctx.editingCustomInput),
         lastFlipTs: meta.lastFlipTs,
@@ -392,17 +395,15 @@ export function createIos120HzController({
   }
 
   function shouldDeferBoot() {
-    const allowed = typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true;
-    const href = typeof window !== 'undefined' ? window.location.href : '';
     return shouldAutoUnlockOnLoad({
-      allowed,
+      allowed: relockAllowed(),
       isIosWk,
       inCrossOriginFrame,
       isSecureContext: isSecure,
       hasServiceWorker: hasSw,
-      isOnline: typeof navigator === 'object' ? navigator.onLine !== false : true,
+      isOnline: isOnline(),
       crossOriginIsolated: actualCoi,
-      href,
+      href: typeof window !== 'undefined' ? window.location.href : '',
       meta,
     });
   }
@@ -421,20 +422,7 @@ export function createIos120HzController({
     }
     notify();
 
-    const allowed = typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true;
-    if (swSupported && shouldAutoUnlockOnLoad({
-      allowed,
-      isIosWk,
-      inCrossOriginFrame,
-      isSecureContext: isSecure,
-      hasServiceWorker: hasSw,
-      isOnline: typeof navigator === 'object' ? navigator.onLine !== false : true,
-      crossOriginIsolated: actualCoi,
-      href: window.location.href,
-      meta,
-    })) {
-      await flip('boot');
-    }
+    if (swSupported && shouldDeferBoot()) await flip('boot');
     return getState();
   }
 
@@ -444,11 +432,5 @@ export function createIos120HzController({
     shouldDeferBoot,
     onVisibilityChange,
     getState,
-    getPendingRestore: () => pendingRestore,
-    isIosWk: () => isIosWk,
-    isSupported: () => swSupported,
-    getAutoRelock: () => autoRelock,
-    isTabPoisoned: () => tabPoisoned,
-    getFlipCount: () => meta.flipCount,
   };
 }

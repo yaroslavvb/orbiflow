@@ -365,7 +365,7 @@ export function createPattern(canvas, opts = {}) {
   const vHand = () => (vRev ? -1 : 1), bHand = () => (bRev ? -1 : 1);
   const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let budget = H_FULL_MAX, emaMs = 8, hCache = null, hMidSamples = [], des = [], desAt = [], desRad = [], desExpNeg = [], desSamples = [], area = 1, stats = { tiles: 0, drawn: 0 };
-  const smBuf = { cap: 0, ptCap: 0, sx: null, sy: null, dx: null, dy: null, len: null, rt: null, tx: null, ty: null, sharp: null };
+  const smBuf = { cap: 0, sx: null, sy: null, dx: null, dy: null, len: null, rt: null, tx: null, ty: null, sharp: null };
   let raf = 0;
   let home = null;      // the middle of the tile the surface is folded from, on the screen, and its room there in px
 

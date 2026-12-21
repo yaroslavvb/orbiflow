@@ -162,8 +162,8 @@ export function buildPlaneLattice(v1, v2) {
   }
   for (let iter = 0; iter < 32; iter++) {
     let la = a[0] * a[0] + a[1] * a[1];
-    let lb = b[0] * b[0] + b[1] * b[1];
-    if (lb < la) { const t = a; a = b; b = t; const tl = la; la = lb; lb = tl; }
+    const lb = b[0] * b[0] + b[1] * b[1];
+    if (lb < la) { const t = a; a = b; b = t; la = lb; }
     if (la < 1e-12) break;
     const mu = Math.round((a[0] * b[0] + a[1] * b[1]) / la);
     if (mu === 0) break;
@@ -176,11 +176,7 @@ export function buildPlaneLattice(v1, v2) {
 }
 
 // ============================================================================
-// 3. (The spherical SO(3) log, rot3Log and rot3IsZero, went with the Pattern pane's sphere on Sun 13 Dec 2026.)
-// ============================================================================
-
-// ============================================================================
-// 4. Refresh-counted 60 Hz grid pacer (skips.js / lab.js rules 1–5)
+// 3. Refresh-counted 60 Hz grid pacer (skips.js / lab.js rules 1–5)
 // ============================================================================
 
 /** Parse optional non-colliding motion overrides from URL query/hash (?rate=60|native&blur=2|1|0&gate=0). */
@@ -579,7 +575,6 @@ export function createMotionPacer(initialCfg = {}) {
     nominalMs: () => (heeded ? curRate().nominalMs : nominalMs),
     frameMs: () => (heeded ? curRate().frameMs : baseDiv() * nominalMs),
     known: () => known,
-    lateRefreshes: () => lateRefreshes,
     getConfig: () => ({ rate, shutter, gate }),
     setConfig(next = {}) {
       if (heeded) {

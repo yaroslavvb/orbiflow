@@ -387,7 +387,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const kagCellPool = new Map(), tapsMatBuf = new Float32Array(FLOW_MAX_TAPS * 4);
   const planeJitStep = new Float64Array(4);   // (the plane pass's uJitStep, as fillPlaneTapMats leaves it)
   const polyCache = new Map(), fillPolyCache = new Map(), stripPool = [];
-  let commaCache = new WeakMap(), dotBoundVbo = null, dotBoundOff = -1, lastCollarRef = null, lastKind = 'H';
+  let commaCache = new WeakMap(), dotBoundVbo = null, dotBoundOff = -1, lastKind = 'H';
   const _p3 = [0, 0, 0], _pA = [0, 0, 0], _pB = [0, 0, 0], sceneParams = {};
 
   function growBuf(cur, need, preserve, vbo, ctxKey) {
@@ -577,7 +577,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return out;
   }
 
-  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase = 0.5 }) {
+  function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase = 0.5 }) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo);
     gl.viewport(0, 0, dstW, dstH);
     if (scissor1x1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); }
@@ -615,7 +615,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
@@ -649,7 +649,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
@@ -675,7 +675,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   function runFastPlaneBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, scalePx, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1 });
+    const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1 });
     const lat = motion.lattice, latMode = lat ? (lat.mode || 0) : 0;
     gl.uniform4f(u.uRect, G.cx, gH - G.cy, scalePx, latMode);
     if (lat && latMode > 0) {
@@ -715,7 +715,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
-    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     const X = motion.X || {}, om = echart.id === 2 ? motion.omega : null;
     const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
@@ -867,13 +867,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     [FLOW_CHART_VS, FLOW_CHART_FS], [FLOW_CHART_VS, FLOW_DISC_FAST_FS], [FLOW_CHART_VS, FLOW_PLANE_FAST_FS],
   ];
 
-  function ensureFlowBlur() {
-    if (!flowBlur && gl && !lost) {
-      flowBlur = createFlowBlurPass(gl);
-    }
-    return flowBlur;
-  }
-
   function assignCorePrograms(compiled) {
     [
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP,
@@ -967,7 +960,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     srgbFboCap = null;
     isSrgbFboSupported();
     polyCache.clear(); fillPolyCache.clear(); stripPool.length = 0;
-    lastCollarRef = null; lastKind = 'H';
+    lastKind = 'H';
     resetBlurMeta();
     resetDrewMeta(true);
 
@@ -1417,9 +1410,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return entry;
   }
 
-  /** How far the fastest place of a hyperbolic picture goes while the shutter is open, CSS px (the zoom's own way apart). */
-  const hypTravelPx = (G, W, H, X, open) => (G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, X, open) : psuMaxTravel(X, open) * (G.chartId === 1 ? G.S : G.Rpx));
-
   function computeMotionTravel(kind, G, W, H, scalePx, motion) {
     if (!motion || !(motion.open > 0)) return 0;
     const isEuclid = kind === 'E';
@@ -1440,9 +1430,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return zT > 0 ? Math.hypot(raw0, zT) : raw0;
   }
 
-  function syncCacheKind(kind, collar) {
+  function syncCacheKind(kind) {
     if (lastKind !== kind) { recyclePolyCache(); lastKind = kind; }
-    lastCollarRef = collar;
   }
 
   function drawFrame(args) {
@@ -1459,7 +1448,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
-    syncCacheKind(kind, collar);
+    syncCacheKind(kind);
 
     const tierIdx = drsTier >= 2 ? 2 : drsTier >= 1 ? 1 : 0;
     const chartScale = isEuclid ? scaleE : (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx);
@@ -1596,7 +1585,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       byF = Array.from({ length: n }, () => []);
       if (scOpt && scOpt.cones) for (const c of scOpt.cones) if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
     }
-    syncCacheKind(kind, collar);
+    syncCacheKind(kind);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo || null);
     gl.viewport(0, 0, rw, rh);
@@ -1837,7 +1826,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
 
-    let info, marksRes = null, marksSlotW = wPx, baseTheta = 0, usedPatScale = patScale, srcWidthPx = sourceCanvas ? sourceCanvas.width : wPx;
+    let info, marksRes = null, baseTheta = 0, usedPatScale = patScale, srcWidthPx = sourceCanvas ? sourceCanvas.width : wPx;
     if (paintMesh) {
       if (!useFastBlur && !useChartBlur) return failBlur2D();
       const slot = meshSlot(wPx, hPx);
@@ -1875,9 +1864,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (!useFastBlur && !useChartBlur) return failBlur2D();
       const tierIdx = drsTier >= 2 ? 2 : drsTier >= 1 ? 1 : 0;
       const slot = beginChartSharp(wPx, hPx, chartSlots[tierIdx] || chartSlots[0]);
-      marksSlotW = slot.w;
       usedPatScale = 1.0;
-      srcWidthPx = marksSlotW;
+      srcWidthPx = slot.w;
       Object.assign(overlayParams, {
         W, H, targetW: slot.w, targetH: slot.h, fboDpr: dpr * (slot.w / wPx), G, isEuclid: kind === 'E',
         euclidChart, euclidGeom, isFluidMarks: isRingE, sharpLinear: !!slot.sharpSrgb,
@@ -1910,7 +1898,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         lastDrewOverlay = !marksRes.leftToCanvas;
         if (marks.onGeneratorDraw) marks.onGeneratorDraw(false, lastBlurActive);
         lastDrsScale = patScale;
-        lastPxPerCss = marksSlotW / Math.max(1, W);
+        lastPxPerCss = slot.w / Math.max(1, W);
         drewDefaultFboThisFrame = true;
         return true;
       }
@@ -2005,7 +1993,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     invalidateSharpAnchor: clearAnchor,
     captureRingAnchor,
     hasRingAnchor: (key) => !!(inited && ready && !lost && key && ringAnchorMeta && ringAnchorMeta.key === key && ringAnchorSlots[0]?.sharpTex),
-    invalidateRingAnchor: clearRingAnchor,
     reproject(args) {
       if (!inited || !ready || lost) return false;
       const { W, H, dpr, cx, cy, Rpx, chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, motion = null, reprojPsu = null } = args || {};
@@ -2066,7 +2053,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
       const lowTier = lowTierNow();
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
-      let info = null;
+      let info;
       try { info = spherePass.render({ ...args, lowTier }); } finally { gpuTimer.endFrame(); }
       if (!info) return false;
       lastArgs = null; lastSphereArgs = args;
