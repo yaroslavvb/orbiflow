@@ -18,7 +18,7 @@ import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, rgbaOverGroundToLin, rimRgb, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
-import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
+import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL,
   compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat,
@@ -45,6 +45,11 @@ export function foldStepsForDomain(domain, inradiusCosh, chartId = 0) {
   return Math.max(12, Math.min(DOMAIN_MAX_FOLD_STEPS, est));
 }
 const DOMAIN_ANISO_MAX = 8;
+/** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
+const straightId = (id) => id === 1 || id === BAND_ID;
+/** The radius of the disc that shows the middle of the picture as large as the chart does (the band's middle line is drawn as the middle of a disc of twice its unit is). */
+const midRpx = (G) => (G.chartId === BAND_ID ? 2 * G.S : G.Rpx);
+const dprOf = (opts) => opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
 /** How many features' bands the field holds, four to a texture: the surface of seven handles has fourteen. */
 export const BAND_MOST = 16;
 /** The field's side: a band's edge is found between its texels, so it is sharp at any zoom (see bakeField). */
@@ -824,237 +829,90 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
 
 // ---- Canonical Scene Builder ----
 
-function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoom = 1.0) {
-  const model = opts.model;
-  const feats = featuresOf(model);
-  const featAt = new Map();
-  for (let i = 0; i < feats.length; i++) featAt.set(feats[i].key, feats[i]);
-
-  if (domain.kind === 'E') {
-    const { bakeScaleE, canonR } = computeEuclidBakeMetrics(domain, bakeSize);
-    const canonSt = { ...model.st, view: I3.slice() };
-    const canonModel = { ...model, st: canonSt };
-    const raw = scene(canonModel, canonR, { cache: false });
-    const theta = opts.theta || [];
-    const frames = framesOf(canonModel, theta);
-    const commas = opts.commas ? { ...opts.commas, frames } : null;
-    // (W, scaleE and dpr: the picture at zoom 1 in CSS pixels, and how many of the atlas's stand for one)
-    const cssScale = resolveEuclidTargetScale(opts) || bakeScaleE, bakeDpr = bakeScaleE / cssScale, canonW = bakeSize / bakeDpr;
-    const colors = opts.colors || feats.map((x) => x.color);
-    const weave = riemannWeave(opts) ? atlasWeave(canonModel, raw, canonR, colors, opts.woven, opts.weave?.some(g => g.on)) : null;
-    return {
-      W: canonW,
-      H: canonW,
-      dpr: bakeDpr,
-      cx: 0.5 * canonW,
-      cy: 0.5 * canonW,
-      Rpx: 0.5 * canonW,
-      scaleE: cssScale,
-      zoom: 1,
-      kind: 'E',
-      chart: 'disc',
-      uhpAngle: 0,
-      ground: opts.ground,
-      edge: opts.edge,
-      dark: !!opts.dark,
-      ribbon: opts.ribbon || 0.075,
-      collar: opts.collar || [],
-      colors,
-      n: opts.n !== undefined ? opts.n : feats.length,
-      orders: opts.orders || feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)),
-      frames,
-      markUnit: opts.markUnit || null,
-      mark: opts.mark || null,
-      ink: opts.ink,
-      mirrorInk: opts.mirrorInk || null,
-      gap: opts.gap || 0.5,
-      levelGap: opts.levelGap || 0,
-      lod: 0,
-      sceneR: canonR,
-      srgb: !!isSrgb,
-      clear: true,
-      drawGround: true,
-      drawCones: opts.marks !== false,
-      drawLines: opts.marks !== false,
-      marksOff: opts.marks === false,
-      commas,
-      weave,
-      woven: !!(weave && opts.woven),
-      selC: new Set(),
-      selK: new Set(),
-      litBands: litBandsOf(opts),
-      ...(() => {
-        if (opts.marks === false) return { cones: [], lines: [], segs: [], glides: [] };
-        if (opts.omitGen && opts.omitGen.omit) {
-          return filterMarksForOmit(opts.omitGen.omit, null, { cones: raw.cones, lines: raw.lines, segs: raw.segs, glides: raw.glides });
-        }
-        return { cones: raw.cones, lines: raw.lines, segs: raw.segs, glides: raw.glides };
-      })(),
-      ideal: [],
-      rims: raw.rims || [],
-      funnels: [],
-      scene: raw,
-    };
-  }
-
-  // Hyperbolic canonical Poincaré disc centered at domain.p0 (view = domain.C0 on domain.domPants)
-  const canonSt = {
-    ...model.st,
-    root: domain.domPants || 0,
-    view: domain.C0 ? domain.C0.slice() : I3.slice(),
+/** What a cell's painter is told in either geometry: a square of w CSS px at zoom 1 with dpr of the atlas's to each, in the page's looks. */
+function cellOpts(opts, feats, extraCorners, w, dpr, isSrgb) {
+  return {
+    W: w, H: w, dpr, cx: 0.5 * w, cy: 0.5 * w, zoom: 1, chart: 'disc', uhpAngle: 0, lod: 0, srgb: !!isSrgb, clear: true, drawGround: true,
+    ground: opts.ground, edge: opts.edge, dark: !!opts.dark, ink: opts.ink, mirrorInk: opts.mirrorInk || null,
+    ribbon: opts.ribbon || 0.075, gap: opts.gap || 0.5, levelGap: opts.levelGap || 0,
+    collar: opts.collar || [], colors: opts.colors || feats.map((x) => x.color),
+    n: opts.n !== undefined ? opts.n : feats.length + extraCorners.length,
+    orders: opts.orders || feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
+    markUnit: opts.markUnit || null, mark: opts.mark || null, marksOff: opts.marks === false, drawLines: opts.marks !== false,
+    selC: new Set(), selK: new Set(), litBands: litBandsOf(opts),
   };
-  const canonGeo = geometry(canonSt);
-  const canonModel = { ...model, st: canonSt, geo: canonGeo };
+}
+
+function flatCell(opts, domain, bakeSize, isSrgb) {
+  const { bakeScaleE, canonR } = computeEuclidBakeMetrics(domain, bakeSize);
+  const canonModel = { ...opts.model, st: { ...opts.model.st, view: I3.slice() } };
+  const raw = scene(canonModel, canonR, { cache: false });
+  const frames = framesOf(canonModel, opts.theta || []);
+  // (W, scaleE and dpr: the picture at zoom 1 in CSS pixels, and how many of the atlas's stand for one)
+  const cssScale = resolveEuclidTargetScale(opts) || bakeScaleE, bakeDpr = bakeScaleE / cssScale, canonW = bakeSize / bakeDpr;
+  const cell = cellOpts(opts, featuresOf(opts.model), [], canonW, bakeDpr, isSrgb), { marksOff } = cell;
+  const weave = riemannWeave(opts) ? atlasWeave(canonModel, raw, canonR, cell.colors, opts.woven, opts.weave?.some(g => g.on)) : null;
+  const marks = marksOff ? { cones: [], lines: [], segs: [], glides: [] } : { cones: raw.cones, lines: raw.lines, segs: raw.segs, glides: raw.glides };
+  const omit = !marksOff && opts.omitGen && opts.omitGen.omit;
+  return {
+    ...cell, kind: 'E', Rpx: 0.5 * canonW, scaleE: cssScale, sceneR: canonR, scene: raw, frames,
+    commas: opts.commas ? { ...opts.commas, frames } : null, weave, woven: !!(weave && opts.woven),
+    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), ideal: [], rims: raw.rims || [], funnels: [],
+  };
+}
+
+/** How far the disc's cell is walked: past the atlas's edge by the farthest collar. */
+function discCellReach(collar, domain, bz) {
   const rDom = domain.rMaxP > 0 && domain.rMaxP < 0.98 ? 2 * Math.atanh(domain.rMaxP) : 2.5;
   let maxReach = 0;
-  if (opts.collar) {
-    for (let i = 0; i < opts.collar.length; i++) {
-      const c = opts.collar[i];
-      if (c && c.reach > maxReach) maxReach = c.reach;
-    }
-  }
-  const bz = Math.max(1.0, bakeZoom || 1.0);
+  for (const c of collar) if (c && c.reach > maxReach) maxReach = c.reach;
   const rBakeEdge = bz > 1.01 ? 2 * Math.atanh(Math.min(0.96, 1.0 / bz)) : Math.max(2.5, rDom);
-  const canonR = Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
-  const raw = scene(canonModel, canonR, { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
+  return Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
+}
 
-  const theta = opts.theta || [];
-  const frames = framesOf(canonModel, theta);
-  const isMD = !!canonSt.mirrorDouble;
-  const extraCorners = !isMD ? canonSt.corners || [] : [];
-  const nF = feats.length;
+/** The walked scene's marks by the features' numbers: the rows', cusps' and corners' places among the cones, the tips among the ideal points. */
+function discMarks(raw, feats, frames, st) {
+  const featAt = new Map(), nF = feats.length;
+  for (let i = 0; i < nF; i++) featAt.set(feats[i].key, feats[i]);
   const edgeFeat = (e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
   const funnelFeat = (l, idx) => (l.s !== undefined ? featAt.get('c' + l.c + (l.s ? '+' : '-')) : null)
-    || (canonSt.elementary === 'ff' ? featAt.get(idx === 0 ? 'c1-' : 'c1+') : featAt.get('c' + l.c));
+    || (st.elementary === 'ff' ? featAt.get(idx === 0 ? 'c1-' : 'c1+') : featAt.get('c' + l.c));
+  const rowFeat = (r) => featAt.get((r.f !== undefined ? 'f' + r.f : r.k !== undefined ? 'k' + r.k : 'c' + r.c + (r.twin ? '~' : r.s === 0 ? '-' : r.s === 1 ? '+' : ''))) || featAt.get('c' + r.c);
+  const cornerF = (c) => { const cf = st.mirrorDouble ? featAt.get('k' + c.k) : null; return cf ? cf.i : nF + c.k; };
+  /** Where the feature f's own place lies in the copy T. */
+  const placeOf = (T, f) => { const C = frames[f] || I3; return apply3(T, [C[2], C[5], C[8]]); };
 
-  const funnelsOut = [];
-  if (raw.funnels && raw.funnels.length) {
-    for (let i = 0; i < raw.funnels.length; i++) {
-      const l = raw.funnels[i], x = funnelFeat(l, i);
-      if (x) funnelsOut.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i });
-    }
-  }
-  const rimsOut = [];
-  if (raw.edges && raw.edges.length) {
-    for (let i = 0; i < raw.edges.length; i++) {
-      const e = raw.edges[i], x = edgeFeat(e);
-      if (x) rimsOut.push({ f: x.i, T: e.F, p: e.p });
-    }
-  }
-  let conesOut = raw.cones || [];
-  if ((raw.rows && raw.rows.length) || (raw.cusps && raw.cusps.length) || (raw.corners && raw.corners.length)) {
-    conesOut = conesOut.slice();
-    if (raw.rows) {
-      for (let i = 0; i < raw.rows.length; i++) {
-        const r = raw.rows[i], x = featAt.get((r.f !== undefined ? 'f' + r.f : r.k !== undefined ? 'k' + r.k : 'c' + r.c + (r.twin ? '~' : r.s === 0 ? '-' : r.s === 1 ? '+' : ''))) || featAt.get('c' + r.c);
-        if (!x) continue;
-        const T = r.F, C = frames[x.i] || I3;
-        conesOut.push({
-          f: x.i, T,
-          p: [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]],
-          port: true,
-        });
-      }
-    }
-    if (raw.cusps) {
-      for (let i = 0; i < raw.cusps.length; i++) {
-        const r = raw.cusps[i], T = r.F, C = frames[r.f] || I3;
-        conesOut.push({
-          f: r.f, T,
-          p: [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]],
-          port: true, cusp: true,
-        });
-      }
-    }
-    if (raw.corners) {
-      for (let i = 0; i < raw.corners.length; i++) {
-        const c = raw.corners[i], cf = isMD ? featAt.get('k' + c.k) : null;
-        conesOut.push({ f: cf ? cf.i : nF + c.k, T: c.T, p: c.p, port: true, corner: !c.ideal });
-      }
-    }
-  }
-  let idealOut = raw.ideal || [];
-  if (raw.tips && raw.tips.length) {
-    idealOut = idealOut.slice();
-    for (let i = 0; i < raw.tips.length; i++) {
-      const c = raw.tips[i], cf = isMD ? featAt.get('k' + c.k) : null;
-      idealOut.push({ f: cf ? cf.i : nF + c.k, X: c.X, tip: true });
-    }
-  }
+  const funnels = [], rims = [];
+  (raw.funnels || []).forEach((l, i) => { const x = funnelFeat(l, i); if (x) funnels.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i }); });
+  for (const e of raw.edges || []) { const x = edgeFeat(e); if (x) rims.push({ f: x.i, T: e.F, p: e.p }); }
+  const cones = (raw.cones || []).slice(), ideal = (raw.ideal || []).slice();
+  for (const r of raw.rows || []) { const x = rowFeat(r); if (x) cones.push({ f: x.i, T: r.F, p: placeOf(r.F, x.i), port: true }); }
+  for (const r of raw.cusps || []) cones.push({ f: r.f, T: r.F, p: placeOf(r.F, r.f), port: true, cusp: true });
+  for (const c of raw.corners || []) cones.push({ f: cornerF(c), T: c.T, p: c.p, port: true, corner: !c.ideal });
+  for (const c of raw.tips || []) ideal.push({ f: cornerF(c), X: c.X, tip: true });
+  return { cones, rims, funnels, ideal };
+}
 
-  const totalN = opts.n !== undefined ? opts.n : (nF + extraCorners.length);
-  const commas = opts.commas
-    ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) }
-    : null;
-
-  const marksOff = opts.marks === false;
-  const lit = opts.mark || null;
-  let conesShown = !marksOff ? conesOut : (lit && lit.size ? conesOut.filter((c) => lit.has(c.f)) : []);
-  let linesShown = !marksOff ? (raw.lines || []) : [];
-  let segsShown = !marksOff ? (raw.segs || []) : [];
+/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). */
+function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
+  const canonSt = { ...opts.model.st, root: domain.domPants || 0, view: domain.C0 ? domain.C0.slice() : I3.slice() };
+  const canonModel = { ...opts.model, st: canonSt, geo: geometry(canonSt) }, feats = featuresOf(opts.model);
+  const bz = Math.max(1.0, bakeZoom || 1.0), targetRpx = resolveHypTargetRpx(opts, domain), canonW = (2 * targetRpx) / bz;
+  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
+  const frames = framesOf(canonModel, opts.theta || []);
+  const extraCorners = !canonSt.mirrorDouble ? canonSt.corners || [] : [];
+  const cell = cellOpts(opts, feats, extraCorners, canonW, bakeSize / canonW, isSrgb), { marksOff, mark: lit } = cell;
+  const all = discMarks(raw, feats, frames, canonSt);
+  const shown = (list) => (!marksOff ? list : lit && lit.size ? list.filter((c) => lit.has(c.f)) : []);
+  let marks = { cones: shown(all.cones), lines: marksOff ? [] : raw.lines || [], segs: marksOff ? [] : raw.segs || [] };
   if (!marksOff && opts.omitGen && opts.omitGen.omit) {
-    const filtered = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, {
-      cones: conesShown, lines: linesShown, segs: segsShown, lit,
-    });
-    conesShown = filtered.cones;
-    linesShown = filtered.lines;
-    segsShown = filtered.segs;
+    const { cones, lines, segs } = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, { ...marks, lit });
+    marks = { cones, lines, segs };
   }
-  const idealShown = !marksOff ? idealOut : (lit && lit.size ? idealOut.filter((c) => lit.has(c.f)) : []);
-
-  const targetRpx = resolveHypTargetRpx(opts, domain);
-  const canonW = (2 * targetRpx) / bz;
-  const canonDpr = bakeSize / canonW;
   return {
-    W: canonW,
-    H: canonW,
-    dpr: canonDpr,
-    cx: 0.5 * canonW,
-    cy: 0.5 * canonW,
-    Rpx: targetRpx,
-    scaleE: 1,
-    zoom: 1,
-    kind: 'H',
-    chart: 'disc',
-    uhpAngle: 0,
-    ground: opts.ground,
-    edge: opts.edge,
-    dark: !!opts.dark,
-    ribbon: opts.ribbon || 0.075,
-    collar: opts.collar || [],
-    colors: opts.colors || feats.map((x) => x.color),
-    n: totalN,
-    orders: opts.orders || feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
-    frames,
-    markUnit: opts.markUnit || null,
-    mark: lit,
-    ink: opts.ink,
-    mirrorInk: opts.mirrorInk || null,
-    gap: opts.gap || 0.5,
-    levelGap: opts.levelGap || 0,
-    lod: 0,
-    sceneR: 0,
-    useCull: false,
-    srgb: !!isSrgb,
-    clear: true,
-    drawGround: true,
-    drawCones: conesShown.length > 0,
-    drawLines: !marksOff || linesShown.length > 0,
-    marksOff,
-    commas,
-    weave: null,
-    woven: false,
-    selC: new Set(),
-    selK: new Set(),
-    litBands: litBandsOf(opts),
-    cones: conesShown,
-    lines: linesShown,
-    segs: segsShown,
-    glides: null,
-    ideal: idealShown,
-    rims: rimsOut,
-    funnels: funnelsOut,
-    scene: { ...raw, cones: conesOut, rims: rimsOut, funnels: funnelsOut, ideal: idealOut },
+    ...cell, kind: 'H', Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: { ...raw, ...all }, frames,
+    commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
+    drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
   };
 }
 
@@ -1080,7 +938,7 @@ const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Math.max(
  */
 export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
   const most = Math.max(1, zoom);
-  if (chartId === 1 || chartId === BAND_ID) return [1, 1, most, atlasRpx];
+  if (straightId(chartId)) return [1, 1, most, atlasRpx];
   const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
   if (!(s > from) || from > 0.97) return null;
   const t = Math.min(1, (s - from) / (1 - from));
@@ -1281,8 +1139,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   function resolvedBakeSize(opts) {
     const req = (opts && Number.isFinite(opts.bakeSize) ? opts.bakeSize : flag('domain.gl.bakeSize')) | 0;
-    const clamped = Math.max(256, Math.min(maxTexSize, req || 2048));
-    return clamped;
+    return Math.max(256, Math.min(maxTexSize, req || 2048));
   }
 
   function applyAnisoParam(tex, entry, isTouch = false) {
@@ -1325,20 +1182,19 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return entry;
   }
 
+  function deleteFallbackSlot() {
+    if (!fallbackSlot) return;
+    if (fallbackSlot.sharpTex) gl.deleteTexture(fallbackSlot.sharpTex);
+    if (fallbackSlot.tmpTex) gl.deleteTexture(fallbackSlot.tmpTex);
+    if (fallbackSlot.sharpFbo) gl.deleteFramebuffer(fallbackSlot.sharpFbo);
+    if (fallbackSlot.tmpFbo) gl.deleteFramebuffer(fallbackSlot.tmpFbo);
+  }
+
   function ensureFallbackBlurSlot(w, h) {
     const rw = Math.max(2, w | 0);
     const rh = Math.max(2, h | 0);
     if (fallbackSlot && fallbackSlot.w === rw && fallbackSlot.h === rh) return fallbackSlot;
-    if (fallbackSlot) {
-      try {
-        if (fallbackSlot.sharpTex) gl.deleteTexture(fallbackSlot.sharpTex);
-        if (fallbackSlot.tmpTex) gl.deleteTexture(fallbackSlot.tmpTex);
-        if (fallbackSlot.sharpFbo) gl.deleteFramebuffer(fallbackSlot.sharpFbo);
-        if (fallbackSlot.tmpFbo) gl.deleteFramebuffer(fallbackSlot.tmpFbo);
-      } catch {
-        // ignore
-      }
-    }
+    try { deleteFallbackSlot(); } catch { /* ignore */ }
     const srgb = canRenderSrgbFbo();
     const makeFboTex = () => {
       const fbo = gl.createFramebuffer();
@@ -1490,7 +1346,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const entry = createBakeTarget(bakeSize);
     entry.bakeZoom = bakeZoom;
 
-    let bakeOpts = buildCanonicalBakeOptsFromModel(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
+    let bakeOpts = domain.kind === 'E' ? flatCell(bakeInputOpts, domain, bakeSize, entry.isSrgb) : discCell(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
     if (domain.kind === 'E') entry.bakeScaleE = bakeOpts.scaleE * bakeOpts.dpr;
 
     const bands = wantBands ? fieldBandsOf(bakeOpts, !uhp) : null;
@@ -1533,15 +1389,11 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   function isCrisp(opts) {
     if (!opts || !opts.W || !opts.H) return false;
-    const dpr = opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
-    const bakeSize = resolvedBakeSize(opts);
-    const G = chartGeomAt(opts.chart || 'disc', opts.W, opts.H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1, opts.deep || null);
+    const dpr = dprOf(opts), bakeSize = resolvedBakeSize(opts), G = chartGeomOf(opts);
     if (opts.kind === 'H') {
       if (G.chartId === 1) return false; // UHP top can magnify arbitrarily
       const dom = resolveDomain(opts);
-      const bz = computeHypBakeZoom(dom);
-      // (the band's middle line is drawn as the middle of a disc of twice its unit is)
-      return atlasStretch(G.chartId === BAND_ID ? 2 * G.S : G.Rpx, dpr, bakeSize, bz, dom) <= 1;
+      return atlasStretch(midRpx(G), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
     }
     if (opts.kind === 'E') {
       const dom = resolveDomain(opts);
@@ -1556,7 +1408,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   /** Whether the cell is so large that its picture is too coarse at its ends already at zoom 1, in any chart. */
   function isCoarse(opts) {
     if (!opts || opts.kind !== 'H' || !(opts.Rpx > 0)) return false;
-    const dpr = opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
+    const dpr = dprOf(opts);
     const z = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1, dom = resolveDomain(opts);
     return !!dom && farTexels(dom, resolvedBakeSize(opts), (opts.Rpx / z) * dpr) < FAR_TEXELS;
   }
@@ -1637,7 +1489,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.uniform4fv(u.uBandLaw, p.bandLaw);
       gl.uniform1f(u.uBandOver, entry.tinted ? 1 : 0);
     }
-    const lines = p.chartId === 1 || p.chartId === BAND_ID ? entry.lines : null, held = bands ? entry.fields : lines ? [lines.way, lines.ink] : [];
+    const lines = straightId(p.chartId) ? entry.lines : null, held = bands ? entry.fields : lines ? [lines.way, lines.ink] : [];
     if (u.uLines !== undefined && u.uLines !== null) {
       gl.uniform1i(u.uLines, lines ? (lines.under ? 1 : 2) : 0);
       gl.uniform1i(u.uLineWay, lines ? 1 : 0);
@@ -1692,7 +1544,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    * generators are exhibiting significant ghosting"; DESIGN_PRINCIPLES.md, principle 3).
    */
   function layMarks(opts, domain, G, fbo, w, h, linear) {
-    if (domain.kind !== 'H' || !(G.chartId === 1 || G.chartId === BAND_ID) || opts.marks === false || !chainGL || typeof chainGL.renderToFbo !== 'function') return false;
+    if (domain.kind !== 'H' || !straightId(G.chartId) || opts.marks === false || !chainGL || typeof chainGL.renderToFbo !== 'function') return false;
     if (![opts.cones, opts.lines, opts.segs, opts.ideal, opts.funnels].some((list) => list && list.length)) return false;
     return !!chainGL.renderToFbo(fbo, w, h, {
       ...opts, clear: false, drawGround: false, srgb: linear, drawCones: true, marksOff: opts.marks === false, noFunnelFill: true,
@@ -1702,43 +1554,92 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     });
   }
 
+  const fail = (reason) => ({ rendered: false, reason });
+  const chartGeomOf = (opts) => chartGeomAt(opts.chart || 'disc', opts.W, opts.H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1, opts.deep || null);
+
+  /** The globe is the chain's (sphere-gl.js): its answer in this painter's words. */
+  function renderGlobe(opts) {
+    if (!opts.sphereCanonScene || !chainGL || typeof chainGL.renderSphere !== 'function') return fail('sphere-unavailable');
+    if (!chainGL.renderSphere(opts)) return fail('sphere-failed');
+    const bi = chainGL.blurInfo ? chainGL.blurInfo() : {};
+    return {
+      rendered: true,
+      kind: 'S',
+      delegated: 'sphere-gl',
+      cacheHit: true,
+      blurActive: !!bi.blurActive,
+      blurPasses: bi.blurPasses || 0,
+      passes: bi.passes ?? bi.blurPasses ?? 0,
+      blurTaps: bi.blurTaps || 0,
+      effectiveTaps: bi.effectiveTaps || bi.blurTaps || 0,
+      blurSteps: bi.blurSteps > 0 ? bi.blurSteps : (bi.blurActive ? 1 : 0),
+      blurJitter: !!bi.blurJitter,
+      jitter: !!(bi.jitter ?? bi.blurJitter),
+      drewCones: true,
+      drewLines: true,
+      drewSegs: true,
+      drewIdeal: false,
+      drewOverlay: true,
+      drsScale: bi.drsScale || 1,
+      pxPerCss: bi.pxPerCss || (opts.dpr || 1),
+      sphereFaceSize: bi.sphereFaceSize || 0,
+      ppt: Number.isFinite(bi.ppt) && bi.ppt > 0 ? bi.ppt : 1.0,
+    };
+  }
+
+  /** The flat chart's geometry, where the caller has put it. */
+  function flatGeomOf(opts, subtype, scaleE) {
+    const { W, H } = opts, Ge = euclidChartGeom(opts.chart || 'plane', W, H, { subtype, zoom: opts.zoom || 1, scaleE, cellScale: opts.cellScale || 1, riemannView: opts.riemannView, fitW: opts.fitW || W });
+    if (opts.cx !== undefined) Ge.cx = opts.cx;
+    if (opts.cy !== undefined) Ge.cy = opts.cy;
+    if (opts.Rpx !== undefined) Ge.Rpx = opts.Rpx;
+    return Ge;
+  }
+
+  /** How far the picture goes over the frame's exposure, CSS px (Ge, echart, scaleE: the flat chart's); 0 for a frame that has none. */
+  function shutterTravel(opts, G, Ge, echart, scaleE) {
+    const { motion, W, H } = opts;
+    if (!(motion && motion.open > 0 && (!motion.gate || motion.gate <= 0) && chainGL && typeof chainGL.applyBlurToFbo === 'function')) return 0;
+    const zoomT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
+    let t0;
+    if (Ge) {
+      t0 = Ge.chartId === 0 ? eMaxTravelPx(motion.X, motion.open, W, H, Ge.cx, Ge.cy, scaleE)
+        : echart ? chartTravelPx(echart.id, motion.X, motion.omega, motion.open, { W, H, cx: echart.cx, cy: echart.cy, Rpx: echart.Rpx, param: echart.param, R: echart.riemannView })
+          : -1;
+      if (!(t0 >= 0)) return 0;
+    } else if (G.deep) {
+      return 0; // sharp cancellation-free frame when deep-zoomed (blur shader follows in chain-gl)
+    } else {
+      const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === 1 ? G.S : G.Rpx);
+      t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === 1 ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
+    }
+    return zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
+  }
+
+  /** How many of the atlas's pixels stand for one of the screen's in the middle, to three places: 0 in the half-plane and on the flat discs. */
+  function atlasPptOf(domain, entry, G, Ge, scaleE, dpr) {
+    const raw = domain.kind === 'H'
+      ? (G.chartId === 1 ? 0 : (0.5 * entry.size * (entry.bakeZoom || 1)) / Math.max(1, midRpx(G) * dpr))
+      : (Ge.chartId === 0 ? ((entry.bakeScaleE || 0) / Math.max(1, scaleE * dpr)) : 0);
+    return Number.isFinite(raw) ? +raw.toFixed(3) : 0;
+  }
+
+  const fitCanvas = (w, h) => {
+    if (gl.canvas && (gl.canvas.width !== w || gl.canvas.height !== h)) { gl.canvas.width = w; gl.canvas.height = h; }
+  };
+  /** The canvas shows a frame with no shutter: the next moving frame's soft end has no way before it to reach back over. */
+  function noteSharp() {
+    if (chainGL && typeof chainGL.setVisible === 'function') chainGL.setVisible(true);
+    if (chainGL && typeof chainGL.markDefaultFboDrawn === 'function') chainGL.markDefaultFboDrawn();
+    if (chainGL && typeof chainGL.noteSharpFrame === 'function') chainGL.noteSharpFrame();
+  }
+
   function render(opts) {
-    const fail = (reason) => ({ rendered: false, reason });
     if (!ready || lost) return fail('not-ready');
     if (!flag('domain.gl')) return fail('flag-off');
     if (!opts || !opts.W || !opts.H) return fail('invalid-size');
 
-    if (opts.kind === 'S') {
-      if (!opts.sphereCanonScene || !chainGL || typeof chainGL.renderSphere !== 'function') {
-        return fail('sphere-unavailable');
-      }
-      const okS = chainGL.renderSphere(opts);
-      if (!okS) return fail('sphere-failed');
-      const bi = chainGL.blurInfo ? chainGL.blurInfo() : {};
-      return {
-        rendered: true,
-        kind: 'S',
-        delegated: 'sphere-gl',
-        cacheHit: true,
-        blurActive: !!bi.blurActive,
-        blurPasses: bi.blurPasses || 0,
-        passes: bi.passes ?? bi.blurPasses ?? 0,
-        blurTaps: bi.blurTaps || 0,
-        effectiveTaps: bi.effectiveTaps || bi.blurTaps || 0,
-        blurSteps: bi.blurSteps > 0 ? bi.blurSteps : (bi.blurActive ? 1 : 0),
-        blurJitter: !!bi.blurJitter,
-        jitter: !!(bi.jitter ?? bi.blurJitter),
-        drewCones: true,
-        drewLines: true,
-        drewSegs: true,
-        drewIdeal: false,
-        drewOverlay: true,
-        drsScale: bi.drsScale || 1,
-        pxPerCss: bi.pxPerCss || (opts.dpr || 1),
-        sphereFaceSize: bi.sphereFaceSize || 0,
-        ppt: Number.isFinite(bi.ppt) && bi.ppt > 0 ? bi.ppt : 1.0,
-      };
-    }
+    if (opts.kind === 'S') return renderGlobe(opts);
 
     const domain = resolveDomain(opts);
     if (!canRenderDomainGL(opts, { gl, chainGL, domain })) return fail('cannot-render');
@@ -1750,63 +1651,24 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const dpr = opts.dpr || 1;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
-    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1, opts.deep || null);
+    const G = chartGeomOf(opts);
     const scaleE = opts.scaleE || 1;
-    const subE = domain.kind === 'E'
-      ? (opts.euclidSubtype || (opts.model ? euclidSubtype(opts.model) : null) || 'wallpaper')
-      : null;
-    const Ge = domain.kind === 'E'
-      ? euclidChartGeom(opts.chart || 'plane', W, H, {
-          subtype: subE || 'wallpaper',
-          zoom: opts.zoom || 1,
-          scaleE,
-          cellScale: opts.cellScale || 1,
-          riemannView: opts.riemannView,
-          fitW: opts.fitW || W,
-        })
-      : null;
-    if (Ge) {
-      if (opts.cx !== undefined) Ge.cx = opts.cx;
-      if (opts.cy !== undefined) Ge.cy = opts.cy;
-      if (opts.Rpx !== undefined) Ge.Rpx = opts.Rpx;
-    }
+    const subE = domain.kind === 'E' ? opts.euclidSubtype || euclidSubtype(opts.model) || 'wallpaper' : null;
+    const Ge = domain.kind === 'E' ? flatGeomOf(opts, subE, scaleE) : null;
 
     const motion = opts.motion || null;
     // (the projective chart and Riemann's sphere: the plane's step carried through the chart, and the sphere's turn,
     // e-chart-motion.js. Until Mon 14 Dec 2026 the plane chart alone had a shutter here: n-1214-204840)
-    const echart = domain.kind === 'E' && isDiscChart(Ge.chartId)
+    const echart = Ge && isDiscChart(Ge.chartId)
       ? {
           id: Ge.chartId, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE,
           param: Ge.chartId === 1 ? Ge.projR : Ge.stereoR,
-          riemannView: Ge.riemannView || defaultRiemannView(subE || 'wallpaper'),
+          riemannView: Ge.riemannView || defaultRiemannView(subE),
         }
       : null;
-    let travel = 0;
-    let useBlur = false;
-    if (motion && motion.open > 0 && (!motion.gate || motion.gate <= 0) && chainGL && typeof chainGL.applyBlurToFbo === 'function') {
-      const zoomT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
-      if (domain.kind === 'E') {
-        const t0 = Ge.chartId === 0 ? eMaxTravelPx(motion.X, motion.open, W, H, Ge.cx, Ge.cy, scaleE)
-          : echart ? chartTravelPx(echart.id, motion.X, motion.omega, motion.open, { W, H, cx: echart.cx, cy: echart.cy, Rpx: echart.Rpx, param: echart.param, R: echart.riemannView })
-            : -1;
-        if (t0 >= 0) {
-          travel = zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
-          useBlur = travel >= 0.75;
-        }
-      } else if (G.deep) {
-        const sD = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
-        const t0 = psuMaxTravel(motion.X, motion.open) * sD;
-        travel = zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
-        useBlur = false; // sharp cancellation-free frame when deep-zoomed (blur shader follows in chain-gl)
-      } else {
-        const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === 1 ? G.S : G.Rpx);
-        const t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === 1 ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
-        travel = zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
-        useBlur = travel >= 0.75;
-      }
-    }
-    const blurRamp = useBlur ? blurOnsetRamp(travel) : 0;
-    if (blurRamp <= 0.02) useBlur = false;
+    const travel = shutterTravel(opts, G, Ge, echart, scaleE);
+    const blurRamp = travel >= 0.75 ? blurOnsetRamp(travel) : 0;
+    const useBlur = !(blurRamp <= 0.02);
     // (the blur coming on shortens the whole exposure: the open time, the frame's step and its zoom alike)
     const blurMotion = useBlur ? rampedMotion(motion, blurRamp) : motion;
     const effTravel = travel * blurRamp;
@@ -1835,9 +1697,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       targetH = sharpSlot.h;
       dstLinear = sharpSlot.sharpSrgb ? 1 : 0;
       drsScale = targetW / wPx;
-    } else if (gl.canvas && (gl.canvas.width !== wPx || gl.canvas.height !== hPx)) {
-      gl.canvas.width = wPx;
-      gl.canvas.height = hPx;
+    } else {
+      fitCanvas(wPx, hPx);
     }
 
     const fboDpr = dpr * (targetW / wPx);
@@ -1884,10 +1745,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
-          opaqueRim: (useBlur && !G.deep && G.chartId !== 1 && G.chartId !== BAND_ID) ? 1.0 : 0.0,
+          opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
           groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
-          mirrorInk: (G.chartId === 1 || G.chartId === BAND_ID) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
+          mirrorInk: straightId(G.chartId) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
           // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
           // bands are the wider ones, and nothing laid over them would hide them)
           bandLaw: entry.fields && !(entry.tinted && G.chartId === 2) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
@@ -1942,34 +1803,23 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         blurJitter = !!bRes.jitter;
       } else {
         // Fallback: blit sharpSlot to screen if blur unexpectedly skipped
-        if (gl.canvas && (gl.canvas.width !== wPx || gl.canvas.height !== hPx)) {
-          gl.canvas.width = wPx;
-          gl.canvas.height = hPx;
-        }
+        fitCanvas(wPx, hPx);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sharpSlot.sharpFbo);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
         gl.viewport(0, 0, wPx, hPx);
         gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, wPx, hPx, gl.COLOR_BUFFER_BIT, gl.LINEAR);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-        if (chainGL && typeof chainGL.setVisible === 'function') chainGL.setVisible(true);
-        if (chainGL && typeof chainGL.markDefaultFboDrawn === 'function') chainGL.markDefaultFboDrawn();
-        if (chainGL && typeof chainGL.noteSharpFrame === 'function') chainGL.noteSharpFrame();
+        noteSharp();
       }
     } else {
-      // (a frame with no shutter: the next moving frame's soft end has no way before it to reach back over)
-      if (chainGL && typeof chainGL.setVisible === 'function') chainGL.setVisible(true);
-      if (chainGL && typeof chainGL.markDefaultFboDrawn === 'function') chainGL.markDefaultFboDrawn();
-      if (chainGL && typeof chainGL.noteSharpFrame === 'function') chainGL.noteSharpFrame();
+      noteSharp();
     }
     } finally {
       if (chainGL && typeof chainGL.endGpuFrame === 'function') chainGL.endGpuFrame();
     }
 
-    const marksBaked = opts.marks !== false && (marksLaid || !(domain.kind === 'H' && (G.chartId === 1 || G.chartId === BAND_ID)));
-    const atlasPptRaw = domain.kind === 'H'
-      ? (G.chartId === 1 ? 0 : (0.5 * entry.size * (entry.bakeZoom || 1)) / Math.max(1, (G.chartId === BAND_ID ? 2 * G.S : G.Rpx) * dpr))
-      : (Ge && Ge.chartId === 0 ? ((entry.bakeScaleE || 0) / Math.max(1, scaleE * dpr)) : 0);
-    const atlasPpt = Number.isFinite(atlasPptRaw) ? +atlasPptRaw.toFixed(3) : 0;
+    const marksBaked = opts.marks !== false && (marksLaid || !(domain.kind === 'H' && straightId(G.chartId)));
+    const atlasPpt = atlasPptOf(domain, entry, G, Ge, scaleE, dpr);
     const ppt = atlasPpt > 0 ? +(1 / atlasPpt).toFixed(3) : +(1 / Math.max(0.25, drsScale)).toFixed(3);
     return {
       rendered: true,
@@ -2074,12 +1924,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         if (progE && progE.prog) gl.deleteProgram(progE.prog);
         if (wallUbo) gl.deleteBuffer(wallUbo);
         if (fieldFbo) gl.deleteFramebuffer(fieldFbo);
-        if (fallbackSlot) {
-          if (fallbackSlot.sharpTex) gl.deleteTexture(fallbackSlot.sharpTex);
-          if (fallbackSlot.tmpTex) gl.deleteTexture(fallbackSlot.tmpTex);
-          if (fallbackSlot.sharpFbo) gl.deleteFramebuffer(fallbackSlot.sharpFbo);
-          if (fallbackSlot.tmpFbo) gl.deleteFramebuffer(fallbackSlot.tmpFbo);
-        }
+        deleteFallbackSlot();
       } catch {
         // ignore
       }
