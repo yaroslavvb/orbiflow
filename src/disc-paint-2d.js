@@ -335,46 +335,71 @@ export function bucketInMap(map, w, invLn2, bucketStep) {
   return entry;
 }
 
-export function paintCollarTierPaths(ctx, { sel, col, flipCol, edge, dark, buckets, lines, linesFlip, plains, body, bodyFlip, fine }) {
+/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), and its filled shapes. */
+const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null });
+/** Where a strand of this look is laid in a tier: a line of some width into tierMap, a filled shape into tierBody. */
+export const tierMap = (t, look) => (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets);
+export const tierBody = (t) => t.body || (t.body = new Path2D());
+
+/**
+ * The tiers of a feature's collar, one to each colour it is painted in (byCol, in the order the colours came). A collar
+ * of one colour has one, `base`, under `col`. In one of many a strand takes, copy by copy, the coset's colour or that of
+ * the side the copy shows (viewFlip: the picture itself is turned over), and base is a tier that is not painted.
+ * of(poly, c): the tier of the strand poly at the copy c.
+ */
+export function collarTiers(got, strands, col, viewFlip) {
+  const flipCol = got.flipColor || null, cosetCols = got.cosetColors || null, base = newTier(), byCol = new Map();
+  const many = !!(flipCol || cosetCols || strands.some((s) => s && (s.color || s.flipColor)));
+  if (!many) { byCol.set(col, base); return { base, byCol, many, of: () => base }; }
+  const colOf = (poly, c) => {
+    if (cosetCols && c.coset !== undefined) return cosetCols[c.coset % cosetCols.length];
+    const T = c.T, flipped = (T[0] * T[4] - T[1] * T[3] < 0) !== viewFlip;
+    return flipped ? (poly.flipColor || flipCol || poly.color || col) : (poly.color || col);
+  };
+  const of = (poly, c) => {
+    const key = colOf(poly, c);
+    let t = byCol.get(key);
+    if (!t) byCol.set(key, (t = newTier()));
+    return t;
+  };
+  return { base, byCol, many, of };
+}
+
+/** Paint a collar's tiers, colour by colour: under them all the glow of a chosen feature (sel). fine: a ribbon thinner than half a pixel is drawn that much fainter. */
+export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
   if (sel) {
     ctx.strokeStyle = glowInk(dark);
-    for (const bp of buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
-    for (const bp of lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
-    if (linesFlip) for (const bp of linesFlip.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
-    for (const bp of plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
+    for (const t of byCol.values()) {
+      for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
+      for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
+      for (const bp of t.plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
+    }
   }
-  if (body) { ctx.fillStyle = col; ctx.fill(body); }
-  if (bodyFlip && flipCol) { ctx.fillStyle = flipCol; ctx.fill(bodyFlip); }
-  ctx.strokeStyle = edgeInk(col, edge);
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
-  for (const bp of buckets.values()) {
-    const w = Math.max(0.5, bp.w);
-    setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-    ctx.lineWidth = w + (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34));
-    ctx.stroke(bp.d);
-  }
-  for (const bp of lines.values()) {
-    ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
-    setAlpha(Math.min(1, bp.w / EDGE_MIN));
-    ctx.stroke(bp.d);
-  }
-  if (linesFlip && linesFlip.size && flipCol) {
-    ctx.strokeStyle = edgeInk(flipCol, edge);
-    for (const bp of linesFlip.values()) {
+  for (const [col, { buckets, lines, plains, body }] of byCol) {
+    if (body) { ctx.fillStyle = col; ctx.fill(body); }
+    ctx.strokeStyle = edgeInk(col, edge);
+    for (const bp of buckets.values()) {
+      const w = Math.max(0.5, bp.w);
+      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
+      ctx.lineWidth = w + (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34));
+      ctx.stroke(bp.d);
+    }
+    for (const bp of lines.values()) {
       ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
       setAlpha(Math.min(1, bp.w / EDGE_MIN));
       ctx.stroke(bp.d);
     }
+    ctx.strokeStyle = col;
+    for (const bp of buckets.values()) {
+      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
+      ctx.lineWidth = Math.max(0.5, bp.w);
+      ctx.stroke(bp.d);
+    }
+    setAlpha(1);
+    for (const bp of plains.values()) { ctx.lineWidth = bp.w; ctx.stroke(bp.d); }
   }
-  ctx.strokeStyle = col;
-  for (const bp of buckets.values()) {
-    setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
-    ctx.lineWidth = Math.max(0.5, bp.w);
-    ctx.stroke(bp.d);
-  }
-  setAlpha(1);
-  for (const bp of plains.values()) { ctx.lineWidth = bp.w; ctx.stroke(bp.d); }
 }
 
 function projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, out) {
@@ -1115,6 +1140,8 @@ export function createDiscPaint2D() {
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
+    const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
+    const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
     const levelGap = o.levelGap || 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
     // they fall goes to X2Buf and Y2Buf, the picture's scale there to K2Buf, and what they come to into `seen`)
@@ -1170,32 +1197,14 @@ export function createDiscPaint2D() {
       if (!got) continue;
       const strands = got.strands ? got : [got];
       const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
-      const flipCol = got.flipColor ? got.flipColor : null;
-      const cosetCols = got.cosetColors || null;
-      const hasStrandColors = strands.some((s) => s && (s.color || s.flipColor));
-      const multiColor = !!(flipCol || cosetCols || hasStrandColors);
       // (a mirror's or a neck's rim is laid along its line turn by turn: where, the scene says in `rims`)
       const at = !tileMode && sc.rims && sc.rims.length ? activeByF[f].concat(sc.rims.filter((c) => c.f === f)) : (activeByF[f] || []);
       if (!at.length) continue;
-      const buckets = new Map(), lines = new Map(), plains = new Map();
-      let body = null;
-      const tierByCol = multiColor ? new Map() : null;
-      const tierOf = (colKey) => {
-        let t = tierByCol.get(colKey);
-        if (!t) { t = { buckets: new Map(), lines: new Map(), plains: new Map(), body: null }; tierByCol.set(colKey, t); }
-        return t;
-      };
-      const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
-      const colOf = (poly, c) => {
-        if (cosetCols && c.coset !== undefined) return cosetCols[c.coset % cosetCols.length];
-        const T = c.T;
-        const flipped = ((T[0] * T[4] - T[1] * T[3] < 0) !== viewFlipE);
-        return flipped ? (poly.flipColor || flipCol || poly.color || baseCol) : (poly.color || baseCol);
-      };
+      const tiers = collarTiers(got, strands, baseCol, viewFlipE);
       for (const poly of strands) {
         const m = poly ? poly.length : 0, open = !!(poly && poly.open);
         if (m < (got.strands && open ? 2 : 3)) continue;
-        const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail', map = look === 'edge' ? lines : look === 'plain' ? plains : buckets;
+        const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail', map = tierMap(tiers.base, look);
         // (a fine ribbon, the chainmail's: where it is under half a pixel wide it is listed at its own width, and drawn fainter for it below)
         const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
         let X2 = X2Buf, Y2 = Y2Buf, K2 = K2Buf;
@@ -1206,9 +1215,8 @@ export function createDiscPaint2D() {
         const isEuclid = o.kind !== 'H';
         const spE = isEuclid ? getSubE2(poly) : null, smE = spE ? spE.length : 0;
         const euRad = spE ? getSubE2Rad(spE) * scaleE + 20 : 0;
-        const dE = !multiColor && spE && poly.level === undefined
-          ? (look === 'fill' ? (body || (body = new Path2D())) : bucketIn(map, Math.max(0.5, Math.min(wmax, rib * 2 * scaleE))).d)
-          : null;
+        const wE = Math.max(0.5, Math.min(wmax, rib * 2 * scaleE));
+        const dE = !tiers.many && spE && poly.level === undefined ? pathIn(tiers.base, look, wE) : null;
         if (!isEuclid) ensureBuf(m);
         for (const c of at) {
           const T = c.T;
@@ -1222,16 +1230,7 @@ export function createDiscPaint2D() {
             // the plane: one scale everywhere, one width
             const pxc = cx + scaleE * T[2], pyc = cy - scaleE * T[5];
             if (pxc + euRad < -20 || pxc - euRad > W + 20 || pyc + euRad < -20 || pyc - euRad > H + 20) continue;
-            let d = dE;
-            if (!d) {
-              const t = multiColor ? tierOf(colOf(poly, c)) : null;
-              if (look === 'fill') {
-                d = t ? (t.body || (t.body = new Path2D())) : (body || (body = new Path2D()));
-              } else {
-                const targetMap = t ? (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets) : map;
-                d = bucketIn(targetMap, Math.max(0.5, Math.min(wmax, rib * 2 * scaleE))).d;
-              }
-            }
+            const d = dE || pathIn(tiers.of(poly, c), look, wE);
             // (A closed strand ends with a line back to its first point, and a filled one is left as it is: a fill
             // closes every shape itself. Path2D's closePath takes as long as the path has points, in Chrome: with a
             // thousand shapes in one path it took a third of a frame.)
@@ -1268,10 +1267,7 @@ export function createDiscPaint2D() {
             if ((isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40)) continue;
             if (seen.xhi - seen.xlo < boxMin && seen.yhi - seen.ylo < boxMin) continue;
             // (the line round a small shape: no thinner than EDGE_MIN on the screen, and fainter instead. See where it is stroked.)
-            const t = multiColor ? tierOf(colOf(poly, c)) : null;
-            const d = look === 'fill'
-              ? (t ? (t.body || (t.body = new Path2D())) : (body || (body = new Path2D())))
-              : bucketIn(t ? t.lines : map, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k))).d;
+            const d = pathIn(tiers.of(poly, c), look, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k)));
             if (dhN) {
               for (let j = 0; j < dhN; j += st) { if (j === 0) d.moveTo(X2[0], Y2[0]); else d.lineTo(X2[j], Y2[j]); }
               if ((dhN - 1) % st) d.lineTo(X2[dhN - 1], Y2[dhN - 1]);
@@ -1355,21 +1351,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      if (tierByCol) {
-        if (selC.has(f)) {
-          ctx.strokeStyle = glowInk(dark);
-          for (const t of tierByCol.values()) {
-            for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
-            for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
-            for (const bp of t.plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
-          }
-        }
-        for (const [colKey, t] of tierByCol) {
-          paintCollarTierPaths(ctx, { sel: false, col: colKey, flipCol: null, edge, dark, buckets: t.buckets, lines: t.lines, linesFlip: null, plains: t.plains, body: t.body, bodyFlip: null, fine: !!got.fine });
-        }
-      } else {
-        paintCollarTierPaths(ctx, { sel: selC.has(f), col: baseCol, flipCol: null, edge, dark, buckets, lines, linesFlip: null, plains, body, bodyFlip: null, fine: !!got.fine });
-      }
+      paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
     }
   }
 
