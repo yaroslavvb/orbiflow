@@ -7,14 +7,14 @@
 import { projectEuclidInto, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
 import { BAND } from './euclidean.js';
 import {
-  markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
+  markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -293,8 +293,6 @@ export function createEuclidDrawer(labelTracker) {
     return shape;
   }
 
-  const getSubE2 = (poly) => subE2.getPts(poly);
-  const getSubE2Rad = (sp) => subE2.getRad(sp);
 
   return function drawEuclidProjected(ctx, opts) {
     const o = opts || {};
@@ -887,9 +885,9 @@ export function createEuclidDrawer(labelTracker) {
           const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
           const look = poly.look || 'mail';
           const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
-          const spE = getSubE2(poly);
+          const spE = subE2.getPts(poly);
           const smE = spE.length;
-          const radE = getSubE2Rad(spE);
+          const radE = subE2.getRad(spE);
 
           for (const c of at) {
             if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
@@ -898,9 +896,7 @@ export function createEuclidDrawer(labelTracker) {
             const kCenter = euclidScaleAt(G, c.p);
             if (poly.level !== undefined && levelGap > 0) {
               const kUse = kCenter > 0 ? kCenter : (chartId === 2 ? G.Rpx / G.stereoR : G.originScale);
-              const gap = levelGap * kUse;
-              const every = gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 4 : 8;
-              if (poly.level % every) continue;
+              if (poly.level % ringStep(levelGap * kUse)) continue;
             }
             if (chartId === 1 && kCenter * (radE || 1) < 0.35) continue;
             if (chartId === 2) {
@@ -1273,8 +1269,8 @@ export function createEuclidDrawer(labelTracker) {
 
     const bigCones = [];
     const ringBadges = [];
-    const fadeBuckets = [new Path2D(), new Path2D(), new Path2D()]; // ~0.3, ~0.65, 1.0 alpha
-    let hasFade0 = false, hasFade1 = false, hasFull = false;
+    const fadePaths = [new Path2D(), new Path2D(), new Path2D()]; // ~0.3, ~0.65, 1.0 alpha
+    const hasFade = [false, false, false];
 
     if (isFluid && selC.size && !glDrewCones) {
       const selPorts = new Path2D();
@@ -1326,38 +1322,27 @@ export function createEuclidDrawer(labelTracker) {
           recordMarkStat(markStats, ord, px, py, rr, ang, c.corner);
           if (!glDrewCones) {
             const bi = markFadeBucket(coneFade);
-            if (bi === 0) hasFade0 = true; else if (bi === 1) hasFade1 = true; else hasFull = true;
-            markShape(fadeBuckets[bi], ord, px, py, rr, ang);
+            hasFade[bi] = true;
+            markShape(fadePaths[bi], ord, px, py, rr, ang);
           }
         } else {
           markStats.dots++;
           if (!glDrewCones) {
             const bi = markFadeBucket(coneFade);
-            if (bi === 0) hasFade0 = true; else if (bi === 1) hasFade1 = true; else hasFull = true;
-            fadeBuckets[bi].moveTo(px + rr, py); fadeBuckets[bi].arc(px, py, rr, 0, TAU);
+            hasFade[bi] = true;
+            fadePaths[bi].moveTo(px + rr, py); fadePaths[bi].arc(px, py, rr, 0, TAU);
           }
         }
       });
     }
 
     if (!glDrewCones) {
-      if (hasFade0 || hasFade1 || hasFull || ringBadges.length || bigCones.length) genConeDrawn = true;
-      const baseAlpha = isFluid ? 0.85 : MARK_FADE;
-      const paintFadeBucket = (pth, mult) => {
-        if (isFluid) {
-          ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
-          ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)';
-          ctx.globalAlpha = mult;
-          ctx.stroke(pth);
-        }
-        ctx.fillStyle = ink;
-        ctx.globalAlpha = baseAlpha * mult;
-        ctx.fill(pth);
+      if (hasFade[0] || hasFade[1] || hasFade[2] || ringBadges.length || bigCones.length) genConeDrawn = true;
+      for (let bi = 0; bi < 3; bi++) {
+        if (!hasFade[bi]) continue;
+        fillFadedMarks(ctx, fadePaths[bi], MARK_FADE_MULTS[bi], ink, dark, isFluid);
         ctx.globalAlpha = 1;
-      };
-      if (hasFade0) paintFadeBucket(fadeBuckets[0], MARK_FADE_MULTS[0]);
-      if (hasFade1) paintFadeBucket(fadeBuckets[1], MARK_FADE_MULTS[1]);
-      if (hasFull) paintFadeBucket(fadeBuckets[2], MARK_FADE_MULTS[2]);
+      }
 
       for (const b of ringBadges) {
         if (b.fade < 0.99) ctx.globalAlpha = b.fade;

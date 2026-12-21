@@ -136,9 +136,25 @@ export const BAND_MIN = 0.6;
 const TAG_IN = 200, TAG_OUT = 140, TAG_NEAR_H = Math.cosh(0.3), TAG_NEAR_E = 0.3;
 const COPY_TAG_IN = 180, COPY_TAG_OUT = 90;
 
+/** The copy with the best score of those that overlap no other name (or of `any`): of two as good, the one further left, then the one further up. */
+function bestCopy(cands, any) {
+  let best = null;
+  for (let i = 0; i < cands.length; i++) {
+    const c = cands[i];
+    if (c.overlap && !any) continue;
+    if (!best || c.score > best.score + 1e-9 || (Math.abs(c.score - best.score) <= 1e-9 && (c.px < best.px || (c.px === best.px && c.py < best.py)))) best = c;
+  }
+  return best;
+}
+
 export function createCopyLabelChooser() {
   const entries = new Map();
   let sessionKey = '', frame = 0, lastAt = 0, stepMs = 0, lastCalm = false, lastView = null, lastMoved = false;
+  const take = (entry, c, a) => {
+    entry.cur = { obj: c.obj || null, p: c.p || null, px: c.px, py: c.py, a, goal: 1 };
+    return { cand: c, alpha: a };
+  };
+  const letGo = (entry) => { entry.cur = null; entry.retiredFrame = frame; };
 
   function clear() {
     entries.clear();
@@ -183,21 +199,10 @@ export function createCopyLabelChooser() {
     let entry = entries.get(f);
     if (!entry) { entry = { cur: null, retiredFrame: -999 }; entries.set(f, entry); }
     if (!cands || cands.length === 0) {
-      if (entry.cur) { entry.cur = null; entry.retiredFrame = frame; }
+      if (entry.cur) letGo(entry);
       return null;
     }
-    let best = null;
-    for (let i = 0; i < cands.length; i++) {
-      const c = cands[i];
-      if (c.overlap) continue;
-      if (!best || c.score > best.score + 1e-9 || (Math.abs(c.score - best.score) <= 1e-9 && (c.px < best.px || (c.px === best.px && c.py < best.py)))) best = c;
-    }
-    if (!best && allowOverlap) {
-      for (let i = 0; i < cands.length; i++) {
-        const c = cands[i];
-        if (!best || c.score > best.score + 1e-9 || (Math.abs(c.score - best.score) <= 1e-9 && (c.px < best.px || (c.px === best.px && c.py < best.py)))) best = c;
-      }
-    }
+    const best = bestCopy(cands, false) || (allowOverlap ? bestCopy(cands, true) : null);
 
     const cur = entry.cur;
     let matched = null;
@@ -235,19 +240,12 @@ export function createCopyLabelChooser() {
     if (!cur) {
       if (!best) return null;
       const recentHandoff = (frame - entry.retiredFrame) <= 2;
-      const a0 = (!recentHandoff || calm || restSettle) ? 1 : Math.min(1, Math.max(0.08, stepMs / COPY_TAG_IN));
-      entry.cur = { obj: best.obj || null, p: best.p || null, px: best.px, py: best.py, a: a0, goal: 1 };
-      return { cand: best, alpha: a0 };
+      return take(entry, best, (!recentHandoff || calm || restSettle) ? 1 : Math.min(1, Math.max(0.08, stepMs / COPY_TAG_IN)));
     }
 
     if (!matched) {
-      entry.cur = null;
-      entry.retiredFrame = frame;
-      if ((calm || restSettle) && best) {
-        entry.cur = { obj: best.obj || null, p: best.p || null, px: best.px, py: best.py, a: 1, goal: 1 };
-        return { cand: best, alpha: 1 };
-      }
-      return null;
+      letGo(entry);
+      return (calm || restSettle) && best ? take(entry, best, 1) : null;
     }
 
     cur.obj = matched.obj || null;
@@ -270,13 +268,8 @@ export function createCopyLabelChooser() {
     const edgeCap = (cur.goal === 0 && matched.health < 0.35) ? Math.max(0, matched.health / 0.35) : 1;
     const alpha = Math.min(cur.a, edgeCap);
     if (cur.goal === 0 && alpha <= 0.004) {
-      entry.cur = null;
-      entry.retiredFrame = frame;
-      if (restSettle && best) {
-        entry.cur = { obj: best.obj || null, p: best.p || null, px: best.px, py: best.py, a: 1, goal: 1 };
-        return { cand: best, alpha: 1 };
-      }
-      return null;
+      letGo(entry);
+      return restSettle && best ? take(entry, best, 1) : null;
     }
     return { cand: matched, alpha };
   }
@@ -323,6 +316,22 @@ export function drawNamePill(ctx, text, px, py, plate, color, widthCache, labelT
   ctx.fillText(text, px, py + 0.5);
   if (alpha < 1) ctx.globalAlpha = prevAlpha;
   labelTracker?.place(f, text, px, py);
+}
+
+/** Which rings to draw of rings `gap` px apart: every one, or, where two would stand less than seven pixels apart, every second one, and so on. */
+export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 4 : 8);
+/** A step along a strand: `want` points, brought down to 8, 4, 2 or 1. */
+const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
+
+/** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them, finer the fainter. */
+export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid) {
+  if (isFluid) {
+    ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
+    ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)';
+    ctx.globalAlpha = mult;
+    ctx.stroke(path);
+  }
+  ctx.fillStyle = ink; ctx.globalAlpha = (isFluid ? 0.85 : MARK_FADE) * mult; ctx.fill(path);
 }
 
 /** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
@@ -510,8 +519,6 @@ export function createDiscPaint2D() {
   const seen = { k: 0, kMax: 0, xlo: 0, xhi: 0, ylo: 0, yhi: 0 };
   const calmNames = calmMotion();
 
-  const getSubE2 = (poly) => subE2.getPts(poly);
-  const getSubE2Rad = (sp) => subE2.getRad(sp);
   const getSubH2 = (poly, half = 0, fast = false) => {
     const cache = fast ? subH2LodCache : subH2Cache;
     let entry = cache.get(poly);
@@ -617,23 +624,27 @@ export function createDiscPaint2D() {
         }
       } else {
         const sx = G.cx + G.S * (nx / a), rPx = G.S / Math.abs(a);
-        if (a < 0) {
-          if (sx + rPx >= -10 && sx - rPx <= W + 10) {
-            g.area.moveTo(sx + rPx, G.y0);
-            g.area.arc(sx, G.y0, rPx, 0, Math.PI, true);
-            g.area.closePath();
-          }
-        } else {
-          g.area.moveTo(0, 0); g.area.lineTo(W, 0); g.area.lineTo(W, G.y0); g.area.lineTo(0, G.y0); g.area.closePath();
-          if (sx + rPx >= -10 && sx - rPx <= W + 10) {
-            g.area.moveTo(sx + rPx, G.y0);
-            g.area.arc(sx, G.y0, rPx, 0, Math.PI, true);
-            g.area.closePath();
-          }
+        if (!(a < 0)) { g.area.moveTo(0, 0); g.area.lineTo(W, 0); g.area.lineTo(W, G.y0); g.area.lineTo(0, G.y0); g.area.closePath(); }
+        if (sx + rPx >= -10 && sx - rPx <= W + 10) {
+          g.area.moveTo(sx + rPx, G.y0);
+          g.area.arc(sx, G.y0, rPx, 0, Math.PI, true);
+          g.area.closePath();
         }
       }
       traceUhpCurve(g.cuff, 0);
       if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { traceUhpCurve(g.levels[j], Math.sinh(FUNNEL_LEVELS[j])); g.has[j] = true; }
+    };
+    const curve = isKlein ? curveKlein : curveDisc;
+    const layCuff = (path, n) => {
+      if (isUhp) traceUhpGeodesic(path, G, W, n);
+      else if (isBand) layPts(path, bandCurve(G, n));
+      else if (isRadial) layPts(path, radialCurve(G, n));
+      else curve(path, n, 0);
+    };
+    const layLevel = (path, n, depth) => {
+      if (isBand) layPts(path, bandCurve(G, n, -depth));
+      else if (isRadial) layPts(path, radialCurve(G, n, -depth));
+      else curve(path, n, Math.sinh(depth));
     };
     for (const l of funnels) {
       const n = l.n;
@@ -644,37 +655,23 @@ export function createDiscPaint2D() {
       if (!g) funnelArt.set(l.f, (g = usedGL ? { best: null, cuff: null } : { area: new Path2D(), cuff: new Path2D(), levels: FUNNEL_LEVELS.map(() => new Path2D()), has: FUNNEL_LEVELS.map(() => false), best: null }));
       const p0 = unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
       if (!usedGL) {
-        if (isUhp) {
-          if (!isFluid) addUhpFunnel(g, n, showLevels);
-          else traceUhpGeodesic(g.cuff, G, W, n);
-        } else if (isBand) {
+        if (isUhp && !isFluid) addUhpFunnel(g, n, showLevels);
+        else {
           if (!isFluid) {
-            layPts(g.area, bandBeyond(G, n)); g.area.closePath();
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layPts(g.levels[j], bandCurve(G, n, -FUNNEL_LEVELS[j])); g.has[j] = true; }
+            if (isBand) { layPts(g.area, bandBeyond(G, n)); g.area.closePath(); }
+            else if (isRadial) radialBeyond(g.area, n);
+            else {
+              const [phi, al] = curve(g.area, n, 0);
+              g.area.arc(cx, cy, Rpx + 2, -(phi - al), -(phi + al) + TAU, false);
+              g.area.closePath();
+            }
+            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layLevel(g.levels[j], n, FUNNEL_LEVELS[j]); g.has[j] = true; }
           }
-          layPts(g.cuff, bandCurve(G, n));
-        } else if (isRadial) {
-          if (!isFluid) {
-            radialBeyond(g.area, n);
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layPts(g.levels[j], radialCurve(G, n, -FUNNEL_LEVELS[j])); g.has[j] = true; }
-          }
-          layPts(g.cuff, radialCurve(G, n));
-        } else {
-          const fn = isKlein ? curveKlein : curveDisc;
-          if (!isFluid) {
-            const [phi, al] = fn(g.area, n, 0);
-            g.area.arc(cx, cy, Rpx + 2, -(phi - al), -(phi + al) + TAU, false);
-            g.area.closePath();
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { fn(g.levels[j], n, Math.sinh(FUNNEL_LEVELS[j])); g.has[j] = true; }
-          }
-          fn(g.cuff, n, 0);
+          layCuff(g.cuff, n);
         }
       } else if (p.isDomainGL && selC.has(l.f)) {
         if (!g.cuff) g.cuff = new Path2D();
-        if (isUhp) traceUhpGeodesic(g.cuff, G, W, n);
-        else if (isBand) layPts(g.cuff, bandCurve(G, n));
-        else if (isRadial) layPts(g.cuff, radialCurve(G, n));
-        else (isKlein ? curveKlein : curveDisc)(g.cuff, n, 0);
+        layCuff(g.cuff, n);
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
       // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in)
@@ -1202,9 +1199,12 @@ export function createDiscPaint2D() {
     const spanAll = (poly, TT, m, hN, st) => {
       if (hN) { span(poly, TT, 0, hN, st); if ((hN - 1) % st) span(poly, TT, hN - 1, hN, 1); span(poly, TT, hN, m, st); if ((m - hN - 1) % st) span(poly, TT, m - 1, m, 1); } else { span(poly, TT, 0, m, st); if ((m - 1) % st) span(poly, TT, m - 1, m, 1); }
     };
+    // (a copy that lies beyond the half-plane's or the band's picture)
+    const away = () => (isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40);
     // (the chainmail itself may have been drawn by chain-gl.js, on its own canvas under this one: then not here)
     const kMinFill = 1.1, boxMin = 0.6, kMinMail = 1.1;
     const pxStepTarget = 2.4 + 1.6 * lod, subThresh = 2.0 + 1.5 * lod;
+    const stepOf = (poly) => (poly.h ? Math.max(1, Math.min(12, Math.floor(pxStepTarget / (seen.kMax * poly.h)))) : seen.kMax < 7 ? 4 : seen.kMax < 18 ? 2 : 1);
     const viewE = o.kind !== 'H' && o.model && o.model.st && o.model.st.view;
     const viewFlipE = !!(viewE && (viewE[0] * viewE[4] - viewE[1] * viewE[3] < 0));
     for (let f = activeN - 1; f >= 0; f--) {
@@ -1228,18 +1228,17 @@ export function createDiscPaint2D() {
           X2 = X2Buf; Y2 = Y2Buf; K2 = K2Buf;
         };
         const isEuclid = o.kind !== 'H';
-        const spE = isEuclid ? getSubE2(poly) : null, smE = spE ? spE.length : 0;
-        const euRad = spE ? getSubE2Rad(spE) * scaleE + 20 : 0;
+        const spE = isEuclid ? subE2.getPts(poly) : null, smE = spE ? spE.length : 0;
+        const euRad = spE ? subE2.getRad(spE) * scaleE + 20 : 0;
         const wE = Math.max(0.5, Math.min(wmax, rib * 2 * scaleE));
         const dE = !tiers.many && spE && poly.level === undefined ? pathIn(tiers.base, look, wE) : null;
         if (!isEuclid) ensureBuf(m);
         for (const c of at) {
           const T = c.T;
-          // (a ring of ripples drawn small: where two rings would stand less than seven pixels apart every second
-          // one is left out, and so on)
+          // (a ring of ripples drawn small)
           if (poly.level !== undefined && levelGap > 0) {
-            const gap = levelGap * (o.kind === 'H' ? (isDisc ? Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : scaleE), every = gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 4 : 8;
-            if (poly.level % every) continue;
+            const gap = levelGap * (o.kind === 'H' ? (isDisc ? Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : scaleE);
+            if (poly.level % ringStep(gap)) continue;
           }
           if (isEuclid) {
             // the plane: one scale everywhere, one width
@@ -1271,15 +1270,15 @@ export function createDiscPaint2D() {
             ensureBuf(m);
             unseen(); spanAll(poly, T, m, hN, 8);
             if (seen.kMax * 1.2 < kMinFill) continue;                                // too small to see
-            if ((isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40)) continue;
-            const want = poly.h ? pxStepTarget / (seen.kMax * poly.h) : 1, st = want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1;
+            if (away()) continue;
+            const st = poly.h ? strideOf(pxStepTarget / (seen.kMax * poly.h)) : 1;
             let drawPoly = poly, dm = m, dhN = hN;
             if (st === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
               const sub = getSubH2(poly, hN, fastLod);
               if (sub.pts !== poly) { drawPoly = sub.pts; dm = drawPoly.length; dhN = sub.half; ensureBuf(dm); }
             }
             if (st < 8) { unseen(); spanAll(drawPoly, T, dm, dhN, st); }
-            if ((isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40)) continue;
+            if (away()) continue;
             if (seen.xhi - seen.xlo < boxMin && seen.yhi - seen.ylo < boxMin) continue;
             // (the line round a small shape: no thinner than EDGE_MIN on the screen, and fainter instead. See where it is stroked.)
             const d = pathIn(tiers.of(poly, c), look, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k)));
@@ -1302,8 +1301,8 @@ export function createDiscPaint2D() {
             unseen(); span(poly, T, 0, m, 8);
             if (open && (m - 1) % 8) span(poly, T, m - 1, m, 1);
             if (seen.kMax * 1.1 < kMinMail) continue;                               // too small to see
-            if ((isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40)) continue;
-            step = poly.h ? Math.max(1, Math.min(12, Math.floor(pxStepTarget / (seen.kMax * poly.h)))) : seen.kMax < 7 ? 4 : seen.kMax < 18 ? 2 : 1;
+            if (away()) continue;
+            step = stepOf(poly);
             if (step >= 8) {
               step = 8;
             } else if (step > 1) {
@@ -1321,8 +1320,8 @@ export function createDiscPaint2D() {
           } else {
             unseen(); span(poly, T, 0, m, 1);
             if (seen.kMax * 0.9 < kMinMail) continue;                               // too small to see
-            if ((isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40)) continue;
-            step = poly.h ? Math.max(1, Math.min(12, Math.floor(pxStepTarget / (seen.kMax * poly.h)))) : seen.kMax < 7 ? 4 : seen.kMax < 18 ? 2 : 1;
+            if (away()) continue;
+            step = stepOf(poly);
             if (step === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
               const sub = getSubH2(poly, 0, fastLod);
               if (sub.pts !== poly) {
@@ -1335,7 +1334,7 @@ export function createDiscPaint2D() {
           }
           const kmax = seen.k, kStep = seen.kMax, xlo = seen.xlo, xhi = seen.xhi, ylo = seen.ylo, yhi = seen.yhi;
           if (kStep * 0.9 < kMinMail) continue;                                     // too small to see
-          if ((isUhp || isBand) && (xhi < -40 || xlo > W + 40 || yhi < -40 || ylo > G.y0 + 40)) continue;
+          if (away()) continue;
           // A rim with no room at all is a point: a cone point that lies on another feature's line (on 22*3 both cone
           // points lie on the neck of the crown). It is drawn as what a ring comes to as it closes: a dot as wide as
           // the ribbon. (Left to the strokes of a ring of no length, some copies of it were drawn and some were not.)
@@ -1344,7 +1343,7 @@ export function createDiscPaint2D() {
           let prevEntry = null, prevEnd = -1;
           for (let j = 0; j < last;) {
             let j2 = j + step;
-            if (counted) { const want = pxStepTarget / (K2[j] * poly.h), s = want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1; j2 = j + s - ((((poly.i0 + j) % s) + s) % s); }
+            if (counted) { const s = strideOf(pxStepTarget / (K2[j] * poly.h)); j2 = j + s - ((((poly.i0 + j) % s) + s) % s); }
             j2 = Math.min(j2, last);
             const a = j, b2 = j2 % dm, kk = (K2[a] + K2[b2]) * 0.5;
             if (kk * 0.9 >= kMinMail) {
@@ -1461,18 +1460,7 @@ export function createDiscPaint2D() {
         putMark(fadePaths[bi], c, rr, px, py);
         hasFade[bi] = true;
       }
-      const baseAlpha = isFluid ? 0.85 : MARK_FADE;
-      for (let bi = 0; bi < 3; bi++) {
-        if (!hasFade[bi]) continue;
-        const mult = MARK_FADE_MULTS[bi], pth = fadePaths[bi];
-        if (isFluid) {
-          ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
-          ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)';
-          ctx.globalAlpha = mult;
-          ctx.stroke(pth);
-        }
-        ctx.fillStyle = ink; ctx.globalAlpha = baseAlpha * mult; ctx.fill(pth);
-      }
+      for (let bi = 0; bi < 3; bi++) if (hasFade[bi]) fillFadedMarks(ctx, fadePaths[bi], MARK_FADE_MULTS[bi], ink, dark, isFluid);
       ctx.globalAlpha = 1;
       for (const b of ringBadges) {
         if (b.alpha < 0.99) ctx.globalAlpha = b.alpha;
