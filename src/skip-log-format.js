@@ -101,19 +101,21 @@ export function eligibleForCollector(entry) {
     (entry?.diagnostics?.producer === undefined || entry.diagnostics.producer === 'human');
 }
 
+const OFF_WORDS = ['off', '0', 'false', 'none'];
+
 /** Parse `?skiplog=...` or `#...&skiplog=...` from a URL search/hash pair. Returns `null` if absent, `''` if `off`. */
 export function parseSkipLogParam(search = '', hash = '') {
   const v = readParam('skiplog', search, hash);
   if (v === null) return null;
   const low = v.toLowerCase();
-  return (!low || low === 'off' || low === '0' || low === 'false' || low === 'none') ? '' : v;
+  return (!low || OFF_WORDS.includes(low)) ? '' : v;
 }
 
 /** Validate a collector endpoint URL (http/https or same-origin relative path). */
 export function normalizeEndpoint(raw) {
   if (!raw || typeof raw !== 'string') return '';
   const trimmed = raw.trim(), low = trimmed.toLowerCase();
-  if (!trimmed || low === 'off' || low === '0' || low === 'false' || low === 'none') return '';
+  if (!trimmed || OFF_WORDS.includes(low)) return '';
   return (trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) ? trimmed : '';
 }
 
@@ -138,9 +140,25 @@ export const clamp01 = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
 export const round1 = (v) => (Number.isFinite(v) ? +v.toFixed(1) : 0);
 export const round2 = (v) => (Number.isFinite(v) ? +v.toFixed(2) : 0);
 export const round3 = (v) => (Number.isFinite(v) ? +v.toFixed(3) : 0);
-export const round1OrNull = (v) => (v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : null);
-export const round2OrNull = (v) => (v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v)) ? +Number(v).toFixed(2) : null);
-export const round3OrNull = (v) => (v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v)) ? +Number(v).toFixed(3) : null);
+const readsAsNumber = (v) => v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v));
+export const round1OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(1) : null);
+export const round2OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(2) : null);
+export const round3OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(3) : null);
+const wholeOr0 = (v) => (Number.isFinite(v) ? Math.round(v) : 0);
+const positiveOr0 = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+/** A time between two readings of a clock, and a count: whole, and never below zero. */
+export const wholeMs = (ms) => Math.max(0, Math.round(ms));
+export const wholeCount = (v) => Math.max(0, Math.round(Number(v) || 0));
+
+/** The meters number their series of counts. With another number, every total began again from nothing. */
+export const newSeries = (generation, known) => Number.isFinite(generation) && known !== null && generation !== known;
+/** How far a total has come since it was `was`. One that began again (`anew`, or by being smaller) counts whole. */
+export const grownBy = (total, was, anew = false) => (anew || total < was ? total : total - was);
+
+/** The meter's usual and worst handover where it gives both (an older one gives a single number), and the tracker's ghosts for a host without their window. */
+export const handoverOf = (st) => (typeof st?.handoverMs === 'object' ? st.handoverMs : null);
+export const ghostGenOf = (fid) => (Number.isFinite(fid?.ghostGeneration) ? fid.ghostGeneration : (Number.isFinite(fid?.ghost?.generation) ? fid.ghost.generation : null));
+export const ghostMaxOf = (fid) => Number(fid?.ghost?.maxScore) || Number(fid?.ghostMax) || 0;
 
 function parseUserAgentInfo(ua = '', nav = null, hints = null) {
   const s = String(ua || ''), maxTouch = nav && Number.isFinite(nav.maxTouchPoints) ? nav.maxTouchPoints : 0;
@@ -367,7 +385,7 @@ export function limitWheelPaths(trace) {
 
 export function formatWheelStep(b, episodeStartMs) {
   const step = {
-    op: b.op, t: Math.max(0, Math.round(b.t0 - episodeStartMs)), dt: Math.max(0, Math.round(b.lastAt - b.t0)),
+    op: b.op, t: wholeMs(b.t0 - episodeStartMs), dt: wholeMs(b.lastAt - b.t0),
     dx: wheelDelta(b.dx), dy: wheelDelta(b.dy), x: round3(b.x), y: round3(b.y),
   };
   if (b.target && b.target !== 'pattern') step.target = b.target;
@@ -384,7 +402,7 @@ export function formatWheelStep(b, episodeStartMs) {
       step.gapDispatchMs = round1(b.gapDispatchMs);
     }
   }
-  const firstDraw = round1OrNull(b.firstEventDrawMs ?? b.firstFrameMs);
+  const firstDraw = round1OrNull(b.firstFrameMs);
   if (firstDraw !== null) {
     step.firstFrameMs = firstDraw;
     step.firstEventDrawMs = firstDraw;
@@ -414,7 +432,7 @@ export function formatWheelStep(b, episodeStartMs) {
 }
 
 export function formatUiEventStep(op, detail, tNow, episodeStartMs) {
-  const step = { op: String(op || 'event').slice(0, 32), t: Math.max(0, Math.round(tNow - episodeStartMs)), dt: Number.isFinite(detail?.dt) ? Math.max(0, Math.round(detail.dt)) : 0 };
+  const step = { op: String(op || 'event').slice(0, 32), t: wholeMs(tNow - episodeStartMs), dt: Number.isFinite(detail?.dt) ? wholeMs(detail.dt) : 0 };
   if (detail && typeof detail === 'object') {
     for (const k of ['id', 'label', 'control', 'reason', 'sig', 'note', 'kind', 'routed', 'bag', 'param', 'cutId', 'ink', 'chart', 'print']) {
       if (detail[k] != null && detail[k] !== '') step[k] = String(detail[k]).slice(0, 64);
@@ -442,7 +460,7 @@ export function formatUiEventStep(op, detail, tNow, episodeStartMs) {
 }
 
 export const formatSlideStep = (b, episodeStartMs) => ({
-  op: 'slide', t: Math.max(0, Math.round(b.t0 - episodeStartMs)), dt: Math.max(0, Math.round(b.lastAt - b.t0)),
+  op: 'slide', t: wholeMs(b.t0 - episodeStartMs), dt: wholeMs(b.lastAt - b.t0),
   cutId: b.cutId, param: b.param, from: round3(b.from), to: round3(b.to),
 });
 
@@ -594,29 +612,50 @@ export function swipeDirFromDelta(dx, dy) {
 export function relMsFromEventTime(rawT, episodeStartMs, episodeStartPerfMs) {
   const evAt = Number(rawT);
   if (!Number.isFinite(evAt) || evAt <= 0) return 0;
-  return evAt > 1e12 ? Math.max(0, Math.round(evAt - episodeStartMs)) : Math.max(0, Math.round(evAt - episodeStartPerfMs));
+  return wholeMs(evAt - (evAt > 1e12 ? episodeStartMs : episodeStartPerfMs));
+}
+
+/** What came since a contact began, by the meter's cursor `cur`, or by its whole state `st` where there is none. */
+export function countsSince(start, cur, st, fid, tierEvents) {
+  const now = cur || st, anew = cur && newSeries(cur.generation, start.startSyncGen);
+  const frames = now ? (Number(now.frames) || 0) : start.startFrames, skips = now ? (Number(now.skips) || 0) : start.startSkips;
+  return {
+    frames: Math.max(0, anew ? frames : frames - start.startFrames),
+    skips: Math.max(0, anew ? skips : skips - start.startSkips),
+    pops: Math.max(0, (fid ? (Number(fid.pops) || 0) : start.startPops) - start.startPops),
+    tierChanges: Math.max(0, tierEvents - start.startTierEventsIdx),
+  };
+}
+
+/** The latest that a picture was handed over since a contact began: by the log, or by the meter's worst where that has grown. */
+export function latestHandover(st, start, frames, episodeStartMs, episodeStartPerfMs) {
+  let latest = 0;
+  for (const ev of (Array.isArray(st?.events) ? st.events : [])) {
+    if (ev && relMsFromEventTime(ev.at, episodeStartMs, episodeStartPerfMs) >= start.startRelMs) {
+      const hm = Number(ev.handedMs ?? ev.handoverMs ?? ev.lateMs ?? ev.ms ?? 0);
+      if (Number.isFinite(hm) && hm > latest) latest = hm;
+    }
+  }
+  const worst = frames > 0 ? Number(handoverOf(st)?.worst ?? 0) : 0;
+  return Number.isFinite(worst) && worst > start.startHandoverWorst && worst > latest ? worst : latest;
 }
 
 export function formatSwipeEntry(sw, {
-  frames, skips, pops, tierChanges, coastMs, firstFrameMs, handedMaxMs, surrogate,
-  inputToDrawMs = firstFrameMs, inputToHandoffMs = null, inputToShownMs = null,
-  firstDrawMissingReason = null, cancelled = false,
+  frames, skips, pops, tierChanges, coastMs, handedMaxMs, surrogate,
+  firstFrameMs, inputToHandoffMs, inputToShownMs, firstDrawMissingReason, cancelled = false,
 }) {
-  const drawMs = round1OrNull(inputToDrawMs);
-  const handoffMs = round1OrNull(inputToHandoffMs);
-  const shownMs = round1OrNull(inputToShownMs);
-  const gMax = sw.ghostMax === null ? null : round3(sw.ghostMax);
+  const drawMs = round1OrNull(firstFrameMs);
   return {
     op: sw.op, target: sw.target, t: sw.t, dt: sw.dt, coastMs,
     x0: sw.x0, y0: sw.y0, x1: sw.x1, y1: sw.y1, dist: sw.dist, pathLen: sw.pathLen, straightness: sw.straightness,
     angleDeg: sw.angleDeg, dir: sw.dir, flick: sw.flick, ptr: sw.ptr, fingers: sw.fingers,
     vMean: sw.vMean, vRelease: sw.vRelease, vPeakPx: sw.vPeakPx, stepMaxPx: sw.stepMaxPx,
-    frames, skips, pops, tierChanges, ghostMax: gMax,
-    ghostFrames: Math.max(0, Math.round(Number(sw.ghostFrames) || 0)),
+    frames, skips, pops, tierChanges, ghostMax: round3(sw.ghostMax),
+    ghostFrames: wholeCount(sw.ghostFrames),
     firstFrameMs: drawMs,
     inputToDrawMs: drawMs,
-    inputToHandoffMs: handoffMs,
-    inputToShownMs: shownMs,
+    inputToHandoffMs: round1OrNull(inputToHandoffMs),
+    inputToShownMs: round1OrNull(inputToShownMs),
     ...(drawMs === null && firstDrawMissingReason ? { firstDrawMissingReason: String(firstDrawMissingReason).slice(0, 40) } : {}),
     ...(cancelled ? { cancelled: true } : {}),
     handedMaxMs: round2(handedMaxMs), surrogate,
@@ -631,11 +670,11 @@ export function formatTierEventEntry(ev, fid, toT, fromT, tNow, episodeStartMs) 
   else if (ev.fromFilter && ev.toFilter && ev.fromFilter !== ev.toFilter) detailParts.push(`${ev.fromFilter}->${ev.toFilter}`);
   else if (ev.prevBlend !== undefined) detailParts.push(`blend=${ev.prevBlend}`);
   return {
-    tRelMs: Math.max(0, Math.round(tNow - episodeStartMs)), ts: tNow,
+    tRelMs: wholeMs(tNow - episodeStartMs), ts: tNow,
     kind: String(ev.kind || 'tier').slice(0, 32), fromTier: fromT, toTier: Number.isFinite(toT) ? toT : null,
     reason: String(ev.reason || '').slice(0, 48), mode: String(ev.mode || '').slice(0, 24),
     detail: detailParts.join(' ').slice(0, 64),
-    dyeRes: fid && Number.isFinite(fid.dyeRes) ? Math.round(fid.dyeRes) : 0,
+    dyeRes: wholeOr0(fid?.dyeRes),
     drsScale: fid && Number.isFinite(fid.drsScale) ? round2(fid.drsScale) : 1,
     canvasPx: fid && fid.canvasW > 0 && fid.canvasH > 0 ? `${fid.canvasW}x${fid.canvasH}` : '',
     childActive: !!(fid && fid.childActive),
@@ -655,7 +694,7 @@ export function createSlowNotesCollector(maxNotes = MAX_SLOW_NOTES) {
 }
 
 function firstFinite(...vals) {
-  for (const v of vals) if (v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v))) return Number(v);
+  for (const v of vals) if (readsAsNumber(v)) return Number(v);
   return NaN;
 }
 
@@ -716,7 +755,7 @@ const COUNTS_NONE = Object.freeze({ lost: 0, runs: 0, ms: 0, by: Object.freeze([
  * fields keeps its notes.
  */
 export function formatSkipAccount(st, before = null, deltaFrames = null) {
-  const by = Array.isArray(st?.stood?.by) ? st.stood.by.slice(0, 5).map((k) => Math.max(0, Math.round(Number(k) || 0))) : null;
+  const by = Array.isArray(st?.stood?.by) ? st.stood.by.slice(0, 5).map((k) => wholeCount(k)) : null;
   if (!by) return { fields: {}, note: '', counts: before };
   const counts = { lost: Number(st.lostPictures) || 0, runs: Number(st.skipRuns) || 0, ms: Number(st.stood.ms) || 0, by };
   // (the meter began again since: from nothing)
@@ -751,18 +790,13 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     if (weight > 0) causes[causeKey] = (causes[causeKey] || 0) + weight;
     const refCount = Math.max(0, Number(ev.refreshes ?? (ev.n !== undefined ? ev.n : 1)) || 0);
     lostRefreshes += refCount;
-    const rawHm = firstFinite(ev.handedMs, ev.handoverMs, ev.lateMs, ev.ms);
-    const hm = Number.isFinite(rawHm) && rawHm > 0 ? rawHm : 0;
+    const hm = positiveOr0(firstFinite(ev.handedMs, ev.handoverMs, ev.lateMs, ev.ms));
     if (hm > maxHandoverMs) maxHandoverMs = hm;
-    const rawSm = firstFinite(ev.shownMs);
-    const sm = Number.isFinite(rawSm) && rawSm > 0 ? rawSm : 0;
+    const sm = positiveOr0(firstFinite(ev.shownMs));
     if (sm > maxShownLateMs) maxShownLateMs = sm;
-    const rawCm = firstFinite(ev.clockMs);
-    const cm = Number.isFinite(rawCm) && rawCm > 0 ? rawCm : 0;
-    const rawWm = firstFinite(ev.workMs);
-    const wmVal = Number.isFinite(rawWm) && rawWm > 0 ? rawWm : 0;
-    const rawBm = firstFinite(ev.budgetMs, ev.want);
-    const bmVal = Number.isFinite(rawBm) && rawBm > 0 ? rawBm : 0;
+    const cm = positiveOr0(firstFinite(ev.clockMs));
+    const wmVal = positiveOr0(firstFinite(ev.workMs));
+    const bmVal = positiveOr0(firstFinite(ev.budgetMs, ev.want));
     if (ev.cause) { const semi = String(ev.cause).indexOf('; '); if (semi >= 0) addSlowNote(String(ev.cause).slice(semi + 2)); }
 
     const evCtx = ctxMap ? ((typeof ev.id === 'number' && ev.id > 0 ? ctxMap.get(`id:${ev.id}`) : null) || (typeof ev.first === 'number' ? ctxMap.get(ev.first) : null) || ctxMap.get(ev) || null) : null;
@@ -834,8 +868,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
         primaryCause: causeKey,
         kinds: kindsArr ? kindsArr.slice(0, 6) : [causeKey],
         handedMs: hm > 0 ? round2(hm) : null,
-        ...(hm > 0 && Number.isFinite(ev.rafLagMs) && ev.rafLagMs >= 0 && ev.rafLagMs <= hm
-          ? { rafLagMs: round2(ev.rafLagMs) } : {}),
+        ...(rafLag !== null ? { rafLagMs: round2(rafLag) } : {}),
         shownMs: sm > 0 ? round2(sm) : null,
         clockMs: cm > 0 ? round2(cm) : null,
         ...(wmVal > 0 ? { workMs: round2(wmVal) } : {}),
@@ -983,6 +1016,24 @@ export function resolutionWindow() {
   };
 }
 
+// The zoom over an episode: where it began and ended, and how far out and in it went between.
+export function zoomWindow() {
+  let start = null, min = null, max = null, end = null;
+  return {
+    end: () => end,
+    reset(z) { start = min = max = end = z; },
+    note(z) {
+      if (!Number.isFinite(z) || z <= 0) return;
+      if (start === null) start = min = max = z;
+      if (z < min) min = z;
+      if (z > max) max = z;
+      end = z;
+    },
+    range: () => (start !== null && (Math.abs(max - min) > 0.01 || Math.abs(start - 1) > 0.02 || Math.abs(end - 1) > 0.02)
+      ? { start: round2(start), min: round2(min), max: round2(max), end: round2(end) } : null),
+  };
+}
+
 export function formatAnomaliesBatch(newAnomsRaw, episodeStartMs, episodeStartPerfMs) {
   const anomaliesOut = [];
   for (const an of sampleKinds(newAnomsRaw, MAX_ANOMALIES)) {
@@ -1015,12 +1066,12 @@ export function formatFidelityAndDiagnostics({
   onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0,
 }) {
   const hasWindowGhost = gw !== null && gw !== undefined;
-  const ghostSamples = hasWindowGhost ? Math.max(0, Math.round(Number(gw.samples) || 0)) : 0;
+  const ghostSamples = wholeCount(gw?.samples);
   const useGhost = deltaFrames === 0
     ? null
     : (hasWindowGhost ? (ghostSamples > 0 ? gw : null) : (fid?.ghost && ((Number(fid.ghost.ghostFrames) || 0) > 0 || Number(fid.ghost.samples) > 0) ? fid.ghost : null));
   const ghostMax = useGhost ? round3OrNull(useGhost.maxScore ?? useGhost.score) : null;
-  const ghostFrames = useGhost ? Math.max(0, Math.round(Number(useGhost.ghostFrames) || 0)) : 0;
+  const ghostFrames = wholeCount(useGhost?.ghostFrames);
   const ghostMaxNum = ghostMax !== null ? ghostMax : 0;
   const ghostGrade = useGhost
     ? String(useGhost.grade || ghostGradeOf(ghostMaxNum)).slice(0, 16)
@@ -1053,13 +1104,13 @@ export function formatFidelityAndDiagnostics({
     ...(cad && Number.isFinite(cad.childEffectiveFps) ? { childEffectiveFps: round1(cad.childEffectiveFps) } : {}),
     ...(cad && Number.isFinite(cad.pixelEffectiveFps) ? { pixelEffectiveFps: round1(cad.pixelEffectiveFps) } : {}),
     ...(cad?.cadenceDrop ? { cadenceDrop: true } : {}),
-    simRes: fid && Number.isFinite(fid.simRes) ? Math.round(fid.simRes) : 0,
-    dyeRes: fid && Number.isFinite(fid.dyeRes) ? Math.round(fid.dyeRes) : 0,
+    simRes: wholeOr0(fid?.simRes),
+    dyeRes: wholeOr0(fid?.dyeRes),
     drsScale: fid && Number.isFinite(fid.drsScale) ? round2(fid.drsScale) : 1,
     childActive: !!fid?.childActive,
     gpuReady: !!fid?.gpuReady,
     displayFilter: fid?.displayFilter ? String(fid.displayFilter).slice(0, 16) : '',
-    bloomLevels: fid && Number.isFinite(fid.bloomLevels) ? Math.round(fid.bloomLevels) : 0,
+    bloomLevels: wholeOr0(fid?.bloomLevels),
     ghostMax, ghostFrames, ghostGrade, ghostStepPx,
     ghostSamples,
     ...(hasWindowGhost && Number.isSafeInteger(gw.movingFrames) && Number.isSafeInteger(gw.shutterCoveredFrames)
@@ -1077,7 +1128,7 @@ export function formatFidelityAndDiagnostics({
     imgSharpness: spVal('imgSharpness'), centerSharpness: spVal('centerSharpness'), edgeSharpness: spVal('edgeSharpness'),
     centerBlurRatio: spVal('centerBlurRatio', 1), lumaMean: spVal('lumaMean'), lumaStd: spVal('lumaStd'),
     flatFrac: spVal('flatFrac'), whiteFrac: spVal('whiteFrac'), blackFrac: spVal('blackFrac'), seamScore: spVal('seamScore'),
-    blankFrames: fid && Number.isFinite(fid.blankFrames) ? Math.round(fid.blankFrames) : 0,
+    blankFrames: wholeOr0(fid?.blankFrames),
     ...(blankProbes !== null && Number.isFinite(blankProbes) ? { blankProbes: Math.max(0, Math.round(blankProbes)) } : {}),
     ...(fid?.droppedComparisons > 0 ? { droppedComparisons: fid.droppedComparisons } : {}),
     viewSwitchMs: round1(episodeViewSwitchMs),
@@ -1092,8 +1143,8 @@ export function formatFidelityAndDiagnostics({
     worstPpt: fidWorstPpt, simPpt: simPptVal,
     ...shared,
     ...regionReadings(fid),
-    childSpan: fid && Number.isFinite(fid.childSpan) ? round3(fid.childSpan) : 0,
-    childBlend: fid && Number.isFinite(fid.childBlend) ? round3(fid.childBlend) : 0,
+    childSpan: round3(fid?.childSpan),
+    childBlend: round3(fid?.childBlend),
     source: fidSource, canvasPx, readbacks: deltaReadbacks,
     maxScore: maxPopScore, maxDL: maxPopDL, maxDHF: maxPopDHF, maxDFine: maxPopDFine, nearMissPops, anomalyCount,
   };
@@ -1114,7 +1165,7 @@ export function formatFidelityAndDiagnostics({
     ? round1(drawHzOverride)
     : (pacer && Number.isFinite(pacer.drawHz) ? round1(pacer.drawHz) : (st.drawHz ? round1(st.drawHz) : 60));
   const skipBreakdown = makeEmptyBreakdown();
-  for (const k of Object.keys(skipBreakdown)) skipBreakdown[k] = Math.max(0, Math.round(Number(rawSkipBreakdown?.[k]) || 0));
+  for (const k of Object.keys(skipBreakdown)) skipBreakdown[k] = wholeCount(rawSkipBreakdown?.[k]);
   if (Number.isFinite(deltaSkips)) {
     const targetSkips = Math.max(0, Math.round(deltaSkips));
     let total = 0;
@@ -1147,12 +1198,12 @@ export function formatFidelityAndDiagnostics({
     ...(Array.isArray(jsErrorMsgs) && jsErrorMsgs.length ? { jsErrorMsgs: jsErrorMsgs.slice(0, 3) } : {}),
     skipBreakdown,
     min1sFps: deltaFrames === 0 ? null : round1OrNull(min1sFps),
-    verySlowFrames: Math.max(0, Math.round(Number(verySlowFrames) || 0)),
-    stallCount: Math.max(0, Math.round(Number(stallCount) || 0)),
+    verySlowFrames: wholeCount(verySlowFrames),
+    stallCount: wholeCount(stallCount),
     maxStallMs: round1(Math.max(0, Number(maxStallMs) || 0)),
-    onsetSkips: Math.max(0, Math.round(Number(onsetSkips) || 0)),
+    onsetSkips: wholeCount(onsetSkips),
     onsetWorstMs: round1(Math.max(0, Number(onsetWorstMs) || 0)),
-    webkitBegunLate: Math.max(0, Math.round(Number(webkitBegunLate) || 0)),
+    webkitBegunLate: wholeCount(webkitBegunLate),
     inputToHandoffMs: diagInputToHandoff,
     inputToShownMs: diagInputToShown,
     ...(rawGpuMetrics ? { gpuMetrics: rawGpuMetrics } : {}),

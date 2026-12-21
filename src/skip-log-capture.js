@@ -16,12 +16,18 @@ import {
   clamp01,
   round1,
   round3,
+  wholeMs,
+  wholeCount,
+  handoverOf,
+  ghostGenOf,
+  ghostMaxOf,
   addWheelSample,
   formatWheelStep,
   formatSlideStep,
   compactReportForStorage,
   swipeDirFromDelta,
-  relMsFromEventTime,
+  countsSince,
+  latestHandover,
   formatSwipeEntry,
 } from './skip-log-format.js';
 
@@ -70,17 +76,78 @@ export function quietTimer(delay, done, { unref = false, clock = () => performan
   };
 }
 
+// What waits for its first picture: a contact on a pane, the swipe that its lift
+// leaves open, a batch of wheel events and the first input of a view.
+// `firstFrameMs` runs from the input to the first picture drawn after it. The
+// other two run to the earliest such picture handed over, and shown.
+export const noWait = () => ({
+  firstFrameMs: null, inputToHandoffMs: null, inputToShownMs: null,
+  firstDrawMissingReason: null, cancelled: false, backgrounded: false,
+});
+export const awaitsDraw = (w) => w.firstFrameMs === null && !w.cancelled && !w.backgrounded;
+export const whyNoDraw = (w) => (w.firstFrameMs !== null ? null
+  : w.firstDrawMissingReason || (w.cancelled ? 'pointer-cancelled' : 'no-draw-before-flush'));
+
+function noteFirstDraw(w, ms) {
+  w.firstFrameMs = ms;
+  w.firstDrawMissingReason = null;
+}
+
+// Where the host reports no draws, the meter's count of frames says that one came.
+export function noteDrawByFrames(w, framesNow, ptNow) {
+  if (framesNow > w.startFrames) noteFirstDraw(w, Math.max(0, ptNow - w.startPerfT));
+}
+
+// A picture says which inputs it used up to. One that does not say counts for all.
+const covers = (consumed, seq) => !Number.isFinite(consumed) || consumed >= seq;
+
+/** A picture was drawn, handed over or shown (`stage`: 'draw', 'handoff', 'shown'). `drawnPerfT`: when it was drawn, NaN where nobody says. */
+export function noteStage(w, stage, pane, consumed, ptNow, drawnPerfT) {
+  if (w.cancelled || w.backgrounded || (pane && w.target !== pane) || !covers(consumed, w.inputSeq)) return;
+  const ms = Math.max(0, ptNow - w.startPerfT);
+  if (stage === 'draw') {
+    if (w.firstFrameMs === null) noteFirstDraw(w, ms);
+    return;
+  }
+  // Presentation callbacks can arrive out of order. Keep the earliest
+  // eligible timestamp within each interaction until the record seals.
+  if (w.firstFrameMs === null || ms < w.firstFrameMs || drawnPerfT < w.startPerfT) return;
+  if (stage === 'handoff') {
+    if (ms < (w.inputToHandoffMs ?? Infinity)) w.inputToHandoffMs = ms;
+  } else if (ms < (w.inputToShownMs ?? Infinity)) w.inputToShownMs = ms;
+}
+
+/** The page was hidden before the picture came. */
+export function noteHidden(w) {
+  if (w.firstFrameMs !== null || w.cancelled) return;
+  w.backgrounded = true;
+  w.firstDrawMissingReason = 'backgrounded-before-draw';
+}
+
+/** Hear the contacts and the wheel of `target`. The function given back stops it. */
+function listenTo(target, { onDown, onMove, onUp, onWheel }, options) {
+  const all = [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onUp], ['wheel', onWheel]];
+  for (const [type, fn] of all) target.addEventListener(type, fn, options);
+  return () => { for (const [type, fn] of all) target.removeEventListener(type, fn, options); };
+}
+
+const pageWindow = () => (typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null);
+const rangeOf = (ev) => {
+  const el = ev?.target;
+  return el && el.tagName === 'INPUT' && el.type === 'range' ? el : null;
+};
+
 /** Create DOM pointer/wheel/slider capture + batching controller for `createSkipLogger`. */
 export function createGestureCaptureController({
   now, perfNow, cleanupFns, getEpisodeStartMs, getEpisodeStartPerfMs, getSync,
-  getSyncCursor = null, getTotalDrawSerial = null,
-  nextInputSeq = null, getGhostCursor = null, noteInteractionCancelled = null,
+  getSyncCursor, getTotalDrawSerial,
+  nextInputSeq, getGhostCursor, noteInteractionCancelled,
   snapshotFidelity, readFluidMotion, snapshotPaintState, getGhostWindowMax,
-  readCurrentZoom, readCurrentGhostSerial, getWheelKind, noteActivity, noteInteractionStart,
-  noteZoomSample, recordAction, recordEvent = null, noteNoopClick = null, pushTrace, getEventSeq = null, getJsErrorCount = null,
-  getAddressHash = null, pushSwipe, getSwipeCount, getTierEventCount, samplePendingLatencies,
+  readCurrentZoom, getWheelKind, noteActivity, noteInteractionStart,
+  noteZoomSample, recordAction, recordEvent, noteNoopClick, pushTrace, getEventSeq, getJsErrorCount,
+  getAddressHash, pushSwipe, getSwipeCount, getTierEventCount, samplePendingLatencies,
   sampleSwipeRuntime, finalizeOpenSwipe, setOpenSwipe, onMotionEnd,
-} = {}) {
+}) {
   let wheelBatch = null, slideBatch = null, lastDragEndAt = -1e9;
   const wheelBatchTimer = quietTimer(260, flushWheelBatch, { unref: true });
   const slideBatchTimer = quietTimer(360, flushSlideBatch);
@@ -118,7 +185,7 @@ export function createGestureCaptureController({
     }
     lastCamera = { op, firstFrameMs, dispatchMs, stepPx: px > 0 ? round1(px) : null };
   }
-  let boundNoopWin = null, boundNoopHandler = null;
+  let noopWin = null;
   const activePointers = new Map();
   let nextPair = 0, lastPair = null;
   function trackTouch(p, ev, ms) {
@@ -141,8 +208,8 @@ export function createGestureCaptureController({
     return {
       op: 'pointer-motion', kind: p.op, target: p.target,
       ...(p.inputKind ? { ptr: p.inputKind } : {}),
-      t: Math.max(0, Math.round(first - getEpisodeStartPerfMs())),
-      dt: p.windowMoves ? Math.max(0, Math.round(p.windowLast - first)) : 0,
+      t: wholeMs(first - getEpisodeStartPerfMs()),
+      dt: p.windowMoves ? wholeMs(p.windowLast - first) : 0,
       events: p.windowMoves,
       ...(timed ? { actualMs: p.camera.actualMs, ms: p.camera.ms } : {}),
     };
@@ -178,66 +245,54 @@ export function createGestureCaptureController({
   }
   const deadClickCleanups = new Set();
 
+  const onUiNoop = (ev) => noteNoopClick(ev?.detail);
+
   function unbindWindowNoop() {
-    if (boundNoopWin && boundNoopHandler && typeof boundNoopWin.removeEventListener === 'function') {
-      try { boundNoopWin.removeEventListener('orbiflow:ui-noop', boundNoopHandler); } catch {}
-    }
-    boundNoopWin = null;
-    boundNoopHandler = null;
+    try { noopWin?.removeEventListener('orbiflow:ui-noop', onUiNoop); } catch {}
+    noopWin = null;
   }
 
   function bindWindowNoop() {
-    if (typeof noteNoopClick !== 'function') return;
-    const win = typeof window !== 'undefined' ? window : null;
-    if (!win || typeof win.addEventListener !== 'function') return;
-    if (boundNoopWin === win) return;
+    const win = pageWindow();
+    if (!win || noopWin === win) return;
     unbindWindowNoop();
-    boundNoopWin = win;
-    boundNoopHandler = (ev) => {
-      const detail = ev && ev.detail && typeof ev.detail === 'object' ? ev.detail : {};
-      noteNoopClick(detail);
-    };
-    win.addEventListener('orbiflow:ui-noop', boundNoopHandler);
+    noopWin = win;
+    win.addEventListener('orbiflow:ui-noop', onUiNoop);
     cleanupFns.push(unbindWindowNoop);
   }
 
-  function readSyncStartCounters() {
-    if (typeof getSyncCursor === 'function') {
-      const c = getSyncCursor();
-      if (c && typeof c === 'object') return c;
-    }
-    return getSync();
-  }
-
+  // What the meters had counted when a contact or a batch began.
   function captureStartCounters(st0, fid0) {
-    const gCur = typeof getGhostCursor === 'function' ? getGhostCursor() : null;
-    const gSerial = gCur && Number.isFinite(gCur.serial) ? gCur.serial : readCurrentGhostSerial();
-    const gGen = gCur && Number.isFinite(gCur.generation) ? gCur.generation : (Number.isFinite(fid0?.ghostGeneration) ? fid0.ghostGeneration : (Number.isFinite(fid0?.ghost?.generation) ? fid0.ghost.generation : null));
+    const ghost = getGhostCursor(), generation = ghost ? ghost.generation ?? ghostGenOf(fid0) : null;
     return {
-      startFrames: st0 ? (Number(st0.frames) || 0) : 0,
-      startSkips: st0 ? (Number(st0.skips) || 0) : 0,
-      startSyncGen: st0 && Number.isFinite(st0.generation) ? st0.generation : null,
-      startPops: fid0 ? (Number(fid0.pops) || 0) : 0,
+      startFrames: Number(st0?.frames) || 0,
+      startSkips: Number(st0?.skips) || 0,
+      startSyncGen: Number.isFinite(st0?.generation) ? st0.generation : null,
+      startPops: Number(fid0?.pops) || 0,
       startTierEventsIdx: getTierEventCount(),
-      startGhostCursor: gSerial !== null ? (gGen !== null ? { serial: gSerial, generation: gGen } : gSerial) : null,
-      startGhostMax: Number(fid0?.ghost?.maxScore) || Number(fid0?.ghostMax) || 0,
+      startGhostCursor: ghost && (generation !== null ? { serial: ghost.serial, generation } : ghost.serial),
+      startGhostMax: ghostMaxOf(fid0),
       startGhostFrames: Number(fid0?.ghost?.ghostFrames) || 0,
-      startHandoverWorst: (st0 && typeof st0.handoverMs === 'object' && st0.handoverMs !== null) ? (Number(st0.handoverMs.worst) || 0) : 0,
+      startHandoverWorst: Number(handoverOf(st0)?.worst) || 0,
     };
   }
+
+  function readWheelKind() {
+    if (typeof getWheelKind !== 'function') return '';
+    try { return String(getWheelKind() || '').slice(0, 16); } catch { return ''; }
+  }
+
+  const wheelAwaitsDraw = () => Boolean(wheelBatch && !wheelBatch.backgrounded && (wheelBatch.firstFrameMs === null || wheelBatch.lastEventDrawMs === null));
 
   function flushWheelBatch(stOverride = null, leavingZoom = undefined) {
     wheelBatchTimer.cancel();
     if (!wheelBatch) return;
-    const hasDrawSerials = typeof getTotalDrawSerial === 'function' && getTotalDrawSerial() > 0;
-    if (!hasDrawSerials && !wheelBatch.backgrounded && (wheelBatch.firstEventDrawMs === null || wheelBatch.lastEventDrawMs === null)) {
-      samplePendingLatencies();
-    }
+    if (getTotalDrawSerial() === 0 && wheelAwaitsDraw()) samplePendingLatencies();
     const b = wheelBatch; wheelBatch = null;
     // A fast reversal can return to its start. Only ignore a wholly idle batch.
     if (!(b.maxDeltaPx > 0)) return;
 
-    const cur = stOverride || (typeof getSyncCursor === 'function' ? getSyncCursor() : null);
+    const cur = stOverride || getSyncCursor();
     let st = stOverride || (cur ? null : getSync());
     const fid = snapshotFidelity();
     let gw = null, ghostMax = 0, ghostFrames = 0;
@@ -245,68 +300,47 @@ export function createGestureCaptureController({
       try {
         gw = getGhostWindowMax(b.startGhostCursor, { peek: true });
         ghostMax = gw && gw.samples > 0 ? (Number(gw.maxScore) || 0) : 0;
-        ghostFrames = gw && gw.samples > 0 ? Math.max(0, Math.round(Number(gw.ghostFrames) || 0)) : 0;
+        ghostFrames = gw && gw.samples > 0 ? wholeCount(gw.ghostFrames) : 0;
       } catch { /* ignore */ }
     } else if (fid) {
-      const gScore = Number(fid.ghost?.score) || 0, gMaxNow = Number(fid.ghost?.maxScore) || Number(fid.ghostMax) || 0;
-      ghostMax = Math.max(gScore, gMaxNow > (b.startGhostMax || 0) ? gMaxNow : 0);
-      ghostFrames = Math.max(0, Math.round((Number(fid.ghost?.ghostFrames) || 0) - (b.startGhostFrames || 0)));
+      const gScore = Number(fid.ghost?.score) || 0, gMaxNow = ghostMaxOf(fid);
+      ghostMax = Math.max(gScore, gMaxNow > b.startGhostMax ? gMaxNow : 0);
+      ghostFrames = wholeMs((Number(fid.ghost?.ghostFrames) || 0) - b.startGhostFrames);
     }
     b.ghostMax = ghostMax; b.ghostFrames = ghostFrames;
-    const firstDrawMs = b.firstEventDrawMs !== null ? b.firstEventDrawMs : b.firstFrameMs;
-    if (firstDrawMs === null && !b.firstDrawMissingReason) {
-      b.firstDrawMissingReason = b.backgrounded ? 'backgrounded-before-draw' : 'no-draw-before-flush';
-    }
+    b.firstDrawMissingReason = whyNoDraw(b);
     // A newly selected picture can have a different zoom before the
     // logger receives its view-change notification.
     const endZoom = leavingZoom === undefined ? readCurrentZoom() : leavingZoom;
     if (endZoom !== null) { b.endZoom = endZoom; noteZoomSample(endZoom); }
-    if (!b.wheelKind && typeof getWheelKind === 'function') try { b.wheelKind = String(getWheelKind() || '').slice(0, 16); } catch {}
+    b.wheelKind ||= readWheelKind();
     const zoomed = Number.isFinite(b.startZoom) && Number.isFinite(b.endZoom) && Math.abs(b.endZoom - b.startZoom) > 1e-3;
     b.routed = zoomed || b.op === 'zoom' ? 'zoom' : 'pan';
     const epStartMs = getEpisodeStartMs(), epStartPerfMs = getEpisodeStartPerfMs();
     pushTrace(Object.assign(b.camera || {}, formatWheelStep(b, epStartMs)));
 
-    const framesNow = cur ? (Number(cur.frames) || 0) : (st ? (Number(st.frames) || 0) : (b.startFrames || 0));
-    const skipsNow = cur ? (Number(cur.skips) || 0) : (st ? (Number(st.skips) || 0) : (b.startSkips || 0));
-    const syncReset = cur && b.startSyncGen !== null && Number.isFinite(cur.generation) && cur.generation !== b.startSyncGen;
-    const frames = syncReset ? Math.max(0, framesNow) : Math.max(0, framesNow - (b.startFrames || 0));
-    const skips = syncReset ? Math.max(0, skipsNow) : Math.max(0, skipsNow - (b.startSkips || 0));
-    const pops = Math.max(0, (fid ? (Number(fid.pops) || 0) : (b.startPops || 0)) - (b.startPops || 0));
-    const tierChanges = Math.max(0, getTierEventCount() - (b.startTierEventsIdx || 0));
+    const counts = countsSince(b, cur, st, fid, getTierEventCount());
 
-    if ((ghostMax >= GHOST_COUNTED || skips > 0 || pops > 0) && getSwipeCount() < MAX_SWIPES_PER_EPISODE) {
-      if (!st && skips > 0) st = getSync();
-      let handedMaxMs = 0;
-      for (const ev of (Array.isArray(st?.events) ? st.events : [])) {
-        if (ev && relMsFromEventTime(ev.at, epStartMs, epStartPerfMs) >= (b.startRelMs || 0)) {
-          const hm = Number(ev.handedMs ?? ev.handoverMs ?? ev.lateMs ?? ev.ms ?? 0);
-          if (Number.isFinite(hm) && hm > handedMaxMs) handedMaxMs = hm;
-        }
-      }
-      if (frames > 0 && st && typeof st.handoverMs === 'object' && st.handoverMs !== null) {
-        const wMs = Number(st.handoverMs.worst ?? 0);
-        if (Number.isFinite(wMs) && wMs > (b.startHandoverWorst || 0) && wMs > handedMaxMs) handedMaxMs = wMs;
-      }
-      const dt = Math.max(0, Math.round(b.lastAt - b.t0));
-      const dist = Math.hypot(b.dx / Math.max(1, b.rectW || 1), b.dy / Math.max(1, b.rectH || 1));
+    if ((ghostMax >= GHOST_COUNTED || counts.skips > 0 || counts.pops > 0) && getSwipeCount() < MAX_SWIPES_PER_EPISODE) {
+      if (!st && counts.skips > 0) st = getSync();
+      const dt = wholeMs(b.lastAt - b.t0);
+      const dist = Math.hypot(b.dx / b.rectW, b.dy / b.rectH);
       // Mean travel speed is a lower bound on peak speed even for a closed path.
-      const vPeakPx = Math.max(Number(gw?.scrollVelPx) || 0, dt > 0 ? b.travel / (dt / 1000) : (b.maxDeltaPx || 0) * 60);
+      const vPeakPx = Math.max(Number(gw?.scrollVelPx) || 0, dt > 0 ? b.travel / (dt / 1000) : b.maxDeltaPx * 60);
       pushSwipe(formatSwipeEntry({
-        op: b.op, target: b.target, t: Math.max(0, Math.round(b.t0 - epStartMs)), dt,
+        op: b.op, target: b.target, t: wholeMs(b.t0 - epStartMs), dt,
         x0: round3(b.x), y0: round3(b.y), x1: round3(b.x), y1: round3(b.y), dist: round3(dist), pathLen: round3(b.pathLen),
         straightness: round3(clamp01(dist / b.pathLen)), angleDeg: Math.round(((Math.atan2(b.dy, b.dx) * 180 / Math.PI) + 360) % 360),
         dir: swipeDirFromDelta(b.absX, b.absY), flick: false, ptr: 'wheel', fingers: b.op === 'zoom' ? 2 : 1,
         vMean: dt > 0 ? round3(b.pathLen / (dt / 1000)) : 0, vRelease: 0,
-        vPeakPx: round1(vPeakPx), stepMaxPx: round1(Math.max(Number(gw?.stepPx) || 0, b.maxDeltaPx || 0)), ghostMax, ghostFrames,
+        vPeakPx: round1(vPeakPx), stepMaxPx: round1(Math.max(Number(gw?.stepPx) || 0, b.maxDeltaPx)), ghostMax, ghostFrames,
       }, {
-        frames, skips, pops, tierChanges, coastMs: 0,
-        firstFrameMs: firstDrawMs,
-        inputToDrawMs: firstDrawMs,
+        ...counts, coastMs: 0,
+        firstFrameMs: b.firstFrameMs,
         inputToHandoffMs: b.inputToHandoffMs,
         inputToShownMs: b.inputToShownMs,
-        firstDrawMissingReason: firstDrawMs === null ? b.firstDrawMissingReason : null,
-        handedMaxMs, surrogate: false,
+        firstDrawMissingReason: b.firstDrawMissingReason,
+        handedMaxMs: latestHandover(st, b, counts.frames, epStartMs, epStartPerfMs), surrogate: false,
       }));
     }
   }
@@ -319,29 +353,37 @@ export function createGestureCaptureController({
   }
 
   let scrubBatch = null, scrubTimer = null;
+  function dropScrub() {
+    if (scrubTimer !== null) clearTimeout(scrubTimer);
+    scrubTimer = scrubBatch = null;
+  }
   function cancelPendingTimers() {
     wheelBatchTimer.cancel();
     slideBatchTimer.cancel();
-    if (scrubTimer !== null) { clearTimeout(scrubTimer); scrubTimer = null; }
-    scrubBatch = null;
+    dropScrub();
     for (const fn of [...deadClickCleanups]) fn();
   }
 
   function attachGestureCapture({ patternEl = null, patternEls = null, getPatternRect = null, surfaceEl = null, surfaceEls = null, getSurfaceRect = null, cardsEl = null, isPainting = null } = {}) {
     bindWindowNoop();
-    const lastSliderVal = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
-    const seenEvents = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+    const lastSliderVal = new WeakMap();
+    const sliderWas = (el, val) => {
+      if (lastSliderVal.has(el)) return lastSliderVal.get(el);
+      const start = Number(el.defaultValue);
+      return Number.isFinite(start) ? start : val;
+    };
+    const seenEvents = new WeakSet();
     const boundTargets = new Map();
     const dedup = (fn) => (ev) => {
-      if (seenEvents && ev && typeof ev === 'object') {
+      if (ev && typeof ev === 'object') {
         if (seenEvents.has(ev)) return;
         seenEvents.add(ev);
       }
       fn(ev);
     };
 
-    const bindPointerTarget = (el, targetKind, isPrimary = false) => {
-      if (!el || typeof el.addEventListener !== 'function') return;
+    const bindPointerTarget = (el, targetKind, isPrimary) => {
+      if (typeof el.addEventListener !== 'function') return;
       let cachedRect = null;
       // Share the primary renderer's bounds (including its scroll and resize
       // invalidations) instead of measuring the same canvas again; sibling canvases (#p2, #zipc, #unfc) measure themselves.
@@ -351,7 +393,8 @@ export function createGestureCaptureController({
       const invalidateRect = () => { cachedRect = null; };
       let resizeObserver = null;
       if (typeof ResizeObserver === 'function') { try { resizeObserver = new ResizeObserver(invalidateRect); resizeObserver.observe(el); } catch { resizeObserver = null; } }
-      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', invalidateRect, { passive: true });
+      const win = pageWindow();
+      win?.addEventListener('resize', invalidateRect, { passive: true });
 
       const onDown = (ev) => {
         if (!ev || activePointers.has(ev.pointerId)) return;
@@ -360,9 +403,9 @@ export function createGestureCaptureController({
         if (activePointers.size === 0) finalizeOpenSwipe(now());
         const rect = getRect(), w = Math.max(1, rect.width || el.clientWidth || 1), h = Math.max(1, rect.height || el.clientHeight || 1);
         const x0 = clamp01((ev.clientX - rect.left) / w), y0 = clamp01((ev.clientY - rect.top) / h);
-        const op = targetKind === 'surface' ? 'surface-drag' : ((typeof isPainting === 'function' && isPainting()) ? 'paint' : 'drag');
-        const t0 = now(), pt = perfNow(), st0 = readSyncStartCounters(), fid0 = snapshotFidelity(), fl0 = readFluidMotion();
-        const inputSeq = typeof nextInputSeq === 'function' ? nextInputSeq() : 0;
+        const op = targetKind === 'surface' ? 'surface-drag' : (isPainting?.() ? 'paint' : 'drag');
+        const t0 = now(), pt = perfNow(), st0 = getSyncCursor() || getSync(), fid0 = snapshotFidelity(), fl0 = readFluidMotion();
+        const inputSeq = nextInputSeq();
         noteActivity(t0);
         const fingersNow = activePointers.size + 1;
         for (const existing of activePointers.values()) if (fingersNow > existing.maxFingers) existing.maxFingers = fingersNow;
@@ -370,10 +413,7 @@ export function createGestureCaptureController({
           op, target: targetKind, t0, startPerfT: pt, lastT: pt, tailT: pt,
           x0, y0, x1: x0, y1: y0, tailX: x0, tailY: y0,
           pathLen: 0, vPeakPx: 0, stepMaxPx: 0, maxFingers: fingersNow, moved: 0,
-          inputSeq,
-          ...captureStartCounters(st0, fid0),
-          firstFrameMs: null, inputToDrawMs: null, inputToHandoffMs: null, inputToShownMs: null,
-          firstDrawMissingReason: null, cancelled: false, backgrounded: false,
+          inputSeq, ...captureStartCounters(st0, fid0), ...noWait(),
           ghostMax: 0, ghostFrames: 0,
           surrogate: !!fl0?.swipeSurrogateActive, startSurrogateFrames: Number(fl0?.swipeSurrogateFrames) || 0,
           rect, ptr: ev.pointerType || 'mouse', ownerEl: el,
@@ -401,7 +441,7 @@ export function createGestureCaptureController({
           }
         }
         if (fingersNow > 2) for (const p of activePointers.values()) p.touchPath = null;
-        recordAction(op); noteInteractionStart(op, targetKind, pt, inputSeq, st0 ? (Number(st0.frames) || 0) : 0);
+        recordAction(op); noteInteractionStart(op, targetKind, pt, inputSeq, Number(st0?.frames) || 0);
       };
       const onMove = (ev) => {
         const p = activePointers.get(ev.pointerId);
@@ -447,17 +487,16 @@ export function createGestureCaptureController({
         const p = activePointers.get(ev.pointerId);
         if (!p) return;
         activePointers.delete(ev.pointerId);
-        const cancelled = ev?.type === 'pointercancel';
-        const tNow = now(), ptNow = perfNow(), epStartMs = getEpisodeStartMs();
+        const cancelled = ev.type === 'pointercancel';
+        const tNow = now(), ptNow = perfNow(), t = wholeMs(p.t0 - getEpisodeStartMs());
         noteActivity(tNow);
         if (cancelled) {
           p.cancelled = true;
-          if (p.firstFrameMs === null && !p.firstDrawMissingReason) p.firstDrawMissingReason = 'pointer-cancelled';
-          if (typeof noteInteractionCancelled === 'function') noteInteractionCancelled(p.target, p.inputSeq, 'pointer-cancelled');
+          noteInteractionCancelled(p.inputSeq);
         } else {
           sampleSwipeRuntime(p, ptNow);
         }
-        const dt = Math.max(0, Math.round(tNow - p.t0)), tailDt = Math.max(16, p.lastT - p.tailT);
+        const dt = wholeMs(tNow - p.t0), tailDt = Math.max(16, p.lastT - p.tailT);
         const tailDist = Math.hypot(p.x1 - p.tailX, p.y1 - p.tailY);
         const flick = !cancelled && tailDist > 0.025 && (tailDist / (tailDt / 1000)) > 0.35;
         const dx = p.x1 - p.x0, dy = p.y1 - p.y0, dist = Math.hypot(dx, dy), pathLen = Math.max(dist, p.pathLen);
@@ -477,7 +516,7 @@ export function createGestureCaptureController({
           return;
         }
         const traceStep = {
-          op: p.op, t: Math.max(0, Math.round(p.t0 - epStartMs)), dt,
+          op: p.op, t, dt,
           x0: round3(p.x0), y0: round3(p.y0), x1: round3(p.x1), y1: round3(p.y1), flick,
           ...(p.inputKind ? { ptr: p.inputKind } : {}),
           ...(cancelled ? { cancelled: true } : {}),
@@ -500,25 +539,13 @@ export function createGestureCaptureController({
         pushTrace(Object.assign(p.camera || {}, traceStep));
         if (swiped) {
           setOpenSwipe({
-            op: p.op, target: p.target, t: Math.max(0, Math.round(p.t0 - epStartMs)), dt, upT: tNow,
-            startRelMs: Math.max(0, Math.round(p.t0 - epStartMs)),
-            startPerfT: p.startPerfT, inputSeq: p.inputSeq,
+            ...p, t, startRelMs: t, dt, upT: tNow,
             x0: round3(p.x0), y0: round3(p.y0), x1: round3(p.x1), y1: round3(p.y1),
             dist: round3(dist), pathLen: round3(pathLen), straightness: round3(pathLen > 1e-4 ? Math.min(1, dist / pathLen) : 1),
             angleDeg: Math.round(((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360), dir: swipeDirFromDelta(dx, dy),
-            flick, ptr: p.ptr, fingers: p.maxFingers || 1,
+            flick, fingers: p.maxFingers,
             vMean: dt > 0 ? round3(dist / (dt / 1000)) : 0, vRelease: round3(tailDist / (tailDt / 1000)),
             vPeakPx: round1(p.vPeakPx), stepMaxPx: round1(p.stepMaxPx),
-            startFrames: p.startFrames, startSkips: p.startSkips, startSyncGen: p.startSyncGen,
-            startPops: p.startPops, startTierEventsIdx: p.startTierEventsIdx,
-            startGhostCursor: p.startGhostCursor,
-            startGhostMax: p.startGhostMax, startGhostFrames: p.startGhostFrames,
-            startHandoverWorst: p.startHandoverWorst,
-            firstFrameMs: p.firstFrameMs, inputToDrawMs: p.inputToDrawMs ?? p.firstFrameMs,
-            inputToHandoffMs: p.inputToHandoffMs, inputToShownMs: p.inputToShownMs,
-            firstDrawMissingReason: p.firstDrawMissingReason, cancelled, backgrounded: p.backgrounded,
-            ghostMax: p.ghostMax, ghostFrames: p.ghostFrames,
-            handedMaxMs: 0, surrogate: p.surrogate, startSurrogateFrames: p.startSurrogateFrames || 0,
           });
         }
         onMotionEnd();
@@ -537,28 +564,27 @@ export function createGestureCaptureController({
           || tNow < wheelBatch.lastAt || tNow - wheelBatch.lastAt > 250 || tNow - wheelBatch.t0 > 600000
           || wheelBatch.events >= 100000 || wheelBatch.absX + Math.abs(evDx) > 100000
           || wheelBatch.absY + Math.abs(evDy) > 100000)) flushWheelBatch();
-        const seq = typeof nextInputSeq === 'function' ? nextInputSeq() : 0;
+        const seq = nextInputSeq();
         let startedBatch = false;
         if (!wheelBatch) {
           startedBatch = true;
           const rect = getRect(), w = Math.max(1, rect.width || 1), h = Math.max(1, rect.height || 1);
-          const st0 = readSyncStartCounters(), fid0 = snapshotFidelity(), z0 = readCurrentZoom();
+          const st0 = getSyncCursor() || getSync(), fid0 = snapshotFidelity(), z0 = readCurrentZoom();
           if (z0 !== null) noteZoomSample(z0);
           wheelBatch = {
             op, target: targetKind, t0: tNow, lastAt: tNow,
-            startPerfT: pt, lastEventPerfT: pt, firstInputSeq: seq, lastInputSeq: seq,
-            firstFrameMs: null, firstEventDrawMs: null, lastEventDrawMs: null, firstDrawLastEventMs: null,
-            inputToHandoffMs: null, inputToShownMs: null, firstDrawMissingReason: null, backgrounded: false,
-            lastEventStartFrames: st0 ? (Number(st0.frames) || 0) : 0,
-            events: 0, maxGapMs: 0, startRelMs: Math.max(0, Math.round(tNow - getEpisodeStartMs())),
+            startPerfT: pt, lastEventPerfT: pt, inputSeq: seq, lastInputSeq: seq,
+            ...noWait(), lastEventDrawMs: null, firstDrawLastEventMs: null,
+            lastEventStartFrames: Number(st0?.frames) || 0,
+            events: 0, maxGapMs: 0, startRelMs: wholeMs(tNow - getEpisodeStartMs()),
             dx: 0, dy: 0, maxDeltaPx: 0, deltaMode: evMode, wheelPath: [],
             absX: 0, absY: 0, pathLen: 0, travel: 0,
-            wheelKind: typeof getWheelKind === 'function' ? (() => { try { return String(getWheelKind() || '').slice(0, 16); } catch { return ''; } })() : '',
+            wheelKind: readWheelKind(),
             startZoom: z0, endZoom: z0, rectW: w, rectH: h,
             x: clamp01((ev.clientX - rect.left) / w), y: clamp01((ev.clientY - rect.top) / h),
             ...captureStartCounters(st0, fid0),
           };
-          noteInteractionStart(op, targetKind, pt, seq, st0 ? (Number(st0.frames) || 0) : 0);
+          noteInteractionStart(op, targetKind, pt, seq, wheelBatch.startFrames);
         }
         const stamp = eventStamp(ev.timeStamp, pt);
         if (wheelBatch.events > 0) {
@@ -577,10 +603,8 @@ export function createGestureCaptureController({
           wheelBatch.lastEventPerfT = pt;
           wheelBatch.lastInputSeq = seq;
           wheelBatch.lastEventDrawMs = null;
-          if (typeof getSyncCursor === 'function') {
-            const cNow = getSyncCursor();
-            if (cNow) wheelBatch.lastEventStartFrames = Number(cNow.frames) || 0;
-          }
+          const cNow = getSyncCursor();
+          if (cNow) wheelBatch.lastEventStartFrames = Number(cNow.frames) || 0;
         }
         wheelBatch.lastStamp = stamp;
         addWheelSample(wheelBatch, tNow, evDx, evDy);
@@ -592,47 +616,32 @@ export function createGestureCaptureController({
         if (targetKind === 'pattern' && dMag > 0 && !wheelBatch.camera) wheelBatch.camera = startCamera(op, stamp, {}, pt);
         if (dMag > wheelBatch.maxDeltaPx) wheelBatch.maxDeltaPx = dMag;
         wheelBatch.lastAt = tNow;
-        if (!startedBatch && !(typeof getTotalDrawSerial === 'function' && getTotalDrawSerial() > 0) && wheelBatch.firstEventDrawMs === null) {
-          samplePendingLatencies(pt);
-        }
+        if (!startedBatch && wheelBatch.firstFrameMs === null) samplePendingLatencies(pt);
         wheelBatchTimer.reset();
         recordAction(op);
         if (startedBatch) onMotionEnd();
         else onMotionEnd({ hotWheel: true });
       };
 
-      const onDownOnce = dedup(onDown);
-      const onMoveOnce = dedup(onMove);
-      const onUpOnce = dedup(onUp);
-      const onWheelOnce = dedup(onWheel);
-      boundTargets.set(el, { onDown: onDownOnce, onMove: onMoveOnce, onUp: onUpOnce, onWheel: onWheelOnce });
-
-      el.addEventListener('pointerdown', onDownOnce, { passive: true });
-      el.addEventListener('pointermove', onMoveOnce, { passive: true });
-      el.addEventListener('pointerup', onUpOnce, { passive: true });
-      el.addEventListener('pointercancel', onUpOnce, { passive: true });
-      el.addEventListener('wheel', onWheelOnce, { passive: true });
+      const once = { onDown: dedup(onDown), onMove: dedup(onMove), onUp: dedup(onUp), onWheel: dedup(onWheel) };
+      boundTargets.set(el, once);
+      const stopListening = listenTo(el, once, { passive: true });
       cleanupFns.push(() => {
         boundTargets.delete(el);
         for (const [pid, ptr] of activePointers.entries()) if (ptr.target === targetKind) activePointers.delete(pid);
-        if (resizeObserver) { try { resizeObserver.disconnect(); } catch {} resizeObserver = null; }
-        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('resize', invalidateRect);
-        el.removeEventListener('pointerdown', onDownOnce); el.removeEventListener('pointermove', onMoveOnce);
-        el.removeEventListener('pointerup', onUpOnce); el.removeEventListener('pointercancel', onUpOnce); el.removeEventListener('wheel', onWheelOnce);
+        if (resizeObserver) try { resizeObserver.disconnect(); } catch {}
+        win?.removeEventListener('resize', invalidateRect);
+        stopListening();
       });
     };
 
-    const patList = [];
-    if (patternEl) patList.push(patternEl);
-    if (Array.isArray(patternEls)) for (const e of patternEls) if (e && !patList.includes(e)) patList.push(e);
-    const surfList = [];
-    if (surfaceEl) surfList.push(surfaceEl);
-    if (Array.isArray(surfaceEls)) for (const e of surfaceEls) if (e && !surfList.includes(e)) surfList.push(e);
-    for (const el of patList) bindPointerTarget(el, 'pattern', el === patternEl);
-    for (const el of surfList) bindPointerTarget(el, 'surface', el === surfaceEl);
+    const listOf = (first, more) => [...new Set([first, ...(Array.isArray(more) ? more : [])])].filter(Boolean);
+    for (const el of listOf(patternEl, patternEls)) bindPointerTarget(el, 'pattern', el === patternEl);
+    for (const el of listOf(surfaceEl, surfaceEls)) bindPointerTarget(el, 'surface', el === surfaceEl);
 
     // Capture on window before ancestor capture stopPropagation() hooks (e.g. stage2 for #p2 Commas, #zipview for #zipc).
-    if (boundTargets.size > 0 && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    const win = boundTargets.size > 0 ? pageWindow() : null;
+    if (win) {
       const findBoundForTarget = (target) => {
         if (!target) return null;
         const direct = boundTargets.get(target);
@@ -642,57 +651,38 @@ export function createGestureCaptureController({
         }
         return null;
       };
-      const onWinDown = (ev) => { const h = findBoundForTarget(ev?.target); if (h) h.onDown(ev); };
-      const onWinMove = (ev) => {
-        const p = ev ? activePointers.get(ev.pointerId) : null;
-        const h = (p?.ownerEl && boundTargets.get(p.ownerEl)) || findBoundForTarget(ev?.target);
-        if (h) h.onMove(ev);
-      };
-      const onWinUp = (ev) => {
-        const p = ev ? activePointers.get(ev.pointerId) : null;
-        const h = (p?.ownerEl && boundTargets.get(p.ownerEl)) || findBoundForTarget(ev?.target);
-        if (h) h.onUp(ev);
-      };
-      const onWinWheel = (ev) => { const h = findBoundForTarget(ev?.target); if (h) h.onWheel(ev); };
-      window.addEventListener('pointerdown', onWinDown, { capture: true, passive: true });
-      window.addEventListener('pointermove', onWinMove, { capture: true, passive: true });
-      window.addEventListener('pointerup', onWinUp, { capture: true, passive: true });
-      window.addEventListener('pointercancel', onWinUp, { capture: true, passive: true });
-      window.addEventListener('wheel', onWinWheel, { capture: true, passive: true });
-      cleanupFns.push(() => {
-        window.removeEventListener('pointerdown', onWinDown, true);
-        window.removeEventListener('pointermove', onWinMove, true);
-        window.removeEventListener('pointerup', onWinUp, true);
-        window.removeEventListener('pointercancel', onWinUp, true);
-        window.removeEventListener('wheel', onWinWheel, true);
-        boundTargets.clear();
-      });
+      // A contact stays with the pane that it began on, wherever it moves and lifts.
+      const findBoundForContact = (ev) => boundTargets.get(activePointers.get(ev?.pointerId)?.ownerEl) || findBoundForTarget(ev?.target);
+      const stopListening = listenTo(win, {
+        onDown: (ev) => findBoundForTarget(ev?.target)?.onDown(ev),
+        onMove: (ev) => findBoundForContact(ev)?.onMove(ev),
+        onUp: (ev) => findBoundForContact(ev)?.onUp(ev),
+        onWheel: (ev) => findBoundForTarget(ev?.target)?.onWheel(ev),
+      }, { capture: true, passive: true });
+      cleanupFns.push(() => { stopListening(); boundTargets.clear(); });
     }
 
     if (cardsEl && typeof cardsEl.addEventListener === 'function') {
       const onInput = (ev) => {
-        const input = ev?.target;
-        if (!input || input.tagName !== 'INPUT' || input.type !== 'range') return;
+        const input = rangeOf(ev);
+        if (!input) return;
         flushWheelBatch();
         const tNow = now(), idStr = String(input.id || ''), card = input.closest?.('.card');
         const cutId = card?.dataset?.cut ? String(card.dataset.cut) : idStr.replace(/^(?:len|tw)/, '');
         const param = idStr.startsWith('tw') ? 'tw' : 'len', val = Number(input.value);
         if (!Number.isFinite(val)) return;
         if (slideBatch && (slideBatch.cutId !== cutId || slideBatch.param !== param || tNow - slideBatch.lastAt > 350)) flushSlideBatch();
-        if (!slideBatch) {
-          const defVal = Number(input.defaultValue);
-          const from = lastSliderVal?.has(input) ? lastSliderVal.get(input) : (Number.isFinite(defVal) ? defVal : val);
-          slideBatch = { op: 'slide', t0: tNow, lastAt: tNow, cutId, param, from, to: val };
-        } else { slideBatch.to = val; slideBatch.lastAt = tNow; }
-        lastSliderVal?.set(input, val);
+        if (!slideBatch) slideBatch = { t0: tNow, lastAt: tNow, cutId, param, from: sliderWas(input, val), to: val };
+        else { slideBatch.to = val; slideBatch.lastAt = tNow; }
+        lastSliderVal.set(input, val);
         slideBatchTimer.reset();
         recordAction('slide'); onMotionEnd();
       };
       const onChange = (ev) => {
-        const input = ev?.target;
-        if (!input || input.tagName !== 'INPUT' || input.type !== 'range') return;
+        const input = rangeOf(ev);
+        if (!input) return;
         const val = Number(input.value);
-        if (lastSliderVal && Number.isFinite(val)) lastSliderVal.set(input, val);
+        if (Number.isFinite(val)) lastSliderVal.set(input, val);
         flushSlideBatch(); onMotionEnd();
       };
       cardsEl.addEventListener('input', onInput, { passive: true });
@@ -700,12 +690,12 @@ export function createGestureCaptureController({
       cleanupFns.push(() => { cardsEl.removeEventListener('input', onInput); cardsEl.removeEventListener('change', onChange); });
     }
 
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && typeof MutationObserver === 'function' && typeof recordEvent === 'function') {
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && typeof MutationObserver === 'function') {
       let lastLiveClick = { btn: null, at: -1e9 };
       const isCatalogOpenNow = () => {
         try {
-          const dlg = typeof document.getElementById === 'function' ? document.getElementById('famous') : null;
-          return !!(dlg && (dlg.open || (typeof dlg.hasAttribute === 'function' && dlg.hasAttribute('open'))));
+          const dlg = document.getElementById('famous');
+          return !!(dlg && (dlg.open || dlg.hasAttribute('open')));
         } catch { return false; }
       };
       const classifyEvalControl = (btn, rawLabel) => {
@@ -723,7 +713,7 @@ export function createGestureCaptureController({
         if (!btn || ev.defaultPrevented || btn.disabled || btn.getAttribute?.('aria-disabled') === 'true' || btn.isConnected === false) return;
         if (now() - lastDragEndAt < 120) return;
         const clickT = now();
-        const seq0 = getEventSeq ? getEventSeq() : 0, hash0 = getAddressHash ? getAddressHash() : '', err0 = getJsErrorCount ? getJsErrorCount() : 0;
+        const seq0 = getEventSeq(), hash0 = getAddressHash(), err0 = getJsErrorCount();
         const rawLabel = (btn.id ? String(btn.id) : (btn.getAttribute?.('data-action') || btn.getAttribute?.('aria-label') || '') || String(btn.textContent || '')).trim().slice(0, 32);
         let mutCount = 0, obs = null;
         const rootNode = document.body || document.documentElement;
@@ -738,8 +728,8 @@ export function createGestureCaptureController({
         };
         postClickTimer = setTimeout(() => {
           postClickTimer = null;
-          const seqChanged = (getEventSeq ? getEventSeq() : seq0) !== seq0;
-          const hashChanged = (getAddressHash ? getAddressHash() : hash0) !== hash0;
+          const seqChanged = getEventSeq() !== seq0;
+          const hashChanged = getAddressHash() !== hash0;
           const acted = mutCount > 0 || seqChanged || hashChanged;
           if (acted) {
             lastLiveClick = { btn, at: now() };
@@ -749,23 +739,19 @@ export function createGestureCaptureController({
             }
           }
         }, 0);
-        if (postClickTimer && typeof postClickTimer.unref === 'function') postClickTimer.unref();
+        postClickTimer?.unref?.();
         timerId = setTimeout(() => {
           timerId = null;
-          if (postClickTimer !== null) { clearTimeout(postClickTimer); postClickTimer = null; }
-          if (obs) { try { obs.disconnect(); } catch {} obs = null; }
-          deadClickCleanups.delete(cancelDeadClick);
+          cancelDeadClick();
           if (ev.defaultPrevented) return;
-          const seqNow = getEventSeq ? getEventSeq() : seq0;
-          const hashNow = getAddressHash ? getAddressHash() : hash0;
-          const errNow = getJsErrorCount ? getJsErrorCount() : err0;
-          const acted = mutCount > 0 || seqNow !== seq0 || hashNow !== hash0 || errNow !== err0;
+          const hashNow = getAddressHash();
+          const acted = mutCount > 0 || getEventSeq() !== seq0 || hashNow !== hash0 || getJsErrorCount() !== err0;
           if (acted) { lastLiveClick = { btn, at: now() }; return; }
           if (btn === lastLiveClick.btn && (now() - lastLiveClick.at) < 500) return;
           if (btn.id === 'famous-key' && (isCatalogOpenNow() || (now() - clickT) < 500 && lastLiveClick.btn === btn)) return;
           recordEvent('dead-click', { id: String(btn.id || '').slice(0, 32), label: rawLabel });
         }, 280);
-        if (timerId && typeof timerId.unref === 'function') timerId.unref();
+        timerId?.unref?.();
         deadClickCleanups.add(cancelDeadClick);
       };
       document.addEventListener('click', onClickCapture, { capture: true, passive: true });
@@ -773,92 +759,47 @@ export function createGestureCaptureController({
 
       // Capture Unfold / Zip timeline scrub range inputs cleanly
       const flushScrub = () => {
-        if (scrubTimer !== null) { clearTimeout(scrubTimer); scrubTimer = null; }
-        if (!scrubBatch) return;
-        const b = scrubBatch; scrubBatch = null;
-        if (Math.abs(b.to - b.from) > 1e-4) recordEvent(b.op, { from: b.from, to: b.to, dt: Math.max(0, Math.round(b.lastAt - b.t0)) });
+        const b = scrubBatch;
+        dropScrub();
+        if (b && Math.abs(b.to - b.from) > 1e-4) recordEvent(b.op, { from: b.from, to: b.to, dt: wholeMs(b.lastAt - b.t0) });
       };
       const onDocInput = (ev) => {
-        const el = ev?.target;
-        if (!el || el.tagName !== 'INPUT' || el.type !== 'range') return;
-        const id = el.id;
+        const el = rangeOf(ev), id = el?.id;
         if (id !== 'unf-range' && id !== 'zip-range') return;
         const op = id === 'unf-range' ? 'unfold-scrub' : 'zip-scrub';
         const val = Number(el.value);
         if (!Number.isFinite(val)) return;
         const tNow = now();
         if (scrubBatch && (scrubBatch.op !== op || tNow - scrubBatch.lastAt > 360)) flushScrub();
-        if (!scrubBatch) {
-          const prev = lastSliderVal?.has(el) ? lastSliderVal.get(el) : (Number.isFinite(Number(el.defaultValue)) ? Number(el.defaultValue) : val);
-          scrubBatch = { op, t0: tNow, lastAt: tNow, from: prev, to: val };
-        } else { scrubBatch.to = val; scrubBatch.lastAt = tNow; }
-        lastSliderVal?.set(el, val);
+        if (!scrubBatch) scrubBatch = { op, t0: tNow, lastAt: tNow, from: sliderWas(el, val), to: val };
+        else { scrubBatch.to = val; scrubBatch.lastAt = tNow; }
+        lastSliderVal.set(el, val);
         if (scrubTimer !== null) clearTimeout(scrubTimer);
         scrubTimer = setTimeout(flushScrub, 360);
-        if (scrubTimer && typeof scrubTimer.unref === 'function') scrubTimer.unref();
+        scrubTimer?.unref?.();
       };
       document.addEventListener('input', onDocInput, { passive: true });
-      cleanupFns.push(() => { document.removeEventListener('input', onDocInput); if (scrubTimer !== null) { clearTimeout(scrubTimer); scrubTimer = null; } scrubBatch = null; });
+      cleanupFns.push(() => { document.removeEventListener('input', onDocInput); dropScrub(); });
     }
 
     return () => { while (cleanupFns.length) try { cleanupFns.pop()(); } catch {} };
   }
 
-  function onPaneStage(pane, consumedInputSeq, ptNow, stage = 'draw', frameDrawnPerfT = NaN) {
-    const hasConsumedSeq = consumedInputSeq !== null && consumedInputSeq !== undefined && Number.isFinite(consumedInputSeq);
-    const seqNum = hasConsumedSeq ? consumedInputSeq : -1;
-    const hasDrawOrigin = Number.isFinite(frameDrawnPerfT);
-    for (const p of activePointers.values()) {
-      if (p.cancelled || p.backgrounded) continue;
-      if (pane && p.target && p.target !== pane) continue;
-      if (hasConsumedSeq && p.inputSeq > 0 && seqNum < p.inputSeq) continue;
-      const ms = Math.max(0, ptNow - p.startPerfT);
-      const originOk = !hasDrawOrigin || frameDrawnPerfT >= p.startPerfT;
-      if (stage === 'draw') {
-        if (p.firstFrameMs === null) { p.firstFrameMs = ms; p.inputToDrawMs = ms; p.firstDrawMissingReason = null; }
-      } else if (stage === 'handoff') {
-        if (ms < (p.inputToHandoffMs ?? Infinity) && p.firstFrameMs !== null && originOk && ms >= p.firstFrameMs) p.inputToHandoffMs = ms;
-      } else if (stage === 'shown') {
-        if (ms < (p.inputToShownMs ?? Infinity) && p.firstFrameMs !== null && originOk && ms >= p.firstFrameMs) p.inputToShownMs = ms;
-      }
-    }
-    if (wheelBatch && !wheelBatch.backgrounded && (!pane || !wheelBatch.target || wheelBatch.target === pane)) {
-      const b = wheelBatch;
-      const firstCovered = !(hasConsumedSeq && b.firstInputSeq > 0) || seqNum >= b.firstInputSeq;
-      const lastCovered = !(hasConsumedSeq && b.lastInputSeq > 0) || seqNum >= b.lastInputSeq;
-      const originOk = !hasDrawOrigin || frameDrawnPerfT >= b.startPerfT;
-      if (stage === 'draw') {
-        if (b.firstEventDrawMs === null && firstCovered) {
-          const firstMs = Math.max(0, ptNow - b.startPerfT);
-          b.firstFrameMs = firstMs;
-          b.firstEventDrawMs = firstMs;
-          b.firstDrawMissingReason = null;
-          if (b.events > 1 && lastCovered) b.firstDrawLastEventMs = Math.max(0, ptNow - b.lastEventPerfT);
-        }
-        if (b.lastEventDrawMs === null && lastCovered) {
-          b.lastEventDrawMs = Math.max(0, ptNow - b.lastEventPerfT);
-        }
-      } else if (stage === 'handoff') {
-        const ms = Math.max(0, ptNow - b.startPerfT);
-        if (ms < (b.inputToHandoffMs ?? Infinity) && firstCovered && b.firstEventDrawMs !== null && originOk && ms >= b.firstEventDrawMs) b.inputToHandoffMs = ms;
-      } else if (stage === 'shown') {
-        const ms = Math.max(0, ptNow - b.startPerfT);
-        if (ms < (b.inputToShownMs ?? Infinity) && firstCovered && b.firstEventDrawMs !== null && originOk && ms >= b.firstEventDrawMs) b.inputToShownMs = ms;
-      }
-    }
+  function onPaneStage(stage, pane, consumed, ptNow, drawnPerfT) {
+    for (const p of activePointers.values()) noteStage(p, stage, pane, consumed, ptNow, drawnPerfT);
+    const b = wheelBatch;
+    if (!b || b.backgrounded || (pane && b.target !== pane)) return;
+    const first = b.firstFrameMs === null;
+    noteStage(b, stage, pane, consumed, ptNow, drawnPerfT);
+    if (stage !== 'draw' || !covers(consumed, b.lastInputSeq)) return;
+    const lastMs = Math.max(0, ptNow - b.lastEventPerfT);
+    if (first && b.events > 1) b.firstDrawLastEventMs = lastMs;
+    if (b.lastEventDrawMs === null) b.lastEventDrawMs = lastMs;
   }
 
   function onPageHidden() {
-    for (const p of activePointers.values()) {
-      if (p.firstFrameMs === null && !p.cancelled) {
-        p.backgrounded = true;
-        p.firstDrawMissingReason = 'backgrounded-before-draw';
-      }
-    }
-    if (wheelBatch && wheelBatch.firstEventDrawMs === null) {
-      wheelBatch.backgrounded = true;
-      wheelBatch.firstDrawMissingReason = 'backgrounded-before-draw';
-    }
+    for (const p of activePointers.values()) noteHidden(p);
+    if (wheelBatch) noteHidden(wheelBatch);
   }
 
   return {
@@ -869,39 +810,24 @@ export function createGestureCaptureController({
     cancelPlayStart() { if (pendingCamera?.op === 'play') pendingCamera = null; },
     cameraResponse: () => cameraResponse,
     cameraStart: () => lastCamera && { ...lastCamera },
-    hasPendingWheelLatency: () => Boolean(wheelBatch && !wheelBatch.backgrounded && (wheelBatch.firstEventDrawMs === null || wheelBatch.lastEventDrawMs === null)),
+    hasPendingWheelLatency: wheelAwaitsDraw,
     hasPendingPointerLatency: () => {
-      for (const p of activePointers.values()) if (!p.cancelled && !p.backgrounded && p.firstFrameMs === null) return true;
+      for (const p of activePointers.values()) if (awaitsDraw(p)) return true;
       return false;
     },
     hasPendingSlide: () => Boolean(slideBatch),
     isWheelRecentlyActive: (tNow) => Boolean(wheelBatch && tNow - wheelBatch.lastAt < 120),
-    onPaneDraw: (pane, consumedInputSeq, ptNow) => onPaneStage(pane, consumedInputSeq, ptNow, 'draw'),
-    onPaneHandoff: (pane, consumedInputSeq, ptNow, frameDrawnPerfT) => onPaneStage(pane, consumedInputSeq, ptNow, 'handoff', frameDrawnPerfT),
-    onPaneShown: (pane, consumedInputSeq, ptNow, frameDrawnPerfT) => onPaneStage(pane, consumedInputSeq, ptNow, 'shown', frameDrawnPerfT),
-    onPageHidden,
+    onPaneStage, onPageHidden,
     sampleWheelLatency(framesNow, ptNow) {
-      if (!wheelBatch || wheelBatch.backgrounded) return;
-      if (wheelBatch.firstEventDrawMs === null && framesNow > wheelBatch.startFrames) {
-        const firstMs = Math.max(0, ptNow - wheelBatch.startPerfT);
-        wheelBatch.firstFrameMs = firstMs;
-        wheelBatch.firstEventDrawMs = firstMs;
-        wheelBatch.firstDrawMissingReason = null;
-        if (wheelBatch.events > 1) wheelBatch.firstDrawLastEventMs = Math.max(0, ptNow - wheelBatch.lastEventPerfT);
+      const b = wheelBatch, lastMs = Math.max(0, ptNow - b.lastEventPerfT);
+      if (b.firstFrameMs === null) {
+        noteDrawByFrames(b, framesNow, ptNow);
+        if (b.firstFrameMs !== null && b.events > 1) b.firstDrawLastEventMs = lastMs;
       }
-      if (wheelBatch.lastEventDrawMs === null && framesNow > (wheelBatch.lastEventStartFrames ?? wheelBatch.startFrames)) {
-        wheelBatch.lastEventDrawMs = Math.max(0, ptNow - wheelBatch.lastEventPerfT);
-      }
+      if (b.lastEventDrawMs === null && framesNow > b.lastEventStartFrames) b.lastEventDrawMs = lastMs;
     },
     sampleActivePointersByFrames(framesNow, ptNow) {
-      for (const p of activePointers.values()) {
-        if (!p.cancelled && !p.backgrounded && p.firstFrameMs === null && framesNow > p.startFrames) {
-          const ms = Math.max(0, ptNow - p.startPerfT);
-          p.firstFrameMs = ms;
-          p.inputToDrawMs = ms;
-          p.firstDrawMissingReason = null;
-        }
-      }
+      for (const p of activePointers.values()) if (awaitsDraw(p)) noteDrawByFrames(p, framesNow, ptNow);
     },
     close() {
       unbindWindowNoop();
