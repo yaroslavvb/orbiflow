@@ -321,9 +321,6 @@ export function orderWords(kind, gens) {
   return out;
 }
 
-/** How many times each of k letters stands in a word (an inverse counts −1). */
-const sums = (word, k) => { const v = new Array(k).fill(0); for (const [g, s] of word) v[g] += s; return v; };
-
 /** Whether a vector is in the lattice of a basis kept in echelon form (latticeAdd). */
 function latticeHas(basis, vIn) {
   const v = Array.from(vIn);
@@ -361,12 +358,12 @@ export function tcRows(base, set = 0, rev = null) {
     const ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale });
     for (const v of relationLattice(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
     for (const { w, n } of orderWords(grp.kind, mats)) {
-      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : sums(w, k).map((x) => x * n));
+      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : twistSums(w, null, k).c.map((x) => x * n));
     }
     // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
     //  rows have already is not put to them again: where nothing was missing they stay as they were)
     for (const w of tcRelations(base).words) {
-      const v = signs ? twistSums(w, signs, k).c : sums(w, k);
+      const v = twistSums(w, signs, k).c;
       if (!latticeHas(basis, v)) latticeAdd(basis, v);
     }
   } else {
@@ -375,9 +372,9 @@ export function tcRows(base, set = 0, rev = null) {
     const k = grp.std.length, ks = small.mats.length;
     // (each standard generator is a word in the set's, and turns time round as that word does)
     const sSmall = turned ? sg(Array.from({ length: ks }, (_, i) => rev[i])) : null;
-    const back = small.back.map((w) => (sSmall ? twistSums(w, sSmall, ks) : { c: sums(w, ks), sign: 1 }));
+    const back = small.back.map((w) => twistSums(w, sSmall, ks));
     const sStd = sSmall ? back.map((b) => b.sign) : null;
-    const W = small.words.map((w) => (sStd ? twistSums(w, sStd, k).c : sums(w, k))), B = back.map((b) => b.c);   // W: ks × k, B: k × ks
+    const W = small.words.map((w) => twistSums(w, sStd, k).c), B = back.map((b) => b.c);   // W: ks × k, B: k × ks
     for (const r of tcRows(base, 0, sStd && sStd.map((x) => (x < 0 ? 1 : 0)))) latticeAdd(basis, Array.from({ length: ks }, (_, i) => r.reduce((a, x, j) => a + x * B[j][i], 0)));
     for (let i = 0; i < ks; i++) latticeAdd(basis, Array.from({ length: ks }, (_, l) => W[i].reduce((a, x, j) => a + x * B[j][l], 0) - (i === l ? 1 : 0)));
   }

@@ -13,7 +13,7 @@
 // All in the frame of the fluid's domain, as points of the model (the plane, the sphere, the hyperboloid). No canvas.
 
 import { mdot as mink } from './hyp.js';
-import { apply3, invIso, moveOf, fixOf, dot3, cross3, unit3, onH } from './tc-group.js';
+import { apply3, invIso, moveOf, fixOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
 import { clockCopies } from './clocks.js';
 import { tcLocate } from './tc-kernel.js';
 
@@ -39,7 +39,7 @@ export function walkOf(grp) {
   const h = 0.5 * s.step;
   if (kind === 'E') s.arms = [[p0[0] + h, p0[1], 1], [p0[0], p0[1] + h, 1]];
   else if (kind === 'S') {
-    const u = unit3(Math.abs(p0[0]) < 0.9 ? cross3(p0, [1, 0, 0]) : cross3(p0, [0, 1, 0])), v = cross3(p0, u), c = Math.cos(Math.min(h, 1.2)), k = Math.sin(Math.min(h, 1.2));
+    const u = squareTo(p0), v = cross3(p0, u), c = Math.cos(Math.min(h, 1.2)), k = Math.sin(Math.min(h, 1.2));
     s.arms = [u, v].map((d) => unit3([c * p0[0] + k * d[0], c * p0[1] + k * d[1], c * p0[2] + k * d[2]]));
   } else {
     const tangent = (e, off) => {
@@ -271,7 +271,7 @@ export function lineCurve(kind, line, o, reach, long = false, dir = null) {
     return { f, ts };
   }
   if (kind === 'S') {
-    const n = line, u = unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0])), v = cross3(n, u), ts = [];
+    const n = line, u = squareTo(n), v = cross3(n, u), ts = [];
     for (let k = 0; k <= 24; k++) ts.push((TAU * k) / 24);
     return { f: (t) => { const c = Math.cos(t), s = Math.sin(t); return [c * u[0] + s * v[0], c * u[1] + s * v[1], c * u[2] + s * v[2]]; }, ts };
   }

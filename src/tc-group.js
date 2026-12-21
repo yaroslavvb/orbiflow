@@ -24,7 +24,7 @@
 // are linear equations again, with those signs in them (relationLattice with `signs`).
 // Pure: no DOM, no WebGL.
 
-import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
+import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3, mdot, unitPt, unitLn } from './hyp.js';
 import { dot3, cross3, norm3 as unit3, invIso } from './gl-math.js';
 import { solveOffsets } from './tc-offset-solve.js';
 
@@ -33,6 +33,8 @@ import { solveOffsets } from './tc-offset-solve.js';
 export { I3, mul3, apply3, dot3, cross3, unit3, invIso };
 /** A point of the plane put on the hyperboloid (the model of the hyperbolic plane). */
 export const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
+/** A unit vector at right angles to the unit vector n, the same one every time. */
+export const squareTo = (n) => unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0]));
 const TAU = 2 * Math.PI;
 
 /** Whether an isometry turns the surface over. */
@@ -50,6 +52,18 @@ function coordsOf(kind, w, p0, scale) {
   if (kind === 'H') return [Math.asinh(w[0]), Math.asinh(w[1]), 0];
   if (kind === 'S') return [w[0], w[1], w[2]];
   return [(w[0] - p0[0]) / scale, (w[1] - p0[1]) / scale, 0];
+}
+
+/** Motions told apart up to their inverses, by where they carry p0: whether the motion asked about is a new one (it is known from then on). */
+function newMotions(kind, p0, scale) {
+  const table = new PointTable(), coords = (M) => coordsOf(kind, apply3(M, p0), p0, scale);
+  let n = 0;
+  return (M) => {
+    const fl = flipsIso(kind, M);
+    if (table.find(coords(M), fl) >= 0 || table.find(coords(invIso(kind, M)), fl) >= 0) return false;
+    table.add(coords(M), fl, n++);
+    return true;
+  };
 }
 
 /** Points told apart to a tolerance: a grid of cells, each with the list of what fell in it. */
@@ -195,17 +209,6 @@ export function wordOf(ball, idx) {
   return out.reverse();
 }
 
-/** How many times each generator stands in each element's word, inverses counted off (one row of k numbers per element). */
-export function exponentSums(ball) {
-  const k = ball.k, n = ball.list.length, out = new Int32Array(n * k);
-  for (let e = 1; e < n; e++) {
-    const el = ball.list[e], s = ball.steps[el.via];
-    for (let i = 0; i < k; i++) out[e * k + i] = out[el.par * k + i];
-    out[e * k + s.g] += s.sgn;
-  }
-  return out;
-}
-
 /** Put a vector into a basis of a lattice of integer vectors, kept in echelon form (rows with their first numbers in different places, positive). */
 export function latticeAdd(basis, vIn) {
   let v = Array.from(vIn);
@@ -232,36 +235,10 @@ export function latticeAdd(basis, vIn) {
 }
 
 /**
- * The lattice of relations of a ball, counted off: every closed walk in the ball gives the vector of how many times
- * it takes each generator. A map of the generators into Z/n by the offsets d respects products exactly when
- * b · d is 0 mod n for every row b (as far as the ball holds the group's relations: relationRows says how it is made
- * to).
- */
-export function relationLattice(ball, signs = null) {
-  if (signs && signs.some((x) => x < 0)) return twistedLattice(ball, signs);
-  const k = ball.k, ns = ball.steps.length, sums = exponentSums(ball), basis = [], seen = new Set(), v = new Array(k);
-  for (let e = 0; e < ball.list.length; e++) {
-    for (let si = 0; si < ns; si++) {
-      const t = ball.edge[e * ns + si];
-      if (t < 0) continue;
-      const s = ball.steps[si];
-      let zero = true;
-      for (let i = 0; i < k; i++) { v[i] = sums[e * k + i] + (i === s.g ? s.sgn : 0) - sums[t * k + i]; if (v[i]) zero = false; }
-      if (zero) continue;
-      const key = v.join(',');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      latticeAdd(basis, v);
-    }
-  }
-  return basis.map((r) => r.v);
-}
-
-/**
  * How a word's offset in time is made of its letters' offsets, where the generators `signs` (+1, or −1 for one that
  * turns time round) say which way time runs after each letter: the numbers c with  τ(word) = Σ c[i] τ[i].
  * A letter g after a part of the word that turns time round counts −1; an inverse g⁻¹ has the offset −s(g) τ(g).
- * With every sign +1 these are the exponent sums. And `sign`: whether the whole word turns time round (−1).
+ * With every sign +1 (or no `signs`) these are the exponent sums. And `sign`: whether the whole word turns time round (−1).
  */
 export function twistSums(word, signs, k) {
   const c = new Array(k).fill(0);
@@ -274,29 +251,34 @@ export function twistSums(word, signs, k) {
 }
 
 /**
- * The relations of a ball for offsets in time under turnings `signs` (one per generator: −1 turns time round): every
- * closed walk gives the numbers its offset is made of (twistSums), and offsets τ fit exactly when r · τ is 0 mod m
- * for every row r. The turnings themselves must fit the plain lattice in Z/2: a ball on which they do not gives
- * rows that mean nothing.
+ * The lattice of relations of a ball, counted off: every closed walk in the ball gives the vector of how many times
+ * it takes each generator. A map of the generators into Z/n by the offsets d respects products exactly when
+ * b · d is 0 mod n for every row b (as far as the ball holds the group's relations: relationRows says how it is made
+ * to).
+ *
+ * `signs` (one per generator: −1 turns time round): the relations for offsets in time under those turnings. Every
+ * closed walk then gives the numbers its offset is made of (twistSums), and offsets τ fit exactly when r · τ is 0
+ * mod m for every row r. The turnings themselves must fit the plain lattice in Z/2: a ball on which they do not
+ * gives rows that mean nothing.
  */
-function twistedLattice(ball, signs) {
+export function relationLattice(ball, signs = null) {
   const k = ball.k, ns = ball.steps.length, n = ball.list.length;
-  const C = new Int32Array(n * k), sg = new Int8Array(n);
+  const C = new Int32Array(n * k), sg = new Int8Array(n), turn = ball.steps.map(({ g }) => (signs && signs[g] < 0 ? -1 : 1));
   sg[0] = 1;
-  const sOf = (g) => (signs[g] < 0 ? -1 : 1);
   for (let e = 1; e < n; e++) {
-    const el = ball.list[e], st = ball.steps[el.via], p = el.par, s = sOf(st.g);
+    const el = ball.list[e], st = ball.steps[el.via], p = el.par, s = turn[el.via];
     for (let i = 0; i < k; i++) C[e * k + i] = C[p * k + i];
     if (st.sgn > 0) { C[e * k + st.g] += sg[p]; sg[e] = sg[p] * s; } else { sg[e] = sg[p] * s; C[e * k + st.g] -= sg[e]; }
   }
   const basis = [], seen = new Set(), v = new Array(k);
   for (let e = 0; e < n; e++) {
+    const way = sg[e];
     for (let si = 0; si < ns; si++) {
       const t = ball.edge[e * ns + si];
       if (t < 0) continue;
-      const st = ball.steps[si], after = sg[e] * sOf(st.g);
+      const st = ball.steps[si], own = st.sgn > 0 ? way : -way * turn[si];
       let zero = true;
-      for (let i = 0; i < k; i++) { v[i] = C[e * k + i] + (i === st.g ? (st.sgn > 0 ? sg[e] : -after) : 0) - C[t * k + i]; if (v[i]) zero = false; }
+      for (let i = 0; i < k; i++) { v[i] = C[e * k + i] + (i === st.g ? own : 0) - C[t * k + i]; if (v[i]) zero = false; }
       if (zero) continue;
       const key = v.join(',');
       if (seen.has(key)) continue;
@@ -537,6 +519,11 @@ const nullVec = (M, lam) => {
   for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) { const c = cross3(r[i], r[j]), l = Math.hypot(c[0], c[1], c[2]); if (l > bl) { bl = l; best = c; } }
   return best;
 };
+/** The angle a motion of the sphere turns by about the axis `ax`. */
+function angleAbout(M, ax) {
+  const u = squareTo(ax), v = cross3(ax, u), Mu = apply3(M, u);
+  return Math.atan2(dot3(Mu, v), dot3(Mu, u));
+}
 
 /**
  * What a motion is, by its geometry: { type, flip, … }.
@@ -572,30 +559,25 @@ export function describeIso(kind, M) {
   }
   if (kind === 'S') {
     if (!flip) {
-      const ax = unit3(nullVec(M, 1)), u = unit3(Math.abs(ax[0]) < 0.9 ? cross3(ax, [1, 0, 0]) : cross3(ax, [0, 1, 0])), v = cross3(ax, u), Mu = apply3(M, u);
-      const angle = Math.atan2(dot3(Mu, v), dot3(Mu, u));
+      const ax = unit3(nullVec(M, 1)), angle = angleAbout(M, ax);
       return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: ax };
     }
     const tr = M[0] + M[4] + M[8];
     if (Math.abs(tr - 1) < 1e-7) return { type: 'mirror', flip, axis: unit3(nullVec(M, -1)) };
     if (Math.abs(tr + 3) < 1e-7) return { type: 'roto', flip, angle: Math.PI, order: 2, centre: [0, 0, 1], antipodal: true };
-    const ax = unit3(nullVec(M, -1)), u = unit3(Math.abs(ax[0]) < 0.9 ? cross3(ax, [1, 0, 0]) : cross3(ax, [0, 1, 0])), v = cross3(ax, u), Mu = apply3(M, u);
-    const angle = Math.atan2(dot3(Mu, v), dot3(Mu, u));
-    return { type: 'roto', flip, angle, order: orderOfAngle(angle) % 2 ? 2 * orderOfAngle(angle) : orderOfAngle(angle), centre: ax };
+    const ax = unit3(nullVec(M, -1)), angle = angleAbout(M, ax), n = orderOfAngle(angle);
+    return { type: 'roto', flip, angle, order: n % 2 ? 2 * n : n, centre: ax };
   }
   // H: by the trace
-  const tr = M[0] + M[4] + M[8], mnorm = (v) => v[0] * v[0] + v[1] * v[1] - v[2] * v[2];
+  const tr = M[0] + M[4] + M[8];
   // (the vector the matrix keeps, or turns over, for the form x² + y² − z²: a null vector of Mᵀ J − lam J is not needed —
   //  M N = lam N is asked for directly)
   if (!flip) {
     if (tr < 3 - 1e-9) {
-      let c = nullVec(M, 1);
-      const m2 = mnorm(c);
-      if (m2 < 0) {
-        const k = 1 / Math.sqrt(-m2) * (c[2] < 0 ? -1 : 1);
-        c = [c[0] * k, c[1] * k, c[2] * k];
+      const kept = nullVec(M, 1);
+      if (mdot(kept, kept) < 0) {
         // the turn's angle, in the frame that has the centre at the origin
-        const r = Math.hypot(c[0], c[1]), th = Math.atan2(c[1], c[0]), d = Math.asinh(r);
+        const c = unitPt(kept), r = Math.hypot(c[0], c[1]), th = Math.atan2(c[1], c[0]), d = Math.asinh(r);
         const cs = Math.cos(th), sn = Math.sin(th), ch = Math.cosh(d), sh = Math.sinh(d);
         // T carries the centre to the origin: a turn by −th, then a slide by −d along x
         const R = [cs, sn, 0, -sn, cs, 0, 0, 0, 1], Tx = [ch, 0, -sh, 0, 1, 0, -sh, 0, ch], T = mul3(Tx, R);
@@ -603,17 +585,10 @@ export function describeIso(kind, M) {
         return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: c };
       }
     }
-    if (tr > 3 + 1e-7) {
-      let n = nullVec(M, 1);
-      const m2 = mnorm(n), k = 1 / Math.sqrt(Math.max(1e-300, m2));
-      n = [n[0] * k, n[1] * k, n[2] * k];
-      return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: n };
-    }
+    if (tr > 3 + 1e-7) return { type: 'slide', flip, length: Math.acosh(Math.max(1, (tr - 1) / 2)), axis: unitLn(nullVec(M, 1)) };
     return { type: 'limit', flip, at: nullVec(M, 1) };
   }
-  let n = nullVec(M, -1);
-  const m2 = mnorm(n), k = 1 / Math.sqrt(Math.max(1e-300, m2));
-  n = [n[0] * k, n[1] * k, n[2] * k];
+  const n = unitLn(nullVec(M, -1));
   if (tr < 1 + 1e-7) return { type: 'mirror', flip, axis: n };
   return { type: 'glide', flip, length: Math.acosh(Math.max(1, (tr + 1) / 2)), axis: n };
 }
@@ -632,7 +607,7 @@ export function describeIso(kind, M) {
 export function dirichletCell(kind, p0, els) {
   const planes = [];
   let e1 = null, e2 = null;
-  if (kind === 'S') { e1 = unit3(Math.abs(p0[0]) < 0.9 ? cross3(p0, [1, 0, 0]) : cross3(p0, [0, 1, 0])); e2 = cross3(p0, e1); }
+  if (kind === 'S') { e1 = squareTo(p0); e2 = cross3(p0, e1); }
   els.forEach((M, i) => {
     const w = apply3(M, p0);
     if (kind === 'S') {
@@ -754,8 +729,7 @@ const TYPE_RANK = { mirror: 0, turn: 1, roto: 2, limit: 3, glide: 4, slide: 5, i
  * Returns [{ M, what: describeIso(…), move: how far it carries p0 }…].
  */
 export function standardGens(kind, p0, faces, { scale = 1, reach = Infinity } = {}) {
-  const cands = [], table = new PointTable();
-  const coords = (M) => coordsOf(kind, apply3(M, p0), p0, scale);
+  const cands = [], isNew = newMotions(kind, p0, scale);
   faces.forEach((M0) => {
     let M = M0, what = describeIso(kind, M);
     if (what.type === 'identity') return;
@@ -765,10 +739,7 @@ export function standardGens(kind, p0, faces, { scale = 1, reach = Infinity } = 
       const a = apply3(M, p0), b = apply3(Mi, p0);
       if (b[0] > a[0] + 1e-9 || (Math.abs(b[0] - a[0]) <= 1e-9 && b[1] > a[1])) { M = Mi; what = describeIso(kind, M); }
     }
-    const fl = flipsIso(kind, M);
-    if (table.find(coords(M), fl) >= 0 || table.find(coords(invIso(kind, M)), fl) >= 0) return;
-    table.add(coords(M), fl, cands.length);
-    cands.push({ M, what, move: moveOf(kind, M, p0) });
+    if (isNew(M)) cands.push({ M, what, move: moveOf(kind, M, p0) });
   });
   cands.sort((a, b) => (TYPE_RANK[a.what.type] - TYPE_RANK[b.what.type])
     || ((a.what.type === 'turn' || a.what.type === 'roto') ? (b.what.order || 1e9) - (a.what.order || 1e9) : 0)
@@ -844,15 +815,8 @@ export function smallerSets(kind, p0, gens, { scale = 1, reach = Infinity, max =
   if (k < 2) return [];
   const inv = gens.map((M) => invIso(kind, M));
   // candidates: the generators, then products of two, then of three (with inverses), told apart up to inverse
-  const table = new PointTable(), cands = [];
-  const coords = (M) => coordsOf(kind, apply3(M, p0), p0, scale);
-  const push = (M, w) => {
-    const fl = flipsIso(kind, M), what = describeIso(kind, M);
-    if (what.type === 'identity') return;
-    if (table.find(coords(M), fl) >= 0 || table.find(coords(invIso(kind, M)), fl) >= 0) return;
-    table.add(coords(M), fl, cands.length);
-    cands.push({ M, w });
-  };
+  const cands = [], isNew = newMotions(kind, p0, scale);
+  const push = (M, w) => { if (describeIso(kind, M).type !== 'identity' && isNew(M)) cands.push({ M, w }); };
   const letters = [];
   for (let g = 0; g < k; g++) { letters.push({ M: gens[g], l: [g, 1] }); letters.push({ M: inv[g], l: [g, -1] }); }
   for (let g = 0; g < k; g++) push(gens[g], [[g, 1]]);

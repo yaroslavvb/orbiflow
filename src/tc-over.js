@@ -13,7 +13,7 @@
 // hyperboloid): tcGenShapes, pure. createTcOverlay puts them on a canvas over the picture.
 
 import { mdot as mink } from './hyp.js';
-import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, onH } from './tc-group.js';
+import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
 import { createGenOmit } from './gen-omit.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
 import { pictureDue } from './loop.js';
@@ -146,7 +146,7 @@ export function stampPeirceOverlayCurve(ptsS2, closed, peirceG, tiles, W, H, pad
 }
 
 function sampleSphereLinePts(n, steps = 96) {
-  const u = unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0]));
+  const u = squareTo(n);
   const v = cross3(n, u), pts = new Array(steps);
   for (let k = 0; k < steps; k++) {
     const t = (TAU * k) / steps, c = Math.cos(t), s = Math.sin(t);
@@ -229,7 +229,7 @@ function linePoints(kind, axis, near, reach, steps = 96) {
     return out;
   }
   if (kind === 'S') {
-    const n = axis, u = unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0])), v = cross3(n, u);
+    const n = axis, u = squareTo(n), v = cross3(n, u);
     for (let k = 0; k <= steps; k++) { const t = (TAU * k) / steps; out.push([Math.cos(t) * u[0] + Math.sin(t) * v[0], Math.cos(t) * u[1] + Math.sin(t) * v[1], Math.cos(t) * u[2] + Math.sin(t) * v[2]]); }
     return out;
   }
