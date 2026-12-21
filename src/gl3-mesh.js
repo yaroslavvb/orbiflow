@@ -29,6 +29,8 @@ export const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 export const safeNorm = (a, fb = [0, 1, 0]) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-8 && Number.isFinite(l) ? [a[0] / l, a[1] / l, a[2] / l] : fb; };
 const perp3 = (a) => safeNorm(cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), [1, 0, 0]);
 export const mirrorCol = (th) => (th && th.mirror ? th.mirror : [0.85, 0.23, 0.20]);
+/** Whether the feature `key` is chosen: it is drawn lit. */
+export const chosen = (deco, key) => !!(deco.selected && deco.selected.has(key));
 /** What a rim that runs on pales into: a gray near the ground's, by day and by night. (Unfold's sheet pales into the same: unfold.js.) */
 export const fadeCol = (th) => (th && th.ink && th.ink[0] + th.ink[1] + th.ink[2] > 1.5 ? [0.16, 0.19, 0.23] : [0.91, 0.93, 0.94]);
 const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -75,7 +77,7 @@ export const BELL_IN = 1.35;
 /** An open funnel's bell is wholly in its funnel's colour, from its cuff out to its lip, on a tube and on a plate as on a
  *  ball (gl3.js). And its cuff, where it begins, is a ring in ink, or lit while the funnel is chosen. */
 const bellCol = (deco, th, key, a = BELL_IN) => { const who = deco.port ? deco.port(key) : null, c = (who && who.color) || th.ink; return [c[0], c[1], c[2], a]; };
-const cuffCol = (deco, th, ...keys) => (deco.selected && keys.some((k) => deco.selected.has(k)) ? th.hi : th.ink);
+const cuffCol = (deco, th, ...keys) => (keys.some((k) => chosen(deco, k)) ? th.hi : th.ink);
 const CUFF = 0.03;
 /** How thick a mirror is drawn (a red rail along the edge of the sheet), and how large the bead at its corner. */
 export const RAIL = 0.028;
@@ -540,7 +542,7 @@ export function emitPlate(G, p, deco, th, beads) {
     }
     emitOpenGrid(G, Kbell + 1, Ns + 1, (k, sIdx) => bellGrid[k][sIdx], bellCol(deco, th, hf.key), () => 0, 1);
     extrudeCurve(G, bellGrid[0], false, 0.7 * CUFF, cuffCol(deco, th, hf.key), 8);
-    const sel = deco.selected && deco.selected.has(hf.key);
+    const sel = chosen(deco, hf.key);
     extrudeCurve(G, railL, false, 0.026, sel ? th.hi : red, 8);
     extrudeCurve(G, railR, false, 0.026, sel ? th.hi : red, 8);
   }
@@ -582,7 +584,7 @@ export function emitPlate(G, p, deco, th, beads) {
   // unfolding. His note of Fri 11 Dec 2026, 23:02, on ∗222222: "there's, two dashed lines in the unfolding view. I
   // don't understand what they are."
   for (const arc of deco.guest ? [] : pl.arcs || []) {
-    const sel = deco.selected && deco.selected.has(arc.key);
+    const sel = chosen(deco, arc.key);
     const col = sel ? th.hi : (th.cut || th.ink);
     const pts = arc.pts || [];
     for (let k = 0; k + 1 < pts.length; k += 2) {
@@ -746,7 +748,7 @@ export function emitTube(G, p, deco, th, beads) {
       const cone = (tb.cones || [])[0], s1 = cone ? cone.h / Math.max(1e-6, cA) : 0.3 * R;
       const side = Array.from({ length: NU }, (_, i) => Array.from({ length: NV }, (_, j) => ptC(i, R - (R - s1) * (j / (NV - 1)))));
       emitSurfaceGrid(side, true, false, () => fc4, (_, j) => j / (NV - 1), 2);
-      const cc = deco.selected && cone && deco.selected.has(cone.key) ? th.hi : ((cone && cone.f !== undefined && deco.color && deco.color(cone.f)) || th.ink);
+      const cc = cone && chosen(deco, cone.key) ? th.hi : ((cone && cone.f !== undefined && deco.color && deco.color(cone.f)) || th.ink);
       const c4 = [cc[0], cc[1], cc[2], 1];
       const tip = Array.from({ length: NU }, (_, i) => Array.from({ length: NT }, (_, j) => ptC(i, s1 - (s1 - eps) * (j / (NT - 1)))));
       emitSurfaceGrid(tip, true, false, () => c4, (_, j) => 1 - j / (NT - 1), 0);
@@ -896,8 +898,8 @@ export function buildExtendedMesh(pose, deco = {}, theme = { front: [0.5, 0.79, 
     if (p.shape === 'plate') { emitPlate(G, p, deco, theme, beads); continue; }
     if (p.shape === 'tube') { emitTube(G, p, deco, theme, beads); continue; }
     for (const e of p.ends || []) {
-      if (e.kind === 'cross') emitCrosscap(G, p, e, deco, theme, beads, !!(deco.selected && deco.selected.has(e.key)));
-      if (e.kind === 'crown') emitCrown(G, p, e, deco, theme, beads, !!(deco.selected && deco.selected.has(e.key)));
+      if (e.kind === 'cross') emitCrosscap(G, p, e, deco, theme, beads, chosen(deco, e.key));
+      if (e.kind === 'crown') emitCrown(G, p, e, deco, theme, beads, chosen(deco, e.key));
     }
     emitCornerBeads(p, deco, theme.ink, beads);
   }

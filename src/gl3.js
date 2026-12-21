@@ -29,7 +29,7 @@ import { perf as defaultPerf } from './perf.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
-import { icosphere, add, scale, dot, cross, norm, mirrorCol, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, shadeOf, BELL_IN, CORNER_BEAD, BEAD_SEEN, BALL_FOOT_OVER, ballFootScale } from './gl3-mesh.js';
+import { icosphere, add, scale, dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, shadeOf, BELL_IN, CORNER_BEAD, BEAD_SEEN, BALL_FOOT_OVER, ballFootScale } from './gl3-mesh.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { cornerFeats, cornerSpots, funnelSpots } from './rim.js';
 import { emitModel } from './gl3-model.js';
@@ -327,6 +327,9 @@ export function labelCovered(ex, ey, ez, px, py, pz, pieces, tubes, self = -1, s
   }
   return false;
 }
+
+/** The class of a label: whether its feature is chosen. */
+const onCls = (deco, key) => (chosen(deco, key) ? 'is-on' : '');
 
 /** The cone points of a plate or of a tube (figure.js), which are no ends of theirs; null of any other piece. */
 const conesOf = (p) => (p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null);
@@ -895,7 +898,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
     const half = (from, to, key, piece) => {
       // rings from the port (s = from) to the waist's rim (s = to); t = 0 at the rim, where the ink is
-      const K = HALF_K, sel = deco.selected && deco.selected.has(key), col = sel ? th.hi : th.ink, line = [];
+      const K = HALF_K, sel = chosen(deco, key), col = sel ? th.hi : th.ink, line = [];
       const { cs: csTab, sn: snTab } = sectorTable(SECT);
       const cp = Math.cos(phi0), sp = Math.sin(phi0);
       const c0 = col[0], c1 = col[1], c2 = col[2];
@@ -1234,7 +1237,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         const sr = or + ow * dot(q.from, cam.r), su = ou + ow * dot(q.from, cam.u), sl = Math.hypot(sr, su);
         const d = ((q.end ? 0 : CORNER_BEAD) + ((2 * a.w * Math.tan(FOV / 2)) / Math.max(1, rectH)) * (MARK_SIZE / 2 + 3 + (text && sl > 1e-6 ? (Math.abs(sr) / sl) * (4.5 * text.length + 2) : 0))) / Math.max(0.25, sl);
         tell(q.end ? null : q.at, q.key, text, q.at[0] + d * (sr * cam.r[0] + su * cam.u[0]), q.at[1] + d * (sr * cam.r[1] + su * cam.u[1]), q.at[2] + d * (sr * cam.r[2] + su * cam.u[2]),
-          deco.selected && deco.selected.has(key) ? 'is-on' : '', q.who && q.who.color ? q.who.color : null, false, q.order, q.e || (q.who ? { key, k: Number(key.slice(1)), kind: 'corner' } : null));
+          onCls(deco, key), q.who && q.who.color ? q.who.color : null, false, q.order, q.e || (q.who ? { key, k: Number(key.slice(1)), kind: 'corner' } : null));
       }
     };
     // Where the name `text` of an open funnel stands, whose lip is a ring about `at`, `wide` across its middle, opening
@@ -1255,7 +1258,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const bellNames = (pi0) => {
       for (const f of bells[pi0]) {
         const who = deco.port ? deco.port(f.key) : null;
-        if (who && who.name) tell(null, f.key, who.name, ...pastLip(f.name, who.name), deco.selected && deco.selected.has(f.key) ? 'is-on' : '', who.color || LABEL_BLACK, false, 0, f.end);
+        if (who && who.name) tell(null, f.key, who.name, ...pastLip(f.name, who.name), onCls(deco, f.key), who.color || LABEL_BLACK, false, 0, f.end);
       }
     };
     for (let pi0 = 0; pi0 < pieces.length; pi0++) {
@@ -1268,7 +1271,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const ic = pieceCones[ci];
           const c = ic.f !== undefined && deco.color ? deco.color(ic.f) : LABEL_BLACK;
           const txt = ic.f !== undefined && deco.name ? deco.name(ic.f) : '';
-          tell([p.c[0] + ic.tip[0], p.c[1] + ic.tip[1], p.c[2] + ic.tip[2]], ic.key, txt, p.c[0] + ic.tip[0] + ic.dir[0] * 0.16, p.c[1] + ic.tip[1] + ic.dir[1] * 0.16, p.c[2] + ic.tip[2] + ic.dir[2] * 0.16, deco.selected && deco.selected.has(ic.key) ? 'is-on' : '', c, false, ic.order || (ic.f !== undefined && deco.order ? deco.order(ic.f) : 0), { key: ic.key, f: ic.f, kind: 'spike' });
+          tell([p.c[0] + ic.tip[0], p.c[1] + ic.tip[1], p.c[2] + ic.tip[2]], ic.key, txt, p.c[0] + ic.tip[0] + ic.dir[0] * 0.16, p.c[1] + ic.tip[1] + ic.dir[1] * 0.16, p.c[2] + ic.tip[2] + ic.dir[2] * 0.16, onCls(deco, ic.key), c, false, ic.order || (ic.f !== undefined && deco.order ? deco.order(ic.f) : 0), { key: ic.key, f: ic.f, kind: 'spike' });
         }
         continue;
       }
@@ -1283,21 +1286,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           if (covered(e.tip[0], e.tip[1], e.tip[2], p.id)) continue;
           const c = deco.color ? deco.color(e.f) : LABEL_BLACK;
           const off = 0.2 * radius * 0.16 + 0.13;
-          tell(e.tip, e.key, deco.name ? deco.name(e.f) : '', e.tip[0] + e.dir[0] * off, e.tip[1] + e.dir[1] * off, e.tip[2] + e.dir[2] * off, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', c, facing < -0.25, deco.order ? deco.order(e.f) : 0, e);
-        } else if (e.kind === 'cross') {
-          const who = deco.port ? deco.port(e.key) : null;
-          if (!who) continue;
-          const src = e.top || e.rimC;
-          const ax = src[0] + e.dir[0] * 0.16, ay = src[1] + e.dir[1] * 0.16, az = src[2] + e.dir[2] * 0.16;
-          if (!covered(ax, ay, az, p.id)) tell(null, e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
-        } else if (e.kind === 'mirror' || e.kind === 'crown') {
+          tell(e.tip, e.key, deco.name ? deco.name(e.f) : '', e.tip[0] + e.dir[0] * off, e.tip[1] + e.dir[1] * off, e.tip[2] + e.dir[2] * off, onCls(deco, e.key), c, facing < -0.25, deco.order ? deco.order(e.f) : 0, e);
+        } else if (e.kind === 'cross' || e.kind === 'mirror' || e.kind === 'crown') {
           const who = deco.port ? deco.port(e.key) : null;
           if (!who) continue;
           let ax, ay, az;
-          if (e.kind === 'crown' && e.top) { ax = e.top[0]; ay = e.top[1]; az = e.top[2]; }
+          if (e.kind === 'cross') { const src = e.top || e.rimC; ax = src[0] + e.dir[0] * 0.16; ay = src[1] + e.dir[1] * 0.16; az = src[2] + e.dir[2] * 0.16; }
+          else if (e.kind === 'crown' && e.top) { ax = e.top[0]; ay = e.top[1]; az = e.top[2]; }
           else if (e.flare && e.bell) [ax, ay, az] = pastLip({ at: add(e.rimC, scale(e.dir, e.bell.len * e.rimR)), axis: e.dir, wide: e.bell.wide * e.rimR }, who.name);
           else { ax = e.rimC[0] + e.dir[0] * 0.2; ay = e.rimC[1] + e.dir[1] * 0.2; az = e.rimC[2] + e.dir[2] * 0.2; }
-          if (!covered(ax, ay, az, p.id)) tell(null, e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
+          if (!covered(ax, ay, az, p.id)) tell(null, e.key, who.name, ax, ay, az, onCls(deco, e.key), who.color || LABEL_BLACK, facing < -0.25, 0, e);
         } else if (e.kind !== 'port' && deco.cutNo && e.open > 0.6 && S.pose.byId && p.id === (deco.cutSide ? deco.cutSide(e.c) : p.id)) {
           // on the side of the rim that faces the eye (seen from the side, that is the middle of the gap)
           const rx = ex - e.rimC[0], ry = ey - e.rimC[1], rz = ez - e.rimC[2];
@@ -1311,7 +1309,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const ay = e.rimC[1] + e.dir[1] * 0.085 + oy * sc;
           const az = e.rimC[2] + e.dir[2] * 0.085 + oz * sc;
           if (covered(ax, ay, az, p.id)) continue;
-          tell(null, e.key, deco.cutNo(e.c), ax, ay, az, 'is-cut' + (deco.selected && deco.selected.has(e.key) ? ' is-on' : ''), null, false, 0, e);
+          tell(null, e.key, deco.cutNo(e.c), ax, ay, az, chosen(deco, e.key) ? 'is-cut is-on' : 'is-cut', null, false, 0, e);
         }
       }
     }
@@ -1328,7 +1326,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         const portEnd = (pieceObj && pieceObj.ends && pieceObj.ends.find((q) => q.key === e.key)) || e;
         const hx = f.c[0] + f.nv[0] * off, hy = f.c[1] + f.nv[1] * off, hz = f.c[2] + f.nv[2] * off;
         if (covered(hx, hy, hz, -1)) continue;
-        tell(null, e.key, who.name, hx, hy, hz, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, false, 0, portEnd);
+        tell(null, e.key, who.name, hx, hy, hz, onCls(deco, e.key), who.color || LABEL_BLACK, false, 0, portEnd);
       }
       if (deco.cutNo && !covered(t.mid[0], t.mid[1], t.mid[2], -1, ti)) tell(null, 'w' + t.c, deco.cutNo(t.c), t.mid[0], t.mid[1], t.mid[2], 'is-cut', null, false);
     }
@@ -1455,7 +1453,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       for (let i = 0; i < n; i++) {
         const e = p.ends[i];
         dirCos[4 * i] = e.dir[0]; dirCos[4 * i + 1] = e.dir[1]; dirCos[4 * i + 2] = e.dir[2];
-        const sel = deco.selected && deco.selected.has(e.key);
+        const sel = chosen(deco, e.key);
         if (e.kind === 'spike') {
           dirCos[4 * i + 3] = Math.cos(e.th0);
           const c = (deco.color && deco.color(e.f)) || th.ink;                  // (a feature with no colour of its own is drawn in ink, not left out with the rest of the figure)
