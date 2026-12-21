@@ -44,21 +44,11 @@
 import { MOBIUS_TILT, MOBIUS_FLARE, crosscapPoint, CROSSCAP_ANGLE_POWER } from './gl3-mesh.js';
 import { HORN_LEN, endHalf } from './open-end.js';
 import { cupOf } from './rim.js';
-import { form, footOn } from './vendor/folding/hyperbolic/h2.js';
-import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
-import { cellOf, downIn, evenWay, evenWithin, howDeep, inNeedle, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, shareStraight, turnOnto, ON_RIM, TURN_MOST } from './unfold-cell.js';
+import { sub, addScaled, dot, cross, len, norm, smooth } from './vendor/zipper/geo/vec.js';
+import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, paperOf, pastEnd, rayOf, ringOf, shareAt, shareStraight, turnOnto, wrapPi, wrapTau, ON_RIM, TAU, TURN_MOST } from './unfold-cell.js';
 import { conedPlan, skirtsPlan, sleevePlan } from './unfold-lead-hyp.js';
 
 export { MOBIUS_TILT, MOBIUS_FLARE };
-
-const TAU = 2 * Math.PI;
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const clampNum = (x, a, b) => (x < a ? a : x > b ? b : x);
-const unit3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const wrapTau = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
-const wrapPi = (a) => a - TAU * Math.round(a / TAU);
-const smooth01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 /**
  * A neck's profile (gl3.js, neckRings): for the angle g from the neck's axis, how far the surface is from the ball's
@@ -101,7 +91,7 @@ export function neckProfile(R, e, m = 64) {
  * piece: a pose's piece with no shape of its own ({ c, R, ends }). -> (d: unit) => the distance from its middle, or
  * null for a ball with an end this does not know (a cross-cap; a cusp, unless hornLog is given).
  * hornLog: a cusp's horn stands h s^1.5 high at the angle g from its axis, s = ln(th0 / g) / hornLog, 1 at most
- * (gl3.js, hornRings; unfold.js, HORN_LOG).
+ * (gl3.js, hornRings; HORN_LOG).
  */
 export function ballReach(piece, hornLog = 0) {
   const R = piece.R, spikes = [], necks = [];
@@ -119,6 +109,39 @@ export function ballReach(piece, hornLog = 0) {
     for (const k of necks) { const g = Math.acos(clampNum(dot(d, k.dir), -1, 1)); if (g < k.prof.foot) r = k.prof.at(g); }
     return r;
   };
+}
+
+// ---- a cusp: the sheet's needle on the figure's horn --------------------------------------------------------------------
+
+/** A cusp's horn on the page's figure narrows to a twentieth of its foot (gl3.js, hornRings: T0 = 0.05). */
+export const HORN_LOG = Math.log(20), HORN_TOP = 0.05;
+/** A pillow's needle is on the horn where it is no wider than its mouth, and comes off it by HORN_BLEND times that width. */
+export const HORN_BLEND = 2.2;
+/** A cusp's needle counts as begun where it is this share as wide as at the middle of the cell. */
+export const HORN_MOUTH = 0.35;
+
+/**
+ * The needle of a cusp (unfold-hyp.js names them: the rim's point, the two sides, the mouth's width) with the figure's
+ * horn e for it: { n1, n2, mouth } the needle's, A the horn's axis, B across it in the figure's plane toward the needle's
+ * second side, as the place carries the paper's own direction, th0 the horn's foot. Null where B is along the axis.
+ */
+export function hornOf(cusp, e, toWorld) {
+  const w = sub(toWorld([cusp.across[0], cusp.across[1], 0]), toWorld([0, 0, 0])), B = addScaled(w, e.dir, -dot(w, e.dir)), l = len(B);
+  return l > 1e-9 ? { n1: cusp.n1, n2: cusp.n2, mouth: cusp.mouth, A: e.dir, B: [B[0] / l, B[1] / l, B[2] / l], th0: e.th0 } : null;
+}
+/**
+ * Near a cusp a point goes by where it is in the needle (unfold-cell.js, inNeedle: t, w): how wide the needle is there,
+ * against its width at the mouth, is how far up the horn it starts (the horn's own width falls the same way), and its
+ * share of the way across, from one side of the needle to the other, is its share of half the way round the horn, on its
+ * leaf's side s. H: hornOf's, with C across the horn toward the eye. d, the direction from the ball's middle, is bent in place.
+ */
+export function bendOnHorn(d, H, { t, w }, s) {
+  if (!(t < HORN_BLEND)) return;
+  const mix = smooth((HORN_BLEND - t) / (HORN_BLEND - 1));
+  const g = H.th0 * Math.max(HORN_TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cw = -Math.cos(Math.PI * w), sw = Math.sin(Math.PI * w) * s;
+  for (let i = 0; i < 3; i++) d[i] = (1 - mix) * d[i] + mix * (cg * H.A[i] + sg * (cw * H.B[i] + sw * H.C[i]));
+  const l = len(d) || 1;
+  d[0] /= l; d[1] /= l; d[2] /= l;
 }
 
 // ---- ** : the tube ---------------------------------------------------------------------------------------------------
@@ -142,7 +165,7 @@ function tubePlan(scene, pose) {
     make(sim) {
       // (the axis in the world; the page's is the world's z)
       const o = sim.toWorld([P.center[0], P.center[1], P.center[2]]), a1 = sim.toWorld([P.center[0] + ax[0], P.center[1] + ax[1], P.center[2]]);
-      const aw = unit3([a1[0] - o[0], a1[1] - o[1], a1[2] - o[2]]);
+      const aw = norm([a1[0] - o[0], a1[1] - o[1], a1[2] - o[2]]);
       if (Math.abs(aw[2]) < 0.999) return null;                               // (not upright: no motion)
       const up = aw[2] < 0 ? -1 : 1, W = [0, 0, 0];
       return (x, y, z, sd, out) => {
@@ -246,7 +269,7 @@ function handlePlan(scene, pose) {
   // (the line's direction at each of its points, as gl3.js's tube has it: out of the port at its first point, into the
   // other port at its last, and along its neighbours between)
   const first = fromA ? A : B, last = fromA ? B : A, nP = path.length;
-  const dirAt = path.map((q, i) => (i === 0 ? unit3(first.dir) : i === nP - 1 ? unit3([-last.dir[0], -last.dir[1], -last.dir[2]]) : unit3([path[i + 1][0] - path[i - 1][0], path[i + 1][1] - path[i - 1][1], path[i + 1][2] - path[i - 1][2]])));
+  const dirAt = path.map((q, i) => (i === 0 ? norm(first.dir) : i === nP - 1 ? norm([-last.dir[0], -last.dir[1], -last.dir[2]]) : norm([path[i + 1][0] - path[i - 1][0], path[i + 1][1] - path[i - 1][1], path[i + 1][2] - path[i - 1][2]])));
   const tan = [0, 0, 0], mid = [0, 0, 0];
   /** The handle's line at u (0: A's rim, 1: B's): its point (mid) and its direction from A to B (tan), in the world. */
   const onLine = (u) => {
@@ -255,7 +278,7 @@ function handlePlan(scene, pose) {
     while (i < acc.length - 1 && acc[i] < s) i++;
     const f = acc[i] > acc[i - 1] ? Math.max(0, Math.min(1, (s - acc[i - 1]) / (acc[i] - acc[i - 1]))) : 0, a = path[i - 1], b = path[i], ta = dirAt[i - 1], tb3 = dirAt[i];
     mid[0] = a[0] + (b[0] - a[0]) * f; mid[1] = a[1] + (b[1] - a[1]) * f; mid[2] = a[2] + (b[2] - a[2]) * f;
-    const q = unit3([sg * (ta[0] + (tb3[0] - ta[0]) * f), 0, sg * (ta[2] + (tb3[2] - ta[2]) * f)]);
+    const q = norm([sg * (ta[0] + (tb3[0] - ta[0]) * f), 0, sg * (ta[2] + (tb3[2] - ta[2]) * f)]);
     tan[0] = q[0]; tan[1] = 0; tan[2] = q[2];
   };
   /** The handle's circle at u: the point at the angle f round it. Away from the hole is the line's direction turned a quarter, from ex toward m. */
@@ -505,7 +528,7 @@ function crosscapPlan(scene, pose) {
         }
         const cs = r ? Z / r : 0, sn = r ? X / r : 1;
         const mid = 0.5 * (1 + map.mu * cs * cs), a0 = Math.atan2(r * k0 * (1 - mid), mid - Y);
-        const wY = smooth01((Y - mid) / (1 - mid)), xc = clampNum(X, -1, 1);
+        const wY = smooth((Y - mid) / (1 - mid)), xc = clampNum(X, -1, 1);
         const dB = wY > 0 ? wY * (betaOf(xc) - Math.atan(k0 * xc)) : 0;
         const c0 = Math.cos(a0), s0 = Math.sin(a0), v0 = c0, v1 = s0 * cs, v2 = s0 * sn;
         const cd = Math.cos(dB), sdB = Math.sin(dB);
@@ -547,7 +570,7 @@ function bottlePlan(scene, pose) {
   if (dot(caps[0].dir, caps[1].dir) > -1 + 1e-6 || Math.abs(caps[0].thB - caps[1].thB) > 1e-9) return null;
   // (the cap on the picture's right, the world's −x, has the axes xi = b / 2)
   const [right, left] = caps[0].dir[0] < caps[1].dir[0] ? caps : [caps[1], caps[0]], atRight = crosscapPoint(ball, right), atLeft = crosscapPoint(ball, left);
-  const D = right.dir, N = right.front, X = cross3(D, N), { axis, across, glide: A, period: b } = P, O = P.center, all = 2 * CAP_SHARE + Math.PI - 2 * right.thB;
+  const D = right.dir, N = right.front, X = cross(D, N), { axis, across, glide: A, period: b } = P, O = P.center, all = 2 * CAP_SHARE + Math.PI - 2 * right.thB;
   return {
     kind: 'bottle', turn: 0, flat: true, oneSided: true,
     make() {
@@ -583,7 +606,7 @@ const crownTurn = (a, e) => turnOnto(a.corners, e.corners.map((order, i) => ({ t
  */
 function crownWay(a, scene, ball, ends, cell, N) {
   const e = a.to.e, R = ball.R, cup = cupOf({ ...ball, c: [0, 0, 0] }, e), { rim } = cup, prof = a.prof, turn = crownTurn(a, e);
-  const D = e.dir, ey = cross3(N, D), foot = (x) => (x.kind === 'spike' ? x.th0 : x.thB), wide = rim.wide[0];
+  const D = e.dir, ey = cross(N, D), foot = (x) => (x.kind === 'spike' ? x.th0 : x.thB), wide = rim.wide[0];
   // how far round the crown's axis the ball is its own
   let far = 1.35;
   for (const x of ends) if (x !== e) { const room = Math.acos(clampNum(dot(x.dir, D), -1, 1)) - foot(x) - foot(e); if (!(room > 0.02)) return false; far = Math.min(far, foot(e) + (x.kind === 'crown' ? 0.5 : 0.85) * room); }
@@ -671,12 +694,12 @@ function crownWay(a, scene, ball, ends, cell, N) {
  * mirror with corners goes along its crown's rim, a corner of it to a point of the cup and one at infinity up an open
  * end, and the sheet near it along the neck and over the gap (crownWay).
  *
- *   frame   { U, V, N, horn: { LOG, TOP, BLEND } }: the picture's plane and the horn's numbers, unfold.js's own
+ *   frame   { U, V, N }: the picture's plane, unfold.js's own
  */
 function necksPlan(scene, pose, feats, frame) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
-  if (!frame || !frame.horn || !ball || ball.shape || (pose.tubes || []).length) return null;
-  const { U, V, N, horn } = frame, ends = ball.ends || [];
+  if (!frame || !ball || ball.shape || (pose.tubes || []).length) return null;
+  const { U, V, N } = frame, ends = ball.ends || [];
   if (ends.length < 2 || ends.some((e) => !e.dir || Math.abs(dot(e.dir, N)) > 1e-6)) return null;
   const H = scene.hyp, cell = cellOf(H);
   if (!cell) return null;
@@ -732,7 +755,7 @@ function necksPlan(scene, pose, feats, frame) {
     else if (before && !after) azV[j] = before.to.az + before.prof.rim;
     else if (!after || after !== before) return null;                         // (a corner inside a mouth: its place is the mouth's own)
   }
-  const crowns = tEnds.filter((a) => a.type === 'crown'), reach = ballReach(crowns.length ? { R: ball.R, ends: ends.filter((e) => e.kind !== 'crown') } : ball, horn.LOG);
+  const crowns = tEnds.filter((a) => a.type === 'crown'), reach = ballReach(crowns.length ? { R: ball.R, ends: ends.filter((e) => e.kind !== 'crown') } : ball, HORN_LOG);
   if (!reach) return null;
   for (const a of crowns) if (!crownWay(a, scene, ball, ends, cell, N)) return null;
   let round = 0;
@@ -770,13 +793,7 @@ function necksPlan(scene, pose, feats, frame) {
     kind: 'necks', turn: best.turn, match,
     make(sim) {
       const c0 = ball.c, P = [0, 0, 0], d = [0, 0, 0], db = [0, 0, 0];
-      // (a cusp's horn: its axis, and across it in the figure's plane toward the needle's second side, as the place carries the paper's own direction)
-      const horns = [];
-      for (const { cu, a } of cusps) {
-        const e = a.to.e, o0 = sim.toWorld([0, 0, 0]), o1 = sim.toWorld([cu.across[0], cu.across[1], 0]), wb = [o1[0] - o0[0], o1[1] - o0[1], o1[2] - o0[2]];
-        const kA = dot(wb, e.dir), b = [wb[0] - kA * e.dir[0], wb[1] - kA * e.dir[1], wb[2] - kA * e.dir[2]], lb = Math.hypot(b[0], b[1], b[2]);
-        if (lb > 1e-9) horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: [b[0] / lb, b[1] / lb, b[2] / lb], th0: e.th0 });
-      }
+      const horns = cusps.map(({ cu, a }) => hornOf(cu, a.to.e, sim.toWorld)).filter(Boolean).map((H) => ({ ...H, C: N }));
       /** Where the mouth of the side sd is at the share tau of its way round, on the leaf s: the direction from the ball's middle. */
       const mouthDir = (sd, tau, s) => { const cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s; for (let i = 0; i < 3; i++) db[i] = sd.cg * sd.ax[i] + sd.sg * (cs * sd.ey[i] + sn * N[i]); };
       /** Where the rim of T goes at the share f of the side sd. */
@@ -796,6 +813,7 @@ function necksPlan(scene, pose, feats, frame) {
         const a = crowns.find((x) => x.needles.includes(nd));
         mouthDir(sides[a.side], a.across(nd, w), 1); seen(q);
       })) : null, flat = [0, 0], at = { P, Q: [0, 0, 0], f: 0 };
+      const waists = sides.filter((sd) => sd.open);
       const turns = crowns.some((a) => a.round) ? { axles: crowns.map((a) => ({ o: c0, d: a.to.e.dir })), at: { i: 0, by: 0 } } : null;
       /** A point of the crown a, told from the ball's middle: into the world, and by how far it is turned. */
       const onCrown = (a, out) => { for (let i = 0; i < 3; i++) out[i] += c0[i]; if (turns) { turns.at.i = crowns.indexOf(a); turns.at.by = a.turned; } return out; };
@@ -804,14 +822,11 @@ function necksPlan(scene, pose, feats, frame) {
         if (turns) turns.at.by = 0;
         paperOf(x, y, z, at);
         // beyond a waist: the collar, on the bell
-        let col = null, deep = -1e-7;
-        for (const sd of sides) { if (!sd.open) continue; const v = form(P, sd.n); if (v < deep) { deep = v; col = sd; } }
+        const col = inCollar(waists, P);
         if (col) {
-          const e = col.e, rings = col.rings, last = rings.length - 1, tau = shareOf(col, footOn(col.n, P));
-          const q = clampNum(Math.asinh(-deep) / COLLAR, 0, 1) * last, i0 = Math.min(last - 1, Math.floor(q)), fr = q - i0;
-          const A = rings[i0].A + (rings[i0 + 1].A - rings[i0].A) * fr, Bq = rings[i0].B + (rings[i0 + 1].B - rings[i0].B) * fr;
-          const cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s, h = e.rimH + e.rimR * A, w = e.rimR * Bq;
-          for (let i = 0; i < 3; i++) out[i] = c0[i] + col.ax[i] * h + w * (cs * col.ey[i] + sn * N[i]);
+          const { sd, tau } = col, { e, ax, ey } = sd, bell = onBell(sd.rings, col.far);
+          const cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s, h = e.rimH + e.rimR * bell.A, w = e.rimR * bell.B;
+          for (let i = 0; i < 3; i++) out[i] = c0[i] + ax[i] * h + w * (cs * ey[i] + sn * N[i]);
           return out;
         }
         // up a crown's open end
@@ -831,16 +846,8 @@ function necksPlan(scene, pose, feats, frame) {
           const q = 2 / (1 + flat[0] * flat[0] + flat[1] * flat[1]);
           for (let i = 0; i < 3; i++) d[i] = q * (flat[0] * U[i] + flat[1] * V[i]) + s * (q - 1) * N[i];
         }
-        // near a cusp: by where the point is in the needle (unfold.js, the pillow's horns)
-        for (const Hn of horns) {
-          const { t, w } = inNeedle(Hn, at);
-          if (!(t < horn.BLEND)) continue;
-          const mix = smooth01((horn.BLEND - t) / (horn.BLEND - 1));
-          const g = Hn.th0 * Math.max(horn.TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cq = -Math.cos(Math.PI * w), sq = Math.sin(Math.PI * w) * s;
-          for (let i = 0; i < 3; i++) d[i] = (1 - mix) * d[i] + mix * (cg * Hn.A[i] + sg * (cq * Hn.B[i] + sq * N[i]));
-          const dl = Math.hypot(d[0], d[1], d[2]) || 1;
-          d[0] /= dl; d[1] /= dl; d[2] /= dl;
-        }
+        // near a cusp: by where the point is in the needle
+        for (const Hn of horns) bendOnHorn(d, Hn, inNeedle(Hn, at), s);
         // by a crown: along its neck, over the gap and up its cup
         for (const a of crowns) if (a.put(d, s, out)) return onCrown(a, out);
         const r = reach(d);
@@ -916,7 +923,7 @@ function bareConePlan(scene, pose, frame) {
   const { U, V, N } = frame, ic = ics[0], rim = roundRim(pl.contour, ic), G = H.globe, lift = plateLift(pl);
   if (!rim) return null;
   // the sector as seen from the cone point: e1 along the first side that meets there, e2 across it toward the other
-  const a = K.verts[0], k1 = dot(K.verts[1], a), e1 = unit3(K.verts[1].map((x, i) => x - k1 * a[i])), k2 = dot(K.verts[2], a), k3 = dot(K.verts[2], e1), e2 = unit3(K.verts[2].map((x, i) => x - k2 * a[i] - k3 * e1[i]));
+  const a = K.verts[0], k1 = dot(K.verts[1], a), e1 = norm(K.verts[1].map((x, i) => x - k1 * a[i])), k2 = dot(K.verts[2], a), k3 = dot(K.verts[2], e1), e2 = norm(K.verts[2].map((x, i) => x - k2 * a[i] - k3 * e1[i]));
   const span = Math.PI / K.orders[0], way = a[0] * (e1[1] * e2[2] - e1[2] * e2[1]) + a[1] * (e1[2] * e2[0] - e1[0] * e2[2]) + a[2] * (e1[0] * e2[1] - e1[1] * e2[0]) > 0 ? 1 : -1;
   const match = new Map(scene.cones.map((c) => [c.cls, ic.f]));
   return {
@@ -962,7 +969,7 @@ export function leastTurn(scene, sim, c, { U, V }, start) {
  * sphere's with two cone points or with one in a bare mirror, and of the hyperbolic plane for a ball with necks and for
  * the tubes and plates of unfold-lead-hyp.js.
  *   scene  unfold.js's scene, mapped closed (t = 1);   pose, feats   the page's figure
- *   frame  the picture's plane and the horn's numbers (necksPlan); without it a hyperbolic scene has no plan
+ *   frame  the picture's plane (necksPlan); without it a hyperbolic scene has no plan
  */
 export function leadPlan(scene, pose, feats, frame = null) {
   if (!scene || !scene.group || !pose || !pose.pieces) return null;

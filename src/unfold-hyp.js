@@ -16,6 +16,7 @@ import {
   EYE_STEPS, bakeDiscSize, initHypScene, pushBaseEdges, finalizeEyeWay, smoothEyeWay, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
 import { mouthCorners, ontoRims } from './unfold-cell.js';
+import { HORN_MOUTH } from './unfold-lead.js';
 import { tubeRims } from './rim.js';
 import { canUnfoldSph, buildUnfoldSph } from './unfold-sph.js';
 import { canUnfoldOpen, buildUnfoldOpen } from './unfold-open.js';
@@ -93,12 +94,11 @@ function projectDiscInto(out, chart, ra, blend = 1) {
 
 const chartParamFor = (chart) => (isRadialChart(chart) ? radialParam(chart) : 0);
 
+export { HORN_MOUTH };
 /** The mesh of the tile that folds: in rings about the cell's middle, as fine as the ball it is at the start asks (vendor/folding/fan.js). */
 export const DENSITY = 'fan';
 /** A line of that tile takes at least this many steps to the tile's size (its area's root). */
 const LINE_STEPS = 80;
-/** A cusp's needle counts as begun where it is this share as wide as at the middle of the cell (the first leg: unfold.js). */
-export const HORN_MOUTH = 0.35;
 const CREASE_RGB = hexToRgb(CREASE_COLOR), COPY_RGB = hexToRgb('#8a8a93');
 const RIM = (() => { const n = 240, p = new Float32Array(3 * (n + 1)); for (let i = 0; i <= n; i++) { const a = (2 * Math.PI * i) / n; p[3 * i] = Math.cos(a); p[3 * i + 1] = Math.sin(a); } return p; })();
 

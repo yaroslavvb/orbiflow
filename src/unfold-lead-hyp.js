@@ -13,18 +13,8 @@
 import { buildExtendedMesh } from './gl3-mesh.js';
 import { HORN_LEN, endHalf } from './open-end.js';
 import { skirtOf, tubePlace, tubeRims } from './rim.js';
-import { dist, form, footOn, unit } from './vendor/folding/hyperbolic/h2.js';
-import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
-import { cellOf, downIn, evenWay, evenWithin, howDeep, inNeedle, ontoRims, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, ON_RIM, TURN_MOST } from './unfold-cell.js';
-
-const clampNum = (x, a, b) => (x < a ? a : x > b ? b : x);
-
-/** A point of a funnel's collar (hyperbolic/mesh.js): { sd: the waist it is beyond, tau: its place along it, far: its share of the collar's width }, or null for a point within T. */
-function inCollar(waists, P) {
-  let sd = null, deep = -1e-7;
-  for (const s of waists) { const v = form(P, s.n); if (v < deep) { deep = v; sd = s; } }
-  return sd ? { sd, tau: shareOf(sd, footOn(sd.n, P)), far: clampNum(Math.asinh(-deep) / COLLAR, 0, 1) } : null;
-}
+import { dist, form, unit } from './vendor/folding/hyperbolic/h2.js';
+import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, ontoRims, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, ON_RIM, TURN_MOST } from './unfold-cell.js';
 
 // ---- ∗22∗, ∗2∗2, f∗2: a tube whose mirrors have corners ------------------------------------------------------------------
 
@@ -89,8 +79,8 @@ export function sleevePlan(scene, pose) {
       paperOf(x, y, z, at);
       const col = inCollar(waists, at.P);
       if (col) {
-        const g = col.far * (rings.length - 1), i = Math.min(rings.length - 2, Math.floor(g)), fr = g - i;
-        return goes(s * Math.PI * (1 - col.tau), best.up, R * (rings[i].B + (rings[i + 1].B - rings[i].B) * fr), R * (rings[i].A + (rings[i + 1].A - rings[i].A) * fr), out);
+        const bell = onBell(rings, col.far);
+        return goes(s * Math.PI * (1 - col.tau), best.up, R * bell.B, R * bell.A, out);
       }
       const nd = needles.find((e) => inNeedle(e, at).t < 1);
       if (nd) {

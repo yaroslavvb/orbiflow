@@ -11,10 +11,12 @@
 
 import { form, apply, footOn, dist, fromDisc, ORIGIN } from './vendor/folding/hyperbolic/h2.js';
 import { towardRim } from './vendor/folding/hyperbolic/kaleido.js';
+import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
 
-const TAU = 2 * Math.PI;
-const wrapTau = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
-const wrapPi = (a) => a - TAU * Math.round(a / TAU);
+export const TAU = 2 * Math.PI;
+export const wrapTau = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
+export const wrapPi = (a) => a - TAU * Math.round(a / TAU);
+export const clampNum = (x, a, b) => (x < a ? a : x > b ? b : x);
 // (a ray that ends at a corner at infinity is cut this near the paper's rim)
 const RIM_NEAR = 1 - 1e-9;
 /** A point is on T's rim from this share of its ray on: the sheet's points are single precision numbers. */
@@ -171,6 +173,17 @@ export function paperOf(x, y, z, at) {
 export function inNeedle(nd, { Q, f }) {
   const a = Math.max(0, form(Q, nd.n1)), b = Math.max(0, form(Q, nd.n2));
   return { t: f > 0 ? (a + b) / nd.mouth : 0, w: a + b > 1e-300 ? a / (a + b) : 0.5 };
+}
+/** A point of a funnel's collar (hyperbolic/mesh.js): { sd: the waist it is beyond, tau: its place along it, far: its share of the collar's width }, or null for a point within T. */
+export function inCollar(waists, P) {
+  let sd = null, deep = -1e-7;
+  for (const s of waists) { const v = form(P, s.n); if (v < deep) { deep = v; sd = s; } }
+  return sd ? { sd, tau: shareOf(sd, footOn(sd.n, P)), far: clampNum(Math.asinh(-deep) / COLLAR, 0, 1) } : null;
+}
+/** The page's bell (figure.js, BELL), which is such a collar, at the share `far` of its length: how far up its axis from the rim (A) and how far out (B), in the rim's radii. */
+export function onBell(rings, far) {
+  const last = rings.length - 1, q = far * last, i = Math.min(last - 1, Math.floor(q)), f = q - i, r0 = rings[i], r1 = rings[i + 1];
+  return { A: r0.A + (r1.A - r0.A) * f, B: r0.B + (r1.B - r0.B) * f };
 }
 /**
  * The ray from T's middle through the point P: the side sd it ends on, how far round it is from that side's first ray

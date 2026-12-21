@@ -15,10 +15,11 @@ import {
   EYE_PACE, EYE_STEPS, pushBaseEdges, finalizeEyeWay, growEyeWay, smoothEyeWay, evalEyeFrame, handleLeadSets,
   toKleinPt, fromKleinPt,
 } from './unfold-handle.js';
-import { leadPlan, leastTurn } from './unfold-lead.js';
-import { turnAbout } from './unfold-cell.js';
+import { ballReach, bendOnHorn, hornOf, leadPlan, leastTurn, HORN_LOG } from './unfold-lead.js';
+import { inNeedle, turnAbout } from './unfold-cell.js';
 import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';
 import { apply as applyH, inv as invH, boost as boostH } from './vendor/folding/hyperbolic/h2.js';
+import { cross, scale } from './vendor/zipper/geo/vec.js';
 import { HOME_EYE, homeAxes } from './round-plate.js';
 import { axesOf, qconj, qmul, qpow, rollQ, viewOf } from './turn.js';
 import { fadeCol } from './gl3-mesh.js';
@@ -26,6 +27,7 @@ import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, 
 
 export { journeyOf, stateOf, stopOf, nextTarget, segmentSeconds, normalizeState, AT_STOP } from './vendor/folding/journey.js';
 export { EYE_PACE };
+export { HORN_LOG, HORN_TOP, HORN_BLEND } from './unfold-lead.js';
 /** a then b as one rotation: the quaternion b·a is qmul(b, a) (Hamilton's product, [x, y, z, w]): turn.js's. */
 export { qmul };
 
@@ -651,10 +653,6 @@ const WAYS_MOST = 60000;
 const FIT_WORST = 0.4;
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
-/** A cusp's horn on the page's figure narrows to a twentieth of its foot (gl3.js, hornRings: T0 = 0.05). */
-export const HORN_LOG = Math.log(20), HORN_TOP = 0.05;
-/** A pillow's needle is on the horn where it is no wider than its mouth, and comes off it by HORN_BLEND times that width. */
-export const HORN_BLEND = 2.2;
 /** How far toward its sides a leaf of the ball goes over by the map of its middle, which has no corners (the ball's start, below). */
 const MIDDLE = 0.8;
 /** The ends of a ball may stand this far out of the picture's plane (the sine of it), and its sheet still start on it: of more than ten the page stands every other one 20 degrees before the plane and behind it (figure.js, placeHomes). */
@@ -1133,6 +1131,12 @@ function fitOnFigure(scene, fig) {
   };
   const isKleinHyp = !!(scene.hyp && scene.hyp.chart === 'klein' && !round && !scene.hyp.open);
   const toKleinToWorld = (fn) => (p, out) => fn(toKleinPt(p[0], p[1], p[2] || 0), out);
+  /** The paper's point under a point of the closed sheet, up to a factor f, 0 on the paper's rim (unfold-cell.js, paperOf), in the scene's own chart. */
+  const paper = { Q: [0, 0, 0], f: 0 }, paperUnder = (x, y, z, at) => {
+    const r2 = x * x + y * y + z * z, f = r2 < 1 ? (isKleinHyp ? 1 / Math.sqrt(1 - r2) : 1 / (1 - r2)) : 0;
+    at.Q[0] = (isKleinHyp ? x : 2 * x) * f; at.Q[1] = (isKleinHyp ? y : 2 * y) * f; at.Q[2] = (isKleinHyp ? 1 : 1 + r2) * f; at.f = f;
+    return at;
+  };
   if (!M && (!scene.hyp || round) && one && one.shape === 'plate' && one.plate && scene.group.fold === 'hinge') {
     const pl = one.plate, cps = (pl.cornerPts || []).filter((cp) => !cp.ideal), ics = pl.interiorCones || [], contour = pl.contour;
     const mir = corners.filter((c) => c.onMirror), con = corners.filter((c) => !c.onMirror);
@@ -1238,9 +1242,8 @@ function fitOnFigure(scene, fig) {
     /** Where on the plate a point of the closed sheet starts, in the world. */
     const startW = (x, y, sd, z, out) => {
       // (the paper's point under this point of the ball's picture: hyperbolic/fold.js lifts a point off the paper at right angles)
-      const r2 = x * x + y * y + z * z, f = r2 < 1 ? (isKleinHyp ? 1 / Math.sqrt(1 - r2) : 1 / (1 - r2)) : 0;
-      const q0 = (isKleinHyp ? x : 2 * x) * f, q1 = (isKleinHyp ? y : 2 * y) * f, q2 = (isKleinHyp ? 1 : 1 + r2) * f, l = Math.sqrt(Math.max(1e-300, q2 * q2 - q0 * q0 - q1 * q1));
-      Q[0] = q0 / l; Q[1] = q1 / l; Q[2] = q2 / l;
+      const q = paperUnder(x, y, z, paper).Q, l = Math.sqrt(Math.max(1e-300, q[2] * q[2] - q[0] * q[0] - q[1] * q[1]));
+      Q[0] = q[0] / l; Q[1] = q[1] / l; Q[2] = q[2] / l;
       applyH(Bi, Q, P);
       const re = Math.hypot(P[0], P[1]) / (1 + P[2]);
       const a = re > 1e-12 ? Math.max(0, Math.min(A[k - 1], way * wrap(Math.atan2(P[1], P[0]) - a1))) : 0;
@@ -1292,11 +1295,11 @@ function fitOnFigure(scene, fig) {
     // them to the figure's (the pouch: its two cone points and its mouth); or so that the seam round the ring's
     // tube opens where the handle has its waist.
     // (a ball with necks, of the hyperbolic plane: a mirror's rim or a funnel beside cone points and cusps. It is
-    //  given the picture's plane and the horn's numbers, which are this file's)
+    //  given the picture's plane, which is this file's)
     const base = standIn();
     const wrapKlein = isKleinHyp && !scene.hyp.handle;
     if (wrapKlein) { scene.hyp.chart = 'disc'; mapUnfold(scene, 1); }
-    const plan = leadPlan(scene, pose, feats, { U: PLANE_U, V: PLANE_V, N: PLANE_N, horn: { LOG: HORN_LOG, TOP: HORN_TOP, BLEND: HORN_BLEND } });
+    const plan = leadPlan(scene, pose, feats, { U: PLANE_U, V: PLANE_V, N: PLANE_N });
     if (!plan) {
       if (wrapKlein) { scene.hyp.chart = 'klein'; mapUnfold(scene, 1); }
       if (scene.hyp && scene.hyp.handle) {
@@ -1402,24 +1405,18 @@ function fitOnFigure(scene, fig) {
     };
     const wide = 1 / Math.sqrt(Math.cos(Math.PI / psi.length)) / (D[0] * D[2] - D[1] * D[1]);
     const L = [(E[0] * D[2] - E[1] * D[1]) * wide, (E[1] * D[0] - E[0] * D[1]) * wide, (E[2] * D[2] - E[3] * D[1]) * wide, (E[3] * D[0] - E[2] * D[1]) * wide];
-    // (a cusp's end is a horn, gl3.js hornRings: at the angle g from its axis it stands h s^1.5 high, s = ln(th0 / g) / ln 20, 1 at most)
-    const spikes = ball.ends.map((e) => ({ dir: e.dir, th0: e.th0, h: e.h, cusp: !!e.cusp }));
+    const reach = ballReach(ball, HORN_LOG);
     // A cusp. The pillow has a needle there, two leaves of it, that runs to the rim of its world and is thinner
     // than a line for most of the way; the figure has a horn. The sectors above would lay the needle along one line
-    // of the horn. So near a cusp a point goes by where it is in the needle: how wide the needle is there, against
-    // its width at the mouth, is how far up the horn it starts (the horn's own width falls the same way), and its
-    // share of the way across, from one side of the needle to the other, is its share of half the way round the
-    // horn, on its leaf's side. (unfold-hyp.js names the cusps: the rim's point, the two sides, the mouth's width.)
+    // of the horn. So near a cusp a point goes by where it is in the needle (unfold-lead.js, bendOnHorn).
     const horns = [];
     for (const cu of (scene.hyp && scene.hyp.cusps) || []) {
       const k = corners.findIndex((c) => c.cls === cu.cls), e = k >= 0 ? dst[M.perm[k]].end : null;
       if (!e || !e.cusp || !(cu.mouth > 0)) continue;
-      // (across the horn, in the figure's plane, toward the needle's second side: the pillow's own direction, carried by the place)
-      const o0 = place.toWorld([0, 0, 0]), o1 = place.toWorld([cu.across[0], cu.across[1], 0]), wb = [o1[0] - o0[0], o1[1] - o0[1], o1[2] - o0[2]];
-      const kA = dot3(wb, e.dir), B = [wb[0] - kA * e.dir[0], wb[1] - kA * e.dir[1], wb[2] - kA * e.dir[2]], lb = Math.hypot(B[0], B[1], B[2]);
-      if (!(lb > 1e-9)) continue;
-      const b = [B[0] / lb, B[1] / lb, B[2] / lb], c = [e.dir[1] * b[2] - e.dir[2] * b[1], e.dir[2] * b[0] - e.dir[0] * b[2], e.dir[0] * b[1] - e.dir[1] * b[0]], to = dot3(c, PLANE_N) < 0 ? -1 : 1;
-      horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: b, C: [to * c[0], to * c[1], to * c[2]], th0: e.th0 });      // (C: across the horn, toward the eye)
+      const H = hornOf(cu, e, place.toWorld);
+      if (!H) continue;
+      const c = cross(H.A, H.B);
+      horns.push({ ...H, C: scale(c, dot3(c, PLANE_N) < 0 ? -1 : 1) });
     }
     start = (x, y, sd, out, z = 0) => {
       const st = straight(x, y, z);
@@ -1431,25 +1428,10 @@ function fitOnFigure(scene, fig) {
       const d = [cs * PLANE_N[0] + sn * (ca * PLANE_U[0] + sa * PLANE_V[0]), cs * PLANE_N[1] + sn * (ca * PLANE_U[1] + sa * PLANE_V[1]), cs * PLANE_N[2] + sn * (ca * PLANE_U[2] + sa * PLANE_V[2])];
       if (horns.length) {
         // (the point of the paper under this point of the ball's picture, up to a factor: the two forms' ratio and their sum are all that is read)
-        const r2 = x * x + y * y + z * z, f = r2 < 1 ? (isKleinHyp ? 1 / Math.sqrt(1 - r2) : 1 / (1 - r2)) : 0;
-        const P0 = (isKleinHyp ? x : 2 * x) * f, P1 = (isKleinHyp ? y : 2 * y) * f, P2 = (isKleinHyp ? 1 : 1 + r2) * f;
-        for (const H of horns) {
-          const a = Math.max(0, P0 * H.n1[0] + P1 * H.n1[1] - P2 * H.n1[2]), b = Math.max(0, P0 * H.n2[0] + P1 * H.n2[1] - P2 * H.n2[2]);
-          const t = f > 0 ? (a + b) / H.mouth : 0;
-          if (!(t < HORN_BLEND)) continue;
-          const om = smooth((HORN_BLEND - t) / (HORN_BLEND - 1)), w = a + b > 1e-300 ? a / (a + b) : 0.5;
-          const g = H.th0 * Math.max(HORN_TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cw = -Math.cos(Math.PI * w), sw = Math.sin(Math.PI * w) * (sd < 0 ? -1 : 1);
-          for (let i = 0; i < 3; i++) d[i] = (1 - om) * d[i] + om * (cg * H.A[i] + sg * (cw * H.B[i] + sw * H.C[i]));
-          const l = Math.hypot(d[0], d[1], d[2]) || 1;
-          d[0] /= l; d[1] /= l; d[2] /= l;
-        }
+        paperUnder(x, y, z, paper);
+        for (const H of horns) bendOnHorn(d, H, inNeedle(H, paper), sd < 0 ? -1 : 1);
       }
-      let r = ball.R;
-      for (const e of spikes) {
-        const g = Math.acos(Math.max(-1, Math.min(1, dot3(d, e.dir))));
-        if (!(g < e.th0)) continue;
-        r += e.cusp ? e.h * Math.pow(Math.min(1, Math.log(e.th0 / Math.max(g, 1e-12)) / HORN_LOG), 1.5) : e.h * Math.pow(1 - g / e.th0, 1.5);
-      }
+      const r = reach(d);
       W[0] = ball.c[0] + r * d[0]; W[1] = ball.c[1] + r * d[1]; W[2] = ball.c[2] + r * d[2];
       return toFold(W, out);
     };

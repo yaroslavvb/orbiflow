@@ -12,12 +12,11 @@ import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { crosscapPoint } from './gl3-mesh.js';
 import { tx } from './hyp.js';
 import { COLLAR, COLLAR_ROWS, needleRows } from './vendor/folding/hyperbolic/mesh.js';
-import { ballReach } from './unfold-lead.js';
+import { ballReach, bendOnHorn, HORN_LOG, HORN_MOUTH } from './unfold-lead.js';
+import { inNeedle, onBell } from './unfold-cell.js';
 import { cupOf } from './rim.js';
 import { HORN_LEN, endHalf } from './open-end.js';
 import { sub, addScaled, dot, cross, norm, len, lerp } from './vendor/zipper/geo/vec.js';
-
-const HORN_LOG = Math.log(20), HORN_TOP = 0.05, HORN_BLEND = 2.2, HORN_MOUTH = 0.35;
 
 const PI = Math.PI;
 export const clamp01 = (v) => { const x = Number(v); return x > 0 ? (x < 1 ? x : 1) : 0; };
@@ -1427,11 +1426,10 @@ export function handleLeadSets(scene, place, pose) {
   for (const F of W.funnels) {
     const rim = rimOf(funnelAt, F);
     if (!rim) return null;
-    const { e, round } = rim, rings = e.bell.rings, last = rings.length - 1;
+    const { e, round } = rim;
     funnelEval.push((tau, far, piece) => {
-      const q = clamp01(far) * last, i0 = Math.min(last - 1, Math.floor(q)), fr = q - i0;
-      const A = rings[i0].A + (rings[i0 + 1].A - rings[i0].A) * fr, Bq = rings[i0].B + (rings[i0 + 1].B - rings[i0].B) * fr;
-      return round(tau, piece, e.rimH + e.rimR * A, e.rimR * Bq);
+      const bell = onBell(e.bell.rings, clamp01(far));
+      return round(tau, piece, e.rimH + e.rimR * bell.A, e.rimR * bell.B);
     });
   }
   for (const M of W.mirrors) {
@@ -1469,18 +1467,8 @@ export function handleLeadSets(scene, place, pose) {
       dBall = onAxes((rEq / l) * Math.cos(azW), (rEq / l) * Math.sin(azW), z / l);
     } else dBall = norm(onAxes(rec.X, rec.Y, z));
     if (cuspHorns.length) {
-      const q = [rec.q0, rec.q1, rec.q2];
-      for (const H of cuspHorns) {
-        const a = Math.max(0, form(q, H.n1)), b = Math.max(0, form(q, H.n2)), t = (a + b) / H.mouth;
-        if (!(t < HORN_BLEND)) continue;
-        const om = smooth((HORN_BLEND - t) / (HORN_BLEND - 1)), w = a + b > 1e-300 ? a / (a + b) : 0.5;
-        const g = H.th0 * Math.max(HORN_TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cw = -Math.cos(PI * w), sw = Math.sin(PI * w) * (rec.piece ? 1 : -1);
-        dBall = norm([
-          (1 - om) * dBall[0] + om * (cg * H.A[0] + sg * (cw * H.B[0] + sw * H.C[0])),
-          (1 - om) * dBall[1] + om * (cg * H.A[1] + sg * (cw * H.B[1] + sw * H.C[1])),
-          (1 - om) * dBall[2] + om * (cg * H.A[2] + sg * (cw * H.B[2] + sw * H.C[2])),
-        ]);
-      }
+      const at = { Q: [rec.q0, rec.q1, rec.q2], f: 1 };
+      for (const H of cuspHorns) bendOnHorn(dBall, H, inNeedle(H, at), rec.piece ? 1 : -1);
     }
     const p = addScaled(ball.c, dBall, reach(dBall));
     if (rec.fIdx >= 0) {
