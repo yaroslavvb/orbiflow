@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 
@@ -17,9 +17,11 @@ ${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}`;
 
 // The band (uChart == 4, chart.js): the half-plane whose point at infinity is the strip's endless end, through a logarithm,
 // w = e^(x + i y) turned by a quarter. On portrait canvases (uSize.y > uSize.x) the strip is rotated 90 deg CCW upright.
+/** The GLSL of x and y at the place `css` (CSS px): along the strip, and across it from its middle. */
+const bandXY = (css) => `(uSize.y > uSize.x ? vec2(uCenter.y - ${css}.y, uCenter.x - ${css}.x) : vec2(${css}.x - uCenter.x, uCenter.y - ${css}.y)) / uUhp.y`;
 const BAND_W_GLSL = `
 vec2 bandW(vec2 css) {
-  vec2 z = (uSize.y > uSize.x ? vec2(uCenter.y - css.y, uCenter.x - css.x) : vec2(css.x - uCenter.x, uCenter.y - css.y)) / uUhp.y;
+  vec2 z = ${bandXY('css')};
   return exp(z.x) * vec2(-sin(z.y), cos(z.y));
 }
 /** CSS px to a unit of the coordinates uv that lines are told in. */
@@ -194,14 +196,28 @@ void main() {
   o = vec4(uGround * cov, cov);
 }`;
 
-export const RIBBON_VS = `${RIBBON_COMMON_VS_HEAD}layout(location=0) in vec3 aPrev;
+// A corner of a strip laid along an outline (chain-gl-geom.js, buildStripData), for the ribbons and for the fields below:
+// what it is told; the ways u1 and u2 of the two pieces that meet in it; and, once sumN is the sum of their normals, the
+// way the strip's edge goes out there (bn), and how much further than along a straight piece (miter).
+const STRIP_IN_GLSL = `layout(location=0) in vec3 aPrev;
 layout(location=1) in vec3 aCurr;
 layout(location=2) in vec3 aNext;
 layout(location=3) in vec3 aMeta;
 layout(location=4) in vec3 aT0;
 layout(location=5) in vec3 aT1;
 layout(location=6) in vec3 aT2;
-uniform vec3 uCenterPt;
+`, STRIP_WAYS_GLSL = `  vec2 d1 = PCurr - PPrev, d2 = PNext - PCurr;
+  float l1 = length(d1), l2 = length(d2);
+  vec2 u1 = l1 > 1e-4 ? d1 / l1 : (l2 > 1e-4 ? d2 / l2 : vec2(1.0, 0.0));
+  vec2 u2 = l2 > 1e-4 ? d2 / l2 : u1;
+  if (aMeta.y < -0.5) u1 = u2;
+  else if (aMeta.y > 0.5) u2 = u1;
+`, STRIP_MITER_GLSL = `  float ln = length(sumN);
+  vec2 bn = ln > 1e-4 ? sumN / ln : n1;
+  float miter = min(1.8, 1.0 / max(0.35, dot(bn, n1)));
+`;
+
+export const RIBBON_VS = `${RIBBON_COMMON_VS_HEAD}${STRIP_IN_GLSL}uniform vec3 uCenterPt;
 out float vAcrossPx;
 out float vCapPx;
 out float vHalfW;
@@ -216,19 +232,10 @@ void main() {
   vec2 PCurr = proj(pCurr, kCurr);
   vec2 PNext = proj(T * aNext, kNext);
 
-  vec2 d1 = PCurr - PPrev, d2 = PNext - PCurr;
-  float l1 = length(d1), l2 = length(d2);
-  vec2 u1 = l1 > 1e-4 ? d1 / l1 : (l2 > 1e-4 ? d2 / l2 : vec2(1.0, 0.0));
-  vec2 u2 = l2 > 1e-4 ? d2 / l2 : u1;
-  if (aMeta.y < -0.5) u1 = u2;
-  else if (aMeta.y > 0.5) u2 = u1;
-
+${STRIP_WAYS_GLSL}
   vec2 n1 = vec2(-u1.y, u1.x), n2 = vec2(-u2.y, u2.x);
   vec2 sumN = n1 + n2;
-  float ln = length(sumN);
-  vec2 bn = ln > 1e-4 ? sumN / ln : n1;
-  float miter = min(1.8, 1.0 / max(0.35, dot(bn, n1)));
-
+${STRIP_MITER_GLSL}
   float kWidth = kCurr;
   if (uChart == 2) {
     float invZ = 1.0 / max(1.0, pCurr.z);
@@ -325,27 +332,11 @@ float wideAt(float k) { return 1.5 * uReach * k + 2.0; }
 void main() {
 ${main}}`;
 
-export const BAND_FIELD_VS = bandFieldVS(`layout(location=0) in vec3 aPrev;
-layout(location=1) in vec3 aCurr;
-layout(location=2) in vec3 aNext;
-layout(location=3) in vec3 aMeta;
-layout(location=4) in vec3 aT0;
-layout(location=5) in vec3 aT1;
-layout(location=6) in vec3 aT2;
-`, `  mat3 T = mat3(aT0, aT1, aT2);
+export const BAND_FIELD_VS = bandFieldVS(STRIP_IN_GLSL, `  mat3 T = mat3(aT0, aT1, aT2);
   float kPrev, kCurr, kNext;
   vec2 PPrev = proj(T * aPrev, kPrev), PCurr = proj(T * aCurr, kCurr), PNext = proj(T * aNext, kNext);
-  vec2 d1 = PCurr - PPrev, d2 = PNext - PCurr;
-  float l1 = length(d1), l2 = length(d2);
-  vec2 u1 = l1 > 1e-4 ? d1 / l1 : (l2 > 1e-4 ? d2 / l2 : vec2(1.0, 0.0));
-  vec2 u2 = l2 > 1e-4 ? d2 / l2 : u1;
-  if (aMeta.y < -0.5) u1 = u2;
-  else if (aMeta.y > 0.5) u2 = u1;
-  vec2 n1 = vec2(-u1.y, u1.x), sumN = n1 + vec2(-u2.y, u2.x);
-  float ln = length(sumN);
-  vec2 bn = ln > 1e-4 ? sumN / ln : n1;
-  float miter = min(1.8, 1.0 / max(0.35, dot(bn, n1)));
-  lay(PCurr + (bn * (aMeta.x * miter) + (aMeta.y > 0.5 ? u2 : u1) * aMeta.z) * wideAt(kCurr), PPrev, PCurr);
+${STRIP_WAYS_GLSL}  vec2 n1 = vec2(-u1.y, u1.x), sumN = n1 + vec2(-u2.y, u2.x);
+${STRIP_MITER_GLSL}  lay(PCurr + (bn * (aMeta.x * miter) + (aMeta.y > 0.5 ? u2 : u1) * aMeta.z) * wideAt(kCurr), PPrev, PCurr);
 `);
 
 export const BAND_FIELD_DOT_VS = bandFieldVS(`layout(location=0) in vec2 aCorner;
@@ -737,7 +728,7 @@ out vec2 vArcDir;
 ${NDC_GLSL}${BAND_LINE_GLSL}
 // (where along the line a place of the picture lies, as bandAt counts it)
 float bandU(vec3 v, vec2 css) {
-  vec2 z = (uSize.y > uSize.x ? vec2(uCenter.y - css.y, uCenter.x - css.x) : vec2(css.x - uCenter.x, uCenter.y - css.y)) / uUhp.y;
+  vec2 z = ${bandXY('css')};
   return atan(v.x * sinh(z.x) + v.y * sin(z.y), max(1e-6, cos(z.y)));
 }
 vec2 obbQuad(vec2 A, vec2 B, float padPx) {
@@ -957,7 +948,7 @@ void main() {
     }
     if (surfDash) {
       if (uChart == 4) {
-        vec2 zRaw = (uSize.y > uSize.x ? vec2(uCenter.y - vCssPos.y, uCenter.x - vCssPos.x) : vec2(vCssPos.x - uCenter.x, uCenter.y - vCssPos.y)) / uUhp.y;
+        vec2 zRaw = ${bandXY('vCssPos')};
         vec2 z = vec2(clamp(zRaw.x, -12.0, 12.0), zRaw.y);
         float cz = max(1e-5, cos(z.y));
         vec2 nh = normalize(vP0.xy);
@@ -977,7 +968,7 @@ void main() {
     } else if (vDash.x > 0.0) {
       if (uChart == 4) {
         // (a dash is as long as the plane's unit is there: the dashes go with the pattern, and close up at the rim with it)
-        vec2 z = (uSize.y > uSize.x ? vec2(uCenter.y - vCssPos.y, uCenter.x - vCssPos.x) : vec2(vCssPos.x - uCenter.x, uCenter.y - vCssPos.y)) / uUhp.y, nh = normalize(vP0.xy);
+        vec2 z = ${bandXY('vCssPos')}, nh = normalize(vP0.xy);
         sMul = cos(z.y);
         sPx = uUhp.y * asinh((-nh.x * sinh(z.x) - nh.y * sin(z.y)) / max(1e-5, sMul));
       } else if (vArcInfo.w > 0.5) {
@@ -1026,6 +1017,14 @@ export const FLAT_FS = `${GLSL_HEAD}uniform vec4 uColor;
 out vec4 o;
 void main() { o = vec4(uColor.rgb * uColor.a, uColor.a); }`;
 
+// A woven band's middle line at the strip's place along it (C3), and its edge there (E3), before they are projected: p0 is
+// the line's point nearest the middle, v the way along it.
+const WEAVE_EDGE_GLSL = `      float h = sqrt(1.0 + vn.z * vn.z);
+      vec3 p0 = vec3(vn.z * vn.x, vn.z * vn.y, 1.0 + vn.z * vn.z) / h, v = vec3(vn.y, -vn.x, 0.0) / h;
+      float theta = aStrip.x * 1.57075, cosT = cos(theta), sinT = sin(theta);
+      vec3 C3 = p0 + v * sinT, E3 = C3 * ch + (aStrip.y * sh * cosT) * vn;
+`;
+
 export const WEAVE_VS = `${GLSL_HEAD}layout(location=0) in vec2 aStrip;
 layout(location=1) in vec4 aBand;
 layout(location=2) in vec4 aSpan;
@@ -1055,11 +1054,7 @@ void main() {
     float ch = cosh(halfW), sh = sinh(halfW);
     vsh = sh;
     if (uDeepAxis.z > 0.5) {
-      float h = sqrt(1.0 + vn.z * vn.z);
-      vec3 p0 = vec3(vn.z * vn.x, vn.z * vn.y, 1.0 + vn.z * vn.z) / h, v = vec3(vn.y, -vn.x, 0.0) / h;
-      float theta = aStrip.x * 1.57075, cosT = cos(theta), sinT = sin(theta);
-      vec3 C3 = p0 + v * sinT, E3 = C3 * ch + (aStrip.y * sh * cosT) * vn;
-      float kC, kE;
+${WEAVE_EDGE_GLSL}      float kC, kE;
       vec2 pC = deepProject(C3, uSize, kC);
       vec2 pE = deepProject(E3, uSize, kE);
       vec2 d = pE - pC;
@@ -1090,11 +1085,7 @@ void main() {
       }
       uv = vec2((pos.x - uCenter.x) / uUhp.y, (uUhp.x - pos.y) / uUhp.y);
     } else {
-      float h = sqrt(1.0 + vn.z * vn.z);
-      vec3 p0 = vec3(vn.z * vn.x, vn.z * vn.y, 1.0 + vn.z * vn.z) / h, v = vec3(vn.y, -vn.x, 0.0) / h;
-      float theta = aStrip.x * 1.57075, cosT = cos(theta), sinT = sin(theta);
-      vec3 C3 = p0 + v * sinT, E3 = C3 * ch + (aStrip.y * sh * cosT) * vn;
-      vec2 zC = uChart == 2 ? (C3.xy / C3.z) : (C3.xy / (cosT + C3.z));
+${WEAVE_EDGE_GLSL}      vec2 zC = uChart == 2 ? (C3.xy / C3.z) : (C3.xy / (cosT + C3.z));
       vec2 zE = uChart == 2 ? (E3.xy / E3.z) : (E3.xy / (cosT + E3.z));
       vec2 d = zE - zC;
       float dl = length(d);
@@ -1200,8 +1191,6 @@ uniform vec2 uJit;
 uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
 `;
 
-const FLOW_LAB_GLSL = LAB_FLOW_GLSL;
-
 export const FLOW_CHART_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;
 uniform float uDpr;
 uniform int uChart;
@@ -1215,7 +1204,7 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${FLOW_LAB_GLSL}${RADIAL_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}
 // (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
 //  returned are in the rim's radii)
 vec2 roundToW(vec2 q, float r2) {
@@ -1258,7 +1247,7 @@ void main() {
   vec2 cssPos = uv0 * uCssSize;
   float invN = 1.0 / float(uTaps);
   // (where in its part of the span a tap stands: uTapPhase, or a pixel's own place when the pass is jittered)
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : uTapPhase;
+  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase;
 
   if (uFast == 1 && uLabGate.y <= 0.0) {
     vec2 invCss = 1.0 / uCssSize;
@@ -1415,7 +1404,7 @@ uniform vec2 uLabSpan;
 uniform vec2 uZoomSpan;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${FLOW_LAB_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
@@ -1433,7 +1422,7 @@ void main() {
   float invN = 1.0 / float(uTaps);
   float ph = uTapPhase;
   if (uJit.x > 0.5) {
-    ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715))));
+    ph = ${tapNoiseGlsl('uJit.y')};
     w = labApply(labExp((uLabSpan.y - uLabSpan.x) * ph * invN), w);
   }
   vec2 invCss = 1.0 / uCssSize;
@@ -1492,7 +1481,7 @@ vec2 wrapPos(vec2 pos, float mode) {
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, invCss = 1.0 / uCssSize;
   float mode = uRect.w;
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : 0.0;
+  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : 0.0;
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
   vec2 w = (cssPos - uRect.xy) / uRect.z;
@@ -1596,7 +1585,7 @@ void main() {
   if (r2 >= 1.0) { o = uSrcTransparent > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
   bool riem = uRect.w > 1.5;
   vec3 p = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : uTapPhase;
+  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase;
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
   for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
