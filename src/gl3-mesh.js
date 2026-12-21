@@ -394,61 +394,48 @@ export function emitCrosscap(G, p, e, deco, th, beads, sel, coarseMesh = false) 
 }
 
 /**
- * Emit a domed 3D mirror plate piece (piece.shape === 'plate'): exact corners, open ends at infinity, flared half-funnels,
- * bright red mirror boundary rims, interior cone spikes, and live dashed orthogeodesic arc curves.
+ * A plate's contour, for its grid. One with open mouths (*∞∞∞, *23∞, *∞, *|*|*) is resampled to smooth, uniform Euclidean
+ * arclength so radial grid lines never bunch into dense spoke ridges at narrow ideal mouths while preserving exact corner &
+ * mouth endpoints. mouthN: the sheet's own normal (tilt) at the points across a mouth, by their places in the contour.
  */
-export function emitPlate(G, p, deco, th, beads) {
-  const pl = p.plate;
-  if (!pl || !pl.contour || pl.contour.length < 3) return;
-  const rawContour = pl.contour, rawN = rawContour.length, red = mirrorCol(th);
-  const toW = (u, v, h) => [p.c[0] - u, p.c[1] + h, p.c[2] + v];
-  // Resample open-mouth plate contours (*∞∞∞, *23∞, *∞, *|*|*) to smooth, uniform Euclidean arclength so radial grid lines
-  // never bunch into dense spoke ridges at narrow ideal mouths while preserving exact corner & mouth endpoints.
-  // Pure mirror-polygon plates (*642, *237, *238, *333, *442, *632, ...) also use the C-infinity plateSheet dome
-  // (n-1220-114650) so sharp polygon corners never induce a C1 ridge along rays from (0, 0) to the vertices.
-  const hasMouths = !!((pl.horns && pl.horns.length) || (pl.halfFunnels && pl.halfFunnels.length));
-  const useSheet = !pl.round && !pl.hemisphere && (hasMouths || !(pl.interiorCones && pl.interiorCones.length));
-  const sheet = useSheet ? plateSheet({ ...pl, horns: pl.horns || [] }) : null;
-  // (the sheet's normal at (u, v), from the sheet itself: on the mouths, where the plate's own grid ends and an open end's
-  // begins, both have this one)
-  const tilt = (u, v, e = 2e-3) => safeNorm([sheet(u + e, v) - sheet(u - e, v), 2 * e, sheet(u, v - e) - sheet(u, v + e)]);
-  const contour = [], mouthN = new Map();
-  if (!pl.round && !pl.hemisphere && hasMouths) {
-    let perim = 0;
-    for (let j = 0; j < rawN; j++) {
-      const a = rawContour[j], b = rawContour[(j + 1) % rawN];
-      perim += Math.hypot(b.u - a.u, b.v - a.v);
+function plateContour(pl, hasMouths, tilt) {
+  const rawContour = pl.contour, rawN = rawContour.length, mouthN = new Map();
+  if (pl.round || pl.hemisphere || !hasMouths) return { contour: rawContour, mouthN };
+  const contour = [];
+  let perim = 0;
+  for (let j = 0; j < rawN; j++) {
+    const a = rawContour[j], b = rawContour[(j + 1) % rawN];
+    perim += Math.hypot(b.u - a.u, b.v - a.v);
+  }
+  const dsTarget = Math.max(1e-3, perim / 144);
+  for (let j = 0; j < rawN; j++) {
+    const a = rawContour[j], b = rawContour[(j + 1) % rawN];
+    const len = Math.hypot(b.u - a.u, b.v - a.v);
+    const isOpenMouth = !a.mirror && a.ideal && b.ideal && a.halfFunnel === undefined;
+    // (across the mouth of an open end as many parts as the end has, at the same places: with fewer, the ground showed
+    // through between the two, a dark dashed line across every mouth of ∗∞∞∞)
+    const steps = isOpenMouth ? END_COLS : Math.max(1, Math.round(len / dsTarget));
+    if (isOpenMouth) for (let s = 0; s <= steps; s++) { const x = IN_MOUTH * (1 - (2 * s) / steps); mouthN.set(contour.length + s, tilt(((a.u + b.u) + x * (a.u - b.u)) / 2, ((a.v + b.v) + x * (a.v - b.v)) / 2)); }
+    contour.push(a);
+    for (let s = 1; s < steps; s++) {
+      const tb = s / steps;
+      contour.push({
+        u: a.u + (b.u - a.u) * tb,
+        v: a.v + (b.v - a.v) * tb,
+        mirror: isOpenMouth ? false : !!a.mirror,
+        ideal: isOpenMouth,
+        halfFunnel: a.halfFunnel,
+      });
     }
-    const dsTarget = Math.max(1e-3, perim / 144);
-    for (let j = 0; j < rawN; j++) {
-      const a = rawContour[j], b = rawContour[(j + 1) % rawN];
-      const len = Math.hypot(b.u - a.u, b.v - a.v);
-      const isOpenMouth = !a.mirror && a.ideal && b.ideal && a.halfFunnel === undefined;
-      // (across the mouth of an open end as many parts as the end has, at the same places: with fewer, the ground showed
-      // through between the two, a dark dashed line across every mouth of ∗∞∞∞)
-      const steps = isOpenMouth ? END_COLS : Math.max(1, Math.round(len / dsTarget));
-      if (isOpenMouth) for (let s = 0; s <= steps; s++) { const x = IN_MOUTH * (1 - (2 * s) / steps); mouthN.set(contour.length + s, tilt(((a.u + b.u) + x * (a.u - b.u)) / 2, ((a.v + b.v) + x * (a.v - b.v)) / 2)); }
-      contour.push(a);
-      for (let s = 1; s < steps; s++) {
-        const tb = s / steps;
-        contour.push({
-          u: a.u + (b.u - a.u) * tb,
-          v: a.v + (b.v - a.v) * tb,
-          mirror: isOpenMouth ? false : !!a.mirror,
-          ideal: isOpenMouth,
-          halfFunnel: a.halfFunnel,
-        });
-      }
-    }
-  } else {
-    for (let j = 0; j < rawN; j++) contour.push(rawContour[j]);
   }
   const N = contour.length;
   if (mouthN.has(N)) mouthN.set(0, mouthN.get(N));
-  // Check if there is a single centered interior cone (for 3D Surface openCusps, cusps use open fading horns instead)
-  const openCusps = !!(deco && deco.openCusps);
-  const centerCone = pl.interiorCones.length === 1 && (!openCusps || !pl.interiorCones[0].cusp) && Math.hypot(pl.interiorCones[0].u, pl.interiorCones[0].v) < 1e-4 ? pl.interiorCones[0] : null;
-  const cConeCol = centerCone ? coneCol(deco, th, centerCone) : th.ink;
+  return { contour, mouthN };
+}
+
+/** The plate's dome, with the cone point at its middle if it has one: a grid of rows from the middle out to the contour. */
+function emitDome(G, pl, { contour, mouthN }, { toW, sheet, tilt, hasMouths }, centerCone, bodyCol) {
+  const N = contour.length;
   // (a piece of the sphere itself, `pl.round`: its rows run along the great circles from its middle to its edge,
   // and each point has the sphere's own normal)
   const ball = pl.round || null;
@@ -520,7 +507,6 @@ export function emitPlate(G, p, deco, th, beads) {
   }
   G.room((M + 1) * N, M * N * 6);
   const base = G.pn();
-  const bodyCol = centerCone ? [cConeCol[0], cConeCol[1], cConeCol[2], 1] : [th.ink[0], th.ink[1], th.ink[2], 0];
   for (let i = 0; i <= M; i++) {
     for (let j = 0; j < N; j++) {
       let nrm;
@@ -538,64 +524,92 @@ export function emitPlate(G, p, deco, th, beads) {
   }
   triGrid(G, base, M + 1, N, false, true);
   G.sheet(base, M + 1, N, false, true);
+}
+
+/** A half-funnel's flared open skirt, and its side mirrors' rails ('*|*|*' etc.). */
+function emitSkirt(G, hf, toW, deco, th) {
+  const Kbell = 12, Ns = 12, skirt = skirtOf(hf);
+  const bellGrid = Array.from({ length: Kbell + 1 }, () => new Array(Ns + 1));
+  const railL = [], railR = [];
+  for (let k = 0; k <= Kbell; k++) {
+    const t = k / Kbell, out = skirt.long * t, half = skirt.at(t);
+    const lift = 0.08 * out;
+    for (let sIdx = 0; sIdx <= Ns; sIdx++) {
+      const s = (2 * sIdx) / Ns - 1;
+      const u = hf.R_hf * hf.rHat[0] + out * hf.rHat[0] + s * half * hf.tHat[0];
+      const v = hf.R_hf * hf.rHat[1] + out * hf.rHat[1] + s * half * hf.tHat[1];
+      const pt = toW(u, v, lift * (1 - s * s));
+      bellGrid[k][sIdx] = pt;
+      if (sIdx === 0) railL.push(pt);
+      if (sIdx === Ns) railR.push(pt);
+    }
+  }
+  emitOpenGrid(G, Kbell + 1, Ns + 1, (k, sIdx) => bellGrid[k][sIdx], bellCol(deco, th, hf.key), () => 0, 1);
+  extrudeCurve(G, bellGrid[0], false, 0.7 * CUFF, cuffCol(deco, th, hf.key), 8);
+  const side = chosen(deco, hf.key) ? th.hi : mirrorCol(th);
+  extrudeCurve(G, railL, false, 0.026, side, 8);
+  extrudeCurve(G, railR, false, 0.026, side, 8);
+}
+
+/** Bright red mirror boundary rim runs (automatically splits across open ideal tips & half-funnel mouths). endAt(hn): the
+ *  points of the open end hn. */
+function emitPlateRim(G, pl, toW, endAt, red) {
+  const rawContour = pl.contour, rawN = rawContour.length;
+  if (rawContour.every((q) => q.mirror)) { emitMirror(G, rawContour.map((q) => toW(q.u, q.v, q.h || 0)), true, red); return; }
+  // (a run of mirror: the contour's points from `from` to `to`. Where it ends at a mouth of a corner at infinity it
+  // runs on along that side of the open end, thinner and thinner, and fades: open-end.js)
+  const hornBefore = new Map((pl.horns || []).map((hn) => [(hn.gap + 1) % rawN, hn]));
+  const hornAfter = new Map((pl.horns || []).map((hn) => [hn.gap, hn]));
+  const rail = (from, count) => {
+    const run = [], before = hornBefore.get(from), after = hornAfter.get((from + count) % rawN);
+    if (before) run.push(...railInto(before.rows, endAt(before), -1).reverse());
+    for (let k = 0; k <= count; k++) { const q = rawContour[(from + k) % rawN]; run.push([toW(q.u, q.v, 0), RAIL]); }
+    if (after) run.push(...railInto(after.rows, endAt(after), 1));
+    emitRail(G, run, red);
+  };
+  // (begun after a gap, so that no run is cut in two where the contour's count starts over)
+  let j0 = 0;
+  while (j0 < rawN && rawContour[j0].mirror) j0++;
+  for (let s = 1; s <= rawN; ) {
+    const from = (j0 + s) % rawN;
+    if (!rawContour[from].mirror) { s++; continue; }
+    let count = 0;
+    while (count < rawN && rawContour[(from + count) % rawN].mirror) count++;
+    rail(from, count);
+    s += count;
+  }
+}
+
+/**
+ * Emit a domed 3D mirror plate piece (piece.shape === 'plate'): exact corners, open ends at infinity, flared half-funnels,
+ * bright red mirror boundary rims, interior cone spikes, and live dashed orthogeodesic arc curves.
+ */
+export function emitPlate(G, p, deco, th, beads) {
+  const pl = p.plate;
+  if (!pl || !pl.contour || pl.contour.length < 3) return;
+  const red = mirrorCol(th);
+  const toW = (u, v, h) => [p.c[0] - u, p.c[1] + h, p.c[2] + v];
+  // Pure mirror-polygon plates (*642, *237, *238, *333, *442, *632, ...) also use the C-infinity plateSheet dome
+  // (n-1220-114650) so sharp polygon corners never induce a C1 ridge along rays from (0, 0) to the vertices.
+  const hasMouths = !!((pl.horns && pl.horns.length) || (pl.halfFunnels && pl.halfFunnels.length));
+  const useSheet = !pl.round && !pl.hemisphere && (hasMouths || !(pl.interiorCones && pl.interiorCones.length));
+  const sheet = useSheet ? plateSheet({ ...pl, horns: pl.horns || [] }) : null;
+  // (the sheet's normal at (u, v), from the sheet itself: on the mouths, where the plate's own grid ends and an open end's
+  // begins, both have this one)
+  const tilt = (u, v, e = 2e-3) => safeNorm([sheet(u + e, v) - sheet(u - e, v), 2 * e, sheet(u, v - e) - sheet(u, v + e)]);
+  // Check if there is a single centered interior cone (for 3D Surface openCusps, cusps use open fading horns instead)
+  const openCusps = !!(deco && deco.openCusps);
+  const centerCone = pl.interiorCones.length === 1 && (!openCusps || !pl.interiorCones[0].cusp) && Math.hypot(pl.interiorCones[0].u, pl.interiorCones[0].v) < 1e-4 ? pl.interiorCones[0] : null;
+  const mid = centerCone ? coneCol(deco, th, centerCone) : th.ink;
+  emitDome(G, pl, plateContour(pl, hasMouths, tilt), { toW, sheet, tilt, hasMouths }, centerCone, [mid[0], mid[1], mid[2], centerCone ? 1 : 0]);
   // Off-center interior cone spikes
   for (const ic of pl.interiorCones) {
     if (ic === centerCone) continue;
     emitLocalSpike(G, ic.base, ic.dir, ic.r0, ic.h, coneCol(deco, th, ic), !!ic.cusp, openCusps);
   }
-  // Flared open half-funnel skirts + side mirror rails ('*|*|*' etc.)
-  for (const hf of pl.halfFunnels || []) {
-    const Kbell = 12, Ns = 12, skirt = skirtOf(hf);
-    const bellGrid = Array.from({ length: Kbell + 1 }, () => new Array(Ns + 1));
-    const railL = [], railR = [];
-    for (let k = 0; k <= Kbell; k++) {
-      const t = k / Kbell, out = skirt.long * t, half = skirt.at(t);
-      const lift = 0.08 * out;
-      for (let sIdx = 0; sIdx <= Ns; sIdx++) {
-        const s = (2 * sIdx) / Ns - 1;
-        const u = hf.R_hf * hf.rHat[0] + out * hf.rHat[0] + s * half * hf.tHat[0];
-        const v = hf.R_hf * hf.rHat[1] + out * hf.rHat[1] + s * half * hf.tHat[1];
-        const pt = toW(u, v, lift * (1 - s * s));
-        bellGrid[k][sIdx] = pt;
-        if (sIdx === 0) railL.push(pt);
-        if (sIdx === Ns) railR.push(pt);
-      }
-    }
-    emitOpenGrid(G, Kbell + 1, Ns + 1, (k, sIdx) => bellGrid[k][sIdx], bellCol(deco, th, hf.key), () => 0, 1);
-    extrudeCurve(G, bellGrid[0], false, 0.7 * CUFF, cuffCol(deco, th, hf.key), 8);
-    const sel = chosen(deco, hf.key);
-    extrudeCurve(G, railL, false, 0.026, sel ? th.hi : red, 8);
-    extrudeCurve(G, railR, false, 0.026, sel ? th.hi : red, 8);
-  }
-  // Bright red mirror boundary rim runs (automatically splits across open ideal tips & half-funnel mouths)
+  for (const hf of pl.halfFunnels || []) emitSkirt(G, hf, toW, deco, th);
   const endAt = (hn) => (k, x) => { const w = hn.rows[k], u = w.mid[0] + hn.side[0] * w.half * x, v = w.mid[1] + hn.side[1] * w.half * x; return toW(u, v, Math.abs(x) === 1 ? 0 : sheet(u, v)); };
-  const allMirror = rawContour.every((q) => q.mirror);
-  if (allMirror) {
-    emitMirror(G, rawContour.map((q) => toW(q.u, q.v, q.h || 0)), true, red);
-  } else {
-    // (a run of mirror: the contour's points from `from` to `to`. Where it ends at a mouth of a corner at infinity it
-    // runs on along that side of the open end, thinner and thinner, and fades: open-end.js)
-    const hornBefore = new Map((pl.horns || []).map((hn) => [(hn.gap + 1) % rawN, hn]));
-    const hornAfter = new Map((pl.horns || []).map((hn) => [hn.gap, hn]));
-    const rail = (from, count) => {
-      const run = [], before = hornBefore.get(from), after = hornAfter.get((from + count) % rawN);
-      if (before) run.push(...railInto(before.rows, endAt(before), -1).reverse());
-      for (let k = 0; k <= count; k++) { const q = rawContour[(from + k) % rawN]; run.push([toW(q.u, q.v, 0), RAIL]); }
-      if (after) run.push(...railInto(after.rows, endAt(after), 1));
-      emitRail(G, run, red);
-    };
-    // (begun after a gap, so that no run is cut in two where the contour's count starts over)
-    let j0 = 0;
-    while (j0 < rawN && rawContour[j0].mirror) j0++;
-    for (let s = 1; s <= rawN; ) {
-      const from = (j0 + s) % rawN;
-      if (!rawContour[from].mirror) { s++; continue; }
-      let count = 0;
-      while (count < rawN && rawContour[(from + count) % rawN].mirror) count++;
-      rail(from, count);
-      s += count;
-    }
-  }
+  emitPlateRim(G, pl, toW, endAt, red);
   // The open ends, beyond the mouths: the plate's own sheet, run on (open-end.js)
   for (const hn of pl.horns || []) emitEnd(G, hn.rows, endAt(hn), { rail: red, nrm: (k, x) => (k ? null : tilt(hn.mouth[0] + hn.side[0] * hn.half * IN_MOUTH * x, hn.mouth[1] + hn.side[1] * hn.half * IN_MOUTH * x)) });
   // A bead at every corner one can reach
@@ -604,16 +618,12 @@ export function emitPlate(G, p, deco, th, beads) {
   // Surface's box (deco.guest: the Unfold view, Zip it up): the cuts are the scissors' own, and say nothing of an
   // unfolding. His note of Fri 11 Dec 2026, 23:02, on ∗222222: "there's, two dashed lines in the unfolding view. I
   // don't understand what they are."
+  const onSheet = (q) => (sheet && !hasMouths ? p.c[1] + sheet(p.c[0] - q[0], q[2] - p.c[2]) : q[1]);
   for (const arc of deco.guest ? [] : pl.arcs || []) {
-    const sel = chosen(deco, arc.key);
-    const col = sel ? th.hi : (th.cut || th.ink);
-    const pts = arc.pts || [];
+    const col = chosen(deco, arc.key) ? th.hi : (th.cut || th.ink), pts = arc.pts || [];
     for (let k = 0; k + 1 < pts.length; k += 2) {
-      const a0 = add(p.c, pts[k]), b0 = add(p.c, pts[k + 1]);
-      const ay = sheet && !hasMouths ? p.c[1] + sheet(p.c[0] - a0[0], a0[2] - p.c[2]) : a0[1];
-      const by = sheet && !hasMouths ? p.c[1] + sheet(p.c[0] - b0[0], b0[2] - p.c[2]) : b0[1];
-      extrudeCurve(G, [[a0[0], ay + 0.016, a0[2]], [b0[0], by + 0.016, b0[2]]], false, 0.016, col, 6);
-      extrudeCurve(G, [[a0[0], ay - 0.016, a0[2]], [b0[0], by - 0.016, b0[2]]], false, 0.016, col, 6);
+      const a = add(p.c, pts[k]), b = add(p.c, pts[k + 1]), ay = onSheet(a), by = onSheet(b);
+      for (const side of [0.016, -0.016]) extrudeCurve(G, [[a[0], ay + side, a[2]], [b[0], by + side, b[2]]], false, 0.016, col, 6);
     }
   }
 }
