@@ -43,42 +43,18 @@ export function isHypPillow(model) {
 function makeDef(orders) {
   const k = orders.length;
   const id = orders.some((m) => m > 9) ? orders.join('.') : orders.join('');
-  if (k === 3) {
-    const [a, b, c] = orders;
-    return {
-      id,
-      label: id,
-      surface: 'sphere',
-      shape: 'pillow',
-      topology: `a sphere with cone points of order ${a}, ${b}, ${c}`,
-      polygon: () => trianglePolygon(a, b, c),
-      glued: [1, 1, 1],
-      turn: 0,
-      presets: [{ name: 'Envelope', at: 'centre' }],
-    };
-  }
   const is222n = k === 4 && orders.filter((m) => m === 2).length === 3;
-  if (is222n) {
-    const m = orders.find((x) => x !== 2) ?? 2;
-    return {
-      id,
-      label: id,
-      surface: 'sphere',
-      shape: 'pillow',
-      topology: `a sphere with cone points of order ${orders.join(', ')}`,
-      polygon: () => lambertPolygon(m),
-      glued: [1, 1, 1, 1],
-      turn: 0,
-      presets: [{ name: 'Envelope', at: 'centre' }],
-    };
-  }
+  const listed = `a sphere with cone points of order ${orders.join(', ')}`;
+  const [topology, polygon] = k === 3 ? [listed, () => trianglePolygon(...orders)]
+    : is222n ? [listed, () => lambertPolygon(orders.find((x) => x !== 2) ?? 2)]
+    : [`a sphere with ${k} cone points`, () => tangentialPolygon(orders)];
   return {
     id,
     label: id,
     surface: 'sphere',
     shape: 'pillow',
-    topology: `a sphere with ${k} cone points`,
-    polygon: () => tangentialPolygon(orders),
+    topology,
+    polygon,
     glued: orders.map(() => 1),
     turn: 0,
     presets: [{ name: 'Envelope', at: 'centre' }],
@@ -212,7 +188,7 @@ export function hypPillowDomain(model) {
     return toDisc(apply(tileToGeo, X));
   }
 
-  return { view, camera, iso, tileToGeo, base, point, uv };
+  return { view, camera, iso, base, point, uv };
 }
 
 /** One reusable hyperbolic pillow mesh: at(1) is closed, at(0) lies flat on its disc texture. */

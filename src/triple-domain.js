@@ -3,10 +3,10 @@
 // of handleWorld('h:ooo'), split by the three common perpendiculars between its
 // outer seam sides (3, 7, 11) into 3 outer right-angled hexagons (hex[0..2]) and
 // 1 central right-angled hexagon (hex[3]).
-import { apply, dist, inv, lineThrough, matDiff, mcross, mdot, mul, mulAll, toDisc, tx, unitPt, I3 } from './hyp.js';
+import { apply, inv, lineThrough, mcross, mdot, mul, mulAll, unitPt, I3 } from './hyp.js';
 import { glue } from './pants.js';
-import { coshGap, TileSet } from './tree.js';
 import { handleWorld } from './unfold-handle.js';
+import { collarsOf, edgeOf, interpolate, meshUv, twist } from './double-domain.js';
 import { createHandleFoldMesh } from './double-mesh.js';
 import { buildHandleCopies } from './double-copies.js';
 
@@ -23,59 +23,15 @@ function orientedNormal(a, b, interior) {
 }
 
 // Build exact 6-edge Wachspress table mapping source right-angled hexagon vertices `src`
-// onto target Pattern hexagon `h` (with vertex offset `offset` so side roles align).
-function makeHex(src, h, offset) {
+// onto target Pattern hexagon `h`, vertex by vertex.
+function makeHex(src, h) {
   // Choose an interior point (centroid of the 6 vertices on the hyperboloid).
   const mid = unitPt([
     src.reduce((s, p) => s + p[0], 0),
     src.reduce((s, p) => s + p[1], 0),
     src.reduce((s, p) => s + p[2], 0),
   ]);
-  return src.map((a, k) => {
-    const b = src[(k + 1) % 6];
-    const edge = (offset + k) % 6;
-    const A = h.verts[edge], B = h.verts[(edge + 1) % 6];
-    const d = dist(a, b), D = dist(A, B);
-    return { n: orientedNormal(a, b, mid), A, ratio: D / d, D, ch: Math.cosh(d), sh: Math.sinh(d) };
-  });
-}
-
-// Homogeneous Klein-polygon Wachspress coordinates (identical math to double-domain.js).
-function interpolate(edges, U, l, w, corrected) {
-  for (let j = 0; j < 6; j++) l[j] = Math.max(0, mdot(U, edges[j].n));
-  let total = 0;
-  for (let j = 0; j < 6; j++) {
-    w[j] = l[(j + 1) % 6] * l[(j + 2) % 6] * l[(j + 3) % 6] * l[(j + 4) % 6];
-    total += w[j];
-  }
-  if (!(total > 1e-30)) return unitPt(edges[0].A);
-  for (let j = 0; j < 6; j++) corrected[j] = w[j] /= total;
-  for (let j = 0; j < 6; j++) {
-    const e = edges[j], k = (j + 1) % 6, a = w[j], b = w[k];
-    if (!a || !b) continue;
-    const s = e.ratio * Math.atanh(Math.min(1 - 1e-12, (b * e.sh) / (a + b * e.ch)));
-    const A = Math.sinh(e.D - s), B = Math.sinh(s);
-    const delta = (a + b) * (b * A - a * B) / (A + B);
-    corrected[j] += delta;
-    corrected[k] -= delta;
-  }
-  const p = [0, 0, 0];
-  for (let j = 0; j < 6; j++) {
-    const { A } = edges[j], a = corrected[j];
-    p[0] += a * A[0]; p[1] += a * A[1]; p[2] += a * A[2];
-  }
-  return unitPt(p);
-}
-
-// Apply Fenchel-Nielsen collar twist along every cuff attached to this hexagon.
-function applyTwist(p, collars, piece) {
-  for (const { end, shift, width } of collars) {
-    const r = Math.abs(Math.asinh(mdot(p, end.n))) / width;
-    if (r >= 1) continue;
-    const s = shift * (1 - r * r * (3 - 2 * r)) * (piece ? -1 : 1);
-    return apply(end.K, apply(tx(s), apply(inv(end.K), p)));
-  }
-  return p;
+  return src.map((a, k) => { const b = src[(k + 1) % 6]; return edgeOf(a, b, orientedNormal(a, b, mid), h, k); });
 }
 
 /**
@@ -107,8 +63,7 @@ export function isStandardTriple(m) {
 let cachedSplit = null;
 function oooSplit() {
   if (cachedSplit) return cachedSplit;
-  const W = handleWorld('h:ooo');
-  const V = W.cell.verts;
+  const V = handleWorld('h:ooo').cell.verts;
   // Outer seam sides are 3 (v3-v4), 7 (v7-v8), 11 (v11-v0).
   const outerN = [lineThrough(V[3], V[4]), lineThrough(V[7], V[8]), lineThrough(V[11], V[0])];
   // Waist i connects outer side (i+2)%3 to outer side i.
@@ -126,7 +81,7 @@ function oooSplit() {
     const j = 4 * i;
     return [V[j], V[j + 1], V[j + 2], V[j + 3], fR[i], fL[i]];
   });
-  cachedSplit = { W, waists, outerVerts, centerVerts };
+  cachedSplit = { waists, outerVerts, centerVerts };
   return cachedSplit;
 }
 
@@ -138,8 +93,7 @@ export function tripleDomain(model) {
   if (!isStandardTriple(model)) return null;
   const { st, geo } = model;
   const { hex } = geo;
-  const { W, waists, outerVerts, centerVerts } = oooSplit();
-  const unplace = inv(W.A);
+  const { waists, outerVerts, centerVerts } = oooSplit();
 
   // The hinge of h:ooo lies along side V[1]-V[2], which is seam 2 (joining end 0 and end 1) of hex[0].
   // Reflect hex[0] across hex[0].refl[2] for piece 1, then glue hex[3] and hex[1..2] across their waists
@@ -162,18 +116,9 @@ export function tripleDomain(model) {
     frames[i] = [mul(shiftCenter, frames[i][0]), mul(shiftCenter, frames[i][1])];
   }
 
-  // Side offsets align outerVerts[i] and centerVerts with hex[i].verts[0..5] (verified 0.000000 gap).
-  const hexMaps = [
-    makeHex(outerVerts[0], hex[0], 0),
-    makeHex(outerVerts[1], hex[1], 0),
-    makeHex(outerVerts[2], hex[2], 0),
-    makeHex(centerVerts, hex[3], 0),
-  ];
-
-  const collars = hex.map((h, i) => h.end.flatMap((end, j) => {
-    const shift = st.cuts[st.pants[i][j].c].tw * end.len / 2;
-    return shift ? [{ end, shift, width: Math.asinh(1 / Math.sinh(end.len / 2)) }] : [];
-  }));
+  // outerVerts[i] and centerVerts align with hex[i].verts[0..5] (verified 0.000000 gap).
+  const hexMaps = [...outerVerts, centerVerts].map((src, i) => makeHex(src, hex[i]));
+  const collars = collarsOf(st, hex);
 
   const view = frames[st.root][0];
   const camera = mul(view, inv(st.view));
@@ -185,24 +130,11 @@ export function tripleDomain(model) {
     for (let i = 0; i < 3; i++) {
       if (mdot(U, waists[i]) < 0) { idx = i; break; }
     }
-    const p = applyTwist(interpolate(hexMaps[idx], U, l, w, corrected), collars[idx], piece);
+    const p = twist(interpolate(hexMaps[idx], U, l, w, corrected), collars[idx], piece);
     return apply(frames[idx][piece], p);
   }
 
-  function fromTile(x, y) {
-    return toDisc(point(apply(unplace, fromDisc(-Math.abs(x), y)), x > 0 ? 1 : 0));
-  }
-  function uv({ U, piece }) {
-    const out = new Float32Array(2 * piece.length);
-    for (let i = 0; i < piece.length; i++) {
-      const p = point(U.subarray(3 * i, 3 * i + 3), piece[i]);
-      out[2 * i] = p[0] / (1 + p[2]);
-      out[2 * i + 1] = p[1] / (1 + p[2]);
-    }
-    return out;
-  }
-
-  return { view, camera, frames, point, fromTile, uv, hexMaps };
+  return { view, camera, frames, point, uv: (mesh) => meshUv(point, mesh) };
 }
 
 /** One reusable 3-handle mesh: at(1) is closed, at(0) lies flat on its disc texture. */
