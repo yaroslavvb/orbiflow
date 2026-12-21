@@ -328,6 +328,9 @@ export function labelCovered(ex, ey, ez, px, py, pz, pieces, tubes, self = -1, s
   return false;
 }
 
+/** The cone points of a plate or of a tube (figure.js), which are no ends of theirs; null of any other piece. */
+const conesOf = (p) => (p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null);
+
 /**
  * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns,
  * and visible feature label boxes with silhouette-aware back-limb tolerance and transitive front/proximity ranking.
@@ -368,6 +371,13 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
   };
   const seg = (a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / l2)); return Math.hypot(x - a.x - t * vx, y - a.y - t * vy); };
   const turns = (a, b) => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x), inFace = (a, b, c) => { const p = turns(a, b), q = turns(b, c), r = turns(c, a); return (p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0); };
+  /** How far off the tap is a round thing of the figure, `wide` from its middle to its rim (0: the tap is on it), and how deep that lies; null past a finger's slack. */
+  const onRound = (mid, wide, min, pad) => {
+    const a = project(mid), b = project(add(mid, scale(cam.r, wide)));
+    if (!a || !b) return null;
+    const coreR = Math.hypot(b.x - a.x, b.y - a.y), rawD = Math.hypot(x - a.x, y - a.y);
+    return rawD > Math.max(min, coreR + pad) ? null : { dist: Math.max(0, rawD - coreR), depth: a.w };
+  };
   let best = null;
   const offer = (key, end, depth, dist, tier) => {
     if (!end) return;
@@ -384,18 +394,15 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     const end = pose.byId && pose.byId[tl.piece] && pose.byId[tl.piece].ends.find((q) => q.key === tl.key);
     if (!end) continue;
     for (const q of tl.line) {
-      const a = project(q), b = project(add(q, scale(cam.r, tl.rho)));
-      if (!a || !b) continue;
-      const coreR = Math.hypot(b.x - a.x, b.y - a.y), rawD = Math.hypot(x - a.x, y - a.y);
-      if (rawD > Math.max(tubeMin, coreR + tubePad) || hidden(q, -1)) continue;
-      const dist = Math.max(0, rawD - coreR);
-      offer(tl.key, end, a.w, dist, dist <= corePx ? 0 : 2);
+      const hit = onRound(q, tl.rho, tubeMin, tubePad);
+      if (!hit || hidden(q, -1)) continue;
+      offer(tl.key, end, hit.depth, hit.dist, hit.dist <= corePx ? 0 : 2);
     }
   }
   for (const p of pose.pieces) {
-    const pieceCones = p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null;
+    const pieceCones = conesOf(p);
     if (pieceCones) {
-      for (const ic of pieceCones || []) {
+      for (const ic of pieceCones) {
         const a = project(add(p.c, ic.base)), b = project(add(p.c, ic.tip));
         if (!a || !b) continue;
         const rawD = seg(a, b);
@@ -420,38 +427,31 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     }
     const toEye = norm([cam.eye[0] - p.c[0], cam.eye[1] - p.c[1], cam.eye[2] - p.c[2]]);
     for (const e of p.ends) {
-      let dist, depth, at;
+      let hit, at;
       if (e.kind === 'port') continue;
       if (e.kind === 'spike') {
         const a = project(add(p.c, scale(e.dir, p.R * 0.96))), b = project(e.tip);
         if (!a || !b) continue;
         const rawD = seg(a, b);
         if (rawD > spikeR) continue;
-        dist = rawD; depth = b.w; at = e.tip;
+        hit = { dist: rawD, depth: b.w }; at = e.tip;
       } else if (e.kind === 'cross') {
-        const mid = e.rimC || e.top, wide = e.rc || e.rimR;
-        const a = project(mid), b = project(add(mid, scale(cam.r, wide)));
-        if (!a || !b) continue;
-        const coreR = Math.hypot(b.x - a.x, b.y - a.y), rawD = Math.hypot(x - a.x, y - a.y);
-        if (rawD > Math.max(crossMin, coreR + crossPad)) continue;
-        dist = Math.max(0, rawD - coreR); depth = a.w; at = mid;
+        at = e.rimC || e.top;
+        hit = onRound(at, e.rc || e.rimR, crossMin, crossPad);
       } else {
         // (an open funnel is tapped on its bell: round the middle of it, as wide as its lip)
-        const bell = e.flare && e.bell ? e.bell : null, mid = bell ? add(e.rimC, scale(e.dir, 0.6 * bell.len * e.rimR)) : e.rimC, wide = bell ? bell.wide * e.rimR : e.rimR;
-        const a = project(mid), b = project(add(mid, scale(cam.r, wide)));
-        if (!a || !b) continue;
-        const coreR = Math.hypot(b.x - a.x, b.y - a.y), rawD = Math.hypot(x - a.x, y - a.y);
-        if (rawD > Math.max(neckMin, coreR + neckPad)) continue;
-        dist = Math.max(0, rawD - coreR); depth = a.w; at = mid;
+        const bell = e.flare && e.bell ? e.bell : null;
+        at = bell ? add(e.rimC, scale(e.dir, 0.6 * bell.len * e.rimR)) : e.rimC;
+        hit = onRound(at, bell ? bell.wide * e.rimR : e.rimR, neckMin, neckPad);
       }
-      if (hidden(at, p.id)) continue;
+      if (!hit || hidden(at, p.id)) continue;
       // An end pointing slightly around the back limb stays selectable as long as its tip/feature still peeks past the
       // ball's silhouette (selfOccluded = false) or sits within the extended back-facing angular band.
       const facing = dot(e.dir, toEye);
       const selfOcc = selfOccluded(at, p, 0.90);
       const backLim = e.kind === 'spike' ? -0.60 : -0.55;
       if (facing < backLim && selfOcc) continue;
-      offer(e.key, e, depth, dist, (dist <= corePx ? 0 : 2) + (selfOcc ? 1 : 0));
+      offer(e.key, e, hit.depth, hit.dist, (hit.dist <= corePx ? 0 : 2) + (selfOcc ? 1 : 0));
     }
   }
   // Visible feature name labels: tapping/clicking directly on a label (e.g. P6, Q4, R2) selects that feature while
@@ -1262,7 +1262,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const p = pieces[pi0];
       cornerSigns(pi0);
       bellNames(pi0);
-      const pieceCones = p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null;
+      const pieceCones = conesOf(p);
       if (pieceCones) {
         for (let ci = 0; ci < pieceCones.length; ci++) {
           const ic = pieceCones[ci];
