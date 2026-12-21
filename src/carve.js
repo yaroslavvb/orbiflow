@@ -403,20 +403,49 @@ export function cut(st, x, y, { walkMax = WALK_MAX } = {}) {
     throw e;
   }
 }
-function cutRaw(st, x, y, walkMax = WALK_MAX) {
-  const A = findArc(st, x, y, null, walkMax), { geo, inPiece, inP, hidden, hit, fr } = A;
-  if (A.tooLong) throw new Error('these two are too far apart: the cut round them would be ' + A.len.toFixed(1) + ' long (this page goes to ' + CUT_LEN_MAX + ')');
-  const born = (st.born || 0) + 1;
-  // 1. is the cut one of the hidden ones? Then its line is a side of a tile that the arc runs along.
-  {
-    const arc = segStart(frameToward(hit.a, hit.b), hit.d), other = apply(reflect(arc.n), A.loc.line);
-    for (const t of tilesAlong(geo, arc, fr.from, hidden, inP)) for (let i = 0; i < 3; i++) {
+/** The hidden cut that the one found (findArc) is already, or null: its line is then a side of a tile that the arc runs along. */
+function hiddenOne(st, { geo, hit, fr, loc, hidden, inP }) {
+  const arc = segStart(frameToward(hit.a, hit.b), hit.d), other = apply(reflect(arc.n), loc.line);
+  for (const t of tilesAlong(geo, arc, fr.from, hidden, inP)) for (let i = 0; i < 3; i++) {
+    const e = st.pants[t.y][i];
+    if (e.c === undefined || st.cuts[e.c].vis) continue;
+    const m = apply(t.M, geo.hex[t.y].end[i].n);
+    if (sameLine(m, loc.line) || sameLine(m, other)) return e.c;
+  }
+  return null;
+}
+/** What the new pants P0 make afresh: the hidden cuts that their cut crosses (`crossed`, names), and the hidden pants those held together round x (`inZ`, numbers). */
+function cutAfresh(st, { geo, fr, hidden, inPiece, inP }, P0, x, y) {
+  // the crossed ones: on the tiles that one turn of the new cut runs through
+  const crossed = new Set();
+  alongTurn(geo, fr, P0.K, P0.len, hidden, inP, (t, seg) => {
+    for (let i = 0; i < 3; i++) {
       const e = st.pants[t.y][i];
       if (e.c === undefined || st.cuts[e.c].vis) continue;
       const m = apply(t.M, geo.hex[t.y].end[i].n);
-      if (sameLine(m, A.loc.line) || sameLine(m, other)) { const out = cloneState(st); out.cuts[e.c].vis = born; out.born = born; return { st: out, id: e.c, fresh: false }; }
+      if (Math.abs(mdot(m, seg.n)) >= 1 - 1e-12) continue;
+      const s = coordIn(seg, meet(seg.n, m)).s;
+      if (s > -1e-6 && s < seg.len + 1e-6) crossed.add(String(e.c));
     }
+  });
+  const homeX = homeOf(geo, x, inPiece).y, todo = [homeX];
+  let inZ = new Set(todo);
+  while (todo.length) { const yy = todo.pop(); for (const e of st.pants[yy]) if (e.c !== undefined && crossed.has(String(e.c))) for (const s of geo.sides[e.c]) if (!inZ.has(s.y)) { inZ.add(s.y); todo.push(s.y); } }
+  // (all of the piece if that cannot be told)
+  if (!crossed.size || !inZ.has(homeOf(geo, y, inPiece).y)) {
+    inZ = new Set(st.pants.map((_, yy) => yy).filter(inPiece));
+    crossed.clear();
+    for (const yy of inZ) for (const e of st.pants[yy]) if (e.c !== undefined && !st.cuts[e.c].vis) crossed.add(String(e.c));
   }
+  return { crossed, inZ };
+}
+function cutRaw(st, x, y, walkMax = WALK_MAX) {
+  const A = findArc(st, x, y, null, walkMax), { geo, inPiece, fr } = A;
+  if (A.tooLong) throw new Error('these two are too far apart: the cut round them would be ' + A.len.toFixed(1) + ' long (this page goes to ' + CUT_LEN_MAX + ')');
+  const born = (st.born || 0) + 1;
+  // 1. is the cut one of the hidden ones? Then it is shown.
+  const old = hiddenOne(st, A);
+  if (old !== null) { const out = cloneState(st); out.cuts[old].vis = born; out.born = born; return { st: out, id: old, fresh: false }; }
   // the twist of a cut that leads out of what is cut afresh: the pants beyond it stand next to the tile where this copy of it was found
   const outTwist = (m, i, lf) => {
     const e = m.ends[i], t = lf.tile, o = geo.sides[e.c].find((q) => !(q.y === t.y && q.i === lf.i)), Ho = geo.hex[o.y];
@@ -431,31 +460,8 @@ function cutRaw(st, x, y, walkMax = WALK_MAX) {
     if (k >= 0 && Math.abs(outTwist(P0, k, P0.lifts[k])) > QUARTER) P0 = A.orient(true);
   }
   const view = mul(fr.W, P0.N);
-  // 2. the hidden cuts the new one crosses: on the tiles that one turn of it runs through
-  const crossed = new Set();
-  alongTurn(geo, fr, P0.K, P0.len, hidden, inP, (t, seg) => {
-    for (let i = 0; i < 3; i++) {
-      const e = st.pants[t.y][i];
-      if (e.c === undefined || st.cuts[e.c].vis) continue;
-      const m = apply(t.M, geo.hex[t.y].end[i].n);
-      if (Math.abs(mdot(m, seg.n)) >= 1 - 1e-12) continue;
-      const s = coordIn(seg, meet(seg.n, m)).s;
-      if (s > -1e-6 && s < seg.len + 1e-6) crossed.add(String(e.c));
-    }
-  });
-  // 3. Z: the hidden pants those cuts held together round x (all of the piece if that cannot be told)
-  const homeX = homeOf(geo, x, inPiece).y;
-  let inZ = new Set([homeX]);
-  {
-    const todo = [homeX];
-    while (todo.length) { const yy = todo.pop(); for (const e of st.pants[yy]) if (e.c !== undefined && crossed.has(String(e.c))) for (const s of geo.sides[e.c]) if (!inZ.has(s.y)) { inZ.add(s.y); todo.push(s.y); } }
-  }
-  if (!crossed.size || !inZ.has(homeOf(geo, y, inPiece).y)) {
-    inZ = new Set(st.pants.map((_, yy) => yy).filter(inPiece));
-    crossed.clear();
-    for (const yy of inZ) for (const e of st.pants[yy]) if (e.c !== undefined && !st.cuts[e.c].vis) crossed.add(String(e.c));
-  }
-  const within = (c) => crossed.has(String(c)), inZt = (t) => inZ.has(t.y);
+  // 2. the hidden cuts the new one crosses, and 3. Z: the hidden pants those cuts held together round x
+  const { crossed, inZ } = cutAfresh(st, A, P0, x, y), within = (c) => crossed.has(String(c)), inZt = (t) => inZ.has(t.y);
   const zEnds = [];
   for (const yy of inZ) for (const e of st.pants[yy]) if (e.f !== undefined || !within(e.c)) zEnds.push(e);
   let free = zEnds.filter((e) => !same(e, x) && !same(e, y));
