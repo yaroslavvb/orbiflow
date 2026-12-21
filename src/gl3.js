@@ -514,16 +514,9 @@ export function createTorusTile(gl, changed) {
 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, asyncCompile = false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
-  let gl = null, glInited = false, glFailed = false, glResourcesInited = false, stage3GpuClass = 'desktop_high';
-  let initialOk = false;
-  if (canvas && typeof canvas.getContext === 'function') {
-    gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
-    glInited = true;
-    initialOk = !!gl;
-  } else {
-    glInited = true;
-  }
-  const S = { ok: initialOk, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
+  const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
+  let glFailed = false, glResourcesInited = false, stage3GpuClass = 'desktop_high';
+  const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
   // elevation, the elevation stopped short of each pole (his note that day: "I can't rotate the shape freely, when I
   // scroll vertically it rotates until hitting some kind of wall at which point rotation stops").
@@ -579,7 +572,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  if (!initialOk) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; }
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; };
+  if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
@@ -589,7 +583,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   let pverts = null, prevPverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0;
   let faint = [], faintEnds = [], faintOn = false;
-  let uploadTorus = null, pendingTorusSource = undefined;
+  let uploadTorus = null;
   let blur = null, aliasProbe = null;
   const compile = (vs, fs) => {
     const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
@@ -615,15 +609,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const spanBlur = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('blur') : -1;
   const spanLabels = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.labels') : -1;
   const ensureGl = () => {
-    if (glInited && !gl) return false;
     if (glFailed) return false;
     if (glResourcesInited) return true;
-    if (!glInited) {
-      glInited = true;
-      gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-      if (!gl) { S.ok = false; S.gl = null; glFailed = true; return false; }
-      S.gl = gl;
-    }
     glResourcesInited = true;
     stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
     gpuFence = createGpuFenceTracker(gl);
@@ -658,11 +645,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
     pverts = new Float32Array(12 * 4096); prevPverts = new Float32Array(3 * 4096); pidx = new Uint32Array(6 * 4096);
     uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
-    if (pendingTorusSource !== undefined) {
-      const src = pendingTorusSource;
-      pendingTorusSource = undefined;
-      if (src) uploadTorus(src);
-    }
     blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile });
     aliasProbe = createSurfaceAliasProbe(gl);
     if (!asyncCompile) {
@@ -723,9 +705,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     return true;
   };
-  if (!isDomCanvas) {
-    if (!ensureGl()) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; }
-  }
+  if (!isDomCanvas && !ensureGl()) return blind();
   S.resetGpuMonitor = () => { if (gpuFence) gpuFence.reset(); };
   S.getGpuMetrics = () => {
     if (!gpuFence) return null;
@@ -996,12 +976,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
     fluidInk = fluidTile(source);
-    if (!uploadTorus) {
-      if (source) { if (ensureGl() && uploadTorus) uploadTorus(source); }
-      else pendingTorusSource = null;
-      return;
-    }
-    uploadTorus(source);
+    if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
   const cutBands = [];
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
