@@ -6,10 +6,9 @@
 
 import { END_COLS, MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
 import { HOME_EYE } from './round-plate.js';
+import { cross3 as cross, norm3 as unit } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 
 /** How far a corner stands above the rim's lowest place: of a cup on a ball, of a tube, and of a Möbius band. */

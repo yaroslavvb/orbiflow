@@ -2,6 +2,7 @@
 // Quaternions are [x, y, z, w]: v_eye = q v q*; composing a view-space rotation Q gives q -> Q q.
 
 import { flingVelocity as flingOf, RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED } from './release.js';
+import { cross3 as cross, dot3 as dot } from './gl-math.js';
 
 export const STRAIGHT = 0.6, NEAR = 0.03, LEASH = 1.6, REST = 220, STORE = 0.012;
 /** Shared 3D rotational flick inertia constants (uniform across Surface, Zip It Up, and Unfold). */
@@ -30,8 +31,6 @@ export function qpow(q, t) {
   const a = Math.atan2(l, w) * t, k = (s * Math.sin(a)) / l;
   return [q[0] * k, q[1] * k, q[2] * k, Math.cos(a)];
 }
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** The eye's own axes as they lie in the world: r to the right of the screen, u up it, e from the figure to the eye. */
 export const axesOf = (q) => { const c = qconj(q); return { r: qrot(c, [1, 0, 0]), u: qrot(c, [0, 1, 0]), e: qrot(c, [0, 0, 1]) }; };

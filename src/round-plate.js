@@ -1,10 +1,9 @@
 // round-plate.js — spherical mirror fundamental domains (*, *nn, *pqr) mapped onto 3D surface-tab plates.
-// Self-contained (zero imports; tested directly by test/round-plate.test.js).
+// (Tested directly by test/round-plate.test.js.)
+
+import { dot3 as dot, cross3 as cross, norm3 as unit } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const mix3 = (ka, a, kb, b) => [ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]];
 const acosc = (x) => Math.acos(Math.max(-1, Math.min(1, x)));
 

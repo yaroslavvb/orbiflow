@@ -19,6 +19,7 @@
 
 import { HOME_EYE } from './round-plate.js';
 import { viewOf, axesOf } from './turn.js';
+import { cross3 as cross, dot3 as dot } from './gl-math.js';
 
 /** The stage's eye at home: its right, its up and the way to it, in the stage's own axes (z up: turn.js). */
 export const homeEye = () => { const a = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)); return { r: a.r, up: a.u, e: a.e }; };
@@ -27,8 +28,6 @@ export const homeEye = () => { const a = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)
 export const MODEL_R = 1.3;
 const WELD = 1e-6;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
 
 /**
