@@ -212,6 +212,28 @@ export function createMockGl({
   return { gl, events, finishCompile() { compileDone = true; } };
 }
 
+/** Lightweight Proxy WebGL2 stub that synthesizes enum constants and create* handles (viscosity.test, waves.test). */
+export function createProxyMockGl() {
+  let id = 1;
+  const names = new Map(), known = {
+    getExtension: () => ({}), getParameter: () => 16384, getError: () => 0, isContextLost: () => false,
+    getShaderParameter: () => true, getShaderInfoLog: () => '', getProgramInfoLog: () => '', getUniformBlockIndex: () => 0,
+    shaderSource: (sh, src) => { sh.uniforms = uniformNamesOf(src); },
+    attachShader: (p, sh) => { p.uniforms = [...new Set([...(p.uniforms || []), ...(sh.uniforms || [])])]; },
+    getProgramParameter: (p, what) => (what === gl.ACTIVE_UNIFORMS ? (p.uniforms || []).length : true),
+    getActiveUniform: (p, i) => ({ name: p.uniforms[i] }), getUniformLocation: (p, name) => ({ name }),
+    checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
+  };
+  const gl = new Proxy(known, {
+    get(t, k) {
+      if (k in t || typeof k !== 'string') return t[k];
+      if (/^[A-Z][A-Z0-9_]*$/.test(k)) { if (!names.has(k)) names.set(k, 0x4000 + names.size); return names.get(k); }
+      return k.startsWith('create') ? () => ({ id: id++ }) : () => {};
+    },
+  });
+  return gl;
+}
+
 // The page's side: document.createElement('canvas') gives a canvas whose webgl2 context is gl, and the overlay that
 // createFluidGL takes; listeners holds what the engine listens for on its canvas (webglcontextlost, ...).
 export function mountCanvas(gl) {

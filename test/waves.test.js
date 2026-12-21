@@ -21,6 +21,7 @@ import { createFluidLoop } from '../src/fluid-loop.js';
 import { createWavesGL } from '../src/waves-gl.js';
 import { overWallXYGLSL } from '../src/fluid-shaders-common.js';
 import { resetFlags, setFlags } from '../src/flags.js';
+import { createProxyMockGl } from './_gl-mock.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -31,23 +32,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
  * `stage` is the stage's dataset as the loop writes it.
  */
 function ripplesLoop(sig, getProgramme, more = {}) {
-  let id = 1;
-  const names = new Map(), known = {
-    getExtension: () => ({}), getParameter: () => 16384, getError: () => 0, isContextLost: () => false,
-    getShaderParameter: () => true, getShaderInfoLog: () => '', getProgramInfoLog: () => '', getUniformBlockIndex: () => 0,
-    shaderSource: (sh, src) => { sh.uniforms = [...src.matchAll(/uniform\s+\w+\s+(\w+)(?:\[[^\]]+\])?\s*;/g)].map((m) => m[1]); },
-    attachShader: (p, sh) => { p.uniforms = [...new Set([...(p.uniforms || []), ...(sh.uniforms || [])])]; },
-    getProgramParameter: (p, what) => (what === gl.ACTIVE_UNIFORMS ? (p.uniforms || []).length : true),
-    getActiveUniform: (p, i) => ({ name: p.uniforms[i] }), getUniformLocation: (p, name) => ({ name }),
-    checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
-  };
-  const gl = new Proxy(known, {
-    get(t, k) {
-      if (k in t || typeof k !== 'string') return t[k];
-      if (/^[A-Z][A-Z0-9_]*$/.test(k)) { if (!names.has(k)) names.set(k, 0x4000 + names.size); return names.get(k); }
-      return k.startsWith('create') ? () => ({ id: id++ }) : () => {};
-    },
-  });
+  const gl = createProxyMockGl();
   const canvas = () => ({ style: {}, width: 0, height: 0, setAttribute() {}, getAttribute() {}, addEventListener() {}, getContext: (kind) => (kind === 'webgl2' ? gl : null) });
   const before = globalThis.document;
   globalThis.document = { createElement: () => canvas() };

@@ -8,19 +8,9 @@ import {
   createFluidBloomPass,
 } from '../src/fluid-bloom-gl.js';
 
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
+import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('BLOOM_SHADERS are valid GLSL ES 3.00 and protect light-mode #f3faf8 ground', () => {
   const entries = Object.entries(BLOOM_SHADERS).filter(([k]) => k.endsWith('_VS') || k.endsWith('_FS'));
@@ -60,91 +50,25 @@ test('computeBloomMipSizes builds 4 half-res mip levels and caps <= 256 on phone
 });
 
 function createMockBloomGL() {
-  let nextId = 1;
-  const events = {
-    programsCompiled: 0,
-    deletedPrograms: 0,
-    deletedFbos: 0,
-    deletedTextures: 0,
-    deletedVaos: 0,
-    fboAllocSizes: [],
-    drawsByTag: new Map(),
-    uniformHistory: [],
-    blendCalls: [],
-    boundTargetFbo: null,
-  };
-  const uniformNames = new Map();
-  let curProg = null;
-  function tagShader(src) {
-    for (const [k, v] of Object.entries(BLOOM_SHADERS)) if (v === src) return k;
-    return 'unknown';
-  }
-  const gl = {
-    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
-    ACTIVE_UNIFORMS: 0x8b86, TEXTURE_2D: 0x0de1, TEXTURE0: 0x84c0,
-    TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800, TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803,
-    LINEAR: 0x2601, CLAMP_TO_EDGE: 0x812f,
-    FRAMEBUFFER: 0x8d40, COLOR_ATTACHMENT0: 0x8ce0,
-    RGBA8: 0x8058, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401,
-    COLOR_BUFFER_BIT: 0x4000, SCISSOR_TEST: 0x0c11, BLEND: 0x0be2, DEPTH_TEST: 0x0b71, CULL_FACE: 0x0b44,
-    TRIANGLES: 0x0004, ONE: 1, CONSTANT_COLOR: 0x8001,
-    createProgram: () => ({ id: nextId++, uniforms: [], tag: '' }),
-    deleteProgram: () => { events.deletedPrograms++; },
-    createShader: (type) => ({ id: nextId++, type, src: '' }),
-    deleteShader: () => {},
-    shaderSource: (s, src) => { s.src = src; },
-    compileShader: (s) => {
-      const matches = [...s.src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)];
-      s.uniforms = matches.map((m) => m[1]);
+  const { gl, events } = createMockGl({
+    shaders: [BLOOM_SHADERS],
+    without: ['getExtension', 'getUniformBlockIndex', 'uniformBlockBinding', 'checkFramebufferStatus'],
+    own: (_gl, ev) => {
+      ev.fboAllocSizes = [];
+      ev.uniformHistory = [];
+      ev.blendCalls = [];
+      ev.boundTargetFbo = null;
+      return {
+        texImage2D: (_t, _l, _int, w, h) => { ev.fboAllocSizes.push([w, h]); },
+        bindFramebuffer: (_t, fbo) => { ev.boundTargetFbo = fbo; },
+        enable: (cap) => { if (cap === _gl.BLEND) ev.blendCalls.push('enable'); },
+        disable: (cap) => { if (cap === _gl.BLEND) ev.blendCalls.push('disable'); },
+        uniform1i: () => {},
+        uniform2f: (loc, x, y) => { if (loc) ev.uniformHistory.push([loc.name, [x, y]]); },
+        uniform1f: (loc, val) => { if (loc) ev.uniformHistory.push([loc.name, val]); },
+      };
     },
-    getShaderParameter: () => true,
-    getShaderInfoLog: () => '',
-    attachShader: (p, s) => {
-      if (s.uniforms) p.uniforms.push(...s.uniforms);
-      if (s.type === gl.FRAGMENT_SHADER) p.tag = tagShader(s.src);
-    },
-    linkProgram: (p) => {
-      events.programsCompiled++;
-      p.uniforms = [...new Set(p.uniforms)];
-      uniformNames.set(p, p.uniforms);
-    },
-    getProgramParameter: (p, pname) => (pname === gl.LINK_STATUS ? true : pname === gl.ACTIVE_UNIFORMS ? (uniformNames.get(p) || []).length : 0),
-    getProgramInfoLog: () => '',
-    getActiveUniform: (p, i) => ({ name: (uniformNames.get(p) || [])[i] }),
-    getUniformLocation: (p, name) => ({ p, name }),
-    useProgram: (p) => { curProg = p; },
-    createVertexArray: () => ({ id: nextId++ }),
-    deleteVertexArray: () => { events.deletedVaos++; },
-    bindVertexArray: () => {},
-    createTexture: () => ({ id: nextId++ }),
-    deleteTexture: () => { events.deletedTextures++; },
-    bindTexture: () => {},
-    activeTexture: () => {},
-    texParameteri: () => {},
-    texImage2D: (_t, _l, _int, w, h) => { events.fboAllocSizes.push([w, h]); },
-    createFramebuffer: () => ({ id: nextId++ }),
-    deleteFramebuffer: () => { events.deletedFbos++; },
-    bindFramebuffer: (_t, fbo) => { events.boundTargetFbo = fbo; },
-    framebufferTexture2D: () => {},
-    viewport: () => {},
-    clearColor: () => {},
-    clear: () => {},
-    enable: (cap) => { if (cap === gl.BLEND) events.blendCalls.push('enable'); },
-    disable: (cap) => { if (cap === gl.BLEND) events.blendCalls.push('disable'); },
-    blendColor: () => {},
-    blendFunc: () => {},
-    drawArrays: () => {
-      const tag = curProg ? curProg.tag : 'unknown';
-      events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
-    },
-    uniform1i: () => {},
-    uniform2f: (loc, x, y) => {
-      if (loc) events.uniformHistory.push([loc.name, [x, y]]);
-    },
-    uniform1f: (loc, val) => {
-      if (loc) events.uniformHistory.push([loc.name, val]);
-    },
-  };
+  });
   return { gl, events };
 }
 

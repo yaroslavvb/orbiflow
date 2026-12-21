@@ -15,21 +15,8 @@ import {
   createFluidSphereZoomGL,
 } from '../src/fluid-sphere-zoom-gl.js';
 import { sphereChartPace } from '../src/fluid-sphere-shaders.js';
-import { createMockGl } from './_gl-mock.js';
-
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
+import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('SPHERE_ZOOM_SHADERS and splat shaders are valid GLSL ES 3.00 and balanced', () => {
   const entries = [

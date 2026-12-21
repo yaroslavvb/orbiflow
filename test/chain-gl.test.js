@@ -9,82 +9,32 @@ import { psuMaxTravel } from '../src/vendor/motion/motion-60hz.js';
 import { softEnd } from '../src/exposure.js';
 import { CHARTS, straightRim } from '../src/chart.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
+import { createMockGl } from './_gl-mock.js';
 
 function makeChainMock() {
-  let nextId = 1;
   let currentProg = null;
-  const uniformNames = new Map();
   const recordedPasses = [];
   let passUniforms = {};
-
-  const gl = {
-    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
-    ACTIVE_UNIFORMS: 0x8b86, TEXTURE_2D: 0x0de1, TEXTURE0: 0x84c0,
-    TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800, TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803,
-    LINEAR: 0x2601, CLAMP_TO_EDGE: 0x812f, FRAMEBUFFER: 0x8d40, COLOR_ATTACHMENT0: 0x8ce0,
-    FRAMEBUFFER_COMPLETE: 0x8cd5, RGBA8: 0x8058, SRGB8_ALPHA8: 0x8c43, RGBA: 0x1908,
-    UNSIGNED_BYTE: 0x1401, ARRAY_BUFFER: 0x8892, DYNAMIC_DRAW: 0x88e8, FLOAT: 0x1406,
-    COLOR_BUFFER_BIT: 0x4000, SCISSOR_TEST: 0x0c11, BLEND: 0x0be2, DEPTH_TEST: 0x0b71,
-    CULL_FACE: 0x0b44, TRIANGLES: 0x0004, TRIANGLE_STRIP: 0x0005, INVALID_INDEX: 0xffffffff,
-    ONE: 1, ONE_MINUS_SRC_ALPHA: 0x0303,
-    getExtension: () => null,
-    createProgram: () => ({ id: nextId++, uniforms: [] }),
-    deleteProgram: () => {},
-    createShader: (type) => ({ id: nextId++, type, src: '' }),
-    deleteShader: () => {},
-    shaderSource: (s, src) => { s.src = src; },
-    compileShader: (s) => {
-      s.uniforms = [...s.src.matchAll(/uniform\s+\w+\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => m[1]);
-    },
-    getShaderParameter: () => true,
-    getShaderInfoLog: () => '',
-    attachShader: (p, s) => { if (s.uniforms) p.uniforms.push(...s.uniforms); },
-    linkProgram: (p) => { p.uniforms = [...new Set(p.uniforms)]; uniformNames.set(p, p.uniforms); },
-    getProgramParameter: (p, pname) => (pname === 0x8b82 ? true : pname === 0x8b86 ? (uniformNames.get(p) || []).length : 0),
-    getProgramInfoLog: () => '',
-    getActiveUniform: (p, i) => ({ name: (uniformNames.get(p) || [])[i] }),
-    getUniformLocation: (p, name) => ({ p, name }),
-    createVertexArray: () => ({ id: nextId++ }),
-    bindVertexArray: () => {},
-    deleteVertexArray: () => {},
-    createBuffer: () => ({ id: nextId++ }),
-    deleteBuffer: () => {},
-    bindBuffer: () => {},
-    bufferData: () => {},
-    bufferSubData: () => {},
-    enableVertexAttribArray: () => {},
-    vertexAttribPointer: () => {},
-    vertexAttribDivisor: () => {},
-    createTexture: () => ({ id: nextId++ }),
-    deleteTexture: () => {},
-    activeTexture: () => {},
-    bindTexture: () => {},
-    texParameteri: () => {},
-    texImage2D: () => {},
-    texSubImage2D: () => {},
-    pixelStorei: () => {},
-    createFramebuffer: () => ({ id: nextId++ }),
-    deleteFramebuffer: () => {},
-    bindFramebuffer: () => {},
-    framebufferTexture2D: () => {},
-    checkFramebufferStatus: () => 0x8cd5,
-    viewport: () => {},
-    scissor: () => {},
-    enable: () => {},
-    disable: () => {},
-    blendFunc: () => {},
-    clearColor: () => {},
-    clear: () => {},
-    useProgram: (p) => { currentProg = p; passUniforms = {}; },
-    drawArrays: () => { recordedPasses.push({ prog: currentProg, uniforms: { ...passUniforms } }); },
-    drawArraysInstanced: () => {},
-    uniform1i: (loc, v) => { if (loc) passUniforms[loc.name] = v; },
-    uniform1f: (loc, v) => { if (loc) passUniforms[loc.name] = v; },
-    uniform2f: (loc, x, y) => { if (loc) passUniforms[loc.name] = [x, y]; },
-    uniform3f: (loc, x, y, z) => { if (loc) passUniforms[loc.name] = [x, y, z]; },
-    uniform4f: (loc, x, y, z, w) => { if (loc) passUniforms[loc.name] = [x, y, z, w]; },
-    uniform4fv: (loc, v) => { if (loc) passUniforms[loc.name] = Array.from(v); },
-  };
+  const { gl } = createMockGl({
+    shaders: null,
+    ext: 'parallel',
+    without: ['getUniformBlockIndex', 'uniformBlockBinding', 'checkFramebufferStatus'],
+    own: () => ({
+      SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, TRIANGLE_STRIP: 0x0005,
+      deleteBuffer: () => {}, enableVertexAttribArray: () => {}, vertexAttribPointer: () => {},
+      vertexAttribDivisor: () => {}, pixelStorei: () => {}, scissor: () => {},
+      useProgram: (p) => { currentProg = p; passUniforms = {}; },
+      drawArrays: () => { recordedPasses.push({ prog: currentProg, uniforms: { ...passUniforms } }); },
+      drawArraysInstanced: () => {},
+      uniform1i: (loc, v) => { if (loc) passUniforms[loc.name] = v; },
+      uniform1f: (loc, v) => { if (loc) passUniforms[loc.name] = v; },
+      uniform2f: (loc, x, y) => { if (loc) passUniforms[loc.name] = [x, y]; },
+      uniform3f: (loc, x, y, z) => { if (loc) passUniforms[loc.name] = [x, y, z]; },
+      uniform4f: (loc, x, y, z, w) => { if (loc) passUniforms[loc.name] = [x, y, z, w]; },
+      uniform4fv: (loc, v) => { if (loc) passUniforms[loc.name] = Array.from(v); },
+      checkFramebufferStatus: () => 0x8cd5,
+    }),
+  });
   const canvas = fakeCanvas({ gl, width: 1800, height: 1400, className: 'chain-gl' });
   const overlayCanvas = fakeCanvas({ width: 1800, height: 1400, parentElement: canvas.parentElement, without: ['style', 'remove'] });
   return { canvas, overlayCanvas, recordedPasses };

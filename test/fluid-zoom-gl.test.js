@@ -9,21 +9,8 @@ import { computeViewportPptGrid } from '../src/fluid-quality.js';
 import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, snapZoomWindow, createFluidZoomGL } from '../src/fluid-zoom-gl.js';
-import { createMockGl, mountCanvas } from './_gl-mock.js';
-
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
+import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('ZOOM_SHADERS are valid GLSL ES 3.00 with balanced delimiters and zero WebGL1 tokens', () => {
   const entries = Object.entries(ZOOM_SHADERS).filter(([k]) => k.endsWith('_VS') || k.endsWith('_FS'));

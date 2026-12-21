@@ -8,19 +8,9 @@ import {
   createFluidShockPass,
 } from '../src/fluid-shock-gl.js';
 
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
+import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('SHOCK_SHADERS are valid GLSL ES 3.00 with balanced delimiters and rim guards', () => {
   const entries = Object.entries(SHOCK_SHADERS).filter(([k]) => k.endsWith('_VS') || k.endsWith('_FS'));
@@ -86,98 +76,41 @@ test('computeShockPlan gates cleanly on paused, ppt, motion, tier, phone, and ov
 });
 
 function createMockShockGL({ parallelCompile = false } = {}) {
-  let nextId = 1;
   let compileDone = !parallelCompile;
-  const events = {
-    programsCompiled: 0,
-    deletedPrograms: 0,
-    deletedFbos: 0,
-    deletedTextures: 0,
-    deletedVaos: 0,
-    fboAllocFormats: [],
-    drawsByTag: new Map(),
-    boundTargetFbo: null,
-    linkStatusCalls: 0,
-  };
-  const uniformNames = new Map();
-  let curProg = null;
-  function tagShader(src) {
-    for (const [k, v] of Object.entries(SHOCK_SHADERS)) if (v === src) return k;
-    return 'unknown';
-  }
-  const gl = {
-    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
-    ACTIVE_UNIFORMS: 0x8b86, TEXTURE_2D: 0x0de1, TEXTURE_CUBE_MAP: 0x8513, TEXTURE0: 0x84c0,
-    TEXTURE1: 0x84c1, TEXTURE2: 0x84c2,
-    TEXTURE_MIN_FILTER: 0x2801, TEXTURE_MAG_FILTER: 0x2800, TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803,
-    LINEAR: 0x2601, CLAMP_TO_EDGE: 0x812f,
-    FRAMEBUFFER: 0x8d40, COLOR_ATTACHMENT0: 0x8ce0,
-    RGBA16F: 0x881a, HALF_FLOAT: 0x140b, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401,
-    COLOR_BUFFER_BIT: 0x4000, SCISSOR_TEST: 0x0c11, BLEND: 0x0be2, DEPTH_TEST: 0x0b71, CULL_FACE: 0x0b44,
-    TRIANGLES: 0x0004,
-    getExtension: (n) => (parallelCompile && n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : null),
-    createProgram: () => ({ id: nextId++, uniforms: [], tag: '' }),
-    deleteProgram: () => { events.deletedPrograms++; },
-    createShader: (type) => ({ id: nextId++, type, src: '' }),
-    deleteShader: () => {},
-    shaderSource: (s, src) => { s.src = src; },
-    compileShader: (s) => {
-      const matches = [...s.src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)];
-      s.uniforms = matches.map((m) => m[1]);
+  const { gl, events } = createMockGl({
+    shaders: [SHOCK_SHADERS],
+    ext: 'parallel',
+    parallel: parallelCompile,
+    without: ['getUniformBlockIndex', 'uniformBlockBinding', 'checkFramebufferStatus'],
+    own: (_gl, ev) => {
+      ev.fboAllocFormats = [];
+      ev.boundTargetFbo = null;
+      ev.linkStatusCalls = 0;
+      const baseGetProgParam = _gl.getProgramParameter;
+      const baseUse = _gl.useProgram;
+      let curTag = '';
+      return {
+        useProgram: (p) => { curTag = p?.tag || ''; baseUse(p); },
+        getProgramParameter: (p, pname) => {
+          if (pname === 0x91B1) return compileDone;
+          if (pname === _gl.LINK_STATUS) { ev.linkStatusCalls++; return true; }
+          return baseGetProgParam(p, pname);
+        },
+        texImage2D: (_t, _l, intFmt, w, h) => { ev.fboAllocFormats.push([intFmt, w, h]); },
+        bindFramebuffer: (_t, fbo) => { ev.boundTargetFbo = fbo; },
+        uniform1i: () => {},
+        uniform1f: (loc, val) => {
+          if (loc) {
+            ev.uniform1fCalls ??= [];
+            ev.uniform1fCalls.push([curTag, loc.name, val]);
+          }
+        },
+        uniform2f: () => {},
+        uniform4f: () => {},
+        uniformMatrix3fv: () => {},
+      };
     },
-    getShaderParameter: () => true,
-    getShaderInfoLog: () => '',
-    attachShader: (p, s) => {
-      if (s.uniforms) p.uniforms.push(...s.uniforms);
-      if (s.type === gl.FRAGMENT_SHADER) p.tag = tagShader(s.src);
-    },
-    linkProgram: (p) => {
-      events.programsCompiled++;
-      p.uniforms = [...new Set(p.uniforms)];
-      uniformNames.set(p, p.uniforms);
-    },
-    getProgramParameter: (p, pname) => {
-      if (pname === 0x91B1) return compileDone;
-      if (pname === gl.LINK_STATUS) { events.linkStatusCalls++; return true; }
-      if (pname === gl.ACTIVE_UNIFORMS) return (uniformNames.get(p) || []).length;
-      return 0;
-    },
-    getProgramInfoLog: () => '',
-    getActiveUniform: (p, i) => ({ name: (uniformNames.get(p) || [])[i] }),
-    getUniformLocation: (p, name) => ({ p, name }),
-    useProgram: (p) => { curProg = p; },
-    createVertexArray: () => ({ id: nextId++ }),
-    deleteVertexArray: () => { events.deletedVaos++; },
-    bindVertexArray: () => {},
-    createTexture: () => ({ id: nextId++ }),
-    deleteTexture: () => { events.deletedTextures++; },
-    bindTexture: () => {},
-    activeTexture: () => {},
-    texParameteri: () => {},
-    texImage2D: (_t, _l, intFmt, w, h) => { events.fboAllocFormats.push([intFmt, w, h]); },
-    createFramebuffer: () => ({ id: nextId++ }),
-    deleteFramebuffer: () => { events.deletedFbos++; },
-    bindFramebuffer: (_t, fbo) => { events.boundTargetFbo = fbo; },
-    framebufferTexture2D: () => {},
-    viewport: () => {},
-    clearColor: () => {},
-    clear: () => {},
-    disable: () => {},
-    drawArrays: () => {
-      const tag = curProg ? curProg.tag : 'unknown';
-      events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
-    },
-    uniform1i: () => {},
-    uniform1f: (loc, val) => {
-      if (loc) {
-        events.uniform1fCalls ??= [];
-        events.uniform1fCalls.push([curProg?.tag || '', loc.name, val]);
-      }
-    },
-    uniform2f: () => {},
-    uniform4f: () => {},
-    uniformMatrix3fv: () => {},
-  };
+  });
   return {
     gl,
     events,

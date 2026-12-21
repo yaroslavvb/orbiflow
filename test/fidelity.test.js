@@ -27,6 +27,8 @@ import { bandBytes } from '../src/jet-bands.js';
 import { PICTURE_BYTES, PICTURE_COUNT } from '../src/jet-motion.js';
 import { createFidelityGL } from '../src/fidelity-gl.js';
 import { computeMeshSanity } from '../src/gl3.js';
+import { checkBalanced as _checkBalanced } from './_gl-mock.js';
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('regional pitch keeps independent episode peaks and skips unsampled regions', () => {
   const tracker = createFidelityTracker();
@@ -47,20 +49,6 @@ test('regional pitch keeps independent episode peaks and skips unsampled regions
   assert.equal(tracker.get().regionPpt, undefined);
   assert.equal(report().peakRegionPpt, undefined);
 });
-
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
 
 function makeFakePboBytes({ l = 0, hf = 0, c = 0, w = 255 } = {}) {
   const arr = new Uint8Array(64);

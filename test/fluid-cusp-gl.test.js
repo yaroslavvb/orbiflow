@@ -25,22 +25,10 @@ import {
 import { TUNE, buildJets, jetPackets } from '../src/jets.js';
 import { CHARTS } from '../src/chart.js';
 import { TIP_INK, veilAt, veilMap } from '../src/fluid-veil.js';
-import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { pick } from '../tools/lib/devices.mjs';
 
-function checkBalanced(src, name) {
-  let p = 0, b = 0, s = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === '(') p++; else if (c === ')') p--;
-    else if (c === '{') b++; else if (c === '}') b--;
-    else if (c === '[') s++; else if (c === ']') s--;
-    assert.ok(p >= 0 && b >= 0 && s >= 0, `${name}: unbalanced delimiter at offset ${i}`);
-  }
-  assert.equal(p, 0, `${name}: unclosed (`);
-  assert.equal(b, 0, `${name}: unclosed {`);
-  assert.equal(s, 0, `${name}: unclosed [`);
-}
+const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('CUSP_SHADERS are valid GLSL ES 3.00 with balanced delimiters and zero WebGL1 tokens', () => {
   const entries = Object.entries(CUSP_SHADERS).filter(([k]) => k.endsWith('_VS') || k.endsWith('_FS'));
