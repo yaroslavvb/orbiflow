@@ -25226,3 +25226,76 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 **Built.** Nothing. `TC_PERIOD` is 6 s (`src/tc-store.js`), and no commit of the last three days changed it, the step the loop's clock takes, or the Jets' speed.
 
 **Not tried.** His devices themselves (their own record of the clock was read instead), Safari, Play.
+
+## Sun 20 Dec 2026 · Wave 3 integration (`#479`, `#487`–`#497`)
+
+### Sat 19 Dec 2026, 12:55 (`n-1219-125537`) — Unfold offers all pattern hyperbolic charts (log, band, radial)
+- **His words**: *"the unfolding that I have in the shape view should also have the same perspective choices as in the pattern view, so maybe also the band view should be there."*
+- **Class**: Hyperbolic Unfold chart picker and projections (`src/page-views.js`, `src/unfoldview.js`, `src/unfold-hyp.js`).
+- **Built (`b3b40c4f`, check updated in `40e51889`)**: `H_unf` now offers `chartsListed(now)` (`disc`, `log`, `band`, plus active View Card chart: `klein`, `equi`, `area`, `soft`, `uhp`); Unfold projects flat sheets/tilings smoothly (`1 - t`) into conformal band, UHP, and radial discs with horizontal strip rims for `band`. Bolza (`oo`) and Klein (`ooo`) Quotient hexagon seams also inked (`src/famous-shapes.js:239`). Follow-up outside this slice: `src/page.js:951` `stepView` toolbar cycling.
+- **Not tried**: physical iPad/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&unf=1&chart=band and https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&unf=1&chart=log (M5/desktop).
+
+### Sat 19 Dec 2026, 16:27 (`n-1219-162710`) — Rotational ghosting eye model (`ghost-model.js`)
+- **His words**: *"I want to catch, things like ghosting; it's to catch it when it appears during rotational things, for instance."*
+- **Class**: Rotational ghosting eye model (`src/ghost-model.js`).
+- **Built (`b3b40c4f`)**: Added optional `rotShare` (`0..1`) parameter to `followShare` and `exposureGhost` so pure rotation disables straight-line pursuit cancellation (`rotShare = 0` default unchanged). Follow-up outside this slice: pass `rotShare` from `src/fidelity-math.js:269`.
+- **Waiting for his look**: `src/fidelity-math.js:269` callsite follow-up pending.
+
+### Sun 20 Dec 2026, 11:43 (`n-1220-114343`) — 3-tab catalog view with long-press full sheet
+- **Class**: Catalog selector sheet (`src/famous.js`, `src/page.template.html`, `src/page.css`, `src/page-ui-input.js`).
+- **Built (`b03a88ef`)**: Single press on `#famous-key` opens a 3-tab catalog view (`Wallpaper` default, `Spherical`, `Hyperbolic`: `hyperbolic-triangles`, `modular-cusped`, `surfaces-moduli`), hiding rosettes/friezes/funnels. Long press / right-click (`holdOpens`) opens the original full 8-category bags/trays sheet. Updated 3 catalog checks.
+- **Not tried**: physical iPad/M5/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets (click vs hold/right-click the catalog book icon).
+
+### Sat 19 Dec 2026, 12:58 (`n-1219-125855`) — Right-click a generator to centre the view on it
+- **Class**: Generator/feature centring across Time + Color rows, Play trajectory chips, Reload places, and canvas features (`src/tc-ui.js`, `src/centre-pop.js`, `src/page-ui-input.js`, `src/page.js`).
+- **Built (`b03a88ef`, deduped in `e7fabb2f`)**: Right-clicking a generator row/chip/place or canvas feature centres immediately (`genTargetOf`, `centreOnGen`, `centreOnWayId`, `#c2` `contextmenu` via `hitAt`); empty canvas keeps the default context menu. Verified 7/7 off-origin generators across `∗642`, `3333`, and `2345`.
+- **Not tried**: physical M5/iPad/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks (open Time + Color → Time, right-click `∗4–∗2 mirror`).
+
+### Sat 19 Dec 2026, 15:37 (`n-1219-153741`) — Follow-up: debug bar persists across `hashchange` and reload
+- **Class**: Sticky debug bar (`TOPLINE_KEY`, `urlDebug`, `src/page-ui-input.js:2082`, `src/page-address.js`).
+- **Built (`b03a88ef`)**: Changed `setTopline(tl, false)` to `setTopline(tl, true)` on `hashchange` and preserved explicit `debug=1`/`debug=0` in `fullAddress()` (cleared when toggled off via `#fps-hide` or `⌘D`/`Ctrl+D`). `OWNER_DEVICE_IDS` / skip-log keys untouched.
+- **Not tried**: physical iPad Chrome hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&debug=1 (switch to Quotient and reload, iPad/desktop).
+
+### Sat 19 Dec 2026, 15:17 (`n-1219-151759`) — Keep painted print live while dragging Fenchel–Nielsen sliders (`dec=1`)
+- **Class**: All printed Shapes during `dec=1` slider drags (`src/page.js:1178-1182`, `src/torus-print.js:127-146`).
+- **Built (`33925c10`)**: Added `keepPrintOnDec = () => decomposing && !!printedShape(m) && !print.unpainted`, plus uniform disc scaling (`size / Math.min(box.width, box.height)`) and skipping `#c2` overlay chips when WebGL print layers are active during `dec=1`.
+- **Not tried**: physical iPad/M5/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=double&print=quotient&dec=1 (drag Length/Twist sliders).
+
+### Sun 20 Dec 2026, 11:26 (`n-1220-112625`) — Shape view print menu across all 17+ finite-cone hyperbolic pillows
+- **Class**: Pure finite-cone hyperbolic pillows (`237`, `238`, `245`, `2,3,30`, `248`, `337`, `433`, `642`, `335`, `552`, `288`, `3333`, `2223`, `2225`, `2233`, `22222`, `222222`, `333333`, `2222222222`, `2222222222222`).
+- **Built (`33925c10`)**: New `src/hyp-pillow-domain.js` using exact Lorentz isometry (`<= 1e-15` cone distance match, pan-invariant UVs), generalized via `isDiscShape` across `src/printed-shapes.js`, `src/printed-unfold.js`, `src/gl3-printed.js`, and `src/torus-print.js`.
+- **Not tried**: physical iPad/M5/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=3333&tab=surface and https://yaroslavvb.github.io/orbiflow/#k=2223&tab=surface (iPad/desktop).
+
+### Sun 20 Dec 2026, 11:48 (`n-1220-114825`, `#479`) — Printed `ooo` genus-3 triple torus in Shape view
+- **Class**: Genus-3 triple torus (`ooo`) Shape view (`src/triple-domain.js`, `src/printed-shapes.js`, `src/printed-unfold.js`, `src/gl3-printed.js`, `src/torus-print.js`).
+- **Built (`33925c10`)**: New `src/triple-domain.js` splitting `handleWorld('h:ooo')` into 4 right-angled hexagons (`posTri=18648, negTri=0`, `0.000000` waist/hinge gaps, `55` neighbour copies). Known visual polish follow-up: `2px` black cuff lines widen at outer handle crests at `580px`, and `dec=1` small-canvas outline overdraw darkens `hex[1]`/`hex[2]`.
+- **Not tried**: physical iPad/M5/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=ooo&tab=surface&print=pants and https://yaroslavvb.github.io/orbiflow/#k=ooo&tab=surface&print=quotient (iPad/desktop).
+
+### Sun 20 Dec 2026, 15:25 (`n-1220-152556`) — Clamp `hStreamWide` to stop `732` zoom ribbon↔blurry flipping
+- **Class**: Hyperbolic zoom stream-ink window sizing (`src/fluid-hyp-zoom-gl.js`).
+- **Built (`d4a284e1`)**: Clamped `hStreamWide` disc corners to `r <= 0.60` (`dot(corner, corner) > 0.36`) and UHP rows to `y >= 0.65 * uWinCenter.y` so wide zoom windows never evaluate `lam=25` outside the unit disc across `snapPitch` steps.
+- **Not tried**: physical M5 hardware; legacy `hypZoomDyeRes` step at `z=1.60` in `src/plan-fluid-parts.js`.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tune=6_28_2.75_2.56_0&v=0_-2.8098533558_0.1564743531_2.7589071552&z=7.099&pan=0.2022287_-0.1623031 (M5 Chrome).
+
+### Sun 20 Dec 2026, 12:03 (`n-1220-120355`) — Zoomed `3333` Jets pixelation (partial)
+- **Built (`d4a284e1`)**: `hStreamWide` clamping helps wide disc windows; `worstPpt=4.21` at `ep35874` is extreme viewport corners outside the opaque window over black. The slow orange 3-jet (`ord: 3, push=0.1586`) stays partly soft under `STREAM_INK.still=[0.04,0.16]` (lowering globally to `[0.04,0.08]` regressed `732` `ep36351` and `z=12` and was reverted). Follow-up: per-nozzle/per-vortex softening if desired.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-1.0450454249_0.4451259573_-1.1456373479&z=2.238&pan=0.366425_0.3338614 (M5 Chrome).
+
+### Sat 19 Dec 2026, 17:38 (`n-1219-173857`) — Keep high-res advection & substeps during fast turns on `desktop_high`
+- **Class**: High-res hyperbolic zoom motion degradation (`src/fluid-gl-step.js`).
+- **Built (`d4a284e1`)**: Extracted `dropHighResMotion` so `desktop_high` at `tierNow === 0 && !isPowerVrD` keeps `maccormack` advection and `velOnlySubstep` child passes during fast turns/scrolls while preserving `5dcb315f` for tablets/phones/PowerVR/lower tiers. `governor.js` `REST_RECOVER_MS=4000` kept untouched.
+- **Not tried**: physical M5 GPU.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=c2.0.0.1_t2.1.0.0 (M5 Chrome, fast drag then stop).
+
+### Sat 19 Dec 2026, 17:47 (`n-1219-174718`) — Sharpen `344` and multi-sheet hyperbolic Time + Color fluid covers
+- **Class**: Hyperbolic multi-sheet T+C covers (`domain.tc.N >= 2`, `walls < 12`, non-phone, `tier <= 1`, `src/fluid-gl.js`).
+- **Built (`d4a284e1`)**: Upgraded `simRes >= 224` when `tcMaxH >= 0.44` and `dyeRes >= 1024` when `tcMaxH >= 0.55` (bypassing `dyeResUnderChild`). On `344` (`1376×894@2`): `c2.1.1`/`c4.2.2` `sim 160 → 224`; `c4.1.3` `dye 512 → 1024`, `sim 160 → 224`, `wPpt 2.57 → 1.28 (sharp)`.
+- **Not tried**: physical iPad/Safari.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=344&print=jets&tc=c4.2.2 and https://yaroslavvb.github.io/orbiflow/#k=344&print=jets&tc=c4.1.3 (iPad).
