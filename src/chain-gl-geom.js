@@ -536,6 +536,17 @@ function commaRoundKeep(poly, hyp) {
   return out.length >= 3 ? out : Array.from({ length: n }, (_, i) => i);
 }
 
+/** Twice the area inside a closed outline: positive where it runs anticlockwise, y up. */
+export function signedArea2(xs, ys) {
+  const n = xs.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 === n ? 0 : i + 1;
+    area += xs[i] * ys[j] - xs[j] * ys[i];
+  }
+  return area;
+}
+
 export function earClip2D(xs, ys) {
   const n = xs.length;
   if (n < 3) return [];
@@ -680,7 +691,9 @@ function hypLerp3(a, b, t) {
   return hypNorm3(wa * a[0] + wb * b[0], wa * a[1] + wb * b[1], wa * a[2] + wb * b[2]);
 }
 
-function hypOutwardPt(p, prev, next, sign, eps = 0.005) {
+/** How far out from the rim, in hyperbolic length, the point stands that names the way out there. */
+const OUT_STEP = 0.005;
+function hypOutwardPt(p, prev, next, sign) {
   // Exact Minkowski tangent-plane outward normal at p along boundary prev -> p -> next.
   // sign = +1 when perimeter is CCW in y-up (right-hand normal points outward).
   const dir = (a, b) => {
@@ -717,10 +730,44 @@ function hypOutwardPt(p, prev, next, sign, eps = 0.005) {
   const n2 = nx * nx + ny * ny - nz * nz;
   if (!(n2 > 1e-12)) return p;
   const inv = 1 / Math.sqrt(n2);
-  const ce = Math.cosh(eps), se = Math.sinh(eps) * inv;
+  const ce = Math.cosh(OUT_STEP), se = Math.sinh(OUT_STEP) * inv;
   return hypNorm3(ce * p[0] + se * nx, ce * p[1] + se * ny, ce * p[2] + se * nz);
 }
 
+/** The way out of a closed outline at each of its points (`sign`: +1 where it runs anticlockwise, y up). */
+function outwardPts(rim, sign) {
+  const n = rim.length, out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = hypOutwardPt(rim[i], rim[i === 0 ? n - 1 : i - 1], rim[i + 1 === n ? 0 : i + 1], sign);
+  }
+  return out;
+}
+
+/** The mesh of filled figures as it is written, eight floats a corner: pos(3), out(3), meta(2: extrude, alpha). */
+function figurePen() {
+  const verts = [];
+  const put = (p, o, ext, alp) => {
+    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
+  };
+  return {
+    /** A triangle inside the figure. */
+    tri(a, b, c) { put(a, a, 0, 1); put(b, b, 0, 1); put(c, c, 0, 1); },
+    /** The 1-px AA fringe along a closed outline, out towards `out`. */
+    fringe(rim, out) {
+      const n = rim.length;
+      for (let i = 0; i < n; i++) {
+        const j = i + 1 === n ? 0 : i + 1;
+        put(rim[i], rim[i], 0, 1);
+        put(rim[j], rim[j], 0, 1);
+        put(rim[j], out[j], 1, 0);
+        put(rim[i], rim[i], 0, 1);
+        put(rim[j], out[j], 1, 0);
+        put(rim[i], out[i], 1, 0);
+      }
+    },
+    mesh: () => ({ data: new Float32Array(verts), vertCount: verts.length / 8 }),
+  };
+}
 /**
  * Build a curvature-conforming hyperbolic mesh for a filled pebble polygon (`look === 'fill'`).
  * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
@@ -728,11 +775,8 @@ function hypOutwardPt(p, prev, next, sign, eps = 0.005) {
  * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
  */
 export function buildHypFillMeshData(poly) {
-  const verts = [];
-  const pushV = (p, o, ext, alp) => {
-    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
-  };
-  if (!poly || poly.length < 3) return { data: new Float32Array(0), vertCount: 0 };
+  const pen = figurePen();
+  if (!poly || poly.length < 3) return pen.mesh();
 
   const half = poly.half | 0;
   if (half >= 2 && poly.length === 2 * half) {
@@ -787,8 +831,8 @@ export function buildHypFillMeshData(poly) {
       const row0 = grid[r], row1 = grid[r + 1];
       for (let k = 0; k < K - 1; k++) {
         const a = row0[k], b = row0[k + 1], c = row1[k + 1], d = row1[k];
-        pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1);
-        pushV(a, a, 0, 1); pushV(c, c, 0, 1); pushV(d, d, 0, 1);
+        pen.tri(a, b, c);
+        pen.tri(a, c, d);
       }
     }
     // 4. Perimeter loop (rim -> right end -> floor reversed -> left end) for 1-px AA fringe
@@ -804,21 +848,8 @@ export function buildHypFillMeshData(poly) {
       const wa = 1 / (1 + a[2]), wb = 1 / (1 + b[2]);
       area += (a[0] * wa) * (b[1] * wb) - (b[0] * wb) * (a[1] * wa);
     }
-    const sign = area >= 0 ? 1 : -1;
-    const outPts = new Array(P);
-    for (let i = 0; i < P; i++) {
-      outPts[i] = hypOutwardPt(perim[i], perim[i === 0 ? P - 1 : i - 1], perim[i + 1 === P ? 0 : i + 1], sign, 0.005);
-    }
-    for (let i = 0; i < P; i++) {
-      const j = i + 1 === P ? 0 : i + 1;
-      pushV(perim[i], perim[i], 0, 1);
-      pushV(perim[j], perim[j], 0, 1);
-      pushV(perim[j], outPts[j], 1, 0);
-      pushV(perim[i], perim[i], 0, 1);
-      pushV(perim[j], outPts[j], 1, 0);
-      pushV(perim[i], outPts[i], 1, 0);
-    }
-    return { data: new Float32Array(verts), vertCount: verts.length / 8 };
+    pen.fringe(perim, outwardPts(perim, area >= 0 ? 1 : -1));
+    return pen.mesh();
   }
 
   // A closed pebble must meet its Catmull-Rom rim too. Straight chords
@@ -830,7 +861,7 @@ export function buildHypFillMeshData(poly) {
   }
   while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();
   const N = ring.length;
-  if (N < 3) return { data: new Float32Array(0), vertCount: 0 };
+  if (N < 3) return pen.mesh();
   const xs = new Array(N), ys = new Array(N);
   let sx = 0, sy = 0, sz = 0;
   for (let i = 0; i < N; i++) {
@@ -840,12 +871,7 @@ export function buildHypFillMeshData(poly) {
     ys[i] = p[1] * w;
     sx += p[0]; sy += p[1]; sz += p[2];
   }
-  let area = 0;
-  for (let i = 0; i < N; i++) {
-    const j = i + 1 === N ? 0 : i + 1;
-    area += xs[i] * ys[j] - xs[j] * ys[i];
-  }
-  if (area < 0) { ring.reverse(); xs.reverse(); ys.reverse(); }
+  if (signedArea2(xs, ys) < 0) { ring.reverse(); xs.reverse(); ys.reverse(); }
   const center = hypNorm3(sx, sy, sz);
   let starShaped = true;
   let maxRad = 0;
@@ -866,7 +892,7 @@ export function buildHypFillMeshData(poly) {
     for (let i = 1; i < N; i++) {
       if (original.has(ring[i]) || hypDist3(ring[rays[rays.length - 1]], ring[i]) >= 0.16) rays.push(i);
     }
-    const tri = (a, b, c) => { pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1); };
+    const tri = pen.tri;
     let inner = null;
     for (let r = 1; r < nRings; r++) {
       const row = rays.map(i => hypLerp3(center, ring[i], r / nRings));
@@ -888,24 +914,11 @@ export function buildHypFillMeshData(poly) {
   } else {
     const tris = cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
-      const a = ring[tris[t]], b = ring[tris[t + 1]], c = ring[tris[t + 2]];
-      pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1);
+      pen.tri(ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
     }
   }
-  const outPts = new Array(N);
-  for (let i = 0; i < N; i++) {
-    outPts[i] = hypOutwardPt(ring[i], ring[i === 0 ? N - 1 : i - 1], ring[i + 1 === N ? 0 : i + 1], 1, 0.005);
-  }
-  for (let i = 0; i < N; i++) {
-    const j = i + 1 === N ? 0 : i + 1;
-    pushV(ring[i], ring[i], 0, 1);
-    pushV(ring[j], ring[j], 0, 1);
-    pushV(ring[j], outPts[j], 1, 0);
-    pushV(ring[i], ring[i], 0, 1);
-    pushV(ring[j], outPts[j], 1, 0);
-    pushV(ring[i], outPts[i], 1, 0);
-  }
-  return { data: new Float32Array(verts), vertCount: verts.length / 8 };
+  pen.fringe(ring, outwardPts(ring, 1));
+  return pen.mesh();
 }
 
 /** How many pieces of curve a ladder's point leads (the other figures': 8, of half as many points). */
@@ -935,11 +948,8 @@ export function ladderTris(N, curved, turned) {
 }
 
 export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
-  const verts = []; // 8 floats per vert: pos(3), out(3), meta(2: extrude, alpha)
+  const pen = figurePen();
   const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5], C6 = C[6], C7 = C[7], C8 = C[8];
-  const pushV = (p, o, ext, alp) => {
-    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
-  };
   const liftPt = (u, v) => {
     if (!isHyp) return [C0 * u + C1 * v + C2, C3 * u + C4 * v + C5, 1];
     let r2 = u * u + v * v;
@@ -1008,12 +1018,7 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
     const N = xs.length;
     if (N < 3) continue;
     // Ensure CCW orientation (positive signed area in y-up)
-    let area = 0;
-    for (let i = 0; i < N; i++) {
-      const j = i + 1 === N ? 0 : i + 1;
-      area += xs[i] * ys[j] - xs[j] * ys[i];
-    }
-    const turned = area < 0;
+    const turned = signedArea2(xs, ys) < 0;
     if (turned) { xs.reverse(); ys.reverse(); }
     const pts3 = new Array(N);
     const out3 = new Array(N);
@@ -1034,22 +1039,11 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
     }
     const tris = ladder ? ladderTris(N, smooth && m >= 3, turned) : cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
-      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
-      pushV(pts3[a], pts3[a], 0, 1);
-      pushV(pts3[b], pts3[b], 0, 1);
-      pushV(pts3[c], pts3[c], 0, 1);
+      pen.tri(pts3[tris[t]], pts3[tris[t + 1]], pts3[tris[t + 2]]);
     }
-    for (let i = 0; i < N; i++) {
-      const j = i + 1 === N ? 0 : i + 1;
-      pushV(pts3[i], pts3[i], 0, 1);
-      pushV(pts3[j], pts3[j], 0, 1);
-      pushV(pts3[j], out3[j], 1, 0);
-      pushV(pts3[i], pts3[i], 0, 1);
-      pushV(pts3[j], out3[j], 1, 0);
-      pushV(pts3[i], out3[i], 1, 0);
-    }
+    pen.fringe(pts3, out3);
   }
-  return { data: new Float32Array(verts), vertCount: verts.length / 8 };
+  return pen.mesh();
 }
 
 export function parseCssColor(col, fallback) {
