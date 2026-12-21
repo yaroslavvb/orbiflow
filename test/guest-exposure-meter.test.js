@@ -18,7 +18,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { computePerceptualGhosting } from '../src/fidelity-math.js';
-import { createPageFidelity, compute3dGhostStep, guestExposure, ghostExposureFields } from '../src/page-fidelity.js';
+import { createPageFidelity } from '../src/page-fidelity.js';
+import { compute3dGhostStep, guestExposure, ghostExposureFields } from '../src/surface-ghost.js';
 import { GHOST_COUNT_JND } from '../src/ghost-model.js';
 import { withPage } from './support/page-of.js';
 

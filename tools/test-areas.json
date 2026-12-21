@@ -356,6 +356,8 @@
     "src/stroke-round.js": "pane",
     "src/subtiling.js": "pane",
     "src/surface-alias.js": "sphere3d",
+    "src/surface-ghost.js": "meters",
+    "src/surface-guest.js": "meters",
     "src/surface-mesh.js": "sphere3d",
     "src/surface-shapes.js": "sphere3d",
     "src/surface-thumb.js": "sphere3d",
