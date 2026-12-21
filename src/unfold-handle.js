@@ -1,15 +1,17 @@
 // unfold-handle.js — Unfold for orientable surfaces with handles: cut handles open, ball unfolds like a book into a hyperbolic tile and Poincaré disc tiling. Pure: no DOM, no WebGL.
 
-import { form, onSheet, mul, apply, inv, ident, matEquals, meet, reflection, rotation, boost, toDisc, toKlein, fromKlein, dist, motionOf, lineThrough, footOn, polygonArea, angleAt } from './vendor/folding/hyperbolic/h2.js';
+import { form, onSheet, mul, apply, inv, ident, matEquals, meet, reflection, rotation, boost, toDisc, toKlein, fromKlein, dist, motionOf, lineThrough, footOn, offLine, polygonArea, angleAt } from './vendor/folding/hyperbolic/h2.js';
 import { rotLine } from './vendor/folding/hyperbolic/h3.js';
 import { tangentialPolygon, rimPoint, towardRim, TIP_DEPTH } from './vendor/folding/hyperbolic/kaleido.js';
 import { axesOf } from './vendor/folding/hyperbolic/orbifolds.js';
 import { bakeDiscs, commaDiscs, printBox } from './vendor/folding/hyperbolic/print.js';
 import { TIMING } from './vendor/folding/hyperbolic/tiling.js';
 import { hingeSchedule } from './vendor/folding/folds/hinge.js';
+import { ringPoint, ringTriangles } from './vendor/folding/fan.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { crosscapPoint } from './gl3-mesh.js';
-import { COLLAR, COLLAR_ROWS, NEEDLE_STEP, NEEDLE_DEEP, NEEDLE_APART } from './vendor/folding/hyperbolic/mesh.js';
+import { tx } from './hyp.js';
+import { COLLAR, COLLAR_ROWS, needleRows } from './vendor/folding/hyperbolic/mesh.js';
 import { ballReach } from './unfold-lead.js';
 import { cupOf } from './rim.js';
 import { HORN_LEN, endHalf } from './open-end.js';
@@ -232,13 +234,13 @@ export function bookUnfoldKey(sig) {
 export const canUnfoldHandle = (key) => typeof key === 'string' && key.charCodeAt(0) === 104 && key.charCodeAt(2) === 111 && !!handleWorld(key);
 
 // ---- the cell and the tile ---------------------------------------------------------------------------------------------
-/** The slide along the x axis that takes the origin the distance s along it. */
-const slideX = (s) => { const c = Math.cosh(s), h = Math.sinh(s); return [c, 0, h, 0, 1, 0, h, 0, c]; };
 const MIRROR_Y = Object.freeze(reflection([1, 0, 0]));       // the reflection in the y axis: the hinge's
 
 const isMouth = (sd) => sd.type === 'cuff' || sd.type === 'cross';
 const isOpen = (sd) => sd.type === 'open';
 const isMirror = (sd) => sd.type === 'mirror';
+/** Does the side sd, beside the hinge and square to it (st: the order of the corner between them), run on into its own mirror image. */
+const canMerge = (sd, st) => st === 2 && (sd.type === 'cuff' || sd.type === 'open' || sd.type === 'mirror');
 const CROSSCAP_THB = 0.48, CROSSCAP_DOUBLE_FROM = 0.97;
 
 function makeWorld(key, parts) {
@@ -286,14 +288,13 @@ function makeWorld(key, parts) {
   let hinge;
   if (g >= 1) hinge = legacy ? (c || f ? 1 : nc + 1) : 1;
   else {
-    const canM = (sd, st) => st === 2 && (sd.type === 'cuff' || sd.type === 'open' || sd.type === 'mirror');
     let bestH = -1, bestScore = -Infinity;
     for (let s = 0; s < k; s++) {
       if (sides[s].type !== 'outer') continue;
       const sp = sides[(s + k - 1) % k], sn = sides[(s + 1) % k];
       let sc = (!idealCell[s] ? 50 : 0) + (!idealCell[(s + 1) % k] ? 50 : 0);
-      if (canM(sp, sides[s].start)) sc += 20;
-      if (canM(sn, sn.start)) sc += 20;
+      if (canMerge(sp, sides[s].start)) sc += 20;
+      if (canMerge(sn, sn.start)) sc += 20;
       if (sp.type !== 'cross') sc += 10;
       if (sn.type !== 'cross') sc += 10;
       if (sc > bestScore) { bestScore = sc; bestH = s; }
@@ -302,7 +303,7 @@ function makeWorld(key, parts) {
   }
   if (hinge < 0) return null;
   // the tile's frame: the hinge on the y axis, where it touches the circle at the origin, the cell to its left
-  const A = mul(slideX(-rho), rotation(-psi[hinge])), Rc = rotation(-psi[hinge]);
+  const A = mul(tx(-rho), rotation(-psi[hinge])), Rc = rotation(-psi[hinge]);
   const VA = V.map((v) => apply(A, v)), NA = N.map((n) => apply(A, n)), flipX = (p) => [-p[0], p[1], p[2]];
   const xiA = xiCell.map((x) => { if (!x) return null; const p = apply(A, x); return [p[0] / p[2], p[1] / p[2], 1]; });
   const cell = { k, sides, normals: N, verts: V, VK, rho, psi, touch, hinge, depth: 0, ideal: idealCell, hasIdeal, xi: xiCell };
@@ -338,7 +339,6 @@ function makeWorld(key, parts) {
   const mDepth = mirrorList.length ? Math.min(0.35 * rho, 0.35 * Math.min(...mirrorList.map((mr) => Math.min(lenOf((mr.firstSide + k - 1) % k), lenOf((mr.lastSide + 1) % k))))) : 0;
   cell.depth = depth;
   // ---- the tile: the cell's corners off the hinge (and unmerged hinge corners), and their mirror images ----
-  const canMerge = (sd, st) => st === 2 && (sd.type === 'cuff' || sd.type === 'open' || sd.type === 'mirror');
   const mergePrev = canMerge(sides[at(k - 1)], sides[hinge].start);
   const mergeNext = canMerge(sides[at(1)], sides[at(1)].start);
   const spec = [];
@@ -700,9 +700,9 @@ function put(W, rec, st, out, o) {
 // ---- the mesh --------------------------------------------------------------------------------------------------------
 const alongSide = (x) => (1 - Math.cos(PI * x)) / 2;
 
-function buildFanMesh(k, N, frac, rimFn, nb = null) {
-  const fanCount = 1 + (k * N * (N + 1)) / 2, P = new Float64Array(2 * (nb ?? fanCount));
-  const id = (j, i, m) => (j === 0 ? 0 : 1 + (k * j * (j - 1)) / 2 + ((i * j + m) % (k * j)));
+/** The cell in N rings (fan.js): ring j at the share frac[j] of the way out to rimFn(side, share of it), with room for `extra` points after its own. */
+function buildFanMesh(k, N, frac, rimFn, extra) {
+  const count = 1 + (k * N * (N + 1)) / 2, P = new Float64Array(2 * (count + extra)), id = ringPoint(k);
   for (let j = 1; j <= N; j++) for (let i = 0; i < k; i++) for (let m = 0; m < j; m++) {
     const q = rimFn(i, alongSide(m / j)), r = frac[j], o = 2 * id(j, i, m);
     P[o] = r * q[0]; P[o + 1] = r * q[1];
@@ -712,11 +712,17 @@ function buildFanMesh(k, N, frac, rimFn, nb = null) {
     const d = (P[2 * b] - P[2 * a]) * (P[2 * c + 1] - P[2 * a + 1]) - (P[2 * b + 1] - P[2 * a + 1]) * (P[2 * c] - P[2 * a]);
     if (d >= 0) tri.push(a, b, c); else tri.push(a, c, b);
   };
-  for (let j = 0; j < N; j++) for (let i = 0; i < k; i++) for (let m = 0; m <= j; m++) {
-    add(id(j, i, m), id(j + 1, i, m), id(j + 1, i, m + 1));
-    if (m < j) add(id(j, i, m), id(j + 1, i, m + 1), id(j, i, m + 1));
+  for (const [a, b, c] of ringTriangles(k, N)) add(a, b, c);
+  return { count, P, tri, id, add };
+}
+/** The numbers of a strip's points beyond a side of the cell: row 0 is the last ring's points on that side, the rows after it are N + 1 points each from `base` on. */
+const rowsBeyond = (id, N, side, base) => (r, c) => (r === 0 ? id(N, side, c) : base + (r - 1) * (N + 1) + c);
+/** The triangles between a strip's rows; the diagonals turn over at the side's middle. */
+function joinRows(add, at, rows, N) {
+  for (let r = 0; r < rows; r++) for (let c = 0; c < N; c++) {
+    if (c < N / 2) { add(at(r, c), at(r, c + 1), at(r + 1, c)); add(at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)); }
+    else { add(at(r, c), at(r, c + 1), at(r + 1, c + 1)); add(at(r, c), at(r + 1, c + 1), at(r + 1, c)); }
   }
-  return { count: fanCount, P, tri, id, add, N };
 }
 
 function fan(W, N, extraVerts = 0, useXi = false) {
@@ -726,126 +732,30 @@ function fan(W, N, extraVerts = 0, useXi = false) {
   return buildFanMesh(k, N, frac, (i, s) => {
     const a = vtx(i), b = vtx((i + 1) % k);
     return [a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])];
-  }, extraVerts ? 1 + (k * N * (N + 1)) / 2 + extraVerts : null);
+  }, extraVerts);
 }
 
-function applyNeedles(W, PIn, triFlat, count, N, onHingeIn, fadeIn) {
+/** The mesh { count, P, tri, onHinge, fade } with its needles' rows (mesh.js, needleRows), when the cell has a corner at infinity. */
+function applyNeedles(W, F, N) {
   const { cell } = W;
-  if (!cell.hasIdeal) return { count, P: PIn, tri: triFlat, onHinge: onHingeIn, fade: fadeIn };
-  const P = [];
-  for (let i = 0; i < count; i++) P.push([PIn[2 * i], PIn[2 * i + 1]]);
-  let tri = [];
-  for (let i = 0; i < triFlat.length; i += 3) tri.push([triFlat[i], triFlat[i + 1], triFlat[i + 2]]);
-  const deep = W.rho + NEEDLE_DEEP;
-  const hingeEnd = (cell.hinge + 1) % cell.k;
-  const onHingeIdeal = cell.ideal[cell.hinge] || cell.ideal[hingeEnd];
-  const fewest = 3;
-  for (let c = 0; c < cell.k; c++) {
-    if (!cell.ideal[c]) continue;
-    const xi = cell.xi[c];
-    let q = -1, qd = 1e-6;
-    for (let i = 0; i < P.length; i++) { const d = Math.hypot(P[i][0] - xi[0], P[i][1] - xi[1]); if (d < qd) { qd = d; q = i; } }
-    if (q < 0) continue;
-    const nb = new Map(), link = (a, b) => { if (!nb.has(a)) nb.set(a, []); nb.get(a).push(b); };
-    for (const t of tri) for (let e = 0; e < 3; e++) { link(t[e], t[(e + 1) % 3]); link(t[(e + 1) % 3], t[e]); }
-    const steps = new Map([[q, 0]]);
-    for (let Q = [q], h = 0; h < Q.length; h++) for (const b of nb.get(Q[h]) || []) if (!steps.has(b)) { steps.set(b, steps.get(Q[h]) + 1); Q.push(b); }
-    let m = N >= 20 ? 6 : N >= 8 ? 4 : N >= 5 ? 2 : 1;
-    const onRim = (i) => P[i][0] * P[i][0] + P[i][1] * P[i][1] >= 1 - 1e-12;
-    while (m > 1 && [...steps].some(([v, d]) => d === m && onRim(v))) m--;
-    const keep = [], seen = new Map();
-    for (const t of tri) {
-      if (Math.min(steps.get(t[0]) ?? 999, steps.get(t[1]) ?? 999, steps.get(t[2]) ?? 999) >= m) { keep.push(t); continue; }
-      for (let e = 0; e < 3; e++) {
-        const a = t[e], b = t[(e + 1) % 3];
-        if (steps.get(a) !== m || steps.get(b) !== m) continue;
-        const key = a < b ? a + ',' + b : b + ',' + a;
-        seen.set(key, (seen.get(key) || 0) + 1);
-      }
-    }
-    const next = new Map();
-    for (const [key, n] of seen) {
-      if (n !== 1) continue;
-      const [a, b] = key.split(',').map(Number);
-      if (!next.has(a)) next.set(a, []);
-      if (!next.has(b)) next.set(b, []);
-      next.get(a).push(b); next.get(b).push(a);
-    }
-    const ends = [...next].filter(([, l]) => l.length === 1).map(([v]) => v);
-    if (ends.length !== 2 || [...next].some(([v, l]) => l.length > 2 || onRim(v))) continue;
-    const mouth = [ends[0]];
-    for (let prev = -1, at = ends[0]; ;) {
-      const to = next.get(at).find((v) => v !== prev);
-      if (to === undefined) break;
-      mouth.push(to); prev = at; at = to;
-      if (mouth.length > next.size) break;
-    }
-    if (mouth.length !== next.size) continue;
-    tri = keep;
-    const n0 = mouth.length, all = mouth.map((v) => fromKlein(P[v][0], P[v][1])), height = (x) => -Math.log(-form(x, xi));
-    const top = Math.max(...all.map(height)) + NEEDLE_STEP / 2;
-    const across = (t) => {
-      const u = t * (n0 - 1), i = Math.min(n0 - 2, Math.floor(u)), f = u - i, a = P[mouth[i]], b = P[mouth[i + 1]];
-      return fromKlein(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]));
-    };
-    const down = (x, level) => towardRim(x, xi, level - height(x));
-    const far = (a, b) => dist(fromKlein(P[a][0], P[a][1]), fromKlein(P[b][0], P[b][1]));
-    const way = (a, b, cp) => Math.sign((P[b][0] - P[a][0]) * (P[cp][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[cp][0] - P[a][0]));
-    const zip = (U, Z) => {
-      const even = U.length === Z.length, right = way(U[0], U[U.length - 1], Z[0]);
-      let i = 0, j = 0;
-      while (i < U.length - 1 || j < Z.length - 1) {
-        let up;
-        if (j === Z.length - 1) up = true;
-        else if (i === U.length - 1) up = false;
-        else if (!even) up = (i + 1) / (U.length - 1) <= (j + 1) / (Z.length - 1);
-        else if (i !== j) up = i < j;
-        else {
-          const first = way(U[i], U[i + 1], Z[j]) === right && way(U[i + 1], Z[j + 1], Z[j]) === right;
-          const other = way(U[i], Z[j + 1], Z[j]) === right && way(U[i], U[i + 1], Z[j + 1]) === right;
-          up = first !== other ? first : far(U[i + 1], Z[j]) <= far(U[i], Z[j + 1]);
-        }
-        if (up) { tri.push([U[i], U[i + 1], Z[j]]); i++; } else { tri.push([U[i], Z[j + 1], Z[j]]); j++; }
-      }
-    };
-    let last = mouth;
-    for (let r = 0; r < 60; r++) {
-      const level = top + r * NEEDLE_STEP, A = down(all[0], level), B = down(all[n0 - 1], level), wide = dist(A, B);
-      const n = r === 0 ? n0 : Math.max(fewest, Math.min(last.length, 1 + Math.floor(wide / NEEDLE_APART))), row = [];
-      for (let i = 0; i < n; i++) {
-        const kv = toKlein(i === 0 ? A : i === n - 1 ? B : down(n === n0 ? all[i] : across(i / (n - 1)), level));
-        P.push([kv[0], kv[1]]); row.push(P.length - 1);
-      }
-      zip(last, row);
-      last = row;
-      if (Math.min(Math.acosh(Math.max(1, A[2])), Math.acosh(Math.max(1, B[2]))) >= deep) break;
-    }
-  }
-  for (const pt of P) {
-    if (pt[0] * pt[0] + pt[1] * pt[1] < 1 - 1e-12) continue;
-    let at = -1, bd = Infinity;
-    cell.xi.forEach((x, i) => { if (!x) return; const d = Math.hypot(pt[0] - x[0], pt[1] - x[1]); if (d < bd) { bd = d; at = i; } });
-    if (at >= 0) { pt[0] = cell.VK[at][0]; pt[1] = cell.VK[at][1]; }
-  }
-  const newCount = P.length, POut = new Float64Array(2 * newCount), triOut = [];
-  for (let i = 0; i < newCount; i++) { POut[2 * i] = P[i][0]; POut[2 * i + 1] = P[i][1]; }
-  for (const t of tri) {
+  if (!cell.hasIdeal) return F;
+  const P = [], rows = [];
+  for (let i = 0; i < F.count; i++) P.push([F.P[2 * i], F.P[2 * i + 1]]);
+  for (let i = 0; i < F.tri.length; i += 3) rows.push([F.tri[i], F.tri[i + 1], F.tri[i + 2]]);
+  needleRows(cell, P, rows, N, 3);
+  const count = P.length, tri = [], onHinge = new Uint8Array(count);
+  for (const t of rows) {
     const a = P[t[0]], b = P[t[1]], c = P[t[2]];
-    if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) >= 0) triOut.push(t[0], t[1], t[2]);
-    else triOut.push(t[0], t[2], t[1]);
+    if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) >= 0) tri.push(t[0], t[1], t[2]);
+    else tri.push(t[0], t[2], t[1]);
   }
-  const onHinge = new Uint8Array(newCount);
-  onHinge.set(onHingeIn.subarray(0, Math.min(count, newCount)));
-  if (onHingeIdeal) {
-    for (let v = 0; v < newCount; v++) {
-      if (onHinge[v]) continue;
-      const u = fromKlein(P[v][0], P[v][1]), x = apply(W.A, u);
-      if (Math.abs(x[0]) < 1e-6) onHinge[v] = 1;
-    }
+  onHinge.set(F.onHinge);
+  if (cell.ideal[cell.hinge] || cell.ideal[(cell.hinge + 1) % cell.k]) {
+    for (let v = 0; v < count; v++) if (!onHinge[v] && Math.abs(apply(W.A, fromKlein(P[v][0], P[v][1]))[0]) < 1e-6) onHinge[v] = 1;
   }
   let fade = null;
-  if (fadeIn) { fade = new Float32Array(newCount); fade.set(fadeIn.subarray(0, Math.min(count, newCount))); }
-  return { count: newCount, P: POut, tri: triOut, onHinge, fade };
+  if (F.fade) { fade = new Float32Array(count); fade.set(F.fade); }
+  return { count, P: Float64Array.from(P.flat()), tri, onHinge, fade };
 }
 
 /** Add COLLAR_ROWS flared collar rows beyond every open funnel side in T, tracking per-vertex fade (0 on T, 1 at rim). */
@@ -854,21 +764,16 @@ function addCollars(W, F, N, baseCount) {
   const rows = COLLAR_ROWS, per = N + 1, fade = new Float32Array(baseCount + W.funnels.length * rows * per);
   const { P, id, add } = F;
   W.funnels.forEach((fn, fi) => {
-    const base = baseCount + fi * rows * per, at = (r, c) => (r === 0 ? id(N, fn.side, c) : base + (r - 1) * per + c);
+    const at = rowsBeyond(id, N, fn.side, baseCount + fi * rows * per);
     for (let c = 0; c <= N; c++) {
-      const v0 = id(N, fn.side, c), u0 = fromKlein(P[2 * v0], P[2 * v0 + 1]);
+      const v0 = at(0, c), u0 = fromKlein(P[2 * v0], P[2 * v0 + 1]);
       for (let r = 1; r <= rows; r++) {
-        const d = (COLLAR * r) / rows, ch = Math.cosh(d), sh = Math.sinh(d);
-        const x = onSheet([ch * u0[0] - sh * fn.n[0], ch * u0[1] - sh * fn.n[1], ch * u0[2] - sh * fn.n[2]]), kq = toKlein(x);
-        const v = at(r, c);
+        const kq = toKlein(offLine(u0, fn.n, -(COLLAR * r) / rows)), v = at(r, c);
         P[2 * v] = kq[0]; P[2 * v + 1] = kq[1];
         fade[v] = r / rows;
       }
     }
-    for (let r = 0; r < rows; r++) for (let c = 0; c < N; c++) {
-      if (c < N / 2) { add(at(r, c), at(r, c + 1), at(r + 1, c)); add(at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)); }
-      else { add(at(r, c), at(r, c + 1), at(r + 1, c + 1)); add(at(r, c), at(r + 1, c + 1), at(r + 1, c)); }
-    }
+    joinRows(add, at, rows, N);
   });
   return { count: fade.length, fade };
 }
@@ -883,8 +788,7 @@ export function tileMesh(W, rings, steps = 0) {
   const extra = W.funnels.length * COLLAR_ROWS * (rings + 1);
   const F = fan(W, rings, extra, W.cell.hasIdeal), { count, fade } = addCollars(W, F, rings, F.count), onHinge = new Uint8Array(count);
   for (let m = 0; m <= rings; m++) onHinge[F.id(rings, W.cell.hinge, m)] = 1;
-  const done = applyNeedles(W, F.P, F.tri, count, rings, onHinge, fade);
-  return sheetOf(W, done, rings, steps || Math.max(12, rings));
+  return sheetOf(W, applyNeedles(W, { count, P: F.P, tri: F.tri, onHinge, fade }, rings), rings, steps || Math.max(12, rings));
 }
 
 function geodesicAt(A, B, L, d) {
@@ -898,8 +802,7 @@ function onSide(W, s, d) {
 }
 
 function stripPoint(M, sig, d) {
-  const y = geodesicAt(M.Pin, M.Pout, M.len, sig * M.len), cd = Math.cosh(d), sd = Math.sinh(d);
-  return onSheet([cd * y[0] + sd * M.n[0], cd * y[1] + sd * M.n[1], cd * y[2] + sd * M.n[2]]);
+  return offLine(geodesicAt(M.Pin, M.Pout, M.len, sig * M.len), M.n, d);
 }
 
 export function foldMesh(W, rings, rows = RINGS.rows, steps = 0) {
@@ -921,26 +824,22 @@ export function foldMesh(W, rings, rows = RINGS.rows, steps = 0) {
   };
   const kr = Math.tanh(cell.rho), pin = Math.tanh(cell.rho / 2), frac = new Float64Array(N + 1);
   for (let j = 0; j <= N; j++) { const p = pin * (1 - (1 - j / N) ** 1.7); frac[j] = (2 * p) / (1 + p * p) / kr; }
-  const fanCount = 1 + (k * N * (N + 1)) / 2, per = N + 1, nbMouths = fanCount + mouths.length * rows * per, nb = nbMouths + W.funnels.length * COLLAR_ROWS * per;
-  const F = buildFanMesh(k, N, frac, rim, nb), { P, tri, id, add } = F;
+  const per = N + 1, mouthPoints = mouths.length * rows * per, collarPoints = W.funnels.length * COLLAR_ROWS * per;
+  const F = buildFanMesh(k, N, frac, rim, mouthPoints + collarPoints), { count: fanCount, P, tri, id, add } = F, nbMouths = fanCount + mouthPoints, nb = nbMouths + collarPoints;
   const onHinge = new Uint8Array(nb);
   for (let m = 0; m <= N; m++) onHinge[id(N, hinge, m)] = 1;
   const prevSide = (hinge + k - 1) % k, nextSide = (hinge + 1) % k;
   mouths.forEach((M, mi) => {
-    const base = fanCount + mi * rows * per, at = (r, c) => (r === 0 ? id(N, M.side, c) : base + (r - 1) * per + c);
+    const at = rowsBeyond(id, N, M.side, fanCount + mi * rows * per);
     for (let r = 1; r <= rows; r++) for (let c = 0; c <= N; c++) {
       const t = alongSide(c / N), q = toKlein(stripPoint(M, M.role === 'a' ? 1 - t : t, depth * (1 - r / rows) ** 2)), o = 2 * at(r, c);
       P[o] = q[0]; P[o + 1] = q[1];
       if ((M.side === prevSide && c === N) || (M.side === nextSide && c === 0)) onHinge[at(r, c)] = 1;
     }
-    for (let r = 0; r < rows; r++) for (let c = 0; c < N; c++) {
-      if (c < N / 2) { add(at(r, c), at(r, c + 1), at(r + 1, c)); add(at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)); }
-      else { add(at(r, c), at(r, c + 1), at(r + 1, c + 1)); add(at(r, c), at(r + 1, c + 1), at(r + 1, c)); }
-    }
+    joinRows(add, at, rows, N);
   });
   const { fade } = addCollars(W, F, N, nbMouths);
-  const done = applyNeedles(W, P, tri, nb, N, onHinge, fade);
-  return sheetOf(W, done, N, steps || Math.max(2 * N, 40));
+  return sheetOf(W, applyNeedles(W, { count: nb, P, tri, onHinge, fade }, N), N, steps || Math.max(2 * N, 40));
 }
 /** A mesh of the cell made the tile's: the cell and its mirror image, one sheet (the hinge's points are both pieces'). */
 function sheetOf(W, F, density, per) {

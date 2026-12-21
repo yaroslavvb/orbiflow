@@ -106,6 +106,8 @@ export function meet(n, m) {
 }
 /** The point of the geodesic with unit normal n nearest to p. */
 export function footOn(n, p) { const s = form(p, n); return onSheet([p[0] - s * n[0], p[1] - s * n[1], p[2] - s * n[2]]); }
+/** The point at the distance d from the point q of that geodesic, along the line at right angles to it: on the side n points to, on the other for d < 0. */
+export function offLine(q, n, d) { const ch = Math.cosh(d), sh = Math.sinh(d); return onSheet([ch * q[0] + sh * n[0], ch * q[1] + sh * n[1], ch * q[2] + sh * n[2]]); }
 
 function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 /** A vector v with (A − lambda I) v = 0 for a matrix whose A − lambda I has rank 2 (the largest of the rows' cross products). */

@@ -30,9 +30,9 @@
 // an outline or a crease that runs to the rim are paced by the square of the way (PACE), which is even steps in what
 // is drawn. The pieces of a tile that reaches the rim are found by walking over it (K.cellsOver), not within a disc.
 
-import { form, onSheet, apply, inv, fromKlein, toKlein, toDisc, dist } from './h2.js';
+import { form, onSheet, apply, inv, fromKlein, toKlein, toDisc, dist, offLine } from './h2.js';
 import { PointIndex, towardRim, cutKlein, halfOf, area2 } from './kaleido.js';
-import { fanOf, ringsFor, along } from '../fan.js';
+import { fanOf, ringsFor, ringTriangles, along } from '../fan.js';
 
 /**
  * A cell with a corner at infinity has a NEEDLE there, and the needle has rows: lines across it, NEEDLE_STEP apart
@@ -111,28 +111,14 @@ export function fineCell(K, density) {
     // corners. A side's points are the same from either end, so a cell and its mirror image match along it.
     const k = K.k, c = toKlein(K.inCentre);
     const out = (j) => 1 - (1 - j / N) ** 2, along = (x) => (1 - Math.cos(Math.PI * x)) / 2;
-    const id = (j, i, m) => (j === 0 ? 0 : 1 + (k * j * (j - 1)) / 2 + ((i * j + m) % (k * j)));
     P.push([c[0], c[1]]);
     for (let j = 1; j <= N; j++) for (let i = 0; i < k; i++) for (let m = 0; m < j; m++) {
       const s = along(m / j), a = V[i], b = V[(i + 1) % k], r = out(j);
       P.push([c[0] + r * (a[0] + s * (b[0] - a[0]) - c[0]), c[1] + r * (a[1] + s * (b[1] - a[1]) - c[1])]);
     }
-    for (let j = 0; j < N; j++) for (let i = 0; i < k; i++) for (let m = 0; m <= j; m++) {
-      tri.push([id(j, i, m), id(j + 1, i, m), id(j + 1, i, m + 1)]);
-      if (m < j) tri.push([id(j, i, m), id(j + 1, i, m + 1), id(j, i, m + 1)]);
-    }
+    for (const t of ringTriangles(k, N)) tri.push(t);
   }
-  if (K.cusped) {
-    needleRows(K, P, tri, N, fan ? 3 : 2);
-    // the vertex on the rim: the point that stands for that corner
-    for (const q of P) {
-      if (q[0] * q[0] + q[1] * q[1] < 1 - 1e-12) continue;
-      let at = -1, bd = Infinity;
-      K.xi.forEach((x, i) => { if (!x) return; const d = Math.hypot(q[0] - x[0], q[1] - x[1]); if (d < bd) { bd = d; at = i; } });
-      const t = toKlein(K.verts[at]);
-      q[0] = t[0]; q[1] = t[1];
-    }
-  }
+  if (K.cusped) needleRows(K, P, tri, N, fan ? 3 : 2);
   // make every triangle counter-clockwise
   for (const t of tri) {
     const a = P[t[0]], b = P[t[1]], c = P[t[2]];
@@ -150,9 +136,10 @@ export function fineCell(K, density) {
  * vertices across the needle. Beyond the mouth, rows are set NEEDLE_STEP apart, their points on the geodesics from
  * the mouth to the rim's point (the ends stay on the cell's sides, which are such geodesics: a cell and its mirror
  * image still match: a mirror keeps its own points), each joined to the last. The corner's own vertex is left
- * without a triangle. fewest: the points a row has at least.
+ * without a triangle, and goes where the point that stands for the corner is. fewest: the points a row has at least.
+ * K: a kaleidoscope, or any cell with its k, ideal, xi, verts and rho (unfold-handle.js).
  */
-function needleRows(K, P, tri, N, fewest = 2) {
+export function needleRows(K, P, tri, N, fewest = 2) {
   const deep = (K.rho > 0 ? K.rho : K.inradius) + NEEDLE_DEEP;
   for (let c = 0; c < K.k; c++) {
     if (!K.ideal[c]) continue;
@@ -246,6 +233,13 @@ function needleRows(K, P, tri, N, fewest = 2) {
       last = row;
       if (Math.min(Math.acosh(Math.max(1, A[2])), Math.acosh(Math.max(1, B[2]))) >= deep) break;
     }
+  }
+  for (const q of P) {
+    if (q[0] * q[0] + q[1] * q[1] < 1 - 1e-12) continue;
+    let at = -1, bd = Infinity;
+    K.xi.forEach((x, i) => { if (!x) return; const d = Math.hypot(q[0] - x[0], q[1] - x[1]); if (d < bd) { bd = d; at = i; } });
+    const t = toKlein(K.verts[at]);
+    q[0] = t[0]; q[1] = t[1];
   }
 }
 
@@ -387,8 +381,7 @@ export function buildMesh(O, D, opts = {}) {
         for (let j = 0; j < m; j++) {
           const t = p.t0 + ((p.t1 - p.t0) * j) / (m - 1), q = fromKlein(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])), col = [];
           for (let r = 0; r <= rows; r++) {
-            // (the point at the depth d beyond the waist, along the line at right angles to it)
-            const d = (wide * r) / rows, ch = Math.cosh(d), sh = Math.sinh(d), x = onSheet([ch * q[0] - sh * nn[0], ch * q[1] - sh * nn[1], ch * q[2] - sh * nn[2]]), k = toKlein(x), id = vertex(k[0], k[1], p.piece);
+            const k = toKlein(offLine(q, nn, -(wide * r) / rows)), id = vertex(k[0], k[1], p.piece);
             if (r > 0) VF.set(id, Math.max(VF.get(id) || 0, r / rows));
             col.push(id);
           }

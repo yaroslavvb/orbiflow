@@ -36,20 +36,27 @@ export const ringsFor = (k) => (k <= 3 ? { density: 28, parts: 2 } : { density: 
 // (the same from either end of the side: two polygons that share it have the same points on it)
 export const along = (x) => EVEN * x + (1 - EVEN) * (1 - Math.cos(Math.PI * x)) / 2;
 
+/** The number of the point m steps along side i of ring j of a k-sided polygon's rings: the middle is 0, and ring j has j steps along each side. */
+export const ringPoint = (k) => (j, i, m) => (j === 0 ? 0 : 1 + (k * j * (j - 1)) / 2 + ((i * j + m) % (k * j)));
+/** The triangles of N such rings: [[a, b, c], …]. */
+export function ringTriangles(k, N) {
+  const id = ringPoint(k), tri = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < k; i++) for (let m = 0; m <= j; m++) {
+    tri.push([id(j, i, m), id(j + 1, i, m), id(j + 1, i, m + 1)]);
+    if (m < j) tri.push([id(j, i, m), id(j + 1, i, m + 1), id(j, i, m + 1)]);
+  }
+  return tri;
+}
+
 export function fanOf(V, N, parts = 1, c = null, even = false) {
-  const n = V.length, k = n * parts, P = [], tri = [], rim = [];
+  const n = V.length, k = n * parts, P = [], rim = [];
   if (!c) c = V[0].map((_, d) => V.reduce((sum, v) => sum + v[d], 0) / n);
   const out = even ? (j) => j / N : (j) => 1 - Math.pow(1 - j / N, CROWD), pace = even ? (x) => x : along;
-  const id = (j, i, m) => (j === 0 ? 0 : 1 + (k * j * (j - 1)) / 2 + ((i * j + m) % (k * j)));
   P.push(c.slice()); rim.push(0);
   for (let j = 1; j <= N; j++) for (let i = 0; i < k; i++) for (let m = 0; m < j; m++) {
     const side = Math.floor(i / parts), s = pace((i - side * parts + m / j) / parts), a = V[side], b = V[(side + 1) % n], r = out(j);
     // (a point of the side itself to the last digit)
     P.push(a.map((x, d) => { const q = x + s * (b[d] - x); return j === N ? q : c[d] + r * (q - c[d]); })); rim.push(j === N ? 1 : 0);
   }
-  for (let j = 0; j < N; j++) for (let i = 0; i < k; i++) for (let m = 0; m <= j; m++) {
-    tri.push([id(j, i, m), id(j + 1, i, m), id(j + 1, i, m + 1)]);
-    if (m < j) tri.push([id(j, i, m), id(j + 1, i, m + 1), id(j, i, m + 1)]);
-  }
-  return { P, tri, rim };
+  return { P, tri: ringTriangles(k, N), rim };
 }
