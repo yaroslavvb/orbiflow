@@ -1,0 +1,86 @@
+// play-set-path.js — Play is given another path (play-path.js), at rest or while it goes: setPath, getPath.
+
+import { isHalfPlane } from './plan-pattern.js';
+import { exactRate, normPath, pathCan } from './play-path.js';
+import { reversed } from './play-keep.js';
+import { inv } from './hyp.js';
+import { computePlayDirDeg } from './play-meters.js';
+import { letGoSwipe } from './play-swipe.js';
+
+export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop }) {
+  const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
+
+  /** A hyperbolic line turned round: the same line, gone along the other way. → { F, Fi } */
+  const turnedRound = (line) => reversed(line.F, line.Fi || inv(line.F));
+
+  /** Set Play's path. A slide that goes on takes it at once: its pace now, its line when the picture is at rest. */
+  function setPath(p, quiet = false) {
+    const next = normPath(p);
+    if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
+    // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
+    // direction/trajectory. A pace alone is the same line gone along faster or slower.)
+    const can = pathCan(pathCtx(false));
+    const prevRate = state.path.rate;
+    const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (prevRate < 0);
+    const aimed = can.dir && next.dir !== state.path.dir;
+    state.path = next;
+    // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
+    // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
+    // four times, or after the pace's slider had been touched, 433 set out another way at each press. His note of
+    // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".
+    flushPendingStop();
+    if (aimed) state.lastStoppedLine = null;
+    else if (state.lastStoppedLine && turned) state.lastStoppedLine = { ...state.lastStoppedLine, ...turnedRound(state.lastStoppedLine) };
+    // (a heading the visitor has changed himself is no flip for the record of Play's headings)
+    if (state.lastPlayHeading && (turned || aimed)) state.lastPlayHeading.dirDeg = null;
+    const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q : null;       // (a slide that waits takes it too)
+    if (q) {
+      if (!q.customV) {
+        if (seen()) q.v = view.goSpeed(q);
+        else if (Math.abs(exactRate(prevRate)) > 0 && q.v > 0) q.v = q.v * (Math.abs(exactRate(next.rate)) / Math.abs(exactRate(prevRate)));
+      }
+      goAlong(q, deps.page.view.m, turned, aimed);
+    }
+    if (!quiet) { deps.address(); deps.request(); }
+    return true;
+  }
+
+  /** The slide q goes on along what it was on, turned round if the path has turned about; or it takes its line again. */
+  function goAlong(q, m, turned, aimed) {
+    if (m && m.kind === 'H' && q.F && q.len > 0 && !q.lead && !q.blend && !q.resync && !aimed) {
+      // (a hyperbolic slide that goes on keeps its line too: it looked for one anew at every change, which on 433
+      // was another line as soon as a stop had told the picture from another tile)
+      if (!turned) return;
+      Object.assign(q, turnedRound(q));
+      q.dirDeg = computePlayDirDeg(q, m.kind);
+      lapFrom(q);
+    } else if (m && m.kind === 'H' && (q.horo || q.orbit) && turned && !aimed && !q.resync) {
+      q.sense = -(q.sense || 1);
+      q.plan = null;
+      q.anchor = null;
+      q.dirDeg = computePlayDirDeg(q, m.kind);
+      if (q.horo && q.len > 0) lapFrom(q);
+    } else if (m && m.kind === 'E' && (q.spin || q.orbit) && turned && !aimed && !q.resync) {
+      q.sense = -(q.sense || 1);
+      if (q.axis) q.axis = q.axis.map((v) => -v + 0);
+      q.plan = null;
+    } else if (m && m.kind === 'E' && q.axis && !turned && !aimed) {
+      q.plan = null;
+    } else {
+      if (aimed) {
+        q.lead = null;
+        q.blend = null;
+        q.coast = null;
+        letGoSwipe(q);
+        q.slipped = false;
+        q.plan = null;
+      }
+      q.lap = null;
+      q.anchor = null;
+      q.resync = true;
+      q.why = 'path';                                                        // (the line as the path now has it, whichever way the slide was going)
+    }
+  }
+
+  return { getPath, setPath };
+}

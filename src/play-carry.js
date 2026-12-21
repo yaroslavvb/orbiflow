@@ -11,7 +11,8 @@ import { apply3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
 import { apply, unitPt, mul } from './hyp.js';
 
-export function createPlayCarry({ deps, state, riemannViewOf }) {
+export function createPlayCarry({ deps, state, view }) {
+  const { riemannViewOf } = view;
   // (how many steps of the picture Play itself is making just now: its line does not ride along with those; see ride)
   let own = 0;
 

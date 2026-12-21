@@ -4,6 +4,7 @@
 //   computePlayDirDeg(q, kind)     which way a line sends the middle of the picture, in degrees; null for a turn
 //   watchMotion, measureMotion, finishMotion    one stretch of a slide, from a start or a hand's release until it goes steadily
 //   recordDirFlip(q, was, is, reason)    a heading that is another than it was, or than the hand's swipe
+//   recordStartFlip(was, is)             the same of a slide that sets out, and the one before it
 
 import { createPlayMotion } from './play-motion.js';
 import { flowAt } from './play-keep.js';
@@ -79,9 +80,23 @@ export function createPlayMeters({ deps }) {
     if (enough) finishMotion(q);
   }
 
+  const apart = (prevDirDeg, nextDirDeg) => Math.round(playAngleDeltaDeg(prevDirDeg, nextDirDeg) * 10) / 10;
+
+  function tellFlip(detail) {
+    const sl = deps.getSkipLog();
+    if (sl && typeof sl.recordEvent === 'function') sl.recordEvent('play-dir-flip', detail);
+    if (typeof deps.onPlayDirFlip === 'function') deps.onPlayDirFlip(detail);
+  }
+
+  /** A slide sets out another way than the last one went, though nobody has touched the picture or the path since. */
+  function recordStartFlip(prevDirDeg, nextDirDeg) {
+    const deltaDeg = apart(prevDirDeg, nextDirDeg);
+    if (deltaDeg > 20) tellFlip({ prevDirDeg, nextDirDeg, deltaDeg });
+  }
+
   function recordDirFlip(q, prevDirDeg, nextDirDeg, reason, extra = null) {
     if (prevDirDeg === null || nextDirDeg === null) return false;
-    const deltaDeg = Math.round(playAngleDeltaDeg(prevDirDeg, nextDirDeg) * 10) / 10;
+    const deltaDeg = apart(prevDirDeg, nextDirDeg);
     const limit = reason === 'hand-swipe' ? 35 : 20;
     if (!(deltaDeg > limit)) return false;
     const detail = { prevDirDeg, nextDirDeg, deltaDeg, reason, ...(extra || {}) };
@@ -89,9 +104,7 @@ export function createPlayMeters({ deps }) {
       q.dirFlips = (q.dirFlips || 0) + 1;
       q.lastDirFlip = detail;
     }
-    const sl = deps.getSkipLog();
-    if (sl && typeof sl.recordEvent === 'function') sl.recordEvent('play-dir-flip', detail);
-    if (typeof deps.onPlayDirFlip === 'function') deps.onPlayDirFlip(detail);
+    tellFlip(detail);
     return true;
   }
 
@@ -105,5 +118,5 @@ export function createPlayMeters({ deps }) {
     return deg === 0 ? 0 : deg;
   }
 
-  return { watchMotion, finishMotion, measureMotion, recordDirFlip, swipeDirDegFor };
+  return { watchMotion, finishMotion, measureMotion, recordStartFlip, recordDirFlip, swipeDirDegFor };
 }

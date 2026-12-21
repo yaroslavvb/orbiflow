@@ -43,13 +43,13 @@ export function refineFrameToPatternLine(m, fr, kind, tol = 1e-3) {
   return { F: aligned.F, Fi: aligned.Fi };
 }
 
-export function createWayPicks({ deps, playPoseSig, getTcBase }) {
+export function createWayPicks({ deps, view, getTcBase }) {
   const periodCache = new Map();
 
   function cachedGeodesicPeriod(m, F, lockKind) {
     if (!m || m.kind !== 'H' || !F) return 0;
     const fKey = `${Math.round(F[0] * 1e5)},${Math.round(F[1] * 1e5)},${Math.round(F[2] * 1e5)},${Math.round(F[3] * 1e5)},${Math.round(F[4] * 1e5)},${Math.round(F[5] * 1e5)}`;
-    const key = `${encode(m)}|${lockKind || ''}|${playPoseSig(m)}|${fKey}`;
+    const key = `${encode(m)}|${lockKind || ''}|${view.playPoseSig(m)}|${fKey}`;
     if (periodCache.has(key)) return periodCache.get(key);
     const len = findGeodesicPeriod(m, F, { maxLen: 24, lockKind });
     if (periodCache.size >= 128) periodCache.clear();

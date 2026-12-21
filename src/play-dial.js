@@ -1,6 +1,8 @@
-// play-dial.js — the dial of the path's dialog: the angles it stops at, and which of them lie along a closed line.
+// play-dial.js — the dial of the path's dialog: the angles it stops at, which of them lie along a closed line, and where
+// its hands stand (pathDial).
 
 import { isHalfPlane } from './plan-pattern.js';
+import { computePlayDirDeg } from './play-meters.js';
 
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
 
@@ -8,7 +10,8 @@ const CANONICAL_4 = [0, 90, 180, 270];
 
 const dirAngle = (d) => ((Math.atan2(d.t[1], d.t[0]) * 180) / Math.PI + 360) % 360;
 
-export function createPlayDial({ deps, playViewKey, playPoseSig, pathDirs, hypLineDirs }) {
+export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
+  const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
   let dialCache = { key: '', dirs: null, lineTicks: [], ticks: [], tickPoints: [] };
 
   function computeDialData(m) {
@@ -65,5 +68,24 @@ export function createPlayDial({ deps, playViewKey, playPoseSig, pathDirs, hypLi
 
   const pathTicks = () => computeDialData(deps.page.view.m).ticks.slice();
 
-  return { computeDialData, pathLineTicks, pathTicks };
+  /** Which way the page's own line goes, in degrees; and which way the slide does, or would. */
+  const ownDir = () => computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind);
+  const activeDir = () => {
+    const q = state.play && state.play.kind === 'go' && !state.play.resync ? state.play : lineNow();
+    return computePlayDirDeg({ kind: 'go', ...q }, deps.page.view.m?.kind);
+  };
+
+  function pathDial() {
+    const d = computeDialData(deps.page.view.m), active = activeDir(), q = state.play;
+    return {
+      ticks: d.ticks,
+      lineTicks: d.lineTicks,
+      tickPoints: d.tickPoints,
+      ownDir: ownDir(),
+      activeDir: active,
+      orbitDeg: q && q.kind === 'go' ? -(((q.orbitAng || 0) * 180) / Math.PI) : 0,
+    };
+  }
+
+  return { pathLineTicks, pathTicks, ownDir, activeDir, pathDial };
 }
