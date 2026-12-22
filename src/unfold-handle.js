@@ -13,7 +13,7 @@ import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { crosscapPoint } from './gl3-mesh.js';
 import { tx } from './hyp.js';
 import { COLLAR, COLLAR_ROWS, needleRows } from './vendor/folding/hyperbolic/mesh.js';
-import { ballReach, bendOnHorn, HORN_LOG, HORN_MOUTH } from './unfold-lead.js';
+import { ballReach, bendOnHorn, tubeLine, HORN_LOG, HORN_MOUTH } from './unfold-lead.js';
 import { inNeedle, onBell } from './unfold-cell.js';
 import { cupOf } from './rim.js';
 import { HORN_LEN, endHalf } from './open-end.js';
@@ -1257,15 +1257,8 @@ function nearestFree(parts, sound, whereOf) {
  * (the share of the way, the share of the way round `sig`, the piece) -> a point of the world. Null for a tube of no length.
  */
 function tubeHalves(tb, c) {
-  const path = tb.path, nP = path.length, acc = new Float64Array(nP);
-  for (let i = 1; i < nP; i++) acc[i] = acc[i - 1] + dist3(path[i], path[i - 1]);
-  const total = acc[nP - 1], midS = total / 2, waist = nP >> 1;
+  const path = tb.path, nP = path.length, { acc, total, dirAt } = tubeLine(path, tb.a, tb.b), midS = total / 2, waist = nP >> 1;
   if (!(total > 1e-6)) return null;
-  const dirAt = path.map((_, i) => (
-    i === 0 ? norm(tb.a.dir)
-      : i === nP - 1 ? norm([-tb.b.dir[0], -tb.b.dir[1], -tb.b.dir[2]])
-        : norm(sub(path[i + 1], path[i - 1]))
-  ));
   const outRef = norm(sub(path[waist], c));
   // the direction square to T that stands most upright
   const upright = (T) => { const by = [-T[0] * T[1], 1 - T[1] * T[1], -T[2] * T[1]]; return norm(len(by) < 0.1 ? cross(T, outRef) : by); };

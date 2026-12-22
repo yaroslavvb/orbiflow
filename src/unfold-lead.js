@@ -44,7 +44,7 @@
 import { MOBIUS_TILT, MOBIUS_FLARE, crosscapPoint, CROSSCAP_ANGLE_POWER } from './gl3-mesh.js';
 import { HORN_LEN, endHalf } from './open-end.js';
 import { cupOf } from './rim.js';
-import { sub, addScaled, dot, cross, len, norm, smooth } from './vendor/zipper/geo/vec.js';
+import { sub, scale, addScaled, dot, cross, len, norm, smooth } from './vendor/zipper/geo/vec.js';
 import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, overPlane, paperOf, pastEnd, rayOf, ringOf, shareAt, shareStraight, turnOnto, wrapPi, wrapTau, ON_RIM, TAU, TURN_MOST } from './unfold-cell.js';
 import { conedPlan, skirtsPlan, sleevePlan } from './unfold-lead-hyp.js';
 
@@ -165,7 +165,7 @@ function tubePlan(scene, pose) {
     make(sim) {
       // (the axis in the world; the page's is the world's z)
       const o = sim.toWorld([P.center[0], P.center[1], P.center[2]]), a1 = sim.toWorld([P.center[0] + ax[0], P.center[1] + ax[1], P.center[2]]);
-      const aw = norm([a1[0] - o[0], a1[1] - o[1], a1[2] - o[2]]);
+      const aw = norm(sub(a1, o));
       if (Math.abs(aw[2]) < 0.999) return null;                               // (not upright: no motion)
       const up = aw[2] < 0 ? -1 : 1, W = [0, 0, 0];
       return (x, y, z, sd, out) => {
@@ -217,6 +217,17 @@ function bandPlan(scene, pose) {
 // ---- o : the ball with a handle --------------------------------------------------------------------------------------
 
 /**
+ * A tube's line by its arc length: acc how far each point of its path is along it, total the whole, and dirAt its
+ * direction there, as gl3.js's tube has it: out of the port `first` at its first point, into the port `last` at its
+ * last, and along its neighbours between.
+ */
+export function tubeLine(path, first, last) {
+  const end = path.length - 1, acc = new Float64Array(end + 1);
+  for (let i = 1; i <= end; i++) acc[i] = acc[i - 1] + len(sub(path[i], path[i - 1]));
+  return { acc, total: acc[end], dirAt: path.map((_, i) => norm(i === 0 ? first.dir : i === end ? scale(last.dir, -1) : sub(path[i + 1], path[i - 1]))) };
+}
+
+/**
  * The ball with a handle is a torus whose way round the ring goes up the handle and back through the ball, and whose
  * way round the tube goes round the handle. On the ball, the circles round the tube are the circles of the pencil
  * that holds the two rims (each a circle about a point of the plane of the handle, none meeting another): from one
@@ -233,7 +244,7 @@ function handlePlan(scene, pose) {
   if (ports.length !== 2 || ball.ends.length !== 2) return null;
   const tb = tubes[0], path = tb.path, rho = tb.rho, reach = ballReach(ball);
   if (!reach || !path || path.length < 3 || !(rho > 0)) return null;
-  const c0 = ball.c, Y = [0, 1, 0];
+  const c0 = ball.c;
   // (the handle lies in the plane y = the ball's middle: the picture's plane at home)
   if (ports.some((e) => Math.abs(e.dir[1]) > 1e-6) || path.some((q) => Math.abs(q[1] - c0[1]) > 1e-6)) return null;
   // the path from port A to port B
@@ -262,14 +273,7 @@ function handlePlan(scene, pose) {
     return out;
   };
   // the handle: its line by arc length, from A's rim to B's
-  const acc = [0];
-  for (let i = 1; i < path.length; i++) acc.push(acc[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
-  const total = acc[acc.length - 1];
-  const fromA = near(path[0], A) <= near(path[path.length - 1], A);
-  // (the line's direction at each of its points, as gl3.js's tube has it: out of the port at its first point, into the
-  // other port at its last, and along its neighbours between)
-  const first = fromA ? A : B, last = fromA ? B : A, nP = path.length;
-  const dirAt = path.map((q, i) => (i === 0 ? norm(first.dir) : i === nP - 1 ? norm([-last.dir[0], -last.dir[1], -last.dir[2]]) : norm([path[i + 1][0] - path[i - 1][0], path[i + 1][1] - path[i - 1][1], path[i + 1][2] - path[i - 1][2]])));
+  const fromA = near(path[0], A) <= near(path[path.length - 1], A), { acc, total, dirAt } = tubeLine(path, fromA ? A : B, fromA ? B : A);
   const tan = [0, 0, 0], mid = [0, 0, 0];
   /** The handle's line at u (0: A's rim, 1: B's): its point (mid) and its direction from A to B (tan), in the world. */
   const onLine = (u) => {
@@ -463,6 +467,25 @@ function crosscapPlan(scene, pose) {
   const axis = cap.dir, across = [axis[2], 0, -axis[0]];
   const reach = ballReach({ R: ball.R, ends: spikes }), atCap = crosscapPoint(ball, cap);
   if (!reach) return null;
+  /**
+   * The plan for either way the spikes stand. lay(X, Y, r, cs, sn, out) takes a point of the closed sheet to the ball:
+   * X, Y as above, r how far it is from the pinched line, and (cs, sn) its longitude about it.
+   */
+  const planBy = (match, lay) => ({
+    kind: 'crosscap', match,
+    make: () => (x, y, z, sd, out) => {
+      const X = (x - f.xc) / f.hx, Y = (y - f.yc) / f.hy, Z = z / (f.hz * map.gamma);
+      const r = Math.hypot(X, Z);
+      // On the pinched line longitude is lost. Y / mu is the square of its cosine.
+      if (r < 1e-6 && Y < 0.5 * (1 + map.mu)) return atCap(0, Math.acos(Math.sqrt(clampNum(Y / map.mu, 0, 1))), out);
+      return lay(X, Y, r, r ? Z / r : 0, r ? X / r : 1, out);
+    },
+  });
+  // At this longitude the cleft begins at Y = mu cos²: the latitude's point is midway from there to the cones' edge.
+  const midAt = (cs) => 0.5 * (1 + map.mu * cs * cs);
+  const onCap = (a, lon, out) => atCap(Math.pow(a / cap.thB, 1 / CROSSCAP_ANGLE_POWER), lon, out);
+  /** From the ball's middle in the direction `out` to the ball. */
+  const onBall = (out) => { const rad = reach(out); for (let i = 0; i < 3; i++) out[i] = ball.c[i] + rad * out[i]; return out; };
   if (spikes.length === 2 && spikes.every((e) => dot(e.dir, axis) < 0)) {
     const along = spikes.map((e) => dot(e.dir, across));
     if (along[0] * along[1] >= 0) return null;
@@ -470,30 +493,15 @@ function crosscapPlan(scene, pose) {
     const tilt = (e) => -Math.abs(dot(e.dir, across)) / dot(e.dir, axis);
     const kRight = tilt(right), kLeft = tilt(left);
     const match = new Map(scene.cones.map((c) => [c.cls, (c.p[0] < f.xc ? left : right).f]));
-    return {
-      kind: 'crosscap', match,
-      make() {
-        return (x, y, z, sd, out) => {
-          const X = (x - f.xc) / f.hx, Y = (y - f.yc) / f.hy, Z = z / (f.hz * map.gamma);
-          const r = Math.hypot(X, Z);
-          if (r < 1e-6 && Y < 0.5 * (1 + map.mu)) {
-            // On the pinched line longitude is lost. Y / mu is the square of its cosine.
-            return atCap(0, Math.acos(Math.sqrt(clampNum(Y / map.mu, 0, 1))), out);
-          }
-          const cs = r ? Z / r : 0, sn = r ? X / r : 1;
-          // At this longitude the cleft begins at Y = mu cos². Choose the slope on each
-          // side so that the ray through its cone (r = Y = 1) points along that spike.
-          const mid = 0.5 * (1 + map.mu * cs * cs), slope = 0.5 * ((1 + sn) * kRight + (1 - sn) * kLeft);
-          const a = Math.atan2(r * slope * (1 - mid), mid - Y);
-          if (a < cap.thB) return atCap(Math.pow(a / cap.thB, 1 / CROSSCAP_ANGLE_POWER), Math.atan2(-sn, cs), out);
-          const ca = Math.cos(a), sa = Math.sin(a);
-          for (let i = 0; i < 3; i++) out[i] = ca * axis[i] + sa * (i === 1 ? cs : sn * across[i]);
-          const rad = reach(out);
-          for (let i = 0; i < 3; i++) out[i] = ball.c[i] + rad * out[i];
-          return out;
-        };
-      },
-    };
+    return planBy(match, (X, Y, r, cs, sn, out) => {
+      // Choose the slope on each side so that the ray through its cone (r = Y = 1) points along that spike.
+      const mid = midAt(cs), slope = 0.5 * ((1 + sn) * kRight + (1 - sn) * kLeft);
+      const a = Math.atan2(r * slope * (1 - mid), mid - Y);
+      if (a < cap.thB) return onCap(a, Math.atan2(-sn, cs), out);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (let i = 0; i < 3; i++) out[i] = ca * axis[i] + sa * (i === 1 ? cs : sn * across[i]);
+      return onBall(out);
+    });
   }
   // General k >= 3 (or outer spikes past the equator): map cone points along Y = 1 smoothly onto the k spikes in the y = 0 plane.
   const spikesSorted = spikes.map((e) => ({ e, beta: Math.atan2(dot(e.dir, across), -dot(e.dir, axis)) })).sort((a, b) => b.beta - a.beta);
@@ -517,31 +525,18 @@ function crosscapPlan(scene, pose) {
     return spikesSorted[last].beta;
   };
   const k0 = 1.5;
-  return {
-    kind: 'crosscap', match,
-    make() {
-      return (x, y, z, sd, out) => {
-        const X = (x - f.xc) / f.hx, Y = (y - f.yc) / f.hy, Z = z / (f.hz * map.gamma);
-        const r = Math.hypot(X, Z);
-        if (r < 1e-6 && Y < 0.5 * (1 + map.mu)) {
-          return atCap(0, Math.acos(Math.sqrt(clampNum(Y / map.mu, 0, 1))), out);
-        }
-        const cs = r ? Z / r : 0, sn = r ? X / r : 1;
-        const mid = 0.5 * (1 + map.mu * cs * cs), a0 = Math.atan2(r * k0 * (1 - mid), mid - Y);
-        const wY = smooth((Y - mid) / (1 - mid)), xc = clampNum(X, -1, 1);
-        const dB = wY > 0 ? wY * (betaOf(xc) - Math.atan(k0 * xc)) : 0;
-        const c0 = Math.cos(a0), s0 = Math.sin(a0), v0 = c0, v1 = s0 * cs, v2 = s0 * sn;
-        const cd = Math.cos(dB), sdB = Math.sin(dB);
-        const va = v0 * cd + v2 * sdB, vc = -v0 * sdB + v2 * cd;
-        const a = Math.acos(clampNum(va, -1, 1));
-        if (a < cap.thB) return atCap(Math.pow(a / cap.thB, 1 / CROSSCAP_ANGLE_POWER), Math.atan2(-vc, v1), out);
-        for (let i = 0; i < 3; i++) out[i] = va * axis[i] + (i === 1 ? v1 : vc * across[i]);
-        const rad = reach(out);
-        for (let i = 0; i < 3; i++) out[i] = ball.c[i] + rad * out[i];
-        return out;
-      };
-    },
-  };
+  return planBy(match, (X, Y, r, cs, sn, out) => {
+    const mid = midAt(cs), a0 = Math.atan2(r * k0 * (1 - mid), mid - Y);
+    const wY = smooth((Y - mid) / (1 - mid)), xc = clampNum(X, -1, 1);
+    const dB = wY > 0 ? wY * (betaOf(xc) - Math.atan(k0 * xc)) : 0;
+    const v0 = Math.cos(a0), s0 = Math.sin(a0), v1 = s0 * cs, v2 = s0 * sn;
+    const cd = Math.cos(dB), sdB = Math.sin(dB);
+    const va = v0 * cd + v2 * sdB, vc = -v0 * sdB + v2 * cd;
+    const a = Math.acos(clampNum(va, -1, 1));
+    if (a < cap.thB) return onCap(a, Math.atan2(-vc, v1), out);
+    for (let i = 0; i < 3; i++) out[i] = va * axis[i] + (i === 1 ? v1 : vc * across[i]);
+    return onBall(out);
+  });
 }
 
 // ---- ×× : a ball with a pinched cap at either end ------------------------------------------------------------------------
@@ -767,7 +762,7 @@ function necksPlan(scene, pose, feats, frame) {
       sd.wall = mouth.wall ? mouth.wall[(j - mouth.side + k) % k] : (f) => f;
       if (!(sd.len > 1e-9)) return null;
       sd.e = e; sd.ax = e.dir;
-      sd.ey = [N[1] * e.dir[2] - N[2] * e.dir[1], N[2] * e.dir[0] - N[0] * e.dir[2], N[0] * e.dir[1] - N[1] * e.dir[0]];   // (across the neck, in the plane, counter-clockwise of its axis)
+      sd.ey = cross(N, e.dir);                                                // (across the neck, in the plane, counter-clockwise of its axis)
       sd.cg = Math.cos(mouth.prof.rim); sd.sg = Math.sin(mouth.prof.rim);
       sd.open = mouth.flare;
       if (mouth.flare) { const rings = e.bell.rings; sd.rings = rings; if (rings.length < 2) return null; }
@@ -874,7 +869,7 @@ function spindlePlan(scene, pose, frame) {
   // (the lune's cone points are in the paper's plane, one at either end of its middle meridian: the first goes to the
   //  spike that asks the lesser turn)
   const a = G.verts[0], at = Math.atan2(a[1], a[0]), turns = ends.map((e) => wrapPi(Math.atan2(dot(e.dir, V), dot(e.dir, U)) - at)), i = Math.abs(turns[0]) <= Math.abs(turns[1]) ? 0 : 1;
-  const A = ends[i].dir, X = [N[1] * A[2] - N[2] * A[1], N[2] * A[0] - N[0] * A[2], N[0] * A[1] - N[1] * A[0]], xf = [-a[1], a[0]];        // (X, and xf on the paper: across the axis, a quarter turn on from it)
+  const A = ends[i].dir, X = cross(N, A), xf = [-a[1], a[0]];                 // (X, and xf on the paper: across the axis, a quarter turn on from it)
   const match = new Map(scene.cones.map((c) => [c.cls, ends[c.p[0] * a[0] + c.p[1] * a[1] > 0 ? i : 1 - i].f]));
   return {
     kind: 'spindle', turn: turns[i], match,
@@ -924,7 +919,7 @@ function bareConePlan(scene, pose, frame) {
   if (!rim) return null;
   // the sector as seen from the cone point: e1 along the first side that meets there, e2 across it toward the other
   const a = K.verts[0], k1 = dot(K.verts[1], a), e1 = norm(K.verts[1].map((x, i) => x - k1 * a[i])), k2 = dot(K.verts[2], a), k3 = dot(K.verts[2], e1), e2 = norm(K.verts[2].map((x, i) => x - k2 * a[i] - k3 * e1[i]));
-  const span = Math.PI / K.orders[0], way = a[0] * (e1[1] * e2[2] - e1[2] * e2[1]) + a[1] * (e1[2] * e2[0] - e1[0] * e2[2]) + a[2] * (e1[0] * e2[1] - e1[1] * e2[0]) > 0 ? 1 : -1;
+  const span = Math.PI / K.orders[0], way = dot(a, cross(e1, e2)) > 0 ? 1 : -1;
   const match = new Map(scene.cones.map((c) => [c.cls, ic.f]));
   return {
     kind: 'cone-plate', match,
