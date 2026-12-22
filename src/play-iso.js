@@ -4,12 +4,16 @@
 //   getTcBase(m)          that domain and its group, { base, grp }; both null where the surface has none
 //   toPicIso(m, P, M)     an isometry of the domain as the picture shows it
 //   toDomIso(m, P, M)     and back
+//   seenIso(m, P, M)      what an isometry of the domain is in the picture: its type, its axis or centre, its length (tc-group.js, describeIso)
+//   namerOf(m, base, grp) what names the group's elements (gen-names.js); by the places alone where the domain does not serve
+//   genSetsOf(base)       the sets of generators Time + Color offers for the domain; none where they cannot be told
 
 import { inv, tidy, mul } from './hyp.js';
 import { encode } from './model.js';
 import { baseFluidDomain } from './fluid-domain.js';
-import { tcGroup } from './tc-kernel.js';
-import { invIso, mul3 } from './tc-group.js';
+import { tcGenSets, tcGroup } from './tc-kernel.js';
+import { describeIso, invIso, mul3 } from './tc-group.js';
+import { createGenNamer } from './gen-names.js';
 
 export function toPicIso(m, P, M) {
   if (!P || !M) return null;
@@ -25,6 +29,19 @@ export function toDomIso(m, P, M) {
   if (m.kind === 'E') return mul3(P.Vi, mul3(M, invIso('E', P.Vi)));
   if (m.kind === 'S') return mul3(invIso('S', P.view), mul3(M, P.view));
   return null;
+}
+
+export function seenIso(m, P, M) {
+  const Mpic = toPicIso(m, P, M);
+  return Mpic ? describeIso(m.kind, Mpic) : null;
+}
+
+export function namerOf(m, base, grp) {
+  try { return createGenNamer(m, base, grp ? grp.p0 : null); } catch { return createGenNamer(m, null); }
+}
+
+export function genSetsOf(base) {
+  try { return tcGenSets(base) || []; } catch { return []; }
 }
 
 export function createPlayIso() {

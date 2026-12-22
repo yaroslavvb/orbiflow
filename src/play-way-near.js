@@ -3,29 +3,28 @@
 //
 //   coneFeaturesOf(m)                    the points with an order, as the ways name them
 //   refineFrameToPatternLine(m, fr, …)   a line's frame, held to the pattern's own numbers
+//   itemOf(list, param), horoFeature(meta, param)   what the number in a way's id stands for (play-ways.js, meta)
 //   cachedGeodesicPeriod(m, F, kind)     how long a closed line is; 0 where it does not close
 //   pickMirrorLine, pickOrbitTarget, pickCutTarget   the mirror, the point, the cut
+//   mirrorNear(m), glideNear(m, item), cuspNear(sc, f)   the picture's own, where the surface's group names no generator for the way
 
-import { findLocalPatternLine, frameOfLine, findGeodesicPeriod } from './play-line.js';
+import { findLocalPatternLine, frameOfLine, findGeodesicPeriod, UPRIGHT } from './play-line.js';
 import { inSenseOf, lineAt } from './play-keep.js';
-import { inv } from './hyp.js';
+import { inv, mcross, unitLn } from './hyp.js';
 import { featuresOf, encode, cutsOf } from './model.js';
 import { scene } from './pattern.js';
 import { marked } from './marks.js';
+import { cuspReach, linesOf } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { describeIso } from './tc-group.js';
-import { toPicIso } from './play-iso.js';
+import { seenIso } from './play-iso.js';
 
 export function coneFeaturesOf(m) {
   if (!m || m.kind === 'B') return [];
   const items = [];
   if (m.kind === 'H') {
-    if (m.st.mirrorDouble === 'poly' || m.st.mirrorDouble === 'half-funnel') {
-      (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
-    } else {
-      (m.st.orders || []).forEach((ord, f) => { if (marked(ord)) items.push({ source: 'cone', key: f, order: ord }); });
-      (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
-    }
+    const cones = m.st.mirrorDouble === 'poly' || m.st.mirrorDouble === 'half-funnel' ? [] : m.st.orders || [];
+    cones.forEach((ord, f) => { if (marked(ord)) items.push({ source: 'cone', key: f, order: ord }); });
+    (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
   } else {
     featuresOf(m).forEach((ft, f) => {
       if ((ft.kind === 'cone' || ft.kind === 'corner') && marked(ft.order)) items.push({ source: 'cone', key: f, order: ft.order });
@@ -38,12 +37,49 @@ export function refineFrameToPatternLine(m, fr, kind, tol = 1e-3) {
   if (!fr || !fr.F || !m || m.kind !== 'H' || m.st.elementary) return fr;
   const hit = findLocalPatternLine(m, fr.F, fr.Fi || inv(fr.F), kind, tol);
   if (!hit) return fr;
-  const exact = frameOfLine(hit.n);
-  const aligned = inSenseOf(exact, fr.F);
-  return { F: aligned.F, Fi: aligned.Fi };
+  const { F, Fi } = inSenseOf(frameOfLine(hit.n), fr.F);
+  return { F, Fi };
 }
 
-export function createWayPicks({ deps, view, getTcBase }) {
+export const itemOf = (list, param) => (param !== null ? list[param] : list[0]);
+
+/** The cusp that a horocycle's way is named after, by its feature's number; null: whichever is nearest. */
+export const horoFeature = (meta, param) => (param !== null && meta.horos[param] ? meta.horos[param].f : null);
+
+/** Of a list, the one that is least far, the first of equals. far(x): how far it is, Infinity where it is not meant. Null: there is none. */
+export function nearestOf(list, far) {
+  let best = null, least = Infinity;
+  for (const x of list || []) {
+    const d = far(x);
+    if (d < least) { least = d; best = x; }
+  }
+  return best;
+}
+
+/** How far a flat line's own point is from the middle. */
+const offMiddle = (l) => (l.p ? Math.hypot(l.p[0], l.p[1]) : 0);
+
+/** A heading of the flat picture, of length 1. */
+export function unitDir(t) {
+  const h = Math.hypot(t[0], t[1]) || 1;
+  return [t[0] / h, t[1] / h];
+}
+
+/** The axis of the mirror nearest the middle, as tc-group.js's describeIso gives one: { dir } on a flat surface, else the mirror's normal. */
+export function mirrorNear(m) {
+  const sc = scene(m, 4, { cache: false });
+  if (m.kind === 'S') { const mr = nearestOf(sc.mirrors, (x) => Math.abs(x.n[2])); return mr && [mr.n[0], mr.n[1], mr.n[2]]; }
+  if (m.kind === 'E') { const l = nearestOf(sc.lines, (x) => (x.mirror && x.t ? offMiddle(x) : Infinity)); return l && { dir: unitDir(l.t) }; }
+  const line = nearestOf(sc.lines, (x) => (x.mirror && x.n ? Math.abs(x.n[2]) : Infinity));
+  if (line) return line.n;
+  const sides = (sc.segs || []).filter((sg) => Array.isArray(sg) && sg.length >= 2).map((sg) => unitLn(mcross(sg[0], sg[1])));
+  return nearestOf(sides, (n) => Math.abs(n[2]));
+}
+
+/** The cusp nearest the middle in the scene sc: the feature f's, or any (f null). */
+export const cuspNear = (sc, f) => nearestOf(sc.ideal, (c) => (!c.tip && (f === null || c.f === f) ? c.X[2] : Infinity));
+
+export function createWayPicks({ deps, view, weaves, getTcBase }) {
   const periodCache = new Map();
 
   function cachedGeodesicPeriod(m, F, lockKind) {
@@ -57,121 +93,86 @@ export function createWayPicks({ deps, view, getTcBase }) {
     return len;
   }
 
+  /** The way's own mirror; or, of a way that has no number, whichever of the group's is nearest the middle: { what, Mdom }. */
   function pickMirrorLine(m, meta, idx, customBase = null) {
-    const { base } = getTcBase(m, customBase);
-    if (base && meta.mirrors.length > 0) {
-      const P = picToDomMatrix(m, base);
-      if (P) {
-        if (idx !== null && meta.mirrors[idx]?.M) {
-          const Mpic = toPicIso(m, P, meta.mirrors[idx].M);
-          const what = Mpic ? describeIso(m.kind, Mpic) : null;
-          if (what && what.type === 'mirror') return { what, Mdom: meta.mirrors[idx].M };
-        }
-        // Bare 'mirror': pick whichever mirror in tcGroup is nearest ORIGIN in view space
-        let best = null, bestD = Infinity;
-        for (const item of meta.mirrors) {
-          if (!item.M) continue;
-          const Mpic = toPicIso(m, P, item.M);
-          const what = Mpic ? describeIso(m.kind, Mpic) : null;
-          if (!what || what.type !== 'mirror') continue;
-          const d = m.kind === 'H'
-            ? Math.abs(what.axis[2])
-            : m.kind === 'S'
-              ? Math.abs(what.axis[2])
-              : Math.abs((what.axis.at[0]) * (-what.axis.dir[1]) + (what.axis.at[1]) * (what.axis.dir[0]));
-          if (d < bestD) { bestD = d; best = { what, Mdom: item.M }; }
-        }
-        if (best) return best;
-      }
-    }
-    return null;
+    const { base } = getTcBase(m, customBase), P = base && meta.mirrors.length > 0 ? picToDomMatrix(m, base) : null;
+    if (!P) return null;
+    const asSeen = (item) => {
+      const what = item?.M ? seenIso(m, P, item.M) : null;
+      return what && what.type === 'mirror' ? { what, Mdom: item.M } : null;
+    };
+    const far = ({ what: { axis } }) => (m.kind === 'E' ? Math.abs(axis.at[0] * -axis.dir[1] + axis.at[1] * axis.dir[0]) : Math.abs(axis[2]));
+    return (idx !== null && asSeen(meta.mirrors[idx])) || nearestOf(meta.mirrors.map(asSeen).filter(Boolean), far);
   }
 
   function pickOrbitTarget(m, meta, order, idx) {
     const group = order !== null ? (meta.orbits.get(order) || []) : [];
-    const wantedFeats = idx !== null && group[idx] ? [group[idx]] : group.length ? group : coneFeaturesOf(m);
-    if (!wantedFeats.length) return null;
-    const sc = scene(m, 6, { cache: false });
-    const wantSet = new Set(wantedFeats.map((x) => `${x.source}:${x.key}`));
-    let cands = [];
-    if (m.kind === 'H') {
-      for (const c of sc.cones || []) {
-        if (c.port && !c.corner) continue;
-        if (wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
-      }
-      for (const c of sc.corners || []) {
-        if (wantSet.has(`corner:${c.k}`)) cands.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
-      }
-      if (!cands.length) {
-        const scFar = scene(m, 10, { cache: false });
-        for (const c of scFar.cones || []) if (!(c.port && !c.corner) && wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
-        for (const c of scFar.corners || []) if (wantSet.has(`corner:${c.k}`)) cands.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
-      }
-      if (!cands.length) return null;
-      cands.sort((a, b) => a.p[2] - b.p[2] || b.order - a.order);
-      return cands[0];
-    }
-    for (const c of sc.cones || []) {
-      if (c.port && !c.corner) continue;
-      if (wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
-    }
-    if (!cands.length) return null;
-    if (m.kind === 'S') cands.sort((a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1]));
-    else cands.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
-    return cands[0];
+    const wanted = idx !== null && group[idx] ? [group[idx]] : group.length ? group : coneFeaturesOf(m);
+    if (!wanted.length) return null;
+    const names = new Set(wanted.map((x) => `${x.source}:${x.key}`));
+    const pointsIn = (sc) => {
+      const out = [];
+      for (const c of sc.cones || []) if (!(c.port && !c.corner) && names.has(`cone:${c.f}`)) out.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
+      for (const c of sc.corners || []) if (names.has(`corner:${c.k}`)) out.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
+      return out;
+    };
+    let points = pointsIn(scene(m, 6, { cache: false }));
+    if (!points.length && m.kind === 'H') points = pointsIn(scene(m, 10, { cache: false }));
+    if (!points.length) return null;
+    if (m.kind === 'H') points.sort((a, b) => a.p[2] - b.p[2] || b.order - a.order);
+    else if (m.kind === 'S') points.sort((a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1]));
+    else points.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
+    return points[0];
   }
 
   function pickCutTarget(m, meta, idx) {
     const cuts = cutsOf(m);
-    const targetCut = idx !== null && meta.cuts[idx] ? meta.cuts[idx] : (meta.cuts[0] || cuts[0] || null);
-    const wantId = targetCut ? targetCut.id : null;
+    const cut = idx !== null && meta.cuts[idx] ? meta.cuts[idx] : (meta.cuts[0] || cuts[0] || null), id = cut ? cut.id : null;
     const sc = scene(m, 4.5, { cache: false });
-    if (m.kind === 'H') {
-      let best = null, bestD = Infinity;
-      for (const row of sc.rows || []) {
-        if (!row.F || (wantId !== null && row.c !== wantId)) continue;
-        const d = lineAt(row.F, inv(row.F)).d;
-        const len = cuts.find((c) => c.id === row.c)?.len || 0;
-        if (d < bestD) { bestD = d; best = { F: row.F.slice(), Fi: inv(row.F), len, isArc: false }; }
-      }
-      if (!best) {
-        for (const l of (sc.lines || []).concat(sc.funnels || [])) {
-          if (!l.n || l.mirror) continue;
-          if (wantId !== null && l.c !== undefined && l.c !== wantId) continue;
-          const d = Math.abs(l.n[2]);
-          const len = cuts.find((c) => c.id === l.c)?.len || targetCut?.len || 0;
-          if (d < bestD) { bestD = d; best = { ...frameOfLine(l.n), len, isArc: !!l.arc }; }
-        }
-      }
-      if (!best && wantId !== null) {
-        for (const l of sc.lines || []) {
-          if (!l.n || l.c !== wantId) continue;
-          const d = Math.abs(l.n[2]);
-          const len = targetCut?.len || 0;
-          if (d < bestD) { bestD = d; best = { ...frameOfLine(l.n), len, isArc: !!l.arc }; }
-        }
-      }
-      if (best && best.F) {
-        best.lockKind = 'cut';
-        if (!(best.len > 0)) best.len = cachedGeodesicPeriod(m, best.F, 'cut');
-      }
-      return best;
-    }
     if (m.kind === 'E') {
-      let best = null, bestD = Infinity;
-      for (const l of sc.lines || []) {
-        if ((l.c === undefined && !l.waist) || !l.t) continue;
-        if (wantId !== null && l.c !== undefined && l.c !== wantId) continue;
-        const d = l.p ? Math.hypot(l.p[0], l.p[1]) : 0;
-        if (d < bestD) { bestD = d; best = l; }
-      }
-      if (best) {
-        const h = Math.hypot(best.t[0], best.t[1]) || 1;
-        return { t: [best.t[0] / h, best.t[1] / h], len: targetCut?.len || best.step || 0, p: best.p };
-      }
+      const l = nearestOf(sc.lines, (x) => ((x.c === undefined && !x.waist) || !x.t || (id !== null && x.c !== undefined && x.c !== id) ? Infinity : offMiddle(x)));
+      return l && { t: unitDir(l.t), len: cut?.len || l.step || 0, p: l.p };
     }
-    return null;
+    if (m.kind !== 'H') return null;
+    const target = cutLineNear(sc, cuts, cut, id);
+    if (!target) return null;
+    target.lockKind = 'cut';
+    if (!(target.len > 0)) target.len = cachedGeodesicPeriod(m, target.F, 'cut');
+    return target;
   }
 
-  return { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget };
+  /** The cut's own line in the scene: a seam's; else the waist of a tube, or a funnel's; else any line that has the cut's name. */
+  function cutLineNear(sc, cuts, cut, id) {
+    const lenOf = (c) => cuts.find((x) => x.id === c)?.len || 0;
+    const row = nearestOf(sc.rows, (x) => (!x.F || (id !== null && x.c !== id) ? Infinity : lineAt(x.F, inv(x.F)).d));
+    if (row) return { F: row.F.slice(), Fi: inv(row.F), len: lenOf(row.c), isArc: false };
+    const waist = nearestOf((sc.lines || []).concat(sc.funnels || []), (x) => (!x.n || x.mirror || (id !== null && x.c !== undefined && x.c !== id) ? Infinity : Math.abs(x.n[2])));
+    if (waist) return { ...frameOfLine(waist.n), len: lenOf(waist.c) || cut?.len || 0, isArc: !!waist.arc };
+    const named = id !== null ? nearestOf(sc.lines, (x) => (!x.n || x.c !== id ? Infinity : Math.abs(x.n[2]))) : null;
+    return named && { ...frameOfLine(named.n), len: cut?.len || 0, isArc: !!named.arc };
+  }
+
+  /**
+   * The axis of the glide nearest the middle: { n, len } on a hyperbolic surface, the line's normal and how far the glide
+   * goes; { t, p, step } on a flat one, of those along the way's own heading (item.t) where it has one.
+   */
+  function glideNear(m, item) {
+    if (m.kind === 'E') {
+      const g = nearestOf(scene(m, 4, { cache: false }).glides, (x) => (!x.t || (item?.t && Math.abs(x.t[0] * item.t[0] + x.t[1] * item.t[1]) < 0.9) ? Infinity : offMiddle(x)));
+      return g && { t: unitDir(g.t), p: g.p, step: g.step };
+    }
+    const W = m.kind === 'H' && !m.st.elementary ? weaves.weaveNow(m) : null;
+    if (!W) return null;
+    const tiles = scene(m, 3.6, { cache: false }).tiles || [], reach = cuspReach(m, W);
+    let best = null;
+    for (const l of linesOf(m, W, tiles, 3.2)) {
+      const c = W.classes[l.k];
+      if (!c || !c.glide || !l.n || reach[l.k] > UPRIGHT.DEEP) continue;
+      const d = Math.abs(l.n[2]);
+      if (!best || d < best.d - 1e-6 || (d < best.d + 1e-6 && c.len < best.len)) best = { d, len: c.len, n: l.n };
+    }
+    return best;
+  }
+
+  return { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear };
 }

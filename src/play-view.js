@@ -3,6 +3,7 @@
 //   playViewKey(m)              the surface with its numbers, and the chart it is on
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
+//   euclidChart(), sphereChart()    which chart a flat surface is on, and a round one
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
@@ -44,6 +45,9 @@ export function createPlayView({ deps, state }) {
     return `${m.kind}|${encode(m)}|${ck}|${sc}|${ec}|${ua}`;
   };
 
+  const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
+  const sphereChart = () => (typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe');
+
   const riemannViewOf = () => {
     const disc = deps.getDisc();
     if (!disc) return null;
@@ -73,8 +77,7 @@ export function createPlayView({ deps, state }) {
 
   const inRing = () => {
     const m = deps.page.view.m;
-    return !!m && m.kind === 'E' && deps.isFrieze(m)
-      && typeof deps.activeEuclidChart === 'function' && deps.activeEuclidChart() === 'ring';
+    return !!m && m.kind === 'E' && deps.isFrieze(m) && euclidChart() === 'ring';
   };
 
   const ringKappaNow = () => {
@@ -163,5 +166,5 @@ export function createPlayView({ deps, state }) {
     );
   };
 
-  return { playViewKey, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
+  return { playViewKey, euclidChart, sphereChart, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
 }

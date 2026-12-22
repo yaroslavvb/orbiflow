@@ -90,6 +90,12 @@ export function uhpHighCuspLine(m) {
   return { F, Fi: inv(F), len: 0 };
 }
 
+/** The angle after which a rosette stands as it stood. */
+export function rosetteLap(m) {
+  const ro = rosetteOfKey(m.st.rosette);
+  return (2 * Math.PI) / (ro ? ro.n : 1);
+}
+
 function cloneCachedPlayLine(c) {
   if (!c) return null;
   if (c.pan) return { t: c.t.slice(), len: c.len, pan: true };
@@ -176,10 +182,7 @@ export function createOwnLine({ deps, weaves }) {
         return cacheRet({ F, Fi: inv(F), len: vLen });
       }
     }
-    if (deps.isRosette(m)) {
-      const ro = rosetteOfKey(m.st.rosette);
-      return cacheRet({ spin: true, len: (2 * Math.PI) / (ro ? ro.n : 1) });
-    }
+    if (deps.isRosette(m)) return cacheRet({ spin: true, len: rosetteLap(m) });
     if (m.kind === 'H' && standsMid(m.st, m.st.home)) {
       const on = lineUnder(m.geo);
       if (on) return cacheRet({ ...frameOfLine(on.n), len: on.len });

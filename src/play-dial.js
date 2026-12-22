@@ -39,8 +39,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
       }
     } else if (m.kind === 'E') {
       if (deps.isRosette(m)) {
-        const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
-        ticks = ec === 'riemann' ? CANONICAL_8.slice() : [];
+        ticks = view.euclidChart() === 'riemann' ? CANONICAL_8.slice() : [];
         tickPoints = ticks.map((deg) => ({ deg, angle: deg, line: false }));
       } else if (deps.isFrieze(m)) {
         ticks = [0, 180]; lineTicks = [0, 180];

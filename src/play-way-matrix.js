@@ -6,16 +6,15 @@
 //   isoTargetOf(kind, what)                      where an isometry has its middle (tc-group.js, describeIso)
 
 import { rodrigues } from './gl-math.js';
-import { UPRIGHT, frameOfLine } from './play-line.js';
+import { frameOfLine } from './play-line.js';
 import { parseWayDir } from './play-path.js';
 import { footOn, ORIGIN, horoFoot, slide, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
 import { scene } from './pattern.js';
-import { cuspReach, linesOf } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { tcGenSets } from './tc-kernel.js';
-import { mul3, invIso, describeIso } from './tc-group.js';
-import { createGenNamer, namesOf, namedPlaces } from './gen-names.js';
-import { toDomIso, toPicIso } from './play-iso.js';
+import { mul3, invIso } from './tc-group.js';
+import { namesOf, namedPlaces } from './gen-names.js';
+import { genSetsOf, namerOf, seenIso, toDomIso } from './play-iso.js';
+import { cuspNear, horoFeature, itemOf, nearestOf } from './play-way-near.js';
 
 /** Target point (and hyperbolic centering slide) for a described isometry (`describeIso`). */
 export function isoTargetOf(kind, what, { withLimit = false } = {}) {
@@ -56,123 +55,88 @@ export function isoTargetOf(kind, what, { withLimit = false } = {}) {
 /** What a place's own generator is: a turn about a point, a horocycle about a point at infinity, the mirror, a glide along a crosscap, a slide round a waist. */
 const PLACE_GEN = { cone: 'turn', corner: 'turn', cusp: 'limit', 'ideal-corner': 'limit', mirror: 'mirror', crown: 'mirror', cross: 'glide', port: 'slide', funnel: 'slide', halfFunnel: 'slide' };
 
-export function createWayMatrix({ deps, weaves, picks, getTcBase, buildOrbifoldWays }) {
-  const { pickMirrorLine, pickOrbitTarget, pickCutTarget } = picks;
+/** The turn that a point of order n has, as the picture shows it: by one n-th of a turn about it. */
+function turnAt(m, { p, order }) {
+  const a = (2 * Math.PI) / order;
+  if (m.kind === 'H') return turnAbout(unitPt(p), a);
+  if (m.kind === 'E') {
+    const c = Math.cos(a), s = Math.sin(a), [px, py] = p;
+    return [c, -s, px - c * px + s * py, s, c, py - s * px - c * py, 0, 0, 1];
+  }
+  const l = Math.hypot(p[0], p[1], p[2]) || 1;
+  return rodrigues((p[0] / l) * a, (p[1] / l) * a, (p[2] / l) * a);
+}
+
+/** The glide along the picture's own axis (play-way-near.js, glideNear). */
+function glideAt(m, near) {
+  if (m.kind === 'H') {
+    const { F, Fi } = frameOfLine(near.n);
+    return mul(F, mul(tx(near.len), mul([1, 0, 0, 0, -1, 0, 0, 0, 1], Fi)));
+  }
+  const [ux, uy] = near.t, step = near.step || 1, px = near.p ? near.p[0] : 0, py = near.p ? near.p[1] : 0;
+  const T0 = [1, 0, -px, 0, 1, -py, 0, 0, 1], T1 = [1, 0, px, 0, 1, py, 0, 0, 1];
+  const M0 = [ux * ux - uy * uy, 2 * ux * uy, step * ux, 2 * ux * uy, uy * uy - ux * ux, step * uy, 0, 0, 1];
+  return mul3(T1, mul3(M0, T0));
+}
+
+/** Once along a cut, the way Play goes along it. */
+function slideAlong(m, cut) {
+  if (m.kind === 'H') {
+    const len = cut.len > 0 ? (cut.isArc || m.st.mirrorDouble ? 2 * cut.len : cut.len) : 1;
+    return mul(cut.F, mul(tx(len), cut.Fi));
+  }
+  const len = cut.len > 0 ? cut.len : 1;
+  return [1, 0, cut.t[0] * len, 0, 1, cut.t[1] * len, 0, 0, 1];
+}
+
+/** The horocycle about the cusp nearest the middle, the feature f's or any. */
+function horoAt(m, f) {
+  const sc = scene(m, 6, { cache: false });
+  let at = cuspNear(sc, f);
+  // (no cusp, and the way is listed all the same: the surface's point at infinity is a mirror's corner, ∗∞ of ∗23∞)
+  if (!at && f === null) at = nearestOf([...(sc.ideal || []).filter((c) => c.tip), ...(sc.tips || [])], (c) => (c.X && c.X.every(Number.isFinite) ? c.X[2] : Infinity));
+  return at && at.X ? slideRound(at.X, 1) : null;
+}
+
+export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
+  const { pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
 
   function wayMatrix(wayId, customBase = null) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || wayId === null || wayId === undefined || wayId === '') return null;
-    const parsed = parseWayDir(wayId);
-    if (!parsed || parsed.kind === 'deg') return null;
+    const way = parseWayDir(wayId);
+    if (!way || way.kind === 'deg') return null;
     const { base, grp } = getTcBase(m, customBase);
     if (!base || !grp) return null;
     const P = picToDomMatrix(m, base);
     if (!P) return null;
-    const { meta } = buildOrbifoldWays(m);
+    const { meta } = buildOrbifoldWays(m), { kind, param } = way;
+    // (what a way follows is one of the group's own, in the domain; or it is found in the picture, `seen`, and carried there)
+    const seen = (what, isoOf) => (what ? toDomIso(m, P, isoOf(m, what)) : null);
+    switch (kind) {
+      case 'mirror': return pickMirrorLine(m, meta, param, base)?.Mdom || null;
+      case 'orbit': return seen(pickOrbitTarget(m, meta, param, way.index), turnAt);
+      case 'handle': return itemOf(meta.handles, param)?.M || null;
+      case 'slide': case 'trans': return itemOf(meta.slides, param)?.M || null;
+      case 'glide': { const item = itemOf(meta.glides, param); return item?.M || seen(glideNear(m, item), glideAt); }
+      case 'cut': return seen(pickCutTarget(m, meta, param), slideAlong);
+      case 'horo': {
+        if (m.kind !== 'H') return null;
+        const own = param === null || param === 0 ? grp.std.find((g) => g.what.type === 'limit') : null;
+        return own ? own.M : toDomIso(m, P, horoAt(m, horoFeature(meta, param)));
+      }
+      default: return spinOf(m, grp, kind);
+    }
+  }
 
-    if (parsed.kind === 'mirror') {
-      const hit = pickMirrorLine(m, meta, parsed.param, base);
-      return hit ? hit.Mdom : null;
-    }
-    if (parsed.kind === 'orbit') {
-      const target = pickOrbitTarget(m, meta, parsed.param, parsed.index);
-      if (!target) return null;
-      const a = (2 * Math.PI) / target.order;
-      let Rpic = null;
-      if (m.kind === 'H') Rpic = turnAbout(unitPt(target.p), a);
-      else if (m.kind === 'E') {
-        const c = Math.cos(a), s = Math.sin(a), px = target.p[0], py = target.p[1];
-        Rpic = [c, -s, px - c * px + s * py, s, c, py - s * px - c * py, 0, 0, 1];
-      } else if (m.kind === 'S') {
-        const al = Math.hypot(target.p[0], target.p[1], target.p[2]) || 1;
-        Rpic = rodrigues((target.p[0] / al) * a, (target.p[1] / al) * a, (target.p[2] / al) * a);
-      }
-      return toDomIso(m, P, Rpic);
-    }
-    if (parsed.kind === 'handle') {
-      const item = parsed.param !== null ? meta.handles[parsed.param] : meta.handles[0];
-      return item?.M || null;
-    }
-    if (parsed.kind === 'slide' || parsed.kind === 'trans') {
-      const item = parsed.param !== null ? meta.slides[parsed.param] : meta.slides[0];
-      return item?.M || null;
-    }
-    if (parsed.kind === 'glide') {
-      const item = parsed.param !== null ? meta.glides[parsed.param] : meta.glides[0];
-      if (item?.M) return item.M;
-      if (m.kind === 'E') {
-        const sc = scene(m, 4, { cache: false });
-        let best = null, bestD = Infinity;
-        for (const g of sc.glides || []) {
-          if (!g.t) continue;
-          if (item?.t && Math.abs(g.t[0] * item.t[0] + g.t[1] * item.t[1]) < 0.9) continue;
-          const d = g.p ? Math.hypot(g.p[0], g.p[1]) : 0;
-          if (d < bestD) { bestD = d; best = g; }
-        }
-        if (best) {
-          const h = Math.hypot(best.t[0], best.t[1]) || 1;
-          const ux = best.t[0] / h, uy = best.t[1] / h, step = best.step || 1;
-          const px = best.p ? best.p[0] : 0, py = best.p ? best.p[1] : 0;
-          const T0 = [1, 0, -px, 0, 1, -py, 0, 0, 1], T1 = [1, 0, px, 0, 1, py, 0, 0, 1];
-          const M0 = [ux * ux - uy * uy, 2 * ux * uy, step * ux, 2 * ux * uy, uy * uy - ux * ux, step * uy, 0, 0, 1];
-          return toDomIso(m, P, mul3(T1, mul3(M0, T0)));
-        }
-      } else if (m.kind === 'H' && !m.st.elementary) {
-        const W = weaves.weaveNow(m);
-        const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-        if (W) {
-          const reach = cuspReach(m, W);
-          let best = null;
-          for (const l of linesOf(m, W, tiles, 3.2)) {
-            const c = W.classes[l.k];
-            if (!c || !c.glide || !l.n || reach[l.k] > UPRIGHT.DEEP) continue;
-            const d = Math.abs(l.n[2]);
-            if (!best || d < best.d - 1e-6 || (d < best.d + 1e-6 && c.len < best.len)) best = { d, len: c.len, n: l.n };
-          }
-          if (best) {
-            const fr = frameOfLine(best.n);
-            const Gpic = mul(fr.F, mul(tx(best.len), mul([1, 0, 0, 0, -1, 0, 0, 0, 1], fr.Fi)));
-            return toDomIso(m, P, Gpic);
-          }
-        }
-      }
-      return null;
-    }
-    if (parsed.kind === 'cut') {
-      const target = pickCutTarget(m, meta, parsed.param);
-      if (!target) return null;
-      if (m.kind === 'H' && target.F) {
-        const stepLen = target.len > 0 ? (target.isArc || m.st.mirrorDouble ? 2 * target.len : target.len) : 1;
-        return toDomIso(m, P, mul(target.F, mul(tx(stepLen), target.Fi)));
-      }
-      if (m.kind === 'E' && target.t) {
-        const stepLen = target.len > 0 ? target.len : 1;
-        return toDomIso(m, P, [1, 0, target.t[0] * stepLen, 0, 1, target.t[1] * stepLen, 0, 0, 1]);
-      }
-      return null;
-    }
-    if (parsed.kind === 'horo' && m.kind === 'H') {
-      const stdLim = grp.std.find((g) => g.what.type === 'limit');
-      if (stdLim && (parsed.param === null || parsed.param === 0)) return stdLim.M;
-      const sc = scene(m, 6, { cache: false });
-      const wantF = parsed.param !== null && meta.horos[parsed.param] ? meta.horos[parsed.param].f : null;
-      const ideal = (sc.ideal || []).filter((c) => !c.tip && (wantF === null || c.f === wantF)).sort((a, b) => a.X[2] - b.X[2]);
-      // (no cusp, and the way is listed all the same: the surface's point at infinity is a mirror's corner, ∗∞ of ∗23∞)
-      const tips = ideal.length || wantF !== null ? [] : [...(sc.ideal || []).filter((c) => c.tip), ...(sc.tips || [])].filter((c) => c.X && c.X.every(Number.isFinite)).sort((a, b) => a.X[2] - b.X[2]);
-      const pick = ideal[0] || tips[0];
-      if (pick && pick.X) return toDomIso(m, P, slideRound(pick.X, 1));
-      return null;
-    }
-    if ((parsed.kind === 'cw' || parsed.kind === 'ccw') && m.kind === 'E') {
-      if (deps.isRosette(m)) {
-        const stdTurn = grp.std.find((g) => g.what.type === 'turn');
-        if (stdTurn) return parsed.kind === 'cw' ? invIso('E', stdTurn.M) : stdTurn.M;
-      } else if (deps.isFrieze(m)) {
-        const stdSlide = grp.std.find((g) => g.what.type === 'slide' || g.what.type === 'glide');
-        if (stdSlide) return parsed.kind === 'ccw' ? invIso('E', stdSlide.M) : stdSlide.M;
-      }
-    }
-    return null;
+  /** 'cw' and 'ccw' of a rosette and a frieze: its own turn, or its slide, or that undone. */
+  function spinOf(m, grp, kind) {
+    if (m.kind !== 'E' || kind === 'spin') return null;
+    const rosette = deps.isRosette(m);
+    if (!rosette && !deps.isFrieze(m)) return null;
+    const own = grp.std.find((g) => (rosette ? g.what.type === 'turn' : g.what.type === 'slide' || g.what.type === 'glide'));
+    if (!own) return null;
+    return kind === (rosette ? 'cw' : 'ccw') ? invIso('E', own.M) : own.M;
   }
 
   /**
@@ -185,10 +149,7 @@ export function createWayMatrix({ deps, weaves, picks, getTcBase, buildOrbifoldW
   function placeMatrix(placeId, customBase = null) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || placeId === null || placeId === undefined) return null;
-    const { base, grp } = getTcBase(m, customBase);
-    let namer;
-    try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = createGenNamer(m, null); }
-    const place = namer.byId.get(placeId);
+    const { base, grp } = getTcBase(m, customBase), namer = namerOf(m, base, grp), place = namer.byId.get(placeId);
     if (!place) return null;
     const want = PLACE_GEN[place.kind] || null, corner = place.kind === 'corner' || place.kind === 'ideal-corner';
     // `cands`: [{ kind, M() }] of one list, the generators named after the place
@@ -205,10 +166,8 @@ export function createWayMatrix({ deps, weaves, picks, getTcBase, buildOrbifoldW
       .map((w) => ({ kind: w.name.kind, M: () => wayMatrix(w.id, customBase) }));
     const M = from(ofWays);
     if (M || !base || !grp) return M;
-    let sets = [];
-    try { sets = tcGenSets(base) || []; } catch { sets = []; }
-    if (!sets.length) sets = [grp.std];
-    for (const set of sets) {
+    const sets = genSetsOf(base);
+    for (const set of sets.length ? sets : [grp.std]) {
       const names = namesOf(namer, set), cands = [];
       names.forEach((n, i) => { if (n.ends.includes(placeId)) cands.push({ kind: n.kind, M: () => set[i].M }); });
       const Ms = from(cands);
@@ -242,10 +201,7 @@ export function createWayMatrix({ deps, weaves, picks, getTcBase, buildOrbifoldW
     if (!M) return null;
     const { base } = getTcBase(m, customBase);
     let what = null;
-    try {
-      const P = base ? picToDomMatrix(m, base) : null, Mpic = P ? toPicIso(m, P, M) : null;
-      what = Mpic ? describeIso(m.kind, Mpic) : null;
-    } catch { what = null; }
+    try { what = base ? seenIso(m, picToDomMatrix(m, base), M) : null; } catch { what = null; }
     return isoTargetOf(m.kind, what);
   }
 
