@@ -12,6 +12,7 @@
 import { loop, request } from './loop.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { createTorusPrint } from './torus-print.js';
+import { lastExposed } from './pane-report.js';
 import { isMotif } from './motifs.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
@@ -200,9 +201,7 @@ export function createPageLoop(deps) {
     },
     afterFrame(ctx) {
       const t = ctx.t;
-      const blurNow = paneBridge.on && pane && pane.state().glInfo
-        ? !!pane.state().glInfo.blurActive
-        : !!(disc.blurInfo && disc.blurInfo().blurActive);
+      const blurNow = lastExposed(paneBridge.on, pane, disc);
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
       last.blurred = blurNow || fstate.fluidShutNow;

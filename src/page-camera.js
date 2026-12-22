@@ -20,6 +20,7 @@ import { isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
 import { wrapPi } from './gl-math.js';
+import { atMost } from './release.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
 import { ROSETTE_CELL, rosetteTurn, rosetteShare } from './euclidean.js';
@@ -451,7 +452,7 @@ export function createPageCamera({ page, ask, parts }) {
       return moveDeep(last, logZ - last.logZ, d.checkpoints, at);
     }
     while (Math.abs(by) > 1e-12) {
-      const part = Math.abs(by) > DEEP_STEP ? Math.sign(by) * DEEP_STEP : by, st = page.view.m.st;
+      const part = atMost(by, DEEP_STEP), st = page.view.m.st;
       d = moveDeep(d, part, d.checkpoints, at);
       if (part > 0) maybePushCheckpoint(d, st.view, st.root, st.colorPerm);
       by -= part;

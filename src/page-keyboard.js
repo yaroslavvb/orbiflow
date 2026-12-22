@@ -1,8 +1,8 @@
 // page-keyboard.js — the keyboard on the page: Escape, Space, the arrows, C, G, + and -, 0, and Z held down. The
 // catalogue, the (i) and a field that is typed in keep the keys that are pressed in them.
 
-/** Do the keys go to a field that is being typed in? */
-const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
+import { isTypingTarget } from './browser.js';
+
 /** Has the control that is focused a use of its own for the arrows? */
 const arrowsOwn = (el) => !!(el && typeof el.closest === 'function' && el.closest('[role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="slider"], [aria-haspopup="menu"], [aria-haspopup="listbox"]'));
 

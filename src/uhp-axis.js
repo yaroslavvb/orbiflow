@@ -6,6 +6,7 @@ import { inv, matDiff, mul, tidy, tx } from './hyp.js';
 import { closedLines } from './tree.js';
 import { frameOn, leastLead, returnsAfterPeriod } from './play-line.js';
 import { leadUpright } from './play.js';
+import { upOf } from './play-own-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { lapAlts } from './play-laps.js';
 import { playViewSig } from './play-view.js';
@@ -21,7 +22,7 @@ export function catalogAxis(m, angle, saved = false) {
   const view = playViewSig(m);
   const variant = entry.link && (entry.link.v === view || saved) ? entry.link : entry;
   const { F, len } = variant.uhp;
-  const up = [Math.sin(angle), Math.cos(angle), 0];
+  const up = upOf(angle);
   let lead = leadUpright(F, up);
   const line = { F: lead.F1, Fi: inv(lead.F1), len };
   // A saved view is never replaced with the opening pose. Recover the

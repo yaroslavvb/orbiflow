@@ -11,7 +11,7 @@ import { parseWayDir } from './play-path.js';
 import { footOn, ORIGIN, horoFoot, slide, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { mul3, invIso } from './tc-group.js';
+import { mul3, invIso, onH } from './tc-group.js';
 import { namesOf, namedPlaces } from './gen-names.js';
 import { genSetsOf, namerOf, seenIso, toDomIso } from './play-iso.js';
 import { cuspNear, horoFeature, itemOf, nearestOf } from './play-way-near.js';
@@ -26,7 +26,7 @@ export function isoTargetOf(kind, what, { withLimit = false } = {}) {
         : withLimit && what.type === 'limit' && fin(what.centre) ? horoFoot(ORIGIN, what.centre) : null;
     if (!fin(raw)) return null;
     // (onto the sheet: the centre of ∗238's 8-fold turn came out at z = 1 − 1e-16, which is no point of the plane)
-    const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
+    const p = onH(raw);
     return { kind: 'H', p, S: slide(p, ORIGIN) };
   }
   if (kind === 'E') {

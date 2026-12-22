@@ -50,6 +50,11 @@ export function blurInfoOf(drew, chainGL) {
   return drew.unblurredMarks ? { ...base, unblurredMarks: true } : base;
 }
 
+/** Was the last picture exposed to its motion? By the pattern's pane (page-pane.js) where it is the one that draws, else by the disc. */
+export const lastExposed = (paneOn, pane, disc) => (paneOn && pane && pane.state().glInfo
+  ? !!pane.state().glInfo.blurActive
+  : !!(disc.blurInfo && disc.blurInfo().blurActive));
+
 /**
  * What D.lodState answers (src/disc.js): the last picture's scale, its ppt, and why it was drawn at less than full
  * detail, from what D.blurInfo answered (`bi`, asked through D so that the Clocks' answer, which page.js puts in its

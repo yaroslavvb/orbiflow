@@ -1,11 +1,14 @@
-// browser.js — What any file may ask of the browser it runs in: the time, whether the reader wants less motion, and what
-// points at the window. Asked anew at each call, and answered where there is no browser too (the worker, Node).
+// browser.js — What any file may ask of the browser it runs in: the time, whether the reader wants less motion, where the
+// keys go, and what points at the window. Asked anew at each call, and answered where there is no browser too (the worker, Node).
 
 /** The time in ms, on the page's own clock (the day's, where there is none). */
 export const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
 /** Whether the reader asks for less motion: nothing then runs on after the hand, slides or fades. */
 export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Whether the keys go to a field that is being typed in (`el`: the element that has them). */
+export const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
 
 /** Whether the window's first pointer is a coarse one. */
 export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;

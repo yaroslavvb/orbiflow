@@ -4,11 +4,9 @@ import { settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { apply, mul, inv, dist } from './hyp.js';
-import { keyOf, cusped, funnelled } from './tree.js';
+import { keyOf, cusped, funnelled, sameMat9 } from './tree.js';
 import { tileOf, spinorOf } from './pane.js';
 import { createPattern } from './vendor/motion/pattern-ext.js';
-
-const sameMat9 = (a, b) => !!(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3] && a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[7] === b[7] && a[8] === b[8]);
 
 /** Beyond this hyperbolic distance from center, rebuild the pane tile to prevent extreme spinor coordinates. */
 const PANE_FAR = Math.cosh(5);

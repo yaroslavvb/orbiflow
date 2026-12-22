@@ -1,16 +1,14 @@
 // famous-warm.js — the catalogue's sheets are made before it is opened, a slice at a time, while the page is at rest.
 
 import { loop, later } from './loop.js';
+import { lastExposed } from './pane-report.js';
 
 export function warmFamous(famous, { page, parts, activeAllPtrs }) {
   let done = false;
 
   /** Does anything move, is a hand on the page, or was one within the last 600 ms? */
   const isBusy = () => {
-    const now = performance.now(), { disc, pane: { on: paneOn, pane } } = parts;
-    const blurNow = paneOn && pane && pane.state().glInfo
-      ? !!pane.state().glInfo.blurActive
-      : !!(disc.blurInfo && disc.blurInfo().blurActive);
+    const now = performance.now(), { disc, pane: { on: paneOn, pane } } = parts, blurNow = lastExposed(paneOn, pane, disc);
     const handNow = activeAllPtrs.size > 0 || disc.hasHand() || disc.holding() || !!page.hand.pendingSlide;
     if (parts.fluid.isRunning() || parts.loop.fstate.keepMoving || blurNow || handNow || page.figure.phases.length > 0 || !!page.hand.glide || !!parts.play.getPlay() || disc.moving() || loop.isActive()) return true;
     return (now - Math.max(page.view.movedAt, page.hand.lastInputAt, parts.meters.getLastActiveAt())) < 600;
