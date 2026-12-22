@@ -14,9 +14,10 @@ export const PAGE_PARTS = [
   'src/page-stage.js', 'src/page-theme.js', 'src/page-time-color.js', 'src/page-url.js', 'src/page-view-card.js',
   'src/page-words.js',
   // (what was page-fidelity.js's own: its pins are read with the page's)
-  'src/gpu-report.js', 'src/page-report.js', 'src/page-sleep.js', 'src/page-telemetry.js', 'src/pattern-ghost.js',
-  'src/pattern-quality.js', 'src/paused-stars.js', 'src/raf-gate.js', 'src/scene-meters.js', 'src/scene-sample.js',
-  'src/surface-ghost.js', 'src/surface-guest.js', 'src/surface-quality.js', 'src/waves-probe.js',
+  'src/gpu-report.js', 'src/page-governor.js', 'src/page-report.js', 'src/page-sleep.js', 'src/page-telemetry.js',
+  'src/pattern-ghost.js', 'src/pattern-quality.js', 'src/paused-stars.js', 'src/raf-gate.js',
+  'src/scene-meters.js', 'src/scene-sample.js', 'src/surface-ghost.js', 'src/surface-guest.js',
+  'src/surface-quality.js', 'src/waves-probe.js',
 ];
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');

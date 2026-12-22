@@ -195,6 +195,7 @@
     "src/page-edge-band.js": "meters",
     "src/page-fluid-step.js": "fluid",
     "src/page-fluid.js": "fluid",
+    "src/page-governor.js": "meters",
     "src/page-lod.js": "motion",
     "src/page-meters.js": "meters",
     "src/page-motion.js": "motion",

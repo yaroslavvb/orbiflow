@@ -1,10 +1,9 @@
 // page-fidelity.js — The host of the page's meters: after each frame, what was drawn is measured step by step and told to the tracker, the governor
 // and the episodes' logger.
 
-import { createGovernor, readGlRenderer } from './governor.js';
 import { isRadialChart } from './radial-chart.js';
-import { getKnobs } from './knobs.js';
 import { createPageMeter, QUALITY_TRANSITION_KINDS } from './page-meter.js';
+import { createPageGovernor } from './page-governor.js';
 import { computeCameraFidelityMotion, discMaskFor } from './fidelity.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
@@ -61,13 +60,6 @@ export function createPageFidelity(deps) {
     return false;
   };
 
-  function resolveCurrentGl(glHint = null) {
-    if (glHint) return glHint;
-    const fluid = getFluid(), chainGl = getChainGl(), paneBridge = getPaneBridge(), stage = getStage();
-    const fCtx = fluid?.getGlContext?.();
-    return fCtx?.gl || fluid?.gl?.gl || chainGl || paneBridge?.getGl() || (stage?.ok && c3El?.getContext ? c3El.getContext('webgl2') : null);
-  }
-
   const isFidelitySteadyIdleNow = () => {
     const playCtrl = getPlayCtrl(), fluid = getFluid(), disc = getDisc(), fstate = getFstate();
     return !(playCtrl?.getPlay()?.kind === 'go')
@@ -75,20 +67,6 @@ export function createPageFidelity(deps) {
       && !fstate.didMove && !fstate.zoomChanged && !fstate.hadSlide && !fstate.hadPhase && !fstate.restSnap
       && !disc?.moving() && !disc?.holding() && !page.hand.glide && !page.hand.pendingSlide;
   };
-
-  let lastGlRendererSeen = '';
-  function syncLateGlDevice(glHint = null) {
-    if (lastGlRendererSeen) return;
-    const gl = resolveCurrentGl(glHint);
-    if (!gl) return;
-    const renderer = readGlRenderer(gl);
-    if (!renderer) return;
-    lastGlRendererSeen = renderer;
-    governor.reclassify(gl); governor.reclassify(renderer);
-    try { setQualityNow(governor.snapshot()); } catch { /* ignore */ }
-    page.pane.knobsSnap = getKnobs();
-    if (made.skipLog) made.skipLog.refreshDevice();
-  }
 
   const guests = createSurfaceGuests({ rootEl, c3El, page, getStage, getUiFlags, getUnfView: deps.getUnfView, getZipView: deps.getZipView });
 
@@ -120,7 +98,7 @@ export function createPageFidelity(deps) {
 
   const {
     latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, checkViewSwitch, scheduleGlErrorCheck, noteGpuMetrics, ensureFidelityGlAttached,
-    schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency, markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame,
+    schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency, markMetaDirty, noteDragCadenceFrame,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
   // What the parts below tell the tracker (fidelity.js). Where it finds something in that, the meter's line is painted again and the episode hears of it.
@@ -171,43 +149,9 @@ export function createPageFidelity(deps) {
     meterEndStreak(stream);
   }
 
-  const initStats = getFluidInitStats();
-  let prevGovTier = -1;
-  const governor = createGovernor({
-    getGl: () => resolveCurrentGl(),
-    isPhone: initStats?.isPhone ? true : undefined,
-    isTouch: initStats?.isMobile ? true : undefined,
-    baseIters: initStats && Number.isFinite(initStats.pressureIters) ? initStats.pressureIters : undefined,
-    onTierChange: (snap) => {
-      const prevTier = prevGovTier;
-      setQualityNow(snap || getQualityNow());
-      if (snap && Number.isFinite(snap.tier)) prevGovTier = snap.tier;
-      if (prevTier >= 0 && snap && snap.tier !== prevTier) {
-        fidelity.noteTransition('tier-change', { fromTier: prevTier, toTier: snap.tier, reason: snap.reason, mode: snap.mode, abrupt: false });
-        made.skipLog?.recordTierChange({
-          kind: 'tier', fromTier: prevTier, toTier: snap.tier, reason: snap.reason,
-          mode: snap.mode, gpuClass: snap.gpuClass, recentGpuSkipPct: snap.recentGpuSkipPct,
-        });
-      }
-      markMetaDirty();
-      paintLatency(true);
-      page.pane.knobsSnap = getKnobs();
-      if (page.view.m && onTierInvalidate) onTierInvalidate();
-    },
+  const { governor, holdTier, syncLateGlDevice, sampleGovernor, getLastGlRendererSeen } = createPageGovernor({
+    page, meter, c3El, getFluid, getChainGl, getPaneBridge, getStage, getFluidInitStats, onTierInvalidate, getSkipLog,
   });
-  page.pane.knobsSnap = getKnobs();
-  setQualityNow(governor.snapshot());
-  // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js)
-  const skipRuns = { stats: () => syncMon.runStats() };
-  prevGovTier = Number.isFinite(getQualityNow()?.tier) ? getQualityNow().tier : 0;
-
-  function holdTier(next) {
-    const snap = governor.setTier(next);
-    try { setQualityNow(governor.snapshot()); } catch { /* as it was */ }
-    markMetaDirty();
-    paintLatency(true);
-    return snap;
-  }
   const waves = createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow });
   const activeGpuMetrics = createGpuReport({
     c2El, c3El, guests, getDisc, getFluid, getStage, getClocksView, getFrameDrawCount, isShown2, isShown3, fluidy,
@@ -508,7 +452,7 @@ export function createPageFidelity(deps) {
     if (isAsleep()) return { isFluidNow: false, lastActiveAt, idleTicks };
     const f = frameOf(ctx, blurNow, activeDraw, camAcc.fid);
     noteStreak(f);
-    governor.sample(f.t, skipRuns, { isFluid: fluidy() });
+    sampleGovernor(f.t, fluidy());
     readPicture(f);
     sceneMeters.watchRelease(f);
     measureCamera(f);
@@ -561,7 +505,7 @@ export function createPageFidelity(deps) {
     clearPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
     notePatternIdleTick: (t) => { idleTicks++; syncMon.idle(t); },
     resetFidelityZoom: (z = 1) => { fidelityLastZoom = z; },
-    getFrameResChanged: () => frameResChanged, getLastGlRendererSeen: () => lastGlRendererSeen, isMobileFidelityDevice,
+    getFrameResChanged: () => frameResChanged, getLastGlRendererSeen, isMobileFidelityDevice,
     latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, sizeLatencyCanvas, meterFace, paintLatency,
     recordFrame, inspectUnfoldSeams: sceneMeters.inspectUnfoldSeams, endStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   };
