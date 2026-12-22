@@ -37,18 +37,19 @@
 //                                       ever (the Fenchel-Nielsen page's key for the marks, Dec 2026)
 
 import { apply, det, I3 } from '../sym/geom.js';
-import { PRINT_FRONT, hexToRgb } from '../folding/palette.js';
 import { psuI, psuNorm, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } from '../psu.js';
-import { createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf } from './pattern-gl.js';
+import {
+  createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf, markedCorners, toDisc, FRONT, FRONT_INK, DARK, RED, BLUE,
+} from './pattern-gl.js';
 import {
   isIdealPt, toDiscAny, pointTowardIdeal, footOnAny, domainAreaH,
   parabolicJumpDisc, maxCuspDepthDisc,
 } from './ideal.js';
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
+import { mix3 } from '../../gl-math.js';
 import { sizeCanvas } from '../../gl-utils.js';
 
 const TAU = 2 * Math.PI;
-export const BLUE = [0, 0.447, 0.698], RED = [0.835, 0.369, 0];
 
 /** Center-anchored wheel pan transform: immune to off-center hyperbolic/spherical curvature. */
 export function wheelPanTransform(G, R, dx, dy) {
@@ -66,6 +67,15 @@ function psuBoostVec(vx, vy) {
   return [ch, 0, sh * (vx / d), sh * (vy / d), 0];
 }
 
+/** What smoothClosedPath works in, for `cap` points at most. */
+const splineRoom = (cap) => ({
+  cap,
+  dx: new Float64Array(cap), dy: new Float64Array(cap),
+  len: new Float64Array(cap), rt: new Float64Array(cap),
+  tx: new Float64Array(cap), ty: new Float64Array(cap),
+  sharp: new Uint8Array(cap),
+});
+
 /**
  * Emit a smooth closed centripetal Catmull-Rom spline (alpha = 0.5) as cubic Bezier segments
  * on `path` for deduplicated screen-space vertices `(xs[0..count-1], ys[0..count-1])`,
@@ -79,16 +89,7 @@ export function smoothClosedPath(path, xs, ys, count, buf = null) {
     if (count >= 2 && typeof path.closePath === 'function') path.closePath();
     return;
   }
-  const b = buf && buf.cap >= count ? buf : {
-    dx: new Float64Array(count),
-    dy: new Float64Array(count),
-    len: new Float64Array(count),
-    rt: new Float64Array(count),
-    tx: new Float64Array(count),
-    ty: new Float64Array(count),
-    sharp: new Uint8Array(count),
-  };
-  const { dx, dy, len, rt, tx, ty, sharp } = b;
+  const { dx, dy, len, rt, tx, ty, sharp } = buf && buf.cap >= count ? buf : splineRoom(count);
   for (let i = 0; i < count; i++) {
     const j = i + 1 === count ? 0 : i + 1;
     const vx = xs[j] - xs[i], vy = ys[j] - ys[i];
@@ -125,9 +126,6 @@ export function smoothClosedPath(path, xs, ys, count, buf = null) {
   }
   path.closePath();
 }
-const DARK = [0.08, 0.09, 0.12];
-// the paper of The Folding's prints: teal, a light tone for the tile and a dark one for what is printed on it
-const FRONT = hexToRgb(PRINT_FRONT[0]), FRONT_INK = hexToRgb(PRINT_FRONT[1]);
 const css = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 
 const hypLerp = (G, a, b, u) => {
@@ -154,7 +152,7 @@ export function locateTilePSU(D, A, targetDisc, maxSteps = 400) {
   const target = clampDisc(targetDisc);
   const maps2 = A.maps2;
   const norms = buildKleinNorms(D);
-  const atD = [D.at[0] / (1 + D.at[2]), D.at[1] / (1 + D.at[2])];
+  const atD = toDisc(D.at);
   let gAcc = psuI(), pD = atD, lastEdge = -1, zeroRun = 0;
   let bestG = gAcc, bestDist = discDist(target, atD);
 
@@ -183,25 +181,19 @@ export function locateTilePSU(D, A, targetDisc, maxSteps = 400) {
     }
 
     const pK = discToKlein(pD);
+    // (the edge the way came in by is asked only where no other is crossed)
     let bestEdge = -1, bestT = Infinity;
-    for (let i = 0; i < D.n; i++) {
-      if (i === lastEdge) continue;
-      const sq = sqs[i];
-      if (sq >= -1e-14) continue;
-      const N = norms[i], sp = Math.max(0, N[0] * pK[0] + N[1] * pK[1] + N[2] * pK[2]);
-      const t = sp / (sp - sq);
-      if (t < bestT) { bestT = t; bestEdge = i; }
-    }
-    if (bestEdge < 0) {
+    for (let pass = 0; pass < 2 && bestEdge < 0; pass++) {
       for (let i = 0; i < D.n; i++) {
+        if (!pass && i === lastEdge) continue;
         const sq = sqs[i];
         if (sq >= -1e-14) continue;
         const N = norms[i], sp = Math.max(0, N[0] * pK[0] + N[1] * pK[1] + N[2] * pK[2]);
         const t = sp / (sp - sq);
         if (t < bestT) { bestT = t; bestEdge = i; }
       }
-      if (bestEdge < 0) return { g: bestG, inside: false, steps: step };
     }
+    if (bestEdge < 0) return { g: bestG, inside: false, steps: step };
     if (bestT < 1e-9) {
       zeroRun++;
       if (zeroRun > 12) {
@@ -221,19 +213,9 @@ export function locateTilePSU(D, A, targetDisc, maxSteps = 400) {
   return { g: bestG, inside: false, steps: maxSteps };
 }
 
-/** Exact PSU(1,1) x Z2 hyperbolic tile enumerator centered at `focus` (in Poincare disc). */
-export function tilesPSU(D, A, { focus = [0, 0], radius = 5.6, max = 4200, ms = 1500, extraSamples = null } = {}) {
-  const G = D.G, n = D.n;
-  if (!n) return [{ g: psuI(), M: I3.slice(), flip: false, d: 0 }];
-  const [fx, fy] = clampDisc(focus);
-  const focusTo0 = psuNorm([1, 0, -fx, -fy, 0]);
-  const maps2 = A.maps2;
-  const toDisc = (p) => [p[0] / (1 + p[2]), p[1] / (1 + p[2])];
-  const atD = toDisc(D.at);
-  const samplesD = [atD];
-  for (let i = 0; i < n; i++) {
-    if (!(D.ideal && D.ideal[i]) && !isIdealPt(D.verts[i])) samplesD.push(toDisc(D.verts[i]));
-  }
+/** Points on the tile's edges between their ends: 2 units apart at most, and on an edge out to an ideal corner three on the way. */
+function edgeSamples(D) {
+  const G = D.G, n = D.n, out = [];
   for (let i = 0; i < n; i++) {
     const a = D.verts[i], b = D.verts[(i + 1) % n];
     const aInf = (D.ideal && D.ideal[i]) || isIdealPt(a);
@@ -242,24 +224,35 @@ export function tilesPSU(D, A, { focus = [0, 0], radius = 5.6, max = 4200, ms = 
       const len = G.dist(a, b);
       if (len > 2.0) {
         const k = Math.ceil(len / 2.0);
-        for (let s = 1; s < k; s++) samplesD.push(toDisc(hypLerp(G, a, b, s / k)));
+        for (let s = 1; s < k; s++) out.push(hypLerp(G, a, b, s / k));
       }
     } else if (!aInf && bInf) {
-      for (const d of [1.5, 3.0, 4.5]) samplesD.push(toDisc(pointTowardIdeal(a, b, d)));
+      for (const d of [1.5, 3.0, 4.5]) out.push(pointTowardIdeal(a, b, d));
     } else if (aInf && !bInf) {
-      for (const d of [1.5, 3.0, 4.5]) samplesD.push(toDisc(pointTowardIdeal(b, a, d)));
+      for (const d of [1.5, 3.0, 4.5]) out.push(pointTowardIdeal(b, a, d));
     } else {
       const f = footOnAny(D.at, a, b);
-      samplesD.push(toDisc(f));
-      for (const d of [1.5, 3.0, 4.5]) {
-        samplesD.push(toDisc(pointTowardIdeal(f, a, d)));
-        samplesD.push(toDisc(pointTowardIdeal(f, b, d)));
-      }
+      out.push(f);
+      for (const d of [1.5, 3.0, 4.5]) out.push(pointTowardIdeal(f, a, d), pointTowardIdeal(f, b, d));
     }
   }
-  if (extraSamples && extraSamples.length) {
-    for (let i = 0; i < extraSamples.length; i++) samplesD.push(toDisc(extraSamples[i]));
+  return out;
+}
+
+/** Exact PSU(1,1) x Z2 hyperbolic tile enumerator centered at `focus` (in Poincare disc). */
+export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) {
+  const n = D.n;
+  if (!n) return [{ g: psuI(), M: I3.slice(), flip: false, d: 0 }];
+  const [fx, fy] = clampDisc(focus);
+  const focusTo0 = psuNorm([1, 0, -fx, -fy, 0]);
+  const maps2 = A.maps2;
+  const atD = toDisc(D.at);
+  const samplesD = [atD];
+  for (let i = 0; i < n; i++) {
+    if (!(D.ideal && D.ideal[i]) && !isIdealPt(D.verts[i])) samplesD.push(toDisc(D.verts[i]));
   }
+  for (const p of edgeSamples(D)) samplesD.push(toDisc(p));
+  for (const p of extraSamples) samplesD.push(toDisc(p));
   const ns = samplesD.length, sX = new Float64Array(ns), sY = new Float64Array(ns);
   for (let i = 0; i < ns; i++) { sX[i] = samplesD[i][0]; sY[i] = samplesD[i][1]; }
   const tMax = Math.tanh(radius / 2), maxR2 = Math.min(1 - 1e-15, tMax * tMax);
@@ -361,7 +354,7 @@ export function createPattern(canvas, opts = {}) {
   const vHand = () => (vRev ? -1 : 1), bHand = () => (bRev ? -1 : 1);
   const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let budget = H_FULL_MAX, emaMs = 8, hCache = null, hMidSamples = [], des = [], desAt = [], desRad = [], desExpNeg = [], desSamples = [], area = 1, stats = { tiles: 0, drawn: 0 };
-  const smBuf = { cap: 0, sx: null, sy: null, dx: null, dy: null, len: null, rt: null, tx: null, ty: null, sharp: null };
+  let smBuf = splineRoom(0);
   let raf = 0;
   let home = null;      // the middle of the tile the surface is folded from, on the screen, and its room there in px
 
@@ -379,6 +372,12 @@ export function createPattern(canvas, opts = {}) {
     }
     return { bw: blurSrcCanvas.width || 2, bh: blurSrcCanvas.height || 2 };
   };
+  /** What a blurred frame of the 2D path is made in, before the first one is asked for. */
+  const prepare2DBlur = () => {
+    gl.prepare2DBox(W, H, dpr);
+    const { bw, bh } = ensureBlur2DSource();
+    gl.prepare2DTargets(bw, bh);
+  };
 
   function ensureOverlayCanvasSize() {
     sizeCanvas(canvas, Math.max(1, Math.round(W * dpr)), Math.max(1, Math.round(H * dpr)));
@@ -386,6 +385,12 @@ export function createPattern(canvas, opts = {}) {
       canvas.style.opacity = '';
       overlayHidden = false;
     }
+  }
+
+  function showOverlay() {
+    ensureOverlayCanvasSize();
+    if (canvas.style && canvas.style.opacity !== '') canvas.style.opacity = '';
+    overlayDirty = true;
   }
 
   function hideEmptyOverlay() {
@@ -426,11 +431,7 @@ export function createPattern(canvas, opts = {}) {
     if (!overlayHidden) {
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     }
-    if (gl && !usingGL) {
-      gl.prepare2DBox(W, H, dpr);
-      const { bw, bh } = ensureBlur2DSource();
-      gl.prepare2DTargets(bw, bh);
-    }
+    if (gl && !usingGL) prepare2DBlur();
     overlayDirty = true;
   }
   // what a unit of the geometry is on the screen, and where its origin goes
@@ -439,40 +440,41 @@ export function createPattern(canvas, opts = {}) {
     return { cx: W / 2, cy: H / 2, R: half * 0.94 * zoom, half };
   };
 
+  /** The view is the spinor g: V and its hand go with it. */
+  const setPsu = (g) => { vPsu = g; V = psuToSO21(vPsu); vRev = !!vPsu[4]; };
+  /** The tile the surface is folded from is the one the list of tiles is centred on. */
+  const setBaseHere = () => { base = I3.slice(); bRev = false; bPsu = psuI(); };
   function firstView() {
-    base = I3.slice(); vRev = false; bRev = false; bPsu = psuI();
+    setBaseHere(); vRev = false;
     // a model may say how it opens (firstV: a motion that keeps the plane's hand); else its centre goes to the middle
     V = model.firstV ? G.fix(model.firstV, 1) : G.translate(model.center || model.D.at, G.origin);
     vPsu = so21ToPSU(V, false);
   }
   /** Keep the tile containing the middle of the view the one the list of tiles is centred on (the pattern does not move). */
-  function recentre(V0) {
+  function recentre() {
     const { D, A } = model;
     const focus = psuApplyDisc(psuInv(vPsu), [0, 0]);
     const { g } = locateTilePSU(D, A, focus);
-    if (isIdentityPsu(g)) return V0;
-    vPsu = psuMul(vPsu, g);
-    V = psuToSO21(vPsu); vRev = !!vPsu[4];
+    if (isIdentityPsu(g)) return;
+    setPsu(psuMul(vPsu, g));
     const invG = psuInv(g);
     bPsu = psuMul(invG, bPsu);
-    if (Math.hypot(bPsu[0], bPsu[1]) > 150) { bPsu = psuI(); base = I3.slice(); bRev = false; }
+    if (Math.hypot(bPsu[0], bPsu[1]) > 150) setBaseHere();
     else { base = psuToSO21(bPsu); bRev = !!bPsu[4]; }
     if (hCache) hCache.shift = psuMul(invG, hCache.shift);
-    return V0 ? psuMul(V0, g) : V0;
   }
+  const homeMiddle = () => apply(psuToSO21(psuMul(vPsu, bPsu)), model.D.at);
   /** Is the tile the surface is folded from still to be seen? Not once it has shrunk toward the disc's rim. */
   function outlineSeen() {
-    const D = model.D;
-    if (!D.n) return true;
-    const M = psuToSO21(psuMul(vPsu, bPsu));
-    const c = apply(M, D.at);
+    if (!model.D.n) return true;
+    const c = homeMiddle();
     if (!(Number.isFinite(c[0]) && Number.isFinite(c[1]) && Number.isFinite(c[2]))) return false;
     return c[2] < 4;                  // within two units of the middle (0.77 of the disc's radius): farther out it is a speck
   }
   /** If that tile is out of sight, it is the tile nearest the middle of the view from now on. Returns whether it moved. */
   function settle() {
     if (!model || !model.D.n || outlineSeen()) return false;
-    base = I3.slice(); bRev = false; bPsu = psuI();          // recentre() keeps the list centred on that tile
+    setBaseHere();          // recentre() keeps the list centred on that tile
     return true;
   }
 
@@ -493,6 +495,13 @@ export function createPattern(canvas, opts = {}) {
   }
 
   // ---- drawing
+  /** The tile the surface is folded from, in a picture laid as `L`: where its middle is, and its room there in px (null: too small). */
+  function homeIn({ cx, cy, R }) {
+    const c = homeMiddle(), px = model.D.clear * (R / (1 + c[2]));
+    if (!(model.D.n && px > 3)) return null;
+    const z = isIdealPt(c) ? c[2] : 1 + c[2];
+    return [cx + R * (c[0] / z), cy - R * (c[1] / z), px];
+  }
   function draw() {
     raf = 0;
     if (!model) return;
@@ -505,14 +514,7 @@ export function createPattern(canvas, opts = {}) {
     if (usingGL && gl.isReady()) {
       gl.render({ W, H, dpr, cx, cy, R, vPsu, interactive: glInteractive, motion: activeMotion });
       lastFrameBlurred = !!gl.renderInfo().blurActive;
-      const M = psuToSO21(psuMul(vPsu, bPsu)), c = apply(M, D.at), ppu = R / (1 + c[2]), px = D.clear * ppu;
-      if (n && px > 3) {
-        const hx = cx + R * (isIdealPt(c) ? c[0] / c[2] : c[0] / (1 + c[2]));
-        const hy = cy - R * (isIdealPt(c) ? c[1] / c[2] : c[1] / (1 + c[2]));
-        home = [hx, hy, px];
-      } else {
-        home = null;
-      }
+      home = homeIn(L);
       const est = Math.min(2900, Math.max(16, Math.round((2 * Math.PI * (Math.cosh(7.9) - 1)) / Math.max(0.05, area))));
       stats = { tiles: est, drawn: est };
       // (nothing is drawn over the WebGL picture: the 2D canvas is emptied and hidden)
@@ -552,10 +554,7 @@ export function createPattern(canvas, opts = {}) {
       ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
     } else {
       if (gl && !usingGL) gl.setVisible(false);
-      ctx = baseCtx;
-      ensureOverlayCanvasSize();
-      if (canvas.style && canvas.style.opacity !== '') canvas.style.opacity = '';
-      overlayDirty = true;
+      showOverlay();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     const list = tileList();
@@ -565,8 +564,7 @@ export function createPattern(canvas, opts = {}) {
     {
       // the hyperbolic disc has infinitely many tiles toward its rim and only some thousands are drawn: what is left
       // of the rim gets the colour the tiles there would blur to, not the page's white
-      const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-      const bg = A.stars.length ? mixc(FRONT, RED, 0.35) : FRONT;
+      const bg = A.stars.length ? mix3(FRONT, RED, 0.35) : FRONT;
       ctx.fillStyle = css(bg); ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     }
 
@@ -584,12 +582,7 @@ export function createPattern(canvas, opts = {}) {
       const ensureSm = () => {
         if (smBuf.cap < nPts) {
           const cap = Math.max(128, nPts);
-          smBuf.cap = cap;
-          smBuf.sx = new Float64Array(cap); smBuf.sy = new Float64Array(cap);
-          smBuf.dx = new Float64Array(cap); smBuf.dy = new Float64Array(cap);
-          smBuf.len = new Float64Array(cap); smBuf.rt = new Float64Array(cap);
-          smBuf.tx = new Float64Array(cap); smBuf.ty = new Float64Array(cap);
-          smBuf.sharp = new Uint8Array(cap);
+          smBuf = { ...splineRoom(cap), sx: new Float64Array(cap), sy: new Float64Array(cap) };
         }
         sx = smBuf.sx; sy = smBuf.sy;
       };
@@ -655,14 +648,7 @@ export function createPattern(canvas, opts = {}) {
       const sPx = (hScale * R) / (1 + minZSeg);
       return sPx >= 20 ? 0 : sPx >= 7 ? 1 : 2;
     };
-    // the corner classes that get a mark, and from which corner each is drawn
-    const marked = model.bare ? [] : A.classes.filter((c) => c.n > 1 && Number.isFinite(c.n)).map((c) => {
-      const ref = model.markRefs && model.markRefs[c.id];
-      const v = ref ? ref.v : c.verts[0];
-      let toward = null;
-      if (!ref && c.kind === 'corner') { const en = c.ends[0]; toward = en.side === 'start' ? (en.e + 1) % n : en.e; }
-      return { c, v, toward, dir: ref ? ref.dir : null };
-    });
+    const marked = markedCorners(model);
     let drawn = 0;
     const P = new Array(n);
     const vPsuEff = hCache ? psuMul(vPsu, hCache.shift) : vPsu;
@@ -790,13 +776,7 @@ export function createPattern(canvas, opts = {}) {
       }
     };
 
-    // ---- the tile the surface is folded from: its middle on the screen, and its room there in px
-    home = null;
-    {
-      const M = psuToSO21(psuMul(vPsu, bPsu)), c = apply(M, D.at);
-      const ppu = R / (1 + c[2]), px = D.clear * ppu;
-      if (n && px > 3) home = [X(c), Y(c), px];
-    }
+    home = homeIn(L);
     drawMarks();
     ctx.restore();
 
@@ -813,13 +793,11 @@ export function createPattern(canvas, opts = {}) {
         if (canvas.style && canvas.style.opacity !== '0') canvas.style.opacity = '0';
         lastFrameBlurred = true;
       } else {
-        ensureOverlayCanvasSize();
-        if (canvas.style && canvas.style.opacity !== '') canvas.style.opacity = '';
+        showOverlay();
         baseCtx.setTransform(1, 0, 0, 1, 0, 0);
         baseCtx.clearRect(0, 0, canvas.width, canvas.height);
         baseCtx.drawImage(blurSrcCanvas, 0, 0, canvas.width, canvas.height);
         if (gl && !usingGL) gl.setVisible(false);
-        overlayDirty = true;
         lastFrameBlurred = false;
       }
     } else {
@@ -853,6 +831,7 @@ export function createPattern(canvas, opts = {}) {
     scrollPtrX = lastPtrX;
     scrollPtrY = lastPtrY;
   };
+  const onCanvas = (e) => e.target === canvas || (canvas.contains && canvas.contains(e.target));
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('scroll', markPageScroll, { passive: true });
     window.addEventListener('resize', () => { sizeDirty = true; }, { passive: true });
@@ -861,18 +840,16 @@ export function createPattern(canvas, opts = {}) {
     document.addEventListener('fullscreenchange', () => { sizeDirty = true; });
     document.addEventListener('webkitfullscreenchange', () => { sizeDirty = true; });
     document.addEventListener('wheel', (e) => {
-      if (e.target !== canvas && !(canvas.contains && canvas.contains(e.target))) markPageScroll();
+      if (!onCanvas(e)) markPageScroll();
     }, { capture: true, passive: true });
     document.addEventListener('pointermove', (e) => {
       const movedFromScroll = !Number.isFinite(scrollPtrX) || Math.hypot(e.clientX - scrollPtrX, e.clientY - scrollPtrY) > 6;
       lastPtrX = e.clientX; lastPtrY = e.clientY;
-      if (pageScrollLatched && movedFromScroll && performance.now() > pageScrollUntil
-          && (e.target === canvas || (canvas.contains && canvas.contains(e.target)))) {
-        pageScrollLatched = false;
-      }
+      if (pageScrollLatched && movedFromScroll && performance.now() > pageScrollUntil && onCanvas(e)) pageScrollLatched = false;
     }, { capture: true, passive: true });
   }
   let glInteractive = false, glRefine = 0;
+  const endGlInteractive = () => { clearTimeout(glRefine); glRefine = 0; glInteractive = false; };
   const markGlInteractive = (ms = 140) => {
     glInteractive = true;
     clearTimeout(glRefine);
@@ -892,35 +869,40 @@ export function createPattern(canvas, opts = {}) {
     const qD = clampDisc(psuApplyDisc(psuInv(g), focus));
     return maxCuspDepthDisc(model.A.ideals, qD);
   };
-  const allowHypView = (vNext, vCur = vPsu) => {
-    if (!model || !model.A || !model.A.ideals || !model.A.ideals.length) return true;
+  const allowHypView = (vNext) => {
+    if (!model.A.ideals || !model.A.ideals.length) return true;
     const dNext = hypCuspDepth(vNext);
     if (dNext <= CUSP_DEPTH_MAX) return true;
-    return dNext < hypCuspDepth(vCur) - 1e-6;
+    return dNext < hypCuspDepth(vPsu) - 1e-6;
+  };
+  /** Slide the view by `step` (a spinor, on the left). Returns whether it went: a cusp may stand in the way. */
+  const slideBy = (step) => {
+    const next = psuMul(step, vPsu);
+    if (!allowHypView(next)) return false;
+    setPsu(next);
+    recentre();
+    return true;
   };
   const applyWheelStep = (vx, vy) => {
     const d = Math.hypot(vx, vy);
     if (!(d > 1e-12)) return null;
     const stepPsu = psuBoostVec(vx, vy);
-    const nextPsu = psuMul(stepPsu, vPsu);
-    if (!allowHypView(nextPsu, vPsu)) { wRemX *= 0.2; wRemY *= 0.2; wLeadX *= 0.2; wLeadY *= 0.2; return null; }
+    if (!slideBy(stepPsu)) { wRemX *= 0.2; wRemY *= 0.2; wLeadX *= 0.2; wLeadY *= 0.2; return null; }
     panDist += d;
-    vPsu = nextPsu;
-    V = psuToSO21(vPsu); vRev = !!vPsu[4];
-    recentre(null);
     if (usingGL) settle();
     return stepPsu;
   };
-  const stopMotion = (commit = false) => {
-    if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
-    if (commit && model && G) {
-      applyWheelStep(wRemX + wLeadX, wRemY + wLeadY);
-    }
+  /** The wheel's glide is over: with `commit` what was left of it is gone at once. */
+  const endWheel = (commit) => {
+    if (commit) applyWheelStep(wRemX + wLeadX, wRemY + wLeadY);
     wRemX = 0; wRemY = 0; wLeadX = 0; wLeadY = 0;
     activeMotion = null;
     pacer.resetCadence();
-    clearTimeout(glRefine); glRefine = 0;
-    glInteractive = false;
+  };
+  const stopMotion = (commit = false) => {
+    if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
+    endWheel(commit && model && G);
+    endGlInteractive();
   };
   function stepWheel(now) {
     wheelRaf = 0;
@@ -948,11 +930,8 @@ export function createPattern(canvas, opts = {}) {
       draw();
       wheelRaf = requestAnimationFrame(stepWheel);
     } else {
-      applyWheelStep(wRemX + wLeadX, wRemY + wLeadY);
-      wRemX = 0; wRemY = 0; wLeadX = 0; wLeadY = 0;
+      endWheel(true);
       quick = false;
-      activeMotion = null;
-      pacer.resetCadence();
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (usingGL) {
         glInteractive = true;
@@ -1003,11 +982,7 @@ export function createPattern(canvas, opts = {}) {
       return;
     }
     const T = wheelPanTransform(G, lay().R, dx, dy);
-    const nextPsu = psuMul(so21ToPSU(T, false), vPsu);
-    if (!allowHypView(nextPsu, vPsu)) return;
-    vPsu = nextPsu;
-    V = psuToSO21(vPsu); vRev = !!vPsu[4];
-    recentre(null);
+    if (!slideBy(so21ToPSU(T, false))) return;
     quick = !usingGL; clearTimeout(still);
     if (usingGL) {
       settle();
@@ -1030,11 +1005,7 @@ export function createPattern(canvas, opts = {}) {
     stopMotion(true);
     const step = 0.35;
     const T = G.translate(G.origin, G.polar(step, Math.atan2(d[1], d[0])));
-    const nextPsu = psuMul(so21ToPSU(T, false), vPsu);
-    if (!allowHypView(nextPsu, vPsu)) return;
-    vPsu = nextPsu;
-    V = psuToSO21(vPsu); vRev = !!vPsu[4];
-    recentre(null);
+    if (!slideBy(so21ToPSU(T, false))) return;
     settle();
     schedule();
   });
@@ -1056,33 +1027,7 @@ export function createPattern(canvas, opts = {}) {
       model = m; G = m.D.G;
       quick = false;
       hCache = null;
-      hMidSamples = [];
-      if (m.D.n) {
-        const Dn = m.D.n, Dv = m.D.verts;
-        for (let i = 0; i < Dn; i++) {
-          const a = Dv[i], b = Dv[(i + 1) % Dn];
-          const aInf = (m.D.ideal && m.D.ideal[i]) || isIdealPt(a);
-          const bInf = (m.D.ideal && m.D.ideal[(i + 1) % Dn]) || isIdealPt(b);
-          if (!aInf && !bInf) {
-            const len = G.dist(a, b);
-            if (len > 2.0) {
-              const k = Math.ceil(len / 2.0);
-              for (let s = 1; s < k; s++) hMidSamples.push(hypLerp(G, a, b, s / k));
-            }
-          } else if (!aInf && bInf) {
-            for (const d of [1.5, 3.0, 4.5]) hMidSamples.push(pointTowardIdeal(a, b, d));
-          } else if (aInf && !bInf) {
-            for (const d of [1.5, 3.0, 4.5]) hMidSamples.push(pointTowardIdeal(b, a, d));
-          } else {
-            const f = footOnAny(m.D.at, a, b);
-            hMidSamples.push(f);
-            for (const d of [1.5, 3.0, 4.5]) {
-              hMidSamples.push(pointTowardIdeal(f, a, d));
-              hMidSamples.push(pointTowardIdeal(f, b, d));
-            }
-          }
-        }
-      }
+      hMidSamples = edgeSamples(m.D);
       area = m.D.hasIdeal ? domainAreaH(m.D, m.A) : (m.D.n ? Math.abs(G.area(m.D.verts)) || 1 : 1);
       des = m.design(m.D);
       desAt = des.map((sh) => {
@@ -1106,11 +1051,7 @@ export function createPattern(canvas, opts = {}) {
       usingGL = wantGL ? gl.setModel(m, { des, desAt, desRad, area, smoothClosedPath, locateTile: locateTilePSU }) : false;
       if (gl) {
         gl.setVisible(usingGL);
-        if (!usingGL && W > 0 && H > 0) {
-          gl.prepare2DBox(W, H, dpr);
-          const { bw, bh } = ensureBlur2DSource();
-          gl.prepare2DTargets(bw, bh);
-        }
+        if (!usingGL && W > 0 && H > 0) prepare2DBlur();
       }
       if (!keep) { emaMs = 8; budget = H_FULL_MAX; firstView(); }
       else {
@@ -1118,11 +1059,11 @@ export function createPattern(canvas, opts = {}) {
         if (!isIdentityPsu(bPsu) || carry) {
           const step = carry ? psuMul(bPsu, carry) : bPsu, vWorld = psuNorm(psuMul(vPsu, step));
           if (Number.isFinite(vWorld[0]) && Number.isFinite(vWorld[1]) && Math.hypot(vWorld[0], vWorld[1]) < 150) {
-            vPsu = vWorld; V = psuToSO21(vPsu); vRev = !!vPsu[4];
+            setPsu(vWorld);
           }
-          bPsu = psuI(); base = I3.slice(); bRev = false;
+          setBaseHere();
         }
-        recentre(null);
+        recentre();
         if (o.moving) {
           if (usingGL) {
             markGlInteractive(140);
@@ -1130,7 +1071,7 @@ export function createPattern(canvas, opts = {}) {
             quick = true; clearTimeout(still); still = setTimeout(() => { quick = false; schedule(); }, 180);
           }
         } else if (usingGL) {
-          clearTimeout(glRefine); glRefine = 0; glInteractive = false;
+          endGlInteractive();
         }
       }
       draw();
@@ -1162,7 +1103,7 @@ export function createPattern(canvas, opts = {}) {
       quick = !usingGL && !!o.moving;
       activeMotion = o.motion || null;
       if (usingGL && o.moving) markGlInteractive(140);
-      else if (usingGL && !o.moving) { clearTimeout(glRefine); glRefine = 0; glInteractive = false; }
+      else if (usingGL && !o.moving) endGlInteractive();
       if (o.sync) draw(); else schedule();
       return true;
     },

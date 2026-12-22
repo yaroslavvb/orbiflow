@@ -95,6 +95,9 @@ export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** The cross product `a` x `b` of two 3-vectors, as a new array. */
 export const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+/** The part `t` of the way from `a` to `b` (3-vectors, or colours), as a new array. */
+export const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
 /** The 3-vector `v` made of length 1, as a new array (one of length 0 stays as it is). */
 export const norm3 = (v) => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
