@@ -64,6 +64,8 @@ export function invInto(out, M) {
   return out;
 }
 export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
+/** -1 for a motion that turns the plane over, 1 for any other. */
+export const flipOf = (M) => (det(M) < 0 ? -1 : 1);
 
 export const rot = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 export const ROT_PI = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
@@ -236,6 +238,10 @@ export const commonPerp = (n1, n2) => unitLn(mcross(n1, n2));
 export function coordOn(F, x) { const Fi = inv(F), y = apply(Fi, x); return Math.atanh(Math.max(-1 + 1e-16, Math.min(1 - 1e-16, y[0] / y[2]))); }
 /** The point at the coordinate s on a frame's own line. */
 export const pointOn = (F, s) => apply(F, [Math.sinh(s), 0, Math.cosh(s)]);
+/** The slide by d along a frame's own line (`Fi`: the frame's inverse). */
+export const slideOn = (F, Fi, d) => mul(F, mul(tx(d), Fi));
+/** The foot of the perpendicular from the origin on the line n. */
+export const footOf = (n) => unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
 
 // ---- horocycles: a null vector X (X[2] > 0) is an ideal point AND one horocycle round it, { x : -<x, X> = 1 }
 /** How far the point p is outside the horocycle of X (negative inside). */

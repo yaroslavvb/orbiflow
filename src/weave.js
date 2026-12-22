@@ -34,7 +34,7 @@
 // class are the straight lines in one primitive direction through the cone points (each the segment between two cone
 // points, there and back), its length the length of that lattice vector. The same rule says which are shown.
 
-import { mul, inv, apply, mdot, mcross, det, unitPt, reflect, matDiff } from './hyp.js';
+import { mul, inv, apply, mdot, mcross, det, reflect, matDiff, footOf, posOf } from './hyp.js';
 import { geometry, TileSet, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
 import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
@@ -206,8 +206,7 @@ function axisOf(g) {
   const s = 1 / Math.sqrt(q);
   return { len, n: [a * s, b * s, c * s], glide: rev };
 }
-/** The foot of the origin on the line n, and the unit tangent there. */
-const footOf = (n) => unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
+/** The point at the length s along the line through p with the unit tangent T. */
 const alongPt = (p, T, s) => { const c = Math.cosh(s), h = Math.sinh(s); return [p[0] * c + T[0] * h, p[1] * c + T[1] * h, p[2] * c + T[2] * h]; };
 
 /**
@@ -467,7 +466,7 @@ function trace(geo, kit, seed, n, p, T, len) {
     if (F) put(apply(F, m));
     for (const mk of kit.marks[y]) if (sameLine(mk.n, m, tol)) { if (mk.mirror) mirror = true; if (mk.cut !== undefined && cut === undefined) cut = mk.cut; }
   };
-  seen.add(seed.y, seed.par, [seed.Mc[2], seed.Mc[5], seed.Mc[8]], eps);
+  seen.add(seed.y, seed.par, posOf(seed.Mc), eps);
   { const Mi = inv(seed.Mc), iv = clip(kit.poly[seed.y], apply(Mi, p), apply(Mi, T)); note(seed.y, seed.par, Mi, iv ? iv[1] - iv[0] : 0); }
   for (let q = 0; q < todo.length; q++) {
     if (todo.length > MAX_TRACE) return null;
@@ -475,7 +474,7 @@ function trace(geo, kit, seed, n, p, T, len) {
     for (let j = 0; j < list.length; j++) {
       const r = list[j], Mn = mul(t.Mc, r.Mc), Mi = inv(Mn), iv = clip(kit.poly[r.y], apply(Mi, p), apply(Mi, T));
       if (!iv || iv[1] < -ws || iv[0] > len + ws) continue;
-      if (!seen.add(r.y, r.par, [Mn[2], Mn[5], Mn[8]], Math.max(TileSet.slack(Mn[8]), eps))) continue;
+      if (!seen.add(r.y, r.par, posOf(Mn), Math.max(TileSet.slack(Mn[8]), eps))) continue;
       todo.push({ y: r.y, par: r.par, Mc: Mn });
       note(r.y, r.par, Mi, iv[1] - iv[0]);
     }

@@ -2,7 +2,7 @@
 // brought upright by a pan, a zoom and the least turn (leadUpright, approachTime, approachFraction), and how many whole
 // lengths of its line a slide has behind it (lapOf).
 
-import { ORIGIN, apply, mul, inv, tx, ty, rot, mdot, tangentToward, frameAt } from './hyp.js';
+import { ORIGIN, apply, mul, inv, tx, ty, rot, mdot, tangentToward, frameAt, headOf, leftOf, posOf } from './hyp.js';
 
 /** An angle, brought into (-pi, pi]. */
 const wrap = (a) => { const w = Math.atan2(Math.sin(a), Math.cos(a)); return w <= -Math.PI ? Math.PI : w; };
@@ -39,14 +39,14 @@ export function leadUpright(F, up) {
   let h = Math.asinh(o[1]);
   const top = [up[0], up[1], 1], want = Math.atan2(up[1], up[0]);          // (top: the half-plane's point at infinity)
   // (the screen's upright at the foot: the way to that point. turn: the angle from the line's heading to it)
-  const v = tangentToward([F0[2], F0[5], F0[8]], top);
-  let turn = Math.atan2(mdot(v, [F0[1], F0[4], F0[7]]), mdot(v, [F0[0], F0[3], F0[6]]));
+  const v = tangentToward(posOf(F0), top);
+  let turn = Math.atan2(mdot(v, leftOf(F0)), mdot(v, headOf(F0)));
   if (Math.abs(turn) > Math.PI / 2) { F0 = mul(F0, rot(Math.PI)); h = -h; turn = wrap(turn - Math.PI); }
   const F1 = rot(want), F0i = inv(F0);
   const frame = (e) => {
     if (e >= 1) return F1.slice();
     if (!(e > 0)) return F0.slice();
-    const Q = mul(F0, ty(e * h)), q = [Q[2], Q[5], Q[8]];                  // (the foot, the part e of the way to the middle)
+    const q = posOf(mul(F0, ty(e * h)));                  // (the foot, the part e of the way to the middle)
     return mul(frameAt(q, tangentToward(q, top)), rot(-(1 - e) * turn));
   };
   const still = Math.abs(h) < 1e-9 && Math.abs(turn) < 1e-9;

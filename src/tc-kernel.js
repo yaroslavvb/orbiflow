@@ -20,7 +20,7 @@
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
-import { det, mulInto, turnOf } from './hyp.js';
+import { flipOf, mulInto, turnOf } from './hyp.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, cayleyBall, wordOf, mapBall, relationLattice, latticeAdd, dirichletFaces, dirichletCell,
   standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
@@ -1452,7 +1452,7 @@ function viewBaseCandidates(tc) {
       const c = cands[i].g;
       if (Math.abs(c[2] - g[2]) + Math.abs(c[5] - g[5]) + Math.abs(c[8] - g[8]) + Math.abs(c[0] - g[0]) < 1e-5) return;
     }
-    cands.push({ g, vi, det: det(g) < 0 ? -1 : 1 });
+    cands.push({ g, vi, det: flipOf(g) });
   };
   push(I3, 0);
   const walls = tc.walls || [];
@@ -1475,14 +1475,14 @@ const _viewSc = new Array(9), _viewTmp = new Array(9), _viewTrTiDiLoc = new Arra
  * (hyperbolic displacement plus rotation angle), preventing single-frame rim steps across walls from swapping cosets.
  */
 function pickViewSymmetry(tc, tr, D, table) {
-  const detD = det(D) < 0 ? -1 : 1, loc = tcLocate(tc, apply3(D, table.q));
+  const detD = flipOf(D), loc = tcLocate(tc, apply3(D, table.q));
   const base = (table.base ??= viewBaseCandidates(tc));
   if (!base.length) return loc.vi;
   let bestVi = loc.vi, bestScore = Infinity, bestCosh = Infinity;
   const trT = tr.T, trTi = invIso('H', trT), Di = invIso('H', D);
   const trTiDi = mul3(trTi, Di), c2 = trT[2], c5 = trT[5], c8 = trT[8];
   const sameSide = loc.f === I3;
-  const detLoc = sameSide ? 1 : (det(loc.g) < 0 ? -1 : 1);
+  const detLoc = sameSide ? 1 : flipOf(loc.g);
   const trTiDiLoc = sameSide ? null : mulInto(_viewTrTiDiLoc, trTiDi, loc.g);
   const N = tc.N, Sc = _viewSc, tmp = _viewTmp;
   const scoreMat = (M, left, vi) => {

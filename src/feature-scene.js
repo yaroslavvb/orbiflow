@@ -1,6 +1,6 @@
 // Feature positions shared by the tiling and jet anchors. Ordinary hyperbolic
 // surfaces have a separate walk in each caller, over visible tiles or anchors.
-import { apply, mul, neg, ROT_PI } from './hyp.js';
+import { apply, mul, neg, posOf, ROT_PI } from './hyp.js';
 import { elementaryTiles } from './tree.js';
 import { sceneFlat } from './flat.js';
 import { sceneEuclid } from './euclidean.js';
@@ -33,7 +33,7 @@ export function featureScene(model, R, opts = null) {
   const rungH = Math.min(0.45, Math.max(0.18, 0.18 * L)), chH = Math.cosh(rungH), shH = Math.sinh(rungH);
   const seenK = new Set();
   for (const t of tiles) {
-    const F = t.M, p = [F[2], F[5], F[8]];
+    const F = t.M, p = posOf(F);
     if (elem === 'ff') {
       const Fdn = mul(F, ROT_PI);
       edges.push({ c: 1, s: 0, F, p }, { c: 1, s: 1, F: Fdn, p });

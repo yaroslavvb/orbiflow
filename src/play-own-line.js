@@ -9,7 +9,7 @@ import { isHalfPlane } from './plan-pattern.js';
 import { PEIRCE_PERIOD } from './sphere-chart.js';
 import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
-import { rot, inv, mul, frameAt, ORIGIN, tx } from './hyp.js';
+import { rot, inv, mul, frameAt, slideOn, ORIGIN } from './hyp.js';
 import { tilesWithin, cusped, funnelled, tileHere, standsMid, lineUnder } from './tree.js';
 import { cuspDepth, deepestCusp, depthIn, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPTH_MAX, encode } from './model.js';
 import { scene } from './pattern.js';
@@ -57,7 +57,7 @@ function uprightRepeat(model, angle) {
 
 /** Does a slide `len` long along F keep out of the pointed ends and the funnels? It is made on the surface itself, and taken back. */
 function staysShallow(model, F, len) {
-  const steps = 8, S = mul(F, mul(tx(len / steps), inv(F))), snap = snapGeoPose(model);
+  const steps = 8, S = slideOn(F, inv(F), len / steps), snap = snapGeoPose(model);
   try {
     for (let k = 0; k < steps; k++) {
       stepAndSettleProbe(model, S);

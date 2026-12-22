@@ -19,7 +19,7 @@ import {
   CUSP_DEPTH_MAX_UHP,
   FUNNEL_DEPTH_MAX,
 } from './model.js';
-import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, unitLn, pointOn } from './hyp.js';
+import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, leftOf, posOf, unitLn, pointOn, slideOn } from './hyp.js';
 import { tidyHigh, locate, tilesWithin } from './tree.js';
 import { extractTileFeats } from './pattern.js';
 import { linesOf, cuspReach } from './weave.js';
@@ -31,7 +31,7 @@ import { leadUpright } from './play.js';
  */
 export function findLocalPatternLine(m, F, Fi = inv(F), kind = 'mirror', tol = 1e-3) {
   if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !F) return null;
-  const nF = [F[1], F[4], F[7]];
+  const nF = leftOf(F);
   let best = null;
   let bestErr = tol;
   const checkN = (sn) => {
@@ -63,13 +63,13 @@ export function findLocalPatternLine(m, F, Fi = inv(F), kind = 'mirror', tol = 1
         }
       }
       if (kind === 'cut' || kind === 'any') {
-        if (tf.rows) for (const r of tf.rows) if (r.F) checkN([r.F[1], r.F[4], r.F[7]]);
-        if (tf.edges) for (const e of tf.edges) if (e.F) checkN([e.F[1], e.F[4], e.F[7]]);
+        if (tf.rows) for (const r of tf.rows) if (r.F) checkN(leftOf(r.F));
+        if (tf.edges) for (const e of tf.edges) if (e.F) checkN(leftOf(e.F));
         if (tf.lines) for (const l of tf.lines) if (!l.mirror && l.n) checkN(l.n);
       }
     }
   };
-  const foot = [F[2], F[5], F[8]];
+  const foot = posOf(F);
   scanTileAndNeighbors(locate(m.geo, foot, null, 400));
   // If foot sits on a high-order corner, probe slightly along the geodesic in both directions.
   if (!best) scanTileAndNeighbors(locate(m.geo, pointOn(F, 0.13), null, 400));
@@ -169,7 +169,7 @@ export function returnsAfterPeriod(m, line, alignment = null) {
   if (alignment) { shift(probe, alignment); settle(probe); }
   const { view, root } = probe.st;
   const n = Math.ceil(line.len / .5);
-  const step = mul(line.F, mul(tx(line.len / n), inv(line.F)));
+  const step = slideOn(line.F, inv(line.F), line.len / n);
   for (let i = 0; i < n; i++) { shift(probe, step); settle(probe); }
   return restand(probe, view, root);
 }

@@ -20,7 +20,7 @@
 //                      verts, sides, centre, radius, area, flat }
 //   glue(hexA, i, hexB, j, tw) -> the motion that carries B's standard position next to A's, across A's cuff i
 
-import { TAU, mdot, mcross, unitPt, neg, mul, mulAll, apply, inv, rot, tx, reflect, ROT_PI, frameToward, posOf, leftOf, dist, meet, commonPerp, footOn, horoFoot, horoFrame, lineThrough, ORIGIN } from './hyp.js';
+import { TAU, mdot, mcross, unitPt, neg, mul, mulAll, apply, inv, rot, tx, reflect, ROT_PI, frameToward, posOf, leftOf, pointOn, dist, meet, commonPerp, footOn, horoFoot, horoFrame, lineThrough, ORIGIN } from './hyp.js';
 
 export const isCone = (e) => e.cone !== undefined;
 /**
@@ -133,7 +133,7 @@ export function hexagon(ends) {
 }
 
 function cuffEnd(len, K) {
-  const a = posOf(K), b = apply(K, [Math.sinh(len / 2), 0, Math.cosh(len / 2)]);
+  const a = posOf(K), b = pointOn(K, len / 2);
   return { kind: 'cuff', len, K, a, b, n: leftOf(K) };
 }
 

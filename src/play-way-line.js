@@ -7,7 +7,7 @@ import { apply3 } from './gl-math.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
 import { angOf, pickDir, isOwnPath, applyPath } from './play-path.js';
 import { reversed } from './play-keep.js';
-import { inv, mul, apply, tx, matDiff, unitPt } from './hyp.js';
+import { inv, mul, apply, slideOn, matDiff, unitPt } from './hyp.js';
 import { tilesWithin, cusped } from './tree.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
@@ -118,7 +118,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     if (m.kind === 'E') return { t: what.axis.dir.slice(), len };
     if (m.kind !== 'H') return null;
     let fr = frameOfLine(what.axis);
-    const by = (s) => mul(fr.F, mul(tx(s), fr.Fi));
+    const by = (s) => slideOn(fr.F, fr.Fi, s);
     if (len > 0 && matDiff(by(-len), Mpic) < matDiff(by(len), Mpic)) fr = reversed(fr.F, fr.Fi);
     const onMirror = !m.st.elementary && findLocalPatternLine(m, fr.F, fr.Fi, 'mirror', 1e-3);
     return onMirror ? { ...fr, len, lockKind: 'mirror' } : { ...fr, len };

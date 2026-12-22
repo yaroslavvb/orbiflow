@@ -9,7 +9,7 @@
 //     cone marks & ring badges, funnel cuffs, mirrors/crosscaps/arcs/rungs/glides, crown segments with fade fans
 //   - Overlay layers: cut preview, fading feature names/tags, outer rim, and ideal cusp dots
 
-import { mcross, mdot, unitLn, unitPt } from './hyp.js';
+import { footOf, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, BAND_ID, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
@@ -719,7 +719,7 @@ export function createDiscPaint2D() {
       const rho = funnelSeen[2], showLevels = funnelSeen[1] === 1;
       let g = funnelArt.get(l.f);
       if (!g) funnelArt.set(l.f, (g = usedGL ? { best: null, cuff: null } : { area: new Path2D(), cuff: new Path2D(), levels: FUNNEL_LEVELS.map(() => new Path2D()), has: FUNNEL_LEVELS.map(() => false), best: null }));
-      const p0 = unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
+      const p0 = footOf(n);
       if (!usedGL) {
         if (isUhp && !isFluid) addUhpFunnel(g, n, showLevels);
         else {
@@ -912,7 +912,7 @@ export function createDiscPaint2D() {
         if (isKlein) { traceKleinBand(path, l.n, half); return path; }
         const n = l.n, ch = Math.cosh(half), sh = Math.sinh(half);
         // the two curves at the distance `half` from the line with normal n: p(t) cosh(half) +- n sinh(half)
-        const p0 = unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]), v = mcross(n, p0), zmax = 2 / Math.max(1e-3, 3 / Rpx), tmax = Math.acosh(Math.max(1.0001, zmax / p0[2]));
+        const p0 = footOf(n), v = mcross(n, p0), zmax = 2 / Math.max(1e-3, 3 / Rpx), tmax = Math.acosh(Math.max(1.0001, zmax / p0[2]));
         if (!(tmax > 0)) return null;
         const N = Math.max(8, Math.min(60, Math.round(tmax * 14)));
         let firstPt = true;
@@ -1070,7 +1070,7 @@ export function createDiscPaint2D() {
       }
       let nn = n;
       if (nn[2] < 0) nn = [-nn[0], -nn[1], -nn[2]];
-      const p0 = unitPt([nn[2] * nn[0], nn[2] * nn[1], 1 + nn[2] * nn[2]]), v = mcross(nn, p0), zmax = 2 / Math.max(1e-3, 3 / Rpx), tmax = Math.acosh(Math.max(1.0001, zmax / p0[2]));
+      const p0 = footOf(nn), v = mcross(nn, p0), zmax = 2 / Math.max(1e-3, 3 / Rpx), tmax = Math.acosh(Math.max(1.0001, zmax / p0[2]));
       if (!(tmax > 0)) return pts;
       const N = Math.max(8, Math.min(60, Math.round(tmax * 14)));
       for (let s = -1; s <= 1; s += 2) for (let i = 0; i <= N; i++) {

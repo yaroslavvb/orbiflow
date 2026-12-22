@@ -8,7 +8,7 @@
 import { lapOf } from './play.js';
 import { lockModelToLine } from './play-line.js';
 import { motionOf } from './play-ride.js';
-import { det, mul, inv, tidy } from './hyp.js';
+import { flipOf, mul, inv, tidy } from './hyp.js';
 import { tilesWithin } from './tree.js';
 import { pan, restand } from './model.js';
 import { modelOfEuclid } from './euclidean.js';
@@ -23,11 +23,11 @@ export function lapAlts(model) {
   const primary = { view: model.st.view.slice(), root: model.st.root };
   if (model.st.elementary) return [primary];
   const map = new Map();
-  const k0 = `${model.st.root}:${det(model.st.view) < 0 ? -1 : 1}`;
+  const k0 = `${model.st.root}:${flipOf(model.st.view)}`;
   map.set(k0, { z: model.st.view[8], view: primary.view, root: primary.root });
   for (const t of tilesWithin(model.geo, 4.5)) {
     if (t.par !== 0) continue;
-    const k = `${t.y}:${det(t.M) < 0 ? -1 : 1}`;
+    const k = `${t.y}:${flipOf(t.M)}`;
     const prev = map.get(k);
     if (!prev || t.M[8] < prev.z) map.set(k, { z: t.M[8], view: t.M.slice(), root: t.y });
   }

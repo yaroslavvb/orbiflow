@@ -2,7 +2,7 @@
 // its centre geodesic. Put the catalogue eye on Play's closed line, so
 // neither direction leads into a cusp or an open funnel.
 import { encode, shift, settle, restand, forgetCam } from './model.js';
-import { inv, matDiff, mul, tidy, tx } from './hyp.js';
+import { inv, matDiff, mul, slideOn, tidy } from './hyp.js';
 import { closedLines } from './tree.js';
 import { frameOn, leastLead, returnsAfterPeriod } from './play-line.js';
 import { leadUpright } from './play.js';
@@ -10,10 +10,6 @@ import { upOf } from './play-own-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { lapAlts } from './play-laps.js';
 import { playViewSig } from './play-view.js';
-
-function boost(line, d) {
-  return mul(line.F, mul(tx(d), line.Fi));
-}
 
 export function catalogAxis(m, angle, saved = false) {
   if (m?.kind !== 'H') return null;
@@ -54,10 +50,10 @@ export function catalogAxis(m, angle, saved = false) {
     advance(S, onRebase) {
       const d = Math.asinh(S[2] * up[0] + S[5] * up[1]);
       // A hand moving sideways or turning deliberately leaves the line.
-      if (matDiff(boost(line, d), S) > 1e-9) return false;
+      if (matDiff(slideOn(line.F, line.Fi, d), S) > 1e-9) return false;
       at += d;
       if (Math.abs(at) < len) return true;
-      const into = at % len, residual = boost(line, into);
+      const into = at % len, residual = slideOn(line.F, line.Fi, into);
       for (const alt of alts) {
         const before = m.st.view;
         if (restand(m, tidy(mul(residual, alt.view)), alt.root)) {

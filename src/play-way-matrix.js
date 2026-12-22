@@ -8,7 +8,7 @@
 import { rodrigues } from './gl-math.js';
 import { frameOfLine } from './play-line.js';
 import { parseWayDir } from './play-path.js';
-import { footOn, ORIGIN, horoFoot, slide, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
+import { FLIP_Y, footOn, ORIGIN, horoFoot, slide, slideOn, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { mul3, invIso, onH } from './tc-group.js';
@@ -71,7 +71,7 @@ function turnAt(m, { p, order }) {
 function glideAt(m, near) {
   if (m.kind === 'H') {
     const { F, Fi } = frameOfLine(near.n);
-    return mul(F, mul(tx(near.len), mul([1, 0, 0, 0, -1, 0, 0, 0, 1], Fi)));
+    return mul(F, mul(tx(near.len), mul(FLIP_Y, Fi)));
   }
   const [ux, uy] = near.t, step = near.step || 1, px = near.p ? near.p[0] : 0, py = near.p ? near.p[1] : 0;
   const T0 = [1, 0, -px, 0, 1, -py, 0, 0, 1], T1 = [1, 0, px, 0, 1, py, 0, 0, 1];
@@ -83,7 +83,7 @@ function glideAt(m, near) {
 function slideAlong(m, cut) {
   if (m.kind === 'H') {
     const len = cut.len > 0 ? (cut.isArc || m.st.mirrorDouble ? 2 * cut.len : cut.len) : 1;
-    return mul(cut.F, mul(tx(len), cut.Fi));
+    return slideOn(cut.F, cut.Fi, len);
   }
   const len = cut.len > 0 ? cut.len : 1;
   return [1, 0, cut.t[0] * len, 0, 1, cut.t[1] * len, 0, 0, 1];

@@ -7,7 +7,7 @@
 //   snapTo                         the line of the pattern that a frame lies along
 //   KEEP, tooFar                   how far a hand's pan or zoom may carry the line until the slide leaves it (play-carry.js)
 
-import { ORIGIN, inv, mul, tx, tidy, footOn, mcross, frameAt } from './hyp.js';
+import { ORIGIN, inv, mul, tx, tidy, footOn, mcross, frameAt, leftOf } from './hyp.js';
 
 /**
  * far:  the slide stays on a line that is no further than this from the middle of the picture (hyperbolic length).
@@ -81,7 +81,7 @@ export function reversed(F, Fi = inv(F)) {
  */
 export function snapTo(F, lines, K = KEEP) {
   if (!fin(F) || !lines) return null;
-  const n = [F[1], F[4], F[7]];
+  const n = leftOf(F);
   let best = null;
   for (const l of lines) {
     // (a line's normal points either way)

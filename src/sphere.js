@@ -7,7 +7,7 @@ import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { rot as rotZ } from './hyp.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
-import { clamp, combine3, dot3, cross3, norm3, rodrigues } from './gl-math.js';
+import { dot3, cross3, norm3, rodrigues, transpose3, clamp, combine3 } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
 
 export const TAU = 2 * Math.PI;
@@ -823,7 +823,7 @@ export function collarsSphere(st, overlap = OVERLAP, opts = {}) {
         });
       }
 
-      const Ti = [s0.T[0], s0.T[3], s0.T[6], s0.T[1], s0.T[4], s0.T[7], s0.T[2], s0.T[5], s0.T[8]];
+      const Ti = transpose3(s0.T);
       const nbrs = [], bandPlanes = [], seenB = new Set();
       for (const q of data.pointSites) {
         const p = apply(Ti, q.p);

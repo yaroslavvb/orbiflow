@@ -15,8 +15,8 @@
 // where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
 // and less of it.
 
-import { apply3, combine3, invIso, mul3, smooth } from './gl-math.js';
-import { mdot as mink } from './hyp.js';
+import { apply3, invIso, mul3, combine3, smooth } from './gl-math.js';
+import { mcross, mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
@@ -195,7 +195,7 @@ export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
       const c = Math.max(1, -mink(p0, w)), s = Math.sqrt(2 * c + 2), d = Math.sqrt(Math.max(1e-30, 2 * c - 2));
       m = [(p0[0] + w[0]) / s, (p0[1] + w[1]) / s, (p0[2] + w[2]) / s];
       n = [(w[0] - p0[0]) / d, (w[1] - p0[1]) / d, (w[2] - p0[2]) / d];
-      e = [m[1] * n[2] - m[2] * n[1], m[2] * n[0] - m[0] * n[2], -(m[0] * n[1] - m[1] * n[0])];
+      e = mcross(m, n);
       const l = Math.sqrt(Math.max(1e-30, mink(e, e)));
       e = [e[0] / l, e[1] / l, e[2] / l];
     } else {

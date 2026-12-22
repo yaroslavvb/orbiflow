@@ -15,7 +15,7 @@
 //
 // A model is { kind: 'H', st, geo } or { kind: 'E', st } (model.js builds them).
 
-import { I3, FLIP_X, mul, apply, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, pointOn, posOf, tx, ORIGIN } from './hyp.js';
+import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { flag } from './flags.js';
@@ -251,7 +251,7 @@ function collarStretches(st, H, pp) {
   const cuspOf = (E) => (E && E.kind === 'cusp' ? E.X : null);
   if (pp[1].twin) {
     const E = H.end[2];
-    const far = E.kind === 'cone' ? E.P : E.kind === 'cusp' ? cuspMiddle(E) : apply(E.K, [Math.sinh(E.len / 4), 0, Math.cosh(E.len / 4)]);
+    const far = E.kind === 'cone' ? E.P : E.kind === 'cusp' ? cuspMiddle(E) : pointOn(E.K, E.len / 4);
     if (dist(ORIGIN, far) > 1e-9) segs.push({ a: ORIGIN, b: far, ai: vert(ORIGIN), bi: vert(far), Xa: null, Xb: cuspOf(E), aExt: null, bExt: null });
   } else {
     const goesOn = (i) => st.mirrorDouble === 'half-funnel' && pp[i].c !== undefined && !!st.cuts[pp[i].c].open;
@@ -311,8 +311,7 @@ function endRecord(geo, st, y, i, collar) {
       edgeBeside1 = apply(K1, BESIDE);
       edgeFlip = det(K0) < 0 ? 1 : 0;
       if (isHalfFunnelOpen) {
-        const qh = 0.25 * (end.len || 2.4);
-        hfPr = apply(end.K, [Math.sinh(qh), 0, Math.cosh(qh)]);
+        hfPr = pointOn(end.K, 0.25 * (end.len || 2.4));
       }
     }
   }
@@ -359,7 +358,7 @@ function endRecord(geo, st, y, i, collar) {
 function loopRecord(geo, y, i, e) {
   const G = geo.glueOf && geo.glueOf[y + ':' + i], gd = G ? describeIso('H', G) : null;
   if (!(gd && gd.axis && (gd.type === 'slide' || gd.type === 'glide'))) return null;
-  const ax = gd.axis, q = unitPt([ax[2] * ax[0], ax[2] * ax[1], 1 + ax[2] * ax[2]]);
+  const ax = gd.axis, q = footOf(ax);
   return {
     f: undefined, k: undefined, c: undefined, cInt: (Number(e.c) | 0) + 10000, s: undefined,
     isCorner: false, isRow: false, isEdge: false, isHalfFunnelOpen: false,
@@ -428,8 +427,6 @@ function tileFunnel(em, Ma, par, flip, n) {
   if (p) fn.dashOrigin = apply3(Ma, p);
   return fn;
 }
-/** -1 on a tile that is a mirror image, 1 on any other. */
-const flipOf = (Ma) => (det(Ma) < 0 ? -1 : 1);
 
 const _extVerts = new Array(8);
 /** The list with x added to it: a new one, where there was none yet. */

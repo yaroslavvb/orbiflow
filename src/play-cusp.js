@@ -8,7 +8,7 @@
 
 import { candidates } from './play-line.js';
 import { flowAt, headingAt, inSenseOf, lineAt, reversed } from './play-keep.js';
-import { inv, mul, tx, frameAt, ORIGIN } from './hyp.js';
+import { inv, slideOn, frameAt, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { refreshView, shift, settle, rootAt, ROOT_NEAR, cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
 import { scene } from './pattern.js';
@@ -54,7 +54,7 @@ function probeLineCusp(m, F) {
   }
   const Fi = inv(F), fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
   const horizon = Math.max(0.08, Math.min(PLAY.CUSP_LOOK_HORIZON, 0.75 / Math.max(1, sp))), steps = PLAY.CUSP_LOOK_STEPS;
-  const ds = horizon / steps, S = mul(F, mul(tx(ds), Fi));
+  const ds = horizon / steps, S = slideOn(F, Fi, ds);
   const snap = snapGeoPose(m);
   const d0 = cuspDepth(m);
   let maxD = d0, dEnd = d0, blockedAt = Infinity;

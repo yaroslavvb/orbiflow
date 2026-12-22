@@ -6,7 +6,7 @@
 
 import { straightRim } from './chart.js';
 import { PLAY } from './play-numbers.js';
-import { dist, ORIGIN, partStep, straightStep, unitPt } from './hyp.js';
+import { dist, ORIGIN, partStep, posOf, straightStep, unitPt } from './hyp.js';
 import { cusped } from './tree.js';
 import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
@@ -45,7 +45,7 @@ export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, sta
   /** A step straight to the line, where the middle has come off it. The slide then takes its line again (play-resync.js). */
   function backToLine(q, by) {
     if (!q.F) return false;
-    const on = unitPt([q.F[2], q.F[5], q.F[8]]);
+    const on = unitPt(posOf(q.F));
     if (!(dist(ORIGIN, on) > 0.02)) return false;
     const pull = straightStep(ORIGIN, on, ORIGIN);
     if (!pull || !(pull.d > 0)) return false;
