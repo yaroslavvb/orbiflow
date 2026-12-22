@@ -226,6 +226,18 @@ export function createFluidSphereZoomGL(
     return false;
   }
 
+  /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the ball fills. */
+  function askGate(domain, sameDomain, zoom, parentPpt, dt, forceFadeOut) {
+    return evaluateSyncGate(st, {
+      sameOrFamily: sameDomain,
+      wantEnter: !forceFadeOut && (zoom >= ENTER_ZOOM || parentPpt > ENTER_PPT),
+      wantStay: !forceFadeOut && (zoom >= EXIT_ZOOM || parentPpt > EXIT_PPT || st.stateAge < MIN_DWELL_S),
+      strongOverride: !forceFadeOut && (zoom >= 2.1 || parentPpt > 2.2),
+      sameDomainKey: st.domainKey === domain.key,
+      dt, tau: SPHERE_ZOOM_TAU_S, minDwellS: MIN_DWELL_S, targetThreshold: 0.5, fadeCutoff: 0.005, fadeCompareInclusive: true, clearValidOnFadeOut: true,
+    });
+  }
+
   /** The shutter's fade one frame on, and with it the window's part of this frame's picture: 0 where nothing of it is to be seen. */
   function shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) {
     const share = shutterShare(motionAlpha, nTaps, travelPx, activePlay, open);
@@ -287,14 +299,7 @@ export function createFluidSphereZoomGL(
       const safeDt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       st.stateAge = Math.min(10, st.stateAge + safeDt);
       const sameDomain = st.valid && st.domainKey === domain.key;
-      const gate = evaluateSyncGate(st, {
-        sameOrFamily: sameDomain,
-        wantEnter: !forceFadeOut && (zoom >= ENTER_ZOOM || parentPpt > ENTER_PPT),
-        wantStay: !forceFadeOut && (zoom >= EXIT_ZOOM || parentPpt > EXIT_PPT || st.stateAge < MIN_DWELL_S),
-        strongOverride: !forceFadeOut && (zoom >= 2.1 || parentPpt > 2.2),
-        sameDomainKey: st.domainKey === domain.key,
-        dt: safeDt, tau: SPHERE_ZOOM_TAU_S, minDwellS: MIN_DWELL_S, targetThreshold: 0.5, fadeCutoff: 0.005, fadeCompareInclusive: true, clearValidOnFadeOut: true,
-      });
+      const gate = askGate(domain, sameDomain, zoom, parentPpt, safeDt, forceFadeOut);
       if (gate !== 'active') {
         if (gate === 'inactive') { lastEffBlend = 0; sphereShutFade = 1; suppressedByMotion = false; needsResync = false; }
         return gate === 'fading';

@@ -175,6 +175,18 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     targetDbl.swap();
   }
 
+  /** Whether the window opens, stays, fades or is shut: by its gain, and once it is open by the zoom besides. */
+  function askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut) {
+    return evaluateSyncGate(st, {
+      sameOrFamily: sameDomain,
+      wantEnter: !forceFadeOut && gain >= 1.12,
+      wantStay: !forceFadeOut && (gain >= 0.88 || (zoom > 1.05 && gain >= 0.82) || (st.stateAge < MIN_DWELL_S && gain >= 0.72)),
+      strongOverride: !forceFadeOut && gain >= 1.45,
+      sameDomainKey: st.domainKey === domain.key,
+      dt, tau: BLEND_TAU, minDwellS: MIN_DWELL_S, targetThreshold: 0.001, fadeCutoff: 0.005, fadeCompareInclusive: false, clearValidOnFadeOut: false,
+    });
+  }
+
   function packSplat(slot, pkt) {
     const uv = pkt.uv || [0.5, 0.5];
     const v = pkt.v || [0, 0];
@@ -289,14 +301,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       const snapped = snapZoomWindow(camX, camY, wantSpan, SIM_RES, sameDomain ? span : 0);
       // (how much finer than the piece's ink the window's is)
       const gain = parentDyeDx / Math.max(1e-7, snapped.span / DYE_RES);
-      const gate = evaluateSyncGate(st, {
-        sameOrFamily: sameDomain,
-        wantEnter: !forceFadeOut && gain >= 1.12,
-        wantStay: !forceFadeOut && (gain >= 0.88 || (zoom > 1.05 && gain >= 0.82) || (st.stateAge < MIN_DWELL_S && gain >= 0.72)),
-        strongOverride: !forceFadeOut && gain >= 1.45,
-        sameDomainKey: st.domainKey === domain.key,
-        dt, tau: BLEND_TAU, minDwellS: MIN_DWELL_S, targetThreshold: 0.001, fadeCutoff: 0.005, fadeCompareInclusive: false, clearValidOnFadeOut: false,
-      });
+      const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
 
       const prevSpan = span, octaveChanged = sameDomain && Math.abs(snapped.span - prevSpan) > 1e-7;
