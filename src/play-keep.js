@@ -47,6 +47,12 @@ export function flowAt(F, Fi = inv(F)) {
   return [F[0] * w + F[2] * x, F[3] * w + F[5] * x];
 }
 
+/** That way alone, of length 1; null where the middle stays. */
+export function headingAt(F, Fi = inv(F)) {
+  const fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
+  return sp > 1e-9 ? [fl[0] / sp, fl[1] / sp] : null;
+}
+
 /** The cosine of the angle between the ways that two slides send the middle of the picture. Each: { F, Fi }. */
 export function cosApart(a, b) {
   const f0 = flowAt(a.F, a.Fi || inv(a.F)), f1 = flowAt(b.F, b.Fi || inv(b.F));

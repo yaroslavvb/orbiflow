@@ -1,14 +1,13 @@
 // play-cusp.js — Play near a cusp. A slide may not go deep into one: what lies ahead of it along a line is tried on the
 // surface itself and taken back, and where the line runs in too deep another is chosen.
 //
-//   probeLineCusp(m, F)                  how deep the picture would go along the line of F, a little way ahead
-//   needsCuspRedirect(probe, d, dNow)    whether that is too deep (d: how far the line is from the middle)
-//   runsTooDeep(m, line, depth)          both, of a line
-//   pickCuspSafeLine(m, F)               a closed line near the middle that keeps clear, as nearly along F as there is
-//   pickDirectedLine(m, dir)             the same for the way a hand has swiped
+//   nearCusp(depth), runsTooDeep(m, line, depth)    whether to look ahead, and whether a slide along the line would go too deep
+//   pickCuspSafeLine(m, F)       a closed line near the middle that keeps clear, as nearly along F as there is
+//   pickDirectedLine(m, dir)     the same for the way a hand has swiped
+//   snapGeoPose, stepAndSettleProbe, restoreGeoPose    a step tried on the surface itself, and taken back
 
 import { candidates } from './play-line.js';
-import { flowAt, inSenseOf, lineAt, reversed } from './play-keep.js';
+import { flowAt, headingAt, inSenseOf, lineAt, reversed } from './play-keep.js';
 import { apply, inv, mul, tx, frameAt, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { refreshView, shift, settle, cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
@@ -48,13 +47,17 @@ export function stepAndSettleProbe(m, S) {
   }
 }
 
-export function probeLineCusp(m, F, horizon = PLAY.CUSP_LOOK_HORIZON, steps = PLAY.CUSP_LOOK_STEPS) {
+/**
+ * What lies a little way ahead along the line of F: how deep in a cusp the picture is (d0), how deep it would come
+ * (maxD) and be at the end (dEnd), and how far on the page would stop it (blockedAt; Infinity: nowhere).
+ */
+function probeLineCusp(m, F) {
   if (!m || m.kind !== 'H' || !m.geo || !F || !cusped(m.st) || !m.st.view.every(Number.isFinite)) {
     return { d0: -Infinity, maxD: -Infinity, dEnd: -Infinity, blockedAt: Infinity };
   }
   const Fi = inv(F), fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
-  const effHorizon = Math.max(0.08, Math.min(horizon, 0.75 / Math.max(1, sp)));
-  const ds = effHorizon / steps, S = mul(F, mul(tx(ds), Fi));
+  const horizon = Math.max(0.08, Math.min(PLAY.CUSP_LOOK_HORIZON, 0.75 / Math.max(1, sp))), steps = PLAY.CUSP_LOOK_STEPS;
+  const ds = horizon / steps, S = mul(F, mul(tx(ds), Fi));
   const snap = snapGeoPose(m);
   const d0 = cuspDepth(m);
   let maxD = d0, dEnd = d0, blockedAt = Infinity;
@@ -73,20 +76,17 @@ export function probeLineCusp(m, F, horizon = PLAY.CUSP_LOOK_HORIZON, steps = PL
   return { d0, maxD, dEnd, blockedAt };
 }
 
-export function needsCuspRedirect(probe, lineDist, dNow = probe.d0) {
-  if (!probe || !(dNow > -Infinity)) return false;
-  if (probe.blockedAt < Infinity) return true;
-  if (probe.maxD >= PLAY.CUSP_HARD_LIMIT) return true;
-  if (probe.maxD > PLAY.CUSP_AVOID_DEPTH && probe.dEnd >= probe.d0 - 0.025) return true;
-  if (nearCusp(dNow) && lineDist > PLAY.CUSP_FAR_LINE) return true;
-  return false;
-}
-
 /** Is the picture so deep in a cusp that what lies ahead of a slide is looked at? */
 export const nearCusp = (depth) => depth > PLAY.CUSP_AVOID_DEPTH - 0.45;
 
 /** Would a slide along `line` ({ F, Fi }) go too deep? depth: how deep the picture is. */
-export const runsTooDeep = (m, line, depth) => needsCuspRedirect(probeLineCusp(m, line.F), lineAt(line.F, line.Fi || inv(line.F)).d, depth);
+export function runsTooDeep(m, line, depth) {
+  const p = probeLineCusp(m, line.F);
+  if (!(depth > -Infinity)) return false;
+  if (p.blockedAt < Infinity || p.maxD >= PLAY.CUSP_HARD_LIMIT) return true;
+  if (p.maxD > PLAY.CUSP_AVOID_DEPTH && p.dEnd >= p.d0 - 0.025) return true;
+  return nearCusp(depth) && lineAt(line.F, line.Fi || inv(line.F)).d > PLAY.CUSP_FAR_LINE;
+}
 
 /** Does what was probed keep clear of the cusps, or come out of one again? */
 const keepsClear = (p) => p.blockedAt === Infinity && p.maxD <= PLAY.CUSP_HARD_LIMIT && (p.maxD <= PLAY.CUSP_AVOID_DEPTH || p.dEnd < p.d0 - 0.02);
@@ -139,8 +139,7 @@ export function createPlayCusp({ weaveNow, widerWeave }) {
     if (!m || m.kind !== 'H') return null;
     const W0 = weaveNow(m);
     if (!W0) return null;
-    const curFlow = Fcur ? flowAt(Fcur, inv(Fcur)) : null, curSp = curFlow ? Math.hypot(curFlow[0], curFlow[1]) : 0;
-    const dir = curSp > 1e-9 ? [curFlow[0] / curSp, curFlow[1] / curSp] : null;
+    const dir = Fcur ? headingAt(Fcur) : null;
     const near = linesNear(m, (line) => besideSlide(line, Fcur, dir)), dNow = cuspDepth(m);
     let lines = near(W0, 3.2);
     if (nearCusp(dNow) || !lines.some((c) => c.d <= 1.25)) lines = lines.concat(near(widerWeave(3.5), 2.2));

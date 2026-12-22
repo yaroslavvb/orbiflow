@@ -1,4 +1,11 @@
-// play-line.js — Selects the least-cost upright closed geodesic in the upper half-plane (avoiding deep cusps and excess length).
+// play-line.js — the closed lines Play slides along: held to the pattern's own numbers, how long one is until the
+// picture is itself again, and which of them needs the least to come upright.
+//
+//   findLocalPatternLine, lockModelToLine    the mirror or the cut the slide is on, read off the tiles near by, and the
+//                                            picture put back on it, so that no rounding adds up along a slide
+//   findGeodesicPeriod, returnsAfterPeriod   its length, found by walking along it; whether the picture comes back
+//   uprightLine, leastLead, candidates       the half-plane's line: the least to turn and to shift until it stands
+//                                            upright, none that climbs a cusp too deep, none too long
 
 import {
   refresh,
@@ -74,7 +81,7 @@ export function findLocalPatternLine(m, F, Fi = inv(F), kind = 'mirror', tol = 1
  * Compute the tiny corrective hyperbolic motion C that maps a drifted line nPic back onto F's line
  * (minimizing transverse shift + tilt while preserving along-line position), or null if already exact.
  */
-export function alignLineToFrame(F, Fi, nPic, tol = 1e-3) {
+function alignLineToFrame(F, Fi, nPic, tol = 1e-3) {
   if (!F || !Fi || !nPic) return null;
   const u0 = apply(Fi, nPic);
   const u = u0[1] < 0 ? [-u0[0], -u0[1], -u0[2]] : u0;
@@ -88,6 +95,13 @@ export function alignLineToFrame(F, Fi, nPic, tol = 1e-3) {
   return C.every(Number.isFinite) ? C : null;
 }
 
+/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tree.js, TileSet). */
+export function standAt(m, view) {
+  m.st.view = view;
+  refreshView(m);
+  if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
+}
+
 /**
  * Lock m.st.view to the exact pattern line matching F after a reroot/settle, suppressing exponential
  * Lyapunov drift along unstable horocycle modes while keeping TileSet incremental caching intact.
@@ -98,12 +112,7 @@ export function lockModelToLine(m, F, Fi = inv(F), kind = 'mirror', onRebase = n
   const C = alignLineToFrame(F, Fi, hit.n, tol);
   if (!C) return true;
   const before = m.st.view;
-  m.st.view = tidyHigh(mul(C, m.st.view));
-  refreshView(m);
-  if (m.geo) {
-    m.geo._expectedView = m.st.view.slice();
-    m.geo._expectedRoot = m.st.root;
-  }
+  standAt(m, tidyHigh(mul(C, before)));
   if (onRebase) onRebase(before, m.st.view);
   return true;
 }
@@ -225,10 +234,12 @@ export function leastLead(cands, up) {
   return best;
 }
 
+/** How long a slide along a line of the class c is until the pattern stands as it stood. A glide's line, along which it is slid and turned over: twice. */
+export const repeatOf = (c) => (c.glide ? 2 * c.len : c.len);
+
 /**
- * The lines of a weave that pass within R of the middle, as leastLead takes them: [{ F, len, reach }]. (Along a
- * line the pattern is slid along and turned over by, a glide's, the picture is itself again after twice the
- * length.) reach: how deep the line climbs a cusp (weave.js, cuspReach).
+ * The lines of a weave that pass within R of the middle, as leastLead takes them: [{ F, len, reach }]. len: until the
+ * picture is itself again (repeatOf). reach: how deep the line climbs a cusp (weave.js, cuspReach).
  * deep, lenMax: lines that climb a cusp deeper, or are longer, are left out (Infinity: none is).
  */
 export function candidates(model, W, tiles, R, deep = UPRIGHT.DEEP, lenMax = UPRIGHT.LEN_MAX) {
@@ -237,7 +248,7 @@ export function candidates(model, W, tiles, R, deep = UPRIGHT.DEEP, lenMax = UPR
   for (const l of linesOf(model, W, tiles, R)) {
     const c = W.classes[l.k];
     if (!c || !l.n) continue;
-    const len = c.glide ? 2 * c.len : c.len;
+    const len = repeatOf(c);
     if (reach[l.k] > deep || len > lenMax) continue;
     out.push({ F: frameOn(l.n), len, reach: reach[l.k] });
   }

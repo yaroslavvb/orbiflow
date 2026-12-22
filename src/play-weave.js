@@ -3,16 +3,24 @@
 //
 //   weaveNow(m)            the weave the picture shows, or one made for Play; null where the surface has no closed line
 //   widerWeave(cut, kept)  every closed line up to a length, simple or not
+//   linesAbout(m, W)       those of a weave that pass near the middle of a hyperbolic picture, as the disc's Play looks for them
 //   lineAlong(F, len)      the one that a frame lies along
 //   pathDirs(), hypLineDirs(m)   those near the middle by their direction, both ways along each: the flat ones, the hyperbolic ones
 
 import { isHalfPlane } from './plan-pattern.js';
-import { frameOfLine, UPRIGHT, frameOn } from './play-line.js';
-import { snapTo, flowAt, reversed, lineAt } from './play-keep.js';
-import { inv } from './hyp.js';
+import { frameOfLine, repeatOf, UPRIGHT } from './play-line.js';
+import { snapTo, headingAt, reversed, lineAt } from './play-keep.js';
 import { encode } from './model.js';
 import { scene } from './pattern.js';
 import { weave, linesOf, cuspReach } from './weave.js';
+
+export const linesAbout = (m, W) => linesOf(m, W, scene(m, 3.6, { cache: false }).tiles || [], 3.2);
+
+/** One line, gone along both ways: { t, F, Fi, len, d }, t the heading, d how far it is from the middle. */
+function bothWays(t, F, Fi, len, d) {
+  const rev = reversed(F, Fi);
+  return [{ t, F, Fi, len, d }, { t: [-t[0] + 0, -t[1] + 0], F: rev.F, Fi: rev.Fi, len, d }];
+}
 
 export function createPlayWeave({ deps }) {
   let cachedWeave = null;
@@ -54,11 +62,8 @@ export function createPlayWeave({ deps }) {
    * snapTo): of the lines `len` long in sight of the middle, as the disc's Play looks for them. Null if none is there.
    */
   function lineAlong(F, len) {
-    const m = deps.page.view.m;
-    const W = weaveNow(m);
-    if (!W) return null;
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    return snapTo(F, linesOf(m, W, tiles, 3.2).filter((l) => { const c = W.classes[l.k]; return Math.abs((c.glide ? 2 * c.len : c.len) - len) < 1e-6; }));
+    const m = deps.page.view.m, W = weaveNow(m);
+    return W && snapTo(F, linesAbout(m, W).filter((l) => Math.abs(repeatOf(W.classes[l.k]) - len) < 1e-6));
   }
 
   /** A wallpaper's closed lines by direction, both ways along each: [{ t: [x, y] of length 1, len }], as the picture stands. */
@@ -73,7 +78,7 @@ export function createPlayWeave({ deps }) {
       seen.add(l.k);
       const c = W.classes[l.k], h = Math.hypot(l.t[0], l.t[1]);
       if (!c || !(h > 0)) continue;
-      const len = c.glide ? 2 * c.len : c.len;
+      const len = repeatOf(c);
       out.push({ t: [l.t[0] / h, l.t[1] / h], len }, { t: [-l.t[0] / h + 0, -l.t[1] / h + 0], len });
     }
     return out;
@@ -86,34 +91,23 @@ export function createPlayWeave({ deps }) {
       const sc0 = scene(m, 3.2, { cache: false });
       const fn = sc0?.funnels?.[0] || sc0?.lines?.[0];
       if (!fn?.n) return [];
-      const fr = frameOfLine(fn.n), fl = flowAt(fr.F, fr.Fi), sp = Math.hypot(fl[0], fl[1]);
-      if (!(sp > 1e-9)) return [];
-      const rev = reversed(fr.F, fr.Fi);
-      return [
-        { t: [fl[0] / sp, fl[1] / sp], F: fr.F, Fi: fr.Fi, len: 0, d: Math.asinh(Math.abs(fn.n[2])) },
-        { t: [-fl[0] / sp + 0, -fl[1] / sp + 0], F: rev.F, Fi: rev.Fi, len: 0, d: Math.asinh(Math.abs(fn.n[2])) },
-      ];
+      const { F, Fi } = frameOfLine(fn.n), t = headingAt(F, Fi);
+      return t ? bothWays(t, F, Fi, 0, Math.asinh(Math.abs(fn.n[2]))) : [];
     }
     const W = weaveNow(m);
     if (!W) return [];
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    const reach = cuspReach(m, W);
-    const out = [], seenDeg = new Set();
-    for (const l of linesOf(m, W, tiles, 3.2)) {
+    const reach = cuspReach(m, W), out = [], seen = new Set();
+    for (const l of linesAbout(m, W)) {
       const c = W.classes[l.k];
       if (!c || !l.n || reach[l.k] > UPRIGHT.DEEP || c.len > UPRIGHT.LEN_MAX) continue;
-      const len = c.glide ? 2 * c.len : c.len;
-      const F = frameOn(l.n), Fi = inv(F), d = lineAt(F, Fi).d;
+      const { F, Fi } = frameOfLine(l.n), d = lineAt(F, Fi).d;
       if (d > 0.85) continue;
-      const fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
-      if (!(sp > 1e-9)) continue;
-      const ux = fl[0] / sp, uy = fl[1] / sp;
-      const deg = ((Math.round((Math.atan2(uy, ux) * 180) / Math.PI) % 360) + 360) % 360;
-      const key = `${l.k}:${deg}`;
-      if (seenDeg.has(key)) continue;
-      seenDeg.add(key);
-      const rev = reversed(F, Fi);
-      out.push({ t: [ux, uy], F, Fi, len, d }, { t: [-ux + 0, -uy + 0], F: rev.F, Fi: rev.Fi, len, d });
+      const t = headingAt(F, Fi);
+      if (!t) continue;
+      const deg = ((Math.round((Math.atan2(t[1], t[0]) * 180) / Math.PI) % 360) + 360) % 360, key = `${l.k}:${deg}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(...bothWays(t, F, Fi, repeatOf(c), d));
     }
     return out;
   }

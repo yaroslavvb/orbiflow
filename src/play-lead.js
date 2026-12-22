@@ -9,6 +9,7 @@ import { cusped } from './tree.js';
 import { cuspDepth } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { expmSO21 } from './play-blend.js';
+import { upOf } from './play-own-line.js';
 
 // The last accepted step belongs to Play alone, however far a hand moved the picture
 // on the same frame. Continue its instantaneous motion while choosing a new approach.
@@ -30,7 +31,7 @@ export function createPlayLead({ deps, state, view, ownStep, lapFrom }) {
       lapFrom(q);
       return;
     }
-    const up = [Math.sin(uhpAngle), Math.cos(uhpAngle), 0];
+    const up = upOf(uhpAngle);
     const m = deps.page.view.m;
     let lead = isHalfPlane(chartKind) && len > 0 ? leadUpright(lineF, up) : null;
     q.coast = null;

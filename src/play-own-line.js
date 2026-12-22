@@ -7,7 +7,7 @@
 
 import { isHalfPlane } from './plan-pattern.js';
 import { PEIRCE_PERIOD } from './sphere-chart.js';
-import { frameOfLine, uprightLine, UPRIGHT } from './play-line.js';
+import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { rot, inv, mul, frameAt, ORIGIN, tx, apply } from './hyp.js';
 import { tilesWithin, cusped, funnelled, tileHere, standsMid, lineUnder } from './tree.js';
@@ -19,6 +19,10 @@ import { marked } from './marks.js';
 import { rosetteOfKey } from './euclidean.js';
 import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
 import { playCacheKey, playViewSig } from './play-view.js';
+import { linesAbout } from './play-weave.js';
+
+/** The way that is up on the screen, at the middle of the half-plane whose upright stands at `angle`. */
+export const upOf = (angle) => [Math.sin(angle), Math.cos(angle), 0];
 
 /**
  * Find the shortest exact vertical periodic length L along the UHP upright ray through ORIGIN
@@ -26,48 +30,43 @@ import { playCacheKey, playViewSig } from './play-view.js';
  */
 export function verticalPeriodAtOrigin(model, angle) {
   if (!model || model.kind !== 'H' || !model.geo || model.st.elementary) return 0;
+  const len = uprightRepeat(model, angle);
+  if (!(len < 5.5)) return 0;
+  return (cusped(model.st) || funnelled(model.st)) && !staysShallow(model, frameAt(ORIGIN, upOf(angle)), len) ? 0 : len;
+}
+
+/** The least slide along that ray that lays the pattern on itself, as the tiles near the middle tell it; Infinity: none. */
+function uprightRepeat(model, angle) {
   const R = rot(-angle), Ri = rot(angle), M0i = inv(model.st.view);
   let best = Infinity;
+  const take = (L) => { if (L > 0.05 && L < best) best = L; };
   const flips = [];
   for (const t of tilesWithin(model.geo, 6.0)) {
     if (t.y !== model.st.root || t.par !== 0) continue;
     const U = mul(R, mul(mul(t.M, M0i), Ri));
     if (Math.abs(U[2]) > 1e-4 || Math.abs(U[3]) > 1e-4) continue;
-    if (U[0] > 0.999 && U[4] > 1.001) {
-      const L = Math.abs(Math.asinh(U[5]));
-      if (L > 0.05 && L < best) best = L;
-    } else if (U[0] < -0.999 && U[4] > 1.001) {
-      const L = 2 * Math.abs(Math.asinh(U[5]));
-      if (L > 0.05 && L < best) best = L;
-    } else if (U[0] < -0.999 && U[4] < -0.999) {
-      flips.push(Math.asinh(U[5]));
-    }
+    if (U[0] > 0.999 && U[4] > 1.001) take(Math.abs(Math.asinh(U[5])));
+    else if (U[0] < -0.999 && U[4] > 1.001) take(2 * Math.abs(Math.asinh(U[5])));                  // (a glide along it, twice)
+    else if (U[0] < -0.999 && U[4] < -0.999) flips.push(Math.asinh(U[5]));                         // (a half turn about a point of it: two of them make a slide)
   }
   for (let i = 0; i < flips.length; i++) {
-    for (let j = i + 1; j < flips.length; j++) {
-      const L = Math.abs(flips[i] - flips[j]);
-      if (L > 0.05 && L < best) best = L;
-    }
-  }
-  if (!(best < 5.5)) return 0;
-  if (cusped(model.st) || funnelled(model.st)) {
-    const F = frameAt(ORIGIN, [Math.sin(angle), Math.cos(angle), 0]), Fi = inv(F);
-    const snap = snapGeoPose(model);
-    let safe = true;
-    try {
-      const steps = 8, ds = best / steps, S = mul(F, mul(tx(ds), Fi));
-      for (let k = 0; k < steps; k++) {
-        stepAndSettleProbe(model, S);
-        if (!model.st.view.every(Number.isFinite) || cuspDepth(model) > CUSP_DEPTH_MAX_UHP - 0.1 || funnelDepth(model) > FUNNEL_DEPTH_MAX - 0.1) {
-          safe = false; break;
-        }
-      }
-    } finally {
-      restoreGeoPose(model, snap);
-    }
-    if (!safe) return 0;
+    for (let j = i + 1; j < flips.length; j++) take(Math.abs(flips[i] - flips[j]));
   }
   return best;
+}
+
+/** Does a slide `len` long along F keep out of the pointed ends and the funnels? It is made on the surface itself, and taken back. */
+function staysShallow(model, F, len) {
+  const steps = 8, S = mul(F, mul(tx(len / steps), inv(F))), snap = snapGeoPose(model);
+  try {
+    for (let k = 0; k < steps; k++) {
+      stepAndSettleProbe(model, S);
+      if (!model.st.view.every(Number.isFinite) || cuspDepth(model) > CUSP_DEPTH_MAX_UHP - 0.1 || funnelDepth(model) > FUNNEL_DEPTH_MAX - 0.1) return false;
+    }
+    return true;
+  } finally {
+    restoreGeoPose(model, snap);
+  }
 }
 
 /** Cusp-safe UHP fallback line when ORIGIN sits deep inside a cusp with no nearby closed geodesic. */
@@ -96,6 +95,41 @@ export function rosetteLap(m) {
   return (2 * Math.PI) / (ro ? ro.n : 1);
 }
 
+/** Peirce's map slides on as a sheet, to the left. */
+const peirceLine = () => ({ t: [-1, 0], len: PEIRCE_PERIOD, pan: true });
+
+/** In the half-plane: straight up through the middle, where the pattern repeats that way. */
+function lineUp(m, angle) {
+  // High in the pointed end even the closest closed line can be several units
+  // sideways. Come back down the cusp first, then look for the upright circuit.
+  const descent = cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX ? uhpHighCuspLine(m) : null;
+  if (descent) return descent;
+  const len = verticalPeriodAtOrigin(m, angle);
+  if (!(len > 0)) return null;
+  const F = frameAt(ORIGIN, upOf(angle));
+  return { F, Fi: inv(F), len };
+}
+
+/** The closed line that the middle stands on, of a surface that opens there (tree.js, standsMid). */
+function lineOfMiddle(m) {
+  const on = standsMid(m.st, m.st.home) ? lineUnder(m.geo) : null;
+  return on && { ...frameOfLine(on.n), len: on.len };
+}
+
+/** Disc & Klein: shortest cusp-safe closed geodesic nearest the middle (fallback within UPRIGHT.DEEP). */
+function shortestNear(m, W) {
+  const reach = cuspReach(m, W);
+  const before = (a, b) => !b || a.len < b.len - 1e-6 || (a.len < b.len + 1e-6 && a.off < b.off);
+  let best = null, bestAny = null;
+  for (const l of linesAbout(m, W)) {
+    const line = { len: repeatOf(W.classes[l.k]), off: Math.abs(l.n[2]), n: l.n };
+    if (before(line, bestAny)) bestAny = line;
+    if (!(reach[l.k] > UPRIGHT.DEEP) && before(line, best)) best = line;
+  }
+  best = best || bestAny;
+  return best && { ...frameOfLine(best.n), len: best.len };
+}
+
 function cloneCachedPlayLine(c) {
   if (!c) return null;
   if (c.pan) return { t: c.t.slice(), len: c.len, pan: true };
@@ -112,7 +146,7 @@ export function createOwnLine({ deps, weaves }) {
 
   function lookupCachedLine(m, chartKey, uhpAngle, vSig) {
     if (!m || m.kind === 'B') return null;
-    if (m.kind === 'S' && chartKey === 'peirce') return { t: [-1, 0], len: PEIRCE_PERIOD, pan: true };
+    if (m.kind === 'S' && chartKey === 'peirce') return peirceLine();
     const axis = m.kind === 'H' && isHalfPlane(chartKey) && deps.getCatalogLine?.();
     if (axis) return cloneCachedPlayLine(axis);
     const ck = playCacheKey(m, chartKey, uhpAngle);
@@ -145,75 +179,54 @@ export function createOwnLine({ deps, weaves }) {
 
   const chartKeyFor = (m) => (m.kind === 'S' ? deps.getSphereChart() : m.kind === 'E' ? 'plane' : deps.page.view.chartKind);
 
+  /** The sphere turns about its point of the highest order, of equals the one that is furthest up or down; Peirce's map slides. */
+  function lineOfSphere(m, chart) {
+    if (chart === 'peirce') return peirceLine();
+    let top = null;
+    for (const c of scene(m, 2).cones) {
+      if (c.port && !c.corner) continue;
+      const n = deps.orderAt(c.f);
+      if (!marked(n)) continue;
+      if (!top || n > top.n || (n === top.n && Math.abs(c.p[1]) > Math.abs(top.p[1]) + 1e-9)) top = { n, p: c.p };
+    }
+    const a = top ? top.p : [0, 1, 0], sg = a[1] > 0 ? -1 : 1;
+    return { axis: [sg * a[0], sg * a[1], sg * a[2]], len: (2 * Math.PI) / (top ? top.n : 1) };
+  }
+
+  /** The plane slides along its shortest translation, to the left; a rosette turns about its point. */
+  function lineOfPlane(m) {
+    if (deps.isRosette(m)) return { spin: true, len: rosetteLap(m) };
+    const W = weaveNow(m);
+    if (!W) return null;
+    let k0 = 0;
+    W.classes.forEach((c, k) => { if (c.len < W.classes[k0].len - 1e-9) k0 = k; });
+    const l = linesOf(m, W, null, 4).find((q) => q.k === k0);
+    if (!l) return null;
+    const s = l.t[0] > 1e-9 || (Math.abs(l.t[0]) <= 1e-9 && l.t[1] < 0) ? -1 : 1;
+    const h = Math.hypot(l.t[0], l.t[1]) || 1;
+    return { t: [(s * l.t[0]) / h, (s * l.t[1]) / h], len: W.classes[k0].len };
+  }
+
   function goLine(opts = null) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return null;
-    const sphereChart = deps.getSphereChart(), chartKind = deps.page.view.chartKind, uhpAngle = deps.page.view.uhpAngle;
-    const chartKey = chartKeyFor(m), ck = playCacheKey(m, chartKey, uhpAngle);
+    const chart = chartKeyFor(m), uhpAngle = deps.page.view.uhpAngle, ck = playCacheKey(m, chart, uhpAngle);
     if (!(opts && opts.uncached)) {
-      const hit = lookupCachedLine(m, chartKey, uhpAngle, playViewSig(m));
+      const hit = lookupCachedLine(m, chart, uhpAngle, playViewSig(m));
       if (hit) return hit;
     }
-    const cacheRet = (v) => { storeWarmLine(ck, v); return v; };
-    if (m.kind === 'S') {
-      if (sphereChart === 'peirce') return cacheRet({ t: [-1, 0], len: PEIRCE_PERIOD, pan: true });
-      let top = null;
-      for (const c of scene(m, 2).cones) {
-        if (c.port && !c.corner) continue;
-        const n = deps.orderAt(c.f);
-        if (!marked(n)) continue;
-        if (!top || n > top.n || (n === top.n && Math.abs(c.p[1]) > Math.abs(top.p[1]) + 1e-9)) top = { n, p: c.p };
-      }
-      const a = top ? top.p : [0, 1, 0], sg = a[1] > 0 ? -1 : 1;
-      return cacheRet({ axis: [sg * a[0], sg * a[1], sg * a[2]], len: (2 * Math.PI) / (top ? top.n : 1) });
-    }
+    const keep = (line) => { storeWarmLine(ck, line); return line; };
+    if (m.kind === 'S') return keep(lineOfSphere(m, chart));
+    if (m.kind === 'E') return keep(lineOfPlane(m));
     // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
-    if (m.kind === 'H' && chartKind === 'band') return cacheRet(bandPlayLine(m));
-    if (m.kind === 'H' && isHalfPlane(chartKind)) {
-      // High in the pointed end even the closest closed line can be several units
-      // sideways. Come back down the cusp first, then look for the upright circuit.
-      if (cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX) {
-        const descent = uhpHighCuspLine(m);
-        if (descent) return cacheRet(descent);
-      }
-      const vLen = verticalPeriodAtOrigin(m, uhpAngle);
-      if (vLen > 0) {
-        const F = frameAt(ORIGIN, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0]);
-        return cacheRet({ F, Fi: inv(F), len: vLen });
-      }
-    }
-    if (deps.isRosette(m)) return cacheRet({ spin: true, len: rosetteLap(m) });
-    if (m.kind === 'H' && standsMid(m.st, m.st.home)) {
-      const on = lineUnder(m.geo);
-      if (on) return cacheRet({ ...frameOfLine(on.n), len: on.len });
-    }
+    if (chart === 'band') return keep(bandPlayLine(m));
+    const near = (isHalfPlane(chart) && lineUp(m, uhpAngle)) || lineOfMiddle(m);
+    if (near) return keep(near);
     const W = weaveNow(m);
     if (!W) return null;
-    if (m.kind === 'E') {
-      let k0 = 0;
-      W.classes.forEach((c, k) => { if (c.len < W.classes[k0].len - 1e-9) k0 = k; });
-      const l = linesOf(m, W, null, 4).find((q) => q.k === k0);
-      if (!l) return null;
-      const s = l.t[0] > 1e-9 || (Math.abs(l.t[0]) <= 1e-9 && l.t[1] < 0) ? -1 : 1;
-      const h = Math.hypot(l.t[0], l.t[1]) || 1;
-      return cacheRet({ t: [(s * l.t[0]) / h, (s * l.t[1]) / h], len: W.classes[k0].len });
-    }
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    if (isHalfPlane(chartKind)) {
-      const pick = uprightLine(m, W, tiles, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0], widerWeave);
-      if (pick) return cacheRet({ F: pick.F, Fi: inv(pick.F), len: pick.len });
-      return uhpHighCuspLine(m);
-    }
-    // Disc & Klein: shortest cusp-safe closed geodesic nearest the middle (fallback within UPRIGHT.DEEP).
-    const reach = cuspReach(m, W);
-    let best = null, bestAny = null;
-    for (const l of linesOf(m, W, tiles, 3.2)) {
-      const c = W.classes[l.k], len = c.glide ? 2 * c.len : c.len, off = Math.abs(l.n[2]);
-      if (!bestAny || len < bestAny.len - 1e-6 || (len < bestAny.len + 1e-6 && off < bestAny.off)) bestAny = { len, off, n: l.n };
-      if (!(reach[l.k] > UPRIGHT.DEEP) && (!best || len < best.len - 1e-6 || (len < best.len + 1e-6 && off < best.off))) best = { len, off, n: l.n };
-    }
-    best = best || bestAny;
-    return best ? cacheRet({ ...frameOfLine(best.n), len: best.len }) : null;
+    if (!isHalfPlane(chart)) return keep(shortestNear(m, W));
+    const pick = uprightLine(m, W, scene(m, 3.6, { cache: false }).tiles || [], upOf(uhpAngle), widerWeave);
+    return pick ? keep({ F: pick.F, Fi: inv(pick.F), len: pick.len }) : uhpHighCuspLine(m);
   }
 
   function hasWarmLine() {

@@ -14,9 +14,10 @@ import { inv, mcross, unitLn } from './hyp.js';
 import { featuresOf, encode, cutsOf } from './model.js';
 import { scene } from './pattern.js';
 import { marked } from './marks.js';
-import { cuspReach, linesOf } from './weave.js';
+import { cuspReach } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { seenIso } from './play-iso.js';
+import { linesAbout } from './play-weave.js';
 
 export function coneFeaturesOf(m) {
   if (!m || m.kind === 'B') return [];
@@ -163,9 +164,9 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
     }
     const W = m.kind === 'H' && !m.st.elementary ? weaves.weaveNow(m) : null;
     if (!W) return null;
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [], reach = cuspReach(m, W);
+    const reach = cuspReach(m, W);
     let best = null;
-    for (const l of linesOf(m, W, tiles, 3.2)) {
+    for (const l of linesAbout(m, W)) {
       const c = W.classes[l.k];
       if (!c || !c.glide || !l.n || reach[l.k] > UPRIGHT.DEEP) continue;
       const d = Math.abs(l.n[2]);

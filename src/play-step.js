@@ -7,10 +7,9 @@ import { PLAY_RISE_MS, slideTime } from './play.js';
 import { motionOf } from './play-ride.js';
 import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { lockModelToLine } from './play-line.js';
+import { lockModelToLine, standAt } from './play-line.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU } from './hyp.js';
 import { tidyHigh } from './tree.js';
-import { refreshView } from './model.js';
 import { ROSETTE_CELL } from './euclidean.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
@@ -97,9 +96,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     a.at = turns ? ((a.at + by) % TAU + TAU) % TAU : a.at + by;
     const V = tidyHigh(mul(motionOf(q, a.at), a.view));
     if (!V.every(Number.isFinite) || !(matDiff(V, m.st.view) < 1e-4)) return;
-    m.st.view = V;
-    refreshView(m);
-    if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
+    standAt(m, V);
   }
 
   // A line's steps depend on the heading and distance alone. Use the loop's spare
