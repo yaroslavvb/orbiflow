@@ -1531,7 +1531,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
         if (o.kind === 'H' && !over && !deepState) {
-          // (strokeRim's stroke, disc-paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
+          // (strokeRim's stroke, paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
           baseCtx.beginPath();
           if (isBand) { if (G.upright) { baseCtx.moveTo(G.xLeft, 0); baseCtx.lineTo(G.xLeft, H); baseCtx.moveTo(G.xRight, 0); baseCtx.lineTo(G.xRight, H); } else { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); baseCtx.moveTo(0, G.yTop); baseCtx.lineTo(W, G.yTop); } }
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);

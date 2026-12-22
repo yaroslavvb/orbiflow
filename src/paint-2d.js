@@ -1,6 +1,6 @@
 // paint-2d.js — what the 2D painters share (disc-paint-2d.js, euclid-draw.js, sphere-draw.js, disc-paint-sphere.js), and
 // the WebGL overlays with them: how a chart is opened, its rim and its shade, the outline of a comma, a collar's tiers, a
-// woven pile, marks that fade out.
+// woven pile, a chosen line, marks that fade out.
 
 import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
@@ -46,6 +46,14 @@ export function shadeLimb(ctx, cx, cy, Rpx, dark) {
   shade.addColorStop(0, 'rgba(0,0,0,0)');
   shade.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
   ctx.fillStyle = shade; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
+}
+
+/** Do the two ends of a stretch both lie more than 24 px beyond one side of the picture? */
+export const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
+/** Stroke a chosen line: its glow, then the line. */
+export function strokeChosen(ctx, path, width, ink, dark) {
+  ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
+  ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
 }
 
 // A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows

@@ -17,7 +17,7 @@ import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion } from './browser.js';
 import { clamp01, mod, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
+import { TAU, strokeRim, bothBeyond, strokeChosen, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNamePill } from './copy-labels.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
@@ -64,19 +64,12 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
   return { x: cx + (Rpx * n0) / n2, y: cy - (Rpx * n1) / n2, r: Rpx / Math.abs(n2) };
 }
 
-/** Do the two ends of a stretch both lie more than 24 px beyond one side of the picture? */
-export const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
 /** Stroke a line's dashes, and `solid`, the stretches where they would be too fine to tell apart, fainter by the dashes' share of the line. */
 function strokeDashed(ctx, dashes, solid, share, width, ink) {
   ctx.lineCap = 'butt';
   ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(dashes);
   if (solid) { ctx.globalAlpha = share; ctx.stroke(solid); ctx.globalAlpha = 1; }
   ctx.lineCap = 'round';
-}
-/** Stroke a chosen line: its glow, then the line. */
-export function strokeChosen(ctx, path, width, ink, dark) {
-  ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
-  ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
 }
 
 /**

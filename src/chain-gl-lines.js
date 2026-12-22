@@ -7,7 +7,7 @@ import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
-import { bothBeyond } from './disc-paint-2d.js';
+import { bothBeyond } from './paint-2d.js';
 import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
 function writeLineTip(buf, o, rOff, lOff, tip) {
