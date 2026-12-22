@@ -25579,7 +25579,7 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
   - lines 196,353 in 369 files → 193,045 in 696 files; `docs/index.html` 5,248,187 → 4,940,344 bytes (gzip 1,874,033 → 1,807,550)
 - **Checks**: clean main `9b665006` beside the new tree, on the mini, the night of Mon 21 to Tue 22 Dec.
   - **The whole page in Node** (`tools/page-twin.mjs --full`): 151 of 151 walks the same, 1,773,308 lines. Let pass and counted: an opening's lines, flags and listeners of different things in another order; a word of a record, two names of the console's object and empty styles that nothing read.
-  - **The two built pages in Chrome for Testing, under one hand** (a script of the session's own; its last half was played after the landing, on the page that is live): forty addresses at the
+  - **The two built pages in Chrome for Testing, under one hand** (a script of the session's own; each page built from its source without minifying; the last half was played after the landing): forty addresses at the
     laptop's, the Pixels' and the iPad's sizes, 456 acts at each (presses, holds, drags, wheels, keys, sliders, typed names, prints and charts), and after every act the document, the address, the
     page's state and each pane's picture: the same at all forty. One reading differed once and, played again, did not.
   - **Golden frames**, every cell in all five device classes: 5 × 392 cells, 5 × 26,126 frames, every frame the same pixels.
