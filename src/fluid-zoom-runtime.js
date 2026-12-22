@@ -81,13 +81,9 @@ export function parallelCompileOf(gl) {
  * besides (onAllocateExtraFbos: { fbos, textures }). makeNext makes the next of them, and says whether all stand.
  */
 function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, onAllocateExtraFbos = null }) {
+  // (one record, handed out at every pass: getFbos)
+  const pics = { vel: null, dye: null, pressure: null, curlFbo: null, divFbo: null, dyeTmpFbo: null };
   let made = 0;
-  let vel = null;
-  let dye = null;
-  let pressure = null;
-  let curlFbo = null;
-  let divFbo = null;
-  let dyeTmpFbo = null;
   let curDyeW = dyeRes;
   let curDyeH = dyeRes;
   let curSimW = simRes;
@@ -95,13 +91,13 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, onAl
   let extraResources = { fbos: [], textures: [] };
 
   function makeNext() {
-    if (made === 0) { vel = createRectDoubleFbo(gl, curSimW, curSimH, velFmt); made = 1; return false; }
-    if (made === 1) { dye = createRectDoubleFbo(gl, curDyeW, curDyeH, dyeFmt); made = 2; return false; }
-    if (made === 2) { pressure = createRectDoubleFbo(gl, curSimW, curSimH, scalarFmt); made = 3; return false; }
+    if (made === 0) { pics.vel = createRectDoubleFbo(gl, curSimW, curSimH, velFmt); made = 1; return false; }
+    if (made === 1) { pics.dye = createRectDoubleFbo(gl, curDyeW, curDyeH, dyeFmt); made = 2; return false; }
+    if (made === 2) { pics.pressure = createRectDoubleFbo(gl, curSimW, curSimH, scalarFmt); made = 3; return false; }
     if (made === 3) {
-      curlFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
-      divFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
-      dyeTmpFbo = createRectFbo(gl, curDyeW, curDyeH, dyeFmt);
+      pics.curlFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
+      pics.divFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
+      pics.dyeTmpFbo = createRectFbo(gl, curDyeW, curDyeH, dyeFmt);
       if (onAllocateExtraFbos) extraResources = onAllocateExtraFbos() || { fbos: [], textures: [] };
       made = 4;
       return true;
@@ -141,42 +137,42 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, onAl
     if (dyeChanged) {
       const reuse = spareDye?.w === dw && spareDye?.h === dh ? takeSpareDye() : null;
       if (!reuse) releaseSpareDye();
-      if (keepMs > 0 && dye && dyeTmpFbo) {
-        spareDye = { pair: dye, tmp: dyeTmpFbo, w: curDyeW, h: curDyeH, timer: setTimeout(releaseSpareDye, keepMs) };
+      if (keepMs > 0 && pics.dye && pics.dyeTmpFbo) {
+        spareDye = { pair: pics.dye, tmp: pics.dyeTmpFbo, w: curDyeW, h: curDyeH, timer: setTimeout(releaseSpareDye, keepMs) };
         // Context loss invalidates these handles and drops the whole child.
         // Cancel expiry without deleting old handles on a restored context.
         gl.canvas?.addEventListener?.('webglcontextlost', takeSpareDye);
       } else {
-        deleteDoubleFbo(gl, dye);
-        deleteFbo(gl, dyeTmpFbo);
+        deleteDoubleFbo(gl, pics.dye);
+        deleteFbo(gl, pics.dyeTmpFbo);
       }
       curDyeW = dw;
       curDyeH = dh;
       if (reuse) {
-        dye = reuse.pair;
-        dyeTmpFbo = reuse.tmp;
+        pics.dye = reuse.pair;
+        pics.dyeTmpFbo = reuse.tmp;
         // Match createFbo's zero initial state, including the scratch pass.
         gl.disable(gl.SCISSOR_TEST);
-        clearFbo(gl, dye.read.fbo, dw, dh);
-        clearFbo(gl, dye.write.fbo, dw, dh);
-        clearFbo(gl, dyeTmpFbo.fbo, dw, dh);
+        clearFbo(gl, pics.dye.read.fbo, dw, dh);
+        clearFbo(gl, pics.dye.write.fbo, dw, dh);
+        clearFbo(gl, pics.dyeTmpFbo.fbo, dw, dh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       } else {
-        if (dye) dye = createRectDoubleFbo(gl, dw, dh, dyeFmt);
-        if (dyeTmpFbo) dyeTmpFbo = createRectFbo(gl, dw, dh, dyeFmt);
+        if (pics.dye) pics.dye = createRectDoubleFbo(gl, dw, dh, dyeFmt);
+        if (pics.dyeTmpFbo) pics.dyeTmpFbo = createRectFbo(gl, dw, dh, dyeFmt);
       }
     }
     if (simChanged) {
-      if (vel) deleteDoubleFbo(gl, vel);
-      if (pressure) deleteDoubleFbo(gl, pressure);
-      if (curlFbo) deleteFbo(gl, curlFbo);
-      if (divFbo) deleteFbo(gl, divFbo);
+      if (pics.vel) deleteDoubleFbo(gl, pics.vel);
+      if (pics.pressure) deleteDoubleFbo(gl, pics.pressure);
+      if (pics.curlFbo) deleteFbo(gl, pics.curlFbo);
+      if (pics.divFbo) deleteFbo(gl, pics.divFbo);
       curSimW = sw;
       curSimH = sh;
-      if (vel) vel = createRectDoubleFbo(gl, sw, sh, velFmt);
-      if (pressure) pressure = createRectDoubleFbo(gl, sw, sh, scalarFmt);
-      if (curlFbo) curlFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
-      if (divFbo) divFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
+      if (pics.vel) pics.vel = createRectDoubleFbo(gl, sw, sh, velFmt);
+      if (pics.pressure) pics.pressure = createRectDoubleFbo(gl, sw, sh, scalarFmt);
+      if (pics.curlFbo) pics.curlFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
+      if (pics.divFbo) pics.divFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
     }
     return true;
   }
@@ -186,19 +182,19 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, onAl
     getDyeRes: () => Math.max(curDyeW, curDyeH),
     getDyeSize: () => [curDyeW, curDyeH],
     getSimSize: () => [curSimW, curSimH],
-    getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
+    getFbos: () => pics,
     dispose() {
       releaseSpareDye();
-      deleteDoubleFbo(gl, vel);
-      deleteDoubleFbo(gl, dye);
-      deleteDoubleFbo(gl, pressure);
-      deleteFbo(gl, curlFbo);
-      deleteFbo(gl, divFbo);
-      deleteFbo(gl, dyeTmpFbo);
+      deleteDoubleFbo(gl, pics.vel);
+      deleteDoubleFbo(gl, pics.dye);
+      deleteDoubleFbo(gl, pics.pressure);
+      deleteFbo(gl, pics.curlFbo);
+      deleteFbo(gl, pics.divFbo);
+      deleteFbo(gl, pics.dyeTmpFbo);
       for (const f of (extraResources.fbos || [])) deleteFbo(gl, f);
       for (const t of (extraResources.textures || [])) { if (t) gl.deleteTexture(t); }
       extraResources = { fbos: [], textures: [] };
-      vel = dye = pressure = curlFbo = divFbo = dyeTmpFbo = null;
+      pics.vel = pics.dye = pics.pressure = pics.curlFbo = pics.divFbo = pics.dyeTmpFbo = null;
     },
   };
 }
