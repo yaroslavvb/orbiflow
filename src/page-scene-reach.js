@@ -60,7 +60,8 @@ export function createPageSceneReach({
   function walkOf(want) {
     const { m, preRaw, disc, lodGov, governor } = want;
     let rBase = sceneRadius();
-    if (both() && page.layout.mainTab === 'surface') rBase = Math.min(rBase, 3.6);
+    // (a small pane beside the figure needs no more; where it paints the surface, what it leaves out is black on a handle)
+    if (both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint') rBase = Math.min(rBase, 3.6);
     const fluidOn = fluidy() && want.fluid.hasDomain();
     const slimFluid = !want.inLodStill && fluidOn && flowAlone(m);
     const onlyLines = !!(want.allowOnlyLines && slimFluid && !preRaw);

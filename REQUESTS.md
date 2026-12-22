@@ -25622,3 +25622,29 @@ The page is called **Orbiflow Mini** in its title and its header. A **Full** lin
 **Not tried.** His devices, Safari, the moving picture at his far camera beyond the exposure probe.
 
 **Waiting for his look** · on the M5: [his link in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o*333&p=aAb.zyc.cxd.bBd&c=2_0_1_o0%2F2.4_0_2_c0%2F2.4_0_0_a0%2F2.4_0.25_0_a0&print=quotient&chart=disc&rate=4&camera=1_0_0_0.850966962_1.9189706271_-1.8456958141_3.10955707_-38.9141896747_39.0254212432_3.0648800861_-38.948640622_39.0818384451_0_0_1_-1), then its **Full** link.
+
+## Tue 22 Dec 2026 · typed · With the scissors on, the small pane beside a painted surface is empty · Hub #515
+
+<!-- orbiflow-report visual 2026-12-22T12:42:28-08:00 38355 7efa092 -->
+> It's not showing the patterns view. The pattern, the surface visualization, is completely black in the right pane.
+
+His link: [`oo` Quotient, three cuts, the Double torus in front](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0.139_2_o1/3.6_0.361_3&print=quotient&marks=0&eye=-0.522_-0.74_1_0.449&sv=double&g=bBc-x-900000r00900i00r00zzzi00r00.caA-0-zzzi00r00900000r00900i00r00_a000b000c000&tab=surface). Episode 38355: the M5, Chrome 159, 1572 by 934.
+
+**The class.** Every surface that wears its print (`o`, `∗∗`, the flat pillows, `oo`, `ooo`, the hyperbolic pillows) with the scissors on, with either picture in front, on every screen.
+
+**The fault**, since `33925c10` (Sun 20 Dec, `n-1219-151759`, Hub #496), which keeps the paint on the surface while the scissors are on:
+- The pattern in front: the small surface was asked for the painted drawing, and nothing paints it there. Black on all but `o`.
+- The surface in front: the small pattern was drawn, since it is the paint, and kept at opacity 0.
+- Beside the figure the pattern's scene is cut short to spare work. As paint, that left the far handle black.
+- On a phone on its side the small pane is hidden, and a hidden canvas is not read: the whole surface was black.
+
+**Built.** With the pattern in front the small pane has the figure with its cuffs, as before `33925c10`. With the surface in front the small pattern is in sight, a drag slides it, and the paint is read from where it stands in the same frame. A wheel or a pinch does nothing on it there, because the paint needs the whole disc. The scene goes as far as with the scissors off, and the phone's hidden pattern can be read.
+
+- 0. Swept: `oo` (Quotient, Jets), `ooo`, `o` (Quotient, Jets), `∗∗`, `2222`, `333`, `3333`, `2223`, both pictures in front; the scissors pressed on and off; the window made narrow and wide; the iPad's and the phone's sizes, in Chromium.
+- 11. The new browser section "the small pane beside a painted surface" fails 13 of its 17 checks on the tree before.
+
+**Not tried.** His devices, Safari, the light theme after the fix, times under load.
+
+**Known, left.** A small pattern dragged so far that a handle's copy nears the rim dims that handle on the painted surface, as a view slid so far in the Pattern tab did before. With the scissors on the paint is softer, for the pane it comes from is smaller.
+
+**Waiting for his look** on the M5 in Chrome: [his view](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0.139_2_o1/3.6_0.361_3&print=quotient&marks=0&eye=-0.522_-0.74_1_0.449&sv=double&tab=surface), then the pattern's tab.

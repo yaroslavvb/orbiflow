@@ -239,7 +239,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     fitToy();
     onMq(phoneMq, fitToy);
     rowKeys();
-    for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
+    for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); parts.print.syncTorus(false, false); });
   }
 
   return {

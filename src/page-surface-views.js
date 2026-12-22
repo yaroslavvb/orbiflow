@@ -233,7 +233,9 @@ export function createSurfaceViews(deps) {
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
 export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   const { meters, guests } = parts, print = page.print;
-  const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && !print.unpainted;
+  // (with the scissors on, the painted drawing stays only where it is the picture in front: beside a pattern in front
+  // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
+  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted;
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow() || !!(guests.unfNow() && !guests.unfNow().onTorus()),

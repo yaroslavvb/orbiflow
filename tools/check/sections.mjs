@@ -263,6 +263,7 @@ export const FILES = [
   'motion/play-on-riemann-sphere-spins-about-sphere-axis.mjs',
   'fluid/zoomed-jets-fringes.mjs',
   'ui/surface-views-key-only-where-choices-exist.mjs',
+  'ui/the-small-pane-beside-a-painted-surface.mjs',
   'ui/torus-print.mjs',
   'unfold/live-donut.mjs',
   'ui/highlighted-generator-replaces-its-mark.mjs',

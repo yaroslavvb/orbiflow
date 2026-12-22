@@ -42,6 +42,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     onMotion: () => request(),
     onReset: () => parts.places.wayHome(),
     onZoom: (factor, x, y, fromTwin = false, source, dLogZ = NaN) => {
+      if (print.torusMode === 'paint') return undefined;   // (the pattern is the painted surface's coat: it stands at the coat's own zoom)
       page.hand.glide = null; parts.cuts.unslide();
       const res = parts.camera.zoomPattern(factor, x, y, dLogZ);
       const sl = parts.meters.getSkipLog();

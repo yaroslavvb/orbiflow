@@ -24,6 +24,8 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
     const mode = !available ? '' : print.unpainted ? 'plane' : parts.loop.torusPrint.tiled ? 'tiled' : 'paint';
+    // (the pattern that paints the surface is in sight beside it while the scissors are on: a hand may slide it there)
+    slotSmall.inert = mode === 'paint' && !parts.layout.both();
     if (mode === print.torusMode && (!mode || !force)) return;
     const previous = print.torusMode;
     print.torusMode = mode;
@@ -34,7 +36,6 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // Put it back before a tab switch, refold, print change or another guest.
     if (previous === 'tiled' && mode !== 'tiled') { slotSmall.append(stage2); stage2.inert = false; }
     if (mode === 'tiled' && previous !== 'tiled') { slotMain.insertBefore(stage2, stage3El); stage2.inert = true; }
-    slotSmall.inert = paintingTorus();
     if (previous && !mode) parts.printMenu.closePrintMenu(false);
     if (previous === 'paint' && !paintingTorus()) {
       disc.setChart(activeChart(), page.view.uhpAngle);

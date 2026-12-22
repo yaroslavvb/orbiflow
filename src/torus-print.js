@@ -64,7 +64,7 @@ function periodCell(model, print) {
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
 export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange }) {
-  let tile, ctx, shape = null, cell = null, journey = null, zoom = 1;
+  let tile, ctx, shape = null, cell = null, shapeView = null, journey = null, zoom = 1;
   function updateRoll() {
     const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale };
     stage.setTorusUnfold?.(shape ? { ...frame, shape } : journey && cell ? frame : null);
@@ -82,6 +82,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const useEqui = ra > 0 && fitsEqui(model, ra);
     cell = discShape ? (useEqui ? { disc: true, reach: ra } : { disc: true }) : id ? periodCell(model, printKind) : null;
     shape = cell ? printedUnfold(model, cell) : null;
+    shapeView = model.st?.view;
     updateRoll();
     if (!cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; return; }
     disc.setChart(useEqui ? 'equi' : cell.disc ? 'disc' : 'plane', 0);
@@ -105,6 +106,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       reset(page.print.torusMode, zoom);
       onCellChange?.();
       return;
+    }
+    // A slide of the pattern moves the disc under the coat: read it from where it stands now, in this same frame.
+    const model = page.view.m;
+    if (cell.disc && model.st.view !== shapeView) {
+      shape = printedUnfold(model, cell);
+      shapeView = model.st.view;
+      updateRoll();
     }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.

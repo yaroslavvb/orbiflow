@@ -211,6 +211,7 @@ html.no-topline .fps-row { display: none; }
 .work[data-torus="tiled"] #stage2 { pointer-events: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }
 .work[data-torus="paint"] .slot-small { width: min(100vw, 580px); height: min(100vw, 580px); visibility: visible; opacity: 0; }
+.work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
 .work[data-main="surface"] #print-pick, .work[data-main="surface"] #print-tc { display: none; }
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #print-pick, .work[data-main="surface"][data-dec="1"] #print-tc { display: inline-grid; } }
 
@@ -382,6 +383,8 @@ html.no-topline .fps-row { display: none; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { grid-column: 1 / -1; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
+    /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
+    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { width: min(100vw, 580px); height: min(100vw, 580px); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
     html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-pick, html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-tc, html:not(.toy) .work[data-main="surface"][data-dec="1"] #views-key { display: none; }
   }
