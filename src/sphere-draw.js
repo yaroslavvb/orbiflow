@@ -682,6 +682,11 @@ function paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets }) {
   for (const [col, b] of buckets) if (b.hasPlain) { ctx.fillStyle = col; ctx.fill(b.plainP); }
 }
 
+/** Stroke the dashes of the sphere's mirrors or its glides: each is a stretch of its own in the path, cut square. */
+export function strokeSphereDashes(ctx, path, width, ink) {
+  ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path); ctx.restore();
+}
+
 function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
   const { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
   const { W, H, cx, cy, Rpx } = G;
@@ -824,23 +829,21 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
     ? { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) }
     : scS);
   let stroked = false;
-  const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid);
+  const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid), lineW = isFluid ? 1.1 : 1.25;
   if (!marksOff && markScS) {
     const mCircles = (markScS.mirrors && markScS.mirrors.length) ? markScS.mirrors : markScS.segs;
     if (mCircles && mCircles.length) {
       const mp = new Path2D();
       if (traceSphereProjectedDashes(mp, mCircles, G, zCut, sphereDashSpec(G.RpxBase, 'mirror'), projectSphereCompat)) {
         stroked = true;
-        ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
+        strokeSphereDashes(ctx, mp, lineW, mInkS);
       }
     }
     if (markScS.glides && markScS.glides.length) {
       const gp = new Path2D();
       if (traceSphereProjectedDashes(gp, markScS.glides, G, zCut, sphereDashSpec(G.RpxBase, 'glide'), projectSphereCompat)) {
         stroked = true;
-        ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = glideInk(dark, isFluid);
-        ctx.stroke(gp); ctx.restore();
+        strokeSphereDashes(ctx, gp, lineW, glideInk(dark, isFluid));
       }
     }
   }
@@ -1136,6 +1139,16 @@ function stampPeirceFill(path, lifted, tiles, G, roundOutline, wantRound = false
   return drew;
 }
 
+/** Stamp the mirrors, or the glides, of the sphere's scene over the tiles and stroke their dashes. Was any seen? */
+function strokePeirceLines(ctx, lines, tiles, G, width, ink) {
+  if (!lines.length) return false;
+  const path = new Path2D();
+  let any = false;
+  for (const l of lines) if (stampPeirceDashes(path, l, tiles, G, tileBBoxVisible)) any = true;
+  if (any) strokeSphereDashes(ctx, path, width, ink);
+  return any;
+}
+
 function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
   const { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
   const { W, H, cx, cy, S, ox, oy } = G;
@@ -1312,23 +1325,8 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
       const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
       const pTiles = [];
       for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ m, n, even: ((m + n) & 1) === 0 });
-      const mInkS = o.mirrorInk || chartMirrorInk(dark, true);
-      if (C.mirrors.length) {
-        const mp = new Path2D();
-        let hasM = false;
-        for (const l of C.mirrors) if (stampPeirceDashes(mp, l, pTiles, tileG, tileBBoxVisible)) hasM = true;
-        if (hasM) { octx.save(); octx.lineCap = 'butt'; octx.setLineDash([]); octx.lineWidth = 1.15; octx.strokeStyle = mInkS; octx.stroke(mp); octx.restore(); }
-      }
-      if (C.glides.length) {
-        const gp = new Path2D();
-        let hasG = false;
-        for (const l of C.glides) if (stampPeirceDashes(gp, l, pTiles, tileG, tileBBoxVisible)) hasG = true;
-        if (hasG) {
-          octx.save(); octx.lineCap = 'butt'; octx.setLineDash([]); octx.lineWidth = 1.1;
-          octx.strokeStyle = glideInk(dark, true);
-          octx.stroke(gp); octx.restore();
-        }
-      }
+      strokePeirceLines(octx, C.mirrors, pTiles, tileG, 1.15, o.mirrorInk || chartMirrorInk(dark, true));
+      strokePeirceLines(octx, C.glides, pTiles, tileG, 1.1, glideInk(dark, true));
       paintPeirceCones(octx, pTiles, tileG, 16, true, false, o.colors, 0.78);
       cache.overlayKey = oKey;
     }
@@ -1345,28 +1343,11 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
   }
 
   if (!usedOverlayTile) {
-    let stroked = false;
-    const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid);
-    if (!marksOff && C.mirrors.length) {
-      const mp = new Path2D();
-      let hasM = false;
-      for (const l of C.mirrors) if (stampPeirceDashes(mp, l, tiles, G, tileBBoxVisible)) hasM = true;
-      if (hasM) stroked = true;
-      if (hasM) { ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore(); }
-    }
-    if (!marksOff && C.glides.length) {
-      const gp = new Path2D();
-      let hasG = false;
-      for (const l of C.glides) if (stampPeirceDashes(gp, l, tiles, G, tileBBoxVisible)) hasG = true;
-      if (hasG) stroked = true;
-      if (hasG) {
-        ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = glideInk(dark, isFluid);
-        ctx.stroke(gp); ctx.restore();
-      }
-    }
+    const lineW = isFluid ? 1.1 : 1.25;
+    const mirrorsSeen = !marksOff && strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || chartMirrorInk(dark, isFluid));
+    const glidesSeen = !marksOff && strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, isFluid));
     const drewCones = !marksOff && C.cones.length && paintPeirceCones(ctx, markTiles, G, 20, true, true, isFluid ? o.colors : null, isFluid ? 0.78 : MARK_FADE);
-    o.onGeneratorDraw?.(stroked || !!drewCones, !!o.marksExposed);
+    o.onGeneratorDraw?.(mirrorsSeen || glidesSeen || !!drewCones, !!o.marksExposed);
   }
 
   // 6. Feature name pills (smooth copy tracking & handoff across visible tiles)

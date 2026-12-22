@@ -2,7 +2,7 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes } from './sphere-draw.js';
 import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
@@ -165,6 +165,21 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
   ctx.restore();
 }
 
+/** The globe's mirrors and glides in their dashes; `view` turns a scene that is not turned already. Was any seen? */
+function strokeGlobeLines(ctx, sc, view, o, { W, H, cx, cy, Rpx, dark, isFluid }) {
+  const rpxBase = rpxBaseOf(W, H, Rpx, o.zoom);
+  let any = false;
+  for (let glide = 0; glide < 2; glide++) {
+    const circles = glide ? sc.glides : sc.mirrors && sc.mirrors.length ? sc.mirrors : sc.segs;
+    if (!circles || !circles.length) continue;
+    const path = new Path2D();
+    if (!traceSphereGlobeDashes(path, circles, view, cx, cy, Rpx, sphereDashSpec(rpxBase, glide ? 'glide' : 'mirror'))) continue;
+    strokeSphereDashes(ctx, path, isFluid ? 1.1 : 1.25, glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
+    any = true;
+  }
+  return any;
+}
+
 /**
  * Create a stateful spherical/bad 2D canvas painter holding per-disc scratch buffers
  * and the stereographic/Peirce drawer instance.
@@ -268,22 +283,7 @@ export function createSpherePainter(labelTracker) {
         ctx.save();
         ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU); ctx.clip();
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        const rpxBase = rpxBaseOf(W, H, Rpx, o.zoom);
-        const mView = useViewOnRef ? viewS : null;
-        const mInkS = o.mirrorInk || mirrorInk(dark, false);
-        const mCircles = (mRef.mirrors && mRef.mirrors.length) ? mRef.mirrors : mRef.segs;
-        if (mCircles && mCircles.length) {
-          const mp = new Path2D();
-          if (traceSphereGlobeDashes(mp, mCircles, mView, cx, cy, Rpx, sphereDashSpec(rpxBase, 'mirror'))) {
-            ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
-          }
-        }
-        if (mRef.glides && mRef.glides.length) {
-          const gp = new Path2D();
-          if (traceSphereGlobeDashes(gp, mRef.glides, mView, cx, cy, Rpx, sphereDashSpec(rpxBase, 'glide'))) {
-            ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = 1.25; ctx.strokeStyle = glideInk(dark); ctx.stroke(gp); ctx.restore();
-          }
-        }
+        strokeGlobeLines(ctx, mRef, useViewOnRef ? viewS : null, o, { W, H, cx, cy, Rpx, dark, isFluid: false });
         if (mRef.cones && mRef.cones.length) {
           const ringBadgesS = [];
           ctx.beginPath();
@@ -576,29 +576,10 @@ export function createSpherePainter(labelTracker) {
     else { paintSphereCommas2D(); paintSphereCollars2D(); }
 
     // 4. Spherical mirror arcs & antipodal glides
-    const rpxBase = rpxBaseOf(W, H, Rpx, o.zoom);
-    const mInkS = o.mirrorInk || mirrorInk(dark, isFluid);
     const markScS = (!marksOff && scS && o.omitGen && o.omitGen.omit)
       ? { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) }
       : scS;
-    const mCircles = (!marksOff && markScS) ? ((markScS.mirrors && markScS.mirrors.length) ? markScS.mirrors : markScS.segs) : null;
-    let stroked = false;
-    if (mCircles && mCircles.length) {
-      const mp = new Path2D();
-      if (traceSphereGlobeDashes(mp, mCircles, null, cx, cy, Rpx, sphereDashSpec(rpxBase, 'mirror'))) {
-        stroked = true;
-        ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
-      }
-    }
-    if (!marksOff && markScS && markScS.glides && markScS.glides.length) {
-      const gp = new Path2D();
-      if (traceSphereGlobeDashes(gp, markScS.glides, null, cx, cy, Rpx, sphereDashSpec(rpxBase, 'glide'))) {
-        stroked = true;
-        ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = glideInk(dark, isFluid);
-        ctx.stroke(gp); ctx.restore();
-      }
-    }
+    const stroked = !marksOff && !!markScS && strokeGlobeLines(ctx, markScS, null, o, { W, H, cx, cy, Rpx, dark, isFluid });
 
     // 5. Spherical cone & corner marks (front hemisphere)
     const ringBadgesS = [];

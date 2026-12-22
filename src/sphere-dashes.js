@@ -3,6 +3,7 @@
 
 import { PEIRCE_TILE, peirceLiftNext } from './sphere-chart.js';
 import { dot3, cross3, norm3, apply3 } from './gl-math.js';
+import { hypDashBucket } from './marks.js';
 
 const TAU = 2 * Math.PI;
 const SPEC_CACHE = new Map();
@@ -10,10 +11,7 @@ const SPEC_CACHE = new Map();
 /**
  * Bucket base sphere radius (at zoom = 1) so dash placement stays identical across rest, zoom, and cubemap bakes.
  */
-export function sphereDashBucket(rpxBase) {
-  const base = Math.max(10, Number.isFinite(rpxBase) && rpxBase > 0 ? rpxBase : 200);
-  return Math.max(80, Math.round(base / 24) * 24);
-}
+export const sphereDashBucket = hypDashBucket;
 
 /**
  * Deterministic S^2 angular dash specification keyed by base radius bucket and line kind ('mirror' | 'glide').
@@ -49,6 +47,9 @@ export function sphereDashSpec(rpxBase, kind = 'mirror') {
   return spec;
 }
 
+/** A point of the sphere or an axis as a unit vector, turned by viewM where there is one. */
+const unitIn = (viewM, q) => norm3(viewM ? apply3(viewM, q) : q);
+
 /**
  * Extract orthonormal great-circle basis { e1, e2 } in the active coordinate frame (applying optional viewM).
  */
@@ -62,12 +63,11 @@ export function circleFrame(circle, viewM = null) {
   }
   const pts = Array.isArray(circle) ? circle : circle.pts;
   if (!pts || pts.length < 2) return null;
-  const e1 = viewM ? norm3(apply3(viewM, pts[0])) : norm3(pts[0]);
-  let n = circle.n ? (viewM ? norm3(apply3(viewM, circle.n)) : norm3(circle.n)) : null;
+  const e1 = unitIn(viewM, pts[0]);
+  let n = circle.n ? unitIn(viewM, circle.n) : null;
   if (!n) {
     for (let i = 1; i < pts.length; i++) {
-      const pi = viewM ? norm3(apply3(viewM, pts[i])) : norm3(pts[i]);
-      const cr = cross3(e1, pi);
+      const cr = cross3(e1, unitIn(viewM, pts[i]));
       if (Math.hypot(cr[0], cr[1], cr[2]) > 1e-6) { n = norm3(cr); break; }
     }
     if (!n) return null;
@@ -104,18 +104,45 @@ function isFullCircleEntry(item) {
   return Array.isArray(item) && item.length > 2;
 }
 
+/**
+ * The dashes along an open run of the sphere, by arc length: the ends of their pieces, two by two (a corner of the run
+ * cuts a dash into two).
+ */
+function runDashEnds(pts, viewM, { period, dash }) {
+  const ends = [];
+  let dist = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = unitIn(viewM, pts[i]), b = unitIn(viewM, pts[i + 1]);
+    const segLen = 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
+    if (!(segLen > 1e-6)) continue;
+    let pos = 0;
+    while (pos < segLen - 1e-6) {
+      const phase = ((dist + pos) % period + period) % period;
+      if (phase < dash - 1e-7) {
+        const take = Math.max(1e-5, Math.min(segLen - pos, dash - phase));
+        const t0 = pos / segLen, t1 = Math.min(1, (pos + take) / segLen);
+        ends.push(
+          norm3([a[0] + t0 * (b[0] - a[0]), a[1] + t0 * (b[1] - a[1]), a[2] + t0 * (b[2] - a[2])]),
+          norm3([a[0] + t1 * (b[0] - a[0]), a[1] + t1 * (b[1] - a[1]), a[2] + t1 * (b[2] - a[2])]),
+        );
+        pos += take;
+      } else {
+        pos += Math.max(1e-5, Math.min(segLen - pos, period - phase));
+      }
+    }
+    dist += segLen;
+  }
+  return ends;
+}
+
 function traceGlobeDashSeg(path, ax, ay, az, bx, by, bz, cx, cy, Rpx, splitDepth) {
   if (az < 0 && bz < 0) return false;
-  if (az < 0) {
+  if (az < 0 || bz < 0) {
     const t = az / (az - bz);
     const ix = ax + t * (bx - ax), iy = ay + t * (by - ay);
     const l = Math.hypot(ix, iy) || 1;
-    ax = ix / l; ay = iy / l; az = 0;
-  } else if (bz < 0) {
-    const t = az / (az - bz);
-    const ix = ax + t * (bx - ax), iy = ay + t * (by - ay);
-    const l = Math.hypot(ix, iy) || 1;
-    bx = ix / l; by = iy / l; bz = 0;
+    if (az < 0) { ax = ix / l; ay = iy / l; az = 0; }
+    else { bx = ix / l; by = iy / l; bz = 0; }
   }
   if (splitDepth > 0) {
     const mx = ax + bx, my = ay + by, mz = az + bz;
@@ -138,7 +165,7 @@ function traceGlobeDashSeg(path, ax, ay, az, bx, by, bz, cx, cy, Rpx, splitDepth
  */
 export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec) {
   if (!circles || !circles.length || !spec) return false;
-  const { count, trig, dash, period } = spec;
+  const { count, trig, dash } = spec;
   const splitDepth = Rpx * dash > 14 ? (Rpx * dash > 36 ? 2 : 1) : 0;
   let drew = false;
   for (let ci = 0; ci < circles.length; ci++) {
@@ -166,27 +193,10 @@ export function traceSphereGlobeDashes(path, circles, viewM, cx, cy, Rpx, spec) 
     } else {
       const pts = Array.isArray(item) ? item : item.pts;
       if (!pts || pts.length < 2) continue;
-      let dist = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = viewM ? norm3(apply3(viewM, pts[i])) : norm3(pts[i]);
-        const b = viewM ? norm3(apply3(viewM, pts[i + 1])) : norm3(pts[i + 1]);
-        const segLen = 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
-        if (!(segLen > 1e-6)) continue;
-        let pos = 0;
-        while (pos < segLen - 1e-6) {
-          const phase = ((dist + pos) % period + period) % period;
-          if (phase < dash - 1e-7) {
-            const take = Math.max(1e-5, Math.min(segLen - pos, dash - phase));
-            const t0 = pos / segLen, t1 = Math.min(1, (pos + take) / segLen);
-            const p0 = norm3([a[0] + t0 * (b[0] - a[0]), a[1] + t0 * (b[1] - a[1]), a[2] + t0 * (b[2] - a[2])]);
-            const p1 = norm3([a[0] + t1 * (b[0] - a[0]), a[1] + t1 * (b[1] - a[1]), a[2] + t1 * (b[2] - a[2])]);
-            if (traceGlobeDashSeg(path, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], cx, cy, Rpx, splitDepth)) drew = true;
-            pos += take;
-          } else {
-            pos += Math.max(1e-5, Math.min(segLen - pos, period - phase));
-          }
-        }
-        dist += segLen;
+      const ends = runDashEnds(pts, viewM, spec);
+      for (let i = 0; i < ends.length; i += 2) {
+        const p0 = ends[i], p1 = ends[i + 1];
+        if (traceGlobeDashSeg(path, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], cx, cy, Rpx, splitDepth)) drew = true;
       }
     }
   }
@@ -258,7 +268,7 @@ function traceProjectedDashSeg(path, a, b, G, zCut, projectFn, maxDepth) {
  */
 export function traceSphereProjectedDashes(path, circles, G, zCut, spec, projectFn) {
   if (!circles || !circles.length || !spec) return false;
-  const { count, trig, dash, period } = spec;
+  const { count, trig } = spec;
   let drew = false;
   for (let ci = 0; ci < circles.length; ci++) {
     const item = circles[ci];
@@ -283,30 +293,23 @@ export function traceSphereProjectedDashes(path, circles, G, zCut, spec, project
     } else {
       const pts = Array.isArray(item) ? item : item.pts;
       if (!pts || pts.length < 2) continue;
-      let dist = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = norm3(pts[i]), b = norm3(pts[i + 1]);
-        const segLen = 2 * Math.asin(Math.min(1, 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
-        if (!(segLen > 1e-6)) continue;
-        let pos = 0;
-        while (pos < segLen - 1e-6) {
-          const phase = ((dist + pos) % period + period) % period;
-          if (phase < dash - 1e-7) {
-            const take = Math.max(1e-5, Math.min(segLen - pos, dash - phase));
-            const t0 = pos / segLen, t1 = Math.min(1, (pos + take) / segLen);
-            const p0 = norm3([a[0] + t0 * (b[0] - a[0]), a[1] + t0 * (b[1] - a[1]), a[2] + t0 * (b[2] - a[2])]);
-            const p1 = norm3([a[0] + t1 * (b[0] - a[0]), a[1] + t1 * (b[1] - a[1]), a[2] + t1 * (b[2] - a[2])]);
-            if (traceProjectedDashSeg(path, p0, p1, G, zCut, projectFn, 3)) drew = true;
-            pos += take;
-          } else {
-            pos += Math.max(1e-5, Math.min(segLen - pos, period - phase));
-          }
-        }
-        dist += segLen;
-      }
+      const ends = runDashEnds(pts, null, spec);
+      for (let i = 0; i < ends.length; i += 2) if (traceProjectedDashSeg(path, ends[i], ends[i + 1], G, zCut, projectFn, 3)) drew = true;
     }
   }
   return drew;
+}
+
+/** Where the step a → b of a lifted great circle (e1, e2) stands at the share t of it, at the angle `ang` of the circle: at an end of it, that end. */
+function liftedAt(a, b, t, ang, e1, e2) {
+  if (t <= 1e-6) return a;
+  if (t >= 1 - 1e-6) return b;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return peirceLiftNext([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], norm3([
+    c * e1[0] + s * e2[0],
+    c * e1[1] + s * e2[1],
+    c * e1[2] + s * e2[2],
+  ]));
 }
 
 /**
@@ -359,9 +362,6 @@ export function sliceLiftedPeirceDashes(lifted, circle, spec) {
     const hi = Math.max(thA, thB);
     const kMin = Math.floor((lo - halfDash) / period);
     const kMax = Math.ceil((hi + halfDash) / period);
-    const ua = pts[i][0], va = pts[i][1];
-    const ub = pts[j][0], vb = pts[j][1];
-    const du = ub - ua, dv = vb - va;
 
     const kStart = dTh >= 0 ? kMin : kMax;
     const kStep = dTh >= 0 ? 1 : -1;
@@ -380,37 +380,13 @@ export function sliceLiftedPeirceDashes(lifted, circle, spec) {
       tB = Math.max(0, Math.min(1, tB));
       if (tB - tA <= 1e-7) continue;
 
-      const ang0 = thA + tA * dTh;
-      const ang1 = thA + tB * dTh;
-      let x0, y0, x1, y1;
-      if (tA <= 1e-6) { x0 = ua; y0 = va; }
-      else if (tA >= 1 - 1e-6) { x0 = ub; y0 = vb; }
-      else {
-        const c0 = Math.cos(ang0), s0 = Math.sin(ang0);
-        const z0 = peirceLiftNext([ua + tA * du, va + tA * dv], norm3([
-          c0 * e1[0] + s0 * e2[0],
-          c0 * e1[1] + s0 * e2[1],
-          c0 * e1[2] + s0 * e2[2],
-        ]));
-        x0 = z0[0]; y0 = z0[1];
-      }
-      if (tB <= 1e-6) { x1 = ua; y1 = va; }
-      else if (tB >= 1 - 1e-6) { x1 = ub; y1 = vb; }
-      else {
-        const c1 = Math.cos(ang1), s1 = Math.sin(ang1);
-        const z1 = peirceLiftNext([ua + tB * du, va + tB * dv], norm3([
-          c1 * e1[0] + s1 * e2[0],
-          c1 * e1[1] + s1 * e2[1],
-          c1 * e1[2] + s1 * e2[2],
-        ]));
-        x1 = z1[0]; y1 = z1[1];
-      }
-
+      const z0 = liftedAt(pts[i], pts[j], tA, thA + tA * dTh, e1, e2);
+      const z1 = liftedAt(pts[i], pts[j], tB, thA + tB * dTh, e1, e2);
       if (cur && curEndedAtVertex && tA <= 1e-6) {
-        cur.push(x1, y1);
+        cur.push(z1[0], z1[1]);
       } else {
         flushCur();
-        cur = [x0, y0, x1, y1];
+        cur = [z0[0], z0[1], z1[0], z1[1]];
       }
       if (tB >= 1 - 1e-6) {
         curEndedAtVertex = true;
