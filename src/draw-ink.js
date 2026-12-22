@@ -23,6 +23,8 @@ export const DOT_LEAST_PX = 0.6;
  *   flush(g)         what was laid, onto the canvas g (or, for the chip, closed as a group of its own)
  *   dashes(on, off)  for the chip, which has no dashes of its own: the lines from here on are cut into dashes, px (0, 0: whole)
  *   sizeAt(PM, x)    how many pixels a length of the surface is at a point; 0 where the chart does not show it
+ *   scaleAt(PM, x)   the same, whether the chart shows the point or hides it. Where it has no place for it at all (the far point of
+ *                    the sphere, in Lambert's chart and the stereographic one), as at the last point that was laid
  *   prims(), balls() how many lines and how many dots the frame has
  */
 export function createDrawInk() {
@@ -383,5 +385,7 @@ export function createDrawInk() {
     everywhere(P, (ax, bx, ay, by) => emitFill(col, alpha, ax, bx, ay, by));
   };
   const sizeAt = (PM, x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
-  return { begin, flush, line, dot, spot, wedge, sizeAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
+  // (a chart that has no place for a point writes none: o4 then holds what `place` was told last)
+  const scaleAt = (PM, x) => { C.put(PM, x, o4); return o4[2]; };
+  return { begin, flush, line, dot, spot, wedge, sizeAt, scaleAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
 }

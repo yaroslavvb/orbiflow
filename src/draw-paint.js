@@ -57,7 +57,7 @@ const circle = (kind, q, dir, r, K) => { const out = new Array(3 * K); for (let 
  *   moves(pr), widest(pr)       what a frame has
  */
 export function createDrawPaint(state, ink, deps) {
-  const { line, dot, spot, wedge, sizeAt, dashes, flush } = ink, o4 = [0, 0, 0, 0];
+  const { line, dot, spot, wedge, sizeAt, scaleAt, dashes, flush } = ink;
   const ways = new WeakMap(), sways = new WeakMap(), rims = new WeakMap();
   const wayOf = (el) => { const { set } = state; let w = ways.get(el); if (!w || w.set !== set) { w = { set, way: cannonWay(set, el, DRAW_PERIOD) }; ways.set(el, w); } return w.way; };
   const strokeWayOf = (st) => { let w = sways.get(st); if (!w) { w = strokeWay(state.set.kind, st); sways.set(st, w); } return w; };
@@ -154,8 +154,7 @@ export function createDrawPaint(state, ink, deps) {
       const sp = spokesAt(src);
       if (rp < WHEEL_SPOKES_PX) { dot(c.PM, sp.tips[0].tip, null, 1.9 * lw, col, it.a * fade); continue; }
       // (how far a spoke's tip went in the frame, on the screen)
-      P.C.put(c.PM, it.q, o4);
-      const sweepPx = sp.sweep * it.r * o4[2], wPx = Math.max(THIN_PX, lw * o4[2]);
+      const k = scaleAt(c.PM, it.q), sweepPx = sp.sweep * it.r * k, wPx = Math.max(THIN_PX, lw * k);
       for (let j = 0; j < sp.tips.length; j++) {
         const s = sp.tips[j];
         if (sweepPx > 2 * wPx) {
