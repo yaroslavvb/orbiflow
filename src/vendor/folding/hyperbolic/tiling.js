@@ -91,10 +91,11 @@ export function discOf(c, R, isKlein = false) {
   return [(c[0] / l) * m, (c[1] / l) * m, (b - a) / 2];
 }
 
-export function buildPlan(O, D, limits = {}) {
-  const lim = { ...LIMITS, ...limits }, n = D.edges.length, isKlein = lim.chart === 'klein';
-  // (a tile that reaches the rim: is one of the copy's needles NEEDLE long in the picture, from its middle d to the rim?)
-  const needle = lim.needle > 0 ? lim.needle : NEEDLE;
+/**
+ * Which copies beyond the rim of the plan are kept: (g, c) -> is it so for the copy g, whose middle is c? On a tile that reaches the
+ * rim, one with a needle `needle` long in the picture, from its middle to the rim; on a tile with an open side, one with a corner in reach.
+ */
+function beyondRim(D, reach, needle, isKlein) {
   const longNeedle = !D.cusped ? null : (g, c) => {
     const d = isKlein ? toKlein(c) : toDisc(c);
     for (const x of D.xi) {
@@ -104,59 +105,54 @@ export function buildPlan(O, D, limits = {}) {
     }
     return false;
   };
-  const reach2 = lim.reach * lim.reach;
+  const reach2 = reach * reach;
   const inReach = !(D.O && D.O.opened) ? null : (g) => {
     for (const v of D.verts) { const w = g[6] * v[0] + g[7] * v[1] + g[8] * v[2]; if (w >= 1 && (w - 1) / (w + 1) <= reach2) return true; }
     return false;
   };
-  const grow = (rim) => {
-    const index = new PointIndex(), copies = [];
-    const c0 = D.centre, d0 = toDisc(c0);
-    copies.push({ index: 0, g: [1, 0, 0, 0, 1, 0, 0, 0, 1], parent: -1, depth: 0, edge: -1, centre: c0.slice(), r: Math.hypot(d0[0], d0[1]), flip: 0 });
-    index.add(c0);
-    let layer = [0];
-    while (layer.length) {
-      const found = new Map();                                 // id of the centre -> the best way there
-      for (const a of layer) {
-        const h = copies[a];
-        for (let i = 0; i < n; i++) {
-          if (!D.edges[i].g) continue;                           // (an open edge, a funnel's waist: no copy lies across it)
-          const g = mul(h.g, D.edges[i].g), c = onSheet(apply(g, c0)), d = toDisc(c), r = Math.hypot(d[0], d[1]);
-          if (r > rim && !(longNeedle && longNeedle(g, c)) && !(inReach && inReach(g))) continue;
-          if (index.find(c) >= 0) continue;
-          const key = Math.round(c[0] * 1e5) + ',' + Math.round(c[1] * 1e5);
-          const was = found.get(key);
-          // the parent nearest the middle of the disc: the pattern grows outward
-          if (!was || h.r < copies[was.parent].r - 1e-9) found.set(key, { g, parent: a, edge: i, centre: c, r });
-        }
+  return (g, c) => (longNeedle && longNeedle(g, c)) || (inReach && inReach(g));
+}
+/** The copies of the tile whose middle lies within `rim` of the middle of the disc, or that are kept beyond it: a layer at a time, the tile first, each after its parent. */
+function growLayers(D, rim, keptBeyond) {
+  const index = new PointIndex(), copies = [];
+  const c0 = D.centre, d0 = toDisc(c0);
+  copies.push({ index: 0, g: [1, 0, 0, 0, 1, 0, 0, 0, 1], parent: -1, depth: 0, edge: -1, centre: c0.slice(), r: Math.hypot(d0[0], d0[1]), flip: 0 });
+  index.add(c0);
+  let layer = [0];
+  while (layer.length) {
+    const found = new Map();                                 // id of the centre -> the best way there
+    for (const a of layer) {
+      const h = copies[a];
+      for (let i = 0; i < D.edges.length; i++) {
+        if (!D.edges[i].g) continue;                           // (an open edge, a funnel's waist: no copy lies across it)
+        const g = mul(h.g, D.edges[i].g), c = onSheet(apply(g, c0)), d = toDisc(c), r = Math.hypot(d[0], d[1]);
+        if (r > rim && !keptBeyond(g, c)) continue;
+        if (index.find(c) >= 0) continue;
+        const key = Math.round(c[0] * 1e5) + ',' + Math.round(c[1] * 1e5);
+        const was = found.get(key);
+        // the parent nearest the middle of the disc: the pattern grows outward
+        if (!was || h.r < copies[was.parent].r - 1e-9) found.set(key, { g, parent: a, edge: i, centre: c, r });
       }
-      const next = [];
-      for (const f of found.values()) {
-        if (index.find(f.centre) >= 0) continue;
-        index.add(f.centre);
-        const id = copies.length;
-        copies.push({ index: id, g: f.g, parent: f.parent, depth: copies[f.parent].depth + 1, edge: f.edge, centre: f.centre, r: f.r, flip: det(f.g) < 0 ? 1 : 0 });
-        next.push(id);
-      }
-      layer = next;
     }
-    return copies;
-  };
-  // (limits.grow: another way to the copies, for a tile so large that the products above lose their digits: a
-  // function that returns them in this shape, the tile first, each after its parent)
-  const own = typeof lim.grow === 'function';
-  let rim = lim.rim, copies = own ? lim.grow() : grow(rim);
-  for (let it = 0; !own && it < 12 && copies.length > lim.copies + 1; it++) {
-    // a smaller disc: the radius within which `copies` of them lie
-    const rs = copies.map((c) => c.r).sort((a, b) => a - b);
-    rim = Math.min(rim - 1e-4, rs[Math.min(rs.length - 1, lim.copies)]);
-    copies = grow(rim);
+    const next = [];
+    for (const f of found.values()) {
+      if (index.find(f.centre) >= 0) continue;
+      index.add(f.centre);
+      const id = copies.length;
+      copies.push({ index: id, g: f.g, parent: f.parent, depth: copies[f.parent].depth + 1, edge: f.edge, centre: f.centre, r: f.r, flip: det(f.g) < 0 ? 1 : 0 });
+      next.push(id);
+    }
+    layer = next;
   }
-  const layers = copies.reduce((k, c) => Math.max(k, c.depth), 0);
-  // ---- the phases: the first layer zipper by zipper (and mirror by mirror), then layer by layer ----------------------
-  // (limits.firstKey: another way to say which copies of the first layer move together, by the edge each crosses;
-  //  limits.firstOrder: the order of those groups, a comparison of two of them { key, edges: [index…] };
-  //  limits.firstSeconds: how long each takes, given how many there are. unfold-handle.js uses all three.)
+  return copies;
+}
+/**
+ * The phases: the first layer zipper by zipper (and mirror by mirror), then layer by layer. -> { phases, t: when the last one ends }
+ * (limits.firstKey: another way to say which copies of the first layer move together, by the edge each crosses;
+ *  limits.firstOrder: the order of those groups, a comparison of two of them { key, edges: [index…] };
+ *  limits.firstSeconds: how long each takes, given how many there are. unfold-handle.js uses all three.)
+ */
+function layerPhases(D, copies, layers, lim) {
   const phases = [], T = TIMING;
   const firstKeys = [];
   for (const c of copies) {
@@ -183,19 +179,25 @@ export function buildPlan(O, D, limits = {}) {
     phases.push({ layer: k, key: 'layer' + k, t0: t, t1: t + d, copies: copies.filter((c) => c.depth === k).map((c) => c.index), edge: -1 });
     t += d;
   }
-  // Closed tiles and closed-core cusped tiles (everything without an open funnel). Every point inside the
-  // inner rim is already covered; the missing pieces lie in the annulus outside that circle. The rim costs
-  // no time on the slider, so the final layer runs all the way to Pattern (15 Dec 14:18; cusped: 14 Dec 22:13).
-  let fill = null;
-  if (!own && !(D.O && D.O.opened) && lim.fill !== false && layers >= 2 && rim > 0 && rim < 1) {
-    const reachR = D.cusped ? D.body : D.radius;
-    let inner = isKlein ? Math.tanh(2 * Math.atanh(rim) - reachR) : Math.tanh(Math.atanh(rim) - reachR / 2);
-    const rimPic = isKlein ? (2 * rim) / (1 + rim * rim) : rim;
-    if (D.cusped) inner = Math.min(inner, rimPic - 1.1 * needle);
-    if (inner > 0.6) fill = { inner };
-  }
-  // Stagger individual copies within each phase (ordered counter-clockwise round the disc) and assign
-  // non-colliding pseudo-3D height tiers so simultaneous flying tiles glide cleanly over one another without crossing.
+  return { phases, t };
+}
+/**
+ * Closed tiles and closed-core cusped tiles (everything without an open funnel). Every point inside the
+ * inner rim is already covered; the missing pieces lie in the annulus outside that circle. The rim costs
+ * no time on the slider, so the final layer runs all the way to Pattern (15 Dec 14:18; cusped: 14 Dec 22:13).
+ */
+function rimFill(D, rim, needle, isKlein) {
+  const reachR = D.cusped ? D.body : D.radius;
+  let inner = isKlein ? Math.tanh(2 * Math.atanh(rim) - reachR) : Math.tanh(Math.atanh(rim) - reachR / 2);
+  const rimPic = isKlein ? (2 * rim) / (1 + rim * rim) : rim;
+  if (D.cusped) inner = Math.min(inner, rimPic - 1.1 * needle);
+  return inner > 0.6 ? { inner } : null;
+}
+/**
+ * Stagger individual copies within each phase (ordered counter-clockwise round the disc) and assign
+ * non-colliding pseudo-3D height tiers so simultaneous flying tiles glide cleanly over one another without crossing.
+ */
+function staggerCopies(D, copies, phases) {
   const tileScale = Math.tanh((D.cusped ? (D.body || 0.5) : D.radius) / 2);
   for (let pIdx = 0; pIdx < phases.length; pIdx++) {
     const ph = phases[pIdx], M = ph.copies.length, span = ph.t1 - ph.t0;
@@ -230,6 +232,24 @@ export function buildPlan(O, D, limits = {}) {
       }
     }
   }
+}
+
+export function buildPlan(O, D, limits = {}) {
+  const lim = { ...LIMITS, ...limits }, isKlein = lim.chart === 'klein', needle = lim.needle > 0 ? lim.needle : NEEDLE;
+  const keptBeyond = beyondRim(D, lim.reach, needle, isKlein);
+  // (limits.grow: another way to the copies, for a tile so large that growLayers' products lose their digits: a
+  // function that returns them in this shape, the tile first, each after its parent)
+  const own = typeof lim.grow === 'function';
+  let rim = lim.rim, copies = own ? lim.grow() : growLayers(D, rim, keptBeyond);
+  for (let it = 0; !own && it < 12 && copies.length > lim.copies + 1; it++) {
+    // a smaller disc: the radius within which `copies` of them lie
+    const rs = copies.map((c) => c.r).sort((a, b) => a - b);
+    rim = Math.min(rim - 1e-4, rs[Math.min(rs.length - 1, lim.copies)]);
+    copies = growLayers(D, rim, keptBeyond);
+  }
+  const layers = copies.reduce((k, c) => Math.max(k, c.depth), 0), { phases, t } = layerPhases(D, copies, layers, lim);
+  const fill = !own && !(D.O && D.O.opened) && lim.fill !== false && layers >= 2 && rim > 0 && rim < 1 ? rimFill(D, rim, needle, isKlein) : null;
+  staggerCopies(D, copies, phases);
   copies[0].t0 = copies[0].t1 = 0; copies[0].phase = -1; copies[0].lift = 0;
   const total = Math.max(t, 0.5);
   // the bounding disc of every copy in the picture
@@ -238,10 +258,6 @@ export function buildPlan(O, D, limits = {}) {
   return { O, D, copies, layers, phases, T: total, rim, fill, over: lim.over > 0 ? lim.over : 0, stops, chart: isKlein ? 'klein' : 'disc' };
 }
 
-/**
- * The motion of a side pairing in the tile's own frame: the 4 x 4 isometry of space at s in [0, 1], from the identity
- * to (on the paper) the pairing itself. `lift`: a height in hyperbolic units for a turn or a slide (0: in the paper).
- */
 /** The parabolic motion I + A at the share s of its way: I + s A + (s² − s) / 2 A² (A³ = 0, so this is exp(s log(I + A))). */
 export function parabolicAt(m, s, out = new Array(9)) {
   const A = m.A, B = m.A2, h = (s * s - s) / 2;
@@ -250,6 +266,10 @@ export function parabolicAt(m, s, out = new Array(9)) {
   return out;
 }
 
+/**
+ * The motion of a side pairing in the tile's own frame: the 4 x 4 isometry of space at s in [0, 1], from the identity
+ * to (on the paper) the pairing itself. `lift`: a height in hyperbolic units for a turn or a slide (0: in the paper).
+ */
 export function motionAt(D, edge, s, lift = 0, out = new Array(16)) {
   const e = D.edges[edge], m = e.motion;
   if (m.kind === 'parabolic') {
