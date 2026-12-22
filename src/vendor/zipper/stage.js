@@ -3,6 +3,7 @@
 //   const stage = createStage(canvas, labelLayer);
 //   stage.setScene(scene, frame, immediate)   a new surface (its topology), framed: at once, or by an eased step
 //   stage.refresh()                  the scene's state changed: new positions, lines and markers, one draw
+//   stage.scene                      the Scene on it, null before the first (the view's state() reads its lines, for the checks)
 //   stage.extraMarkers               null, or a function that gives more markers than the scene's own
 //   stage.R                          the renderer
 
@@ -13,28 +14,27 @@ import { createTurning } from './turning.js';
 export function createStage(canvas, labelLayer) {
   const R = createRenderer(canvas, { labelLayer });
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  const stage = { R, extraMarkers: null };
-  let scene = null;
+  const stage = { R, scene: null, extraMarkers: null };
   function applyTheme() {
     setDark(!!(mq && mq.matches));
     R.setStyle({ front: THEME.front, back: THEME.back, opacity: THEME.opacity, background: null });
   }
   function draw() {
-    const lines = scene.lines(), marks = scene.markers();
+    const lines = stage.scene.lines(), marks = stage.scene.markers();
     if (stage.extraMarkers) marks.push(...stage.extraMarkers());
     R.setLines(lines); R.setMarkers(marks);
     R.render();
   }
-  stage.setScene = (next, frame, immediate) => {
-    scene = next;
+  stage.setScene = (scene, frame, immediate) => {
+    stage.scene = scene;
     const { positions, indices, round } = scene.finish();
     R.setSurface({ positions, indices, round, tint: scene.tint ? scene.tint() : undefined });
     R.setFrame(frame, immediate);
     draw();
   };
   stage.refresh = () => {
-    if (!scene) return;
-    R.updatePositions(scene.update());
+    if (!stage.scene) return;
+    R.updatePositions(stage.scene.update());
     draw();
   };
   createTurning(R, canvas.parentElement, canvas);       // how a drag turns the view: a turntable
