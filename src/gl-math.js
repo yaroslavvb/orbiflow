@@ -60,6 +60,11 @@ export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 /** `u`, held between 0 and 1. */
 export const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
 
+/** The angle `a` less its whole turns, so that half a turn either way is the most. */
+export const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** The same by rounding: one within half a turn stays as it is to the last bit, where its sine and cosine may move it by a hair. */
+export const wrapTurn = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
 /** 0 up to u = 0, 1 from u = 1 on, and smoothly from the one to the other between them. */
 export const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** The same from `a` to `b`, as GLSL has it. */

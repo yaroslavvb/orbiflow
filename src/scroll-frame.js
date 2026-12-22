@@ -5,6 +5,7 @@ import { mul, inv, tidy, turnOf, det, apply, rot, fromOrigin } from './hyp.js';
 import { invMove, modelOf } from './flat.js';
 import { picToDomMatrix } from './fluid-domain-splats.js';
 import { tcGroup } from './tc-kernel.js';
+import { wrapPi } from './gl-math.js';
 
 export function readScrollFrame(token) {
   const f = token?.split('_').map(Number);
@@ -25,7 +26,7 @@ export function scrollFrameAfter(before, base, model, next) {
     const v = y / v2[1], u = (x - v * v2[0]) / v1[0];
     const angle = (base.scrollAngle || 0) - Math.atan2(change[3], change[0]);
     const wrap = t => t - Math.floor(t);
-    return [wrap(u), wrap(v), Math.atan2(Math.sin(angle), Math.cos(angle)), 1];
+    return [wrap(u), wrap(v), wrapPi(angle), 1];
   }
   const from = scrollToPiece(before, base), to = picToDomMatrix(model, next).M;
   const F = tidy(mul(from, inv(to)));

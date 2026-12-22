@@ -27,6 +27,7 @@
 
 import { I3, apply3, mul3 } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
+import { wrapPi } from './gl-math.js';
 import { mink, dot3, fixPoint, fixDir, someDir, dist, step, heading, toward, left, turned, angleTo, flight, alongFlight, runLength } from './draw-geom.js';
 
 export const DRAW_PERIOD = TC_PERIOD;
@@ -468,7 +469,7 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv)
   };
   const hOf = (z) => [1e-6 * unit, 1e-6 * unit, 1e-6 / (1 + (kind === 'H' ? Math.sinh(Math.min(Math.abs(z[3]), 12)) : Math.abs(z[3]) / unit)), 1e-6 * unit];
   const S = [1, 1, unit / reach, 2];
-  const costOf = (z) => { const turn = Math.atan2(Math.sin(z[2]), Math.cos(z[2])); return Math.hypot(z[0], z[1]) + reach * Math.abs(turn) + 0.25 * Math.abs(z[3] - len0); };
+  const costOf = (z) => Math.hypot(z[0], z[1]) + reach * Math.abs(wrapPi(z[2])) + 0.25 * Math.abs(z[3] - len0);
   const stood = closing(set, locate, q0, d0, len0, reach);
   const first = { q: q0, dir: d0, len: len0, gap: Math.hypot(stood.off[0], stood.off[1], reach * stood.off[2]) };
   const fail = (why) => ({ ok: false, steps: [first], el, gap: first.gap, why });

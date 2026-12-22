@@ -2,7 +2,8 @@
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
 import { calmMotion } from './browser.js';
-import { createHandChart, fingerAt, wrapPi } from './hand-chart.js';
+import { wrapPi } from './gl-math.js';
+import { createHandChart, fingerAt } from './hand-chart.js';
 import { isRadialChart } from './radial-chart.js';
 import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,

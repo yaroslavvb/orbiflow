@@ -3,6 +3,7 @@
 import { I3, mul, mulAll, mulInto, apply, applyInto, inv, invInto, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, fromOrigin, dist, ORIGIN, tidy, reflect, det, horo, footOn } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag, flag } from './flags.js';
+import { wrapTurn } from './gl-math.js';
 
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
 
@@ -369,11 +370,10 @@ export function alongFunnel(geo, l, mid = ORIGIN) {
 }
 
 function alignToVertical(pt, l) {
-  const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   const W = toOrigin(footOn(pt, l.n)), Y = apply(W, l.to);
   if (!Y.every(Number.isFinite)) return null;
-  const a = wrap(Math.PI / 2 - Math.atan2(Y[1], Y[0]));
-  return mul(rot(Math.abs(a) <= Math.PI / 2 ? a : wrap(a + Math.PI)), W);
+  const a = wrapTurn(Math.PI / 2 - Math.atan2(Y[1], Y[0]));
+  return mul(rot(Math.abs(a) <= Math.PI / 2 ? a : wrapTurn(a + Math.PI)), W);
 }
 
 function funnelView(st, geo, V) {

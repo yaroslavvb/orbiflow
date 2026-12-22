@@ -7,9 +7,9 @@ import { apply, rot, ORIGIN, inv, straightStep } from './hyp.js';
 import { cusped, funnelled, funnelAt, closedLines, alongFunnel } from './tree.js';
 import { encode, FUNNEL_DEPTH_MAX } from './model.js';
 import { roomiestAngle } from './uhp-angle.js';
+import { wrapTurn } from './gl-math.js';
 
 export const AIM = { TOL: 1e-5, EVERY: 1.5, SEEK: 4, FINE: 1e-12, LOOK: 5.5, WIDE: 7, RAIL: 0.27, RAIL_IN: 0.7, NEAR: 0.25, HELD: 1e-9 };
-const wrapTurn = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /** Is this a surface that is aimed: hyperbolic, with an open funnel, no cusp, and more to it than a tube? */
 export const isAimedModel = (model) => !!model && model.kind === 'H' && !!model.geo && !model.st.elementary && funnelled(model.st) && !cusped(model.st);
 /** A point of the plane in the half-plane whose point at infinity is the disc's point straight up turned by -A (A = 0: straight up; pi: straight down): [u, v]; null at that point. */

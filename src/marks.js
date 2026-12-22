@@ -4,7 +4,7 @@
 import { projectEuclidInto } from './euclid-chart.js';
 import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
-import { lightOut, smooth } from './gl-math.js';
+import { lightOut, smooth, wrapPi } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -619,14 +619,14 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
   }
   const ox = cx + (Rpx * n0) / n2, oy = cy - (Rpx * n1) / n2, r = Rpx / Math.abs(n2);
   const angA = Math.atan2(ay - oy, ax - ox), angB = Math.atan2(by - oy, bx - ox);
-  const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
+  const dAng = wrapPi(angB - angA);
   if (r * Math.abs(dAng) < 14) return [];
   let u0 = 0, u1 = 1;
   if (r * Math.abs(dAng) > 600) {
     const dx = W * 0.5 - ox, dy = H * 0.5 - oy, sp = circleReach(Math.hypot(dx, dy), r, windowReach(W, H));
     if (sp < 0) return [];
     const thScreen = Math.atan2(dy, dx), midA = angA + 0.5 * dAng;
-    const rel = Math.atan2(Math.sin(thScreen - midA), Math.cos(thScreen - midA));
+    const rel = wrapPi(thScreen - midA);
     const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
     u0 = Math.max(0, Math.min(aStart, aEnd));
     u1 = Math.min(1, Math.max(aStart, aEnd));
@@ -929,9 +929,9 @@ function hypLineSeen(G, flags, rawN) {
       if (Math.abs(D - r) > Rv) return null;
       if (r > Rv) {
         const angA = Math.atan2(ay - oy, ax - ox), angB = Math.atan2(by - oy, bx - ox);
-        const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
+        const dAng = wrapPi(angB - angA);
         const thS = Math.atan2(dy, dx), sp = circleReach(D, r, Rv), midA = angA + 0.5 * dAng;
-        const rel = Math.atan2(Math.sin(thS - midA), Math.cos(thS - midA));
+        const rel = wrapPi(thS - midA);
         const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
         const u0 = Math.max(0.0005, Math.min(aStart, aEnd)), u1 = Math.min(0.9995, Math.max(aStart, aEnd));
         if (!(u1 > u0)) return null;

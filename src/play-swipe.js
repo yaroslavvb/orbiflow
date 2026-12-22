@@ -11,6 +11,7 @@
 import { flowAt } from './play-keep.js';
 import { frameAt, inv, ORIGIN } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
+import { wrapPi } from './gl-math.js';
 
 const STEER_TAU = 65;
 
@@ -31,7 +32,7 @@ export function takeActiveSwipe(q) {
 /** From one heading to another the shorter way round: da, how far that is, and a, the angle a part f of the way there. */
 export function between(from, to, f = 0) {
   const a0 = Math.atan2(from[1], from[0]), a1 = Math.atan2(to[1], to[0]);
-  const da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+  const da = wrapPi(a1 - a0);
   return { a: a0 + da * f, da };
 }
 

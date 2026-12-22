@@ -6,6 +6,7 @@ import { inv, mul, tidy, rot, frameAt, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
 import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
+import { wrapPi } from './gl-math.js';
 
 const JX = [0, 0, 1, 0, 0, 0, 1, 0, 0];
 
@@ -62,7 +63,7 @@ function blendGenerator(B, e) {
   if (dot < -0.65 && s0 > 1e-9 && s1 > 1e-9) {
     const ang0 = Math.atan2(v0[1], v0[0]);
     const ang1 = Math.atan2(v1[1], v1[0]);
-    const dAng = Math.atan2(Math.sin(ang1 - ang0), Math.cos(ang1 - ang0));
+    const dAng = wrapPi(ang1 - ang0);
     const R = rot(e * dAng);
     const Ri = rot(-e * dAng);
     const A0r = mul(R, mul(A0, Ri));

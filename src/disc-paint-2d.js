@@ -24,7 +24,7 @@ import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, nowMs } from './browser.js';
-import { clamp01 } from './gl-math.js';
+import { clamp01, wrapTurn } from './gl-math.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
@@ -635,10 +635,10 @@ export function createDiscPaint2D() {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       const e1 = [Math.cos(phi + al), Math.sin(phi + al)], e2 = [Math.cos(phi - al), Math.sin(phi - al)], q = n[2] + s;
       if (Math.abs(q) < 1e-7 * h) { to(path, e1[0], e1[1], true); to(path, e2[0], e2[1], false); return [phi, al]; }
-      const C0 = n[0] / q, C1 = n[1] / q, Rc = Math.sqrt(1 + s * s) / Math.abs(q), wrap = (a) => a - TAU * Math.round(a / TAU);
+      const C0 = n[0] / q, C1 = n[1] / q, Rc = Math.sqrt(1 + s * s) / Math.abs(q);
       // (the middle of the arc: on the line through the disc's middle and the circle's, on the side towards the disc's)
       const t1 = Math.atan2(e1[1] - C1, e1[0] - C0), t2 = Math.atan2(e2[1] - C1, e2[0] - C0), tm = q > 0 ? phi + Math.PI : phi;
-      const a = wrap(tm - t1), b = wrap(t2 - tm), m = Math.max(6, Math.min(140, Math.ceil((Rpx * Rc * (Math.abs(a) + Math.abs(b))) / 7)));
+      const a = wrapTurn(tm - t1), b = wrapTurn(t2 - tm), m = Math.max(6, Math.min(140, Math.ceil((Rpx * Rc * (Math.abs(a) + Math.abs(b))) / 7)));
       for (let i = 0; i <= m; i++) { const t = t1 + ((a + b) * i) / m; to(path, C0 + Rc * Math.cos(t), C1 + Rc * Math.sin(t), i === 0); }
       return [phi, al];
     };

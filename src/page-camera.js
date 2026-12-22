@@ -19,6 +19,7 @@ import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, 
 import { isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
+import { wrapPi } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
 import { ROSETTE_CELL, rosetteTurn, rosetteShare } from './euclidean.js';
@@ -138,7 +139,7 @@ export function createPageCamera({ page, ask, parts }) {
   function slideFlat(from, to) {
     const ec = activeEuclidChart(), dx = to[0] - from[0], dy = to[1] - from[1];
     if (ec === 'riemann') rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
-    else if (ec === 'ring') slideRing(Math.atan2(Math.sin(dx), Math.cos(dx)), true);
+    else if (ec === 'ring') slideRing(wrapPi(dx), true);
     else if (!lockedRosette()) slidePlane(dx, dy);
     else {
       const P = rosettePoint(), h = handFlat();
