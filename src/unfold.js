@@ -114,7 +114,7 @@ function coneClasses(group, cones) {
     if (cls[i] >= 0) continue;
     cls[i] = k;
     for (let j = i + 1; j < cones.length; j++) {
-      if (cls[j] < 0 && cones[j].order === cones[i].order && !!cones[j].onMirror === !!cones[i].onMirror && same(cones[i], cones[j])) cls[j] = k;
+      if (cls[j] < 0 && cones[j].order === cones[i].order && cones[j].onMirror === cones[i].onMirror && same(cones[i], cones[j])) cls[j] = k;
     }
     k++;
   }
@@ -139,51 +139,42 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   const group = BY_ID[id], domain = buildDomain(group);
   const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)));
   const M = fold.mesh, n = M.n;                     // (draw from the fold's mesh: a fold may hand back a finer one)
-  const size = domain.size;
-  let print = null;
-  try { print = printFor(group, pattern) || null; } catch { print = null; }
+  const size = domain.size, print = printFor(group, pattern);
 
   // the seams' colours, as the plane of The Folding gives them to a tile it sees for the first time: the classes of
   // glued edges in their order take the palette's colours in theirs
   const seamCls = [...new Set(domain.edges.filter((e) => e.kind === 'cut').map((e) => e.cls))].sort((a, b) => a - b);
-  const colourOf = (e) => hexToRgb(classColor(Math.max(0, seamCls.indexOf(e.cls))));
 
   // the boundary: one line per edge of the tile
-  const edges = [];
-  for (const b of M.boundary) {
-    if (!b || !b.pts || b.pts.length < 4) continue;
-    const e = domain.edges[b.edge], mirror = !e || e.kind === 'mirror';
-    edges.push({ edge: b.edge, mirror, color: mirror ? null : colourOf(e), seam: mirror ? -1 : Math.max(0, seamCls.indexOf(e.cls)), pts: b.pts, cells: b.cells, out: new Float32Array(3 * (b.pts.length >> 1)) });
-  }
+  const edges = M.boundary.map(({ edge, pts, cells }) => {
+    const mirror = domain.edges[edge].kind === 'mirror', seam = mirror ? -1 : seamCls.indexOf(domain.edges[edge].cls);
+    return { edge, mirror, color: mirror ? null : hexToRgb(classColor(seam)), seam, pts, cells, out: new Float32Array(3 * cells.length) };
+  });
   const seamOf = new Map(edges.map((e) => [e.edge, e.seam]));
   // the creases: where the tile bends on its way, each carried by the piece on its far side
-  const creases = [];
-  for (const c of M.creases || []) {
-    if (!c || !c.pts || c.pts.length < 4) continue;
+  const creases = M.creases.map(({ b, pts }) => {
     const xy = new Float64Array(2 * CREASE_SAMPLES);
     for (let k = 0; k < CREASE_SAMPLES; k++) {
       const u = k / (CREASE_SAMPLES - 1);
-      xy[2 * k] = (1 - u) * c.pts[0] + u * c.pts[2]; xy[2 * k + 1] = (1 - u) * c.pts[1] + u * c.pts[3];
+      xy[2 * k] = (1 - u) * pts[0] + u * pts[2]; xy[2 * k + 1] = (1 - u) * pts[1] + u * pts[3];
     }
-    creases.push({ xy, cell: c.b != null ? c.b : (c.a != null ? c.a : 0), out: new Float32Array(3 * CREASE_SAMPLES) });
-  }
+    return { xy, cell: b, out: new Float32Array(3 * CREASE_SAMPLES) };
+  });
   // the cone points and corners: each takes the piece of the nearest boundary sample
-  const cones = (domain.conePoints || []).map((c) => {
+  const cones = domain.conePoints.map((c) => {
     let cell = 0, bd = Infinity;
     for (const e of edges) {
-      if (!e.cells) continue;
       const k = nearestSample(e.pts, c.x, c.y), d = Math.hypot(e.pts[2 * k] - c.x, e.pts[2 * k + 1] - c.y);
       if (d < bd) { bd = d; cell = e.cells[k]; }
     }
-    if (bd === Infinity && typeof M.locate === 'function') cell = M.locate(c.x, c.y);
-    return { x: c.x, y: c.y, cell, order: c.order, onMirror: !!c.onMirror, label: (c.onMirror ? '∗' : '') + c.order, p: [c.x, c.y, 0] };
+    return { x: c.x, y: c.y, cell, order: c.order, onMirror: c.onMirror, label: (c.onMirror ? '∗' : '') + c.order, p: [c.x, c.y, 0] };
   });
   coneClasses(group, cones).forEach((k, i) => { cones[i].cls = k; });
 
   const scene = {
     id, group, domain, fold, M, n, size, print, seamOf, printU: null,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
-    stops: fold.stops || [], duration: fold.still ? 0 : fold.duration,
+    stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
   };
   // (it is left closed, as the view opens on it)
@@ -258,7 +249,7 @@ export function mapUnfold(scene, t) {
     if (!Number.isFinite(out[0] + out[1] + out[2])) { bad++; out[0] = x; out[1] = y; out[2] = 0; }
     arr[o] = out[0]; arr[o + 1] = out[1]; arr[o + 2] = out[2];
   };
-  for (const e of scene.edges) { const p = e.pts, c = e.cells; for (let k = 0, m = p.length >> 1; k < m; k++) put(p[2 * k], p[2 * k + 1], c ? c[k] : 0, e.out, 3 * k); }
+  for (const e of scene.edges) { const p = e.pts, c = e.cells; for (let k = 0, m = p.length >> 1; k < m; k++) put(p[2 * k], p[2 * k + 1], c[k], e.out, 3 * k); }
   for (const c of scene.creases) for (let k = 0; k < CREASE_SAMPLES; k++) put(c.xy[2 * k], c.xy[2 * k + 1], c.cell, c.out, 3 * k);
   for (const c of scene.cones) put(c.x, c.y, c.cell, c.p, 0);
   scene.axis = [];

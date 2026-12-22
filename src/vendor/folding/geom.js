@@ -102,13 +102,6 @@ export function classify(g, eps = 1e-7) {
 /** The plane as it lies, in space: the map every fold starts from. */
 export function flatMap(x, y, cell, out) { out[0] = x; out[1] = y; out[2] = 0; return out; }
 
-/** `a` as a point of two finite numbers, or null: an option that is missing or malformed. */
-export function pointOf(a) {
-  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
-  const x = Number(a[0]), y = Number(a[1]);
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
-}
-
 /** The mean of a polygon's corners. */
 export function meanOf(poly) {
   let x = 0, y = 0;

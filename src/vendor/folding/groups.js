@@ -1,19 +1,17 @@
 // groups.js — registry of the 17 wallpaper groups and the group-theoretic helpers everything else uses.
 // A Group object:
 //   id        ASCII orbifold symbol: 'o','2222','**','xx','*x','22x','22*','*2222','2*22','442','4*2','*442','333','3*3','*333','632','*632'
-//   label     display symbol (∗ and × glyphs), shape (a nickname for the folded paper: 'pillow', 'cone pouch'), surface (the
-//             orbifold's surface by its plain name: 'sphere', 'disk', 'torus', 'annulus', 'Möbius band', 'Klein bottle',
-//             'projective plane'), topology (the same in the words of Conway's chapter 8, with its points: 'a punched sphere
-//             with a cone point of order 3; its rim is a mirror with a corner of order 3'). No crystallographic name: the
-//             owner, 15 Nov 2026: "get rid of crystallographic notation", the orbifold symbol is the group's name here
+//             No crystallographic name: the owner, 15 Nov 2026: "get rid of crystallographic notation", the orbifold symbol
+//             is the group's name here
+//   shape     a nickname for the folded paper: 'pillow', 'cone pouch'
 //   e1, e2    basis of the translation lattice (world units)
 //   reps      coset representatives of the lattice: every element is  translate(m*e1 + n*e2) ∘ reps[k]
 //   fold      'hinge' | 'torus' | 'cylinder' | 'mobius' | 'klein' | 'crosscap' | 'disc' (a kaleidoscope: its tile is the surface)
 //   kaleido   null, or {group: Group (the kaleidoscope), cell: [[x,y],...] CCW polygon T, glued: [bool per side]}
 //             side i runs cell[i] -> cell[(i+1)%n]; glued[i] is true when the reflection in that side is NOT in this group
 //             (the two copies of T are joined there); false when it is a mirror of this group (an open rim).
-//   warp      Group under which the "wavy cut" displacement field must be equivariant (kaleido.group when there is one, else itself)
-//   presets   [{name, seed:[x,y], metric?:[q11,q12,q22]}]  — named cuts; presets[0] is the default
+//   presets   [{ seed: [x,y], metric?: [q11,q12,q22] }]: the cut the tile is opened on
+//   cellArea, domainArea   of the lattice cell and of a fundamental domain
 //   viewHalf  half-width of the square world window the plane view shows, centred on `center`
 //   center    [x,y] centre of that window (default: centroid of the lattice cell)
 
@@ -23,28 +21,10 @@ import rollData from './groupdata/roll.js';
 import crosscapData from './groupdata/crosscap.js';
 import kaleidoData from './groupdata/kaleido.js';
 
-/** The tidy surfaces the 17 orbifolds have, longest name first, each with its place in the Classification of Surfaces page. */
-const TIDY = [
-  ['a sphere with a crosscap', 'zip&kind=crosscap'], ['a sphere with a handle', 'name&k=torus'],
-  ['a twice-punched sphere', 'name&k=annulus'], ['a punched crosscap', 'name&k=mobius'], ['a pair of crosscaps', 'name&k=klein'],
-  ['a punched sphere', 'name&k=disk'], ['a sphere', 'tidy'],
-];
-
-function buildRaw(raw) {
-  const g = {
-    id: raw.id || null, label: raw.label || '', shape: raw.shape || '', surface: raw.surface || '', topology: raw.topology || '',
-    e1: raw.e1.slice(), e2: raw.e2.slice(), reps: raw.reps.map((r) => ({ ...r })),
-    fold: raw.fold || null, kaleido: null, warp: null,
-    presets: (raw.presets || []).map((p) => ({ ...p })), viewHalf: raw.viewHalf || 1.2,
-  };
-  // the surface as a tidy one of Conway's chapter 8 — the first words of `topology` — and where the Classification of
-  // Surfaces page shows it (its hash: an example of its tab 4, the crosscap of tab 1, or tab 2)
-  const tidy = TIDY.find((t) => g.topology.startsWith(t[0]));
-  g.tidy = tidy ? tidy[0] : ''; g.tidyAt = tidy ? tidy[1] : '';
-  g.cellArea = Math.abs(g.e1[0] * g.e2[1] - g.e1[1] * g.e2[0]);
-  g.domainArea = g.cellArea / g.reps.length;
-  g.center = raw.center ? raw.center.slice() : [(g.e1[0] + g.e2[0]) / 2, (g.e1[1] + g.e2[1]) / 2];
-  return g;
+/** A Group (or the kaleidoscope behind one) from its data: its areas, and the window's centre where none is given. */
+function groupOf(raw) {
+  const { e1, e2, reps } = raw, cellArea = Math.abs(e1[0] * e2[1] - e1[1] * e2[0]);
+  return { center: [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2], ...raw, cellArea, domainArea: cellArea / reps.length };
 }
 
 /** Lattice coordinates (s, t) of the vector (x, y): (x, y) = s*e1 + t*e2. */
@@ -57,8 +37,8 @@ export function latticeCoords(group, x, y, out = [0, 0]) {
 }
 
 /** Is the isometry g an element of the group? */
-export function contains(group, g, eps = 1e-6) {
-  const st = [0, 0];
+function contains(group, g) {
+  const st = [0, 0], eps = 1e-6;
   for (const r of group.reps) {
     if (Math.abs(r.a - g.a) > eps || Math.abs(r.b - g.b) > eps || Math.abs(r.c - g.c) > eps || Math.abs(r.d - g.d) > eps) continue;
     latticeCoords(group, g.tx - r.tx, g.ty - r.ty, st);
@@ -68,18 +48,17 @@ export function contains(group, g, eps = 1e-6) {
 }
 
 /**
- * All group elements g with |g(q) - (cx, cy)| <= radius, where q = (qx, qy) is any reference point
- * (default: group.center). Each element is returned once, as a fresh isometry object with an extra
- * field `rep` (index into group.reps).
+ * All group elements g with |g(q) - (cx, cy)| <= radius, where q = (qx, qy) is any reference point: each once, as a
+ * fresh isometry object.
  */
-export function elementsNear(group, cx, cy, radius, qx = group.center[0], qy = group.center[1]) {
+export function elementsNear(group, cx, cy, radius, qx, qy) {
   const { e1, e2 } = group;
   const out = [];
   const st = [0, 0], p = [0, 0];
   // generous integer search range: radius measured in lattice coordinates
   const minH = group.cellArea / Math.max(Math.hypot(e1[0], e1[1]), Math.hypot(e2[0], e2[1]));
   const N = Math.ceil(radius / minH) + 2;
-  group.reps.forEach((r, k) => {
+  for (const r of group.reps) {
     apply(r, qx, qy, p);
     latticeCoords(group, cx - p[0], cy - p[1], st);
     const m0 = Math.round(st[0]), n0 = Math.round(st[1]);
@@ -87,11 +66,11 @@ export function elementsNear(group, cx, cy, radius, qx = group.center[0], qy = g
       for (let n = n0 - N; n <= n0 + N; n++) {
         const x = p[0] + m * e1[0] + n * e2[0], y = p[1] + m * e1[1] + n * e2[1];
         if (Math.hypot(x - cx, y - cy) <= radius) {
-          out.push({ a: r.a, b: r.b, c: r.c, d: r.d, tx: r.tx + m * e1[0] + n * e2[0], ty: r.ty + m * e1[1] + n * e2[1], rep: k });
+          out.push({ a: r.a, b: r.b, c: r.c, d: r.d, tx: r.tx + m * e1[0] + n * e2[0], ty: r.ty + m * e1[1] + n * e2[1] });
         }
       }
     }
-  });
+  }
   return out;
 }
 
@@ -149,26 +128,17 @@ export function symmetryElements(group, cx, cy, radius) {
   return { centers: cs, mirrors: ms, glides: [...glides.values()] };
 }
 
-function finish(raw) {
-  const g = buildRaw(raw);
-  if (raw.kaleido) {
-    const kg = buildRaw(raw.kaleido);
-    const cell = raw.kaleido.cell.map((p) => p.slice());
-    const glued = cell.map((p, i) => !contains(g, reflThrough(p, cell[(i + 1) % cell.length])));
-    g.kaleido = { group: kg, cell, glued };
-  }
-  g.warp = raw.warpGroup ? buildRaw(raw.warpGroup) : (g.kaleido ? g.kaleido.group : g);
-  return g;
-}
-
 // Display order: by point-group order, the tiers of the Hasse diagram (o on top).
 const ORDER = ['o', '2222', '**', 'xx', '*x', '333', '22x', '22*', '*2222', '2*22', '442', '632', '3*3', '*333', '4*2', '*442', '*632'];
-const all = [...hingeData, ...rollData, ...crosscapData, ...kaleidoData].map(finish);
+const DATA = [...hingeData, ...rollData, ...crosscapData, ...kaleidoData];
 
 /** The 17 groups in display order. */
 export const GROUPS = ORDER.map((id) => {
-  const g = all.find((x) => x.id === id);
-  if (!g) throw new Error('missing group ' + id);
+  const g = groupOf(DATA.find((x) => x.id === id));
+  if (g.kaleido) {
+    const { cell, ...kal } = g.kaleido;
+    g.kaleido = { group: groupOf(kal), cell, glued: cell.map((p, i) => !contains(g, reflThrough(p, cell[(i + 1) % cell.length]))) };
+  }
   return g;
 });
 
