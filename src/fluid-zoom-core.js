@@ -43,11 +43,6 @@ function createRectDoubleFbo(gl, w, h, fmt) {
   return dbl;
 }
 
-/** Create a square ping-pong double FBO with `.size` alias on top of `gl-utils.createDoubleFbo`. */
-function createSquareDoubleFbo(gl, size, fmt) {
-  return createRectDoubleFbo(gl, size, size, fmt);
-}
-
 function setUniform2i(gl, loc, x, y) {
   if (loc === undefined || loc === null) return;
   if (typeof gl.uniform2i === 'function') gl.uniform2i(loc, x, y);
@@ -466,10 +461,6 @@ export function createZoomRuntime(gl, {
     return true;
   }
 
-  function resizeDye(newRes, keepMs = 0) {
-    return resizeGrid(newRes, newRes, curSimW, curSimH, keepMs);
-  }
-
   function cleanupCorePending() {
     if (pendingBatch) {
       cleanupStagedPrograms(gl, pendingBatch);
@@ -614,7 +605,7 @@ export function createZoomRuntime(gl, {
     getDyeRes: () => Math.max(curDyeW, curDyeH),
     getDyeSize: () => [curDyeW, curDyeH],
     getSimSize: () => [curSimW, curSimH],
-    resizeDye, resizeGrid, releaseSpareDye,
+    resizeGrid, releaseSpareDye,
     getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
     startBatch,
     linkCompiledItem,
@@ -633,7 +624,6 @@ export function createZoomRuntime(gl, {
     setUniform2i: (loc, x, y) => setUniform2i(gl, loc, x, y),
     pollReady,
     warmStep,
-    warmSplatStep,
     ensureSplatProgs,
     splatFailed: () => splatFailed || failed,
     dispose(extraPrograms = []) {

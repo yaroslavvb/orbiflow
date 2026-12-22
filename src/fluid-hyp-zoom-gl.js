@@ -18,13 +18,13 @@ import {
 import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL,
   buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
-  createRectFbo, createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
+  createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
   assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
   finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
   evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
   lockFactorNow, smoothCurlScale, setUniform1fIf, snapHalfSpan, createZoomFilm,
 } from './fluid-zoom-core.js';
-import { buildCatmull5TapGLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
+import { TURN_OVER_GLSL } from './fluid-shaders-common.js';
 import { readMaxTexSize } from './device-profile.js';
 
 defineFlag('fluid.hypZoom', true, {
@@ -807,7 +807,6 @@ export function createFluidHypZoomGL(
     if (u.uWinMode != null) gl.uniform1i(u.uWinMode, curWinMode);
     if (u.uWinCenter != null) gl.uniform2f(u.uWinCenter, curWinCenter[0], curWinCenter[1]);
     if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, curWinHalf[0], curWinHalf[1]);
-    if (u.uHalfR != null) gl.uniform1f(u.uHalfR, curHalfR);
     gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(curM, mat3Scratch));
     bindStreamInk(u, 1);
   }
@@ -884,7 +883,6 @@ export function createFluidHypZoomGL(
     bindDomainUniforms(p.u, 2);
     if (p.u.uRes2 != null) rt.setUniform2i(p.u.uRes2, w, h);
     if (p.u.uPrevRes2 != null) rt.setUniform2i(p.u.uPrevRes2, prevState.w, prevState.h);
-    if (p.u.uRes != null) gl.uniform1i(p.u.uRes, w);
     gl.uniform1i(p.u.uForceInit, forceInit ? 1 : 0);
     gl.uniform1i(p.u.uIsVel, isVel ? 1 : 0);
     gl.uniform1f(p.u.uParentRes, parentRes);
@@ -894,8 +892,6 @@ export function createFluidHypZoomGL(
     if (p.u.uPrevWinMode != null) gl.uniform1i(p.u.uPrevWinMode, prevState.mode);
     if (p.u.uPrevWinCenter != null) gl.uniform2f(p.u.uPrevWinCenter, prevState.center[0], prevState.center[1]);
     if (p.u.uPrevWinHalf != null) gl.uniform2f(p.u.uPrevWinHalf, prevState.half[0], prevState.half[1]);
-    if (p.u.uHalfR != null) gl.uniform1f(p.u.uHalfR, Math.max(nextHalf[0], nextHalf[1]));
-    if (p.u.uPrevHalfR != null) gl.uniform1f(p.u.uPrevHalfR, Math.max(prevState.half[0], prevState.half[1]));
     gl.uniformMatrix3fv(p.u.uShiftM, false, shiftM === I3 ? IDENTITY_COL3 : toColMajor3(shiftM, mat3Scratch));
     gl.uniform1f(p.u.uShiftDet, shiftDet);
     gl.uniformMatrix3fv(p.u.uMNow, false, toColMajor3(nextM, mat3Scratch));
@@ -1343,7 +1339,6 @@ export function createFluidHypZoomGL(
         if (u.uWinMode != null) gl.uniform1i(u.uWinMode, curWinMode);
         if (u.uWinCenter != null) gl.uniform2f(u.uWinCenter, curWinCenter[0], curWinCenter[1]);
         if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, curWinHalf[0], curWinHalf[1]);
-        if (u.uHalfR != null) gl.uniform1f(u.uHalfR, curHalfR);
       };
       if (!dyeOnly) sinceInk += dt;
       runZoomPdeStep({
@@ -1370,7 +1365,6 @@ export function createFluidHypZoomGL(
         },
         bindPressureSize: (u, sw, sh) => {
           if (u.uRes2 != null) rt.setUniform2i(u.uRes2, sw, sh);
-          if (u.uRes != null) gl.uniform1i(u.uRes, sw);
         },
         onBeforeDyeAnchor: () => {
           if (!dyeOnly && parentDyeTex && parentDyeAnchorFbo) {
@@ -1389,7 +1383,6 @@ export function createFluidHypZoomGL(
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, bindAnchorDye(3));
           if (u.uRes2 != null) rt.setUniform2i(u.uRes2, DYE_W, DYE_H);
-          if (u.uRes != null) gl.uniform1i(u.uRes, DYE_W);
         },
         dyeOnly,
       });

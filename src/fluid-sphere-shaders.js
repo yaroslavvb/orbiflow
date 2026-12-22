@@ -986,7 +986,6 @@ export const SPHERE_FLUID_SHADERS = Object.freeze({
   SEEP_DYE_FS,
   DISPLAY_FS,
   maxSplatCopies: MAX_SPHERE_SPLAT_COPIES,
-  maxGroup: MAX_SPHERE_GROUP,
 });
 
 // The moving sphere's shutter, in two passes (fluid-sphere-gl.js, render): the second lays n2 moments evenly over the
