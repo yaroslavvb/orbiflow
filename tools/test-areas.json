@@ -386,6 +386,7 @@
     "src/surface-quality.js": "meters",
     "src/surface-shapes.js": "sphere3d",
     "src/surface-thumb.js": "sphere3d",
+    "src/surface-view-pics.js": "ui",
     "src/surface-views.js": "sphere3d",
     "src/swipe-force.js": "motion",
     "src/tab-dots.js": "ui",

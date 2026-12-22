@@ -19,68 +19,22 @@
 
 import { sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
-import { printedShape, movingShapes, drawMovingShape } from './printed-shapes.js';
+import { printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose } from './gl3-model.js';
-import { thumbOf } from './surface-thumb.js';
-import { mirrorCol } from './gl3-mesh.js';
+import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
+import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
 
 const KEY_PX = 26, TILE_PX = 64;
 
-/** The page's own figure as a sign: its ball, and a mark for each handle, cross-cap and mirror on it, in the figure's inks. */
-function drawFigure(g, px, surface, inks) {
-  const c = px / 2, R = px * 0.3, cy = px * 0.58, hex = (v, k = 1) => `rgb(${v.map((x) => Math.round(255 * Math.max(0, Math.min(1, x * k)))).join(',')})`;
-  const red = hex(inks.mirror), marks = [];
-  for (let i = 0; i < surface.handles; i++) marks.push('o');
-  for (let i = 0; i < surface.cross; i++) marks.push('x');
-  for (let i = 0; i < surface.rims; i++) marks.push('*');
-  const n = marks.length, spread = Math.min(1.15, 0.62 * (n - 1));
-  const at = (i) => -Math.PI / 2 + (n > 1 ? -spread + (2 * spread * i) / (n - 1) : 0);
-  g.clearRect(0, 0, px, px);
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  // (handles first: the ball covers their feet)
-  marks.forEach((kind, i) => {
-    if (kind !== 'o') return;
-    const a = at(i), hx = c + Math.cos(a) * R * 1.02, hy = cy + Math.sin(a) * R * 1.02;
-    g.save(); g.translate(hx, hy); g.rotate(a + Math.PI / 2);
-    g.strokeStyle = hex(inks.front, 0.78); g.lineWidth = px * 0.105;
-    g.beginPath(); g.ellipse(0, 0, R * 0.36, R * 0.5, 0, Math.PI, 2 * Math.PI); g.stroke();
-    g.strokeStyle = hex(inks.front, 1.02); g.lineWidth = px * 0.062;
-    g.beginPath(); g.ellipse(0, 0, R * 0.36, R * 0.5, 0, Math.PI, 2 * Math.PI); g.stroke();
-    g.restore();
-  });
-  const ball = g.createRadialGradient(c - R * 0.36, cy - R * 0.4, R * 0.08, c, cy, R * 1.05);
-  ball.addColorStop(0, hex(inks.front, 1.2)); ball.addColorStop(0.55, hex(inks.front, 1)); ball.addColorStop(1, hex(inks.front, 0.7));
-  g.fillStyle = ball;
-  g.beginPath(); g.arc(c, cy, R, 0, 2 * Math.PI); g.fill();
-  marks.forEach((kind, i) => {
-    const a = at(i), ux = Math.cos(a), uy = Math.sin(a);
-    if (kind === 'x') {
-      // (a cross-cap: the red seam the figure has, and its bead)
-      g.strokeStyle = red; g.lineWidth = Math.max(1.4, px * 0.07);
-      g.beginPath(); g.moveTo(c + ux * R * 0.62, cy + uy * R * 0.62); g.lineTo(c + ux * R * 1.12, cy + uy * R * 1.12); g.stroke();
-      g.fillStyle = red;
-      g.beginPath(); g.arc(c + ux * R * 1.16, cy + uy * R * 1.16, Math.max(1.3, px * 0.055), 0, 2 * Math.PI); g.fill();
-    } else if (kind === '*') {
-      // (a mirror: the red rim of the surface's edge, seen a little from the side)
-      g.save(); g.translate(c + ux * R * 0.86, cy + uy * R * 0.86); g.rotate(a + Math.PI / 2);
-      g.fillStyle = hex(inks.back, 0.9);
-      g.beginPath(); g.ellipse(0, 0, R * 0.34, R * 0.16, 0, 0, 2 * Math.PI); g.fill();
-      g.strokeStyle = red; g.lineWidth = Math.max(1.2, px * 0.05);
-      g.beginPath(); g.ellipse(0, 0, R * 0.34, R * 0.16, 0, 0, 2 * Math.PI); g.stroke();
-      g.restore();
-    }
-  });
-}
-
 export function createSurfaceViews(deps) {
   const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
-  const poses = new Map(), pics = new Map();
+  const poses = new Map();
   let open = false, shown = '', selected = '', keyFor = '', boardFor = '', work = 0;
 
   const sigNow = () => { const m = getModel(); return m ? sigOf(m) : null; };
@@ -100,33 +54,8 @@ export function createSurfaceViews(deps) {
     return id && list().some((d) => d.id === id) ? id : '';
   }
   const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
-  const inks = () => { const th = stage.theme || {}; return { front: th.front || [0.5, 0.79, 0.75], back: th.back || [0.93, 0.85, 0.63], mirror: mirrorCol(th) }; };
-  const ratio = () => Math.max(1, Math.min(3, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+  const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey });
 
-  /**
-   * A drawing's picture (or the figure's sign, id '') behind an element of `css` px: made once for each size and
-   * theme. (A background and no canvas: every canvas that stands in a pane is held to fill it, viewport-fidelity.js;
-   * and no image tag: the page is one file that loads nothing, and its build refuses the tag, tools/build.mjs.)
-   */
-  let scratch = null;
-  function paint(el, id, css) {
-    const px = Math.round(css * ratio()), tone = isDark() ? 'd' : 'l', at = `${id}|${px}|${tone}|${id ? '' : surfaceKey()}`;
-    if (el.dataset.pic === at) return;
-    let url = pics.get(at);
-    if (!url) {
-      if (!scratch) scratch = document.createElement('canvas');
-      scratch.width = px; scratch.height = px;
-      const g = scratch.getContext('2d');
-      if (!g) return;
-      if (!id) { const s = surfaceOf(sigNow()); if (s) drawFigure(g, px, s, inks()); }
-      else if (movingShapes[id]) drawMovingShape(g, id, px, inks().front);
-      else { const shape = SHAPES[id]; if (!shape) return; g.putImageData(new ImageData(thumbOf(shape, px, inks()), px, px), 0, 0); }
-      url = scratch.toDataURL('image/png');
-      pics.set(at, url);
-    }
-    el.style.backgroundImage = `url("${url}")`;
-    el.dataset.pic = at;
-  }
   /** What is still to be drawn or worked out is done a piece at a time, after the press has been answered. */
   function later(jobs) {
     const mine = ++work;
@@ -149,8 +78,19 @@ export function createSurfaceViews(deps) {
     if (pic) paint(pic, id, KEY_PX);
   }
 
+  /** A drawing's tile: its picture (still to be painted), and its name under it. */
+  function tileOf(d) {
+    const tile = document.createElement('button'), pic = document.createElement('span'), t = document.createElement('span');
+    tile.type = 'button'; tile.className = 'sv-tile'; tile.dataset.sv = d.id; tile.setAttribute('role', 'radio'); tile.title = d.name;
+    pic.className = 'sv-pic'; pic.setAttribute('aria-hidden', 'true');
+    t.className = 'sv-name'; t.textContent = d.name;
+    // Scale down labels containing long single words (e.g. Dodecahedron, Pseudosphere) so they do not break mid-word inside 88 px tiles.
+    if (d.name.split(/\s+/).some((w) => w.length >= 11)) t.style.fontSize = '10.8px';
+    tile.append(pic, t);
+    return { tile, pic };
+  }
   function syncBoard() {
-    if (!board || !open) return;
+    if (!open) return;
     const all = list(), id = now(), want = `${surfaceKey()}|${isDark() ? 'd' : 'l'}|${all.map((d) => d.id).join()}`;
     if (want !== boardFor) {
       boardFor = want;
@@ -158,20 +98,14 @@ export function createSurfaceViews(deps) {
       board.textContent = '';
       const jobs = [];
       for (const d of [{ id: '', name: figureName(sigNow()) }, ...all]) {
-        const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('span');
-        b.type = 'button'; b.className = 'sv-tile'; b.dataset.sv = d.id; b.setAttribute('role', 'radio'); b.title = d.name;
-        c.className = 'sv-pic'; c.setAttribute('aria-hidden', 'true');
-        t.className = 'sv-name'; t.textContent = d.name;
-        // Scale down labels containing long single words (e.g. Dodecahedron, Pseudosphere) so they do not break mid-word inside 88 px tiles.
-        if (d.name.split(/\s+/).some((w) => w.length >= 11)) t.style.fontSize = '10.8px';
-        b.append(c, t);
-        board.append(b);
-        if (d.id) jobs.push(() => paint(c, d.id, TILE_PX)); else paint(c, '', TILE_PX);
+        const { tile, pic } = tileOf(d);
+        board.append(tile);
+        if (d.id) jobs.push(() => paint(pic, d.id, TILE_PX)); else paint(pic, '', TILE_PX);
       }
       // (and where each closed drawing passes through itself, so that the press that asks for it is answered at once)
       for (const d of all) jobs.push(() => { if (SHAPES[d.id]) seamsOf(SHAPES[d.id]); });
       later(jobs);
-      if (had) focusQuiet(board.querySelector('[aria-checked="true"]') || board.firstElementChild);
+      if (had) focusQuiet(chosenIn(board));
     }
     for (const b of board.children) { const on = b.dataset.sv === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   }
@@ -183,14 +117,14 @@ export function createSurfaceViews(deps) {
     board.hidden = false;
     key.setAttribute('aria-expanded', 'true');
     syncBoard();
-    focusQuiet(board.querySelector('[aria-checked="true"]') || board.firstElementChild);
+    focusQuiet(chosenIn(board));
     record('surface-views', { to: 'open' });
   }
   function close(restoreFocus = false) {
     if (!open) return;
     open = false; work++;
-    if (board) board.hidden = true;
-    if (key) key.setAttribute('aria-expanded', 'false');
+    board.hidden = true;
+    key.setAttribute('aria-expanded', 'false');
     if (restoreFocus) focusQuiet(key);
     record('surface-views', { to: 'close' });
   }
@@ -268,7 +202,7 @@ export function createSurfaceViews(deps) {
       close: () => close(false),
       state: () => ({
         // (key: the key is on the page to be pressed, not only wanted: page.css puts it away while the figure is worked on)
-        key: !!key && !key.hidden && key.getClientRects().length > 0,
+        key: !key.hidden && key.getClientRects().length > 0,
         offered: list().length > 0,
         open,
         now: now(),
@@ -277,7 +211,7 @@ export function createSurfaceViews(deps) {
         shown,
         list: list().map((d) => ({ id: d.id, name: d.name })),
         figure: figureName(sigNow()),
-        tiles: board ? [...board.children].map((b) => ({ id: b.dataset.sv, name: (b.querySelector('.sv-name') || {}).textContent || '', on: b.getAttribute('aria-checked') === 'true', pic: !!(b.querySelector('.sv-pic') || { dataset: {} }).dataset.pic })) : [],
+        tiles: [...board.children].map((b) => ({ id: b.dataset.sv, name: b.querySelector('.sv-name').textContent, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('.sv-pic').dataset.pic })),
       }),
     },
   });
