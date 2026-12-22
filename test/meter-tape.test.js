@@ -197,7 +197,7 @@ test('what the host runs of the meters\' own files is named, file by file, and -
   assert.ok(by('vsync.js', 'createFrameEndClock').includes('loop.js'), 'the frame-end clock (vsync.js), the host\'s: loop.js');
   assert.ok(by('vsync.js', 'defaultSlowScreens').some((w) => /the tape's door/.test(w)), 'what the tape\'s door reads before the monitor is made');
   for (const d of T.DOORS.filter((x) => !x.outside)) assert.equal(by(d.file, d.factory).length, 0, `${d.factory}: a door's maker is the tape's, not the host's`);
-  assert.ok(by('fidelity-math.js', 'computeCameraFidelityMotion').includes('page-fidelity.js'), 'the camera\'s motion: taken from fidelity.js, made in fidelity-math.js');
+  assert.ok(by('fidelity-math.js', 'computeCameraFidelityMotion').includes('frame-travel.js'), 'the camera\'s motion: taken from fidelity.js, made in fidelity-math.js');
   assert.ok(by('fidelity-math.js', 'STATS_FS').includes('fidelity-gl.js'), 'the GL pipe\'s shaders: the outside is the host\'s');
   assert.ok(by('rhythm.js', 'createRhythm').includes('through vendor/motion/motion-60hz.js'), 'the rhythm, run by the pacer: a file of the meters\' own the host runs');
   assert.ok(by('rhythm.js', 'begunLate').includes('canvas-probe.js'));

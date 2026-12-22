@@ -134,6 +134,7 @@
     "src/fluid-zoom-gl.js": "fluid",
     "src/frame-clock.js": "motion",
     "src/frame-state.js": "motion",
+    "src/frame-travel.js": "meters",
     "src/gen-chip.js": "ui",
     "src/gen-names.js": "model",
     "src/gen-omit.js": "model",
