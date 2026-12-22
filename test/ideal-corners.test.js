@@ -14,7 +14,8 @@ import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setLen,
 import { friezeOf, FRIEZES } from '../src/signature.js';
 import { scene, rims, pick, neckDepth, FAR, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE, OVERLAP } from '../src/pattern.js';
 import { kaleidoPolys, CORNER_SIZE } from '../src/commas.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { rng } from './support.js';
 
 const INF = Infinity;

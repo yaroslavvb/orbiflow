@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { guestKeys, createGuestKinds, otherKind, kindOf, GUEST_DEFAULT, GUEST_KINDS } from '../src/page-guest-kinds.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { STEP_REST_MS, stepCountOf } from '../src/zipview.js';
 import { OPEN_HOLD_MS } from '../src/unfoldview.js';
 import { patchOf } from '../src/zipword.js';

@@ -9,7 +9,9 @@ import { cut, canCut, join, landmarks } from '../src/carve.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setLen, setTw, encode, decode, sigText } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { framesOf, retie, sizesFor, polysFor } from '../src/commas.js';
-import { build, planCut, retarget, mix, pose } from '../src/figure.js';
+import { build, retarget, mix } from '../src/figure-layout.js';
+import { planCut } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
 import { rng } from './support.js';
 
 const SURF = [[[3, 3], 1], [[], 2], [[3], 1], [[2, 2, 2], 1], [[], 3], [[2, 3, 4], 2], [[2, 2], 1], [[2, 2, 2, 2], 1], [[3], 2]];

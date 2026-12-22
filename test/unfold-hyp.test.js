@@ -15,7 +15,8 @@ import { hypUnfoldKey, canUnfoldHyp, buildUnfoldHyp, patternDisc, DENSITY, HORN_
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { __test as R3 } from '../src/vendor/zipper/render3d.js';
 import { OUTLINE, OUTLINE_MAX, OUTLINE_FAINT, OUTLINE_ALL } from '../src/vendor/folding/hyperbolic/tiling.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { marked } from '../src/marks.js';
 
 const THEME = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] };

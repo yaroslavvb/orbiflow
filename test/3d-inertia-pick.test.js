@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { pickFeature } from '../src/gl3.js';
 import { viewOf, axesOf, qangle, flingVelocity, createSpinStepper, SPIN_TAU, SPIN_TURN } from '../src/turn.js';
 import { HOME_EYE } from '../src/round-plate.js';

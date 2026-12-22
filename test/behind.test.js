@@ -15,7 +15,8 @@ import { buildUnfold, mapUnfold, unfoldLines, tilingLines, mapTiling, paperOf, s
 import { PRINT_OPACITY } from '../src/vendor/folding/palette.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 
 // ---- the Surface's labels ---------------------------------------------------------------------------------------------
 const EYE = [0, 10, 0];                                        // (the eye, on the y axis: it looks down it at the middle)

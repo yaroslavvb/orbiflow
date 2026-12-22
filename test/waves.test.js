@@ -17,7 +17,7 @@ import { makeModel, parseSignature, piecesOf, cutsOf, setLen, refresh } from '..
 import { JET_INKS, JET_ENGINE } from '../src/jets.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PRINTS, enginePrint, isFlow, jetsLike } from '../src/print-kinds.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { createWavesGL } from '../src/waves-gl.js';
 import { overWallXYGLSL } from '../src/fluid-shaders-common.js';

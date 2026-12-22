@@ -7,7 +7,8 @@
 // type, and here every mirror polygon of up to five corners whose orders are 2, 3 or ∞. (One end's own numbers: at the end.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, pose, hornsOf, MOUTH_HALF, HORN_LEN, HORN_HAIR, HORN_STEPS } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose, hornsOf, MOUTH_HALF, HORN_LEN, HORN_HAIR, HORN_STEPS } from '../src/figure.js';
 import { buildExtendedMesh, emitLocalSpike } from '../src/gl3-mesh.js';
 import { computeMeshSanity } from '../src/gl3.js';
 import { CUSP_FADE, CUSP_FALL, CUSP_GAP, END_COLS, HORN_GAP, cuspHalf, cuspLeft, cuspTint, plateSheet } from '../src/open-end.js';

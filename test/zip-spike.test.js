@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { addSpike, coneRing, coneDir, spikeDims, spikeProfile, dirBetween, SPIKE_SECTORS, SPIKE_RINGS, SPIKE_TIP, MARK_BEYOND, CUSP_SHORT } from '../src/zipspike.js';
-import { spikeOf } from '../src/figure.js';
+import { spikeOf } from '../src/figure-sizes.js';
 import { patchOf } from '../src/zipword.js';
 import { parseSignature, makeModel, featuresOf } from '../src/model.js';
 import { Scene } from '../src/vendor/zipper/geo/scene.js';

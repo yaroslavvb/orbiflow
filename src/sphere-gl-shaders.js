@@ -5,8 +5,6 @@ import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { GLOBE_MAP_RMAX, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from './sphere-shutter.js';
 
-// ---- WebGL2 Shaders ----
-
 const FULLSCREEN_VS = QUAD_VS;
 
 const SPHERE_ZOOM_PATCH_VS = `${GLSL_HEAD}layout(location=0) in vec3 aPos;

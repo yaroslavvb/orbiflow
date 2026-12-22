@@ -22,7 +22,7 @@ import { baseFluidDomain } from '../src/fluid-domain.js';
 import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } from '../src/tc-group.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

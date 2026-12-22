@@ -12,7 +12,7 @@
 //   roomFor(cones)                how much room a ball with those spikes needs in its frame
 //   addSpike(scene, opts)         the spike as a part of a zipper Scene (vendor/zipper/geo/scene.js)
 
-import { spikeOf } from './figure.js';
+import { spikeOf } from './figure-sizes.js';
 
 /** A spike is drawn in this many sectors round its axis, and this many rings from its tip to its foot. */
 export const SPIKE_SECTORS = 20, SPIKE_RINGS = 14;

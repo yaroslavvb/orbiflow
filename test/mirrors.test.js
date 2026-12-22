@@ -10,7 +10,9 @@ import { TileSet } from '../src/tile-set.js';
 import { cut, join } from '../src/carve.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setLen, setTw, encode, decode, sigText } from '../src/model.js';
 import { scene } from '../src/pattern.js';
-import { build, planCut, retarget, pose } from '../src/figure.js';
+import { build, retarget } from '../src/figure-layout.js';
+import { planCut } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
 import { rng } from './support.js';
 
 const SURF = [[[3, 3], 0, 1], [[3, 3, 3], 0, 1], [[2, 3], 0, 2], [[], 1, 1], [[2, 2, 2], 0, 1], [[3], 1, 1], [[], 0, 3], [[2, 3, 4, 5], 0, 1]];

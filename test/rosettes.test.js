@@ -23,7 +23,8 @@ import {
 import { makeModel, featuresOf, cutsOf, piecesOf, rangeOf, sigText, sigToken, encode, decode, fence } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, domainShapeKey, strokeSplats, starterSplats, ROSETTE_RIM, ROSETTE_FADE, ROSETTE_SYMS, MAX_SPLAT_COPIES } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, jetRadius, ROSETTE_NOZZLE, ROSETTE_RING, MAX_JETS, JET_INKS } from '../src/jets.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { describe, keyOfSig, nameOf, geometryOf, partingOf, noteOf } from '../src/describe.js';
 import { kindOf, KIND_IDS } from '../src/kinds.js';
 import { badSpec } from '../src/bad.js';

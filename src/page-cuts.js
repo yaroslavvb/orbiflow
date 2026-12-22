@@ -15,7 +15,8 @@ import { cutsOf, piecesOf, preview, doCut, doJoin, refresh, encode, endTokens } 
 import { retie } from './commas.js';
 import { FN_PRINT, usesScrollLayout } from './print-kinds.js';
 import { canUseFnPrint } from './print-on.js';
-import { planCut, planJoin, retarget } from './figure.js';
+import { planCut, planJoin } from './figure-cut.js';
+import { retarget } from './figure-layout.js';
 import { levelLineIs } from './band-line.js';
 import { keyOf } from './tree.js';
 import { scrollFrameAfter } from './scroll-frame.js';

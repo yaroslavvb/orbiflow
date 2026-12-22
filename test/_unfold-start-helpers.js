@@ -8,7 +8,8 @@ import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';
 import { openUnfoldKey } from '../src/unfold-open.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf, setTw, setLen } from '../src/model.js';
-import { build, pose, retarget } from '../src/figure.js';
+import { build, retarget } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { FAMOUS } from '../src/famous-data.js';
 

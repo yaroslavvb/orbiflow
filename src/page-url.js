@@ -9,7 +9,7 @@
 
 import { encode, endTokens } from './model.js';
 import { PRINTS } from './print-kinds.js';
-import { layoutToken } from './figure.js';
+import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';

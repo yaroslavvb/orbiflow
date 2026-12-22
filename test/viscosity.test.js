@@ -8,7 +8,7 @@ import { JET_LOOKS, JET_ENGINE } from '../src/jets.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { resetFlags } from '../src/flags.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { pageSrc, uiSrc } from './support/page-src.js';

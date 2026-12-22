@@ -14,7 +14,8 @@ import {
 import { hypUnfoldKey, canUnfoldHyp, FUNNEL_FADE } from '../src/unfold-hyp.js';
 import { handleUnfoldKey, canUnfoldHandle, handleParts, handleWorld, buildUnfoldHandle, mapUnfoldHandle, growCopies, foldMesh, tileMesh, ringsFor, HANDLE, RINGS, SHOW, firstCopies, FIRST_ALL, FIRST_MANY, FIRST_LEAST } from '../src/unfold-handle.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { form, apply, mul, inv, dist, fromDisc, toDisc } from '../src/vendor/folding/hyperbolic/h2.js';
 
 const THEME = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] };

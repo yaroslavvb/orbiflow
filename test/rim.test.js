@@ -5,7 +5,8 @@
 // survey of that day: on the shape of ∗642 three corners were three red balls alike, with nothing to tell the 6 from the 4.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { buildExtendedMesh, CORNER_BEAD } from '../src/gl3-mesh.js';
 import { HORN_LEN, HORN_SLOPE, HORN_GAP } from '../src/open-end.js';
 import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, tubePlace, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';

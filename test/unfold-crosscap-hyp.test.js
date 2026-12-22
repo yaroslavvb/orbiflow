@@ -11,7 +11,8 @@ import {
 } from '../src/unfold-crosscap-hyp.js';
 import { hypUnfoldKey, canUnfoldHyp } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 
 const HYPERBOLIC_CROSSCAP = ['23x', '24x', '25x', '33x', '34x', '35x', '222x', '223x', '234x', '2222x', '2345x'];
 const NOT_CLASS = ['22x', '3x', '2x', 'x', 'xxx', '2xx', 'ox', '2*x', '*23x', '2ix'];

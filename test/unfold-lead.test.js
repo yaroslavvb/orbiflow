@@ -8,7 +8,8 @@ import { neckProfile, ballReach, leadPlan, MOBIUS_TILT, MOBIUS_FLARE } from '../
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { rangeEuclid, setLengthEuclid } from '../src/euclidean.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { keptSurface } from './_unfold-start-helpers.js';
 import { FAMOUS } from '../src/famous-data.js';
 

@@ -8,7 +8,7 @@ import { createSyncMonitor } from '../src/vsync.js';
 import { enhanceRange } from '../src/vendor/folding/timeline.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { flag, flagDefs } from '../src/flags.js';
 
 const lay = { a: 0.45 };

@@ -14,7 +14,11 @@
 // tried in a browser: tools/check.mjs, "his notes of Fri 4 Dec 2026: hands".)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, planCut, retarget, mix, pose, tubePath, V } from '../src/figure.js';
+import { build, retarget, mix } from '../src/figure-layout.js';
+import { planCut } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
+import { tubePath } from '../src/figure-tube.js';
+import { V } from '../src/figure-homes.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setTw } from '../src/model.js';
 import { sizesFor, cornerSizes, polysFor, framesOf, kaleidoPolys, idealOff, CORNER_SIZE, IDEAL_OFF } from '../src/commas.js';
 import { scene } from '../src/pattern.js';

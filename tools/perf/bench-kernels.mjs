@@ -12,7 +12,8 @@ import { createIncrementalTiler, fullRebuild, makeAhead } from '../../src/tiler.
 import { scene, extractTileFeats, rims, setSceneDefer } from '../../src/pattern.js';
 import { buildFluidDomain } from '../../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../../src/jets.js';
-import { build as buildFigure, pose, poseFrameInput, frameOf } from '../../src/figure.js';
+import { build as buildFigure } from '../../src/figure-layout.js';
+import { pose, poseFrameInput, frameOf } from '../../src/figure.js';
 import { weave, linesOf, crossingsOf, rateOf } from '../../src/weave.js';
 import { kagomeOf, KAGOME } from '../../src/weaving.js';
 

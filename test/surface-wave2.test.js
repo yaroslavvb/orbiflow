@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, piecesOf, cutsOf, decode } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { emitPlate } from '../src/gl3-mesh.js';
 import { fitsEqui } from '../src/torus-print.js';
 import { startRadialParams, radialParam } from '../src/radial-chart.js';

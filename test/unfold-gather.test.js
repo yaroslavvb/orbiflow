@@ -9,7 +9,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placeOnFigure } from '../src/unfold.js';
 import { gatherOf } from '../src/unfold-gather.js';
-import { build, keyOf, planCut, planJoin, pose, retarget } from '../src/figure.js';
+import { build, retarget } from '../src/figure-layout.js';
+import { keyOf } from '../src/figure-sizes.js';
+import { planCut, planJoin } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
 import { canCutM, cutsOf, doCut, doJoin, encode, featuresOf, makeModel, parseSignature, piecesOf, setTw } from '../src/model.js';
 import { CATALOGUE, keptSurface, plainFade, unfoldKeyOf, len, sub } from './_unfold-start-helpers.js';
 

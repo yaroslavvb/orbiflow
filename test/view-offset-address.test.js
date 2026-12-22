@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { euclidSubtype, euclidChartOf, defaultEuclidChart } from '../src/euclid-chart.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { makeModel, piecesOf, cutsOf } from '../src/model.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { pick } from '../tools/lib/devices.mjs';

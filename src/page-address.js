@@ -8,7 +8,7 @@
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { printedShape } from './printed-shapes.js';
 import { cutsOf, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
-import { build, layoutToken } from './figure.js';
+import { build, layoutToken } from './figure-layout.js';
 import { chartOf } from './chart.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';

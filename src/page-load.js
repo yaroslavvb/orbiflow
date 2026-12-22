@@ -4,7 +4,7 @@ import { request } from './loop.js';
 import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner, sigOf, sigText } from './model.js';
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
-import { build, layoutFrom } from './figure.js';
+import { build, layoutFrom } from './figure-layout.js';
 import { isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';

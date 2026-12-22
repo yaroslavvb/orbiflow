@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, planCut, planJoin, retarget, mix, pose, layoutToken, layoutFrom, bodyR, rhoOf, crossOf, V } from '../src/figure.js';
+import { build, retarget, mix, layoutToken, layoutFrom } from '../src/figure-layout.js';
+import { planCut, planJoin } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
+import { bodyR, rhoOf, crossOf } from '../src/figure-sizes.js';
+import { V } from '../src/figure-homes.js';
 import { MAXE } from '../src/gl3.js';
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { patchOf, linkOf, sayStart, sayZip, sayDone, whatOf, countsFor } from '../src/zipword.js';

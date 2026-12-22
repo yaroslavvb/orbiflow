@@ -7,7 +7,8 @@ import { clamp01, smooth } from './unfold-handle.js';
 import { featuresOf, piecesOf } from './model.js';
 import { modelOfEuclid } from './euclidean.js';
 import { modelOf, AREA } from './flat.js';
-import { build, pose } from './figure.js';
+import { build } from './figure-layout.js';
+import { pose } from './figure.js';
 import { axesOf, viewOf } from './turn.js';
 import { replicationPlan, copyState, ease } from './vendor/folding/replicate.js';
 

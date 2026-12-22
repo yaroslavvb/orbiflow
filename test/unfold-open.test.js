@@ -18,7 +18,8 @@ import { canUnfoldHyp, hypUnfoldKey } from '../src/unfold-hyp.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';
 import { OPEN, ROSETTE_MOST, openUnfoldKey, canUnfoldOpen, buildUnfoldOpen, openWorld, openPlan, openErrors } from '../src/unfold-open.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { buildExtendedMesh, fadeCol } from '../src/gl3-mesh.js';
 import { FAMOUS } from '../src/famous-data.js';
 

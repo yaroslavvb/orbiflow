@@ -33,7 +33,8 @@ import { MOTION_WORDS } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { MOBIUS_TILT } from './gl3-mesh.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from './model.js';
-import { build, pose as poseOf } from './figure.js';
+import { build } from './figure-layout.js';
+import { pose as poseOf } from './figure.js';
 import { clamp01, smooth, PRINT_SIZE, mendPoint, settle, initHypScene, eyeWayOut, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 

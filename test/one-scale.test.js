@@ -25,7 +25,7 @@ import { JET_LOOKS } from '../src/jets.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

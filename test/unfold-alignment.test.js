@@ -10,7 +10,8 @@ import { FAMOUS } from '../src/famous-data.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { defaultEuclid, modelOfEuclid } from '../src/euclidean.js';
 import { symmetryElements } from '../src/vendor/folding/groups.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { HOME_EYE } from '../src/round-plate.js';
 import { viewOf, qrot, qangle, qmul, swing } from '../src/turn.js';
 

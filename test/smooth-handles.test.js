@@ -6,7 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pick } from '../tools/lib/devices.mjs';
 import { makeModel, parseSignature, piecesOf, cutsOf, doCut, setLen, setTw } from '../src/model.js';
-import { build, planCut, retarget, pose, tubePath, keyOf } from '../src/figure.js';
+import { build, retarget } from '../src/figure-layout.js';
+import { planCut } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
+import { tubePath } from '../src/figure-tube.js';
+import { keyOf } from '../src/figure-sizes.js';
 import { handleSilhouetteError } from '../src/handle-faceting.js';
 
 const viewOf = (m) => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });

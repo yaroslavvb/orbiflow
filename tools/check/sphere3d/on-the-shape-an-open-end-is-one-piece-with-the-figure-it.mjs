@@ -8,7 +8,7 @@ import { toFigure } from '../helpers/to-figure.mjs';
 // was lighter than the cup, an edge across its neck.)
 section('on the shape an open end is one piece with the figure it runs out of: no line across its mouth, neither of the ground nor of the light, on a plate, a cup, a tube and a band', async () => {
   const err0 = errors.length, src = (f) => import(path.join(here, '..', 'src', f));
-  const { build, pose } = await src('figure.js'), { makeModel, cutsOf, piecesOf } = await src('model.js'), { plateSheet, HORN_LEN } = await src('open-end.js'), { bandPoint, bandRim, cupOf, tubePlace, tubeRims } = await src('rim.js');
+  const { build } = await src('figure-layout.js'), { pose } = await src('figure.js'), { makeModel, cutsOf, piecesOf } = await src('model.js'), { plateSheet, HORN_LEN } = await src('open-end.js'), { bandPoint, bandRim, cupOf, tubePlace, tubeRims } = await src('rim.js');
   // For every end of a figure the lines along its sheet, in the world: from 0.1 before the mouth to where it begins to fade,
   // in its middle and a fifth of the way to either mirror (nearer to one, at the phone's size, its edge is in the pixel too)
   const linesOf = (sig) => {

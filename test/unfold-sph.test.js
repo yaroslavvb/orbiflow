@@ -14,7 +14,8 @@ import {
 import { hypUnfoldKey, canUnfoldHyp } from '../src/unfold-hyp.js';
 import { SPH, sphUnfoldKey, canUnfoldSph, buildUnfoldSph, sphWorld, sphPlan, sphErrors, rotCircle, rot3, motionOf } from '../src/unfold-sph.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { homeAxes, DOME_TIP } from '../src/round-plate.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { crosscapPoint } from '../src/gl3-mesh.js';

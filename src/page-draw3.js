@@ -3,7 +3,9 @@
 // a join) goes on by stepPhase, before the frame is drawn.
 
 import { perf } from './perf.js';
-import { pose, capOf, mix, retarget } from './figure.js';
+import { pose } from './figure.js';
+import { capOf } from './figure-cut.js';
+import { mix, retarget } from './figure-layout.js';
 import { keyOf } from './tree.js';
 import { cross3, dot3, norm3 } from './gl-math.js';
 

@@ -16,7 +16,9 @@
 //               of, and the sphere { c, r } it is seen in, which goes from the one figure's own to the next's at every cut
 //     null      where the figure is whole and stands as the surface opens
 
-import { build, cloneLayout, mix, planJoin, pose, retarget } from './figure.js';
+import { build, cloneLayout, mix, retarget } from './figure-layout.js';
+import { planJoin } from './figure-cut.js';
+import { pose } from './figure.js';
 import { cutsOf, piecesOf, sigOf } from './model.js';
 import { join } from './carve.js';
 import { defaultState } from './tree.js';

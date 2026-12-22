@@ -8,7 +8,7 @@ import { chartGeom } from '../src/chart.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { registerApi, extendApi, getApi } from '../src/api.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { pageSrc, uiSrc, loopSrc } from './support/page-src.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -35,7 +35,7 @@ import { wordLines, arcPoints } from './vendor/zipper/zipper/draw.js';
 import { isDisc } from './vendor/zipper/zipper/view.js';
 import { THEME } from './vendor/zipper/theme.js';
 import { projectiveSheet, onFigure, rowsOnCap } from './unfold-projective.js';
-import { crossOf, rhoOf, bodyR } from './figure.js';
+import { crossOf, rhoOf, bodyR } from './figure-sizes.js';
 import { createSelfCross, warmSelfCross } from './self-cross.js';
 import { PAGE_MIRROR, CROSS_LINE } from './unfold.js';
 

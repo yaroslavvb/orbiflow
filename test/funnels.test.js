@@ -11,7 +11,9 @@ import { tilesWithin } from '../src/tile-walk.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, doJoin, setLen, setTw, encode, decode, viewToken, sigText, sigToken, sigOf, funnelsOf, shift, fence, funnelDepth, placed, FUNNEL_DEPTH_MAX, canCutM } from '../src/model.js';
 import { scene, rims, pick, RMAX, FUNNEL_DEEP } from '../src/pattern.js';
 import { rippleStep, printOf, CELL_PRINTS } from '../src/prints.js';
-import { build, pose, BELL, BELL_A } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
+import { BELL, BELL_A } from '../src/figure-sizes.js';
 import { weave } from '../src/weave.js';
 import { rng } from './support.js';
 

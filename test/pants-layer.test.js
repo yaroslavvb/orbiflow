@@ -22,7 +22,7 @@ import { subdivideH2 } from '../src/smooth.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { noPrintOn } from '../src/print-on.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 

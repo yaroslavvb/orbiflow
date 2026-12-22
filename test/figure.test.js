@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, planCut, planJoin, retarget, mix, pose, lensAt, bodyR, V, GAP, Q2 } from '../src/figure.js';
+import { build, retarget, mix } from '../src/figure-layout.js';
+import { planCut, planJoin } from '../src/figure-cut.js';
+import { pose } from '../src/figure.js';
+import { lensAt } from '../src/figure-tube.js';
+import { bodyR, GAP, Q2 } from '../src/figure-sizes.js';
+import { V } from '../src/figure-homes.js';
 import { makeModel, cutsOf, piecesOf, doCut, doJoin, setTw, setLen } from '../src/model.js';
 import { rng } from './support.js';
 
@@ -240,7 +245,7 @@ test('a neck that widens pushes what stands too near out of its way, and it come
 
 // his ask, Sun 29 Nov 2026: "make sure that the URL encoded whatever I'm doing on the screen"
 test('a figure at rest is written down and stands again as it stood: every tip and every rim in its place', async () => {
-  const { layoutToken, layoutFrom } = await import('../src/figure.js');
+  const { layoutToken, layoutFrom } = await import('../src/figure-layout.js');
   const { endTokens, featuresOf, parseSignature, encode, decode } = await import('../src/model.js');
   const R = rng(77);
   let turned = 0;

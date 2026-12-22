@@ -11,7 +11,8 @@ import {
 } from '../src/unfold.js';
 import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
 import { makeModel, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { build, pose } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { COLORS } from '../src/signature.js';
 
 const KALEIDO = ['*2222', '*333', '*442', '*632'];

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { makeModel, piecesOf, cutsOf } from '../src/model.js';
-import { build } from '../src/figure.js';
+import { build } from '../src/figure-layout.js';
 import { euclidSubtype, defaultRiemannView, stepRiemannView } from '../src/euclid-chart.js';
 import { quatToMat3 } from '../src/sphere.js';
 import { ballToken, ballOf, fullAddress, lookOf } from '../src/page-address.js';

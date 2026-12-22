@@ -8,7 +8,9 @@
 // balls' bells are drawn in gl3.js itself: funnels.test.js has their numbers, and check.mjs looks at all of them.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BELL, TUBE_REACH, build, pose } from '../src/figure.js';
+import { BELL, TUBE_REACH } from '../src/figure-sizes.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { BELL_IN, buildExtendedMesh } from '../src/gl3-mesh.js';
 import { computeMeshSanity, pickFeature } from '../src/gl3.js';
 import { funnelSpots, skirtOf, tubePlace } from '../src/rim.js';
