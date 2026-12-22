@@ -3,11 +3,14 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { FLIP_X, ORIGIN, mul, apply, inv, det, toOrigin, tidy, horo, ty } from './hyp.js';
-import { acquireSeen, releaseSeen, foldPoint } from './fluid-domain-splats.js';
+import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
+import { foldPoint } from './fluid-domain-fold.js';
 import { tcLocate, tcHoldMoved, tcTurnMoved } from './tc-kernel.js';
 import { valKey } from './tc-group.js';
 import { TIP_INK, FLARE_FADE } from './fluid-veil.js';
-import { Z_FAR, o21Err, clipKleinDomain, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox } from './fluid-domain-poly.js';
+import {
+  Z_FAR, elementOf, clipKleinDomain, wallOwners, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius,
+} from './fluid-domain-poly.js';
 import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from './fluid-domain-ends.js';
 
 /** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid. */
@@ -35,7 +38,7 @@ export function kernelDomainH(base, plan) {
   if (!walls) return copies + ' has more than ' + MAX_FLUID_WALLS + ' walls.';
   const [, rMaxP] = polyMaxRadii(found.poly);
   if (!(rMaxP < KERNEL_RMAX)) return copies + ' is too large for the fluid.';
-  const rBox = Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
+  const rBox = gridRadius(rMaxP);
   const { domCenter, domHalf } = polyBoundingBox(found.poly, rBox, 0.98);
   return {
     kind: 'H', key: base.key, domPants: base.domPants, p0: base.p0, C0: base.C0, C0inv: base.C0inv,
@@ -87,7 +90,7 @@ function openDomainH(base, tc, copies) {
 function openPieceAt(base, tc, gens, S, more, most) {
   const large = ' is too large for the fluid.', found = openKernelPiece(tc, gens, (base.bend || 0) * tc.N, !!base.hasFunnel, S, more);
   if (!found || found.far) return { S, z: Infinity, at: null, sides: null, why: found ? large : ' did not close.' };
-  const { els, poly } = found, midInv = S ? inv(S) : null, own = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i].g);
+  const { els, poly } = found, midInv = S ? inv(S) : null, own = wallOwners(poly).map((i) => els[i].g);
   const sidesOf = S ? own.map((g) => mul(mul(midInv, g), S)) : own;
   const few = collectPolyWalls(els, poly, false, NEAT_Z), walls = few || own.map((g) => ({ w: [g[2], g[5], g[8]], g, gInv: inv(g), flip: det(g) < 0 }));
   const [, rMaxP] = polyMaxRadii(poly);
@@ -143,7 +146,7 @@ function closedKernelPiece(tc, area) {
           if (!seen.addXYZ(g[0] * wg[2] + g[1] * wg[5] + g[2] * wg[8], g[3] * wg[2] + g[4] * wg[5] + g[5] * wg[8], z, flip)) continue;
           const gn = tidy(mul(g, wg)), vi = tc.mul[a.vi * N + gw[i].vi];
           all.push({ g: gn, vi, flip });
-          if (vi === 0 && gn[8] > 1 + 1e-6) els.push({ id: els.length, g: gn, w: [gn[2], gn[5], gn[8]], flip, hops: 0, err: o21Err(gn) });
+          if (vi === 0 && gn[8] > 1 + 1e-6) els.push(elementOf(els.length, gn, flip));
         }
       }
       if (els.length < 3) continue;
@@ -194,7 +197,7 @@ function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
     const gn = neat(into(at.g));
     const flip = det(gn) < 0;
     if (!seen.addXYZ(gn[2], gn[5], gn[8], flip)) return false;
-    els.push({ id: els.length, g: gn, w: [gn[2], gn[5], gn[8]], flip, hops: 0, err: o21Err(gn) });
+    els.push(elementOf(els.length, gn, flip));
     return true;
   };
   const both = (g) => { const x = take(g), y = take(inv(g)); return x || y; };
@@ -209,7 +212,7 @@ function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
       const right = Math.abs(polyBend(els, poly) - bend) < 1e-3 * (1 + Math.abs(bend));
       // (a missing wall that stands square on both its neighbours changes nothing in that sum, so every side must be a wall too)
       if (right && !hasFunnel && poly.own.every((i) => i >= 0)) return { els, poly, rounds: round };
-      const n = poly.own.length, walls = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i]);
+      const n = poly.own.length, walls = wallOwners(poly).map((i) => els[i]);
       // (a point brought back over the walls it lies beyond, at most `most` of them; null if it lies in the piece)
       const back = (q0, tol, most) => {
         let q = q0, g = null;

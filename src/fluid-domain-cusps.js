@@ -2,7 +2,7 @@
 // for, and the box of the main grid drawn in to what is left.
 
 import { mul, apply, inv, det, toDisc, tidy, horo } from './hyp.js';
-import { foldPoint } from './fluid-domain-splats.js';
+import { foldPoint } from './fluid-domain-fold.js';
 import { CORE_S_MAX } from './fluid-domain-ends.js';
 import { kleinToPoincare, sampleIdealArc, clampDomBox } from './fluid-domain-poly.js';
 

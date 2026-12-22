@@ -2,7 +2,8 @@
 // friezes on their strip), and the square of a rosette.
 
 import { AREA, defaultFlat, modelOf } from './flat.js';
-import { defaultEuclid, modelOfEuclid, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
+import { defaultEuclid, modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
+import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 
 /**
  * A rosette (n•, ∗n•; euclidean.js) in the fluid. The group keeps one point and has no translation, so its fluid has
@@ -30,7 +31,7 @@ const wrap01Tol = (x) => {
  * by the mirror that stands upright through it). The square's sides are along the axes, so a symmetry's matrix is
  * the same in the square's own coordinates as in the plane's; t is what keeps the middle (1/2, 1/2) in its place.
  */
-export function rosetteSyms(ro) {
+function rosetteSyms(ro) {
   const out = [];
   for (let flip = 0; flip < (ro.mirror ? 2 : 1); flip++) {
     for (let k = 0; k < ro.n; k++) {
@@ -62,7 +63,7 @@ function euclidGens(key, L, h, aSq) {
   return table[key] || [];
 }
 
-export function generateEuclidSyms(key, m, e1, e2, invLat) {
+function generateEuclidSyms(key, m, e1, e2, invLat) {
   const L = m.L, h = AREA / L, aSq = Math.hypot(m.v1[0], m.v1[1]), frieze = !!m.frieze;
   const gens = euclidGens(key, L, h, aSq);
 
@@ -139,7 +140,7 @@ export function generateEuclidSyms(key, m, e1, e2, invLat) {
   });
 }
 
-export function pickGenericEuclidUV(syms, e1, e2, frieze) {
+function pickGenericEuclidUV(syms, e1, e2, frieze) {
   const cands = [[0.137, 0.289], [0.193, 0.371], [0.271, 0.143], [0.113, 0.419]];
   let best = cands[0];
   let bestScore = -1;
@@ -173,7 +174,7 @@ export function pickGenericEuclidUV(syms, e1, e2, frieze) {
 // the winner, moving every scroll at once. Keep the opening choice for the
 // piece while leaving the fluid's own sample (uv0) alone.
 const wallpaperPoints = new Map();
-export function wallpaperPoint(key, syms) {
+function wallpaperPoint(key, syms) {
   if (!wallpaperPoints.has(key)) {
     const home = key ? modelOfEuclid(defaultEuclid(key)) : modelOf(defaultFlat());
     wallpaperPoints.set(key, pickGenericEuclidUV(syms, home.v1, home.v2, false));
@@ -183,4 +184,89 @@ export function wallpaperPoint(key, syms) {
 
 export function euclidGinv([a, b, c, d]) {
   return [a * a + b * b, a * c + b * d, c * c + d * d];
+}
+
+/** The square of a rosette: the wedge that the engine measures from stands about its middle. Null where the engine has not the symmetries (a print that walks the copies itself, `forScrolls`, has them all). */
+function rosetteDomain(em, key, forScrolls) {
+  const ro = em.rosette, S = ro.cell, order = ro.mirror ? 2 * ro.n : ro.n;
+  if (!forScrolls && order > ROSETTE_SYMS) return null;
+  const syms = rosetteSyms(ro), inv = [1 / S, 0, 0, 1 / S];
+  // (the fluid's own ground: the wedge between the upright mirror and the next one, or a turn / n wide about
+  // this direction where there are no mirrors. The point the engine measures from stands in the middle of it.)
+  const mid = Math.PI / 2 + (ro.mirror ? Math.PI / (2 * ro.n) : 0), rho = 0.21;
+  const splatRadius = (ro.n === 1 && !ro.mirror)
+    ? 0.13
+    : Math.max(0.09, Math.min(0.16, 0.14 / Math.sqrt(Math.max(1, order * 0.5))));
+  return {
+    kind: 'E', key, euclidKey: em.key, frieze: false, stripHalf: 0,
+    rosette: { n: ro.n, mirror: ro.mirror, cell: S, rim: ROSETTE_RIM, fade: ROSETTE_FADE },
+    e1: [S, 0], e2: [0, S], inv, Ginv: [1 / (S * S), 0, 1 / (S * S)],
+    area: S * S,
+    splatRadius,
+    syms,
+    uv0: [0.5 + rho * Math.cos(mid), 0.5 + rho * Math.sin(mid)],
+    // (the same point for the engine's own measure of the ground, where it does not read its baked table)
+    domCenter: [0.5 + rho * Math.cos(mid), 0.5 + rho * Math.sin(mid)],
+  };
+}
+
+/** The torus of a wallpaper, or the strip of a frieze. */
+function wallpaperDomain(st, em, key) {
+  const frieze = !!em.frieze;
+  const stripHalf = frieze ? FRIEZE_STRIP_SCALE * em.L : 0;
+  const e1 = em.v1.slice();
+  const e2 = frieze ? [0, 2 * stripHalf] : em.v2.slice();
+  const detB = e1[0] * e2[1] - e1[1] * e2[0];
+  const invDet = 1 / detB;
+  const invLat = [e2[1] * invDet, -e2[0] * invDet, -e1[1] * invDet, e1[0] * invDet];
+  const syms = generateEuclidSyms(em.key, em, e1, e2, invLat);
+  const area = frieze ? 2 * em.L * stripHalf : em.area;
+  return {
+    kind: 'E', key, euclidKey: em.key, frieze, stripHalf, e1, e2, inv: invLat,
+    Ginv: euclidGinv(invLat),
+    area,
+    splatRadius: frieze ? 0.14 : Math.max(0.09, Math.min(0.16, 0.14 * Math.sqrt(AREA / Math.max(0.5, area)))),
+    syms, uv0: pickGenericEuclidUV(syms, e1, e2, frieze),
+    ...(em.key === 'o' ? { tw: st.tw, len: st.len } : null),
+    ...(st.dim > 0 ? { pieceUV: wallpaperPoint(em.key, syms) } : {}),
+  };
+}
+
+/** The torus of 2222 (flat.js), in the two shortest steps of its lattice. */
+function pillowDomain(st, key, frame) {
+  const fm = modelOf(st);
+  const lat = buildPlaneLattice(fm.v1, fm.v2);
+  const syms = [{ M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1], det: 1 }, { M: [-1, 0, 0, -1], t: [0, 0], A: [-1, 0, 0, -1], det: 1 }];
+  const rawDet = fm.v1[0] * fm.v2[1] - fm.v1[1] * fm.v2[0];
+  let gaussU = [1, 0, 0, 1];
+  if (Math.abs(rawDet) > 1e-12) {
+    // Exact GL_2(Z) matrix relating reduced lattice [e1, e2] to [fm.v1, fm.v2].
+    const g00 = Math.round((fm.v2[1] * lat.e1[0] - fm.v2[0] * lat.e1[1]) / rawDet);
+    const g10 = Math.round((-fm.v1[1] * lat.e1[0] + fm.v1[0] * lat.e1[1]) / rawDet);
+    const g01 = Math.round((fm.v2[1] * lat.e2[0] - fm.v2[0] * lat.e2[1]) / rawDet);
+    const g11 = Math.round((-fm.v1[1] * lat.e2[0] + fm.v1[0] * lat.e2[1]) / rawDet);
+    if (Math.abs(g00 * g11 - g01 * g10) === 1) gaussU = [g00, g01, g10, g11];
+  }
+  // A change of the shortest two vectors (including the tie at the
+  // square) must not change the home copy, with or without a saved Cut.
+  // Keep whole translations: a different copy can have a different time.
+  const [u, v] = frame || wallpaperPoint(null, syms);
+  const [a, b, c, d] = gaussU, det = a * d - b * c;
+  const pieceUV = [(d * u - b * v) / det, (a * v - c * u) / det];
+  const uv0 = frame ? pieceUV.map(t => t - Math.floor(t)) : pickGenericEuclidUV(syms, lat.e1, lat.e2, false);
+  return {
+    kind: 'E', key, frieze: false, stripHalf: 0, e1: lat.e1, e2: lat.e2, inv: lat.inv,
+    Ginv: euclidGinv(lat.inv),
+    area: AREA, splatRadius: 0.14, syms, uv0, pieceUV,
+    ...(frame ? { scrollAngle: frame[2] } : {}),
+    tw: st.tw, len: st.len,
+    gaussU, gaussPair: Array.isArray(st.pair) ? st.pair.join(',') : '',
+  };
+}
+
+/** The piece of a flat surface. `forScrolls`, `frame`: a print's own (fluid-domain.js, scrollLayoutDomain). */
+export function flatDomain(model, key, forScrolls, frame) {
+  if (!model.euclid) return pillowDomain(model.st, key, frame);
+  const em = modelOfEuclid(model.st);
+  return em.rosette ? rosetteDomain(em, key, forScrolls) : wallpaperDomain(model.st, em, key);
 }

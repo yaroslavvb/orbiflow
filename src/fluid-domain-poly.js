@@ -3,10 +3,12 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { inv, invInto, det, tidyInto, triArea } from './hyp.js';
-import { acquireSeen, releaseSeen } from './fluid-domain-splats.js';
+import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 
+/** No element is looked at that carries the piece's own point farther than this (z of its copy). */
 export const Z_FAR = Math.cosh(14);
 
+/** How far the matrix `g` is from a motion of the hyperboloid: a long product loses digits. */
 export function o21Err(g) {
   return Math.max(
     Math.abs(g[0] * g[0] + g[3] * g[3] - g[6] * g[6] - 1),
@@ -57,7 +59,8 @@ function ensureCkCap(need) {
 }
 
 /**
- * Clip an exact 128-gon circumscribing the Klein unit disc (`apothem = 1.0`) against `X*w0 + Y*w1 <= w2 - 1`.
+ * Clip an exact 128-gon circumscribing the Klein unit disc (`apothem = 1.0`) against `X*w0 + Y*w1 <= w2 - 1`, the wall of
+ * each element, the nearest first (`preOrder`: the elements' numbers in that order, where the caller has it).
  */
 export function clipKleinDomain(els, preOrder = null) {
   let n = CK_INIT_N;
@@ -69,15 +72,12 @@ export function clipKleinDomain(els, preOrder = null) {
     po[i] = -1;
   }
 
-  let order;
-  if (preOrder) {
-    order = preOrder;
-  } else {
+  let order = preOrder;
+  if (!order) {
     order = new Array(els.length);
     for (let i = 0; i < els.length; i++) order[i] = i;
     order.sort((a, b) => els[a].w[2] - els[b].w[2]);
   }
-  let r2 = CK_INIT_R * CK_INIT_R;
   let zCutoff = CK_Z_INF;
   let minX = -CK_INIT_R, maxX = CK_INIT_R, minY = -CK_INIT_R, maxY = CK_INIT_R;
 
@@ -138,16 +138,20 @@ export function clipKleinDomain(els, preOrder = null) {
     const ty0 = py; py = qy; qy = ty0;
     const to0 = po; po = qo; qo = to0;
     n = qn;
-    r2 = nr2;
     minX = nMinX; maxX = nMaxX; minY = nMinY; maxY = nMaxY;
-    if (r2 < 1) {
-      const rho = Math.atanh(Math.min(1 - 1e-15, Math.sqrt(r2)));
+    if (nr2 < 1) {
+      const rho = Math.atanh(Math.min(1 - 1e-15, Math.sqrt(nr2)));
       zCutoff = Math.cosh(2 * rho) * (1 + 1e-9);
     } else {
       zCutoff = CK_Z_INF;
     }
   }
 
+  return trimmedPolygon(px, py, po, n);
+}
+
+/** The n corners as a polygon: { P, own }, own[i] the element whose wall the side from P[i] on lies on (−1: the rim). */
+function trimmedPolygon(px, py, po, n) {
   // Drop zero-length degenerate edges and phantom wall slivers lying strictly on/outside the unit circle.
   const keepP = [];
   const keepO = [];
@@ -184,6 +188,15 @@ export function clipKleinDomain(els, preOrder = null) {
   for (let i = 0; i < n; i++) { P[i] = [px[i], py[i]]; own[i] = po[i]; }
   return { P, own };
 }
+
+/** A motion `g` of the group as one of a piece's elements: it carries the piece's own point to `w`. */
+export const elementOf = (id, g, flip) => ({ id, g, w: [g[2], g[5], g[8]], flip, hops: 0, err: o21Err(g) });
+
+/** The elements whose walls the polygon keeps, by their numbers, each once and in the order of its sides. */
+export const wallOwners = (poly) => [...new Set(poly.own)].filter((i) => i >= 0);
+
+/** How far out the fluid's grid goes for a closed piece that reaches out to rMaxP. */
+export const gridRadius = (rMaxP) => Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
 
 export function isCompactExactArea(poly, surfArea) {
   for (let i = 0; i < poly.own.length; i++) if (poly.own[i] < 0) return false;
@@ -244,20 +257,9 @@ export function collectPolyWalls(els, finalPoly, fallbackAll, far = Infinity) {
       right(invInto(_wTmp, gm));
       selected.push({ w: [w0, w1, w2], g: gm, gInv: Array.from(_wTidy), flip });
     };
-    if (finalPoly) {
-      const used = new Set();
-      for (let i = 0; i < finalPoly.own.length; i++) {
-        const q = finalPoly.own[i];
-        if (q >= 0 && !used.has(q)) {
-          used.add(q);
-          addWall(els[q].g);
-          addWall(inv(els[q].g));
-        }
-      }
-    }
-    if (fallbackAll && !selected.length) {
-      for (const e of els) { addWall(e.g); addWall(inv(e.g)); }
-    }
+    const both = (e) => { addWall(e.g); addWall(inv(e.g)); };
+    if (finalPoly) for (const i of wallOwners(finalPoly)) both(els[i]);
+    if (fallbackAll && !selected.length) for (const e of els) both(e);
   } finally {
     releaseSeen(wallSeen);
   }
