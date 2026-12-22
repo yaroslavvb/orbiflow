@@ -12,7 +12,10 @@ import {
   tilingOf, mapTiling, tilingLines, layoutOf, stateWithLead, wordsAt, placeOnFigure, mapLead, leadLook, frameFor, frameOverPattern, sheetIsSolid,
 } from '../src/unfold.js';
 import { hypUnfoldKey, canUnfoldHyp, FUNNEL_FADE } from '../src/unfold-hyp.js';
-import { handleUnfoldKey, canUnfoldHandle, handleParts, handleWorld, buildUnfoldHandle, mapUnfoldHandle, growCopies, foldMesh, tileMesh, ringsFor, HANDLE, RINGS, SHOW, firstCopies, FIRST_ALL, FIRST_MANY, FIRST_LEAST } from '../src/unfold-handle.js';
+import { handleUnfoldKey, canUnfoldHandle, handleParts, handleWorld, HANDLE } from '../src/unfold-handle-cell.js';
+import { buildUnfoldHandle, mapUnfoldHandle, ringsFor } from '../src/unfold-handle.js';
+import { growCopies, SHOW, firstCopies, FIRST_ALL, FIRST_MANY, FIRST_LEAST } from '../src/unfold-handle-copies.js';
+import { foldMesh, tileMesh, RINGS } from '../src/unfold-handle-mesh.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';

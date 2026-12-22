@@ -18,7 +18,9 @@ import { commaDiscs, printBox, bakeDiscs } from './vendor/folding/hyperbolic/pri
 import { fanOf } from './vendor/folding/fan.js';
 import { CLEFT, NO_CREASE, crosscapSchedule, crosscapStops, zipOf } from './vendor/folding/folds/crosscap.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
-import { clamp01, bakeDiscSize, mendPoint, settle, initHypScene, bookWorld, bookUnfoldKey, handleParts, buildUnfoldBook } from './unfold-handle.js';
+import { clamp01, bakeDiscSize, mendPoint, settle, initHypScene } from './unfold-scene.js';
+import { bookWorld, bookUnfoldKey, handleParts } from './unfold-handle-cell.js';
+import { buildUnfoldBook } from './unfold-handle.js';
 
 const PI = Math.PI;
 const KEY = /^h:(\d+(?:\.\d+)*)x$/;

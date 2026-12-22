@@ -9,7 +9,8 @@ import { tripleDomain, createTripleCopies, createTripleMesh } from './triple-dom
 import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
 import { createPillow } from './unfold-pillow.js';
-import { handleWorld, tileMesh } from './unfold-handle.js';
+import { handleWorld } from './unfold-handle-cell.js';
+import { tileMesh } from './unfold-handle-mesh.js';
 import { flatFit } from './euclid-rosette.js';
 import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
 

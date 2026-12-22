@@ -3,7 +3,7 @@
 // so a point keeps its place through the fold and on every density of the tile.
 import { apply, dist, fromDisc, inv, lineThrough, mdot, mul, toDisc, tx, unitPt } from './hyp.js';
 import { glue } from './pants.js';
-import { handleWorld } from './unfold-handle.js';
+import { handleWorld } from './unfold-handle-cell.js';
 
 /** The edge a-b of a hexagon of the sheet, n its normal to the inside, and the edge k of the Pattern's hexagon h it goes to. */
 export function edgeOf(a, b, n, h, k) {

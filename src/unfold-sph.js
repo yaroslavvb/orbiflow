@@ -30,7 +30,8 @@ import { MOTION_WORDS } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { fanOf, ringsFor, along } from './vendor/folding/fan.js';
 import { projectiveWorld, placeProjective, MERIDIAN_CUT } from './unfold-projective.js';
-import { clamp01, PRINT_SIZE, EYE_STEPS, poseLines, settle, initHypScene, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
+import { clamp01, PRINT_SIZE, poseLines, settle, initHypScene } from './unfold-scene.js';
+import { EYE_STEPS, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-eye-way.js';
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 // (3 x 3 matrices, flat and row-major: the product and the determinant are the same sums whatever the geometry)
 import { mul as mul3, det as det3 } from './hyp.js';

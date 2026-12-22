@@ -14,7 +14,8 @@ import { viewOf, axesOf, qangle, flingVelocity, createSpinStepper, SPIN_TAU, SPI
 import { HOME_EYE } from '../src/round-plate.js';
 import { buildUnfold, mapUnfold, placeOnFigure, mapLead, leadLook, leadSecondsOf, frameFor, layoutOf, stateWithLead, LEAD_SECONDS } from '../src/unfold.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
-import { handleLeadSets, handleWorld } from '../src/unfold-handle.js';
+import { handleLeadSets } from '../src/unfold-handle-lead.js';
+import { handleWorld } from '../src/unfold-handle-cell.js';
 
 const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

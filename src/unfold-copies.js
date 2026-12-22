@@ -1,7 +1,7 @@
 // unfold-copies.js — the copies of a tile grown into the pattern: what the sphere's Unfold (unfold-sph.js) and the open
 // surfaces' (unfold-open.js) write alike. Each keeps its own: how a copy is found and where it stands (a turn of the
 // globe; a motion of the plane), its outlines and the points a copy is framed by. The eye's way over the pattern is
-// unfold-handle.js's (growEyeWay). Pure: no DOM, no WebGL.
+// unfold-eye-way.js's (growEyeWay). Pure: no DOM, no WebGL.
 //
 //   progress(c, tau)             how far the copy c is on its way at tau of the plan's time: 0 on its parent, 1 at rest
 //   planPhases(copies, pairs)    the plan's phases (tiling.js buildPlan): the first layer seam by seam and mirror by
@@ -23,7 +23,7 @@
 
 import { TIMING, START_S, phaseCaption } from './vendor/folding/hyperbolic/tiling.js';
 import { CREASE_COLOR, hexToRgb } from './vendor/folding/palette.js';
-import { clamp01, UNFOLD_WIDTHS, CREASE_GONE, seamColour, pushBaseEdges } from './unfold-handle.js';
+import { clamp01, UNFOLD_WIDTHS, CREASE_GONE, seamColour, pushBaseEdges } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 
 export const COPY_RGB = hexToRgb('#8a8a93');
@@ -116,7 +116,7 @@ export function mapCopies(T, u) {
   return T;
 }
 
-/** The points that frame every copy out at u, into buf as [x, y, z, …]. -> how many numbers it put (unfold-handle.js, growEyeWay) */
+/** The points that frame every copy out at u, into buf as [x, y, z, …]. -> how many numbers it put (unfold-eye-way.js, growEyeWay) */
 export function framedAt(T, u, buf) {
   const tau = clamp01(u) * T.plan.T;
   let m = 0;

@@ -10,11 +10,11 @@ import { buildPlan, buildTiling, mapTiling, planCaption, rimFrame, START_S, NEED
 import { bakePrint } from './vendor/folding/hyperbolic/print.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { form, apply } from './vendor/folding/hyperbolic/h2.js';
-import {
-  listOrders, lettersOf, handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
-  clamp01, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
-  EYE_STEPS, bakeDiscSize, poseLines, eachRun, settle, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
-} from './unfold-handle.js';
+import { listOrders, lettersOf, handleUnfoldKey, canUnfoldHandle } from './unfold-handle-cell.js';
+import { buildUnfoldHandle } from './unfold-handle.js';
+import { SHOW } from './unfold-handle-copies.js';
+import { clamp01, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS, bakeDiscSize, poseLines, eachRun, settle, initHypScene, toKleinInPlace } from './unfold-scene.js';
+import { EYE_STEPS, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-eye-way.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { COPY_RGB, pushCopyLines } from './unfold-copies.js';
 import { mouthCorners, ontoRims } from './unfold-cell.js';

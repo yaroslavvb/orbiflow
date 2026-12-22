@@ -11,11 +11,9 @@ import { replicationPlan, planCaption } from './vendor/folding/replicate.js';
 import { buildTiling3D, mapTiling3D, copyPlace, placePoint } from './vendor/folding/tiling3d.js';
 import { journeyLayout, journeyStops, stateOf } from './vendor/folding/journey.js';
 import { classColor, hexToRgb, CREASE_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
-import {
-  clamp01, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
-  EYE_PACE, pushBaseEdges, eyeWayOut, eyeWayFrom, evalEyeFrame, handleLeadSets,
-  toKleinPt, fromKleinPt,
-} from './unfold-handle.js';
+import { clamp01, frameOf, UNFOLD_WIDTHS, CREASE_GONE, pushBaseEdges, toKleinPt, fromKleinPt } from './unfold-scene.js';
+import { EYE_PACE, eyeWayOut, eyeWayFrom, evalEyeFrame } from './unfold-eye-way.js';
+import { handleLeadSets } from './unfold-handle-lead.js';
 import { ballReach, bendOnHorn, hornOf, leadPlan, leastTurn, plateLift, HORN_LOG } from './unfold-lead.js';
 import { inNeedle, inPlane, overPlane, paperOf as paperUnder, turnAbout, TAU } from './unfold-cell.js';
 import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';

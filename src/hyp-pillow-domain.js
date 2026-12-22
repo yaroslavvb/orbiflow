@@ -11,7 +11,7 @@ import { lambertPolygon, tangentialPolygon, trianglePolygon } from './vendor/fol
 import { buildDomain } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold } from './vendor/folding/hyperbolic/fold.js';
-import { frameOf } from './unfold-handle.js';
+import { frameOf } from './unfold-scene.js';
 import { createFoldedSurfaceMesh } from './double-mesh.js';
 
 const LINE_STEPS = 80;

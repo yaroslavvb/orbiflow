@@ -137,7 +137,7 @@ export function fineCell(K, density) {
  * the mouth to the rim's point (the ends stay on the cell's sides, which are such geodesics: a cell and its mirror
  * image still match: a mirror keeps its own points), each joined to the last. The corner's own vertex is left
  * without a triangle, and goes where the point that stands for the corner is. fewest: the points a row has at least.
- * K: a kaleidoscope, or any cell with its k, ideal, xi, verts and rho (unfold-handle.js).
+ * K: a kaleidoscope, or any cell with its k, ideal, xi, verts and rho (unfold-handle-cell.js).
  */
 export function needleRows(K, P, tri, N, fewest = 2) {
   const deep = (K.rho > 0 ? K.rho : K.inradius) + NEEDLE_DEEP;

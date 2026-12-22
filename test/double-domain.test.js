@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { apply, dist, frameToward, inv, mul, mulAll, pointOn, rot, toDisc, tx } from '../src/hyp.js';
 import { glue } from '../src/pants.js';
 import { defaultState, geometry } from '../src/tree.js';
-import { foldMesh, handleWorld, RINGS, tileMesh } from '../src/unfold-handle.js';
+import { foldMesh, RINGS, tileMesh } from '../src/unfold-handle-mesh.js';
+import { handleWorld } from '../src/unfold-handle-cell.js';
 import { doubleDomain } from '../src/double-domain.js';
 
 const W = handleWorld('h:oo'), { verts: V, touch } = W.cell;

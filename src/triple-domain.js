@@ -5,7 +5,7 @@
 // 1 central right-angled hexagon (hex[3]).
 import { apply, inv, lineThrough, mcross, mdot, mul, mulAll, unitPt, I3 } from './hyp.js';
 import { glue } from './pants.js';
-import { handleWorld } from './unfold-handle.js';
+import { handleWorld } from './unfold-handle-cell.js';
 import { collarsOf, edgeOf, interpolate, meshUv, twist } from './double-domain.js';
 import { createHandleFoldMesh } from './double-mesh.js';
 import { buildHandleCopies } from './double-copies.js';

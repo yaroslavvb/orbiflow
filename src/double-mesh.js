@@ -1,6 +1,7 @@
 // Use the handle fold for Shape as well as Unfold. The print belongs to the
 // moving sheet. Its coordinates remain fixed all the way to the flat disc.
-import { buildUnfoldHandle, clamp01, mapUnfoldHandle } from './unfold-handle.js';
+import { buildUnfoldHandle, mapUnfoldHandle } from './unfold-handle.js';
+import { clamp01 } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 
 // A cut has independent vertices for the two sides, with different UVs.

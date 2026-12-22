@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, fromDisc, I3, inv, matDiff, mul, rot, toDisc, tx, unitPt } from '../src/hyp.js';
 import { makeModel, refresh } from '../src/model.js';
+import { handleWorld } from '../src/unfold-handle-cell.js';
 import { tilesNear } from '../src/tile-walk.js';
-import { handleWorld } from '../src/unfold-handle.js';
 import { doubleDomain } from '../src/double-domain.js';
 import { createDoubleCopies } from '../src/double-copies.js';
 
