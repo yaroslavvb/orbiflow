@@ -527,7 +527,7 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
-/** The dot of a cusp whose horocycle is `rad` px across (its radius, px). */
+/** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {

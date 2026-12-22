@@ -105,6 +105,7 @@ function drawEuclidOpenTintLayer(ctx, frame) {
     const q = beyondCorners(tintQuad, l, big, G.cx, G.cy, scaleE), base = openCount * 12;
     ctx.ensureFlatCap(base + 12);
     const b = ctx.flatBuf;
+    // (two triangles of the four corners: 0 1 2 and 0 2 3)
     for (let k = 0; k < 6; k++) b[base + k] = q[k];
     b[base + 6] = q[0]; b[base + 7] = q[1]; b[base + 8] = q[4]; b[base + 9] = q[5]; b[base + 10] = q[6]; b[base + 11] = q[7];
     openCount++;
