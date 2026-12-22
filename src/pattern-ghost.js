@@ -5,10 +5,9 @@ import { hasUnblurredPatternMarks, printEdges, resolveEffectiveGhostHz } from '.
 import { usesScrollLayout } from './motifs.js';
 
 export function createPatternGhost({
-  meter, getPaneBridge, getPane, getFluidInitStats, activeChart, fluidMotion, getSkipLog, activeRenderPath, getUiFlags,
-  readWavesGl,
+  meter, tell, getPaneBridge, getPane, getFluidInitStats, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
 }) {
-  const { fidelity, syncMon, markMetaDirty, schedulePaintLatency } = meter;
+  const { fidelity, syncMon } = meter;
 
   /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
   function sampleGhost(f) {
@@ -89,11 +88,7 @@ export function createPatternGhost({
         spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
         edges: printEdges(print?.kind),
       });
-      if (ghostRes?.counted) {
-        markMetaDirty();
-        schedulePaintLatency(ghostRes.ghostFrames === 1);
-        getSkipLog()?.recordGhosting();
-      }
+      tell.ghost(ghostRes);
     }
   }
 

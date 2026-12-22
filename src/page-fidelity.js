@@ -42,6 +42,7 @@ export function createPageFidelity(deps) {
 
   // What initTelemetry makes; null until then.
   let skipLog = null, idleSleepCtrl = null, getUiFlagsFn = null, viewportWatch = null;
+  const getSkipLog = () => skipLog;
   // The pattern's streak: its last frame that moved, and the still ones since.
   let lastActiveAt = 0, idleTicks = 0;
   let frameResChanged = false;
@@ -108,7 +109,7 @@ export function createPageFidelity(deps) {
   const meter = createPageMeter({
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, isDark,
     getModel: () => page.view.m, getPrint: () => page.print, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
-    getGovernor: () => governor, getSkipLog: () => skipLog, getTimes,
+    getGovernor: () => governor, getSkipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
     isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: guests.active, fluidy, activeChart, fitMain,
     onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
@@ -129,13 +130,24 @@ export function createPageFidelity(deps) {
     markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame, setTcDiscrepancy,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
+  // What a look at the picture found is told where it shows: the meter's line is painted again, and the episode hears of it.
+  const tell = {
+    pop() { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); },
+    /** (of what fidelity.sampleGhosting found of a step) */
+    ghost(found) {
+      if (!found?.counted) return;
+      markMetaDirty();
+      schedulePaintLatency(found.ghostFrames === 1);
+      skipLog?.recordGhosting();
+    },
+  };
   const {
     panDrift, releaseTurn, ringWrap, riemannPole, unfoldSeams, inspectUnfoldSeams, jetMotion, beginMotionReplay, isReplaying,
     getPanDrift, aimSceneMeters, sampleJets, sampleJoin,
   } = createSceneMeters({
-    meter, isShown3, c2El, isDark, paintMode, getSkipLog: () => skipLog, getViewportWatch: () => viewportWatch, isPageHiddenNow,
+    meter, isShown3, c2El, isDark, paintMode, getSkipLog, getViewportWatch: () => viewportWatch, isPageHiddenNow,
   });
-  const { resetPausedStarProbe, samplePausedStars } = createPausedStars({ meter, getSkipLog: () => skipLog, isPageHiddenNow });
+  const pausedStars = createPausedStars({ meter, tell, isPageHiddenNow });
 
   function resolveActive3dSnap() {
     if (typeof isShown3 === 'function' && !isShown3()) return null;
@@ -218,11 +230,7 @@ export function createPageFidelity(deps) {
       spanPx: Math.min(snap.w > 0 ? snap.w : 800, snap.h > 0 ? snap.h : 600),
       edges: printEdges(page.print.kind),
     });
-    if (ghostRes?.counted) {
-      markMetaDirty();
-      schedulePaintLatency(ghostRes.ghostFrames === 1);
-      skipLog?.recordGhosting();
-    }
+    tell.ghost(ghostRes);
     return ghostRes;
   }
 
@@ -283,22 +291,21 @@ export function createPageFidelity(deps) {
     return snap;
   }
   const { readWavesGl, sampleWavesFidelity, probeWaves } = createWavesProbe({
-    page, meter, isShown2, c2El, getFluid, isRosette, getSkipLog: () => skipLog, isPageHiddenNow,
+    page, meter, isShown2, c2El, getFluid, isRosette, getSkipLog, isPageHiddenNow,
   });
   const { activeGpuMetrics } = createGpuReport({
     getFluid, getDisc, isShown2, fluidy, c2El, getFrameDrawCount, getClocksView, isShown3, c3El, getStage, guests, readWavesGl,
   });
   const { sampleNonFluidFidelity, probePattern } = createPatternQuality({
-    page, meter, getDisc, getFstate, getLodGov, c2El, getLastFrameBlurred, isRosette, getSkipLog: () => skipLog, noteResChanged,
+    page, meter, getDisc, getFstate, getLodGov, c2El, getLastFrameBlurred, isRosette, getSkipLog, noteResChanged,
     isClocksBallActive, activeRenderPath, isPageHiddenNow,
   });
   const { restHandles, getSurfaceStats, sampleSurfaceFidelity, probeSurface } = createSurfaceQuality({
-    deps, page, meter, isShown3, getStage, c3El, isDark, getSkipLog: () => skipLog, isPageHiddenNow, guests,
+    deps, page, meter, isShown3, getStage, c3El, isDark, getSkipLog, isPageHiddenNow, guests,
   });
   const { sampleCadence, restScene, sampleScene } = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
   const { sampleGhost } = createPatternGhost({
-    meter, getPaneBridge, getPane, getFluidInitStats, activeChart, fluidMotion, getSkipLog: () => skipLog, activeRenderPath,
-    getUiFlags, readWavesGl,
+    meter, tell, getPaneBridge, getPane, getFluidInitStats, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
   });
 
   /**
@@ -452,7 +459,7 @@ export function createPageFidelity(deps) {
       dyPx: (camMotion?.shiftUv?.[1] || 0) * (box?.height || 0),
       dtMs, t,
     });
-    if (fidelity.pops() > popsBefore) { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); }
+    if (fidelity.pops() > popsBefore) tell.pop();
     noteDragCadenceFrame(t, {
       holding: holdingNow,
       moving: !!(fstate.didMove || zoomActiveGlobal),
@@ -538,7 +545,7 @@ export function createPageFidelity(deps) {
     findScene(f);
     sampleJets(f);
     sampleJoin(f);
-    samplePausedStars(f);
+    pausedStars.frame(f);
     sampleCadence(f);
     sampleScene(f);
     probeWaves(f);
@@ -616,7 +623,7 @@ export function createPageFidelity(deps) {
     watchSize(f);
     readScene(f);
     restScene(f);
-    if (!f.pausedNow) resetPausedStarProbe();
+    if (!f.pausedNow) pausedStars.reset();
     aimSceneMeters(f);
     samplePicture(f);
     f.lodGov.justRestored = false;
@@ -832,7 +839,7 @@ export function createPageFidelity(deps) {
 
   return {
     meter, governor, holdTier, syncLateGlDevice, activeGpuMetrics, sampleNonFluidFidelity, afterFrameFidelity, initTelemetry,
-    getSkipLog: () => skipLog, getIdleSleepCtrl: () => idleSleepCtrl, beginMotionReplay,
+    getSkipLog, getIdleSleepCtrl: () => idleSleepCtrl, beginMotionReplay,
     getPanDrift,
     getLastActiveAt: () => lastActiveAt, getIdleTicks: () => idleTicks,
     clearPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
