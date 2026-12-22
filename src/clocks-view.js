@@ -492,12 +492,12 @@ export function createClocksView(deps) {
     /** The scrolls' own time now, in seconds: the held one where they stand (what the pencil's copies that run backwards come by: fluid-loop.js). */
     time: () => time(),
     seek: (t) => { holdAt(t); if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
+    /** The colour behind the canvas, for whoever compares this canvas with the pane's own picture (the page's probe). */
+    ground: () => groundBehind(isDark()),
     /**
      * For the checks: what is drawn, and the scrolls' places. `at`: up to 400 copies as { x, y (css pixels of the
      * canvas), px (the scroll's reach there), vi }.
      */
-    /** The colour behind the canvas, for whoever compares this canvas with the pane's own picture (the page's probe). */
-    ground: () => groundBehind(isDark()),
     state: (most = 400) => {
       const { laid } = layout, { copies, copyView } = walk;
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
