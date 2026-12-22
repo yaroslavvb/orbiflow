@@ -101,12 +101,12 @@ export function crossOf(rho, R) {
   return { rc, zb, thC, H: 0.95 * rc, k: 0.56 * rc };
 }
 const isCrossEnd = (e, cuts) => e.kind === 'cross' || e.x !== undefined || e.cross !== undefined || (e.c !== undefined && cuts[e.c] && !!cuts[e.c].cross);
+/** The order of the cone point at an end, and the radius of a crosscap's waist: its cut's, or by its own length. */
+const orderAt = (view, e) => (view.orders && view.orders[e.f]) || e.order || 2;
+const crossRho = (cuts, e) => (e.c !== undefined && cuts[e.c] ? cuts[e.c].rho : (e.rho || rhoOf(e.len ?? 2.4)));
 const footOf = (view, cuts, R, e) => {
-  if (e.f !== undefined) return spikeOf((view.orders && view.orders[e.f]) || e.order || 2, R).th0;
-  if (isCrossEnd(e, cuts)) {
-    const rho = e.c !== undefined && cuts[e.c] ? cuts[e.c].rho : (e.rho || rhoOf(e.len ?? 2.4));
-    return crossOf(rho, R).thC;
-  }
+  if (e.f !== undefined) return spikeOf(orderAt(view, e), R).th0;
+  if (isCrossEnd(e, cuts)) return crossOf(crossRho(cuts, e), R).thC;
   return neckOf(cuts[e.c] ? cuts[e.c].rho : 0.3, R).thB;
 };
 
@@ -160,6 +160,14 @@ function ring(view, cuts, ends, R, hasParent) {
   return out;
 }
 
+/** An end's home at the longitude lon and the latitude lat of its ball, and the front that goes with it. */
+function homeAt(e, lon, lat) {
+  const eq = [Math.sin(lon), 0, Math.cos(lon)];
+  e.h = V.norm([Math.cos(lat) * eq[0], Math.sin(lat), Math.cos(lat) * eq[2]]);
+  e.d = e.h;
+  e.hf = carry(FRONT, eq, e.h);
+  e.fr = e.hf;
+}
 /** Place every end's home direction & front on a ball piece (single ring for <=10 ends; staggered +-20 deg rings for >10). */
 function placeHomes(view, cuts, p) {
   const k = p.ends.length, hasParent = p.parent !== null;
@@ -171,16 +179,7 @@ function placeHomes(view, cuts, p) {
   const LAT = 20 * DEG, a0 = hasParent ? Math.PI : Math.PI - Math.PI / k;
   if (!hasParent && k >= 16 && p.ends.every((e) => e.f !== undefined)) {
     const LAT3 = 36 * DEG;
-    p.ends.forEach((e, i) => {
-      const lon = a0 + (i * TAU) / k;
-      const mod = i % 3;
-      const lat = mod === 0 ? LAT3 : mod === 1 ? 0 : -LAT3;
-      const eq = [Math.sin(lon), 0, Math.cos(lon)];
-      e.h = V.norm([Math.cos(lat) * eq[0], Math.sin(lat), Math.cos(lat) * eq[2]]);
-      e.d = e.h;
-      e.hf = carry(FRONT, eq, e.h);
-      e.fr = e.hf;
-    });
+    p.ends.forEach((e, i) => homeAt(e, a0 + (i * TAU) / k, i % 3 === 0 ? LAT3 : i % 3 === 1 ? 0 : -LAT3));
     return;
   }
   const nTop = Math.ceil(k / 2), nBot = Math.floor(k / 2);
@@ -197,11 +196,7 @@ function placeHomes(view, cuts, p) {
       lon = Math.PI + ((((i - 1) / 2) + 0.5) * TAU) / nBot;
       lat = -LAT;
     }
-    const eq = [Math.sin(lon), 0, Math.cos(lon)];
-    e.h = V.norm([Math.cos(lat) * eq[0], Math.sin(lat), Math.cos(lat) * eq[2]]);
-    e.d = e.h;
-    e.hf = carry(FRONT, eq, e.h);
-    e.fr = e.hf;
+    homeAt(e, lon, lat);
   });
 }
 
@@ -260,10 +255,19 @@ const mobOf = (p, ends = p.ends) => ends.map((e) => (isUp(p, e) ? 0 : e.c !== un
 
 // ---------------------------------------------------------------------------------------------------------------
 const cutMap = (view) => Object.fromEntries((view && view.cuts ? view.cuts : []).map((c) => [c.id, c]));
-const cloneSpec = (s) => (s ? { ...s, corners: Array.isArray(s.corners) ? s.corners.slice() : s.corners, halfFunnels: Array.isArray(s.halfFunnels) ? s.halfFunnels.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : s.halfFunnels, interiorCones: Array.isArray(s.interiorCones) ? s.interiorCones.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : s.interiorCones, arcs: Array.isArray(s.arcs) ? s.arcs.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : s.arcs, cones: Array.isArray(s.cones) ? s.cones.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : s.cones, boundary: Array.isArray(s.boundary) ? s.boundary.map((x) => ({ ...x })) : s.boundary } : null);
+const copyOf = (x) => (x && typeof x === 'object' ? { ...x } : x), copiesOf = (xs) => (Array.isArray(xs) ? xs.map(copyOf) : xs);
+const cloneSpec = (s) => (s ? {
+  ...s, corners: Array.isArray(s.corners) ? s.corners.slice() : s.corners, halfFunnels: copiesOf(s.halfFunnels), interiorCones: copiesOf(s.interiorCones), arcs: copiesOf(s.arcs), cones: copiesOf(s.cones),
+  boundary: Array.isArray(s.boundary) ? s.boundary.map((x) => ({ ...x })) : s.boundary,
+} : null);
 /** (vectors are never changed in place, so a copy of a layout may share them) */
 const cloneLayout = (L) => ({ root: L.root, next: L.next, pieces: Object.fromEntries(Object.entries(L.pieces).map(([id, p]) => [id, { ...p, ends: p.ends.map((e) => ({ ...e })), ...(p.spec ? { spec: cloneSpec(p.spec) } : {}) }])), cuts: Object.fromEntries(Object.entries(L.cuts).map(([id, c]) => [id, { ...c, lens: c.lens ? { ...c.lens } : null }])) });
 const isUp = (p, e) => p.parent !== null && e.c === p.parent;
+const isBall = (p) => !p.shape || p.shape === 'ball';
+/** The cut at an end of the piece `id` with another piece hanging on it there, or null. */
+const hangsAt = (L, id, e) => { const c = e.c === undefined ? null : L.cuts[e.c]; return c && c.a === id && L.pieces[c.b] ? c : null; };
+/** A cut that is still pinching: it has its lens and is not open yet. */
+const isPinching = (c) => c.sep < 1 && c.lens;
 
 /** Stand a piece's ends: at their homes, as far as their feet allow. */
 function stand(L, view, p) {
@@ -375,7 +379,7 @@ export function build(view) {
   }
   L.root = idOf.get(r);
   // every ball piece's ends on its ring (or staggered rings when > 10)
-  for (const p of Object.values(L.pieces)) if (!p.shape || p.shape === 'ball') placeHomes(view, L.cuts, p);
+  for (const p of Object.values(L.pieces)) if (isBall(p)) placeHomes(view, L.cuts, p);
   return settle(L, view);
 }
 
@@ -437,9 +441,9 @@ const PLACE = 9;
  */
 export function layoutToken(L, name) {
   if (!L || !L.pieces[L.root]) return '';
-  for (const p of Object.values(L.pieces)) if ((p.shape && p.shape !== 'ball') || !p.ends.length) return '';
+  for (const p of Object.values(L.pieces)) if (!isBall(p) || !p.ends.length) return '';
   const order = [];
-  const go = (id) => { order.push(id); for (const e of L.pieces[id].ends) { const c = e.c === undefined ? null : L.cuts[e.c]; if (c && c.a === id && L.pieces[c.b]) go(c.b); } };
+  const go = (id) => { order.push(id); for (const e of L.pieces[id].ends) { const c = hangsAt(L, id, e); if (c) go(c.b); } };
   go(L.root);
   const pieces = order.map((id) => { const p = L.pieces[id], up = p.ends.findIndex((e) => isUp(p, e)); return p.ends.map(name).join('') + '-' + (up < 0 ? 'x' : String(up)) + '-' + p.ends.map(packEnd).join(''); });
   const cuts = Object.values(L.cuts).filter((c) => !c.aux).map((c) => [name(c.waist ? { c: c.id, s: 0 } : { c: c.id }), c]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([ch, c]) => ch + b36(((c.base || 0) / TAU) * B36)).join('');
@@ -450,7 +454,7 @@ export function layoutFrom(view, token, endOf) {
   try {
     const [body, bases = ''] = String(token || '').split('_'), groups = body.split('.'), cm = cutMap(view);
     if (!body || groups.length !== view.pieces.length) return null;
-    if (view.pieces.some((p) => (p.shape && p.shape !== 'ball') || !(p.ends && p.ends.length))) return null;
+    if (view.pieces.some((p) => !isBall(p) || !(p.ends && p.ends.length))) return null;
     const L = { root: 0, next: 0, pieces: {}, cuts: {} }, used = new Set();
     for (const g of groups) {
       const [names, up, data] = g.split('-');
@@ -490,7 +494,7 @@ export function layoutFrom(view, token, endOf) {
 /** Every piece's own frame in space, by id. */
 function frames(L) {
   const out = {};
-  const go = (id, F) => { out[id] = F; for (const e of L.pieces[id].ends) { const cc = e.c === undefined ? null : L.cuts[e.c]; if (cc && cc.a === id && L.pieces[cc.b]) go(cc.b, childFrame(F, e, cc.roll)); } };
+  const go = (id, F) => { out[id] = F; for (const e of L.pieces[id].ends) { const c = hangsAt(L, id, e); if (c) go(c.b, childFrame(F, e, c.roll)); } };
   if (L.pieces[L.root]) go(L.root, I3);
   return out;
 }
@@ -597,7 +601,7 @@ function capPlan(view, cuts, X, kx, ky, toward) {
  * alpha from it, on the ball of `piece`; still: nothing has to move first. toward: the direction of the eye, or null.
  */
 export function capOf(L, view, x, y, toward = null) {
-  const X = Object.values(L.pieces).find((p) => (!p.shape || p.shape === 'ball') && p.ends.some((e) => e.key === x) && p.ends.some((e) => e.key === y));
+  const X = Object.values(L.pieces).find((p) => isBall(p) && p.ends.some((e) => e.key === x) && p.ends.some((e) => e.key === y));
   if (!X || X.ends.length < 4) return null;
   const F = frames(L)[X.id];
   if (!F) return null;
@@ -826,16 +830,6 @@ export function tubePath(a, b, steps = 48) {
   return out;
 }
 
-/**
- * pose(layout, view) -> {
- *   pieces: [{ id, c, F: [x, y, z] (unit vectors), R, ends: [end] }],
- *   end: { key, f | c, dir (world unit), kind: 'spike', th0, h, tip }
- *      | { key, c, dir, kind: 'neck', rimH, rimR, zb, thB, blend, rimC (centre of the rim), open (0..1: the gap),
- *          mark (a point of the rim: the bead. The beads of the two sides of a cut face each other when its twist is 0) },
- *      | the same with kind: 'port', s (0: o-, 1: o+), front: one end of a handle, where its tube sets out,
- *   tubes: [{ c, a, b (the two ports), rho, tw, path: [points of its middle line] }],
- *   centre, radius }
- */
 // ---------------------------------------------------------------------------------------------------------------
 // Mirror plate & tube/strip pieces (Contract E: piece.shape === 'plate' | 'tube')
 
@@ -866,31 +860,30 @@ function rayRadius(contour, th) {
  *  them, and how far they keep to the two ends' way and to the level at the middle, in shares of half its length. */
 const END_HOLD = 0.42, EYE_HALF = 0.46, EYE_IN = 0.5, EYE_TOP = 0.42;
 
+/** The length that `cuts` (by id) has now for the cut `id`, or `or` where it has none; and which cut a part of a spec stands on. */
+const lenIn = (cuts, id, or) => (id !== undefined && cuts[id] && Number.isFinite(cuts[id].len) ? cuts[id].len : or);
+const cutIdOf = (item) => (item.id !== undefined ? item.id : item.c);
+
 /** Build the resolved 3D geometry descriptor for a mirror plate piece (piece.shape === 'plate'). */
 function buildPlatePose(p, view, L) {
   const cfg = p.spec || {}, cm = cutMap(view), vcuts = (view && view.cuts) || [], orders = (view && view.orders) || [];
   const liveLen = (item, def = 2.4) => {
-    if (item && typeof item === 'object') {
-      const cid = item.id !== undefined ? item.id : item.c;
-      if (cid !== undefined && L.cuts[cid] && Number.isFinite(L.cuts[cid].len)) return L.cuts[cid].len;
-      if (cid !== undefined && cm[cid] && Number.isFinite(cm[cid].len)) return cm[cid].len;
-      if (Number.isFinite(item.len)) return item.len;
-    } else if (typeof item === 'number' && Number.isFinite(item)) return item;
-    return def;
+    if (item && typeof item === 'object') return lenIn(L.cuts, cutIdOf(item), lenIn(cm, cutIdOf(item), Number.isFinite(item.len) ? item.len : def));
+    return typeof item === 'number' && Number.isFinite(item) ? item : def;
+  };
+  // (a half-funnel or an arc of the spec, an object or its length alone, with the cut of its kind that comes at its place)
+  const onCut = (item, cut, alone) => {
+    const id = item && typeof item === 'object' ? cutIdOf(item) : cut ? cut.id : undefined;
+    return { id, key: item && item.key ? item.key : (id !== undefined ? 'c' + id : alone), len: lenIn(L.cuts, id, liveLen(item, cut ? cut.len : 2.4)) };
   };
   const rawCorners = Array.isArray(cfg.corners) ? cfg.corners.slice() : [];
   const hfCuts = vcuts.filter((c) => isFlag(c.halfFunnel) || isFlag(c.open));
   let halfFunnels = [];
   if (Array.isArray(cfg.halfFunnels)) {
-    halfFunnels = cfg.halfFunnels.map((item, j) => {
-      const cid = item && typeof item === 'object' ? (item.id !== undefined ? item.id : item.c) : (hfCuts[j] ? hfCuts[j].id : undefined);
-      const len = cid !== undefined && L.cuts[cid] && Number.isFinite(L.cuts[cid].len) ? L.cuts[cid].len : liveLen(item, hfCuts[j] ? hfCuts[j].len : 2.4);
-      return { idx: j, id: cid, key: item && item.key ? item.key : (cid !== undefined ? 'c' + cid : 'h' + j), len };
-    });
+    halfFunnels = cfg.halfFunnels.map((item, j) => ({ idx: j, ...onCut(item, hfCuts[j], 'h' + j) }));
   } else if (typeof cfg.halfFunnels === 'number' && cfg.halfFunnels > 0) {
     for (let j = 0; j < cfg.halfFunnels; j++) {
-      const c = hfCuts[j];
-      const len = c ? (L.cuts[c.id] && Number.isFinite(L.cuts[c.id].len) ? L.cuts[c.id].len : c.len) : 2.4;
+      const c = hfCuts[j], len = c ? lenIn(L.cuts, c.id, c.len) : 2.4;
       halfFunnels.push({ idx: j, id: c ? c.id : undefined, key: c ? 'c' + c.id : 'h' + j, len: Number.isFinite(len) ? len : 2.4 });
     }
   }
@@ -916,13 +909,9 @@ function buildPlatePose(p, view, L) {
   const arcCuts = vcuts.filter((c) => isFlag(c.arc));
   let rawArcs = [];
   if (Array.isArray(cfg.arcs)) {
-    rawArcs = cfg.arcs.map((a, j) => {
-      const cid = a && typeof a === 'object' ? (a.id !== undefined ? a.id : a.c) : (arcCuts[j] ? arcCuts[j].id : undefined);
-      const len = cid !== undefined && L.cuts[cid] && Number.isFinite(L.cuts[cid].len) ? L.cuts[cid].len : liveLen(a, arcCuts[j] ? arcCuts[j].len : 2.4);
-      return { ...(a && typeof a === 'object' ? a : {}), id: cid, key: a && a.key ? a.key : (cid !== undefined ? 'c' + cid : 'a' + j), len };
-    });
+    rawArcs = cfg.arcs.map((a, j) => ({ ...(a && typeof a === 'object' ? a : {}), ...onCut(a, arcCuts[j], 'a' + j) }));
   } else if (arcCuts.length) {
-    rawArcs = arcCuts.map((c, j) => ({ id: c.id, key: 'c' + c.id, len: L.cuts[c.id] && Number.isFinite(L.cuts[c.id].len) ? L.cuts[c.id].len : c.len }));
+    rawArcs = arcCuts.map((c) => ({ id: c.id, key: 'c' + c.id, len: lenIn(L.cuts, c.id, c.len) }));
   } else if (cfg.arcs === true) {
     const nArc = Math.max(1, slots.length - 3);
     for (let j = 0; j < nArc; j++) rawArcs.push({ id: vcuts[j] ? vcuts[j].id : undefined, key: vcuts[j] ? 'c' + vcuts[j].id : 'a' + j, len: vcuts[j] ? liveLen(vcuts[j], 2.4) : 2.4 });
@@ -1286,15 +1275,16 @@ function buildTubePose(p, view, L) {
     return { variant, style: 'hyperboloid', len: effLen, waistR, halfH: waistR * bell.len, flare: [true, true], mirrors: [false, false], openEnds: [true, true], corners: [], cones: [], bell, funnels: [{ key: cuff + '-', way: -1 }, { key: cuff + '+', way: 1 }], lean: TUBE_LEAN, mid: 0, boundR: TUBE_REACH + TUBE_ROOM };
   }
   if (variant === 'annulus') {
+    const bandR = clamp(0.36 + 0.18 * effLen, 0.40, 1.02);
     if (cfg.flare || cfg.funnel || cfg.mirrors === 1) {
       // One end a mirror, the other a funnel. f∗: the mirror is the funnel's own cuff, so it is all bell. With corners on
       // the mirror (f∗23) there is a body between the mirror and the cuff, and the bell is the one a ball's funnel has.
       const body = corners.length > 0, bell = body ? BELL : bellOf(cuffA(effLen), 26, true);
-      const waistR = body ? clamp(0.36 + 0.18 * effLen, 0.40, 1.02) : TUBE_REACH / bellMid(bell, 1, 0).reach, halfH = body ? clamp(0.45 + 0.08 * effLen, 0.42, 0.72) : waistR * bell.len;
+      const waistR = body ? bandR : TUBE_REACH / bellMid(bell, 1, 0).reach, halfH = body ? clamp(0.45 + 0.08 * effLen, 0.42, 0.72) : waistR * bell.len;
       const { z, reach } = bellMid(bell, waistR, body ? halfH + 0.38 : 0);
       return { variant, style: 'funnel', len: effLen, tw: effTw, waistR, halfH, body: body ? halfH : 0, flare: [true, false], mirrors: [false, true], openEnds: [true, false], corners, corners2, cones: [], bell, funnels: [{ key: cuff, way: 1 }], lean: TUBE_LEAN, mid: z, boundR: reach + TUBE_ROOM };
     }
-    const waistR = clamp(0.36 + 0.18 * effLen, 0.40, 1.02), halfH = clamp(0.56 / Math.max(0.42, waistR), 0.24, 0.78), toothed = corners.length || corners2.length;
+    const waistR = bandR, halfH = clamp(0.56 / Math.max(0.42, waistR), 0.24, 0.78), toothed = corners.length || corners2.length;
     const boundR = Math.hypot(waistR, halfH + (toothed ? 0.38 : 0)) + 0.18;
     return { variant, style: toothed ? 'crown' : 'annulus', len: effLen, tw: effTw, waistR, halfH, flare: [false, false], mirrors: [true, true], openEnds: [false, false], corners, corners2, cones: [], bell: BELL, boundR };
   }
@@ -1366,23 +1356,12 @@ function buildTubePose(p, view, L) {
   };
 }
 
-/**
- * pose(layout, view) -> {
- *   pieces: [{ id, shape?, c, F: [x, y, z] (unit vectors), R, ends: [end], plate?, tube? }],
- *   end: { key, f | c, dir (world unit), kind: 'spike', th0, h, tip }
- *      | { key, c, dir, kind: 'neck', rimH, rimR, zb, thB, blend, rimC (centre of the rim), open (0..1: the gap),
- *          mark (a point of the rim: the bead. The beads of the two sides of a cut face each other when its twist is 0) },
- *      | { key, c?, x?, dir, kind: 'cross', rimR, rc, zb, thB, H, k, front, rimC, top },
- *      | the same with kind: 'port', s (0: o-, 1: o+), front: one end of a handle, where its tube sets out,
- *   tubes: [{ c, a, b (the two ports), rho, tw, path: [points of its middle line] }],
- *   centre, radius }
- */
 /** Place pieces, tubes, and bounding blobs for a layout and view without running `frameOf` yet. */
 export function poseFrameInput(L, view) {
   const out = [], byId = {}, ports = [], hung = {};                        // hung: the piece each piece hangs on, and by which cut
   const allCuts = Object.values(L.cuts);
   let hasAnyLens = false;
-  for (let i = 0; i < allCuts.length; i++) if (allCuts[i].sep < 1 && allCuts[i].lens) { hasAnyLens = true; break; }
+  for (let i = 0; i < allCuts.length; i++) if (isPinching(allCuts[i])) { hasAnyLens = true; break; }
   const place = (id, c, F) => {
     const p = L.pieces[id];
     if (p.shape === 'plate') {
@@ -1403,7 +1382,7 @@ export function poseFrameInput(L, view) {
     if (hasAnyLens) {
       for (let i = 0; i < allCuts.length; i++) {
         const cc = allCuts[i];
-        if (cc.sep < 1 && cc.lens && (cc.a === id || cc.b === id)) { myLens = cc; break; }
+        if (isPinching(cc) && (cc.a === id || cc.b === id)) { myLens = cc; break; }
       }
     }
     let lens = null;
@@ -1416,23 +1395,16 @@ export function poseFrameInput(L, view) {
     out.push(rec); byId[id] = rec;
     // where every end points, and how wide the feet of those at rest are (a neck that is pinching keeps off them)
     const dirs = p.ends.map((e) => span(F, e.d));
-    const feet = p.ends.map((e) => {
-      if (e.f !== undefined) return spikeOf((view.orders && view.orders[e.f]) || e.order || 2, R).th0;
-      if (isCrossEnd(e, L.cuts)) { const cc = e.c !== undefined ? L.cuts[e.c] : null; return crossOf(cc ? cc.rho : (e.rho || rhoOf(e.len ?? 2.4)), R).thC; }
-      const cc = L.cuts[e.c];
-      return cc && cc.sep < 1 && cc.lens && lens ? null : neckOf(cc ? cc.rho : 0.3, R).thB;
-    });
+    const feet = p.ends.map((e) => (lens && L.cuts[e.c] && isPinching(L.cuts[e.c]) ? null : footOf(view, L.cuts, R, e)));
     for (const [i, e] of p.ends.entries()) {
       const dir = dirs[i];
       if (e.f !== undefined) {
-        const sp = spikeOf((view.orders && view.orders[e.f]) || e.order || 2, R);
+        const sp = spikeOf(orderAt(view, e), R);
         rec.ends.push({ key: e.key, f: e.f, dir, kind: 'spike', th0: sp.th0, h: sp.h, cusp: !!sp.cusp, tip: V.add(c, V.scale(dir, R + sp.h)) });
         continue;
       }
       if (isCrossEnd(e, L.cuts)) {
-        const cc = e.c !== undefined ? L.cuts[e.c] : null;
-        const rho = cc ? cc.rho : (e.rho || rhoOf(e.len ?? 2.4));
-        const cr = crossOf(rho, R);
+        const cc = e.c !== undefined ? L.cuts[e.c] : null, rho = crossRho(L.cuts, e), cr = crossOf(rho, R);
         const bead = cc && cc.b === id ? V.turn(F[1], F[2], -(cc.base || 0)) : span(F, e.fr);
         rec.ends.push({
           key: e.key, ...(e.c !== undefined ? { c: e.c } : {}), ...(e.x !== undefined ? { x: e.x } : {}),
@@ -1443,7 +1415,7 @@ export function poseFrameInput(L, view) {
       }
       const cc = L.cuts[e.c];
       let x, rimR, gap, blend, delta;
-      if (cc.sep < 1 && cc.lens && lens) {
+      if (isPinching(cc) && lens) {
         x = id === cc.lens.cap ? lens.ycap : lens.xoth; rimR = lens.rim; gap = lens.gap; blend = lens.b;
         delta = blend * neckOf(cc.rho, id === cc.lens.cap ? bodyR(L.pieces[cc.lens.cap].ends.length) : bodyR(p.ends.length)).delta;
       } else { const nk = neckOf(cc.rho, R); x = nk.x; rimR = cc.rho; gap = GAP; blend = 1; delta = nk.delta; }
@@ -1482,7 +1454,7 @@ export function poseFrameInput(L, view) {
       if (cc.a === id && L.pieces[cc.b]) {
         const child = L.pieces[cc.b];
         let y;
-        if (cc.sep < 1 && cc.lens && lens) y = cc.b === cc.lens.cap ? lens.ycap : lens.xoth;
+        if (isPinching(cc) && lens) y = cc.b === cc.lens.cap ? lens.ycap : lens.xoth;
         else y = neckOf(cc.rho, child.R).x;
         // (a child that is itself pinching at another cut has that lens's radius; one cut pinches at a time)
         hung[cc.b] = { up: id, cut: cc };
@@ -1538,11 +1510,6 @@ export function poseFrameInput(L, view) {
   return { pieces: out, byId, tubes, hung, blobs };
 }
 
-/**
- * Standalone twist-invariant bounding frame (`{ centre, radius }`) for a posed figure.
- * Accepts either a precomputed `poseFrameInput(L, view)` object `(input, firm = false)` or `(L, view, firm = false)`.
- * `firm`: only the Twists of cuts that stand open count (a cut still pinching: the figure as it stands).
- */
 // Precomputed trig / Bezier tables & reusable flat scratch buffers for frameOf()
 const RING_COS = new Float64Array(RING);
 const RING_SIN = new Float64Array(RING);
@@ -1886,7 +1853,6 @@ const _frameCache = new Map();
 const FRAME_CACHE_MAX = 8;
 
 function frameMemoKey(L, view, out) {
-  const orders = view && view.orders;
   let key = String(L.root);
   for (let pi = 0; pi < out.length; pi++) {
     const rec = out[pi];
@@ -1897,10 +1863,9 @@ function frameMemoKey(L, view, out) {
     for (let ei = 0; ei < ends.length; ei++) {
       const e = ends[ei], d = e.d, fr = e.fr;
       if (e.f !== undefined) {
-        const ord = (orders && orders[e.f]) || e.order || 2;
-        key += `;f${e.f}:${ord}:${d[0]},${d[1]},${d[2]}`;
+        key += `;f${e.f}:${orderAt(view, e)}:${d[0]},${d[1]},${d[2]}`;
       } else {
-        const xRho = e.c === undefined && isCrossEnd(e, L.cuts) ? (e.rho || rhoOf(e.len ?? 2.4)) : 0;
+        const xRho = e.c === undefined && isCrossEnd(e, L.cuts) ? crossRho(L.cuts, e) : 0;
         key += `;${e.key}:${e.s ?? ''}:${xRho}:${d[0]},${d[1]},${d[2]}:${fr ? `${fr[0]},${fr[1]},${fr[2]}` : ''}`;
       }
     }
@@ -1914,6 +1879,17 @@ function frameMemoKey(L, view, out) {
   return key;
 }
 
+/**
+ * pose(layout, view) -> {
+ *   pieces: [{ id, shape?, c, F: [x, y, z] (unit vectors), R, ends: [end], plate?, tube? }],
+ *   end: { key, f | c, dir (world unit), kind: 'spike', th0, h, tip }
+ *      | { key, c, dir, kind: 'neck', rimH, rimR, zb, thB, blend, rimC (centre of the rim), open (0..1: the gap),
+ *          mark (a point of the rim: the bead. The beads of the two sides of a cut face each other when its twist is 0) },
+ *      | { key, c?, x?, dir, kind: 'cross', rimR, rc, zb, thB, H, k, front, rimC, top },
+ *      | the same with kind: 'port', s (0: o-, 1: o+), front: one end of a handle, where its tube sets out,
+ *   tubes: [{ c, a, b (the two ports), rho, tw, path: [points of its middle line] }],
+ *   centre, radius }
+ */
 export function pose(L, view) {
   const { pieces: out, byId, tubes, hung, blobs } = poseFrameInput(L, view);
   let open = 1;
