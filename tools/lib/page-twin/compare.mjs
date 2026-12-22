@@ -10,10 +10,10 @@
 //                      order is the order the listeners are called in, and observers of one kind are told in the order they
 //                      were set: there it must hold.
 //
-// Nothing else passes. What a change means to do otherwise is said by whoever makes it, in a file of rules (`--rules`: see
-// `readRules`), and stays with that change. The first lines of a visit are the page building itself in one run of its
-// script: when they are the same lines in another order, that is told as what it is, and the rest is held against each other
-// all the same (`--opening-any-order` lets it pass).
+// Nothing else passes. What a change means to do otherwise is said by whoever makes it, in a file of rules (`--rules`:
+// `checkRules` says what stands in one), and stays with that change. The first lines of a visit are the page building itself
+// in one run of its script: when they are the same lines in another order, that is told as what it is, and the rest is held
+// against each other all the same (`--opening-any-order` lets it pass).
 import { FRAME, OPENS } from './play.mjs';
 
 const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners and observers of different things in another order';
@@ -44,7 +44,7 @@ function listeningFrom(lines, at) {
   while (end < lines.length && LISTENS.test(lines[end])) end++;
   return end - at;
 }
-/** The same listeners on the same things, each thing's own (of one kind of event) in the same order; each kind of observer too. */
+/** The same listeners on the same things: a thing's own, of one kind of event, in the same order; those of one kind of observer too. */
 function sameListeners(a, b) {
   const byThing = (lines) => {
     const all = new Map();
