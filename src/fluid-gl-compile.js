@@ -14,8 +14,8 @@ import {
   DISPLAY_VS, DISPLAY_H_FS, DISPLAY_H_FAST_FS, FLOW_FLUID_H_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_E_FS,
 } from './fluid-shaders-display.js';
 import { FLOW_PLANE_FAST_FS } from './chain-gl-shaders.js';
-import { HOLD_PROGRAMS } from './fluid-hold-gl.js';
-import { TURN_PROGRAMS } from './fluid-turn-gl.js';
+import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
+import { TURN_PROGRAMS } from './fluid-turn-shaders.js';
 import { turnFor } from './tc-turn.js';
 import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import { WARM_DRAWN, warmProgramPso, warmInitial2DPso } from './fluid-gl-warm.js';
