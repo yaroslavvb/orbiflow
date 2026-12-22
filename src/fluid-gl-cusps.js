@@ -6,8 +6,11 @@ import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { deviceView } from './device-profile.js';
 import { cuspCadence, cuspZoomedNext } from './plan-fluid-parts.js';
 
-/** Where a radial view draws a point (scratch for updateCuspVisibility). */
-const _radialAt = [0, 0, 0];
+/** How far up a cusp the point (x, y, z) of the model is, by the cusp's own chart `m` (its Finv): s, or far below where it has none. */
+function heightIn(m, x, y, z) {
+  const den = (m[3] * x + m[4] * y + m[5] * z) + (m[6] * x + m[7] * y + m[8] * z);
+  return den > 1e-6 ? -Math.log(den) : -1e9;
+}
 
 /**
  * Whether a packet is a well's ink far up a cusp, which the cusp's own solver alone draws: ink with no push, marked
@@ -29,13 +32,8 @@ export function isPureCuspWell(pkt, cusps, count, dyeRadius) {
     const cq = copies[i].q;
     let maxS = -1e9;
     for (let ci = 0; ci < nC; ci++) {
-      const m = cusps[ci].Finv;
-      const den = (m[3] * cq[0] + m[4] * cq[1] + m[5] * cq[2])
-        + (m[6] * cq[0] + m[7] * cq[1] + m[8] * cq[2]);
-      if (den > 1e-6) {
-        const s = -Math.log(den);
-        if (s > maxS) maxS = s;
-      }
+      const s = heightIn(cusps[ci].Finv, cq[0], cq[1], cq[2]);
+      if (s > maxS) maxS = s;
     }
     if (!(maxS > sCutoff)) return false;
   }
@@ -62,105 +60,142 @@ export function createCuspState() {
   };
 }
 
+/** Scratch of updateCuspVisibility: a point of the model, and where the chart draws one. */
+const _q = [0, 0, 0], _at = [0, 0, 0];
+
+/** The point of the model at the pixel (px, py) of a picture whose centre is (cx, cy) and radius Rpx, into `out`; false where the chart has none. */
+function pixelToModel(G, px, py, cx, cy, Rpx, out) {
+  const { chartId } = G;
+  if (chartId === 1) {
+    if (py >= G.y0) return false;
+    const ux = (px - cx) / G.S;
+    const uy = Math.max(0.002, (G.y0 - py) / G.S);
+    const r2 = ux * ux + uy * uy;
+    const rx = ux / uy;
+    const ry = (r2 - 1) / (2 * uy);
+    out[0] = G.cosA * rx + G.sinA * ry;
+    out[1] = -G.sinA * rx + G.cosA * ry;
+    out[2] = (r2 + 1) / (2 * uy);
+    return true;
+  }
+  if (chartId === BAND_ID || chartId === RADIAL_ID) {
+    let p;
+    if (chartId === RADIAL_ID) p = unproject(G, px, py)?.p;                             // (a radial view: the chart's own inverse, chart.js)
+    else {
+      const bx = G.upright ? (cy - py) / G.S : (px - cx) / G.S;
+      const by = G.upright ? (cx - px) / G.S : (cy - py) / G.S;
+      if (Math.abs(by) < 1.56) p = bandPoint(bx, by);
+    }
+    if (!p) return false;
+    out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+    return true;
+  }
+  const x = (px - cx) / Rpx, y = -(py - cy) / Rpx, r2 = x * x + y * y;
+  if (r2 >= 0.998) return false;
+  if (chartId === 2) {
+    out[2] = 1 / Math.sqrt(1 - r2);
+    out[0] = x * out[2];
+    out[1] = y * out[2];
+  } else {
+    const k = 1 / (1 - r2);
+    out[0] = 2 * x * k;
+    out[1] = 2 * y * k;
+    out[2] = (1 + r2) * k;
+  }
+  return true;
+}
+
+/** Where such a picture draws the point (x, y, z) of the model, into `out`: off its left side where it draws it nowhere. */
+function modelToPixel(G, x, y, z, cx, cy, Rpx, out) {
+  const { chartId } = G;
+  out[0] = out[1] = -1;
+  if (chartId === 1) {
+    const rx = G.cosA * x - G.sinA * y;
+    const ry = G.sinA * x + G.cosA * y;
+    const den = z - ry;
+    if (den > 1e-6) {
+      const uy = 1 / den;
+      const ux = rx * uy;
+      out[0] = cx + ux * G.S;
+      out[1] = G.y0 - uy * G.S;
+    }
+  } else if (chartId === BAND_ID) {
+    const b = toBand([x, y, z]);
+    out[0] = G.upright ? cx - b[1] * G.S : cx + b[0] * G.S;
+    out[1] = G.upright ? cy - b[0] * G.S : cy - b[1] * G.S;
+  } else if (chartId === RADIAL_ID) {
+    projectInto(G, [x, y, z], out);
+  } else if (chartId === 2) {
+    out[0] = cx + (x / z) * Rpx;
+    out[1] = cy - (y / z) * Rpx;
+  } else {
+    const inv = 1 / (1 + z);
+    out[0] = cx + x * inv * Rpx;
+    out[1] = cy - y * inv * Rpx;
+  }
+}
+
+/** Bring the point `q` home into the piece with those walls: over the wall that it is farthest beyond, until it is beyond none. */
+function foldHome(q, walls, wallCount, inradiusCosh, maxFoldSteps) {
+  let qx = q[0], qy = q[1], qz = q[2];
+  for (let step = 0; step < maxFoldSteps && qz > inradiusCosh; step++) {
+    let best = -1;
+    let bestZn = qz * (1 - 1e-5);
+    for (let wi = 0; wi < wallCount; wi++) {
+      const w = walls[wi].w;
+      const zn = qz * w[2] - qx * w[0] - qy * w[1];
+      if (zn < bestZn) {
+        bestZn = zn;
+        best = wi;
+      }
+    }
+    if (best < 0) break;
+    const g = walls[best].gInv;
+    const nx = g[0] * qx + g[1] * qy + g[2] * qz;
+    const ny = g[3] * qx + g[4] * qy + g[5] * qz;
+    qx = nx;
+    qy = ny;
+    qz = Math.sqrt(1 + nx * nx + ny * ny);
+  }
+  q[0] = qx; q[1] = qy; q[2] = qz;
+}
+
+/**
+ * How much of each cusp (the first four) the picture shows, by a grid of `sampleN` probes a side: how far up it the
+ * probes reach (visMaxS), and the share of them that is up in it (visCov60, visCov45).
+ */
 export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inradiusCosh, maxFoldSteps, sampleN = 15) {
   const cusps = domain && domain.cusps;
   const nC = cusps ? Math.min(4, cusps.length) : 0;
   const { visMaxS, visCov60, visCov45 } = state;
-  for (let i = 0; i < 4; i++) {
-    visMaxS[i] = -1e9;
-    visCov60[i] = 0;
-    visCov45[i] = 0;
-  }
+  visMaxS.fill(-1e9);
+  visCov60.fill(0);
+  visCov45.fill(0);
   if (nC === 0 || !(W > 0) || !(H > 0)) {
     state.visValid = false;
     return;
   }
   const walls = domain.walls || [];
   const wallCount = Math.min(MAX_FLUID_WALLS, walls.length);
-  const chartId = G.chartId;
   const N = Math.max(5, sampleN | 0);
   let validSamples = 0;
 
   for (let iy = 0; iy < N; iy++) {
-    const py = ((iy + 0.5) / N) * H;
-    if (chartId === 1 && py >= G.y0) continue;
     for (let ix = 0; ix < N; ix++) {
-      const px = ((ix + 0.5) / N) * W;
-      let qPicX, qPicY, qPicZ;
-      if (chartId === 1) {
-        const ux = (px - cx) / G.S;
-        const uy = Math.max(0.002, (G.y0 - py) / G.S);
-        const r2 = ux * ux + uy * uy;
-        const rx = ux / uy;
-        const ry = (r2 - 1) / (2 * uy);
-        qPicZ = (r2 + 1) / (2 * uy);
-        qPicX = G.cosA * rx + G.sinA * ry;
-        qPicY = -G.sinA * rx + G.cosA * ry;
-      } else if (chartId === BAND_ID) {
-        const bx = G.upright ? (cy - py) / G.S : (px - cx) / G.S;
-        const by = G.upright ? (cx - px) / G.S : (cy - py) / G.S;
-        if (!(Math.abs(by) < 1.56)) continue;
-        const p = bandPoint(bx, by);
-        qPicX = p[0]; qPicY = p[1]; qPicZ = p[2];
-      } else if (chartId === RADIAL_ID) {
-        // (a radial view: the chart's own inverse, chart.js)
-        const hit = unproject(G, px, py);
-        if (!hit) continue;
-        qPicX = hit.p[0]; qPicY = hit.p[1]; qPicZ = hit.p[2];
-      } else if (chartId === 2) {
-        const kx = (px - cx) / Rpx;
-        const ky = -(py - cy) / Rpx;
-        const r2 = kx * kx + ky * ky;
-        if (r2 >= 0.998) continue;
-        qPicZ = 1 / Math.sqrt(1 - r2);
-        qPicX = kx * qPicZ;
-        qPicY = ky * qPicZ;
-      } else {
-        const zx = (px - cx) / Rpx;
-        const zy = -(py - cy) / Rpx;
-        const r2 = zx * zx + zy * zy;
-        if (r2 >= 0.998) continue;
-        const k = 1 / (1 - r2);
-        qPicX = 2 * zx * k;
-        qPicY = 2 * zy * k;
-        qPicZ = (1 + r2) * k;
-      }
+      if (!pixelToModel(G, ((ix + 0.5) / N) * W, ((iy + 0.5) / N) * H, cx, cy, Rpx, _q)) continue;
       validSamples++;
-      let qx = M[0] * qPicX + M[1] * qPicY + M[2] * qPicZ;
-      let qy = M[3] * qPicX + M[4] * qPicY + M[5] * qPicZ;
-      let qz = Math.sqrt(1 + qx * qx + qy * qy);
-      for (let step = 0; step < maxFoldSteps && qz > inradiusCosh; step++) {
-        let best = -1;
-        let bestZn = qz * (1 - 1e-5);
-        for (let wi = 0; wi < wallCount; wi++) {
-          const w = walls[wi].w;
-          const zn = qz * w[2] - qx * w[0] - qy * w[1];
-          if (zn < bestZn) {
-            bestZn = zn;
-            best = wi;
-          }
-        }
-        if (best < 0) break;
-        const g = walls[best].gInv;
-        const nx = g[0] * qx + g[1] * qy + g[2] * qz;
-        const ny = g[3] * qx + g[4] * qy + g[5] * qz;
-        qx = nx;
-        qy = ny;
-        qz = Math.sqrt(1 + nx * nx + ny * ny);
-      }
+      const x = _q[0], y = _q[1], z = _q[2];
+      _q[0] = M[0] * x + M[1] * y + M[2] * z;
+      _q[1] = M[3] * x + M[4] * y + M[5] * z;
+      _q[2] = Math.sqrt(1 + _q[0] * _q[0] + _q[1] * _q[1]);
+      foldHome(_q, walls, wallCount, inradiusCosh, maxFoldSteps);
       let bestC = -1;
       let bestS = -1e9;
       for (let ci = 0; ci < nC; ci++) {
-        const m = cusps[ci].Finv;
-        const ply = m[3] * qx + m[4] * qy + m[5] * qz;
-        const plz = m[6] * qx + m[7] * qy + m[8] * qz;
-        const den = ply + plz;
-        if (den > 1e-6) {
-          const s = -Math.log(den);
-          if (s > bestS) {
-            bestS = s;
-            bestC = ci;
-          }
+        const s = heightIn(cusps[ci].Finv, _q[0], _q[1], _q[2]);
+        if (s > bestS) {
+          bestS = s;
+          bestC = ci;
         }
       }
       if (bestC >= 0) {
@@ -188,40 +223,11 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
     const dx = F[0] * lx + F[1] * ly + F[2] * lz;
     const dy = F[3] * lx + F[4] * ly + F[5] * lz;
     const dz = F[6] * lx + F[7] * ly + F[8] * lz;
-    const pxH = M[0] * dx + M[3] * dy - M[6] * dz;
-    const pyH = M[1] * dx + M[4] * dy - M[7] * dz;
-    const pzH = -M[2] * dx - M[5] * dy + M[8] * dz;
-    if (!(pzH >= 1)) continue;
-    let sx = -1;
-    let sy = -1;
-    if (chartId === 1) {
-      const rx = G.cosA * pxH - G.sinA * pyH;
-      const ry = G.sinA * pxH + G.cosA * pyH;
-      const den = pzH - ry;
-      if (den > 1e-6) {
-        const uy = 1 / den;
-        const ux = rx * uy;
-        sx = cx + ux * G.S;
-        sy = G.y0 - uy * G.S;
-      }
-    } else if (chartId === BAND_ID) {
-      const b = toBand([pxH, pyH, pzH]);
-      sx = G.upright ? cx - b[1] * G.S : cx + b[0] * G.S;
-      sy = G.upright ? cy - b[0] * G.S : cy - b[1] * G.S;
-    } else if (chartId === RADIAL_ID) {
-      projectInto(G, [pxH, pyH, pzH], _radialAt);
-      sx = _radialAt[0]; sy = _radialAt[1];
-    } else if (chartId === 2) {
-      sx = cx + (pxH / pzH) * Rpx;
-      sy = cy - (pyH / pzH) * Rpx;
-    } else {
-      const inv = 1 / (1 + pzH);
-      sx = cx + pxH * inv * Rpx;
-      sy = cy - pyH * inv * Rpx;
-    }
-    if (sx >= 0 && sx <= W && sy >= 0 && sy <= H) {
-      if (visMaxS[ci] < 0.92) visMaxS[ci] = 0.92;
-    }
+    const pz = -M[2] * dx - M[5] * dy + M[8] * dz;
+    if (!(pz >= 1)) continue;
+    modelToPixel(G, M[0] * dx + M[3] * dy - M[6] * dz, M[1] * dx + M[4] * dy - M[7] * dz, pz, cx, cy, Rpx, _at);
+    const onPicture = _at[0] >= 0 && _at[0] <= W && _at[1] >= 0 && _at[1] <= H;
+    if (onPicture && visMaxS[ci] < 0.92) visMaxS[ci] = 0.92;
   }
   state.visValid = true;
 }
