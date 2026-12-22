@@ -35,7 +35,8 @@ orbiflow/
 │   └── supported-surfaces.json
 ├── cards/                    # Surface story/history cards (*.json, links.json, BRIEF.md)
 ├── src/                      # Application source (ES modules, CSS, HTML templates, COI SW)
-│   ├── page.js               # Main entry (frame-clock.js MUST stay first import)
+│   ├── README.md             # What is where in src/, where a change goes, and what proves that nothing changed
+│   ├── page.js               # Main entry: the list of the page's parts (frame-clock.js MUST stay first import)
 │   ├── orbiflow-coi-sw.js    # Optional ?coi=1 COOP/COEP service worker for iPadOS CriOS
 │   └── vendor/               # Self-contained vendored math, motion, sym, zipper & folding modules
 ├── tools/                    # Build pipeline, browser checks, perceptual audit, and perf harnesses

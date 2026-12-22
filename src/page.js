@@ -6,7 +6,7 @@ import './frame-clock.js'; // first: full-rate requestAnimationFrame inside spac
 // and no slider breaks. A feature is chosen by a tap in either picture; the last two chosen are what Cut carves off.
 //
 // This file makes the page: its state, its parts in the order in which one stands on another, and its first surface.
-// What a part does is in the part's own file.
+// What a part does is in the part's own file; README.md, beside this one, says which file has what.
 
 import { loop, request, later } from './loop.js';
 import { perf } from './perf.js';
