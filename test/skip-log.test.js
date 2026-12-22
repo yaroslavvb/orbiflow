@@ -3050,7 +3050,7 @@ test('debug top-line mode: owner device-ID allowlist, URL params, localStorage, 
   //  enable the debug mode, which shows the skips and ghosts"; the chord with Cmd or Ctrl is kept, page-meter.js)
   assert.match(tpl, /title="Hide debug bar \(press D to bring it back\)"/);
   const meterSrc = fs.readFileSync(new URL('../src/page-meter.js', import.meta.url), 'utf8');
-  assert.match(meterSrc, /const alone = !ev\.altKey && !ev\.metaKey && !ev\.ctrlKey && !typing\(document\.activeElement\);/, 'D alone, and not while a field has the keyboard');
+  assert.match(meterSrc, /const alone = !ev\.altKey && !ev\.metaKey && !ev\.ctrlKey && !isTypingTarget\(document\.activeElement\);/, 'D alone, and not while a field has the keyboard');
   assert.match(meterSrc, /const chord = !ev\.altKey && !ev\.shiftKey && \(APPLE_KEYS \? ev\.metaKey && !ev\.ctrlKey : ev\.ctrlKey && !ev\.metaKey\);/, 'the chord as it was');
   assert.match(css, /\.fps-row\s*\{[^}]*height:\s*16px/);
   assert.match(css, /\.fps-hide\s*\{[^}]*pointer-events:\s*auto/);
