@@ -43,7 +43,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim } from './chart-kinds.js';
+import { straightRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 
@@ -65,8 +65,6 @@ export function patDprOf(i, dpr, W, H) {
   return Math.max(floorDpr, baseDpr * f);
 }
 
-/** The projective disc and Lambert's equal-area disc (sphereGeom's chartId 3 and 4). */
-const isSphereDisc = (c) => c === 'projdisc' || c === 'lambert';
 /** Whether a draw has names to write; whether anything of it is chosen (the scissors' points and cuts) or lit (o.mark); whether a cone point it shows has its order told by a ring. */
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
@@ -334,10 +332,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
     return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null);
   };
-  const isSphereChartName = (c) => isSphereDisc(c) || SPHERE_CHARTS.includes(c);
+  const isSphereChartName = (c) => flatSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
-    if (G.chartId === GLOBE_ID && isSphereDisc(D.sphereChart)) {
+    if (G.chartId === GLOBE_ID && flatSphereDisc(D.sphereChart)) {
       return {
         ...G,
         chart: D.sphereChart,
@@ -752,7 +750,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       else D.chart = normChart(o.chart);
     }
     if (o.euclidChart !== undefined) setEuclidChart(o.euclidChart);
-    if (o.sphereChart !== undefined) D.sphereChart = (o.sphereChart === 'projdisc' || o.sphereChart === 'lambert') ? o.sphereChart : normSphereChart(o.sphereChart);
+    if (o.sphereChart !== undefined) D.sphereChart = flatSphereDisc(o.sphereChart) ? o.sphereChart : normSphereChart(o.sphereChart);
     if (o.peircePan !== undefined) D.setPeircePan(o.peircePan);
     if (o.uhpAngle !== undefined) D.uhpAngle = Number.isFinite(o.uhpAngle) ? o.uhpAngle : 0;
     if (o.zoom !== undefined) D.setZoom(o.zoom);
@@ -940,7 +938,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { dark, ground, ink, edge, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
     const hasNamesS = hasNames(o);
     if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
-      const needRim = isSphereDisc(D.sphereChart);
+      const needRim = flatSphereDisc(D.sphereChart);
       const rimKey = needRim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
@@ -1012,7 +1010,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const scSMarks = sphereMarksSc(f, scS, false);
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
     // and no marks or names are visible, the rim (or empty overlay) is cached across frames.
-    const isDiscRimChart = D.sphereChart === 'globe' || isSphereDisc(D.sphereChart);
+    const isDiscRimChart = isSphereDiscChart(D.sphereChart);
     const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) : '';
     if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
     openBase();

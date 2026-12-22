@@ -10,6 +10,7 @@ import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarP
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
+import { flatSphereDisc } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 const rpxBaseOf = (W, H, Rpx, zoom) => {
@@ -291,7 +292,7 @@ export function createSpherePainter(labelTracker) {
         return;
       }
     }
-    if (skipMarksDraw && (sphereChart === 'projdisc' || sphereChart === 'lambert')) {
+    if (skipMarksDraw && flatSphereDisc(sphereChart)) {
       drawSphereDiscRim(ctx, cx, cy, Rpx, dark, sphereChart === 'projdisc');
     }
     if (!hasNamesS) { labelChooser.clear(); return; }
