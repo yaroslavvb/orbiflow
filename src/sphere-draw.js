@@ -10,7 +10,7 @@ import {
 import {
   markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
-  mirrorInk, glideInk, glowInk, plateInk,
+  mirrorInk, glideInk, dashPen, glowInk, plateInk,
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
@@ -850,7 +850,7 @@ function strokeStereoLines(ctx, { G, o, dark, isFluid, zCut }, sc) {
     if (!circles || !circles.length) continue;
     const path = new Path2D();
     if (!traceSphereProjectedDashes(path, circles, G, zCut, sphereDashSpec(G.RpxBase, glide ? 'glide' : 'mirror'), projectSphereCompat)) continue;
-    strokeSphereDashes(ctx, path, isFluid ? 1.1 : 1.25, glide ? glideInk(dark, isFluid) : o.mirrorInk || chartMirrorInk(dark, isFluid));
+    strokeSphereDashes(ctx, path, dashPen(isFluid), glide ? glideInk(dark, isFluid) : o.mirrorInk || chartMirrorInk(dark, isFluid));
     any = true;
   }
   return any;
@@ -1337,7 +1337,7 @@ function drawPeirce(ctx, p, cache) {
     if (!o.motion && C.cones.length) paintPeirceCones(null, p, C.cones, markTiles, G);
     seen = C.mirrors.length > 0 || C.glides.length > 0 || C.cones.length > 0;
   } else if (!marksOff) {
-    const lineW = isFluid ? 1.1 : 1.25;
+    const lineW = dashPen(isFluid);
     if (strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || chartMirrorInk(dark, isFluid))) seen = true;
     if (strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, isFluid))) seen = true;
     if (C.cones.length && paintPeirceCones(ctx, p, C.cones, markTiles, G)) seen = true;

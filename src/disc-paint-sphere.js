@@ -3,7 +3,7 @@
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
 import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
-import { MARK_FADE, markRefScale, mirrorInk, glideInk, glowInk, globeLightInk } from './marks.js';
+import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk, globeLightInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
 import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
@@ -169,7 +169,7 @@ function strokeGlobeLines(ctx, sc, view, o, { W, H, cx, cy, Rpx, dark, isFluid }
     if (!circles || !circles.length) continue;
     const path = new Path2D();
     if (!traceSphereGlobeDashes(path, circles, view, cx, cy, Rpx, sphereDashSpec(rpxBase, glide ? 'glide' : 'mirror'))) continue;
-    strokeSphereDashes(ctx, path, isFluid ? 1.1 : 1.25, glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
+    strokeSphereDashes(ctx, path, dashPen(isFluid), glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
     any = true;
   }
   return any;

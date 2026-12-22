@@ -2,9 +2,9 @@
 
 import { isOutlineOnlyCollar } from './prints.js';
 import {
-  MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markArrowOpts,
-  marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, MARK_FADE,
-  mirrorInk4, transInk4, glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk, beyondCorners,
+  MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markPen, markFill, markArrowOpts,
+  marked, isPort, isBend, markTurn, markHeading, MARK_UNIT,
+  mirrorInk4, transInk4, glideInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markRimInk, beyondInk, beyondCorners,
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   hypLineArrowPlacements, euclidLineArrowPlacements,
@@ -1115,8 +1115,7 @@ function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) 
   const { _pA, _pB } = ctx;
   let hasRingCircles = false;
   const ringHalf = Ge.ringHalf || DEFAULT_RING_HALF;
-  const halfWMir = fluidRing ? 0.55 : 0.65;
-  const halfWCr = fluidRing ? 0.55 : 0.625;
+  const halfWMir = mirrorPen(fluidRing) / 2, halfWCr = dashPen(fluidRing) / 2;
   const crossColE = toColor4Over(inkOf(fluidRing ? GLIDE_E_FLUID : GLIDE_E, dark), sharpLinear, gRgb, gCol);
   const pushChord = (P, Q, halfW, col, dashOn, dashOff) => {
     projectEuclidInto(Ge, P, _pA);
@@ -1222,7 +1221,7 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
 /** The whole lines of the hyperbolic plane, with their arrows and the funnels' cuffs'. */
 function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const { W, H, G, isUhp, isBand, isKlein, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
-  const halfWidth = frame.fluidMarks ? 0.55 : 0.65;
+  const halfWidth = mirrorPen(frame.fluidMarks) / 2;
   const crossColH = toColor4Over(inkOf(CROSS_H, dark), sharpLinear, gRgb, gCol);
   const arcColH = toColor4Over(inkOf(ARC_H, dark), sharpLinear, gRgb, gCol);
   const vTopUhp = (G.y0 + 8) / G.S;
@@ -1336,7 +1335,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
 function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
   const { W, H, G, isDisc, isUhp, isBand, chartScale, segs, useCull } = frame;
   if (!segs || !segs.length) return;
-  const { _pA, _pB } = ctx, halfWidth = frame.fluidMarks ? 0.55 : 0.65;
+  const { _pA, _pB } = ctx, halfWidth = mirrorPen(frame.fluidMarks) / 2;
   const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, FADE_LEVELS = 8, FADE_SCALE = Math.sqrt(FADE_LO / FADE_HI);
   const tipCache = new Map();
   const makeTip = (T) => {
@@ -1507,7 +1506,7 @@ function drawConesLayer(ctx, frame) {
 
   const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks));
   const outline = fluid && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
-  const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], fluid ? 0.85 : MARK_FADE], sharpLinear, gRgb, gCol);
+  const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], markFill(fluid)], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
   const ringHalf = euclidGeom?.ringHalf || DEFAULT_RING_HALF;
@@ -1557,7 +1556,7 @@ function drawConesLayer(ctx, frame) {
     const r2 = rRes.r;
     const fc = toColor3(safeHexRgb(colors[c.f], inkRgb), sharpLinear);
     const [nn, ang] = shapeOf(c, r2);
-    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, Math.max(0.4, r2 * 0.22), [fc[0], fc[1], fc[2], rRes.alpha], faded(ink4, rRes.alpha), nn, ang);
+    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, markPen(r2), [fc[0], fc[1], fc[2], rRes.alpha], faded(ink4, rRes.alpha), nn, ang);
   }
   if (count > 0) {
     frame.submitted = true;

@@ -8,8 +8,8 @@ import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from '.
 import { BAND } from './euclidean.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
+  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
@@ -982,7 +982,7 @@ export function createEuclidDrawer(labelTracker) {
     const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
-    const mW = isFluid ? 1.1 : 1.3;
+    const mW = mirrorPen(isFluid);
     p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE), view: o.model?.st?.view || null };
     const mirrors = { paths: fourPaths(), heads: null, mask: 0 };
     const crosses = { paths: fourPaths(), heads: new Path2D(), mask: 0 };
@@ -1038,7 +1038,7 @@ export function createEuclidDrawer(labelTracker) {
       ctx.restore();
     }
     if (slides.mask) {
-      ctx.lineWidth = isFluid ? 1.1 : 1.25;
+      ctx.lineWidth = dashPen(isFluid);
       ctx.strokeStyle = tInkE;
       strokeLineFades(ctx, slides.paths, slides.mask);
       ctx.globalAlpha = 1;
@@ -1053,7 +1053,7 @@ export function createEuclidDrawer(labelTracker) {
       if (crosses.mask) {
         ctx.save();
         ctx.setLineDash([7, 5]);
-        ctx.lineWidth = isFluid ? 1.1 : 1.25;
+        ctx.lineWidth = dashPen(isFluid);
         ctx.strokeStyle = cInkE;
         strokeLineFades(ctx, crosses.paths, crosses.mask);
         ctx.restore();
@@ -1200,7 +1200,7 @@ export function createEuclidDrawer(labelTracker) {
           if (coneFade < 0.99) ctx.globalAlpha = coneFade;
           if (isFluid && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
           ctx.fillStyle = colors[c.f] || ink; ctx.fill();
-          ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke();
+          ctx.lineWidth = markPen(R2); ctx.strokeStyle = ink; ctx.stroke();
           if (coneFade < 0.99) ctx.globalAlpha = 1;
         });
       }

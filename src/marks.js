@@ -88,6 +88,8 @@ export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
 /** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. pen: what a pixel of the picture at zoom 1 is there. */
 export const largeMarkSize = (k, kRef, unit, pen = 1) => markLocalRadius(k, kRef, 1.3 * unit, { pen, maxR: 8.5 });
 export const plainMarkSize = (k, kRef, unit, beside, pen = 1) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { pen, maxR: beside ? 0.8 * MARK_MAX : MARK_MAX });
+/** The line round a mark of radius r drawn large (px), and how strong a small one is filled. */
+export const markPen = (r) => Math.max(0.4, r * 0.22), markFill = (fluid) => (fluid ? 0.85 : MARK_FADE);
 
 /**
  * Local screen pattern scale (CSS px per surface unit) at screen coordinate `(x, y)` for chart geometry `G`.
@@ -375,6 +377,8 @@ export const planeGlideInk = (dark) => (dark ? 'rgba(235,196,136,0.72)' : 'rgba(
 /** The ink of a crosscap's line in the hyperbolic plane, and of an arc's. */
 export const crossInk = (dark) => (dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)');
 export const arcInk = (dark) => (dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)');
+/** How wide a mirror is drawn (px), and a line in dashes: finer over the Fluid. */
+export const mirrorPen = (fluid) => (fluid ? 1.1 : 1.3), dashPen = (fluid) => (fluid ? 1.1 : 1.25);
 /** The line round a point's mark over a fluid. */
 export const markRimInk = (dark) => (dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)');
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */

@@ -14,8 +14,8 @@ import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, BAND_ID, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
   markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, crossInk, arcInk, markRimInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markFill, markArrowOpts, isPort, isBend,
+  mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, markRimInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -415,7 +415,7 @@ export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid) {
     ctx.globalAlpha = mult;
     ctx.stroke(path);
   }
-  ctx.fillStyle = ink; ctx.globalAlpha = (isFluid ? 0.85 : MARK_FADE) * mult; ctx.fill(path);
+  ctx.fillStyle = ink; ctx.globalAlpha = markFill(isFluid) * mult; ctx.fill(path);
 }
 
 /** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
@@ -1469,7 +1469,7 @@ export function createDiscPaint2D() {
       if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
       if (showHi && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
       ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
-      ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
+      ctx.lineWidth = markPen(R2); ctx.strokeStyle = ink; ctx.stroke(bp);
       ctx.globalAlpha = 1;
     };
     if (!glDrewCones) {
@@ -1673,7 +1673,7 @@ export function createDiscPaint2D() {
     const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInk = transInk(dark, isFluid);
     const cInk = crossInk(dark);
-    const mW = isFluid ? 1.1 : 1.3;
+    const mW = mirrorPen(isFluid);
     if (hasMirrors || hasCross || hasTrans || hasArcs || selMirrors.length) p.generatorStroke = true;
     if (hasMirrors) { ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(mirrorPath); }
     if (hasTrans) {
@@ -1881,7 +1881,7 @@ export function createDiscPaint2D() {
       path.lineTo(bx, by);
     }
     if (fans.size) ctx.lineCap = 'butt';
-    ctx.lineWidth = isFluid ? 1.1 : 1.3; ctx.strokeStyle = segInk; ctx.stroke(plain);
+    ctx.lineWidth = mirrorPen(isFluid); ctx.strokeStyle = segInk; ctx.stroke(plain);
     for (const f of fans.values()) {
       const g = ctx.createRadialGradient(f.x, f.y, f.r1 * Math.sqrt(FADE_LO / FADE_HI), f.x, f.y, f.r1);
       for (const st of f.least ? fadeStops(segInk, FADE_HI / FADE_LO, f.least) : stops) g.addColorStop(st[0], st[1]);
