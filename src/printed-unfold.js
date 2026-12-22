@@ -31,49 +31,29 @@ function inversePlane([a,b,x,c,d,y]) {
   return [d*r, -b*r, (b*y-d*x)*r, -c*r, a*r, (c*x-a*y)*r, 0, 0, 1];
 }
 
+// The surfaces of the disc. book: the book fold's tile they lie flat as; with none, the mesh itself at its end.
+const DISC = {
+  double: { domainOf: doubleDomain, meshOf: createDoubleMesh, copiesOf: createDoubleCopies, book: 'h:oo' },
+  triple: { domainOf: tripleDomain, meshOf: createTripleMesh, copiesOf: createTripleCopies, book: 'h:ooo' },
+  'hyp-pillow': { domainOf: hypPillowDomain, meshOf: createHypPillowMesh, copiesOf: createHypPillowCopies },
+};
+
 export function printedUnfold(model, cell) {
-  const id = printedShape(model);
-  if (id === 'double') {
-    const domain = doubleDomain(model), view = inv(domain.camera);
-    const mesh = createDoubleMesh(domain);
-    let flat, copies;
+  const id = printedShape(model), disc = DISC[id];
+  if (disc) {
+    const domain = disc.domainOf(model);
+    if (!domain) return null;
+    const view = inv(domain.camera), mesh = disc.meshOf(domain);
+    let copies, flat = disc.book ? null : mesh.at(0);
     return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
-      get copies() { return copies ??= createDoubleCopies(model, domain); },
+      get copies() { return copies ??= disc.copiesOf(model, domain); },
       get flat() {
         if (!flat) {
-          const m = tileMesh(handleWorld('h:oo'), 5, 10);
+          const m = tileMesh(handleWorld(disc.book), 5, 10);
           flat = { uv: domain.uv(m), tri: new Uint16Array(m.tri) };
         }
         return flat;
       },
-    };
-  }
-  if (id === 'triple') {
-    const domain = tripleDomain(model);
-    if (!domain) return null;
-    const view = inv(domain.camera);
-    const mesh = createTripleMesh(domain);
-    let flat, copies;
-    return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
-      get copies() { return copies ??= createTripleCopies(model, domain); },
-      get flat() {
-        if (!flat) {
-          const m = tileMesh(handleWorld('h:ooo'), 5, 10);
-          flat = { uv: domain.uv(m), tri: new Uint16Array(m.tri) };
-        }
-        return flat;
-      },
-    };
-  }
-  if (id === 'hyp-pillow') {
-    const domain = hypPillowDomain(model);
-    if (!domain) return null;
-    const view = inv(domain.camera);
-    const mesh = createHypPillowMesh(domain);
-    let copies;
-    return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
-      get copies() { return copies ??= createHypPillowCopies(); },
-      flat: mesh.at(0),
     };
   }
   if (id !== 'cylinder' && id !== 'pillow') return null;
