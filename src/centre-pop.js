@@ -114,13 +114,8 @@ export function createCentrePop(deps) {
     if (pt && typeof deps.onSelect === 'function') deps.onSelect(pt);
   });
 
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    dismissOutside((ev) => {
-      if (!frame.isOpen() || !(ev.target instanceof Element)) return null;
-      if (outsideOf(ev.target, pop, deps.key)) close(false);
-      return null;
-    }, () => {});
-  }
+  // (it goes as the press comes down: there is no tap to wait for)
+  dismissOutside((ev) => { if (frame.isOpen() && ev.target instanceof Element && outsideOf(ev.target, pop, deps.key)) close(false); }, () => {});
 
   function openPop() {
     if (frame.isOpen()) return;

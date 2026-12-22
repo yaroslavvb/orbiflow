@@ -25,7 +25,7 @@ import { tcListen, tcInfo } from './tc-store.js';
 import { permCycles, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
-import { focusQuiet } from './pop-card.js';
+import { arrowStep, focusQuiet } from './pop-card.js';
 import { createTcLook, shown } from './tc-look.js';
 import { cardHtml, panelHtml } from './tc-panel.js';
 import { createTcEdit } from './tc-edit.js';
@@ -214,7 +214,7 @@ export function createTcDialog(deps) {
     //  time's way, which stands alone in its row and is pressed.)
     const isTab = t.classList.contains('tc-tab');
     if (!isTab && !t.classList.contains('tc-chip')) return;
-    const d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
+    const d = arrowStep(ev);
     if (!d) return;
     const items = [...t.parentElement.children].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true'), i = items.indexOf(t);
     if (i < 0 || items.length < 2) return;

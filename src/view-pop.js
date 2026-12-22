@@ -124,16 +124,11 @@ export function createViewPop(deps) {
   // (a tap anywhere else puts it away, as it puts the views' list away: a press that comes up where it went down, on
   //  any pointer. A drag does not: a hand may slide, turn or pinch the picture with the card up, and the card shows
   //  what that did. His note of Fri 11 Dec 2026, 21:57: "tapping or clicking outside of the dialog should dismiss it.")
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    dismissOutside((ev) => {
-      if (!frame.isOpen() || !(ev.target instanceof Element)) return null;
-      return outsideOf(ev.target, pop, deps.key) ? {} : null;
-    }, (ev) => {
-      if (!frame.isOpen()) return;
-      // (a key that was tapped still gets its press: the card goes once the tap has reached it)
-      if (onKey(ev.target)) afterTap(() => close(false)); else close(false);
-    });
-  }
+  dismissOutside((ev) => (frame.isOpen() && ev.target instanceof Element && outsideOf(ev.target, pop, deps.key) ? {} : null), (ev) => {
+    if (!frame.isOpen()) return;
+    // (a key that was tapped still gets its press: the card goes once the tap has reached it)
+    if (onKey(ev.target)) afterTap(() => close(false)); else close(false);
+  });
 
   // (under its key, or under the bar of keys, over none of them: as Play's card stands. Where the window is too short
   //  for all of it, it is as tall as the room and the rest of it scrolls.)

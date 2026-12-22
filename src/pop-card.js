@@ -90,16 +90,18 @@ export function watchLines(list, line, { on = list, isOpen, valueOf, onLine }) {
   };
 }
 
+/** Which way along a row or a list an arrow key goes: 1 on, -1 back, 0 for any other key. */
+export const arrowStep = (ev) => (ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0);
+
 /**
  * The keys of a list of choices: an arrow goes to the next line or the last one before it, round the ends; Home and End
  * to the first and the last. `go(line)` is given the one the key names. Nothing of the key reaches the page, whose own
  * arrows slide the picture.
  */
 export function walkList(ev, lines, go) {
-  const i = lines.indexOf(document.activeElement), n = lines.length;
+  const i = lines.indexOf(document.activeElement), n = lines.length, d = arrowStep(ev);
   let to = 0;
-  if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') to = i + 1;
-  else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') to = i < 0 ? n - 1 : i - 1;
+  if (d) to = d < 0 && i < 0 ? n - 1 : i + d;
   else if (ev.key === 'End') to = n - 1;
   else if (ev.key !== 'Home') return;
   ev.preventDefault(); ev.stopPropagation();

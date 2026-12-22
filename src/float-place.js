@@ -184,6 +184,7 @@ export function afterTap(fn) {
  * `tap(ev, kept)` hears the tap. The views' note and the list of prints (the pad of signs keeps its own, with timers).
  */
 export function dismissOutside(down, tap) {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;     // (a card tried with no page round it)
   let held = null;
   document.addEventListener('pointerdown', (ev) => {
     held = null;

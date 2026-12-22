@@ -2,7 +2,7 @@
 // view's own number, and the wheel that turns the picture.
 
 import { wheelSlide } from './wheel-slide.js';
-import { fromMiddle, keepHand, svgEl } from './pop-card.js';
+import { arrowStep, fromMiddle, keepHand, svgEl } from './pop-card.js';
 
 /** The zooms the card marks under its slider. */
 export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8]);
@@ -216,7 +216,7 @@ export function createTurnRow({ pop, row, dial, canTurn, turnBy }) {
     dial.addEventListener('pointerup', up); dial.addEventListener('pointercancel', up);
     dial.addEventListener('keydown', (ev) => {
       const fine = (5 * Math.PI) / 180, coarse = Math.PI / 4;
-      const d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
+      const d = arrowStep(ev);
       if (d) { turn(d * (ev.shiftKey ? coarse : fine)); ev.preventDefault(); ev.stopPropagation(); return; }
       // (Home turns it back as far as the card has turned it)
       if (ev.key === 'Home' && Math.abs(turned) > 1e-9) { const back = -turned; turn(back); turned = 0; draw(); ev.preventDefault(); ev.stopPropagation(); }
