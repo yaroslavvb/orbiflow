@@ -1191,8 +1191,8 @@ export function createDiscPaint2D() {
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   function paintCollars(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB } = p;
-    if (usedGL || isFluid) return;
-    const tileMode = !!(collarByF && o.collar && o.collar.byTile);
+    if (usedGL || isFluid || !o.collar || !o.collar.length) return;
+    const tileMode = !!(collarByF && o.collar.byTile);
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
@@ -1252,7 +1252,7 @@ export function createDiscPaint2D() {
     const viewE = o.kind !== 'H' && o.model && o.model.st && o.model.st.view;
     const viewFlipE = !!(viewE && (viewE[0] * viewE[4] - viewE[1] * viewE[3] < 0));
     for (let f = activeN - 1; f >= 0; f--) {
-      const got = o.collar ? o.collar[f] : null;
+      const got = o.collar[f];
       if (!got) continue;
       const strands = got.strands ? got : [got];
       const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
