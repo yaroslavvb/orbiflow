@@ -1,16 +1,16 @@
 # Minimal Slow source size
 
-The standalone viewer has **7,958 lines in 65 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 155,000 characters.
+The standalone viewer has **7,979 lines in 65 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 155,000 characters.
 
 | Responsibility | Files | Lines |
 | --- | ---: | ---: |
-| Signature, catalog, geometry and surfaces | 16 | 1,825 |
-| Names, relations and Time + Color | 9 | 1,032 |
+| Signature, catalog, geometry and surfaces | 16 | 1,822 |
+| Names, relations and Time + Color | 9 | 1,035 |
 | Camera, paths, projections, shutter and input | 10 | 1,030 |
 | Four patterns, inks, marks and renderer | 13 | 1,444 |
-| Controls, styles, page, state and startup | 10 | 2,112 |
+| Controls, styles, page, state and startup | 10 | 2,133 |
 | Frame record, timing, skips, compute selection and telemetry | 7 | 515 |
-| **Viewer** | **65** | **7,958** |
+| **Viewer** | **65** | **7,979** |
 
 The build script adds 52 lines and the three standalone test files add 638. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
 
@@ -27,6 +27,6 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 22 Dec 2026 | 7,634 | 72,667 | Sharp while it moves, with even steps, and a meter that counts each late picture whoever held it up. An exposure of one step in two passes, a clock of refreshes, a hand read between its reports and an account with three witnesses |
 | 22 Dec 2026 | 7,758 | 73,922 | The picture folds from its camera, which takes the grain out of cells that reach far, and a link opens the same view in the full app |
 | 22 Dec 2026 | 7,888 | 75,000 | Time that runs backwards. A film of the fluid, two exposures at a wall that turns time and a solve with a bar, with the switch of the original and no row of ready-made reversals |
-| 22 Dec 2026 | 7,958 | 75,600 | The meter hears from the screen, where a program on the same Mac tells what the screen left out |
+| 22 Dec 2026 | 7,979 | 75,750 | The meter hears from the screen, where a program on the same Mac tells what the screen left out |
 
 The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite are in the history of this file. They aimed at 15,000 lines.

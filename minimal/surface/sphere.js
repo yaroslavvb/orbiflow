@@ -109,10 +109,7 @@ function viewOf(m) {
   if (det(m) < 0) return;
   const [a, b, c, d, e, f, g, h, i] = m,
     w = Math.sqrt(Math.max(0, 1 + a + e + i)) / 2;
-  const q =
-    w > 0.1
-      ? [h - f, c - g, d - b].map((x) => x / (4 * w)).concat(w)
-      : largest(m);
+  const q = w > 0.1 ? [h - f, c - g, d - b].map((x) => x / (4 * w)).concat(w) : largest(m);
   // The reader turns by the opposite of the usual sign of w.
   return [q[0], q[1], q[2], -q[3]].map((x) => +x.toFixed(10)).join('_');
 }

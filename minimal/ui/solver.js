@@ -182,11 +182,13 @@ export function solver({ state, change, preview, follow }, close) {
       back = !!a.rev[i];
     const index = word.length === 1 ? word[0] - 1 : -1,
       path = state.paths.find((p) => p.generator === index);
+    // A finger leaves the focus behind, and would leave the light on too.
     const light = () => preview(index),
-      dim = () => preview(-1);
+      dim = () => preview(-1),
+      reach = ({ target }) => target.matches(':focus-visible') && light();
     const line = el(
       'div.tc-gen.row',
-      { onpointerenter: light, onfocusin: light, onpointerleave: dim, onfocusout: dim },
+      { onpointerenter: light, onfocusin: reach, onpointerleave: dim, onfocusout: dim },
       path
         ? el('button.tc-name', nameTag(name), { title: path.name, onclick: () => follow(path.id) })
         : el('span', nameTag(name), { title }),
@@ -198,6 +200,7 @@ export function solver({ state, change, preview, follow }, close) {
       const props = {
         role: 'switch',
         ariaChecked: back,
+        ariaDisabled: !turns,
         title: `${name.label}: time runs ${way}s`,
         ariaLabel: 'Time reversal of ' + name.label,
         'data-act': 'dir',

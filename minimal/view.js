@@ -95,7 +95,8 @@ export function fullLink(state, pose, base) {
   if (v) {
     link.set('v', v);
     if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));
-    if (pose.pan.some((x) => Math.abs(x) > 5e-4)) link.set('pan', pose.pan.map((x) => +x.toFixed(4)).join('_'));
+    if (pose.pan.some((x) => Math.abs(x) > 5e-4))
+      link.set('pan', pose.pan.map((x) => +x.toFixed(4)).join('_'));
   }
   return base + '#' + link;
 }

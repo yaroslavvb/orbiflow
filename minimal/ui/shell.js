@@ -263,6 +263,10 @@ export function shell(viewer) {
   let solved = 1;
   function solving(part = 1) {
     if (part === solved) return;
+    if (solved === 1) {
+      meter.textContent = 'Solving'; // nothing is counted meanwhile
+      meter.dataset.state = 'idle';
+    }
     progress.value = solved = part;
     solve.hidden = part === 1;
   }

@@ -88,7 +88,7 @@ button {
     &:enabled:hover {
       color: var(--ink);
     }
-    &:enabled:hover:not(.nav-pop *, [aria-checked='true']) {
+    &:enabled:hover:not(.nav-pop *, [aria-pressed='true'], [aria-expanded='true'], [aria-checked='true']) {
       background: var(--card);
     }
   }
@@ -143,14 +143,14 @@ svg {
 .floating {
   bottom: var(--bottom);
 }
-/* How far a solve has come. */
+/* How far a solve has come, beside the key at the bottom, where no sheet lies. */
 #solve {
   position: fixed;
   z-index: 2;
   left: 50%;
-  bottom: calc(var(--bottom) + var(--key) + 8px);
-  width: min(320px, 100vw - 28px);
-  padding: 10px 13px;
+  bottom: var(--bottom);
+  width: min(320px, 100vw - 2 * (var(--right) + var(--key) + 8px));
+  padding: 5px 13px 7px;
   translate: -50%;
   background: var(--ground);
   border: 1px solid var(--line);
@@ -162,7 +162,7 @@ svg {
     appearance: none;
     width: 100%;
     height: 6px;
-    margin-top: 7px;
+    margin-top: 5px;
     overflow: hidden;
     border: 0;
     border-radius: 3px;
@@ -728,8 +728,13 @@ dd {
 [data-none] {
   opacity: 0.45;
 }
-.tc-dir[aria-checked='false'] {
-  color: var(--muted);
+.tc-dir {
+  &[aria-checked='false'] {
+    color: var(--muted);
+  }
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
 }
 .tc-sw {
   width: 9px;
@@ -747,6 +752,17 @@ dd {
   .tc-chips {
     flex-basis: 100%;
     justify-content: flex-start;
+  }
+}
+/* Four have room beside the switch under a mouse and on a phone. All switches
+   then keep to one column, and none jumps from under the hand. */
+@media (pointer: fine), (min-width: 400px) and (max-width: 640px) {
+  #tc-panel:has(.tc-dir + .tc-chips > :nth-child(4):last-child) .tc-gen {
+    flex-wrap: nowrap;
+    .tc-chips {
+      flex: 0 0 calc(4 * var(--chip) + 12px);
+      justify-content: flex-end;
+    }
   }
 }
 .tc-strip {
