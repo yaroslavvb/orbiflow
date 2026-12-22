@@ -31,8 +31,9 @@ export const uiSrc = () => UI_PARTS.map(read).join('\n');
 
 /** The files that hold what was page-loop.js's own. */
 export const LOOP_PARTS = [
-  'src/page-answers.js', 'src/page-bare-fluid.js', 'src/page-draw2.js', 'src/page-draw3.js', 'src/page-lod.js',
-  'src/page-motion.js', 'src/page-tiler.js',
+  'src/page-answers.js', 'src/page-bare-fluid.js', 'src/page-collars.js', 'src/page-draw2.js',
+  'src/page-draw2-plane.js', 'src/page-draw2-sphere.js', 'src/page-draw3.js', 'src/page-lod.js', 'src/page-motion.js',
+  'src/page-tiler.js',
 ];
 
 export const loopSrc = () => ['src/page-loop.js', ...LOOP_PARTS].map(read).join('\n');

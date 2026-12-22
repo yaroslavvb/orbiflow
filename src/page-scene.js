@@ -76,6 +76,12 @@ export function frameReach(got) {
 export const makeEmptyScene = (kind) => ({ kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] });
 export const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
 
+/** The corners of a mirror's boundary. They are no features: in every list of a frame they stand behind the features'. */
+export const mirrorCorners = (m) => (m.kind === 'H' && !m.st.mirrorDouble ? m.st.corners || [] : []);
+
+/** The orders that a mark can have written in its ring: a cone point's, and a corner's. */
+export const ordersOf = (feats) => feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0));
+
 export function createSceneHelper(deps) {
   const wv = { W: null, at: null, memo: new Map(), born: new Map(), loose: false, timer: 0, moved: 0, pointAt: new Map(), cornerAt: new Map(), nF: 0, colors: [], last: null };
   const kgProbe = { W: null, at: '' };
@@ -322,7 +328,7 @@ export function createSceneHelper(deps) {
     const collar = deps.page.pane.collar;
     const nF = feats.length;
     const isMD = m.kind === 'H' && !!m.st.mirrorDouble;
-    const extraCorners = m.kind === 'H' && !isMD ? m.st.corners || [] : [];
+    const extraCorners = mirrorCorners(m);
     let rBase = sceneRadius();
     if (deps.both() && deps.page.layout.mainTab === 'surface') rBase = Math.min(rBase, 3.6);
     const fluidOn = deps.fluidy() && fluid.hasDomain();

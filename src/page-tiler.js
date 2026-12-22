@@ -37,6 +37,11 @@ export function createPageTiler({ page, activeChart, sceneCtrl }) {
       tilerSync.cam = m.geo.cam ? m.geo.cam.slice() : null;
     }, 2.0);
   }
+  /** As the plan has it (planTiler, planRedraw): the list wants making again, or the scene just built is the list's own. */
+  function tendTiler(tiler, chartNow, rVal) {
+    if (tiler === 'sync') scheduleTilerEpochSyncIfNeeded(chartNow);
+    else if (tiler === 'note') noteTilerSceneBuilt(rVal);
+  }
 
-  return { noteTilerSceneBuilt, scheduleTilerEpochSyncIfNeeded };
+  return { tendTiler };
 }

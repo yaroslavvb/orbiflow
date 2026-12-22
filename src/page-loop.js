@@ -78,7 +78,7 @@ export function createPageLoop(deps) {
   const { lodGov, scheduleRestRedraw, finishRestTimer, scheduleGovRest, resetLodGov, stepLodDrsTier, scheduleDrsSnap } = createPageLod({
     page, fluid, disc, playCtrl, governor,
   });
-  const { noteTilerSceneBuilt, scheduleTilerEpochSyncIfNeeded } = createPageTiler({ page, activeChart, sceneCtrl });
+  const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
@@ -118,8 +118,7 @@ export function createPageLoop(deps) {
   });
   const answers = createPageAnswers({ page, disc, fluid, playCtrl, pageFidelity, marksOn, fluidHasStructuralOverlay });
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
-    fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, scheduleTilerEpochSyncIfNeeded, noteTilerSceneBuilt,
-    chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
+    fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
