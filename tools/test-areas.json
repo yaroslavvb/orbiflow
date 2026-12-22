@@ -356,6 +356,8 @@
     "src/shader-compile.js": "quality",
     "src/shader-progress-ui.js": "ui",
     "src/sheet-pull.js": "motion",
+    "src/sig-cost.js": "ui",
+    "src/sig-pad-ui.js": "ui",
     "src/sig-pad.js": "ui",
     "src/signature.js": "model",
     "src/skip-account.js": "meters",

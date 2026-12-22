@@ -28,9 +28,10 @@ export const pageSrc = () => byOwnName([read('src/page.js'), ...PAGE_PARTS.map((
 
 /** The files of the page's keys, lists and cards, in the order they stood in when they were one (page-ui-input.js). */
 export const UI_PARTS = [
-  'src/key-note.js', 'src/page-chrome.js', 'src/page-sig-field.js', 'src/page-catalog.js', 'src/print-menu-place.js',
-  'src/page-print-menu.js', 'src/print-settings.js', 'src/tc-key.js', 'src/print-apply.js', 'src/page-pops.js',
-  'src/page-pen.js', 'src/page-ui-input.js', 'src/page-bar-keys.js', 'src/page-keyboard.js',
+  'src/key-note.js', 'src/page-chrome.js', 'src/sig-cost.js', 'src/sig-pad-ui.js', 'src/page-sig-field.js',
+  'src/page-catalog.js', 'src/print-menu-place.js', 'src/page-print-menu.js', 'src/print-settings.js', 'src/tc-key.js',
+  'src/print-apply.js', 'src/page-pops.js', 'src/page-pen.js', 'src/page-ui-input.js', 'src/page-bar-keys.js',
+  'src/page-keyboard.js',
 ];
 
 export const uiSrc = () => UI_PARTS.map(read).join('\n');
