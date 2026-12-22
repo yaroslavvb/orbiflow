@@ -81,6 +81,8 @@ const SHUT_MS = 220;
 const RN = { fovY: R3.FOV_Y, margin: R3.FIT_MARGIN, zoomMin: R3.ZOOM_MIN, zoomMax: R3.ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+/** The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what. */
+const DRAWINGS = { o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' };
 const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.focus({ preventScroll: true }); } catch {} };
 
 /**
@@ -129,6 +131,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
   const hypChartOf = () => normChart(host.chart ? host.chart() : 'disc');
   const isHypChartScene = (sc) => !!(sc && !sc.printed && sc.hyp && !sc.hyp.round && !sc.hyp.open);
+  /** The hyperbolic chart the sheet is drawn in, or '' for a surface that has no choice of one. */
+  const chartShown = () => (isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '');
+  const leadName = () => (scene.printed ? scene.drawing : place ? place.kind : 'none');
   function syncPopChart(chart) {
     if (!els.pop) return;
     const label = CHART_NAMES[normChart(chart)] || 'Poincaré disc';
@@ -391,15 +396,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       }
       if (startLeg(nx.j, nx.gather)) { syncTransport(); return; }
     }
-    going = null; leg = null;
+    dropRoute();
     syncTransport();
     rest();
   }
+  function dropRoute() { route = []; going = null; leg = null; }
   function playRoute(pts, toward) { route = pts.slice(); going = toward; lead = toward; stepRoute(); }
   function afterPlay() {
     if (!timeline || timeline.isPlaying()) return;
     if (leg !== null && Math.abs(timeline.get() - leg) < 1e-9) { stepRoute(); return; }
-    route = []; going = null; leg = null;
+    dropRoute();
     syncTransport();
     rest();
   }
@@ -407,7 +413,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function pausePlay(wasResting = false) {
     route = [];
     if (timeline.isPlaying()) { timeline.stop(); return; }
-    if (wasResting) { going = null; leg = null; syncTransport(); rest(); }
+    if (wasResting) { dropRoute(); syncTransport(); rest(); }
   }
   function playToward(dir) {
     if (!timeline || !lay) return;
@@ -435,7 +441,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   }
   function setJourney(j) {
     cancelHold();
-    route = []; going = null; leg = null;
+    dropRoute();
     timeline.set(Math.max(0, Math.min(1, Number(j) || 0)));
     applyJourney(timeline.get());
     rest();
@@ -506,7 +512,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     // (the thumb let go, or a key on the slider: the address follows where it rests)
     els.range.addEventListener('change', () => { if (!timeline.isPlaying()) rest(); });
     els.range.addEventListener('keyup', () => { if (!timeline.isPlaying()) rest(); });
-    const handOn = () => { if (cancelHold()) { going = null; leg = null; syncTransport(); } };
+    const handOn = () => { if (cancelHold()) { dropRoute(); syncTransport(); } };
     els.scrub.addEventListener('pointerdown', handOn);
     wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });
     if (els.nav) {
@@ -519,7 +525,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       }
     };
     if (els.fold) els.fold.addEventListener('click', () => {
-      if (cancelHold()) { going = null; leg = null; }
+      if (cancelHold()) dropRoute();
       if (going === 'surface' && timeline.isPlaying()) { pausePlay(); return; }
       if (timeline.get() <= AT_STOP) { emitUnfNoop('unf-fold', 'at-surface'); return; }
       playToward('surface');
@@ -537,16 +543,48 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     els.root.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       const onButton = ev.target && typeof ev.target.closest === 'function' && ev.target.closest('button');
-      if (ev.key === 'Escape') { api.close(); ev.preventDefault(); ev.stopPropagation(); }
+      if (ev.key === 'Escape') api.close();
       else if (ev.target === els.range) return;                               // (the scrubber's own keys: timeline.js)
-      else if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') { if (onButton) return; if (!ev.repeat) toggle(); ev.preventDefault(); ev.stopPropagation(); }
-      else if (ev.key === 'ArrowRight') { playToward('pattern'); ev.preventDefault(); ev.stopPropagation(); }
-      else if (ev.key === 'ArrowLeft') { playToward('surface'); ev.preventDefault(); ev.stopPropagation(); }
-      else if ((ev.key === '+' || ev.key === '=') && host.zoomBy) { host.zoomBy(1.2); ev.preventDefault(); ev.stopPropagation(); }
-      else if ((ev.key === '-' || ev.key === '_') && host.zoomBy) { host.zoomBy(1 / 1.2); ev.preventDefault(); ev.stopPropagation(); }
-      else if (ev.key === '0' && host.resetView) { jumpNext = true; host.resetView(); ev.preventDefault(); ev.stopPropagation(); }
+      else if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') { if (onButton) return; if (!ev.repeat) toggle(); }
+      else if (ev.key === 'ArrowRight') playToward('pattern');
+      else if (ev.key === 'ArrowLeft') playToward('surface');
+      else if ((ev.key === '+' || ev.key === '=') && host.zoomBy) host.zoomBy(1.2);
+      else if ((ev.key === '-' || ev.key === '_') && host.zoomBy) host.zoomBy(1 / 1.2);
+      else if (ev.key === '0' && host.resetView) { jumpNext = true; host.resetView(); }
+      else return;
+      ev.preventDefault(); ev.stopPropagation();
     }, true);
   }
+  /** Where The Folding's coordinates lie on the figure in the stage (none: a device whose stage draws nothing), and the scrubber's stops from there. */
+  function layScene() {
+    if (gather) { gather = null; host.figureAt(null); }
+    const fig = !scene.printed && host.figure ? host.figure() : null, fades = (p) => p.kind === 'fade' && !p.sets && !p.exact;
+    feats = (fig && fig.feats) || [];
+    place = fig && fig.pose && host.camera && host.camera() ? placeOnFigure(scene, fig) : null;
+    // (a figure that no motion takes to the sheet, in pieces or with its points where a cut left them, comes together first)
+    if (place && fades(place) && host.gather) {
+      const g = host.gather(), whole = g ? placeOnFigure(scene, { pose: g.pose, feats }) : null;
+      if (whole && !fades(whole)) { place = whole; gather = g; }
+    }
+    if (scene.printed) {
+      const trip = journeyLayout(scene.duration, 3);
+      trip.exactPattern = true;
+      L = { lay: trip, stops: journeyStops(trip, scene.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
+      points = []; crossNow = null; shownFrame = null;
+      if (host.frame) host.frame(null, true);
+    } else L = layoutOf(scene, leadSecondsFor(scene, place) + (gather ? gather.seconds : 0));
+    lay = L.lay;
+    timeline.setStops(L.stops);
+    els.scrub.style.setProperty('--a', String(lay.a));
+  }
+  /** The first leg's name and the chart, for the strip and its note. */
+  function tellPlace() {
+    els.root.dataset.lead = leadName();
+    els.root.dataset.chart = chartShown();
+    syncPopChart(chartShown() || 'disc');
+  }
+  /** The next draw hands the renderer everything anew. */
+  function forgetDrawn() { submitted = null; loaded = null; paperKey = ''; printKey = ''; eyeKey = ''; }
   /**
    * The view is shut: its picture gives way to the page's own figure, which comes up as it goes (shut part-way
    * through, one picture would else take the other's place at a stroke). The strip goes at once. The picture still
@@ -570,8 +608,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     open(key, { at = null, from = null } = {}) {
       const asked = performance.now();
       const chart = hypChartOf();
-      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' })[key];
-      const printed = drawing && !!host.torus?.();
+      const drawing = DRAWINGS[key], printed = drawing && !!host.torus?.();
       const next = printed ? { printed, drawing, group: { shape: drawing === 'double' ? 'double torus' : drawing, fold: drawing },
         duration: key === 'h:oo' ? 8 : 6, cones: [], edges: [] }
         : scene && !scene.printed && id === key && (scene.hyp?.chart || 'disc') === chart ? scene : buildUnfold(key, { chart });
@@ -583,44 +620,21 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       closing = false; delete els.root.dataset.closing;
       if (scene?.printed && !printed) host.unroll(null);
       scene = next; id = key; back = from;
-      // where The Folding's coordinates lie on the figure in the stage (none: a device whose stage draws nothing)
-      if (gather) { gather = null; host.figureAt(null); }
-      const fig = !printed && host.figure ? host.figure() : null, fades = (p) => p.kind === 'fade' && !p.sets && !p.exact;
-      feats = (fig && fig.feats) || [];
-      place = fig && fig.pose && host.camera && host.camera() ? placeOnFigure(scene, fig) : null;
-      // (a figure that no motion takes to the sheet, in pieces or with its points where a cut left them, comes together first)
-      if (place && fades(place) && host.gather) {
-        const g = host.gather(), whole = g ? placeOnFigure(scene, { pose: g.pose, feats }) : null;
-        if (whole && !fades(whole)) { place = whole; gather = g; }
-      }
-      if (printed) {
-        const trip = journeyLayout(scene.duration, 3);
-        trip.exactPattern = true;
-        L = { lay: trip, stops: journeyStops(trip, next.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
-        points = []; crossNow = null; shownFrame = null;
-        if (host.frame) host.frame(null, true);
-      } else L = layoutOf(scene, leadSecondsFor(scene, place) + (gather ? gather.seconds : 0));
-      lay = L.lay;
-      timeline.setStops(L.stops);
-      els.scrub.style.setProperty('--a', String(lay.a));
+      layScene();
       els.root.dataset.fold = scene.group.fold;
       els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : 'e';         // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
       els.root.dataset.far = scene.cones.some((c) => c.ideal) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
       els.root.dataset.open = scene.hyp && (scene.hyp.open || scene.hyp.funnels) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
-      els.root.dataset.lead = scene.printed ? scene.drawing : place ? place.kind : 'none';
-      els.root.dataset.chart = isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '';
-      syncPopChart(isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : 'disc');
+      tellPlace();
       els.range.setAttribute('aria-label', 'From the surface, through its ' + tileWords() + ', to the pattern');
       els.root.hidden = false; open = true;
       if (els.host) els.host.dataset.guest = 'unf';
       if (els.bar) els.bar.dataset.guest = 'unf';                             // (the bar under the picture: its scissors stand aside, page.css)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
       padFull = 0;
-      submitted = null;
-      if (!printed) R.resize();
-      loaded = null; paperKey = ''; printKey = ''; eyeKey = '';
-      if (!printed) R.setMarkers([]);
-      route = []; going = null; leg = null; lead = 'pattern';
+      forgetDrawn();
+      if (!printed) { R.resize(); R.setMarkers([]); }
+      dropRoute(); lead = 'pattern';
       const j0 = at === null || at === undefined || !Number.isFinite(Number(at)) ? 0 : Math.max(0, Math.min(1, Number(at)));
       timeline.set(j0);
       applyJourney(timeline.get());
@@ -635,7 +649,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       scrub.clear();
       cancelHold();
       if (timeline.isPlaying()) pausePlay();
-      route = []; going = null; leg = null;
+      dropRoute();
       if (help) help.close();
       wasPlaying = false;
       if (onIdle) onIdle();
@@ -671,11 +685,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     setChart(nextChart) {
       if (!open || !scene) return false;
       const chart = normChart(nextChart);
-      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' })[id];
-      const wantPrinted = !!(drawing && host.torus?.());
+      const wantPrinted = !!(DRAWINGS[id] && host.torus?.());
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
       if (!isHypChartScene(scene)) return false;
-      if ((scene.hyp.chart || 'disc') === chart) {
+      if (chartShown() === chart) {
         els.root.dataset.chart = chart;
         syncPopChart(chart);
         return false;
@@ -684,22 +697,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (!rebuilt) return false;
       const j = timeline.get();
       scene = rebuilt;
-      if (gather) { gather = null; host.figureAt(null); }
-      const fig = host.figure ? host.figure() : null, fades = (p) => p.kind === 'fade' && !p.sets && !p.exact;
-      feats = (fig && fig.feats) || [];
-      place = fig && fig.pose && host.camera && host.camera() ? placeOnFigure(scene, fig) : null;
-      if (place && fades(place) && host.gather) {
-        const g = host.gather(), whole = g ? placeOnFigure(scene, { pose: g.pose, feats }) : null;
-        if (whole && !fades(whole)) { place = whole; gather = g; }
-      }
-      L = layoutOf(scene, leadSecondsFor(scene, place) + (gather ? gather.seconds : 0));
-      lay = L.lay;
-      timeline.setStops(L.stops);
-      els.scrub.style.setProperty('--a', String(lay.a));
-      els.root.dataset.lead = place ? place.kind : 'none';
-      els.root.dataset.chart = chart;
-      syncPopChart(chart);
-      loaded = null; paperKey = ''; printKey = ''; eyeKey = ''; submitted = null;
+      layScene();
+      tellPlace();
+      forgetDrawn();
       applyJourney(j);
       say();
       onChange();
@@ -714,10 +714,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const marks = markEls.filter((el) => el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { order: Number(el.dataset.order), mirror: el.dataset.mirror === '1', cls: Number(el.dataset.cls), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; });
       const word = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
       return {
-        open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: scene.printed ? scene.drawing : place ? place.kind : 'none', fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!holdTimer, resting, through: !!flag('unfold.through'), going, plays, draws,
+        open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: leadName(), fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!holdTimer, resting, through: !!flag('unfold.through'), going, plays, draws,
         fold: els.fold ? word(els.fold.dataset.state) : '', next: word(els.next.dataset.state),
         foldOff: els.fold ? !!els.fold.disabled : true, foldQuiet: els.fold ? els.fold.hasAttribute('data-quiet') : true, nextQuiet: els.next.hasAttribute('data-quiet'),
-        shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '', seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsFor(scene, place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
+        shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : chartShown(), seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsFor(scene, place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
         print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: scene.printed ? 0 : scene.nonFinite, vertices: scene.n,
         edges: scene.edges.length, mirrors: scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
         copies: T ? T.copies.length : 0, shown: T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: T ? T.layers : 0,
