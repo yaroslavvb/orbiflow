@@ -63,6 +63,7 @@ import { fileURLToPath } from 'node:url';
 
 import * as plan from '../src/plan-pattern.js';
 import { createPageLoop } from '../src/page-loop.js';
+import { createPageAnswers } from '../src/page-answers.js';
 import { decode, encode as encodeModel } from '../src/model.js';
 import { loop } from '../src/loop.js';
 import { setFlags } from '../src/flags.js';
@@ -408,6 +409,9 @@ const serializeModel = () => null;
 const psuMaxTravel = (gen, open) => { hearFull('psuMaxTravel'); full('psuMaxTravel', (gen === X.motion.X) + ' ' + open); return X.travelPx; };
 const areaOfState = (st0) => { hearFull('areaOfState'); full('areaOfState: of the state', st0 === X.m.st); return X.cellArea; };
 const fluidHasStructuralOverlay = () => { getModel(); hearFull('fluidHasStructuralOverlay'); return X.structuralOverlay; };
+// what the plan is answered with: the page's own answers, given of the things above
+const answers = createPageAnswers({ page, disc, fluid, playCtrl, pageFidelity, marksOn, fluidHasStructuralOverlay });
+const { moving, holding, play, fading, canReproject, mobile } = answers;
 
 // draw2's neighbours in page-loop.js, as they stand there (they did not move): what they ask of the page is heard too
 function makeEmptyScene(kind) {
@@ -1127,13 +1131,8 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   const patZoom = getPatZoom();
   const decomposing = page.layout.decomposing;
   const times = getTimes();
-
-  // What the plan asks of the pane and of Play on its way: each when the plan comes to it, and only then.
-  const moving = () => disc.moving(), holding = () => disc.holding(), play = () => playCtrl.getPlay();
-  const fading = () => disc.fading(), canReproject = () => disc.canReprojectGL && disc.canReprojectGL();
-
   const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();
-  const fluidOn = ask(planCanvas({ fluidy: fluidyPrint, scrollLayout }), { fluidDomain: () => fluid.hasDomain() }).fluidOn;
+  const fluidOn = ask(planCanvas({ fluidy: fluidyPrint, scrollLayout }), answers).fluidOn;
   const encKey = encode(m), t0 = performance.now();
   const figuredPrint = figured(print.kind);
   const base = planBase({ kind: m.kind, print: print.kind, fluidy: fluidyPrint, strandy: strandy(), figured: figuredPrint, fluidOn, inLodStill, now: t0, slideUntil });
@@ -1154,7 +1153,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     }
     return;
   }
-  const collarPlan = ask(planCollar(base, { key, worker: workerCollarCache, sliderWorker: flag('slider.worker') }), { collarFor: getCollarFor, collarFast: getCollarFast });
+  const collarPlan = ask(planCollar(base, { key, worker: workerCollarCache, sliderWorker: flag('slider.worker') }), answers);
   const builtCollars = collarPlan.builtCollars;
   note('collar', collarPlan.builtCollars, collarPlan.source); // ~
   if (builtCollars) {
@@ -1195,7 +1194,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       };
     }
     const marksS = marksOn();
-    const spherePlan = ask(planSphere(base, { marks: marksS, decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: print.kind, figured: figuredPrint, woven: woven() }), { chainGL: () => disc.chainGL(), moving, play });
+    const spherePlan = ask(planSphere(base, { marks: marksS, decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: print.kind, figured: figuredPrint, woven: woven() }), answers);
     const skipViewScene = spherePlan.skipViewScene;
     note('sphere', spherePlan.useSphereGL, spherePlan.skipViewScene, spherePlan.painter, spherePlan.scene, spherePlan.commas, spherePlan.weave, spherePlan.kagome, spherePlan.named); // ~
     const t1 = performance.now();
@@ -1297,14 +1296,14 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       if (draw2.warmedKey !== warmKeyS) {
         draw2.warmedKey = warmKeyS;
         setTimeout(() => {
-          if (ask(planWarmDue(), { model: getModel, sameKey: () => draw2.warmedKey === warmKeyS, moving, glide: getGlide, play }).due) {
+          if (ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKeyS, moving, glide: answers.glide, play }).due) {
             try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
             try { if (disc.warmSphereMarks) disc.warmSphereMarks(sphereDrawOpts); } catch { /* ignore */ }
           }
         }, 16);
       }
     }
-    if (ask(planPlayWarm({ rest: restS, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
+    if (ask(planPlayWarm({ rest: restS, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);
     times.paint = tEndS - t2;
     return;
   }
@@ -1315,7 +1314,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   const isMD = m.kind === 'H' && !!m.st.mirrorDouble;
   const extraCorners = m.kind === 'H' && !isMD ? m.st.corners || [] : [];
   const crownOf = (k) => feats.find((x) => x.kind === 'crown' && x.corners.includes(k));
-  const phase = ask(planPhase({ motion, glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - movedAt, restAfter: NAME_REST }), { moving, holding, play });
+  const phase = ask(planPhase({ motion, glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - movedAt, restAfter: NAME_REST }), answers);
   const { movingOverlay, rest } = phase;
   note('phase', phase.movingOverlay, phase.rest); // ~
   const box2 = disc.rect();
@@ -1366,7 +1365,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       const d = typeof disc.deep === 'function' ? disc.deep() : null;
       return psuMaxTravel(motion.X, motion.open) * (d ? (d.mode === 2 ? d.scalePx : d.vRefPx) : disc.Rpx());
     },
-    mobile: () => pageFidelity.isMobileFidelityDevice(),
+    mobile,
   });
   if (reprojectPlan.mayReproject) note('reproject', reprojectPlan.pureRot, reprojectPlan.fastDragAlt, reprojectPlan.zoomAlt, reprojectPlan.slowOrTouchReproj, reprojectPlan.reproject, reprojectPlan.why, reprojectPlan.painter); // ~
   if (reprojectPlan.reproject) {
@@ -1403,18 +1402,13 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     }
   }
   last.reproj = false;
-  const linesPlan = ask(planLines(view, phase), { fading, tagsSeeded: getTagsSeeded });
+  const linesPlan = ask(planLines(view, phase), answers);
   const useOnlyLines = linesPlan.useOnlyLines;
   note('lines', linesPlan.useOnlyLines); // ~
   const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i)), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
   for (const c of cuts) for (const f of carvedSide(c)) cones.add(f);
   for (const x of feats) if (x.kind === 'crown' && cones.has(x.i)) for (const k of x.corners) cones.add(nF + k);
-  const scenePlan = ask(planScene(view, phase, painter, linesPlan, { cones: cones.size, cuts: cuts.size, markUnitsFor, markUnits: markUnitsCached }), {
-    fading,
-    structuralOverlay: fluidHasStructuralOverlay,
-    tagsSeeded: getTagsSeeded,
-    canCarryNames: () => disc.canCarryNames(),
-  });
+  const scenePlan = ask(planScene(view, phase, painter, linesPlan, { cones: cones.size, cuts: cuts.size, markUnitsFor, markUnits: markUnitsCached }), answers);
   const { marksAlone } = scenePlan;
   note('scene', scenePlan.needMarkUnitsNow, scenePlan.marksOverUhp, scenePlan.needSceneForMore, scenePlan.needOverlayScene, scenePlan.marksAlone, scenePlan.skippedSceneForDomain, scenePlan.simpleMovingScrolls, scenePlan.carryNames, scenePlan.scene, scenePlan.overlay, scenePlan.useOnlyLines); // ~
   if (scenePlan.scene === 'none') {
@@ -1526,7 +1520,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   try {
     disc.draw(drawOptsBase);
     let seedTags = drawPlan.seedTags;
-    if (ask(planFallback(scenePlan), { glDrew: () => disc.chainGL() }).redraw) {
+    if (ask(planFallback(scenePlan), answers).redraw) {
       const built = buildSceneForCurrent(preRaw, sliding, movingOverlay, useOnlyLines);
       raw = built.raw;
       frames = built.frames;
@@ -1545,7 +1539,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       seedTags = redraw.seedTags;
     }
     if (seedTags) page.pane.tagsSeeded = true;
-    const anchorPlan = ask(planAnchor(view, box2), { canReproject, rpx: () => disc.Rpx() });
+    const anchorPlan = ask(planAnchor(view, box2), answers);
     if (anchorPlan.keep) {
       page.pane.sharpAnchor = {
         key: anchorKey,
@@ -1565,7 +1559,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   }
   times.paint = performance.now() - t2;
   const jsFrame = times.scene + times.paint + times.weave + times.collars;
-  if (ask(planLoad({ motion, glide, builtCollars, collarsMs: times.collars }), { moving, play }).feedJsEma) {
+  if (ask(planLoad({ motion, glide, builtCollars, collarsMs: times.collars }), answers).feedJsEma) {
     lodGov.jsEma = 0.25 * jsFrame + 0.75 * lodGov.jsEma;
   }
   note('load', lodGov.jsEma); // ~
@@ -1589,7 +1583,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       const warmOpts = warmPlan.folding ? { ...drawOptsBase, motion: null, useDomainGL: true } : null;
       note('warm', !!warmOpts, warmPlan.marksAhead); // ~
       setTimeout(() => {
-        if (ask(planWarmDue(), { model: getModel, sameKey: () => draw2.warmedKey === warmKey, moving, glide: getGlide, play }).due) {
+        if (ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) {
           try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
           try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
           try { if (warmPlan.marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
@@ -1597,7 +1591,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       }, 16);
     }
   }
-  if (ask(planPlayWarm({ rest, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
+  if (ask(planPlayWarm({ rest, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);
 }
 
 function tellDisc(m, uhpAngle, riemannView) {
@@ -1648,23 +1642,7 @@ function legacyStage() {
 function plannedStage() {
   const nowT = performance.now();
   // (may draw2 be left out of this frame: plan-pattern.js, planFluidSkip, which asks each of these when it comes to it)
-  const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill, now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), {
-    moving: () => disc.moving(),
-    glide: getGlide,
-    play: () => playCtrl.getPlay(),
-    pendingSlide: getPendingSlide,
-    movedAt: getMovedAt,
-    structuralOverlay: fluidHasStructuralOverlay,
-    marks: marksOn,
-    selected: () => page.choice.sel.length,
-    active: getActive,
-    preview: getPv,
-    probe: getProbe,
-    fading: () => disc.fading(),
-    decomposing: isDecomposing,
-    tagsSeeded: getTagsSeeded,
-    slideUntil: getSlideUntil,
-  });
+  const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill, now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
   note('skip', LAST.restNow, canSkipFluidDraw2); // ~
   page.pane.dirty2 = false;
   fluid.setOverlayDirty(false);

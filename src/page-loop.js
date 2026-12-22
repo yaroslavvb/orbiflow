@@ -31,6 +31,7 @@ import { createPageLod, limitBusyMotion, NAME_REST, DRS_REST_MS } from './page-l
 import { createPageTiler } from './page-tiler.js';
 import { createPageDraw3 } from './page-draw3.js';
 import { createPageBareFluid } from './page-bare-fluid.js';
+import { createPageAnswers } from './page-answers.js';
 
 const NOOP_GPU = () => {};
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -89,15 +90,6 @@ export function createPageLoop(deps) {
     page,
   } = deps;
 
-  // What the pattern's plan and the frame's stages ask of the page's state, each when they come to it (plan-pattern.js,
-  // ask; frame-state.js): made once, so that a frame makes none.
-  const getModel = () => page.view.m, getMovedAt = () => page.view.movedAt;
-  const getActive = () => page.choice.active, getPv = () => page.choice.pv, isDecomposing = () => page.layout.decomposing;
-  const getProbe = () => page.hand.probe, getGlide = () => page.hand.glide, getPendingSlide = () => page.hand.pendingSlide, getSlideUntil = () => page.hand.slideUntil;
-  const getPhases = () => page.figure.phases;
-  const getCollarFor = () => page.pane.collarFor, getCollarFast = () => page.pane.collarFast, getTagsSeeded = () => page.pane.tagsSeeded;
-  const getDirty2 = () => page.pane.dirty2, getDirty3 = () => page.pane.dirty3;
-
   const { spanCollars, spanScene, spanWeave, spanDiscDraw } = spans;
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
@@ -155,6 +147,8 @@ export function createPageLoop(deps) {
     page, marksOn, fluidy, fluid, disc, getPatZoom, isDark, ensureGeoFresh, getTimes, getSphereChart, finishChainGl, spanDiscDraw,
     chartOnDisc, turnOnDisc, tellDisc,
   });
+  const answers = createPageAnswers({ page, disc, fluid, playCtrl, pageFidelity, marksOn, fluidHasStructuralOverlay });
+  const { moving, holding, play, fading, canReproject, mobile } = answers;
 
   const workerCollarCache = { key: '', fast: false, collar: null };
   let geoWorkerSeq = 0;
@@ -210,6 +204,9 @@ export function createPageLoop(deps) {
   };
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
+  const getPhases = () => page.figure.phases, getMovedAt = () => page.view.movedAt;
+  const getGlide = () => page.hand.glide, getPendingSlide = () => page.hand.pendingSlide;
+  const getDirty2 = () => page.pane.dirty2, getDirty3 = () => page.pane.dirty3;
   const gateIn = { t: 0, lastFrameBlurred: false, lastFrameReproj: false, lodGov };
   const gateAsk = { fluid, getPhases, getGlide, playCtrl, disc, getPendingSlide, fluidy, getDirty2, getDirty3, shown2, shown3, stage };
   const stepIn = { fstate, phases: null, gliding: false, swiping: false, playing: false, didMove: false, lastFrameBlurred: false, lastFrameReproj: false, lodGov };
@@ -268,13 +265,8 @@ export function createPageLoop(deps) {
     const patZoom = getPatZoom();
     const decomposing = page.layout.decomposing;
     const times = getTimes();
-
-    // What the plan asks of the pane and of Play on its way: each when the plan comes to it, and only then.
-    const moving = () => disc.moving(), holding = () => disc.holding(), play = () => playCtrl.getPlay();
-    const fading = () => disc.fading(), canReproject = () => disc.canReprojectGL && disc.canReprojectGL();
-
     const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();
-    const fluidOn = ask(planCanvas({ fluidy: fluidyPrint, scrollLayout }), { fluidDomain: () => fluid.hasDomain() }).fluidOn;
+    const fluidOn = ask(planCanvas({ fluidy: fluidyPrint, scrollLayout }), answers).fluidOn;
     const encKey = encode(m), t0 = performance.now();
     const figuredPrint = figured(print.kind);
     const base = planBase({ kind: m.kind, print: print.kind, fluidy: fluidyPrint, strandy: strandy(), figured: figuredPrint, fluidOn, inLodStill, now: t0, slideUntil });
@@ -294,7 +286,7 @@ export function createPageLoop(deps) {
       }
       return;
     }
-    const collarPlan = ask(planCollar(base, { key, worker: workerCollarCache, sliderWorker: flag('slider.worker') }), { collarFor: getCollarFor, collarFast: getCollarFast });
+    const collarPlan = ask(planCollar(base, { key, worker: workerCollarCache, sliderWorker: flag('slider.worker') }), answers);
     const builtCollars = collarPlan.builtCollars;
     if (builtCollars) {
       perf.startSpan(spanCollars);
@@ -334,7 +326,7 @@ export function createPageLoop(deps) {
         };
       }
       const marksS = marksOn();
-      const spherePlan = ask(planSphere(base, { marks: marksS, decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: print.kind, figured: figuredPrint, woven: woven() }), { chainGL: () => disc.chainGL(), moving, play });
+      const spherePlan = ask(planSphere(base, { marks: marksS, decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: print.kind, figured: figuredPrint, woven: woven() }), answers);
       const skipViewScene = spherePlan.skipViewScene;
       const t1 = performance.now();
       let sc = page.pane.sc;
@@ -434,14 +426,14 @@ export function createPageLoop(deps) {
         if (draw2.warmedKey !== warmKeyS) {
           draw2.warmedKey = warmKeyS;
           setTimeout(() => {
-            if (ask(planWarmDue(), { model: getModel, sameKey: () => draw2.warmedKey === warmKeyS, moving, glide: getGlide, play }).due) {
+            if (ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKeyS, moving, glide: answers.glide, play }).due) {
               try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
               try { if (disc.warmSphereMarks) disc.warmSphereMarks(sphereDrawOpts); } catch { /* ignore */ }
             }
           }, 16);
         }
       }
-      if (ask(planPlayWarm({ rest: restS, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
+      if (ask(planPlayWarm({ rest: restS, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);
       times.paint = tEndS - t2;
       return;
     }
@@ -452,7 +444,7 @@ export function createPageLoop(deps) {
     const isMD = m.kind === 'H' && !!m.st.mirrorDouble;
     const extraCorners = m.kind === 'H' && !isMD ? m.st.corners || [] : [];
     const crownOf = (k) => feats.find((x) => x.kind === 'crown' && x.corners.includes(k));
-    const phase = ask(planPhase({ motion, glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - movedAt, restAfter: NAME_REST }), { moving, holding, play });
+    const phase = ask(planPhase({ motion, glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - movedAt, restAfter: NAME_REST }), answers);
     const { movingOverlay, rest } = phase;
     const box2 = disc.rect();
     const dpr2 = Math.min(2, window.devicePixelRatio || 1);
@@ -501,7 +493,7 @@ export function createPageLoop(deps) {
         const d = typeof disc.deep === 'function' ? disc.deep() : null;
         return psuMaxTravel(motion.X, motion.open) * (d ? (d.mode === 2 ? d.scalePx : d.vRefPx) : disc.Rpx());
       },
-      mobile: () => pageFidelity.isMobileFidelityDevice(),
+      mobile,
     });
     if (reprojectPlan.reproject) {
       const reprojPsu = psuInv(sharpAnchor.accH);
@@ -537,17 +529,12 @@ export function createPageLoop(deps) {
       }
     }
     last.reproj = false;
-    const linesPlan = ask(planLines(view, phase), { fading, tagsSeeded: getTagsSeeded });
+    const linesPlan = ask(planLines(view, phase), answers);
     const useOnlyLines = linesPlan.useOnlyLines;
     const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i)), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
     for (const c of cuts) for (const f of carvedSide(c)) cones.add(f);
     for (const x of feats) if (x.kind === 'crown' && cones.has(x.i)) for (const k of x.corners) cones.add(nF + k);
-    const scenePlan = ask(planScene(view, phase, painter, linesPlan, { cones: cones.size, cuts: cuts.size, markUnitsFor, markUnits: markUnitsCached }), {
-      fading,
-      structuralOverlay: fluidHasStructuralOverlay,
-      tagsSeeded: getTagsSeeded,
-      canCarryNames: () => disc.canCarryNames(),
-    });
+    const scenePlan = ask(planScene(view, phase, painter, linesPlan, { cones: cones.size, cuts: cuts.size, markUnitsFor, markUnits: markUnitsCached }), answers);
     const { marksAlone } = scenePlan;
     if (scenePlan.scene === 'none') {
       const emptySc = makeEmptyScene(m.kind);
@@ -657,7 +644,7 @@ export function createPageLoop(deps) {
     try {
       disc.draw(drawOptsBase);
       let seedTags = drawPlan.seedTags;
-      if (ask(planFallback(scenePlan), { glDrew: () => disc.chainGL() }).redraw) {
+      if (ask(planFallback(scenePlan), answers).redraw) {
         const built = buildSceneForCurrent(preRaw, sliding, movingOverlay, useOnlyLines);
         raw = built.raw;
         frames = built.frames;
@@ -676,7 +663,7 @@ export function createPageLoop(deps) {
         seedTags = redraw.seedTags;
       }
       if (seedTags) page.pane.tagsSeeded = true;
-      const anchorPlan = ask(planAnchor(view, box2), { canReproject, rpx: () => disc.Rpx() });
+      const anchorPlan = ask(planAnchor(view, box2), answers);
       if (anchorPlan.keep) {
         page.pane.sharpAnchor = {
           key: anchorKey,
@@ -696,7 +683,7 @@ export function createPageLoop(deps) {
     }
     times.paint = performance.now() - t2;
     const jsFrame = times.scene + times.paint + times.weave + times.collars;
-    if (ask(planLoad({ motion, glide, builtCollars, collarsMs: times.collars }), { moving, play }).feedJsEma) {
+    if (ask(planLoad({ motion, glide, builtCollars, collarsMs: times.collars }), answers).feedJsEma) {
       lodGov.jsEma = 0.25 * jsFrame + 0.75 * lodGov.jsEma;
     }
     const li = disc.lodInfo ? disc.lodInfo() : { blurPasses: 0, drsScale: 1, patScale: 1 };
@@ -718,7 +705,7 @@ export function createPageLoop(deps) {
         draw2.warmedKey = warmKey;
         const warmOpts = warmPlan.folding ? { ...drawOptsBase, motion: null, useDomainGL: true } : null;
         setTimeout(() => {
-          if (ask(planWarmDue(), { model: getModel, sameKey: () => draw2.warmedKey === warmKey, moving, glide: getGlide, play }).due) {
+          if (ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) {
             try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
             try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
             try { if (warmPlan.marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
@@ -726,7 +713,7 @@ export function createPageLoop(deps) {
         }, 16);
       }
     }
-    if (ask(planPlayWarm({ rest, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
+    if (ask(planPlayWarm({ rest, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);
   }
 
   function shot() {
@@ -1096,23 +1083,7 @@ export function createPageLoop(deps) {
           (fstate.restSnap && marksOn()) || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
         const nowT = performance.now();
         // (may draw2 be left out of this frame: plan-pattern.js, planFluidSkip, which asks each of these when it comes to it)
-        const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill, now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), {
-          moving: () => disc.moving(),
-          glide: getGlide,
-          play: () => playCtrl.getPlay(),
-          pendingSlide: getPendingSlide,
-          movedAt: getMovedAt,
-          structuralOverlay: fluidHasStructuralOverlay,
-          marks: marksOn,
-          selected: () => page.choice.sel.length,
-          active: getActive,
-          preview: getPv,
-          probe: getProbe,
-          fading: () => disc.fading(),
-          decomposing: isDecomposing,
-          tagsSeeded: getTagsSeeded,
-          slideUntil: getSlideUntil,
-        });
+        const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill, now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
         page.pane.dirty2 = false;
         fluid.setOverlayDirty(false);
         if (canSkipFluidDraw2) {
