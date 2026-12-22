@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTorusTile } from '../src/gl3.js';
+import { createTorusTile } from '../src/gl3-torus-tile.js';
 import { emitModel, modelPose } from '../src/gl3-model.js';
 import { meshOf } from '../src/surface-mesh.js';
 import { SHAPES } from '../src/surface-shapes.js';

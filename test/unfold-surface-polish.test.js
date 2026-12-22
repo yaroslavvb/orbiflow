@@ -29,7 +29,7 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
 });
 
 test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/back orientation across o, oo, and **', () => {
-  const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3.js'), 'utf8');
+  const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3-shaders.js'), 'utf8');
   assert.match(PRINTED_FRAGMENT, /\buCopies\b/);
   assert.match(gl3Src, /const TORUS_FRAGMENT = `[\s\S]*?\buniform vec4 uTiles;/);
   assert.match(gl3Src, /bool front = \$\{printed \? '\(uCopies \|\| uSheet\) \? uFrame\.z < 0\.5 : \(uFrame\.z > 0\.5 \? !gl_FrontFacing : gl_FrontFacing\)' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);

@@ -30,19 +30,19 @@ import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
 import { icosphere, shadeOf, CORNER_BEAD } from './gl3-mesh.js';
-import { add3 as add, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
-import { conesOf, funnelSpots } from './rim.js';
-import { createPrintPass, printedHullCamera, PRINTED_VERTEX, PRINTED_FRAGMENT } from './gl3-printed.js';
-import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
-import { ROLL_VERTEX, setRollUniforms } from './torus-unfold.js';
+import { createPrintPass, printedHullCamera, PRINTED_VERTEX } from './gl3-printed.js';
+import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, createTex2D, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
+import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
+import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
+import { pickFeature } from './gl3-pick.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
   desc: 'Use coarse 3D surface tessellation while scrubbing sliders and snap back to full mesh at rest',
@@ -50,143 +50,6 @@ defineFlag('gl3.fastSliderMesh', true, {
 defineKnob('gl3.meshLod', ['full', 'coarse'], 'full');
 
 export { MAXE, labelCovered, nudgeIn };
-const VS_BALL = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
-uniform mat4 uVP; uniform vec3 uC; uniform float uR; uniform mat3 uF;
-out vec3 vDir; out vec3 vWorld;
-void main() { vec3 d = uF * aPos; vDir = d; vWorld = uC + uR * d; gl_Position = uVP * vec4(vWorld, 1.0); }`;
-const FS_COMMON = `
-uniform vec3 uEye; uniform vec3 uFront; uniform vec3 uBack; uniform vec3 uLight;
-vec3 shade(vec3 base, vec3 n, vec3 world) {
-  vec3 v = normalize(uEye - world);
-  float wrap = 0.5 + 0.5 * dot(n, uLight);
-  vec3 h = normalize(uLight + v);
-  float spec = pow(max(dot(n, h), 0.0), 48.0) * 0.16;
-  float rim = smoothstep(0.42, 0.0, abs(dot(n, v)));
-  vec3 c = base * (0.60 + 0.46 * wrap) + spec;
-  return mix(c, c * 0.70, rim);
-}`;
-const FS_BALL = `${GLSL_HEAD}in vec3 vDir; in vec3 vWorld; out vec4 o;
-uniform int uN; uniform vec4 uDirCos[${MAXE}]; uniform vec4 uRing[${MAXE}];
-uniform vec3 uLoopA; uniform vec3 uLoopN; uniform vec2 uLoop; uniform vec4 uCap; uniform vec3 uInk; uniform vec3 uCut;
-${FS_COMMON}
-void main() {
-  vec3 d = normalize(vDir);
-  float fw = max(1e-4, length(fwidth(d)) * 1.2);
-  vec3 base = gl_FrontFacing ? uFront : uBack;
-  bool hole = false;
-  for (int i = 0; i < ${MAXE}; i++) {
-    if (i >= uN) break;
-    vec4 dc = uDirCos[i];
-    float c = dot(d, dc.xyz);
-    if (c > dc.w) { hole = true; break; }
-    float band = uRing[i].w;
-    if (band > 0.0) {
-      // a band round the end's foot, in the end's colour: from the foot out to band radians beyond it.
-      // Smooth the inner edge from the analytic hole rim too so both edges of the band anti-alias cleanly.
-      float a = acos(clamp(c, -1.0, 1.0)), a0 = acos(clamp(dc.w, -1.0, 1.0));
-      float w = fw / max(0.08, sqrt(max(0.0, 1.0 - c * c)));
-      float wi = min(w, band * 0.35);
-      float k = smoothstep(a0, a0 + wi, a) * smoothstep(a0 + band + w, a0 + band, a);
-      base = mix(base, uRing[i].rgb, k);
-    }
-  }
-  if (hole) discard;
-  if (uLoop.x > 0.5 && gl_FrontFacing) {
-    // the arc between the two chosen ends, dashed (uLoopN: the plane it lies in; uLoop.y: how long it is)
-    float t = 0.022, line = 0.0, loopLine = 0.0;
-    float off = asin(clamp(dot(d, uLoopN), -1.0, 1.0)), wo = fwidth(off) * 1.2;
-    vec3 p = normalize(d - uLoopN * dot(d, uLoopN));
-    float along = acos(clamp(dot(p, uLoopA), -1.0, 1.0));
-    if (dot(cross(uLoopA, p), uLoopN) > 0.0 && along < uLoop.y) line = smoothstep(t + wo, t, abs(off)) * step(0.5, fract(along / 0.11));
-    // the loop that Cut will pinch: the circle round uCap.xyz at the angle uCap.w from it (0: none to show yet)
-    float a = acos(clamp(dot(d, uCap.xyz), -1.0, 1.0)), wa = fwidth(a) * 1.2;
-    if (uCap.w > 0.0) {
-      vec3 e1 = normalize(cross(uCap.xyz, abs(uCap.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0))), e2 = cross(uCap.xyz, e1);
-      float nd = floor(6.2831853 * sin(uCap.w) / 0.11 + 0.5);
-      loopLine = smoothstep(t * 0.8 + wa, t * 0.8, abs(a - uCap.w)) * step(0.5, fract(atan(dot(d, e2), dot(d, e1)) * nd / 6.2831853));
-    }
-    // (the arc between the two chosen in ink; the loop Cut will pinch in the colour of the Cut button)
-    base = mix(base, uInk, line * 0.9);
-    base = mix(base, uCut, loopLine * 0.95);
-  }
-  vec3 n = gl_FrontFacing ? d : -d;
-  o = vec4(shade(base, n, vWorld), 1.0);
-}`;
-const VS_PATCH = `${GLSL_HEAD}layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aT;
-uniform mat4 uVP;
-out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
-${ROLL_VERTEX}
-void main() {
-  vN = aNrm; vWorld = aPos; vCol = aCol; vT = aT;
-  if (uTiles.x > 0.0) { vT = vec2(0.0, 6.0); gl_Position = unfoldCopy(vCol.rg); return; }
-  if (aT.y > 5.5 && uRoll.z > 0.0) unroll(vCol.rg, vWorld, vN);
-  gl_Position = uVP * vec4(vWorld, 1.0);
-}`;
-// Use the same bounded reconstruction as the flat renderer when a texel
-// spans several screen pixels. Keep mip filtering on the receding rim.
-const TORUS_FRAGMENT = `
-uniform vec4 uTiles;
-uniform bool uFluidTile;
-vec4 torusInk(vec2 uv) {
-  vec4 linearInk = texture(uTorus, uv);
-  if (!uFluidTile) return linearInk;
-  vec2 res = vec2(textureSize(uTorus, 0));
-  vec2 px = uv * res;
-  float footprint = max(length(dFdx(px)), length(dFdy(px)));
-  if (footprint >= 1.35) return linearInk;
-${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr: '0.2' })}
-  return mix(resCol, linearInk, smoothstep(0.9, 1.35, footprint));
-}`;
-const patchFragment = printed => `${GLSL_HEAD}in vec3 vN; in vec3 vWorld; in vec4 vCol; in vec2 vT; out vec4 o;
-uniform highp sampler2D uTorus;
-uniform vec4 uRoll;
-${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}
-${FS_COMMON}
-void main() {
-  vec3 n = normalize(vN);
-  if (!gl_FrontFacing) n = -n;
-  vec3 base = gl_FrontFacing ? uFront : uBack;
-  // vT.x: 0 at the tip of a spike or the rim of a neck, 1 at the foot; vT.y: 0 a spike, 1 a neck, 2 faded open rim, 3 solid colour,
-  // 4 the surface itself where an end of it runs on for ever and fades (vT.x: how much of it is left; a solid colour's is vCol.a),
-  // 5 the same of a crown's cup, whose edge is told as a neck's rim is (vCol.a: how much of it is left),
-  // 6 the torus (vCol.rg: where on the tile, from its upper left corner),
-  // 7 an open cusp horn (vT.x: feature colour mix, vCol.a: how much of it is left)
-  float w = fwidth(vT.x) * 1.2;
-  if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
-  else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
-  else if (vT.y > 5.5) {
-    vec4 tile = ${printed ? 'texture(uTorus, sampleAt(vCol.rg))' : 'torusInk(vCol.rg)'};
-    bool front = ${printed ? '(uCopies || uSheet) ? uFrame.z < 0.5 : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
-    base = mix(front ? uFront : uBack, tile.rgb, tile.a);
-    if (dot(n, uEye - vWorld) < 0.0) n = -n;
-    // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
-    vec3 lit = mix(shade(base, n, vWorld), base, 0.25 * tile.a);
-    // A grazing reflection keeps black ink distinct from the dark page.
-    float edge = pow(1.0 - clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0), 2.5);
-    float dark = 1.0 - smoothstep(0.07, 0.45, max(base.r, max(base.g, base.b)));
-    lit += vec3(0.65, 0.83, 1.0) * tile.a * dark * (0.055 * max(dot(n, uLight), 0.0) + 0.21 * edge);
-    o = vec4(mix(lit, base, 1.0 - uRoll.y), 1.0);
-    return;
-  }
-  else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }
-  else if (vT.y > 3.5) { o = vec4(shade(base, n, vWorld) * vT.x, vT.x); return; }
-  else if (vT.y > 2.5) { base = vCol.rgb; n = normalize(vN); if (dot(n, normalize(uEye - vWorld)) < 0.0) n = -n; o = vec4(shade(base, n, vWorld) * vCol.a, vCol.a); return; }      // a pane of glass or solid rim/seam: its own colour, lit from whichever side it is seen
-  else if (vT.y > 1.5) {
-    float fade = smoothstep(0.34, 0.0, vT.x) * vCol.a;
-    vec3 lit = shade(base, n, vWorld);
-    o = vec4(mix(lit, vCol.rgb, fade * 0.72), 1.0);
-    return;
-  }
-  else base = mix(base, vCol.rgb, min(1.0, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55) * vCol.a));      // (a bell's vCol.a is above 1: gl3-mesh.js, BELL_IN)
-  o = vec4(shade(base, n, vWorld), 1.0);
-}`;
-const VS_BEAD = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
-uniform mat4 uVP; uniform vec3 uC; uniform float uR;
-out vec3 vDir; out vec3 vWorld;
-void main() { vDir = aPos; vWorld = uC + uR * aPos; gl_Position = uVP * vec4(vWorld, 1.0); }`;
-const FS_BEAD = `${GLSL_HEAD}in vec3 vDir; in vec3 vWorld; out vec4 o; uniform vec3 uCol;
-${FS_COMMON}
-void main() { o = vec4(shade(uCol, normalize(vDir), vWorld), 1.0); }`;
 
 /** How long a handle's cuffs take to come or go, ms (createStage3, S.setCuff). */
 const CUFF_MS = 360;
@@ -266,189 +129,11 @@ export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) 
   };
 }
 
-/** The angle (radians) between two views. */
-const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
-
-/**
- * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns,
- * and visible feature label boxes with silhouette-aware back-limb tolerance and transitive front/proximity ranking.
- */
-export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLines = [], project, labelBoxes = [], touch = false } = {}) {
-  if (!pose || !cam || typeof project !== 'function') return null;
-  const spikeR = touch ? 24 : 18;
-  const crossMin = touch ? 24 : 18, crossPad = touch ? 10 : 7;
-  const neckMin = touch ? 22 : 16, neckPad = touch ? 10 : 7;
-  const tubeMin = touch ? 16 : 12, tubePad = touch ? 6 : 4;
-  const labelPad = touch ? 10 : 6;
-  const corePx = touch ? 8 : 6, labelCorePx = touch ? 4 : 2;
-  const shift = cam.shiftX || 0, aspect = rectW / Math.max(1, rectH);
-  const nx = (x / Math.max(1, rectW)) * 2 - 1 - shift, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2);
-  const dir = norm(add(add(cam.f, scale(cam.r, nx * tanH * aspect)), scale(cam.u, ny * tanH)));
-  const hidden = (p, self) => {
-    const tp = dot([p[0] - cam.eye[0], p[1] - cam.eye[1], p[2] - cam.eye[2]], dir);
-    for (const q of pose.pieces) {
-      if (q.id === self || (q.shape && q.shape !== 'ball')) continue;
-      const oc = [cam.eye[0] - q.c[0], cam.eye[1] - q.c[1], cam.eye[2] - q.c[2]], b = dot(oc, dir), c2 = dot(oc, oc) - q.R * q.R, disc = b * b - c2;
-      if (disc > 0 && -b - Math.sqrt(disc) < tp - 0.05 && -b - Math.sqrt(disc) > 0) return true;
-    }
-    return false;
-  };
-  const selfOccluded = (at, p, shrink = 0.90) => {
-    if (!p || (p.shape && p.shape !== 'ball')) return false;
-    const vx = at[0] - cam.eye[0], vy = at[1] - cam.eye[1], vz = at[2] - cam.eye[2];
-    const far = Math.hypot(vx, vy, vz);
-    if (!(far > 1e-9)) return false;
-    const ux = vx / far, uy = vy / far, uz = vz / far;
-    const ocx = cam.eye[0] - p.c[0], ocy = cam.eye[1] - p.c[1], ocz = cam.eye[2] - p.c[2];
-    const b = ocx * ux + ocy * uy + ocz * uz;
-    const r = p.R * shrink;
-    const disc = b * b - (ocx * ocx + ocy * ocy + ocz * ocz - r * r);
-    if (disc <= 0) return false;
-    const hit = -b - Math.sqrt(disc);
-    return hit > 0 && hit < far - 0.02;
-  };
-  const seg = (a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / l2)); return Math.hypot(x - a.x - t * vx, y - a.y - t * vy); };
-  const turns = (a, b) => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x), inFace = (a, b, c) => { const p = turns(a, b), q = turns(b, c), r = turns(c, a); return (p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0); };
-  /** How far off the tap is a round thing of the figure, `wide` from its middle to its rim (0: the tap is on it), and how deep that lies; null past a finger's slack. */
-  const onRound = (mid, wide, min, pad) => {
-    const a = project(mid), b = project(add(mid, scale(cam.r, wide)));
-    if (!a || !b) return null;
-    const coreR = Math.hypot(b.x - a.x, b.y - a.y), rawD = Math.hypot(x - a.x, y - a.y);
-    return rawD > Math.max(min, coreR + pad) ? null : { dist: Math.max(0, rawD - coreR), depth: a.w };
-  };
-  let best = null;
-  const offer = (key, end, depth, dist, tier) => {
-    if (!end) return;
-    if (!best) { best = { key, end, depth, dist, tier }; return; }
-    if (tier !== best.tier) { if (tier < best.tier) best = { key, end, depth, dist, tier }; return; }
-    if (tier <= 1) {
-      if (depth < best.depth - 1e-6 || (Math.abs(depth - best.depth) <= 1e-6 && dist < best.dist)) best = { key, end, depth, dist, tier };
-    } else if (dist < best.dist - 1e-6 || (Math.abs(dist - best.dist) <= 1e-6 && depth < best.depth)) {
-      best = { key, end, depth, dist, tier };
-    }
-  };
-  // an end of a handle: by its half of the tube
-  for (const tl of tubeLines || []) {
-    const end = pose.byId && pose.byId[tl.piece] && pose.byId[tl.piece].ends.find((q) => q.key === tl.key);
-    if (!end) continue;
-    for (const q of tl.line) {
-      const hit = onRound(q, tl.rho, tubeMin, tubePad);
-      if (!hit || hidden(q, -1)) continue;
-      offer(tl.key, end, hit.depth, hit.dist, hit.dist <= corePx ? 0 : 2);
-    }
-  }
-  for (const p of pose.pieces) {
-    const pieceCones = conesOf(p);
-    if (pieceCones) {
-      for (const ic of pieceCones) {
-        const a = project(add(p.c, ic.base)), b = project(add(p.c, ic.tip));
-        if (!a || !b) continue;
-        const rawD = seg(a, b);
-        if (rawD <= spikeR) offer(ic.key, { key: ic.key, f: ic.f, kind: 'spike' }, b.w, rawD, rawD <= corePx ? 0 : 2);
-      }
-      // (an open funnel of a tube or a plate: anywhere on it as the eye sees it, which is on a face between two of its
-      // rings, or beside one by a finger's slack. Where two bells lie one behind the other, the one in front)
-      let near = null;
-      for (const f of funnelSpots(p)) {
-        const ax = f.axis || cam.f, e = norm(cross(ax, Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), s = cross(ax, e);
-        const ways = f.side ? [scale(f.side, -1), f.side] : Array.from({ length: 17 }, (_, j) => add(scale(e, Math.cos((j * Math.PI) / 8)), scale(s, Math.sin((j * Math.PI) / 8))));
-        const rows = f.rings.map((q) => ways.map((d) => project(add(q.at, scale(d, q.wide)))));
-        for (let i = 1; i < rows.length; i++) for (let j = 1; j < ways.length; j++) {
-          const q = [rows[i - 1][j - 1], rows[i - 1][j], rows[i][j], rows[i][j - 1]];
-          if (!q.every(Boolean)) continue;
-          const dist = inFace(q[0], q[1], q[2]) || inFace(q[0], q[2], q[3]) ? 0 : Math.min(...q.map((g, k) => seg(g, q[(k + 1) % 4]))), w = (q[0].w + q[1].w + q[2].w + q[3].w) / 4;
-          if (!near || dist < near.dist || (dist === near.dist && w < near.w)) near = { f, dist, w };
-        }
-      }
-      if (near && near.dist <= neckPad) offer(near.f.key, near.f.end, near.w, near.dist, near.dist <= corePx ? 0 : 2);
-      continue;
-    }
-    const toEye = norm([cam.eye[0] - p.c[0], cam.eye[1] - p.c[1], cam.eye[2] - p.c[2]]);
-    for (const e of p.ends) {
-      let hit, at;
-      if (e.kind === 'port') continue;
-      if (e.kind === 'spike') {
-        const a = project(add(p.c, scale(e.dir, p.R * 0.96))), b = project(e.tip);
-        if (!a || !b) continue;
-        const rawD = seg(a, b);
-        if (rawD > spikeR) continue;
-        hit = { dist: rawD, depth: b.w }; at = e.tip;
-      } else if (e.kind === 'cross') {
-        at = e.rimC || e.top;
-        hit = onRound(at, e.rc || e.rimR, crossMin, crossPad);
-      } else {
-        // (an open funnel is tapped on its bell: round the middle of it, as wide as its lip)
-        const bell = e.flare && e.bell ? e.bell : null;
-        at = bell ? add(e.rimC, scale(e.dir, 0.6 * bell.len * e.rimR)) : e.rimC;
-        hit = onRound(at, bell ? bell.wide * e.rimR : e.rimR, neckMin, neckPad);
-      }
-      if (!hit || hidden(at, p.id)) continue;
-      // An end pointing slightly around the back limb stays selectable as long as its tip/feature still peeks past the
-      // ball's silhouette (selfOccluded = false) or sits within the extended back-facing angular band.
-      const facing = dot(e.dir, toEye);
-      const selfOcc = selfOccluded(at, p, 0.90);
-      const backLim = e.kind === 'spike' ? -0.60 : -0.55;
-      if (facing < backLim && selfOcc) continue;
-      offer(e.key, e, hit.depth, hit.dist, (hit.dist <= corePx ? 0 : 2) + (selfOcc ? 1 : 0));
-    }
-  }
-  // Visible feature name labels: tapping/clicking directly on a label (e.g. P6, Q4, R2) selects that feature while
-  // keeping .labels pointer-events:none so dragging starting on a label still rotates the 3D surface.
-  for (const lb of labelBoxes || []) {
-    if (!lb || !lb.end) continue;
-    const rx = x < lb.left ? lb.left - x : x > lb.right ? x - lb.right : 0;
-    const ry = y < lb.top ? lb.top - y : y > lb.bottom ? y - lb.bottom : 0;
-    const dist = Math.hypot(rx, ry);
-    if (dist > labelPad) continue;
-    offer(lb.key, lb.end, Number.isFinite(lb.depth) ? lb.depth : 1e6, dist, (dist <= labelCorePx ? 0 : 2) + (lb.away ? 1 : 0));
-  }
-  return best ? best.end : null;
-}
-
 /** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. */
 export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 
-// The shutter uses units 0 and 1. Keep the print on its own unit for every moment, including the sharp
-// frame. A transparent texel leaves the torus plain and the patch sampler complete on all other figures.
-const TORUS_UNIT = 2;
-const fluidTile = source => !!source?.classList?.contains('fluid-gl');
-
-export function createTorusTile(gl, changed) {
-  let source = null, tex = null, w = 0, h = 0;
-  function upload() {
-    const width = source ? source.width : 1, height = source ? source.height : 1;
-    gl.activeTexture(gl.TEXTURE0 + TORUS_UNIT);
-    try {
-      if (!tex || !source || w !== width || h !== height) {
-        if (tex) gl.deleteTexture(tex);
-        w = width; h = height;
-        tex = createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR);
-        // Enable anisotropic filtering for every curved-surface texture (not just fluid tiles) so handles viewed
-        // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
-        const ext = gl.getExtension?.('EXT_texture_filter_anisotropic');
-        if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      } else gl.bindTexture(gl.TEXTURE_2D, tex);
-      if (source && tex) {
-        // The first row is y = 0. The same canvas can carry a fresh picture every frame.
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
-        gl.generateMipmap(gl.TEXTURE_2D);
-      }
-    } finally { gl.activeTexture(gl.TEXTURE0); }
-  }
-  gl.canvas.addEventListener('webglcontextlost', () => { tex = null; });
-  gl.canvas.addEventListener('webglcontextrestored', () => { upload(); if (source) changed(); });
-  upload();
-  return (canvas) => {
-    const next = canvas && canvas.width && canvas.height ? canvas : null;
-    if (!next && !source) return;
-    source = next;
-    if (gl.isContextLost()) return;
-    upload();
-    changed();
-  };
-}
+/** The angle (radians) between two views. */
+const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, asyncCompile = false, onShadersReady = null } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
