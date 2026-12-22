@@ -284,6 +284,18 @@ test('the hand: a press on the picture, a field, a slider and a key reach the pa
   assert.ok((await logOf(script, { steps }, { body })).includes('  gives {"a":"(-0)","b":"(NaN)","c":1}'), 'what JSON drops is kept');
 });
 
+test('what is put off can be taken back: a timer, a frame, one of the same turn too; and what has run or never was is no line', async () => {
+  const lines = await logOf(`
+    const said = (w) => () => console.log(w), first = requestAnimationFrame(() => { console.log('first'); cancelAnimationFrame(second); });
+    const second = requestAnimationFrame(said('second')), idle = requestIdleCallback(said('idle'), { timeout: 250 }), timer = setTimeout(said('timer'), 5);
+    cancelIdleCallback(idle); clearTimeout(timer); clearTimeout(timer); clearTimeout(0); clearTimeout(99); cancelAnimationFrame(first + 50);
+    const ran = setTimeout(() => { console.log('ran'); clearTimeout(ran); }, 1);
+    scheduler.postTask(said('at 20'), { delay: 20 }); setTimeout(said('at 30'), 30);`, { steps: rest(3, { ms: 100 }) });
+  assert.deepEqual(lines.filter((l) => /^(?:console\.log|clear|idle|frame \d+ off)/.test(l)).slice(0, 8), [
+    'idle 3 250', 'idle 3 off', 'clearTimeout 4', 'console.log ran', 'console.log first', 'frame 2 off', 'console.log at 20', 'console.log at 30',
+  ]);
+});
+
 test('a finger is a touch too, and two on an iPad a gesture; where the page holds a touch back no click comes of it', async () => {
   const kinds = 'pointerdown touchstart touchmove touchend gesturestart gesturechange gestureend mousedown click'.split(' ');
   const script = (more = '') => `for (const t of ${JSON.stringify(kinds)}) addEventListener(t, (e) => {
