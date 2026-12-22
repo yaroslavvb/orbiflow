@@ -19,7 +19,7 @@ import {
   ask, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor,
   planLoad, planWarm,
 } from './plan-pattern.js';
-import { NAME_REST } from './page-lod.js';
+import { NAME_REST, untilRest } from './page-lod.js';
 
 const NOOP_GPU = () => {};
 
@@ -187,7 +187,7 @@ export function createPageDraw2Plane(deps, {
     perf.addCount('reprojFrames', 1);
     noteBlurPasses();
     if (f.base.nonFluidDraw) fstate.drewNonFluid2 = true;
-    scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - f.movedAt)) + 8, false);
+    scheduleRestRedraw(untilRest(performance.now(), f.movedAt), false);
     return true;
   }
 

@@ -1,6 +1,7 @@
 // page-motion.js — what moved in a frame: where the view stood, and the motion that the shutter is opened to.
 //
 //   snapshotCamera()      where the sphere's view, Peirce's pan and Riemann's sphere stand now
+//   sphereMoved(m)        have the sphere's view or Peirce's pan gone anywhere since the frame began?
 //   buildFrameMotion(p)   the picture's motion over the frame p, by the way the camera went in it (camera-accumulator.js):
 //                         a turn of the sphere, a generator of the plane's motions; null where nothing moved
 
@@ -20,6 +21,22 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
       peircePan: m && m.kind === 'S' && getSphereChart() === 'peirce' && m.st && m.st.peircePan ? m.st.peircePan : null,
       riemannView: m && m.kind === 'E' && ec === 'riemann' ? page.view.riemannView : null,
     };
+  }
+
+  function sphereMoved(m) {
+    const fr = camAcc.frame;
+    return !!(
+      (fr.prevSphereView && m.kind === 'S' && m.st && m.st.view && (
+        Math.abs(m.st.view[0] - fr.prevSphereView[0]) +
+        Math.abs(m.st.view[1] - fr.prevSphereView[1]) +
+        Math.abs(m.st.view[2] - fr.prevSphereView[2]) +
+        Math.abs(m.st.view[4] - fr.prevSphereView[4]) +
+        Math.abs(m.st.view[8] - fr.prevSphereView[8]) > 1e-8
+      )) ||
+      (fr.prevPeircePan && m.kind === 'S' && m.st && m.st.peircePan && (
+        Math.abs(m.st.peircePan[0] - fr.prevPeircePan[0]) + Math.abs(m.st.peircePan[1] - fr.prevPeircePan[1]) > 1e-8
+      ))
+    );
   }
 
   function buildFrameMotion(p) {
@@ -70,5 +87,5 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     return null;
   }
 
-  return { snapshotCamera, buildFrameMotion };
+  return { snapshotCamera, sphereMoved, buildFrameMotion };
 }

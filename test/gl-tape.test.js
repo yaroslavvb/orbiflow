@@ -174,18 +174,18 @@ test('the skip meter counts as the page\'s runStats: a late picture by its cause
 test('the rule of a hard motion is page-loop.js\'s, over every input it reads; moved() hands it the surface\'s B, and takes what the players hand it and nothing else', () => {
   // (the GL tape's second look, Sun 13 Dec 2026, G1: the copy read a `cusps` the players never handed, so its clause of a
   //  half-plane with a boundary never held; and the tape does not run page-loop.js, so a change of the page's rule was
-  //  seen by no cell. Here the copy is set against the page's own expression, read out of src/page-loop.js)
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'page-loop.js'), 'utf8');
+  //  seen by no cell. Here the copy is set against the page's own expression, read out of src/page-lod.js)
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'page-lod.js'), 'utf8');
   const found = /const hardMotion = \(([\s\S]*?)\n\s*\);/.exec(src);
-  assert.ok(found, 'src/page-loop.js has no `const hardMotion = (…);` any more: say here where the rule of a hard motion is, and hold tools/lib/tape-governor.mjs hardMotionOf to it');
+  assert.ok(found, 'src/page-lod.js has no `const hardMotion = (…);` any more: say here where the rule of a hard motion is, and hold tools/lib/tape-governor.mjs hardMotionOf to it');
   let page = null;
-  try { page = new Function('m', 'chartKind', 'lodGov', 'fluidy', `return (${found[1]});`); } catch (e) { assert.fail(`src/page-loop.js's rule of a hard motion does not read as an expression: ${e.message}`); }
+  try { page = new Function('m', 'chartKind', 'lodGov', 'fluidy', `return (${found[1]});`); } catch (e) { assert.fail(`src/page-lod.js's rule of a hard motion does not read as an expression: ${e.message}`); }
   let n = 0;
   for (const kind of ['H', 'E', 'S']) for (const chart of ['disc', 'uhp', 'klein', 'plane', 'globe']) for (const isFluid of [false, true]) {
     for (const st of [undefined, {}, { B: 0 }, { B: 1 }, { B: 2 }]) for (const velEma of [0, 0.13, 0.1399, 0.14, 0.15, 0.19, 0.1999, 0.2, 0.21, 0.27, 0.2799, 0.28, 0.29, 1.5]) {
       let want;
-      try { want = !!page({ kind, st }, chart, { velEma }, () => isFluid); } catch (e) { assert.fail(`src/page-loop.js's rule of a hard motion reads a name this test does not hand it (${e.message}): hand it here, and to hardMotionOf in tools/lib/tape-governor.mjs`); }
-      assert.equal(!!hardMotionOf({ kind, chart, isFluid, B: st && st.B, velEma }), want, `the copy and src/page-loop.js part: kind ${kind}, chart ${chart}, fluid ${isFluid}, m.st ${JSON.stringify(st)}, velEma ${velEma}: change tools/lib/tape-governor.mjs hardMotionOf with the page's rule`);
+      try { want = !!page({ kind, st }, chart, { velEma }, () => isFluid); } catch (e) { assert.fail(`src/page-lod.js's rule of a hard motion reads a name this test does not hand it (${e.message}): hand it here, and to hardMotionOf in tools/lib/tape-governor.mjs`); }
+      assert.equal(!!hardMotionOf({ kind, chart, isFluid, B: st && st.B, velEma }), want, `the copy and src/page-lod.js part: kind ${kind}, chart ${chart}, fluid ${isFluid}, m.st ${JSON.stringify(st)}, velEma ${velEma}: change tools/lib/tape-governor.mjs hardMotionOf with the page's rule`);
       n++;
     }
   }

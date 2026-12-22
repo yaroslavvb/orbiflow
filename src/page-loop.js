@@ -2,11 +2,8 @@
 
 import { loop, request } from './loop.js';
 import { perf } from './perf.js';
-import { sigText } from './model.js';
 import { retarget, mix } from './figure.js';
 import { euclidSubtype } from './euclid-chart.js';
-import { straightRim } from './chart.js';
-import { genLog } from './vendor/motion/motion-60hz.js';
 import { rampedMotion } from './chain-gl-geom.js';
 import { createTorusPrint } from './torus-print.js';
 import { isMotif, usesScrollLayout } from './motifs.js';
@@ -14,7 +11,7 @@ import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn
 import { ask, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
 import { createPageMotion } from './page-motion.js';
-import { createPageLod, limitBusyMotion, NAME_REST, DRS_REST_MS } from './page-lod.js';
+import { createPageLod, untilRest, NAME_REST } from './page-lod.js';
 import { createPageTiler } from './page-tiler.js';
 import { createPageDraw3 } from './page-draw3.js';
 import { createPageBareFluid } from './page-bare-fluid.js';
@@ -75,11 +72,11 @@ export function createPageLoop(deps) {
   const { wv } = sceneCtrl;
 
   const camAcc = createCameraAccumulator();
-  const { lodGov, scheduleRestRedraw, finishRestTimer, scheduleGovRest, resetLodGov, stepLodDrsTier, scheduleDrsSnap } = createPageLod({
-    page, fluid, disc, playCtrl, governor,
+  const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill } = createPageLod({
+    page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
   const { tendTiler } = createPageTiler({ page, activeChart, sceneCtrl });
-  const { snapshotCamera, buildFrameMotion } = createPageMotion({
+  const { snapshotCamera, sphereMoved, buildFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
   const { probeEdgeBand } = createPageEdgeBand({ page, stage2, disc, shown2, pageFidelity, fstate });
@@ -273,71 +270,10 @@ export function createPageLoop(deps) {
     const fr = camAcc.frame;
     fstate.zoomLogDelta = fr.zoomLogDelta;
     fstate.zoomChanged = fr.zoomLogDelta !== 0;
-    const sphereMoved = !!(
-      (fr.prevSphereView && m.kind === 'S' && m.st && m.st.view && (
-        Math.abs(m.st.view[0] - fr.prevSphereView[0]) +
-        Math.abs(m.st.view[1] - fr.prevSphereView[1]) +
-        Math.abs(m.st.view[2] - fr.prevSphereView[2]) +
-        Math.abs(m.st.view[4] - fr.prevSphereView[4]) +
-        Math.abs(m.st.view[8] - fr.prevSphereView[8]) > 1e-8
-      )) ||
-      (fr.prevPeircePan && m.kind === 'S' && m.st && m.st.peircePan && (
-        Math.abs(m.st.peircePan[0] - fr.prevPeircePan[0]) + Math.abs(m.st.peircePan[1] - fr.prevPeircePan[1]) > 1e-8
-      ))
-    );
-    const didMove = hadPan || page.view.moves !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved;
+    const didMove = hadPan || page.view.moves !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved(m);
     const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05) ? buildFrameMotion(p) : null;
-    if (didMove && p.stepSec > 1e-6) {
-      let vNorm = 0;
-      if (m.kind === 'S' && motion && motion.omega) {
-        const vPx = motion.omega.radPerSec * disc.Rpx();
-        vNorm = Math.min(1.5, vPx / 1200);
-      } else if (m.kind === 'H') {
-        const Xv = motion ? motion.X : genLog(fr.H, p.stepSec);
-        const vMag = Math.hypot(Xv.br, Xv.bi);
-        const vHyp = 2 * vMag;
-        const vPx = vMag * disc.Rpx();
-        vNorm = Math.min(1.5, Math.max(vHyp / 10, vPx / 1200));
-        if (vMag > 0.12) {
-          const uNewX = -Xv.br / vMag, uNewY = -Xv.bi / vMag;
-          if (!lodGov.hasDir || (uNewX * lodGov.ux + uNewY * lodGov.uy) < 0.3) {
-            lodGov.ux = uNewX; lodGov.uy = uNewY; lodGov.hasDir = true;
-          } else {
-            const bx = 0.7 * uNewX + 0.3 * lodGov.ux, by = 0.7 * uNewY + 0.3 * lodGov.uy;
-            const bl = Math.hypot(bx, by) || 1;
-            lodGov.ux = bx / bl; lodGov.uy = by / bl;
-          }
-        }
-      } else if (m.kind === 'E') {
-        const vE = Math.hypot(fr.E[2], fr.E[3]) / p.stepSec;
-        const vPx = vE * disc.scaleE;
-        vNorm = Math.min(1.5, Math.max(vE / 4, vPx / 1200));
-      }
-      lodGov.velEma = vNorm > lodGov.velEma ? (0.7 * vNorm + 0.3 * lodGov.velEma) : (0.35 * vNorm + 0.65 * lodGov.velEma);
-      lodGov.lastMotionAt = t;
-      lodGov.justRestored = false;
-      const govSnap = governor ? governor.snapshot() : meter.getQualityNow();
-      const lockDesktopDrs = !!(govSnap && govSnap.tier === 0 && (govSnap.gpuClass === 'desktop_high' || govSnap.mode === 'manual'));
-      const lockDrs = lockDesktopDrs || !!(govSnap && govSnap.tier === 0 && govSnap.gpuClass === 'tablet_high');
-      const skipVelDrop = !!(disc.renderPath && disc.renderPath() === 'domain-gl');
-      stepLodDrsTier(t, lockDrs, !!disc.holding(), skipVelDrop);
-      const jsLod = lodGov.jsEma > 10.5 ? Math.min(1, (lodGov.jsEma - 10.5) / 5.0) : 0;
-      lodGov.lod = Math.max(0, Math.min(1, Math.max(lodGov.velEma, jsLod)));
-      if (motion && lodGov.jsEma > (lockDrs ? 15.0 : 13.5)) {
-        limitBusyMotion(motion, page.print.kind);
-      }
-      const chartKind = page.view.chartKind;
-      const workloadKey = `${sigText(m)}|${activeChart()}|${page.print.kind}`;
-      const hardMotion = (
-        (m.kind === 'H' && straightRim(chartKind) && (lodGov.velEma >= 0.20 || (m.st && (m.st.B || 0) > 0 && lodGov.velEma >= 0.14)))
-        || (m.kind === 'H' && fluidy() && chartKind !== 'disc' && lodGov.velEma >= 0.28)
-      );
-      governor.noteMotion(t, { workloadKey, hardMotion, isFluid: fluidy() });
-      scheduleGovRest();
-      scheduleDrsSnap();
-    } else if (!fstate.animating && (lodGov.drsTier > 0 || lodGov.lod > 0 || lodGov.jsEma > 0) && t - lodGov.lastMotionAt >= DRS_REST_MS) {
-      resetLodGov();
-    }
+    if (didMove && p.stepSec > 1e-6) noteMotion(t, p, m, motion);
+    else if (!fstate.animating) noteStill(t);
 
     fstate.didMove = didMove;
     fstate.motion = motion;
@@ -452,7 +388,7 @@ export function createPageLoop(deps) {
         fluid.setOverlayDirty(false);
         if (canSkipFluidDraw2) {
           page.pane.scStale = true;
-          scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - page.view.movedAt)) + 8, true);
+          scheduleRestRedraw(untilRest(performance.now(), page.view.movedAt), true);
         } else {
           draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
           fstate.drewPattern2 = true;

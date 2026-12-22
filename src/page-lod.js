@@ -2,18 +2,24 @@
 //
 //   lodGov                  the level of detail in hand: how fast the picture goes, which way, what a frame costs the
 //                           script, and the tier and the level that come of it
-//   stepLodDrsTier(…)       the tier of the pane's resolution, up at once and down with a dwell
-//   resetLodGov()           all of it back to rest; scheduleDrsSnap() does so when no motion has come for a while
-//   scheduleGovRest()       the governor is told of the rest that follows a motion
+//   noteMotion(…)           a frame in which the picture moved: its speed and heading, the tier of the pane's resolution
+//                           (up at once and down with a dwell), and the governor's share of it
+//   noteStill(t)            a frame in which nothing did: back to rest, when no motion has come for a while
+//   resetLodGov()           all of it back to rest
 //   scheduleRestRedraw(ms)  the picture is drawn again when it has rested long enough to be drawn whole
 //   finishRestTimer(…)      after a frame: that redraw is set, or the next frame is asked for at once
 
 import { request } from './loop.js';
+import { sigText } from './model.js';
+import { straightRim } from './chart.js';
+import { genLog } from './vendor/motion/motion-60hz.js';
 import { usesScrollLayout } from './motifs.js';
 
-export const DRS_REST_MS = 120;
+const DRS_REST_MS = 120;
 const DRS_DWELL_MS = 260;
 export const NAME_REST = 180;
+/** How long from now the picture has rested enough to be drawn whole, in ms, and a little over. */
+export const untilRest = (now, movedAt) => Math.max(16, NAME_REST - (now - movedAt)) + 8;
 
 // Scroll layouts already keep two passes for thin edges. Forcing one on the
 // hyperbolic pane still runs both, but freezes the exposure at 3 × 4 moments
@@ -23,7 +29,7 @@ export function limitBusyMotion(motion, print) {
   motion.taps = 8;
 }
 
-export function createPageLod({ page, fluid, disc, playCtrl, governor }) {
+export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc }) {
   let restTimer = 0;
   let govRestTimer = 0;
 
@@ -53,7 +59,7 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor }) {
   function finishRestTimer(restNow, tNow, fluidOn) {
     clearTimeout(restTimer); restTimer = 0;
     if (disc.fading()) { page.pane.dirty2 = true; if (fluidOn) fluid.setOverlayDirty(true); request(); }
-    else if (!restNow) scheduleRestRedraw(Math.max(16, NAME_REST - (tNow - page.view.movedAt)) + 8, fluidOn);
+    else if (!restNow) scheduleRestRedraw(untilRest(tNow, page.view.movedAt), fluidOn);
   }
 
   function scheduleGovRest() {
@@ -122,5 +128,70 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor }) {
     }, DRS_REST_MS);
   }
 
-  return { lodGov, scheduleRestRedraw, finishRestTimer, scheduleGovRest, resetLodGov, stepLodDrsTier, scheduleDrsSnap };
+  // Which way the hyperbolic plane goes: a sharp turn at once, a slight one eased into.
+  function noteHeading(Xv, vMag) {
+    const uNewX = -Xv.br / vMag, uNewY = -Xv.bi / vMag;
+    if (!lodGov.hasDir || (uNewX * lodGov.ux + uNewY * lodGov.uy) < 0.3) {
+      lodGov.ux = uNewX; lodGov.uy = uNewY; lodGov.hasDir = true;
+    } else {
+      const bx = 0.7 * uNewX + 0.3 * lodGov.ux, by = 0.7 * uNewY + 0.3 * lodGov.uy;
+      const bl = Math.hypot(bx, by) || 1;
+      lodGov.ux = bx / bl; lodGov.uy = by / bl;
+    }
+  }
+
+  // How fast the picture goes in the frame p, 1.5 at most: by the pane's pixels, and by the plane's own length.
+  function speedOf(m, p, motion) {
+    const fr = camAcc.frame;
+    if (m.kind === 'S' && motion && motion.omega) {
+      const vPx = motion.omega.radPerSec * disc.Rpx();
+      return Math.min(1.5, vPx / 1200);
+    }
+    if (m.kind === 'H') {
+      const Xv = motion ? motion.X : genLog(fr.H, p.stepSec);
+      const vMag = Math.hypot(Xv.br, Xv.bi);
+      const vHyp = 2 * vMag;
+      const vPx = vMag * disc.Rpx();
+      if (vMag > 0.12) noteHeading(Xv, vMag);
+      return Math.min(1.5, Math.max(vHyp / 10, vPx / 1200));
+    }
+    if (m.kind === 'E') {
+      const vE = Math.hypot(fr.E[2], fr.E[3]) / p.stepSec;
+      const vPx = vE * disc.scaleE;
+      return Math.min(1.5, Math.max(vE / 4, vPx / 1200));
+    }
+    return 0;
+  }
+
+  function noteMotion(t, p, m, motion) {
+    const vNorm = speedOf(m, p, motion);
+    lodGov.velEma = vNorm > lodGov.velEma ? (0.7 * vNorm + 0.3 * lodGov.velEma) : (0.35 * vNorm + 0.65 * lodGov.velEma);
+    lodGov.lastMotionAt = t;
+    lodGov.justRestored = false;
+    const govSnap = governor.snapshot();
+    const lockDesktopDrs = !!(govSnap && govSnap.tier === 0 && (govSnap.gpuClass === 'desktop_high' || govSnap.mode === 'manual'));
+    const lockDrs = lockDesktopDrs || !!(govSnap && govSnap.tier === 0 && govSnap.gpuClass === 'tablet_high');
+    const skipVelDrop = !!(disc.renderPath && disc.renderPath() === 'domain-gl');
+    stepLodDrsTier(t, lockDrs, !!disc.holding(), skipVelDrop);
+    const jsLod = lodGov.jsEma > 10.5 ? Math.min(1, (lodGov.jsEma - 10.5) / 5.0) : 0;
+    lodGov.lod = Math.max(0, Math.min(1, Math.max(lodGov.velEma, jsLod)));
+    if (motion && lodGov.jsEma > (lockDrs ? 15.0 : 13.5)) {
+      limitBusyMotion(motion, page.print.kind);
+    }
+    const chartKind = page.view.chartKind;
+    const workloadKey = `${sigText(m)}|${activeChart()}|${page.print.kind}`;
+    const hardMotion = (
+      (m.kind === 'H' && straightRim(chartKind) && (lodGov.velEma >= 0.20 || (m.st && (m.st.B || 0) > 0 && lodGov.velEma >= 0.14)))
+      || (m.kind === 'H' && fluidy() && chartKind !== 'disc' && lodGov.velEma >= 0.28)
+    );
+    governor.noteMotion(t, { workloadKey, hardMotion, isFluid: fluidy() });
+    scheduleGovRest();
+    scheduleDrsSnap();
+  }
+
+  function noteStill(t) {
+    if ((lodGov.drsTier > 0 || lodGov.lod > 0 || lodGov.jsEma > 0) && t - lodGov.lastMotionAt >= DRS_REST_MS) resetLodGov();
+  }
+
+  return { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill };
 }

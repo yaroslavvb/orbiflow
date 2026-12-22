@@ -76,6 +76,7 @@ import { MOTIFS, isMotif as isMotifReal, usesScrollLayout as usesScrollLayoutRea
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
 import { mirrorCorners, ordersOf } from '../src/page-scene.js';
+import { untilRest } from '../src/page-lod.js';
 import { pageOf, withPage } from './support/page-of.js';
 
 // PLAN_PATTERN_DEEP=1: every walk at its full width and six million combinations at random, for a machine with minutes to spare
@@ -1457,7 +1458,7 @@ function showAgain(f, look, painter, t1) {
   perf.addCount('reprojFrames', 1);
   noteBlurPasses();
   if (f.base.nonFluidDraw) fstate.drewNonFluid2 = true;
-  scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - f.movedAt)) + 8, false);
+  scheduleRestRedraw(untilRest(performance.now(), f.movedAt), false);
   return true;
 }
 
@@ -1723,7 +1724,7 @@ function plannedStage() {
   fluid.setOverlayDirty(false);
   if (canSkipFluidDraw2) {
     page.pane.scStale = true;
-    scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - page.view.movedAt)) + 8, true);
+    scheduleRestRedraw(untilRest(performance.now(), page.view.movedAt), true);
   } else {
     draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
     fstate.drewPattern2 = true;
