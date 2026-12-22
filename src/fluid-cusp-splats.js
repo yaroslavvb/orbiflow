@@ -1,0 +1,135 @@
+// fluid-cusp-splats.js — the jets', the wells' and the pencil's splats laid on the cusps' two grids: which copies of a splat reach
+// into a cusp, and where, and the passes that lay them, as many to a pass as the shaders take.
+
+import { apply } from './hyp.js';
+import { wrap01 } from './fluid-domain-flat.js';
+import { CUSP_Y_MIN, CUSP_Y_MAX, CUSP_S_MIN, CUSP_S_MAX, domainVelToCusp, wrapDist } from './fluid-cusp-frame.js';
+
+const MAX_CUSP_SPLATS = 4;
+const MAX_CUSP_VEL_BATCH = 12;
+const MAX_CUSP_DYE_PKTS = 12;
+const MAX_CUSP_DYE_HITS = 32;
+
+/** The places of a packet's copies in the cusp `sl`: { velHits, dyeHits, … }, or null for a packet of no copies. */
+function collectHitsForSlot(sl, pkt) {
+  const copies = pkt.copies || [];
+  if (!copies.length) return null;
+  const radius = pkt.radius || 0.14;
+  const dyeRadius = pkt.dyeRadius || radius;
+  const push = !pkt.inkOnly;
+  const deepKind = pkt.deep ? Number(pkt.deep) : 0;
+  const isDeep = deepKind > 0;
+  const sVelMin = CUSP_S_MIN - 3.5 * radius;
+  const sVelMax = Math.log(CUSP_Y_MAX) + 3.5 * radius;
+  const sDyeMin = CUSP_S_MIN - 3.5 * dyeRadius;
+  const sDyeMax = CUSP_S_MAX + 3.5 * dyeRadius;
+  const velHits = [];
+  const dyeHits = [];
+  for (let k = 0; k < copies.length; k++) {
+    const cp = copies[k];
+    const pLoc = apply(sl.Finv, cp.q);
+    const den = pLoc[1] + pLoc[2];
+    if (!(den > 1e-9)) continue;
+    const ys = 1 / den;
+    const ss = Math.log(ys);
+    // By Shimizu's lemma, horocycles of length 1 (s > 0) around distinct cusps are pairwise disjoint,
+    // so a deep cusp well (always at s > 0.5 in its own cusp) can only belong to the cusp where ss > 0.25.
+    if (isDeep && !(ss > 0.25)) continue;
+    if (!(ss >= sDyeMin && ss <= sDyeMax)) continue;
+    const xs = pLoc[0] * ys;
+    const xu = wrap01(xs);
+    const isDup = (arr) => arr.some((h) => {
+      if (Math.abs(h.ss - ss) >= 0.04) return false;
+      if (isDeep) return true;
+      if (wrapDist(h.xs, xu) < 0.04) return true;
+      if (sl.ideal && wrapDist(1 - h.xs, xu) < 0.04) return true;
+      return false;
+    });
+    if (!isDup(dyeHits) && dyeHits.length < MAX_CUSP_SPLATS) dyeHits.push({ xs: xu, ss });
+    if (push && ss >= sVelMin && ss <= sVelMax && !isDup(velHits) && velHits.length < MAX_CUSP_SPLATS) {
+      const tr = domainVelToCusp(sl.Finv, cp.q, cp.v || [0, 0]);
+      velHits.push({ xs: wrap01(tr.xs), ss, ys: tr.ys, vx: tr.vx, vy: tr.vy });
+    }
+  }
+  return { velHits, dyeHits, radius, dyeRadius, push, deepKind, color: pkt.color || [0.3, 0.85, 0.8] };
+}
+
+/** `cusps`: what the solver's parts share, `passes`: how it draws (fluid-cusp-gl.js). Gives lay(queue, …). */
+export function createCuspSplats(gl, cusps, { programs, passes }) {
+  const { SIM_W, SIM_H, DYE_W, DYE_H } = cusps.grid;
+  const splatXYVBuf = new Float32Array(MAX_CUSP_VEL_BATCH * 4);
+  const splatRBuf = new Float32Array(MAX_CUSP_VEL_BATCH);
+  const pktRangeBuf = new Float32Array(MAX_CUSP_DYE_PKTS * 4);
+  const pktColorBuf = new Float32Array(MAX_CUSP_DYE_PKTS * 3);
+  const splatXSBuf = new Float32Array(MAX_CUSP_DYE_HITS * 2);
+  // (how many are in the buffers for the cusp at hand)
+  let vCnt = 0, dPkts = 0, dHits = 0;
+
+  function flushVel(sl, fuseFlag) {
+    if (vCnt > 0) {
+      const u = passes.bind(programs.p.splatVel, SIM_W, SIM_H, sl, fuseFlag);
+      gl.uniform1i(u.uTarget, sl.vel.read.attach(0));
+      gl.uniform2f(u.uYRange, CUSP_Y_MIN, CUSP_Y_MAX);
+      gl.uniform1i(u.uSplatCount, vCnt);
+      gl.uniform4fv(u.uSplatXYV, splatXYVBuf);
+      gl.uniform1fv(u.uSplatR, splatRBuf);
+      passes.intoVel(sl, fuseFlag);
+    }
+    vCnt = 0;
+  }
+
+  function flushDye(sl, fuseFlag) {
+    if (dPkts > 0) {
+      sl.mipDirty = true;
+      const u = passes.bind(programs.p.splatDye, DYE_W, DYE_H, sl, fuseFlag);
+      gl.uniform1i(u.uTarget, sl.dye.read.attach(0));
+      gl.uniform2f(u.uSRange, CUSP_S_MIN, CUSP_S_MAX);
+      if (u.uTime != null) gl.uniform1f(u.uTime, cusps.simTime);
+      gl.uniform1i(u.uPktCount, dPkts);
+      gl.uniform4fv(u.uPktRange, pktRangeBuf);
+      gl.uniform3fv(u.uPktColor, pktColorBuf);
+      gl.uniform2fv(u.uSplatXS, splatXSBuf);
+      passes.intoDye(sl);
+      if (!fuseFlag) passes.syncDye(sl);
+    }
+    dPkts = dHits = 0;
+  }
+
+  function addPush(sl, { velHits, radius }, velScale, fuseFlag) {
+    if (vCnt + velHits.length > MAX_CUSP_VEL_BATCH) flushVel(sl, fuseFlag);
+    for (let i = 0; i < velHits.length; i++) {
+      const h = velHits[i], o4 = vCnt * 4;
+      splatXYVBuf[o4] = h.xs; splatXYVBuf[o4 + 1] = h.ys;
+      splatXYVBuf[o4 + 2] = h.vx * velScale; splatXYVBuf[o4 + 3] = h.vy * velScale;
+      splatRBuf[vCnt++] = radius;
+    }
+  }
+
+  function addInk(sl, { dyeHits, dyeRadius, push, deepKind, color }, fuseFlag) {
+    if (dPkts >= MAX_CUSP_DYE_PKTS || dHits + dyeHits.length > MAX_CUSP_DYE_HITS) flushDye(sl, fuseFlag);
+    const start = dHits;
+    for (let i = 0; i < dyeHits.length; i++, dHits++) {
+      splatXSBuf[dHits * 2] = dyeHits[i].xs;
+      splatXSBuf[dHits * 2 + 1] = dyeHits[i].ss;
+    }
+    const p4 = dPkts * 4, p3 = dPkts * 3;
+    pktRangeBuf[p4] = start; pktRangeBuf[p4 + 1] = dHits; pktRangeBuf[p4 + 2] = dyeRadius;
+    pktRangeBuf[p4 + 3] = deepKind > 0 ? 1 + deepKind : (push ? 0 : 1);
+    pktColorBuf[p3] = color[0]; pktColorBuf[p3 + 1] = color[1]; pktColorBuf[p3 + 2] = color[2];
+    dPkts++;
+  }
+
+  /** The packets laid on the cusp `sl`: their pushes (`doVel`), as strong as `velScale` says, and their ink (`doDye`). */
+  return function lay(sl, queue, doVel, doDye, velScale, fuseFlag) {
+    for (let i = 0; i < queue.length; i++) {
+      const pkt = queue[i];
+      if (!pkt || pkt.kind !== 'H') continue;
+      const info = collectHitsForSlot(sl, pkt);
+      if (!info) continue;
+      if (doVel && info.velHits.length > 0) addPush(sl, info, velScale, fuseFlag);
+      if (doDye && info.dyeHits.length > 0) addInk(sl, info, fuseFlag);
+    }
+    flushVel(sl, fuseFlag);
+    flushDye(sl, fuseFlag);
+  };
+}
