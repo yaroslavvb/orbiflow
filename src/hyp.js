@@ -240,7 +240,7 @@ export function coordOn(F, x) { const Fi = inv(F), y = apply(Fi, x); return Math
 export const pointOn = (F, s) => apply(F, [Math.sinh(s), 0, Math.cosh(s)]);
 /** The slide by d along a frame's own line (`Fi`: the frame's inverse). */
 export const slideOn = (F, Fi, d) => mul(F, mul(tx(d), Fi));
-/** The foot of the perpendicular from the origin on the line n. */
+/** The foot of the perpendicular from the origin on the line n: what footOn(ORIGIN, n) gives, but for the sign of a zero. */
 export const footOf = (n) => unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
 
 // ---- horocycles: a null vector X (X[2] > 0) is an ideal point AND one horocycle round it, { x : -<x, X> = 1 }
