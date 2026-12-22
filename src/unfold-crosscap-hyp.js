@@ -94,7 +94,11 @@ export function buildUnfoldCrosscapMix(key, opts = {}) {
   return canUnfoldCrosscapMix(key) ? buildUnfoldBook(key, opts) : null;
 }
 
-function makeWorld(key, orders, o2) {
+/**
+ * The cell: the polygon T turned to stand across the x-axis, its kaleidoscope (K), the orbifold as the builders of folding/hyperbolic
+ * read it (O) and the tile (D), each side paired with the one across by its glide.
+ */
+function glideCell(orders, o2, Rpi) {
   const kk = orders.length;
   const poly = tangentialPolygon(o2);
   // Rotate so side kk-1 touches the incircle along +x (psi = 0) and side 2kk-1 along -x (psi = pi).
@@ -102,7 +106,6 @@ function makeWorld(key, orders, o2) {
   const nSplit = poly.normals[kk - 1];
   const psi = Math.atan2(-nSplit[1], -nSplit[0]);
   const K = makeKaleidoscope(poly, { tight: true, turn: -psi });
-  const Rpi = rotation(PI);
 
   const O = {
     id: orders.join('.') + 'x',
@@ -129,12 +132,14 @@ function makeWorld(key, orders, o2) {
     centre: [0, 0, 1],
     radius: K.rho,
   };
-
-  // Puff profile on T (symmetric under R_pi, 0 on dT, 1 at origin after normalization).
+  return { K, O, D };
+}
+/** Puff profile on T (symmetric under R_pi, 0 on dT, 1 at origin after normalization). */
+function puffProfile(K) {
   const far = K.normals.map((n) => Math.max(...K.verts.map((v) => Math.asinh(Math.max(0, form(v, n))))));
   const profile = (u) => {
     let h = 1;
-    for (let i = 0; i < 2 * kk; i++) {
+    for (let i = 0; i < far.length; i++) {
       const d = Math.asinh(form(u, K.normals[i]));
       if (!(d > 0)) return 0;
       h *= Math.sqrt(d / far[i]);
@@ -142,19 +147,15 @@ function makeWorld(key, orders, o2) {
     return h;
   };
   const topProf = profile([0, 0, 1]) || 1;
-
-  // R_pi-equivariant map from T (via Klein disc) onto the unit square [-1, 1]^2:
-  // y = 0 maps to eta = 0; the kk far cone points V_kk .. V_{2kk-1} map to eta = +1, xi in [+1 .. -1].
-  const VK = D.poly;
-  const alphas = [];
-  for (let j = 0; j < kk; j++) {
-    const v = VK[kk + j];
-    alphas.push(Math.atan2(v[1], v[0]));
-  }
-  const targets = [];
-  for (let j = 0; j < kk; j++) {
-    targets.push(PI / 4 + (j / (kk - 1)) * (PI / 2));
-  }
+  return (u) => profile(u) / topProf;
+}
+/**
+ * R_pi-equivariant map from T (via Klein disc) onto the unit square [-1, 1]^2: y = 0 maps to eta = 0; the far cone points
+ * (V_kk .. V_{2kk-1}, in the Klein disc) map to eta = +1, xi in [+1 .. -1]. rim: T's outline in the Klein disc.
+ */
+function squareMap(farCones, rim) {
+  const kk = farCones.length, alphas = farCones.map((v) => Math.atan2(v[1], v[0]));
+  const targets = farCones.map((_, j) => PI / 4 + (j / (kk - 1)) * (PI / 2));
   const mapAngleUpper = (th) => {
     if (th <= alphas[0]) return (th / alphas[0]) * targets[0];
     if (th >= alphas[kk - 1]) return targets[kk - 1] + ((th - alphas[kk - 1]) / (PI - alphas[kk - 1])) * (PI - targets[kk - 1]);
@@ -163,17 +164,9 @@ function makeWorld(key, orders, o2) {
     }
     return targets[kk - 1];
   };
-
-  const mr = [Math.tanh(K.inradius), 0], ml = [-Math.tanh(K.inradius), 0];
-  const Vfan = [];
-  for (let i = 0; i < 2 * kk; i++) {
-    Vfan.push(VK[i]);
-    if (i === kk - 1) Vfan.push(mr);
-    if (i === 2 * kk - 1) Vfan.push(ml);
-  }
   const rayRim = (cx, sy) => {
-    for (let i = 0; i < Vfan.length; i++) {
-      const a = Vfan[i], b = Vfan[(i + 1) % Vfan.length];
+    for (let i = 0; i < rim.length; i++) {
+      const a = rim[i], b = rim[(i + 1) % rim.length];
       const dx = b[0] - a[0], dy = b[1] - a[1], det = cx * dy - sy * dx;
       if (Math.abs(det) < 1e-14) continue;
       const r = (a[0] * dy - a[1] * dx) / det, s = (a[0] * sy - a[1] * cx) / det;
@@ -181,8 +174,7 @@ function makeWorld(key, orders, o2) {
     }
     return 1;
   };
-
-  const toSquare = (u) => {
+  return (u) => {
     const kpt = toKlein(u), rad = Math.hypot(kpt[0], kpt[1]);
     if (rad < 1e-12) return [0, 0];
     const cx = kpt[0] / rad, sy = kpt[1] / rad;
@@ -195,32 +187,23 @@ function makeWorld(key, orders, o2) {
     const c = Math.cos(psiSq), s = Math.sin(psiSq), m = Math.max(Math.abs(c), Math.abs(s));
     return [(r * c) / m, (r * s) / m];
   };
-
-  const maxR = Math.max(...K.verts.map((v) => { const d = toDisc(v); return Math.hypot(d[0], d[1]); }));
-  const hx = 0.85 * maxR, hy = maxR, hz = 0.45 * maxR;
-
-  const recOf = (u) => {
-    const d = toDisc(u), [xi, eta] = toSquare(u), zeta = -profile(u) / topProf;
-    return { dx: d[0], dy: d[1], xi, eta, zeta };
-  };
-
-  // Build boundary samples along each of the 2k edges of T (matching mesh.js / tiling.js boundary format).
-  const edgeStep = Math.min(0.02, Math.sqrt(K.area) / LINE_STEPS);
-  const buildBoundary = (step, minPts = 2) => K.verts.map((a, i) => {
-    const b = K.verts[(i + 1) % (2 * kk)];
-    const da = toDisc(a), db = toDisc(b);
-    const m = Math.max(minPts, Math.ceil(Math.hypot(db[0] - da[0], db[1] - da[1]) / step) + 1);
-    const X = new Float64Array(3 * m);
-    for (let j = 0; j < m; j++) {
-      const f = j / (m - 1);
-      const q = onSheet([a[0] * (1 - f) + b[0] * f, a[1] * (1 - f) + b[1] * f, a[2] * (1 - f) + b[2] * f]);
-      X[3 * j] = q[0]; X[3 * j + 1] = q[1]; X[3 * j + 2] = q[2];
-    }
-    return { edge: i, kind: 'cut', cls: i % kk, X, piece: new Uint16Array(m) };
-  });
-
-  // Main folding mesh: fan about [0, 0] with M_R and M_L inserted so NO triangle straddles y = 0 (eta = 0).
-  const F = fanOf(Vfan, FAN_RINGS, 1, [0, 0], false);
+}
+/** Boundary samples along each of the 2k edges of T, no further than `step` apart in the disc and no fewer than minPts (matching mesh.js / tiling.js boundary format). */
+const edgeSamples = (K, kk, step, minPts = 2) => K.verts.map((a, i) => {
+  const b = K.verts[(i + 1) % (2 * kk)];
+  const da = toDisc(a), db = toDisc(b);
+  const m = Math.max(minPts, Math.ceil(Math.hypot(db[0] - da[0], db[1] - da[1]) / step) + 1);
+  const X = new Float64Array(3 * m);
+  for (let j = 0; j < m; j++) {
+    const f = j / (m - 1);
+    const q = onSheet([a[0] * (1 - f) + b[0] * f, a[1] * (1 - f) + b[1] * f, a[2] * (1 - f) + b[2] * f]);
+    X[3 * j] = q[0]; X[3 * j + 1] = q[1]; X[3 * j + 2] = q[2];
+  }
+  return { edge: i, kind: 'cut', cls: i % kk, X, piece: new Uint16Array(m) };
+});
+/** Main folding mesh: fan about [0, 0] with M_R and M_L in the rim, so NO triangle straddles y = 0 (eta = 0). */
+function fanMesh(K, kk, rim) {
+  const F = fanOf(rim, FAN_RINGS, 1, [0, 0], false);
   const n = F.P.length;
   const X = new Float64Array(3 * n), uv = new Float32Array(2 * n);
   for (let v = 0; v < n; v++) {
@@ -239,24 +222,35 @@ function makeWorld(key, orders, o2) {
       tri[3 * i] = t[0]; tri[3 * i + 1] = t[2]; tri[3 * i + 2] = t[1];
     }
   }
-  const mesh = { n, X, uv, piece: new Uint16Array(n), tri, boundary: buildBoundary(edgeStep, 80), density: 'fan' };
+  return { n, X, uv, piece: new Uint16Array(n), tri, boundary: edgeSamples(K, kk, Math.min(0.02, Math.sqrt(K.area) / LINE_STEPS), 80), density: 'fan' };
+}
+/** A mesh of the tiling's copies by its density (uses fineCell(K, density) in T's frame). */
+function copyMesh(K, kk, density) {
+  const fc = fineCell(K, density), nv = fc.H.length;
+  const Xm = new Float64Array(3 * nv), uvm = new Float32Array(2 * nv), tm = new Uint32Array(3 * fc.tri.length);
+  for (let v = 0; v < nv; v++) {
+    const h = fc.H[v], d = toDisc(h);
+    Xm[3 * v] = h[0]; Xm[3 * v + 1] = h[1]; Xm[3 * v + 2] = h[2];
+    uvm[2 * v] = d[0]; uvm[2 * v + 1] = d[1];
+  }
+  for (let i = 0; i < fc.tri.length; i++) {
+    tm[3 * i] = fc.tri[i][0]; tm[3 * i + 1] = fc.tri[i][1]; tm[3 * i + 2] = fc.tri[i][2];
+  }
+  return { n: nv, X: Xm, uv: uvm, tri: tm, boundary: edgeSamples(K, kk, Math.max(0.04, 0.25 / Math.max(1, density))), density };
+}
 
-  // Mesh ladder for tiling copies (uses fineCell(K, density) in T's frame).
-  const meshOf = (density) => {
-    const fc = fineCell(K, density), nv = fc.H.length;
-    const Xm = new Float64Array(3 * nv), uvm = new Float32Array(2 * nv), tm = new Uint32Array(3 * fc.tri.length);
-    for (let v = 0; v < nv; v++) {
-      const h = fc.H[v], d = toDisc(h);
-      Xm[3 * v] = h[0]; Xm[3 * v + 1] = h[1]; Xm[3 * v + 2] = h[2];
-      uvm[2 * v] = d[0]; uvm[2 * v + 1] = d[1];
-    }
-    for (let i = 0; i < fc.tri.length; i++) {
-      tm[3 * i] = fc.tri[i][0]; tm[3 * i + 1] = fc.tri[i][1]; tm[3 * i + 2] = fc.tri[i][2];
-    }
-    return { n: nv, X: Xm, uv: uvm, tri: tm, boundary: buildBoundary(Math.max(0.04, 0.25 / Math.max(1, density))), density };
+function makeWorld(key, orders, o2) {
+  const kk = orders.length, Rpi = rotation(PI), { K, O, D } = glideCell(orders, o2, Rpi);
+  // (T's corners in the Klein disc, with the two points where y = 0 leaves it, M_R and M_L, in their places)
+  const rim = [...D.poly.slice(0, kk), [Math.tanh(K.inradius), 0], ...D.poly.slice(kk), [-Math.tanh(K.inradius), 0]];
+  const puff = puffProfile(K), toSquare = squareMap(D.poly.slice(kk), rim);
+  const recOf = (u) => {
+    const d = toDisc(u), [xi, eta] = toSquare(u), zeta = -puff(u);
+    return { dx: d[0], dy: d[1], xi, eta, zeta };
   };
-
-  return { key, orders, kk, K, O, D, Rpi, mesh, meshOf, recOf, hx, hy, hz };
+  const maxR = Math.max(...K.verts.map((v) => { const d = toDisc(v); return Math.hypot(d[0], d[1]); }));
+  const hx = 0.85 * maxR, hy = maxR, hz = 0.45 * maxR;
+  return { key, orders, kk, K, O, D, Rpi, mesh: fanMesh(K, kk, rim), meshOf: (density) => copyMesh(K, kk, density), recOf, hx, hy, hz };
 }
 
 function makeFold({ hx, hy, hz }) {
