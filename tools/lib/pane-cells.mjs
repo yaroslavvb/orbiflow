@@ -515,8 +515,8 @@ export function probeSteps(P) {
   // the strands' painter and the folding pass refusing; the 2D blur refused, then drawn: the path '2d', then
   // '2d-blur'), and the plane drawn by the folding pass (its result kept); each then at once another surface, in each
   // of its worlds: the sphere drawn in GL (the globe, and a disc's chart with its rim), the sphere drawn in 2D (the
-  // globe, and a projected chart), the bad orbifold. (lodInfo().patScale is what draw2's meters read: page-draw2-plane.js
-  // protoStats, page-fidelity.js.)
+  // globe, and a projected chart), the bad orbifold. (lodInfo().patScale is what draw2's meters read: page-draw2-plane.js,
+  // protoStats.)
   const BLUR_2D = { ...NONE_DREW, blur: DREW_ALL.blur };
   for (const [before, a, how] of [
     [{ print: 'chain', motion: 'big', lod: 0.7 }, NONE_DREW, 'a 2D shutter at a reduced pool, its blur refused'],

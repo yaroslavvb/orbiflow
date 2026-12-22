@@ -19,7 +19,7 @@ section('his note of Mon 7 Dec 2026, 22:11: in the Jets a stroke is of the colou
   const under = (a, b, eps = 0.03) => !!a && !!b && a.every((v, i) => v <= b[i] + eps);      // (no part of a above b's)
   const mid3 = (rows) => [0, 1, 2].map((k) => { const v = rows.map((r) => r[k]).sort((p, q) => p - q); return v[v.length >> 1]; });
   const GROUND = [0.035, 0.055, 0.062];               // (the picture's bare ground on a dark page: fluid-shaders-display.js)
-  const wheelSpark = nn((c) => c.map((v) => v + (1 - v) * 0.72));                            // (a wheel stroke's sparks: fluid-loop.js, attachBrushSparks)
+  const wheelSpark = nn((c) => c.map((v) => v + (1 - v) * 0.72));                            // (a wheel stroke's sparks: fluid-paint-light.js, createBrushSparks)
   /** The wheel's ink (hsv, 0.88 full and 0.95 bright), or the dark ink every fifth stroke had. */
   const ofWheel = (c) => !!c && ((Math.abs(Math.max(...c) - 0.95) < 0.01 && Math.abs(Math.min(...c) - 0.114) < 0.01) || off(c, [0.04, 0.05, 0.09]) < 1e-6);
   /** In the page: the picture's colour at a place of the screen (the middle value over a square of `side` px, and how uneven the square is), and the picture's places. */

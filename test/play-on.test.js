@@ -12,7 +12,7 @@ import { UPRIGHT, frameOn, leadCost, leastLead, candidates, uprightLine } from '
 //   "Right now, when I press the play button, it stops after like a minute. it should be able to go for longer, like
 //    five minutes."
 //   "When I press play in the half plane, there, it should be an interesting animation which goes down zooming in."
-// The page makes the slide a frame at a time (page.js: goOn, stepPlay, relap, stepLead). What is tested here is what
+// The page makes the slide a frame at a time (play-controller.js: goOn, stepPlay; play-laps.js: relap; play-lead.js: stepLead). What is tested here is what
 // makes it right: that a slide made of steps leaves its line, that the picture told again by the numbers it set out
 // with (model.js, restand) does not, and that the half-plane's lead ends with the line upright through the middle,
 // where the slide is a zoom.
@@ -50,7 +50,7 @@ function apart(a, b, near = 2.4) {
 }
 /**
  * The line the page slides along: of the shortest closed geodesics the weave knows, the line nearest the middle
- * (page.js, goLine; where the surface has no simple one, as with three features, those that cross themselves:
+ * (play-own-line.js, goLine; where the surface has no simple one, as with three features, those that cross themselves:
  * looseWeave).
  */
 function lineOf(m) {
@@ -298,7 +298,7 @@ const tuned = (t, len = null, tw = null) => {
   if (len !== null || tw !== null) { for (const id of Object.keys(m.st.cuts)) { if (len !== null) setLen(m, id, len); if (tw !== null) setTw(m, id, tw); } settle(m); }
   return m;
 };
-/** The line the half-plane takes, asked as the page asks (page.js, goLine): its weave, and wider ones on demand. */
+/** The line the half-plane takes, asked as the page asks (play-own-line.js, goLine): its weave, and wider ones on demand. */
 function uprightOf(m, A = defaultUhpAngle(m), kept = new Map()) {
   let W = weave(m, null, { W0: 0.055 });
   if (!(W.lmin > 0)) W = weave(m, null, { W0: 0.055, simple: false, CUT: 1.4, FADE0: 1.15 });

@@ -128,7 +128,7 @@ export function shiftCamera(Mc, sx, sy) {
 /**
  * A mark a caller lays over the canvas, in a frame that was exposed. It is an element of the page, set down once a frame, and no
  * shutter takes it: sharp, beside a picture that is smeared, it would be seen as a row of copies. So it is drawn
- * over the way its point went while the shutter was open, as the Surface's marks are (gl3.js, placeLabels; his note
+ * over the way its point went while the shutter was open, as the Surface's marks are (gl3-names.js; his note
  * of Sun 6 Dec 2026, 07:03: "I'm seeing ghosting for the generator symbols ... It's missing motion blur"): stretched
  * along that way by its length, about the way's middle, and fainter by as much as it is longer, as a thing of its
  * size smeared over that way is. (wx, wy): the way, css px, from where the point stood as the shutter opened to

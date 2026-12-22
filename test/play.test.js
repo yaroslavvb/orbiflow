@@ -14,7 +14,7 @@ import { stepSphere } from '../src/sphere.js';
 //    smooth turn, but it would be nice to have for other kinds of things I can tap, other generators."
 //   "for each of the orbifolds I should have an interesting direction. And if I click it, it will animate in that
 //    direction. So ideally, it's something where it could just keep animating in that direction forever."
-// The page plays these a frame at a time (page.js: playAt, goOn). What is tested here is what makes them right: where
+// The page plays these a frame at a time (play-start.js: playAt, goOn). What is tested here is what makes them right: where
 // a surface stands when it opens, and that each motion played takes the pattern onto itself.
 
 const model = (t) => makeModel(parseSignature(t));
@@ -159,7 +159,7 @@ test('a generator\'s motion takes the pattern onto itself: the turn about a mark
 test('the slide that goes on: along the shortest closed geodesic, and after its length the picture is the one it was', () => {
   // (the last six came to the page the same night: crosscaps, a cone point in a mirror with two corners, mirrors alone.
   // On some of them the shortest line is a glide's: the pattern is slid along it and turned over, and is itself again
-  // only after twice its length. That is the length the page goes by: page.js, goLine.)
+  // only after twice its length. That is the length the page goes by: play-own-line.js, goLine.)
   const glided = [];
   for (const t of ['2345', '3333', 'o33', 'oo', '22222', '33*23', '23x', '33x', '2*23', '*x3', '*3*', '*2223']) {
     const m = model(t), W = weave(m, null, { W0: 0.055 });
@@ -187,7 +187,7 @@ test('the slide that goes on: along the shortest closed geodesic, and after its 
 
 // ---- the other geometries (they came to the page the same night)
 
-/** The order of the mark of what a picture lists as f: a cone point's, a corner's; 0 for what has none (page.js, orderAt). */
+/** The order of the mark of what a picture lists as f: a cone point's, a corner's; 0 for what has none (page-pick.js, orderAt). */
 const orderIn = (feats, f) => { const x = feats[f]; return x && (x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0; };
 /** What a picture lists that a tap can be on, [f, p]: not the place a handle or a pole's cap is listed by. */
 const listed = (m, R) => scene(m, R).cones.filter((c) => !(c.port && !c.corner)).map((c) => [c.f, c.p]);
@@ -223,11 +223,11 @@ test('the flat groups and the friezes: a turn about a marked point, and the slid
     assert.ok(marks.length > 0, `${t}: marked points near the middle`);
     for (const [f, p] of marks) {
       const a = (2 * Math.PI) / orderIn(feats, f), c = Math.cos(a), si = Math.sin(a), h = model(t);
-      h.st.view = mul([c, -si, p[0] - c * p[0] + si * p[1], si, c, p[1] - si * p[0] - c * p[1], 0, 0, 1], h.st.view);   // (page.js, turnPattern)
+      h.st.view = mul([c, -si, p[0] - c * p[0] + si * p[1], si, c, p[1] - si * p[0] - c * p[1], 0, 0, 1], h.st.view);   // (page-camera.js, turnPattern)
       const got = far(before, listed(h, 6));
       assert.ok(got.w < 1e-9 && got.n > 0, `${t}: after a turn by a full ${orderIn(feats, f)}th about a marked point the picture is ${got.w} off over ${got.n} points`);
     }
-    // (the slide: along a line of the shortest class the weave knows, by that class's length: page.js, goLine)
+    // (the slide: along a line of the shortest class the weave knows, by that class's length: play-own-line.js, goLine)
     const W = weave(m, null, { W0: 0.055 });
     assert.ok(W.classes && W.classes.length, `${t}: the weave knows a closed geodesic`);
     let k0 = 0;

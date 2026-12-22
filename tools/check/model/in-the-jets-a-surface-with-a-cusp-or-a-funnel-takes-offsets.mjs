@@ -25,7 +25,7 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
   // `moments` is how far the places are from one another.
   const film = async (pg, gen, cost, reach) => {
     await pg.evaluate(() => { for (let i = 0; i < 7; i++) window.orbiflow.jetsStep(120); });
-    // (the card draws a generator for a mouse that has moved since the last tap, tc-ui.js, mouseLive, and it writes itself
+    // (the card draws a generator for a mouse that has moved since the last tap, tc-hover.js, and it writes itself
     // anew a moment after a press and whenever the fluid has something new to say: on a busy machine the drawing had gone
     // again by the time its map was asked for. So the map is asked for until it is there)
     let at = null;

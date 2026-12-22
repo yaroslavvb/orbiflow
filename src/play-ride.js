@@ -30,7 +30,7 @@
 //   dirDeg           its heading in degrees when it took its line (play-meters.js)
 //
 // While it goes over to another line:
-//   lead, led        the half-plane's line is brought upright first; what that was, for playSummary (play-lead.js)
+//   lead, led        the half-plane's line is brought upright first; what that was, for playSummary (play-controller.js)
 //   coast, descent   what is left of the motion before, as steps to add; it comes down a cusp, to look for a closed line there
 //   blend            it is bent from one line into another (play-blend.js)
 //   resync, why      it takes its line again once the picture is at rest (play-resync.js). Why: 'hand', 'path', 'descent',

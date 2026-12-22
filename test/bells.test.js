@@ -41,7 +41,7 @@ test('the class: every surface with a funnel is there, and each funnel of a tube
   for (const s of SHEETS) {
     const { P, feats } = figureOf(s), spots = P.pieces.flatMap(funnelSpots), want = [...feats.values()].filter(isFunnel);
     assert.deepEqual(spots.map((q) => q.key).sort(), want.map((x) => x.key).sort(), s);
-    // (and what a tap on it gives is that feature's own end: page.js, endOf)
+    // (and what a tap on it gives is that feature's own end: page-stage.js, endOf)
     for (const q of spots) { const e = feats.get(q.key).end; assert.deepEqual({ c: q.end.c, ...(q.end.s === undefined ? {} : { s: q.end.s }) }, { c: e.c, ...(e.s === undefined ? {} : { s: e.s }) }, `${s}: ${q.key}`); }
   }
 });

@@ -120,7 +120,7 @@ export async function playClocks(c, { page, tape, src, setupView, beatsOf, fnum 
     else if (movedLast) { gov.still(); movedLast = false; }
     const motion = moving ? { kind: m.kind, open: dtSec, shutter: 1, frameT: dtSec, ...(omega ? { omega } : null), ...(peirceVel ? { peirceVel } : null) } : null;
     page.mark(`picture ${beat.picture} t=${fnum(t)} ${hand || 'rest'}${speed ? ' v=' + speed : ''} zoom=${fnum(disc.zoom)}`);
-    // (the pane's shutter takes the scrolls through the mesh while the picture moves: disc.js underMesh, chain-gl.js)
+    // (the pane's shutter takes the scrolls through the mesh while the picture moves: page-copies.js underMesh, chain-gl.js)
     if (moving && paneGl && m.kind !== 'S') {
       const [w, h] = [Math.round(W0 * Math.min(2, dev.dpr || 1)), Math.round(H0 * Math.min(2, dev.dpr || 1))];
       if (clocksView.paintMesh(paneGl, null, w, h)) meshes++;

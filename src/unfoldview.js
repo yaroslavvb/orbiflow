@@ -178,7 +178,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   /**
    * The page's marks at the points of the surface (marks.js), in their features' colours: set down where the renderer
    * sees them. In a frame the renderer exposed (its shutter, render3d.js) a mark is drawn over the way its point went
-   * while the shutter was open, as the Surface's marks are (gl3.js, placeLabels): sharp beside a smeared sheet, it
+   * while the shutter was open, as the Surface's marks are (gl3-names.js): sharp beside a smeared sheet, it
    * would be the one thing left that is seen as a row of copies.
    */
   function placeMarks() {
