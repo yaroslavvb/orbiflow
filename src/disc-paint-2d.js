@@ -24,7 +24,7 @@ import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, nowMs } from './browser.js';
-import { clamp01, wrapTurn } from './gl-math.js';
+import { clamp01, mod, wrapTurn } from './gl-math.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
@@ -626,8 +626,8 @@ export function createDiscPaint2D() {
       if (pts.length < 2) return;
       layPts(path, pts);
       const a1 = Math.atan2(pts[pts.length - 1][1] - cy, pts[pts.length - 1][0] - cx), a0 = Math.atan2(pts[0][1] - cy, pts[0][0] - cx);
-      const turn = (x) => ((x % TAU) + TAU) % TAU, toPattern = Math.atan2(-n[1], n[0]);
-      path.arc(cx, cy, Rpx + 2, a1, a0, turn(toPattern - a1) < turn(a0 - a1));
+      const toPattern = Math.atan2(-n[1], n[0]);
+      path.arc(cx, cy, Rpx + 2, a1, a0, mod(toPattern - a1, TAU) < mod(a0 - a1, TAU));
       path.closePath();
     };
     const to = (path, u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first) path.moveTo(x, y); else path.lineTo(x, y); };

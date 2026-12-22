@@ -55,6 +55,10 @@ export function parseHexRgb(hex) {
 /** Feature `f`'s colour, where the colours begin again after the last. */
 export const colorAt = (colors, f) => colors[f % Math.max(1, colors.length)] || '#0072B2';
 
+/** `x` less the whole times `n` goes into it: from 0 up to n. */
+export const mod = (x, n) => ((x % n) + n) % n;
+/** The number a part `t` of the way from `a` to `b`. */
+export const lerp = (a, b, t) => a + (b - a) * t;
 /** `x`, held between `lo` and `hi`. */
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 /** `u`, held between 0 and 1. */

@@ -6,10 +6,8 @@
 
 import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R } from './surface-mesh.js';
 import { RAIL } from './gl3-mesh.js';
-import { smoothstep } from './gl-math.js';
+import { lerp, smoothstep } from './gl-math.js';
 import { SEAM } from './gl3-model.js';
-
-const mix = (a, b, t) => a + (b - a) * t;
 
 /**
  * The picture of a drawing (surface-shapes.js): size x size pixels, RGBA, clear where the drawing is not.
@@ -31,7 +29,7 @@ export function thumbOf(shape, size, inks, over = 3) {
     let nx = nrm[o], ny = nrm[o + 1], nz = nrm[o + 2];
     const facing = nx * e[0] + ny * e[1] + nz * e[2];
     if (facing < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    const wrap = 0.5 + 0.5 * (nx * L[0] + ny * L[1] + nz * L[2]), dim = mix(1, 0.7, 1 - smoothstep(0, 0.42, Math.abs(facing)));
+    const wrap = 0.5 + 0.5 * (nx * L[0] + ny * L[1] + nz * L[2]), dim = lerp(1, 0.7, 1 - smoothstep(0, 0.42, Math.abs(facing)));
     I[i] = (0.6 + 0.46 * wrap) * dim;
     S[i] = Math.pow(Math.max(0, nx * H[0] + ny * H[1] + nz * H[2]), 48) * 0.16 * dim;
   }
@@ -68,7 +66,7 @@ export function thumbOf(shape, size, inks, over = 3) {
       const p = pts[j], q = pts[(j + 1) % m];
       const steps = Math.max(1, Math.ceil((s * Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])) / Math.max(1, R * 0.7)));
       for (let t = 0; t <= steps; t++) {
-        const f = t / steps, wx = mix(p[0], q[0], f), wy = mix(p[1], q[1], f), wz = mix(p[2], q[2], f);
+        const f = t / steps, wx = lerp(p[0], q[0], f), wy = lerp(p[1], q[1], f), wz = lerp(p[2], q[2], f);
         const cx = half + s * (r[0] * wx + r[1] * wy + r[2] * wz), cy = half - s * (up[0] * wx + up[1] * wy + up[2] * wz), cz = e[0] * wx + e[1] * wy + e[2] * wz + rad;
         for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(W - 1, Math.ceil(cy + R)); y++) for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(W - 1, Math.ceil(cx + R)); x++) {
           const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d2 = dx * dx + dy * dy;

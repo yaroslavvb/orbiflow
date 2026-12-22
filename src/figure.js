@@ -9,7 +9,7 @@
 import { HOME_EYE, layRound } from './round-plate.js';
 import { MOUTH_AT, MOUTH_HALF, HORN_SLOPE, arcSides, hornsOf, openLayout, plateSheet, roundAbout } from './open-end.js';
 import { BAND_TOOTH, skirtOf, tubeTips } from './rim.js';
-import { add3, clamp, cross3, dot3, len3, norm3, scale3, smooth, sub3 } from './gl-math.js';
+import { add3, clamp, cross3, dot3, len3, lerp, norm3, scale3, smooth, sub3 } from './gl-math.js';
 
 export const Q2 = 0.5, GAP = 0.17;
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
@@ -21,7 +21,6 @@ const PAD = 5 * DEG, CAP_IN = 3 * DEG, CAP_OUT = 5 * DEG;
 const ALPHA_MAX = 86 * DEG;
 
 export { MOUTH_HALF, HORN_LEN, HORN_HAIR, HORN_STEPS, hornsOf } from './open-end.js';
-const lerp = (a, b, t) => a + (b - a) * t;
 const wrapPi = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const keyOf = (e) => {
   if (e.f !== undefined) return 'f' + e.f;

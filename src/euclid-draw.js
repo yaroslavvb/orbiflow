@@ -13,7 +13,7 @@ import {
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
-import { apply3, clamp01, mix3 } from './gl-math.js';
+import { apply3, clamp01, mix3, mod } from './gl-math.js';
 import { calmMotion } from './browser.js';
 import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
@@ -124,11 +124,10 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
   }
   if (!runs.length) return false;
 
-  const normAng = (a) => ((a % TAU) + TAU) % TAU;
   const events = [];
   for (let r = 0; r < runs.length; r++) {
-    events.push({ kind: 'en', runIdx: r, ang: normAng(runs[r].enAng) });
-    events.push({ kind: 'ex', runIdx: r, ang: normAng(runs[r].exAng) });
+    events.push({ kind: 'en', runIdx: r, ang: mod(runs[r].enAng, TAU) });
+    events.push({ kind: 'ex', runIdx: r, ang: mod(runs[r].exAng, TAU) });
   }
   events.sort((a, b) => (a.ang !== b.ang ? a.ang - b.ang : a.kind === b.kind ? a.runIdx - b.runIdx : a.kind === 'ex' ? -1 : 1));
 

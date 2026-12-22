@@ -7,10 +7,9 @@ import { meshOf } from './surface-mesh.js';
 import { axesOf, fromAxes, qconj, qmul, qpow } from './turn.js';
 import { flatFit } from './euclidean.js';
 import { REP_TIMING, ease as slide } from './vendor/folding/replicate.js';
-import { smooth } from './gl-math.js';
+import { lerp, smooth } from './gl-math.js';
 
 const TAU = Math.PI * 2;
-const mix = (x, y, a) => x + (y - x) * a;
 
 // The sides of this particular tile are two pairs of translations. Follow
 // The Folding's first two side pairings, then its breadth-first waves. Once
@@ -106,8 +105,8 @@ export function rollFrame({ t, tile, cell, zoom, cellScale }, cam, width, height
   return {
     axes: [...r, ...u, ...e],
     bend, curl: 1-flat,
-    major: mix(unit*TORUS_R, rise*world/TAU, flat),
-    minor: mix(unit*TORUS_r, length*world/TAU, flat),
+    major: lerp(unit*TORUS_R, rise*world/TAU, flat),
+    minor: lerp(unit*TORUS_r, length*world/TAU, flat),
     shear: shear*world*flat,
     tileAxes: [2*px*ax/width, -2*px*ay/height, 2*px*bx/width, -2*px*by/height],
     across: copies(Math.abs(a)*(width + extraX) + Math.abs(c)*height),

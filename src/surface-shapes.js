@@ -30,10 +30,9 @@
 //             round z from the side of -y towards +x. The stage's eye has its own home, so the mesh is turned to
 //             show this side to it (surface-mesh.js): Reset view comes back to it, and an address's eye means the same.
 
-import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
+import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm, mod } from './gl-math.js';
 
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
-const wrap = (x, n) => ((x % n) + n) % n;
 /** 0 to 1 with no speed and no turn at either end (a strip's half twist begins and ends flat). */
 const smoother = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * x * (x * (6 * x - 15) + 10); };
 const NO_SEAMS = () => [];
@@ -122,7 +121,7 @@ const KLEIN = [
 ];
 const KLEIN_SCALE = 0.86, KLEIN_SHIFT = [-0.3, 0, -1.08];
 function kleinChart() {
-  const n = KLEIN.length, st = (k) => KLEIN[wrap(k, n)];
+  const n = KLEIN.length, st = (k) => KLEIN[mod(k, n)];
   // the direction each circle faces, as an angle in the picture plane: along the centre line, except on the lip,
   // where the centre only dips and comes back while the circle keeps facing down and grows
   const dir = [];
@@ -132,7 +131,7 @@ function kleinChart() {
     if (k > 0) while (a - dir[k - 1] < -Math.PI) a += TAU;
     dir.push(a);
   }
-  const ang = (k) => dir[wrap(k, n)] - Math.PI * Math.floor(k / n);        // half a turn less per lap
+  const ang = (k) => dir[mod(k, n)] - Math.PI * Math.floor(k / n);        // half a turn less per lap
   const spline = (p0, p1, p2, p3, u) => 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
   const f = (t, v) => {
     const k = Math.floor(t), u = t - k, at = (c) => spline(st(k - 1)[c], st(k)[c], st(k + 1)[c], st(k + 2)[c], u);
@@ -161,7 +160,7 @@ function punched() {
   ];
   const outerAt = [0, 90 * DEG - OVAL_BETA, 90 * DEG + OVAL_BETA, Math.PI, 270 * DEG - OVAL_BETA, 270 * DEG + OVAL_BETA, TAU];
   const oval = (b, t) => {
-    const bb = wrap(b, 6), k = Math.min(5, Math.floor(bb)), u = bb - k, th = outerAt[k] + (outerAt[k + 1] - outerAt[k]) * u;
+    const bb = mod(b, 6), k = Math.min(5, Math.floor(bb)), u = bb - k, th = outerAt[k] + (outerAt[k + 1] - outerAt[k]) * u;
     return mix(inner[k](u), [OVAL[0] * Math.cos(th), OVAL[1] * Math.sin(th), 0], t);
   };
   const strip = (w, s) => {
@@ -197,7 +196,7 @@ function strange() {
     return [(u) => mix(A, B, u), outside ? (u) => hole(at + 60 * DEG, -tau + 2 * tau * u) : (u) => hole(at + 60 * DEG, TAU - tau - (TAU - 2 * tau) * u)];
   });
   const rimOut = pieces(H.outer, true), rimIn = pieces(H.inner, false);
-  const piece = (rim, b) => { const bb = wrap(b, 6), k = Math.min(5, Math.floor(bb)); return rim[k](bb - k); };
+  const piece = (rim, b) => { const bb = mod(b, 6), k = Math.min(5, Math.floor(bb)); return rim[k](bb - k); };
   const outside = (b, t) => { const p = piece(rimOut, b), a = Math.atan2(p[1], p[0]); return mix(p, [Math.cos(a), Math.sin(a), 0], t); };
   const middle = (b, t) => { const p = piece(rimIn, b); return [p[0] * t, p[1] * t, 0]; };
   const strip = (at) => (s, w) => {
@@ -278,7 +277,7 @@ function polyhedronCharts(faces, steps = 4) {
     const k = pts.length;
     const c = pts.reduce((a, b) => [a[0] + b[0] / k, a[1] + b[1] / k, a[2] + b[2] / k], [0, 0, 0]);
     const f = (u, v) => {
-      const uu = wrap(u, k), i = Math.min(k - 1, Math.floor(uu)), t = uu - i;
+      const uu = mod(u, k), i = Math.min(k - 1, Math.floor(uu)), t = uu - i;
       return mix(c, mix(pts[i], pts[(i + 1) % k], t), v);
     };
     return { name: 'face-' + fi, f, u: [0, k], v: [0, 1], n: [k * steps, 2], wrapU: true, pole0: true };
@@ -402,7 +401,7 @@ function graphCharts(verts, edges, { rTube = 0.2, Lhub = 0.36, hHub = 0.3, M = 8
     for (const sgn of [1, -1]) {
       const pole = add(vi.p, mul(vi.nV, sgn * hHub));
       const f = (u, s) => {
-        const uu = wrap(u, d), k = Math.min(d - 1, Math.floor(uu)), loc = uu - k;
+        const uu = mod(u, d), k = Math.min(d - 1, Math.floor(uu)), loc = uu - k;
         let Q, T1;
         if (loc <= 0.5) {
           const t = loc * 2, pk = P[k], ang = Math.PI * (1 - t);
@@ -499,7 +498,7 @@ function octa7() {
 // Cusped minimal & hyperbolic surfaces (open ends as boundary rims).
 
 function sqEdge(u, rx = 0.25, ry = 0.25) {
-  const k = wrap(u, 4);
+  const k = mod(u, 4);
   if (k < 1) return [rx, -ry + 2 * ry * k];
   if (k < 2) return [rx - 2 * rx * (k - 1), ry];
   if (k < 3) return [-rx, ry - 2 * ry * (k - 2)];
@@ -551,7 +550,7 @@ function torusHorn(u01, v01, holes) {
   const u = u01 * TAU, v = v01 * TAU, R = 0.85, r = 0.38;
   let lift = 0, pinch = 0;
   for (const [hu, hv, rH] of holes) {
-    const du = wrap(u01 - hu + 0.5, 1) - 0.5, dv = wrap(v01 - hv + 0.5, 1) - 0.5;
+    const du = mod(u01 - hu + 0.5, 1) - 0.5, dv = mod(v01 - hv + 0.5, 1) - 0.5;
     const t = Math.max(0, 1 - (Math.hypot(du, dv) - rH) / 0.18), s = t * t * (3 - 2 * t);
     lift += 0.65 * s * s; pinch += 0.14 * s;
   }
@@ -604,7 +603,7 @@ function trinoid() {
     return {
       name: 'wing-' + k,
       f: (u, s) => {
-        const uu = wrap(u, 4), seg = Math.min(3, Math.floor(uu)), rim3 = mix(pairs[seg][0], pairs[seg][1], uu - seg);
+        const uu = mod(u, 4), seg = Math.min(3, Math.floor(uu)), rim3 = mix(pairs[seg][0], pairs[seg][1], uu - seg);
         const th = -Math.PI / 2 + (Math.PI / 2) * u, in3 = [C[0] + r0 * Math.cos(th) * rt[0], C[1] + r0 * Math.cos(th) * rt[1], r0 * Math.sin(th)];
         const p3 = norm(mix(in3, rim3, s)), den = 1 - p3[2];
         return den < 1e-12 ? [0, 0, 0] : jm3(p3[0] / den, p3[1] / den);
