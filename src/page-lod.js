@@ -47,18 +47,21 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     timer: 0,
   };
 
+  function drawAgain(overlay) {
+    page.pane.dirty2 = true;
+    if (overlay) fluid.setOverlayDirty(true);
+    request();
+  }
   function scheduleRestRedraw(delayMs, overlay = false) {
     clearTimeout(restTimer);
     restTimer = setTimeout(() => {
       restTimer = 0;
-      page.pane.dirty2 = true;
-      if (overlay) fluid.setOverlayDirty(true);
-      request();
+      drawAgain(overlay);
     }, delayMs);
   }
   function finishRestTimer(restNow, tNow, fluidOn) {
     clearTimeout(restTimer); restTimer = 0;
-    if (disc.fading()) { page.pane.dirty2 = true; if (fluidOn) fluid.setOverlayDirty(true); request(); }
+    if (disc.fading()) drawAgain(fluidOn);
     else if (!restNow) scheduleRestRedraw(untilRest(tNow, page.view.movedAt), fluidOn);
   }
 
@@ -80,44 +83,36 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
       lodGov.jsEma = 0;
       lodGov.lastTierChangeAt = performance.now();
       if (needRedraw) lodGov.justRestored = true;
-      if (needRedraw && redraw) {
-        page.pane.dirty2 = true;
-        request();
-      }
+      if (needRedraw && redraw) drawAgain(false);
     }
     clearTimeout(lodGov.timer);
     lodGov.timer = 0;
     return needRedraw;
   }
 
-  function stepLodDrsTier(t, lockDesktopDrs, holding, skipVelDrop = false) {
+  function setTier(tier, t) {
+    lodGov.drsTier = tier;
+    lodGov.lastTierChangeAt = t;
+  }
+
+  // The tier of the pane's resolution: up at once, and down after a dwell. byCost: by what a frame costs the script, however
+  // fast the picture goes.
+  function stepLodDrsTier(t, byCost, holding) {
     const cur = lodGov.drsTier;
     let want = 0;
-    if (lodGov.jsEma > 13.5 || (!lockDesktopDrs && !skipVelDrop && lodGov.velEma >= 0.65)) want = 2;
-    else if (lodGov.jsEma > 10.5 || (!lockDesktopDrs && !skipVelDrop && lodGov.velEma >= 0.25)) want = 1;
-    if (want === cur) return cur;
+    if (lodGov.jsEma > 13.5 || (!byCost && lodGov.velEma >= 0.65)) want = 2;
+    else if (lodGov.jsEma > 10.5 || (!byCost && lodGov.velEma >= 0.25)) want = 1;
+    if (want === cur) return;
+    const dwelt = t - lodGov.lastTierChangeAt >= DRS_DWELL_MS;
     if (want > cur) {
-      if (cur === 0 || t - lodGov.lastTierChangeAt >= DRS_DWELL_MS) {
-        lodGov.drsTier = want;
-        lodGov.lastTierChangeAt = t;
-      }
-      return lodGov.drsTier;
+      if (cur === 0 || dwelt) setTier(want, t);
+      return;
     }
     // Keep tier held while pointer is down so touch-drag beat aliasing never thrashes down/up mid-drag.
-    if (holding) return cur;
-    if (t - lodGov.lastTierChangeAt < DRS_DWELL_MS) return cur;
-    if (cur === 2) {
-      const dropFrom2 = lodGov.jsEma < 11.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.42);
-      if (!dropFrom2) return cur;
-      lodGov.drsTier = want === 0 && lodGov.jsEma < 8.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.14) ? 0 : 1;
-      lodGov.lastTierChangeAt = t;
-      return lodGov.drsTier;
-    }
-    if (lodGov.jsEma < 8.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.14)) {
-      lodGov.drsTier = 0;
-      lodGov.lastTierChangeAt = t;
-    }
-    return lodGov.drsTier;
+    if (holding || !dwelt) return;
+    const calm = lodGov.jsEma < 8.5 && (byCost || lodGov.velEma < 0.14);
+    if (calm) setTier(0, t);
+    else if (cur === 2 && lodGov.jsEma < 11.5 && (byCost || lodGov.velEma < 0.42)) setTier(1, t);
   }
 
   function scheduleDrsSnap() {
@@ -140,7 +135,8 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     }
   }
 
-  // How fast the picture goes in the frame p, 1.5 at most: by the pane's pixels, and by the plane's own length.
+  // How fast the picture goes in the frame p, 1.5 at most: by the pane's pixels, and by the plane's own length. The heading of
+  // the hyperbolic plane is noted on the way.
   function speedOf(m, p, motion) {
     const fr = camAcc.frame;
     if (m.kind === 'S' && motion && motion.omega) {
@@ -172,7 +168,7 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     const lockDesktopDrs = !!(govSnap && govSnap.tier === 0 && (govSnap.gpuClass === 'desktop_high' || govSnap.mode === 'manual'));
     const lockDrs = lockDesktopDrs || !!(govSnap && govSnap.tier === 0 && govSnap.gpuClass === 'tablet_high');
     const skipVelDrop = !!(disc.renderPath && disc.renderPath() === 'domain-gl');
-    stepLodDrsTier(t, lockDrs, !!disc.holding(), skipVelDrop);
+    stepLodDrsTier(t, lockDrs || skipVelDrop, !!disc.holding());
     const jsLod = lodGov.jsEma > 10.5 ? Math.min(1, (lodGov.jsEma - 10.5) / 5.0) : 0;
     lodGov.lod = Math.max(0, Math.min(1, Math.max(lodGov.velEma, jsLod)));
     if (motion && lodGov.jsEma > (lockDrs ? 15.0 : 13.5)) {
