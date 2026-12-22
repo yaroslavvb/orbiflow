@@ -38,7 +38,7 @@ export function createPlayCarry({ deps, state, view }) {
   }
 
   /**
-   * A step S of the picture has been made (page.js, moveStep tells of every one). While a hand moves the picture
+   * A step S of the picture has been made (page-camera.js, moveStep tells of every one). While a hand moves the picture
    * under a slide that goes on, in the disc or in Klein's disc, the slide's line rides along with the picture, as
    * what Cut would do and the names in the picture do: the slide is then still on the same closed line of the
    * pattern when the hand lets go (play-keep.js; his note of Mon 7 Dec 2026, 19:46). Play's own steps carry nothing:

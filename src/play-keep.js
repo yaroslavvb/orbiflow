@@ -1,5 +1,11 @@
-// play-keep.js — Keeps a hyperbolic Play line anchored across hand pan/zoom in Disc/Klein until carried past KEEP.far.
-// A line frame F = [dir, normal, point] advances via F tx(ds) F^-1.
+// play-keep.js — the line that a hyperbolic slide goes along, as a frame on it: F = [heading, normal, point], Fi its inverse.
+// A step ds along the line is F tx(ds) F⁻¹.
+//
+//   lineAt, refoot                 where the middle of the picture stands by the line; the frame brought to the middle's foot on it
+//   flowAt, headingAt, cosApart    which way the slide sends the middle of the picture, and how fast
+//   reversed, inSenseOf            the same line gone along the other way; the way the picture was going
+//   snapTo                         the line of the pattern that a frame lies along
+//   KEEP, tooFar                   how far a hand's pan or zoom may carry the line until the slide leaves it (play-carry.js)
 
 import { ORIGIN, inv, mul, tx, tidy, footOn, mcross, frameAt } from './hyp.js';
 
@@ -60,7 +66,7 @@ export function cosApart(a, b) {
   return (f0[0] * f1[0] + f0[1] * f1[1]) / (sp0 * sp1);
 }
 
-/** The other way along the same line: the frame turned by a half turn about its own point (as play-path.js). */
+/** The other way along the same line: the frame turned by a half turn about its own point. */
 export function reversed(F, Fi = inv(F)) {
   const G = F.slice(), Gi = Fi.slice();
   for (let i = 0; i < 3; i++) { G[i * 3] = -G[i * 3] + 0; G[i * 3 + 1] = -G[i * 3 + 1] + 0; }

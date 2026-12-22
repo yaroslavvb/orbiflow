@@ -1,4 +1,9 @@
-// play-path.js — Configurable Play trajectory { rate, dir } with URL encoding, rate slider mapping, and path application.
+// play-path.js — Play's path, { rate, dir }: how fast it goes, and along what.
+//
+//   normPath, parseWayDir, pathOf, pathTokens    a path as an address or a control has it, and as it is written there
+//   RATE_SLIDER, RATE_DETENTS, sliderOfRate, rateOfSlider, exactRate    the pace, and the slider that sets it
+//   angOf, pickDir, dirTicks                     closed lines by the angle they run at
+//   pathCan, applyPath                           what a surface lets a path do, and the line Play then takes
 import { reversed } from './play-keep.js';
 
 export const PATH = { min: 0.25, max: 16, detent: 0.07, hold: 500 };

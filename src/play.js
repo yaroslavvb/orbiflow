@@ -1,4 +1,6 @@
-// play.js — Pure hyperbolic Play helpers: leadUpright (pan/zoom + minimal turn onto UHP upright axis) and lapOf.
+// play.js — Play's arithmetic, with no page in it: how a slide gathers its pace (slideTime), how the half-plane's line is
+// brought upright by a pan, a zoom and the least turn (leadUpright, approachTime, approachFraction), and how many whole
+// lengths of its line a slide has behind it (lapOf).
 
 import { ORIGIN, apply, mul, inv, tx, ty, rot, mdot, tangentToward, frameAt } from './hyp.js';
 

@@ -257,7 +257,7 @@ export function candidates(model, W, tiles, R, deep = UPRIGHT.DEEP, lenMax = UPR
 
 /**
  * The closed line the half-plane's Play takes: the one that needs the least to come upright through the middle.
- * W: the weave the page shows, or the looser one where the surface has no simple closed line (page.js, goLine).
+ * W: the weave the page shows, or the looser one where the surface has no simple closed line (play-weave.js, weaveNow).
  * tiles: the tiles of the picture (pattern.js, scene). up: the chart's up at the middle.
  * wider(cut, kept): a weave of every class, simple or not, up to `cut` times the shortest. It is asked to make one
  * only where the lines so far need much. Where they do not it is asked with `kept` for one it has made before for

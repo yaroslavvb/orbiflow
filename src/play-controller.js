@@ -118,7 +118,7 @@ export function createPlayController(deps) {
     state.play = null;
   }
 
-  /** What is in sight may have changed (page.js: the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
+  /** What is in sight may have changed (the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
   function sightChanged() {
     if (!seen()) { if (goingSlide(state) && !deps.page.layout.decomposing) waitNow(); return; }
     if (!state.held) return;
