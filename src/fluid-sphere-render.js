@@ -8,7 +8,7 @@ import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 
-export function expSO3(ux, uy, uz, ang) {
+function expSO3(ux, uy, uz, ang) {
   const c = Math.cos(ang);
   const s = Math.sin(ang);
   const t = 1 - c;

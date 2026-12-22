@@ -18,7 +18,8 @@ export const CORE_S_MAX = 1.25;
  * The same with funnels: how far out the grid may go there, and how far beyond the cuffs the ink must at least be seen
  * and can at most (the surface's own piece shows it up to about 3 beyond the cuff, where that is nearest to its middle).
  */
-export const KERNEL_FLARE_RMAX = 0.957, FLARE_MIN = 1, FLARE_MAX = 3;
+const KERNEL_FLARE_RMAX = 0.957;
+export const FLARE_MIN = 1, FLARE_MAX = 3;
 
 /**
  * The sides of a piece, each by its length from the wall's foot (the point of the wall nearest to the piece's own):
