@@ -1,5 +1,6 @@
 // What the meters' answers come to over one report (`flush`, skip-log.js), and its GPU measurements. This module never
 // reads the page or the clock.
+import { medianSorted, percentileSorted } from './latency.js';
 import { PRIMARY_CAUSES } from './meter-words.js';
 import { gpuTimerMs, round2, round2OrNull, positiveOr0, wholeCount, wholeOr, handoverOf, relMsFromEventTime } from './skip-log-format.js';
 
@@ -387,16 +388,13 @@ export function createGpuEpisode() {
 
   function summary({ zeroFrames = false } = {}) {
     if (!hasGpuSample) return null;
-    let p50 = null, p95 = null;
+    let p50 = null, p95 = gpuP95Hint;
     if (gpuCount > 0) {
       for (let i = 0; i < gpuCount; i++) gpuScratch[i] = gpuSamples[i];
       const sub = gpuScratch.subarray(0, gpuCount);
       sub.sort();
-      p50 = (gpuCount & 1) ? sub[(gpuCount - 1) >> 1] : 0.5 * (sub[(gpuCount >> 1) - 1] + sub[gpuCount >> 1]);
-      const sampledP95 = sub[Math.max(0, Math.min(gpuCount - 1, Math.ceil(gpuCount * 0.95) - 1))];
-      p95 = gpuCount >= 4 ? sampledP95 : (gpuP95Hint !== null ? gpuP95Hint : sampledP95);
-    } else if (gpuP95Hint !== null) {
-      p95 = gpuP95Hint;
+      p50 = medianSorted(sub, gpuCount);
+      if (gpuCount >= 4 || p95 === null) p95 = percentileSorted(sub, gpuCount, 0.95);
     }
     const fboPasses = Math.round(card.fboPasses);
     const drawCalls = Math.round(card.drawCalls);

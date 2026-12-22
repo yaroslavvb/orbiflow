@@ -7,6 +7,14 @@ export function currentLocKey() {
   return String(location.search || '') + '\0' + String(location.hash || '');
 }
 
+/** What a switch in the address says: true, false, or null where it says neither. */
+export function yesOrNo(word) {
+  const w = String(word).trim().toLowerCase();
+  if (w === '1' || w === 'true' || w === 'on' || w === 'yes') return true;
+  if (w === '0' || w === 'false' || w === 'off' || w === 'no') return false;
+  return null;
+}
+
 function parsePairsInto(str, out, allowBare) {
   if (!str) return;
   for (const part of String(str).split(',')) {

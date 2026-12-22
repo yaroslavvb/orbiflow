@@ -1,6 +1,9 @@
 // perf.js — per-frame performance ruler, GPU sync hooks, and frame-indexed trace player.
 // Zero per-frame allocations after stage/counter registration via preallocated Float64Array rings.
 
+import { medianSorted, percentileSorted } from './latency.js';
+import { yesOrNo } from './url-param-store.js';
+
 export const DEFAULT_RING = 600;
 
 /** The real clock: the stepped tools' __perfRealNow when it is set, else performance.now(), else Date.now(). */
@@ -18,23 +21,13 @@ export function readLocationPart(part) {
   return '';
 }
 
-const parseBoolParam = (raw) => raw != null && /^(1|true|yes|on)$/i.test(String(raw).trim());
-
 /** Parse `?gpuStage=1`, `?gpuFrame=1`, `?trace=<id>`, `?perf=1` from search/hash. */
 export function parsePerfConfig(search = readLocationPart('search'), hash = readLocationPart('hash')) {
   const combined = [String(search || '').replace(/^\?/, ''), String(hash || '').replace(/^#/, '')].filter(Boolean).join('&');
   const params = new URLSearchParams(combined);
-  const pick = (k) => (params.has(k) ? params.get(k) : null);
-  return {
-    gpuStage: parseBoolParam(pick('gpuStage')),
-    gpuFrame: parseBoolParam(pick('gpuFrame')),
-    trace: pick('trace') || null,
-    perf: parseBoolParam(pick('perf')),
-  };
+  const isOn = (name) => yesOrNo(params.get(name)) === true;
+  return { gpuStage: isOn('gpuStage'), gpuFrame: isOn('gpuFrame'), trace: params.get('trace') || null, perf: isOn('perf') };
 }
-
-const medianSorted = (arr, len) => (len <= 0 ? 0 : (len & 1) ? arr[(len - 1) >> 1] : 0.5 * (arr[(len >> 1) - 1] + arr[len >> 1]));
-const percentileSorted = (arr, len, p) => (len <= 0 ? 0 : p <= 0 ? arr[0] : p >= 1 ? arr[len - 1] : arr[Math.max(0, Math.min(len - 1, Math.ceil(len * p) - 1))]);
 
 function summarizeInto(scratch, len, sum) {
   if (len <= 0) return { n: 0, mean: 0, p50: 0, p95: 0, p99: 0, max: 0 };

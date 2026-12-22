@@ -16,6 +16,17 @@ export function fmtMs(ms) {
   return ms.toFixed(1) + ' ms';
 }
 
+/** The middle one of the first `len` numbers of `arr`, which stand in order, and the one that a share `p` of them do not pass. */
+export const medianSorted = (arr, len) => (len <= 0 ? 0 : (len & 1) ? arr[(len - 1) >> 1] : 0.5 * (arr[(len >> 1) - 1] + arr[len >> 1]));
+export const percentileSorted = (arr, len, p) => (len <= 0 ? 0 : p <= 0 ? arr[0] : p >= 1 ? arr[len - 1] : arr[Math.max(0, Math.min(len - 1, Math.ceil(len * p) - 1))]);
+
+/** The first `n` numbers of `buf` in order, written over `scratch`. */
+function sortedInto(scratch, buf, n) {
+  const s = scratch.subarray(0, n);
+  s.set(buf.subarray(0, n));
+  return s.sort();
+}
+
 /**
  * Create a rolling frame-interval meter with fixed pre-allocated buffers (zero heap allocations
  * on hot animation frames).
@@ -78,6 +89,12 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     for (const k of Object.keys(streamWins)) resetWin(streamWins[k]);
   }
 
+  function dropOldest(w) {
+    w.sum -= w.dt[w.head];
+    w.head = (w.head + 1) % WIN_CAP;
+    w.count -= 1;
+  }
+
   function pushEpInterval(stream, t, dt, targetBeatMs) {
     epCount += 1;
     epTotalDtMs += dt;
@@ -103,19 +120,11 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     }
     let w = streamWins[stream];
     if (!w) { w = makeWin(); streamWins[stream] = w; }
-    if (w.count === WIN_CAP) {
-      w.sum -= w.dt[w.head];
-      w.head = (w.head + 1) % WIN_CAP;
-      w.count -= 1;
-    }
+    if (w.count === WIN_CAP) dropOldest(w);
     w.dt[(w.head + w.count) % WIN_CAP] = dt;
     w.count += 1;
     w.sum += dt;
-    while (w.count > 1 && (w.sum - w.dt[w.head]) >= 1000) {
-      w.sum -= w.dt[w.head];
-      w.head = (w.head + 1) % WIN_CAP;
-      w.count -= 1;
-    }
+    while (w.count > 1 && (w.sum - w.dt[w.head]) >= 1000) dropOldest(w);
     if (w.sum >= 500) {
       const winFps = (1000 * w.count) / w.sum;
       if (epMin1sFps === null || winFps < epMin1sFps) epMin1sFps = winFps;
@@ -139,15 +148,13 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     streams[stream] = t;
     if (prev > 0) {
       const dt = t - prev;
-      const hzOpt = opts && Number.isFinite(opts.hz) && opts.hz > 0 ? opts.hz : 60;
-      const divOpt = opts && Number.isFinite(opts.div) ? Math.max(1, Math.round(opts.div || 1)) : 1;
-      const targetBeatMs = (1000 * divOpt) / hzOpt;
+      const paced = !!opts && Number.isFinite(opts.hz) && opts.hz > 0, hz = paced ? opts.hz : 60;
+      const div = opts && Number.isFinite(opts.div) ? Math.max(1, Math.round(opts.div || 1)) : 1;
+      const targetBeatMs = (1000 * div) / hz;
       if (dt > 0.5 && dt <= maxGapMs) {
         let effMs = dt;
         let skipSlots = 0;
-        if (opts && Number.isFinite(opts.hz) && opts.hz > 0) {
-          const hz = opts.hz;
-          const div = Math.max(1, Math.round(opts.div || 1));
+        if (paced) {
           // On 60 Hz streams (e.g. Android Chrome on a 120 Hz LTPO panel), single-vsync slips
           // land at odd multiples of 8.33 ms (24.9–25.0 ms = 40 fps, 41.6–41.7 ms = 24 fps).
           // Quantize on the 120 Hz half-frame grid so 24.9/25.0 ms doesn't cliff between 60 and 30 fps.
@@ -209,20 +216,13 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     let medianMs = null, p95Ms = null, p99Ms = null;
     const worstMs = epCount > 0 || epStallCount > 0 ? epWorstMs : null;
     if (epSampleCount > 0) {
-      const s = epScratch.subarray(0, epSampleCount);
-      s.set(epBuf.subarray(0, epSampleCount));
-      s.sort();
-      const p99Idx = Math.max(0, Math.min(epSampleCount - 1, Math.ceil(epSampleCount * 0.99) - 1));
-      const p95Idx = Math.max(0, Math.min(epSampleCount - 1, Math.ceil(epSampleCount * 0.95) - 1));
-      const mid = epSampleCount >> 1;
-      medianMs = (epSampleCount & 1) ? s[mid] : 0.5 * (s[mid - 1] + s[mid]);
-      p95Ms = s[p95Idx];
-      p99Ms = s[p99Idx];
+      const s = sortedInto(epScratch, epBuf, epSampleCount);
+      medianMs = medianSorted(s, epSampleCount);
+      p95Ms = percentileSorted(s, epSampleCount, 0.95);
+      p99Ms = percentileSorted(s, epSampleCount, 0.99);
     }
     const fps = epCount > 0 && epTotalDtMs > 0 ? (1000 * epCount) / epTotalDtMs : null;
-    const min1sFps = epMin1sFps !== null
-      ? epMin1sFps
-      : (epCount > 0 && epTotalDtMs >= 250 ? (1000 * epCount) / epTotalDtMs : null);
+    const min1sFps = epMin1sFps ?? (epTotalDtMs >= 250 ? fps : null);
     const out = {
       n: epCount,
       fps,
@@ -263,20 +263,9 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     let recentSum = 0;
     for (let i = 1; i <= recentN; i++) recentSum += buf[(head - i + capacity) % capacity];
     const recentFps = recentSum > 0 ? (1000 * recentN) / recentSum : 0;
-    const s = scratch.subarray(0, count);
-    s.set(buf.subarray(0, count));
-    s.sort();
-
-    const e = effScratch.subarray(0, count);
-    e.set(effBuf.subarray(0, count));
-    e.sort();
-
-    const p99Idx = Math.max(0, Math.min(count - 1, Math.ceil(count * 0.99) - 1));
-    const p95Idx = Math.max(0, Math.min(count - 1, Math.ceil(count * 0.95) - 1));
-    const mid = count >> 1;
-    const quantiles = (arr) => [arr[count - 1], arr[p99Idx], arr[p95Idx], (count & 1) ? arr[mid] : 0.5 * (arr[mid - 1] + arr[mid])];
-    const [worstMs, p99Ms, p95Ms, medianMs] = quantiles(s);
-    const [worstEffMs, p99EffMs, p95EffMs, medianEffMs] = quantiles(e);
+    const quantiles = (arr) => [arr[count - 1], percentileSorted(arr, count, 0.99), percentileSorted(arr, count, 0.95), medianSorted(arr, count)];
+    const [worstMs, p99Ms, p95Ms, medianMs] = quantiles(sortedInto(scratch, buf, count));
+    const [worstEffMs, p99EffMs, p95EffMs, medianEffMs] = quantiles(sortedInto(effScratch, effBuf, count));
 
     peakMs = worstMs;
     peakEffMs = worstEffMs;

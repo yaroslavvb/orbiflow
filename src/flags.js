@@ -1,7 +1,7 @@
 // flags.js — flat, zero-dep runtime feature/experiment flags for live A/B toggling (`?opt=a:1,b:foo` or hash `opt=...`).
 // Hot-path `flag(name)` is a single null-prototype lookup with zero allocations and is safe in plain Node.
 
-import { createUrlParamStore } from './url-param-store.js';
+import { createUrlParamStore, yesOrNo } from './url-param-store.js';
 
 const defs = new Map();                  // name -> { name, def, type, opts }
 const values = Object.create(null);      // fast direct lookup cache: name -> current value
@@ -24,12 +24,7 @@ function coerce(raw, def, type, opts) {
   if (type === 'boolean') {
     if (typeof raw === 'boolean') return raw;
     if (typeof raw === 'number') return raw !== 0 && !Number.isNaN(raw);
-    if (typeof raw === 'string') {
-      const s = raw.trim().toLowerCase();
-      if (s === '1' || s === 'true' || s === 'on' || s === 'yes' || s === '') return true;
-      if (s === '0' || s === 'false' || s === 'off' || s === 'no') return false;
-      return def;
-    }
+    if (typeof raw === 'string') return raw.trim() === '' ? true : yesOrNo(raw) ?? def;
     return Boolean(raw);
   }
   if (type === 'number') {

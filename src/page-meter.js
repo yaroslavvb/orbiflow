@@ -12,6 +12,7 @@ import { createScreenLink } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
+import { yesOrNo } from './url-param-store.js';
 
 export { OWNER_DEVICE_IDS };
 export const TOPLINE_KEY = 'orbiflow-topline';
@@ -19,16 +20,9 @@ const OWNER_DEVICE_ID_SET = new Set(OWNER_DEVICE_IDS);
 const TOPLINE_PARAMS = ['debug', 'topline', 'meter'];
 
 export function parseToplineParam(search = '', hash = '') {
-  const parseVal = (raw) => {
-    if (raw === null || raw === undefined) return null;
-    const v = String(raw).trim().toLowerCase();
-    if (v === '1' || v === 'true' || v === 'on' || v === 'yes') return true;
-    if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
-    return null;
-  };
   for (const [query, fragment] of [[search, ''], ['', hash]]) {
     for (const name of TOPLINE_PARAMS) {
-      const v = parseVal(readParam(name, query, fragment));
+      const v = yesOrNo(readParam(name, query, fragment));
       if (v !== null) return v;
     }
   }

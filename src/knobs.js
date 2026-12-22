@@ -2,7 +2,7 @@
 // Holds ordered quality levels per knob, dynamic active values (`setKnob`), and forced overrides (`forceKnobs` / `?q=`).
 // Contains NO adaptive policy or governor logic; hot-path `knob(name)` is a single null-prototype lookup.
 
-import { createUrlParamStore } from './url-param-store.js';
+import { createUrlParamStore, yesOrNo } from './url-param-store.js';
 
 const defs = new Map();                  // name -> { name, levels, def }
 const active = Object.create(null);      // dynamic values set by setKnob / setKnobs
@@ -41,12 +41,8 @@ function coerceLevel(levels, raw) {
       return { ok: true, value: levels[idx] };
     }
     if (levels.includes(s)) return { ok: true, value: s };
-    const low = s.toLowerCase();
-    if (low === 'true' || low === '1' || low === 'on' || low === 'yes') {
-      if (levels.includes(true)) return { ok: true, value: true };
-    } else if (low === 'false' || low === '0' || low === 'off' || low === 'no') {
-      if (levels.includes(false)) return { ok: true, value: false };
-    }
+    const said = yesOrNo(s);
+    if (said !== null && levels.includes(said)) return { ok: true, value: said };
     const n = Number(s);
     if (Number.isFinite(n)) {
       if (levels.includes(n)) return { ok: true, value: n };
@@ -58,15 +54,11 @@ function coerceLevel(levels, raw) {
 
 function recompute(name) {
   const entry = defs.get(name);
-  if (!entry) {
-    if (name in forced) effective[name] = forced[name];
-    else if (name in active) effective[name] = active[name];
-    else delete effective[name];
-    return effective[name];
-  }
-  const next = (name in forced) ? forced[name] : (name in active) ? active[name] : entry.def;
-  effective[name] = next;
-  return next;
+  if (name in forced) effective[name] = forced[name];
+  else if (name in active) effective[name] = active[name];
+  else if (entry) effective[name] = entry.def;
+  else delete effective[name];
+  return effective[name];
 }
 
 function syncUrl(force = false) {
