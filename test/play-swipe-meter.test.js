@@ -5,7 +5,8 @@ import { playState } from './support/play-state.js';
 import { attachPatternGestures } from '../src/pattern-gestures.js';
 import { createPlayController, computePlayDirDeg } from '../src/play-controller.js';
 import { makeModel, parseSignature, applyView, pan, shift, settle, placed, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
-import { WEAVE, looseWeave } from '../src/page-scene.js';
+import { WEAVE } from '../src/page-scene.js';
+import { looseWeave } from '../src/page-weave.js';
 import { ORIGIN, apply, mul, tidy, fromDisc, straightStep, turnAbout } from '../src/hyp.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 

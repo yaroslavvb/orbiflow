@@ -7,7 +7,7 @@ import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
 import { ORIGIN, I3, apply, dist, fromDisc, mul, straightStep } from '../src/hyp.js';
 import { createPlayController } from '../src/play-controller.js';
 import { makeModel, pan, parseSignature, settle } from '../src/model.js';
-import { looseWeave } from '../src/page-scene.js';
+import { looseWeave } from '../src/page-weave.js';
 import { playState } from './support/play-state.js';
 
 function makeMockCanvas() {

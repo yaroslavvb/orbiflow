@@ -7,7 +7,8 @@ import { playState } from './support/play-state.js';
 import { ORIGIN, mul, inv, tx, rot, tidy, dist, apply } from '../src/hyp.js';
 import { KEEP, tooFar, lineAt, refoot, flowAt, reversed, snapTo, inSenseOf } from '../src/play-keep.js';
 import { makeModel, parseSignature, shift, setLen, settle, encode } from '../src/model.js';
-import { WEAVE, looseWeave } from '../src/page-scene.js';
+import { WEAVE } from '../src/page-scene.js';
+import { looseWeave } from '../src/page-weave.js';
 import { createPlayController } from '../src/play-controller.js';
 
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;

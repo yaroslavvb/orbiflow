@@ -22,7 +22,8 @@ import { I3, ORIGIN, apply, mul, inv, tx, side, dist, tidy, frameAt } from '../s
 import { createPlayController } from '../src/play-controller.js';
 import { findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from '../src/play-line.js';
 import { scene } from '../src/pattern.js';
-import { WEAVE, looseWeave } from '../src/page-scene.js';
+import { WEAVE } from '../src/page-scene.js';
+import { looseWeave } from '../src/page-weave.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcGroup } from '../src/tc-kernel.js';

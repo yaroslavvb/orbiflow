@@ -11,7 +11,7 @@ import { voronoiOutlineOf, isOutlineOnlyCollar, printOf } from '../src/prints.js
 import { weave, bandOf, linesOf } from '../src/weave.js';
 import { scene } from '../src/pattern.js';
 import { groupsOf } from '../src/weaving.js';
-import { looseWeave, throughOf } from '../src/page-scene.js';
+import { looseWeave, throughOf } from '../src/page-weave.js';
 import { pageSrc } from './support/page-src.js';
 
 test('S11: signature constants preserve valid bounds while enforcing total corner and input length limits', () => {

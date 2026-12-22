@@ -206,6 +206,7 @@
     "src/page-shot.js": "ui",
     "src/page-sig-field.js": "ui",
     "src/page-tiler.js": "motion",
+    "src/page-weave.js": "pane",
     "src/pants-cuts.js": "pane",
     "src/pants-flat.js": "pane",
     "src/pants-look.js": "pane",
