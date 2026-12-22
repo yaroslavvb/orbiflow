@@ -131,6 +131,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | For a change of | Run |
 |---|---|
 | anything | the unit files that reach it, `node tools/test-for.mjs --units`; with the browser's sections, `npm run t` |
+| the page as a whole: its parts, panes, menus and cards, its address, what it keeps and sends | `node tools/page-twin.mjs --against <commit>`: both builds run whole in Node, line for line (`--full`: every walk) |
 | `page-loop.js`, `page-scene.js`, what they are handed | `node tools/page-tape.mjs --against <commit>` |
 | `disc.js` and the painters | `node tools/pane-tape.mjs --base <commit>` |
 | the fluid, the Clocks | `node tools/plan-tape.mjs --base <commit>` |

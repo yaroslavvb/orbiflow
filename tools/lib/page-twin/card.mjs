@@ -1,0 +1,161 @@
+// card.mjs — a graphics card that draws nothing: a WebGL2 context with every method and every constant of the real one, a
+// tally of what it is told (tally.mjs), and the answers of a card of his device's kind. No shader is compiled: what a
+// shader declares is read from its text, and every program links. A context is never lost.
+import { world } from './world.mjs';
+import { SEED, hashNumber, hashText, looked, say } from './log.mjs';
+import { Tally } from './tally.mjs';
+import { fillPixels } from './canvas2d.mjs';
+import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
+import { WEBGL2_METHODS, readShaderInterface } from '../gl-tape.mjs';
+
+const COMPILE_MS = 30, TIMED_MS = 34, FRAME_NS = 2e6;       // a program is ready, and a timer's answer there, so long after; a frame costs 2 ms
+
+/** A thing the card made: its kind and its number, counted for each kind. */
+class Thing {
+  constructor(kind, number, more) { this.kind_ = kind; this.number_ = number; this.name_ = hashNumber(hashText(SEED, kind), number); Object.assign(this, more); }
+  hash_() { return this.name_; }
+  word_() { return `${this.kind_}${this.number_}`; }
+}
+class UniformLocation {
+  constructor(program, name) { this.program_ = program; this.uniform_ = name; }
+  hash_() { return (this.name_ ||= hashText(this.program_.hash_(), this.uniform_)); }
+  word_() { return `${this.uniform_}@${this.program_.word_()}`; }
+}
+
+const TYPES = {
+  float: 'FLOAT', vec2: 'FLOAT_VEC2', vec3: 'FLOAT_VEC3', vec4: 'FLOAT_VEC4', int: 'INT', ivec2: 'INT_VEC2', ivec3: 'INT_VEC3', ivec4: 'INT_VEC4',
+  uint: 'UNSIGNED_INT', bool: 'BOOL', mat2: 'FLOAT_MAT2', mat3: 'FLOAT_MAT3', mat4: 'FLOAT_MAT4', sampler2D: 'SAMPLER_2D',
+  samplerCube: 'SAMPLER_CUBE', sampler2DArray: 'SAMPLER_2D_ARRAY', sampler3D: 'SAMPLER_3D',
+};
+/** What a program's two shaders declare: its uniforms (each once), its blocks, its vertex shader's inputs. */
+function declaredBy(program) {
+  if (program.declared_) return program.declared_;
+  const uniforms = new Map(), blocks = new Set();
+  let inputs = [];
+  for (const shader of program.shaders_) {
+    const read = readShaderInterface(shader.source_);
+    for (const u of read.uniforms) if (!uniforms.has(u.name)) uniforms.set(u.name, { name: u.isArray ? `${u.name}[0]` : u.name, size: u.size, type: GL[TYPES[u.type]] ?? GL.FLOAT });
+    for (const b of read.blocks) blocks.add(b);
+    if (shader.type_ === GL.VERTEX_SHADER) ({ inputs } = read);
+  }
+  return (program.declared_ = { uniforms, blocks: [...blocks], inputs });
+}
+
+/** The limits of the card, by the constant that asks for them. An Apple chip's; the phones' are as large where the page looks. */
+const LIMITS = {
+  MAX_TEXTURE_SIZE: 8192, MAX_CUBE_MAP_TEXTURE_SIZE: 8192, MAX_RENDERBUFFER_SIZE: 8192, MAX_3D_TEXTURE_SIZE: 2048, MAX_ARRAY_TEXTURE_LAYERS: 256,
+  MAX_TEXTURE_IMAGE_UNITS: 16, MAX_COMBINED_TEXTURE_IMAGE_UNITS: 32, MAX_VERTEX_TEXTURE_IMAGE_UNITS: 16, MAX_DRAW_BUFFERS: 8,
+  MAX_COLOR_ATTACHMENTS: 8, MAX_SAMPLES: 4, MAX_UNIFORM_BLOCK_SIZE: 65536, MAX_UNIFORM_BUFFER_BINDINGS: 24, MAX_VERTEX_ATTRIBS: 16,
+  MAX_FRAGMENT_UNIFORM_VECTORS: 1024, MAX_VERTEX_UNIFORM_VECTORS: 1024, MAX_VARYING_VECTORS: 30,
+  RENDERER: 'WebKit WebGL', VENDOR: 'WebKit', VERSION: 'WebGL 2.0 (OpenGL ES 3.0 Chromium)', SHADING_LANGUAGE_VERSION: 'WebGL GLSL ES 3.00',
+  UNPACK_ALIGNMENT: 4, PACK_ALIGNMENT: 4,
+};
+const LIMIT_OF = new Map(Object.entries(LIMITS).map(([name, value]) => [GL[name], value]));
+const EXT = Object.assign({}, ...Object.values(EXTENSION_CONSTANTS));
+
+const has = (name) => {
+  const { compilesBeside, timesItself } = world.card;
+  return { KHR_parallel_shader_compile: compilesBeside, EXT_disjoint_timer_query_webgl2: timesItself }[name] ?? (name in EXTENSION_CONSTANTS || name === 'WEBGL_lose_context');
+};
+
+/** What the card answers. A method that is not here answers nothing. The first list only asks: it is not in the tally. */
+const QUESTIONS = {
+  getError: () => GL.NO_ERROR,
+  isContextLost: () => false,
+  getContextAttributes() {
+    return {
+      alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default',
+      desynchronized: false, failIfMajorPerformanceCaveat: false, ...this.options_,
+    };
+  },
+  getSupportedExtensions: () => [...Object.keys(EXTENSION_CONSTANTS), 'WEBGL_lose_context'].filter(has),
+  getExtension(name) {
+    say(`extension ${name}`);
+    if (!has(name)) return null;
+    if (name === 'WEBGL_lose_context') return { loseContext: () => say('the page lets its context go'), restoreContext() {} };
+    return { ...EXTENSION_CONSTANTS[name] };
+  },
+  getParameter(name) {
+    const { window, card } = world;
+    if (name === EXT.UNMASKED_RENDERER_WEBGL) return card.renderer;
+    if (name === EXT.UNMASKED_VENDOR_WEBGL) return card.vendor;
+    if (name === EXT.MAX_TEXTURE_MAX_ANISOTROPY_EXT) return 16;
+    if (name === EXT.GPU_DISJOINT_EXT) return false;
+    if (name === GL.MAX_VIEWPORT_DIMS) return window.Int32Array.of(8192, 8192);
+    if (name === GL.ALIASED_POINT_SIZE_RANGE) return window.Float32Array.of(1, 511);
+    if (name === GL.VIEWPORT) return window.Int32Array.from(this.viewport_);
+    if (name === GL.FRAMEBUFFER_BINDING) return this.target_;
+    if (name === GL.CURRENT_PROGRAM) return this.program_;
+    return LIMIT_OF.get(name) ?? 0;
+  },
+  getShaderParameter: () => true,
+  getShaderInfoLog: () => '',
+  getProgramInfoLog: () => '',
+  getProgramParameter(program, name) {
+    if (name === EXT.COMPLETION_STATUS_KHR) return world.now >= program.linkedAt_ + COMPILE_MS;
+    const { uniforms, blocks, inputs } = declaredBy(program);
+    return { [GL.ACTIVE_UNIFORMS]: uniforms.size, [GL.ACTIVE_ATTRIBUTES]: inputs.length, [GL.ACTIVE_UNIFORM_BLOCKS]: blocks.length }[name] ?? true;
+  },
+  getActiveUniform: (program, i) => [...declaredBy(program).uniforms.values()][i] ?? null,
+  getActiveAttrib(program, i) {
+    const input = declaredBy(program).inputs[i];
+    return input ? { name: input.name, type: GL[TYPES[input.type]] ?? GL.FLOAT, size: 1 } : null;
+  },
+  getUniformLocation(program, name) {
+    if (!program.locations_.has(name)) {
+      const declared = declaredBy(program).uniforms.has(name.replace(/[[.].*$/, ''));
+      program.locations_.set(name, declared ? new UniformLocation(program, name) : null);
+    }
+    return program.locations_.get(name);
+  },
+  getAttribLocation: (program, name) => declaredBy(program).inputs.find((x) => x.name === name)?.location ?? -1,
+  getUniformBlockIndex: (program, name) => { const i = declaredBy(program).blocks.indexOf(name); return i < 0 ? GL.INVALID_INDEX : i; },
+  getActiveUniformBlockParameter: () => 1024,
+  getUniformIndices: (program, names) => names.map((_, i) => i),
+  getActiveUniforms: (program, indices) => indices.map((i) => i * 16),
+  getInternalformatParameter: () => world.window.Int32Array.of(4, 2),
+  getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
+  getTexParameter: () => 0,
+  checkFramebufferStatus: () => GL.FRAMEBUFFER_COMPLETE,
+  getSyncParameter: () => GL.SIGNALED,
+  getQueryParameter: (query, name) => (name === GL.QUERY_RESULT_AVAILABLE ? world.now >= query.endedAt_ + TIMED_MS : FRAME_NS),
+  getBufferSubData() {},
+};
+const ANSWERS = {
+  createShader(type) { return this.make_('shader', { type_: type, source_: '' }); },
+  createProgram() { return this.make_('program', { shaders_: [], locations_: new Map(), linkedAt_: 0, declared_: null }); },
+  shaderSource(shader, source) { shader.source_ = String(source); },
+  attachShader(program, shader) { program.shaders_.push(shader); },
+  linkProgram(program) { Object.assign(program, { linkedAt_: world.now, declared_: null, locations_: new Map() }); },
+  useProgram(program) { this.program_ = program; },
+  viewport(...box) { this.viewport_ = box; },
+  bindFramebuffer(which, target) { if (which !== GL.READ_FRAMEBUFFER) this.target_ = target; },
+  beginQuery(which, query) { this.query_ = query; },
+  endQuery() { if (this.query_) this.query_.endedAt_ = world.now; },
+  fenceSync() { return this.make_('sync'); },
+  clientWaitSync: () => GL.ALREADY_SIGNALED,
+  readPixels(x, y, w, h, format, type, into) { if (into?.length) fillPixels(into, /Float/.test(into[Symbol.toStringTag]) ? 1 / 255 : 1); },
+};
+
+export class WebGL2RenderingContext {
+  constructor(canvas, options) {
+    this.canvas = canvas;
+    this.drawingBufferColorSpace = this.unpackColorSpace = 'srgb';
+    const inner = { options_: options, tally_: new Tally(canvas), made_: {}, viewport_: [0, 0, canvas.width, canvas.height], target_: null, program_: null, query_: null };
+    for (const [name, value] of Object.entries(inner)) Object.defineProperty(this, name, { value, writable: true });
+  }
+  get drawingBufferWidth() { return this.canvas.width; }
+  get drawingBufferHeight() { return this.canvas.height; }
+  make_(kind, more) { return new Thing(kind, (this.made_[kind] = (this.made_[kind] || 0) + 1), more); }
+  sized_() {}
+}
+for (const name of WEBGL2_METHODS) {
+  const isQuestion = name in QUESTIONS || /^(get|is)[A-Z]/.test(name), made = /^create(\w+)$/.exec(name)?.[1].toLowerCase();
+  const answer = QUESTIONS[name] || ANSWERS[name] || (made && function () { return this.make_(made); }) || (/^is[A-Z]/.test(name) ? (x) => !!x : null);
+  WebGL2RenderingContext.prototype[name] = isQuestion
+    ? function (...args) { looked(`card ${name}`); return answer?.apply(this, args); }
+    : function (...args) { this.tally_.call(name, args); return answer?.apply(this, args); };
+}
+for (const [name, value] of Object.entries(GL)) {
+  for (const on of [WebGL2RenderingContext, WebGL2RenderingContext.prototype]) Object.defineProperty(on, name, { value, enumerable: true });
+}

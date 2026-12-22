@@ -1,0 +1,29 @@
+// canvas.mjs — the context a canvas gives, one for its life; and the canvas that stands in no document.
+import { say, text } from './log.mjs';
+import { EventTarget } from './events.mjs';
+import { CanvasRenderingContext2D } from './canvas2d.mjs';
+import { WebGL2RenderingContext } from './card.mjs';
+import { world } from './world.mjs';
+
+const CONTEXTS = { '2d': CanvasRenderingContext2D, webgl2: WebGL2RenderingContext };
+
+/** The canvas's context of this kind; null where it has one of another, or the browser has none (WebGL 1, WebGPU). */
+export function contextOf(canvas, kind, options) {
+  if (canvas.context_) return canvas.contextKind_ === kind ? canvas.context_ : null;
+  if (!CONTEXTS[kind]) return null;
+  canvas.contextKind_ = kind;
+  canvas.context_ = new CONTEXTS[kind](canvas, options || {});
+  return canvas.context_;
+}
+
+export class OffscreenCanvas extends EventTarget {
+  constructor(width, height) { super(); say(`offscreen ${width} ${height}`); this.size_ = { width, height }; }
+  get width() { return this.size_.width; }
+  set width(v) { this.size_.width = v; this.context_?.sized_(); }
+  get height() { return this.size_.height; }
+  set height(v) { this.size_.height = v; this.context_?.sized_(); }
+  getContext(kind, options) { say(`context offscreen ${kind} ${options ? text(options) : ''}`); return contextOf(this, kind, options); }
+  transferToImageBitmap() { const { width, height } = this, hash = this.hash_(); return { width, height, close() {}, hash_: () => hash }; }
+  convertToBlob() { return Promise.resolve(new world.window.Blob(['png'])); }
+  hash_() { return this.context_ ? this.context_.tally_.hash_() : 0; }
+}

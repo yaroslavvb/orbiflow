@@ -1,0 +1,148 @@
+// compare.mjs — two logs of one walk, a page before and after, held against each other line for line.
+//
+// The logs are the same when every line is, in its order, but for two things that a build may do differently and still do
+// the same. Each is counted, and the verdict says how often it was let pass:
+//
+//   the order of the flags and the knobs   orbiflow.flags.get() and knobs.get() list them in the order in which the
+//                      modules that define them run, and any module that is moved or split changes it. They are read by name.
+//   the order of listeners on different things   which of two elements is given its listener first is told by nothing. On one
+//                      thing and for one kind of event the order is the order they are called in: there it must hold.
+//
+// Nothing else passes. What a change means to do otherwise is said by whoever makes it, in a file of rules (`--rules`: see
+// `readRules`), and stays with that change. The first lines of a visit are the page building itself in one run of its
+// script: when they are the same lines in another order, that is told as what it is, and the rest is held against each other
+// all the same (`--opening-any-order` lets it pass).
+import { FRAME, OPENS } from './play.mjs';
+
+const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners on different things in another order';
+export const OPENING = 'an opening in another order';
+
+const LISTING = /^(says (?:flags|knobs) |\s*gives )(\{.*\})$/;
+/** A line that lists the flags or the knobs, with each list in the order of the names; null where it lists none. */
+function listsInOrder(line) {
+  const m = LISTING.exec(line);
+  if (!m || (m[1].trim() === 'gives' && !/"(?:flags|knobs)":\{/.test(m[2]))) return null;
+  const inOrder = (list) => Object.fromEntries(Object.entries(list).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const isList = (key, v) => (key === 'flags' || key === 'knobs') && v && typeof v === 'object' && !Array.isArray(v);
+  try {
+    const all = JSON.parse(m[2], (key, v) => (isList(key, v) ? inOrder(v) : v));
+    return m[1] + JSON.stringify(m[1].startsWith('says') ? inOrder(all) : all);
+  } catch { return null; }
+}
+const RULES = [{
+  name: LISTS,
+  same: (a, b) => { const x = listsInOrder(a); return x !== null && x === listsInOrder(b); },
+}];
+
+const LISTENS = /^(?:un)?listen (.+) (\S+) (?:\{[^{}]*\}|true|false)$/;
+/** How many lines from here on only add or take away listeners. */
+function listeningFrom(lines, at) {
+  let end = at;
+  while (end < lines.length && LISTENS.test(lines[end])) end++;
+  return end - at;
+}
+/** The same listeners on the same things, each thing's own (of one kind of event) in the same order. */
+function sameListeners(a, b) {
+  const byThing = (lines) => {
+    const all = new Map();
+    for (const l of lines) { const [, thing, type] = LISTENS.exec(l), key = `${thing} ${type}`; all.set(key, `${all.get(key) ?? ''}${l}\n`); }
+    return all;
+  };
+  const x = byThing(a), y = byThing(b);
+  return x.size === y.size && [...x].every(([key, lines]) => y.get(key) === lines);
+}
+
+/** Where two lists of lines part: an index, or -1. `passed` counts what was let pass, by the rule's name. */
+function whereApart(a, b, rules, passed) {
+  const let_ = (name, n = 1) => passed.set(name, (passed.get(name) || 0) + n);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    if (a[i] === undefined || b[i] === undefined) return i;
+    const rule = rules.find((r) => r.same?.(a[i], b[i]));
+    if (rule) { let_(rule.name); continue; }
+    const n = listeningFrom(a, i);
+    if (!n || n !== listeningFrom(b, i) || !sameListeners(a.slice(i, i + n), b.slice(i, i + n))) return i;
+    let_(LISTENERS, n);
+    i += n - 1;
+  }
+  return -1;
+}
+
+/** A log in its parts: an opening (to the first frame's end), what follows it, the second opening, and what follows that. */
+export function partsOf(lines) {
+  const parts = [];
+  const from = (name, at) => { if (parts.length) parts.at(-1).to = at; parts.push({ name, from: at, to: lines.length, isOpening: name.startsWith('the opening') }); };
+  let visits = 0;
+  lines.forEach((l, i) => {
+    if (l.startsWith(OPENS)) from(++visits === 1 ? 'the opening' : 'the opening of the second visit', i);
+    else if (l === `${FRAME}0`) from(visits === 1 ? 'the walk' : 'the second visit', i + 1);
+  });
+  return parts;
+}
+
+/** The lines that stand elsewhere in `b`: those of `a` that are not in the longest run of lines both have in one order. */
+function movedLines(a, b) {
+  let from = 0, end = 0;
+  while (from < a.length && a[from] === b[from]) from++;
+  while (end < a.length - from && a.at(-1 - end) === b.at(-1 - end)) end++;
+  const x = a.slice(from, a.length - end), y = b.slice(from, b.length - end), width = y.length + 1, long = new Uint32Array((x.length + 1) * width);
+  for (let i = x.length - 1; i >= 0; i--) {
+    for (let j = y.length - 1; j >= 0; j--) long[i * width + j] = x[i] === y[j] ? long[(i + 1) * width + j + 1] + 1 : Math.max(long[(i + 1) * width + j], long[i * width + j + 1]);
+  }
+  const moved = [];
+  for (let i = 0, j = 0; i < x.length;) {
+    if (j < y.length && x[i] === y[j]) { i++; j++; } else if (j < y.length && long[i * width + j + 1] >= long[(i + 1) * width + j]) j++; else moved.push(from + i++);
+  }
+  return moved;
+}
+const sameBag = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
+
+/**
+ * Two logs → { same, apart, orders, passed }.
+ *   apart    where they part and nothing explains it: { part, a, b } with the two lines' places; null where they do not
+ *   orders   openings with the same lines in another order: [{ part, moved: [places in a] }]
+ *   passed   what was let pass: a Map of names and how many lines
+ */
+export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = false } = {}) {
+  const all = [...RULES, ...rules], passed = new Map(), orders = [], leaving = rules.filter((r) => r.drop);
+  const keep = (lines) => lines.map((line, at) => ({ line, at })).filter(({ line }) => !leaving.some((r) => r.drop(line) && passed.set(r.name, (passed.get(r.name) || 0) + 1)));
+  const A = leaving.length ? keep(linesA) : null, B = leaving.length ? keep(linesB) : null;
+  const a = A ? A.map((x) => x.line) : linesA, b = B ? B.map((x) => x.line) : linesB;
+  const partsA = partsOf(a), partsB = partsOf(b);
+  let apart = null;
+  for (let i = 0; i < Math.max(partsA.length, partsB.length) && !apart; i++) {
+    const p = partsA[i], q = partsB[i];
+    if (!p || !q) { apart = { part: (p || q).name, a: p?.from ?? a.length, b: q?.from ?? b.length }; break; }
+    const x = a.slice(p.from, p.to), y = b.slice(q.from, q.to), counted = new Map(passed), at = whereApart(x, y, all, counted);
+    if (at < 0) { for (const [name, n] of counted) passed.set(name, n); continue; }
+    const read = (l) => listsInOrder(l) ?? l;
+    if (!p.isOpening || !sameBag(x.map(read), y.map(read))) { apart = { part: p.name, a: p.from + at, b: q.from + at }; break; }
+    if (openingAnyOrder) passed.set(OPENING, (passed.get(OPENING) || 0) + 1);
+    else orders.push({ part: p.name, moved: movedLines(x, y).map((m) => p.from + m) });
+  }
+  if (apart && A) { apart.a = A[apart.a]?.at ?? linesA.length; apart.b = B[apart.b]?.at ?? linesB.length; }
+  if (A) for (const o of orders) o.moved = o.moved.map((m) => A[m].at);
+  return { same: !apart && !orders.length, apart, orders, passed };
+}
+
+/**
+ * A file of rules, for what a change means to do otherwise: `export const rules = [{ name, why, same, drop }]`, with one or
+ * both of `same(before, after)`, whether two lines that stand at one place say the same, and `drop(line)`, whether a line
+ * is left out of both logs. Every rule says why.
+ */
+export function checkRules(rules, file) {
+  if (!Array.isArray(rules)) throw new Error(`${file}: it exports no list of rules (export const rules = [{ name, why, same, drop }])`);
+  for (const r of rules) if (!r.name || !r.why || (typeof r.same !== 'function' && typeof r.drop !== 'function')) throw new Error(`${file}: a rule has a name, a why, and same(before, after) or drop(line): ${JSON.stringify(r)}`);
+  return rules;
+}
+
+/** Which visit and which frame a line belongs to: [visit from 1, frame], with the last thing the hand did. */
+export function momentOf(lines, at) {
+  let visit = 0, frame = -1, hand = '';
+  for (let i = 0; i < at && i < lines.length; i++) {
+    const l = lines[i];
+    if (l.startsWith(OPENS)) { visit++; frame = -1; hand = ''; } else if (l.startsWith(FRAME)) frame = Number(l.slice(FRAME.length));
+    else if (l.startsWith('> ') || l.startsWith('-- ')) hand = l;
+  }
+  return { visit, frame: frame + 1, hand };
+}
