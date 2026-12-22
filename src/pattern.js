@@ -607,6 +607,11 @@ function acquireSceneScratch() {
   };
 }
 
+/**
+ * Into out: a point of the plane that tells the horocycle of X from every other (X -> that point is one to one, and
+ * near horocycles give near points): for lists that must hold each horocycle once. (Not the horocycle's point nearest
+ * the origin: two horocycles that touch at the origin share that one.)
+ */
 function horoMarkInto(out, X) {
   const x0 = X[0], x1 = X[1], x2 = X[2] + 1;
   const q = x2 * x2 - x0 * x0 - x1 * x1;
