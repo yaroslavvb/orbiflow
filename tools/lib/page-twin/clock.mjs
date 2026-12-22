@@ -84,12 +84,13 @@ export const later = {
     const x = frames.find((y) => y.id === id);
     if (x) x.cancelled = true;
   },
-  requestIdleCallback(fn) {
-    say('idle');
-    idles.push({ id: ++lastId, fn });
-    return lastId;
+  requestIdleCallback(fn, { timeout = '' } = {}) {
+    const id = ++lastId;
+    say(`idle ${id} ${timeout}`);
+    idles.push({ id, fn });
+    return id;
   },
-  cancelIdleCallback(id) { idles = idles.filter((x) => x.id !== id); },
+  cancelIdleCallback(id) { say(`idle ${id} off`); idles = idles.filter((x) => x.id !== id); },
   queueMicrotask(fn) { Promise.resolve().then(() => guarded(fn)); },
 };
 later.clearInterval = later.clearTimeout;

@@ -2,8 +2,8 @@
 // what is written into it, where it stands, and the few kinds that do more (an input, a canvas, a dialog, a template).
 import { world } from './world.mjs';
 import { hex, looked, nameOf, say, text } from './log.mjs';
-import { Event, HANDLED, PointerEvent, ToggleEvent, giveHandlers, tell } from './events.mjs';
-import { putTask } from './clock.mjs';
+import { Event, EventTarget, HANDLED, PointerEvent, ToggleEvent, giveHandlers, tell } from './events.mjs';
+import { RANK, putTask } from './clock.mjs';
 import { fits, matches, readSelector } from './selectors.mjs';
 import { DocumentFragment, Node, Text, changed, withChildren } from './nodes.mjs';
 import { htmlOf, parseHtml } from './html.mjs';
@@ -130,6 +130,43 @@ function dataOf(el) {
       ? { value: el.attrs_.get(attribute(name)), enumerable: true, configurable: true, writable: true } : undefined),
   });
 }
+
+/**
+ * An animation that a script asks for: its time is the page's, and it ends when that has come. What it does to the element is not
+ * worked out.
+ */
+export class Animation extends EventTarget {
+  constructor(el, how) {
+    super();
+    const { duration = 0, delay = 0, iterations = 1 } = typeof how === 'object' && how ? how : { duration: how };
+    Object.assign(this, { id: '', effect: null, playState: 'running', el_: el, from_: world.now, long_: (Number(duration) || 0) * iterations + delay });
+    this.finished = new Promise((done) => { this.done_ = done; });
+    this.wait_();
+  }
+  wait_() {
+    if (!Number.isFinite(this.long_)) return;
+    putTask(() => {
+      if (this.playState !== 'running') return;
+      if (this.currentTime < this.long_) this.wait_(); else this.end_();
+    }, RANK.task, this.from_ + this.long_);
+  }
+  end_() { this.playState = 'finished'; this.done_(this); tell(this, new Event('finish')); }
+  get currentTime() { return this.playState === 'idle' ? null : Math.min(this.long_, world.now - this.from_); }
+  set currentTime(v) { say(`animation of ${nameOf(this.el_)} at ${v}`); this.from_ = world.now - v; this.wait_(); }
+  finish() {
+    say(`animation of ${nameOf(this.el_)} finishes`);
+    if (this.playState !== 'running') return;
+    this.from_ = world.now - this.long_;
+    this.end_();
+  }
+  cancel() {
+    say(`animation of ${nameOf(this.el_)} cancelled`);
+    const was = this.playState;
+    this.playState = 'idle';
+    if (was === 'running') putTask(() => tell(this, new Event('cancel')));
+  }
+}
+giveHandlers(Animation.prototype, ['finish', 'cancel']);
 
 /** Which pointer is held by which element (setPointerCapture). */
 export const captured = new Map();
@@ -277,13 +314,7 @@ export class Element extends withChildren(Node) {
     say(`requestFullscreen ${nameOf(this)} ${o ? text(o) : ''}`);
     return Promise.resolve().then(() => { world.document.full_ = this; tell(this, new Event('fullscreenchange', { bubbles: true })); });
   }
-  animate(...a) {
-    say(`animate ${nameOf(this)} ${a.map(text).join(' ')}`);
-    return {
-      finished: new Promise(() => {}), currentTime: 0, effect: null, playState: 'running', cancel() {}, finish() {}, play() {}, pause() {},
-      addEventListener() {},
-    };
-  }
+  animate(...a) { say(`animate ${nameOf(this)} ${a.map(text).join(' ')}`); return new Animation(this, a[1]); }
   getAnimations() { return []; }
 }
 // (asked for, and nothing happens but the line)

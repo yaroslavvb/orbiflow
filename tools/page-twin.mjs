@@ -55,8 +55,9 @@
 //   time: the clock stands still while the page works, so nothing is ever slow. A search under a limit of time always ends,
 //     no quality is lowered for the machine's sake. Frames are late only in the walks that stumble. What a change costs is
 //     not here;
-//   what the stand-in leaves out: CSS animations and transitions (their events never come: the relay of src/frame-clock.js
-//     in a WebKit frame among them), a lost context, a shader that fails, a service worker, a network that fails half-way;
+//   what the stand-in leaves out: the style sheet's animations and transitions (their events never come: the relay of
+//     src/frame-clock.js in a WebKit frame among them), a lost context, a shader that fails, a service worker, a network that
+//     fails half-way;
 //   a limit that is moved (a distance, a wait, a share) where no walk falls between the old one and the new;
 //   two listeners alike, on one thing, that changed places, but by what they do;
 //   what no walk does: ask --coverage.
@@ -363,7 +364,8 @@ async function coverage(o) {
 function list(o) {
   for (const w of walksOf({ ...o, set: o.set || 'full' })) {
     const more = [
-      w.device, w.safari && 'Safari', w.theme === 'light' && 'light', w.still && 'little motion', w.stumbles && 'late frames', w.person && 'a visitor',
+      w.device, w.safari && 'Safari', w.theme === 'light' && 'light', w.still && 'little motion', w.stumbles && 'late frames',
+      w.person && 'a visitor',
     ].filter(Boolean).join(', ');
     console.log(`${inSample.has(w.id) ? '*' : ' '} ${w.id.padEnd(66)} ${more}${w.steps ? `  ${clip(w.address)}` : ''}`);
   }

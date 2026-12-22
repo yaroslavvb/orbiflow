@@ -252,6 +252,14 @@ test('the time: a frame a step at 60 beats, two on an iPad\'s 120; a page that s
   assert.deepEqual([...new Set(laptop)], [16.7]);
   assert.ok(most(ipad) > 40 && ipad.every((x) => x === 8.3 || x === 16.7), ipad.join(' '));
   assert.deepEqual([long(slow), slow.filter((x) => x === 16.7).length], [1, laptop.length - 1]);
+  // an animation a script asks for goes by the same clock, and ends
+  assert.deepEqual(await saidBy(`const a = document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 40 }), b = document.body.animate([], 40);
+    b.currentTime = 30;
+    for (const [k, x] of Object.entries({ a, b })) x.onfinish = () => console.log(k, x.playState, x.currentTime);
+    b.finished.then((x) => console.log(x === b));
+    const c = document.body.animate([], 10); c.oncancel = () => console.log('c', c.playState, c.currentTime); c.cancel();`), [
+    'b finished 40', 'true', 'c idle null', 'a finished 40',
+  ]);
 });
 
 test('the hand: a press on the picture, a field, a slider and a key reach the page as a browser would tell them', async () => {

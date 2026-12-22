@@ -41,7 +41,8 @@ const notches = () => {
 /** Two fingers on a Mac's trackpad, as Safari alone tells of them: parted and turned at once, then let go. */
 const twist = () => {
   const at = (type, i) => ({ act: 'gesture', type, x: 0.52, y: 0.48, scale: 1 + 0.05 * i, rotation: 3 * i });
-  return [mark('twist'), at('gesturestart', 0), ...Array.from({ length: 10 }, (_, i) => at('gesturechange', i + 1)), at('gestureend', 10), ...rest(40)];
+  const turning = Array.from({ length: 10 }, (_, i) => at('gesturechange', i + 1));
+  return [mark('twist'), at('gesturestart', 0), ...turning, at('gestureend', 10), ...rest(40)];
 };
 /** A finger that comes down on an element and goes dx, dy from there in `n` frames. */
 const sweep = (on, dx, dy, n = 6, after = 24) => [
@@ -360,12 +361,16 @@ export const TOURS = [
   tour('a mouse\'s wheel', '#k=3333&print=chain', [
     ...notches(), ...run('o.setChart("band")', 6), ...notches(), ...run('o.setMain("surface")', 8), ...notches(),
   ]),
-  tour('a mouse\'s wheel on the plane and the ball', '#k=632&print=weave', [...notches(), { act: 'address', hash: 'k=532&print=chain' }, ...rest(12), ...notches()]),
+  tour('a mouse\'s wheel on the plane and the ball', '#k=632&print=weave', [
+    ...notches(), { act: 'address', hash: 'k=532&print=chain' }, ...rest(12), ...notches(),
+  ]),
   tour('two fingers on a trackpad in Safari', '#k=3333&print=chain', [
-    ...twist(), ...run('o.setChart("uhp")', 6), ...twist(), ...run('o.setMain("surface")', 8), ...twist(), ...run('return o.zip.open(0)', 10), ...twist(),
+    ...twist(), ...run('o.setChart("uhp")', 6), ...twist(), ...run('o.setMain("surface")', 8), ...twist(),
+    ...run('return o.zip.open(0)', 10), ...twist(),
   ], { safari: true }),
   tour('Safari on the plane and the ball', '#k=632&print=jets', [
-    ...twist(), ...drag(), { act: 'address', hash: 'k=532&print=weave' }, ...rest(12), ...twist(), ...key('g', 30), ...key('g'), ...prints(['fluid', 'chain']),
+    ...twist(), ...drag(), { act: 'address', hash: 'k=532&print=weave' }, ...rest(12), ...twist(), ...key('g', 30), ...key('g'),
+    ...prints(['fluid', 'chain']),
   ], { safari: true }),
   tour('sweeps on an iPad', '', sweeps(), { device: 'ipad-chrome' }),
   tour('sweeps on a phone', '', sweeps(), { device: 'pixel-9', theme: 'light' }),

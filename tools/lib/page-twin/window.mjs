@@ -202,7 +202,8 @@ const CLASSES = {
 };
 /** What a window can be asked to do that comes to nothing here but a line, or not even that. */
 const SAID = {
-  alert: (words) => say(`alert ${words}`), confirm: () => true, prompt: () => null, open(v) { say(`window.open ${v}`); return null; },
+  alert: (words) => say(`alert ${words}`), confirm(words) { say(`confirm ${words}`); return true; },
+  prompt(words) { say(`prompt ${words}`); return null; }, open(v) { say(`window.open ${v}`); return null; },
   scrollTo: (...a) => say(`scrollTo window ${a.map(text).join(' ')}`), scrollBy: (...a) => say(`scrollBy window ${a.map(text).join(' ')}`),
   focus() {}, blur() {}, print() {}, stop() {}, getSelection: () => ({ removeAllRanges() {}, toString: () => '', rangeCount: 0 }),
   reportError: (e) => report(e, 'told'), CSS: { supports: () => true, escape: (s) => String(s).replace(/[^\w-]/g, (c) => `\\${c}`) },
