@@ -166,136 +166,210 @@ export function jetFrames(model, domain, sc = null) {
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
-  const K = domain.kind, step = STEP[K], sn = SINE[K], asn = ASINE[K];
+  const K = domain.kind;
   const { anchors, P2D } = anchorsIn(model, domain, sc);
-  const isLine = (a) => a.kind === 'mirror' || a.kind === 'cross';
   const bodiless = K === 'H' && ((model.st && !!model.st.elementary) || !(bodyArea(model) > 0.01));
-  const onLine = (a) => (!isLine(a) ? 1 : anchors.length === 1 ? Math.max(1, Math.round(TUNE.few)) : anchors.length === 2 && K === 'H' && a.len > 0 ? 2 : 1);
-  const twice = (a) => ((a.kind === 'cusp' || a.kind === 'ideal-corner') && TUNE.cusp === 'both') || ((a.kind === 'funnel' || a.kind === 'halfFunnel') && TUNE.out && !bodiless && K === 'H');
-  const count = anchors.reduce((n, a) => n + (a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(a) ? 2 : onLine(a)), 0);
-  const flare = K !== 'H' ? 0 : anchors.reduce((s, a) => s + ((a.kind === 'funnel' || a.kind === 'halfFunnel') && a.len > 0 ? (a.kind === 'halfFunnel' ? 0.5 : 1) * a.len * Math.sinh(TUNE.flare) : 0), 0);
+  const all = { K, domain, tc, anchors, P2D, bodiless, ...framesIn(K) };
+  const count = anchors.reduce((n, a) => n + (a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(all, a) ? 2 : onLine(all, a)), 0);
+  const flare = K !== 'H' ? 0 : anchors.reduce((s, a) => s + (isFunnel(a) && a.len > 0 ? (a.kind === 'halfFunnel' ? 0.5 : 1) * a.len * Math.sinh(TUNE.flare) : 0), 0);
   const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [];
-  const at = (F, rho, phi) => apply(mul(F, mul(rot(phi), step(rho))), [0, 0, 1]);
-  const polar = (F, rho, phi, tilt = 0) => mul(F, mul(rot(phi), mul(step(rho), rot(tilt))));
-  const beside = (F, along, off, tilt = 0) => mul(F, mul(step(along), mul(rot(off >= 0 ? Math.PI / 2 : -Math.PI / 2), mul(step(Math.abs(off)), rot(tilt)))));
   for (const a of anchors) {
     const D = mul(P2D, a.B);
     if (!D.every(Number.isFinite)) continue;
     const r = K === 'H' ? Math.min(2.2 * r0, Math.max(r0, 1.3 * cellAt(domain, toDisc(foldPoint(domain, [D[2], D[5], D[8]]).q)))) : r0;
+    // (`r`: a nozzle's radius at this feature, `r0` anywhere on the surface. `push` lays one nozzle; what it is told in `more` stands over the rest)
     const push = (J, more) => out.push({ kind: a.kind, fi: a.fi, order: a.order, part: (a.kind === 'corner' || a.kind === 'ideal-corner') && a.sub ? a.sub : 0, J, radius: r, base: r0, sway: 0.45, gain: 1, ...more });
-    const well = TUNE.well > 0 ? [{ J: D, radius: TUNE.well * r }] : [];
-    const slim = (n) => r * clamp(TUNE.share / Math.max(1, n), TUNE.thin, 1);
-    // Keep nozzle >= APART * rj from nearest copy (narrow down to THIN * r if tight) so fluid returns between copies.
-    const fit = (half, from = r) => {
-      const cap = sn(Math.min(0.42 * (a.room || Infinity), K === 'S' ? 1.2 : 2.2));
-      let rj = from, sh = (TUNE.apart * sn(rj)) / (2 * half);
-      if (sh > cap) { rj = Math.max(TUNE.thin * r, Math.min(rj, (cap * 2 * half) / TUNE.apart)); sh = Math.min(cap, (TUNE.apart * sn(rj)) / (2 * half)); }
-      return { rj, rho: asn(Math.max(sh, 1.2 * sn(rj))) };
-    };
-    const deepWells = (F, width = 1) => {
-      if (!(TUNE.well > 0)) return [];
-      const d0 = Math.max(0.5, Math.log(width / Math.max(1e-6, TUNE.brim * r))), R = TUNE.bore, n = Math.max(0, Math.round(TUNE.deep));
-      return Array.from({ length: n }, (_, k) => ({ J: mul(F, step(d0 + R * (1 + 1.5 * k))), radius: R, deep: k === n - 1 ? 2 : 1, tone: k % 2 }));
-    };
-    if (a.kind === 'cone') {
-      const n = a.order, { rj, rho } = fit(Math.sin(Math.PI / n), slim(n));
-      // Offset nozzle angle from mirror / midpoint axes by feature index to avoid false reflection symmetry.
-      const phi = TUNE.spin ? (Math.PI / n) * ((a.fi % 2 ? 0.75 : 0.25) + 0.2 * (wrap01(0.37 + 0.618034 * a.fi) - 0.5)) : 0;
-      push(polar(D, rho, phi, TUNE.tilt), { radius: rj, sway: 0.4, turn: 1, wells: well });
-    } else if (a.kind === 'corner') {
-      const n = a.order, w = Math.PI / n, probe = Math.max(2.5 * r, 0.02);
-      const onMirror = sameOrbit(domain, at(D, probe, 0.31 * w), at(D, probe, -0.31 * w));
-      const lo = onMirror ? 0 : -w / 2, lean = clamp(TUNE.lean, 0.12, 0.5);
-      let turned = mirrored(domain, at(D, probe, lo + w / 2)) !== (det3(D) < 0);
-      // Avoid collapsing mirrored jets onto order-2 spherical 90-deg corners (fixes 2*2 / 3*2 saddle pinch).
-      let effLean = K === 'S' && n === 2 ? Math.max(lean, 0.44) : lean;
-      // Under an assignment (Time + Color, `tc`: the surface's own piece, and the value of each of its copies). A
-      // corner's nozzle leans to one of its wedge's two mirrors, so that the jet and its image in that mirror run
-      // side by side as one plume. Where that mirror costs a part of the period, the two halves of the plume take
-      // turns, and the eye cannot tell them: every corner of the surface then looks like every other at every
-      // moment, as if the mirror cost nothing. (His note of Fri 11 Dec 2026, 18:08, of 3∗3 with half a period on
-      // its mirror: "the blue jets are correctly offset but the orange jets are not". The picture had the law, to 3
-      // of 255 where two moments half a period apart differ by 38; the corner's six jets stood in three pairs.)
-      // Where it moves every colour on, the plume is of two colours. So the nozzle leans to a mirror that costs such
-      // a plume nothing, if its wedge has one, and stands in the middle of the wedge if both cost: the jets round
-      // the corner that are of two kinds are then a wedge apart or more, and take turns in plain sight.
-      if (tc) {
-        const near = 0.5 * fit(Math.sin((1 - effLean) * w), slim(n)).rho, own = tcLocate(tc, at(D, near, lo + w / 2)).vi;
-        // (what the mirror between this wedge and the next one costs a plume along it: the next copy's value, as
-        // this copy sees it. A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
-        // (and a mirror that turns time round costs too: the plume's two halves would run opposite ways in time)
-        const costs = (ang) => { const v = tc.vals[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
-        const costsLo = costs(lo - w / 2), costsHi = costs(lo + 1.5 * w);
-        if (costsLo && costsHi) effLean = 0.5;
-        else if (costsLo) turned = true;
-        else if (costsHi) turned = false;
-      }
-      const { rj, rho } = fit(Math.sin((1 - effLean) * w), slim(n));
-      push(polar(D, rho, lo + (turned ? 1 - effLean : effLean) * w, (turned ? -1 : 1) * (effLean < 0.5 ? TUNE.slant : 0)), { radius: rj, sway: Math.min(0.55, 0.42 * w + 0.12), gain: 1, wells: well, wedge: [lo, w] });
-    } else if (a.kind === 'cusp' && K === 'H') {
-      if (TUNE.cusp !== 'out') {
-        const d = clamp(TUNE.depth, 0, Math.max(0, -Math.log(Math.min(1, TUNE.apart * r))));
-        push(mul(D, mul(rot(-Math.PI / 2), mul(step(d), rot(TUNE.pitch)))), { sway: 0.45, gain: 1.1, up: 1, wells: deepWells(mul(D, rot(-Math.PI / 2))) });
-      }
-      if (TUNE.cusp !== 'in') {
-        const h = Math.max(0.12, Math.log(Math.max(1, 3.2 * r)));
-        push(mul(D, mul(horo(0.5), mul(rot(Math.PI / 2), mul(step(h), rot(0.35))))), { sway: 0.45, sub: 1 });
-      }
-    } else if (a.kind === 'ideal-corner' && K === 'H') {
-      const h = Math.max(0, Math.log(Math.max(1, 2 * TUNE.apart * r)));
-      if (TUNE.cusp !== 'out') push(mul(D, mul(horo(0.25), mul(rot(Math.PI / 2), mul(step(h), rot(Math.PI))))), { sway: 0.3, up: 1, wells: deepWells(mul(D, mul(horo(0.25), rot(-Math.PI / 2))), 0.5) });
-      if (TUNE.cusp !== 'in') push(mul(D, mul(horo(0.25), mul(rot(Math.PI / 2), step(h + Math.max(0.3, 5 * r))))), { sway: 0.3, gain: 0.85, sub: 1 });
-    } else if (a.kind === 'port' || a.kind === 'round') {
-      const L = a.len || 2;
-      const room = Number.isFinite(a.room) ? a.room : 1.5;
-      if (a.kind === 'port') push(beside(D, 0.14 * L, clamp(0.54 * room, 0.22, 0.82), 0.35), { sway: 0.45, gain: 1.25 });
-      else push(beside(D, 0.20 * L, -clamp(0.46 * room, 0.20, 0.70), 0.42), { sway: 0.45, gain: 1.25 });
-    } else if (a.kind === 'mirror' || a.kind === 'cross') {
-      const n = onLine(a);
-      if (n > 1) {
-        const off = 1.6 * r, home = at(beside(D, 0, off, 0), 0, 0);
-        const whole = K === 'S' ? TAU : [0.5, 1, 2].map((k) => k * (a.len || 2)).find((w) => sameOrbit(domain, home, at(beside(D, w, off, 0), 0, 0))) || a.len || 2;
-        for (let k = 0; k < n; k++) out.push({ kind: a.kind, fi: a.fi + k, order: a.order, J: beside(D, (whole * k) / n, off, 0.55), radius: r, base: r0, sway: 0.5, gain: 1 });
-      } else push(beside(D, 0, 1.3 * r, 0), { sway: a.kind === 'mirror' ? 0.75 : 0.55 });
-    } else if (a.kind === 'funnel' && bodiless) {
-      // Pure funnels (e.g. 22f): place jet quarter-cuff past first cone point so choice doesn't flip under sliders.
-      const on = anchors.filter((b) => b.kind === 'cone').map((b) => { const E = mul(P2D, b.B); return coordOn(D, [E[2], E[5], E[8]]); }).filter(Number.isFinite);
-      const cuff = a.len > 0 ? a.len : on.length >= 2 ? 2 * Math.abs(on[1] - on[0]) : 2.4;
-      const mid = on.length >= 2 ? on[0] + 0.25 * cuff : a.side ? 0.5 * (a.len || 2.4) : 0;
-      push(beside(D, mid, 1.5 * r, -(Math.PI / 2 - clamp(TUNE.splay, 0, 1.2))), { sway: 0.35 });
-    } else if (a.kind === 'funnel') {
-      push(beside(D, 0, 0.5 * r, 0.4), { sway: 0.45 });
-      if (twice(a)) push(beside(D, 0.5 * (a.len || 2.4), -0.5 * r, -0.4), { sway: 0.45, sub: 1, up: 1 });
-    } else if (a.kind === 'halfFunnel') {
-      push(beside(D, 0.25 * (a.len || 2.4), 0.5 * r, 0), { sway: 0.5, gain: 0.85 });
-      if (twice(a)) push(beside(D, 0.25 * (a.len || 2.4), -1.2 * r, -0.3), { sway: 0.5, gain: 0.85, sub: 1, up: 1 });
-    } else if (a.kind === 'dot') {
-      const n = a.n || 1, ring = ROSETTE_RING, plain = (rho, phi, tilt, more) => push(polar(D, rho, phi, tilt), { sway: 0.4, gain: 1, ...more });
-      if (a.mirror && n >= 2) {
-        const Dc = mul(D, rot(Math.PI / 2)), w = Math.PI / n, lean = clamp(TUNE.lean, 0.12, 0.5), probe = Math.max(2.5 * r, 0.02);
-        const turned = mirrored(domain, at(Dc, probe, w / 2)) !== (det3(Dc) < 0);
-        push(polar(Dc, ring, (turned ? lean : 1 - lean) * w, Math.PI + (turned ? 1 : -1) * 0.3), { sway: Math.min(0.5, 0.42 * w + 0.12), gain: 1 });
-      } else if (a.mirror) {
-        plain(ring, Math.PI / 2 + 0.2, Math.PI + 0.25, { sway: 0.45 });
-        plain(0.9 * ring, -Math.PI / 2 - 0.27, Math.PI - 0.35, { sway: 0.45, sub: 1 });
-      } else if (n >= 2) {
-        const turn = (2 * Math.PI) / n;
-        plain(ring, 0.62 * turn, Math.PI + 0.8, {});
-        if (n === 2) plain(0.82 * ring, 0.17 * turn, Math.PI + 0.65, { sub: 1 });
-      } else {
-        const three = [[1.0, 1.31, 0.62], [1.1, 3.32, 0.7], [0.92, 5.76, 0.55]];
-        three.forEach(([rho, phi, past], k) => out.push({ kind: 'dot', fi: a.fi + k, order: a.order, part: 0, J: polar(D, rho * ring, phi, Math.PI - past), radius: r, base: r0, sway: 0.5, gain: 1 }));
-      }
-    } else if (a.kind === 'end') {
-      const J = beside(D, 0, 2.2 * r, 0.3);
-      push(fixedBySymmetry(domain, [J[2], J[5]]) ? beside(D, 0.5 * TUNE.apart * r, 2.2 * r, 0.3) : J, { sway: 0.5 });
-    } else if (a.kind === 'free') {
-      const n = K === 'S' ? 4 : 2, TET = Math.acos(1 / Math.sqrt(3));
-      for (let k = 0; k < n; k++) {
-        const J = K === 'S' ? polar(D, k % 2 ? Math.PI - TET : TET, 0.4 + (Math.PI * k) / 2, k % 2 ? Math.PI + 1.2 : 1.2) : polar(D, 0.42 * Math.sqrt(domain.area || 2), 0.4 + Math.PI * k, 1.75);
-        out.push({ kind: 'free', fi: a.fi + k, order: 1, J, radius: r, base: r0, sway: 0.5, gain: 1 });
-      }
-    }
+    const lay = LAY[a.kind];
+    if (lay) lay({ ...all, a, D, r, r0, out, push });
   }
   return out;
+}
+
+const isFunnel = (a) => a.kind === 'funnel' || a.kind === 'halfFunnel';
+const isCusp = (a) => a.kind === 'cusp' || a.kind === 'ideal-corner';
+/** How many jets stand along the line of the feature `a` (1 where it is no line). */
+const onLine = ({ K, anchors }, a) => (a.kind !== 'mirror' && a.kind !== 'cross' ? 1 : anchors.length === 1 ? Math.max(1, Math.round(TUNE.few)) : anchors.length === 2 && K === 'H' && a.len > 0 ? 2 : 1);
+/** Whether the feature has two jets: a cusp's in and out, a funnel's in and out along its flare. */
+const twice = ({ K, bodiless }, a) => (isCusp(a) && TUNE.cusp === 'both') || (isFunnel(a) && TUNE.out && !bodiless && K === 'H');
+
+/** The frames that are set out from a frame F, in one geometry. */
+function framesIn(K) {
+  const step = STEP[K];
+  return {
+    step,
+    /** The point `rho` from F's place, in the direction `phi` from its heading. */
+    at: (F, rho, phi) => apply(mul(F, mul(rot(phi), step(rho))), [0, 0, 1]),
+    /** The frame there, turned by `tilt` from straight away. */
+    polar: (F, rho, phi, tilt = 0) => mul(F, mul(rot(phi), mul(step(rho), rot(tilt)))),
+    /** The frame `along` F's line and then `off` to its left (to its right, below 0), turned by `tilt` from straight away from the line. */
+    beside: (F, along, off, tilt = 0) => mul(F, mul(step(along), mul(rot(off >= 0 ? Math.PI / 2 : -Math.PI / 2), mul(step(Math.abs(off)), rot(tilt))))),
+  };
+}
+
+/** The well of ink on a point feature. */
+const wellOn = ({ D, r }) => (TUNE.well > 0 ? [{ J: D, radius: TUNE.well * r }] : []);
+/** The streams of a point of order n share its room. */
+const slim = ({ r }, n) => r * clamp(TUNE.share / Math.max(1, n), TUNE.thin, 1);
+/** Keep nozzle >= APART * rj from nearest copy (narrow down to THIN * r if tight) so fluid returns between copies. */
+function fit({ K, a, r }, half, from = r) {
+  const sn = SINE[K];
+  const cap = sn(Math.min(0.42 * (a.room || Infinity), K === 'S' ? 1.2 : 2.2));
+  let rj = from, sh = (TUNE.apart * sn(rj)) / (2 * half);
+  if (sh > cap) { rj = Math.max(TUNE.thin * r, Math.min(rj, (cap * 2 * half) / TUNE.apart)); sh = Math.min(cap, (TUNE.apart * sn(rj)) / (2 * half)); }
+  return { rj, rho: ASINE[K](Math.max(sh, 1.2 * sn(rj))) };
+}
+/** The wells up a cusp whose tip F heads for (TUNE.deep: none, as it stands). */
+function deepWells({ step, r }, F, width = 1) {
+  if (!(TUNE.well > 0)) return [];
+  const d0 = Math.max(0.5, Math.log(width / Math.max(1e-6, TUNE.brim * r))), R = TUNE.bore, n = Math.max(0, Math.round(TUNE.deep));
+  return Array.from({ length: n }, (_, k) => ({ J: mul(F, step(d0 + R * (1 + 1.5 * k))), radius: R, deep: k === n - 1 ? 2 : 1, tone: k % 2 }));
+}
+
+/** The nozzles by the kind of the feature `a`, whose frame on the fluid's ground is D. */
+const LAY = {
+  cone: coneNozzle, corner: cornerNozzle, cusp: cuspNozzles, 'ideal-corner': idealCornerNozzles,
+  port: handleNozzle, round: handleNozzle, mirror: lineNozzles, cross: lineNozzles,
+  funnel: funnelNozzles, halfFunnel: halfFunnelNozzles, dot: dotNozzles, end: endNozzle, free: freeNozzles,
+};
+
+function coneNozzle(s) {
+  const { a, D, push, polar } = s, n = a.order, { rj, rho } = fit(s, Math.sin(Math.PI / n), slim(s, n));
+  // Offset nozzle angle from mirror / midpoint axes by feature index to avoid false reflection symmetry.
+  const phi = TUNE.spin ? (Math.PI / n) * ((a.fi % 2 ? 0.75 : 0.25) + 0.2 * (wrap01(0.37 + 0.618034 * a.fi) - 0.5)) : 0;
+  push(polar(D, rho, phi, TUNE.tilt), { radius: rj, sway: 0.4, turn: 1, wells: wellOn(s) });
+}
+
+function cornerNozzle(s) {
+  const { K, domain, tc, a, D, r, push, at, polar } = s;
+  const n = a.order, w = Math.PI / n, probe = Math.max(2.5 * r, 0.02);
+  const onMirror = sameOrbit(domain, at(D, probe, 0.31 * w), at(D, probe, -0.31 * w));
+  const lo = onMirror ? 0 : -w / 2, lean = clamp(TUNE.lean, 0.12, 0.5);
+  let turned = mirrored(domain, at(D, probe, lo + w / 2)) !== (det3(D) < 0);
+  // Avoid collapsing mirrored jets onto order-2 spherical 90-deg corners (fixes 2*2 / 3*2 saddle pinch).
+  let effLean = K === 'S' && n === 2 ? Math.max(lean, 0.44) : lean;
+  if (tc) {
+    const costs = wedgeCosts(s, lo, w, 0.5 * fit(s, Math.sin((1 - effLean) * w), slim(s, n)).rho);
+    if (costs.lo && costs.hi) effLean = 0.5;
+    else if (costs.lo) turned = true;
+    else if (costs.hi) turned = false;
+  }
+  const { rj, rho } = fit(s, Math.sin((1 - effLean) * w), slim(s, n));
+  push(polar(D, rho, lo + (turned ? 1 - effLean : effLean) * w, (turned ? -1 : 1) * (effLean < 0.5 ? TUNE.slant : 0)), { radius: rj, sway: Math.min(0.55, 0.42 * w + 0.12), gain: 1, wells: wellOn(s), wedge: [lo, w] });
+}
+
+/**
+ * Which of the two mirrors of a corner's wedge cost a plume that runs along them something, under an assignment (Time +
+ * Color, `tc`: the surface's own piece, and the value of each of its copies). The wedge goes from `lo` to lo + w, and is
+ * asked at the distance `near` from the corner. A
+ * corner's nozzle leans to one of its wedge's two mirrors, so that the jet and its image in that mirror run
+ * side by side as one plume. Where that mirror costs a part of the period, the two halves of the plume take
+ * turns, and the eye cannot tell them: every corner of the surface then looks like every other at every
+ * moment, as if the mirror cost nothing. (His note of Fri 11 Dec 2026, 18:08, of 3∗3 with half a period on
+ * its mirror: "the blue jets are correctly offset but the orange jets are not". The picture had the law, to 3
+ * of 255 where two moments half a period apart differ by 38; the corner's six jets stood in three pairs.)
+ * Where it moves every colour on, the plume is of two colours. So the nozzle leans to a mirror that costs such
+ * a plume nothing, if its wedge has one, and stands in the middle of the wedge if both cost: the jets round
+ * the corner that are of two kinds are then a wedge apart or more, and take turns in plain sight.
+ */
+function wedgeCosts({ tc, D, at }, lo, w, near) {
+  const own = tcLocate(tc, at(D, near, lo + w / 2)).vi;
+  // (what the mirror between this wedge and the next one costs a plume along it: the next copy's value, as
+  // this copy sees it. A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
+  // (and a mirror that turns time round costs too: the plume's two halves would run opposite ways in time)
+  const costs = (ang) => { const v = tc.vals[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
+  return { lo: costs(lo - w / 2), hi: costs(lo + 1.5 * w) };
+}
+
+function cuspNozzles(s) {
+  const { K, D, r, push, step } = s;
+  if (K !== 'H') return;
+  if (TUNE.cusp !== 'out') {
+    const d = clamp(TUNE.depth, 0, Math.max(0, -Math.log(Math.min(1, TUNE.apart * r))));
+    push(mul(D, mul(rot(-Math.PI / 2), mul(step(d), rot(TUNE.pitch)))), { sway: 0.45, gain: 1.1, up: 1, wells: deepWells(s, mul(D, rot(-Math.PI / 2))) });
+  }
+  if (TUNE.cusp !== 'in') {
+    const h = Math.max(0.12, Math.log(Math.max(1, 3.2 * r)));
+    push(mul(D, mul(horo(0.5), mul(rot(Math.PI / 2), mul(step(h), rot(0.35))))), { sway: 0.45, sub: 1 });
+  }
+}
+
+function idealCornerNozzles(s) {
+  const { K, D, r, push, step } = s;
+  if (K !== 'H') return;
+  const h = Math.max(0, Math.log(Math.max(1, 2 * TUNE.apart * r)));
+  if (TUNE.cusp !== 'out') push(mul(D, mul(horo(0.25), mul(rot(Math.PI / 2), mul(step(h), rot(Math.PI))))), { sway: 0.3, up: 1, wells: deepWells(s, mul(D, mul(horo(0.25), rot(-Math.PI / 2))), 0.5) });
+  if (TUNE.cusp !== 'in') push(mul(D, mul(horo(0.25), mul(rot(Math.PI / 2), step(h + Math.max(0.3, 5 * r))))), { sway: 0.3, gain: 0.85, sub: 1 });
+}
+
+/** One end of a handle: a port blows to one side of the waist, a round one to the other. */
+function handleNozzle({ a, D, push, beside }) {
+  const L = a.len || 2;
+  const room = Number.isFinite(a.room) ? a.room : 1.5;
+  if (a.kind === 'port') push(beside(D, 0.14 * L, clamp(0.54 * room, 0.22, 0.82), 0.35), { sway: 0.45, gain: 1.25 });
+  else push(beside(D, 0.20 * L, -clamp(0.46 * room, 0.20, 0.70), 0.42), { sway: 0.45, gain: 1.25 });
+}
+
+/** A mirror or a crosscap: one jet beside it, or where the surface has nothing else a row of them. */
+function lineNozzles(s) {
+  const { K, domain, a, D, r, r0, out, push, at, beside } = s, n = onLine(s, a);
+  if (n > 1) {
+    const off = 1.6 * r, home = at(beside(D, 0, off, 0), 0, 0);
+    const whole = K === 'S' ? TAU : [0.5, 1, 2].map((k) => k * (a.len || 2)).find((w) => sameOrbit(domain, home, at(beside(D, w, off, 0), 0, 0))) || a.len || 2;
+    for (let k = 0; k < n; k++) out.push({ kind: a.kind, fi: a.fi + k, order: a.order, J: beside(D, (whole * k) / n, off, 0.55), radius: r, base: r0, sway: 0.5, gain: 1 });
+  } else push(beside(D, 0, 1.3 * r, 0), { sway: a.kind === 'mirror' ? 0.75 : 0.55 });
+}
+
+function funnelNozzles(s) {
+  const { bodiless, anchors, P2D, a, D, r, push, beside } = s;
+  if (bodiless) {
+    // Pure funnels (e.g. 22f): place jet quarter-cuff past first cone point so choice doesn't flip under sliders.
+    const on = anchors.filter((b) => b.kind === 'cone').map((b) => { const E = mul(P2D, b.B); return coordOn(D, [E[2], E[5], E[8]]); }).filter(Number.isFinite);
+    const cuff = a.len > 0 ? a.len : on.length >= 2 ? 2 * Math.abs(on[1] - on[0]) : 2.4;
+    const mid = on.length >= 2 ? on[0] + 0.25 * cuff : a.side ? 0.5 * (a.len || 2.4) : 0;
+    push(beside(D, mid, 1.5 * r, -(Math.PI / 2 - clamp(TUNE.splay, 0, 1.2))), { sway: 0.35 });
+    return;
+  }
+  push(beside(D, 0, 0.5 * r, 0.4), { sway: 0.45 });
+  if (twice(s, a)) push(beside(D, 0.5 * (a.len || 2.4), -0.5 * r, -0.4), { sway: 0.45, sub: 1, up: 1 });
+}
+
+function halfFunnelNozzles(s) {
+  const { a, D, r, push, beside } = s;
+  push(beside(D, 0.25 * (a.len || 2.4), 0.5 * r, 0), { sway: 0.5, gain: 0.85 });
+  if (twice(s, a)) push(beside(D, 0.25 * (a.len || 2.4), -1.2 * r, -0.3), { sway: 0.5, gain: 0.85, sub: 1, up: 1 });
+}
+
+/** A rosette's dot: its jets blow in from a ring round the kept point. */
+function dotNozzles({ domain, a, D, r, r0, out, push, at, polar }) {
+  const n = a.n || 1, ring = ROSETTE_RING, plain = (rho, phi, tilt, more) => push(polar(D, rho, phi, tilt), { sway: 0.4, gain: 1, ...more });
+  if (a.mirror && n >= 2) {
+    const Dc = mul(D, rot(Math.PI / 2)), w = Math.PI / n, lean = clamp(TUNE.lean, 0.12, 0.5), probe = Math.max(2.5 * r, 0.02);
+    const turned = mirrored(domain, at(Dc, probe, w / 2)) !== (det3(Dc) < 0);
+    push(polar(Dc, ring, (turned ? lean : 1 - lean) * w, Math.PI + (turned ? 1 : -1) * 0.3), { sway: Math.min(0.5, 0.42 * w + 0.12), gain: 1 });
+  } else if (a.mirror) {
+    plain(ring, Math.PI / 2 + 0.2, Math.PI + 0.25, { sway: 0.45 });
+    plain(0.9 * ring, -Math.PI / 2 - 0.27, Math.PI - 0.35, { sway: 0.45, sub: 1 });
+  } else if (n >= 2) {
+    const turn = (2 * Math.PI) / n;
+    plain(ring, 0.62 * turn, Math.PI + 0.8, {});
+    if (n === 2) plain(0.82 * ring, 0.17 * turn, Math.PI + 0.65, { sub: 1 });
+  } else {
+    const three = [[1.0, 1.31, 0.62], [1.1, 3.32, 0.7], [0.92, 5.76, 0.55]];
+    three.forEach(([rho, phi, past], k) => out.push({ kind: 'dot', fi: a.fi + k, order: a.order, part: 0, J: polar(D, rho * ring, phi, Math.PI - past), radius: r, base: r0, sway: 0.5, gain: 1 }));
+  }
+}
+
+/** The edge of a frieze: one jet beside it, off any symmetry's own place. */
+function endNozzle({ domain, D, r, push, beside }) {
+  const J = beside(D, 0, 2.2 * r, 0.3);
+  push(fixedBySymmetry(domain, [J[2], J[5]]) ? beside(D, 0.5 * TUNE.apart * r, 2.2 * r, 0.3) : J, { sway: 0.5 });
+}
+
+/** A surface with no features: four jets on a sphere, at the corners of a tetrahedron, or two on a torus. */
+function freeNozzles({ K, domain, a, D, r, r0, out, polar }) {
+  const n = K === 'S' ? 4 : 2, TET = Math.acos(1 / Math.sqrt(3));
+  for (let k = 0; k < n; k++) {
+    const J = K === 'S' ? polar(D, k % 2 ? Math.PI - TET : TET, 0.4 + (Math.PI * k) / 2, k % 2 ? Math.PI + 1.2 : 1.2) : polar(D, 0.42 * Math.sqrt(domain.area || 2), 0.4 + Math.PI * k, 1.75);
+    out.push({ kind: 'free', fi: a.fi + k, order: 1, J, radius: r, base: r0, sway: 0.5, gain: 1 });
+  }
 }
