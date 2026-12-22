@@ -176,7 +176,7 @@ test('the page: the key in the bar, before the ⓘ, with no mark on it, the card
   // the key is there for a print that takes an assignment, and opens the card and shuts it
   assert.ok(ui.includes("printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);"));
   assert.match(ui, /if \(printTcEl\) printTcEl\.addEventListener\('click',[\s\S]{0,400}showKeyNote\(printTcEl[\s\S]{0,200}deps\.toggleTimeColor\(\)/);
-  assert.ok(ui.includes('stops = [...opts, ...(viscStop() ? [viscRangeEl] : [])]'), 'the keyboard in the list: the prints, the slider');
+  assert.ok(ui.includes('stops = [...opts, ...rows.flatMap((r) => r.stops())]'), 'the keyboard in the list: the prints, the slider');
   assert.ok(page.includes("key: $('print-tc'), back: $('print-tc'),"), 'and the card gives the keyboard back to it');
   assert.ok(ui.includes("deps.isTimeColorOpen() ) { deps.closeTimeColor();") || ui.includes('deps.isTimeColorOpen()) { deps.closeTimeColor();'), 'Escape closes the card from outside it');
   // the page: the store's listener, the card, the overlay
