@@ -25376,3 +25376,67 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 **Not tried.** His devices, Safari itself, Firefox, a real finger or Pencil.
 
 **Waiting for his look** · [Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [the guide to the code](minimal/README.md). The Jets themselves change next, by his second message of the day.
+
+## Mon 21 Dec 2026 · n-1221-121828 · A tutorial on how the time reversal is made and solved, at the level of the equations · Hub #506
+
+> Can you make a tutorial explaining how the reverse time flow works in Orbiflow, um, I did that recently. So create a tutorial standalone tutorial with maybe some simple simulated examples. Of how I create this symmetry with time reversal. I want to understand the equation level, how it's solved. So there is another tutorial making time symmetric animation. I want to do something like this, but also cover time reversal.
+
+Spoken to session `4f07bf61` at 12:18 PT. A page beside the app; nothing in `src/` changed.
+
+**Class.** An explanation of the time reversal of Time + Color (dd1db773, 81296b31, ee0f1160) wherever it reaches: the law and its values; the solver of turnings and offsets on every kind of relation (a mirror, a turn, a corner, a handle, a glide); both prints that keep it, the Clocks exactly and the Jets by a film; the surfaces of the card. Modelled on his "How to find a time-symmetric animation" (`docs/reports/clockwork-orbits/` of animated-groups-fable).
+
+**In the telemetry.** Not looked up: the ask names no view and no fault.
+
+**Built.** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/), `docs/reports/time-reversal/`, in fourteen sections:
+- the law `ink(g x, ε t + τT/m) = σ·ink(x, t)`, with a value as a motion of the period's circle: a rotation keeps time and a reflection turns it round;
+- the equations: turnings mod 2 by GF(2), and offsets mod m as twisted rows (the Fox derivatives at ε), with the rule each kind of relation gives;
+- the method in five steps, named as the code names them and linked at `8c6b1a60` (`tcRows`, `turningsOf`, `twistSums`, `solvedRows` and `offsetsNear`, `offsetsWith` and `solveOffsets`, `tcChecker` and `imageOf`);
+- the Clocks, and why a fluid cannot run backwards (the backward heat equation; friction picks a direction of time);
+- the Jets' film, solve and seam;
+- the checks, what is not built and his to decide (the Tenet note worked out), how it came to be, run it yourself, and where to go next.
+
+Nine live figures, simulated in the page:
+- the ∗442 kaleidoscope with the law drawn exactly;
+- the period's dial;
+- a wall in 1+1 D with its space-time group;
+- a corner's grid of offsets;
+- a small Time card on seven surfaces that presses as the app's does;
+- backward heat beside the film played backwards, and the shark fin;
+- the film's clock;
+- a small Jets on the processor: its solve under the app's bar words, and three rejected designs failing;
+- the seam's two exposures.
+
+Nine stills of the app, at build 7738bd4:
+- ∗642's Clocks at 0, 0.75, 1.5 and 3 s;
+- the Jets on ∗642 and 442 after the solve;
+- the Time card.
+
+The main path is 38,700 characters; the detail is in 23 folds, 64,900 characters in all. The repository's `README.md` lists the page.
+
+**Checks.**
+- `node docs/reports/time-reversal/code/check.mjs`: 35 of 35, against main `9b665006` and at `8c6b1a60`:
+  - the page's copy of the time law is the app's, word for word;
+  - `groups.json` is what `src/` gives;
+  - the card figure lands where the app's card lands in 20 worked and 1,176 random presses;
+  - the lag and seam figures' cores equal `src/tc-turn.js` on 263,354 and 36,745 cases;
+  - the 158 numbers of `code/models/` and the 60 of `code/sims.json` are the page's;
+  - every link into the app is pinned to that commit.
+- **An adversarial pass of 19 agents.** It ran on seven lenses: claims against the code in two halves, the maths, the figures in two halves, WebKit, a reader, and hygiene. It kept 81 findings and refuted none, and all were mended. Among them:
+  - the seam: the picture keeps the law only as far as the fluid repeats over a period;
+  - the solve: no rate for its fixed point follows from one fluid forgetting its start;
+  - at a lag of 0 the copy shows the picture of a period before.
+- A tightening moved the detail into folds. It was then checked statement by statement against the verified text.
+- Shots in headless Chrome for Testing at his sizes (443, 1376, 1705, 1325), at DPR 1, 2 and 2.44, light and dark.
+- WebKit (the Mac's own, through `tools/lib/webkit.mjs`) at the iPad's profile on the final build: all nine figures draw and nothing is logged.
+- Reduced motion and the keyboard in Chrome.
+- 19 of the page's "Open in Orbiflow" addresses in a local build of main.
+- `tools/jerk-daily/test/no-private.test.mjs` 12 of 12 and `test/no-device-ids.test.js` 2 of 2.
+
+- 0. The class is every place the time reversal reaches: every kind of relation in the rules and the solver, both prints, and the 24 surfaces of the turnings table, seven of which the card figure opens on.
+- 6. Every control of the figures acts, or is grey and says why. The card figure's grey keys say why when pressed, where the app's do nothing.
+- 8. The figures' loops stop out of view. The small Jets spends at most 3 ms of steps a frame.
+- 9. The figures' controls are names; the explanations are in the text, where a tutorial keeps them.
+
+**Not tried.** His devices (the iPads, the Pixels, the M5's own Safari), touch and the pencil, a screen reader, Firefox.
+
+**Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/), on the laptop.

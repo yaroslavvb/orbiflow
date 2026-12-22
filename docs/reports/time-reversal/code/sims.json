@@ -1,0 +1,487 @@
+{
+ "about": "The numbers the page quotes from its figures' own models, written by code/sims.mjs from code/figs/*-core.js. text is what the page shows (in a <span data-sim=\"key\">); value is the number as computed (12 significant figures); level \"full\" needs node code/sims.mjs --full (the small Jets' fluid, about a minute). code/check.mjs sets the page against this file.",
+ "made": {
+  "quick": {
+   "node": "v25.2.1",
+   "cores": "488a69f1527f"
+  },
+  "full": {
+   "node": "v26.13.0",
+   "seconds": 49.4,
+   "cores": "728ba7d0b4c1"
+  }
+ },
+ "values": {
+  "card.worked": {
+   "text": "20 of 20",
+   "value": "20 of 20",
+   "level": "quick",
+   "what": "the worked presses card-core replays from groups.json, and how many land as the app's card lands",
+   "from": "checkCard(groups.json)"
+  },
+  "corner.cases": {
+   "text": "4,368",
+   "value": 4368,
+   "level": "quick",
+   "what": "cases of the grid checked against the brute force and the rule by hand (p 2, 3, 4, 6; every turning; m 2, 3, 4, 6, 8, 12)",
+   "from": "checkCorner().cases"
+  },
+  "corner.default": {
+   "text": "8",
+   "value": 8,
+   "level": "quick",
+   "what": "pairs of offsets that fit at the figure's opening: a corner of 6, a turning, b keeping, ÷4",
+   "from": "grid(6, 1, 0, 4).count"
+  },
+  "corner.p3one": {
+   "text": "0",
+   "value": 0,
+   "level": "quick",
+   "what": "pairs that fit at a corner of 3 with one mirror turning, ÷4",
+   "from": "grid(3, 1, 0, 4).count"
+  },
+  "corner.p4both": {
+   "text": "16",
+   "value": 16,
+   "level": "quick",
+   "what": "pairs that fit at a corner of 4 with both mirrors turning, ÷4",
+   "from": "grid(4, 1, 1, 4).count"
+  },
+  "dial.ac": {
+   "text": "a·c = 3, c·a = 1",
+   "value": [
+    "3",
+    "1"
+   ],
+   "level": "quick",
+   "what": "a·c and c·a for ∗642's a = r1 and c = r2 at m = 4",
+   "from": "times(a, c, 4), times(c, a, 4)"
+  },
+  "heat.blowUp12": {
+   "text": "99",
+   "value": 99,
+   "level": "quick",
+   "what": "the same with an error of 1e-12 added to every cell",
+   "from": "blowUpTable(), noise 1e-12"
+  },
+  "heat.blowUp16": {
+   "text": "132",
+   "value": 132,
+   "level": "quick",
+   "what": "the same with an error of 1e-16 added to every cell (the figure opens there)",
+   "from": "blowUpTable(), noise 1e-16"
+  },
+  "heat.blowUpRoundoff": {
+   "text": "137",
+   "value": 137,
+   "level": "quick",
+   "what": "steps back until the solve's error is as large as the drop, with no error added (round-off alone)",
+   "from": "blowUpTable(), noise 0"
+  },
+  "heat.fin.gamma1": {
+   "text": "0.2249, 0.1187, 0.0490",
+   "value": [
+    0.224880385892,
+    0.118680742626,
+    0.0489871301551
+   ],
+   "level": "quick",
+   "what": "the moments (parts of the period) about which harmonics 1, 2 and 5 of the response are symmetric, at γ = 1",
+   "from": "finTable([1])"
+  },
+  "heat.fin.miss": {
+   "text": "0.845, 0.835, 0.701, 0.245",
+   "value": [
+    0.844950349458,
+    0.834757175341,
+    0.700664662816,
+    0.24516817019
+   ],
+   "level": "quick",
+   "what": "the best mirror's miss, as a share of the response's size, at γ = 0.25, 1, 4, 16",
+   "from": "finTable([0.25, 1, 4, 16])[i].err"
+  },
+  "heat.fourier.back": {
+   "text": "12.5, 2.45e4, 3.60e17, 1.69e70",
+   "value": [
+    12.5111309826,
+    24501.139526,
+    360367099222499840,
+    1.6864774387362295e+70
+   ],
+   "level": "quick",
+   "what": "exact Fourier: the top mode's factor back from t = 1, for N = 16, 32, 64, 128",
+   "from": "fourierTable([16, 32, 64, 128])[i].backFactor"
+  },
+  "heat.fourier.err": {
+   "text": "3.4e−15, 9.8e−12, 43.5",
+   "value": [
+    3.42355470687e-15,
+    9.84183629613e-12,
+    43.5269140587
+   ],
+   "level": "quick",
+   "what": "exact Fourier: the error coming back from u(1) as double precision holds it, for N = 16, 32, 64",
+   "from": "fourierTable(…)[i].errExact"
+  },
+  "heat.fourier.err128": {
+   "text": "2e54",
+   "value": 2.138157443613099e+54,
+   "level": "quick",
+   "what": "the same for N = 128, to one figure (its second depends on the engine's round-off)",
+   "from": "fourierTable(…)[3].errExact"
+  },
+  "heat.growth": {
+   "text": "1.3277",
+   "value": 1.32768,
+   "level": "quick",
+   "what": "the factor by which one explicit step back grows the ring's finest wiggle (N = 128, κ = 1e-3, dt = 0.005)",
+   "from": "wiggleGrowth(RING)"
+  },
+  "heat.wiggle16": {
+   "text": "130",
+   "value": 130,
+   "level": "quick",
+   "what": "steps for an error of 1e-16 lying wholly in the finest wiggle to reach the drop's size",
+   "from": "wiggleSteps(1e-16)"
+  },
+  "jets.grid": {
+   "text": "96 × 48",
+   "value": "96 × 48",
+   "level": "quick",
+   "what": "the small Jets' grid",
+   "from": "createJets().NX, .NY"
+  },
+  "jets.hard.cutAgree": {
+   "text": "0.996",
+   "value": 0.995733365878,
+   "level": "full",
+   "what": "hard mark: the cut at the two moments of agreement",
+   "from": "experiments().modes.hard.agree.cut"
+  },
+  "jets.hard.cutElsewhere": {
+   "text": "6.96",
+   "value": 6.9556315457,
+   "level": "full",
+   "what": "hard mark: the cut at the other readings",
+   "from": "experiments().modes.hard.agree.elsewhere"
+  },
+  "jets.hard.law": {
+   "text": "0.120",
+   "value": 0.120166323273,
+   "level": "full",
+   "what": "hard mark: the law's error in the 8th period",
+   "from": "experiments().modes.hard.last.law"
+  },
+  "jets.laid.cutElsewhere": {
+   "text": "2.78",
+   "value": 2.78080287261,
+   "level": "full",
+   "what": "film laid into the fluid: the cut at the wall at the other readings, 8th period",
+   "from": "experiments().modes.laid.agree.elsewhere"
+  },
+  "jets.laid.law": {
+   "text": "0.0821",
+   "value": 0.0820646988788,
+   "level": "full",
+   "what": "film laid into the fluid: the law's error in the 8th period",
+   "from": "experiments().modes.laid.last.law"
+  },
+  "jets.laid.leak": {
+   "text": "0.387",
+   "value": 0.386874508516,
+   "level": "full",
+   "what": "film laid into the fluid (81296b31): the share of the forward half's ink that is laid film that crossed the wall, 8th period",
+   "from": "experiments().modes.laid.last.leak"
+  },
+  "jets.laid.leakFirst": {
+   "text": "0.221",
+   "value": 0.220838526221,
+   "level": "full",
+   "what": "the same in the 2nd period",
+   "from": "experiments().modes.laid.periods[k = 1].leak"
+  },
+  "jets.mark": {
+   "text": "0.084, 0.375",
+   "value": [
+    0.084,
+    0.375
+   ],
+   "level": "quick",
+   "what": "the strip's zone and reach (a piece of depth 0.5, nozzle radius 0.056)",
+   "from": "createJets().zone, .reach"
+  },
+  "jets.off.sources.flow": {
+   "text": "9.12e−5",
+   "value": 0.0000911636174065,
+   "level": "full",
+   "what": "sources only without swirl confinement: the flow's change in the 8th period",
+   "from": "experiments({ curl: 0 }).modes.sources.last.flow"
+  },
+  "jets.off.sources.law": {
+   "text": "0.333",
+   "value": 0.333247255725,
+   "level": "full",
+   "what": "sources only without swirl confinement: the law's error in the 8th period",
+   "from": "experiments({ curl: 0 }).modes.sources.last.law"
+  },
+  "jets.off.two.flow": {
+   "text": "0.0352",
+   "value": 0.0352313946065,
+   "level": "full",
+   "what": "two exposures without swirl confinement: the flow's change in the 8th period",
+   "from": "experiments({ curl: 0 }).modes.two.last.flow"
+  },
+  "jets.plateau.offLast": {
+   "text": "2.41e−3",
+   "value": 0.00240958338602,
+   "level": "full",
+   "what": "the same: the change in the 24th period",
+   "from": "plateau().runs[1].flow at period 24"
+  },
+  "jets.plateau.offRatio": {
+   "text": "0.836",
+   "value": 0.835977808199,
+   "level": "full",
+   "what": "two exposures without confinement, 24 periods: the mean ratio of one period's change to the one before, periods 15 to 24",
+   "from": "plateau().runs[1].tail.ratio"
+  },
+  "jets.plateau.onLeast": {
+   "text": "0.035",
+   "value": 0.0349078830346,
+   "level": "full",
+   "what": "two exposures with confinement, run 24 periods: the least change of the flow over periods 15 to 24 (two figures: chaotic)",
+   "from": "plateau().runs[0].tail.least"
+  },
+  "jets.plateau.onMost": {
+   "text": "0.069",
+   "value": 0.0692821462738,
+   "level": "full",
+   "what": "the same: the most",
+   "from": "plateau().runs[0].tail.most"
+  },
+  "jets.plateau.onRatio": {
+   "text": "1.0",
+   "value": 1.03546844042,
+   "level": "full",
+   "what": "the same: the mean ratio of one period's change to the one before",
+   "from": "plateau().runs[0].tail.ratio"
+  },
+  "jets.solve": {
+   "text": "396, 397, 433, 717",
+   "value": [
+    396,
+    397,
+    433,
+    717
+   ],
+   "level": "quick",
+   "what": "the solve in the small Jets: the step after which the ring covers the need, the step the gain is first read, the step it is whole, and the steps left of 1,150",
+   "from": "createJets({ mode: \"two\" }) stepped 440 times"
+  },
+  "jets.sources.law": {
+   "text": "0.370",
+   "value": 0.369667084903,
+   "level": "full",
+   "what": "sources only (dd1db773): the law's error in the 8th period",
+   "from": "experiments().modes.sources.last.law"
+  },
+  "jets.sources.onward": {
+   "text": "0.352",
+   "value": 0.351871958291,
+   "level": "full",
+   "what": "sources only: the error read as if the wall kept time",
+   "from": "experiments().modes.sources.last.onward"
+  },
+  "jets.two.cutAgree": {
+   "text": "0.425",
+   "value": 0.425216794481,
+   "level": "full",
+   "what": "two exposures: the cut at the wall at the two moments of agreement, 8th period (1: a place like any other)",
+   "from": "experiments().modes.two.agree.cut"
+  },
+  "jets.two.cutElsewhere": {
+   "text": "0.945",
+   "value": 0.944506558192,
+   "level": "full",
+   "what": "two exposures: the cut at the wall at the other 22 readings of the 8th period",
+   "from": "experiments().modes.two.agree.elsewhere"
+  },
+  "jets.two.flow": {
+   "text": "0.0795",
+   "value": 0.0795366190787,
+   "level": "full",
+   "what": "two exposures (the app now), confinement 3.75: the forward half's flow against itself a period before, in the 8th period (root mean square, as a share of the flow)",
+   "from": "experiments({ periods: 8 }).modes.two.last.flow"
+  },
+  "jets.two.flowByPeriod": {
+   "text": "0.724, 0.751, 0.425, 0.288, 0.169, 0.109, 0.0795",
+   "value": [
+    0.724367756618,
+    0.751456050398,
+    0.424898974294,
+    0.288436718491,
+    0.169147294361,
+    0.109130503482,
+    0.0795366190787
+   ],
+   "level": "full",
+   "what": "the same in periods 2 to 8",
+   "from": "experiments().modes.two.periods[].flow"
+  },
+  "jets.two.flowSolveEnd": {
+   "text": "0.425",
+   "value": 0.424898974294,
+   "level": "full",
+   "what": "the same in the period the solve's 1,150 steps end in (the 4th)",
+   "from": "experiments().modes.two.periods[k = 3].flow"
+  },
+  "jets.two.law": {
+   "text": "0.0678",
+   "value": 0.0678053524149,
+   "level": "full",
+   "what": "two exposures: the law's error in the 8th period, Σ|P(ρy, s) − P(y, s − lag)| / ΣP",
+   "from": "experiments().modes.two.last.law"
+  },
+  "jets.two.onward": {
+   "text": "0.299",
+   "value": 0.299353645736,
+   "level": "full",
+   "what": "two exposures: the same error read as if the wall kept time (against s − τ)",
+   "from": "experiments().modes.two.last.onward"
+  },
+  "kaleido.agree": {
+   "text": "a: 0.75 s and 3.75 s; c: 1.5 s and 4.5 s",
+   "value": [
+    [
+     0.75,
+     3.75
+    ],
+    [
+     1.5,
+     4.5
+    ]
+   ],
+   "level": "quick",
+   "what": "when the two sides of home's walls a and c agree (seconds)",
+   "from": "wallMoments(φ(a)), wallMoments(φ(c))"
+  },
+  "kaleido.back": {
+   "text": "4",
+   "value": 4,
+   "level": "quick",
+   "what": "of those, how many turn time round",
+   "from": "closeValues().list.filter(isBack)"
+  },
+  "kaleido.values": {
+   "text": "0, r1, r2, 3, 1, r0, r3, 2",
+   "value": "0, r1, r2, 3, 1, r0, r3, 2",
+   "level": "quick",
+   "what": "the values of ∗442's copies at t4.r1.0.r2, in imageOf's order",
+   "from": "closeValues().list"
+  },
+  "lag.firstCover": {
+   "text": "396",
+   "value": 396,
+   "level": "quick",
+   "what": "the step after which the ring first covers the need, in the replay of a solve",
+   "from": "replaySolve().firstCover"
+  },
+  "lag.need": {
+   "text": "6.567",
+   "value": 6.56666666667,
+   "level": "quick",
+   "what": "seconds of film the ring must hold: a period, the fade and one picture",
+   "from": "turnNeed(6)"
+  },
+  "lag.short": {
+   "text": "1.9e−14",
+   "value": 1.86517468137e-14,
+   "level": "quick",
+   "what": "how far (seconds) the ring's cover falls short of the need at that step: the clock summed a sixtieth at a time (exactly, the two are equal there)",
+   "from": "replaySolve().shortBefore.by"
+  },
+  "lag.shortStep": {
+   "text": "395",
+   "value": 395,
+   "level": "quick",
+   "what": "the step before it, the last at which the ring does not cover the need",
+   "from": "replaySolve().shortBefore.step"
+  },
+  "lag.slots": {
+   "text": "42",
+   "value": 42,
+   "level": "quick",
+   "what": "places in the film's ring at T = 6 s",
+   "from": "turnSlots(6)"
+  },
+  "lag.solveSteps": {
+   "text": "1,150",
+   "value": 1150,
+   "level": "quick",
+   "what": "steps of the solve at T = 6 s",
+   "from": "turnSolveSteps(6)"
+  },
+  "lag.w2": {
+   "text": "0.84375",
+   "value": 0.84375,
+   "level": "quick",
+   "what": "the fade's weight w₂ at clock 0.8 s for τ = 1.5 s (lag 0.1 s)",
+   "from": "turnTimes(0.8, 1.5, 6).w2"
+  },
+  "seam.gapHalf": {
+   "text": "0.2525",
+   "value": 0.2525,
+   "level": "quick",
+   "what": "the largest channel gap between the colour shown and the colour the law asks for at g = 0.5",
+   "from": "seamNumbers().swapAtHalf"
+  },
+  "seam.hardStep": {
+   "text": "0.255",
+   "value": 0.255,
+   "level": "quick",
+   "what": "the hard mark's step in colour at the seam",
+   "from": "seamNumbers().hardStep"
+  },
+  "seam.onSeam": {
+   "text": "[0.3775, 0.31, 0.44, 0.8]",
+   "value": [
+    0.3775,
+    0.31,
+    0.44,
+    0.8
+   ],
+   "level": "quick",
+   "what": "the premultiplied colour on the seam (a = ½, v = 1, g = 1) of the blue and orange inks",
+   "from": "seamNumbers().onSeam"
+  },
+  "seam.reach442": {
+   "text": "0.50665",
+   "value": 0.506651451517,
+   "level": "quick",
+   "what": "442's reach R at t2.0.r0",
+   "from": "REACH_442"
+  },
+  "seam.zone442": {
+   "text": "0.084",
+   "value": 0.084,
+   "level": "quick",
+   "what": "442's zone ζ at t2.0.r0",
+   "from": "ZONE_442"
+  },
+  "wall.groups": {
+   "text": "Pm_x 1, Cm_x 2, Pg_x 1, P2m_xg_t 8, P2g_xg_t 8, P2 16",
+   "value": "Pm_x 1, Cm_x 2, Pg_x 1, P2m_xg_t 8, P2g_xg_t 8, P2 16",
+   "level": "quick",
+   "what": "how many of those settings give each space-time group",
+   "from": "checkWall(4).names"
+  },
+  "wall.settings": {
+   "text": "36",
+   "value": 36,
+   "level": "quick",
+   "what": "settings of two walls at ÷4 whose group the figure names",
+   "from": "checkWall(4).settings"
+  }
+ }
+}

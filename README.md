@@ -12,6 +12,7 @@ Explore surfaces using Conway's Orbifold notation.
 (todo: add picture of Dehn twist/Fenchel-Nielsen decomposition)
 
 - **Historical surfaces** on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/historical-surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/historical-surfaces) traces twelve milestones from Euclid to Costa, with illustrated orbifold symbols and links into the app.
+- **Tutorial:** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/) works through the time reversal of Time + Color at the level of the equations (the law, how the solver picks the reversals and the offsets, the Clocks, and the Jets' film, solve and seam), with nine live figures and the scripts that check it against the code (Mon 21 Dec 2026).
 - **Telemetry:** https://fn-telemetry.mathornament.workers.dev/
 - **Reports:** [Why you find the problems before the checks do](https://yaroslavvb.github.io/orbiflow/reports/why-you-find-problems-first/) (a meta-analysis, Fri 11 Dec 2026); [Why 60 Hz ghosts, and what a natural blur is](https://yaroslavvb.github.io/orbiflow/reports/ghosting-at-60hz/) (an investigation of the ghosting, Sat 12 Dec 2026); [What to make faster, and what to take out](https://yaroslavvb.github.io/orbiflow/reports/faster-and-leaner/) (an audit of the code for speed and for what can go, Sat 12 to Sun 13 Dec 2026)
 

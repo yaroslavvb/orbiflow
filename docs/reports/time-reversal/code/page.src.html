@@ -1,0 +1,1593 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to run time backwards in a symmetric animation</title>
+<meta name="description" content="A tutorial on time reversal in Orbiflow: the law a symmetric animation obeys when some copies run backwards, the linear equations it gives (mod 2 and mod m), how Orbiflow solves them exactly, why a fluid cannot simply run backwards, and the film, solve and seam that meet it.">
+<meta name="spacesheep:math" content="off">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<!-- style -->
+<style>
+  .timeline { list-style: none; padding-left: 0; }
+  .timeline > li { margin: 12px 0; padding-left: 12px; border-left: 2px solid var(--grid); }
+  td.agree { background: var(--third-soft); }
+  .settings td:first-child { white-space: nowrap; }
+  td code, .press td:first-child, .nw { white-space: nowrap; }
+  thead th.num { white-space: normal; }
+</style>
+</head>
+<body>
+<main>
+
+<p class="masthead">
+  <a href="https://yaroslavvb.github.io/orbiflow/">Orbiflow</a> · <span>reports</span> · <span>time reversal</span>
+</p>
+
+<p class="eyebrow">Tutorial</p>
+<h1>How to run time backwards in a symmetric animation</h1>
+
+<p class="byline">
+  Written for Yaroslav Bulatov on Mon 21 Dec 2026, from Orbiflow's code at
+  <a href="https://github.com/yaroslavvb/orbiflow/tree/8c6b1a60">8c6b1a60</a>. The time law's files were last
+  changed by 87a5adcf, a refactor that kept the law as it was; the Jets' film by ee0f1160.
+</p>
+
+<p class="lede">
+  Orbiflow draws one piece of a surface and copies it across the surface's walls until the copies fill the view.
+  Each copy may run late by a fixed part of the period, and since Sat 19 Dec 2026 a copy may also run its film
+  backwards. This page works through that at the level of the equations: the law the picture obeys, the linear
+  equations the law gives, how Orbiflow solves them exactly, and why the Jets' fluid needs a different answer
+  from the Clocks.
+</p>
+
+<nav class="toc-line" aria-label="Contents">
+  <ol>
+    <li><a href="#animation">The animation</a></li>
+    <li><a href="#symmetry">Its symmetry</a></li>
+    <li><a href="#equations">The equations</a></li>
+    <li><a href="#method">The method in five steps</a></li>
+    <li><a href="#clocks">The Clocks</a></li>
+    <li><a href="#fluid">Why a fluid cannot run backwards</a></li>
+    <li><a href="#film">The film</a></li>
+    <li><a href="#solve">The solve</a></li>
+    <li><a href="#seam">The seam</a></li>
+    <li><a href="#checks">Checks</a></li>
+    <li><a href="#limits">Where it stops</a></li>
+    <li><a href="#history">How it came to be</a></li>
+    <li><a href="#run">Run it yourself</a></li>
+    <li><a href="#next">Where to go next</a></li>
+  </ol>
+</nav>
+
+<div class="guide">
+  <dl>
+    <dt>The symmetry</dt>
+    <dd>How the copies of the piece repeat in space and in time, with time allowed to turn round (sections 1
+      and 2).</dd>
+    <dt>The equations</dt>
+    <dd>Which delays and reversals the surface's group allows: linear equations, mod 2 and mod <i>m</i>. And
+      what a fluid in a backward copy would have to do (sections 3 and 6).</dd>
+    <dt>The method</dt>
+    <dd>Orbiflow solves the first exactly, draws the Clocks from a formula, and meets the second with a film of
+      the forward fluid, a solve and a seam (sections 4 to 9).</dd>
+    <dt>The marks</dt>
+    <dd><b>Derived</b>: follows from the law by algebra, and a script of <code>code/</code> checks it. <b>In the
+      code</b>: what Orbiflow does at 8c6b1a60, with a link to the lines. <b>Measured</b>: a number a run of the
+      app gave, with the day and where it is written down. <b>A model</b>: a number from a small model written
+      for this page, not from the app; a figure's core or a script of <code>code/models/</code> gives it
+      again. The folds (▸) hold the counts, tables and particulars behind a step.</dd>
+  </dl>
+</div>
+
+
+<!-- ============================================================ animation ---->
+<h2 id="animation">The animation: half the copies run backwards<a class="hlink" href="#animation" aria-label="link to this section">#</a></h2>
+
+<p>
+  Open the square kaleidoscope ∗442 with the Clocks and the address <code>tc=t4.r1.0.r2</code>. The piece is a
+  right isosceles triangle whose three sides are mirrors, so every copy is the piece reflected across a chain
+  of walls. The address gives each wall a time. <code>t4</code> cuts the 6 s period into 4 parts of 1.5 s.
+  The three entries after it belong to the walls a, b and c, in the code's order, and an <code>r</code> marks a
+  wall that turns time round.
+</p>
+<ul>
+  <li>Across a (<code>r1</code>) the copy plays the home piece's film backwards, mirrored in time about 0.75 s.</li>
+  <li>Across b (<code>0</code>) the copy is a plain mirror image: the same moment, no delay.</li>
+  <li>Across c (<code>r2</code>) the film again runs backwards, mirrored about 1.5 s.</li>
+</ul>
+<p>
+  Walk across the walls in every way and you meet <b>8</b> kinds of copy: four run forwards
+  (<span class="fwd tag-fwd">forwards</span>) and four backwards (<span class="back tag-back">backwards</span>).
+  Across a, the two sides of the wall show the same picture at <b>0.75 s</b> and <b>3.75 s</b> and at no other
+  moment. Across c they agree at <b>1.5 s</b> and <b>4.5 s</b>. In between, one side's clock runs forwards and
+  the other's backwards.
+</p>
+
+<figure class="fig" id="fig-kaleido">
+  <div class="fig-mount" data-fig="kaleido"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>The law, drawn exactly.</b> Each triangle is a copy of the piece at the phase the law gives it: blue (▶)
+    runs forwards, orange (◀) backwards. Press Play or drag the time, choose “across a”, and watch the two sides
+    of that wall match at 0.75 s and 3.75 s only. The table lists the 8 kinds of copy and the phase each shows now.
+  </figcaption>
+</figure>
+
+<p>
+  In Orbiflow the timing is live on three prints: the Clocks, Draw and the Jets (the Scrolls take only its
+  colours). The Clocks and Draw show each copy from a formula at its own time (<a href="#clocks">section 5</a>);
+  the Jets run a fluid, which cannot be run backwards (<a href="#fluid">section 6</a>), so they need a film, a
+  solve and a seam (sections 7 to 9). ∗642, the triangle with corners of 6, 4 and 2, gives the same numbers at
+  this address and is the worked example from <a href="#symmetry">section 2</a> on.
+</p>
+<p class="small">
+  Open it in Orbiflow:
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*442&amp;print=clocks&amp;tc=t4.r1.0.r2">∗442, Clocks</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2">∗642, Clocks</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*442&amp;print=jets&amp;tc=t4.r1.0.r2">∗442, Jets</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=jets&amp;tc=t4.r1.0.r2">∗642, Jets</a>.
+</p>
+
+
+<!-- ============================================================ symmetry ---->
+<h2 id="symmetry">Its symmetry: every wall moves the clock<a class="hlink" href="#symmetry" aria-label="link to this section">#</a></h2>
+
+<p>
+  <b>The law.</b> Orbiflow's time law, as
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/test/tc-spacetime.test.js#L8-L9">a test</a> and
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L10-L11">tc-kernel.js</a> state it:
+</p>
+<div class="eq">\[ \begin{gathered} \ink\big(g\,x,\ \varepsilon_g\,t + \tau_g\,T/m\big) = \sigma_g\cdot\ink(x,t),\\ \varepsilon_g = (-1)^{r_g} \end{gathered} \]</div>
+<p>
+  Here \(x\) is a place in the piece, \(t\) a time and \(g\) a symmetry of the surface (across a wall, the
+  reflection in it). \(T = 6\) s is the period while a timing is on
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-store.js#L160-L161">TC_PERIOD</a>), cut
+  into \(m\) parts by the Period ÷ chip: 2, 3, 4, 5, 6, 8 or 12. The offset \(\tau_g\), from 0 to
+  <span class="nw">\(m-1\)</span> parts, and the turn \(r_g\), 1 if \(g\) turns time round and 0 if it keeps time, are set
+  in the Time tab of Orbiflow's “Time + Color” card (<a href="#fig-card">a small copy</a> is in section 4);
+  \(\sigma_g\), the colour permutation, in its Color tab, and it is left alone here.
+</p>
+<p>
+  Read it twice. With <span class="nw">\(r_g = 0\),</span> the copy \(gx\) at time \(s\) shows what home showed at <span class="nw">\(s - \tau_g T/m\):</span> it
+  runs \(\tau_g\) parts late. With <span class="nw">\(r_g = 1\),</span> it shows what home showed at <span class="nw">\(\tau_g T/m - s\).</span> As \(s\) goes up,
+  that time goes down: home's film, played backwards.
+</p>
+<p>
+  <b>A value.</b> Orbiflow keeps what the law needs of a generator as its value
+  <span class="nw">\(\{p, t, r\}\):</span> the colour permutation, the offset \(t\) (the \(\tau\) above) and the turn
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L895-L916">tc-group.js</a>).
+  Without the colours, a value is a motion of the period's circle: it sends the moment \(x\) at which home shows a
+  picture, counted in periods and not a place here, to the moment the copy shows it:
+</p>
+<div class="eq">\[ x \;\mapsto\; (-1)^{r}\,x + \frac{t}{m} \pmod 1 \]</div>
+<p>
+  A value that keeps time turns the circle by <span class="nw">\(t/m\).</span> One that turns time round reflects it in the axis
+  through \(t/2m\) and <span class="nw">\(t/2m + \tfrac12\):</span> its two <b>mirror moments</b>, \(\tau T/2m\) and <span class="nw">\(\tau T/2m + T/2\).</span>
+  For <code>r1</code> at \(m = 4\) they are 0.75 s and 3.75 s; for <code>r2</code>, 1.5 s and 4.5 s. At a
+  mirror moment a place on the wall shows the same picture on both sides. The address lists the values after the
+  number of parts, one for each generator
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-store.js#L121-L158">tcText and
+  tcParse</a>).
+</p>
+
+<figure class="fig" id="fig-wall">
+  <div class="fig-mount" data-fig="wall"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>One wall in one dimension.</b> Home is right of the wall, its mirror copy left; a dot goes round a 6 s loop
+    at home, its trail showing which way time runs. It opens with the wall turning time round at offset ¼: the
+    copy's trail leads, and in the space-time picture (place across, time up) its world-line is home's turned half
+    round about the two mirror moments. Switch it to keep time and the offset moves to 0, by the first rule of
+    section 3. A second wall makes the figure name the pair's space-time group (the fold at the end of this
+    section).
+  </figcaption>
+</figure>
+
+<p>
+  <b>Products.</b> Two values compose as motions do, first \(b\) and then \(a\)
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L904-L908">valMul and
+  valInv</a>):
+</p>
+<div class="eq">\[ \begin{gathered} (p_a,t_a,r_a)\,(p_b,t_b,r_b) = \big(p_a\circ p_b,\ t,\ r_a\oplus r_b\big),\\ t = t_a + (-1)^{r_a}\,t_b \bmod m,\\ (p,t,r)^{-1} = \big(p^{-1},\ -(-1)^{r}\,t,\ r\big) \end{gathered} \]</div>
+<p>
+  The second offset is signed by the first value's turn. So a value that turns time is its own inverse in
+  time, two of them make one that keeps time, and the order matters: the time parts form the dihedral group
+  <span class="nw">\(D_m\).</span> At <span class="nw">\(m = 4\),</span> valMul(<code>r1</code>, <code>1</code>) = <code><span data-model="law-algebra.order.r1x1">r0</span></code> but
+  valMul(<code>1</code>, <code>r1</code>) = <code><span data-model="law-algebra.order.1xr1">r2</span></code>.
+</p>
+
+<figure class="fig" id="fig-dial">
+  <div class="fig-mount" data-fig="dial"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>A value is a motion of the period's circle.</b> Set A and B, each keeping time or turning it, and the
+    figure draws A·B and B·A and says whether they agree. It opens on a = <code>r1</code> and c = <code>r2</code> of
+    ∗642 at <span class="nw">\(m = 4\):</span> a·c, the forward value 3, turns the circle by three quarters, and c·a, the
+    value 1, by one quarter. “a and b of ∗642” sets B = b = <code>0</code>, which moves nothing.
+  </figcaption>
+</figure>
+
+<p>
+  <b>The copies' values.</b> The copy reached from copy \(C\) across its wall \(w\) gets
+  <span class="nw">\(v(Cw) = v(C)\cdot\varphi(w)\),</span> where \(\varphi(w)\) is the value written on that wall.
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L918-L932">imageOf</a> lists
+  every value the generators make. On ∗642 (and ∗442) at <code>t4.r1.0.r2</code>:
+</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>walk</th><th>value</th><th>runs</th><th>agrees with home</th></tr></thead>
+  <tbody>
+    <tr><td>home; b</td><td><code>0</code></td><td class="fwd tag-fwd">forwards</td><td>always</td></tr>
+    <tr><td>a; ab; ba</td><td><code>r1</code></td><td class="back tag-back">backwards</td><td>at 0.75 s and 3.75 s</td></tr>
+    <tr><td>c; bc; cb</td><td><code>r2</code></td><td class="back tag-back">backwards</td><td>at 1.5 s and 4.5 s</td></tr>
+    <tr><td>ac</td><td><code>3</code></td><td class="fwd tag-fwd">forwards</td><td>never: 4.5 s late</td></tr>
+    <tr><td>ca</td><td><code>1</code></td><td class="fwd tag-fwd">forwards</td><td>never: 1.5 s late</td></tr>
+  </tbody>
+</table>
+</div>
+<p>
+  Walk further and the values are <code>0</code>, <code>r1</code>, <code>r2</code>, <code>3</code>,
+  <code>1</code>, <code>r0</code>, <code>r3</code>, <code>2</code>: all 8 of <span class="nw">\(D_4\).</span> The forward ones are the
+  powers of <span class="nw">\(a\cdot c\),</span> the quarter turn about the 4-fold corner, a delay of 4.5 s.
+</p>
+<p>
+  <b>Exactly half run backwards.</b> <i>Derived.</i> Once any generator turns time, the turns make a map of the
+  group onto <span class="nw">\(\Z/2\),</span> and the copies that keep time are its kernel, a subgroup of index 2. So exactly
+  half the kinds of copy run backwards, on every surface and address with a reversal;
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/test/tc-spacetime.test.js#L399">a test</a> checks it.
+</p>
+<details>
+  <summary>The same symmetry in space-time: Xu and Wu's names, in 1+1 and 2+1 dimensions</summary>
+  <p>
+    A timing makes each symmetry of the surface a symmetry of space-time. Xu and Wu call the groups that arise
+    space-time groups (<a href="https://arxiv.org/abs/1703.03388">arXiv:1703.03388</a>); with time allowed to
+    turn round there are 13 in 1+1 dimensions and 275 in 2+1. <i>Derived:</i> the walls of a line make the
+    group <span class="nw">\(D_\infty\),</span> whose timings reach <span data-model="spacetime-1d.walls.reach">6</span> of the 13; a slide alone (the group \(\Z\)) reaches <span data-model="spacetime-1d.slide.more">2</span> more,
+    <span data-model="spacetime-1d.reached">8</span> in all.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <caption class="tcap">Timings of one dimension and their groups, each named by brute force in a model written for this page (<a href="code/models/spacetime-1d.mjs"><code>code/models/spacetime-1d.mjs</code></a>).</caption>
+    <thead><tr><th>generators</th><th>timing</th><th>group</th></tr></thead>
+    <tbody>
+      <tr><td>two walls keeping time</td><td>offsets 0 and 0</td><td><span data-model="spacetime-1d.keep.00">Pm<sub>x</sub></span></td></tr>
+      <tr><td>two walls keeping time</td><td>0 and ½</td><td><span data-model="spacetime-1d.keep.0h">Cm<sub>x</sub></span></td></tr>
+      <tr><td>two walls keeping time</td><td>½ and ½</td><td><span data-model="spacetime-1d.keep.hh">Pg<sub>x</sub></span></td></tr>
+      <tr><td>one wall turning time</td><td>the other at 0</td><td><span data-model="spacetime-1d.turn.0">P2m<sub>x</sub>g<sub>t</sub></span></td></tr>
+      <tr><td>one wall turning time</td><td>the other at ½</td><td><span data-model="spacetime-1d.turn.h">P2g<sub>x</sub>g<sub>t</sub></span></td></tr>
+      <tr><td>both walls turning time</td><td>any</td><td><span data-model="spacetime-1d.turn.both">P2</span></td></tr>
+      <tr><td>one slide</td><td>keeping or turning time</td><td><span data-model="spacetime-1d.slide">P1 or Pg<sub>t</sub></span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    The five never reached, <span data-model="spacetime-1d.never">Pm<sub>t</sub>, P2m<sub>x</sub>m<sub>t</sub>, P2g<sub>x</sub>m<sub>t</sub>,
+    Cm<sub>t</sub>, C2m<sub>x</sub>m<sub>t</sub></span>, are exactly those with a pure time mirror
+    <span class="nw">\(m_t: (x,t)\mapsto(x,-t+c)\).</span> A standing wave \(\cos kx\,\cos\omega t\) is <span data-model="spacetime-1d.standing">C2m<sub>x</sub>m<sub>t</sub></span>;
+    Xu and Wu's printed example is <span data-model="spacetime-1d.xuwu">P2m<sub>x</sub>g<sub>t</sub></span>. In 2+1 dimensions, with time drawn upwards
+    and \(\tau\) the motion's offset in parts, as in the law:
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>motion of the plane</th><th>keeps time</th><th>turns time round</th></tr></thead>
+    <tbody>
+      <tr><td>turn by \(2\pi/p\)</td><td>screw axis \(p_k\) (offset <span class="nw">\(kT/p\)),</span> or a plain axis</td><td>rotoreflection (\(p\) even)</td></tr>
+      <tr><td>half-turn about \(c\)</td><td>as for turns</td><td>inversion through \((c, \tau T/2m)\)</td></tr>
+      <tr><td>mirror</td><td>mirror plane, or glide plane with glide \(T/2\)</td><td>horizontal 2-fold axis on the mirror line, at height \(\tau T/2m\)</td></tr>
+      <tr><td>glide by \(u\)</td><td>glide plane with glide \((u, \tau T/m)\)</td><td>horizontal \(2_1\) screw axis</td></tr>
+      <tr><td>slide by \(u\)</td><td>translation \((u, \tau T/m)\)</td><td>horizontal glide plane at \(t = \tau T/2m\)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    So a mirror that turns time is a half-turn of space-time about its mirror line lifted to height <span class="nw">\(\tau T/2m\):</span>
+    that is why the wall figure's world-lines turn half round about two points.
+  </p>
+</details>
+
+
+<!-- ============================================================ equations ---->
+<h2 id="equations">The equations: every relation must come back on time<a class="hlink" href="#equations" aria-label="link to this section">#</a></h2>
+
+<p>
+  A relation of the surface's group is a walk across walls that ends on the copy it began on: <span class="nw">\(a^2\),</span> or
+  \((ab)^6\) round a corner of 6. So its value must be the identity too: no change of colour, none of time. That
+  gives two kinds of equation.
+</p>
+
+<h3 id="turnings">(i) Turnings, mod 2</h3>
+<p>A walk turns time once for each letter that turns it. To come back facing the same way, a relation needs an even number:</p>
+<div class="eq">\[ \sum_{g} n_g(w)\; r_g \equiv 0 \pmod 2 \]</div>
+<p>
+  \(n_g(w)\) is the exponent sum of \(g\) in the relation <span class="nw">\(w\).</span> These are the <b>plain rows</b>. Turns that satisfy
+  them all make a <b>turning</b>, a map of the group into <span class="nw">\(\Z/2\).</span> Turnings add like vectors over GF(2): if the
+  plain rows have rank \(\rho_2\) mod 2 over \(k\) generators, there are <span class="nw">\(2^{\,k-\rho_2}\),</span> the empty one included.
+</p>
+<p>
+  On ∗642 the relations \(a^2, b^2, c^2, (bc)^2, (ab)^6, (ca)^4\) give the plain rows \([2,0,0], [0,2,0],
+  [0,0,2], [0,2,2], [6,6,0],\) <span class="nw">\([4,0,4]\).</span> All are even, so the rank mod 2 is 0: each mirror may turn on
+  its own, and all \(2^3 = 8\) turnings are allowed. On ∗632 the corner of 3 gives <span class="nw">\([3,0,3]\),</span> which is
+  <span class="nw">\(r_a + r_c \equiv 0\)</span> mod 2: 4 turnings, 000, 010, 101 and 111.
+</p>
+
+<h3 id="twisted">(ii) Twisted sums, mod <i>m</i></h3>
+<p>
+  Fix the turning. A relation's time is then a signed sum of offsets, each letter's offset signed by the turns
+  of the letters <i>before</i> it. For <span class="nw">\(w = g_1^{e_1}\cdots g_n^{e_n}\):</span>
+</p>
+<div class="eq">\[ \begin{gathered} \operatorname{time}(w) = \sum_{j=1}^{n} c_j\,\tau_{g_j} \equiv 0 \pmod m,\\ c_j = \begin{cases} +\pi_j, & e_j = +1\\ -\pi_j\,\varepsilon_{g_j}, & e_j = -1 \end{cases}\qquad \pi_j = \prod_{i<j}\varepsilon_{g_i} \end{gathered} \]</div>
+<p>
+  Collected by generator, the coefficients make one <b>twisted row</b> per relation: the relation's Fox
+  derivative, evaluated at the signs. (The offsets form a crossed homomorphism, a 1-cocycle, into
+  <span class="nw">\(\Z/m\),</span> twisted by <span class="nw">\(\varepsilon\).)</span>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L262-L276">twistSums</a> builds
+  the row a letter at a time, with <code>sg</code> the running sign and <code>s</code> the letter's
+  <span class="nw">\(\varepsilon\):</span>
+</p>
+<pre><code>if (e &gt; 0) { c[g] += sg; sg *= s; }
+else { sg *= s; c[g] -= sg; }</code></pre>
+<p>
+  The signs are the product rule of section 2, <span class="nw">\(t = t_a + \varepsilon_a t_b\),</span> applied a letter at a
+  time. A worked row: on ∗642 under the turning 101 (a
+  and c turn, b keeps), walk <span class="nw">\((ca)^4\).</span> The sign flips after every letter:
+  \(+\tau_c - \tau_a + \tau_c - \tau_a + \cdots\) <span class="nw">\(= 4\tau_c - 4\tau_a\),</span> the row <span data-model="law-algebra.row.ca4">[−4,&nbsp;0,&nbsp;4]</span>. At
+  <code>t4.r1.0.r2</code> that is <span class="nw">\(-4 + 8 = 4 \equiv 0 \pmod 4\):</span> it comes back on time.
+</p>
+
+<details>
+  <summary>More twisted rows, a timing the torus refuses, and the rows checked against brute force</summary>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>surface</th><th>relation</th><th>turning</th><th>twisted row</th></tr></thead>
+    <tbody>
+      <tr><td>∗642</td><td><span class="nw">\((ab)^6\),</span> \((bc)^2\)</td><td>a and c</td><td><span data-model="law-algebra.row.642">[0,&nbsp;0,&nbsp;0], [0,&nbsp;0,&nbsp;0]</span></td></tr>
+      <tr><td>∗333</td><td>\((ac)^3\)</td><td>all three</td><td><span data-model="law-algebra.row.333">[3,&nbsp;0,&nbsp;−3]</span></td></tr>
+      <tr><td>o (torus)</td><td>\(aba^{-1}b^{-1}\)</td><td>a; a and b</td><td><span data-model="law-algebra.row.o">[0,&nbsp;−2]; [2,&nbsp;−2]</span></td></tr>
+      <tr><td>33∗23</td><td>\((c\,d\,a\,d^{-1}c^{-1}b)^3\)</td><td>none; 1100</td><td><span data-model="law-algebra.row.33x23">[3,&nbsp;3,&nbsp;0,&nbsp;0]; [3,&nbsp;−3,&nbsp;6,&nbsp;6]</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    On the torus at \(m = 4\) with a turning and b at a quarter, the commutator's value is the forward value
+    <span data-model="law-algebra.torus.commutator">2</span>, half a period late, so that timing is refused.
+  </p>
+  <p>
+    <i>Checked</i> by a model written for this page (<a href="code/models/law-algebra.mjs"><code>code/models/law-algebra.mjs</code></a>), with the app's own twistSums,
+    offsetsFit and tcRows against brute force: the corner rule and the rows disagree in <span data-model="law-algebra.corner.bad">0</span>
+    of <span data-model="law-algebra.corner.cases">6,556</span> cases of a corner and in <span data-model="law-algebra.polygon.bad">0</span> of
+    <span data-model="law-algebra.polygon.cases">128,634</span> cases on the app's polygons of mirrors, and twistSums gives the Fox derivative
+    in <span data-model="law-algebra.fox">2,000 of 2,000</span> random words.
+  </p>
+</details>
+
+<h3 id="rules">The rules</h3>
+<p><i>Derived.</i> Each kind of relation gives one rule, which can be checked by eye:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>relation</th><th>if it keeps time</th><th>if it turns time round</th></tr></thead>
+  <tbody>
+    <tr><td>a mirror, \(a^2\)</td><td><span class="nw">\(2\tau_a \equiv 0\):</span> 0, or half the period when \(m\) is even</td><td>nothing: any offset</td></tr>
+    <tr><td>a turn, \(g^p\)</td><td>\(p\,\tau_g \equiv 0\)</td><td>only for even <span class="nw">\(p\);</span> then nothing</td></tr>
+    <tr><td>a corner, \((ab)^p\)</td><td>both keep: <span class="nw">\(p(\tau_a+\tau_b) \equiv 0\);</span> odd <span class="nw">\(p\):</span> \(\tau_a = \tau_b\)</td><td>one turns: only for even <span class="nw">\(p\),</span> then nothing; both: \(p(\tau_a-\tau_b) \equiv 0\)</td></tr>
+    <tr><td>a handle, \(aba^{-1}b^{-1}\)</td><td>nothing</td><td>a turns: <span class="nw">\(2\tau_b \equiv 0\);</span> b: <span class="nw">\(2\tau_a \equiv 0\);</span> both: \(2(\tau_a-\tau_b) \equiv 0\)</td></tr>
+    <tr><td>a glide \(g\)</td><td>—</td><td>its square, a slide, keeps time with no delay: in values <span class="nw">\((t, r)\),</span> \((\tau,1)(\tau,1) = (0,0)\)</td></tr>
+  </tbody>
+</table>
+</div>
+<p>
+  The mirror's row is <span class="nw">\(1 + \varepsilon_a\).</span> Where both mirrors of a corner turn, each pair \(ab\) adds
+  <span class="nw">\(\tau_a - \tau_b\);</span> where one turns, \(p\) must be even and the pairs cancel.
+</p>
+<details>
+  <summary>The clock's zero: why <code>t4.r1.0.r2</code> and <code>t4.r0.0.r1</code> are one animation</summary>
+  <p>
+    <i>Derived.</i> Move the clock's zero \(h\) parts later, so that every copy shows at \(s\) what it showed at
+    <span class="nw">\(s + hT/m\).</span> The offsets that keep time stay, and those that turn time move by <span class="nw">\(2h\):</span>
+  </p>
+  <div class="eq">\[ \tau'_g = \tau_g - (1-\varepsilon_g)\,h \]</div>
+  <p>
+    So <code>t4.r1.0.r2</code>, <code>t4.r0.0.r1</code>, <code>t4.r3.0.r0</code> and <code>t4.r2.0.r3</code> are one
+    animation, each with its zero <span data-model="law-algebra.zero.delay">0.75</span> s later than the one before: half a part
+    (<span class="nw">\(h = \tfrac12\)),</span> an eighth of the period
+    (<a href="code/models/law-algebra.mjs"><code>code/models/law-algebra.mjs</code></a> checks it on every copy). What carries meaning here is
+    \(\tau_a - \tau_c \equiv 3 \pmod 4\) and <span class="nw">\(\tau_b = 0\).</span> In the twisted rows the same fact reads: in every
+    row, the coefficients of the generators that turn time sum to zero, so a new zero keeps every fit
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/test/tc-spacetime.test.js#L248-L262">checked in
+    lines 248–262</a>).
+  </p>
+</details>
+
+<figure class="fig" id="fig-corner">
+  <div class="fig-mount" data-fig="corner"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>Two mirrors at a corner of order <i>p</i>.</b> Each cell of the grid is a pair of offsets
+    <span class="nw">\((\tau_a, \tau_b)\),</span> filled if it fits <span class="nw">\(a^2\),</span> \(b^2\) and <span class="nw">\((ab)^p\),</span> whose rows stand beside it. It
+    opens on ∗642's corner of 6, a turning and b keeping time: <span data-sim="corner.default">8</span> cells fit. With
+    <span class="nw">\(p = 4\),</span> both mirrors turning and <span class="nw">\(m = 4\),</span> all <span data-sim="corner.p4both">16</span> fit; make one keep time
+    and its offset must be 0 or ½. With \(p = 3\) and one mirror turning no cell fits: \((ab)^3\) would turn time
+    an odd number of times.
+  </figcaption>
+</figure>
+
+<p>
+  <b>Which generators may turn.</b> An odd corner ties its two mirrors: both turn or neither, so on ∗333, with
+  three corners of 3, none turns or all three do. A turn of odd order never turns time, and the card greys its
+  switch with the title “No time reversal for {name} on this surface”
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-ui.js#L438-L443">tc-ui.js</a>). An even
+  order is needed but not enough: 332, 532 and 237 have no turning.
+</p>
+<details>
+  <summary>How many turnings each surface has, as the app lists them</summary>
+<div class="table-wrap">
+<table>
+  <caption class="tcap">Turnings on each surface, the empty one included, as the app lists them (tcTurnings, counted in <a href="code/models/surfaces.mjs"><code>code/models/surfaces.mjs</code></a>).</caption>
+  <tbody>
+    <tr><td><span data-model="surfaces.turnings.1.sigs">ooo</span></td><td class="num"><span data-model="surfaces.turnings.1.count">64</span></td></tr>
+    <tr><td><span data-model="surfaces.turnings.2.sigs">∗2222, oo</span></td><td class="num"><span data-model="surfaces.turnings.2.count">16</span> each</td></tr>
+    <tr><td><span data-model="surfaces.turnings.3.sigs">∗642, ∗442, 2222, ∗2223</span></td><td class="num"><span data-model="surfaces.turnings.3.count">8</span> each</td></tr>
+    <tr><td><span data-model="surfaces.turnings.4.sigs">∗632, 442, o, ∗432, ∗3232 (at its first shape)</span></td><td class="num"><span data-model="surfaces.turnings.4.count">4</span> each</td></tr>
+    <tr><td><span data-model="surfaces.turnings.5.sigs">∗333, 632, 3∗3, 33∗23 (0000, 1100), ∗732, ∗237, ∗3333, ∗532</span></td><td class="num"><span data-model="surfaces.turnings.5.count">2</span> each</td></tr>
+    <tr><td><span data-model="surfaces.turnings.6.sigs">333, 332, 532, 237</span></td><td class="num"><span data-model="surfaces.turnings.6.count">1</span>: nothing turns</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+
+<!-- ============================================================ method ---->
+<h2 id="method">The method in five steps<a class="hlink" href="#method" aria-label="link to this section">#</a></h2>
+
+<div class="card">
+  <ol class="steps">
+    <li><a href="#step1">Gather the rows</a> → the relations' plain rows, from three sources.</li>
+    <li><a href="#step2">List the turnings</a> → the solutions of the plain rows mod 2.</li>
+    <li><a href="#step3">Twist the rows</a> → one integer row per relation, for the chosen turning.</li>
+    <li><a href="#step4">Find the nearest offsets</a> → the fits, and the one nearest what was asked.</li>
+    <li><a href="#step5">Check and build the copies</a> → a refusal in words, or the copies' values.</li>
+  </ol>
+</div>
+
+<h3 id="step1">Step 1 · Gather the rows</h3>
+<p>
+  Every relation must come back, and there are infinitely many. It is enough that a set from which every
+  relation is made comes back: a word's value is the product of its letters' values, so a product of relations
+  comes back with them, and so does a relation walked in from anywhere and back out. <i>In the code.</i>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L340-L388">tcRows</a> gathers the
+  words once for a surface, from three places, and turns each into a plain row: a <b>ball</b> of the group,
+  walked out to depth 9 (40 on the sphere), where two walks reaching one copy make a relation; the <b>order
+  words</b>, \(g^p\) and <span class="nw">\((ab)^p\);</span> and <b>tcRelations</b>, read off the
+  piece's own sides by Poincaré's polygon theorem
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L170-L262">tc-kernel.js</a>).
+  Where it reads every wall of the piece, tcRelations alone is such a set: a presentation of the group.
+</p>
+<details>
+  <summary>Why tcRelations: the relation that a ball missed on 33∗23</summary>
+  <p>
+    Its comment says “these are all the relations there are: every other is made of them”
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L171-L176">tc-kernel.js, lines
+    171–176</a>). It came because the first two sources missed one: on 33∗23, <code>t6.3.0.0.0</code>
+    <span data-model="surfaces.hole.ball">passed</span> every row from the ball, but the piece's relation
+    <span class="nw">\((c\,d\,a\,d^{-1}c^{-1}b)^3\),</span> <span data-model="surfaces.hole.letters">18</span> letters long, forces \(\tau_a = \tau_b\) and came
+    back late by <span data-model="surfaces.hole.late">3 of 6</span> parts of the period, half a period. On o33, a ball alone judged
+    <span data-model="surfaces.o33">24 of 1,260</span> timings wrongly (<a href="code/models/surfaces.mjs"><code>code/models/surfaces.mjs</code></a>). dd1db773 closed the hole
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L178-L184">lines 178–184</a>),
+    and step 5 now refuses that timing with “These offsets do not fit the group:
+    <span data-model="surfaces.refuse.33x23">(c d a d⁻¹ c⁻¹ b)³ would not come back to where it began</span>.”
+  </p>
+</details>
+
+<h3 id="step2">Step 2 · List the turnings</h3>
+<p>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L414-L444">turningsOf</a> brings
+  the plain rows mod 2 to reduced echelon form and lists the solutions over the free columns (only the first 4,096
+  when 12 or more are free), the empty turning first, then those that turn the fewest generators, at most 64. A
+  switch that no turning can flip is grey
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-ui.js#L310-L337">canTurn</a>).
+</p>
+
+<h3 id="step3">Step 3 · Twist the rows</h3>
+<p>
+  For the chosen turning every word becomes a twisted row. The rows span a lattice
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L278-L311">twistedLattice</a>),
+  and the offsets that fit are those every row sends to 0 mod \(m\)
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L315-L323">offsetsFit</a>). On
+  ∗642 under 101 the app's own rows come down to two: <span class="nw">\([4,0,-4]\),</span> the worked row of \((ca)^4\) above
+  times <span class="nw">\(-1\),</span> and <span class="nw">\([0,2,0]\),</span> from b's mirror, which keeps time.
+</p>
+<details>
+  <summary>∗642's rows for all eight turnings</summary>
+  <p>
+    Brought to a triangle (turning a b c, 1 for a turn; the app's own rows, tcRows, as
+    <a href="code/groups.json"><code>code/groups.json</code></a> holds them):
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>turning</th><th>rows of the triangle</th></tr></thead>
+    <tbody>
+      <tr><td>000</td><td>\([2,0,0], [0,2,-2], [0,0,2]\)</td></tr>
+      <tr><td>100</td><td>\([0,2,-2], [0,0,2]\)</td></tr>
+      <tr><td>010</td><td>\([2,0,0], [0,0,2]\)</td></tr>
+      <tr><td>001</td><td>\([2,0,0], [0,2,0]\)</td></tr>
+      <tr><td>110</td><td>\([6,-6,0], [0,0,2]\)</td></tr>
+      <tr><td>101</td><td>\([4,0,-4], [0,2,0]\)</td></tr>
+      <tr><td>011</td><td>\([2,0,0], [0,2,-2]\)</td></tr>
+      <tr><td>111</td><td>\([2,-2,0], [0,2,-2]\)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+
+<h3 id="step4">Step 4 · Find the nearest offsets</h3>
+<p>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L363-L377">solvedRows</a> adds the
+  rows one at a time (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L211-L234">latticeAdd</a>),
+  then \(m\) times each unit row, into a triangle \(S\) over the integers whose leading numbers divide <span class="nw">\(m\).</span> A leading \(d\) on \(\tau_j\) leaves
+  \(d\) choices of \(\tau_j\) once the later offsets are chosen, so the fits number <span class="nw">\(\prod_j S_{jj}\).</span> Under 101
+  at <span class="nw">\(m = 4\),</span> \(S\) is diagonal, with <span data-model="surfaces.triangle.m4">4, 2, 4</span> down it: <span data-model="surfaces.triangle.m4.fits">32</span> fits, a and c free, b at 0 or 2 (half the period).
+</p>
+<p>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L379-L412">offsetsNear</a> then
+  picks the fit with the fewest offsets changed from those asked, working up the triangle and trying 0 changes,
+  then 1, up to 4, then any. At <span class="nw">\(m = 6\)</span> the rows tie a to c: under 101 the fits are c any, b in <span class="nw">\(\{0, 3\}\)</span> and a in
+  <span class="nw">\(\{c, c+3\}\);</span> asked for <code>1.1.2</code> (the offsets of a, b and c, in parts), it answers <code><span data-model="surfaces.near.answer">2.0.2</span></code>:
+  <span data-model="surfaces.near.changes">two</span> changes, and no fit needs fewer than <span data-model="surfaces.near.least">two</span>.
+</p>
+<details>
+  <summary>The triangle at m = 6, and what a press on an offset chip, a switch or Period ÷ does</summary>
+  <p>
+    At <span class="nw">\(m = 6\),</span> \(S\) has the rows <span data-model="surfaces.triangle.m6">[2,&nbsp;0,&nbsp;−2], [0,&nbsp;2,&nbsp;0], [0,&nbsp;0,&nbsp;6]</span>: <span data-model="surfaces.triangle.m6.fits">24</span> fits, c any, b in <span class="nw">\(\{0, 3\}\)</span> (0 or half the period), a in <span class="nw">\(\{c, c+3\}\)</span>
+    (the app's solvedRows, run in <a href="code/models/surfaces.mjs"><code>code/models/surfaces.mjs</code></a>).
+  </p>
+  <p>
+    A press on an offset chip goes through
+    <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L325-L347">offsetsWith</a>, which
+    holds the pressed offset and tries 0, 1, then 2 others changed; failing that,
+    <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-offset-solve.js#L37-L65">solveOffsets</a>
+    solves the rows by Gaussian elimination modulo each prime power of <span class="nw">\(m\),</span> joined by the Chinese
+    remainder theorem. The file it came in, with a5f9e851, says why
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-offset-solve.js#L1-L2">tc-offset-solve.js,
+    lines 1–2</a>):
+  </p>
+  <blockquote>A change to one mirror can force changes to an entire ring of mirrors. Solve the linear relations on
+    the other offsets instead of trying n^k settings.</blockquote>
+  <p>
+    A switch press (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-ui.js#L678-L683">setTurn</a>)
+    runs the same search on the plain rows mod 2, for the turning nearest the present one with that generator
+    flipped; offsetsNear then finds its offsets. A Period ÷ press
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-ui.js#L609-L620">setCount</a>) rescales
+    every offset so that half a period stays half a period
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-offset-solve.js#L5-L10">retimeOffsets</a>).
+    From <code>t4.r1.0.r2</code>, ÷8 gives <code>t8.r2.0.r4</code> and ÷12 <code>t12.r3.0.r6</code>; ÷2, ÷3, ÷5 and
+    ÷6 would put an offset between two parts, and the card refuses; at ÷3 it says “No solution with these delays
+    in 3 parts. Clear Time first to start over.”
+  </p>
+</details>
+
+<h3 id="step5">Step 5 · Check and build the copies</h3>
+<p>
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L423-L460">tcChecker</a> checks a
+  timing, from an address or a press, against the order words, the tcRelations words and a ball of depth 8, and
+  names the relation that does not come back
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L861-L862">the words</a>):
+  ∗632 at <code>t2.r1.0.0</code> gets “This time reversal does not fit the group: <span data-model="surfaces.refuse.632">(a c)³ would not come back to where it began</span>.”
+  A timing that passes goes to
+  <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-group.js#L918-L932">imageOf</a>, which
+  multiplies values until no new one appears: the kinds of copy.
+</p>
+
+<figure class="fig" id="fig-card">
+  <div class="fig-mount" data-fig="card"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>A small Time tab</b>, built from the app's generators and relations. Press the switches (▶ keeps
+    time, ◀ turns it), the offset chips and Period ÷: the card answers as the app does, in its words, and beside
+    it stand the plain rows, the twisted rows and one relation walked letter by letter. “Worked press” makes six
+    presses one at a time: ÷4, the four of the table below, then the switch of ∗6–∗2, the one press that moves
+    another offset: a's, from ¼ to 0.
+  </figcaption>
+</figure>
+
+<p>
+  <b>A worked press.</b> The card names generators by the corners they join, a = ∗6–∗4, b = ∗6–∗2,
+  c = ∗4–∗2; the refusals use the letters. From nothing set at ÷4 on ∗642, four presses, none of which moves
+  another offset or brings a message:
+</p>
+<div class="table-wrap">
+<table class="press">
+  <thead><tr><th>press</th><th>address</th><th>why</th></tr></thead>
+  <tbody>
+    <tr><td>switch ∗6–∗4</td><td><code>t4.r0.0.0</code></td><td>turning 100: every corner at a is even</td></tr>
+    <tr><td>¼ on ∗6–∗4</td><td><code>t4.r1.0.0</code></td><td>a turns, so its offset is free</td></tr>
+    <tr><td>switch ∗4–∗2</td><td><code>t4.r1.0.r0</code></td><td>turning 101</td></tr>
+    <tr><td>½ on ∗4–∗2</td><td><code>t4.r1.0.r2</code></td><td>rows <span class="nw">\([4,0,-4], [0,2,0]\):</span> <span class="nw">\(4 - 8 \equiv 0\),</span> \(2\cdot 0 = 0\)</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="stills one">
+  <figure>
+    <img src="assets/stills/card-642-time.png" alt="Orbiflow’s Time tab: Period ÷ 2, 3, 4, 5, 6, 8, 12 with 4 chosen. Rows: ∗6–∗4 mirror, ◀ on, ¼ chosen of 0, ¼, ½, ¾; ∗6–∗2 mirror, ▶, 0 chosen of 0 and ½; ∗4–∗2 mirror, ◀ on, ½ chosen of 0, ¼, ½, ¾. A Clear button." loading="lazy" width="356" height="270">
+    <figcaption><b>The app's own Time tab at <code>t4.r1.0.r2</code></b>, where the four presses end (build 7738bd4).
+      a (∗6–∗4) and c (∗4–∗2) turn time round (◀) with offsets ¼ and ½, the address's r1 and r2; b (∗6–∗2) keeps
+      time (▶) at 0, and as it keeps time it offers only 0 and ½.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2">Open it in Orbiflow</a></figcaption>
+  </figure>
+</div>
+<details>
+  <summary>Two more presses from <code>t4.r1.0.r2</code>, and switches that follow one another on ∗333</summary>
+  <p>From <code>t4.r1.0.r2</code>, either of two presses:</p>
+  <ul>
+    <li>Switch ∗6–∗2. The turning becomes 111, rows \([2,-2,0]\) and <span class="nw">\([0,2,-2]\).</span> The offsets 1.0.2 fail the
+      first, <span class="nw">\(2\cdot 1 - 2\cdot 0 = 2 \not\equiv 0\),</span> and the nearest fit moves a from 1 to 0:
+      <code>t4.r0.r0.r2</code>, “One delay changed to fit the symmetry.”</li>
+    <li>Switch ∗6–∗4 back. The turning becomes 001, rows \([2,0,0]\) and <span class="nw">\([0,2,0]\);</span> a now keeps time and
+      <span class="nw">\(2\cdot 1 \not\equiv 0\):</span> <code>t4.0.0.r2</code>, the same line.</li>
+  </ul>
+  <p>
+    Where an odd corner ties switches, the others follow and the card says so. On ∗333 at ÷2 any switch turns all
+    three, and the card names the two that followed: the switch of ∗3₁–∗3₂ says “∗3₂–∗3₃ and ∗3₁–∗3₃ follow, to
+    fit the group.” Then ÷3, ⅓ on ∗3₁–∗3₂ and ⅔ on ∗3₂–∗3₃ give
+    <code>t3.r1.r2.r0</code>: 6 kinds of copy, 3 backwards.
+  </p>
+  <p class="small">
+    Open it in Orbiflow:
+    <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r0.r0.r2">∗642 at t4.r0.r0.r2</a> ·
+    <a href="https://yaroslavvb.github.io/orbiflow/#k=*333&amp;print=clocks&amp;tc=t3.r1.r2.r0">∗333 at t3.r1.r2.r0</a> ·
+    <a href="https://yaroslavvb.github.io/orbiflow/#k=*632&amp;print=clocks&amp;tc=t4.r0.0.r0">∗632 at t4.r0.0.r0</a> ·
+    <a href="https://yaroslavvb.github.io/orbiflow/#k=*632&amp;print=clocks&amp;tc=t2.r1.0.0">∗632 at t2.r1.0.0 (refused)</a>.
+  </p>
+</details>
+
+
+<!-- ============================================================ clocks ---->
+<h2 id="clocks">The Clocks: the law drawn from a formula<a class="hlink" href="#clocks" aria-label="link to this section">#</a></h2>
+
+<p>
+  The Clocks need no solve. They draw copy \(v\) at the phase
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/clocks.js#L824-L831">clockPhase</a>)
+</p>
+<div class="eq">\[ q_v(s) = \operatorname{frac}\!\Big(\varepsilon_v\Big(\frac{s}{T} - \frac{\tau_v}{m}\Big)\Big) \]</div>
+<p>
+  and every picture of a scroll is a function of its phase, so the law holds exactly
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/clocks.js#L20-L26">clocks.js</a>). Home's
+  phase is <span class="nw">\(s/T\).</span> On ∗642 at <code>t4.r1.0.r2</code>, home and the <code>r1</code> copies both
+  show .125 at 0.75 s, and home and the <code>r2</code> copies both show .25 at 1.5 s: the mirror moments of a and c.
+</p>
+<details>
+  <summary>The phase of each kind of copy at five moments</summary>
+  <p>A shaded cell, in bold, equals home's: there the two show the same picture.</p>
+  <div class="table-wrap">
+  <table>
+    <caption class="tcap">Phases on ∗642 at <code>t4.r1.0.r2</code>, \(T = 6\) s.</caption>
+    <thead><tr><th>value</th><th class="num">0 s</th><th class="num">0.75 s</th><th class="num">1.5 s</th><th class="num">3 s</th><th class="num">4.5 s</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code> (home) ▶</td><td class="num">.000</td><td class="num">.125</td><td class="num">.250</td><td class="num">.500</td><td class="num">.750</td></tr>
+      <tr><td><code>r1</code> ◀</td><td class="num">.250</td><td class="num agree"><b>.125</b></td><td class="num">.000</td><td class="num">.750</td><td class="num">.500</td></tr>
+      <tr><td><code>r2</code> ◀</td><td class="num">.500</td><td class="num">.375</td><td class="num agree"><b>.250</b></td><td class="num">.000</td><td class="num agree"><b>.750</b></td></tr>
+      <tr><td><code>3</code> ▶</td><td class="num">.250</td><td class="num">.375</td><td class="num">.500</td><td class="num">.750</td><td class="num">.000</td></tr>
+      <tr><td><code>1</code> ▶</td><td class="num">.750</td><td class="num">.875</td><td class="num">.000</td><td class="num">.250</td><td class="num">.500</td></tr>
+      <tr><td><code>r0</code> ◀</td><td class="num agree"><b>.000</b></td><td class="num">.875</td><td class="num">.750</td><td class="num agree"><b>.500</b></td><td class="num">.250</td></tr>
+      <tr><td><code>r3</code> ◀</td><td class="num">.750</td><td class="num">.625</td><td class="num">.500</td><td class="num">.250</td><td class="num">.000</td></tr>
+      <tr><td><code>2</code> ▶</td><td class="num">.500</td><td class="num">.625</td><td class="num">.750</td><td class="num">.000</td><td class="num">.250</td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+<p>
+  Three parts of the Clocks show which way a copy's time runs, and so does Draw, a print of its own drawn the
+  same way.
+</p>
+<p>
+  <b>The one-way wipe.</b> His ask of Fri 11 Dec was for something “like the bucket slowly filling up, and then
+  emptying from the other side”. A band fills over \([0, 2q]\) while <span class="nw">\(q < \tfrac12\),</span> then drains
+  over <span class="nw">\([2q-1, 1]\),</span> starting from the end where it began to fill. Both edges of the ink travel the
+  same way along the band, so the ink always moves one way
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/clocks.js#L278-L284">fillSpan</a>). In a
+  backward copy it moves the other way.
+</p>
+<p>
+  <b>The shutter.</b> A moving edge is smeared over the last stretch \(d\Phi\) of phase
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/clocks.js#L404-L416">fillSweepBack</a>). A
+  backward copy's phase falls, so its smear covers <span class="nw">\([q, q + d\Phi]\):</span> either way the smear trails
+  the motion.
+</p>
+<p>
+  <b>The pencil and Draw.</b> A stroke drawn at home is laid in each copy at the moments that copy shows it, so
+  in a backward copy it comes out last point first. Draw shows every moving thing at its copy's time, and in a
+  backward copy balls fly back into their barrels.
+</p>
+<details>
+  <summary>The Clocks in numbers: one point of a band, the shutter, the pencil, Draw's wheel, and the model's counts</summary>
+  <p>
+    <i>A model</i> written for this page (<a href="code/models/clocks.mjs"><code>code/models/clocks.mjs</code></a>)
+    runs the app's own functions headless and gives every number below: the Clocks keep the law at every place and
+    moment it looked at, on three surfaces; with the backward copies read forwards instead, they do not.
+  </p>
+  <p>
+    The point <span data-model="clocks.point.along">0.3010</span> along a band, on ∗642 at <code>t4.r1.0.r2</code>, is inked over
+    <span data-model="clocks.point.home">0.903–3.903 s</span> at home, but over <span data-model="clocks.point.a">0–0.597 s and 3.597–6 s</span> across a, and
+    <span data-model="clocks.point.c">0–2.097 s and 5.097–6 s</span> across c. Each is half a period: across a it is home's window turned
+    about 0.75 s <span class="nw">(\(t \mapsto 1.5\text{ s} - t\)),</span> across c about 1.5 s (<span class="nw">\(t \mapsto 3\text{ s} - t\)).</span>
+  </p>
+  <p>
+    The shutter at <span class="nw">\(q = 0.2\),</span> <span class="nw">\(d\Phi = 0.03\):</span> a forward band is solid over
+    <span class="nw">[<span data-model="clocks.shutter.fwd.solid">0, 0.34</span>]</span> and smeared over <span class="nw">[<span data-model="clocks.shutter.fwd.smear">0.34, 0.40</span>]</span>; a backward one solid
+    over <span class="nw">[<span data-model="clocks.shutter.back.solid">0, 0.40</span>]</span> and smeared over <span class="nw">[<span data-model="clocks.shutter.back.smear">0.40, 0.46</span>]</span>.
+  </p>
+  <p>
+    The pencil: a point drawn at home at the time \(\mathit{now}\) is laid in a forward copy \(\tau T/m\) later,
+    and in a backward one <span class="nw">\((\tau T/m - 2\,\mathit{now}) \bmod T\)</span> later: in each, the first moment after it
+    at which the copy shows home's <span class="nw">\(\mathit{now}\).</span> For <code>r1</code> at <span class="nw">\(m = 4\),</span> \(\tau T/m\) is 1.5 s: a stroke
+    from 1.0 s to 1.4 s comes out in an <code>r1</code> copy at <span data-model="clocks.pencil.r1">6.5, 6.4, 6.3, 6.2, 6.1</span> s, half a second to a
+    tenth of a second into the next period, last point first. Draw shows every moving thing at its copy's time,
+    \(t - \tau T/m\) or <span class="nw">\(\tau T/m - t\).</span> A wheel turning 60° a second, read at \(t = 1\) s and a frame later,
+    turns from <span data-model="clocks.wheel.home">60° to 61°</span> at home and from <span data-model="clocks.wheel.r1">30° to 29°</span> in an <code>r1</code> copy, whose time is
+    <span class="nw">\(1.5\text{ s} - t\).</span>
+  </p>
+  <p>
+    The model's counts. A look is one place at one moment, set beside the place the generator carries it to at
+    the law's time: is each on its copy's scroll, and is the scroll inked there (clockAt)? The model looks at 7
+    places and 6 moments for each generator. Read forwards <span class="nw">(\(t + \tau T/m\)),</span> only the generators that
+    turn time are looked at, and only at the ink. Many such looks agree by chance, since the ink at two moments
+    is often the same; the law is what agrees at every one.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>surface and timing</th><th class="num">the law</th><th class="num">read forwards</th></tr></thead>
+    <tbody>
+      <tr><td>∗642 and ∗442 <code>t4.r1.0.r2</code></td><td class="num"><span data-model="clocks.law.642">126 of 126</span></td><td class="num"><span data-model="clocks.fwd.642">66 of 84</span></td></tr>
+      <tr><td>o <code>t4.r0.2</code></td><td class="num"><span data-model="clocks.law.o">84 of 84</span></td><td class="num"><span data-model="clocks.fwd.o">33 of 42</span></td></tr>
+      <tr><td>∗333 <code>t3.r1.r2.r0</code></td><td class="num"><span data-model="clocks.law.333">126 of 126</span></td><td class="num"><span data-model="clocks.fwd.333">99 of 126</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    The words a, b, c, ab, ac, ca and bc at 6 points and 7 moments gave <span data-model="clocks.words.checks">294</span> checks of the law and
+    <span data-model="clocks.words.bad">0</span> failures; read forwards, the reversing copies differ at <span data-model="clocks.words.fwd">40</span> of those places.
+  </p>
+</details>
+<p>
+  Below are the app's own Clocks (build 7738bd4) on ∗642 at <code>t4.r1.0.r2</code>, held at four moments. Home is
+  the triangle just above the centre, left of the vertical line, its wall a. The app draws every copy alike: its
+  blue is the scrolls' ink, not this page's mark for a copy that keeps time.
+</p>
+<div class="stills">
+  <figure>
+    <img src="assets/stills/clocks-642-0s.png" alt="Orbiflow’s Clocks on ∗642 at 0 s: a hyperbolic disc of triangles drawn in thin grey lines, one grey scroll in each, coloured blue along part of its length. Just above the centre, the scroll left of the vertical line is empty and its mirror image to the right is half blue." loading="lazy" width="550" height="550">
+    <figcaption><b>0 s.</b> Home's scroll is empty (phase 0); across a, the vertical line, its mirror image is
+      half full (phase .25), home's picture of 1.5 s. Across the ∗6–∗2 walls (b and its copies, such as the
+      horizontal line) the two sides always agree.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=0">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/clocks-642-0.75s.png" alt="The same disc at 0.75 s: the twelve scrolls round the centre each have a short blue piece at the end of the stem, and the picture is a mirror image across every line through the centre." loading="lazy" width="550" height="550">
+    <figcaption><b>0.75 s</b>, the moment about which a mirrors time (t ↦ 1.5 s − t). Home's scroll, its mirror
+      image and all twelve scrolls round the centre are a quarter full (phase .125): every line through the centre
+      is now a mirror of the whole picture. Across c, up and to the left, the scroll is three quarters full
+      (phase .375).
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=0.75">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/clocks-642-1.5s.png" alt="The same disc at 1.5 s: round the right-angled corner up and to the left of the centre, and round its copy on the horizontal line to the right, four half-blue scrolls mirror one another. Just above the centre the scroll left of the vertical line is half blue and the one to the right is empty." loading="lazy" width="550" height="550">
+    <figcaption><b>1.5 s</b>, the moment about which c mirrors time (t ↦ 3 s − t). The four scrolls round home's
+      right-angled corner, up and to the left, are half full (phase .25) and mirror one another; across a, home's
+      is half full and its mirror image empty. The right-angled corner on the horizontal line left of the centre
+      does not agree: its ∗4–∗2 wall has the value <code>r0</code>, which agrees at 0 s and 3 s.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=1.5">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/clocks-642-3s.png" alt="The same disc at 3 s: just above the centre, the scroll left of the vertical line is all blue, its mirror image to the right is blue only in the coil, and the scroll up and to the left of it is empty." loading="lazy" width="550" height="550">
+    <figcaption><b>3 s</b>, half a period on. Home's scroll is full (phase .5); across a its mirror image is
+      coloured over the inner half only (phase .75), and across c, up and to the left, the scroll is empty (phase
+      0). a agrees again at 3.75 s, c at 4.5 s.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=3">Open it in Orbiflow</a></figcaption>
+  </figure>
+</div>
+<p class="small">
+  Open it in Orbiflow:
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*442&amp;print=clocks&amp;tc=t4.r1.0.r2">∗442</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2">∗642</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*333&amp;print=clocks&amp;tc=t3.r1.r2.r0">∗333</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;print=clocks&amp;tc=t4.r0.2">o, the torus</a>.
+</p>
+
+
+<!-- ============================================================ fluid ---->
+<h2 id="fluid">Why a fluid cannot run backwards<a class="hlink" href="#fluid" aria-label="link to this section">#</a></h2>
+
+<p>
+  <b>What a backward copy asks.</b> Let \(\rho\) be a symmetry that turns time, with its own time \(\tau_\rho\)
+  in seconds. Of the ink \(c\) and the flow \(u\) the law asks
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js#L7-L8">fluid-turn-gl.js</a>):
+</p>
+<div class="eq">\[ \begin{gathered} c(y,s) = \sigma(\rho)\,c\big(\rho^{-1}y,\ \tau_\rho - s\big),\\ u(y,s) = -\,d\rho\cdot u\big(\rho^{-1}y,\ \tau_\rho - s\big) \end{gathered} \]</div>
+<p>
+  The flow turns against itself: a path \(x(t)\) at home is seen as <span class="nw">\(y(s) = \rho\,x(\tau_\rho - s)\),</span> so
+  <span class="nw">\(dy/ds = -d\rho\,x'(\tau_\rho - s)\).</span>
+</p>
+<p>
+  <b>The Jets' fluid.</b> <i>In the code.</i> Each step of 1/60 s, in the code's order
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-gl-step.js#L1056-L1248">fluid-gl-step.js</a>),
+  adds the jets' push and their ink; adds back the swirl the grid smooths away (vorticity confinement) and
+  smooths the flow; makes it lose no volume with Jacobi sweeps; then carries the flow, and the ink, along the
+  flow. Each step the flow loses a little to a friction \(\lambda\), and the ink a little at a rate \(\mu\). Roughly,
+</p>
+<div class="eq">\[ \begin{gathered} \partial_t u + (u\cdot\nabla)u = -\nabla p + \nu\,\Delta u - \lambda u + f,\\ \nabla\cdot u = 0,\qquad \partial_t c + u\cdot\nabla c = -\mu\,c + S \end{gathered} \]</div>
+<details>
+  <summary>The Jets' fluid in numbers: the push, the confinement, the sweeps, what a step keeps</summary>
+  <p>
+    <i>In the code</i> (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/jets.js">jets.js</a>,
+    <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-quality.js">fluid-quality.js</a>, <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/plan-fluid.js">plan-fluid.js</a>;
+    <a href="code/models/fluid.mjs"><code>code/models/fluid.mjs</code></a> reads the settings and works out what they mean). The jets push at
+    <span data-model="fluid.speed">28</span> nozzle radii a second; the confinement is <span data-model="fluid.curl">3.75</span>; the flow loses no volume after
+    <span data-model="fluid.jacobi">14</span> Jacobi sweeps. The flow keeps <span data-model="fluid.flow.step">0.986</span> of itself a step: a friction \(\lambda\) of
+    <span data-model="fluid.flow.rate">0.846</span> per second, <span data-model="fluid.flow.period">0.0062</span> of a motion left after a period. The ink keeps
+    <span data-model="fluid.ink.step">0.9955</span>: \(\mu\) = <span data-model="fluid.ink.rate">0.271</span> per second, <span data-model="fluid.ink.period">0.197</span> left after a period.
+  </p>
+</details>
+<p>
+  <b>Run it backwards.</b> <i>Derived.</i> Play the film backwards from a time <span class="nw">\(\tau\):</span>
+  <span class="nw">\(\tilde c(s) = c(\tau - s)\),</span> <span class="nw">\(\tilde u(s) = -u(\tau - s)\)</span> and <span class="nw">\(\tilde p(s) = p(\tau - s)\).</span> These solve the
+  same equations with <span class="nw">\(\nu\),</span> \(\lambda\) and \(\mu\) turned negative and the source \(S\) turned into a sink
+  <span class="nw">\(-S\);</span> the push \(f\) keeps its sign, read at <span class="nw">\(\tau - s\).</span> Ink grows and runs back into the
+  nozzles, friction pushes, viscosity sharpens. Viscosity run backwards is a backward heat equation, and so is
+  any spreading of the ink: for ink that spreads at a rate <span class="nw">\(\kappa\),</span>
+  <span class="nw">\(\partial_s \tilde c = -\kappa\,\partial_{xx} \tilde c\),</span> ill-posed in Hadamard's sense. Mode \(k\) grows like
+  <span class="nw">\(e^{\kappa k^2 s}\),</span> so the smallest error in the finest detail grows without bound. No forward step makes a
+  backward film.
+</p>
+<p>
+  <i>A model</i> written for this page, exact in Fourier
+  (<a href="code/models/heat-back.mjs"><code>code/models/heat-back.mjs</code></a>), shows how fast: a smooth drop on
+  a ring of 64 cells, run forwards for a time of 1 and back from data exact to double precision, comes back more
+  than <span data-model="heat-back.times64">43</span> times the drop's height off.
+</p>
+<p>
+  <b>Friction picks a direction of time.</b> <i>Derived.</i> Drive \(u' = -\gamma u + p(t)\) with a pulse
+  symmetric about <span class="nw">\(t = 0\).</span> Harmonic \(j\) of the response is \(p\)'s times <span class="nw">\(1/(\gamma + ij\omega)\),</span> symmetric
+  about its own instant <span class="nw">\(\arctan(j\omega/\gamma)/(j\omega)\);</span> the instants differ, so the sum is symmetric about
+  none: a shark fin. So the Jets' first design, <b>sources only</b> (dd1db773), cannot keep the law: it turns the
+  jets' timing round, but a backward copy's fluid still answers each push late, and puffs ink out where the law has
+  it running back in.
+</p>
+
+<figure class="fig" id="fig-heat">
+  <div class="fig-mount" data-fig="heat"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>Two ways back.</b> (A) A drop of ink spreads on a ring for 200 steps of the heat equation, and every step
+    is kept: that is the film. Solving the equation backwards multiplies the finest wiggle by
+    <span data-sim="heat.growth">1.3277</span> a step: with the added error of \(10^{-16}\) the figure opens with, the
+    solve's error is as large as the drop after <span data-sim="heat.blowUp16">132</span> steps back
+    (<span data-sim="heat.blowUpRoundoff">137</span> with round-off alone), while the film played backwards is exact at
+    every step. (B) A push symmetric about \(t = 0\) drives <span class="nw">\(u' = -\gamma u + p(t)\).</span> Raise \(\gamma\): the
+    harmonics' instants draw together and the response nears its mirror, but at no \(\gamma\) does it reach it.
+  </figcaption>
+</figure>
+<details>
+  <summary>The backward heat equation and the shark fin in numbers: the Fourier table, Hadamard's data, the figure's run</summary>
+  <p>
+    The model's drop spreads at <span class="nw">\(\kappa = 10^{-3}\),</span> run to \(t = 1\) and back:
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th class="num">grid</th><th class="num">top mode's factor back</th><th class="num">error back from exact data</th><th class="num">with an error of at most \(5 \cdot 10^{-11}\) added</th></tr></thead>
+    <tbody>
+      <tr><td class="num">16</td><td class="num"><span data-model="heat-back.factor16">12.5</span></td><td class="num"><span data-model="heat-back.exact16">3.4e−15</span></td><td class="num"><span data-model="heat-back.noisy16">3.2e−10</span></td></tr>
+      <tr><td class="num">32</td><td class="num"><span data-model="heat-back.factor32">2.45e4</span></td><td class="num"><span data-model="heat-back.exact32">9.8e−12</span></td><td class="num"><span data-model="heat-back.noisy32">1.7e−7</span></td></tr>
+      <tr><td class="num">64</td><td class="num"><span data-model="heat-back.factor64">3.60e17</span></td><td class="num"><span data-model="heat-back.exact64">43.5</span></td><td class="num"><span data-model="heat-back.noisy64">1.1e6</span></td></tr>
+      <tr><td class="num">128</td><td class="num"><span data-model="heat-back.factor128">1.69e70</span></td><td class="num"><span data-model="heat-back.exact128">2e54</span></td><td class="num"><span data-model="heat-back.noisy128">2.3e58</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    Hadamard's data \(\sin(2\pi n x)/n\) shrink as \(n\) grows, yet run back for a time of 1 they reach <span data-model="heat-back.hadamard">0.537, 5.18, 3.6e5, 6.8e25, 6.7e107</span>
+    for \(n\) = 5, 10, 20, 40, 80. A film played backwards is exact instead. Take a film of ink carried at speed
+    0.5 and spreading at <span class="nw">\(\kappa = 2\cdot 10^{-3}\)</span> (a drop of width 0.03 on a ring of 128 cells) and play it
+    backwards: read at \(s = 0.3\) of a film of length 1, it misses the forward law, its flow turned round, by
+    <span data-model="heat-back.film.forward">0.1516</span> in root mean square (twice \(\kappa\) times the root mean square of <span class="nw">\(c_{xx}\)),</span> and solves the
+    anti-diffusion equation to round-off, under <span data-model="heat-back.film.anti">1e−15</span>.
+  </p>
+  <p>
+    The figure's ring has 128 cells, with <span class="nw">\(\kappa = 10^{-3}\)</span> and a step of 0.005. In its own run the solve's
+    error is as large as the drop after <span data-sim="heat.blowUp16">132</span> steps back with an error of \(10^{-16}\) added to
+    every cell (the figure's starting setting; <span data-sim="heat.wiggle16">130</span> if it all lay in the finest wiggle) and
+    <span data-sim="heat.blowUp12">99</span> with <span class="nw">\(10^{-12}\).</span> In (B), at \(\gamma = 1\), harmonics 1, 2 and 5
+    are symmetric about <span data-sim="heat.fin.gamma1">0.2249, 0.1187, 0.0490</span> of the period, and the whole about none; at
+    \(\gamma\) = 0.25, 1, 4, 16 the best mirror misses the response by <span data-sim="heat.fin.miss">0.845, 0.835, 0.701, 0.245</span>
+    of its size (the heat figure's core). Lamb and Roberts give the pendulum with friction as the plain example of
+    a system with no reversing symmetry.
+  </p>
+</details>
+
+<p>So the backward copies cannot be run, only shown: the Jets keep a film of the forward fluid and play it backwards.</p>
+
+
+<!-- ============================================================ film ---->
+<h2 id="film">The film: the forward fluid, played backwards<a class="hlink" href="#film" aria-label="link to this section">#</a></h2>
+
+<p>
+  <i>In the code</i> (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L1-L49">tc-turn.js</a>).
+  One fluid runs forwards, everywhere, on the graphics card. Orbiflow keeps pictures of its ink and flow in a
+  ring: 36 a period, one every 1/6 s, in 42 places, enough for <span data-sim="lag.need">6.567</span> s: a period,
+  0.4 s more for the fade below, and one picture. The newest is always the fluid now.
+</p>
+<p>
+  <b>The lag.</b> A backward copy at time \(s\) must show home at <span class="nw">\(\tau - s\),</span> with \(\tau\) in seconds here,
+  the \(\tau_\rho\) of the last section. Of the times \(\tau - s + kT\) the film can show only one that has been. It
+  reads the latest:
+</p>
+<div class="eq">\[ \begin{gathered} \lag(s) = (2s - \tau) \bmod T,\\ a_1 = s - \lag(s) \equiv \tau - s \pmod T \end{gathered} \]</div>
+<p>
+  The lag grows twice as fast as the clock and comes round to nothing at \(\tau/2\) and <span class="nw">\(\tau/2 + T/2\):</span>
+  the mirror moments again, met from the film's side. There <span class="nw">\(a_1 = s\),</span> the partner as it is now; but the fade
+  below shows the partner as it was a period before, <span class="nw">\(a_2 = s - T\),</span> so the two sides agree only as far as
+  the fluid repeats from one period to the next.
+</p>
+<p>
+  <b>The fade.</b> A fluid never quite repeats, so where the lag comes round, the film read at \(a_1\) would jump
+  from a picture a period old to the newest. For the first 0.4 s of lag after it (0.2 s of clock) Orbiflow mixes
+  in the film a period before, <span class="nw">\(a_2 = a_1 - T\):</span> the colour is \((1 - w_2)\) of the film at \(a_1\) and
+  \(w_2\) of the film at \(a_2\)
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js#L280">fluid-turn-gl.js</a>), with
+</p>
+<div class="eq">\[ w_2 = 1 - x^2(3-2x),\qquad x = \lag/0.4 \]</div>
+<p>all \(a_2\) at a lag of 0, and none from 0.4 on.</p>
+<p>
+  <b>The carry.</b> Between two kept pictures Orbiflow does not cross-fade, which would show every moving thread
+  of ink twice. It carries each picture's ink along the film's own flow to the time read, by two midpoint steps,
+  and mixes the two. <i>A model</i> of the shader's carry
+  (<a href="code/models/film.mjs"><code>code/models/film.mjs</code></a>): a moving blob read halfway between
+  pictures shows one peak of <span data-model="film.carry.peak">1.000</span> when carried, two of <span data-model="film.fade.peak">0.526</span> when faded.
+</p>
+
+<figure class="fig" id="fig-lag">
+  <div class="fig-mount" data-fig="lag"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>The film's clock</b> for an offset \(\tau\) (1.5 s to start; \(T = 6\) s). In the first plot the lag over two
+    periods comes round to nothing at \(\tau/2\) and <span class="nw">\(\tau/2 + T/2\),</span> where the sides would agree for a fluid
+    that repeats, and the shaded strip after each is the fade; in the second the clock \(s\) and the film's
+    <span class="nw">\(a_1 \equiv \tau - s\)</span> cross at those moments. Beside them (below, on a narrow screen), the ring of 42
+    places, the newest live, with arrows to \(a_1\) and, in the fade, <span class="nw">\(a_2\).</span> Move \(\tau\) and the moments
+    move with <span class="nw">\(\tau/2\).</span>
+  </figcaption>
+</figure>
+<details>
+  <summary>The film in numbers: how ink is kept, the memory, the fade's weights, the clock at τ = 1.5 s, the carry's error</summary>
+  <p>
+    Ink is kept as its cube root in 8 bits, so faint ink keeps its detail: 0.001 is kept as
+    <span data-model="film.cube.code">26/255</span> and read back as <span data-model="film.cube.back">0.00106</span>. An ink picture is at most <span data-model="film.ink.desk">832</span> pixels
+    across within 120 MB on a desk, <span data-model="film.ink.touch">512</span> within 48 MB under a finger
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js#L49-L52">the budgets</a>; <a href="code/models/film.mjs"><code>code/models/film.mjs</code></a> works these numbers out again).
+  </p>
+  <p>
+    The fade's weight \(w_2\) at a lag of 0, 0.1, 0.2, 0.3 and 0.4 is <span data-model="film.w2">1, 0.84375, 0.5, 0.15625, 0</span>, and 0 after. At
+    \(\tau = 1.5\) s (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L36-L49">turnTimes</a>):
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th class="num">clock</th><th class="num">lag</th><th class="num">film time read</th><th class="num">\(w_2\)</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td class="num"><span data-model="film.clock0.lag">4.5</span></td><td class="num"><span data-model="film.clock0.at">−4.5 (≡ 1.5)</span></td><td class="num"><span data-model="film.clock0.w2">0</span></td></tr>
+      <tr><td class="num">0.75</td><td class="num"><span data-model="film.clock0_75.lag">0</span></td><td class="num"><span data-model="film.clock0_75.at">0.75</span></td><td class="num"><span data-model="film.clock0_75.w2">1</span></td></tr>
+      <tr><td class="num">0.8</td><td class="num"><span data-model="film.clock0_8.lag">0.1</span></td><td class="num"><span data-model="film.clock0_8.at">0.7</span></td><td class="num"><span data-model="film.clock0_8.w2">0.84375</span></td></tr>
+      <tr><td class="num">1.0</td><td class="num"><span data-model="film.clock1.lag">0.5</span></td><td class="num"><span data-model="film.clock1.at">0.5</span></td><td class="num"><span data-model="film.clock1.w2">0</span></td></tr>
+      <tr><td class="num">2.0</td><td class="num"><span data-model="film.clock2.lag">2.5</span></td><td class="num"><span data-model="film.clock2.at">−0.5 (≡ 5.5)</span></td><td class="num"><span data-model="film.clock2.w2">0</span></td></tr>
+      <tr><td class="num">3.75</td><td class="num"><span data-model="film.clock3_75.lag">0</span></td><td class="num"><span data-model="film.clock3_75.at">3.75</span></td><td class="num"><span data-model="film.clock3_75.w2">1</span></td></tr>
+      <tr><td class="num">5.9</td><td class="num"><span data-model="film.clock5_9.lag">4.3</span></td><td class="num"><span data-model="film.clock5_9.at">1.6</span></td><td class="num"><span data-model="film.clock5_9.w2">0</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    Where the lag is 0 the fade has it all: at clock 0.75 s the copy shows the film of −5.25 s, a period before the
+    0.75 s of the table, and at 3.75 s that of −2.25 s. The carry's midpoint step has an error of
+    <span data-model="film.carry.midpoint">2.31e−4</span>, against <span data-model="film.carry.euler">4.16e−3</span> for one Euler step.
+  </p>
+</details>
+
+
+<!-- ============================================================ solve ---->
+<h2 id="solve">The solve: one fluid that agrees with its own film<a class="hlink" href="#solve" aria-label="link to this section">#</a></h2>
+
+<p>
+  <b>The coupling.</b> <i>In the code.</i> The fluid runs on under the backward copies too, and across every wall
+  it pushes the forward fluid the film is made of. So that it pushes as the copy shown would, each step, before the
+  flow is made to lose no volume, the flow in the backward copies is drawn towards the film's, carried over by
+  \(\rho\) and turned against itself
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js#L176-L216">TURN_VEL_FS</a>):
+</p>
+<div class="eq">\[ \begin{aligned} u(y) \leftarrow{}& (1-w)\,u(y)\\ &{}+ w\,\big({-d\rho}\cdot u_{\text{film}}(\rho^{-1}y,\ \tau-s)\big),\\ w ={}& \operatorname{smoothstep}(0.5,\,0.9,\,a)\cdot g \end{aligned} \]</div>
+<p>
+  \(a\) is the mark of section 9 (0 in a forward copy, ½ on the seam, 1 deep in a backward copy) and \(g\) the
+  gain, which comes in by degrees.
+</p>
+<p>
+  <b>A fixed point.</b> Run the fluid for a period with its backward copies drawn towards a film \(F\): the
+  pictures it keeps make a new film, <span class="nw">\(\Phi(F)\).</span> Orbiflow wants <span class="nw">\(F = \Phi(F)\),</span> a fluid that repeats
+  beside its own film, and runs the fluid on to get it: the film's 6.567 s (a period, the fade and one picture) for
+  a first film, the gain faded in over
+  0.6 s, then two periods more, which the code calls sweeps
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L328-L338">TURN_SOLVE</a>):
+</p>
+<div class="eq">\[ \begin{aligned} \text{steps} &= \big\lceil (T + 0.4 + T/36 + 0.6 + 2T)\cdot 60 \big\rceil\\ &= \big\lceil 60 + 181\tfrac23\,T \big\rceil = 1{,}150 \end{aligned} \]</div>
+<p>
+  At \(T = 6\) s that is <span data-model="solve.split">394, 36, 720</span> steps for the first film, the ramp and the sweeps.
+  The solve starts once the piece has stood still for 350 ms
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-loop.js#L1535-L1541">fluid-loop.js</a>).
+  At best it takes <span data-model="solve.pace.mouse">2.93</span> s with a mouse at 60 Hz and <span data-model="solve.pace.touch">5.22</span> s under a finger, and a
+  bar says how far it has come.
+</p>
+<details>
+  <summary>The steps one by one, other periods, how the pace is set, what was measured, and what the bar says</summary>
+  <p>
+    Other periods give <span data-model="solve.periods">424 (2 s), 605 (3 s), 787 (4 s), 1,514 (8 s), 2,240 (12 s)</span> steps
+    (<a href="code/models/solve.mjs"><code>code/models/solve.mjs</code></a>). Step by step, the ring is ready at step <span data-sim="lag.firstCover">396</span> (it
+    counts from its first picture, kept at the end of step 1, and at step <span data-sim="lag.shortStep">395</span> the clock, summed a step at a time,
+    leaves its cover <span data-sim="lag.short">1.9e−14</span> s short of the 6.567 s it needs) and the gain whole at step 433, leaving 717 steps, 1.99 periods
+    (<a href="code/jets-check.mjs"><code>code/jets-check.mjs</code></a> replays the ring and the gain with the app's
+    functions).
+  </p>
+  <p>
+    The solve takes as many steps a frame as the frames allow
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L340-L366">createTurnPace</a>):
+    3 to start (2 under a finger), up to 8 (4), one more after six frames on time, one fewer after a late one,
+    judged against the shortest frame so far. The first rule judged against a picture's time, so on a screen of
+    30 a second the solve crawled at one step a frame: about <span data-model="solve.pace.old30">38.6</span> s from the moment the piece stood
+    still, the 39 s measured then (REQUESTS.md, in the entry for his asks of Sat 19 Dec, 22:57 and 23:21). The best
+    times above are what the app's createTurnPace gives when every frame is on time
+    (<a href="code/models/solve.mjs"><code>code/models/solve.mjs</code></a> runs it).
+  </p>
+  <p>
+    <i>Measured</i> on Sun 20 Dec in headless Chrome on a Mac mini, on the first film's build, and written in
+    81296b31's commit message: at the laptop's size, 3.6 to 4.5 s in the plane and the disc, 8 to 9 s in the band
+    and Klein's chart, and 15 s in the half plane, where each step also works the zoom window's fluid; 5 to 6 s at
+    the iPad's and the phone's sizes. None of those is his device.
+  </p>
+  <p>
+    The bar he asked for at 23:21 on Sat 19 Dec says “Solving the time reversal…”, for instance
+    “<span data-model="solve.bar.meta">45% · 2s</span>” at step 518, then “Time reversal solved”
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-loop.js#L277-L293">fluid-loop.js, lines
+    277–293</a>).
+  </p>
+</details>
+<p>
+  <b>Does it converge?</b> <i>Derived, for a model.</i> Take ink on a ring, carried at a speed <span class="nw">\(v\),</span> spreading at
+  \(\kappa\) and lost at a rate <span class="nw">\(\gamma\):</span> <span class="nw">\(c_t + v\,c_x = \kappa\,c_{xx} - \gamma c + f\).</span> Two runs under
+  the same forcing \(f\) differ by \(\delta\) with \(\tfrac{d}{dt}\tfrac12\lVert \delta\rVert^2 = -\kappa\lVert \delta_x\rVert^2\)
+  <span class="nw">\({}-\gamma\lVert \delta\rVert^2\),</span> so a period multiplies the difference by at most <span class="nw">\(e^{-\gamma T}\).</span> That
+  does not make \(\Phi\) a contraction: the film feeds the forcing, so two films are two forcings, of which the
+  estimate says nothing. No rate for \(\Phi\) follows, and Banach's theorem does not apply. Nor does the solve
+  measure its convergence: it runs its 1,150 steps.
+</p>
+<p>
+  <i>A model</i> of the ring, run as Orbiflow runs it, does settle: its change per period falls about tenfold a
+  period at first, and its picture keeps the law to <span data-model="ring.method.law">2.3e−6</span> of the ink's
+  <span data-model="ring.method.ink">0.567</span>. The small Jets of the figure below, a chaotic run, do not: in the
+  fourth period, where the 1,150 steps end, their forward flow still changes by
+  <span data-sim="jets.two.flowSolveEnd">0.425</span> of itself, and run on with the swirl confinement the change stops
+  falling. There may then be no periodic state to reach, and their picture keeps the law only as nearly as their
+  fluid repeats.
+</p>
+<details>
+  <summary>Convergence in numbers: the ring's contraction, the ring run as Orbiflow runs it, the small Jets run on</summary>
+  <p>
+    <i>A model</i> written for this page, with <span class="nw">\(v = 0.5\),</span> <span class="nw">\(\kappa = 10^{-3}\),</span> \(\gamma = 1\) and a period of 1
+    (<a href="code/models/ring.mjs"><code>code/models/ring.mjs</code></a>): the plain fluid's change from one period to the next fell to <span data-model="ring.contract.ratio">0.3516</span> of itself in
+    the twelfth period, under the bound <span class="nw">\(e^{-1}\) =</span> <span data-model="ring.contract.bound">0.3679</span>. Run as Orbiflow runs it, in one dimension,
+    the change per period fell <span data-model="ring.method.first">3.3e−3, 3.5e−4, 3.2e−5, 4.0e−6</span> over periods 3 to 6, then by only <span data-model="ring.method.tailRate">6 to 7</span> % a period, from
+    <span data-model="ring.method.period7">3.7e−6</span> in period 7 to <span data-model="ring.method.period14">2.3e−6</span> in period 14, and the law held to
+    <span data-model="ring.method.law">2.3e−6</span> of the ink's <span data-model="ring.method.ink">0.567</span>.
+  </p>
+  <p>
+    In the small Jets the forward flow changes by <span data-sim="jets.two.flow">0.0795</span> of itself in the eighth period. Run on with
+    the confinement, the change stops falling: over periods 15 to 24 it wanders between about
+    <span data-sim="jets.plateau.onLeast">0.035</span> and <span data-sim="jets.plateau.onMost">0.069</span> (the run is chaotic, so these last
+    figures differ a little from one JavaScript engine to another). Without the confinement it keeps shrinking,
+    <span data-sim="jets.plateau.offRatio">0.836</span> times a period.
+  </p>
+</details>
+
+<figure class="fig" id="fig-jets">
+  <div class="fig-mount" data-fig="jets"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>A small Jets on the processor</b>, a model and not the app: a strip of
+    <span data-sim="jets.grid">96 × 48</span> cells whose left half runs forwards and whose right half is its copy
+    across a wall that turns time (\(\tau = 1.5\) s). It solves as it comes into view, in the app's design, Two
+    exposures (the fold below has the other three): the bar runs the app's 1,150 steps, then the model runs on, a
+    point a period on the plots: the change of the forward flow, the law's error and the cut at the middle wall.
+    Give it half a minute at 4×: the change falls, then levels off from about period 15; turn Swirl confinement
+    off and it keeps falling.
+  </figcaption>
+</figure>
+<details>
+  <summary>The figure's four designs, and what each gives after eight periods</summary>
+  <p>
+    One jet puffs at home. “Sources only” is 19 Dec's design: the copy runs its own fluid, its jet firing at the
+    reversed times. “Film laid into the fluid” is the first film. With “Hard mark” each half shows only its own
+    exposure, so the wall is a cut. “Two exposures” is the app now: near the wall each side also shows the
+    other's (section 9). Until the ring holds 6.567 s of pictures both jets fire; then the film comes in. At 4×
+    eight periods take about 12 s where four steps fit in a frame, 48 s at 1×.
+  </p>
+  <p>
+    After 8 periods of two exposures the forward flow still differs from the period before by
+    <span data-sim="jets.two.flow">0.0795</span> of itself, and the picture misses the law by
+    <span data-sim="jets.two.law">0.0678</span> of its ink; read as if the wall kept time, by
+    <span data-sim="jets.two.onward">0.299</span>. With sources only it misses the law by
+    <span data-sim="jets.sources.law">0.370</span>: the copy's jet puffs ink out at the moments the law has ink
+    running back into it (section 6).
+  </p>
+</details>
+
+<p>
+  The app's own Jets (build 7738bd4), solved and stepped to the moments named: ∗642 at <code>t4.r1.0.r2</code> and
+  442 at <code>t2.0.r0</code>. The address cannot hold a moment of the Jets, so each link opens the view running;
+  the colours are the fluid's inks.
+</p>
+<div class="stills">
+  <figure>
+    <img src="assets/stills/jets-642-0.75s.jpg" alt="Orbiflow’s Jets on ∗642: a disc of glowing fluid blooms on black, a pale blue six-armed star at the centre, six orange blooms round it, blue and green blooms between, smaller copies towards the rim. It is nearly symmetric under every line through the centre." loading="lazy" width="550" height="550">
+    <figcaption><b>∗642, 0.75 s.</b> Across a the lag is 0: the backward copies show home's picture of 0.75 s,
+      one period earlier, and the picture is nearly a mirror image across the vertical line; nearly, because a
+      fluid never quite repeats.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=jets&amp;tc=t4.r1.0.r2">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/jets-642-2.25s.jpg" alt="The same Jets disc at 2.25 s: the centre bloom has three blue arms, and the six blue blooms between the orange ones alternate bright and dark. The picture is symmetric across the horizontal line but not across the vertical one." loading="lazy" width="550" height="550">
+    <figcaption><b>∗642, 2.25 s.</b> Across a the lag is now 3 s: the copies across the vertical line show home's
+      picture of 5.25 s. So a bright blue bloom faces a dark one across the vertical line, while across the
+      horizontal line (a copy of b, which keeps time) each faces its twin.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=jets&amp;tc=t4.r1.0.r2">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/jets-442-1.5s.jpg" alt="Orbiflow’s Jets on the flat surface 442: a square wallpaper on black of orange pinwheels, green ribbons and blue swirls. Large orange pinwheels at upper left and lower right; small orange squares at upper right and lower left." loading="lazy" width="500" height="500">
+    <figcaption><b>442, 1.5 s</b>, the view of his note of Sun 20 Dec, 12:02 (“some hard cutoffs”). Neighbouring
+      blocks of four copies run opposite ways: the backward ones show home's picture of 4.5 s (the large
+      pinwheels), the forward ones 1.5 s itself. Near each wall the other side's picture shows through and fades:
+      the second exposure.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=442&amp;print=jets&amp;tc=t2.0.r0">Open it in Orbiflow</a></figcaption>
+  </figure>
+  <figure>
+    <img src="assets/stills/jets-442-3s.jpg" alt="The same wallpaper at 3 s: four alike cream-and-orange pinwheels, two by two, with green ribbons round them and blue four-armed swirls between." loading="lazy" width="500" height="500">
+    <figcaption><b>442, 3 s.</b> With Period ÷ 2 and offset 0, every backward copy shows at time \(s\) home's
+      picture of <span class="nw">\(-s\),</span> so at 0 s and 3 s all the blocks agree and the four pinwheels look alike.
+      Close, not exact: the backward blocks show the picture of one period earlier.
+      <a href="https://yaroslavvb.github.io/orbiflow/#k=442&amp;print=jets&amp;tc=t2.0.r0">Open it in Orbiflow</a></figcaption>
+  </figure>
+</div>
+<p class="small">
+  Open it in Orbiflow:
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=jets&amp;tc=t4.r1.0.r2">∗642</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=*442&amp;print=jets&amp;tc=t4.r1.0.r2">∗442</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=442&amp;print=jets&amp;tc=t2.0.r0">442</a> ·
+  <a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;print=jets&amp;tc=t2.r0.r1">o, the torus</a>.
+</p>
+
+
+<!-- ============================================================ seam ---->
+<h2 id="seam">The seam: two exposures and one mark<a class="hlink" href="#seam" aria-label="link to this section">#</a></h2>
+
+<p>
+  <b>Two moments of agreement.</b> <i>Derived.</i> In ee0f1160's own words, “a wall where time turns round is a
+  door in time (s -&gt; tau - s), and its two sides agree only at the two moments of a period when the two times
+  are one”. This is Theorem 4.2 of Lamb and Roberts' survey (<a href="#next">section 14</a>; a symmetric periodic
+  orbit meets the reversing symmetry's fixed set exactly twice), for a reflection of the period's circle has exactly
+  two fixed points. So a picture showing
+  each side as it is breaks at the wall at all other moments.
+</p>
+<p>
+  <b>Two exposures.</b> <i>In the code</i> since ee0f1160. At every place Orbiflow shows the fluid's own ink
+  \(Y\) and the film's \(F\) (premultiplied, with opacities <span class="nw">\(Y_\alpha\),</span> <span class="nw">\(F_\alpha\)),</span> each laid over the
+  other by a mark \((a, v)\)
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L289-L313">turnOverOf</a>; the
+  shader's <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-shaders-common.js#L56">turnOver</a>).
+  With the gain whole:
+</p>
+<div class="eq">\[ \begin{aligned} P = {}&(1-a)\,\big(Y + v\,F\,(1 - Y_\alpha)\big)\\ {}+{}&a\,\big(F + v\,Y\,(1 - F_\alpha)\big) \end{aligned} \]</div>
+<p>
+  \(a\) says whose side a place is on (0 the fluid's, 1 the film's, ½ on the seam); \(v\) how much of the other
+  side's ink still shows (1 on the seam, 0 from the reach on). Both go by the distance \(d\) to the seam:
+</p>
+<div class="eq">\[ \begin{gathered} a = \tfrac12 \pm \tfrac12\,r\big(\min(1, d/\zeta)\big),\\ r(x) = \tfrac12\,x\,(3 - x^2),\\ v = 1 - \xi^2(3 - 2\xi),\qquad \xi = \min(1, d/R) \end{gathered} \]</div>
+<p>
+  plus in a backward copy, minus in a forward one. The zone \(\zeta\) is 1.5 nozzle radii, at most half the way
+  to a copy's middle. The reach \(R\) is three quarters of the way to a copy's middle, and never less than
+  \(\zeta\)
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L315-L326">turnZone and
+  turnReach</a>).
+</p>
+<p>
+  <b>How far the law holds on the picture.</b> <i>Derived.</i> <span class="nw">\(a(\rho y) = 1 - a(y)\),</span> <span class="nw">\(v(\rho y) = v(y)\),</span> and
+  \(P\) is unchanged when \(Y\) and \(F\) change places and \(a\) becomes <span class="nw">\(1-a\).</span> The film at <span class="nw">\(\rho y\),</span> read at
+  <span class="nw">\(s\),</span> shows the fluid at \(y\) at <span class="nw">\(a_1 \equiv \tau - s\):</span> just what the law asks for there. But the film at
+  <span class="nw">\(y\),</span> read at <span class="nw">\(a_1\),</span> shows the fluid at \(\rho y\) a period before <span class="nw">\(s\),</span> since
+  <span class="nw">\(a_1(a_1(s)) = s - T\).</span> So the picture at \(\rho y\) at \(s\) is the picture at
+  \(y\) at \(a_1\) only as far as the fluid repeats from one period to the next, and up to the carry between kept
+  pictures. The drawing turns a fluid that repeats into a picture that keeps the law, and the solve brings the
+  fluid near one that repeats: on the app's surfaces the picture differs from home at the law's time by 2.5 to
+  9.1 of 255 (<a href="#checks">section 10</a>).
+</p>
+<details>
+  <summary>The seam in numbers: where a ring's picture breaks, the zone and reach on real pieces, the identities, the hard mark</summary>
+  <p>
+    <i>A model</i> written for this page, the same ring in one dimension (<a href="code/models/ring.mjs"><code>code/models/ring.mjs</code></a>), shows where the
+    picture breaks. Where the flow leaves the wall into the forward side, the film can feed it, and the jump
+    shrinks as the grid grows finer: <span data-model="ring.seam.inflow">5.1e−5, 4.2e−6, 6.4e−7, 1.3e−7</span> at 64, 128, 256 and 512 cells. Where
+    the flow runs into the wall the jump stays, <span data-model="ring.seam.outflow">0.078, 0.080, 0.069, 0.050</span>, smoothed only by a layer of
+    diffusion about \(\kappa/v\) wide.
+  </p>
+  <p>
+    On the flat pieces tried \(\zeta\) is <span data-model="pieces.flat.zone">0.084</span>; on 442, \(R\) is
+    <span data-sim="seam.reach442">0.50665</span>; on ∗642, \(\zeta\) is <span data-model="pieces.zone642">0.03005</span> and \(R\) is <span data-model="pieces.reach642">0.10905</span>
+    (<a href="code/models/pieces.mjs"><code>code/models/pieces.mjs</code></a>).
+  </p>
+  <p>
+    <i>A model</i> written for this page runs the app's mark on <span data-model="pieces.views">9</span> views, 300 places each
+    (<a href="code/models/pieces.mjs"><code>code/models/pieces.mjs</code></a>): the identities hold to round-off, under <span data-model="pieces.identities">1e−12</span>. The swap
+    fails while the gain is below 1, the fluid changes from one period to the next, and the carry is not exact. The
+    small Jets of section 8 miss the law by <span data-sim="jets.two.law">0.0678</span> of their ink. A hard mark (no zone) keeps
+    the swap off the wall but jumps at the wall: in a one-dimensional toy of the drawing, whose fluid repeats and
+    whose film is exact by construction, by <span data-model="pieces.toy.jump0">0.40</span> at \(s = 0\) and <span data-model="pieces.toy.jump2">0.5464</span> at \(s\) = 2
+    and 5, and by 0 only at <span data-model="pieces.toy.zero">0.75 s and 3.75 s</span>.
+  </p>
+</details>
+
+<figure class="fig" id="fig-seam">
+  <div class="fig-mount" data-fig="seam"></div>
+  <noscript><p class="fig-error">This figure needs JavaScript; its caption says what it shows.</p></noscript>
+  <figcaption>
+    <b>The mark across a seam</b>, against the signed distance \(d\) from the wall: above, \(a\), \(v\) and the
+    flow's weight \(w\) of section 8; below, the colour shown (the
+    fluid's blue ink and the film's orange, each over the other), the colour the law asks for (read at \(-d\) with
+    the inks changed over), and how far apart the two are. Move the zone \(\zeta\) and the reach \(R\) (442's
+    <span data-sim="seam.zone442">0.084</span> and <span data-sim="seam.reach442">0.50665</span> to start): \(\zeta = 0\) is the hard mark, where
+    \(a\) jumps at the wall, and with \(g\) below 1 the two strips part: the law needs the whole gain.
+  </figcaption>
+</figure>
+
+<p>
+  <b>The designs that failed.</b> The first film (81296b31) laid the film's ink into the fluid's own in the
+  backward copies, by a yes-or-no mark per cell. The flow carried that ink into the forward copies, where it was
+  filmed and laid again a period later, a little further along: stripes, one more each period. And the stair of
+  cells let the sides meet as they were: a cut. He saw both at 12:02 on Sun 20 Dec. Meters came first
+  (277e136d), then the two exposures (ee0f1160), which never lay the film into the fluid. <i>Measured</i> the
+  same day: his 442 view's cut (the colours' step across the seam over their step nearby, 1 where there is no
+  seam) fell from 4.18 to 1.44, and o2's from 13.14 to 1.53, for 0.2 to 2.1 ms more a frame.
+</p>
+<details>
+  <summary>The meters: the cut and the change over a period, as measured and in the small Jets</summary>
+  <div class="table-wrap">
+  <table>
+    <caption class="tcap">Measured on Sun 20 Dec (the commit messages of 277e136d and ee0f1160, and the entry
+    n-1220-120202-1 of <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/REQUESTS.md">REQUESTS.md</a>): the cut at the seam (1 is a place like any other; the limit was 2.4), and the fluid's own picture's change over a period in 255ths, with the film shown and hidden.</caption>
+    <thead><tr><th>design</th><th class="num">cut</th><th class="num">change, shown</th><th class="num">change, hidden</th></tr></thead>
+    <tbody>
+      <tr><td>the first film</td><td class="num">2.8–13.1</td><td class="num">20.0–28.2</td><td class="num">4.8–8.9</td></tr>
+      <tr><td>two exposures</td><td class="num">1.04–1.63</td><td class="num">2.1–6.8</td><td class="num">3.3–8.5</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    Read it so: a cut near 1 is no seam to the eye, and a change with the film shown no larger than with it hidden
+    means the film adds nothing that grows from one period to the next.
+  </p>
+  <p>
+    <i>A model</i>, the small Jets of section 8, with a meter like the app's (the step across the middle wall
+    against the steps 6 to 16 cells from it; 1 is a place like any other), in its eighth period: with two
+    exposures the cut is <span data-sim="jets.two.cutAgree">0.425</span> at the two moments of agreement and
+    <span data-sim="jets.two.cutElsewhere">0.945</span> at the other readings; with the hard mark
+    <span data-sim="jets.hard.cutAgree">0.996</span> at the moments and
+    <span data-sim="jets.hard.cutElsewhere">6.96</span> elsewhere. With the film laid in, the film's ink that
+    crossed the wall is <span data-sim="jets.laid.leakFirst">0.221</span> of the forward half's ink in the second
+    period and <span data-sim="jets.laid.leak">0.387</span> in the eighth.
+  </p>
+</details>
+
+
+<!-- ============================================================ checks ---->
+<h2 id="checks">Checks: the law measured on the picture<a class="hlink" href="#checks" aria-label="link to this section">#</a></h2>
+
+<p>
+  <i>Measured</i> on the Jets, 19 and 20 Dec: the print stopped and stepped through a period and a half, the
+  picture read 24 times a period. Each number is the mean difference of colour (0 to 255) over the places the
+  first generator that turns time carries into view: <b>turned</b>, against home at the law's time;
+  <b>onward</b>, at the time a forward symmetry would give; <b>still</b>, against home now. A small turned number
+  beside large onward and still ones means the picture keeps the law: on nine views turned is 2.5 to 9.1, onward
+  and still 13.7 to 33.2. On two surfaces where only the
+  sources follow (section 11), turned is no smaller than the others, so the measure does tell when a picture
+  misses the law.
+</p>
+<details>
+  <summary>The measurements view by view, and the other checks: the Clocks, the solver, the commit's own tests, this page</summary>
+  <p>
+    Written in <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/REQUESTS.md">REQUESTS.md</a>, the
+    entry of Sat 19 Dec, 22:57 and 23:21.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>surface and timing</th><th class="num">turned</th><th class="num">onward</th><th class="num">still</th></tr></thead>
+    <tbody>
+      <tr><td>∗442 <code>t4.r1.0.r2</code></td><td class="num">3.1</td><td class="num">23.4</td><td class="num">24.5</td></tr>
+      <tr><td>2222 <code>t2.r0.r1.0</code></td><td class="num">6.2</td><td class="num">33.2</td><td class="num">33.2</td></tr>
+      <tr><td>o <code>t2.r0.r1</code></td><td class="num">3.8</td><td class="num">25.5</td><td class="num">25.5</td></tr>
+      <tr><td>×× <code>t2.r0.r1</code></td><td class="num">4.4</td><td class="num">19.6</td><td class="num">19.6</td></tr>
+      <tr><td>∗642 <code>t4.r1.0.r2</code></td><td class="num">2.9</td><td class="num">19.4</td><td class="num">20.6</td></tr>
+      <tr><td>o2 <code>t2.r0</code></td><td class="num">9.1</td><td class="num">25.6</td><td class="num">25.6</td></tr>
+      <tr><td>23∞ <code>t2.0.r0</code></td><td class="num">5.0</td><td class="num">32.7</td><td class="num">32.7</td></tr>
+      <tr><td>∗333, colours moved, <code>c2.1.1.1_t2.r0.r0.r0</code></td><td class="num">4.1 (25.0)</td><td class="num">20.5</td><td class="num">20.5</td></tr>
+      <tr><td>∗642, colours moved, <code>c2.1.1.1_t2.r0.r0.r0</code></td><td class="num">2.5 (14.9)</td><td class="num">13.7</td><td class="num">13.7</td></tr>
+      <tr><td>control: the sphere ∗532, sources only</td><td class="num">39.2</td><td class="num">28.7</td><td class="num">28.7</td></tr>
+      <tr><td>control: the frieze ∗∞∞, sources only</td><td class="num">21.0</td><td class="num">19.4</td><td class="num">19.4</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    In brackets, where the colours move: the turned number with the inks not turned. In real time
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/tools/jets-turn.mjs">tools/jets-turn.mjs</a>),
+    sixteen of seventeen surfaces with a film gave 1.5 to 5.8 against 17 to 41; the seventeenth, three funnels
+    (<code>fff</code>), gave 11 against 35, its copies lying too far out for the small picture to tell apart (read
+    three times finer, 7.0 against 44).
+  </p>
+  <ul>
+    <li><b>The Clocks</b>, run headless from the app's code (<a href="code/models/clocks.mjs"><code>code/models/clocks.mjs</code></a>): <span data-model="clocks.law.642">126 of 126</span> looks on ∗642 and
+      ∗442, <span data-model="clocks.law.333">126 of 126</span> on ∗333, <span data-model="clocks.law.o">84 of 84</span> on the torus, <span data-model="clocks.words.checks">294</span> checks with
+      <span data-model="clocks.words.bad">0</span> failures (section 5).</li>
+    <li><b>The solver</b> against brute force (<a href="code/models/law-algebra.mjs"><code>code/models/law-algebra.mjs</code></a>, <a href="code/models/surfaces.mjs"><code>code/models/surfaces.mjs</code></a>): <span data-model="law-algebra.corner.cases">6,556</span> corner
+      cases and <span data-model="law-algebra.polygon.cases">128,634</span> polygon cases, no mismatch. offsetsWith gave more than the fewest changes
+      in <span data-model="surfaces.with.random">152 of 20,000</span> random presses, and in <span data-model="surfaces.with.real">0 of 15,136</span> presses of real chips.</li>
+    <li><b>dd1db773's own checks</b>, written in its commit message: 5,131 unit tests (5,028 passed, 52 skipped, 51 failed: the 50 that clean
+      main fails and one timing test of the collector's that passes alone), the
+      space-time tests 21 of 21, its browser section 40 of 40.</li>
+    <li><b>This page</b>: the scripts of <a href="#run">section 13</a> set its claims against the app's code, and its
+      models give their numbers again.</li>
+  </ul>
+</details>
+<p>
+  <b>Not tried</b>: his phone, both iPads, his laptop's own screen, Safari itself, a finger, a pencil, a session
+  of hours. No verdict of his on the two exposures is written down yet: his note of 12:02 on Sun 20 Dec judged
+  the first film (<a href="#history">section 12</a>).
+</p>
+
+
+<!-- ============================================================ limits ---->
+<h2 id="limits">Where it stops, and what is his to decide<a class="hlink" href="#limits" aria-label="link to this section">#</a></h2>
+
+<p>
+  <b>Not built.</b> <i>In the code.</i> The film needs each backward copy's partner on the fluid's own grid. It is
+  not built on the sphere, the friezes or the rosettes
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js#L102-L113">turnFor</a>), on a
+  frieze's lattice, on a piece of more than 40 walls, or for a turn of the torus that does not carry the
+  fluid's torus onto itself
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js#L1147-L1198">tcTurnOf</a>).
+  There only the sources keep the law, and Orbiflow says so
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-loop.js#L253">fluid-loop.js</a>):
+  “Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.”
+</p>
+<details>
+  <summary>The particulars: a device without room, the torus's matrix, the walls, a cusp not looked at</summary>
+  <p>
+    On any surface with a film, where the graphics card has no room for the film's pictures or cannot make one of
+    its programs, Orbiflow says “Only the sources follow the time reversal. This device has no room to run the
+    fluid backwards.”
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-loop.js#L266-L269">fluid-loop.js, lines
+    266–269</a>, and <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js#L62-L63">fluid-turn-gl.js,
+    lines 62–63</a>). A turn carries the fluid's torus onto itself when its matrix in the torus's own coordinates
+    is of whole numbers: on ∗442 at <code>t4.r1.0.r2</code> the partner is \(y \mapsto My\) with \(M\) of rows
+    <span data-model="pieces.M442">[0,&nbsp;1], [1,&nbsp;0]</span>. No surface tried reaches 40 walls: o2 has
+    <span data-model="pieces.walls.o2">9</span>, 222222 has <span data-model="pieces.walls.222222">12</span>.
+  </p>
+  <p>
+    <b>Up a cusp, not looked at.</b> The mark knows the 96 sides of the seam nearest the piece. On 23∞ the list is
+    <span data-model="pieces.cusp">full</span>, so a place far up the cusp gets too large a distance. Nobody has looked at it yet.
+  </p>
+</details>
+<p>
+  <b>His to decide.</b> Each waits on his word, and nothing that needs the answer is built
+  (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/DESIGN_PRINCIPLES.md">DESIGN_PRINCIPLES.md</a>, “His
+  to decide”).
+</p>
+<ol>
+  <li>
+    <b>Tenet's regions.</b> His words at 12:02 on Sun 20 Dec: “The core idea is that I want things to be like in
+    the Tenet movie. There may be some fluids flowing forward in time, some flowing backward in time, and I could
+    also have some regions to be time-symmetric, where they look the same when I play them either forward or
+    backward.” Forward and backward regions are built: they are the copies. <i>Derived:</i> a region that looks
+    the same either way needs a pure time mirror, <span class="nw">\((x,t) \mapsto (x, -t + c)\),</span> and a timing gives
+    each symmetry of the surface one motion of time, the identity getting the identity; so no timing has one.
+    One reading was put to him: the band round a seam where both exposures show. His to say: whether the band is
+    the region he meant, its two widths (\(\zeta\) and \(R\) of section 9), and whether the whole picture should read
+    the same either way.
+    <details>
+      <summary>Why a fixed place is not enough, and what the band is symmetric in</summary>
+      <p>
+        <i>Derived.</i> At a place \(x\) that a reversing symmetry keeps fixed, the law gives
+        <span class="nw">\(\ink(x, \tau T/m - t) = \ink(x, t)\),</span> but such places are a mirror line or the centre of a
+        reversing turn, never a region. The band is symmetric between \(y\) and <span class="nw">\(\rho y\)</span> but not in time at
+        one place, except on the seam itself.
+      </p>
+    </details>
+  </li>
+  <li><b>Sharpness under a zoom.</b> A backward copy is only as fine as the film: <span data-model="film.ink.desk">832</span> pixels across the piece at
+    the laptop's size, <span data-model="film.ink.touch">512</span> at the iPad's size and in the band chart, 256 to 512 at the phone's, against 2,560
+    pixels over what the screen shows for a forward copy in a zoom window on the laptop
+    (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/REQUESTS.md">REQUESTS.md</a>). A film of the
+    window's own ink would mend it. His note of 12:02 on Sun 20 Dec reads two ways: a backward copy is to be as
+    sharp as a forward one, or the reversal is to stay whatever its faults.</li>
+  <li><b>Where the wall stands with no mirror.</b> On 442, 2222 or a torus the symmetry that turns time is a turn
+    or a slide, and which places run forwards is Orbiflow's choice: the sides of the surface's own piece. The
+    straight line of his 442 screenshot stood where Orbiflow had put it; it is soft now and stands in the same
+    place. His to say: whether that is enough, or both ways of time should show over the whole surface, with no
+    wall anywhere.</li>
+</ol>
+<p>
+  <b>An open question of this page</b>, from its model and not put to him: <b>confinement under a reversal.</b>
+  The small Jets settle with the swirl confinement off and only reach a plateau with it on. Should a reversal
+  turn it down?
+</p>
+
+
+<!-- ============================================================ history ---->
+<h2 id="history">How it came to be<a class="hlink" href="#history" aria-label="link to this section">#</a></h2>
+
+<p>
+  On Thu 10 Dec he asked for a control of the group's colours and times (“The time should specify an offset”),
+  and on Fri 11 Dec for the Clocks' band that fills and empties. On Sat 19 Dec he asked for “negation of time”
+  and “a corresponding solver which works with clocks and jets”: dd1db773 brought the switches, the law, the
+  solver and the exact Clocks that evening. For the Jets he asked for “the fluid running backwards” in some parts
+  “and a way to solve for it”, with a progress bar; it was built as a film of the forward fluid, played backwards.
+  The first film came early on Sun 20 Dec; after his note of 12:02 on its “hard cutoffs”, the two exposures
+  replaced it that evening.
+</p>
+<details>
+  <summary>The whole timeline, in his words, with the commits (times are Pacific)</summary>
+  <ul class="timeline">
+    <li><b>Thu 10 Dec.</b> “replace multiscale checkbox … by new control which allows me to specify coloring of the
+      group”, and “Note that it's both time and color. The time should specify an offset”.</li>
+    <li><b>Fri 11 Dec, 08:40.</b> The Clocks: “like the bucket slowly filling up, and then emptying from the other
+      side … So add another layer that's there specifically to illustrate animation symmetry.”</li>
+    <li><b>Sat 19 Dec, 17:46</b>, typed: “To my color and time controls, also support generic space-time crystal.
+      It's not only that I have offsets, but I also can do negation of time (as described in
+      <a href="https://arxiv.org/abs/1703.03388">https://arxiv.org/abs/1703.03388</a>). Under the color/time
+      control, design a proper UI that lets me all explore time reversal symmetries, and give a corresponding solver
+      which works with clocks and jets.”</li>
+    <li><b>Sat 19 Dec, 18:27.</b> a5f9e851 brings solveOffsets.</li>
+    <li><b>Sat 19 Dec, 22:45.</b> dd1db773, “Time + Color: a generator may turn time round (space-time crystals)”:
+      the switches, the law, the solver and the exact Clocks; on the Jets only the sources follow (build 9e86b0d7).
+      Three readings of what the Jets should do are put to him: what stands, the sources keeping the law; a period
+      of the fluid kept and played backwards in the copies that run backwards; or a fluid that loses nothing (no
+      fading, no viscosity).</li>
+    <li><b>Sat 19 Dec, 22:57.</b> His answer, taken as the second: “Is it possible to have some kind of time reversal
+      simulation? In other words, introduce the fluid running backwards, so have some parts of the picture run
+      forward and some backwards, and a way to solve for it. This is for the Jets.” At 23:21: “It's fine to have a
+      delay when solving it, so maybe if it's compute-intensive, give a progress bar to show it's computing.”</li>
+    <li><b>Sun 20 Dec, 00:24.</b> 81296b31: the first film, its solve and the bar (built 04:59, build 5cbfa0e3).</li>
+    <li><b>Sun 20 Dec, 09:00</b>, spoken: “I have the reversal line, which lets me select out of known reversals, but
+      I think I don't need it, so just keep the existing interface where I can select on the generators.” At 11:52:
+      “… the reversal needs to be gone. Also, there's a handle … it doesn't need that handle. It's fine where it
+      is.” Both done in fe45a5e5 at 17:39 (build 85e0ecd6).</li>
+    <li><b>Sun 20 Dec, 12:02</b>, typed with screenshots: ripples in the orange flow running in reverse on ∗632 at
+      <code>g1_c2.0.1_t2.0.r0</code>, and “some hard cutoffs” on 442 at <code>t2.0.r0</code>: “Basically, I appear to
+      have some hard transition, which I think is a discontinuity, so this looks unphysical.” And the Tenet note
+      (section 11).</li>
+    <li><b>Sun 20 Dec, 17:13.</b> 277e136d: meters for the seam's cut and the film in the fluid.</li>
+    <li><b>Sun 20 Dec, 17:43.</b> ee0f1160: the film as a second exposure of one forward fluid, never laid into it;
+      live at about 18:16.</li>
+    <li><b>Sun 20 Dec, 18:41.</b> “I think this used to have a 6-second period, whereas the new animation seems to run
+      much slower. Can you investigate? I like the old 6-second period much better.” Measured in headless Chrome, the
+      clock kept 1.000 of the wall clock's pace (<a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/REQUESTS.md">REQUESTS.md</a>,
+      the entry n-1220-184108, written in 6aec29dd), and at 19:05: “Okay, maybe I was wrong here.” Nothing changed.</li>
+    <li><b>Sun 20 Dec, 20:38.</b> 87a5adcf, a refactor; the law as it was.</li>
+    <li><b>Mon 21 Dec.</b> His ask for this page: “Can you make a tutorial explaining how the reverse time flow works
+      in Orbiflow, um, I did that recently. So create a tutorial standalone tutorial with maybe some simple simulated
+      examples. Of how I create this symmetry with time reversal. I want to understand the equation level, how it's
+      solved. So there is another tutorial making time symmetric animation. I want to do something like this, but
+      also cover time reversal.”</li>
+  </ul>
+  <p class="small">
+    The commits:
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/a5f9e851">a5f9e851</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/dd1db773">dd1db773</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/81296b31">81296b31</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/277e136d">277e136d</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/fe45a5e5">fe45a5e5</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/ee0f1160">ee0f1160</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/6aec29dd">6aec29dd</a> ·
+    <a href="https://github.com/yaroslavvb/orbiflow/commit/87a5adcf">87a5adcf</a>.
+  </p>
+</details>
+
+
+<!-- ============================================================ run ---->
+<h2 id="run">Run it yourself<a class="hlink" href="#run" aria-label="link to this section">#</a></h2>
+
+<p>
+  Every derivation, every claim about the code and every number from the figures and models can be checked from a
+  clone of Orbiflow with Node 20 or later. The models in <code>code/models/</code> are small programs written for
+  this page, most calling the app's own functions; measured numbers came from runs of the app and are not run
+  again. The checks read the clone's own <code>src/</code>: the page was written at 8c6b1a60, and at a later
+  commit a failing check names the claim the app has moved away from.
+  <a href="code/README.md"><code>code/README.md</code></a> says what each script does; none of these lines writes
+  into the page's folder.
+</p>
+<pre class="run"><code><span class="ln">git clone https://github.com/yaroslavvb/orbiflow &amp;&amp; cd orbiflow &amp;&amp; npm install</span>
+<span class="ln"># KaTeX, for the check that the page is what its source builds to</span>
+<span class="ln">npm install <span class="nw">--prefix</span> <span class="nw">/tmp/katex-env</span> katex@0.16.47</span>
+<span class="ln"># every check of the page, one line each <span class="nw">(about 20 s)</span></span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/check.mjs</span></span>
+<span class="ln"># the figures' simulations, headless: every number the page quotes from them, set against code/sims.json</span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/sims.mjs</span> <span class="nw">--check</span></span>
+<span class="ln"># the same with the small Jets' fluid run again <span class="nw">(under a minute)</span></span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/sims.mjs</span> <span class="nw">--check</span> <span class="nw">--full</span></span>
+<span class="ln"># the surfaces' groups, read from src/ and set against code/groups.json</span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/groups.mjs</span> <span class="nw">--check</span></span>
+<span class="ln"># one of the models written for this page: the numbers it gives the page, and what each means</span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/models/clocks.mjs</span></span>
+<span class="ln"># the page's copy of the time law is still the app's</span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/vendor-law.mjs</span> <span class="nw">--check</span></span>
+<span class="ln"># the page is what its source builds to <span class="nw">(it writes nothing)</span></span>
+<span class="ln">node <span class="nw">docs/reports/time-reversal/code/build.mjs</span> <span class="nw">--check</span> <span class="nw">--katex</span> <span class="nw">/tmp/katex-env/node_modules/katex</span></span></code></pre>
+<details>
+  <summary>Orbiflow's settings for a time reversal, at 8c6b1a60</summary>
+  <div class="table-wrap">
+  <table class="settings">
+    <caption class="tcap">Constants of
+      <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-store.js">tc-store.js</a>, <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-ui.js">tc-ui.js</a>,
+      <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-kernel.js">tc-kernel.js</a>, <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/tc-turn.js">tc-turn.js</a>,
+      <a href="https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/src/fluid-turn-gl.js">fluid-turn-gl.js</a> and, for the fluid, those <a href="code/models/fluid.mjs"><code>code/models/fluid.mjs</code></a> reads.</caption>
+    <tbody>
+      <tr><td>period</td><td>\(T = 6\) s while a timing is on</td></tr>
+      <tr><td>Period ÷</td><td>2, 3, 4, 5, 6, 8, 12; at least 2 while anything turns</td></tr>
+      <tr><td>relations</td><td>a ball of depth 9 (40 on the sphere), at most 6,000 elements; order words; tcRelations</td></tr>
+      <tr><td>check</td><td>a ball of depth 8, at most 5,000 elements</td></tr>
+      <tr><td>turnings</td><td>at most 64 listed; with 12 or more free columns, taken from the first 4,096</td></tr>
+      <tr><td>kinds of copy</td><td>Clocks 192; Jets 24, 36 on a wallpaper, 48 on a compact hyperbolic piece</td></tr>
+      <tr><td>film</td><td>36 pictures a period in 42 places; a fade of 0.4 s of lag; reads up to 0.06 s past the newest</td></tr>
+      <tr><td>film memory</td><td>120 MB on a desk, 48 MB under a finger; flow pictures at most 256 cells</td></tr>
+      <tr><td>seam</td><td>zone 1.5 nozzle radii, at most 0.5 of the depth; reach 0.75 of it; 96 sides; 40 walls</td></tr>
+      <tr><td>solve</td><td>60 steps a second; a first film, a ramp of 0.6 s and 2 periods run on (the code's sweeps), after 350 ms still: 1,150 steps</td></tr>
+      <tr><td>pace</td><td>3 to 8 steps a frame with a mouse, 2 to 4 under a finger</td></tr>
+      <tr><td>fluid</td><td>flow ×<span data-model="fluid.flow.step">0.986</span> and ink ×<span data-model="fluid.ink.step">0.9955</span> a step; confinement <span data-model="fluid.curl">3.75</span>; <span data-model="fluid.jacobi">14</span> Jacobi sweeps; viscosity <span data-model="fluid.viscosity">0.75</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+
+
+<!-- ============================================================ next ---->
+<h2 id="next">Where to go next<a class="hlink" href="#next" aria-label="link to this section">#</a></h2>
+
+<div class="footlinks">
+  <ul>
+    <li><a href="https://yaroslavvb.github.io/animated-groups-fable/reports/clockwork-orbits/">How to find a
+      time-symmetric animation</a> — the tutorial this one follows: delays without reversal, found for a
+      reaction–diffusion film in five steps.</li>
+    <li>S. Xu and C. Wu, “Space-time crystal and space-time group”,
+      <a href="https://arxiv.org/abs/1703.03388">arXiv:1703.03388</a>, and
+      <a href="https://doi.org/10.1103/PhysRevLett.120.096401">Phys. Rev. Lett. 120, 096401 (2018)</a>. C. Ke and
+      C. Wu, “Space-time crystallography and symmetry-enforced dynamical phenomena in 2+1 dimensions”
+      (<a href="https://arxiv.org/abs/2604.05619">arXiv:2604.05619</a>, 2026), which derives the 275 again.</li>
+    <li>J. S. W. Lamb and J. A. G. Roberts, “Time-reversal symmetry in dynamical systems: a survey”,
+      <a href="https://doi.org/10.1016/S0167-2789(97)00199-1">Physica D 112 (1998) 1–39</a>: reversing
+      symmetries, their subgroup of index 2, and Theorem 4.2. The idea goes back to Birkhoff (1915) and
+      DeVogelaere (1958); Fletcher's “Film Groups” (Mathematical Gazette 40, 1956) first counted a film strip's
+      patterns.</li>
+    <li>The live views: <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2">∗642,
+      Clocks</a> · <a href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;print=jets&amp;tc=t4.r1.0.r2">∗642,
+      Jets</a>; the others are linked where they come up.</li>
+    <li><a href="https://yaroslavvb.github.io/orbiflow/making-of/">The making of Orbiflow</a> — every ask of his, in
+      time order, with the commits it led to.</li>
+  </ul>
+</div>
+
+<p class="provenance">
+  Built from <code>code/page.src.html</code> by <code>code/build.mjs</code>. Every link into the code is pinned to
+  Orbiflow's commit 8c6b1a60. The figures' numbers come from their own code in <code>code/figs/</code>, and
+  <code>code/sims.mjs</code> prints them.
+</p>
+
+</main>
+<!-- figures -->
+</body>
+</html>

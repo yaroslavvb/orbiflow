@@ -1,0 +1,213 @@
+{
+ "about": "The numbers the page quotes from the models of code/models/, as each model gives them (node <model>.mjs --write). code/check.mjs sets every <span data-model> of the page against this file.",
+ "models": {
+  "clocks": {
+   "about": "the Clocks, the pencil and Draw under a time reversal, from the app's own code (a model written for this page)",
+   "numbers": {
+    "law.642": "126 of 126",
+    "fwd.642": "66 of 84",
+    "law.o": "84 of 84",
+    "fwd.o": "33 of 42",
+    "law.333": "126 of 126",
+    "fwd.333": "99 of 126",
+    "words.checks": "294",
+    "words.bad": "0",
+    "words.fwd": "40",
+    "point.along": "0.3010",
+    "point.home": "0.903–3.903 s",
+    "point.a": "0–0.597 s and 3.597–6 s",
+    "point.c": "0–2.097 s and 5.097–6 s",
+    "shutter.fwd.solid": "0, 0.34",
+    "shutter.fwd.smear": "0.34, 0.40",
+    "shutter.back.solid": "0, 0.40",
+    "shutter.back.smear": "0.40, 0.46",
+    "pencil.r1": "6.5, 6.4, 6.3, 6.2, 6.1",
+    "wheel.home": "60° to 61°",
+    "wheel.r1": "30° to 29°"
+   }
+  },
+  "film": {
+   "about": "reading the film: the ring, the fade and the carry (a model written for this page)",
+   "numbers": {
+    "cube.code": "26/255",
+    "cube.back": "0.00106",
+    "ink.desk": "832",
+    "ink.touch": "512",
+    "w2": "1, 0.84375, 0.5, 0.15625, 0",
+    "clock0.lag": "4.5",
+    "clock0.at": "−4.5 (≡ 1.5)",
+    "clock0.w2": "0",
+    "clock0_75.lag": "0",
+    "clock0_75.at": "0.75",
+    "clock0_75.w2": "1",
+    "clock0_8.lag": "0.1",
+    "clock0_8.at": "0.7",
+    "clock0_8.w2": "0.84375",
+    "clock1.lag": "0.5",
+    "clock1.at": "0.5",
+    "clock1.w2": "0",
+    "clock2.lag": "2.5",
+    "clock2.at": "−0.5 (≡ 5.5)",
+    "clock2.w2": "0",
+    "clock3_75.lag": "0",
+    "clock3_75.at": "3.75",
+    "clock3_75.w2": "1",
+    "clock5_9.lag": "4.3",
+    "clock5_9.at": "1.6",
+    "clock5_9.w2": "0",
+    "carry.peak": "1.000",
+    "fade.peak": "0.526",
+    "carry.midpoint": "2.31e−4",
+    "carry.euler": "4.16e−3"
+   }
+  },
+  "fluid": {
+   "about": "the Jets' fluid at the page's defaults (a model written for this page)",
+   "numbers": {
+    "speed": "28",
+    "curl": "3.75",
+    "jacobi": "14",
+    "viscosity": "0.75",
+    "flow.step": "0.986",
+    "flow.rate": "0.846",
+    "flow.period": "0.0062",
+    "ink.step": "0.9955",
+    "ink.rate": "0.271",
+    "ink.period": "0.197"
+   }
+  },
+  "heat-back": {
+   "about": "running the heat equation backwards, exact in Fourier (a model written for this page)",
+   "numbers": {
+    "factor16": "12.5",
+    "exact16": "3.4e−15",
+    "noisy16": "3.2e−10",
+    "factor32": "2.45e4",
+    "exact32": "9.8e−12",
+    "noisy32": "1.7e−7",
+    "factor64": "3.60e17",
+    "exact64": "43.5",
+    "noisy64": "1.1e6",
+    "times64": "43",
+    "factor128": "1.69e70",
+    "exact128": "2e54",
+    "noisy128": "2.3e58",
+    "hadamard": "0.537, 5.18, 3.6e5, 6.8e25, 6.7e107",
+    "film.forward": "0.1516",
+    "film.anti": "1e−15"
+   }
+  },
+  "law-algebra": {
+   "about": "the algebra of a timing, with the app's own pieces and against brute force (a model written for this page)",
+   "numbers": {
+    "order.r1x1": "r0",
+    "order.1xr1": "r2",
+    "torus.commutator": "2",
+    "zero.delay": "0.75",
+    "row.ca4": "[−4, 0, 4]",
+    "row.642": "[0, 0, 0], [0, 0, 0]",
+    "row.333": "[3, 0, −3]",
+    "row.o": "[0, −2]; [2, −2]",
+    "row.33x23": "[3, 3, 0, 0]; [3, −3, 6, 6]",
+    "fox": "2,000 of 2,000",
+    "corner.cases": "6,556",
+    "corner.bad": "0",
+    "polygon.cases": "128,634",
+    "polygon.bad": "0"
+   }
+  },
+  "pieces": {
+   "about": "the two exposures on real pieces (a model written for this page)",
+   "numbers": {
+    "M442": "[0, 1], [1, 0]",
+    "zone642": "0.03005",
+    "reach642": "0.10905",
+    "cusp": "full",
+    "identities": "1e−12",
+    "views": "9",
+    "flat.zone": "0.084",
+    "walls.o2": "9",
+    "walls.222222": "12",
+    "toy.jump0": "0.40",
+    "toy.jump2": "0.5464",
+    "toy.zero": "0.75 s and 3.75 s"
+   }
+  },
+  "ring": {
+   "about": "the method in one dimension, and its two seams (a model written for this page)",
+   "numbers": {
+    "contract.ratio": "0.3516",
+    "contract.bound": "0.3679",
+    "method.first": "3.3e−3, 3.5e−4, 3.2e−5, 4.0e−6",
+    "method.period7": "3.7e−6",
+    "method.period14": "2.3e−6",
+    "method.tailRate": "6 to 7",
+    "method.law": "2.3e−6",
+    "method.ink": "0.567",
+    "seam.inflow": "5.1e−5, 4.2e−6, 6.4e−7, 1.3e−7",
+    "seam.outflow": "0.078, 0.080, 0.069, 0.050"
+   }
+  },
+  "solve": {
+   "about": "the solve's length, pace and bar (a model written for this page)",
+   "numbers": {
+    "split": "394, 36, 720",
+    "periods": "424 (2 s), 605 (3 s), 787 (4 s), 1,514 (8 s), 2,240 (12 s)",
+    "pace.mouse": "2.93",
+    "pace.touch": "5.22",
+    "pace.old30": "38.6",
+    "bar.meta": "45% · 2s"
+   }
+  },
+  "spacetime-1d": {
+   "about": "the 13 space-time groups of one dimension, and the ones a timing reaches (a model written for this page)",
+   "numbers": {
+    "standing": "C2m_xm_t",
+    "xuwu": "P2m_xg_t",
+    "keep.00": "Pm_x",
+    "keep.0h": "Cm_x",
+    "keep.hh": "Pg_x",
+    "turn.0": "P2m_xg_t",
+    "turn.h": "P2g_xg_t",
+    "turn.both": "P2",
+    "slide": "P1 or Pg_t",
+    "walls.reach": "6",
+    "slide.more": "2",
+    "reached": "8",
+    "never": "Pm_t, P2m_xm_t, P2g_xm_t, Cm_t, C2m_xm_t"
+   }
+  },
+  "surfaces": {
+   "about": "the solver on the app's own surfaces (a model written for this page)",
+   "numbers": {
+    "turnings.1.count": "64",
+    "turnings.1.sigs": "ooo",
+    "turnings.2.count": "16",
+    "turnings.2.sigs": "∗2222, oo",
+    "turnings.3.count": "8",
+    "turnings.3.sigs": "∗642, ∗442, 2222, ∗2223",
+    "turnings.4.count": "4",
+    "turnings.4.sigs": "∗632, 442, o, ∗432, ∗3232 (at its first shape)",
+    "turnings.5.count": "2",
+    "turnings.5.sigs": "∗333, 632, 3∗3, 33∗23 (0000, 1100), ∗732, ∗237, ∗3333, ∗532",
+    "turnings.6.count": "1",
+    "turnings.6.sigs": "333, 332, 532, 237",
+    "triangle.m4": "4, 2, 4",
+    "triangle.m4.fits": "32",
+    "triangle.m6": "[2, 0, −2], [0, 2, 0], [0, 0, 6]",
+    "triangle.m6.fits": "24",
+    "near.answer": "2.0.2",
+    "near.changes": "two",
+    "near.least": "two",
+    "with.random": "152 of 20,000",
+    "with.real": "0 of 15,136",
+    "hole.letters": "18",
+    "hole.late": "3 of 6",
+    "hole.ball": "passed",
+    "o33": "24 of 1,260",
+    "refuse.632": "(a c)³ would not come back to where it began",
+    "refuse.33x23": "(c d a d⁻¹ c⁻¹ b)³ would not come back to where it began"
+   }
+  }
+ }
+}

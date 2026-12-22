@@ -1,0 +1,177 @@
+[
+  {
+    "file": "clocks-642-0s.png",
+    "alt": "Orbiflow’s Clocks on ∗642 at 0 s: a hyperbolic disc of triangles drawn in thin grey lines, one grey scroll in each, coloured blue along part of its length. Just above the centre, the scroll left of the vertical line is empty and its mirror image to the right is half blue.",
+    "caption": "∗642, Clocks, at k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0: held at 0 s of the 6 s period. Home’s scroll, just above the centre and left of the vertical line, is empty (phase 0). Across a (∗6–∗4, the vertical line) its mirror image is half full (phase .25): it shows home’s picture of 1.5 s. Across the ∗6–∗2 walls (b and its copies, such as the horizontal line) the two sides always agree.",
+    "address": "k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0",
+    "time_s": 0,
+    "kind": "clocks",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "clocks",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0",
+    "caption_html": "∗642, Clocks, at <code>k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=0</code>: held at 0 s of the 6 s period. Home’s scroll, just above the centre and left of the vertical line, is empty (phase 0). Across a (∗6–∗4, the vertical line) its mirror image is half full (phase .25): it shows home’s picture of 1.5 s. Across the ∗6–∗2 walls (b and its copies, such as the horizontal line) the two sides always agree.",
+    "bytes": 367821,
+    "build": "7738bd4",
+    "how": "Held by the address itself: paused=1&time=<s> stops the Clocks at that moment, with no blur (page-address.js, then setPrintPaused, then the Clocks’ hold). Read back with window.orbiflow.clocks(): held, at the asked time, 8 kinds of copy. Laptop window 1705 × 1082 at 2×, dark theme, cropped to the disc and scaled to 1100 px; 256-colour PNG."
+  },
+  {
+    "file": "clocks-642-0.75s.png",
+    "alt": "The same disc at 0.75 s: the twelve scrolls round the centre each have a short blue piece at the end of the stem, and the picture is a mirror image across every line through the centre.",
+    "caption": "∗642, Clocks, at k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0.75: held at 0.75 s, the moment about which a mirrors time (t ↦ 1.5 s − t). Home’s scroll and its mirror image across the vertical line are both a quarter full (phase .125), and so are all twelve scrolls round the centre: every line through the centre is now a mirror of the whole picture. Across c the sides still differ: the scroll up and to the left of home’s, across its ∗4–∗2 side, is three quarters full (phase .375).",
+    "address": "k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0.75",
+    "time_s": 0.75,
+    "kind": "clocks",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "clocks",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=0.75",
+    "caption_html": "∗642, Clocks, at <code>k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=0.75</code>: held at 0.75 s, the moment about which a mirrors time (t ↦ 1.5 s − t). Home’s scroll and its mirror image across the vertical line are both a quarter full (phase .125), and so are all twelve scrolls round the centre: every line through the centre is now a mirror of the whole picture. Across c the sides still differ: the scroll up and to the left of home’s, across its ∗4–∗2 side, is three quarters full (phase .375).",
+    "bytes": 367385,
+    "build": "7738bd4",
+    "how": "Held by the address itself: paused=1&time=<s> stops the Clocks at that moment, with no blur (page-address.js, then setPrintPaused, then the Clocks’ hold). Read back with window.orbiflow.clocks(): held, at the asked time, 8 kinds of copy. Laptop window 1705 × 1082 at 2×, dark theme, cropped to the disc and scaled to 1100 px; 256-colour PNG."
+  },
+  {
+    "file": "clocks-642-1.5s.png",
+    "alt": "The same disc at 1.5 s: round the right-angled corner up and to the left of the centre, and round its copy on the horizontal line to the right, four half-blue scrolls mirror one another. Just above the centre the scroll left of the vertical line is half blue and the one to the right is empty.",
+    "caption": "∗642, Clocks, at k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=1.5: held at 1.5 s, the moment about which c mirrors time (t ↦ 3 s − t). Look at home’s right-angled corner, up and to the left of the centre, or its copy on the horizontal line to the right: the four scrolls round it are all half full (phase .25), mirror images of one another. Across a the sides differ again: home’s scroll is half full, its mirror image empty.",
+    "address": "k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=1.5",
+    "time_s": 1.5,
+    "kind": "clocks",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "clocks",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=1.5",
+    "caption_html": "∗642, Clocks, at <code>k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=1.5</code>: held at 1.5 s, the moment about which c mirrors time (t ↦ 3 s − t). Look at home’s right-angled corner, up and to the left of the centre, or its copy on the horizontal line to the right: the four scrolls round it are all half full (phase .25), mirror images of one another. Across a the sides differ again: home’s scroll is half full, its mirror image empty.",
+    "more": "The right-angled corner on the horizontal line left of the centre does not agree at 1.5 s: two of its scrolls are full and two empty. Its ∗4–∗2 wall is a copy of c that turns time round about 0 s and 3 s (t ↦ −t, the value r0), so it agrees in the 0 s and 3 s stills instead.",
+    "more_html": "The right-angled corner on the horizontal line left of the centre does not agree at 1.5 s: two of its scrolls are full and two empty. Its ∗4–∗2 wall is a copy of c that turns time round about 0 s and 3 s (t ↦ −t, the value r0), so it agrees in the 0 s and 3 s stills instead.",
+    "bytes": 368626,
+    "build": "7738bd4",
+    "how": "Held by the address itself: paused=1&time=<s> stops the Clocks at that moment, with no blur (page-address.js, then setPrintPaused, then the Clocks’ hold). Read back with window.orbiflow.clocks(): held, at the asked time, 8 kinds of copy. Laptop window 1705 × 1082 at 2×, dark theme, cropped to the disc and scaled to 1100 px; 256-colour PNG."
+  },
+  {
+    "file": "clocks-642-3s.png",
+    "alt": "The same disc at 3 s: just above the centre, the scroll left of the vertical line is all blue, its mirror image to the right is blue only in the coil, and the scroll up and to the left of it is empty.",
+    "caption": "∗642, Clocks, at k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=3: held at 3 s, half a period on. Home’s scroll is full (phase .5). Across a its mirror image is coloured over the inner half only, towards the eye of the coil (phase .75); across c, up and to the left, the scroll is empty (phase 0). Neither of home’s reversing walls agrees now: a agrees again at 3.75 s, c at 4.5 s.",
+    "address": "k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=3",
+    "time_s": 3,
+    "kind": "clocks",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "clocks",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2&paused=1&time=3",
+    "caption_html": "∗642, Clocks, at <code>k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2&amp;paused=1&amp;time=3</code>: held at 3 s, half a period on. Home’s scroll is full (phase .5). Across a its mirror image is coloured over the inner half only, towards the eye of the coil (phase .75); across c, up and to the left, the scroll is empty (phase 0). Neither of home’s reversing walls agrees now: a agrees again at 3.75 s, c at 4.5 s.",
+    "more": "The right-angled corners at 60°, 180° and 300° round the centre (up and to the right; on the horizontal line to the left; down and to the right) are alike all round at 0 s and 3 s: their ∗4–∗2 walls are copies of c that turn time round about 0 s and 3 s.",
+    "more_html": "The right-angled corners at 60°, 180° and 300° round the centre (up and to the right; on the horizontal line to the left; down and to the right) are alike all round at 0 s and 3 s: their ∗4–∗2 walls are copies of c that turn time round about 0 s and 3 s.",
+    "bytes": 361351,
+    "build": "7738bd4",
+    "how": "Held by the address itself: paused=1&time=<s> stops the Clocks at that moment, with no blur (page-address.js, then setPrintPaused, then the Clocks’ hold). Read back with window.orbiflow.clocks(): held, at the asked time, 8 kinds of copy. Laptop window 1705 × 1082 at 2×, dark theme, cropped to the disc and scaled to 1100 px; 256-colour PNG."
+  },
+  {
+    "file": "jets-642-0.75s.jpg",
+    "alt": "Orbiflow’s Jets on ∗642: a disc of glowing fluid blooms on black, a pale blue six-armed star at the centre, six orange blooms round it, blue and green blooms between, smaller copies towards the rim. It is nearly symmetric under every line through the centre.",
+    "caption": "∗642, Jets, at k=*642&print=jets&tc=t4.r1.0.r2, after the bar said “Time reversal solved” (1,150 steps of 1/60 s), held at 0.75 s. Across a the film’s lag is 0 here, so the backward copies show home’s own picture of 0.75 s, one period (6 s) earlier. The six orange blooms round the centre are alike, and the picture is nearly a mirror image across the vertical line: nearly, because a fluid never quite repeats.",
+    "address": "k=*642&print=jets&tc=t4.r1.0.r2",
+    "time_s": 0.75,
+    "kind": "jets",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "jets",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2",
+    "caption_html": "∗642, Jets, at <code>k=*642&amp;print=jets&amp;tc=t4.r1.0.r2</code>, after the bar said “Time reversal solved” (1,150 steps of 1/60 s), held at 0.75 s. Across a the film’s lag is 0 here, so the backward copies show home’s own picture of 0.75 s, one period (6 s) earlier. The six orange blooms round the centre are alike, and the picture is nearly a mirror image across the vertical line: nearly, because a fluid never quite repeats.",
+    "bytes": 272514,
+    "build": "7738bd4",
+    "how": "Opened without paused=1 (a paused print does not solve). Waited for the bar’s “Time reversal solved” and for window.orbiflow.jetsTurn() to report 0 of 1,150 steps left and the film fully shown; pressed the page’s pause key a third of a second before the moment, then took the loop’s own steps, window.orbiflow.jetsStep (20 steps of 1/60 s), to land on it exactly. Laptop window 1705 × 1082 at 2×, cropped, JPEG at quality 85."
+  },
+  {
+    "file": "jets-642-2.25s.jpg",
+    "alt": "The same Jets disc at 2.25 s: the centre bloom has three blue arms, and the six blue blooms between the orange ones alternate bright and dark. The picture is symmetric across the horizontal line but not across the vertical one.",
+    "caption": "∗642, Jets, at k=*642&print=jets&tc=t4.r1.0.r2, solved, held at 2.25 s. Across a the lag is now 3 s, half a period: the copies across the vertical line show home’s picture of 5.25 s, 3 s earlier. Look at the six blue blooms between the orange ones: they alternate bright and dark. Across the horizontal line (a copy of b, which keeps time) each faces its twin; across the vertical line a bright one faces a dark one. The centre bloom has three arms, not six.",
+    "address": "k=*642&print=jets&tc=t4.r1.0.r2",
+    "time_s": 2.25,
+    "kind": "jets",
+    "size": [
+      1100,
+      1100
+    ],
+    "role": "moment",
+    "section": "jets",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2",
+    "caption_html": "∗642, Jets, at <code>k=*642&amp;print=jets&amp;tc=t4.r1.0.r2</code>, solved, held at 2.25 s. Across a the lag is now 3 s, half a period: the copies across the vertical line show home’s picture of 5.25 s, 3 s earlier. Look at the six blue blooms between the orange ones: they alternate bright and dark. Across the horizontal line (a copy of b, which keeps time) each faces its twin; across the vertical line a bright one faces a dark one. The centre bloom has three arms, not six.",
+    "bytes": 260383,
+    "build": "7738bd4",
+    "how": "Opened without paused=1 (a paused print does not solve). Waited for the bar’s “Time reversal solved” and for window.orbiflow.jetsTurn() to report 0 of 1,150 steps left and the film fully shown; pressed the page’s pause key a third of a second before the moment, then took the loop’s own steps, window.orbiflow.jetsStep (20 steps of 1/60 s), to land on it exactly. Laptop window 1705 × 1082 at 2×, cropped, JPEG at quality 85."
+  },
+  {
+    "file": "jets-442-1.5s.jpg",
+    "alt": "Orbiflow’s Jets on the flat surface 442: a square wallpaper on black of orange pinwheels, green ribbons and blue swirls. Large orange pinwheels at upper left and lower right; small orange squares at upper right and lower left.",
+    "caption": "442, Jets, at k=442&print=jets&tc=t2.0.r0, the view of his note of Sun 20 Dec 2026, 12:02 (“some hard cutoffs”, “this looks unphysical”), solved and held at 1.5 s. The picture is a checkerboard of square blocks, each four copies round an orange pinwheel; neighbouring blocks run opposite ways. The backward blocks show home’s picture of 4.5 s, 3 s earlier: the large pinwheels, upper left and lower right. The forward ones show 1.5 s itself: a small orange square at each centre. Near each wall between them the other side’s picture shows through and fades (the second exposure).",
+    "address": "k=442&print=jets&tc=t2.0.r0",
+    "time_s": 1.5,
+    "kind": "jets",
+    "size": [
+      1000,
+      1000
+    ],
+    "role": "moment",
+    "section": "jets",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0",
+    "caption_html": "442, Jets, at <code>k=442&amp;print=jets&amp;tc=t2.0.r0</code>, the view of his note of Sun 20 Dec 2026, 12:02 (“some hard cutoffs”, “this looks unphysical”), solved and held at 1.5 s. The picture is a checkerboard of square blocks, each four copies round an orange pinwheel; neighbouring blocks run opposite ways. The backward blocks show home’s picture of 4.5 s, 3 s earlier: the large pinwheels, upper left and lower right. The forward ones show 1.5 s itself: a small orange square at each centre. Near each wall between them the other side’s picture shows through and fades (the second exposure).",
+    "bytes": 184481,
+    "build": "7738bd4",
+    "how": "Opened without paused=1 (a paused print does not solve). Waited for the bar’s “Time reversal solved” and for window.orbiflow.jetsTurn() to report 0 of 1,150 steps left and the film fully shown; pressed the page’s pause key a third of a second before the moment, then took the loop’s own steps, window.orbiflow.jetsStep (20 steps of 1/60 s), to land on it exactly. Laptop window 1705 × 1082 at 2×, cropped, JPEG at quality 85."
+  },
+  {
+    "file": "jets-442-3s.jpg",
+    "alt": "The same wallpaper at 3 s: four alike cream-and-orange pinwheels, two by two, with green ribbons round them and blue four-armed swirls between.",
+    "caption": "442, Jets, at k=442&print=jets&tc=t2.0.r0, solved and held at 3 s. With Period ÷ 2 and offset 0, every backward copy shows at time s home’s picture of −s, so at 0 s and 3 s all the blocks agree. The four pinwheels look alike, and the blue swirl where four blocks meet has four matching arms. Close, not exact: the backward blocks show the picture of one period earlier.",
+    "address": "k=442&print=jets&tc=t2.0.r0",
+    "time_s": 3,
+    "kind": "jets",
+    "size": [
+      1000,
+      1000
+    ],
+    "role": "moment",
+    "section": "jets",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0",
+    "caption_html": "442, Jets, at <code>k=442&amp;print=jets&amp;tc=t2.0.r0</code>, solved and held at 3 s. With Period ÷ 2 and offset 0, every backward copy shows at time s home’s picture of −s, so at 0 s and 3 s all the blocks agree. The four pinwheels look alike, and the blue swirl where four blocks meet has four matching arms. Close, not exact: the backward blocks show the picture of one period earlier.",
+    "bytes": 172316,
+    "build": "7738bd4",
+    "how": "Opened without paused=1 (a paused print does not solve). Waited for the bar’s “Time reversal solved” and for window.orbiflow.jetsTurn() to report 0 of 1,150 steps left and the film fully shown; pressed the page’s pause key a third of a second before the moment, then took the loop’s own steps, window.orbiflow.jetsStep (20 steps of 1/60 s), to land on it exactly. Laptop window 1705 × 1082 at 2×, cropped, JPEG at quality 85."
+  },
+  {
+    "file": "card-642-time.png",
+    "alt": "Orbiflow’s Time tab: Period ÷ 2, 3, 4, 5, 6, 8, 12 with 4 chosen. Rows: ∗6–∗4 mirror, ◀ on, ¼ chosen of 0, ¼, ½, ¾; ∗6–∗2 mirror, ▶, 0 chosen of 0 and ½; ∗4–∗2 mirror, ◀ on, ½ chosen of 0, ¼, ½, ¾. A Clear button.",
+    "caption": "The Time tab of the same view, k=*642&print=clocks&tc=t4.r1.0.r2. Period ÷ 4 cuts the 6 s period into parts of 1.5 s. a (∗6–∗4) turns time round (◀) with offset ¼, b (∗6–∗2) keeps time (▶) with offset 0, c (∗4–∗2) turns time round (◀) with offset ½: the address’s r1, 0 and r2. The mirror that keeps time offers only 0 and ½; the two that turn time round offer every quarter.",
+    "address": "k=*642&print=clocks&tc=t4.r1.0.r2",
+    "time_s": null,
+    "kind": "clocks",
+    "size": [
+      712,
+      540
+    ],
+    "role": "card",
+    "section": "method",
+    "url": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2",
+    "caption_html": "The Time tab of the same view, <code>k=*642&amp;print=clocks&amp;tc=t4.r1.0.r2</code>. Period ÷ 4 cuts the 6 s period into parts of 1.5 s. a (∗6–∗4) turns time round (◀) with offset ¼, b (∗6–∗2) keeps time (▶) with offset 0, c (∗4–∗2) turns time round (◀) with offset ½: the address’s r1, 0 and r2. The mirror that keeps time offers only 0 and ½; the two that turn time round offer every quarter.",
+    "bytes": 62172,
+    "build": "7738bd4",
+    "how": "The same page at 0.75 s; the Time tab opened with window.orbiflow.tcCard(’time’) and clipped to the card at 2×."
+  }
+]
