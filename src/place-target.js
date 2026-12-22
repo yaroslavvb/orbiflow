@@ -4,90 +4,61 @@
 import { conePoint } from './tree.js';
 import { apply, footOn, horoFoot, slide, ORIGIN } from './hyp.js';
 
+/** Of these points the one with the least far(p), the first of equals; null for none. */
+const least = (pts, far) => pts.reduce((best, p) => (best === null || far(p) < far(best) ? p : best), null);
+/** The copies of a cone point or of a corner in the scene of a round or a flat surface. */
+const copiesOf = (sc, f) => [...(sc?.cones || []), ...(sc?.rims || [])].filter((c) => c.f === f && c.p).map((c) => c.p);
+
+function onSphere(pt, sc) {
+  const p = least(copiesOf(sc, pt.f), (q) => -q[2]);
+  return p && { kind: 'S', p };
+}
+/** (a cut stands where its line comes nearest the middle) */
+function onPlane(pt, sc) {
+  const lines = pt.cut === undefined ? [] : [...(sc?.lines || []), ...(sc?.glides || [])].filter((l) => l.c === pt.cut && l.p && l.t);
+  const feet = lines.map(({ p, t }) => { const s = -(p[0] * t[0] + p[1] * t[1]); return [p[0] + s * t[0], p[1] + s * t[1], 1]; });
+  const p = least([...copiesOf(sc, pt.f), ...feet], (q) => q[0] * q[0] + q[1] * q[1]);
+  return p && { kind: 'E', p };
+}
+
+const isPlace = (p) => !!p && p.every(Number.isFinite);
+const nearest = (pts) => least(pts.filter((p) => isPlace(p) && p[2] >= 1), (p) => p[2]);
+/** Where the surface's own pieces have a cone point, a cusp or a corner; of a cusp, and of a corner at infinity, the point of its horocycle nearest the middle. */
+function ownPlace(m, pt) {
+  const geo = m.st.elementary ? null : m.geo, h = pt.kind === 'cone' || pt.kind === 'cusp' ? geo?.home?.[pt.f] : geo?.corner?.[pt.k];
+  if (!h) return null;
+  if (pt.kind === 'cone') return conePoint(geo, pt.f);
+  const e = geo.hex[h.y].end[h.i];
+  return pt.kind === 'cusp' || e.kind === 'cusp' ? horoFoot(ORIGIN, apply(geo.M[h.y], e.X)) : apply(geo.M[h.y], e.P);
+}
+/** Its copies in the scene. */
+function copiesInPlane(pt, sc) {
+  if (pt.kind === 'cone') return (sc?.cones || []).filter((c) => c.f === pt.f).map((c) => c.p);
+  if (pt.kind === 'cusp') return (sc?.ideal || []).filter((i) => i.f === pt.f).map((i) => horoFoot(ORIGIN, i.X));
+  return [
+    ...(sc?.corners || []).filter((c) => c.k === pt.k && !c.ideal).map((c) => c.p),
+    ...(sc?.tips || []).filter((t) => t.k === pt.k).map((t) => horoFoot(ORIGIN, t.X)),
+  ];
+}
+function inHyperbolicPlane(m, pt, sc) {
+  const isPoint = pt.kind === 'cone' || pt.kind === 'cusp' ? pt.f !== undefined : (pt.kind === 'corner' || pt.kind === 'ideal-corner') && pt.k !== undefined;
+  let p = null;
+  if (isPoint) {
+    p = ownPlace(m, pt);
+    if (!isPlace(p)) p = nearest(copiesInPlane(pt, sc));
+  } else if (pt.cut !== undefined) {
+    if (pt.kind === 'port') p = nearest((sc?.rows || []).filter((r) => r.c === pt.cut && (pt.s === undefined || r.s === pt.s)).map((r) => r.p));
+    if (!p) p = nearest([...(sc?.lines || []), ...(sc?.funnels || []), ...(sc?.glides || [])].filter((l) => l.c === pt.cut && l.n).map((l) => footOn(ORIGIN, l.n)));
+  }
+  return p && { kind: 'H', p, S: slide(p, ORIGIN) };
+}
+
 /**
- * Find the nearest concrete geometry target for a special point `pt` in freshly-centred model `m` (and `sc`).
- * Returns `{ kind: 'S'|'E'|'H', p }` or `null` when `pt` is `'origin'` or unavailable.
+ * Where is the place `pt` of the model `m`, which stands at home? sc: its scene there (page-scene.js). { kind: 'S' | 'E' |
+ * 'H', p }, and on a hyperbolic surface S, the slide that brings it to the middle; null for the origin, and for a place
+ * that is not in sight.
  */
 export function findSpecialTarget(m, pt, sc = null) {
   if (!m || !pt || pt.kind === 'origin') return null;
-
-  if (m.kind === 'S') {
-    const cands = [];
-    for (const c of sc?.cones || []) if (c.f === pt.f && c.p) cands.push(c.p);
-    for (const r of sc?.rims || []) if (r.f === pt.f && r.p) cands.push(r.p);
-    if (!cands.length) return null;
-    let best = cands[0];
-    for (const p of cands) if (p[2] > best[2]) best = p;
-    return { kind: 'S', p: best };
-  }
-
-  if (m.kind === 'E') {
-    const cands = [];
-    for (const c of sc?.cones || []) if (c.f === pt.f && c.p) cands.push(c.p);
-    for (const r of sc?.rims || []) if (r.f === pt.f && r.p) cands.push(r.p);
-    if (pt.cut !== undefined) {
-      for (const l of [...(sc?.lines || []), ...(sc?.glides || [])]) {
-        if (l.c !== pt.cut || !l.p || !l.t) continue;
-        const t = -(l.p[0] * l.t[0] + l.p[1] * l.t[1]);
-        cands.push([l.p[0] + t * l.t[0], l.p[1] + t * l.t[1], 1]);
-      }
-    }
-    if (!cands.length) return null;
-    let best = cands[0], bestD = cands[0][0] ** 2 + cands[0][1] ** 2;
-    for (const p of cands) {
-      const d = p[0] * p[0] + p[1] * p[1];
-      if (d < bestD) { best = p; bestD = d; }
-    }
-    return { kind: 'E', p: best };
-  }
-
-  if (m.kind === 'H') {
-    const pickNear = (pts) => {
-      let best = null;
-      for (const p of pts) if (p && p.every(Number.isFinite) && p[2] >= 1 && (!best || p[2] < best[2])) best = p;
-      return best;
-    };
-    const hyp = (p) => (p ? { kind: 'H', p, S: slide(p, ORIGIN) } : null);
-    if (pt.kind === 'cone' && pt.f !== undefined) {
-      if (!m.st.elementary && m.geo?.home?.[pt.f]) {
-        const p = conePoint(m.geo, pt.f);
-        if (p && p.every(Number.isFinite)) return hyp(p);
-      }
-      return hyp(pickNear((sc?.cones || []).filter((c) => c.f === pt.f).map((c) => c.p)));
-    }
-    if ((pt.kind === 'corner' || pt.kind === 'ideal-corner') && pt.k !== undefined) {
-      if (!m.st.elementary && m.geo?.corner?.[pt.k]) {
-        const h = m.geo.corner[pt.k], e = m.geo.hex[h.y].end[h.i];
-        const raw = apply(m.geo.M[h.y], e.kind === 'cusp' ? e.X : e.P);
-        const p = e.kind === 'cusp' ? horoFoot(ORIGIN, raw) : raw;
-        if (p && p.every(Number.isFinite)) return hyp(p);
-      }
-      const cands = [
-        ...(sc?.corners || []).filter((c) => c.k === pt.k && !c.ideal).map((c) => c.p),
-        ...(sc?.tips || []).filter((t) => t.k === pt.k).map((t) => horoFoot(ORIGIN, t.X)),
-      ];
-      return hyp(pickNear(cands));
-    }
-    if (pt.kind === 'cusp' && pt.f !== undefined) {
-      if (!m.st.elementary && m.geo?.home?.[pt.f]) {
-        const h = m.geo.home[pt.f], X = apply(m.geo.M[h.y], m.geo.hex[h.y].end[h.i].X);
-        const p = horoFoot(ORIGIN, X);
-        if (p && p.every(Number.isFinite)) return hyp(p);
-      }
-      return hyp(pickNear((sc?.ideal || []).filter((i) => i.f === pt.f).map((i) => horoFoot(ORIGIN, i.X))));
-    }
-    if (pt.kind === 'port' && pt.cut !== undefined) {
-      const rows = (sc?.rows || []).filter((r) => r.c === pt.cut && (pt.s === undefined || r.s === pt.s)).map((r) => r.p);
-      const pRow = pickNear(rows);
-      if (pRow) return hyp(pRow);
-    }
-    if (pt.cut !== undefined) {
-      const cands = [];
-      for (const l of [...(sc?.lines || []), ...(sc?.funnels || []), ...(sc?.glides || [])]) {
-        if (l.c === pt.cut && l.n) cands.push(footOn(ORIGIN, l.n));
-      }
-      return hyp(pickNear(cands));
-    }
-  }
-  return null;
+  return m.kind === 'S' ? onSphere(pt, sc) : m.kind === 'E' ? onPlane(pt, sc) : m.kind === 'H' ? inHyperbolicPlane(m, pt, sc) : null;
 }
