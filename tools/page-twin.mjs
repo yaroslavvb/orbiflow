@@ -6,7 +6,7 @@
 // Its use: the first proof of a refactor of the page (src/page*.js, its cards, menus and panes), and the cheapest. No
 // browser, no graphics card: a walk is ten thousand lines and takes a second or two of one processor, on any machine, and the
 // answer is a line, not a picture that looks alike. The sample takes a quarter of a minute to a minute, all the walks three
-// minutes to ten.
+// minutes to ten, by how busy the machine is (--jobs 7).
 //
 //   node tools/page-twin.mjs --against <commit>     builds that commit and the tree you stand in, and plays both; exit 0:
 //                                                   the same at every address; 1: where each address parts, with the lines
