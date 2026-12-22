@@ -136,6 +136,169 @@ const mixTo = (c, target, w) => { c[0] += (target[0] - c[0]) * w; c[1] += (targe
 const mixWhite = (c, w) => { c[0] += (1 - c[0]) * w; c[1] += (1 - c[1]) * w; c[2] += (1 - c[2]) * w; };
 const DARK_PLUME_INK = [0, 0, 0];
 
+// What every jet and every well of one step is told: written anew at each step (openStep), so that a step allocates nothing for it.
+const now = {
+  t: 0, step: 0, speed: 0, turned: false, kind: '',
+  tick: 0, every: 1,                         // a well gives its ink once in `every` steps
+  period: 0, bands: 0,                       // "Time + Color": the one period of everything (0: none), and a jet's bands in it
+  flashing: false, hot: 0, dark: 0,          // the look: in flashes, how white at their peak, how black between them
+  sparkRate: 0, sparkWell: 0, jetSparkSlots: 0, wellSlot0: 0,
+};
+const SPARK_SLOTS = SPARK_EMITTERS - 4;
+
+function openStep(set, t, dt, speed, turned) {
+  now.t = t;
+  now.step = clamp(dt, 1 / 240, 1 / 20);
+  now.speed = speed;
+  now.turned = turned;
+  now.kind = set.kind;
+  now.every = Math.max(1, Math.round(TUNE.every));
+  now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
+  now.flashing = TUNE.flash > 0;
+  now.hot = now.flashing ? clamp(TUNE.hot, 0, 1) : 0;
+  now.dark = now.flashing && now.hot > 0 && TUNE.darkPlume > 0 ? clamp(TUNE.darkPlume, 0, 1) : 0;
+  const sparking = now.flashing && !(TUNE.sparkOff > 0);
+  now.sparkRate = sparking ? Math.max(0, TUNE.sparks) : 0;
+  now.sparkWell = sparking ? Math.max(0, TUNE.sparkWell) : 0;
+  // (a colouring or a timing is on: one period for everything, and each copy its own part of it behind: tcClock)
+  now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
+  now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
+  now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
+  // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
+  now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
+}
+
+// Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part; and the angles of its slow
+// waves, of its push, its sway and its turn.
+const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0 };
+/** That, for the jet j at the time t. `back`: its round runs backwards ("Time + Color"). */
+function readBeat(j, t, back) {
+  if (now.period > 0) {
+    const s = j.src || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
+    beat.ph = frac(0.5 * (now.bands * ck.ph + 0.37 * s)) * 2;
+    beat.fl = now.flashing ? flashAt(fph) : 0;
+    beat.dark = now.flashing ? darkAt(fph) : 0;
+    beat.push = ck.a + 1.7 * s; beat.sway = ck.a + 2.4 * s; beat.turn = 2 * ck.a + s;
+    return;
+  }
+  const k = j.index, tauT = TAU * t;
+  beat.ph = (t * (1 / TUNE.band) + 0.37 * k) % 2;
+  beat.fl = now.flashing ? jetFlash(k, t) : 0;
+  beat.dark = now.flashing ? jetDarkMix(k, t) : 0;
+  beat.push = tauT / (WAVE_SEC + 0.61 * k) + 1.7 * k; beat.sway = tauT / (SWAY_SEC + 0.83 * k) + 2.4 * k; beat.turn = tauT * (1 / (2.6 * SWAY_SEC)) + k;
+}
+
+/**
+ * The colour of a jet's ink where its bands, its flash and its dark part stand (`beat`): its two tones in turn with a soft
+ * edge between them, drawn to black through the dark part of its round and to white in its flash.
+ */
+function shade(ink) {
+  const { ph, fl } = beat, darkMix = now.dark * beat.dark;
+  const tri = ph < 1 ? ph : 2 - ph, color = mix3(ink.a, ink.b, smooth(clamp((tri - 0.3) / 0.4, 0, 1)));
+  if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
+  else if (now.hot > 0 && fl > 0) mixWhite(color, now.hot * fl * fl);
+  return color;
+}
+
+/** How far a jet or a well that has just appeared has come up (0 to 1). */
+const liveOf = (o) => (o.live === undefined ? 1 : smooth(clamp(o.live, 0, 1)));
+
+/** How many whole sparks `o` throws in this step, of `rate` a step: what is over is kept for the next. */
+function sparksDue(o, rate) {
+  const n = Math.floor((o.sparkAcc = (o.sparkAcc || 0) + rate));
+  if (n > 0) o.sparkAcc -= n;
+  return n;
+}
+
+/** The packet of the jet j, which stands in the place ji of the list. */
+function jetPacket(j, ji) {
+  const { kind, step } = now;
+  const r = j.wide === undefined ? j.radius : j.wide, live = liveOf(j);
+  const u0 = now.speed * (j.base || r);
+  const u = (j.up && TUNE.up > u0 ? TUNE.up : u0) * j.gain;
+  const ink = inkOfJet(j);
+  // The colour it had a step before. A window lays a stream's ink in the colour of the moment the fluid left the
+  // nozzle, between the two (zStreamInk of fluid-zoom-core.js): a ramp of colour laid whole at every step is a stair.
+  // (Not asked on the sphere, whose window lays the soft spot.)
+  let colorWas = null;
+  if (kind !== 'S') { readBeat(j, now.t - step, false); colorWas = shade(ink); }
+  readBeat(j, now.t, j.tback);
+  const color = shade(ink), { fl } = beat, darkMix = now.dark * beat.dark;
+  const wave = now.flashing ? 0.58 + 1.05 * fl + 0.18 * beat.dark : 0.78 + 0.22 * Math.sin(beat.push);
+  const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
+  const push = ((u * u) / (2 * r)) * step * wave * live;
+  const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
+  const dyeRadius = TUNE.ink * r * (0.34 + 0.66 * live) * (now.flashing ? (darkMix > 0 ? 0.84 + 0.26 * darkMix : 0.8 + 0.45 * fl) : 1);
+  let pkt;
+  if (kind === 'E') {
+    pkt = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, stream: true };
+  } else {
+    const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
+    for (let ci = 0; ci < nc; ci++) {
+      const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
+      copies[ci] = isH
+        ? (c.c !== undefined ? { q: c.q, v: [vx, vy], c: c.c } : { q: c.q, v: [vx, vy] })
+        : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
+    }
+    // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
+    pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };
+  }
+  if (now.sparkRate > 0 && kind !== 'S' && fl > 0.15 && live > 0.5 && ji < now.jetSparkSlots) {
+    const n = sparksDue(j, now.sparkRate * fl * fl * step);
+    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: ji, sparkKick: TUNE.sparkKick * u, sparkSpread: TUNE.sparkSpread, sparkRho: 0.9 * r, sparkSize: TUNE.sparkSize * (j.base || r), sparkTint: sparkTint(ink) });
+  }
+  return pkt;
+}
+
+/** The packet of the well wl, or null where it gives nothing in this step. */
+function wellPacket(wl) {
+  const { t, period, flashing, hot, kind } = now;
+  if ((now.tick + 3 * wl.index) % now.every) return null;
+  let site = wl;
+  if (now.turned) {
+    if (wl.fwdOnly !== undefined) { if (!wl.fwdOnly) return null; site = wl.fwdOnly; } else if (wl.tfwd === false) return null;
+  }
+  const live = liveOf(wl);
+  const shared = period > 0 && (site.phases || site.phasesBack) ? sharedWellClock(site, period, t) : null;
+  const pulse = shared ? shared.pulse : wl;
+  const wck = shared || (period > 0 ? tcClock(period, wl.tph, t, wl.tback) : null);
+  const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
+  const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
+  const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
+  if (!(live > 0) || !(brightWell || darkWell)) return null;
+  const R = wl.radius * (0.2 + 0.8 * live);
+  const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, period) : wellColor(wl, t));
+  if (!flashing && shared) mixArrivals(color, shared, period);
+  if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
+  const pkt = kind === 'E'
+    ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }
+    : kind === 'H'
+      ? { kind: 'H', copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true, deep: wl.deep || 0 }
+      : { kind: 'S', splats: wl.copies, copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true };
+  if (!darkWell && now.sparkWell > 0 && kind !== 'S' && !wl.deep && live > 0.5 && wph < SPARK_WELL_ON * WELL_ON && now.wellSlot0 + wl.index < SPARK_SLOTS) {
+    const n = sparksDue(wl, now.sparkWell * now.step * now.every);
+    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: now.wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse)) });
+  }
+  return pkt;
+}
+
+/** The colour of the arrival `c` carried on to the next one's. */
+function towardsNext(color, c, period) {
+  if (wellInk(c.pulse) !== wellInk(c.next)) mixTo(color, wellColor(c.next, c.tl, period), smooth(c.ph));
+}
+
+/** In Fill a well gives ink all the time: at a shared site `color`, that of the round that has it, goes over into the others'. */
+function mixArrivals(color, shared, period) {
+  // Fill is continuous, so carry the colour to the next pulse without a jump.
+  towardsNext(color, shared, period);
+  // (a site that rounds reach from both ways of time: in Fill it has the two rounds' colours in equal parts, which
+  // is the one colour that is the same read either way, and that does not jump where one round hands over to the other)
+  if (!shared.other) return;
+  const o = shared.other, c2 = wellColor(o.pulse, o.tl, period);
+  towardsNext(c2, o, period);
+  mixTo(color, c2, 0.5);
+}
+
 /**
  * Emitted jet/well packets for one simulation frame. `turned`: a film run backwards is shown (fluid-turn-gl.js), so a
  * site that copies reach from both ways of time lays the arrivals of those that run forwards alone (the loop leaves
@@ -143,125 +306,9 @@ const DARK_PLUME_INK = [0, 0, 0];
  */
 export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed, turned = false) {
   if (!set || !set.jets || !(set.jets.length || (set.wells && set.wells.length))) return [];
-  const jets = set.jets, nj = jets.length, kind = set.kind;
-  const out = new Array(nj), step = clamp(dt, 1 / 240, 1 / 20);
-  const every = Math.max(1, Math.round(TUNE.every)), tick = (set.tick = ((set.tick || 0) + 1) % 1048576);
-  const upMin = TUNE.up, swayTune = TUNE.sway, inkTune = TUNE.ink;
-  const invBand = 1 / TUNE.band, tauT = TAU * t, invSway26 = 1 / (2.6 * SWAY_SEC);
-  const flashing = TUNE.flash > 0, hot = flashing ? clamp(TUNE.hot, 0, 1) : 0;
-  const sparking = flashing && !(TUNE.sparkOff > 0);
-  const sparkRate = sparking ? Math.max(0, TUNE.sparks) : 0, sparkWell = sparking ? Math.max(0, TUNE.sparkWell) : 0;
-  // (a colouring or a timing is on: one period for everything, and each copy its own part of it behind: tcClock)
-  const tcT = set.tc && set.tc.period > 0 ? set.tc.period : 0, tcBands = tcT > 0 ? 2 * Math.max(1, Math.round(tcT / (2 * TUNE.band))) : 0;
-  const wellSlot0 = Math.max(MAX_JETS, nj), sparkSlots = SPARK_EMITTERS - 4;
-  // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
-  const jetSparkSlots = set.tc ? sparkSlots - sparkSlots % set.tc.N : sparkSlots;
-  // The colour of a jet's ink where its bands, its flash and its dark part stand: its two tones in turn with a soft
-  // edge between them, drawn to black through the dark part of its round and to white in its flash.
-  const darkOf = (dark) => ((flashing && hot > 0 && TUNE.darkPlume > 0) ? clamp(TUNE.darkPlume, 0, 1) * dark : 0);
-  const shade = (ink, ph, fl, darkMix) => {
-    const tri = ph < 1 ? ph : 2 - ph, color = mix3(ink.a, ink.b, smooth(clamp((tri - 0.3) / 0.4, 0, 1)));
-    if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
-    else if (hot > 0 && fl > 0) mixWhite(color, hot * fl * fl);
-    return color;
-  };
-  // The colour it had a step before. A window lays a stream's ink in the colour of the moment the fluid left the
-  // nozzle, between the two (zStreamInk of fluid-zoom-core.js): a ramp of colour laid whole at every step is a stair.
-  // (Not asked on the sphere, whose window lays the soft spot.)
-  const shadeWas = (j, k, ink) => {
-    const tt = t - step;
-    if (tcT > 0) {
-      const s = j.src || 0, ck = tcClock(tcT, j.tph, tt), fph = frac(ck.ph + GOLD * s);
-      return shade(ink, frac(0.5 * (tcBands * ck.ph + 0.37 * s)) * 2, flashing ? flashAt(fph) : 0, darkOf(flashing ? darkAt(fph) : 0));
-    }
-    return shade(ink, (tt * invBand + 0.37 * k) % 2, flashing ? jetFlash(k, tt) : 0, darkOf(flashing ? jetDarkMix(k, tt) : 0));
-  };
-  for (let ji = 0; ji < nj; ji++) {
-    const j = jets[ji];
-    const k = j.index, r = j.wide === undefined ? j.radius : j.wide, live = j.live === undefined ? 1 : smooth(clamp(j.live, 0, 1));
-    const u0 = speed * (j.base || r);
-    const u = (j.up && upMin > u0 ? upMin : u0) * j.gain;
-    let fl, wave, ang, ph, dark;
-    if (tcT > 0) {
-      const s = j.src || 0, ck = tcClock(tcT, j.tph, t, j.tback), fph = frac(ck.ph + GOLD * s);
-      fl = flashing ? flashAt(fph) : 0;
-      dark = flashing ? darkAt(fph) : 0;
-      wave = flashing ? 0.58 + 1.05 * fl + 0.18 * dark : 0.78 + 0.22 * Math.sin(ck.a + 1.7 * s);
-      ang = swayTune * j.sway * Math.sin(ck.a + 2.4 * s) + (j.turn ? 0.25 * j.turn * Math.sin(2 * ck.a + s) : 0);
-      ph = frac(0.5 * (tcBands * ck.ph + 0.37 * s)) * 2;
-    } else {
-      fl = flashing ? jetFlash(k, t) : 0;
-      dark = flashing ? jetDarkMix(k, t) : 0;
-      wave = flashing ? 0.58 + 1.05 * fl + 0.18 * dark : 0.78 + 0.22 * Math.sin(tauT / (WAVE_SEC + 0.61 * k) + 1.7 * k);
-      ang = swayTune * j.sway * Math.sin(tauT / (SWAY_SEC + 0.83 * k) + 2.4 * k) + (j.turn ? 0.25 * j.turn * Math.sin(tauT * invSway26 + k) : 0);
-      ph = (t * invBand + 0.37 * k) % 2;
-    }
-    const push = ((u * u) / (2 * r)) * step * wave * live;
-    const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
-    const ink = inkOfJet(j);
-    const darkMix = darkOf(dark);
-    const color = shade(ink, ph, fl, darkMix), colorWas = kind === 'S' ? null : shadeWas(j, k, ink);
-    const dyeRadius = inkTune * r * (0.34 + 0.66 * live) * (flashing ? (darkMix > 0 ? 0.84 + 0.26 * darkMix : 0.8 + 0.45 * fl) : 1);
-    if (kind === 'E') {
-      out[ji] = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, stream: true };
-    } else {
-      const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
-      for (let ci = 0; ci < nc; ci++) {
-        const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
-        copies[ci] = isH
-          ? (c.c !== undefined ? { q: c.q, v: [vx, vy], c: c.c } : { q: c.q, v: [vx, vy] })
-          : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
-      }
-      // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
-      out[ji] = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };
-    }
-    if (sparkRate > 0 && kind !== 'S' && fl > 0.15 && live > 0.5 && ji < jetSparkSlots) {
-      const n = Math.floor((j.sparkAcc = (j.sparkAcc || 0) + sparkRate * fl * fl * step));
-      if (n > 0) {
-        j.sparkAcc -= n;
-        Object.assign(out[ji], { sparks: n, sparkFrom: ji, sparkKick: TUNE.sparkKick * u, sparkSpread: TUNE.sparkSpread, sparkRho: 0.9 * r, sparkSize: TUNE.sparkSize * (j.base || r), sparkTint: sparkTint(ink) });
-      }
-    }
-  }
-  for (const wl of set.wells || []) {
-    if ((tick + 3 * wl.index) % every) continue;
-    let site = wl;
-    if (turned) {
-      if (wl.fwdOnly !== undefined) { if (!wl.fwdOnly) continue; site = wl.fwdOnly; } else if (wl.tfwd === false) continue;
-    }
-    const live = wl.live === undefined ? 1 : smooth(clamp(wl.live, 0, 1));
-    const shared = tcT > 0 && (site.phases || site.phasesBack) ? sharedWellClock(site, tcT, t) : null;
-    const pulse = shared ? shared.pulse : wl;
-    const wck = shared || (tcT > 0 ? tcClock(tcT, wl.tph, t, wl.tback) : null);
-    const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
-    const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
-    const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
-    if (!(live > 0) || !(brightWell || darkWell)) continue;
-    const R = wl.radius * (0.2 + 0.8 * live);
-    const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, tcT) : wellColor(wl, t));
-    // Fill is continuous, so carry the colour to the next pulse without a jump.
-    if (!flashing && shared && wellInk(pulse) !== wellInk(shared.next)) mixTo(color, wellColor(shared.next, shared.tl, tcT), smooth(shared.ph));
-    // (a site that rounds reach from both ways of time: in Fill it has the two rounds' colours in equal parts, which
-    // is the one colour that is the same read either way, and that does not jump where one round hands over to the other)
-    if (!flashing && shared && shared.other) {
-      const o = shared.other, c2 = wellColor(o.pulse, o.tl, tcT);
-      if (wellInk(o.pulse) !== wellInk(o.next)) mixTo(c2, wellColor(o.next, o.tl, tcT), smooth(o.ph));
-      mixTo(color, c2, 0.5);
-    }
-    if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
-    const pkt = set.kind === 'E'
-      ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }
-      : set.kind === 'H'
-        ? { kind: 'H', copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true, deep: wl.deep || 0 }
-        : { kind: 'S', splats: wl.copies, copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true };
-    if (!darkWell && sparkWell > 0 && set.kind !== 'S' && !wl.deep && live > 0.5 && wph < SPARK_WELL_ON * WELL_ON && wellSlot0 + wl.index < sparkSlots) {
-      const n = Math.floor((wl.sparkAcc = (wl.sparkAcc || 0) + sparkWell * step * every));
-      if (n > 0) {
-        wl.sparkAcc -= n;
-        Object.assign(pkt, { sparks: n, sparkFrom: wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse)) });
-      }
-    }
-    out.push(pkt);
-  }
+  openStep(set, t, dt, speed, turned);
+  const nj = set.jets.length, out = new Array(nj);
+  for (let ji = 0; ji < nj; ji++) out[ji] = jetPacket(set.jets[ji], ji);
+  for (const wl of set.wells || []) { const pkt = wellPacket(wl); if (pkt) out.push(pkt); }
   return out;
 }
