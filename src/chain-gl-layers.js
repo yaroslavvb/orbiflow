@@ -4,18 +4,21 @@ import { isOutlineOnlyCollar } from './prints.js';
 import {
   MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markArrowOpts,
   marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, MARK_FADE,
-  mirrorInk4, transInk4, glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk,
-  clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
+  mirrorInk4, transInk4, glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk, beyondCorners,
+  clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   hypLineArrowPlacements, euclidLineArrowPlacements,
 } from './marks.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
-import { projectEuclidInto, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
-import { BAND, FRIEZE_PERIOD } from './euclidean.js';
+import { projectEuclidInto, ringRadius, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
+import { FRIEZE_PERIOD } from './euclidean.js';
+import { ringEdges } from './euclid-draw.js';
 import { discLine } from './arcs.js';
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 import { rgbaOverGroundToLin, inkAsInLight, parseCssColor, rimRgb } from './chain-gl-geom.js';
 import { colorAt, rgbToLin, parseHexRgb, safeHexRgb } from './gl-math.js';
+import { unitLn } from './hyp.js';
+import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut, ringStep } from './disc-paint-2d.js';
 
 export const CONE_FLOATS = 14;
 export const LINE_FLOATS = 26;
@@ -50,7 +53,6 @@ const OUTLINE_STRENGTH = 0.42;
  * a hundred-thousandth along the edge they share, and part at its ends, where each is a line by itself and no darker.
  */
 const LINE_NEAR = 0.0008;
-const WEAVE_BAND_MIN = 0.6;
 const ZERO4 = [0, 0, 0, 0];
 
 const toColor3 = (rgb, sharpLinear) => (sharpLinear ? rgbToLin(rgb) : rgb);
@@ -236,21 +238,14 @@ function drawGroundLayer(ctx, frame) {
 
 // ---- 2. Euclidean open half-plane tint ----
 
+const tintQuad = new Float64Array(8);
 function drawEuclidOpenTintLayer(ctx, frame) {
   const { isEuclid, isEuclidRing, euclidGeom, isFluidMarks, lines, W, H, scaleE, G, dark, sharpLinear, gRgb, gCol, fboDpr } = frame;
   if (!isEuclid || !lines || !lines.length) return;
   if (isEuclidRing) {
-    const radii = [];
-    for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      if (!l || !l.open || !l.p || !l.t) continue;
-      const yVal = Math.abs(l.t[1]) < 1e-4 ? l.p[1] : (Math.hypot(l.p[0], l.p[1]) * (l.p[1] >= 0 ? 1 : -1));
-      radii.push(euclidGeom.ringMid * Math.exp(Math.max(-6, Math.min(6, yVal / euclidGeom.ringKappa))));
-    }
-    if (!radii.length) return;
-    const cx = euclidGeom.cx, cy = euclidGeom.cy;
-    const rInner = radii.length >= 2 ? Math.min(radii[0], radii[1]) : euclidGeom.ringMid * Math.exp(-BAND / euclidGeom.ringKappa);
-    const rOuter = radii.length >= 2 ? Math.max(radii[0], radii[1]) : euclidGeom.ringMid * Math.exp(BAND / euclidGeom.ringKappa);
+    const edges = ringEdges(euclidGeom, lines);
+    if (!edges) return;
+    const [rInner, rOuter] = edges, cx = euclidGeom.cx, cy = euclidGeom.cy;
     const rFar = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 4;
     const aa = 0.85 / Math.max(0.5, fboDpr || 1);
     const rIn0 = Math.max(0, rInner - 0.5 * aa), rIn1 = rInner + 0.5 * aa;
@@ -300,18 +295,11 @@ function drawEuclidOpenTintLayer(ctx, frame) {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (!l.open || !l.p || !l.t) continue;
-    const tx0 = l.t[0], ty0 = l.t[1], nx0 = -ty0, ny0 = tx0;
-    const side = l.p[0] * nx0 + l.p[1] * ny0 >= 0 ? 1 : -1;
-    const ox = side * nx0 * big, oy = side * ny0 * big;
-    const ax = G.cx + scaleE * (l.p[0] - tx0 * big), ay = G.cy - scaleE * (l.p[1] - ty0 * big);
-    const bx = G.cx + scaleE * (l.p[0] + tx0 * big), by = G.cy - scaleE * (l.p[1] + ty0 * big);
-    const cx1 = G.cx + scaleE * (l.p[0] + tx0 * big + ox), cy1 = G.cy - scaleE * (l.p[1] + ty0 * big + oy);
-    const dx1 = G.cx + scaleE * (l.p[0] - tx0 * big + ox), dy1 = G.cy - scaleE * (l.p[1] - ty0 * big + oy);
-    const base = openCount * 12;
+    const q = beyondCorners(tintQuad, l, big, G.cx, G.cy, scaleE), base = openCount * 12;
     ctx.ensureFlatCap(base + 12);
     const b = ctx.flatBuf;
-    b[base] = ax; b[base + 1] = ay; b[base + 2] = bx; b[base + 3] = by; b[base + 4] = cx1; b[base + 5] = cy1;
-    b[base + 6] = ax; b[base + 7] = ay; b[base + 8] = cx1; b[base + 9] = cy1; b[base + 10] = dx1; b[base + 11] = dy1;
+    for (let k = 0; k < 6; k++) b[base + k] = q[k];
+    b[base + 6] = q[0]; b[base + 7] = q[1]; b[base + 8] = q[4]; b[base + 9] = q[5]; b[base + 10] = q[6]; b[base + 11] = q[7];
     openCount++;
   }
   if (openCount > 0) {
@@ -435,13 +423,6 @@ function drawCommasLayer(ctx, frame) {
 
 // ---- 5. Native WebGL2 analytic Weave (plain & Kagome) ----
 
-function isUhpBandHidden(G, W, rx, ry, nz, half) {
-  const a = nz - ry, absA = Math.abs(a);
-  if (absA <= 1e-7) return false;
-  const rc = 1 / absA, uc = rx / a, ro = rc * Math.cosh(2.5 * half);
-  return 2 * half * G.S * rc < WEAVE_BAND_MIN || G.cx + G.S * (uc + ro) < -20 || G.cx + G.S * (uc - ro) > W + 20;
-}
-
 function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
   const { isEuclid, isUhp, isBand, isKlein, G, W, H, scaleE } = frame;
   const uMinW = isUhp ? (-24 - G.cx) / G.S : 0;
@@ -481,12 +462,12 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
       if (G.deep) {
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
       } else if (isBand) {
-        if (2 * l.half * bandLineScale(G, [n0, n1, n2], 60) < WEAVE_BAND_MIN) continue;
+        if (2 * l.half * bandLineScale(G, [n0, n1, n2], 60) < BAND_MIN) continue;
         const t = n0; n0 = -n1; n1 = t;
       } else if (isUhp) {
         const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
         n0 = rx; n1 = ry;
-        if (isUhpBandHidden(G, W, n0, n1, n2, l.half)) continue;
+        if (uhpBandLeftOut(G, W, n0, n1, n2, l.half)) continue;
         const a = n2 - n1, absA = Math.abs(a);
         phi0 = -99;
         if (absA > 1e-4) {
@@ -495,9 +476,9 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
           phi1 = Math.min(Math.PI, Math.acos(Math.max(-1, Math.min(1, (uMinW - uc) / rOut))) + 0.02);
         }
       } else if (isKlein) {
-        if (2 * l.half * G.Rpx < WEAVE_BAND_MIN * Math.sqrt(1 + n2 * n2)) continue;
+        if (2 * l.half * G.Rpx < BAND_MIN * Math.sqrt(1 + n2 * n2)) continue;
       } else {
-        if (2 * l.half * G.Rpx < WEAVE_BAND_MIN * (1 + Math.sqrt(1 + n2 * n2))) continue;
+        if (2 * l.half * G.Rpx < BAND_MIN * (1 + Math.sqrt(1 + n2 * n2))) continue;
         if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
       }
       weaveBuf[o] = n0; weaveBuf[o + 1] = n1; weaveBuf[o + 2] = n2; weaveBuf[o + 3] = l.half;
@@ -534,15 +515,15 @@ function drawPlainWeaveLayer(ctx, frame) {
     const colLin = toColor3(colRgb, sharpLinear);
     const rimLin = toColor3(rimRgb(colRgb, edgeRgb), sharpLinear);
     const passes = g.on
-      ? [[2.3, eGlowAdd, hiCol, hiCol[3]], [1.34, eRimAdd, rimLin, 1], [1, 0, colLin, 1]]
-      : [[1.34, eRimAdd, rimLin, 1], [1, 0, colLin, 1]];
-    drawWeavePass(ctx, frame, ls, g.on ? 2.3 : 1.34, passes);
+      ? [[BAND_GLOW, eGlowAdd, hiCol, hiCol[3]], [BAND_RIM, eRimAdd, rimLin, 1], [1, 0, colLin, 1]]
+      : [[BAND_RIM, eRimAdd, rimLin, 1], [1, 0, colLin, 1]];
+    drawWeavePass(ctx, frame, ls, g.on ? BAND_GLOW : BAND_RIM, passes);
   }
 }
 
 function drawKagomeWeaveLayer(ctx, frame) {
   const {
-    weave, isEuclid, isUhp, isBand, isKlein, gap, scaleE, funnels, G, W, H,
+    weave, isEuclid, gap, scaleE, funnels, G, W, H,
     sharpLinear, edgeRgb, gCol, hiCol, useBlur, travel, fboDpr,
   } = frame;
   const {
@@ -555,22 +536,9 @@ function drawKagomeWeaveLayer(ctx, frame) {
   const eHaloAdd = isEuclid ? 1.15 * invScaleE : 0;
   const eGlowAdd = isEuclid ? 2.0 * invScaleE : 0;
 
-  const hyp = !isEuclid, GAP = gap || 0.5, E0 = hyp ? 0 : 0.55 * invScaleE, haloMul = 1.34 + GAP;
-  const normHyp = (v) => {
-    const k = 1 / Math.sqrt(Math.max(1e-300, v[0] * v[0] + v[1] * v[1] - v[2] * v[2]));
-    return [v[0] * k, v[1] * k, v[2] * k];
-  };
-  const cuffs = hyp && funnels ? funnels.map((f) => normHyp(f.n)) : [];
+  const hyp = !isEuclid, GAP = gap || 0.5, haloMul = BAND_RIM + GAP;
+  const cuffs = hyp && funnels ? funnels.map((f) => unitLn(f.n)) : [];
   const onCuff = (u0, u1, u2) => cuffs.some((cf) => Math.abs(Math.abs(u0 * cf[0] + u1 * cf[1] - u2 * cf[2]) - 1) < 1e-6);
-  const tooThinK = (l) => {
-    if (!hyp) return false;
-    if (isUhp) {
-      const rx = G.cosA * l.n[0] - G.sinA * l.n[1], ry = G.sinA * l.n[0] + G.cosA * l.n[1];
-      return isUhpBandHidden(G, W, rx, ry, l.n[2], l.half);
-    }
-    if (isBand) return 2 * l.half * bandLineScale(G, l.n, 60) < WEAVE_BAND_MIN;
-    return 2 * l.half * G.Rpx < WEAVE_BAND_MIN * ((isKlein ? 0 : 1) + Math.sqrt(1 + l.n[2] * l.n[2]));
-  };
   const P = weave.map((g) => {
     const colRgb = parseHexRgb(g.color);
     return { g, colLin: toColor3(colRgb, sharpLinear), rimLin: toColor3(rimRgb(colRgb, edgeRgb), sharpLinear), any: false, ls: [] };
@@ -581,10 +549,10 @@ function drawKagomeWeaveLayer(ctx, frame) {
     if (!src || !src.length) continue;
     for (let li = 0; li < src.length; li++) {
       const l = src[li];
-      if (!(l.half > 0) || tooThinK(l)) continue;
-      const rim = l.half * 1.34 + E0, halo = rim + l.half * GAP + (hyp ? 0 : 0.6 * invScaleE);
+      if (!(l.half > 0) || (hyp && bandLeftOut(G, W, G.Rpx, l.n, l.half))) continue;
+      const rim = l.half * BAND_RIM + eRimAdd, halo = rim + l.half * GAP + (hyp ? 0 : 0.6 * invScaleE);
       if (!q.g.on) {
-        const nv = hyp ? normHyp(l.n) : [-l.t[1], l.t[0], -l.t[1] * l.p[0] + l.t[0] * l.p[1]];
+        const nv = hyp ? unitLn(l.n) : [-l.t[1], l.t[0], -l.t[1] * l.p[0] + l.t[0] * l.p[1]];
         q.ls.push({ half: l.half, rim, halo, id: q.ls.length, gi, g: nls++, n: nv, n0: nv[0], n1: nv[1], n2: nv[2] });
         if (halo > cmax) cmax = halo;
       }
@@ -596,7 +564,7 @@ function drawKagomeWeaveLayer(ctx, frame) {
     const q = P[gi];
     if (q.g.on || !q.any) continue;
     if (below) drawWeavePass(ctx, frame, q.g.lines, haloMul, [[haloMul, eHaloAdd, gCol, 1]], cuffs.length ? onCuff : null);
-    drawWeavePass(ctx, frame, q.g.lines, 1.34, [[1.34, eRimAdd, q.rimLin, 1], [1, 0, q.colLin, 1]]);
+    drawWeavePass(ctx, frame, q.g.lines, BAND_RIM, [[BAND_RIM, eRimAdd, q.rimLin, 1], [1, 0, q.colLin, 1]]);
     below = true;
   }
 
@@ -696,7 +664,7 @@ function drawKagomeWeaveLayer(ctx, frame) {
   for (let gi = 0; gi < P.length; gi++) {
     const q = P[gi];
     if (!q.g.on || !q.any) continue;
-    drawWeavePass(ctx, frame, q.g.lines, 2.3, [[2.3, eGlowAdd, hiCol, hiCol[3]], [1.34, eRimAdd, q.rimLin, 1], [1, 0, q.colLin, 1]]);
+    drawWeavePass(ctx, frame, q.g.lines, BAND_GLOW, [[BAND_GLOW, eGlowAdd, hiCol, hiCol[3]], [BAND_RIM, eRimAdd, q.rimLin, 1], [1, 0, q.colLin, 1]]);
   }
 }
 
@@ -841,12 +809,7 @@ function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, m
   const cullPad = padWmax + 12;
   const useLodHere = allowStripLod && !entry.collapsed && !!(entry.tiny || entry.mid);
   const hasLevel = poly.level !== undefined && levelGap > 0;
-  const levelCulled = (scalePx) => {
-    if (!hasLevel) return false;
-    const gapL = levelGap * scalePx;
-    const every = gapL >= 7 ? 1 : gapL >= 3.5 ? 2 : gapL >= 1.75 ? 4 : 8;
-    return poly.level % every !== 0;
-  };
+  const levelCulled = (scalePx) => hasLevel && poly.level % ringStep(levelGap * scalePx) !== 0;
 
   for (let li = 0; li < 2; li++) {
     const list = li === 0 ? baseList : extraList;
@@ -1163,7 +1126,7 @@ function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) 
   const pushRingLine = (p, t, halfW, col, dashOn, dashOff) => {
     const tl = Math.hypot(t[0], t[1]) || 1, ux = t[0] / tl, uy = t[1] / tl;
     if (Math.abs(uy) < 1e-4) {
-      const r = Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, p[1] / Ge.ringKappa)));
+      const r = ringRadius(Ge, p[1]);
       if (!(r >= 0.5)) return;
       let dOn = dashOn, dOff = dashOff;
       if (dOn > 0) {
@@ -1500,16 +1463,9 @@ function drawIdealCusps(ctx, frame) {
     }
     const on = selC.has(c.f);
     if (on) hiCount++;
-    inkItems.push(pt.x, pt.y, Math.max(1.3, Math.min(3.6, 0.2 * pt.rad)), on ? 1 : 0);
+    inkItems.push(pt.x, pt.y, cuspDot(pt.rad), on ? 1 : 0);
     if (!frame.marksOff && pt.rad >= 5) {
-      let ix = 0, iy = -1;
-      if (isBand) {
-        if (G.upright) { ix = pt.up; iy = 0; }
-        else iy = pt.up;
-      } else if (!isUhp) {
-        const dx = G.cx - pt.x, dy = G.cy - pt.y, d = Math.hypot(dx, dy);
-        if (d > 1e-3) { ix = dx / d; iy = dy / d; }
-      }
+      const [ix, iy] = cuspInward(G, pt, G.cx, G.cy, ctx._p3);
       const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);
       if (ca) cuspArrows.push(ca, Math.atan2(-iy, -ix));
     }

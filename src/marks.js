@@ -389,6 +389,17 @@ export const underCutInk = (dark) => (dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,25
 export const beyondInk = (dark, fluid = false) => (fluid
   ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
   : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)'));
+/** The corners of the plane beyond the open line l, `big` units each way: into `out` as eight numbers (px), the line's two ends first. */
+export function beyondCorners(out, l, big, cx, cy, scaleE) {
+  const tx = l.t[0], ty = l.t[1], nx = -ty, ny = tx;
+  // Outward normal points away from strip center (0,0) in line's side or use sign of dot(p, n)
+  const side = l.p[0] * nx + l.p[1] * ny >= 0 ? 1 : -1, ox = side * nx * big, oy = side * ny * big;
+  out[0] = cx + scaleE * (l.p[0] - tx * big); out[1] = cy - scaleE * (l.p[1] - ty * big);
+  out[2] = cx + scaleE * (l.p[0] + tx * big); out[3] = cy - scaleE * (l.p[1] + ty * big);
+  out[4] = cx + scaleE * (l.p[0] + tx * big + ox); out[5] = cy - scaleE * (l.p[1] + ty * big + oy);
+  out[6] = cx + scaleE * (l.p[0] - tx * big + ox); out[7] = cy - scaleE * (l.p[1] - ty * big + oy);
+  return out;
+}
 /** The rim's ink, a disc's and a ball's; and the colour a globe has where the light falls on it. */
 export const rimInk = (dark) => (dark ? '#5d6b68' : '#7d8a87');
 export const globeLightInk = (dark) => (dark ? '#20302d' : '#fbfefd');
@@ -510,6 +521,22 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
     tipX: cx + hR * Math.cos(tipAng), tipY: cy + hR * Math.sin(tipAng),
     ux: tx, uy: ty, tipAng: Math.atan2(ty, tx),
   };
+}
+
+/** The dot of a cusp whose horocycle is `rad` px across (its radius, px). */
+export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
+/** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
+export function cuspInward(G, pt, cx, cy, out) {
+  let ix = 0, iy = -1;
+  if (G.chartId === BAND_ID) {
+    if (G.upright) { ix = pt.up; iy = 0; }
+    else iy = pt.up;
+  } else if (G.chartId !== 1) {
+    const dx = cx - pt.x, dy = cy - pt.y, d = Math.hypot(dx, dy);
+    if (d > 1e-3) { ix = dx / d; iy = dy / d; }
+  }
+  out[0] = ix; out[1] = iy;
+  return out;
 }
 
 /** Append a compact cusp-rotation horocyclic arc + directional arrowhead into `arcPath` and `headPath`. */

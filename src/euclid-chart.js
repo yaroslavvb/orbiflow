@@ -277,6 +277,9 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
   };
 }
 
+/** The radius (px) at which the conformal ring draws the height y of a frieze's strip. */
+export const ringRadius = (G, y) => G.ringMid * Math.exp(Math.max(-6, Math.min(6, y / G.ringKappa)));
+
 /**
  * Project a world point p = [x, y, 1] (or [x, y]) into existing [sx, sy, k] array `out`.
  */
@@ -321,7 +324,7 @@ export function projectEuclidInto(G, p, out) {
   }
 
   const th = px / G.ringKappa;
-  const r = G.ringMid * Math.exp(Math.max(-6, Math.min(6, py / G.ringKappa)));
+  const r = ringRadius(G, py);
   out[0] = G.cx + r * Math.sin(th);
   out[1] = G.cy - r * Math.cos(th);
   out[2] = r / G.ringKappa;

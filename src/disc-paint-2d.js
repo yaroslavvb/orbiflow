@@ -11,11 +11,11 @@
 
 import { mcross, mdot, unitLn, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, BAND_ID, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
   markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, crossInk, arcInk, markRimInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
+  mirrorInk, transInk, planeGlideInk, crossInk, arcInk, markRimInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, beyondCorners, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, traceCuspArrow, arrowHeadsPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -321,9 +321,23 @@ export function fillBand(ctx, rim, body, col, edge) {
  * that it cuts into the bands below it. In the plane each is a little wider besides, by the screen (pxE: how many css
  * pixels a unit is drawn; Infinity in the hyperbolic plane, where nothing is added).
  */
-export const rimHalf = (half, pxE) => half * 1.34 + 0.55 / pxE;
-export const glowHalf = (half, pxE) => half * 2.3 + 2 / pxE;
+export const BAND_RIM = 1.34, BAND_GLOW = 2.3;
+export const rimHalf = (half, pxE) => half * BAND_RIM + 0.55 / pxE;
+export const glowHalf = (half, pxE) => half * BAND_GLOW + 2 / pxE;
 export const gapHalf = (half, gap, pxE) => rimHalf(half, pxE) + half * gap + 0.6 / pxE;
+/** Is a band of the hyperbolic weave, `half` wide to each side of the line whose normal is n, left out: too narrow to draw, or beside the half-plane's window? */
+export function bandLeftOut(G, W, Rpx, n, half) {
+  if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
+  if (G.chartId === 1) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
+  return 2 * half * Rpx < BAND_MIN * ((G.chartId === 2 ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
+}
+/** The same in the half-plane, of a normal turned as the picture is. */
+export function uhpBandLeftOut(G, W, nx, ny, nz, half) {
+  const a = nz - ny, absA = Math.abs(a);
+  if (absA <= 1e-7) return false;
+  const rc = 1 / absA, uc = nx / a, ro = rc * Math.cosh(2.5 * half);
+  return 2 * half * G.S * rc < BAND_MIN || G.cx + G.S * (uc + ro) < -20 || G.cx + G.S * (uc - ro) > W + 20;
+}
 /** A part of a woven pile over what is painted already: the gap round it in the ground's colour, its dark edge, then itself. */
 export function paintOver(ctx, q, col, ground, edge) {
   ctx.fillStyle = ground; ctx.fill(q.halo);
@@ -605,6 +619,7 @@ export function createDiscPaint2D() {
   };
 
   const funnelSeen = new Float64Array(3);   // (a funnel's [skip, showLevels, rho]: chart.js, funnelView)
+  const tintQuad = new Float64Array(8);
   // ---- the open funnels. Beyond its cuff a funnel holds nothing of the pattern: that half of the plane is tinted in
   // the funnel's colour, with the curves that run at one depth after another beyond the cuff (hypercycles; on the
   // surface they are closed curves, each longer than the last by the cosh of its depth: the funnel flares), fainter
@@ -769,15 +784,8 @@ export function createDiscPaint2D() {
         ctx.fillStyle = beyondInk(dark);
         hasOpenTint = true;
       }
-      const tx0 = l.t[0], ty0 = l.t[1], nx0 = -ty0, ny0 = tx0;
-      // Outward normal points away from strip center (0,0) in line's side or use sign of dot(p, n)
-      const side = l.p[0] * nx0 + l.p[1] * ny0 >= 0 ? 1 : -1;
-      const ox = side * nx0 * big, oy = side * ny0 * big;
-      const ax = cx + scaleE * (l.p[0] - tx0 * big), ay = cy - scaleE * (l.p[1] - ty0 * big);
-      const bx = cx + scaleE * (l.p[0] + tx0 * big), by = cy - scaleE * (l.p[1] + ty0 * big);
-      const cx1 = cx + scaleE * (l.p[0] + tx0 * big + ox), cy1 = cy - scaleE * (l.p[1] + ty0 * big + oy);
-      const dx1 = cx + scaleE * (l.p[0] - tx0 * big + ox), dy1 = cy - scaleE * (l.p[1] - ty0 * big + oy);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx1, cy1); ctx.lineTo(dx1, dy1); ctx.closePath();
+      const q = beyondCorners(tintQuad, l, big, cx, cy, scaleE);
+      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.lineTo(q[4], q[5]); ctx.lineTo(q[6], q[7]); ctx.closePath();
       ctx.fill();
     }
   }
@@ -1013,22 +1021,7 @@ export function createDiscPaint2D() {
       }
       const q = band(l, half); if (q) slow.push(q);
     };
-    // (a band too narrow to draw, or out of sight: left out)
-    const tooThin = (l) => {
-      if (!hyp) return false;
-      if (isBand) return 2 * l.half * bandLineScale(G, l.n, 60) < BAND_MIN;
-      if (isUhp) {
-        const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny;
-        if (Math.abs(a) > 1e-7) {
-          const rc = 1 / Math.abs(a), uc = nx / a, ro = rc * Math.cosh(2.5 * l.half);
-          if (2 * l.half * G.S * rc < BAND_MIN) return true;
-          if (G.cx + G.S * (uc + ro) < -20 || G.cx + G.S * (uc - ro) > W + 20) return true;
-        }
-        return false;
-      }
-      if (isKlein) return 2 * l.half * Rpx < BAND_MIN * Math.sqrt(1 + l.n[2] * l.n[2]);
-      return 2 * l.half * Rpx < BAND_MIN * (1 + Math.sqrt(1 + l.n[2] * l.n[2]));
-    };
+    const tooThin = (l) => hyp && bandLeftOut(G, W, Rpx, l.n, l.half);
 
     if (o.woven) {
       paintKagomeWeave(ctx, p, tooThin, layHypLune);
@@ -2069,20 +2062,13 @@ export function createDiscPaint2D() {
         const pt = projectIdeal(G, c.X);
         if (pt.atInf || pt.rad < 2.5) continue;
         if (isBand && G.upright ? (pt.y < -10 || pt.y > H + 10) : ((isUhp || isBand) && (pt.x < -10 || pt.x > W + 10))) continue;
-        const x = pt.x, y = pt.y, r = Math.max(1.3, Math.min(3.6, 0.2 * pt.rad));
+        const x = pt.x, y = pt.y, r = cuspDot(pt.rad);
         if (marksOff && !on) continue;
         if (on) { cuspHi.moveTo(x + r + 2.6, y); cuspHi.arc(x, y, r + 2.6, 0, TAU); hasCuspHi = true; }
         cuspInk.moveTo(x + r, y); cuspInk.arc(x, y, r, 0, TAU); hasCuspInk = true;
         if (!marksOff && !over && pt.rad >= 5) {
-          let ix = 0, iy = -1;
-          if (isBand) {
-            if (G.upright) { ix = pt.up; iy = 0; }
-            else iy = pt.up;
-          } else if (!isUhp) {
-            const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy);
-            if (d > 1e-3) { ix = dx / d; iy = dy / d; }
-          }
-          if (traceCuspArrow(cuspArcs, cuspHeads, x, y, ix, iy, pt.rad, { size: 5.2 })) hasCuspArrows = true;
+          cuspInward(G, pt, cx, cy, _proj);
+          if (traceCuspArrow(cuspArcs, cuspHeads, x, y, _proj[0], _proj[1], pt.rad, { size: 5.2 })) hasCuspArrows = true;
         }
       }
       if (hasCuspHi) { ctx.fillStyle = markGlowInk(dark); ctx.fill(cuspHi); }

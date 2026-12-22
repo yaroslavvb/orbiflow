@@ -4,7 +4,7 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
+import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
 import { BAND } from './euclidean.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
@@ -264,6 +264,20 @@ const offRing = (p, x) => p.chartId === 3 && (x < -p.ringHalf - 1e-6 || x >= p.r
 /** Is a feature at the point q not drawn: outside the ring's turn, or too far out on the projective disc? */
 const offChart = (p, q) => offRing(p, q[0]) || (p.chartId === 1 && Math.hypot(q[0], q[1]) > PROJ_MAX_R);
 
+/** The inner and the outer radius of a frieze bent into the ring, by its open lines (null: it has none); of one line alone, the strip's own two edges. */
+export function ringEdges(G, lines) {
+  let n = 0, a = 0, b = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l || !l.open || !l.p || !l.t) continue;
+    const r = ringRadius(G, Math.abs(l.t[1]) < 1e-4 ? l.p[1] : Math.hypot(l.p[0], l.p[1]) * (l.p[1] >= 0 ? 1 : -1));
+    if (n === 0) a = r; else if (n === 1) b = r;
+    n++;
+  }
+  if (!n) return null;
+  return n > 1 ? [Math.min(a, b), Math.max(a, b)] : [G.ringMid * Math.exp(-BAND / G.ringKappa), G.ringMid * Math.exp(BAND / G.ringKappa)];
+}
+
 /** Two points of a band's outline, each side of its line at (x, y): the i-th down the one side, and its partner on the way back. (ox, oy): from the line to that partner. */
 function putSides(pts, i, x, y, ox, oy) {
   pts[i] = [x - ox, y - oy, 1];
@@ -432,13 +446,7 @@ export function createEuclidDrawer(labelTracker) {
     ctx.fillStyle = beyondInk(dark, isFluid);
     if (chartId === 3) {
       // Ring: tint r < rInner and r > rOuter
-      const radii = [];
-      for (const l of openLines) {
-        const yVal = Math.abs(l.t[1]) < 1e-4 ? l.p[1] : (Math.hypot(l.p[0], l.p[1]) * (l.p[1] >= 0 ? 1 : -1));
-        radii.push(G.ringMid * Math.exp(Math.max(-6, Math.min(6, yVal / G.ringKappa))));
-      }
-      const rInner = radii.length >= 2 ? Math.min(radii[0], radii[1]) : G.ringMid * Math.exp(-BAND / G.ringKappa);
-      const rOuter = radii.length >= 2 ? Math.max(radii[0], radii[1]) : G.ringMid * Math.exp(BAND / G.ringKappa);
+      const [rInner, rOuter] = ringEdges(G, openLines);
       const pTint = new Path2D();
       pTint.moveTo(cx + rInner, cy);
       pTint.arc(cx, cy, rInner, 0, TAU, false);
@@ -892,7 +900,7 @@ export function createEuclidDrawer(labelTracker) {
     const ux = t[0] / tl, uy = t[1] / tl;
     if (chartId === 3) {
       if (Math.abs(uy) < 1e-4) {
-        const r = G.ringMid * Math.exp(Math.max(-6, Math.min(6, at[1] / G.ringKappa)));
+        const r = ringRadius(G, at[1]);
         path.moveTo(cx + r, cy);
         path.arc(cx, cy, r, 0, TAU, false);
         path.closePath();

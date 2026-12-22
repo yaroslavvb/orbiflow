@@ -17,7 +17,7 @@ import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
-import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
+import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND, ringOuterPx } from './euclidean.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
@@ -1088,7 +1088,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const hasRingOrdE = hasRingOrders(o, conesShown);
     const hasRingSel = hasChosen(o, selC, selK);
     const ringY = viewE?.[5] || 0;
-    const rOuterRing = isRingChart ? Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, (BAND + ringY) / Ge.ringKappa))) : 0;
+    const rOuterRing = isRingChart ? ringRadius(Ge, BAND + ringY) : 0;
     const ringAnchorable = !!(
       isRingChart && !isFluid && !underPaint && !over && (rOuterRing + 4 <= Math.min(cx, cy))
       && !hasRingPreview && !hasRingSel && !hasRingNames && !(marksOff && f.chosen)
