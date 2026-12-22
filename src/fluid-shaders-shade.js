@@ -5,6 +5,8 @@
 import { SRGB_GLSL } from './gl-utils.js';
 import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
 
+// How much the picture is enlarged at a pixel (viewMagFromUv, viewPptFromUv), the fine eddies an enlarged one is given (msCascade),
+// and the relief and the shine of the ink over its ground (shadeFluidCore).
 export const SHADE_FLUID_GLSL = `
 uniform float uMsCascade;
 // Screen-space magnification factor in [0, 1] from domain UV derivatives:
@@ -156,6 +158,7 @@ const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
 uniform float uHasLinMip;
 uniform float uLinMipShift;
 `;
+// The ink as light, averaged by halves (uLinMip: fluid-gl-render.js makes it): one of these averages over the ground.
 export const LIN_MIP_OPTICAL_GLSL = LIN_MIP_UNIFORMS_GLSL + `
 vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
   vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));

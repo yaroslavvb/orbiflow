@@ -17,6 +17,7 @@ import {
 
 export const MAX_SPHERE_ZOOM_GROUP = 512;      // (as many as the whole sphere's own solver takes)
 
+// The ball laid out on a square, as an octahedron unfolds: a direction's place on it, and back.
 const OCT_ENCODE_DECODE_GLSL = `
 vec2 octEncode(vec3 p) {
   float s = abs(p.x) + abs(p.y) + abs(p.z);
@@ -37,6 +38,8 @@ vec3 octDecode(vec2 uv) {
 }
 `;
 
+// The window's chart, the stereographic one: a place of it and the ball, its two directions, how long its unit is there, and a
+// flow as another view sees it (pullBackSphereVel).
 const SPHERE_COMMON_GLSL = `
 vec3 stereoToS2(vec2 w) {
   float r2 = dot(w, w);
@@ -133,6 +136,7 @@ const SAMPLE_CUBE_CRISP_S_GLSL = CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL
 }
 `;
 
+// The noise of the fine eddies, the same in every copy of the base cell.
 const SPHERE_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
 float sSymPsiRaw(vec2 w, float freq, float t, mat3 Bnow, vec3 r0, vec3 r1, vec3 r2, int useFold) {
   vec3 p = normalize(Bnow * stereoToS2(w));
@@ -236,6 +240,7 @@ ${buildZoomVelBoxGLSL('vec3', 'v3', 'textureLod(uParentVel, normalize(pWorld + (
   o = uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0);
 }`;
 
+// The window's ink read sharp, and held to the four texels about the place.
 const SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL = `
 vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
   ivec2 sz = textureSize(tex, 0);

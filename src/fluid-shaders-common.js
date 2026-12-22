@@ -32,6 +32,9 @@ float riemannPixel(float radius, vec2 px, float z, float stereo) {
 }
 `;
 
+// The walls of a hyperbolic piece, as packHypWallBuf (fluid-gl-programs.js) packs them: uWallW, a wall's vector, and in its w
+// whether the way over it mirrors (-1); uWallInv0 to 2, the matrix that brings a place back over it, and in the first one's w
+// which inks change places there.
 export const WALL_UBO_GLSL = `
 layout(std140) uniform WallBlock {
   vec4 uWallW[${MAX_FLUID_WALLS}];
@@ -60,6 +63,11 @@ vec4 turnOver(vec4 y, vec4 f, float a, float v, float g) {
 }
 `;
 
+/**
+ * Poincaré's disc and the hyperboloid (fromDisc, toDisc; e1Vec and e2Vec: the disc's two directions at a place), the box of
+ * the disc that the piece's pictures show (uvToZ, zToUv), and how long the disc's unit is there (lamH). The zoom window has
+ * its own of these (HYP_COMMON_GLSL, fluid-hyp-zoom-shaders.js), and they keep a place off the rim by other bounds.
+ */
 export const HYP_MINKOWSKI_GLSL = `
 vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);
@@ -111,6 +119,10 @@ export const DISC_MESH_GLSL = `
   vec2 p = uCenter + uMeshR * vec2(cos(a), sin(a));
   gl_Position = vec4((p.x / uSize.x) * 2.0 - 1.0, 1.0 - (p.y / uSize.y) * 2.0, 0.0, 1.0);`;
 
+/**
+ * Where between two moments of an exposure a pixel begins: every pixel and every frame (uTurn) elsewhere, so that the moments leave
+ * a fine grain and no bands.
+ */
 export const TAP_PHASE_GLSL = `
 float tapPhase() {
   return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uTurn, vec2(0.06711056, 0.00583715))));
@@ -188,6 +200,7 @@ ${dyeOnly ? '    float reliefOn = uDyeOnly != 0 ? 0.0 : 1.0;\n' : ''}    vec3 nr
 `;
 }
 
+/** A flow held to 28, and to none where it is not a number. */
 export function clampVelGLSL(v = 'vel') {
   return `  float sp = length(${v});
   if (!(sp >= 0.0)) ${v} = vec2(0.0);
@@ -280,6 +293,7 @@ uniform vec2 uSymT[12];
 uniform vec4 uSymA[12];
 `;
 
+/** A spot's ink laid over the ink `cur`: `wExpr`, how much of the spot is at the place; `isHardExpr`, whether it has an edge. */
 export function blendInkIntoCurGLSL(wExpr, rgbExpr, isHardExpr, indent = '  ') {
   return `${indent}float alpha = clamp(1.0 - exp(-(${wExpr}) * (${isHardExpr} > 0.5 ? 0.14 : 1.5)), 0.0, 1.0);
 ${indent}vec3 srcRgb = clamp(${rgbExpr}, 0.0, 1.0) * alpha;
@@ -301,6 +315,10 @@ export const SPLAT_W_GLSL = `float splatW(float x, float hard) {
 }
 `;
 
+/**
+ * A place of the lattice's cell as that copy of it, by the cell's symmetries, which lies nearest the cell's middle; seamFade: 0 on
+ * the seam between two such copies.
+ */
 export const EUCLID_FOLD_SEAM_GLSL = `
 bool beyondRosette(vec2 uv) {
   return uRosette.x > 0.0 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.5;

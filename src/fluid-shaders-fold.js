@@ -9,6 +9,7 @@ import {
 
 const WORST_WALL_GLSL = worstWallGLSL('worstWallSim') + overWallXYGLSL('overWallSim');
 
+// On the plane: the copy of the place, by the cell's symmetries, that lies nearest `refExpr` (bestUv), and which one (bestK).
 function euclidVoronoiGLSL(refExpr) {
   return `
     vec2 bestUv = uv;

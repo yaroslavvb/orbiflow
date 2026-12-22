@@ -19,6 +19,8 @@ uniform sampler2D uCuspDye1;
 uniform sampler2D uCuspDye2;
 uniform sampler2D uCuspDye3;`;
 
+// The cusp that the place q lies deepest in (bestC; -1: in none), how deep (bestS, the logarithm of its height there), and where
+// along it (bestX).
 export const BEST_CUSP_SEARCH_GLSL = `
     int bestC = -1;
     float bestS = -1e9, bestX = 0.0;
@@ -34,6 +36,8 @@ export const BEST_CUSP_SEARCH_GLSL = `
       }
     }`;
 
+// The cusps' ink over the piece's, from a depth on (blendCuspInkH): each cusp has a picture of its own, by the place along it and
+// the depth.
 export const CUSP_DISPLAY_GLSL = `
 vec4 texCuspLod(int idx, vec2 uv, float lod) {
   if (idx == 0) return textureLod(uCuspDye0, uv, lod);
@@ -134,6 +138,8 @@ ${buildCatmull5TapGLSL({ uvExpr: 'uv', resExpr: 'res', prepCoords: CLAMP_TAPS_GL
 }`;
 }
 
+// The piece's ink at a place: read sharp (sampleDyeClamped), or, where many of its texels fall on a pixel, at the level that the
+// pixel's size on the surface asks (hypConformalLod, sampleDyeClampedLod).
 export const SAMPLE_CLAMPED_GLSL = `
 uniform int uHasFunnel;
 ${buildSampleDyeClampedGLSL('float')}
@@ -197,6 +203,8 @@ vec4 sampleDyeTapLod(sampler2D tex, vec2 uv, float res, int filt, float lod, flo
 vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
   ${dyeMipBody('sampleDyeClamped(tex, uv, res, filt, mag, ppt, simTime)')}}`;
 
+// The point of the hyperboloid under a pixel. chart: 0 Poincaré's disc, 1 the half-plane, 2 Klein's disc, 4 the band, 5 a radial
+// view; and a view so deep in the plane that it is told by an axis of its own (hyp-deep-zoom.js).
 export const SCREEN_TO_QPIC_GLSL = `
 vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   if (uDeepAxis.z > 0.5) return deepScreenToQPic(pos, uSize);
@@ -252,6 +260,7 @@ export const foldHomeGLSL = (indent, q, lines, { used = 'step', most = 'uMaxFold
 ].map((l) => indent + l).join('\n');
 const FOLD_ARGS = { most: 'maxFoldSteps', inradius: 'inradiusCosh', count: 'wallCount' };
 
+// … brought home to the piece (foldHypQ), and where it lies in the piece's pictures (computeHypUvDom).
 export const FOLD_H_DISPLAY_GLSL = SCREEN_TO_QPIC_GLSL + `
 ` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + `
 uniform float uUhpPeriod;
@@ -273,6 +282,8 @@ vec2 computeHypUvDom(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx,
   return zToUv(toDisc(q), domCenter, domHalf);
 }`;
 
+// The zoom window in the picture (fluid-hyp-zoom-gl.js): where it lies, and its ink laid over the piece's, less and less towards
+// the window's border and into a cusp (applyHypChild).
 export const HYP_CHILD_UNIFORMS_GLSL = `
 uniform sampler2D uHypChildDye;
 uniform sampler2D uHypSpark;
@@ -358,6 +369,7 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
 }
 `;
 
+// The chart, the picture on the screen, and the box of the disc that the piece's pictures show.
 export const H_SCREEN_UNIFORMS_GLSL = `uniform int uChart;
 uniform vec4 uUhp;
 uniform vec2 uCenter;
@@ -368,6 +380,7 @@ uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
 
+// A colour symmetry: which inks change places at each wall of the way home, and the ink of a place in the colours of its copy.
 export const COLOR_SYM_H_GLSL = `
 ivec3 stepColorPerm(ivec3 perm, int wallIdx) {
   int sw = int(uWallInv0[wallIdx].w + 0.5);
@@ -390,6 +403,7 @@ ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) pe
   return q;
 }`;
 
+// The ink of one moment of an exposure, at a place that is home: averaged as light (uLinMip) where many texels fall on a pixel.
 export const SAMPLE_TAP_H_GLSL = `
 vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
   vec2 zTap = toDisc(qTap);
@@ -419,6 +433,7 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
   return sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, lodTap, uUseMip);
 }`;
 
+// A move of Poincaré's disc, g = (a, b) of two complex numbers: w goes to (a w + b) / (conj(b) w + conj(a)).
 export const MOBIUS_H_APPLY_GLSL = `
 vec2 mobiusApplyH(vec4 g, vec2 w) {
   float nr = g.x * w.x - g.y * w.y + g.z, ni = g.x * w.y + g.y * w.x + g.w;
@@ -426,6 +441,8 @@ vec2 mobiusApplyH(vec4 g, vec2 w) {
   return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
 }`;
 
+// The first lines of a display's main(): the pixel (pos), how far beyond the picture's rim it is (distRim), and how much of it
+// the picture covers.
 export const rimSetupH = (opaque = false, needSoft = true) => `
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
@@ -435,6 +452,7 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
   float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);
   if (uChart == 5) rimSoft = 1.0;   // (a radial view's rim is a circle as the disc's is)` : ''}`;
 
+// The last lines: the ink averaged as light where many copies fall on a pixel, and along a disc's rim the light of them all.
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
   if (uOverlay > 0.5 || uHasFunnel != 0) return shaded;

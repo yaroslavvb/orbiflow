@@ -6,10 +6,12 @@ import {
   SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 
+// (the copies of one splat; and of a batch, the copies of all its jets together, and the jets)
 export const MAX_SPLAT_COPIES = 12;
 export const MAX_BATCH_COPIES = 80;
 export const MAX_BATCH_JETS = 12;
 
+// How long a texel is on the surface (texSize): a splat is no narrower than about one.
 const SPLAT_TEXSIZE_GLSL = `
   float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
   float texSize = uMode == 1
@@ -26,6 +28,7 @@ uniform float uSplatRadius;
 uniform vec2 uSplatUV;
 ` + E_SYM_MATS_GLSL + `uniform float uStripHalf;`;
 
+// `accumLine` for every image of the splat by the cell's symmetries: d is the way from the image to the texel.
 const splatSymLoopGLSL = (accumLine, extraUniforms = '') => `
   for (int k = 0; k < 12; k++) {
     if (k >= uSymCount) break;

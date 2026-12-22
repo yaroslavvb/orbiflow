@@ -14,6 +14,7 @@ export {
 export { SPARK_N, SPARK_EMITTERS, SPECK_N } from './fluid-shaders-sparks.js';
 export { MAX_FLUID_WALLS, COLOR_TWIST_GLSL };
 
+// A texel of the piece's pictures by its number: round the lattice's cell on the plane, held to the border on the disc.
 const SAMPLE_IDX_GLSL = `
 ivec2 sampleIdx(ivec2 c, int mode, int frieze, int res) {
   if (mode == 1) {
@@ -24,6 +25,7 @@ ivec2 sampleIdx(ivec2 c, int mode, int frieze, int res) {
   return clamp(c, ivec2(0), ivec2(res - 1));
 }`;
 
+// A flow's main() begins: where the table of the fold says that the texel is another's copy (isFolded), that one's place is asked.
 const FOLD_SIM_PREAMBLE_GLSL = `
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = gl_FragCoord.xy / float(uRes);
@@ -37,6 +39,7 @@ const FOLD_SIM_PREAMBLE_GLSL = `
 
 const SIM_INV_UNIFORMS_GLSL = SIM_GRID_UNIFORMS_GLSL + `\nuniform vec4 uInv;`;
 
+// What the two passes are told that carry the ink.
 const DYE_STEP_UNIFORMS_GLSL = `uniform sampler2D uVelocity;
 uniform sampler2D uDye;
 uniform sampler2D uFoldDye;
@@ -53,12 +56,14 @@ uniform int uSeepReach;
 uniform int uHasFunnel;
 uniform sampler2D uVeil;`;
 
+// The picture `tex` at the texel's four neighbours: <p>L, <p>R, <p>B, <p>T.
 const nbr4GLSL = (type, p, tex, swiz, wrap = v => v) => `
   ${type} ${p}L = ${wrap(`texture(${tex}, uv - vec2(h, 0.0))${swiz}`)};
   ${type} ${p}R = ${wrap(`texture(${tex}, uv + vec2(h, 0.0))${swiz}`)};
   ${type} ${p}B = ${wrap(`texture(${tex}, uv - vec2(0.0, h))${swiz}`)};
   ${type} ${p}T = ${wrap(`texture(${tex}, uv + vec2(0.0, h))${swiz}`)};`;
 
+// … and how long the disc's unit is at each of them.
 const LAMH_4NBR_GLSL = `
     vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0 - 0.5 * h);
     float lL = lamH(clamp(uv - vec2(h, 0.0), uvLo, uvHi), uDomCenter, uDomHalf);
@@ -263,6 +268,8 @@ const DYE_STEP_PREAMBLE_GLSL = `
   vec2 vel = texture(uVelocity, uv).xy;
   vec2 stepUv = uMode == 1 ? (uDt * vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y)) : ((uDt / (2.0 * uDomHalf * lamH(uv, uDomCenter, uDomHalf))) * vel);`;
 
+// Both end with this: the soaking of bare ground, the ends of the ink at a strip's sides, a rosette's rim and a funnel's, and
+// the colours of the copy.
 function dyePostGLSL(seepTex) {
   return buildSeep8TapGLSL({
     outVar: 'outC',

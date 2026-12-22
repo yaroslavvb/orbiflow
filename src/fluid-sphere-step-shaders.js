@@ -4,9 +4,11 @@
 import { SPLAT_W_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL } from './fluid-shaders-common.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL, GROUP_GLSL } from './fluid-sphere-cube.js';
 
+// The last lines of a pass of the flow: held to 28, and to none where it is not a number.
 const clampVel3GLSL = (v = 'vel') =>
   `  float sp = length(${v});\n  if (!(sp >= 0.0)) ${v} = vec3(0.0);\n  else if (sp > 28.0) ${v} *= 28.0 / sp;\n  return vec4(${v}, 1.0);`;
 
+// The texel's place brought home (q), for a flow: with the element that did it (r0 to r2), and how near a mirror or a tip is …
 function foldVelSetupGLSL(guardUniform) {
   return `  vec3 q = p;
   vec3 r0 = vec3(1.0, 0.0, 0.0), r1 = vec3(0.0, 1.0, 0.0), r2 = vec3(0.0, 0.0, 1.0);
@@ -33,6 +35,7 @@ function foldVelSetupGLSL(guardUniform) {
   }`;
 }
 
+// … and for the ink, the place alone.
 function foldDyeSetupGLSL(guardUniform) {
   return `  vec3 q = p;
   if (${guardUniform} != 0) {
@@ -45,6 +48,7 @@ function foldDyeSetupGLSL(guardUniform) {
   }`;
 }
 
+// Bare ground soaks up thin ink from eight places about q (buildSeep8TapGLSL).
 function sphereSeepGLSL(tex, cExpr, sExpr, guard) {
   const tap = (off) => {
     if (off === 'ivec2(s, 0)') return `textureLod(${tex}, c * q + s * e1, 0.0)`;
@@ -303,6 +307,7 @@ uniform int uRes;`,
   return textureLod(uDye, q, 0.0);`,
 };
 
+// A texel's place and its two directions, the angle of a texel, and a picture read at the four neighbours (cubeNbr4GLSL).
 const CUBE_FRAME_PREAMBLE_GLSL = `  vec3 p = cubeUnitPre(face, st, invLen);
   vec3 e1, e2;
   faceFrame(face, p, e1, e2);

@@ -10,6 +10,7 @@ import {
 } from './fluid-shaders-parts-h.js';
 import { SHADE_FLUID_GLSL } from './fluid-shaders-shade.js';
 
+// What both pictures of a frame are told, the exact one and the quick.
 const DISPLAY_H_HEADER_GLSL = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uDye;
 ` + H_SCREEN_UNIFORMS_GLSL + `
@@ -34,6 +35,7 @@ uniform mat3 uInk;
 uniform mat3 uInkInv;
 ` + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL;
 
+// One moment's ink, at a place that is home, added to `dye` with the cusps' and in the colours of its copy.
 const blendTapH = (qExpr, permExpr) =>
   `vec4 tapRaw = sampleTapRawH(pos, ${qExpr}, ${permExpr});
       vec4 tapInk = blendCuspInkH(tapRaw, ${qExpr});
@@ -44,6 +46,7 @@ const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_S
 // Where a point q that is home lies in the piece's pictures; a funnel's ends beyond them.
 const DOM_UV_OF_Q = 'uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf)';
 
+// The picture at rest: one place to a pixel.
 const makeDisplayHRestGlsl = (linearOut = false) => `
     ivec3 permRest = ivec3(uColorPerm0 + 0.5);
     vec3 q = foldHypQColor(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh, permRest);
@@ -65,6 +68,7 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     o = ${linearOut ? 'maybeLinearOut(outShaded, uDstLinear)' : 'outShaded'};
     return;`;
 
+// A moment's place brought home, and with it the colours.
 const hypFoldTapGLSL = (qVar, permVar) => foldHomeGLSL('      ', qVar, [`${qVar} = overWallFast(${qVar}, best);`, `if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);`]);
 
 // Trace the centre as well as the radius. This keeps the same point

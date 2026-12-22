@@ -19,6 +19,7 @@ export const CUBE_FACE_DIR_GLSL = `vec3 cubeFaceDir(int face, vec2 uv) {
 }
 `;
 
+// The way back: which face a direction falls on, and where on it.
 export const DOMINANT_CUBE_FACE_UV_GLSL = `
 void dominantCubeFaceUv(vec3 p, out int face, out vec2 uv) {
   vec3 ap = abs(p);
@@ -37,6 +38,8 @@ void dominantCubeFaceUv(vec3 p, out int face, out vec2 uv) {
 }
 `;
 
+// What the pass of a face has at hand: a texel's direction, the angle of a texel, the two directions along the ball at a place,
+// a step and a vector along a great circle, and where the flow took a place from (rk2Trace).
 const SPHERE_CUBE_GLSL = `
 vec3 cubeUnitPre(int face, vec2 st, float invLen) {
   if (face == 0) return vec3( 1.0, -st.y, -st.x) * invLen;
@@ -92,6 +95,7 @@ vec3 rk2Trace(samplerCube velCube, vec3 p, float dt) {
   return rk2TraceV0(velCube, p, v0, dt);
 }`;
 
+// The elements of the piece's group, a row of a texture to each; a place moved by one (applyG), and by its inverse (applyGT).
 export const GROUP_GLSL = `
 void loadGroupMat(sampler2D gTex, int k, out vec3 r0, out vec3 r1, out vec3 r2) {
   r0 = texelFetch(gTex, ivec2(0, k), 0).xyz;

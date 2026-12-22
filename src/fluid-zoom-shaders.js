@@ -27,6 +27,7 @@ float zStreamRaw(vec2 q, float t) {
 }
 `;
 
+/** The piece's flow as the mean over nine places of a box, where the window has none of its own (uVelBox: ONE_SCALE.velBox). */
 export function buildZoomVelBoxGLSL(vecType, dstVar, sampleCall) {
   return `    if (uVelBox > 0.0) {
       ${dstVar} = ${vecType}(0.0);
@@ -37,6 +38,7 @@ export function buildZoomVelBoxGLSL(vecType, dstVar, sampleCall) {
     }`;
 }
 
+/** The flow of a stream function, by differences: the last lines of a function that gives the noise's curl. */
 export function buildZoomCurlDiffGLSL(fnCallPrefix, coordVar, epsExpr, argSuffix, denomScale = '') {
   return `  float pL = ${fnCallPrefix}(${coordVar} - vec2(${epsExpr}, 0.0)${argSuffix});
   float pR = ${fnCallPrefix}(${coordVar} + vec2(${epsExpr}, 0.0)${argSuffix});

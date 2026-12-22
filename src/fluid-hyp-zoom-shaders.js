@@ -13,6 +13,9 @@ import {
   buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL,
 } from './fluid-zoom-shaders.js';
 
+// The window's two charts and the hyperboloid: a place and its two directions in Poincaré's disc, held to |z|² = 0.996, and in the
+// half-plane; the window's square on them (uvToWin, fromWin, toWin); how long the chart's unit is there (lamWin); and a flow as
+// another camera sees it (pullBackVelWin). The piece's own passes have HYP_MINKOWSKI_GLSL, with other bounds.
 const HYP_COMMON_GLSL = `
 float clampDiscZ(inout vec2 z) {
   float r2 = dot(z, z);
@@ -83,6 +86,8 @@ vec2 pullBackVel(mat3 M, float detM, vec2 zSrc, vec2 zDst, vec2 vDst) {
 
 const SAMPLE_CRISP_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrisp2', resType: 'vec2' });
 
+// A place brought home over the walls: with the whole matrix of the way where a flow is to be turned (needMat), and with how far it
+// then is from the nearest wall (needWallDist).
 const WALL_FOLD_GLSL = `
 void foldHypDomain(
   vec3 pDom,
@@ -149,6 +154,8 @@ void foldHypDomain(
 }
 `;
 
+// The noise of the fine eddies, the same in every copy of the piece: each place that is asked folded by itself, or, quicker, all
+// of them by the texel's own element (hSymCurlFastW).
 const HYP_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
 float hSymPsiW(
   vec2 w, int mode, float freq, float t, float seamWidth,

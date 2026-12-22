@@ -11,6 +11,8 @@ import {
   buildDyeAnchorBlock,
 } from './fluid-zoom-shaders.js';
 
+// Where a place of the plane lies in the cell (domainType: 0 a wallpaper's, 1 a strip's, 2 a rosette's), whether it is in it at
+// all, and how much of the flow and of the ink there is.
 const ZOOM_DOMAIN_GLSL = `
 vec2 zWorldToRawUv(vec2 xm, vec4 invM, int domainType) {
   vec2 u = vec2(invM.x * xm.x + invM.y * xm.y, invM.z * xm.x + invM.w * xm.y);
@@ -52,6 +54,7 @@ vec2 zWrapDomainUv(vec2 rawUv, int domainType) {
 
 const SAMPLE_PARENT_GLSL = buildSampleCrispGLSL({ fnName: 'sampleParentDyeCrisp', domainClamp: true });
 
+// The noise of the fine eddies, the same in every copy of the cell.
 const ZOOM_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
 float zSymPsi(
   vec2 xm, float freq, float t, float seamWidth,
@@ -266,6 +269,7 @@ const splatPlaceGLSL = (bare) => `
   if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = ${bare}; return; }
   vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);`;
 
+// `bodyLine` for every image of a splat by the cell's symmetries: `arg`, how far the texel is from it, in its radius, squared.
 const splatESymLoopGLSL = (extraSym, bodyLine) => `
     for (int k = 0; k < 12; k++) {
       if (k >= uSymCount) break;
