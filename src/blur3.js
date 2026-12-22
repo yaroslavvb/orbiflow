@@ -2,7 +2,7 @@
 // Draws K camera moments through the exposure (at full size for K=1, or small <= 800 px CSS-res FBOs
 // for K>=2), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
-import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL, setTexParams } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
 export const MOST = 6;  // max moments per exposure
@@ -213,6 +213,7 @@ export const BLUR3_PROGRAM_SPECS = [
 
 export function createBlur3(gl, compile, opts = {}) {
   const perfHooks = opts && opts.perf ? opts.perf : null;
+  const count = (name) => { if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount(name, 1); };
   const deferPrograms = !!(opts && opts.deferPrograms);
   const B = { ok: false, small: false, many: false, perMoment: false, prog: null, w: 0, h: 0, mw: 0, mh: 0 };
   let gather = null, adder = null, present = null;
@@ -241,12 +242,7 @@ export function createBlur3(gl, compile, opts = {}) {
     if (progsAttached) return true;
     if (syncFailed || deferPrograms) return false;
     try {
-      bindProgramUnits([
-        compile(HULL_VS, HULL_FS),
-        compile(FULL_VS, GATHER_FS),
-        compile(FULL_VS, ADD_FS),
-        compile(FULL_VS, PRESENT_FS),
-      ]);
+      bindProgramUnits(BLUR3_PROGRAM_SPECS.map(([vs, fs]) => compile(vs, fs)));
       return true;
     } catch (e) {
       syncFailed = true;
@@ -271,26 +267,24 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   let textures = [], buffers = [], frames = [], cw0 = 0, ch0 = 0, sw = 0, sh = 0;
   let shot = null, way = null, wayFbo = null, waySmall = null, waySmallFbo = null, msFbo = null, little = null, littleFbo = null, sum = null, sumFbo = null;
-  let wayCapOk = null, waySmallCapOk = null, msCapOk = null, littleCapOk = null, sumCapOk = null;
+  const frameOk = {};       // can this card draw into the frame of that name? Asked of each once
   const tex = (w, h, filter, format = gl.RGBA8) => {
     const t = gl.createTexture(); textures.push(t);
     gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
     setTexParams(gl, gl.TEXTURE_2D, filter, filter, gl.CLAMP_TO_EDGE);
     return t;
   };
-  /** A framebuffer of a texture (colour), or of renderbuffers with `ms` samples to a pixel (colour, if no texture is given; depth, if asked for). */
-  const frame = (w, h, texture, depth, ms = 0, cap = null, setCap = null) => {
-    if (cap === false) return null;
+  /** A framebuffer of a texture (colour), or of renderbuffers with `ms` samples to a pixel (colour, if no texture is given; depth, if asked for). null where this card cannot draw into it. */
+  const frame = (name, w, h, texture, depth, ms = 0) => {
+    if (frameOk[name] === false) return null;
     const f = gl.createFramebuffer(); frames.push(f);
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     const store = (format) => { const r = gl.createRenderbuffer(); buffers.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); if (ms > 0) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ms, format, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h); return r; };
     if (texture) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     else gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store(gl.RGBA8));
     if (depth) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, store(gl.DEPTH_COMPONENT24));
-    if (cap === true) return f;
-    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    if (setCap) setCap(ok);
-    return ok ? f : null;
+    if (frameOk[name] === undefined) frameOk[name] = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    return frameOk[name] ? f : null;
   };
   B.size = (w, h, cw = w, ch = h) => {
     cw = Math.round(cw); ch = Math.round(ch);
@@ -307,19 +301,19 @@ export function createBlur3(gl, compile, opts = {}) {
     const s = Math.min(1, SMALL / Math.max(1, cw, ch));
     B.mw = Math.max(2, Math.min(w, Math.round(cw * s))); B.mh = Math.max(2, Math.min(h, Math.round(ch * s)));
     shot = tex(w, h, gl.LINEAR); way = tex(sw, sh, gl.NEAREST);
-    wayFbo = frame(sw, sh, way, true, 0, wayCapOk, (ok) => { wayCapOk = ok; });
+    wayFbo = frame('way', sw, sh, way, true);
     B.ok = !!wayFbo;
     little = tex(B.mw, B.mh, gl.LINEAR);
-    msFbo = B.ok ? frame(B.mw, B.mh, null, true, samples, msCapOk, (ok) => { msCapOk = ok; }) : null;
-    littleFbo = msFbo ? frame(B.mw, B.mh, little, false, 0, littleCapOk, (ok) => { littleCapOk = ok; }) : null;
+    msFbo = B.ok ? frame('ms', B.mw, B.mh, null, true, samples) : null;
+    littleFbo = msFbo ? frame('little', B.mw, B.mh, little, false) : null;
     B.small = !!littleFbo;
     sum = sumFbo = waySmall = waySmallFbo = null;
     if (fine && B.small) {
       sum = tex(B.mw, B.mh, gl.LINEAR, gl.RGBA16F);
-      sumFbo = frame(B.mw, B.mh, sum, false, 0, sumCapOk, (ok) => { sumCapOk = ok; });
+      sumFbo = frame('sum', B.mw, B.mh, sum, false);
       if (sumFbo) {
         waySmall = tex(B.mw, B.mh, gl.NEAREST);
-        waySmallFbo = frame(B.mw, B.mh, waySmall, true, 0, waySmallCapOk, (ok) => { waySmallCapOk = ok; });
+        waySmallFbo = frame('waySmall', B.mw, B.mh, waySmall, true);
       }
     }
     B.many = !!sumFbo;
@@ -337,21 +331,27 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msFbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, littleFbo);
     gl.blitFramebuffer(0, 0, B.mw, B.mh, 0, 0, B.mw, B.mh, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   };
+  /**
+   * How the k-th moment goes into the sum: the first is laid down as it is, the rest on top. The blend is asked for
+   * each time: the moment drawn just before may have had one of its own. Asked for once, at the second moment, it was
+   * lost to the fading ends of ∗∞∞∞ at the third, which then took the place of the sum: on a fast turn the figure was
+   * a sixth as bright as at rest.
+   */
+  const blendMoment = (k) => {
+    gl.disable(gl.DEPTH_TEST);
+    if (k > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
+  };
   B.end = (k, K) => {
     // (the samples of each pixel made one)
     B.resolve();
     if (K >= 2) {
-      // (added to the sum: the first laid down as it is, the rest on top; B.begin already set viewport to B.mw x B.mh)
+      // (B.begin already set viewport to B.mw x B.mh)
       gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
-      gl.disable(gl.DEPTH_TEST);
-      // (by a blend that is asked for each time: the moment drawn just before may have had one of its own. Asked for once,
-      // at the second moment, it was lost to the fading ends of ∗∞∞∞ at the third, which then took the place of the sum:
-      // on a fast turn the figure was a sixth as bright as at rest)
-      if (k > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
+      blendMoment(k);
       gl.bindTexture(gl.TEXTURE_2D, little);
       gl.useProgram(adder.p); gl.bindVertexArray(tri);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
+      count('fboPasses');
       gl.bindTexture(gl.TEXTURE_2D, null);
     }
   };
@@ -365,7 +365,7 @@ export function createBlur3(gl, compile, opts = {}) {
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.useProgram(B.prog.p);
       gl.uniform2f(u.uHalf, halfX, halfY);
-      if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
+      count('fboPasses');
     }
     gl.uniformMatrix4fv(u.uVP, false, cam.VP); gl.uniformMatrix4fv(u.uVPs, false, VPs);
     gl.uniform1i(u.uUsePrev, usePrev ? 1 : 0);
@@ -375,23 +375,26 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.hull = (cam, VPs, usePrev = false, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, usePrev, clear, stepScale);
   B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, false, clear, stepScale);
+  /** The picture `src` smeared along the ways `ways`, and nothing left bound. */
+  const drawGather = (ways, src, counted) => {
+    bindTex2D(gl, ways, 1);
+    bindTex2D(gl, src, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    count(counted);
+    gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
+    bindTex2D(gl, null, 1); gl.activeTexture(gl.TEXTURE0);
+  };
   B.gatherMoment = (taps, k) => {
     const n = Math.max(4, Math.min(MAX_TAPS, taps | 0)), u = gather.u;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
     gl.viewport(0, 0, B.mw, B.mh);
-    gl.disable(gl.DEPTH_TEST);
-    if (k > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
+    blendMoment(k);
     gl.useProgram(gather.p); gl.bindVertexArray(tri);
     gl.uniform1i(u.uTaps, n);
     gl.uniform2f(u.uInv, 1 / B.mw, 1 / B.mh); gl.uniform2f(u.uSmall, 1, 1);
     gl.uniform2f(u.uSpan, -0.5, 0.5); gl.uniform1f(u.uScale, 1);
     gl.uniform1i(u.uLinear, 0); gl.uniform1i(u.uEncode, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, waySmall);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, little);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
-    gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    drawGather(waySmall, little, 'fboPasses');
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
   };
@@ -402,9 +405,9 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(present.p); gl.bindVertexArray(tri);
     gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform1f(u.uScale, 1 / K);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sum);
+    bindTex2D(gl, sum, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('blurPasses', 1);
+    count('blurPasses');
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.enable(gl.DEPTH_TEST);
   };
@@ -420,12 +423,7 @@ export function createBlur3(gl, compile, opts = {}) {
     // when segmented hulls already encode one K-th step per segment, spanDiv is 1)
     gl.uniform2f(u.uSpan, -0.5 / spanDiv, 0.5 / spanDiv); gl.uniform1f(u.uScale, 1 / K);
     gl.uniform1i(u.uLinear, small && K >= 2 ? 1 : 0); gl.uniform1i(u.uEncode, 1);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, way);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, !small ? shot : K < 2 ? little : sum);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('blurPasses', 1);
-    gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    drawGather(way, !small ? shot : K < 2 ? little : sum, 'blurPasses');
     gl.enable(gl.DEPTH_TEST);
   };
   return B;
