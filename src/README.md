@@ -76,7 +76,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js`, `sphere-chart.js`, `hyp-deep-zoom.js`, `chart-common.js` | the chart's own file |
 | The pattern pane | `disc.js`, `pattern.js`, `pane-painters.js`, `chain-gl*.js`, `domain-gl.js`, `sphere-gl.js`, `disc-paint-*.js`, `euclid-draw.js`, `sphere-draw.js`, `marks.js` | `plan-pane.js` (which painter), then `disc.js` |
 | The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
-| The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | `fluid-loop.js`, then `fluid-gl.js` |
+| The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |
 | "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
 | The Surface in 3D | `figure.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
 | Unfold and Zip it up | `unfold*.js`, `double-*.js`, `triple-domain.js`, `hyp-pillow-domain.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/` | `unfoldview.js`, `zipview.js` |
@@ -90,6 +90,24 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
 `play-cache-data.js` and `geo-worker-data.js` (from `geo-worker.js` and all it imports).
+
+### The fluid
+
+The largest engine, a hundred files, from the page down to the card:
+
+| What | Files |
+|---|---|
+| The loop: what the page asks of it, frame by frame | `fluid-loop.js`, put together from `fluid-loop-domain.js` (the piece of surface it is kept on), `fluid-step.js` and `fluid-feed.js` (a step, and what streams in before it), `fluid-shutter.js` (how a frame is exposed), `fluid-settings.js`, `fluid-paint.js` (the pencil), `fluid-turn-solve.js`, `fluid-told.js` and `fluid-ui.js`; what they know together is `fluid-loop-state.js` |
+| The engine on the planes | `fluid-gl.js`, parts that share one record, `fluid-gl-record.js`: a step is `fluid-gl-step.js`, a frame `fluid-gl-frame.js`, the programs `fluid-gl-compile.js` |
+| A frame, drawn | `fluid-gl-render.js`, and `fluid-display-*.js`: `-flat`, `-hyp` and `-sphere` begin the three geometries |
+| The ball | `fluid-sphere-gl.js`, and its parts over one record: `fluid-sphere-step.js`, `fluid-sphere-render.js`, … |
+| The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js`, the ball's `fluid-sphere-zoom-gl.js` |
+| Beside the flow | the cusps `fluid-cusp-gl.js`, the sparks `fluid-sparks-gl.js`, the glow `fluid-bloom-gl.js`, the shock filter `fluid-shock-gl.js` |
+| "Time + Color" on the fluid | a hand on the film `fluid-hold-gl.js`, the film run backwards `fluid-turn-gl.js`, how much ink shows on a copied piece `fluid-veil.js` |
+| The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
+| The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
+| The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-packets.js`; their inks `ink-palette.js`, `stream-ink.js` |
+| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js` |
 
 ## Where a change goes
 
