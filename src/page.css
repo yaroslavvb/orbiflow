@@ -4,7 +4,7 @@
   --ink: #1a1a1f; --muted: #52514a; --faint: #8a8a93; --hairline: #e5e5ea; --card: #f7f7f8; --ground: #ffffff;
   --accent: #0f766e; --accent-soft: rgba(15,118,110,0.14); --warn: #c2500a; --hi: #ffc400; --on-accent: #ffffff;
   --tc1: #1878c4; --tc2: #cf5d0c; --tc3: #1b8f4e;   /* (the colours of a colouring, for a drawing in the bar: jets.js, tcInk, darker on white) */
-  --pad: 14px; --tap: 44px; --touch-foot: 0px; --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --pad: 14px; --touch-foot: 0px; --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 /* Wide touch screens (iPad Chrome & Safari): lift bottom-of-stage controls clear of the home indicator & browser bottom edge
    even when WKWebView reports env(safe-area-inset-bottom) as 0px or when maximized (his note of Mon 14 Dec 2026, 09:55). */
@@ -899,9 +899,9 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .famous-sheet, .famous-bag, .famous-mini, .famous-sign, .famous-tray, .famous-tile, .famous-back, .famous-back::before { animation: none; transition: none; } }
 /* About card sheet (about.js) */
 .about { position: fixed; inset: 0; z-index: 82; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--host-foot, 0px) env(safe-area-inset-left, 0px); border: 0; background: rgba(12,12,16,0.16); color: var(--ink); overflow: hidden;
-  --h: 174; --a-top: #ffffff; --a-low: #f6f6fa; --a-top-g: rgba(255,255,255,0.90); --a-low-g: rgba(246,246,250,0.90); --a-card-g: rgba(247,247,248,0.80); --a-rim: rgba(18,18,40,0.10); --a-shade: rgba(20,20,45,0.26); --a-glow: 0.14;
+  --h: 174; --a-top: #ffffff; --a-top-g: rgba(255,255,255,0.90); --a-low-g: rgba(246,246,250,0.90); --a-card-g: rgba(247,247,248,0.80); --a-rim: rgba(18,18,40,0.10); --a-shade: rgba(20,20,45,0.26); --a-glow: 0.14;
   --a-ink-s: 66%; --a-ink-l: 29%; --a-soft-s: 72%; --a-soft-l: 95%; --a-soft2-l: 90%; --a-pill-l: 91%; --a-line-s: 46%; --a-line-l: 80%; --a-dot-s: 64%; --a-dot-l: 44%; }
-:root[data-theme="dark"] .about { --a-top: #1e1e26; --a-low: #131318; --a-top-g: rgba(30,30,38,0.88); --a-low-g: rgba(19,19,24,0.88); --a-card-g: rgba(30,30,36,0.78); --a-rim: rgba(255,255,255,0.10); --a-shade: rgba(0,0,0,0.55); --a-glow: 0.18;
+:root[data-theme="dark"] .about { --a-top: #1e1e26; --a-top-g: rgba(30,30,38,0.88); --a-low-g: rgba(19,19,24,0.88); --a-card-g: rgba(30,30,36,0.78); --a-rim: rgba(255,255,255,0.10); --a-shade: rgba(0,0,0,0.55); --a-glow: 0.18;
   --a-ink-s: 72%; --a-ink-l: 77%; --a-soft-s: 34%; --a-soft-l: 17%; --a-soft2-l: 23%; --a-pill-l: 17%; --a-line-s: 30%; --a-line-l: 33%; --a-dot-s: 66%; --a-dot-l: 62%; }
 .about, .ab-card, .ab-tile, .ab-sigkey { --a-ink: hsl(var(--h), var(--a-ink-s), var(--a-ink-l)); --a-soft: hsl(var(--h), var(--a-soft-s), var(--a-soft-l)); --a-soft2: hsl(var(--h), var(--a-soft-s), var(--a-soft2-l)); --a-line: hsl(var(--h), var(--a-line-s), var(--a-line-l)); --a-dot: hsl(var(--h), var(--a-dot-s), var(--a-dot-l));
   --a-fill: linear-gradient(160deg, hsl(var(--h), 74%, calc(var(--on-l, 40%) + 5%)), hsl(calc(var(--h) + 14), 74%, calc(var(--on-l, 40%) - 5%))); --a-fill-low: hsl(var(--h), 74%, calc(var(--on-l, 40%) - 16%)); --a-on: hsl(var(--h), 70%, var(--on-ink, 100%)); }
@@ -1108,7 +1108,6 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .jpop p:last-child { margin-bottom: 0; }
 .jpop b { color: var(--accent); font-weight: 700; margin-right: 3px; }
 .jpop a { color: var(--accent); }
-.jpop-foot { padding-top: 2px; font-size: 13px; }
 .jsr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .unfview[data-fold="disc"] [data-when="fold"], .unfview:not([data-fold="disc"]) [data-when="disc"] { display: none; }
 .unfview[data-fold="handle"] [data-when="fold"], .unfview:not([data-fold="handle"]) [data-when="handle"] { display: none; }
