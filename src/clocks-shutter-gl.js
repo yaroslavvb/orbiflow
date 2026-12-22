@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, fenceMetrics } from './gl-utils.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 
 const VERT = `
@@ -435,24 +435,10 @@ export function createClocksShutter(under) {
   }
   function getGpuMetrics() {
     if (!shown || !gl || !fence) return null;
-    const fst = fence.stats();
-    return {
-      source: 'clocks-shutter-gl',
-      gpuGeneration: fst.generation,
-      gpuFrameSeq: frameSeq,
-      gpuMs: null, gpuMsP95: null, gpuMsMax: null,
-      gpuInFlight: fst.inFlight,
-      gpuQueueMs: +fst.queueMs.toFixed(2),
-      gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
-      lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
-      gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
-      gpuOldestFenceSeq: fst.oldestFenceSeq,
-      fboPasses: passes, drawCalls: passes,
-      renderW: cv ? cv.width : 0, renderH: cv ? cv.height : 0,
-      totalCompiles: 1, totalFboAllocs: 0, compiles: 1, fboAllocs: 0,
-      shutTaps: moments,
-      timerSupported: false,
-    };
+    const m = fenceMetrics('clocks-shutter-gl', fence, frameSeq);
+    m.fboPasses = m.drawCalls = passes; m.totalCompiles = m.compiles = 1; m.shutTaps = moments;
+    m.renderW = cv.width; m.renderH = cv.height;
+    return m;
   }
   function present(o) {
     if (!o || !o.src || !o.paintMesh || !(o.W > 2) || !(o.H > 2)) return false;

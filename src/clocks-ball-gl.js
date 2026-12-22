@@ -28,7 +28,7 @@
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, setTexParams, attachTex2D } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, setTexParams, attachTex2D, fenceMetrics } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
@@ -735,24 +735,10 @@ export function createBallPainter(under) {
   }
   function getGpuMetrics() {
     if (!shown || !gl || !fence) return null;
-    const fst = fence.stats();
-    return {
-      source: 'clocks-ball-gl',
-      gpuGeneration: fst.generation,
-      gpuFrameSeq: frameSeq,
-      gpuMs: null, gpuMsP95: null, gpuMsMax: null,
-      gpuInFlight: fst.inFlight,
-      gpuQueueMs: +fst.queueMs.toFixed(2),
-      gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
-      lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
-      gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
-      gpuOldestFenceSeq: fst.oldestFenceSeq,
-      fboPasses: lastPasses, drawCalls: lastPasses,
-      renderW: cv ? cv.width : 0, renderH: cv ? cv.height : 0,
-      totalCompiles: stats.programs, totalFboAllocs: 0, compiles: stats.programs, fboAllocs: 0,
-      shutTaps: taps,
-      timerSupported: false,
-    };
+    const m = fenceMetrics('clocks-ball-gl', fence, frameSeq);
+    m.fboPasses = m.drawCalls = lastPasses; m.totalCompiles = m.compiles = stats.programs; m.shutTaps = taps;
+    m.renderW = cv.width; m.renderH = cv.height;
+    return m;
   }
   return { draw, hide, forget: () => { was = null; wasPhLen = 0; }, isShown: () => shown, taps: () => taps, steps: () => steps, getGpuMetrics, stats: () => ({ ...stats, side, copies: cell ? cell.copies : 0, poses: cell ? cell.poses.length : 0, n: cell ? cell.n : 0, crowd: cell ? cell.crowd : 0, srgb }) };
 }

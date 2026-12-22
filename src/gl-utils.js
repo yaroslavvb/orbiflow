@@ -398,6 +398,29 @@ export function attachTex2D(gl, fbo, tex) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
 }
 
+/** What a painter with no timer of its own tells the page's meter: how the card's queue stands, by its fences
+ *  (gpu-monitor.js), and, for the painter to fill in, what its last picture asked of the card. */
+export function fenceMetrics(source, fence, gpuFrameSeq) {
+  const fst = fence.stats();
+  return {
+    source,
+    gpuGeneration: fst.generation,
+    gpuFrameSeq,
+    gpuMs: null, gpuMsP95: null, gpuMsMax: null,
+    gpuInFlight: fst.inFlight,
+    gpuQueueMs: +fst.queueMs.toFixed(2),
+    gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
+    lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
+    gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
+    gpuOldestFenceSeq: fst.oldestFenceSeq,
+    fboPasses: 0, drawCalls: 0,
+    totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
+    shutTaps: 0,
+    renderW: 0, renderH: 0,
+    timerSupported: false,
+  };
+}
+
 /** Begin a picture in `fbo`, w x h: bound and clear, with no scissor and no blending. */
 export function clearTarget(gl, fbo, w, h) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);

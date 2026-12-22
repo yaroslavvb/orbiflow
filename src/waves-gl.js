@@ -27,7 +27,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnBetween } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, coarsePointer,
+  createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
@@ -1205,26 +1205,13 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     blurInfo: () => ({ blurActive: log.blurActive, blurTaps: log.blurTaps, effectiveTaps: log.blurTaps, blurPasses: log.blurPasses, blurJitter: log.blurJitter }),
     getGpuMetrics() {
       if (!ready || lost || !gl || !fence) return null;
-      const fst = fence.stats();
-      return {
-        source: 'waves-gl',
-        gpuGeneration: fst.generation,
-        gpuFrameSeq,
-        gpuMs: null, gpuMsP95: null, gpuMsMax: null,
-        gpuInFlight: fst.inFlight,
-        gpuQueueMs: +fst.queueMs.toFixed(2),
-        gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
-        lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
-        gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
-        gpuOldestFenceSeq: fst.oldestFenceSeq,
-        fboPasses: log.fboPasses || 0,
-        drawCalls: log.frames > 0 ? Math.max(1, log.fboPasses || 1) : 0,
-        totalCompiles: log.totalCompiles || 0, totalFboAllocs: log.totalFboAllocs || 0,
-        compiles: log.compiles || 0, fboAllocs: log.fboAllocs || 0,
-        shutTaps: log.shutTaps || 0,
-        renderW: log.w || 0, renderH: log.h || 0,
-        timerSupported: false,
-      };
+      const m = fenceMetrics('waves-gl', fence, gpuFrameSeq);
+      m.fboPasses = log.fboPasses || 0; m.drawCalls = log.frames > 0 ? Math.max(1, log.fboPasses || 1) : 0;
+      m.totalCompiles = log.totalCompiles || 0; m.totalFboAllocs = log.totalFboAllocs || 0;
+      m.compiles = log.compiles || 0; m.fboAllocs = log.fboAllocs || 0;
+      m.shutTaps = log.shutTaps || 0;
+      m.renderW = log.w || 0; m.renderH = log.h || 0;
+      return m;
     },
     stats: () => ({ ...log, ready: ready && !lost, active: active && ready && !lost, room: WAVE_ROOM }),
   };
