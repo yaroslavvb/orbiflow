@@ -93,6 +93,7 @@
     "src/exposure.js": "meters",
     "src/famous-data.js": "model",
     "src/famous-shapes.js": "pane",
+    "src/famous-warm.js": "ui",
     "src/famous.js": "model",
     "src/feature-label-jump.js": "pane",
     "src/feature-scene.js": "pane",

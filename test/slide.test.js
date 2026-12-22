@@ -405,7 +405,7 @@ test('runBookSlide: decoupled compositor-only slide-out -> off-screen swap + 1 r
   // Source contract: bookGo drops per-frame SVG/CSS filter blur on #slot-main and uses compositor-only transform + opacity
   const ui = uiSrc();
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  const bookGoSlice = ui.slice(ui.indexOf('function bookGo'), ui.indexOf('if (famous)'));
+  const bookGoSlice = ui.slice(ui.indexOf('function bookGo'), ui.indexOf('const slidingStats'));
   assert.ok(bookGoSlice.includes('runBookSlide'), 'bookGo uses decoupled runBookSlide');
   assert.ok(!bookGoSlice.includes('orbiflow-slide-blur') && !bookGoSlice.includes('fn-slide-blur'), 'bookGo must not mutate SVG blur filter per rAF');
   assert.ok(!bookGoSlice.includes('style.filter'), 'bookGo must not set CSS filter on live WebGL slot');

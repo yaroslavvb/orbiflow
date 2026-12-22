@@ -1,45 +1,80 @@
 // page-chrome.js — the picture on the whole screen, and what stands at the page's foot and top while it is.
 
+import { focusQuiet } from './pop-card.js';
+
 const FULL_SEEN_MS = 2600;
+
+// (Spacesheep's line is clear until the page is scrolled to its end. Where the picture is fixed to the window nothing
+// scrolls the page, so a clear line covers nothing there, and the picture keeps its foot when a list is opened)
+const isClear = (el) => el.children.length > 0 && [...el.children].every((k) => { const c = getComputedStyle(k); return c.visibility === 'hidden' || Number(c.opacity) === 0; });
+
+/** How many pixels of the window's foot a viewer lays a band over. slotMain: the picture's place on the page. */
+function bandAtFoot(slotMain) {
+  let h = 0;
+  try {
+    const fixed = getComputedStyle(slotMain).position === 'fixed';
+    for (const el of document.querySelectorAll('body > [data-ss-colophon], body > [data-ss-chrome]')) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || (cs.position !== 'sticky' && cs.position !== 'fixed')) continue;
+      if (fixed && isClear(el)) continue;
+      const r = el.getBoundingClientRect(), H = window.innerHeight;
+      if (r.height > 0 && r.height <= 140 && r.top > H * 0.6 && r.top < H) h = Math.max(h, H - r.top);
+    }
+  } catch { /* no band, or a browser that cannot say: the view takes the whole screen */ }
+  return h;
+}
+
+/** The key that brings the page back is in sight for a while after each move of a hand (data-full-seen, page.css). */
+function createSeen(rootEl) {
+  let at = 0, timer = 0;
+  const look = () => {
+    const left = FULL_SEEN_MS - (performance.now() - at);
+    timer = left > 15 ? setTimeout(look, left) : 0;
+    if (!timer) rootEl.dataset.fullSeen = '0';
+  };
+  return {
+    show() {
+      at = performance.now();
+      if (rootEl.dataset.fullSeen !== '1') rootEl.dataset.fullSeen = '1';
+      if (!timer) timer = setTimeout(look, FULL_SEEN_MS);
+    },
+    stop() { if (timer) { clearTimeout(timer); timer = 0; } },
+  };
+}
+
+/** The browser's screen: asked for with the picture, and given back where it was the picture that took it. */
+function createScreen() {
+  let ours = false;
+  const isTaken = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  return {
+    take() {
+      const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!ask || !(document.fullscreenEnabled || document.webkitFullscreenEnabled) || isTaken()) return;
+      ours = true;
+      try { const p = ask.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { ours = false; }); } catch { ours = false; }
+    },
+    giveBack() {
+      if (ours && isTaken()) {
+        const leave = document.exitFullscreen || document.webkitExitFullscreen;
+        try { const p = leave.call(document); if (p && p.catch) p.catch(() => { /* already left */ }); } catch { /* already left */ }
+      }
+      ours = false;
+    },
+    /** Did the viewer leave the screen by the browser's own way out? */
+    isLost: () => ours && !isTaken(),
+  };
+}
 
 export function createViewportChrome(deps) {
   const {
-    rootEl,
-    slotMain,
-    fullBtn,
-    fullExit,
-    getFluid,
-    getDisc,
-    getStage,
-    getFidelity,
-    getGovernor,
-    getSkipLog,
-    getAbout,
-    getFamous,
-    closePrintMenu,
-    closeViewsNote,
-    fitMain,
-    request,
-    page,
+    rootEl, slotMain, fullBtn, fullExit, getFluid, getDisc, getStage, getFidelity, getGovernor, getSkipLog, getAbout, getFamous,
+    closePrintMenu, closeViewsNote, fitMain, request, page,
   } = deps;
 
   let lastHostFoot = null;
-  // (Spacesheep's line is clear until the page is scrolled to its end. Where the picture is fixed to the window nothing
-  // scrolls the page, so a clear line covers nothing there, and the picture keeps its foot when a list is opened)
-  const isClear = (el) => el.children.length > 0 && [...el.children].every((k) => { const c = getComputedStyle(k); return c.visibility === 'hidden' || Number(c.opacity) === 0; });
+  /** The page is told how tall that band is (--host-foot), and so is who asks. */
   function hostFoot() {
-    let h = 0;
-    try {
-      const fixed = !!slotMain && getComputedStyle(slotMain).position === 'fixed';
-      for (const el of document.querySelectorAll('body > [data-ss-colophon], body > [data-ss-chrome]')) {
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden' || (cs.position !== 'sticky' && cs.position !== 'fixed')) continue;
-        if (fixed && isClear(el)) continue;
-        const r = el.getBoundingClientRect(), H = window.innerHeight;
-        if (r.height > 0 && r.height <= 140 && r.top > H * 0.6 && r.top < H) h = Math.max(h, H - r.top);
-      }
-    } catch { /* no band, or a browser that cannot say: the view takes the whole screen */ }
-    const next = Math.round(h);
+    const h = bandAtFoot(slotMain), next = Math.round(h);
     if (next !== lastHostFoot) {
       lastHostFoot = next;
       rootEl.style.setProperty('--host-foot', next + 'px');
@@ -47,25 +82,12 @@ export function createViewportChrome(deps) {
     return h;
   }
 
-  let full = false, fullOwnsScreen = false, fullSeenAt = 0, fullSeenTimer = 0, fullDown = null;
-  function fullSeen() {
-    if (!full || !fullExit) return;
-    fullSeenAt = performance.now();
-    if (rootEl.dataset.fullSeen !== '1') rootEl.dataset.fullSeen = '1';
-    if (fullSeenTimer) return;
-    const laterTick = () => {
-      fullSeenTimer = 0;
-      if (!full || !fullExit) return;
-      const left = FULL_SEEN_MS - (performance.now() - fullSeenAt);
-      if (left > 15) fullSeenTimer = setTimeout(laterTick, left); else rootEl.dataset.fullSeen = '0';
-    };
-    fullSeenTimer = setTimeout(laterTick, FULL_SEEN_MS);
-  }
-  const screenEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const seen = createSeen(rootEl), display = createScreen();
+  let full = false, fullDown = null;
 
   /** Lay the main picture over the whole screen, or bring the page back. screen: ask the browser for the screen itself. */
   function setFull(on, { screen = true } = {}) {
-    on = !!slotMain && !!fullBtn && !!on;
+    on = !!on;
     if (on === full) return;
     getFidelity().suppress(450);
     getGovernor().suppressMotionAdaptation(1200);
@@ -74,28 +96,20 @@ export function createViewportChrome(deps) {
     full = on;
     if (on) { closePrintMenu(false); closeViewsNote(false); hostFoot(); }
     const holder = slotMain.parentElement;
-    if (holder) holder.style.minHeight = on ? `${holder.getBoundingClientRect().height}px` : '';
+    holder.style.minHeight = on ? `${holder.getBoundingClientRect().height}px` : '';
     rootEl.classList.toggle('full', on);
     fullBtn.setAttribute('aria-pressed', String(on));
-    if (fullSeenTimer) { clearTimeout(fullSeenTimer); fullSeenTimer = 0; }
-    if (fullExit) fullExit.hidden = !on;
+    seen.stop();
+    fullExit.hidden = !on;
     if (on) rootEl.dataset.fullSeen = '0'; else delete rootEl.dataset.fullSeen;
     fullDown = null;
     if (on) {
-      fullSeen();
-      if (fullExit) { try { fullExit.focus({ preventScroll: true }); } catch { /* no matter */ } }
-      const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (screen && ask && (document.fullscreenEnabled || document.webkitFullscreenEnabled) && !screenEl()) {
-        fullOwnsScreen = true;
-        try { const p = ask.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { fullOwnsScreen = false; }); } catch { fullOwnsScreen = false; }
-      }
+      seen.show();
+      focusQuiet(fullExit);
+      if (screen) display.take();
     } else {
-      if (fullOwnsScreen && screenEl()) {
-        const leave = document.exitFullscreen || document.webkitExitFullscreen;
-        try { const p = leave.call(document); if (p && p.catch) p.catch(() => { /* already left */ }); } catch { /* already left */ }
-      }
-      fullOwnsScreen = false;
-      try { fullBtn.focus({ preventScroll: true }); } catch { /* no matter */ }
+      display.giveBack();
+      focusQuiet(fullBtn);
     }
     const disc = getDisc(), stage = getStage(), fluid = getFluid();
     disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize();
@@ -104,24 +118,21 @@ export function createViewportChrome(deps) {
     if (!on) fitMain();
   }
 
-  if (fullBtn && slotMain) {
-    fullBtn.addEventListener('click', () => setFull(!full));
-    if (fullExit) fullExit.addEventListener('click', () => setFull(false));
-    const left = () => { if (full && fullOwnsScreen && !screenEl()) setFull(false); };
-    document.addEventListener('fullscreenchange', left);
-    document.addEventListener('webkitfullscreenchange', left);
-    slotMain.addEventListener('pointermove', (ev) => { if (full && ev.pointerType === 'mouse' && !ev.buttons) fullSeen(); }, { passive: true });
-    slotMain.addEventListener('pointerdown', (ev) => { if (full) fullDown = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp }; }, { passive: true });
-    slotMain.addEventListener('pointerup', (ev) => {
-      const d = fullDown;
-      fullDown = null;
-      if (full && d && d.id === ev.pointerId && ev.timeStamp - d.t < 400 && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 10) fullSeen();
-    }, { passive: true });
-  }
+  fullBtn.addEventListener('click', () => setFull(!full));
+  fullExit.addEventListener('click', () => setFull(false));
+  const left = () => { if (full && display.isLost()) setFull(false); };
+  document.addEventListener('fullscreenchange', left);
+  document.addEventListener('webkitfullscreenchange', left);
+  slotMain.addEventListener('pointermove', (ev) => { if (full && ev.pointerType === 'mouse' && !ev.buttons) seen.show(); }, { passive: true });
+  slotMain.addEventListener('pointerdown', (ev) => { if (full) fullDown = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp }; }, { passive: true });
+  slotMain.addEventListener('pointerup', (ev) => {
+    const d = fullDown;
+    fullDown = null;
+    if (full && d && d.id === ev.pointerId && ev.timeStamp - d.t < 400 && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 10) seen.show();
+  }, { passive: true });
 
   window.addEventListener('resize', () => {
-    const famous = getFamous ? getFamous() : null;
-    const about = getAbout ? getAbout() : null;
+    const famous = getFamous(), about = getAbout();
     if (full || (famous && famous.isOpen()) || (about && about.isOpen())) hostFoot();
   }, { passive: true });
 
@@ -129,8 +140,8 @@ export function createViewportChrome(deps) {
     hostFoot,
     setFull,
     isFull: () => full,
+    /** The page is scrolled by what of `el` hangs below the window, the picture staying in sight. */
     reveal: (el) => {
-      if (!el || !slotMain || typeof window.scrollBy !== 'function') return;
       const over = el.getBoundingClientRect().bottom + 8 - window.innerHeight, room = slotMain.getBoundingClientRect().top - 8;
       if (over > 0 && room > 0) window.scrollBy(0, Math.min(over, room));
     },
