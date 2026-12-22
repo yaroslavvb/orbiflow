@@ -1,9 +1,11 @@
-// render3d-lines.js — the lines of the 3D pane (render3d.js) as the numbers of their segments, LINE_STRIDE for each: packed
-// for the card, and laid on the screen for the labels that keep clear of them. Pure: no DOM, no GL.
+// render3d-lines.js — the lines and the markers of the 3D pane (render3d.js) as numbers: packed for the card, LINE_STRIDE of
+// them for each segment and MARKER_STRIDE for each marker, and the segments laid on the screen for the labels that keep
+// clear of them. Pure: no DOM, no GL.
 
 import { INK, hexToRgb } from '../folding/palette.js';
 
 export const LINE_STRIDE = 24;     // floats per line segment instance
+export const MARKER_STRIDE = 10;   // floats per marker instance
 const DASH_PERIOD = 0.055;         // default dash period, in units of the reference frame radius
 
 /**
@@ -67,6 +69,18 @@ export function packLines(lines, dashUnit, pxWorld, state) {
     }
   }
   return o / LINE_STRIDE;
+}
+
+/** Pack markers ({ p, color, alpha, size, shape: 0 dot | 1 ring | 2 square, xray }) into instances: p(3) rgba(4) size shape xray. state.data is grown as needed. */
+export function packMarkers(list, state) {
+  if (state.data.length < list.length * MARKER_STRIDE) state.data = new Float32Array(Math.max(list.length * MARKER_STRIDE, 2 * state.data.length));
+  const d = state.data;
+  list.forEach((mk, i) => {
+    const o = i * MARKER_STRIDE;
+    d[o] = mk.p[0]; d[o + 1] = mk.p[1]; d[o + 2] = mk.p[2];
+    d[o + 3] = mk.color[0]; d[o + 4] = mk.color[1]; d[o + 5] = mk.color[2]; d[o + 6] = mk.alpha;
+    d[o + 7] = mk.size; d[o + 8] = mk.shape; d[o + 9] = mk.xray;
+  });
 }
 
 /**

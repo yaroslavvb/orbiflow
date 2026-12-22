@@ -6,6 +6,8 @@ export const FOV_Y = 28 * DEG;            // vertical field of view
 export const DEFAULT_AZ = 0, DEFAULT_EL = 55;
 export const FIT_MARGIN = 1.1;            // the frame sphere fills 1/1.1 of the smaller canvas dimension at zoom 1
 export const ZOOM_MIN = 0.5, ZOOM_MAX = 3.2;
+export const ZL_MIN = Math.log(ZOOM_MIN), ZL_MAX = Math.log(ZOOM_MAX);   // (the camera keeps the zoom by its logarithm)
+export const SPIN_TAU = 0.13;             // s; rotation momentum is gone (5 %) after 3 tau ~ 0.4 s
 
 export function qMul(a, b, out = [0, 0, 0, 1]) {   // a∘b: apply b first, then a
   const ax = a[0], ay = a[1], az = a[2], aw = a[3], bx = b[0], by = b[1], bz = b[2], bw = b[3];
