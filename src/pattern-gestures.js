@@ -1,9 +1,8 @@
 // pattern-gestures.js — pointer, wheel, inertia, two-finger touch, and Safari trackpad gesture controller
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
-import { fromDisc, toDisc } from './hyp.js';
+import { createHandChart, fingerAt, wrapPi } from './hand-chart.js';
 import { isRadialChart } from './radial-chart.js';
-import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import {
   calmMotion, flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
@@ -21,7 +20,6 @@ export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
 export const SHIFT_SNAP_RAD = (4.5 * Math.PI) / 180;
 export const SHIFT_SNAP_MIN_R = 8;
 export const SHIFT_SNAP_ANGLES = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => (d * Math.PI) / 180));
-const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * Snap a cumulative rotation angle (radians) to the nearest target in `targets` (modulo 2π)
@@ -54,44 +52,6 @@ const twinStill = (first, end, da, s) => {
   if (!(det > 1e-9)) return null;
   const bx = end.x - (co * first.x - si * first.y), by = end.y - (si * first.x + co * first.y);
   return [((1 - co) * bx - si * by) / det, (si * bx + (1 - co) * by) / det];
-};
-/** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
-const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
-const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
-/** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step. */
-const hypWheelStep = (chart, u, v, sx, sy) => {
-  const isKlein = chart === 'klein';
-  const maxR2 = isKlein ? 0.9998 : 0.9985;
-  let r2 = u * u + v * v;
-  if (!Number.isFinite(r2)) return null;
-  if (r2 > maxR2) {
-    const s = Math.sqrt(maxR2 / r2);
-    u *= s; v *= s; r2 = maxR2;
-  }
-  let p, vx, vy, vz;
-  if (isKlein) {
-    const inv = 1 - r2;
-    const pz = 1 / Math.sqrt(inv);
-    const pz3 = pz / inv;
-    const dot = u * sx + v * sy;
-    p = [u * pz, v * pz, pz];
-    vx = pz * sx + dot * pz3 * u;
-    vy = pz * sy + dot * pz3 * v;
-    vz = dot * pz3;
-  } else {
-    const inv = 1 - r2;
-    const inv2 = inv * inv;
-    const dot = u * sx + v * sy;
-    p = fromDisc(u, v);
-    vx = (inv * sx + 2 * u * dot) / inv2;
-    vy = (inv * sy + 2 * v * dot) / inv2;
-    vz = (2 * dot) / inv2;
-  }
-  const d2 = vx * vx + vy * vy - vz * vz;
-  if (!(d2 > 1e-24)) return null;
-  const d = Math.sqrt(d2);
-  const cap = d > 12 ? 12 / d : 1;
-  return { p, v: [vx * cap, vy * cap, vz * cap], d: d * cap, from: toDisc(p) };
 };
 
 // Straight-swipe detector (`way`): straight trackpad swipes re-anchor bearings (`anew`) to eliminate
@@ -281,6 +241,11 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const RUN_MAX = 12;
+  const {
+    onBand, onRing, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
+    ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
+  } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
   if (D.lockY === undefined) D.lockY = false;
   const calm = calmMotion();
   const pts = new Map();
@@ -392,8 +357,6 @@ export function attachPatternGestures(
     swipeTrack.dirX = 0; swipeTrack.dirY = 0; swipeTrack.px = 0;
     swipeTrack.dir = null; swipeTrack.steering = false; swipeTrack.at = -1e9;
   };
-  const onRing = () => D.kind === 'E' && D.euclidChart === 'ring';
-  const ringMid = (Ge) => Ge.ringMid || 0.54 * getRpx();
   const recordFlingSwipe = (vx, vy, at = performance.now(), lastX = getCx(), lastY = getCy()) => {
     let mx = vx, my = D.lockY ? 0 : -vy;
     if (onRing()) {
@@ -416,47 +379,10 @@ export function attachPatternGestures(
     swipeTrack.steering = farPx >= SWIPE_STEER_PX * 0.75;
     swipeTrack.at = at;
   };
-  const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const way = createSwipeWay(getRpx), wayGoes = way.goes, wayEnds = way.ends;
   const DRAG_TAU = 22, DRAG_EPS = 1e-4;
   let dragPrev = 0, dragFresh = false, dragMissed = 0;
   const resetHardDrag = () => { dragPrev = 0; dragFresh = false; dragMissed = 0; };
-  const distCoord = (a, b) => {
-    if (!a || !b) return 0;
-    if (a.length === 3 || b.length === 3) return Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
-    if (D.kind === 'H' && D.chart === 'uhp') {
-      const v0 = Math.max(1e-6, a[1]), v1 = Math.max(1e-6, b[1]);
-      return Math.hypot((b[0] - a[0]) / v0, Math.log(v1 / v0));
-    }
-    if (D.kind === 'H' && D.chart === 'band') {
-      const c = Math.max(0.07, Math.min(Math.cos(a[1]), Math.cos(b[1])));
-      return Math.hypot(b[0] - a[0], b[1] - a[1]) / c;
-    }
-    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (D.kind === 'H') {
-      const r2 = Math.max(a[0] * a[0] + a[1] * a[1], b[0] * b[0] + b[1] * b[1]);
-      return (2 * d) / Math.max(1e-4, 1 - r2);
-    }
-    return d;
-  };
-  const lerpCoord = (a, b, f) => {
-    if (!a || !b || !(f > 0)) return a;
-    if (f >= 1) return b;
-    if (a.length === 3 || b.length === 3) {
-      const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, z = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * f;
-      const l = Math.hypot(x, y, z);
-      if (l < 1e-6) {
-        const ox = Math.abs(a[2] || 0) < 0.9 ? -a[1] : 0, oy = Math.abs(a[2] || 0) < 0.9 ? a[0] : -(a[2] || 0), oz = Math.abs(a[2] || 0) < 0.9 ? 0 : a[1];
-        const ol = Math.hypot(ox, oy, oz) || 1, ang = Math.PI * f, ca = Math.cos(ang), sa = Math.sin(ang);
-        return [a[0] * ca + (ox / ol) * sa, a[1] * ca + (oy / ol) * sa, (a[2] || 0) * ca + (oz / ol) * sa];
-      }
-      return [x / l, y / l, z / l];
-    }
-    if (D.kind === 'H' && D.chart === 'uhp' && a[1] > 1e-9 && b[1] > 1e-9) {
-      return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] * Math.pow(b[1] / a[1], f)];
-    }
-    return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] + (b[1] - a[1]) * f];
-  };
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
   const dragBy = (step) => { pend = step; dragFresh = true; dragMissed = 0; onMotion(); };
   const flush = () => { if (!pend) { resetHardDrag(); return false; } const p = pend; pend = null; resetHardDrag(); wayEnds(); onPan(p.from, p.to); return true; };
@@ -482,100 +408,13 @@ export function attachPatternGestures(
     if (distCoord(pend.from, pend.to) < DRAG_EPS) flush();
     return true;
   };
-  const getSphereGeom = () => {
-    if (sphereGeom) return sphereGeom();
-    const sc = D.sphereChart || 'globe';
-    const chartId = sc === 'stereo' ? 1 : sc === 'peirce' ? 2 : sc === 'projdisc' ? 3 : sc === 'lambert' ? 4 : 0;
-    const R = getRpx();
-    return { chart: sc, chartId, Rpx: R, S: R, originScale: chartId === 3 || chartId === 4 ? 0.5 * R : R };
-  };
-  const getEuclidGeom = () => (euclidGeom ? euclidGeom() : {
-    chart: D.euclidChart || 'plane',
-    chartId: EUCLID_CHART_IDS[D.euclidChart] ?? 0,
-    originScale: D.scaleE,
-    Rpx: getRpx(),
-    ringMid: 0.54 * getRpx(),
-  });
-  /** The geometry of a chart that bends the plane (proj, riemann, the ring); null in the plain one, and off the plane. */
-  const bentGeom = () => (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null);
-  /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (in its square chart: anywhere). */
-  const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
-  const spherePx = (Gs) => (Gs.chartId === 2 ? Gs.S : Gs.originScale || getRpx());
-  // THE BAND (chart.js). Its places are [along, up], the strip's own measure, and a point of the pattern stays under the
-  // hand that holds it, along the strip and across it: every step of a hand is handed on as the two places it goes
-  // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
-  // the last place short of them.
-  const onBand = () => D.kind === 'H' && D.chart === 'band';
-  // THE RADIAL VIEWS (radial-chart.js). Far from the middle such a picture is pressed thin across its radius: a point
-  // held there and carried a finger's width sideways would go many of the plane's units, and the whole picture would
-  // whirl. So in them every hand slides the picture as if it held the middle (a wheel's step and a coast's are the
-  // middle's in every chart), and turns it about the middle. A zoom, by two fingers, a wheel or the card, is about the
-  // middle too: the picture is a disc about it, and the place under the hand is kept by no slide of the plane.
-  const radialNow = () => D.kind === 'H' && isRadialChart(D.chart);
   /** A turn by `a` about what a hand is on, or about the picture's middle in a radial view. */
   const turnOn = (at, a) => { const mid = radialNow() ? D.toPoint(getCx(), getCy()) : null; onTurn((mid || at).p, a); };
   /** The hand at (x, y) turns the picture by `a` about `at`, now. */
   const handTurns = (x, y, at, a) => { run = null; clearSwipeTrack(); wayEnds(); handWas = { x, y, r: 0 }; turnOn(at, a); };
-  const BAND_EDGE = 1.5;
-  const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
-  const activeChart = () => (D.kind === 'S' ? (D.sphereChart || 'globe') : D.kind === 'E' ? (D.euclidChart || 'plane') : D.chart);
-  const coordAt = (at, x, y) => {
-    if (!at) return null;
-    if (D.kind === 'H' && D.chart === 'uhp') { const G = geom(); return [(x - G.cx) / G.S, (G.y0 - y) / G.S]; }
-    if (onBand()) return bandAt(x, y);
-    if (D.kind === 'S') {
-      if (D.sphereChart === 'stereo' || D.sphereChart === 'projdisc' || D.sphereChart === 'lambert') return at.p;
-      if (D.sphereChart === 'peirce') return at.pq || at.z;
-    }
-    const Ge = bentGeom();
-    if (Ge) {
-      if (Ge.chartId === 1) {
-        const dx = x - getCx(), dy = y - getCy(), maxR = 0.96 * Ge.Rpx, r = Math.hypot(dx, dy);
-        if (r > maxR && r > 1e-9) {
-          const sc = maxR / r;
-          const clamped = D.toPoint(getCx() + dx * sc, getCy() + dy * sc);
-          if (clamped) return clamped.z;
-        }
-        return at.z;
-      }
-      if (Ge.chartId === 2) {
-        if (at.s2) return at.s2;
-        const ux = (x - getCx()) / Ge.Rpx, uy = -(y - getCy()) / Ge.Rpx;
-        const r2 = ux * ux + uy * uy;
-        if (r2 >= 1) { const r = Math.sqrt(r2) || 1; return [ux / r, uy / r, 0]; }
-        return [ux, uy, Math.sqrt(1 - r2)];
-      }
-      if (Ge.chartId === 3) {
-        return [Number.isFinite(at.ringTheta) ? at.ringTheta : Math.atan2(x - getCx(), -(y - getCy())), 0];
-      }
-    }
-    return at.z;
-  };
   /** What the fingers have painted since the page opened: strokes begun, moves of a stroke handed on, taps (for the checks). */
   const painted = { strokes: 0, moves: 0, taps: 0 };
   D.painted = () => ({ ...painted });
-  const edgePoint = (x0, y0, x1, y1, wantFromStart) => {
-    let lo = 0, hi = 1, best = null, bx = x0, by = y0;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) * 0.5;
-      const mx = x0 + (x1 - x0) * mid, my = y0 + (y1 - y0) * mid;
-      const pt = D.toPoint(mx, my);
-      if (wantFromStart) {
-        if (pt) { lo = mid; best = pt; bx = mx; by = my; } else hi = mid;
-      } else {
-        if (pt) { hi = mid; best = pt; bx = mx; by = my; } else lo = mid;
-      }
-    }
-    return best ? { at: best, x: bx, y: by } : null;
-  };
-  const stepCoord = (fromAt, fx, fy, toAt, tx, ty, prevZ = null) => {
-    const from = prevZ || coordAt(fromAt, fx, fy);
-    let to = coordAt(toAt, tx, ty);
-    if (!from || !to) return null;
-    if (onRing()) to = [from[0] + wrapPi(to[0] - from[0]), 0];
-    if (D.lockY) to = [to[0], from[1]];
-    return { from, to };
-  };
   const capture = (ev) => { try { (ev.target && ev.target.setPointerCapture ? ev.target : canvas).setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the hand works without */ } };
   const down = (ev) => {
     if (D.kind === 'B' && ev.pointerType !== 'touch') return;
@@ -1510,144 +1349,6 @@ export function attachPatternGestures(
     if (gest.over && !gTurnBurst.active()) { gest.over = false; if (gest.made) { gest.made = false; onPanEnd(); } }
     return any;
   };
-  const panMultiStep = (sx, sy, source = 'drag') => {
-    const d = Math.hypot(sx, sy);
-    if (!(d > 1e-6)) return;
-    const parts = Math.max(1, Math.ceil(d / 0.45));
-    for (let i = 0; i < parts; i++) onPan([0, 0], [sx / parts, sy / parts], i + 1 < parts, false, source);
-  };
-  /**
-   * Shared pointer-anchored hyperbolic step used by both trackpad wheel (`stepWheel`) and
-   * touch/pen/mouse drag inertia (`stepRun`) so both produce identical rim speed & direction.
-   * Returns false only when blocked by a cusp/funnel fence.
-   */
-  const stepAnchoredHyp = (chart, ax, ay, sx, sy, anew, freshReset, source) => {
-    if (!(sx || sy)) return true;
-    const G = geom();
-    const cx = Number.isFinite(G.cx) ? G.cx : getCx();
-    const cy = Number.isFinite(G.cy) ? G.cy : getCy();
-    // (a radial view has no anchor: its every step is the middle's)
-    const hasAnchor = Number.isFinite(ax) && Number.isFinite(ay) && !isRadialChart(chart);
-    if (chart === 'uhp') {
-      if (hasAnchor) {
-        const y0 = Number.isFinite(G.y0) ? G.y0 : cy;
-        const S = G.S || G.originScale || 1;
-        const v = (y0 - ay) / S;
-        if (v > 0.004) {
-          const u = (ax - cx) / S;
-          const stepLog = Math.max(-12, Math.min(12, sy / v));
-          return onPan([u, v], [u + sx, v * Math.exp(stepLog)], false, true, source) !== false;
-        }
-      }
-      return onPan([0, 1], [sx, Math.exp(sy)], false, true, source) !== false;
-    }
-    if (chart === 'band') {
-      const upright = !!G.upright;
-      if (hasAnchor) {
-        const S = G.S || G.originScale || 1;
-        const v = upright ? (cx - ax) / S : (cy - ay) / S;
-        if (Math.abs(v) < 1.5708 - 0.004) {
-          const u = upright ? (cy - ay) / S : (ax - cx) / S;
-          const du = upright ? sy : sx, dv = upright ? -sx : sy;
-          let y0 = Math.max(-BAND_EDGE, Math.min(BAND_EDGE, v));
-          if (y0 + dv > BAND_EDGE) y0 = Math.max(-BAND_EDGE, BAND_EDGE - dv);
-          else if (y0 + dv < -BAND_EDGE) y0 = Math.min(BAND_EDGE, -BAND_EDGE - dv);
-          const y1 = Math.max(-BAND_EDGE, Math.min(BAND_EDGE, y0 + dv));
-          return onPan([u, y0], [u + du, y1], false, true, source) !== false;
-        }
-      }
-      return onPan([0, 0], upright ? bandStep(sy, -sx) : bandStep(sx, sy), false, true, source) !== false;
-    }
-    if (hasAnchor) {
-      const Rpx = G.Rpx || getRpx() || 1;
-      const u = (ax - cx) / Rpx, v = -(ay - cy) / Rpx;
-      const atCenter = Math.hypot(u, v) < 1e-6;
-      if (freshReset && !atCenter) onPan([0, 0], [0, 0], true, true, source);
-      const step = hypWheelStep(chart, u, v, sx, sy);
-      if (!step) return true;
-      const parts = Math.max(1, Math.ceil(step.d));
-      const subD = step.d / parts;
-      const sh = Math.sinh(subD) / step.d;
-      const ch = Math.cosh(subD);
-      const to = toDisc([
-        ch * step.p[0] + sh * step.v[0],
-        ch * step.p[1] + sh * step.v[1],
-        ch * step.p[2] + sh * step.v[2],
-      ]);
-      // Only pass anew=true directly when anchored at [0,0]; off-center steps keep straightStep home continuous.
-      const stepAnew = atCenter ? !!(anew || freshReset) : false;
-      let blocked = false;
-      for (let i = 0; i < parts; i++) if (onPan(step.from, to, i + 1 < parts, stepAnew, source) === false) blocked = true;
-      return !blocked;
-    }
-    const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
-    let blocked = false;
-    for (let i = 0; i < parts; i++) if (onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, true, source) === false) blocked = true;
-    return !blocked;
-  };
-  /** Shared pointer-anchored S^2 step for spherical charts (except Peirce) and Euclidean Riemann sphere. */
-  const stepAnchoredS2 = (isE, Gs, ax, ay, stepPxX, stepPxY, source) => {
-    const chart = isE ? 'riemann' : D.sphereChart;
-    if (chart && Number.isFinite(ax) && Number.isFinite(ay)) {
-      const at0 = D.toPoint(ax, ay);
-      const pt = isE ? at0?.s2 : at0?.p;
-      if (pt && pt.length === 3 && Math.abs(pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2] - 1) < 1e-3) {
-        const cx = Number.isFinite(Gs.cx) ? Gs.cx : getCx();
-        const cy = Number.isFinite(Gs.cy) ? Gs.cy : getCy();
-        const denom = !isE && chart === 'stereo' ? Gs.S : (Gs.Rpx || getRpx());
-        if (denom > 0) {
-          let u = (ax - cx) / denom, v = -(ay - cy) / denom;
-          const du = stepPxX / denom, dv = -stepPxY / denom;
-          let r2 = u * u + v * v;
-          const maxR2 = chart === 'globe' ? 0.998 : (chart === 'lambert' || chart === 'projdisc' || chart === 'riemann') ? 0.9995 : Infinity;
-          if (r2 > maxR2) { const s = Math.sqrt(maxR2 / r2); u *= s; v *= s; r2 = maxR2; }
-          let p, dp;
-          if (chart === 'globe' || chart === 'riemann') {
-            const z = Math.sqrt(Math.max(1e-6, 1 - r2)), dot = u * du + v * dv;
-            p = [u, v, z]; dp = [du, dv, -dot / z];
-          } else if (chart === 'lambert') {
-            const sq = Math.sqrt(Math.max(1e-6, 1 - r2)), s = 2 * sq, dot = u * du + v * dv;
-            p = [s * u, s * v, 1 - 2 * r2];
-            dp = [s * du - (2 * u / sq) * dot, s * dv - (2 * v / sq) * dot, -4 * dot];
-          } else {
-            const inv = 1 / (1 + r2), inv2 = 2 * inv * inv, dot = u * du + v * dv;
-            p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
-            dp = [inv2 * ((1 + r2) * du - 2 * u * dot), inv2 * ((1 + r2) * dv - 2 * v * dot), -2 * inv2 * dot];
-          }
-          const rawAng = Math.hypot(dp[0], dp[1], dp[2]);
-          if (!(rawAng > 1e-12)) return;
-          const ang = Math.min(Math.PI, rawAng), scale = ang / rawAng;
-          const parts = Math.max(1, Math.ceil(ang / 0.25)), subAng = ang / parts;
-          const c = Math.cos(subAng), s = (Math.sin(subAng) / ang) * scale;
-          const q = [c * p[0] + s * dp[0], c * p[1] + s * dp[1], c * p[2] + s * dp[2]];
-          for (let i = 0; i < parts; i++) onPan(p, q, i + 1 < parts, false, source);
-          return;
-        }
-      }
-    }
-    const sc = Gs.originScale || getRpx();
-    panMultiStep(stepPxX / sc, -stepPxY / sc, source);
-  };
-  /** Shared pointer-anchored step for Euclidean Gnomonic projection (`proj`). */
-  const stepAnchoredProj = (Ge, ax, ay, sx, sy, source) => {
-    if (Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(Ge.projR)) {
-      const cx = Number.isFinite(Ge.cx) ? Ge.cx : getCx();
-      const cy = Number.isFinite(Ge.cy) ? Ge.cy : getCy();
-      const Rpx = Ge.Rpx || getRpx() || 1;
-      const ux = (ax - cx) / Rpx, uy = -(ay - cy) / Rpx;
-      const r2 = ux * ux + uy * uy;
-      if (r2 < 0.9994) {
-        const inv = 1 - r2, s = 1 / (inv * Math.sqrt(inv)), dot = ux * sx + uy * sy;
-        onPan([0, 0], [(inv * sx + ux * dot) * s, (inv * sy + uy * dot) * s], false, false, source);
-        return;
-      }
-    }
-    onPan([0, 0], [sx, sy], false, false, source);
-  };
-  const ringTangentW = (localX, localY, vx, vy, Ge) => {
-    const rx = localX - getCx(), ry = localY - getCy(), rMin = 0.25 * (Ge.Rpx || getRpx());
-    return (-ry * vx + rx * vy) / Math.max(rx * rx + ry * ry, rMin * rMin);
-  };
 
   // Integrate the exponential until 3 * RUN_END, then a quadratic
   // matching velocity and acceleration at both joins. The tail lasts
@@ -1854,34 +1555,6 @@ export function attachPatternGestures(
     twinCarry.left = k - 1;
     emptyTwinPend();
     return applyTwinSlice(ex, ey, et, ez, px0, py0, nx, ny);
-  };
-  /**
-   * The picture goes by (dx, dy) px of the screen, at once: as a swipe's step does (the middle of the picture goes as
-   * far as the fingers went), without the swipe's filter. Each is a plain slide of the middle along its own line.
-   */
-  const slideBy = (dx, dy) => {
-    if (D.lockY) dy = 0;
-    if (!dx && !dy) return;
-    if (D.kind === 'B') return;
-    if (D.kind === 'S') {
-      const sc = spherePx(getSphereGeom());
-      onPan([0, 0], [dx / sc, -dy / sc], true);
-      return;
-    }
-    if (D.kind !== 'H') {
-      const Ge = bentGeom(), sc = planePx(Ge);
-      onPan([0, 0], Ge && Ge.chartId === 3 ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
-      return;
-    }
-    const G = geom();
-    if (D.chart === 'uhp') { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
-    if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
-    const k = isRadialChart(D.chart) ? 1 / G.originScale : (D.chart === 'klein' ? 1 : 2) / G.Rpx;
-    let sx = dx * k, sy = -dy * k;
-    const sd = Math.hypot(sx, sy);
-    if (sd > 3) { sx *= 3 / sd; sy *= 3 / sd; }
-    const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
-    for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
   };
   /** Does a move that the hand has asked for wait for a frame that makes it? */
   const waiting = () => !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
