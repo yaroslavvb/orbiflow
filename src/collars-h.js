@@ -894,6 +894,9 @@ const bandWanted = (NB, first, wb, chd, shd) => (T, getVer) => {
   };
 };
 
+/** How far from the waist of a tube, `len` long, its prints reach. */
+export const stripHeight = (len) => Math.min(0.65, Math.max(0.28, 0.28 * len));
+
 /**
  * The chainmail: a rim for EVERY feature (his note from the page's board, Mon 30 Nov 2026, on oo2: "I only have a
  * single color of the chainmail, and I have the commas also. For the chainmail, I don't need the commas"). A
@@ -924,9 +927,6 @@ const bandWanted = (NB, first, wb, chd, shd) => (T, getVer) => {
  * half a turn to either side of it, in the frame F of a row (or an edge) of the scene, open: it ends where the next
  * row's begins. reach: how far the rim stands off its feature at most.
  */
-/** How far from the waist of a tube, `len` long, its prints reach. */
-export const stripHeight = (len) => Math.min(0.65, Math.max(0.28, 0.28 * len));
-
 export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
   if (model.kind !== 'H') return {};
   if (typeof overlap === 'object' && overlap !== null) {
