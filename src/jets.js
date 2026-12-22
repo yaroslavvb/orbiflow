@@ -3,7 +3,7 @@
 // rosette dots, bare surfaces), aiming asymmetrically and lending coarse rim features to inner `moved` stand-ins.
 // Pure ES module (zero DOM/WebGL); outputs fluid-gl.js splat packets.
 
-import { mul, apply, mdot, toDisc, horo, rot, coordOn, det, dist, frameToward, FLIP_X, I3, ORIGIN, TAU } from './hyp.js';
+import { mul, apply, mdot, toDisc, horo, rot, coordOn, det, dist, frameToward, tx, FLIP_X, I3, ORIGIN, TAU } from './hyp.js';
 import { det3, mix3, transpose3 } from './gl-math.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
@@ -12,7 +12,10 @@ import { featuresOf, sigOf } from './model.js';
 import { chiOf } from './signature.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { ROSETTE_CELL } from './euclidean.js';
-import { picToDomMatrix, foldPoint, foldSpherePoint, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain.js';
+import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
+import { nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
+import { invE, picToDomMatrix } from './fluid-domain-frame.js';
+import { torusUv, wrap01 } from './fluid-domain-flat.js';
 import { slotsFor, permCode } from './color-sym.js';
 import { tcMoves, tcLocate, tcDepth, tcMirrorBeside, tcColorOf, TC_MAX_JETS } from './tc-kernel.js';
 
@@ -96,52 +99,13 @@ export function setJetLook(name) {
 export const jetLook = () => (TUNE.flash > 0 ? 'glow' : 'fill');
 
 import { JET_INKS, tcInk } from './ink-palette.js';
-export { JET_INKS, tcInk };
+export { JET_INKS, tcInk, tcRecolour } from './ink-palette.js';
 
-/** The hue of a colour (degrees), or null for a gray. */
-const hueOf = (r, g, b) => {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  if (!(d > 1e-4)) return null;
-  const h = mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (60 * h + 360) % 360;
-};
-/**
- * An ink of the picture as a copy of another kind shows it ("Time + Color", n colours): the colour number it is
- * nearest to in hue goes where `perm` sends it, and the ink's hue is turned by as much as that takes; how light and
- * how strong it is stay. A gray (the pencil's dark ink, a white spark) has no colour number, and stays.
- *   rgb    the ink, 0 to 1
- *   perm   a thing of the colour c in the stroke's copy is of the colour perm[c] in the other
- */
-export function tcRecolour(n, rgb, perm) {
-  if (!(n > 1) || !perm || !rgb) return rgb;
-  const h = hueOf(rgb[0], rgb[1], rgb[2]);
-  if (h === null) return rgb;
-  const hues = [];
-  let from = -1, least = Infinity;
-  for (let c = 0; c < n; c++) {
-    const k = tcInk(n, c), hk = hueOf(0.5 * (k.a[0] + k.b[0]), 0.5 * (k.a[1] + k.b[1]), 0.5 * (k.a[2] + k.b[2]));
-    hues.push(hk);
-    if (hk === null) continue;
-    const d = Math.min(Math.abs(hk - h), 360 - Math.abs(hk - h));
-    if (d < least) { least = d; from = c; }
-  }
-  if (from < 0) return rgb;
-  const to = perm[from];
-  if (to === from || hues[to] === null || hues[to] === undefined) return rgb;
-  // (the same colour, its hue turned: lightness and strength kept)
-  const mx = Math.max(rgb[0], rgb[1], rgb[2]), mn = Math.min(rgb[0], rgb[1], rgb[2]), d = mx - mn;
-  const h2 = ((h + hues[to] - hues[from]) % 360 + 360) % 360, x = h2 / 60, i = Math.floor(x) % 6, f = x - Math.floor(x);
-  const p = mn, q = mx - d * f, t = mn + d * f;
-  return i === 0 ? [mx, t, p] : i === 1 ? [q, mx, p] : i === 2 ? [p, mx, t] : i === 3 ? [p, q, mx] : i === 4 ? [t, p, mx] : [mx, p, q];
-}
-
-const invE = (M) => { const a = M[0], b = M[1], x = M[2], c = M[3], d = M[4], y = M[5]; return [a, c, -(a * x + c * y), b, d, -(b * x + d * y), 0, 0, 1]; };
-const wrap01 = (x) => { const r = x - Math.floor(x); return r >= 1 || r < 0 ? 0 : r; };
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 /** One step along a frame's heading, in each geometry (a frame's columns: its heading, its left, its place). */
 const STEP = {
-  H: (d) => { const c = Math.cosh(d), s = Math.sinh(d); return [c, 0, s, 0, 1, 0, s, 0, c]; },
+  H: tx,
   E: (d) => [1, 0, d, 0, 1, 0, 0, 0, 1],
   S: (d) => { const c = Math.cos(d), s = Math.sin(d); return [c, 0, s, 0, 1, 0, -s, 0, c]; },
 };
@@ -228,7 +192,7 @@ const _jwV3 = new Float64Array(3);
 /** Interior clearance from cuff `end` at `along` into its pants hexagon `H`, along the inward normal (+y). */
 function handleRoom(H, end, along) {
   let room = Infinity;
-  const F0 = mul(end.K, mul(STEP.H(along), rot(Math.PI / 2)));
+  const F0 = mul(end.K, mul(tx(along), rot(Math.PI / 2)));
   const p = [F0[2], F0[5], F0[8]], v = [F0[0], F0[3], F0[6]];
   for (const sd of H.sides) {
     const a = mdot(p, sd.n), b = mdot(v, sd.n);
@@ -1038,8 +1002,7 @@ export function buildJets(model, domain, sc = null) {
       return { radius: R, deep: wl.deep || 0, tone: wl.tone || 0, copies: coded(distinctH(cs, dedupR, q).map((c) => ({ q: c.q, v: [0, 0] }))) };
     }
     if (K === 'E') {
-      const [ia, ib, ic, id] = domain.inv, x = J[2], y = J[5];
-      return { radius: R, deep: 0, uv: [wrap01(ia * x + ib * y), domain.frieze ? clamp(0.5 + ic * x + id * y, 0.02, 0.98) : wrap01(ic * x + id * y)] };
+      return { radius: R, deep: 0, uv: torusUv(domain, J[2], J[5], 0.02) };
     }
     const p = [J[2], J[5], J[8]], cs = nearbySplatCopiesS(domain, p, [0, 0, 0], R, MAX_SPLAT_COPIES), home = cs.length ? cs[0].p : p;
     return { radius: R, deep: 0, copies: distinctS(cs, R, home).map((c) => ({ p: c.p, v: [0, 0, 0] })) };
@@ -1060,9 +1023,8 @@ export function buildJets(model, domain, sc = null) {
       const ahead = [mdot(t, tb.e1), mdot(t, tb.e2)], left = [mdot(l, tb.e1), mdot(l, tb.e2)];
       jets.push({ ...base, q, ahead, left, copies: coded(distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
     } else if (K === 'E') {
-      const [ia, ib, ic, id] = domain.inv, x = J[2], y = J[5], vRaw = domain.frieze ? 0.5 + ic * x + id * y : wrap01(ic * x + id * y);
       const na = Math.hypot(J[0], J[3]) || 1, nl = Math.hypot(J[1], J[4]) || 1;
-      jets.push({ ...base, uv: [wrap01(ia * x + ib * y), domain.frieze ? clamp(vRaw, 0.14, 0.86) : vRaw], ahead: [J[0] / na, J[3] / na], left: [J[1] / nl, J[4] / nl] });
+      jets.push({ ...base, uv: torusUv(domain, J[2], J[5], 0.14), ahead: [J[0] / na, J[3] / na], left: [J[1] / nl, J[4] / nl] });
     } else {
       const p = [J[2], J[5], J[8]], rawCopies = nearbySplatCopiesS2(domain, p, [J[0], J[3], J[6]], [J[1], J[4], J[7]], r, MAX_SPLAT_COPIES);
       const home = rawCopies.length ? rawCopies[0].p : p;
@@ -1073,14 +1035,14 @@ export function buildJets(model, domain, sc = null) {
   // stream. A feature that stands out there lends its colour to a jet nearer the middle: on a ring round the
   // middle of the fluid's domain, well inside it, each as far from the others as the ring allows, blowing round.
   if (K === 'H' && !tc && lost.length && domain.walls && domain.walls.length) {
-    const inr = 0.5 * Math.acosh(Math.max(1, domain.walls[0].w[2])), rho = clamp(0.62 * inr, 0.25, 1.2), step = STEP.H;
+    const inr = 0.5 * Math.acosh(Math.max(1, domain.walls[0].w[2])), rho = clamp(0.62 * inr, 0.25, 1.2);
     const placed = jets.map((j) => j.q), N = 24;
     const far = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]));
     for (const nz of lost) {
       if (jets.length >= Math.min(MAX_JETS, 8)) break;
       let best = null, bd = -1, slot = 0;
       for (let k = 0; k < N; k++) {
-        const F = mul(rot((TAU * k) / N), mul(step(rho), rot(Math.PI / 2 - 0.45))), q = [F[2], F[5], F[8]];
+        const F = mul(rot((TAU * k) / N), mul(tx(rho), rot(Math.PI / 2 - 0.45))), q = [F[2], F[5], F[8]];
         let d = Infinity; for (const o of placed) d = Math.min(d, far(q, o));
         if (d > bd + 1e-9) { bd = d; best = F; slot = k; }
       }

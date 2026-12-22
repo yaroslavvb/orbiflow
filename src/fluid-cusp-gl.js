@@ -4,7 +4,8 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { apply, mdot, toDisc } from './hyp.js';
-import { tangentBasis } from './fluid-domain.js';
+import { tangentBasis } from './fluid-domain-copies.js';
+import { wrap01 } from './fluid-domain-flat.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob } from './knobs.js';
 import { toColMajor3 } from './gl-math.js';
@@ -451,11 +452,6 @@ export function domainVelToCusp(Finv, qDom, vDom) {
   const v3Loc = apply(Finv, v3Dom);
   const { ex, ey } = cuspBasis(xs, ys);
   return { xs, ys, vx: mdot(v3Loc, ex), vy: mdot(v3Loc, ey) };
-}
-
-function wrap01(x) {
-  const r = x - Math.floor(x);
-  return r >= 1 || r < 0 ? 0 : r;
 }
 
 function wrapDist(a, b) {

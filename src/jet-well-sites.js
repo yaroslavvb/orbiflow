@@ -2,7 +2,8 @@
 // frame so a reflected or rotated nozzle carries its sites along with it.
 import { mdot, toDisc } from './hyp.js';
 import { dot3 } from './gl-math.js';
-import { foldPoint, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain.js';
+import { foldPoint } from './fluid-domain-fold.js';
+import { nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
 import { permCode } from './color-sym.js';
 import { cellAt, TUNE } from './jets.js';
 

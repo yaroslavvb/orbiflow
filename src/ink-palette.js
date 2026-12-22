@@ -29,3 +29,40 @@ export function clockInk(n, c) {
   const k = tcInk(Math.max(2, n), c);
   return [0.3 * k.a[0] + 0.7 * k.b[0], 0.3 * k.a[1] + 0.7 * k.b[1], 0.3 * k.a[2] + 0.7 * k.b[2]].map((x) => Math.min(1, x));
 }
+
+/** The hue of a colour (degrees), or null for a gray. */
+const hueOf = (r, g, b) => {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!(d > 1e-4)) return null;
+  const h = mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (60 * h + 360) % 360;
+};
+/**
+ * An ink of the picture as a copy of another kind shows it ("Time + Color", n colours): the colour number it is
+ * nearest to in hue goes where `perm` sends it, and the ink's hue is turned by as much as that takes; how light and
+ * how strong it is stay. A gray (the pencil's dark ink, a white spark) has no colour number, and stays.
+ *   rgb    the ink, 0 to 1
+ *   perm   a thing of the colour c in the stroke's copy is of the colour perm[c] in the other
+ */
+export function tcRecolour(n, rgb, perm) {
+  if (!(n > 1) || !perm || !rgb) return rgb;
+  const h = hueOf(rgb[0], rgb[1], rgb[2]);
+  if (h === null) return rgb;
+  const hues = [];
+  let from = -1, least = Infinity;
+  for (let c = 0; c < n; c++) {
+    const k = tcInk(n, c), hk = hueOf(0.5 * (k.a[0] + k.b[0]), 0.5 * (k.a[1] + k.b[1]), 0.5 * (k.a[2] + k.b[2]));
+    hues.push(hk);
+    if (hk === null) continue;
+    const d = Math.min(Math.abs(hk - h), 360 - Math.abs(hk - h));
+    if (d < least) { least = d; from = c; }
+  }
+  if (from < 0) return rgb;
+  const to = perm[from];
+  if (to === from || hues[to] === null || hues[to] === undefined) return rgb;
+  // (the same colour, its hue turned: lightness and strength kept)
+  const mx = Math.max(rgb[0], rgb[1], rgb[2]), mn = Math.min(rgb[0], rgb[1], rgb[2]), d = mx - mn;
+  const h2 = ((h + hues[to] - hues[from]) % 360 + 360) % 360, x = h2 / 60, i = Math.floor(x) % 6, f = x - Math.floor(x);
+  const p = mn, q = mx - d * f, t = mn + d * f;
+  return i === 0 ? [mx, t, p] : i === 1 ? [q, mx, p] : i === 2 ? [p, mx, t] : i === 3 ? [p, q, mx] : i === 4 ? [t, p, mx] : [mx, p, q];
+}
