@@ -22,12 +22,16 @@ export function createCameraAccumulator() {
   const fid = mkSlot();
   let pendingSlideDelta = 0, pendingPan = false;
 
-  const resetSlot = (slot, snap = null) => {
-    slot.H = psuI();
-    slot.E = eI();
+  /** Where the view stands, for the slot: what a sphere's travel is measured from (a plane's is summed from its pans). */
+  const keepView = (slot, snap) => {
     slot.prevSphereView = snap && snap.sphereView ? snap.sphereView.slice() : null;
     slot.prevPeircePan = snap && snap.peircePan ? [snap.peircePan[0], snap.peircePan[1]] : null;
     slot.prevRiemannView = snap && snap.riemannView ? snap.riemannView.slice() : null;
+  };
+  const resetSlot = (slot, snap = null) => {
+    slot.H = psuI();
+    slot.E = eI();
+    keepView(slot, snap);
     slot.slideDelta = 0;
     slot.zoomLogDelta = 0;
     slot.zoomDx = slot.zoomDy = 0;
@@ -77,9 +81,7 @@ export function createCameraAccumulator() {
     // sphere, whose travel is measured between two views; a plane's is summed from its pans and never had it).
     atRest(snap) {
       if (pendingPan) return;
-      fid.prevSphereView = snap && snap.sphereView ? snap.sphereView.slice() : null;
-      fid.prevPeircePan = snap && snap.peircePan ? [snap.peircePan[0], snap.peircePan[1]] : null;
-      fid.prevRiemannView = snap && snap.riemannView ? snap.riemannView.slice() : null;
+      keepView(fid, snap);
     },
     resetAll() {
       resetSlot(frame, null);
