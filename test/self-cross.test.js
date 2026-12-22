@@ -11,7 +11,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSelfCross, warmSelfCross } from '../src/self-cross.js';
 import { crossLines, crossIsFound, SEAM_UNTIL, SEAM_GONE } from '../src/unfold-cross.js';
-import { mapUnfold, mapLead, leadLook, unfoldLines, sheetIsSolid, axisIsCrossing, PAGE_MIRROR, CROSS_LINE } from '../src/unfold.js';
+import { mapUnfold } from '../src/unfold.js';
+import { mapLead, leadLook } from '../src/unfold-first-leg.js';
+import { unfoldLines, sheetIsSolid, axisIsCrossing, PAGE_MIRROR, CROSS_LINE } from '../src/unfold-look.js';
 import { projectiveSheet } from '../src/unfold-projective.js';
 import { CATALOGUE, surfaceOf } from './_unfold-start-helpers.js';
 

@@ -1,7 +1,7 @@
 // unfold-lead-hyp.js — where the sheet of a surface of the hyperbolic plane starts on the page's figure, for the
 // figures that are no ball: a tube whose mirrors have corners (∗22∗), a plate with half funnels (∗|∗|∗), a plate of
 // mirrors (∗237, ∗∞∞∞), and a plate with a cone point or a cusp and a corner at infinity (3∗∞). unfold-lead.js calls
-// these plans and says what a plan is; mirrorsStart is unfold.js's own, whose place it is. Pure: no DOM, no WebGL.
+// these plans and says what a plan is; mirrorsStart is unfold-figure-ways.js's own, whose place it is. Pure: no DOM, no WebGL.
 //
 // His notes of Fri 11 Dec 2026: 18:27, on 22×, "the initial transition is kind of clunky; I need to make sure the
 // transitions are nice at the very beginning", and 20:54, on ∗642, "The transition is clunky. I need smooth transitions
@@ -282,7 +282,7 @@ const EDGE = 1e-4;
 
 /**
  * A plate of mirrors, ∗237 or ∗∞∞∞. The closed sheet is the cell T itself, one leaf, its corners on the plate's
- * (unfold.js, placeOnFigure: the place is its own), and each mirror of T starts on the plate's, by its share of the way
+ * (unfold-figure.js, placeOnFigure: the place is its own), and each mirror of T starts on the plate's, by its share of the way
  * along; the rest of the sheet goes by the way its rim goes: each point by the mean of the ways of the places round it,
  * each by how near it is.
  *
@@ -322,7 +322,7 @@ export function mirrorsStart(scene, pose, face, frame, onto, toWorld) {
 
 /**
  * A cone point in a mirror with corners, on a plate, where the one or some of the others are at infinity: 3∗∞, 2∗∞∞,
- * ∞∗2. (With none at infinity: unfold.js, conePlateHyp, whose motion this is.) The closed sheet is the cell T twice
+ * ∞∗2. (With none at infinity: unfold-figure-ways.js, conePlateHyp, whose motion this is.) The closed sheet is the cell T twice
  * over, joined along the two sides that meet at the cone point and open along the mirror, which is the rest of its rim.
  * Each leaf starts on half of the plate, and the plate closes like a book. A point goes by the ray it is on from the
  * cone point: where the ray ends on the mirror, by the length along it, is where it ends on the plate's rim.

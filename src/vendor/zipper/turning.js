@@ -1,7 +1,7 @@
 // turning.js — how a drag turns the 3D view: a TURNTABLE.
 //
 // His note on the first version (Sun 15 Nov 2026): "Rotation is a little weird. If I do it in a circle, there is a
-// drift." The renderer's own control (render3d.js onPointerMove) is a rolling ball: every step of the pointer turns
+// drift." The renderer's own control (render3d-hand.js, onPointerMove) is a rolling ball: every step of the pointer turns
 // the picture about the screen axis square to that step. Such steps do not commute, so a pointer that goes round a
 // closed loop leaves the picture twisted about the line of sight, by (the loop's area) x (sensitivity squared):
 // 70 degrees for one circle of 100 px radius in a 755 x 566 pane. That cannot be tuned away. Four ways of turning

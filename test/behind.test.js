@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 
 import { labelCovered } from '../src/gl3.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
-import { buildUnfold, mapUnfold, unfoldLines, tilingLines, mapTiling, paperOf, sheetIsSolid, linesThrough, DAY_LOOK } from '../src/unfold.js';
+import { buildUnfold, mapUnfold, tilingLines, mapTiling } from '../src/unfold.js';
+import { unfoldLines, paperOf, sheetIsSolid, linesThrough, DAY_LOOK } from '../src/unfold-look.js';
 import { PRINT_OPACITY } from '../src/vendor/folding/palette.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf } from '../src/model.js';

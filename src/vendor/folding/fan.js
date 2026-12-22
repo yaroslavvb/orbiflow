@@ -2,7 +2,7 @@
 // before it is cut.
 //
 // The first leg of Unfold stands the folded sheet on the page's own ball: each leaf of it, a polygon with straight
-// sides, on half the ball, its middle at the pole and its sides along the ball's rim (unfold.js, placeOnFigure). The
+// sides, on half the ball, its middle at the pole and its sides along the ball's rim (unfold-figure.js, placeOnFigure). The
 // Folding's own triangulations crowd toward the sides, where the puffed sheet is steep, and were made for a sheet
 // that is nearly flat: on the ball their middle triangles were half its radius long, so its outline was a polygon
 // and its light uneven (his note of Fri 11 Dec 2026, 20:35, on 532: "When I spin the sphere, I see the unevenness, so

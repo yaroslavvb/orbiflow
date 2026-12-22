@@ -13,7 +13,8 @@
 // of) are in unfold-starts-slid.test.js, so that they run beside this file; they build only the few surfaces they use.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapUnfold, mapLead, leadLook, leadSecondsOf, LEAD_SECONDS } from '../src/unfold.js';
+import { mapUnfold } from '../src/unfold.js';
+import { mapLead, leadLook, leadSecondsOf, LEAD_SECONDS } from '../src/unfold-first-leg.js';
 import { plateFace } from '../src/unfold-lead-hyp.js';
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { HORN_LEN } from '../src/open-end.js';

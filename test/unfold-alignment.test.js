@@ -2,7 +2,9 @@
 // figure used to fold it. tools/check.mjs measures the actual projected strip in the browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildUnfold, eyeFor, placeOnFigure, UNFOLD_IDS } from '../src/unfold.js';
+import { buildUnfold, UNFOLD_IDS } from '../src/unfold.js';
+import { eyeFor } from '../src/unfold-eye.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';
 import { openUnfoldKey } from '../src/unfold-open.js';

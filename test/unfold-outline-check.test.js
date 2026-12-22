@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkOutlines } from '../src/unfold-outline-check.js';
-import { buildUnfold, mapUnfold, mapTiling, unfoldLines, tilingLines, pageLook, lineScale } from '../src/unfold.js';
+import { buildUnfold, mapUnfold, mapTiling, tilingLines } from '../src/unfold.js';
+import { unfoldLines, pageLook, lineScale } from '../src/unfold-look.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const laptop = pick('laptop')[0].viewport, phone = pick('pixel-10')[0].viewport;

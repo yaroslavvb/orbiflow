@@ -4,20 +4,20 @@
 // self-intersects, mark it with an X." 10:14:59: "when I have unfolding where the surface self-intersects, don't mark
 // it with an X; mark it with a red line so I can see a red line indicating where the self-intersection is happening."
 //
-// The class is every unfolding whose sheet passes through itself. unfold.js already tells those sheets from the rest
-// (sheetIsSolid: they stay a little clear), and the catalogue has five: ×, 2×, 3× (the fold 'projective'), 22×
+// The class is every unfolding whose sheet passes through itself. unfold-look.js already tells those sheets from the
+// rest (sheetIsSolid: they stay a little clear), and the catalogue has five: ×, 2×, 3× (the fold 'projective'), 22×
 // ('crosscap') and ×× ('klein'). The other two surfaces with a cross-cap that unfold, ∗× and ∞×, are drawn as bands,
 // which do not pass through themselves; and no sheet of a two-sided surface does (what self-cross.js reports on those
 // is where a handle is set on the ball and where a seam closes: nothing is looked for there).
 //
 // Where the line comes from differs with how the sheet meets itself:
-//   - a fold that knows its line gives it (scene.axis: the cross-cap's seam, the bottle's curve), and unfold.js draws
-//     it, in this red since this note (unfoldLines, CROSS_LINE);
+//   - a fold that knows its line gives it (scene.axis: the cross-cap's seam, the bottle's curve), and unfold-look.js
+//     draws it, in this red since this note (unfoldLines, CROSS_LINE);
 //   - a fold that does not, the projective plane's, whose sheet passes through itself in the open along a curve that
 //     moves as the rim closes: there the line is found on the sheet as it is drawn, frame by frame (self-cross.js);
 //   - on the page's figure, where the first leg begins, the sheet is pinched along each cross-cap's seam: sheets that
 //     only touch, which nothing finds on the sheet. There the line is the figure's own seam, the one the page draws
-//     as a red capsule (place.pinch: unfold.js, figurePinch). The found line takes it over as the sheet moves, where
+//     as a red capsule (place.pinch: unfold-figure.js, figurePinch). The found line takes it over as the sheet moves, where
 //     one is found; where the fold's own line is still to come, the seam pales as the sheet leaves it.
 //
 // Not here: the Klein bottle's first leg between its two ends. The ball with two cross-caps turns into the bottle
@@ -26,7 +26,7 @@
 // in pieces. That leg has the seams at its start and the bottle's own curve at its end (QUEUE.md, item 32).
 
 import { createSelfCross, warmSelfCross } from './self-cross.js';
-import { sheetIsSolid, PAGE_MIRROR, CROSS_LINE } from './unfold.js';
+import { sheetIsSolid, PAGE_MIRROR, CROSS_LINE } from './unfold-look.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 
 /**

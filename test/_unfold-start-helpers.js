@@ -2,8 +2,10 @@
 // unfold-starts-slid.test.js, unfold-ball.test.js):
 // a surface's unfolding, the page's figure of it and the sheet's place on that figure, as page.js makes them; that
 // figure as the page draws it, in triangles; and how far a set of points is from a set of triangles.
-import { buildUnfold, canUnfold, mapUnfold, placeOnFigure, mapLead, leadLook, leadSecondsOf, FADE_SECONDS, HORN_LOG } from '../src/unfold.js';
-import { neckProfile } from '../src/unfold-lead.js';
+import { buildUnfold, canUnfold, mapUnfold } from '../src/unfold.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead, leadLook, leadSecondsOf, FADE_SECONDS } from '../src/unfold-first-leg.js';
+import { neckProfile, HORN_LOG } from '../src/unfold-lead.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';
 import { openUnfoldKey } from '../src/unfold-open.js';

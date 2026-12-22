@@ -88,7 +88,7 @@ export function mapCopies(T, u) {
     }
     if (code !== 1 && state[k] === code) continue;
     state[k] = code;
-    // (a copy that lies on the globe, or rides over it on its way round a point, is shaded as the globe is: render3d.js, roundNormals)
+    // (a copy that lies on the globe, or rides over it on its way round a point, is shaded as the globe is: render3d-mesh.js, roundNormals)
     if (round) round.of.fill(code === 2 || (code === 1 && kindOf(k) === 'rotation') ? 1 : 0, off[k], off[k + 1]);
     if (code) T.lay(fns[k], (k ? T.low : T.own).X, pos, 3 * off[k]);
     else for (let o = 3 * off[k]; o < 3 * off[k + 1]; o += 3) { pos[o] = seed[0]; pos[o + 1] = seed[1]; pos[o + 2] = seed[2]; }

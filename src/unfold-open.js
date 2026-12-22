@@ -18,7 +18,7 @@
 // and the tile makes its copies as every tile does: a turn or a slide over the paper, a mirror's copy turned over
 // under it. A rosette has as many copies as its group has elements; a frieze has a row of them, as far as OPEN.reach.
 //
-// The coordinates are The Folding's, laid on the figure as unfold.js lays them (x: the picture's right, y: up, z:
+// The coordinates are The Folding's, laid on the figure as unfold-figure-place.js lays them (x: the picture's right, y: up, z:
 // toward the eye), in the figure's own measure, about the middle of its piece. A point (X, Y, Z) of the figure's
 // piece (the world's, less the piece's middle) is (−X, Z, Y) here.
 //
@@ -571,10 +571,10 @@ export function mapUnfoldOpen(scene, t) {
 }
 
 /**
- * Where the sheet lies on the page's figure (unfold.js, placeOnFigure asks): on it, point for point, in its own
+ * Where the sheet lies on the page's figure (unfold-figure.js, placeOnFigure asks): on it, point for point, in its own
  * measure, about the middle of its piece. So nothing has to move in the first leg (a stand-in that stands exactly),
  * but for a kaleidoscope's strip, which the page draws with a swell and the tile lies down from.
- *   pose, feats   the figure in the stage and the surface's features;   H: { home, makeXform, U, V }, unfold.js's own
+ *   pose, feats   the figure in the stage and the surface's features;   H: { home, makeXform, U, V }, unfold-figure-place.js's own
  * null where the figure is not the one the world was made from: the caller then fades to a stand-in.
  */
 function placeOpen(scene, pose, feats, H) {
@@ -716,7 +716,7 @@ export function wordsAtOpen(scene, st) {
   return pairCaption(openPlan(scene.hyp.W), st.tile, OPEN_WORDS);
 }
 
-// ---- the eye over the pattern (unfold.js, eyeOverPattern) -------------------------------------------------------------------
+// ---- the eye over the pattern (unfold-eye.js, eyeOverPattern) -------------------------------------------------------------------
 function eyeWayOpen(scene, place, k, frameIn) {
   const T = tilingOfOpen(scene), buf = new Float32Array(T.copies.length * T.hullAt.length);
   if (scene.t !== 0) mapUnfoldOpen(scene, 0);

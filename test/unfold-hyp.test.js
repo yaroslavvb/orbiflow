@@ -6,11 +6,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, unfoldLines, unfoldPoints, unfoldMarkers, paperOf, pageLook, seenTop, creaseAlpha,
-  tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, stateWithLead, stopOf, wordsAt,
-  placeOnFigure, mapLead, leadLook, leadSecondsOf, leadSecondsFor, skipsLead, frameFor, frameOverPattern, eyeFor, HORN_LOG, HORN_TOP, HORN_BLEND,
-} from '../src/unfold.js';
+import { UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, seenTop, tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, stateWithLead, wordsAt } from '../src/unfold.js';
+import { HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold-lead.js';
+import { stopOf } from '../src/vendor/folding/journey.js';
+import { unfoldLines, unfoldPoints, unfoldMarkers, paperOf, pageLook, creaseAlpha } from '../src/unfold-look.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead, leadLook, leadSecondsOf, leadSecondsFor, skipsLead } from '../src/unfold-first-leg.js';
+import { frameFor, frameOverPattern, eyeFor } from '../src/unfold-eye.js';
 import { hypUnfoldKey, canUnfoldHyp, buildUnfoldHyp, patternDisc, DENSITY, HORN_MOUTH } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import * as R3 from '../src/vendor/zipper/render3d-lines.js';

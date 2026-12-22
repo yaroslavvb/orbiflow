@@ -1,5 +1,5 @@
 // unfold-lead.js — where a point of The Folding's closed surface starts on the page's figure, for the figures that
-// unfold.js does not know itself (it has the ball whose ends are all cone points, and the plates of mirrors). Of the
+// unfold-figure-ways.js does not know itself (it has the ball whose ends are all cone points, and the plates of mirrors). Of the
 // plane: the tube (**), the Möbius band (*x), the ball with a handle (o), the balls with two cone points and a mirror's
 // neck (22*) or cross-cap (22x), and the Klein bottle (xx). Of the sphere: the ball with two spikes (22, 33) and the
 // round plate with a cone point (2*). Of the hyperbolic plane: the ball with necks, bells and crowns; its tubes and
@@ -11,15 +11,15 @@
 // for a second and a half. Here each gets a motion, as the pillows and the plates have: every point of the sheet
 // starts on the page's own figure and travels straight to where The Folding has it.
 //
-// Each plan answers, for unfold.js's placeOnFigure:
+// Each plan answers, for unfold-figure.js's placeOnFigure:
 //   kind    the name of the motion ('tube', 'band', 'handle', 'pouch', 'crosscap', 'bottle', 'necks', 'spindle',
 //           'cone-plate', 'plate')
 //   turn    how The Folding's world is to stand in the picture's plane for this figure (radians), or undefined to
-//           keep the stand-in's; marks, waist: what unfold.js is to find the turn by; least: true where the start stays
+//           keep the stand-in's; marks, waist: what unfold-figure.js is to find the turn by; least: true where the start stays
 //           as it is and the closed sheet turns to where its points have the least way to go, all of them together
 //   match   Map: a class of marked points -> the page's feature it is, where the plan decides it (the pouch)
 //   flat    true where the start asks for a point's place on the flat tile too (the bottle: its sheet passes through itself)
-//   oneSided   true for a figure that the page draws in one colour, having one side: the bottle and the band (unfold.js, mapLead)
+//   oneSided   true for a figure that the page draws in one colour, having one side: the bottle and the band (unfold-first-leg.js, mapLead)
 //   make(sim) -> start(x, y, z, sd, out, fx, fy): for a point of the closed surface (The Folding's coordinates; sd: +1
 //           the leaf toward the eye, -1 the other; fx, fy: its place on the flat tile), where it starts, in the WORLD.
 //           sim is the place (toWorld, sc).
@@ -295,7 +295,7 @@ function handlePlan(scene, pose) {
   };
   return {
     kind: 'handle',
-    /** Where the handle's waist is seen from: the seam round the tube opens there. (unfold.js works the turn out.) */
+    /** Where the handle's waist is seen from: the seam round the tube opens there. (unfold-figure.js works the turn out.) */
     waist: path[path.length >> 1].slice(),
     make(sim) {
       const Cw = sim.toWorld([P.center[0], P.center[1], P.center[2]]), Rr = sim.sc * P.ringRadius;
@@ -685,11 +685,11 @@ function crownWay(a, scene, ball, ends, cell, N) {
  * direction from T's middle, which says where on that rim its ray ends, and its share of the ray is its share of the
  * way from the half's pole to that place. A point of a collar keeps its place along the waist and its share of the
  * collar's width: the page's bell is such a collar's own shape (a surface of revolution of curvature -1), so the
- * bell only shortens. Near a cusp the needle goes by its width, as a pillow's does (unfold.js, placeOnFigure). A
+ * bell only shortens. Near a cusp the needle goes by its width, as a pillow's does (unfold-figure.js, placeOnFigure). A
  * mirror with corners goes along its crown's rim, a corner of it to a point of the cup and one at infinity up an open
  * end, and the sheet near it along the neck and over the gap (crownWay).
  *
- *   frame   { U, V, N }: the picture's plane, unfold.js's own
+ *   frame   { U, V, N }: the picture's plane, unfold-figure-place.js's own
  */
 function necksPlan(scene, pose, feats, frame) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
@@ -907,7 +907,7 @@ export function plateLift(plate) {
  * A cone point in a mirror that has no corner, 2∗ and 3∗. The closed sheet is a sector of half the globe twice over,
  * joined along the two sides that meet at the cone point and open along the mirror, a quarter turn away from it; the
  * page's figure is a round plate with the cone point in its middle. As with one corner on the mirror (4∗2, 3∗3:
- * unfold.js), each leaf starts on half of the plate, the plate closes like a book, and a point keeps its share of the
+ * unfold-figure-ways.js), each leaf starts on half of the plate, the plate closes like a book, and a point keeps its share of the
  * way from the cone point to the mirror. No corner says where the two leaves are to join: they join where the sheet
  * has the least way to go.
  */

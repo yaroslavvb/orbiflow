@@ -6,11 +6,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, unfoldLines, unfoldPoints, unfoldMarkers, paperOf, pageLook,
-  tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, stateWithLead, wordsAt,
-  placeOnFigure, mapLead, leadLook, leadSecondsOf, frameFor, frameOverPattern,
-} from '../src/unfold.js';
+import { UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, stateWithLead, wordsAt } from '../src/unfold.js';
+import { unfoldLines, unfoldPoints, unfoldMarkers, paperOf, pageLook } from '../src/unfold-look.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead, leadLook, leadSecondsOf } from '../src/unfold-first-leg.js';
+import { frameFor, frameOverPattern } from '../src/unfold-eye.js';
 import { hypUnfoldKey, canUnfoldHyp } from '../src/unfold-hyp.js';
 import { SPH, sphUnfoldKey, canUnfoldSph, buildUnfoldSph, sphWorld, sphPlan, sphErrors, rotCircle, rot3, motionOf } from '../src/unfold-sph.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';

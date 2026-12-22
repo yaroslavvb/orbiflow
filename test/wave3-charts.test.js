@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createViewsUI } from '../src/page-views.js';
 import { buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, frameOverPatternHyp } from '../src/unfold-hyp.js';
-import { frameFor } from '../src/unfold.js';
+import { frameFor } from '../src/unfold-eye.js';
 import { isRadialChart, resetRadialParams } from '../src/radial-chart.js';
 import { followShare, exposureGhost, GHOST_COUNT_JND, printEdges } from '../src/ghost-model.js';
 import { decode } from '../src/model.js';

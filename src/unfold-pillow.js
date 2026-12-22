@@ -2,7 +2,8 @@
 // (632, 442, 333, 2222). Wraps the live Pattern tile smoothly around
 // the 3D spiky ball, unfolds via hinge folding, and replicates out to
 // the saved Pattern camera. Pure: no DOM, no WebGL.
-import { buildUnfold, mapUnfold, placeOnFigure } from './unfold.js';
+import { buildUnfold, mapUnfold } from './unfold.js';
+import { placeOnFigure } from './unfold-figure.js';
 import { clamp01 } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { featuresOf, piecesOf } from './model.js';

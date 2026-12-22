@@ -554,7 +554,7 @@ function printOf(W) {
   }
   const side = Math.max(x1 - x0, y1 - y0) * 1.18, box = [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
   // (half the sphere stands as a dome seen from the side, its middle on top and out of sight: its comma lies on its
-  // flank, `commaAt` from the middle toward −y, the side unfold.js turns to the eye)
+  // flank, `commaAt` from the middle toward −y, the side unfold-figure-ways.js turns to the eye)
   const at = W.def.commaAt || 0, room = K.inradius - at;
   let marks = commaIn(SPH.room * room, Math.min(SPH.sigmaMost * room, SPH.headMost), 0.6, 0.75);
   if (at || W.def.cross) {
@@ -640,7 +640,7 @@ export function buildUnfoldSph(key) {
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
     // (the leaf of each piece when the surface is closed, for a first leg that asks: T behind, its flaps toward the eye)
     sides: new Map(pieces.map((pc) => [pc.index, pc.depth % 2 ? 1 : -1])),
-    // (globe: where the tile's sphere is, with its corners in the key's order, for a figure that is that piece of a sphere: unfold.js)
+    // (globe: where the tile's sphere is, with its corners in the key's order, for a figure that is that piece of a sphere: unfold-figure-ways.js)
     hyp: { geo: 's', round: true, globe: { centre: [0, 0, -1], radius: 1, mid: [0, 0, 1], verts: K.verts.filter((v, i) => K.orders[i] >= 2) }, W, flat: null, map: mapUnfoldSph, own: { tilingOf: tilingOfSph, mapTiling: mapTilingSph, tilingLines: tilingLinesSph, wordsAt: wordsAtSph, frameOverPattern: frameOverPatternSph } },
   };
   if (def.cross) { scene.hyp.placeOn = placeProjective; scene.seenTop = 1; }
@@ -791,7 +791,7 @@ export function wordsAtSph(scene, st) {
   return pairCaption(sphPlan(scene.hyp.W), st.tile, n ? acrossWords(n) : SPH_WORDS);
 }
 
-// ---- the eye over the pattern (unfold.js eyeOverPattern, over the globe) -----------------------------------------------
+// ---- the eye over the pattern (unfold-eye.js, eyeOverPattern, over the globe) -----------------------------------------------
 const GLOBE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 function eyeWaySph(scene, place, k, frameIn) {
   const T = tilingOfSph(scene);

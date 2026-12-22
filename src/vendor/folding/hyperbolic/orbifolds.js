@@ -121,7 +121,7 @@ export function defFor({ cones = [], corners = null } = {}) {
   // Three corners have one shape, and it goes round one of two ways: 2, 4, 6 counter-clockwise, or 6, 4, 2, which is
   // its mirror image. The page's figure goes round as the signature is written (figure.js: a ball's ends, a plate's
   // corners), and a sheet that is the figure's mirror image cannot start on it: no motion takes one to the other
-  // (unfold.js, fit2). So 642 and ∗642 began with a fade of two shapes where 246 and ∗246 had a motion: his note of
+  // (unfold-fit.js, fit2). So 642 and ∗642 began with a fade of two shapes where 246 and ∗246 had a motion: his note of
   // Fri 11 Dec 2026, 20:54, on ∗642 unfolding, "The transition is clunky. I need smooth transitions for all
   // examples". round3: the three orders the way round the signature goes, from the least: in ascending order where
   // that is its way (and then the cell is as it always was), else the other two changed about.

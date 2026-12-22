@@ -218,7 +218,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
     // (a point at infinity: the tile's point that stands for it, in the paper; its order is Infinity)
     return { q: c.p, cell: piece, h: c.ideal ? 0 : fold.heightOf(c.p, piece), order: c.order, onMirror: c.kind === 'corner', label: c.label, cls, p: [0, 0, 0], ideal: !!c.ideal };
   });
-  // The cusps of a pillow, for its first leg (unfold.js, placeOnFigure): each as the closed pillow has it, which lies
+  // The cusps of a pillow, for its first leg (unfold-figure.js, placeOnFigure): each as the closed pillow has it, which lies
   // on the root's cell. xi: the rim's point; n1, n2: the two sides of the needle (their normals, into the cell);
   // mouth: the needle's width (the sum of the two forms) where it counts as begun, HORN_MOUTH of its width at the
   // cell's middle; across: the direction of the paper from the first side to the second there.

@@ -14,7 +14,7 @@ import { regularCorners } from '../src/vendor/zipper/zipper/parts.js';
 import { slots } from '../src/vendor/zipper/zipper/view.js';
 import { THEME } from '../src/vendor/zipper/theme.js';
 import { flag, flagDefs } from '../src/flags.js';
-import { PAGE_MIRROR, CROSS_LINE } from '../src/unfold.js';
+import { PAGE_MIRROR, CROSS_LINE } from '../src/unfold-look.js';
 
 const SURFACES = ['x', 'xx', 'xxx', '2x', '3x', '22x', '222x', 'ox', '*x', 'o', '*632', '3*3', '2222', '2223', 'o33', 'oo', '333*', 'o*', '**', '235', '*235', '24i'];
 const patchFor = (sig) => { const r = parseSignature(sig); return r && r.orders ? patchOf(featuresOf(makeModel(r))) : null; };

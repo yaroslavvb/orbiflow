@@ -9,11 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  canUnfold, buildUnfold, mapUnfold, unfoldLines, unfoldPoints, paperOf, pageLook,
-  tilingOf, mapTiling, tilingLines, layoutOf, stateWithLead, wordsAt,
-  placeOnFigure, mapLead, leadLook, leadSecondsOf, frameFor, frameOverPattern,
-} from '../src/unfold.js';
+import { canUnfold, buildUnfold, mapUnfold, tilingOf, mapTiling, tilingLines, layoutOf, stateWithLead, wordsAt } from '../src/unfold.js';
+import { unfoldLines, unfoldPoints, paperOf, pageLook } from '../src/unfold-look.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead, leadLook, leadSecondsOf } from '../src/unfold-first-leg.js';
+import { frameFor, frameOverPattern } from '../src/unfold-eye.js';
 import { canUnfoldHyp, hypUnfoldKey } from '../src/unfold-hyp.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';
 import { OPEN, ROSETTE_MOST, openUnfoldKey, canUnfoldOpen, buildUnfoldOpen, openWorld, openPlan, openErrors } from '../src/unfold-open.js';

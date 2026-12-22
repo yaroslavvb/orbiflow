@@ -22,7 +22,7 @@ const RIM_NEAR = 1 - 1e-9;
 /** A point is on T's rim from this share of its ray on: the sheet's points are single precision numbers. */
 export const ON_RIM = 1 - 2e-5;
 
-/** The picture's plane { U, V, N } through c (unfold.js, whose own it is): where the world's point X is in it, [u, v]; and the point that is h over (u, v), into `out`. */
+/** The picture's plane { U, V, N } through c (unfold-figure-place.js, whose own it is): where the world's point X is in it, [u, v]; and the point that is h over (u, v), into `out`. */
 export const inPlane = (X, c, { U, V }) => [(X[0] - c[0]) * U[0] + (X[1] - c[1]) * U[1] + (X[2] - c[2]) * U[2], (X[0] - c[0]) * V[0] + (X[1] - c[1]) * V[1] + (X[2] - c[2]) * V[2]];
 export const overPlane = (c, { U, V, N }, u, v, h, out) => { for (let i = 0; i < 3; i++) out[i] = c[i] + u * U[i] + v * V[i] + h * N[i]; return out; };
 
@@ -134,7 +134,7 @@ export function turnOnto(corners, marks) {
  * turn (the page's Twist turns an end that far): past this it goes round the axle instead. A tube's end, which is as wide
  * as the figure, goes round from half of it on. A plan's start says so by its `round`:
  * { axles: [{ o, d }]: a point of each axle and its direction, at: { i, by }: the axle that the point last asked for is
- * turned round, and how far }. unfold.js, mapLead, takes the turn back as the leg goes on.
+ * turned round, and how far }. unfold-first-leg.js, mapLead, takes the turn back as the leg goes on.
  */
 export const TURN_MOST = 0.6 * Math.PI;
 /** Turn the point that stands at P[k], P[k + 1], P[k + 2] by the angle a round the axle { o, d }. */

@@ -3,8 +3,12 @@
 // the page's own figure, point for point, and travels to The Folding's surface. src/unfold-lead.js makes the plans.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildUnfold, mapUnfold, mapTiling, paperOf, placeOnFigure, mapLead, leadLook, leadSecondsOf, rimAlong, LEAD_SECONDS, HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold.js';
-import { neckProfile, ballReach, leadPlan, MOBIUS_TILT, MOBIUS_FLARE } from '../src/unfold-lead.js';
+import { buildUnfold, mapUnfold, mapTiling } from '../src/unfold.js';
+import { paperOf } from '../src/unfold-look.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead, leadLook, leadSecondsOf, LEAD_SECONDS } from '../src/unfold-first-leg.js';
+import { rimAlong } from '../src/unfold-fit.js';
+import { neckProfile, ballReach, leadPlan, MOBIUS_TILT, MOBIUS_FLARE, HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold-lead.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { rangeEuclid, setLengthEuclid } from '../src/euclidean.js';

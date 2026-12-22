@@ -3,7 +3,7 @@
 import { createRenderer } from './vendor/zipper/render3d.js';
 import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
 import { smearOf } from './vendor/zipper/render3d-shutter.js';
-import { journeyLayout, journeyStops } from './vendor/folding/journey.js';
+import { journeyLayout, journeyStops, stopOf, nextTarget, segmentSeconds, AT_STOP } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { requestBeat, requestFrame, cancelFrame } from './ahead.js';
@@ -11,10 +11,11 @@ import { pictureDue } from './loop.js';
 import { createHelp, fade, placeGuestMarks } from './guesthelp.js';
 import { defineFlag, flag } from './flags.js';
 import { pageShutter } from './api.js';
-import {
-  buildUnfold, mapUnfold, mapLead, unfoldLines, unfoldPoints, paperOf, pageLook, mapTiling, tilingLines, layoutOf, stateWithLead,
-  placeOnFigure, sheetIsSolid, crossShown, leadLook, leadSecondsFor, frameFor, frameOverPattern, eyeFor, wordsAt, lineScale, stopOf, nextTarget, segmentSeconds, AT_STOP,
-} from './unfold.js';
+import { buildUnfold, mapUnfold, mapTiling, tilingLines, layoutOf, stateWithLead, wordsAt } from './unfold.js';
+import { mapLead, leadLook, leadSecondsFor } from './unfold-first-leg.js';
+import { unfoldLines, unfoldPoints, paperOf, pageLook, sheetIsSolid, crossShown, lineScale } from './unfold-look.js';
+import { placeOnFigure } from './unfold-figure.js';
+import { frameFor, frameOverPattern, eyeFor } from './unfold-eye.js';
 import { crossLines } from './unfold-cross.js';
 import { openCanvasBounds } from './open-space.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
@@ -115,7 +116,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   let frameT = 0, inFrame = false, wasPlaying = false, points = [], padFull = 0, feats = [], closing = false, endFade = null;
   const markEls = [];
   let marksSmeared = 0;                    // how many marks the latest frame drew as a smear (for the checks)
-  let crossNow = null;                     // the red line the latest frame drew where the sheet passes through itself (unfold.js, crossShown; for the checks)
+  let crossNow = null;                     // the red line the latest frame drew where the sheet passes through itself (unfold-look.js, crossShown; for the checks)
   // The hand on the Surface under this view (every pointer is the Surface's own): while one is down, or a wheel has
   // just turned there, the camera's steps are a motion, which the renderer exposes; a step this view knows to be a
   // jump (its own key for the first view) is drawn sharp. What nobody's hand moves is left to the renderer's own
@@ -284,7 +285,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       points = unfoldPoints(scene);
       if (place) {
         // (the room round the picture comes in with the first leg: on the page's figure the frame is the page's own;
-        // over the pattern the eye backs away along one line: unfold.js, "the eye over the pattern")
+        // over the pattern the eye backs away along one line: unfold-eye.js, "the eye over the pattern")
         shownFrame = pattern ? frameOverPattern(scene, place, roomWanted(), state.tile) : frameFor(place, pos, n, 1 + (roomWanted() - 1) * smooth(state.w));
         if (host.frame) host.frame(shownFrame, ll.page > 0);
       } else if (own) { shownFrame = null; R.setFrame(own, false); }

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  buildUnfold, mapUnfold, mapTiling, tilingLines, wordsAt, frameOverPattern,
-  placeOnFigure, mapLead,
-} from '../src/unfold.js';
+import { buildUnfold, mapUnfold, mapTiling, tilingLines, wordsAt } from '../src/unfold.js';
+import { frameOverPattern } from '../src/unfold-eye.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { mapLead } from '../src/unfold-first-leg.js';
 import {
   crosscapHypParts, crosscapHypUnfoldKey, canUnfoldCrosscapHyp,
   buildUnfoldCrosscapHyp, mapUnfoldCrosscapHyp,

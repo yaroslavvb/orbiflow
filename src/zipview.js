@@ -26,7 +26,7 @@ import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
 import { crossFilm, isCrossDisc } from './zip-unfold.js';
 import { addSpike, coneRing, coneDir, spikeDims, dirBetween, roomFor, MARK_BEYOND } from './zipspike.js';
-import { crossShown } from './unfold.js';
+import { crossShown } from './unfold-look.js';
 
 // One press of the key plays every step that is left, one after another, with a moment's rest after each; a press on
 // the way stops it where it is, and the next press goes on from there. His note of Mon 14 Dec 2026, 15:12, on the two

@@ -2,13 +2,16 @@
 // and the tile makes the pattern. src/unfold.js is what stands between The Folding's modules and the renderer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, unfoldLines, unfoldMarkers, paperOf, tilingOf, mapTiling,
-  tilingLines, tilingMarkers, layoutOf, wordsAt, lineScale, tagOf, labelFade, stateOf, journeyOf, DAY_LOOK,
-  pageLook, PAGE_MIRROR, PAGE_SEAMS, PRINT_TONE, seenTop, unfoldPoints, placeOnFigure, rimAlong, mapLead, leadLook, leadSecondsOf,
-  LEAD_SECONDS, FADE_SECONDS, STAND_IN, stateWithLead, frameFor, frameOverPattern, eyeOverPattern, EYE_PACE, eyeFor,
-  fit2, qmul, quatOfFrame,
-} from '../src/unfold.js';
+import { UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, wordsAt, seenTop, stateWithLead } from '../src/unfold.js';
+import { qmul } from '../src/turn.js';
+import { EYE_PACE } from '../src/unfold-eye-way.js';
+import { stateOf, journeyOf } from '../src/vendor/folding/journey.js';
+import { unfoldLines, unfoldMarkers, paperOf, lineScale, tagOf, labelFade, DAY_LOOK, pageLook, PAGE_MIRROR, PAGE_SEAMS, PRINT_TONE, unfoldPoints } from '../src/unfold-look.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
+import { rimAlong, fit2, quatOfFrame } from '../src/unfold-fit.js';
+import { mapLead, leadLook, leadSecondsOf, LEAD_SECONDS, FADE_SECONDS } from '../src/unfold-first-leg.js';
+import { STAND_IN } from '../src/unfold-figure-place.js';
+import { frameFor, frameOverPattern, eyeOverPattern, eyeFor } from '../src/unfold-eye.js';
 import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';

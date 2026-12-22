@@ -7,7 +7,7 @@
 // own list, in one cut and in as many as it takes, twisted, and joined again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placeOnFigure } from '../src/unfold.js';
+import { placeOnFigure } from '../src/unfold-figure.js';
 import { gatherOf } from '../src/unfold-gather.js';
 import { build, retarget } from '../src/figure-layout.js';
 import { keyOf } from '../src/figure-sizes.js';

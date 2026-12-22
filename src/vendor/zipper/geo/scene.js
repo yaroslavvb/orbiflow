@@ -37,7 +37,7 @@ export class Scene {
   addMarkers(fn) { this.markerFns.push(fn); }
   addConeMarks(fn) { this.coneFns.push(fn); }
   weld(indices) { for (const i of indices) this.weldRings.push(i); }
-  /** The vertices from .. to - 1 stay on the ball about c whatever moves: they are shaded as the ball is (render3d.js, roundNormals). */
+  /** The vertices from .. to - 1 stay on the ball about c whatever moves: they are shaded as the ball is (render3d-mesh.js, roundNormals). */
   onBall(from, to, c) { this.balls.push({ from, to, c }); }
 
   finish() {
