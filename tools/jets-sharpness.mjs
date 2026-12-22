@@ -20,7 +20,8 @@ import {computeViewportPptGrid, cubeStepCss} from '../src/fluid-quality.js';
 import {pick} from './lib/devices.mjs';
 import {precoded, ascii} from './jets-list.mjs';
 import {apply3, transpose3} from '../src/gl-math.js';
-import {createFunnelAim} from '../src/page-views.js';
+import {createFunnelAim} from '../src/funnel-aim.js';
+import {createPageState} from '../src/page-state.js';
 import {catalogAxis} from '../src/uhp-axis.js';
 
 const exampleHash = 'k=*22i&chart=ring&print=jets&tc=p3.021.102.012_t2.0.0.1&v=0.2508167_0_0&z=1.037';
@@ -139,7 +140,7 @@ export function survey(device = 'laptop', signatures = precoded()) {
     gpuClass: isPhone ? 'mobile_mid' : screen.touch ? 'tablet_high' : 'desktop_high'};
   const maxArea = fluidPlan.maxRenderArea(viewport, {tier: 0});
   viewport.renderDpr = Math.min(2, screen.dpr, Math.sqrt(maxArea / (W * H)));
-  const rows = [], skipped = [], aim = createFunnelAim({}), saved = tcGet();
+  const rows = [], skipped = [], aim = createFunnelAim({ page: createPageState() }), saved = tcGet();
   tcClear();
   try {
     for (const sig of signatures) {
