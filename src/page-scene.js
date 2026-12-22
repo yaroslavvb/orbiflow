@@ -47,7 +47,7 @@ export function createSceneHelper(deps) {
     ensureCommas, layCorners, setSceneState,
   } = deps;
   const { sceneRadius, walkOf } = createPageSceneReach(deps);
-  const weaving = createPageWeave(deps, { sceneRadius });
+  const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
 
   /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
   function chainOf(opts = {}) {
@@ -123,7 +123,10 @@ export function createSceneHelper(deps) {
     return page.pane.sc;
   }
   /** Which weave the surface takes: the Kagome where its bands cross, else the plain one. */
-  const wovenKind = () => (weaving.evalKagomeStatus(true).ok ? 'kagome' : 'weave');
+  const wovenKind = () => (evalKagomeStatus(true).ok ? 'kagome' : 'weave');
 
-  return { ...weaving, chainOf, sceneRadius, buildSceneForCurrent, ensureScene, wovenKind };
+  return {
+    wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf,
+    chainOf, sceneRadius, buildSceneForCurrent, ensureScene, wovenKind,
+  };
 }
