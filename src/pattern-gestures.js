@@ -10,10 +10,6 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 
-/**
- * Wire pointer, wheel, inertia, two-finger pinch/rotate, and Safari gesture listeners onto `canvas` and `D`.
- * Preserves `createDisc(...)`'s external API verbatim.
- */
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
 /** Shift-drag rotation: magnetic snap radius (radians), minimum pointer distance from centre (px), and canonical symmetry angles (radians). */
@@ -52,6 +48,74 @@ const twinStill = (first, end, da, s) => {
   if (!(det > 1e-9)) return null;
   const bx = end.x - (co * first.x - si * first.y), by = end.y - (si * first.x + co * first.y);
   return [((1 - co) * bx - si * by) / det, (si * bx + (1 - co) * by) / det];
+};
+
+/** The fastest a slide runs on, px/ms. */
+const RUN_MAX = 12;
+/**
+ * What two fingers that let go leave behind, from their trail `tr`: a slide { vx, vy }, a turn or a zoom about a place of
+ * the canvas; null where there was too little of it. join has a turn and a zoom go about one place, where there is one.
+ */
+const createTwinRelease = (D, { getRect, getCx, getCy }) => {
+  /** How far the canvas goes on from (x, y): to its furthest corner. */
+  const reachFrom = (x, y) => { const rc = getRect(), W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy(); return Math.max(Math.hypot(x, y), Math.hypot(W - x, y), Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
+  const onCanvas = (rc, x, y) => {
+    const W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy();
+    return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= W && (D.lockY || (y >= 0 && y <= H));
+  };
+  const far = (end, rc, fx, fy) => {
+    const ux = (end.d / 2) * Math.cos(end.a), uy = (end.d / 2) * Math.sin(end.a);
+    const mx = end.x - rc.left - fx, my = D.lockY ? 0 : end.y - rc.top - fy;
+    return Math.max(Math.hypot(mx + ux, my + uy), Math.hypot(mx - ux, my - uy));
+  };
+  /** (x, y), where the picture stood still under the fingers, if it is a place of the picture on the canvas; else the middle between them at the end, if that is. */
+  const centre = (rc, x, y, end) => {
+    if (onCanvas(rc, x, y) && D.toPoint(x, y)) return [x, y];
+    const ex = end.x - rc.left, ey = D.lockY ? getCy() : end.y - rc.top;
+    return D.toPoint(ex, ey) ? [ex, ey] : null;
+  };
+  const slide = (tr) => {
+    const w = twinWindow(tr, { now: performance.now(), lockY: D.lockY });
+    if (!w || w.slid <= TWIN_SLIDES * Math.max(w.parted, w.arc)) return null;
+    let vx = w.sx / w.dt, vy = w.sy / w.dt;
+    const sp = Math.hypot(vx, vy);
+    if (sp < RUN_MIN) return null;
+    if (sp > RUN_MAX) { vx *= RUN_MAX / sp; vy *= RUN_MAX / sp; }
+    return { vx, vy };
+  };
+  const spin = (tr) => {
+    if (D.lockY) return null;
+    const wv = twinRound(tr, { now: performance.now() });
+    if (!wv || !(wv.arc >= TWIN_MIX * wv.parted)) return null;
+    const w = wv.da / wv.dt;
+    const k = 1 / (2 * Math.tan(wv.da / 2)), rc = getRect();
+    const at = centre(rc, (wv.first.x + wv.end.x) / 2 - wv.sy * k - rc.left, (wv.first.y + wv.end.y) / 2 + wv.sx * k - rc.top, wv.end);
+    if (!at) return null;
+    const [cx, cy] = at, r = far(wv.end, rc, cx, cy);
+    if (Math.abs(w) * r < RUN_MIN) return null;
+    return { w: atMost(w, TURN_RUN_MAX), cx, cy, r, reach: reachFrom(cx, cy), first: wv.first, end: wv.end, da: wv.da };
+  };
+  const zoom = (tr) => {
+    const wv = twinRound(tr, { now: performance.now(), lockY: D.lockY });
+    if (!wv || !(wv.parted >= TWIN_MIX * wv.arc)) return null;
+    const s = wv.end.d / wv.first.d;
+    const z = Math.log(s) / wv.dt;
+    if (!Number.isFinite(z) || !z) return null;
+    const rc = getRect(), still = twinStill(wv.first, wv.end, 0, s);
+    const at = centre(rc, (still ? still[0] : wv.end.x) - rc.left, D.lockY ? getCy() : (still ? still[1] : wv.end.y) - rc.top, wv.end);
+    if (!at) return null;
+    const [zx, zy] = at, zr = far(wv.end, rc, zx, zy);
+    if (Math.abs(z) * zr < RUN_MIN) return null;
+    return { z: atMost(z, ZOOM_RUN_MAX), zx, zy, zr, zreach: reachFrom(zx, zy), s };
+  };
+  const join = (spin, zoom) => {
+    const c = twinStill(spin.first, spin.end, spin.da, zoom.s), rc = getRect();
+    if (!c) return;
+    const x = c[0] - rc.left, y = c[1] - rc.top;
+    if (!onCanvas(rc, x, y) || !D.toPoint(x, y)) return;
+    spin.cx = zoom.zx = x; spin.cy = zoom.zy = y; spin.reach = zoom.zreach = reachFrom(x, y);
+  };
+  return { slide, spin, zoom, join, reachFrom };
 };
 
 // Straight-swipe detector (`way`): straight trackpad swipes re-anchor bearings (`anew`) to eliminate
@@ -217,6 +281,10 @@ const createBurstBuffer = (minStallMs) => {
   return { push, take, drainAll, active, reset, hardReset };
 };
 
+/**
+ * Wire pointer, wheel, inertia, two-finger pinch/rotate, and Safari gesture listeners onto `canvas` and `D`.
+ * Preserves `createDisc(...)`'s external API verbatim.
+ */
 export function attachPatternGestures(
   canvas,
   D,
@@ -240,12 +308,12 @@ export function attachPatternGestures(
   // ---- taps, drags, inertia & two-finger touch
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
-  const RUN_MAX = 12;
   const {
     onBand, onRing, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
+  const letGo = createTwinRelease(D, { getRect, getCx, getCy }), { reachFrom } = letGo;
   if (D.lockY === undefined) D.lockY = false;
   const calm = calmMotion();
   const pts = new Map();
@@ -295,57 +363,6 @@ export function attachPatternGestures(
     const a = pts.get(twin.ids[0]), b = pts.get(twin.ids[1]);
     if (!a || !b) return;
     twin.tracker.mark(a.x, a.y, b.x, b.y, performance.now(), id);
-  };
-  const twinFar = (end, rc, fx, fy, lockY = false) => {
-    const ux = (end.d / 2) * Math.cos(end.a), uy = (end.d / 2) * Math.sin(end.a);
-    const mx = end.x - rc.left - fx, my = lockY ? 0 : end.y - rc.top - fy;
-    return Math.max(Math.hypot(mx + ux, my + uy), Math.hypot(mx - ux, my - uy));
-  };
-  const twinSpeed = (tr) => {
-    const w = twinWindow(tr, { now: performance.now(), lockY: D.lockY });
-    if (!w || w.slid <= TWIN_SLIDES * Math.max(w.parted, w.arc)) return null;
-    let vx = w.sx / w.dt, vy = w.sy / w.dt;
-    const sp = Math.hypot(vx, vy);
-    if (sp < RUN_MIN) return null;
-    if (sp > RUN_MAX) { vx *= RUN_MAX / sp; vy *= RUN_MAX / sp; }
-    return { vx, vy };
-  };
-  const reachFrom = (x, y) => { const rc = getRect(), W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy(); return Math.max(Math.hypot(x, y), Math.hypot(W - x, y), Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
-  const onCanvas = (rc, x, y, lockY = false) => {
-    const W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy();
-    return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= W && (lockY || (y >= 0 && y <= H));
-  };
-  const twinSpin = (tr) => {
-    if (D.lockY) return null;
-    const wv = twinRound(tr, { now: performance.now() });
-    if (!wv || !(wv.arc >= TWIN_MIX * wv.parted)) return null;
-    const w = wv.da / wv.dt;
-    const k = 1 / (2 * Math.tan(wv.da / 2)), rc = getRect();
-    let cx = (wv.first.x + wv.end.x) / 2 - wv.sy * k - rc.left, cy = (wv.first.y + wv.end.y) / 2 + wv.sx * k - rc.top;
-    if (!onCanvas(rc, cx, cy) || !D.toPoint(cx, cy)) { cx = wv.end.x - rc.left; cy = wv.end.y - rc.top; if (!D.toPoint(cx, cy)) return null; }
-    const far = twinFar(wv.end, rc, cx, cy, false);
-    if (Math.abs(w) * far < RUN_MIN) return null;
-    return { w: atMost(w, TURN_RUN_MAX), cx, cy, r: far, reach: reachFrom(cx, cy), first: wv.first, end: wv.end, da: wv.da };
-  };
-  const twinJoin = (spin, zoom) => {
-    const c = twinStill(spin.first, spin.end, spin.da, zoom.s), rc = getRect();
-    if (!c) return;
-    const x = c[0] - rc.left, y = c[1] - rc.top;
-    if (!onCanvas(rc, x, y) || !D.toPoint(x, y)) return;
-    spin.cx = zoom.zx = x; spin.cy = zoom.zy = y; spin.reach = zoom.zreach = reachFrom(x, y);
-  };
-  const twinZoom = (tr) => {
-    const wv = twinRound(tr, { now: performance.now(), lockY: D.lockY });
-    if (!wv || !(wv.parted >= TWIN_MIX * wv.arc)) return null;
-    const s = wv.end.d / wv.first.d;
-    const z = Math.log(s) / wv.dt;
-    if (!Number.isFinite(z) || !z) return null;
-    const rc = getRect(), still = twinStill(wv.first, wv.end, 0, s);
-    let zx = (still ? still[0] : wv.end.x) - rc.left, zy = D.lockY ? getCy() : (still ? still[1] : wv.end.y) - rc.top;
-    if (!onCanvas(rc, zx, zy, D.lockY) || !D.toPoint(zx, zy)) { zx = wv.end.x - rc.left; zy = D.lockY ? getCy() : wv.end.y - rc.top; if (!D.toPoint(zx, zy)) return null; }
-    const far = twinFar(wv.end, rc, zx, zy, D.lockY);
-    if (Math.abs(z) * far < RUN_MIN) return null;
-    return { z: atMost(z, ZOOM_RUN_MAX), zx, zy, zr: far, zreach: reachFrom(zx, zy), s };
   };
   const HOLD_MS = 80;
   let heldAt = -1e9;
@@ -715,9 +732,9 @@ export function attachPatternGestures(
     if (ofPair) {
       const lifts = lifted && D.kind !== 'B', runs = lifts && !calm;
       twin.tracker.finish();
-      const spin = runs ? twinSpin(twin.trail) : null, zoom = runs ? twinZoom(twin.trail) : null;
-      if (spin && zoom) twinJoin(spin, zoom);
-      twinGo = { at: performance.now(), go: runs ? twinSpeed(twin.trail) : null, spin, zoom };
+      const spin = runs ? letGo.spin(twin.trail) : null, zoom = runs ? letGo.zoom(twin.trail) : null;
+      if (spin && zoom) letGo.join(spin, zoom);
+      twinGo = { at: performance.now(), go: runs ? letGo.slide(twin.trail) : null, spin, zoom };
       twin = null; wayEnds(); resetTwinCadence();
       if (pts.size === 0 && !lifts) onPanEnd();
       if (pairHand) handWas = pairHand;
