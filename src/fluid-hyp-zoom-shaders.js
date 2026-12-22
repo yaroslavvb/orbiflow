@@ -1,0 +1,576 @@
+// fluid-hyp-zoom-shaders.js — The shaders of the hyperbolic zoom window (fluid-hyp-zoom-gl.js): its chart, a square of Poincaré's
+// disc or of the half-plane; the walls, read from a texture, over which a place comes home to the piece; and with these the
+// pass that fills the window anew, the passes of its step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles,
+// and the picture of a film run backwards.
+
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
+import { QUAD_VS } from './gl-utils.js';
+import { GLSL_HDR, clampVelGLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
+import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
+import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
+import {
+  ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock,
+} from './fluid-zoom-shaders.js';
+
+const HYP_COMMON_GLSL = `
+float clampDiscZ(inout vec2 z) {
+  float r2 = dot(z, z);
+  if (r2 >= 0.996) { z *= inversesqrt(r2) * sqrt(0.996); r2 = dot(z, z); }
+  return r2;
+}
+vec3 fromDisc(vec2 z) {
+  float k = 1.0 / max(1e-5, 1.0 - clampDiscZ(z));
+  return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + dot(z, z)) * k);
+}
+vec2 toDisc(vec3 p) {
+  float k = 1.0 / max(1.0, 1.0 + p.z);
+  return p.xy * k;
+}
+vec3 fromUhp(vec2 u) {
+  float v = max(1e-4, u.y);
+  float iv = 1.0 / v;
+  float u2v2 = u.x * u.x + v * v;
+  return vec3(u.x * iv, 0.5 * (u2v2 - 1.0) * iv, 0.5 * (u2v2 + 1.0) * iv);
+}
+vec2 toUhp(vec3 p) {
+  float den = p.y > 0.0 ? (1.0 + p.x * p.x) / max(1e-6, p.z + p.y) : max(1e-6, p.z - p.y);
+  den = max(1e-6, den);
+  return vec2(p.x / den, 1.0 / den);
+}
+vec3 e1Vec(vec2 z) {
+  float s = 1.0 / max(1e-5, 1.0 - clampDiscZ(z));
+  return vec3(s * (1.0 + z.x * z.x - z.y * z.y), s * (2.0 * z.x * z.y), s * (2.0 * z.x));
+}
+vec3 e2Vec(vec2 z) {
+  float s = 1.0 / max(1e-5, 1.0 - clampDiscZ(z));
+  return vec3(s * (2.0 * z.x * z.y), s * (1.0 - z.x * z.x + z.y * z.y), s * (2.0 * z.y));
+}
+vec3 e1Uhp(vec2 u) { return vec3(1.0, u.x, u.x); }
+vec3 e2Uhp(vec2 u) {
+  float v = max(1e-4, u.y);
+  float d = u.x * u.x;
+  float v2 = v * v;
+  return vec3(-u.x / v, 0.5 * (v2 - d + 1.0) / v, 0.5 * (v2 - d - 1.0) / v);
+}
+float mdot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
+vec2 uvToZ(vec2 uv, float halfR) { return (uv * 2.0 - 1.0) * halfR; }
+vec2 uvToWin(vec2 uv, vec2 winCenter, vec2 winHalf) { return winCenter + (uv * 2.0 - 1.0) * winHalf; }
+vec3 fromWin(vec2 w, int mode) { return mode != 0 ? fromUhp(w) : fromDisc(w); }
+vec2 toWin(vec3 p, int mode) { return mode != 0 ? toUhp(p) : toDisc(p); }
+float lamHZ(vec2 z) { return 2.0 / max(0.08, 1.0 - dot(z, z)); }
+float lamHUhp(vec2 u) { return 1.0 / max(0.04, u.y); }
+float lamWin(vec2 w, int mode) { return mode != 0 ? lamHUhp(w) : lamHZ(w); }
+float lamHUv(vec2 uv, int mode, vec2 winCenter, vec2 winHalf) { return lamWin(uvToWin(uv, winCenter, winHalf), mode); }
+vec2 zToDomUv(vec2 z, vec2 domCenter, vec2 domHalf) {
+  return clamp((z - domCenter) / max(vec2(1e-5), 2.0 * domHalf) + 0.5, 0.001, 0.999);
+}
+vec2 pullBackVelWin(mat3 M, float detM, int srcMode, vec2 srcW, int dstMode, vec2 dstW, vec2 vDst) {
+  vec3 srcE1 = srcMode != 0 ? e1Uhp(srcW) : e1Vec(srcW);
+  vec3 dstE1 = dstMode != 0 ? e1Uhp(dstW) : e1Vec(dstW);
+  vec3 dstE2 = dstMode != 0 ? e2Uhp(dstW) : e2Vec(dstW);
+  vec3 w1 = M * srcE1;
+  float c0 = mdot(w1, dstE1);
+  float s0 = mdot(w1, dstE2);
+  float cl = length(vec2(c0, s0));
+  vec2 cs = cl > 1e-6 ? vec2(c0, s0) / cl : vec2(1.0, 0.0);
+  return vec2(cs.x * vDst.x + cs.y * vDst.y, detM * (-cs.y * vDst.x + cs.x * vDst.y));
+}
+vec2 pullBackVel(mat3 M, float detM, vec2 zSrc, vec2 zDst, vec2 vDst) {
+  return pullBackVelWin(M, detM, 0, zSrc, 0, zDst, vDst);
+}
+`;
+
+const SAMPLE_CRISP_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrisp2', resType: 'vec2' });
+
+const WALL_FOLD_GLSL = `
+void foldHypDomain(
+  vec3 pDom,
+  sampler2D wallTex,
+  int wallCount,
+  int maxFoldSteps,
+  float inradiusCosh,
+  bool needMat,
+  bool needWallDist,
+  out vec3 qOut,
+  out mat3 mFoldOut,
+  out float detFoldOut,
+  out float minWallDist
+) {
+  vec3 q = pDom;
+  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+  mat3 Mfold = mat3(1.0);
+  float detSign = 1.0;
+  for (int step = 0; step < 48; step++) {
+    if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
+    float bestZn = q.z * (1.0 - 1e-5);
+    int best = -1;
+    float bestFlip = 1.0;
+    for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+      if (i >= wallCount) break;
+      vec4 w4 = texelFetch(wallTex, ivec2(i, 0), 0);
+      float zn = q.z * w4.z - q.x * w4.x - q.y * w4.y;
+      if (zn < bestZn) {
+        bestZn = zn;
+        best = i;
+        bestFlip = w4.w;
+      }
+    }
+    if (best < 0) break;
+    vec4 c0 = texelFetch(wallTex, ivec2(best, 1), 0);
+    vec4 c1 = texelFetch(wallTex, ivec2(best, 2), 0);
+    vec4 c2 = texelFetch(wallTex, ivec2(best, 3), 0);
+    if (!needMat) {
+      vec2 qxy = c0.xy * q.x + c1.xy * q.y + c2.xy * q.z;
+      q = vec3(qxy, sqrt(1.0 + dot(qxy, qxy)));
+    } else {
+      mat3 Ginv = mat3(c0.xyz, c1.xyz, c2.xyz);
+      q = Ginv * q;
+      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+      Mfold = Ginv * Mfold;
+    }
+    detSign *= bestFlip;
+  }
+  float minD = 1e6;
+  if (needWallDist && wallCount > 0) {
+    for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+      if (i >= wallCount) break;
+      vec3 w = texelFetch(wallTex, ivec2(i, 0), 0).xyz;
+      float zn = q.z * w.z - q.x * w.x - q.y * w.y;
+      float normLen = sqrt(2.0 * max(1e-6, w.z - 1.0));
+      float d = max(0.0, zn - q.z) / normLen;
+      if (d < minD) minD = d;
+    }
+  }
+  qOut = q;
+  mFoldOut = Mfold;
+  detFoldOut = detSign;
+  minWallDist = minD;
+}
+`;
+
+const HYP_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
+float hSymPsiW(
+  vec2 w, int mode, float freq, float t, float seamWidth,
+  mat3 Mnow, float MnowDet,
+  sampler2D wallTex, int wallCount, int maxFoldSteps, float inradiusCosh
+) {
+  vec3 pDom = Mnow * fromWin(w, mode);
+  vec3 q;
+  mat3 dummyM;
+  float detFold;
+  float minD;
+  foldHypDomain(pDom, wallTex, wallCount, maxFoldSteps, inradiusCosh, false, true, q, dummyM, detFold, minD);
+  float seamFade = wallCount > 0 ? smoothstep(0.0, max(1e-4, seamWidth), minD) : 1.0;
+  return detFold * MnowDet * seamFade * zStreamRaw(toDisc(q) * freq, t);
+}
+vec2 hSymCurlNoiseW(
+  vec2 w, int mode, float freq, float t, float epsZ, float seamWidth,
+  mat3 Mnow, float MnowDet,
+  sampler2D wallTex, int wallCount, int maxFoldSteps, float inradiusCosh
+) {
+  float lam = lamWin(w, mode);
+${buildZoomCurlDiffGLSL('hSymPsiW', 'w', 'epsZ', ', mode, freq, t, seamWidth, Mnow, MnowDet, wallTex, wallCount, maxFoldSteps, inradiusCosh', ' * lam')}
+}
+vec2 hSymCurlFastW(
+  vec2 w, int mode, mat3 Mtot, float detTot, float minD,
+  float freq, float t, float epsZ, float seamWidth, int wallCount
+) {
+  float seamFade = wallCount > 0 ? smoothstep(0.0, max(1e-4, seamWidth), minD) : 1.0;
+  if (seamFade <= 1e-4) return vec2(0.0);
+  float s = detTot * seamFade;
+  float pL = s * zStreamRaw(toDisc(Mtot * fromWin(w - vec2(epsZ, 0.0), mode)) * freq, t);
+  float pR = s * zStreamRaw(toDisc(Mtot * fromWin(w + vec2(epsZ, 0.0), mode)) * freq, t);
+  float pB = s * zStreamRaw(toDisc(Mtot * fromWin(w - vec2(0.0, epsZ), mode)) * freq, t);
+  float pT = s * zStreamRaw(toDisc(Mtot * fromWin(w + vec2(0.0, epsZ), mode)) * freq, t);
+  float lam = lamWin(w, mode);
+  return vec2(pT - pB, -(pR - pL)) / max(1e-5, 2.0 * epsZ * lam * freq);
+}
+`;
+
+const H_WALL_UNIFORMS = `uniform sampler2D uWallTex;
+uniform mat3 uMNow;
+uniform int uWallCount;
+uniform int uMaxFoldSteps;
+uniform float uInradiusCosh;
+`;
+
+export const HYP_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
+uniform sampler2D uSelf;
+uniform sampler2D uParent;
+${H_WALL_UNIFORMS}uniform ivec2 uRes2;
+uniform ivec2 uPrevRes2;
+uniform int uForceInit;
+uniform int uIsVel;
+uniform float uParentRes;
+uniform int uWinMode;
+uniform vec2 uWinCenter;
+uniform vec2 uWinHalf;
+uniform int uPrevWinMode;
+uniform vec2 uPrevWinCenter;
+uniform vec2 uPrevWinHalf;
+uniform mat3 uShiftM;
+uniform float uShiftDet;
+uniform float uMNowDet;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;
+uniform float uCurlScale;
+uniform float uCascadeAmp;
+uniform float uParentCrisp;
+uniform float uVelBox;
+uniform float uTime;
+out vec4 o;
+` + HYP_COMMON_GLSL + SAMPLE_CRISP_GLSL + WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL + `
+void main() {
+  ivec2 dst = ivec2(gl_FragCoord.xy);
+  vec2 resF = vec2(max(ivec2(1), uRes2));
+  vec2 uv = (vec2(dst) + 0.5) / resF;
+  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+
+  if (uForceInit == 0 && uPrevWinHalf.x > 0.005 && uPrevWinHalf.y > 0.005) {
+    vec3 pPrev = uShiftM * fromWin(wNow, uWinMode);
+    pPrev.z = sqrt(1.0 + pPrev.x * pPrev.x + pPrev.y * pPrev.y);
+    vec2 wPrev = toWin(pPrev, uPrevWinMode);
+    vec2 prevUv = (wPrev - uPrevWinCenter) / (2.0 * uPrevWinHalf) + 0.5;
+    vec2 prevResF = vec2(max(ivec2(1), uPrevRes2));
+    vec2 margin = 1.5 / prevResF;
+    if (prevUv.x > margin.x && prevUv.x < 1.0 - margin.x && prevUv.y > margin.y && prevUv.y < 1.0 - margin.y) {
+      if (uIsVel == 0) {
+        bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
+        o = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.55 : 0.45);
+        return;
+      }
+      vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
+      vec2 vel = pullBackVelWin(uShiftM, uShiftDet, uWinMode, wNow, uPrevWinMode, wPrev, vPrev);
+` + clampVelGLSL('vel') + `
+      o = vec4(vel, 0.0, 1.0);
+      return;
+    }
+  }
+
+  vec3 pDom = uMNow * fromWin(wNow, uWinMode);
+  vec3 q;
+  mat3 Mfold;
+  float detFold;
+  float minD;
+  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, uIsVel != 0, false, q, Mfold, detFold, minD);
+  vec2 zIn = toDisc(q);
+  vec2 pUv = zToDomUv(zIn, uDomCenter, uDomHalf);
+  if (uIsVel != 0) {
+    vec2 vPar = textureLod(uParent, pUv, 0.0).xy;
+${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), float(j)) * (uVelBox / 3.0), 0.0).xy')}
+    mat3 Mtot = Mfold * uMNow;
+    float detTot = detFold * uMNowDet;
+    vec2 v = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, vPar);
+    float spd = length(v);
+    if (spd > 1e-3 && uCascadeAmp > 0.0) {
+      float span = max(0.02, max(uWinHalf.x, uWinHalf.y));
+      float freq = clamp(7.0 / span, 8.0, 220.0);
+      v += hSymCurlNoiseW(wNow, uWinMode, freq, uTime, 0.004 * span, 0.04, uMNow, uMNowDet, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh) * (0.12 * spd * uCascadeAmp);
+    }
+` + clampVelGLSL('v') + `
+    o = vec4(v, 0.0, 1.0);
+    return;
+  }
+  o = sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp);
+}`;
+
+const H_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\n`;
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
+// piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL).
+// The film's layer and the mark are pictures of the piece: both are brought into the window's own frame first, as the
+// piece's ink is for the anchor (the layer before every frame, the mark when the window or the mark is another).
+// (Until Sun 20 Dec 2026 the window took the piece's ink, with the film laid in it, into its own in the copies that
+// run backwards.)
+export const HYP_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
+uniform sampler2D uInk;
+uniform sampler2D uLayer;
+uniform sampler2D uMask;
+uniform ivec2 uSize;
+uniform float uGain;
+uniform float uFlip;
+out vec4 o;
+` + TURN_OVER_GLSL + `
+void main() {
+  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
+  if (!(uGain > 0.0)) { o = ink; return; }
+  vec2 uv = gl_FragCoord.xy / vec2(uSize);
+  vec2 m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
+  if (uFlip > 0.5) m.x = 1.0 - m.x;
+  o = turnOver(ink, max(textureLod(uLayer, uv, 0.0), vec4(0.0)), m.x, m.y, uGain);
+}`;
+export const {
+  curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,
+  gradSub: HYP_ZOOM_GRAD_SUB_FS, advectVel: HYP_ZOOM_ADVECT_VEL_FS, advectDye: HYP_ZOOM_ADVECT_DYE_FS, macCormackDye: HYP_ZOOM_MACCORMACK_DYE_FS,
+} = buildZoomCoreShaders({
+  commonGlsl: HYP_COMMON_GLSL, extraVorticityGlsl: WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL, lamFn: 'lamHUv', winUniforms: true, sizeUniform: 'ivec2 uRes2', damped: true,
+  extraVorticityUniforms: `uniform sampler2D uParentVel;\n${H_WALL_UNIFORMS}uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\nuniform float uMNowDet;\nuniform vec2 uDomCenter;\nuniform vec2 uDomHalf;\n`,
+  coordInit: '  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);',
+  parentVelBlock: `  vec3 pDom = uMNow * fromWin(wNow, uWinMode);\n  vec3 q; mat3 Mfold; float detFold, minD;\n  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, needCascade, q, Mfold, detFold, minD);\n  vec2 zIn = toDisc(q), pUv = zToDomUv(zIn, uDomCenter, uDomHalf);\n  mat3 Mtot = Mfold * uMNow; float detTot = detFold * uMNowDet;\n  vec2 parentVel = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, textureLod(uParentVel, pUv, 0.0).xy);`,
+  lazyNeighbors: true,
+  cascadeBody: `      float span = max(0.02, max(uWinHalf.x, uWinHalf.y));\n      float freq = clamp(14.0 / span, 16.0, 240.0);\n      vec2 cn = hSymCurlFastW(wNow, uWinMode, Mtot, detTot, minD, freq, uTime, 0.004 * span, 0.04, uWallCount);`,
+  anchorUniforms: H_DYE_ANCHOR_UNIFORMS,
+  anchorBody: (smoothTex) => buildDyeAnchorBlock({
+    guardAndSample: '    vec4 parentCol = texture(uParentDye, uv);',
+    smoothTex, blurRadius: 'max(10.0 * uTexelSize, min(vec2(0.085), 0.0028 / max(vec2(0.02), uWinHalf)))', edgeWidth: '0.025', edgeMix: '0.25',
+  }),
+});
+
+/** The passes the three windows have alike, in the order assignZoomCoreProgs takes them. */
+export const HYP_ZOOM_PASSES = [
+  HYP_ZOOM_SHIFT_INIT_FS, HYP_ZOOM_CURL_FS, HYP_ZOOM_VORTICITY_CASCADE_FS, HYP_ZOOM_DIV_FS, HYP_ZOOM_PRESSURE_FS,
+  HYP_ZOOM_GRAD_SUB_FS, HYP_ZOOM_ADVECT_VEL_FS, HYP_ZOOM_ADVECT_DYE_FS, HYP_ZOOM_MACCORMACK_DYE_FS,
+];
+
+export const HYP_ZOOM_SHADERS = Object.freeze({
+  QUAD_VS,
+  HYP_ZOOM_SHIFT_INIT_FS,
+  HYP_ZOOM_CURL_FS,
+  HYP_ZOOM_VORTICITY_CASCADE_FS,
+  HYP_ZOOM_DIV_FS,
+  HYP_ZOOM_PRESSURE_FS,
+  HYP_ZOOM_GRAD_SUB_FS,
+  HYP_ZOOM_ADVECT_VEL_FS,
+  HYP_ZOOM_ADVECT_DYE_FS,
+  HYP_ZOOM_MACCORMACK_DYE_FS,
+});
+
+export const HYP_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `
+uniform sampler2D uTarget;
+${H_WALL_UNIFORMS}uniform ivec2 uRes2;
+uniform int uWinMode;
+uniform vec2 uWinCenter;
+uniform vec2 uWinHalf;
+uniform float uMNowDet;
+uniform int uSplatCount;
+uniform vec3 uSplatQ[48];
+uniform vec3 uSplatVR[48];
+out vec4 o;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 resF = vec2(max(ivec2(1), uRes2));
+  vec2 uv = (vec2(ij) + 0.5) / resF;
+  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+  vec2 vel = texelFetch(uTarget, ij, 0).xy;
+  if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) {
+    o = vec4(vel, 0.0, 1.0);
+    return;
+  }
+  vec3 pDom = uMNow * fromWin(wNow, uWinMode);
+  vec3 q;
+  mat3 Mfold;
+  float detFold;
+  float minD;
+  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, Mfold, detFold, minD);
+  vec2 zIn = toDisc(q);
+  float minR = 1.15 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(wNow, uWinMode);
+  vec2 vDomAdd = vec2(0.0);
+  for (int i = 0; i < 48; i++) {
+    if (i >= uSplatCount) break;
+    vec3 qk = uSplatQ[i];
+    vec3 vr = uSplatVR[i];
+    float rEff = max(vr.z, minR);
+    float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
+    float arg = 2.0 * max(0.0, ch - 1.0) / max(1e-6, rEff * rEff);
+    if (arg < 14.0) vDomAdd += exp(-arg) * vr.xy;
+  }
+  if (dot(vDomAdd, vDomAdd) > 1e-12) vel += pullBackVelWin(Mfold * uMNow, detFold * uMNowDet, uWinMode, wNow, 0, zIn, vDomAdd);
+` + clampVelGLSL('vel') + `
+  o = vec4(vel, 0.0, 1.0);
+}`;
+
+// A stream's ink in the window (zStreamCopy of fluid-zoom-core.js). The fluid at a texel was, when ink was last laid,
+// where the flow that carried the dye since had it: the way of runZoomPdeStep's trace, one step of it. Both places
+// come home by the texel's own element, and the nozzle's copies are asked there, by differences: a product of two
+// places on the hyperboloid loses a rim of three texels where the window is small.
+const HYP_STREAM_GLSL = `
+// domAt: the copy that gives most of the level, where the texel's own element has it.
+void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, float back2, float cut, vec4 nz) {
+  vec3 e = q - at;
+  if (zStreamCopy(acc, dom, max(0.0, mdot(e, e)), cut * mdot(e, back), cut * cut * back2, nz)) domAt = at;
+}
+// Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
+// element of the group is its transpose between two turns of the time axis), and through the window's chart.
+vec2 hStreamUv(mat3 home, vec3 at) {
+  vec3 p = vec3(at.xy, -at.z) * home;
+  p.z = sqrt(1.0 + dot(p.xy, p.xy));
+  return 0.5 * ((toWin(p, uWinMode) - uWinCenter) / uWinHalf + 1.0);
+}
+// The window's characteristic coarsest texel on a grid of \`resF\`, in the plane's own length (zStreamCoarse):
+// clamp disc corners inside r=0.60 and UHP rows above 0.65*center.y so wide windows never evaluate lam=25
+// outside the unit disc or flip abruptly between soft spots and ribbons across snapPitch steps.
+float hStreamWide(vec2 resF) {
+  vec2 corner = uWinMode != 0
+    ? vec2(uWinCenter.x, max(uWinCenter.y * 0.65, uWinCenter.y - uWinHalf.y))
+    : abs(uWinCenter) + uWinHalf;
+  if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);
+  return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);
+}
+vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2, out vec2 backUv) {
+  // (by the flow at the middle of the way, as the dye's own trace goes; backUv: the same way in the window's square)
+  vec2 wMid = wNow - (0.5 * uInkGap / lam) * zInkFlow(uInkFlow, uvNow);
+  vec2 uvMid = clamp(0.5 * ((wMid - uWinCenter) / uWinHalf + 1.0), vec2(0.0), vec2(1.0));
+  vec2 wWas = wNow - (uInkGap / lamWin(wMid, uWinMode)) * zInkFlow(uInkFlow, uvMid);
+  vec3 was = home * fromWin(wWas, uWinMode);
+  backUv = 0.5 * (wWas - wNow) / uWinHalf;
+  was.z = sqrt(1.0 + dot(was.xy, was.xy));
+  vec3 back = was - q;
+  back2 = max(0.0, mdot(back, back));
+  return back;
+}
+`;
+
+export const HYP_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
+uniform sampler2D uTarget;
+${H_WALL_UNIFORMS}uniform ivec2 uRes2;
+uniform int uWinMode;
+uniform vec2 uWinCenter;
+uniform vec2 uWinHalf;
+uniform int uCopyCount;
+uniform int uPktCount;
+uniform int uAddOnly;
+uniform vec4 uSplatQR[48];
+uniform vec4 uPktColor[12];
+uniform vec2 uPktRange[12];
+${STREAM_INK_UNIFORMS}out vec4 o;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 resF = vec2(max(ivec2(1), uRes2));
+  vec2 uv = (vec2(ij) + 0.5) / resF;
+  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+  vec4 cur = uAddOnly != 0 ? vec4(0.0) : texelFetch(uTarget, ij, 0);
+  if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = cur; return; }
+  vec3 q; mat3 home; float dummyDet, dummyD;
+  foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, dummyDet, dummyD);
+  float lam = lamWin(wNow, uWinMode);
+  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  mat3 homeWin = home * uMNow;
+  vec2 backUv;
+  vec3 back = hStreamBack(homeWin, q, wNow, uv, lam, back2, backUv);
+` + buildZoomSplatPktLoopGLSL({
+  maxPkt: 12,
+  maxCopy: 48,
+  copies: 'uSplatQR',
+  argExpr: '2.0 * max(0.0, q.z * uSplatQR[i].z - q.x * uSplatQR[i].x - q.y * uSplatQR[i].y - 1.0) / r2',
+  boostScale: '1.05',
+  boostCap: '0.50',
+  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, back2, cut, nz);',
+  streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
+  streamMid: 'hStreamUv(homeWin, domAt)',
+  streamWide: 'hStreamWide(resF)',
+}) + `
+  o = cur;
+}`;
+
+export const HYP_ZOOM_SPLAT_SHADERS = Object.freeze({
+  HYP_ZOOM_SPLAT_VEL_FS,
+  HYP_ZOOM_SPLAT_DYE_FS,
+});
+
+// The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js). Supports both
+// rectangular (uRes2) grids and local Cayley UHP (uWinMode == 1) / Poincare disc (uWinMode == 0) frames.
+const HYP_ZOOM_INK_VS = GLSL_HDR + INK_BLOCK_GLSL + `
+uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
+${H_WALL_UNIFORMS}uniform int uWinMode;
+uniform vec2 uWinCenter;
+uniform vec2 uWinHalf;
+uniform float uInkLate;
+flat out mat3 vHome;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
+// (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
+void nameNearP(vec3 q, float circle, float minR) {
+  float sinhC = sqrt(circle * (circle + 2.0));
+  int ink = -1;
+  float reach = 0.0;
+  for (int i = 0; i < 240; i++) {
+    if (i >= uInkCount) break;
+    vec4 at = uInkAt[i];
+    int of = int(at.w + 0.5);
+    if (of != ink) {
+      ink = of;
+      float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : (uInkHow[of].z > 0.5 ? 7.0 * uInkLate * uInkLate : 7.0)) * r * r;
+      reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
+    }
+    float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
+    if (away <= reach * 1.02 + 4e-6 * q.z * at.z) nameCopy(i);
+  }
+}
+void main() {
+  ivec2 sz = max(ivec2(1), uRes2);
+  vec2 resF = vec2(sz);
+  int across = (sz.x + ${INK_TILE - 1}) / ${INK_TILE};
+  int tile = gl_VertexID / 6;
+  vec2 lo = vec2(ivec2(tile % across, tile / across) * ${INK_TILE});
+  vec2 hi = min(lo + ${INK_TILE}.0, resF);
+  vec2 wMid = uvToWin(0.5 * (lo + hi) / resF, uWinCenter, uWinHalf);
+  vec3 pMid = fromWin(wMid, uWinMode);
+  pMid.z = sqrt(1.0 + dot(pMid.xy, pMid.xy));
+  float circle = 0.0, maxLam = lamWin(wMid, uWinMode);
+  for (int k = 0; k < 4; k++) {
+    vec2 wC = uvToWin(vec2((k & 1) == 0 ? lo.x - 0.5 : hi.x + 0.5, (k & 2) == 0 ? lo.y - 0.5 : hi.y + 0.5) / resF, uWinCenter, uWinHalf);
+    vec3 pC = fromWin(wC, uWinMode);
+    pC.z = sqrt(1.0 + dot(pC.xy, pC.xy));
+    maxLam = max(maxLam, lamWin(wC, uWinMode));
+    circle = max(circle, max(0.0, pMid.z * pC.z - pMid.x * pC.x - pMid.y * pC.y - 1.0));
+  }
+  vec3 q; mat3 home; float flip, inside;
+  foldHypDomain(uMNow * pMid, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, true, q, home, flip, inside);
+  vHome = home * uMNow;
+  bool overWall = inside <= sqrt(circle * (circle + 2.0)) * 1.02 + 1e-4;
+  if (!overWall) nameNearP(q, circle, 0.85 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * maxLam);
+  vList = tileList;
+  vAll = overWall || tileCount > 16 ? 1 : 0;
+  if (!overWall && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  int c = gl_VertexID % 6;
+  vec2 k = vec2(c == 1 || c == 2 || c == 4 ? 1.0 : 0.0, c == 2 || c == 4 || c == 5 ? 1.0 : 0.0);
+  gl_Position = vec4(mix(lo, hi, k) * (2.0 / resF) - 1.0, 0.0, 1.0);
+}`;
+
+const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
+${H_WALL_UNIFORMS}uniform ivec2 uRes2;
+uniform int uWinMode;
+uniform vec2 uWinCenter;
+uniform vec2 uWinHalf;
+${STREAM_INK_UNIFORMS}flat in mat3 vHome;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
+void main() {
+  vec2 resF = vec2(max(ivec2(1), uRes2));
+  vec2 uvNow = gl_FragCoord.xy / resF;
+  vec2 wNow = uvToWin(uvNow, uWinCenter, uWinHalf);
+  if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = vec4(0.0); return; }
+  vec3 pNow = fromWin(wNow, uWinMode);
+  vec3 q;
+  mat3 home = vHome;
+  if (vAll != 0) {
+    float d, e;
+    foldHypDomain(uMNow * pNow, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, d, e);
+    home = home * uMNow;
+  } else {
+    q = vHome * pNow;
+    q.z = sqrt(1.0 + dot(q.xy, q.xy));
+  }
+  float lam = lamWin(wNow, uWinMode);
+  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  vec2 backUv;
+  vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2, backUv);` + inkLoopGLSL({
+  hyperbolic: true,
+  stream: {
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    vec4 nz = vec4(0.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); zStreamNozzle(r, cell, coarse, back2, uInkGap, uInkLate, nz, cut);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, back2, cut, nz);',
+    late: 'uInkLate',
+  },
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, hStreamUv(home, domAt), uvNow, backUv, 1.0, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
+}) + `
+  o = cur;
+}`;
+export const HYP_ZOOM_INK = { vs: HYP_ZOOM_INK_VS, fs: HYP_ZOOM_INK_FS };
+export const HYP_ZOOM_INK_SHADERS = Object.freeze({ HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS });
+
+export const SPLAT_BLIT_FS = GLSL_HDR + `
+uniform sampler2D uSrc;
+uniform vec2 uDstInv;
+out vec4 o;
+void main() { o = texture(uSrc, gl_FragCoord.xy * uDstInv); }`;

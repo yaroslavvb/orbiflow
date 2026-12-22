@@ -3,17 +3,12 @@
 // fades (evaluateSyncGate), how its picture comes in, the steps its size goes by, and how a queue of splats is packed for it.
 // Its programs and targets are fluid-zoom-runtime.js's, its shaders fluid-zoom-shaders.js's, and its step fluid-zoom-step.js's.
 
-import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL } from './fluid-shaders-common.js';
 import { packInkWas } from './stream-ink.js';
 
 export {
   INK_WAS_SPAN, packInkWas, unpackInkWas, SOFT_RATE, STREAM_INK,
   streamInkGap, streamInkLate, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS,
 } from './stream-ink.js';
-export { GLSL_HDR, clampVelGLSL };
-
-export { QUAD_VS };
 
 function quintic01(t) {
   const p = Math.max(0, Math.min(1, t));
