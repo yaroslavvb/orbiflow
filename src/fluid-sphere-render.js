@@ -7,7 +7,7 @@ import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function expSO3(ux, uy, uz, ang) {
   const c = Math.cos(ang);
@@ -48,7 +48,6 @@ export function globeSheetRadius(angle) {
   return Math.sqrt(1 + Math.sin(Math.min(Math.PI / 2, angle))) + 0.012;
 }
 
-const PEIRCE = 2;
 /** The charts that show the ball as a disc: the globe, and the two of Poincaré's kind. */
 const isDisc = (chartId) => chartId === GLOBE_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID;
 
@@ -107,7 +106,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     renderFacts.wPx = wPx;
     const wantDyeRes = dyeFaceRes(dev, renderFacts);
     if (wantDyeRes !== ball.dyeRes) setDyeRes(wantDyeRes);
-    f.lut = Gs.chartId === PEIRCE ? ensurePeirceLut() : null;
+    f.lut = Gs.chartId === PEIRCE_ID ? ensurePeirceLut() : null;
     f.outFbo = targetFbo && targetFbo.fbo ? targetFbo.fbo : null;
     f.dpr = wPx / W;
     f.meshR = (f.Rpx + 3.0 / f.dpr) / 0.9659258262890683;
@@ -171,7 +170,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     const spScale = Gs.chartId === GLOBE_ID ? Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
     way.travelPx = th * spScale * tentT + radialPx;
     way.panPx = 0;
-    if (Gs.chartId === PEIRCE) {
+    if (Gs.chartId === PEIRCE_ID) {
       const bp = before.peircePan || [Gs.ox, Gs.oy];
       const dux = wrapPeirceDelta(bp[0] - Gs.ox), duy = wrapPeirceDelta(bp[1] - Gs.oy);
       way.panPx = Math.hypot(dux, duy) * Gs.S * tentT;
@@ -188,7 +187,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
    */
   function planTent() {
     const { chartId } = f.Gs;
-    const canTent = !way.radial && (chartId === GLOBE_ID || chartId === STEREO_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID || (chartId === PEIRCE && way.panPx < 0.25));
+    const canTent = !way.radial && (chartId === GLOBE_ID || chartId === STEREO_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID || (chartId === PEIRCE_ID && way.panPx < 0.25));
     renderFacts.canTentChart = canTent;
     renderFacts.travelPx = way.travelPx;
     renderFacts.tier = f.tier;
@@ -208,7 +207,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     const { th, sLen } = way, ux = way.x / sLen, uy = way.y / sLen, uz = way.z / sLen, chartId = f.Gs.chartId, globe = chartId === GLOBE_ID;
     const reachT = f.tentT * (1 + plan.soft);
     const rMax = globe ? globeSheetRadius(th * reachT)
-      : chartId === PROJDISC_ID ? 1.35 : (chartId === PEIRCE || chartId === LAMBERT_ID ? 2.5 : 2.0);
+      : chartId === PROJDISC_ID ? 1.35 : (chartId === PEIRCE_ID || chartId === LAMBERT_ID ? 2.5 : 2.0);
     // A moving frame's moments are averaged in linear light, each coloured first. On the dark ground the averaged dye
     // kept 77 to 85 % of the light at Play x16 and this keeps 99 to 104 % (the pixel measure of Sat 12 Dec 2026). On
     // the light ground too since Sun 13 Dec: against the mean of 72 sharp pictures of the Jets, weighed by the
@@ -269,8 +268,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function readOnePass() {
     // (the soft end where Peirce's chart slides or any spherical chart zooms; the plan's taps are handed the way over
     //  the whole exposure where they were handed the slide's, and the slide's beside it)
-    const { nTaps } = f, { chartId } = f.Gs, stepPx = chartId === PEIRCE ? way.travelPx + way.panPx : way.travelPx;
-    one.soft = (chartId === PEIRCE || way.radial) && stepPx > 0.35 ? way.soft : 0;
+    const { nTaps } = f, { chartId } = f.Gs, stepPx = chartId === PEIRCE_ID ? way.travelPx + way.panPx : way.travelPx;
+    one.soft = (chartId === PEIRCE_ID || way.radial) && stepPx > 0.35 ? way.soft : 0;
     const reachPx = stepPx * (1 + one.soft);
     renderFacts.peirceTravelPx = reachPx;
     renderFacts.peirceStepPx = stepPx;
@@ -280,7 +279,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     peirceTaps(dev, renderFacts, peirceOut);
     one.taps = peirceOut.dispTaps;
     one.noJit = peirceOut.dispNoJit;
-    if (way.radial && chartId !== PEIRCE && reachPx > 0.35) {
+    if (way.radial && chartId !== PEIRCE_ID && reachPx > 0.35) {
       const cap = dev.isPhone ? 24 : 64;
       const countedPx = (dev.isPhone || dev.isTouch) && reachPx >= 1.5 * stepPx ? stepPx : reachPx;
       one.taps = Math.max(nTaps, Math.min(cap, Math.ceil(countedPx / TAP_PITCH_PX)));

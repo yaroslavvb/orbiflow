@@ -42,7 +42,7 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
-import { DISC_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
@@ -337,7 +337,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const isSphereChartName = (c) => isSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
-    if (G.chartId === DISC_ID && isSphereDisc(D.sphereChart)) {
+    if (G.chartId === GLOBE_ID && isSphereDisc(D.sphereChart)) {
       return {
         ...G,
         chart: D.sphereChart,
