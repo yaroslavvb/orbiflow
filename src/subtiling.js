@@ -28,10 +28,9 @@
 
 import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf } from './hyp.js';
 import {
-  clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
+  clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, cutStrand, entryOf, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
   EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX,
 } from './hyp-pieces.js';
-import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
 import { famousOf, famousInfo } from './famous-shapes.js';
 import { orderText } from './signature.js';
@@ -46,12 +45,6 @@ const thinLine = (a, b, color) => hypLineStrand(a, b, { color, segs: segsOf(a, b
 // Use look: 'edge' so every painter mixes seam lines with edge ink (like thinLine and kaleido.js);
 // look: 'plain' drew raw `deep`, disappearing against the deep fill on ∗23∞, 23∞, ∞∞∞, and 22f.
 const seamLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: BOUND_RIB, wmax: BOUND_WMAX, color, segs: segsOf(a, b) });
-const cutLine = (a, b) => { const s = hypLineStrand(a, b, { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: segsOf(a, b) }); if (s) s.flipColor = PANTS_INK; return s; };
-const entryOf = (strands) => {
-  let reach = 0;
-  for (const s of strands) if (s.reach > reach) reach = s.reach;
-  return Object.assign(strands, { strands: true, reach });
-};
 
 // ---- a rigid surface: one pair of pants whose three ends are points
 
@@ -163,7 +156,7 @@ function tileEntry(H, Ci, pieces, [light, deep], strips = null) {
   }
   const { cuffs, seams } = partsOf(H);
   for (const [a, b] of seams) { const ln = seamLine(apply(Ci, a), apply(Ci, b), deep); if (ln) lines.push(ln); }
-  for (const [a, b] of cuffs) { const ln = cutLine(apply(Ci, a), apply(Ci, b)); if (ln) lines.push(ln); }
+  for (const [a, b] of cuffs) { const ln = cutStrand(apply(Ci, a), apply(Ci, b)); if (ln) lines.push(ln); }
   return { entry: entryOf([...strands, ...lines]), fills: fills + (strips ? strips.fills.length : 0), strips: strips ? strips.fills.length : 0 };
 }
 
@@ -228,7 +221,7 @@ function tubeEntry(len, cells, [light, deep], waist) {
     fills.push(stripFill(I3, u0, u0 + d, h, j & 1 ? deep : light, j & 1 ? light : deep));
     lines.push(thinLine(offWaist(u0, 0), offWaist(u0, h), deep));
   }
-  if (waist) lines.push(cutLine(offWaist(-len / 2, 0), offWaist(len / 2, 0)));
+  if (waist) lines.push(cutStrand(offWaist(-len / 2, 0), offWaist(len / 2, 0)));
   return entryOf([...fills, ...lines].filter(Boolean));
 }
 /** How many half-strips one turn of a tube's waist holds on one side, and one copy of the tube in all. */

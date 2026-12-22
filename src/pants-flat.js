@@ -36,7 +36,8 @@
 //   flatCells(m, cut)         the same as plain numbers, for the tests: every feature's rectangle
 
 import { AREA, modelOf } from './flat.js';
-import { PANTS_PALETTE, PANTS_INK, CUT_RIB, CUT_WMAX, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
+import { PANTS_PALETTE, PANTS_INK, CUT_LINE, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
+import { sideSteps, laySide } from './hyp-pieces.js';
 
 const PILLOW_CUTS = Object.freeze(['own', 'linked', 'cross']);
 const PLATE_CUTS = Object.freeze(['own', 'across']);
@@ -117,7 +118,6 @@ export function flatPantsAt(m, x) {
  * fills that only touch are each smoothed at the edge on their own, and the ground shows between them as a hair.
  */
 const LAP = 0.004;
-const LOG4 = Math.log(4);
 
 /**
  * A filled convex piece. The painters lay a smooth curve through a strand's points (smooth.js), so a side's points
@@ -125,23 +125,15 @@ const LOG4 = Math.log(4);
  * stays a corner, and a side stays straight. flipColor: its colour in a copy that is a mirror image.
  */
 export function flatFill(verts, color, flipColor = color) {
-  const n = verts.length, len = new Array(n), step = new Array(n), segs = new Array(n), pts = [];
-  for (let i = 0; i < n; i++) {
-    const p = verts[i], q = verts[(i + 1) % n];
-    len[i] = Math.hypot(q[0] - p[0], q[1] - p[1]); segs[i] = Math.max(2, Math.min(24, Math.ceil(len[i] / 0.45))); step[i] = len[i] / segs[i];
-  }
+  const n = verts.length, pts = [];
+  const steps = sideSteps(n, (i) => { const p = verts[i], q = verts[(i + 1) % n]; return Math.hypot(q[0] - p[0], q[1] - p[1]); });
   let top = 0;
   for (let i = 0; i < n; i++) {
-    const p = verts[i], q = verts[(i + 1) % n], d = len[i], s = step[i];
+    const p = verts[i], q = verts[(i + 1) % n];
     pts.push([p[0], p[1], 1]);
-    if (!(d > 0)) continue;
-    const at = (u) => [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1]), 1];
-    const fine = (other) => Math.max(3, Math.min(10, Math.ceil(Math.log((64 * s) / Math.min(s, other)) / LOG4 - 1e-9)));
-    const k0 = fine(step[(i + n - 1) % n]), k1 = fine(step[(i + 1) % n]);
-    for (let k = k0; k >= 1; k--) pts.push(at(s / 4 ** k / d));
-    for (let j = 1; j < segs[i]; j++) pts.push(at(j / segs[i]));
-    for (let k = 1; k <= k1; k++) pts.push(at(1 - s / 4 ** k / d));
-    if (s > top) top = s;
+    if (!(steps.lens[i] > 0)) continue;
+    laySide(pts, (u) => [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1]), 1], steps, i);
+    if (steps.step[i] > top) top = steps.step[i];
   }
   return Object.assign(pts, { open: false, look: 'fill', color, flipColor, h: top });
 }
@@ -157,7 +149,7 @@ function line(a0, b0, bold) {
   const d = d0 + 2 * LAP, k = Math.max(2, Math.min(24, Math.ceil(d / 0.4))), pts = [];
   for (let j = 0; j <= k; j++) pts.push([a[0] + (j / k) * (b[0] - a[0]), a[1] + (j / k) * (b[1] - a[1]), 1]);
   return Object.assign(pts, bold
-    ? { open: true, look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, flipColor: PANTS_INK }
+    ? CUT_LINE
     : { open: true, look: 'edge', rib: MIRROR_RIB, wmax: MIRROR_WMAX, color: PANTS_INK, flipColor: PANTS_INK });
 }
 

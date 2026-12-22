@@ -2,7 +2,7 @@
 // Each entry is `{ strands: true, reach }` containing strands (`open`, `h`, `i0`, `look`, `rib`, `wmax`, `half`, `level`).
 
 import { rims, collars, scene, OVERLAP, CUSP_DEEP } from './pattern.js';
-import { areaOf } from './tree.js';
+import { areaOf, mirrorsIn } from './tree.js';
 import { AREA } from './flat.js';
 import { COLORS } from './signature.js';
 import { featuresOf } from './model.js';
@@ -39,7 +39,7 @@ export function rippleStep(model) {
     const share = st.F || 1;
     return Math.acosh(1 + (2 * Math.PI * FUNNEL_SHARE * share) / 2 / (2 * Math.PI)) / RIPPLES;
   }
-  const mirrors = Array.from({ length: st.B || 0 }, (_, k) => ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : []));
+  const mirrors = mirrorsIn(st);
   const area = st.mirrorDouble === 'poly' || st.mirrorDouble === 'cone-crown'
     ? areaOf(st.orders, 0, [st.corners || []])
     : st.mirrorDouble === 'half-funnel'

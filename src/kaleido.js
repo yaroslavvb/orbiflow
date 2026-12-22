@@ -37,12 +37,11 @@
 import { AREA, modelOf as pillowOf } from './flat.js';
 import { modelOfEuclid, defaultEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
-import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
+import { CUT_LINE } from './pants-look.js';
+import { newStretch, EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX } from './hyp-pieces.js';
 import { hasPantsFlat, flatPantsAt, flatFill } from './pants-flat.js';
 import { add3, combine3, cross3, det3, dot3, norm3 } from './gl-math.js';
 
-/** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
-export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const TOL = 1e-7;
 
@@ -172,7 +171,7 @@ function latticeCopies(pts, v1, v2) {
 }
 
 const flatLine = (a, b, bold, color) => Object.assign([[a[0], a[1], 1], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1], [b[0], b[1], 1]], bold
-  ? { open: true, look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, flipColor: PANTS_INK }
+  ? CUT_LINE
   : { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color, flipColor: color });
 
 function flatLayer(model, palette) {
@@ -200,10 +199,8 @@ function flatLayer(model, palette) {
     if (area2(poly) < 0) poly = poly.slice().reverse();
     fills.push(flatFill(poly, spec.flipped ? other : tone, spec.flipped ? tone : other));
     for (let k = 0; k < shape.length; k++) {
-      const a = shape[k], b = shape[(k + 1) % shape.length], [u, v] = a[0] + a[1] < b[0] + b[1] ? [a, b] : [b, a];
-      const id = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e5)).join(':');
-      if (drawn.has(id)) continue;
-      drawn.add(id);
+      const a = shape[k], b = shape[(k + 1) % shape.length];
+      if (!newStretch(drawn, a, b, 1e5)) continue;
       const cut = pants && flatPantsAt(model, mid2(a, b)).off < 1e-7;
       lines.push({ bold: cut, strand: flatLine(spec.local(a), spec.local(b), cut, deep) });
     }

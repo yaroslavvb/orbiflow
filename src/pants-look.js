@@ -10,6 +10,8 @@ export const PANTS_PALETTE = Object.freeze(HUES.map((h) => Object.freeze([h, dar
 export const PANTS_INK = '#17212b';
 /** A cut's line: half its width on the surface, and its width on the screen at most (px). */
 export const CUT_RIB = 0.028, CUT_WMAX = 4.2;
+/** ... as a flat surface's strand has it. */
+export const CUT_LINE = Object.freeze({ open: true, look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, flipColor: PANTS_INK });
 /**
  * A mirror's line: thin, in the cuts' ink. Where a pair of pants meets its own image in a mirror of the surface the
  * two have one tone (pants-print.js, toned), so nothing but a line can show where one ends: without it ∗2222 cut in

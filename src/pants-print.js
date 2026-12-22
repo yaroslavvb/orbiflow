@@ -29,10 +29,10 @@
 
 import { apply, mul, inv, dist, mdot, unitPt } from './hyp.js';
 import { geometry, TileSet, locate, inCollar } from './tree.js';
-import { HORN, normalsOf, clipConvex, clipSegment, areaOf, partsOf, hypLineStrand, fillStrand, pantsColouring } from './hyp-pieces.js';
+import { HORN, normalsOf, clipConvex, clipSegment, areaOf, partsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
 import { hasPantsFlat, pantsOfFlat, pantsInfoFlat } from './pants-flat.js';
-import { PANTS_PALETTE, PANTS_INK, CUT_RIB, CUT_WMAX, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
+import { PANTS_PALETTE, PANTS_INK, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
 
 export { PANTS_PALETTE, PANTS_INK };
 export { HORN, clipConvex, clipSegment, areaOf };
@@ -62,16 +62,6 @@ export function clipCuff(a, b, normals) {
  */
 const toned = (st, y) => !st.mirrorDouble && !inCollar(st.pants[y]);
 
-/** A stretch of a line in the cuts' ink, the same in a mirror image. */
-function inkStrand(a, b, look, rib, wmax) {
-  const d = dist(a, b);
-  if (!(d > 1e-6)) return null;
-  const s = hypLineStrand(a, b, { look, rib, wmax, color: PANTS_INK, segs: Math.max(2, Math.min(16, Math.ceil(d / 0.4))) });
-  if (s) s.flipColor = PANTS_INK;
-  return s;
-}
-/** A cut's stretch, as a bold line. */
-const cutStrand = (a, b) => inkStrand(a, b, 'plain', CUT_RIB, CUT_WMAX);
 /**
  * A mirror's stretch, as a thin line. On a surface that is a mirror's polygon the seams of its pairs of pants are the
  * polygon's sides: a pair of pants meets its own image there, in the one tone they share (toned), and only a line
@@ -79,11 +69,6 @@ const cutStrand = (a, b) => inkStrand(a, b, 'plain', CUT_RIB, CUT_WMAX);
  * 2026, "why don't I have this view showing up for *2222?")
  */
 const mirrorStrand = (a, b) => inkStrand(a, b, 'edge', MIRROR_RIB, MIRROR_WMAX);
-const entryOf = (strands) => {
-  let reach = 0;
-  for (const s of strands) if (s.reach > reach) reach = s.reach;
-  return Object.assign(strands, { strands: true, reach });
-};
 
 /** A colour of the palette for every pair of pants of a state: no two that share a cut alike (hyp-pieces.js). */
 export const pantsColours = (st, sides) => pantsColouring(st, sides, PANTS_PALETTE.length);
@@ -155,10 +140,7 @@ function cutEntries(geo, stA) {
             if (!part) continue;
             if (squeezed) shares = true;
             // (a cut runs between two tiles of the cut: each brings the stretch, and it is drawn once)
-            const [u, v] = part[0][0] + part[0][1] < part[1][0] + part[1][1] ? part : [part[1], part[0]];
-            const key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
-            if (drawn.has(key)) continue;
-            drawn.add(key);
+            if (!newStretch(drawn, part[0], part[1])) continue;
             const ln = cutStrand(apply(Ci, part[0]), apply(Ci, part[1]));
             if (ln) lines.push(ln);
           }

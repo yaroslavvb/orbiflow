@@ -32,6 +32,7 @@
 import { mul, inv, apply, tidy } from './hyp.js';
 import { cut } from './carve.js';
 import { pieces, partKeys, cloneState, geometry, locate, tidyHigh, wrapTw, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { pantsWord } from './hyp-pieces.js';
 import { hasPantsFlat, pantsCutNamesFlat } from './pants-flat.js';
 
 export const PANTS_CUTS = Object.freeze(['own', 'linked', 'paired', 'chain', 'chain2', 'cross', 'across']);
@@ -107,7 +108,7 @@ export const sameCuts = (A, B) => A.length === B.length && A.every((p, i) => p.p
 
 const keyOfShape = (st) => {
   const ids = Object.keys(st.cuts);
-  return st.pants.map((p) => p.map((e) => (e.f !== undefined ? 'f' + e.f : e.k !== undefined ? 'k' + e.k : 'c' + e.c + (e.twin ? 't' : e.s === undefined ? '' : e.s ? 'p' : 'm'))).join('-')).join('.')
+  return pantsWord(st)
     + '&' + ids.map((id) => id + ':' + st.cuts[id].len + ':' + st.cuts[id].tw + ':' + (st.cuts[id].vis ? 1 : 0)).join('/');
 };
 /** What was made of a model's shape, kept with the model while the shape is the same (a slide of the picture changes neither). */

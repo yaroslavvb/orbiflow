@@ -9,6 +9,7 @@
 // inner side of it is where <x, n> <= 0.
 
 import { mdot, mcross, unitPt, unitLn, dist, triArea } from './hyp.js';
+import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 
 /**
  * How far beyond its horocycle of length 1 a cusp's horn is filled. There the horn is a thousandth of a unit wide.
@@ -69,6 +70,13 @@ export function clipSegment(a, b, normals) {
 }
 /** The way to the middle of a and b (unitPt of it is the point half-way between them). */
 export const midOf = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+/** Is the stretch from p to q new to `drawn`, the set of those met? It is noted there: by its two ends to a `grid`-th of a unit, either way round. */
+export function newStretch(drawn, p, q, grid = 1e6) {
+  const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * grid)).join(':');
+  if (drawn.has(key)) return false;
+  drawn.add(key);
+  return true;
+}
 /**
  * The lines between the pieces of a polygon, each once: draw(p, q) for every side of the piece `poly` that lies on no side
  * of the polygon (`sides`, their normals) and is not in `drawn` yet, the set of those met.
@@ -78,10 +86,7 @@ export function innerSides(poly, sides, drawn, draw) {
   for (let i = 0; i < poly.length; i++) {
     const p = poly[i], q = poly[(i + 1) % poly.length], m = midOf(p, q), s = Math.sqrt(Math.max(1e-300, m[2] * m[2] - m[0] * m[0] - m[1] * m[1]));
     if (onRim([m[0] / s, m[1] / s, m[2] / s])) continue;
-    const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
-    if (drawn.has(key)) continue;
-    drawn.add(key);
-    draw(p, q);
+    if (newStretch(drawn, p, q)) draw(p, q);
   }
 }
 /** The area of a convex polygon. */
@@ -187,6 +192,38 @@ export function hypLineStrand(a, b, { look = 'edge', rib = EDGE_RIB, wmax = EDGE
   return Object.assign(pts, obj);
 }
 
+/** A stretch of a line in the cuts' ink, the same in a mirror image; and a cut's, as a bold line. */
+export function inkStrand(a, b, look, rib, wmax) {
+  const s = hypLineStrand(a, b, { look, rib, wmax, color: PANTS_INK, segs: segsOf(a, b) });
+  if (s) s.flipColor = PANTS_INK;
+  return s;
+}
+export const cutStrand = (a, b) => inkStrand(a, b, 'plain', CUT_RIB, CUT_WMAX);
+/** A list of strands as a print's entry: with how far the farthest of them reaches. */
+export function entryOf(strands) {
+  let reach = 0;
+  for (const s of strands) if (s.reach > reach) reach = s.reach;
+  return Object.assign(strands, { strands: true, reach });
+}
+
+/** The steps in which the sides of a filled piece are laid, by how long each is (len(i), i below n): their lengths, how many steps, and how long one is. */
+export function sideSteps(n, len) {
+  const lens = new Array(n), segs = new Array(n), step = new Array(n);
+  for (let i = 0; i < n; i++) { const d = len(i); lens[i] = d; segs[i] = Math.max(2, Math.min(24, Math.ceil(d / 0.45))); step[i] = d / segs[i]; }
+  return { lens, segs, step };
+}
+const LOG4 = Math.log(4);
+/** Side i of such a piece: its points at(t) after its first corner, closing in on both corners (curveFill says why). */
+export function laySide(pts, at, { lens, segs, step }, i) {
+  const n = lens.length, d = lens[i], s = step[i];
+  // (how many quarterings bring this side's step down to the corner's: three at least, ten at most)
+  const fine = (other) => Math.max(3, Math.min(10, Math.ceil(Math.log((64 * s) / Math.min(s, other)) / LOG4 - 1e-9)));
+  const k0 = fine(step[(i + n - 1) % n]), k1 = fine(step[(i + 1) % n]);
+  for (let k = k0; k >= 1; k--) pts.push(at(s / 4 ** k / d));
+  for (let j = 1; j < segs[i]; j++) pts.push(at(j / segs[i]));
+  for (let k = 1; k <= k1; k++) pts.push(at(1 - s / 4 ** k / d));
+}
+
 /**
  * A filled piece, its sides any curves: sides[i] = { len, at(t) }, with at(0) the corner it starts at and at(1) the
  * corner the next side starts at (`from`, where given, is that first corner as it stands).
@@ -204,21 +241,14 @@ export function hypLineStrand(a, b, { look = 'edge', rib = EDGE_RIB, wmax = EDGE
 export function curveFill(sides, color, flipColor = color) {
   const n = sides.length;
   if (n < 2) return null;
-  const step = new Array(n), segs = new Array(n);
-  for (let i = 0; i < n; i++) { segs[i] = Math.max(2, Math.min(24, Math.ceil(sides[i].len / 0.45))); step[i] = sides[i].len / segs[i]; }
-  const pts = [], LOG4 = Math.log(4);
+  const steps = sideSteps(n, (i) => sides[i].len), pts = [];
   let maxZ = 1, top = 0;
   for (let i = 0; i < n; i++) {
-    const { len: d, at } = sides[i], s = step[i];
+    const { len: d, at } = sides[i];
     pts.push(sides[i].from || at(0));
     if (!(d > 0) || !Number.isFinite(d) || sides[i].point) continue;
-    // (how many quarterings bring this side's step down to the corner's: three at least, ten at most)
-    const fine = (other) => Math.max(3, Math.min(10, Math.ceil(Math.log((64 * s) / Math.min(s, other)) / LOG4 - 1e-9)));
-    const k0 = fine(step[(i + n - 1) % n]), k1 = fine(step[(i + 1) % n]);
-    for (let k = k0; k >= 1; k--) pts.push(at(s / 4 ** k / d));
-    for (let j = 1; j < segs[i]; j++) pts.push(at(j / segs[i]));
-    for (let k = 1; k <= k1; k++) pts.push(at(1 - s / 4 ** k / d));
-    if (s > top) top = s;
+    laySide(pts, at, steps, i);
+    if (steps.step[i] > top) top = steps.step[i];
   }
   if (pts.length < 3) return null;
   for (const p of pts) if (p[2] > maxZ) maxZ = p[2];
@@ -238,6 +268,8 @@ export function fillStrand(verts, color, flipColor = color) {
   }), color, flipColor);
 }
 
+/** A state's pairs of pants as a word: what every end of each is, a feature, a corner or a side of a cut. */
+export const pantsWord = (st) => (st.pants || []).map((p) => p.map((e) => (e.f !== undefined ? 'f' + e.f : e.k !== undefined ? 'k' + e.k : 'c' + e.c + (e.twin ? 't' : e.s === undefined ? '' : e.s ? 'p' : 'm'))).join('-')).join('.');
 /**
  * A state's shape as a word: its pairs of pants, and every cut's Length and Twist. What a layer makes of a shape is
  * kept with the model under this word: geometry(st) is made anew at every slide of the picture, which changes
@@ -245,7 +277,7 @@ export function fillStrand(verts, color, flipColor = color) {
  */
 export function shapeKey(st) {
   const ids = Object.keys(st.cuts || {});
-  return (st.pants || []).map((p) => p.map((e) => (e.f !== undefined ? 'f' + e.f : e.k !== undefined ? 'k' + e.k : 'c' + e.c + (e.twin ? 't' : e.s === undefined ? '' : e.s ? 'p' : 'm'))).join('-')).join('.')
+  return pantsWord(st)
     + '&' + ids.map((id) => id + ':' + st.cuts[id].len + ':' + (st.cuts[id].tw || 0)).join('/') + '&' + (st.mirrorDouble || '') + (st.elementary || '');
 }
 
