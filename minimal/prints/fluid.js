@@ -34,11 +34,11 @@ const seams = `
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
     if (curvature < 0. && dot(z,z) > 3.8) { result = vec4(0.); return; }
-    vec4 copy = vec4(0.,clockAt(uv),1.);
-    mat3 M; float edge; int wall;
-    vec2 hit = project(fold(lift(z),copy,wall,edge,M));
+    Way way = here; float edge; int wall;
+    vec2 hit = project(fold(lift(z),way,wall,edge));
+    vec4 copy = act(vec4(0.,clockAt(uv),1.),way.word);
     // The derivative of stereographic projection in the x direction.
-    vec3 v = local*M*world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
+    vec3 v = local*way.map*world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
     vec2 t = normalize(v.xy-.5*hit*v.z), off = abs(grid(hit)-.5);
     // So is a home that lies off the page or that rounding has lost.
     if (!(max(off.x,off.y) < .5 && dot(t,t) < 2.)) { result = vec4(0.); return; }
@@ -271,15 +271,11 @@ export function fluid(gpu, scene, run, tc, source) {
     advance({ delta, view: { paused }, scale }) {
       // On a paused launch run for 1.2 seconds more. A single injection on a
       // cold grid would freeze a few isolated dots.
-      owed ??= paused ? 1.2 / dt : 0;
-      owed += delta / dt;
+      owed = (owed ?? (paused ? 1.2 / dt : 0)) + delta / dt;
       // A sheet gains nothing from the zoom while the fluid stands still.
       if (!paused || owed > 1) follow(scale * Math.max(...scene.span));
-      // Give a picture the steps that its own time is worth, and settle the
-      // rest when it adds up. A browser rounds its times, and counting each of
-      // them out would stop the fluid in one picture and double it in the next.
-      const usual = Math.round(delta / dt),
-        count = Math.abs(owed - usual) < 0.75 ? usual : Math.min(4, Math.round(owed));
+      // At 60 pictures a second every one gets a step.
+      const count = Math.min(4, Math.round(owed));
       owed -= count;
       for (let i = 0; i < count; i++) step();
       if (count) gpu.filter(ink.dye);

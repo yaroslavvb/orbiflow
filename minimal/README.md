@@ -12,7 +12,7 @@ Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch agai
 | --- | --- | --- |
 | Play | Start or stop moving | Choose a pace, aim with the dial or follow a named generator. Select it again to release it. |
 | Centre | Return to the chosen place, also **R** | Choose a corner, cone or other named place. Select it again to clear it. |
-| View | Choose a projection | Adjust Zoom, Reach or Pull where applicable, Turn, Centre and the 0–100 ms Shutter. |
+| View | Choose a projection | Adjust Zoom, Reach or Pull where applicable, Turn, Centre and the Shutter, the part of each picture’s time that it stays open. |
 
 Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [radial projections](charts.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.
 
@@ -31,14 +31,15 @@ flowchart LR
   cell --> paths[Paths and places]
   paths --> camera
   hand[Gestures] --> camera[Camera path]
-  camera --> shutter[One set of sampled poses]
+  camera --> shutter[The instants of one exposure]
   shutter --> frame[One frame record]
   frame --> draw[Chart → fold → paint → marks]
   field --> draw
-  draw --> meter[Timing and episodes]
+  draw --> smear[Smear the gaps between instants]
+  smear --> meter[Skips and episodes]
 ```
 
-Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](view.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. Each tick then moves the camera, prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working.
+Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](view.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. At every picture the camera then takes one step, and the page prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working.
 
 A few objects carry everything between the modules.
 
@@ -52,7 +53,7 @@ A few objects carry everything between the modules.
 | `tc` | A Time + Color assignment, by generator for the link and by wall for the shader | [symmetry.js](symmetry.js) |
 | `state` | Everything a link can say, each choice by its id and as the object which that id stands for | [view.js](view.js) |
 | pose | Where the viewer stands. A `matrix` into the tile, the `copy` of the pattern there, `zoom` and `pan`, and the `course`, which keeps its place on the selected path | [camera.js](camera.js) |
-| `frame` | One picture, from its sampled poses to its timing | [frame.js](frame.js) |
+| `frame` | One picture, from the instants of its exposure to its timing | [frame.js](frame.js) |
 
 Points are columns, matrices are row-major and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
 
@@ -64,9 +65,10 @@ Points are columns, matrices are row-major and a line is the covector that vanis
 | Color and time constraints | [symmetry.js](symmetry.js), [solver/](solver/), [its sheet](ui/solver.js) |
 | Where to look and what to follow | [camera.js](camera.js), [paths.js](paths.js), [clock.js](clock.js) |
 | Projections | [charts.js](charts.js) |
-| How the hand moves the picture | [input.js](input.js), with the [contact tracker](input/contacts.js) and the [wheel](input/wheel.js). Pan, turn and zoom share one shutter path. |
+| How the hand moves the picture | [input.js](input.js), with the [contact tracker](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) both read. Pan, turn and zoom share one path. |
 | What to paint | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
-| How much motion and work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) and, for the grids of Jets, [fluid.js](prints/fluid.js) |
+| How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the second pass |
+| How much work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) and, for the grids of Jets, [fluid.js](prints/fluid.js) |
 | Controls | [shell.js](ui/shell.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
 | How a panel is written and kept up to date | [elements.js](ui/elements.js), [controls.js](ui/controls.js) |
 | Links | [view.js](view.js) |
@@ -130,7 +132,7 @@ flowchart LR
   sample --> paint[Pattern color]
   paint --> hue[Color shift]
   hue --> mark[Marks and chart rim]
-  mark --> light[Mean squared light over poses]
+  mark --> light[Mean light over the instants]
 ```
 
 A tile crossing changes orientation, color and the clock. The CPU reduces the camera to a nearby tile. The shader reduces each pixel by the same wall actions. The footprint of a pixel is measured before the fold, so a seam between two texture addresses does not inflate the blur.
@@ -146,6 +148,17 @@ Ink covers ink. The texture stores an amount beside the color, so an old plume f
 **Links.** A link records the view and settings, with the complete pose in `camera`. The viewer also reads the `v` orientation, `z` and `pan` of a link from the full app. Fluid history, the full app’s deep zoom and extra Peirce offsets are outside this format. A link whose assignment does not match the generators of its surface shows a warning and stays in the address bar until you choose new settings. Open **Time + Color** to select a replacement.
 
 **Quotient** tests symmetries of the cell and its side pairings. Scalene mirror triangles are already chambers. Where it finds no exact subdivision, the menu says **Quotient · fan**.
+
+### How a picture moves
+
+A screen that shows 60 pictures a second shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows four rules, taken from the full viewer.
+
+- **Every picture gets the same time.** [timing.js](timing.js) counts the refreshes of the screen and draws at every one or every few of them, for 60 pictures a second or as near as the screen allows. The camera and the pattern go on by one equal step. The moment at which the browser gets round to calling the page moves nothing.
+- **An exposure is one step long.** It covers the way since the picture before, behind the picture and never ahead of it. A stop is sharp in the next picture. When a step is longer than a 72nd of the shorter side of the screen, both ends of the exposure fade, and it goes on into the step before. That is where an eye can no longer follow and would see the ends as copies.
+- **Two passes close the gaps.** [render.js](render.js) draws up to six instants of the exposure exactly and adds up their light. [smear.js](render/smear.js) spreads that over the gap between two of them, along the way that each point goes. It finds the way from the derivatives of the chart, so no chart needs code of its own for it. At the size of a laptop an M4 draws Jets in 8 ms at rest, 9 at pace 4 and 13 at pace 16, and Pebbles in 3, 6 and 10.
+- **The hand is read at the time of the picture.** A trackpad may report 90 times a second. Taking whatever has come by then would move one picture by one report and the next by two. [trail.js](input/trail.js) reads between two reports, as far behind as the last one has been old, usually about 10 ms.
+
+In Chrome each picture is drawn right after the browser has taken the last one. The graphics card then has until the frame after the next for it, and a picture that takes long is still in time. While the picture moves the page leaves the address alone, because each change makes the browser redraw its own bar.
 
 ### What the meter counts
 
@@ -173,7 +186,7 @@ export default {
 }
 ```
 
-`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene, tc)` for constant uniforms, as numbers or flat lists. A pattern with a memory can implement `create(gpu, scene, run, tc)` returning `advance(frame)`, which gives the textures of each frame and may add a `grid` to its record. There `frame.scale` is the number of backing pixels to a unit of length in the middle of the chart. GPU resources belong to the renderer. A static pattern omits `animated`.
+`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene, tc)` for constant uniforms, as numbers or flat lists. A pattern can say how many `instants` an exposure needs to blur what its clock moves, as [Clocks](prints/clocks.js) does. A pattern with a memory can implement `create(gpu, scene, run, tc)` returning `advance(frame)`, which gives the textures of each frame and may add a `grid` to its record. There `frame.scale` is the number of backing pixels to a unit of length in the middle of the chart. GPU resources belong to the renderer. A static pattern omits `animated`.
 
 **Add a projection.** A chart maps coordinates in view radii, positive y upward, into model space. Add an entry to `charts` in [charts.js](charts.js) and a glyph with the same id to `symbols` in [icons.js](ui/icons.js). This flat chart doubles the apparent size.
 
@@ -186,13 +199,13 @@ export default {
 }
 ```
 
-Use `H`, `E` or `S`. For a bounded chart supply matching `edge(z)` and `edgeGLSL` expressions, positive inside. The CPU uses the forward map to anchor gestures, the GPU uses its GLSL equivalent for every pixel. Check the inverse with a round trip. The head of [charts.js](charts.js) lists what else a chart can say, such as its own way to follow a drag or a horizon that stays level.
+Use `H`, `E` or `S`. For a bounded chart supply matching `edge(z)` and `edgeGLSL` expressions, positive inside. The CPU uses the forward map to anchor gestures and the inverse to measure how far a picture goes, the GPU uses the GLSL equivalent for every pixel. Check the inverse with a round trip. The head of [charts.js](charts.js) lists what else a chart can say, such as its own way to follow a drag or a horizon that stays level.
 
-**Change the shutter.** [shutter.js](shutter.js) accepts a function from sample index and count to a fraction of elapsed exposure. For more weight near the present try `shutter((i,n) => Math.sqrt((i+.5)/n))` in [camera.js](camera.js). Marks and patterns share every pose. A stationary camera costs one sample. After 90 moving exposures the shutter can halve the number of samples if more than five pictures were lost, or double it when none were lost. The requested duration stays fixed.
+**Change the shutter.** [shutter.js](shutter.js) accepts a function that gives the light at `x` steps back, where `soft` is the part of the step before that the exposure also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js). Marks and patterns share every instant. A still picture takes one, and a moving one takes one for every six pixels of its way, up to six. When the graphics card needs almost all of a picture’s time, fewer stand further apart, down to three, and the exposure keeps its length. Add `shutter=0` to a link to compare with sharp pictures.
 
 ## Choosing an implementation for each stage
 
-The app calls `run(stage, input, standard)` from [compute.js](compute.js) at every stage. Each has one built-in implementation. The app uses `compute()` with no overrides. Changing the shutter sample count leaves the display resolution and physics alone.
+The app calls `run(stage, input, standard)` from [compute.js](compute.js) at every stage. Each has one built-in implementation. The app uses `compute()` with no overrides. Changing the number of instants leaves the display resolution and physics alone.
 
 | Stage | When it runs | What an implementation returns or writes |
 | --- | --- | --- |
@@ -203,7 +216,7 @@ The app calls `run(stage, input, standard)` from [compute.js](compute.js) at eve
 | `pressure` | Each half of a fluid step | Return the pressure and corrected velocity textures in that order |
 | `advect` | Each half of a fluid step | Transport `flow` into `velocity` |
 | `ink` | Each fluid step | Write the ink, with what the jets lay, into `painted` and transport it into `dye` |
-| `shutter` | Each picture | Sample count from 1 to 24, or to 12 on a touch screen, reduced to one at rest |
+| `shutter` | Each moving picture | Number of instants from 1 to 6. The input has the length of the blur in `pixels` and the `suggested` number |
 | `display` | Each picture | Backing pixels per CSS pixel |
 
 The fluid passes share a `write(target, expression, inputs)` helper. Give it the `dt` of the input, which is half a step for the flow. Preserve the output textures and never sample from the texture being written. An alternative can replace a pass or reuse the standard implementation with different parameters.
@@ -226,11 +239,11 @@ The first estimate that fits wins. The flow of the landing pattern is 226 texels
 
 ## What one frame records
 
-[frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the poses, sample count, clock and marks from that record and attaches the actual drawing buffer and fluid texture dimensions. [telemetry.js](telemetry.js) adds timing and lost pictures. The status bar and the next shutter decision read that same record.
+[frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the instants, the clock and the marks from that record and attaches the drawing buffer, the grids of the fluid and the work of the graphics card. [skips.js](skips.js) adds how long the picture before stood, what was lost and why. The status bar, the next choice of instants and the episodes read that same record.
 
-Inspect `minimal.frame()` in the console. `exposure.samples` equals the number of poses in `views`. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink. `minimal.episodes()` shows recent completed episodes.
+Inspect `minimal.frame()` in the console. `step` is how many pixels the picture went, and `exposure` has the length of its blur in `pixels` and its number of `samples`, which equals the number of `views`. `work.ms`, the time on the graphics card, and `taken.ms`, how late in its frame the browser had the picture, come two or three pictures later, so keep the record and look again. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink. `minimal.episodes()` shows recent completed episodes.
 
-The meter estimates timing from browser callbacks. The collector receives an episode summary with the last buffer size and maximum sample count, never pose arrays or textures. A change of the flow’s grid starts a new episode, a change of the ink’s sheet does not. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.
+The collector receives a summary of the moving pictures of an episode, never poses or textures. What a browser cannot measure is left out. A change of the flow’s grid starts a new episode, a change of the ink’s sheet does not. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.
 
 ## Run and check
 
@@ -244,4 +257,4 @@ npm run build
 
 Open `dist/index.html` directly, or serve `dist` with a static file server. For deployment, `node build.mjs --out=public/index.html --build=revision` sets the output path and identifies the revision in visit summaries. The default revision is `standalone`. An import from outside this directory fails the build.
 
-[The independent tests](test/) check source isolation, catalog geometry and round trips, cut edits, timing, presentations and constraints.
+[The independent tests](test/) check source isolation, catalog geometry and round trips, cut edits, presentations and constraints. They also run the clock, the skip meter and the hand against a simulated screen that knows which pictures it missed.

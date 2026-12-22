@@ -1,7 +1,7 @@
 // Compile a Conway signature, with its optional parameters, into one cell of
 // the tiling, the walls around it and the group they generate.
 import { rebase } from './geometry.js';
-import { spaces } from './math.js';
+import { spaces, total } from './math.js';
 import { placesOf } from './names.js';
 import { parseSignature } from './signature.js';
 import { presentation } from './solver/presentation.js';
@@ -39,7 +39,7 @@ export function surface(source) {
     faces,
     walls,
     vertices,
-    scale: radii.reduce((a, b) => a + b) / radii.length,
+    scale: total(radii) / radii.length,
     inradius: Math.min(...radii),
     features,
     generators,

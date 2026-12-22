@@ -1,6 +1,7 @@
 import { chartShader } from './charts.js';
 import { gpu } from './render/gpu.js';
-import marks from './render/marks.js';
+import signs from './render/marks.js';
+import smear from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
 import { maxSamples } from './shutter.js';
 
@@ -20,14 +21,20 @@ const sample = `
   const vec3 paper = vec3(19.,19.,23.) / 255.;`;
 
 // Everything visible at one instant, including marks and the chart edge.
-// The picture is the mean light of the instants in one exposure.
+// The picture is the mean light of the instants in one exposure. An instant
+// has a camera and a lens, the copy the camera stands in, a share of the light
+// and a time. From one to the next a point hardly moves in its tile, so each
+// folds on from the way that the last one took. Rounding grows along a way, so
+// a far point folds from the start.
 const picture = `
-  uniform float time;
   uniform vec2 size;
   uniform int count;
   uniform mat3 camera[${maxSamples}];
   uniform vec3 lens[${maxSamples}];
   uniform vec4 copies[${maxSamples}];
+  uniform vec2 instants[${maxSamples}];
+  uniform int more; // another pass follows, and takes light
+  Way way = here;
   vec3 shade(vec2 xy, int i) {
     vec2 z = (xy-lens[i].xy)*vec2(1.,-1.)/lens[i].z;
     vec3 q = projectScreen(z), dx = dFdx(q), dy = dFdy(q);
@@ -37,23 +44,23 @@ const picture = `
     float step2 = dot(dx.xy,dx.xy)+dot(dy.xy,dy.xy)+curvature*(dx.z*dx.z+dy.z*dy.z);
     s.pixel = sqrt(max(1e-12,step2*.5))/cellScale;
     s.tile = camera[i]*q;
-    vec4 copy = copies[i];
-    s.p = fold(s.tile,copy,s.wall,s.edge,s.transform);
+    if (s.tile.z > 20.) way = here;
+    s.p = fold(s.tile,way,s.wall,s.edge);
+    s.transform = way.map;
+    vec4 copy = act(copies[i],way.word);
     s.edge = edgeDistance(s.edge)/cellScale;
     s.xy = tangent(local*s.p);
     s.uv = grid(project(s.p));
     s.ink = copy.x; s.clock = copy.yz; s.parity = copy.w;
-    s.phase = fract((copy.z*time + PERIOD*copy.y)/PERIOD);
+    s.phase = fract((copy.z*instants[i].y + PERIOD*copy.y)/PERIOD);
     return min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
   }
   void main() {
     vec2 xy = vec2(uv.x,1.-uv.y)*size;
-    vec3 light = vec3(0.);
-    for (int i = 0; i < count; i++) {
-      vec3 c = shade(xy,i);
-      light += c*c;
-    }
-    result = vec4(sqrt(light/float(count)),1.);
+    vec4 light = vec4(0.);
+    for (int i = 0; i < count; i++) light += instants[i].x*vec4(lightOf(shade(xy,i)),1.);
+    light /= light.a;
+    result = more == 1 ? light : vec4(colorOf(light.rgb),1.);
   }`;
 
 export function renderer(canvas, run) {
@@ -76,9 +83,10 @@ export function renderer(canvas, run) {
         memory,
         simulation: restart ? field.create?.(memory, scene, run, tc) : current.simulation,
         pass: display.pass(
-          [scene.glsl, chartShader(projection), sample, field.glsl, marks.glsl, picture].join('\n'),
-          { ...scene.uniforms(tc), ...field.setup?.(scene, tc), ...marks.setup(scene, display) },
+          [scene.glsl, chartShader(projection), sample, field.glsl, signs.glsl, picture].join('\n'),
+          { ...scene.uniforms(tc), ...field.setup?.(scene, tc), ...signs.setup(scene, display) },
         ),
+        smear: display.pass([scene.glsl, chartShader(projection), smear].join('\n')),
       };
     } catch (error) {
       display.dispose();
@@ -96,25 +104,31 @@ export function renderer(canvas, run) {
     frame.work = watch.time(() => paint(frame));
   }
   function paint(frame) {
-    const { views, size, time, exposure, layers } = frame;
+    const { views, size, time, delta, marks, smear } = frame;
     const { display, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
     const { grid, ...textures } = simulation?.advance({ ...frame, scale: dpr * frame.scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    current.pass(null, {
+    // A second pass closes the gaps with taps of a pixel and a half, or more
+    // where a gap is very long.
+    const taps = Math.min(40, Math.ceil(((smear?.pixels ?? 0) * dpr) / 1.5)),
+      light = taps > 1 ? display.sheet(width, height) : null;
+    current.pass(light, {
       ...textures,
       ...frame.uniforms,
-      ...layers[1],
+      ...marks,
       size,
       dpr,
-      time,
-      count: exposure.samples,
+      count: views.length,
+      more: light ? 1 : 0,
       camera: views.map((v) => v.matrix),
       lens: views.flatMap((v) => [...v.center, v.radius]),
       copies: views.flatMap((v) => v.copy),
+      instants: views.flatMap((v) => [v.light, time - v.ago * delta]),
     });
+    if (light) current.smear(null, { ...frame.uniforms, ...smear, light, size, taps });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
     frame.gpu = { ...grid, renderW, renderH };
   }

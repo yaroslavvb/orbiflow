@@ -25499,3 +25499,61 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 **Not tried.** His devices, Safari itself, Firefox, and any real phone's or tablet's speed.
 
 **Waiting for his look** · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&print=jets) beside [the full app's](https://yaroslavvb.github.io/orbiflow/#k=*642) · [the landing picture](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [how the Jets work](minimal/README.md#what-one-sample-means).
+
+## Mon 21 Dec 2026 · n-1221-221034-1 · Minimal Slow: sharp while it moves, even steps, and a meter that counts · Hub #508
+
+<!-- orbiflow-report jerk 2026-12-21T22:10:34-08:00 -->
+> The second issue is the motion blur and jitter. Compare. https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=332&print=jets&rate=4&play=1 do the corresponding one in Orbiflow minimal. The quality of the original is much higher. It's much sharper, and in the new one, things look blurry while moving. There should still be motion blur, but the current motion blur doesn't seem to be implemented correctly. Also, the instrumentation in the minimal one doesn't seem to be correct. It shows no skips, but I can see visible skips. Make sure you reuse the lessons learned in creating proper instrumentations in the original one, which counted the jerks, and reuse them in the minimal one.
+
+**Class and result.** Everything that moves in Minimal Slow: Play, a drag, a wheel, a pinch, a turn and the patterns' own motion, on every symbol, chart and print. His link is the example. A moving picture is now as sharp as in the full app, every step is equal, and the meter counts a picture that comes late, whoever held it up.
+
+| His link, at the size of his window | Before | Now | The full app |
+| --- | ---: | ---: | ---: |
+| Length of the blur | 3.6 steps, 30 px | 1.05 steps, 9 px | 1.5 steps, 8 px |
+| Detail left along the motion | 36 % | 66 % | 63 % |
+| Steps of a steady slide, off by at most | 14.8 % | .4 % | |
+| One picture on the mini's M4 | 19.5 ms | 7.5 ms | 10.8 ms |
+| Counts a picture that the graphics card finishes late | no | yes | yes |
+
+**What was wrong.** His laptop's own episodes of 22:08 to 22:10 (37514 to 37528, build `5366f7b7`) say 0 skips over 1,610 pictures of Play, with frames at most 17.7 ms apart, and nothing about the graphics card.
+
+- *Blur.* The shutter was open for a fixed 60 ms, 3.6 pictures long. The number is from his note of 19 Dec (n-1219-215331-1), when Minimal had no blur at all. The full app's rule is one step.
+- *Jitter.* A picture stood where the page was when the browser got round to calling it, some milliseconds late, and took whatever reports of the hand had come by then, two in one picture and three in the next.
+- *Late pictures.* Each drew 24 whole samples. By the full app's own readings his laptop needs about .8 of the mini's time, so the old page took an estimated 15 of the 16.7 ms there are, and any small delay cost a refresh.
+- *The meter* had one witness, the times of the browser's frames. The browser calls evenly while the graphics card finishes late. So it said 0.
+
+**The meter first.** The new account ([skips.js](minimal/skips.js)) carries over the full app's rules. A refresh at which a picture was due and the old one stayed is lost, a skip that has begun is a skip, and the rate is the full one less the skips of the last second, so the two numbers cannot disagree. The frame, the moment when the browser had the picture and the moment when the card was done each say when it came. The latest decides, so one delay counts once. Its first test is his case: 120 Hz, every frame even, a card that is late for one picture in 75. There the old meter says 0. Pointing at the line shows what the last picture took, and the telemetry now has the card's time, the handover, the step, the blur and the cause of each skip.
+
+**Then the picture.**
+
+- An exposure is one step long, behind the picture, averaged as light. A step too long for an eye to follow fades at both ends, as in the full app.
+- At most six instants are drawn exactly. A second pass smears the gap between two of them along the way of each point, on every chart. When the card is tight fewer stand further apart, and the blur keeps its length.
+- Each picture goes on by the same time, counted in refreshes. Chrome draws it right after taking the last one, which leaves the card a refresh more.
+- The hand is read at the time of the picture, between two of its reports, about 10 ms behind.
+- The address is written when the view comes to rest, not five times a second during Play, for each change makes the browser redraw its bar.
+
+**How it was checked.** 82 unit tests. The clock, the meter and the hand run against a simulated screen that knows which pictures it missed. Thirty faults put into the code on purpose are all caught. Moving pictures were held to the mean of 64 exact instants, 49 chosen cases and 56 at random: at most 4.3 levels of 255 off on average, the light of the chosen ones within .3 %. A new probe does the same with 48 sharp views. On `332` it finds 88 to 350 of 1,000 pixels far off in the page of before, and none now. Five probes in Chrome on the mini and 14 views in the Mac's own WebKit. Two rounds of readers, each with skeptics who tried the findings and the fixes. One proposed fix would have hidden most skips in Safari, and the test that catches it stays.
+
+- 0. The class was all motion: every chart and print, Play on the 126 symbols of the catalog and eight typed ones, drags, wheels, turns, pinches, first pictures and stops.
+- 2, 6. Driven with the same events, one finger, two, a pen with a finger, a trackpad and a wheel go, turn and zoom as far as before, to a tenth of a pixel.
+- 3. One shutter for print, marks and rim, behind the picture, evenly spaced, averaged as light, and as long when the quality steps down.
+- 7. At rest nothing changes: 77 symbols over all charts and prints differ from the page of before by one level of 255 at most.
+- 8. The cost is in the table.
+- 10. The meter came first, with his case as its test.
+
+**What a link means now.** `shutter=` is a percentage of one step, 100 unless given, and `shutter=0` still switches the blur off. It was milliseconds for two days.
+
+**Known, and left.**
+
+- On a page held below 60 pictures a second, such as an iPad in Low Power Mode, Play and a glide slow down instead of leaping, as in the full app.
+- For the one picture at a sharp corner of a very fast drag, edges show copies.
+- Play races on the typed `o*3342`, whose first cone lies far from the opening view, and a lost graphics context leaves the page black until it is loaded again. Both are older than this change. A fix of five lines for the second was tried and works.
+
+**His to decide.**
+
+- With the same link the two apps move differently. Play in the full app slides `332` at 400 px a second. Minimal turns it about its cone of order 3, at 218 px a second near the middle and up to 632 at the rim. With `&dir=0&rate=2.4` Minimal moves like the full app.
+- The card of View still has a slider for the shutter. No note of his asked for it.
+
+**Not tried.** His M5, the iPads, the Pixels, Safari itself, Firefox. What a picture takes on his own card is an estimate until his first visit reports it.
+
+**Waiting for his look** · in Chrome on the M5: [his link in Minimal](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&rate=4&play=1) beside [the full app](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=332&print=jets&rate=4&play=1), and [Minimal with the full app's motion](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&dir=0&rate=2.4&play=1) · [how a picture moves and what the meter counts](minimal/README.md#how-a-picture-moves).

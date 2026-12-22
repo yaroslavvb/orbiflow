@@ -1,6 +1,7 @@
-// A trackpad already sends its momentum tail. Integrate its pixel deltas
-// exactly once. Discrete wheel zoom and dial actions need a short glide.
-import { clamp } from '../math.js';
+// A trackpad already sends its momentum tail. Follow the trail of its pixel
+// deltas. Discrete wheel zoom and dial actions need a short glide.
+import { clamp, minus } from '../math.js';
+import { trail } from './trail.js';
 import { locate, reducedMotion } from './contacts.js';
 
 const turnPerPixel = Math.PI / 520;
@@ -24,9 +25,11 @@ function portion(left, dt) {
 }
 
 export function wheel(canvas, emit, touch, midpoint) {
+  const slide = trail();
   let left, pivot, gesture, slideEnd, quietEnd;
   function stop() {
-    left = { x: 0, y: 0, zoom: 0, turn: 0 };
+    left = { zoom: 0, turn: 0 };
+    slide.start(0, [0, 0]);
     gesture = null;
     slideEnd = quietEnd = 0;
   }
@@ -41,7 +44,8 @@ export function wheel(canvas, emit, touch, midpoint) {
     const x = e.deltaX * unit,
       y = e.deltaY * unit;
     if (!x && !y) return;
-    const action = wheelAction(e, t <= slideEnd);
+    const sliding = t <= slideEnd,
+      action = wheelAction(e, sliding);
     slideEnd = action === 'pan' ? t + 120 : 0;
     pivot = locate(canvas, e);
     if (action === 'turn') left.turn += (y || x) * turnPerPixel;
@@ -49,8 +53,10 @@ export function wheel(canvas, emit, touch, midpoint) {
       const speed = e.ctrlKey && !e.deltaMode ? 0.01 : 0.002;
       left.zoom += clamp(-(y || x) * speed, -0.7, 0.7);
     } else {
-      left.x -= x;
-      left.y -= y;
+      // The fingers went the way of the first event in the time before it.
+      const { place } = slide.marks().at(-1);
+      if (!sliding) slide.add(t - 8, place);
+      slide.add(t, minus(place, [x, y]));
     }
   }
 
@@ -77,25 +83,22 @@ export function wheel(canvas, emit, touch, midpoint) {
     }
   }
 
-  function step(dt) {
-    const { x, y } = left,
+  function step(now, dt) {
+    const [a, b] = slide.read(now),
+      [x, y] = minus(b, a),
       zoom = portion(left.zoom, dt),
       turn = portion(left.turn, dt),
       pan = x || y;
     if (!pan && !zoom && !turn) return !!gesture;
-    left = { x: 0, y: 0, zoom: left.zoom - zoom, turn: left.turn - turn };
+    left = { zoom: left.zoom - zoom, turn: left.turn - turn };
     const from = pan ? midpoint() : pivot;
     const to = [from[0] + x, from[1] + y];
     emit({ from, to, scale: Math.exp(zoom), angle: turn }, pan ? 'wheel' : 'gesture');
     return true;
   }
-  function zoomBy(logScale, ...at) {
-    pivot = at.length ? at : midpoint();
-    left.zoom += logScale;
-  }
-  function targetZoom(logScale) {
-    left.zoom = 0;
-    zoomBy(logScale);
+  function zoomBy(logScale) {
+    pivot = midpoint();
+    left.zoom = logScale;
   }
   function turnBy(radians) {
     pivot = midpoint();
@@ -105,5 +108,5 @@ export function wheel(canvas, emit, touch, midpoint) {
   canvas.addEventListener('wheel', scroll, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
     canvas.addEventListener(type, native, { passive: false });
-  return { step, stop, zoomBy, targetZoom, turnBy };
+  return { step, stop, zoomBy, turnBy };
 }

@@ -57,8 +57,15 @@ async function probe() {
     await page.waitForFunction(()=>minimal.frame().exposure.samples>1);
     const frame = await page.evaluate(()=>minimal.frame());
     assert.ok(frame.view.paused && frame.view.playing);
-    assert.deepEqual(frame.layers.map(l=>l.id),['jets','marks']);
-    assert.ok(frame.layers.every(l=>l.given===60));
+    assert.equal(frame.marks.show,1);
+    assert.ok(frame.exposure.pixels>=frame.step && frame.exposure.pixels<=2*frame.step+1e-9);
+    // The address waits for the view to come to rest.
+    const address = page.url();
+    await page.waitForFunction(id=>minimal.frame().id>id+30,frame.id);
+    assert.equal(page.url(),address);
+    assert.match(await page.innerText('#fps-meter'),/^\d+ fps\* · \d+ skips?$/);
+    await page.hover('#fps-meter');
+    assert.match(await page.getAttribute('#fps-meter','title'),/ms into a frame and has a blur of \d+\.\d px/);
     await page.click('#go2');
     await page.mouse.move(viewport.width/2,viewport.height/2);
     await page.mouse.wheel(0,-120);
@@ -122,20 +129,23 @@ async function probe() {
     await page.waitForFunction(()=>window.minimal?.frame()?.view.sig==='3333');
     assert.match(await page.evaluate(()=>minimal.link()),/p=02a.a13&c=2.8_0.1_0/);
     assert.equal(await page.innerText('body > output'),'');
-    // On the real clock the browser and the graphics card answer for every
-    // picture, and the line has a rate and a count.
+    // On the real clock every picture goes one equal step. None is drawn inside
+    // a frame, and the browser and the graphics card answer for each.
     await page.evaluate(()=>minimal.change({ sig:'2222',print:'pebbles',rate:4,playing:true,paused:false }));
-    const told = await page.evaluate(async ()=>{
+    const flow = await page.evaluate(async ()=>{
       const seen = new Map();
+      let inside = 0;
       for (let n=0; n<90; n++) {
-        await new Promise(requestAnimationFrame);
-        seen.set(minimal.frame().id,minimal.frame());
+        const now = await new Promise(requestAnimationFrame), picture = minimal.frame();
+        inside += picture.now===now;
+        seen.set(picture.id,picture);
       }
       const all = [...seen.values()].slice(5,-9);
-      return all.length>20 && all.every(p=>p.work.answered && p.taken.ms>0 && p.fps!==null);
+      return { inside, steps:all.map(p=>p.step), told:all.every(p=>p.work.answered && p.taken.ms>0 && p.fps!==null) };
     });
-    assert.ok(told);
-    assert.match(await page.innerText('#fps-meter'),/^\d+ fps\* · \d+ skips?$/);
+    assert.equal(flow.inside,0);
+    assert.ok(flow.steps.length>20 && Math.max(...flow.steps)<1.02*Math.min(...flow.steps),flow.steps.join(' '));
+    assert.ok(flow.told);
     // An old duplicate-generator assignment has no unambiguous meaning.
     // Don't overwrite its URL while displaying the warning and fallback.
     const old = '#k=oooo&print=pebbles&tc=c2.0.1.0.0.0.0.0.0.0.0.0.0.0.0';

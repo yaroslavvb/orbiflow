@@ -236,12 +236,12 @@ export function shell(viewer) {
   }
   function explain() {
     if (!latest) return '';
-    const { beat, taken, work } = latest,
+    const { beat, taken, work, exposure } = latest,
       ms = (x) => (x ? x.toFixed(1) : '?') + ' ms';
     return [
       `One skip is one picture left out, and the rate is ${beat.drawHz} less those of the last second.`,
       `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
-      `${ms(taken.ms)} into a frame.`,
+      `${ms(taken.ms)} into a frame and has a blur of ${exposure.pixels.toFixed(1)} px.`,
       '* The display can still miss one that came in time.',
     ].join(' ');
   }

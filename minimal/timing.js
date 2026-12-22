@@ -1,4 +1,4 @@
-// Which frames of the browser get a picture.
+// Which frames of the browser get a picture, and when in them it is drawn.
 import { total } from './math.js';
 
 // A screen refreshes at one of these rates. A page that is held back beats
@@ -67,5 +67,33 @@ export function pacing() {
       if (draw) due = refresh + div;
       return { draw, at: grid, refresh, div, hz, drawHz: hz / div, nominalMs: 1000 / hz, dt: div / hz };
     },
+  };
+}
+
+// Chrome hands a picture over at the end of its own frame, and runs a task
+// right after that. The next picture is drawn there, so the graphics card has
+// until the frame after the next for it. Safari can put such a task off, and
+// draws in the frame itself. Tell in which frame the browser had the newest
+// picture, and how long after the time of that frame.
+export const ahead = !!globalThis.scheduler?.postTask;
+export function handover(draw, tell) {
+  let waiting;
+  function run() {
+    if (!waiting) return;
+    const { now, beat } = waiting,
+      taken = () => tell(beat, performance.now() - now);
+    waiting = null;
+    if (ahead) taken();
+    if (beat.draw) draw(now, beat);
+    if (!ahead) taken();
+  }
+  // Chrome holds every task back from a press to its next frame.
+  const press = ['pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel'];
+  if (ahead) for (const type of press) addEventListener(type, run, { capture: true, passive: true });
+  return (now, beat) => {
+    run();
+    waiting = { now, beat };
+    if (ahead) scheduler.postTask(run, { priority: 'user-blocking' });
+    else run();
   };
 }

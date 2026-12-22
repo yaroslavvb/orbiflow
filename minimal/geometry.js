@@ -19,7 +19,7 @@ export const colorAt = (bits, i) => (bits ? (bits >> (3 * i)) & 7 : i);
 export const wallActions = (scene, { walls, generic, n, m }) =>
   walls.map(({ perm, time, reverse }, i) => [
     generic ? pack(perm) : perm[0] / n,
-    -time / m,
+    (reverse ? time : -time) / m,
     reverse ? -1 : 1,
     scene.walls[i].what.flip ? -1 : 1,
   ]);
@@ -57,7 +57,7 @@ export function rebase({ G, walls }, tc, pose) {
       const combined = tc.generic
         ? pack(tc.walls[wall].perm.map((i) => colorAt(copy[0], i)))
         : (copy[0] + color) % 1;
-      copy = [combined, (sign * (copy[1] + time)) % 1, sign * copy[2], hand * copy[3]];
+      copy = [combined, (sign * copy[1] + time) % 1, sign * copy[2], hand * copy[3]];
     }
   }
   return { ...pose, matrix: G.fix(matrix), copy };
@@ -122,10 +122,17 @@ export function kernel(surface) {
     vec2 disc(vec2 uv) { return low + uv*span; }
     vec2 grid(vec2 z) { return (z-low)/span; }
 
-    // Fold a point and retain the group word's action on color and time.
+    // What a wall does to the ink, the clock and the hand of a copy, or to
+    // what the walls before it have done.
     uniform vec4 shifts[MAX_WALLS];
-    vec3 fold(vec3 p, inout vec4 copy, out int wall, out float edge, out mat3 transform) {
-      transform = mat3(1);
+    vec4 act(vec4 copy, vec4 w) { return vec4(crossColor(copy.x,w.x),copy.y*w.z+w.y,copy.zw*w.zw); }
+
+    // A way leads from the tile of a point into the cell, and word is what the
+    // walls on it do. Fold on from the end of the way so far.
+    struct Way { mat3 map; vec4 word; };
+    const Way here = Way(mat3(1.),vec4(0.,0.,1.,1.));
+    vec3 fold(vec3 p, inout Way way, out int wall, out float edge) {
+      p = way.map*p;
       for (int step = 0; step < ${fold.limit}; step++) {
         edge = 1e5; wall = -1;
         for (int i = 0; i < wallCount; i++) {
@@ -133,11 +140,8 @@ export function kernel(surface) {
           if (d < edge) { edge = d; wall = i; }
         }
         if (edge >= -${fold.gpu}) break;
-        mat3 M = crossWall[wall];
-        p = M*p;
-        transform = M*transform;
-        vec4 act = shifts[wall];
-        copy = vec4(crossColor(copy.x,act.x), (copy.y+act.y)*act.z, copy.zw*act.zw);
+        p = crossWall[wall]*p;
+        way = Way(crossWall[wall]*way.map,act(way.word,shifts[wall]));
       }
       return p;
     }`;

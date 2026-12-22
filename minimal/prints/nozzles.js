@@ -1,21 +1,8 @@
 // Every feature of a surface carries jets. A jet starts beside its feature and
 // blows away from it, so a corner wears a flower and a cone a pinwheel.
 import { rebase } from '../geometry.js';
-import {
-  TAU,
-  apply,
-  clamp,
-  compose,
-  dot,
-  flip,
-  horo,
-  minus,
-  mul,
-  near,
-  rotation,
-  sum,
-  unit,
-} from '../math.js';
+import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../math.js';
+import { fixes } from '../names.js';
 import { recolors } from '../palette.js';
 
 // The jets for a given radius of the nozzles.
@@ -78,7 +65,7 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
   function line({ home, kind: type, length = TAU }) {
     const line = kind === 'S' ? mul(home, rotation(left)) : home,
       point = apply(home, G.origin);
-    const beside = walls.findIndex((w) => w.what.type === 'mirror' && near(apply(w.matrix, point), point));
+    const beside = walls.findIndex((w) => w.what.type === 'mirror' && fixes(w, point));
     if (features.length > 1)
       return [jet(line, left, 1.3 * radius, 0, { sway: type === 'mirror' ? 0.75 : 0.55, beside })];
     return [0, 1, 2].map((own) =>

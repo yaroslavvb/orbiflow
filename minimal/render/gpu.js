@@ -13,6 +13,9 @@ precision highp sampler2D;
 precision highp int;
 in vec2 uv;
 out vec4 result;
+// The light that a color of the screen gives, and the color of some light.
+vec3 lightOf(vec3 c) { return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
+vec3 colorOf(vec3 l) { return mix(l*12.92,1.055*pow(l,vec3(1./2.4))-.055,step(.0031308,l)); }
 `;
 
 const options = { alpha: false, antialias: false, powerPreference: 'high-performance' };
@@ -48,12 +51,23 @@ export function gpu(canvas) {
     const texture = allocate(sampler, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : sampler);
     const levels = mipmaps ? Math.floor(Math.log2(size)) + 1 : 1;
     // An address rounded to half floats would act like a steady current.
-    gl.texStorage2D(T, levels, lookup ? gl.RGBA32F : gl.RGBA16F, size, size);
+    return { size, ...target(texture, levels, lookup ? gl.RGBA32F : gl.RGBA16F, size, size) };
+  }
+  function target(texture, levels, format, width, height) {
+    gl.texStorage2D(T, levels, format, width, height);
     const buffer = own('Framebuffer');
     gl.bindFramebuffer(F, buffer);
     gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
     const release = () => (gl.deleteFramebuffer(buffer), gl.deleteTexture(texture));
-    return { texture, buffer, size, release };
+    return { texture, width, height, buffer, release };
+  }
+  // The picture between two passes. It keeps light, in the eight bits of a
+  // screen, and is made again when the canvas has another size.
+  let light;
+  function sheet(width, height) {
+    if (light?.width === width && light.height === height) return light;
+    light?.release();
+    return (light = target(allocate(gl.LINEAR), 1, gl.SRGB8_ALPHA8, width, height));
   }
   function filter(field) {
     gl.bindTexture(T, field.texture);
@@ -74,8 +88,9 @@ export function gpu(canvas) {
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
   }
-  // A pass fills a field, or the canvas. It takes each uniform by name from
-  // the values of the draw or its own constants. An empty list stays zero.
+  // A pass fills a field, the sheet or the canvas. It takes each uniform by
+  // name from the values of the draw or its own constants. An empty list stays
+  // zero.
   function pass(fragment, constants) {
     const program = own('Program');
     attach(program, gl.VERTEX_SHADER, triangle);
@@ -89,9 +104,9 @@ export function gpu(canvas) {
       return { type, key: name.split('[')[0], at: gl.getUniformLocation(program, name) };
     });
     return (target, values) => {
-      const { buffer = null, size } = target ?? {};
+      const { buffer = null, width, height } = target ?? canvas;
       gl.bindFramebuffer(F, buffer);
-      gl.viewport(0, 0, size ?? canvas.width, size ?? canvas.height);
+      gl.viewport(0, 0, width, height);
       gl.useProgram(program);
       let unit = 0;
       for (const { type, key, at } of uniforms) {
@@ -111,5 +126,5 @@ export function gpu(canvas) {
   function dispose() {
     while (releases.length) releases.pop()();
   }
-  return { gl, pass, field, filter, texture, dispose };
+  return { gl, pass, field, sheet, filter, texture, dispose };
 }

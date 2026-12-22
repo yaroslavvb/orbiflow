@@ -3,7 +3,7 @@
 // timeline. Optical zoom never alters the surface or its symmetries.
 import { contacts } from './input/contacts.js';
 import { wheel } from './input/wheel.js';
-import { mul } from './math.js';
+import { minus, mul } from './math.js';
 
 // Move the model straight from q back to p. Every address in the hyperbolic
 // plane has a fixed orientation. Consecutive slides then cancel at a shared
@@ -23,9 +23,7 @@ export function input(canvas, state, eye, reset) {
     const local = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
     const point = (z) => projection.toModel(z, radial?.value);
     const allowed = (z) => projection.edge(z) > (radial?.inset ?? 0.002);
-    const dx = to[0] - from[0],
-      dy = to[1] - from[1],
-      pixels = Math.hypot(dx, dy);
+    const [dx, dy] = minus(to, from);
     // When the picture itself pans, the finger stays on the same chart point.
     let a = local(from),
       b = projection.pans ? a : local(to);
@@ -37,9 +35,9 @@ export function input(canvas, state, eye, reset) {
     }
     // Compress unusually large deltas without crossing a finite rim.
     for (let i = 0; i < 16 && !allowed(b); i++) b = b.map((x) => x / 2);
-    if (pixels > 1e-7) {
+    if (Math.hypot(dx, dy) > 1e-7) {
       if (projection.pans) eye.shift(dx, dy, source);
-      else eye.transform(projection.slide?.(a, b) ?? carry(scene.G, point(a), point(b)), pixels, source);
+      else eye.transform(projection.slide?.(a, b) ?? carry(scene.G, point(a), point(b)), source);
     }
     // Positive screen angle is clockwise. A model's y axis points up.
     if (angle && !projection.level) eye.turn(radial ? scene.G.origin : point(b), angle);
@@ -57,15 +55,14 @@ export function input(canvas, state, eye, reset) {
 
   return {
     step(now, dt) {
-      const active = touch.step(now);
-      return scroll.step(dt) || active;
+      const active = touch.step(now, dt);
+      return scroll.step(now, dt) || active;
     },
     stop() {
       touch.stop();
       scroll.stop();
     },
-    zoomBy: scroll.zoomBy,
     turnBy: scroll.turnBy,
-    zoomTo: (z) => scroll.targetZoom(Math.log(z / eye.view().zoom)),
+    zoomTo: (z) => scroll.zoomBy(Math.log(z / eye.view().zoom)),
   };
 }

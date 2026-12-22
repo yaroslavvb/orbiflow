@@ -6,6 +6,7 @@ export default {
   id: 'clocks',
   name: 'Clocks',
   animated: true,
+  instants: 4, // in an exposure, for the edge of the ink that moves through a scroll
   setup: (scene, { n }) => ({
     clockInks: palette(n).flatMap(({ deep, light }) => deep.map((v, k) => 0.3 * v + 0.7 * light[k])),
   }),

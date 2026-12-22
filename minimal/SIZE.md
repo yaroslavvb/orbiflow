@@ -1,18 +1,18 @@
 # Minimal Slow source size
 
-The standalone viewer has **7,219 lines in 60 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 140,000 characters.
+The standalone viewer has **7,634 lines in 64 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 148,000 characters.
 
 | Responsibility | Files | Lines |
 | --- | ---: | ---: |
-| Signature, catalog, geometry and surfaces | 16 | 1,764 |
+| Signature, catalog, geometry and surfaces | 16 | 1,769 |
 | Names, relations and Time + Color | 9 | 1,062 |
-| Camera, paths, projections, shutter and input | 9 | 912 |
-| Four patterns, inks, marks and renderer | 11 | 1,215 |
-| Controls, styles, page, state and startup | 10 | 1,967 |
-| Frame record, timing, compute selection and telemetry | 5 | 299 |
-| **Viewer** | **60** | **7,219** |
+| Camera, paths, projections, shutter and input | 10 | 1,030 |
+| Four patterns, inks, marks and renderer | 13 | 1,309 |
+| Controls, styles, page, state and startup | 10 | 2,010 |
+| Frame record, timing, skips, compute selection and telemetry | 6 | 454 |
+| **Viewer** | **64** | **7,634** |
 
-The build script adds 52 lines and the two standalone test files add 213. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
+The build script adds 52 lines and the three standalone test files add 547. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
 
 Run `npm run build` for the current count. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -24,5 +24,6 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 20 Dec 2026 | 8,141 | 75,411 | Independent. All code, styles, symbols and tests are its own |
 | 21 Dec 2026 | 6,976 | 65,674 | The same viewer with fewer ideas. One construction for the three geometries, one group for every orbit, relation and name, and a declarative interface |
 | 21 Dec 2026 | 7,219 | 68,653 | Jets that look like those of the full app. Every feature blows its own, with the rhythm, the inks and the sharpness of the original, and the fluid runs on every surface of the catalog |
+| 22 Dec 2026 | 7,634 | 72,667 | Sharp while it moves, with even steps, and a meter that counts each late picture whoever held it up. An exposure of one step in two passes, a clock of refreshes, a hand read between its reports and an account with three witnesses |
 
 The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite are in the history of this file. They aimed at 15,000 lines.

@@ -16,7 +16,7 @@ export default {
         p = from && to ? G.mix(from, to, 0.5) : G.mix(center, apply(outward, center), 0.5);
       return [...p, rest.length ? 0 : Math.abs(letter)];
     });
-    return { glyphs: gpu.texture(atlas), labels, show: 0, highlight: -1 };
+    return { glyphs: gpu.texture(atlas), labels };
   },
   glsl: `
     uniform sampler2D glyphs;

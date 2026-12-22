@@ -64,11 +64,11 @@ test('camera crossings use the shader wall order, offsets and both orientation s
       assert.ok(dot(walls.slice(3*i,3*i+3),point)>0,sig);
       const [hue,time,sign,hand] = shifts.slice(4*i,4*i+4);
       const action = tc.walls[i];
-      assert.ok(same([hue,time,sign,hand],[action.perm[0]/tc.n,-action.time/tc.m,
+      assert.ok(same([hue,time,sign,hand],[action.perm[0]/tc.n,(action.reverse ? 1 : -1)*action.time/tc.m,
         action.reverse ? -1 : 1,Math.sign(det(M))]),sig);
       const home = rebase(s,tc,{matrix:neighbor,copy});
       assert.ok(same(apply(home.matrix,s.G.origin),s.center),sig);
-      assert.ok(same(home.copy,[(copy[0]+hue)%1,(copy[1]+time)*sign%1,
+      assert.ok(same(home.copy,[(copy[0]+hue)%1,(copy[1]*sign+time)%1,
         copy[2]*sign,copy[3]*hand]),sig);
     }
   }

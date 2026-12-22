@@ -30,17 +30,18 @@ export function toSphere([x, y]) {
   return [(2 * u * v) / d, (s * t * Math.sqrt((1 + u * u) * (1 + v * v))) / d, (v * v - u * u) / d];
 }
 
-// cn decreases from 1 to 0 on the first quadrant. Inverting there
-// chooses the central square from the infinitely many preimages.
+// cn decreases from 1 to 0 on the first quadrant. Inverting there chooses the
+// central square from the infinitely many preimages. The angle of the pair
+// grows almost evenly, at the rate K dn, so Newton's method takes four steps.
+const K = 1.8540746773013719;
 function inverse(c) {
-  let lo = 0,
-    hi = 1;
-  for (let i = 0; i < 36; ++i) {
-    const m = (lo + hi) / 2;
-    if (jacobi(m)[0] > c) lo = m;
-    else hi = m;
+  const angle = Math.acos(Math.min(1, c));
+  let t = (2 * angle) / Math.PI;
+  for (let i = 0; i < 4; ++i) {
+    const [x, y] = jacobi(t);
+    t -= (Math.atan2(y, x) - angle) / (K * Math.sqrt(1 - (y * y) / 2));
   }
-  return (lo + hi) / 2;
+  return t;
 }
 
 export function fromSphere([x, y, z]) {

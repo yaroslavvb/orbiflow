@@ -1,10 +1,14 @@
-// The clock, the stopwatch and the meter of the page, against a simulated
-// screen that knows which pictures it missed.
+// The clock, the stopwatch, the meter and the hand of the page, against a
+// simulated screen that knows which pictures it missed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pacing } from '../timing.js';
 import { account } from '../skips.js';
 import { stopwatch } from '../render/stopwatch.js';
+import { sampling } from '../shutter.js';
+import { contacts } from '../input/contacts.js';
+import { trail } from '../input/trail.js';
+import { compute } from '../compute.js';
 import { total } from '../math.js';
 
 // Numbers at random that are the same in every run.
@@ -23,7 +27,16 @@ performance.now = () => clock;
 // the frame itself.
 const calm = 75;
 const lostIn = (list) => total(list.map(({ lost }) => lost));
-function show({ hz, card, script = () => 1, stall = () => 0, active = () => true, safari = false }) {
+function show({
+  hz,
+  card,
+  script = () => 1,
+  stall = () => 0,
+  active = () => true,
+  samples = 1,
+  sampler,
+  safari = false,
+}) {
   const T = 1000 / hz,
     div = hz / 60,
     pictures = [],
@@ -45,18 +58,22 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
   for (const name of ['endQuery', 'deleteQuery', 'flush', 'deleteSync', 'getParameter']) gl[name] = () => 0;
   const watch = stopwatch(gl),
     pacer = pacing(),
-    meter = account(!safari, (frame) => judged.push(frame));
+    meter = account(!safari, (frame) => {
+      judged.push(frame);
+      sampler?.observe(frame);
+    });
 
   function draw(now, beat) {
     const n = pictures.length,
-      picture = { ms: n < calm ? 5 : card(n), active: active(n), of: beat.refresh };
+      count = sampler?.choose(60) ?? samples,
+      picture = { ms: n < calm ? 5 : card(n, count), active: active(n), of: beat.refresh };
     const work = watch.time(() => {
       clock += script(n);
       picture.done = free = Math.max(free, clock) + picture.ms;
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.picture({ now, beat, work, active: picture.active });
+    meter.picture({ now, beat, work, active: picture.active, exposure: { samples: count } });
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh
@@ -140,6 +157,24 @@ test('a stop counts for what it cost, up to one second', () => {
       const { said } = show({ ...setup, card: () => 8, stall: (k) => (k === 11 * setup.hz ? stop : 0) });
       assert.ok(Math.abs(said - cost) <= 1.5, `${stop} ms at ${setup.hz} Hz count for ${said}`);
     }
+});
+
+test('a graphics card that cannot carry six instants settles on fewer, and stops losing pictures', () => {
+  for (const setup of [{ hz: 120 }, { hz: 60 }, { hz: 60, safari: true }])
+    for (const card of [(_, n) => 4 + 2.2 * n, (_, n) => 3 + 3.5 * n]) {
+      const sampler = sampling(compute()),
+        { judged } = show({ ...setup, card, sampler });
+      const late = judged.slice(judged.length / 2),
+        counts = late.map(({ exposure }) => exposure.samples);
+      assert.ok(Math.min(...counts) >= 3);
+      assert.ok(counts.filter((n, i) => i && n !== counts[i - 1]).length <= 3);
+      assert.ok(lostIn(late) <= 2);
+    }
+  // One with room for all six goes back to them soon after a slow picture.
+  const sampler = sampling(compute()),
+    { judged } = show({ hz: 120, card: (n, count) => (n % 600 === 400 ? 40 : 2) + 0.8 * count, sampler });
+  const counts = judged.map(({ exposure }) => exposure.samples);
+  assert.ok(Math.min(...counts) < 6 && counts.filter((n) => n < 6).length < 0.2 * counts.length);
 });
 
 test('every clock gives the same time to every picture, and a slow page is not a slow screen', () => {
@@ -228,4 +263,106 @@ test('a late still picture costs nothing, and does not hide the moving one behin
       ),
       0,
     );
+});
+
+test('a hand that is heard unevenly moves the picture evenly', () => {
+  // WebKit begins its frames up to 4 ms after the refresh.
+  for (const late of [0, 4])
+    for (const rate of [30, 60, 75, 90, 120, 125]) {
+      const path = trail(),
+        pacer = pacing(),
+        random = dice(rate),
+        steps = [];
+      let heard = 0;
+      path.start(0, [0]);
+      for (let k = 1; k < 400; k++) {
+        const now = (k * 1000) / 60 + late * random(),
+          { at } = pacer.step(now);
+        for (let t; (t = ((heard + 1) * 1000) / rate + random()) <= now; heard++) path.add(t, [0.6 * t]);
+        const [[a], [b]] = path.read(at);
+        steps.push(b - a);
+      }
+      const off = steps.slice(20).map((x) => (x - 10) ** 2);
+      const rms = Math.sqrt(total(off) / off.length);
+      assert.ok(rms < (late ? 0.6 : 0.1), `${rate} events a second, up to ${late} ms late: off by ${rms} px`);
+      path.read();
+      assert.deepEqual(...path.read());
+    }
+});
+
+// Fingers on a canvas, as [time, type, ...[id, x, y]], and what a picture at
+// every 60th of a second makes of them.
+function touch(events, until = 900) {
+  const heard = {},
+    canvas = {
+      addEventListener: (type, f) => (heard[type] = f),
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    };
+  const moves = [];
+  let move;
+  const hand = contacts(canvas, (m) => (move = m));
+  for (let now = 1000 / 60; now < until; now += 1000 / 60) {
+    while (events[0]?.[0] <= now) {
+      const [timeStamp, type, pointerId, clientX, clientY] = events.shift();
+      heard['pointer' + type]({ type: 'pointer' + type, timeStamp, pointerId, clientX, clientY, button: 0 });
+    }
+    move = { from: [0, 0], to: [0, 0], scale: 1, angle: 0 };
+    hand.step(now, 1 / 60);
+    moves.push({ ...move, now, way: move.to[0] - move.from[0] });
+  }
+  return moves;
+}
+const sweep = (rate, last, place) =>
+  Array.from({ length: Math.floor((last * rate) / 1000) }, (_, i) => place(((i + 0.7) * 1000) / rate));
+
+test('a picture goes on from the hand into the glide without a leap, at one pixel a millisecond', () => {
+  const drag = (rate, wait = 0) => [
+    [0, 'down', 1, 100, 100],
+    ...sweep(rate, 200, (t) => [t, 'move', 1, 100 + t, 100]),
+    [200, 'move', 1, 300, 100],
+    [200 + wait, 'up', 1, 300, 100],
+  ];
+  for (const rate of [60, 120, 240]) {
+    const steps = touch(drag(rate)).filter(({ now }) => now > 100 && now < 300);
+    for (const { way, now } of steps)
+      assert.ok(way > 11 && way < 20, `${rate} a second: ${way} px at ${now}`);
+  }
+  // A hand that rests before it lifts lets go of a still picture.
+  assert.ok(touch(drag(120, 90)).every(({ now, way }) => now < 320 || !way));
+  // One that only stops for a moment is followed as closely as before.
+  const go = (t) => Math.min(t, 150) + Math.max(0, t - 190);
+  let x = 0;
+  const pause = touch([
+    [0, 'down', 1, 100, 100],
+    ...sweep(120, 500, (t) => [t, 'move', 1, 100 + go(t), 100]).filter(([t]) => t < 150 || t > 190),
+  ]);
+  for (const { way, now } of pause) {
+    x += way;
+    if (now > 210 && now < 480) assert.ok(go(now) - x < 16, `${go(now) - x} px behind at ${now}`);
+  }
+  // Whoever asks for less motion gets the way of the finger, and no glide.
+  globalThis.matchMedia = () => ({ matches: true });
+  const whole = total(touch(drag(120)).map(({ way }) => way));
+  delete globalThis.matchMedia;
+  assert.ok(Math.abs(whole - 200) < 1e-9);
+});
+
+test('two fingers side by side neither zoom nor turn, though one is heard before the other', () => {
+  // The second one lifts on the way, and nothing of the way is lost.
+  const both = (t) => [1, 2].map((id) => [t, 'move', id, 100 * id + 0.5 * t, 300]);
+  const events = [
+    [0, 'down', 1, 100, 300],
+    [0, 'down', 2, 200, 300],
+    ...sweep(120, 300, both).flat(),
+    [300, 'move', 1, 250, 300],
+    [300, 'up', 2, 350, 300],
+    ...sweep(120, 100, (t) => [300 + t, 'move', 1, 250 + 0.5 * t, 300]),
+    [400, 'move', 1, 300, 300],
+  ];
+  const moves = touch(events);
+  for (const { scale, angle, now, way } of moves) {
+    assert.ok(Math.abs(scale - 1) < 1e-9 && Math.abs(angle) < 1e-9);
+    if (now > 100 && now < 380) assert.ok(way > 6 && way < 11, `${way} px at ${now}`);
+  }
+  assert.ok(Math.abs(total(moves.map(({ way }) => way)) - 200) < 1e-9);
 });

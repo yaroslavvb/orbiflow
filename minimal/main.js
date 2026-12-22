@@ -1,4 +1,4 @@
-import { pacing } from './timing.js';
+import { ahead, handover, pacing } from './timing.js';
 import { account } from './skips.js';
 import { input } from './input.js';
 import { decode, encode, update } from './view.js';
@@ -15,14 +15,15 @@ const canvas = document.querySelector('canvas');
 const state = {};
 const pacer = pacing();
 const run = compute();
-const sampler = sampling();
+let sampler;
 const monitor = telemetry(__BUILD__);
 const display = renderer(canvas, run);
-const meter = account(false, (picture) => {
+const meter = account(ahead, (picture) => {
   monitor.record(picture);
   sampler.observe(picture);
   ui.report(picture);
 });
+const schedule = handover(draw, meter.handed);
 const eye = camera(canvas, state, mark);
 const hand = input(canvas, state, eye, reset);
 
@@ -35,21 +36,25 @@ function mark(event) {
 }
 const link = () => (hash ||= encode(state, eye.pose()));
 
-// The address follows the view. An address that could not be opened stays
-// for the user to correct, until they choose something else.
-let saved = 0,
+// The address follows the view once it comes to rest. The browser redraws its
+// own bar for each new address, which would show in a moving picture. An
+// address that could not be opened stays for the user to correct, until they
+// choose something else.
+let moved = 0,
   complaint = '';
-function save(now = performance.now()) {
-  if (complaint || location.hash === link()) return;
-  history.replaceState(null, '', link());
-  saved = now;
+function save() {
+  if (!complaint && location.hash !== link()) history.replaceState(null, '', link());
 }
 
 // Replace the view only when its surface, constraints and shader all work.
 function adopt(patch) {
   const next = update(state, patch, prints);
-  // Building another picture takes a while, and is no skip.
-  if (display.configure(next)) meter.rest();
+  // Building another picture takes a while, and is no skip. The new one can
+  // cost more or less.
+  if (display.configure(next)) {
+    meter.rest();
+    sampler = sampling(run);
+  }
   const { scene, chart, tc } = state;
   Object.assign(state, next);
   const assigned = tc?.shifts !== next.tc.shifts;
@@ -122,7 +127,7 @@ window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
   hand.stop();
-  eye.clear();
+  eye.resize(); // and forget the step before
   leave('hidden');
 });
 new ResizeObserver(eye.resize).observe(canvas);
@@ -134,16 +139,20 @@ function tick(now) {
   requestAnimationFrame(tick);
   const beat = pacer.step(now);
   display.look(beat.refresh);
-  if (beat.draw && !document.hidden) draw(now, beat);
-  meter.handed(beat, performance.now() - now);
+  schedule(now, beat);
 }
+// Everything that moves goes by the refreshes of the screen. The moment at
+// which the browser gets round to calling us would shake it.
 function draw(now, beat) {
+  if (document.hidden) return;
   const start = performance.now(),
     delta = state.paused ? 0 : beat.dt;
   time += delta;
-  const navigating = hand.step(start, beat.dt);
-  const shot = eye.expose(start, beat.dt, sampler.choose(run, state.shutter), navigating);
-  if (now - saved >= 220) save(now);
+  const navigating = hand.step(beat.at, beat.dt),
+    instants = delta && state.field.instants;
+  const shot = eye.expose(beat.at, beat.dt, sampler.choose, { navigating, instants });
+  if (action) moved = now;
+  else if (now - moved > 220) save();
   picture = frame(state, shot, {
     id: ++id,
     now,

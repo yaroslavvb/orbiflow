@@ -69,7 +69,7 @@ function controls(state,{width,height}) {
   function step(n=1) {
     while (n--) {
       now += 1000/60;
-      eye.expose(now,1/60,6,hand.step(now,1/60));
+      eye.expose(now,1/60,()=>6,{ navigating:hand.step(now,1/60) });
     }
   }
   function send(type,details) {
@@ -161,7 +161,7 @@ test('all radial links drive the full viewer’s screen mapping and shader param
       const G = chartGeom(chart,width,height);
       const eye = camera({clientWidth:width,clientHeight:height},state,()=>{});
       eye.reset();
-      const { views:[view], uniforms } = eye.expose(100,0,1);
+      const { views:[view], uniforms } = eye.expose(100,0,()=>1);
       assert.deepEqual(uniforms.uRadial,[G.rk,G.ra,G.rn,0]);
       assert.deepEqual(view.center,[G.cx,G.cy]);
       near(view.radius,G.Rpx);
@@ -189,7 +189,9 @@ test('a chart change keeps the camera and reverse playback counts positive trave
   Object.assign(state,change(state,{chart:'log',rate:-.33,playing:true}));
   eye.reproject();
   assert.deepEqual(eye.pose(),before);
-  near(eye.expose(200,.03,6).step,.01*.47*Math.min(width,height));
+  const back = eye.expose(200,.03,()=>6).step;
+  state.rate = .33;
+  assert.ok(back>.5 && Math.abs(eye.expose(230,.03,()=>6).step-back)<.05);
 });
 
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {
@@ -199,7 +201,7 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
     const eye = camera({clientWidth:width,clientHeight:height},state,()=>{});
     const frame = mul(state.scene.world,rotation(.75));
     eye.reset(false,{frame});
-    eye.expose(500,.01,1);
+    eye.expose(500,.01,()=>1);
     const step = mul(inv(frame),eye.pose().matrix);
     const d = Math.hypot(step[2],step[5]);
     assert.ok(d>0);

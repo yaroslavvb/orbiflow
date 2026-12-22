@@ -11,7 +11,7 @@ import { solve } from './symmetry.js';
 // A link names a surface, or opens the landing pattern. A setting that it
 // leaves out has its usual value.
 const landing = { sig: '*642', tc: 'c2.0.0.1_t2.0.0.1' };
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 60 };
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 100 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());

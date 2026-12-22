@@ -87,7 +87,7 @@ export function paceCard({ state, eye, preview, follow, change }) {
       );
   }
   const compass = () => ({
-    angle: eye.direction(),
+    angle: eye.bearing(),
     inherited: state.path.bearing == null,
     ticks: ticks(),
   });
@@ -177,7 +177,7 @@ export function viewCard(viewer, choose) {
     min: 0,
     max: 100,
     value: state.shutter,
-    text: state.shutter + ' ms',
+    text: state.shutter + '%',
   });
 
   // Turns add up until the projection changes.

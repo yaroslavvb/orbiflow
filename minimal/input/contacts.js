@@ -1,6 +1,7 @@
 // Local CSS pixels, positive angles clockwise. A pen owns the camera while
 // down. Fingers can stay on the glass and take over from its last position.
-import { clamp } from '../math.js';
+import { clamp, minus, near } from '../math.js';
+import { trail } from './trail.js';
 
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export function locate(canvas, { clientX, clientY }) {
@@ -8,18 +9,14 @@ export function locate(canvas, { clientX, clientY }) {
   return [clientX - left, clientY - top];
 }
 const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
+const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-// The similarity from one grip to another. Fingers less than 8 px apart have
-// no reliable angle or spread.
-const apart = (a, b) => Math.min(a.radius, b.radius) >= 4;
-function between(a, b) {
-  const turn = apart(a, b) ? b.angle - a.angle : 0;
-  return {
-    from: a.at,
-    to: b.at,
-    scale: apart(a, b) ? b.radius / a.radius : 1,
-    angle: Math.atan2(Math.sin(turn), Math.cos(turn)),
-  };
+// A grip is the middle of the fingers, half their distance and the direction
+// from one to the other. Less than 8 px apart they have no reliable angle or
+// spread. This is the similarity from one grip to another.
+function between([x, y, r, a], [u, v, s, b]) {
+  const apart = Math.min(r, s) >= 4;
+  return { from: [x, y], to: [u, v], scale: apart ? s / r : 1, angle: apart ? b - a : 0 };
 }
 
 // Compose around each new pivot. Even a handoff between display frames
@@ -27,7 +24,7 @@ function between(a, b) {
 function join(first, next) {
   const { from, to, scale, angle } = next;
   if (!first) return next;
-  const [x, y] = first.to.map((v, i) => v - from[i]);
+  const [x, y] = minus(first.to, from);
   const c = scale * Math.cos(angle),
     s = scale * Math.sin(angle);
   return {
@@ -39,35 +36,34 @@ function join(first, next) {
 }
 
 export function contacts(canvas, emit) {
-  const points = new Map();
-  let history = [],
-    stagger,
-    coast,
-    pending;
+  const points = new Map(),
+    path = trail();
+  let stagger, coast, pending;
 
-  function holding() {
+  function grip() {
     const all = [...points.values()],
       pen = all.find((p) => p.pen);
-    return pen ? [pen] : all;
-  }
-  function grip(t) {
-    const [a, b = a] = holding().map((p) => p.at);
-    return {
-      at: a.map((x, i) => (x + b[i]) / 2),
-      radius: distance(a, b) / 2,
-      angle: Math.atan2(b[1] - a[1], b[0] - a[0]),
-      t,
-    };
+    const [a, b = a] = (pen ? [pen] : all).map((p) => p.at);
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, distance(a, b) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])];
   }
   function track(e) {
     points.set(e.pointerId, { at: locate(canvas, e), pen: e.pointerType === 'pen' });
-    return grip(e.timeStamp);
+  }
+  // Take what the hand did up to a time, or all of it, and tell how long that
+  // took. Leave out an empty way, for the first one sets the point that all of
+  // them turn about.
+  function follow(now) {
+    const [a, b, ms] = path.read(now);
+    if (!near(a, b, 1e-9)) pending = join(pending, between(a, b));
+    return ms;
   }
 
   function down(e) {
     if (e.button > 0) return;
+    follow();
     coast = stagger = null;
-    history = [track(e)];
+    track(e);
+    path.start(e.timeStamp, grip());
     try {
       canvas.setPointerCapture?.(e.pointerId);
     } catch {
@@ -77,27 +73,34 @@ export function contacts(canvas, emit) {
 
   function move(e) {
     if (!points.has(e.pointerId)) return;
-    const a = history.at(-1),
-      b = track(e),
-      change = between(a, b);
-    if (!distance(a.at, b.at) && !change.angle && change.scale === 1) return;
-    if (stagger && distance(stagger.start, b.at) > 5) stagger = null;
-    pending = join(pending, change);
-    if ((a.radius || b.radius) && !apart(a, b)) history = [];
-    history.push(b);
-    while (history.length > 2 && history[1].t <= b.t - 70) history.shift();
+    track(e);
+    const place = grip(),
+      last = path.marks().at(-1).place;
+    place[3] = last[3] + wrap(place[3] - last[3]);
+    if (near(place, last, 1e-9)) return;
+    // Two fingers that meet begin anew, for they may part in any direction.
+    const radii = [place[2], last[2]],
+      meet = Math.max(...radii) && Math.min(...radii) < 4;
+    if (meet) follow();
+    path.add(e.timeStamp, place);
+    if (meet) {
+      follow();
+      path.start(e.timeStamp, place);
+    }
+    if (stagger && distance(stagger.start, place) > 5) stagger = null;
   }
 
   // The velocity over the last 70 ms across, down, in angle and log scale.
   function release(t) {
-    const a = history[0],
-      b = history.at(-1);
-    if (a === b || t - b.t > 50) return null;
-    const { from, to, scale, angle } = between(a, b),
-      zoom = Math.log(scale);
-    if (Math.hypot(distance(from, to), b.radius * angle, b.radius * zoom) < 2) return null;
+    const marks = path.marks(),
+      [a, b] = [marks[0], marks.at(-1)];
+    if (t - b.t > 50) return null;
+    const { from, to, scale, angle } = between(a.place, b.place),
+      zoom = Math.log(scale),
+      r = b.place[2];
+    if (Math.hypot(distance(from, to), r * angle, r * zoom) < 2) return null;
     const dt = clamp(t - a.t, 12, 70);
-    return { pivot: to, velocity: [to[0] - from[0], to[1] - from[1], angle, zoom].map((d) => d / dt) };
+    return { pivot: to, velocity: [...minus(to, from), angle, zoom].map((d) => d / dt) };
   }
 
   function end(e) {
@@ -105,36 +108,40 @@ export function contacts(canvas, emit) {
     const up = e.type === 'pointerup',
       t = e.timeStamp;
     if (up) move(e);
-    const pair = up && points.size === 2 && holding().length === 2;
+    const pair = up && points.size === 2 && ![...points.values()].some((p) => p.pen);
     const motion = up ? release(t) : null;
     points.delete(e.pointerId);
     if (points.size) {
-      history = [grip(t)];
+      follow();
+      const place = grip();
+      path.start(t, place);
       // Two fingers rarely lift together. Keep their joint velocity until
       // the remaining finger starts a new stroke or the grace period ends.
-      stagger = pair ? { t, start: history[0].at, motion } : null;
+      stagger = pair ? { t, start: place, motion } : null;
     } else {
       coast = stagger ? (up && t - stagger.t <= 80 ? stagger.motion : null) : motion;
-      if (coast) coast.t = t;
       stagger = null;
     }
   }
 
   // Integrate exponential velocity exactly, independent of frame rate.
   const decay = [500, 500, 500, 250];
-  function glide(now) {
-    const { t, pivot, velocity } = coast;
-    const keep = decay.map((ms) => Math.exp((t - now) / ms));
+  function glide(ms) {
+    const { pivot, velocity } = coast;
+    const keep = decay.map((d) => Math.exp(-ms / d));
     const [dx, dy, angle, zoom] = velocity.map((v, i) => decay[i] * (1 - keep[i]) * v);
     const to = [pivot[0] + dx, pivot[1] + dy];
     pending = join(pending, { from: pivot, to, scale: Math.exp(zoom), angle });
     const [vx, vy, spin, pinch] = velocity.map((v, i) => v * keep[i]);
     const slow = Math.hypot(vx, vy, 200 * spin, 200 * pinch) < 0.005;
-    coast = slow ? null : { t: now, pivot: to, velocity: [vx, vy, spin, pinch] };
+    coast = slow ? null : { pivot: to, velocity: [vx, vy, spin, pinch] };
   }
-  function step(now) {
+  // The picture comes after the hand. At a lift it goes on along the trail, and
+  // glides for what is left of its time.
+  function step(now, dt) {
+    const left = 1000 * dt - follow(now);
     if (coast && reducedMotion()) coast = null;
-    if (coast && now > coast.t) glide(now);
+    if (coast && left > 0) glide(left);
     if (pending) emit(pending);
     pending = null;
     return points.size > 0 || !!coast;
@@ -143,9 +150,10 @@ export function contacts(canvas, emit) {
   function stop() {
     for (const id of points.keys()) if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
     points.clear();
-    history = [];
+    path.start(0, [0, 0, 0, 0]);
     pending = coast = stagger = null;
   }
+  stop();
 
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);

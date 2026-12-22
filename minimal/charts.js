@@ -1,7 +1,8 @@
 // A chart maps the picture, in view radii with y pointing up, to the model.
-// The shader repeats the map in GLSL for every pixel, and fromModel undoes it
-// for the tests. Edge is positive inside the picture. A drag moves the model
-// straight from one point to another. A chart can also have
+// The shader repeats the map in GLSL for every pixel. fromModel undoes it, or
+// gives null for a point out of sight, to tell how far a picture goes. Edge
+// is positive inside the picture. A drag moves the model straight from one
+// point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b
 //   pans       a drag that moves the picture and leaves the model alone
 //   level      no turning
