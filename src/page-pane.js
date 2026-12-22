@@ -158,7 +158,7 @@ export function createPaneBridge(deps) {
     const paneR = moving ? Math.min(disc.radius(), 4.2) : disc.radius();
     const raw = scene(m, paneR), shapes = designOf(raw).map((sh) => ({ pts: sh.pts.map((q) => apply(T.C, q)) })), refs = markRefsOf(T, raw);
     // (bare: with the marks' key off the pane leaves its mirrors' lines and its points' marks out)
-    const model = { D: T.D, A: T.A, design: () => shapes, lines: [], dots: [], markRefs: refs, outline: false, tileEdges: false, dimMarks: false, bare: !deps.marksOn(), center: [0, 0, 1] };
+    const model = { D: T.D, A: T.A, design: () => shapes, markRefs: refs, bare: !deps.marksOn(), center: [0, 0, 1] };
     const p = ensurePane();
     if (!p) { paneOff(); return null; }
     try {
