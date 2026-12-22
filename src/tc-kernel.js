@@ -47,6 +47,7 @@ export function tcFluidLimit(base) {
 export const CLOCK_MAX_INDEX = 192;
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const slideE = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
 
 /** A point of the plane from the fluid's own coordinates on a flat domain. */
@@ -526,7 +527,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   for (let i = 0; i < k; i++) if (i !== gen) others.push(i);
   const lists = others.map((i) => permLevels(images[i].p, most)), whole = lists.every((l) => l.all);
   const deepest = lists.reduce((a, l) => a + l.levels.length - 1, 0);
-  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  const t0 = now();
   let tried = 0, checked = 0, cut = false;
   const vals = images.map((v) => ({ ...v, p: v.p.slice() }));
   // (every way of spending `left` transpositions on the generators from `at` on, the earlier ones spending the
@@ -608,7 +609,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
   const rows = tcRows(base, set), zero = new Array(k).fill(0);
   const canOdd = !!offsetsWith(rows, zero, 2, gen, 1);
   const check = tcChecker(base, set);
-  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  const t0 = now();
 
   // Enumerate candidate permutations ordered by transposition distance from identity, then simplest cycle shape.
   const { levels } = permLevels(id, n <= 5 ? 120 : 320);
@@ -769,6 +770,9 @@ function carryOver(prev, base, grp, link) {
   return { ...L, std };
 }
 
+/** How many generators the offsets of the assignment `a` were given for: the longest of its lists. */
+const saidFor = (a) => Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0, (a.rev || []).length);
+
 /**
  * The assignment `a` in force said in the generators of the piece `base`, their values given for the standard ones: as
  * it is, or the store rewritten (a half that is off keeps there the count and the box that the card shows).
@@ -779,7 +783,7 @@ function expressIn(base, a, stdVals) {
     const sets = tcGenSets(base);
     if (sets[set]) images = sets[set].map((g) => valueOfWord(g.word, stdVals, a.m)); else set = 0;
   }
-  const k = images.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0, (a.rev || []).length), cur = tcImages(a, Math.max(k, len));
+  const k = images.length, cur = tcImages(a, Math.max(k, saidFor(a)));
   if (set === a.set && cur.length === k && cur.every((v, i) => valKey(v) === valKey(images[i]))) return a;
   const held = tcGet(), idle = a.n < held.n, same = Array.from({ length: held.n }, (_, c) => c);
   const generic = idle ? held.generic : a.generic || !images.every((v) => v.p.every((x, c) => x === (c + v.p[0]) % v.p.length));
@@ -811,6 +815,156 @@ export function tcPlan(base, sig, link = null, clocks = false) {
   return plan;
 }
 
+/**
+ * tcCheck of the assignment `a` on the piece `base`, kept by its words `ck`.
+ *
+ * What was found of these very values on these generators before (the text leaves out a half that changes nothing,
+ * so the counts are said beside it). Kept with the piece and not with the surface's name: an assignment is said by
+ * the generators' places, and a slider can change which generator stands at which place while the name and the
+ * generators' kinds stay. On ∗3232 the four mirrors change places past a length of about 3. An assignment the page
+ * could not follow there (one jump of the slider) was passed on the other shape's word, and the Clocks drew what is
+ * no symmetry of the group with nothing said; and one followed there into words that had been refused on the first
+ * shape was refused on that shape's word.
+ *
+ * An assignment followed from the last piece (`carry`) is that piece's map said in these generators, and a map it
+ * stays: where its words have passed the check before, on whatever piece, the check is not made again. (A slider
+ * makes a new piece at every step, and the first check on a piece of a surface with handles is some 4 ms of the
+ * step's 20 to 50.) A smaller set of generators is checked on every piece: what the standard ones are worth goes
+ * by words that are the piece's own.
+ */
+function checkKept(base, grp, a, images, ck, carry) {
+  let kept = checked.get(grp);
+  if (!kept) checked.set(grp, kept = new Map());
+  let ok = kept.get(ck);
+  if (!ok && carry && !a.set) { const said = checkedSaid.get(ck); if (said && said.ok) ok = said; }
+  if (!ok) {
+    ok = tcCheck(base, a.set, images, a.m);
+    kept.set(ck, ok);
+    if (kept.size > 50) kept.delete(kept.keys().next().value);
+    if (ok.ok && !a.set) { checkedSaid.set(ck, ok); if (checkedSaid.size > 200) checkedSaid.delete(checkedSaid.keys().next().value); }
+  }
+  return ok;
+}
+
+/** The products and the inverses of the values Q (tc-group.js, imageOf), as tables of their numbers. */
+function tablesOf(Q, m) {
+  const N = Q.list.length, mul = new Int16Array(N * N), inv = new Int16Array(N);
+  for (let x = 0; x < N; x++) {
+    inv[x] = Q.index.get(valKey(valInv(Q.list[x], m)));
+    for (let y = 0; y < N; y++) mul[x * N + y] = Q.index.get(valKey(valMul(Q.list[x], Q.list[y], m)));
+  }
+  return { mul, inv };
+}
+
+/** One symmetry of each of the N values, a near one: a walk over the walls. Null where the walls do not reach them all. */
+function repsOf(walls, mulTab, N) {
+  const reps = new Array(N).fill(null);
+  reps[0] = I3.slice();
+  const queue = [0];
+  for (let h = 0; h < queue.length; h++) {
+    const v = queue[h];
+    for (const wl of walls) {
+      const nv = mulTab[v * N + wl.vi];
+      if (reps[nv]) continue;
+      reps[nv] = mul3(reps[v], wl.g);
+      queue.push(nv);
+    }
+  }
+  return reps.some((r) => !r) ? null : reps;
+}
+
+const wrap = (x) => { const r = x - Math.floor(x); return r >= 1 - 1e-9 || r < 1e-9 ? 0 : r; };
+/** A place of the plane in the coordinates of a cell, `inv` taking the plane's to them. */
+const uvOf = (inv, x, y) => [inv[0] * x + inv[1] * y, inv[2] * x + inv[3] * y];
+/** The linear part A of a motion of the plane (by rows) in the coordinates of the cell of the slides E1 and E2. */
+function inCell(A, inv, E1, E2) {
+  const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
+  return [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
+}
+/**
+ * The motion G of the plane on that cell's torus: { M, t, A }, u ↦ M u + t in the torus's own coordinates (M whole
+ * numbers, by rows), with its linear part in the plane A (by rows). Null where it does not keep the torus.
+ */
+function onTorus(G, inv, E1, E2) {
+  const A = [G[0], G[1], G[3], G[4]], M = inCell(A, inv, E1, E2), Mr = M.map((x) => Math.round(x));
+  if (M.some((x, j) => Math.abs(x - Mr[j]) > 1e-6)) return null;
+  return { M: Mr, t: uvOf(inv, G[2], G[5]).map((x) => x - Math.floor(x + 1e-12)), A };
+}
+
+/**
+ * The cell of the slides that cost nothing, a lattice of their own in the one of e1 and e2: its sides E1 and E2, and
+ * the two counted in e1 and e2 (`ij`), or null where those slides make no lattice.
+ *   valOfSlide(i, j)   the value of the slide by i e1 + j e2
+ *   R                  how many of either side are looked at
+ *   was                { U, ij } of the last piece's cell (linkOf), where this piece is that one reshaped
+ */
+function freeCell(e1, e2, valOfSlide, R, was) {
+  const cand = [];
+  for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+    if ((!i && !j) || valOfSlide(i, j) !== 0) continue;
+    cand.push({ i, j, v: [i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]] });
+  }
+  cand.sort((x, y) => Math.hypot(x.v[0], x.v[1]) - Math.hypot(y.v[0], y.v[1]) || y.i - x.i || y.j - x.j);
+  const first = cand[0], second = first && cand.find((c) => Math.abs(c.i * first.j - c.j * first.i) > 0);
+  if (!first || !second) return null;
+  // (of the pairs that span it, the one with the least cell: the two shortest may span a part of it only)
+  let best = second, least = Math.abs(second.i * first.j - second.j * first.i);
+  for (const c of cand) {
+    const d = Math.abs(c.i * first.j - c.j * first.i);
+    if (d > 0 && d < least) { least = d; best = c; }
+  }
+  let E1 = first.v, E2 = best.v, ij = [[first.i, first.j], [best.i, best.j]];
+  if (E1[0] * E2[1] - E1[1] * E2[0] < 0) { E2 = [-E2[0], -E2[1]]; ij[1] = [-best.i, -best.j]; }
+  // (the old cell's own sides, where the new cell is the old one: nothing changes for a colouring that no slide feels)
+  if (least === 1) { E1 = e1.slice(); E2 = e2.slice(); ij = [[1, 0], [0, 1]]; }
+  // (and the cell the last piece had, where this piece is that one reshaped: the fluid's torus keeps its sides
+  // while a slider moves, instead of taking whichever two slides are the shortest just then)
+  if (was) {
+    const U = was.U, dU = U[0] * U[3] - U[1] * U[2];
+    const kept = was.ij.map(([I, J]) => [Math.round((U[3] * I - U[1] * J) / dU), Math.round((-U[2] * I + U[0] * J) / dU)]);
+    const dk = kept[0][0] * kept[1][1] - kept[0][1] * kept[1][0];
+    if (kept.every(([i, j]) => valOfSlide(i, j) === 0) && Math.abs(dk) === least) {
+      ij = kept;
+      E1 = [ij[0][0] * e1[0] + ij[0][1] * e2[0], ij[0][0] * e1[1] + ij[0][1] * e2[1]];
+      E2 = [ij[1][0] * e1[0] + ij[1][1] * e2[0], ij[1][0] * e1[1] + ij[1][1] * e2[1]];
+    }
+  }
+  return { E1, E2, ij };
+}
+
+/** The slides [i, j] by i e1 + j e2 that end within the cell of `inv`: `cells` of them, looked for up to R either way. */
+function slidesIn(e1, e2, inv, cells, R) {
+  const shifts = [];
+  for (let i = -R; i <= R && shifts.length < cells; i++) for (let j = -R; j <= R && shifts.length < cells; j++) {
+    const x = i * e1[0] + j * e2[0], y = i * e1[1] + j * e2[1], u = inv[0] * x + inv[1] * y, v = inv[2] * x + inv[3] * y;
+    if (u > -1e-9 && u < 1 - 1e-9 && v > -1e-9 && v < 1 - 1e-9) shifts.push([i, j]);
+  }
+  return shifts;
+}
+
+/**
+ * Every symmetry that costs nothing (`free`), up to the slides of the new cell: one of the old torus, then one of
+ * `shifts`, a slide of the old lattice within the new cell. As the fluid's domain has them, in the cell's coordinates.
+ */
+function symsIn(base, shifts, free, inv, E1, E2) {
+  const e1 = base.e1, e2 = base.e2, syms = [], snap = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : v);
+  for (const s of base.syms) {
+    const S = symPlane(base, s);
+    for (const [i, j] of shifts) {
+      const M = mul3(slideE(i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]), S);
+      if (!free(M)) continue;
+      const A = [M[0], M[1], M[3], M[4]];
+      if (base.frieze) {
+        const L = Math.hypot(E1[0], E1[1]), m11 = Math.round(A[3]);
+        syms.push({ M: [Math.round(A[0]), 0, 0, m11], t: [wrap(M[2] / L), m11 < 0 ? 1 : 0], A, det: s.det });
+        continue;
+      }
+      syms.push({ M: inCell(A, inv, E1, E2).map(snap), t: uvOf(inv, M[2], M[5]).map(wrap), A, det: s.det });
+    }
+  }
+  return syms;
+}
+
 function planOf(base, sig, link, clocks) {
   let a = tcGet();
   if (!a.sig || a.sig !== sig) return null;
@@ -828,32 +982,11 @@ function planOf(base, sig, link, clocks) {
   }
   const gens = tcGens(base, a.set);
   if (!gens) return fail('This surface has no generators to give offsets to yet.');
-  const k = gens.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0, (a.rev || []).length);
-  if (len > k) return fail('The offsets were given for other generators.');
+  const k = gens.length;
+  if (saidFor(a) > k) return fail('The offsets were given for other generators.');
   const images = tcImages(a, k), m = a.m, n = a.n, text = tcText(a);
-  // What was found of these very values on these generators before (the text leaves out a half that changes nothing,
-  // so the counts are said beside it). Kept with the piece and not with the surface's name: an assignment is said by
-  // the generators' places, and a slider can change which generator stands at which place while the name and the
-  // generators' kinds stay. On ∗3232 the four mirrors change places past a length of about 3. An assignment the page
-  // could not follow there (one jump of the slider) was passed on the other shape's word, and the Clocks drew what is
-  // no symmetry of the group with nothing said; and one followed there into words that had been refused on the first
-  // shape was refused on that shape's word.
-  // An assignment followed from the last piece (`carry`) is that piece's map said in these generators, and a map it
-  // stays: where its words have passed the check before, on whatever piece, the check is not made again. (A slider
-  // makes a new piece at every step, and the first check on a piece of a surface with handles is some 4 ms of the
-  // step's 20 to 50.) A smaller set of generators is checked on every piece: what the standard ones are worth goes
-  // by words that are the piece's own.
   const ck = [sig, a.set, n, m, a.generic ? 'p' : 'c', text, gens.map((g) => g.what.type + (g.what.order || '')).join(',')].join('|');
-  let kept = checked.get(grp);
-  if (!kept) checked.set(grp, kept = new Map());
-  let ok = kept.get(ck);
-  if (!ok && carry && !a.set) { const said = checkedSaid.get(ck); if (said && said.ok) ok = said; }
-  if (!ok) {
-    ok = tcCheck(base, a.set, images, m);
-    kept.set(ck, ok);
-    if (kept.size > 50) kept.delete(kept.keys().next().value);
-    if (ok.ok && !a.set) { checkedSaid.set(ck, ok); if (checkedSaid.size > 200) checkedSaid.delete(checkedSaid.keys().next().value); }
-  }
+  const ok = checkKept(base, grp, a, images, ck, carry);
   // (where the turnings of time themselves are no map of the group, that is what is wrong, whatever the offsets)
   if (!ok.ok) return fail((images.some((v) => v.r) && !tcTurnsFit(base, a.set, images.map((v) => (v.r ? 1 : 0))) ? 'This time reversal does not fit the group: ' : 'These offsets do not fit the group: ') + ok.bad + '.');
   const limit = clocks ? CLOCK_MAX_INDEX : tcFluidLimit(base);
@@ -865,11 +998,7 @@ function planOf(base, sig, link, clocks) {
     const count = Q ? Q.list.length : 'over ' + CLOCK_MAX_INDEX;
     return fail('Too many different copies for Jets (' + count + ' needed). This surface allows no more than ' + limit + '. Try fewer colors or time steps.');
   }
-  const N = Q.list.length, mulTab = new Int16Array(N * N), invTab = new Int16Array(N);
-  for (let x = 0; x < N; x++) {
-    invTab[x] = Q.index.get(valKey(valInv(Q.list[x], m)));
-    for (let y = 0; y < N; y++) mulTab[x * N + y] = Q.index.get(valKey(valMul(Q.list[x], Q.list[y], m)));
-  }
+  const N = Q.list.length, { mul: mulTab, inv: invTab } = tablesOf(Q, m);
   const kind = grp.kind, p0 = grp.p0;
   const tc = {
     kind, sig, text, uid, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
@@ -900,21 +1029,8 @@ function planOf(base, sig, link, clocks) {
   }));
   if (tc.walls.some((wl) => wl.vi === undefined)) return fail('A wall of the surface\'s piece has a value the generators do not give.');
   tc.mirrors = tc.walls.filter((wl) => describeIso(kind, wl.g).type === 'mirror').map((wl) => ({ M: wl.g, vi: wl.vi }));
-  // one symmetry of each value, a near one: a walk over the walls
-  const reps = new Array(N).fill(null);
-  reps[0] = I3.slice();
-  const queue = [0];
-  for (let h = 0; h < queue.length; h++) {
-    const v = queue[h];
-    for (const wl of tc.walls) {
-      const nv = mulTab[v * N + wl.vi];
-      if (reps[nv]) continue;
-      reps[nv] = mul3(reps[v], wl.g);
-      queue.push(nv);
-    }
-  }
-  if (reps.some((r) => !r)) return fail('The walls do not reach every copy.');
-  tc.reps = reps;
+  tc.reps = repsOf(tc.walls, mulTab, N);
+  if (!tc.reps) return fail('The walls do not reach every copy.');
   tcSetInfo({ sig, problem: '', index: N, gens: k });
 
   if (kind === 'H') {
@@ -955,85 +1071,24 @@ function planOf(base, sig, link, clocks) {
   const pa = powTab(va), pb = powTab(vb), oa = pa.length, ob = pb.length;
   tc.lat = { e1: e1.slice(), e2: e2.slice(), inv: base.inv.slice(), frieze, pa, pb };
   const valOfSlide = (i, j) => mulTab[pa[((i % oa) + oa) % oa] * N + pb[((j % ob) + ob) % ob]];
-  let E1, E2;
-  if (frieze) { E1 = [oa * e1[0], oa * e1[1]]; E2 = e2.slice(); } else {
-    const cand = [];
-    const R = Math.max(oa, ob) + 1;
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
-      if ((!i && !j) || valOfSlide(i, j) !== 0) continue;
-      cand.push({ i, j, v: [i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]] });
-    }
-    cand.sort((x, y) => Math.hypot(x.v[0], x.v[1]) - Math.hypot(y.v[0], y.v[1]) || y.i - x.i || y.j - x.j);
-    const first = cand[0], second = first && cand.find((c) => Math.abs(c.i * first.j - c.j * first.i) > 0);
-    if (!first || !second) return fail('The slides that cost nothing do not make a lattice.');
-    // (of the pairs that span it, the one with the least cell: the two shortest may span a part of it only)
-    let best = second, least = Math.abs(second.i * first.j - second.j * first.i);
-    for (const c of cand) {
-      const d = Math.abs(c.i * first.j - c.j * first.i);
-      if (d > 0 && d < least) { least = d; best = c; }
-    }
-    E1 = first.v; E2 = best.v;
-    let ij = [[first.i, first.j], [best.i, best.j]];
-    if (E1[0] * E2[1] - E1[1] * E2[0] < 0) { E2 = [-E2[0], -E2[1]]; ij[1] = [-best.i, -best.j]; }
-    // (the old cell's own sides, where the new cell is the old one: nothing changes for a colouring that no slide feels)
-    if (least === 1) { E1 = e1.slice(); E2 = e2.slice(); ij = [[1, 0], [0, 1]]; }
-    // (and the cell the last piece had, where this piece is that one reshaped: the fluid's torus keeps its sides
-    // while a slider moves, instead of taking whichever two slides are the shortest just then)
-    const was = carry && carry.U && prev.lat && prev.lat.ij;
-    if (was) {
-      const U = carry.U, dU = U[0] * U[3] - U[1] * U[2];
-      const kept = was.map(([I, J]) => [Math.round((U[3] * I - U[1] * J) / dU), Math.round((-U[2] * I + U[0] * J) / dU)]);
-      const dk = kept[0][0] * kept[1][1] - kept[0][1] * kept[1][0];
-      if (kept.every(([i, j]) => valOfSlide(i, j) === 0) && Math.abs(dk) === least) {
-        ij = kept;
-        E1 = [ij[0][0] * e1[0] + ij[0][1] * e2[0], ij[0][0] * e1[1] + ij[0][1] * e2[1]];
-        E2 = [ij[1][0] * e1[0] + ij[1][1] * e2[0], ij[1][0] * e1[1] + ij[1][1] * e2[1]];
-      }
-    }
-    tc.lat.ij = ij;
-  }
+  const was = carry && carry.U && prev.lat && prev.lat.ij ? { U: carry.U, ij: prev.lat.ij } : null;
+  const cell = frieze ? { E1: [oa * e1[0], oa * e1[1]], E2: e2.slice() } : freeCell(e1, e2, valOfSlide, Math.max(oa, ob) + 1, was);
+  if (!cell) return fail('The slides that cost nothing do not make a lattice.');
+  const { E1, E2 } = cell;
+  if (!frieze) tc.lat.ij = cell.ij;
   const det = E1[0] * E2[1] - E1[1] * E2[0];
   if (!(Math.abs(det) > 1e-12)) return fail('The cell of the slides that cost nothing is flat.');
   const inv = [E2[1] / det, -E2[0] / det, -E1[1] / det, E1[0] / det];
-  const wrap = (x) => { const r = x - Math.floor(x); return r >= 1 - 1e-9 || r < 1e-9 ? 0 : r; };
-  // every symmetry up to those slides: one of the old torus, then a slide of the old lattice within the new cell
-  const baseDet = e1[0] * e2[1] - e1[1] * e2[0], shifts = [];
-  const cells = frieze ? oa : Math.round(Math.abs(det / baseDet));
-  if (frieze) for (let i = 0; i < oa; i++) shifts.push([i, 0]);
-  else {
-    const R = 2 * (Math.max(oa, ob) + 1);
-    for (let i = -R; i <= R && shifts.length < cells; i++) for (let j = -R; j <= R && shifts.length < cells; j++) {
-      const x = i * e1[0] + j * e2[0], y = i * e1[1] + j * e2[1], u = inv[0] * x + inv[1] * y, v = inv[2] * x + inv[3] * y;
-      if (u > -1e-9 && u < 1 - 1e-9 && v > -1e-9 && v < 1 - 1e-9) shifts.push([i, j]);
-    }
-  }
+  const baseDet = e1[0] * e2[1] - e1[1] * e2[0], cells = frieze ? oa : Math.round(Math.abs(det / baseDet));
+  const shifts = frieze ? Array.from({ length: oa }, (_, i) => [i, 0]) : slidesIn(e1, e2, inv, cells, 2 * (Math.max(oa, ob) + 1));
   if (shifts.length !== cells) return fail('The cell of the slides that cost nothing was not filled.');
-  const syms = [];
-  for (const s of base.syms) {
-    const S = symPlane(base, s);
-    for (const [i, j] of shifts) {
-      const M = mul3(slideE(i * e1[0] + j * e2[0], i * e1[1] + j * e2[1]), S);
-      if (valOf(M) !== 0) continue;
-      const A = [M[0], M[1], M[3], M[4]];
-      if (frieze) {
-        const L = Math.hypot(E1[0], E1[1]), m11 = Math.round(A[3]);
-        syms.push({ M: [Math.round(A[0]), 0, 0, m11], t: [wrap(M[2] / L), m11 < 0 ? 1 : 0], A, det: s.det });
-        continue;
-      }
-      // the linear part in the new cell's own coordinates
-      const c0 = [A[0] * E1[0] + A[1] * E1[1], A[2] * E1[0] + A[3] * E1[1]], c1 = [A[0] * E2[0] + A[1] * E2[1], A[2] * E2[0] + A[3] * E2[1]];
-      const snap = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : v);
-      const Mu = [snap(inv[0] * c0[0] + inv[1] * c0[1]), snap(inv[0] * c1[0] + inv[1] * c1[1]), snap(inv[2] * c0[0] + inv[3] * c0[1]), snap(inv[2] * c1[0] + inv[3] * c1[1])];
-      syms.push({ M: Mu, t: [wrap(inv[0] * M[2] + inv[1] * M[5]), wrap(inv[2] * M[2] + inv[3] * M[5])], A, det: s.det });
-    }
-  }
+  const syms = symsIn(base, shifts, (M) => valOf(M) === 0, inv, E1, E2);
   if (syms.length * N !== base.syms.length * cells) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
   // (the identity first, as the engine's own lists have it)
   const isId = (s) => s.A[0] === 1 && s.A[3] === 1 && Math.abs(s.A[1]) < 1e-12 && !s.t[0] && !s.t[1];
   syms.sort((x, y) => (isId(x) ? 0 : 1) - (isId(y) ? 0 : 1));
-  const uv0 = frieze
-    ? [wrap(inv[0] * p0[0] + inv[1] * p0[1]), base.uv0 ? base.uv0[1] : 0.289]
-    : [wrap(inv[0] * p0[0] + inv[1] * p0[1]), wrap(inv[2] * p0[0] + inv[3] * p0[1])];
+  const uv0 = uvOf(inv, p0[0], p0[1]).map(wrap);
+  if (frieze) uv0[1] = base.uv0 ? base.uv0[1] : 0.289;
   // (`area`: the area of the surface that the symmetries that cost nothing make, N of the surface's own; `tcCells`:
   // how many of the old torus the new one holds)
   // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
@@ -1104,13 +1159,8 @@ export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0) {
   heldSet('E', gens, images, m).forEach((g) => {
     const v = g.v;
     if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
-    const Gi = invIso('E', g.M), A = [Gi[0], Gi[1], Gi[3], Gi[4]];
-    const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
-    const M = [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
-    const Mr = M.map((x) => Math.round(x));
-    if (M.some((x, j) => Math.abs(x - Mr[j]) > 1e-6)) return;            // (it does not keep the torus: not held)
-    const t = [inv[0] * Gi[2] + inv[1] * Gi[5], inv[2] * Gi[2] + inv[3] * Gi[5]].map((x) => x - Math.floor(x + 1e-12));
-    list.push({ M: Mr, t, A, parts: v.t, p: v.p.slice() });
+    const on = onTorus(invIso('E', g.M), inv, E1, E2);
+    if (on) list.push({ ...on, parts: v.t, p: v.p.slice() });            // (one that does not keep the torus is not held)
   });
   if (!list.length) return null;
   return { part, list, key: uid + '|' + list.map((g) => g.M.join(',') + '/' + g.t.map((x) => x.toFixed(6)).join(',') + '/' + g.parts).join(';') };
@@ -1181,13 +1231,8 @@ export function tcTurnOf(tc, cell = null) {
     // (a slide's value: the first power in its table, the identity where the table has no more)
     const rOf = (tab) => (tab.length > 1 && vals[tab[1]].r ? 1 : 0);
     turn.lat = { e1: L.e1.slice(), e2: L.e2.slice(), inv: L.inv.slice(), ra: rOf(L.pa), rb: rOf(L.pb) };
-    const { inv, E1, E2 } = cell, A = [G[0], G[1], G[3], G[4]];
-    const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
-    const M = [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
-    const Mr = M.map((x) => Math.round(x));
-    if (M.some((x, j) => Math.abs(x - Mr[j]) > 1e-6)) return null;         // (it does not keep the torus)
-    const t = [inv[0] * G[2] + inv[1] * G[5], inv[2] * G[2] + inv[3] * G[5]].map((x) => x - Math.floor(x + 1e-12));
-    turn.flat = { M: Mr, t, A };
+    turn.flat = onTorus(G, cell.inv, cell.E1, cell.E2);
+    if (!turn.flat) return null;
   }
   turn.key = turnKey(turn);
   return turn;
