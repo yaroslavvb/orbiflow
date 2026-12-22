@@ -1,25 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  mulSO3,
-  transpSO3,
-  rodriguesSO3,
-  logSO3,
-  sphereDeltaOmega,
-  chooseSphereBlurPlan,
-  directSphereTaps,
-  directSphereRotations,
-  sphereTurnBank,
-  traceSphereRibbonOnFace,
-  buildDashedRibbons,
-  createSphereCubemapPass,
-  globeMapWindow,
-  chooseChartBlurTaps,
-  sphereShutterMoments,
-  SPHERE_MAX_TAPS,
-  SPHERE_CHART_MAX_TAPS,
-} from '../src/sphere-gl.js';
+import { mulSO3, transpSO3, rodriguesSO3, logSO3, sphereDeltaOmega, chooseSphereBlurPlan, directSphereTaps, directSphereRotations, sphereTurnBank, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from '../src/sphere-shutter.js';
+import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-faces.js';
+import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';

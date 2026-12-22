@@ -9,7 +9,7 @@ import { wrapPeirceDelta } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
 import { modelOf } from './flat.js';
 import { modelOfEuclid } from './euclidean.js';
-import { sphereDeltaOmega } from './sphere-gl.js';
+import { sphereDeltaOmega } from './sphere-shutter.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 
 /** A vector of the pattern's lattice as the pane shows it: turned by the view V, in the scale of the plane. */

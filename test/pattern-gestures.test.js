@@ -2810,7 +2810,7 @@ test('n-1215-141253 class sweep: near-rim release inertia continues in held tang
   const { so21StepToPSU, genLog, genExp } = await import('../src/vendor/motion/motion-60hz.js');
   const { psuToSO21Mat } = await import('../src/fidelity-math.js');
   const { rodrigues } = await import('../src/gl-math.js');
-  const { sphereDeltaOmega } = await import('../src/sphere-gl.js');
+  const { sphereDeltaOmega } = await import('../src/sphere-shutter.js');
 
   const W = 800, H = 800, rect = { left: 0, top: 0, width: W, height: H };
   const angDiff = (a, b) => ((b - a + 540) % 360) - 180;

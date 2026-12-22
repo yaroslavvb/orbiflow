@@ -3,7 +3,7 @@
 // not shot(), which deliberately restores a sharp picture. Compare with
 // the same poses at the same rate with only the shutter turned off.
 import { pathToFileURL } from 'node:url';
-import { mulSO3, rodriguesSO3, sphereDeltaOmega } from '../src/sphere-gl.js';
+import { mulSO3, rodriguesSO3, sphereDeltaOmega } from '../src/sphere-shutter.js';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { contextOf, pick } from './lib/devices.mjs';
 import { clockInit } from './perf/motion-naturalness.mjs';

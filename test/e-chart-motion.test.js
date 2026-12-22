@@ -6,7 +6,7 @@ import {
   chartTravelPx, chartMotionMoves,
 } from '../src/e-chart-motion.js';
 import { euclidChartGeom, projectEuclidInto, stepRiemannView, spinRiemannView, defaultRiemannView } from '../src/euclid-chart.js';
-import { sphereDeltaOmega } from '../src/sphere-gl.js';
+import { sphereDeltaOmega } from '../src/sphere-shutter.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
 
 // The flat pattern's shutter on the projective chart and on Riemann's sphere (n-1214-204840, his notes of Mon 14 Dec

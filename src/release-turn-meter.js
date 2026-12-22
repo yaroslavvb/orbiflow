@@ -2,7 +2,7 @@
 // material point. The screen tangent avoids mistaking curvature for a turn.
 import { apply } from './hyp.js';
 import { rodrigues } from './gl-math.js';
-import { sphereDeltaOmega } from './sphere-gl.js';
+import { sphereDeltaOmega } from './sphere-shutter.js';
 import { genLog, genExp, eLog, eExp } from './vendor/motion/motion-60hz.js';
 import { psuToSO21Mat } from './fidelity-math.js';
 import { panCameraKind } from './pan-drift.js';
