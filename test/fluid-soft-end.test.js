@@ -809,7 +809,7 @@ test('a phone, and a tablet under a finger, take the plan of few moments in a fa
 
 test('the moving globe\'s sheet reaches as far as its longer exposure, and the engine hands the sphere the rule\'s two numbers', async () => {
   const { readFileSync } = await import('node:fs');
-  const sphere = readFileSync(new URL('../src/fluid-sphere-gl.js', import.meta.url), 'utf8'), flat = readFileSync(new URL('../src/fluid-display-sphere.js', import.meta.url), 'utf8'), loop = readFileSync(new URL('../src/fluid-shutter.js', import.meta.url), 'utf8');
+  const sphere = readFileSync(new URL('../src/fluid-sphere-render.js', import.meta.url), 'utf8'), flat = readFileSync(new URL('../src/fluid-display-sphere.js', import.meta.url), 'utf8'), loop = readFileSync(new URL('../src/fluid-shutter.js', import.meta.url), 'utf8');
   assert.ok(sphere.includes('globeSheetRadius(th * reachT)'), 'the sheet covers the soft end too');
   assert.match(flat, /shutter: frame\.shutFrames,\s*stepBeforePx: frame\.stepBeforePx,/, 'the setting and the step of the frame before');
   // the page hands the setting on every frame it exposes: its own step's, and a held one's as it fades
