@@ -48,7 +48,7 @@ runner is to get a registry of sections with permanent ids. Kept for after the r
 
 - **The census**: `node tools/by-case.mjs` counts the places in `src/` that ask which print, chart or device it is.
   The engines held 706 on the first morning; `test/by-case.test.js` refuses a file that holds more than
-  `test/by-case-baseline.json` allows (289 after centralizing the half-plane check; 546 after the first four; 659 after the pattern's plan), and the plan's own files are judged
+  `test/by-case-baseline.json` allows (275 since Mon 21 Dec 2026; 289 after centralizing the half-plane check; 546 after the first four; 659 after the pattern's plan), and the plan's own files are judged
   against no one. `--why <file>` lists a file's places; `--tighten` lowers the baseline after a move. A place that
   only moved between two engine files is told from a new one (git is asked which lines left), and `--deal` deals the
   baseline again after such a move: no kind's sum may rise. Only the integrator tightens or deals; a lane never
@@ -85,6 +85,11 @@ runner is to get a registry of sections with permanent ids. Kept for after the r
   (every call into the meters and the logger, replayed in Node), the pane's tape (the real `createDisc` on recording
   stand-ins), the page's tape (the loop in Node: every read and write of state, in order), and a mover of state with
   a census that may only fall.
+- **The whole page in Node** (Mon 21 Dec): `node tools/page-twin.mjs --against <commit>` runs the built page whole on a
+  stand-in for the browser, beside the build of another commit, under the same hand, and compares every call of the card,
+  every write to the page and every word it says: thirteen walks in about a minute, or with `--full` all of them, fifty
+  addresses under a seeded hand and some ninety tours of single parts, in about ten. It is what a change of the page's parts owes
+  first: no browser, no graphics card. What it does not see: pixels, the real layout, time.
 - **The gate**, before a build is stamped: the unit suite (`node --test`) and the whole browser ratchet
   (`node tools/ratchet.mjs`), no failure that `test/check-baseline.json` does not name.
 
@@ -101,8 +106,8 @@ runner is to get a registry of sections with permanent ids. Kept for after the r
 | 7 | The levers: the fluid family's and the governor's decisions by device and level, seven lanes side by side, then the old fields out | all seven lanes **on main**: 124 levers in `src/plan-fluid.js`, `plan-fluid-step.js`, `plan-fluid-render.js`, `plan-fluid-sphere.js`, `plan-fluid-parts.js`, `plan-fluid-loop.js`, `plan-governor.js`. Lane Z is **on main** too (the ninth landing): the child engines take the parent's view, and the twentieth batch removed four redundant fields and reduced the count of decisions outside the plans to 302. Its wave 3a is **on main** too (the seventeenth landing): one name for the class, and rows by trait and level, in six plan files, no cell moved. Left: the render's share of 3a after Hub #140, and wave 3's later items: item 2 (one plan call an entry) and item 4 (the dead cells out) | [`design/levers-spec.md`](design/levers-spec.md) |
 | 8 | Take-outs, first wave: twelve lanes of code nothing reaches or written twice | **on main**, all twelve | [`take-outs/lanes.md`](take-outs/lanes.md) |
 | 9 | Take-outs, second wave: eight lanes, about 2,200 lines, after the levers | **all eight lanes on main** (the tenth and twelfth landings, Mon 14 Dec, and the thirteenth, Tue 15 Dec), and the Ripples' step 3 (sw-33) too (the fifteenth landing): the wave is whole | the same file, section 4; the wave's brief, `tasks/takeout2.task.md` in the campaign's folder |
-| 10 | Telemetry and the meters: one report of each frame (`frame-report.js`), the host's feed of the meters as a module that runs in Node (`meters.js`), one row for each field of an episode (`episode-fields.js`) | **specified**: ten lanes in five waves. The first wave, which changes no line of `src/`, is **on main**: the episode pinned byte for byte, and the meters' tape (`tools/meter-tape.mjs`, the seventh landing). The twentieth batch moved GPU sampling, cumulative counters and per-episode summaries into a separate module. The remaining episode fields and the frame readers are next. | [`design/spec-meters.md`](design/spec-meters.md) |
-| 11 | The page's state as six sealed records built from one table (`page-state.js`), the frame's state in `frame-state.js`; a module is handed a record, not 109 names | **specified**: the tape of the loop (`tools/page-tape.mjs`) is **on main** (the seventh landing), and so is the mover of state (`tools/state-move.mjs`, `tools/state-census.mjs`; the thirteenth landing), its tests of today's page asked for with `ORBIFLOW_STATE_TREE=1`; lane G, the frame's state in `src/frame-state.js`, is **on main** (the fifteenth landing); lane F, the façade, is **on main** (the eighteenth landing): `src/page-state.js` holds the 68 fields as one table and makes the six sealed records, and page.js makes `page` over its own `let`s and hands it to the ten page parts. The scene, API, input handlers and Play now use these records. The loop, small components and fidelity readers remain. Remove unused arguments as readers land, then move the storage | [`design/spec-state.md`](design/spec-state.md) |
+| 10 | Telemetry and the meters: one report of each frame (`frame-report.js`), the host's feed of the meters as a module that runs in Node (`meters.js`), one row for each field of an episode (`episode-fields.js`) | **specified**: ten lanes in five waves. The first wave, which changes no line of `src/`, is **on main**: the episode pinned byte for byte, and the meters' tape (`tools/meter-tape.mjs`, the seventh landing). The twentieth batch moved GPU sampling, cumulative counters and per-episode summaries into a separate module. The host's readers are files of one subject each since Mon 21 Dec (`frame-travel.js`, `pattern-ghost.js`, `surface-ghost.js`, `pattern-quality.js`, `surface-quality.js`, `scene-meters.js`), and an episode's sums have one list of names in `episode-fields.js`. The one report of each frame is still to come. | [`design/spec-meters.md`](design/spec-meters.md) |
+| 11 | The page's state as sealed records, handed whole to the page's parts | **done** (Mon 21 Dec): the storage moved. `src/page-state.js` writes the state once, seven sealed records (`view`, `choice`, `print`, `hand`, `figure`, `layout`, `pane`) with a word on each field; `src/page.js` is the list of the page's parts (275 lines, from 3,423), and a part is a file `src/page-<name>.js` that takes `{ page, ask, parts, dom }`. `test/page-parts.test.js` holds every name one part asks of another. The mover and its census (`tools/state-move.mjs`, `tools/state-census.mjs`) had done their work and are gone; git has them at `9b665006` | [`src/README.md`](https://github.com/yaroslavvb/orbiflow/blob/main/src/README.md); the design: [`design/spec-state.md`](design/spec-state.md) |
 | 12 | The painters: `D.draw` cut into its four worlds, the painters as rows of one table, every choosing condition in `plan-pane.js` | **P1 on main** (the fourteenth landing, Tue 15 Dec): `D.draw` is its head and four calls, and the record of what was drawn is `src/pane-report.js`; the pane's tape (`tools/pane-tape.mjs`) is on main (the eighth landing); the Clocks' row is **on main** (the eighteenth landing), called by nothing until P3; P2 steps 0–3 landed in the nineteenth batch. The registry dispatches the four worlds. Step 4 stays with P3 so Draw and Clocks keep their order | [`design/spec-painters.md`](design/spec-painters.md) |
 | 13 | The tests: one map of areas, a selector that runs what a change touches (`npm run t`), `tools/check.mjs` split into area folders, then the cuts | **inventoried and specified**; the first wave is **on main**: `npm run t`, permanent section ids, the text tests of the fluid's engines turned into tests of behaviour, the episode pinned byte for byte, 23 unit files merged, 4 slow ones split. Of the second wave, **the split is on main** (the fifth landing, by the second session): `tools/check.mjs` is a 1,025-line entry, and `tools/check/` holds its harness, 40 helpers, 217 section files in 11 area folders and the registry; `tools/check-split.mjs` makes the split from any `tools/check.mjs` of that form; the selector reads it. Its proof, `check-split --verify`, is on main (the eighth landing), with the steps for a paused branch that edits the old file: [`tests/split-a-paused-branch.md`](tests/split-a-paused-branch.md). Of the shared stand-ins, `test/_dom.js` is **on main** (the eighteenth landing): one swap of the page's globals and one fake canvas, taken by five unit files, each canvas its old copy member for member; the dashboard's stand-in waits, as its test changes daily. The count of whether `t` was enough is **on main** (the eleventh landing) | [`tests/spec-tests.md`](tests/spec-tests.md) |
 | 14 | The telemetry database is for what people did (his word of 16:05 the same day): no driven browser may reach the collector | **on main**, its three holes closed (the fourteenth landing); and its third round (the sixteenth landing); the fourth round landed in the nineteenth batch. Guarded Node fetches return redirects for a fresh destination check | `tools/lib/playwright.mjs`, `test/collector-guard.test.js`, `collector/README.md`; `AGENTS.md`, "His notes and the telemetry"; `REQUESTS.md`, the entry of 16:05 |
@@ -151,9 +156,40 @@ touched; no set of cases is cut without his word; golden frames are not a lastin
    two minutes, the whole ratchet in thirty with four workers, a full class of golden frames in eleven.
 8. Land in batches: several proven lanes onto the integration branch, one gate, one build, one stamp.
 
+## What Monday 21 December did
+
+His ask that noon: *"Apply refactoring fixes to simplify the main orbiflow app code and make it more maintainable."* Twenty-two
+lanes over all of `src/` but the plan and the device code, each built by one agent and read by at least one other, with no
+change of what the page does. What a reader finds since:
+
+- **A map**, [`src/README.md`](https://github.com/yaroslavvb/orbiflow/blob/main/src/README.md): which file has what, where a change goes, which recorder proves it.
+  `test/src-map.test.js` holds it to the files.
+- **The page's own files** as step 11 above says. **One row a print** (`src/print-kinds.js`), and a table a geometry in
+  `src/page-charts.js` for taking a chart.
+- **The longest files are files of one subject each**: the loop, the scene, Play, the meters' host, the cards and keys, Time + Color's
+  card, the fluid's engine with its painter, its windows and its shaders, the round pattern's renderer, the tiles' walk, the figure,
+  Unfold and Zip it up, the Clocks and Draw.
+  Functions of more than 200 lines of their own: 61, now 14. Files of more than 1,500 lines: 38, now 11.
+- **Less stands twice**: runs of 50 tokens and more that a clone finder sees twice, 1,507, now 596. What two places
+  work out differently was left twice; what of it a hand could feel or an eye could see is a table in
+  [`../fixes-that-wait/found-while-simplifying.md`](../fixes-that-wait/found-while-simplifying.md) (section 11).
+- `src/` without its generated files went from 196,353 to 193,045 lines, the page from 5,248,187 to 4,940,344 bytes; the
+  census of cases ("which print, chart or device is it?") from 384 places to 275, under the 289 its baseline allowed, so its test passes again.
+- **A chart's questions have a file as a print's have**: `src/chart-kinds.js` beside `src/print-kinds.js`, and `src/chart-ids.js` for the charts' numbers.
+
+The faults that its lanes met are in that same file, none mended, each tried once more: the first of them freezes the tab. The
+proofs it landed on are in `REQUESTS.md`, that day's entry.
+
+**What is left, for who goes on:** the one report of each frame (step 10); the painters' last steps, with Draw and the Clocks
+in the registry (step 12: `createDisc` is still one function of nearly 1,800 lines, its frame held word for word by the pane's
+tape); the other factories that share one state too closely to be cut without a record of it: `createSkipLogger`,
+`createChainGL`, `createStage3`, `attachPatternGestures`, `createFamous`; and the nine choices of [`../refactoring-blueprint/`](../refactoring-blueprint/), which wait on his word.
+
 ## Last true
 
-As of Tuesday afternoon, 15 December 2026, steps 1–6, 8, 9 and 14 are on main. Step 14 includes the fourth round
+As of Tuesday, 22 December 2026: steps 1 to 6, 8, 9, 11 and 14 are on main, and step 7 with all its lanes.
+
+On Tuesday afternoon, 15 December 2026, steps 1–6, 8, 9 and 14 were on main. Step 14 includes the fourth round
 of collector checks. Step 7 includes all seven device plans, the shared device views and the removal of four redundant
 fields. The count of device, chart and print decisions outside the plans has fallen to 289.
 
@@ -176,7 +212,7 @@ Play, scene padding and the painter now use the same test for the upper half-pla
 matched all 1,020 sampled frames in 15 recordings across five simulated Chromium device classes.
 The comparison isolated the chart change and excluded the separate print menu update.
 
-The next telemetry tasks are the frame readers and the remaining episode fields. The next painter tasks are recording
+The next telemetry task is the one report of each frame. The next painter tasks are recording
 why a renderer declined a frame, using the registry in the test fixture and coordinating the Clocks and Draw callbacks.
-The remaining state readers and device plans can proceed independently. Reserve releases in Hub Discussion and share
+The device plans can proceed independently. Reserve releases in Hub Discussion and share
 a full test run on the mini across each batch.
