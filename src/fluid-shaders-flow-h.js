@@ -21,6 +21,110 @@ const discFlowTap = `${discFlowPosition}
         wSum += weight;
       }`;
 
+// The branches of FLOW_FLUID_H_FS's main() that end the program before the discs: a view deep into the plane, where only the
+// size changes (hyp-deep-zoom.js) …
+const FLOW_DEEP_GLSL = `  if (uDeepAxis.z > 0.5) {
+    vec2 srcScaleD = max(vec2(1e-4), uSrcScale);
+    vec2 srcSzD = vec2(textureSize(uSrc, 0));
+    vec2 halfSrcPxD = 0.5 / max(vec2(1.0), srcSzD);
+    vec2 uvSrcMaxD = max(halfSrcPxD, srcScaleD - halfSrcPxD);
+    vec2 uv0SrcD = clamp(uv0 * srcScaleD, halfSrcPxD, uvSrcMaxD);
+    vec2 invCssD = 1.0 / uCssSize;
+    vec2 posD = vec2(cssPos.x, uCssSize.y - cssPos.y);
+    float dRim = deepDistRimAt(posD, uCssSize);
+    float rc = uApplyRim > 0.5 ? clamp(0.5 - dRim * uDpr, 0.0, 1.0) : 1.0;
+    if (rc <= 0.002) discard;
+    vec4 accD = vec4(0.0);
+    float wSumD = 0.0;
+    float gainD = uRadiusStep.x;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
+      gainD *= uRadiusStep.y;
+      vec2 posjD = vec2(posj.x, uCssSize.y - posj.y);
+      if (deepDistRimAt(posjD, uCssSize) > 0.0) continue;
+      if (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y) continue;
+      float wj = uShaped > 0.5 ? uTapW[j] : 1.0;
+      accD += wj * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
+      wSumD += wj;
+    }
+    vec4 resD = finishFlow(accD, wSumD, uv0SrcD);
+    o = uApplyRim > 0.5 ? resD * rc : resD;
+    return;
+  }`;
+
+// … the band …
+const FLOW_BAND_GLSL = `  if (uChart == 4) {
+    // (the band is the half-plane whose point at infinity is its endless end, through a logarithm: w = e^x (-sin y, cos y),
+    // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
+    vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
+    if (abs(z.y) >= 1.5706) {
+      vec4 res = encodeOut(sampleLin(uv0Src));
+      o = uApplyRim > 0.5 ? res * rimCov : res;
+      return;
+    }
+    if (uBandPairs > 0 && (bandUpright ? min(uv0.y, 1.0 - uv0.y) > 8.0 * uDstInv.y : min(uv0.x, 1.0 - uv0.x) > 8.0 * uDstInv.x)) {
+      for (int j = 0; j < 4; j++) {
+        if (j >= uBandPairs) break;
+        vec2 tap = uBandReads[j];
+        acc += tap.y * sampleLin(uv0Src + (bandUpright ? vec2(0.0, tap.x / srcSz.y) : vec2(tap.x / srcSz.x, 0.0)));
+      }
+      o = encodeOut(acc) * rimCov;
+      return;
+    }
+    vec2 w0 = exp(z.x) * vec2(-sin(z.y), cos(z.y));
+    float sum = 0.0;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec4 m = uTapsMat[j];
+      vec2 posj;
+      if (abs(m.y) + abs(m.z) < 1e-6) {
+        float ds = log(m.x / m.w) * uUhp.y;
+        posj = cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
+      } else {
+        vec2 wj = uhpMobApplyF(m, w0);
+        vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
+        posj = uRect.xy + (bandUpright ? vec2(-zj.y, zj.x) : zj);
+      }
+      float weight = visibleTap(posj, prev, j, vec2(0.0));
+      if (uShaped > 0.5) weight *= uTapW[j];
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((clamp(posj, vec2(0.0), uCssSize) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        sum += weight;
+      }
+    }
+    vec4 res = finishFlow(acc, sum, uv0Src);
+    o = uApplyRim > 0.5 ? res * rimCov : res;
+    return;
+  }`;
+
+// … and the half-plane.
+const FLOW_HALF_PLANE_GLSL = `  if (uChart == 1) {
+    vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
+    if (uhp.y <= 0.0001) {
+      vec4 res = encodeOut(sampleLin(uv0Src));
+      o = uApplyRim > 0.5 ? res * rimCov : res;
+      return;
+    }
+    float wSum = 0.0;
+    vec2 origin = vec2(uRect.x, uUhp.x);
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
+      float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
+      if (uShaped > 0.5) weight *= uTapW[j];
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        wSum += weight;
+      }
+    }
+    vec4 res = finishFlow(acc, wSum, uv0Src);
+    o = uApplyRim > 0.5 ? res * rimCov : res;
+    return;
+  }`;
+
 // Lazy-compiled exact Lie-group hyperbolic flow blur for Fluid/Jets (Disc, UHP, Klein, Band).
 // Renders 1 sharp pass into shutSharpFbo and averages it over the moments of uTapsMat along exact PSU(1,1) /
 // PSL(2,R) flow curves (fluid-gl-render.js lays them in two or three passes, evenly over the step from the pose of the frame
@@ -79,35 +183,7 @@ vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
-  if (uDeepAxis.z > 0.5) {
-    vec2 srcScaleD = max(vec2(1e-4), uSrcScale);
-    vec2 srcSzD = vec2(textureSize(uSrc, 0));
-    vec2 halfSrcPxD = 0.5 / max(vec2(1.0), srcSzD);
-    vec2 uvSrcMaxD = max(halfSrcPxD, srcScaleD - halfSrcPxD);
-    vec2 uv0SrcD = clamp(uv0 * srcScaleD, halfSrcPxD, uvSrcMaxD);
-    vec2 invCssD = 1.0 / uCssSize;
-    vec2 posD = vec2(cssPos.x, uCssSize.y - cssPos.y);
-    float dRim = deepDistRimAt(posD, uCssSize);
-    float rc = uApplyRim > 0.5 ? clamp(0.5 - dRim * uDpr, 0.0, 1.0) : 1.0;
-    if (rc <= 0.002) discard;
-    vec4 accD = vec4(0.0);
-    float wSumD = 0.0;
-    float gainD = uRadiusStep.x;
-    for (int j = 0; j < 24; j++) {
-      if (j >= uTaps) break;
-      vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
-      gainD *= uRadiusStep.y;
-      vec2 posjD = vec2(posj.x, uCssSize.y - posj.y);
-      if (deepDistRimAt(posjD, uCssSize) > 0.0) continue;
-      if (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y) continue;
-      float wj = uShaped > 0.5 ? uTapW[j] : 1.0;
-      accD += wj * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
-      wSumD += wj;
-    }
-    vec4 resD = finishFlow(accD, wSumD, uv0SrcD);
-    o = uApplyRim > 0.5 ? resD * rc : resD;
-    return;
-  }
+${FLOW_DEEP_GLSL}
   bool bandUpright = uCssSize.y > uCssSize.x;
   float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
   float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);
@@ -121,74 +197,8 @@ void main() {
   vec2 invCss = 1.0 / uCssSize;
   vec2 prev = cssPos;
   vec4 acc = vec4(0.0);
-  if (uChart == 4) {
-    // (the band is the half-plane whose point at infinity is its endless end, through a logarithm: w = e^x (-sin y, cos y),
-    // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
-    vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
-    if (abs(z.y) >= 1.5706) {
-      vec4 res = encodeOut(sampleLin(uv0Src));
-      o = uApplyRim > 0.5 ? res * rimCov : res;
-      return;
-    }
-    if (uBandPairs > 0 && (bandUpright ? min(uv0.y, 1.0 - uv0.y) > 8.0 * uDstInv.y : min(uv0.x, 1.0 - uv0.x) > 8.0 * uDstInv.x)) {
-      for (int j = 0; j < 4; j++) {
-        if (j >= uBandPairs) break;
-        vec2 tap = uBandReads[j];
-        acc += tap.y * sampleLin(uv0Src + (bandUpright ? vec2(0.0, tap.x / srcSz.y) : vec2(tap.x / srcSz.x, 0.0)));
-      }
-      o = encodeOut(acc) * rimCov;
-      return;
-    }
-    vec2 w0 = exp(z.x) * vec2(-sin(z.y), cos(z.y));
-    float sum = 0.0;
-    for (int j = 0; j < 24; j++) {
-      if (j >= uTaps) break;
-      vec4 m = uTapsMat[j];
-      vec2 posj;
-      if (abs(m.y) + abs(m.z) < 1e-6) {
-        float ds = log(m.x / m.w) * uUhp.y;
-        posj = cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
-      } else {
-        vec2 wj = uhpMobApplyF(m, w0);
-        vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
-        posj = uRect.xy + (bandUpright ? vec2(-zj.y, zj.x) : zj);
-      }
-      float weight = visibleTap(posj, prev, j, vec2(0.0));
-      if (uShaped > 0.5) weight *= uTapW[j];
-      prev = posj;
-      if (weight > 0.0) {
-        acc += weight * sampleLin(clamp((clamp(posj, vec2(0.0), uCssSize) * invCss) * srcScale, halfSrcPx, uvSrcMax));
-        sum += weight;
-      }
-    }
-    vec4 res = finishFlow(acc, sum, uv0Src);
-    o = uApplyRim > 0.5 ? res * rimCov : res;
-    return;
-  }
-  if (uChart == 1) {
-    vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
-    if (uhp.y <= 0.0001) {
-      vec4 res = encodeOut(sampleLin(uv0Src));
-      o = uApplyRim > 0.5 ? res * rimCov : res;
-      return;
-    }
-    float wSum = 0.0;
-    vec2 origin = vec2(uRect.x, uUhp.x);
-    for (int j = 0; j < 24; j++) {
-      if (j >= uTaps) break;
-      vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
-      float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
-      if (uShaped > 0.5) weight *= uTapW[j];
-      prev = posj;
-      if (weight > 0.0) {
-        acc += weight * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
-        wSum += weight;
-      }
-    }
-    vec4 res = finishFlow(acc, wSum, uv0Src);
-    o = uApplyRim > 0.5 ? res * rimCov : res;
-    return;
-  }
+${FLOW_BAND_GLSL}
+${FLOW_HALF_PLANE_GLSL}
   vec2 q = (cssPos - uRect.xy) / uRect.z;
   float r2 = dot(q, q);
   if (r2 >= 0.9995) {

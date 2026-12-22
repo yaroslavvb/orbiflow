@@ -112,6 +112,110 @@ uniform int uTaps;
 uniform float uLinearLight;   // 1.0: a moving frame's moments are averaged in linear light (0.0: the dye is, as it was)
 `;
 
+// The moments of a step, each added to `dye`, and to `light` where they are averaged as light (lit): by the turn from one to the
+// next …
+const MOMENTS_BY_TURN_GLSL = `      vec3 q = uStartRot * pScreen;
+      vec3 groundS = ground * globeShade;
+      for (int j = 0; j < 8; j++) {
+        if (j >= taps) break;
+        vec4 d = textureLod(uDyeCube, q, 0.0);
+        dye += d;
+        if (lit) light += sphereInkLight(d, groundS);
+        q = uStepRot * q;
+      }
+      dye /= float(taps);
+      light /= float(taps);`;
+
+// … through a zoom, each at its own size of the ball …
+const MOMENTS_BY_ZOOM_GLSL = `      vec2 uvBase = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+      float fSpan = tentT;
+      if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
+        float r0 = length(uvBase);
+        fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
+      }
+      int zoomTaps = fSpan < tentT ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
+      float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
+      vec3 groundS = ground * globeShade;
+      if (fSpan > 1e-6) {
+        for (int j = 0; j < 64; j++) {
+          if (j >= zoomTaps) break;
+          float u = (float(j) + ph) * invT, f = u * fSpan, wJ = softLight(f / tentT);
+          float gain = exp(uZoomLogDelta * f);
+          vec2 uvT = uvBase * gain;
+          float r2T = dot(uvT, uvT);
+          vec3 pT;
+          float fT = f;
+          if (uSphereChart != 1 && r2T >= 1.0) {
+            if (j > 0) break;
+            pT = pScreen;
+            fT = 0.0;
+          } else if (uSphereChart == 0) {
+            pT = vec3(uvT, sqrt(max(0.0, 1.0 - r2T)));
+          } else if (uSphereChart == 4) {
+            pT = vec3(2.0 * sqrt(max(0.0, 1.0 - r2T)) * uvT, 1.0 - 2.0 * r2T);
+          } else {
+            pT = vec3(2.0 * uvT, 1.0 - r2T) / (1.0 + r2T);
+          }
+          vec3 w0 = normalize(uPicToDom * pT);
+          vec3 w1 = normalize(uPicToDomPrev * pT);
+          float cT = clamp(dot(w0, w1), -1.0, 1.0);
+          vec3 dT = w1 - cT * w0;
+          float sT = length(dT);
+          vec3 dir = sT > 1e-5 ? normalize(cos(atan(sT, cT) * fT) * w0 + sin(atan(sT, cT) * fT) * (dT / sT)) : w0;
+          vec4 d = textureLod(uDyeCube, dir, 0.0);
+          dye += wJ * d;
+          if (lit) light += wJ * sphereInkLight(d, groundS);
+          wSum += wJ;
+        }
+      }
+      if (wSum > 0.0) {
+        dye /= wSum;
+        light /= wSum;
+      } else {
+        dye = textureLod(uDyeCube, pWorld, 0.0);
+        if (lit) light = sphereInkLight(dye, groundS);
+      }`;
+
+// … along the great circle that a pixel's place went by …
+const MOMENTS_BY_ARC_GLSL = `      vec3 pBefore = normalize(uPicToDomPrev * pScreen);
+      float cTh = clamp(dot(pWorld, pBefore), -1.0, 1.0);
+      vec3 dVec = pBefore - cTh * pWorld;
+      float sTh = length(dVec), th = atan(sTh, cTh), wSum = 0.0, invT = 1.0 / float(taps);
+      vec3 tanDir = sTh > 1e-5 ? (dVec / sTh) : vec3(0.0);
+      vec3 groundS = ground * globeShade;
+      // (the average along the step: u from 0, this frame's view, to 1, the view before, or the far end of the soft
+      //  end beyond it; one moment in each of the taps' equal parts, placed in its part by the pixel's own phase. It
+      //  was a tent over [-0.5, 1.5].)
+      for (int j = 0; j < 64; j++) {
+        if (j >= taps) break;
+        float u = (float(j) + ph) * invT, wJ = softLight(u);
+        float ang = th * (u * tentT);
+        vec3 dir = sTh > 1e-5 ? normalize(cos(ang) * pWorld + sin(ang) * tanDir) : pWorld;
+        vec4 d = textureLod(uDyeCube, dir, 0.0);
+        dye += wJ * d;
+        if (lit) light += wJ * sphereInkLight(d, groundS);
+        wSum += wJ;
+      }
+      dye /= max(1e-5, wSum);
+      light /= max(1e-5, wSum);`;
+
+// … and in Peirce's square, which slides besides.
+const MOMENTS_IN_PEIRCE_GLSL = `      float wSum = 0.0, invT = 1.0 / float(taps);
+      float gainDen = abs(uZoomLogDelta) > 1e-4 ? (exp(uZoomLogDelta) - 1.0) : 0.0;
+      for (int j = 0; j < 64; j++) {
+        if (j >= taps) break;
+        float u = (float(j) + ph) * invT, wJ = softLight(u), f = u * tentT;
+        float gain = uZoomLogDelta != 0.0 ? exp(uZoomLogDelta * f) : 1.0;
+        float panF = gainDen != 0.0 ? (gain - 1.0) / gainDen : f;
+        vec3 pSc = peirceToS2Fast(baseZ * gain - mix(uPeircePan, uPeircePanPrev, panF), uPeirceLut, uUsePeirceLut);
+        vec4 d = textureLod(uDyeCube, normalize(mix(uPicToDom * pSc, uPicToDomPrev * pSc, f)), 0.0);
+        dye += wJ * d;
+        if (lit) light += wJ * sphereInkLight(d, ground);
+        wSum += wJ;
+      }
+      dye /= max(1e-5, wSum);
+      light /= max(1e-5, wSum);`;
+
 // The ball's picture, at rest or as the mean of a step's moments: along the great circle a pixel's place went by, through a
 // zoom, or (uDirect) by the turn from one moment to the next.
 export const DISPLAY_FS = GLSL_HDR + SPHERE_DISPLAY_BASE_UNIFORMS + `
@@ -173,109 +277,18 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
 ` + sphereChartScreenGLSL() + `
     vec3 pWorld = normalize(uPicToDom * pScreen);
     if (uDirect != 0) {
-      vec3 q = uStartRot * pScreen;
-      vec3 groundS = ground * globeShade;
-      for (int j = 0; j < 8; j++) {
-        if (j >= taps) break;
-        vec4 d = textureLod(uDyeCube, q, 0.0);
-        dye += d;
-        if (lit) light += sphereInkLight(d, groundS);
-        q = uStepRot * q;
-      }
-      dye /= float(taps);
-      light /= float(taps);
+${MOMENTS_BY_TURN_GLSL}
     } else if (taps > 1 && uZoomLogDelta != 0.0) {
-      vec2 uvBase = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-      float fSpan = tentT;
-      if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
-        float r0 = length(uvBase);
-        fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
-      }
-      int zoomTaps = fSpan < tentT ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
-      float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
-      vec3 groundS = ground * globeShade;
-      if (fSpan > 1e-6) {
-        for (int j = 0; j < 64; j++) {
-          if (j >= zoomTaps) break;
-          float u = (float(j) + ph) * invT, f = u * fSpan, wJ = softLight(f / tentT);
-          float gain = exp(uZoomLogDelta * f);
-          vec2 uvT = uvBase * gain;
-          float r2T = dot(uvT, uvT);
-          vec3 pT;
-          float fT = f;
-          if (uSphereChart != 1 && r2T >= 1.0) {
-            if (j > 0) break;
-            pT = pScreen;
-            fT = 0.0;
-          } else if (uSphereChart == 0) {
-            pT = vec3(uvT, sqrt(max(0.0, 1.0 - r2T)));
-          } else if (uSphereChart == 4) {
-            pT = vec3(2.0 * sqrt(max(0.0, 1.0 - r2T)) * uvT, 1.0 - 2.0 * r2T);
-          } else {
-            pT = vec3(2.0 * uvT, 1.0 - r2T) / (1.0 + r2T);
-          }
-          vec3 w0 = normalize(uPicToDom * pT);
-          vec3 w1 = normalize(uPicToDomPrev * pT);
-          float cT = clamp(dot(w0, w1), -1.0, 1.0);
-          vec3 dT = w1 - cT * w0;
-          float sT = length(dT);
-          vec3 dir = sT > 1e-5 ? normalize(cos(atan(sT, cT) * fT) * w0 + sin(atan(sT, cT) * fT) * (dT / sT)) : w0;
-          vec4 d = textureLod(uDyeCube, dir, 0.0);
-          dye += wJ * d;
-          if (lit) light += wJ * sphereInkLight(d, groundS);
-          wSum += wJ;
-        }
-      }
-      if (wSum > 0.0) {
-        dye /= wSum;
-        light /= wSum;
-      } else {
-        dye = textureLod(uDyeCube, pWorld, 0.0);
-        if (lit) light = sphereInkLight(dye, groundS);
-      }
+${MOMENTS_BY_ZOOM_GLSL}
     } else if (taps > 1) {
-      vec3 pBefore = normalize(uPicToDomPrev * pScreen);
-      float cTh = clamp(dot(pWorld, pBefore), -1.0, 1.0);
-      vec3 dVec = pBefore - cTh * pWorld;
-      float sTh = length(dVec), th = atan(sTh, cTh), wSum = 0.0, invT = 1.0 / float(taps);
-      vec3 tanDir = sTh > 1e-5 ? (dVec / sTh) : vec3(0.0);
-      vec3 groundS = ground * globeShade;
-      // (the average along the step: u from 0, this frame's view, to 1, the view before, or the far end of the soft
-      //  end beyond it; one moment in each of the taps' equal parts, placed in its part by the pixel's own phase. It
-      //  was a tent over [-0.5, 1.5].)
-      for (int j = 0; j < 64; j++) {
-        if (j >= taps) break;
-        float u = (float(j) + ph) * invT, wJ = softLight(u);
-        float ang = th * (u * tentT);
-        vec3 dir = sTh > 1e-5 ? normalize(cos(ang) * pWorld + sin(ang) * tanDir) : pWorld;
-        vec4 d = textureLod(uDyeCube, dir, 0.0);
-        dye += wJ * d;
-        if (lit) light += wJ * sphereInkLight(d, groundS);
-        wSum += wJ;
-      }
-      dye /= max(1e-5, wSum);
-      light /= max(1e-5, wSum);
+${MOMENTS_BY_ARC_GLSL}
     } else {
       dye = sampleCubeCrisp(pWorld, spherePpt(pWorld));
     }
   } else {
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     if (taps > 1) {
-      float wSum = 0.0, invT = 1.0 / float(taps);
-      float gainDen = abs(uZoomLogDelta) > 1e-4 ? (exp(uZoomLogDelta) - 1.0) : 0.0;
-      for (int j = 0; j < 64; j++) {
-        if (j >= taps) break;
-        float u = (float(j) + ph) * invT, wJ = softLight(u), f = u * tentT;
-        float gain = uZoomLogDelta != 0.0 ? exp(uZoomLogDelta * f) : 1.0;
-        float panF = gainDen != 0.0 ? (gain - 1.0) / gainDen : f;
-        vec3 pSc = peirceToS2Fast(baseZ * gain - mix(uPeircePan, uPeircePanPrev, panF), uPeirceLut, uUsePeirceLut);
-        vec4 d = textureLod(uDyeCube, normalize(mix(uPicToDom * pSc, uPicToDomPrev * pSc, f)), 0.0);
-        dye += wJ * d;
-        if (lit) light += wJ * sphereInkLight(d, ground);
-        wSum += wJ;
-      }
-      dye /= max(1e-5, wSum);
-      light /= max(1e-5, wSum);
+${MOMENTS_IN_PEIRCE_GLSL}
     } else {
       vec3 pWorld = normalize(uPicToDom * peirceToS2Fast(baseZ - uPeircePan, uPeirceLut, uUsePeirceLut));
       dye = sampleCubeCrisp(pWorld, spherePpt(pWorld));

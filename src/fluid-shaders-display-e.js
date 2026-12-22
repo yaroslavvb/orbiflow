@@ -143,6 +143,141 @@ vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
 }
 `;
 
+// (Riemann's sphere at rest, where many texels fall on a pixel: the ink averaged as light, by degrees over the sharp one)
+const E_RIEMANN_FAR_GLSL = `    if (taps <= 1 && useLinMipE) {
+      float lodC = riemannLod(tppC);
+      if (lodC > 0.4) {
+        vec2 uvRawC = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y);
+        vec2 uvMipC = fract(uvRawC);
+        float sfMip = 1.0;
+        vec2 baseUvMip = uSkipSymFold != 0 ? uvMipC : foldSymEWithSeam(uvMipC, 0, sfMip);
+        vec4 mLin = textureLod(uLinMip, baseUvMip, max(0.0, lodC - uLinMipShift));
+        float mipW = smoothstep(0.4, 1.4, lodC);
+        if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
+          vec2 cUvC = (xm - uChildRect.xy) * uChildRect.z;
+          if (cUvC.x > 0.004 && cUvC.x < 0.996 && cUvC.y > 0.004 && cUvC.y < 0.996) {
+            float edgeC = smoothstep(0.004, 0.075, min(min(cUvC.x, 1.0 - cUvC.x), min(cUvC.y, 1.0 - cUvC.y)));
+            mipW *= (1.0 - edgeC * uChildRect.w);
+          }
+        }
+        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
+        vec3 mipLin = linMipOpticalLin(mLin, groundS);
+        if (mipW >= 0.999) {
+          vec3 col = mix(groundS, linToSrgb(mipLin), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }
+        if (mipW > 0.0) {
+          dye = evalDyeAtXm(xm, 0, uFilter, magC, pptC, uSimTime, true);
+          vec4 baseOut = shadeFluid(dye, uDark, rimCov, rimSoft, globeShade, specMask, magC);
+          vec3 baseLin = srgbToLin(clamp(baseOut.rgb / max(1e-4, rimCov), 0.0, 1.0));
+          vec3 col = mix(groundS, linToSrgb(mix(baseLin, mipLin, mipW)), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }
+      }
+    }`;
+
+// (… and turning: each moment by its own place on the sphere, and far out averaged as light too)
+const E_RIEMANN_MOMENTS_GLSL = `        vec3 qPrev = uRiemannTPrev * pScreen;
+        int used = 0;
+        vec3 lightAcc = vec3(0.0);
+        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
+        for (int j = 0; j < 8; j++) {
+          if (j >= taps) break;
+          float tFrac = uOpen * (float(j) + ph) / float(taps);
+          vec3 qJ;
+          float scaleJ = dyeScale;
+          if (uZoomLogDelta != 0.0) {
+            if (!zoomTap(pScreen, j, tFrac, qJ, scaleJ)) break;
+          } else qJ = normalize(mix(qRiem, qPrev, tFrac));
+          float denomJ = riemannDenom(qJ);
+          vec2 wpJ = uEuclidParam.x * riemannPlane(qJ, denomJ);
+          float pptJ = uUseMip > 0.5 ? denomJ / scaleJ : 0.0;
+          vec2 xmJ = mix(xmOf(uVi0, uVi1, wpJ), xmOf(uVi0p, uVi1p, wpJ), tFrac);
+          vec4 dJ = evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
+          dye += dJ;
+          if (useLinMipE) {
+            float lodJ = riemannLod(scaleJ / denomJ);
+            vec3 tapLin = srgbToLin(clamp(shadeFluid(dJ, uDark, 1.0, 1.0, globeShade, 0.0, 0.0).rgb, 0.0, 1.0));
+            if (lodJ > 0.4) {
+              vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
+              float sfJ = 1.0;
+              vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
+              vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
+              float wJ = smoothstep(0.4, 1.4, lodJ);
+              tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), wJ);
+            }
+            lightAcc += tapLin;
+          }
+          used++;
+        }
+        taps = max(1, used);
+        if (useLinMipE) {
+          vec3 col = mix(groundS, linToSrgb(lightAcc / float(taps)), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }`;
+
+// (the plane itself: a wallpaper, or a rosette, whose moments go round with it)
+const E_WALLPAPER_GLSL = `  if (uFrieze == 0) {
+    vec2 uv0 = vec2(uScreenToUvX.x * gl_FragCoord.x + uScreenToUvX.y * gl_FragCoord.y + uScreenToUvX.z, uScreenToUvY.x * gl_FragCoord.x + uScreenToUvY.y * gl_FragCoord.y + uScreenToUvY.z);
+    float magE = (taps <= 1 && uFilter == 0) ? viewMagFromUv(uv0, float(uDyeRes)) : 0.0;
+    float pptE = (taps <= 1 && uFilter == 0) ? viewPptFromUv(uv0, float(uDyeRes)) : 0.0;
+    if (taps > 1) {
+      vec2 xmP = xmOf(uVi0p, uVi1p, wpW);
+      vec2 uvP = vec2(uScreenToUvXp.x * gl_FragCoord.x + uScreenToUvXp.y * gl_FragCoord.y + uScreenToUvXp.z, uScreenToUvYp.x * gl_FragCoord.x + uScreenToUvYp.y * gl_FragCoord.y + uScreenToUvYp.z);
+      float wTap = 0.0;
+      vec2 d0 = uv0 - vec2(0.5), dP = uvP - vec2(0.5);
+      float r0 = length(d0), rP = length(dP);
+      float dAng = (uRosette.x > 0.0 && r0 > 1e-5 && rP > 1e-5) ? atan(d0.x * dP.y - d0.y * dP.x, dot(d0, dP)) : 0.0;
+      float rRatio = r0 > 1e-5 ? (rP / r0) : 1.0;
+      for (int j = 0; j < 8; j++) {
+        if (j >= taps) break;
+        float tFrac = uOpen * (float(j) + ph) / float(taps);
+        vec2 uvRaw;
+        if (uRosette.x > 0.0) {
+          float angJ = clamp(dAng * tFrac, -1.35, 1.35);
+          float cJ = cos(angJ), sJ = sin(angJ);
+          uvRaw = vec2(0.5) + mix(1.0, rRatio, tFrac) * vec2(cJ * d0.x - sJ * d0.y, sJ * d0.x + cJ * d0.y);
+        } else {
+          uvRaw = mix(uv0, uvP, tFrac);
+        }
+        if (beyondRosette(uvRaw)) continue;
+        dye += sampleTapE(fract(uvRaw), 0, uFilter, mix(xm, xmP, tFrac));
+        wTap += 1.0;
+      }
+      dye = wTap > 0.0 ? (dye / wTap) : vec4(0.0);
+    } else {
+      dye = sampleUvAndChildE(uv0, xm, 0, uFilter, magE, pptE, uSimTime, true);
+    }
+    o = maybeLinearOut(shadeFluid(dye, uDark, 1.0, 1.0, 1.0, 1.0, magE), uDstLinear);
+    return;
+  }`;
+
+// (the plane itself: a strip)
+const E_STRIP_GLSL = `  if (!applyFriezeRimE(abs(xm.y), uScaleE, true, false, rimCov, rimSoft)) discard;
+  float magF = 0.0;
+  if (taps > 1) {
+    vec2 xp = xmOf(uVi0p, uVi1p, wpW);
+    float pxFade = 1.5 / max(1.0, uScaleE);
+    for (int j = 0; j < 8; j++) {
+      if (j >= taps) break;
+      vec2 xj = mix(xm, xp, uOpen * (float(j) + ph) / float(taps));
+      float edgeMask = smoothstep(pxFade, -0.5 * pxFade, abs(xj.y) - uStripHalf);
+      if (edgeMask <= 1e-4) continue;
+      vec2 uvl = vec2(fract(uInv.x * xj.x + uInv.y * xj.y), clamp(uInv.z * xj.x + uInv.w * xj.y + 0.5, 0.001, 0.999));
+      dye += sampleTapE(uvl, 1, uFilter, xj) * edgeMask;
+    }
+    dye /= float(taps);
+  } else {
+    vec2 uvRaw = vec2(uInv.x * xm.x + uInv.y * xm.y, clamp(uInv.z * xm.x + uInv.w * xm.y + 0.5, 0.001, 0.999));
+    magF = uFilter == 0 ? viewMagFromUv(uvRaw, float(uDyeRes)) : 0.0;
+    float pptF = uFilter == 0 ? viewPptFromUv(uvRaw, float(uDyeRes)) : 0.0;
+    dye = sampleUvAndChildE(uvRaw, xm, 1, uFilter, magF, pptF, uSimTime, true);
+  }
+  o = maybeLinearOut(shadeFluid(dye, uDark, rimCov, rimSoft, 1.0, 1.0, magF), uDstLinear);`;
+
 // The flat picture, at rest or as the mean of up to eight moments: a wallpaper, a strip or a rosette (the first branch: in
 // the charts that are not the plane itself).
 export const DISPLAY_E_FS = GLSL_HDR + E_CHART_UNIFORMS_GLSL + `uniform int uFilter;
@@ -233,80 +368,10 @@ void main() {
     float magC = (taps <= 1 && uFilter == 0) ? 1.0 - smoothstep(0.22, 0.95, tppC) : 0.0;
     float pptC = (taps <= 1 && (uFilter == 0 || uUseMip > 0.5)) ? (1.0 / max(0.02, tppC)) : 0.0;
     bool useLinMipE = uEuclidChart == 2 && uFrieze == 0 && uRosette.x <= 0.0 && uHasLinMip > 0.5 && uUseMip > 0.5 && uOverlay <= 0.5;
-    if (taps <= 1 && useLinMipE) {
-      float lodC = riemannLod(tppC);
-      if (lodC > 0.4) {
-        vec2 uvRawC = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y);
-        vec2 uvMipC = fract(uvRawC);
-        float sfMip = 1.0;
-        vec2 baseUvMip = uSkipSymFold != 0 ? uvMipC : foldSymEWithSeam(uvMipC, 0, sfMip);
-        vec4 mLin = textureLod(uLinMip, baseUvMip, max(0.0, lodC - uLinMipShift));
-        float mipW = smoothstep(0.4, 1.4, lodC);
-        if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
-          vec2 cUvC = (xm - uChildRect.xy) * uChildRect.z;
-          if (cUvC.x > 0.004 && cUvC.x < 0.996 && cUvC.y > 0.004 && cUvC.y < 0.996) {
-            float edgeC = smoothstep(0.004, 0.075, min(min(cUvC.x, 1.0 - cUvC.x), min(cUvC.y, 1.0 - cUvC.y)));
-            mipW *= (1.0 - edgeC * uChildRect.w);
-          }
-        }
-        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
-        vec3 mipLin = linMipOpticalLin(mLin, groundS);
-        if (mipW >= 0.999) {
-          vec3 col = mix(groundS, linToSrgb(mipLin), rimSoft);
-          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
-          return;
-        }
-        if (mipW > 0.0) {
-          dye = evalDyeAtXm(xm, 0, uFilter, magC, pptC, uSimTime, true);
-          vec4 baseOut = shadeFluid(dye, uDark, rimCov, rimSoft, globeShade, specMask, magC);
-          vec3 baseLin = srgbToLin(clamp(baseOut.rgb / max(1e-4, rimCov), 0.0, 1.0));
-          vec3 col = mix(groundS, linToSrgb(mix(baseLin, mipLin, mipW)), rimSoft);
-          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
-          return;
-        }
-      }
-    }
+${E_RIEMANN_FAR_GLSL}
     if (taps > 1) {
       if (uEuclidChart == 2) {
-        vec3 qPrev = uRiemannTPrev * pScreen;
-        int used = 0;
-        vec3 lightAcc = vec3(0.0);
-        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
-        for (int j = 0; j < 8; j++) {
-          if (j >= taps) break;
-          float tFrac = uOpen * (float(j) + ph) / float(taps);
-          vec3 qJ;
-          float scaleJ = dyeScale;
-          if (uZoomLogDelta != 0.0) {
-            if (!zoomTap(pScreen, j, tFrac, qJ, scaleJ)) break;
-          } else qJ = normalize(mix(qRiem, qPrev, tFrac));
-          float denomJ = riemannDenom(qJ);
-          vec2 wpJ = uEuclidParam.x * riemannPlane(qJ, denomJ);
-          float pptJ = uUseMip > 0.5 ? denomJ / scaleJ : 0.0;
-          vec2 xmJ = mix(xmOf(uVi0, uVi1, wpJ), xmOf(uVi0p, uVi1p, wpJ), tFrac);
-          vec4 dJ = evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
-          dye += dJ;
-          if (useLinMipE) {
-            float lodJ = riemannLod(scaleJ / denomJ);
-            vec3 tapLin = srgbToLin(clamp(shadeFluid(dJ, uDark, 1.0, 1.0, globeShade, 0.0, 0.0).rgb, 0.0, 1.0));
-            if (lodJ > 0.4) {
-              vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
-              float sfJ = 1.0;
-              vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
-              vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
-              float wJ = smoothstep(0.4, 1.4, lodJ);
-              tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), wJ);
-            }
-            lightAcc += tapLin;
-          }
-          used++;
-        }
-        taps = max(1, used);
-        if (useLinMipE) {
-          vec3 col = mix(groundS, linToSrgb(lightAcc / float(taps)), rimSoft);
-          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
-          return;
-        }
+${E_RIEMANN_MOMENTS_GLSL}
       } else {
         vec2 xp = xmOf(uVi0p, uVi1p, wp);
         for (int j = 0; j < 8; j++) {
@@ -324,59 +389,6 @@ void main() {
   vec2 posW = screenPosE();
   vec2 wpW = (posW - uCenter) / vec2(uScaleE, -uScaleE);
   vec2 xm = xmOf(uVi0, uVi1, wpW);
-  if (uFrieze == 0) {
-    vec2 uv0 = vec2(uScreenToUvX.x * gl_FragCoord.x + uScreenToUvX.y * gl_FragCoord.y + uScreenToUvX.z, uScreenToUvY.x * gl_FragCoord.x + uScreenToUvY.y * gl_FragCoord.y + uScreenToUvY.z);
-    float magE = (taps <= 1 && uFilter == 0) ? viewMagFromUv(uv0, float(uDyeRes)) : 0.0;
-    float pptE = (taps <= 1 && uFilter == 0) ? viewPptFromUv(uv0, float(uDyeRes)) : 0.0;
-    if (taps > 1) {
-      vec2 xmP = xmOf(uVi0p, uVi1p, wpW);
-      vec2 uvP = vec2(uScreenToUvXp.x * gl_FragCoord.x + uScreenToUvXp.y * gl_FragCoord.y + uScreenToUvXp.z, uScreenToUvYp.x * gl_FragCoord.x + uScreenToUvYp.y * gl_FragCoord.y + uScreenToUvYp.z);
-      float wTap = 0.0;
-      vec2 d0 = uv0 - vec2(0.5), dP = uvP - vec2(0.5);
-      float r0 = length(d0), rP = length(dP);
-      float dAng = (uRosette.x > 0.0 && r0 > 1e-5 && rP > 1e-5) ? atan(d0.x * dP.y - d0.y * dP.x, dot(d0, dP)) : 0.0;
-      float rRatio = r0 > 1e-5 ? (rP / r0) : 1.0;
-      for (int j = 0; j < 8; j++) {
-        if (j >= taps) break;
-        float tFrac = uOpen * (float(j) + ph) / float(taps);
-        vec2 uvRaw;
-        if (uRosette.x > 0.0) {
-          float angJ = clamp(dAng * tFrac, -1.35, 1.35);
-          float cJ = cos(angJ), sJ = sin(angJ);
-          uvRaw = vec2(0.5) + mix(1.0, rRatio, tFrac) * vec2(cJ * d0.x - sJ * d0.y, sJ * d0.x + cJ * d0.y);
-        } else {
-          uvRaw = mix(uv0, uvP, tFrac);
-        }
-        if (beyondRosette(uvRaw)) continue;
-        dye += sampleTapE(fract(uvRaw), 0, uFilter, mix(xm, xmP, tFrac));
-        wTap += 1.0;
-      }
-      dye = wTap > 0.0 ? (dye / wTap) : vec4(0.0);
-    } else {
-      dye = sampleUvAndChildE(uv0, xm, 0, uFilter, magE, pptE, uSimTime, true);
-    }
-    o = maybeLinearOut(shadeFluid(dye, uDark, 1.0, 1.0, 1.0, 1.0, magE), uDstLinear);
-    return;
-  }
-  if (!applyFriezeRimE(abs(xm.y), uScaleE, true, false, rimCov, rimSoft)) discard;
-  float magF = 0.0;
-  if (taps > 1) {
-    vec2 xp = xmOf(uVi0p, uVi1p, wpW);
-    float pxFade = 1.5 / max(1.0, uScaleE);
-    for (int j = 0; j < 8; j++) {
-      if (j >= taps) break;
-      vec2 xj = mix(xm, xp, uOpen * (float(j) + ph) / float(taps));
-      float edgeMask = smoothstep(pxFade, -0.5 * pxFade, abs(xj.y) - uStripHalf);
-      if (edgeMask <= 1e-4) continue;
-      vec2 uvl = vec2(fract(uInv.x * xj.x + uInv.y * xj.y), clamp(uInv.z * xj.x + uInv.w * xj.y + 0.5, 0.001, 0.999));
-      dye += sampleTapE(uvl, 1, uFilter, xj) * edgeMask;
-    }
-    dye /= float(taps);
-  } else {
-    vec2 uvRaw = vec2(uInv.x * xm.x + uInv.y * xm.y, clamp(uInv.z * xm.x + uInv.w * xm.y + 0.5, 0.001, 0.999));
-    magF = uFilter == 0 ? viewMagFromUv(uvRaw, float(uDyeRes)) : 0.0;
-    float pptF = uFilter == 0 ? viewPptFromUv(uvRaw, float(uDyeRes)) : 0.0;
-    dye = sampleUvAndChildE(uvRaw, xm, 1, uFilter, magF, pptF, uSimTime, true);
-  }
-  o = maybeLinearOut(shadeFluid(dye, uDark, rimCov, rimSoft, 1.0, 1.0, magF), uDstLinear);
+${E_WALLPAPER_GLSL}
+${E_STRIP_GLSL}
 }`;

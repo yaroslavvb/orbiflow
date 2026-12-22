@@ -147,6 +147,63 @@ ${SHUT_LIGHT_GLSL}
   o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, 0);
 }`;
 
+// (the quick picture's beginning: the two ends of the step, q and qp, come home over the same walls; tapMode says how the moments
+// between them are found: 0 each folded by itself, a zoom's; 1 on the line between the ends; 2 on the camera's own flow; 3 on the
+// line, folded on as it leaves the piece; 4 the far rim, where the walls ran out: this frame's end alone)
+const FOLD_BOTH_ENDS_GLSL = `    if (uZoomLogDelta == 0.0) {
+      vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
+      q = uPicToDom * qPic;
+      q.z = sqrt(1.0 + dot(q.xy, q.xy));
+      qp = uPicToDomPrev * qPic;
+      qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
+      // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
+      int foldSteps = 0;
+${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'foldSteps++;'])}
+      if (foldSteps >= uMaxFoldSteps) {
+        tapMode = 4;
+      } else {
+        vec2 endXY = mix(q.xy, qp.xy, uOpen);
+        qp = vec3(endXY, sqrt(1.0 + dot(endXY, endXY)));
+        bool endInD = (qp.z <= uInradiusCosh) || (worstWallFast(qp, uWallCount) < 0);
+        if (endInD) {
+          tapMode = 1;
+        } else if (dot(uFlowGen.xyz, uFlowGen.xyz) > 1e-12) {
+          tapMode = 2;
+          zPic = toDisc(qPic);
+        } else {
+          tapMode = 3;
+        }
+      }
+    }`;
+
+// (… and the j-th of those moments, qTap, with the turn of its colours)
+const QUICK_MOMENT_GLSL = `      if (tapMode == 0) {
+        float t = uOpen * (float(j) + ph) * invTaps;
+        ${zoomSampleH}
+        qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
+        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
+        permTap = ivec3(uColorPerm0 + 0.5);
+      } else if (tapMode == 1) {
+        float a = (float(j) + ph) * invTaps;
+        vec3 v = mix(q, qp, a);
+        qTap = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
+      } else if (tapMode == 2) {
+        float tau = uOpen * (float(j) + ph) * invTaps;
+        vec2 zj = mobiusApplyH(flowExpH(tau), zPic);
+        float r2j = dot(zj, zj);
+        if (r2j >= 0.9995) zj *= inversesqrt(r2j) * sqrt(0.9995);
+        qTap = uPicToDom * fromDisc(zj);
+        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
+        permTap = ivec3(uColorPerm0 + 0.5);
+      } else if (tapMode == 3) {
+        float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
+        vec3 v = mix(q, qp, frac);
+        q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
+${foldHomeGLSL('        ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'subUsed++;'], { used: 'subUsed' })}
+        qTap = q;
+        permTap = permFast;
+      }`;
+
 // The quick picture of a moving frame: the two ends of the step are folded together, and the moments between them lie on a
 // line where both ends come home to the piece, on the camera's own flow where they do not, or are folded on step by step.
 export const DISPLAY_H_FAST_FS = DISPLAY_H_HEADER_GLSL + `
@@ -181,31 +238,7 @@ void main() {` + rimSetupH(true, true) + `
     vec3 q = vec3(0.0), qp = vec3(0.0);
     vec2 zPic = vec2(0.0);
     ivec3 permFast = ivec3(uColorPerm0 + 0.5);
-    if (uZoomLogDelta == 0.0) {
-      vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
-      q = uPicToDom * qPic;
-      q.z = sqrt(1.0 + dot(q.xy, q.xy));
-      qp = uPicToDomPrev * qPic;
-      qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
-      // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
-      int foldSteps = 0;
-${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'foldSteps++;'])}
-      if (foldSteps >= uMaxFoldSteps) {
-        tapMode = 4;
-      } else {
-        vec2 endXY = mix(q.xy, qp.xy, uOpen);
-        qp = vec3(endXY, sqrt(1.0 + dot(endXY, endXY)));
-        bool endInD = (qp.z <= uInradiusCosh) || (worstWallFast(qp, uWallCount) < 0);
-        if (endInD) {
-          tapMode = 1;
-        } else if (dot(uFlowGen.xyz, uFlowGen.xyz) > 1e-12) {
-          tapMode = 2;
-          zPic = toDisc(qPic);
-        } else {
-          tapMode = 3;
-        }
-      }
-    }
+${FOLD_BOTH_ENDS_GLSL}
     int used = 0;
     int subUsed = 0;
     int loopTaps = tapMode == 4 ? 1 : taps;
@@ -213,32 +246,7 @@ ${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0
       if (j >= loopTaps) break;
       vec3 qTap = q;
       ivec3 permTap = permFast;
-      if (tapMode == 0) {
-        float t = uOpen * (float(j) + ph) * invTaps;
-        ${zoomSampleH}
-        qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
-        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
-        permTap = ivec3(uColorPerm0 + 0.5);
-      } else if (tapMode == 1) {
-        float a = (float(j) + ph) * invTaps;
-        vec3 v = mix(q, qp, a);
-        qTap = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-      } else if (tapMode == 2) {
-        float tau = uOpen * (float(j) + ph) * invTaps;
-        vec2 zj = mobiusApplyH(flowExpH(tau), zPic);
-        float r2j = dot(zj, zj);
-        if (r2j >= 0.9995) zj *= inversesqrt(r2j) * sqrt(0.9995);
-        qTap = uPicToDom * fromDisc(zj);
-        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
-        permTap = ivec3(uColorPerm0 + 0.5);
-      } else if (tapMode == 3) {
-        float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
-        vec3 v = mix(q, qp, frac);
-        q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-${foldHomeGLSL('        ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'subUsed++;'], { used: 'subUsed' })}
-        qTap = q;
-        permTap = permFast;
-      }
+${QUICK_MOMENT_GLSL}
       if (tapMode == 0 || tapMode == 2) {
 ` + hypFoldTapGLSL('qTap', 'permTap') + `
       }
