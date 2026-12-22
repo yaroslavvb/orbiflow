@@ -3,6 +3,12 @@
 
 import { PATH0 } from './play-path.js';
 
+/** The slide that goes; null where Play is off or waits, and where it only makes a turn. */
+export const goingSlide = (state) => (state.play && state.play.kind === 'go' ? state.play : null);
+
+/** The slide that Play has, one that waits too (`held`): null as well where that one's line is not chosen yet. */
+export const slideOf = (state) => goingSlide(state) || (state.held ? state.held.q : null);
+
 export function createPlayState() {
   return Object.seal({
     play: null,                             // the ride that goes, or null: a slide (kind 'go'), or one turn about a point or round a cusp ('turn', 'round')

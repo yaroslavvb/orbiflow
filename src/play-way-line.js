@@ -5,7 +5,7 @@ import { isHalfPlane } from './plan-pattern.js';
 import { euclidChartGeom } from './euclid-chart.js';
 import { apply3 } from './gl-math.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
-import { pickDir, isOwnPath, applyPath } from './play-path.js';
+import { angOf, pickDir, isOwnPath, applyPath } from './play-path.js';
 import { reversed } from './play-keep.js';
 import { inv, mul, apply, tx, matDiff, unitPt } from './hyp.js';
 import { tilesWithin, cusped } from './tree.js';
@@ -69,7 +69,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
 
   /** How long a flat slide the way t is until the pattern stands as it stood, if a closed line runs that way; else `otherwise`. */
   function lenAlong(m, t, otherwise) {
-    const closed = !deps.isRosette(m) && !deps.isFrieze(m) ? pickDir(weaves.pathDirs(), ((Math.atan2(t[1], t[0]) * 180) / Math.PI + 360) % 360) : null;
+    const closed = !deps.isRosette(m) && !deps.isFrieze(m) ? pickDir(weaves.pathDirs(), angOf(t)) : null;
     return closed && closed.off < 2 ? closed.len : otherwise;
   }
 

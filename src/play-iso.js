@@ -49,14 +49,14 @@ export function createPlayIso() {
 
   function getTcBase(m, customBase = null) {
     if (customBase) {
-      let grp = null;
+      let grp;
       try { grp = tcGroup(customBase); } catch { grp = null; }
       return { base: customBase, grp };
     }
     if (!m || m.kind === 'B') return { base: null, grp: null };
     const key = encode(m);
     if (tcMemo.key !== key) {
-      let base = null, grp = null;
+      let base, grp;
       try { base = baseFluidDomain(m); grp = base ? tcGroup(base) : null; } catch { base = null; grp = null; }
       tcMemo = { key, base, grp };
     }

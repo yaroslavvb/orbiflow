@@ -1,5 +1,14 @@
 // play-keys.js — the two keys as they stand: Play's own, and the one that holds an animated print still.
 
+/** What Play's key says for each thing that it sets going: its name, and the words shown at it. */
+const GO_SAYS = {
+  map: ['Let the map slide on', 'Let the map slide on, across the picture'],
+  globe: ['Let the globe turn on', 'Let the globe turn on, about its axis'],
+  rosette: ['Let the rosette turn on', 'Let the rosette turn on, about its point'],
+  pattern: ['Let the pattern slide on', 'Let the pattern slide on, along its shortest closed geodesic'],
+};
+const STOP_SAYS = ['Stop the pattern', 'Stop the pattern'];
+
 export function createPlayKeys({ deps, isOn }) {
   let printPaused = false;                              // (the print itself held still: Space, pausePattern)
 
@@ -20,15 +29,12 @@ export function createPlayKeys({ deps, isOn }) {
     syncAnimPause();
     const b = deps.getGoBtn();
     if (!b) return;
-    const m = deps.page.view.m;
-    const sphereChart = deps.getSphereChart();
-    const on = isOn();
+    const m = deps.page.view.m, on = isOn();
+    const what = m && m.kind === 'S' ? (deps.getSphereChart() === 'peirce' ? 'map' : 'globe') : deps.isRosette(m) ? 'rosette' : 'pattern';
+    const [name, title] = on ? STOP_SAYS : GO_SAYS[what];
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const globe = !!m && m.kind === 'S';
-    const rosette = deps.isRosette(m);
-    const map = globe && sphereChart === 'peirce';
-    b.setAttribute('aria-label', on ? 'Stop the pattern' : map ? 'Let the map slide on' : globe ? 'Let the globe turn on' : rosette ? 'Let the rosette turn on' : 'Let the pattern slide on');
-    b.title = on ? 'Stop the pattern' : map ? 'Let the map slide on, across the picture' : globe ? 'Let the globe turn on, about its axis' : rosette ? 'Let the rosette turn on, about its point' : 'Let the pattern slide on, along its shortest closed geodesic';
+    b.setAttribute('aria-label', name);
+    b.title = title;
   }
 
   const canPausePrint = () => {

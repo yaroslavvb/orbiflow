@@ -91,7 +91,8 @@ export function pathCan(ctx) {
   return { rate: ok, reverse: ok && !(ctx.kind === 'H' && ctx.uhp), dir: ok };
 }
 
-const angOf = (t) => (((Math.atan2(t[1], t[0]) * 180) / Math.PI) % 360 + 360) % 360;
+/** The angle of a heading [x, y], in degrees from 0 to 360. */
+export const angOf = (t) => (((Math.atan2(t[1], t[0]) * 180) / Math.PI) % 360 + 360) % 360;
 const apart = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 
 /** Of the closed lines' directions (dirs: [{ t: [x, y] of length 1, len }]), the one nearest the asked angle; of equals, the shortest. */

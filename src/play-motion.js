@@ -1,3 +1,6 @@
+// play-motion.js — how evenly a stretch of Play went: each step is given to it, and it keeps the most of the pace, of the
+// drift to the side, of the acceleration and of the jerk.
+//
 // The cadence meter sees the size of each step on the display. Play can lurch sideways even when
 // perfectly on time. Measure the part of the motion Play itself gave the picture, excluding the
 // hand. In H this is the shift of the chart's middle in its tangent plane (curvature units/s).

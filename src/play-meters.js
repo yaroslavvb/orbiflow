@@ -10,55 +10,35 @@ import { createPlayMotion } from './play-motion.js';
 import { flowAt } from './play-keep.js';
 import { inv } from './hyp.js';
 
-export function computePlayDirDeg(q, kind = '') {
-  if (!q || q.kind !== 'go') return null;
-  let fx = 0, fy = 0;
-  if (kind === 'H' || (!kind && (q.F || q.horo || q.orbit))) {
-    if (q.horo && q.X) {
-      const s = q.sense || 1;
-      fx = s * q.X[1]; fy = -s * q.X[0];
-    } else if (q.orbit) {
-      return null;
-    } else if (q.F) {
-      const fl = flowAt(q.F, q.Fi || inv(q.F));
-      if (!fl || !Number.isFinite(fl[0]) || !Number.isFinite(fl[1])) return null;
-      fx = fl[0]; fy = fl[1];
-    } else {
-      return null;
-    }
-  } else if (kind === 'E') {
-    if (q.spin || q.orbit) return null;
-    if (q.axis) {
-      fx = q.axis[1]; fy = -q.axis[0];
-    } else if (q.t) {
-      fx = q.t[0]; fy = q.t[1];
-    } else {
-      return null;
-    }
-  } else if (kind === 'S') {
-    if (q.pan && q.t) {
-      fx = q.t[0]; fy = q.t[1];
-    } else if (q.axis) {
-      fx = q.axis[1]; fy = -q.axis[0];
-    } else {
-      return null;
-    }
-  } else if (q.t) {
-    fx = q.t[0]; fy = q.t[1];
-  } else if (q.axis) {
-    fx = q.axis[1]; fy = -q.axis[0];
-  } else {
-    return null;
+/** The way that a hyperbolic slide sends the middle of the picture, [x, y]; null for a turn. */
+function wayOnLine(q) {
+  if (q.horo && q.X) {
+    const s = q.sense || 1;
+    return [s * q.X[1], -s * q.X[0]];
   }
-  if (Math.hypot(fx, fy) < 1e-9) return null;
-  const deg = Math.round(((Math.atan2(fy, fx) * 180) / Math.PI) * 10) / 10;
+  if (q.orbit || !q.F) return null;
+  const fl = flowAt(q.F, q.Fi || inv(q.F));
+  return Number.isFinite(fl[0]) && Number.isFinite(fl[1]) ? fl : null;
+}
+
+/** The same of any slide. kind: the surface's geometry; '' where it is not known. */
+function wayOf(q, kind) {
+  if (kind === 'H' || (!kind && (q.F || q.horo || q.orbit))) return wayOnLine(q);
+  const along = q.t ? [q.t[0], q.t[1]] : null, about = q.axis ? [q.axis[1], -q.axis[0]] : null;
+  if (kind === 'E') return q.spin || q.orbit ? null : about || along;
+  if (kind === 'S') return (q.pan && along) || about;
+  return along || about;
+}
+
+export function computePlayDirDeg(q, kind = '') {
+  const way = q && q.kind === 'go' ? wayOf(q, kind) : null;
+  if (!way || Math.hypot(way[0], way[1]) < 1e-9) return null;
+  const deg = Math.round(((Math.atan2(way[1], way[0]) * 180) / Math.PI) * 10) / 10;
   return deg === 0 ? 0 : deg;
 }
 
-export function playAngleDeltaDeg(a, b) {
-  const d = (((b - a) % 360) + 540) % 360 - 180;
-  return Math.abs(d);
-}
+/** How far apart two headings are, in degrees, to a tenth. */
+const apart = (a, b) => Math.round(Math.abs((((b - a) % 360) + 540) % 360 - 180) * 10) / 10;
 
 export function createPlayMeters({ deps }) {
   function watchMotion(q, kind, angle, previous = null) {
@@ -79,8 +59,6 @@ export function createPlayMeters({ deps }) {
     q.motionStep = null;
     if (enough) finishMotion(q);
   }
-
-  const apart = (prevDirDeg, nextDirDeg) => Math.round(playAngleDeltaDeg(prevDirDeg, nextDirDeg) * 10) / 10;
 
   function tellFlip(detail) {
     const sl = deps.getSkipLog();

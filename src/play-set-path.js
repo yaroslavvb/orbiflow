@@ -6,6 +6,7 @@ import { reversed } from './play-keep.js';
 import { inv } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe } from './play-swipe.js';
+import { slideOf } from './play-state.js';
 
 export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop }) {
   const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
@@ -33,7 +34,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     else if (state.lastStoppedLine && turned) state.lastStoppedLine = { ...state.lastStoppedLine, ...turnedRound(state.lastStoppedLine) };
     // (a heading the visitor has changed himself is no flip for the record of Play's headings)
     if (state.lastPlayHeading && (turned || aimed)) state.lastPlayHeading.dirDeg = null;
-    const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q : null;       // (a slide that waits takes it too)
+    const q = slideOf(state);                                                // (a slide that waits takes it too)
     if (q) {
       if (!q.customV) {
         if (seen()) q.v = view.goSpeed(q);

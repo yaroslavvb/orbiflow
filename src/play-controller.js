@@ -21,7 +21,7 @@ import { UPRIGHT } from './play-line.js';
 import { lineAt } from './play-keep.js';
 import { inv } from './hyp.js';
 import { cuspDepth, encode } from './model.js';
-import { createPlayState } from './play-state.js';
+import { createPlayState, goingSlide, slideOf } from './play-state.js';
 import { rideSummary } from './play-ride.js';
 import { createPlayView } from './play-view.js';
 import { createPlayWeave } from './play-weave.js';
@@ -69,7 +69,7 @@ export function createPlayController(deps) {
   const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters });
   const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay });
   /** Play is on: it goes, or it waits for the pattern to be in sight. */
-  const isOn = () => !!state.held || (!!state.play && state.play.kind === 'go');
+  const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused } = createPlayKeys({ deps, isOn });
@@ -81,32 +81,33 @@ export function createPlayController(deps) {
     flushPendingStop();
     if (state.lastPlayHeading) state.lastPlayHeading.hadDrag = true;
     state.lastStoppedLine = null;
-    if (!state.play) return;
-    state.play.hadDrag = true;
-    if (state.play.kind !== 'go') { stopPlay(); return; }
+    const q = state.play;
+    if (!q) return;
+    q.hadDrag = true;
+    if (q.kind !== 'go') { stopPlay(); return; }
     const m = deps.page.view.m;
     if (m && m.kind === 'H') {
       // (the hand finds the slide on a line this far from the middle: ride asks, at each step the hand makes)
-      if (!state.play.resync) { state.play.why = 'hand'; state.play.farWas = state.play.F && !state.play.lead ? lineAt(state.play.F, state.play.Fi).d : 0; }
+      if (!q.resync) { q.why = 'hand'; q.farWas = q.F && !q.lead ? lineAt(q.F, q.Fi).d : 0; }
       // The old target has moved. Drift out of its approach into the chart's own
       // upright slide while the hand is down. Release will choose from the new pose.
-      if (state.play.lead && isHalfPlane(deps.page.view.chartKind)) {
-        state.play.coast = coasting(state.play);
-        state.play.rise = 0;
-        state.play.F = state.play.lead.F1; state.play.Fi = inv(state.play.F);
-        state.play.lead = null;
+      if (q.lead && isHalfPlane(deps.page.view.chartKind)) {
+        q.coast = coasting(q);
+        q.rise = 0;
+        q.F = q.lead.F1; q.Fi = inv(q.F);
+        q.lead = null;
       }
-      state.play.blend = null;
-      state.play._probeSkip = 0;
-      state.play.lap = null;
-      state.play.anchor = null;
-      state.play.resync = true;
+      q.blend = null;
+      q._probeSkip = 0;
+      q.lap = null;
+      q.anchor = null;
+      q.resync = true;
     }
   }
 
   /** What was asked of Play, while it goes or waits: how far and how fast, where either was said. Null while it is off. */
   function asked() {
-    const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q || state.held : null;
+    const q = slideOf(state) || state.held;
     return q ? { until: q.until, speed: q.customV ? q.v : q.speed || 0 } : null;
   }
 
@@ -119,14 +120,14 @@ export function createPlayController(deps) {
 
   /** What is in sight may have changed (page.js: the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
   function sightChanged() {
-    if (!seen()) { if (state.play && state.play.kind === 'go' && !deps.page.layout.decomposing) waitNow(); return; }
+    if (!seen()) { if (goingSlide(state) && !deps.page.layout.decomposing) waitNow(); return; }
     if (!state.held) return;
     const h = state.held;
     state.held = null;
     if (!h.q) { goOn(true, h.until, h.speed); return; }
-    state.play = h.q;
-    state.play.rise = 0; state.play.coast = null; state.play.lastS = null;                      // (it stood still: it takes up its pace as any start does)
-    watchMotion(state.play, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
+    const q = state.play = h.q;
+    q.rise = 0; q.coast = null; q.lastS = null;                              // (it stood still: it takes up its pace as any start does)
+    watchMotion(q, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
     syncGo();
     deps.request();
   }
@@ -258,7 +259,7 @@ export function createPlayController(deps) {
     takeUp,
     refreshSpeed: () => {
       if (!seen()) return;
-      const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q : null;
+      const q = slideOf(state);
       if (q && !q.customV) q.v = goSpeed(q);
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),

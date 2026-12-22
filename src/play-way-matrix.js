@@ -200,7 +200,7 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
     const M = wayMatrix(wayId, customBase);
     if (!M) return null;
     const { base } = getTcBase(m, customBase);
-    let what = null;
+    let what;
     try { what = base ? seenIso(m, picToDomMatrix(m, base), M) : null; } catch { what = null; }
     return isoTargetOf(m.kind, what);
   }

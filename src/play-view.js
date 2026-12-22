@@ -17,6 +17,7 @@ import { flowAt } from './play-keep.js';
 import { inv } from './hyp.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
+import { goingSlide } from './play-state.js';
 
 const round9 = (v) => {
   const r = Math.round(v * 1e9) / 1e9;
@@ -35,6 +36,32 @@ export function playCacheKey(m, chartKind, uhpAngle = 0) {
   return `${encode(m)}|${chartKind}|${a}|${playViewSig(m)}`;
 }
 
+/** Riemann's sphere as a flat picture's geometry has it turned; null on another chart. */
+const riemannViewIn = (ge) => (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9 ? ge.riemannView : null);
+
+/** A number of pixels, or 0 for none. */
+const orNone = (px) => (px > 0 ? px : 0);
+
+function pxHyperbolic(pv, line) {
+  const G = pv.geom, scale = G && G.originScale > 0 ? G.originScale : pv.originScale;
+  return scale > 0 ? scale * timesMiddle(G, line) : 0;
+}
+
+/** How many times as fast as the line's own points the middle of the picture goes. */
+function timesMiddle(G, line) {
+  if (line && line.horo && line.X) return Math.max(1e-4, line.X[2]);
+  if (line && line.orbit && line.p) return Math.max(0.5, Math.hypot(line.p[0], line.p[1]));
+  if (!(G && G.chartId !== 1 && line && line.F && !line.lead)) return 1;
+  const fl = flowAt(line.F, line.Fi || inv(line.F)), sp = Math.hypot(fl[0], fl[1]);
+  return Number.isFinite(sp) && sp > 1 ? sp : 1;
+}
+
+function pxRound(pv, line) {
+  const Gs = pv.sphereGeom;
+  if (Gs && Gs.chartId === 2) return orNone(line && !line.pan ? Gs.originScale : Gs.S);
+  return orNone(Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale);
+}
+
 export function createPlayView({ deps, state }) {
   const playViewKey = (m) => {
     if (!m || m.kind === 'B') return '';
@@ -51,16 +78,9 @@ export function createPlayView({ deps, state }) {
   const riemannViewOf = () => {
     const disc = deps.getDisc();
     if (!disc) return null;
-    if (typeof disc.euclidGeom === 'function') {
-      const ge = disc.euclidGeom();
-      if (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9) return ge.riemannView;
-    }
-    if (typeof disc.paintView === 'function') {
-      const pv = disc.paintView();
-      const ge = pv && pv.euclidGeom;
-      if (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9) return ge.riemannView;
-    }
-    return null;
+    return (typeof disc.euclidGeom === 'function' && riemannViewIn(disc.euclidGeom()))
+      || (typeof disc.paintView === 'function' && riemannViewIn(disc.paintView()?.euclidGeom))
+      || null;
   };
 
   const playPoseSig = (m) => {
@@ -90,52 +110,21 @@ export function createPlayView({ deps, state }) {
     const disc = deps.getDisc();
     const pv = disc && typeof disc.paintView === 'function' ? disc.paintView() : null;
     if (!pv || !m || m.kind === 'B') return 0;
-    if (m.kind === 'H') {
-      const G = pv.geom;
-      const base = G && G.originScale > 0 ? G.originScale : pv.originScale;
-      if (!(base > 0)) return 0;
-      let flow = 1;
-      if (line && line.horo && line.X) {
-        flow = Math.max(1e-4, line.X[2]);
-      } else if (line && line.orbit && line.p) {
-        flow = Math.max(0.5, Math.hypot(line.p[0], line.p[1]));
-      } else if (G && G.chartId !== 1 && line && line.F && !line.lead) {
-        const fl = flowAt(line.F, line.Fi || inv(line.F));
-        const sp = fl ? Math.hypot(fl[0], fl[1]) : 1;
-        if (Number.isFinite(sp) && sp > 1) flow = sp;
-      }
-      return base * flow;
-    }
-    if (m.kind === 'S') {
-      const Gs = pv.sphereGeom;
-      if (Gs && Gs.chartId === 2) {
-        const base = line && !line.pan ? Gs.originScale : Gs.S;
-        return base > 0 ? base : 0;
-      }
-      const base = Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale;
-      return base > 0 ? base : 0;
-    }
-    if (m.kind === 'E') {
-      const Ge = pv.euclidGeom;
-      if (line && line.orbit && line.orbitAt) {
-        const base = Ge && Ge.chartId !== 0 ? (Ge.originScale > 0 ? Ge.originScale : 0) : (pv.scaleE > 0 ? pv.scaleE : 0);
-        if (!(base > 0)) return 0;
-        return base * Math.max(0.5, Math.hypot(line.orbitAt[0], line.orbitAt[1]));
-      }
-      if (Ge && Ge.chartId !== 0) {
-        if (Ge.chartId === 3) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
-        if (Ge.chartId === 2 && deps.isRosette(m)) return Ge.Rpx > 0 ? 0.55 * Ge.Rpx : 0;
-        return Ge.originScale > 0 ? Ge.originScale : 0;
-      }
-      if (deps.isRosette(m)) return pv.Rpx > 0 ? 0.5 * pv.Rpx : 0;
-      return pv.scaleE > 0 ? pv.scaleE : 0;
-    }
-    return 0;
+    return m.kind === 'H' ? pxHyperbolic(pv, line) : m.kind === 'S' ? pxRound(pv, line) : pxFlat(m, pv, line);
+  }
+
+  function pxFlat(m, pv, line) {
+    const Ge = pv.euclidGeom, onChart = !!Ge && Ge.chartId !== 0;                // (the plane itself is chart 0)
+    const scale = orNone(onChart ? Ge.originScale : pv.scaleE);
+    if (line && line.orbit && line.orbitAt) return scale && scale * Math.max(0.5, Math.hypot(line.orbitAt[0], line.orbitAt[1]));
+    if (onChart && Ge.chartId === 3) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
+    if (!deps.isRosette(m) || (onChart && Ge.chartId !== 2)) return scale;
+    return onChart ? orNone(0.55 * Ge.Rpx) : orNone(0.5 * pv.Rpx);
   }
 
   const goSpeed = (line = null) => {
     const m = deps.page.view.m;
-    const ref = line || (state.play && state.play.kind === 'go' ? state.play : null);
+    const ref = line || goingSlide(state);
     const rate = Math.abs(exactRate(state.path.rate));
     // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
     // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109).
@@ -146,25 +135,16 @@ export function createPlayView({ deps, state }) {
       }
     }
     const pxPer = playPxPerUnit(m, ref);
-    if (pxPer > 0) return (rate * PLAY.PX_PER_SEC) / pxPer;
-    const chartKind = deps.page.view.chartKind;
-    const sphereChart = deps.getSphereChart();
-    const fluidy = deps.isFluidy();
-    const isRosette = deps.isRosette(m);
-    return rate * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * (
-      m && m.kind === 'H' && isHalfPlane(chartKind)
-        ? PLAY.UHP
-        : m && m.kind === 'H' && chartKind === 'band'
-          ? PLAY.BAND
-        : (m && m.kind === 'S' && sphereChart === 'peirce')
-          ? (fluidy ? 1.6 : 0.9)
-          : isRosette
-            ? 1
-            : fluidy && m && m.kind === 'E'
-              ? PLAY.INK_FLAT
-              : 1
-    );
+    return pxPer > 0 ? (rate * PLAY.PX_PER_SEC) / pxPer : rate * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
   };
+
+  /** What the pace is multiplied by on each chart, where the picture cannot say its pixels. */
+  function chartPace(m) {
+    const chartKind = deps.page.view.chartKind;
+    if (m && m.kind === 'H') return isHalfPlane(chartKind) ? PLAY.UHP : chartKind === 'band' ? PLAY.BAND : 1;
+    if (m && m.kind === 'S') return deps.getSphereChart() !== 'peirce' ? 1 : deps.isFluidy() ? 1.6 : 0.9;
+    return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
+  }
 
   return { playViewKey, euclidChart, sphereChart, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
 }
