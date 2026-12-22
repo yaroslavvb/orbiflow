@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TAP_PITCH_PX } from '../src/chain-gl-geom.js';
 import { FLOW_PLANE_FAST_FS } from '../src/chain-gl-shaders.js';
 import { RING_KAPPA } from '../src/euclid-chart.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';

@@ -24,7 +24,7 @@ import { serveFolder } from './lib/serve.mjs';
 import { FAMOUS } from '../src/famous-data.js';
 import { CHIPS, ascii } from './jets-list.mjs';
 import { makeModel, parseSignature, sigText } from '../src/model.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint, brushTargetPx, viewSplatRadius } from '../src/fluid-domain.js';
 import { BAND_ID, CHARTS, bandPoint, chartGeom, defaultUhpAngle } from '../src/chart.js';
 import * as SphereChart from '../src/sphere-chart.js';

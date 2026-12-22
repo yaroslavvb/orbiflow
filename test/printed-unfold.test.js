@@ -7,7 +7,7 @@ import { discView, printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { printedShape } from '../src/printed-shapes.js';
 import { createPrintPass, emitPrintedHull, printedHullCamera } from '../src/gl3-printed.js';
 import { axesOf, viewOf } from '../src/turn.js';
-import { flatFit } from '../src/euclidean.js';
+import { flatFit } from '../src/euclid-rosette.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 function colourAxes(frame, camera, width, height, openW = width) {

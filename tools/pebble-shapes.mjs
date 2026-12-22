@@ -10,7 +10,7 @@ import { FRIEZES, WALLPAPERS } from '../src/signature.js';
 import { SPHERE_FAMILIES, sceneSphere } from '../src/sphere.js';
 import { sphereChartsFor, sphereSubtype } from '../src/sphere-chart.js';
 import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { CHARTS } from '../src/chart.js';
 
 function countStones() {

@@ -12,7 +12,8 @@ import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid
 import { JETS_VISCOSITY } from './viscosity.js';
 import { mul, inv, tidy } from './hyp.js';
 import { areaOfState } from './tree.js';
-import { modelOfEuclid, ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
+import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclid-rosette.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, det, I3 } from '../src/hyp.js';
 import { makeModel, rangeOf, setLen } from '../src/model.js';
-import { applyViewEuclid, modelOfEuclid } from '../src/euclidean.js';
+import { applyViewEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { createCylinder } from '../src/mirror-cylinder.js';
 
 const close = (x, y) => assert.ok(Math.abs(x - y) < 2e-6, x + ' != ' + y);

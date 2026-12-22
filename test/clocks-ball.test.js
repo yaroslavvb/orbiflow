@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, decode } from '../src/model.js';
 import { baseFluidDomain, tcPlanOn, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { tcSet, tcClear, tcParse, tcInfo } from '../src/tc-store.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { SCROLL, buildClocks, clockAt, inScroll, alongScroll, frameAt } from '../src/clocks.js';

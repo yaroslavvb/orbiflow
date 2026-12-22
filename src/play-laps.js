@@ -11,7 +11,7 @@ import { motionOf } from './play-ride.js';
 import { flipOf, mul, inv, tidy } from './hyp.js';
 import { tilesWithin } from './tile-walk.js';
 import { pan, restand } from './model.js';
-import { modelOfEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
 import { modelOf as modelOfFlat } from './flat.js';
 
 /**

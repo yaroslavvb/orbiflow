@@ -3,7 +3,7 @@
 // and its URL independent of the plane used to supply the texture.
 import { printedUnfold } from './printed-unfold.js';
 import { isDiscShape, printedShape } from './printed-shapes.js';
-import { modelOfEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { apply, inv } from './hyp.js';

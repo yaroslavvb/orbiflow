@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { makeModel, parseSignature } from '../src/model.js';
 import { sceneSphere } from '../src/sphere.js';
-import { defaultEuclid, sceneEuclid } from '../src/euclidean.js';
+import { defaultEuclid } from '../src/euclidean.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';

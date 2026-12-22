@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
-import { EUCLID_FRIEZES } from '../src/euclidean.js';
+import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { computeViewportPptGrid } from '../src/fluid-quality.js';
 import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { setFlags, resetFlags } from '../src/flags.js';

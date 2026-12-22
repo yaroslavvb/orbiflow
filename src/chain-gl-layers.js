@@ -11,7 +11,7 @@ import {
 } from './marks.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
 import { projectEuclidInto, ringRadius, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
-import { FRIEZE_PERIOD } from './euclidean.js';
+import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { ringEdges } from './euclid-draw.js';
 import { discLine } from './arcs.js';
 import { cornerFrom } from './chart-common.js';

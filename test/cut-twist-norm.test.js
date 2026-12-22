@@ -4,7 +4,7 @@ import {
   makeModel, doCut, setLen, setTw, pan, settle, recentre, cutsOf, decode, encode, viewToken,
 } from '../src/model.js';
 import { AREA, modelOf, move } from '../src/flat.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { mul } from '../src/hyp.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 

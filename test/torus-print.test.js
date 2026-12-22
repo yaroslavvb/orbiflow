@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { torusCell } from '../src/torus-print.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';

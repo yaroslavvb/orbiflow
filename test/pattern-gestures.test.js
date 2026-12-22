@@ -10,7 +10,7 @@ import { scene } from '../src/pattern.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { lapOf } from '../src/play.js';
 import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
-import { rosetteTurn } from '../src/euclidean.js';
+import { rosetteTurn } from '../src/euclid-rosette.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 
 function makeMockCanvas() {

@@ -5,7 +5,7 @@
 // and overlay-only / fluid mode over WebGL2 passes.
 
 import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
-import { BAND } from './euclidean.js';
+import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,

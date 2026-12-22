@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { EUCLID_FRIEZES } from '../../../src/euclidean.js';
+import { EUCLID_FRIEZES } from '../../../src/euclid-rosette.js';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
 
 // ---- Draw's moving picture, laid by the graphics chip (Sun 13 Dec 2026) ----

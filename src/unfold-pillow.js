@@ -5,7 +5,7 @@
 import { buildUnfold, mapUnfold, placeOnFigure } from './unfold.js';
 import { clamp01, smooth } from './unfold-handle.js';
 import { featuresOf, piecesOf } from './model.js';
-import { modelOfEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
 import { modelOf, AREA } from './flat.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';

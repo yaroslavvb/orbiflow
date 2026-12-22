@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { makeModel, pan } from '../src/model.js';
-import { EUCLID_FRIEZES, EUCLID_WALLPAPERS, sceneEuclid, commasEuclid, collarsEuclid, linesWeaveEuclid, weaveEuclid } from '../src/euclidean.js';
+import { EUCLID_FRIEZES, EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
+import { commasEuclid, linesWeaveEuclid, weaveEuclid } from '../src/euclid-prints.js';
+import { collarsEuclid } from '../src/euclid-collars.js';
 import { euclidChartGeom, projectEuclid, unprojectEuclid } from '../src/euclid-chart.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn } from '../src/fluid-domain.js';
 import { printOf } from '../src/prints.js';

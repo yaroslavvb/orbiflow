@@ -84,6 +84,7 @@ import { registerHooks } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { flatOf } from './flat-of.mjs';
 
 export const PANE_TAPE_FORMAT = 1;
 
@@ -690,7 +691,7 @@ export async function recordRun({ root: rootGiven, run = null, script: given = n
   const src = (rel) => import(pathToFileURL(path.join(root, 'src', rel)).href);
   const [discMod, modelMod, patternMod, collarsH, printsMod, flagsMod, sceneMod, euc, eucChart, chartMod, commasMod, motionMod, marksMod, hyp] = await Promise.all([
     src('disc.js'), src('model.js'), src('pattern.js'), src('collars-h.js'), src('prints.js'), src('flags.js'), src('page-scene.js'),
-    src('euclidean.js'), src('euclid-chart.js'), src('chart.js'), src('commas.js'), src('vendor/motion/motion-60hz.js'), src('marks.js'), src('hyp.js'),
+    flatOf(src), src('euclid-chart.js'), src('chart.js'), src('commas.js'), src('vendor/motion/motion-60hz.js'), src('marks.js'), src('hyp.js'),
   ]);
   if (typeof patternMod.setSceneDefer === 'function') patternMod.setSceneDefer((fn) => setTimeout(fn, 0));
   // (src/disc.js must have been loaded through the hooks: else no tape of this tree is the tool's, and a text handed for

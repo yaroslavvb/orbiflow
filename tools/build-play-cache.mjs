@@ -16,7 +16,7 @@ import { scene } from '../src/pattern.js';
 import { weave, bandOf, linesOf } from '../src/weave.js';
 import { leadUpright } from '../src/play.js';
 import { uprightLine, frameOn, leastLead, returnsAfterPeriod } from '../src/play-line.js';
-import { rosetteOfKey } from '../src/euclidean.js';
+import { rosetteOfKey } from '../src/euclid-rosette.js';
 import { PEIRCE_PERIOD } from '../src/sphere-chart.js';
 import { marked } from '../src/marks.js';
 import { ORIGIN, inv, mul, frameAt, footOn, mcross } from '../src/hyp.js';

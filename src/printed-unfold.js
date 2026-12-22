@@ -10,7 +10,7 @@ import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh } from './h
 import { createCylinder } from './mirror-cylinder.js';
 import { createPillow } from './unfold-pillow.js';
 import { handleWorld, tileMesh } from './unfold-handle.js';
-import { flatFit } from './euclidean.js';
+import { flatFit } from './euclid-rosette.js';
 import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
 
 const ease = v => { const t = Math.max(0, Math.min(1, v)); return t*t*(3-2*t); };

@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AREA, EUCLID_WALLPAPERS, EUCLID_FRIEZES, AXIS_KEEP, BAND,
-  euclidKey, defaultEuclid, modelOfEuclid, featuresEuclid, cutsEuclid, piecesEuclid,
-  setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid,
-  sceneEuclid, collarsEuclid, commasEuclid, weaveEuclid, linesWeaveEuclid, rippleStepEuclid,
-  pickEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid,
-} from '../src/euclidean.js';
+import { AREA, defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, pickEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES, AXIS_KEEP, BAND } from '../src/euclid-rosette.js';
+import { euclidKey, modelOfEuclid } from '../src/euclid-model.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
+import { collarsEuclid, rippleStepEuclid } from '../src/euclid-collars.js';
+import { commasEuclid, weaveEuclid, linesWeaveEuclid } from '../src/euclid-prints.js';
 import { makeModel } from '../src/model.js';
 import { PARTS } from '../src/sphere.js';
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { badSpec, defaultBad, featuresBad, piecesBad, badDiagram } from '../src/bad.js';
 import { sphereKey } from '../src/sphere.js';
-import { euclidKey } from '../src/euclidean.js';
+import { euclidKey } from '../src/euclid-model.js';
 
 test('badSpec covers all 4 compact Thurston bad families and sub-$2 cusped signatures with exact rational chi', () => {
   const cases = [

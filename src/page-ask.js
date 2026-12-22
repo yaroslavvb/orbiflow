@@ -8,7 +8,7 @@ import { keyOf } from './tree.js';
 import { chartZoomMin, chartZoomMax, isRadialChart } from './chart.js';
 import { sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, isRosette } from './euclid-chart.js';
-import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclidean.js';
+import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclid-rosette.js';
 import { radialViewDraws } from './plan-views.js';
 import { figureStyle, isStrands, isFlow, isWoven } from './print-kinds.js';
 

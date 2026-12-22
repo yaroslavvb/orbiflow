@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { CHARTS } from '../../src/chart.js';
 import { euclidChartsFor, euclidSubtype } from '../../src/euclid-chart.js';
-import { rosetteStreams } from '../../src/euclidean.js';
+import { rosetteStreams } from '../../src/euclid-rosette.js';
 import { makeModel, parseSignature } from '../../src/model.js';
 import { isMotif } from '../../src/motifs.js';
 import { sigTextOf } from '../../src/signature.js';

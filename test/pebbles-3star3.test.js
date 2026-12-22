@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import { makeModel, parseSignature, featuresOf, COLORS } from '../src/model.js';
-import { sceneEuclid } from '../src/euclidean.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
 import { printOf } from '../src/prints.js';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';

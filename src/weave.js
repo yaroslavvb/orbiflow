@@ -38,7 +38,7 @@ import { mul, inv, apply, mdot, mcross, det, reflect, matDiff, footOf, posOf } f
 import { geometry, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
 import { TileSet, tsHash } from './tile-set.js';
 import { modelOf } from './flat.js';
-import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
+import { weaveEuclid, linesWeaveEuclid } from './euclid-prints.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
 import { smooth } from './gl-math.js';

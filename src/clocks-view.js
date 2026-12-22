@@ -32,7 +32,7 @@ import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto, EUCLID_RING_COPIES } from './euclid-chart.js';
-import { FRIEZE_PERIOD } from './euclidean.js';
+import { FRIEZE_PERIOD } from './euclid-rosette.js';
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 import { clocksOn, clockCopies, walkPlaces, clockPhase, clockBack, clockColour, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';

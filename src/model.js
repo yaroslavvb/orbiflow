@@ -19,11 +19,7 @@ import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
 } from './flat.js';
-import {
-  defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid,
-  setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid,
-  encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num,
-} from './euclidean.js';
+import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
   panSphere, recentreSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,

@@ -24,7 +24,8 @@ import { tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
 import { ringWrapConflict } from '../src/ring-wrap.js';
-import { modelOfEuclid, EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { chartGeom, defaultUhpAngle, scaleAt, unproject } from '../src/chart.js';
 import {
   I3,

@@ -5,7 +5,7 @@ import { WHEEL } from '../src/wheel-kind.js';
 import { makeModel, pan, shift } from '../src/model.js';
 import { chartGeom, unproject, project, uhpBorelMotion, uhpAnchorZoom, UHP_ZOOM_MIN } from '../src/chart.js';
 import { euclidChartGeom, unprojectEuclid, projectEuclid, defaultRiemannView } from '../src/euclid-chart.js';
-import { flatFit } from '../src/euclidean.js';
+import { flatFit } from '../src/euclid-rosette.js';
 import { fromDisc, apply, inv } from '../src/hyp.js';
 import { invMove } from '../src/flat.js';
 import { pageSrc } from './support/page-src.js';

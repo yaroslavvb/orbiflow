@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { subdivideH2, subdivideE2 } from '../src/smooth.js';
-import { EUCLID_WALLPAPERS, EUCLID_FRIEZES, collarsEuclid } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
+import { collarsEuclid } from '../src/euclid-collars.js';
 import { setLengthFlat, setTwistFlat } from '../src/flat.js';
 import { rims, collars, scene } from '../src/pattern.js';
 import { decode, makeModel, parseSignature, featuresOf } from '../src/model.js';

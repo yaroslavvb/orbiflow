@@ -18,7 +18,8 @@ import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/
 import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
 import { CHARTS } from '../src/chart.js';
-import { EUCLID_WALLPAPERS, flatFit, modelOfEuclid } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, flatFit } from '../src/euclid-rosette.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { euclidSubtype } from '../src/euclid-chart.js';
 import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';

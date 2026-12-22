@@ -4,7 +4,7 @@ import { pick } from '../tools/lib/devices.mjs';
 import { decode } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
-import { EUCLID_FRIEZES } from '../src/euclidean.js';
+import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
 import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
 import { ringWrapConflict, ringWrapJump } from '../src/ring-wrap.js';

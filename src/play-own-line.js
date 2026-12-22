@@ -17,7 +17,7 @@ import { scene } from './pattern.js';
 import { bandPlayLine } from './band-line.js';
 import { linesOf, cuspReach } from './weave.js';
 import { marked, isPort } from './marks.js';
-import { rosetteOfKey } from './euclidean.js';
+import { rosetteOfKey } from './euclid-rosette.js';
 import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
 import { playCacheKey, playViewSig } from './play-view.js';
 import { linesAbout } from './play-weave.js';

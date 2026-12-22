@@ -23,7 +23,7 @@ import { wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
-import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclidean.js';
+import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 

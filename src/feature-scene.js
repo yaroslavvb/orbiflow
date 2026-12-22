@@ -3,7 +3,7 @@
 import { apply, mul, neg, posOf, ROT_PI } from './hyp.js';
 import { elementaryTiles } from './tile-walk.js';
 import { sceneFlat } from './flat.js';
-import { sceneEuclid } from './euclidean.js';
+import { sceneEuclid } from './euclid-scene.js';
 import { sceneSphere } from './sphere.js';
 
 /** Spheres, Euclidean groups and elementary hyperbolic tubes. */

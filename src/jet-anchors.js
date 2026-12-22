@@ -6,7 +6,7 @@ import { transpose3 } from './gl-math.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
 import { featuresOf } from './model.js';
-import { ROSETTE_CELL } from './euclidean.js';
+import { ROSETTE_CELL } from './euclid-rosette.js';
 import { invE, picToDomMatrix } from './fluid-domain-frame.js';
 import { SCENE_REACH, SELF, handleRoom, hyperbolicAnchors } from './jet-anchors-hyp.js';
 import { clamp } from './jet-look.js';

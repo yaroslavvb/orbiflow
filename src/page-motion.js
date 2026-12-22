@@ -8,7 +8,7 @@
 import { wrapPeirceDelta } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
 import { modelOf } from './flat.js';
-import { modelOfEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
 import { sphereDeltaOmega } from './sphere-shutter.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 

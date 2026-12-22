@@ -26,6 +26,7 @@ import { installPage } from './tape-page.mjs';
 import { resolveCell } from './tape-cells.mjs';
 import { playClocks } from './tape-play-clocks.mjs';
 import { pageGovernor } from './tape-governor.mjs';
+import { flatOf } from './flat-of.mjs';
 
 const ISSUE = (msg) => { throw new Error('tape-play: ' + msg); };
 
@@ -167,7 +168,7 @@ function loadSurface(m, view, disc, c, { chartMod, euc, eucChart }) {
 async function playFluid(c, { page, tape, src }) {
   const dev = c.dev, view = c.viewSpec;
   const [modelMod, hyp, chartMod, euc, eucChart, motionMod, psuMod, govMod, loopMod, discMod, tcStore, domainMod, sphereMod] = await Promise.all([
-    src('model.js'), src('hyp.js'), src('chart.js'), src('euclidean.js'), src('euclid-chart.js'), src('vendor/motion/motion-60hz.js'),
+    src('model.js'), src('hyp.js'), src('chart.js'), flatOf(src), src('euclid-chart.js'), src('vendor/motion/motion-60hz.js'),
     src('vendor/psu.js'), src('governor.js'), src('fluid-loop.js'), src('disc.js'), src('tc-store.js'), src('fluid-domain.js'), src('sphere.js'),
   ]);
   const { makeModel, parseSignature, shift, pan, cutsOf, setLen } = modelMod;
@@ -365,7 +366,7 @@ async function playFluid(c, { page, tape, src }) {
 // ---- the Clocks and the Scrolls ---------------------------------------------------------------------------------------
 
 async function playClocksCell(c, ctx) {
-  const [chartMod, euc, eucChart] = await Promise.all([ctx.src('chart.js'), ctx.src('euclidean.js'), ctx.src('euclid-chart.js')]);
+  const [chartMod, euc, eucChart] = await Promise.all([ctx.src('chart.js'), flatOf(ctx.src), ctx.src('euclid-chart.js')]);
   const setupView = async (m, view, disc, cell) => { const s = loadSurface(m, view, disc, cell, { chartMod, euc, eucChart }); return { chart: s.chart, zoom: s.zoom }; };
   return playClocks(c, { ...ctx, setupView, beatsOf, fnum });
 }

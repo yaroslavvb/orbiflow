@@ -24,7 +24,7 @@ import { createIncrementalTiler } from './tiler.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
 import { neighboursFlat, modelOf } from './flat.js';
-import { collarsEuclid } from './euclidean.js';
+import { collarsEuclid } from './euclid-collars.js';
 import { collarsSphere, clipHalfPlane } from './sphere.js';
 import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,

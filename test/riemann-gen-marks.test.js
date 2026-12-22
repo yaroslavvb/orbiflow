@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { euclidChartGeom, euclidViewRadius, projectEuclid, riemannConeRadius, riemannLineRadius } from '../src/euclid-chart.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';

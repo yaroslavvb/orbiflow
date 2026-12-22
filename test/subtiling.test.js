@@ -15,7 +15,7 @@ import { wholeOf, areaOf } from '../src/hyp-pieces.js';
 import { PANTS_INK } from '../src/pants-look.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { parseSignature, classifySignature } from '../src/signature.js';
-import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { apply, inv, det, mul, mcross, unitLn, reflect, dist } from '../src/hyp.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 

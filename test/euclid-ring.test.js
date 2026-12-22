@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EUCLID_FRIEZES, defaultEuclid, sceneEuclid, commasEuclid, panEuclid } from '../src/euclidean.js';
+import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
+import { defaultEuclid, panEuclid } from '../src/euclidean.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
+import { commasEuclid } from '../src/euclid-prints.js';
 import { euclidChartGeom, euclidViewRadius, projectEuclid, unprojectEuclid, ringCopies, ringPeriodOf, EUCLID_RING_COPIES } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { MOTIFS } from '../src/motifs.js';

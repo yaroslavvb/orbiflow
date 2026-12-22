@@ -6,7 +6,7 @@ import { flag, setFlags, resetFlags } from '../src/flags.js';
 import { CHARTS, chartGeom } from '../src/chart.js';
 import { apply, det, inv, rot, mul, tx } from '../src/hyp.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint } from '../src/fluid-domain.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { planFlat } from '../src/plan-pane.js';

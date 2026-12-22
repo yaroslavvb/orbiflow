@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { euclidChartGeom, projectEuclid, unprojectEuclid } from '../src/euclid-chart.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';

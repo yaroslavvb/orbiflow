@@ -6,7 +6,7 @@ import { mul, inv, apply, rot, tx, ty, dist, mdot, horo, horoDist, matDiff, line
 import { modelOf, move } from './flat.js';
 import { scene, cornerFrame } from './pattern.js';
 import { featuresOf, isCorner } from './model.js';
-import { commasEuclid } from './euclidean.js';
+import { commasEuclid } from './euclid-prints.js';
 import { commasSphere } from './sphere.js';
 import { figure, kaleido, lone, lift, lifted, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
 import { inCollar } from './tree.js';

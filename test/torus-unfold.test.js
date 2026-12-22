@@ -5,7 +5,7 @@ import { torusCell } from '../src/torus-print.js';
 import { meshOf } from '../src/surface-mesh.js';
 import { SHAPES, TORUS_R, TORUS_r } from '../src/surface-shapes.js';
 import { makeModel } from '../src/model.js';
-import { flatFit } from '../src/euclidean.js';
+import { flatFit } from '../src/euclid-rosette.js';
 import { qrot, viewOf } from '../src/turn.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';

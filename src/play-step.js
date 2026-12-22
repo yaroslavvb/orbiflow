@@ -11,7 +11,7 @@ import { lockModelToLine } from './play-line.js';
 import { standAt } from './model.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU } from './hyp.js';
 import { tidyHigh } from './tree.js';
-import { rosetteMiddle } from './euclidean.js';
+import { rosetteMiddle } from './euclid-rosette.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
 export function riemannAxisStep(axis, by) {

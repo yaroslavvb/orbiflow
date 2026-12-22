@@ -35,7 +35,8 @@
 //   kaleidoInfo(model)         -> { name: 'Quotient', label, quotient, tilesPerDomain, exact }, or null
 
 import { AREA, modelOf as pillowOf } from './flat.js';
-import { modelOfEuclid, defaultEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
+import { defaultEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
 import { CUT_LINE } from './pants-look.js';
 import { newStretch, EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX } from './hyp-pieces.js';

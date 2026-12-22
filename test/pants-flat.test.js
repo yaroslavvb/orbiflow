@@ -19,7 +19,7 @@ import { subdivideE2 } from '../src/smooth.js';
 import { PANTS_CUTS, hasPants, pantsCutNames, pantsCutState } from '../src/pants-cuts.js';
 import { pantsOf, pantsInfo, PANTS_PALETTE, PANTS_INK } from '../src/pants-print.js';
 import { hasPantsFlat, pantsCutNamesFlat, flatCells } from '../src/pants-flat.js';
-import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { uiSrc } from './support/page-src.js';
 

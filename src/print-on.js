@@ -3,7 +3,7 @@
 
 import { hasPants } from './pants-cuts.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
-import { rosetteStreams } from './euclidean.js';
+import { rosetteStreams } from './euclid-rosette.js';
 import { FIGURE_PRINT, FN_PRINT, figured, isFlow, poorOnFrieze } from './print-kinds.js';
 
 /** Does the fluid have a piece of a rosette to run on? One of more than twelve symmetries has none. */

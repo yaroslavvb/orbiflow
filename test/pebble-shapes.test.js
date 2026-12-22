@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeModel, setLen } from '../src/model.js';
 import { printOf } from '../src/prints.js';
 import { FRIEZES, WALLPAPERS } from '../src/signature.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { SPHERE_FAMILIES, sceneSphere, ordStr } from '../src/sphere.js';
 import { apply, I3 } from '../src/vendor/sym/geom.js';
 

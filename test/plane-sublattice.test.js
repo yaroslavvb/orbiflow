@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
 import { modelOf } from '../src/flat.js';
-import { modelOfEuclid } from '../src/euclidean.js';
+import { modelOfEuclid } from '../src/euclid-model.js';
 import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse, tcGet, tcInfo, tcSetInfo, tcImages } from '../src/tc-store.js';
 import { tcGens, tcCheck, tcPlan, tcLocate } from '../src/tc-kernel.js';

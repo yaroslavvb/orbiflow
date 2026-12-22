@@ -16,10 +16,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSignature, classifySignature, rosetteOf, rosetteSig, sigTextOf, sigTokenOf, MAX_ORDER } from '../src/signature.js';
-import {
-  ROSETTE_CELL, ROSETTE_VIEW, ROSETTE_WHOLE, flatFit, rosetteWhole, ROSETTE_REACH, ROSETTE_ZOOM_MIN, rosetteHold, rosetteLocked, ROSETTE_FLUID_MAX, rosetteOfKey, rosetteStreams, euclidKey, modelOfEuclid, sceneEuclid, commasEuclid,
-  fenceEuclid, recentreEuclid, cutsEuclid, rangeEuclid, piecesEuclid, EUCLID_FRIEZES, EUCLID_WALLPAPERS, rosetteTurn, rosetteShare,
-} from '../src/euclidean.js';
+import { ROSETTE_CELL, ROSETTE_VIEW, ROSETTE_WHOLE, flatFit, rosetteWhole, ROSETTE_REACH, ROSETTE_ZOOM_MIN, rosetteHold, rosetteLocked, ROSETTE_FLUID_MAX, rosetteOfKey, rosetteStreams, EUCLID_FRIEZES, EUCLID_WALLPAPERS, rosetteTurn, rosetteShare } from '../src/euclid-rosette.js';
+import { euclidKey, modelOfEuclid } from '../src/euclid-model.js';
+import { sceneEuclid } from '../src/euclid-scene.js';
+import { commasEuclid } from '../src/euclid-prints.js';
+import { fenceEuclid, recentreEuclid, cutsEuclid, rangeEuclid, piecesEuclid } from '../src/euclidean.js';
 import { makeModel, featuresOf, cutsOf, piecesOf, rangeOf, sigText, sigToken, encode, decode, fence } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, domainShapeKey, strokeSplats, starterSplats, ROSETTE_RIM, ROSETTE_FADE, ROSETTE_SYMS, MAX_SPLAT_COPIES } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, jetRadius, ROSETTE_NOZZLE, ROSETTE_RING, MAX_JETS, JET_INKS } from '../src/jets.js';

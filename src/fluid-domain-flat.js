@@ -2,7 +2,9 @@
 // friezes on their strip), and the square of a rosette.
 
 import { AREA, defaultFlat, modelOf } from './flat.js';
-import { defaultEuclid, modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
+import { defaultEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclid-model.js';
+import { FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclid-rosette.js';
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 
 /**

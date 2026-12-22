@@ -10,7 +10,7 @@ import { buildClocks } from '../src/clocks.js';
 import { poleCell, poleCopies } from '../src/draw-tile.js';
 import { createTileGl } from '../src/draw-tile-gl.js';
 import { createDrawView } from '../src/draw-view.js';
-import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { apply3 } from '../src/tc-group.js';
 import { tcLocate } from '../src/tc-kernel.js';
 

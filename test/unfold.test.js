@@ -9,7 +9,7 @@ import {
   LEAD_SECONDS, FADE_SECONDS, STAND_IN, stateWithLead, frameFor, frameOverPattern, eyeOverPattern, EYE_PACE, eyeFor,
   fit2, qmul, quatOfFrame,
 } from '../src/unfold.js';
-import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { makeModel, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
