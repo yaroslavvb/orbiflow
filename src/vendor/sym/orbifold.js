@@ -14,6 +14,7 @@
 
 import { mul, apply, I3 } from './geom.js';
 import { census, nameOf } from '../zipper/zipper/engine.js';
+import { nowMs } from '../../browser.js';
 
 const TAU = 2 * Math.PI;
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
@@ -137,6 +138,36 @@ export function signatureOf(A) {
   return { o: A.surface.o, x: A.surface.x, cones: A.cones.map((id) => A.classes[id].n), stars: A.stars.map((s) => s.corners.map((id) => A.classes[id].n)) };
 }
 
+/** A list kept as a binary heap, the record of the least `d` on top: `t` goes in. */
+export function heapPush(heap, t) {
+  heap.push(t);
+  for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up].d <= heap[i].d) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; }
+}
+/** And the top one comes out. */
+export function heapPop(heap) {
+  const top = heap[0], last = heap.pop();
+  if (heap.length) {
+    heap[0] = last;
+    for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l].d < heap[m].d) m = l; if (r < heap.length && heap[r].d < heap[m].d) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; }
+  }
+  return top;
+}
+
+/**
+ * The cells that a point of the hyperbolic plane is filed in, at the distance d and the angle th from the middle, or `e` from there at the
+ * most: their keys, each after `tag`. Rings 1/16 wide, each cut into sectors about 0.4 long: a cell holds a tile or two at most.
+ */
+export function polarCells(tag, d, th, e) {
+  const out = [];
+  for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
+    if (id < 0) continue;
+    const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / (2 * Math.PI), et = e / Math.max(0.05, Math.sinh(d));
+    const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
+    for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
+  }
+  return out;
+}
+
 /**
  * The tiles of the pattern: the symmetries g (as matrices) with g(at) within `radius` of `at`, the NEAREST ones first,
  * at most `max` of them. Found by walking from tile to neighbouring tile, always going on from the nearest tile
@@ -165,19 +196,9 @@ export function tiles(D, A, { radius = Infinity, max = 6000, ms = 1500 } = {}) {
   const grid = new Map();
   /** The cells a point is filed in (or looked up in, with margin 0): keys. */
   const cells = (p, flip, wide) => {
-    const out = [], tag = flip ? 'f' : 'd';
-    if (hyper) {
-      // rings 1/16 wide, each cut into sectors about 0.4 long: a cell holds a tile or two at most
-      const d = Math.acosh(Math.max(1, p[2])), th = Math.atan2(p[1], p[0]), e = wide ? 3 * tau + 1e-6 : 0;
-      for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
-        if (id < 0) continue;
-        const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / (2 * Math.PI), et = e / Math.max(0.05, Math.sinh(d));
-        const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
-        for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
-      }
-      return out;
-    }
-    const Q = 64, e = wide ? 3 * tau : 0, c = [0, 1, 2].map((k) => [Math.floor((p[k] - e) * Q), Math.floor((p[k] + e) * Q)]);
+    const tag = flip ? 'f' : 'd';
+    if (hyper) return polarCells(tag, Math.acosh(Math.max(1, p[2])), Math.atan2(p[1], p[0]), wide ? 3 * tau + 1e-6 : 0);
+    const out = [], Q = 64, e = wide ? 3 * tau : 0, c = [0, 1, 2].map((k) => [Math.floor((p[k] - e) * Q), Math.floor((p[k] + e) * Q)]);
     for (let x = c[0][0]; x <= c[0][1]; x++) for (let y = c[1][0]; y <= c[1][1]; y++) for (let z = c[2][0]; z <= c[2][1]; z++) out.push(tag + x + ',' + y + ',' + z);
     return out;
   };
@@ -187,33 +208,21 @@ export function tiles(D, A, { radius = Infinity, max = 6000, ms = 1500 } = {}) {
     return false;
   };
   const put = (p, flip) => { for (const key of cells(p, flip, true)) { const l = grid.get(key); if (l) l.push(p); else grid.set(key, [p]); } };
-  // the tiles found and not yet gone on from, the nearest on top (a binary heap)
+  // the tiles found and not yet gone on from, the nearest on top
   const heap = [];
-  const push = (t) => {
-    heap.push(t);
-    for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up].d <= heap[i].d) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; }
-  };
-  const pop = () => {
-    const top = heap[0], last = heap.pop();
-    if (heap.length) {
-      heap[0] = last;
-      for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l].d < heap[m].d) m = l; if (r < heap.length && heap[r].d < heap[m].d) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; }
-    }
-    return top;
-  };
   const turns = D.edges.map((e) => !!(e.mirror || e.rev)), out = [];
-  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  put(D.at, false); push({ M: I3.slice(), flip: false, d: 0 });
+  const t0 = nowMs();
+  put(D.at, false); heapPush(heap, { M: I3.slice(), flip: false, d: 0 });
   while (heap.length && out.length < max) {
-    const t = pop();
+    const t = heapPop(heap);
     out.push(t);
-    if ((out.length & 63) === 0 && typeof performance !== 'undefined' && performance.now() - t0 > ms) break;
+    if ((out.length & 63) === 0 && nowMs() - t0 > ms) break;
     for (let i = 0; i < n; i++) {
       const M = mul(t.M, A.maps[i]), p = apply(M, D.at), flip = t.flip !== turns[i], d = G.dist(p, D.at);
       if (!(d <= radius)) continue;                                                                    // too far, or not a number
       if (hyper && !(Math.abs(p[0] * p[0] + p[1] * p[1] - p[2] * p[2] + 1) <= 1e-6 * (1 + p[2] * p[2]))) continue;   // rounding has carried it off the plane
       if (known(p, flip)) continue;
-      put(p, flip); push({ M, flip, d });
+      put(p, flip); heapPush(heap, { M, flip, d });
     }
   }
   return out.sort((x, y) => x.d - y.d);

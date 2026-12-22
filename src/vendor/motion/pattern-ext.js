@@ -37,6 +37,7 @@
 //                                       ever (the Fenchel-Nielsen page's key for the marks, Dec 2026)
 
 import { apply, det, I3 } from '../sym/geom.js';
+import { heapPop, heapPush, polarCells } from '../sym/orbifold.js';
 import { psuI, psuNorm, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } from '../psu.js';
 import {
   createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf, starOfEdges, markedCorners, toDisc, FRONT, FRONT_INK, DARK, RED, BLUE,
@@ -48,7 +49,7 @@ import {
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
 import { combine3, mix3, smoothstep } from '../../gl-math.js';
 import { sizeCanvas } from '../../gl-utils.js';
-import { calmMotion } from '../../browser.js';
+import { calmMotion, nowMs } from '../../browser.js';
 
 const TAU = 2 * Math.PI;
 
@@ -276,16 +277,8 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
   const tau = Math.max(1e-7, 1e-3 * Math.min(1, D.clear || 1));
   const grid = new Map();
   const cells = (w, flip) => {
-    const out = [], tag = flip ? 'f' : 'd';
     const r = Math.hypot(w[0], w[1]), d = 2 * Math.atanh(Math.min(1 - 1e-15, r)), th = Math.atan2(w[1], w[0]);
-    const e = 3 * tau + 1e-6;
-    for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
-      if (id < 0) continue;
-      const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / TAU, et = e / Math.max(0.05, Math.sinh(d));
-      const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
-      for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
-    }
-    return out;
+    return polarCells(flip ? 'f' : 'd', d, th, 3 * tau + 1e-6);
   };
   const cellKey = (w, flip) => {
     const r = Math.hypot(w[0], w[1]), d = 2 * Math.atanh(Math.min(1 - 1e-15, r)), th = Math.atan2(w[1], w[0]);
@@ -314,18 +307,16 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
   };
   const distFromR2 = (r2) => 2 * Math.atanh(Math.sqrt(Math.min(1 - 1e-15, r2)));
   const heap = [];
-  const push = (t) => { heap.push(t); for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up].d <= heap[i].d) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l].d < heap[m].d) m = l; if (r < heap.length && heap[r].d < heap[m].d) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
 
-  const out = [], t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  const out = [], t0 = nowMs();
   const g0 = locateTilePSU(D, A, [fx, fy]).g;
   const gRel0 = psuMul(focusTo0, g0);
   put(psuApplyDisc(gRel0, atD), !!g0[4]);
-  push({ g: g0, gRel: gRel0, flip: !!g0[4], d: distFromR2(minR2Of(gRel0)) });
+  heapPush(heap, { g: g0, gRel: gRel0, flip: !!g0[4], d: distFromR2(minR2Of(gRel0)) });
   while (heap.length && out.length < max) {
-    const t = pop();
+    const t = heapPop(heap);
     out.push({ g: t.g, M: psuToSO21(t.g), flip: t.flip, d: t.d });
-    if ((out.length & 63) === 0 && typeof performance !== 'undefined' && performance.now() - t0 > ms) break;
+    if ((out.length & 63) === 0 && nowMs() - t0 > ms) break;
     for (let i = 0; i < n; i++) {
       const gRel = psuMul(t.gRel, maps2[i]);
       const r2 = minR2Of(gRel);
@@ -333,7 +324,7 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
       const g = psuMul(t.g, maps2[i]), flip = !!g[4];
       const w = psuApplyDisc(gRel, atD);
       if (known(w, flip)) continue;
-      put(w, flip); push({ g, gRel, flip, d: distFromR2(r2) });
+      put(w, flip); heapPush(heap, { g, gRel, flip, d: distFromR2(r2) });
     }
   }
   return out;
