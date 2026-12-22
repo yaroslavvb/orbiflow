@@ -2829,8 +2829,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   // How large the moving globe's map may be made, and the deep zoom's patch.
-  const mapSideMost = (lowTier, isPhone) => upTo(isPhone ? 1536 : lowTier ? 3072 : 4096);
-  const zoomSideWanted = (lowTier, isPhone) => upTo(lowTier || isPhone ? 1536 : 2560);
+  const mapSideMost = (lowTier, phone) => upTo(phone ? 1536 : lowTier ? 3072 : 4096);
+  const zoomSideWanted = (lowTier, phone) => upTo(lowTier || phone ? 1536 : 2560);
 
   /** Ready for a plain quad: no depth, culling, scissors or blending, and no attributes. */
   function setQuadState() {
