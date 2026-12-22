@@ -6,7 +6,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // A moving frame of Draw went by a 2D canvas: painted there, handed to the chip as a picture, and blurred. On his
 // Pixel 9 that was 39 pictures a second in Play, with 251 of 322 late (the Clocks on the same view: 14 late), and in
 // this Mac's WebKit a frame's drawing took 86 ms. Now the frame is laid by the chip straight into the shutter's
-// source (draw-view.js, meshFrame; draw-prims-gl.js), as the Clocks' is. What must hold is a class and not a view:
+// source (draw-chip.js; draw-prims-gl.js), as the Clocks' is. What must hold is a class and not a view:
 //   the picture    on each kind of surface, in its charts, with things that move, a thing that is chosen (its ring is
 //                  dashed), lines of ink that hides and of ink that lets the ground through, with the lines laid
 //                  from tiles and without: the chip's frame is the canvas's frame of the same moment
@@ -53,7 +53,7 @@ section('Draw in motion (his note of Sat 12 Dec 2026, 19:51: "It should support 
     for (let i = 1; i <= 8; i++) { await P.mouse.move(x + 0.07 * i * u, y + 0.04 * i * u); await waitFrames(P, 1); }
     await P.mouse.up(); await waitFrames(P, 3);
   };
-  // this moment's frame by the canvas and by the chip (draw-view.js, beside): how far apart the two pictures are
+  // this moment's frame by the canvas and by the chip (draw-beside.js): how far apart the two pictures are
   const beside = (P) => P.evaluate(() => {
     const o = window.orbiflow, b = o.drawDo('beside'), d = o.draw();
     return b ? { ok: !!b.ok, why: b.why || '', mean: b.mean || 0, over: b.over || 0, block: b.block ? b.block.most : 0, tiles: !!(b.mesh && b.mesh.tiles), regions: (b.mesh && b.mesh.regions) || 0, caps: (b.mesh && b.mesh.caps) || 0, tris: (b.mesh && b.mesh.tris) || 0, picked: !!(d.ui && d.ui.picked), things: d.ui ? d.ui.wheels + d.ui.cannons + d.ui.pulses : 0, lines: d.ui ? d.ui.strokes : 0 } : null;

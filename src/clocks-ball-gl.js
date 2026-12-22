@@ -202,7 +202,7 @@ export function cellAt(cell, x) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // The colours are laid one over another as the canvas of the other charts lays them, as stored values: the empty scroll's
-// tint on the ground, the full part's ink, the outline over both (clocks-view.js, paint). What goes by a pixel in a moment
+// tint on the ground, the full part's ink, the outline over both (clocks-paint.js). What goes by a pixel in a moment
 // is averaged as light: as stored values a smear is darker than what is smeared, and the picture would lose light when it
 // begins to move, and again wherever its way grows long enough for one moment less or more.
 const SCROLLS_GLSL = `

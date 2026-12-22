@@ -5,7 +5,7 @@
 // and the whole canvas handed over before the shutter could begin, and the page stood still meanwhile: on his
 // Pixel 9, Play on ∗237 with the drawing that surface opens with showed 39 pictures a second, 251 of 322 late by
 // Android's own record, where the Clocks on that view showed 60 with 14 late (Sun 13 Dec 2026). The Clocks had
-// left the canvas for the same reason (clocks-mesh-gl.js). Here the places draw-view.js lays for every copy cross
+// left the canvas for the same reason (clocks-mesh-gl.js). Here the places draw-ink.js lays for every copy cross
 // over as numbers, into a framebuffer of the shutter's own context.
 //
 // What is laid:
@@ -29,7 +29,7 @@
 // The target's alpha is the only thing borrowed: it is cleared before the first ink and whole again after the
 // last, no other picture is made, and nothing is drawn over the whole target but those two clears.
 //
-// "One ink" is an ink at one strength. The canvas has a path for each strength (draw-view.js, bucket), and where a
+// "One ink" is an ink at one strength. The canvas has a path for each strength (draw-ink.js, bucket), and where a
 // faint part of a thing lies over a strong part of it (the wedge a spoke swept, over the rim) the two add up. So
 // they do here: the stretches of each strength are gathered and laid by themselves, one strength after the other
 // (group(col, a)). Gathered together, the stronger alone would show, and a wheel's hub was a shade darker while the
@@ -54,7 +54,7 @@
 // The tiles' picture is cut out by the same regions where the ink lets the ground through (draw-tile-gl.js,
 // layOnto: cut), so that there too every pixel has the ink once.
 //
-// A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-view.js.
+// A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-ink.js.
 
 import { linkProgram, fitTarget } from './gl-utils.js';
 
@@ -171,7 +171,7 @@ export function byColour(groups) {
 
 /**
  * A frame's stretches and corners, gathered before the chip is asked. What one flush holds (a stroke's copies, a
- * wheel's) is kept apart by ink and laid in the order of the inks' names, as the canvas lays it (draw-view.js,
+ * wheel's) is kept apart by ink and laid in the order of the inks' names, as the canvas lays it (draw-ink.js,
  * flush: which colour is on top goes by the colours, not by the copy the walk came to first). Each ink of each
  * flush is laid once, whatever of it lies on itself; with a strength's step given, each strength of it once.
  *

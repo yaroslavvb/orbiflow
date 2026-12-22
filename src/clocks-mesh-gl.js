@@ -228,7 +228,7 @@ export function createClockMesh() {
     }
     vertex(x, y, c);
   };
-  // Catmull-Rom cubic flatness test matching clocks-view.js smoothAll/smoothRun:
+  // Catmull-Rom cubic flatness test matching clocks-outline.js smoothAll/smoothRun:
   // returns subdivision steps [1..32] so chord error stays <= 0.25 CSS px on screen.
   // Below 120 px, SCROLLS[1]/[2] chord sagitta is already <= 0.21 px so the linear path is visually exact.
   const SMOOTH_MIN_PX = 120, VIEW_PAD = 64;

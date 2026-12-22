@@ -20,7 +20,7 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
   // (what failed, by what it is about; and how many times each was asked)
   const bad = { grip: [], carry: [], undo: [], size: [], tap: [], fresh: [], second: [], marks: [], view: [], one: [], other: [] };
   const n = { views: 0, things: 0, carry: 0, size: 0, tap: 0, drift: 0, fresh: 0, second: 0, marks: 0, one: 0, asked: 0, other: 0, charts: new Set(), hands: new Set(), kinds: new Set() };
-  const GRIP = 22, HIT = 18;                 // (draw-ui.js: GRIP_PX and HIT_PX, how near a press takes a place and a thing)
+  const GRIP = 22, HIT = 18;                 // (draw-hand.js: GRIP_PX and HIT_PX, how near a press takes a place and a thing)
   const HIS_VIEW = 'k=2222&e=01.32_2_0_0&print=draw&marks=0&v=-0.7628635_0.0928412_0';
   const same = (a, b, tol = 0) => !!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 

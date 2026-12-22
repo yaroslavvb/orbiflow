@@ -533,7 +533,7 @@ html.no-topline .fps-row { display: none; }
 .draw-pop-key[aria-expanded="true"] { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* A narrow window (a phone held upright): the bar is under the page's own keys, in two rows. The sizes and the counts
    open over the bar from their key; so do the inks where a row of them would make the page taller than its window
-   (data-fit, set by draw-ui.js). Over the page's keys while open (.win-foot is at 12). */
+   (data-fit, set by draw-bar.js). Over the page's keys while open (.win-foot is at 12). */
 @media (max-width: 639px) {
   .draw-bar { position: relative; }
   .draw-pops:not([hidden]) { display: flex; gap: 4px; }

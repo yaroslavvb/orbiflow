@@ -131,7 +131,7 @@ function scrollOf(K, cap, ref = null) {
  * and one more aslant the other way. A small scroll is carried to the screen by the first six alone (buildClocks
  * gives them as `nodes`, points of the model): the map of the second order that takes them where they go takes the
  * rest of the outline with it. The seventh says whether it may: where that map puts it is compared with where the
- * chart does (clocks-view.js).
+ * chart does (clocks-layout.js, fitMap).
  */
 export const CLOCK_NODES = Object.freeze([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.75, -0.55]]);
 /**
@@ -149,7 +149,7 @@ export const clockEdge = (px) => between(px, CLOCK_EDGE, CLOCK_EDGED);
  * The scroll: 72 points along its line. And the finer and the coarser ones the picture draws by a scroll's size on
  * the screen, the finest first: 144 points for one that fills the picture (a sphere of four copies), down to 12
  * for one a dozen pixels across, of which a fine tiling has hundreds. (The picture draws a smooth curve through
- * the points of a large one, clocks-view.js, so that few are needed.)
+ * the points of a large one, clocks-outline.js, so that few are needed.)
  */
 const FINEST = scrollOf(144, 15);
 export const SCROLL = scrollOf(72, 9, FINEST);
@@ -432,7 +432,7 @@ function rungAt(M, level) {
  * The full part of a scroll at the part `ph` of the period, as two places on the scroll's ladder: [from, to], each
  * a rung's number or a place between two rungs (from the foot's tip, 0, to the eye's, K + cap). null when nothing
  * is full. The full part is what lies between the two: along the outline's left side from the point tip + from to
- * the point tip + to, across, and back along the right side from tip − to to tip − from (clocks-view.js carries the
+ * the point tip + to, across, and back along the right side from tip − to to tip − from (clocks-layout.js carries the
  * outline to the screen once and reads every copy's full part off it by this).
  */
 export function fillRungs(ph, M = SCROLL) {
