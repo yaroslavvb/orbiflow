@@ -1,132 +1,146 @@
+// A link, and the view that it describes. The view holds every choice by its
+// id, beside the object which that id stands for on the current surface.
+import { charts, tune, zoomRange } from './charts.js';
+import { roundRate } from './clock.js';
 import { colorAt, kernel } from './geometry.js';
-import { normPath } from './navigation/config.js';
-import { charts, configureChart } from './charts.js';
+import { range } from './math.js';
 import { bearing, paths } from './paths.js';
 import { surface } from './surface.js';
 import { solve } from './symmetry.js';
 
+// A link names a surface, or opens the landing pattern. A setting that it
+// leaves out has its usual value.
 const landing = { sig: '*642', tc: 'c2.0.0.1_t2.0.0.1' };
-const number = (x, low, high) => Number.isFinite(+x) && +x >= low && +x <= high;
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 60 };
+
+// The first value of a repeated key counts.
+const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
+const numbers = (text = '') => text.split('_').map(Number);
+const within = (x, [low, high]) => +x >= low && +x <= high;
+const find = (list, id) => list.find((item) => item.id === id);
+// The reach or pull of a chart has a key of its own name.
+const settingOf = (chart) => find(charts, chart)?.parameter?.name.toLowerCase();
+
+// Zoom, pan and matrix, then the copy: an ink, a delay and two signs.
+function readCamera(text) {
+  const [zoom, x, y, ...rest] = numbers(text);
+  const matrix = rest.slice(0, 9),
+    copy = rest.slice(9);
+  const [ink, delay, ...signs] = copy;
+  const valid =
+    within(zoom, zoomRange) &&
+    [x, y, ...matrix, delay].every((v) => Math.abs(v) <= 1e4) &&
+    Math.abs(ink) < 2 ** 24 &&
+    signs.length === 2 &&
+    signs.every((v) => Math.abs(v) === 1);
+  return valid ? { zoom, pan: [x, y], matrix, copy } : undefined;
+}
+
 export function decode(hash, search = '') {
-  const q = new URLSearchParams(hash.replace(/^#/, ''));
-  const shutter = q.get('shutter') ?? new URLSearchParams(search).get('shutter') ?? 60;
-  const settings = q.has('k') ? { sig: q.get('k'), tc: q.get('tc') || '' } : landing;
-  const input = {
-    ...settings,
-    p: q.get('p'),
-    c: q.get('c'),
-    e: q.get('e'),
-    print: q.get('print') || 'jets',
-    chart: q.get('chart'),
-    dir: q.get('dir'),
-    v: q.get('v'),
-    playing: q.get('play') === '1',
-    paused: q.get('paused') === '1',
-    marks: q.get('marks') === '1',
-    rate: normPath({ rate: q.get('rate') }).rate,
-    chartParams: {},
-    chartParam: q.get(q.get('chart') === 'soft' ? 'pull' : 'reach'),
-    shutter: number(shutter, 0, 100) ? +shutter : 60,
+  // The page's own query may set the shutter for a link that does not.
+  const link = { ...usual, shutter: read(search).shutter ?? usual.shutter, ...read(hash) };
+  const { k, tc, p, c, e, v, chart, dir, shutter, z } = link;
+  const pan = numbers(link.pan);
+  return {
+    ...(k == null ? landing : { sig: k, tc }),
+    p,
+    c,
+    e,
+    print: link.print || 'jets',
+    chart,
+    tuned: {},
+    chartParam: link[settingOf(chart)],
+    dir,
+    playing: link.play === '1',
+    paused: link.paused === '1',
+    marks: link.marks === '1',
+    rate: roundRate(link.rate),
+    shutter: within(shutter, [0, 100]) ? +shutter : usual.shutter,
+    v,
+    zoom: within(z, zoomRange) ? +z : undefined,
+    pan: pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+    pose: readCamera(link.camera),
   };
-  const pose = q.get('camera')?.split('_').map(Number);
-  const pan = q.get('pan')?.split('_').map(Number);
-  if (number(q.get('z'), 0.18, 128)) input.zoom = +q.get('z');
-  if (pan?.length === 2 && pan.every((x) => number(x, -256, 256))) input.pan = pan;
-  if (
-    pose?.length === 16 &&
-    pose.every(Number.isFinite) &&
-    number(pose[0], 0.18, 128) &&
-    pose.every((x, i) => (i === 12 ? Math.abs(x) < 2 ** 24 : Math.abs(x) <= 1e4)) &&
-    Math.abs(pose[14]) === 1 &&
-    Math.abs(pose[15]) === 1
-  ) {
-    input.pose = { zoom: pose[0], pan: pose.slice(1, 3), matrix: pose.slice(3, 12), copy: pose.slice(12) };
-  }
-  return input;
 }
 
 export function encode(state, pose) {
-  const { sig, ...parameters } = state.scene.spec;
-  const q = new URLSearchParams({ k: sig, ...parameters, print: state.print, chart: state.chart });
-  const add = (key, value) => q.set(key, String(value));
-  const parameter = state.chartParams?.[state.chart];
-  if (parameter != null) add(state.chart === 'soft' ? 'pull' : 'reach', +parameter.toFixed(2));
-  if (state.tc.token) add('tc', state.tc.token);
-  if (state.dir) add('dir', state.dir);
-  if (state.playing) add('play', 1);
-  if (state.paused) add('paused', 1);
-  if (state.marks) add('marks', 1);
-  if (state.rate !== 1) add('rate', state.rate);
-  if (state.shutter !== 60) add('shutter', state.shutter);
-  if (pose)
-    add(
-      'camera',
-      [pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy].map((x) => +x.toFixed(10)).join('_'),
-    );
-  return '#' + q;
+  const { scene, print, chart, tuned, tc, dir, playing, paused, marks, rate, shutter } = state;
+  const { sig, ...parameters } = scene.spec;
+  const camera = pose && [pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy];
+  const link = {
+    k: sig,
+    ...parameters,
+    print,
+    chart,
+    [settingOf(chart)]: tuned?.[chart] && +tuned[chart].toFixed(2),
+    tc: tc.token,
+    dir,
+    play: +playing,
+    paused: +paused,
+    marks: +marks,
+    rate,
+    shutter,
+    camera: camera?.map((x) => +x.toFixed(10)).join('_'),
+  };
+  return '#' + new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
+}
+
+// A new surface brings its own choices. Any path or place chosen on the
+// last one is forgotten.
+const offers = (scene, prints) => ({
+  scene,
+  dir: null,
+  centerId: null,
+  paths: paths(scene),
+  places: scene.places,
+  charts: charts.filter((c) => c.kind === scene.kind),
+  prints: prints.map((p) => (p.nameFor ? { ...p, name: p.nameFor(scene) } : p)),
+});
+
+// A mirror triangle opens on a corner. Its glide moves through the pattern
+// even when the first orbit would just turn about the center.
+function pathOf({ scene, paths, dir }) {
+  if (dir == null) return find(paths, 'glide') ?? paths[0];
+  return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
+}
+
+// What an assignment does at each wall, whichever generators describe it.
+const effect = ({ n, m, generic, shifts }) => String([n, m, generic, shifts]);
+
+// A saved ink is a shift in turns or a packed permutation of the palette.
+function validInk({ generic, n }, ink) {
+  if (!generic) return Math.abs(ink) < 1;
+  const inks = range(n).map((i) => colorAt(ink, i));
+  return Number.isInteger(ink) && ink >= 0 && inks.sort().every((x, i) => x === i);
 }
 
 // Construct a candidate first. Failed signatures, cuts or constraints leave
 // the last good state, solver and link untouched.
-export function update(old, patch, fields) {
-  // A future cut editor can submit just the changed parameters. Recheck
-  // the same generator assignments against the reconstructed surface.
-  if (patch.sig == null && ['p', 'c', 'e'].some((k) => k in patch)) {
+export function update(old, patch, prints) {
+  // A patch with only parameters keeps the others. Recheck the assignment and
+  // the path on the new surface.
+  if (patch.sig == null && ['p', 'c', 'e'].some((k) => k in patch))
     patch = { ...old.scene.spec, tc: old.tc.token, dir: old.dir, ...patch };
-  }
   const { sig, p, c, e, pose, zoom, pan, v, tc, chartParam, ...settings } = patch;
-  const scene = sig != null ? kernel(surface({ sig, p, c, e })) : old.scene;
-  const next = { ...old, ...settings, scene, preview: -1 };
-  if (scene !== old.scene) {
-    next.paths = paths(scene);
-    // A mirror triangle opens on a corner. Its glide moves through the
-    // pattern even when the first orbit would just turn about the centre.
-    next.defaultPath = next.paths.find((p) => p.id === 'glide') ?? next.paths[0];
-    next.places = scene.namer.places.flatMap((place) => {
-      const path = next.paths.find((p) => p.place === place);
-      const frame = path?.frame ?? place.frame ?? scene.features.find((f) => f.fi === place.f)?.D;
-      return frame ? [{ ...place, frame, generator: path?.generator ?? place.generator }] : [];
-    });
-    next.charts = charts.filter((c) => c.kind === scene.kind);
-    next.prints = fields.map((f) => (f.nameFor ? { ...f, name: f.nameFor(scene) } : f));
-    next.dir = patch.dir || null;
-    next.centerId = null;
-    next.playing = patch.playing ?? old.playing ?? false;
-    if (!patch.chart && !next.charts.some((c) => c.id === next.chart)) next.chart = next.charts[0].id;
-  }
-  next.path = next.dir == null ? next.defaultPath : next.paths.find((p) => p.id === next.dir);
-  if (!next.path && /^\d{1,3}$/.test(next.dir) && +next.dir < 360) next.path = bearing(scene, +next.dir);
-  next.projection = next.charts.find((c) => c.id === next.chart);
-  next.field = next.prints.find((f) => f.id === next.print);
-  if (next.dir && !next.path) throw Error('No such trajectory on this surface.');
+  const fresh = sig != null && offers(kernel(surface({ sig, p, c, e })), prints);
+  const next = { ...old, ...fresh, ...settings, preview: -1 };
+  next.dir ||= null;
+  next.path = pathOf(next);
+  next.place = find(next.places, next.centerId);
+  next.projection = find(next.charts, next.chart) ?? (fresh && !patch.chart && next.charts[0]);
+  next.field = find(next.prints, next.print);
+  if (!next.path) throw Error('No such trajectory on this surface.');
   if (!next.projection) throw Error('View unavailable on this geometry.');
-  configureChart(next, chartParam);
   if (!next.field) throw Error('Unknown pattern.');
-  next.tc = tc != null || scene !== old.scene ? solve(scene, tc ?? '') : old.tc;
-  // Editing the generator basis can change the token while leaving every
-  // wall unchanged. Keep the existing camera copy and fluid in that case.
-  const a = old.tc,
-    b = next.tc;
-  if (
-    scene === old.scene &&
-    a !== b &&
-    a.n === b.n &&
-    a.m === b.m &&
-    a.generic === b.generic &&
-    b.shifts.every((row, i) => row.every((x, j) => x === a.shifts[i][j]))
-  )
-    b.shifts = a.shifts;
-  if (pose) {
-    const code = pose.copy[0],
-      { generic, n } = next.tc;
-    const valid = generic
-      ? Number.isInteger(code) &&
-        code >= 0 &&
-        Array.from({ length: n }, (_, i) => colorAt(code, i))
-          .sort()
-          .every((x, i) => x === i)
-      : Math.abs(code) < 1;
-    if (!valid) throw Error('Invalid camera color assignment.');
-  }
+  const { id: chart } = next.projection;
+  next.chart = chart;
+  next.chartParameter = tune(next.projection, next.scene, chartParam ?? next.tuned?.[chart]);
+  // Only a deliberate setting follows the user to the next surface.
+  next.tuned = { ...next.tuned, [chart]: next.chartParameter?.chosen };
+  if (fresh || tc != null) next.tc = solve(next.scene, tc ?? '');
+  // Another generating set can say the same at every wall. The camera and the
+  // fluid start again with a new list of shifts, so keep the old one.
+  if (!fresh && effect(next.tc) === effect(old.tc)) next.tc.shifts = old.tc.shifts;
+  if (pose && !validInk(next.tc, pose.copy[0])) throw Error('Invalid camera color assignment.');
   return next;
 }

@@ -1,56 +1,37 @@
-// Each generator maps (ink,tick) to (p[ink],t ± tick). Signed letters
-// are one-based. [1,-2] applies the inverse of B, then A.
-export const identity = (n) => Array.from({ length: n }, (_, i) => i);
-export const mod = (x, n) => ((x % n) + n) % n;
+import { mod, range } from '../math.js';
+import { evaluator } from './words.js';
 
-export function imagesOf({ n, col, perms, time, rev }) {
-  const colors = identity(n);
-  return time.map((t, i) => ({
-    p: perms ? perms[i] : colors.map((j) => (j + col[i]) % n),
-    t,
-    r: rev[i],
-  }));
-}
+// A generator permutes n inks and moves a clock of m ticks,
+// (ink, tick) → (p[ink], t ± tick). With r = 1 the clock runs backwards
+// and negates every later offset.
+const actions = (n, m) => ({
+  one: { p: range(n), t: 0, r: 0 },
+  times: (a, b) => ({ p: b.p.map((i) => a.p[i]), t: mod(a.t + (a.r ? -b.t : b.t), m), r: a.r ^ b.r }),
+  inverse: ({ p, t, r }) => ({ p: p.map((_, i) => p.indexOf(i)), t: mod(r ? t : -t, m), r }),
+});
+export const action = ({ n, m }, images) => evaluator(actions(n, m), images);
 
-export function inverse(p) {
-  const q = [];
-  p.forEach((v, i) => {
-    q[v] = i;
-  });
-  return q;
-}
-
-// The link reader checks shape and range once. In the solver each period
-// is at most 12, so ordinary integer arithmetic is exact throughout.
-export function action(images, m) {
-  const alphabet = new Map();
-  images.forEach(({ p, t, r }, i) => {
-    const sign = r ? -1 : 1;
-    alphabet.set(i + 1, { p, t, sign });
-    alphabet.set(-i - 1, { p: inverse(p), t: -sign * t, sign });
-  });
-  return (word) => {
-    const p = identity(images[0]?.p.length ?? 1);
-    let t = 0,
-      sign = 1;
-    for (let j = word.length - 1; j >= 0; j--) {
-      const a = alphabet.get(word[j]);
-      if (!a) throw Error('No generator for this letter.');
-      for (let i = 0; i < p.length; i++) p[i] = a.p[p[i]];
-      t = a.t + a.sign * t;
-      sign *= a.sign;
-    }
-    return { p, t: mod(t, m), r: Number(sign < 0) };
+// Links and controls hold an assignment in columns, with an entry for each
+// generator. Palettes that only rotate need the shift, col, of each one.
+const rotated = (n, shift) => range(n).map((ink) => (ink + shift) % n);
+export const imagesOf = ({ n, col, perms, time, rev }) =>
+  time.map((t, i) => ({ p: perms?.[i] ?? rotated(n, col[i]), t, r: rev[i] }));
+export function columnsOf(images) {
+  const perms = images.map((v) => v.p);
+  const generic = perms.some((p) => String(p) !== String(rotated(p.length, p[0])));
+  return {
+    ...(generic ? { generic, perms } : { col: perms.map((p) => p[0]) }),
+    time: images.map((v) => v.t),
+    rev: images.map((v) => v.r),
   };
 }
 
-export function verify(basis, evaluate) {
-  for (const w of basis.relations) {
-    const { p, t, r } = evaluate(w);
-    if (r || t || p.some((c, i) => c !== i)) {
-      const names = [...new Set(w.map((l) => basis.gens[Math.abs(l) - 1].name))];
-      const what = r ? 'time directions' : t ? 'time offsets' : 'colors';
-      throw Error('No solution. The ' + what + ' disagree around a loop through ' + names.join(', ') + '.');
-    }
+export function verify({ gens, relations }, act) {
+  for (const word of relations) {
+    const { p, t, r } = act(word);
+    const what = r ? 'time directions' : t ? 'time offsets' : p.some((c, i) => c !== i) && 'colors';
+    if (!what) continue;
+    const names = new Set(word.map((l) => gens[Math.abs(l) - 1].name));
+    throw Error(`No solution. The ${what} disagree around a loop through ${[...names].join(', ')}.`);
   }
 }

@@ -1,161 +1,141 @@
-import { I3, compose, det, inv, mul, rebase } from './geometry.js';
+import { zoomRange } from './charts.js';
+import { exactRate } from './clock.js';
+import { rebase } from './geometry.js';
+import { I3, ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, sum } from './math.js';
 import { shutter } from './shutter.js';
-import { clamp, exactRate } from './navigation/config.js';
-const mix = (a, b, t) => a + (b - a) * t;
 
-// Only the surface knows the convention used by its saved v= coordinates.
-function opening({ scene }, v) {
-  const frame = (v && scene.model?.camera?.(v)) || scene.model?.opening || scene.world;
+// Only the surface knows the convention of its saved views, the v= of a link.
+function openingOf(scene, v) {
+  const frame = (v && scene.savedView(v)) || scene.opening;
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
 }
 
-// The camera looks from chart coordinates into the current tile. Rebase
-// the trajectory with the camera so a reflected orbit keeps its direction.
+// The matrix of a pose looks from the chart into the current tile, and its
+// copy is the action of the walls crossed on the way there. Zoom and pan
+// belong to the lens. The course is the same view measured from the selected
+// path. Neither a wall crossing nor a step along that path changes it, only
+// the hand and a bearing do.
 export function camera(canvas, state, changed) {
-  const lens = shutter();
-  let pending;
+  const film = shutter();
   let pose,
-    trajectory = I3,
+    move,
     width,
     height,
     unit,
-    lastInput = 0,
-    travel = 0;
-  const zoomFor = (z) => clamp(z, ...(state.chartParameter?.zoom ?? [0.18, 128]));
-  function view(p = pending?.end ?? pose) {
-    return {
-      ...p,
-      center: [width / 2 + p.pan[0] * unit, height / 2 + p.pan[1] * unit],
-      radius: unit * p.zoom,
-    };
+    lastInput = 0;
+  const zoomFor = (z) => clamp(z, ...(state.projection.zoom ?? zoomRange));
+
+  function view(p = move?.end ?? pose) {
+    const center = [width / 2 + p.pan[0] * unit, height / 2 + p.pan[1] * unit];
+    return { ...p, center, radius: unit * p.zoom };
   }
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     unit = Math.max(10, 0.47 * Math.min(width, height));
-    lens.clear();
+    film.clear();
   }
   function reproject() {
-    pending = null;
-    travel = 0;
+    move = null;
     const zoom = zoomFor(pose.zoom);
     // When a chart has a nearer zoom limit, keep the same point in the
     // middle. Otherwise a panned disc could end up entirely off-screen.
     if (zoom !== pose.zoom) pose = { ...pose, zoom, pan: pose.pan.map((x) => (x * zoom) / pose.zoom) };
-    lens.clear();
+    film.clear();
   }
-  function reset(keepZoom = false, restore = {}) {
-    const { scene } = state;
-    trajectory = I3;
-    const follow = !restore.v && state.path?.bearing == null && (restore.dir || keepZoom);
-    const frame =
-      restore.pose?.matrix ??
-      restore.frame ??
-      (follow && state.path ? state.path.frame : opening(state, restore.v));
-    const zoom = scene.kind === 'E' ? 1 / (scene.scale * 3.4) : 1;
-    pose = restore.pose || {
-      matrix: frame,
-      copy: [0, 0, 1, det(frame) < 0 ? -1 : 1],
-      zoom: restore.zoom ?? (keepZoom ? pose.zoom : zoom),
-      pan: restore.pan || [0, 0],
+  // Take up a saved pose, stand in a given frame or at the start of a named
+  // path, or return to the opening of the surface.
+  function reset(keepZoom = false, { pose: saved, frame, dir, v, zoom, pan } = {}) {
+    const { scene, path } = state;
+    const matrix = frame || (dir && !v && path.frame) || openingOf(scene, v);
+    const fit = scene.kind === 'E' ? 1 / (scene.scale * 3.4) : 1;
+    pose = {
+      matrix,
+      copy: [0, 0, 1, scene.G.hand(matrix)],
+      zoom: zoom ?? (keepZoom ? pose.zoom : fit),
+      pan: pan ?? [0, 0],
+      ...saved,
     };
+    pose.course = pose.matrix;
     resize();
     reproject();
     changed('reset');
   }
-  function commit(time, sample, distance, action, duration = 1000 / 60) {
-    const next = sample(1);
-    if (!next.matrix.every(Number.isFinite)) return;
-    lens.record(time, sample, duration);
-    pose = rebase(state.scene, state.tc, next);
-    trajectory = compose(pose.matrix, inv(next.matrix), trajectory);
-    travel += distance;
-    changed(action);
-  }
-  // A pinch can deliver a pan, zoom and twist in one tick. Record a
-  // single path through all three at the same shutter fraction.
-  function stage(apply, distance, action) {
-    const end = apply(pending?.end ?? pose, 1);
-    if (!end.matrix.every(Number.isFinite) || !end.pan.every(Number.isFinite)) return false;
-    pending ??= { steps: [], pixels: 0, action };
-    pending.steps.push(apply);
-    pending.end = end;
-    pending.pixels += distance;
-    return true;
+
+  // A move is the path of the pose during one tick, as t runs from 0 to 1.
+  // A pinch can pan, zoom and twist in the same tick. Each edit extends the
+  // path at the same t, so the film records one motion through all three.
+  function edit(step, pixels, action) {
+    const start = pose,
+      { at: before = () => start, pixels: travelled = 0 } = move ?? {};
+    const at = (t) => step(before(t), t),
+      end = at(1);
+    if (![...end.matrix, ...end.pan].every(Number.isFinite)) return;
+    move = { action, ...move, at, end, pixels: travelled + pixels };
   }
   function transform(at, pixels, action) {
-    return stage((p, t) => ({ ...p, matrix: mul(p.matrix, at(t)) }), pixels, action);
+    const carry = (p, t) => {
+      const M = at(t);
+      return { ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) };
+    };
+    edit(carry, pixels, action);
   }
   function turn(point, angle) {
-    const { G } = state.scene;
-    return transform((t) => G.rotate(point, -t * angle), unit * Math.abs(angle), 'turn');
+    transform((t) => state.scene.G.rotate(point, t * angle), unit * Math.abs(angle), 'turn');
   }
-  function shift(dx, dy, source) {
-    return stage(
-      (p, t) => ({ ...p, pan: [p.pan[0] + (t * dx) / unit, p.pan[1] + (t * dy) / unit] }),
-      Math.hypot(dx, dy),
-      source,
-    );
+  function shift(dx, dy, action) {
+    const slide = (p, t) => ({ ...p, pan: [p.pan[0] + (t * dx) / unit, p.pan[1] + (t * dy) / unit] });
+    edit(slide, Math.hypot(dx, dy), action);
   }
+  // Optical zoom changes only the lens. Pin the chosen pixel throughout.
   function zoom(factor, at) {
-    const start = view(),
-      z = zoomFor(start.zoom * factor);
-    if (!(z > 0) || z === start.zoom) return false;
-    // Optical zoom changes only the lens. Pin the chosen pixel throughout.
-    const ratio = z / start.zoom;
-    return stage(
-      (p, t) => {
-        const scale = mix(1, ratio, t),
-          { center } = view(p);
-        const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit);
-        return { ...p, zoom: p.zoom * scale, pan };
-      },
-      unit * Math.abs(Math.log(ratio)),
-      'zoom',
-    );
+    const start = view().zoom,
+      ratio = zoomFor(start * factor) / start;
+    if (ratio === 1) return;
+    const magnify = (p, t) => {
+      const scale = mix(1, ratio, t),
+        { center } = view(p);
+      const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit);
+      return { ...p, zoom: p.zoom * scale, pan };
+    };
+    edit(magnify, unit * Math.abs(Math.log(ratio)), 'zoom');
   }
-  function expose(now, dt, count, navigating = false) {
-    if (pending) {
-      const { steps, pixels, action, end } = pending,
-        before = pose;
-      pending = null;
-      lastInput = now;
-      commit(
-        now,
-        (t) => (t === 1 ? end : steps.reduce((p, step) => step(p, t), before)),
-        pixels,
-        action,
-        dt * 1000 || 1000 / 60,
-      );
-    }
-    const way = state.path;
-    if (!navigating && state.playing && way && dt > 0 && now - lastInput > 100) {
-      const before = pose,
-        dial = way.bearing != null;
-      const basis = dial ? mul(before.matrix, state.scene.local) : trajectory;
-      const back = dial ? state.scene.world : mul(inv(basis), before.matrix);
-      const duration = dt * exactRate(state.rate);
-      commit(
-        now,
-        (t) => ({ ...before, matrix: compose(basis, way.motion(t * duration), back) }),
-        unit * Math.abs(duration),
-        'play',
-        dt * 1000,
-      );
-      // Transport the path origin too. A hyperbolic slide relative to a
-      // fixed, ever more distant origin would lose precision exponentially.
-      if (!dial) trajectory = state.scene.G.fix(mul(trajectory, way.motion(duration)));
-    }
-    const views = lens.expose(pose, now, state.shutter, count).map(view);
-    const step = travel;
-    travel = 0;
-    return { views, step, size: [width, height], uniforms: state.chartParameter?.uniforms };
+
+  // The selected path as the viewer sees it. A bearing is fixed to the view,
+  // any other path to the tiling. Carry over only what its motion changes, or
+  // the rounding that many drags leave in the course would add to every step.
+  function heading() {
+    const { path, scene } = state,
+      { course } = pose;
+    if (path.bearing != null) return path.motion;
+    const back = scene.G.inverse(course),
+      change = (seconds) => minus(path.motion(seconds), I3);
+    return (seconds) => sum(I3, compose(back, change(seconds), course));
   }
   function direction() {
-    if (state.path.bearing != null) return state.path.bearing;
-    const relative = mul(inv(trajectory), pose.matrix);
-    const step = compose(inv(relative), state.path.motion(0.001), relative);
-    return Math.hypot(step[2], step[5]) < 1e-8 ? null : (Math.atan2(step[5], step[2]) * 180) / Math.PI;
+    const [x, y] = apply(heading()(0.001), ORIGIN);
+    return Math.hypot(x, y) < 1e-8 ? null : bearingOf([x, y]);
+  }
+
+  function expose(now, dt, count, navigating) {
+    if (move) lastInput = now;
+    else if (state.playing && !navigating && dt > 0 && now - lastInput > 100) {
+      const along = heading(),
+        seconds = dt * exactRate(state.rate),
+        pixels = unit * Math.abs(seconds);
+      const at = (t) => along(t * seconds);
+      if (state.path.bearing != null) transform(at, pixels, 'play');
+      else edit((p, t) => ({ ...p, matrix: mul(p.matrix, at(t)) }), pixels, 'play');
+    }
+    const step = move?.pixels ?? 0;
+    if (move) {
+      film.record(now, move.at, dt * 1000 || 1000 / 60);
+      pose = rebase(state.scene, state.tc, move.end);
+      changed(move.action);
+      move = null;
+    }
+    const views = film.expose(pose, now, state.shutter, count).map((p) => view(p));
+    return { views, step, size: [width, height], uniforms: state.chartParameter?.uniforms };
   }
   return {
     view,
@@ -168,10 +148,7 @@ export function camera(canvas, state, changed) {
     turn,
     zoom,
     expose,
-    cancel() {
-      pending = null;
-    },
-    clear: lens.clear,
+    clear: film.clear,
     pose: () => pose,
   };
 }

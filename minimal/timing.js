@@ -1,13 +1,15 @@
-// Infer the display interval from callbacks, including callbacks we
-// intentionally skip. Pick an integer divider to avoid uneven cadence.
-export function createMotionPacer() {
+// Infer the display interval from all callbacks, even those that draw
+// nothing. Pick an integer divider to avoid uneven cadence.
+export function pacing() {
   let previous,
+    drawn,
     next,
     hz = 60;
   const samples = [];
   return {
-    resetCadence() {
-      previous = next = undefined;
+    // No time passes for the pattern while the page is hidden.
+    rest() {
+      previous = drawn = next = undefined;
       samples.length = 0;
     },
     step(now) {
@@ -21,50 +23,21 @@ export function createMotionPacer() {
       }
       const nominalMs = 1000 / hz,
         div = Math.max(1, Math.round(hz / 60));
-      const draw = next == null || now >= next - 0.45 * nominalMs;
-      if (draw) next = now + nominalMs * div;
-      return { draw, nominalMs, hz, div, drawHz: hz / div };
+      const draw = !(now < next - 0.45 * nominalMs);
+      const dt = drawn ? Math.min(0.05, (now - drawn) / 1000) : 0;
+      if (draw) {
+        drawn = now;
+        next = now + nominalMs * div;
+      }
+      return { draw, dt, nominalMs, hz, div, drawHz: hz / div };
     },
   };
 }
 
-// Count absent pictures, not the intentional waits on a fast display.
-// Episodes and the one-second rate read the same events.
-export function timing() {
-  let skips = 0;
-  const gaps = [];
-  return {
-    skips: () => skips,
-    stamp(frame, previous, batch) {
-      const { beat, now } = frame,
-        { nominalMs, div, drawHz } = beat;
-      frame.lost = 0;
-      if (previous == null) gaps.length = 0;
-      else {
-        const clockMs = now - previous.now;
-        const ticks = Math.max(0, Math.round(clockMs / nominalMs));
-        frame.lost = Math.max(0, Math.round(ticks / div) - 1);
-        batch.interval = Math.max(batch.interval, clockMs);
-        batch.stood.ms += clockMs;
-        batch.stood.by[Math.min(4, ticks)]++;
-        if (frame.lost) {
-          skips += frame.lost;
-          gaps.push({ now, lost: frame.lost });
-          if (!previous.lost) batch.runs++;
-          if (batch.skipEvents.length < 12)
-            batch.skipEvents.push({
-              tRelMs: now - batch.first.now,
-              cause: 'clock',
-              clockMs,
-              refreshes: frame.lost,
-            });
-        }
-      }
-      while (gaps.length && now - gaps[0].now >= 1000) gaps.shift();
-      frame.skips = skips;
-      frame.fps = frame.active
-        ? Math.max(0, Math.round(drawHz) - gaps.reduce((n, g) => n + g.lost, 0))
-        : null;
-    },
-  };
+// How long the previous picture stood, in milliseconds and in refreshes of
+// the screen. Pictures are lost only beyond the divider's intended wait.
+export function interval(previous, { now, beat }) {
+  const ms = now - previous.now;
+  const ticks = Math.max(0, Math.round(ms / beat.nominalMs));
+  return { ms, ticks, lost: Math.max(0, Math.round(ticks / beat.div) - 1) };
 }

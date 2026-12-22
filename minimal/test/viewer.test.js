@@ -7,7 +7,7 @@ import { cross, dot, apply } from '../math.js';
 import { decode, encode, update } from '../view.js';
 import { prints } from '../patterns.js';
 import { charts } from '../charts.js';
-import { createMotionPacer } from '../timing.js';
+import { pacing } from '../timing.js';
 import { telemetry } from '../telemetry.js';
 
 test('the entire viewer is local, self-contained and within the line budget', async () => {
@@ -78,7 +78,7 @@ test('invalid changes leave a valid parameterized view intact', () => {
 
 test('one cadence and one skip count for live, hidden and paused frames', () => {
   for (const hz of [60, 120]) {
-    const clock = createMotionPacer();
+    const clock = pacing();
     let beat;
     for (let i = 0; i <= 30; i++) beat = clock.step((i * 1000) / hz);
     assert.equal(beat.drawHz, 60);

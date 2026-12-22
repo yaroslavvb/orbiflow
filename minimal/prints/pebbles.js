@@ -1,99 +1,71 @@
-import { apply, handedness, rebase } from '../geometry.js';
-import { COLORS, paper, rgb } from '../palette.js';
-
-const inks = COLORS.map((hex) => 'vec3(' + rgb(hex).join(',') + ')');
-
-// Match each feature to its point in the folded cell. Number unmatched
-// sites afterwards, so rotating the polygon's first vertex preserves hues.
-function siteInks(scene, sites, colors) {
-  const { features, G: g, walls } = scene;
-  const slot = new Map(),
-    flipped = new Map();
-  let next = 0;
-  for (const [index, { D, fi = index, kind }] of features.entries()) {
-    const { matrix } = rebase(scene, null, { matrix: D });
-    const p = apply(matrix, g.origin);
-    const i = sites.findIndex((q) => g.dist(p, q) < 1e-4);
-    if (i < 0 || slot.has(colors[i])) continue;
-    slot.set(colors[i], fi);
-    next = Math.max(next, fi + 1);
-    // An adjacent reflected copy of a cone gets a distinct ink. A point
-    // on a mirror stays one stone across the join.
-    if (
-      kind === 'cone' &&
-      walls.some(({ matrix: m }) => {
-        if (handedness(scene.kind, m) >= 0) return false;
-        const q = apply(m, p),
-          d = g.dist(p, q) / 2;
-        if (d < 1e-5 || (d >= Math.PI / 2 && scene.kind === 'S')) return false;
-        const mid = g.mix(p, q, 0.5);
-        return sites.every((r) => g.dist(mid, r) >= d - 1e-5);
-      })
-    )
-      flipped.set(colors[i], 0);
-  }
-  for (const c of colors) if (!slot.has(c)) slot.set(c, next++);
-  for (const c of flipped.keys()) flipped.set(c, next++);
-  return colors.map((c) => [slot.get(c), flipped.get(c) ?? slot.get(c)].map((i) => i % inks.length));
-}
+import { apply, times, unit } from '../math.js';
+import { COLORS, inkList } from '../palette.js';
 
 // Put stones at the corners. On a torus several corners can be the same
-// point, so give every identified corner the same colour. Add the centre
-// and half-periods when there are too few distinct sites.
-function setup(scene) {
-  const { G: g, world, kind, center, walls, vertices } = scene;
-  const sites = [],
-    colors = [],
-    handed = [];
-  const near = (p, q) => g.dist(p, q) < 1e-5;
-  function add(p) {
-    if (sites.some((q) => near(p, q))) return;
-    sites.push(p);
-    colors.push(colors.length);
-    handed.push(1);
-  }
-  function identify() {
-    for (const { matrix } of walls)
-      sites.forEach((p, i) => {
-        const mate = apply(matrix, p);
-        const j = sites.findIndex((q) => near(q, mate));
-        if (j >= 0 && colors[i] !== colors[j]) {
-          const old = colors[j],
-            sign = handed[i] * handed[j] * handedness(kind, matrix);
-          for (let k = 0; k < colors.length; k++)
-            if (colors[k] === old) {
-              colors[k] = colors[i];
-              handed[k] *= sign;
-            }
-        }
-      });
+// point, so carry each stone along the side pairings to every copy of its
+// site. Add the center and half-periods when there are too few stones.
+function sitesOf({ G, kind, world, center, walls, vertices }) {
+  const sites = [];
+  const at = (p) => sites.find((s) => G.dist(s.p, p) < 1e-5);
+  const add = (p) => at(p) || sites.push({ p, stone: {}, hand: 1 });
+  function spread({ p, stone, hand }) {
+    for (const { matrix, what } of walls) {
+      const mate = at(apply(matrix, p));
+      if (!mate || mate.stone === stone) continue;
+      Object.assign(mate, { stone, hand: what.flip ? -hand : hand });
+      spread(mate);
+    }
   }
   if (kind === 'S' && walls.length < 3) {
     add(center);
     for (const r of [1.1, 2.05])
-      for (let i = 0; i < 6; i++) {
-        add(apply(world, g.polar(r, ((i + (r > 2 ? 0.5 : 0)) * Math.PI) / 3)));
-      }
-    add(center.map((x) => -x));
-  } else {
-    vertices.forEach(add);
-    identify();
-    if (new Set(colors).size < 3) {
-      add(center);
-      for (const { matrix } of walls) add(g.mix(center, apply(matrix, center), 0.5));
-      identify();
-    }
+      for (let i = r > 2 ? 0.5 : 0; i < 6; i++) add(apply(world, G.polar(r, (i * Math.PI) / 3)));
+    add(times(-1, center));
+    return sites;
   }
-  const palette = siteInks(scene, sites, colors);
-  // At the ideal boundary use the direction of
-  // the ideal corner. Its null covector gives distance to a horocycle.
-  const stones = sites.flatMap((p, i) => {
-    if (kind === 'H' && p.ideal) {
-      const r = Math.hypot(p[0], p[1]);
-      p = [p[0] / r, p[1] / r, -1];
-    }
-    const [front, back] = handed[i] < 0 ? palette[i].reverse() : palette[i];
-    return [...p, front + inks.length * back];
+  vertices.forEach(add);
+  sites.forEach(spread);
+  if (new Set(sites.map((s) => s.stone)).size < 3) {
+    add(center);
+    for (const { matrix } of walls) add(G.mix(center, apply(matrix, center), 0.5));
+    sites.forEach(spread);
+  }
+  return sites;
+}
+
+// Match each feature to its point in the folded cell. Number unmatched
+// sites afterwards, so rotating the polygon's first vertex preserves hues.
+function setup(scene) {
+  const { G, walls, features } = scene;
+  const sites = sitesOf(scene),
+    split = [];
+  let next = 0;
+  for (const feature of features) {
+    const p = apply(feature.home, G.origin);
+    const stone = sites.find((s) => G.dist(p, s.p) < 1e-4)?.stone;
+    if (!stone || stone.front != null) continue;
+    stone.front = feature.fi;
+    next = Math.max(next, feature.fi + 1);
+    // An adjacent reflected copy of a cone gets a distinct ink. A point
+    // on a mirror stays one stone across the join.
+    const meetsCopy = ({ matrix, what }) => {
+      const q = apply(matrix, p),
+        d = G.dist(p, q) / 2;
+      if (!what.flip || d < 1e-5 || (G.sgn > 0 && d >= Math.PI / 2)) return false;
+      const middle = G.mix(p, q, 0.5);
+      return sites.every((s) => G.dist(middle, s.p) >= d - 1e-5);
+    };
+    if (feature.kind === 'cone' && walls.some(meetsCopy)) split.push(stone);
+  }
+  for (const { stone } of sites) stone.front ??= next++;
+  for (const stone of split) stone.back = next++;
+  const n = COLORS.length;
+  const stones = sites.flatMap(({ p, hand, stone: { front, back = front } }) => {
+    // An ideal corner is infinitely far. The null covector of its direction
+    // measures the distance to a horocycle instead.
+    const site = p.ideal ? [...unit(p.slice(0, 2)), -1] : p;
+    const [ink, reflected] = hand > 0 ? [front, back] : [back, front];
+    return [...site, (ink % n) + n * (reflected % n)];
   });
   return { stones, stoneCount: sites.length };
 }
@@ -103,15 +75,14 @@ export default {
   name: 'Pebbles',
   setup,
   glsl: `
-    const int inkCount = ${inks.length};
-    const vec3 stoneInk[inkCount] = vec3[inkCount](${inks.join(',')});
+    ${inkList('stoneInk', COLORS)}
     uniform vec4 stones[max(14, 2 * MAX_WALLS + 1)];
-    uniform float stoneCount;
+    uniform int stoneCount;
 
     vec3 paint(Sample s) {
       float first = 1e6, second = 1e6, third = 1e6;
       int ink = 0;
-      for (int i = 0; i < int(stoneCount); i++) {
+      for (int i = 0; i < stoneCount; i++) {
         vec3 site = stones[i].xyz;
         float d = curvature < 0. && site.z < 0.
           ? 2. + log(max(1e-6, -dot(s.p, site))) / cellScale
@@ -124,16 +95,15 @@ export default {
         } else third = min(third, d);
       }
       // Reach 85% of the way to the bisector. Round the shoulder where
-      // the next two neighbours are about equally close.
+      // the next two neighbors are about equally close.
       float size = clamp(first + second, 1e-5, 4.);
       float gap = .5 * (second - first) - .075 * size;
       gap -= .08 * size * (1. - smoothstep(0., .4 * size, third - second));
-      if (stoneCount == 1.) gap = .85 - first;
       float aa = max(1e-5, s.pixel);
       float rim = min(.023, aa);
-      int slot = s.parity>0. ? ink%inkCount : ink/inkCount;
+      int slot = s.parity>0. ? ink%${COLORS.length} : ink/${COLORS.length};
       vec3 color = stoneInk[slot] * mix(.35, 1., smoothstep(0., rim + .5*aa, gap));
-      return mix(${paper}, color, smoothstep(-.5*aa, .5*aa, gap));
+      return mix(paper, color, smoothstep(-.5*aa, .5*aa, gap));
     }
   `,
 };

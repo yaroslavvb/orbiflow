@@ -1,97 +1,49 @@
-import { parseSignature, orderLabel } from './signature.js';
-import { wallpaperSurface } from './wallpaper.js';
-import { sphereSurface } from './sphere.js';
-import { hyperbolic } from './hyperbolic.js';
-import { cell } from './cell.js';
+// Compile a Conway signature, with its optional parameters, into one cell of
+// the tiling, the walls around it and the group they generate.
+import { rebase } from './geometry.js';
+import { spaces } from './math.js';
+import { placesOf } from './names.js';
+import { parseSignature } from './signature.js';
 import { presentation } from './solver/presentation.js';
-import { apply, ORIGIN } from './math.js';
-import { COLORS } from './palette.js';
+import { cell, observerAt, orbit } from './surface/cell.js';
+import { hyperbolic } from './surface/hyperbolic.js';
+import { sphere } from './surface/sphere.js';
+import { wallpaper } from './surface/wallpaper.js';
 
-const suffix = (i) =>
-  String(i)
-    .split('')
-    .map((c) => '₀₁₂₃₄₅₆₇₈₉'[c])
-    .join('');
-const symbols = {
-  mirror: '∗',
-  cross: '×',
-  port: 'o⁻',
-  round: 'o⁺',
-  funnel: 'f',
-  waist: 'C',
-  halfFunnel: '|',
-};
-function placesOf({ features }, sig) {
-  // The two ports of a torus are the same marked point seen from
-  // opposite sides. The fluid still has only one source there.
-  if (sig === 'o') features = ['port', 'round'].map((kind, fi) => ({ kind, fi, D: features[0].D }));
-  let corner = 0,
-    cone = 0,
-    cut = 0;
-  const seen = new Map();
-  const list = features.flatMap(({ D, kind, fi, sub, order }, i) => {
-    if (kind === 'free') return [];
-    const mirror = kind === 'corner' || kind === 'ideal-corner',
-      cusp = kind === 'ideal-corner' || kind === 'cusp';
-    const k = mirror ? (sub ?? corner++) : undefined;
-    const glyph = mirror
-      ? '∗' + orderLabel(order)
-      : kind === 'cone' || kind === 'cusp'
-        ? String.fromCharCode(80 + (cone++ % 11)) + orderLabel(order)
-        : (symbols[kind] ?? kind);
-    const endpoint = kind === 'port' || kind === 'round' || sig === 'ff';
-    const end = endpoint ? (kind === 'port' || (sig === 'ff' && !i) ? '-' : '+') : '';
-    const landmark = kind === 'cone' || kind === 'cusp';
-    if (!landmark && !mirror && end !== '+') cut++;
-    const id = mirror ? 'k' + k : landmark ? 'f' + (fi ?? i) : 'c' + cut + end;
-    const point = apply(D, cusp ? [0, -1, 1] : ORIGIN);
-    const index = (seen.get(glyph) || 0) + 1;
-    seen.set(glyph, index);
-    return [
-      {
-        id,
-        f: fi ?? i,
-        k,
-        kind,
-        point,
-        order,
-        glyph,
-        index,
-        color: COLORS[(fi ?? i) % COLORS.length],
-        frame: D,
-      },
-    ];
-  });
-  return list.map(({ glyph, index, ...p }) => {
-    const ordinal = seen.get(glyph) > 1 ? suffix(index) : '';
-    const label = glyph.replace(/([⁺⁻]?)$/, ordinal + '$1');
-    return { ...p, label, title: p.kind + ' ' + label };
-  });
-}
-
-// The compiler owns the cut description. Each geometry returns outward
-// side pairings in world coordinates and a camera in the same frame.
-const constructors = { S: sphereSurface, E: wallpaperSurface, H: hyperbolic };
+// Each geometry returns its named features, an opening view and a reader of
+// saved views. It gives either the outward side pairings of a cell or some
+// steps that generate the group.
+const compilers = { S: sphere, E: wallpaper, H: hyperbolic };
 export function surface(source) {
   const input = typeof source === 'string' ? { sig: source } : source;
   const signature = parseSignature(input?.sig),
     { sig, kind, cost } = signature;
-  const result = constructors[kind](signature, { ...input, sig });
-  const { center, faces } = result;
-  const { vertices, walls } = cell(kind, center, faces);
-  const radii = walls.map((w) => w.distance);
-  const scale = radii.length ? radii.reduce((sum, r) => sum + r, 0) / radii.length : 1;
-  const places = placesOf(result, sig);
-  const labels = presentation({ kind, walls, center, features: result.features, sig, scale, places });
+  const { center, steps, parameters, ...tile } = compilers[kind](signature, input);
+  const observer = observerAt(spaces[kind], center);
+  const { faces = orbit(observer, steps) } = tile,
+    { walls, vertices } = cell(observer, faces);
+  const { generators, group } = presentation(observer, walls, signature);
+  // Features are numbered, and also seen from the cell.
+  const features = tile.features.map((f, fi) => {
+    const { matrix } = rebase({ ...observer, walls }, null, { matrix: f.frame });
+    return { fi, ...f, home: matrix };
+  });
+  const radii = walls.length ? walls.map((w) => w.distance) : [1];
   return {
-    ...result,
-    ...labels,
+    ...tile,
+    ...observer,
     kind,
-    vertices,
-    walls,
     sig,
-    cost: '$' + cost.toFixed(2),
-    scale,
-    inradius: Math.min(scale, ...radii),
+    cost,
+    spec: { sig, ...parameters },
+    faces,
+    walls,
+    vertices,
+    scale: radii.reduce((a, b) => a + b) / radii.length,
+    inradius: Math.min(...radii),
+    features,
+    generators,
+    group,
+    places: placesOf({ ...observer, sig, features, generators, walls }),
   };
 }

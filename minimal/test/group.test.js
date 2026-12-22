@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { parseSignature } from '../signature.js';
 import { surface } from '../surface.js';
-import { I3, invIso, matDiff, mul } from '../math.js';
+import { I3, matDiff, mul } from '../math.js';
 import { inBasis, solve } from '../symmetry.js';
 import { fill, rowsOf } from '../solver/offsets.js';
 import { repair } from '../solver/permutations.js';
@@ -47,14 +47,14 @@ test('all catalog presentations have the shift counts predicted by the signature
 
 test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
-    const { kind, group, walls, generators } = surface(sig);
+    const { G, group, walls, generators } = surface(sig);
     for (const [i, wall] of walls.entries()) {
       const matrix = group.wallWords[i].reduce((m, letter) => {
-        const { M } = generators[Math.abs(letter) - 1];
-        return mul(m, letter < 0 ? invIso(kind, M) : M);
+        const { matrix } = generators[Math.abs(letter) - 1];
+        return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
       }, I3);
       const scale = Math.max(...matrix.map(Math.abs));
-      assert.ok(matDiff(matrix, invIso(kind, wall.matrix)) < 1e-5 * scale, sig + ' wall ' + i);
+      assert.ok(matDiff(matrix, wall.outward) < 1e-5 * scale, sig + ' wall ' + i);
     }
   }
 });

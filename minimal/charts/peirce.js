@@ -1,5 +1,5 @@
 // Peirce's square in units of one quarter-period. With modulus 1/√2 the
-// Jacobi nome is exp(-π). Six odd harmonics give us cn and sn on a real
+// Jacobi nome is exp(-π). Six odd harmonics give cn and sn on a real
 // axis to better than float precision. Normalizing the pair cancels the
 // common Fourier coefficient, so no elliptic integral is needed at runtime.
 const nome = Math.exp(-Math.PI);
@@ -52,27 +52,22 @@ export function fromSphere([x, y, z]) {
   return [(x < 0 ? -1 : 1) * (1 - inverse(u)), (y < 0 ? -1 : 1) * inverse(v)];
 }
 
-// Evaluate the same series on both axes together. Rotate by twice the
-// first angle to reach each successive odd harmonic.
+// The body of the shader's map. Evaluate the same series on both axes
+// together. Rotate by twice the first angle to reach each successive odd
+// harmonic.
 export const peirceGLSL = `
-  vec3 squareSphere(vec2 xy) {
-    vec2 a = vec2(1.-xy.x,xy.y) * (PI*.5);
+    vec2 a = vec2(1.-z.x,z.y) * (PI*.5);
     vec2 c = cos(a), s = sin(a), dc = c*c-s*s, ds = 2.*s*c;
     vec2 cn = vec2(0.), sn = vec2(0.);
     ${harmonics
       .map(
-        ([u, v], i) =>
-          `
-      cn += c * ${u}; sn += s * ${v};` +
-          (i === harmonics.length - 1
-            ? ''
-            : `
-      { vec2 old = c; c = c*dc-s*ds; s = s*dc+old*ds; }`),
+        ([u, v]) => `
+      cn += c * ${u}; sn += s * ${v};
+      { vec2 old = c; c = c*dc-s*ds; s = s*dc+old*ds; }`,
       )
       .join('')}
     vec2 n = inversesqrt(cn*cn+sn*sn);
     cn *= n; sn *= n;
     vec2 q = cn*cn;
     return vec3(2.*cn.x*cn.y, sn.x*sn.y*sqrt((1.+q.x)*(1.+q.y)), q.y-q.x)
-           / (1.+q.x*q.y);
-  }`;
+           / (1.+q.x*q.y);`;

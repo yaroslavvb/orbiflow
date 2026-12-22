@@ -1,44 +1,24 @@
 // One frame, one timing account. The bar and shutter read the same object
 // that feeds the episode. Browser timing is an estimate of presentation.
 import { destination, token } from './delivery.js';
-import { timing } from './timing.js';
+import { interval } from './timing.js';
 
-function deviceInfo({ navigator: nav = {}, screen, matchMedia }) {
+const systems = { iOS: /iPhone/, Android: /Android/, macOS: /Mac/, Windows: /Windows/, Linux: /Linux/ };
+const browsers = { Edge: /Edg/, Firefox: /Firefox|FxiOS/, Chrome: /Chrome|CriOS/, Safari: /Safari/ };
+const motions = ['drag', 'wheel', 'zoom', 'turn', 'play'];
+
+function deviceInfo(env) {
+  const { navigator: nav = {}, screen } = env;
   const ua = (nav.userAgent ?? '').slice(0, 220);
-  const touch = !!(nav.maxTouchPoints || matchMedia?.call(globalThis, '(pointer:coarse)').matches);
+  const named = (list) => Object.keys(list).find((name) => list[name].test(ua)) ?? '';
+  const touch = !!(nav.maxTouchPoints || env.matchMedia?.('(pointer:coarse)').matches);
+  // An iPad calls itself a Macintosh, but no Mac has a touch screen.
   const ipad = /iPad/.test(ua) || (touch && /Macintosh/.test(ua));
-  const os = ipad
-    ? 'iPadOS'
-    : /iPhone/.test(ua)
-      ? 'iOS'
-      : /Android/.test(ua)
-        ? 'Android'
-        : /Mac/.test(ua)
-          ? 'macOS'
-          : /Windows/.test(ua)
-            ? 'Windows'
-            : /Linux/.test(ua)
-              ? 'Linux'
-              : '';
-  const browser = /Edg/.test(ua)
-    ? 'Edge'
-    : /Firefox|FxiOS/.test(ua)
-      ? 'Firefox'
-      : /Chrome|CriOS/.test(ua)
-        ? 'Chrome'
-        : /Safari/.test(ua)
-          ? 'Safari'
-          : '';
-  const model = ipad ? 'iPad' : (ua.match(/Pixel [^;)]+?(?= Build|[;)])/)?.[0] ?? '');
-  const formFactor = ipad
-    ? 'tablet'
-    : /iPhone|Mobile/.test(ua)
-      ? 'phone'
-      : touch && screen
-        ? Math.min(screen.width, screen.height) < 600
-          ? 'phone'
-          : 'tablet'
-        : 'desktop';
+  const phone = /iPhone|Mobile/.test(ua) || (touch && Math.min(screen.width, screen.height) < 600);
+  const os = ipad ? 'iPadOS' : named(systems),
+    browser = named(browsers),
+    model = ipad ? 'iPad' : (ua.match(/Pixel [^;)]+?(?= Build|[;)])/)?.[0] ?? ''),
+    formFactor = ipad ? 'tablet' : phone ? 'phone' : touch ? 'tablet' : 'desktop';
   return {
     ua,
     touch,
@@ -54,27 +34,36 @@ function deviceInfo({ navigator: nav = {}, screen, matchMedia }) {
   };
 }
 
+// An episode keeps to one symbol, projection, pattern and simulation grid.
+const subject = ({ view, gpu }) => [view.sig, view.chart, view.print, gpu.simRes, gpu.dyeRes].join();
+
 export function telemetry(buildId, { enabled = true, env = globalThis, transport } = {}) {
   const dest = destination(env, enabled, transport);
   const device = deviceInfo(env);
   const sessionId = token(),
-    history = [],
-    account = timing();
-  let last,
-    moving = false,
-    batch,
-    closed = false;
+    history = [];
+  let skips = 0,
+    gaps = [],
+    last,
+    previous,
+    episode;
 
+  // An episode is a list with a few numbers from each frame. Everything
+  // that goes on the wire is worked out from it once the episode is over.
   function seal(reason) {
-    if (!batch) return;
-    const { first, frames, actions, skipEvents, min, max, cpu, interval, taps } = batch;
-    const { beat, view, now } = last;
-    const durationMs = Math.round(now - first.now);
-    const skips = last.skips - batch.baseline;
+    previous = null; // The next picture has nothing to be late for.
+    if (!episode) return;
+    const { first, start, frames } = episode;
+    const { view, beat } = last;
+    const durationMs = Math.round(last.now - first.now);
     const episodeId = sessionId + '_' + first.id;
-    const motion = actions.filter((a) =>
-      ['pan', 'turn', 'wheel', 'zoom', 'pinch', 'play', 'drag', 'fling'].includes(a),
-    );
+    const count = (test) => frames.filter(test).length;
+    const all = (key) => frames.map((f) => f[key]);
+    const sum = (key) => all(key).reduce((a, b) => a + b);
+    const most = (key) => Math.max(...all(key));
+    const lost = sum('lost'),
+      ms = sum('ms');
+    const actions = [...new Set(all('action'))].filter((a) => a !== 'ambient').slice(0, 16);
     const entry = {
       ...dest.page,
       buildId,
@@ -82,104 +71,80 @@ export function telemetry(buildId, { enabled = true, env = globalThis, transport
       episodeId,
       sealId: episodeId,
       metricVersion: 2,
-      ts: batch.start + durationMs,
-      episodeStartTs: batch.start,
+      ts: start + durationMs,
+      episodeStartTs: start,
       durationMs,
       reason,
       device: { ...device, vp: env.innerWidth + 'x' + env.innerHeight, dpr: env.devicePixelRatio ?? 1 },
       ...view,
       urlHash: view.hash,
       startUrlHash: first.view.hash,
-      frames,
-      skips,
+      frames: frames.length,
+      skips: lost,
       totalSkips: last.skips,
-      lostPictures: skips,
+      lostPictures: lost,
       skipRule: 2,
-      skipRuns: batch.runs,
-      stood: batch.stood,
-      fpsMotion: batch.stood.ms
-        ? (1000 * batch.stood.by.slice(1).reduce((a, b) => a + b)) / batch.stood.ms
-        : null,
+      skipRuns: count((f) => f.lost && !f.again),
+      stood: {
+        hz: first.beat.hz,
+        by: [0, 1, 2, 3, 4].map((n) => count((f) => Math.min(4, f.ticks) === n)),
+        ms,
+      },
+      fpsMotion: ms ? (1000 * count((f) => f.ticks > 0)) / ms : null,
       fps: last.fps,
       hz: beat.hz,
       pacerDiv: beat.div,
       drawHz: beat.drawHz,
       actions,
-      primaryAction: motion[0] ?? actions[0] ?? 'ambient',
-      skipEvents,
-      causes: { clock: skips },
-      frameWorkMaxMs: cpu,
-      intervalWorstMs: interval,
-      gpuMetrics: { ...last.gpu, shutTaps: taps },
-      diagnostics: { zoomRange: { start: first.view.zoom, min, max, end: view.zoom } },
+      primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
+      skipEvents: frames
+        .filter((f) => f.lost)
+        .slice(0, 12)
+        .map((f) => ({ tRelMs: f.now - first.now, cause: 'clock', clockMs: f.ms, refreshes: f.lost })),
+      causes: { clock: lost },
+      frameWorkMaxMs: most('cpuMs'),
+      intervalWorstMs: most('ms'),
+      gpuMetrics: { ...last.gpu, shutTaps: most('samples') },
+      diagnostics: {
+        zoomRange: {
+          start: first.view.zoom,
+          min: Math.min(...all('zoom')),
+          max: most('zoom'),
+          end: view.zoom,
+        },
+      },
     };
-    batch = null;
-    history.push(entry);
-    if (history.length > 40) history.shift();
+    episode = null;
+    if (history.push(entry) > 40) history.shift();
     dest.send?.(entry);
   }
 
   function record(frame) {
-    if (closed || env.document?.hidden) return frame;
-    const { beat, view, active, action, now } = frame;
-    const prev = last?.view;
-    if (
-      prev &&
-      (prev.sig !== view.sig ||
-        prev.chart !== view.chart ||
-        prev.print !== view.print ||
-        last.gpu.simRes !== frame.gpu.simRes ||
-        last.gpu.dyeRes !== frame.gpu.dyeRes)
-    ) {
-      seal('scene');
-      moving = false;
-    }
-    batch ??= {
-      stood: { hz: beat.hz, by: [0, 0, 0, 0, 0], ms: 0 },
-      runs: 0,
-      first: frame,
-      start: Date.now(),
-      baseline: account.skips(),
-      frames: 0,
-      actions: [],
-      skipEvents: [],
-      min: view.zoom,
-      max: view.zoom,
-      cpu: 0,
-      interval: 0,
-      taps: 0,
-    };
-    account.stamp(frame, active && moving ? last : null, batch);
-    moving = active;
-    last = frame;
-    batch.frames++;
-    batch.min = Math.min(batch.min, view.zoom);
-    batch.max = Math.max(batch.max, view.zoom);
-    batch.cpu = Math.max(batch.cpu, frame.cpuMs);
-    batch.taps = Math.max(batch.taps, frame.exposure.samples);
-    const { actions } = batch;
-    if (action && action !== 'ambient' && actions.length < 16 && !actions.includes(action)) {
-      actions.push(action);
-    }
-    if (now - batch.first.now >= 60000) seal('periodic');
+    const { now, active, action, beat, cpuMs, view, exposure } = frame;
+    if (last && subject(last) !== subject(frame)) seal('scene');
+    if (!active) previous = null;
+    const wait = previous ? interval(previous, frame) : { ms: 0, ticks: -1, lost: 0 };
+    const again = previous?.lost > 0;
+    const note = { ...wait, again, now, action, cpuMs, zoom: view.zoom, samples: exposure.samples };
+    episode ??= { first: frame, start: Date.now(), frames: [] };
+    episode.frames.push(note);
+
+    const { lost } = note;
+    skips += lost;
+    gaps = previous ? [...gaps, note].filter((f) => f.lost && now - f.now < 1000) : [];
+    const missing = gaps.reduce((n, f) => n + f.lost, 0);
+    const fps = active ? Math.max(0, Math.round(beat.drawHz) - missing) : null;
+    last = Object.assign(frame, { lost, skips, fps });
+    if (now - episode.first.now >= 60000) seal('periodic');
+    previous = active ? frame : null;
     return frame;
   }
 
-  function hide(event) {
-    if (event.type !== 'pagehide' && !env.document.hidden) return;
-    moving = false;
-    seal(event.type === 'pagehide' ? 'pagehide' : 'hidden');
+  function leave(reason) {
+    seal(reason);
     dest.flush?.();
   }
-  env.document?.addEventListener('visibilitychange', hide);
-  env.addEventListener?.('pagehide', hide);
-  function close() {
-    if (closed) return;
-    closed = true;
-    env.document?.removeEventListener('visibilitychange', hide);
-    env.removeEventListener?.('pagehide', hide);
-    seal('close');
-    dest.close?.();
-  }
-  return { record, close, latest: () => last, episodes: () => history.slice() };
+  env.document?.addEventListener('visibilitychange', () => env.document.hidden && leave('hidden'));
+  env.addEventListener?.('pagehide', () => leave('pagehide'));
+  return { record, close: () => leave('close'), latest: () => last, episodes: () => history.slice() };
 }

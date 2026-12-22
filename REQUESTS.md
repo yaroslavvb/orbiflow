@@ -25338,3 +25338,41 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 - **His to say**: which groups are the famous ones is this session's choice past what he named (all wallpapers, all of Escher). The table is one list to edit.
 - **Not tried**: his devices (stills and the sweep are Chromium at his sizes, on a Linux container with a software GPU); WebKit; a finger's long press on the glass; a swipe from one tab to the next, which was not built; the whole unit suite and the browser ratchet (a cloud session with no mini; the catalogue's unit files and `test/collector-guard.test.js` ran).
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets — press the book in the name field; hold it or right-click for the whole catalog. Typed at his laptop; the phone and the iPad want a look too.
+
+## Mon 21 Dec 2026 · typed · Minimal Slow made more elegant and concise, with the page unchanged · Hub #505
+
+*"Take the Orbiflow Minimal Slow in here, and make this even more elegant, compact, or concise refactor it to make it nicer."*
+
+**Class and result.** A pure refactor of the whole standalone viewer in [minimal/](minimal/README.md): the same links, pictures, solver answers, error texts, telemetry, keyboard, pointer and screen-reader behaviour. It went from 8,141 lines to 6,976, and from 75,411 syntax tokens to 65,674, with more comments than before (660 lines against 403). The page is 133 KB instead of 153. [SIZE.md](minimal/SIZE.md) has the count by responsibility.
+
+**What makes it shorter.**
+
+- The sphere, the plane and the hyperbolic plane are one construction (`space` in `math.js`), so most code never asks which one it is in. The spherical and flat groups are two tables, a row for each family, and one routine finds the cell from any generators.
+- A word means the same product everywhere: matrices, ink permutations, clocks and spellings share one evaluator. A place, a wall and a feature have one shape each, and names come from what a motion keeps.
+- The hyperbolic compiler is written over pieces and their sides, with one gluing rule for every pair of sides.
+- The camera keeps the view as measured from the selected path, instead of carrying the path along.
+- The fluid is a list of expressions over fields, apart from the Jets that feed it.
+- The interface is declarative: a panel reads like its markup, a function as a property follows the viewer, and one `refresh` brings everything up to date. One sheet of styles replaces three.
+- A folder holds the private parts of the module it belongs to, and the README names the few objects that travel between modules.
+
+**How it was checked.** The published page and the new one were driven side by side on one clock. 696 pictures (every catalog symbol under every print, twelve projections at rest, dragged, coasting and zoomed, and sixteen saved links) agree to one level of one pixel, but for the two rounding cases below. 1,819 steps of the interface, 600 of them by a random user, at eleven screens (his five devices, Spacesheep's frames, a tiny phone and a low window): the same pixels, accessible tree, focus and link. The same cards in the Mac's own WebKit. A dump of about 2,400 surfaces, cuts, assignments, paths and gestures is equal within 1e-9. Seven readers then tried to break it, five by area and two for the reading, with 800,000 random symbols, 426,000 assignments, 744 random gesture sessions, 1,900 telemetry visits and 148,614 compared elements. What they found is fixed. The ten standalone tests and the outer suites pass unmodified, and so do the four browser probes.
+
+**What does differ**, none of it on a catalog symbol's usual page:
+
+- The line that halves `x` under Quotient stood where rounding put it, at −45° on an Intel Mac and −27° on an ARM one, and still does. The fan of open symbols such as `*23_*` now has a fixed centre, and on `*33` another of two equally near mirrors can set the ink of a corner.
+- Hand-made cuts shorter than about 0.2 or longer than 10 sometimes listed a far corner twice; they list it once. A few flat metrics the page refused (`o&e=2_0.4995`) open.
+- The letter of a mirror that hid behind the globe on some typed `*nn` (such as `*66`) shows. The dial of Play stays steady after a very far fling. Play names both mirrors on typed symbols with several cornered borders.
+- A finger that goes on holding a dial after its card has shut no longer steers it.
+- It needs a browser of 2023 or later (Chrome 111, Safari 16.4, Firefox 115).
+- Quotient draws 10 to 20 times faster on the mini's card and Pebbles about 12, by loop bounds the compiler can prove.
+
+**Seen on the way and left as it was**, since a refactor mends nothing: after an ordinary fling, Play on the usual path makes the view race, and after two it can go black; a link pasted into the address bar can lose a race with the page's own saving; `history.replaceState` runs about 130 times in thirty seconds of Play, where Safari is said to allow a hundred (not tried); reloading a playing link can change its heading; playing a mirror into a cusp loses the camera; the dial and zoom in an open card go stale after a path is chosen or R; keyboard focus drops to the page after a choice from a sheet; ↓ in the View list both selects and opens the settings; shrinking the palette can answer "Invalid colour at generator 1."; a lost WebGL context is not handled.
+
+- 0. The class is the whole viewer: every catalog symbol, print, projection, card and screen was compared, not a sample he named.
+- 1, 2, 6. The same controls, charts and gestures, compared step by step.
+- 7, 11. Nothing he approved changes. The published page itself was the measure.
+- 8. A frame makes the same WebGL calls. The first Jets picture came after 107 ms instead of 148 (Chromium on the mini, medians).
+
+**Not tried.** His devices, Safari itself, Firefox, a real finger or Pencil.
+
+**Waiting for his look** · [Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [the guide to the code](minimal/README.md). The Jets themselves change next, by his second message of the day.

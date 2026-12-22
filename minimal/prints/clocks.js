@@ -1,25 +1,23 @@
-import { clockInk } from '../palette.js';
-import { paper } from '../palette.js';
+import { palette } from '../palette.js';
 
-// The Scrolls motif, evaluated in the tangent plane. Its
-// straight stem feeds a tapered Archimedean spiral of 1.15 revolutions.
+// A scroll in the tangent plane. Its straight stem feeds a tapered
+// Archimedean spiral of 1.15 revolutions.
 export default {
   id: 'clocks',
   name: 'Clocks',
   animated: true,
-  setup(scene, { n }) {
-    return { clockInks: Array.from({ length: n }, (_, i) => clockInk(n, i)).flat() };
-  },
+  setup: (scene, { n }) => ({
+    clockInks: palette(n).flatMap(({ deep, light }) => deep.map((v, k) => 0.3 * v + 0.7 * light[k])),
+  }),
   glsl: `
     uniform vec3 clockInks[8];
     vec3 paint(Sample s) {
-      vec3 paper = ${paper};
-      vec3 ink = clockInks[colorIndex(s,0)];
+      vec3 ink = clockInks[colorIndex(s.ink,0)];
       vec2 p = s.xy * vec2(1.4, -1.4) + vec2(.183, .136);
       float pixel = max(1e-5, 1.4 * s.pixel);
 
       // Pick the nearest winding by radius. A projection onto its tangent
-      // corrects the angle and gives both round caps without a polygon mesh.
+      // corrects the angle and rounds both ends.
       float end = 1.15 * TAU, slope = .81 * .74 / end;
       float a = atan(-p.x, p.y + 1e-9);
       float winding = round(((.81 - length(p)) / slope - a) / TAU);
