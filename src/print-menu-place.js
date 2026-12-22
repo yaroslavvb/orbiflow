@@ -1,5 +1,7 @@
 // print-menu-place.js — how tall the open list of prints may be (page-print-menu.js), and when it stands in two columns.
 
+import { footOf } from './float-place.js';
+
 /**
  * Compute responsive print-menu height clamp and 2-column compact fallback so bottom entries (the Ripples, the Clocks)
  * are never silently clipped off-screen or behind invisible iPadOS scrollbars.
@@ -36,7 +38,7 @@ export function computePrintMenuLayout({
 /** An open list that floats, `menu`, is held within the window. key: the key in the bar that opened it. */
 export function fitPrintMenu(menu, key) {
   const cs = getComputedStyle(menu);
-  const hostFoot = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-foot')) || 0;
+  const hostFoot = footOf(document);
   const box = menu.getBoundingClientRect(), keyBox = key.getBoundingClientRect();
   const opensDown = keyBox.height > 0 ? box.top >= keyBox.top - 4 : cs.bottom === 'auto' && cs.top !== 'auto';
   const layoutIn = (at, canCompact) => computePrintMenuLayout({

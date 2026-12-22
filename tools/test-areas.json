@@ -447,6 +447,7 @@
     "src/view-pop.js": "ui",
     "src/viewport-fidelity.js": "meters",
     "src/views-note.js": "ui",
+    "src/views-stand.js": "ui",
     "src/viscosity.js": "fluid",
     "src/visual-samples.js": "meters",
     "src/vsync.js": "meters",

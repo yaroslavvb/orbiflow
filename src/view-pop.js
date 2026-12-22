@@ -14,7 +14,7 @@
 // It is put away by its own key, by Escape, by a tap anywhere else, and by the views' list or another card opening.
 import { afterTap, capTo, dismissOutside, onKey, outsideOf, placeUnderBar, putAt } from './float-place.js';
 import { createPopFrame, focusQuiet, placeChip, walkList, watchLines, wordsOf } from './pop-card.js';
-import { fillViews, markViews, takeView, viewLineOf } from './view-list.js';
+import { chosenIn, fillViews, markViews, takeView, viewLineOf } from './view-list.js';
 import { createParamRow, createTurnRow, createZoomRow } from './view-pop-rows.js';
 
 export { VIEW_ZOOM_DETENTS, zoomOfSlider, sliderOfZoom, zoomText, detentAt, angleAt, turnBetween, restOn } from './view-pop-rows.js';
@@ -158,7 +158,7 @@ export function createViewPop(deps) {
     frame.listen();
     // (what the hand does to the picture meanwhile is shown here too: the zoom's number, the view in front, the kept place)
     timer = setInterval(sync, 150);
-    lit.quietly(() => focusQuiet(viewsBox.querySelector('[aria-checked="true"]') || viewsBox.firstElementChild || q('view-zoom')));
+    lit.quietly(() => focusQuiet(chosenIn(viewsBox) || q('view-zoom')));
   }
   function close(back = false) {
     if (!frame.isOpen()) return;

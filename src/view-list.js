@@ -3,6 +3,9 @@
 
 import { focusQuiet } from './pop-card.js';
 
+/** The line of the choice that holds, or the first: where the keyboard goes when a list of choices opens. */
+export const chosenIn = (box) => box.querySelector('[aria-checked="true"]') || box.firstElementChild;
+
 /** The list made anew for another surface: `lineOf(id)` makes a view's line. A keyboard that was in the list stays in it. */
 export function fillViews(box, v, lineOf) {
   const had = box.contains(box.ownerDocument.activeElement);

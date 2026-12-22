@@ -71,10 +71,12 @@ export function keysInSight(doc, { skip = null } = {}) {
   return out;
 }
 
-/** The window a floating thing may stand in: all of it but the band a viewer lays over its foot (--host-foot). */
+/** How tall a band a viewer lays over the window's foot, as the page last measured it (page-chrome.js, hostFoot). */
+export const footOf = (doc) => parseFloat(doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue('--host-foot')) || 0;
+/** The window a floating thing may stand in: all of it but the band a viewer lays over its foot. */
 export function roomOf(doc) {
-  const W = doc.defaultView, band = parseFloat(W.getComputedStyle(doc.documentElement).getPropertyValue('--host-foot')) || 0;
-  return { l: 0, t: 0, r: doc.documentElement.clientWidth, b: W.innerHeight - band };
+  const band = footOf(doc);
+  return { l: 0, t: 0, r: doc.documentElement.clientWidth, b: doc.defaultView.innerHeight - band };
 }
 
 /**
@@ -202,9 +204,19 @@ export function dismissOutside(down, tap) {
 /** A press outside the card and off its key (which shuts it itself): Play's card and Time + Color's go as it comes down. */
 export const outsideOf = (target, card, key) => !card.contains(target) && !(key && key.contains(target));
 
+/** The page is scrolled by what of a list under the bar, `el`, hangs below the window, the bar staying in sight. */
+export function scrollIntoSight(el, still) {
+  const over = el.getBoundingClientRect().bottom + 6 - (window.innerHeight - footOf(document));
+  const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4));
+  if (!(by > 0)) return;
+  const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+  if (by > room) el.style.marginBottom = Math.ceil(by - room) + 'px';
+  window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+}
+
 /**
  * A list that stands in the page, under the bar that opens it (the prints' on a phone, as the views' has from the
- * first, page-views.js): it slides open and shut, and the page is scrolled by what of it hangs below the window, the
+ * first, views-stand.js): it slides open and shut, and the page is scrolled by what of it hangs below the window, the
  * bar staying in sight. `inPage()` says whether the list stands in the page now, or floats, as its styles have it.
  */
 export function createDrawer(el) {
@@ -214,19 +226,11 @@ export function createDrawer(el) {
   /** How tall it stands on its way open or shut; 0 where it is on no way. (Its key pressed twice quickly turns it back
    *  from there: shut again at a third of its height, it stood whole for a frame first.) */
   const onWay = () => (timer ? el.getBoundingClientRect().height : 0);
-  const intoSight = () => {
-    const over = el.getBoundingClientRect().bottom + 6 - roomOf(el.ownerDocument).b;
-    const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4));
-    if (!(by > 0)) return;
-    const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-    if (by > room) el.style.marginBottom = Math.ceil(by - room) + 'px';
-    window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
-  };
   const slide = (open, begun = 0) => {
     const was = open ? begun : onWay();
     plain();
     const tall = el.getBoundingClientRect().height, from = open ? Math.min(was, tall) : was || tall, to = open ? tall : 0, ms = open ? 180 : 150;
-    const done = () => { plain(); if (open) intoSight(); else { el.hidden = true; el.style.marginBottom = ''; } };
+    const done = () => { plain(); if (open) scrollIntoSight(el, still); else { el.hidden = true; el.style.marginBottom = ''; } };
     if (still || !(tall > 1)) { done(); return; }
     el.style.transition = 'none'; el.style.maxHeight = from + 'px';
     void el.offsetHeight;                                  // (the start is laid out before the run is asked for)
