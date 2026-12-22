@@ -154,21 +154,6 @@ export function heapPop(heap) {
 }
 
 /**
- * The cells that a point of the hyperbolic plane is filed in, at the distance d and the angle th from the middle, or `e` from there at the
- * most: their keys, each after `tag`. Rings 1/16 wide, each cut into sectors about 0.4 long: a cell holds a tile or two at most.
- */
-export function polarCells(tag, d, th, e) {
-  const out = [];
-  for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
-    if (id < 0) continue;
-    const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / (2 * Math.PI), et = e / Math.max(0.05, Math.sinh(d));
-    const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
-    for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
-  }
-  return out;
-}
-
-/**
  * The tiles of the pattern: the symmetries g (as matrices) with g(at) within `radius` of `at`, the NEAREST ones first,
  * at most `max` of them. Found by walking from tile to neighbouring tile, always going on from the nearest tile
  * not yet looked at (a plain walk by number of steps would run out of its `max` long before it had gone round a
@@ -196,9 +181,19 @@ export function tiles(D, A, { radius = Infinity, max = 6000, ms = 1500 } = {}) {
   const grid = new Map();
   /** The cells a point is filed in (or looked up in, with margin 0): keys. */
   const cells = (p, flip, wide) => {
-    const tag = flip ? 'f' : 'd';
-    if (hyper) return polarCells(tag, Math.acosh(Math.max(1, p[2])), Math.atan2(p[1], p[0]), wide ? 3 * tau + 1e-6 : 0);
-    const out = [], Q = 64, e = wide ? 3 * tau : 0, c = [0, 1, 2].map((k) => [Math.floor((p[k] - e) * Q), Math.floor((p[k] + e) * Q)]);
+    const out = [], tag = flip ? 'f' : 'd';
+    if (hyper) {
+      // rings 1/16 wide, each cut into sectors about 0.4 long: a cell holds a tile or two at most
+      const d = Math.acosh(Math.max(1, p[2])), th = Math.atan2(p[1], p[0]), e = wide ? 3 * tau + 1e-6 : 0;
+      for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
+        if (id < 0) continue;
+        const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / (2 * Math.PI), et = e / Math.max(0.05, Math.sinh(d));
+        const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
+        for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
+      }
+      return out;
+    }
+    const Q = 64, e = wide ? 3 * tau : 0, c = [0, 1, 2].map((k) => [Math.floor((p[k] - e) * Q), Math.floor((p[k] + e) * Q)]);
     for (let x = c[0][0]; x <= c[0][1]; x++) for (let y = c[1][0]; y <= c[1][1]; y++) for (let z = c[2][0]; z <= c[2][1]; z++) out.push(tag + x + ',' + y + ',' + z);
     return out;
   };

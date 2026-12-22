@@ -37,7 +37,7 @@
 //                                       ever (the Fenchel-Nielsen page's key for the marks, Dec 2026)
 
 import { apply, det, I3 } from '../sym/geom.js';
-import { heapPop, heapPush, polarCells } from '../sym/orbifold.js';
+import { heapPop, heapPush } from '../sym/orbifold.js';
 import { psuI, psuNorm, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } from '../psu.js';
 import {
   createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf, starOfEdges, markedCorners, toDisc, FRONT, FRONT_INK, DARK, RED, BLUE,
@@ -276,8 +276,16 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
   const tau = Math.max(1e-7, 1e-3 * Math.min(1, D.clear || 1));
   const grid = new Map();
   const cells = (w, flip) => {
+    const out = [], tag = flip ? 'f' : 'd';
     const r = Math.hypot(w[0], w[1]), d = 2 * Math.atanh(Math.min(1 - 1e-15, r)), th = Math.atan2(w[1], w[0]);
-    return polarCells(flip ? 'f' : 'd', d, th, 3 * tau + 1e-6);
+    const e = 3 * tau + 1e-6;
+    for (let id = Math.floor((d - e) * 16); id <= Math.floor((d + e) * 16); id++) {
+      if (id < 0) continue;
+      const N = Math.max(1, Math.min(1 << 20, Math.round(16 * Math.sinh((id + 0.5) / 16)))), k = N / TAU, et = e / Math.max(0.05, Math.sinh(d));
+      const lo = Math.floor((th - et) * k), hi = Math.min(lo + N - 1, Math.floor((th + et) * k));
+      for (let it = lo; it <= hi; it++) out.push(tag + id + ':' + (((it % N) + N) % N));
+    }
+    return out;
   };
   const cellKey = (w, flip) => {
     const r = Math.hypot(w[0], w[1]), d = 2 * Math.atanh(Math.min(1 - 1e-15, r)), th = Math.atan2(w[1], w[0]);
