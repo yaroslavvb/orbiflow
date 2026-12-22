@@ -1,7 +1,7 @@
 // page-views.js — the views' key and its list, and the open-funnel aim/rail math extracted from page.js.
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
-import { CHARTS, CHARTS_OFFERED, CHART_NAMES, chartsListed, defaultUhpAngle, uhpBorelMotion } from './chart.js';
+import { CHARTS_OFFERED, CHART_NAMES, chartsListed, defaultUhpAngle, uhpBorelMotion } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { apply, rot, mcross, footOn, ORIGIN, inv, straightStep } from './hyp.js';

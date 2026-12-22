@@ -65,6 +65,10 @@ export function euclidSubtype(model) {
   return null;
 }
 
+/** Is the model a frieze, a rosette? (no, for none at all) */
+export const isFrieze = (model) => model?.kind === 'E' && !!model.st?.frieze;
+export const isRosette = (model) => model?.kind === 'E' && !!model.st?.rosette;
+
 /**
  * Return the ordered chart list for a Euclidean subtype ('wallpaper', 'frieze', or 'rosette').
  */

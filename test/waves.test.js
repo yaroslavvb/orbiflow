@@ -16,6 +16,7 @@ import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature, piecesOf, cutsOf, setLen, refresh } from '../src/model.js';
 import { JET_INKS, JET_ENGINE } from '../src/jets.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
+import { PRINTS, enginePrint, isFlow, jetsLike } from '../src/print-kinds.js';
 import { build } from '../src/figure.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { createWavesGL } from '../src/waves-gl.js';
@@ -627,10 +628,10 @@ function builtShaders() {
 
 test('saved links still open Ripples, the fluid\'s loop runs it as a programme with a renderer of its own, and an address names it', () => {
   const js = read('src/page.js') + '\n' + read('src/page-ui-input.js'), html = read('src/page.template.html'), css = read('src/page.css'), gl = read('src/waves-gl.js');
-  assert.ok(js.includes("'fluid', 'jets', 'waves', 'clocks', 'draw'];"), 'a print of the page');
+  assert.ok(PRINTS.includes('waves'), 'a print of the page');
   assert.doesNotMatch(html, /data-print="waves"/, 'Ripples is available only through an explicit selection');
-  assert.ok(js.includes("const isWavesPrint = (kind) => kind === 'waves';") && js.includes("const enginePrint = (kind) => (isWavesPrint(kind) ? 'jets' : kind);"), 'it has the Jets\' place on the page');
-  assert.ok(js.includes("getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),"));
+  assert.ok(enginePrint('waves') === 'jets' && jetsLike('waves') && isFlow('waves'), 'it has the Jets\' place on the page');
+  assert.ok(js.includes("getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),"));
   ripplesInTheLoop();
   assert.ok(css.includes('.stage:not([data-programme="waves"]) > .waves-gl, .stage:not([data-print="jets"]) > .waves-gl { visibility: hidden; pointer-events: none; }') && css.includes('.stage[data-programme="waves"] > .fluid-gl { visibility: hidden; pointer-events: none; }'), 'and the other canvas is out of sight');
   assert.ok(gl.includes("canvas.className = 'waves-gl';") && gl.includes('overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas)'), 'its canvas stands under the page\'s marks');

@@ -1,0 +1,47 @@
+// The prints' table (src/print-kinds.js): every print in one family, the lists that other files keep of some of them,
+// and which prints a surface has.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PRINTS, HOME_PRINT, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, isFlow, isStrands, jetsLike, enginePrint, figureStyle, entryOf, rosetteFlows, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from '../src/print-kinds.js';
+import { MOTIFS } from '../src/motifs.js';
+import { CELL_PRINTS } from '../src/prints.js';
+import { makeModel, parseSignature } from '../src/model.js';
+
+const on = (sig) => makeModel(parseSignature(sig));
+const listed = [...fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8').matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((m) => m[1]);
+
+test('each print has one row, and the lists that other files keep are among them', () => {
+  assert.equal(new Set(PRINTS).size, PRINTS.length);
+  for (const kind of [...MOTIFS, ...CELL_PRINTS, ...listed, HOME_PRINT, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT]) assert.ok(PRINTS.includes(kind), kind);
+  for (const kind of PRINTS) assert.ok(PRINTS.includes(entryOf(kind)) && PRINTS.includes(enginePrint(kind)) && PRINTS.includes(figureStyle(kind)), kind);
+});
+
+test('a print has at most one family of the four that are asked for, and the Clocks, the Scrolls and Draw have none of them', () => {
+  const families = (kind) => [figured, isWoven, isFlow, isStrands].filter((is) => is(kind)).length;
+  assert.deepEqual(PRINTS.filter((kind) => families(kind) !== 1), ['scrolls', 'clocks', 'draw']);
+  assert.deepEqual(PRINTS.filter(figured), ['commas', 'pinwheels', 'drops']);
+  assert.deepEqual(PRINTS.filter(isWoven), ['weave', 'kagome']);
+  assert.deepEqual(PRINTS.filter(isFlow), ['fluid', 'jets', 'waves']);
+  assert.deepEqual(PRINTS.filter(jetsLike), ['jets', 'waves'], 'the Ripples have the Jets\' place');
+  assert.deepEqual(PRINTS.filter((kind) => enginePrint(kind) !== kind), ['waves']);
+  assert.ok(isStrands('geodesics') && isStrands(undefined), 'a name with no row is drawn as the chain');
+});
+
+test('the prints a surface has: the Pants where it has pairs of pants, and on a rosette the figures, Draw, and what moves where the fluid has a piece', () => {
+  const missing = (sig) => PRINTS.filter((kind) => noPrintOn(on(sig), kind));
+  assert.deepEqual(missing('3333'), []);
+  assert.deepEqual(missing('333'), ['pants'], 'a wallpaper group');
+  assert.deepEqual(missing('532'), ['pants'], 'a round one');
+  assert.deepEqual(missing('22i'), ['pants'], 'a frieze');
+  const still = ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants'];
+  assert.ok(rosetteFlows(on('7.')) && !rosetteFlows(on('(13).')) && !rosetteFlows(on('*7.')) && !rosetteFlows(on('333')));
+  assert.deepEqual(missing('7.'), still, 'a rosette of seven');
+  assert.deepEqual(missing('(13).'), [...still, 'fluid', 'jets', 'waves', 'clocks'], 'and of thirteen, which the fluid has no piece of');
+});
+
+test('the print a surface opens in, and where the Pebbles can stand in for it', () => {
+  assert.deepEqual(['3333', '333', '532', '22i', '7.', '(13).'].map((sig) => defaultPrintOf(on(sig))), ['chain', 'chain', 'chain', 'scrolls', 'jets', 'scrolls']);
+  assert.deepEqual(['3333', '333', '532', '22i', '7.'].map((sig) => canUseFnPrint(on(sig))), [true, true, true, false, false]);
+  assert.deepEqual(PRINTS.filter(poorOnFrieze), ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants']);
+});

@@ -6,7 +6,7 @@ import { PATH } from './play-path.js';
 import { createPathPop } from './path-pop.js';
 import { createCentrePop, specialPointsOf } from './centre-pop.js';
 import { createViewPop } from './view-pop.js';
-import { afterTap, barMoved, createDrawer, dismissOutside, keysInSight, noteSpot, onKey, outsideOf, roomOf } from './float-place.js';
+import { afterTap, barMoved, createDrawer, dismissOutside, keysInSight, noteSpot, onKey, roomOf } from './float-place.js';
 import { PAD_ROWS, padKey, padPress, formatTypedSig } from './sig-pad.js';
 import { chartOf } from './chart.js';
 import { sphereChartOf } from './sphere-chart.js';
@@ -31,6 +31,8 @@ const PEN_LONG = 800;
 const PEN_ECHO = 450;
 const PEN_NEAR = 28;
 const FULL_SEEN_MS = 2600;
+/** Do the keys go to a field that is being typed in? */
+const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
 
 export function dispatchUiNoop(control, sig = '', reason = 'noop') {
   if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
@@ -1863,7 +1865,6 @@ export function installPageInputListeners(deps) {
     activeTouchPtrs,
     activeAllPtrs,
     request,
-    isTypingTarget,
     page,
   } = deps;
 

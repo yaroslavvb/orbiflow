@@ -10,12 +10,13 @@ import { createCylinder } from '../src/mirror-cylinder.js';
 import { meshOf } from '../src/surface-mesh.js';
 import { SHAPES } from '../src/surface-shapes.js';
 import { PRINTED_FRAGMENT } from '../src/gl3-printed.js';
+import { SURFACE_PRINT } from '../src/print-kinds.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quotient without mutating printWant or blocking explicit switches', () => {
   const src = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
-  assert.match(src, /const SURFACE_PRINT = 'quotient';/);
+  assert.equal(SURFACE_PRINT, 'quotient');
   assert.match(src, /const targetTab = look \? look\.tab : \(page\.layout\.tabForBad && page\.view\.m\.kind !== 'B' \? 'pattern' : page\.layout\.mainTab\);/);
   assert.match(src, /else if \(targetTab === 'surface' && printedShape\(page\.view\.m\) && !print\.unpainted && !noPrintOn\(page\.view\.m, SURFACE_PRINT\)\) \{\s*\/\/[^\n]*\s*page\.choice\.printExplicit = false;\s*print\.kind = SURFACE_PRINT;\s*\}/);
   assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.now\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);

@@ -1,6 +1,5 @@
 // page-scene.js — Weave, Kagome, collar, and scene building helpers extracted from page.js.
 
-import { isHalfPlane } from './plan-pattern.js';
 import { encode, cutsOf, COLORS } from './model.js';
 import { collars, rims, scene, ribOf } from './pattern.js';
 import { printOf, voronoiOutlineOf } from './prints.js';

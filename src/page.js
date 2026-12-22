@@ -12,32 +12,31 @@ import { getFlags, onFlagsChange, defineFlag, flag } from './flags.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
 import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, pan, shift, fence, recentre, forgetCam, refresh, refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, COLORS } from './model.js';
 import { scene, playableNearH, pick, setSceneDefer } from './pattern.js';
-import { CELL_PRINTS } from './prints.js';
-import { hasPants } from './pants-cuts.js';
 import { subtilingName } from './subtiling.js';
 import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, retie, kaleidoPolys, CORNER_SIZE } from './commas.js';
-import { MOTIFS, isMotif, usesScrollLayout, takesTc } from './motifs.js';
+import { isMotif, usesScrollLayout, takesTc } from './motifs.js';
+import { PRINTS, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, jetsLike, enginePrint, entryOf, rosetteFlows, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from './print-kinds.js';
 import { build, planCut, planJoin, retarget, layoutToken, layoutFrom, pose } from './figure.js';
 import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { CHARTS_OFFERED, CHARTS_MORE, isHypChart, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, chartZoomMax, isRadialChart, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
+import { CHARTS_OFFERED, CHARTS_MORE, isHypChart, chartOf, uhpBorelMotion, toUhp, chartGeom, isRadialChart, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
 import {
   DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom,
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint,
 } from './hyp-deep-zoom.js';
 import { toBandView, standOnBand, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs, nearerWayUp, layPart } from './band-line.js';
 import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './sphere-chart.js';
-import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
+import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, isFrieze, isRosette, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
-import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, horoFoot, slide as hypSlide, ORIGIN } from './hyp.js';
+import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, ORIGIN } from './hyp.js';
 import { keyOf, cusped, funnelAt, funnelled, areaOfState } from './tree.js';
 import { isIosThirdPartyWebKit, createIos120HzController } from './vendor/motion/ios-120hz.js';
 import { createMotionPacer, parseMotionConfig, so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { parseSoftSizes, setSoftSizes } from './exposure.js';
 import { psuMul } from './vendor/psu.js';
-import { modelOfEuclid, rosetteStreams, ROSETTE_CELL, ROSETTE_VIEW, ROSETTE_WHOLE, ROSETTE_ZOOM_MIN, rosetteLocked, rosetteWhole, rosetteTurn, rosetteShare } from './euclidean.js';
+import { modelOfEuclid, ROSETTE_CELL, ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole, rosetteTurn, rosetteShare } from './euclidean.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { describe, legendOf } from './describe.js';
 import { createAbout } from './about.js';
@@ -83,8 +82,9 @@ import { installPageApi } from './page-api.js';
 import { shaderCompile } from './shader-compile.js';
 import { createShaderProgressUI, firstBusy } from './shader-progress-ui.js';
 import { createPageState } from './page-state.js';
+import { createPageAsk, across, isFixedCut, PAT_ZOOM_MAX } from './page-ask.js';
 
-// The page's state: six records (page-state.js), made here and handed whole to the parts.
+// The page's state (page-state.js), made here and handed whole to the parts.
 const page = createPageState();
 
 const $ = (id) => document.getElementById(id);
@@ -181,97 +181,28 @@ const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut'), cutBtn2El
 const clocksCam = { M: [1, 0, 0, 0, 1, 0, 0, 0, 1], serial: 0 };
 const clocksCamAnew = () => { clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCam.serial++; };
 let playRide = null;
-const PAT_ZOOM_MIN = 0.35, PAT_ZOOM_MAX = 8.0, PAT_ZOOM_MAX_H = Infinity;
-const patZoomMax = (kind = (page.view.m ? page.view.m.kind : 'H')) => (kind === 'H' ? Math.min(PAT_ZOOM_MAX_H, chartZoomMax(page.view.chartKind)) : (kind === 'E' && typeof activeEuclidChart === 'function' && activeEuclidChart() === 'ring' ? 3.2 : PAT_ZOOM_MAX));
-const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
-const paintingTorus = () => print.torusMode === 'paint';
 const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled';
 const renderChart = () => paintingTorus() ? (page.view.m.kind === 'H' ? 'disc' : 'plane') : activeChart();
 const renderFlatChart = () => paintingTorus() ? 'plane' : activeEuclidChart();
 const renderMarks = () => !paintingTorus() && marksOn();
 const renderZoom = () => paintingTorus() ? disc.zoom : page.view.patZoom;
-const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
 const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; sayAnew(); } };
 
 const print = page.print;
-const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'];
-/**
- * The Pants layer (`pants-print.js`; his typed ask of Sat 19 Dec 2026: "Add the pairs of pants view from Klein's
- * surface, and also add extra control (similar to how jets have a control) to let me choose between different pairs
- * of pants"): every pair of pants in a colour of its own, its cuts as bold lines. It is listed where a surface has
- * pairs of pants: the hyperbolic ones that are no bare tube, and the flat ones a cut parts in two, 2222, ∗2222 and
- * 2∗22 (pants-cuts.js, hasPants; his note of the same evening: "why don't I have this view showing up for *2222?").
- */
-// (The Geodesics print, travellers along straight lines from every feature on the Jets' engine, came on Wed 9 Dec
-// 2026 and left the page on Fri 11 Dec: his note of 12:09, "I can get rid of the geodesics. Geodesics looks kind of
-// weird", then his word that afternoon, "remove geodesics". An address that still names it opens the surface's own
-// print, as any print the page does not know.)
-/**
- * The Ripples print (`waves.js`; his note of Wed 9 Dec 2026, 09:14). Links still open it as `waves` after its removal from the menu.
- * `ripples` is an older print's (prints.js: rings about every feature, drawn still), which left the list on 2 Dec
- * and which an address still opens. It has the Jets' place on the page (the marks over it, the picture's own
- * motion) and a renderer of its own (`waves-gl.js`), with marks on by default.
- */
-const isWavesPrint = (kind) => kind === 'waves';
-/**
- * The Clocks print (`clocks.js`; his note of Fri 11 Dec 2026): a scroll in every copy of the surface's piece, filling
- * and emptying once a period, drawn on a canvas of its own (`clocks-view.js`). The pane lays nothing under it but
- * its marks. It takes an assignment of "Time + Color", as the Jets do, and has it exactly.
- */
-const isClocksPrint = (kind) => kind === 'clocks';
-/**
- * The Draw print (`draw-view.js`, `draw-ui.js`; his note of Sat 12 Dec 2026, 19:51, and his typed ask of 21:20): what
- * he draws on the picture, in every copy of the surface's piece, with things that move by themselves (a wheel, a
- * cannon, a pulse). On a canvas of its own under the marks, as the Clocks are (motifs.js, usesScrollLayout), and it
- * takes an assignment of "Time + Color" as they do: a copy shows a thing in the colour the assignment carries its
- * colour to, as the home copy had it that copy's part of the period earlier.
- */
-const isDrawPrint = (kind) => kind === 'draw';
-const jetsLike = (kind) => kind === 'jets' || isWavesPrint(kind);
-const enginePrint = (kind) => (isWavesPrint(kind) ? 'jets' : kind);
-// Figures fitted to individual features. Scrolls now uses the Clocks layout.
-const figured = (kind) => kind === 'commas' || (isMotif(kind) && !usesScrollLayout(kind));
-const styleOf = (kind = print.kind) => (isMotif(kind) && figured(kind) ? kind : 'commas');
-const FIGURE_PRINT = MOTIFS[0];
-const isWoven = (kind) => kind === 'weave' || kind === 'kagome';
-const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
-const isFrieze = (model) => !!model && model.kind === 'E' && !!model.st && !!model.st.frieze;
-const isRosette = (model) => !!model && model.kind === 'E' && !!model.st && !!model.st.rosette;
-const patZoomMin = () => (isRosette(page.view.m) ? Math.max(PAT_ZOOM_MIN, ROSETTE_ZOOM_MIN) : page.view.m && page.view.m.kind === 'H' ? Math.max(PAT_ZOOM_MIN, chartZoomMin(page.view.chartKind)) : PAT_ZOOM_MIN);
-const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);
+/** What the page can be asked about itself (page-ask.js). */
+const ask = createPageAsk(page, { fluidHasPiece: () => !!(fluid && fluid.hasDomain()) });
+const {
+  styleOf, strandy, fluidy, woven, paintingTorus, marksDefault, marksOn,
+  activeSphereChart, activeEuclidChart, activeChart, onBand, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
+  viewOf, cutNo, isFeat, label,
+} = ask;
 const ROSETTE_GRIP_PX = 28;
 const rosettePoint = () => { const c = 0.5 * ROSETTE_CELL, V = page.view.m.st.view; return [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1]; };
 function handFlat() {
   const h = disc && disc.hand ? disc.hand() : null, at = h ? disc.toPoint(h.x, h.y) : null;
   return at && disc.scaleE > 0 ? { x: at.z[0], y: at.z[1], r: h.r / disc.scaleE } : null;
 }
-const rosetteFlows = (model) => isRosette(model) && rosetteStreams(model.st.rosette);
-const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model) ? 'jets' : FIGURE_PRINT) : isFrieze(model) ? FIGURE_PRINT : 'chain');
-// (the Clocks stand on a rosette that has the fluid's piece, a scroll in each of its wedges: tc-kernel.js, tcGroup.
-// One of more than twelve symmetries has no such piece, and the Clocks would be a choice that draws nothing.)
-const noPrintOn = (model, kind) => (kind === 'pants' && !hasPants(model)) || (isRosette(model) && kind !== 'scrolls' && !isDrawPrint(kind) &&
-  !figured(kind) && (!(kind === 'fluid' || jetsLike(kind) || isClocksPrint(kind)) || !rosetteFlows(model)));
-const HOME_PRINT = 'jets';
-const SURFACE_PRINT = 'quotient';
 const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
-const FN_PRINT = 'pebbles';
-page.choice.printWant = HOME_PRINT;
-const canUseFnPrint = (model) => !!model && model.kind !== 'B' && !noPrintOn(model, FN_PRINT) && !(isFrieze(model) && poorOnFrieze(FN_PRINT));
-const poorOnFrieze = (kind) => !figured(kind) && kind !== 'fluid' && !jetsLike(kind) && !usesScrollLayout(kind);
-const strandy = () => !figured(print.kind) && print.kind !== 'weave' && print.kind !== 'kagome' && print.kind !== 'fluid' && !jetsLike(print.kind) && !usesScrollLayout(print.kind);
-const fluidy = () => print.kind === 'fluid' || jetsLike(print.kind);
-// (the Pants open without the group's marks, as the Jets do: a handle's waist is one of the layer's own cuts, and its
-// mark is a second line of another colour along it, on some of the cuts and not on the others)
-const marksDefault = () => !((print.kind === 'jets' && !!(fluid && fluid.hasDomain())) || print.kind === 'pants');
-const marksOn = () => (page.choice.marksHis === null ? marksDefault() : page.choice.marksHis);
-const woven = () => print.kind === 'weave' || print.kind === 'kagome';
-
-const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
-const cutNo = (id) => { const i = cutsOf(page.view.m).findIndex((c) => c.id === id); return i < 0 ? '' : String(i + 1); };
-const isFeat = (e) => page.view.featAt.has(keyOf(e));
-const label = (e) => (isFeat(e) ? page.view.featAt.get(keyOf(e)).name : 'cut ' + cutNo(e.c));
-const across = (ps, i, e) => (e.s !== undefined ? -1 : ps.findIndex((q, k) => k !== i && (q.ends || []).some((x) => x.c === e.c && x.s === undefined)));
-const isFixedCut = (c) => !!(c && (c.o !== undefined || c.mir !== undefined || c.crown !== undefined || c.cross !== undefined || c.arc !== undefined || c.halfFunnel !== undefined || c.elementary || c.twoCrown || c.fixed));
 
 function carvedSide(id) {
   const c = cutsOf(page.view.m).find((q) => q.id === id);
@@ -395,7 +326,7 @@ fluid = createFluidLoop({
   // late is the solve's own, and no reason to draw the picture coarser from then on; and a picture that runs on that
   // fast, under a bar that says so, is no pop of the picture's for the meter to count)
   onTurnSolve: () => { governor.suppressMotionAdaptation(1500); pageFidelity.fidelity.suppress(1500); },
-  getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
+  getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),
   isPrintPaused: () => playCtrl.isPrintPaused(),
   getChartKind: renderChart,
   getUhpAngle: () => page.view.uhpAngle,
@@ -476,12 +407,12 @@ disc = createDisc($('c2'), {
   isPainting: () => painting(),
   onPaintStart: (at, pointerId, localXY, t, ev) => {
     const sl = pageFidelity.getSkipLog();
-    if (isDrawPrint(print.kind)) { if (sl) sl.recordAction('draw'); drawUi.onPaintStart(at, pointerId, localXY, t, ev); return; }
+    if (print.kind === 'draw') { if (sl) sl.recordAction('draw'); drawUi.onPaintStart(at, pointerId, localXY, t, ev); return; }
     if (sl) sl.recordAction('paint');
     fluid.onPaintStart(at, pointerId, localXY, t);
   },
-  onPaintMove: (fromPt, toPt, pointerId, localXY, t, ev) => (isDrawPrint(print.kind) ? drawUi.onPaintMove(fromPt, toPt, pointerId, localXY, t, ev) : fluid.onPaintMove(fromPt, toPt, pointerId, localXY, t)),
-  onPaintEnd: (pointerId, wasTap, pt, unit, screenXY, ev) => (isDrawPrint(print.kind) ? drawUi.onPaintEnd(pointerId, wasTap, pt, unit, screenXY, ev) : fluid.onPaintEnd(pointerId, wasTap, pt, unit, screenXY)),
+  onPaintMove: (fromPt, toPt, pointerId, localXY, t, ev) => (print.kind === 'draw' ? drawUi.onPaintMove(fromPt, toPt, pointerId, localXY, t, ev) : fluid.onPaintMove(fromPt, toPt, pointerId, localXY, t)),
+  onPaintEnd: (pointerId, wasTap, pt, unit, screenXY, ev) => (print.kind === 'draw' ? drawUi.onPaintEnd(pointerId, wasTap, pt, unit, screenXY, ev) : fluid.onPaintEnd(pointerId, wasTap, pt, unit, screenXY)),
 });
 
 const getChainGl = () => {
@@ -549,7 +480,7 @@ const pageFidelity = createPageFidelity({
   },
   getDisc: () => disc,
   getFluid: () => fluid,
-  isDrawPainting: () => isDrawPrint(print.kind) && drawUi.isPainting(),
+  isDrawPainting: () => print.kind === 'draw' && drawUi.isPainting(),
   getChainGl: () => getChainGl(),
   getClocksView: () => clocksView,
   getMotionPacer: () => motionPacer,
@@ -605,23 +536,12 @@ function openAxis(saved = false) {
   page.view.zoomAxis = page.view.chartKind === 'uhp' && page.view.m?.kind === 'H' ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
 }
 page.view.chartKind = chartOf(initHref); page.view.sphereChart = sphereChartOf(initHref);
-const activeSphereChart = () => {
-  const sub = page.view.m && page.view.m.kind === 'S' ? sphereSubtype(page.view.m) : null;
-  if (sub === 'centro' && page.view.sphereChart === 'lambert') return 'projdisc';
-  if (sub === 'noncentro' && page.view.sphereChart === 'projdisc') return 'lambert';
-  return page.view.sphereChart;
-};
-const opensIn = (sub) => defaultEuclidChart(sub);
-const flatChartOf = (text, sub) => euclidChartOf(text, sub);
-page.view.wallpaperChart = flatChartOf(initHref, 'wallpaper'); page.view.friezeChart = flatChartOf(initHref, 'frieze'); page.view.rosetteChart = flatChartOf(initHref, 'rosette');
-const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? page.view.rosetteChart : sub === 'frieze' ? page.view.friezeChart : page.view.wallpaperChart; };
+page.view.wallpaperChart = euclidChartOf(initHref, 'wallpaper'); page.view.friezeChart = euclidChartOf(initHref, 'frieze'); page.view.rosetteChart = euclidChartOf(initHref, 'rosette');
 const setActiveEuclidChart = (c) => {
   const sub = euclidSubtype(page.view.m) || 'wallpaper', nc = normEuclidChart(c, sub);
   if (sub === 'rosette') page.view.rosetteChart = nc; else if (sub === 'frieze') page.view.friezeChart = nc; else page.view.wallpaperChart = nc;
   return nc;
 };
-page.view.riemannView = defaultRiemannView('wallpaper');
-const activeChart = () => (page.view.m && page.view.m.kind === 'S' ? activeSphereChart() : page.view.m && page.view.m.kind === 'E' ? activeEuclidChart() : page.view.chartKind);
 const activeRingCopies = () => {
   if (!page.view.m || page.view.m.kind !== 'E' || !isFrieze(page.view.m)) return EUCLID_RING_COPIES;
   if (!takesTc(print.kind)) return EUCLID_RING_COPIES;
@@ -701,7 +621,6 @@ const { aim, aims, aimTilt, aimLook, aimNow, aimKept, aimedDisc, railAlong, rail
 // (band-line.js): level, and bandDepth under the middle of the picture, 0 as it opens. bandLost: something else than a
 // hand has moved the picture, and where the line lies is looked up when it is next wanted. bandIs: which line of the
 // surface it is, asked as a slider is taken; undefined: not asked yet.
-const onBand = () => !!page.view.m && page.view.m.kind === 'H' && page.view.chartKind === 'band';
 const bandNow = () => { if (page.view.bandLost) { page.view.bandLost = false; page.view.bandIs = undefined; const go = playCtrl.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
 /** For the checks: which line it is, the repeat along it, how far the middle is above it, and how far the nearest line of its kind lies off the place that says (0: it is there). */
 function bandState() {
@@ -1868,7 +1787,7 @@ const playCtrl = createPlayController({
   getPaneState: () => ({ paneOn: paneBridge.on, paneB: paneBridge.B, setPaneB: (v) => { paneBridge.B = v; } }),
   resetGone: () => { page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCamAnew(); }, resetHome: () => { page.view.home = ORIGIN.slice(); },
   getSkipLog: () => pageFidelity.getSkipLog(), getGoBtn: () => $('go2'), getAnimPauseBtn: () => $('anim-pause'),
-  isAnimatedPrint: () => !!page.view.m && page.view.m.kind !== 'B' && (isClocksPrint(print.kind) || isDrawPrint(print.kind) || (fluidy() && fluid.hasDomain() && fluid.isActive())),
+  isAnimatedPrint: () => !!page.view.m && page.view.m.kind !== 'B' && (print.kind === 'clocks' || print.kind === 'draw' || (fluidy() && fluid.hasDomain() && fluid.isActive())),
   onPrintPause: (on, time) => {
     clocksView.pause(on, time);
     drawView.pause(on, time);
@@ -2052,7 +1971,7 @@ function say(text = null, tone = '') {
   } else if (!statusHtml || statusAuto === '1' || st.dataset.auto === '1') {
     if (statusTone !== '') { statusTone = ''; st.dataset.tone = ''; }
     const kagomeState = sceneCtrl.getKagomeState();
-    const fluidNote = fluidy() && !fluid.hasDomain() && page.view.m.kind !== 'B' ? ` <i>(${isWavesPrint(print.kind) ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
+    const fluidNote = fluidy() && !fluid.hasDomain() && page.view.m.kind !== 'B' ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
     const kagomeNote = print.kind === 'kagome' && kagomeState && !kagomeState.ok && page.view.m.kind !== 'B'
       ? (kagomeState.reason === 'overlaps' || kagomeState.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : kagomeState.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>')
       : '';
@@ -2108,7 +2027,6 @@ function syncFar() {
 
 const cardsUI = createCardsUI({
   getCardsEl: () => $('cards'), getFeatsEl: () => $('feats'),
-  isFixedCut,
   slide, choose, promote, joinNow, showCut, syncOpen,
   onTwistInput: (cutId) => { clearTimeout(page.hand.twistOff); page.hand.twisting = cutId; },
   onTwistChange: () => { clearTimeout(page.hand.twistOff); page.hand.twistOff = setTimeout(() => { page.hand.twisting = null; page.pane.dirty3 = true; request(); }, 900); },
@@ -2237,7 +2155,7 @@ function fullAddress() {
   ensureLayoutFresh();
   const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true;
   return buildFullAddress({
-    m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
+    m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
     jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), jetStyle: fluid.getJetStyle(), tc: tcAddressText(page.view.m), waveInks: fluid.getWaveInks(),
     patZoom: page.view.patZoom, viewOffset: disc.viewOffset(),
@@ -2253,7 +2171,7 @@ function fullAddress() {
     unfPos: unfView && unfView.isOpen() ? unfView.pos() : null,
     playPath: playCtrl.getPath(), centreAt: keptPlace()?.id ?? null, isPlayingGo: playCtrl.isOn(),
     printPaused: playCtrl.isPrintPaused(),
-    printTime: print.kind === 'clocks' ? clocksView.pausedAt() : isDrawPrint(print.kind) ? drawView.pausedAt() : fluid.getWaveTime(),
+    printTime: print.kind === 'clocks' ? clocksView.pausedAt() : print.kind === 'draw' ? drawView.pausedAt() : fluid.getWaveTime(),
     debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
   });
 }
@@ -2276,7 +2194,7 @@ function address() {
   if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
 }
 function touch() { if (!addrTimer) addrTimer = setTimeout(address, 350); }
-function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf, clampPatZoom, defaultTabOf }); }
+function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, clampPatZoom, defaultTabOf }); }
 function openLook(model, hash) { const look = lookOf(hash, model); load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !playCtrl.takeUp({})) address(); }
 
 const commaSizeCache = new Map();
@@ -2701,7 +2619,7 @@ const drawView = createDrawView({
 // (a drag draws while Draw is the print and the pattern is what a drag is on. With the scissors on it draws still,
 // as a drag paints the Jets there, and a tap on one of the cut view's marks is the cut view's: a surface with
 // something to cut opens with the scissors on, and Draw chosen there showed no bar and drew nothing)
-const drawHandOn = () => isDrawPrint(print.kind) && drawView.isOn() && shown2();
+const drawHandOn = () => print.kind === 'draw' && drawView.isOn() && shown2();
 const drawUi = createDrawUi({
   bar: $('draw-bar'), stage: stage2, view: drawView, store: drawStore, dark: isDark,
   currentLoopProblem,
@@ -2713,10 +2631,10 @@ const drawUi = createDrawUi({
   onAct: (what) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('draw-' + what); },
 });
 drawSync = () => drawUi.sync();
-const painting = () => (isDrawPrint(print.kind) ? drawUi.isPainting() : fluid.isPainting());
+const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
 let drawWasOn = null;
 function clocksSync() {
-  const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && isDrawPrint(print.kind);
+  const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && print.kind === 'draw';
   clocksView.setOn(laid && !draws, print.kind === 'scrolls');
   drawView.setOn(draws);
   if (draws !== drawWasOn) { drawWasOn = draws; drawUi.sync(); }
@@ -3111,7 +3029,7 @@ const inputUI = installPageInputListeners({
   cardsAreTabs, syncOpen, hitAt, playable, choose, cutNow, setMarks, marksOn, load, wayHome, figureAlone, resetFigure,
   movePattern, settleAll, panePush, refreshPreview, address, handOnPlay, unslide, clearGlide: () => { page.hand.glide = null; },
   setMain, setDecompose, setInfo,
-  bookWalks: () => bookWalks(), bookGo: catalogUI.bookGo, infoUp, fullAddress, flatChartOf, activeChart, setChart,
+  bookWalks: () => bookWalks(), bookGo: catalogUI.bookGo, infoUp, fullAddress, flatChartOf: euclidChartOf, activeChart, setChart,
   decode, openLook, holdTier: pageFidelity.holdTier, setScreenWatch: pageFidelity.setScreenWatch, setTopline: pageFidelity.setTopline,
   onToplineParam: (tl) => { page.layout.urlDebug = tl; touch(); },
   centreOnWayId,
@@ -3120,7 +3038,7 @@ const inputUI = installPageInputListeners({
   centreManaged: true, syncPenHoverTarget: getPenHover.syncTarget,
   isTimeColorOpen: () => tcDialog.isOpen(), closeTimeColor: () => tcDialog.close(true),
   activeTouchPtrs, activeAllPtrs,
-  request, isTypingTarget, isPainting: () => painting(),
+  request, isPainting: () => painting(),
   page,
 });
 

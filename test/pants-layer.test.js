@@ -19,6 +19,8 @@ import { pantsOf, pantsInfo, pantsColours, clipConvex, clipSegment, clipCuff, ar
 import { buildHypFillMeshData } from '../src/chain-gl-geom.js';
 import { subdivideH2 } from '../src/smooth.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
+import { createPageAsk } from '../src/page-ask.js';
+import { noPrintOn } from '../src/print-kinds.js';
 import { build } from '../src/figure.js';
 import { FAMOUS } from '../src/famous-data.js';
 
@@ -311,9 +313,9 @@ test('the page: the Pants in the list beside Quotient, their slider like the Jet
   assert.match(ui, /wheelSlide\(cutRangeEl, \{ over: printCutEl, onStart: tuneCut \}\);/, 'two fingers on a trackpad slide it (principle 2)');
   assert.match(ui, /const hidden = !names \|\| names\.length < 2;/, 'a surface with one cut has no slider: nothing to press that does nothing (principle 6)');
   assert.match(ui, /cutRangeEl\.addEventListener\('change', \(\) => address\(\)\);/, 'and the address has it when the hand lets go (principle 5)');
-  assert.match(page, /const noPrintOn = \(model, kind\) => \(kind === 'pants' && !hasPants\(model\)\) \|\|/, 'not listed where a surface has no pairs of pants');
+  for (const sig of ['23i', '3333', 'x2222', '333', '532', '22i', '7.']) { const m = makeModel(parseSignature(sig)); assert.equal(noPrintOn(m, 'pants'), !hasPants(m), `${sig}: not listed where a surface has no pairs of pants`); }
   assert.match(page, /print\.cut = look && look\.cut \? look\.cut : 'own';/, 'another surface opens in its own cut; an address says otherwise');
-  assert.match(page, /\|\| print\.kind === 'pants'\);/, 'the Pants open without the group\'s marks');
+  assert.equal(createPageAsk({ print: { kind: 'pants' }, choice: { marksHis: null } }, { fluidHasPiece: () => false }).marksOn(), false, 'the Pants open without the group\'s marks');
   assert.match(read('src/disc.js'), /const k = back && t\.par \? t\.y \+ back : t\.y;/, 'a back tile takes the entry of its own kind');
   assert.match(read('src/page-scene.js'), /printOf\(m, starts, kind, kind === 'pants' \? \{ cut: print\.cut \} : null\)/);
   assert.match(css, /\.print-menu:has\(> \.print-opt\[data-print="pants"\]\[hidden\]\) \.print-opt\[data-print="quotient"\]/, 'on a phone Quotient and Draw share their line again where the Pants are not listed');

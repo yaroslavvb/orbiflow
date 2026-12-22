@@ -6,6 +6,9 @@
 // and is set in page.js before anything asks for it. test/page-state.test.js holds all of this, and holds every
 // page.<record>.<field> written in src/ to a field that is here.
 
+import { defaultRiemannView } from './euclid-chart.js';
+import { HOME_PRINT } from './print-kinds.js';
+
 export function createPageState() {
   return Object.freeze({
     /** The surface, and how its pattern is looked at. */
@@ -22,7 +25,7 @@ export function createPageState() {
       rosetteChart: undefined,
       uhpAngle: 0,                          // which way the half-plane has its point at infinity
       zoomAxis: null,                       // the line that a zoom from a catalog's place keeps to in the half-plane (uhp-axis.js)
-      riemannView: undefined,               // how the Riemann sphere of a flat pattern is turned (euclid-chart.js)
+      riemannView: defaultRiemannView('wallpaper'), // how the Riemann sphere of a flat pattern is turned (euclid-chart.js)
       riemannSubtype: 'wallpaper',          // the kind of flat pattern it was last set up for
       patZoom: 1,                           // the pattern's magnification
       patLogZoom: 0,                        // its logarithm, which goes on where the number itself is held back (hyp-deep-zoom.js)
@@ -42,7 +45,7 @@ export function createPageState() {
       pv: null,                             // the cut that would part those two, shown before it is made
       active: null,                         // the cut whose card is pointed at
       card: null,                           // the catalog's card that the surface was opened from
-      printWant: undefined,                 // the print he asked for, kept while a surface has to show another
+      printWant: HOME_PRINT,                // the print he asked for, kept while a surface has to show another
       printExplicit: false,                 // the print that is up was his own choice, and nothing but he changes it
       marksHis: null,                       // the marks as he set them, on or off; null while the print decides
       openCut: null,                        // the cut whose card is open, where the cards are tabs

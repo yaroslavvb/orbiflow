@@ -4,6 +4,7 @@ import { cutsOf, piecesOf, setLen, setTw, rangeOf, orderText } from './model.js'
 import { keyOf } from './tree.js';
 import { tabDots } from './tab-dots.js';
 import { wheelSlide } from './wheel-slide.js';
+import { isFixedCut } from './page-ask.js';
 
 export const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -78,7 +79,7 @@ function buildFeats(deps) {
     box.appendChild(b);
   }
   cutsOf(m).forEach((c, i) => {
-    if (deps.isFixedCut(c)) return;
+    if (isFixedCut(c)) return;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'feat'; b.dataset.key = 'c' + c.id; b.dataset.cut = '1';
     b.innerHTML = `<span class="no">${i + 1}</span>cut`;
@@ -126,7 +127,7 @@ export function buildCards(deps) {
     const arc = c.arc !== undefined;
     const crown = c.crown !== undefined;
     const twoCrown = !!c.twoCrown;
-    const fixed = deps.isFixedCut(c);
+    const fixed = isFixedCut(c);
     const noTwist = c.hasTwist === false || (c.hasTwist !== true && (mirror || funnel || halfFunnel || cross || arc || !!c.elementary));
     const kindLabel = waist ? 'handle' : halfFunnel ? 'half-funnel' : funnel ? 'funnel' : mirror ? 'mirror' : cross ? 'crosscap' : arc ? 'arc' : crown ? 'crown' : twoCrown ? 'neck' : '';
     const pickTitle = waist ? "The handle's waist: choose its two ends" : halfFunnel ? 'Choose this half-funnel' : funnel ? "The funnel's cuff: choose the funnel as a feature" : mirror ? 'Choose this mirror as a feature' : cross ? 'Choose this crosscap as a feature' : arc ? 'Orthogeodesic arc across the mirror polygon' : crown || twoCrown ? "The crown's neck: choose the crown as a feature" : 'Choose this cut as a feature';

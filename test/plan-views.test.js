@@ -15,8 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { RADIAL_PAINTER, radialViewDraws } from '../src/plan-views.js';
-import { MOTIFS } from '../src/motifs.js';
-import { CELL_PRINTS } from '../src/prints.js';
+import { PRINTS } from '../src/print-kinds.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
 
 const read = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
@@ -37,19 +36,6 @@ const NOT_DRAWN = {
   draw: 'Draw lays its strokes out by the chart under the hand',
 };
 
-/** The page's own list of prints, read from its text: `const PRINTS = [...]`, with the two lists it spreads. */
-function pagePrints() {
-  const m = /^const PRINTS = \[([^\]]*)\];$/m.exec(read('page.js'));
-  assert.ok(m, 'src/page.js names its prints in one line, const PRINTS = [...]');
-  const out = [];
-  for (const part of m[1].split(',').map((s) => s.trim()).filter(Boolean)) {
-    if (part === '...MOTIFS') out.push(...MOTIFS);
-    else if (part === '...CELL_PRINTS') out.push(...CELL_PRINTS);
-    else { const q = /^'([a-z]+)'$/.exec(part); assert.ok(q, `a print's name or one of the two lists: ${part}`); out.push(q[1]); }
-  }
-  return out;
-}
-
 test('the table is the prints a radial view draws, each with its painter, and nothing else', () => {
   assert.ok(Object.isFrozen(RADIAL_PAINTER), 'the table is frozen');
   assert.deepEqual({ ...RADIAL_PAINTER }, DRAWN);
@@ -57,10 +43,8 @@ test('the table is the prints a radial view draws, each with its painter, and no
 });
 
 test('every print the page offers is on one side: drawn, or not drawn with its reason', () => {
-  const prints = pagePrints();
-  assert.equal(new Set(prints).size, prints.length, 'the page names a print once');
-  assert.deepEqual([...prints].sort(), [...Object.keys(DRAWN), ...Object.keys(NOT_DRAWN)].sort(), 'a print the page gains is put on one side here, with the painter that draws it in a radial view or the reason none does');
-  for (const print of prints) {
+  assert.deepEqual([...PRINTS].sort(), [...Object.keys(DRAWN), ...Object.keys(NOT_DRAWN)].sort(), 'a print the page gains is put on one side here, with the painter that draws it in a radial view or the reason none does');
+  for (const print of PRINTS) {
     assert.equal(radialViewDraws(print), print in DRAWN, print);
     if (!(print in DRAWN)) assert.ok(NOT_DRAWN[print].length > 10, `${print}: its reason`);
   }

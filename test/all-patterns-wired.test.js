@@ -16,6 +16,7 @@ import {
   sizesFor, polysFor, figuresFor, framesOf, usesRimsFor, commasEuclid, commasSphere,
 } from '../src/commas.js';
 import { MOTIFS } from '../src/motifs.js';
+import { PRINTS, FIGURE_PRINT, HOME_PRINT, entryOf } from '../src/print-kinds.js';
 import { sphereGroup, weaveSphere, defaultSphere, SPHERE_FAMILIES } from '../src/sphere.js';
 import { buildFluidDomain, domainShapeKey } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, MAX_JETS } from '../src/jets.js';
@@ -298,11 +299,12 @@ test('page.template.html and page.js expose print options compatible with all th
   const pageJs = ['../src/page.js', '../src/page-ui-input.js']
     .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
   assert.match(pageJs, /function listed\(kind\) \{\s*\n\s*if \(!PRINTS\.includes\(kind\)\) return;/, 'page.js still lists a print an address names');
-  assert.match(pageJs, /const PRINTS = \['chain', 'commas', \.\.\.MOTIFS, 'weave', 'kagome', \.\.\.CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'\];/, 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
-  assert.match(pageJs, /const entryOf = \(kind\) => \(kind === 'kagome' \? 'weave' : kind === 'commas' \? 'drops' : kind\);/, 'the Kagome weave is listed under the Weave, the old commas under the Commas');
-  assert.match(pageJs, /const FIGURE_PRINT = MOTIFS\[0\];/, 'a frieze, and a rosette without a fluid, open in the first print of figures');
+  assert.deepEqual(PRINTS, ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'], 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
+  assert.deepEqual([entryOf('kagome'), entryOf('commas')], ['weave', 'drops'], 'the Kagome weave is listed under the Weave, the old commas under the Commas');
+  assert.deepEqual(PRINTS.filter((kind) => !inList.includes(entryOf(kind))), ['commas', 'pinwheels', 'drops', 'rings', 'ripples', 'fluid', 'waves'], 'these are in no list: an address alone opens them');
+  assert.equal(FIGURE_PRINT, MOTIFS[0], 'a frieze, and a rosette without a fluid, open in the first print of figures');
   assert.match(pageJs, /print\.kind !== 'commas' \|\| cusped\(page\.view\.m\.st\) \|\| funnelled\(page\.view\.m\.st\)\) \{ paneOff\(\); return null; \}/, 'only the old commas are handed to the pane of Two features, two handles: every print of figures is drawn by the page itself');
   assert.match(pageJs, /function wovenKind\(\) \{ return evalKagomeStatus\(true\)\.ok \? 'kagome' : 'weave'; \}/, 'and the entry shows the Kagome weave where it can be drawn, else the Weave');
   assert.match(pageJs, /else if \(isWoven\(kind\) && !exact\) kind = wovenKind\(\);/, 'when it is picked, unless the print is named outright');
-  assert.match(pageJs, /const HOME_PRINT = 'jets';\n/, 'the page opens in the Jets');
+  assert.equal(HOME_PRINT, 'jets', 'the page opens in the Jets');
 });
