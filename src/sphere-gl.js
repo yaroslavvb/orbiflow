@@ -21,7 +21,7 @@ import {
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
-import { earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
+import { blurOnsetRamp, earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
 import { softEnd, exposureWeights } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { sampleArcS2 } from './sphere-draw.js';
@@ -1676,6 +1676,55 @@ function markPieces(o, canonScene, rDash, rSeg) {
 
 // ---- WebGL2 Spherical Cubemap Pass Factory ----
 
+/** What a globe's picture shows of the ball: the way `toward` its middle, and `tanCorner`, the tangent of the angle from there to the farthest
+ *  corner and `pad` more (99: the picture reaches the rim, or shows too much for a patch). */
+function globeSight(W, H, cx, cyUp, Rpx, pad) {
+  const r = Math.max(1, Rpx);
+  const qx0 = Math.max(-0.985, -cx / r), qx1 = Math.min(0.985, (W - cx) / r);
+  const qy0 = Math.max(-0.985, -cyUp / r), qy1 = Math.min(0.985, (H - cyUp) / r);
+  const qCx = Math.max(-0.82, Math.min(0.82, 0.5 * (qx0 + qx1)));
+  const qCy = Math.max(-0.82, Math.min(0.82, 0.5 * (qy0 + qy1)));
+  const toward = [qCx, qCy, Math.sqrt(Math.max(0.04, 1 - qCx * qCx - qCy * qCy))];
+  let tanCorner = 99;
+  const rCorner = Math.hypot(Math.max(Math.abs(qx0), Math.abs(qx1)), Math.max(Math.abs(qy0), Math.abs(qy1)));
+  if (rCorner < 0.94) {
+    let minDot = 1;
+    for (const cxQ of [qx0, qx1]) {
+      for (const cyQ of [qy0, qy1]) {
+        const czQ = Math.sqrt(Math.max(0.01, 1 - cxQ * cxQ - cyQ * cyQ));
+        const d = cxQ * toward[0] + cyQ * toward[1] + czQ * toward[2];
+        if (d < minDot) minDot = d;
+      }
+    }
+    const angCorner = Math.acos(Math.max(-1, Math.min(1, minDot))) + pad;
+    if (angCorner < 0.92) tanCorner = Math.tan(angCorner);
+  }
+  return { toward, tanCorner };
+}
+
+/** A flat chart's scale at the middle of the picture, in CSS px to the radian of the ball. */
+function flatScaleAtMiddle({ chartId, S, ox, oy }, W, H, cx, cyUp, Rpx) {
+  if (chartId === 3 || chartId === 4) return 0.5 * Rpx;
+  const u = (0.5 * W - cx) / Math.max(1, S), v = (0.5 * H - cyUp) / Math.max(1, S);
+  if (chartId === 1) return 0.5 * S * (1 + (u * u + v * v));
+  return S * peirceConformalScale(peirceToS2(u - ox, v - oy), 1e-2);
+}
+
+/** The zoom patch's axes, as a matrix's rows: right (the view's own, made square to the way `F` the patch looks), down, and `F`. */
+function patchBasis(viewT, F) {
+  let rx = viewT[0], ry = viewT[3], rz = viewT[6];
+  const rf = rx * F[0] + ry * F[1] + rz * F[2];
+  rx -= rf * F[0]; ry -= rf * F[1]; rz -= rf * F[2];
+  let rl = Math.hypot(rx, ry, rz);
+  if (!(rl > 1e-6)) {
+    const cr = cross3(Math.abs(F[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], F);
+    rx = cr[0]; ry = cr[1]; rz = cr[2];
+    rl = Math.hypot(rx, ry, rz) || 1;
+  }
+  const R = [rx / rl, ry / rl, rz / rl], D = norm3(cross3(F, R));
+  return [R[0], R[1], R[2], D[0], D[1], D[2], F[0], F[1], F[2]];
+}
+
 export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   if (!gl) return null;
   const asyncCompile = !!(opts && opts.asyncCompile);
@@ -2881,10 +2930,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const wantChartBlur = chartId !== 0 && hasMotion && chartTravel >= 0.75;
     const blurActiveNow = chartId === 0 ? globePlan.passes === 2 : wantChartBlur;
     if (fluidMarks && !blurActiveNow) return null;
-    const blurRamp = blurActiveNow
-      ? (blurTravel >= 2.5 ? 1 : (() => { const r = Math.min(1, Math.max(0, (blurTravel - 0.75) / 1.75)); return r * r * (3 - 2 * r); })())
-      : 0;
-    const effTentT = tentT * blurRamp;
+    const effTentT = tentT * (blurActiveNow ? blurOnsetRamp(blurTravel, 0.75) : 0);
     // the exposure's soft end and its whole length in time: what the shutter reads back over
     const softNow = blurActiveNow ? (chartId === 0 ? globePlan.soft : softWant) : 0;
     const reachT = effTentT * (1 + softNow);
@@ -2892,72 +2938,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const viewT = transpose3(viewS);
     toColMajor3(viewT, viewTMat);
 
-    // Determine whether hardware gnomonic zoom patch (zoomTex) engages to keep deep zoom <= 1.0 ppt
-    let pCenterSc;
-    let localScaleCss = Rpx;
-    let tanCorner = 99;
-    const shutterPadAng = blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0;
-    if (chartId === 0) {
-      const qx0 = Math.max(-0.985, -cx / Math.max(1, Rpx));
-      const qx1 = Math.min(0.985, (W - cx) / Math.max(1, Rpx));
-      const qy0 = Math.max(-0.985, -cyUp / Math.max(1, Rpx));
-      const qy1 = Math.min(0.985, (H - cyUp) / Math.max(1, Rpx));
-      const qCx = Math.max(-0.82, Math.min(0.82, 0.5 * (qx0 + qx1)));
-      const qCy = Math.max(-0.82, Math.min(0.82, 0.5 * (qy0 + qy1)));
-      pCenterSc = [qCx, qCy, Math.sqrt(Math.max(0.04, 1 - qCx * qCx - qCy * qCy))];
-      const rCorner = Math.hypot(Math.max(Math.abs(qx0), Math.abs(qx1)), Math.max(Math.abs(qy0), Math.abs(qy1)));
-      if (rCorner < 0.94) {
-        let minDot = 1;
-        for (const cxQ of [qx0, qx1]) {
-          for (const cyQ of [qy0, qy1]) {
-            const czQ = Math.sqrt(Math.max(0.01, 1 - cxQ * cxQ - cyQ * cyQ));
-            const d = cxQ * pCenterSc[0] + cyQ * pCenterSc[1] + czQ * pCenterSc[2];
-            if (d < minDot) minDot = d;
-          }
-        }
-        const angCorner = Math.acos(Math.max(-1, Math.min(1, minDot))) + shutterPadAng;
-        if (angCorner < 0.92) tanCorner = Math.tan(angCorner);
-      }
-    } else if (chartId === 1) {
-      const uC = (0.5 * W - cx) / Math.max(1, G.S), vC = (0.5 * H - cyUp) / Math.max(1, G.S);
-      const r2 = uC * uC + vC * vC;
-      pCenterSc = [2 * uC / (1 + r2), 2 * vC / (1 + r2), (1 - r2) / (1 + r2)];
-      localScaleCss = 0.5 * G.S * (1 + r2);
-      const uHalf = (0.5 * Math.hypot(W, H)) / Math.max(1, G.S);
-      const angCorner = 2 * Math.atan(uHalf) + shutterPadAng;
-      if (angCorner < 0.90) tanCorner = Math.tan(angCorner);
-    } else if (chartId === 3 || chartId === 4) {
-      let uC = (0.5 * W - cx) / Math.max(1, Rpx), vC = (0.5 * H - cyUp) / Math.max(1, Rpx);
-      let r2 = uC * uC + vC * vC;
-      if (r2 > 0.99) { const k = Math.sqrt(0.99 / r2); uC *= k; vC *= k; r2 = 0.99; }
-      localScaleCss = 0.5 * Rpx;
-      const uHalf = (0.5 * Math.hypot(W, H)) / Math.max(1, Rpx);
-      if (chartId === 3) {
-        pCenterSc = [2 * uC / (1 + r2), 2 * vC / (1 + r2), (1 - r2) / (1 + r2)];
-        const angCorner = 2 * Math.atan(uHalf) + shutterPadAng;
-        if (angCorner < 0.90) tanCorner = Math.tan(angCorner);
-      } else {
-        const s = 2 * Math.sqrt(Math.max(0, 1 - r2));
-        pCenterSc = [s * uC, s * vC, 1 - 2 * r2];
-        if (uHalf < 1) {
-          const angCorner = 2 * Math.asin(Math.min(1, uHalf * Math.SQRT1_2)) + shutterPadAng;
-          if (angCorner < 0.90) tanCorner = Math.tan(angCorner);
-        }
-      }
-    } else {
-      const uC = (0.5 * W - cx) / Math.max(1, G.S) - G.ox;
-      const vC = (0.5 * H - cyUp) / Math.max(1, G.S) - G.oy;
-      pCenterSc = peirceToS2(uC, vC);
-      localScaleCss = G.S * peirceConformalScale(pCenterSc, 1e-2);
-      const panPad = blurActiveNow && peirceVel ? Math.hypot(peirceVel[0], peirceVel[1]) * reachT : 0;
-      const angCorner = ((0.5 * Math.hypot(W, H)) / Math.max(10, localScaleCss)) + shutterPadAng + panPad;
-      if (angCorner < 0.88) tanCorner = Math.tan(angCorner);
-    }
-
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
-    const pxDiam = 2 * (chartId === 0 ? Rpx : localScaleCss) * dpr;
+    const pxDiam = 2 * (chartId === 0 ? Rpx : flatScaleAtMiddle(G, W, H, cx, cyUp, Rpx)) * dpr;
     const wantZoomSize = zoomSideWanted(lowTier, isPhone);
-    const wantZoomPatch = !fluidMarks && !!(chartId === 0 && zoomPatchP && pxDiam > 1.05 * faceSize && tanCorner < 1.15);
+    // Determine whether hardware gnomonic zoom patch (zoomTex) engages to keep deep zoom <= 1.0 ppt
+    const sight = chartId === 0 && !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize
+      ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0) : null;
+    const wantZoomPatch = !!sight && sight.tanCorner < 1.15;
 
     // At deep zoom where zoomTex covers the full viewport, render motion-blurred marks directly into
     // zoomTex at exact screen-matched angular scale instead of baking bloated z=1 cubemap marks!
@@ -2971,61 +2958,34 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     patchMarksBucket = zMarkBucket;
     const key = marksInTex && !wantZoomPatch
       ? buildBakeKey(o, canonScene, faceSize, rBucket, true) : m0Key;
-    const acq = acquireCubeTex(key, faceSize, maxCache);
-    const cubeTex = acq.tex;
-    const cubeEntry = acq.entry;
-    const isBareKey = !fluidMarks && key === m0Key;
-    if (!acq.hit) {
-      Object.assign(cubeEntry, bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch && isBareKey));
+    const { tex: cubeTex, entry: cubeEntry, hit } = acquireCubeTex(key, faceSize, maxCache);
+    if (!hit) {
+      const isBareKey = !fluidMarks && key === m0Key;
+      Object.assign(cubeEntry, bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch));
       cubeEntry.meshArgs = (isBareKey && !wantZoomPatch) ? { o, canonScene, rRef: rBucket } : null;
     }
-    // If m1 cubemap entry did not exist or had no zoomVbo, share zoomVbo from m0 entry if present
-    let meshEntry = cubeEntry;
-    if (wantZoomPatch && (!meshEntry || !meshEntry.zoomVbo)) {
-      const m0Hit = cubeCache.get(m0Key);
-      if (m0Hit) {
-        if (!m0Hit.zoomVbo && m0Hit.meshArgs) ensureEntryZoomMesh(m0Hit);
-        if (m0Hit.zoomVbo) meshEntry = m0Hit;
-      } else if (meshEntry && !meshEntry.zoomVbo && meshEntry.meshArgs) {
-        ensureEntryZoomMesh(meshEntry);
-      }
-    }
+    // (a cube baked before a patch was wanted has its triangles made now)
+    if (wantZoomPatch) ensureEntryZoomMesh(cubeEntry);
 
     zoomActiveNow = false;
-    if (wantZoomPatch && meshEntry && meshEntry.zoomVbo && meshEntry.zoomVertCount > 0) {
-      const Fnow = norm3(apply3(viewT, pCenterSc));
+    if (wantZoomPatch && cubeEntry.zoomVbo && cubeEntry.zoomVertCount > 0) {
+      const { toward, tanCorner } = sight;
+      const Fnow = norm3(apply3(viewT, toward));
       const angShift = zoomValid ? Math.acos(Math.max(-1, Math.min(1, dot3(Fnow, zoomCenterF)))) : Math.PI;
       const edgeReach = Math.tan(Math.min(1.42, Math.atan(tanCorner) + angShift));
       const padFactor = (hasMotion || (zoomValid && angShift > 1e-3)) ? 1.12 : 1.06;
       const maxTanForSharp = Math.max(tanCorner * padFactor, (0.94 * wantZoomSize) / Math.max(1, pxDiam));
       const targetTan = Math.min(1.20, Math.max(0.025, Math.min(maxTanForSharp, tanCorner * 1.28)));
-      const wantZoomMarks = marksInTex && o.marks !== false;
-      const wantOmitKey = wantZoomMarks ? omitKeyOf(o) : '';
       const needsRebake = !zoomValid
         || zoomSize < zoomSideFor(wantZoomSize)
         || zoomPatternKey !== m0Key
-        || zoomOmitKey !== wantOmitKey
-        || zoomMarksOn !== wantZoomMarks
-        || (wantZoomMarks && zoomMarksBucket !== zMarkBucket)
+        || zoomOmitKey !== (marksInTex ? omitKeyOf(o) : '')
+        || zoomMarksOn !== marksInTex
+        || (marksInTex && zoomMarksBucket !== zMarkBucket)
         || zoomTanHalf < tanCorner * 1.02
         || zoomTanHalf > targetTan * 1.35
         || edgeReach > 0.96 * zoomTanHalf;
-      if (needsRebake) {
-        let rx = viewT[0], ry = viewT[3], rz = viewT[6];
-        const rf = rx * Fnow[0] + ry * Fnow[1] + rz * Fnow[2];
-        rx -= rf * Fnow[0]; ry -= rf * Fnow[1]; rz -= rf * Fnow[2];
-        let rl = Math.hypot(rx, ry, rz);
-        if (!(rl > 1e-6)) {
-          const ref = Math.abs(Fnow[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-          const cr = cross3(ref, Fnow);
-          rx = cr[0]; ry = cr[1]; rz = cr[2];
-          rl = Math.hypot(rx, ry, rz) || 1;
-        }
-        const Rz = [rx / rl, ry / rl, rz / rl];
-        const Dz = norm3(cross3(Fnow, Rz));
-        const basisRow = [Rz[0], Rz[1], Rz[2], Dz[0], Dz[1], Dz[2], Fnow[0], Fnow[1], Fnow[2]];
-        renderZoomPatch(meshEntry, wantZoomSize, basisRow, Fnow, targetTan, m0Key, wantZoomMarks, zMarkBucket, o, canonScene, refBase * zMarkBucket);
-      }
+      if (needsRebake) renderZoomPatch(cubeEntry, wantZoomSize, patchBasis(viewT, Fnow), Fnow, targetTan, m0Key, marksInTex, zMarkBucket, o, canonScene, refBase * zMarkBucket);
       zoomActiveNow = zoomValid && !!zoomTex;
     }
 
@@ -3202,8 +3162,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // Also build the zoom VBO off-frame at rest so zooming past 1.05 * faceSize never triangulates mid-gesture.
     const refBase = RpxBase > 0 ? RpxBase : sphereChartGeom(sphereChart, W, H, peircePan, zoom).RpxBase;
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
-    const m0Hit = cubeCache.get(m0Key);
-    if (m0Hit && !m0Hit.zoomVbo && m0Hit.meshArgs) ensureEntryZoomMesh(m0Hit);
+    ensureEntryZoomMesh(cubeCache.get(m0Key));
     // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in
     // the first frame of the turn.
     if (patchMarksR > 0) {
