@@ -146,11 +146,8 @@ export function createPageFidelity(deps) {
       skipLog?.recordGhosting();
     },
   };
-  const {
-    panDrift, releaseTurn, ringWrap, riemannPole, unfoldSeams, inspectUnfoldSeams, jetMotion, beginMotionReplay, isReplaying,
-    getPanDrift, aimSceneMeters, sampleJets, sampleJoin,
-  } = createSceneMeters({
-    meter, isShown3, c2El, isDark, paintMode, getSkipLog, getViewportWatch: () => viewportWatch, isPageHiddenNow,
+  const sceneMeters = createSceneMeters({
+    meter, c2El, isShown3, isDark, activeChart, paintMode, isPageHiddenNow, getSkipLog, getViewportWatch: () => viewportWatch,
   });
   const pausedStars = createPausedStars({ meter, tell, isPageHiddenNow });
 
@@ -256,10 +253,8 @@ export function createPageFidelity(deps) {
     // readScene: what flows (the Waves, or the dye of the Jets and the Fluid; fm and stepClock are the dye solver's), whether it is
     // paused and no brush can change it
     isWavesNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
-    // aimSceneMeters: the Jets' meter (a replay's own, or the page's), and which of the scene's meters look at this frame
-    jets: null, trackJets: false, watchJoin: false, tcDye: null,
-    // sampleFlow: a quality switch in this frame, the scene's picture (null: none to read), and one that nothing moves
-    hadQualityTransition: false, sceneTex: null, steady: false,
+    // sampleFlow: a quality switch in this frame, and the scene's picture (null: none to read)
+    hadQualityTransition: false, sceneTex: null,
     // noteDrawn: which panes drew
     drewNonFluid2ThisFrame: false, drewSurface3ThisFrame: false,
   });
@@ -282,9 +277,9 @@ export function createPageFidelity(deps) {
     f.holdingNow = holdingNow;
   }
 
-  /** What draws the pattern and where, whether its generators slide; the line of the generators over it, and a turn that a hand let go. */
+  /** What draws the pattern and where, and whether its generators slide; the line of the generators over it. */
   function readPicture(f) {
-    const { t, m, print, disc, fluid, playCtrl, fstate, glide, fidSnap, activeDraw, shown2Now } = f;
+    const { t, m, print, disc, fluid, fstate, fidSnap, activeDraw, shown2Now } = f;
     const isFluidNow = !!(fluidy() && fluid.hasDomain() && fluid.isActive() && shown2Now);
     // The generator overlay sits above the fluid readback and can switch
     // painter after the camera stops, even with the simulation paused.
@@ -292,12 +287,6 @@ export function createPageFidelity(deps) {
       shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print?.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
-    if (skipLog && !skipLog.isPaused() && shown2Now && activeDraw && fstate.didMove &&
-        !fstate.zoomChanged && !slidingNow && !glide && !playCtrl.getPlay()) {
-      releaseTurn.frame(t, disc.panPhase?.(), m, disc, activeChart(), box, fidSnap);
-    } else {
-      releaseTurn.idle(t);
-    }
     f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;
   }
 
@@ -441,37 +430,24 @@ export function createPageFidelity(deps) {
     f.hadQualityTransition = hadQualityTransition;
   }
 
-  /** The scene's own picture, for the meters that read it, and whether nothing but the flow moves it. */
-  function findScene(f) {
-    const { fluid, disc, fstate, glide, blurNow, camMotion, holdingNow, slidingNow, fidZoomingNow, stepPxCombined, wheelActiveNow, dimensionsChanged, isWavesNow, fm, trackJets, hadQualityTransition } = f;
-    // A render without bloom can leave the previous scene texture
-    // attached. Sampling that again would invent a frozen picture.
-    const sceneTex = !isWavesNow && fm?.bloomLevels > 0 ? fluid.getSceneTex() : null;
-    const steady = trackJets && sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion &&
-      !fstate.didMove && !fstate.hadPhase && !slidingNow && !fidZoomingNow && !fstate.restSnap &&
-      // A scratch FBO can be allocated every few frames with identical scene dimensions.
-      !fstate.fluidShutNow && !blurNow && !dimensionsChanged && !hadQualityTransition &&
-      !holdingNow && !glide && !disc.moving() && !wheelActiveNow && stepPxCombined < 0.01;
-    f.sceneTex = sceneTex; f.steady = steady;
-  }
-
   /** Everything that is measured of a flow's picture in one frame. */
   function sampleFlow(f) {
-    const { t, fluid, pendingSlide, exposurePx, slidingNow, gpuMFrame, isWavesNow, fm } = f;
+    const { t, fluid, exposurePx, slidingNow, gpuMFrame, isWavesNow, fm } = f;
     if (!isWavesNow) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
     if (fm) fidelity.sampleMetrics(fm, exposurePx);
     else if (isWavesNow) sampleWavesFidelity(exposurePx);
     else sampleNonFluidFidelity({ slidingNow, exposurePx, t });
     noteFlowSwitches(f);
-    findScene(f);
-    sampleJets(f);
-    sampleJoin(f);
+    // A render without bloom can leave the previous scene texture
+    // attached. Sampling that again would invent a frozen picture.
+    if (!isWavesNow && fm?.bloomLevels > 0) f.sceneTex = fluid.getSceneTex();
+    sceneMeters.sample(f);
     pausedStars.frame(f);
     sampleCadence(f);
     sampleScene(f);
     probeWaves(f);
-    if (getSlideSettleFrames() > 0 && !pendingSlide) decSlideSettleFrames();
+    if (getSlideSettleFrames() > 0 && !f.pendingSlide) decSlideSettleFrames();
   }
 
   /** What is measured of the picture, by what drew it: a flow, another painter of the pattern, or the Surface by itself. */
@@ -536,6 +512,7 @@ export function createPageFidelity(deps) {
     noteStreak(f);
     governor.sample(f.t, skipRuns, { isFluid: fluidy() });
     readPicture(f);
+    sceneMeters.watchRelease(f);
     measureCamera(f);
     patternGhost.frame(f);
     checkViewSwitch();
@@ -546,7 +523,7 @@ export function createPageFidelity(deps) {
     readScene(f);
     restScene(f);
     if (!f.pausedNow) pausedStars.reset();
-    aimSceneMeters(f);
+    sceneMeters.aim(f);
     samplePicture(f);
     f.lodGov.justRestored = false;
     noteDrawn(f);
@@ -573,7 +550,7 @@ export function createPageFidelity(deps) {
       }
     }
     skipLog = createSkipLogger({
-      panDrift, jetMotion, releaseTurn, ringWrap, unfoldSeams, riemannPole,
+      ...sceneMeters.own,
       getVisiblePanes: () => viewportWatch?.visiblePanes?.(isShown2(), isShown3()) ?? 'unknown',
       app, defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT, search, hash,
       getSync: () => syncStats(), getSyncCursor: () => syncMon.cursor(),
@@ -581,7 +558,7 @@ export function createPageFidelity(deps) {
       getPresentation: syncMon.getPresentation, resetPresentation: syncMon.resetPresentation,
       getLatency: () => latencyMeter.stats(),
       getEpisodeLatency(opts) {
-        if (!isReplaying()) return latencyMeter.episodeStats(opts);
+        if (!sceneMeters.isReplaying()) return latencyMeter.episodeStats(opts);
         // The paused logger can still flush locally. The trace owns the
         // counters until it ends, even across normal episode boundaries.
         if (opts?.reset && opts.endView) latencyMeter.breakStreak();
@@ -685,9 +662,7 @@ export function createPageFidelity(deps) {
         restHandles();
         clearFidelityReadbackTimer();
         clearSurfaceProbe();
-        jetMotion.interrupt();
-        jetMotion.tc.interrupt();
-        ringWrap.frame(null);
+        sceneMeters.rest();
         endStreak();
         syncMon.away();
         screenLink.pause();
@@ -707,9 +682,7 @@ export function createPageFidelity(deps) {
         getDisc()?.resetGpuMonitor?.();
         getFluid()?.resetGpuMonitor?.();
         getStage()?.resetGpuMonitor?.();
-        jetMotion.interrupt();
-        jetMotion.tc.interrupt();
-        ringWrap.frame(null);
+        sceneMeters.rest();
         screenLink.resume();
         if (skipLog) {
           skipLog.setIdleSleeping(false);
@@ -761,14 +734,14 @@ export function createPageFidelity(deps) {
 
   return {
     meter, governor, holdTier, syncLateGlDevice, activeGpuMetrics, sampleNonFluidFidelity, afterFrameFidelity, initTelemetry,
-    getSkipLog, getIdleSleepCtrl: () => idleSleepCtrl, beginMotionReplay,
-    getPanDrift,
+    getSkipLog, getIdleSleepCtrl: () => idleSleepCtrl,
+    beginMotionReplay: sceneMeters.beginMotionReplay, getPanDrift: sceneMeters.getPanDrift,
     getLastActiveAt: () => lastActiveAt, getIdleTicks: () => idleTicks,
     clearPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
     notePatternIdleTick: (t) => { idleTicks++; syncMon.idle(t); },
     resetFidelityZoom: (z = 1) => { fidelityLastZoom = z; },
     getFrameResChanged: () => frameResChanged, getLastGlRendererSeen: () => lastGlRendererSeen, isMobileFidelityDevice,
     latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, sizeLatencyCanvas, meterFace, paintLatency,
-    recordFrame, inspectUnfoldSeams, endStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
+    recordFrame, inspectUnfoldSeams: sceneMeters.inspectUnfoldSeams, endStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   };
 }
