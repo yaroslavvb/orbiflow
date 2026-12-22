@@ -254,6 +254,8 @@ export const DEVICE_PREDICATES = Object.freeze({
   /** The class that begins and stays at the lowest quality. */
   mobileLow: (d) => d.gpuClass === 'mobile_low',
 });
+/** Is it a device for fingers, by all that a detector says: its touch, its being a phone, or a class that only a touch device is given? */
+export const forFingers = (d) => !!(d.isTouch || d.isPhone || d.gpuClass === 'tablet_high' || d.gpuClass === 'mobile_mid' || d.gpuClass === 'mobile_low');
 
 // What a detector's answer and its class are made of: the fields in which two views can differ.
 const VIEW_FACTS = Object.freeze([

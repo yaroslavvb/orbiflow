@@ -16,6 +16,7 @@ import { createSurfaceQuality } from './surface-quality.js';
 import { createSceneSample } from './scene-sample.js';
 import { createPatternGhost } from './pattern-ghost.js';
 import { startPageTelemetry } from './page-telemetry.js';
+import { forFingers } from './device-profile.js';
 
 export function createPageFidelity(deps) {
   const {
@@ -48,8 +49,7 @@ export function createPageFidelity(deps) {
   const isMobileFidelityDevice = () => {
     const fi = getFluidInitStats();
     if (fi && (fi.isMobile || fi.isPhone)) return true;
-    const gov = governor.snapshot();
-    if (gov.isTouch || gov.isPhone || gov.gpuClass === 'tablet_high' || gov.gpuClass === 'mobile_mid' || gov.gpuClass === 'mobile_low') return true;
+    if (forFingers(governor.snapshot())) return true;
     const nav = typeof navigator !== 'undefined' ? navigator : null;
     const ua = nav ? (nav.userAgent || '') : '';
     if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;

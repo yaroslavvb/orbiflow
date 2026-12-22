@@ -31,6 +31,7 @@ import {
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { inkOverGLSL, fluidDarkMode } from '../src/fluid-shaders-common.js';
 import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { deviceView } from '../src/device-profile.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('HYP_ZOOM_SHADERS are valid GLSL ES 3.00, balanced, and keep fragment uniforms well below 180 vec4s', () => {
@@ -103,7 +104,7 @@ test('createFluidHypZoomGL activates on 23i zoom & 22-wall oof at 1x, ramps blen
   const sharedVao = env.gl.createVertexArray();
   const perfCounts = new Map();
   const perf = { addCount: (k, n) => perfCounts.set(k, (perfCounts.get(k) || 0) + n) };
-  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false, emptyVao: sharedVao, perf });
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, emptyVao: sharedVao, perf });
 
   assert.equal(hz.simRes, 192);
   assert.equal(hz.dyeRes, 1024);
@@ -239,7 +240,7 @@ test('createFluidHypZoomGL supports phone resolutions and lazy KHR_parallel_shad
     velFmt: { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR },
     dyeFmt: { internal: env.gl.RGBA8, format: env.gl.RGBA, type: env.gl.UNSIGNED_BYTE, filter: env.gl.LINEAR },
     scalarFmt: { internal: env.gl.R16F, format: env.gl.RED, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR },
-    isPhone: true,
+    dev: deviceView({ isPhone: true }),
   });
   assert.equal(hz.simRes, 128);
   assert.equal(hz.dyeRes, 512);
@@ -696,7 +697,7 @@ test('tabletHigh hypZoomGL uses simRes=144 and dyeRes=768 by default/scroll, upg
   setFlags({ 'fluid.hypZoom': true });
   const env = createMockWebGL2();
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, tabletHigh: true, gpuClass: 'tablet_high' });
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, tabletHigh: true, dev: deviceView({}, 'tablet_high') });
   const vel = { attach: (u) => u, w: 160, h: 160 }, dye = { attach: (u) => u, w: 1024, h: 1024 };
   assert.equal(hz.simRes, 144, 'tabletHigh hypZoomGL simRes is 144');
   assert.equal(hz.dyeRes, 768, 'tabletHigh hypZoomGL starts at 768 dyeRes');
@@ -806,7 +807,7 @@ test('a portrait fullscreen half-plane can shed the square pane and follow Play 
   const env = createMockWebGL2(), gl = env.gl;
   const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
   const tex = { attach: u => u };
-  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: true });
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dev: deviceView({ isPhone: true }) });
   const domain = buildFluidDomain(makeModel(parseSignature('*642')));
   const opts = { C: tx(0.4), isUhp: true, zoom: 1, parentPpt: 4, parentVelTex: tex, parentDyeTex: tex };
   hz.syncWindow(domain, { ...opts, wantHalfR: 0.38 });
@@ -1052,7 +1053,7 @@ test('createFluidHypZoomGL supports rectangular grids and seamless disc <-> loca
   resetFlags();
   const env = createMockWebGL2();
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false });
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
   const parentVelTex = { attach: (u) => u, w: 160, h: 160 };
   const parentDyeTex = { attach: (u) => u, w: 1024, h: 1024 };
   const d = buildFluidDomain(makeModel(parseSignature('3333')));

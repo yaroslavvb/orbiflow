@@ -63,9 +63,8 @@ export function installPace(ctx) {
     updateMovingTouchState, updateGpuHot, updateDrs,
     /** The print is put away or shown again: the time between is no frame's. */
     restartDrs() { lastStepAt = drs.slowStreak = drs.fastStreak = 0; },
-    // (the cusps' cadence is handed devHead, the very view of the two flags it was given; the flags' own places are null)
     readCuspCadence: (optsObj = null) =>
-      readCuspCadence(optsObj, ctx.readKnob, null, null, ctx.activeMovingTouch, ctx.cuspGL ? ctx.cuspGL.count() : 0, ctx.gpuHot, ctx.devHead),
+      readCuspCadence(optsObj, ctx.readKnob, ctx.devHead, ctx.activeMovingTouch, ctx.cuspGL ? ctx.cuspGL.count() : 0, ctx.gpuHot),
     /** The fluid moves for that long yet, unless it is stilled sooner. */
     wake(durationSec = 18) {
       ctx.energy = 1.0;

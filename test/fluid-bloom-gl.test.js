@@ -9,6 +9,7 @@ import {
 } from '../src/fluid-bloom-gl.js';
 
 import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { deviceView } from '../src/device-profile.js';
 
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
@@ -78,7 +79,7 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
 
   const env = createMockBloomGL();
   const sharedVao = env.gl.createVertexArray();
-  const bloom = createFluidBloomPass(env.gl, sharedVao, { isPhone: false });
+  const bloom = createFluidBloomPass(env.gl, sharedVao);
   assert.equal(env.events.programsCompiled, 4);
 
   assert.equal(bloom.beginScene(1024, 768), true);
@@ -172,7 +173,7 @@ test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and c
     return origParam(p, pn);
   };
   const vao = env.gl.createVertexArray();
-  const bloom = createFluidBloomPass(env.gl, vao, { isPhone: false });
+  const bloom = createFluidBloomPass(env.gl, vao);
   assert.equal(linkStatusCalls, 0, 'does not block on LINK_STATUS at creation when KHR_parallel_shader_compile is present');
   assert.equal(bloom.isReady(), false);
   assert.equal(bloom.beginScene(1024, 768), false, 'skips bloom FBO bind until async shaders complete');
@@ -217,7 +218,7 @@ test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind
   resetFlags();
   const env = createMockBloomGL();
   const vao = env.gl.createVertexArray();
-  const bloom = createFluidBloomPass(env.gl, vao, { isPhone: false, isTouch: true });
+  const bloom = createFluidBloomPass(env.gl, vao, { dev: deviceView({ isTouch: true }) });
 
   // iPad Chrome dimensions: 2752x1788 -> mip0 capped at 512x333 (stride ~5.38x)
   assert.equal(bloom.beginScene(2752, 1788), true);
@@ -236,7 +237,7 @@ test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind
 
   // Non-coarse 2x multi-level desktop keeps composite tent disabled (0, 0)
   const deskEnv = createMockBloomGL();
-  const deskBloom = createFluidBloomPass(deskEnv.gl, deskEnv.gl.createVertexArray(), { isPhone: false, isTouch: false });
+  const deskBloom = createFluidBloomPass(deskEnv.gl, deskEnv.gl.createVertexArray());
   assert.equal(deskBloom.beginScene(1024, 768), true);
   deskEnv.events.uniformHistory.length = 0;
   assert.equal(deskBloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 4, motionAlpha: 0 }), true);
@@ -245,7 +246,7 @@ test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind
 
   // Single-mip phone motion enables composite tent as well
   const phoneEnv = createMockBloomGL();
-  const phoneBloom = createFluidBloomPass(phoneEnv.gl, phoneEnv.gl.createVertexArray(), { isPhone: true, isTouch: true });
+  const phoneBloom = createFluidBloomPass(phoneEnv.gl, phoneEnv.gl.createVertexArray(), { dev: deviceView({ isPhone: true, isTouch: true }) });
   assert.equal(phoneBloom.beginScene(842, 842), true);
   phoneEnv.events.uniformHistory.length = 0;
   phoneEnv.events.drawsByTag.clear();

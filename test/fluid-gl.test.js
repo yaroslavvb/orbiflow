@@ -35,6 +35,7 @@ import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settl
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { createMockGl } from './_gl-mock.js';
+import { deviceView } from '../src/device-profile.js';
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -3792,11 +3793,11 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
 
     // 6. Multi-cusp (cuspCount >= 2) uses half cadence during desktop swipeFast / motionAlpha >= 0.35 / gpuHot
     const rk = (k) => (k === 'fluid.cuspCadence' ? 'auto' : null);
-    assert.equal(readCuspCadence({ swipeFast: true }, rk, false, false, false, 2), 'half', 'swipeFast uses half cusp cadence for >= 2 cusps');
-    assert.equal(readCuspCadence({ motionAlpha: 0.4 }, rk, false, false, false, 2), 'half', 'motionAlpha >= 0.35 uses half cusp cadence for >= 2 cusps');
-    assert.equal(readCuspCadence({}, rk, false, false, false, 2, true), 'half', 'gpuHot uses half cusp cadence for >= 2 cusps when not playing');
-    assert.equal(readCuspCadence({ playing: true, motionAlpha: 0.4 }, rk, false, false, false, 2, true), 'auto', 'playing keeps auto cusp cadence even when gpuHot');
-    assert.equal(readCuspCadence({ motionAlpha: 0.1 }, rk, false, false, false, 2), 'auto', 'rest keeps auto cusp cadence');
+    assert.equal(readCuspCadence({ swipeFast: true }, rk, deviceView(), false, 2), 'half', 'swipeFast uses half cusp cadence for >= 2 cusps');
+    assert.equal(readCuspCadence({ motionAlpha: 0.4 }, rk, deviceView(), false, 2), 'half', 'motionAlpha >= 0.35 uses half cusp cadence for >= 2 cusps');
+    assert.equal(readCuspCadence({}, rk, deviceView(), false, 2, true), 'half', 'gpuHot uses half cusp cadence for >= 2 cusps when not playing');
+    assert.equal(readCuspCadence({ playing: true, motionAlpha: 0.4 }, rk, deviceView(), false, 2, true), 'auto', 'playing keeps auto cusp cadence even when gpuHot');
+    assert.equal(readCuspCadence({ motionAlpha: 0.1 }, rk, deviceView(), false, 2), 'auto', 'rest keeps auto cusp cadence');
 
     // 7. Skipped parent sphere frames replace rather than concatenate jet splat queues (zero 4x burst)
     let parentSplatSum = 0;
@@ -4345,7 +4346,7 @@ test('UHP 3*4 horizon anti-moire LOD fade and *3. rapid spin angular clamp + cir
     try {
       const staged = [], shaderSource = benv.gl.shaderSource.bind(benv.gl);
       benv.gl.shaderSource = (sh, src) => { staged.push(String(src)); return shaderSource(sh, src); };
-      createFluidBloomPass(benv.gl, null, { isPhone: false });
+      createFluidBloomPass(benv.gl);
       const prefilter = staged.filter((x) => /uniform\s+float\s+uThreshold\s*;/.test(x));
       assert.ok(prefilter.length === 1 && /if\s*\(\s*!\s*\(\s*a\s*>\s*1e-4\s*\)\s*\)/.test(prefilter[0]), 'bloom shaders use NaN-safe !(a > 1e-4) alpha guard');
     } finally {

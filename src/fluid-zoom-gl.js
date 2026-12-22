@@ -90,11 +90,10 @@ function createFlatCell(gl) {
 /**
  * Create the lazily-allocated nested fine-scale Euclidean wallpaper zoom solver.
  */
-export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven = null, isPhone = false, dyeRes = null, perf = null, staggered = false } = {}) {
+export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceView(), dyeRes = null, perf = null, staggered = false } = {}) {
   // (the window's view of the device: the one it is handed (src/fluid-gl.js hands the view of its detector's two flags),
   // and where none is handed, the view of the phone's flag alone. Its sizes are flatZoomBase of
   // src/plan-fluid-parts.js, the old lines word for word)
-  const dev = devGiven || deviceView({ isPhone });
   const { SIM_RES, DYE_RES, PRESSURE_ITERS } = flatZoomBase(dev, { dyeRes }, {});
 
   const progs = {};

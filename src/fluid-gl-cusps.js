@@ -4,7 +4,6 @@
 import { flag } from './flags.js';
 import { bandPoint, toBand, unproject, projectInto } from './chart.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
-import { deviceView } from './device-profile.js';
 import { cuspCadence, cuspZoomedNext } from './plan-fluid-parts.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -238,14 +237,12 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
 // allocates nothing for it)
 const cadenceS = { raw: 'auto', optsObj: null, activeMovingTouch: false, cuspCount: 0, gpuHot: false };
 
-export function readCuspCadence(optsObj, readKnob, isTouch, isPhone, activeMovingTouch, cuspCount, gpuHot = false, dev = null) {
+/** The cadence of the cusps' solvers in this frame, on the device of the view `dev`. */
+export function readCuspCadence(optsObj, readKnob, dev, activeMovingTouch, cuspCount, gpuHot = false) {
   const raw = optsObj && optsObj.cuspCadence ? optsObj.cuspCadence : readKnob('fluid.cuspCadence');
-  // (the rest is cuspCadence of src/plan-fluid-parts.js, the old lines word for word, handed the view this is given
-  // (src/fluid-gl-pace.js gives the view of the engine's detector's two flags, and no flags), and where none is given,
-  // the view of the two flags)
   cadenceS.raw = raw; cadenceS.optsObj = optsObj; cadenceS.activeMovingTouch = activeMovingTouch;
   cadenceS.cuspCount = cuspCount; cadenceS.gpuHot = gpuHot;
-  return cuspCadence(dev || deviceView({ isPhone, isTouch }), cadenceS);
+  return cuspCadence(dev, cadenceS);
 }
 
 // (what the zoomed cusp's lever is handed in a call, kept as cadenceS is)

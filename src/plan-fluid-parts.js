@@ -9,15 +9,12 @@
 // centralized", and 13:07: "the main focus here is to refactor things without changing functionality". So nothing is
 // mended here: a contradiction or an arm that never decides moved as it stood, and its lever's `odd` says so.
 //
-// The view each lever is handed (the page's step 3: these factories hold no view of their own until they make one):
-//   createFluidHypZoomGL, createFluidCuspGL   the phone's flag and the class they are given, and no touch:
-//                                             deviceView({ <the flag> }, <the class>), made on the factory's first line
-//   createFluidZoomGL                         the phone's flag alone: deviceView({ <the flag> })
-//   createFluidBloomPass, readCuspCadence     the two flags they are given, and no class
+// The view each lever is handed is the one its factory is given (`dev`; a desk's, where a test gives none). The engine gives
+//   createFluidHypZoomGL, createFluidCuspGL                    its context's: the two flags and the card's class
+//   createFluidZoomGL, createFluidBloomPass, readCuspCadence   its detector's two flags, and no class
 // A lever binds what it reads of its view under one set of names: `const { isPhone, isTouch, gpuClass } = dev;`, or
 // the part of it that it reads (the levers' wave 3).
-// A factory given the phone's flag and no touch makes, on a phone, a phone that is no touch device: the proof tries
-// every lever on DRESSED_ROWS as well as on the eighteen rows.
+// The proof tries every lever on DRESSED_ROWS too, a phone that is no touch device, as well as on the eighteen rows.
 //
 // THE ROWS (the levers' wave 3). What the device alone decides is a row: a list of [group, value] pairs, made once at
 // load and frozen, in which the first group that holds the device gives the value, and 'any', which holds every device,

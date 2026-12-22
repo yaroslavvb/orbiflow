@@ -95,12 +95,8 @@
 //                                        with the flags as the factory was given them: it hands the classifier
 //                                        `isTouch || isPhone` and keeps its own isTouch. Its step's `gpuClassNow =
 //                                        gpuClass || glGpuClass` is withClass(<the factory's view>, gpuClass).
-//                                        createFluidCuspGL, createFluidHypZoomGL: isPhone and the option gpuClass, no
-//                                        isTouch: deviceView({ isPhone }, gpuClass).
-//                                        createFluidZoomGL, createFluidSphereZoomGL: isPhone alone, no isTouch and no
-//                                        name: deviceView({ isPhone }).
-//                                        createFluidBloomPass: both flags and no name: deviceView({ isPhone,
-//                                        isTouch }).
+//                                        createFluidCuspGL, createFluidHypZoomGL, createFluidZoomGL,
+//                                        createFluidSphereZoomGL, createFluidBloomPass: the view they are given, `dev`.
 //            The proof cannot see which view the engine hands (each cell is one view): this list is the rule, and
 //            test/plan-rules.test.js holds the views of src/fluid-gl.js to the names they stand for at every moment. A
 //            run that reads the two flags alone may take any view the engine holds where the run stands (each carries
@@ -212,9 +208,8 @@
 // pair of values, and says how often; three inputs that must meet at particular values may never meet in it: keep a
 // lever's edges few enough for a whole grid where you can, and cut a long run in two where you cannot. And a phone
 // with no touch: no row is one, since no detector makes one, but a unit test that dresses a factory by hand does
-// (`createSphereFluidGL(gl, { isPhone: true })`), and so does, on every phone, a factory that is given isPhone and
-// no isTouch (step 3: createFluidZoomGL, createFluidSphereZoomGL, createFluidCuspGL, createFluidHypZoomGL): a lane
-// whose factory is dressed so, or is one of those, adds `rows: [...DEVICE_ROWS, ...DRESSED_ROWS]` to proveLevers.
+// (`createSphereFluidGL(gl, { isPhone: true })`): a lane whose factory is dressed so adds
+// `rows: [...DEVICE_ROWS, ...DRESSED_ROWS]` to proveLevers.
 // ====================================================================================================================
 //
 // HOW THE TEXT IS READ (regionsOf, below), for the rules and for the spoilings. With no parser beyond what Node has:

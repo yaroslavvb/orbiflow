@@ -16,6 +16,7 @@ import {
 } from '../src/fluid-sphere-zoom-gl.js';
 import { sphereChartPace } from '../src/fluid-sphere-shaders.js';
 import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { deviceView } from '../src/device-profile.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('SPHERE_ZOOM_SHADERS and splat shaders are valid GLSL ES 3.00 and balanced', () => {
@@ -67,7 +68,7 @@ test('createFluidSphereZoomGL activates on *532 zoom, bakes O(1) fold LUT, ramps
 
   const env = createMockWebGL2();
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false });
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
   assert.equal(sz.simRes, 192);
   assert.equal(sz.dyeRes, 1024);
   assert.equal(sz.isReady(), true);
@@ -153,7 +154,7 @@ test('the window lays a jet on every copy: the place is brought home before it m
 test('createFluidSphereZoomGL supports staggered rest warmup and mobile phone grid', () => {
   const env = createMockWebGL2({ parallel: true });
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: true, staggered: true });
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dev: deviceView({ isPhone: true }), staggered: true });
   assert.equal(sz.simRes, 128);
   assert.equal(sz.dyeRes, 512);
   assert.equal(sz.isReady(), false);
@@ -174,7 +175,7 @@ test('createFluidSphereZoomGL enforces 1.48/1.24 hysteresis, 0.35s dwell guard, 
   resetFlags();
   const env = createMockWebGL2();
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false, dyeRes: 2048 });
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 2048 });
   assert.equal(sz.dyeRes, 2048, 'desktop_high override supports 2048 nested dyeRes');
   const d222 = buildFluidDomain(makeModel(parseSignature('222')));
   const cubeTex = { tex: { id: 901 } };
@@ -435,7 +436,7 @@ test('createFluidSphereZoomGL queues splat shaders alongside core on tablets/des
   const fmt = { internal: 0x881a, format: 0x1908, type: 0x140b, filter: 0x2601 };
 
   const envTab = createMockWebGL2({ parallel: true });
-  const szTab = createFluidSphereZoomGL(envTab.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false, staggered: true });
+  const szTab = createFluidSphereZoomGL(envTab.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, staggered: true });
   for (let i = 0; i < 6; i++) szTab.warmStep(2);
   // 11 core shaders + 2 early-queued splat shaders = 13 compiled programs while parallel compile runs
   assert.equal(envTab.events.programsCompiled, 13, 'non-phone stages splat shaders with core at rest');
@@ -446,7 +447,7 @@ test('createFluidSphereZoomGL queues splat shaders alongside core on tablets/des
   szTab.dispose();
 
   const envPhone = createMockWebGL2({ parallel: true });
-  const szPhone = createFluidSphereZoomGL(envPhone.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: true, staggered: true });
+  const szPhone = createFluidSphereZoomGL(envPhone.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dev: deviceView({ isPhone: true }), staggered: true });
   for (let i = 0; i < 6; i++) szPhone.warmStep(2);
   assert.equal(envPhone.events.programsCompiled, 11, 'phone defers splat staging until core is ready');
   envPhone.finishCompile();
@@ -524,7 +525,7 @@ test('sphereZoomGL uses continuous uGroupTex curl cascade, crisp parent init, cl
   resetFlags();
   const env = createMockWebGL2();
   const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false, dyeRes: 1280 });
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 1280 });
   const d532 = buildFluidDomain(makeModel(parseSignature('*532')));
   const dyeCube = { tex: { id: 401 } }, velCube = { tex: { id: 402 } };
   const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];

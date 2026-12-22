@@ -15,7 +15,7 @@
 //                         factory's first line with the flags as it was given them; from 107 on, the same flags under
 //                         the class it goes by (the one it was handed, or the one it worked out); in step, that view
 //                         under the step's own class where the step names one (`withClass`).
-//   createFluidSphereZoomGL   the view of its one flag: it is given no touch flag and no class.
+//   createFluidSphereZoomGL   the view it is given: the engine's, of its detector's two flags and no class.
 // A lever reads of a view the two flags and the class, and no more, under one set of names whichever view it is
 // handed: `const { isPhone, isTouch, gpuClass } = dev;`, or the part of it that it reads (the old lines' `glGpuClass`
 // and `gpuClassNow` are `gpuClass` here: the levers' wave 3).

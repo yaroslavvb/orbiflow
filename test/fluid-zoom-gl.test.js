@@ -10,6 +10,7 @@ import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, snapZoomWindow, createFluidZoomGL } from '../src/fluid-zoom-gl.js';
 import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { deviceView } from '../src/device-profile.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('ZOOM_SHADERS are valid GLSL ES 3.00 with balanced delimiters and zero WebGL1 tokens', () => {
@@ -387,7 +388,7 @@ test('snapZoomWindow 1/4-octave steps, phone 1024 dyeRes, and dwell+hysteresis g
   const env = createMockWebGL2();
   try {
     const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-    const zgPhone = createFluidZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: true });
+    const zgPhone = createFluidZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dev: deviceView({ isPhone: true }) });
     assert.equal(zgPhone.dyeRes, 1024, 'phone child zoom solver upgrades default DYE_RES from 512 to 1024');
     assert.equal(zgPhone.simRes, 128);
 
