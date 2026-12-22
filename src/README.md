@@ -1,0 +1,121 @@
+# What is where in `src/`
+
+A map for whoever changes the page. The first lines of a file say the rest.
+`test/src-map.test.js` holds the names on this page to the files.
+
+## How the page is put together
+
+[`page.js`](page.js) is where it starts: a list of the page's parts, made in the order in which one stands on another.
+Four things are handed to every part:
+
+| | What it is | Where it is made |
+|---|---|---|
+| `page` | The state: seven sealed records, `view`, `choice`, `print`, `hand`, `figure`, `layout` and `pane`. Read and written in full, `page.view.patZoom`. | `page-state.js` |
+| `ask` | What the state answers: `ask.activeChart()`, `ask.marksOn()`. Nothing here changes anything. | `page-ask.js` |
+| `parts` | The parts by name: `parts.charts.setChart('band')` calls what `page-charts.js` hands out. | `page.js` |
+| `dom` | The page's own elements, and what stays as it is while the window is open. | `page-dom.js` |
+
+A part is a file `page-<name>.js` with one factory, `createPageName({ page, ask, parts, dom })`, that hands back what
+the others may call. It takes another part's function where it uses it, never as it is made itself: only the engines
+(`stage`, `fluid`, `disc`, `pane`) stand by then. A few parts take a bag of named functions in place of `parts`,
+because a test or a tool builds them alone. `test/page-parts.test.js` holds the table together: every part named is
+made once, and every name asked of a part, of `ask` or of `dom` is one that is handed out.
+
+## The parts
+
+| Part | What it does |
+|---|---|
+| **The page** | |
+| `page-boot.js`, `page-sleep.js` | the page opens, and rests while it is out of sight; it sleeps when no hand is on it |
+| `page-load.js` | a surface is opened: `load()`, a list of named steps |
+| `page-url.js`, `page-address.js` | the address is kept to what is on the screen; its words, written and read |
+| `page-layout.js` | which picture is in front, the scissors, the compact page |
+| `page-theme.js`, `page-chrome.js` | dark or light; the picture on the whole screen |
+| `page-popups.js` | one card, menu or list is up at a time |
+| `page-api.js` | `window.orbiflow`, which the checks and the measuring tools ask |
+| **The pattern** | |
+| `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
+| `page-charts.js`, `page-views.js` | another chart is taken; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
+| `page-camera.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; home and the places Reload goes to (`place-target.js`); what stands under a point |
+| `page-play.js` | Play, as the page has it (`play-controller.js`) |
+| `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`); the list of prints, and each print's own settings (`print-settings.js`) |
+| `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
+| `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
+| `page-pane.js` | the second pane in WebGL, a picture between the pattern's own |
+| **A frame** | |
+| `page-loop.js` | the stages of a frame, in their order, each a function by its name |
+| `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
+| `page-draw2.js` | a frame of the pattern: on the planes `page-draw2-plane.js`, on the sphere `page-draw2-sphere.js`, a fluid alone `page-bare-fluid.js`; which painter draws is `plan-pattern.js`'s to say, by the answers of `page-answers.js` |
+| `page-scene.js` | the scene it is drawn from: how far it is walked (`page-scene-reach.js`), what was found by the surface's features (`scene-by-feature.js`), the tiles (`page-tiler.js`), the collars (`page-collars.js`), the woven bands (`page-weave.js`) |
+| `page-draw3.js` | a frame of the Surface |
+| `page-fluid-step.js`, `page-play-exposure.js`, `page-shot.js` | the painted fluid's step; Play's exposure let go; the picture as a still |
+| **The Surface** | |
+| `page-stage.js` | the engine `gl3.js`, as the page has it |
+| `page-guests.js`, `page-guest-kinds.js` | Unfold and Zip it up in the figure's place, and the key that chooses between them |
+| `page-surface-views.js` | other drawings of the same surface, and their small pictures (`surface-view-pics.js`) |
+| `page-cuts.js`, `page-cards.js` | features are chosen, cut and joined; the cards with a cut's sliders (`cut-card.js`) |
+| **The keys and the words** | |
+| `page-ui-input.js` | what the page hears: the keys of the bar (`page-bar-keys.js`), the keyboard (`page-keyboard.js`), the window |
+| `page-pen.js`, `key-note.js` | the Apple Pencil; why a press did nothing |
+| `page-sig-field.js`, `page-catalog.js` | the field a surface is typed in, with its cost and its pad of signs (`sig-cost.js`, `sig-pad-ui.js`); the famous orbifolds (`famous.js`, `famous-warm.js`) |
+| `page-pops.js`, `page-view-card.js`, `page-about.js` | the cards that a hold opens (`pop-card.js` is what they share); the card of the view; the (i) card |
+| `page-words.js` | what the page says in words |
+| **The meters** | |
+| `page-meters.js`, `page-meter.js` | the meters as the page has them; the top line |
+| `page-fidelity.js` | what is measured after each frame, in steps: how far the picture went (`frame-travel.js`), ghosts (`pattern-ghost.js`, `surface-ghost.js`), quality (`pattern-quality.js`, `surface-quality.js`), the scene's own (`scene-meters.js`) |
+| `page-governor.js` | the governor of the quality levels, and the graphics card it goes by |
+| `page-edge-band.js` | the look at the picture's leading edge in a fast slide |
+| `page-telemetry.js`, `page-report.js` | what the page reports of itself, and what an episode says |
+
+## The engines and what they stand on
+
+| Family | Files | Begin with |
+|---|---|---|
+| Surfaces: a name read, its geometry, its cuts | `signature.js`, `tree.js`, `euclidean.js`, `flat.js`, `sphere.js`, `bad.js`, `hyp.js`, `carve.js` | `model.js`, one set of verbs for every kind |
+| Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js`, `sphere-chart.js`, `hyp-deep-zoom.js`, `chart-common.js` | the chart's own file |
+| The pattern pane | `disc.js`, `pattern.js`, `pane-painters.js`, `chain-gl*.js`, `domain-gl.js`, `sphere-gl.js`, `disc-paint-*.js`, `euclid-draw.js`, `sphere-draw.js`, `marks.js` | `plan-pane.js` (which painter), then `disc.js` |
+| The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
+| The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | `fluid-loop.js`, then `fluid-gl.js` |
+| "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
+| The Surface in 3D | `figure.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
+| Unfold and Zip it up | `unfold*.js`, `double-*.js`, `triple-domain.js`, `hyp-pillow-domain.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/` | `unfoldview.js`, `zipview.js` |
+| Motion | `loop.js`, `ahead.js`, `frame-clock.js`, `rhythm.js`, `vendor/motion/`, `pattern-gestures.js`, `hand-chart.js`, `wheel-*.js`, `release.js`, `slide.js` | `loop.js` |
+| Play | `play-*.js` | `play-controller.js` |
+| The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
+| The meters and the telemetry | `vsync.js`, `clock-rate.js`, `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
+| Cards and catalogues | `about.js`, `about-html.js`, `famous.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
+| Small shared things | `gl-math.js`, `gl-utils.js`, `shader-compile.js`, `gpu-monitor.js` | |
+| Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
+
+Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
+`play-cache-data.js` and `geo-worker-data.js` (from `geo-worker.js` and all it imports).
+
+## Where a change goes
+
+- **A print**: its row in `print-kinds.js`; its line in the list of `page.template.html`; its painter as a row of the
+  pane's registry (`pane-painters.js`) or an engine of its own; and which of them draws it when, in `plan-pattern.js`
+  and `plan-pane.js`.
+- **A chart**: its name and its number in the chart file of its geometry, its projection beside them; `views-note.js`
+  has its words.
+- **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
+  throws.
+- **A question about the state** that two files ask: `page-ask.js`.
+- **Something an address says**: written in `page-address.js`, `fullAddress`, and read back in `lookOf`; taken up by a
+  step of `page-load.js`.
+- **A choice by device, by level or by chart**: in a `plan-*.js` or `device-profile.js`, never in an engine
+  (`test/by-case.test.js` counts the ones that are left).
+- **A new file**: its line in `tools/test-areas.json`, so that a change to it runs its checks; and here, if it is a part.
+
+## What proves that nothing changed
+
+| For a change of | Run |
+|---|---|
+| anything | the unit files that reach it, `node tools/test-for.mjs --units`; with the browser's sections, `npm run t` |
+| `page-loop.js`, `page-scene.js`, what they are handed | `node tools/page-tape.mjs --against <commit>` |
+| `disc.js` and the painters | `node tools/pane-tape.mjs --base <commit>` |
+| the fluid, the Clocks | `node tools/plan-tape.mjs --base <commit>` |
+| the meters | `node tools/meter-tape.mjs --record <dir>`, and `--replay <dir>` on the changed tree |
+| the whole picture | `node tools/golden-frames.mjs --against <commit> --class desktop` (a refactor's proof, not a feature's) |
+
+The campaign that moved the decisions into the plan, with its reasons:
+[`docs/reports/refactor/`](../docs/reports/refactor/README.md).
