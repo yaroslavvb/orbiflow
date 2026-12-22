@@ -200,9 +200,10 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 }
 
 /**
- * Shared zoom solver state, tuning, query getters, and invalidation shell.
+ * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
+ * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled).
  */
-export function createZoomState({ simRes, dyeRes, minDwellS, activeCutoff }) {
+export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff }) {
   const st = {
     valid: false,
     active: false,
@@ -222,11 +223,13 @@ export function createZoomState({ simRes, dyeRes, minDwellS, activeCutoff }) {
     pendingTransition: null,
   };
 
-  function methods(rt, onInvalidateExtra = null) {
+  const stands = () => rt.isReady() && st.active && st.valid;
+
+  function methods(onInvalidate) {
     return {
       simRes,
-      get dyeRes() { return typeof rt.getDyeRes === 'function' ? rt.getDyeRes() : dyeRes; },
-      isReady: () => rt.isReady(),
+      dyeRes,
+      isReady: rt.isReady,
       pollReady: rt.pollReady,
       warmStep: rt.warmStep,
       setTuning(t = null) {
@@ -247,10 +250,10 @@ export function createZoomState({ simRes, dyeRes, minDwellS, activeCutoff }) {
       isMultiscale: () => st.multiscale,
       dyeReprojections: () => st.dyeReprojections,
       matchesDomain: domain => st.domainKey === domain.key,
-      isActive: () => rt.isReady() && st.active && st.valid && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
+      isActive: () => stands() && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
-      blendWeight: () => (rt.isReady() && st.active && st.valid ? st.blendAlpha : 0),
-      detailWeight: () => (rt.isReady() && st.active && st.valid ? detailWeightNow(st.detailTimer) : 0),
+      blendWeight: () => (stands() ? st.blendAlpha : 0),
+      detailWeight: () => (stands() ? detailWeightNow(st.detailTimer) : 0),
       dyeTex: () => { const d = rt.getFbos().dye; return d ? d.read : null; },
       lastWrittenFbo: rt.getLastFbo,
       setPerf: rt.setPerf,
@@ -264,9 +267,9 @@ export function createZoomState({ simRes, dyeRes, minDwellS, activeCutoff }) {
         st.detailTimer = 0; st.stateAge = minDwellS; st.needsStepAfterShift = false;
         st.domainKey = null; st.pendingTransition = null;
         rt.setLastFbo(null);
-        if (onInvalidateExtra) onInvalidateExtra();
+        onInvalidate();
       },
     };
   }
-  return { st, methods };
+  return { st, stands, methods };
 }

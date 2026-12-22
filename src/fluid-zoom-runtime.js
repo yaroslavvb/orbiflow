@@ -13,6 +13,7 @@ import {
   deleteDoubleFbo,
   bindTex2D,
   drawFullscreen,
+  setTexParams,
 } from './gl-utils.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
 
@@ -63,10 +64,7 @@ function clearFbo(gl, fbo, w, h = w) {
 export function createNearestDataTex(gl, width, height, data) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, data);
   gl.bindTexture(gl.TEXTURE_2D, null);
   return tex;

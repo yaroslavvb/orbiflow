@@ -118,7 +118,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   splats.setRuntime(rt);
   const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
-  const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
+  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   const cell = createFlatCell(gl);
   // (where the window lies on the plane: the corner of its square, and its side)
   let originX = 0;
@@ -210,7 +210,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     bindStreamInk(gl, u, rt.getFbos().vel.read, 1, sinceInk);
   };
 
-  const baseMethods = methods(rt, () => { span = 0; suppressedByMotion = false; sinceInk = 0; film.off(); });
+  const baseMethods = methods(() => { span = 0; suppressedByMotion = false; sinceInk = 0; film.off(); });
   return {
     ...baseMethods,
     isSplatReady: splats.ready,
@@ -224,7 +224,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     showFilm(layer, simTime = 0, warm = false) {
       film.off();
       if (warm || layer) film.warm();
-      if (!layer || !rt.isReady() || !st.active || !st.valid || !(span > 0)) return false;
+      if (!layer || !stands() || !(span > 0)) return false;
       const { dye } = rt.getFbos(), size = rt.getDyeSize();
       if (!dye) return false;
       return film.show(dye.read, size[0], size[1], (u) => {
@@ -240,7 +240,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     shownTex: () => film.tex(baseMethods.dyeTex()),
 
     applySplatBatch(queue, opts = null) {
-      if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
       if (tiles) {
@@ -339,7 +339,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       viscosity = undefined, parentVelTex, parentDyeTex, parentDyeRes = 1024,
       dyeAdvect = 'maccormack', pressureIters = undefined,
     }) {
-      if (!rt.isReady() || !st.active || !st.valid || !(span > 0) || suppressedByMotion) return false;
+      if (!stands() || !(span > 0) || suppressedByMotion) return false;
       const ps = prepareZoomStep(st, {
         dt, clampDt: false, velFade, dyeFade, curlStrength, viscosity,
         simRes: SIM_RES, blendTau: BLEND_TAU, targetThreshold: 0.001,

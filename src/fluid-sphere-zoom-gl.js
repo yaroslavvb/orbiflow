@@ -129,7 +129,7 @@ export function createFluidSphereZoomGL(
     },
   });
 
-  const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
+  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
   // (how much of it is seen: its part of the last picture, and what a frame's shutter leaves of it)
@@ -240,7 +240,7 @@ export function createFluidSphereZoomGL(
     return weight;
   }
 
-  const baseMethods = methods(rt, () => {
+  const baseMethods = methods(() => {
     lastEffBlend = 0; curHalfR = 0; curB = I3.slice(); sphereShutFade = 1;
     letGo(); lastParentVelTex = null;
   });
@@ -250,12 +250,12 @@ export function createFluidSphereZoomGL(
     isSplatReady,
     isSuppressed: () => suppressedByMotion,
     isShutFaded: () => sphereShutFade <= 0.01,
-    effectiveBlendWeight: () => (rt.isReady() && st.active && st.valid ? lastEffBlend : 0),
+    effectiveBlendWeight: () => (stands() ? lastEffBlend : 0),
     halfR: () => curHalfR,
     basis: () => curB,
 
     applySplatBatch(queue, opts = null) {
-      if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
       const dyeOnly = !!(opts && opts.dyeOnly);
       if (!rt.ensureSplatProgs()) return false;
       rt.setPassState();
@@ -348,7 +348,7 @@ export function createFluidSphereZoomGL(
       parentStepped = true, dyeAdvect = 'maccormack', pressureIters = undefined, dyeOnly = false, suppress = false,
       chart = undefined,
     } = {}) {
-      if (!rt.isReady() || !st.active || !st.valid || !(curHalfR > 0)) return false;
+      if (!stands() || !(curHalfR > 0)) return false;
       if (chart && SPHERE_CHART_PACE[chart]) activeChart = chart;
       if (parentSimRes > 0) parentVelRes = parentSimRes;
       if (parentStepped || parentVelTex !== lastParentVelTex) {
@@ -419,8 +419,8 @@ export function createFluidSphereZoomGL(
       dark = false, jets = false, picToDom = null, simTime = 0, filter = 0, open = 0,
       motionAlpha = -1, nTaps = -1, activePlay = false, travelPx = 0, dyeOnly = false,
     } = {}) {
-      const stands = rt.isReady() && st.active && st.valid && curHalfR > 0 && st.blendAlpha > 0.002;
-      const weight = stands ? shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) : 0;
+      const seen = stands() && curHalfR > 0 && st.blendAlpha > 0.002;
+      const weight = seen ? shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) : 0;
       if (!weight) { lastEffBlend = 0; return false; }
 
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW || W);

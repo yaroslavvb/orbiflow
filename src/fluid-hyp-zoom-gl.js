@@ -97,7 +97,7 @@ export function createFluidHypZoomGL(
   const film = createZoomFilm(gl, rt, HYP_ZOOM_TURN_SHOW_FS);
   coarse.setRuntime(rt);
 
-  const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002 });
+  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002 });
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
@@ -217,7 +217,7 @@ export function createFluidHypZoomGL(
     anchorS.anchorTick++;
   }
 
-  const baseMethods = methods(rt, () => {
+  const baseMethods = methods(() => {
     rt.releaseSpareDye();
     sync.forget();
     projectedSize = 0;
@@ -263,7 +263,7 @@ export function createFluidHypZoomGL(
     showFilm(layer, simTime = 0, warm = false) {
       film.off();
       if (warm || layer) film.warm();
-      if (!layer || !rt.isReady() || !st.active || !st.valid || !(win.halfR > 0) || !progs.shiftInitP) return false;
+      if (!layer || !stands() || !(win.halfR > 0) || !progs.shiftInitP) return false;
       const { dye } = rt.getFbos(), { dyeW, dyeH } = grid;
       if (!dye) return false;
       // (the layer is of the piece's fineness, and the window shows a part of the piece: twice the anchor's grid holds it)
@@ -285,7 +285,7 @@ export function createFluidHypZoomGL(
     trackPausedCamera: ({ M }) => sync.trackPaused(M),
 
     applySplatBatch(queue, opts = null) {
-      if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
+      if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
       if (tiles) {
@@ -320,7 +320,7 @@ export function createFluidHypZoomGL(
       viscosity = undefined, parentVelTex, parentDyeTex, parentDyeRes = 512,
       dyeAdvect = 'maccormack', pressureIters = undefined, dyeOnly = false, jetRadius = 0,
     } = {}) {
-      if (!rt.isReady() || !st.active || !st.valid || !(win.halfR > 0)) return false;
+      if (!stands() || !(win.halfR > 0)) return false;
       const ps = prepareZoomStep(st, {
         dt, clampDt: true, velFade, dyeFade, curlStrength, viscosity,
         simRes: SIM_RES, blendTau: HYP_ZOOM_TAU_S, targetThreshold: 0.5,
