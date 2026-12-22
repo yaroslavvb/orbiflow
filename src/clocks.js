@@ -246,33 +246,27 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
   return { cx, cy, Rpx, rStart, stops };
 }
 
+/** The stage's ground `bg` (0..255), or the theme's own where none is known; and the ink an empty scroll is drawn with, 0..1. */
+const groundOf = (bg, dark) => (bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]));
+const TINT_DARK = [1, 1, 1], TINT_LIGHT = [20 / 255, 30 / 255, 45 / 255];
+
 /**
  * Target sRGB [r, g, b] (0..255) for the merged hyperbolic rim continuum at full merge weight w = 1: optical
  * linear-light average of the classes' active scrolls/dots and empty outlines over the stage ground.
  */
 export function clockRimColor(cls, dark, bg, cover) {
   if (!cls || !cls.length) return null;
-  const g = bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]);
-  const bg0 = g[0] / 255, bg1 = g[1] / 255, bg2 = g[2] / 255;
-  const t0 = dark ? 1 : 20 / 255, t1 = dark ? 1 : 30 / 255, t2 = dark ? 1 : 45 / 255;
-  const emptyTint = dark ? 0.28 : 0.36;
-  let lr = 0, lg = 0, lb = 0;
+  const g = groundOf(bg, dark), tint = dark ? TINT_DARK : TINT_LIGHT, emptyTint = dark ? 0.28 : 0.36, out = [0, 0, 0];
   for (let v = 0; v < cls.length; v++) {
     const { ink, part } = cls[v];
     const wInk = 0.25 + 0.75 * part;
     const wTint = emptyTint * (1 - part);
     const wBg = Math.max(0, 1 - wInk - wTint);
-    lr += toLin(wInk * ink[0] + wTint * t0 + wBg * bg0);
-    lg += toLin(wInk * ink[1] + wTint * t1 + wBg * bg1);
-    lb += toLin(wInk * ink[2] + wTint * t2 + wBg * bg2);
+    for (let c = 0; c < 3; c++) out[c] += toLin(wInk * ink[c] + wTint * tint[c] + wBg * (g[c] / 255));
   }
-  lr /= cls.length; lg /= cls.length; lb /= cls.length;
   const f = Math.max(0.16, Math.min(0.45, cover || 0));
-  return [
-    Math.round(255 * Math.max(0, Math.min(1, toSrgb(toLin(bg0) * (1 - f) + lr * f)))),
-    Math.round(255 * Math.max(0, Math.min(1, toSrgb(toLin(bg1) * (1 - f) + lg * f)))),
-    Math.round(255 * Math.max(0, Math.min(1, toSrgb(toLin(bg2) * (1 - f) + lb * f)))),
-  ];
+  for (let c = 0; c < 3; c++) out[c] = Math.round(255 * Math.max(0, Math.min(1, toSrgb(toLin(g[c] / 255) * (1 - f) + (out[c] / cls.length) * f))));
+  return out;
 }
 
 /** The stretch of the band that is full at the part `ph` of the period (0 to 1), as shares of its length: [from, to]. */
@@ -285,12 +279,11 @@ export const fillShare = (ph) => { const [a, b] = fillSpan(ph); return b - a; };
 
 /** Normalized sRGB [r, g, b] (0..1) of an empty scroll laid over the stage ground `bg` (0..255). */
 export function emptyRgbOf(bg, dark) {
-  const g = bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]);
-  const a = dark ? 0.10 : 0.09, tr = dark ? 1 : 20 / 255, tg = dark ? 1 : 30 / 255, tb = dark ? 1 : 45 / 255;
+  const g = groundOf(bg, dark), a = dark ? 0.10 : 0.09, tint = dark ? TINT_DARK : TINT_LIGHT;
   return [
-    (g[0] / 255) * (1 - a) + tr * a,
-    (g[1] / 255) * (1 - a) + tg * a,
-    (g[2] / 255) * (1 - a) + tb * a,
+    (g[0] / 255) * (1 - a) + tint[0] * a,
+    (g[1] / 255) * (1 - a) + tint[1] * a,
+    (g[2] / 255) * (1 - a) + tint[2] * a,
   ];
 }
 
@@ -705,6 +698,45 @@ export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = f
   return { q: y, room: room(y) };
 }
 
+/**
+ * Distant BFS walls in hyperbolic multi-cut pieces can accumulate floating-point drift along opposite paths so
+ * w_i * w_j drifts noticeably from I, turning finite/discrete walks into overlapping ghost copies. Enforce
+ * exact Minkowski-orthonormal inverse pairing among approximate-inverse wall pairs.
+ */
+function pairWalls(walls, p0, N, mulTab) {
+  const used = new Uint8Array(walls.length);
+  const nearI = (P) => {
+    if (P[8] >= 1.05 || Math.abs(P[0] + P[4] + P[8] - 3) >= 0.02) return false;
+    for (let k = 0; k < 9; k++) if (Math.abs(P[k] - I3[k]) >= 0.15) return false;
+    return true;
+  };
+  for (let i = 0; i < walls.length; i++) {
+    if (nearI(mul3(walls[i].g, walls[i].g)) && mulTab[walls[i].vi * N + walls[i].vi] === 0) used[i] = 1;
+  }
+  for (let i = 0; i < walls.length; i++) {
+    if (used[i]) continue;
+    let bestJ = -1, bestT = 1.05;
+    for (let j = i + 1; j < walls.length; j++) {
+      if (used[j]) continue;
+      if (mulTab[walls[i].vi * N + walls[j].vi] !== 0) continue;
+      const P = mul3(walls[i].g, walls[j].g);
+      if (P[8] < bestT && nearI(P)) { bestT = P[8]; bestJ = j; }
+    }
+    if (bestJ >= 0) {
+      used[i] = used[bestJ] = 1;
+      const wi = walls[i], wj = walls[bestJ];
+      const keepI = wi.g[8] <= wj.g[8];
+      const src = keepI ? wi : wj, dst = keepI ? wj : wi;
+      src.g = tidyH(src.g);
+      src.w = fixPoint('H', apply3(src.g, p0));
+      dst.g = invIso('H', src.g);
+      dst.gInv = src.g.slice();
+      dst.w = fixPoint('H', apply3(dst.g, p0));
+      src.gInv = dst.g.slice();
+    }
+  }
+}
+
 /** buildClocks for the piece `base` of a surface (fluid-domain.js, baseFluidDomain), with what the piece says of its plane and of its open ends. */
 export function clocksOn(base, grp, tc) {
   const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
@@ -726,48 +758,12 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   // (a surface with no symmetry at all, the sphere 1 or the rosette 1•, has one copy, the whole of it, and no wall:
   // its one scroll stands at its point)
   if (!grp || !grp.faces || (!grp.faces.length && grp.kind === 'H')) return null;
-  const kind = grp.kind, p0 = Array.from(grp.p0);
-  const walls = tc && tc.walls && tc.walls.length === grp.faces.length
+  const kind = grp.kind, p0 = Array.from(grp.p0), on = !!(tc && tc.walls && tc.walls.length === grp.faces.length);
+  const walls = on
     ? tc.walls.map((wl) => ({ g: Array.from(wl.g), gInv: Array.from(wl.gInv), w: Array.from(wl.w), vi: wl.vi }))
     : grp.faces.map((M) => ({ g: Array.from(M), gInv: invIso(kind, M), w: fixPoint(kind, apply3(M, p0)), vi: 0 }));
-  const on = !!(tc && tc.walls && tc.walls.length === grp.faces.length);
   const N = on ? tc.N : 1, vals = on ? tc.vals : [{ p: [0], t: 0 }], mulTab = on ? tc.mul : new Int16Array([0]);
-  // Distant BFS walls in hyperbolic multi-cut pieces can accumulate floating-point drift along opposite paths so
-  // w_i * w_j drifts noticeably from I, turning finite/discrete walks into overlapping ghost copies. Enforce
-  // exact Minkowski-orthonormal inverse pairing among approximate-inverse wall pairs.
-  if (kind === 'H' && walls.length) {
-    const used = new Uint8Array(walls.length);
-    const nearI = (P) => {
-      if (P[8] >= 1.05 || Math.abs(P[0] + P[4] + P[8] - 3) >= 0.02) return false;
-      for (let k = 0; k < 9; k++) if (Math.abs(P[k] - I3[k]) >= 0.15) return false;
-      return true;
-    };
-    for (let i = 0; i < walls.length; i++) {
-      if (nearI(mul3(walls[i].g, walls[i].g)) && (!on || mulTab[walls[i].vi * N + walls[i].vi] === 0)) used[i] = 1;
-    }
-    for (let i = 0; i < walls.length; i++) {
-      if (used[i]) continue;
-      let bestJ = -1, bestT = 1.05;
-      for (let j = i + 1; j < walls.length; j++) {
-        if (used[j]) continue;
-        if (on && mulTab[walls[i].vi * N + walls[j].vi] !== 0) continue;
-        const P = mul3(walls[i].g, walls[j].g);
-        if (P[8] < bestT && nearI(P)) { bestT = P[8]; bestJ = j; }
-      }
-      if (bestJ >= 0) {
-        used[i] = used[bestJ] = 1;
-        const wi = walls[i], wj = walls[bestJ];
-        const keepI = wi.g[8] <= wj.g[8];
-        const src = keepI ? wi : wj, dst = keepI ? wj : wi;
-        src.g = tidyH(src.g);
-        src.w = fixPoint('H', apply3(src.g, p0));
-        dst.g = invIso('H', src.g);
-        dst.gInv = src.g.slice();
-        dst.w = fixPoint('H', apply3(dst.g, p0));
-        src.gInv = dst.g.slice();
-      }
-    }
-  }
+  if (kind === 'H') pairWalls(walls, p0, N, mulTab);
   const edge = kind === 'E' && flat && flat.frieze && flat.stripHalf > 0 ? (x) => flat.stripHalf - Math.abs(x[1]) : null;
   const most = kind === 'S' ? CLOCK_SPHERE_MOST : kind === 'H' ? CLOCK_HYP_MOST : Infinity;
   const turn = flat?.scrollAngle || 0;
@@ -833,6 +829,48 @@ export const clockBack = (set, vi) => !!set.vals[vi].r;
 export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[0] : 0);
 
 /**
+ * Walk the same group in a new camera. Retain the neighbourhood of each visited tile across H, E, and S,
+ * never a screen rank or visibility decision. Keep a generous generational cap (SC12) so steady Play never
+ * triggers periodic cold-walk wipes, pruning only entries older than the previous walk when over budget.
+ * Gives the walk's number.
+ */
+function nextWalk(cache, set, most) {
+  if (cache.set !== set) {
+    cache.set = set;
+    cache.seen = new Map();
+    cache.gen = 0;
+    cache.count = 0;
+  } else if ((cache.count ?? cache.seen.size) > 18 * most) {
+    const keepGen = (cache.gen || 0) - 1;
+    const nextSeen = new Map();
+    let keptCount = 0;
+    for (const [k, head] of cache.seen) {
+      let nh = null, nt = null;
+      for (let s = head; s; ) {
+        const nxt = s.next;
+        if (s.gen >= keepGen) {
+          s.next = null;
+          if (s.links) {
+            for (let w = 0; w < s.links.length; w++) {
+              const lw = s.links[w];
+              if (lw && lw.gen < keepGen) s.links[w] = null;
+            }
+          }
+          if (nt) nt.next = s; else nh = s;
+          nt = s;
+          keptCount++;
+        }
+        s = nxt;
+      }
+      if (nh) nextSeen.set(k, nh);
+    }
+    cache.seen = nextSeen;
+    cache.count = keptCount;
+  }
+  return (cache.gen = (cache.gen || 0) + 1);
+}
+
+/**
  * The copies of the piece to draw, by walking over the walls from one copy: [{ M, vi, p, rank }], where M carries
  * the home copy onto the copy, vi is its value, and p is where it carries the scroll's place. `seed`: the copy to
  * start from ({ M, vi }; the home copy if left out), or a list of them: the wanted copies may lie in parts of the
@@ -867,46 +905,7 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
   // Mix the cell coordinates into a small integer key. Hash collisions use the same full coordinate test
   // as two points in one cell. Most cells contain one entry, so avoid a separate array per entry.
   const keyOf = (ix, iy, iz) => Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791);
-  // Walk the same group in a new camera. Retain the neighbourhood of each visited tile across H, E, and S,
-  // never a screen rank or visibility decision. Keep a generous generational cap (SC12) so steady Play never
-  // triggers periodic cold-walk wipes, pruning only entries older than the previous walk when over budget.
-  let gen = 0;
-  if (cache) {
-    if (cache.set !== set) {
-      cache.set = set;
-      cache.seen = new Map();
-      cache.gen = 0;
-      cache.count = 0;
-    } else if ((cache.count ?? cache.seen.size) > 18 * most) {
-      const keepGen = (cache.gen || 0) - 1;
-      const nextSeen = new Map();
-      let keptCount = 0;
-      for (const [k, head] of cache.seen) {
-        let nh = null, nt = null;
-        for (let s = head; s; ) {
-          const nxt = s.next;
-          if (s.gen >= keepGen) {
-            s.next = null;
-            if (s.links) {
-              for (let w = 0; w < s.links.length; w++) {
-                const lw = s.links[w];
-                if (lw && lw.gen < keepGen) s.links[w] = null;
-              }
-            }
-            if (nt) nt.next = s; else nh = s;
-            nt = s;
-            keptCount++;
-          }
-          s = nxt;
-        }
-        if (nh) nextSeen.set(k, nh);
-      }
-      cache.seen = nextSeen;
-      cache.count = keptCount;
-    }
-    gen = cache.gen = (cache.gen || 0) + 1;
-  }
-  const seen = cache ? cache.seen : new Map();
+  const gen = cache ? nextWalk(cache, set, most) : 0, seen = cache ? cache.seen : new Map();
   const visit = {}, taken = new Set();
   const edge = 0.5 - margin * invCell;
   /**
