@@ -24,7 +24,7 @@ import { BAND_ID } from './chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
-import { inv3, mul3, toColMajor3, turnBetween } from './gl-math.js';
+import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
   createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics,
@@ -1046,7 +1046,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const scE = (Ge && Ge.chartId === 2 && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-      return Math.max(dPan + dRot, turnBetween((Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
+      return Math.max(dPan + dRot, turnAngle((Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
     }
     const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
     setSphereUniforms(bu, Gs);
@@ -1057,7 +1057,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     mul3(Vb, toColMajor3(V, scratchA), mat);
     gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
     const panPx = Math.hypot(Gs.ox - prevPan[0], Gs.oy - prevPan[1]) * Gs.S;
-    return Math.max(turnBetween(V, Vb) * (Gs.chartId === 0 ? Gs.Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S)), panPx);
+    return Math.max(turnAngle(V, Vb) * (Gs.chartId === 0 ? Gs.Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S)), panPx);
   }
 
   const api = {
