@@ -23,72 +23,86 @@ import { COS_PI_12, setMeshUniforms, bindHypChildDisplay, bindHypScreenUniforms,
 import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
+import { countPasses } from './fluid-display-metrics.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
 
 // Pre-allocated scratch containers reused across render() frames (zero hot-path allocations).
 const invO21Scratch = new Float64Array(9);
 
-export function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR, meshYMax, outW, outH, dprScale, filterVal, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj = null) {
-  const gl = ctx.gl;
-  bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, outH, dprScale);
-  gl.uniform1i(u.uDye, shownDyeFbo.attach(0));
-  bindLinMipUniforms(gl, u, linMipObj, ctx.DYE_RES, 8);
+// ---- the display's own pass
+
+/** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
+export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps) {
+  const { gl, currentDomain, DYE_RES } = ctx;
+  bindHypScreenUniforms(ctx, frame, F, u, outW, outH);
+  gl.uniform1i(u.uDye, F.shownDyeFbo.attach(0));
+  bindLinMipUniforms(gl, u, F.linMipObjH, DYE_RES, 8);
   gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);
-  gl.uniform1i(u.uDyeRes, ctx.DYE_RES);
+  gl.uniform1i(u.uDyeRes, DYE_RES);
   gl.uniform1i(u.uFilter, filterVal);
-  if (u.uUseMip != null) gl.uniform1f(u.uUseMip, useMip ? 1.0 : 0.0);
-  if (u.uHasFunnel != null) gl.uniform1i(u.uHasFunnel, ctx.currentDomain && ctx.currentDomain.hasFunnel ? 1 : 0);
+  if (u.uUseMip != null) gl.uniform1f(u.uUseMip, F.didMip ? 1.0 : 0.0);
+  if (u.uHasFunnel != null) gl.uniform1i(u.uHasFunnel, currentDomain && currentDomain.hasFunnel ? 1 : 0);
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
-  bindCuspDisplay(ctx, u, hasCusps, showCusps);
-  bindHypChildDisplay(ctx, u, hypChildOn, nTaps, mAlphaR, activePlay);
+  bindCuspDisplay(ctx, u, cusps);
 }
 
-function drawDisplayHPass(
-  ctx, frame, dispH, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-  hasCusps, showCusps, hypChildOn, useMip, outW, outH, nTaps, shutOpen, turnVal,
-  mAlphaR, activePlay, opaqueRim, dstLinear, prevM, flowX, linMipObj = null
-) {
-  const gl = ctx.gl, u = dispH.u;
+// (what a pass has of its own, written before each: its target's size; its moments, how much of the way back to prevM they
+//  cover and the turn of their noise; what the fine window fades by; whether it is the shutter's sharp picture)
+const displayPass = { outW: 0, outH: 0, nTaps: 0, open: 0, turn: 0, mAlphaR: 0, activePlay: false, opaqueRim: 0, dstLinear: 0, prevM: null, flowX: null };
+
+// The picture folded pixel by pixel, sharp (nTaps 0) or at each of the pass's moments.
+function drawDisplayHPass(ctx, frame, F, dispH, p) {
+  const { G, before } = frame, { M } = F;
+  const { gl, currentDomain } = ctx, u = dispH.u;
+  const { nTaps, prevM, flowX } = p;
   gl.useProgram(dispH.prog);
-  bindCommonDisplayHUniforms(ctx, frame, u, ctx.displayDye(), meshMode, meshR, meshYMax, outW, outH, outW / Math.max(1, frame.wPx), frame.shutFilter, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj);
+  bindCommonDisplayHUniforms(ctx, frame, F, u, p.outW, p.outH, frame.shutFilter, F.showCusps);
+  bindHypChildDisplay(ctx, u, F.hypChildOn, nTaps, p.mAlphaR, p.activePlay);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
-  frame.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, frame.G, nTaps > 1 ? prevM : null);
+  frame.uhpPeriod = uhpPeriodPx(currentDomain, M, G, nTaps > 1 ? prevM : null);
   gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);
   gl.uniform1i(u.uTaps, nTaps);
-  gl.uniform1f(u.uOpen, shutOpen);
-  gl.uniform1f(u.uTurn, turnVal);
-  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && frame.G.chartId !== 1 && frame.G.chartId !== BAND_ID ? frame.before?.zoomLogDelta || 0 : 0);
+  gl.uniform1f(u.uOpen, p.open);
+  gl.uniform1f(u.uTurn, p.turn);
+  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && G.chartId !== 1 && G.chartId !== BAND_ID ? before?.zoomLogDelta || 0 : 0);
   if (u.uZoomOffset != null && nTaps > 1) {
-    if (frame.G.deep) {
-      gl.uniform2f(u.uZoomOffset, frame.W * 0.5 - (frame.before?.zoomOffsetX || 0), frame.H * 0.5 - (frame.before?.zoomOffsetY || 0));
+    if (G.deep) {
+      gl.uniform2f(u.uZoomOffset, frame.W * 0.5 - (before?.zoomOffsetX || 0), frame.H * 0.5 - (before?.zoomOffsetY || 0));
     } else {
-      gl.uniform2f(u.uZoomOffset, frame.before?.zoomOffsetX || 0, frame.before?.zoomOffsetY || 0);
+      gl.uniform2f(u.uZoomOffset, before?.zoomOffsetX || 0, before?.zoomOffsetY || 0);
     }
   }
   if (prevM) gl.uniformMatrix3fv(u.uPicToDomPrev, false, toColMajor3(prevM, ctx.mat3Scratch));
-  gl.uniform1i(u.uWallCount, wallCount);
+  gl.uniform1i(u.uWallCount, F.wallCount);
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
-  if (u.uOpaqueRim != null) gl.uniform1f(u.uOpaqueRim, opaqueRim);
-  if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, dstLinear);
+  if (u.uOpaqueRim != null) gl.uniform1f(u.uOpaqueRim, p.opaqueRim);
+  if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, p.dstLinear);
   if (u.uFlowGen != null) {
     if (flowX) {
       const fd = flowX.br * flowX.br + flowX.bi * flowX.bi - flowX.k * flowX.k;
       gl.uniform4f(u.uFlowGen, flowX.k || 0, flowX.br || 0, flowX.bi || 0, fd);
     } else gl.uniform4f(u.uFlowGen, 0, 0, 0, 0);
   }
-  const hasColorSym = !!(ctx.currentDomain && ctx.currentDomain.colorSym);
+  const hasColorSym = !!(currentDomain && currentDomain.colorSym);
   const perm = (frame.picToDom && frame.picToDom.colorPerm) || [0, 1, 2];
   if (u.uColorSym != null) gl.uniform1i(u.uColorSym, hasColorSym ? 1 : 0);
   if (u.uColorPerm0 != null) gl.uniform3f(u.uColorPerm0, perm[0], perm[1], perm[2]);
-  bindInkBasis(gl, u, hasColorSym ? ctx.currentDomain.colorSym.basis : null);
+  bindInkBasis(gl, u, hasColorSym ? currentDomain.colorSym.basis : null);
   gl.bindVertexArray(ctx.emptyVao);
-  gl.drawArrays(gl.TRIANGLES, 0, drawVerts);
+  gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
 }
+
+// ---- the way of the picture over the exposure
+
+// (written again at each frame: the isometry of the step as a flow, flowX, the log of a zoom about a point beside it, radial,
+//  and the picture's way over the part of the step that is exposed, stepOpen; the shutter's two targets are baseW x baseH,
+//  of which this frame paints shutW x shutH)
+const hypFlow = { stepOpen: 0, radial: 0, flowX: null, flowTravelPx: 0, tabletUhpFlow: false, shortPasses: false, lowBlur: false, baseW: 0, baseH: 0, shutW: 0, shutH: 0 };
 
 // In the common disc coordinates the velocity is b + 2ikz - conj(b)z²,
 // plus a radial term r*z. Averaging the dot product over the unit disc
@@ -121,214 +135,253 @@ function previousFlowTravel(ctx, frame, X, radial) {
   return alignment >= 1 - 1e-12 ? frame.stepBeforePx : alignment * frame.stepBeforePx;
 }
 
-// (what the hyperbolic flow shutter's levers read, filled before each call)
+// (what the levers read, filled before each call)
 const flowShortPassesS = { G: null, fastTouchShut: false };
 const flowShortPassesOut = { tabletUhpFlow: false, shortPasses: false };
 const hypFlowLowBlurS = { tapCap: 0, tierR: 0, gpuHot: false, G: null, wPx: 0, hPx: 0, displayFilterKnob: undefined, stepRateKnob: undefined };
 const flowPassesS = { fastTouchShut: false, tabletUhpFlow: false, lowBlur: false, tentTravel: 0, FLOW_MAX_TAPS, shortPasses: false };
 const flowPassesOut = { n0: 1, n1: 0, n2: 0, passes: 2 };
-const bandReads = new Float32Array(8);
-export function renderHyperbolicShutterComposite(
-  ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-  mainOutFbo, hasCusps, showCusps, hypChildOn, useMip = false, linMipObj = null
-) {
-  const {
-    W, H, wPx, hPx, cx, cy, Rpx, curDpr, G, before, tierR,
-    useFastShutter, tapCap, shut, nTaps, shutOpen, turnVal, baseShutScale, mAlphaR,
-  } = frame;
-  const gl = ctx.gl;
-  const stepOpen = frameShutStep(frame);
 
+function measureHypFlow(ctx, frame, M, f) {
+  const { W, H, cx, cy, Rpx, G, before, shut, useFastShutter } = frame;
+  const stepOpen = f.stepOpen = frameShutStep(frame);
   // Always measure the exposed step. Halving a double turn's chord can
   // make a half turn look stationary and disable the flow passes entirely.
   const sShort = flowShortPassesS;
-  const radial = shut && G.chartId !== 1 && G.chartId !== BAND_ID ? before.zoomLogDelta || 0 : 0;
+  const radial = f.radial = shut && G.chartId !== 1 && G.chartId !== BAND_ID ? before.zoomLogDelta || 0 : 0;
   sShort.G = G; sShort.fastTouchShut = frame.fastTouchShut;
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
-  let flowX = null;
-  let flowTravelPx = 0;
+  f.tabletUhpFlow = tabletUhpFlow; f.shortPasses = shortPasses;
+  f.flowX = null;
+  f.flowTravelPx = 0;
   if (shut && useFastShutter && G.deep && radial) {
-    flowX = ZERO_FLOW_X;
+    f.flowX = ZERO_FLOW_X;
     const pvX = W * 0.5 - (before.zoomOffsetX || 0);
     const pvY = H * 0.5 - (before.zoomOffsetY || 0);
     const maxR = Math.max(
       Math.hypot(pvX, pvY), Math.hypot(W - pvX, pvY),
       Math.hypot(pvX, H - pvY), Math.hypot(W - pvX, H - pvY)
     );
-    flowTravelPx = maxR * Math.abs(radial) * stepOpen;
+    f.flowTravelPx = maxR * Math.abs(radial) * stepOpen;
   } else if (!G.deep && shut && useFastShutter && before && before.M && M) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
-    flowX = genLog(so21StepToPSU(Sstep), 1.0);
-    flowTravelPx = hypFlowTravelPx(G, W, H, flowX, stepOpen, Rpx);
-    if (radial) flowTravelPx += radialTravelPx(radial, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
+    f.flowX = genLog(so21StepToPSU(Sstep), 1.0);
+    f.flowTravelPx = hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
+    if (radial) f.flowTravelPx += radialTravelPx(radial, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
+}
+
+// How large the moving picture is painted before the passes go over it.
+function sizeHypShutter(ctx, frame, f) {
+  const { wPx, hPx, curDpr, G, tierR, tapCap, shutOpen, baseShutScale } = frame;
   // (the hot card and the two knobs are read at every call, in their order: each read does nothing else)
   const sBlur = hypFlowLowBlurS;
   sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx; sBlur.hPx = hPx;
   sBlur.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sBlur.stepRateKnob = ctx.readKnob('fluid.stepRate');
-  const lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wPx * hPx > 6e6 && mAlphaR > 0.20);
+  f.lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wPx * hPx > 6e6 && frame.mAlphaR > 0.20);
   // Allocate shutter FBOs at full device baseline (baseShutScale) once at rest and scale the active
   // viewport + uSrcScale during movingTouch (0.75x on tablet, 0.67x on phone) for zero FBO reallocation
   // and smooth restoration at rest without any pixel-intensity discontinuity.
-  const baseW = Math.max(64, Math.round(wPx * baseShutScale));
-  const baseH = Math.max(64, Math.round(hPx * baseShutScale));
-  if (frame.leastShutScale < 1 && flowX) {
+  f.baseW = Math.max(64, Math.round(wPx * baseShutScale));
+  f.baseH = Math.max(64, Math.round(hPx * baseShutScale));
+  if (frame.leastShutScale < 1 && f.flowX) {
     const hiResLeast = wPx * hPx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / (wPx * hPx))) : 1.0;
-    ctx.curShutScale = movingScale(flowTravelPx * (stepOpen / Math.max(1e-6, shutOpen)) * curDpr, Math.min(frame.leastShutScale, hiResLeast));
+    ctx.curShutScale = movingScale(f.flowTravelPx * (f.stepOpen / Math.max(1e-6, shutOpen)) * curDpr, Math.min(frame.leastShutScale, hiResLeast));
   }
   const curShutScale = ctx.curShutScale;
-  const shutW = Math.max(64, Math.min(baseW, Math.round(wPx * curShutScale)));
-  const shutH = Math.max(64, Math.min(baseH, Math.round(hPx * curShutScale)));
+  f.shutW = Math.max(64, Math.min(f.baseW, Math.round(wPx * curShutScale)));
+  f.shutH = Math.max(64, Math.min(f.baseH, Math.round(hPx * curShutScale)));
+}
+
+// ---- the passes along the flow
+
+// (the frame's passes, first to last n0, n1 and n2 moments, over reachT steps of which `soft` are the soft end)
+const passesOut = { n0: 1, n1: 0, n2: 0, passes: 2, reachT: 0, soft: 0 };
+
+// How many moments the frame has, in how many passes, and over how much of the way: told to the meter (ctx.lastFlowTaps).
+function planHypPasses(ctx, frame, f) {
+  const { flowX, radial, shortPasses } = f;
+  const tentT = f.stepOpen;
+  const tentTravel = f.flowTravelPx;
+  const sPasses = flowPassesS;
+  sPasses.fastTouchShut = frame.fastTouchShut; sPasses.tabletUhpFlow = f.tabletUhpFlow; sPasses.lowBlur = f.lowBlur; sPasses.tentTravel = tentTravel; sPasses.shortPasses = shortPasses;
+  const fPasses = plan.flowPasses(ctx.dev, sPasses, flowPassesOut);
+  let n0 = fPasses.n0, n1 = fPasses.n1, n2 = fPasses.n2;
+  const couldExtend = frame.shutFrames > 1 && frame.stepBeforePx > 0;
+  frame.stepBeforePx = previousFlowTravel(ctx, frame, flowX, radial);
+  const soft = softEndOf(ctx, frame, tentTravel), reachT = tentT * (1 + soft);
+  // Keep the sample spacing through a reversal, even on a long swipe.
+  // The first swipe after rest keeps the touch budget of flowPasses.
+  if (soft > 0 || ((!shortPasses || couldExtend) && tentTravel > n0 * n1 * n2 * TAP_PITCH_PX)) {
+    ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravel * (1 + soft), shortPasses));
+  }
+  const passes = n0 > 1 ? 3 : 2;
+  ctx.lastFlowTaps = {
+    // Density is per camera step. A partial exposure packs the same
+    // moments into a shorter distance and leaves part of the step bare.
+    n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(n0 * n1 * n2 / reachT + 1e-9), passes, jitter: false,
+    tentTravel, prevTravel: frame.stepBeforePx, steps: reachT,
+  };
+  const p = passesOut;
+  p.n0 = n0; p.n1 = n1; p.n2 = n2; p.passes = passes; p.reachT = reachT; p.soft = soft;
+  return p;
+}
+
+// What the flow's program is told once a frame. Gives whether its passes can keep to the disc's own mesh.
+function bindFlowProgram(ctx, frame, F, f, fu) {
+  const { W, H, cx, cy, Rpx, curDpr, G, before } = frame, { radial } = f;
+  const gl = ctx.gl, isUhpF = G.chartId === 1 || G.chartId === BAND_ID;
+  // The disc and Klein flows stay inside the disc. Clamping a tap to the
+  // viewport also stays inside when the centre is on screen. Leave room
+  // for the final AA edge and two bilinear reads at the active resolution.
+  const boundDisc = !G.deep && !isUhpF && cx >= 0 && cx <= W && cy >= 0 && cy <= H
+    && Rpx < Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  const guard = 4 * Math.max(W / f.shutW, H / f.shutH, 1 / curDpr);
+  setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? F.meshMode : 0, (Rpx + guard) / COS_PI_12, H);
+  gl.uniform1i(fu.uChart, G.chartId);
+  bindDeepUniforms(gl, fu, G);
+  bindRadialUniform(gl, fu, G);
+  gl.uniform4f(fu.uRect, cx, H - cy, G.deep ? 1 : Rpx, radial);
+  if (radial) {
+    if (G.deep) {
+      gl.uniform2f(fu.uZoomOffset, W * 0.5 - (before.zoomOffsetX || 0), H * 0.5 + (before.zoomOffsetY || 0));
+    } else {
+      gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
+    }
+  }
+  gl.uniform4f(fu.uUhp, H - G.y0, G.S, G.cosA, G.sinA);
+  gl.uniform2f(fu.uCssSize, W, H);
+  if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, f.shutW / f.baseW, f.shutH / f.baseH);
+  gl.uniform1f(fu.uDpr, curDpr);
+  gl.uniform1f(fu.uSrcFlipY, 0.0);
+  return boundDisc;
+}
+
+const bandReads = new Float32Array(8);
+
+// The passes `p` over the sharp picture, into the frame.
+function runHypPasses(ctx, frame, F, f, p) {
+  const { W, H, wPx, hPx, G } = frame, { mainOutFbo } = F;
+  const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
+  const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
+  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === 1 || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
+  gl.useProgram(fp.prog);
+  const boundDisc = bindFlowProgram(ctx, frame, F, f, fu);
+
+  const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow) => {
+    if (G.chartId === BAND_ID && !rim && !softNow && tau0 === -tau1) {
+      const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / H : shutW / W));
+      if (span) {
+        // Report actual texture reads, keeping the equivalent exposure
+        // density and the outer pass's interval spacing unchanged.
+        ctx.lastFlowTaps.total -= tapsCount - 2;
+        tapsCount = 2;
+        tau0 = -span / 2;
+        tau1 = span / 2;
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
+    if (outFbo === mainOutFbo) ctx.syncViewport(w, h);
+    else if (boundDisc) gl.clear(gl.COLOR_BUFFER_BIT); // No stale corners on reused targets.
+    gl.uniform2f(fu.uDstInv, 1 / w, 1 / h);
+    gl.uniform1i(fu.uSrc, srcFbo.attach(0));
+    gl.uniform1f(fu.uSrcLinear, srcLin);
+    gl.uniform1f(fu.uDstLinear, dstLin);
+    gl.uniform1f(fu.uApplyRim, rim);
+    gl.uniform1i(fu.uTaps, tapsCount);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA);
+    if (G.chartId === BAND_ID) {
+      // Combining samples requires bilinear filtering in linear light,
+      // equal weights and matching source and destination texel centres.
+      const pairs = rim && !softNow && srcLin && w === shutW && h === shutH &&
+        Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12
+        ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
+      gl.uniform1i(fu.uBandPairs, pairs);
+      if (pairs) gl.uniform2fv(fu.uBandReads, bandReads);
+    }
+    if (radial) {
+      // Same midpoints as the camera matrices. Centre the inner passes
+      // on zero so their scales multiply to the full exposure's scale.
+      const stride = radial * (tau1 - tau0) / tapsCount;
+      gl.uniform2f(fu.uRadiusStep, Math.exp(radial * tau0 + stride / 2), Math.exp(stride));
+    }
+    gl.uniform4fv(fu.uTapsMat, flowTapsBuf);
+    bindTapLight(ctx, fu, tapsCount, softNow);
+    gl.drawArrays(gl.TRIANGLES, 0, boundDisc ? F.drawVerts : 3);
+  };
+  const srgbF = shutTmpSrgb ? 1.0 : 0.0;
+  // Only the last pass spans the exposure. Each earlier pass fills one interval of the next,
+  // centred on its midpoint. The n0 * n1 * n2 moments then cover [0, reachT] evenly, none
+  // ahead of this pose, and none beyond the previous one but the soft end's, whose shape the
+  // last pass's weights are. Reuse the same two offscreen textures.
+  const span1 = reachT / n2;
+  let src = shutSharpFbo, dst = shutTmpFbo;
+  if (n0 > 1) {
+    const span0 = span1 / n1;
+    runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n0, -0.5 * span0, 0.5 * span0, 0);
+    src = shutTmpFbo;
+    dst = shutSharpFbo;
+  }
+  runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1, 0);
+  runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, 0, reachT, soft);
+}
+
+// The frame, by the passes along its flow.
+function exposeHypFlow(ctx, frame, F, f) {
+  const { W, H, cx, cy, G, before } = frame, gl = ctx.gl;
+  // 1. Render ONE sharp frame (single fold/px) with opaque disc interior into shutSharpFbo.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.shutSharpFbo.fbo);
+  ctx.syncViewport(f.shutW, f.shutH);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  const sharp = displayPass;
+  sharp.outW = f.shutW; sharp.outH = f.shutH; sharp.nTaps = 0; sharp.open = 0.0; sharp.turn = 0.0; sharp.mAlphaR = 0; sharp.activePlay = false;
+  sharp.opaqueRim = 1.0; sharp.dstLinear = ctx.shutTmpSrgb ? 1.0 : 0.0; sharp.prevM = null; sharp.flowX = null;
+  drawDisplayHPass(ctx, frame, F, ctx.displayHFastP, sharp);
+
+  // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
+  //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (stepOpen, in
+  //    steps: 1 is the whole way back to `before`), and behind it, where the frame is fast, the soft end.
+  const p = planHypPasses(ctx, frame, f);
+  runHypPasses(ctx, frame, F, f, p);
+  const history = ctx.lastHypFlow;
+  history.at = ctx.renderCount;
+  history.domain = ctx.domainSeq;
+  history.chart = G.chartId;
+  history.angle = frame.uhpAngle;
+  history.X = f.flowX;
+  history.radial = f.radial;
+  history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
+  history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
+  countPasses(ctx, p.passes);
+}
+
+// The frame in one pass, at rest or folded at each moment. (Where the flow passes cannot run: the same step and no longer,
+// `stepOpen` of the way back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
+function exposeHypOnce(ctx, frame, F, f) {
+  const { wPx, hPx, shut, nTaps } = frame, { stepOpen } = f;
+  ctx.lastFlowTaps = shut ? {
+    n1: nTaps, n2: 0, total: nTaps, effective: Math.floor(nTaps / stepOpen + 1e-9),
+    passes: 1, jitter: true, steps: stepOpen,
+  } : null;
+  const once = displayPass;
+  once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = frame.mAlphaR; once.activePlay = !!frame.playing;
+  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = f.flowX;
+  drawDisplayHPass(ctx, frame, F, frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(), once);
+}
+
+/** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
+export function drawHypPicture(ctx, frame, F) {
+  const { shut, useFastShutter, shutOpen } = frame, f = hypFlow;
+  measureHypFlow(ctx, frame, F.M, f);
+  sizeHypShutter(ctx, frame, f);
   const flowProgReady = ctx.peekFlowFluidHP
     ? ctx.peekFlowFluidHP
     : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
   const canFlowBlur = !!(
-    shut && useFastShutter && flowX && flowTravelPx * shutOpen >= 0.35 * stepOpen
-    && flowProgReady && ctx.ensureShutFbos(baseW, baseH)
+    shut && useFastShutter && f.flowX && f.flowTravelPx * shutOpen >= 0.35 * f.stepOpen
+    && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH)
   );
-  if (canFlowBlur) {
-    const shutSharpFbo = ctx.shutSharpFbo;
-    const shutTmpFbo = ctx.shutTmpFbo;
-    const shutTmpSrgb = ctx.shutTmpSrgb;
-    // 1. Render ONE sharp frame (single fold/px) with opaque disc interior into shutSharpFbo.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shutSharpFbo.fbo);
-    ctx.syncViewport(shutW, shutH);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    drawDisplayHPass(
-      ctx, frame, ctx.displayHFastP, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-      hasCusps, showCusps, hypChildOn, useMip, shutW, shutH, 0, 0.0, 0.0, 0, false,
-      1.0, shutTmpSrgb ? 1.0 : 0.0, null, null, linMipObj
-    );
-
-    // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
-    //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (tentT, in
-    //    steps: 1 is the whole way back to `before`), and behind it, where the frame is fast, the soft end.
-    const tentT = stepOpen;
-    const tentTravel = flowTravelPx;
-    const sPasses = flowPassesS;
-    sPasses.fastTouchShut = frame.fastTouchShut; sPasses.tabletUhpFlow = tabletUhpFlow; sPasses.lowBlur = lowBlur; sPasses.tentTravel = tentTravel; sPasses.shortPasses = shortPasses;
-    const fPasses = plan.flowPasses(ctx.dev, sPasses, flowPassesOut);
-    let n0 = fPasses.n0, n1 = fPasses.n1, n2 = fPasses.n2;
-    const couldExtend = frame.shutFrames > 1 && frame.stepBeforePx > 0;
-    frame.stepBeforePx = previousFlowTravel(ctx, frame, flowX, radial);
-    const soft = softEndOf(ctx, frame, tentTravel), reachT = tentT * (1 + soft);
-    // Keep the sample spacing through a reversal, even on a long swipe.
-    // The first swipe after rest keeps the touch budget of flowPasses.
-    if (soft > 0 || ((!shortPasses || couldExtend) && tentTravel > n0 * n1 * n2 * TAP_PITCH_PX)) {
-      ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravel * (1 + soft), shortPasses));
-    }
-    const passes = n0 > 1 ? 3 : 2;
-    ctx.lastFlowTaps = {
-      // Density is per camera step. A partial exposure packs the same
-      // moments into a shorter distance and leaves part of the step bare.
-      n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(n0 * n1 * n2 / reachT + 1e-9), passes, jitter: false,
-      tentTravel, prevTravel: frame.stepBeforePx, steps: reachT,
-    };
-    const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === 1 || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
-    gl.useProgram(fp.prog);
-    // The disc and Klein flows stay inside the disc. Clamping a tap to the
-    // viewport also stays inside when the centre is on screen. Leave room
-    // for the final AA edge and two bilinear reads at the active resolution.
-    const boundDisc = !G.deep && !isUhpF && cx >= 0 && cx <= W && cy >= 0 && cy <= H
-      && Rpx < Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
-    const guard = 4 * Math.max(W / shutW, H / shutH, 1 / curDpr);
-    setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? meshMode : 0, (Rpx + guard) / COS_PI_12, H);
-    gl.uniform1i(fu.uChart, G.chartId);
-    bindDeepUniforms(gl, fu, G);
-    bindRadialUniform(gl, fu, G);
-    gl.uniform4f(fu.uRect, cx, H - cy, G.deep ? 1 : Rpx, radial);
-    if (radial) {
-      if (G.deep) {
-        gl.uniform2f(fu.uZoomOffset, W * 0.5 - (before.zoomOffsetX || 0), H * 0.5 + (before.zoomOffsetY || 0));
-      } else {
-        gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
-      }
-    }
-    gl.uniform4f(fu.uUhp, H - G.y0, G.S, G.cosA, G.sinA);
-    gl.uniform2f(fu.uCssSize, W, H);
-    if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, shutW / baseW, shutH / baseH);
-    gl.uniform1f(fu.uDpr, curDpr);
-    gl.uniform1f(fu.uSrcFlipY, 0.0);
-
-    const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow = 0) => {
-      if (G.chartId === BAND_ID && !rim && !softNow && tau0 === -tau1) {
-        const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / H : shutW / W));
-        if (span) {
-          // Report actual texture reads, keeping the equivalent exposure
-          // density and the outer pass's interval spacing unchanged.
-          ctx.lastFlowTaps.total -= tapsCount - 2;
-          tapsCount = 2;
-          tau0 = -span / 2;
-          tau1 = span / 2;
-        }
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
-      if (outFbo === mainOutFbo) ctx.syncViewport(w, h);
-      else if (boundDisc) gl.clear(gl.COLOR_BUFFER_BIT); // No stale corners on reused targets.
-      gl.uniform2f(fu.uDstInv, 1 / w, 1 / h);
-      gl.uniform1i(fu.uSrc, srcFbo.attach(0));
-      gl.uniform1f(fu.uSrcLinear, srcLin);
-      gl.uniform1f(fu.uDstLinear, dstLin);
-      gl.uniform1f(fu.uApplyRim, rim);
-      gl.uniform1i(fu.uTaps, tapsCount);
-      fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA);
-      if (G.chartId === BAND_ID) {
-        // Combining samples requires bilinear filtering in linear light,
-        // equal weights and matching source and destination texel centres.
-        const pairs = rim && !softNow && srcLin && w === shutW && h === shutH &&
-          Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12
-          ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
-        gl.uniform1i(fu.uBandPairs, pairs);
-        if (pairs) gl.uniform2fv(fu.uBandReads, bandReads);
-      }
-      if (radial) {
-        // Same midpoints as the camera matrices. Centre the inner passes
-        // on zero so their scales multiply to the full exposure's scale.
-        const stride = radial * (tau1 - tau0) / tapsCount;
-        gl.uniform2f(fu.uRadiusStep, Math.exp(radial * tau0 + stride / 2), Math.exp(stride));
-      }
-      gl.uniform4fv(fu.uTapsMat, flowTapsBuf);
-      bindTapLight(ctx, fu, tapsCount, softNow);
-      gl.drawArrays(gl.TRIANGLES, 0, boundDisc ? drawVerts : 3);
-    };
-    const srgbF = shutTmpSrgb ? 1.0 : 0.0;
-    // Only the last pass spans the exposure. Each earlier pass fills one interval of the next,
-    // centred on its midpoint. The n0 * n1 * n2 moments then cover [0, reachT] evenly, none
-    // ahead of this pose, and none beyond the previous one but the soft end's, whose shape the
-    // last pass's weights are. Reuse the same two offscreen textures.
-    const span1 = reachT / n2;
-    let src = shutSharpFbo, dst = shutTmpFbo;
-    if (n0 > 1) {
-      const span0 = span1 / n1;
-      runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n0, -0.5 * span0, 0.5 * span0);
-      src = shutTmpFbo;
-      dst = shutSharpFbo;
-    }
-    runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1);
-    runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, 0, reachT, soft);
-    const history = ctx.lastHypFlow;
-    history.at = ctx.renderCount;
-    history.domain = ctx.domainSeq;
-    history.chart = G.chartId;
-    history.angle = frame.uhpAngle;
-    history.X = flowX;
-    history.radial = radial;
-    history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
-    history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
-    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', passes);
-  } else {
-    ctx.lastFlowTaps = shut ? {
-      n1: nTaps, n2: 0, total: nTaps, effective: Math.floor(nTaps / stepOpen + 1e-9),
-      passes: 1, jitter: true, steps: stepOpen,
-    } : null;
-    // (the one-pass shutter, where the flow passes cannot run: the same step and no longer, `stepOpen` of the way
-    //  back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
-    drawDisplayHPass(
-      ctx, frame, useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(),
-      M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-      hasCusps, showCusps, hypChildOn, useMip, wPx, hPx, nTaps, stepOpen, turnVal, mAlphaR, !!frame.playing,
-      0.0, 0.0, shut ? before.M : null, flowX, linMipObj
-    );
-  }
+  if (canFlowBlur) exposeHypFlow(ctx, frame, F, f);
+  else exposeHypOnce(ctx, frame, F, f);
 }

@@ -3,20 +3,12 @@
 
 import { unproject as unprojectHyp, BAND_ID } from './chart.js';
 import { flag } from './flags.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hypToDisc } from './hyp.js';
-import { CHILD_PPT_THRESHOLD, computeHypChildPlan, computeViewportPptGrid, discDetailRadius } from './fluid-quality.js';
-import { apply3 } from './gl-math.js';
+import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
+import { CHILD_PPT_THRESHOLD, computeHypChildPlan, computeViewportPptGrid, discDetailRadius, reachInWindow } from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
 
-const uhpProbesBase = [
-  [0, 0], [0, 0], [0, 0], [0, 0],
-  [0, 0], [0, 0], [0, 0], [0, 0],
-  [0, 0], [0, 0], [0, 0],
-];
-const hypSyncScratch = { hypPlan: null, parentGridH: null, hypChildOn: false };
-
-// (what the hyperbolic fine window's levers read, filled before each call)
+// (what the levers read, filled before each call)
 const uhpCentreS = { zoom: 1, vBot: 0, vTop: 0 };
 const uhpProbesS = { zoom: 1 };
 const hypChildEnterPptS = { chart: 'disc', args: null, cuspCount: 0, zoom: 1, wallCountH: 0, DYE_RES: 0, tierR: 0 };
@@ -26,89 +18,73 @@ const hypChildEnterS = {
   isUhpH: false, enterPptH: 0, stayPptH: 0, lowTierH: false, hypFlagOn: false, parentGridH: null,
 };
 const hypChildEnterOut = { syncEnterPptH: 0, syncExitPptH: 0, wantHypEnter: false, wantHypStay: false };
-export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
-  const { W, H, chart, uhpAngle, zoom, G, curDpr, tierR, zooming, shut } = frame;
-  const currentDomain = ctx.currentDomain;
-  const activeMovingTouch = ctx.activeMovingTouch;
-  const DYE_RES = ctx.DYE_RES;
-  const simTime = ctx.simTime;
 
-  const activePlayOrPaintH = !!(frame.playing || frame.painting);
-  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G });
-  if (G.chartId === 1 && !hypPlan.fullViewport) {
-    const vBot = Math.max(0.04, (G.y0 - H) / Math.max(10, G.S));
-    const vTop = Math.max(vBot + 0.25, (G.y0 - 4) / Math.max(10, G.S));
-    const tallOrSquare = H >= 0.9 * W;
-    const tallPhone = !!(ctx.dev.isPhone && H >= 1.35 * W);
-    const sCentre = uhpCentreS;
-    sCentre.zoom = zoom; sCentre.vBot = vBot; sCentre.vTop = vTop;
-    const baseVCenter = plan.uhpCentre(ctx.dev, sCentre);
-    // On tall portrait phones (`412x915`, `443x771`), focus the child window on the upper ~70%
-    // where the parent grid stretches (`ppt > 1`), snapping `curHalfR` cleanly to 0.50 while
-    // keeping 1:1 / landscape UHP framing (`0.78 * vTop`, `0.76 * H`) unchanged.
-    const vCenter = tallOrSquare ? Math.max(baseVCenter, (tallPhone ? 0.75 : 0.78) * vTop) : baseVCenter;
-    const C = hypMul(hypRot(-G.uhpAngle), hypTy(Math.log(vCenter)));
-    const Cinv = hypInv(C);
-    uhpProbesS.zoom = zoom;
-    const extraMid = plan.uhpProbes(ctx.dev, uhpProbesS);
-    const xLeft = Math.min(8, 0.02 * W);
-    const xRight = Math.max(W - 8, 0.98 * W);
-    uhpProbesBase[0][0] = 0.5 * W; uhpProbesBase[0][1] = 4;
-    uhpProbesBase[1][0] = xLeft;   uhpProbesBase[1][1] = 4;
-    uhpProbesBase[2][0] = xRight;  uhpProbesBase[2][1] = 4;
-    uhpProbesBase[3][0] = xLeft;   uhpProbesBase[3][1] = 0.35 * H;
-    uhpProbesBase[4][0] = xRight;  uhpProbesBase[4][1] = 0.35 * H;
-    let probeCount = 5;
-    if (tallOrSquare) {
-      const botY = (tallPhone ? 0.70 : 0.76) * H;
-      uhpProbesBase[5][0] = xLeft;   uhpProbesBase[5][1] = 0.55 * H;
-      uhpProbesBase[6][0] = xRight;  uhpProbesBase[6][1] = 0.55 * H;
-      uhpProbesBase[7][0] = xLeft;   uhpProbesBase[7][1] = botY;
-      uhpProbesBase[8][0] = 0.5 * W; uhpProbesBase[8][1] = botY;
-      uhpProbesBase[9][0] = xRight;  uhpProbesBase[9][1] = botY;
-      probeCount = 10;
-    } else if (extraMid) {
-      uhpProbesBase[5][0] = xLeft;  uhpProbesBase[5][1] = 0.50 * H;
-      uhpProbesBase[6][0] = xRight; uhpProbesBase[6][1] = 0.50 * H;
-      probeCount = 7;
-    }
-    uhpProbesBase[probeCount][0] = 0.5 * W;
-    uhpProbesBase[probeCount][1] = Math.min(H - 6, G.y0 - 6);
-    probeCount++;
-    const minVPtRatio = tallOrSquare ? 0.16 : 0.25;
-    let maxCoord = 0.22;
-    for (let i = 0; i < probeCount; i++) {
-      const px = uhpProbesBase[i][0];
-      const py = uhpProbesBase[i][1];
-      const unp = unprojectHyp(G, px, py);
-      if (!unp) continue;
-      const vPt = (G.y0 - py) / Math.max(10, G.S);
-      if (vPt < minVPtRatio * vCenter) continue;
-      const qL = apply3(Cinv, unp.p);
-      qL[2] = Math.hypot(1, qL[0], qL[1]);
-      const zL = hypToDisc(qL);
-      const m = Math.max(Math.abs(zL[0]), Math.abs(zL[1]));
-      if (m > maxCoord) maxCoord = m;
-    }
-    const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-    hypPlan = { C, Cinv, wantHalfR, vCenter };
+// (the places of the half-plane's picture that its window is measured by, written again at each frame)
+const uhpProbes = Array.from({ length: 11 }, () => [0, 0]);
+const setProbe = (i, x, y) => { uhpProbes[i][0] = x; uhpProbes[i][1] = y; };
+
+// The half-plane's window: about the upper part of the picture, and as far as the probes across it.
+function placeUhpWindow(ctx, frame) {
+  const { W, H, zoom, G } = frame;
+  const vBot = Math.max(0.04, (G.y0 - H) / Math.max(10, G.S));
+  const vTop = Math.max(vBot + 0.25, (G.y0 - 4) / Math.max(10, G.S));
+  const tallOrSquare = H >= 0.9 * W;
+  const tallPhone = !!(ctx.dev.isPhone && H >= 1.35 * W);
+  const sCentre = uhpCentreS;
+  sCentre.zoom = zoom; sCentre.vBot = vBot; sCentre.vTop = vTop;
+  const baseVCenter = plan.uhpCentre(ctx.dev, sCentre);
+  // On tall portrait phones (`412x915`, `443x771`), focus the child window on the upper ~70%
+  // where the parent grid stretches (`ppt > 1`), snapping `curHalfR` cleanly to 0.50 while
+  // keeping 1:1 / landscape UHP framing (`0.78 * vTop`, `0.76 * H`) unchanged.
+  const vCenter = tallOrSquare ? Math.max(baseVCenter, (tallPhone ? 0.75 : 0.78) * vTop) : baseVCenter;
+  const C = hypMul(hypRot(-G.uhpAngle), hypTy(Math.log(vCenter)));
+  const Cinv = hypInv(C);
+  uhpProbesS.zoom = zoom;
+  const extraMid = plan.uhpProbes(ctx.dev, uhpProbesS);
+  const xLeft = Math.min(8, 0.02 * W);
+  const xRight = Math.max(W - 8, 0.98 * W);
+  setProbe(0, 0.5 * W, 4);
+  setProbe(1, xLeft, 4);
+  setProbe(2, xRight, 4);
+  setProbe(3, xLeft, 0.35 * H);
+  setProbe(4, xRight, 0.35 * H);
+  let probeCount = 5;
+  if (tallOrSquare) {
+    const botY = (tallPhone ? 0.70 : 0.76) * H;
+    setProbe(5, xLeft, 0.55 * H);
+    setProbe(6, xRight, 0.55 * H);
+    setProbe(7, xLeft, botY);
+    setProbe(8, 0.5 * W, botY);
+    setProbe(9, xRight, botY);
+    probeCount = 10;
+  } else if (extraMid) {
+    setProbe(5, xLeft, 0.50 * H);
+    setProbe(6, xRight, 0.50 * H);
+    probeCount = 7;
   }
-  let wantHalfR = hypPlan.wantHalfR;
-  const parentGridH = computeViewportPptGrid(currentDomain, chart, {
-    W,
-    H,
-    zoom,
-    uhpAngle,
-    G,
-    dpr: curDpr,
-    dyeRes: DYE_RES,
-    M,
-    maxFoldSteps: ctx.MAX_FOLD_STEPS,
-  });
-  const parentPhysPptH = parentGridH.worstPpt;
-  const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
-  const existingHypZoom = ctx.hypZoomGL;
-  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
+  setProbe(probeCount, 0.5 * W, Math.min(H - 6, G.y0 - 6));
+  probeCount++;
+  const minVPtRatio = tallOrSquare ? 0.16 : 0.25;
+  let maxCoord = 0.22;
+  for (let i = 0; i < probeCount; i++) {
+    const px = uhpProbes[i][0];
+    const py = uhpProbes[i][1];
+    const unp = unprojectHyp(G, px, py);
+    if (!unp) continue;
+    const vPt = (G.y0 - py) / Math.max(10, G.S);
+    if (vPt < minVPtRatio * vCenter) continue;
+    const m = reachInWindow(Cinv, unp.p);
+    if (m > maxCoord) maxCoord = m;
+  }
+  const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
+  return { C, Cinv, wantHalfR, vCenter };
+}
+
+// Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
+// chart, device and surface (hypChildEnterPptOut). Gives the window's reach, `wantHalfR` or less where detail needs less.
+function askHypWindow(ctx, frame, wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn) {
+  const { chart, zoom, G, curDpr, tierR, shut } = frame;
+  const { currentDomain, DYE_RES } = ctx;
   // (the thresholds' lever is asked after the two counts that stood between its two runs: what it moved past them
   //  does nothing but compute)
   const cuspCount = ctx.cuspGL ? ctx.cuspGL.count() : 0;
@@ -127,12 +103,41 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     wantHalfR = reach + (wantHalfR - reach) * Math.max(0, (zoom - 1.45) / 0.15);
   }
   const sWant = hypChildEnterS;
-  sWant.hypWasActive = hypWasActive; sWant.shut = shut; sWant.activePlayOrPaintH = activePlayOrPaintH; sWant.zoom = zoom; sWant.highCuspTabletUhp = highCuspTabletUhp;
+  sWant.hypWasActive = hypWasActive; sWant.shut = shut; sWant.activePlayOrPaintH = !!(frame.playing || frame.painting); sWant.zoom = zoom; sWant.highCuspTabletUhp = highCuspTabletUhp;
   sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = parentGridH;
   // Retain a window opened by zoom until the parent can take over.
   // Opening one from rest here is costly on a fast wheel pan.
   if (fineJets && hypWasActive) sWant.stayPptH = Math.min(stayPptH, 1.35);
-  const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
+  plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
+  return wantHalfR;
+}
+
+const hypSyncOut = { hypPlan: null, parentGridH: null, hypChildOn: false };
+
+/** The fine window's step in this frame. Gives where it was to stand, how fine the parent's ink is, and whether it is shown. */
+export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
+  const { W, H, chart, uhpAngle, zoom, G, curDpr, tierR, zooming, shut } = frame;
+  const { currentDomain, activeMovingTouch, DYE_RES, simTime } = ctx;
+
+  const activePlayOrPaintH = !!(frame.playing || frame.painting);
+  let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G });
+  if (G.chartId === 1 && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
+  const parentGridH = computeViewportPptGrid(currentDomain, chart, {
+    W,
+    H,
+    zoom,
+    uhpAngle,
+    G,
+    dpr: curDpr,
+    dyeRes: DYE_RES,
+    M,
+    maxFoldSteps: ctx.MAX_FOLD_STEPS,
+  });
+  const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
+  const existingHypZoom = ctx.hypZoomGL;
+  const hypWasActive = !!(existingHypZoom && existingHypZoom.isActive());
+  const wantHalfR = askHypWindow(ctx, frame, hypPlan.wantHalfR, parentGridH, lowTierH, hypWasActive, hypFlagOn);
+  const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = hypChildEnterOut;
   // Zoom alone can request refinement even when the whole disc is
   // outside the viewport. Let any previous texture fade in its own frame.
   const visible = hypPlan.visible !== false;
@@ -147,26 +152,29 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     hypChildOn = !!(hzgCur && hzgCur.isActive());
   } else if (hStep) {
     const isFade = hStep === 'fade';
-    const zH = isFade ? 1.0 : zoom, pPptH = isFade ? 0 : parentPhysPptH;
     const planWinHalf = hypPlan.winMode === 0 && hypPlan.winHalf && wantHalfR < hypPlan.wantHalfR
       ? [Math.min(hypPlan.winHalf[0], wantHalfR), Math.min(hypPlan.winHalf[1], wantHalfR)]
       : hypPlan.winHalf || null;
-    const winOpts = {
+    // (the window as the picture asks for it, for the view it keeps and for its step alike)
+    const want = {
+      M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: isFade ? 1.0 : zoom,
+      enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID,
       winMode: hypPlan.winMode || 0,
       winCenter: hypPlan.winCenter || null,
       winHalf: planWinHalf,
       feather: hypPlan.feather || 0.085,
     };
+    const parentPpt = isFade ? 0 : parentGridH.worstPpt;
     hypChildOn = applyChildStep(
       ctx, 'lastViewH', existingHypZoom, hStep, currentDomain,
-      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPhysPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID, ...winOpts },
-      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID, ...winOpts, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFade ? null : { dyeOnly: ctx.dyeOnly }) },
+      { ...want, parentPhysPpt: parentPpt },
+      { ...want, parentPpt, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFade ? null : { dyeOnly: ctx.dyeOnly }) },
       shut, activePlayOrPaintH, activeMovingTouch,
     );
   }
 
-  hypSyncScratch.hypPlan = hypPlan;
-  hypSyncScratch.parentGridH = parentGridH;
-  hypSyncScratch.hypChildOn = hypChildOn;
-  return hypSyncScratch;
+  hypSyncOut.hypPlan = hypPlan;
+  hypSyncOut.parentGridH = parentGridH;
+  hypSyncOut.hypChildOn = hypChildOn;
+  return hypSyncOut;
 }

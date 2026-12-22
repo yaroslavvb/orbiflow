@@ -9,10 +9,7 @@ import {
   anyCuspVisible,
 } from './fluid-gl-cusps.js';
 import { bindHypScreenUniforms } from './fluid-display-uniforms.js';
-
-const _staticUvCand = new Float64Array(29);
-
-const hypUvScratch = { showCusps: false, needCuspUv: false, canCacheUv: false };
+import { countPasses } from './fluid-display-metrics.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):
@@ -45,17 +42,15 @@ export function uhpPeriodPx(domain, M, G, before = null) {
   return 0;
 }
 
-export function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts, isUhp, hasCusps) {
-  const { W, H, wPx, hPx, cx, cy, Rpx, G, shut, cuspCadenceR } = frame;
-  const gl = ctx.gl;
-  const uvCache = ctx.uvCache;
-  const staticUvKey = uvCache.key;
-  const domainSeq = ctx.domainSeq;
-  const cuspGL = ctx.cuspGL;
-  const cuspState = ctx.cuspState;
+// (the picture of this frame, by every number that says where its pixels fall)
+const staticUvCand = new Float64Array(29);
 
-  const cand = _staticUvCand;
-  cand[0] = domainSeq; cand[1] = wPx; cand[2] = hPx; cand[3] = W; cand[4] = H;
+// Whether the picture stands where it stood a frame ago, by those numbers: kept in the cache's key, whose streak counts the
+// frames since it moved, and which is no longer good once it has.
+function standsStill(ctx, frame, M) {
+  const { W, H, wPx, hPx, cx, cy, Rpx, G } = frame;
+  const uvCache = ctx.uvCache, staticUvKey = uvCache.key, cand = staticUvCand;
+  cand[0] = ctx.domainSeq; cand[1] = wPx; cand[2] = hPx; cand[3] = W; cand[4] = H;
   // (a radial view, chart 5: which of them and its number stand where the half-plane's rim and unit do, which it has not)
   const radialG = G.chartId === 5;
   cand[5] = G.chartId; cand[6] = radialG ? G.rk : G.y0; cand[7] = radialG ? G.ra : G.S; cand[8] = G.cosA; cand[9] = G.sinA;
@@ -68,7 +63,7 @@ export function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, mes
   } else {
     cand[22] = 0; cand[23] = 0; cand[24] = 0; cand[25] = 0; cand[26] = 0; cand[27] = 0; cand[28] = 0;
   }
-  let sameKey = !shut;
+  let sameKey = !frame.shut;
   for (let i = 0; sameKey && i < 29; i++) sameKey = staticUvKey[i] === cand[i];
   if (sameKey) {
     uvCache.streak++;
@@ -77,73 +72,88 @@ export function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, mes
     uvCache.streak = 0;
     uvCache.valid = false;
   }
+  return sameKey;
+}
+
+// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside).
+function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
+  const { wPx, hPx, G } = frame, { M } = F;
+  const { gl, uvCache, cuspGL } = ctx;
+  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== cusps) {
+    if (typeof ctx.acquireUvCacheFbo === 'function') {
+      ctx.acquireUvCacheFbo(wPx, hPx, fmt, cusps);
+    } else {
+      if (uvCache.fbo) {
+        gl.deleteFramebuffer(uvCache.fbo.fbo);
+        gl.deleteTexture(uvCache.fbo.tex);
+      }
+      uvCache.fbo = ctx.createFbo(wPx, hPx, fmt.internal, fmt.format, fmt.type, gl.NEAREST);
+      uvCache.fbo.isCusp = cusps;
+    }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
+  ctx.syncViewport(wPx, hPx);
+  const bakeDisplayUvP = ctx.bakeDisplayUvP, u = bakeDisplayUvP.u;
+  gl.useProgram(bakeDisplayUvP.prog);
+  bindHypScreenUniforms(ctx, frame, F, u, wPx, hPx);
+  gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
+  uvCache.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, G);
+  gl.uniform1f(u.uUhpPeriod, uvCache.uhpPeriod);
+  gl.uniform1i(u.uWallCount, F.wallCount);
+  gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
+  gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
+  if (u.uHasFunnel != null) {
+    gl.uniform1i(u.uHasFunnel, ctx.currentDomain && ctx.currentDomain.hasFunnel ? 1 : 0);
+  }
+  if (cusps && typeof cuspGL.bindBakeUniforms === 'function') {
+    cuspGL.bindBakeUniforms(u);
+  } else if (u.uCuspCount != null) {
+    gl.uniform1i(u.uCuspCount, 0);
+  }
+  gl.bindVertexArray(ctx.emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
+  countPasses(ctx, 1);
+  uvCache.valid = true;
+  uvCache.bakedDomainSeq = ctx.domainSeq;
+}
+
+/**
+ * Before the picture is drawn: whether its cusps are shown (F.showCusps), whether its places can be kept (F.canCacheUv) and
+ * with the cusps' beside them (F.needCuspUv), and the keeping itself, once it has stood a frame.
+ */
+export function keepStaticUv(ctx, frame, F) {
+  const { W, H, wPx, hPx, cx, cy, Rpx, G, shut, cuspCadenceR } = frame;
+  const { M, hasCusps } = F;
+  const { uvCache, cuspState, currentDomain, displayUvCuspFmt, displayUvFmt } = ctx;
+  const sameKey = standsStill(ctx, frame, M);
 
   if (hasCusps && (!sameKey || !cuspState.visValid)) {
-    updateCuspVisibility(cuspState, ctx.currentDomain, G, cx, cy, Rpx, W, H, M, ctx.inradiusCosh, ctx.MAX_FOLD_STEPS, frame.activeMovingTouch ? 9 : 15);
+    updateCuspVisibility(cuspState, currentDomain, G, cx, cy, Rpx, W, H, M, ctx.inradiusCosh, ctx.MAX_FOLD_STEPS, frame.activeMovingTouch ? 9 : 15);
   }
-  const cuspCount = hasCusps ? cuspGL.count() : 0;
+  const cuspCount = hasCusps ? ctx.cuspGL.count() : 0;
   const showCusps = hasCusps && cuspCadenceR !== 'off' && (cuspCadenceR !== 'zoom' || anyCuspZoomed(cuspState, cuspCount));
   const anyCuspVis = showCusps ? anyCuspVisible(cuspState, cuspCount) : false;
-  const displayUvCuspFmt = ctx.displayUvCuspFmt;
-  const displayUvFmt = ctx.displayUvFmt;
-  const hasColorSym = !!(ctx.currentDomain && ctx.currentDomain.colorSym);
+  const hasColorSym = !!(currentDomain && currentDomain.colorSym);
   const needCuspUv = showCusps && !!displayUvCuspFmt;
   const canCacheUv = hasColorSym
     ? false
     : (!showCusps
       ? !!displayUvFmt
       : (needCuspUv || (!anyCuspVis && !!displayUvFmt)));
-  const activeUvFmt = needCuspUv ? displayUvCuspFmt : displayUvFmt;
   if (uvCache.fbo && uvCache.fbo.isCusp !== needCuspUv) uvCache.valid = false;
 
   const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);
   if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
     ctx.stageCorePending('H');
   }
-  if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== domainSeq) && !uvCache.valid && (!isUhp || meshYMax > 0)) {
-    if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== needCuspUv) {
-      if (typeof ctx.acquireUvCacheFbo === 'function') {
-        ctx.acquireUvCacheFbo(wPx, hPx, activeUvFmt, needCuspUv);
-      } else {
-        if (uvCache.fbo) {
-          gl.deleteFramebuffer(uvCache.fbo.fbo);
-          gl.deleteTexture(uvCache.fbo.tex);
-        }
-        uvCache.fbo = ctx.createFbo(wPx, hPx, activeUvFmt.internal, activeUvFmt.format, activeUvFmt.type, gl.NEAREST);
-        uvCache.fbo.isCusp = needCuspUv;
-      }
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
-    ctx.syncViewport(wPx, hPx);
-    const bakeDisplayUvP = ctx.bakeDisplayUvP;
-    gl.useProgram(bakeDisplayUvP.prog);
-    bindHypScreenUniforms(ctx, frame, bakeDisplayUvP.u, meshMode, meshR, meshYMax, wPx, hPx, 1);
-    gl.uniformMatrix3fv(bakeDisplayUvP.u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
-    uvCache.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, G);
-    gl.uniform1f(bakeDisplayUvP.u.uUhpPeriod, uvCache.uhpPeriod);
-    gl.uniform1i(bakeDisplayUvP.u.uWallCount, wallCount);
-    gl.uniform1i(bakeDisplayUvP.u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
-    gl.uniform1f(bakeDisplayUvP.u.uInradiusCosh, ctx.inradiusCosh);
-    if (bakeDisplayUvP.u.uHasFunnel != null) {
-      gl.uniform1i(bakeDisplayUvP.u.uHasFunnel, ctx.currentDomain && ctx.currentDomain.hasFunnel ? 1 : 0);
-    }
-    if (needCuspUv && typeof cuspGL.bindBakeUniforms === 'function') {
-      cuspGL.bindBakeUniforms(bakeDisplayUvP.u);
-    } else if (bakeDisplayUvP.u.uCuspCount != null) {
-      gl.uniform1i(bakeDisplayUvP.u.uCuspCount, 0);
-    }
-    gl.bindVertexArray(ctx.emptyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, drawVerts);
-    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', 1);
-    uvCache.valid = true;
-    uvCache.bakedDomainSeq = domainSeq;
+  if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
+    bakeDisplayUv(ctx, frame, F, needCuspUv ? displayUvCuspFmt : displayUvFmt, needCuspUv);
     // Pre-allocate full-size shutter FBOs while at rest so the very first fast swipe/turn
     // never stalls deleting and reallocating two full-resolution Retina textures mid-gesture.
     ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
   }
 
-  hypUvScratch.showCusps = showCusps;
-  hypUvScratch.needCuspUv = needCuspUv;
-  hypUvScratch.canCacheUv = canCacheUv;
-  return hypUvScratch;
+  F.showCusps = showCusps;
+  F.needCuspUv = needCuspUv;
+  F.canCacheUv = canCacheUv;
 }

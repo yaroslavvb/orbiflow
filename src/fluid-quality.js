@@ -283,6 +283,14 @@ function discWindow(g, W, H) {
   return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
 }
 
+/** How far from a window's middle the point `p` stands in the disc about it: the larger of its two coordinates there. */
+export function reachInWindow(Cinv, p) {
+  const qL = apply3(Cinv, p);
+  qL[2] = Math.hypot(1, qL[0], qL[1]);
+  const zL = hypToDisc(qL);
+  return Math.max(Math.abs(zL[0]), Math.abs(zL[1]));
+}
+
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
@@ -346,10 +354,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
       // Cover upper and mid visible UHP region cleanly at 1x
       const vPt = (g.y0 - probes[i][1]) / Math.max(10, g.S);
       if (tallOrSquare ? (vPt < 0.16 * vCenter) : (vPt < 0.48 * vCenter && vBot < 0.25)) continue;
-      const qL = apply3(Cinv, unp.p);
-      qL[2] = Math.hypot(1, qL[0], qL[1]);
-      const zL = hypToDisc(qL);
-      const m = Math.max(Math.abs(zL[0]), Math.abs(zL[1]));
+      const m = reachInWindow(Cinv, unp.p);
       if (m > maxCoord) maxCoord = m;
     }
     const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.03)));

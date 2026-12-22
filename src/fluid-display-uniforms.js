@@ -20,8 +20,8 @@ export function setMeshUniforms(gl, u, cx, cy, W, H, meshMode, meshR, meshYMax) 
   if (u.uMeshYMax != null) gl.uniform1f(u.uMeshYMax, meshYMax);
 }
 
-export function bindHypChildDisplay(ctx, u, hypOn = false, nTaps = 0, mAlphaR = 0, activePlay = false) {
-  if (!u) return;
+/** The hyperbolic fine window (`hypOn`: it is shown), faded where the frame has many moments or moves fast. */
+export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
   const gl = ctx.gl;
   const hypZoomGL = ctx.hypZoomGL;
   const mat3Scratch = ctx.mat3Scratch;
@@ -72,14 +72,15 @@ export function bindHypChildDisplay(ctx, u, hypOn = false, nTaps = 0, mAlphaR = 
   }
 }
 
-export function bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, outH, dprScale) {
-  const { W, H, cx, cy, Rpx, curDpr, G } = frame;
+/** The hyperbolic picture's chart, on the mesh it is drawn on (F: fluid-display-hyp.js), for a target of outW x outH. */
+export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH) {
+  const { W, H, wPx, cx, cy, Rpx, curDpr, G } = frame;
   const gl = ctx.gl;
-  setMeshUniforms(gl, u, cx, cy, W, H, G.deep ? 0 : meshMode, meshR, meshYMax);
+  setMeshUniforms(gl, u, cx, cy, W, H, G.deep ? 0 : F.meshMode, F.meshR, F.meshYMax);
   gl.uniform1i(u.uChart, G.chartId);
   gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
   gl.uniform1f(u.uRpx, G.deep ? 1 : Rpx);
-  gl.uniform1f(u.uDpr, curDpr * dprScale);
+  gl.uniform1f(u.uDpr, curDpr * (outW / Math.max(1, wPx)));
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
   bindDeepUniforms(gl, u, G);
   bindRadialUniform(gl, u, G);
@@ -94,9 +95,10 @@ export function bindInkBasis(gl, u, basis) {
   if (u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, basis.Minv);
 }
 
-export function bindCuspDisplay(ctx, u, hasCusps, show = true) {
+/** The cusps' own inks where they are shown; else none, and the veil in their place where the piece has one. */
+export function bindCuspDisplay(ctx, u, shown) {
   const { gl, veil } = ctx;
-  if (hasCusps && show) {
+  if (shown) {
     ctx.cuspGL.bindForDisplay(u, 0);
   } else {
     const veiled = veil.on();
