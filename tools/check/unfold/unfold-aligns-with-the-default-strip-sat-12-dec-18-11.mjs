@@ -3,7 +3,8 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { here, section, ok, open } from '../harness.mjs';
 
 section('Unfold aligns with the default strip (Sat 12 Dec 18:11, ∞∗ and every frieze)', async () => {
-  const { EUCLID_FRIEZES, defaultEuclid, modelOfEuclid } = await import(path.join(here, '..', 'src', 'euclidean.js'));
+  const { EUCLID_FRIEZES } = await import(path.join(here, '..', 'src', 'euclid-rosette.js')), { defaultEuclid } = await import(path.join(here, '..', 'src', 'euclidean.js'));
+  const { modelOfEuclid } = await import(path.join(here, '..', 'src', 'euclid-model.js'));
   const { openWorld } = await import(path.join(here, '..', 'src', 'unfold-open.js'));
   for (const sig of EUCLID_FRIEZES) {
     const { ctx, page: P } = await open(contextOf(pickDevices('ipad-chrome')[0]), 'k=' + sig + '&print=clocks&tab=surface', true, true);

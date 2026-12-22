@@ -4,8 +4,8 @@ import { here, section, errors, ok, waitFrames, open } from '../harness.mjs';
 
 section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need smooth transitions for all examples"), and 20:35 ("When I spin the sphere, I see the unevenness, so I need a better rendering of the sphere there"): no unfolding begins with a fade of two shapes, the sheet comes up on the page\'s own figure and covers it, over the whole catalogue and what is typed of its kinds; and the ball that the sheet is then is as even as the page\'s own, whichever way it is turned', async () => {
   const err0 = errors.length;
-  const FAM = (await import(path.join(here, '..', 'src', 'famous-data.js'))).FAMOUS, MODEL = await import(path.join(here, '..', 'src', 'model.js')), FIGURE = await import(path.join(here, '..', 'src', 'figure.js'));
-  const poseOf = (sig) => { const m = MODEL.makeModel(MODEL.parseSignature(sig)), view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }; return FIGURE.pose(FIGURE.build(view), view); };
+  const FAM = (await import(path.join(here, '..', 'src', 'famous-data.js'))).FAMOUS, MODEL = await import(path.join(here, '..', 'src', 'model.js')), FIGURE = await import(path.join(here, '..', 'src', 'figure.js')), LAYOUT = await import(path.join(here, '..', 'src', 'figure-layout.js'));
+  const poseOf = (sig) => { const m = MODEL.makeModel(MODEL.parseSignature(sig)), view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }; return FIGURE.pose(LAYOUT.build(view), view); };
   // The two pictures, the page's figure (c3) and the sheet (unfc), are read from their canvases in the task that draws
   // them, so that no still is taken: a canvas of WebGL is clear where nothing is drawn, and its alpha is the ink.
   const reader = (P) => P.evaluate(() => {

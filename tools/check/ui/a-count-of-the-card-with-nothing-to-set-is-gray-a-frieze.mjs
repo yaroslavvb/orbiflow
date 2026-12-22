@@ -123,9 +123,9 @@ section('his notes of Fri 11 Dec 2026, 11:36 to 11:47 ("in the Time and Color se
   }
 
   // ---- a frieze opens in its flat strip; the ring is its second view, and the address names it
-  // (every frieze of the page's own list, src/euclidean.js, and none written out here: one added there is opened here.
+  // (every frieze of the page's own list, src/euclid-rosette.js, and none written out here: one added there is opened here.
   //  As it opens, with no print named, and with the Weave named: the view is the surface's, whatever the print)
-  const { EUCLID_FRIEZES } = await import(path.join(here, '..', 'src', 'euclidean.js'));
+  const { EUCLID_FRIEZES } = await import(path.join(here, '..', 'src', 'euclid-rosette.js'));
   const friezes = [];
   for (const sig of EUCLID_FRIEZES) {
     for (const print of ['', 'chain']) {

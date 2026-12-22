@@ -179,12 +179,12 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   // beginning". A tube whose mirror has corners, ∗22∗, and a plate with half funnels, ∗|∗|∗, start on theirs too since
   // his note of 20:54: "I need smooth transitions for all examples".
   // Which a surface is, is asked of the page's own figure.)
-  const MODEL = await import(path.join(here, '..', 'src', 'model.js')), FIGURE = await import(path.join(here, '..', 'src', 'figure.js'));
+  const MODEL = await import(path.join(here, '..', 'src', 'model.js')), FIGURE = await import(path.join(here, '..', 'src', 'figure.js')), LAYOUT = await import(path.join(here, '..', 'src', 'figure-layout.js'));
   const neckBall = (sig) => {
     try {
       const m = MODEL.makeModel(MODEL.parseSignature(sig));
       if (m.kind !== 'H') return false;
-      const view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }, pose = FIGURE.pose(FIGURE.build(view), view), b = pose.pieces.length === 1 ? pose.pieces[0] : null;
+      const view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }, pose = FIGURE.pose(LAYOUT.build(view), view), b = pose.pieces.length === 1 ? pose.pieces[0] : null;
       return !!b && !b.shape && !(pose.tubes || []).length && (b.ends || []).length >= 2 && b.ends.every((e) => e.kind === 'spike' || e.kind === 'mirror') && b.ends.some((e) => e.kind === 'mirror');
     } catch { return false; }
   };
@@ -193,7 +193,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
     try {
       const m = MODEL.makeModel(MODEL.parseSignature(sig));
       if (m.kind !== 'H') return false;
-      const view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }, pose = FIGURE.pose(FIGURE.build(view), view), b = pose.pieces.length === 1 ? pose.pieces[0] : null;
+      const view = { orders: m.st.orders, pieces: MODEL.piecesOf(m), cuts: MODEL.cutsOf(m) }, pose = FIGURE.pose(LAYOUT.build(view), view), b = pose.pieces.length === 1 ? pose.pieces[0] : null;
       return !!b && b.shape === 'plate' && !!b.plate && (b.plate.interiorCones || []).length === 1 && (b.plate.cornerPts || []).length > 0 && !b.plate.cornerPts.some((c) => c.ideal);
     } catch { return false; }
   };

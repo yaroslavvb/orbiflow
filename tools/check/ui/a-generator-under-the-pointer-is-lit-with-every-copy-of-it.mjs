@@ -5,7 +5,7 @@ import { here, section, errors, ok, waitFrames, openBare, rest } from '../harnes
 section('his notes of Sat 12 Dec 2026, 21:50 ("I also want to highlight all the copies of the generators") and 21:55 ("I just selected star three dot ... there\'s no mirrors being highlighted ... rosettes also need the generator highlighting implemented"): a generator under the pointer is lit with every copy of it in the picture, on every kind of surface', async () => {
   const err0 = errors.length;
   const desk = { ...contextOf(pickDevices('laptop')[0]), deviceScaleFactor: 1 };
-  const { EUCLID_FRIEZES, EUCLID_WALLPAPERS } = await import(path.join(here, '..', 'src', 'euclidean.js'));
+  const { EUCLID_FRIEZES, EUCLID_WALLPAPERS } = await import(path.join(here, '..', 'src', 'euclid-rosette.js'));
   /** Each row of the card with the pointer on it: what is drawn. */
   const rows = async (hash) => {
     const { ctx, page: P } = await openBare(desk, hash);
