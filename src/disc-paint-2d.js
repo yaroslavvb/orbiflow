@@ -121,6 +121,12 @@ export function roundOutline(path, xs, ys, n) {
   path.closePath();
 }
 
+/** How much of the window (its shorter side, minDim px) a comma's box takes: the most of all is kept, for the page's comma-screen-fill. */
+export function noteSpan(commaStats, minX, maxX, minY, maxY, minDim) {
+  const span = Math.max(maxX - minX, maxY - minY) / minDim;
+  if (span > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = span;
+}
+
 // The ink of the lines to a corner at infinity, by how far they are drawn from the corner's place on the rim: none
 // within some r0, all of `ink` from r1 = r0 sqrt(ratio) on, and between the two as the room a line has there, which
 // goes as the square of that distance (see where the mirror of a crown is drawn). As the colour stops of a radial
@@ -865,10 +871,7 @@ export function createDiscPaint2D() {
                 lx = px; ly = py;
               } else if (j === 0) path.moveTo(px, py); else path.lineTo(px, py);
             }
-            if (layer && maxX > 0 && minX < W && maxY > 0 && minY < H) {
-              const spanFrac = Math.max(maxX - minX, maxY - minY) / Math.max(1, Math.min(W, H));
-              if (spanFrac > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = spanFrac;
-            }
+            if (layer && maxX > 0 && minX < W && maxY > 0 && minY < H) noteSpan(commaStats, minX, maxX, minY, maxY, Math.max(1, Math.min(W, H)));
             if (round) { path.quadraticCurveTo(lx, ly, (lx + x0) / 2, (ly + y0) / 2); path.quadraticCurveTo(x0, y0, mx0, my0); }
             path.closePath();
           }

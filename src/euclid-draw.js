@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -74,10 +74,7 @@ function traceS2ProjSpan(path, pts, cx, cy, Rpx, minDim, commaStats) {
     }
     if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
   }
-  if (commaStats && maxX >= minX && maxY >= minY) {
-    const spanFrac = Math.max(maxX - minX, maxY - minY) / minDim;
-    if (spanFrac > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = spanFrac;
-  }
+  if (commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
   path.closePath();
 }
 
@@ -625,10 +622,7 @@ export function createEuclidDrawer(labelTracker) {
         if (py < minY) minY = py;
         if (py > maxY) maxY = py;
       }
-      if (maxX > 0 && minX < (G.W || Infinity) && maxY > 0 && minY < (G.H || Infinity)) {
-        const sf = Math.max(maxX - minX, maxY - minY) / minDimEu;
-        if (sf > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = sf;
-      }
+      if (maxX > 0 && minX < (G.W || Infinity) && maxY > 0 && minY < (G.H || Infinity)) noteSpan(commaStats, minX, maxX, minY, maxY, minDimEu);
     };
     for (let f = n - 1; f >= 0; f--) {
       const fillPolys = o.commas.polys[f], C = o.commas.frames && o.commas.frames[f], size = o.commas.size && o.commas.size[f];

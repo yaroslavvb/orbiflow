@@ -6,7 +6,7 @@ import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKag
 import { MARK_FADE, markRefScale, mirrorInk, glideInk, glowInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { roundOutline, noteSpan, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
@@ -373,10 +373,7 @@ export function createSpherePainter(labelTracker) {
         }
         const first = clipped[0], last = clipped[clipped.length - 1];
         if (first.limbEnter && Math.abs(last.p[2]) < 1e-6 && Math.abs(first.p[2]) < 1e-6) addLimbArc(path, last, first, w, m, cx, cy, Rpx);
-        if (trackCommaSpan && commaStats && maxX >= minX && maxY >= minY) {
-          const spanFrac = Math.max(maxX - minX, maxY - minY) / minDim;
-          if (spanFrac > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = spanFrac;
-        }
+        if (trackCommaSpan && commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
         path.closePath();
         return true;
       }
@@ -457,10 +454,7 @@ export function createSpherePainter(labelTracker) {
           if (py < minY) minY = py;
           if (py > maxY) maxY = py;
         }
-        if (commaStats && maxX >= minX && maxY >= minY) {
-          const spanFrac = Math.max(maxX - minX, maxY - minY) / minDim;
-          if (spanFrac > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = spanFrac;
-        }
+        if (commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
         roundOutline(path, s2x, s2y, m);
         return true;
       };
