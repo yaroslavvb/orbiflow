@@ -1,0 +1,129 @@
+// fluid-gl-fold.js — the piece of surface on the engine's grids: the walls on the card, the tables that say where a cell comes home,
+// the fields made whole again over the copies of the piece, and the fields carried over to another piece.
+
+import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
+import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
+
+/** Begin a pass over a grid of `res` cells: the program, its grid and (unless told not to) the piece. Gives its uniforms. */
+export function prep2D(ctx, p, res, setMode = true) {
+  ctx.gl.useProgram(p.prog);
+  ctx.gl.uniform1i(p.u.uRes, res);
+  if (setMode) ctx.setDomainModeUniforms(p.u);
+  return p.u;
+}
+
+/** End a pass over a field that is read while it is written. */
+export function blitSwap(ctx, dfbo, res) {
+  ctx.blit(dfbo.write.fbo, res, res);
+  dfbo.swap();
+}
+
+export function uploadWalls(ctx, walls) {
+  const { gl, wallBuf, wallUbo } = ctx;
+  const { count, inradiusCosh } = packHypWallBuf(walls, MAX_FLUID_WALLS, MAX_FLUID_WALLS * 4, wallBuf);
+  ctx.inradiusCosh = inradiusCosh;
+  gl.bindBuffer(gl.UNIFORM_BUFFER, wallUbo);
+  gl.bufferSubData(gl.UNIFORM_BUFFER, 0, wallBuf);
+  gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
+  gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+  return count;
+}
+
+const wallCountOf = (domain) => Math.min(MAX_FLUID_WALLS, domain.walls ? domain.walls.length : 0);
+
+/** The tables of the piece: for each cell of the flow's grid and of the ink's, where it comes home to. */
+export function bakeFold(ctx, domain, { sim = true, dye = true } = {}) {
+  const { gl } = ctx, { prog, u } = ctx.bakeFoldP;
+  gl.useProgram(prog);
+  ctx.setDomainModeUniforms(u);
+  gl.uniform1i(u.uWallCount, domain.kind === 'E' ? 0 : wallCountOf(domain));
+  gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
+  if (u.uInradiusCosh != null) gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
+  if (sim) {
+    gl.uniform1i(u.uRes, ctx.SIM_RES);
+    gl.uniform1i(u.uIsVel, 1);
+    ctx.blit(ctx.foldSimFbo.fbo, ctx.SIM_RES, ctx.SIM_RES);
+  }
+  if (dye) {
+    gl.uniform1i(u.uRes, ctx.DYE_RES);
+    gl.uniform1i(u.uIsVel, 0);
+    ctx.blit(ctx.foldDyeFbo.fbo, ctx.DYE_RES, ctx.DYE_RES);
+  }
+}
+
+// ---- the fields of the piece there was, on the piece there is
+
+/** The remap program set to a plain copy of the picture `from` into one of `res` cells a side. */
+export function setPlainCopy(gl, { prog, u }, isVel, res, from) {
+  gl.useProgram(prog);
+  if (u.uMode != null) gl.uniform1i(u.uMode, 1);
+  if (u.uEuclidU != null) gl.uniform4f(u.uEuclidU, 1, 0, 0, 1);
+  gl.uniform1i(u.uIsVel, isVel ? 1 : 0);
+  gl.uniform1i(u.uRes, res);
+  gl.uniform1i(u.uSrc, from.attach(0));
+}
+
+/** One field through the remap program, as it is set. */
+function carryField(ctx, u, field, res, isVel) {
+  const { gl } = ctx;
+  gl.uniform1i(u.uSrc, field.read.attach(0));
+  gl.uniform1i(u.uRes, res);
+  gl.uniform1i(u.uIsVel, isVel);
+  blitSwap(ctx, field, res);
+}
+
+export function runRemap(ctx, oldDomain, newDomain, remapM) {
+  const { gl } = ctx, { prog, u } = ctx.ensureRemapP();
+  const oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
+  gl.useProgram(prog);
+  if (u.uMode != null) gl.uniform1i(u.uMode, 0);
+  gl.uniform1i(u.uWallCount, wallCountOf(oldDomain));
+  gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
+  if (u.uOldInradiusCosh != null) gl.uniform1f(u.uOldInradiusCosh, ctx.inradiusCosh);
+  if (u.uOldFoldDye != null) gl.uniform1i(u.uOldFoldDye, ctx.foldDyeFbo.attach(1));
+  gl.uniform2f(u.uNewDomCenter, newBox.cx, newBox.cy);
+  gl.uniform2f(u.uNewDomHalf, newBox.hx, newBox.hy);
+  gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
+  gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
+  gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(remapM || [1, 0, 0, 0, 1, 0, 0, 0, 1], ctx.mat3Scratch));
+
+  carryField(ctx, u, ctx.velFbo, ctx.SIM_RES, 1);
+  carryField(ctx, u, ctx.dyeFbo, ctx.DYE_RES, 0);
+}
+
+export function runRemapE(ctx, remap) {
+  if (!remap) return;
+  const remapP = ctx.ensureRemapP();
+  if (!remapP) return;
+  const { gl } = ctx, { u } = remapP, { U, Uinv } = remap;
+  gl.useProgram(remapP.prog);
+  if (u.uMode != null) gl.uniform1i(u.uMode, 1);
+  if (u.uEuclidU != null) gl.uniform4f(u.uEuclidU, U[0], U[1], U[2], U[3]);
+
+  // Velocity is stored in world Cartesian (vx, vy), so only torus UV coordinates remap.
+  carryField(ctx, u, ctx.velFbo, ctx.SIM_RES, 1);
+  carryField(ctx, u, ctx.pressureFbo, ctx.SIM_RES, 1);
+  carryField(ctx, u, ctx.dyeFbo, ctx.DYE_RES, 0);
+
+  ctx.sparks.remapE(remapP, Uinv, ctx.DYE_RES, ctx.dyeTmpFbo);
+}
+
+// ---- every copy of the piece the same again
+
+export function runSyncVel(ctx) {
+  const u = prep2D(ctx, ctx.syncVelP, ctx.SIM_RES);
+  ctx.gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
+  ctx.gl.uniform1i(u.uFoldSim, ctx.foldSimFbo.attach(1));
+  ctx.gl.uniform1i(u.uMode, ctx.modeOfDomain(ctx.currentDomain));
+  blitSwap(ctx, ctx.velFbo, ctx.SIM_RES);
+}
+
+/** The same of the ink, from the picture `from` into `to` (no `to`: the ink's own, in its place). */
+export function runSyncDye(ctx, from = ctx.dyeFbo.read, to = null) {
+  const u = prep2D(ctx, ctx.ensureSyncDyeP(), ctx.DYE_RES);
+  ctx.gl.uniform1i(u.uDye, from.attach(0));
+  ctx.gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(1));
+  ctx.gl.uniform1i(u.uMode, ctx.modeOfDomain(ctx.currentDomain));
+  if (to) ctx.blit(to.fbo, ctx.DYE_RES, ctx.DYE_RES);
+  else blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
+}

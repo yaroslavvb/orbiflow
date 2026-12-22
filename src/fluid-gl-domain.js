@@ -1,0 +1,307 @@
+// fluid-gl-domain.js — the piece of surface the engine shows: the sizes of the grids it wants, its uniforms, and the change from one
+// piece to another, with the fluid kept where the two are one surface's.
+
+import { flag } from './flags.js';
+import * as fluidPlan from './plan-fluid.js';
+import { jetVelocityRes } from './jet-velocity-grid.js';
+import { unimodularLatticeRemap, tcLatticeRemap } from './fluid-domain.js';
+import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
+import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
+import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
+
+/** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
+export function domainBox(domain) {
+  if (!domain) return { cx: 0, cy: 0, hx: 0.96, hy: 0.96 };
+  const r = domain.rBox || 0.96;
+  const dc = domain.domCenter;
+  const dh = domain.domHalf;
+  return { cx: dc ? dc[0] : 0, cy: dc ? dc[1] : 0, hx: dh ? dh[0] : r, hy: dh ? dh[1] : r };
+}
+
+/** 0: a piece of the hyperbolic plane, 1: a flat one. */
+const modeOfDomain = (domain) => (domain && domain.kind === 'E' ? 1 : 0);
+
+export function installDomain(ctx) {
+  // ---- the grids it wants
+
+  // (src/plan-fluid.js, `gridDisplayFilter`: handed the flag's and the knob's values, and the view of the GL context's
+  // class beside the engine's; the knob is read at every call, as reading it does nothing; the record is kept)
+  const filterS = { perfGovernor: undefined, stepRate: undefined, displayFilterKnob: undefined, devGl: null };
+  const adaptiveGridDisplayFilter = (stepRate) => {
+    filterS.perfGovernor = flag('perf.governor'); filterS.stepRate = stepRate;
+    filterS.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); filterS.devGl = ctx.devGl;
+    return fluidPlan.gridDisplayFilter(ctx.dev, filterS);
+  };
+
+  /** The larger half-width of a piece of several copies ("Time + Color") that is not too many-sided for a finer grid; 0 for the others. */
+  const tcReach = (domain) => (domain && domain.kind === 'H' && domain.tc && domain.tc.N >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
+    ? (domain.domHalf ? Math.max(domain.domHalf[0], domain.domHalf[1]) : Math.max(ctx.domHx, ctx.domHy))
+    : 0);
+
+  // (the flow grid the engine wants: src/plan-fluid.js, `simRes`, handed the knob's step rate and the filter as read
+  // here, and what its rules read of the engine; the record is kept)
+  const simS = {
+    domain: null, chart: 'disc', BASE_SIM_RES: ctx.BASE_SIM_RES, domHx: 0, domHy: 0, displayFilter: undefined, stepRate: undefined,
+    tier: 0, lastCanvasW: 0, lastCanvasH: 0,
+  };
+  const wantAdaptiveSimRes = (domain, chart = 'disc') => {
+    const stepRate = ctx.readKnob('fluid.stepRate');
+    const displayFilter = adaptiveGridDisplayFilter(stepRate);
+    simS.domain = domain; simS.chart = chart; simS.domHx = ctx.domHx; simS.domHy = ctx.domHy;
+    simS.displayFilter = displayFilter; simS.stepRate = stepRate; simS.tier = ctx.lastRenderTier;
+    simS.lastCanvasW = ctx.lastCanvasW; simS.lastCanvasH = ctx.lastCanvasH;
+    const base = fluidPlan.simRes(ctx.dev, simS);
+    const fine = displayFilter !== 'bilinear' && stepRate !== 2 && !ctx.dev.isPhone && ctx.lastRenderTier <= 1;
+    const simTarget = fine && tcReach(domain) >= 0.44 ? Math.max(base, 224) : base;
+    const res = jetVelocityRes(ctx.dev, simS, ctx.jetGrid, simTarget);
+    ctx.jetRadius = res > simTarget ? ctx.jetGrid.radius : 0;
+    return res;
+  };
+
+  // (the ink grid the engine wants: src/plan-fluid.js, `dyeRes`, handed the knob's step rate and the filter as read
+  // here, the arrow's parameters, what its rules read of the engine, and the GL renderer's test, read at every call
+  // as reading it does nothing; the record is kept)
+  const dyeS = {
+    domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
+    displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false,
+  };
+  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly) => {
+    const { isPhone, isTouch } = ctx.dev, { lastCanvasW, lastCanvasH, domHx, domHy } = ctx;
+    const stepRate = ctx.readKnob('fluid.stepRate');
+    const displayFilter = adaptiveGridDisplayFilter(stepRate);
+    dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
+    dyeS.DYE_RES = ctx.DYE_RES; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
+    dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
+    const res = fluidPlan.dyeRes(ctx.dev, dyeS);
+    if (domain && domain.kind === 'H' && !dyeOnlyNow && displayFilter !== 'bilinear' && stepRate !== 2 && tier <= 1) {
+      if (chart === 'uhp') {
+        if (isPhone) return Math.max(512, res);
+        if (isTouch && Math.min(lastCanvasW, lastCanvasH) >= 950 && Math.max(domHx, domHy) >= 0.55) return Math.max(1024, res);
+      }
+      if (!isPhone && tcReach(domain) >= 0.55) return Math.max(1024, res);
+    }
+    return res;
+  };
+
+  /** The picture's size before there is a picture: the canvas's under it. */
+  function seedCanvasDimsFromOverlay() {
+    const { overlayCanvas } = ctx;
+    if (ctx.lastCanvasW > 2 && ctx.lastCanvasH > 2) return;
+    let w = Number(overlayCanvas.width) || 0, h = Number(overlayCanvas.height) || 0;
+    if (!(w > 2 && h > 2)) {
+      const dprGuess = (typeof window !== 'undefined' && Number(window.devicePixelRatio) > 0)
+        ? Math.min(2, Number(window.devicePixelRatio))
+        : 1;
+      w = Math.round((Number(overlayCanvas.clientWidth) || 0) * dprGuess);
+      h = Math.round((Number(overlayCanvas.clientHeight) || 0) * dprGuess);
+      if (!(w > 2 && h > 2)) return;
+    }
+    ctx.lastCanvasW = w;
+    ctx.lastCanvasH = h;
+  }
+
+  // ---- its uniforms
+
+  const symMBuf = new Float32Array(12 * 4);
+  const symTBuf = new Float32Array(12 * 2);
+  const symABuf = new Float32Array(12 * 4);
+
+  /** What a pass asks of the piece: the uniforms that its program has. */
+  function setDomainModeUniforms(u, skipSymUpload = false) {
+    const { gl, currentDomain, veil } = ctx;
+    const mode = modeOfDomain(currentDomain), isE = mode === 1;
+    if (u.uMode != null) gl.uniform1i(u.uMode, mode);
+    if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
+    if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
+    if (u.uHasFunnel != null) {
+      const flares = !isE && currentDomain && currentDomain.hasFunnel, veiled = flares && veil.on();
+      gl.uniform1i(u.uHasFunnel, veiled ? 2 : flares ? 1 : 0);
+      // (units 0 to 3 are the pass's own)
+      if (u.uVeil != null) gl.uniform1i(u.uVeil, veiled ? veil.attach(gl, 4) : 0);
+    }
+    if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
+    if (u.uColorSym != null) {
+      const basis = !isE && currentDomain && currentDomain.colorSym ? currentDomain.colorSym.basis : null;
+      gl.uniform1i(u.uColorSym, basis ? 1 : 0);
+      if (basis && u.uInk != null) gl.uniformMatrix3fv(u.uInk, false, basis.M);
+      if (basis && u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, basis.Minv);
+    }
+    if (u.uRosette != null) {
+      const ro = isE && currentDomain.rosette ? currentDomain.rosette : null;
+      gl.uniform3f(u.uRosette, ro ? 0.5 * ro.rim : 0, ro ? 0.5 * ro.fade : 0, ro ? ROSETTE_INK_OUT : 0);
+    }
+    if (isE) setTorusUniforms(gl, u, currentDomain, skipSymUpload);
+  }
+
+  function setTorusUniforms(gl, u, { e1, e2, inv, Ginv, frieze, stripHalf, syms: own }, skipSymUpload) {
+    if (u.uE1 != null) gl.uniform2f(u.uE1, e1[0], e1[1]);
+    if (u.uE2 != null) gl.uniform2f(u.uE2, e2[0], e2[1]);
+    if (u.uInv != null) gl.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]);
+    if (u.uGinv != null) gl.uniform3f(u.uGinv, Ginv[0], Ginv[1], Ginv[2]);
+    if (u.uFrieze != null) gl.uniform1i(u.uFrieze, frieze ? 1 : 0);
+    if (u.uStripHalf != null) gl.uniform1f(u.uStripHalf, stripHalf || 0);
+    const syms = Array.isArray(own) && own.length > 0 ? own : DEFAULT_E_SYMS;
+    const symCount = Math.min(12, syms.length);
+    if (u.uSymCount != null) gl.uniform1i(u.uSymCount, symCount);
+    if (skipSymUpload || (u.uSymM == null && u.uSymT == null && u.uSymA == null)) return;
+    symMBuf.fill(0); symTBuf.fill(0); symABuf.fill(0);
+    for (let k = 0; k < symCount; k++) {
+      const s = syms[k], o4 = k * 4, o2 = k * 2;
+      symMBuf[o4] = s.M[0]; symMBuf[o4 + 1] = s.M[1]; symMBuf[o4 + 2] = s.M[2]; symMBuf[o4 + 3] = s.M[3];
+      symTBuf[o2] = s.t[0]; symTBuf[o2 + 1] = s.t[1];
+      symABuf[o4] = s.A[0]; symABuf[o4 + 1] = s.A[1]; symABuf[o4 + 2] = s.A[2]; symABuf[o4 + 3] = s.A[3];
+    }
+    if (u.uSymM != null) gl.uniform4fv(u.uSymM, symMBuf);
+    if (u.uSymT != null) gl.uniform2fv(u.uSymT, symTBuf);
+    if (u.uSymA != null) gl.uniform4fv(u.uSymA, symABuf);
+  }
+
+  // ---- another piece
+
+  const setBox = (box) => { ctx.domCx = box.cx; ctx.domCy = box.cy; ctx.domHx = box.hx; ctx.domHy = box.hy; };
+  function take(domain) {
+    ctx.currentDomain = domain;
+    setBox(domainBox(domain));
+  }
+  function resetSplatQueues() {
+    ctx.splatQueue.length = 0;
+    ctx.pendingParentSphereSplats.length = 0;
+    ctx.skippedSphereChildDt = 0;
+  }
+  function clearLastViews() {
+    ctx.lastViewH = null;
+    ctx.lastViewS = null;
+    ctx.lastViewE = null;
+  }
+
+  /** The grids for the piece `domain`, sized by its own box and not by that of the piece there still is. Gives whether they, and its programs, are there. */
+  function fitGrids(domain, preserve) {
+    seedCanvasDimsFromOverlay();
+    const was = { cx: ctx.domCx, cy: ctx.domCy, hx: ctx.domHx, hy: ctx.domHy };
+    setBox(domainBox(domain));
+    const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);
+    const wantDyeRes = wantAdaptiveDyeRes(domain, ctx.lastRenderChart, ctx.lastRenderZoom);
+    if (!ctx.resources2DReady) {
+      ctx.SIM_RES = wantSimRes;
+      ctx.DYE_RES = wantDyeRes;
+    }
+    setBox(was);
+    if (!ctx.ensure2DResources(domain.kind) || !ctx.ensureKindProgramsAsync(domain.kind)) return false;
+    ctx.stageCorePending(domain.kind);
+    if (domain.kind === 'E') ctx.stageFlowPlaneFastP();
+    ctx.setSimGrid(wantSimRes, preserve);
+    ctx.setDyeGrid(wantDyeRes, preserve);
+    return true;
+  }
+
+  /** The fluid of the piece that was, made whole on the piece that is; or a clean ground, with starter ink if it is asked for. */
+  function openFluid(kept, burst) {
+    if (kept) {
+      runSyncVel(ctx);
+      runSyncDye(ctx);
+    } else {
+      resetSplatQueues();
+      ctx.clearAllFbos();
+      if (burst) ctx.burst();
+    }
+  }
+
+  function openHyperbolic(domain, oldDomain, { kept, remapM, burst }) {
+    const { gl } = ctx;
+    if (kept) runRemap(ctx, oldDomain, domain, remapM);
+    take(domain);
+    ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
+    uploadWalls(ctx, domain.walls);
+    bakeFold(ctx, domain);
+    openFluid(kept, burst);
+    if (kept) ctx.sparks.remapH(oldDomain, domain, remapM, ctx.mat3Scratch);
+    if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
+      const cg = ctx.ensureCuspGL();
+      if (cg) { cg.setDomain(domain, { preserve: kept, remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
+    } else if (ctx.cuspGL) {
+      ctx.cuspGL.setDomain(null);
+    }
+  }
+
+  function openFlat(domain, oldDomain, { kept, burst }) {
+    const { gl } = ctx;
+    take(domain);
+    ctx.setSimWrap(gl.REPEAT, domain.frieze ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+    bakeFold(ctx, domain);
+    // (another torus of the same surface, under "Time + Color": the fields are laid over it as they lie on the
+    // surface, not stretched to fit it)
+    const remapTc = kept ? tcLatticeRemap(oldDomain, domain) : null;
+    if (remapTc) runRemapE(ctx, remapTc);
+    else if (kept && !domain.frieze && !oldDomain.frieze) runRemapE(ctx, unimodularLatticeRemap(oldDomain, domain));
+    openFluid(kept, burst);
+  }
+
+  function openSphere(domain, { kept, burst }) {
+    take(domain);
+    const sg = ctx.ensureSphereGL();
+    // (src/plan-fluid.js, `sphereLowTier`: both knobs read and handed in, as reading a knob does nothing)
+    const lowTier = fluidPlan.sphereLowTier(ctx.dev, { stepRateKnob: ctx.readKnob('fluid.stepRate'), displayFilterKnob: ctx.readKnob('fluid.displayFilter') });
+    if (sg) sg.setDomain(domain, { preserve: kept, lowTier });
+    ctx.setVp(0, 0);
+    if (!kept) { resetSplatQueues(); if (burst) ctx.burst(); }
+  }
+
+  // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
+  function setDomain(domain, { preserve = false, remapM = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+    if (!domain) return;
+    // A sphere or an already compiled geometry can be accepted while a
+    // previous batch is still linking. Only the newest request may replay.
+    ctx.pendingDomain = null;
+    ctx.jetGrid = jetGrid;
+    ctx.jetRadius = 0;
+    if (domainChart) ctx.lastRenderChart = domainChart;
+    const wait = (keep) => {
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, burst, chart: domainChart, jetGrid } };
+      take(domain);
+    };
+    if (!ctx.ready || ctx.lost) { wait(preserve); return; }
+    const { kind } = domain, oldDomain = ctx.currentDomain;
+    const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || oldDomain.key === domain.key));
+    if (kind !== 'S' && !fitGrids(domain, kept)) { wait(ctx.resources2DReady ? preserve : false); return; }
+    // (a slider keeps the specks where they are on the surface; the sparks it keeps on a flat one only)
+    const keepsRow = kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze;
+    if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
+    ctx.domainSeq++;
+    ctx.rendersSinceDomain = 0;
+    if (!kept) {
+      ctx.resetPrevRenderInfo();
+      ctx.gpuHot = false;
+      ctx.gpuHotCoolFrames = 0;
+    }
+    ctx.uvCache.valid = false;
+    ctx.uvCache.streak = 0;
+    if (!kept || kind !== 'H') {
+      ctx.cuspState.visValid = false;
+      ctx.cuspState.warmupFrames = 0;
+      ctx.cuspState.tick = 0;
+    }
+    ctx.setPassState();
+
+    clearLastViews();
+    if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
+    ctx.veil.set(ctx.gl, domain);
+    ctx.invalidateZooms(kept ? kind : null);
+    const how = { kept, remapM, burst };
+    if (kind === 'H') openHyperbolic(domain, oldDomain, how);
+    else if (kind === 'S') openSphere(domain, how);
+    else openFlat(domain, oldDomain, how);
+  }
+
+  /** The piece that was asked for while its programs were being made, now that they are there. */
+  function setPendingDomain() {
+    if (!ctx.pendingDomain) return;
+    const { domain, opts } = ctx.pendingDomain;
+    ctx.pendingDomain = null;
+    setDomain(domain, opts);
+  }
+
+  Object.assign(ctx, {
+    domainBox, modeOfDomain, setDomainModeUniforms, wantAdaptiveSimRes, wantAdaptiveDyeRes, seedCanvasDimsFromOverlay,
+    resetSplatQueues, clearLastViews, setDomain, setPendingDomain,
+  });
+}

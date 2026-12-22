@@ -159,7 +159,7 @@ test('the ground of a window has the dim floor the base picture has', () => {
   assert.match(glsl, /min\(bare, uSeepRate \* parentCol\.a\) \* vec4\(parentCol\.rgb \/ parentCol\.a, 1\.0\)/, 'the rule of the base\'s own seep, with the base\'s ink');
   assert.ok(glsl.indexOf('uSeepCap') < glsl.indexOf('cur *= mask;'), 'and a rim that has no ink soaks up none');
   for (const f of ['src/fluid-zoom-gl.js', 'src/fluid-hyp-zoom-gl.js', 'src/fluid-sphere-zoom-gl.js']) assert.match(read(f), /seepRate: st\.seepRate, seepCap: st\.seepCap/, `${f}: hands it on`);
-  assert.match(read('src/fluid-gl.js'), /z\.setTuning\(\{[^}]*seep: seepRate, seepCap,/, 'a window made later is told too');
+  assert.match(read('src/fluid-gl-children.js'), /z\.setTuning\(\{[^}]*seep: ctx\.seepRate, seepCap: ctx\.seepCap,/, 'a window made later is told too');
 });
 
 test('the page has no Multiscale box: the Jets are at one scale, and the fluid can still be told otherwise through the API', () => {
