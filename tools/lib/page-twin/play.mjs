@@ -17,19 +17,21 @@ const AGENTS = {
   laptop: { platform: 'MacIntel', agent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${AS_CHROME} Safari/537.36` },
   ipad: { platform: 'iPad', agent: `Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) ${AS_SAFARI} CriOS/158.0.0.0 Mobile/15E148 Safari/604.1` },
   pixel: { platform: 'Linux armv81', agent: `Mozilla/5.0 (Linux; Android 10; K) ${AS_CHROME} Mobile Safari/537.36` },
+  safari: { platform: 'MacIntel', agent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${AS_SAFARI} Version/27.0 Safari/605.1.15` },
 };
 const AT_HOME = 'http://127.0.0.1:8123/', LIVE = 'https://yaroslavvb.github.io/orbiflow/';
 
-/** What the page finds on a device: its screen, its card and what the browser says of itself. */
-export function placeOf({ device: id, address, theme, still = false, person = false, live = false, answered = false }) {
+/** What the page finds on a device: its screen, its card and what the browser says of itself (`safari`: his laptop's other one). */
+export function placeOf({ device: id, address, theme, still = false, person = false, live = false, answered = false, safari = false }) {
   const device = DEVICES.find((d) => d.id === id), { name, viewport, dpr, touch, host, hz } = device;
-  const { card, vendor } = CLASSES[classOf(device)], isChrome = device.engine === 'chromium';
+  const isChrome = device.engine === 'chromium' && !safari, { card, vendor } = CLASSES[safari ? 'tablet' : classOf(device)];
   return {
     url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, isAnswered: answered,
     touches: touch ? 5 : 0,
     screen: { ...viewport, dpr, touch, dark: theme !== 'light', still }, beats: (hz ?? 60) / 60,
     card: { renderer: card, vendor, compilesBeside: isChrome, timesItself: isChrome },
-    vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', model: /Pixel \d+/.exec(name)?.[0] ?? '', ...AGENTS[id.split('-')[0]],
+    vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', model: /Pixel \d+/.exec(name)?.[0] ?? '',
+    ...AGENTS[safari ? 'safari' : id.split('-')[0]],
   };
 }
 

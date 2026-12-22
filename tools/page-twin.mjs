@@ -362,8 +362,10 @@ async function coverage(o) {
 }
 function list(o) {
   for (const w of walksOf({ ...o, set: o.set || 'full' })) {
-    const more = [w.device, w.theme === 'light' && 'light', w.still && 'little motion', w.stumbles && 'late frames', w.person && 'a visitor'];
-    console.log(`${inSample.has(w.id) ? '*' : ' '} ${w.id.padEnd(66)} ${more.filter(Boolean).join(', ')}${w.steps ? `  ${clip(w.address)}` : ''}`);
+    const more = [
+      w.device, w.safari && 'Safari', w.theme === 'light' && 'light', w.still && 'little motion', w.stumbles && 'late frames', w.person && 'a visitor',
+    ].filter(Boolean).join(', ');
+    console.log(`${inSample.has(w.id) ? '*' : ' '} ${w.id.padEnd(66)} ${more}${w.steps ? `  ${clip(w.address)}` : ''}`);
   }
   return 0;
 }

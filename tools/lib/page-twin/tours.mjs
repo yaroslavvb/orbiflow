@@ -1,9 +1,9 @@
 // tours.mjs — walks with an aim: each goes through one part of the page on purpose (every chart, every print, a cut from its
 // first press to its card, the paths, the ways home, the two folding views, the catalogue, the field and its pad, Time and
 // Color, Draw …), on a surface of each kind that has that part. walks.mjs has the walks without one. A tour is
-// { id, device, address, theme, steps }, with `still` and `person` as there; `live`, at the page's live address; `answered`, where
-// what it fetches is taken (network.mjs); and `stumbles`, where a frame is late now and then (play.mjs). hand.mjs has what each
-// step does.
+// { id, device, address, theme, steps }, with `still` and `person` as there; `safari`, the laptop's other browser; `live`, at the
+// page's live address; `answered`, where what it fetches is taken (network.mjs); and `stumbles`, where a frame is late now and
+// then (play.mjs). hand.mjs has what each step does.
 
 const rest = (n = 3) => Array.from({ length: n }, () => ({ act: 'rest' }));
 const mark = (words) => ({ act: 'mark', words });
@@ -361,10 +361,12 @@ export const TOURS = [
     ...notches(), ...run('o.setChart("band")', 6), ...notches(), ...run('o.setMain("surface")', 8), ...notches(),
   ]),
   tour('a mouse\'s wheel on the plane and the ball', '#k=632&print=weave', [...notches(), { act: 'address', hash: 'k=532&print=chain' }, ...rest(12), ...notches()]),
-  tour('two fingers on a trackpad', '#k=3333&print=chain', [
+  tour('two fingers on a trackpad in Safari', '#k=3333&print=chain', [
     ...twist(), ...run('o.setChart("uhp")', 6), ...twist(), ...run('o.setMain("surface")', 8), ...twist(), ...run('return o.zip.open(0)', 10), ...twist(),
-  ]),
-  tour('two fingers on a trackpad on the plane and the ball', '#k=632&print=jets', [...twist(), { act: 'address', hash: 'k=532&print=weave' }, ...rest(12), ...twist()]),
+  ], { safari: true }),
+  tour('Safari on the plane and the ball', '#k=632&print=jets', [
+    ...twist(), ...drag(), { act: 'address', hash: 'k=532&print=weave' }, ...rest(12), ...twist(), ...key('g', 30), ...key('g'), ...prints(['fluid', 'chain']),
+  ], { safari: true }),
   tour('sweeps on an iPad', '', sweeps(), { device: 'ipad-chrome' }),
   tour('sweeps on a phone', '', sweeps(), { device: 'pixel-9', theme: 'light' }),
   tour('a page that stumbles', '#k=3333&print=jets', [...paths(), ...prints(['weave', 'fluid', 'clocks']), ...folds()], { stumbles: true }),

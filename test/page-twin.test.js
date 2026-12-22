@@ -241,6 +241,7 @@ test('the card and the screen are those of the device: what a shader declares, w
   ]);
   assert.deepEqual((await saidBy(script, { device: 'pixel-9', theme: 'light' })).slice(3), ['true true 2.25 448', 'Android Google Inc.']);
   assert.deepEqual((await saidBy(script, { device: 'ipad-chrome' })).slice(2), ['Apple GPU false', 'false false 2 1376', 'iPad Apple Computer, Inc.']);
+  assert.deepEqual((await saidBy(script, { safari: true })).slice(2), ['Apple GPU false', 'false false 2 1705', 'Macintosh Apple Computer, Inc.']);
 });
 
 test('the time: a frame a step at 60 beats, two on an iPad\'s 120; a page that stumbles loses two of three now and then', async () => {
