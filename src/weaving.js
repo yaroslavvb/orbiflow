@@ -17,7 +17,7 @@
 // No DOM here and no drawing.
 
 import { mdot, mcross, mul, apply } from './hyp.js';
-import { kitOf } from './weave.js';
+import { kitOf, smooth } from './weave.js';
 import { gcd } from './tc-group.js';
 
 /** The colours of the ways of dividing the features, in order (10 Tol hues so 5-point spheres never wrap); and that of a band that divides nothing. */
@@ -191,7 +191,6 @@ export function colorOf(part, nF, colors = PARTS) {
   return lone ? colors[Math.round(Math.log2(lone)) % colors.length] : ALONE;
 }
 
-/** The pile, bottom first: a band that divides nothing, then the colours of the parts from the last to the first. */
 /**
  * On a polygon of mirrors whose corners have the orders `orders`, in order round it: are the corners `on` (bits;
  * `at(k)` is corner k's number among the features, undefined if it has none) one run of sides that ends at two right
@@ -215,7 +214,57 @@ export function rightRun(on, orders, at) {
   }
   return count >= 2 && count < n && starts === 1;
 }
+/** The pile, bottom first: a band that divides nothing, then the colours of the parts from the last to the first. */
 const TIER = new Map([PLAIN, ...PARTS.slice().reverse()].map((c, i) => [c, i]));
+
+/** Which handles a class runs through, as bits (memo.fam keeps it: of every class of the weave, in sight or not). */
+function famsOf(memo, opts) {
+  const fam = memo.fam || (memo.fam = new Map());
+  return (c) => {
+    let b = fam.get(c.key);
+    if (b === undefined) { b = opts.loose || c.mirror || !opts.through || (opts.own && opts.own(c)) ? 0 : opts.through(c) || 0; fam.set(c.key, b); }
+    return b;
+  };
+}
+/**
+ * The colour of class k by what it is (memo keeps it): a feature's own (opts.own), by its place in the list
+ * (opts.loose), gray for a mirror, its handles' colour (THROUGH) for a band through handles, gray for a waist
+ * (opts.plain), else by what it parts (partOf, colorOf). Undefined is never returned; a colour that could not be told
+ * yet (no copy of a feature in sight) is not kept, and is asked again at the next picture.
+ */
+function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
+  const c = W.classes[k], known = memo.get(c.key);
+  if (known !== undefined) return known;
+  const keep = (color) => { memo.set(c.key, color); return color; };
+  const own = opts.own ? opts.own(c) : null;
+  if (own) return keep(own);                                               // (a funnel's cuff, a mirror: the feature's own colour)
+  if (opts.loose) return keep(PARTS[k % PARTS.length]);
+  if (c.mirror && !opts.side) return keep(PLAIN);                          // (a mirror with no colour of its own: its two sides are one)
+  if (c.mirror) {
+    // (a polygon of mirrors: a side between two right angles has the colour of what it parts, opts.side)
+    const part = partOf(lines, k, pts, nF, opts.wit || []);
+    if (!part) return PLAIN;                                               // (no corner in sight yet: asked again at the next picture)
+    return keep(part.on && opts.side(part.on) ? colorOf(part, nF, opts.colors) : PLAIN);
+  }
+  if (famOf(c) > 0) return keep(THROUGH[(famOf(c) - 1) % THROUGH.length]);
+  if (opts.plain && opts.plain(c)) return keep(PLAIN);
+  const part = partOf(lines, k, pts, nF, opts.wit || []), color = colorOf(part, nF, opts.colors);
+  return part || (nF < 1 && !(opts.wit && opts.wit.length)) ? keep(color) : color;      // (nothing to tell by yet: asked again at the next picture)
+}
+
+/** The lines of every class, by its place in the weave's list, as they come. */
+function linesByClass(lines) {
+  const by = new Map();
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    let g = by.get(l.k);
+    if (!g) by.set(l.k, g = []);
+    g.push(l);
+  }
+  return by;
+}
+/** A line of a class as a group holds it: a band along it, `half` wide to either side. */
+const bandAlong = (l, half) => (l.n ? { n: l.n, half } : { p: l.p, t: l.t, half });
 
 /**
  * The groups disc.js draws, bottom first: one a colour (and place in the pile), each with the lines of every class of that colour in sight
@@ -248,53 +297,8 @@ const TIER = new Map([PLAIN, ...PARTS.slice().reverse()].map((c, i) => [c, i]));
  * memo.shown, the colour it was last drawn in (the same, but for the bands through handles, whose colour says how
  * long they are). A group has z, its place in the pile.
  */
-/** Which handles a class runs through, as bits (memo.fam keeps it: of every class of the weave, in sight or not). */
-function famsOf(memo, opts) {
-  const fam = memo.fam || (memo.fam = new Map());
-  return (c) => {
-    let b = fam.get(c.key);
-    if (b === undefined) { b = opts.loose || c.mirror || !opts.through || (opts.own && opts.own(c)) ? 0 : opts.through(c) || 0; fam.set(c.key, b); }
-    return b;
-  };
-}
-/**
- * The colour of class k by what it is (memo keeps it): a feature's own (opts.own), by its place in the list
- * (opts.loose), gray for a mirror, its handles' colour (THROUGH) for a band through handles, gray for a waist
- * (opts.plain), else by what it parts (partOf, colorOf). Undefined is never returned; a colour that could not be told
- * yet (no copy of a feature in sight) is not kept, and is asked again at the next picture.
- */
-function kindColour(W, k, lines, pts, nF, memo, opts, famOf) {
-  const c = W.classes[k];
-  let color = memo.get(c.key);
-  if (color !== undefined) return color;
-  const own = opts.own ? opts.own(c) : null;
-  if (own) { color = own; memo.set(c.key, color); }                         // (a funnel's cuff, a mirror: the feature's own colour)
-  else if (opts.loose) { color = PARTS[k % PARTS.length]; memo.set(c.key, color); }
-  else if (c.mirror && !opts.side) { color = PLAIN; memo.set(c.key, color); }  // (a mirror with no colour of its own: its two sides are one)
-  else if (c.mirror) {
-    // (a polygon of mirrors: a side between two right angles has the colour of what it parts, opts.side)
-    const part = partOf(lines, k, pts, nF, opts.wit || []);
-    if (!part) return PLAIN;                                               // (no corner in sight yet: asked again at the next picture)
-    color = part.on && opts.side(part.on) ? colorOf(part, nF, opts.colors) : PLAIN; memo.set(c.key, color);
-  }
-  else if (famOf(c) > 0) { color = THROUGH[(famOf(c) - 1) % THROUGH.length]; memo.set(c.key, color); }
-  else if (opts.plain && opts.plain(c)) { color = PLAIN; memo.set(c.key, color); }
-  else {
-    const part = partOf(lines, k, pts, nF, opts.wit || []);
-    color = colorOf(part, nF, opts.colors);
-    if (part || (nF < 1 && !(opts.wit && opts.wit.length))) memo.set(c.key, color);              // (nothing to tell by yet: asked again at the next picture)
-  }
-  return color;
-}
-
 export function groupsOf(W, lines, bandOf, pts, nF, memo, opts = {}) {
-  const by = new Map();
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    let g = by.get(l.k);
-    if (!g) by.set(l.k, g = []);
-    g.push(l);
-  }
+  const by = linesByClass(lines);
   const groups = new Map(), lit = [];
   const tier = (c) => (TIER.has(c) ? TIER.get(c) : 0.5);
   // Which handles every class of the weave runs through, and the shortest class through each set of handles: of
@@ -321,8 +325,7 @@ export function groupsOf(W, lines, bandOf, pts, nF, memo, opts = {}) {
     const glines = g.lines, isLit = !!(opts.lit && opts.lit(c));
     const mine = isLit ? new Array(ls.length) : null;
     for (let i = 0; i < ls.length; i++) {
-      const l = ls[i];
-      const entry = l.n ? { n: l.n, half } : { p: l.p, t: l.t, half };
+      const entry = bandAlong(ls[i], half);
       glines.push(entry);
       if (mine) mine[i] = entry;
     }
@@ -369,7 +372,7 @@ export const pileOf = (h) => { const i = CYC.get(String(h).toUpperCase()); retur
  *   NEAR    in the leaning, a band of another colour counts exp(-NEAR (len / least - 1)) as much as the shortest of its
  *           colour. Not sharper: where two of a colour pass one another in length (on 234567 at Twist 0, under the
  *           Length) the leaning turns over with them, and at 20 a tie's choice turned over in one step of 1/400
- *   HOLD    a band hides the others of its colour as far as it is drawn: smoothU(fade / HOLD). At 0.15 a class coming
+ *   HOLD    a band hides the others of its colour as far as it is drawn: smooth(fade / HOLD). At 0.15 a class coming
  *           into the weave took its full say while it was a hair, and a band of its colour went in two steps of 1/400
  *   GAP     the ground left between a band and one it lies over, as a share of its half-width beyond its dark edge
  *   W_MIN   the narrowest readable half-width; below this, Kagome reports infeasible ('overlaps')
@@ -381,7 +384,6 @@ export const KAGOME = {
   W_MIN: 0.015, HALO_SAFE: 1.96, EPS3: 0.008, MU3: 0.08,
 };
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const smoothU = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 /**
  * Exact hyperbolic triple clearance inf_p max(d(p, l1), d(p, l2), d(p, l3)) when l1 and l2 cross at X12.
@@ -608,20 +610,20 @@ export function crossOf(W, a, b) {
   return false;
 }
 
+/** No Kagome, and why; staticInfeasible: none for this surface at any lengths and twists. */
+const noKagome = (reason, staticInfeasible = false) => ({ ok: false, staticInfeasible, reason, bands: 0, crossings: 0, wAdapt: 0 });
 /**
  * Static/structural Kagome feasibility check from the model (and optional weave W).
  * Returns null if Kagome is not statically ruled out; otherwise returns a status object with ok: false,
  * staticInfeasible: true, and reason in {'no-geometry', 'spherical', 'euclidean', 'no-crossings', 'no-simple'}.
  */
 export function kagomeStaticStatus(model, W = null) {
-  if (!model || model.kind === 'B') return { ok: false, staticInfeasible: true, reason: 'no-geometry', bands: 0, crossings: 0, wAdapt: 0 };
-  if (model.kind === 'S') return { ok: false, staticInfeasible: true, reason: 'spherical', bands: 0, crossings: 0, wAdapt: 0 };
-  if (model.kind === 'E' && model.euclid) return { ok: false, staticInfeasible: true, reason: 'euclidean', bands: 0, crossings: 0, wAdapt: 0 };
-  if (model.st && model.st.elementary) return { ok: false, staticInfeasible: true, reason: 'no-crossings', bands: 0, crossings: 0, wAdapt: 0 };
-  if (W && (!(W.lmin > 0) || (W.opt && W.opt.simple === false))) return { ok: false, staticInfeasible: true, reason: 'no-simple', bands: 0, crossings: 0, wAdapt: 0 };
-  if (model.kind === 'H' && model.st && model.st.cuts && !Object.keys(model.st.cuts).length) {
-    return { ok: false, staticInfeasible: true, reason: 'no-simple', bands: 0, crossings: 0, wAdapt: 0 };
-  }
+  if (!model || model.kind === 'B') return noKagome('no-geometry', true);
+  if (model.kind === 'S') return noKagome('spherical', true);
+  if (model.kind === 'E' && model.euclid) return noKagome('euclidean', true);
+  if (model.st && model.st.elementary) return noKagome('no-crossings', true);
+  if (W && (!(W.lmin > 0) || (W.opt && W.opt.simple === false))) return noKagome('no-simple', true);
+  if (model.kind === 'H' && model.st && model.st.cuts && !Object.keys(model.st.cuts).length) return noKagome('no-simple', true);
   return null;
 }
 
@@ -633,7 +635,7 @@ export function kagomeStatus(model, W = null, kagomeResult = null) {
   const stat = kagomeStaticStatus(model, W);
   if (stat) return stat;
   if (kagomeResult && kagomeResult.status) return kagomeResult.status;
-  return { ok: false, staticInfeasible: false, reason: 'no-simple', bands: 0, crossings: 0, wAdapt: 0 };
+  return noKagome('no-simple');
 }
 
 /**
@@ -658,10 +660,10 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   const out = [];
   out.picked = [];
   out.wAdapt = 0;
-  out.status = { ok: false, staticInfeasible: false, reason: 'no-simple', bands: 0, crossings: 0, wAdapt: 0 };
+  out.status = noKagome('no-simple');
   if (!(W.lmin > 0)) return out;
   const cut = W.cut > 1 ? W.cut : W.CUT || 1.9, f0 = 1 + (cut - 1) * K.FULL;
-  const fadeOf = (c) => { const x = c.len / W.lmin; return 1 - smoothU((x - f0) / (cut - f0)); };
+  const fadeOf = (c) => { const x = c.len / W.lmin; return 1 - smooth((x - f0) / (cut - f0)); };
   // every class of the window with a colour, by colour (a class not yet told stays out until it is)
   const seenK = new Set();
   for (const l of lines) seenK.add(l.k);
@@ -739,9 +741,9 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
     const m = 0.5 * (a.c.len + b.c.len), d = (a.c.len - b.c.len) / m;
     if (d >= K.EPS3 + K.MU3 / 2) return 1;
     if (d <= -(K.EPS3 + K.MU3 / 2)) return 0;
-    return smoothU((d + K.EPS3 * preferOf(a, b, m)) / K.MU3 + 0.5);
+    return smooth((d + K.EPS3 * preferOf(a, b, m)) / K.MU3 + 0.5);
   };
-  const hold = (f) => smoothU(f / K.HOLD), TINY = 1e-12;
+  const hold = (f) => smooth(f / K.HOLD), TINY = 1e-12;
   for (const g of fams.values()) {
     for (const a of g) { a.p = 1; a.h = hold(a.f); }
     if (g.length > 1) {
@@ -754,7 +756,7 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
     for (const a of g) {
       let q = 1;
       if (g.length > 1) for (const b of g) if (b !== a && crosses(a, b)) { const x = a.h * a.p, y = b.h * b.p; q = Math.min(q, (x + TINY) / (x + y + 2 * TINY)); }
-      a.v0 = a.f * smoothU(2 * q - 1);
+      a.v0 = a.f * smooth(2 * q - 1);
       a.v = a.v0;
     }
   }
@@ -783,13 +785,13 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
       const dj = clr.pairDisj.get(pKeyOf(a.k, b.k));
       const rSelf = Math.min(r1 === undefined ? Infinity : r1, r2 === undefined ? Infinity : r2, dj === undefined ? Infinity : dj / 2);
       if (rSelf < R_HI) {
-        const sig = 1 - smoothU((rSelf - R_LO) / (R_HI - R_LO));
+        const sig = 1 - smooth((rSelf - R_LO) / (R_HI - R_LO));
         if (sig > 1e-9) pairConflicts.push({ a, b, r: rSelf, sig });
       }
       for (let t = j + 1; t < cand.length; t++) {
         const c = cand[t], r = clr.tripleClr.get(tKeyOf(a.k, b.k, c.k));
         if (r === undefined || r >= R_HI) continue;
-        const sig = 1 - smoothU((r - R_LO) / (R_HI - R_LO));
+        const sig = 1 - smooth((r - R_LO) / (R_HI - R_LO));
         if (sig > 1e-9) conflicts.push({ a, b, c, r, sig });
       }
     }
@@ -841,7 +843,7 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
         const eff = 1 - cf.sig + cf.sig * ((xa + TINY) / (xa + y + 2 * TINY));
         if (eff < q) q = eff;
       }
-      a.v = a.v0 * smoothU(2 * q - 1);
+      a.v = a.v0 * smooth(2 * q - 1);
     }
   }
 
@@ -877,8 +879,7 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   const wScale = k0 > 0 ? drawW / k0 : 1;
 
   // the groups: a colour's drawn bands, at their adapted widths
-  const by = new Map();
-  for (const l of drawLines) { let q = by.get(l.k); if (!q) by.set(l.k, q = []); q.push(l); }
+  const by = linesByClass(drawLines);
   const lit = [];
   for (const [color, g] of fams) {
     const group = { color, z: pileOf(color), lines: [], over: [] };
@@ -886,9 +887,9 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
     for (const a of g) {
       picked.classes.push({ key: a.c.key, k: a.k, len: a.c.len, cut: a.c.cut, drawn: a.v, fade: a.f });
       const full = baseW(a) * wScale, half = full * a.v, ls = by.get(a.k) || [];
-      if (half > 0) for (const l of ls) group.lines.push(l.n ? { n: l.n, half } : { p: l.p, t: l.t, half });
+      if (half > 0) for (const l of ls) group.lines.push(bandAlong(l, half));
       // (a band that is chosen is lit as wide as it is drawn: a twin left out is not lit, and a band leaving narrows lit)
-      if (opts.lit && opts.lit(a.c) && half > 0) lit.push({ color, z: Infinity, on: true, lines: ls.map((l) => (l.n ? { n: l.n, half } : { p: l.p, t: l.t, half })) });
+      if (opts.lit && opts.lit(a.c) && half > 0) lit.push({ color, z: Infinity, on: true, lines: ls.map((l) => bandAlong(l, half)) });
     }
     out.picked.push(picked);
     if (group.lines.length) out.push(group);

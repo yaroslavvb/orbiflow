@@ -57,6 +57,10 @@ const MAX_TILES = 2400, MAX_DROPPED = 200, MAX_TRACE = 400, MAX_TRIES = 2e7, MAX
 const TOUCH = 1e-8;
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+/** What a W says of itself before its classes: the options it was made by, the CUT and the full band in force (settle may bring them down), and that a search made it. */
+const blankW = (kind, o) => ({ kind, opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true });
+/** W.walk of a weave whose classes were known without a search: L, how long they may be. */
+const noWalk = (L = 0, passes = 0) => ({ L, tiles: 0, round: 0, passes, ms: 0, dropped: 0, rough: 0 });
 const optsOf = (o = {}) => { const maxTiles = o.maxTiles || MAX_TILES; return { CUT: o.CUT || CUT, FADE0: o.FADE0 || FADE0, MARGIN: o.MARGIN === undefined ? MARGIN : o.MARGIN, W0: o.W0 || W0, LMAX: o.LMAX || LMAX, maxTiles, maxMotions: Math.round(2.5 * maxTiles), maxSteps: 25 * maxTiles, maxClasses: o.maxClasses || MAX_CLASSES, simple: o.simple !== false, between: !!o.between }; };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -547,7 +551,7 @@ function survey(geo, kit, L, o) {
 // ---------------------------------------------------------------------------------------------------------------
 // W
 
-const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+export const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /**
  * The band of class k: half its width as a distance on the surface (W0 while the class is shorter than FADE0 * lmin,
  * narrowing smoothly to 0 at CUT * lmin), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for
@@ -623,11 +627,11 @@ function again(geo, kit, prev, all = false) {
 
 function afresh(geo, kit, sig, o, was) {
   const st = geo.st, t0 = now(), reach = o.CUT + o.MARGIN;
-  const base = { kind: 'H', sig, opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true, at: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { len: c.len, tw: c.tw }])) };
+  const base = { ...blankW('H', o), sig, at: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { len: c.len, tw: c.tw }])) };
   // A sphere with three cone points has no simple closed geodesic at all (a simple closed curve on it goes round one
   // cone point): nothing to look for.
   const cutLens = Object.values(st.cuts).map((c) => c.len);
-  if (!cutLens.length && o.simple) return settle({ ...base, classes: [], walk: { L: 0, tiles: 0, round: 0, passes: 0, ms: 0, dropped: 0, rough: exactOf(geo, kit).rough } }, geo, kit);
+  if (!cutLens.length && o.simple) return settle({ ...base, classes: [], walk: { ...noWalk(), rough: exactOf(geo, kit).rough } }, geo, kit);
   const hasX = !!(st && st.X > 0);
   // (every cut of the surface, shown or hidden, is a simple class: the shortest simple class is no longer than they are)
   const upper = cutLens.length && o.simple ? Math.min(...cutLens) : Infinity, most = Math.min(o.LMAX, reach * upper * (1 + 1e-9));
@@ -707,10 +711,7 @@ function afresh(geo, kit, sig, o, was) {
  * the rows of cone points instead of through them. A refresh keeps the options of the W it is given.
  */
 export function weave(model, prev = null, opts = {}) {
-  if (model.kind === 'B') {
-    const o = optsOf(opts);
-    return { kind: 'B', opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true, lmin: null, classes: [], walk: { L: 0, tiles: 0, round: 0, passes: 0, ms: 0, dropped: 0, rough: 0 } };
-  }
+  if (model.kind === 'B') return { ...blankW('B', optsOf(opts)), lmin: null, classes: [], walk: noWalk() };
   if (model.kind === 'S') return weaveSphere(model.st);
   if (model.kind === 'E') {
     if (model.euclid) return weaveEuclid(model.st, opts);
@@ -718,12 +719,11 @@ export function weave(model, prev = null, opts = {}) {
     return weaveFlat(model, old ? { ...old.opt, ...opts } : opts);
   }
   if (model.st.elementary) {
-    const o = optsOf(opts), len = model.st.cuts[1].len;
+    const len = model.st.cuts[1].len;
     return {
-      kind: 'H', elementary: model.st.elementary, opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0,
-      cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true, lmin: len,
+      ...blankW('H', optsOf(opts)), elementary: model.st.elementary, lmin: len,
       classes: [{ key: 'elem:1', len, len0: len, simple: true, glide: model.st.elementary === 'fx', mirror: model.st.elementary === 'f*', cut: 1, born: false, lost: false }],
-      walk: { L: len, tiles: 0, round: 0, passes: 1, ms: 0, dropped: 0, rough: 0 },
+      walk: noWalk(len, 1),
     };
   }
   const geo = model.geo || geometry(model.st), kit = kitOf(geo), sig = sigOf(geo.st);
@@ -983,7 +983,7 @@ export function cuspReach(model, W) {
     for (const e of geo.hex[y].end) if (e.kind === 'cusp') ends.push(apply(geo.Ci[y], e.X));
     if (!ends.length) continue;
     for (let par = 0; par < 2; par++) {
-      const pk = W.pack.get(kit.both[y] ? 2 * y : 2 * y + par);
+      const pk = W.pack.get(kit.typeOf(y, par));
       if (!pk) continue;
       for (let j = 0, aj = 0; j < pk.m; j++, aj += 4) {
         const k = pk.a[aj + 3];
@@ -1017,7 +1017,7 @@ function weaveFlat(model, opts) {
   }
   list.sort((p, q) => p.len - q.len);
   const lmin = list[0].len;
-  return { kind: 'E', opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true, lmin, D, classes: list.filter((c) => c.len <= reach * lmin * (1 + 1e-9)), walk: { L: far, tiles: 0, round: 0, passes: 1, ms: 0, dropped: 0, rough: 0 } };
+  return { ...blankW('E', o), lmin, D, classes: list.filter((c) => c.len <= reach * lmin * (1 + 1e-9)), walk: noWalk(far, 1) };
 }
 function linesFlat(model, W, R) {
   const V = model.st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c, out = [];
