@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createPrintMenuUI } from '../src/page-ui-input.js';
+import { createPrintMenuUI } from '../src/page-print-menu.js';
 import { JET_KICK, JET_TRAILS, defaultJetStyle, jetOverrides } from '../src/jet-style.js';
 
 // Use the menu's own event handlers, controls and style validation without a renderer.

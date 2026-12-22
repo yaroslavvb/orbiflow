@@ -1,0 +1,31 @@
+// key-note.js — a press that does nothing says why: a few words beside its key, and an event for the meters.
+
+import { keysInSight, noteSpot, roomOf } from './float-place.js';
+
+export function dispatchUiNoop(control, sig = '', reason = 'noop') {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent('orbiflow:ui-noop', { detail: { control: String(control || ''), sig: String(sig || ''), reason: String(reason || 'noop') } }));
+}
+
+let sharedKeyNoteEl = null, sharedKeyNoteTimer = 0;
+/** A few words beside a key, for the two seconds they take to read: why a press did nothing (float-place.js, noteSpot). */
+export function showKeyNote(btn, text, ms = 2200) {
+  if (!btn || typeof document === 'undefined') return;
+  if (!sharedKeyNoteEl || !sharedKeyNoteEl.isConnected) {
+    sharedKeyNoteEl = document.createElement('div');
+    sharedKeyNoteEl.className = 'key-note';
+    sharedKeyNoteEl.id = 'key-note';
+    sharedKeyNoteEl.setAttribute('role', 'status');
+    sharedKeyNoteEl.setAttribute('aria-live', 'polite');
+    document.body.append(sharedKeyNoteEl);
+  }
+  sharedKeyNoteEl.textContent = text;
+  const b = btn.getBoundingClientRect(), at = noteSpot({ key: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: sharedKeyNoteEl.offsetWidth, h: sharedKeyNoteEl.offsetHeight, win: roomOf(document), keys: keysInSight(document) });
+  sharedKeyNoteEl.style.left = `${Math.round(at.left)}px`;
+  sharedKeyNoteEl.style.top = `${Math.round(at.top)}px`;
+  sharedKeyNoteEl.dataset.on = '0';
+  void sharedKeyNoteEl.offsetWidth;
+  sharedKeyNoteEl.dataset.on = '1';
+  clearTimeout(sharedKeyNoteTimer);
+  sharedKeyNoteTimer = setTimeout(() => { if (sharedKeyNoteEl) sharedKeyNoteEl.dataset.on = '0'; }, ms);
+}

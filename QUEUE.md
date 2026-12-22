@@ -683,7 +683,7 @@ at his three screens.
 ### 34. One hold for the keys that open on a hold
 
 Play's key, Reload's key and the views' key each answer a hold, the right button and a touch screen's own long press.
-The views' key does it through `holdOpens` (`src/page-ui-input.js`, written for the view's card on Sat 19 Dec 2026);
+The views' key does it through `holdOpens` (`src/page-pops.js`, written for the view's card on Sat 19 Dec 2026);
 Play's and Reload's keep the older code of their own beside it (`installPathPop`, `installCentrePop`), three times the
 same hand. A refactor: no change of what any key does, proved by their browser sections
 (`ui/reload-list-at-its-key.mjs`, `ui/the-views-key-held-opens-its-card.mjs`, Play's card's) and the unit tests of the

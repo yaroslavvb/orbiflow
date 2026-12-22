@@ -32,7 +32,7 @@ import { attachFastStepUpPacer } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { takesTc, usesScrollLayout } from '../src/motifs.js';
 import { planCanvas, settle } from '../src/plan-pattern.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 import { PRINTS } from '../src/print-kinds.js';
 
 tcSetRetryMs(0);
@@ -370,7 +370,7 @@ test('with no assignment every copy is the one kind: one colour, one time', () =
 });
 
 test('the page is wired for the print: its entry in the list, its canvas under the marks, the assignment it takes', () => {
-  const html = read('src/page.template.html'), page = pageSrc(), css = read('src/page.css'), ui = read('src/page-ui-input.js'), api = read('src/page-api.js');
+  const html = read('src/page.template.html'), page = pageSrc(), css = read('src/page.css'), ui = uiSrc(), api = read('src/page-api.js');
   assert.match(html, /data-print="clocks"[^>]*>.*<span class="print-name">Clocks<\/span>/, 'an entry in the list of prints');
   assert.ok(html.includes('data-print="scrolls"') && html.indexOf('data-print="clocks"') > html.indexOf('data-print="scrolls"') && html.indexOf('data-print="clocks"') < html.indexOf('data-print="weave"') && html.indexOf('data-print="draw"') < html.indexOf('id="print-visc"'), 'grouped on the Scrolls line');
   assert.match(html, /<canvas id="clocks" class="clocks" aria-hidden="true" hidden><\/canvas>/);

@@ -23,7 +23,7 @@ import { buildJets, jetPackets, MAX_JETS } from '../src/jets.js';
 import { buildWaves, packWaves, dropsAt, WAVE_TUNE, WAVE_ROOM } from '../src/waves.js';
 import { keyOf } from '../src/tree.js';
 import { SOURCE } from '../tools/build-famous.mjs';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const showcase = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
 
@@ -297,7 +297,7 @@ test('page.template.html and page.js expose print options compatible with all th
   assert.ok(!/print-note|data-dim/.test(pageHtml), 'and no entry of it is tagged or grayed');
   assert.equal((pageHtml.match(/class="print-opt"[^>]*aria-checked="true"/g) || []).length, 1, 'one print is ticked in the template');
   assert.match(pageHtml, /class="print-opt"[^>]*data-print="jets"[^>]*aria-checked="true"/, 'and it is the Jets, what the page opens in');
-  const pageJs = pageSrc() + '\n' + fs.readFileSync(new URL('../src/page-ui-input.js', import.meta.url), 'utf8');
+  const pageJs = pageSrc() + '\n' + uiSrc();
   assert.match(pageJs, /function listed\(kind\) \{\s*\n\s*if \(!PRINTS\.includes\(kind\)\) return;/, 'page.js still lists a print an address names');
   assert.deepEqual(PRINTS, ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'], 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
   assert.deepEqual([entryOf('kagome'), entryOf('commas')], ['weave', 'drops'], 'the Kagome weave is listed under the Weave, the old commas under the Commas');

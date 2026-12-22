@@ -7,6 +7,7 @@ import { dist, ORIGIN } from '../src/hyp.js';
 import { specialPointsOf, findSpecialTarget, createCentrePop } from '../src/centre-pop.js';
 import { placeIcon } from '../src/gen-names.js';
 import { swapGlobals } from './_dom.js';
+import { uiSrc } from './support/page-src.js';
 
 const read = (rel) => fs.readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
@@ -275,7 +276,7 @@ test('n-1216-093511: print-pair unifies Scrolls + Clocks into one segmented card
 
 test('print-menu direct children do not flex-shrink when Turbulence expands past max-height', () => {
   const css = read('src/page.css');
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   assert.match(css, /\.print-menu\s*>\s*\*\s*\{\s*flex-shrink:\s*0;/);
   assert.match(css, /\.print-pair\s*\{[^}]*\bflex:\s*none;/);
   assert.match(ui, /pair\.hidden\s*=\s*\[\.\.\.pair\.querySelectorAll\('\.print-opt'\)\]\.every\(\(b\)\s*=>\s*b\.hidden\)/);
@@ -283,7 +284,7 @@ test('print-menu direct children do not flex-shrink when Turbulence expands past
 
 test('n-1216-101756: pen-ring avoids layout thrash and installPenHover uses pointerrawupdate + getCoalescedEvents + translate3d', () => {
   const css = read('src/page.css');
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   assert.match(css, /\.pen-ring\s*\{[^}]*contain:\s*layout style size;/);
   assert.doesNotMatch(css, /\.pen-ring\[data-act="(?:tap|draw)"\][^}]*\b(?:width|height|margin)\s*:/);
   assert.match(ui, /addEventListener\('pointerrawupdate'/);
@@ -294,7 +295,7 @@ test('n-1216-101756: pen-ring avoids layout thrash and installPenHover uses poin
 test('n-1216-110419: unfoldview exposes toggle() and both guest views + page-ui-input handle Space', () => {
   const unf = read('src/unfoldview.js');
   const zip = read('src/zipview.js');
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   assert.match(unf, /toggle\(\)\s*\{\s*if\s*\(open\)\s*toggle\(\);\s*\}/);
   assert.match(unf, /ev\.code === 'Space'/);
   assert.match(zip, /ev\.code === 'Space'/);

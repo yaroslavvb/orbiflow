@@ -17,7 +17,7 @@ import { offsetsWith } from '../src/tc-group.js';
 import { tcSummary } from '../src/tc-ui.js';
 import { takesTc } from '../src/motifs.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,7 +124,7 @@ test('after a cut the colored Scrolls stand where the plain ones do', (t) => {
 
 test('one rule says which prints take an assignment, and the key, the address and the fluid read it', () => {
   assert.deepEqual(['jets', 'chain', 'scrolls', 'drops', 'commas', 'weave', 'kagome', 'pebbles', 'waves', 'fluid', 'clocks'].filter(takesTc), ['jets', 'scrolls', 'clocks']);
-  const page = pageSrc(), ui = read('src/page-ui-input.js'), addr = read('src/page-address.js');
+  const page = pageSrc(), ui = uiSrc(), addr = read('src/page-address.js');
   assert.ok(page.includes('tcSetLiveTest(() => takesTc(print.kind));'));
   assert.ok(ui.includes("printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);"));
   assert.ok(addr.includes("if (takesTc(print.kind) && tc) parts.push('tc=' + tc);"));

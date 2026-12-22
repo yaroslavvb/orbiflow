@@ -88,10 +88,10 @@ test('every slider of the page has it', () => {
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
   has('src/view-pop.js', 'wheelSlide(zoomIn, { over: zoomIn.parentElement || zoomIn });');
   has('src/view-pop.js', 'wheelSlide(paramIn, { over: paramIn.parentElement || paramIn });');
-  has('src/page-ui-input.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
-  has('src/page-ui-input.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
-  has('src/page-ui-input.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');
-  has('src/page-ui-input.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
+  has('src/page-print-menu.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
+  has('src/page-print-menu.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
+  has('src/page-print-menu.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');
+  has('src/page-print-menu.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
   has('src/page-cards.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
   assert.ok(pageSrc().includes("nav: $('zip-nav')"));
 });

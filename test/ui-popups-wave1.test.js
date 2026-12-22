@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPathPop } from '../src/path-pop.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -151,7 +151,7 @@ test('n-1219-153741: print switches (including Quotient) and skip-log never muta
   const pageJs = pageSrc();
   const setPrint = pageJs.slice(pageJs.indexOf('function setPrint('), pageJs.indexOf('\n}\n', pageJs.indexOf('function setPrint(')));
   assert.doesNotMatch(setPrint, /setTopline|no-topline|TOPLINE_KEY|toplineOff/);
-  const inputJs = read('page-ui-input.js');
+  const inputJs = uiSrc();
   const applyPrint = inputJs.slice(inputJs.indexOf('function applyPrint('), inputJs.indexOf('\n  }\n', inputJs.indexOf('function applyPrint(')));
   assert.doesNotMatch(applyPrint, /setTopline|no-topline|TOPLINE_KEY|toplineOff/);
   const skipJs = read('skip-log.js');

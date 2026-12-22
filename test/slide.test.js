@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SLIDE, GLIDE, BOOK_SLIDE, slideEase, slidePlan, slideBlur, slideFollow, slideGoes, slideSpan, slidePace, runSlide, runBookSlide, glideLeft, glidePace, glidePlan, glideBlur, glideTop, glideThrift } from '../src/slide.js';
+import { uiSrc } from './support/page-src.js';
 
 test('the push eases from 0 to 1, quick at first, and never back', () => {
   assert.equal(slideEase(0), 0); assert.equal(slideEase(1), 1); assert.equal(slideEase(-1), 0); assert.equal(slideEase(2), 1);
@@ -402,9 +403,9 @@ test('runBookSlide: decoupled compositor-only slide-out -> off-screen swap + 1 r
   }
 
   // Source contract: bookGo drops per-frame SVG/CSS filter blur on #slot-main and uses compositor-only transform + opacity
-  const uiSrc = fs.readFileSync(new URL('../src/page-ui-input.js', import.meta.url), 'utf8');
+  const ui = uiSrc();
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  const bookGoSlice = uiSrc.slice(uiSrc.indexOf('function bookGo'), uiSrc.indexOf('if (famous)'));
+  const bookGoSlice = ui.slice(ui.indexOf('function bookGo'), ui.indexOf('if (famous)'));
   assert.ok(bookGoSlice.includes('runBookSlide'), 'bookGo uses decoupled runBookSlide');
   assert.ok(!bookGoSlice.includes('orbiflow-slide-blur') && !bookGoSlice.includes('fn-slide-blur'), 'bookGo must not mutate SVG blur filter per rAF');
   assert.ok(!bookGoSlice.includes('style.filter'), 'bookGo must not set CSS filter on live WebGL slot');

@@ -23,7 +23,7 @@ import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } fr
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -153,7 +153,7 @@ test('a motion in two steps: the part a hand could make, then a mirror', () => {
 });
 
 test('the page: the key in the bar, before the ⓘ, with no mark on it, the card, the canvas over the picture, and no Multiscale box', () => {
-  const html = read('src/page.template.html'), css = read('src/page.css'), page = pageSrc(), ui = read('src/page-ui-input.js');
+  const html = read('src/page.template.html'), css = read('src/page.css'), page = pageSrc(), ui = uiSrc();
   assert.doesNotMatch(html, /print-multi|multi-check|Multiscale/, 'the Multiscale box is gone from the page');
   // (a key of its own: Sat 12 Dec 2026, 21:31, "another button ... and use a single icon"; its place & no green dot:
   //  Sun 13 Dec, 08:20 / 12:54 & Mon 14 Dec, 14:24, "layers, views, colors, and then information", "get rid of the green dot")

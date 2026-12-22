@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameOfPrint, createPrintMenuUI } from '../src/page-ui-input.js';
+import { nameOfPrint, createPrintMenuUI } from '../src/page-print-menu.js';
 import { makeModel } from '../src/model.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { printedShape } from '../src/printed-shapes.js';

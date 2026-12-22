@@ -8,7 +8,7 @@ import { sphereChartGeom } from '../src/sphere-chart.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 import { euclidSubtype, euclidChartGeom, defaultRiemannView, stepRiemannView, spinRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { createPlayController } from '../src/play-controller.js';
-import { installPathPop } from '../src/page-ui-input.js';
+import { installPathPop } from '../src/page-pops.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PATH } from '../src/play-path.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';

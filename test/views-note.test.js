@@ -343,7 +343,7 @@ test('the strips of Unfold and of Zip it up have in the stylesheet the sizes tha
 });
 
 test('222222222222 print-menu non-clipping responsive layout across iPad/Spacesheep heights (14:14:01)', async () => {
-  const { computePrintMenuLayout } = await import('../src/page-ui-input.js');
+  const { computePrintMenuLayout } = await import('../src/page-print-menu.js');
   const { makeModel, parseSignature } = await import('../src/model.js');
   const { buildFluidDomain } = await import('../src/fluid-domain.js');
 

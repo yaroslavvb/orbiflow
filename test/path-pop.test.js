@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
 import { createPathPop, paceText } from '../src/path-pop.js';
-import { installPathPop } from '../src/page-ui-input.js';
+import { installPathPop } from '../src/page-pops.js';
 
 function makeFakeDom() {
   const listeners = new Map();

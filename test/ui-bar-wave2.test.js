@@ -14,11 +14,12 @@ import { fileURLToPath } from 'node:url';
 
 import { parseSignature, formatConwayCost } from '../src/signature.js';
 import { formatTypedSig } from '../src/sig-pad.js';
-import { sigCostFits, conwayCostTitle } from '../src/page-ui-input.js';
+import { sigCostFits, conwayCostTitle } from '../src/page-sig-field.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { BOARDS, famousTree } from '../src/famous.js';
 import { CARDS, cardFor } from '../src/cards.js';
 import { findEsbuildBin } from '../tools/lib/esbuild.mjs';
+import { uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -27,7 +28,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 test('n-1213-082025: #print-tc has no green dot and sits between #views-key and #dec/#info-btn, keeping printTcEl.hidden', () => {
   const html = read('src/page.template.html');
   const css = read('src/page.css');
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   const bar = html.slice(html.indexOf('<div class="win-bar">'), html.indexOf('id="print-menu"'));
   const keys = [...bar.matchAll(/<button class="btn-icon[^"]*" type="button" id="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys, ['print-pick', 'views-key', 'print-tc', 'dec', 'info-btn']);

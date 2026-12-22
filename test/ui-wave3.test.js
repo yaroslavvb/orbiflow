@@ -9,7 +9,7 @@ import { CATALOG_TABS, SIGNS, quickTrays, trayLayout, TRAY_PLAIN as TRAY } from 
 import { FAMOUS } from '../src/famous-data.js';
 import { fullAddress as buildFullAddress } from '../src/page-address.js';
 import { makeModel, parseSignature } from '../src/model.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -29,7 +29,7 @@ test('n-1220-114343: CATALOG_TABS exposes Wallpaper (default), Spherical, and Hy
   const tpl = read('page.template.html');
   assert.match(tpl, /id="famous-tabs" role="tablist"/);
   assert.doesNotMatch(tpl, /class="famous-tab"/, 'the tabs are made by famous.js, a sign each and no word');
-  const inputJs = read('page-ui-input.js');
+  const inputJs = uiSrc();
   assert.match(inputJs, /\$\('famous-key'\)\.addEventListener\('click', \(\) => famous\.openTabs\(\)\)/);
   assert.match(inputJs, /holdOpens\(\$\('famous-key'\), \{ open: \(\) => famous\.open\(\) \}\)/);
 });
@@ -72,7 +72,7 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
   const cp = read('centre-pop.js');
   assert.match(cp, /pop\.addEventListener\('contextmenu'/);
   assert.match(cp, /ev\.preventDefault\(\)/);
-  const inputJs = read('page-ui-input.js');
+  const inputJs = uiSrc();
   assert.match(inputJs, /\$\('path-pop'\)\.addEventListener\('contextmenu'/);
   assert.match(inputJs, /centreOnWayId\(b\.dataset\.way\)/);
   const pageJs = pageSrc();
@@ -83,7 +83,7 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
 });
 
 test('n-1219-153741: hashchange persists topline with keep=true and fullAddress keeps explicit debugParam only', () => {
-  const inputJs = read('page-ui-input.js');
+  const inputJs = uiSrc();
   assert.match(inputJs, /setTopline\(tl, true\)/);
   assert.doesNotMatch(inputJs, /setTopline\(tl, false\)/);
 

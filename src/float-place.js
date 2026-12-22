@@ -2,7 +2,7 @@
 // that a list is on a phone, where it stands in the page under the bar.
 //
 // Four things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
-// says (page-ui-input.js keyNote), Play's card (path-pop.js), the card of Time + Color (tc-ui.js), and Reload's list of
+// says (key-note.js), Play's card (path-pop.js), the card of Time + Color (tc-ui.js), and Reload's list of
 // places (centre-pop.js), which is a menu at its key (menuSpot) and no card. On the iPad the
 // words of the gray scissors stood on the catalogue's key, on the phone on Unfold's, and Time + Color's card covered the
 // five keys of the bar while the room under them was empty. The rule for all of them is here, in rectangles alone

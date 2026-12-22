@@ -1,11 +1,11 @@
 // The view's card (src/view-pop.js): the views' key held. His typed ask of Sat 19 Dec 2026: "design a menu that pops up
 // on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
 // perspective and ways to customize it". Here: what the card's numbers are (the zoom's slider, its marks, its text, a
-// turn of the wheel), and the hold that opens it (src/page-ui-input.js, holdOpens): one press, one answer.
+// turn of the wheel), and the hold that opens it (src/page-pops.js, holdOpens): one press, one answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VIEW_ZOOM_DETENTS, VIEW_CARD_LEAST, zoomOfSlider, sliderOfZoom, zoomText, detentAt, angleAt, turnBetween, restOn } from '../src/view-pop.js';
-import { holdOpens } from '../src/page-ui-input.js';
+import { holdOpens } from '../src/page-pops.js';
 import { PATH } from '../src/play-path.js';
 import { cardSpot } from '../src/float-place.js';
 

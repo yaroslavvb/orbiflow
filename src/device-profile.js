@@ -101,7 +101,7 @@
 //                                                     line above draws: on a desk with a window that narrow the marks
 //                                                     are warmed at a phone's size and drawn at a desk's
 //   areaMost (src/waves-gl.js), ensure (src/unfoldview.js)     a coarse pointer
-//   touchy (src/page-ui-input.js, the signature pad)  a coarse pointer, asked again at every use: the query is kept,
+//   touchy (src/page-sig-field.js, its pad of keys)   a coarse pointer, asked again at every use: the query is kept,
 //                                                     and its answer follows a mouse that is attached later
 //   shortSide (src/page.js)                           a coarse pointer inside a layout query: a wide and short touch
 //                                                     screen (640 px wide or more, 5 to 4 or wider, 560 px high or less)

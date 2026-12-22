@@ -40,7 +40,13 @@ import { createCardsUI } from './page-cards.js';
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
-import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners, holdOpens } from './page-ui-input.js';
+import { createViewportChrome } from './page-chrome.js';
+import { installSigFieldAndPad } from './page-sig-field.js';
+import { createCatalogAndBook } from './page-catalog.js';
+import { installPathPop, installCentrePop, installViewPop, holdOpens } from './page-pops.js';
+import { createPrintMenuUI } from './page-print-menu.js';
+import { installPenHover } from './page-pen.js';
+import { installPageInputListeners } from './page-ui-input.js';
 import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
@@ -772,7 +778,7 @@ catalogUI = createCatalogAndBook({
   $, still, getFluid: () => fluid, getDisc: () => disc, getPaneBridge: () => paneBridge, getPane: () => pane,
   getPlayCtrl: () => playCtrl, getFstate: () => pageLoop.fstate,
   getLastActiveAt: () => pageFidelity.getLastActiveAt(), getActiveAllPtrs: () => activeAllPtrs,
-  getSkipLog: () => pageFidelity.getSkipLog(), load, surfaceForBad, closePrintMenu, closeViewsNote: (r) => { closeViewsNote(r); closePopups(); }, hostFoot,
+  getSkipLog: () => pageFidelity.getSkipLog(), getSigFieldCtrl: () => sigFieldCtrl, load, surfaceForBad, closePrintMenu, closeViewsNote: (r) => { closeViewsNote(r); closePopups(); }, hostFoot,
   page,
 });
 bookWalks = catalogUI.bookWalks;

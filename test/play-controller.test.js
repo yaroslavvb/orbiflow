@@ -28,7 +28,7 @@ import { stepSphere } from '../src/sphere.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { CHARTS, defaultUhpAngle } from '../src/chart.js';
 import { FAMOUS } from '../src/famous-data.js';
-import { installPathPop } from '../src/page-ui-input.js';
+import { installPathPop } from '../src/page-pops.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { annotateAttended, hasHand } from '../tools/jerk-daily/lib/interaction.mjs';
 import {

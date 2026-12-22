@@ -21,6 +21,7 @@ import { pantsOf, pantsInfo, PANTS_PALETTE, PANTS_INK } from '../src/pants-print
 import { hasPantsFlat, pantsCutNamesFlat, flatCells } from '../src/pants-flat.js';
 import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
+import { uiSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const FLAT = ['2222', '*2222', '2*22'];
@@ -321,6 +322,6 @@ test('the cut of a flat surface is in the address, and the page hands it to the 
   assert.equal(said('k=*2222&print=pants&cut=across'), 'across');
   assert.equal(typeof fullAddress, 'function');
   assert.match(read('src/page-scene.js'), /if \(kind !== 'chain'\) return printOf\(m, print\.theta, kind, kind === 'pants' \? \{ cut: print\.cut \} : null\);/, 'a flat surface\'s print is asked for with the cut');
-  assert.match(read('src/page-ui-input.js'), /across: 'across the surface\\'s own'/, 'the stop has its words for a reader of the screen');
+  assert.match(uiSrc(), /across: 'across the surface\\'s own'/, 'the stop has its words for a reader of the screen');
   assert.match(read('src/plan-pattern.js'), /\(\(v\.kind === 'H' \|\| v\.kind === 'E'\) && \(v\.print === 'quotient' \|\| v\.print === 'pants'\)\)/, 'one painter draws the layer at rest and in motion, on the flat surfaces too');
 });

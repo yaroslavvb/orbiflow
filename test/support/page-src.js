@@ -14,3 +14,11 @@ export const PAGE_PARTS = [
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
 export const pageSrc = () => [read('src/page.js'), ...PAGE_PARTS.map((file) => read(file).replace(/^ {2}/gm, ''))].join('\n');
+
+/** The files of the page's keys, lists and cards, in the order they stood in when they were one (page-ui-input.js). */
+export const UI_PARTS = [
+  'src/key-note.js', 'src/page-chrome.js', 'src/page-sig-field.js', 'src/page-catalog.js', 'src/page-print-menu.js',
+  'src/page-pops.js', 'src/page-pen.js', 'src/page-ui-input.js',
+];
+
+export const uiSrc = () => UI_PARTS.map(read).join('\n');

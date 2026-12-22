@@ -11,7 +11,7 @@ import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure.js';
 import { resetFlags } from '../src/flags.js';
 import { createProxyMockGl } from './_gl-mock.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -87,7 +87,7 @@ test('both looks of the Jets, the engine as it starts, the slider and the addres
     j.restore();
     resetFlags();
   }
-  for (const [f, src] of [['src/page-ui-input.js', read('src/page-ui-input.js')], ['src/page.js', pageSrc()]]) {
+  for (const [f, src] of [['the page\'s keys and lists', uiSrc()], ['src/page.js', pageSrc()]]) {
     assert.match(src, /import \{ JETS_VISCOSITY \} from '\.\/viscosity\.js';/, f);
     assert.doesNotMatch(src, /[Vv]iscosity = 0\.5;|: 0\.5, \{ syncAddr/, f + ' holds no 0.5 of its own');
   }

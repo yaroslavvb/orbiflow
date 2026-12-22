@@ -18,6 +18,7 @@ import { makeModel } from '../src/model.js';
 import { baseFluidDomain, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear } from '../src/tc-store.js';
 import { precoded } from '../tools/jets-list.mjs';
+import { uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -95,7 +96,7 @@ test('n-1214-211751: tcKeyOff sweeps every catalogue surface + custom rigid/rose
 });
 
 test('n-1214-205507: #sig-pad opens only while #custom-in has focus and dismisses on outside pointerdown or wheel', () => {
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   assert.match(ui, /const showPad = \(on\) => \{ if \(!pad \|\| \(on && document\.activeElement !== field\) \|\| pad\.hidden === !on\) return;/);
   assert.match(ui, /document\.addEventListener\('pointerdown', \(ev\) => \{[\s\S]{0,900}clearTimeout\(padWaits\); padWaits = 0; padOwed = false;\s*leaveField\(\);\s*\}, true\);/);
   assert.match(ui, /document\.addEventListener\('wheel', \(ev\) => \{[\s\S]{0,260}leaveField\(\);[\s\S]{0,80}\}, \{ capture: true, passive: true \}\);/);

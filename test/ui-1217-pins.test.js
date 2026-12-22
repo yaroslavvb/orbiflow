@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, uiSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const keyOf = (html, id) => { const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, id + ' is in the page'); return html.slice(i, html.indexOf('</button>', i)); };
@@ -49,7 +49,7 @@ test("Reload's centre-on finds its place in the scene of the home view, not of t
 });
 
 test('n-1217-135114: every way home is one act (wayHome), and Play goes on through it', () => {
-  const js = pageSrc(), ui = read('page-ui-input.js');
+  const js = pageSrc(), ui = uiSrc();
   const at = js.indexOf('function wayHome() {');
   assert.ok(at > 0, 'the way home is one function');
   const f = js.slice(at, js.indexOf('\n}\n', at));

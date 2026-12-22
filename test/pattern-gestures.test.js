@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { attachPatternGestures, snapTurnAngle, SHIFT_SNAP_ANGLES, SHIFT_SNAP_RAD } from '../src/pattern-gestures.js';
 import { CUSP_DEPTH_MAX_UHP } from '../src/model.js';
-import { dispatchUiNoop } from '../src/page-ui-input.js';
+import { dispatchUiNoop } from '../src/key-note.js';
 import { makeModel, parseSignature, shift, settle, restand, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
 import { weave, linesOf } from '../src/weave.js';
 import { scene } from '../src/pattern.js';

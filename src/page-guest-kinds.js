@@ -77,7 +77,7 @@ export function createGuestKinds({ key = null, swaps = {}, can = () => false, wh
   const home = selector?.parentElement, next = selector?.nextSibling;
   const view = () => ({ kind, open: isOpen(), can: { unf: !!can('unf'), zip: !!can('zip') }, why: { unf: why('unf') || '', zip: why('zip') || '' } });
   const attr = (el, name, v) => { if (el.getAttribute(name) !== v) el.setAttribute(name, v); };
-  /** A key that is gray with a reason: it still takes a press, which says the reason (page-ui-input.js, keyNote). */
+  /** A key that is gray with a reason: it still takes a press, which says the reason (key-note.js). */
   function gray(el, reason) {
     const none = reason ? '1' : '0';
     if (el.dataset.none !== none) el.dataset.none = none;

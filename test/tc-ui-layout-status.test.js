@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { plainHalf } from '../src/tc-ui.js';
 import { barMoved, watchBar } from '../src/float-place.js';
 import { createPageMeter } from '../src/page-meter.js';
+import { uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -63,7 +64,7 @@ test('n-1214-161110: watchBar + barMoved notify all floating cards under the bar
   assert.equal(resized.length, 0);
 
   // Wiring check: showPad calls barMoved(), and both #tc-pop and #path-pop use watchBar
-  const ui = read('src/page-ui-input.js');
+  const ui = uiSrc();
   const tc = read('src/tc-ui.js');
   const pp = read('src/path-pop.js');
   assert.match(ui, /const showPad = \(on\) => \{[^}]*pad\.hidden = !on;\s*barMoved\(\);\s*\};/);

@@ -11,6 +11,7 @@ import { dist } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
 import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
 import { parseHexRgb } from '../src/gl-math.js';
+import { uiSrc } from './support/page-src.js';
 
 function famousSignatures() {
   const out = [];
@@ -127,7 +128,7 @@ test('non-cusp Pebbles keep >= 0.022 margin and <= PEBBLE wall fraction across a
 test('print menu groups Scrolls and Clocks inside .print-pair on one line across desktop, phone, and compact CSS', () => {
   const html = fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  const ui = fs.readFileSync(new URL('../src/page-ui-input.js', import.meta.url), 'utf8');
+  const ui = uiSrc();
 
   assert.match(html, /<div class="print-pair"[^>]*>\s*<button[^>]*data-print="scrolls"[\s\S]*?<button[^>]*data-print="clocks"[\s\S]*?<\/div>/);
   assert.match(css, /\.print-pair\s*\{\s*display:\s*flex;/);
