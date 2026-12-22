@@ -12,6 +12,7 @@ import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
 import { density } from './browser.js';
+import { engineDraws } from './print-kinds.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -89,7 +90,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   function fluidCell() {
     const print = page.print;
-    return print.torusMode === 'paint' && (print.kind === 'jets' || print.kind === 'fluid') &&
+    return print.torusMode === 'paint' && engineDraws(print.kind) &&
       page.view.m?.st?.key === 'o' ? cell : null;
   }
   /** Is another cell asked for by now: the disc's chart at another reach, or the plane's repeat another one? */

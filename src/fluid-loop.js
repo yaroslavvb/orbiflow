@@ -36,6 +36,7 @@ import { createFluidFeed } from './fluid-feed.js';
 import { createFluidStep } from './fluid-step.js';
 import { createFluidTold } from './fluid-told.js';
 import { density } from './browser.js';
+import { engineDraws } from './print-kinds.js';
 
 export { speckCount } from './fluid-feed.js';
 export { JETS_PEN, JETS_PEN_LOOK, JETS_PEN_LEAST_PX } from './fluid-paint.js';
@@ -77,10 +78,7 @@ export function createFluidLoop(deps) {
   const isWaves = () => typeof deps.getProgramme === 'function' && deps.getProgramme() === 'waves';
   const pencilHere = () => !isWaves();
   const styledJets = () => deps.getPrintKind() === 'jets' && !isWaves();
-  const isFluidPrint = () => {
-    const k = deps.getPrintKind();
-    return k === 'fluid' || k === 'jets';
-  };
+  const isFluidPrint = () => engineDraws(deps.getPrintKind());
   const isClocksOverlay = () => deps.getPrintKind() === 'clocks' && !isWaves();
   const usesFluidLayer = () => isFluidPrint() || isClocksOverlay();
   const overlayEngaged = () => isClocksOverlay() && (loop.clocksMode === 'draw' || loop.hasOverlayInk);
@@ -471,7 +469,7 @@ export function createFluidLoop(deps) {
 
   /** Another print is up (`wasFluid`: after a fluid one). Gives whether it is a fluid itself. */
   function applyOnPrintChange(kind, wasFluid) {
-    const isFluid = kind === 'fluid' || kind === 'jets';
+    const isFluid = engineDraws(kind);
     if (isFluid || kind === 'clocks') {
       if (!isFluid) leaveFluid(wasFluid);
       enterFluidMode(kind, true);

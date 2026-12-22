@@ -74,9 +74,10 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
 
   /** The surface has no Kagome (st says why): none of its bands is on show. */
   function emptyKagome(print, key, st) {
-    if (print.kind === 'kagome') setKagomeState(st, key, false);
-    wv.picked = print.kind === 'kagome' ? [] : null;
-    wv.pile = print.kind === 'kagome' ? [] : null;
+    const kagome = print.kind === 'kagome';
+    if (kagome) setKagomeState(st, key, false);
+    wv.picked = kagome ? [] : null;
+    wv.pile = kagome ? [] : null;
   }
 
   /** What the colours of the bands go by (weaving.js, groupsOf and kagomeOf): the points, the handles, a cut's own colour. */
@@ -177,17 +178,17 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
     }
     W = lookedForAnew(m, W, now);
     const wide = hyp0(W) ? Math.min(1, (WEAVE_NARROW * W.lmin) / (W.W0 || WEAVE.W0)) : 1;
-    const half = print.kind === 'kagome' ? kagomeWidth(W) : (W.W0 || WEAVE.W0) * wide;
+    const kagome = print.kind === 'kagome', half = kagome ? kagomeWidth(W) : (W.W0 || WEAVE.W0) * wide;
     const R = m.kind === 'H' ? Math.min(sceneRadius(), disc.sightOf(half)) : disc.radius();
     const strands = strandsIn(m, W, raw, R), { lines, pts, wit } = strands;
     let growing = false;
     const grow = (k) => { const t0 = wv.born.get(k); if (t0 === undefined) return wide; const u = (now - t0) / GROW_MS; if (u >= 1) { wv.born.delete(k); return wide; } growing = true; return wide * u * u * (3 - 2 * u); };
     const kinds = { ...kindsOf(wit.length ? wit : null, lit), loose: wv.loose };
     let groups;
-    if (print.kind === 'kagome' && wv.loose) {
+    if (kagome && wv.loose) {
       groups = []; wv.picked = []; wv.pile = [];
       setKagomeState(looseStatus(m, W), key, false);
-    } else if (print.kind === 'kagome') {
+    } else if (kagome) {
       groups = kagomeIn(m, W, strands, R, wv.memo, { ...kinds, born: wv.born.size ? (c) => grow(c.key) / (wide || 1) : null });
       wv.picked = groups.picked;
       wv.pile = groups.filter((g) => !g.on).map((g) => ({ color: g.color, over: g.over.map((j) => groups[j].color) }));

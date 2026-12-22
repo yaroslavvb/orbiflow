@@ -29,7 +29,7 @@ import {
 } from './episode-fields.js';
 import { ringCursor, resetRingCursor, syncRingCursor, sliceNewRing, drainOld } from './ring-cursor.js';
 import { createLoadContext } from './load-context.js';
-import { usesClockCopies } from './print-kinds.js';
+import { usesClockCopies, engineDraws } from './print-kinds.js';
 import { TC_TAB_LIMIT_PX } from '../tools/jerk-daily/lib/tc-tabs.mjs';
 import { sanitizeVisiblePanes } from '../tools/jerk-daily/lib/visible-panes.mjs';
 
@@ -509,7 +509,7 @@ export function createSkipLogger(deps = {}) {
   // The tracker evicts the oldest entry after 24 anomalies. A full ring
   // can change while its length stays constant, even with zero new draws.
   function foldEvidence(fid, view, panes) {
-    if (!fid?.uhpFold || view?.chart !== 'uhp' || !['jets', 'fluid'].includes(view.print) || !showsPattern(panes)) return null;
+    if (!fid?.uhpFold || view?.chart !== 'uhp' || !engineDraws(view.print) || !showsPattern(panes)) return null;
     return readUhpFold(fid.uhpFold);
   }
 

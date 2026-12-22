@@ -2,6 +2,7 @@
 // its canvas.
 
 import { createTorusMeter } from './fidelity-torus.js';
+import { engineDraws } from './print-kinds.js';
 
 export function createSurfaceQuality({
   page, meter, guests, c3El, getStage, getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
@@ -48,7 +49,7 @@ export function createSurfaceQuality({
   /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus. */
   function sample({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
-    const printedFluid = (print.kind === 'jets' || print.kind === 'fluid') && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
+    const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     const detail = tile && torusMeter(tile, canvasW, canvasH);
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();

@@ -59,6 +59,8 @@ export const FIGURE_PRINT = 'scrolls';
 export const figured = (kind) => FAMILY[kind] === 'figures';
 export const isWoven = (kind) => FAMILY[kind] === 'weave';
 export const isFlow = (kind) => FAMILY[kind] === 'flow';
+/** The two that the fluid's own engine draws (the Ripples have a renderer of theirs, waves-gl.js). */
+export const engineDraws = (kind) => kind === 'fluid' || kind === 'jets';
 /** (and a name that has no row is drawn as the chain is) */
 export const isStrands = (kind) => FAMILY[kind] === 'strands' || !(kind in FAMILY);
 /** Laid in every copy of the surface's piece: the Scrolls, the Clocks, and what he drew. */

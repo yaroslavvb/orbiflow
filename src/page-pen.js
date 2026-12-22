@@ -1,6 +1,8 @@
 // page-pen.js — the Apple Pencil on the page's keys and dialogs: a tap that slides a little is a press still, and comes
 // once; and a pencil held over a key shows as a mouse's does.
 
+import { engineDraws } from './print-kinds.js';
+
 const PEN_SLOP = 16;
 const PEN_LONG = 800;
 const PEN_ECHO = 450;
@@ -173,7 +175,7 @@ export function installPenHover({ $, rootEl, stage2, p2El }) {
   const ring = createPenRing((t) => {
     if (t.style.cursor === 'pointer') return 'tap';
     // (the Fluid, the Jets and the Clocks with their pencil on; Draw with any tool but the hand, draw-ui.js)
-    const draws = t !== c3El && stage2 && (((stage2.dataset.print === 'fluid' || stage2.dataset.print === 'jets' || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
+    const draws = t !== c3El && stage2 && (((engineDraws(stage2.dataset.print) || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
       || (stage2.dataset.print === 'draw' && !!stage2.dataset.drawTool && stage2.dataset.drawTool !== 'hand'));
     return draws ? 'draw' : '';
   });
