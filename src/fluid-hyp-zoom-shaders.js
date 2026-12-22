@@ -195,6 +195,7 @@ vec2 hSymCurlFastW(
 }
 `;
 
+// What a program is told that brings a place home: the walls and the camera under the window; and with the grid and the window's place.
 const H_WALL_UNIFORMS = `uniform sampler2D uWallTex;
 uniform mat3 uMNow;
 uniform int uWallCount;

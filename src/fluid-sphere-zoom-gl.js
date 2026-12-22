@@ -1,5 +1,7 @@
 // fluid-sphere-zoom-gl.js — Camera-tracked conformal stereographic tangent-plane nested
 // fine-scale Navier-Stokes child solver for zoomed spherical orbifolds (*532, 532, *432, etc.).
+// The table by which a place comes home, and the ball's cubes, are fluid-sphere-zoom-parts.js's; its shaders are
+// fluid-sphere-zoom-shaders.js's.
 
 import { defineFlag, flag } from './flags.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
