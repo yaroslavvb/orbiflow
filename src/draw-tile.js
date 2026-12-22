@@ -46,7 +46,7 @@ export const TILE_RINGS = Object.freeze([1, 2, 4, 8, 16]);
 /** How far a mesh may stand from where the chart has the tile's points, in pixels: as it is chosen, and as it is then found on its rim. */
 export const TILE_FIT_PX = 0.3, TILE_RIM_FIT_PX = 0.45;
 /** A copy that reaches no farther than this on the screen is asked along two lines only (px). */
-export const TILE_SMALL_PX = 8;
+const TILE_SMALL_PX = 8;
 const TAU = 2 * Math.PI;
 
 /**
@@ -272,7 +272,7 @@ export function createTileList() {
 const o4 = [0, 0, 0, 0], x3 = [0, 0, 0], SX = new Float64Array(13), SY = new Float64Array(13);
 
 /** How far the one formula may be from the chart's own places where it is tried, px. */
-export const TILE_FORMULA_PX = 0.02;
+const TILE_FORMULA_PX = 0.02;
 const MOB = new Float64Array(9), PROBE_UV = [0, 0, 1, 0, 0, 1, -1, 0, 0, -1, Math.SQRT1_2, Math.SQRT1_2, -Math.SQRT1_2, Math.SQRT1_2, -Math.SQRT1_2, -Math.SQRT1_2, Math.SQRT1_2, -Math.SQRT1_2, 0.5, 0, 0, 0.5, -0.5, 0, 0, -0.5];
 /**
  * The one formula that carries a tile's picture to the screen, where there is one: between two charts that keep

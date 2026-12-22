@@ -17,7 +17,7 @@ export const JET_INKS = [
  * The inks of a colouring of n colours ("Time + Color"), by their numbers in JET_INKS: as far apart round the wheel
  * as n allows, and the first one azure.
  */
-export const TC_INK_ORDER = {
+const TC_INK_ORDER = {
   1: [0], 2: [0, 1], 3: [0, 1, 2], 4: [0, 6, 4, 2], 5: [0, 3, 6, 4, 2], 6: [0, 3, 6, 1, 4, 2],
   7: [0, 3, 6, 1, 4, 7, 2], 8: [0, 3, 6, 1, 4, 7, 2, 5],
 };

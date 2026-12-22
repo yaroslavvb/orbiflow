@@ -2,7 +2,7 @@
 // and listener store for `flags.js` (`?opt=...`) and `knobs.js` (`?q=...`).
 
 /** Stable key identifying the current `location.search` + `location.hash` (empty string in plain Node). */
-export function currentLocKey() {
+function currentLocKey() {
   if (typeof location === 'undefined' || !location) return '';
   return String(location.search || '') + '\0' + String(location.hash || '');
 }
@@ -40,7 +40,7 @@ function parsePairsInto(str, out, allowBare) {
  * Scan `location.search` and `location.hash` for `paramName` (`hash` overrides `search`)
  * and parse comma-separated `key:val` (and optional bare `flag` / `!flag`) entries.
  */
-export function readUrlParamPairs(paramName, { allowBare = false } = {}) {
+function readUrlParamPairs(paramName, { allowBare = false } = {}) {
   const out = Object.create(null);
   if (typeof location === 'undefined' || !location) return out;
   const search = String(location.search || '').replace(/^\?/, '');

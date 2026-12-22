@@ -38,15 +38,15 @@
 // triangles asked two by two.
 
 /** A sheet's parts cross where they meet at more than this angle (its sine): layers that lie on each other do not. */
-export const CROSS_MIN_SINE = 0.012;
+const CROSS_MIN_SINE = 0.012;
 /** A point within this share of the sheet's size of a plane lies on it; a piece of line shorter than that is none. */
-export const CROSS_EPS = 2e-6;
+const CROSS_EPS = 2e-6;
 /** A line is shown once it reaches across this many of the triangles it was found in (their longest sides). */
-export const CROSS_MIN_SPAN = 2;
+const CROSS_MIN_SPAN = 2;
 /** The cosine of the turn past which a short tail at a line's end is no part of the line (a third of a right angle short of straight back: 60 degrees). */
-export const CROSS_HOOK = 0.5;
+const CROSS_HOOK = 0.5;
 /** How many times a found line is smoothed (join: even). */
-export const CROSS_SMOOTH = 3;
+const CROSS_SMOOTH = 3;
 /** A patch faces one way while its triangles' normals keep within this cosine of the first one's. */
 const ONE_WAY = 0.5;
 /** A cell is this many times as wide as a triangle's box, on average. */

@@ -113,10 +113,10 @@ export const GAP_SEEN_PX = 1.4;
 export const COMB_SEEN = 5;
 
 /** How long an eye takes to get onto a point it starts to follow, in seconds: what each crossing loses. */
-export const FOLLOW_LAG_S = 0.3;
+const FOLLOW_LAG_S = 0.3;
 /** The speeds, in degrees a second, up to which an eye follows a point fully, and from which not at all. */
-export const FOLLOW_FULL_DEG = 30;
-export const FOLLOW_NONE_DEG = 80;
+const FOLLOW_FULL_DEG = 30;
+const FOLLOW_NONE_DEG = 80;
 
 /**
  * The part of the time an eye follows the picture and does not rest on the screen, 0 to 1. A following eye sees

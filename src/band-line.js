@@ -22,7 +22,7 @@ import { combine3 } from './gl-math.js';
 /** Two lines this near are one (the larger of the differences of their normals, for lines near the middle). */
 const SAME = 1e-4;
 /** The longest repeat of a mirror that is taken: a square picture, a phone's, shows pi of the strip, and a whole repeat is to be in sight (a mirror of *552 repeats after 5.9, its shortest loop after 1.5). */
-export const MIRROR_MOST = 3.1;
+const MIRROR_MOST = 3.1;
 const offOf = (n) => Math.abs(Math.asinh(n[2]));
 const sameLine = (a, b) => { const d = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])), e = Math.max(Math.abs(a[0] + b[0]), Math.abs(a[1] + b[1]), Math.abs(a[2] + b[2])); return Math.min(d, e) < SAME * (1 + Math.abs(a[2])); };
 /** Is the plane just beyond the line, on the side its normal shows, an open funnel? */
@@ -167,7 +167,7 @@ export function bandDepthOf(model) {
 }
 
 /** Play on the band goes along the line the picture stands by while it lies this near the middle. */
-export const PLAY_NEAR = 0.9;
+const PLAY_NEAR = 0.9;
 /**
  * What Play slides the band's sheet along: { F (a frame on the line, its heading to the left, as the pattern goes), Fi, len }.
  * The line of the surface that lies level nearest the middle, where one is within PLAY_NEAR: after its repeat the picture is

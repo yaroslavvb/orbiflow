@@ -11,7 +11,7 @@ import { classify, translationAlong } from './vendor/folding/hyperbolic/h2.js';
 // products near the disc and reject a far slide before cancellation can
 // turn a round trip into another, spurious copy at the centre.
 const MAX_COPIES = 193, MAX_HEIGHT = 16384, REACH = Math.cosh(5);
-export function isReliableHandleMove(g) {
+function isReliableHandleMove(g) {
   return g[8] >= 1 && g[8] <= MAX_HEIGHT && matDiff(mul(g, inv(g)), I3) < 1e-3;
 }
 

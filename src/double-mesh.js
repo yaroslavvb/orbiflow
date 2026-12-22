@@ -21,7 +21,7 @@ export function closedSeams(pos) {
   return seams;
 }
 
-export function computeSeamNormals({ pos, tri, norm }, seams) {
+function computeSeamNormals({ pos, tri, norm }, seams) {
   norm.fill(0);
   for (let j = 0; j < tri.length; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];

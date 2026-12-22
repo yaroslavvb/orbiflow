@@ -32,8 +32,8 @@ import { fixPoint, fixDir, someDir, dist, step, turned, toward, foldLine, runLen
 import { roomAt } from './clocks.js';
 import { closedOf, CANNON, cannonLifeMost, PULSE, pulseLifeMost } from './draw-motion.js';
 
-export const DRAW_VERSION = 1;
-export const DRAW_UNDO_MOST = 200;
+const DRAW_VERSION = 1;
+const DRAW_UNDO_MOST = 200;
 
 let serial = 0;
 const nextId = () => 'd' + (++serial).toString(36) + Math.floor(Math.random() * 1296).toString(36);

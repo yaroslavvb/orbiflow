@@ -41,7 +41,7 @@ export function handleParts(key) {
 }
 
 /** { handles, cones, cross?, mirrors?, funnels? } of any book-fold key (handles >= 1 or cross >= 1), or null. */
-export function bookParts(key) {
+function bookParts(key) {
   const h = handleParts(key), m = !h && typeof key === 'string' ? KEY_MIX.exec(key) : null;
   return h || (m && spelled('', m[4], m[1], m[2], m[3]));
 }

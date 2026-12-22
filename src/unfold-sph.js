@@ -642,7 +642,7 @@ export function buildUnfoldSph(key) {
 }
 
 /** The scene at t (1 the surface, 0 the flat tile): what unfold-hyp.js's mapUnfoldHyp fills. */
-export function mapUnfoldSph(scene, t) {
+function mapUnfoldSph(scene, t) {
   t = clamp01(t);
   const { fold } = scene.hyp.W;
   fold.fill(t, scene.pos);
@@ -729,7 +729,7 @@ function placer(W, c, s) {
 const layOnGlobe = (f, X, out, o) => { for (let i = 0; i < X.length; i += 3, o += 3) f(X[i], X[i + 1], X[i + 2], out, o); return o; };
 
 /** The pattern of a scene, made at the first call (tiling.js buildTiling): one mesh for all the copies. */
-export function tilingOfSph(scene) {
+function tilingOfSph(scene) {
   if (scene.tiling) return scene.tiling;
   const W = scene.hyp.W, plan = sphPlan(W), copies = plan.copies, K = copies.length;
   const meshAt = W.coarse || ((step) => meshOf(W.pieces, step));
@@ -759,7 +759,7 @@ export function tilingOfSph(scene) {
 }
 
 /** The pattern at u (0 the tile alone, 1 every copy made): fills T.pos, the outlines and T.frame. */
-export function mapTilingSph(scene, u) {
+function mapTilingSph(scene, u) {
   const T = tilingOfSph(scene);
   if (scene.t !== 0) mapUnfoldSph(scene, 0);
   mapCopies(T, u);
@@ -768,7 +768,7 @@ export function mapTilingSph(scene, u) {
   return T;
 }
 
-export function tilingLinesSph(scene, u, k = 1, look = {}) {
+function tilingLinesSph(scene, u, k = 1, look = {}) {
   const lines = [];
   pushCopyLines(lines, scene, tilingOfSph(scene), u, k, look);
   return lines;
@@ -778,7 +778,7 @@ const SPH_WORDS = { reflection: MOTION_WORDS.reflection, rotoreflection: 'turns 
 /** A cross-cap's copies that are no turns go across the globe. */
 const acrossWords = (n) => { const w = n === 1 ? 'Every point goes to its opposite on the globe.' : 'A turn by π/' + n + ' across the equator.'; return { reflection: w, rotoreflection: w }; };
 /** The words for what acts (tiling.js planCaption). */
-export function wordsAtSph(scene, st) {
+function wordsAtSph(scene, st) {
   const n = scene?.hyp.W.def.cross;
   if (n && st?.t > 0 && st.t < 1) return n > 1 && st.t < MERIDIAN_CUT ? 'A sector opens at the cone point.' : 'Matching arrows mark opposite points of the same seam.';
   if (!scene || !st || st.t > 0 || !(st.tile > 1e-4 && st.tile < 1 - 1e-4)) return '';
@@ -813,4 +813,4 @@ function eyeWaySph(scene, place, k, frameIn) {
   eye.g[EYE_STEPS] = 1;                                                        // (the whole pattern: the globe's own frame, wherever the last copy left the eye)
   return smoothEyeWay(eye);
 }
-export const frameOverPatternSph = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeWayFrom(eyeWaySph, scene, place, pad, frameIn), place, u);
+const frameOverPatternSph = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeWayFrom(eyeWaySph, scene, place, pad, frameIn), place, u);

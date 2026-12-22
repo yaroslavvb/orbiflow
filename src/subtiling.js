@@ -40,7 +40,7 @@ import { QUOTIENT_PALETTE } from './quotient-palette.js';
 export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE, SUB_EDGE_RIB, SUB_EDGE_WMAX };
 
 /** A seam, the side a hexagon shares with its own mirror image. */
-export const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
+const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
 
 const thinLine = (a, b, color) => hypLineStrand(a, b, { color, segs: segsOf(a, b) });
 // Use look: 'edge' so every painter mixes seam lines with edge ink (like thinLine and kaleido.js);
@@ -60,7 +60,7 @@ const endThing = (e) => (e.kind === 'cusp' ? e.X : e.kind === 'cone' ? e.P : nul
  * corner)? Then its hexagon is a triangle, the surface has no slider, and it is made of whole triangles of a mirror
  * group: { H, things, orders }. null otherwise.
  */
-export function rigidTriangle(st, geo) {
+function rigidTriangle(st, geo) {
   if (!st || !geo || st.elementary || !st.pants || st.pants.length !== 1) return null;
   const H = geo.hex[0];
   if (!H || H.flat) return null;

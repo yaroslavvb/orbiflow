@@ -115,8 +115,8 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A print**: its row in `print-kinds.js`; its line in the list of `page.template.html`; its painter as a row of the
   pane's registry (`pane-painters.js`) or an engine of its own; and which of them draws it when, in `plan-pattern.js`
   and `plan-pane.js`.
-- **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry;
-  `views-note.js` has its words.
+- **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
+  asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.

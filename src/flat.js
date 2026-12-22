@@ -26,7 +26,7 @@ export function defaultFlat() {
   // (other = [3, 2]: the cone points go round the square counter-clockwise, as in the hyperbolic default)
   return st;
 }
-export const cloneFlat = (st) => ({ ...st, orders: st.orders.slice(), pair: st.pair.slice(), other: st.other.slice(), view: st.view.slice() });
+const cloneFlat = (st) => ({ ...st, orders: st.orders.slice(), pair: st.pair.slice(), other: st.other.slice(), view: st.view.slice() });
 
 /** The model's numbers: the four cone points and the two translations that span the pattern's lattice. */
 export function modelOf(st) {

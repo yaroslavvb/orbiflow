@@ -49,7 +49,7 @@ export const FAMOUS_SHAPES = Object.freeze([
 ]);
 
 /** How near a cut's Length (as a share of it) and its Twist (in turns) must be to a shape's for the model to stand there. */
-export const SHAPE_NEAR = 5e-5;
+const SHAPE_NEAR = 5e-5;
 /** How far a corner's image may land from a corner (hyperbolic length) for the triangles to be drawn. */
 export const SHAPE_FITS = 2e-3;
 

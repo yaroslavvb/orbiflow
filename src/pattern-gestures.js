@@ -15,10 +15,10 @@ import { PROJ_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
-export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
+const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
 /** Shift-drag rotation: magnetic snap radius (radians), minimum pointer distance from centre (px), and canonical symmetry angles (radians). */
 export const SHIFT_SNAP_RAD = (4.5 * Math.PI) / 180;
-export const SHIFT_SNAP_MIN_R = 8;
+const SHIFT_SNAP_MIN_R = 8;
 export const SHIFT_SNAP_ANGLES = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240, 270, 300, 315].map((d) => (d * Math.PI) / 180));
 
 /**

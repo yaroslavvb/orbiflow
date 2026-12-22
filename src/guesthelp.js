@@ -2,7 +2,7 @@
 
 import { markPath, marked } from './marks.js';
 
-export const GUEST_MARK_PX = 20;
+const GUEST_MARK_PX = 20;
 const GUEST_MARK_R = 6.2;
 const GUEST_MARK_GLYPH = (2 * GUEST_MARK_R * GUEST_MARK_PX) / 18;
 

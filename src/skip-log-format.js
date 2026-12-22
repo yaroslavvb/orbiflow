@@ -143,7 +143,7 @@ export const round3 = (v) => (Number.isFinite(v) ? +v.toFixed(3) : 0);
 const readsAsNumber = (v) => v !== null && v !== undefined && typeof v !== 'boolean' && Number.isFinite(Number(v));
 export const round1OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(1) : null);
 export const round2OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(2) : null);
-export const round3OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(3) : null);
+const round3OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(3) : null);
 const wholeOr0 = (v) => (Number.isFinite(v) ? Math.round(v) : 0);
 export const positiveOr0 = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 /** A time between two readings of a clock, and a count: whole, and never below zero. */

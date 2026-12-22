@@ -555,7 +555,7 @@ export function buildUnfoldOpen(key) {
 }
 
 /** The scene at t (1 the surface, 0 the flat tile): what unfold-hyp.js's mapUnfoldHyp fills. A still tile lies flat at every t. */
-export function mapUnfoldOpen(scene, t) {
+function mapUnfoldOpen(scene, t) {
   t = clamp01(t);
   const W = scene.hyp.W, e = W.still ? 0 : smooth(t), { pos, n } = scene, xy = scene.M.xy;
   let bad = 0;
@@ -667,7 +667,7 @@ function placer(W, plan, c, s) {
 const layOnPaper = (f, X, out, o) => { for (let i = 0; i < X.length; i += 2, o += 3) f(X[i], X[i + 1], out, o); return o; };
 
 /** The pattern of a scene, made at the first call: one mesh for all the copies (the tile keeps the mesh it is folded with). */
-export function tilingOfOpen(scene) {
+function tilingOfOpen(scene) {
   if (scene.tiling) return scene.tiling;
   const W = scene.hyp.W, plan = openPlan(W), copies = plan.copies, K = copies.length;
   const own = { n: scene.n, X: scene.M.xy, tri: scene.M.tri }, mesh = W.mesh(false), low = { n: mesh.n, X: mesh.xy, tri: mesh.tri };
@@ -695,13 +695,13 @@ export function tilingOfOpen(scene) {
 }
 
 /** The pattern at u (0 the tile alone, 1 every copy made): fills T.pos, the outlines and T.frame. */
-export function mapTilingOpen(scene, u) {
+function mapTilingOpen(scene, u) {
   const T = tilingOfOpen(scene);
   if (scene.t !== 0) mapUnfoldOpen(scene, 0);
   return mapCopies(T, u);
 }
 
-export function tilingLinesOpen(scene, u, k = 1, look = {}) {
+function tilingLinesOpen(scene, u, k = 1, look = {}) {
   const lines = [];
   pushCopyLines(lines, scene, tilingOfOpen(scene), u, k, look);
   return lines;
@@ -709,7 +709,7 @@ export function tilingLinesOpen(scene, u, k = 1, look = {}) {
 
 const OPEN_WORDS = { ...MOTION_WORDS, translation: 'a slide along the strip' };
 /** The words for what acts (tiling.js, planCaption). */
-export function wordsAtOpen(scene, st) {
+function wordsAtOpen(scene, st) {
   if (!scene || !st || st.t > 0 || !(st.tile > 1e-4 && st.tile < 1 - 1e-4)) return '';
   return pairCaption(openPlan(scene.hyp.W), st.tile, OPEN_WORDS);
 }
@@ -720,4 +720,4 @@ function eyeWayOpen(scene, place, k, frameIn) {
   if (scene.t !== 0) mapUnfoldOpen(scene, 0);
   return eyeWayOut(scene, place, k, frameIn, (u) => framedAt(T, u, buf), buf);
 }
-export const frameOverPatternOpen = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeWayFrom(eyeWayOpen, scene, place, pad, frameIn), place, u);
+const frameOverPatternOpen = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeWayFrom(eyeWayOpen, scene, place, pad, frameIn), place, u);

@@ -126,7 +126,7 @@ export function quickTrays(tab, entries) {
     return { id: t.id, says: t.says, at: t.at || 'bottom', hue: t.hue, plain: true, lines };
   }).filter((t) => t.lines.length).map((t) => ({ ...t, cols: Math.max(...t.lines.map((l) => l.length)), n: t.lines.flat().filter(Boolean).length }));
 }
-export const VSWIPE = { far: 44, steep: 1.2, quiet: 140, guard: 1500 };
+const VSWIPE = { far: 44, steep: 1.2, quiet: 140, guard: 1500 };
 export function createFamous(els, { read, current = () => '', onChoose, onOpen = null, onEvent = null, from = null } = {}) {
   const emitEvent = (ev) => {
     if (typeof onEvent === 'function') {

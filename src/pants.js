@@ -34,7 +34,7 @@ export const isCone = (e) => e.cone !== undefined;
  */
 export const isCusp = (e) => e.cone === Infinity;
 /** How deep, beyond its horocycle of length 1, a hexagon with a cusp is cut off for measuring (the horocycle of length 1/2). */
-export const CUSP_TRIM = Math.LN2;
+const CUSP_TRIM = Math.LN2;
 const cOf = (e) => (isCone(e) ? (isCusp(e) ? 1 : Math.cos(Math.PI / e.cone)) : Math.cosh(e.cuff / 2));
 const sOf = (e) => (isCone(e) ? (isCusp(e) ? 1 : Math.sin(Math.PI / e.cone)) : Math.sinh(e.cuff / 2));
 

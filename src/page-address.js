@@ -30,7 +30,7 @@ export const centreAtToken = (id) => (typeof id === 'string' && /^[fkc]\d{1,3}[-
 /** The id an address's `at=` names, or null. */
 export const centreAtOf = (word) => (typeof word === 'string' && /^[fkc]\d{1,3}[pm]?$/.test(word) ? word.replace(/p$/, '+').replace(/m$/, '-') : null);
 
-export const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
+const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
 /**
  * Is Decompose pressed on a page opened at an address that does not say? Where there is something of it to show: a
  * cut that was made (not a handle's waist, a mirror or a crown's neck, which are there from the start), or a feature
@@ -38,11 +38,11 @@ export const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crow
  */
 export const decByDefault = (model, chosen) => chosen || cutsOf(model).some(madeCut);
 /** What the address says of Decompose: nothing where it is as a page opened there would have it. */
-export const decFlagOf = (model, decomposing, hasSel) => (decomposing === decByDefault(model, hasSel) ? '' : 'dec=' + (decomposing ? 1 : 0));
+const decFlagOf = (model, decomposing, hasSel) => (decomposing === decByDefault(model, hasSel) ? '' : 'dec=' + (decomposing ? 1 : 0));
 export const r3 = (x) => String(Math.round(x * 1e3) / 1e3);
 
 /** What a page opened on the bare address of this shape would show: where its pattern stands, how its figure stands. */
-export function freshOf(fresh, base, tok, viewOf) {
+function freshOf(fresh, base, tok, viewOf) {
   if (fresh.key !== base) {
     let v = '';
     try { const d = decode(base); if (d) v = viewToken(d); } catch { /* then the view is written out */ }
@@ -54,7 +54,7 @@ export function freshOf(fresh, base, tok, viewOf) {
 }
 
 /** Where the band opens on this shape (band-line.js): the view's token, kept while the shape is the same. */
-export function bandHomeOf(fresh, base) {
+function bandHomeOf(fresh, base) {
   if (fresh.bandKey !== base) {
     let v = '';
     try { const d = decode(base); if (d) { standOnBand(d); v = viewToken(d); } } catch { /* then the view is written out */ }

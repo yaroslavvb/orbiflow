@@ -39,10 +39,10 @@ export function crosscapHypParts(key) {
 }
 
 const worlds = new Map();
-export const crosscapHypErrors = new Map();
+const crosscapHypErrors = new Map();
 
 /** The geometry of a hyperbolic cross-cap key (made once), or null. */
-export function crosscapHypWorld(key) {
+function crosscapHypWorld(key) {
   if (worlds.has(key)) return worlds.get(key);
   const orders = crosscapHypParts(key);
   let W = null;

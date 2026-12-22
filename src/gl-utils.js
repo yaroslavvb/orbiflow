@@ -337,13 +337,6 @@ export function compileProgramWithUniforms(gl, vsSrc, fsSrc, opts = false) {
   return compileProgramBatch(gl, [[vsSrc, fsSrc, uboOpts]])[0];
 }
 
-/**
- * Compatibility alias for `compileProgramWithUniforms(gl, vsSrc, fsSrc, uboOpts)`.
- */
-export function compileProgram(gl, vsSrc, fsSrc, uboOpts = false) {
-  return compileProgramBatch(gl, [[vsSrc, fsSrc, uboOpts]])[0];
-}
-
 /** Create and initialize a WebGLBuffer for `target` with `dataOrSize` and `usage`. */
 export function createGlBuffer(gl, target, dataOrSize, usage = gl.DYNAMIC_DRAW) {
   const buf = gl.createBuffer();

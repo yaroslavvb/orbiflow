@@ -53,7 +53,7 @@ const unitIn = (viewM, q) => norm3(viewM ? apply3(viewM, q) : q);
 /**
  * Extract orthonormal great-circle basis { e1, e2 } in the active coordinate frame (applying optional viewM).
  */
-export function circleFrame(circle, viewM = null) {
+function circleFrame(circle, viewM = null) {
   if (!circle) return null;
   if (circle.e1 && circle.e2) {
     return {

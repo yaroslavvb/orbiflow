@@ -156,7 +156,7 @@ function sampleSphereWallPts(w) {
 }
 
 /** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
-export const TURN_MARK_PX = 9.5;
+const TURN_MARK_PX = 9.5;
 /** Its copies: a line's width and a mark's radius (px; the generator's own line is 3 px), and how strong they are beside it. */
 export const COPY_LINE_PX = 1.5, COPY_MARK_PX = 5.6, COPY_ALPHA = 0.62;
 /** How strong a copy `px` wide is drawn: not at all up to `a` px, COPY_ALPHA from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */

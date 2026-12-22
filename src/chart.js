@@ -56,8 +56,8 @@ export const CHART_NAMES = {
 };
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
 
-export const HYP_ZOOM_MAX = Infinity;
-export const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);
+const HYP_ZOOM_MAX = Infinity;
+const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);
 /** UHP minimum zoom = 1 keeps the real-axis boundary at the viewport floor (avoids blank region below the rim). */
 export const UHP_ZOOM_MIN = 1;
 /** (the band's too: at 1 its two edges are the picture's head and foot, and under 1 the ground would show beyond them) */
@@ -146,7 +146,7 @@ export function bandMotion(depth, from, to) {
   return { S: at(next, along), depth: next, along, part: (f) => at(depth + f * (next - depth), f * along), depthAt: (f) => depth + f * (next - depth) };
 }
 /** The slide by t along the line that lies `depth` under the middle, level there: closed form, so that a line far below, where t is small, keeps its digits. */
-export function alongLine(depth, t) {
+function alongLine(depth, t) {
   const c = Math.cosh(depth), s = Math.sinh(depth), sh = Math.sinh(t), h = Math.sinh(t / 2), ch1 = 2 * h * h;
   // (e = (1, 0, 0) along the line, F = (0, -s, c) its point under the middle: the two span the plane the slide acts in)
   return [1 + ch1, sh * s, sh * c, -s * sh, 1 - s * s * ch1, -s * c * ch1, c * sh, c * s * ch1, 1 + c * c * ch1];

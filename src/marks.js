@@ -350,7 +350,7 @@ export const MIRROR_INK = {
   dayFluid: [50, 64, 82, 0.4],
 };
 // Translation-generator RGBA inks (cool teal/cyan, distinct from neutral mirrors and warm dashed glides).
-export const TRANS_INK = {
+const TRANS_INK = {
   night: [128, 214, 210, 0.74],
   day: [20, 114, 118, 0.72],
   nightFluid: [148, 228, 224, 0.68],

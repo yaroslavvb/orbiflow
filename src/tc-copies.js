@@ -72,7 +72,7 @@ export const fewCopies = (grp) => grp.kind === 'S' || (grp.kind === 'E' && !!grp
 const isSlide = (M) => Math.abs(M[0] - 1) < 1e-9 && Math.abs(M[1]) < 1e-9 && Math.abs(M[4] - 1) < 1e-9 && Math.hypot(M[2], M[5]) > 1e-9;
 
 /** The least a copy is drawn, px from its point to a neighbour's; a smaller one is not walked to. */
-export const LEAST_COPY = 5;
+const LEAST_COPY = 5;
 
 /**
  * The copies of the piece that the picture shows: [{ M }…], the largest first. `at(x)`: where a point of the model is

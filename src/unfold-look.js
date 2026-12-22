@@ -11,7 +11,7 @@ import { mix3 } from './gl-math.js';
 
 /** When a tile's creases fade, by its fold: the cross-cap's from its flap half closed to the half pillow. */
 const CREASE_FADE = { hinge: [0.45, 1], crosscap: [0.5 * CREASE.hingeEnd, CREASE.halfEnd] };
-export const LABEL_FADE = Object.freeze([0.12, 0.4]);
+const LABEL_FADE = Object.freeze([0.12, 0.4]);
 export const PATTERN_LABELS = Object.freeze([1.5, 2.6]);
 export const ZWSP = '​';
 export const PATTERN_TAG = 24;

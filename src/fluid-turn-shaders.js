@@ -95,7 +95,7 @@ void main() {
 }`;
 
 /** A picture for the ring: the fluid as it is, at the ring's own size; the ink by its cube root, so that eight bits hold its faint ends. */
-export const TURN_SHOT_FS = `${GLSL_HEAD}
+const TURN_SHOT_FS = `${GLSL_HEAD}
 uniform sampler2D uSrc;
 uniform int uRes;
 uniform float uEnc;
@@ -134,7 +134,7 @@ vec2 turnPartner(vec2 uv, ivec2 ij, out vec4 f) {
 }`;
 
 /** The flow of the copies that run backwards: the film's, carried over by ρ and against itself. */
-export const TURN_VEL_FS = `${GLSL_HEAD}
+const TURN_VEL_FS = `${GLSL_HEAD}
 uniform sampler2D uVelocity;
 uniform sampler2D uVA, uVB, uVA2, uVB2;
 uniform vec4 uGA;                        // (the torus: ρ⁻¹'s linear part in the plane, by rows: the flow is turned by its transpose)
@@ -162,7 +162,7 @@ void main() {
  * The layer: the film's ink at every place of the grid, each kept picture carried along the film's flow to the
  * film's time, carried over by ρ and its inks turned. It is a picture of its own; nothing of it goes into the fluid.
  */
-export const TURN_LAYER_FS = GLSL_HDR + `
+const TURN_LAYER_FS = GLSL_HDR + `
 uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -230,7 +230,7 @@ void main() {
  * The picture of the piece that is shown: the fluid's own ink and the film's, each side's own over the other's
  * (TURN_OVER_GLSL), by the mark. `uGain`: how much of the film is there (it comes in by degrees when a solve ends).
  */
-export const TURN_SHOW_FS = `${GLSL_HEAD}
+const TURN_SHOW_FS = `${GLSL_HEAD}
 uniform sampler2D uSrc;                  // (the fluid's own ink, as it is shown)
 uniform sampler2D uLayer;                // (the film's, at the clock's time)
 uniform sampler2D uMask;

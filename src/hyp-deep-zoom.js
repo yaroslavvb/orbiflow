@@ -18,15 +18,15 @@ import { I3, mul, inv, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTransla
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 
-export const DEEP_ENTER_ZOOM = 16.0;
-export const DEEP_EXIT_ZOOM = 15.5;
+const DEEP_ENTER_ZOOM = 16.0;
+const DEEP_EXIT_ZOOM = 15.5;
 export const DEEP_ENTER_LOG_Z = Math.log(DEEP_ENTER_ZOOM);
 export const DEEP_EXIT_LOG_Z = Math.log(DEEP_EXIT_ZOOM);
-export const DEEP_RIM_FACTOR = 16.0;
-export const DEEP_RIM_EXIT_FACTOR = 14.0;
-export const DEEP_MAX_LINEAR_ZOOM = 1e300;
-export const DEEP_MAX_LOG_Z_EXP = Math.log(DEEP_MAX_LINEAR_ZOOM);
-export const DEEP_CHECKPOINT_STEP = 1.0;
+const DEEP_RIM_FACTOR = 16.0;
+const DEEP_RIM_EXIT_FACTOR = 14.0;
+const DEEP_MAX_LINEAR_ZOOM = 1e300;
+const DEEP_MAX_LOG_Z_EXP = Math.log(DEEP_MAX_LINEAR_ZOOM);
+const DEEP_CHECKPOINT_STEP = 1.0;
 
 /** Safe linear zoom number for legacy callers (caps at 1e300 so exp never becomes Infinity). */
 export const safeLinearZoom = (logZ) => (
