@@ -9,7 +9,7 @@ import { featuresOf } from './model.js';
 import { commasEuclid } from './euclidean.js';
 import { commasSphere } from './sphere.js';
 import { figure, kaleido, lone, lift, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
-import { keyOf } from './tree.js';
+import { cutFeat } from './scene-by-feature.js';
 
 export { commasEuclid, commasSphere };
 
@@ -360,13 +360,13 @@ function discsIn(model, sc, sizes, theta, cornerSize = null) {
   const at = new Map(feats.map((x) => [x.key, x])), boundaryOnly = isBoundaryOnly(feats);
   for (const c of sc.cones) { const x = feats[c.f]; if (x && x.kind === 'cone' && sizes[x.i] > 0) out.push({ f: x.i, p: c.p, r: reachOf(x.order) * sizes[x.i] }); }
   for (const r of sc.rows || []) {
-    const x = at.get(keyOf(r)) || at.get('c' + r.c);
+    const x = cutFeat(at, r);
     if (!x || !isEnd(x)) continue;
     out.push({ f: x.i, p: apply(mul(r.F, frames[x.i]), O), r: reachOf(1) * (sizes[x.i] || PORT_SIZE) });
   }
   if (boundaryOnly) {
     for (const e of sc.edges || []) {
-      const x = (e.s !== undefined ? at.get('c' + e.c + (e.s ? '+' : '-')) : null) || at.get('c' + e.c);
+      const x = cutFeat(at, e);
       if (x) out.push({ f: x.i, p: apply(mul(e.F, frames[x.i]), O), r: reachOf(1) * (sizes[x.i] || PORT_SIZE) });
     }
   }

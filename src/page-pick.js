@@ -8,6 +8,7 @@ import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { marked } from './marks.js';
+import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
 
 export function createPagePick({ page, ask, parts, dom: { still } }) {
@@ -17,8 +18,8 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
 
   const orderAt = (f) => {
     const nF = page.view.feats.length;
-    if (f < nF) { const x = page.view.feats[f]; return x && (x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0; }
-    const q = page.view.m.kind === 'H' && !page.view.m.st.mirrorDouble ? (page.view.m.st.corners || [])[f - nF] : NaN;
+    if (f < nF) { const x = page.view.feats[f]; return x ? ringOrderOf(x) : 0; }
+    const q = mirrorCorners(page.view.m)[f - nF];
     return Number.isFinite(q) ? q : 0;
   };
   function playable(p, unit) {
@@ -29,14 +30,11 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     if (hyp && !page.view.m.st.elementary && !sceneFresh) {
       const loc = playableNearH(page.view.m, p, reach);
       if (loc) {
-        const isMD = !!page.view.m.st.mirrorDouble, nF = page.view.feats.length;
         conesList = loc.cones;
         if (loc.corners.length) {
+          const by = featuresBy(page.view.m, page.view.feats, page.view.featAt);
           conesList = loc.cones.slice();
-          for (let i = 0; i < loc.corners.length; i++) {
-            const c = loc.corners[i], cf = isMD ? page.view.featAt.get('k' + c.k) : null;
-            conesList.push({ f: cf ? cf.i : nF + c.k, p: c.p, port: true, corner: true });
-          }
+          for (const c of loc.corners) conesList.push({ f: cornerNo(by, c.k), p: c.p, port: true, corner: true });
         }
         idealList = loc.ideal;
       }

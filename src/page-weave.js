@@ -12,7 +12,7 @@
 import { encode, COLORS } from './model.js';
 import { scene } from './pattern.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
-import { WEAVE, euclidGroupsOf } from './flat-weave.js';
+import { WEAVE, euclidGroupsOf, linesBetween } from './flat-weave.js';
 import { funnelled } from './tree.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, KAGOME } from './weaving.js';
 
@@ -124,7 +124,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
 
   function kagomeIn(m, W, { lines, pts }, R, memo, kinds) {
     const k0 = kagomeWidth(W);
-    const draw = m.kind === 'E' ? linesOf(m, { ...W, opt: { ...W.opt, between: true } }, null, R) : null;
+    const draw = m.kind === 'E' ? linesBetween(m, W, R) : null;
     return kagomeOf(W, lines, pts, wv.nF, memo, { ...kinds, draw, width: () => k0, rate: rateOf(m, W) });
   }
 

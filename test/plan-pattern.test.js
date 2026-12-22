@@ -77,7 +77,7 @@ import { usesScrollLayout as usesScrollLayoutReal } from '../src/print-kinds.js'
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
 import { startsOf } from '../src/page-scene.js';
-import { mirrorCorners, ordersOf } from '../src/scene-by-feature.js';
+import { mirrorCorners, ordersOf, ordersWith } from '../src/scene-by-feature.js';
 import { untilRest } from '../src/page-lod.js';
 import { pageOf, withPage } from './support/page-of.js';
 
@@ -1555,7 +1555,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     levelGap: drawPlan.ripples ? rippleStep(m) : 0,
     commas,
     colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
-    orders: ordersOf(feats).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
+    orders: ordersWith(feats, extraCorners),
     markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
     preview: drawPlan.preview ? f.pv : null,
     names: feats.map((x) => (!drawPlan.named || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),

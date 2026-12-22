@@ -20,6 +20,9 @@ export function euclidGroupsOf(W, lines, lit) {
   return [...byK.values()].reverse();
 }
 
+/** The lines a flat Kagome is painted along: midway between the rows of cone points, where linesOf's own run through them. */
+export const linesBetween = (model, W, R) => linesOf(model, { ...W, opt: { ...W.opt, between: true } }, null, R);
+
 // At the plane's infinity a finite list of lines around the observer
 // always runs out. Draw the lines through the atlas and its margin in
 // lattice coordinates. The shader can then visit arbitrarily far cells.
@@ -36,6 +39,5 @@ export function atlasWeave(model, scene, radius, colors, woven, selected) {
   const opts = { colors, lit };
   const n = model.st.orders.length;
   if (!woven) return groupsOf(W, lines, bandOf, scene.cones, n, new Map(), opts);
-  const draw = linesOf(model, { ...W, opt: { ...W.opt, between: true } }, null, radius);
-  return kagomeOf(W, lines, scene.cones, n, new Map(), { ...opts, draw, rate: rateOf(model, W) });
+  return kagomeOf(W, lines, scene.cones, n, new Map(), { ...opts, draw: linesBetween(model, W, radius), rate: rateOf(model, W) });
 }

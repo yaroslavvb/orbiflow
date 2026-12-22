@@ -15,7 +15,7 @@ import { psuI, psuInv } from './vendor/psu.js';
 import { markUnits, isRingOrder } from './marks.js';
 import { isMotif } from './motifs.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
-import { mirrorCorners, ordersOf } from './scene-by-feature.js';
+import { mirrorCorners, ordersWith } from './scene-by-feature.js';
 import {
   ask, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor,
   planLoad, planWarm,
@@ -289,7 +289,7 @@ export function createPageDraw2Plane(deps, {
       levelGap: drawPlan.ripples ? rippleStep(m) : 0,
       commas,
       colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
-      orders: ordersOf(feats).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
+      orders: ordersWith(feats, extraCorners),
       markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
       preview: drawPlan.preview ? f.pv : null,
       names: feats.map((x) => (!drawPlan.named || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),

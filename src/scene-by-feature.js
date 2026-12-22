@@ -6,14 +6,19 @@ import { I3 } from './hyp.js';
 /** The corners of a mirror's boundary. They are no features: in every list of a frame they stand behind the features'. */
 export const mirrorCorners = (m) => (m.kind === 'H' && !m.st.mirrorDouble ? m.st.corners || [] : []);
 
-/** The orders that a mark can have written in its ring: a cone point's, and a corner's. */
-export const ordersOf = (feats) => feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0));
+/** The order that a mark can have written in its ring: a cone point's, or a corner's. 0: it has none. */
+export const ringOrderOf = (x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0);
+export const ordersOf = (feats) => feats.map(ringOrderOf);
+/** The features' orders, and behind them the orders of the corners that are none (mirrorCorners). */
+export const ordersWith = (feats, corners) => ordersOf(feats).concat(corners.map((p) => (Number.isFinite(p) ? p : 0)));
 
 /** The feature of a cut's copy: its side's own, where the cut's two sides are told apart, or the cut's. */
-const cutFeat = (featAt, e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
+export const cutFeat = (featAt, e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
 
+/** What cornerNo goes by: the features of the surface m, `feats`, and by name in `featAt`. */
+export const featuresBy = (m, feats, featAt) => ({ featAt, nF: feats.length, isMD: m.kind === 'H' && !!m.st.mirrorDouble });
 /** A corner's number: its feature's, on a surface whose corners are features, or its place behind them (mirrorCorners). */
-function cornerNo({ featAt, nF, isMD }, k) {
+export function cornerNo({ featAt, nF, isMD }, k) {
   const x = isMD ? featAt.get('k' + k) : null;
   return x ? x.i : nF + k;
 }
@@ -27,7 +32,7 @@ const projPt = (T, C) => [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] +
  * feature's figure lies at its place (commas.js, framesOf).
  */
 export function sceneByFeature(raw, m, feats, featAt, frames) {
-  const by = { featAt, nF: feats.length, isMD: m.kind === 'H' && !!m.st.mirrorDouble };
+  const by = featuresBy(m, feats, featAt);
   const rawFunnels = raw.funnels, rawEdges = raw.edges, funnels = [], rims = [];
   if (rawFunnels) {
     for (let i = 0; i < rawFunnels.length; i++) {

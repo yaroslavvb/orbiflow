@@ -12,13 +12,14 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp
 import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { scene } from './pattern.js';
 import { framesOf } from './commas.js';
+import { sceneByFeature, mirrorCorners, ordersWith } from './scene-by-feature.js';
 import { atlasWeave } from './flat-weave.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, rgbaOverGroundToLin, rimRgb, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
-import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
+import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL,
   compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas,
@@ -838,7 +839,7 @@ function cellOpts(opts, feats, extraCorners, w, dpr, isSrgb) {
     ribbon: opts.ribbon || 0.075, gap: opts.gap || 0.5, levelGap: opts.levelGap || 0,
     collar: opts.collar || [], colors: opts.colors || feats.map((x) => x.color),
     n: opts.n !== undefined ? opts.n : feats.length + extraCorners.length,
-    orders: opts.orders || feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
+    orders: opts.orders || ordersWith(feats, extraCorners),
     markUnit: opts.markUnit || null, mark: opts.mark || null, marksOff: opts.marks === false, drawLines: opts.marks !== false,
     selC: new Set(), selK: new Set(), litBands: litBandsOf(opts),
   };
@@ -871,29 +872,6 @@ function discCellReach(collar, domain, bz) {
   return Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
 }
 
-/** The walked scene's marks by the features' numbers: the rows', cusps' and corners' places among the cones, the tips among the ideal points. */
-function discMarks(raw, feats, frames, st) {
-  const featAt = new Map(), nF = feats.length;
-  for (let i = 0; i < nF; i++) featAt.set(feats[i].key, feats[i]);
-  const edgeFeat = (e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
-  const funnelFeat = (l, idx) => (l.s !== undefined ? featAt.get('c' + l.c + (l.s ? '+' : '-')) : null)
-    || (st.elementary === 'ff' ? featAt.get(idx === 0 ? 'c1-' : 'c1+') : featAt.get('c' + l.c));
-  const rowFeat = (r) => featAt.get((r.f !== undefined ? 'f' + r.f : r.k !== undefined ? 'k' + r.k : 'c' + r.c + (r.twin ? '~' : r.s === 0 ? '-' : r.s === 1 ? '+' : ''))) || featAt.get('c' + r.c);
-  const cornerF = (c) => { const cf = st.mirrorDouble ? featAt.get('k' + c.k) : null; return cf ? cf.i : nF + c.k; };
-  /** Where the feature f's own place lies in the copy T. */
-  const placeOf = (T, f) => { const C = frames[f] || I3; return apply3(T, [C[2], C[5], C[8]]); };
-
-  const funnels = [], rims = [];
-  (raw.funnels || []).forEach((l, i) => { const x = funnelFeat(l, i); if (x) funnels.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i }); });
-  for (const e of raw.edges || []) { const x = edgeFeat(e); if (x) rims.push({ f: x.i, T: e.F, p: e.p }); }
-  const cones = (raw.cones || []).slice(), ideal = (raw.ideal || []).slice();
-  for (const r of raw.rows || []) { const x = rowFeat(r); if (x) cones.push({ f: x.i, T: r.F, p: placeOf(r.F, x.i), port: true }); }
-  for (const r of raw.cusps || []) cones.push({ f: r.f, T: r.F, p: placeOf(r.F, r.f), port: true, cusp: true });
-  for (const c of raw.corners || []) cones.push({ f: cornerF(c), T: c.T, p: c.p, port: true, corner: !c.ideal });
-  for (const c of raw.tips || []) ideal.push({ f: cornerF(c), X: c.X, tip: true });
-  return { cones, rims, funnels, ideal };
-}
-
 /** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). */
 function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   const canonSt = { ...opts.model.st, root: domain.domPants || 0, view: domain.C0 ? domain.C0.slice() : I3.slice() };
@@ -901,9 +879,9 @@ function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   const bz = Math.max(1.0, bakeZoom || 1.0), targetRpx = resolveHypTargetRpx(opts, domain), canonW = (2 * targetRpx) / bz;
   const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
   const frames = framesOf(canonModel, opts.theta || []);
-  const extraCorners = !canonSt.mirrorDouble ? canonSt.corners || [] : [];
+  const extraCorners = mirrorCorners(canonModel);
   const cell = cellOpts(opts, feats, extraCorners, canonW, bakeSize / canonW, isSrgb), { marksOff, mark: lit } = cell;
-  const all = discMarks(raw, feats, frames, canonSt);
+  const all = sceneByFeature(raw, canonModel, feats, new Map(feats.map((x) => [x.key, x])), frames);
   const shown = (list) => (!marksOff ? list : lit && lit.size ? list.filter((c) => lit.has(c.f)) : []);
   let marks = { cones: shown(all.cones), lines: marksOff ? [] : raw.lines || [], segs: marksOff ? [] : raw.segs || [] };
   if (!marksOff && opts.omitGen && opts.omitGen.omit) {
@@ -911,7 +889,7 @@ function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
     marks = { cones, lines, segs };
   }
   return {
-    ...cell, kind: 'H', Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: { ...raw, ...all }, frames,
+    ...cell, kind: 'H', Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
     commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
     drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
   };
