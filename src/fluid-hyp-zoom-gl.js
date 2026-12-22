@@ -221,7 +221,6 @@ export function createFluidHypZoomGL(
     rt.releaseSpareDye();
     sync.forget();
     projectedSize = 0;
-    Object.assign(win, newHypWin());
     sinceInk = 0;
     film.off(); frames.forgetMark();
   });

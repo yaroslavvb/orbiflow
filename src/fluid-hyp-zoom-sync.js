@@ -103,7 +103,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     const shiftedDisc = !isUhp && !isBand && childC[8] > 1;
     f.isUhp = isUhp || shiftedDisc; f.curHalfR = win.halfR;
     f.shrink = hypWindowShrink(dev, f);
-    f.isUhp = isUhp;
+    f.isUhp = isUhp;   // (the grid's lever, in fitGrid, asks for the chart itself)
     if (st.domainKey !== f.domain.key) walls.upload(f.domain);
 
     f.hasPrev = f.kin && win.halfR > 0;
@@ -137,7 +137,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.cameraStill = sameShape
       && (maxAbsDiff3(from.shiftM, I3) <= eps || (lastRequested !== null && maxAbsDiff3(lastRequested, f.M) <= eps));
     lastRequested = base.isTabletHigh ? f.M : null;
-    hypZoomFrameNext(dev, f, f);
+    hypZoomFrameNext(dev, f, f);   // (it reads all that it is asked before it answers, so one record is both)
   }
 
   /** The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size. */
@@ -284,6 +284,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       lastCamera = M.slice();
     },
 
-    forget() { pausedAnchor = null; lastRequested = null; },
+    /** The window is let go: it lies nowhere, and what was asked of it last is forgotten. */
+    forget() { pausedAnchor = null; lastRequested = null; Object.assign(win, newHypWin()); },
   };
 }
