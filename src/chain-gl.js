@@ -14,7 +14,7 @@ import { createChainGpuTimer } from './gpu-monitor.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel, touchScreen,
+  probeFormat, safeDel, sizeCanvas, touchScreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
@@ -188,7 +188,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function clearRingAnchor() { ringAnchorMeta = null; }
 
   function ensureCanvasActive(wPx, hPx) {
-    if (glCanvas.width !== wPx || glCanvas.height !== hPx) { glCanvas.width = wPx; glCanvas.height = hPx; }
+    sizeCanvas(glCanvas, wPx, hPx);
     if (!active) { glCanvas.style.visibility = ''; active = true; }
   }
 

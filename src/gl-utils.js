@@ -382,6 +382,11 @@ export function createTex2D(gl, w, h, internalFormat, format, type, filter = gl.
 /** An 8-bit colour texture (leaves it bound); with `srgb` the GPU decodes and encodes its colours. */
 export const createColorTex = (gl, w, h, srgb = false) => createTex2D(gl, w, h, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
 
+/** Give the canvas `cv` w x h pixels, where it has another size (setting one empties it). */
+export function sizeCanvas(cv, w, h) {
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+
 /** Put the 2D canvas `src` into `tex`, which has its size, with premultiplied colours (leaves it bound to unit 0). */
 export function uploadCanvasTex(gl, tex, src) {
   gl.activeTexture(gl.TEXTURE0);

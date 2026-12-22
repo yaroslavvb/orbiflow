@@ -10,7 +10,7 @@ import { psuI, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } fr
 import { isIdealPt, toDiscAny, pointTowardIdeal, psuFrameAny } from './ideal.js';
 import { createFlowBlurPass } from './flow-blur.js';
 import { psuMaxTravel } from './motion-60hz.js';
-import { linkProgram as createProgram, createTex2D, createColorTex, setTexParams, attachTex2D } from '../../gl-utils.js';
+import { linkProgram as createProgram, createTex2D, createColorTex, setTexParams, attachTex2D, sizeCanvas } from '../../gl-utils.js';
 
 const FRONT = hexToRgb(PRINT_FRONT[0]);
 const FRONT_INK = hexToRgb(PRINT_FRONT[1]);
@@ -1221,10 +1221,7 @@ export function createHyperbolicGL(canvas2d) {
       }
       const wPx = Math.max(1, Math.round(W * dpr));
       const hPx = Math.max(1, Math.round(H * dpr));
-      if (glCanvas.width !== wPx || glCanvas.height !== hPx) {
-        glCanvas.width = wPx;
-        glCanvas.height = hPx;
-      }
+      sizeCanvas(glCanvas, wPx, hPx);
     },
 
     prepare2DTargets(w, h) {
@@ -1496,10 +1493,7 @@ export function createHyperbolicGL(canvas2d) {
 
       const wantCanvasW = useDirectScale ? targetW : wPx;
       const wantCanvasH = useDirectScale ? targetH : hPx;
-      if (glCanvas.width !== wantCanvasW || glCanvas.height !== wantCanvasH) {
-        glCanvas.width = wantCanvasW;
-        glCanvas.height = wantCanvasH;
-      }
+      sizeCanvas(glCanvas, wantCanvasW, wantCanvasH);
       lastTargetW = targetW;
       lastTargetH = targetH;
       lastScaleMode = useBlur ? (scaled ? 'blur-scaled' : 'blur-native') : (useDirectScale ? 'direct' : useFboBlit ? 'blit' : 'native');
@@ -1605,10 +1599,7 @@ export function createHyperbolicGL(canvas2d) {
       }
       const wPx = Math.max(1, Math.round(W * dpr));
       const hPx = Math.max(1, Math.round(H * dpr));
-      if (glCanvas.width !== wPx || glCanvas.height !== hPx) {
-        glCanvas.width = wPx;
-        glCanvas.height = hPx;
-      }
+      sizeCanvas(glCanvas, wPx, hPx);
       if (glCanvas.style.visibility !== '') glCanvas.style.visibility = '';
       if (!flowBlur.uploadCanvas(sourceCanvas)) {
         lastBlurActive = false;

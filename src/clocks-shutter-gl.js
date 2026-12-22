@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, fenceMetrics } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, fenceMetrics, sizeCanvas } from './gl-utils.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 
 const VERT = `
@@ -290,7 +290,7 @@ export function createClocksShutter(under) {
   const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } };
   function prepare(w, h, mesh = false) {
     if (!(w >= 2 && h >= 2) || !init()) return false;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    sizeCanvas(cv, w, h);
     if (mesh) {
       if (!gl.createVertexArray) return false;
       if (!target || targetW !== w || targetH !== h) {
@@ -361,9 +361,7 @@ export function createClocksShutter(under) {
         overlayCtx = overlayCv && typeof overlayCv.getContext === 'function' ? overlayCv.getContext('2d') : null;
       }
       if (overlayCtx && typeof overlayCtx.drawImage === 'function') {
-        if (overlayCv.width !== bounds.tw || overlayCv.height !== bounds.th) {
-          overlayCv.width = bounds.tw; overlayCv.height = bounds.th;
-        }
+        sizeCanvas(overlayCv, bounds.tw, bounds.th);
         overlayCtx.globalCompositeOperation = 'copy';
         overlayCtx.drawImage(o.overlay, bounds.x0, bounds.y0, bounds.sw, bounds.sh, 0, 0, bounds.tw, bounds.th);
         srcOv = overlayCv; ovW = bounds.tw; ovH = bounds.th;

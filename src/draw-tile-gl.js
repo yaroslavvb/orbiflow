@@ -20,7 +20,7 @@
 // leaves too (clocks-mesh-gl.js): the texture and the unit that were up are put back.
 
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { linkProgram, setTexParams, setAnisotropy, fitTarget } from './gl-utils.js';
+import { linkProgram, setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -240,7 +240,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     if (!ok() || !(cell > 0) || !(layers > 0)) return false;
     if (cell > gl.getParameter(gl.MAX_TEXTURE_SIZE) || layers > gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)) return false;
     if (!scratch) scratch = doc.createElement('canvas');
-    if (scratch.width !== cell || scratch.height !== cell) { scratch.width = cell; scratch.height = cell; }
+    sizeCanvas(scratch, cell, cell);
     const g = scratch.getContext('2d');
     if (!g) return false;
     const was = keep(gl.TEXTURE_BINDING_2D_ARRAY);
@@ -316,7 +316,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   }
   function draw(list, o) {
     if (ext || !ok() || !tex || !(o.pxW > 0) || !(o.pxH > 0)) return null;
-    if (cv.width !== o.pxW || cv.height !== o.pxH) { cv.width = o.pxW; cv.height = o.pxH; }
+    sizeCanvas(cv, o.pxW, o.pxH);
     lay(list, o);
     return gl.isContextLost() ? null : cv;
   }
@@ -438,7 +438,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
 
   function drawPole(o) {
     if (ext || !ok() || !poleP || !poleTex || !(o.pxW > 0) || !(o.pxH > 0)) return null;
-    if (cv.width !== o.pxW || cv.height !== o.pxH) { cv.width = o.pxW; cv.height = o.pxH; }
+    sizeCanvas(cv, o.pxW, o.pxH);
     gl.viewport(0, 0, o.pxW, o.pxH);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);

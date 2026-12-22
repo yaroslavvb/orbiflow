@@ -45,6 +45,7 @@ import {
   parabolicJumpDisc, maxCuspDepthDisc,
 } from './ideal.js';
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
+import { sizeCanvas } from '../../gl-utils.js';
 
 const TAU = 2 * Math.PI;
 export const BLUE = [0, 0.447, 0.698], RED = [0.835, 0.369, 0];
@@ -373,22 +374,14 @@ export function createPattern(canvas, opts = {}) {
       const blurDpr = Math.min(dpr, 1, 800 / Math.max(1, W, H));
       const bw = Math.max(2, Math.round(W * blurDpr));
       const bh = Math.max(2, Math.round(H * blurDpr));
-      if (blurSrcCanvas.width !== bw || blurSrcCanvas.height !== bh) {
-        blurSrcCanvas.width = bw;
-        blurSrcCanvas.height = bh;
-      }
+      sizeCanvas(blurSrcCanvas, bw, bh);
       return { bw, bh };
     }
     return { bw: blurSrcCanvas.width || 2, bh: blurSrcCanvas.height || 2 };
   };
 
   function ensureOverlayCanvasSize() {
-    const wPx = Math.max(1, Math.round(W * dpr));
-    const hPx = Math.max(1, Math.round(H * dpr));
-    if (canvas.width !== wPx || canvas.height !== hPx) {
-      canvas.width = wPx;
-      canvas.height = hPx;
-    }
+    sizeCanvas(canvas, Math.max(1, Math.round(W * dpr)), Math.max(1, Math.round(H * dpr)));
     if (overlayHidden) {
       canvas.style.opacity = '';
       overlayHidden = false;
@@ -403,10 +396,7 @@ export function createPattern(canvas, opts = {}) {
     }
     if (!overlayHidden) {
       canvas.style.opacity = '0';
-      if (canvas.width !== 1 || canvas.height !== 1) {
-        canvas.width = 1;
-        canvas.height = 1;
-      }
+      sizeCanvas(canvas, 1, 1);
       overlayHidden = true;
     }
   }

@@ -21,7 +21,7 @@ import { mirrorInk4 } from './marks.js';
 import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL,
-  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, touchScreen,
+  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, touchScreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -1623,9 +1623,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     return Number.isFinite(raw) ? +raw.toFixed(3) : 0;
   }
 
-  const fitCanvas = (w, h) => {
-    if (gl.canvas && (gl.canvas.width !== w || gl.canvas.height !== h)) { gl.canvas.width = w; gl.canvas.height = h; }
-  };
+  const fitCanvas = (w, h) => { if (gl.canvas) sizeCanvas(gl.canvas, w, h); };
   /** The canvas shows a frame with no shutter: the next moving frame's soft end has no way before it to reach back over. */
   function noteSharp() {
     if (chainGL && typeof chainGL.setVisible === 'function') chainGL.setVisible(true);

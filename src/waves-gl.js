@@ -27,7 +27,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics,
+  createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics, sizeCanvas,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
@@ -1101,7 +1101,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const shutSlow = tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1;
       const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale);
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
-      if (canvas.width !== wPx || canvas.height !== hPx) { canvas.width = wPx; canvas.height = hPx; }
+      sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;
       const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before);

@@ -28,7 +28,7 @@
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, fenceMetrics } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, fenceMetrics, sizeCanvas } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
@@ -679,7 +679,7 @@ export function createBallPainter(under) {
     const chartId = G && (G.chartId === 1 || G.chartId === 2) ? G.chartId : 0;
     if (!chartId || !(w > 2 && h > 2) || !init() || gl.isContextLost() || !lay(o.set)) return false;
     if (fence) fence.poll();
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    sizeCanvas(cv, w, h);
     // (the smaller picture of a fast stroke: made here, with the canvas, and not in the stroke)
     const sw = Math.ceil(SMALLER * w), sh = Math.ceil(SMALLER * h), few = scaleOf(w, h, TAPS, dpr, 2) < 1;
     if (few && (T.smallW !== sw || T.smallH !== sh)) makeSmall(sw, sh);
