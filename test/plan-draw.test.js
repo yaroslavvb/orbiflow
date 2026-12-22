@@ -39,7 +39,7 @@ test('the sphere\'s shutter: Peirce\'s square slides; the other charts turn, eac
 });
 
 test('the view asks the plan, and holds none of these conditions itself', () => {
-  const view = fs.readFileSync(new URL('../src/draw-view.js', import.meta.url), 'utf8');
+  const view = ['view', 'ink', 'paint', 'tiles', 'pole', 'chip', 'beside'].map((f) => fs.readFileSync(new URL(`../src/draw-${f}.js`, import.meta.url), 'utf8')).join('\n');
   assert.ok(view.includes('planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart })'), 'the walk\'s key');
   assert.equal(view.split('planDrawSphereShutter(disc.sphereChart)').length - 1, 2, 'the shutter and its rehearsal');
   assert.ok(!/[cC]hart\w*\s*[!=]==?\s*'/.test(view), 'no chart is asked by name in src/draw-view.js');
