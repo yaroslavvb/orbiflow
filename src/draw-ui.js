@@ -39,7 +39,7 @@ import {
 import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from './draw-motion.js';
 import { inkCss } from './draw-view.js';
 import { wheelSlide } from './wheel-slide.js';
-import { nowMs } from './browser.js';
+import { isTypingTarget, nowMs } from './browser.js';
 import { clamp } from './gl-math.js';
 
 export const DRAW_STORE = 'orbiflow.draw.1.';
@@ -776,8 +776,7 @@ export function createDrawUi(deps) {
     if (!isOn()) return;
     // (Escape shuts what stands open behind a key of the bar, and does nothing else that time)
     if (ev.key === 'Escape' && pop) { setPop(''); ev.preventDefault(); ev.stopPropagation(); return; }
-    const t = ev.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (isTypingTarget(ev.target)) return;
     if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) doRedo(); else doUndo(); }
   }
   if (doc.addEventListener) doc.addEventListener('keydown', onKey);

@@ -30,6 +30,7 @@ import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
 import { icosphere, shadeOf, CORNER_BEAD } from './gl3-mesh.js';
+import { wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, printedHullCamera, PRINTED_VERTEX } from './gl3-printed.js';
@@ -1322,8 +1323,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
         if (ang !== null && pinchA !== null) {
-          let da = ang - pinchA;
-          da -= 2 * Math.PI * Math.round(da / (2 * Math.PI));
+          const da = wrapTurn(ang - pinchA);
           if (twistOn) wRemRo -= da;                                       // (clockwise on the screen: the picture turns clockwise)
           else { twistGone += da; if (Math.abs(twistGone) > TWIST_SLACK) twistOn = true; }
         }
