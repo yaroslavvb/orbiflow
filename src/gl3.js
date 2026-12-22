@@ -264,11 +264,8 @@ export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) 
   };
 }
 
-
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
-
-
 
 /**
  * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns,
@@ -807,7 +804,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { x: (x / w * 0.5 + 0.5) * rectW, y: (1 - (y / w * 0.5 + 0.5)) * rectH, w };
   }
   S.project = project;
-
 
   const WHEEL_TAU = 26, WHEEL_EPS = 1e-4;
   // (what is still to be played out: H, the front of the figure to the right; V, down; Ro, the picture turned

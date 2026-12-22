@@ -123,7 +123,6 @@ export function createFigureNames(layer, fov) {
     return spots;
   };
 
-
   // sym: the order of a cone point, whose mark stands at its tip (marks.js: a lens, a triangle, a square ...),
   // before its name when the page names it (his note, Thu 3 Dec 2026: names only while cutting, and "use
   // crystallographic symbols ... to mark the location of those features")

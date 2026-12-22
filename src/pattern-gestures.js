@@ -182,7 +182,8 @@ const createSteppedShare = () => {
 // Discrete mouse wheel notches arrive 40-100 ms apart; a 3-stage C1 critically-damped
 // filter bridges rapid notches or stepped trackpad bursts (inter-arrival >= 22 ms) into a
 // continuous exponential glide without sawtooth jerks, while crisp trackpad gestures stay on 2-stage.
-// (play(dt, step): `step` with what one frame of dt ms lets out, and with all of it once less than eps is left)
+// (play(dt, step): `step` with what one frame of dt ms lets out, and with all of it once less than eps is left;
+//  plus(d): d with all that is still to be let out)
 const createNotchGlide = (tau, eps) => {
   let a = 0, b = 0, c = 0;
   const on = () => Math.abs(a) + Math.abs(b) + Math.abs(c) >= eps;
