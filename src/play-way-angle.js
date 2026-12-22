@@ -63,13 +63,13 @@ export function createWayAngle({ deps, view, weaves, picks }) {
   }
 
   function onSphere(deg, ux, uy) {
-    if (view.sphereChart() !== 'peirce') return { axis: [-uy, ux, 0], len: 2 * Math.PI };
+    if (!view.onMap()) return { axis: [-uy, ux, 0], len: 2 * Math.PI };
     return { t: [ux, uy], len: deg % 90 === 0 ? PEIRCE_PERIOD : deg % 45 === 0 ? PEIRCE_TILE * Math.SQRT2 : 0, pan: true };
   }
 
   function onPlane(m, deg, ux, uy, baseLine) {
     if (deps.isFrieze(m)) return { t: [ux >= 0 ? 1 : -1, 0], len: baseLine?.len || 0 };
-    if (deps.isRosette(m)) return view.euclidChart() === 'riemann' ? { t: [ux, uy], len: 2 * Math.PI } : { spin: true, sense: ux >= 0 ? -1 : 1, len: rosetteLap(m) };
+    if (deps.isRosette(m)) return view.onBall() ? { t: [ux, uy], len: 2 * Math.PI } : { spin: true, sense: ux >= 0 ? -1 : 1, len: rosetteLap(m) };
     const closed = pickDir(weaves.pathDirs(), deg);
     return closed ? { t: [closed.t[0], closed.t[1]], len: closed.len } : { t: [ux, uy], len: 0 };
   }

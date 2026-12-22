@@ -44,7 +44,7 @@ function horoPeriod(m, X) {
 }
 
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
-  const { riemannViewOf, euclidChart } = view;
+  const { riemannViewOf, onBall } = view;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
   const { lineAtAngle } = createWayAngle({ deps, view, weaves, picks });
   const onHalfPlane = (m) => m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
@@ -87,7 +87,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     const { p } = target, len = TURN / (target.order || 1);
     if (m.kind === 'H') return { orbit: true, p: unitPt(p), sense: 1, len };
     if (m.kind === 'S') return { axis: [p[0], p[1], p[2]], len, pan: false };
-    if (euclidChart() === 'riemann') return { axis: onRiemann(m, p), len, orbit: true };
+    if (onBall()) return { axis: onRiemann(m, p), len, orbit: true };
     return { orbit: true, orbitAt: [p[0], p[1], 1], sense: 1, len };
   }
 
@@ -145,9 +145,8 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     if (m.kind === 'S') return { axis: [0, 0, sense], len: TURN, pan: false };
     if (m.kind !== 'E') return null;
     if (deps.isFrieze(m)) return { t: [kind === 'ccw' ? -1 : 1, 0], len: baseLine?.len || 0 };
-    const onBall = euclidChart() === 'riemann';
-    if (deps.isRosette(m)) return { spin: true, sense, len: onBall ? TURN : rosetteLap(m) };
-    return onBall ? { spin: true, sense, len: TURN } : null;
+    if (deps.isRosette(m)) return { spin: true, sense, len: onBall() ? TURN : rosetteLap(m) };
+    return onBall() ? { spin: true, sense, len: TURN } : null;
   }
 
   /** What the surface and its chart let a path do (play-path.js, pathCan and applyPath). */

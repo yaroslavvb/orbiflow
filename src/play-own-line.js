@@ -95,8 +95,8 @@ export function rosetteLap(m) {
   return (2 * Math.PI) / (ro ? ro.n : 1);
 }
 
-/** Peirce's map slides on as a sheet, to the left. */
-const peirceLine = () => ({ t: [-1, 0], len: PEIRCE_PERIOD, pan: true });
+/** Peirce's map of the sphere slides on as a sheet, to the left; null where the picture is not that map. */
+const lineOfMap = (m, chart) => (m.kind === 'S' && chart === 'peirce' ? { t: [-1, 0], len: PEIRCE_PERIOD, pan: true } : null);
 
 /** In the half-plane: straight up through the middle, where the pattern repeats that way. */
 function lineUp(m, angle) {
@@ -146,7 +146,8 @@ export function createOwnLine({ deps, weaves }) {
 
   function lookupCachedLine(m, chartKey, uhpAngle, vSig) {
     if (!m || m.kind === 'B') return null;
-    if (m.kind === 'S' && chartKey === 'peirce') return peirceLine();
+    const map = lineOfMap(m, chartKey);
+    if (map) return map;
     const axis = m.kind === 'H' && isHalfPlane(chartKey) && deps.getCatalogLine?.();
     if (axis) return cloneCachedPlayLine(axis);
     const ck = playCacheKey(m, chartKey, uhpAngle);
@@ -179,9 +180,8 @@ export function createOwnLine({ deps, weaves }) {
 
   const chartKeyFor = (m) => (m.kind === 'S' ? deps.getSphereChart() : m.kind === 'E' ? 'plane' : deps.page.view.chartKind);
 
-  /** The sphere turns about its point of the highest order, of equals the one that is furthest up or down; Peirce's map slides. */
-  function lineOfSphere(m, chart) {
-    if (chart === 'peirce') return peirceLine();
+  /** The sphere turns about its point of the highest order, of equals the one that is furthest up or down. */
+  function lineOfSphere(m) {
     let top = null;
     for (const c of scene(m, 2).cones) {
       if (c.port && !c.corner) continue;
@@ -216,7 +216,7 @@ export function createOwnLine({ deps, weaves }) {
       if (hit) return hit;
     }
     const keep = (line) => { storeWarmLine(ck, line); return line; };
-    if (m.kind === 'S') return keep(lineOfSphere(m, chart));
+    if (m.kind === 'S') return keep(lineOfMap(m, chart) || lineOfSphere(m));
     if (m.kind === 'E') return keep(lineOfPlane(m));
     // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
     if (chart === 'band') return keep(bandPlayLine(m));

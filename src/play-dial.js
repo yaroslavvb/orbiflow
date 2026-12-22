@@ -42,7 +42,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
       if (chartKind === 'band') return stripStops();
       return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m), CANONICAL_8);
     }
-    if (deps.isRosette(m)) return plainStops(view.euclidChart() === 'riemann' ? CANONICAL_8.slice() : []);
+    if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
     return deps.isFrieze(m) ? stripStops() : lineStops(pathDirs(), []);
   }
 

@@ -70,7 +70,7 @@ export function addHoros({ m, onHalfPlane, namer, places, feats, meta, points, m
 export function addMirrors(w) {
   const { m, grp, sc, meta } = w;
   // (of a frieze laid flat, the mirror along the strip alone)
-  const flat = w.isFrieze && w.chart === 'plane', along = (t) => !flat || Math.abs(t[1]) < 0.25;
+  const flat = w.isFrieze && w.laidFlat, along = (t) => !flat || Math.abs(t[1]) < 0.25;
   const own = ofType(grp, 'mirror').filter((g) => !flat || (g.what.axis?.dir && along(g.what.axis.dir)));
   const seen = () => (m.kind === 'H'
     ? (m.st.B || 0) > (m.st.F || 0) || !!m.st.mirrorDouble || (sc.lines || []).some((l) => l.mirror) || (sc.segs || []).length > 0

@@ -39,19 +39,19 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
     if (m.kind === 'H') { addOrbits(w); addHoros(w); addMirrors(w); addHandles(w); addSlides(w); addGlides(w, weaves.weaveNow); addCuts(w); }
     else if (m.kind === 'S') {
       addOrbits(w); addMirrors(w);
-      if (view.sphereChart() !== 'peirce') w.moves.push(move('spin', 'Spin around view center', 'orbit', 'Spin'));
+      if (!view.onMap()) w.moves.push(move('spin', 'Spin around view center', 'orbit', 'Spin'));
     } else if (w.isRosette) {
       w.moves.push(move('ccw', 'Turn counter-clockwise', 'orbit', 'CCW'), move('cw', 'Turn clockwise', 'orbit', 'CW'));
-      if (w.chart === 'riemann') addMirrors(w);
-    } else if (w.isFrieze && w.chart === 'ring') {
+      if (view.onBall()) addMirrors(w);
+    } else if (view.inRing()) {
       w.moves.push(move('cw', 'Turn clockwise around ring', 'orbit', 'CW'), move('ccw', 'Turn counter-clockwise around ring', 'orbit', 'CCW'));
     } else if (w.isFrieze) {
-      if (w.chart === 'riemann') addOrbits(w);
+      if (view.onBall()) addOrbits(w);
       addGlides(w, weaves.weaveNow); addMirrors(w);
       w.moves.push(move('ccw', 'Slide left along strip', 'line', 'Left'), move('cw', 'Slide right along strip', 'line', 'Right'));
     } else {
       addOrbits(w); addMirrors(w); addHandles(w); addSlides(w); addGlides(w, weaves.weaveNow); addCuts(w);
-      if (w.chart === 'riemann') w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin'));
+      if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin'));
     }
     const list = [...w.points, ...w.lines, ...w.moves];
     tellApart(list.map((x) => x.name));
@@ -71,7 +71,7 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
       onHalfPlane: m.kind === 'H' && isHalfPlane(deps.page.view.chartKind),
       isRosette: deps.isRosette(m),
       isFrieze: m.kind === 'E' && deps.isFrieze(m),
-      chart: view.euclidChart(),                                             // (a flat surface's)
+      laidFlat: view.euclidChart() === 'plane',                              // (a flat surface, on the plane itself)
       meta: { mirrors: [], orbits: new Map(), cuts: [], handles: [], slides: [], glides: [], horos: [] },
       points: [], lines: [], moves: [],
     };

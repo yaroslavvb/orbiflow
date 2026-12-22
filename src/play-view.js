@@ -3,7 +3,8 @@
 //   playViewKey(m)              the surface with its numbers, and the chart it is on
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
-//   euclidChart(), sphereChart()    which chart a flat surface is on, and a round one
+//   euclidChart()               which chart a flat surface is on
+//   onBall(), onMap()           a flat surface on Riemann's sphere; a round one on Peirce's map
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
@@ -73,7 +74,8 @@ export function createPlayView({ deps, state }) {
   };
 
   const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
-  const sphereChart = () => (typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe');
+  const onBall = () => euclidChart() === 'riemann';
+  const onMap = () => typeof deps.getSphereChart === 'function' && deps.getSphereChart() === 'peirce';
 
   const riemannViewOf = () => {
     const disc = deps.getDisc();
@@ -142,9 +144,9 @@ export function createPlayView({ deps, state }) {
   function chartPace(m) {
     const chartKind = deps.page.view.chartKind;
     if (m && m.kind === 'H') return isHalfPlane(chartKind) ? PLAY.UHP : chartKind === 'band' ? PLAY.BAND : 1;
-    if (m && m.kind === 'S') return deps.getSphereChart() !== 'peirce' ? 1 : deps.isFluidy() ? 1.6 : 0.9;
+    if (m && m.kind === 'S') return !onMap() ? 1 : deps.isFluidy() ? 1.6 : 0.9;
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, sphereChart, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
+  return { playViewKey, euclidChart, onBall, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
 }
