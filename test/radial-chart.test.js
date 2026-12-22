@@ -12,10 +12,11 @@ import {
   radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds,
 } from '../src/radial-chart.js';
 import {
-  CHARTS, CHARTS_OFFERED, CHARTS_MORE, CHART_NAMES, RADIAL_ID, isHypChart, chartsListed, normChart, chartOf, chartZoomMin, chartZoomMax,
+  CHARTS, CHARTS_OFFERED, CHARTS_MORE, CHART_NAMES, isHypChart, chartsListed, normChart, chartOf, chartZoomMin, chartZoomMax,
   chartGeom, project, projectInto, unproject, unprojectNearRim, scaleMax, scalesAt, projectIdeal, markAngleChart,
   cornerRadius, viewRadius, sightOf, funnelView, radialCurve, radialLineSeen, radialScaleAtPx, radialSeen,
 } from '../src/chart.js';
+import { RADIAL_ID } from '../src/chart-ids.js';
 
 const W = 1000, H = 800;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));

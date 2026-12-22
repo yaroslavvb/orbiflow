@@ -19,7 +19,7 @@ import { makeModel, parseSignature, shift, fence, settle } from '../src/model.js
 import { TileSet } from '../src/tile-set.js';
 import { tilesNear, tilesWithin, tilesAroundPoint } from '../src/tile-walk.js';
 import { fullRebuild, makeAhead, createIncrementalTiler, AHEAD_MARGIN } from '../src/tiler.js';
-import { tileHere } from '../src/tree.js';
+import { tileHere } from '../src/tile-locate.js';
 import { jetFrames } from '../src/jets.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { mul, rot, tx, apply, ORIGIN } from '../src/hyp.js';

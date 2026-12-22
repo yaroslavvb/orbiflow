@@ -5,7 +5,7 @@ import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
-import { isRadialChart, KLEIN_ID, BAND_ID, UHP_ID, DISC_ID } from './chart.js';
+import { isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
@@ -21,6 +21,7 @@ import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc, pane: { pane }, stage } = parts;

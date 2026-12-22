@@ -4,9 +4,10 @@
 
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
-import { EUCLID_CHART_IDS, PROJ_ID, RIEMANN_ID, RING_ID, PLANE_ID } from './euclid-chart.js';
+import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { combine3, wrapPi } from './gl-math.js';
-import { PROJDISC_ID, LAMBERT_ID, PEIRCE_ID, SPHERE_CHART_IDS, GLOBE_ID } from './sphere-chart.js';
+import { SPHERE_CHART_IDS } from './sphere-chart.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];

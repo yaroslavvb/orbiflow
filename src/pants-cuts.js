@@ -29,9 +29,10 @@
 //   across   on a flat plate of mirrors (∗2222, 2∗22): the arc across the surface's own (pants-flat.js)
 // A cut that comes out as one already listed is left out (the surface's own is often `paired` or `chain`).
 
-import { mul, inv, apply, tidy } from './hyp.js';
+import { mul, inv, apply, tidy, tidyHigh } from './hyp.js';
 import { cut } from './carve.js';
-import { pieces, partKeys, cloneState, geometry, locate, tidyHigh, wrapTw, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { pieces, partKeys, cloneState, geometry, wrapTw, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { locate } from './tile-locate.js';
 import { pantsWord } from './hyp-pieces.js';
 import { hasPantsFlat, pantsCutNamesFlat } from './pants-flat.js';
 

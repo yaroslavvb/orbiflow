@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, shift, fence, settle, featuresOf, decode } from '../src/model.js';
 import { tilesWithin, tilesNear, tilesAroundPoint } from '../src/tile-walk.js';
 import { createIncrementalTiler } from '../src/tiler.js';
-import { tileHere } from '../src/tree.js';
+import { tileHere } from '../src/tile-locate.js';
 import { scene, playableNearH, setUhpViewport, setUhpCollarForTiles, rims, protoStats } from '../src/pattern.js';
 import { chartGeom, defaultUhpAngle, viewRadius, uhpBorelMotion, projectInto, projectIdeal } from '../src/chart.js';
 import { tx, ty, rot, mul, apply, mdot, dist, horoDist } from '../src/hyp.js';

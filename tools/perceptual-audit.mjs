@@ -26,7 +26,7 @@ import { CHIPS, ascii } from './jets-list.mjs';
 import { makeModel, parseSignature, sigText } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint, brushTargetPx, viewSplatRadius } from '../src/fluid-domain.js';
-import { BAND_ID, CHARTS, bandPoint, chartGeom, defaultUhpAngle } from '../src/chart.js';
+import { CHARTS, bandPoint, chartGeom, defaultUhpAngle } from '../src/chart.js';
 import * as SphereChart from '../src/sphere-chart.js';
 const { sphereChartGeom, peirceToS2, unprojectSphere } = SphereChart;
 import { EUCLID_CHARTS, euclidChartsFor, euclidChartGeom, euclidSubtype, defaultRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
@@ -43,6 +43,7 @@ import {
 } from '../src/fluid-quality.js';
 import { fromDisc, toDisc, apply, mul } from '../src/hyp.js';
 import { SPHERE_DYE_RES_DESKTOP, SPHERE_DYE_RES_PHONE } from '../src/fluid-sphere-gl.js';
+import { BAND_ID } from '../src/chart-ids.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');

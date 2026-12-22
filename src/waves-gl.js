@@ -19,8 +19,7 @@
 //   createWavesGL(overlayCanvas) -> { canvas, isActive(), setVisible(on), render(args), redraw(), stats() }
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
 
-import { PEIRCE_GLSL, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
-import { BAND_ID, UHP_ID } from './chart.js';
+import { PEIRCE_GLSL } from './sphere-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
@@ -33,7 +32,7 @@ import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
-import { RIEMANN_ID } from './euclid-chart.js';
+import { UHP_ID, BAND_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const MAX_WALLS = 48;
 const INKS = JET_INKS.length;

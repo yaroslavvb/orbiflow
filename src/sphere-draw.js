@@ -2,7 +2,7 @@
 // Handles every print (Voronoi chainmail, Pebbles, Rings, Ripples, Commas, Weave, Kagome, Fluid/Jets overlay),
 // mirrors, antipodal glides, crystallographic marks, ring badges, and feature pills.
 
-import { PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD, s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles, projectSphereInto, markAngleSphere, PROJDISC_ID, LAMBERT_ID, PEIRCE_ID, STEREO_ID } from './sphere-chart.js';
+import { PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD, s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles, projectSphereInto, markAngleSphere } from './sphere-chart.js';
 import {
   markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
@@ -15,6 +15,7 @@ import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
+import { STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
 // test/gl-math.test.js still imports the name, to hold that it is apply3; this line goes with that import)

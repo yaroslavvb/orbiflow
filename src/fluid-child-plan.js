@@ -1,11 +1,12 @@
 // fluid-child-plan.js — where a zoom window of the fluid should stand for the picture as it is: its frame on the surface and
 // its reach, over the visible part of a hyperbolic chart (computeHypChildPlan) or of a spherical one (computeSphereChildPlan).
 
-import { chartGeom, unproject as unprojectHyp, scaleMax, BAND_ID, RADIAL_ID, KLEIN_ID, UHP_ID } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
-import { sphereChartGeom, peirceToS2, peirceConformalScale, PEIRCE_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
+import { sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
 // radius r the parent spacing falls with (1-r²), whereas the centered

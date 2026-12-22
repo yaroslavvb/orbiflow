@@ -31,7 +31,8 @@
 
 import { I3, mul, mulAll, apply, inv, tx, mdot, mcross, unitPt, unitLn, neg, dist, footOn, meet, commonPerp, frameAt, frameToward, posOf, headOf, leftOf, reflect, tidy, toOrigin, ROT_PI, ORIGIN, horo, horoDist, horoFoot, horoFootTo, horoNearOn, pointOn } from './hyp.js';
 import { hexagon, thirdFrom, seamLength } from './pants.js';
-import { geometry, pieces, endSpec, evenAt, locate, reroot, cloneState, wrapTw, checkState, keyOf, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { geometry, pieces, endSpec, evenAt, reroot, cloneState, wrapTw, checkState, keyOf, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { locate } from './tile-locate.js';
 import { TileSet } from './tile-set.js';
 import { rootTile } from './tile-walk.js';
 

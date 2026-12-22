@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, pan, settle, encode, decode, viewToken } from '../src/model.js';
 import { scene } from '../src/pattern.js';
-import { tileHere } from '../src/tree.js';
+import { tileHere } from '../src/tile-locate.js';
 import { tileOf } from '../src/pane.js';
 import { apply, det, dist } from '../src/hyp.js';
 

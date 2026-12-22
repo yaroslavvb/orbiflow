@@ -14,7 +14,7 @@
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
 
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk } from './marks.js';
-import { createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale, PROJDISC_ID, LAMBERT_ID, STEREO_ID, GLOBE_ID, PEIRCE_ID } from './sphere-chart.js';
+import { createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { nowMs } from './browser.js';
@@ -29,6 +29,7 @@ import { sphereMarksWithout } from './gen-omit.js';
 import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris } from './sphere-cube-faces.js';
 import { GLOBE_SPECS, CHART_SPECS } from './sphere-gl-shaders.js';
 import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSphereTaps, sphereTurnBank, directSphereRotations, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments } from './sphere-shutter.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const EDGE_MIN = 0.85;
 

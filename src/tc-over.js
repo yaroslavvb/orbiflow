@@ -24,9 +24,9 @@ import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
-import { riemannLineRadius, PROJ_ID, RIEMANN_ID } from './euclid-chart.js';
-import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
-import { UHP_ID, BAND_ID } from './chart.js';
+import { riemannLineRadius } from './euclid-chart.js';
+import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
+import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 /** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */

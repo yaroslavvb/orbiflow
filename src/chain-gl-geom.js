@@ -8,7 +8,7 @@ import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
-import { KLEIN_ID } from './chart.js';
+import { KLEIN_ID } from './chart-ids.js';
 
 // ---- the exposure of a moving frame
 // The contract (Sat 12 Dec 2026). A frame whose pose came from the pose of the frame drawn before it by a step shows

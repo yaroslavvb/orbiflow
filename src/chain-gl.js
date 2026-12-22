@@ -4,7 +4,7 @@
 import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
-import { chartGeom, chartGeomAt, BAND_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
+import { chartGeom, chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
@@ -38,6 +38,7 @@ import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();

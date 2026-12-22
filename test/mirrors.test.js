@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, inv, mdot, mul, rot, tx, fromDisc, dist, det, reflect, ORIGIN, TAU } from '../src/hyp.js';
-import { defaultState, geometry, checkState, pieces, reroot, keyOf, partKeys, isMirror, MIRROR0, locate, cloneState } from '../src/tree.js';
+import { defaultState, geometry, checkState, pieces, reroot, keyOf, partKeys, isMirror, MIRROR0, cloneState } from '../src/tree.js';
+import { locate } from '../src/tile-locate.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { TileSet } from '../src/tile-set.js';
 import { cut, join } from '../src/carve.js';

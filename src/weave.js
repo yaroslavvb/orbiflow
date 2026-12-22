@@ -35,7 +35,8 @@
 // points, there and back), its length the length of that lattice vector. The same rule says which are shown.
 
 import { mul, inv, apply, mdot, mcross, det, reflect, matDiff, footOf, posOf } from './hyp.js';
-import { geometry, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
+import { geometry, stepOf, acrossCut, seamsMirror } from './tree.js';
+import { locate } from './tile-locate.js';
 import { TileSet, tsHash } from './tile-set.js';
 import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclid-prints.js';

@@ -19,8 +19,8 @@ import {
   CUSP_DEPTH_MAX_UHP,
   FUNNEL_DEPTH_MAX,
 } from './model.js';
-import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, leftOf, posOf, unitLn, pointOn, slideOn } from './hyp.js';
-import { tidyHigh, locate } from './tree.js';
+import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, leftOf, posOf, unitLn, pointOn, slideOn, tidyHigh } from './hyp.js';
+import { locate } from './tile-locate.js';
 import { tilesWithin } from './tile-walk.js';
 import { extractTileFeats } from './pattern.js';
 import { linesOf, cuspReach } from './weave.js';

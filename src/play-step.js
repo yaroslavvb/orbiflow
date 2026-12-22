@@ -9,8 +9,7 @@ import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { lockModelToLine } from './play-line.js';
 import { standAt } from './model.js';
-import { slideRound, turnAbout, mul, inv, matDiff, TAU } from './hyp.js';
-import { tidyHigh } from './tree.js';
+import { slideRound, turnAbout, mul, inv, matDiff, TAU, tidyHigh } from './hyp.js';
 import { rosetteMiddle } from './euclid-rosette.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */

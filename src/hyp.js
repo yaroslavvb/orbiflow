@@ -296,6 +296,16 @@ export function tidy(M) {
   if (det(M) < 0) n = neg(n);
   return [t[0], n[0], p[0], t[1], n[1], p[1], t[2], n[2], p[2]];
 }
+/** Re-orthonormalize SO(2,1) from row 2 (ORIGIN image) without cosh^2 cancellation at high cusp altitudes. */
+export function tidyHigh(M) {
+  if (Math.abs(M[8]) <= 512) return tidy(M);
+  const Mi = inv(M);
+  const p = unitPt([Mi[2], Mi[5], Mi[8]]);
+  const t = apply(toOrigin(p), [Mi[0], Mi[3], Mi[6]]);
+  const R = rot(Math.atan2(t[1], t[0]));
+  if (det(Mi) < 0) { R[1] = -R[1]; R[4] = -R[4]; }
+  return inv(mul(fromOrigin(p), R));
+}
 /** Zero-allocation tidy(M) written into out (alias-safe), the same bits as tidy(M): its sums are taken in tidy's
  *  order (unitPt's -mdot(p, p)). Returns out. */
 export function tidyInto(out, M) {

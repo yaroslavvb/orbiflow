@@ -21,6 +21,7 @@ import {
   RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
 } from './radial-chart.js';
 import { chartNamed, clampZoom, farCorner, insidePoly, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -52,10 +53,6 @@ export const CHART_NAMES = {
   area: 'Equal-area disc',
   soft: 'Soft disc',
 };
-/** A chart's number in chartGeom (`G.chartId`) and in the shaders, `uChart` (3 is the flat plane there). The flat charts and the sphere's have numbers of their own: euclid-chart.js, sphere-chart.js. */
-export const DISC_ID = 0, UHP_ID = 1, KLEIN_ID = 2, BAND_ID = 4;
-/** The radial charts' number there, all four: which of them, and its number, are G.rk and G.ra (the shaders' uRadial). */
-export const RADIAL_ID = 5;
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';

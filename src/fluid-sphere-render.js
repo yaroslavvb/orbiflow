@@ -1,12 +1,13 @@
 // fluid-sphere-render.js — the ball's fluid on the screen, in each of the sphere's charts: still, or exposed along the way it
 // turned since the frame before (two passes through a small sheet, or one pass of several moments).
 
-import { sphereChartGeom, createPeirceLut, wrapPeirceDelta, GLOBE_ID, PROJDISC_ID, LAMBERT_ID, STEREO_ID } from './sphere-chart.js';
+import { sphereChartGeom, createPeirceLut, wrapPeirceDelta } from './sphere-chart.js';
 import { dyeFaceRes, shutterMoments, shutterMapSide, directMoments, peirceTaps } from './plan-fluid-sphere.js';
 import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
+import { GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function expSO3(ux, uy, uz, ang) {
   const c = Math.cos(ang);

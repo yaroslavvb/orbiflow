@@ -5,6 +5,7 @@
 import { defineFlag, flag } from './flags.js';
 import { QUAD_VS, linkProgram } from './gl-utils.js';
 import { chartMeant, chartNamed } from './chart-common.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic lookup table for inverse Peirce Quincuncial projection' });
 //   View-space unit vectors p = [x, y, z] on S^2 have +z toward the viewer, +x right, +y up.
@@ -27,8 +28,6 @@ export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc'];
 export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'lambert'];
 export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
 
-/** A chart of the sphere by its number in sphereChartGeom (`G.chartId`) and in the shaders. */
-export const GLOBE_ID = 0, STEREO_ID = 1, PEIRCE_ID = 2, PROJDISC_ID = 3, LAMBERT_ID = 4;
 export const SPHERE_CHART_IDS = {
   globe: GLOBE_ID,
   stereo: STEREO_ID,

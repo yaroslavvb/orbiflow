@@ -2,8 +2,9 @@
 // runs down, hence the sign on the second column as in sphere-gl's drawFaceMark.
 // Never normalise the two columns independently: on the orthographic globe the
 // radial direction shrinks by z, the circumferential one keeps its whole length.
-import { markAngleSphere, LAMBERT_ID } from './sphere-chart.js';
+import { markAngleSphere } from './sphere-chart.js';
 import { marked, markRadius, markLocalRadius, markShape, MARK_UNIT, MARK_FADE } from './marks.js';
+import { LAMBERT_ID } from './chart-ids.js';
 
 export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
 

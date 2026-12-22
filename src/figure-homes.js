@@ -3,7 +3,6 @@
 
 import { add3, cross3, dot3, len3, norm3, scale3, sub3 } from './gl-math.js';
 import { DEG, TAU, CAP_IN, CAP_OUT, PAD, footOf } from './figure-sizes.js';
-import { isUp } from './figure-layout.js';
 
 export const V = {
   add: add3, sub: sub3, scale: scale3, dot: dot3, cross: cross3, norm: norm3,
@@ -11,6 +10,8 @@ export const V = {
   turn: (v, k, t) => { const c = Math.cos(t), s = Math.sin(t), kv = V.cross(k, v), kd = V.dot(k, v) * (1 - c); return [v[0] * c + kv[0] * s + k[0] * kd, v[1] * c + kv[1] * s + k[1] * kd, v[2] * c + kv[2] * s + k[2] * kd]; },
 };
 export const FRONT = [0, 1, 0], UP = [0, 0, 1], DOWN = [0, 0, -1], I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/** Is the end e of the piece p the one it hangs by? */
+export const isUp = (p, e) => p.parent !== null && e.c === p.parent;
 /** The angle between two unit vectors (exact for near ones and for opposite ones alike). */
 export const ang = (a, b) => Math.atan2(len3(V.cross(a, b)), V.dot(a, b));
 /** Some unit vector across a. */

@@ -2,11 +2,12 @@
 // written, the inks, a program bound to the chart, and which tiles a picture need not draw.
 
 import { glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk } from './marks.js';
-import { projectInto, BAND_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
+import { projectInto } from './chart.js';
 import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { rgbaOverGroundToLin, parseCssColor } from './chain-gl-geom.js';
 import { rgbToLin } from './gl-math.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 

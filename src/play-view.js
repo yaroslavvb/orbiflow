@@ -11,7 +11,7 @@
 //   goSpeed(line)               Play's pace along it, in units a second
 
 import { isHalfPlane } from './plan-pattern.js';
-import { RING_KAPPA, RIEMANN_ID, PLANE_ID, RING_ID } from './euclid-chart.js';
+import { RING_KAPPA } from './euclid-chart.js';
 import { exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
 import { flowAt } from './play-keep.js';
@@ -19,8 +19,7 @@ import { inv } from './hyp.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
-import { UHP_ID } from './chart.js';
-import { PEIRCE_ID } from './sphere-chart.js';
+import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
 
 const round9 = (v) => {
   const r = Math.round(v * 1e9) / 1e9;

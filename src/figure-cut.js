@@ -3,8 +3,8 @@
 
 import { clamp, len3 } from './gl-math.js';
 import { DEG, TAU, PAD, CAP_IN, CAP_OUT, ALPHA_MAX, bodyR, rhoOf, spikeOf, neckOf, footOf } from './figure-sizes.js';
-import { V, I3, FRONT, UP, DOWN, ang, perp, slerp, carry, span, into, childFrame, relax, mobOf } from './figure-homes.js';
-import { cutMap, cloneLayout, isUp, isBall, settle, rebase, build, frames } from './figure-layout.js';
+import { V, I3, FRONT, UP, DOWN, ang, perp, slerp, carry, span, into, childFrame, relax, mobOf, isUp } from './figure-homes.js';
+import { cutMap, cloneLayout, isBall, settle, rebase, build, frames } from './figure-layout.js';
 
 /**
  * How much a loop asks of the ends: the circle round u, as wide as suits it best. The ends marked inside must stand

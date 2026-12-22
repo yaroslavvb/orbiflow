@@ -2,7 +2,6 @@
 // the picture, from the places kept for one that stands still (fluid-display-hyp-uv.js), or folded, and exposed over the
 // step it made (fluid-display-hyp-shut.js).
 
-import { BAND_ID, RADIAL_ID, UHP_ID } from './chart.js';
 import { flag } from './flags.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
@@ -17,6 +16,7 @@ import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-disp
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { bindCommonDisplayHUniforms, drawHypPicture } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
+import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 /**
  * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).

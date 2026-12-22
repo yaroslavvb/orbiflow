@@ -15,9 +15,8 @@
 // so matrices never overflow or lose digits, and Time+Color / colorSym permutations stay exact forever.
 
 import { I3, mul, inv, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTranslate, bandPoint } from './hyp.js';
-import { KLEIN_ID, UHP_ID, DISC_ID } from './chart.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
-const BAND_ID = 4;
 
 export const DEEP_ENTER_ZOOM = 16.0;
 export const DEEP_EXIT_ZOOM = 15.5;

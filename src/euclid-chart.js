@@ -6,6 +6,7 @@ import { I3, mul as mul3 } from './hyp.js';
 import { axisTurn } from './gl-math.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
 import { chartMeant, chartNamed, clampZoom, farCorner, onBall } from './chart-common.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
 // Friezes open in their flat strip, with the conformal ring as the second view: his note of Fri 11 Dec 2026, 11:41,
@@ -15,8 +16,6 @@ export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
 export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring'];
 
-/** A flat chart's number in euclidChartGeom (`G.chartId`) and in the shaders. */
-export const PLANE_ID = 0, PROJ_ID = 1, RIEMANN_ID = 2, RING_ID = 3;
 export const EUCLID_CHART_IDS = {
   plane: PLANE_ID,
   proj: PROJ_ID,

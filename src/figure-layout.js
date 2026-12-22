@@ -2,7 +2,7 @@
 // a view of the model, mixed on the way to another, and written into an address.
 
 import { clamp, lerp } from './gl-math.js';
-import { V, I3, perp, slerp, carry, childFrame, placeHomes, relax, mobOf } from './figure-homes.js';
+import { V, I3, perp, slerp, carry, childFrame, placeHomes, relax, mobOf, isUp } from './figure-homes.js';
 import { TAU, wrapPi, keyOf, bodyR, rhoOf, isCrossEnd, footOf } from './figure-sizes.js';
 
 export const cutMap = (view) => Object.fromEntries((view && view.cuts ? view.cuts : []).map((c) => [c.id, c]));
@@ -13,7 +13,6 @@ const cloneSpec = (s) => (s ? {
 } : null);
 /** (vectors are never changed in place, so a copy of a layout may share them) */
 export const cloneLayout = (L) => ({ root: L.root, next: L.next, pieces: Object.fromEntries(Object.entries(L.pieces).map(([id, p]) => [id, { ...p, ends: p.ends.map((e) => ({ ...e })), ...(p.spec ? { spec: cloneSpec(p.spec) } : {}) }])), cuts: Object.fromEntries(Object.entries(L.cuts).map(([id, c]) => [id, { ...c, lens: c.lens ? { ...c.lens } : null }])) });
-export const isUp = (p, e) => p.parent !== null && e.c === p.parent;
 export const isBall = (p) => !p.shape || p.shape === 'ball';
 /** The cut at an end of the piece `id` with another piece hanging on it there, or null. */
 const hangsAt = (L, id, e) => { const c = e.c === undefined ? null : L.cuts[e.c]; return c && c.a === id && L.pieces[c.b] ? c : null; };

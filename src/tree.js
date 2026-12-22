@@ -1,12 +1,12 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants: a surface's state and its shape, its cuts and their
 // lengths, where a point of it lies, its pieces. (Its tiles: tile-walk.js finds them, tiler.js keeps them.)
 
-import { I3, mul, mulAll, mulInto, apply, applyInto, inv, invInto, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, fromOrigin, dist, ORIGIN, tidy, reflect, det, horo, footOn } from './hyp.js';
+import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, tidyHigh } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
-import { alongWaist, glide, barred, tilesWithin } from './tile-walk.js';
-import { TileSet } from './tile-set.js';
+import { alongWaist, glide, tilesWithin } from './tile-walk.js';
+import { beyondSides, locate } from './tile-locate.js';
 
 // (read by tile-walk.js; defined here, so that the page's list of flags keeps its order)
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
@@ -635,100 +635,6 @@ export const twinBorder = (st, e) => !!(e.twin && st.mirrorDouble === 'two-borde
 /** The motion of even parity that stands for a tile at one of its ends: the tile's own, or its mirror image in a seam at that end. */
 export const evenAt = (geo, t, i) => (t.par === 0 ? t.M : mul(t.M, geo.hex[t.y].refl[(i + 1) % 3]));
 
-/** How far the point x lies beyond the farthest of the sides of the tile of hexagon H carried by M (the sinh of it); 0 if beyond none. (The chord where a hexagon with a cusp is cut off for measuring is no side of it.) */
-function beyondSides(H, M, x) {
-  applyInto(_locV, invInto(_locInv, M), x);
-  let far = 0;
-  for (let k = 0; k < H.sides.length; k++) {
-    const s = H.sides[k];
-    if (s.chord === undefined) {
-      const d = mdot(_locV, s.n);
-      if (d > far) far = d;
-    }
-  }
-  return far;
-}
-
-const _locatePool = [], _locM = new Float64Array(9), _locInv = new Float64Array(9), _locV = new Float64Array(3);
-/**
- * In an OPEN FUNNEL no tile holds x, and a walk for one would go through all its `max` tiles to say so. So: a tile
- * with an open cuff that x lies beyond ends the walk at once (beyond that line there is no tile at all: this whoever
- * asks). And for one who gives `out`: a tile whose open cuff x lies ON ends the walk once two dozen tiles in a row
- * have come no nearer to x than the nearest before them (the walk takes the nearest tile first: by then it has been
- * all round x), and out is told out.funnel (that tile) and out.end (which of its ends the cuff is). (Without `out`
- * the walk goes on to its end, as it always did: a cut's arc that ends on a cuff asks for a tile of one piece
- * there, whichever comes.)
- */
-/** The tile that holds the point x (walking from `from`); null if none is found within `max` tiles. accept(tile): of the tiles that hold x (on a border there are several), take one that passes. A pair of pants squeezed onto a segment holds no point but those of its segment; it is looked at only with flatOk. cross(c): the cuts the walk may cross (a piece that has both ends of a handle meets copies of itself across the waist: only a walk that stays inside knows which copy a tile belongs to). */
-export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-9, flatOk = false, cross = null, out = null) {
-  if (geo.st.elementary) return null;
-  const startM = from ? from.M : geo.M[geo.st.root];
-  const highAlt = Math.abs(startM[8]) > 512;
-  const start = from ? { y: from.y, par: from.par, M: from.M, rel: I3 } : { y: geo.st.root, par: 0, M: startM, rel: I3 };
-  const seen = _locatePool.pop() || new TileSet(512);
-  seen.clear();
-  try {
-    const heap = [], push = (t, d) => { t.d = d; let i = heap.length; heap.push(t); while (i > 0) { const p = (i - 1) >> 1; if (heap[p].d <= heap[i].d) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; const l = 2 * i + 1, r = l + 1; if (l < heap.length && heap[l].d < heap[m].d) m = l; if (r < heap.length && heap[r].d < heap[m].d) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    applyInto(_locV, startM, geo.hex[start.y].centre);
-    if (highAlt) seen.add(start.y, start.par, _locV, TileSet.slack(_locV[2]));
-    else seen.add(start.y, start.par, _locV);
-    const scoreOf = (tM, H, centreDist) => {
-      if (!highAlt || (H.flat && !flatOk)) return centreDist;
-      const maxD = beyondSides(H, tM, x);
-      return (maxD > 1 ? Math.asinh(maxD) : maxD) + 1e-10 * centreDist;
-    };
-    push(start, scoreOf(startM, geo.hex[start.y], -mdot(_locV, x)));
-    let count = 0, edge = null, left = 0, best = Infinity;
-    while (heap.length && count++ < max) {
-      const t = pop(), H = geo.hex[t.y], op = geo.open ? geo.open[t.y] : null;
-      if (t.d < best - 1e-12) { best = t.d; left = 24; }
-      const near = highAlt ? Math.max(tol, 1e-12 * Math.abs(t.M[8]) * Math.max(1, Math.abs(x[2]))) : tol;
-      let haveLoc = false;
-      if (flatOk || !H.flat) {
-        applyInto(_locV, invInto(_locInv, t.M), x);
-        haveLoc = true;
-        let inside = true;
-        // (all of the tile: where a hexagon with a cusp is cut off for measuring, its chord, is no side of it)
-        for (let k = 0; k < H.sides.length; k++) { const s = H.sides[k]; if (s.chord === undefined && mdot(_locV, s.n) > near) { inside = false; break; } }
-        if (inside && (!accept || accept(t))) return t;
-      }
-      if (op) {
-        if (!haveLoc) applyInto(_locV, invInto(_locInv, t.M), x);
-        for (let k = 0; k < op.length; k++) {
-          const i = op[k], s = mdot(_locV, H.end[i].n);
-          if (s < -near) { if (out) { out.funnel = t; out.end = i; } return null; }
-          if (out && s <= near && !edge) edge = { t, i };
-        }
-      }
-      if (edge && --left < 0) break;
-      const list = geo.nb[t.y][t.par];
-      for (let k = 0; k < list.length; k++) {
-        const r = list[k];
-        if (cross && barred(r.via, cross)) continue;
-        if (highAlt) {
-          mulInto(_locM, t.rel, r.M);
-          const nRel = Math.abs(_locM[8]) > 512 ? tidyHigh(_locM) : _locM.slice();
-          const nM = mul(startM, nRel);
-          applyInto(_locV, nM, geo.hex[r.y].centre);
-          if (seen.add(r.y, r.par, _locV, TileSet.slack(_locV[2]))) {
-            push({ y: r.y, par: r.par, rel: nRel, M: nM }, scoreOf(nM, geo.hex[r.y], -mdot(_locV, x)));
-          }
-        } else {
-          const nM = mulInto(_locM, t.M, r.M).slice();
-          applyInto(_locV, nM, geo.hex[r.y].centre);
-          if (seen.add(r.y, r.par, _locV)) {
-            push({ y: r.y, par: r.par, M: nM }, -mdot(_locV, x));
-          }
-        }
-      }
-    }
-    if (edge && out) { out.funnel = edge.t; out.end = edge.i; }
-    return null;
-  } finally {
-    _locatePool.push(seen);
-  }
-}
 /**
  * Is the point x of the picture in an open funnel: beyond its cuff, or on it where no tile holds x? Then
  * { t, i, n, depth, foot }: a tile that has that cuff for its end i, the cuff's line in the picture (n: towards the
@@ -752,23 +658,7 @@ export function funnelAt(geo, x = ORIGIN, from = null) {
 const plain = (q) => (det(q.M) > 0) === (q.par === 0);
 /** Is the point x on the border of the tile t that holds it: within `near` of one of its sides? (Then another tile holds it too.) */
 const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); return geo.hex[t.y].sides.some((s) => s.chord === undefined && mdot(loc, s.n) > -near); };
-/** Re-orthonormalize SO(2,1) from row 2 (ORIGIN image) without cosh^2 cancellation at high cusp altitudes. */
-export function tidyHigh(M) {
-  if (Math.abs(M[8]) <= 512) return tidy(M);
-  const Mi = inv(M);
-  const p = unitPt([Mi[2], Mi[5], Mi[8]]);
-  const t = apply(toOrigin(p), [Mi[0], Mi[3], Mi[6]]);
-  const R = rot(Math.atan2(t[1], t[0]));
-  if (det(Mi) < 0) { R[1] = -R[1]; R[4] = -R[4]; }
-  return inv(mul(fromOrigin(p), R));
-}
 
-/** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it), or null (in an open funnel there is none: funnelAt). */
-export const tileHere = (geo, from = null) => {
-  if (geo.st.elementary) return null;
-  const maxSteps = (geo.st.view && Math.abs(geo.st.view[8]) > 512) ? 16000 : 4000;
-  return locate(geo, ORIGIN, from, maxSteps, null, 1e-9, false, null, geo.open ? {} : null);
-};
 /** Stand the tree on the tile that holds the picture's centre, so that numbers stay small. The pattern does not change. */
 export function reroot(st, geo = null) {
   if (st.elementary) {

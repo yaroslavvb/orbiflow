@@ -11,8 +11,8 @@
 // samples DOMAIN_H_FS and DOMAIN_E_FS at a few points and compares.
 
 import { det } from '../../src/hyp.js';
-import { BAND_ID } from '../../src/chart.js';
 import { DOMAIN_MAX_FOLD_STEPS } from '../../src/domain-gl-shaders.js';
+import { BAND_ID } from '../../src/chart-ids.js';
 
 /**
  * Pure reference implementation of Hyperbolic chart unprojection + Dirichlet fold + exact analytic 2x2 Jacobian

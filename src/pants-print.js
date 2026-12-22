@@ -28,7 +28,8 @@
 //   pantsInfo(model, cut) -> { cut, cuts, pants, pieces } for the page's state and the checks
 
 import { apply, mul, inv, dist, mdot } from './hyp.js';
-import { geometry, locate, inCollar } from './tree.js';
+import { geometry, inCollar } from './tree.js';
+import { locate } from './tile-locate.js';
 import { TileSet } from './tile-set.js';
 import { HORN, normalsOf, clipConvex, clipSegment, crossing, areaOf, partsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';

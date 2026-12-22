@@ -32,7 +32,7 @@ import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUn
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 
 /** The baked scroll lies on a square this far either way from its middle (it reaches 1), and has so many places a side. */
 export const BAKE_HALF = 1.16;

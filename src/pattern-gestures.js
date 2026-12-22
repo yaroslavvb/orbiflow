@@ -11,8 +11,7 @@ import {
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
-import { RING_ID, PROJ_ID, RIEMANN_ID } from './euclid-chart.js';
-import { PEIRCE_ID } from './sphere-chart.js';
+import { PROJ_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;

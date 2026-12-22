@@ -4,7 +4,7 @@
 
 import { isOutlineOnlyCollar } from './prints.js';
 import { MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markPen, markFill, marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, beyondCorners } from './marks.js';
-import { projectInto, uhpReachSeen, funnelView, bandReachSeen, BAND_ID, RADIAL_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
+import { projectInto, uhpReachSeen, funnelView, bandReachSeen } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
 import { ringEdges } from './euclid-draw.js';
 import { cornerFrom } from './chart-common.js';
@@ -14,6 +14,7 @@ import { DEFAULT_RING_HALF, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, 
 import { drawRibbonsLayer, drawBandField, drawLineField } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 const DEFAULT_INK_DARK = [0.91, 0.91, 0.93];
 const DEFAULT_INK_LIGHT = [0.133, 0.133, 0.165];
@@ -105,6 +106,7 @@ function drawEuclidOpenTintLayer(ctx, frame) {
     const q = beyondCorners(tintQuad, l, big, G.cx, G.cy, scaleE), base = openCount * 12;
     ctx.ensureFlatCap(base + 12);
     const b = ctx.flatBuf;
+    // (two triangles of the four corners: 0 1 2 and 0 2 3)
     for (let k = 0; k < 6; k++) b[base + k] = q[k];
     b[base + 6] = q[0]; b[base + 7] = q[1]; b[base + 8] = q[4]; b[base + 9] = q[5]; b[base + 10] = q[6]; b[base + 11] = q[7];
     openCount++;

@@ -4,7 +4,7 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, RING_ID, PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
+import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
@@ -19,6 +19,7 @@ import { strokeChosen } from './disc-paint-2d.js';
 import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 const PROJ_MAX_R = 18;

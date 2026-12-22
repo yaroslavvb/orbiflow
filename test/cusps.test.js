@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mul, mulAll, apply, inv, I3, matDiff, dist, mdot, fromDisc, horo, horoDist, tx, ORIGIN, TAU } from '../src/hyp.js';
 import { hexagon, seamLength, thirdFrom, exists, inside } from '../src/pants.js';
-import { defaultState, geometry, checkState, areaOf, isHyperbolic, locate, conePoint, reroot } from '../src/tree.js';
+import { defaultState, geometry, checkState, areaOf, isHyperbolic, conePoint, reroot } from '../src/tree.js';
+import { locate } from '../src/tile-locate.js';
 import { tilesNear, coshGap } from '../src/tile-walk.js';
 import { TileSet } from '../src/tile-set.js';
 import { rng, randomState } from './support.js';
@@ -368,7 +369,7 @@ test('signatures with ∞: read as ∞, i or inf; written with ∞, and with i i
 // the prints across a Cut, and the picture's own guard
 import { retie, framesOf, sizesFor, polysFor, cuspOff } from '../src/commas.js';
 import { fence, cuspDepth, CUSP_DEPTH_MAX, shift, settle, preview } from '../src/model.js';
-import { tileHere } from '../src/tree.js';
+import { tileHere } from '../src/tile-locate.js';
 import { pick } from '../src/pattern.js';
 
 test('a Cut moves neither the commas nor the chainmail of a cusp: both are counted along its horocycle from where they stood', () => {

@@ -10,7 +10,7 @@ import {
 } from './fluid-gl-cusps.js';
 import { bindHypScreenUniforms } from './fluid-display-uniforms.js';
 import { countPasses } from './fluid-display-metrics.js';
-import { UHP_ID, RADIAL_ID } from './chart.js';
+import { UHP_ID, RADIAL_ID } from './chart-ids.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):

@@ -1,7 +1,7 @@
 // fluid-display-hyp-child.js — the fine window of the hyperbolic plane (fluid-hyp-zoom-gl.js) in a frame: where it should
 // stand, whether the picture asks for one, and its step.
 
-import { unproject as unprojectHyp, BAND_ID, UHP_ID } from './chart.js';
+import { unproject as unprojectHyp } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
@@ -9,6 +9,7 @@ import { computeHypChildPlan, discDetailRadius, reachInWindow } from './fluid-ch
 import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
+import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 // (what the levers read, filled before each call)
 const uhpCentreS = { zoom: 1, vBot: 0, vTop: 0 };

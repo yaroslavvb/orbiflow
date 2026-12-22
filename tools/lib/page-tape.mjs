@@ -371,7 +371,8 @@ export async function recordRun({ root, run: runId, where: keepWhere = true, cov
     const { perf } = await mod('perf.js');
     const geo = await mod('geo-worker-client.js');
     const model = await mod('model.js');
-    const figure = await mod('figure.js');
+    // (a layout is made and moved by figure-layout.js since Mon 21 Dec 2026; an older tree has it in figure.js)
+    const figure = { ...await mod('figure.js'), ...await mod('figure-layout.js').catch(() => ({})) };
     const motionMod = await mod('vendor/motion/motion-60hz.js');
     const psu = await mod('vendor/psu.js');
     const tree = await mod('tree.js');

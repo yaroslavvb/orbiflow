@@ -2,10 +2,11 @@
 // and its parts).
 
 import { flag } from './flags.js';
-import { bandPoint, toBand, BAND_ID, RADIAL_ID, unproject, projectInto, UHP_ID, KLEIN_ID } from './chart.js';
+import { bandPoint, toBand, unproject, projectInto } from './chart.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { deviceView } from './device-profile.js';
 import { cuspCadence, cuspZoomedNext } from './plan-fluid-parts.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 /** How far up a cusp the point (x, y, z) of the model is, by the cusp's own chart `m` (its Finv): s, or far below where it has none. */
 function heightIn(m, x, y, z) {

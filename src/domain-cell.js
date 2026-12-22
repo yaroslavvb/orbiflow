@@ -4,7 +4,6 @@
 import { I3 } from './hyp.js';
 import { geometry } from './tree.js';
 import { featuresOf } from './model.js';
-import { BAND_ID } from './chart.js';
 import { scene } from './pattern.js';
 import { framesOf } from './commas.js';
 import { sceneByFeature, mirrorCorners, ordersWith } from './scene-by-feature.js';
@@ -14,6 +13,7 @@ import { rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, riemannWeave, litBandsOf } from './domain-bake.js';
 import { BAND_MOST } from './domain-gl-shaders.js';
+import { BAND_ID } from './chart-ids.js';
 
 /** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
 export const straightId = (id) => id === 1 || id === BAND_ID;

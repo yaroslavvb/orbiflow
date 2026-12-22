@@ -3,15 +3,16 @@
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { isRadialChart } from './radial-chart.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
-import { chartGeom, projectInto, unproject, BAND_ID, UHP_ID } from './chart.js';
+import { chartGeom, projectInto, unproject } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
-import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere, STEREO_ID, PROJDISC_ID, PEIRCE_ID, LAMBERT_ID, GLOBE_ID } from './sphere-chart.js';
+import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
 import { smooth, turnAngle } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
+import { UHP_ID, BAND_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;

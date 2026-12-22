@@ -16,7 +16,8 @@
 // R f(rho)/sinh(rho), R the rim's radius in px. A line of the plane is neither a circle nor straight in them: it is
 // drawn through its points (chart.js, lineCurve). Pure: no DOM.
 
-import { RADIAL_ID } from './chart.js';
+
+import { RADIAL_ID } from './chart-ids.js';
 
 /** The radial charts, in the order the view's card shows them. */
 export const RADIAL_CHARTS = Object.freeze(['equi', 'log', 'area', 'soft']);

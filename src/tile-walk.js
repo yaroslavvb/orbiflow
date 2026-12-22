@@ -5,7 +5,7 @@
 import { mul, apply, inv, tx, FLIP_Y, toOrigin, ORIGIN } from './hyp.js';
 import { flag } from './flags.js';
 import { TileSet } from './tile-set.js';
-import { locate, tileHere } from './tree.js';
+import { locate, tileHere, barred } from './tile-locate.js';
 
 /** How far along the waist of an elementary surface (the line y = 0) the foot of the point p lies. */
 export const alongWaist = (p) => Math.asinh(p[0] / Math.hypot(1, p[1]));
@@ -37,8 +37,6 @@ export function elementaryTiles(geo, R = 6, max = 800) {
 
 /** The tile the page stands on: where a walk starts that is given no other. */
 export const rootTile = (geo) => ({ y: geo.st.root, par: 0, M: geo.M[geo.st.root] });
-/** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
-export const barred = (via, cross) => (via.mirror !== undefined ? !cross(via.mirror) : via.cross !== undefined ? !cross(via.cross) : via.cut !== undefined && !cross(via.cut));
 
 const _twSeenPool = [];
 /** The radius of the largest hexagon of the surface. */

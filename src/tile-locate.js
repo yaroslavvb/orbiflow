@@ -1,0 +1,108 @@
+// tile-locate.js — which tile of a surface (tree.js) holds a point, walking from one to the next.
+
+import { I3, mul, mulInto, applyInto, invInto, mdot, ORIGIN, tidyHigh } from './hyp.js';
+import { TileSet } from './tile-set.js';
+
+/** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
+export const barred = (via, cross) => (via.mirror !== undefined ? !cross(via.mirror) : via.cross !== undefined ? !cross(via.cross) : via.cut !== undefined && !cross(via.cut));
+/** How far the point x lies beyond the farthest of the sides of the tile of hexagon H carried by M (the sinh of it); 0 if beyond none. (The chord where a hexagon with a cusp is cut off for measuring is no side of it.) */
+export function beyondSides(H, M, x) {
+  applyInto(_locV, invInto(_locInv, M), x);
+  let far = 0;
+  for (let k = 0; k < H.sides.length; k++) {
+    const s = H.sides[k];
+    if (s.chord === undefined) {
+      const d = mdot(_locV, s.n);
+      if (d > far) far = d;
+    }
+  }
+  return far;
+}
+
+const _locatePool = [], _locM = new Float64Array(9), _locInv = new Float64Array(9), _locV = new Float64Array(3);
+/**
+ * In an OPEN FUNNEL no tile holds x, and a walk for one would go through all its `max` tiles to say so. So: a tile
+ * with an open cuff that x lies beyond ends the walk at once (beyond that line there is no tile at all: this whoever
+ * asks). And for one who gives `out`: a tile whose open cuff x lies ON ends the walk once two dozen tiles in a row
+ * have come no nearer to x than the nearest before them (the walk takes the nearest tile first: by then it has been
+ * all round x), and out is told out.funnel (that tile) and out.end (which of its ends the cuff is). (Without `out`
+ * the walk goes on to its end, as it always did: a cut's arc that ends on a cuff asks for a tile of one piece
+ * there, whichever comes.)
+ */
+/** The tile that holds the point x (walking from `from`); null if none is found within `max` tiles. accept(tile): of the tiles that hold x (on a border there are several), take one that passes. A pair of pants squeezed onto a segment holds no point but those of its segment; it is looked at only with flatOk. cross(c): the cuts the walk may cross (a piece that has both ends of a handle meets copies of itself across the waist: only a walk that stays inside knows which copy a tile belongs to). */
+export function locate(geo, x, from = null, max = 4000, accept = null, tol = 1e-9, flatOk = false, cross = null, out = null) {
+  if (geo.st.elementary) return null;
+  const startM = from ? from.M : geo.M[geo.st.root];
+  const highAlt = Math.abs(startM[8]) > 512;
+  const start = from ? { y: from.y, par: from.par, M: from.M, rel: I3 } : { y: geo.st.root, par: 0, M: startM, rel: I3 };
+  const seen = _locatePool.pop() || new TileSet(512);
+  seen.clear();
+  try {
+    const heap = [], push = (t, d) => { t.d = d; let i = heap.length; heap.push(t); while (i > 0) { const p = (i - 1) >> 1; if (heap[p].d <= heap[i].d) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; const l = 2 * i + 1, r = l + 1; if (l < heap.length && heap[l].d < heap[m].d) m = l; if (r < heap.length && heap[r].d < heap[m].d) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    applyInto(_locV, startM, geo.hex[start.y].centre);
+    if (highAlt) seen.add(start.y, start.par, _locV, TileSet.slack(_locV[2]));
+    else seen.add(start.y, start.par, _locV);
+    const scoreOf = (tM, H, centreDist) => {
+      if (!highAlt || (H.flat && !flatOk)) return centreDist;
+      const maxD = beyondSides(H, tM, x);
+      return (maxD > 1 ? Math.asinh(maxD) : maxD) + 1e-10 * centreDist;
+    };
+    push(start, scoreOf(startM, geo.hex[start.y], -mdot(_locV, x)));
+    let count = 0, edge = null, left = 0, best = Infinity;
+    while (heap.length && count++ < max) {
+      const t = pop(), H = geo.hex[t.y], op = geo.open ? geo.open[t.y] : null;
+      if (t.d < best - 1e-12) { best = t.d; left = 24; }
+      const near = highAlt ? Math.max(tol, 1e-12 * Math.abs(t.M[8]) * Math.max(1, Math.abs(x[2]))) : tol;
+      let haveLoc = false;
+      if (flatOk || !H.flat) {
+        applyInto(_locV, invInto(_locInv, t.M), x);
+        haveLoc = true;
+        let inside = true;
+        // (all of the tile: where a hexagon with a cusp is cut off for measuring, its chord, is no side of it)
+        for (let k = 0; k < H.sides.length; k++) { const s = H.sides[k]; if (s.chord === undefined && mdot(_locV, s.n) > near) { inside = false; break; } }
+        if (inside && (!accept || accept(t))) return t;
+      }
+      if (op) {
+        if (!haveLoc) applyInto(_locV, invInto(_locInv, t.M), x);
+        for (let k = 0; k < op.length; k++) {
+          const i = op[k], s = mdot(_locV, H.end[i].n);
+          if (s < -near) { if (out) { out.funnel = t; out.end = i; } return null; }
+          if (out && s <= near && !edge) edge = { t, i };
+        }
+      }
+      if (edge && --left < 0) break;
+      const list = geo.nb[t.y][t.par];
+      for (let k = 0; k < list.length; k++) {
+        const r = list[k];
+        if (cross && barred(r.via, cross)) continue;
+        if (highAlt) {
+          mulInto(_locM, t.rel, r.M);
+          const nRel = Math.abs(_locM[8]) > 512 ? tidyHigh(_locM) : _locM.slice();
+          const nM = mul(startM, nRel);
+          applyInto(_locV, nM, geo.hex[r.y].centre);
+          if (seen.add(r.y, r.par, _locV, TileSet.slack(_locV[2]))) {
+            push({ y: r.y, par: r.par, rel: nRel, M: nM }, scoreOf(nM, geo.hex[r.y], -mdot(_locV, x)));
+          }
+        } else {
+          const nM = mulInto(_locM, t.M, r.M).slice();
+          applyInto(_locV, nM, geo.hex[r.y].centre);
+          if (seen.add(r.y, r.par, _locV)) {
+            push({ y: r.y, par: r.par, M: nM }, -mdot(_locV, x));
+          }
+        }
+      }
+    }
+    if (edge && out) { out.funnel = edge.t; out.end = edge.i; }
+    return null;
+  } finally {
+    _locatePool.push(seen);
+  }
+}
+
+/** The tile under the middle of the picture, mirror image or not (the walks that list what is drawn set out from it), or null (in an open funnel there is none: funnelAt). */
+export const tileHere = (geo, from = null) => {
+  if (geo.st.elementary) return null;
+  const maxSteps = (geo.st.view && Math.abs(geo.st.view[8]) > 512) ? 16000 : 4000;
+  return locate(geo, ORIGIN, from, maxSteps, null, 1e-9, false, null, geo.open ? {} : null);
+};

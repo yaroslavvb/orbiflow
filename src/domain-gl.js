@@ -6,9 +6,9 @@
 import { defineFlag, flag } from './flags.js';
 import { I3 } from './hyp.js';
 import { geometry, isGeoStale } from './tree.js';
-import { chartGeomAt, straightRim, BAND_ID, KLEIN_ID, UHP_ID, DISC_ID } from './chart.js';
+import { chartGeomAt, straightRim } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
-import { euclidChartGeom, euclidSubtype, defaultRiemannView, PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
+import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
@@ -21,6 +21,7 @@ import { shaderCompile } from './shader-compile.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL } from './domain-bake.js';
 import { straightId, flatCell, discCell, atlasStretch, bandLaw, mirrorOf, packBands, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 
 /**
  * Tight per-domain/per-chart hyperbolic Dirichlet fold step budget.

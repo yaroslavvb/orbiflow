@@ -8,7 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, shift, settle, recentre, viewToken, encode, decode, funnelDepth } from '../src/model.js';
-import { geometry, middlePair, standsMid, bodyLine, lineUnder, closedLines, alongFunnel, funnelAt, locate, checkState, MID } from '../src/tree.js';
+import { geometry, middlePair, standsMid, bodyLine, lineUnder, closedLines, alongFunnel, funnelAt, checkState, MID } from '../src/tree.js';
+import { locate } from '../src/tile-locate.js';
 import { ORIGIN, mul, tx, turnAbout, mdot, apply, toOrigin, footOn } from '../src/hyp.js';
 
 const model = (t) => makeModel(parseSignature(t));

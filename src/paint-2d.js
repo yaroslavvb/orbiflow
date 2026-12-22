@@ -2,9 +2,10 @@
 // the WebGL overlays with them: how a chart is opened, its rim and its shade, the outline of a comma, a collar's tiers, a
 // woven pile, marks that fade out.
 
-import { projectInto, BAND_ID, bandLineScale, UHP_ID, KLEIN_ID } from './chart.js';
+import { projectInto, bandLineScale } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
+import { UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 export const TAU = 2 * Math.PI;
 

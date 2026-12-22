@@ -1,13 +1,14 @@
 // fluid-ppt.js — how far the fluid's texels are stretched on the screen, in pixels per texel (PPT): sampled over the visible
 // part of the picture in every chart, with the zoom window that lies over it.
 
-import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID, RADIAL_ID, UHP_ID, KLEIN_ID, DISC_ID } from './chart.js';
-import { sphereChartGeom, sphereScaleAt, peirceToS2, GLOBE_ID, LAMBERT_ID, PEIRCE_ID, PROJDISC_ID, STEREO_ID } from './sphere-chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint } from './chart.js';
+import { sphereChartGeom, sphereScaleAt, peirceToS2 } from './sphere-chart.js';
 import {
-  euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt, RING_ID,
+  euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
 import { visibleDisc, HYP_CHILD_FEATHER, hypToLocalUhp, screenToWorld } from './fluid-child-plan.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function computePercentile95(values) {
   if (!Array.isArray(values) || values.length === 0) return 0;

@@ -1,7 +1,6 @@
 // fluid-display-hyp-shut.js — a frame of the hyperbolic plane that moves: one sharp picture averaged along the isometry of
 // the step in two or three passes, or, where those cannot run, every moment folded in one.
 
-import { BAND_ID, UHP_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
@@ -24,6 +23,7 @@ import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
 

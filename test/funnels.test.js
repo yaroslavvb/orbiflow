@@ -6,7 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, inv, mdot, mul, rot, tx, fromDisc, dist, det, matDiff, ORIGIN, TAU } from '../src/hyp.js';
-import { defaultState, geometry, checkState, reroot, locate, funnelAt, tileHere, isFunnel, funnelled, FUNNEL0, isHyperbolic, cloneState, closedLines, alongFunnel } from '../src/tree.js';
+import { defaultState, geometry, checkState, reroot, funnelAt, isFunnel, funnelled, FUNNEL0, isHyperbolic, cloneState, closedLines, alongFunnel } from '../src/tree.js';
+import { locate, tileHere } from '../src/tile-locate.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, doJoin, setLen, setTw, encode, decode, viewToken, sigText, sigToken, sigOf, funnelsOf, shift, fence, funnelDepth, placed, FUNNEL_DEPTH_MAX, canCutM } from '../src/model.js';
 import { scene, rims, pick, RMAX, FUNNEL_DEEP } from '../src/pattern.js';

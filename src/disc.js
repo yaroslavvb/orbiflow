@@ -14,8 +14,8 @@
 // be drawn as dark belts on top, a tick box: he asked for it to go.)
 
 import { apply, mdot, mul } from './hyp.js';
-import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart, DISC_ID } from './chart.js';
-import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
+import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
+import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND, ringOuterPx } from './euclid-rosette.js';
 import { createEuclidDrawer } from './euclid-draw.js';
@@ -42,6 +42,7 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
+import { DISC_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 

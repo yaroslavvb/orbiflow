@@ -1,11 +1,11 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { projectEuclidInto, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './euclid-chart.js';
-import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx, UHP_ID, KLEIN_ID } from './chart.js';
+import { projectEuclidInto } from './euclid-chart.js';
+import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
-import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID } from './sphere-chart.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -528,7 +528,7 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
-/** The dot of a cusp whose horocycle is `rad` px across (its radius, px). */
+/** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { I3, ORIGIN, TAU, mul, inv, apply, det, dist, mdot, mcross, unitLn, tx, ty, rot, fromDisc, matDiff } from '../src/hyp.js';
-import { defaultState, geometry, checkState, isHyperbolic, isMirror, isFunnel, isHalfFunnel, isArc, isCross, isElementary, funnelled, funnelAt, tileHere, reroot, setLength, setTwist, FUNNEL0 } from '../src/tree.js';
+import { defaultState, geometry, checkState, isHyperbolic, isMirror, isFunnel, isHalfFunnel, isArc, isCross, isElementary, funnelled, funnelAt, reroot, setLength, setTwist, FUNNEL0 } from '../src/tree.js';
+import { tileHere } from '../src/tile-locate.js';
 import { tilesWithin, tilesNear, elementaryTiles } from '../src/tile-walk.js';
 import { canCut, join } from '../src/carve.js';
 import { tileOf } from '../src/pane.js';

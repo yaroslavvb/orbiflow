@@ -1,7 +1,7 @@
 // fluid-gl-frame.js — a frame of the engine, up to the drawing: the picture's size, where the piece stands in it, how it moves, its
 // shutter and its light, worked out in that order into one record, which fluid-gl-render.js draws from.
 
-import { chartGeom, UHP_ID } from './chart.js';
+import { chartGeom } from './chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
@@ -11,6 +11,7 @@ import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
 import * as fluidPlan from './plan-fluid.js';
 import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf } from './fluid-gl-render.js';
+import { UHP_ID } from './chart-ids.js';
 
 /** A caller that has placed the picture itself says where: its centre and its radius. */
 function placeAsAsked(G, args) {

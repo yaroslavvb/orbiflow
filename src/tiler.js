@@ -5,7 +5,8 @@ import { I3, mul, mulInto, inv, invInto, tidy, det } from './hyp.js';
 import { sameMat9 } from './gl-math.js';
 import { TileSet } from './tile-set.js';
 import { elementaryTiles, rootTile, geoMaxHexR, bandWindow, normalizeUhpFrustum, NO_FRUSTUM, uhpPointInFrustum, uhpFrustumCovers, uhpFrustumEqual, coshGapRow, coshGapLe, fillZLim } from './tile-walk.js';
-import { cusped, tileHere } from './tree.js';
+import { cusped } from './tree.js';
+import { tileHere } from './tile-locate.js';
 
 export const AHEAD_MARGIN = 0.3;
 

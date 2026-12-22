@@ -4,8 +4,8 @@
 import { toColMajor3, cross3, dot3, norm3 } from './gl-math.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
-import { BAND_ID, UHP_ID, KLEIN_ID, RADIAL_ID } from './chart.js';
 import { detectDevice, POWERVR_D_RE } from './device-profile.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 export { toColMajor3 };
 // What device this is: device-profile.js since Sun 13 Dec 2026, where the fluid's detector stands word for word
 // beside the governor's. The two names stay this module's as well.

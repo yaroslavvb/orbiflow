@@ -26,7 +26,8 @@
 // It answers the order in which the colours' coats are painted: after the cells (1024 + i, i in turn), the coats
 // (2048 + i, i as it answers). Nothing is made for a point: the points go through buf, the polygons through scratch
 // arrays kept here.
-import { projectInto, DISC_ID } from './chart.js';
+import { projectInto } from './chart.js';
+import { DISC_ID } from './chart-ids.js';
 
 const PC1 = { side: 1, ends: 1 };
 

@@ -12,7 +12,7 @@ import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
 import { flatPantsAt } from '../src/pants-flat.js';
 import { pantsColouring } from '../src/hyp-pieces.js';
-import { locate } from '../src/tree.js';
+import { locate } from '../src/tile-locate.js';
 import { catalog } from '../minimal/catalog.js';
 import { dot, kernel } from '../minimal/geometry.js';
 import { surface } from '../minimal/surface.js';
