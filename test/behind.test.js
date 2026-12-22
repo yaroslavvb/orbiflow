@@ -1,5 +1,5 @@
 // What stands behind a part of a figure is not seen: the Surface's labels (gl3-names.js, labelCovered), the Unfold view's
-// marks (render3d.js, hiddenBehind) and lines, and its sheet, which is solid (unfold.js, sheetIsSolid).
+// marks (render3d-mesh.js, hiddenBehind) and lines, and its sheet, which is solid (unfold-look.js, sheetIsSolid).
 //
 // His notes of Fri 11 Dec 2026, from the iPad. 22:03: "right now I have labels like O1, O2, and, right now they're
 // rendered even though they're behind the handles. I think they should be more physical looking, so if they're

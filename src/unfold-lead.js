@@ -37,7 +37,7 @@
 //   o    a ball with two ports and one handle: a tube of radius rho along tubes[0].path, from rim to rim.
 //   22*  a ball with two spikes and a neck that ends in the mirror's rim.
 //   xx   a ball with a pinched cap at either end of one axis (gl3-mesh.js, crosscapPoint).
-// A neck's profile is gl3.js's neckRings (a Hermite curve from the ball to the rim), a spike's is spikeRings
+// A neck's profile is gl3-figure.js's neckRings (a Hermite curve from the ball to the rim), a spike's is spikeRings
 // (R + h (1 - g / th0)^1.5 at the angle g from its axis): both are repeated here, and test/unfold-lead.test.js holds them
 // to the page's own numbers. A mirror with corners is its crown, whose shape is the figure's own (rim.js, cupOf).
 
@@ -51,7 +51,7 @@ import { conedPlan, skirtsPlan, sleevePlan } from './unfold-lead-hyp.js';
 export { MOBIUS_TILT, MOBIUS_FLARE };
 
 /**
- * A neck's profile (gl3.js, neckRings): for the angle g from the neck's axis, how far the surface is from the ball's
+ * A neck's profile (gl3-figure.js, neckRings): for the angle g from the neck's axis, how far the surface is from the ball's
  * middle. R: the ball's radius; e: the end ({ thB, rimH, rimR, blend }).
  * -> { rim: the angle of the rim, foot: where the neck leaves the ball (thB), at(g) }
  * Past the foot it is the ball's own radius; inside the rim, the rim's.
@@ -91,7 +91,7 @@ export function neckProfile(R, e, m = 64) {
  * piece: a pose's piece with no shape of its own ({ c, R, ends }). -> (d: unit) => the distance from its middle, or
  * null for a ball with an end this does not know (a cross-cap; a cusp, unless hornLog is given).
  * hornLog: a cusp's horn stands h s^1.5 high at the angle g from its axis, s = ln(th0 / g) / hornLog, 1 at most
- * (gl3.js, hornRings; HORN_LOG).
+ * (gl3-figure.js, hornRings; HORN_LOG).
  */
 export function ballReach(piece, hornLog = 0) {
   const R = piece.R, spikes = [], necks = [];
@@ -113,7 +113,7 @@ export function ballReach(piece, hornLog = 0) {
 
 // ---- a cusp: the sheet's needle on the figure's horn --------------------------------------------------------------------
 
-/** A cusp's horn on the page's figure narrows to a twentieth of its foot (gl3.js, hornRings: T0 = 0.05). */
+/** A cusp's horn on the page's figure narrows to a twentieth of its foot (gl3-figure.js, hornRings: T0 = 0.05). */
 export const HORN_LOG = Math.log(20), HORN_TOP = 0.05;
 /** A pillow's needle is on the horn where it is no wider than its mouth, and comes off it by HORN_BLEND times that width. */
 export const HORN_BLEND = 2.2;
@@ -673,7 +673,7 @@ function crownWay(a, scene, ball, ends, cell, N) {
  *
  * On the page: one ball whose ends lie in the picture's plane, a spike for a cone point, a horn for a cusp, a neck
  * for a mirror (it ends in the rim; with corners on it, in a crown: rim.js, cupOf) or for a funnel (past the rim it
- * flares into a bell: figure.js, BELL). In The
+ * flares into a bell: figure-sizes.js, BELL). In The
  * Folding: the kaleidoscope's cell T twice over, a leaf toward the eye and a leaf behind, joined along T's glued
  * sides and open along each mirror or waist, a mouth; beyond a waist the sheet runs on in a collar
  * (hyperbolic/mesh.js, COLLAR).

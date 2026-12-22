@@ -14,7 +14,7 @@ import { cross2, bestMatch, quatOfFrame, sectorsOf, rimAlong } from './unfold-fi
 
 /** How far toward its sides a leaf of the ball goes over by the map of its middle, which has no corners (the ball's start, below). */
 const MIDDLE = 0.8;
-/** The ends of a ball may stand this far out of the picture's plane (the sine of it), and its sheet still start on it: of more than ten the page stands every other one 20 degrees before the plane and behind it (figure.js, placeHomes). */
+/** The ends of a ball may stand this far out of the picture's plane (the sine of it), and its sheet still start on it: of more than ten the page stands every other one 20 degrees before the plane and behind it (figure-homes.js, placeHomes). */
 const OFF_PLANE = 0.64;
 
 /**

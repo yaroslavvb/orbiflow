@@ -195,7 +195,7 @@ export function emitCrown(G, p, e, deco, th, beads, sel) {
 /**
  * The figure's sheets, coarse: what a label can stand behind (gl3-names.js, place). grids: the sheets as they were put
  * down (G.sheet: [first vertex, rows, columns, closed one way, closed the other]); verts: the vertices, 12 numbers each.
- * Returns { pos, n, tri, m }, a surface as hiddenBehind takes it (vendor/zipper/render3d.js), or null where there is none.
+ * Returns { pos, n, tri, m }, a surface as hiddenBehind takes it (vendor/zipper/render3d-mesh.js), or null where there is none.
  * It is asked again in every frame of a turn: at most 40 pieces the long way of a grid, and 8 the other.
  */
 export function shadeOf(grids, verts) {

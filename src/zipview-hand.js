@@ -14,7 +14,7 @@ import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
  *                nothing to draw, and that no more will come
  */
 export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, onStill, onIdle }) {
-  // Shared drift-free quaternion trackball & damped flick-spin inertia (uniform with gl3.js: RUN_TAU = 500 ms).
+  // Shared drift-free quaternion trackball & damped flick-spin inertia (uniform with release.js: RUN_TAU = 500 ms).
   const turner = createTurner();
   const spin = createSpinStepper({ tau: SPIN_TAU, turn: SPIN_TURN });
   let spinRaf = 0, spinLastT = -Infinity;

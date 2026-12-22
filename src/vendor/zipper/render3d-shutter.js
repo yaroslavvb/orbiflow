@@ -135,7 +135,7 @@ export function shiftCamera(Mc, sx, sy) {
  * where it stands; size: the label's own size along it. null: a way shorter than LABEL_SMEAR_MIN, drawn sharp.
  * (It is the page that blends it, on stored values and not in linear light: a mark of a few px, not the picture.)
  */
-export const LABEL_SMEAR_MIN = 1.5, LABEL_FAINTEST = 0.16;     // (gl3.js: MARK_SMEAR_MIN, MARK_FAINTEST)
+export const LABEL_SMEAR_MIN = 1.5, LABEL_FAINTEST = 0.16;     // (gl3-names.js: MARK_SMEAR_MIN, MARK_FAINTEST)
 export function smearOf(wx, wy, size) {
   const way = Math.hypot(wx, wy);
   if (!(way >= LABEL_SMEAR_MIN) || !Number.isFinite(way)) return null;

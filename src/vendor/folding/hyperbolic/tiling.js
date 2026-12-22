@@ -61,7 +61,7 @@ export const OUTLINE = Object.freeze([0.015, 0.045]), OUTLINE_MAX = 2200;
  * than OUTLINE_STRAIGHT is drawn by its two ends. At most OUTLINE_ALL of them, the longest first.
  * A tile that reaches the rim keeps the rule above: its outer edges hug the horocycles and pack into blobs, and he
  * asked that they be "essentially invisible" after a couple of recursions (Mon 14 Dec 2026, 22:13, on 24∞;
- * unfold-hyp.js, CUSP_EDGE_FADE).
+ * unfold-copies.js, CUSP_EDGE_FADE).
  */
 export const OUTLINE_FAINT = 0.3, OUTLINE_STRAIGHT = 0.02, OUTLINE_ALL = 40000;
 

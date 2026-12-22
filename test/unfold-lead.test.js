@@ -480,7 +480,7 @@ test('a ball with necks: the sheet is turned so that its ends stand nearest the 
 // His note of Fri 11 Dec 2026, 20:54, on ∗642 unfolding: "The transition is clunky. I need smooth transitions for all
 // examples". Here: the surfaces of the hyperbolic plane that the page draws as a plate with one cone point on it and
 // corners on its mirror (the catalogue's 2∗32, 3∗4 and 4∗3). They went from the plate to the sheet by a fade of two
-// shapes; now the sheet starts on the plate, a leaf on each half of it (unfold.js, conePlateHyp). The list is the
+// shapes; now the sheet starts on the plate, a leaf on each half of it (unfold-figure-ways.js, conePlateHyp). The list is the
 // page's own: every entry of the catalogue with such a figure and an unfolding, and typed ones whose cell has four,
 // five and six sides (2∗33: the plate's two corners are one corner of the cell, once on each leaf).
 

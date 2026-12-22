@@ -5,7 +5,7 @@
 // and starts on the figure that the surface opens with: from either of those it went by a fade of two shapes, the one
 // through the other (his words of Fri 11 Dec 2026, 20:54: "The transition is clunky. I need smooth transitions for all
 // examples"). So the first leg of such a figure begins with a part of its own: the pieces run together, one cut after
-// another, as they do when he joins them (figure.js, planJoin), and every point goes to where it stands when the surface
+// another, as they do when he joins them (figure-cut.js, planJoin), and every point goes to where it stands when the surface
 // opens. The sheet then comes up on the whole figure. The surface itself, its cuts and its address are as they were, and so
 // is the figure when the view is shut.
 //

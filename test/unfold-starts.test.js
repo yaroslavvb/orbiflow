@@ -132,7 +132,7 @@ test('nothing is torn: the two sides of every seam lie on each other from the st
 });
 
 test('from its start to the folded sheet no part goes farther than it must, and nothing turns inside out', () => {
-  // (a plate closes by a turn of about a right angle (fittedTurn, unfold.js), so its points go round and not across, and
+  // (a plate closes by a turn of about a right angle (fittedTurn, unfold-fit.js), so its points go round and not across, and
   //  the farthest twice the plate's radius and more: 9∗'s sheet is a narrow sector of the globe, to which a whole plate
   //  has to come. On straight chords they went a third less far and pinched its triangles flat: unfold.test.js. And a tube
   //  stands with its corner at infinity to the eye, where the sheet has it at its side: it goes a quarter of the way round.)

@@ -165,7 +165,7 @@ export function startOnFigure(o, most = 900) {
   };
 }
 
-/** The place w of the first leg at which the sheet has gone the share f of its way (unfold.js, leadLook: shape). */
+/** The place w of the first leg at which the sheet has gone the share f of its way (unfold-first-leg.js, leadLook: shape). */
 export function placeAt(pl, f) {
   let lo = 0, hi = 1;
   for (let i = 0; i < 40; i++) { const w = (lo + hi) / 2; if (leadLook(pl, w).shape < f) lo = w; else hi = w; }

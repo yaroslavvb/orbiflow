@@ -244,7 +244,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   // -- the first leg of every ball with necks in the catalogue (the page's own list, the page's own figure): a motion.
   // The sheet comes up ON the figure. By the picture: the figure's ink at the start, and the sheet's a quarter of the
   // way through the leg with the figure put out of sight under it (the sheet is all there by then, and has not begun
-  // to move: unfold.js, leadLook), share nearly every pixel. Measured on the mini, Fri 11 Dec 2026: 98.6 to 99.6 % of
+  // to move: unfold-first-leg.js, leadLook), share nearly every pixel. Measured on the mini, Fri 11 Dec 2026: 98.6 to 99.6 % of
   // what either inks; with the fade this replaces, 26 to 77 %, the sheet standing there as another shape. And the
   // leg has no bad point, the page's figure whole at its start and the sheet alone at its end.
   const inkShot = async (alone) => {
@@ -271,7 +271,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   }, [figShot, sheetShot]);
   // (and the plates with a cone point, his note of 20:54 that evening on ∗642: "I need smooth transitions for all
   // examples": the catalogue's, by the page's own figure, and typed ones whose cell has four and five sides, where a
-  // corner of the plate is a corner of both leaves. unfold.js, conePlateHyp)
+  // corner of the plate is a corner of both leaves. unfold-figure-ways.js, conePlateHyp)
   const balls = FAM.entries.map((e) => e.ascii).filter(neckBall), legs = [], legSaid = [];
   const plates = [...new Set([...FAM.entries.map((e) => e.ascii).filter(conePlate), '2*33', '2*222', '2*2222'])], plateLegs = [], plateSaid = [];
   const caps = FAM.entries.filter((e) => e.cat === 'spherical' && e.ascii.endsWith('x')).map((e) => e.ascii);

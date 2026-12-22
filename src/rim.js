@@ -227,7 +227,7 @@ export function cornerSpots(p, ends = false) {
  * { name, color, order } by a feature's key, or null. A crown is one feature with all its corners. Elsewhere each corner
  * is one (k0, k1, ...), and is told by its order: the corner feature of its own number if that has its order, and else
  * the first of its order that no other point has (a kaleidoscope of the sphere lists the corners of ∗22N as 2, 2, N on
- * its plate and as N, 2, 2 among its features: cornerFeatsOf in unfold.js tells them the same way).
+ * its plate and as N, 2, 2 among its features: cornerFeatsOf in unfold-figure-place.js tells them the same way).
  */
 export function cornerFeats(spots, port) {
   const own = spots.some((q) => !q.e), list = [], taken = new Set();

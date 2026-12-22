@@ -782,9 +782,9 @@ One more came with the notes, and is kept here because it is a rule of the pictu
   opacity I think that's unnecessary. Generally speaking, the unfolding shapes, I don't need opacity unless it
   has internal surfaces like Klein bottle, but generally make it, solid, no transparency."* So: an unfolding's
   sheet has opacity 1 and nothing is drawn behind the nearest sheet, no line shows through it and no mark
-  (`sheetIsSolid` in `src/unfold.js`; `hiddenBehind` in `src/vendor/zipper/render3d.js`); the Surface's labels
+  (`sheetIsSolid` in `src/unfold-look.js`; `hiddenBehind` in `src/vendor/zipper/render3d-mesh.js`); the Surface's labels
   are not drawn behind a ball or a handle's tube or, since 12 Dec, a plate, a tube, a cup or a bell (`labelCovered` and
-  `hiddenBehind` in `src/gl3.js`). The shapes that pass through
+  `hiddenBehind` in `src/gl3-names.js`). The shapes that pass through
   themselves, the Klein bottle and the cross-cap, keep a clear sheet. A new figure, mark or label on a figure
   is held to this (`test/behind.test.js`).
 

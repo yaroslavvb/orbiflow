@@ -186,7 +186,7 @@ export function installFrame(ctx) {
   // The shutter: `before` is what picToDom was a frame ago (in this frame's copy of the domain), `open` how long
   // the shutter stands open, in steps of that way (two under the default), `taps` how many exposures are taken,
   // and `exposed` the part of the way back to `before` the frame is exposed over: the step itself, or less (the
-  // loop says it, fluid-shutter.js fluidShutter). A caller that names no `exposed` has it read from `open`.
+  // loop says it, fluid-shutter.js). A caller that names no `exposed` has it read from `open`.
   // `shutter` is the motion setting in frames, by which a fast frame's exposure gets its soft end (exposure.js,
   // softEndOf in fluid-display-exposure.js): a caller that names none gets the even step.
   function openShutter(args) {

@@ -243,7 +243,7 @@ function seenFrom(cell, jC, cusp) {
 /**
  * The rim of a plate by its corners, the way the contour goes: [{ i, order, horn, run }], in turn. i: which of its
  * cornerPts it is; run(f, q): the mirror from that corner to the next. A corner at infinity is a gap in the rim with its
- * horn beyond (figure.js, hornsOf).
+ * horn beyond (open-end.js, hornsOf).
  */
 function rimOfPlate(pl) {
   const C = pl.contour, n = C.length, cs = [];

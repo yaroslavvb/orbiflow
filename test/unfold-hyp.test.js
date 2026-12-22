@@ -288,7 +288,7 @@ test('the disc that holds the pattern, worked out without the mesh, is the one t
 });
 
 test('the first leg: a ball with spikes becomes the pillow, a plate of mirrors the tile, a ball with necks or crowns, a plate with a cone point or a tube the pouch, and none fades', () => {
-  // (a ball with mirrors: unfold-lead.js, necksPlan; a plate with one cone point on it: unfold.js, conePlateHyp; a tube
+  // (a ball with mirrors: unfold-lead.js, necksPlan; a plate with one cone point on it: unfold-figure-ways.js, conePlateHyp; a tube
   //  whose mirrors have corners: unfold-lead-hyp.js, sleevePlan. test/unfold-lead.test.js and test/unfold-starts.test.js
   //  hold where each one's sheet starts. 33∗22, ∗22∗ and ∗3∗ faded until Sat 12 Dec 2026, his note of the evening
   //  before, 20:54: "I need smooth transitions for all examples")

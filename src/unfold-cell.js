@@ -185,7 +185,7 @@ export function inCollar(waists, P) {
   for (const s of waists) { const v = form(P, s.n); if (v < deep) { deep = v; sd = s; } }
   return sd ? { sd, tau: shareOf(sd, footOn(sd.n, P)), far: clampNum(Math.asinh(-deep) / COLLAR, 0, 1) } : null;
 }
-/** The page's bell (figure.js, BELL), which is such a collar, at the share `far` of its length: how far up its axis from the rim (A) and how far out (B), in the rim's radii. */
+/** The page's bell (figure-sizes.js, BELL), which is such a collar, at the share `far` of its length: how far up its axis from the rim (A) and how far out (B), in the rim's radii. */
 export function onBell(rings, far) {
   const last = rings.length - 1, q = far * last, i = Math.min(last - 1, Math.floor(q)), f = q - i, r0 = rings[i], r1 = rings[i + 1];
   return { A: r0.A + (r1.A - r0.A) * f, B: r0.B + (r1.B - r0.B) * f };

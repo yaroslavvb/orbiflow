@@ -17,7 +17,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
       figure: (W) => { window.orbiflow.unfold.to(0); window.orbiflow.stage.render(performance.now()); return read('c3', W); },
       sheet: (j, W) => { window.orbiflow.unfold.to(j); return read('unfc', W); },
       // what the first leg is, and what the two ink between them as the sheet comes up (a quarter of the way through
-      // the leg it is all there, and has not begun to move: unfold.js, leadLook). An open end of the figure fades as it
+      // the leg it is all there, and has not begun to move: unfold-first-leg.js, leadLook). An open end of the figure fades as it
       // runs out: the sheet there is beyond the figure only where nothing at all of the end is left
       start(steps, W = 420) {
         const U = window.orbiflow.unfold, s = U.state(), end = s.a * s.lam, F = this.figure(W), A = ink(F), whole = U.state(), B = ink(this.sheet(0.25 * end, W)), up = U.state();

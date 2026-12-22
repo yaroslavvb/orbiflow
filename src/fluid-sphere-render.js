@@ -93,7 +93,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function openFrame() {
     const { wPx, W, H, picToDom, open, exposed, targetFbo } = f;
     // The part of the way back to `before` the frame is exposed over: the step itself, or less; never beyond it.
-    // `exposed` is the caller's word for it (fluid-shutter.js, fluidShutter); without one it is read from `open`, how
+    // `exposed` is the caller's word for it (fluid-shutter.js); without one it is read from `open`, how
     // long the shutter stands open in steps, as it always was: the first half of two steps, or `open` itself.
     // Behind it a fast frame has a soft end (exposure.js), by `shutter`, the motion setting in frames, and
     // `stepBeforePx`, the step of the frame drawn before; a caller that names no setting gets the even step.
