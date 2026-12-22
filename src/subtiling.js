@@ -26,7 +26,8 @@
 //   subtilingInfo(model)        -> { name, label, quotient, tilesPerDomain, exact } for the page's state
 //   subtilingName(model)        -> 'Quotient' | 'Fan': the name of the layer's line in the list, on this surface
 
-import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf } from './hyp.js';
+import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf, offAxis } from './hyp.js';
+import { stripHeight } from './collars-h.js';
 import {
   clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, cutStrand, entryOf, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
   EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX,
@@ -190,17 +191,13 @@ function builtHyperbolic(model) {
 // mirrors across and the one along), and on 22f through its two points. A half-strip runs on to the end of the
 // plane; it is drawn as far from the waist as the tube's other prints reach, and no line closes it there.
 
-/** How far from the waist a half-strip is drawn: what the other prints of a tube reach (collars-h.js, rims). */
-const stripHeight = (len) => Math.min(0.65, Math.max(0.28, 0.28 * len));
-/** The point u along the waist (the first axis of the frame it is given in) and q off it, to the left. */
-const offWaist = (u, q) => [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)];
 /**
  * The half-strip between the mirrors across the waist at u0 and at u1, from the waist to h off it (to the right of
  * the waist where h < 0), in the frame F: its sides are the waist, the two mirrors, and the curve that keeps h off
  * the waist, which is no straight line.
  */
 function stripFill(F, u0, u1, h, color, flipColor) {
-  const [a, b] = h > 0 ? [u0, u1] : [u1, u0], w = Math.abs(u1 - u0), at = (u, q) => apply(F, offWaist(u, q));
+  const [a, b] = h > 0 ? [u0, u1] : [u1, u0], w = Math.abs(u1 - u0), at = (u, q) => apply(F, offAxis(u, q));
   return curveFill([
     { len: w, at: (t) => at(a + t * (b - a), 0) },
     { len: Math.abs(h), at: (t) => at(b, t * h) },
@@ -219,9 +216,9 @@ function tubeEntry(len, cells, [light, deep], waist) {
   for (let j = 0; j < cells; j++) {
     const u0 = -len / 2 + j * d;
     fills.push(stripFill(I3, u0, u0 + d, h, j & 1 ? deep : light, j & 1 ? light : deep));
-    lines.push(thinLine(offWaist(u0, 0), offWaist(u0, h), deep));
+    lines.push(thinLine(offAxis(u0, 0), offAxis(u0, h), deep));
   }
-  if (waist) lines.push(cutStrand(offWaist(-len / 2, 0), offWaist(len / 2, 0)));
+  if (waist) lines.push(cutStrand(offAxis(-len / 2, 0), offAxis(len / 2, 0)));
   return entryOf([...fills, ...lines].filter(Boolean));
 }
 /** How many half-strips one turn of a tube's waist holds on one side, and one copy of the tube in all. */
@@ -251,7 +248,7 @@ function squeezedStrips(st, y, H, Ci, [light, deep]) {
   const F0 = frameToward(unitPt(midOf(a, b)), b), F = mul(Ci, F0), out = mdot(leftOf(F0), side.n) > 0 ? 1 : -1;
   const h = out * stripHeight(cut.len), fill = stripFill(F, -w / 2, w / 2, h, light, deep);
   if (!fill) return null;
-  const at = (u, q) => apply(F, offWaist(u, q));
+  const at = (u, q) => apply(F, offAxis(u, q));
   return { fills: [fill], lines: [thinLine(at(-w / 2, 0), at(-w / 2, h), deep), thinLine(at(w / 2, 0), at(w / 2, h), deep)].filter(Boolean) };
 }
 

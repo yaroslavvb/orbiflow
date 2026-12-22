@@ -31,7 +31,7 @@ import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { shortestLatticePair } from './euclid-chart.js';
 import { scrollSpine, unitWay } from './motifs.js';
-import { insidePoly } from './chart-common.js';
+import { cornerFrom, insidePoly } from './chart-common.js';
 import { lightIn, lightOut, srgbChanToLin as toLin, combine3, smooth } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
@@ -226,10 +226,7 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
   const pxStart = Math.min(dotFull, CLOCK_WHOLE);
   const rStart = radiusAt(pxStart);
   const rFull = Math.max(rStart, radiusAt(leastPx));
-  if (W > 0 && H > 0) {
-    const farCorner = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
-    if (farCorner < rStart - 2) return null;
-  }
+  if (W > 0 && H > 0 && cornerFrom(cx, cy, W, H) < rStart - 2) return null;
   const w0 = rStart > 0 ? 0 : wAtPx(pxAt(0));
   const stops = [];
   if (rFull > rStart + 0.25) {

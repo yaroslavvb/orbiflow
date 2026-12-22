@@ -2,7 +2,7 @@
 // Quaternions are [x, y, z, w]: v_eye = q v q*; composing a view-space rotation Q gives q -> Q q.
 
 import { flingVelocity as flingOf, RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED } from './release.js';
-import { cross3 as cross, dot3 as dot } from './gl-math.js';
+import { cross3 as cross, dot3 as dot, quatOfRows } from './gl-math.js';
 
 export const STRAIGHT = 0.6, NEAR = 0.03, LEASH = 1.6, REST = 220, STORE = 0.012;
 /** Shared 3D rotational flick inertia constants (uniform across Surface, Zip It Up, and Unfold). */
@@ -35,15 +35,7 @@ export function qpow(q, t) {
 /** The eye's own axes as they lie in the world: r to the right of the screen, u up it, e from the figure to the eye. */
 export const axesOf = (q) => { const c = qconj(q); return { r: qrot(c, [1, 0, 0]), u: qrot(c, [0, 1, 0]), e: qrot(c, [0, 0, 1]) }; };
 /** The view whose axes are r, u, e (orthonormal, right-handed). */
-export function fromAxes(r, u, e) {
-  const m00 = r[0], m01 = r[1], m02 = r[2], m10 = u[0], m11 = u[1], m12 = u[2], m20 = e[0], m21 = e[1], m22 = e[2], tr = m00 + m11 + m22;
-  let x, y, z, w;
-  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; w = s / 4; x = (m21 - m12) / s; y = (m02 - m20) / s; z = (m10 - m01) / s; }
-  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (m21 - m12) / s; x = s / 4; y = (m01 + m10) / s; z = (m02 + m20) / s; }
-  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (m02 - m20) / s; x = (m01 + m10) / s; y = s / 4; z = (m12 + m21) / s; }
-  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = s / 4; }
-  return qunit([x, y, z, w]);
-}
+export const fromAxes = (r, u, e) => qunit(quatOfRows(r, u, e));
 /** A turn of the picture about the line of sight, g radians counter-clockwise as the eye sees it. */
 export const rollQ = (g) => [0, 0, Math.sin(g / 2), Math.cos(g / 2)];
 

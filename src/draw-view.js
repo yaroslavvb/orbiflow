@@ -43,7 +43,7 @@ import { reachFrom, reachOf, startPlace, endOf, endFar } from './draw-model.js';
 import { pieceRim, reachOfPoints, tileChart, tileWalls, tileNeighbours, tileTemplates, createTileList, layTile, poleCell, poleCopies } from './draw-tile.js';
 import { createTileGl } from './draw-tile-gl.js';
 import { createOutline } from './draw-outline.js';
-import { createPrimFrame, primsFor } from './draw-prims-gl.js';
+import { byColour, createPrimFrame, primsFor } from './draw-prims-gl.js';
 
 export const DRAW_MOST = 1400;          // copies drawn at most
 const LEAST_PX = 1.5;                   // a copy whose reach is smaller than this is not drawn
@@ -394,12 +394,7 @@ export function createDrawView(deps) {
   };
   function flush(g) {
     if (sink) { sink.flush(); return; }
-    // (where a thing's copies in two colours lie over each other, which colour is on top goes by the colours
-    // themselves and not by which copy the walk came to first: that changes as the picture is moved, and a tile's
-    // walk is another one again)
-    const list = Array.from(buckets.values());
-    if (list.length > 1) list.sort((a, b) => (a.col < b.col ? -1 : a.col > b.col ? 1 : 0));
-    for (const b of list) {
+    for (const b of byColour(buckets)) {
       g.globalAlpha = b.alpha;
       if (b.fill) { g.fillStyle = b.col; g.fill(b.path); } else { g.strokeStyle = b.col; g.lineWidth = b.w; g.stroke(b.path); }
     }

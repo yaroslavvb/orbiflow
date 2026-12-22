@@ -31,8 +31,10 @@ export const ZOOM_MIN = 0.35;
 export const ZOOM_MAX = 8.0;
 export const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) : 1);
 
+/** How far the farthest corner of a picture of W by H is from the place (cx, cy) in it. */
+export const cornerFrom = (cx, cy, W, H) => Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
 /** How far the picture's farthest corner is from the middle of what is drawn in it, CSS px. */
-export const farCorner = (G) => Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy));
+export const farCorner = (G) => cornerFrom(G.cx, G.cy, G.W, G.H);
 
 /** Whether the point (x, y) lies inside the polygon `poly`, a list of points. */
 export function insidePoly(poly, x, y) {
@@ -42,4 +44,14 @@ export function insidePoly(poly, x, y) {
     if ((a[1] > y) !== (b[1] > y) && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside;
   }
   return inside;
+}
+
+/** The point of the unit sphere over the place (x, y) of its disc, on the side towards the eye; outside the disc, over the nearest place of its edge. */
+export function onBall(x, y) {
+  const r2 = x * x + y * y;
+  if (r2 >= 1) {
+    const r = Math.sqrt(r2) || 1;
+    return [x / r, y / r, 0];
+  }
+  return [x, y, Math.sqrt(1 - r2)];
 }

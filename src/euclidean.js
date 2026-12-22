@@ -1450,7 +1450,8 @@ export function pickEuclid(st, sc, x, rC = 0.42, rL = 0.14) {
   return best ? best.hit : null;
 }
 
-const num = (v) => String(Math.round(v * 1e5) / 1e5);
+/** A length or a twist as an address says it, to five places. */
+export const num = (v) => String(Math.round(v * 1e5) / 1e5);
 
 export function encodeEuclid(st) {
   const meta = metaOf(st.key);

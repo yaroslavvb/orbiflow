@@ -28,6 +28,7 @@ import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
+import { cornerFrom } from './chart-common.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -514,7 +515,7 @@ export function planRingShutter({
   stripHalf = RING_BAND_HALF,
   maxTaps = 128,
 } = {}) {
-  const corner = W > 0 && H > 0 ? Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) : Infinity;
+  const corner = W > 0 && H > 0 ? cornerFrom(cx, cy, W, H) : Infinity;
   const outerR = ringOuterRadius(ringMid, ringKappa, stripHalf, corner);
   const ang = Number.isFinite(dTh) ? dTh : 0;
   const rawStepPx = Math.abs(ang) * outerR;

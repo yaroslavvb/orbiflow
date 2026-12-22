@@ -2,7 +2,7 @@
 //
 // Re-exported verbatim from pattern.js so all existing importers remain unbroken.
 
-import { I3, mul, apply, inv, mdot, dist, frameToward, tx, rot, ty, horo, horoDist, ORIGIN } from './hyp.js';
+import { I3, mul, apply, inv, mdot, dist, frameToward, tx, rot, ty, horo, horoDist, offAxis, ORIGIN } from './hyp.js';
 import { TileSet, inCollar, coshGap, twinBorder } from './tree.js';
 import { gapTo, _segStart as segStart } from './carve.js';
 import { pickEuclid } from './euclidean.js';
@@ -922,6 +922,9 @@ const bandWanted = (NB, first, wb, chd, shd) => (T, getVer) => {
  * half a turn to either side of it, in the frame F of a row (or an edge) of the scene, open: it ends where the next
  * row's begins. reach: how far the rim stands off its feature at most.
  */
+/** How far from the waist of a tube, `len` long, its prints reach. */
+export const stripHeight = (len) => Math.min(0.65, Math.max(0.28, 0.28 * len));
+
 export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
   if (model.kind !== 'H') return {};
   if (typeof overlap === 'object' && overlap !== null) {
@@ -947,7 +950,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
   if (st.elementary) {
     // Elementary 2-funnel cylinder / 1-funnel tubes: periodic ribbon along the closed waist geodesic
     const len = st.cuts[1].len, N = bandN, h = len / N, deep = FUNNEL_DEEP;
-    const baseR = deep + Math.min(0.65, Math.max(0.28, 0.28 * len));
+    const baseR = deep + stripHeight(len);
     const buildElem = (key) => {
       const u0 = starts[key] || 0, first = u0 + h * Math.ceil((-len / 2 - u0) / h - 1e-9);
       const rs = new Array(N);
@@ -955,7 +958,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
         const u = first + h * k;
         rs[k] = baseR + 0.08 * Math.min(0.6, len * 0.25) * Math.cos((2 * Math.PI * u) / len);
       }
-      const at = (u, r) => { const q = r - deep; return [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)]; };
+      const at = (u, r) => offAxis(u, r - deep);
       const i0 = Math.ceil((-len / 2 - u0) / h - 1e-9);
       if (make) {
         return make({ kind: 'band', key, n: N, open: true, rs, round: (a) => a, gap: (r) => h * Math.cosh(r - deep), reach: (r) => Math.abs(r - deep), i0, floor: deep, deep, pt: (k, r) => at(first + h * k, r) });
@@ -1243,7 +1246,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
       if (deep) { feet.push([Math.sinh(u) * chd, -shd, Math.cosh(u) * chd]); ups.push([-Math.sinh(u) * shd, chd, -Math.cosh(u) * shd]); }
       else { feet.push([Math.sinh(u), 0, Math.cosh(u)]); ups.push(UP); }
     }
-    const at = (u, r) => { const q = r - deep; return [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)]; };
+    const at = (u, r) => offAxis(u, r - deep);
     const G = around(model, key, segStart(tx(-len / 2), len + h), { y: sd.y, par: 0, M: inv(K) }, true, String(c), deeps, maxLooked);
     const NB = Math.max(1, Math.ceil(len / 0.25)), wb = len / NB;
     const felt = feel(G, N, feet, ups, NB, bandWanted(NB, first, wb, chd, shd), deep, false);

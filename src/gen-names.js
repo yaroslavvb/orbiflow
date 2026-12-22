@@ -18,7 +18,7 @@
 // Which feature a generator belongs to is read off the picture's own scene: the points it lists for each feature, and
 // which of them the generator keeps in place. Pure: no page, no canvas.
 
-import { featuresOf } from './model.js';
+import { featuresOf, isCorner } from './model.js';
 import { orderText } from './signature.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
@@ -87,7 +87,7 @@ export function namedPlaces(m) {
     };
     const title = `${TITLES[feat.kind]} ${feat.name}`;
     if (feat.kind === 'cone' || feat.kind === 'cusp') out.push({ ...base, f: feat.end?.f ?? feat.i, title });
-    else if (feat.kind === 'corner' || feat.kind === 'ideal-corner') out.push({ ...base, f: feat.i, k: feat.end?.k, title });
+    else if (isCorner(feat)) out.push({ ...base, f: feat.i, k: feat.end?.k, title });
     else if (feat.kind === 'port') out.push({ ...base, f: feat.i, cut: feat.cut, s: feat.end?.s ?? 0, title });
     else out.push({ ...base, f: feat.i, cut: feat.cut, title });
   }
@@ -407,7 +407,7 @@ export function createGenNamer(m, base, p0 = null) {
     if (own) return nameFrom('mirror', [own.pl]);
     let a = null, b = null;
     for (const e of on) {
-      if (e.pl.kind !== 'corner' && e.pl.kind !== 'ideal-corner') continue;
+      if (!isCorner(e.pl)) continue;
       if (e.t < 0) { if (!a || e.t > a.t) a = e; }
       else if (!b || e.t < b.t) b = e;
     }

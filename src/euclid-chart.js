@@ -5,7 +5,7 @@
 import { I3, mul as mul3 } from './hyp.js';
 import { axisTurn } from './gl-math.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
-import { chartMeant, chartNamed, clampZoom, farCorner } from './chart-common.js';
+import { chartMeant, chartNamed, clampZoom, farCorner, onBall } from './chart-common.js';
 
 export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
 // Friezes open in their flat strip, with the conformal ring as the second view: his note of Fri 11 Dec 2026, 11:41,
@@ -159,12 +159,7 @@ function liftToS2(v) {
     const l = Math.hypot(v[0], v[1], v[2]);
     return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null;
   }
-  const r2 = v[0] * v[0] + v[1] * v[1];
-  if (r2 >= 1) {
-    const r = Math.sqrt(r2) || 1;
-    return [v[0] / r, v[1] / r, 0];
-  }
-  return [v[0], v[1], Math.sqrt(1 - r2)];
+  return onBall(v[0], v[1]);
 }
 
 /**

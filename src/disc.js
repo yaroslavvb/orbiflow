@@ -39,6 +39,7 @@ import { createDiscPaint2D, computeMarkStatsFromArgs, featureCount, BAND_MIN, st
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
+import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
 
 const TAU = 2 * Math.PI;
@@ -520,7 +521,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') return viewRadius(geom());
     if (D.kind === 'S' || D.kind === 'B') return 2;
     if (D.kind === 'E' && D.euclidChart !== 'plane') return euclidViewRadius(D.euclidGeom());
-    return Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) / D.scaleE + 0.5;
+    return cornerFrom(cx, cy, W, H) / D.scaleE + 0.5;
   };
   /** How far the canvas's farthest corner lies from the middle of the hyperbolic plane's picture, Infinity where that does not go so far. */
   D.cornerAt = () => { ensureSize(); return D.kind === 'H' ? cornerRadius(geom()) : Infinity; };

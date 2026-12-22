@@ -392,7 +392,7 @@ const keep = (key, make) => {
   if (!got) { if (kept.size >= 160) kept.clear(); got = make(); kept.set(key, got); }
   return got;
 };
-const lifted = (got, kind) => ({ polys: got.fill.map((poly) => lift(poly, kind)), under: got.edge.map((poly) => lift(poly, kind)) });
+export const lifted = (got, kind) => ({ polys: got.fill.map((poly) => lift(poly, kind)), under: got.edge.map((poly) => lift(poly, kind)) });
 /** figure(style, order, size) on a geometry (lift's kinds): { polys, under: the edges }, the same object for the same asking. */
 export const figureOn = (style, order, size, kind) => keep(`f|${style}|${order}|${size}|${kind}`, () => lifted(figure(style, order, size), kind));
 /** kaleido(style, order, size) likewise. */

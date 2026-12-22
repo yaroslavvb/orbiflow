@@ -7,6 +7,7 @@ import { softEnd } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
+import { cornerFrom } from './chart-common.js';
 
 // ---- the exposure of a moving frame
 // The contract (Sat 12 Dec 2026). A frame whose pose came from the pose of the frame drawn before it by a step shows
@@ -65,7 +66,7 @@ export function ringTravelPx(X, tau, Ge, W, H, cx, cy, stripHalf = 1.5, ringY = 
   if (!X || !(tau > 0) || !Ge || !(Ge.ringMid > 0) || !(Ge.ringKappa > 0)) return 0;
   const k = Math.abs(X.k || 0);
   if (!(k > 1e-12)) return 0;
-  const cornerR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  const cornerR = cornerFrom(cx, cy, W, H);
   const edge = (Number.isFinite(stripHalf) ? stripHalf : 1.5) + (Number.isFinite(ringY) ? ringY : 0);
   const outerR = Math.min(cornerR, Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, edge / Ge.ringKappa))));
   return 2 * k * tau * outerR;

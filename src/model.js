@@ -27,7 +27,7 @@ import {
 import {
   defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid,
   setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid,
-  encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid,
+  encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num,
 } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
@@ -174,6 +174,9 @@ export function featuresOf(m) {
 
 /** The cuts that carry a mark (o, cross, halfFunnel), in the order of the marks: [[id, cut], ...]. */
 const cutsMarked = (st, mark) => Object.entries(st.cuts).filter(([, c]) => c[mark] !== undefined).sort((a, b) => a[1][mark] - b[1][mark]);
+
+/** Is this place a corner, at a finite place or at the rim? */
+export const isCorner = (x) => x.kind === 'corner' || x.kind === 'ideal-corner';
 
 /** A tube's features: the two funnels of its one curve, or the mirror or the crosscap that curve is. */
 function tubeFeatures(st, out) {
@@ -611,7 +614,6 @@ export function forgetCam(m) {
 }
 
 // ---- the address: enough to come back to the same shape and the same cuts
-const num = (v) => String(Math.round(v * 1e5) / 1e5);
 
 /**
  * The address's own names for the ends (single char per end for figure.js layoutToken / layoutFrom).

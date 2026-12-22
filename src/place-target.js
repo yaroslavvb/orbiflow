@@ -2,6 +2,7 @@
 // the middle, for Reload's list to bring there (page-places.js).
 
 import { conePoint } from './tree.js';
+import { isCorner } from './model.js';
 import { apply, footOn, horoFoot, slide, ORIGIN } from './hyp.js';
 
 /** Of these points the one with the least far(p), the first of equals; null for none. */
@@ -41,7 +42,7 @@ function copiesInPlane(pt, sc) {
   ];
 }
 function inHyperbolicPlane(m, pt, sc) {
-  const isPoint = pt.kind === 'cone' || pt.kind === 'cusp' ? pt.f !== undefined : (pt.kind === 'corner' || pt.kind === 'ideal-corner') && pt.k !== undefined;
+  const isPoint = pt.kind === 'cone' || pt.kind === 'cusp' ? pt.f !== undefined : isCorner(pt) && pt.k !== undefined;
   let p = null;
   if (isPoint) {
     p = ownPlace(m, pt);

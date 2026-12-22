@@ -6,6 +6,8 @@ import { perf } from './perf.js';
 import { cutsOf } from './model.js';
 import { funnelled } from './tree.js';
 import { isSphereDiscChart } from './sphere-chart.js';
+import { cornerFrom } from './chart-common.js';
+import { deepKey } from './print-canvas.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
 
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
@@ -67,13 +69,13 @@ export function createPageBareFluid({
     const cx = typeof disc.cx === 'function' ? disc.cx() : box.width * 0.5;
     const cy = typeof disc.cy === 'function' ? disc.cy() : box.height * 0.5;
     const deepNow = typeof disc.deep === 'function' ? disc.deep() : null;
-    let zoomKey = deepNow ? `d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : patZoom.toFixed(4);
+    let zoomKey = deepKey(deepNow) || patZoom.toFixed(4);
     let posKey = '';
     if (noRim) {
       zoomKey = 'norim';
     } else if (!deepNow && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)))) {
       const rpx = typeof disc.Rpx === 'function' ? disc.Rpx() : 0;
-      const cornerR = Math.hypot(Math.max(cx, box.width - cx), Math.max(cy, box.height - cy)) + 2;
+      const cornerR = cornerFrom(cx, cy, box.width, box.height) + 2;
       if (rpx > cornerR) zoomKey = 'offscreen';
       else posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
     } else if (m.kind === 'E' && (chartNow === 'proj' || chartNow === 'riemann')) {

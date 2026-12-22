@@ -9,6 +9,7 @@ import { rodrigues } from './gl-math.js';
 import { frameOfLine } from './play-line.js';
 import { parseWayDir } from './play-path.js';
 import { FLIP_Y, footOn, ORIGIN, horoFoot, slide, slideOn, turnAbout, unitPt, mul, tx, slideRound } from './hyp.js';
+import { isCorner } from './model.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { mul3, invIso, onH } from './tc-group.js';
@@ -151,7 +152,7 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
     if (!m || m.kind === 'B' || placeId === null || placeId === undefined) return null;
     const { base, grp } = getTcBase(m, customBase), namer = namerOf(m, base, grp), place = namer.byId.get(placeId);
     if (!place) return null;
-    const want = PLACE_GEN[place.kind] || null, corner = place.kind === 'corner' || place.kind === 'ideal-corner';
+    const want = PLACE_GEN[place.kind] || null, corner = isCorner(place);
     // `cands`: [{ kind, M() }] of one list, the generators named after the place
     const from = (cands) => {
       for (const c of cands) if (c.kind === want) { const M = c.M(); if (M) return M; }

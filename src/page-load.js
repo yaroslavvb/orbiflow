@@ -1,7 +1,7 @@
 // page-load.js — a surface is opened: from an address, or in the place of another. load() is the whole of it, in steps.
 
 import { request } from './loop.js';
-import { refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText } from './model.js';
+import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner, sigOf, sigText } from './model.js';
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure.js';
@@ -143,7 +143,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   }
   function restWeave() {
     const { wv } = parts.scene;
-    const pointy = page.view.feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), cornery = page.view.feats.filter((x) => x.kind === 'corner' || x.kind === 'ideal-corner');
+    const pointy = page.view.feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), cornery = page.view.feats.filter(isCorner);
     wv.pointAt = new Map(pointy.map((x, j) => [x.i, j])); wv.cornerAt = new Map(cornery.map((x, j) => [x.corner, pointy.length + j]));
     wv.nF = pointy.length + cornery.length; wv.colors = pointy.concat(cornery).map((x) => x.color);
     wv.W = null; wv.at = null; wv.memo = new Map(); wv.born = new Map(); wv.loose = false; wv.last = null;

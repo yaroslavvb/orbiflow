@@ -5,10 +5,10 @@
 import { mul, inv, apply, rot, tx, ty, dist, mdot, horo, horoDist, matDiff, lineThrough, footOn, side } from './hyp.js';
 import { modelOf, move } from './flat.js';
 import { scene, cornerFrame } from './pattern.js';
-import { featuresOf } from './model.js';
+import { featuresOf, isCorner } from './model.js';
 import { commasEuclid } from './euclidean.js';
 import { commasSphere } from './sphere.js';
-import { figure, kaleido, lone, lift, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
+import { figure, kaleido, lone, lift, lifted, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
 import { inCollar } from './tree.js';
 import { cutFeat } from './scene-by-feature.js';
 
@@ -109,7 +109,6 @@ const isBoundaryOnly = (feats) => feats.length > 0 && feats.every(isBoundary);
 const isEnd = (x) => x.kind === 'port' || x.kind === 'halfFunnel';
 /** Is the print one comma beside the feature's line? An end's is; a boundary's only on a surface that has nothing else. */
 const isOneComma = (x, boundaryOnly) => isEnd(x) || (boundaryOnly && isBoundary(x));
-const isCorner = (x) => x.kind === 'corner' || x.kind === 'ideal-corner';
 /** The things an elementary surface has a print for: its features, or its waist where it has none. */
 const onElementary = (feats) => (feats.length ? feats : [{ i: 0 }]);
 
@@ -322,8 +321,7 @@ function idealFigure(style, size) {
 /** The figure of a corner of order p (or at infinity) in a print of motifs.js: { polys, under }. */
 export function cornerFigure(style, order, size) {
   if (order === Infinity) return idealFigure(style, size);
-  const got = kaleido(style, order, size);
-  return { polys: got.fill.map((poly) => lift(poly, 'H')), under: got.edge.map((poly) => lift(poly, 'H')) };
+  return lifted(kaleido(style, order, size), 'H');
 }
 /**
  * The outlines of every feature's figure in a print of motifs.js, as polysFor gives the commas', and each figure's

@@ -273,6 +273,8 @@ export const toDisc = (p) => { const k = 1 / (1 + p[2]); return [p[0] * k, p[1] 
 export function fromDisc(x, y) { const r2 = x * x + y * y, k = 1 / (1 - r2); return [2 * x * k, 2 * y * k, (1 + r2) * k]; }
 /** The plane's point at the band's place (x, y): x along the x axis, and y = atan(sinh d), d how far above it (chart.js). */
 export const bandPoint = (x, y) => { const k = 1 / Math.cos(y); return [Math.sinh(x) * k, Math.sin(y) * k, Math.cosh(x) * k]; };
+/** The point u along the x axis and q off it, to the left. */
+export const offAxis = (u, q) => [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)];
 /** The motion that carries the point p to the origin, sliding along the line that joins them. */
 export function toOrigin(p) {
   const x = p[0], y = p[1], z = p[2], k = 1 / (z + 1);

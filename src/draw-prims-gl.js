@@ -160,6 +160,16 @@ export function inkRgb(col) {
 }
 
 /**
+ * The groups of what is laid (each with its colour `col`), in the order they are laid in. Where a thing's copies in two
+ * colours lie over each other, which colour is on top goes by the colours themselves and not by which copy the walk came
+ * to first: that changes as the picture is moved, and a tile's walk is another one again.
+ */
+export function byColour(groups) {
+  const list = Array.from(groups.values());
+  return list.length > 1 ? list.sort((a, b) => (a.col < b.col ? -1 : a.col > b.col ? 1 : 0)) : list;
+}
+
+/**
  * A frame's stretches and corners, gathered before the chip is asked. What one flush holds (a stroke's copies, a
  * wheel's) is kept apart by ink and laid in the order of the inks' names, as the canvas lays it (draw-view.js,
  * flush: which colour is on top goes by the colours, not by the copy the walk came to first). Each ink of each
@@ -240,9 +250,7 @@ export function createPrimFrame() {
   }
   function flush() {
     if (!groups.size) return;
-    const list = Array.from(groups.values());
-    if (list.length > 1) list.sort((a, b) => (a.col < b.col ? -1 : a.col > b.col ? 1 : 0));
-    for (const G of list) {
+    for (const G of byColour(groups)) {
       if (G.n || G.m) {
         caps = roomFor(caps, CAP_STRIDE * nCap, CAP_STRIDE * (nCap + G.n));
         tris = roomFor(tris, TRI_STRIDE * nTri, TRI_STRIDE * (nTri + G.m));

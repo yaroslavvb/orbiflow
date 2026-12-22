@@ -129,8 +129,7 @@ export function wrapPeircePan(ox, oy) {
 
 /**
  * The step `d` between two pans of the Peirce plane along one axis, taken the short way: a step of more than a tile
- * (2K) either way is one period (4K) less. (fluid-sphere-gl.js, fluid-domain-splats.js and page-loop.js write it out
- * still; they take this with the levers' wave.)
+ * (2K) either way is one period (4K) less.
  */
 export function wrapPeirceDelta(d) {
   if (d > PEIRCE_TILE) return d - PEIRCE_PERIOD;

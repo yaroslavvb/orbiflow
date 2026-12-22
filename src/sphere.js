@@ -7,8 +7,9 @@ import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { rot as rotZ } from './hyp.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
-import { dot3, cross3, norm3, rodrigues, transpose3, clamp, combine3 } from './gl-math.js';
+import { dot3, cross3, norm3, quatOfRows, rodrigues, clamp, combine3 } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
+import { onBall } from './chart-common.js';
 
 export const TAU = 2 * Math.PI;
 export const OVERLAP = 1.08;
@@ -665,13 +666,7 @@ export function piecesSphere(st) {
 
 export function liftToS2(v) {
   if (!v || v.length < 2) return null;
-  if (v.length >= 3 && Number.isFinite(v[2])) return norm3(v);
-  const r2 = v[0] * v[0] + v[1] * v[1];
-  if (r2 >= 1) {
-    const r = Math.sqrt(r2) || 1;
-    return [v[0] / r, v[1] / r, 0];
-  }
-  return [v[0], v[1], Math.sqrt(1 - r2)];
+  return v.length >= 3 && Number.isFinite(v[2]) ? norm3(v) : onBall(v[0], v[1]);
 }
 
 /** Rotate st.view in SO(3) carrying S^2 point (or 2D disc point) `from3` to `to3`. */
@@ -823,7 +818,7 @@ export function collarsSphere(st, overlap = OVERLAP, opts = {}) {
         });
       }
 
-      const Ti = transpose3(s0.T);
+      const Ti = [s0.T[0], s0.T[3], s0.T[6], s0.T[1], s0.T[4], s0.T[7], s0.T[2], s0.T[5], s0.T[8]];
       const nbrs = [], bandPlanes = [], seenB = new Set();
       for (const q of data.pointSites) {
         const p = apply(Ti, q.p);
@@ -1012,24 +1007,7 @@ export function pickSphere(st, sc, p3, reach = 0.25, fullSphere = false) {
 
 /** A turn as four numbers (x, y, z, w), w never below 0. */
 export function mat3ToQuat(M) {
-  const m00 = M[0], m01 = M[1], m02 = M[2];
-  const m10 = M[3], m11 = M[4], m12 = M[5];
-  const m20 = M[6], m21 = M[7], m22 = M[8];
-  const tr = m00 + m11 + m22;
-  let x, y, z, w;
-  if (tr > 0) {
-    const s = Math.sqrt(tr + 1) * 2;
-    w = 0.25 * s; x = (m21 - m12) / s; y = (m02 - m20) / s; z = (m10 - m01) / s;
-  } else if (m00 > m11 && m00 > m22) {
-    const s = Math.sqrt(1 + m00 - m11 - m22) * 2;
-    w = (m21 - m12) / s; x = 0.25 * s; y = (m01 + m10) / s; z = (m02 + m20) / s;
-  } else if (m11 > m22) {
-    const s = Math.sqrt(1 + m11 - m00 - m22) * 2;
-    w = (m02 - m20) / s; x = (m01 + m10) / s; y = 0.25 * s; z = (m12 + m21) / s;
-  } else {
-    const s = Math.sqrt(1 + m22 - m00 - m11) * 2;
-    w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = 0.25 * s;
-  }
+  const [x, y, z, w] = quatOfRows([M[0], M[1], M[2]], [M[3], M[4], M[5]], [M[6], M[7], M[8]]);
   const l = Math.hypot(x, y, z, w) || 1;
   const sgn = w < 0 ? -1 : 1;
   return [(sgn * x) / l, (sgn * y) / l, (sgn * z) / l, (sgn * w) / l];

@@ -14,6 +14,7 @@ import { projectEuclidInto, ringRadius, euclidMarkAngle, EUCLID_RING_COPIES } fr
 import { FRIEZE_PERIOD } from './euclidean.js';
 import { ringEdges } from './euclid-draw.js';
 import { discLine } from './arcs.js';
+import { cornerFrom } from './chart-common.js';
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 import { rgbaOverGroundToLin, inkAsInLight, parseCssColor, rimRgb } from './chain-gl-geom.js';
 import { colorAt, rgbToLin, parseHexRgb, safeHexRgb } from './gl-math.js';
@@ -246,7 +247,7 @@ function drawEuclidOpenTintLayer(ctx, frame) {
     const edges = ringEdges(euclidGeom, lines);
     if (!edges) return;
     const [rInner, rOuter] = edges, cx = euclidGeom.cx, cy = euclidGeom.cy;
-    const rFar = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 4;
+    const rFar = cornerFrom(cx, cy, W, H) + 4;
     const aa = 0.85 / Math.max(0.5, fboDpr || 1);
     const rIn0 = Math.max(0, rInner - 0.5 * aa), rIn1 = rInner + 0.5 * aa;
     const rOut0 = Math.max(rIn1, rOuter - 0.5 * aa), rOut1 = rOuter + 0.5 * aa;
