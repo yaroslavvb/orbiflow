@@ -328,8 +328,8 @@ export function createClocksShutter(under) {
     }
     return [w, h];
   }
-  function blur(o) {
-    if (!o || !o.src || !(o.W > 2) || !(o.H > 2)) return false;
+  /** The canvas at the size of the picture `o`, the mesh laid in the source where the picture is one, the program and the source bound. */
+  function begin(o) {
     const w = o.src.width, h = o.src.height;
     if (!prepare(w, h, !!o.paintMesh)) return false;
     if (fence) fence.poll();
@@ -338,56 +338,73 @@ export function createClocksShutter(under) {
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    if (o.paintMesh && o.overlay) {
-      const bounds = overlayUploadBounds(o.mode, o.W, o.H, w, h, o.geom);
-      if (bounds) {
-        let srcOv = o.overlay, ovW = o.overlay.width || w, ovH = o.overlay.height || h;
-        let vx = 0, vy = 0, vw = w, vh = h;
-        if (!bounds.full && typeof o.overlay.tagName === 'string' && typeof document !== 'undefined') {
-          if (!overlayCv) {
-            overlayCv = document.createElement('canvas');
-            overlayCtx = overlayCv && typeof overlayCv.getContext === 'function' ? overlayCv.getContext('2d') : null;
-          }
-          if (overlayCtx && typeof overlayCtx.drawImage === 'function') {
-            if (overlayCv.width !== bounds.tw || overlayCv.height !== bounds.th) {
-              overlayCv.width = bounds.tw; overlayCv.height = bounds.th;
-            }
-            overlayCtx.globalCompositeOperation = 'copy';
-            overlayCtx.drawImage(o.overlay, bounds.x0, bounds.y0, bounds.sw, bounds.sh, 0, 0, bounds.tw, bounds.th);
-            srcOv = overlayCv; ovW = bounds.tw; ovH = bounds.th;
-            vx = bounds.x0; vy = bounds.y0; vw = bounds.sw; vh = bounds.sh;
-          }
+    return true;
+  }
+  /** The picture is on the canvas, drawn in so many passes from so many moments. */
+  function end(inPasses, ofMoments) {
+    if (fence) fence.push();
+    frameSeq += 1;
+    passes = inPasses;
+    moments = ofMoments;
+    if (!shown) { cv.hidden = false; shown = true; }
+    return true;
+  }
+  /** The marks and the names, a canvas of their own, laid over the mesh in the source (w x h). false where the card did not take them. */
+  function layOverlay(o, w, h) {
+    const bounds = overlayUploadBounds(o.mode, o.W, o.H, w, h, o.geom);
+    if (!bounds) return true;
+    let srcOv = o.overlay, ovW = o.overlay.width || w, ovH = o.overlay.height || h;
+    let vx = 0, vy = 0, vw = w, vh = h;
+    if (!bounds.full && typeof o.overlay.tagName === 'string' && typeof document !== 'undefined') {
+      if (!overlayCv) {
+        overlayCv = document.createElement('canvas');
+        overlayCtx = overlayCv && typeof overlayCv.getContext === 'function' ? overlayCv.getContext('2d') : null;
+      }
+      if (overlayCtx && typeof overlayCtx.drawImage === 'function') {
+        if (overlayCv.width !== bounds.tw || overlayCv.height !== bounds.th) {
+          overlayCv.width = bounds.tw; overlayCv.height = bounds.th;
         }
-        if (!overlayTex) {
-          overlayTex = gl.createTexture();
-          if (!overlayTex) return false;
-          gl.bindTexture(gl.TEXTURE_2D, overlayTex);
-          setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
-          overlayTexW = overlayTexH = 0;
-        } else gl.bindTexture(gl.TEXTURE_2D, overlayTex);
-        try {
-          if (typeof gl.texSubImage2D === 'function' && overlayTexW === ovW && overlayTexH === ovH) {
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, srcOv);
-          } else {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcOv);
-            overlayTexW = ovW; overlayTexH = ovH;
-          }
-        } catch { return false; }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        if (vx !== 0 || vy !== 0 || vw !== w || vh !== h) gl.viewport(vx, vy, vw, vh);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform1i(loc.uTex, 0);
-        gl.uniform1i(loc.uMode, -1);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.disable(gl.BLEND);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        if (vx !== 0 || vy !== 0 || vw !== w || vh !== h) gl.viewport(0, 0, w, h);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
+        overlayCtx.globalCompositeOperation = 'copy';
+        overlayCtx.drawImage(o.overlay, bounds.x0, bounds.y0, bounds.sw, bounds.sh, 0, 0, bounds.tw, bounds.th);
+        srcOv = overlayCv; ovW = bounds.tw; ovH = bounds.th;
+        vx = bounds.x0; vy = bounds.y0; vw = bounds.sw; vh = bounds.sh;
       }
     }
+    if (!overlayTex) {
+      overlayTex = gl.createTexture();
+      if (!overlayTex) return false;
+      gl.bindTexture(gl.TEXTURE_2D, overlayTex);
+      setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
+      overlayTexW = overlayTexH = 0;
+    } else gl.bindTexture(gl.TEXTURE_2D, overlayTex);
+    try {
+      if (typeof gl.texSubImage2D === 'function' && overlayTexW === ovW && overlayTexH === ovH) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, srcOv);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcOv);
+        overlayTexW = ovW; overlayTexH = ovH;
+      }
+    } catch { return false; }
+    const part = vx !== 0 || vy !== 0 || vw !== w || vh !== h;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    if (part) gl.viewport(vx, vy, vw, vh);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1i(loc.uTex, 0);
+    gl.uniform1i(loc.uMode, -1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (part) gl.viewport(0, 0, w, h);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    return true;
+  }
+  function blur(o) {
+    if (!o || !o.src || !(o.W > 2) || !(o.H > 2) || !begin(o)) return false;
+    const w = o.src.width, h = o.src.height;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    if (o.paintMesh && o.overlay && !layOverlay(o, w, h)) return false;
     if (!o.paintMesh) {
       targetW = targetH = 0;
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.src); } catch { return false; }
@@ -426,12 +443,7 @@ export function createClocksShutter(under) {
     gl.uniform2f(loc.uSlide, split ? sx * (1 + soft) : sx, split ? sy * (1 + soft) : sy);
     gl.uniform1f(loc.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (fence) fence.push();
-    frameSeq += 1;
-    passes = split ? 2 : 1;
-    moments = split ? split.groups * split.inner : taps;
-    if (!shown) { cv.hidden = false; shown = true; }
-    return true;
+    return end(split ? 2 : 1, split ? split.groups * split.inner : taps);
   }
   function getGpuMetrics() {
     if (!shown || !gl || !fence) return null;
@@ -441,24 +453,11 @@ export function createClocksShutter(under) {
     return m;
   }
   function present(o) {
-    if (!o || !o.src || !o.paintMesh || !(o.W > 2) || !(o.H > 2)) return false;
-    const w = o.src.width, h = o.src.height;
-    if (!prepare(w, h, true)) return false;
-    if (fence) fence.poll();
-    if (!o.paintMesh(gl, target, w, h, true)) return false;
-    gl.viewport(0, 0, w, h);
-    gl.useProgram(prog);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (!o || !o.src || !o.paintMesh || !(o.W > 2) || !(o.H > 2) || !begin(o)) return false;
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1i(loc.uMode, -2);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (fence) fence.push();
-    frameSeq += 1;
-    passes = 1;
-    moments = 0;
-    if (!shown) { cv.hidden = false; shown = true; }
-    return true;
+    return end(1, 0);
   }
   function warm(w, h, mesh, globe = false, W = 0, H = 0) {
     if (shown || !prepare(w, h, mesh)) return false;
