@@ -205,7 +205,7 @@ function axisGestureVelocity(trail, up) {
 
 /**
  * Release velocities for Safari two-finger trackpad gestures (rotation in CW+ rad/ms and log-scale zoom in 1/ms),
- * matching iPad two-finger twist/pinch release (`twinSpin`/`twinZoom` thresholds, `TWIN_MIX`, caps, and `releaseKeep`
+ * matching iPad two-finger twist/pinch release (`createTwinRelease`'s thresholds, `TWIN_MIX`, caps, and `releaseKeep`
  * rest/deceleration attenuation). Shared by Pattern (`pattern-gestures.js`) and Surface (`gl3.js`).
  *   rotTrail:  cumulative CW+ angle samples `{ x: rotRad * GEST_R, y: 0, t, s }` (only pushed when rotation changes)
  *   zoomTrail: cumulative log-scale samples `{ x: logScale * GEST_R, y: 0, t, s }` (only pushed when scale changes)
@@ -336,7 +336,7 @@ export function twinRound(tr, opts) {
 
 /**
  * Two-finger touch spin (CW+ rad/ms) and zoom (log-scale/ms) release velocities for 3D views (Surface `gl3.js`),
- * matching Pattern's `twinSpin`/`twinZoom` thresholds, `TWIN_MIX`, `TWIN_SLIDES`, and velocity caps (n-1214-091547).
+ * matching Pattern's thresholds (`createTwinRelease`), `TWIN_MIX`, `TWIN_SLIDES`, and velocity caps (n-1214-091547).
  */
 export function twinReleaseVelocities(tr, { now, allowSpin = true, allowZoom = true }) {
   const wv = twinRound(tr, { now });
