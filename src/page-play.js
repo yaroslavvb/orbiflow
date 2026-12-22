@@ -50,15 +50,17 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
 }
 
 export function createPlayWarm({ page, ask: { hasPattern }, parts, dom: { activeAllPtrs } }) {
+  const needless = () => !hasPattern() || parts.play.hasWarmLine();
+  const busy = () => parts.disc.moving() || parts.disc.holding() || page.hand.glide || parts.play.getPlay() || page.hand.pendingSlide || activeAllPtrs.size > 0;
+  /** `go`, but in a moment when nothing moves and no hand is on the page: until there is one, all of it is put off again. */
+  const whenIdle = (go) => () => { if (needless()) return; if (busy()) schedulePlayWarm(350); else go(); };
+  const prewarm = whenIdle(() => parts.play.prewarmPlay()), look = whenIdle(() => later('play.prewarm', prewarm, 1.5));
+
   let playWarmTimer = 0;
-  /** Play's line is looked for ahead of the press, `delayMs` from now, in a moment when nothing moves and no hand is on the page. */
+  /** Play's line is looked for ahead of the press, `delayMs` from now. */
   function schedulePlayWarm(delayMs = 420) {
-    const needless = () => !hasPattern() || parts.play.hasWarmLine();
-    const busy = () => parts.disc.moving() || parts.disc.holding() || page.hand.glide || parts.play.getPlay() || page.hand.pendingSlide || activeAllPtrs.size > 0;
-    const whenIdle = (go) => () => { if (needless()) return; if (busy()) schedulePlayWarm(350); else go(); };
     if (playWarmTimer) { clearTimeout(playWarmTimer); playWarmTimer = 0; }
     if (needless()) return;
-    const look = whenIdle(() => later('play.prewarm', whenIdle(() => parts.play.prewarmPlay()), 1.5));
     playWarmTimer = setTimeout(() => { playWarmTimer = 0; look(); }, delayMs);
   }
   return { schedulePlayWarm };
