@@ -1,7 +1,7 @@
 // unfold.js — Flat (and hyperbolic via unfold-hyp.js) surface unfolding into tile and pattern. Pure: no DOM, no WebGL.
 
 import { BY_ID, GROUPS, latticeCoords } from './vendor/folding/groups.js';
-import { apply, meanOf, twiceArea } from './vendor/folding/geom.js';
+import { apply, meanOf, reachFrom, twiceArea } from './vendor/folding/geom.js';
 import { buildDomain } from './vendor/folding/domain.js';
 import { buildMesh } from './vendor/folding/mesh.js';
 import { createFold, foldMeshOptions } from './vendor/folding/folds/index.js';
@@ -408,13 +408,8 @@ export function paperOf(scene, t = 1, look = null, tone = 1) {
 export function tilingOf(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp) return tilingOfHyp(scene);
-  const { group, domain } = scene;
-  const seedA = domain.seed;
-  let reach = 0;
-  for (const o of domain.outline(1e9)) for (let i = 0; i < o.pts.length; i += 2) reach = Math.max(reach, Math.hypot(o.pts[i] - seedA[0], o.pts[i + 1] - seedA[1]));
-  const h = group.viewHalf || 1.2, c = group.center || [0, 0], E = 0.6 * h;
-  const win = { cx: c[0], cy: c[1], hw: h, hh: h }, region = { cx: c[0], cy: c[1], hw: h + E, hh: h + E };
-  const plan = replicationPlan(group, domain, { seedA, reach: reach || Math.sqrt(group.domainArea), region, window: win });
+  const { group, domain } = scene, [cx, cy] = group.center, h = group.viewHalf, H = h + 0.6 * h;
+  const plan = replicationPlan(group, domain, { reach: reachFrom(domain.poly, domain.seed), region: { cx, cy, hw: H, hh: H }, window: { cx, cy, hw: h, hh: h } });
   // (tiling3d.js copies an outline's colour as it is: a mirror edge's is not used, the lines below draw it in ink)
   const T = buildTiling3D(group, domain, plan, { edges: scene.edges.map((e) => ({ edge: e.edge, mirror: e.mirror, color: e.color || DAY_LOOK.ink, pts: e.pts })) });
   scene.tiling = T;
@@ -1490,7 +1485,6 @@ function frameIn(place, pos, n, k) {
 //   - a pace with a limit: it sets out before a layer does, so that it need never go faster than EYE_PACE of the
 //     whole way in the pattern's half of the scrubber. The way is measured as the eye sees it, by the logarithm of
 //     the radius: equal steps are equal changes of the picture's size.
-const REST_PLACE = Object.freeze({ A: Object.freeze({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }), kind: 'rest', s: 1, lift: 0, axis: null });
 function hullOf(xy, n) {
   const idx = Array.from({ length: n }, (_, i) => i).sort((p, q) => xy[2 * p] - xy[2 * q] || xy[2 * p + 1] - xy[2 * q + 1]);
   const cr = (o, a, b) => (xy[2 * a] - xy[2 * o]) * (xy[2 * b + 1] - xy[2 * o + 1]) - (xy[2 * a + 1] - xy[2 * o + 1]) * (xy[2 * b] - xy[2 * o]);
@@ -1502,15 +1496,15 @@ function hullOf(xy, n) {
 }
 export const eyeOverPattern = (scene, place, pad = 1) => eyeWayFrom(eyeWayFlat, scene, place, pad, frameIn);
 function eyeWayFlat(scene, place, k) {
-  const T = tilingOf(scene), plan = T.plan;
+  const T = tilingOf(scene);
   if (scene.t !== 0) mapUnfold(scene, 0);
   if (!T.hull) T.hull = hullOf(T.xy, T.nv);
   const H = T.hull, buf = new Float32Array(3 * T.copies.length * H.length), out = [0, 0, 0];
   const at = (u) => {
-    const tau = clamp01(u) * plan.T;
+    const tau = clamp01(u) * T.plan.T;
     let m = 0;
     for (const c of T.copies) {
-      const pl = c.index === 0 ? REST_PLACE : copyPlace(plan, c, tau, T.size, T.dipOf);
+      const pl = copyPlace(T, c, tau);
       if (!pl) continue;
       for (const h of H) { placePoint(pl, h[0], h[1], out); buf[m++] = out[0]; buf[m++] = out[1]; buf[m++] = out[2]; }
     }

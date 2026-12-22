@@ -25,12 +25,12 @@
 // tile is (a paler copy sliding off the tile would wash the tile out while it leaves: the owner's page comments of 13
 // Nov 2026 on the plane's cards); the tile is known among them by its bold edges and its marked points.
 //
-//   tilingPatch(plan, centre, radius, limits)    which copies of the plan the 3D pane shows: a round patch about the tile
-//   buildTiling3D(group, domain, plan, opts)     -> T: the mesh of all those copies (positions for mapTiling3D to fill)
-//   mapTiling3D(T, u)                            fills T.pos, the outlines' points and T.frame for the progress u
-//   copyPlace(plan, c, tau, size)                where one copy is at time tau: null (not made yet) or
-//                                                { A, kind, s, axis, lift }; placePoint(pl, x, y, out) -> [X, Y, Z]
+//   buildTiling3D(group, domain, plan, { edges })  -> T: the mesh of all those copies (positions for mapTiling3D to fill)
+//   mapTiling3D(T, u)                              fills T.pos, the outlines' points and T.frame for the progress u
+//   copyPlace(T, c, tau)                           where one copy is at time tau: null (not made yet) or
+//                                                  { A, kind, s, axis, lift }; placePoint(pl, x, y, out) -> [X, Y, Z]
 
+import { boxOfXY } from './geom.js';
 import { buildMesh } from './mesh.js';
 import { copyState } from './replicate.js';
 
@@ -40,16 +40,16 @@ import { copyState } from './replicate.js';
  * (a smaller patch if there are more). `near`: copies this many tile radii away or nearer are always shown (the tile's
  * own neighbours).
  */
-export const T3_LIMITS = Object.freeze({ copies: 64, reach: 4.4, near: 2.1 });
+const LIMITS = Object.freeze({ copies: 64, reach: 4.4, near: 2.1 });
 /** How high a copy that turns or slides over the paper is lifted while it moves, in tile sizes (sqrt of the area). */
-export const OVER = 0.014;
+const OVER = 0.014;
 /** Copies that move at once are lifted to slightly different heights (this share more per step, 5 steps): no two coplanar. */
 const OVER_STEP = 0.22;
 /**
  * A copy is in the picture once its motion has come this far (eased s; about 2 % of its time): before that it lies on
  * its parent to within a hair, and a second sheet on the same spot only makes the nearly opaque paper denser there.
  */
-export const START_S = 1e-4;
+const START_S = 1e-4;
 /** A copy's outline is drawn with every LINE_STEP-th boundary sample of the tile (and each edge's last). */
 const LINE_STEP = 3;
 /** The mesh of a copy: mesh.js densities for a tile that stays flat (a kaleidoscope cell's N; the roll groups' grid). */
@@ -58,31 +58,22 @@ export const COPY_DENSITY = Object.freeze({ kaleido: 4, grid: 8 });
 /**
  * The copies of the plan in the 3D pane's patch (the tile first, then in the plan's order): every copy the window's
  * layers hold (c.phase >= 0) whose centre is within the patch's radius AND whose parent is in the patch too (a copy
- * comes out of its parent: without it there is nothing for it to come out of). The radius is `reach` tile radii, less
- * when that holds more than `copies` copies (never less than `near`).
+ * comes out of its parent: without it there is nothing for it to come out of). The radius is LIMITS.reach tile radii,
+ * less when that holds more than LIMITS.copies copies (never less than LIMITS.near).
  */
-export function tilingPatch(plan, centre, radius, limits = T3_LIMITS) {
-  const dist = new Float64Array(plan.copies.length);
-  for (const c of plan.copies) {
-    const g = c.g, x = g.a * centre[0] + g.b * centre[1] + g.tx, y = g.c * centre[0] + g.d * centre[1] + g.ty;
-    dist[c.index] = Math.hypot(x - centre[0], y - centre[1]);
-  }
+function tilingPatch({ copies }, centre, radius) {
+  const dist = copies.map(({ g }) => Math.hypot(g.a * centre[0] + g.b * centre[1] + g.tx - centre[0], g.c * centre[0] + g.d * centre[1] + g.ty - centre[1]));
   const within = (rho) => {
-    const inPatch = new Uint8Array(plan.copies.length), out = [];
-    for (const c of plan.copies) {                              // (parents come before their children in the plan)
-      if (c.index === 0) { inPatch[0] = 1; out.push(c); continue; }
-      if (c.phase < 0 || !inPatch[c.parent] || dist[c.index] > rho * radius + 1e-9) continue;
-      inPatch[c.index] = 1; out.push(c);
-    }
-    return out;
+    const inPatch = new Uint8Array(copies.length);              // (parents come before their children in the plan)
+    return copies.filter((c, k) => (inPatch[k] = k === 0 || (c.phase >= 0 && inPatch[c.parent] && !(dist[k] > rho * radius + 1e-9)) ? 1 : 0));
   };
-  let rho = limits.reach, list = within(rho);
-  for (let i = 0; i < 24 && list.length > limits.copies + 1 && rho > limits.near; i++) { rho = Math.max(limits.near, rho * 0.94); list = within(rho); }
+  let rho = LIMITS.reach, list = within(rho);
+  while (list.length > LIMITS.copies + 1 && rho > LIMITS.near) { rho = Math.max(LIMITS.near, rho * 0.94); list = within(rho); }
   return list;
 }
 
 /**
- * Where the copy c of the plan is at time tau (seconds): null before it is made (its phase has not begun, or it has
+ * Where the copy c of the pattern T is at time tau (seconds): null before it is made (its phase has not begun, or it has
  * not left its parent yet: START_S), else
  *   { A, kind, s, lift, axis }
  *   A      the affine map (tile -> plane) that is its view from above: its own element once it has landed, parent ∘ m(s)
@@ -92,15 +83,14 @@ export function tilingPatch(plan, centre, radius, limits = T3_LIMITS) {
  *   s      how far its motion has come (eased), 0 .. 1
  *   axis   for 'under': { px, py, nx, ny, dip } in TILE coordinates — a point of the mirror line / glide axis and
  *          the unit normal n. The height of the tile point q, d = (q - p) . n from the axis, is
- *            a mirror   -sin(π s) |d|          (its tile lies on one side of the line: all of it goes down)
- *            a glide    -sin(π s) (d + dip)    dip = dipOf(motion) >= the tile's largest |d|: the half-turn about the
+ *            a mirror   -sin(π s) |d|          (its tile lies on one side of the line: all of it goes down; dip -1)
+ *            a glide    -sin(π s) (d + dip)    dip (T.dips) >= the tile's largest |d|: the half-turn about the
  *                                              axis, sunk by dip sin(π s), so no part of it rises through the paper
- *   dipOf  (motion) -> that dip for a glide (buildTiling3D measures it on the tile); none: 0, the bare half screw
  */
-export function copyPlace(plan, c, tau, size = 1, dipOf = null) {
+export function copyPlace({ plan, size, dips }, c, tau) {
   const st = copyState(plan, c, tau);
-  if (st.phase === 'hidden' || (st.phase === 'moving' && !(st.s > START_S))) return null;
-  if (st.phase !== 'moving') return { A: c.g, kind: 'rest', s: 1, lift: 0, axis: null };
+  if (!st || !(st.s > START_S)) return null;
+  if (!st.moving) return { A: c.g, kind: 'rest', s: 1, lift: 0, axis: null };
   const m = c.motion;
   if (m.kind === 'reflection' || m.kind === 'glide') {
     const ax = m.axis, h = plan.copies[c.parent].g;
@@ -111,7 +101,7 @@ export function copyPlace(plan, c, tau, size = 1, dipOf = null) {
     const wx = -uy, wy = ux;                                   // the plane's normal to it
     // ... pulled back to tile coordinates: d_plane(q) = (h(q) - h(p)) . w = (q - p) . (h_lin^T w)
     const nx = h.a * wx + h.c * wy, ny = h.b * wx + h.d * wy;
-    return { A: st.A, kind: 'under', s: st.s, lift: 0, axis: { px: ax.p[0], py: ax.p[1], nx, ny, dip: m.kind === 'glide' ? (dipOf ? dipOf(m) : 0) : -1 } };
+    return { A: st.A, kind: 'under', s: st.s, lift: 0, axis: { px: ax.p[0], py: ax.p[1], nx, ny, dip: m.kind === 'glide' ? dips.get(m) : -1 } };
   }
   // a turn or a slide: over the paper, each copy at its own small height (two that cross are never coplanar)
   const bump = Math.sin(Math.PI * st.s);
@@ -133,61 +123,45 @@ export function placePoint(pl, x, y, out = [0, 0, 0]) {
 /**
  * The mesh of the pattern for the 3D pane: the tile (copy 0) and the copies of `plan` in a round patch about it
  * (tilingPatch), every one a copy of ONE flat mesh of the tile.
- *   opts.limits   T3_LIMITS overrides
- *   opts.edges    the tile's boundary edge by edge: [{ edge, mirror, color, pts: Float32Array(2k) }] (src/app.js
- *                 buildScene's scene.edges); the copies' outlines are made of every LINE_STEP-th point of them
+ *   edges    the tile's boundary edge by edge: [{ edge, mirror, color, pts: Float32Array(2k) }] (unfold.js, scene.edges);
+ *            the copies' outlines are made of every LINE_STEP-th point of them
  * -> T = {
  *   plan, layers, copies: [the plan's copies shown, the tile first], nv (vertices of one copy), n, m,
  *   pos: Float32Array(3 n), tri: Uint32Array(3 m), uv: Float32Array(2 n) (every vertex's point of the paper),
- *   outlines: [{ copy (index into copies), edge, mirror, color, pts, out: Float32Array(3k), shown, moving, under, depth }],
- *   centre, radius (the tile's), size, frame, shown (how many copies are in the picture), u
+ *   xy: the tile's own, outlines: [{ copy (index into copies), edge, mirror, color, pts, out: Float32Array(3k), shown, moving, under, depth }],
+ *   centre, radius (the tile's), size, dips, frame, shown (how many copies are in the picture), u
  * }
  */
-export function buildTiling3D(group, domain, plan, opts = {}) {
-  const limits = { ...T3_LIMITS, ...(opts.limits || {}) };
-  const mesh = buildMesh(group, domain, { density: group.kaleido ? COPY_DENSITY.kaleido : COPY_DENSITY.grid });
-  const nv = mesh.n, mt = mesh.tri.length / 3, xy = mesh.xy;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let v = 0; v < nv; v++) { const x = xy[2 * v], y = xy[2 * v + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const centre = [(x0 + x1) / 2, (y0 + y1) / 2];
+export function buildTiling3D(group, domain, plan, { edges }) {
+  const { n: nv, xy, tri: own } = buildMesh(group, domain, { density: group.kaleido ? COPY_DENSITY.kaleido : COPY_DENSITY.grid });
+  const [x0, y0, x1, y1] = boxOfXY(xy), centre = [(x0 + x1) / 2, (y0 + y1) / 2];
   let radius = 0;
   for (let v = 0; v < nv; v++) radius = Math.max(radius, Math.hypot(xy[2 * v] - centre[0], xy[2 * v + 1] - centre[1]));
-  const size = Math.sqrt(group.domainArea);
-  const copies = tilingPatch(plan, centre, radius, limits);
-  const layers = copies.reduce((k, c) => Math.max(k, c.depth), 0);
-  const K = copies.length, n = K * nv, m = K * mt;
-  const pos = new Float32Array(3 * n), tri = new Uint32Array(3 * m), uv = new Float32Array(2 * n);
+  const copies = tilingPatch(plan, centre, radius), layers = copies.reduce((k, c) => Math.max(k, c.depth), 0);
+  const K = copies.length, n = K * nv;
+  const pos = new Float32Array(3 * n), tri = new Uint32Array(K * own.length), uv = new Float32Array(2 * n);
   for (let k = 0; k < K; k++) {
-    const b = k * nv;
-    uv.set(xy.length === 2 * nv ? xy : xy.subarray(0, 2 * nv), 2 * b);
-    for (let i = 0, o = 3 * k * mt; i < 3 * mt; i++) tri[o + i] = mesh.tri[i] + b;
+    uv.set(xy, 2 * k * nv);
+    for (let i = 0, o = k * own.length; i < own.length; i++) tri[o + i] = own[i] + k * nv;
   }
   // the copies' outlines: the tile's edges, thinned
-  const edges = [];
-  for (const e of opts.edges || []) {
-    const p = e.pts, k = p.length >> 1;
-    if (k < 2) continue;
-    const idx = [];
-    for (let i = 0; i < k; i += LINE_STEP) idx.push(i);
-    if (idx[idx.length - 1] !== k - 1) idx.push(k - 1);
-    const pts = new Float32Array(2 * idx.length);
-    idx.forEach((i, j) => { pts[2 * j] = p[2 * i]; pts[2 * j + 1] = p[2 * i + 1]; });
-    edges.push({ edge: e.edge, mirror: !!e.mirror, color: e.color, pts });
-  }
+  const thin = edges.map(({ edge, mirror, color, pts: p }) => {
+    const last = p.length / 2 - 1, idx = [];
+    for (let i = 0; i < last; i += LINE_STEP) idx.push(i);
+    return { edge, mirror, color, pts: Float32Array.from([...idx, last].flatMap((i) => [p[2 * i], p[2 * i + 1]])) };
+  });
   const outlines = [];
-  for (let k = 1; k < K; k++) for (const e of edges) outlines.push({ copy: k, edge: e.edge, mirror: e.mirror, color: e.color, pts: e.pts, out: new Float32Array(3 * (e.pts.length >> 1)), shown: false, moving: false, under: false, depth: copies[k].depth });
+  for (let k = 1; k < K; k++) for (const e of thin) outlines.push({ copy: k, ...e, out: new Float32Array(1.5 * e.pts.length), shown: false, moving: false, under: false, depth: copies[k].depth });
   // a glide's copy sinks by the tile's half-width across its axis while it turns (copyPlace): measured per side pairing
   const dips = new Map();
-  for (const c of copies) {
-    const mo = c.motion;
-    if (!mo || mo.kind !== 'glide' || dips.has(mo)) continue;
-    const ax = mo.axis, nx = -ax.u[1], ny = ax.u[0];
+  for (const { motion } of copies) {
+    if (!motion || motion.kind !== 'glide' || dips.has(motion)) continue;
+    const { p, u } = motion.axis, nx = -u[1], ny = u[0];
     let h = 0;
-    for (let v = 0; v < nv; v++) h = Math.max(h, Math.abs((xy[2 * v] - ax.p[0]) * nx + (xy[2 * v + 1] - ax.p[1]) * ny));
-    dips.set(mo, h);
+    for (let v = 0; v < nv; v++) h = Math.max(h, Math.abs((xy[2 * v] - p[0]) * nx + (xy[2 * v + 1] - p[1]) * ny));
+    dips.set(motion, h);
   }
-  const dipOf = (mo) => dips.get(mo) || 0;
-  return { group, plan, layers, copies, nv, n, m, pos, tri, uv, xy, outlines, centre, radius, size, dipOf, frame: null, shown: 0, u: -1 };
+  return { plan, layers, copies, nv, n, m: tri.length / 3, pos, tri, uv, xy, outlines, centre, radius, size: domain.size, dips, frame: null, shown: 0, u: -1 };
 }
 
 /**
@@ -196,13 +170,13 @@ export function buildTiling3D(group, domain, plan, opts = {}) {
  * shown. A copy that is not made yet is drawn as nothing: all its vertices on one point of the tile.
  */
 export function mapTiling3D(T, u) {
-  const { plan, copies, nv, pos, xy, size, dipOf } = T;
-  const tau = Math.max(0, Math.min(1, u)) * plan.T, out = [0, 0, 0];
+  const { copies, nv, pos, xy } = T;
+  const tau = u * T.plan.T, out = [0, 0, 0];
   const places = new Array(copies.length);
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, shown = 0;
   const hx = T.centre[0], hy = T.centre[1];
   for (let k = 0; k < copies.length; k++) {
-    const c = copies[k], pl = c.index === 0 ? REST0 : copyPlace(plan, c, tau, size, dipOf);
+    const pl = copyPlace(T, copies[k], tau);
     places[k] = pl;
     let o = 3 * k * nv;
     if (!pl) { for (let v = 0; v < nv; v++, o += 3) { pos[o] = hx; pos[o + 1] = hy; pos[o + 2] = 0; } continue; }
@@ -237,4 +211,3 @@ export function mapTiling3D(T, u) {
   T.shown = shown; T.u = u;
   return T;
 }
-const REST0 = Object.freeze({ A: Object.freeze({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 }), kind: 'rest', s: 1, lift: 0, axis: null });
