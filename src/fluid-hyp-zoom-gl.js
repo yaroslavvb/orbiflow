@@ -14,7 +14,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
-import { assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
+import { assignZoomCoreProgs, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
 import {
@@ -119,17 +119,11 @@ export function createFluidHypZoomGL(
     walls.bind(rt, u, 0);
     bindWin(u);
     bindCamera(u);
-    bindStreamInk(u, 1);
+    bindStreamInk(gl, u, flowOfInk(), 1, sinceInk);
   }
 
-  /** What a stream's ink asks: the flow that last carried the window's dye (the fine projection where the step made
-   *  one at one scale, else the window's own grid), and for how long. */
-  function bindStreamInk(u, unit) {
-    if (u.uInkFlow == null) return;
-    gl.uniform1i(u.uInkFlow, (!st.multiscale && projectedSize && coarse.fbo() ? coarse.fbo() : rt.getFbos().vel.read).attach(unit));
-    gl.uniform1f(u.uInkGap, streamInkGap(sinceInk));
-    if (u.uInkLate != null) gl.uniform1f(u.uInkLate, streamInkLate(streamInkGap(sinceInk)));
-  }
+  /** The flow that last carried the window's dye: the fine projection where the step made one at one scale, else the window's own. */
+  const flowOfInk = () => (!st.multiscale && projectedSize && coarse.fbo() ? coarse.fbo() : rt.getFbos().vel.read);
 
   // (what a filling from the piece alone starts from: nothing of the window's own. The window lies where it lies)
   const nothing = { fresh: true, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0 };
@@ -203,7 +197,7 @@ export function createFluidHypZoomGL(
     gl.uniform4fv(u.uSplatQR, pack.qr);
     gl.uniform4fv(u.uPktColor, pack.color);
     gl.uniform2fv(u.uPktRange, pack.range);
-    bindStreamInk(u, 2);
+    bindStreamInk(gl, u, flowOfInk(), 2, sinceInk);
     if (coarsely) {
       rt.blit(small.fbo, w, h);
       coarse.blendInto(dye.read.fbo, grid.dyeW, grid.dyeH);

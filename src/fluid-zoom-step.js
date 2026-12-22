@@ -3,6 +3,7 @@
 // finishZoomReproject).
 
 import { resolveViscosityTuning } from './fluid-quality.js';
+import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { setUniform1fIf } from './fluid-zoom-runtime.js';
 import { advanceBlend } from './fluid-zoom-core.js';
 
@@ -31,6 +32,14 @@ export function bindZoomShiftExtras(gl, u, st, {
     gl.uniform1f(u.uCascadeAmp, (plain || !st.multiscale) ? 0 : vt.cascadeScale * cascadeCurlScale);
   }
   setUniform1fIf(gl, u.uTime, simTime);
+}
+
+/** What a stream's ink asks of a window (zStreamNozzle): the flow that last carried its dye, and for how long, `since` seconds. */
+export function bindStreamInk(gl, u, flow, unit, since) {
+  if (u.uInkFlow == null) return;
+  gl.uniform1i(u.uInkFlow, flow.attach(unit));
+  gl.uniform1f(u.uInkGap, streamInkGap(since));
+  if (u.uInkLate != null) gl.uniform1f(u.uInkLate, streamInkLate(streamInkGap(since)));
 }
 
 /** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. */
