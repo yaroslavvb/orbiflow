@@ -50,7 +50,7 @@ export function kindsAt(set, still, t, spans = false, expo = null) {
 // ---- the empty bands and the outlines
 /**
  * Every scroll that is laid, empty: a faint tint, a small one's as strong as the scroll is there. (laid.pole: a scroll
- * that lies over a globe's far point, drawn inside out; see layLimb)
+ * that lies over a globe's far point, drawn inside out; see clocks-pieces.js, layLimb)
  */
 function fillEmpties(h, laid, dark, still) {
   // SC7: when still (Scrolls), full-size scrolls (s === laid, body === 1) are wholly covered by the opaque fill after it.
@@ -111,7 +111,7 @@ function slidParts(paths, slid, parts) {
   for (const it of slid) if (own[it.lod]) pathFor(paths, it.px).addPath(own[it.lod], it.mat);
 }
 
-/** Scrolls whose part between two fronts lies over a globe's far point (`over`: the scroll, its model and the two places, one scroll after another), each filled by itself, inside out: see layLimb. */
+/** Scrolls whose part between two fronts lies over a globe's far point (`over`: the scroll, its model and the two places, one scroll after another), each filled by itself, inside out: see clocks-pieces.js, layLimb. */
 function fillInsideOut(g, over) {
   for (let q = 0; q < over.length; q += 4) {
     const it = over[q], M = over[q + 1], lim = it.limb;

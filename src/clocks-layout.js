@@ -96,7 +96,7 @@ export function createClocksLayout() {
       // of copy, the scrolls drawn in pieces that are not all there yet, by that step)
       both: mk(), sizes: [], fill: mk(), edge: mk(), pole: mk(), poled: false, items: Array.from({ length: N0 }, () => []), faint: Array.from({ length: N0 }, () => []),
       // (the scrolls drawn with straight sides, by kind of copy: their full parts change by a fraction of a pixel
-      // from frame to frame, and are kept as one path for each kind while that fraction is small: see paint)
+      // from frame to frame, and are kept as one path for each kind while that fraction is small: clocks-paint.js, paintSmall)
       flats: Array.from({ length: N0 }, () => []), flatKept: Array.from({ length: N0 }, () => null),
       // (and those laid as the scroll's own outline stretched and slid: { lod, mat })
       slid: Array.from({ length: N0 }, () => []),

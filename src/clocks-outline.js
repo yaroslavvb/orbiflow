@@ -22,7 +22,7 @@ export function smoothAll(g, pts, n) {
     const x1 = pts[2 * i], y1 = pts[2 * i + 1], x2 = pts[2 * j], y2 = pts[2 * j + 1];
     g.bezierCurveTo(x1 + (x2 - pts[2 * h]) / 6, y1 + (y2 - pts[2 * h + 1]) / 6, x2 - (pts[2 * k] - x1) / 6, y2 - (pts[2 * k + 1] - y1) / 6, x2, y2);
   }
-  // (the last arc ends where the first began. No closePath here or anywhere in this file: in Chrome, closing a
+  // (the last arc ends where the first began. No closePath here or anywhere the Clocks lay a path: in Chrome, closing a
   // figure of a path that already holds thousands of figures takes time by the length of the whole path, and a
   // frame's paths took a third of a second to build. A fill closes each figure by itself; a stroked outline ends on
   // its first point, under round caps.)
@@ -75,7 +75,7 @@ export function smoothRun(g, pts, n, a, b, start, lo = -Infinity, hi = Infinity)
 }
 
 /** The same stretch with straight sides: for a scroll so small that a curve between two of its points is under a pixel long. */
-export function flatRun(g, pts, n, a, b, start) {
+function flatRun(g, pts, n, a, b, start) {
   const s = Math.floor(a), f = a - s, i = ((s % n) + n) % n, j = i + 1 < n ? i + 1 : 0;
   const x = pts[2 * i] + f * (pts[2 * j] - pts[2 * i]), y = pts[2 * i + 1] + f * (pts[2 * j + 1] - pts[2 * i + 1]);
   if (start) g.moveTo(x, y); else g.lineTo(x, y);
@@ -91,7 +91,7 @@ export function flatRun(g, pts, n, a, b, start) {
 // the scroll is cut by it once or many times. `back[i]`: the point i is hidden. `limb`: { cx, cy, R }.
 export const turnTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
 /** Whether the place s of the outline is hidden (both points it lies between are), and then its angle on the limb. */
-export function limbPlace(pts, n, s, back, limb, out) {
+function limbPlace(pts, n, s, back, limb, out) {
   const e = Math.floor(s), t = s - e, i = ((e % n) + n) % n, j = i + 1 < n ? i + 1 : 0;
   if (!back[i] || (t > 0 && !back[j])) return false;
   const ai = Math.atan2(pts[2 * i + 1] - limb.cy, pts[2 * i] - limb.cx);
@@ -99,7 +99,7 @@ export function limbPlace(pts, n, s, back, limb, out) {
   return true;
 }
 /** Along the limb from the angle a to the angle b, the short way. */
-export function limbArc(g, limb, a, b) {
+function limbArc(g, limb, a, b) {
   const d = turnTo(a, b);
   if (Math.abs(d) > 1e-9) g.arc(limb.cx, limb.cy, limb.R, a, a + d, d < 0);
 }
@@ -164,6 +164,7 @@ export function band(g, it, M, x0, x1, ka, kb) {
   smoothRun(g, pts, n, tip + x0, tip + x1, true, ka === 0 ? -Infinity : tip + ka, kb === last ? Infinity : tip + kb);
   smoothRun(g, pts, n, tip - x1, tip - x0, false, kb === last ? -Infinity : tip - kb, ka === 0 ? Infinity : tip - ka);
 }
+
 /** Whether the place (px, py) is inside the closed outline of the first n of the points pts (x, y pairs). */
 export function ptInPoly(px, py, pts, n) {
   let inside = false;
