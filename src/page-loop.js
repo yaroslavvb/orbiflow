@@ -2,9 +2,7 @@
 
 import { loop, request } from './loop.js';
 import { perf } from './perf.js';
-import { retarget, mix } from './figure.js';
 import { euclidSubtype } from './euclid-chart.js';
-import { rampedMotion } from './chain-gl-geom.js';
 import { createTorusPrint } from './torus-print.js';
 import { isMotif, usesScrollLayout } from './motifs.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
@@ -12,6 +10,7 @@ import { ask, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
 import { createPageMotion } from './page-motion.js';
 import { createPageLod, untilRest, NAME_REST } from './page-lod.js';
+import { createPagePlayExposure } from './page-play-exposure.js';
 import { createPageTiler } from './page-tiler.js';
 import { createPageDraw3 } from './page-draw3.js';
 import { createPageBareFluid } from './page-bare-fluid.js';
@@ -64,8 +63,8 @@ export function createPageLoop(deps) {
 
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
-  const { setDraw3First, renderSurface } = createPageDraw3({
-    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, pageFidelity, fstate,
+  const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
   });
   const spanWavesRender = perf.registerStage('waves.render');
   const { meter, governor, afterFrameFidelity } = pageFidelity;
@@ -84,10 +83,8 @@ export function createPageLoop(deps) {
 
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
   const last = { blurred: false, reproj: false, dark: isDark() };
+  const { keepPlayExposure, easePlayExposure } = createPagePlayExposure({ page, still, shown2, disc, playCtrl, activeChart, fstate, last });
   let animatedScrollFallback = false;
-  // A paused view stays fixed. For Voronoi, shorten the last actual
-  // exposure over a few draws instead of sharpening every line at once.
-  let playExposure = null;
   let frameDrawCount = 0;
   let blurredDrawCount = 0;
   let slideSettleFrames = 0;
@@ -199,10 +196,7 @@ export function createPageLoop(deps) {
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
       last.blurred = blurNow || fstate.fluidShutNow;
-      if (!blurNow) playExposure = null;
-      else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && page.print.kind === 'chain' && fstate.motion) {
-        playExposure = { model: page.view.m, chart: activeChart(), motion: fstate.motion, t };
-      }
+      keepPlayExposure(t, blurNow);
 
       // (is the fluid still running, and was this a frame drawn for motion: src/frame-state.js, drawn)
       drawnIn.animatedScrollFallback = animatedScrollFallback;
@@ -238,25 +232,7 @@ export function createPageLoop(deps) {
     fstate.hadSlide = !!page.hand.pendingSlide;
     fstate.hadPhase = phases.length > 0;
     fstate.preScene = flushSlide(true);
-    if (phases.length) {
-      const ph = phases[0];
-      let phaseAt = page.figure.phaseAt;
-      if (!phaseAt) { phaseAt = t; page.figure.phaseAt = t; }
-      const u = still || ph.seconds <= 0 ? 1 : Math.min(1, (t - phaseAt) / (1000 * ph.seconds)), e = u * u * (3 - 2 * u);
-      page.figure.now3 = mix(ph.from, ph.to, e);
-      if (u >= 1) {
-        phases.shift();
-        page.figure.phaseAt = 0;
-        if (!phases.length) {
-          page.figure.layoutStale = false;
-          const nextL = retarget(ph.to, viewOf());
-          page.figure.L = nextL;
-          page.figure.now3 = nextL;
-          touch();
-        }
-      }
-      page.pane.dirty3 = true;
-    }
+    if (phases.length) stepPhase(t, phases);
     const cam0 = snapshotCamera();
     // (no hand and no Play has moved the picture since the last frame: where the view stands now is where it rests)
     if (page.view.moves === movesAtFrameEnd) camAcc.atRest(cam0);
@@ -282,14 +258,7 @@ export function createPageLoop(deps) {
     stepIn.didMove = didMove; stepIn.lastFrameBlurred = last.blurred; stepIn.lastFrameReproj = last.reproj;
     frameAfterStep(stepIn, stepAsk, fstate.step);
     if (fstate.restSnap) resetLodGov();
-    if (playExposure && !playing) {
-      const age = (t - playExposure.t) / 100;
-      if (age > 0 && age < 1 && fstate.restSnap && last.blurred && !swiping && !gliding &&
-          !disc.hasHand() && !fstate.hadSlide && !fstate.hadPhase && shown2() && page.print.kind === 'chain' &&
-          playExposure.model === m && playExposure.chart === activeChart()) {
-        fstate.motion = rampedMotion(playExposure.motion, (1 - age) ** 2 * (1 + 2 * age));
-      } else playExposure = null;
-    }
+    easePlayExposure(t, m, stepIn);
   }, { order: 10, perfSpan: false });
 
   loop.registerStage('pane.sync', (ctx) => {

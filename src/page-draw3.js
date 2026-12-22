@@ -1,20 +1,55 @@
 // page-draw3.js — a frame of the Surface: the figure is posed as the page has it now, and the stage draws it; or the
-// stage takes a step of its own, for what moves there by itself.
+// stage takes a step of its own, for what moves there by itself. A figure on its way from one layout to another (a cut,
+// a join) goes on by stepPhase, before the frame is drawn.
 
 import { perf } from './perf.js';
-import { pose, capOf } from './figure.js';
+import { pose, capOf, mix, retarget } from './figure.js';
 import { keyOf } from './tree.js';
 
 const NOOP_GPU = () => {};
+const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, pageFidelity, fstate,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
   let draw3First = true;
 
   function setDraw3First(v) { draw3First = !!v; }
+
+  function stepPhase(t, phases) {
+    const ph = phases[0];
+    let phaseAt = page.figure.phaseAt;
+    if (!phaseAt) { phaseAt = t; page.figure.phaseAt = t; }
+    const u = still || ph.seconds <= 0 ? 1 : Math.min(1, (t - phaseAt) / (1000 * ph.seconds)), e = u * u * (3 - 2 * u);
+    page.figure.now3 = mix(ph.from, ph.to, e);
+    if (u >= 1) {
+      phases.shift();
+      page.figure.phaseAt = 0;
+      if (!phases.length) {
+        page.figure.layoutStale = false;
+        const nextL = retarget(ph.to, viewOf());
+        page.figure.L = nextL;
+        page.figure.now3 = nextL;
+        touch();
+      }
+    }
+    page.pane.dirty3 = true;
+  }
+
+  // The loop about two chosen features: the plane it goes round in, how far, and the cap where that one is still.
+  function loopCapOf(sel, now3, view, P) {
+    const eyeAt = stage.eye ? stage.eye() : null;
+    page.figure.eyeAt = eyeAt;
+    const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
+    if (!p) return null;
+    const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
+    let n = cr(a, b);
+    if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cr(a, cap.u);
+    const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+    return { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
+  }
 
   function draw3(now, pace = null) {
     ensureLayoutFresh();
@@ -24,20 +59,7 @@ export function createPageDraw3({
       const guest = page.figure.guestFigure, view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : page.figure.now3, P = pose(now3, view), sel = guest ? [] : page.choice.sel, selected = new Set(sel.map(keyOf));
       const active = page.choice.active;
       if (active !== null) selected.add('c' + active);
-      let loopCap = null;
-      if (sel.length === 2) {
-        const eyeAt = stage.eye ? stage.eye() : null;
-        page.figure.eyeAt = eyeAt;
-        const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
-        if (p) {
-          const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
-          const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-          let n = cr(a, b);
-          if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cr(a, cap.u);
-          const nl = Math.hypot(n[0], n[1], n[2]) || 1;
-          loopCap = { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
-        }
-      }
+      const loopCap = sel.length === 2 ? loopCapOf(sel, now3, view, P) : null;
       const F = page.view.feats, FA = page.view.featAt, decomposing = page.layout.decomposing;
       stage.setCuff(decomposing, still || !page.figure.cuffSet); page.figure.cuffSet = true;
       stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: page.hand.twisting, selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!page.figure.guestFrame }, { defer: true });
@@ -76,5 +98,5 @@ export function createPageDraw3({
     if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
   }
 
-  return { setDraw3First, renderSurface };
+  return { setDraw3First, stepPhase, renderSurface };
 }

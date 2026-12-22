@@ -197,6 +197,7 @@
     "src/page-meters.js": "meters",
     "src/page-motion.js": "motion",
     "src/page-pen.js": "ui",
+    "src/page-play-exposure.js": "pane",
     "src/page-play.js": "motion",
     "src/page-pops.js": "ui",
     "src/page-popups.js": "ui",
