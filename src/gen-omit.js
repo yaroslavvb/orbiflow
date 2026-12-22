@@ -22,6 +22,31 @@ function flatLineOf(at, dir) {
   return x < -1e-7 || (Math.abs(x) <= 1e-7 && y < 0) ? { n: [-x, -y], c: -c } : { n: [x, y], c };
 }
 
+/** The copies of x that at most `steps` of the piece's own motions bring it to: x, and each other once. move(g, y): what g makes of a copy. */
+function copiesNear(x, faces, steps, move, same) {
+  const out = [x];
+  let frontier = [x];
+  for (let d = 0; d < steps; d++) {
+    const next = [];
+    for (const y of frontier) for (const g of faces) {
+      const z = move(g, y);
+      if (!out.some((v) => same(z, v))) { out.push(z); next.push(z); }
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+/** The motion back over the wall of a hyperbolic piece that the point q is most beyond, or null: q is in the piece. */
+const backOverWall = (walls, q0, q1, q2) => {
+  let best = null, bd = q2 * (1 - 1e-9);
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i].w, dd = q2 * w[2] - q0 * w[0] - q1 * w[1];
+    if (dd < bd) { bd = dd; best = walls[i].gInv; }
+  }
+  return best;
+};
+
 /**
  * Build a fast matcher in `grp` (base domain) coordinates for the generator matrix `M`,
  * or null if `M` draws no mark/line that overlaps G-layer symbols (e.g. translations or cusp horocycles).
@@ -60,19 +85,9 @@ export function createGenOmit(kind, grp, M) {
         if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-5)) nearPts.push(q);
       }
     } else {
-      nearPts = [centre];
-      let frontier = [centre];
-      for (let d = 0; d < 2; d++) {
-        const next = [];
-        for (const p of frontier) for (const w of grp.faces) {
-          const wp = apply3(w, p);
-          const q = kind === 'H' ? onH(wp) : [wp[0], wp[1], 1];
-          if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5)) {
-            nearPts.push(q); next.push(q);
-          }
-        }
-        frontier = next;
-      }
+      nearPts = copiesNear(centre, grp.faces, 2,
+        (w, p) => { const q = apply3(w, p); return kind === 'H' ? onH(q) : [q[0], q[1], 1]; },
+        (q, v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5);
     }
   }
 
@@ -117,28 +132,16 @@ export function createGenOmit(kind, grp, M) {
         flatFamilies.push(f);
       }
     } else {
-      nearLines = [normHLine(line[0], line[1], line[2])];
-      let frontier = [nearLines[0]];
-      for (let d = 0; d < 3; d++) {
-        const next = [];
-        for (const l of frontier) for (const w of grp.faces) {
-          const wl = apply3(w, l), u = normHLine(wl[0], wl[1], wl[2]);
-          if (!nearLines.some((v) => sameVec3(u, v, 1e-5))) { nearLines.push(u); next.push(u); }
-        }
-        frontier = next;
-      }
+      nearLines = copiesNear(normHLine(line[0], line[1], line[2]), grp.faces, 3,
+        (w, l) => { const u = apply3(w, l); return normHLine(u[0], u[1], u[2]); },
+        (u, v) => sameVec3(u, v, 1e-5));
     }
   }
 
   const foldHPoint = (x0, x1) => {
-    const walls = set.walls;
     let q0 = x0, q1 = x1, q2 = Math.hypot(1, x0, x1);
     for (let s = 0; s < 400; s++) {
-      let best = null, bd = q2 * (1 - 1e-9);
-      for (let i = 0; i < walls.length; i++) {
-        const w = walls[i].w, dd = q2 * w[2] - q0 * w[0] - q1 * w[1];
-        if (dd < bd) { bd = dd; best = walls[i].gInv; }
-      }
+      const best = backOverWall(set.walls, q0, q1, q2);
       if (!best) break;
       const nq0 = best[0] * q0 + best[1] * q1 + best[2] * q2;
       const nq1 = best[3] * q0 + best[4] * q1 + best[5] * q2;
@@ -185,16 +188,11 @@ export function createGenOmit(kind, grp, M) {
   };
 
   const hasHLineVec = (n0, n1, n2) => {
-    const walls = set.walls;
     const invL = 1 / Math.sqrt(1 + n2 * n2);
     let q0 = n2 * n0 * invL, q1 = n2 * n1 * invL, q2 = (1 + n2 * n2) * invL;
     let u0 = n0, u1 = n1, u2 = n2;
     for (let s = 0; s < 400; s++) {
-      let best = null, bd = q2 * (1 - 1e-9);
-      for (let i = 0; i < walls.length; i++) {
-        const w = walls[i].w, dd = q2 * w[2] - q0 * w[0] - q1 * w[1];
-        if (dd < bd) { bd = dd; best = walls[i].gInv; }
-      }
+      const best = backOverWall(set.walls, q0, q1, q2);
       if (!best) break;
       const nq0 = best[0] * q0 + best[1] * q1 + best[2] * q2;
       const nq1 = best[3] * q0 + best[4] * q1 + best[5] * q2;

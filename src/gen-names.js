@@ -31,6 +31,12 @@ const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('
 /** After a second, a third generator of one name: ∗2₁–∗2₂, ∗2₁–∗2₂′ (the two sides of a mirror with two corners). */
 const PRIMES = ['', '′', '″', '‴'];
 
+/** The kinds of features that are places, and what a place's title says before its name. */
+const TITLES = {
+  cone: 'Cone point', corner: 'Mirror corner', 'ideal-corner': 'Ideal corner', cusp: 'Cusp', port: 'Handle', funnel: 'Funnel',
+  halfFunnel: 'Half-funnel', mirror: 'Mirror', cross: 'Crosscap', crown: 'Mirror',
+};
+
 /**
  * The surface's named places, in the order of their colours: cone points, mirrors' corners (those of a mirror with
  * corners one by one), cusps, handles' ports, funnels, half-funnels, mirrors, crosscaps. Each
@@ -52,8 +58,7 @@ export function namedPlaces(m) {
   }
   const crownSeen = new Map();
   for (const feat of feats) {
-    if (!feat || feat.kind === 'sphere') continue;
-    if (feat.kind === 'end') continue;
+    if (!TITLES[feat.kind]) continue;
     if (feat.kind === 'crown' && Array.isArray(feat.corners) && feat.corners.length) {
       for (let j = 0; j < feat.corners.length; j++) {
         const ci = feat.corners[j];
@@ -81,30 +86,11 @@ export function namedPlaces(m) {
       color: feat.color || null,
       order: feat.order,
     };
-    if (feat.kind === 'cone') {
-      out.push({ ...base, f: feat.end?.f ?? feat.i, title: `Cone point ${feat.name}` });
-    } else if (feat.kind === 'corner' || feat.kind === 'ideal-corner') {
-      out.push({
-        ...base,
-        f: feat.i,
-        k: feat.end?.k,
-        title: feat.kind === 'ideal-corner' ? `Ideal corner ${feat.name}` : `Mirror corner ${feat.name}`,
-      });
-    } else if (feat.kind === 'cusp') {
-      out.push({ ...base, f: feat.end?.f ?? feat.i, title: `Cusp ${feat.name}` });
-    } else if (feat.kind === 'port') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, s: feat.end?.s ?? 0, title: `Handle ${feat.name}` });
-    } else if (feat.kind === 'funnel') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, title: `Funnel ${feat.name}` });
-    } else if (feat.kind === 'halfFunnel') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, title: `Half-funnel ${feat.name}` });
-    } else if (feat.kind === 'mirror') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, title: `Mirror ${feat.name}` });
-    } else if (feat.kind === 'cross') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, title: `Crosscap ${feat.name}` });
-    } else if (feat.kind === 'crown') {
-      out.push({ ...base, f: feat.i, cut: feat.cut, title: `Mirror ${feat.name}` });
-    }
+    const title = `${TITLES[feat.kind]} ${feat.name}`;
+    if (feat.kind === 'cone' || feat.kind === 'cusp') out.push({ ...base, f: feat.end?.f ?? feat.i, title });
+    else if (feat.kind === 'corner' || feat.kind === 'ideal-corner') out.push({ ...base, f: feat.i, k: feat.end?.k, title });
+    else if (feat.kind === 'port') out.push({ ...base, f: feat.i, cut: feat.cut, s: feat.end?.s ?? 0, title });
+    else out.push({ ...base, f: feat.i, cut: feat.cut, title });
   }
   return out;
 }
@@ -112,6 +98,8 @@ export function namedPlaces(m) {
 /** A handle's name from one of its ports': o⁻ and o⁺ are the two sides of the handle o. */
 export const handleName = (portLabel) => String(portLabel || 'o').replace(/[⁻⁺]$/, '');
 
+/** The shape of a generator's mark, by its kind (describeIso's type); but a turn of a known order has that order's own. */
+const SHAPES = { mirror: 'mirror', turn: 'turn', roto: 'turn', slide: 'slide', glide: 'glide', limit: 'ideal' };
 /**
  * What a chip draws beside a name (gen-chip.js): the shape, the order of a point's mark, and the colours.
  *   'mark'    a cone point or a corner: the crystallographer's mark of its order, in its colour
@@ -121,12 +109,7 @@ export const handleName = (portLabel) => String(portLabel || 'o').replace(/[⁻�
  */
 function iconOf(kind, places) {
   const colors = places.map((p) => p.color).filter(Boolean);
-  if (kind === 'turn') return { shape: 'mark', order: places[0].order, colors };
-  if (kind === 'limit') return { shape: 'ideal', colors };
-  if (kind === 'mirror') return { shape: 'mirror', colors };
-  if (kind === 'glide') return { shape: 'glide', colors };
-  if (kind === 'slide') return { shape: 'slide', colors };
-  return { shape: 'spot', colors };
+  return kind === 'turn' ? { shape: 'mark', order: places[0].order, colors } : { shape: SHAPES[kind], colors };
 }
 
 /** The chip of a place of Reload's list: the same as the generator's that is named after it. */
@@ -143,17 +126,16 @@ export function placeIcon(pt) {
 
 /** A generator's name from the places it belongs to: { kind, label, parts: [{ text, color }], icon, ends: [id…] }. */
 function nameFrom(kind, places, text = null) {
-  const sorted = places.slice();
   let label, parts;
   if (text !== null) { label = text; parts = [{ text, color: (places[0] && places[0].color) || null }]; }
-  else if (sorted.length === 2 && sorted[0].id !== sorted[1].id) {
-    label = sorted[0].label + '–' + sorted[1].label;
-    parts = [{ text: sorted[0].label, color: sorted[0].color }, { text: '–', color: null }, { text: sorted[1].label, color: sorted[1].color }];
+  else if (places.length === 2 && places[0].id !== places[1].id) {
+    label = places[0].label + '–' + places[1].label;
+    parts = [{ text: places[0].label, color: places[0].color }, { text: '–', color: null }, { text: places[1].label, color: places[1].color }];
   } else {
-    label = sorted[0].label;
-    parts = [{ text: label, color: sorted[0].color }];
+    label = places[0].label;
+    parts = [{ text: label, color: places[0].color }];
   }
-  return { kind, label, parts, icon: iconOf(kind, sorted), ends: sorted.map((p) => p.id) };
+  return { kind, label, parts, icon: iconOf(kind, places), ends: places.map((p) => p.id) };
 }
 
 /** Names that are one another's get a mark: the second ∗2₁–∗2₂ is ∗2₁–∗2₂′. `list`: [{ label, parts, … }], changed in place. */
@@ -172,9 +154,8 @@ export function tellApart(list) {
   return list;
 }
 
-/** The word for a generator that belongs to no feature, and the shape of its mark: what it is. */
+/** The word for a generator that belongs to no feature: what it is. */
 const WORDS = { mirror: 'Mirror', turn: 'Turn', roto: 'Rotoreflection', slide: 'Slide', glide: 'Glide', limit: 'Horocycle' };
-const SHAPES = { mirror: 'mirror', turn: 'turn', roto: 'turn', slide: 'slide', glide: 'glide', limit: 'ideal' };
 /**
  * The name of a generator of no feature: the word for its kind (describeIso's type), with its number `n` where the
  * list has several (0: the only one). A turn of a known `order` has that order's mark, in no feature's colour.
@@ -282,6 +263,8 @@ export function createGenNamer(m, base, p0 = null) {
   const offCentre = (p, c) => (kind === 'E' ? Math.hypot(p[0] - c[0], p[1] - c[1]) / scale
     : kind === 'S' ? 1 - Math.abs(p[0] * c[0] + p[1] * c[1] + p[2] * c[2])
     : Math.max(0, -mdot(p, c) - 1));
+  /** On the sphere: the circle, a mirror's or a crosscap's (`of`), whose pole is v or the point opposite. */
+  const circleOf = (of, v) => points().find((t) => t.pole && byId.get(t.id).kind === of && offCentre(t.pole, v) < EPS);
   /** A line of the model as { off(p), t(p), tInf(X) }: how far p is from it, and where along it p stands, counted from the foot of the piece's own point. */
   function lineOf(what) {
     if (kind === 'E') {
@@ -328,7 +311,7 @@ export function createGenNamer(m, base, p0 = null) {
       // (a round surface's crosscap: the turn with a reflection whose axis is the pole of the crosscap's circle, and
       //  the map to the point opposite, which is the crosscap of × itself)
       const xs = places.filter((p) => p.kind === 'cross');
-      const hit = what.antipodal || !what.centre ? null : all.find((t) => t.pole && byId.get(t.id).kind === 'cross' && 1 - Math.abs(t.pole[0] * what.centre[0] + t.pole[1] * what.centre[1] + t.pole[2] * what.centre[2]) < EPS);
+      const hit = what.antipodal || !what.centre ? null : circleOf('cross', what.centre);
       const pl = hit ? byId.get(hit.id) : xs.length === 1 ? xs[0] : null;
       return pl ? nameFrom('glide', [pl]) : null;
     }
@@ -413,7 +396,7 @@ export function createGenNamer(m, base, p0 = null) {
     // that is a feature meets no other mirror, or it would have a corner: one of its points on the line is enough.)
     const mirrors = places.filter((p) => p.kind === 'mirror');
     if (kind === 'S') {
-      const hit = all.find((t) => t.pole && byId.get(t.id).kind === 'mirror' && 1 - Math.abs(t.pole[0] * what.axis[0] + t.pole[1] * what.axis[1] + t.pole[2] * what.axis[2]) < EPS);
+      const hit = circleOf('mirror', what.axis);
       if (hit) return nameFrom('mirror', [byId.get(hit.id)]);
     }
     const own = on.find((e) => e.pl.kind === 'mirror');
