@@ -11,11 +11,11 @@ import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
-import { nowMs } from './browser.js';
+import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel, sizeCanvas, touchScreen,
+  probeFormat, safeDel, sizeCanvas,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {

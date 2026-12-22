@@ -1,10 +1,11 @@
 // pattern-gestures.js — pointer, wheel, inertia, two-finger touch, and Safari trackpad gesture controller
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
+import { calmMotion } from './browser.js';
 import { createHandChart, fingerAt, wrapPi } from './hand-chart.js';
 import { isRadialChart } from './radial-chart.js';
 import {
-  calmMotion, flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
+  flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';

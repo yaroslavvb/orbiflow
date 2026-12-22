@@ -27,10 +27,10 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics, sizeCanvas,
+  createGlBuffer, createColorTex, attachTex2D, fenceMetrics, sizeCanvas,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { nowMs } from './browser.js';
+import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
 

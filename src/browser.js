@@ -3,3 +3,12 @@
 
 /** The time in ms, on the page's own clock (the day's, where there is none). */
 export const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+/** Whether the reader asks for less motion: nothing then runs on after the hand, slides or fades. */
+export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Whether the window's first pointer is a coarse one. */
+export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+/** Whether this is a screen for fingers: a coarse pointer, or touch points and no fine pointer. */
+export const touchScreen = () => coarsePointer()
+  || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);

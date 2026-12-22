@@ -1,6 +1,7 @@
 // page-dom.js — the page's own elements, and what does not change while its window is open.
 //   createPageDom() → { $, search, hash, framed, still, iosGuest, activeTouchPtrs, activeAllPtrs, …the elements by name }
 
+import { calmMotion } from './browser.js';
 import { isIosThirdPartyWebKit } from './vendor/motion/ios-120hz.js';
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="27" r="24" fill="#80c9bf"/><circle cx="50" cy="75" r="22" fill="#80c9bf"/><rect x="34" y="47" width="32" height="7" rx="3" fill="#22222a"/></svg>';
@@ -23,7 +24,7 @@ export function createPageDom() {
     /** Whether the page stands in a frame of another page (Spacesheep's, or a report's). */
     framed: (() => { try { return window.parent !== window; } catch { return true; } })(),
     /** Whether the reader asks for little motion. */
-    still: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    still: calmMotion(),
     /** Chrome and the like on iOS: WebKit in another browser's window (vendor/motion/ios-120hz.js). */
     iosGuest,
     /** The fingers that are down on the page now, and all pointers that are (page-ui-input.js keeps both). */

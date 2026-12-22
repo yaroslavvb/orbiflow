@@ -8,6 +8,8 @@
 // five keys of the bar while the room under them was empty. The rule for all of them is here, in rectangles alone
 // ({ l, t, r, b }, pixels of the window), so that it can be tried without a browser (test/float-place.test.js).
 
+import { calmMotion } from './browser.js';
+
 /** Do two rectangles overlap, or stand nearer than `gap`? */
 export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 
@@ -221,7 +223,7 @@ export function scrollIntoSight(el, still) {
  * bar staying in sight. `inPage()` says whether the list stands in the page now, or floats, as its styles have it.
  */
 export function createDrawer(el) {
-  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = calmMotion();
   let timer = 0;
   const plain = () => { clearTimeout(timer); timer = 0; el.style.transition = ''; el.style.maxHeight = ''; };
   /** How tall it stands on its way open or shut; 0 where it is on no way. (Its key pressed twice quickly turns it back

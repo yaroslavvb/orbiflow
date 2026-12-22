@@ -21,8 +21,9 @@ import { mirrorInk4 } from './marks.js';
 import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL,
-  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, touchScreen,
+  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas,
 } from './gl-utils.js';
+import { touchScreen } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
 import { filterMarksForOmit } from './gen-omit.js';

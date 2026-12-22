@@ -5,6 +5,7 @@ import { CARDS, cardFor, hueOf, isGeneral, placeOf, tokenOf, HUE } from './cards
 import { cardHtml, everyoneHtml, fieldHtml, personHtml } from './about-html.js';
 import { focusQuiet } from './pop-card.js';
 import { attachPull } from './sheet-pull.js';
+import { calmMotion } from './browser.js';
 
 export { geometryWords, shapeWords } from './about-html.js';
 
@@ -144,7 +145,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
   //  begins on the sheet's head, or on the card when it is scrolled to its top)
   const pull = attachPull(dlg, dlg.querySelector('.about-sheet'), {
     free: (t) => !!t.closest('.about-head') || (!!t.closest('.about-sheet') && body.scrollTop <= 0),
-    still: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    still: calmMotion,
     go: () => close(),
   });
 

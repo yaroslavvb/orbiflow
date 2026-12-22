@@ -48,6 +48,7 @@ import {
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
 import { mix3 } from '../../gl-math.js';
 import { sizeCanvas } from '../../gl-utils.js';
+import { calmMotion } from '../../browser.js';
 
 const TAU = 2 * Math.PI;
 
@@ -368,7 +369,7 @@ export function createPattern(canvas, opts = {}) {
   let vRev = false, bRev = false;
   let vPsu = psuI(), bPsu = psuI();
   const vHand = () => (vRev ? -1 : 1), bHand = () => (bRev ? -1 : 1);
-  const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = calmMotion();
   let budget = H_FULL_MAX, emaMs = 8, hCache = null, hMidSamples = [], des = [], desAt = [], desRad = [], desExpNeg = [], desSamples = [], area = 1, stats = { tiles: 0, drawn: 0 };
   let smBuf = splineRoom(0);
   let raf = 0;

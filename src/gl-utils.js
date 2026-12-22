@@ -99,12 +99,6 @@ float hypEdgeFade() {
 /** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */
 export const GLOBE_SHADE_GLSL = 'mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0))';
 
-/** Whether the window's first pointer is a coarse one. */
-export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-/** Whether this is a screen for fingers: a coarse pointer, or touch points and no fine pointer. */
-export const touchScreen = () => coarsePointer()
-  || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
-
 /** Delete a GL object by the context's own method, if there is one. */
 export function safeDel(gl, method, obj) {
   if (!gl || !obj || typeof gl[method] !== 'function') return;

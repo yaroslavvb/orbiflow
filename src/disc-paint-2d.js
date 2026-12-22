@@ -23,14 +23,12 @@ import {
 import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
-import { nowMs } from './browser.js';
+import { calmMotion, nowMs } from './browser.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
 const TAU = 2 * Math.PI;
 export const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
-/** Does the visitor's machine ask for less motion? (names then change without a fade) */
-export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Begin the picture of a flat chart (the sphere's, or one of the plane's projected ones): clip to its disc, or to the
