@@ -121,6 +121,40 @@ const REMAP_CATMULL_GLSL = buildCatmull5TapGLSL({
   sample: (c) => `textureLod(tex, clamp(${c}, lo, hi), 0.0)`,
 });
 
+// (REMAP_FS on the plane: a place goes over by the change of the lattice's basis, uEuclidU. uIsVel: 1 the flow, 0 the ink, 2 the
+// sparks, whose picture holds their places) …
+const REMAP_PLANE_GLSL = `  if (uMode == 1) {
+    if (uIsVel == 2) {
+      vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
+      if (s.z >= 1.0e5) { o = s; return; }
+      vec2 nuv = fract(vec2(uEuclidU.x * s.x + uEuclidU.y * s.y, uEuclidU.z * s.x + uEuclidU.w * s.y));
+      o = vec4(nuv, s.z, s.w);
+      return;
+    }
+    vec2 uv = gl_FragCoord.xy / float(uRes);
+    vec2 oldUv = fract(vec2(uEuclidU.x * uv.x + uEuclidU.y * uv.y, uEuclidU.z * uv.x + uEuclidU.w * uv.y));
+    o = texture(uSrc, oldUv);
+    return;
+  }`;
+
+// … and the sparks on the disc: each place that their picture holds goes over by itself, and home to the new piece.
+const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
+    vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
+    if (s.z >= 1.0e5) { o = s; return; }
+    vec3 qs = uRemapInv * fromDisc(uvToZ(s.xy, uOldDomCenter, uOldDomHalf));
+    qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
+    for (int step = 0; step < 48; step++) {
+      if (step >= uMaxFoldSteps) break;
+      int best = worstWallSim(qs);
+      if (best < 0) break;
+      qs = overWallSim(qs, best);
+    }
+    vec2 uf = (toDisc(qs) - uNewDomCenter) / (2.0 * uNewDomHalf) + 0.5;
+    if (uf.x < 0.0 || uf.x > 1.0 || uf.y < 0.0 || uf.y > 1.0) { o = vec4(0.5, 0.5, 1.0e4, s.w); return; }
+    o = vec4(clamp(uf, 0.001, 0.999), s.z, s.w);
+    return;
+  }`;
+
 // The flow, the ink or the sparks of the piece before, read into the pictures of the piece that has taken its place.
 export const REMAP_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uSrc;
@@ -144,35 +178,8 @@ vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
 void main() {
-  if (uMode == 1) {
-    if (uIsVel == 2) {
-      vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
-      if (s.z >= 1.0e5) { o = s; return; }
-      vec2 nuv = fract(vec2(uEuclidU.x * s.x + uEuclidU.y * s.y, uEuclidU.z * s.x + uEuclidU.w * s.y));
-      o = vec4(nuv, s.z, s.w);
-      return;
-    }
-    vec2 uv = gl_FragCoord.xy / float(uRes);
-    vec2 oldUv = fract(vec2(uEuclidU.x * uv.x + uEuclidU.y * uv.y, uEuclidU.z * uv.x + uEuclidU.w * uv.y));
-    o = texture(uSrc, oldUv);
-    return;
-  }
-  if (uIsVel == 2) {
-    vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
-    if (s.z >= 1.0e5) { o = s; return; }
-    vec3 qs = uRemapInv * fromDisc(uvToZ(s.xy, uOldDomCenter, uOldDomHalf));
-    qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
-    for (int step = 0; step < 48; step++) {
-      if (step >= uMaxFoldSteps) break;
-      int best = worstWallSim(qs);
-      if (best < 0) break;
-      qs = overWallSim(qs, best);
-    }
-    vec2 uf = (toDisc(qs) - uNewDomCenter) / (2.0 * uNewDomHalf) + 0.5;
-    if (uf.x < 0.0 || uf.x > 1.0 || uf.y < 0.0 || uf.y > 1.0) { o = vec4(0.5, 0.5, 1.0e4, s.w); return; }
-    o = vec4(clamp(uf, 0.001, 0.999), s.z, s.w);
-    return;
-  }
+${REMAP_PLANE_GLSL}
+${REMAP_SPARKS_GLSL}
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec2 zNew = uvToZ(uv, uNewDomCenter, uNewDomHalf);
   float r2 = dot(zNew, zNew);

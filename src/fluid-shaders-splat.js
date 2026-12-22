@@ -177,22 +177,8 @@ const JET_OF_BATCH_GLSL = `      if (j >= uJetCount) break;
       int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
       float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));`;
 
-// The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
-export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
-uniform sampler2D uFoldDye;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
-float batchSplatW(float arg, float hard) {
-  if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
-  return arg < 14.0 ? exp(-arg) : 0.0;
-}
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 uv = gl_FragCoord.xy / float(uRes);
-  vec4 f = texelFetch(uFoldDye, ij, 0);
-  bool isInterior = uFuseSync == 0 || f.z > 0.5;
-  vec2 uvDom = isInterior ? uv : f.xy;
-  vec4 cur = isInterior ? texelFetch(uTarget, ij, 0) : texture(uTarget, uvDom);
-  if (uMode == 1) {
+// (BATCH_SPLAT_DYE_FS on the plane, where every copy of a jet has its place in the cell)
+const BATCH_INK_PLANE_GLSL = `  if (uMode == 1) {
     float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
     float friezeMask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uvDom.y) * smoothstep(1.0, 0.95, uvDom.y)) : 1.0;
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
@@ -212,7 +198,24 @@ ${JET_OF_BATCH_GLSL}
     }
     o = cur;
     return;
-  }
+  }`;
+
+// The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
+export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
+uniform sampler2D uFoldDye;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+float batchSplatW(float arg, float hard) {
+  if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
+  return arg < 14.0 ? exp(-arg) : 0.0;
+}
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 f = texelFetch(uFoldDye, ij, 0);
+  bool isInterior = uFuseSync == 0 || f.z > 0.5;
+  vec2 uvDom = isInterior ? uv : f.xy;
+  vec4 cur = isInterior ? texelFetch(uTarget, ij, 0) : texture(uTarget, uvDom);
+` + BATCH_INK_PLANE_GLSL + `
   vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
   if (dot(z, z) < 0.996) {
     float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
