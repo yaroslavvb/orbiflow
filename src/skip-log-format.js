@@ -101,7 +101,7 @@ export function eligibleForCollector(entry) {
     (entry?.diagnostics?.producer === undefined || entry.diagnostics.producer === 'human');
 }
 
-const OFF_WORDS = ['off', '0', 'false', 'none'];
+export const OFF_WORDS = ['off', '0', 'false', 'none'];
 
 /** Parse `?skiplog=...` or `#...&skiplog=...` from a URL search/hash pair. Returns `null` if absent, `''` if `off`. */
 export function parseSkipLogParam(search = '', hash = '') {

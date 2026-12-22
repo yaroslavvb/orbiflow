@@ -6,7 +6,7 @@ import {
   SKIP_LOG_OUTBOX_KEY,
   SKIP_LOG_ENDPOINT_KEY,
   SKIP_LOG_DISABLED_KEY,
-  AUTO_HOST_RE,
+  AUTO_HOST_RE, OFF_WORDS,
   safeStorageGet,
   safeStorageSet,
   parseSkipLogParam,
@@ -17,6 +17,7 @@ import {
 // The collector's hard limit applies to the whole UTF-8 body. The outbox
 // stores those bodies as JSON strings, so account for escaping separately.
 const HTTP_LIMIT = 64 * 1024;
+const QUEUE_MAX = 16, OUTBOX_BYTES = 32 * 1024;
 const BATCH_OVERHEAD = '{"episodes":[]}'.length - 1; // queue counts a comma per item
 const encoder = new TextEncoder();
 const byteLength = s => /[^\x00-\x7f]/.test(s) ? encoder.encode(s).length : s.length;
@@ -60,19 +61,14 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
     // Episode peaks and the first interaction can differ. Keep both, even
     // when the retry drops the gesture that supplied the peak. Bound the
     // nested fields so a damaged outbox entry cannot consume the budget.
+    const times = (src, ...keys) => Object.fromEntries(keys.filter(k => src[k] === null || Number.isFinite(src[k])).map(k => [k, src[k]]));
     const timings = src => {
-      const picked = {};
-      for (const k of ['inputToHandoffMs', 'inputToShownMs', 'firstInteractionMs'])
-        if (src[k] === null || Number.isFinite(src[k])) picked[k] = src[k];
-      const first = src.firstDraw;
+      const picked = times(src, 'inputToHandoffMs', 'inputToShownMs', 'firstInteractionMs'), first = src.firstDraw;
       if (first === null) picked.firstDraw = null;
       if (first && typeof first === 'object' && !Array.isArray(first)) {
-        const draw = {};
-        for (const k of ['inputToDrawMs', 'inputToHandoffMs', 'inputToShownMs', 'firstEventLatencyMs', 'lastEventLatencyMs'])
-          if (first[k] === null || Number.isFinite(first[k])) draw[k] = first[k];
+        const draw = picked.firstDraw = times(first, 'inputToDrawMs', 'inputToHandoffMs', 'inputToShownMs', 'firstEventLatencyMs', 'lastEventLatencyMs');
         for (const k of ['reason', 'missingReason'])
           if (typeof first[k] === 'string') draw[k] = first[k].slice(0, 64);
-        picked.firstDraw = draw;
       }
       return picked;
     };
@@ -178,6 +174,16 @@ function wireItem(entry, json, viewerEvidence) {
   return { entry, json, bytes };
 }
 
+// A timer that runs once, and says whether it is still to run.
+function onceTimer() {
+  let id = null;
+  return {
+    pending: () => id !== null,
+    cancel() { if (id !== null) { clearTimeout(id); id = null; } },
+    start(ms, run) { id = setTimeout(() => { id = null; run(); }, ms); id?.unref?.(); },
+  };
+}
+
 /** Create the localStorage ring-buffer persistence & batched HTTP/beacon collector queue. */
 export function createTelemetryTransport({
   storage = null, maxEntries = 40, defaultEndpoint = '', searchStr = '', hashStr = '',
@@ -186,7 +192,6 @@ export function createTelemetryTransport({
   getLastActivityAt = () => Date.now(), isPaused = () => false,
   customSend = null, fetchFn = null, sendBeaconFn = null, random = Math.random,
   requestTimeoutMs = 8000, backoffBaseMs = 15000, backoffMaxMs = 300000,
-  maxQueueItems = 16, outboxMaxBytes = 32768,
 } = {}, { compactReportForStorage, viewerEvidence } = {}) {
   let endpoint = '', outboxKey = '', epoch = 0;
   const localOnly = episodeProducer(searchStr, hashStr, isWebdriver) !== 'human';
@@ -220,7 +225,7 @@ export function createTelemetryTransport({
   function resolveEndpointSetting(rawVal) {
     if (localOnly) return '';
     const low = String(rawVal || '').trim().toLowerCase();
-    if (!low || low === 'off' || low === '0' || low === 'false' || low === 'none') {
+    if (!low || OFF_WORDS.includes(low)) {
       safeStorageSet(storage, SKIP_LOG_ENDPOINT_KEY, null);
       if (defaultEndpoint) safeStorageSet(storage, SKIP_LOG_DISABLED_KEY, '1');
       return '';
@@ -256,35 +261,25 @@ export function createTelemetryTransport({
   }
 
   outboxKey = destinationKey(endpoint);
-  let persistTimer = null, batchTimer = null, retryTimer = null, persistDirty = false;
-  let sleeping = false;
+  const persistTimer = onceTimer(), batchTimer = onceTimer(), retryTimer = onceTimer();
+  let persistDirty = false, sleeping = false;
   const sendQueue = [], beaconed = [];
   const pendingFetch = new Set();
   let sendQueueBytes = 0, consecutiveFailures = 0, backoffUntil = 0, circuitOpen = false;
   let retryAfterUntil = 0;
   let inFlight = 0, droppedCount = 0, sampleRate = 1, lastStatus = 0, lastError = '';
   let deferredFlush = false, hasPendingRetry = false;
-  const queueCap = Math.max(1, Math.round(maxQueueItems) || 16);
-  const outboxCapBytes = Math.max(1024, Math.round(outboxMaxBytes) || 32768);
   const batchLimit = Math.min(HTTP_LIMIT, batchMaxBytes);
-
-  function clearBatchTimer() {
-    if (batchTimer !== null) { clearTimeout(batchTimer); batchTimer = null; }
-  }
-
-  function clearRetryTimer() {
-    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-  }
 
   function resetTransportHealth() {
     retryAfterUntil = 0;
     consecutiveFailures = 0; backoffUntil = 0; circuitOpen = false; sampleRate = 1; lastStatus = 0; lastError = '';
-    clearRetryTimer();
+    retryTimer.cancel();
   }
 
   function clearSendQueue() {
-    clearBatchTimer();
-    clearRetryTimer();
+    batchTimer.cancel();
+    retryTimer.cancel();
     hasPendingRetry = false;
     sendQueue.length = 0; sendQueueBytes = 0;
   }
@@ -293,7 +288,7 @@ export function createTelemetryTransport({
     if (!outboxKey) return [];
     try {
       const rows = JSON.parse(safeStorageGet(storage, outboxKey));
-      return Array.isArray(rows) ? rows.filter(s => typeof s === 'string' && s && s.length <= outboxCapBytes) : [];
+      return Array.isArray(rows) ? rows.filter(s => typeof s === 'string' && s && s.length <= OUTBOX_BYTES) : [];
     } catch { return []; }
   }
 
@@ -308,8 +303,8 @@ export function createTelemetryTransport({
     for (const item of pending) {
       if (item.saved) continue;
       if (item.stored === undefined) {
-        const full = escapedBytes(item.json) + 4 <= outboxCapBytes;
-        const budget = current.size ? Math.max(1024, Math.floor(outboxCapBytes / 2)) : outboxCapBytes;
+        const full = escapedBytes(item.json) + 4 <= OUTBOX_BYTES;
+        const budget = current.size ? OUTBOX_BYTES / 2 : OUTBOX_BYTES;
         try { item.stored = full ? item.json : trimEpisode(item.json, budget - 4, 'outbox', viewerEvidence); }
         catch { item.stored = null; }
       }
@@ -320,10 +315,10 @@ export function createTelemetryTransport({
     let bytes = 2;
     for (const row of [...current].reverse()) {
       const n = escapedBytes(row) + 2 + (kept.length ? 1 : 0);
-      if (bytes + n > outboxCapBytes) continue;
+      if (bytes + n > OUTBOX_BYTES) continue;
       bytes += n;
       kept.push(row);
-      if (kept.length >= queueCap) break;
+      if (kept.length >= QUEUE_MAX) break;
     }
     if (safeStorageSet(storage, outboxKey, kept.length ? JSON.stringify(kept.reverse()) : null)) {
       for (const item of pending) if (item.stored && kept.includes(item.stored)) item.saved = item.stored;
@@ -340,14 +335,12 @@ export function createTelemetryTransport({
   }
 
   function recomputeQueueBytes() {
-    let total = 0;
-    for (const item of sendQueue) total += item.bytes + 1;
-    sendQueueBytes = total;
+    sendQueueBytes = sendQueue.reduce((sum, item) => sum + item.bytes + 1, 0);
   }
 
   function trimQueueToCap() {
-    if (sendQueue.length <= queueCap) return;
-    const extra = sendQueue.length - queueCap;
+    if (sendQueue.length <= QUEUE_MAX) return;
+    const extra = sendQueue.length - QUEUE_MAX;
     sendQueue.splice(0, extra);
     droppedCount += extra;
     recomputeQueueBytes();
@@ -367,24 +360,20 @@ export function createTelemetryTransport({
   }
 
   const isTransportDisabled = () => !endpoint || isPaused() || circuitOpen;
-  const isTransportSuspended = () => sleeping;
   const isInBackoff = () => now() < backoffUntil;
-  const isTransportBlocked = () => isTransportDisabled() || isTransportSuspended() || isInBackoff();
+  const isTransportBlocked = () => isTransportDisabled() || sleeping || isInBackoff();
+  const armBatchTimer = (ms) => batchTimer.start(ms, () => flushSendQueue());
 
   function scheduleRetryTimer(delayOverride = null) {
-    if (isTransportDisabled() || isTransportSuspended() || sendQueue.length === 0) { clearRetryTimer(); return; }
-    const waitMs = Number.isFinite(delayOverride)
-      ? Math.max(20, delayOverride)
-      : Math.max(20, backoffUntil - now());
-    if (retryTimer !== null) return;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
+    if (isTransportDisabled() || sleeping || sendQueue.length === 0) { retryTimer.cancel(); return; }
+    const waitMs = Math.max(20, Number.isFinite(delayOverride) ? delayOverride : backoffUntil - now());
+    if (retryTimer.pending()) return;
+    retryTimer.start(Math.min(waitMs, backoffMaxMs), () => {
       if (isTransportDisabled() || !sendQueue.length) return;
       // A second response can extend the wait while this timer is armed.
       if (isInBackoff()) scheduleRetryTimer();
-      else flushSendQueue({ preferBeacon: false });
-    }, Math.min(waitMs, backoffMaxMs));
-    if (retryTimer && typeof retryTimer.unref === 'function') retryTimer.unref();
+      else flushSendQueue();
+    });
   }
 
   function loadOutbox() {
@@ -448,7 +437,7 @@ export function createTelemetryTransport({
 
   function recordSuccess(status, nextSampleRate, finished) {
     consecutiveFailures = 0; lastStatus = status; lastError = '';
-    clearRetryTimer();
+    retryTimer.cancel();
     if (Number.isFinite(nextSampleRate) && nextSampleRate >= 0 && nextSampleRate <= 1) {
       sampleRate = nextSampleRate;
       if (sampleRate === 0) { circuitOpen = true; forgetPending(finished); return; }
@@ -489,12 +478,8 @@ export function createTelemetryTransport({
     try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed.filter(eligibleForCollector).slice(-maxEntries) : []; } catch { return []; }
   }
 
-  function clearPersistTimer() {
-    if (persistTimer !== null) { clearTimeout(persistTimer); persistTimer = null; }
-  }
-
   function persistNow(reports) {
-    persistDirty = false; clearPersistTimer();
+    persistDirty = false; persistTimer.cancel();
     if (!storage || !compactReportForStorage) return;
     const history = reports.filter(eligibleForCollector).slice(-maxEntries).map(compactReportForStorage);
     // A transient write failure can be retried on the next lifecycle flush.
@@ -503,131 +488,101 @@ export function createTelemetryTransport({
 
   function schedulePersist(getReports) {
     persistDirty = true;
-    if (persistIdleMs <= 0 || isTransportSuspended()) { persistNow(getReports()); return; }
-    if (persistTimer !== null) return;
+    if (persistIdleMs <= 0 || sleeping) { persistNow(getReports()); return; }
+    if (persistTimer.pending()) return;
     const delay = Math.max(80, persistIdleMs - Math.max(0, now() - getLastActivityAt()));
-    persistTimer = setTimeout(() => {
-      persistTimer = null;
+    persistTimer.start(delay, () => {
       if (!persistDirty) return;
       if (now() - getLastActivityAt() < persistIdleMs) { schedulePersist(getReports); return; }
       persistNow(getReports());
-    }, delay);
-    if (persistTimer && typeof persistTimer.unref === 'function') persistTimer.unref();
+    });
   }
 
-  function dispatchPayload(body, entryOrBatch, { preferBeacon, items: batchItems }) {
-    if (isTransportDisabled()) { droppedCount += batchItems.length; return; }
-    if (isTransportSuspended()) {
-      requeueFront(batchItems);
-      saveOutbox();
-      return false;
+  function sendViaBeacon(items, body) {
+    const beaconFn = typeof sendBeaconFn === 'function' ? sendBeaconFn : (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' ? (u, b) => navigator.sendBeacon(u, b) : null);
+    // A browser accepting a beacon is not a collector acknowledgement.
+    // Keep its seal for a fetch on resume/boot. Never beacon a replay.
+    if (!beaconFn || items.some(item => item.replay)) return false;
+    try {
+      if (!beaconFn(endpoint, typeof Blob !== 'undefined' ? new Blob([body], { type: 'text/plain;charset=UTF-8' }) : body)) return false;
+    } catch { return false; }
+    beaconed.push(...items);
+    if (beaconed.length > QUEUE_MAX) beaconed.splice(0, beaconed.length - QUEUE_MAX);
+    saveOutbox();
+    return true;
+  }
+
+  function takeAnswer(res, items) {
+    if (!res) { recordFailure(0, 'empty-response', false, items); return; }
+    const status = Number(res.status) || 0, retryAfterMs = parseRetryAfterMs(readHeader(res, 'Retry-After'));
+    // A successful response can also ask us to wait before the next batch.
+    if (retryAfterMs > 0) {
+      retryAfterUntil = Math.max(retryAfterUntil, now() + retryAfterMs);
+      backoffUntil = Math.max(backoffUntil, retryAfterUntil);
     }
-    if (isInBackoff()) {
-      hasPendingRetry = true;
-      requeueFront(batchItems);
-      saveOutbox();
-      scheduleRetryTimer();
-      return;
-    }
+    const sampleHdr = readHeader(res, 'X-Telemetry-Sample').trim();
+    if (res.ok) {
+      recordSuccess(status, sampleHdr !== '' ? Number(sampleHdr) : NaN, items);
+      try { if (res.body && typeof res.body.cancel === 'function') res.body.cancel().catch(() => {}); } catch {}
+      if (inFlight === 0 && sendQueue.length > 0 && !isTransportBlocked() && (deferredFlush || !batchTimer.pending())) {
+        batchTimer.cancel();
+        deferredFlush = false;
+        armBatchTimer(20);
+      }
+    } else if (status === 413) {
+      lastStatus = 413; lastError = 'http-413'; droppedCount += items.length;
+      saveOutbox(items);
+    } else recordFailure(status, `http-${status}`, [401, 403, 404, 405, 410].includes(status), items);
+  }
+
+  // One request. Both callers have asked first: the transport is on, awake and past its wait, and no other foreground request is out.
+  function dispatch(items, preferBeacon) {
+    const one = items.length === 1 ? items[0] : null, body = one ? one.json : `{"episodes":[${items.map(b => b.json).join(',')}]}`;
     if (typeof customSend === 'function') {
       try {
-        customSend(endpoint, body, entryOrBatch);
-        if (batchItems.some(item => item.saved)) saveOutbox(batchItems);
+        customSend(endpoint, body, one ? one.entry : items.map(b => b.entry));
+        if (items.some(item => item.saved)) saveOutbox(items);
         return true;
       } catch { return false; }
     }
-    const requestEpoch = epoch;
-    let timeoutTimer = null;
+    const requestEpoch = epoch, timeout = onceTimer();
     function finishFetch() {
-      if (timeoutTimer !== null) clearTimeout(timeoutTimer);
+      timeout.cancel();
       if (requestEpoch !== epoch) return false;
-      for (const item of batchItems) pendingFetch.delete(item);
+      for (const item of items) pendingFetch.delete(item);
       inFlight = Math.max(0, inFlight - 1);
       return true;
     }
     try {
-      const beaconFn = typeof sendBeaconFn === 'function' ? sendBeaconFn : (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' ? (u, b) => navigator.sendBeacon(u, b) : null);
       const doFetch = typeof fetchFn === 'function' ? fetchFn : (typeof fetch === 'function' ? fetch : null);
-      const sendViaBeacon = () => {
-        // A browser accepting a beacon is not a collector acknowledgement.
-        // Keep its seal for a fetch on resume/boot. Never beacon a replay.
-        if (!beaconFn || batchItems.some(item => item.replay)) return false;
-        try {
-          if (!beaconFn(endpoint, typeof Blob !== 'undefined' ? new Blob([body], { type: 'text/plain;charset=UTF-8' }) : body)) return false;
-        } catch { return false; }
-        beaconed.push(...batchItems);
-        if (beaconed.length > queueCap) beaconed.splice(0, beaconed.length - queueCap);
-        saveOutbox();
-        return true;
-      };
-      if (preferBeacon && sendViaBeacon()) return true;
+      if (preferBeacon && sendViaBeacon(items, body)) return true;
       if (doFetch) {
-        if (!preferBeacon && inFlight > 0) {
-          requeueFront(batchItems);
-          deferredFlush = true;
-          saveOutbox();
-          return false;
-        }
         inFlight += 1;
-        for (const item of batchItems) pendingFetch.add(item);
+        for (const item of items) pendingFetch.add(item);
         if (preferBeacon) saveOutbox();
         let controller = null;
         if (!preferBeacon && requestTimeoutMs > 0 && typeof AbortController === 'function') {
           try {
             controller = new AbortController();
-            timeoutTimer = setTimeout(() => { try { controller.abort(); } catch {} }, requestTimeoutMs);
-            if (timeoutTimer && typeof timeoutTimer.unref === 'function') timeoutTimer.unref();
-          } catch { controller = null; timeoutTimer = null; }
+            timeout.start(requestTimeoutMs, () => { try { controller.abort(); } catch {} });
+          } catch { controller = null; }
         }
         Promise.resolve(doFetch(endpoint, {
           method: 'POST', mode: 'cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body, ...(controller ? { signal: controller.signal } : {}),
-        })).then((res) => {
-          if (!finishFetch()) return;
-          if (!res) { recordFailure(0, 'empty-response', false, batchItems); return; }
-          const status = Number(res.status) || 0, retryAfterMs = parseRetryAfterMs(readHeader(res, 'Retry-After'));
-          // A successful response can also ask us to wait before the next batch.
-          if (retryAfterMs > 0) {
-            retryAfterUntil = Math.max(retryAfterUntil, now() + retryAfterMs);
-            backoffUntil = Math.max(backoffUntil, retryAfterUntil);
-          }
-          const sampleHdr = readHeader(res, 'X-Telemetry-Sample').trim();
-          const nextSampleRate = sampleHdr !== '' ? Number(sampleHdr) : NaN;
-          if (res.ok) {
-            recordSuccess(status, nextSampleRate, batchItems);
-            try { if (res.body && typeof res.body.cancel === 'function') res.body.cancel().catch(() => {}); } catch {}
-            if (inFlight === 0 && sendQueue.length > 0 && !isTransportBlocked() && (deferredFlush || batchTimer === null)) {
-              if (batchTimer !== null) { clearTimeout(batchTimer); batchTimer = null; }
-              deferredFlush = false;
-              batchTimer = setTimeout(() => { batchTimer = null; flushSendQueue({ preferBeacon: false }); }, 20);
-              if (batchTimer && typeof batchTimer.unref === 'function') batchTimer.unref();
-            }
-            return;
-          }
-          if (status === 401 || status === 403 || status === 404 || status === 405 || status === 410) {
-            recordFailure(status, `http-${status}`, true, batchItems);
-            return;
-          }
-          if (status === 413) {
-            lastStatus = 413; lastError = 'http-413'; droppedCount += batchItems.length;
-            saveOutbox(batchItems);
-            return;
-          }
-          recordFailure(status, `http-${status}`, false, batchItems);
-        }, (err) => {
-          if (!finishFetch()) return;
-          recordFailure(0, (err?.name === 'AbortError') ? 'timeout' : 'network-error', false, batchItems);
+        })).then((res) => { if (finishFetch()) takeAnswer(res, items); }, (err) => {
+          if (finishFetch()) recordFailure(0, (err?.name === 'AbortError') ? 'timeout' : 'network-error', false, items);
         }).catch(() => {});
         return true;
       }
-      if (!preferBeacon && sendViaBeacon()) return true;
+      if (!preferBeacon && sendViaBeacon(items, body)) return true;
       // Neither fetch nor sendBeacon accepted it (e.g. beacon returned false on hidden): keep in outbox for next boot.
       hasPendingRetry = true;
-      requeueFront(batchItems);
+      requeueFront(items);
       saveOutbox();
       return false;
     } catch {
-      if (finishFetch()) recordFailure(0, 'network-error', false, batchItems);
+      if (finishFetch()) recordFailure(0, 'network-error', false, items);
       return false;
     }
   }
@@ -648,7 +603,7 @@ export function createTelemetryTransport({
   }
 
   function flushSendQueue({ preferBeacon = false } = {}) {
-    clearBatchTimer();
+    batchTimer.cancel();
     // A foreground fetch may still be pending even with no new frames.
     if (preferBeacon && pendingFetch.size) saveOutbox();
     pruneAcknowledged();
@@ -658,8 +613,8 @@ export function createTelemetryTransport({
       clearSendQueue();
       return;
     }
-    if (isTransportSuspended()) {
-      clearRetryTimer();
+    if (sleeping) {
+      retryTimer.cancel();
       saveOutbox();
       return;
     }
@@ -671,10 +626,7 @@ export function createTelemetryTransport({
     }
     if (!preferBeacon && typeof customSend !== 'function' && inFlight > 0) {
       deferredFlush = true;
-      if (!isTransportBlocked() && batchTimer === null) {
-        batchTimer = setTimeout(() => { batchTimer = null; flushSendQueue({ preferBeacon: false }); }, Math.min(250, Math.max(50, batchDelayMs || 100)));
-        if (batchTimer && typeof batchTimer.unref === 'function') batchTimer.unref();
-      }
+      armBatchTimer(Math.min(250, Math.max(50, batchDelayMs || 100)));
       return;
     }
     deferredFlush = false;
@@ -683,17 +635,14 @@ export function createTelemetryTransport({
       const batch = takeNextBatch();
       if (batch.length === 0) break;
       if (sendQueue.length > 0) deferredFlush = true;
-      const ok = batch.length === 1
-        ? dispatchPayload(batch[0].json, batch[0].entry, { preferBeacon, items: batch })
-        : dispatchPayload(`{"episodes":[${batch.map((b) => b.json).join(',')}]}` , batch.map((b) => b.entry), { preferBeacon, items: batch });
-      if (!ok) break;
+      if (!dispatch(batch, preferBeacon)) break;
     }
   }
 
   function sendToCollector(entry, reason = 'auto', preSerializedJson = null) {
     if (!eligibleForCollector(entry)) return;
     if (isTransportDisabled()) { droppedCount += 1; clearSendQueue(); return; }
-    if (isTransportSuspended()) return;
+    if (sleeping) return;
     if (reason !== 'marker' && sampleRate < 1 && random() >= sampleRate) { droppedCount += 1; return; }
     const preferBeacon = reason === 'hidden' || reason === 'pagehide';
     const item = wireItem(entry, typeof preSerializedJson === 'string' ? preSerializedJson : JSON.stringify(entry), viewerEvidence);
@@ -713,20 +662,17 @@ export function createTelemetryTransport({
         flushSendQueue({ preferBeacon });
         return;
       }
-      dispatchPayload(item.json, item.entry, { preferBeacon, items: [item] });
+      dispatch([item], preferBeacon);
       return;
     }
-    if (sendQueue.length > 0 && (sendQueueBytes + item.bytes + 1 + BATCH_OVERHEAD > batchLimit || sendQueue.length >= batchMaxItems)) flushSendQueue({ preferBeacon: false });
+    if (sendQueue.length > 0 && (sendQueueBytes + item.bytes + 1 + BATCH_OVERHEAD > batchLimit || sendQueue.length >= batchMaxItems)) flushSendQueue();
     enqueueItem(item);
-    if (sendQueue.length >= batchMaxItems || sendQueueBytes >= batchLimit) { flushSendQueue({ preferBeacon: false }); return; }
-    if (batchTimer === null) {
-      batchTimer = setTimeout(() => { batchTimer = null; flushSendQueue({ preferBeacon: false }); }, batchDelayMs);
-      if (batchTimer && typeof batchTimer.unref === 'function') batchTimer.unref();
-    }
+    if (sendQueue.length >= batchMaxItems || sendQueueBytes >= batchLimit) { flushSendQueue(); return; }
+    if (!batchTimer.pending()) armBatchTimer(batchDelayMs);
   }
 
   function retryNow({ resetBackoff = false } = {}) {
-    if (isTransportDisabled() || isTransportSuspended()) return false;
+    if (isTransportDisabled() || sleeping) return false;
     if (beaconed.length && (typeof fetchFn === 'function' || typeof fetch === 'function')) {
       for (const item of beaconed) item.replay = true;
       requeueFront(beaconed.splice(0));
@@ -734,12 +680,12 @@ export function createTelemetryTransport({
     }
     if (sendQueue.length === 0 || !hasPendingRetry) return false;
     // Reconnecting can end a network retry delay. The server may still be busy.
-    if (resetBackoff) { backoffUntil = retryAfterUntil; clearRetryTimer(); }
+    if (resetBackoff) { backoffUntil = retryAfterUntil; retryTimer.cancel(); }
     // A hidden beacon saved during a successful Retry-After can be the
     // first item queued. On resume it has no foreground retry timer yet.
     if (isInBackoff()) { scheduleRetryTimer(); return false; }
     if (inFlight > 0) return false;
-    flushSendQueue({ preferBeacon: false });
+    flushSendQueue();
     return true;
   }
 
@@ -775,9 +721,9 @@ export function createTelemetryTransport({
     if (sleeping === next) return;
     sleeping = next;
     if (sleeping) {
-      clearBatchTimer();
-      clearRetryTimer();
-      clearPersistTimer();
+      batchTimer.cancel();
+      retryTimer.cancel();
+      persistTimer.cancel();
       if (sendQueue.length || pendingFetch.size || beaconed.length) saveOutbox();
     }
   }
@@ -789,6 +735,6 @@ export function createTelemetryTransport({
     getOutboxCount: outboxCount,
     getEndpoint: () => endpoint, hasExplicitEndpointParam: () => hasExplicitEndpointParam,
     getTransportState: () => ({ endpoint, circuitOpen, consecutiveFailures, backoffUntil, inFlight, droppedCount, queuedCount: sendQueue.length, outboxCount: outboxCount(), sampleRate, lastStatus, lastError, sleeping }),
-    close() { flushSendQueue({ preferBeacon: true }); if (sendQueue.length > 0) saveOutbox(); clearRetryTimer(); clearPersistTimer(); },
+    close() { flushSendQueue({ preferBeacon: true }); if (sendQueue.length > 0) saveOutbox(); retryTimer.cancel(); persistTimer.cancel(); },
   };
 }

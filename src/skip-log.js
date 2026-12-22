@@ -69,17 +69,17 @@ export function createSkipLogger(deps = {}) {
   let producer = episodeProducer(searchStr, hashStr, isWebdriver);
   const localOnly = producer !== 'human';
   const storage = localOnly ? null : (deps.storage !== undefined ? deps.storage : ownStorage());
-  const flushDelayMs = Number.isFinite(deps.flushDelayMs) ? deps.flushDelayMs : 5000;
-  const idleFlushDelayMs = Number.isFinite(deps.idleFlushDelayMs) ? deps.idleFlushDelayMs : (host === 'spacesheep' ? 3500 : 4000);
-  const visitDwellMs = Number.isFinite(deps.visitDwellMs) ? Math.max(0, deps.visitDwellMs) : (attachLifecycle ? 2000 : 0);
-  const persistIdleMs = Number.isFinite(deps.persistIdleMs) ? deps.persistIdleMs : PERSIST_IDLE_MS;
-  const maxEpisodeMs = Number.isFinite(deps.maxEpisodeMs) ? deps.maxEpisodeMs : 60000;
-  const smoothPeriodicMs = Number.isFinite(deps.smoothPeriodicMs) ? deps.smoothPeriodicMs : maxEpisodeMs;
-  const maxConsecutiveSmoothPeriodic = Number.isFinite(deps.maxConsecutiveSmoothPeriodic) ? deps.maxConsecutiveSmoothPeriodic : 2;
-  const batchDelayMs = Number.isFinite(deps.batchDelayMs) ? Math.max(0, deps.batchDelayMs) : (typeof deps.send === 'function' ? 0 : (host === 'spacesheep' ? 5000 : 4000));
-  const batchMaxItems = Number.isFinite(deps.batchMaxItems) ? Math.max(1, deps.batchMaxItems) : 5;
-  const batchMaxBytes = Number.isFinite(deps.batchMaxBytes) ? Math.max(1024, deps.batchMaxBytes) : 28000;
-  const maxEntries = Number.isFinite(deps.maxEntries) ? Math.min(SKIP_LOG_MAX_ENTRIES, Math.max(1, deps.maxEntries)) : SKIP_LOG_MAX_ENTRIES;
+  const given = (v, otherwise) => (Number.isFinite(v) ? v : otherwise);
+  const flushDelayMs = given(deps.flushDelayMs, 5000);
+  const idleFlushDelayMs = given(deps.idleFlushDelayMs, (host === 'spacesheep' ? 3500 : 4000));
+  const visitDwellMs = Math.max(0, given(deps.visitDwellMs, attachLifecycle ? 2000 : 0));
+  const persistIdleMs = given(deps.persistIdleMs, PERSIST_IDLE_MS);
+  const maxEpisodeMs = given(deps.maxEpisodeMs, 60000);
+  const smoothPeriodicMs = given(deps.smoothPeriodicMs, maxEpisodeMs);
+  const maxConsecutiveSmoothPeriodic = given(deps.maxConsecutiveSmoothPeriodic, 2);
+  const batchDelayMs = Math.max(0, given(deps.batchDelayMs, typeof deps.send === 'function' ? 0 : (host === 'spacesheep' ? 5000 : 4000)));
+  const batchMaxItems = Math.max(1, given(deps.batchMaxItems, 5)), batchMaxBytes = Math.max(1024, given(deps.batchMaxBytes, 28000));
+  const maxEntries = Math.min(SKIP_LOG_MAX_ENTRIES, Math.max(1, given(deps.maxEntries, SKIP_LOG_MAX_ENTRIES)));
   const defaultEndpoint = normalizeEndpoint(deps.defaultEndpoint || '');
 
   let paused = !!deps.paused, idleSleeping = false, lastActivityAt = now();
@@ -88,7 +88,6 @@ export function createSkipLogger(deps = {}) {
     batchDelayMs, batchMaxItems, batchMaxBytes, now, getLastActivityAt: () => lastActivityAt, isPaused: () => paused,
     customSend: deps.send, fetchFn: deps.fetch, sendBeaconFn: deps.sendBeacon, random: deps.random,
     requestTimeoutMs: deps.requestTimeoutMs, backoffBaseMs: deps.backoffBaseMs, backoffMaxMs: deps.backoffMaxMs,
-    maxQueueItems: deps.maxQueueItems, outboxMaxBytes: deps.outboxMaxBytes,
   });
 
   let sStorage = null;
