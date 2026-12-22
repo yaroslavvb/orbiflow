@@ -981,15 +981,7 @@ export function tilesWithin(geo, zmax, { from = null, cross = null, max = 60000,
       for (let k = 0; k < list.length; k++) {
         const r = list[k];
         if (cross && barred(r.via, cross)) continue;
-        let rc = r._rc;
-        if (!rc) {
-          const c0 = hex[r.y].centre, rm = r.M;
-          rc = r._rc = [
-            rm[0] * c0[0] + rm[1] * c0[1] + rm[2] * c0[2],
-            rm[3] * c0[0] + rm[4] * c0[1] + rm[5] * c0[2],
-            rm[6] * c0[0] + rm[7] * c0[1] + rm[8] * c0[2],
-          ];
-        }
+        const rc = r._rc || (r._rc = apply(r.M, hex[r.y].centre));
         const cz = a6 * rc[0] + a7 * rc[1] + a8 * rc[2];
         if (cz > zmax) continue;
         const cx = a0 * rc[0] + a1 * rc[1] + a2 * rc[2];
