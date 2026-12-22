@@ -13,7 +13,7 @@
 //   applyDeepShift(S)            the picture's frame is another, and nothing moves on the screen (hyp-deep-zoom.js)
 
 import { request } from './loop.js';
-import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed } from './model.js';
+import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint } from './hyp-deep-zoom.js';
 import { isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
@@ -23,7 +23,7 @@ import { wrapPi } from './gl-math.js';
 import { atMost } from './release.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { psuMul } from './vendor/psu.js';
-import { ROSETTE_CELL, rosetteTurn, rosetteShare } from './euclidean.js';
+import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclidean.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
 
@@ -88,11 +88,7 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- the flat patterns
 
-  /** The middle of a rosette, in the picture. */
-  function rosettePoint() {
-    const c = 0.5 * ROSETTE_CELL, V = page.view.m.st.view;
-    return [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1];
-  }
+  const rosettePoint = () => rosetteMiddle(page.view.m.st.view);
   /** Where the hand is on the plane, and how far it reaches there; null where there is none. */
   function handFlat() {
     const h = disc.hand(), at = h ? disc.toPoint(h.x, h.y) : null;      // (pattern-gestures.js gives the disc its hand)
@@ -372,9 +368,9 @@ export function createPageCamera({ page, ask, parts }) {
     if (m.kind !== 'H') return true;
     if (!m.st.view.every(Number.isFinite)) return false;
     if (m.st.elementary) return true;
-    const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
+    const c = rootAt(m);
     if (!c.every(Number.isFinite)) return false;
-    if (c[2] < Math.cosh(2.2)) return true;
+    if (c[2] < ROOT_NEAR) return true;
     parts.pane.settleAll();
     return m.st.view.every(Number.isFinite) && placed(m);
   }

@@ -7,10 +7,11 @@ import { PLAY_RISE_MS, slideTime } from './play.js';
 import { motionOf } from './play-ride.js';
 import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { lockModelToLine, standAt } from './play-line.js';
+import { lockModelToLine } from './play-line.js';
+import { standAt } from './model.js';
 import { slideRound, turnAbout, mul, inv, matDiff, TAU } from './hyp.js';
 import { tidyHigh } from './tree.js';
-import { ROSETTE_CELL } from './euclidean.js';
+import { rosetteMiddle } from './euclidean.js';
 
 /** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
 export function riemannAxisStep(axis, by) {
@@ -58,8 +59,7 @@ export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
     } else if (q.orbit && q.orbitAt) {
       deps.turnPattern(q.orbitAt, sense * by, true, false, ready?.rotation);
     } else if (q.spin) {
-      const c = 0.5 * ROSETTE_CELL, V = m.st.view;
-      deps.turnPattern([V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1], sense * by, true, false, ready?.rotation);
+      deps.turnPattern(rosetteMiddle(m.st.view), sense * by, true, false, ready?.rotation);
     } else {
       deps.movePattern([0, 0], ready?.to || across(q.t, by, ring, rk), true);
     }

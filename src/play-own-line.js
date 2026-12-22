@@ -9,9 +9,9 @@ import { isHalfPlane } from './plan-pattern.js';
 import { PEIRCE_PERIOD } from './sphere-chart.js';
 import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
-import { rot, inv, mul, frameAt, ORIGIN, tx, apply } from './hyp.js';
+import { rot, inv, mul, frameAt, ORIGIN, tx } from './hyp.js';
 import { tilesWithin, cusped, funnelled, tileHere, standsMid, lineUnder } from './tree.js';
-import { cuspDepth, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPTH_MAX, encode } from './model.js';
+import { cuspDepth, deepestCusp, depthIn, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPTH_MAX, encode } from './model.js';
 import { scene } from './pattern.js';
 import { bandPlayLine } from './band-line.js';
 import { linesOf, cuspReach } from './weave.js';
@@ -74,18 +74,11 @@ export function uhpHighCuspLine(m) {
   if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !cusped(m.st)) return null;
   const t = tileHere(m.geo);
   if (!t) return null;
-  const H = m.geo.hex[t.y];
-  let bestX = null, bestD = -Infinity;
-  for (let i = 0; i < 3; i++) {
-    if (H.end[i].kind !== 'cusp') continue;
-    const X = apply(t.M, H.end[i].X);
-    const d = -Math.log(Math.max(1e-15, X[2]));
-    if (d > bestD) { bestD = d; bestX = X; }
-  }
-  if (!bestX || !(bestD > CUSP_DEPTH_MAX - 0.5)) return null;
-  const r = Math.hypot(bestX[0], bestX[1]);
+  const X = deepestCusp(m.geo, t);
+  if (!X || !(depthIn(X) > CUSP_DEPTH_MAX - 0.5)) return null;
+  const r = Math.hypot(X[0], X[1]);
   if (!(r > 1e-12)) return null;
-  const F = frameAt(ORIGIN, [bestX[0] / r, bestX[1] / r, 0]);
+  const F = frameAt(ORIGIN, [X[0] / r, X[1] / r, 0]);
   return { F, Fi: inv(F), len: 0 };
 }
 

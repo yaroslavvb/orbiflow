@@ -8,9 +8,9 @@
 
 import { candidates } from './play-line.js';
 import { flowAt, headingAt, inSenseOf, lineAt, reversed } from './play-keep.js';
-import { apply, inv, mul, tx, frameAt, ORIGIN } from './hyp.js';
+import { inv, mul, tx, frameAt, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
-import { refreshView, shift, settle, cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
+import { refreshView, shift, settle, rootAt, ROOT_NEAR, cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
 import { scene } from './pattern.js';
 import { PLAY } from './play-numbers.js';
 
@@ -41,10 +41,7 @@ export function restoreGeoPose(m, s) {
 
 export function stepAndSettleProbe(m, S) {
   shift(m, S);
-  if (!m.st.elementary) {
-    const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
-    if (!(c[2] < Math.cosh(2.2))) settle(m);
-  }
+  if (!m.st.elementary && !(rootAt(m)[2] < ROOT_NEAR)) settle(m);
 }
 
 /**

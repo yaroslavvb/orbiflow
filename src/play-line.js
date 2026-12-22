@@ -11,7 +11,7 @@ import {
   refresh,
   shift,
   settle,
-  refreshView,
+  standAt,
   restand,
   cuspDepth,
   funnelDepth,
@@ -93,13 +93,6 @@ function alignLineToFrame(F, Fi, nPic, tol = 1e-3) {
   const G = frameAt(foot, t);
   const C = mul(F, mul(inv(G), Fi));
   return C.every(Number.isFinite) ? C : null;
-}
-
-/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tree.js, TileSet). */
-export function standAt(m, view) {
-  m.st.view = view;
-  refreshView(m);
-  if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
 }
 
 /**

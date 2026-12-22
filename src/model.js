@@ -440,6 +440,15 @@ const funnelAtMiddle = (m) => {
 
 /** This is the view that `cam` stands for: the tile lists step on from their last one while they find it here (tree.js, update). */
 const expectView = (m) => { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; };
+/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tree.js, TileSet). */
+export function standAt(m, view) {
+  m.st.view = view;
+  refreshView(m);
+  if (m.geo) expectView(m);
+}
+/** Where the middle of the root tile stands in the picture. Within ROOT_NEAR (its height, a cosh) the view stays told from that tile; beyond, settle finds a nearer one. */
+export const rootAt = (m) => apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
+export const ROOT_NEAR = Math.cosh(2.2);
 
 function advanceCam(m, S) {
   if (!m.geo) return;
@@ -507,7 +516,7 @@ export function fence(m, halfW = 2.35, halfH = 2.35, cuspMax = CUSP_DEPTH_MAX) {
   const H = m.geo.hex[t.y];
   for (let i = 0; i < 3; i++) {
     if (H.end[i].kind !== 'cusp') continue;
-    const X = apply(t.M, H.end[i].X), depth = -Math.log(Math.max(1e-15, X[2]));
+    const X = apply(t.M, H.end[i].X), depth = depthIn(X);
     if (depth > cuspMax) return slideToward(m, X, depth - cuspMax);
   }
   return null;
@@ -528,22 +537,27 @@ export function placed(m) {
   return !!(tileAtMiddle(m) || (funnelled(m.st) && funnelAtMiddle(m)));
 }
 
+/** How deep the picture's middle is below the cusp's own horocycle, which X stands for (hyp.js); negative above it. */
+export const depthIn = (X) => -Math.log(Math.max(1e-15, X[2]));
+/** Of the cusps the tile t runs into, the ideal point of the one that the picture's middle is deepest in; null: it runs into none. */
+export function deepestCusp(geo, t) {
+  const H = geo.hex[t.y];
+  let best = null, deep = -Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (H.end[i].kind !== 'cusp') continue;
+    const X = apply(t.M, H.end[i].X), d = depthIn(X);
+    if (d > deep) { deep = d; best = X; }
+  }
+  return best;
+}
 export function cuspDepth(m) {
   if (m.kind !== 'H' || !cusped(m.st) || !m.st.view.every(Number.isFinite)) return -Infinity;
-  const t = tileAtMiddle(m);
-  if (!t) return -Infinity;
-  const H = m.geo.hex[t.y];
-  let deep = -Infinity;
-  for (let i = 0; i < 3; i++) if (H.end[i].kind === 'cusp') deep = Math.max(deep, -Math.log(Math.max(1e-15, apply(t.M, H.end[i].X)[2])));
-  return deep;
+  const t = tileAtMiddle(m), X = t && deepestCusp(m.geo, t);
+  return X ? depthIn(X) : -Infinity;
 }
 
 export function settle(m) {
-  if (m.kind === 'H' && !m.st.elementary) {
-    reroot(m.st, m.geo);
-    refreshView(m);
-    if (m.geo) expectView(m);
-  }
+  if (m.kind === 'H' && !m.st.elementary) { reroot(m.st, m.geo); standAt(m, m.st.view); }
 }
 
 /** Re-express the current view from `root`/`view` if it locates the same tile within `eps` (prevents exponential play drift). */

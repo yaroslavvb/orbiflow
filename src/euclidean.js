@@ -24,6 +24,8 @@ export const BAND = 1.05;
 export const ROSETTE_CELL = 6.4;
 export const ROSETTE_VIEW = 2.88;
 export const ROSETTE_WHOLE = 0.5 * ROSETTE_CELL;
+/** Where the view V shows the middle of a rosette, the middle of its cell. */
+export const rosetteMiddle = (V) => { const c = 0.5 * ROSETTE_CELL; return [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1]; };
 
 // The printed strip reaches this far from the centre of a conformal ring. A translation along y scales both
 // edges exponentially. When zoomed in, only the part within reach of a corner can move across the picture.
@@ -661,8 +663,7 @@ export function panEuclid(st, from, to) {
 
 export function fenceEuclid(st, halfW = 2.35, halfH = 2.35) {
   if (st.rosette) {
-    const c = 0.5 * ROSETTE_CELL, V = st.view;
-    const px = V[0] * c + V[1] * c + V[2], py = V[3] * c + V[4] * c + V[5];
+    const [px, py] = rosetteMiddle(st.view);
     const [qx, qy] = rosetteHold(px, py, rosetteLocked(st.rosette) ? 0 : ROSETTE_REACH);
     if (Math.abs(qx - px) < 1e-12 && Math.abs(qy - py) < 1e-12) return null;
     st.view = st.view.slice();
