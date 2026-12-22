@@ -2,8 +2,8 @@
 // Riemann sphere, the ring): one pass that folds every moment into the piece, and the way the picture goes there.
 
 import { unprojectEuclid, projectEuclidInto, euclidScaleAt } from './euclid-chart.js';
-import { DISPLAY_VS } from './fluid-shaders-display.js';
-import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deleteFbo } from './gl-utils.js';
+import { createLatePrograms } from './fluid-late-programs.js';
+import { deleteFbo } from './gl-utils.js';
 import { radialTravelPx } from './exposure.js';
 import { turnAngle } from './gl-math.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
@@ -20,50 +20,15 @@ const _euclidProbes = [
 
 // A restored context gets a new display program even if the WebGL object
 // survives. All projected Euclidean charts share one shutter per display.
-const euclidChartShutCache = new WeakMap();
-export function ensureEuclidChartShutP(gl, display, exposing) {
-  let item = euclidChartShutCache.get(display);
-  if (item === null || item?.prog) return item;
-  try {
-    if (!item) {
-      const ready = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
-      const stage = stageProgramSpec(gl, [DISPLAY_VS, E_CHART_SHUT_FS, false]);
-      item = { stage, ready };
-      euclidChartShutCache.set(display, item);
-      // At rest even a driver without a completion query gets a frame
-      // to link. A view already in motion needs the full exposure now.
-      if (!exposing) return null;
-    }
-    if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
-    const program = finalizeStagedProgram(gl, item.stage);
-    program.fastFbo = null;
-    euclidChartShutCache.set(display, program);
-    return program;
-  } catch {
-    if (item?.stage) cleanupStagedPrograms(gl, [item.stage]);
-    euclidChartShutCache.set(display, null);
-    return null;
-  }
-}
+const chartShutters = createLatePrograms([E_CHART_SHUT_FS], ([program]) => Object.assign(program, { fastFbo: null, up: null }));
+// At rest even a driver without a completion query gets a frame
+// to link. A view already in motion needs the full exposure now.
+export const ensureEuclidChartShutP = (gl, display, exposing) => chartShutters.get(gl, display, exposing);
 
 // Only fast Riemann moves need the upsampler. While it links, the
 // projected shutter can already expose the full-resolution picture.
-export function warmRiemUpsampler(gl, program) {
-  if (program.up !== undefined) return;
-  try {
-    if (!program.upStage) {
-      program.upReady = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
-      program.upStage = stageProgramSpec(gl, [DISPLAY_VS, RIEM_UPSAMPLE_FS, false]);
-      return;
-    }
-    if (program.upReady != null && !gl.getProgramParameter(program.upStage.prog, program.upReady)) return;
-    program.up = finalizeStagedProgram(gl, program.upStage);
-  } catch {
-    cleanupStagedPrograms(gl, [program.upStage]);
-    program.up = null;
-  }
-  program.upStage = null;
-}
+const riemUpsamplers = createLatePrograms([RIEM_UPSAMPLE_FS]);
+export function warmRiemUpsampler(gl, program) { program.up = riemUpsamplers.get(gl, program, false); }
 
 function ensureRiemFastFbo(ctx, shutChartP, sw, sh) {
   const gl = ctx.gl;

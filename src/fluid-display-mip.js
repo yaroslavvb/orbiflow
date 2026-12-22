@@ -2,8 +2,8 @@
 // picture of its light.
 
 import { GLSL_HDR } from './fluid-shaders-common.js';
-import { DISPLAY_VS } from './fluid-shaders-display.js';
-import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+import { createLatePrograms } from './fluid-late-programs.js';
+import { SRGB_GLSL } from './gl-utils.js';
 
 export function setMipFilter(gl, fboObj, enable, dirty = true) {
   if (!fboObj || !fboObj.tex) return false;
@@ -44,62 +44,59 @@ void main() {
   }
   o = acc * 0.25;
 }`;
-const linMipCache = new WeakMap();
+const linMips = createLatePrograms([LIN_MIP_FS], ([program]) => Object.assign(program, { fbo: null, wrap: -1 }));
+
+// The small picture's target, wrapping as the ink's own piece does.
+function linMipTarget(ctx, linMip, wrapMode) {
+  const gl = ctx.gl;
+  if (!linMip.fbo) {
+    const isFloat = !!ctx.simIsFloat;
+    linMip.fbo = ctx.createFbo(
+      LIN_MIP_RES, LIN_MIP_RES,
+      isFloat ? gl.RGBA16F : gl.RGBA8, gl.RGBA, isFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+      gl.LINEAR, wrapMode
+    );
+    linMip.wrap = wrapMode;
+  } else if (linMip.wrap !== wrapMode) {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, linMip.fbo.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode);
+    linMip.wrap = wrapMode;
+  }
+  return linMip.fbo;
+}
+
+/** The small picture of the light of the ink in `srcObj`, with its coarser copies; null where there is none yet. */
 export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, hPx) {
   const gl = ctx.gl;
   if (!gl || !srcObj?.tex || !gl.LINEAR_MIPMAP_LINEAR || typeof gl.generateMipmap !== 'function') return null;
-  let item = linMipCache.get(gl);
-  if (item === null) return null;
+  const linMip = linMips.get(gl, gl, true);
+  if (!linMip) return null;
+  const { prog, u } = linMip;
+  let target;
   try {
-    if (!item) {
-      const ready = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
-      item = { stage: stageProgramSpec(gl, [DISPLAY_VS, LIN_MIP_FS, false]), ready, prog: null, fbo: null, wrap: -1 };
-      linMipCache.set(gl, item);
-      if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
-    }
-    if (!item.prog) {
-      if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
-      item.prog = finalizeStagedProgram(gl, item.stage);
-      item.stage = null;
-    }
-    if (!item.fbo) {
-      const isFloat = !!ctx.simIsFloat;
-      item.fbo = ctx.createFbo(
-        LIN_MIP_RES, LIN_MIP_RES,
-        isFloat ? gl.RGBA16F : gl.RGBA8, gl.RGBA, isFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
-        gl.LINEAR, wrapMode
-      );
-      item.wrap = wrapMode;
-    } else if (item.wrap !== wrapMode) {
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, item.fbo.tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode);
-      item.wrap = wrapMode;
-    }
+    target = linMipTarget(ctx, linMip, wrapMode);
     ctx.setPassState();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, item.fbo.fbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     ctx.syncViewport(LIN_MIP_RES, LIN_MIP_RES);
-    gl.useProgram(item.prog.prog);
-    gl.uniform1i(item.prog.u.uSrc, srcObj.attach(0));
-    gl.uniform1f(item.prog.u.uDarkMode, darkMode);
-    if (item.prog.u.uSubStep != null) {
+    gl.useProgram(prog);
+    gl.uniform1i(u.uSrc, srcObj.attach(0));
+    gl.uniform1f(u.uDarkMode, darkMode);
+    if (u.uSubStep != null) {
       const srcW = srcObj.w || LIN_MIP_RES;
-      gl.uniform1f(item.prog.u.uSubStep, srcW > LIN_MIP_RES ? (1.0 / srcW) : 0.0);
+      gl.uniform1f(u.uSubStep, srcW > LIN_MIP_RES ? (1.0 / srcW) : 0.0);
     }
     gl.bindVertexArray(ctx.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    setMipFilter(gl, item.fbo, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
-    ctx.syncViewport(wPx, hPx);
-    return item.fbo;
+    setMipFilter(gl, target, true);
   } catch {
-    if (item?.stage) cleanupStagedPrograms(gl, [item.stage]);
-    linMipCache.set(gl, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
-    ctx.syncViewport(wPx, hPx);
-    return null;
+    linMips.drop(gl);
+    target = null;
   }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
+  ctx.syncViewport(wPx, hPx);
+  return target;
 }
 export function bindLinMipUniforms(gl, u, linMipObj, dyeRes, unit) {
   if (u.uHasLinMip != null) gl.uniform1f(u.uHasLinMip, linMipObj ? 1.0 : 0.0);

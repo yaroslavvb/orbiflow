@@ -2,8 +2,8 @@
 // and how a frame's moments are read from it (riemann-sheet.js has the geometry, fluid-shaders-chart-shut.js the shaders).
 
 import { defineFlag } from './flags.js';
-import { DISPLAY_VS } from './fluid-shaders-display.js';
-import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deleteFbo } from './gl-utils.js';
+import { createLatePrograms } from './fluid-late-programs.js';
+import { deleteFbo } from './gl-utils.js';
 import { turnAbout, sheetTurn, sheetMargin, sheetZMin, sheetSpanRim, sheetReach, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
 import { readMaxTexSize } from './device-profile.js';
 import { E_RIEM_SHEET_FS, E_RIEM_READ_FS, E_RIEM_SPAN_FS, E_RIEM_SUM_FS } from './fluid-shaders-chart-shut.js';
@@ -14,29 +14,13 @@ defineFlag('fluid.riemannSheet', true, { desc: 'On Riemann\'s sphere of a flat p
 
 // The sheet's four programs, by the display program as the one pass's is. They are compiled as the chart opens and
 // handed over only when all are linked: a frame never waits for them, the one pass has it until then.
-const riemannSheetCache = new WeakMap();
 const RIEM_SHEET_PROGRAMS = [['bake', E_RIEM_SHEET_FS], ['read', E_RIEM_READ_FS], ['span', E_RIEM_SPAN_FS], ['sum', E_RIEM_SUM_FS]];
-export function ensureRiemannSheetP(gl, display) {
-  let item = riemannSheetCache.get(display);
-  if (item === null || item?.bake) return item;
-  try {
-    if (!item) {
-      const ready = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
-      item = { stages: RIEM_SHEET_PROGRAMS.map(([, fs]) => stageProgramSpec(gl, [DISPLAY_VS, fs, false])), ready };
-      riemannSheetCache.set(display, item);
-      return null;
-    }
-    if (item.ready != null && !item.stages.every((st) => gl.getProgramParameter(st.prog, item.ready))) return null;
-    const made = { drawn: false, fbo: null, fbo2: null, maxSide: 0, noW: 0, noH: 0 };
-    RIEM_SHEET_PROGRAMS.forEach(([name], i) => { made[name] = finalizeStagedProgram(gl, item.stages[i]); });
-    riemannSheetCache.set(display, made);
-    return made;
-  } catch {
-    if (item?.stages) cleanupStagedPrograms(gl, item.stages);
-    riemannSheetCache.set(display, null);
-    return null;
-  }
-}
+const riemannSheets = createLatePrograms(RIEM_SHEET_PROGRAMS.map(([, fs]) => fs), (programs) => {
+  const sheet = { drawn: false, fbo: null, fbo2: null, maxSide: 0, noW: 0, noH: 0 };
+  RIEM_SHEET_PROGRAMS.forEach(([name], i) => { sheet[name] = programs[i]; });
+  return sheet;
+});
+export const ensureRiemannSheetP = (gl, display) => riemannSheets.get(gl, display, false);
 // The sheets themselves: two targets, the picture's size and two margins each way (riemann-sheet.js, sheetMargin; a
 // frame lays the picture in them so that the room is where its moments come from), kept while they are large enough: the sharp picture's, and the short exposures' of a frame laid in two passes. A
 // frame at rest makes them, so that nothing is made under a hand, and makes smaller ones where the picture has shrunk.
@@ -78,7 +62,7 @@ function releaseRiemannSheetFbos(gl, item) {
 }
 // (another chart has no use for them)
 export function releaseRiemannSheet(gl, display) {
-  const item = riemannSheetCache.get(display);
+  const item = riemannSheets.made(display);
   if (item && (item.fbo || item.fbo2)) releaseRiemannSheetFbos(gl, item);
 }
 /** At rest: the sheets of a picture that has changed its size are made again now, and not under the next hand. */
