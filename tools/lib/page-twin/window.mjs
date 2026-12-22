@@ -147,11 +147,20 @@ const strangersWindow = () => new Proxy({}, {
   },
 });
 
+/** What Chrome says of itself beside its long name, a device's model when it is asked. */
+function brandsOf({ platform, touches, model }) {
+  const brands = ['Chromium', 'Google Chrome'].map((brand) => ({ brand, version: '158' })), mobile = touches > 0;
+  const facts = { brands, mobile, platform: mobile ? 'Android' : /^Mac/.test(platform) ? 'macOS' : 'Linux' };
+  const more = { model, platformVersion: '16.0.0', fullVersionList: brands.map(({ brand }) => ({ brand, version: '158.0.0.0' })) };
+  return { ...facts, getHighEntropyValues: async (asked) => { say(`brands ${text(asked)}`); return { ...facts, ...more }; } };
+}
+const isChrome = (place) => place.vendor === 'Google Inc.';
 const navigatorOf = (place) => ({
   userAgent: place.agent, vendor: place.vendor, platform: place.platform, maxTouchPoints: place.touches, webdriver: place.driven,
-  language: 'en-US', languages: ['en-US', 'en'], hardwareConcurrency: 10, deviceMemory: 8, onLine: false, cookieEnabled: true,
+  language: 'en-US', languages: ['en-US', 'en'], hardwareConcurrency: 10, deviceMemory: 8, onLine: world.isAnswered, cookieEnabled: true,
   userActivation: { hasBeenActive: false, isActive: false }, sendBeacon,
   clipboard: { writeText: async (words) => { say(`clipboard ${text(words)}`); }, readText: async () => '' },
+  ...(isChrome(place) ? { userAgentData: brandsOf(place) } : {}),
 });
 const LOADED = {
   type: 'navigate', startTime: 0, responseEnd: 40, domInteractive: 90, domContentLoadedEventEnd: 100, loadEventEnd: 200,
@@ -213,6 +222,7 @@ function newWindow(place, storage) {
     visualViewport: Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0 }),
   }, drawn);
   world.window = realm;
+  if (!isChrome(place) || place.touches) delete realm.PressureObserver;
   Object.setPrototypeOf(realm, Window.prototype);
   // (a page calls these without saying whose they are)
   for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent']) realm[name] = EventTarget.prototype[name].bind(realm);
@@ -242,7 +252,8 @@ const isScript = (el) => el.localName === 'script' && !el.attrs_.has('src') && /
 
 /**
  * Open the page in a new window: read its HTML, run its script, and tell it that it is loaded.
- *   place: { url, screen, card, agent, vendor, platform, touches, framed, driven }   what it finds there
+ *   place: { url, screen, card, agent, vendor, platform, model, touches, framed, driven, isAnswered }   what it finds there
+ *          (play.mjs, placeOf)
  *   left:  { local, session }   what an earlier visit left in its storage
  * → { kept }, a function that says what this visit has in its storage.
  */

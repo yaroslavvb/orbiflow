@@ -3,7 +3,10 @@
 import vm from 'node:vm';
 import { world } from './world.mjs';
 import { json, nameOf, say } from './log.mjs';
-import { Event, InputEvent, KeyboardEvent, MouseEvent, PointerEvent, WheelEvent, tell } from './events.mjs';
+import {
+  Event, GestureEvent, InputEvent, KeyboardEvent, MouseEvent, PageTransitionEvent, PointerEvent, TouchEvent, WheelEvent, tell,
+} from './events.mjs';
+import { settle } from './clock.mjs';
 import { captured } from './elements.mjs';
 import { boxOf, isShown, under } from './layout.mjs';
 import { canFocus, focusFrom, moveFocus, press } from './presses.mjs';
@@ -12,7 +15,10 @@ import { resize } from './window.mjs';
 let on = null;                    // what the hand holds: fresh for every visit (emptyHand)
 export function emptyHand() {
   const { width, height } = world.screen;
-  on = { pointers: new Map(), hovered: null, pressed: null, mark: null, kept: on?.kept ?? '', size: { width, height } };
+  on = {
+    pointers: new Map(), touches: new Map(), unclicked: new Set(), pair: null, hovered: null, pressed: null, mark: null,
+    kept: on?.kept ?? '', size: { width, height },
+  };
 }
 
 const page = () => world.window.orbiflow, byId = (id) => world.document.getElementById(id);
@@ -46,6 +52,38 @@ function placed(s) {
   }
   return s.x === undefined ? { ...s, ...on.mark } : s;
 }
+const TOUCHES = { pointerdown: 'touchstart', pointermove: 'touchmove', pointerup: 'touchend', pointercancel: 'touchcancel' };
+/**
+ * What a finger or a pencil is besides a pointer: one of the touches on the screen, told to what it came down on. Where the page
+ * holds one of its events back no click comes of it, and the focus stays where it was.
+ */
+function touch(pointerEvent, el, id, clientX, clientY) {
+  const type = TOUCHES[pointerEvent];
+  if (type === 'touchstart') on.unclicked.delete(id); else if (!type || !on.touches.has(id)) return;    // (a pencil in the air)
+  const target = on.touches.get(id)?.target ?? el, at = { clientX, clientY, pageX: clientX, pageY: clientY, screenX: clientX, screenY: clientY };
+  const one = { identifier: id, target, ...at, radiusX: 12, radiusY: 12, rotationAngle: 0, force: 0.5 };
+  if (/end|cancel/.test(type)) on.touches.delete(id); else on.touches.set(id, one);
+  const touches = [...on.touches.values()], targetTouches = touches.filter((t) => t.target === target);
+  if (!tell(target, new TouchEvent(type, { ...COMMON, touches, targetTouches, changedTouches: [one] }))) on.unclicked.add(id);
+  if (/^Apple/.test(world.window.navigator.vendor)) tellPair(touches, target);
+}
+/** Two fingers on the glass, as WebKit tells of them once more: how far they parted and turned since both were there. */
+function tellPair(touches, target) {
+  const [a, b] = touches, was = on.pair;
+  if (touches.length !== 2) {
+    on.pair = null;
+    if (was) tell(target, new GestureEvent('gestureend', { ...COMMON, ...was.told }));
+    return;
+  }
+  const dx = b.clientX - a.clientX, dy = b.clientY - a.clientY, apart = Math.hypot(dx, dy), angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const { from } = (on.pair = was ?? { from: { apart, angle } });
+  on.pair.told = {
+    scale: apart / from.apart, rotation: angle - from.angle, clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2,
+  };
+  tell(target, new GestureEvent(was ? 'gesturechange' : 'gesturestart', { ...COMMON, ...on.pair.told }));
+}
+const isClicked = (el, pointerType) => el.isConnected && !on.unclicked.has(pointerIdOf(pointerType));
+
 /** A pointer over the picture: it goes to what captured it, to what it was put down on, or to what is under it. */
 function pointer(type, step, isDown = type !== 'pointerup') {
   const { x, y, type: pointerType, id = pointerIdOf(pointerType) } = placed(step);
@@ -56,18 +94,21 @@ function pointer(type, step, isDown = type !== 'pointerup') {
     ...COMMON, clientX, clientY, screenX: clientX, screenY: clientY, pointerId: id, pointerType, isPrimary: id !== 8,
     button: type === 'pointermove' ? -1 : 0, buttons: isDown ? 1 : 0, pressure: isDown ? 0.5 : 0, width: size, height: size,
   }));
-  if (type === 'pointerdown' && went) focusFrom(target);
+  if (pointerType !== 'mouse') touch(type, target, id, clientX, clientY);
+  if (type === 'pointerdown' && went && !on.unclicked.has(id)) focusFrom(target);
   if (lifted) { on.pointers.delete(id); captured.get(id)?.releasePointerCapture(id); }
-  return { target, at: [clientX, clientY] };
+  return { target, at: [clientX, clientY], isClicked: isClicked(target, pointerType) };
 }
 /** A pointer over an element, at its middle and `dx`, `dy` from there. */
 function pointerOn(el, type, { type: pointerType = world.screen.touch ? 'touch' : 'mouse', dx = 0, dy = 0 } = {}, down = false) {
   const [x, y] = middleOf(el), bubbles = !/enter|leave/.test(type);
   if (type === 'pointerdown') touched();
-  return tell(el, new PointerEvent(type, {
+  const went = tell(el, new PointerEvent(type, {
     ...COMMON, bubbles, clientX: x + dx, clientY: y + dy, pointerId: pointerIdOf(pointerType), pointerType, isPrimary: true,
     button: type === 'pointermove' ? -1 : 0, buttons: down ? 1 : 0, pressure: down ? 0.5 : 0,
   }));
+  if (pointerType !== 'mouse') touch(type, el, pointerIdOf(pointerType), x + dx, y + dy);
+  return went;
 }
 /** The page has been touched: from here on it may do what a browser allows after a gesture alone. */
 function touched() { Object.assign(world.window.navigator.userActivation, { hasBeenActive: true, isActive: true }); }
@@ -87,7 +128,7 @@ function tap(el, how) {
   if (!el.isConnected) return;
   moveFocus(canFocus(el) ? el : null);
   pointerOn(el, 'pointerup', how);
-  press(el);
+  if (isClicked(el, how?.type ?? (world.screen.touch ? 'touch' : 'mouse'))) press(el);
 }
 /** The same as a finger's on a screen, with the mouse events a browser makes up after it. */
 function tapWithFinger(el) {
@@ -95,7 +136,8 @@ function tapWithFinger(el) {
   const mouse = (type, buttons) => tell(el, new MouseEvent(type, { ...COMMON, clientX, clientY, buttons, detail: 1 }));
   const went = pointerOn(el, 'pointerdown', { type: 'touch' }, true);
   pointerOn(el, 'pointerup', { type: 'touch' });
-  if (went && el.isConnected) { if (mouse('mousedown', 1)) focusFrom(el); mouse('mouseup', 0); }
+  if (!isClicked(el, 'touch')) return;
+  if (went) { if (mouse('mousedown', 1)) focusFrom(el); mouse('mouseup', 0); }
   if (el.isConnected) press(el);
 }
 /** A range put a share `f` of its way along, held to its steps. */
@@ -142,6 +184,14 @@ function showing(visibilityState) {
   Object.assign(world.document, { visibilityState, hidden: visibilityState === 'hidden' });
   tell(world.document, new Event('visibilitychange', { bubbles: true }));
 }
+/** The page is left for another: what a browser tells it on its way out, and no frame after it. */
+export async function leave() {
+  tell(world.window, new Event('beforeunload', { cancelable: true }));
+  tell(world.window, new PageTransitionEvent('pagehide'));
+  showing('hidden');
+  tell(world.window, new Event('unload'));
+  await settle();
+}
 /** A line of the page's own language, `o` the page's object; what it gives is written down, at once or when it comes. */
 function run(source) {
   const given = (v) => { if (v !== undefined) say(`  gives ${json(v)}`); };
@@ -163,15 +213,24 @@ export const ACTS = {
   move(s) { pointer('pointermove', s); },
   look(s) { const { target } = pointer('pointermove', s, false); say(`  the cursor: ${target.style.cursor}`); },
   up(s) {
-    const { target, at } = pointer('pointerup', s), [clientX, clientY] = at;
-    if (!s.click) return;
+    const { target, at, isClicked: isClick } = pointer('pointerup', s), [clientX, clientY] = at;
+    if (!s.click || !isClick) return;
     press(target, { at, detail: s.double ? 2 : 1 });
     if (s.double) tell(target, new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX, clientY, detail: 2 }));
   },
   two(s) { pointer('pointermove', { ...s, x: s.x - s.apart, id: 7 }); pointer('pointermove', { ...s, x: s.x + s.apart, id: 8 }); },
   wheel(s) {
-    const [clientX, clientY] = onPicture(s.x, s.y), turned = { deltaX: s.dx, deltaY: s.dy, ctrlKey: !!s.pinch };
-    tell(under(clientX, clientY), new WheelEvent('wheel', { ...COMMON, ...turned, clientX, clientY }));
+    const [clientX, clientY] = onPicture(s.x, s.y), turned = { deltaX: s.dx, deltaY: s.dy, ctrlKey: !!s.pinch, shiftKey: !!s.shift };
+    // (the older count beside it, by which a page knows a mouse and a pinch: 120 for a notch, and for a pinch of any size;
+    // three to a pixel of a trackpad's slide)
+    const [wheelDeltaX, wheelDeltaY] = [s.dx, s.dy].map((d) => -(s.notch || s.pinch ? 120 * Math.sign(d) : 3 * d) || 0);
+    const ev = Object.assign(new WheelEvent('wheel', { ...COMMON, ...turned, clientX, clientY }), { wheelDeltaX, wheelDeltaY });
+    tell(under(clientX, clientY), ev);
+  },
+  // two fingers on a trackpad, in Safari: `type` gesturestart, gesturechange or gestureend
+  gesture({ type, x, y, scale = 1, rotation = 0 }) {
+    const [clientX, clientY] = onPicture(x, y);
+    tell(under(clientX, clientY), new GestureEvent(type, { ...COMMON, clientX, clientY, scale, rotation }));
   },
   rightclick(s) {
     const { x, y } = placed(s), [clientX, clientY] = onPicture(x, y);
@@ -186,6 +245,9 @@ export const ACTS = {
     key('keyup', name, more);
     if (went && name === ' ' && el.localName === 'button') press(el);
   },
+  // a key that is held, and let go: the page asks to have seen it go down before it believes a wheel's shiftKey
+  holdkey({ key: name }) { key('keydown', name, { [`${name.toLowerCase()}Key`]: true }); },
+  letkey({ key: name }) { key('keyup', name); },
   // on what is in sight, drawn by a number: a press, a long press, a hover, a slider
   press({ u }) { const el = drawn(PRESSED, u); if (el) { say(`  on ${wordsOn(el)}`); tap(el); } },
   hold({ u, down }) {
@@ -193,7 +255,7 @@ export const ACTS = {
     if (!el) return;
     if (down) say(`  on ${nameOf(el)}`);
     pointerOn(el, down ? 'pointerdown' : 'pointerup', { type: 'touch' }, down);
-    if (!down) press(el);
+    if (!down && isClicked(el, 'touch')) press(el);
   },
   hover({ u, type }) { hover(u < 0 ? null : drawn(HOVERED, u), { type }); },
   slide({ u, f, last }) { const el = drawn('input[type=range]', u); if (el) { say(`  on ${nameOf(el)}`); slide(el, f, last); } },
@@ -203,7 +265,7 @@ export const ACTS = {
   range(s) { const el = find(s); if (el) slide(el, s.f, s.last); },
   pointerdown(s) { on.pressed = find(s); if (on.pressed && pointerOn(on.pressed, 'pointerdown', s, true)) focusFrom(on.pressed); },
   pointerslip(s) { if (on.pressed) pointerOn(on.pressed, 'pointermove', s, true); },
-  pointerup(s) { const el = on.pressed; on.pressed = null; if (el) { pointerOn(el, 'pointerup', s); if (el.isConnected) press(el); } },
+  pointerup(s) { const el = on.pressed; on.pressed = null; if (el) { pointerOn(el, 'pointerup', s); if (isClicked(el, s.type)) press(el); } },
   pointercancel(s) { if (on.pressed) pointerOn(on.pressed, 'pointercancel', s); on.pressed = null; },
   over(s) { hover(s.on ? find(s) : null, { type: s.type }); },
   write(s) {

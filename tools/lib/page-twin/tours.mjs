@@ -1,7 +1,9 @@
 // tours.mjs — walks with an aim: each goes through one part of the page on purpose (every chart, every print, a cut from its
 // first press to its card, the paths, the ways home, the two folding views, the catalogue, the field and its pad, Time and
 // Color, Draw …), on a surface of each kind that has that part. walks.mjs has the walks without one. A tour is
-// { id, device, address, theme, steps }; hand.mjs has what each step does.
+// { id, device, address, theme, steps }, with `still` and `person` as there; `live`, at the page's live address; `answered`, where
+// what it fetches is taken (network.mjs); and `stumbles`, where a frame is late now and then (play.mjs). hand.mjs has what each
+// step does.
 
 const rest = (n = 3) => Array.from({ length: n }, () => ({ act: 'rest' }));
 const mark = (words) => ({ act: 'mark', words });
@@ -25,6 +27,27 @@ const drag = (dx = 0.1, dy = 0.04, n = 6, type = 'mouse') => [
 ];
 const zoom = (way, n = 5) => [
   ...Array.from({ length: n }, () => ({ act: 'wheel', x: 0.55, y: 0.45, dx: 0, dy: -100 * way, pinch: true })), ...rest(6),
+];
+/** A mouse's wheel, a notch at a time: in and out, and round while Shift is held (which a Mac's browser takes for a wheel sideways). */
+const notches = () => {
+  const three = (dx, dy, shift = false) => [
+    ...Array.from({ length: 3 }, () => [{ act: 'wheel', x: 0.55, y: 0.45, dx, dy, shift, notch: true }, ...rest(4)]).flat(), ...rest(20),
+  ];
+  return [
+    mark('notches'), ...three(0, -100), ...three(0, 100), { act: 'holdkey', key: 'Shift' }, ...three(100, 0, true), ...three(-100, 0, true),
+    ...three(0, 100, true), { act: 'letkey', key: 'Shift' }, ...rest(4),
+  ];
+};
+/** Two fingers on a Mac's trackpad, as Safari alone tells of them: parted and turned at once, then let go. */
+const twist = () => {
+  const at = (type, i) => ({ act: 'gesture', type, x: 0.52, y: 0.48, scale: 1 + 0.05 * i, rotation: 3 * i });
+  return [mark('twist'), at('gesturestart', 0), ...Array.from({ length: 10 }, (_, i) => at('gesturechange', i + 1)), at('gestureend', 10), ...rest(40)];
+};
+/** A finger that comes down on an element and goes dx, dy from there in `n` frames. */
+const sweep = (on, dx, dy, n = 6, after = 24) => [
+  { act: 'pointerdown', on, type: 'touch' },
+  ...Array.from({ length: n }, (_, i) => ({ act: 'pointerslip', type: 'touch', dx: (dx * (i + 1)) / n, dy: (dy * (i + 1)) / n })),
+  { act: 'pointerup', type: 'touch', dx, dy }, ...rest(after),
 ];
 const quoted = (v) => JSON.stringify(v);
 
@@ -101,6 +124,13 @@ const information = () => [
   mark('information'), ...click('#info-btn', 0, 8), ...run('return o.about.state()', 1),
   ...click('#about-body a, #about-body button', 0, 6), ...click('#about-back', 0, 5), ...run('o.about.open("cost")', 6),
   ...run('o.about.back()', 4), ...click('#about-close', 0, 6), ...key('i', 6), ...key('Escape', 5),
+];
+/** The sheets under a finger: pulled a little and let go, pulled away, swept to the next; and the page's own head. */
+const sweeps = () => [
+  mark('sweeps'), ...run('o.about.open("cost")', 10), ...sweep('.about-head', 0, 40, 12), ...sweep('.about-head', 4, 260),
+  ...run('o.famous.open()', 10), ...sweep('.famous-sheet', 0, -200), ...sweep('.famous-sheet', -170, 4),
+  ...sweep('.famous-sheet', 170, 4), ...sweep('.famous-head', 2, 220), ...sweep('.famous-head', 2, 260), ...run('o.famous.close()', 6),
+  ...sweep('#ctrl-bar', -200, 5), ...sweep('#ctrl-bar', 200, 5),
 ];
 const backspace = (end, after) => [{ act: 'write', on: '#custom-in', back: 1, end }, ...rest(after)];
 const field = () => [
@@ -327,6 +357,18 @@ export const TOURS = [
   // other hands, other screens
   tour('a pencil', '#k=3333&print=chain', [...pencil(), ...home(), ...paths()], { device: 'ipad-chrome' }),
   tour('a pencil in a frame', '#k=22i&print=jets', pencil(), { device: 'ipad-frame' }),
+  tour('a mouse\'s wheel', '#k=3333&print=chain', [
+    ...notches(), ...run('o.setChart("band")', 6), ...notches(), ...run('o.setMain("surface")', 8), ...notches(),
+  ]),
+  tour('a mouse\'s wheel on the plane and the ball', '#k=632&print=weave', [...notches(), { act: 'address', hash: 'k=532&print=chain' }, ...rest(12), ...notches()]),
+  tour('two fingers on a trackpad', '#k=3333&print=chain', [
+    ...twist(), ...run('o.setChart("uhp")', 6), ...twist(), ...run('o.setMain("surface")', 8), ...twist(), ...run('return o.zip.open(0)', 10), ...twist(),
+  ]),
+  tour('two fingers on a trackpad on the plane and the ball', '#k=632&print=jets', [...twist(), { act: 'address', hash: 'k=532&print=weave' }, ...rest(12), ...twist()]),
+  tour('sweeps on an iPad', '', sweeps(), { device: 'ipad-chrome' }),
+  tour('sweeps on a phone', '', sweeps(), { device: 'pixel-9', theme: 'light' }),
+  tour('a page that stumbles', '#k=3333&print=jets', [...paths(), ...prints(['weave', 'fluid', 'clocks']), ...folds()], { stumbles: true }),
+  tour('a phone that stumbles', '#k=22i&print=jets', [...home(), ...prints(['chain', 'waves']), ...flow()], { device: 'pixel-9', stumbles: true }),
   tour('the toy', '?toy=1#k=3333&print=jets', [...home(), ...paths(), ...prints(['weave', 'jets']), ...cuts()], { device: 'pixel-9' }),
   tour('little motion', '#k=2223&print=chain', [...home(), ...paths(), ...cuts(), ...charts(['band', 'uhp', 'klein'])], { still: true }),
   // marks, keys, and what the tools and his console ask
@@ -344,5 +386,8 @@ export const TOURS = [
   // (at the page's live address, as a visitor: it sends its episodes, and network.mjs lets none of them out)
   tour('what a visitor sends', '#k=3333', sending(), { person: true, live: true }),
   tour('what a phone sends', '#k=333&print=pebbles', sending('touch'), { device: 'pixel-9', person: true, live: true }),
+  tour('what a visitor sends of a page that stumbles', '#k=2223&print=jets', sending(), { person: true, live: true, stumbles: true }),
+  tour('what an iPad sends', '#k=3333&print=jets', sending('touch'), { device: 'ipad-chrome', person: true, live: true }),
+  tour('what a visitor sends, taken', '#k=3333', sending(), { person: true, live: true, answered: true }),
   ...READ.map((address) => tour(`the address ${address}`, address, readAndReturn())),
 ];

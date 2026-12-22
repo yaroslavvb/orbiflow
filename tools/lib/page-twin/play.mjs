@@ -1,12 +1,12 @@
 // play.mjs — one page, played: a built page opened at an address on one of his devices, a walk through it a frame a step,
-// then the page opened a second time on what it had kept. Its log comes out (log.mjs), with what the page says of itself
+// the page left, and opened a second time on what it had kept. Its log comes out (log.mjs), with what the page says of itself
 // after each frame, where that is another than before. (thread.mjs plays each in a thread of its own.)
 import { DEVICES } from '../devices.mjs';
 import { CLASSES, classOf } from '../golden.mjs';
 import { world } from './world.mjs';
 import { SEED, hashText, hex, json, log, say, text } from './log.mjs';
 import { frame, openPage } from './window.mjs';
-import { ACTS, emptyHand } from './hand.mjs';
+import { ACTS, emptyHand, leave } from './hand.mjs';
 import { randomWalk } from './walks.mjs';
 import { written } from './tally.mjs';
 
@@ -20,14 +20,15 @@ const AGENTS = {
 const AT_HOME = 'http://127.0.0.1:8123/', LIVE = 'https://yaroslavvb.github.io/orbiflow/';
 
 /** What the page finds on a device: its screen, its card and what the browser says of itself. */
-export function placeOf({ device: id, address, theme, still = false, person = false, live = false }) {
-  const device = DEVICES.find((d) => d.id === id), { viewport, dpr, touch, host } = device;
+export function placeOf({ device: id, address, theme, still = false, person = false, live = false, answered = false }) {
+  const device = DEVICES.find((d) => d.id === id), { name, viewport, dpr, touch, host, hz } = device;
   const { card, vendor } = CLASSES[classOf(device)], isChrome = device.engine === 'chromium';
   return {
-    url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, touches: touch ? 5 : 0,
-    screen: { ...viewport, dpr, touch, dark: theme !== 'light', still },
+    url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, isAnswered: answered,
+    touches: touch ? 5 : 0,
+    screen: { ...viewport, dpr, touch, dark: theme !== 'light', still }, beats: (hz ?? 60) / 60,
     card: { renderer: card, vendor, compilesBeside: isChrome, timesItself: isChrome },
-    vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', ...AGENTS[id.split('-')[0]],
+    vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', model: /Pixel \d+/.exec(name)?.[0] ?? '', ...AGENTS[id.split('-')[0]],
   };
 }
 
@@ -106,7 +107,7 @@ function sayDocument() {
 // ---------------------------------------------------------------------------------------------- a walk
 
 export const OPENS = '== the page opens at ', FRAME = '== frame ';
-const SECOND_VISIT_FRAMES = 24, ALL_EVERY = 40;
+const SECOND_VISIT_FRAMES = 24, STEP_MS = 1000 / 60, ALL_EVERY = 40;
 
 /**
  * Play a walk: { html, walk, seed, things } → its log. `where`: keep the page's functions beside each line; `writeOut`: the
@@ -117,9 +118,12 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   const place = placeOf(walk), page = withoutName(html), steps = walk.steps || randomWalk(walk, { seed, things });
   let visit = 0, n = 0;
   const isWritten = (at) => !!writeOut && writeOut[0] === visit && writeOut[1] === at;
-  const next = async (act, ms) => {
+  // (a step is a 60th of a second: one beat of most screens, two of an iPad's, which the page draws one picture in. On a page
+  // that stumbles every 19th step takes three pictures' time)
+  const next = async (act, ms = walk.stumbles && n % 19 === 18 ? 50 : 0) => {
     written.on = isWritten(n + 1);
-    await frame(act, ms);
+    const beats = ms ? 1 : place.beats;
+    for (let i = 0; i < beats; i++) await frame(i ? null : act, ms || STEP_MS / beats);
     askPage(++n > 0 && n % ALL_EVERY === 0);
     say(`${FRAME}${n}`);
   };
@@ -151,6 +155,8 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   // the second visit, at the address the first one ended at
   let address = walk.address.split('#')[0];
   try { address += `#${String(world.window.orbiflow.state().address).replace(/^[^#]*#/, '')}`; } catch { /* it never came up */ }
+  say('> the page is left');
+  await leave();
   await open(address, kept());
   for (let i = 0; i < SECOND_VISIT_FRAMES; i++) await next(null);
   return { lines: log.lines, looked: log.looked, where: log.where };

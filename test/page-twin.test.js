@@ -72,6 +72,12 @@ test('nothing leaves the process: every way out is a line of the log, and hears 
       const l = document.createElement('script'); l.src = at + '/script.js'; document.head.append(l);
       console.log(['process', 'require', 'module', 'global', 'Buffer', 'setImmediate'].map((n) => typeof globalThis[n]).join(' '));
     `, { steps: rest(8, { ms: 800 }) });
+    // (where a walk is `answered` the answer is made up here: nothing leaves either)
+    const answered = await logOf(`fetch(${JSON.stringify(`${at}/taken`)}).then((r) => r.json().then((x) => console.log(r.status, x.ok, navigator.onLine)));
+      addEventListener('pagehide', () => navigator.sendBeacon(${JSON.stringify(`${at}/bye`)}, 'gone'));`, { answered: true, steps: rest(6) });
+    assert.deepEqual(answered.filter((l) => /^(?:fetch|console\.log|> the page|beacon) ?/.test(l)).slice(0, 4), [
+      `fetch GET ${at}/taken `, 'console.log 200 true true', '> the page is left', `beacon ${at}/bye gone`,
+    ]);
     await new Promise((r) => { setTimeout(r, 150); });
     assert.deepEqual(reached, [], 'what reached the server');
     const sent = [`fetch POST ${at}/fetch one`, `beacon ${at}/beacon two`, `request POST ${at}/xhr three`, `socket ${socket}/ws`, `event source ${at}/events`];
@@ -237,6 +243,16 @@ test('the card and the screen are those of the device: what a shader declares, w
   assert.deepEqual((await saidBy(script, { device: 'ipad-chrome' })).slice(2), ['Apple GPU false', 'false false 2 1376', 'iPad Apple Computer, Inc.']);
 });
 
+test('the time: a frame a step at 60 beats, two on an iPad\'s 120; a page that stumbles loses two of three now and then', async () => {
+  const script = 'let was = 0; requestAnimationFrame(function step(t) { console.log(was && Math.round((t - was) * 10) / 10); was = t; requestAnimationFrame(step); });';
+  const beats = async (walk) => (await saidBy(script, { steps: rest(20), ...walk })).slice(1).map(Number);
+  const most = (list) => list.filter((x) => x === 8.3).length, long = (list) => list.filter((x) => x === 50).length;
+  const [laptop, ipad, slow] = [await beats({}), await beats({ device: 'ipad-chrome' }), await beats({ stumbles: true })];
+  assert.deepEqual([...new Set(laptop)], [16.7]);
+  assert.ok(most(ipad) > 40 && ipad.every((x) => x === 8.3 || x === 16.7), ipad.join(' '));
+  assert.deepEqual([long(slow), slow.filter((x) => x === 16.7).length], [1, laptop.length - 1]);
+});
+
 test('the hand: a press on the picture, a field, a slider and a key reach the page as a browser would tell them', async () => {
   const kinds = 'pointerdown pointermove pointerup click wheel keydown beforeinput input change contextmenu focusin'.split(' ');
   const script = `for (const t of ${JSON.stringify(kinds)}) {
@@ -255,6 +271,31 @@ test('the hand: a press on the picture, a field, a slider and a key reach the pa
     'change range 0.3', 'pointerdown go 216', 'focusin go ', 'pointerup go 216', 'click go 216', 'keydown go a', 'contextmenu c2 171',
   ]);
   assert.ok((await logOf(script, { steps }, { body })).includes('  gives {"a":"(-0)","b":"(NaN)","c":1}'), 'what JSON drops is kept');
+});
+
+test('a finger is a touch too, and two on an iPad a gesture; where the page holds a touch back no click comes of it', async () => {
+  const kinds = 'pointerdown touchstart touchmove touchend gesturestart gesturechange gestureend mousedown click'.split(' ');
+  const script = (more = '') => `for (const t of ${JSON.stringify(kinds)}) addEventListener(t, (e) => {
+    const n = e.touches ? e.touches.length + ' ' + e.changedTouches[0].identifier : e.scale ? e.scale.toFixed(2) + ' ' + Math.round(e.rotation) : '';
+    console.log((t + ' ' + e.target.id + ' ' + n).trim());
+  });\n${more}`;
+  const type = 'touch', one = [{ act: 'down', x: 0.5, y: 0.5, type }, { act: 'up', x: 0.5, y: 0.5, type, click: true }, { act: 'tap', on: '#go' }];
+  const said = (steps, walk, more) => saidBy(script(more), { steps, device: 'ipad-chrome', ...walk }, { body: '<button id="go">go</button>' });
+  assert.deepEqual(await said(one), [
+    'pointerdown c2', 'touchstart c2 1 7', 'touchend c2 0 7', 'click c2', 'pointerdown go', 'touchstart go 1 7', 'touchend go 0 7', 'mousedown go', 'click go',
+  ]);
+  const held = "addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });";
+  assert.deepEqual((await said(one, {}, held)).filter((l) => /^(?:mousedown|click)/.test(l)), []);
+  assert.deepEqual(await said([{ ...one[0], type: 'mouse' }, { ...one[1], type: 'mouse' }]), ['pointerdown c2', 'click c2'], 'a mouse is none');
+  // (two fingers, 0.2 of the pane apart, that part to 0.3)
+  const two = [
+    { ...one[0], x: 0.4, id: 7 }, { ...one[0], x: 0.6, id: 8 }, { act: 'two', x: 0.5, y: 0.5, apart: 0.15, type }, { act: 'up', x: 0.35, y: 0.5, type, id: 7 },
+  ];
+  assert.deepEqual((await said(two)).filter((l) => /^(?:touch|gesture)/.test(l)), [
+    'touchstart c2 1 7', 'touchstart c2 2 8', 'gesturestart c2 1.00 0', 'touchmove c2 2 7', 'gesturechange c2 1.25 0', 'touchmove c2 2 8', 'gesturechange c2 1.50 0',
+    'touchend c2 1 7', 'gestureend c2 1.50 0',
+  ]);
+  assert.ok(!(await said(two, { device: 'pixel-9' })).some((l) => l.startsWith('gesture')), 'Chrome knows no gesture');
 });
 
 test('the walks: each has a name of its own and acts the hand knows; a drawn one is the same for the same seed', () => {

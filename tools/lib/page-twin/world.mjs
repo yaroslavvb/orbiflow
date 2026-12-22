@@ -15,13 +15,15 @@ export const world = {
                         // worked out once for each value of it
   screen: { width: 1470, height: 760, dpr: 2, touch: false, dark: true, still: false },     // still: he asks for little motion
   card: { renderer: '', vendor: '', compilesBeside: false, timesItself: false },            // (card.mjs)
+  isAnswered: false,    // what the page fetches is taken, by an answer made up here (network.mjs)
 };
 
 /** A new visit: no page yet. */
-export function emptyWorld({ screen, card }) {
+export function emptyWorld({ screen, card, isAnswered = false }) {
   world.window = world.document = null;
   world.now = 1000;
   world.version++;
   Object.assign(world.screen, screen);
   Object.assign(world.card, card);
+  world.isAnswered = isAnswered;
 }

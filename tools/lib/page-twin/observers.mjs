@@ -3,7 +3,7 @@
 import { world } from './world.mjs';
 import { nameOf, say, text } from './log.mjs';
 import { Event, EventTarget, giveHandlers, guarded } from './events.mjs';
-import { settle } from './clock.mjs';
+import { putTask, settle } from './clock.mjs';
 import { Rect, boxOf, mediaHolds } from './layout.mjs';
 import { watchers } from './nodes.mjs';
 
@@ -101,6 +101,19 @@ export class PerformanceObserver {
   static supportedEntryTypes = ['longtask', 'element', 'event', 'long-animation-frame'];
   observe(o) { say(`observe PerformanceObserver ${text(o)}`); }
   disconnect() { say('disconnect PerformanceObserver'); }
+  takeRecords() { return []; }
+}
+
+/** How busy the processor is, which Chrome on a computer tells: at its ease, and it stays so. */
+export class PressureObserver {
+  static knownSources = ['cpu'];
+  constructor(fn) { this.fn_ = fn; }
+  async observe(source, o) {
+    say(`observe PressureObserver ${source} ${o ? text(o) : ''}`);
+    putTask(() => { if (!this.ended_) this.fn_([{ source, state: 'nominal', time: world.now }], this); });
+  }
+  unobserve(source) { say(`unobserve PressureObserver ${source}`); this.ended_ = true; }
+  disconnect() { say('disconnect PressureObserver'); this.ended_ = true; }
   takeRecords() { return []; }
 }
 

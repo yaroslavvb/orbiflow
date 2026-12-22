@@ -62,6 +62,9 @@ export class PointerEvent extends PointerFacts {
   getPredictedEvents() { return []; }
 }
 export const WheelEvent = kind(MouseEvent, { deltaX: 0, deltaY: 0, deltaZ: 0, deltaMode: 0 });
+export const TouchEvent = kind(UIEvent, { touches: [], targetTouches: [], changedTouches: [], ...KEYS_DOWN });
+/** Safari's own, of two fingers on a trackpad or on the glass. */
+export const GestureEvent = kind(UIEvent, { scale: 1, rotation: 0, clientX: 0, clientY: 0, screenX: 0, screenY: 0, ...KEYS_DOWN });
 const KeyFacts = kind(UIEvent, { key: '', code: '', location: 0, repeat: false, isComposing: false, ...KEYS_DOWN });
 export class KeyboardEvent extends KeyFacts { getModifierState(key) { return isDown(this, key); } }
 export const CustomEvent = kind(Event, { detail: null });
