@@ -127,7 +127,7 @@ const stencils = `
   // moment to it, for a plain mixture would show each thread of ink twice.
   uniform sampler2D inkBefore, inkAfter, flowBefore, flowAfter, depth;
   uniform vec2 gaps; // from that moment to the two shots, in seconds
-  uniform float sum;
+  uniform float sum, shown;
   vec4 shot(sampler2D ink, sampler2D wind, vec2 p, float gap) {
     vec2 at = floor(p*side);
     return textureLod(ink,(at+clamp(ride(wind,p,gap)*side-at,.002,.998))/side,0.);
@@ -145,7 +145,7 @@ const stencils = `
     float deep = textureLod(depth,flowUV(p),0.).r, other = 1.-smoothstep(0.,.95,abs(deep));
     vec4 ink = textureLod(dye,p,0.);
     if (deep > .95) return ink;
-    vec4 film = filmAt(p);
+    vec4 film = shown*filmAt(p);
     return mix(film+other*ink*(1.-film.a),ink+other*film*(1.-ink.a),clamp(.5+3.*deep,0.,1.));
   }
   // Turn a velocity back to the frame of the texel. Other values are scalars.
@@ -349,6 +349,8 @@ export function fluid(gpu, scene, run, tc, source) {
     const [before, after] = [shot(i), shot(i + 1)];
     return {
       sum: mod(sum / period, 1),
+      // Until the film is full it would flash. It fades in after that.
+      shown: clamp((4 * steps) / period - 4, 0, 1),
       gaps: [i, i + 1].map((n) => (stepOf(n) - then) * dt),
       inkBefore: before.ink,
       flowBefore: before.flow,
@@ -381,11 +383,11 @@ export function fluid(gpu, scene, run, tc, source) {
       const rough = owed > launch;
       if (!rough && (!paused || owed > 1)) follow(scale * Math.max(...scene.span));
       // At 60 pictures a second every one gets a step.
-      const count = Math.min(rough ? 8 : 4, Math.round(owed));
+      const count = Math.min(rough ? 8 : 4, Math.round(owed)),
+        solved = turned && count > 2 ? 1 - owed / solve : 1;
       owed -= count;
       for (let i = 0; i < count; i++) step();
       if (count || picture.size !== ink.dye.size) picture = show();
-      const solved = turned && owed > 1 ? 1 - owed / solve : 1;
       const grid = { simRes, dyeRes: picture.size };
       return { ...source.uniforms, ...picture.layout, dye: picture, grid, solved };
     },

@@ -186,6 +186,10 @@ test('where time turns round, now and the moment on film add up to a turn of the
     const { fluid, looks, pulls, pages, tc:{ m, time, rev } } = watch('#k='+tc);
     let pictures = 0;
     while (draw(fluid).solved<1) assert.ok(pictures++<200);
+    // The film comes in once it is full. A picture that is counted has one step,
+    // and the ones before it belong to the solve.
+    assert.deepEqual([looks[40].shown,looks.at(-1).shown],[0,1]);
+    assert.equal(looks.at(-1).now-looks.at(-2).now,1);
     for (let i=0;i<1500;i++) draw(fluid);
     // The flow repeats the film from then on.
     assert.deepEqual([pulls[0],pulls.at(-1)],[0,1]);

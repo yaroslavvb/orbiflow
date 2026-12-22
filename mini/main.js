@@ -166,14 +166,14 @@ function draw(now, beat) {
     hash: link(),
     action: action || (state.playing ? 'play' : 'ambient'),
   });
-  action = '';
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
   picture.watched = screen.watched();
   ui.solving(picture.solved);
   // A picture of a solve has many steps to take. One that is late is no skip.
-  if (picture.solved < 1) meter.rest();
-  else meter.picture(picture);
+  if (picture.solved < 1) return meter.rest();
+  meter.picture(picture);
+  action = '';
 }
 requestAnimationFrame(tick);
 window.mini = { frame: () => picture, episodes: monitor.episodes, link, change };
