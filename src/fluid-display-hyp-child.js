@@ -4,7 +4,9 @@
 import { unproject as unprojectHyp, BAND_ID } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
-import { CHILD_PPT_THRESHOLD, computeHypChildPlan, computeViewportPptGrid, discDetailRadius, reachInWindow } from './fluid-quality.js';
+import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
+import { computeHypChildPlan, discDetailRadius, reachInWindow } from './fluid-child-plan.js';
+import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
 

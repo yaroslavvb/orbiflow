@@ -1,7 +1,7 @@
 // fluid-display-metrics.js — what a drawn frame tells the meters: how fine the ink stands on the screen, and which of its
 // qualities changed since the frame before.
 
-import { regionPpt } from './fluid-quality.js';
+import { regionPpt } from './fluid-ppt.js';
 
 /** `n` more passes of this frame, for the meter. */
 export function countPasses(ctx, n) {

@@ -6,9 +6,10 @@ import { BAND_ID } from './chart.js';
 import { flag } from './flags.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { computeViewportPptGrid, sampleUhpFold } from './fluid-quality.js';
+import { computeViewportPptGrid, sampleUhpFold } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
-import { COS_PI_12, IDENTITY_MAT3, bindHypChildDisplay } from './fluid-display-uniforms.js';
+import { I3 } from './gl-math.js';
+import { COS_PI_12, bindHypChildDisplay } from './fluid-display-uniforms.js';
 import { syncHyperbolicChild } from './fluid-display-hyp-child.js';
 import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
@@ -29,7 +30,7 @@ import { setFidelityOut } from './fluid-display-metrics.js';
  *   didMip        coarser copies of the one or the other are read
  */
 const hypFrame = {
-  M: IDENTITY_MAT3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
+  M: I3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
   hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false,
   shownDyeFbo: null, linMipObjH: null, didMip: false,
 };
@@ -137,7 +138,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const { currentDomain, cuspGL } = ctx, F = hypFrame;
   F.hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
 
-  const M = F.M = (picToDom && picToDom.M) || IDENTITY_MAT3;
+  const M = F.M = (picToDom && picToDom.M) || I3;
   F.wallCount = Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0);
   const hLow = hypLowTierS;
   hLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); hLow.perfGovernor = flag('perf.governor'); hLow.useBilinear = frame.useBilinear;

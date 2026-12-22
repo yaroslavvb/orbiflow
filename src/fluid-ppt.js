@@ -1,0 +1,487 @@
+// fluid-ppt.js — how far the fluid's texels are stretched on the screen, in pixels per texel (PPT): sampled over the visible
+// part of the picture in every chart, with the zoom window that lies over it.
+
+import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID, RADIAL_ID } from './chart.js';
+import { sphereChartGeom, sphereScaleAt, peirceToS2 } from './sphere-chart.js';
+import {
+  euclidChartGeom,
+  euclidSubtype,
+  unprojectEuclid,
+  euclidScaleAt,
+} from './euclid-chart.js';
+import { I3, apply3 } from './gl-math.js';
+import { visibleDisc, HYP_CHILD_FEATHER, hypToLocalUhp, screenToWorld } from './fluid-child-plan.js';
+
+function computePercentile95(values) {
+  if (!Array.isArray(values) || values.length === 0) return 0;
+  const sorted = values.filter(Number.isFinite).slice().sort((a, b) => a - b);
+  if (sorted.length === 0) return 0;
+  const pos = 0.95 * (sorted.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  const frac = pos - lo;
+  return sorted[lo] * (1 - frac) + sorted[hi] * frac;
+}
+
+// Keep the projected spacing in observer coordinates. A sharp edge
+// outside a blurry zone cannot conceal the coarsest sample inside it.
+// Zero means the visible chart supplied no samples to that region.
+export function regionPpt(samples, W, H) {
+  const r = { top: 0, bottom: 0, left: 0, right: 0, center: 0 };
+  const x0 = W * .25, x1 = W * .75, y0 = H * .25, y1 = H * .75;
+  for (const { sx, sy, ppt } of samples) {
+    if (sx < 0 || sy < 0 || sx > W || sy > H || !(ppt > 0 && Number.isFinite(ppt))) continue;
+    if (sy < y0) r.top = Math.max(r.top, ppt);
+    if (sy > y1) r.bottom = Math.max(r.bottom, ppt);
+    if (sx < x0) r.left = Math.max(r.left, ppt);
+    if (sx > x1) r.right = Math.max(r.right, ppt);
+    if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) r.center = Math.max(r.center, ppt);
+  }
+  return r;
+}
+
+function blendWithChildPpt(parentPpt, childPpt, blendWeight) {
+  if (!(childPpt > 0) || !(blendWeight > 0.05)) return parentPpt;
+  const target = Math.min(parentPpt, childPpt);
+  const w = Math.max(0, Math.min(1, blendWeight));
+  return parentPpt + (target - parentPpt) * w;
+}
+
+// Same descent test as worstWallGLSL. Hitting the step limit alone
+// doesn't establish a miss. Another wall must still be nearer.
+function nearerWall(qx, qy, qz, walls, wallCount) {
+  let best = -1;
+  let bestZn = qz * (1 - 1e-5);
+  for (let wi = 0; wi < wallCount; wi++) {
+    const w = walls[wi].w;
+    const zn = qz * w[2] - qx * w[0] - qy * w[1];
+    if (zn < bestZn) {
+      bestZn = zn;
+      best = wi;
+    }
+  }
+  return best;
+}
+
+function foldHyperboloidQ(qPic, M, walls, maxFoldSteps, wallCount = walls?.length ?? 0, inradiusCosh = 0) {
+  let qx = M[0] * qPic[0] + M[1] * qPic[1] + M[2] * qPic[2];
+  let qy = M[3] * qPic[0] + M[4] * qPic[1] + M[5] * qPic[2];
+  let qz = Math.sqrt(1 + qx * qx + qy * qy);
+  for (let step = 0; step < maxFoldSteps && wallCount > 0 && qz > inradiusCosh; step++) {
+    const best = nearerWall(qx, qy, qz, walls, wallCount);
+    if (best < 0) break;
+    const g = walls[best].gInv;
+    const nx = g[0] * qx + g[1] * qy + g[2] * qz;
+    const ny = g[3] * qx + g[4] * qy + g[5] * qz;
+    qx = nx;
+    qy = ny;
+    qz = Math.sqrt(1 + nx * nx + ny * ny);
+  }
+  return [qx, qy, qz];
+}
+
+// Look along both sides of the actual upper half-plane viewport. Use
+// the base pass's period and wall limit, including the shutter's direct
+// fold. Leave the adaptive resolution grid and its decisions alone.
+const edgeRows = [0.05, 0.5, 0.85, 0.95, 0.99];
+export function sampleUhpFold(G, M, walls, wallCount, inradiusCosh, maxSteps, periodPx) {
+  if (G?.chartId !== 1 || !(G.W >= 4 && G.H >= 4 && G.S > 0) || !M ||
+      !Number.isInteger(wallCount) || !(wallCount > 0 && wallCount <= walls?.length) ||
+      !(inradiusCosh >= 1 && Number.isFinite(inradiusCosh)) || !Number.isInteger(maxSteps) ||
+      maxSteps < 1 || !Number.isFinite(periodPx) || periodPx < 0) return null;
+  const limit = Math.min(48, maxSteps);
+  const sample = { n: 2 * edgeRows.length, left: 0, right: 0, unknown: 0, limit, periodPx, views: 1 };
+  for (const side of ['left', 'right']) for (const inset of [0.5, G.W / 8]) {
+    let x = side === 'left' ? inset : G.W - inset;
+    if (periodPx) x -= periodPx * Math.round((x - G.cx) / periodPx);
+    for (const y of edgeRows) {
+      const point = unprojectHyp(G, x, G.H * y);
+      if (!point) { sample.unknown++; continue; }
+      const [qx, qy, qz] = foldHyperboloidQ(point.p, M, walls, limit, wallCount, inradiusCosh);
+      if (!Number.isFinite(qz)) sample.unknown++;
+      else if (qz > inradiusCosh && nearerWall(qx, qy, qz, walls, wallCount) >= 0) sample[side]++;
+    }
+  }
+  return sample;
+}
+
+// A sample of the parent's stretch with the fine window laid over it, where the point `qPic` of the picture lies in the window.
+function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
+  const qChild = hypChild.invC ? apply3(hypChild.invC, qPic) : qPic;
+  const mode = hypChild.mode === 1 ? 1 : 0;
+  const cx = hypChild.center ? hypChild.center[0] : 0;
+  const cy = hypChild.center ? hypChild.center[1] : 0;
+  const hx = hypChild.half ? hypChild.half[0] : hypChild.halfR;
+  const hy = hypChild.half ? hypChild.half[1] : hypChild.halfR;
+  const dw = hypChild.dyeW > 0 ? hypChild.dyeW : hypChild.dyeRes;
+  const dh = hypChild.dyeH > 0 ? hypChild.dyeH : hypChild.dyeRes;
+  const feather = hypChild.feather > 0 ? hypChild.feather : HYP_CHILD_FEATHER;
+  let ux, uy, lamChild;
+  if (mode === 1) {
+    [ux, uy] = hypToLocalUhp(qChild);
+    lamChild = 1 / Math.max(0.04, uy);
+  } else {
+    const qz = Math.hypot(1, qChild[0], qChild[1]);
+    const inv = 1 / (1 + Math.max(1, qz));
+    ux = qChild[0] * inv;
+    uy = qChild[1] * inv;
+    lamChild = 2 / Math.max(0.08, 1 - (ux * ux + uy * uy));
+  }
+  const nx = Math.abs(ux - cx) / (2 * hx);
+  const ny = Math.abs(uy - cy) / (2 * hy);
+  const uvRad = Math.max(nx, ny);
+  if (uvRad < 0.5) {
+    const texHypChild = Math.max((2 * hx) / dw, (2 * hy) / dh) * lamChild;
+    const childPpt = texHypChild * screenPxPerHyp;
+    // applyHypChild uses the same quintic edge as the sphere. A coarse
+    // window can displace finer parent samples where the view shrinks.
+    const weight = sphereDyeCoverage(uvRad, hypChild.blendWeight ?? 1, feather);
+    if (flow) flow.ppt += (childPpt * flow.child - flow.ppt) * weight;
+    return parentPpt + (childPpt - parentPpt) * weight;
+  }
+  return parentPpt;
+}
+
+function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
+  let qPic, screenPxPerHyp;
+  if (G.deep) {
+    const unp = unprojectHyp(G, sx, sy);
+    if (!unp) return null;
+    qPic = unp.p;
+    if (G.deep.mode === 2) {
+      screenPxPerHyp = Math.max(1, G.deep.scalePx);
+    } else {
+      const dx = sx - 0.5 * G.W, dy = sy - 0.5 * G.H;
+      const tx = dx * G.deep.ny - dy * G.deep.nx;
+      const eps = G.deep.h0Px - (dx * G.deep.nx + dy * G.deep.ny);
+      const kap = Math.max(0, G.deep.kap);
+      if (G.deep.mode === 4) {
+        screenPxPerHyp = Math.max(0.12, kap > 1e-12 ? Math.sin(Math.max(0, Math.min(Math.PI, eps * kap))) / kap : eps);
+      } else {
+        const numer = Math.max(0.12, eps - 0.5 * kap * (tx * tx + eps * eps));
+        screenPxPerHyp = G.deep.mode === 3 && kap > 0 ? Math.sqrt((2 * numer) / kap) : numer;
+      }
+    }
+  } else if (G.chartId === 1) {
+    if (sy < 2 || sy >= G.y0 - 2) return null;
+    const u = (sx - G.cx) / G.S;
+    const v = Math.max(0.02, (G.y0 - sy) / G.S);
+    const r2 = u * u + v * v;
+    const rx = u / v;
+    const ry = (r2 - 1) / (2 * v);
+    const pz = (r2 + 1) / (2 * v);
+    qPic = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
+    screenPxPerHyp = G.S * v;
+  } else if (G.chartId === BAND_ID) {
+    const x = G.upright ? (G.cy - sy) / G.S : (sx - G.cx) / G.S;
+    const y = G.upright ? (G.cx - sx) / G.S : (G.cy - sy) / G.S;
+    if (!(Math.abs(y) < 1.5)) return null;
+    qPic = bandPoint(x, y);
+    screenPxPerHyp = G.S * Math.cos(y);
+  } else if (G.chartId === RADIAL_ID) {
+    // (a radial view, radial-chart.js: the larger of its two scales, along the radius or across it, as Klein's below)
+    const hit = unprojectHyp(G, sx, sy);
+    if (!hit) return null;
+    qPic = hit.p;
+    screenPxPerHyp = scaleMax(G, hit.p);
+  } else if (G.chartId === 2) {
+    const kx = (sx - G.cx) / G.Rpx;
+    const ky = -(sy - G.cy) / G.Rpx;
+    const r2 = kx * kx + ky * ky;
+    if (r2 >= 0.9995) return null;
+    const pz = 1 / Math.sqrt(1 - r2);
+    qPic = [kx * pz, ky * pz, pz];
+    // Radial: d_px / (Rpx * (1 - r^2)), Tangential: d_px / (Rpx * sqrt(1 - r^2)); tangential yields larger px/hyp (worstPpt).
+    screenPxPerHyp = G.Rpx * Math.sqrt(1 - r2);
+  } else {
+    const zx = (sx - G.cx) / G.Rpx;
+    const zy = -(sy - G.cy) / G.Rpx;
+    const r2 = zx * zx + zy * zy;
+    if (r2 >= 0.9995) return null;
+    const k = 1 / (1 - r2);
+    qPic = [2 * zx * k, 2 * zy * k, (1 + r2) * k];
+    screenPxPerHyp = 0.5 * G.Rpx * (1 - r2);
+  }
+
+  let oneMinusZDom2 = 1;
+  if (M || (walls && walls.length)) {
+    const mat = M || I3;
+    const qDom = foldHyperboloidQ(qPic, mat, walls, maxFoldSteps);
+    const inv = 1 / (1 + Math.max(1, qDom[2]));
+    const zx = qDom[0] * inv;
+    const zy = qDom[1] * inv;
+    oneMinusZDom2 = Math.max(0.05, 1 - (zx * zx + zy * zy));
+  } else if (G.chartId === 0) {
+    const zx = (sx - G.cx) / G.Rpx;
+    const zy = -(sy - G.cy) / G.Rpx;
+    oneMinusZDom2 = Math.max(0.05, 1 - (zx * zx + zy * zy));
+  }
+  const texHypParent = (2 * texDisc) / oneMinusZDom2;
+  const parentPpt = texHypParent * screenPxPerHyp;
+  if (flow) flow.ppt = parentPpt * flow.parent;
+
+  return hypChild && hypChild.active && (hypChild.halfR > 0 || (hypChild.half && hypChild.half[0] > 0 && hypChild.half[1] > 0)) && hypChild.dyeRes > 0
+    ? blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) : parentPpt;
+}
+
+// Largest screen step made by a texel on one face. The face spans [-1,1].
+// Normalizing its direction contributes |p[i]|. The chart stretches the
+// radial and tangential directions equally except on the globe and Lambert.
+export function cubeStepCss(g, inverse, p, world, faceRes, scale) {
+  const ax = Math.abs(world[0]), ay = Math.abs(world[1]), az = Math.abs(world[2]);
+  const i = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
+  const a = world[i], z = p[2];
+  const step = 2 * Math.abs(a) * scale / faceRes;
+  if (g.chartId !== 0 && g.chartId !== 4) return step;
+  // The two eigenvalues of the projected face's squared Jacobian
+  // follow from its trace and determinant. Work in units of chart scale.
+  const h = inverse[3 * i + 2] - z * a;
+  let trace = a * a + z * z + h * h, det = a * a * z * z;
+  if (g.chartId === 4) {
+    const k2 = (1 + z) / 2;
+    if (k2 >= 1 - 1e-12) return step;
+    const radial2 = h * h / (1 - z * z);
+    trace = k2 * (1 - radial2) + (a * a + radial2) / k2;
+    det = a * a;
+  }
+  return step * Math.sqrt((trace + Math.sqrt(Math.max(0, trace * trace - 4 * det))) / 2);
+}
+
+// Same edge fade as the sphere zoom compositor. A coarse child can cover
+// a finer cube. Taking the minimum of the two hides that case.
+export function sphereDyeCoverage(uvRadius, blend, feather = 0.085) {
+  const t = Math.max(0, Math.min(1, (0.5 - uvRadius - 0.004) / Math.max(1e-4, feather)));
+  return t * t * t * (t * (6 * t - 15) + 10) * Math.max(0, Math.min(1, blend));
+}
+
+// (the picture the samples are laid over, as its caller says it or as it opens: written again at each call)
+const gridOut = { W: 600, H: 600, zoom: 1, dpr: 1, dyeRes: 512, gridN: 5 };
+function gridOf(opts) {
+  const o = gridOut;
+  o.W = Number.isFinite(opts.W) && opts.W > 0 ? opts.W : 600;
+  o.H = Number.isFinite(opts.H) && opts.H > 0 ? opts.H : 600;
+  o.zoom = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1;
+  o.dpr = Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
+  o.dyeRes = Math.max(64, Number.isFinite(opts.dyeRes) && opts.dyeRes > 0 ? opts.dyeRes : 512);
+  o.gridN = Math.max(3, Math.min(9, Math.round(opts.gridSize || 5)));
+  return o;
+}
+
+// The sphere's: over the globe's face or the picture's plane, by its chart.
+function spherePptGrid(chart, opts) {
+  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts);
+  const samples = [];
+  const Gs = sphereChartGeom(chart, W, H, opts.peircePan || null, zoom, opts.fitW || W);
+  const texRad = 2.0 / dyeRes;
+  const scChild = opts.sphereChild && opts.sphereChild.active && opts.sphereChild.halfR > 0 && opts.sphereChild.dyeRes > 0
+    ? opts.sphereChild
+    : null;
+  const spacing = opts.dyeFaceRes > 0 ? [] : null;
+  const inverse = scChild || spacing ? screenToWorld(opts.view) : null;
+  const evalSpherePt = (pScr) => {
+    const scale = sphereScaleAt(Gs, pScr);
+    const parentPpt = texRad * scale * dpr;
+    if (!inverse) return parentPpt;
+    const pWorld = apply3(inverse, pScr);
+    if (spacing) spacing.push(cubeStepCss(Gs, inverse, pScr, pWorld, opts.dyeFaceRes, scale));
+    if (!scChild?.B) return parentPpt;
+    const B = scChild.B;
+    // B^T * pWorld
+    const qx = B[0] * pWorld[0] + B[3] * pWorld[1] + B[6] * pWorld[2];
+    const qy = B[1] * pWorld[0] + B[4] * pWorld[1] + B[7] * pWorld[2];
+    const qz = B[2] * pWorld[0] + B[5] * pWorld[1] + B[8] * pWorld[2];
+    if (qz <= -0.5) return parentPpt;
+    const inv = 1 / (1 + qz);
+    const wx = qx * inv;
+    const wy = qy * inv;
+    const extent = Math.max(Math.abs(wx), Math.abs(wy));
+    if (extent < scChild.halfR) {
+      const lamS = 2 / (1 + wx * wx + wy * wy);
+      const texRadChild = ((2 * scChild.halfR) / scChild.dyeRes) * lamS;
+      if (spacing) {
+        const weight = sphereDyeCoverage(extent / (2 * scChild.halfR), scChild.blendWeight ?? 1);
+        const childStep = texRadChild * scale * (Gs.chartId === 4 ? Math.sqrt(2 / (1 + pScr[2])) : 1);
+        const last = spacing.length - 1;
+        spacing[last] += (childStep - spacing[last]) * weight;
+      }
+      if (extent > scChild.halfR * 0.96) return parentPpt;
+      const childPpt = texRadChild * scale * dpr;
+      return blendWithChildPpt(parentPpt, childPpt, scChild.blendWeight ?? 1);
+    }
+    return parentPpt;
+  };
+
+  const centerPScr = Gs.chartId === 2 ? peirceToS2(-Gs.ox, -Gs.oy) : [0, 0, 1];
+  const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
+  const centerSpacing = spacing?.pop();
+  for (let iy = 0; iy < gridN; iy++) {
+    for (let ix = 0; ix < gridN; ix++) {
+      let sx, sy, p;
+      if (Gs.chartId === 0 || Gs.chartId === 3 || Gs.chartId === 4) {
+        const uy = -0.88 + (1.76 * iy) / (gridN - 1), ux = -0.88 + (1.76 * ix) / (gridN - 1);
+        const r2 = ux * ux + uy * uy;
+        if (r2 >= 0.92) continue;
+        sx = Gs.cx + ux * Gs.Rpx; sy = Gs.cy - uy * Gs.Rpx;
+        if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
+        if (Gs.chartId === 0) {
+          p = [ux, uy, Math.sqrt(1 - r2)];
+        } else if (Gs.chartId === 3) {
+          const inv = 1 / (1 + r2);
+          p = [2 * ux * inv, 2 * uy * inv, (1 - r2) * inv];
+        } else {
+          const s = 2 * Math.sqrt(Math.max(0, 1 - r2));
+          p = [s * ux, s * uy, 1 - 2 * r2];
+        }
+      } else {
+        sy = ((iy + 0.5) / gridN) * H; sx = ((ix + 0.5) / gridN) * W;
+        if (Gs.chartId === 1) {
+          const u = (sx - Gs.cx) / Gs.S, v = -(sy - Gs.cy) / Gs.S, r2 = u * u + v * v, inv = 1 / (1 + r2);
+          p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
+        } else {
+          p = peirceToS2((sx - Gs.cx) / Gs.S - Gs.ox, -(sy - Gs.cy) / Gs.S - Gs.oy);
+        }
+      }
+      samples.push({ sx, sy, ppt: evalSpherePt(p) });
+    }
+  }
+  const grid = { centerPpt, worstPpt: Math.max(centerPpt, computePercentile95(samples.map((s) => s.ppt))), samples };
+  if (spacing) grid.dyeFootprintCssPx = Math.max(centerSpacing, computePercentile95(spacing));
+  return grid;
+}
+
+// A flat surface's.
+function flatPptGrid(domain, chart, opts) {
+  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts);
+  const samples = [];
+  const subtype = opts.subtype || euclidSubtype(domain) || 'wallpaper';
+  const eMax = domain && domain.e1 && domain.e2
+    ? Math.max(Math.hypot(domain.e1[0], domain.e1[1]), Math.hypot(domain.e2[0], domain.e2[1]))
+    : 2.0;
+  const Ge = euclidChartGeom(chart, W, H, {
+    subtype, zoom, scaleE: opts.scaleE, cellScale: opts.cellScale || 1, riemannView: opts.riemannView,
+  });
+  if (opts.cx !== undefined) Ge.cx = opts.cx;
+  if (opts.cy !== undefined) Ge.cy = opts.cy;
+  if (opts.Rpx !== undefined) Ge.Rpx = opts.Rpx;
+  const texWorld = eMax / dyeRes;
+  const ec = opts.euclidChild && opts.euclidChild.active && opts.euclidChild.span > 0 && opts.euclidChild.dyeRes > 0 ? opts.euclidChild : null;
+  const Vi = Array.isArray(opts.Vi) && opts.Vi.length >= 6 ? opts.Vi : [1, 0, 0, 0, 1, 0];
+
+  const evalEuclidSample = (unp, sc) => {
+    const parentPpt = texWorld * sc * dpr;
+    if (!ec || !unp || !unp.p) return parentPpt;
+    const wx = unp.p[0], wy = unp.p[1];
+    const xm0 = Vi[0] * wx + Vi[1] * wy + Vi[2], xm1 = Vi[3] * wx + Vi[4] * wy + Vi[5];
+    // On the ring every angular copy samples the same complete ink
+    // period. The solver can still be holding a flat strip while fading.
+    const wrapped = Ge.chartId === 3 && eMax < 0.85 * ec.span;
+    if ((wrapped || (xm0 >= ec.originX + 0.02 * ec.span && xm0 <= ec.originX + 0.98 * ec.span)) &&
+        xm1 >= ec.originY + 0.02 * ec.span && xm1 <= ec.originY + 0.98 * ec.span) {
+      return blendWithChildPpt(parentPpt, (ec.span / ec.dyeRes) * sc * dpr, ec.blendWeight ?? 1);
+    }
+    return parentPpt;
+  };
+
+  // The centre of the ring is a hole. Measure at its middle radius,
+  // and omit points beyond the two rims when estimating screen pitch.
+  const centerUnp = unprojectEuclid(Ge, Ge.cx, Ge.cy - (Ge.chartId === 3 ? Ge.ringMid : 0));
+  const centerPpt = Ge.chartId === 3
+    ? evalEuclidSample(centerUnp, Ge.ringMid / Ge.ringKappa)
+    : evalEuclidSample(centerUnp, centerUnp ? euclidScaleAt(Ge, centerUnp.p) : Ge.originScale);
+
+  for (let iy = 0; iy < gridN; iy++) {
+    const sy = ((iy + 0.5) / gridN) * H;
+    for (let ix = 0; ix < gridN; ix++) {
+      const sx = ((ix + 0.5) / gridN) * W;
+      const unp = unprojectEuclid(Ge, sx, sy);
+      if (Ge.chartId === 3 && unp && Math.abs(Vi[3] * unp.p[0] + Vi[4] * unp.p[1] + Vi[5]) > (domain.stripHalf || 1.5)) continue;
+      const sc = unp ? euclidScaleAt(Ge, unp.p) : 0;
+      if (sc > 0) samples.push({ sx, sy, ppt: evalEuclidSample(unp, sc) });
+    }
+  }
+  return { centerPpt, worstPpt: Math.max(centerPpt, computePercentile95(samples.map((s) => s.ppt))), samples };
+}
+
+// A hyperbolic surface's: disc, uhp (including upper viewport y up to visible top), klein, band
+function hypPptGrid(domain, chart, opts) {
+  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts);
+  const samples = [];
+  const G = opts.G || chartGeom(chart, W, H, Number.isFinite(opts.uhpAngle) ? opts.uhpAngle : 0, zoom);
+  const dh = domain && domain.domHalf ? domain.domHalf : [0.96, 0.96];
+  const texDisc = (2 * Math.max(dh[0], dh[1])) / dyeRes;
+  const M = opts.M || (opts.picToDom && opts.picToDom.M) || null;
+  const walls = domain && Array.isArray(domain.walls) ? domain.walls : null;
+  const maxFoldSteps = Number.isFinite(opts.maxFoldSteps) ? opts.maxFoldSteps : 24;
+  const hypChild = opts.hypChild || null;
+  const flow = opts.simRes > 0 && hypChild?.active && hypChild.simRes > 0
+    ? {
+        parent: dyeRes / opts.simRes,
+        child: Math.max((hypChild.dyeW || hypChild.dyeRes) / (hypChild.simW || hypChild.simRes), (hypChild.dyeH || hypChild.dyeRes) / (hypChild.simH || hypChild.simRes)),
+        ppt: 0,
+        samples: [],
+      }
+    : null;
+  const flatRim = G.chartId === 1 || G.chartId === BAND_ID;
+  const clipped = !flatRim && (G.cx - G.Rpx < 0 || G.cx + G.Rpx > W || G.cy - G.Rpx < 0 || G.cy + G.Rpx > H);
+  // A deep zoom about a pointer can leave every sample of the full disc
+  // outside the picture. Measure the visible crop in screen coordinates,
+  // up to the shader's radial clamp. Never substitute the hidden origin.
+  const crop = clipped ? visibleDisc(G, W, H) : null;
+  if (clipped && !crop) return { centerPpt: 0, worstPpt: 0, samples };
+  const { left, right, top, bottom } = crop || {};
+  const centerX = clipped ? (left + right) / 2 : G.cx;
+  const centerY = clipped ? (top + bottom) / 2 : G.chartId === 1 ? G.y0 - G.S : G.cy;
+  const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
+  const centerPpt = (rawCenter ?? (clipped ? 0 : texDisc * 2 * G.originScale)) * dpr;
+  const centerFlow = flow?.ppt;
+
+  const yTop = 4, yBot = G.chartId === BAND_ID ? H - 4 : G.chartId === 1 ? Math.max(8, Math.min(H - 4, G.y0 - 4)) : 0;
+  for (let iy = 0; iy < gridN; iy++) {
+    for (let ix = 0; ix < gridN; ix++) {
+      let sx, sy;
+      if (flatRim) {
+        sy = yTop + ((yBot - yTop) * iy) / (gridN - 1);
+        sx = 8 + ((W - 16) * ix) / (gridN - 1);
+      } else if (clipped) {
+        sx = left + (right - left) * (ix + 0.5) / gridN;
+        sy = top + (bottom - top) * (iy + 0.5) / gridN;
+      } else {
+        const uy = -0.88 + (1.76 * iy) / (gridN - 1), ux = -0.88 + (1.76 * ix) / (gridN - 1);
+        if (ux * ux + uy * uy >= 0.92) continue;
+        sx = G.cx + ux * G.Rpx; sy = G.cy - uy * G.Rpx;
+        if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
+      }
+      const val = sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
+      if (val === null) continue;
+      samples.push({ sx, sy, ppt: val * dpr });
+      if (flow) flow.samples.push(flow.ppt);
+    }
+  }
+  const grid = { centerPpt, worstPpt: Math.max(centerPpt, computePercentile95(samples.map((s) => s.ppt))), samples };
+  if (flow) {
+    grid.centerSimPpt = dpr * centerFlow;
+    grid.simPpt = Math.max(grid.centerSimPpt, dpr * computePercentile95(flow.samples));
+  }
+  return grid;
+}
+
+/**
+ * Sample pixels-per-texel (PPT, in CSS px per fluid texel, or physical px if `opts.dpr` is provided)
+ * across the visible viewport for any H (`disc`, `uhp`, `klein`), S (`globe`, `stereo`, `peirce`),
+ * or E (`plane`, `frieze`, `proj`, `ring`, `riemann`) chart.
+ *
+ * Accepts optional active child patch descriptors (`opts.hypChild`, `opts.euclidChild`, `opts.sphereChild`)
+ * so `worstPpt` reflects the composite. For H, supplying both `simRes` values
+ * measures the velocity lattice used to advect dye in the same projection walk.
+ * In one-scale mode that lattice resamples the parent flow.
+ * Returns `{ centerPpt, worstPpt, samples }` where `worstPpt = max(centerPpt, p95(samples))`.
+ * Supply the actual dyeFaceRes to also measure the displayed sphere dye in CSS
+ * pixels. Keep it independent of the nominal grid used to allocate zoom windows.
+ */
+export function computeViewportPptGrid(domain, chart, opts = {}) {
+  const kind = domain && domain.kind ? domain.kind : (opts.kind || 'H');
+  if (kind === 'S') return spherePptGrid(chart, opts);
+  if (kind === 'E') return flatPptGrid(domain, chart, opts);
+  return hypPptGrid(domain, chart, opts);
+}

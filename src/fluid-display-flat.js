@@ -6,10 +6,10 @@
 import { defaultRiemannView } from './euclid-chart.js';
 import { flag } from './flags.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { computeViewportPptGrid } from './fluid-quality.js';
+import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { planeStood } from './riemann-sheet.js';
-import { IDENTITY_MAT3 } from './fluid-display-uniforms.js';
+import { I3 } from './gl-math.js';
 import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
@@ -29,7 +29,7 @@ import { setFidelityOut } from './fluid-display-metrics.js';
  *   didMipE       coarser copies are read                         mipTargetE    and of which of the two
  */
 const flatFrame = {
-  Vi: IDENTITY_MAT3, lowTierE: false, zoomChildOn: false, skipSymFold: false, displayEP: null, mainOutFbo: null,
+  Vi: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, displayEP: null, mainOutFbo: null,
   shownDyeObjE: null, linMipObjE: null, mipTargetE: null, didMipE: false,
 };
 
@@ -172,7 +172,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const { args, W, H, cx, cy, Rpx, curDpr, scaleE, chart, zoom, euclidChartId, subtypeE, picToDom } = frame;
   const { currentDomain, DYE_RES } = ctx, F = flatFrame;
 
-  const Vi = F.Vi = (picToDom && picToDom.Vi) || IDENTITY_MAT3;
+  const Vi = F.Vi = (picToDom && picToDom.Vi) || I3;
   const eLow = flatLowTierS;
   eLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); eLow.perfGovernor = flag('perf.governor'); eLow.useBilinear = frame.useBilinear;
   F.lowTierE = plan.flatLowTier(ctx.dev, eLow);

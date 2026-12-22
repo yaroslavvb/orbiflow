@@ -3,16 +3,14 @@
 
 import { sphereChartGeom } from './sphere-chart.js';
 import { flag } from './flags.js';
-import {
-  SPHERE_CHILD_PPT_THRESHOLD,
-  computeSphereChildPlan,
-  computeViewportPptGrid, regionPpt,
-} from './fluid-quality.js';
+import { SPHERE_CHILD_PPT_THRESHOLD } from './fluid-quality.js';
+import { computeSphereChildPlan } from './fluid-child-plan.js';
+import { computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep, isChildActiveNow } from './fluid-display-child.js';
 import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
-import { IDENTITY_MAT3 } from './fluid-display-uniforms.js';
+import { I3 } from './gl-math.js';
 import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
 
 /**
@@ -182,7 +180,7 @@ function layWindow(ctx, frame, F) {
 // The flow of the ink under this picture, for the shock filter.
 function paintShockVelocity(ctx, frame, F, shockPass) {
   const { W, H, curDpr, picToDom } = frame, { sg, Gs, cx, cy, Rpx } = F;
-  const V = (picToDom && picToDom.view) || IDENTITY_MAT3;
+  const V = (picToDom && picToDom.view) || I3;
   const Vt = [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]];
   shockPass.renderVelocityS({
     velCubeTex: typeof sg.velTex === 'function' ? sg.velTex() : null,

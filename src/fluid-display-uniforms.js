@@ -4,11 +4,11 @@
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defaultRiemannView } from './euclid-chart.js';
+import { I3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
 import { stepShutFade } from './fluid-zoom-core.js';
 
 export const COS_PI_12 = 0.9659258262890683;
-export const IDENTITY_MAT3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 const CUSP_DYE_UNIFORMS = ['uCuspDye0', 'uCuspDye1', 'uCuspDye2', 'uCuspDye3'];
 
@@ -55,7 +55,7 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
     if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, wi?.feather > 0 ? wi.feather : 0.085);
     if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, wi?.dyeW || hypZoomGL.dyeRes, wi?.dyeH || hypZoomGL.dyeRes);
     if (u.uHypChildInvC != null) {
-      const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : IDENTITY_MAT3;
+      const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : I3;
       gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(invC, mat3Scratch));
     }
   } else {
@@ -68,7 +68,7 @@ export function bindHypChildDisplay(ctx, u, hypOn, nTaps, mAlphaR, activePlay) {
     if (u.uHypChildInv2Half != null) gl.uniform2f(u.uHypChildInv2Half, 0, 0);
     if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, 0.085);
     if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, 0, 0);
-    if (u.uHypChildInvC != null) gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(IDENTITY_MAT3, mat3Scratch));
+    if (u.uHypChildInvC != null) gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(I3, mat3Scratch));
   }
 }
 
