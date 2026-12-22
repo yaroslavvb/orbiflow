@@ -368,7 +368,12 @@ export class HTMLCanvasElement extends HTMLElement {
 }
 export class HTMLImageElement extends HTMLElement {
   get src() { return this.attrs_.get('src') || ''; }
-  set src(v) { say(`set ${nameOf(this)}.src = ${text(v)}`); this.attribute_('src', v); putTask(() => tell(this, new Event('load'))); }
+  /** A picture that the address holds is there; one from elsewhere fails, as without a network. */
+  set src(v) {
+    say(`set ${nameOf(this)}.src = ${text(v)}`);
+    this.attribute_('src', v);
+    putTask(() => tell(this, new Event(/^(?:data|blob):/.test(v) ? 'load' : 'error')));
+  }
   get complete() { return true; }
   get naturalWidth() { return 32; }
   get naturalHeight() { return 32; }

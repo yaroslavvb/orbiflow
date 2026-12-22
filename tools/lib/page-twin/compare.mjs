@@ -110,7 +110,18 @@ function movedLines(a, b) {
   }
   return moved;
 }
-const sameBag = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
+/** The same lines in whatever order, but for those that a rule takes for the same. */
+function sameBag(a, b, rules) {
+  const left = new Map(), extra = [];
+  for (const l of a) left.set(l, (left.get(l) || 0) + 1);
+  for (const l of b) if (left.get(l)) left.set(l, left.get(l) - 1); else extra.push(l);
+  const missing = [...left].flatMap(([l, n]) => Array(n).fill(l));
+  return missing.length === extra.length && missing.every((l) => {
+    const i = extra.findIndex((x) => rules.some((r) => r.same?.(l, x)));
+    if (i >= 0) extra.splice(i, 1);
+    return i >= 0;
+  });
+}
 
 /** A log without the lines that a rule leaves out, and where in the log a line of it stood. */
 function without(lines, rules, passed) {
@@ -140,10 +151,12 @@ export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = fals
     if (!p || !q) { apart = { part: (p || q).name, a: p?.from ?? a.length, b: q?.from ?? b.length }; break; }
     const x = a.slice(p.from, p.to), y = b.slice(q.from, q.to), counted = new Map(passed), at = whereApart(x, y, all, counted);
     if (at < 0) { for (const [name, n] of counted) passed.set(name, n); continue; }
-    const read = (l) => listsInOrder(l) ?? l;
-    if (!p.isOpening || !sameBag(x.map(read), y.map(read))) { apart = { part: p.name, a: p.from + at, b: q.from + at }; break; }
-    if (openingAnyOrder) passed.set(OPENING, (passed.get(OPENING) || 0) + 1);
-    else orders.push({ part: p.name, moved: movedLines(x, y).map((m) => p.from + m) });
+    // (an opening is looked at with its lists of flags in order: what is left moved is what the page does at another time)
+    const [m, n] = [x, y].map((lines) => lines.map((l) => listsInOrder(l) ?? l));
+    if (!p.isOpening || !sameBag(m, n, rules)) { apart = { part: p.name, a: p.from + at, b: q.from + at }; break; }
+    const moved = movedLines(m, n);
+    if (openingAnyOrder) passed.set(OPENING, (passed.get(OPENING) || 0) + moved.length);
+    else orders.push({ part: p.name, moved: moved.map((i) => p.from + i) });
   }
   if (apart) Object.assign(apart, { a: placeA(apart.a), b: placeB(apart.b) });
   for (const o of orders) o.moved = o.moved.map(placeA);

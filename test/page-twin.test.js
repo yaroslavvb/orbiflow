@@ -67,14 +67,14 @@ test('nothing leaves the process: every way out is a line of the log, and hears 
       const w = new Worker(URL.createObjectURL(new Blob([ask])));
       w.onmessage = (e) => console.log('worker: ' + e.data); w.postMessage(0);
       import(at + '/module.js').then(tell('came'), () => console.log('module: refused'));
-      new Image().src = at + '/image.png';
+      const i = new Image(); i.onload = tell('came'); i.onerror = tell('image'); i.src = at + '/image.png';
       const l = document.createElement('script'); l.src = at + '/script.js'; document.head.append(l);
       console.log(['process', 'require', 'module', 'global', 'Buffer', 'setImmediate'].map((n) => typeof globalThis[n]).join(' '));
     `, { steps: rest(8, { ms: 800 }) });
     await new Promise((r) => { setTimeout(r, 150); });
     assert.deepEqual(reached, [], 'what reached the server');
     const sent = [`fetch POST ${at}/fetch one`, `beacon ${at}/beacon two`, `request POST ${at}/xhr three`, `socket ${socket}/ws`, `event source ${at}/events`];
-    const heard = ['fetch, true: Failed to fetch', 'beacon: true', 'xhr: error', 'socket: error', 'socket: close 1006', 'events: error',
+    const heard = ['fetch, true: Failed to fetch', 'beacon: true', 'xhr: error', 'socket: error', 'socket: close 1006', 'events: error', 'image: error',
       'worker: undefined undefined undefined', 'module: refused', 'undefined undefined undefined undefined undefined undefined'];
     for (const l of [...sent, ...heard.map((h) => `console.log ${h}`)]) assert.ok(lines.includes(l), `the log has: ${l}`);
     assert.ok(!lines.some((l) => l.startsWith('console.log came')), 'nothing answered');
@@ -297,6 +297,10 @@ test('two logs: a change\'s own rules say what may differ or be left out, each w
   const without = (l) => l.filter((x) => !x.startsWith('media '));
   isSame(without(changed([8, 'class #a add off'])), { 'on is off': 1, 'no media': 2 }, { rules });
   parts(without(changed([17, 'class #c add on'])), 'the second visit', 17, '', { rules });
+  // (in an opening whose lines stand in another order besides)
+  const turned = changed([1, 'media (hover)'], [4, 'listen #a click {off}']), alike = { name: 'off', why: 'a test', same: (a, b) => a.replace('{}', '{off}') === b };
+  assert.equal(compareLogs(LOG, turned, { rules: [alike] }).orders.length, 1);
+  assert.equal(compareLogs(LOG, turned).apart.part, 'the opening');
   assert.throws(() => checkRules([{ name: 'x', same() {} }], 'here'), /a why/);
   assert.throws(() => checkRules(undefined, 'here'), /no list of rules/);
 });
@@ -332,7 +336,7 @@ test('the command: two small pages that part at one number are told so, with the
   assert.deepEqual(fs.readdirSync(at('logs')).sort(), ['a', 'b'].map((side) => `02_laptop_k=3333_print=weave_chart=klein.${side}.log`));
   r = run('page-twin.mjs', ...two, '--rules', at('rules.mjs'));
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /let pass: a lower stroke, \d+ lines/);
+  assert.match(r.stdout, /let pass: a lower stroke: \d+ lines in 1 walk\n/);
   r = run('page-twin.mjs', '--a', at('a.html'), '--b', at('a.html'));
   assert.equal(r.status, 0);
   assert.match(r.stdout, /one page, byte for byte/);

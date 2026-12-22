@@ -206,22 +206,24 @@ const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const seconds = (ms) => `${Math.round(ms / 1000)} s`;
 const ERROR = /^(?:ERROR|REJECTED|console\.error)/;
 
-/** What a verdict alone hides: what was let pass, errors of the page's own, other numbers of questions. */
-function notesOf({ a, b, verdict }) {
-  const notes = [...verdict.passed].map(([name, n]) => `let pass: ${name}, ${count(n, 'line')}`);
-  const [x, y] = [a, b].map((r) => r.lines.filter((l) => ERROR.test(l)));
-  if (x.length || y.length) notes.push(`errors in the page: ${x.length} and ${y.length}, the first: ${clip(x[0] || y[0])}`);
-  const asked = [a.looked.length, b.looked.length];
-  if (asked[0] !== asked[1]) notes.push(`it asks its document and its card ${asked[0]} and ${asked[1]} times (not judged)`);
-  return notes;
-}
-function tellRow(r) {
-  const { walk, a, b, verdict } = r, { apart, orders } = verdict, [n, m] = [a.lines.length, b.lines.length];
+function tellRow({ walk, a, b, verdict: { apart, orders } }) {
+  const [n, m] = [a.lines.length, b.lines.length], frames = a.lines.filter((l) => l.startsWith('== frame ')).length;
   const what = apart ? `PARTS in ${apart.part}, at line ${apart.a + 1} of ${n} and ${apart.b + 1} of ${m}`
     : orders.length ? `the same lines, but ${orders.map((x) => x.part).join(' and ')} in ANOTHER ORDER` : 'the same';
-  const frames = a.lines.filter((l) => l.startsWith('== frame ')).length;
   console.log(`  ${walk.id}: ${what}, ${n} lines, ${frames} frames, ${seconds(a.ms + b.ms)}`);
-  for (const note of notesOf(r)) console.log(`      ${note}`);
+  // (two pages that throw alike are the same, and only this says so)
+  const [x, y] = [a, b].map((r) => r.lines.filter((l) => ERROR.test(l)));
+  if (x.length || y.length) console.log(`      errors in the page: ${x.length} and ${y.length}, the first: ${clip(x[0] || y[0])}`);
+}
+/** What the verdicts alone hide, over all the walks: what was let pass and how often; how much each page asks. */
+function tellPassed(rows) {
+  const passed = new Map(), sum = (side) => rows.reduce((n, r) => n + r.asked[side], 0);
+  for (const [name, n] of rows.flatMap((r) => [...r.passed])) {
+    const [walks, lines] = passed.get(name) ?? [0, 0];
+    passed.set(name, [walks + 1, lines + n]);
+  }
+  for (const [name, [walks, lines]] of passed) console.log(`  let pass: ${name}: ${count(lines, 'line')} in ${count(walks, 'walk')}`);
+  if (sum(0) !== sum(1)) console.log(`  the pages asked their document and their card ${sum(0)} and ${sum(1)} times (not judged)`);
 }
 /** The page's functions that stood behind a line, the innermost first. */
 const behind = (side, at) => { const names = side.where?.[at] ?? []; return names.length ? `    «${names.slice(0, 5).join(' < ')}»` : ''; };
@@ -262,7 +264,7 @@ function keepLogs(dir, { walk, a, b }) {
 
 /** The same walks on two pages, held against each other: the exit code. */
 async function against(files, o) {
-  const walks = walksOf(o), from = Date.now(), through = gate(o.jobs), differ = [];
+  const walks = walksOf(o), from = Date.now(), through = gate(o.jobs), differ = [], rows = [];
   if (!o.twice && pageText(files.a) === pageText(files.b)) {
     console.log('one page, byte for byte but for the build\'s name: nothing to play');
     return 0;
@@ -276,7 +278,8 @@ async function against(files, o) {
     return r;
   }, (r) => {
     tellRow(r);
-    const { apart, same } = r.verdict;
+    const { apart, same, passed } = r.verdict;
+    rows.push({ passed, asked: [r.a.looked.length, r.b.looked.length] });
     const frameOf = (side, at) => { const { visit, frame } = momentOf(side.lines, at); return [visit, frame]; };
     const writeOut = apart ? { a: frameOf(r.a, apart.a), b: frameOf(r.b, apart.b) } : {};
     if (!same) differ.push({ walk: r.walk, apart: !!apart, writeOut });
@@ -291,8 +294,10 @@ async function against(files, o) {
     if (again.verdict.apart) tellApart(again, { a: files.a.name, b: files.b.name });
   }
   const parted = differ.filter((d) => d.apart).length, orders = differ.length - parted;
+  console.log('');
+  tellPassed(rows);
   console.log([
-    `\n${walks.length - differ.length} of ${walks.length} the same`, ...(parted ? [`${parted} part`] : []),
+    `${walks.length - differ.length} of ${walks.length} the same`, ...(parted ? [`${parted} part`] : []),
     ...(orders ? [`${orders} open in another order (--opening-any-order lets that pass)`] : []),
   ].join(', ') + `; ${lines} lines, ${seconds(Date.now() - from)}`);
   return differ.length ? 1 : 0;
