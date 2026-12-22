@@ -123,6 +123,8 @@ export function tubePlace(p) {
   return { turn, put: (q) => add(p.c, turn([q[0], q[1], q[2] - mid])) };
 }
 
+/** The cone points of a plate or of a tube (figure.js), which are no ends of theirs; null of any other piece. */
+export const conesOf = (p) => (p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null);
 /**
  * The open funnels of a piece that is no ball (a tube's bells, a plate's half funnels): [{ key (the feature's), end (as
  * a tap gives it), axis (the way out of it), rings: [{ at, wide }] (the bell, from its cuff to its lip: the middle of
