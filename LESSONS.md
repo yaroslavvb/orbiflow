@@ -280,10 +280,10 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   page had moved the view home and then read the scene it kept from before the move: the scene's key is the
   surface's and has no view in it. A place of Reload's list had landed wrong that way on flat and round surfaces since
   the list shipped the day before, and every check had chosen each place once, from home. Code that moves the view
-  and then asks where a thing stands says `scStale = true` first (`centreOn` in `src/page.js`).
+  and then asks where a thing stands says `scStale = true` first (`centreOn` in `src/page-places.js`).
 - **A change in a function everything calls is tried against everything, before its entry says "built".** On 17 Dec
   his note of the day before (*"after I select the two corners and I click cut, it unselects them"*) was answered with
-  one line in `choose` (`src/page.js`): where no cut is left, a tap chooses nothing. Its own new section passed, 37
+  one line in `choose` (`src/page.js` then, `src/page-cuts.js` now): where no cut is left, a tap chooses nothing. Its own new section passed, 37
   checks on 12 surfaces, and the entry was written. The whole browser suite, run hours later for the batch, failed in
   the older sections: a tap that points a feature out (*"a tap on one still points it out, and the page says that
   nothing is left to cut"*, since 29 Nov), a carved point that stands for its cut, a cut's band lit when it is chosen,

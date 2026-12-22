@@ -254,7 +254,7 @@ nothing (principle 1).
 | Axis | Members | Where the list lives |
 |---|---|---|
 | surface | 153 pre-coded; the catalogue; by kind: hyperbolic, flat (wallpaper, frieze, rosette), spherical (centrosymmetric, non-centrosymmetric); with cusps, mirrors, handles, cross-caps | `precoded()` in `tools/jets-list.mjs`; `FAMOUS.entries` in `src/famous-data.js`; on the page `orbiflow.famous.tree().entries` |
-| print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`) | `PRINTS` in `src/page.js`; on the page `orbiflow.state().prints` and `.listed` |
+| print | the ids in `PRINTS`; 8 of them listed on an ordinary surface (the print named Ripples has the id `waves`) | `PRINTS` in `src/print-kinds.js`, one row a print; on the page `orbiflow.state().prints` and `.listed` |
 | chart | `disc`, `uhp`, `klein`; `globe`, `stereo`, `peirce`, `projdisc` (centrosymmetric S), `lambert` (non-centrosymmetric S); `plane`, `proj`, `riemann`, `ring` | `CHARTS` in `src/chart.js`, `SPHERE_CENTRO_CHARTS` / `SPHERE_NONCENTRO_CHARTS` / `SPHERE_CHARTS` (`sphereSubtype`, `sphereChartsFor`) in `src/sphere-chart.js`, `EUCLID_*_CHARTS` (`euclidSubtype`, `euclidChartsFor`) in `src/euclid-chart.js` |
 | pane, sheet | Pattern, Surface, Zip it up, Unfold; the catalogue, the ⓘ cards, Time + Color, the view selector | `src/pattern-gestures.js`, `gl3.js`, `zipview.js`, `unfoldview.js`; `famous.js`, `about.js`, `tc-ui.js`, `page-views.js` |
 | pointer | mouse, wheel, a trackpad's two fingers (Safari sends its own events), one finger, two fingers, the Pencil, keys | no list: each pane reads `pointerType` for itself (principle 2) |
@@ -497,7 +497,7 @@ black first view of `o` (7 Dec 09:39, principle 4).
 - Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,
   `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
   its key, Space, a cut's target, the scissors. The way home does not, by any hand, since 17 Dec (`wayHome` in
-  `src/page.js`: Reload's press and its list, the keys 0 and Home, a double click on the picture; see "Settled by a
+  `src/page-places.js`: Reload's press and its list, the keys 0 and Home, a double click on the picture; see "Settled by a
   later note"). A new pane or sheet that hides the
   pattern calls `playCtrl.sightChanged()` and gets a row in the sweep of twelve ways (`tools/check.mjs`, "his notes
   on Play").
@@ -529,13 +529,13 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
 
 - Today: four places do it, each in its own way. The Kagome's print answers `{ ok, reason }` (`kagomeOk` and
   `kagomeReason` in `orbiflow.state()`). The scissors are gray on a surface with nothing to cut or adjust, and a
-  press says "No adjustable parameters" (`RIGID_SAYS` in `src/page.js`, for his note of 10 Dec 17:28). A period of
+  press says "No adjustable parameters" (`RIGID_SAYS` in `src/page-words.js`, for his note of 10 Dec 17:28). A period of
   Time + Color with no setting is gray and says why (`src/tc-ui.js`, 11 Dec), and so is a count of colors with no
   coloring; a half on which no offset can be set says "No offsets here" and shows no control but, under Color, the
   subgroups (`openingOf`, `plainHalf`, 12 Dec). Unfold's key has all three states:
   it acts; where the surface's unfolding is not made yet it is gray and a press says so; where the surface can
   never be unfolded (no symmetry, all funnel, a bad orbifold) it is absent (`unfoldWhy` and `UNFOLD_NEVER` in
-  `src/page.js`, one predicate for the key, its press and `orbiflow.state().unfoldWhy`; 11 Dec, with his ask for
+  `src/page-guests.js`, one predicate for the key, its press and `orbiflow.state().unfoldWhy`; 11 Dec, with his ask for
   the missing unfoldings, when the key was gray on all of them, and his note of 20:38 that evening on `•`: *"In
   such cases, you can just hide the folding button"*). Since 14 Dec Unfold and Zip it up have one key on the Surface
   and a switch at the end of each one's strip, and one predicate says what each of the three is: it acts, it is gray
@@ -543,8 +543,8 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
   `orbiflow.state().guest`). On a surface whose unfolding is not made yet and that can be zipped, the key brings
   Zip it up, and the gray Unfold is the switch on Zip it up's strip (his notes of 14 Dec, 10:00 and 15:12). A slider
   of a cut whose line is at the rim of the pattern
-  shows nothing there: the target on that cut's card is lit and flashes, and nothing is said (`hint` and
-  `syncFar` in `src/page.js`; until 11 Dec the pattern slid to the cut by itself, and for that night a sentence
+  shows nothing there: the target on that cut's card is lit and flashes, and nothing is said (`hint` in
+  `src/page-cuts.js`, `syncFar` in `src/page-words.js`; until 11 Dec the pattern slid to the cut by itself, and for that night a sentence
   said where the cut was: see "Settled by a later note").
   In Time + Color, a permutation set for one generator that the group does not allow moves the others with it
   where some coloring has it, and the card says who followed; where no coloring of the surface has it, it is not
