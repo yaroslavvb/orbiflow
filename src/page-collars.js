@@ -10,7 +10,7 @@ import { perf } from './perf.js';
 import { flag } from './flags.js';
 import { encode } from './model.js';
 import { geoWorker, serializeModel } from './geo-worker-client.js';
-import { rimsMapToCollar } from './page-scene.js';
+import { rimsMapToCollar, startsOf } from './page-scene.js';
 import { ask, planCollar } from './plan-pattern.js';
 
 const NOOP_GPU = () => {};
@@ -52,10 +52,8 @@ export function createPageCollars({ page, fluid, fluidy, shown2, sceneCtrl, span
         page.pane.collarFast = fastCollar;
         times.collars = performance.now() - t0;
         if (refine) {
-          const starts = {};
-          for (const x of feats) starts[x.key] = print.theta[x.i] || 0;
           geoWorker.warmUp();
-          geoWorker.submit({ key, m: serializeModel(m), starts, wantRims: true, wantDomain: false, seq: ++geoWorkerSeq });
+          geoWorker.submit({ key, m: serializeModel(m), starts: startsOf(feats, print.theta), wantRims: true, wantDomain: false, seq: ++geoWorkerSeq });
         }
       } finally {
         perf.endSpan(spanCollars, NOOP_GPU);

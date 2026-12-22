@@ -9,7 +9,7 @@ import { weave } from './weave.js';
 import { commasSphere } from './commas.js';
 import { I3 } from './hyp.js';
 import { sceneSphere } from './sphere.js';
-import { ordersOf } from './page-scene.js';
+import { ordersOf } from './scene-by-feature.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
 

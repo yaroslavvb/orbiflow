@@ -8,7 +8,8 @@ import { scene, playableNearH, setUhpViewport, setUhpCollarForTiles, rims, proto
 import { chartGeom, defaultUhpAngle, viewRadius, uhpBorelMotion, projectInto, projectIdeal } from '../src/chart.js';
 import { tx, ty, rot, mul, apply, mdot, dist, horoDist } from '../src/hyp.js';
 import { flag, setFlags } from '../src/flags.js';
-import { frameReach, rimsMapToCollar } from '../src/page-scene.js';
+import { rimsMapToCollar } from '../src/page-scene.js';
+import { frameReach } from '../src/page-scene-reach.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 function tileKey(t) {

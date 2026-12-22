@@ -1,0 +1,81 @@
+// scene-by-feature.js — what a walk of the surface's copies found (pattern.js, scene), told by the features it belongs to
+// (model.js, featuresOf): the strands, the figures, the colours and the marks are all laid by a feature's number.
+
+import { I3 } from './hyp.js';
+
+/** The corners of a mirror's boundary. They are no features: in every list of a frame they stand behind the features'. */
+export const mirrorCorners = (m) => (m.kind === 'H' && !m.st.mirrorDouble ? m.st.corners || [] : []);
+
+/** The orders that a mark can have written in its ring: a cone point's, and a corner's. */
+export const ordersOf = (feats) => feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0));
+
+/** The feature of a cut's copy: its side's own, where the cut's two sides are told apart, or the cut's. */
+const cutFeat = (featAt, e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
+
+/** A corner's number: its feature's, on a surface whose corners are features, or its place behind them (mirrorCorners). */
+function cornerNo({ featAt, nF, isMD }, k) {
+  const x = isMD ? featAt.get('k' + k) : null;
+  return x ? x.i : nF + k;
+}
+
+/** Where T takes the middle of the frame C. */
+const projPt = (T, C) => [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]];
+
+/**
+ * The scene `raw` of the surface m by its features (`feats`, and by name in `featAt`): the open ends (funnels), the edges that
+ * a band is laid along (rims), every place where a mark or a figure stands (cones), and the ideal points. frames: how each
+ * feature's figure lies at its place (commas.js, framesOf).
+ */
+export function sceneByFeature(raw, m, feats, featAt, frames) {
+  const by = { featAt, nF: feats.length, isMD: m.kind === 'H' && !!m.st.mirrorDouble };
+  const rawFunnels = raw.funnels, rawEdges = raw.edges, funnels = [], rims = [];
+  if (rawFunnels) {
+    for (let i = 0; i < rawFunnels.length; i++) {
+      const l = rawFunnels[i], x = cutFeat(featAt, l);
+      if (x) funnels.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i });
+    }
+  }
+  if (rawEdges) {
+    for (let i = 0; i < rawEdges.length; i++) {
+      const e = rawEdges[i], x = cutFeat(featAt, e);
+      if (x) rims.push({ f: x.i, T: e.F, p: e.p });
+    }
+  }
+  return { ...raw, funnels, rims, cones: conesBy(by, raw, frames), ideal: idealBy(by, raw) };
+}
+
+/** The cones, and behind them the middles of the waists, the cusps and the corners. */
+function conesBy(by, { cones, rows, cusps, corners }, frames) {
+  if (!(rows && rows.length) && !(cusps && cusps.length) && !(corners && corners.length)) return cones;
+  const out = cones.slice();
+  if (rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], x = cutFeat(by.featAt, r);
+      if (x) out.push({ f: x.i, T: r.F, p: projPt(r.F, frames[x.i] || I3), port: true });
+    }
+  }
+  if (cusps) {
+    for (let i = 0; i < cusps.length; i++) {
+      const r = cusps[i];
+      out.push({ f: r.f, T: r.F, p: projPt(r.F, frames[r.f] || I3), port: true, cusp: true });
+    }
+  }
+  if (corners) {
+    for (let i = 0; i < corners.length; i++) {
+      const c = corners[i];
+      out.push({ f: cornerNo(by, c.k), T: c.T, p: c.p, port: true, corner: !c.ideal });
+    }
+  }
+  return out;
+}
+
+/** The ideal points, and behind them those that a corner runs out to (tips). */
+function idealBy(by, { ideal, tips }) {
+  if (!(tips && tips.length)) return ideal || [];
+  const out = (ideal || []).slice();
+  for (let i = 0; i < tips.length; i++) {
+    const c = tips[i];
+    out.push({ f: cornerNo(by, c.k), X: c.X, tip: true });
+  }
+  return out;
+}

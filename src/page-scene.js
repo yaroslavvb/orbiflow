@@ -1,19 +1,17 @@
-// page-scene.js — the scene that a frame of the Pattern is drawn from, and the strands of its print.
+// page-scene.js — the scene that a frame of the Pattern is drawn from (buildSceneForCurrent), and the strands of its print
+// (chainOf). How far the scene is walked is page-scene-reach.js's to say, and what the walk found is told by features in
+// scene-by-feature.js; the woven prints' bands are page-weave.js's.
 
-import { encode, cutsOf } from './model.js';
+import { encode } from './model.js';
 import { collars, rims, scene, ribOf } from './pattern.js';
 import { printOf, voronoiOutlineOf } from './prints.js';
 import { WEAVE } from './flat-weave.js';
 import { framesOf, fixedEuclidFigures } from './commas.js';
-import { straightRim, chartGeom, isRadialChart, radialSeen } from './chart.js';
-import { radialAcross } from './radial-chart.js';
-import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
-import { keyOf, areaOfState } from './tree.js';
+import { createPageSceneReach } from './page-scene-reach.js';
 import { createPageWeave } from './page-weave.js';
+import { sceneByFeature, mirrorCorners } from './scene-by-feature.js';
 
 export { WEAVE };
-const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const projPt = (T, C) => [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]];
 
 /**
  * The chainmail: a rim for every feature, by its place in the list of features (pattern.js, rims): round a cone
@@ -32,330 +30,100 @@ export function rimsMapToCollar(got, targetFeats) {
   });
 }
 
-/** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
-const frameReaches = new WeakMap();
-export function frameReach(got) {
-  let r = frameReaches.get(got);
-  if (r === undefined) {
-    let z = 1;
-    for (const s of got.strands ? got : [got]) if (s) for (const q of s) if (q && q[2] > z) z = q[2];
-    frameReaches.set(got, (r = Math.acosh(z)));
-  }
-  return r;
+/** Where each feature's strands are counted from, by the feature's name (pattern.js, rims). */
+export function startsOf(feats, theta) {
+  const starts = {};
+  for (const x of feats) starts[x.key] = theta[x.i] || 0;
+  return starts;
 }
 
 /** A picture with nothing in it, and no figures: what is drawn where a print has the canvas to itself. */
 export const makeEmptyScene = (kind) => ({ kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] });
 export const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
 
-/** The corners of a mirror's boundary. They are no features: in every list of a frame they stand behind the features'. */
-export const mirrorCorners = (m) => (m.kind === 'H' && !m.st.mirrorDouble ? m.st.corners || [] : []);
-
-/** The orders that a mark can have written in its ring: a cone point's, and a corner's. */
-export const ordersOf = (feats) => feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0));
-
 export function createSceneHelper(deps) {
+  const {
+    page, ensureGeoFresh, getDisc, getFluid, getLodGov, getGovernor, isPaneOn, isInLodStill, fluidy, figured, styleOf, figureTheta,
+    ensureCommas, layCorners, setSceneState,
+  } = deps;
+  const { sceneRadius, walkOf } = createPageSceneReach(deps);
   const weaving = createPageWeave(deps, { sceneRadius });
 
-  /**
-   * How far out the list of what is printed goes. A rim stands off its feature, so a feature out of sight still
-   * reaches into the picture: with the chainmail the list goes that much farther (less one, where a ribbon is a pixel
-   * wide), or pieces of rim near the edge would come and go as the picture moves.
-   */
-  function sceneRadius() {
-    const m = deps.page.view.m;
-    const disc = deps.getDisc();
-    const print = deps.page.print;
-    if (m.kind === 'E') return Math.min(20 / (disc.cellScale || 1), disc.radius());
-    let reach = 0;
-    const collar = deps.page.pane.collar;
-    if (deps.strandy() && collar && m.kind === 'H') for (const p of collar) if (p && p.reach > reach) reach = p.reach;
-    // On Disc/Klein with WebGL2 chainGL, include a slight outer pad so the smooth boundary fade band sits
-    // right at the rim and outer Voronoi collars never pop in or out under Twist/Length sliders.
-    // Use static capability (hasChainGL) + print kind rather than transient isActive() so sceneRadius
-    // never toggles ±0.35 between rest and motion on 2D-rest prints (Kagome/Weave/Pebbles/Commas).
-    const glPad = print.kind === 'chain' && disc.hasChainGL() && !straightRim(deps.page.view.chartKind) ? 0.35 : 0;
-    // (a band, or a figure, comes into a corner of the picture from a copy whose middle is further out by its reach; and
-    // the copies fade over the scene's last 0.65, chain-gl-layers.js, setFadeZUniform. While the corners lie outside the
-    // disc all that happens at its rim. Zoomed in until they lie inside, it happened in the picture: on 3333 at zoom 2.5,
-    // at the iPad's size, 6 of the 82 bands in sight were gone and 28 pale, until Sat 12 Dec 2026)
-    if (deps.figured(print.kind)) reach = 0.83 * [...print.size, ...print.cornerSize].reduce((most, size) => (size > most ? size : most), 0);
-    const corner = reach > 0 && disc.cornerAt ? disc.cornerAt() : Infinity;
-    const whole = Number.isFinite(corner) ? corner + reach + 0.65 : 0;
-    return Math.min(7.4, Math.max(whole, disc.radius() + Math.max(glPad, deps.strandy() ? reach - 0.65 : 0)));
-  }
-
+  /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
   function chainOf(opts = {}) {
-    const m = deps.page.view.m;
-    const print = deps.page.print;
-    const feats = deps.page.view.feats;
+    const m = page.view.m;
+    const print = page.print;
     if (m.kind === 'B') return [];
-    const kind = opts.outlines ? 'outlines' : (deps.fluidy() ? 'chain' : print.kind);
-    if (m.kind === 'S') {
+    const kind = opts.outlines ? 'outlines' : (fluidy() ? 'chain' : print.kind);
+    if (m.kind !== 'H') {
       if (kind === 'outlines') return voronoiOutlineOf(m, print.theta);
-      if (kind !== 'chain') return printOf(m, print.theta, kind);
-      return collars(m, undefined, null, opts);
+      if (kind !== 'chain') return printOf(m, print.theta, kind, kind === 'pants' ? { cut: print.cut } : null);
+      if (m.kind === 'S') return collars(m, undefined, null, opts);
+      const got = collars(m, undefined, print.theta, opts);
+      for (const p of got) if (p && p.room) { p.rib = ribOf(p.room); p.fine = true; }
+      return got;
     }
-    if (m.kind === 'E') { if (kind === 'outlines') return voronoiOutlineOf(m, print.theta); if (kind !== 'chain') return printOf(m, print.theta, kind, kind === 'pants' ? { cut: print.cut } : null); const got = collars(m, undefined, print.theta, opts); for (const p of got) if (p && p.room) { p.rib = ribOf(p.room); p.fine = true; } return got; }
-    const starts = {};
-    for (const x of feats) starts[x.key] = print.theta[x.i] || 0;
-    // (another print of the same cells: a list of strands for every feature)
-    if (kind === 'outlines') { const made = voronoiOutlineOf(m, starts); const out = feats.map((x) => made[x.key] || null); out.outlineOnly = true; return out; }
-    if (kind !== 'chain') { const made = printOf(m, starts, kind, kind === 'pants' ? { cut: print.cut } : null); return made && made.byTile ? made : feats.map((x) => made[x.key] || null); }
-    const got = rims(m, starts, undefined, opts);
+    const feats = page.view.feats, starts = startsOf(feats, print.theta);
     // (a ribbon is no wider than the gap its rim has to its neighbours': pattern.js, ribOf. A rim that is a point, a
     // cone point on another feature's line, is a dot as wide as a ribbon ever is)
-    return rimsMapToCollar(got, feats);
+    if (kind === 'chain') return rimsMapToCollar(rims(m, starts, undefined, opts), feats);
+    // (another print of the same cells: a list of strands for every feature)
+    const made = kind === 'outlines' ? voronoiOutlineOf(m, starts) : printOf(m, starts, kind, kind === 'pants' ? { cut: print.cut } : null);
+    if (made && made.byTile) return made;
+    const out = feats.map((x) => made[x.key] || null);
+    if (kind === 'outlines') out.outlineOnly = true;
+    return out;
   }
 
-  // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-loop.js, so only
+  // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-draw2-plane.js, so only
   // the copies large enough to have one are walked, as for the Jets. Such a scene answers nothing else. 'ahead': they are
   // walked while nothing moves, so that the first frame of a drag finds them, and nothing that stands is touched.)
   function buildSceneForCurrent(preRaw = null, sliding = false, moving = false, allowOnlyLines = false, marksAlone = false) {
-    deps.ensureGeoFresh();
-    const m = deps.page.view.m;
-    const moves = deps.page.view.moves;
-    if (!m || m.kind === 'B') {
-      const sc = { kind: 'B', cones: [], lines: [] };
-      deps.setSceneState(sc, false, false, moves, m ? encode(m) : '');
+    ensureGeoFresh();
+    const m = page.view.m;
+    const moves = page.view.moves;
+    if (!m || m.kind === 'B' || m.kind === 'S') {
+      const sc = m && m.kind === 'S' ? scene(m, 2) : { kind: 'B', cones: [], lines: [] };
+      setSceneState(sc, false, false, moves, m ? encode(m) : '');
       return { raw: sc, frames: [], euclidCommas: null, onlyLines: false };
     }
-    if (m.kind === 'S') {
-      const sc = scene(m, 2);
-      deps.setSceneState(sc, false, false, moves, encode(m));
-      return { raw: sc, frames: [], euclidCommas: null, onlyLines: false };
+    const walk = walkOf({
+      m, preRaw, sliding, moving, allowOnlyLines, marksAlone,
+      disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill(),
+    });
+    if (walk.empty) {
+      const raw = makeEmptyScene(m.kind);
+      setSceneState(raw, true, true, moves, encode(m));
+      return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
-    const feats = deps.page.view.feats;
-    const featAt = deps.page.view.featAt;
-    const disc = deps.getDisc();
-    const fluid = deps.getFluid();
-    const print = deps.page.print;
-    const lodGov = deps.getLodGov();
-    const governor = deps.getGovernor();
-    const paneOn = deps.isPaneOn();
-    const inLodStill = deps.isInLodStill();
-    const chartKind = deps.page.view.chartKind;
-    const uhpAngle = deps.page.view.uhpAngle;
-    const patZoom = deps.page.view.patZoom;
-    const collar = deps.page.pane.collar;
-    const nF = feats.length;
-    const isMD = m.kind === 'H' && !!m.st.mirrorDouble;
-    const extraCorners = mirrorCorners(m);
-    let rBase = sceneRadius();
-    if (deps.both() && deps.page.layout.mainTab === 'surface') rBase = Math.min(rBase, 3.6);
-    const fluidOn = deps.fluidy() && fluid.hasDomain();
-    const slimFluid = !!(
-      !inLodStill &&
-      fluidOn &&
-      !deps.marksOn() &&
-      !deps.page.choice.sel.length &&
-      deps.page.choice.active === null &&
-      !deps.page.choice.pv &&
-      !(m.kind === 'H' && (m.st.elementary || (m.st.F || 0) > 0 || (m.st.halfFunnels || 0) > 0)) &&
-      !(m.kind === 'E' && m.euclid && m.st && (m.st.frieze || m.st.rosette))
-    );
-    const onlyLines = !!(allowOnlyLines && slimFluid && !preRaw);
-    if (slimFluid) {
-      const hasArcs = m.kind === 'H' && cutsOf(m).some((c) => c.arc !== undefined);
-      rBase = Math.min(rBase, hasArcs ? 3.8 : 3.4);
-    } else if (sliding && (!disc.chainGL() || lodGov.jsEma >= 6 || (governor && governor.tier >= 2))) {
-      // Only trim scene radius during slider drag on slow/low-tier/2D paths using a smooth asymptotic cap
-      // so fast WebGL2 Voronoi/chainmail never pops outer rings when grabbing a Twist or Length slider.
-      rBase = rBase <= 4.6 ? rBase : 4.6 + 0.65 * Math.tanh((rBase - 4.6) / 0.65);
-    }
-    // (the band reaches as far behind a slide as before it, at the size its middle has: no side of it is left out)
-    const useDirCull = m.kind === 'H' && chartKind !== 'band' && !m.st.elementary && !preRaw && !paneOn && lodGov.jsEma > 4.5 && lodGov.lod >= 0.25 && lodGov.hasDir;
-    let dirCull = null;
-    if (useDirCull) {
-      const jsLod = lodGov.jsEma > 3.5 ? Math.min(1, (lodGov.jsEma - 3.5) / 5.0) : 0;
-      const rFront = rBase;
-      const rBack = Math.max(Math.min(rBase, 4.4), rBase - 0.55 * jsLod);
-      dirCull = { ux: lodGov.ux, uy: lodGov.uy, rFront, rBack, zFront: Math.cosh(rFront), zBack: Math.cosh(rBack), stats: deps.getProtoStats() };
-    }
-    let uhpCull = null;
-    if (m.kind === 'H' && !preRaw && !paneOn && straightRim(chartKind) && !inLodStill) {
-      const box = disc.rect();
-      if (box && box.width > 0 && box.height > 0) {
-        const G = chartGeom(chartKind, box.width, box.height, uhpAngle, patZoom), band = chartKind === 'band';
-        let maxReach = 0, fromFrame = 0;
-        if (!marksAlone && deps.strandy() && collar) for (let i = 0; i < collar.length; i++) if (collar[i]) { if (collar[i].reach > maxReach) maxReach = collar[i].reach; fromFrame = Math.max(fromFrame, frameReach(collar[i])); }
-        const marksOnly = !!marksAlone || (deps.fluidy() && !deps.strandy());
-        const reach = maxReach > 0 ? maxReach : marksOnly ? 0.12 : 1.6;
-        const er = Math.exp(reach + (marksOnly ? 0.15 : 0.6));
-        uhpCull = {
-          ...(band ? { band: true } : null),
-          cosA: band ? 1 : G.cosA,
-          sinA: band ? 0 : G.sinA,
-          maxDen: Math.max(10, (G.S * er) / (marksOnly ? 8.0 : (moving ? 2.5 : 1.0))),
-          uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
-          // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
-          reach: Math.max(reach, fromFrame),
-          ...(marksOnly ? { marksOnly: true, apart: !!marksAlone } : null),
-        };
-      }
-    }
-    if (onlyLines && !deps.fluidHasStructuralOverlay()) {
-      const emptyRaw = makeEmptyScene(m.kind);
-      deps.setSceneState(emptyRaw, true, true, moves, encode(m));
-      return { raw: emptyRaw, frames: [], euclidCommas: null, onlyLines: true };
-    }
-    const skipSegs = !deps.marksOn();
-    const boxSc = !preRaw && !paneOn && !inLodStill && !uhpCull && m.kind === 'H' ? disc.rect() : null;
-    const RpxSc = disc.Rpx ? disc.Rpx() : (boxSc ? 0.5 * Math.min(boxSc.width, boxSc.height) : 0);
-    let scaleCull = (m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill && RpxSc > 0)
-      ? { Rpx: RpxSc, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 }
-      : null;
-    if (scaleCull && isRadialChart(chartKind)) {
-      // (a radial view, radial-chart.js: far out it is pressed thin across the radius, and a line that comes no nearer
-      //  than there is a hairpin from the rim. What is told apart is a tile, so the walk goes as far as a tile is still
-      //  some px wide, by the surface's own size: a large tile's neighbours are drawn out to the rim, a small tile's
-      //  thousands are not laid over one another into a haze.)
-      const Gr = chartGeom(chartKind, 100, 100, 0, 1), seen = radialSeen(Gr);
-      const size = Math.sqrt(Math.max(0.05, areaOfState(m.st) || 1));
-      const zOf = (k) => {
-        const wide = (rho) => RpxSc * radialAcross(Gr.rk, Gr.ra, rho);
-        if (wide(seen) >= k) return Math.cosh(seen);
-        let lo = 0, hi = seen;
-        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (wide(mid) < k) hi = mid; else lo = mid; }
-        return Math.max(1, Math.cosh(lo));
-      };
-      scaleCull = { Rpx: RpxSc, kMin: (moving ? 5 : 3) / size, segKMin: (moving ? 6 : 3.6) / size, zOf };
-      // (and the scene itself ends there: the painters fade their picture out toward the scene's radius, which is to
-      //  be where the walk ends and not the view's far rim)
-      rBase = Math.min(rBase, Math.acosh(Math.max(zOf(scaleCull.kMin), zOf(scaleCull.segKMin))) + 0.15);
-    }
-    let riemannConeR = null, riemannLineR = null;
-    if (m.kind === 'E') {
-      const ec = deps.activeEuclidChart();
-      if (deps.isFrieze(m) && ec === 'ring') rBase = Math.max(rBase, 9);
-      else if (ec === 'riemann' && !deps.isFrieze(m) && !m.st?.rosette && !onlyLines && !preRaw && !slimFluid && typeof disc.euclidGeom === 'function') {
-        const Ge = disc.euclidGeom();
-        const coneR = riemannConeRadius(Ge);
-        const lineR = riemannLineRadius(Ge);
-        if (coneR > rBase) riemannConeR = coneR;
-        if (lineR > rBase) riemannLineR = lineR;
-      }
-    }
-    const sceneOpts = dirCull || uhpCull || scaleCull || onlyLines || skipSegs || riemannConeR !== null || riemannLineR !== null
-      ? {
-          ...(dirCull ? { dirCull } : null),
-          ...(uhpCull ? { uhpCull } : null),
-          ...(scaleCull ? { scaleCull } : null),
-          ...(onlyLines ? { onlyLines: true } : null),
-          ...(skipSegs ? { skipSegs: true } : null),
-          ...(riemannConeR !== null ? { coneR: riemannConeR } : null),
-          ...(riemannLineR !== null ? { lineR: riemannLineR } : null),
-        }
-      : null;
-    const raw = preRaw || scene(m, rBase, sceneOpts);
+    const raw = preRaw || scene(m, walk.rBase, walk);
     if (marksAlone === 'ahead') return null;
-    let frames = [], euclidCommas = null;
-    if (onlyLines) {
-      const sc = {
-        ...raw,
-        cones: [],
-        funnels: [],
-        rims: [],
-        ideal: [],
-      };
-      deps.setSceneState(sc, true, true, moves, encode(m));
-      return { raw, frames, euclidCommas, onlyLines: true };
+    if (walk.onlyLines) {
+      setSceneState({ ...raw, cones: [], funnels: [], rims: [], ideal: [] }, true, true, moves, encode(m));
+      return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
-    let sc;
-    if (m.kind === 'E' && m.euclid) {
-      euclidCommas = fixedEuclidFigures(m.st, deps.styleOf());
-      frames = euclidCommas.frames;
-      // Extended Euclidean scene ALREADY merges corners & o's center into raw.cones and keeps band rims in raw.rims!
-      sc = raw;
-    } else {
-      frames = framesOf(m, deps.figureTheta());
-      const edgeFeat = (e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
-      const funnelFeat = (l, idx) => (l.s !== undefined ? featAt.get('c' + l.c + (l.s ? '+' : '-')) : null)
-        || (m.kind === 'H' && m.st.elementary === 'ff' ? featAt.get(idx === 0 ? 'c1-' : 'c1+') : featAt.get('c' + l.c));
-      const rawFunnels = raw.funnels;
-      const funnelsOut = [];
-      if (rawFunnels && rawFunnels.length) {
-        for (let idx = 0; idx < rawFunnels.length; idx++) {
-          const l = rawFunnels[idx], x = funnelFeat(l, idx);
-          if (x) funnelsOut.push({ c: l.c, orient: l.orient || 1, n: l.n, f: x.i });
-        }
-      }
-      const rawEdges = raw.edges;
-      const rimsOut = [];
-      if (rawEdges && rawEdges.length) {
-        for (let i = 0; i < rawEdges.length; i++) {
-          const e = rawEdges[i], x = edgeFeat(e);
-          if (x) rimsOut.push({ f: x.i, T: e.F, p: e.p });
-        }
-      }
-      const rawRows = raw.rows, rawCusps = raw.cusps, rawCorners = raw.corners;
-      const hasExtraCones = (rawRows && rawRows.length) || (rawCusps && rawCusps.length) || (rawCorners && rawCorners.length);
-      let conesOut = raw.cones;
-      if (hasExtraCones) {
-        conesOut = raw.cones.slice();
-        if (rawRows && rawRows.length) {
-          for (let i = 0; i < rawRows.length; i++) {
-            const r = rawRows[i], x = featAt.get(keyOf(r)) || featAt.get('c' + r.c);
-            if (x) conesOut.push({ f: x.i, T: r.F, p: projPt(r.F, frames[x.i] || ID), port: true });
-          }
-        }
-        if (rawCusps && rawCusps.length) {
-          for (let i = 0; i < rawCusps.length; i++) {
-            const r = rawCusps[i];
-            conesOut.push({ f: r.f, T: r.F, p: projPt(r.F, frames[r.f] || ID), port: true, cusp: true });
-          }
-        }
-        if (rawCorners && rawCorners.length) {
-          for (let i = 0; i < rawCorners.length; i++) {
-            const c = rawCorners[i], cf = isMD ? featAt.get('k' + c.k) : null;
-            conesOut.push({ f: cf ? cf.i : nF + c.k, T: c.T, p: c.p, port: true, corner: !c.ideal });
-          }
-        }
-      }
-      const rawIdeal = raw.ideal || [];
-      const rawTips = raw.tips;
-      let idealOut = rawIdeal;
-      if (rawTips && rawTips.length) {
-        idealOut = rawIdeal.slice();
-        for (let i = 0; i < rawTips.length; i++) {
-          const c = rawTips[i], cf = isMD ? featAt.get('k' + c.k) : null;
-          idealOut.push({ f: cf ? cf.i : nF + c.k, X: c.X, tip: true });
-        }
-      }
-      sc = {
-        ...raw,
-        funnels: funnelsOut,
-        rims: rimsOut,
-        cones: conesOut,
-        ideal: idealOut,
-      };
+    // Extended Euclidean scene ALREADY merges corners & o's center into raw.cones and keeps band rims in raw.rims!
+    const euclidCommas = m.kind === 'E' && m.euclid ? fixedEuclidFigures(m.st, styleOf()) : null;
+    const frames = euclidCommas ? euclidCommas.frames : framesOf(m, figureTheta());
+    const sc = euclidCommas ? raw : sceneByFeature(raw, m, page.view.feats, page.view.featAt, frames);
+    if (figured(page.print.kind)) {
+      const corners = mirrorCorners(m);
+      ensureCommas();
+      if (page.print.corner.length !== corners.length) layCorners(corners);
     }
-    if (deps.figured(print.kind)) {
-      deps.ensureCommas();
-      if (print.corner.length !== extraCorners.length) deps.layCorners(extraCorners);
-    }
-    deps.setSceneState(sc, !!marksAlone, false, moves, encode(m));
-    return { raw, frames, euclidCommas, onlyLines: false, rBase };
+    setSceneState(sc, !!marksAlone, false, moves, encode(m));
+    return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase };
   }
 
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */
   function ensureScene() {
-    const { page } = deps;
     if (!page.view.m) return null;
     if (!page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m)) return page.pane.sc;
     buildSceneForCurrent(null, false, false, false);
     return page.pane.sc;
   }
   /** Which weave the surface takes: the Kagome where its bands cross, else the plain one. */
-  const wovenKind = () => (evalKagomeStatus(true).ok ? 'kagome' : 'weave');
+  const wovenKind = () => (weaving.evalKagomeStatus(true).ok ? 'kagome' : 'weave');
 
-  return {
-    ...weaving,
-    rimsMapToCollar,
-    chainOf,
-    sceneRadius,
-    buildSceneForCurrent,
-    ensureScene,
-    wovenKind,
-  };
+  return { ...weaving, chainOf, sceneRadius, buildSceneForCurrent, ensureScene, wovenKind };
 }

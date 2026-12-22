@@ -75,7 +75,8 @@ import { geoWorker as geoWorkerReal } from '../src/geo-worker-client.js';
 import { MOTIFS, isMotif as isMotifReal, usesScrollLayout as usesScrollLayoutReal } from '../src/motifs.js';
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
-import { mirrorCorners, ordersOf } from '../src/page-scene.js';
+import { startsOf } from '../src/page-scene.js';
+import { mirrorCorners, ordersOf } from '../src/scene-by-feature.js';
 import { untilRest } from '../src/page-lod.js';
 import { pageOf, withPage } from './support/page-of.js';
 
@@ -1199,10 +1200,8 @@ function collarsOf({ m, feats, print, base, key, t0, times }) {
       page.pane.collarFast = fastCollar;
       times.collars = performance.now() - t0;
       if (refine) {
-        const starts = {};
-        for (const x of feats) starts[x.key] = print.theta[x.i] || 0;
         geoWorker.warmUp();
-        geoWorker.submit({ key, m: serializeModel(m), starts, wantRims: true, wantDomain: false, seq: ++geoWorkerSeq });
+        geoWorker.submit({ key, m: serializeModel(m), starts: startsOf(feats, print.theta), wantRims: true, wantDomain: false, seq: ++geoWorkerSeq });
       }
     } finally {
       perf.endSpan(spanCollars, NOOP_GPU);

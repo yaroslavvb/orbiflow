@@ -14,7 +14,8 @@ import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { psuI, psuInv } from './vendor/psu.js';
 import { markUnits, isRingOrder } from './marks.js';
 import { isMotif } from './motifs.js';
-import { makeEmptyScene, EMPTY_COMMAS, mirrorCorners, ordersOf } from './page-scene.js';
+import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
+import { mirrorCorners, ordersOf } from './scene-by-feature.js';
 import {
   ask, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor,
   planLoad, planWarm,
