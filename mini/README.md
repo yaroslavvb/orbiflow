@@ -18,7 +18,7 @@ Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch agai
 
 Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [radial projections](charts.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.
 
-**Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
+**Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. In the Time tab the triangle beside a generator says which way time runs in the copy that it leads to, and a press [turns it round](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=t2.0.0.r0&print=jets) where the group allows that. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
 
 ## The path from a symbol to a pixel
 
@@ -41,7 +41,7 @@ flowchart LR
   smear --> meter[Skips and episodes]
 ```
 
-Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](view.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. At every picture the camera then takes one step, and the page prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working.
+Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](view.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. At every picture the camera then takes one step, and the page prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working. Only a solve runs on to its end.
 
 A few objects carry everything between the modules.
 
@@ -143,15 +143,15 @@ A tile crossing changes orientation, color and the clock. The CPU reduces the ca
 
 **Inks.** [The palette](palette.js) defines the two-tone inks and their order for each palette size. Clocks blends the two tones. A symmetry that only shifts time keeps the ink of each feature. Each nozzle starts with its feature’s ink and, beside a mirror, prefers one that the mirror keeps. In the default ∗642, two inks are present in each cell. A crossing of the third mirror swaps both inks and shifts the clock by half a period. Pebbles uses the color of each feature, and Quotient a light and a deep tone of one hue for each piece between cuts.
 
-**Jets.** Every feature has jets. [nozzles.js](prints/nozzles.js) places them, [jets.js](prints/jets.js) says what they emit and [fluid.js](prints/fluid.js) moves it. Their places, sizes, speeds and rhythm follow the full viewer. A jet starts beside its cone, corner, mirror or funnel and blows away from it. At a corner it runs along a mirror and makes one plume with its image, unless crossing that mirror would change the time or every ink. A round takes 4.6 to 6.3 seconds. It begins with a white flash, goes on in bands of two tones and ends with black ink, which cuts the next shape out of the last one. With time offsets every round takes the six seconds of the clock.
+**Jets.** Every feature has jets. [nozzles.js](prints/nozzles.js) places them, [jets.js](prints/jets.js) says what they emit and [fluid.js](prints/fluid.js) moves it. Their places, sizes, speeds and rhythm follow the full viewer. A jet starts beside its cone, corner, mirror or funnel and blows away from it. At a corner it runs along a mirror and makes one plume with its image, unless crossing that mirror would change the time or every ink. A round takes 4.6 to 6.3 seconds. It begins with a white flash, goes on in bands of two tones and ends with black ink, which cuts the next shape out of the last one. With a symmetry in time every round takes the six seconds of the clock.
 
 Ink covers ink. The texture stores an amount beside the color, so an old plume fades to black and keeps its hue. Time phases, reversals and the inks of a color symmetry have pages of their own in the texture, and all inks share one velocity field. A lookup stores where each texel across a wall really lives and how its velocity turns. Each step moves the flow in two halves. A half pushes it, stirs it, removes its divergence and carries it. Then the step lays the ink and carries that. Small differences grow in a fluid, so the flow of each page is pulled toward that of the next page one tick of the clock ago. The sheet of ink grows with the zoom, up to 2048 texels on a side, or 1280 on a touch screen. The sparks of the full viewer, its own fluid inside a cusp, its second grid under a deep zoom and its brighter rim are left out.
 
 **Time that runs backwards.** Where a crossing reverses the clock, the ink of the next copy gathers and runs back into the nozzle. No fluid does that, because this one loses its motion and its ink. So the fluid runs forward everywhere, and copies that run backwards show a film of it.
 
-- *The film* keeps the last period of the flow and the ink, six shots a second, or as much of a period as the time offsets divide it into. The clocks of two copies that run opposite ways have a constant sum. So for each copy there was a moment when the other looked as this one has to look now. The two shots around that moment are carried to it by the flow and mixed.
+- *The film* keeps the last period of the flow and the ink, six shots a second. Where the time offsets divide the period into equal ticks, the last tick is enough. The clocks of two copies that run opposite ways have a constant sum. So for each copy there was a moment when the other looked as this one has to look now. The two shots around that moment are carried to it by the flow and mixed.
 - *The wall.* The two sides of a wall that turns time agree only twice in a period. Near it each side shows its own ink over that of the other side, which fades over most of a cell. Nothing of the film goes back into the fluid, where it would be filmed again and leave a new stripe in every period.
-- *The solve.* A film has to be full before it can run backwards. A view with a reversal therefore starts with two periods at eight steps to a picture, about two seconds on an M5, under a bar. After that the flow repeats its film, and the picture comes round exactly every six seconds.
+- *The solve.* A film has to be full before it can run backwards. A view with a reversal therefore starts with two periods at eight steps to a picture, two to three seconds on an M5, under a bar. After that the flow repeats its film, and the picture comes round exactly every six seconds.
 
 On the screen a copy that runs backwards differs from the mirrored film of its neighbor by 0.3 to 1.6 levels of 255 for `*442`, `*642`, `*632`, `**` and `o`. The film takes up to 160 megabytes, or 48 on a touch screen.
 
@@ -220,7 +220,7 @@ The app calls `run(stage, input, standard)` from [compute.js](compute.js) at eve
 | Stage | When it runs | What an implementation returns or writes |
 | --- | --- | --- |
 | `grid` | When Jets starts | Width of the flow texture, a multiple of `side`, its pages in a row |
-| `sheet` | Each picture of Jets | Width of the ink texture, a multiple of its own `side`. The input also gives the width of the `present` one, 0 at first, and the length of a cell in `pixels` |
+| `sheet` | Each picture of Jets while the fluid runs, and the end of a solve | Width of the ink texture, a multiple of its own `side`. The input also gives the width of the `present` one, 0 at first, and the length of a cell in `pixels` |
 | `force` | Each half of a fluid step | Write the velocity, with the push of the jets, into `forced` |
 | `stir` | Each half of a fluid step | Write the stirred field into `velocity` |
 | `pressure` | Each half of a fluid step | Return the pressure and corrected velocity textures in that order |

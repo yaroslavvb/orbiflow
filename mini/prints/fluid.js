@@ -10,20 +10,20 @@ import { clamp, gcd, mod, range } from '../math.js';
 // Every phase of the clock and every ink has a page in one square atlas.
 // A wall crossing changes the page in the boundary stencil exactly as it
 // does in the final picture. The pages that run backwards come after those
-// that run forwards, and their offsets begin at `shift`.
+// that run forwards, and their offsets begin at `first`.
 export const atlas = `
-  uniform float side, divisions, phases, shift;
+  uniform float side, divisions, phases, first;
   uniform int planes;
   vec2 page(float id, float width) { return vec2(mod(id,width),floor(id/width)); }
   float pageId(vec2 p) { return dot(floor(p*side),vec2(1.,side)); }
   // Read the clock (an offset in periods, a direction) and the ink of a page.
   vec2 clockAt(vec2 p) {
     float id = mod(pageId(p),phases), back = step(divisions,id);
-    return vec2(mod(id,divisions)/divisions + back*shift, 1.-2.*back);
+    return vec2(mod(id,divisions)/divisions + back*first, 1.-2.*back);
   }
   int inkAt(vec2 p) { return int(pageId(p)/phases); }
   vec2 address(vec2 p, vec2 clock, int ink) {
-    float back = step(clock.y,0.), id = mod(round((clock.x-back*shift)*divisions),divisions);
+    float back = step(clock.y,0.), id = wrap((clock.x-back*first)*divisions,divisions);
     return (page(id + back*divisions + phases*float(ink),side) + clamp(p,.001,.999)) / side;
   }`;
 
@@ -122,8 +122,8 @@ const stencils = `
   }
   // A fluid that loses its motion and its ink cannot run backwards, but a film
   // of it can. The clocks of two copies that run opposite ways have a constant
-  // sum. So what one has to show now is what the other showed at some moment
-  // before, on its own page of the film. Carry the shots before and after that
+  // sum. So what one has to show now, the other showed at some moment before,
+  // and its page of the film still has it. Carry the shots before and after that
   // moment to it, for a plain mixture would show each thread of ink twice.
   uniform sampler2D inkBefore, inkAfter, flowBefore, flowAfter, depth;
   uniform vec2 gaps; // from that moment to the two shots, in seconds
@@ -132,7 +132,7 @@ const stencils = `
     vec2 at = floor(p*side);
     return textureLod(ink,(at+clamp(ride(wind,p,gap)*side-at,.002,.998))/side,0.);
   }
-  vec4 reel(vec2 p) {
+  vec4 filmAt(vec2 p) {
     vec2 clock = clockAt(p);
     p = address(fract(p*side),vec2(clock.x+clock.y*sum,-clock.y),inkAt(p));
     vec4 before = shot(inkBefore,flowBefore,p,gaps.x), after = shot(inkAfter,flowAfter,p,gaps.y);
@@ -142,11 +142,11 @@ const stencils = `
   // each is exposed twice, with its own ink and with that of the other side,
   // which lies below and fades with the depth. On the wall neither is on top.
   vec4 expose(vec2 p) {
-    float way = textureLod(depth,flowUV(p),0.).r, other = 1.-smoothstep(0.,.95,abs(way));
+    float deep = textureLod(depth,flowUV(p),0.).r, other = 1.-smoothstep(0.,.95,abs(deep));
     vec4 ink = textureLod(dye,p,0.);
-    if (way > .95) return ink;
-    vec4 film = reel(p);
-    return mix(film+other*ink*(1.-film.a),ink+other*film*(1.-ink.a),clamp(.5+3.*way,0.,1.));
+    if (deep > .95) return ink;
+    vec4 film = filmAt(p);
+    return mix(film+other*ink*(1.-film.a),ink+other*film*(1.-ink.a),clamp(.5+3.*deep,0.,1.));
   }
   // Turn a velocity back to the frame of the texel. Other values are scalars.
   vec4 pack(vec2 v, mat2 back) { return vec4(back*v,0.,0.); }
@@ -187,7 +187,8 @@ function inkSize({ side, pixels, present }) {
 }
 
 // A step in seconds, and three times in steps: the period of the clock, how
-// long a paused launch runs on, and how long it takes to fill a film.
+// long a paused launch runs on, and how long a flow settles before its film is
+// repeated for good.
 const dt = 1 / 60,
   period = 60 * PERIOD,
   launch = 72,
@@ -195,10 +196,10 @@ const dt = 1 / 60,
 export function fluid(gpu, scene, run, tc, source) {
   const { planes } = source.uniforms;
   // A page for each clock that a copy can have. The offsets of the copies that
-  // run forwards are multiples of one step, and those of the others are such
-  // multiples counted from the first of them.
+  // run forwards are whole ticks, and those of the others whole ticks from the
+  // first of them.
   const turned = tc.rev.includes(1),
-    first = turned ? tc.time[tc.rev.indexOf(1)] : 0,
+    first = tc.time[tc.rev.indexOf(1)] ?? 0,
     divisions = tc.m / tc.time.reduce((n, t, i) => gcd(n, t - tc.rev[i] * first), tc.m),
     phases = turned ? 2 * divisions : divisions;
   const side = Math.ceil(Math.sqrt(phases)),
@@ -217,11 +218,11 @@ export function fluid(gpu, scene, run, tc, source) {
   const bake = gpu.pass(code + seams, constants);
   // The fields of one atlas share its layout and its neighbor lookup. An
   // address rounded to half floats would act like a steady current.
-  function sheet(size, side, planes) {
+  function sheet(size, side, planes, format) {
     const lookup = gpu.field(size, { format: 'RGBA32F' }),
-      layout = { side, planes, divisions, phases, shift: first / tc.m, lookup };
+      layout = { side, planes, divisions, phases, first: first / tc.m, lookup };
     bake(lookup, layout);
-    return (options) => ({ ...gpu.field(size, options), layout });
+    return (mipmaps) => ({ ...gpu.field(size, { format, mipmaps }), layout });
   }
   // Fill a field with an expression of p. Each expression compiles once.
   const passes = {};
@@ -230,8 +231,7 @@ export function fluid(gpu, scene, run, tc, source) {
     passes[expression](target, { ...inputs, ...target.layout });
   }
 
-  const flowSheet = sheet(simRes, side, 1),
-    flowField = () => flowSheet({ format: 'RG16F' });
+  const flowField = sheet(simRes, side, 1, 'RG16F');
   const velocity = flowField(),
     scalar = flowField(),
     forced = flowField();
@@ -239,7 +239,8 @@ export function fluid(gpu, scene, run, tc, source) {
     work = flowField();
   // Ink that is carried in no time is a copy, and needs no shader of its own.
   const copy = (target, dye) => write(target, 'carry(p)', { velocity, dye, dt: 0 });
-  // A new sheet of ink takes over what the last one holds.
+  // A new sheet of ink takes over what the last one holds. Only the field that is
+  // shown needs mip levels.
   let ink;
   function follow(pixels) {
     const old = ink,
@@ -247,42 +248,37 @@ export function fluid(gpu, scene, run, tc, source) {
       size = run('sheet', { scene, side: inkSide, pixels, present }, inkSize);
     if (size === present) return;
     const inkField = sheet(size, inkSide, planes);
-    ink = { dye: inkField({ mipmaps: true }), painted: inkField({ mipmaps: turned }), predicted: inkField() };
+    ink = { dye: inkField(!turned), painted: inkField(turned), predicted: inkField() };
     if (!old) return;
     copy(ink.dye, old.dye);
     for (const field of [old.dye.layout.lookup, ...Object.values(old)]) field.release();
   }
 
-  let steps = 0;
+  let steps = 0,
+    taken = -1;
   // With a symmetry in time keep the last tick of the clock on film. A whole
   // number of shots fills it, to bring each back on time. Where time turns round
-  // they have the ink too, in as many texels as 160 megabytes allow.
+  // they have the ink too, in at most 40 million texels, or 12 on a touch screen,
+  // and two more enclose the moment that is shown.
   const tick = period / divisions,
     perTick = phases > 1 ? Math.round(tick / (turned ? 10 : 6)) : 0,
     perPeriod = perTick * divisions,
-    length = turned ? perTick + 3 : perTick;
+    shots = turned ? perTick + 2 : perTick,
+    texels = Math.min(most, Math.sqrt((touch ? 12e6 : 40e6) / shots)),
+    reel = turned && sheet(inkSide * Math.floor(texels / inkSide), inkSide, planes, 'SRGB8_ALPHA8'),
+    film = range(shots).map(() => ({ flow: flowField(), ink: turned && reel() })),
+    shot = (i) => film[mod(i, shots)];
   // The newest shot at a step, and the step of a shot.
   const newest = (step) => Math.floor((step * perPeriod) / period),
     stepOf = (i) => Math.ceil((i * period) / perPeriod);
-  function reelField() {
-    const size = Math.floor(Math.min(most, Math.sqrt((touch ? 48e6 : 160e6) / (4 * length))));
-    return sheet(size - (size % inkSide), inkSide, planes);
-  }
-  const inkFilm = turned && reelField(),
-    film = range(length).map(() => ({
-      flow: flowField(),
-      ink: turned && inkFilm({ format: 'SRGB8_ALPHA8' }),
-    })),
-    shot = (i) => film[mod(i, length)];
-  // The flow of the next shot is pulled toward that of a tick ago. Once the film
-  // is full it repeats it, and the picture comes round for good.
-  let taken = -1;
+  // At each shot pull the flow toward that of a tick ago. After a solve take that
+  // one as it is, and the picture comes round for good.
   function hold() {
-    taken++;
-    const past = shot(taken - perTick).flow,
+    const next = shot(++taken).flow,
+      past = shot(taken - perTick).flow,
       pull = taken <= perTick ? 0 : turned && steps > solve ? 1 : 0.25;
     write(work, 'hold(p)', { velocity, past, pull });
-    for (const field of [velocity, shot(taken).flow]) write(field, 'flow(p)', { velocity: work });
+    for (const field of [velocity, next]) write(field, 'flow(p)', { velocity: work });
   }
 
   function step() {
@@ -293,7 +289,7 @@ export function fluid(gpu, scene, run, tc, source) {
     // in two halves, and the ink once with what they lead to.
     stream(half);
     stream(half);
-    const due = length && newest(steps) > taken;
+    const due = shots && newest(steps) > taken;
     if (due) hold();
     run('ink', fields, ({ dye, painted, predicted, seconds, dt }) => {
       write(painted, 'inject(p,true)', { velocity, dye, seconds, dt });
@@ -326,7 +322,7 @@ export function fluid(gpu, scene, run, tc, source) {
     return [pressure, scratch];
   }
 
-  // How deep a place lies among copies with one direction of time. Those of the
+  // How deep a place lies among copies that run one way. The directions of the
   // pages, 1 and -1, spread into each other like heat, over most of a cell.
   function depths() {
     const size = 64 * side,
@@ -341,29 +337,30 @@ export function fluid(gpu, scene, run, tc, source) {
     return depth;
   }
   const depth = turned && depths();
-  // Now and the moment on film add up to a turn of the clock. As time goes on
-  // that moment goes back, and with the next turn it is a tick later. The film
-  // never goes back into the fluid. It would be filmed again there, and leave
-  // one more stripe in every period.
-  function reel() {
+  // The moment on film that goes with now. The clocks of two copies fix their sum
+  // up to whole ticks, so take the latest that lies between two shots. A hair more
+  // keeps rounding from taking the one before.
+  function moment() {
     const start = (period * first) / tc.m,
-      since = period / perPeriod, // the newest shot is no older
-      sum = start + tick * Math.floor((2 * steps - since - start) / tick),
+      latest = 2 * steps - period / perPeriod,
+      sum = start + tick * Math.floor((latest - start) / tick + 1e-9),
       then = Math.round(sum - steps),
       i = newest(then);
     const [before, after] = [shot(i), shot(i + 1)];
     return {
       sum: mod(sum / period, 1),
+      gaps: [i, i + 1].map((n) => (stepOf(n) - then) * dt),
       inkBefore: before.ink,
       flowBefore: before.flow,
       inkAfter: after.ink,
       flowAfter: after.flow,
-      gaps: [i, i + 1].map((n) => (stepOf(n) - then) * dt),
     };
   }
+  // The film never goes back into the fluid. It would be filmed again there, and
+  // leave one more stripe in every period.
   function show() {
     const picture = turned ? ink.painted : ink.dye;
-    if (turned) write(picture, 'expose(p)', { dye: ink.dye, depth, ...reel() });
+    if (turned) write(picture, 'expose(p)', { dye: ink.dye, depth, ...moment() });
     gpu.filter(picture);
     return picture;
   }
@@ -379,12 +376,12 @@ export function fluid(gpu, scene, run, tc, source) {
       // Run on after a paused launch. A single injection on a cold grid would
       // freeze a few isolated dots.
       owed = (owed ?? (turned ? solve : paused ? launch : 0)) + delta / dt;
-      // A sheet gains nothing from the zoom while the fluid stands still. The
-      // smallest one will do until the film is almost full.
-      const solving = owed > launch;
-      if (!solving && (!paused || owed > 1)) follow(scale * Math.max(...scene.span));
+      // A sheet gains nothing from the zoom while the fluid stands still. Most of
+      // a solve runs on the smallest one, with more steps to a picture.
+      const rough = owed > launch;
+      if (!rough && (!paused || owed > 1)) follow(scale * Math.max(...scene.span));
       // At 60 pictures a second every one gets a step.
-      const count = Math.min(solving ? 8 : 4, Math.round(owed));
+      const count = Math.min(rough ? 8 : 4, Math.round(owed));
       owed -= count;
       for (let i = 0; i < count; i++) step();
       if (count || picture.size !== ink.dye.size) picture = show();

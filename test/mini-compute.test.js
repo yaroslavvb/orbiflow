@@ -5,7 +5,7 @@ import { frame } from '../mini/frame.js';
 import { sampling } from '../mini/shutter.js';
 import { prints } from '../mini/patterns.js';
 import { charts } from '../mini/charts.js';
-import { range } from '../mini/math.js';
+import { mod, range } from '../mini/math.js';
 import { decode, update } from '../mini/view.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
@@ -165,11 +165,13 @@ test('where time turns round, now and the moment on film add up to a turn of the
     const { scene, field, tc } = update({},decode(hash),prints), taken = new Map(), looks = [], jets = [], pulls = [];
     let now = 0, live = 0;
     const gpu = {
-      filter() {},
-      field:(size,{ format }={})=>(live++, { size, format, release:()=>live-- }),
+      filter:({ mipmaps })=>assert.ok(mipmaps,'only a field with mip levels can be shown'),
+      field:(size,options)=>(live++, { size, ...options, release:()=>live-- }),
       pass:()=>(out,input)=>{
         if (input.seconds) now = Math.round(60*input.seconds);
-        if (input.dt===0 && out.format==='SRGB8_ALPHA8') taken.set(out,now);
+        taken.set(out,now);
+        // The flow of a shot is pulled toward the one that was taken a tick ago.
+        if (input.pull) assert.ok(Math.abs(now-taken.get(input.past)-720/input.phases)<1,hash);
         if (input.gaps) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
         if (input.phases) jets.push(input.phases);
         if (input.pull!=null) pulls.push(input.pull);
@@ -199,9 +201,6 @@ test('where time turns round, now and the moment on film add up to a turn of the
       assert.ok(now-then[0]<=371, tc);
     }
   }
-  // Only what some copy shows has a page. The number of divisions says nothing.
-  const pages = tc => watch('#k=*642&tc='+tc).pages();
-  assert.deepEqual(['t2.0.0.r0','t2.0.0.r1','t4.r1.0.r2','t4.r2.0.r2','t2.0.0.1','t4.0.0.2','t2.0.0.0'].map(pages),[2,2,8,2,2,2,1]);
   // A paused launch is solved too, and a sheet that is out of use goes.
   const { fluid, looks, live } = watch('#k=*642&tc=t2.0.0.r0'), before = live();
   let steps = 0;
@@ -209,4 +208,22 @@ test('where time turns round, now and the moment on film add up to a turn of the
   assert.ok(steps>80 && steps<200);
   assert.equal(looks.at(-1).now,721);
   assert.equal(live(),before);
+});
+
+test('each clock that a copy can have has a page, and nothing else does', () => {
+  for (const hash of ['*642&tc=t2.0.0.1','*642&tc=t4.2.0.2','*442&tc=t2.0.0.r0','*642&tc=t2.0.0.r1','*642&tc=t4.r1.0.r2','**&tc=t12.r1.r5.0']) {
+    const { scene, field, tc } = update({},decode('#k='+hash),prints);
+    let layout;
+    const gpu = { filter() {}, field:size=>({ size, release() {} }), pass:()=>out=>{ layout ??= out.layout; } };
+    field.create(gpu,scene,compute(),tc);
+    // Walk from home over the walls until they lead to no new tick or direction.
+    const clocks = new Set(['0,1']);
+    for (const clock of clocks) {
+      const [tick,way] = clock.split(',');
+      for (const [,delay,turn] of tc.shifts) clocks.add(mod(Math.round(tick*turn+delay*tc.m),tc.m)+','+way*turn);
+    }
+    const { divisions, phases, first } = layout, delay = id => id%divisions/divisions + (id<divisions ? 0 : first);
+    const pages = range(phases).map(id=>Math.round(delay(id)*tc.m)%tc.m + (id<divisions ? ',1' : ',-1'));
+    assert.deepEqual(pages.sort(),[...clocks].sort(),hash);
+  }
 });

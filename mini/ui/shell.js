@@ -133,8 +133,8 @@ export function shell(viewer) {
     hidden: true,
     onclick: () => full(false),
   });
-  const progress = el('progress'),
-    solve = el('label#solve', { hidden: true }, 'Solving the time reversal…', progress);
+  const progress = el('progress', { value: 1 }),
+    solve = el('label#solve.floating', { hidden: true }, 'Solving the time reversal…', progress);
 
   function lookAt(centerId) {
     change({ centerId });
@@ -259,15 +259,14 @@ export function shell(viewer) {
     if (meter.textContent !== text) meter.textContent = text;
     if (meter.dataset.state !== mood) meter.dataset.state = mood;
   }
-  // How much of a pattern that has to be solved is there, if it is one.
-  let solved = 1;
+  // How much of a solve is done. Most patterns need none.
   function solving(part = 1) {
-    if (part === solved) return;
-    if (solved === 1) {
+    if (part === progress.value) return;
+    if (progress.value === 1) {
       meter.textContent = 'Solving'; // nothing is counted meanwhile
       meter.dataset.state = 'idle';
     }
-    progress.value = solved = part;
+    progress.value = part;
     solve.hidden = part === 1;
   }
   function explain() {

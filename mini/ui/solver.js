@@ -1,7 +1,7 @@
 // Time + Color. Every generator acts on the inks and on the clock. A chip
 // sets one entry of that assignment, and the entries a relation ties to it
 // follow. An edit with no solution changes nothing.
-import { range } from '../math.js';
+import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
 import { imagesOf } from '../solver/actions.js';
@@ -20,9 +20,8 @@ function fail(message) {
 
 // The part v / m of a period, in lowest terms.
 function fraction(v, m) {
-  let d = 1;
-  while ((v * d) % m) d++;
-  const text = (v * d) / m + '/' + d;
+  const d = m / gcd(v, m),
+    text = (v * d) / m + '/' + d;
   return { '0/1': '0', '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾' }[text] ?? text;
 }
 function ink(i, n) {
@@ -70,11 +69,7 @@ function chips(act, label, values, current, look, gen) {
       ...look(value),
     );
   });
-  return el(
-    act === 'perm' ? 'div.tc-chips.tc-strip.row' : 'div.tc-chips.row',
-    { role: 'radiogroup', ariaLabel: label },
-    ...keys,
-  );
+  return el('div.tc-chips.row', { role: 'radiogroup', ariaLabel: label }, ...keys);
 }
 const remark = (text) => (text ? { title: text, 'data-none': text } : {});
 
@@ -95,6 +90,7 @@ function permutations(gen, n, current, name, i) {
   function open(page) {
     const values = options.slice(page * size, (page + 1) * size).map((p) => p.join(''));
     const strip = chips('perm', 'Permutation of ' + name, values, current, look, i);
+    strip.classList.add('tc-strip');
     group.replaceChildren(strip);
     if (pages < 2) return;
     if (!values.includes(current)) strip.firstChild.tabIndex = 0;
@@ -197,17 +193,14 @@ export function solver({ state, change, preview, follow }, close) {
     if (timed) {
       const way = back ? 'backward' : 'forward',
         turns = openOffsets(rowsOf(basis), basis.gens.length, 2, i).includes(1);
-      const props = {
-        role: 'switch',
-        ariaChecked: back,
-        ariaDisabled: !turns,
-        title: `${name.label}: time runs ${way}s`,
-        ariaLabel: 'Time reversal of ' + name.label,
-        'data-act': 'dir',
-        'data-gen': i,
-      };
-      const none = remark(!turns && `No time reversal for ${name.label} on this surface`);
-      line.append(el('button.tc-dir', icon(way, 14), props, none));
+      const key = el(
+        'button.tc-dir',
+        { role: 'switch', ariaChecked: back, ariaDisabled: !turns, 'data-act': 'dir', 'data-gen': i },
+        { title: `${name.label}: time runs ${way}s`, ariaLabel: 'Time reversal of ' + name.label },
+        remark(!turns && `No time reversal for ${name.label} on this surface`),
+        icon(way, 14),
+      );
+      line.append(key);
     }
     if (perms) line.append(permutations(basis.gens[i], size, perms[i].join(''), name.label, i));
     else {

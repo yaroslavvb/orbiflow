@@ -145,16 +145,11 @@ svg {
 }
 /* How far a solve has come, beside the key at the bottom, where no sheet lies. */
 #solve {
-  position: fixed;
-  z-index: 2;
-  left: 50%;
-  bottom: var(--bottom);
+  inset-inline: 0;
   width: min(320px, 100vw - 2 * (var(--right) + var(--key) + 8px));
+  height: auto;
+  margin: auto;
   padding: 5px 13px 7px;
-  translate: -50%;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: 11px;
   font-size: 12.5px;
   pointer-events: none;
   progress {
@@ -729,9 +724,7 @@ dd {
   opacity: 0.45;
 }
 .tc-dir {
-  &[aria-checked='false'] {
-    color: var(--muted);
-  }
+  color: var(--muted);
   &[aria-disabled='true'] {
     cursor: default;
   }

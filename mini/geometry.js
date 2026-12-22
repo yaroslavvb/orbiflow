@@ -28,9 +28,13 @@ export const wallActions = (scene, { walls, generic, n, m }) =>
 // the opposite direction, from the viewer's time to the tile's time.
 const colorActions = `
   uniform int paletteSize, noncyclic;
+  // The remainder of a whole number. It is taken half way to the next one, for
+  // some cards give mod(-21.,7.) as 7.
+  float wrap(float x, float n) { return floor(mod(x+.5,n)); }
   int colorIndex(float code, int base) {
     if (noncyclic == 1) return code == 0. ? base : (int(code) >> (3*base)) & 7;
-    return int(mod(float(base) + round(code * float(paletteSize)),float(paletteSize)));
+    float n = float(paletteSize);
+    return int(wrap(float(base)+code*n,n));
   }
   float crossColor(float outer, float inner) {
     if (noncyclic == 0) return outer+inner;
