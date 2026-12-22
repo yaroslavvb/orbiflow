@@ -21,7 +21,7 @@ import {
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
 } from './marks.js';
 import { layDeepSide } from './hyp-deep-zoom.js';
-import { parseCssColor } from './chain-gl-geom.js';
+import { commaRoundKeep, parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, nowMs } from './browser.js';
@@ -83,28 +83,12 @@ export function shadeLimb(ctx, cx, cy, Rpx, dark) {
 // a point, every second or third point carries it (roundKeep), so a comma is some twenty curves where it was thirty
 // lines, and the picture paints as fast as it did.
 export const COMMA_ROUND_PX = 3.5;
-const ROUND_KEEP = new WeakMap(), ROUND_SHARP = (24 * Math.PI) / 180, ROUND_TURN = (15 * Math.PI) / 180;
+const ROUND_KEEP = new WeakMap();
 
-/**
- * Which points of a closed outline its curve is led by (indices, in order): every point where the outline turns
- * ROUND_SHARP or more (the round of a comma's head) or that is given twice (its tip: both are kept, and the curve has
- * its corner there), and of the others so many that the outline turns no more than ROUND_TURN between two that are
- * kept. hyp: the points lie on the hyperboloid (their angles are read in the Poincare disc, which keeps angles).
- */
+/** Which points of a closed outline its curve is led by (chain-gl-geom.js commaRoundKeep), worked out once for an outline. */
 export function roundKeep(poly, hyp = false) {
   let keep = ROUND_KEEP.get(poly);
-  if (keep) return keep;
-  const n = poly.length, X = new Float64Array(n), Y = new Float64Array(n), out = [];
-  for (let i = 0; i < n; i++) { const q = poly[i], w = hyp ? 1 / (1 + q[2]) : 1; X[i] = q[0] * w; Y[i] = q[1] * w; }
-  let acc = 0;
-  for (let i = 0; i < n; i++) {
-    const a = i === 0 ? n - 1 : i - 1, b = i + 1 === n ? 0 : i + 1;
-    const ux = X[i] - X[a], uy = Y[i] - Y[a], vx = X[b] - X[i], vy = Y[b] - Y[i], lu = ux * ux + uy * uy, lv = vx * vx + vy * vy;
-    const twice = !(lu > 1e-18) || !(lv > 1e-18), t = twice ? 0 : Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));
-    if (twice || t >= ROUND_SHARP || acc + t > ROUND_TURN) { out.push(i); acc = 0; } else acc += t;
-  }
-  keep = out.length >= 3 ? Int16Array.from(out) : Int16Array.from({ length: n }, (_, i) => i);
-  ROUND_KEEP.set(poly, keep);
+  if (!keep) ROUND_KEEP.set(poly, keep = Int16Array.from(commaRoundKeep(poly, hyp)));
   return keep;
 }
 

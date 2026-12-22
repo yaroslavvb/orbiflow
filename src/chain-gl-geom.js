@@ -514,7 +514,13 @@ export function decimateClosedPoly(poly, step) {
 const COMMA_ROUND_SHARP = (24 * Math.PI) / 180;
 const COMMA_ROUND_TURN = (15 * Math.PI) / 180;
 
-function commaRoundKeep(poly, hyp) {
+/**
+ * Which points of a closed outline its curve is led by (indices, in order): every point where the outline turns
+ * COMMA_ROUND_SHARP or more (the round of a comma's head) or that is given twice (its tip: both are kept, and the curve has
+ * its corner there), and of the others so many that the outline turns no more than COMMA_ROUND_TURN between two that are
+ * kept. hyp: the points lie on the hyperboloid (their angles are read in the Poincare disc, which keeps angles).
+ */
+export function commaRoundKeep(poly, hyp) {
   const n = poly.length;
   const X = new Float64Array(n), Y = new Float64Array(n), out = [];
   for (let i = 0; i < n; i++) {
