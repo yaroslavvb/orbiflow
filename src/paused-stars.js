@@ -99,7 +99,7 @@ export function createPausedStars({ meter, tell, isPageHiddenNow }) {
       sx: Math.max(0, Math.min(wPx - 4, Math.round(u * wPx - 2.0))), sy: Math.max(0, Math.min(hPx - 4, Math.round(v * hPx - 2.0))),
     }));
     const asked = epoch;
-    const told = { t: f.t, source: f.fm.source || f.print?.kind || 'fluid-h', moving: true, zooming: f.fidZoomingNow, speedPx: f.stepPxCombined, paused: true };
+    const told = { t: f.t, source: f.fm.source || f.print.kind || 'fluid-h', moving: true, zooming: f.fidZoomingNow, speedPx: f.stepPxCombined, paused: true };
     const sent = fidelity.sampleBackbuffer(wPx, hPx, {
       boxes: sites.map(({ sx, sy }, i) => ({ sx, sy, dx: i * 4, dy: 0, w: 4, h: 4 })),
       flush: true,
@@ -162,8 +162,7 @@ export function createPausedStars({ meter, tell, isPageHiddenNow }) {
     }
     const rim = rimOf(f);
     carry({ ...f.cameraStep, W, H }, rim);
-    const moving = fstate.didMove || fstate.zoomChanged || f.slidingNow || f.fidZoomingNow
-      || disc.moving() || f.wheelActiveNow || f.stepPxCombined >= 0.05;
+    const moving = fstate.didMove || f.slidingNow || f.fidZoomingNow || disc.moving() || f.wheelActiveNow || f.stepPxCombined >= 0.05;
     if (!survey && stars.length < 2) search(f, rim);
     else if (moving && survey) scheduleFidelityReadback(true);
     else if (moving) look(f);

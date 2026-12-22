@@ -4,7 +4,7 @@
 import { createTorusMeter } from './fidelity-torus.js';
 
 export function createSurfaceQuality({
-  deps, page, meter, isShown3, getStage, c3El, isDark, getSkipLog, isPageHiddenNow, guests,
+  page, meter, guests, c3El, getStage, getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
 }) {
   const { fidelity, clearSurfaceProbe, maybeScheduleSurfaceProbe } = meter;
 
@@ -21,7 +21,7 @@ export function createSurfaceQuality({
     const bands = stage?.cutBandInfo?.();
     if (bands) {
       getSkipLog()?.noteVisiblePanes();
-      fidelity.observeCutBands({ ...bands, selection: deps.getCutSelection?.(stage.deco?.selected) ?? null });
+      fidelity.observeCutBands({ ...bands, selection: getCutSelection?.(stage.deco?.selected) ?? null });
     }
     const sample = stage?.handleStats?.();
     if (!sample) return;
@@ -31,11 +31,13 @@ export function createSurfaceQuality({
     }
   }
 
-  function restHandles() {
+  /** The page falls asleep: no mesh is waited for. */
+  function rest() {
     if (handleTimer !== null) { clearTimeout(handleTimer); handleTimer = null; }
   }
 
-  function getSurfaceStats() {
+  /** The mesh in sight, for the episode: what its stage counts of it, with the last look at its handles. */
+  function getStats() {
     if (!isShown3() || guests.active()) return null;
     const stage = getStage(), stats = stage?.meshStats?.();
     return handleSample && handleSample.stage === stage && handleSample.model === page.view.m
@@ -43,9 +45,10 @@ export function createSurfaceQuality({
   }
 
   const torusMeter = createTorusMeter();
-  function sampleSurfaceFidelity(stage, m, print, fluid) {
+  /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus. */
+  function sample({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
-    const printedFluid = (print?.kind === 'jets' || print?.kind === 'fluid') && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
+    const printedFluid = (print.kind === 'jets' || print.kind === 'fluid') && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     const detail = tile && torusMeter(tile, canvasW, canvasH);
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
@@ -59,22 +62,19 @@ export function createSurfaceQuality({
   }
 
   /** The Surface's own look, after its own draw: a decomposed view can show both panes. */
-  function probeSurface(f) {
-    const { t, m, stage, shown2Now, shown3Now, drewSurface3ThisFrame } = f;
-    if (!shown3Now || !drewSurface3ThisFrame) return;
+  function look({ t, m, stage, shown2Now }) {
     handleSample = null;
     if (guests.active() || isPageHiddenNow()) {
       if (!shown2Now) clearSurfaceProbe();
-    } else if (c3El && c3El.width >= 32 && c3El.height >= 32) {
-      const st3Now = stage?.loopState?.(t);
-      if (!st3Now?.animating && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) {
-        handleTimer = setTimeout(checkHandles, 100);
-      }
-      fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
-        stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
-      if (!shown2Now) maybeScheduleSurfaceProbe({ moving: !!st3Now?.animating, drawn: true, t });
+      return;
     }
+    if (!c3El || c3El.width < 32 || c3El.height < 32) return;
+    const moving = !!stage?.loopState?.(t)?.animating;
+    if (!moving && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) handleTimer = setTimeout(checkHandles, 100);
+    fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
+      stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
+    if (!shown2Now) maybeScheduleSurfaceProbe({ moving, drawn: true, t });
   }
 
-  return { restHandles, getSurfaceStats, sampleSurfaceFidelity, probeSurface };
+  return { rest, getStats, sample, look };
 }

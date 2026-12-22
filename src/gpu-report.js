@@ -1,74 +1,57 @@
 // gpu-report.js — What the renderer of the visible pane counted of its last frame: passes, draws, compiles, and the time where it can be told.
 
+import { readWavesGl } from './waves-probe.js';
+
+const count = (v) => (Number.isFinite(v) ? v : 0);
+
 export function createGpuReport({
-  getFluid, getDisc, isShown2, fluidy, c2El, getFrameDrawCount, getClocksView, isShown3, c3El, getStage, guests, readWavesGl,
+  c2El, c3El, guests, getDisc, getFluid, getStage, getClocksView, getFrameDrawCount, isShown2, isShown3, fluidy,
 }) {
-  function activeGpuMetrics() {
-    const fluid = getFluid(), disc = getDisc();
+  /** A painter that counts nothing: its name, whether anything was drawn, and the size of its canvas. */
+  const uncounted = (source, el) => ({
+    source, gpuMs: null, fboPasses: 0, drawCalls: getFrameDrawCount() > 0 ? 1 : 0,
+    totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0, timerSupported: false,
+    renderW: el?.width || 0, renderH: el?.height || 0,
+  });
+
+  /** The Waves': their renderer's own count, or what it says of its last frame. */
+  function ofWaves({ wGl, wStats }) {
+    const own = typeof wGl?.getGpuMetrics === 'function' ? wGl.getGpuMetrics() : null;
+    const renderW = own?.renderW || wGl?.w || c2El?.width || 0, renderH = own?.renderH || wGl?.h || c2El?.height || 0;
+    if (own) return { ...own, renderW, renderH };
+    return {
+      source: 'waves-gl', gpuMs: null, fboPasses: count(wStats?.fboPasses),
+      drawCalls: (wGl?.frames > 0 || getFrameDrawCount() > 0) ? 1 : 0,
+      totalCompiles: count(wStats?.totalCompiles), totalFboAllocs: count(wStats?.totalFboAllocs),
+      compiles: count(wStats?.compiles), fboAllocs: count(wStats?.fboAllocs), timerSupported: false,
+      renderW, renderH,
+      ...(Number.isFinite(wStats?.shutTaps) ? { shutTaps: wStats.shutTaps } : {}),
+    };
+  }
+
+  /** A flow's, while one draws the pattern: the Waves', or the dye solver's. */
+  function ofFlow() {
+    const fluid = getFluid();
+    if (!fluidy() || !fluid?.hasDomain?.() || !fluid.isActive?.()) return null;
+    return fluid.isWaves?.() ? ofWaves(readWavesGl(fluid)) : fluid.getGpuMetrics?.();
+  }
+
+  /** The Surface's: its stage's, or its guest's. Beside a pattern (`alone` false) only a stage that counts. */
+  function ofSurface(alone) {
+    const shown = guests.canvas(), guest = guests.view(shown.guest);
+    // Printed Unfold lives on the ordinary stage, even with the guest controls up.
+    const ofStage = !shown.guest || guest?.onTorus?.() ? getStage()?.getGpuMetrics?.() : null;
+    if (ofStage || !alone) return ofStage;
+    return guest?.getGpuMetrics?.() || uncounted(shown.guest ? `gl3-${shown.guest}` : 'gl3', shown.canvas || c3El);
+  }
+
+  /** @returns {object|null} the count of the painter in sight; null where nothing was drawn */
+  return function activeGpuMetrics() {
     // A hidden pattern may still own a live simulation. Its last GPU counts
     // tell us nothing about a turn in the surface-only tab.
     const pattern = isShown2();
-    if (pattern && fluidy() && fluid?.hasDomain?.() && fluid?.isActive?.()) {
-      if (fluid.isWaves?.()) {
-        const { wGl, wStats } = readWavesGl(fluid);
-        const wGm = wGl && typeof wGl.getGpuMetrics === 'function' ? wGl.getGpuMetrics() : null;
-        if (wGm) {
-          return {
-            ...wGm,
-            renderW: wGm.renderW || wGl?.w || c2El?.width || 0,
-            renderH: wGm.renderH || wGl?.h || c2El?.height || 0,
-          };
-        }
-        return {
-          source: 'waves-gl', gpuMs: null,
-          fboPasses: Number.isFinite(wStats?.fboPasses) ? wStats.fboPasses : 0,
-          drawCalls: (wGl?.frames > 0 || getFrameDrawCount() > 0) ? 1 : 0,
-          totalCompiles: Number.isFinite(wStats?.totalCompiles) ? wStats.totalCompiles : 0,
-          totalFboAllocs: Number.isFinite(wStats?.totalFboAllocs) ? wStats.totalFboAllocs : 0,
-          compiles: Number.isFinite(wStats?.compiles) ? wStats.compiles : 0,
-          fboAllocs: Number.isFinite(wStats?.fboAllocs) ? wStats.fboAllocs : 0,
-          timerSupported: false,
-          renderW: wGl?.w || c2El?.width || 0, renderH: wGl?.h || c2El?.height || 0,
-          ...(Number.isFinite(wStats?.shutTaps) ? { shutTaps: wStats.shutTaps } : {}),
-        };
-      }
-      const fGm = fluid.getGpuMetrics?.() || null;
-      if (fGm) return fGm;
-    }
-    if (pattern) {
-      const clocksGm = typeof getClocksView === 'function' ? (getClocksView()?.getGpuMetrics?.() || null) : null;
-      if (clocksGm) return clocksGm;
-      const dGm = disc?.getGpuMetrics?.() || null;
-      if (dGm) return dGm;
-    }
-    if (isShown3()) {
-      const surf = guests.canvas();
-      const surfEl = surf.canvas || c3El;
-      const guest = guests.view(surf.guest);
-      // Printed Unfold lives on the ordinary stage, even with the guest controls up.
-      const stageGm = !surf.guest || guest?.onTorus?.() ? getStage()?.getGpuMetrics?.() : null;
-      if (stageGm) return stageGm;
-      if (!pattern) {
-        const metrics = guest?.getGpuMetrics?.();
-        if (metrics) return metrics;
-        return {
-          source: surf.guest ? `gl3-${surf.guest}` : 'gl3', gpuMs: null, fboPasses: 0, drawCalls: getFrameDrawCount() > 0 ? 1 : 0,
-          totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
-          timerSupported: false,
-          renderW: surfEl?.width || 0, renderH: surfEl?.height || 0,
-        };
-      }
-    }
-    if (pattern && (c2El?.width > 0 || getFrameDrawCount() > 0)) {
-      return {
-        source: disc?.renderPath?.() || '2d', gpuMs: null, fboPasses: 0, drawCalls: getFrameDrawCount() > 0 ? 1 : 0,
-        totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
-        timerSupported: false,
-        renderW: c2El?.width || 0, renderH: c2El?.height || 0,
-      };
-    }
-    return null;
-  }
-
-  return { activeGpuMetrics };
+    return (pattern && (ofFlow() || getClocksView?.()?.getGpuMetrics?.() || getDisc().getGpuMetrics?.()))
+      || (isShown3() && ofSurface(!pattern))
+      || (pattern && (c2El?.width > 0 || getFrameDrawCount() > 0) ? uncounted(getDisc().renderPath?.() || '2d', c2El) : null);
+  };
 }

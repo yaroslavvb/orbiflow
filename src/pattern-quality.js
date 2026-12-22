@@ -1,153 +1,120 @@
 // pattern-quality.js — The pattern's picture where no flow draws it: its resolution and its painter's switches of quality, frame by frame, and the
 // look at its canvas.
 
+const above0 = (v) => Number.isFinite(v) && v > 0;
+
 export function createPatternQuality({
-  page, meter, getDisc, getFstate, getLodGov, c2El, getLastFrameBlurred, isRosette, getSkipLog, noteResChanged,
+  page, meter, tell, c2El, getDisc, getFstate, getLodGov, getLastFrameBlurred, getSkipLog, noteResChanged,
   isClocksBallActive, activeRenderPath, isPageHiddenNow,
 }) {
-  const { fidelity, markMetaDirty, schedulePaintLatency, maybeScheduleNonFluidProbe } = meter;
+  const { fidelity, maybeScheduleNonFluidProbe } = meter;
 
-  let prevNonFluidDrs = 1.0, prevNonFluidPpt = 1.0, prevNonFluidPrint = '', prevNonFluidPath = '';
-  let prevLodReduced = null, prevFastCollar = null, prevInLodStill = null, prevNonFluidSliding = null;
-  let lastNonFluidTransitionKind = '';
+  /** What the last sample found; null before the first. */
+  let last = null;
+  /**
+   * The resolution that the pattern's painter says it drew at: its scale, and how many pixels of the screen a texel of its picture covers
+   * (ppt; simPpt: a texel of what that picture is made from).
+   * @returns {{ ppt: number, simPpt: number, drsScale: number, transitionKind: string }} with the switch of quality since the last ('': none)
+   */
   function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0, t } = {}) {
-    const disc = getDisc(), m = page.view.m, print = page.print, fstate = getFstate(), lodGov = getLodGov();
-    const ls = disc?.lodState ? disc.lodState() : null;
-    const li = disc?.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
-    const sc = Number.isFinite(ls?.scale) && ls.scale > 0
-      ? Math.max(0.25, ls.scale)
-      : Math.max(0.25, Math.min(li.drsScale || 1, li.patScale || 1));
-    const pKind = print ? print.kind : 'chain', pathNow = isClocksBallActive(pKind) ? 'clocks-ball-gl' : (ls?.renderPath || disc?.renderPath?.() || '');
-    const bInfo = disc?.blurInfo?.() || null;
-    const faceSize = bInfo?.sphereFaceSize;
-    const faceSz = Number.isFinite(faceSize) ? faceSize : 0;
-    const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
-    const rpx = disc?.Rpx?.() || 0;
-    let ppt = Number.isFinite(ls?.ppt) && ls.ppt > 0
-      ? ls.ppt
-      : (Number.isFinite(li?.ppt) && li.ppt > 0 ? li.ppt : (1 / sc));
-    if (!ls && !(Number.isFinite(li?.ppt) && li.ppt > 0)) {
-      if (pathNow === 'domain-gl' && Number.isFinite(bInfo?.atlasPpt) && bInfo.atlasPpt > 0) {
-        ppt = Math.max(ppt, 1 / bInfo.atlasPpt);
-      }
-      if (m?.kind === 'S' && pathNow === 'sphere-gl' && faceSz > 0 && rpx > 0) {
-        ppt = Math.max(ppt, (2 * rpx * dpr) / faceSz);
+    const disc = getDisc(), fstate = getFstate(), print = page.print.kind;
+    const ls = disc.lodState ? disc.lodState() : null, li = disc.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
+    const drs = Math.max(0.25, above0(ls?.scale) ? ls.scale : Math.min(li.drsScale || 1, li.patScale || 1));
+    const path = isClocksBallActive(print) ? 'clocks-ball-gl' : (ls?.renderPath || disc.renderPath?.() || '');
+    const bInfo = disc.blurInfo?.(), faceSize = Number.isFinite(bInfo?.sphereFaceSize) ? bInfo.sphereFaceSize : 0;
+    const rpx = disc.Rpx?.() || 0;
+    let ppt = above0(ls?.ppt) ? ls.ppt : above0(li.ppt) ? li.ppt : 1 / drs;
+    if (!ls && !above0(li.ppt)) {
+      if (path === 'domain-gl' && above0(bInfo?.atlasPpt)) ppt = Math.max(ppt, 1 / bInfo.atlasPpt);
+      if (page.view.m?.kind === 'S' && path === 'sphere-gl' && faceSize > 0 && rpx > 0) {
+        const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
+        ppt = Math.max(ppt, (2 * rpx * dpr) / faceSize);
       }
     }
-    const simPpt = Number.isFinite(ls?.simPpt) && ls.simPpt > 0 ? ls.simPpt : ppt;
-    const gradeBefore = fidelity.grade();
-    fidelity.sampleMetrics({
-      ppt, simPpt, drsScale: sc, source: pKind,
-      canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSz,
-    }, exposurePx);
-    if (fidelity.grade() !== gradeBefore) { markMetaDirty(); schedulePaintLatency(true); }
+    const simPpt = above0(ls?.simPpt) ? ls.simPpt : ppt;
+    tell.metrics({ ppt, simPpt, drsScale: drs, source: print, canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSize }, exposurePx);
 
-    const fastCollarNow = Boolean(ls?.coarseCollar || fstate?.fastCollar);
-    const inLodStillNow = Boolean(fstate?.inLodStill);
-    const reducedNow = ls
-      ? Boolean(ls.reduced || fastCollarNow || inLodStillNow)
-      : Boolean(fastCollarNow || inLodStillNow || sc < 0.97 || ppt > 1.12 || pathNow === 'reproj');
-    const lodSourceNow = ls?.source || (fastCollarNow ? 'coarse-collar' : inLodStillNow ? 'lod-still' : pathNow === 'reproj' ? 'reproj' : sc < 0.97 ? 'drs' : 'full');
-
-    lastNonFluidTransitionKind = '';
-    if (pKind !== prevNonFluidPrint) {
-      prevNonFluidPrint = pKind; prevNonFluidDrs = sc; prevNonFluidPpt = ppt; prevNonFluidPath = pathNow;
-      prevLodReduced = reducedNow; prevFastCollar = fastCollarNow; prevInLodStill = inLodStillNow; prevNonFluidSliding = slidingNow;
-    } else {
-      if (pathNow && prevNonFluidPath && pathNow !== prevNonFluidPath) {
-        fidelity.noteTransition('render-path-switch', { t, fromPath: prevNonFluidPath, toPath: pathNow });
-        lastNonFluidTransitionKind = 'render-path-switch';
-      }
-      prevNonFluidPath = pathNow;
-      const reducedChanged = prevLodReduced !== null && reducedNow !== prevLodReduced;
-      const collarChanged = prevFastCollar !== null && fastCollarNow !== prevFastCollar;
-      const lodStillChanged = prevInLodStill !== null && inLodStillNow !== prevInLodStill;
-      const slidingChanged = prevNonFluidSliding !== null && slidingNow !== prevNonFluidSliding && (collarChanged || reducedChanged);
-      if (sc !== prevNonFluidDrs) noteResChanged();
-      const drsSnapJump = Math.abs(sc - prevNonFluidDrs) >= 0.15;
-      const scaleOrPptJump = Math.abs(sc - prevNonFluidDrs) >= 0.08
-        || (prevNonFluidPpt > 0 && Math.abs(ppt - prevNonFluidPpt) / Math.max(1, prevNonFluidPpt) >= 0.14);
-
-      if (drsSnapJump) {
-        const fromDrs = +prevNonFluidDrs.toFixed(2), toDrs = +sc.toFixed(2);
-        const lastFrameBlurred = getLastFrameBlurred();
-        const duringMotion = !!(fstate.didMove || fstate.keepMoving || fstate.animating || fstate.restSnap || lastFrameBlurred);
-        fidelity.noteTransition('drs-snap', { t, fromScale: fromDrs, toScale: toDrs, abrupt: false, duringMotion });
-        getSkipLog()?.recordTierChange({ kind: 'drs-snap', fromDrs, toDrs, reason: (fstate.restSnap || lodGov.justRestored) ? 'rest-snap' : 'lod-drs' });
-        lastNonFluidTransitionKind = 'drs-snap';
-      } else if (reducedChanged || collarChanged || lodStillChanged || slidingChanged || scaleOrPptJump) {
-        const trKind = (reducedChanged || collarChanged || lodStillChanged || slidingChanged) ? 'lod-switch' : 'quality-switch';
-        const fromDrs = +prevNonFluidDrs.toFixed(2), toDrs = +sc.toFixed(2);
-        const duringMotion = !!(fstate.didMove || fstate.keepMoving || fstate.animating || slidingNow);
-        fidelity.noteTransition(trKind, {
-          t, fromReduced: prevLodReduced, toReduced: reducedNow, fromScale: fromDrs, toScale: toDrs,
-          fromPpt: +prevNonFluidPpt.toFixed(2), toPpt: +ppt.toFixed(2), lodSource: lodSourceNow, renderPath: pathNow, duringMotion,
-        });
-        getSkipLog()?.recordTierChange({ kind: trKind, fromDrs, toDrs, reason: lodSourceNow });
-        lastNonFluidTransitionKind = trKind;
-      }
-      prevLodReduced = reducedNow;
-      prevFastCollar = fastCollarNow;
-      prevInLodStill = inLodStillNow;
-      prevNonFluidSliding = slidingNow;
-    }
-    prevNonFluidDrs = sc;
-    prevNonFluidPpt = ppt;
-    return { ppt, simPpt, drsScale: sc, transitionKind: lastNonFluidTransitionKind };
+    const collar = !!(ls?.coarseCollar || fstate.fastCollar), still = !!fstate.inLodStill;
+    const now = {
+      print, path, drs, ppt, collar, still,
+      reduced: collar || still || !!(ls ? ls.reduced : drs < 0.97 || ppt > 1.12 || path === 'reproj'),
+      source: ls?.source || (collar ? 'coarse-collar' : still ? 'lod-still' : path === 'reproj' ? 'reproj' : drs < 0.97 ? 'drs' : 'full'),
+    };
+    const transitionKind = last?.print === print ? noteSwitch(now, last, fstate, slidingNow, t) : '';
+    last = now;
+    return { ppt, simPpt, drsScale: drs, transitionKind };
   }
 
-  let prevProbeRenderPath = '', prevDomainAtlasPpt = 1, prevProbeMoving = false, prevProbeBlur = false, prevProbeDrs = 1.0;
-  /** The pattern's own look, where no flow draws it: what its painter switched since the frame before, handed to the probe that reads the canvas. */
-  function probePattern(f) {
-    const { ctx, t, m, print, disc, fstate, blurNow, activeDraw, stepPx, discMask, isHyperbolicDisc, isUhPlane, isRound, isFluidNow, shown2Now, slidingNow, fidZoomingNow, nonFluidZoomSettled, drewNonFluid2ThisFrame } = f;
-    if (isFluidNow || !shown2Now) return;
-    if (activeDraw || drewNonFluid2ThisFrame) {
-      const cStats = disc.commaStats?.();
-      if (cStats && Number.isFinite(cStats.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
-        fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source: print ? print.kind : '' });
-      }
-      const renderPathNow = activeRenderPath(disc, print?.kind) || '2d', bInfoNow = disc.blurInfo?.();
-      if (renderPathNow === 'domain-gl') {
-        if (Number.isFinite(bInfoNow?.atlasPpt) && bInfoNow.atlasPpt > 0) prevDomainAtlasPpt = bInfoNow.atlasPpt;
-      } else if (prevProbeRenderPath === 'domain-gl' && (renderPathNow === 'chain-gl' || renderPathNow === '2d')) {
-        if (prevDomainAtlasPpt > 0 && prevDomainAtlasPpt < 0.72) {
-          fidelity.recordAnomaly('zoom-quality-pop', {
-            fromPath: 'domain-gl', toPath: renderPathNow, atlasPpt: +prevDomainAtlasPpt.toFixed(3),
-            severity: prevDomainAtlasPpt < 0.5 ? 'high' : 'medium', source: print ? print.kind : '',
-          });
-        }
-        prevDomainAtlasPpt = 1;
-      }
-      const renderPathChanged = prevProbeRenderPath !== '' && renderPathNow !== prevProbeRenderPath;
-      prevProbeRenderPath = renderPathNow;
-      const movingNow = !!(fstate.didMove || fstate.zoomChanged || fstate.hadSlide || fstate.hadPhase);
-      const motionOnset = movingNow && !prevProbeMoving; prevProbeMoving = movingNow;
-      const blurChanged = blurNow !== prevProbeBlur; prevProbeBlur = blurNow;
-      const liProbe = disc.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
-      const lsProbe = disc.lodState ? disc.lodState() : null;
-      const drsNow = Number.isFinite(lsProbe?.scale) && lsProbe.scale > 0
-        ? Math.max(0.25, lsProbe.scale)
-        : Math.max(0.25, Math.min(liProbe.drsScale || 1, liProbe.patScale || 1));
-      const drsChanged = Math.abs(drsNow - prevProbeDrs) >= 0.05; prevProbeDrs = drsNow;
-      const lodChangedNow = Boolean(lastNonFluidTransitionKind) || drsChanged || renderPathChanged;
-      const probeHint = lastNonFluidTransitionKind || (nonFluidZoomSettled ? 'quality-switch' : '');
-      lastNonFluidTransitionKind = '';
-      if (!isPageHiddenNow() && c2El && c2El.width >= 32 && c2El.height >= 32) {
-        maybeScheduleNonFluidProbe({
-          source: print ? print.kind : '', renderPath: renderPathNow, renderPathChanged, motionOnset,
-          moving: movingNow, restSnap: !!fstate.restSnap, blurChanged, drsChanged,
-          lodChanged: lodChangedNow, zoomSettled: nonFluidZoomSettled, causeHint: probeHint,
-          blurActive: blurNow, drsScale: drsNow, ppt: fidelity.ppt() || (1 / drsNow),
-          discMask, isHyperbolicDisc, isUhPlane,
-          isCircularOrRosette: isRound || isRosette(m),
-          stepPx,
-          zooming: fidZoomingNow, sliding: slidingNow,
-          lateFrame: Boolean((ctx.handoverMs || 0) >= 4 || (ctx.dtSec || 0) > 0.025), t,
-        });
-      }
+  /** What the painter switched since the last sample, told to the tracker and to the episode. @returns {string} its kind ('': nothing) */
+  function noteSwitch(now, was, fstate, slidingNow, t) {
+    let kind = '';
+    if (now.path && was.path && now.path !== was.path) {
+      kind = 'render-path-switch';
+      fidelity.noteTransition(kind, { t, fromPath: was.path, toPath: now.path });
     }
-    disc.clearGlFrameDrawn?.();
+    if (now.drs !== was.drs) noteResChanged();
+    const drsStep = Math.abs(now.drs - was.drs), switched = now.reduced !== was.reduced || now.collar !== was.collar || now.still !== was.still;
+    const jumped = drsStep >= 0.08 || Math.abs(now.ppt - was.ppt) / Math.max(1, was.ppt) >= 0.14;
+    if (!switched && !jumped) return kind;
+    const fromDrs = +was.drs.toFixed(2), toDrs = +now.drs.toFixed(2);
+    if (drsStep >= 0.15) {
+      const lastFrameBlurred = getLastFrameBlurred();
+      const duringMotion = !!(fstate.didMove || fstate.keepMoving || fstate.animating || fstate.restSnap || lastFrameBlurred);
+      fidelity.noteTransition('drs-snap', { t, fromScale: fromDrs, toScale: toDrs, abrupt: false, duringMotion });
+      getSkipLog()?.recordTierChange({ kind: 'drs-snap', fromDrs, toDrs, reason: (fstate.restSnap || getLodGov().justRestored) ? 'rest-snap' : 'lod-drs' });
+      return 'drs-snap';
+    }
+    kind = switched ? 'lod-switch' : 'quality-switch';
+    fidelity.noteTransition(kind, {
+      t, fromReduced: was.reduced, toReduced: now.reduced, fromScale: fromDrs, toScale: toDrs,
+      fromPpt: +was.ppt.toFixed(2), toPpt: +now.ppt.toFixed(2), lodSource: now.source, renderPath: now.path,
+      duringMotion: !!(fstate.didMove || fstate.keepMoving || fstate.animating || slidingNow),
+    });
+    getSkipLog()?.recordTierChange({ kind, fromDrs, toDrs, reason: now.source });
+    return kind;
   }
 
-  return { sampleNonFluidFidelity, probePattern };
+  // The frame of the last look, and the last atlas that a domain was drawn from (its texels to a pixel).
+  let lookedPath = '', lookedMoving = false, lookedBlur = false, lookedDrs = 1, atlasPpt = 1;
+
+  /** A picture that a stretched atlas drew, and another painter draws sharp from this frame on. */
+  function watchAtlas(path, bInfo, source) {
+    if (path === 'domain-gl') {
+      if (above0(bInfo?.atlasPpt)) atlasPpt = bInfo.atlasPpt;
+    } else if (lookedPath === 'domain-gl' && (path === 'chain-gl' || path === '2d')) {
+      if (atlasPpt < 0.72) {
+        fidelity.recordAnomaly('zoom-quality-pop', {
+          fromPath: 'domain-gl', toPath: path, atlasPpt: +atlasPpt.toFixed(3), severity: atlasPpt < 0.5 ? 'high' : 'medium', source,
+        });
+      }
+      atlasPpt = 1;
+    }
+  }
+
+  /** What changed since the last look, handed to the probe that reads the canvas (page-meter.js): it looks at once after a switch, and else now and then. */
+  function look(f) {
+    const { ctx, disc, fstate, blurNow, slidingNow, nonFluidZoomSettled, sampled } = f, source = page.print.kind;
+    const cStats = disc.commaStats?.();
+    if (Number.isFinite(cStats?.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
+      fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source });
+    }
+    const renderPath = activeRenderPath(disc, source) || '2d';
+    watchAtlas(renderPath, disc.blurInfo?.(), source);
+    const moving = !!(fstate.didMove || fstate.zoomChanged || fstate.hadSlide || fstate.hadPhase), drsScale = sampled.drsScale;
+    const renderPathChanged = lookedPath !== '' && renderPath !== lookedPath, motionOnset = moving && !lookedMoving;
+    const blurChanged = blurNow !== lookedBlur, drsChanged = Math.abs(drsScale - lookedDrs) >= 0.05;
+    lookedPath = renderPath; lookedMoving = moving; lookedBlur = blurNow; lookedDrs = drsScale;
+    if (isPageHiddenNow() || !c2El || c2El.width < 32 || c2El.height < 32) return;
+    maybeScheduleNonFluidProbe({
+      source, renderPath, renderPathChanged, motionOnset, moving, restSnap: !!fstate.restSnap, blurChanged, drsChanged,
+      lodChanged: sampled.transitionKind !== '' || drsChanged || renderPathChanged, zoomSettled: nonFluidZoomSettled,
+      causeHint: sampled.transitionKind || (nonFluidZoomSettled ? 'quality-switch' : ''),
+      blurActive: blurNow, drsScale, ppt: fidelity.ppt() || (1 / drsScale),
+      discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
+      stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow,
+      lateFrame: ctx.handoverMs >= 4 || ctx.dtSec > 0.025, t: f.t,
+    });
+  }
+
+  return { sampleNonFluidFidelity, look };
 }

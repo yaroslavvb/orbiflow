@@ -132,7 +132,14 @@ export function createPageFidelity(deps) {
   } = meter;
   // What the parts below tell the tracker (fidelity.js). Where it finds something in that, the meter's line is painted again and the episode hears of it.
   const tell = {
-    pop() { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); },
+    grade() { markMetaDirty(); schedulePaintLatency(true); },
+    pop() { tell.grade(); skipLog?.onPopsChanged(); },
+    /** The resolution of a picture. */
+    metrics(picture, exposurePx) {
+      const grade = fidelity.grade();
+      fidelity.sampleMetrics(picture, exposurePx);
+      if (fidelity.grade() !== grade) tell.grade();
+    },
     /** A step of the picture, to be graded as the eye sees it on this screen. */
     ghost(step) {
       step.screenHz = syncMon.clockHz() || 60;
@@ -153,17 +160,17 @@ export function createPageFidelity(deps) {
 
   const surfaceGhosts = createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isShown3 });
 
+  /** The last of the hand's moves that the frame took up, for the episode. */
+  const seqOf = (fstate) => (fstate.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {});
+
   function recordFrame(stream, t, pace = null) {
     if (idleSleepCtrl?.isSleeping()) return;
     meterRecordFrame(stream, t, pace);
     if (stream === 'surface') {
       surfaceGhosts.frame(t, pace);
-      const fstate = typeof getFstate === 'function' ? getFstate() : null;
-      if (fstate) fstate.notifiedSurface3 = true;
-      skipLog?.noteFrameRendered(null, {
-        pane: 'surface',
-        ...(fstate?.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {}),
-      });
+      const fstate = getFstate();
+      fstate.notifiedSurface3 = true;
+      skipLog?.noteFrameRendered(null, { pane: 'surface', ...seqOf(fstate) });
     }
   }
 
@@ -209,22 +216,20 @@ export function createPageFidelity(deps) {
     paintLatency(true);
     return snap;
   }
-  const { readWavesGl, sampleWavesFidelity, probeWaves } = createWavesProbe({
-    page, meter, isShown2, c2El, getFluid, isRosette, getSkipLog, isPageHiddenNow,
+  const waves = createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow });
+  const activeGpuMetrics = createGpuReport({
+    c2El, c3El, guests, getDisc, getFluid, getStage, getClocksView, getFrameDrawCount, isShown2, isShown3, fluidy,
   });
-  const { activeGpuMetrics } = createGpuReport({
-    getFluid, getDisc, isShown2, fluidy, c2El, getFrameDrawCount, getClocksView, isShown3, c3El, getStage, guests, readWavesGl,
-  });
-  const { sampleNonFluidFidelity, probePattern } = createPatternQuality({
-    page, meter, getDisc, getFstate, getLodGov, c2El, getLastFrameBlurred, isRosette, getSkipLog, noteResChanged,
+  const patternQuality = createPatternQuality({
+    page, meter, tell, c2El, getDisc, getFstate, getLodGov, getLastFrameBlurred, getSkipLog, noteResChanged,
     isClocksBallActive, activeRenderPath, isPageHiddenNow,
   });
-  const { restHandles, getSurfaceStats, sampleSurfaceFidelity, probeSurface } = createSurfaceQuality({
-    deps, page, meter, isShown3, getStage, c3El, isDark, getSkipLog, isPageHiddenNow, guests,
+  const surfaceQuality = createSurfaceQuality({
+    page, meter, guests, c3El, getStage, getCutSelection: deps.getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
   });
-  const { sampleCadence, restScene, sampleScene } = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
+  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
   const patternGhost = createPatternGhost({
-    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
+    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags,
   });
 
   /**
@@ -232,7 +237,7 @@ export function createPageFidelity(deps) {
    * here; the others stand as they do until the step they are listed under has found them.
    */
   const frameOf = (ctx, blurNow, activeDraw, fidSnap) => ({
-    ctx, t: ctx.t, dtMs: (ctx.dtSec || 1 / 60) * 1000, blurNow, activeDraw, fidSnap,
+    ctx, t: ctx.t, dtSec: ctx.dtSec || 1 / 60, dtMs: (ctx.dtSec || 1 / 60) * 1000, blurNow, activeDraw, fidSnap,
     m: page.view.m, print: page.print, disc: getDisc(), fluid: getFluid(), stage: getStage(), playCtrl: getPlayCtrl(),
     fstate: getFstate(), lodGov: getLodGov(), glide: page.hand.glide, pendingSlide: page.hand.pendingSlide,
     patZoom: page.view.patZoom, shown2Now: isShown2(), shown3Now: isShown3(),
@@ -244,8 +249,8 @@ export function createPageFidelity(deps) {
     cameraStep: null, camMotion: null, stepPx: 0,
     // patternGhost: how much of that way its shutter was open for
     exposurePx: 0,
-    // readChart: the chart, whether its picture ends at a circle, and the disc that it ends at (null: none)
-    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isRound: false, discMask: null,
+    // readChart: the chart, whether its picture ends at a circle or is a rosette's, and the disc that it ends at (null: none)
+    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null,
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
@@ -255,8 +260,10 @@ export function createPageFidelity(deps) {
     isWavesNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
     // sampleFlow: a quality switch in this frame, and the scene's picture (null: none to read)
     hadQualityTransition: false, sceneTex: null,
-    // noteDrawn: which panes drew
-    drewNonFluid2ThisFrame: false, drewSurface3ThisFrame: false,
+    // samplePicture: what the painter of the pattern said of its resolution (null: a flow drew it, or nothing)
+    sampled: null,
+    // noteDrawn: the Surface drew
+    drewSurface3ThisFrame: false,
   });
 
   let lastActiveDragMoveAt = -1e9;
@@ -284,7 +291,7 @@ export function createPageFidelity(deps) {
     // The generator overlay sits above the fluid readback and can switch
     // painter after the camera stops, even with the simulation paused.
     if (activeDraw || !shown2Now) fidelity.observeGeneratorLine(t,
-      shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print?.kind, activeChart());
+      shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
     f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;
@@ -300,7 +307,7 @@ export function createPageFidelity(deps) {
       W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
       Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
       deep: m?.kind === 'H' ? (disc.deep?.() || null) : null,
-      dtSec: ctx.dtSec || 1 / 60, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
+      dtSec: f.dtSec, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
       sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
       peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
       riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
@@ -331,7 +338,7 @@ export function createPageFidelity(deps) {
           (m.kind === 'S' || chartNow === 'riemann') ? 0.5 : 1.0, disc.fitW?.())
         : null;
     }
-    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.isRound = isRound; f.discMask = discMask;
+    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.isCircularOrRosette = isRound || (shown2Now && isRosette(m)); f.discMask = discMask;
   }
 
   let lastFidZoomAt = -1e9, prevNonFluidZooming = false;
@@ -432,35 +439,35 @@ export function createPageFidelity(deps) {
 
   /** Everything that is measured of a flow's picture in one frame. */
   function sampleFlow(f) {
-    const { t, fluid, exposurePx, slidingNow, gpuMFrame, isWavesNow, fm } = f;
+    const { t, fluid, exposurePx, gpuMFrame, isWavesNow, fm } = f;
     if (!isWavesNow) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
     if (fm) fidelity.sampleMetrics(fm, exposurePx);
-    else if (isWavesNow) sampleWavesFidelity(exposurePx);
-    else sampleNonFluidFidelity({ slidingNow, exposurePx, t });
+    else if (isWavesNow) waves.sample(fluid, exposurePx);
+    else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);
     // A render without bloom can leave the previous scene texture
     // attached. Sampling that again would invent a frozen picture.
-    if (!isWavesNow && fm?.bloomLevels > 0) f.sceneTex = fluid.getSceneTex();
+    if (fm?.bloomLevels > 0) f.sceneTex = fluid.getSceneTex();
     sceneMeters.sample(f);
     pausedStars.frame(f);
-    sampleCadence(f);
-    sampleScene(f);
-    probeWaves(f);
+    sceneSample.cadence(f);
+    sceneSample.frame(f);
+    if (isWavesNow) waves.look(f);
     if (getSlideSettleFrames() > 0 && !f.pendingSlide) decSlideSettleFrames();
   }
 
   /** What is measured of the picture, by what drew it: a flow, another painter of the pattern, or the Surface by itself. */
   function samplePicture(f) {
-    const { t, m, print, stage, fluid, fstate, activeDraw, shown2Now, shown3Now, gpuMFrame } = f;
+    const { t, fstate, activeDraw, shown2Now, shown3Now, gpuMFrame } = f;
     if (f.isFluidNow) {
       sampleFlow(f);
     } else if (shown2Now && (activeDraw || fstate.drewNonFluid2)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      sampleNonFluidFidelity(f);
+      f.sampled = patternQuality.sampleNonFluidFidelity(f);
     } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fidelity.ppt() === null)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      sampleSurfaceFidelity(stage, m, print, fluid);
+      surfaceQuality.sample(f);
     } else return;
     schedulePaintLatency(false);
   }
@@ -473,7 +480,7 @@ export function createPageFidelity(deps) {
     const drewPattern2ThisFrame = shown2Now && !!(fstate.drewPattern2 || drewNonFluid2ThisFrame || isFluidNow || activeDraw); fstate.drewPattern2 = false;
     const drewSurface3ThisFrame = !!fstate.drewSurface3; fstate.drewSurface3 = false;
     const notifiedSurface3ThisFrame = !!fstate.notifiedSurface3; fstate.notifiedSurface3 = false;
-    const seqMeta = fstate.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {};
+    const seqMeta = seqOf(fstate);
     if (drewPattern2ThisFrame) {
       skipLog?.noteFrameRendered(gpuMFrame, { pane: 'pattern', ...seqMeta });
     }
@@ -486,7 +493,15 @@ export function createPageFidelity(deps) {
     } else if (!drewPattern2ThisFrame && gpuMFrame && shown3Now && !shown2Now && activeDraw) {
       skipLog?.noteFrameRendered(gpuMFrame, { pane: 'surface', ...seqMeta });
     }
-    f.drewNonFluid2ThisFrame = drewNonFluid2ThisFrame; f.drewSurface3ThisFrame = drewSurface3ThisFrame;
+    f.drewSurface3ThisFrame = drewSurface3ThisFrame;
+  }
+
+  /** A look at the canvas of each pane that drew (a flow's own was looked at as it was sampled). */
+  function lookAtPanes(f) {
+    if (f.shown3Now && f.drewSurface3ThisFrame) surfaceQuality.look(f);
+    if (f.isFluidNow || !f.shown2Now) return;
+    if (f.sampled) patternQuality.look(f);
+    f.disc.clearGlFrameDrawn?.();
   }
 
   let prevFidGrade = 'sharp';
@@ -521,14 +536,13 @@ export function createPageFidelity(deps) {
     sampleDrag(f);
     watchSize(f);
     readScene(f);
-    restScene(f);
+    sceneSample.rest(f);
     if (!f.pausedNow) pausedStars.reset();
     sceneMeters.aim(f);
     samplePicture(f);
     f.lodGov.justRestored = false;
     noteDrawn(f);
-    probeSurface(f);
-    probePattern(f);
+    lookAtPanes(f);
     closeFrame(f, camAcc, cameraSnap);
     return { isFluidNow: f.isFluidNow, lastActiveAt, idleTicks };
   }
@@ -538,15 +552,15 @@ export function createPageFidelity(deps) {
     getUiFlagsFn = typeof getUiFlags === 'function' ? getUiFlags : null;
     if (fidelity.ppt() === null) {
       if (isShown3() && !isShown2()) {
-        sampleSurfaceFidelity(getStage(), page.view.m, page.print, getFluid());
+        surfaceQuality.sample({ stage: getStage(), m: page.view.m, print: page.print, fluid: getFluid() });
       } else if (fluidy()) {
         const fl0 = getFluid();
         const fm0 = fl0 && !(fl0.isWaves && fl0.isWaves()) ? fl0.getFidelityMetrics?.() : null;
         if (fm0) fidelity.sampleMetrics(fm0);
-        else if (fl0?.isWaves?.()) sampleWavesFidelity();
+        else if (fl0?.isWaves?.()) waves.sample(fl0);
         else fidelity.sampleMetrics({ ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
       } else {
-        sampleNonFluidFidelity();
+        patternQuality.sampleNonFluidFidelity();
       }
     }
     skipLog = createSkipLogger({
@@ -609,7 +623,7 @@ export function createPageFidelity(deps) {
       },
       getDeviceClass: () => governor?.snapshot()?.gpuClass || '',
       getGpuMetrics: () => activeGpuMetrics(),
-      getSurfaceStats,
+      getSurfaceStats: surfaceQuality.getStats,
       onTabReturn: (info) => {
         if (!info) return;
         const print = page.print;
@@ -659,7 +673,7 @@ export function createPageFidelity(deps) {
       onSleep: ({ afterMs }) => {
         loop.setPaused(true);
         rafGate.pause();
-        restHandles();
+        surfaceQuality.rest();
         clearFidelityReadbackTimer();
         clearSurfaceProbe();
         sceneMeters.rest();
@@ -733,7 +747,8 @@ export function createPageFidelity(deps) {
   }
 
   return {
-    meter, governor, holdTier, syncLateGlDevice, activeGpuMetrics, sampleNonFluidFidelity, afterFrameFidelity, initTelemetry,
+    meter, governor, holdTier, syncLateGlDevice, activeGpuMetrics,
+    sampleNonFluidFidelity: patternQuality.sampleNonFluidFidelity, afterFrameFidelity, initTelemetry,
     getSkipLog, getIdleSleepCtrl: () => idleSleepCtrl,
     beginMotionReplay: sceneMeters.beginMotionReplay, getPanDrift: sceneMeters.getPanDrift,
     getLastActiveAt: () => lastActiveAt, getIdleTicks: () => idleTicks,

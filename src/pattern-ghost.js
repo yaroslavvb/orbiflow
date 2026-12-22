@@ -3,6 +3,7 @@
 
 import { hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
 import { usesScrollLayout } from './motifs.js';
+import { readWavesGl } from './waves-probe.js';
 
 // What each painter says of the exposure it drew: whether its shutter ran, from how many pictures, in how many passes, jittered or not, and
 // its length in steps (1: even over the step; 2: a tent of two; ghost-model.js). Only the renderer of this picture can vouch for its
@@ -26,7 +27,7 @@ const painterExposure = (bInfo, blurNow) => ({
 const anyMark = ({ off, cones, lines, segs, glides, ideal }) => !off && ((cones || 0) + (lines || 0) + (segs || 0) + (glides || 0) + (ideal || 0) > 0);
 
 export function createPatternGhost({
-  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
+  meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags,
 }) {
   const { fidelity, syncMon } = meter;
 
@@ -34,11 +35,11 @@ export function createPatternGhost({
   function marksOf(f, bInfo) {
     const { t, m, print, disc, fstate, blurNow, isFluidNow } = f;
     const uiSnap = getUiFlags(), marksShown = disc.marksShown?.() || null;
-    const marksVisible = marksShown ? anyMark(marksShown) : Boolean(uiSnap?.marksOn), renderPath = activeRenderPath(disc, print?.kind);
+    const marksVisible = marksShown ? anyMark(marksShown) : Boolean(uiSnap?.marksOn), renderPath = activeRenderPath(disc, print.kind);
     // Submitted geometry can be culled or come from a cached frame.
     // On fluid prints use the current overlay painter's report.
     // Enabled marks alone don't establish that any sharp ink was drawn.
-    const scrollSphere = m?.kind === 'S' && usesScrollLayout(print?.kind);
+    const scrollSphere = m?.kind === 'S' && usesScrollLayout(print.kind);
     let drew = (isFluidNow || scrollSphere) && (uiSnap?.marksOn ?? (marksShown?.off === false)) ? (fstate.generatorDraw || 'unknown') : null;
     if (scrollSphere && drew === 'sharp' && blurNow && bInfo?.marksInTex) drew = 'exposed';
     // The fluid probe sees the scene before the generator overlay. A
@@ -46,7 +47,7 @@ export function createPatternGhost({
     // Allow ordinary resolution changes. Flag only a stretch beyond 4×
     // in CSS pixels, and only for ink submitted on this frame.
     if (drew === 'exposed' && bInfo?.drewOverlay && bInfo.blurActive && bInfo.pxPerCss > 0 && bInfo.pxPerCss < 0.25) {
-      fidelity.recordAnomaly('generator-undersampling', { t, source: print?.kind, severity: 'high', pxPerCss: bInfo.pxPerCss });
+      fidelity.recordAnomaly('generator-undersampling', { t, source: print.kind, severity: 'high', pxPerCss: bInfo.pxPerCss });
     }
     // The generators' marks (cones, mirrors, axes) that ride sharp over a smeared picture are ghosts he sees (his
     // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners ride

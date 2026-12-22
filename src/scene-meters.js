@@ -102,7 +102,7 @@ export function createSceneMeters({
   function watchPausedDye({ print, fm, fstate, pausedNow }) {
     const held = fm?.childActive && pausedNow && (fstate.didMove || fstate.zoomChanged);
     if (held && pausedDyeWrites !== null && fm.dyeReprojections > pausedDyeWrites) {
-      fidelity.recordAnomaly('paused-dye-reprojection', { source: print?.kind, cooldownMs: 2000 });
+      fidelity.recordAnomaly('paused-dye-reprojection', { source: print.kind, cooldownMs: 2000 });
     }
     pausedDyeWrites = held ? fm.dyeReprojections ?? null : null;
   }
@@ -114,10 +114,10 @@ export function createSceneMeters({
     const { t, m, print, disc, fluid, fstate, dyeNow } = f;
     watchPausedDye(f);
     const now = looking(), chart = now && m?.kind === 'E' && disc.euclidChart;
-    if (chart === 'riemann' && f.shown2Now && print?.kind !== 'draw' && (fstate.drewPattern2 || fstate.drewNonFluid2) && !isPageHiddenNow()) {
+    if (chart === 'riemann' && f.shown2Now && print.kind !== 'draw' && (fstate.drewPattern2 || fstate.drewNonFluid2) && !isPageHiddenNow()) {
       now.riemannPole.frame({ t, geom: disc.euclidGeom, canvas: c2El,
         fluid: f.isFluidNow, waves: f.isWavesNow, looker,
-        limited: isWoven(print?.kind) && disc.renderPath?.() === '2d' });
+        limited: isWoven(print.kind) && disc.renderPath?.() === '2d' });
     }
     join = chart === 'ring' && dyeNow && !isPageHiddenNow() ? now.ringWrap : null;
     if (!join) (replay || own).ringWrap.frame(null);
