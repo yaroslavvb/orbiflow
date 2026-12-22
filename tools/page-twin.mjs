@@ -22,7 +22,7 @@
 //                       tours, each through one part of the page on purpose (tours.mjs)
 //   --filter <text>     only the walks whose name or address holds the text (of all of them, unless --sample is given too)
 //   --seed <n>          another hand over the same fifty addresses (default 1)
-//   --jobs <n>          pages at once, each in a thread of its own of about half a gigabyte (default 4)
+//   --jobs <n>          pages at once, each in a thread of its own of about 300 MB (default 4)
 //   --show <n>          how many of those that part are played again and shown whole (default 3)
 //   --keep <dir>        the logs stay: <dir>/<walk>.a.log and .b.log
 //   --rules <file>      what the change means to do otherwise, one rule each with its reason (tools/lib/page-twin/compare.mjs,
