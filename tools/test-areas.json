@@ -32,6 +32,7 @@
     "package-lock.json"
   ],
   "src": {
+    "src/about-html.js": "ui",
     "src/about.js": "ui",
     "src/ahead.js": "motion",
     "src/api.js": "ui",
