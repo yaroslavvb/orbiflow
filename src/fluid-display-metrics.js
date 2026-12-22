@@ -1,0 +1,86 @@
+// fluid-display-metrics.js — what a drawn frame tells the meters: how fine the ink stands on the screen, and which of its
+// qualities changed since the frame before.
+
+import { regionPpt } from './fluid-quality.js';
+
+export function setFidelityOut(out, grid, parentGrid, childActive, childSpan, W, H) {
+  out.fidelityRegionPpt = regionPpt(grid.samples, W, H);
+  out.fidelityChildActive = childActive;
+  out.fidelityChildSpan = childSpan;
+  out.fidelityCenterPpt = grid.centerPpt;
+  out.fidelityWorstPpt = grid.worstPpt;
+  out.fidelityPpt = grid.worstPpt;
+  out.fidelityParentWorstPpt = parentGrid.worstPpt;
+  out.fidelitySimPpt = grid.simPpt;
+  out.fidelityCenterSimPpt = grid.centerSimPpt;
+}
+
+export function recordRenderTransitionsAndMetrics(
+  ctx,
+  frame,
+  simRes,
+  dyeRes,
+  filterName,
+  effBloom,
+  childActive,
+  childSpan,
+  childBlend,
+  ppt,
+  centerPpt,
+  worstPpt,
+  source,
+  parentWorstPpt = worstPpt,
+  simPpt = null
+) {
+  const { W, H, wPx, hPx, tierR, activeDrs } = frame;
+  const { prevRenderInfo, pendingTransitions } = ctx;
+  const domainSeq = ctx.domainSeq;
+  const cP = prevRenderInfo, area = wPx * hPx, prevArea = cP.wPx * cP.hPx;
+  if (ctx.renderCount >= 2 && cP.domainSeq === domainSeq) {
+    if (prevArea > 0 && cP.W === W && cP.H === H && Math.max(area / prevArea, prevArea / area) >= 1.20) {
+      pendingTransitions.push({ kind: 'render-res', fromPx: `${cP.wPx}x${cP.hPx}`, toPx: `${wPx}x${hPx}`, areaRatio: +(area / prevArea).toFixed(2), tier: tierR, abrupt: false });
+    }
+    if ((cP.displayFilter && cP.displayFilter !== filterName) || (cP.bloomLevels && cP.bloomLevels !== effBloom)) {
+      pendingTransitions.push({ kind: 'quality-switch', fromTier: cP.tier, toTier: tierR, fromFilter: cP.displayFilter, toFilter: filterName, fromBloom: cP.bloomLevels, toBloom: effBloom, abrupt: false });
+    }
+    if (!cP.childActive && childActive && !pendingTransitions.some((x) => x && x.kind === 'child-init')) {
+      pendingTransitions.push({ kind: 'child-init', tier: tierR, prevBlend: +cP.childBlend.toFixed(3), toBlend: +childBlend.toFixed(3), initial: ctx.rendersSinceDomain <= 45, abrupt: false });
+    } else if (cP.childActive && !childActive) {
+      const trKind = cP.childBlend > 0.15 ? 'child-drop' : 'child-exit';
+      if (!pendingTransitions.some((x) => x && x.kind === trKind)) {
+        pendingTransitions.push({ kind: trKind, tier: tierR, prevBlend: +cP.childBlend.toFixed(3), abrupt: false });
+      }
+    }
+  }
+  Object.assign(cP, { W, H, wPx, hPx, dyeRes, simRes, tier: tierR, displayFilter: filterName, bloomLevels: effBloom, drsScale: activeDrs, childActive, childBlend, domainSeq });
+
+  const pWorst = Number.isFinite(parentWorstPpt) && parentWorstPpt > 0 ? parentWorstPpt : worstPpt;
+  const blendClamped = Math.max(0, Math.min(1, Number.isFinite(childBlend) ? childBlend : 0));
+  const effWorstForSim = childActive ? (pWorst + (worstPpt - pWorst) * blendClamped) : worstPpt;
+  const rawDpr = Number.isFinite(frame.args && frame.args.dpr) && frame.args.dpr > 0 ? frame.args.dpr : frame.curDpr;
+  const canvasUpscale = frame.curDpr > 0 ? Math.max(1, rawDpr / frame.curDpr) : 1;
+  const child = ctx.currentDomain.kind === 'H' ? ctx.hypZoomGL : ctx.currentDomain.kind === 'S' ? ctx.sphereZoomGL : ctx.zoomGL;
+  ctx.lastFidelityMetrics = {
+    dyeReprojections: child?.dyeReprojections?.() ?? 0,
+    ppt,
+    centerPpt,
+    worstPpt,
+    parentWorstPpt: pWorst,
+    simPpt: simPpt ?? effWorstForSim * (dyeRes / Math.max(32, simRes)),
+    canvasUpscale,
+    simRes,
+    dyeRes,
+    drsScale: activeDrs,
+    canvasW: wPx,
+    canvasH: hPx,
+    displayFilter: filterName,
+    bloomLevels: effBloom,
+    tier: tierR,
+    childActive,
+    childSpan,
+    childBlend,
+    wPx,
+    hPx,
+    source,
+  };
+}

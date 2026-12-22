@@ -379,7 +379,7 @@ test('the sheet\'s moments: one read each, twice the one pass\'s at the most, un
 });
 
 test('the sheet follows a turn or zoom over a stationary plane and leaves mixed transforms to the direct pass', () => {
-  const src = readFileSync(new URL('../src/fluid-gl-render.js', import.meta.url), 'utf8');
+  const src = ['fluid-shaders-chart-shut.js', 'fluid-riemann-sheet-gl.js', 'fluid-display-chart-shut.js', 'fluid-display-flat.js'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('');
   assert.ok(src.includes('const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {'), 'the one pass: its head, then its main');
   assert.ok(src.includes('const E_RIEM_SHEET_HEAD = E_CHART_SHUT_HEAD + `'), 'the sheet\'s four on the same head');
   for (const fs of ['E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `', 'E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `', 'E_RIEM_SPAN_FS = E_RIEM_SHEET_HEAD + E_RIEM_SPAN_GLSL + `', 'E_RIEM_SUM_FS = E_RIEM_SHEET_HEAD + E_RIEM_SPAN_GLSL + `']) assert.ok(src.includes('const ' + fs), fs);
