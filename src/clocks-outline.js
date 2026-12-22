@@ -143,7 +143,6 @@ export function flatAll(g, pts, n) {
   g.lineTo(pts[0], pts[1]);
 }
 
-
 /**
  * The band between the places x0 and x1 of a scroll's ladder, as one closed shape into the path g: along the left
  * side from the one to the other, across, and back along the right side. [ka, kb]: the stretch of the ladder that

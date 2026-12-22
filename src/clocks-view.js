@@ -21,9 +21,9 @@
 //            points is not shown.
 //
 // The parts: which copies a picture shows (clocks-walk.js), where each scroll stands on the screen (clocks-layout.js), the
-// canvas painted from that (clocks-paint.js) or the mesh (clocks-mesh-gl.js), the sphere's shutter (clocks-shutter-gl.js), a
-// ball for the flat surfaces (clocks-ball-gl.js), and the scroll nearest to the pointer (clocks-nearest.js). Here: what
-// there is to draw, a frame by each of its ways, and the loop.
+// canvas painted from that (clocks-paint.js) or the mesh (clocks-mesh-gl.js), how far the fronts go in an exposure
+// (clocks-exposure.js), the sphere's shutter (clocks-shutter-gl.js), a ball for the flat surfaces (clocks-ball-gl.js), and the
+// scroll nearest to the pointer (clocks-nearest.js). Here: what there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
 import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
