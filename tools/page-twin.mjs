@@ -4,20 +4,23 @@
 // each other line for line. Two builds that write the same log did the same, as far as the stand-in can tell.
 //
 // Its use: the first proof of a refactor of the page (src/page*.js, its cards, menus and panes), and the cheapest. No
-// browser, no graphics card: a walk is ten thousand lines and takes a few seconds of one processor, on any machine, and the
-// answer is a line, not a picture that looks alike. The sample takes about a minute, all the walks about ten.
+// browser, no graphics card: a walk is ten thousand lines and takes a second or two of one processor, on any machine, and the
+// answer is a line, not a picture that looks alike. The sample takes a quarter of a minute to a minute, all the walks three
+// minutes to ten.
 //
 //   node tools/page-twin.mjs --against <commit>     builds that commit and the tree you stand in, and plays both; exit 0:
 //                                                   the same at every address; 1: where each address parts, with the lines
 //                                                   round it, and which function of src/ wrote them
 //   node tools/page-twin.mjs --a <file> --b <file>  two built pages (node tools/build.mjs --no-minify --out <file>: a
-//                                                   minified page plays as well, its functions have no names)
+//                                                   minified page plays as well; its functions have no names, and its style
+//                                                   sheet is written otherwise)
 //   node tools/page-twin.mjs --twice                this tree's page against itself: is a run the same every time?
 //   node tools/page-twin.mjs --list                 the walks (those --sample plays are marked)
-//   node tools/page-twin.mjs --coverage             what of each file of src/ no walk ran: what an exit 0 cannot prove
+//   node tools/page-twin.mjs --coverage             what of each file of src/ no walk ran: what an exit 0 cannot prove; the
+//                                                   errors the page caught; the names it asked for that the stand-in has not
 //
-//   --sample (default)  thirteen walks (tools/lib/page-twin/sample.mjs) that reach every geometry, each family of prints, a
-//                       change of chart, Play, a cut, Zip it up and Unfold, the ball, a phone and an iPad
+//   --sample (default)  fourteen walks (tools/lib/page-twin/sample.mjs) that reach every geometry, each family of prints, a
+//                       change of chart, Play, a cut, Zip it up and Unfold, the ball, late frames, a phone and an iPad
 //   --full              all of them: fifty addresses under a hand drawn from a seed (tools/lib/page-twin/walks.mjs) and the
 //                       tours, each through one part of the page on purpose (tours.mjs)
 //   --filter <text>     only the walks whose name or address holds the text (of all of them, unless --sample is given too)
@@ -35,24 +38,39 @@
 // WHAT IS REAL. The page as it is built, whole, its script unchanged but for the build's own name; the language (V8); the
 // real numbers of WebGL. WHAT STANDS IN, in tools/lib/page-twin/: the document, read from the page's HTML, and its elements
 // (nodes, elements, html, selectors); events, down and up the tree (events); a clock that moves only from frame to frame,
-// timers, tasks and frames (clock); a 2D canvas and a graphics card that count and hash what they are told (canvas2d, card,
-// tally); the storage, the address, the window (window); workers, in a realm of their own (workers); and every way out of
-// the page, of which none leads anywhere (network). The page runs in a realm of its own, which has nothing of Node's.
+// timers, tasks and frames (clock), at the beat of each device's screen; a 2D canvas and a graphics card that count and hash
+// what they are told (canvas2d, card, tally); the storage, the address, the window (window); workers, in a realm of their own
+// (workers, realm); and every way out of the page, of which none leads anywhere (network). The page runs in a realm of its
+// own, which has nothing of Node's, no clock of this machine's and no chance.
 //
-// WHAT A LOG HOLDS: listeners, classes, attributes, styles, HTML written, elements made and moved, timers and frames asked
-// for and run, media queries, storage, the address, what is sent (whole: an episode, a beacon), what each canvas was told
-// in each frame (every argument to its last bit), and what window.orbiflow says of the page after it, where it changed.
+// WHAT A LOG HOLDS: listeners, classes, attributes, styles, HTML written, elements made, cloned and moved, events held back
+// (preventDefault), timers and frames asked for and run, media queries, storage, the address, what is sent (whole: an episode,
+// a beacon), what a worker is asked and answers, what each canvas was told in each frame (every argument to its last bit),
+// what window.orbiflow says of the page after it, where it changed, and every so often the whole document as it stands.
+// Beside the walks, the two pages' HTML and style sheets are held against each other as they are written (written.mjs).
 //
 // WHAT IT DOES NOT SEE, so never proven by an exit 0:
-//   what is on the screen: no layout, no pixel, no shader compiled. A box has its place by a rule (layout.mjs); of the style
-//     sheet only what hides an element and the variables are read. A margin, a colour in the CSS, a word that wraps: nothing;
+//   what is on the screen: no layout, no pixel, no shader compiled. A box has its place by a rule (layout.mjs); what the style
+//     sheet comes to is not worked out, but for what hides an element and the variables;
 //   time: the clock stands still while the page works, so nothing is ever slow. A search under a limit of time always ends,
-//     no frame is late, no quality is lowered for the machine's sake. What a change costs is not here;
+//     no quality is lowered for the machine's sake. Frames are late only in the walks that stumble. What a change costs is
+//     not here;
 //   what the stand-in leaves out: CSS animations and transitions (their events never come: the relay of src/frame-clock.js
-//     in a WebKit frame among them), a lost context, a shader that fails, a service worker, a network that answers;
+//     in a WebKit frame among them), a lost context, a shader that fails, a service worker, a network that fails half-way;
+//   a limit that is moved (a distance, a wait, a share) where no walk falls between the old one and the new;
+//   two listeners alike, on one thing, that changed places, but by what they do;
 //   what no walk does: ask --coverage.
 // tools/golden-frames.mjs has the pictures; the tapes of single parts (page-tape, pane-tape, plan-tape, meter-tape) play
 // states no walk comes to.
+//
+// WHEN THE PAGE ASKS FOR SOMETHING NEW of its browser, one of three things tells it: a line ERROR in a log (told beside the
+// walk's verdict), the page's own catch, or a name that is only `undefined`, for which the page took its way for an older
+// browser; --coverage lists the last two (of an element's members it knows nothing: lacking.mjs). Give the stand-in what the
+// browser has where that kind of thing stands: a member of an element in elements.mjs, a name of the window's or the
+// navigator's in window.mjs (newWindow, navigatorOf), a call of the card in card.mjs, a selector in selectors.mjs. What a page
+// tells its browser is a line (`say`), or a call of a canvas's tally; what it only asks is not (`looked`); what the browser
+// answers is the same every time, whatever the machine. A new part of the page wants a tour (tours.mjs), and a new state of
+// window.orbiflow's a question (play.mjs, AT_MARKS). test/page-twin.test.js holds the stand-in to what a browser does.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -330,12 +348,16 @@ async function against(files, o) {
 /** What no walk ran, file by file. */
 async function coverage(o) {
   const file = await pageOf(REPO), modules = modulesOf(fs.readFileSync(file, 'utf8')), walks = walksOf({ ...o, set: o.set || 'full' });
+  const lacks = new Set();
   await inTurn(walks, o.jobs, async (walk) => {
-    const { covered } = await played({ file, walk, coverage: true }, o, 'this tree');
+    const { covered, lacking } = await played({ file, walk, coverage: true }, o, 'this tree');
     modules.add(covered);
+    for (const name of lacking) lacks.add(name);
     return true;
   });
-  console.log(`${coverageText(modules)}\nover ${count(walks.length, 'walk')}`);
+  console.log(coverageText(modules));
+  console.log(`names of a browser the page asked for that the stand-in has not: ${[...lacks].sort().join(', ') || 'none'}`);
+  console.log(`over ${count(walks.length, 'walk')}`);
   return 0;
 }
 function list(o) {

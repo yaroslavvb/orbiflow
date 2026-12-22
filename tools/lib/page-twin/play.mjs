@@ -9,6 +9,7 @@ import { frame, openPage } from './window.mjs';
 import { ACTS, emptyHand, leave } from './hand.mjs';
 import { randomWalk } from './walks.mjs';
 import { written } from './tally.mjs';
+import { lacking } from './lacking.mjs';
 
 const AS_CHROME = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0', AS_SAFARI = 'AppleWebKit/605.1.15 (KHTML, like Gecko)';
 /** What each kind of device says it is. A browser on an iPad is WebKit, whatever its name. */
@@ -111,10 +112,12 @@ const SECOND_VISIT_FRAMES = 24, STEP_MS = 1000 / 60, ALL_EVERY = 40;
 
 /**
  * Play a walk: { html, walk, seed, things } → its log. `where`: keep the page's functions beside each line; `writeOut`: the
- * frame whose calls to the canvases are written out, as [visit, frame].
+ * frame whose calls to the canvases are written out, as [visit, frame]; `names`: and `lacking`, the names of a browser that the
+ * page asked for and this one has not.
  */
-export async function play({ html, walk, seed, things, where = false, writeOut = null }) {
+export async function play({ html, walk, seed, things, where = false, writeOut = null, names = false }) {
   Object.assign(log, { lines: [], looked: [], where: where ? [] : null });
+  lacking.names = names ? new Set() : null;
   const place = placeOf(walk), page = withoutName(html), steps = walk.steps || randomWalk(walk, { seed, things });
   let visit = 0, n = 0;
   const isWritten = (at) => !!writeOut && writeOut[0] === visit && writeOut[1] === at;
@@ -159,5 +162,5 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   await leave();
   await open(address, kept());
   for (let i = 0; i < SECOND_VISIT_FRAMES; i++) await next(null);
-  return { lines: log.lines, looked: log.looked, where: log.where };
+  return { lines: log.lines, looked: log.looked, where: log.where, lacking: names ? [...lacking.names] : null };
 }

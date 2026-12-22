@@ -9,7 +9,7 @@ import { counted, fileOfLine } from './coverage.mjs';
 
 /**
  * Play a walk of the page in `file` (play.mjs has what else a job says) → { lines, looked, where, ms }, or { fell: why }.
- * `coverage`: and `covered`, beside each character of the page's script whether it ran.
+ * `coverage`: and `covered`, beside each character of the page's script whether it ran, and `lacking` (play.mjs).
  */
 export function playApart(job, { minutes = 25 } = {}) {
   return new Promise((resolve) => {
@@ -23,7 +23,8 @@ export function playApart(job, { minutes = 25 } = {}) {
 }
 
 async function answer({ file, coverage, ...job }) {
-  const html = fs.readFileSync(file, 'utf8'), from = performance.now(), run = () => play({ html, ...job });
+  const html = fs.readFileSync(file, 'utf8'), from = performance.now();
+  const run = () => play({ html, names: !!coverage, ...job });
   const { result, covered } = coverage ? await counted(SCRIPT, run) : { result: await run() }, fileOf = result.where && fileOfLine(html);
   // (a function by its name and the file of src/ it is in)
   const place = (at) => { const [, name, line] = /^(.*):(\d+)$/.exec(at); return `${name} (${fileOf(Number(line)) || `line ${line}`})`; };

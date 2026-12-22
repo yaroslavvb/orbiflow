@@ -23,6 +23,7 @@ import {
   AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs,
 } from './workers.mjs';
 import { EPOCH, newRealm, seeded } from './realm.mjs';
+import { watchNames } from './lacking.mjs';
 
 class Document extends withChildren(Node) {
   get nodeType() { return 9; }
@@ -228,6 +229,9 @@ function newWindow(place, storage) {
   for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent']) realm[name] = EventTarget.prototype[name].bind(realm);
   const around = place.framed ? strangersWindow() : realm;
   Object.assign(realm, { window: realm, self: realm, frames: realm, top: around, parent: around });
+  const { navigator, performance, scheduler: tasks, visualViewport, CSS, crypto } = realm;
+  watchNames({ window: Window.prototype, document: Document.prototype, event: Event.prototype, 'a 2D canvas': CanvasRenderingContext2D.prototype,
+    'the card': WebGL2RenderingContext.prototype, navigator, performance, scheduler: tasks, visualViewport, CSS, crypto, history, location });
   const live = (on, name, side) => Object.defineProperty(on, name, { configurable: true, enumerable: true, get: () => screen[side] });
   for (const side of ['width', 'height']) {
     for (const name of ['inner', 'outer']) live(realm, name + side[0].toUpperCase() + side.slice(1), side);
