@@ -10,7 +10,6 @@ import { genLog } from './vendor/motion/motion-60hz.js';
 import { rampedMotion } from './chain-gl-geom.js';
 import { createTorusPrint } from './torus-print.js';
 import { isMotif, usesScrollLayout } from './motifs.js';
-import { createEdgeBandProbe, leadingEdgeOfMotion } from './edge-color-band.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
 import { ask, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
@@ -21,6 +20,8 @@ import { createPageDraw3 } from './page-draw3.js';
 import { createPageBareFluid } from './page-bare-fluid.js';
 import { createPageAnswers } from './page-answers.js';
 import { createPageDraw2 } from './page-draw2.js';
+import { createPageShot } from './page-shot.js';
+import { createPageEdgeBand } from './page-edge-band.js';
 
 const NOOP_GPU = () => {};
 
@@ -58,7 +59,6 @@ export function createPageLoop(deps) {
     flushSlide,
     stepGlide,
     stepPlay,
-    paneBuild,
     panePush,
     touch,
     getTimes,
@@ -82,7 +82,7 @@ export function createPageLoop(deps) {
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
-  const edgeBandProbe = createEdgeBandProbe();
+  const { probeEdgeBand } = createPageEdgeBand({ page, stage2, disc, shown2, pageFidelity, fstate });
   let movesAtFrameEnd = -1;
 
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
@@ -120,6 +120,7 @@ export function createPageLoop(deps) {
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
     fstate, lodGov, last, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
+  const { shot } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
   const getPhases = () => page.figure.phases, getMovedAt = () => page.view.movedAt;
@@ -142,38 +143,6 @@ export function createPageLoop(deps) {
     lateKind: '',
     cause: '',
   };
-
-  function shot() {
-    const preScene = flushSlide(false);
-    ensureGeoFresh();
-    if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
-    const box = stage2.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1), o = document.createElement('canvas');
-    o.width = Math.max(2, Math.round(box.width * k)); o.height = Math.max(2, Math.round(box.height * k));
-    const g = o.getContext('2d', { willReadFrequently: true });
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, o.width, o.height);
-    if (paneBridge.on) { try { pane.draw(); } catch { /* as it stands */ } }
-    if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
-    if (resetLodGov()) page.pane.dirty2 = true;
-    fluid.stepForShot(box, k);
-    if (page.pane.dirty2 || preScene || last.blurred || last.reproj || last.dark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
-      page.pane.dirty2 = false; fluid.setOverlayDirty(false);
-      if (isFluidBare()) draw2BareFluid(); else draw2(preScene, null);
-      if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
-      last.blurred = false;
-      last.reproj = false;
-    } else if (!paneBridge.on && !fluidy()) { disc.redrawGL(); }
-    lodGov.justRestored = false;
-    fstate.drewNonFluid2 = false;
-    const canvases = [...stage2.querySelectorAll('canvas')]
-      .filter((c) => !(getComputedStyle(c).visibility === 'hidden' || getComputedStyle(c).display === 'none' || !c.width || !c.height))
-      .map((c, idx) => ({ c, idx, z: Number(getComputedStyle(c).zIndex) || 0 }))
-      .sort((a, b) => (a.z - b.z) || (a.idx - b.idx));
-    for (const { c } of canvases) {
-      const r = c.getBoundingClientRect();
-      try { g.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k); } catch { /* a canvas that cannot be read */ }
-    }
-    return { w: o.width, data: g.getImageData(0, 0, o.width, o.height).data };
-  }
 
   loop.configure({
     beforeFrame(t) {
@@ -250,39 +219,7 @@ export function createPageLoop(deps) {
       });
 
       movesAtFrameEnd = page.view.moves;
-      const motNow = fstate.motion;
-      if (shown2() && activeDraw && blurNow && motNow && motNow.kind === 'E' && motNow.X && motNow.lattice && motNow.lattice.mode > 0 && !(disc.euclidGeom?.()?.chartId > 0) && disc.renderPath?.() === '2d-blur' && pageFidelity.fidelity && edgeBandProbe.ready(t)) {
-        const scNow = disc.scaleE || 0;
-        const vxCss = (motNow.X.br || 0) * scNow, vyCss = (motNow.X.bi || 0) * scNow;
-        const travelCssPx = Math.max(Math.abs(vxCss), Math.abs(vyCss)) * (motNow.open || 0);
-        if (travelCssPx >= 2.5) {
-          const glCanvas = stage2 && stage2.querySelector ? stage2.querySelector('.chain-gl') : null;
-          if (glCanvas && glCanvas.width >= 32 && glCanvas.height >= 32 && glCanvas.style.visibility !== 'hidden') {
-            const boxW = disc.rect?.()?.width || glCanvas.clientWidth || glCanvas.width;
-            const dprNow = boxW > 0 ? glCanvas.width / boxW : 1;
-            const mSnap = page.view.m, printKindSnap = page.print.kind || '';
-            const edge = leadingEdgeOfMotion(vxCss, vyCss);
-            const bandCssPx = Math.max(4, Math.min(10, Math.round(travelCssPx)));
-            edgeBandProbe.sample(t, glCanvas, {
-              edge,
-              dpr: dprNow,
-              bandCssPx,
-              valid: () => shown2() && page.view.m === mSnap && (page.print.kind || '') === printKindSnap,
-              done: (hit) => {
-                pageFidelity.fidelity.recordAnomaly('edge-color-band', {
-                  edge: hit.edge,
-                  flipCssPx: hit.flipCssPx,
-                  excessCssPx: hit.excessCssPx,
-                  flipShare: hit.flipShare,
-                  travelCssPx: +travelCssPx.toFixed(1),
-                  source: printKindSnap,
-                  cooldownMs: 2000,
-                });
-              },
-            });
-          }
-        }
-      }
+      probeEdgeBand(t, activeDraw, blurNow);
       // (does the loop ask for another frame: src/frame-state.js, keep; the frame's end info copies the answer)
       keepIn.t = t; keepIn.blurNow = blurNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
       frameKeep(keepIn, keepAsk, fstate.end);

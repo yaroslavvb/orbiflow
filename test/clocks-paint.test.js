@@ -28,6 +28,7 @@ import { inkBaseGLSL, inkOverGLSL } from '../src/fluid-shaders-common.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { resetFlags } from '../src/flags.js';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { loopSrc } from './support/page-src.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -311,7 +312,7 @@ test('createFluidLoop Clocks overlay stays idle before draw, activates cleanly w
 });
 
 test('page-loop and page.css preserve invariants and wire Clocks overlay compositing', () => {
-  const pageLoop = read('src/page-loop.js');
+  const pageLoop = loopSrc();
   assert.ok(
     pageLoop.includes('const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());'),
     'page-loop preserves existing fluidy() paintingNow check for Pebbles test contract',
