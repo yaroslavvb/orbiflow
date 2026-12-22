@@ -28,7 +28,7 @@
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, attachTex2D, fenceMetrics } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, fenceMetrics } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
@@ -466,7 +466,6 @@ export function createBallPainter(under) {
   const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3), emptyLBuf = new Float32Array(3);
   const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, far: 0 };
   const stats = { frames: 0, cells: 0, cellDraws: 0, programs: 0, moments: 0, scale: 1 };
-  const MAX = (g) => { const e = g.getExtension('EXT_texture_filter_anisotropic'); return e ? { e, n: Math.min(8, g.getParameter(e.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) } : null; };
   function init() {
     if (gl || dead) return !!gl;
     dead = true;
@@ -518,7 +517,7 @@ export function createBallPainter(under) {
     if (s !== side || !T.cell || T.periodic !== cell.periodic) {
       if (T.cell) gl.deleteTexture(T.cell);
       side = s; T.periodic = cell.periodic; T.cell = T.tex(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, cell.periodic ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      const a = MAX(gl); if (a) gl.texParameterf(gl.TEXTURE_2D, a.e.TEXTURE_MAX_ANISOTROPY_EXT, a.n);
+      setAnisotropy(gl, gl.TEXTURE_2D, gl.getExtension('EXT_texture_filter_anisotropic'), 8);
       for (const want of srgb ? [true, false] : [false]) {
         gl.bindTexture(gl.TEXTURE_2D, T.cell); gl.texImage2D(gl.TEXTURE_2D, 0, want ? gl.SRGB8_ALPHA8 : gl.RGBA8, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         attachTex2D(gl, T.fbo, T.cell);

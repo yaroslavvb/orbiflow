@@ -20,7 +20,7 @@
 // leaves too (clocks-mesh-gl.js): the texture and the unit that were up are put back.
 
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { linkProgram, setTexParams, attachTex2D } from './gl-utils.js';
+import { linkProgram, setTexParams, setAnisotropy, fitTarget } from './gl-utils.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -157,9 +157,10 @@ void main() {
  */
 export function createTileGl(doc = typeof document !== 'undefined' ? document : null, ext = null) {
   let cv = null, gl = null, dead = false, tried = false, prog = null, U = null, vao = null, vbo = null, ibo = null;
-  let overP = null, overU = null, overVao = null, layerTex = null, layerFbo = null, layerW = 0, layerH = 0, madeIn = null;
+  let overP = null, overU = null, overVao = null, madeIn = null;
   let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleDead = false;
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
+  const layer = { tex: null, fbo: null, w: 0, h: 0 };
   const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8), poleR = new Float32Array(9);
 
   function init() {
@@ -189,6 +190,11 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     return true;
   }
+  /** The context is lost, and what was made in it. */
+  function forget() {
+    gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false;
+    tex = null; texCell = 0; texLayers = 0; layer.tex = null; layer.fbo = null; layer.w = 0; layer.h = 0; vCap = 0; iCap = 0;
+  }
   function ok() {
     if (dead) return false;
     if (gl) return !gl.isContextLost();
@@ -200,7 +206,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
         if (typeof ext.createVertexArray !== 'function' || ext.isContextLost()) { tried = false; return false; }
         gl = ext;
         if (!init()) { dead = true; gl = null; return false; }
-        if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false; tex = null; texCell = 0; texLayers = 0; layerTex = null; layerFbo = null; layerW = 0; layerH = 0; vCap = 0; iCap = 0; tried = false; }, { once: true });
+        if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { forget(); tried = false; }, { once: true });
         made++;
         return true;
       } catch { dead = true; gl = null; return false; }
@@ -210,7 +216,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
       cv.width = 2; cv.height = 2;
       gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
       if (!gl) { dead = true; return false; }
-      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; prog = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false; tex = null; texCell = 0; texLayers = 0; dead = true; });
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); forget(); dead = true; });
       cv.addEventListener('webglcontextrestored', () => { dead = false; tried = false; });
       if (!init()) { dead = true; gl = null; return false; }
       made++;
@@ -218,6 +224,18 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     } catch { dead = true; gl = null; return false; }
   }
 
+  /** Another module's context as an upload finds it: the unit that is up, how pictures are unpacked, and what is bound on the first unit, where the upload goes. null in this module's own. */
+  function keep(binding) {
+    if (!ext) return null;
+    const was = { unit: gl.getParameter(gl.ACTIVE_TEXTURE), prem: gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), flipY: gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL), tex: null };
+    gl.activeTexture(gl.TEXTURE0);
+    was.tex = gl.getParameter(binding);
+    return was;
+  }
+  function putBack(target, was) {
+    gl.bindTexture(target, was ? was.tex : null);
+    if (was) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, was.prem); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, was.flipY); gl.activeTexture(was.unit); }
+  }
   function setTiles(cell, layers, paint) {
     if (!ok() || !(cell > 0) || !(layers > 0)) return false;
     if (cell > gl.getParameter(gl.MAX_TEXTURE_SIZE) || layers > gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)) return false;
@@ -225,16 +243,14 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     if (scratch.width !== cell || scratch.height !== cell) { scratch.width = cell; scratch.height = cell; }
     const g = scratch.getContext('2d');
     if (!g) return false;
-    const was = ext ? { unit: gl.getParameter(gl.ACTIVE_TEXTURE), prem: gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), flipY: gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) } : null;
-    if (was) gl.activeTexture(gl.TEXTURE0);
-    const arrWas = was ? gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY) : null;
+    const was = keep(gl.TEXTURE_BINDING_2D_ARRAY);
     if (!tex || texCell !== cell || texLayers !== layers) {
       if (tex) gl.deleteTexture(tex);
       tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
       gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1 + Math.floor(Math.log2(cell)), gl.RGBA8, cell, cell, layers);
       setTexParams(gl, gl.TEXTURE_2D_ARRAY, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+      setAnisotropy(gl, gl.TEXTURE_2D_ARRAY, aniso, 4);
       texCell = cell; texLayers = layers;
     } else gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -255,8 +271,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     const c = clk();
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     madeIn = { paint: tp, upload: tu, mips: clk() - c };
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, arrWas);
-    if (was) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, was.prem); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, was.flipY); gl.activeTexture(was.unit); }
+    putBack(gl.TEXTURE_2D_ARRAY, was);
     return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
   }
 
@@ -310,31 +325,21 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
     gl.activeTexture(gl.TEXTURE0);
     const was2d = gl.getParameter(gl.TEXTURE_BINDING_2D), wasArr = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
-    if (!layerTex || layerW !== o.pxW || layerH !== o.pxH) {
-      if (!layerTex) layerTex = gl.createTexture();
-      if (!layerFbo) layerFbo = gl.createFramebuffer();
-      gl.bindTexture(gl.TEXTURE_2D, layerTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, o.pxW, o.pxH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
-      attachTex2D(gl, layerFbo, layerTex);
-      const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-      layerW = whole ? o.pxW : 0; layerH = whole ? o.pxH : 0;
-      if (!whole) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, was2d); gl.activeTexture(unit); return false; }
-    }
+    if (!fitTarget(gl, layer, o.pxW, o.pxH)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, was2d); gl.activeTexture(unit); return false; }
     gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layerFbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo);
     lay(list, o, o.flip ? -1 : 1);
     // (the layer over what dst holds: the inks come times their strength)
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst);
     gl.viewport(0, 0, o.pxW, o.pxH);
     gl.useProgram(overP);
-    gl.bindTexture(gl.TEXTURE_2D, layerTex);
+    gl.bindTexture(gl.TEXTURE_2D, layer.tex);
     gl.uniform1i(overU.layer, 0);
     // (the regions to cut out, `o.cut`, on the second unit. Something of this module's stands there at this draw
     // whether it is read or not: left to the host's, it could be the picture that is drawn into)
     gl.activeTexture(gl.TEXTURE1);
     const was1 = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    gl.bindTexture(gl.TEXTURE_2D, o.cut || layerTex);
+    gl.bindTexture(gl.TEXTURE_2D, o.cut || layer.tex);
     gl.uniform1i(overU.cut, 1);
     gl.uniform1f(overU.cutOn, o.cut ? 1 : 0);
     gl.enable(gl.BLEND);
@@ -379,22 +384,19 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     const side = canvas ? canvas.width : 0;
     if (!ok() || !(side > 0) || canvas.height !== side || !ensurePole()) return false;
     if (side > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return false;
-    const was = ext ? { unit: gl.getParameter(gl.ACTIVE_TEXTURE), prem: gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), flipY: gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) } : null;
-    if (was) gl.activeTexture(gl.TEXTURE0);
-    const was2d = was ? gl.getParameter(gl.TEXTURE_BINDING_2D) : null;
+    const was = keep(gl.TEXTURE_BINDING_2D);
     if (!poleTex) {
       poleTex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, poleTex);
       setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.REPEAT);
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+      setAnisotropy(gl, gl.TEXTURE_2D, aniso, 4);
     } else gl.bindTexture(gl.TEXTURE_2D, poleTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
     uploads++;
-    gl.bindTexture(gl.TEXTURE_2D, was2d);
-    if (was) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, was.prem); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, was.flipY); gl.activeTexture(was.unit); }
+    putBack(gl.TEXTURE_2D, was);
     return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
   }
 

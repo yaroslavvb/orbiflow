@@ -56,7 +56,7 @@
 //
 // A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-view.js.
 
-import { linkProgram, setTexParams, attachTex2D } from './gl-utils.js';
+import { linkProgram, fitTarget } from './gl-utils.js';
 
 /** How many numbers a stretch is: x0 y0 x1 y1, half its width at each of the two places, its strength. */
 export const CAP_STRIDE = 7;
@@ -136,6 +136,14 @@ void main() {
 /** Half the width of the band along a region's rim, css px, before the pixel of room every stretch has round it. */
 const RIM_R = 0.02;
 
+/** `a` with room for `need` numbers: itself, or its first `used` numbers in an array twice as long, or as long as that. */
+function roomFor(a, used, need) {
+  if (need <= a.length) return a;
+  const k = new Float32Array(Math.max(need, 2 * a.length));
+  k.set(a.subarray(0, used));
+  return k;
+}
+
 /** An ink of css text as [r, g, b] of 255. */
 const inks = new Map();
 export function inkRgb(col) {
@@ -188,7 +196,7 @@ export function createPrimFrame() {
       if (!(r > 0) || !(alpha > 0)) return;
       if (!((x0 + y0 + x1 + y1) * 0 === 0)) { nOff++; return; }
       if (boxW > 0) { const e = r + 1; if ((x0 < -e && x1 < -e) || (x0 > boxW + e && x1 > boxW + e) || (y0 < -e && y1 < -e) || (y0 > boxH + e && y1 > boxH + e)) { nOff++; return; } }
-      if (CAP_STRIDE * (G.n + 1) > G.c.length) { const k = new Float32Array(2 * G.c.length); k.set(G.c); G.c = k; }
+      if (CAP_STRIDE * (G.n + 1) > G.c.length) G.c = roomFor(G.c, G.c.length, 2 * G.c.length);
       const j = CAP_STRIDE * G.n++, c = G.c;
       c[j] = x0; c[j + 1] = y0; c[j + 2] = x1; c[j + 3] = y1; c[j + 4] = r; c[j + 5] = r; c[j + 6] = alpha > 1 ? 1 : alpha;
     };
@@ -197,7 +205,7 @@ export function createPrimFrame() {
       if (!(r0 >= 0) || !(r1 >= 0) || !(r0 + r1 > 0) || !(alpha > 0)) return;
       if (!((x0 + y0 + x1 + y1) * 0 === 0)) { nOff++; return; }
       if (boxW > 0) { const e = (r0 > r1 ? r0 : r1) + 1; if ((x0 < -e && x1 < -e) || (x0 > boxW + e && x1 > boxW + e) || (y0 < -e && y1 < -e) || (y0 > boxH + e && y1 > boxH + e)) { nOff++; return; } }
-      if (CAP_STRIDE * (G.n + 1) > G.c.length) { const k = new Float32Array(2 * G.c.length); k.set(G.c); G.c = k; }
+      if (CAP_STRIDE * (G.n + 1) > G.c.length) G.c = roomFor(G.c, G.c.length, 2 * G.c.length);
       const j = CAP_STRIDE * G.n++, c = G.c;
       c[j] = x0; c[j + 1] = y0; c[j + 2] = x1; c[j + 3] = y1; c[j + 4] = r0; c[j + 5] = r1; c[j + 6] = alpha > 1 ? 1 : alpha;
     };
@@ -211,7 +219,7 @@ export function createPrimFrame() {
       if (!(alpha > 0)) return;
       if (!((x0 + y0 + x1 + y1 + x2 + y2) * 0 === 0)) { nOff++; return; }
       if (boxW > 0 && ((x0 < -1 && x1 < -1 && x2 < -1) || (x0 > boxW + 1 && x1 > boxW + 1 && x2 > boxW + 1) || (y0 < -1 && y1 < -1 && y2 < -1) || (y0 > boxH + 1 && y1 > boxH + 1 && y2 > boxH + 1))) { nOff++; return; }
-      if (TRI_STRIDE * (G.m + 3) > G.t.length) { const k = new Float32Array(2 * G.t.length); k.set(G.t); G.t = k; }
+      if (TRI_STRIDE * (G.m + 3) > G.t.length) G.t = roomFor(G.t, G.t.length, 2 * G.t.length);
       const t = G.t, a = alpha > 1 ? 1 : alpha;
       let j = TRI_STRIDE * G.m;
       t[j] = x0; t[j + 1] = y0; t[j + 2] = a; j += 3;
@@ -236,8 +244,8 @@ export function createPrimFrame() {
     if (list.length > 1) list.sort((a, b) => (a.col < b.col ? -1 : a.col > b.col ? 1 : 0));
     for (const G of list) {
       if (G.n || G.m) {
-        if (CAP_STRIDE * (nCap + G.n) > caps.length) { const k = new Float32Array(Math.max(CAP_STRIDE * (nCap + G.n), 2 * caps.length)); k.set(caps.subarray(0, CAP_STRIDE * nCap)); caps = k; }
-        if (TRI_STRIDE * (nTri + G.m) > tris.length) { const k = new Float32Array(Math.max(TRI_STRIDE * (nTri + G.m), 2 * tris.length)); k.set(tris.subarray(0, TRI_STRIDE * nTri)); tris = k; }
+        caps = roomFor(caps, CAP_STRIDE * nCap, CAP_STRIDE * (nCap + G.n));
+        tris = roomFor(tris, TRI_STRIDE * nTri, TRI_STRIDE * (nTri + G.m));
         if (G.n) caps.set(G.c.subarray(0, CAP_STRIDE * G.n), CAP_STRIDE * nCap);
         if (G.m) tris.set(G.t.subarray(0, TRI_STRIDE * G.m), TRI_STRIDE * nTri);
         const rgb = inkRgb(G.col);
@@ -252,8 +260,8 @@ export function createPrimFrame() {
   function poly(xy) {
     const n = xy.length >> 1;
     if (n < 3) return;
-    if (TRI_STRIDE * (nPoly + n) > polys.length) { const k = new Float32Array(Math.max(TRI_STRIDE * (nPoly + n), 2 * polys.length)); k.set(polys.subarray(0, TRI_STRIDE * nPoly)); polys = k; }
-    if (CAP_STRIDE * (nRim + n) > rims.length) { const k = new Float32Array(Math.max(CAP_STRIDE * (nRim + n), 2 * rims.length)); k.set(rims.subarray(0, CAP_STRIDE * nRim)); rims = k; }
+    polys = roomFor(polys, TRI_STRIDE * nPoly, TRI_STRIDE * (nPoly + n));
+    rims = roomFor(rims, CAP_STRIDE * nRim, CAP_STRIDE * (nRim + n));
     spans.push(nPoly, n);
     for (let i = 0; i < n; i++) {
       const x = xy[2 * i], y = xy[2 * i + 1], j = (i + 1) % n, a = TRI_STRIDE * (nPoly + i), b = CAP_STRIDE * (nRim + i);
@@ -303,7 +311,8 @@ function makeRenderer(gl) {
     gl.bindTexture(gl.TEXTURE_2D, was);
     gl.activeTexture(unit);
   }
-  let maskTex = null, maskFbo = null, maskW = 0, maskH = 0, masks = 0;
+  const maskT = { tex: null, fbo: null, w: 0, h: 0 };
+  let masks = 0;
   const capVao = gl.createVertexArray(), capBuf = gl.createBuffer(), triVao = gl.createVertexArray(), triBuf = gl.createBuffer();
   const BYTES = 4 * CAP_STRIDE;
   gl.bindVertexArray(capVao);
@@ -346,20 +355,10 @@ function makeRenderer(gl) {
     gl.activeTexture(gl.TEXTURE0);
     const was = gl.getParameter(gl.TEXTURE_BINDING_2D);
     const done = (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, was); gl.activeTexture(unit); return out; };
-    if (!maskTex || maskW !== w || maskH !== h) {
-      if (!maskTex) maskTex = gl.createTexture();
-      if (!maskFbo) maskFbo = gl.createFramebuffer();
-      gl.bindTexture(gl.TEXTURE_2D, maskTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
-      attachTex2D(gl, maskFbo, maskTex);
-      const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-      maskW = whole ? w : 0; maskH = whole ? h : 0;
-      if (!whole) return done(null);
-    }
+    if (!fitTarget(gl, maskT, w, h)) return done(null);
     // (the one-pixel picture where these programs read: the regions' own is the one drawn into)
     gl.bindTexture(gl.TEXTURE_2D, noTex);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, maskFbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, maskT.fbo);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST);
     gl.colorMask(true, true, true, true);
@@ -409,7 +408,7 @@ function makeRenderer(gl) {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.colorMask(true, true, true, true);
     masks++;
-    return done(maskTex);
+    return done(maskT.tex);
   }
   /**
    * The frame's stretches and corners over what the target holds (which is whole: its alpha 1, before and after).

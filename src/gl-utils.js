@@ -398,6 +398,21 @@ export function attachTex2D(gl, fbo, tex) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
 }
 
+/** The target `T` ({ tex, fbo, w, h }) at w x h, RGBA8 and read pixel for pixel: made at the first call, and given a new picture at a change of
+ *  size. false where the card will not draw into it; it is left bound. */
+export function fitTarget(gl, T, w, h) {
+  if (T.tex && T.w === w && T.h === h) return true;
+  if (!T.tex) T.tex = gl.createTexture();
+  if (!T.fbo) T.fbo = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, T.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
+  attachTex2D(gl, T.fbo, T.tex);
+  const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  T.w = whole ? w : 0; T.h = whole ? h : 0;
+  return whole;
+}
+
 /** What a painter with no timer of its own tells the page's meter: how the card's queue stands, by its fences
  *  (gpu-monitor.js), and, for the painter to fill in, what its last picture asked of the card. */
 export function fenceMetrics(source, fence, gpuFrameSeq) {
@@ -419,6 +434,11 @@ export function fenceMetrics(source, fence, gpuFrameSeq) {
     renderW: 0, renderH: 0,
     timerSupported: false,
   };
+}
+
+/** The bound texture read along up to `most` places of a slant, where the card can (`ext`: its EXT_texture_filter_anisotropic, or null). */
+export function setAnisotropy(gl, target, ext, most) {
+  if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
 }
 
 /** Begin a picture in `fbo`, w x h: bound and clear, with no scissor and no blending. */
