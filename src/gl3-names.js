@@ -9,7 +9,7 @@
 //   names.place(pose, deco, radius, shade, keepHidden)
 //                             every name and mark where it is seen now; radius: the figure's; shade: its sheets (gl3-mesh.js,
 //                             shadeOf); keepHidden: one that is seen no more is hidden, and not taken out of the page
-//   names.boxes(getRect)      where the names stand that a press may mean (gl3.js, pickFeature)
+//   names.boxes(getRect)      where the names stand that a press may mean (gl3-pick.js, pickFeature)
 //   names.corners(pose, deco) the corners of the mirrors, piece by piece: where each stands, and what the page knows of it
 //   names.info()              for the checks: how many marks the latest frame smeared, and the longest way
 

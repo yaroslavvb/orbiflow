@@ -1,4 +1,4 @@
-// pebble-rims.test.js: every pebble has its own rim (chain-gl-layers.js, drawRibbonsLayer).
+// pebble-rims.test.js: every pebble has its own rim (chain-gl-ribbons.js, drawRibbonsLayer).
 // His notes of Fri 11 Dec 2026: 22:04, "the outline of the thing just appears and disappears"; 10:14, "I'm scrolling
 // Pebbles at 632, and I … have some jerks". A pebble's fill and its rim go up to the card by one buffer, and the list
 // of the copies with a fill is longer than the list with a rim wherever a pebble stands at the picture's edge. The rims

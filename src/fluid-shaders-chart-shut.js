@@ -7,7 +7,7 @@ import { SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_U
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
 // (its uniforms, its screen and the point of the chart under a pixel are DISPLAY_E_FS's own words:
-//  fluid-shaders-display.js, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL)
+//  fluid-shaders-display-e.js, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL)
 const E_CHART_SHUT_HEAD = GLSL_HDR + E_CHART_UNIFORMS_GLSL + `uniform int uSkipSymFold;
 uniform float uOpen;
 uniform int uTaps;

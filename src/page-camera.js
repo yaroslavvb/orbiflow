@@ -316,7 +316,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** The companion pane goes with a view that was stood on another copy of itself along the zoom's line (uhp-axis.js, advance). */
   const turnPane = (before, after) => { if (parts.pane.on && parts.pane.B) parts.pane.B = mul(parts.pane.B, mul(inv(before), after)); };
-  /** A surface that is aimed (page-views.js, createFunnelAim) keeps its aim, and looks for it again after a way. */
+  /** A surface that is aimed (funnel-aim.js, createFunnelAim) keeps its aim, and looks for it again after a way. */
   function followAim(S) {
     if (!aims()) return;
     if (aim.top || aim.bot) aimKept(S);

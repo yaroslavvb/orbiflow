@@ -25,7 +25,7 @@ export const specialPointsOf = (m) => namedPlaces(m);
  * deps: { pop, key, points(), kept?() -> id | null, onSelect(pt), onHover?(pt | null), canOpen?() -> bool, onOpen?(), onClose?() }
  * kept: the id of the place Reload goes to (null: none); its key is lit.
  * onHover: the place under a mouse or a Pencil held over the list, or the one the keyboard is on (null: none), so that
- * the page can light its generator over the picture, as Play's list does (path-pop.js, onWayHover).
+ * the page can light its generator over the picture, as Play's list does (page-pops.js, onWayHover).
  */
 export function createCentrePop(deps) {
   const pop = deps.pop;

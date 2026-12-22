@@ -187,7 +187,7 @@ export function createFigureMesh() {
         if (sel) cutBands.push({ base: pn, sectors: neckSect, port, c: p.c, R: p.R, dir: e.dir, cos: dirCos[4 * i + 3], piece: p.id });
         revolve(p.c, e.dir, neckRings(p.R, e, coarse), _col4, 1, neckSect, true);
         if (mirror && e.flare && e.bell) {
-          // an open funnel: no pane of glass. Beyond the rim the surface flares into a bell (figure.js, BELL), in the
+          // an open funnel: no pane of glass. Beyond the rim the surface flares into a bell (figure-sizes.js, BELL), in the
           // funnel's own colour, and is left open
           const who = deco.port ? deco.port(e.key) : null;
           put4(_col4, 0, (who && who.color) || th.ink, BELL_IN);

@@ -7,7 +7,7 @@ import { turnBy } from '../helpers/turn-by.mjs';
 // its last 90 ms whenever the hand had made its last move less than 70 ms before: so did one let go by a hand that
 // had slowed to a stop, and one let go by a hand that had stood three frames. release.js.
 section('his note of Sun 6 Dec 2026, 13:03: a hand that slows to a stop, or stands, before it lets go leaves the picture where it is; one that lets go as it moves sends it on as before', async () => {
-  const TAU = 500, END = 0.02, EVERY = 10, SLACK = 1.25, RAMP = 30, TURN = 0.008; // (pattern-gestures.js and gl3.js: RUN_TAU, RUN_END, TURN; release.js: REST_SLACK, REST_RAMP)
+  const TAU = 500, END = 0.02, EVERY = 10, SLACK = 1.25, RAMP = 30, TURN = 0.008; // (release.js: RUN_TAU, RUN_END, REST_SLACK, REST_RAMP; turn.js: SPIN_TURN)
   /**
    * In the page: a pointer comes down on `sel`, makes the moves `xs` (px to the right of where it came down), EVERY
    * ms apart BY THE EVENTS' OWN TIMES, and lets go o.hold ms after the last of them, by those times too. The page

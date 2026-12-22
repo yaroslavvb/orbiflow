@@ -57,7 +57,7 @@ export const lastExposed = (paneOn, pane, disc) => (paneOn && pane && pane.state
 
 /**
  * What D.lodState answers (src/disc.js): the last picture's scale, its ppt, and why it was drawn at less than full
- * detail, from what D.blurInfo answered (`bi`, asked through D so that the Clocks' answer, which page.js puts in its
+ * detail, from what D.blurInfo answered (`bi`, asked through D so that the Clocks' answer, which page-copies.js puts in its
  * place, reaches it) and the record. D.lodState's lines as they stood but its first, which asked D.blurInfo (P1 step
  * 5).
  */

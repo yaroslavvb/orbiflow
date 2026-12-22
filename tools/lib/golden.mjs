@@ -316,7 +316,7 @@ export function planDiff(before, after) {
 /**
  * A class of device: whose screen and touch a page is given (tools/lib/devices.mjs), what the graphics card says its
  * name is, and the class the page must then say it is in, with the lowest and the highest level its governor may take
- * (src/governor.js, classifyGpu: floorTier, maxTier). The fluid's engine and the governor decide by these; one
+ * (src/device-profile.js, classifyGpu: floorTier, maxTier). The fluid's engine and the governor decide by these; one
  * Chromium takes each path. It is Chromium at that size with that name: not the device's own engine or card.
  *   desktop    the laptop: desktop_high, level 0
  *   tablet     the iPad: tablet_high, levels 0 to 1
@@ -333,7 +333,7 @@ export const CLASSES = Object.freeze({
   'phone-mid': { device: 'pixel-9', card: 'ANGLE (ARM, Mali-G715, OpenGL ES 3.2)', vendor: 'ARM', gpu: 'mobile_mid', levels: [0, 2] },
 });
 
-/** What the page works out of a screen (src/governor.js, detectGovernorDevice), for a device of the table. */
+/** What the page works out of a screen (src/device-profile.js, detectGovernorDevice), for a device of the table. */
 export function flagsOf(device) {
   const least = Math.min(device.viewport.width, device.viewport.height), isPhone = least <= 500, isTouch = !!device.touch || isPhone;
   return { isPhone, isTouch, highResTablet: !isPhone && isTouch && least >= 820 && device.dpr >= 2 };

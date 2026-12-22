@@ -278,7 +278,7 @@ export function symCollarColors(domain, opts) {
 
 /**
  * The chosen features whose bands have the yellow line round them, or null: where the picture has bands, the line lies
- * under them (chain-gl-layers.js, drawRibbonsLayer), so it is painted into the picture of one cell with them. What else
+ * under them (chain-gl-ribbons.js, drawRibbonsLayer), so it is painted into the picture of one cell with them. What else
  * shows that a feature is chosen (its point, its cuff, its line) lies on top and is the pane's (disc-paint-2d.js).
  */
 export const litBandsOf = (opts) => (opts && opts.collar && opts.collar.length && opts.selC && opts.selC.size ? opts.selC : null);

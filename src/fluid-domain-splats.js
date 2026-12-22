@@ -274,7 +274,7 @@ function strokeOnHyperboloid(model, domain, p0, p1) {
  * A stroke's splat again, as the symmetry M of the fluid's own model carries it (a matrix of the plane, the sphere
  * or the hyperboloid, as tc-kernel.js gives them): its place, and the way it pushes, carried by M and brought back
  * into the fluid's piece. For "Time + Color": what is drawn in one copy of the surface is laid in the copies of
- * another kind too, a part of the period later (fluid-loop.js). `s`: a splat of strokeSplats, which remembers where
+ * another kind too, a part of the period later (fluid-paint.js). `s`: a splat of strokeSplats, which remembers where
  * it was laid (`src`). Null where it cannot be laid (no record; off a frieze's strip; a piece coloured by
  * color-sym.js, whose strokes are carried by that module's own rule).
  * `back`: the symmetry turns time round. A stroke pushes the way the pencil goes, and in the copy the pencil goes
@@ -315,7 +315,7 @@ export function strokeEcho(domain, s, M, back = false) {
  * None where no assignment is on.
  *
  * `now`: the time the splats were laid at, in seconds, by the clock of the picture the copies stand in: the Jets'
- * under the Jets, the scrolls' own over the Clocks (fluid-loop.js, echoNow). A symmetry that turns time round
+ * under the Jets, the scrolls' own over the Clocks (fluid-paint.js, echoNow). A symmetry that turns time round
  * carries what is laid at the time t into the time −t + its offset, so its wait is not one number: it is that time
  * less now, counted round the period, and what was laid later comes sooner. The copy of a whole stroke is then the
  * stroke drawn backwards.

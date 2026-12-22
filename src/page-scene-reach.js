@@ -46,7 +46,7 @@ export function createPageSceneReach({
     // never toggles ±0.35 between rest and motion on 2D-rest prints (Kagome/Weave/Pebbles/Commas).
     const glPad = print.kind === 'chain' && disc.hasChainGL() && !straightRim(page.view.chartKind) ? 0.35 : 0;
     // (a band, or a figure, comes into a corner of the picture from a copy whose middle is further out by its reach; and
-    // the copies fade over the scene's last 0.65, chain-gl-layers.js, setFadeZUniform. While the corners lie outside the
+    // the copies fade over the scene's last 0.65, chain-gl-insts.js, setFadeZUniform. While the corners lie outside the
     // disc all that happens at its rim. Zoomed in until they lie inside, it happened in the picture: on 3333 at zoom 2.5,
     // at the iPad's size, 6 of the 82 bands in sight were gone and 28 pale, until Sat 12 Dec 2026)
     if (figured(print.kind)) reach = 0.83 * [...print.size, ...print.cornerSize].reduce((most, size) => (size > most ? size : most), 0);

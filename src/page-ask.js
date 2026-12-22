@@ -61,7 +61,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const patZoomMin = () => (isRosette(page.view.m) ? Math.max(PAT_ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(PAT_ZOOM_MIN, chartZoomMin(page.view.chartKind)) : PAT_ZOOM_MIN);
   const patZoomMax = (kind = (page.view.m ? page.view.m.kind : 'H')) => (kind === 'H' ? chartZoomMax(page.view.chartKind) : kind === 'E' && activeEuclidChart() === 'ring' ? RING_ZOOM_MAX : PAT_ZOOM_MAX);
   const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
-  /** A rosette that a hand turns about its middle and does not slide (euclidean.js, rosetteLocked). */
+  /** A rosette that a hand turns about its middle and does not slide (euclid-rosette.js, rosetteLocked). */
   const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);
 
   // ── the surface and its cuts ──

@@ -22,7 +22,7 @@ const TYPED = ['iix', '2ix', '3*i', 'i*2', '2i*', '*2ii', '*2i3i', '*24i', '*iii
 const origin = (M) => [M[2], M[5], M[8]];
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /**
- * A copied piece may have a middle of its own (fluid-domain.js, openDomainH), where the surface's own point is no good
+ * A copied piece may have a middle of its own (fluid-domain-kernel.js, openDomainH), where the surface's own point is no good
  * one: `into` brings a symmetry, or a motion, from the frame of the surface's piece to that of the fluid's, and `kindOf`
  * says what a symmetry told in the fluid's frame costs.
  */

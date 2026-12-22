@@ -254,7 +254,7 @@ function spiralArmsFor(order) {
 // costs a little, a copy dropped that is needed is a ring with a piece missing.
 //
 // A ground that closes (no cusp, no funnel) lies within the circle about the middle through its farthest corner
-// (fluid-domain.js, rMaxP). The walls the fluid keeps are those that cut its own box, and out by the rim of the plane
+// (fluid-domain-hyp.js, rMaxP). The walls the fluid keeps are those that cut its own box, and out by the rim of the plane
 // they leave strips between them that no wall closes: places there pass for ground and are not. So a point is also
 // as far beyond the ground as it is beyond that circle.
 function beyondH(domain, x) {

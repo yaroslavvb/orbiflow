@@ -263,7 +263,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * A flat pattern's pixels to the plane's unit: 2.35 units in the disc's radius (so 2.5 to the nearer edge of the
    * picture), as on the pane of Two features, two handles, scaled by D.cellScale (<= 1) for high-order wallpapers
    * whose translation torus is wider than 2222's (area 4) so starting feature size & fluid sharpness match 2222.
-   * A rosette is fitted the other way, by what the page sets (euclidean.js, flatFit). The plain plane by its corners
+   * A rosette is fitted the other way, by what the page sets (euclid-rosette.js, flatFit). The plain plane by its corners
    * (D.cover > 0): they stand D.cover units from the picture's middle, whatever its shape, so that all of the
    * picture lies in the plane the page holds for it. A rosette kept by its point by its nearer side (D.whole > 0),
    * which stands D.whole units from the middle: all of the rosette is in the picture (his note of Mon 7 Dec 2026,

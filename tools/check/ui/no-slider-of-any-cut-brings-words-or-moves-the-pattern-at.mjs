@@ -65,7 +65,7 @@ section('his words of Fri 11 Dec 2026, 22:00, of the sentence on a waist at the 
   }
   ok(rows.length === 0 && said.length === 15 && lits >= 6 && near >= 6, 'the Length and the Twist of every cut of oo, ooo, 3333 cut once and 33333 cut twice, dragged by the knob, where the page opens and with the pattern slid aside, on the iPad, the Pixel 10 and the laptop: the page says what it said before, word for word, while the knob moves and after it; the pattern stays where it is; and where the cut is at the rim the target on its own card is lit, and no other. 23∞ has no slider',
     rows.length ? `${rows.length}: ${rows.slice(0, 6).join(' | ')}` : `(${slides} drags, ${lits} with the cut at the rim; ${said.join('; ')})`);
-  // ---- and each kind of cut there is: the sentence had a name for every one (cutName in src/page.js), and those above
+  // ---- and each kind of cut there is: the sentence had a name for every one (cutName in src/page-words.js), and those above
   // are waists and plain cuts. Each slider from end to end, as the page opens and with the pattern slid aside
   {
     const KINDS = [['o33', 'o'], ['xxx', 'cross'], ['33*23', 'crown'], ['***', 'mir'], ['fff', 'open'], ['*2223', 'arc'], ['*|*|*', 'halfFunnel'], ['*2222', 'flat'], ['o', 'flat']];

@@ -29,7 +29,7 @@ export function squareColor(bytes, P = PICK) {
   return ch.map((v) => { v.sort((x, y) => x - y); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; });
 }
 
-// (the picture's shading of an ink that lies full: fluid-shaders-display.js and fluid-sphere-shaders.js, `litInk` on a
+// (the picture's shading of an ink that lies full: fluid-shaders-shade.js and fluid-shaders-common.js, `litInk` on a
 //  dark ground and `jewel` on a light one. test/paint-pick.test.js reads those lines, so a change there is told here.)
 export const SHADE = Object.freeze({ lift: 0.18, from: 0.15, to: 0.75, power: 1.18, jewel: 0.9 });
 
@@ -50,8 +50,8 @@ export function inkFor(seen, dark, S = SHADE) {
 /** A dark ink: its stroke throws no sparks. */
 export const isDim = (ink, P = PICK) => luma(ink) <= P.dim;
 
-// A stroke throws sparks (fluid-loop.js, attachBrushSparks). A spark is a fleck of ink laid over the picture's ink
-// (fluid-shaders-display.js, SPARK_LIT_FS), and on a dark ground a wheel stroke's flecks are its ink drawn `white` of
+// A stroke throws sparks (fluid-paint-light.js, createBrushSparks). A spark is a fleck of ink laid over the picture's ink
+// (fluid-shaders-sparks.js, SPARK_LIT_FS), and on a dark ground a wheel stroke's flecks are its ink drawn `white` of
 // the way to white: on a stroke of a dim blue that was a string of white lights, brighter than anything the pencil
 // had come down on (seen Tue 8 Dec 2026). So where the ink was taken from the picture a fleck is whitened by as much
 // as that ink is bright: not at all where the ink's brightest part is no more than `none` (a fleck of the ink

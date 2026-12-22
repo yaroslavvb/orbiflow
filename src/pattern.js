@@ -229,7 +229,7 @@ export const protoStats = {
   evictedTiles: 0,
   fullRebuilds: 0,
   lastRebuildWhy: '',           // (what made the last walk inside a frame necessary: tree.js)
-  aheadSwaps: 0,                // (how often a set of tiles made ahead took the place of a walk inside a frame: tree.js, makeAhead)
+  aheadSwaps: 0,                // (how often a set of tiles made ahead took the place of a walk inside a frame: tiler.js, makeAhead)
   get reuseRatio() {
     const total = this.reusedTiles + this.addedTiles;
     return total > 0 ? this.reusedTiles / total : 0;
@@ -489,7 +489,7 @@ export function extractTileFeats(geo, st, t) {
   return { segs, corners, tips, rows, edges, cusps, ideal, cones, funnels, lines };
 }
 
-// How the tiler's walk ahead is run (tree.js, makeAhead): after the frame that asked for it has been handed to the
+// How the tiler's walk ahead is run (tiler.js, makeAhead): after the frame that asked for it has been handed to the
 // browser. In a page a timer does that; page.js gives its own clock instead (setSceneDefer), which also knows when the
 // frame's work has been measured. Outside a browser nothing runs it, and the tiles are walked inside the frame.
 let sceneDefer = typeof window !== 'undefined' && typeof setTimeout === 'function' ? (fn) => { setTimeout(fn, 0); } : null;
@@ -830,13 +830,13 @@ function pushCollarSeg(segs, A, Bp, Ae, Be, sgXa, sgXb, M) {
 const expOf = (radii, pad, k) => { const out = new Float64Array(radii.length); for (let i = 0; i < out.length; i++) out[i] = k * Math.exp(radii[i] + pad); return out; };
 const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for (let i = 0; i < out.length; i++) out[i] = Math.sinh(radii[i] + pad); return out; };
 /**
- * The window of the half plane a scene is to fill, by the page's options (uhpCull, page-scene.js; uhpViewport) and the size
+ * The window of the half plane a scene is to fill, by the page's options (uhpCull, page-scene-reach.js; uhpViewport) and the size
  * the pane last told (setUhpViewport). With rx = uCos x - uSin y and den = z - (uSin x + uCos y) a place (x, y, z) stands at
  * rx / den along the axis and at the height 1 / den: what reaches sh from it is in sight while den <= uMaxDen, den >=
  * uMinDen and rx is no more than sh beyond uXMin den and uXMax den. (uTile..: the same of a tile, uSeg..: of a stretch of
  * mirror; cone.. and cusp..: by feature, where the pane has measured them; idealMaxDen: of an ideal point.) Nothing within
  * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tree.js), or null.
- * The band's window (chart.js; tree.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
+ * The band's window (chart.js; tile-walk.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
  * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
  * three numbers.
  */
@@ -928,7 +928,7 @@ function windowOf(geo, opts) {
           uTileMaxDen = (S / kMin) * Math.exp(tileSlackR);
           uTileSh = Math.sinh(tileSlackR);
         } else {
-          // (the reach the page asked by, page-scene.js: the farthest band's, or 1.6 for a print without bands. It ended at
+          // (the reach the page asked by, page-scene-reach.js: the farthest band's, or 1.6 for a print without bands. It ended at
           // 2.2, and on the surface of seven handles, whose bands reach 3.2, the first still picture went without those
           // that come in from outside it, until something had it drawn again. And read off the least scale asked for it came
           // out 0.8 short in a moving picture, whose least scale is larger: on oo a band a hundred pixels out went from the
@@ -990,7 +990,7 @@ const ofFeature = (list, f, all) => (list && f < list.length ? list[f] : all);
 /**
  * How far out a scene goes: rWalk, the tiles; and as the cosh of a distance zFeatMax a mark, zCuspLim a cusp or a corner at
  * infinity, zSegMax a stretch of mirror, zmax all of it; shmax: the sinh, of a line. dirCull: a picture that moves reaches
- * less far behind it (page-scene.js). scaleCull: the disc's far copies, too small to see, are left out.
+ * less far behind it (page-scene-reach.js). scaleCull: the disc's far copies, too small to see, are left out.
  */
 function reachOf(geo, R, opts, hasUhp) {
   const dirCull = opts && opts.dirCull ? opts.dirCull : null;
@@ -1005,7 +1005,7 @@ function reachOf(geo, R, opts, hasUhp) {
     const scKMin = scaleCull.kMin > 0 ? scaleCull.kMin : 0.75;
     const scSegKMin = scaleCull.segKMin > 0 ? scaleCull.segKMin : Math.max(0.25, scKMin * 0.65);
     // (`zOf`: a chart that is not the disc says itself how far out a unit still has so many px, as cosh of it: a radial
-    //  view, page-scene.js, where it is the scale across the radius that gives out first)
+    //  view, page-scene-reach.js, where it is the scale across the radius that gives out first)
     const scZMax = scaleCull.zOf ? scaleCull.zOf(scKMin) : Math.max(1.0, scRpx / scKMin - 1.0);
     const scSegZMax = scaleCull.zOf ? scaleCull.zOf(scSegKMin) : Math.max(1.0, scRpx / scSegKMin - 1.0);
     const rScaleFeat = Math.acosh(scZMax);
@@ -1057,7 +1057,7 @@ function tellCache(cache, reset, evicted) {
   else cache.evictedSinceCompact += evicted;
 }
 /**
- * The tiles within R by the walk that is kept from frame to frame (tree.js, createIncrementalTiler): its answer, { tiles,
+ * The tiles within R by the walk that is kept from frame to frame (tiler.js, createIncrementalTiler): its answer, { tiles,
  * relView: how the picture stands to the anchor the tiles are laid from, .. }. The caches of what was found in the tiles
  * are told of the tiles that went, and to begin anew where the anchor is another.
  */
@@ -1074,7 +1074,7 @@ function walkKept(kept, geo, R, uhpFrustum, onlyLines) {
     TILER_OPTS.warm = defaultWarmTile;
   }
   // (the marks kept below are in the coordinates of the tiles' anchor. The page walks the tiles at rest too
-  // (page-loop.js, tiler.epochSync), and where that walk moved the anchor this one says neither rebuilt nor swapped:
+  // (page-tiler.js, tiler.epochSync), and where that walk moved the anchor this one says neither rebuilt nor swapped:
   // the marks stood where the old anchor had them, until Sat 12 Dec 2026)
   const reset = !!(res.rebuilt || res.swapped) || kept._anchorNo !== kept._tiler.anchorNo, evicted = res.evicted || 0;
   kept._anchorNo = kept._tiler.anchorNo;
@@ -1440,7 +1440,7 @@ export function scene(model, R, opts = null) {
   const out = { kind: 'H', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles: null, funnels: [] };
   if (useCache) {
     // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
-    // painter's moving picture, page-scene.js, keeps its few apart: narrowed to them, the whole picture's thousands were
+    // painter's moving picture, page-scene-reach.js, keeps its few apart: narrowed to them, the whole picture's thousands were
     // thrown out one by one in the first frame of a drag, and walked again when it stopped)
     const kept = opts && opts.uhpCull && opts.uhpCull.apart ? (model._apart || (model._apart = {})) : model;
     const { tiles, relView: rv } = walkKept(kept, geo, reach.rWalk, win.tileFrustum, onlyLines);

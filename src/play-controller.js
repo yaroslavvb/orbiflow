@@ -12,7 +12,7 @@
 //   play-swipe, play-resync                 a swipe that turns it; the line taken again after a hand, or another path
 //   play-meters                             its motion measured, and its headings compared, for the record
 //
-// `deps` is the page as Play needs it (page.js): read when it is called for, and what a page does not have it leaves out.
+// `deps` is the page as Play needs it (page-play.js): read when it is called for, and what a page does not have it leaves out.
 
 import { isHalfPlane } from './plan-pattern.js';
 import { PLAY_RISE_MS, slideTime } from './play.js';

@@ -1,4 +1,4 @@
-// How small a moving picture is drawn (chain-gl.js: DRS_TIERS, BLUR_MAX_SIDE, tierScaleOf): never under one pixel to
+// How small a moving picture is drawn (chain-gl-geom.js: DRS_TIERS, BLUR_MAX_SIDE, tierScaleOf): never under one pixel to
 // the CSS pixel. His note of Thu 3 Dec 2026, late: "when scrolling, my lines are kind of broken ... Find a way to keep
 // lines looking smooth and round without sacrificing speed performance". Under one pixel to the CSS pixel a ribbon's
 // outline, 1 to 2 CSS px wide, comes out as dashes; on the iPad a fast frame was drawn at 0.55.

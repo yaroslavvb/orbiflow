@@ -6,17 +6,17 @@
 // (page-camera.js, movePattern). Until Mon 14 Dec 2026 neither chart had a shutter for these prints: his notes of that evening,
 // 20:48 to 21:06 (n-1214-204840), on Riemann's sphere under Play at x16: "the motion blur is not there".
 //
-// Points: u is a screen pixel's point of the disc, y up, in units of the disc's radius (domain-gl.js, DOMAIN_E_FS);
+// Points: u is a screen pixel's point of the disc, y up, in units of the disc's radius (domain-gl-shaders.js, DOMAIN_E_FS);
 // p = (u, sqrt(1 - |u|^2)) is the point of the hemisphere facing the eye; w is the plane point the chart shows there,
 // before the view's inverse (Vi), in the plane units of the pattern's view, the units of the frame's step X
-// (page-loop.js, buildFrameMotion). R is the sphere's view as the page keeps it: row-major, p = R q for q on the
+// (page-motion.js, buildFrameMotion). R is the sphere's view as the page keeps it: row-major, p = R q for q on the
 // pattern's sphere (the shader's uRiemannT is its transpose: euclid-chart.js, projectEuclidInto). `param` is the chart's
 // radius in plane units: projR or stereoR (euclid-chart.js, euclidChartGeom).
 //
 // A moment tau seconds back along the frame's motion: what the pixel u showed then, the sharp picture shows at
 //   p' = R S^-1( exp(tau X) S( R^T exp(tau w^) p ) )
 // where S is the chart's map from its sphere to the plane, X the plane's step (eExp) and w the sphere's turn
-// (sphere-gl.js, sphereDeltaOmega: "Looking back tau seconds along the shutter maps screen point p -> exp(tau * omega) * p").
+// (sphere-shutter.js, sphereDeltaOmega: "Looking back tau seconds along the shutter maps screen point p -> exp(tau * omega) * p").
 // The exposure averages the sharp picture over those points (chain-gl-shaders.js, FLOW_ECHART_FS, which is this
 // file's map in GLSL).
 

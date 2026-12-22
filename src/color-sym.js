@@ -39,7 +39,7 @@ export const keptBy = (swap) => (swap === 1 ? [2] : swap === 2 ? [0] : [0, 1, 2]
  * The three inks of a colour symmetry, by slot. Their first tones add up to a grey, and each second tone is the
  * first drawn the same way towards white: so a permutation of the slots, as a linear map of colours (twistRgb),
  * keeps white and black and carries each ink's tones onto another ink's. The colours are near the page's first three
- * (jets.js, JET_INKS: azure, vermilion, emerald), and in the order that leaves the triangle the fluid lives in as
+ * (ink-palette.js, JET_INKS: azure, vermilion, emerald), and in the order that leaves the triangle the fluid lives in as
  * the page colours ∗238 without the symmetry: the 3-corner's stream vermilion, the 8-corner's emerald, the 2-corner's
  * azure (slotsFor gives those corners the slots 0, 1 and 2).
  */

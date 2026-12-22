@@ -1,5 +1,5 @@
 // outline-ink.test.js: the faint outline of each piece, under the prints of figures, is one colour in both painters
-// (chain-gl-geom.js, inkAsInLight; chain-gl-layers.js, drawRibbonsLayer).
+// (chain-gl-geom.js, inkAsInLight; chain-gl-ribbons.js, drawRibbonsLayer).
 // His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the, the outline of the thing just appears and disappears". The
 // folding painter's atlas mixes the outline's ink in light, the other painter mixed it by the stored values: on the light
 // ground it was half as strong again, on the dark one fainter, and another hue, from one frame to the next.

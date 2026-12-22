@@ -43,7 +43,7 @@ section('his note of Wed 16 Dec 2026, 14:14 ("after I select the two corners and
   const desk = contextOf(pickDevices('laptop')[0]), pad = contextOf(pickDevices('ipad-chrome')[0]);
 
   // 1. The catalogue's own surfaces (famous-data.js): the ones on which a cut can be made as they open, by the rule
-  //    the page's Cut key goes by (page.js, cutLeft). Each is cut all the way, a pair of the row's keys at a time.
+  //    the page's Cut key goes by (page-words.js, cutLeft). Each is cut all the way, a pair of the row's keys at a time.
   const FAM = (await import(path.join(here, '..', 'src', 'famous-data.js'))).FAMOUS;
   const { makeModel, piecesOf } = await import(path.join(here, '..', 'src', 'model.js'));
   const takesCut = (sig) => { const m = makeModel(sig); return ((m.kind === 'H' && !m.st.mirrorDouble && !m.st.elementary) || (m.kind === 'E' && !m.euclid)) && piecesOf(m).some((p) => (p.ends || []).length >= 4); };

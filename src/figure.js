@@ -114,7 +114,7 @@ function buildTubePose(p, view, L) {
   const boundR = Math.hypot(halfH, waistR) + 0.24;
   return {
     variant: 'strip', style, len: effLen, waistR, halfH,
-    // (the pillow's seam and its corners' points, for the one that draws it: gl3.js, emitTube)
+    // (the pillow's seam and its corners' points, for the one that draws it: gl3-mesh.js, emitTube)
     seamAt: PILLOW_SEAM_AT, seamHalf: PILLOW_SEAM_HALF, earReach: EAR_REACH, earTint: EAR_TINT,
     flare: [false, false],
     mirrors: style === 'parallel' ? [true, true] : style === 'half-pillow' ? [false, false] : [true, false],

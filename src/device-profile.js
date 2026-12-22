@@ -38,7 +38,7 @@
 //      fluid's class has the limit alone to go by: mobile_mid.
 // And one more of form: the fluid's hands on what `matches` gave it, the governor's makes a boolean of it.
 // (The page hands the governor the fluid's "phone" and "touch" where they are true, and the governor asks its own
-// detector for the rest: createGovernor, and src/page-fidelity.js. That mix is the governor's own and stays there.)
+// detector for the rest: createGovernor, and src/page-governor.js. That mix is the governor's own and stays there.)
 //
 // WHEN EACH ENGINE ASKS, AND OF WHAT. A named form below says what an engine's spelling says only of a view whose
 // flags and class are that engine's own: read at the moment it reads them today, of the window and of the GL context
@@ -52,7 +52,7 @@
 //   read, under the second name), and a render or a step may name a class of its own for that one call: tests do.
 //   The Surface (src/gl3.js) asks the governor's detector when it is made, of its own context, and says desktop_high
 //   where it has no context (the record says mobile_mid for a touch device there).
-//   The governor (createGovernor, src/page-fidelity.js) is handed the fluid's two flags where they are true, asks its
+//   The governor (createGovernor, src/governor.js) is handed the fluid's two flags where they are true, asks its
 //   own detector for the rest, and classifies again when a context comes late and while a touch lasts.
 //   src/disc.js asks, by the fluid's rule written out again, at every draw of the globe.
 // So step 0 of the levers' wave hands no engine the record. Each engine makes its views itself (deviceView, below),
@@ -90,22 +90,22 @@
 //                                                                                                                ---
 //                                                                                                                201
 //   formFactor                isPhone ? … : (isTouch ? … : …), twice: four of the places above
-//   lockDrsTier0              nobody reads it. src/page-loop.js spells it out from two class names: it is highClass
-//   powerVrD (of the record)  POWERVR_D_RE.test(renderer): 2 places more (src/fluid-gl.js, resolveMaxRenderArea)
+//   lockDrsTier0              nobody reads it. src/page-lod.js spells it out from two class names: it is highClass
+//   powerVrD (of the record)  POWERVR_D_RE.test(renderer): 2 places more (src/plan-fluid.js, resolveMaxRenderArea)
 //
 // ASKED AGAIN, THROUGH NEITHER DETECTOR. Thirteen more places read the browser themselves: one by the fluid's rule
 // written out again, one by the governor's rule for an iPad's name written again, the others by eight rules more.
 // They are other modules' and were not moved. `signals` in the record has what the first four lines of them read:
-//   isPhoneS (src/disc.js, the globe's draw)          a phone, by the fluid's rule written out again
+//   phoneForGlobeDraw (src/disc.js)                   a phone, by the fluid's rule written out again
 //   D.warmSphereMarks (src/disc.js)                   a phone, by the window alone (500 px or less). It warms what the
 //                                                     line above draws: on a desk with a window that narrow the marks
 //                                                     are warmed at a phone's size and drawn at a desk's
 //   areaMost (src/waves-gl.js), ensure (src/unfoldview.js)     a coarse pointer
 //   touchy (src/page-sig-field.js, its pad of keys)   a coarse pointer, asked again at every use: the query is kept,
 //                                                     and its answer follows a mouse that is attached later
-//   shortSide (src/page.js)                           a coarse pointer inside a layout query: a wide and short touch
+//   shortSide (src/page-layout.js)                    a coarse pointer inside a layout query: a wide and short touch
 //                                                     screen (640 px wide or more, 5 to 4 or wider, 560 px high or less)
-//   isTabletGl (src/fluid-loop.js)                    a tablet: no phone, and a coarse pointer or more than one
+//   isTabletGl (src/fluid-shutter.js)                 a tablet: no phone, and a coarse pointer or more than one
 //                                                     touch point
 //   isTouchDevice (src/chain-gl.js), defaultIsTouch (src/domain-gl.js)   touch: a coarse pointer, or touch points
 //                                                     and no fine pointer

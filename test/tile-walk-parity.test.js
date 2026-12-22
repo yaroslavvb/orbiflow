@@ -2,7 +2,7 @@
 // catalogue (the refactor's audit, row disc-08: "the parity test the comments promise").
 //
 // For speed, three modules walk the tiles in loops of their own, and each says whose walk it repeats:
-//   jets.js, hyperbolicAnchors: "Seed walk identically to tilesNear(geo, R, { from: start })" and "Expand neighbors
+//   jet-anchors-hyp.js, hyperbolicAnchors: "Seed walk identically to tilesNear(geo, R, { from: start })" and "Expand neighbors
 //     identically to tilesNear(geo, R)";
 //   fluid-domain.js, buildFluidDomain: "Fast flat-typed-array tile BFS ... (preserves exact tilesWithin BFS order)";
 //   tree.js itself: the incremental tiler's walk (a fresh one, and the set it makes ahead) and tilesAroundPoint are
@@ -26,7 +26,7 @@ import { mul, rot, tx, apply, ORIGIN } from '../src/hyp.js';
 
 // every hyperbolic surface of the catalogue but the elementary one, whose tiles are laid out and not walked
 const SURFACES = Object.values(CARDS).map((c) => c.sig).filter((sig) => { const m = makeModel(parseSignature(sig)); return m.kind === 'H' && !m.st.elementary; });
-// the reaches the two walk to (jets.js SCENE_REACH, fluid-domain.js REACHES: neither module exports its list)
+// the reaches the two walk to (jet-anchors-hyp.js SCENE_REACH, fluid-domain-hyp.js REACHES: neither module exports its list)
 const JET_REACHES = [3.0, 4.4, 5.8, 7.2], DOMAIN_REACHES = [5.4, 6.8, 8.2];
 
 /** What every TileSet took while fn ran: for each set, from its clearing (or its first use) on, [y, par, x, y, z] of each tile it took, in order. */

@@ -963,7 +963,7 @@ export function linesOf(model, W, tiles, R) {
  * the cusp, and there it is |<n, X>|. Each chord of the class (W.pack: the class's lines through a kind of tile, in
  * the frame at the tile's centre) is tried against the cusps that are ends of that tile, as cuspDepth tries the
  * tile the middle stands on.
- * (page.js, the half-plane's Play: a closed line that climbs a cusp further than the picture may follow is no line
+ * (play-own-line.js, the half-plane's Play: a closed line that climbs a cusp further than the picture may follow is no line
  * to slide along, and where the cusp is the top of the half-plane those are the very lines that stand upright.)
  */
 export function cuspReach(model, W) {

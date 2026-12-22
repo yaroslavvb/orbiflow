@@ -1,4 +1,4 @@
-// What the card Time + Color says of a half on which nothing is on, and which counts it offers (tc-ui.js: openingOf,
+// What the card Time + Color says of a half on which nothing is on, and which counts it offers (tc-open.js: openingOf,
 // plainHalf), against the solver: every surface of the catalogue, each set of its generators, the offsets in time and
 // the colorings.
 //

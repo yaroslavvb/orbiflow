@@ -696,7 +696,7 @@ test('n-1216-130334: the generator Play follows has a place to be centred on: it
     for (const w of rig.ctrl.pathWays()) {
       const id = rig.ctrl.wayPlace(w.id);
       if (id !== null) {
-        // (the page centres it as it centres the place: centre-pop.js's findSpecialTarget)
+        // (the page centres it as it centres the place: place-target.js's findSpecialTarget)
         const pl = places.find((x) => x.id === id);
         const target = findSpecialTarget(m, pl, scene(m, 8, { cache: false }));
         assert.ok(target && target.kind === m.kind, `${sig} ${w.id}: the place ${pl.label} is found in the picture`);

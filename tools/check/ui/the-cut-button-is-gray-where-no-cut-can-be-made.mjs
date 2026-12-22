@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, settled, open, rest } from '../harness
 
 // (This section runs by itself, once the pool is done, as the peak latency's does. Its two sweeps ask that no band
 // of the weave is searched for late, and the page puts a search off while a slider moves if its last walk took over
-// 8 ms (`SEARCH_CHEAP` in page.js). With ten browsers at once on the mini a walk does take longer: "the weave under
+// 8 ms (`SEARCH_CHEAP` in page-weave.js). With ten browsers at once on the mini a walk does take longer: "the weave under
 // a Twist" failed in one whole run of two on main, Fri 4 Dec 2026, and in two of three with one section more in the
 // pool; alone the section passed every time. The README had it twice before: "hangs on timing".)
 // ---- the prints that put one figure round every feature (his notes of Sat 5 Dec 2026, 22:23 and 23:50: "some other

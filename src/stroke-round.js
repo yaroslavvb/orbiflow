@@ -1,5 +1,5 @@
 // stroke-round.js — the pencil under "Time + Color": the copies of a stroke that wait for their time, and the
-// stroke's coming round every period. No picture and no clock of its own: fluid-loop.js says what time it is by
+// stroke's coming round every period. No picture and no clock of its own: fluid-paint.js says what time it is by
 // the Jets' clock and lays what falls due.
 //
 // The law of the film (fluid-hold-gl.js writes it out) is that a symmetry carries the picture into the picture a
@@ -37,7 +37,7 @@ export const ROUND_MOST = 2400;
  * which is not seen.
  */
 export const ECHO_STEP = 12;
-/** The pencil's spark emitters (fluid-loop.js gives it the last four of the engine's). */
+/** The pencil's spark emitters (fluid-paint.js gives it the last four of the engine's). */
 export const BRUSH_SLOTS = 4;
 
 /**

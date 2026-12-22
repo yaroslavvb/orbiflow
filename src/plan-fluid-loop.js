@@ -14,7 +14,7 @@
 //     (whether the loop was given a way to ask the level at all), is hasTier. The loop asks the level before it asks
 //     the lever, where the old lines asked it only when what stood before it held: deps.getTier() reads the
 //     governor's level, and does nothing else.
-//   - JET_TUNE, the Jets' tuning (jets.js, TUNE), is a record of plain numbers: it is in s as it is.
+//   - JET_TUNE, the Jets' tuning (jet-look.js, TUNE), is a record of plain numbers: it is in s as it is.
 //   - A line that hands its value to an effect (fluidGL.setTuning(…), a field of a record being made) moves as its
 //     value, `return <the value>;`, and the loop hands the lever's answer to the effect, which stays where it was.
 //   - A line `if (<condition>) <effect>`, or one that opens a block of effects, moves as its condition: the lever says

@@ -435,7 +435,7 @@ const funnelAtMiddle = (m) => {
 
 /** This is the view that `cam` stands for: the tile lists step on from their last one while they find it here (tree.js, update). */
 const expectView = (m) => { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; };
-/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tree.js, TileSet). */
+/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tile-set.js, TileSet). */
 export function standAt(m, view) {
   m.st.view = view;
   refreshView(m);

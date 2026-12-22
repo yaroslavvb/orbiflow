@@ -150,7 +150,7 @@ export function softLayout(n1, m, maxN2) {
  * One pass lays its taps over the span itself, jittered where they would stand apart. Two passes lay taps1 * taps2
  * moments at equal distances over it: the first pass one at the start of each of taps1 equal parts of the span, the
  * second taps2 across one such part (chain-gl.js, runPlannedBlur). `tentT` is the span under the name the fluid's
- * flat shutter reads (fluid-gl-render.js), and `stepPx` the picture's way over the span, in CSS px.
+ * flat shutter reads (fluid-display-flat-shut.js), and `stepPx` the picture's way over the span, in CSS px.
  *
  * `prevStepPx` is the way of the frame drawn before, over its own step (0 after rest), from a caller that keeps it.
  * With it a fast frame on the full budget of taps gets its soft end (exposure.js; "the soft end of a fast frame's

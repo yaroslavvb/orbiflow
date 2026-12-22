@@ -85,7 +85,7 @@ const CLOCKS = {
   paintMesh: ask('clocks.paintMesh', 'mesh'),
   sync: (o) => { cell.log.push(`clocks.sync ${snap(o)}`); },
 };
-/** The page's word on the Clocks (page.js, clocksSync): the row's setOn. */
+/** The page's word on the Clocks (page-copies.js, clocksSync): the row's setOn. */
 const setOn = (...args) => { cell.log.push(`page.setOn${args.length ? ` ${args.length} arguments` : ''}`); };
 /** The pane as the block finds it (its own draw, blurInfo and renderPath), made anew for each side: the block writes over its members. */
 const paneOf = () => ({

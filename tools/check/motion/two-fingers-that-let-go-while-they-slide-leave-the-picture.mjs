@@ -9,7 +9,7 @@ import { contextOf, pick } from '../../lib/devices.mjs';
 // do), and how far the picture goes is the page's own count of it (fn.trip), in the picture's lengths: a run that
 // begins at v px a ms and ends at RUN_END is RUN_TAU (v - RUN_END) px long, at any frame rate.
 section('his note of Sat 5 Dec 2026, 16:45: two fingers that let go while they slide leave the picture running on, as one finger does (a zoom that was let go stayed, until his note of Sun 6 Dec, 16:09)', async () => {
-  const TAU = 500, END = 0.02, V = 0.54;                                  // (pattern-gestures.js: RUN_TAU, RUN_END; the hand's speed here, px a ms)
+  const TAU = 500, END = 0.02, V = 0.54;                                  // (release.js: RUN_TAU, RUN_END; the hand's speed here, px a ms)
   const errors = [];
   const pad = contextOf(pick('ipad-chrome')[0], { colorScheme: 'dark' });
   /**

@@ -5,7 +5,7 @@
 // 2 device px of line, moving 2.6 (measured on *642 at the laptop's size).
 //
 // Read on the GL tape's recording context (tools/lib/gl-tape.mjs): the fluid style is the one that hands the meter a
-// sample of a generator's line (chain-gl-layers.js, pushLineInst), and that sample's ink is the fluid mirror's.
+// sample of a generator's line (chain-gl-lines.js, pushLineInst), and that sample's ink is the fluid mirror's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChainGL } from '../src/chain-gl.js';

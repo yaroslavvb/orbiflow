@@ -18,7 +18,7 @@
 //
 //   turned   the picture at g x, now, against the picture at x at the time tau − s (the last such time that has been):
 //            the law of a symmetry that turns time round. Where the generator moves the colours, the picture at x
-//            has every ink turned as far as its colour is moved on (jets.js, tcRecolour), and `plain` beside it is
+//            has every ink turned as far as its colour is moved on (ink-palette.js, tcRecolour), and `plain` beside it is
 //            the same without the inks' turn
 //   onward   the same against the picture at x at the time s − tau: what a symmetry that keeps time's way would ask
 //   still    the same against the picture at x now

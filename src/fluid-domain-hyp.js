@@ -456,7 +456,7 @@ function startWalk({ tileSeen, domPants, C0, startC }) {
   _bfsM[6] = C0[6]; _bfsM[7] = C0[7]; _bfsM[8] = C0[8];
 }
 
-/** Every tile whose middle stands within the height `z`, from that first one on, in the exact order of tree.js's tilesWithin; `onHome` is told each of the home pair of pants. */
+/** Every tile whose middle stands within the height `z`, from that first one on, in the exact order of tile-walk.js's tilesWithin; `onHome` is told each of the home pair of pants. */
 function walkTiles({ geo, tileSeen, domPants, nbCentres, nbFlips }, z, onHome) {
   let qLen = 1;
   for (let q = 0; q < qLen && qLen < 60000; q++) {

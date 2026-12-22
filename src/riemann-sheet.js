@@ -1,7 +1,7 @@
 // The sheet of a turning Riemann sphere: what the fluid's shutter has to know of a frame in which a flat pattern's
-// sphere turned and the plane under it stood still (fluid-gl-render.js, renderEuclideanBranch). No GL here.
+// sphere turned and the plane under it stood still (fluid-display-flat.js, renderEuclideanBranch). No GL here.
 //
-// A drag, a scroll and a spin of that chart turn the sphere (movePattern and turnPattern, page.js), and the picture on
+// A drag, a scroll and a spin of that chart turn the sphere (movePattern and turnPattern, page-camera.js), and the picture on
 // it is carried rigidly. So the frame's sharp picture is painted once, as the screen shows it and a little past the
 // screen's sides (the sheet: one fold into the piece for each of its pixels), and the frame's moments are read from it
 // along the turn: a moment costs one read. The shutter of one pass folds every moment into the piece at every pixel,
@@ -227,7 +227,7 @@ export function sheetNodeWeight(j, n, soft) {
 }
 
 /**
- * What an exposure of two passes gives each of its moments, as the two shaders lay them (fluid-gl-render.js): `n1` is
+ * What an exposure of two passes gives each of its moments, as the two shaders lay them (fluid-shaders-chart-shut.js): `n1` is
  * a stride in moments, `n` the strides in one step of the picture and `soft` the soft end in steps. A short exposure
  * is 2·n1 − 1 moments about its middle, weighed n1 at the middle and one less for each moment away (two strides' box
  * laid over itself); the short exposures stand at the strides 1 to sheetNodes, each by sheetNodeWeight. The array has
@@ -266,7 +266,7 @@ export function sheetSoftEndOff(n, soft) {
 }
 
 /**
- * The moments of a frame read from the sheet (fluid-gl-render.js, renderEuclideanBranch). `reachPx` is the way of the
+ * The moments of a frame read from the sheet (fluid-display-flat.js, renderEuclideanBranch). `reachPx` is the way of the
  * whole exposure, the frame's travel and its soft end; `stepPx` the frame's travel alone; `nTaps` the fewest moments a
  * frame takes; `onePass` the moments the one pass would fold for this frame, which is the plan's by device and level
  * (plan-fluid-render.js, chartShutterTaps): this function asks nothing of the device itself. It fills `out`:

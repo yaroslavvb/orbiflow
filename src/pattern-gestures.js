@@ -1587,7 +1587,7 @@ export function attachPatternGestures(
    * Where the hand is that moves the picture, or last was (a run, a swipe being played out): { x, y, r }, px of the
    * picture's frame; r is half of how far two fingers are apart, 0 for one finger, a mouse, a wheel (whose hand is
    * the pointer) or a trackpad's twist. Null before any hand. A page that keeps a picture by a point asks it: what
-   * a slide is to be made into there depends on where the hand is (page.js, movePattern, of a rosette). The run two
+   * a slide is to be made into there depends on where the hand is (page-camera.js, movePattern, of a rosette). The run two
    * fingers leave is led from where the two were, with their distance, so that it sets out as it went under them;
    * a finger that stays on longer leads its own.
    * One finger or pen on the glass is played out through the screen-space smoother (stepSoftPos), a little behind the

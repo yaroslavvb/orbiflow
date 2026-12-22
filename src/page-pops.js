@@ -220,7 +220,7 @@ export function installViewPop({ $, views, setView, zoom, zoomBy, param = null, 
 }
 
 /**
- * Reload (#reset2). A press is the way home (`wayHome`, page.js): the picture goes home, or, with a generator chosen
+ * Reload (#reset2). A press is the way home (`wayHome`, page-places.js): the picture goes home, or, with a generator chosen
  * in Play's list, that generator comes to the middle (his note of Wed 16 Dec 2026, 13:03), and Play goes on through
  * either (his note of Thu 17 Dec 2026, 13:51). A long press or a right click opens the list of the surface's named
  * places (centre-pop.js), and the one under a mouse or a Pencil has its generator lit over the picture (`lightPlace`).

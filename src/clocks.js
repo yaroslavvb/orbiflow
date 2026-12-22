@@ -1053,7 +1053,7 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
       // At high z Gram–Schmidt subtracts nearly equal large terms.
       // A fourth-power error then feeds the next neighbour product;
       // on four handles a walk could invent dozens of nearby scrolls.
-      // Keep the raw product there (the same cutoff as tidyHigh in tree.js).
+      // Keep the raw product there (the same cutoff as tidyHigh in hyp.js).
       const pose = hyp && M[8] <= 512 ? (e.pose || (e.pose = tidyH(M))) : M;
       push(pose, mulTab[viBase + walls[w].vi], e.p, e, r, seq++, false);
     }

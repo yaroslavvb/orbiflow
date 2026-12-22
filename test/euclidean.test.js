@@ -402,7 +402,7 @@ test('both endpoints of the Twist slider reopen with their own winding frame', (
 
 // ---- the sites of a feature (until Sun 13 Dec 2026 euclid-sites.test.js)
 // A flat surface's pattern is laid by sites: where each feature stands in one cell of the lattice, turned and
-// mirrored as its copy there is (euclidean.js, modelOfEuclid: pointSites). A print draws a feature's figure once and
+// mirrored as its copy there is (euclid-model.js, modelOfEuclid: pointSites). A print draws a feature's figure once and
 // sets it down at every site of the feature. So two sites of one feature must be copies of each other: the motion
 // that takes the one site's frame to the other's has to be a symmetry of the pattern.
 //

@@ -127,7 +127,7 @@ const FLOW_HALF_PLANE_GLSL = `  if (uChart == 1) {
 
 // Lazy-compiled exact Lie-group hyperbolic flow blur for Fluid/Jets (Disc, UHP, Klein, Band).
 // Renders 1 sharp pass into shutSharpFbo and averages it over the moments of uTapsMat along exact PSU(1,1) /
-// PSL(2,R) flow curves (fluid-gl-render.js lays them in two or three passes, evenly over the step from the pose of the frame
+// PSL(2,R) flow curves (fluid-display-hyp-shut.js lays them in two or three passes, evenly over the step from the pose of the frame
 // before to this one), so outer edges blur smoothly along curved equidistant arcs with zero fold-budget drop-off.
 // uShaped: the pass that paints the screen weighs its moments by the shape of a fast frame's exposure (uTapW, of mean
 // 1: exposure.js, exposureWeights). At 0, as it stands when nothing sets it, they are alike.

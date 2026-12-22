@@ -1,5 +1,5 @@
 // fluid-shaders-display-e.js — The flat pictures of the fluid (DISPLAY_E_FS), in the plane and in the charts of it: Riemann's
-// sphere, the projective disc and the ring; and the pieces of it that the charts' shutter (fluid-gl-render.js) takes too.
+// sphere, the projective disc and the ring; and the pieces of it that the charts' shutter (fluid-shaders-chart-shut.js) takes too.
 
 import { GLOBE_SHADE_GLSL } from './gl-utils.js';
 import {
@@ -9,7 +9,7 @@ import {
 import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
-// (fluid-gl-render.js E_CHART_SHUT_FS, whose head the Riemann sheet's passes take too). What they write alike is written
+// (fluid-shaders-chart-shut.js E_CHART_SHUT_FS, whose head the Riemann sheet's passes take too). What they write alike is written
 // once, here: the uniforms they begin with, the screen's helpers, and the point of the chart under a pixel. Each shader
 // comes out character for character as it was written before (the take-outs' fluid-06).
 export const E_CHART_UNIFORMS_GLSL = `

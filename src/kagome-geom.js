@@ -7,7 +7,7 @@
 // and should lie over it, is painted again after the cells, as a coat, in the order of the colours (disc-paint-2d.js,
 // paintKagomeWeave, says why each rule is as it is).
 //
-// Both painters lay the same cells: chain-gl-layers.js (drawKagomeWeaveLayer, the card's) and disc-paint-2d.js
+// Both painters lay the same cells: chain-gl-weaves.js (drawKagomeWeaveLayer, the card's) and disc-paint-2d.js
 // (paintKagomeWeave, the 2D canvas's, where WebGL2 is not there). Until Mon 14 Dec 2026 each had its own copy of
 // this, line for line; this is the card's (its travel's level of detail is two arguments the 2D painter gives as 1).
 // Each painter keeps only its own way of laying a polygon (`emit`) and of keeping a cell's three layers (`cellOf`).

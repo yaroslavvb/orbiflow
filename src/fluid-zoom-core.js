@@ -21,7 +21,7 @@ export const DETAIL_TAU_S = 0.45;
 const detailWeightNow = (detailTimer) => quintic01(detailTimer / DETAIL_TAU_S);
 
 /**
- * A zoom child's shutter fade one frame on (the hyperbolic child's in fluid-gl-render.js bindHypChildDisplay, the
+ * A zoom child's shutter fade one frame on (the hyperbolic child's in fluid-display-uniforms.js bindHypChildDisplay, the
  * sphere child's in its composite): the target where the fade is not yet a number; whole where the target is whole and
  * the fade nearly so; else 0.60 of the way up or 0.25 of the way down, per frame and not per second.
  */

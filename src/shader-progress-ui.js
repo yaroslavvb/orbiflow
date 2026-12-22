@@ -1,5 +1,5 @@
 // shader-progress-ui.js — Non-blocking progress bar overlay for async WebGL2 shader compilation, and for whatever
-// else of the page takes long enough to be told of (the solve of a time reversal: fluid-loop.js, turnSolveProgress).
+// else of the page takes long enough to be told of (the solve of a time reversal: fluid-turn-solve.js).
 // Uses macrotask timers only (never requestAnimationFrame) so it never competes with the frame pacer.
 //
 // A source of progress is { subscribe(fn, { immediate }), getState() }, and a state { active, label, total, done,

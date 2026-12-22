@@ -346,7 +346,7 @@ const fits = (m, d, grp) => !!(m && d && grp && d.kind === grp.kind && m.kind ==
 /** The matrix that carries a point of the picture to the frame the generators are told in. */
 function fromPicture(kind, m, d, P) {
   // (the generators are told in the frame of the surface's own piece, the picture in that of the fluid's, which may
-  // have a middle of its own: fluid-domain.js, openDomainH)
+  // have a middle of its own: fluid-domain-kernel.js, openDomainH)
   if (kind === 'H') return d.mid ? mul3(d.midInv, P.M) : P.M;
   return invIso(kind, kind === 'E' ? m.st.view : P.view);
 }

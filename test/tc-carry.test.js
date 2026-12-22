@@ -23,7 +23,7 @@ const AHEAD = 0.25;
 const hyp = (x) => [x[0], x[1], Math.hypot(1, x[0], x[1])];
 const dH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]));
 
-// (a piece with a cusp or a funnel may have a middle of its own, fluid-domain.js, openDomainH: what stands in its frame is
+// (a piece with a cusp or a funnel may have a middle of its own, fluid-domain-kernel.js, openDomainH: what stands in its frame is
 // told here in the frame of the surface's own piece, which the assignment is told in)
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const picOwn = (m, d) => mul(d.midInv || I, picToDomMatrix(m, d).M);

@@ -19,7 +19,7 @@
 export const STAMP_FILE = 'orbiflow-coi-sw.js';
 /** One look a minute at most, and the first this long after the load: a tab that the browser brings back may come out of its own store, however old. */
 export const LOOK_EVERY_MS = 60000, FIRST_LOOK_MS = 5000;
-/** Nothing moves once no picture has been drawn, and no hand has been on the page, for this long (page-fidelity.js). */
+/** Nothing moves once no picture has been drawn, and no hand has been on the page, for this long (page-telemetry.js). */
 export const STILL_MS = 1000;
 // While something moves, how long until it is asked again whether it still does; and how long a host may take to answer
 const AGAIN_MS = 2000, ANSWER_MS = 20000;

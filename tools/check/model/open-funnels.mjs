@@ -17,7 +17,7 @@ section('open funnels', async () => {
   // (the way into the funnel from the middle of the picture, as a drag of the picture on the screen: the funnel the
   // middle stands in, or with none the funnel of the tile the page stands on, whose cuff a slider holds in its place
   // (tree.js, setLength); turned by `skew`. The picture goes the other way from the eye. In strokes of 40 px, the way
-  // asked anew for each: a surface with a funnel is aimed (page.js, AIM), and a stroke across the way to the end it
+  // asked anew for each: a surface with a funnel is aimed (funnel-aim.js, AIM), and a stroke across the way to the end it
   // keeps swings the picture as it goes, so a long stroke ends somewhere else than where it set out for. A px here is
   // one of a disc 580 px across, as this window had it when the strokes were measured: what a stroke does goes by the
   // disc, and a wide window's picture is larger since Sat 12 Dec 2026.)

@@ -62,7 +62,7 @@ const SOFT_SCALE_MIN = 0.4, SOFT_SCALE_MAX = 1.25;
 // looked at on a screen: `msoft=<from>,<full>` (in the query or the hash; CSS px a frame on a picture of
 // SOFT_SPAN_PX), `msoft=0` for a whole soft end on every moving frame, whatever its speed. Owner: this module.
 // Default: the two sizes above. What may change it: the address the page was opened with, read once at its start
-// (page.js), and nothing after that. (`mblur=1` is the plain box at every speed, `mblur=0` no exposure at all.)
+// (page.js, parseSoftSizes), and nothing after that. (`mblur=1` is the plain box at every speed, `mblur=0` no exposure at all.)
 let softFrom = SOFT_FROM_PX, softFull = SOFT_FULL_PX;
 
 /** The two sizes an address asks for, or null when it names none: `msoft=6,12`, `msoft=0` (the same as `0,0`). */

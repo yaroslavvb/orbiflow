@@ -5,7 +5,7 @@
 // of pants outside the crown's neck is flat: the neck is the segment between the two cone points, there and back, and
 // both lie ON it. Measured from its neck, the crown left them no cell: no ring round either, and the crown's band, held
 // back by nothing but its own mirror image, filled the collar in the one colour. There the crown is now measured from
-// a curve within its collar (pattern.js, neckDepth), as an open funnel is from one beyond its cuff.
+// a curve within its collar (collars-h.js, neckDepth), as an open funnel is from one beyond its cuff.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, mdot, dist, det, tx } from '../src/hyp.js';

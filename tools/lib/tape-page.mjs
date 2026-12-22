@@ -3,7 +3,7 @@
 // Math.random. Nothing here waits, draws or reads the real time: the same script gives the same run on any machine.
 //
 // It is what a cell's device row is made of. src/ tells a phone by the window's and the screen's size and by the
-// pointer (fluid-gl-programs.js detectDevice, governor.js detectGovernorDevice), a tablet by the pointer, by touch
+// pointer (fluid-gl-programs.js detectDevice, device-profile.js detectGovernorDevice), a tablet by the pointer, by touch
 // points and by the user agent, and a card by the renderer string and its limits: each is set here.
 //
 // installPage() puts these on globalThis, as a browser has them (window is globalThis). It is meant for a worker

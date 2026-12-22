@@ -9,7 +9,7 @@ import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 // functionality. So the rosettes need to be checked". After the note of 22:39 the picture was held with all of it
 // inside the round pool of a rosette's fluid: at zoom 1 that left no room, so a finger moved nothing until the picture
 // was zoomed in, and it could not be zoomed out at all (his "zoom out" was read as zooming in). Now the point is tied
-// to the middle of the picture by a leash (2.304: euclidean.js, ROSETTE_REACH), the same at every zoom, so a finger
+// to the middle of the picture by a leash (2.304: euclid-rosette.js, ROSETTE_REACH), the same at every zoom, so a finger
 // slides the picture at every zoom and no zoom about the middle moves it; the picture is zoomed out to half size
 // (ROSETTE_ZOOM_MIN), where the whole pool is in it; and beyond the pool nothing is painted (fluid-gl.js,
 // SPARK_LIT_FS: the sparks and specks of the pool were laid into the corners of the fluid's square, unseen until the
@@ -20,7 +20,7 @@ import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 // point: the point stands in the middle of the picture for good, and the hand's gestures are made into the two
 // motions that leave it there: a slide (one finger, a mouse, two fingers on a trackpad, the place between two
 // fingers) is the turn about the point that fits it best, a turn of two fingers about each other is a turn about
-// the point, and a zoom is about the point (euclidean.js, rosetteLocked, rosetteTurn, rosetteShare).
+// the point, and a zoom is about the point (euclid-rosette.js, rosetteLocked, rosetteTurn, rosetteShare).
 section('his notes of Sun 6 Dec 2026, 12:46 and 16:00: a rosette is kept by its point in the middle of the picture; one finger turns it about the point, two fingers turn it and zoom it about the point, down to half size, where its pool is whole and nothing is painted beyond it; the plain plane slides on its leash', async () => {
   const REACH = 0.8 * 2.88, LEAST = 0.5;
   const frame = (pg) => pg.evaluate(() => {

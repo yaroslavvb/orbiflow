@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 
 section('his note of Mon 7 Dec 2026, 21:30: a rosette kept by its point opens whole ("for the star six dot, the default view is too zoomed in. It should really show the whole rosette by default")', async () => {
   const err0 = errors.length;
-  const WHOLE = 3.2, POOL = 0.96 * 3.2, VIEW = 2.88;                       // (euclidean.js: ROSETTE_WHOLE, ROSETTE_VIEW; fluid-domain.js: where a rosette's ink ends)
+  const WHOLE = 3.2, POOL = 0.96 * 3.2, VIEW = 2.88;                       // (euclid-rosette.js: ROSETTE_WHOLE, ROSETTE_VIEW; fluid-domain.js: where a rosette's ink ends)
   const his = { viewport: { width: 1728, height: 929 }, colorScheme: 'dark' }, desk = { viewport: { width: 1100, height: 800 }, colorScheme: 'dark' };
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
   const jetsUp = (pg) => pg.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'jets' && fl.ready && fl.active && !s.moving && !!window.orbiflow.jets(); }, null, { timeout: 20000 }).then(() => true, () => false);

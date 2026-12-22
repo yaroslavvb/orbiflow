@@ -72,7 +72,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
 
   // The marks of the group, shown or hidden. They had a key in the bar from Fri 4 Dec 2026; since his note of Tue 8 Dec
   // 2026, 14:36, a letter does it: "get rid of the generator icon and instead ... I can press G to ... turn it on and G
-  // to turn it off again, but I don't need a button for it" (page-ui-input.js has the key). An address still says
+  // to turn it off again, but I don't need a button for it" (page-keyboard.js has the key). An address still says
   // marks=0 or marks=1 where they are not as the print has them, and fn.setMarks is the checks' way.
   function setMarks(on, quiet = false) {
     on = !!on;

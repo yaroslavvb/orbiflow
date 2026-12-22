@@ -146,7 +146,7 @@ float softLight(float part) {
  * inkOverGLSL(fn, dyeOnly) writes `vec4 fn(vec4 dye, vec3 base, vec3 ground, float globeShade, float specMask,
  * float rimSoft, float rimCov)`, the shine laid over such a colour, then the rim's soft edge and its coverage. The
  * sphere's shaders (fluid-sphere-display-shaders.js: sphereInkBase, shadeSphereInkOver) and the Euclidean charts' shutter
- * (fluid-gl-render.js: euclidInkBase, shadeEuclidInkOver) take them under names of their own, each text as it was
+ * (fluid-shaders-chart-shut.js: euclidInkBase, shadeEuclidInkOver) take them under names of their own, each text as it was
  * written before, character for character. With `dyeOnly` the shine is off where uDyeOnly says so (the shutter, whose
  * SHADE_FLUID_GLSL declares it); the sphere's has no such switch. The still frames' shading, shadeFluidLod
  * (fluid-shaders-shade.js), has relief terms of its own by magnification and level (mag, lod) and stays apart.

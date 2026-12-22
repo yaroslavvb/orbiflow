@@ -334,7 +334,7 @@ test('22*∞, the crown\'s neck through both cone points: each cone point has it
   // all, and the crown's own rim kept to 0.84 of the way to the mirror, turning back before the corner (where the
   // mirror is infinitely far) at the horocycle a cusp is measured by. His question that day, of 22*22: "why does the
   // Voronoi diagram have everything the same color, is it a bug?" Now the crown is measured from the curve d within
-  // its collar, d = 0.84 of the way to the mirror where it comes nearest and ln 2 at most (pattern.js, neckDepth):
+  // its collar, d = 0.84 of the way to the mirror where it comes nearest and ln 2 at most (collars-h.js, neckDepth):
   // a cone point's cell reaches d along the neck (or to the next cone point) and d / 2 across it, and the crown's
   // rim stays between that curve and the neck, nowhere near the corner.
   for (const L of [1.2, 2.4, 4]) {

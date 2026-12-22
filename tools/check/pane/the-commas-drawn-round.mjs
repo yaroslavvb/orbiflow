@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 
 // ---- the famous ones
 // His note, Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make it smoother".
-// A copy 16 px large or more is drawn as a curve (disc.js: COMMA_ROUND_PX, roundKeep); a smaller one keeps its straight
+// A copy 16 px large or more is drawn as a curve (paint-2d.js: COMMA_ROUND_PX, roundKeep); a smaller one keeps its straight
 // sides, where no corner can be seen. (What the curve is: test/commas-round.test.js.)
 section('the commas drawn round', async () => {
   // the picture's own drawing calls from here on: the curves and the straight sides laid on its paths

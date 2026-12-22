@@ -27,7 +27,7 @@
 // 1.6 is the whole near side and 0.9 leaves the rim out, which the globe draws many times smaller).
 //
 // Where the generator moves the colours, "carried in its colours" is the law: the same map, with every ink turned as far
-// as its colour is moved on (jets.js, tcRecolour), against the picture as much later as the generator costs, or at the
+// as its colour is moved on (ink-palette.js, tcRecolour), against the picture as much later as the generator costs, or at the
 // same moment where it costs no time. "Carried" beside it is then the same without the inks' turn.
 import fs from 'node:fs';
 import os from 'node:os';

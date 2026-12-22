@@ -76,7 +76,7 @@ const FORMS = {
   tablet: { win: [1180, 820], screen: [820, 1180], dpr: 2, hz: 120, coarse: true, ua: UA.ipadChrome, maxTouchPoints: 5 },
   desk: { win: [1512, 945], screen: [1512, 982], dpr: 2, hz: 60, coarse: false, ua: UA.mac, maxTouchPoints: 0 },
 };
-/** A renderer and its card for each class a form can be given by classifyGpu (src/governor.js) on the page. */
+/** A renderer and its card for each class a form can be given by classifyGpu (src/device-profile.js) on the page. */
 const CAN = {
   desk: {
     desktop_high: ['Apple M3 Max', DESKTOP],

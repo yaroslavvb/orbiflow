@@ -131,7 +131,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // The way of the frame drawn before, in CSS px over its own step: the soft end of a fast frame's exposure reaches no
   // further back than the picture really came (exposure.js), so the first moving frame after rest has none. Rest is a
   // frame drawn sharp, a pane hidden or drawn by another shutter, or no frame for longer than the pacer itself takes
-  // for a new start (loop.js, FRESH_GAP_FRAMES).
+  // for a new start (motion-60hz.js, FRESH_GAP_FRAMES).
   let stepBeforePx = 0, stepBeforeAt = -Infinity;
   const noteRest = () => { stepBeforePx = 0; };
   const stepBefore = (motion) => {
@@ -501,7 +501,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   // `echart`: { id (1 projective, 2 Riemann), cx, cy, Rpx (CSS px, y down), param (projR or stereoR), riemannView,
-  // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-loop.js, buildFrameMotion), its
+  // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;

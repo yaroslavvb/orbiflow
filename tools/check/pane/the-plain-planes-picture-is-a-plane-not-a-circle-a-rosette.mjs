@@ -58,7 +58,7 @@ section('his note of Sat 5 Dec 2026, 17:03: the plain plane\'s picture is a plan
   // -- zoomed out: to half size and no further (his note of Sun 6 Dec 2026, 12:46; until then a rosette was not
   // zoomed out past the plane it opens with). On the plain plane; the section of that note has the others.
   {
-    const REACH = 0.8 * VIEW, POOL = 0.96 * 3.2;                           // (euclidean.js: ROSETTE_REACH; fluid-domain.js: where a rosette's ink ends)
+    const REACH = 0.8 * VIEW, POOL = 0.96 * 3.2;                           // (euclid-rosette.js: ROSETTE_REACH; fluid-domain.js: where a rosette's ink ends)
     await type(P, '.', '•'); await jetsUp(P);
     const z = await P.evaluate(() => window.orbiflow.setZoom(0.25)); await rest(P);
     const g = await frame(P);

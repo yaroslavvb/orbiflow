@@ -32,7 +32,7 @@ export const turnBetween = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2
 
 /**
  * Where a slider's number comes to rest: on `own` when it is within `snap` of it, and where the hand left it
- * otherwise. A radial view's number rests on the one its surface gives it (page.js, param), so that a hand can put it
+ * otherwise. A radial view's number rests on the one its surface gives it (page-view-card.js, param), so that a hand can put it
  * back; with no `own`, or no `snap`, nothing rests anywhere.
  */
 export const restOn = (v, own, snap) => (Number.isFinite(own) && snap > 0 && Math.abs(v - own) <= snap + 1e-9 ? own : v);

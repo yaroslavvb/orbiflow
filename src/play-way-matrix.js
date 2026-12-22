@@ -189,10 +189,10 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
 
   /**
    * Where a way's generator is in the picture as it stands: the point a turn keeps, a horocycle's foot, the foot of
-   * the picture's middle on the line of a mirror, a glide or a slide. As centre-pop.js's findSpecialTarget gives a
+   * the picture's middle on the line of a mirror, a glide or a slide. As place-target.js's findSpecialTarget gives a
    * place: { kind, p }, and on the hyperbolic plane the slide S that brings p to the middle. Null where the way
    * follows no generator, or one with no place of its own (a slide of the plane), or a horocycle: a point at infinity
-   * is brought near by its place (wayPlace, and centre-pop.js's findSpecialTarget, which knows how deep it may go).
+   * is brought near by its place (wayPlace, and place-target.js's findSpecialTarget, which knows how deep it may go).
    * His note of Wed 16 Dec 2026, 13:03: "if I selected a trajectory like orbit 4 or orbit 6, then just a single click
    * on the reset should center on the generator, so I can orbit it more clearly."
    */

@@ -134,7 +134,7 @@ export function euclidChartNext(chart, subtype = 'wallpaper') {
   return 'conformal ring';
 }
 
-// ---- SO(3) helpers for Riemann sphere view (I3 and mul3 are hyp.js's; dot3, cross3, norm3 tc-group.js's) ----
+// ---- SO(3) helpers for Riemann sphere view (I3 and mul3 are hyp.js's; dot3, cross3, norm3 gl-math.js's) ----
 
 function fixSO3(M) {
   if (!Array.isArray(M) || M.length !== 9 || !M.every(Number.isFinite)) return I3.slice();

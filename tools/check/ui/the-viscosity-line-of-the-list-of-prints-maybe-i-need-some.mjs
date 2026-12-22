@@ -7,7 +7,7 @@ import { section, errors, ok, waitFrames, settled, open } from '../harness.mjs';
 // plane, the picture's corners 2.88 from the point: the pool's end was out of sight on every side, and of the flower
 // the middle alone was to be seen. He had zoomed out to 0.65, where the pool just fitted his picture's height. Now a
 // rosette kept by its point, with a fluid, opens whole: the picture's nearer side is 3.2 from the point, the half
-// side of the fluid's square (euclidean.js: ROSETTE_WHOLE, rosetteWhole, flatFit; disc.js: setWhole). The plain
+// side of the fluid's square (euclid-rosette.js: ROSETTE_WHOLE, rosetteWhole, flatFit; disc.js: setWhole). The plain
 // plane, which has no point, and a rosette beyond the fluid, which has no pool, open as they did.
 section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of prints ("maybe I need some kind of a viscosity parameter") leaves the picture in sight while it is tuned, and the keyboard reaches it', async () => {
   const err0 = errors.length;

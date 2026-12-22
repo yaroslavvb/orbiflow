@@ -1,4 +1,4 @@
-/* Orbiflow UI stylesheet. Its colours follow <html data-theme>, which is always "dark" or "light" (page.js). */
+/* Orbiflow UI stylesheet. Its colours follow <html data-theme>, which is always "dark" or "light" (page-theme.js). */
 
 :root {
   --ink: #1a1a1f; --muted: #52514a; --faint: #8a8a93; --hairline: #e5e5ea; --card: #f7f7f8; --ground: #ffffff;
@@ -1161,7 +1161,7 @@ html.toy .status { height: calc(2 * 1.3em); overflow-y: auto; font-size: 13.5px;
 html.toy #startover { height: 34px; margin-top: 2px; }
 html.toy .cards { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 6px; min-height: 130px; max-height: 42vh; padding: 6px 8px; border: 1px solid var(--hairline); border-radius: 8px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 /* (the cuts' cards as tabs on a page that is not the compact one: html.cut-tabs, more than one cut. One card open, the
-   others its tabs on one line, as on the phone: his note of Fri 11 Dec 2026, 18:15, page.js syncOpen) */
+   others its tabs on one line, as on the phone: his note of Fri 11 Dec 2026, 18:15, page-layout.js syncOpen) */
 html.cut-tabs .cards { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 6px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 10px; }
 html.toy .card, html.toy .card-head, html.cut-tabs .card, html.cut-tabs .card-head { display: contents; }
 html.toy .card-pick, html.cut-tabs .card-pick { order: 1; flex: none; justify-content: center; gap: 5px; width: clamp(48px, calc((100% - 90px) / var(--n, 1) - 6px), 64px); height: 38px; padding: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); }
@@ -1429,7 +1429,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
    underneath the Orbiflow controls on the right, they should really be used". So on every window that is wider than it
    is tall: a tablet on its side, a laptop, and Spacesheep's frame on either. A phone on its side keeps its column (the
    block "Landscape touch side-column layout" above), an upright screen its page. `html.bleed` is on the page unless the
-   address says opt=layout.bleed:0 (page.js), which gives the layouts of before.
+   address says opt=layout.bleed:0 (page-layout.js), which gives the layouts of before.
    The page's column is .app itself, at the window's right, and the picture is taken out of it and fixed to the window.
    The card is the column's ground (.app::after), as opaque as the sheet that the (i) opens, which is the card he names;
    it is not blurred, since a blur over a picture that moves is worked out anew at every frame. It is no wider than

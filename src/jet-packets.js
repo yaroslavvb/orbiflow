@@ -218,7 +218,7 @@ function jetPacket(j, ji) {
   const u = (j.up && TUNE.up > u0 ? TUNE.up : u0) * j.gain;
   const ink = inkOfJet(j);
   // The colour it had a step before. A window lays a stream's ink in the colour of the moment the fluid left the
-  // nozzle, between the two (zStreamInk of fluid-zoom-core.js): a ramp of colour laid whole at every step is a stair.
+  // nozzle, between the two (zStreamInk of stream-ink.js): a ramp of colour laid whole at every step is a stair.
   // (Not asked on the sphere, whose window lays the soft spot.)
   let colorWas = null;
   if (kind !== 'S') { readBeat(j, now.t - step, false); colorWas = shade(ink); }

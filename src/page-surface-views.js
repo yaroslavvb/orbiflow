@@ -15,7 +15,7 @@
 //   - A choice holds for its surface while the page is open, and the address says it (`sv`).
 //   - The figure is what the scissors cut, what Unfold opens and what Zip it up makes: while any of them is up the
 //     figure is in front, and the key stands aside (page.css). The drawing comes back after.
-// The page asks drawing() as it draws the Surface (page-loop.js, draw3), and load() as it takes up a surface.
+// The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
 import { sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';

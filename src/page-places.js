@@ -128,7 +128,7 @@ export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
     if (u >= 1) { page.hand.glide = null; page.hand.probedSlideId = null; parts.pane.settleAll(); if (!page.hand.inTick) parts.pane.panePush(false); parts.cuts.refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; parts.url.address(); return false; }
     return true;
   }
-  /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
+  /** The picture, at home, is moved so that `target` stands in its middle (place-target.js, findSpecialTarget; play-controller.js, wayTarget). */
   function moveToTarget(target) {
     if (!target) return;
     if (target.kind === 'S') {

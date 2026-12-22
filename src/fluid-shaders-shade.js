@@ -158,7 +158,7 @@ const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
 uniform float uHasLinMip;
 uniform float uLinMipShift;
 `;
-// The ink as light, averaged by halves (uLinMip: fluid-gl-render.js makes it): one of these averages over the ground.
+// The ink as light, averaged by halves (uLinMip: fluid-display-mip.js makes it): one of these averages over the ground.
 export const LIN_MIP_OPTICAL_GLSL = LIN_MIP_UNIFORMS_GLSL + `
 vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
   vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));

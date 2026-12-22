@@ -14,7 +14,7 @@
 // Poincaré's disc is r = tanh(rho/2) and Klein's r = tanh(rho): the same kind of picture, each with painters of its own
 // from before. None of these four keeps angles: along the radius the picture's scale is R f'(rho), across it
 // R f(rho)/sinh(rho), R the rim's radius in px. A line of the plane is neither a circle nor straight in them: it is
-// drawn through its points (chart.js, lineCurve). Pure: no DOM.
+// drawn through its points (chart.js, radialCurve). Pure: no DOM.
 
 
 import { RADIAL_ID } from './chart-ids.js';

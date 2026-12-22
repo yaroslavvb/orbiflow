@@ -7,7 +7,7 @@ import { section, ok, open, rest } from '../harness.mjs';
 // that a ribbon's outline fell between the pixels and came out as dashes; a mirror was laid as 6 straight pieces
 // while the picture moved (40 at rest), so a short arc near the rim was half a hexagon and a long one had a corner
 // in it; and a fast frame's blur, one pass of 8 moments at the same 8 places for every pixel, showed each edge as 8
-// copies. Now a moving picture is never drawn under one pixel to the CSS pixel (chain-gl.js, tierScaleOf), a line
+// copies. Now a moving picture is never drawn under one pixel to the CSS pixel (chain-gl-geom.js, tierScaleOf), a line
 // is laid as the arc it is (arcs.js), the same at every level, and the one pass takes each pixel's moments at
 // places of its own (motion-60hz.js, 4).
 section('lines stay round while the picture moves', async () => {

@@ -330,7 +330,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   /**
    * The thin lines of the half-plane's moving picture, likewise settled on the screen: the way from each place of the
-   * domain to the nearest of them, and the ink there (chain-gl-layers.js, drawLineField). In the atlas a line is a
+   * domain to the nearest of them, and the ink there (chain-gl-ribbons.js, drawLineField). In the atlas a line is a
    * pixel and a quarter wide at the domain's own scale, so near the top it was drawn five times as wide, and the net of the
    * pieces' outlines stood out while a hand moved the picture and was gone when it stopped (his note of Fri 11 Dec 2026,
    * 22:04: "the outline of the thing just appears and disappears"). 8 MB, for any number of features.
@@ -587,7 +587,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   /**
    * The half-plane's marks and mirrors, and the band's, in no atlas (they would swell towards the top as its bands did): the still
-   * picture's own painter lays those it is given (page-scene.js, marksAlone) over the folded picture, and before the
+   * picture's own painter lays those it is given (page-scene-reach.js, marksAlone) over the folded picture, and before the
    * shutter, so that they go through it with the print. Drawn over the finished frame they rode sharp on blurred bands,
    * against the rule he gave one layer at a time (3 Dec 2026 the mirror lines, 4 and 9 Dec the generators: "The
    * generators are exhibiting significant ghosting"; DESIGN_PRINCIPLES.md, principle 3).

@@ -80,7 +80,7 @@ const hueOf = (r, g, b) => {
 /**
  * How a turn that moves the colours changes an ink, as jets.js recolours a stroke (tcRecolour): the ink nearest in
  * hue to the colour c takes the hue of the colour perm[c]. [[hue of c, how far its hue is turned]…], in turns of the
- * colour wheel; null where the turn moves no colour. `inkOf(n, c)`: the ink of the colour c of n (jets.js, tcInk).
+ * colour wheel; null where the turn moves no colour. `inkOf(n, c)`: the ink of the colour c of n (ink-palette.js, tcInk).
  */
 export function turnHues(n, perm, inkOf) {
   if (!(n > 1) || !perm || typeof inkOf !== 'function') return null;

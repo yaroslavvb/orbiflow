@@ -13,7 +13,7 @@
 // The other prints lay their shapes out by the chart in painters of their own (the Scrolls and the Clocks on their
 // layer, Draw's strokes, the Weave, the Kagome and the Ripples in shaders of their own) and have no radial view yet.
 // Under them the page shows a radial view gray in the view's card, takes none from a link, and goes back to
-// Poincaré's disc when one of them is chosen (page.js: setChart, setPrint, the load).
+// Poincaré's disc when one of them is chosen (page-charts.js, page-print.js and page-load.js).
 //
 // Which print it is, is asked here and nowhere in the page (test/by-case.test.js): a print that gains a radial pass
 // gets its line in this table, and test/plan-views.test.js says what the line must come with.

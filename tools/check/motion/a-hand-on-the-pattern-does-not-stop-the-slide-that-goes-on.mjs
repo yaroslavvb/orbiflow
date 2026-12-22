@@ -3,7 +3,7 @@ import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 // ---- his note of Sun 6 Dec 2026, 16:01: "in the Rosetta you have to press play, but as soon as I touched it, the play
 // stopped. I think, uh, the play should continue. It should not get interrupted by moving around". Until then a
 // finger on the pattern stopped the slide that goes on, as it catches a picture that coasts (a choice of mine, which
-// he had not judged). Now the hand moves the picture and the slide goes on (page.js, handOnPlay): a rosette turns on
+// he had not judged). Now the hand moves the picture and the slide goes on (play-controller.js, handOnPlay): a rosette turns on
 // about its point (the section above); a globe turns on about the same point of its pattern, wherever the hand
 // has taken it, and a flat pattern slides on along the same direction of its own (carryPlay); on the hyperbolic
 // plane the pattern streams on through the middle of the picture while the hand is at work, and once the hand has

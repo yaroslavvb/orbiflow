@@ -2,7 +2,7 @@
 // with a cusp or a funnel). Pure maps and one small texture.
 //
 // On the surface's own piece the ink ends in a cusp at one height, the same in every cusp: there the display goes over
-// from the fluid's grid to the cusp's own (fluid-shaders-display.js, blendCuspInkH), which no ink reaches. A piece that
+// from the fluid's grid to the cusp's own (fluid-shaders-parts-h.js, blendCuspInkH), which no ink reaches. A piece that
 // is several copies of the surface has more cusps, each several times as wide. Grids of their own would end the ink at
 // a height of theirs, nearer to the tip than in the surface's own picture, and there are only MAX_FLUID_CUSPS of them.
 // So on such a piece no cusp has a grid of its own, and the display takes the ink times this veil: all of it up to the
@@ -10,7 +10,7 @@
 //
 // In a funnel the surface's own piece lets the ink out to a round edge about its middle. On a copied piece such an edge
 // would stand nearer to the cuff on one copy than on the next. There the ink goes out to one distance from the cuff, as
-// far as the fluid's grid holds on the farthest copy (fluid-domain.js, inkEnds: `flare`).
+// far as the fluid's grid holds on the farthest copy (fluid-domain-ends.js, inkEnds: `flare`).
 //
 // Both are told in the surface's own measure, so the veil is the same on every copy, and a picture that has the law of
 // "Time + Color" keeps it. They are read off the place p by rows of three numbers, one for each tip and each cuff that

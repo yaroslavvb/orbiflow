@@ -198,6 +198,6 @@ test('what stands behind a sheet of the figure is hidden, and what stands before
     const c = P.pieces[0].c, far = hiddenBehind(m.pos, m.n, m.tri, m.m, viewFrom([0, y, 0]), [[c[0], c[1] - Math.sign(y) * 1.5, c[2]]], CORNER_BEAD, null, [0.02, 0.02]);
     assert.deepEqual(far, [true], `${s}: a point behind it`);
   }
-  // a ball alone has no sheet, and hides by itself (gl3.js, labelCovered)
+  // a ball alone has no sheet, and hides by itself (gl3-names.js, labelCovered)
   assert.equal(buildExtendedMesh(figureOf('532').P).shade, null);
 });

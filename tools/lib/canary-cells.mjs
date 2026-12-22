@@ -10,7 +10,7 @@ import { sigTextOf } from '../../src/signature.js';
 import { sphereChartsFor, sphereSubtype } from '../../src/sphere-chart.js';
 import { SURFACES, cellId, hashOf } from './golden.mjs';
 
-// page.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
+// page-play.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
 const movesOnItsOwn = (p) => ['jets', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
 
 function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
@@ -52,7 +52,7 @@ function listedPrints() {
   return prints;
 }
 
-// Mirror page.js's noPrintOn for the one family whose menu hides entries.
+// Mirror print-on.js's noPrintOn for the one family whose menu hides entries.
 function offered(model, print) {
   if (!model.st.rosette || isMotif(print) || print === 'draw' || print === 'commas') return true;
   return movesOnItsOwn(print) && rosetteStreams(model.st.rosette);

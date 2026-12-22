@@ -50,7 +50,7 @@ function overlayOf(model, base, pane) {
 
 const FLAT = ['o', '2222', '333', '442', '632', '*632', '*442', '*333', '*2222', '2*22', '4*2', '3*3', '22*', '22x', '**', '*x', 'xx'];
 const FRIEZE = ['ii', '*ii', 'i*', 'ix', '22i', '2*i', '*22i'];
-// (a rosette of more than twelve symmetries, such as ∗(12)•, takes neither the Jets nor the Clocks: page.js, noPrintOn)
+// (a rosette of more than twelve symmetries, such as ∗(12)•, takes neither the Jets nor the Clocks: print-on.js, noPrintOn)
 const ROSETTE = ['2.', '3.', '4.', '5.', '6.', '(12).', '*.', '*2.', '*3.', '*4.', '*5.', '*6.'];
 const ROUND = ['332', '432', '532', '*332', '*432', '*532', '3*2', '225', '226', '*225', '*226', '2*3', '2*4', '55', '*55', '5*', '5x', 'x', '*'];
 const HYP = ['237', '*237', '2223', '*2223', '3333', '*3333', '4*3', '3*4', '222x', '22o', 'o2', 'oo', '*642', '24i', '23i', '*23i', 'iii', '3*i', '23f'];

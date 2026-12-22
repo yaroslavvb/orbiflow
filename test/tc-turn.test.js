@@ -324,7 +324,7 @@ test('a turn that moves the colours: the film\'s ink is turned as far as the jet
 // The class is every piece the engine runs backwards: mirrors that turn time round and cuts that no mirror stands
 // on, flat and hyperbolic, with a cusp and with a funnel.
 
-/** The mark's own walk (fluid-turn-gl.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
+/** The mark's own walk (fluid-turn-shaders.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
 function foldHome(turn, x, most = 96) {
   const H = turn.kind === 'H', walls = turn.walls, p0 = turn.p0;
   let qx = x[0], qy = x[1], qz = x[2] === undefined ? 1 : x[2], side = 0;

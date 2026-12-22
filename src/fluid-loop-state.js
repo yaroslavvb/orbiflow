@@ -9,7 +9,7 @@ export const createLoopState = () => Object.seal({
   fluidMode: 'draw', jetsMode: 'pan', clocksMode: 'pan',
 
   // ---- how the print is set
-  jetsLook: '',                              // `glow` or `fill` (jets.js, setJetLook)
+  jetsLook: '',                              // `glow` or `fill` (jet-look.js, setJetLook)
   styleOverrides: {},                        // the settings of the Jets' style that are not the look's own (jet-style.js)
   jetsViscosity: JETS_VISCOSITY,
   jetsMultiscale: MULTISCALE_DEFAULT,        // page-wide multiscale toggle (ONE_SCALE when false)

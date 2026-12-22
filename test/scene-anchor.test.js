@@ -1,7 +1,7 @@
 // scene-anchor.test.js — the list of marks the page keeps from one view to the next is that of the view as it stands,
 // whoever walked the tiles last and however the view was set.
 //
-// The list (pattern.js: scene) is kept in the coordinates of an anchor of the tiles (tree.js: createIncrementalTiler)
+// The list (pattern.js: scene) is kept in the coordinates of an anchor of the tiles (tiler.js: createIncrementalTiler)
 // and moved by the steps of the view (model.js: advanceCam). Two things put it at another place, both found Sat 12 Dec
 // 2026 behind the browser check "the slide goes along a closed geodesic", on oo and 33∗23. (The picture was right: a print
 // the GPU draws by itself asks for no list. What next asked for the list had the old place's marks beside the new one's;

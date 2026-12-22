@@ -9,7 +9,7 @@ import { fromDisc, inv, apply, dist } from './hyp.js';
 import { specksOn, sparkOff } from './plan-fluid-loop.js';
 
 const NOOP_GPU = () => {};
-const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jets.js, TUNE.hot)
+const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jet-look.js, TUNE.hot)
 // The specks afloat in the Jets (his note of Sat 5 Dec 2026, 17:22; fluid-gl.js, setSpecks). On a dark ground a speck
 // is a warm white that glints; on a light one white would not show, and it is a dark grain, with no ring to its glint.
 const SPECK_NIGHT = { tint: [1, 0.97, 0.86], rest: 0.7, halo: 0.3 };

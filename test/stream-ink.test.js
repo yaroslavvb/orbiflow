@@ -6,7 +6,7 @@
 // at the original scale should work." A window laid a jet's ink as one round soft spot at every step, at rates of its
 // own (SOFT_RATE): magnified, the spots stood a step apart along the stream, each as soft as it is wide, and a colour
 // that changes stood as a stair. Now a jet's packet says it is a stream and what colour it had a step before, and a
-// window lays it as a ribbon of whole ink with a side (STREAM_INK, zStreamInk of src/fluid-zoom-core.js). The picture
+// window lays it as a ribbon of whole ink with a side (STREAM_INK, zStreamInk of src/stream-ink.js). The picture
 // itself is read in the browser section "a zoomed stream of the Jets is a ribbon with a sharp side"; here, what the JS
 // hands the shaders, the line the law draws, and the two things that keep the ribbon's side even from step to step:
 // the line is asked where the fluid passed the nozzle, and fluid is painted once.

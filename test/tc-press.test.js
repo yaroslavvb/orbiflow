@@ -1,6 +1,6 @@
 // "Time + Color": what a press does to the picture that is there. His note of Fri 11 Dec 2026, 10:30, on adding offsets:
 // "find a way to make it so that visually there is no change"; and since his note of 22:46 that day the surfaces with a
-// cusp or a funnel take an assignment too, on pieces that may have a middle of their own (fluid-domain.js, openDomainH).
+// cusp or a funnel take an assignment too, on pieces that may have a middle of their own (fluid-domain-kernel.js, openDomainH).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFluidLoop } from '../src/fluid-loop.js';

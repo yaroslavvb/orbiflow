@@ -294,7 +294,7 @@ export function createFluidInk(gl) {
     const o = cur.inks * 4, f = cur.buf;
     f[OFF_COL + o] = r; f[OFF_COL + o + 1] = g; f[OFF_COL + o + 2] = b; f[OFF_COL + o + 3] = gain;
     // (.z: the ink of a nozzle that stands in a stream, which a window lays as a ribbon with a side; .w: how its
-    // colour has changed since the step before, packInkWas: zStreamInk of fluid-zoom-core.js)
+    // colour has changed since the step before, packInkWas: zStreamInk of stream-ink.js)
     f[OFF_HOW + o] = radius; f[OFF_HOW + o + 1] = 0; f[OFF_HOW + o + 2] = stream ? 1 : 0; f[OFF_HOW + o + 3] = stream ? was : 0;
     // First .y holds the largest packed radius of this draw. Chunks are reused.
     f[OFF_HOW + 1] = o ? Math.max(f[OFF_HOW + 1], f[OFF_HOW + o]) : f[OFF_HOW];

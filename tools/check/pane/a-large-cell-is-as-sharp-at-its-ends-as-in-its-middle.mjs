@@ -3,7 +3,7 @@ import { section, ok, open, rest } from '../harness.mjs';
 // ---- "The Voronoi diagram is super pixelated right now in the middle" (Sat 12 Dec 2026, 17:49, on seventeen 2s; the view
 // here is the one of his picture). The folding painter draws one cell's picture, a disc about the cell's own middle, and a
 // large cell's far ends are tiny in it: there a sixteenth of one of its pixels stood for one of the screen's, so in the
-// middle of the iPad the bands were blocks. The other painter draws such a surface always (domain-gl.js, farTexels).
+// middle of the iPad the bands were blocks. The other painter draws such a surface always (domain-bake.js, farTexels).
 // Measured: of each step of light in the middle of the picture, the part that two neighbouring pixels do not make. His view
 // 0.63 before and 0.34 since; three of the other largest cells, and 237, whose cell is small, beside them.
 section('a large cell is as sharp at its ends as in its middle: seventeen 2s at his view, at rest and in motion', async () => {

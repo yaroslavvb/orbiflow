@@ -174,7 +174,7 @@ test('a page opened on an address comes back to what that address shows; so does
     const m = model(t);
     doCut(m, x, y);
     push(m); recentre(m);
-    // (the address rounds the lengths to five places, so the two views agree as far as the page itself asks: page.js, sameView)
+    // (the address rounds the lengths to five places, so the two views agree as far as the page itself asks: page-address.js, sameView)
     const got = viewToken(m).split('_'), want = viewToken(decode(encode(m))).split('_');
     assert.ok(got.length === want.length && got[0] === want[0] && got.every((v, i) => Math.abs(Number(v) - Number(want[i])) < 5e-5), `${t}, cut: Centre ${got.join('_')} against a page opened on its address, ${want.join('_')}`);
   }

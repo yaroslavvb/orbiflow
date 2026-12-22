@@ -71,7 +71,7 @@ section('two-finger zoom and mouse-wheel/keyboard shortcuts across all groups an
     const stOut = await state(page);
     // (The fingers close from 100 px apart to 40: under them the picture comes to 0.4 of what it was. A zoom that is
     // let go runs on since his note of Sun 6 Dec 2026, 16:09, and makes the picture half as large again at the most
-    // (pattern-gestures.js, ZOOM_RUN_MAX): so it ends between 0.2 and 0.4 of what it was. Until Mon 7 Dec 2026 this
+    // (release.js, ZOOM_RUN_MAX): so it ends between 0.2 and 0.4 of what it was. Until Mon 7 Dec 2026 this
     // check asked for a zoom within a quarter of 1, as it was written while a zoom let go stayed where it was. With
     // the run the picture ends at 0.71 to 0.77, on either side of that limit from one run of the checks to the next:
     // it failed in three whole runs of seven on the mini. The run itself is judged in the section of that note.)

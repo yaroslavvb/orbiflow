@@ -16,7 +16,7 @@ import { section, ok, open, inkTo, rest } from '../harness.mjs';
 // under them, falling off twice as fast as a slide's run (ZOOM_RUN_TAU) and never by more than twice its size; and
 // where they turned as well, the turn goes on with it.
 section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fingers that let go while they turn leave the picture turning on, about the place they turned it about, and it slows as a slide\'s run does; two that let go while they part or close leave it growing or shrinking on, and turning too where they turned', async () => {
-  const TAU = 500, END = 0.02, W0 = 0.004;                                 // (pattern-gestures.js: RUN_TAU, RUN_END; the hand's turn here, rad a ms: 229 degrees a second)
+  const TAU = 500, END = 0.02, W0 = 0.004;                                 // (release.js: RUN_TAU, RUN_END; the hand's turn here, rad a ms: 229 degrees a second)
   const pad = { viewport: { width: 1194, height: 760 }, deviceScaleFactor: 1, hasTouch: true, colorScheme: 'dark' };
   /**
    * In the page: two fingers come down o.r px either side of the place (o.x, o.y) (px from the middle of the picture,
@@ -147,7 +147,7 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     const s2 = await hand(F, { r: 70, w: 0.0008 }); await again(F);
     ok(Math.abs(s1.after.ang / due(s1, 0.0016) - 1) < 0.1 && Math.abs(s2.after.ang) < 1e-9, 'slow fingers: a short turn from fingers that go 0.11 px a ms round the place, none from 0.056 (a run\'s least is 0.08)', `(${s1.after.ang.toFixed(3)}, where ${due(s1, 0.0016).toFixed(3)} is due; ${s2.after.ang.toExponential(1)})`);
     // -- his note of Sun 6 Dec 2026, 16:09: fingers that let go while they part or close
-    const ZTAU = 250, ZMAX = Math.LN2 / ZTAU;                               // (pattern-gestures.js: ZOOM_RUN_TAU, ZOOM_RUN_MAX)
+    const ZTAU = 250, ZMAX = Math.LN2 / ZTAU;                               // (release.js: ZOOM_RUN_TAU, ZOOM_RUN_MAX)
     /** The rate the fingers of `hand` part at as they let go: of the logarithm of how far apart they are, over their last 90 ms. */
     const rate = (o, r) => Math.log((o.r + o.grow * r.T) / (o.r + o.grow * (r.T - 90))) / 90;
     /** How far a zoom that begins at the rate z goes on (the logarithm of it) about the place (x, y) of a frame of that size: until no place in the frame moves faster than RUN_END. */
@@ -256,7 +256,7 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
   // -- a rosette is kept by its point (his note of Sun 6 Dec 2026, 16:00: "still have a rigid locking in the center,
   // but we can rotate around that point still"): two fingers that turn about each other off the middle turn it
   // about its point, by the share of their turn that is a turn about the point (their half-distance squared over
-  // that and the squared distance of the place between them from the point: euclidean.js, rosetteShare), and let go
+  // that and the squared distance of the place between them from the point: euclid-rosette.js, rosetteShare), and let go
   // it turns on about its point, at that share of the speed. (On the leash of that morning it turned about the
   // place between the fingers, and its centre went round with it; before that it turned about its centre, whole.)
   {

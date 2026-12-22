@@ -244,7 +244,7 @@ export function* planPainter(v, phase) {
   // and every drag. It costs no more there (the copies are walked at each frame for their names), but for the prints
   // with figures on the few smallest mirror surfaces (*2223, 2*23 and their like), where it draws so many that the
   // folding one keeps them, in the charts where that one draws the rest too.
-  // And except where the cell is so large that its picture is coarse at the cell's ends (domain-gl.js, farTexels): the
+  // And except where the cell is so large that its picture is coarse at the cell's ends (domain-bake.js, farTexels): the
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && v.kind === 'H' && !symPainted && (yield 'coarse'));
   // (the Pants on a flat surface too: its cut is a line held to a few pixels on the screen, which the folding painter
@@ -418,7 +418,7 @@ export function* planScene(v, phase, painter, lines, c) {
 planScene.asks = done(['fading', 'structuralOverlay', 'tagsSeeded', 'canCarryNames']);
 
 /**
- * What the tiler is told once the scene is in hand (page-loop.js keeps its list of tiles in step with the camera):
+ * What the tiler is told once the scene is in hand (page-tiler.js keeps its list of tiles in step with the camera):
  * 'sync' (the list is made again at rest: nothing walked the tiles here), 'note' (this walk is the list's), 'leave'.
  */
 export function planTiler(scene, phase, onlyLinesUsed) {

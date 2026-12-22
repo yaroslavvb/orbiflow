@@ -10,10 +10,10 @@ import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 /**
  * A rosette (n•, ∗n•; euclidean.js) in the fluid. The group keeps one point and has no translation, so its fluid has
  * no torus to live on: it lives on one square, the kept point in its middle, and the engine lets it run out before
- * the square's edge (fluid-gl.js, uRosette): what flows off is gone, as on a plane that has no end.
+ * the square's edge (fluid-shaders-common.js, uRosette): what flows off is gone, as on a plane that has no end.
  *   ROSETTE_RIM   where the fluid ends, as a part of the square's half side (the ink thins out from ROSETTE_FADE of it)
  *   ROSETTE_SYMS  the engine carries twelve symmetries at most: n• up to 12•, ∗n• up to ∗6•. Beyond, no fluid.
- * The ink thins from as far as the page holds a rosette's plane (euclidean.js, ROSETTE_VIEW: 0.9 of the half side),
+ * The ink thins from as far as the page holds a rosette's plane (euclid-rosette.js, ROSETTE_VIEW: 0.9 of the half side),
  * and the picture is kept inside that: it holds no thinning and no end, a plane and no disc (his note of Sat 5 Dec
  * 2026, 17:03). They were 0.94 and 0.55, inside a picture that showed the whole pool.
  */

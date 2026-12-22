@@ -188,7 +188,7 @@ export function sheetOf(lines, dome, inside) {
   return (u, v) => { const s = Math.min(1, off(u, v) / most); return dome * s * (SHEET_RISE - (SHEET_RISE - 1) * s); };
 }
 
-/** The sheet of the plate `pl` (figure.js, buildPlatePose: its contour, its ends, its dome), as a function of (u, v).
+/** The sheet of the plate `pl` (figure-plate.js, buildPlatePose: its contour, its ends, its dome), as a function of (u, v).
  *  What stands on it (a cone's spike, a cut's dashes) and what is drawn of it (gl3-mesh.js) ask here alike. */
 export function plateSheet(pl) {
   const inside = [];

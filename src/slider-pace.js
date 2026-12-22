@@ -3,7 +3,7 @@
 //
 // While a slider moves, the surface has a new shape every frame. The lines, the marks and the pane's prints are drawn
 // from it in that frame. The fluid's piece (its lattice or its walls, the Jets' sources, the fold table on the card) is
-// made anew in the slack after a frame (fluid-loop.js, runSliderSlackSlice): the piece, the sources and the upload each
+// made anew in the slack after a frame (fluid-loop-domain.js, runSliderSlackSlice): the piece, the sources and the upload each
 // in a turn of its own, and begun no sooner than six frames after the last (SLIDER_SLOW_WAIT). So the ink took a new shape
 // about six times a second, where everything around it took one sixty times.
 //

@@ -86,7 +86,7 @@ function emitSurfaceGrid(G, pts, closedU, colFn, tFn, kind, nFn = null) {
 }
 
 /** How much more of its colour a bell's inside has than the inside of a neck's rim (0.55 of it, the rest the sand of the
- *  surface's other side: gl3.js, FS_PATCH): one looks into a bell, and half sand and half blue is gray. */
+ *  surface's other side: gl3-shaders.js, patchFragment): one looks into a bell, and half sand and half blue is gray. */
 export const BELL_IN = 1.35;
 /** An open funnel's bell is wholly in its funnel's colour, from its cuff out to its lip, on a tube and on a plate as on a
  *  ball (gl3.js). And its cuff, where it begins, is a ring in ink, or lit while the funnel is chosen. */
@@ -641,7 +641,7 @@ function emitRim(G, ends, { turn, cols, at, way = 1, sheet = null }, red) {
   for (const a of ends) emitEnd(G, a.rows, a.at, { rail: red, sheet, nrm: a.nrm });
 }
 
-/** An open funnel's bell, up from the tube's waist (f.way 1) or down (-1), with its rings' own normals (figure.js, bellOf).
+/** An open funnel's bell, up from the tube's waist (f.way 1) or down (-1), with its rings' own normals (figure-sizes.js, bellOf).
  *  Its rings go from the lower to the higher, so that its outside is its front. */
 function emitBell(G, tb, { put: off, turn }, f, phis, c4) {
   const rows = f.way > 0 ? tb.bell.rings : tb.bell.rings.slice().reverse(), NU = phis.length, NV = rows.length, w = tb.waistR;
@@ -660,7 +660,7 @@ function emitHyperboloid(G, p, place, deco, th) {
     emitSurfaceGrid(G, gridOf(NU, NV, (i, j) => off([tb.waistR * cs[i], tb.waistR * sn[i], tb.halfH * ((2 * j) / (NV - 1) - 1)])), true, () => fc4, (_, j) => 1 - Math.abs((2 * j) / (NV - 1) - 1), 2);
     return;
   }
-  // ff: two bells, each in its own funnel's colour, and the one cut where they meet (figure.js, TUBE_REACH has the note)
+  // ff: two bells, each in its own funnel's colour, and the one cut where they meet (figure-sizes.js, TUBE_REACH has the note)
   const phis = Array.from({ length: 64 }, (_, i) => (2 * Math.PI * i) / 64);
   for (const f of tb.funnels) emitBell(G, tb, place, f, phis, bellCol(deco, th, f.key));
   extrudeCurve(G, phis.map((ph) => off([tb.waistR * Math.cos(ph), tb.waistR * Math.sin(ph), 0])), true, CUFF, cuffCol(deco, th, ...tb.funnels.map((f) => f.key)), 8);
@@ -787,7 +787,7 @@ function emitPillow(G, p, { put: off }, deco, th) {
   const tb = p.tube, fc4 = fade4(th);
   // 22∞: a tube pressed shut at its near end (s = 0) that opens into a round one and runs out (s = 1). Its two
   // cone points are the two ends of the seam, and they are drawn as that: the pillow's own corners, each drawn out
-  // to a point along its cone's `dir` (figure.js, tubeGeometry), the pillow round the corner going with it less
+  // to a point along its cone's `dir` (figure.js, buildTubePose), the pillow round the corner going with it less
   // and less out to EAR_REACH. His note of Sun 6 Dec 2026, 11:57: "there's some caps, but they're overlapping the
   // pillow, which looks unpleasant": each cone point was a round spike of its own, set on the corner.
   // The grid is closer near the seam (s = (j / (NV - 1))^1.7). It is put down in two parts with the same points

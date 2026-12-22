@@ -1455,7 +1455,7 @@ void main() {
   o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
 }`;
 
-// (uShaped and uTapW: the fluid's last pass weighs its moments by the exposure's shape, fluid-gl-render.js. The pane
+// (uShaped and uTapW: the fluid's last pass weighs its moments by the exposure's shape, fluid-shaders-flow-h.js. The pane
 //  makes its soft end out of two even passes and sets neither: alike.)
 export const FLOW_PLANE_FAST_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;
 uniform vec4 uLatE;

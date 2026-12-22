@@ -1,7 +1,7 @@
 // emblem.js — the small drawings of the ⓘ's card, each as a piece of SVG text. No document: about.js sets them in.
 //
 // A card has a sign beside its signature (cards.js, signOf): the sign of its tray in the book of famous ones
-// (famous.js, SIGNS: the icosahedron for ∗532, the heptagons for 237), for a frieze the footprints John Conway named
+// (famous-signs.js, SIGNS: the icosahedron for ∗532, the heptagons for 237), for a frieze the footprints John Conway named
 // the seven friezes after (hop, step, jump, sidle and the three that spin), drawn here by the frieze's own motions,
 // for a rosette its own figure (roseOf: commas round a point, petals where it has mirrors), and a few signs of this
 // file's own. Every connection has the sign of its field.

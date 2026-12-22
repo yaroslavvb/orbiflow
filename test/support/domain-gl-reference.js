@@ -1,6 +1,6 @@
 // domain-gl-reference.js — CPU mirrors of the folding painter's two fragment shaders, for the tests alone.
 //
-// computeHypSampleAndJacobian mirrors DOMAIN_H_FS (src/domain-gl.js): the chart's unprojection, the Dirichlet fold and
+// computeHypSampleAndJacobian mirrors DOMAIN_H_FS (src/domain-gl-shaders.js): the chart's unprojection, the Dirichlet fold and
 // the exact 2x2 Jacobian of the bake's coordinates. computeEuclidSampleAndJacobian mirrors DOMAIN_E_FS: the lattice
 // fold and its Jacobian. They stood in src/domain-gl.js until Sun 13 Dec 2026, where the page never called them; they
 // moved here word for word, so that the shipped module holds what the page runs.

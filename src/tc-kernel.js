@@ -1196,7 +1196,7 @@ export function tcHoldCurved(kind, gens, images, part, uid = 0, m = 0) {
 }
 const heldTo = (kind, part, list, uid) => ({ kind, part, list, uid, key: uid + '|' + kind + '|' + list.map((g) => g.G.map((x) => x.toFixed(7)).join(',') + '/' + g.parts).join(';') });
 
-/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain.js, openDomainH). */
+/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain-kernel.js, openDomainH). */
 export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) => ({ ...g, G: mul3(mul3(S, g.G), Si) })), h.uid);
 
 /**
@@ -1249,7 +1249,7 @@ export function tcTurnOf(tc, cell = null) {
 const turnKey = (t) => t.uid + '|' + t.kind + '|' + t.vi + '|' + t.at + '|' + t.G.map((x) => x.toFixed(7)).join(',')
   + (t.flat ? '|' + t.flat.M.join(',') + '/' + t.flat.t.map((x) => x.toFixed(6)).join(',') : '') + (t.pre ? '|moved' : '');
 
-/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain.js, openDomainH). */
+/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain-kernel.js, openDomainH). */
 export function tcTurnMoved(turn, S, Si) {
   const out = { ...turn, G: mul3(mul3(S, turn.G), Si), pre: Array.from(Si) };
   out.key = turnKey(out);

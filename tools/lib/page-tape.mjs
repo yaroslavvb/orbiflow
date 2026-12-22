@@ -1352,7 +1352,7 @@ function slider(S) {
     S.request();
   });
   S.wait(300);
-  // (page.js's onSliderChange: the slide flushed, the pane's scene built, and where it built one the pattern drawn at
+  // (page-cards.js's onSliderChange: the slide flushed, the pane's scene built, and where it built one the pattern drawn at
   //  once, outside any frame of the loop's)
   S.say('the slider let go: where the pane builds a scene, page.js has the pattern drawn at once, outside a frame');
   S.W.slideUntil = 0;

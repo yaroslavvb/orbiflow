@@ -17,7 +17,7 @@
 
 import { mod, permId, permIsId, permShift, valIsId } from './tc-group.js';
 
-/** An assignment of nothing (tc-ui.js has its own copy, which wave 2 points here). */
+/** An assignment of nothing. */
 export const tcFresh = () => ({ sig: '', set: 0, n: 1, generic: false, col: [], perms: [], m: 1, time: [], rev: [] });
 let state = tcFresh(), uid = 1;
 const listeners = new Set();
