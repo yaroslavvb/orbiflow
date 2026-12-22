@@ -16,7 +16,6 @@
 import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
-import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND, ringOuterPx } from './euclidean.js';
 import { createEuclidDrawer } from './euclid-draw.js';
@@ -62,9 +61,8 @@ export function patDprOf(i, dpr, W, H) {
   return Math.max(floorDpr, baseDpr * f);
 }
 
-/** The projective disc and Lambert's equal-area disc (sphereGeom's chartId 3 and 4): drawn by sphere-draw.js's compat projection. */
+/** The projective disc and Lambert's equal-area disc (sphereGeom's chartId 3 and 4). */
 const isSphereDisc = (c) => c === 'projdisc' || c === 'lambert';
-const isCompatSphere = (Gs) => Gs.chartId === 3 || Gs.chartId === 4;
 /** Whether a draw has names to write; whether anything of it is chosen (the scissors' points and cuts) or lit (o.mark); whether a cone point it shows has its order told by a ring. */
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
@@ -530,20 +528,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     ensureSize();
     if (D.kind === 'B') return null;
     if (D.kind === 'H') return unproject(geom(), x, y);
-    if (D.kind === 'S') {
-      const Gs = sphereGeom();
-      if (isCompatSphere(Gs)) {
-        const u = (x - Gs.cx) / Gs.Rpx, v = -(y - Gs.cy) / Gs.Rpx, r2 = u * u + v * v;
-        if (r2 > 1) return null;
-        if (Gs.chartId === 3) {
-          const inv = 1 / (1 + r2);
-          return { z: [u, v], p: [2 * u * inv, 2 * v * inv, (1 - r2) * inv] };
-        }
-        const s = 2 * Math.sqrt(Math.max(0, 1 - r2));
-        return { z: [u, v], p: [s * u, s * v, 1 - 2 * r2] };
-      }
-      return unprojectSphere(Gs, x, y);
-    }
+    if (D.kind === 'S') return unprojectSphere(sphereGeom(), x, y);
     if (D.kind === 'E' && D.euclidChart !== 'plane') return unprojectEuclid(D.euclidGeom(), x, y);
     const u = (x - cx) / D.scaleE, v = -(y - cy) / D.scaleE;
     return { z: [u, v], p: [u, v, 1] };
@@ -564,8 +549,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') out = project(geom(), p);
     else if (D.kind === 'S') {
       if ((D.sphereChart === 'globe' || D.sphereChart === 'projdisc') && p[2] < 0) return null;
-      const Gs = sphereGeom();
-      out = isCompatSphere(Gs) ? projectSphereCompat(Gs, p, [0, 0, 0]) : projectSphere(Gs, p);
+      out = projectSphere(sphereGeom(), p);
     }
     else if (D.kind === 'E' && D.euclidChart !== 'plane') out = projectEuclid(D.euclidGeom(), p);
     else out = [cx + p[0] * D.scaleE, cy - p[1] * D.scaleE];
@@ -575,10 +559,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** css pixels per unit of length at a point. */
   const scaleAt = (p) => {
     if (D.kind === 'H') return chartScaleAt(drawG || geom(), p);
-    if (D.kind === 'S') {
-      const Gs = sphereGeom();
-      return isCompatSphere(Gs) ? scaleSphereCompat(Gs, p) : sphereScaleAt(Gs, p);
-    }
+    if (D.kind === 'S') return sphereScaleAt(sphereGeom(), p);
     if (D.kind === 'E' && D.euclidChart !== 'plane') return euclidScaleAt(D.euclidGeom(), p);
     return D.scaleE;
   };
@@ -1839,7 +1820,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       geom: G,
       sphereGeom: Gs,
       euclidGeom: Ge,
-      scaleAt: (p) => (G ? chartScaleAt(G, p) : Gs ? (isCompatSphere(Gs) ? scaleSphereCompat(Gs, p) : sphereScaleAt(Gs, p)) : Ge ? euclidScaleAt(Ge, p) : D.scaleE),
+      scaleAt: (p) => (G ? chartScaleAt(G, p) : Gs ? sphereScaleAt(Gs, p) : Ge ? euclidScaleAt(Ge, p) : D.scaleE),
       targetPx: Math.max(11, Math.min(20, 0.028 * Math.min(W, H))),
     };
   };

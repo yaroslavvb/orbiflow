@@ -5,7 +5,7 @@
 import {
   PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD,
   s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles,
-  projectSphereInto, sphereScaleAt, markAngleSphere,
+  projectSphereInto, markAngleSphere,
 } from './sphere-chart.js';
 import {
   markShape, marked, isRingOrder, markBadge,
@@ -186,7 +186,6 @@ export function drawSphereDiscRim(ctx, cx, cy, Rpx, dark, antipodalArrows = fals
 }
 
 export const projectSphereCompat = projectSphereInto;
-export const scaleSphereCompat = sphereScaleAt;
 
 // Smooth C^infinity saturation on conformal ribbon scale so ribbons stay conformal across tiles
 // without ballooning or self-intersecting at Peirce branch points or stereographic corners.
