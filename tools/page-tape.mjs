@@ -12,9 +12,10 @@
 //   node tools/page-tape.mjs --record <dir>                the tapes of this tree (or --root, or --head) into <dir>
 //   node tools/page-tape.mjs --compare <dirA> <dirB>       two records, run for run
 //   node tools/page-tape.mjs --list                        the runs, and what each plays
-//   node tools/page-tape.mjs --coverage                    what of src/page-loop.js and src/loop.js no run ran (V8's
-//                                                          count of blocks, over every run): what an exit 0 cannot prove;
-//                                                          and what one run alone ran: proven in that one world only
+//   node tools/page-tape.mjs --coverage                    what of the loop's files (tools/lib/page-tape.mjs, COVERED_FILES)
+//                                                          no run ran (V8's count of blocks, over every run): what an exit
+//                                                          0 cannot prove; and what one run alone ran: proven in that one
+//                                                          world only
 //
 //   --runs a,b       only these runs (ids of --list; default all)
 //   --root <dir>     tape another tree's src/ than this one's (a folder holding src/ and package.json)
@@ -34,7 +35,7 @@
 // <the commit it branched from>`: exit 0 is the same tape in every run; exit 1 names the first line that differs, in
 // each run, with where in src/ each side wrote it (spec-state, section 3: "When a proof fails, stop and report the
 // first difference. Never adjust a proof"). A spoiled copy of the change must give exit 1. Read it beside --coverage:
-// a line of src/page-loop.js that no run reaches is proven by an exit 0 of nothing.
+// a line of the loop that no run reaches is proven by an exit 0 of nothing.
 //
 // Under --against and --head only src/ (and package.json) is the other tree's, taken by `git archive` into a scratch
 // folder of its own that is removed at the end: never a checkout. The stand-ins, the runs and this command are always
@@ -224,7 +225,7 @@ async function main() {
       const tree = treeOf(a.head, here);
       const res = await tape(tree, runs, a.jobs, true);
       let code = 0;
-      for (const f of COVERED_FILES) {
+      for (const f of COVERED_FILES.filter((x) => fs.existsSync(path.join(tree.dir, 'src', x)))) {
         const per = res.map((r) => (r.covered && r.covered[f]) || []);
         const text = fs.readFileSync(path.join(tree.dir, 'src', f), 'utf8').split('\n');
         const n = per[0].length;

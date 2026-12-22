@@ -661,8 +661,12 @@ export async function recordRun({ root, run: runId, where: keepWhere = true, cov
   }
 }
 
-/** The files whose lines --coverage reports. */
-export const COVERED_FILES = ['page-loop.js', 'loop.js'];
+/** The files whose lines --coverage reports, where the tree has them. */
+export const COVERED_FILES = [
+  'page-loop.js', 'camera-accumulator.js', 'page-motion.js', 'page-lod.js', 'page-tiler.js', 'page-draw3.js', 'page-fluid-step.js', 'page-bare-fluid.js',
+  'page-answers.js', 'page-draw2.js', 'page-draw2-plane.js', 'page-draw2-sphere.js', 'page-collars.js', 'page-shot.js', 'page-edge-band.js', 'page-play-exposure.js',
+  'loop.js',
+];
 
 /**
  * Each line of a source as V8's block coverage has it: 1 some code on it ran, 0 it holds code and none of it ran, -1 it
