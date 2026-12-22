@@ -35,6 +35,9 @@ function halfPlaneOf(p) {
   return [p[0] / den, 1 / den];
 }
 
+/** A motion that is kept, where there is one. */
+const copyOf = (M) => (M ? M.slice() : null);
+
 /** Half of a step of moveStep's; null for one that cannot be parted. */
 function halfOf(step) {
   if (step.part) { const frac = (step.frac || 1) * 0.5; return { S: step.part(frac), part: step.part, frac, depthAt: step.depthAt }; }
@@ -93,8 +96,10 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** Hold a flat pattern where it may be (euclidean.js, fenceEuclid). → was it brought back? */
   function fenceFlat() {
-    const r = disc.Rpx() / disc.scaleE, [halfW, halfH] = isRosette(page.view.m) ? disc.halfE() : [r, r];
-    return fence(page.view.m, halfW, halfH);
+    const m = page.view.m;
+    if (isRosette(m)) { const [halfW, halfH] = disc.halfE(); return fence(m, halfW, halfH); }
+    const r = disc.Rpx() / disc.scaleE;
+    return fence(m, r, r);
   }
   /** The marks of the cut to come go with the plane. */
   function carryMarksFlat(at) {
@@ -103,12 +108,14 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** Slide the plane by (dx, dy): a frieze along its strip alone, a rosette no further than it may go. */
   function slidePlane(dx, dy, counts = true) {
-    const m = page.view.m, frieze = isFrieze(m), onStrip = () => { if (frieze) m.st.view[5] = 0; };
+    const m = page.view.m, frieze = isFrieze(m);
     if (frieze) dy = 0;
-    carryMarksFlat((q) => [q[0] + dx, q[1] + dy, 1]);
+    if (page.choice.pv) carryMarksFlat((q) => [q[0] + dx, q[1] + dy, 1]);
     const x0 = m.st.view[2], y0 = m.st.view[5];
-    pan(m, [0, 0], [dx, dy]); onStrip();
-    const held = fenceFlat(); onStrip();
+    pan(m, ORIGIN, [dx, dy]);
+    if (frieze) m.st.view[5] = 0;
+    const held = fenceFlat();
+    if (frieze) m.st.view[5] = 0;
     if (held && isRosette(m)) { dx = m.st.view[2] - x0; dy = m.st.view[5] - y0; }
     exposeFlat(1, 0, dx, dy);
     if (counts) page.view.trip += Math.hypot(dx, dy);
@@ -191,21 +198,22 @@ export function createPageCamera({ page, ask, parts }) {
     }
     return step ? moveStep(step, 0, batch, false, sample) : false;
   }
-  /** The straight slide from a to b about where the hand took hold (home); one that is a move of its own (anew) takes hold at a. */
-  function slideStraight(a, b, anew, go) {
-    if (anew) page.view.home = a.slice();
-    const moved = go(straightStep(page.view.home, a, b));
-    if (anew) page.view.home = ORIGIN.slice();
-    return moved;
-  }
+  /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it. */
+  const takeHold = (a, anew) => { if (anew) page.view.home = a.slice(); };
+  const letGo = (anew) => { if (anew) page.view.home = ORIGIN.slice(); };
   /** Past 16 times (hyp-deep-zoom.js) the picture is a half-plane's, slid by its own exact motion; or, in mode 2, a disc's. */
   function slideDeep(deep, a, b, batch, anew, sample) {
-    const go = (step) => moveStep({ ...step, allowExcursion: true }, 0, batch, true, sample);
-    if (deep.mode === 2) { deep.checkpoints = null; return slideStraight(a, b, anew, go); }
-    const step = uhpBorelMotion(0, halfPlaneOf(a), halfPlaneOf(b));
-    if (!step) return false;
+    if (deep.mode !== 2) {
+      const step = uhpBorelMotion(0, halfPlaneOf(a), halfPlaneOf(b));
+      if (!step) return false;
+      deep.checkpoints = null;
+      return moveStep({ ...step, allowExcursion: true }, 0, batch, true, sample);
+    }
     deep.checkpoints = null;
-    return go(step);
+    takeHold(a, anew);
+    const moved = moveStep({ ...straightStep(page.view.home, a, b), allowExcursion: true }, 0, batch, true, sample);
+    letGo(anew);
+    return moved;
   }
   function slideDisc(from, to, batch, anew, sample, anchor) {
     const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
@@ -221,11 +229,12 @@ export function createPageCamera({ page, ask, parts }) {
       page.view.home = ORIGIN.slice();
       return moved;
     }
-    return slideStraight(a, b, anew, (step) => {
-      const applied = funnelDragStep(page.view.m, step, page.view.home);
-      if (sample && applied !== step) sample.excluded = true;
-      return moveStep(applied, 0, batch, anchor, sample);
-    });
+    takeHold(a, anew);
+    const step = straightStep(page.view.home, a, b), applied = funnelDragStep(page.view.m, step, page.view.home);
+    if (sample && applied !== step) sample.excluded = true;
+    const moved = moveStep(applied, 0, batch, anchor, sample);
+    letGo(anew);
+    return moved;
   }
 
   /**
@@ -275,10 +284,10 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** Keep the view as it stands. → takes the page back to it from a step S */
   function keepView() {
-    const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide, copy = (M) => (M ? M.slice() : null);
+    const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide;
     const view = st.view.slice(), root = st.root, home = page.view.home, gone = page.view.gone, trip = page.view.trip;
     const M = clocksCam.M, B = parts.pane.B, p = glide && glide.p, lay = glide && glide.lay;
-    const cam = geo ? { cam: copy(geo.cam), camPrev: copy(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
+    const cam = geo ? { cam: copyOf(geo.cam), camPrev: copyOf(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
     return (S) => {
       const m = page.view.m;
       m.st.view = view; m.st.root = root;
@@ -305,6 +314,8 @@ export function createPageCamera({ page, ask, parts }) {
       page.view.bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
     }
   }
+  /** The companion pane goes with a view that was stood on another copy of itself along the zoom's line (uhp-axis.js, advance). */
+  const turnPane = (before, after) => { if (parts.pane.on && parts.pane.B) parts.pane.B = mul(parts.pane.B, mul(inv(before), after)); };
   /** A surface that is aimed (page-views.js, createFunnelAim) keeps its aim, and looks for it again after a way. */
   function followAim(S) {
     if (!aims()) return;
@@ -344,7 +355,6 @@ export function createPageCamera({ page, ask, parts }) {
     const gS = step.psu || so21StepToPSU(S), anchor = page.pane.sharpAnchor;
     parts.loop.camAcc.addH(gS, page.hand.inTick);
     if (anchor) { anchor.accH = psuMul(gS, anchor.accH); anchor.moves = page.view.moves; }
-    const turnPane = (before, after) => { if (parts.pane.on && parts.pane.B) parts.pane.B = mul(parts.pane.B, mul(inv(before), after)); };
     if (page.view.zoomAxis && !page.view.zoomAxis.advance(S, turnPane)) page.view.zoomAxis = null;
     if (!page.view.zoomAxis && !aiming) followAim(S);
     if (!batch && !page.hand.inTick) parts.pane.panePush(true);
@@ -421,24 +431,25 @@ export function createPageCamera({ page, ask, parts }) {
     disc.setDeep(deep);
     return deep;
   }
-  /** Zoom the deep camera d by `by`, to logZ, about (ax, ay). → the camera after it */
-  function stepDeep(d, by, logZ, { W, H, ax, ay, RpxBase, SBase }) {
-    const step = (from, part, checkpoints) => {
-      const { deep, S_picToOld } = stepDeepZoom(from, W, H, part, ax, ay, RpxBase, SBase);
-      deep.checkpoints = checkpoints;
-      applyDeepShift(S_picToOld);
-      return deep;
-    };
+  /** One step of the deep camera `from`, by `part` about `at`; the picture goes with it. → the camera after it */
+  function moveDeep(from, part, checkpoints, at) {
+    const { deep, S_picToOld } = stepDeepZoom(from, at.W, at.H, part, at.ax, at.ay, at.RpxBase, at.SBase);
+    deep.checkpoints = checkpoints;
+    applyDeepShift(S_picToOld);
+    return deep;
+  }
+  /** Zoom the deep camera d by `by`, to logZ, about `at`: { ax, ay } on the screen, and the pane's sizes. → the camera after it */
+  function stepDeep(d, by, logZ, at) {
     // (straight back past the last checkpoint: from that one, so that nothing drifts)
     const last = d.checkpoints && d.checkpoints.length > 1 ? d.checkpoints[d.checkpoints.length - 1] : null;
     if (by < 0 && last && logZ <= last.logZ) {
       d.checkpoints.pop();
       restoreDeepCheckpoint(last);
-      return step(last, logZ - last.logZ, d.checkpoints);
+      return moveDeep(last, logZ - last.logZ, d.checkpoints, at);
     }
     while (Math.abs(by) > 1e-12) {
       const part = Math.abs(by) > DEEP_STEP ? Math.sign(by) * DEEP_STEP : by, st = page.view.m.st;
-      d = step(d, part, d.checkpoints);
+      d = moveDeep(d, part, d.checkpoints, at);
       if (part > 0) maybePushCheckpoint(d, st.view, st.root, st.colorPerm);
       by -= part;
     }
@@ -493,31 +504,30 @@ export function createPageCamera({ page, ask, parts }) {
     if (kind === 'H') return chart !== 'uhp' && chart !== 'band';
     return kind === 'E' && (activeEuclidChart() !== 'plane' || lockedRosette());
   }
+  /** The half-plane as it stands now (disc.js, hypGeom), where that is the chart. */
+  const halfPlane = () => (page.view.m.kind === 'H' && page.view.chartKind === 'uhp' ? disc.hypGeom() : null);
   /**
    * On the other charts the zoom is about the chart's own middle, and the point under the pointer is then brought back
-   * under it. → `read`, that point in the coordinates of a slide on this chart (null: there is none), and `zoom`, the
-   * zoom that keeps it under the pointer, where that is not the factor's
+   * under it: that point, in the coordinates of a slide on this chart. G: the half-plane, on that chart. → null: there is none
    */
-  function pointAt(x, y) {
-    const m = page.view.m, chart = page.view.chartKind;
-    if (m.kind === 'H' && chart === 'uhp') {
-      const G0 = disc.hypGeom(), yIn = Math.min(y, G0.y0 - 0.5);
-      return {
-        read: () => { const G = disc.hypGeom(), v = (G.y0 - yIn) / G.S; return G.S > 0 && v > 1e-4 ? [(x - G.cx) / G.S, v] : null; },
-        zoom: (factor) => uhpAnchorZoom(G0, page.view.patZoom, factor, yIn),
-      };
-    }
-    const at = () => disc.toPoint(x, y);
-    if (m.kind === 'H') return { read: () => { const p = at(), b = p ? toBand(p.p) : null; return b && Math.abs(b[1]) < 1.5 ? b : null; } };
-    if (m.kind === 'S') return { read: () => { const p = at(); return p && (activeSphereChart() === 'peirce' ? p.pq : p.p); } };
-    if (isFrieze(m)) { const { height } = disc.rect(); y = height > 0 ? height * 0.5 : y; }
-    return { read: () => { const p = at(); return p && p.z; } };
+  function pointUnder(x, y, G) {
+    if (G) { const v = (G.y0 - y) / G.S; return G.S > 0 && v > 1e-4 ? [(x - G.cx) / G.S, v] : null; }
+    const kind = page.view.m.kind, p = disc.toPoint(x, y);
+    if (!p) return null;
+    if (kind === 'E') return p.z;
+    if (kind === 'S') return activeSphereChart() === 'peirce' ? p.pq : p.p;
+    const b = toBand(p.p);
+    return b && Math.abs(b[1]) < 1.5 ? b : null;
   }
   function zoomPlain(factor, x, y) {
     const m = page.view.m, was = page.view.patZoom;
     const pointed = !!m && m.kind !== 'B' && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
-    const point = pointed && !onScreen ? pointAt(x, y) : null, before = point && point.read();
-    const next = Math.max(patZoomMin(), clampPatZoom(before && point.zoom ? point.zoom(factor) : was * factor));
+    const held = pointed && !onScreen, G = held ? halfPlane() : null;
+    // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
+    if (G) y = Math.min(y, G.y0 - 0.5);
+    else if (held && isFrieze(m)) { const { height } = disc.rect(); if (height > 0) y = height * 0.5; }
+    const before = held ? pointUnder(x, y, G) : null;
+    const next = Math.max(patZoomMin(), clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : was * factor));
     if (Math.abs(next - was) < 1e-9) return false;
     // A final two-finger sample can arrive on release, before the next
     // animation tick. Include its pivot correction even for a fixed midpoint.
@@ -537,7 +547,7 @@ export function createPageCamera({ page, ask, parts }) {
     } else disc.setZoom(next);
     pane.setZoom(next, { sync: false });
     if (before) {
-      const after = point.read();
+      const after = pointUnder(x, y, halfPlane());
       if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && page.view.chartKind === 'band'));
       if (isFrieze(m)) m.st.view[5] = 0;
     }
