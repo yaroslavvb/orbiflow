@@ -52,10 +52,7 @@ export function picToDomMatrix(model, domain) {
   return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };
 }
 
-/**
- * Reproject the prior frame's `picToDomMatrix` (`was`) beside `now` across deck-group copies (accounting for
- * wall jumps), returning `{ ..., travel }` or null on cross-kind / huge-jump discontinuities.
- */
+/** Points of the picture by which a travel is measured: its middle and four round it. */
 const RING_06 = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
 const RING_14 = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
 
@@ -97,47 +94,53 @@ function peircePanStep(nowPan, wasPan, maxPanD, travel) {
   return { panBefore, travel: bestTravel };
 }
 
+/** Of the copies of the frame before by the piece's walls, the one the picture went the shortest way from: { kind, M, travel }, or null beyond half the picture. */
+function nearestBeforeH(now, was, domain) {
+  const pts = RING_06.map((z) => ({ z, q: apply(now.M, fromDisc(z[0], z[1])) }));
+  // (a point of the disc, z: what stands there now stood at inv(B) M z a frame ago)
+  const tryB = (B, lim) => {
+    const Bi = inv(B);
+    let t = 0;
+    for (const { z, q } of pts) { const w = toDisc(apply(Bi, q)), d = Math.hypot(w[0] - z[0], w[1] - z[1]); if (!(d <= lim)) return -1; if (d > t) t = d; }
+    return t;
+  };
+  let best = was.M, travel = tryB(was.M, 0.5);
+  const walls = (domain && domain.walls) || [];
+  if (!walls.length || (travel >= 0 && travel < 1e-9)) return travel < 0 ? null : { kind: 'H', M: best, travel };
+  const c = apply(now.M, ORIGIN), d0 = Math.acosh(Math.max(1, c[2]));
+  const same = (A, B) => { for (let i = 0; i < 9; i++) if (Math.abs(A[i] - B[i]) > 1e-6 * (1 + Math.abs(A[8]))) return false; return true; };
+  for (const [reach, enough, most] of [[0.2, 0.2, 40], [0.6, 0.5, 72]]) {
+    const lim = Math.cosh(d0 + 2 * reach), seen = [I3];
+    let level = [{ h: I3, u: c }];
+    for (let depth = 0; depth < 4 && level.length && seen.length < most; depth++) {
+      const next = [];
+      for (const node of level) {
+        for (const wall of walls) {
+          if (seen.length >= most) break;
+          const u = apply(wall.gInv, node.u);
+          if (!(u[2] <= lim)) continue;
+          const h = mul(node.h, wall.g);
+          if (seen.some((x) => same(x, h))) continue;
+          seen.push(h);
+          const B = tidy(mul(h, was.M)), t = tryB(B, travel < 0 ? 0.5 : travel);
+          if (t >= 0 && (travel < 0 || t < travel)) { travel = t; best = B; }
+          next.push({ h, u });
+        }
+      }
+      level = next;
+    }
+    if (travel >= 0 && travel <= enough) break;
+  }
+  return travel < 0 ? null : { kind: 'H', M: best, travel };
+}
+
+/**
+ * Reproject the prior frame's `picToDomMatrix` (`was`) beside `now` across deck-group copies (accounting for
+ * wall jumps), returning `{ ..., travel }` or null on cross-kind / huge-jump discontinuities.
+ */
 export function picToDomBefore(now, was, domain = null) {
   if (!now || !was || now.kind !== was.kind) return null;
-  if (now.kind === 'H') {
-    if (!now.M || !was.M) return null;
-    const pts = RING_06.map((z) => ({ z, q: apply(now.M, fromDisc(z[0], z[1])) }));
-    // (a point of the disc, z: what stands there now stood at inv(B) M z a frame ago)
-    const tryB = (B, lim) => {
-      const Bi = inv(B);
-      let t = 0;
-      for (const { z, q } of pts) { const w = toDisc(apply(Bi, q)), d = Math.hypot(w[0] - z[0], w[1] - z[1]); if (!(d <= lim)) return -1; if (d > t) t = d; }
-      return t;
-    };
-    let best = was.M, travel = tryB(was.M, 0.5);
-    const walls = (domain && domain.walls) || [];
-    if (!walls.length || (travel >= 0 && travel < 1e-9)) return travel < 0 ? null : { kind: 'H', M: best, travel };
-    const c = apply(now.M, ORIGIN), d0 = Math.acosh(Math.max(1, c[2]));
-    const same = (A, B) => { for (let i = 0; i < 9; i++) if (Math.abs(A[i] - B[i]) > 1e-6 * (1 + Math.abs(A[8]))) return false; return true; };
-    for (const [reach, enough, most] of [[0.2, 0.2, 40], [0.6, 0.5, 72]]) {
-      const lim = Math.cosh(d0 + 2 * reach), seen = [I3];
-      let level = [{ h: I3, u: c }];
-      for (let depth = 0; depth < 4 && level.length && seen.length < most; depth++) {
-        const next = [];
-        for (const node of level) {
-          for (const wall of walls) {
-            if (seen.length >= most) break;
-            const u = apply(wall.gInv, node.u);
-            if (!(u[2] <= lim)) continue;
-            const h = mul(node.h, wall.g);
-            if (seen.some((x) => same(x, h))) continue;
-            seen.push(h);
-            const B = tidy(mul(h, was.M)), t = tryB(B, travel < 0 ? 0.5 : travel);
-            if (t >= 0 && (travel < 0 || t < travel)) { travel = t; best = B; }
-            next.push({ h, u });
-          }
-        }
-        level = next;
-      }
-      if (travel >= 0 && travel <= enough) break;
-    }
-    return travel < 0 ? null : { kind: 'H', M: best, travel };
-  }
+  if (now.kind === 'H') return now.M && was.M ? nearestBeforeH(now, was, domain) : null;
   if (now.kind === 'E') {
     if (!now.Vi || !was.Vi) return null;
     const travel = travelE(now.Vi, was.Vi, 1.2);
@@ -168,87 +171,83 @@ function psuToSO21Local(g) {
   ];
 }
 
-/** Exact frame-delta counterpart to `picToDomBefore` using `exactStepMat` (prevents small-domain tile aliasing). */
+const isList = (x) => Array.isArray(x) || ArrayBuffer.isView(x);
+const finite9 = (M) => { for (let i = 0; i < 9; i++) if (!Number.isFinite(M[i])) return false; return true; };
+
+/**
+ * Exact frame-delta counterpart to `picToDomBefore` using `exactStepMat` (prevents small-domain tile aliasing): the
+ * step as a matrix of the geometry, or a record that holds one. Where the step says nothing of this geometry, it is
+ * searched for as picToDomBefore does.
+ */
 export function picToDomBeforeExact(now, was, exactStepMat, domain = null) {
   if (!now) return null;
   if (was && was.kind !== now.kind) return null;
   if (exactStepMat == null) return picToDomBefore(now, was, domain);
+  const before = now.kind === 'H' ? exactBeforeH(now, exactStepMat)
+    : now.kind === 'E' ? exactBeforeE(now, exactStepMat)
+    : now.kind === 'S' ? exactBeforeS(now, was, exactStepMat) : null;
+  return before === undefined ? picToDomBefore(now, was, domain) : before;
+}
 
-  if (now.kind === 'H') {
-    if (!now.M) return null;
-    const raw = (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat))
-      ? exactStepMat
-      : (exactStepMat.deltaH || exactStepMat.S || exactStepMat.frameAccH || null);
-    if (!raw) return picToDomBefore(now, was, domain);
-    let S = null;
-    if (raw.length === 9) S = raw;
-    else if (raw.length === 4 || raw.length === 5) S = psuToSO21Local(raw);
-    if (!S) return picToDomBefore(now, was, domain);
-    for (let i = 0; i < 9; i++) if (!Number.isFinite(S[i])) return null;
-    const B = tidy(mul(now.M, S));
-    for (let i = 0; i < 9; i++) if (!Number.isFinite(B[i])) return null;
-    const Bi = inv(B);
-    let travel = 0;
-    for (const z of RING_06) {
-      const q = apply(now.M, fromDisc(z[0], z[1]));
-      const w = toDisc(apply(Bi, q));
-      const d = Math.hypot(w[0] - z[0], w[1] - z[1]);
-      if (!Number.isFinite(d)) return null;
-      if (d > travel) travel = d;
-    }
-    return { kind: 'H', M: B, travel };
-  }
+// (each: the frame before with how far the picture went; null where the numbers are no frame; undefined where the step says nothing)
 
-  if (now.kind === 'E') {
-    if (!now.Vi) return null;
-    const raw = (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat))
-      ? exactStepMat
-      : (exactStepMat.deltaE || exactStepMat.frameAccE || null);
-    if (!raw) return picToDomBefore(now, was, domain);
-    let D = null;
-    if (raw.length === 4) D = [raw[0], -raw[1], raw[2], raw[1], raw[0], raw[3], 0, 0, 1];
-    else if (raw.length === 9) D = raw;
-    if (!D) return picToDomBefore(now, was, domain);
-    for (let i = 0; i < 9; i++) if (!Number.isFinite(D[i])) return null;
-    const B = mul3(now.Vi, D);
-    for (let i = 0; i < 9; i++) if (!Number.isFinite(B[i])) return null;
-    const travel = travelE(now.Vi, B, Infinity);
-    return travel < 0 ? null : { kind: 'E', Vi: B, travel };
+function exactBeforeH(now, step) {
+  if (!now.M) return null;
+  const raw = isList(step) ? step : (step.deltaH || step.S || step.frameAccH || null);
+  if (!raw) return undefined;
+  const S = raw.length === 9 ? raw : raw.length === 4 || raw.length === 5 ? psuToSO21Local(raw) : null;
+  if (!S) return undefined;
+  if (!finite9(S)) return null;
+  const B = tidy(mul(now.M, S));
+  if (!finite9(B)) return null;
+  const Bi = inv(B);
+  let travel = 0;
+  for (const z of RING_06) {
+    const q = apply(now.M, fromDisc(z[0], z[1]));
+    const w = toDisc(apply(Bi, q));
+    const d = Math.hypot(w[0] - z[0], w[1] - z[1]);
+    if (!Number.isFinite(d)) return null;
+    if (d > travel) travel = d;
   }
+  return { kind: 'H', M: B, travel };
+}
 
-  if (now.kind === 'S') {
-    if (!now.view) return null;
-    let viewBefore = null;
-    let peircePanSrc = (was && was.peircePan) || null;
-    if (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat)) {
-      if (exactStepMat.length === 9) {
-        if (was && was.view) {
-          if (maxAbsDiff3(exactStepMat, was.view) < 1e-4) viewBefore = exactStepMat;
-          else if (maxAbsDiff3(mul3(exactStepMat, was.view), now.view) < 1e-4) viewBefore = mul3(transpose3(exactStepMat), now.view);
-          else viewBefore = exactStepMat;
-        } else {
-          viewBefore = exactStepMat;
-        }
-      }
-    } else if (typeof exactStepMat === 'object') {
-      if (exactStepMat.prevView || exactStepMat.view) {
-        viewBefore = exactStepMat.prevView || exactStepMat.view;
-      } else if (exactStepMat.deltaS || exactStepMat.R) {
-        const R = exactStepMat.deltaS || exactStepMat.R;
-        if (R.length === 9) viewBefore = mul3(transpose3(R), now.view);
-      } else if (was && was.view) {
-        viewBefore = was.view;
-      }
-      if (exactStepMat.prevPeircePan || exactStepMat.peircePan) {
-        peircePanSrc = exactStepMat.prevPeircePan || exactStepMat.peircePan;
-      }
-    }
-    if (!viewBefore || viewBefore.length < 9) return picToDomBefore(now, was, domain);
-    for (let i = 0; i < 9; i++) if (!Number.isFinite(viewBefore[i])) return null;
-    const travel = travelS(now.view, viewBefore, Infinity);
-    if (travel < 0) return null;
-    const pan = peircePanStep(now.peircePan, peircePanSrc, 0, travel);
-    return { kind: 'S', view: viewBefore.slice(), peircePan: pan.panBefore, travel: pan.travel };
+function exactBeforeE(now, step) {
+  if (!now.Vi) return null;
+  const raw = isList(step) ? step : (step.deltaE || step.frameAccE || null);
+  if (!raw) return undefined;
+  const D = raw.length === 4 ? [raw[0], -raw[1], raw[2], raw[1], raw[0], raw[3], 0, 0, 1] : raw.length === 9 ? raw : null;
+  if (!D) return undefined;
+  if (!finite9(D)) return null;
+  const B = mul3(now.Vi, D);
+  if (!finite9(B)) return null;
+  const travel = travelE(now.Vi, B, Infinity);
+  return travel < 0 ? null : { kind: 'E', Vi: B, travel };
+}
+
+function exactBeforeS(now, was, step) {
+  if (!now.view) return null;
+  const viewBefore = sphereViewBefore(now, was, step);
+  if (!viewBefore || viewBefore.length < 9) return undefined;
+  if (!finite9(viewBefore)) return null;
+  const travel = travelS(now.view, viewBefore, Infinity);
+  if (travel < 0) return null;
+  const said = !isList(step) && typeof step === 'object' && (step.prevPeircePan || step.peircePan);
+  const pan = peircePanStep(now.peircePan, said || (was && was.peircePan) || null, 0, travel);
+  return { kind: 'S', view: viewBefore.slice(), peircePan: pan.panBefore, travel: pan.travel };
+}
+
+/** The globe's view a frame ago, as the step has it: the view itself, or the turn since. */
+function sphereViewBefore(now, was, step) {
+  if (isList(step)) {
+    if (step.length !== 9) return null;
+    // (a turn, where it takes the view of then to the view of now; else it is that view)
+    if (was && was.view && !(maxAbsDiff3(step, was.view) < 1e-4) && maxAbsDiff3(mul3(step, was.view), now.view) < 1e-4) return mul3(transpose3(step), now.view);
+    return step;
   }
-  return null;
+  if (typeof step !== 'object') return null;
+  if (step.prevView || step.view) return step.prevView || step.view;
+  const R = step.deltaS || step.R;
+  if (R) return R.length === 9 ? mul3(transpose3(R), now.view) : null;
+  return was && was.view ? was.view : null;
 }
