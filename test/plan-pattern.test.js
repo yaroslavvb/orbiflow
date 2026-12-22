@@ -1981,10 +1981,11 @@ const SOME_PRINTS = [P('chain'), P('commas'), P('weave'), P('kagome'), P('jets',
 const ONE_OF_EACH = [P('chain'), P('commas'), P('scrolls'), P('drops'), P('weave'), P('kagome'), P('pebbles'), P('ripples'), P('jets', false), P('jets', true), P('clocks')];
 
 // ══════════════════════════════════════ this file's copies are the code ═════════════════════════════════════════
-// planned() (draw2 in its file) and the steps of draw2 that it calls, by their names, and the file that each is in.
+// planned() (draw2 in its file), the steps of draw2 that it calls and plannedStage() (drawOverFluid in the loop), by
+// their names, and the file that each is in.
 const COPIES = {
   'page-draw2.js': ['planned', 'frameOf', 'drawBad', 'omitGenOf', 'omitKeyOf', 'chosenFeatures', 'firstRestOf', 'warmSoon', 'warmPlay'],
-  'page-loop.js': ['tellDisc'],
+  'page-loop.js': ['tellDisc', 'plannedStage'],
   'page-collars.js': ['collarsOf'],
   'page-draw2-sphere.js': ['drawSphere', 'sceneInView', 'commasOnSphere', 'weaveOnSphere', 'noteWeave', 'warmMarks'],
   'page-draw2-plane.js': [
@@ -1995,24 +1996,19 @@ const COPIES = {
 };
 test('the copies are their sources: planned() is draw2 and its steps as src/ has them, line for line, and legacy() the old text', () => {
   const self = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');
-  const src = fs.readFileSync(new URL('../src/page-loop.js', import.meta.url), 'utf8').split('\n');
   const head = (name) => self.find((l) => l.startsWith(`function ${name}(`));
   const copy = (name) => { const a = self.findIndex((l) => l.startsWith(`function ${name}(`)), b = self.indexOf('}', a); assert.ok(a > 0 && b > a, name); return self.slice(a + 1, b).filter((l) => !l.endsWith(' // ~')); };
   const first = (was, is) => { const i = was.findIndex((l, k) => l !== is[k]); return i < 0 && was.length === is.length ? '' : `line ${(i < 0 ? Math.min(was.length, is.length) : i) + 1} of the body: the copy has "${(was[i < 0 ? is.length : i] || '(nothing)').trim().slice(0, 110)}", the source "${(is[i < 0 ? was.length : i] || '(nothing)').trim().slice(0, 110)}"`; };
-  // draw2 and its steps: each from its head to its closing brace
+  // draw2, its steps and the stage's: each from its head to its closing brace
   const HOW = 'make the same change in the copy (it is the source two spaces to the left, plus the lines that end in // ~), or see the head of this file';
   for (const [file, name] of Object.entries(COPIES).flatMap(([file, names]) => names.map((name) => [file, name]))) {
-    const its = name === 'planned' ? 'draw2' : name;
+    const its = name === 'planned' ? 'draw2' : name === 'plannedStage' ? 'drawOverFluid' : name;
     const lines = fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').split('\n');
     const a = lines.findIndex((l) => l.startsWith(`  function ${its}(`)), b = lines.indexOf('  }', a);
     assert.ok(a > 0 && b > a, `${its} stands in src/${file}`);
     assert.equal(head(name), lines[a].slice(2).replace(`function ${its}(`, `function ${name}(`), `${name}() takes what ${its} takes`);
     assert.equal(first(copy(name), lines.slice(a + 1, b).map((l) => l.slice(2))), '', `${name}() is not ${its} as src/${file} has it: ${HOW}`);
   }
-  // the stage 'pattern.render': from its reading of the clock to the end of that branch
-  const c = src.indexOf('        const nowT = performance.now();'), d = src.indexOf('      } else {', c);
-  assert.ok(c > 0 && d > c && src.lastIndexOf('        const nowT = performance.now();') === c, 'the stage reads the clock where it did');
-  assert.equal(first(copy('plannedStage'), src.slice(c, d).map((l) => l.slice(6))), '', `plannedStage() is not the stage as src/page-loop.js has it: ${HOW}`);
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));

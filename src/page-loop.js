@@ -1,4 +1,13 @@
-// page-loop.js — Coordinated frame loop stages, camera accumulators, LOD/DRS governor, and 2D/3D draw orchestration.
+// page-loop.js — the page's loop: is there work for this frame, its stages in their order, and what is told after it.
+// The parts are made here, each handed what it reads; what a frame leaves to the next is in `last` and in fstate.
+//
+//   input.step      10   the hand, a slide, Play and the figure's phase take their step; how the camera went in it, and
+//                        how fast (camera-accumulator.js, page-motion.js, page-lod.js)
+//   pane.sync       20   the companion pane is told of a move (page-pane.js)
+//   surface.render  30   the Surface (page-draw3.js)
+//   fluid.step      40   the painted fluid (page-fluid-step.js)
+//   pattern.render  50   the Pattern (page-draw2.js), or what stands over the fluid (page-bare-fluid.js, or draw2 again)
+//   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
 import { loop, request } from './loop.js';
 import { euclidSubtype } from './euclid-chart.js';
@@ -222,7 +231,8 @@ export function createPageLoop(deps) {
     },
   });
 
-  loop.registerStage('input.step', (ctx) => {
+  // Stage 'input.step': the hand, a slide and Play take their step, the camera with them, and the frame's motion is known.
+  function stepInput(ctx) {
     if (!page.view.m) return;
     const t = ctx.t, p = ctx.pace, dtMs = ctx.dtMs;
     const slInput = pageFidelity.getSkipLog?.();
@@ -259,52 +269,54 @@ export function createPageLoop(deps) {
     frameAfterStep(stepIn, stepAsk, fstate.step);
     if (fstate.restSnap) resetLodGov();
     easePlayExposure(t, m, stepIn);
-  }, { order: 10, perfSpan: false });
+  }
 
-  loop.registerStage('pane.sync', (ctx) => {
+  function syncPane(ctx) {
     if (!page.view.m) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       panePush(fstate.didMove || !!fstate.motion, fstate.motion, ctx.t);
       fstate.drewPattern2 = true;
     }
-  }, { order: 20, perfSpan: false });
+  }
 
-  const paintingTorus = () => page.print.torusMode === 'paint';
-  loop.registerStage('surface.render', (ctx) => {
-    if (!paintingTorus()) renderSurface(ctx);
-  }, { order: 30, perfSpan: false });
+  // What stands over the fluid: its rim alone where nothing is laid over it, else the marks, drawn when they are due.
+  function renderOverFluid() {
+    if (isFluidBare()) {
+      page.pane.dirty2 = false;
+      if (shown2() && (fluid.getOverlayDirty() || fstate.zoomChanged)) {
+        fluid.setOverlayDirty(false);
+        if (!isBareFluidRimCurrent()) { draw2BareFluid(); fstate.drewPattern2 = true; }
+        else getTimes().paint = 0;
+      } else if (fstate.didMove || fstate.hadSlide) {
+        page.pane.scStale = true;
+      }
+    } else if (shown2() && (fluid.getOverlayDirty() || fstate.didMove || fstate.zoomChanged ||
+        (fstate.restSnap && marksOn()) || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
+      drawOverFluid();
+    } else {
+      page.pane.dirty2 = false;
+    }
+  }
 
-  loop.registerStage('fluid.step', stepFluid, { order: 40, perfSpan: false });
+  function drawOverFluid() {
+    const nowT = performance.now();
+    // (may draw2 be left out of this frame: plan-pattern.js, planFluidSkip, which asks each of these when it comes to it)
+    const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill: isInLodStill(), now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
+    page.pane.dirty2 = false;
+    fluid.setOverlayDirty(false);
+    if (canSkipFluidDraw2) {
+      page.pane.scStale = true;
+      scheduleRestRedraw(untilRest(performance.now(), page.view.movedAt), true);
+    } else {
+      draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
+      fstate.drewPattern2 = true;
+    }
+  }
 
-  loop.registerStage('pattern.render', () => {
+  function renderPattern() {
     if (!page.view.m) return;
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
-      if (isFluidBare()) {
-        page.pane.dirty2 = false;
-        if (shown2() && (fluid.getOverlayDirty() || fstate.zoomChanged)) {
-          fluid.setOverlayDirty(false);
-          if (!isBareFluidRimCurrent()) { draw2BareFluid(); fstate.drewPattern2 = true; }
-          else getTimes().paint = 0;
-        } else if (fstate.didMove || fstate.hadSlide) {
-          page.pane.scStale = true;
-        }
-      } else if (shown2() && (fluid.getOverlayDirty() || fstate.didMove || fstate.zoomChanged ||
-          (fstate.restSnap && marksOn()) || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
-        const nowT = performance.now();
-        // (may draw2 be left out of this frame: plan-pattern.js, planFluidSkip, which asks each of these when it comes to it)
-        const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill: isInLodStill(), now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
-        page.pane.dirty2 = false;
-        fluid.setOverlayDirty(false);
-        if (canSkipFluidDraw2) {
-          page.pane.scStale = true;
-          scheduleRestRedraw(untilRest(performance.now(), page.view.movedAt), true);
-        } else {
-          draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
-          fstate.drewPattern2 = true;
-        }
-      } else {
-        page.pane.dirty2 = false;
-      }
+      renderOverFluid();
     } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {
       page.pane.dirty2 = false;
       draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
@@ -317,7 +329,16 @@ export function createPageLoop(deps) {
       fstate.drewPattern2 = true;
       animatedScrollFallback = true;
     }
-  }, { order: 50, perfSpan: false });
+  }
+
+  const paintingTorus = () => page.print.torusMode === 'paint';
+  loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
+  loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
+  loop.registerStage('surface.render', (ctx) => {
+    if (!paintingTorus()) renderSurface(ctx);
+  }, { order: 30, perfSpan: false });
+  loop.registerStage('fluid.step', stepFluid, { order: 40, perfSpan: false });
+  loop.registerStage('pattern.render', renderPattern, { order: 50, perfSpan: false });
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   loop.registerStage('surface.torus', (ctx) => {
