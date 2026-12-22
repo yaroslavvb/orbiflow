@@ -364,7 +364,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     return baked || noRoom();
   }
 
-  function setPlace(ctx, u, turn, domain, res, lut) {
+  function setPlace(u, turn, domain, res, lut) {
     const isE = domain.kind === 'E';
     gl.uniform1i(u.uMode, isE ? 1 : 0);
     gl.uniform1i(u.uRes, res);
@@ -386,7 +386,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!now) { misses++; return false; }
     const { prog, u } = programs.get('vel'), SIM = ctx.SIM_RES, { b1, b2, w2 } = now;
     gl.useProgram(prog);
-    setPlace(ctx, u, turn, domain, SIM, lutSim);
+    setPlace(u, turn, domain, SIM, lutSim);
     if (band.flow !== 1) gl.uniform1f(u.uGain, gain * Math.max(0, Math.min(1, band.flow)));
     gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
     const ua = ring.vel(b1.a).attach(3), ub = ring.vel(b1.b).attach(4);
@@ -426,7 +426,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   function drawLayer(ctx, turn, domain, { b1, b2, w2 }) {
     const { prog, u } = programs.get('layer'), DYE = ctx.DYE_RES;
     gl.useProgram(prog);
-    setPlace(ctx, u, turn, domain, DYE, lutDye);
+    setPlace(u, turn, domain, DYE, lutDye);
     const ia = ring.ink(b1.a).attach(3), ib = ring.ink(b1.b).attach(4), va = ring.vel(b1.a).attach(5), vb = ring.vel(b1.b).attach(6);
     gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uIB, ib); gl.uniform1i(u.uVA, va); gl.uniform1i(u.uVB, vb);
     gl.uniform1i(u.uIA2, b2 ? ring.ink(b2.a).attach(7) : ia); gl.uniform1i(u.uIB2, b2 ? ring.ink(b2.b).attach(8) : ib);

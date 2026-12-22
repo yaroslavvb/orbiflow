@@ -1,4 +1,5 @@
-// fluid-gl-cusps.js — Hyperbolic cusp visibility probing and adaptive pacing schedule for fluid-gl.js.
+// fluid-gl-cusps.js — Hyperbolic cusp visibility probing and adaptive pacing schedule for the fluid's engine (fluid-gl.js
+// and its parts).
 
 import { flag } from './flags.js';
 import { bandPoint, toBand, BAND_ID, RADIAL_ID, unproject, projectInto } from './chart.js';
@@ -239,8 +240,8 @@ const cadenceS = { raw: 'auto', optsObj: null, activeMovingTouch: false, cuspCou
 export function readCuspCadence(optsObj, readKnob, isTouch, isPhone, activeMovingTouch, cuspCount, gpuHot = false, dev = null) {
   const raw = optsObj && optsObj.cuspCadence ? optsObj.cuspCadence : readKnob('fluid.cuspCadence');
   // (the rest is cuspCadence of src/plan-fluid-parts.js, the old lines word for word, handed the view this is given
-  // (src/fluid-gl.js gives the view of its detector's two flags, and no flags), and where none is given, the view of
-  // the two flags)
+  // (src/fluid-gl-pace.js gives the view of the engine's detector's two flags, and no flags), and where none is given,
+  // the view of the two flags)
   cadenceS.raw = raw; cadenceS.optsObj = optsObj; cadenceS.activeMovingTouch = activeMovingTouch;
   cadenceS.cuspCount = cuspCount; cadenceS.gpuHot = gpuHot;
   return cuspCadence(dev || deviceView({ isPhone, isTouch }), cadenceS);

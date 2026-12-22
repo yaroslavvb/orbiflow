@@ -160,8 +160,9 @@ uniform float uRate;`,
 /**
  * The hand's programs on a flat and on a hyperbolic piece, by name: the flat pull, which also keeps the pictures of
  * the flow; the table of a hyperbolic generator; the pull there. For the engine, which has the card make them in its
- * idle time (fluid-gl.js, LAZY_WARM_LIST): they were compiled in the frame in which an assignment was first given a
- * cost, 8 ms of script here and 35 on his iPad (Sat 12 Dec 2026, 08:27, episode 13068: "3 compiles and 44 framebuffers").
+ * idle time (fluid-gl-compile.js, LAZY_WARM_LIST): they were compiled in the frame in which an assignment was first
+ * given a cost, 8 ms of script here and 35 on his iPad (Sat 12 Dec 2026, 08:27, episode 13068: "3 compiles and 44
+ * framebuffers").
  */
 export const HOLD_PROGRAMS = Object.freeze({
   flat: Object.freeze([QUAD_VS, HOLD_VEL_FS, false]),

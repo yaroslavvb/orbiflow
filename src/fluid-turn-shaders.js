@@ -250,7 +250,8 @@ void main() {
 
 /**
  * The programs of the film run backwards, by name, for the engine, which has the card make them in its idle time
- * (fluid-gl.js, LAZY_WARM_LIST). The table of the partner on the hyperbolic plane is the hand's own (HOLD_PROGRAMS.table).
+ * (fluid-gl-compile.js, LAZY_WARM_LIST). The table of the partner on the hyperbolic plane is the hand's own
+ * (HOLD_PROGRAMS.table).
  */
 export const TURN_PROGRAMS = Object.freeze({
   mask: Object.freeze([QUAD_VS, TURN_MASK_FS, false]),
