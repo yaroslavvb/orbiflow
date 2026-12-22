@@ -1,15 +1,7 @@
 // fluid-domain-seen.js — the places a walk over the copies of a piece has been to: a hash of points of the hyperboloid, each
 // with its parity. A pool of them, and one of tile-set.js's sets of tiles, so that a walk allocates none.
 
-import { TileSet } from './tile-set.js';
-
-function seenHash(ix, iy, fl) {
-  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(fl, 1597334677)) | 0;
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b | 0);
-  h ^= h >>> 13;
-  return h;
-}
+import { TileSet, tsHash } from './tile-set.js';
 
 const _seenTmp = new Float64Array(5);
 
@@ -67,7 +59,7 @@ export class Seen {
     for (let i = 0; i < oldCap; i++) {
       if (oldGen[i] !== g) continue;
       const ix = oldIx[i], iy = oldIy[i], fl = oldFl[i];
-      let s = seenHash(ix, iy, fl) & mask;
+      let s = tsHash(ix, iy, fl) & mask;
       while (slotGen[s] === g) s = (s + 1) & mask;
       slotGen[s] = g;
       slotIx[s] = ix; slotIy[s] = iy; slotFl[s] = fl;
@@ -88,7 +80,7 @@ export class Seen {
       for (let dy = y0; dy <= y1; dy++) {
         if (skipCenter && dx === 0 && dy === 0) continue;
         const cy = iy + dy;
-        let s = seenHash(cx, cy, fl) & mask;
+        let s = tsHash(cx, cy, fl) & mask;
         while (slotGen[s] === g) {
           if (slotIx[s] === cx && slotIy[s] === cy && slotFl[s] === fl) {
             if (u2 * slotU2[s] - u0 * slotU0[s] - u1 * slotU1[s] <= coshTol) return true;
@@ -126,7 +118,7 @@ export class Seen {
     const g = this.gen, mask = this.mask, coshTol = this.coshTol;
     const slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotFl = this.slotFl;
     const slotU0 = this.slotU0, slotU1 = this.slotU1, slotU2 = this.slotU2;
-    const h0 = seenHash(ix, iy, fl);
+    const h0 = tsHash(ix, iy, fl);
     let s0 = h0 & mask;
     while (slotGen[s0] === g) {
       if (slotIx[s0] === ix && slotIy[s0] === iy && slotFl[s0] === fl) {

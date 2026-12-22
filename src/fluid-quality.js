@@ -8,7 +8,7 @@
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 
 export { regionPpt, sampleUhpFold, cubeStepCss, sphereDyeCoverage, computeViewportPptGrid } from './fluid-ppt.js';
-export { discDetailRadius, hypToLocalUhp, computeHypChildPlan, computeSphereChildPlan } from './fluid-child-plan.js';
+export { discDetailRadius, computeHypChildPlan, computeSphereChildPlan } from './fluid-child-plan.js';
 
 // The half-width threshold in Poincare disc units above which a hyperbolic domain counts as wide: moved whole into
 // src/plan-fluid.js with the ink grid's rule that reads it (below); this module exports it from there as before.

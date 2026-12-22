@@ -2,14 +2,14 @@
 // the fluid's ground.
 
 import { mul, I3 } from './hyp.js';
-import { transpose3 } from './gl-math.js';
+import { clamp, transpose3 } from './gl-math.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
 import { featuresOf } from './model.js';
+import { invE } from './euclid-model.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
-import { invE, picToDomMatrix } from './fluid-domain-frame.js';
+import { picToDomMatrix } from './fluid-domain-frame.js';
 import { SCENE_REACH, SELF, handleRoom, hyperbolicAnchors } from './jet-anchors-hyp.js';
-import { clamp } from './jet-look.js';
 
 /** The picture's frame of every feature that carries a jet: [{ kind, order, B, fi, len? }]. */
 export function jetAnchors(model, sc) {

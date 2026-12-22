@@ -1,7 +1,6 @@
 // A change to one mirror can force changes to an entire ring of mirrors.
 // Solve the linear relations on the other offsets instead of trying n^k settings.
-/** The remainder of x by n, from 0 up, for a negative x too. */
-export const mod = (x, n) => ((x % n) + n) % n;
+import { mod } from './gl-math.js';
 
 // A half cycle stays a half cycle when the divisor changes. Taking the old
 // numerator modulo the new divisor can change the delay or erase it entirely.

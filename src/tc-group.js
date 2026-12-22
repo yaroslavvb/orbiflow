@@ -25,8 +25,8 @@
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3, mdot, unitPt, unitLn } from './hyp.js';
-import { dot3, cross3, norm3 as unit3, invIso } from './gl-math.js';
-import { mod, solveOffsets } from './tc-offset-solve.js';
+import { dot3, cross3, norm3 as unit3, invIso, mod } from './gl-math.js';
+import { solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
 // from here as mul3 and apply3; and the unit vector of three is gl-math.js's norm3)

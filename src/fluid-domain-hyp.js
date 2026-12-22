@@ -2,7 +2,7 @@
 // found by a walk over the tiles and closed under products; and the piece of a tube (ff, f∗, f×).
 
 import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tx } from './hyp.js';
-import { geometry, areaOf, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
+import { geometry, areaOf, mirrorsIn, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
 import { Seen, acquireSeen, releaseSeen, acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
@@ -194,18 +194,13 @@ function ownPoint(H) {
   ]);
 }
 
-const mirrorsOf = (st) =>
-  Array.from({ length: st.B || 0 }, (_, k) =>
-    ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : [])
-  );
-
 /**
  * What the walk is measured against. `bend`: −2π times the surface's Euler characteristic, which it has with funnels too
  * (kernelDomainH counts copies by it); `ownArea`: the surface's own area, where it has one (a funnel has none, and the
  * fluid's piece of it is cut off), else null; `compact`: no cusp and no funnel.
  */
 function areasOf(st) {
-  const bend = areaOf(st.orders, st.H || 0, mirrorsOf(st), st.X || 0, st.halfFunnels || 0);
+  const bend = areaOf(st.orders, st.H || 0, mirrorsIn(st), st.X || 0, st.halfFunnels || 0);
   return {
     bend,
     ownArea: (st.F || 0) > 0 || (st.halfFunnels || 0) > 0 || !(bend > 0) ? null : bend,

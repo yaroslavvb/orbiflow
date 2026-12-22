@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chartGeom, project, scaleMax, unproject } from '../src/chart.js';
 import { snapHypSpan } from '../src/fluid-hyp-zoom-gl.js';
 import { apply, toDisc } from '../src/hyp.js';
-import { computeHypChildPlan, discDetailRadius, regionPpt, computeViewportPptGrid, hypToLocalUhp } from '../src/fluid-quality.js';
+import { computeHypChildPlan, discDetailRadius, regionPpt, computeViewportPptGrid } from '../src/fluid-quality.js';
+import { hypToUhp } from '../src/fluid-hyp-window.js';
 import { decode } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcSet, tcParse } from '../src/tc-store.js';
@@ -125,7 +126,7 @@ test('disc and Klein aim at the visible crop across screen sizes, zooms, panels 
               const q = unproject(G, W*u, H*v);
               if (!q || scaleMax(G, q.p) < .5 * scaleMax(G, p)) continue;
               if (plan.winMode === 1) {
-                const [lu, lv] = hypToLocalUhp(apply(plan.Cinv, q.p));
+                const [lu, lv] = hypToUhp(apply(plan.Cinv, q.p));
                 assert.ok(Math.abs(lu - plan.winCenter[0]) <= 0.88 * plan.winHalf[0] + 1e-6, label);
                 assert.ok(Math.abs(lv - plan.winCenter[1]) <= 0.88 * plan.winHalf[1] + 1e-6, label);
               } else {

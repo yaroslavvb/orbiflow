@@ -1,6 +1,7 @@
 // unfold-figure-ways.js — the ways of a closed sheet onto the page's figure where the figure is a ball with spikes or a plate:
 // a pillow on the ball, a tile on the plate, a pouch on the plate with a cone point (unfold-figure.js chooses). Pure.
 
+import { wrapPi } from './gl-math.js';
 import { meanOf } from './vendor/folding/geom.js';
 import { ballReach, bendOnHorn, hornOf, plateLift, HORN_LOG } from './unfold-lead.js';
 import { inNeedle, overPlane, paperOf as paperUnder, TAU } from './unfold-cell.js';
@@ -274,10 +275,10 @@ export function conePlateHyp(on) {
   // T as seen from the cone point
   const Rm = mesh.pieces[mesh.root].M, Bi = invH(boostH(applyH(Rm, Kh.verts[iC])));
   const dirOf = (j) => { const p = applyH(Bi, applyH(Rm, Kh.verts[(iC + j) % k])); return Math.atan2(p[1], p[0]); };
-  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), a1 = dirOf(1), way = wrap(dirOf(k - 1) - a1) > 0 ? 1 : -1;
+  const a1 = dirOf(1), way = wrapPi(dirOf(k - 1) - a1) > 0 ? 1 : -1;
   // (A[j]: how far round corner j stands from corner 1, the way the front leaf is walked; mir[j]: the mirror from corner j to the next)
   const A = [0, 0], mir = [null];
-  for (let j = 2; j <= k - 1; j++) { A.push(A[j - 1] + way * wrap(dirOf(j) - dirOf(j - 1))); if (!(A[j] > A[j - 1] + 1e-9)) return null; }
+  for (let j = 2; j <= k - 1; j++) { A.push(A[j - 1] + way * wrapPi(dirOf(j) - dirOf(j - 1))); if (!(A[j] > A[j - 1] + 1e-9)) return null; }
   for (let j = 1; j <= k - 2; j++) { const nM = applyH(Bi, applyH(Rm, Kh.normals[(iC + j) % k])); if (!(Math.abs(nM[2]) > 1e-12)) return null; mir.push([nM[0] / nM[2], nM[1] / nM[2]]); }
   const join = bookRim(k, feat, cps, way);
   if (!join) return null;
@@ -287,7 +288,7 @@ export function conePlateHyp(on) {
     // (the paper's point under this point of the ball's picture: hyperbolic/fold.js lifts a point off the paper at right angles)
     applyH(Bi, paperUnder(x, y, z, paper, on.klein).P, P);
     const re = Math.hypot(P[0], P[1]) / (1 + P[2]);
-    const a = re > 1e-12 ? Math.max(0, Math.min(A[k - 1], way * wrap(Math.atan2(P[1], P[0]) - a1))) : 0;
+    const a = re > 1e-12 ? Math.max(0, Math.min(A[k - 1], way * wrapPi(Math.atan2(P[1], P[0]) - a1))) : 0;
     let j = 1;
     while (j < k - 2 && a > A[j + 1]) j++;
     const s = S[j] + (S[j + 1] - S[j]) * ((a - A[j]) / (A[j + 1] - A[j]));

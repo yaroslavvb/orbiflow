@@ -2,9 +2,9 @@
 // ink, their sparks; outputs fluid-gl.js splat packets.
 
 import { TAU } from './hyp.js';
-import { mix3 } from './gl-math.js';
+import { clamp, mix3 } from './gl-math.js';
 import { JET_INKS } from './ink-palette.js';
-import { MAX_JETS, TUNE, clamp } from './jet-look.js';
+import { MAX_JETS, TUNE } from './jet-look.js';
 
 /** The ink a jet or a well is drawn in: its own of JET_INKS, or under a colour symmetry the ink of its slot (buildJets). */
 export const inkOfJet = (jet) => jet.hue || JET_INKS[jet.ink % JET_INKS.length];

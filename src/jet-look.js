@@ -80,6 +80,3 @@ export function setJetLook(name) {
 }
 /** The look that is on. */
 export const jetLook = () => (TUNE.flash > 0 ? 'glow' : 'fill');
-
-/** x, held between lo and hi. */
-export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

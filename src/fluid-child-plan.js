@@ -6,6 +6,7 @@ import { radialRho } from './radial-chart.js';
 import { sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
+import { hypToUhp } from './fluid-hyp-window.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
@@ -38,15 +39,6 @@ export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
 const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
 
-/** Convert a hyperboloid point p in H^2 to local UHP (u, v), rationalized against cancellation for p.y > 0. */
-export function hypToLocalUhp(p) {
-  const den = p[1] > 0
-    ? (1 + p[0] * p[0]) / Math.max(1e-6, p[2] + p[1])
-    : Math.max(1e-6, p[2] - p[1]);
-  const d = Math.max(1e-6, den);
-  return [p[0] / d, 1 / d];
-}
-
 function localUhpWindow(g, crop, x, y, center) {
   const vx = x - g.cx;
   const vy = -(y - g.cy);
@@ -72,7 +64,7 @@ function localUhpWindow(g, crop, x, y, center) {
       const q = unprojectHyp(g, sx, sy);
       if (!q) continue;
       const pL = apply3(Cinv, q.p);
-      const [u, v] = hypToLocalUhp(pL);
+      const [u, v] = hypToUhp(pL);
       if (!Number.isFinite(u) || !Number.isFinite(v) || v <= 0) continue;
       if (v > vPeak) vPeak = v;
       pts.push([u, v]);

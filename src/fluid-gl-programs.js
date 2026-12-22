@@ -1,7 +1,7 @@
 // fluid-gl-programs.js — Pure matrix/flow math helpers for the fluid's engine (fluid-gl.js and its parts). (The program
 // staging and compilation and the FBO helpers it once re-exported are gl-utils.js's, where every engine takes them.)
 
-import { toColMajor3, cross3, dot3, norm3 } from './gl-math.js';
+import { toColMajor3, combine3, cross3, dot3, norm3 } from './gl-math.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
 import { detectDevice, POWERVR_D_RE } from './device-profile.js';
@@ -20,9 +20,6 @@ export const DEFAULT_E_SYMS = [
   { M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1], det: 1 },
   { M: [-1, 0, 0, -1], t: [0, 0], A: [-1, 0, 0, -1], det: 1 },
 ];
-
-/** a u + b v. */
-const sum3 = (a, u, b, v) => [a * u[0] + b * v[0], a * u[1] + b * v[1], a * u[2] + b * v[2]];
 
 /** Four splats round the middle of the piece, each in a colour of its own: what a burst with no splats of its own lays. */
 export function buildFallbackBurst(domain) {
@@ -50,9 +47,9 @@ export function buildFallbackBurst(domain) {
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + 0.35;
       const cx = Math.cos(a), sy = Math.sin(a);
-      const p = sum3(ca, p0, sa, sum3(cx, e1, sy, e2));
+      const p = combine3(ca, p0, sa, combine3(cx, e1, sy, e2));
       // Project onto tangent plane of p so velocity is purely tangential on S^2.
-      const b = sum3(-sy, e1, cx, e2), dotP = dot3(b, p);
+      const b = combine3(-sy, e1, cx, e2), dotP = dot3(b, p);
       const sp = { p, v: [(b[0] - dotP * p[0]) * 4.0, (b[1] - dotP * p[1]) * 4.0, (b[2] - dotP * p[2]) * 4.0] };
       out.push({ kind: 'S', splats: [sp], copies: [sp], color: palette[i], radius: r });
     }

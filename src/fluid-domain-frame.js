@@ -3,16 +3,12 @@
 
 import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
 import { twistAnchorShift } from './flat.js';
+import { invE } from './euclid-model.js';
 import { geometry, applyColorSwap } from './tree.js';
 import { wrapPeirceDelta } from './sphere-chart.js';
 import { tcViewInto } from './tc-kernel.js';
 import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
-
-export const invE = (M) => {
-  const a = M[0], b = M[1], tx0 = M[2], c = M[3], d = M[4], ty0 = M[5];
-  return [a, c, -(a * tx0 + c * ty0), b, d, -(b * tx0 + d * ty0), 0, 0, 1];
-};
 
 /**
  * Picture-to-domain transport matrix (bounded near the domain origin even after large panning).

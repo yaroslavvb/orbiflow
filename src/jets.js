@@ -4,6 +4,7 @@
 // DOM/WebGL).
 
 import { mul, apply, mdot, toDisc, rot, tx, TAU } from './hyp.js';
+import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
 import { torusUv } from './fluid-domain-flat.js';
@@ -12,7 +13,7 @@ import { TC_MAX_JETS } from './tc-kernel.js';
 import { gapOf } from './tc-group.js';
 import { JET_INKS } from './ink-palette.js';
 import { cellAt, jetRadius, jetNozzles } from './jet-nozzles.js';
-import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, clamp } from './jet-look.js';
+import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
 import { tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';

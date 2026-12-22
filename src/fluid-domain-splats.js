@@ -4,14 +4,16 @@
 
 import { I3, unitPt, mul, apply, toDisc, dist } from './hyp.js';
 import { untwistRgb } from './color-sym.js';
+import { sdist } from './sphere.js';
 import { sphereScaleAt } from './sphere-chart.js';
 import { scaleAt as chartScaleAt } from './chart.js';
 import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
+import { invE } from './euclid-model.js';
 import { tcMoves, tcLocate } from './tc-kernel.js';
 import { dot3, norm3, transpose3, apply3 } from './gl-math.js';
 import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies, codeCopies } from './fluid-domain-copies.js';
-import { invE, picToDomMatrix } from './fluid-domain-frame.js';
+import { picToDomMatrix } from './fluid-domain-frame.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { torusUv, wrap01 } from './fluid-domain-flat.js';
 export { Seen, acquireSeen, releaseSeen } from './fluid-domain-seen.js';
@@ -22,8 +24,6 @@ export { tcLatticeRemap, unimodularLatticeRemap } from './fluid-domain-remap.js'
 export { fluidSubstepsForQueue, buildSubstepSplatQueue } from './fluid-substeps.js';
 
 const MAX_SPEED = 14;
-
-const sdist = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
 
 function clampSpeed(vx, vy, maxSpd = MAX_SPEED) {
   const s = Math.hypot(vx, vy);

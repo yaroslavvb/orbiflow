@@ -35,6 +35,7 @@ import { EYE_STEPS, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from '.
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 // (3 x 3 matrices, flat and row-major: the product and the determinant are the same sums whatever the geometry)
 import { mul as mul3, det as det3 } from './hyp.js';
+import { transpose3 } from './gl-math.js';
 import { ident as ident3, apply as app3 } from './vendor/folding/hyperbolic/h2.js';
 import { rideOver } from './vendor/folding/tiling3d.js';
 import { dot, cross, norm as unit, lerp } from './vendor/zipper/geo/vec.js';
@@ -56,7 +57,6 @@ export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyS
 const PI = Math.PI, EPS = 1e-10;
 const angle = (a, b) => { const c = cross(a, b); return Math.atan2(Math.hypot(c[0], c[1], c[2]), dot(a, b)); };
 const mix = (a, b, t) => unit(lerp(a, b, t));
-const tr3 = (A) => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
 /** The reflection in the great circle with the unit normal n. */
 const refl3 = (n) => [1 - 2 * n[0] * n[0], -2 * n[0] * n[1], -2 * n[0] * n[2], -2 * n[1] * n[0], 1 - 2 * n[1] * n[1], -2 * n[1] * n[2], -2 * n[2] * n[0], -2 * n[2] * n[1], 1 - 2 * n[2] * n[2]];
 /** The turn by t about the unit axis a, right-handed. */
@@ -254,7 +254,7 @@ function groupOf(K, glued) {
       els.push({ M, par: els[h].par ^ (glued[s] ? 1 : 0) });
     }
   }
-  els.forEach((e) => { e.inv = at.get(key(tr3(e.M))); });
+  els.forEach((e) => { e.inv = at.get(key(transpose3(e.M))); });
   return { els, at, key, gens, find: (M) => at.get(key(M)) };
 }
 /** The Dirichlet cell of the pole under G (the elements of even parity): a polygon whose edges are tagged { rim: g }. */
@@ -281,7 +281,7 @@ function piecesOf(K, G, P) {
   G.els.forEach((e, h) => {
     let poly = P;
     for (let s = 0; s < K.k && poly.length; s++) poly = clip(poly, app3(e.M, K.normals[s]), { side: s });
-    if (poly.length >= 3 && areaOf(poly) > 1e-7) { of.set(h, out.length); out.push({ index: out.length, cell: h, M: e.M, Minv: tr3(e.M), poly, parent: -1, hinge: null, side: -1, depth: 0 }); }
+    if (poly.length >= 3 && areaOf(poly) > 1e-7) { of.set(h, out.length); out.push({ index: out.length, cell: h, M: e.M, Minv: transpose3(e.M), poly, parent: -1, hinge: null, side: -1, depth: 0 }); }
   });
   if (of.get(0) !== 0) throw new Error('unfold-sph: the cell is not in its tile');
   const seen = new Set([0]);

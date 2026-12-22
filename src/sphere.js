@@ -34,7 +34,8 @@ export const SPHERE_FAMILIES = [
   '332', '*332', '3*2', '432', '*432', '532', '*532',
 ];
 
-const sdist = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
+/** How far apart two points of the unit sphere are, along it. */
+export const sdist = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
 
 export function ribOf(room, overlap = OVERLAP, own = OWN, wide = RIB_WIDE, thin = RIB_THIN) {
   if (!room) return wide;

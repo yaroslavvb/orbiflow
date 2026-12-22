@@ -7,7 +7,8 @@ import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
-import { visibleDisc, HYP_CHILD_FEATHER, hypToLocalUhp, screenToWorld } from './fluid-child-plan.js';
+import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld } from './fluid-child-plan.js';
+import { hypToUhp } from './fluid-hyp-window.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function computePercentile95(values) {
@@ -117,7 +118,7 @@ function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
   const feather = hypChild.feather > 0 ? hypChild.feather : HYP_CHILD_FEATHER;
   let ux, uy, lamChild;
   if (mode === 1) {
-    [ux, uy] = hypToLocalUhp(qChild);
+    [ux, uy] = hypToUhp(qChild);
     lamChild = 1 / Math.max(0.04, uy);
   } else {
     const qz = Math.hypot(1, qChild[0], qChild[1]);

@@ -2,13 +2,13 @@
 // mirrors, crosscaps, funnels, rosette dots, bare surfaces), aiming asymmetrically; and how wide they are.
 
 import { mul, apply, toDisc, horo, rot, coordOn, tx, TAU } from './hyp.js';
-import { det3 } from './gl-math.js';
+import { clamp, det3 } from './gl-math.js';
 import { sigOf } from './model.js';
 import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { tcLocate } from './tc-kernel.js';
-import { TUNE, clamp } from './jet-look.js';
+import { TUNE } from './jet-look.js';
 import { anchorsIn } from './jet-anchors.js';
 
 /** One step along a frame's heading, in each geometry (a frame's columns: its heading, its left, its place). */

@@ -2,7 +2,7 @@
 // made once and emptied, so that a walk of a moving picture makes nothing.
 
 const TS_Q = 262144;
-/** The hash of a cell (ix, iy) of the disc and a whole number `tag`: here for the tiles, in weave.js for the lines. */
+/** The hash of a cell (ix, iy) of the disc and a whole number `tag`: here for the tiles, in weave.js for the lines, in fluid-domain-seen.js for the points of a walk. */
 export function tsHash(ix, iy, tag) {
   let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(tag, 1597334677)) | 0;
   h ^= h >>> 16;
