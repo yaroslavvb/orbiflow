@@ -7,7 +7,7 @@ import { chartGeom } from './chart.js';
 import { isRadialChart } from './radial-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { turnAngle } from './gl-math.js';
-import { coarsePointer } from './gl-utils.js';
+import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
 import { radialTravelPx } from './exposure.js';

@@ -41,6 +41,7 @@
     "src/bad.js": "meters",
     "src/band-line.js": "pane",
     "src/blur3.js": "sphere3d",
+    "src/browser.js": "ui",
     "src/build-watch.js": "ui",
     "src/camera-accumulator.js": "motion",
     "src/canvas-probe.js": "meters",
