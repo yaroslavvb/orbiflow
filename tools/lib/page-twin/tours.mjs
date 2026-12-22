@@ -280,7 +280,7 @@ export const TOURS = [
   tour('cuts', '#k=33333&print=chain', cuts()),
   tour('cuts in the band', '#k=oo&print=chain&chart=band', [...cuts('#cut2'), ...run('o.show(0)', 34)]),
   tour('cuts with the Surface in front', '#k=33333&print=chain', cutsInFront()),
-  tour('cuts of a handle with the Surface in front', '#k=oo&print=weave', cutsInFront()),
+  tour('cuts of a handle with the Surface in front', '#k=o22&print=weave', cutsInFront()),
   tour('ways home', '#k=2223&print=chain', [...home(), ...run('o.setChart("band")', 5), ...home()]),
   tour('paths', '#k=3333&print=weave', [...paths(), ...run('o.setChart("uhp")', 6), ...paths()]),
   tour('folding views', '#k=3333&print=chain', folds()),
