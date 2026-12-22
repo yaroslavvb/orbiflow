@@ -15,7 +15,7 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
+  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -43,8 +43,6 @@ export function openChart(ctx, { W, H, cx, cy, Rpx }, disc, ground) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 }
 
-/** The rim's ink, in the dark theme and the light. */
-export const RIM_INK = Object.freeze({ dark: '#5d6b68', light: '#7d8a87' });
 /**
  * The rim of a picture: the disc's circle (cx, cy, Rpx), or with isUhp the half-plane's edge, the line y = y0 across
  * the width W. 1.2 px wide in the hyperbolic charts, 1.3 on the sphere's discs and the projected flat charts. (disc.js's
@@ -60,7 +58,7 @@ export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, 
   }
   else if (Rpx > 1e6) return;
   else ctx.arc(cx, cy, Rpx, 0, TAU);
-  ctx.lineWidth = width; ctx.strokeStyle = dark ? RIM_INK.dark : RIM_INK.light; ctx.stroke();
+  ctx.lineWidth = width; ctx.strokeStyle = rimInk(dark); ctx.stroke();
 }
 
 /** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. */
@@ -352,7 +350,13 @@ export function paintChosenBands(ctx, pile, edge, dark) {
 /** No points, lines or strands. */
 export const NONE = Object.freeze([]);
 /** How many features a draw paints: as many as have names, or, before there are any, as the collar has. */
-export const featureCount = (o) => (o.colors.length && o.names ? o.names.length : o.collar.length);
+export const featureCount = (o) => (o.colors && o.colors.length && o.names ? o.names.length : o.collar ? o.collar.length : 0);
+/** The copies of each of the n features in a scene. */
+export function conesByFeature(sc, n) {
+  const byF = Array.from({ length: n }, () => []);
+  for (const c of (sc && sc.cones) || []) if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
+  return byF;
+}
 /** Where a feature's collar is laid: at its copies (byF[f]), and at its rims, which the scene gives in `rims` (a mirror's or a neck's rim is laid along its line turn by turn). */
 export const collarPlaces = (sc, byF, f) => (sc && sc.rims && sc.rims.length ? (byF[f] || NONE).concat(sc.rims.filter((c) => c.f === f)) : (byF[f] || NONE));
 

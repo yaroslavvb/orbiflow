@@ -13,9 +13,9 @@
 //      Stereographic & Peirce Quincuncial.
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
 
-import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_BADGE_R, markRadius, mirrorInk } from './marks.js';
+import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_BADGE_R, mirrorInk, glideInk, glowInk, rimInk, globeLightInk } from './marks.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
-import { apply3, colorAt, cross3, det3, dot3, mix3, mul3, norm3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
+import { apply3, colorAt, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3, cross3, dot3, mix3, norm3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms,
 } from './gl-utils.js';
@@ -24,8 +24,10 @@ import { shaderCompile } from './shader-compile.js';
 import { blurOnsetRamp, earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
 import { softEnd, exposureWeights } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
-import { sampleArcS2 } from './sphere-draw.js';
-import { filterMarksForOmit } from './gen-omit.js';
+import { globeMarkRadius, sphereMarkFade } from './sphere-marks.js';
+import { featureCount, conesByFeature, collarPlaces } from './disc-paint-2d.js';
+import { plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
+import { sphereMarksWithout } from './gen-omit.js';
 
 const TAU = 2 * Math.PI;
 const EDGE_MIN = 0.85;
@@ -589,7 +591,7 @@ function loadRibbonWorld(base, M) {
     }
     return m;
   }
-  const flipOrder = det3(M) < 0;
+  const flipOrder = isFlipT3(M);
   const m0 = M[0], m1 = M[1], m2 = M[2];
   const m3 = M[3], m4 = M[4], m5 = M[5];
   const m6 = M[6], m7 = M[7], m8 = M[8];
@@ -1621,9 +1623,6 @@ const PATCH_STRIDE = 7 * 4;
 const groundOf = (o) => o.ground || (o.dark ? '#000000' : '#f4fbf9');
 const edgeOf = (o) => o.edge || (o.dark ? '#070b0b' : '#ffffff');
 const inkOf = (o) => o.ink || (o.dark ? '#eef7f4' : '#0f1c19');
-const glideInk = (dark, fluid) => (fluid
-  ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)')
-  : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)'));
 /** The dark edge of a strand or a figure of the colour `col`. */
 const edgeTint = (col, edge) => mixHex(col, edge, 0.62);
 /** A comma's colour (edge: a figure's dark edge, painted first: sphere.js, commasSphere). */
@@ -1636,7 +1635,7 @@ const omitKeyOf = (o) => (o.omitGen && o.omitGen.omit ? o.omitGen.omit.key : '')
 
 // Widths and radii in px as angles on a ball of radius `rRef` px.
 const pxToHalfAng = (wPx, rRef) => Math.max(0.0012, (0.5 * wPx) / rRef);
-const coneMarkAng = (rRef) => markRadius(rRef * 0.72, MARK_UNIT) / rRef;
+const coneMarkAng = (rRef) => globeMarkRadius(rRef) / rRef;
 
 /**
  * The scene's marks as they are painted: the dashes of its mirrors (or of its segments, where it has no whole mirrors)
@@ -1645,7 +1644,7 @@ const coneMarkAng = (rRef) => markRadius(rRef * 0.72, MARK_UNIT) / rRef;
  */
 function markPieces(o, canonScene, rDash, rSeg) {
   const scene = o.omitGen && o.omitGen.omit
-    ? filterMarksForOmit(o.omitGen.omit, null, { cones: canonScene.cones, segs: canonScene.segs, glides: canonScene.glides, mirrors: canonScene.mirrors })
+    ? sphereMarksWithout(canonScene, o.omitGen.omit, null)
     : canonScene;
   const dashed = (circles, kind) => {
     const out = [];
@@ -2344,13 +2343,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
       const bands = o.sphereWeave.bands;
       if (o.woven) {
-        const bandW = (b) => Math.max(2.0, Math.min(13, (b.half || 0.03) * 2.35 * rRef));
         /** A band's colours, and the half widths of its body, of its edge and of the ground it clears round itself. */
         const coats = (b) => {
-          const w = bandW(b), edgeW = w + Math.max(1.4, w * 0.36), haloW = edgeW + Math.max(2.2, w * 0.65);
+          const w = kagomeBandW(b, rRef);
           return {
             color: b.color, edgeColor: edgeTint(b.color, edge),
-            haloH: pxToHalfAng(haloW, rRef), edgeH: pxToHalfAng(edgeW, rRef), bodyH: pxToHalfAng(w, rRef),
+            haloH: pxToHalfAng(kagomeBandHalo(w), rRef), edgeH: pxToHalfAng(kagomeBandEdge(w), rRef), bodyH: pxToHalfAng(w, rRef),
           };
         };
         for (let bi = 0; bi < bands.length; bi++) {
@@ -2362,47 +2360,18 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
             weaveBandsPre.push(band);
           }
         }
-        const crossings = o.sphereWeave.crossings || [];
-        const vertexDone = [];
-        const pushPatch = (band, q, angHalf) => {
-          const tRaw = cross3(band.n, q);
-          const tl = Math.hypot(tRaw[0], tRaw[1], tRaw[2]);
-          if (!(tl > 1e-6)) return;
-          const tVec = [tRaw[0] / tl, tRaw[1] / tl, tRaw[2] / tl];
+        forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], null, { bothHemispheres: true }, (band, q, tVec, near, bUnder, sinCross) => {
+          const angHalf = globePatchReach(bands, near, bUnder, sinCross, rRef);
           const bH = buildBaseRibbon(sampleArcS2(q, tVec, angHalf, 8), false);
           const bE = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * 1.04, 8), false);
           const bB = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * 1.08, 8), false);
           if (bH && bE && bB) {
             kagomePatchesPre.push({ q, bH, bE, bB, ...coats(band) });
           }
-        };
-        for (const cr of crossings) {
-          for (const sgn of [1, -1]) {
-            const q = [sgn * cr.p[0], sgn * cr.p[1], sgn * cr.p[2]];
-            const near = [];
-            for (let bi = 0; bi < bands.length; bi++) {
-              if (Math.abs(dot3(q, bands[bi].n)) < 0.045) near.push(bi);
-            }
-            if (near.length >= 3) {
-              if (vertexDone.some((u) => Math.hypot(u[0] - q[0], u[1] - q[1], u[2] - q[2]) < 0.08)) continue;
-              vertexDone.push(q);
-              const wMax = Math.max(...near.map((bi) => bandW(bands[bi])));
-              const angHalf = Math.min(0.32, Math.max(0.075, (wMax * 1.6 + 6) / rRef));
-              pushPatch(bands[near[0]], q, angHalf);
-              continue;
-            }
-            if (cr.over > cr.under) continue;
-            const bOver = bands[cr.over], bUnder = bands[cr.under];
-            const cxv = cross3(bOver.n, bUnder.n);
-            const sinCross = Math.max(0.22, Math.hypot(cxv[0], cxv[1], cxv[2]));
-            const underW = bandW(bUnder);
-            const angHalf = Math.min(0.34, Math.max(0.065, ((underW * 1.55 + 6) / sinCross) / rRef));
-            pushPatch(bOver, q, angHalf);
-          }
-        }
+        });
       } else {
         for (const b of bands) {
-          const w = Math.max(1.6, Math.min(11, (b.half || 0.03) * 2 * rRef));
+          const w = plainBandW(b, rRef);
           const base = buildBaseRibbon(b.pts, true);
           if (base) {
             weaveBandsPre.push({
@@ -2410,7 +2379,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
               color: b.color,
               edgeColor: edgeTint(b.color, edge),
               haloH: 0,
-              edgeH: pxToHalfAng(w + Math.max(1.2, w * 0.34), rRef),
+              edgeH: pxToHalfAng(plainBandEdge(w), rRef),
               bodyH: pxToHalfAng(w, rRef),
             });
           }
@@ -2422,22 +2391,17 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   /** The collars, the last feature's first: ONE base ribbon per strand, plus pre-rotated bounding-cap centers per copy! */
   function collarLayer(o, canonScene, colors, edge, rRef) {
-    const nS = colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0);
+    const nS = featureCount(o);
     const selCS = (o.sel && o.sel.cones) || new Set();
     const RIB_S = o.ribbon || 0.075;
     const collarTiersPre = [];
     if (o.collar && o.collar.length) {
-      const byFS = Array.from({ length: nS }, () => []);
-      for (const c of (canonScene && canonScene.cones) || []) {
-        if (c.f >= 0 && c.f < nS) byFS[c.f].push(c);
-      }
+      const byFS = conesByFeature(canonScene, nS);
       for (let f = nS - 1; f >= 0; f--) {
         const got = o.collar[f];
         if (!got) continue;
         const strands = got.strands ? got : [got];
-        const at = canonScene && canonScene.rims && canonScene.rims.length
-          ? byFS[f].concat(canonScene.rims.filter((r) => r.f === f))
-          : byFS[f];
+        const at = collarPlaces(canonScene, byFS, f);
         if (!at.length) continue;
         const col = colors[f] || '#0072B2';
         const flipCol = got.flipColor || null;
@@ -2490,7 +2454,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           }
         }
         // (which copies are mirror images, where any strand has a colour of its own for those)
-        const detFlip = items.some((it) => it.hasFlip) ? at.map((c) => !!(c.T && det3(c.T) < 0)) : null;
+        const detFlip = items.some((it) => it.hasFlip) ? at.map((c) => isFlipT3(c.T)) : null;
         if (items.length) collarTiersPre.push({ at, sel, detFlip, outlineOnly: !!got.outlineOnly, items });
       }
     }
@@ -2503,7 +2467,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const collarTiersPre = collarLayer(o, canonScene, colors, edge, rRef);
     return {
       ground: groundOf(o), edge, colors,
-      hiStroke: o.dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)',
+      hiStroke: glowInk(o.dark),
       ...weaveLayer(o, edge, rRef),
       collarTiersPre,
       collarsFirst: collarTiersPre.some((t) => t.outlineOnly),   // (outline-only collars paint underneath commas)
@@ -2809,7 +2773,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         paintDashes(ctx, face, S, marks.mirrors, dashHalf, o.mirrorInk || mirrorInk(dark, isFluid));
         paintDashes(ctx, face, S, marks.glides, dashHalf, glideInk(dark, isFluid));
         for (const { c, ord } of marks.cones) {
-          drawFaceMark(ctx, c, ord, markAngRad, ink, ground, face, S, isFluid ? 0.78 : MARK_FADE, isFluid ? o.colors || [] : null);
+          drawFaceMark(ctx, c, ord, markAngRad, ink, ground, face, S, sphereMarkFade(isFluid), isFluid ? o.colors || [] : null);
         }
       }
       gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + fi, 0, isFluid ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
@@ -2993,8 +2957,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const effPpt = +(pxDiam / Math.max(1, effectiveFaceSize)).toFixed(3);
 
     const dark = !!o.dark;
-    const hiTintLin = rgbToLin(parseHexRgb(dark ? '#20302d' : '#fbfefd'));
-    const rimColLin = rgbToLin(parseHexRgb(dark ? '#5d6b68' : '#7d8a87'));
+    const hiTintLin = rgbToLin(parseHexRgb(globeLightInk(dark)));
+    const rimColLin = rgbToLin(parseHexRgb(rimInk(dark)));
     const rMax = GLOBE_MAP_RMAX;
     const maxTmpSide = mapSideMost(lowTier, isPhone);
     const mapWindow = (turn) => {

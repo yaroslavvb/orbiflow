@@ -369,6 +369,9 @@ export const underCutInk = (dark) => (dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,25
 export const beyondInk = (dark, fluid = false) => (fluid
   ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
   : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)'));
+/** The rim's ink, a disc's and a ball's; and the colour a globe has where the light falls on it. */
+export const rimInk = (dark) => (dark ? '#5d6b68' : '#7d8a87');
+export const globeLightInk = (dark) => (dark ? '#20302d' : '#fbfefd');
 /** The theme's own colours, night and day: a picture's ground, its ink, and the dark edge of its figures and ribbons. */
 const THEME = {
   night: Object.freeze({ ground: '#000000', ink: '#e8e8ee', edge: '#0c1211' }),

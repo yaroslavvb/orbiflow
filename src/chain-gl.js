@@ -37,6 +37,7 @@ import {
   LINE_STRIP_SEGS, LINE_STRIP_VERTS, renderSceneContent,
 } from './chain-gl-layers.js';
 import { createPixelProbe } from './chain-gl-probe.js';
+import { conesByFeature } from './disc-paint-2d.js';
 
 import { perf } from './perf.js';
 
@@ -1344,11 +1345,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, zoom, opts.deep || null);
     const scOpt = opts.scene || null, colors = opts.colors || [], collar = opts.collar || NONE;
     const n = Number.isFinite(opts.n) ? opts.n : (collar.length || colors.length);
-    let byF = opts.byF || null;
-    if (!byF) {
-      byF = Array.from({ length: n }, () => []);
-      if (scOpt && scOpt.cones) for (const c of scOpt.cones) if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
-    }
+    const byF = opts.byF || conesByFeature(scOpt, n);
     syncCacheKind(kind);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo || null);

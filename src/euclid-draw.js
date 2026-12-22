@@ -14,8 +14,8 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
+import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { calmMotion } from './browser.js';
-import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -357,24 +357,16 @@ function crossingCell(px, py, ax, ay, wa, wb, sinT) {
 /** What a draw is given, with what a caller leaves out made up from the rest: the painters below take it as `p`. */
 function pictureOf(o, G) {
   const sc = o.scene || {}, colors = o.colors || NONE, dark = !!o.dark, theme = themeOf(dark);
-  const n = o.n !== undefined ? o.n : (colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0));
+  const n = o.n !== undefined ? o.n : featureCount(o);
   const marksOff = o.marksOff !== undefined ? !!o.marksOff : o.marks === false;
   const selC = o.selC || (o.sel && o.sel.cones) || new Set(), selK = o.selK || (o.sel && o.sel.cuts) || new Set(), lit = o.mark || null;
   const chosen = marksOff && (selC.size > 0 || selK.size > 0 || !!(lit && lit.size));
   const conesAll = sc.cones || NONE, linesAll = sc.lines || NONE;
-  let byF = o.byF;
-  if (!byF) {
-    byF = Array.from({ length: n }, () => []);
-    for (let i = 0; i < conesAll.length; i++) {
-      const c = conesAll[i];
-      if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
-    }
-  }
   const markStats = o.markStats || { n: {}, big: {}, dots: 0 };
   markStats.n = {}; markStats.big = {}; markStats.dots = 0;
   const commaStats = o.commaStats || { round: 0, plain: 0, sizes: (o.commas && o.commas.size) ? Array.from(o.commas.size) : [] };
   return {
-    o, G, sc, colors, dark, n, selC, selK, byF, markStats, commaStats,
+    o, G, sc, colors, dark, n, selC, selK, byF: o.byF || conesByFeature(sc, n), markStats, commaStats,
     chartId: G.chartId,                   // 1: proj, 2: riemann, 3: ring
     ringHalf: G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF),
     W: o.W ?? G.W, H: o.H ?? G.H, cx: o.cx ?? G.cx, cy: o.cy ?? G.cy, Rpx: o.Rpx ?? G.Rpx,

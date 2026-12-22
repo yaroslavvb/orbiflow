@@ -2,11 +2,11 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, conesByFeature, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
-import { MARK_FADE, markRefScale, mirrorInk, glideInk, glowInk } from './marks.js';
-import { sphereMarkAxes, globeMarkRadius, chartMarkSize } from './sphere-marks.js';
+import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
+import { MARK_FADE, markRefScale, mirrorInk, glideInk, glowInk, globeLightInk } from './marks.js';
+import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, noteSpan, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
@@ -379,7 +379,7 @@ export function createSpherePainter(labelTracker) {
     ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU);
     const globeGrad = isFluid ? null : ctx.createRadialGradient(cx - 0.30 * Rpx, cy - 0.30 * Rpx, 0.06 * Rpx, cx, cy, Rpx * 1.04);
     if (globeGrad) {
-      globeGrad.addColorStop(0, dark ? '#20302d' : '#fbfefd');
+      globeGrad.addColorStop(0, globeLightInk(dark));
       globeGrad.addColorStop(0.76, ground);
       globeGrad.addColorStop(1, dark ? '#101817' : '#d8e7e3');
       ctx.fillStyle = globeGrad; ctx.fill();
@@ -391,31 +391,27 @@ export function createSpherePainter(labelTracker) {
     if (!isFluid && o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
       const bands = o.sphereWeave.bands;
       if (o.woven) {
-        const bandWidth = (b) => Math.max(2.0, Math.min(13, (b.half || 0.03) * 2.35 * Rpx));
         for (let bi = 0; bi < bands.length; bi++) {
           const b = bands[bi], path = new Path2D();
           if (!traceS2(path, b.pts, viewS, true, false)) continue;
-          const w = bandWidth(b), edgeW = w + Math.max(1.4, w * 0.36), haloW = edgeW + Math.max(2.2, w * 0.65);
-          if (bi > 0 && globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = haloW; ctx.stroke(path); }
-          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = edgeW; ctx.stroke(path);
+          const w = kagomeBandW(b, Rpx);
+          if (bi > 0 && globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = kagomeBandHalo(w); ctx.stroke(path); }
+          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = kagomeBandEdge(w); ctx.stroke(path);
           ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
         }
         forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
           bothHemispheres: false,
           acceptQ: (q) => q[2] >= 0.02,
         }, (band, q, tVec, near, bUnder, sinCross) => {
-          const angHalf = near
-            ? Math.min(0.32, Math.max(0.075, (Math.max(...near.map((bi) => bandWidth(bands[bi]))) * 1.6 + 6) / Rpx))
-            : Math.min(0.34, Math.max(0.065, ((bandWidth(bUnder) * 1.55 + 6) / sinCross) / Rpx));
-          const w = bandWidth(band), edgeW = w + Math.max(1.4, w * 0.36), haloW = edgeW + Math.max(2.2, w * 0.65);
+          const angHalf = globePatchReach(bands, near, bUnder, sinCross, Rpx), w = kagomeBandW(band, Rpx);
           const haloP = new Path2D(), rimP = new Path2D(), bodyP = new Path2D();
           if (!traceS2(haloP, sampleArcS2(q, tVec, angHalf, 8), null, false, false)) return;
           traceS2(rimP, sampleArcS2(q, tVec, angHalf * 1.04, 8), null, false, false);
           traceS2(bodyP, sampleArcS2(q, tVec, angHalf * 1.08, 8), null, false, false);
           ctx.save();
           ctx.lineCap = 'butt';
-          if (globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = haloW; ctx.stroke(haloP); }
-          ctx.strokeStyle = edgeInk(band.color, edge); ctx.lineWidth = edgeW; ctx.stroke(rimP);
+          if (globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = kagomeBandHalo(w); ctx.stroke(haloP); }
+          ctx.strokeStyle = edgeInk(band.color, edge); ctx.lineWidth = kagomeBandEdge(w); ctx.stroke(rimP);
           ctx.strokeStyle = band.color; ctx.lineWidth = w; ctx.stroke(bodyP);
           ctx.restore();
         });
@@ -423,8 +419,8 @@ export function createSpherePainter(labelTracker) {
         for (const b of bands) {
           const path = new Path2D();
           if (!traceS2(path, b.pts, viewS, true, false)) continue;
-          const w = Math.max(1.6, Math.min(11, (b.half || 0.03) * 2 * Rpx));
-          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = w + Math.max(1.2, w * 0.34); ctx.stroke(path);
+          const w = plainBandW(b, Rpx);
+          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = plainBandEdge(w); ctx.stroke(path);
           ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
         }
       }
@@ -550,7 +546,7 @@ export function createSpherePainter(labelTracker) {
     const ringBadgesS = [];
     ctx.beginPath();
     const hasDotsS = !marksOff && globeMarks(markScS, null, o.orders, cx, cy, Rpx, markStats, ctx, ringBadgesS);
-    paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+    paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: sphereMarkFade(isFluid), colors: isFluid ? o.colors : null });
     o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0, !!o.marksExposed);
 
     // Selected cones & feature name pills on front hemisphere when decomposing

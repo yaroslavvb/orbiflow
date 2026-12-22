@@ -8,15 +8,15 @@ import {
   projectSphereInto, sphereScaleAt, markAngleSphere,
 } from './sphere-chart.js';
 import {
-  markShape, marked, isRingOrder, markBadge, MARK_FADE,
+  markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
   mirrorInk, glideInk, glowInk, plateInk,
 } from './marks.js';
-import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize } from './sphere-marks.js';
+import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
+import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
+import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion } from './browser.js';
-import { edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
-import { apply3, clamp01, norm3, transpose3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
@@ -35,12 +35,6 @@ const chartMirrorInk = (dark, fluid) => (fluid ? mirrorInk(dark, true) : dark ? 
 const _projTmp = [0, 0, 0];
 const _peircePq = [0, 0];
 
-/** The copies of each of the n features in a scene of the sphere. */
-export function conesByFeature(sc, n) {
-  const byF = Array.from({ length: n }, () => []);
-  for (const c of (sc && sc.cones) || []) if (c.f >= 0 && c.f < n) byF[c.f].push(c);
-  return byF;
-}
 /** How the sphere is turned in a draw. */
 const viewOf = (o) => o.sphereView || (o.scene && o.scene.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -213,6 +207,20 @@ export function sampleArcS2(q, tVec, angHalf, N = 10) {
   return pts;
 }
 
+/**
+ * The weave on a ball of radius R (px): how wide a band is drawn (px), plain or in the Kagome weave; how wide its dark edge,
+ * round a width w; the ground that a band of the Kagome weave clears round itself; and how far each way along the band on
+ * top (radians) a crossing is painted again there, as patchReach says it for the flat charts.
+ */
+export const plainBandW = (b, R) => Math.max(1.6, Math.min(11, (b.half || 0.03) * 2 * R));
+export const plainBandEdge = (w) => w + Math.max(1.2, w * 0.34);
+export const kagomeBandW = (b, R) => Math.max(2.0, Math.min(13, (b.half || 0.03) * 2.35 * R));
+export const kagomeBandEdge = (w) => w + Math.max(1.4, w * 0.36);
+export const kagomeBandHalo = (w) => kagomeBandEdge(w) + Math.max(2.2, w * 0.65);
+export const globePatchReach = (bands, near, bUnder, sinCross, R) => (near
+  ? Math.min(0.32, Math.max(0.075, (Math.max(...near.map((bi) => kagomeBandW(bands[bi], R))) * 1.6 + 6) / R))
+  : Math.min(0.34, Math.max(0.065, ((kagomeBandW(bUnder, R) * 1.55 + 6) / sinCross) / R)));
+
 /** A band's half width in the Kagome weave of the flat charts (radians). */
 const wovenHalf = (b) => (b.half || 0.03) * 1.15;
 /** How far each way along the band on top (radians) a crossing is painted again: past the bands under it and their gaps, and `pad` more. */
@@ -221,15 +229,15 @@ const patchReach = (bands, near, bUnder, sinCross, pad) => (near
   : Math.min(0.34, Math.max(0.055, (wovenHalf(bUnder) * 3.0 + pad) / sinCross)));
 
 /**
- * Resolve spherical Kagome crossings (including multi-way vertices) into over-crossing patches.
+ * Resolve spherical Kagome crossings (including multi-way vertices) into over-crossing patches, as `viewS` turns them (null: as they stand).
  * `acceptQ(q)` returns truthy if `q` is visible in the current chart; `onPatch(band, q, tVec, near, bUnder, sinCross)` emits the patch.
  */
 export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemispheres = false, acceptQ = null }, onPatch) {
-  const viewNormals = bands.map((b) => norm3(apply3(viewS, b.n)));
+  const viewNormals = bands.map((b) => (viewS ? norm3(apply3(viewS, b.n)) : b.n));
   const vertexDone = [];
   const signs = bothHemispheres ? [1, -1] : [1];
   for (const cr of crossings) {
-    const qBase = apply3(viewS, cr.p);
+    const qBase = viewS ? apply3(viewS, cr.p) : cr.p;
     for (const sgn of signs) {
       let q = [sgn * qBase[0], sgn * qBase[1], sgn * qBase[2]];
       if (!bothHemispheres && q[2] < 0) q = [-q[0], -q[1], -q[2]];
@@ -698,11 +706,7 @@ function drawStereoRibbonRuns(runs, G, rib, minW, maxW, edgePath, bodyPath, hiPa
 }
 
 /** Is the copy whose frame is T a mirror image? */
-export const isFlipT3 = (T) => !!(T && (
-  T[0] * (T[4] * T[8] - T[5] * T[7])
-  - T[1] * (T[3] * T[8] - T[5] * T[6])
-  + T[2] * (T[3] * T[7] - T[4] * T[6])
-) < 0);
+export const isFlipT3 = (T) => !!(T && det3(T) < 0);
 
 /** Of the paths that gather the commas' figures by colour, this figure's: its own colour's, or, of a figure's dark edge, that colour's darkened. */
 function figurePath(byCol, colors, fig, edge) {
@@ -873,7 +877,7 @@ function paintStereoMarks(ctx, { G, o, ground, ink, isFluid, markStats, zCut }, 
     hasFade[bi] = true;
     hasDots = true;
   }
-  paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+  paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: sphereMarkFade(isFluid), colors: isFluid ? o.colors : null });
   return hasDots || ringBadges.length > 0;
 }
 
@@ -1269,7 +1273,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones,
       hasDots = true;
     }
   }
-  if (ctx) paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+  if (ctx) paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: sphereMarkFade(isFluid), colors: isFluid ? o.colors : null });
   return hasDots || ringBadges.length > 0;
 }
 
