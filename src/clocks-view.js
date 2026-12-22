@@ -22,7 +22,7 @@
 
 import { apply3, mul3, invIso } from './tc-group.js';
 import { mulInto } from './hyp.js';
-import { onH, fix0, now, clock, createGroundBehind, layGround, paneSize as sizeOfPane, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { onH, fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -544,7 +544,7 @@ export function createClocksView(deps) {
   const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
   none.painter = ({ setOn }) => clocksPainter(none, { setOn });   // (a row of the pane's painters: clocksPainter, at the end of this file)
   if (!canvas || typeof canvas.getContext !== 'function') return none;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
   let on = false, still = false, raf = 0, t0 = 0, held = null;
   let set = null, setFor = null, copies = [], copyView = null, last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [] }, lastCls = null;
   let laid = null, laidSet = null;         // (the scrolls' places on the screen, for the view that is up)
@@ -1721,10 +1721,6 @@ export function createClocksView(deps) {
     };
   }
 
-  /** The colour that shows behind this canvas (the stage's own ground), found once for each of the two themes. */
-  const groundCache = createGroundBehind(canvas);
-  const groundBehind = (dark) => groundCache.get(dark);
-  const groundRgb = (dark) => groundCache.rgb(dark);
   // A native source has the same opaque stage and full resolution as
   // paintInto. Canvas remains the fallback for other charts and contexts.
   function meshOnto(size, gl, dst, w, h, flip) {
@@ -1746,8 +1742,6 @@ export function createClocksView(deps) {
     shutter.hide(); ball.hide();
     baked = now(); bakedNow = true; own = false; ownSharp = false;
   }
-  const paneSize = () => sizeOfPane(deps.getDisc());
-  const isDark = () => (deps.dark ? !!deps.dark() : true);
   /** The canvas here, at the picture's size, and empty. */
   function clear({ W, H }, forShutter = false) {
     const dpr = density();
@@ -1923,9 +1917,6 @@ export function createClocksView(deps) {
   // pane has the scrolls in its own picture, blurred by the shutter, nothing is drawn here: the pane draws a sharp
   // picture when the motion ends, and the scrolls come back with it. Should it not, they come back by themselves.)
   let syncedAt = -Infinity, lastDrawAt = -Infinity, idleAnimating = false;      // (when the scrolls were drawn last: shown, below)
-  const BAKED_MOST = 220;
-  const reqTick = (fn) => (typeof deps.requestFrame === 'function' ? deps.requestFrame(fn) : requestAnimationFrame(fn));
-  const cancelTick = (id) => (typeof deps.cancelFrame === 'function' ? deps.cancelFrame(id) : cancelAnimationFrame(id));
   const endIdleAnim = () => { if (idleAnimating) { idleAnimating = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
   const tick = (t) => {
     raf = 0;

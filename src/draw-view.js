@@ -32,7 +32,7 @@ import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces, roomAt } from './clocks.js';
 import { carrier, clockInk, peirceOf, ptInPoly } from './clocks-view.js';
-import { fix0, now, clock, createGroundBehind, layGround, paneSize as sizeOfPane, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -97,7 +97,7 @@ export function createDrawView(deps) {
     setTiles: () => 'off',
   };
   if (!canvas || typeof canvas.getContext !== 'function') return none;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, forgetGround, reqTick, cancelTick } = printStage(deps, canvas);
   let on = false, raf = 0, t0 = 0, held = null;
   let set = null, setFor = null, setTc = null, copies = [], copiesKey = '', poleCut = LEAST_PX, last = { copies: 0, drawn: 0, prims: 0, balls: 0, ms: 0 };
   const neighbourhood = {};
@@ -129,10 +129,6 @@ export function createDrawView(deps) {
     if (t != null) held = Number(t) || 0;
     else if (held !== null) { t0 = clock() - held * 1000; held = null; }
   }
-  const groundCache = createGroundBehind(canvas);
-  const groundBehind = (dark) => groundCache.get(dark);
-  const paneSize = () => sizeOfPane(deps.getDisc());
-  const isDark = () => (deps.dark ? !!deps.dark() : true);
 
   /** The piece, the assignment and the frames as they are now (no walk): null where the print has nothing to stand on. */
   function ground() {
@@ -1319,7 +1315,7 @@ export function createDrawView(deps) {
     if (typeof document === 'undefined') return no('no page');
     const R = primsFor(gl);
     if (!R) return no('no WebGL 2');
-    const bg = groundCache.rgb(pr.dark);
+    const bg = groundRgb(pr.dark);
     if (!bg) return no('no ground');
     const t1 = now(), ss = strokeStats(pr), tilesWere = lastTiles;
     let plan = ss.parts ? tilePlan(pr) : null, E = null;
@@ -1600,13 +1596,10 @@ export function createDrawView(deps) {
     return true;
   }
 
-  const BAKED_MOST = 220;
-  // The loop asks for its frames as the page's own loop does (requestFrame of ahead.js, which tells the meters of every
-  // beat), and says of each picture it makes of things that move by themselves that it is one, and when they stop:
-  // the page counts those frames, their rate and their late ones, as it counts the pane's (onFrame, onIdle). The
-  // Clocks' loop does the same since Mon 14 Dec 2026; before that neither print's own motion was in any count.
-  const reqTick = (fn) => (typeof deps.requestFrame === 'function' ? deps.requestFrame(fn) : requestAnimationFrame(fn));
-  const cancelTick = (id) => (typeof deps.cancelFrame === 'function' ? deps.cancelFrame(id) : cancelAnimationFrame(id));
+  // The loop asks for its frames as the page's own loop does (print-canvas.js, reqTick), and says of each picture it
+  // makes of things that move by themselves that it is one, and when they stop: the page counts those frames, their rate
+  // and their late ones, as it counts the pane's (onFrame, onIdle). The Clocks' loop does the same since Mon 14 Dec
+  // 2026; before that neither print's own motion was in any count.
   let ownMotion = false;
   const endOwnMotion = () => { if (ownMotion) { ownMotion = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
   const tick = (t) => {
@@ -1705,7 +1698,7 @@ export function createDrawView(deps) {
     /** What is under the hand, to draw with the rest (see `live` above), or null. */
     setLive: (l) => { live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
-    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; atlasKey = ''; statsKey = ''; poleStillKey = ''; poleDynKey = ''; poleTexKey = ''; groundCache.clear(); if (on && !(baked > 0)) draw(); },
+    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; atlasKey = ''; statsKey = ''; poleStillKey = ''; poleDynKey = ''; poleTexKey = ''; forgetGround(); if (on && !(baked > 0)) draw(); },
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)

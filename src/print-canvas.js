@@ -16,7 +16,7 @@ export { nowMs as now };
 export const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : nowMs());
 
 /** Cached computed background colour lookup behind a canvas parent chain. */
-export function createGroundBehind(canvas) {
+function createGroundBehind(canvas) {
   const grounds = {};
   const rgbs = {};
   return {
@@ -46,18 +46,39 @@ export function createGroundBehind(canvas) {
     },
   };
 }
-/** That ground (createGroundBehind, get) over a picture of W by H css pixels. false: none is known, and nothing is laid. */
+/** That ground (printStage, groundBehind) over a picture of W by H css pixels. false: none is known, and nothing is laid. */
 export function layGround(g, ground, { W, H }) {
   if (!ground) return false;
   g.fillStyle = ground; g.fillRect(0, 0, W, H);
   return true;
 }
 
-// The canvas exactly overlays the pattern. Use the pane's cached size once for both clear
-// and prepare, avoiding layout reads after resizing the backing canvas.
-export function paneSize(disc) {
-  const rect = disc && disc.rect();
-  return rect ? { W: Math.round(rect.width), H: Math.round(rect.height) } : { W: 0, H: 0 };
+/** How long the pane may keep a print in its own exposed picture (ms) before the print asks it for its sharp one. */
+export const BAKED_MOST = 220;
+/**
+ * What a print asks of the page round it, on its canvas `canvas`, with a view's `deps` (createClocksView has what they are).
+ *   paneSize()                     the picture's size, css pixels: { W, H }
+ *   isDark()                       the theme
+ *   groundBehind(dark), groundRgb(dark)   the colour that shows behind the canvas (the page's own ground), found once for each of
+ *                                  the two themes: css text, '' where none is known, and its three bytes, or null
+ *   forgetGround()                 it is looked for anew
+ *   reqTick(fn), cancelTick(id)    the frames of the print's own loop, asked for as the page's loop asks for its own
+ *                                  (requestFrame of ahead.js, which tells the meters of every beat), or of the browser
+ */
+export function printStage(deps, canvas) {
+  const grounds = createGroundBehind(canvas);
+  return {
+    // The canvas exactly overlays the pattern. Use the pane's cached size once for both clear
+    // and prepare, avoiding layout reads after resizing the backing canvas.
+    paneSize: () => {
+      const disc = deps.getDisc(), rect = disc && disc.rect();
+      return rect ? { W: Math.round(rect.width), H: Math.round(rect.height) } : { W: 0, H: 0 };
+    },
+    isDark: () => (deps.dark ? !!deps.dark() : true),
+    groundBehind: (dark) => grounds.get(dark), groundRgb: (dark) => grounds.rgb(dark), forgetGround: () => grounds.clear(),
+    reqTick: (fn) => (typeof deps.requestFrame === 'function' ? deps.requestFrame(fn) : requestAnimationFrame(fn)),
+    cancelTick: (id) => (typeof deps.cancelFrame === 'function' ? deps.cancelFrame(id) : cancelAnimationFrame(id)),
+  };
 }
 /** The canvas's pixels to a css pixel. */
 export const density = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
