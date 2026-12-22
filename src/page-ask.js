@@ -1,6 +1,6 @@
 // page-ask.js — what the page can be asked about itself: the questions that its state answers (page-state.js), each
 // worked out afresh when it is asked. Nothing here changes anything.
-//   createPageAsk(page, { fluidHasPiece }) → the questions, which page.js takes apart and hands to its parts
+//   createPageAsk(page, { fluidHasPiece }) → the questions: page.js hands them to every part as `ask`
 //   isFixedCut(cut), across(pieces, i, end): of a cut and of the pieces alone
 
 import { cutsOf, piecesOf } from './model.js';

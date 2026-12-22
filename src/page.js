@@ -77,8 +77,8 @@ const FULL = 'https://yaroslavvb.github.io/orbiflow/';
 // The page's state (page-state.js), made here and handed whole to the parts.
 const page = createPageState();
 // The page's parts, each kept here under its name as it is made: `parts.charts` is what src/page-charts.js hands out,
-// and `parts.charts.setChart('band')` calls it. A part reads another at the time it needs it, never as it is made
-// itself (but for what stands by then, which the order below says: the engines first, stage, fluid, disc, pane).
+// and `parts.charts.setChart('band')` calls it. A part reads another at the time it needs it. What it reads as it is
+// made itself has to stand by then, so the order below is not free: test/page-parts.test.js holds it.
 const parts = {};
 /** The page's elements, and what does not change while its window is open (page-dom.js). */
 const dom = createPageDom();

@@ -2,9 +2,9 @@
 // of them reads and writes page.<record>.<field>. A new piece of state is one line here, in the record it belongs to.
 //
 // Each record is sealed, so a write to a name that is not here throws, and the seven are frozen together. A field's name
-// stands in one record only. What page.js has to work out from the page (its address, its elements) starts as undefined,
-// and is set in page.js before anything asks for it. test/page-state.test.js holds all of this, and holds every
-// page.<record>.<field> written in src/ to a field that is here.
+// stands in one record only. What has to be worked out from the page (its address, its elements) starts as undefined, and
+// is set as page.js makes the parts, before anything asks for it. test/page-state.test.js holds all of this, and holds
+// every page.<record>.<field> written in src/ to a field that is here.
 
 import { defaultRiemannView } from './euclid-chart.js';
 import { HOME_PRINT } from './print-kinds.js';
