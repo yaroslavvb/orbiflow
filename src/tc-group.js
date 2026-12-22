@@ -26,11 +26,11 @@
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3, mdot, unitPt, unitLn } from './hyp.js';
 import { dot3, cross3, norm3 as unit3, invIso } from './gl-math.js';
-import { solveOffsets } from './tc-offset-solve.js';
+import { mod, solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
 // from here as mul3 and apply3; and the unit vector of three is gl-math.js's norm3)
-export { I3, mul3, apply3, dot3, cross3, unit3, invIso };
+export { I3, mul3, apply3, dot3, cross3, unit3, invIso, mod };
 /** A point of the plane put on the hyperboloid (the model of the hyperbolic plane). */
 export const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
 /** H: the motion that carries the point c to the origin: a turn by −th, then a slide by −d along x. */
@@ -295,7 +295,6 @@ export function relationLattice(ball, signs = null) {
   return basis.map((r) => r.v);
 }
 
-const mod = (x, n) => ((x % n) + n) % n;
 export const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a; };
 
 /** Whether the offsets d (one per generator, in Z/n) respect every relation of the lattice. */
@@ -438,17 +437,19 @@ export const permMul = (p, q) => q.map((x) => p[x]);
 export function permInv(p) { const out = new Array(p.length); for (let i = 0; i < p.length; i++) out[p[i]] = i; return out; }
 export const permIsId = (p) => p.every((x, i) => x === i);
 export const permShift = (n, d) => Array.from({ length: n }, (_, i) => mod(i + d, n));
-/** A permutation in cycles, colours counted from 1: "(1 2)(3 4 5)", or "e". */
-export function permCycles(p) {
+/** The cycles of a permutation, each a list of colours counted from 0; a colour that stays is in none. */
+export function permCycleGroups(p) {
   const seen = new Array(p.length).fill(false), out = [];
   for (let i = 0; i < p.length; i++) {
     if (seen[i] || p[i] === i) continue;
     const cyc = [];
-    for (let j = i; !seen[j]; j = p[j]) { seen[j] = true; cyc.push(j + 1); }
-    out.push('(' + cyc.join(' ') + ')');
+    for (let j = i; !seen[j]; j = p[j]) { seen[j] = true; cyc.push(j); }
+    out.push(cyc);
   }
-  return out.length ? out.join('') : 'e';
+  return out;
 }
+/** A permutation in cycles, colours counted from 1: "(1 2)(3 4 5)", or "e". */
+export const permCycles = (p) => permCycleGroups(p).map((cyc) => '(' + cyc.map((j) => j + 1).join(' ') + ')').join('') || 'e';
 
 /**
  * What each element of a ball becomes under the map that sends generator i to the pair { p: a permutation, t: a

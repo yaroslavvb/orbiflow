@@ -74,18 +74,6 @@ export function setDiagramHtml(gens, names = null) {
   return `<span class="tc-setdiag" aria-hidden="true">${gens.map((g, i) => (names && names[i] && names[i].icon ? genIconHtml(names[i].icon, 'tc-gdiag') : genDiagramSvg(g.what))).join('')}</span>`;
 }
 
-/** Disjoint non-trivial cycles of permutation `p`, as 0-based color index arrays (empty for identity). */
-export function permCycleGroups(p) {
-  const seen = new Array(p.length).fill(false), out = [];
-  for (let i = 0; i < p.length; i++) {
-    if (seen[i] || p[i] === i) continue;
-    const cyc = [];
-    for (let j = i; !seen[j]; j = p[j]) { seen[j] = true; cyc.push(j); }
-    out.push(cyc);
-  }
-  return out;
-}
-
 /** A permutation typed in cycles, colours counted from 1: "(1 2)(3 4 5)", "(12)(345)", "e" or nothing. Null if it is not one of n colours. */
 export function parseCycles(text, n) {
   const t = String(text || '').trim();

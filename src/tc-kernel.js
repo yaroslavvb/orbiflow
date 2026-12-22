@@ -23,7 +23,7 @@
 import { det, mulInto, turnOf } from './hyp.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, cayleyBall, wordOf, mapBall, relationLattice, latticeAdd, dirichletFaces, dirichletCell,
-  standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd,
+  standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
 import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
@@ -847,7 +847,7 @@ function checkKept(base, grp, a, images, ck, carry) {
 }
 
 /** The products and the inverses of the values Q (tc-group.js, imageOf), as tables of their numbers. */
-function tablesOf(Q, m) {
+export function tablesOf(Q, m) {
   const N = Q.list.length, mul = new Int16Array(N * N), inv = new Int16Array(N);
   for (let x = 0; x < N; x++) {
     inv[x] = Q.index.get(valKey(valInv(Q.list[x], m)));
@@ -855,6 +855,19 @@ function tablesOf(Q, m) {
   }
   return { mul, inv };
 }
+
+/** The powers of the value v, v⁰, v¹, … up to its order, as numbers of the N values (`mul`: tablesOf). */
+export function powersOf(v, N, mul) { const out = [0]; for (let x = v; x !== 0 && out.length <= N; x = mul[x * N + v]) out.push(x); return out; }
+/** The value of the slide by i e1 + j e2, by the powers of the two slides' values (`pa`, `pb`: powersOf). */
+export const slideValue = (mul, N, pa, pb) => (i, j) => mul[pa[mod(i, pa.length)] * N + pb[mod(j, pb.length)]];
+/**
+ * The walls of the surface's own piece, each with the value `vi` of the symmetry across it (undefined where the
+ * generators do not give it). `words`: wallWords; `std`: the values of the standard generators (tcCheck).
+ */
+export const valuedWalls = (grp, base, words, std, Q, m) => grp.faces.map((M, i) => ({
+  g: M, gInv: grp.kind === 'H' ? Array.from(base.walls[i].gInv) : invIso(grp.kind, M), w: apply3(M, grp.p0),
+  vi: Q.index.get(valKey(valueOfWord(words[i], std, m))),
+}));
 
 /** One symmetry of each of the N values, a near one: a walk over the walls. Null where the walls do not reach them all. */
 function repsOf(walls, mulTab, N) {
@@ -1023,10 +1036,7 @@ function planOf(base, sig, link, clocks) {
   // the walls of the surface's own piece, each with the value of the symmetry across it
   const words = wallWords(grp);
   if (!words.every(Boolean)) return fail('The generators did not reach every wall of the surface\'s piece.');
-  tc.walls = grp.faces.map((M, i) => ({
-    g: M, gInv: kind === 'H' ? Array.from(base.walls[i].gInv) : invIso(kind, M), w: apply3(M, p0),
-    vi: Q.index.get(valKey(valueOfWord(words[i], ok.std, m))),
-  }));
+  tc.walls = valuedWalls(grp, base, words, ok.std, Q, m);
   if (tc.walls.some((wl) => wl.vi === undefined)) return fail('A wall of the surface\'s piece has a value the generators do not give.');
   tc.mirrors = tc.walls.filter((wl) => describeIso(kind, wl.g).type === 'mirror').map((wl) => ({ M: wl.g, vi: wl.vi }));
   tc.reps = repsOf(tc.walls, mulTab, N);
@@ -1067,10 +1077,9 @@ function planOf(base, sig, link, clocks) {
   // E: the slides that cost nothing are a lattice of their own, and the fluid's torus is its cell
   const e1 = base.e1, e2 = base.e2, frieze = !!base.frieze;
   const va = valOf(slideE(e1[0], e1[1])), vb = frieze ? 0 : valOf(slideE(e2[0], e2[1]));
-  const powTab = (v) => { const out = [0]; for (let x = v; x !== 0 && out.length <= N; x = mulTab[x * N + v]) out.push(x); return out; };   // v⁰, v¹, … up to its order
-  const pa = powTab(va), pb = powTab(vb), oa = pa.length, ob = pb.length;
+  const pa = powersOf(va, N, mulTab), pb = powersOf(vb, N, mulTab), oa = pa.length, ob = pb.length;
   tc.lat = { e1: e1.slice(), e2: e2.slice(), inv: base.inv.slice(), frieze, pa, pb };
-  const valOfSlide = (i, j) => mulTab[pa[((i % oa) + oa) % oa] * N + pb[((j % ob) + ob) % ob]];
+  const valOfSlide = slideValue(mulTab, N, pa, pb);
   const was = carry && carry.U && prev.lat && prev.lat.ij ? { U: carry.U, ij: prev.lat.ij } : null;
   const cell = frieze ? { E1: [oa * e1[0], oa * e1[1]], E2: e2.slice() } : freeCell(e1, e2, valOfSlide, Math.max(oa, ob) + 1, was);
   if (!cell) return fail('The slides that cost nothing do not make a lattice.');

@@ -14,11 +14,11 @@
 
 import { tcIsPlain } from './tc-store.js';
 import { tcValidPerms } from './tc-kernel.js';
-import { offsetsOpen, permId, permCycles } from './tc-group.js';
+import { offsetsOpen, permId, permCycles, permCycleGroups } from './tc-group.js';
 import { genChipHtml } from './gen-chip.js';
 import { permAt, shown } from './tc-look.js';
 import { COLOR_COUNTS, TIME_PARTS, plainHalf } from './tc-open.js';
-import { partWord, esc, fracText, timeDirSvg, genLabel, setLabel, setDiagramHtml, permCycleGroups, inkCss } from './tc-marks.js';
+import { partWord, esc, fracText, timeDirSvg, genLabel, setLabel, setDiagramHtml, inkCss } from './tc-marks.js';
 
 /** A row of its own over the generators': what it chooses, and its chips. */
 const rowHtml = (id, label, chips, more = '') => `<div class="tc-row${more}"><span class="tc-lab" id="${id}">${label}</span><span class="tc-chips" role="radiogroup" aria-labelledby="${id}">${chips}</span></div>`;

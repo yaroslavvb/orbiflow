@@ -12,16 +12,8 @@ import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { takesTc } from './print-kinds.js';
 import { baseFluidDomain, domainShapeKey, tcSigOf } from './fluid-domain.js';
 import { tcGet, tcEffective, tcImages, tcText } from './tc-store.js';
-import { tcGroup, tcGens, tcCheck, tcWallWords, valueOfWord, tcApplies, tcLocate, CLOCK_MAX_INDEX } from './tc-kernel.js';
-import { apply3, invIso, imageOf, valKey, valMul, valInv } from './tc-group.js';
-
-const mod = (x, m) => ((x % m) + m) % m;
-
-function powTable(v, N, mulTab) {
-  const out = [0];
-  for (let x = v; x !== 0 && out.length <= N; x = mulTab[x * N + v]) out.push(x);
-  return out;
-}
+import { tcGroup, tcGens, tcCheck, tcWallWords, valuedWalls, tablesOf, powersOf, slideValue, tcApplies, tcLocate, CLOCK_MAX_INDEX } from './tc-kernel.js';
+import { imageOf } from './tc-group.js';
 
 /**
  * Pure computation of the colour+time-preserving translation sublattice on a flat non-rosette base domain `base`
@@ -50,33 +42,19 @@ export function computeFlatTcSublattice(base, assignment) {
   const Q = imageOf(images, m, CLOCK_MAX_INDEX);
   if (!Q) return null;
 
-  const N = Q.list.length;
-  const mulTab = new Int16Array(N * N);
-  const invTab = new Int16Array(N);
-  for (let x = 0; x < N; x++) {
-    invTab[x] = Q.index.get(valKey(valInv(Q.list[x], m)));
-    for (let y = 0; y < N; y++) {
-      mulTab[x * N + y] = Q.index.get(valKey(valMul(Q.list[x], Q.list[y], m)));
-    }
-  }
-
+  const N = Q.list.length, { mul, inv } = tablesOf(Q, m);
   const words = tcWallWords(base);
   if (!words || !words.every(Boolean)) return null;
   const p0 = grp.p0;
-  const walls = grp.faces.map((M, i) => ({
-    g: M,
-    gInv: invIso('E', M),
-    w: apply3(M, p0),
-    vi: Q.index.get(valKey(valueOfWord(words[i], ok.std, m))),
-  }));
+  const walls = valuedWalls(grp, base, words, ok.std, Q, m);
   if (walls.some((wl) => wl.vi === undefined)) return null;
 
-  const tcLite = { kind: 'E', p0, scale: grp.scale, N, mul: mulTab, inv: invTab, walls };
+  const tcLite = { kind: 'E', p0, scale: grp.scale, N, mul, inv, walls };
   const e1 = base.e1, e2 = base.e2, frieze = !!base.frieze;
   const va = tcLocate(tcLite, [p0[0] + e1[0], p0[1] + e1[1]]).vi;
   const vb = frieze ? 0 : tcLocate(tcLite, [p0[0] + e2[0], p0[1] + e2[1]]).vi;
-  const pa = powTable(va, N, mulTab);
-  const pb = powTable(vb, N, mulTab);
+  const pa = powersOf(va, N, mul);
+  const pb = powersOf(vb, N, mul);
   const oa = pa.length, ob = pb.length;
 
   if (frieze) {
@@ -88,7 +66,7 @@ export function computeFlatTcSublattice(base, assignment) {
 
   // Exact Hermite normal form basis of ker(phi | Z*e1 + Z*e2):
   // H1 = (oa, 0), H2 = (a0, b) with minimal positive b in [1..ob] and a0 in [0..oa-1].
-  const valOfSlide = (i, j) => mulTab[pa[mod(i, oa)] * N + pb[mod(j, ob)]];
+  const valOfSlide = slideValue(mul, N, pa, pb);
   let bMin = ob, aMin = 0;
   outer: for (let b = 1; b <= ob; b++) {
     for (let a0 = 0; a0 < oa; a0++) {

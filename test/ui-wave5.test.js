@@ -128,7 +128,7 @@ test('n-1214-151148: tcValidPerms stays fast, memoized, and includes valid cycli
 test('n-1214-151148: tc-ui.js & page.css render compact horizontal colour-cycle strips with no digits and no wire picker', () => {
   const ui = tcSrc();
   const css = read('src/page.css');
-  assert.match(ui, /export function permCycleGroups\(/);
+  assert.match(read('src/tc-group.js'), /export function permCycleGroups\(/);
   assert.match(ui, /function permStripHtml\(/);
   assert.match(ui, /class="tc-perm-strip"/);
   assert.match(ui, /class="tc-chip tc-pchip"/);

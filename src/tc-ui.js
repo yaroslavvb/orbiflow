@@ -34,7 +34,8 @@ import { createTcStand } from './tc-stand.js';
 import { noColoring } from './tc-open.js';
 import { genLabel, setLabel } from './tc-marks.js';
 
-export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml, permCycleGroups, parseCycles, inkCss } from './tc-marks.js';
+export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, inkCss } from './tc-marks.js';
+export { permCycleGroups } from './tc-group.js';
 export { openingOf, plainHalf, tcSummary, tcKeyOff } from './tc-open.js';
 
 const WHY_MS = 2600;   // (how long the card's line says why a gray count is gray, after a press on it)

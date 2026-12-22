@@ -15,6 +15,8 @@
 //            19 Dec 2026: "also support generic space-time crystal. It's not only that I have offsets, but I also can
 //            do negation of time". While any generator turns time round the period is cut in two parts at the least.
 
+import { mod, permId, permIsId, permShift, valIsId } from './tc-group.js';
+
 /** An assignment of nothing (tc-ui.js has its own copy, which wave 2 points here). */
 export const tcFresh = () => ({ sig: '', set: 0, n: 1, generic: false, col: [], perms: [], m: 1, time: [], rev: [] });
 let state = tcFresh(), uid = 1;
@@ -64,8 +66,6 @@ export const tcLive = () => !liveTest || !!liveTest();
 /** Be told of every change; gives back a function that stops it. */
 export function tcListen(f) { listeners.add(f); return () => listeners.delete(f); }
 
-const mod = (x, n) => ((x % n) + n) % n;
-
 const revOf = (a) => (Array.isArray(a.rev) ? a.rev : []);
 /** Whether some generator of the assignment turns time round. */
 export const tcTurns = (a = state) => revOf(a).some(Boolean);
@@ -79,7 +79,7 @@ export function tcImages(a = state, k = Math.max(a.col.length, a.time.length, a.
   for (let i = 0; i < k; i++) {
     let p;
     if (a.generic && Array.isArray(a.perms[i]) && a.perms[i].length === n) p = a.perms[i].slice();
-    else { const d = mod(a.col[i] || 0, n); p = Array.from({ length: n }, (_, c) => (c + d) % n); }
+    else p = permShift(n, mod(a.col[i] || 0, n));
     const t = mod(a.time[i] || 0, m);
     out.push(rev[i] ? { p, t, r: 1 } : { p, t });
   }
@@ -89,7 +89,7 @@ export function tcImages(a = state, k = Math.max(a.col.length, a.time.length, a.
 /** Whether the assignment changes nothing: every generator keeps every colour and costs no time. */
 export function tcIsPlain(a = state) {
   if (a.n <= 1 && a.m <= 1 && !tcTurns(a)) return true;
-  return tcImages(a).every((v) => v.t === 0 && !v.r && v.p.every((x, i) => x === i));
+  return tcImages(a).every(valIsId);
 }
 
 /**
@@ -101,7 +101,7 @@ export function tcIsPlain(a = state) {
  * The store itself keeps both counts: they are what the card shows.
  */
 export function tcEffective(a = state) {
-  const im = tcImages(a), colored = a.n > 1 && im.some((v) => v.p.some((x, i) => x !== i));
+  const im = tcImages(a), colored = a.n > 1 && im.some((v) => !permIsId(v.p));
   // (a generator that turns time round is a timing, whatever the offsets: the period is then cut in two at the least,
   //  so that "is there a timing" stays one question, `m > 1`)
   const turned = im.some((v) => v.r), timed = turned || (a.m > 1 && im.some((v) => v.t !== 0));
@@ -123,8 +123,8 @@ export function tcText(a = state) {
   const im = tcImages(a), k = im.length;
   const parts = [];
   if (a.set) parts.push('g' + a.set);
-  if (a.n > 1 && im.some((v) => v.p.some((x, i) => x !== i))) {
-    if (a.generic) parts.push('p' + a.n + '.' + Array.from({ length: k }, (_, i) => (Array.isArray(a.perms[i]) && a.perms[i].length === a.n ? a.perms[i].join('') : Array.from({ length: a.n }, (_, c) => c).join(''))).join('.'));
+  if (a.n > 1 && im.some((v) => !permIsId(v.p))) {
+    if (a.generic) parts.push('p' + a.n + '.' + Array.from({ length: k }, (_, i) => (Array.isArray(a.perms[i]) && a.perms[i].length === a.n ? a.perms[i] : permId(a.n)).join('')).join('.'));
     else parts.push('c' + a.n + '.' + Array.from({ length: k }, (_, i) => mod(a.col[i] || 0, a.n)).join('.'));
   }
   if (im.some((v) => v.t || v.r)) { const m = Math.max(2, a.m); parts.push('t' + m + '.' + im.map((v) => (v.r ? 'r' : '') + v.t).join('.')); }
@@ -146,7 +146,7 @@ export function tcParse(text) {
       if (size > 8) return null;
       out.n = size; out.generic = true;
       out.perms = vals.map((v) => v.split('').map((ch) => parseInt(ch, 10)));
-      if (!out.perms.every((p) => p.length === size && p.slice().sort((x, y) => x - y).every((x, i) => x === i))) return null;
+      if (!out.perms.every((p) => p.length === size && permIsId(p.slice().sort((x, y) => x - y)))) return null;
     } else if (kind === 't') {
       out.m = size;
       out.rev = vals.map((v) => (v[0] === 'r' ? 1 : 0));
