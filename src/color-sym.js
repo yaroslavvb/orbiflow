@@ -20,11 +20,7 @@ export const permOf = (code) => SYM_PERMS[code >= 0 && code < 6 ? code | 0 : 0];
 export const swapOf = (swap) => (swap === 1 ? SYM_PERMS[1] : swap === 2 ? SYM_PERMS[2] : SYM_PERMS[0]);
 
 /** `perm` after a wall with this swap is crossed: perm ∘ swap. */
-export function swapPerm(perm, swap) {
-  if (swap === 1) return [perm[1], perm[0], perm[2]];
-  if (swap === 2) return [perm[0], perm[2], perm[1]];
-  return [perm[0], perm[1], perm[2]];
-}
+export { applyColorSwap as swapPerm } from './tree.js';
 
 /** The product p ∘ q: first q, then p. */
 export const mulPerm = (p, q) => [p[q[0]], p[q[1]], p[q[2]]];

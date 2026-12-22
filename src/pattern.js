@@ -17,7 +17,7 @@
 
 import { I3, FLIP_X, mul, apply, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, pointOn, posOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder } from './tree.js';
+import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
 import { neighboursFlat, modelOf } from './flat.js';
@@ -371,7 +371,7 @@ function loopRecord(geo, y, i, e) {
 /** What each pair of pants shows: { collarSegs, collarVerts, activeEnds, lineEnds }; lineEnds: the ends that show a line or a funnel. */
 function getSceneMeta(geo, st) {
   if (geo._sceneMeta) return geo._sceneMeta;
-  const allMirSeams = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel';
+  const allMirSeams = seamsMirror(st);
   geo._sceneMeta = st.pants.map((pp, y) => {
     const collar = !!pp[1].twin || allMirSeams || pp.some((e) => e.k !== undefined);
     const mirror = collar ? collarStretches(st, geo.hex[y], pp) : null, activeEnds = [];

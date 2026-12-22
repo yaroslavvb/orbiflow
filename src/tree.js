@@ -72,7 +72,7 @@ function firstNonFlat(st) {
 
 export function homeRoot(st) {
   if (st.elementary || !st.mirrorDouble) return 0;
-  if (st.mirrorDouble === 'half-funnel' || st.mirrorDouble === 'poly') return firstNonFlat(st);
+  if (seamsMirror(st)) return firstNonFlat(st);
   const top = st.pants.findIndex((p) => p[1].twin && ((p[0].f !== undefined && p[1].f === p[0].f) || (p[0].c !== undefined && p[1].c === p[0].c)));
   if (st.mirrorDouble === 'cone-crown') return top >= 0 && !hexagon(st.pants[top].map((e) => endSpec(st, e))).flat ? top : firstNonFlat(st);
   return top >= 0 ? top : 0;
@@ -428,6 +428,8 @@ export const funnelled = (st) => (st.F || 0) > 0 || (st.halfFunnels || 0) > 0;
  * run to one point of the rim and never meet: half of a cusp)? Either way some of its tiles reach the rim.
  */
 export const cusped = (st) => st.orders.includes(Infinity) || (st.corners || []).includes(Infinity);
+/** Are the seams of all its pants mirrors: a polygon of mirrors, with half-funnels or without? */
+export const seamsMirror = (st) => st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel';
 /** Is this a pair of pants of a crown's collar (it has a corner, or the neck's twin, for an end)? */
 export const inCollar = (pp) => pp.some((e) => e.k !== undefined || e.twin);
 
@@ -842,7 +844,7 @@ export function elementaryTiles(geo, R = 6, max = 800) {
 }
 
 /** The tile the page stands on: where a walk starts that is given no other. */
-const rootTile = (geo) => ({ y: geo.st.root, par: 0, M: geo.M[geo.st.root] });
+export const rootTile = (geo) => ({ y: geo.st.root, par: 0, M: geo.M[geo.st.root] });
 /** Is this step of a walk (its name, an entry's `via`) across a cut that `cross` does not let it cross? */
 const barred = (via, cross) => (via.mirror !== undefined ? !cross(via.mirror) : via.cross !== undefined ? !cross(via.cross) : via.cut !== undefined && !cross(via.cut));
 

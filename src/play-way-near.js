@@ -11,6 +11,7 @@
 import { findLocalPatternLine, frameOfLine, findGeodesicPeriod, UPRIGHT } from './play-line.js';
 import { inSenseOf, lineAt } from './play-keep.js';
 import { inv, mcross, unitLn } from './hyp.js';
+import { seamsMirror } from './tree.js';
 import { featuresOf, encode, cutsOf } from './model.js';
 import { scene } from './pattern.js';
 import { marked, isPort } from './marks.js';
@@ -23,7 +24,7 @@ export function coneFeaturesOf(m) {
   if (!m || m.kind === 'B') return [];
   const items = [];
   if (m.kind === 'H') {
-    const cones = m.st.mirrorDouble === 'poly' || m.st.mirrorDouble === 'half-funnel' ? [] : m.st.orders || [];
+    const cones = seamsMirror(m.st) ? [] : m.st.orders || [];
     cones.forEach((ord, f) => { if (marked(ord)) items.push({ source: 'cone', key: f, order: ord }); });
     (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
   } else {

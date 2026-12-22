@@ -35,7 +35,7 @@
 // points, there and back), its length the length of that lattice vector. The same rule says which are shown.
 
 import { mul, inv, apply, mdot, mcross, det, unitPt, reflect, matDiff } from './hyp.js';
-import { geometry, TileSet, stepOf, locate } from './tree.js';
+import { geometry, TileSet, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
 import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
 import { weaveSphere } from './sphere.js';
@@ -90,8 +90,7 @@ export function kitOf(geo) {
   // kind of tile (`both`); the collar's top pants, whose seams are no mirrors, is carried onto itself by the mirror
   // through its middle (`flip`, a motion of the group that no step of a walk is).
   const top = st.pants.map((pp) => !!pp[1].twin);
-  const allMirSeams = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel';
-  const both = st.pants.map((pp, y) => !top[y] && (allMirSeams || pp.some((e) => e.k !== undefined)));
+  const allMirSeams = seamsMirror(st), both = st.pants.map((pp, y) => !top[y] && (allMirSeams || pp.some((e) => e.k !== undefined)));
   const flip = st.pants.map((pp, y) => (top[y] ? reflect(apply(geo.Ci[y], [1, 0, 0])) : null));
   const skipFlat = poly.some((p) => !p.flat);
   const bases = [];
@@ -427,9 +426,9 @@ function backOf(geo, s) {
   if (v.seam !== undefined) return ['s' + v.seam];
   if (v.cross !== undefined) return ['x' + v.cross + ':' + v.i];
   if (v.twin && v.i !== undefined && v.mirror !== undefined) return ['m' + v.i];
-  if (v.twin) { const c = geo.st.pants[s.y][0].c, o = geo.sides[c][0].y === s.y && geo.sides[c][0].i === 0 ? geo.sides[c][1] : geo.sides[c][0]; return ['c' + o.i + ':' + v.m + ':' + s.par, 'f']; }
+  if (v.twin) { const o = acrossCut(geo.sides, geo.st.pants[s.y][0].c, s.y, 0); return ['c' + o.i + ':' + v.m + ':' + s.par, 'f']; }
   if (v.mirror !== undefined) return ['m' + v.i];
-  const c = geo.st.pants[s.y][v.i].c, o = geo.sides[c][0].y === s.y && geo.sides[c][0].i === v.i ? geo.sides[c][1] : geo.sides[c][0];
+  const o = acrossCut(geo.sides, geo.st.pants[s.y][v.i].c, s.y, v.i);
   return ['c' + o.i + ':' + v.m + ':' + s.par];
 }
 /** The word of the motion M_a (turned over, if flip) M_b^-1: the steps to the tile a, then those to the tile b, back. */

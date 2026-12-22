@@ -31,7 +31,7 @@
 
 import { I3, mul, mulAll, apply, inv, tx, mdot, mcross, unitPt, unitLn, neg, dist, footOn, meet, commonPerp, frameAt, frameToward, posOf, headOf, leftOf, reflect, tidy, toOrigin, ROT_PI, ORIGIN, horo, horoDist, horoFoot, horoFootTo, horoNearOn, pointOn } from './hyp.js';
 import { hexagon, thirdFrom, seamLength } from './pants.js';
-import { geometry, pieces, endSpec, TileSet, evenAt, locate, reroot, cloneState, wrapTw, checkState, keyOf, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { geometry, pieces, endSpec, TileSet, evenAt, locate, rootTile, reroot, cloneState, wrapTw, checkState, keyOf, isWaist, isMirror, isCross, isArc } from './tree.js';
 
 // (an end is told by its key: a cone point, a cut, or ONE side of a handle's waist; both sides of a waist can be ends of one piece)
 const same = (a, b) => keyOf(a) === keyOf(b);
@@ -637,7 +637,7 @@ function snapView(st, geo, out) {
  * pair of pants with a long cuff is two long thin hexagons, whose middles lie far from much of what they hold).
  */
 function tilesTouching(g, R, max = 6000) {
-  const here = { kind: 'pt', p: [0, 0, 1] }, start = { y: g.st.root, par: 0, M: g.M[g.st.root] };
+  const here = { kind: 'pt', p: [0, 0, 1] }, start = rootTile(g);
   const seen = new TileSet(), out = [start];
   seen.add(start.y, start.par, apply(start.M, g.hex[start.y].centre));
   for (let q = 0; q < out.length && out.length < max; q++) {

@@ -1280,12 +1280,11 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
       }
     }
   }
-  const collar = (y) => st.pants[y].some((e) => e.k !== undefined || e.twin);
   for (const id of Object.keys(st.cuts)) {
     const cut = st.cuts[id], sides = geo.sides[id] || [];
     if (cut.o !== undefined) { for (const s of [0, 1]) if (sides[s]) along('c' + id + (s ? '+' : '-'), id, sides[s]); }
     else if (cut.mir !== undefined || cut.cross !== undefined || (cut.crown !== undefined && st.mirrorDouble !== 'two-border')) {
-      const sd = st.mirrorDouble === 'half-funnel' || st.mirrorDouble === 'two-border' ? sides[0] : sides.find((x) => x && !collar(x.y));
+      const sd = st.mirrorDouble === 'half-funnel' || st.mirrorDouble === 'two-border' ? sides[0] : sides.find((x) => x && !inCollar(st.pants[x.y]));
       if (sd) along('c' + id, id, sd, deeps[id] || 0);
     }
   }

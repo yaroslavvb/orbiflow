@@ -9,6 +9,7 @@ import { featuresOf } from './model.js';
 import { commasEuclid } from './euclidean.js';
 import { commasSphere } from './sphere.js';
 import { figure, kaleido, lone, lift, like, isMotif, reachOf, cornerReachOf, buildCommaPoly } from './motifs.js';
+import { inCollar } from './tree.js';
 import { cutFeat } from './scene-by-feature.js';
 
 export { commasEuclid, commasSphere };
@@ -540,7 +541,6 @@ export function retie(before, after, theta) {
   // another point of it, so the comma's place along the waist is counted from that point instead
   // (a mirror and a crown's neck have no comma, but the points of their rims in the chainmail are counted from such a
   // place too: read again in the same way, a Cut leaves the chainmail as it is, point for point)
-  const collar = (y) => after.st.pants[y].some((e) => e.k !== undefined || e.twin);
   for (const x of featuresOf(after)) {
     if (x.kind === 'cone') continue;
     if (x.kind === 'cusp') {
@@ -562,7 +562,7 @@ export function retie(before, after, theta) {
     if (after.st.elementary) continue;
     const port = x.kind === 'port', c = x.end && x.end.c, s = x.end && x.end.s;
     if (c === undefined || !after.st.cuts[c] || !after.geo.sides[c]) continue;
-    const L = after.st.cuts[c].len, at = port ? after.geo.sides[c][s] : after.geo.sides[c].find((q) => q && !collar(q.y)) || after.geo.sides[c][0];
+    const L = after.st.cuts[c].len, at = port ? after.geo.sides[c][s] : after.geo.sides[c].find((q) => q && !inCollar(after.st.pants[q.y])) || after.geo.sides[c][0];
     if (!at) continue;
     const Fn = mul(after.geo.M[at.y], after.geo.hex[at.y].end[at.i].K);
     const sc = scene(before, Math.acosh(Math.max(1, Fn[8])) + 0.6);
