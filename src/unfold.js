@@ -9,7 +9,7 @@ import { printFor, printUniforms, DEFAULT_PATTERN } from './vendor/folding/patte
 import { replicationPlan, planCaption } from './vendor/folding/replicate.js';
 import { buildTiling3D, mapTiling3D, copyPlace, placePoint } from './vendor/folding/tiling3d.js';
 import { journeyLayout, journeyStops } from './vendor/folding/journey.js';
-import { classColor, hexToRgb, CREASE_COLOR, RECUT_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
+import { classColor, hexToRgb, CREASE_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
 import {
   clamp01, smooth, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
   EYE_PACE, pushBaseEdges, eyeWayOut, eyeWayFrom, evalEyeFrame, handleLeadSets,
@@ -36,10 +36,6 @@ export const UNFOLD_IDS = Object.freeze(GROUPS.map((g) => g.id));
 export const canUnfold = (id) => typeof id === 'string' && (Object.prototype.hasOwnProperty.call(BY_ID, id) || canUnfoldHyp(id));
 
 // ---- drawing constants & page look ----------------------------------------------------------------------------------
-export const WIDTHS = Object.freeze({
-  edge: UNFOLD_WIDTHS.edge, crease: UNFOLD_WIDTHS.crease, axis: UNFOLD_WIDTHS.axis, cut: UNFOLD_WIDTHS.cut,
-  copy: UNFOLD_WIDTHS.copy, copyMoving: UNFOLD_WIDTHS.copyMoving, copyMirror: UNFOLD_WIDTHS.copyMirror,
-});
 const CREASE_SAMPLES = 13;
 const CREASE_FADE = { hinge: [0.45, 1], crosscap: [0.2, 0.47] };
 export const LABEL_FADE = Object.freeze([0.12, 0.4]);
@@ -48,7 +44,7 @@ const ZWSP = '​';
 const PATTERN_TAG = 24;
 export const tagOf = (s) => { let n = 0; while (n < s.length && s.charCodeAt(s.length - 1 - n) === 0x200b) n++; return n; };
 
-const CREASE_RGB = hexToRgb(CREASE_COLOR), CUT_RGB = hexToRgb(RECUT_COLOR), COPY_RGB = hexToRgb('#575766'), RIM_RGB = hexToRgb('#8a8a93');
+const CREASE_RGB = hexToRgb(CREASE_COLOR), COPY_RGB = hexToRgb('#575766'), RIM_RGB = hexToRgb('#8a8a93');
 const PRINT_FRONT_RGB = PRINT_FRONT.map(hexToRgb), PRINT_BACK_RGB = PRINT_BACK.map(hexToRgb);
 export const DAY_LOOK = Object.freeze({ ink: Object.freeze(hexToRgb('#1a1a1f')) });
 
@@ -84,7 +80,7 @@ export function pageLook(theme, dark = false) {
   const two = (c) => [[c[0], c[1], c[2]], [c[0] * PRINT_TONE, c[1] * PRINT_TONE, c[2] * PRINT_TONE]];
   const seams = dark ? PAGE_SEAMS.map((c) => mix3(c, [1, 1, 1], 0.22)) : PAGE_SEAMS;
   return {
-    ink: theme.ink, cut: dark ? [0.66, 0.66, 0.7] : CUT_RGB, copy: dark ? [0.32, 0.32, 0.38] : COPY_RGB, rim: dark ? [0.5, 0.5, 0.56] : RIM_RGB,
+    ink: theme.ink, copy: dark ? [0.32, 0.32, 0.38] : COPY_RGB, rim: dark ? [0.5, 0.5, 0.56] : RIM_RGB,
     mirror: PAGE_MIRROR, seams, outside: two(theme.front), inside: two(theme.back),
     // (what a rim that runs on pales into: the page's own figures' gray, gl3-mesh.js)
     fade: fadeCol(theme),
@@ -145,7 +141,7 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   // (the Möbius band: the page's own band is twisted the other way from The Folding's, and a band cannot be moved
   // onto its mirror image. The Folding offers either twist; the page's is asked for: unfold-lead.js.)
   const tune = group.fold === 'mobius' ? { twist: -1 } : null;
-  const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)), tune ? { anchor, recut: true, tune } : { anchor, recut: true });
+  const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)), tune ? { anchor, tune } : { anchor });
   const M = fold.mesh, n = M.n;                     // (draw from the fold's mesh: a fold may hand back a finer one)
   const size = domain.size || Math.sqrt(group.domainArea);
   let print = null;
@@ -156,9 +152,9 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   const seamCls = [...new Set(domain.edges.filter((e) => e.kind === 'cut').map((e) => e.cls))].sort((a, b) => a - b);
   const colourOf = (e) => hexToRgb(classColor(Math.max(0, seamCls.indexOf(e.cls))));
 
-  // the boundary: one line per edge of the tile (a re-cut tile: per run of an edge on one piece)
+  // the boundary: one line per edge of the tile
   const edges = [];
-  for (const b of M.boundaryRuns || M.boundary) {
+  for (const b of M.boundary) {
     if (!b || !b.pts || b.pts.length < 4) continue;
     const e = domain.edges[b.edge], mirror = !e || e.kind === 'mirror';
     edges.push({ edge: b.edge, mirror, color: mirror ? null : colourOf(e), seam: mirror ? -1 : Math.max(0, seamCls.indexOf(e.cls)), pts: b.pts, cells: b.cells, out: new Float32Array(3 * (b.pts.length >> 1)) });
@@ -175,18 +171,6 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
     }
     creases.push({ xy, cell: c.b != null ? c.b : (c.a != null ? c.a : 0), out: new Float32Array(3 * CREASE_SAMPLES) });
   }
-  // where a re-cut tile is cut (xx, 22x: recut.js), on the pieces, and once each on the flat tile
-  const cuts = [], cutsFlat = [];
-  for (const c of M.cuts || []) {
-    if (!c || !c.pts || c.pts.length < 4) continue;
-    cuts.push({ pts: c.pts, cells: c.cells, out: new Float32Array(3 * (c.pts.length >> 1)) });
-  }
-  for (const c of M.cutsFlat || []) {
-    if (!c || !c.pts || c.pts.length < 4) continue;
-    const k = c.pts.length >> 1, out = new Float32Array(3 * k);
-    for (let i = 0; i < k; i++) { out[3 * i] = c.pts[2 * i]; out[3 * i + 1] = c.pts[2 * i + 1]; }
-    cutsFlat.push({ pts: c.pts, out });
-  }
   // the cone points and corners: each takes the piece of the nearest boundary sample
   const cones = (domain.conePoints || []).map((c) => {
     let cell = 0, bd = Infinity;
@@ -202,7 +186,7 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
 
   const scene = {
     id, group, domain, fold, M, n, size, print, anchor, seamOf, printU: null,
-    pos: new Float32Array(3 * n), edges, creases, cuts, cutsFlat, cones,
+    pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
     stops: fold.stops || [], duration: fold.still ? 0 : fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
   };
@@ -250,17 +234,6 @@ export function seenTop(scene, G = 56) {
   return seen ? tops / seen : 1;
 }
 
-function toPolylines(v) {
-  if (!v) return [];
-  if (ArrayBuffer.isView(v)) return v.length >= 6 ? [v] : [];
-  if (Array.isArray(v)) {
-    if (!v.length) return [];
-    if (typeof v[0] === 'number') return v.length >= 6 ? [Float32Array.from(v)] : [];
-    return v.flatMap(toPolylines);
-  }
-  return v.points ? toPolylines(v.points) : [];
-}
-
 /**
  * The scene at t (1 the surface, 0 the flat tile): fills scene.pos, every line's `out`, every cone's `p`, scene.axis
  * (the double line of the two shapes that pass through themselves) and scene.frame, the bounding sphere. A point the
@@ -292,13 +265,11 @@ export function mapUnfold(scene, t) {
   for (const e of scene.edges) { const p = e.pts, c = e.cells; for (let k = 0, m = p.length >> 1; k < m; k++) put(p[2 * k], p[2 * k + 1], c ? c[k] : 0, e.out, 3 * k); }
   for (const c of scene.creases) for (let k = 0; k < CREASE_SAMPLES; k++) put(c.xy[2 * k], c.xy[2 * k + 1], c.cell, c.out, 3 * k);
   for (const c of scene.cones) put(c.x, c.y, c.cell, c.p, 0);
-  for (const c of scene.cuts) { const p = c.pts, cl = c.cells; for (let k = 0, q = p.length >> 1; k < q; k++) put(p[2 * k], p[2 * k + 1], cl[k], c.out, 3 * k); }
   scene.axis = [];
   if (typeof scene.fold.doubleLine === 'function') {
-    for (const pl of toPolylines(scene.fold.doubleLine(t))) {
-      let ok = true;
-      for (let i = 0; i < pl.length; i++) if (!Number.isFinite(pl[i])) { ok = false; break; }
-      if (ok) scene.axis.push(pl); else bad++;
+    for (const pl of scene.fold.doubleLine(t)) {
+      if (!pl.length) continue;
+      if (pl.every(Number.isFinite)) scene.axis.push(pl); else bad++;
     }
   }
   scene.nonFinite = bad;
@@ -331,25 +302,19 @@ export function creaseAlpha(scene, t) {
 }
 
 /**
- * The lines of the mapped scene, bottom to top: the creases, where a re-cut tile is cut, the seams in their zippers'
- * colours, the mirror edges in ink, and last the double line of a shape that passes through itself. k scales the
- * widths (lineScale).
+ * The lines of the mapped scene, bottom to top: the creases, the seams in their zippers' colours, the mirror edges in
+ * ink, and last the double line of a shape that passes through itself. k scales the widths (lineScale).
  */
 export function unfoldLines(scene, k = 1, look = DAY_LOOK) {
   const lines = [], thin = Math.max(k, 0.85), ink = look.ink;
   const ca = creaseAlpha(scene, scene.t);
-  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
-  if (scene.cuts.length && typeof scene.fold.cutStyle === 'function') {
-    const cs = scene.fold.cutStyle(scene.t);
-    const list = !(scene.t > 0) && scene.cutsFlat.length ? scene.cutsFlat : scene.cuts;
-    if (cs && cs.alpha > 0.004) for (const c of list) lines.push({ points: c.out, color: look.cut || CUT_RGB, width: WIDTHS.cut * cs.width * thin, alpha: cs.alpha, dashed: !!cs.dashed, xray: 0.45 });
-  }
+  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: UNFOLD_WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
   pushBaseEdges(lines, scene, k, look);
   // The double line: red where the sheet passes through itself along it (CROSS_LINE), and the tile's own line, ink and
   // dashed as it always was, while it is not that yet (axisIsCrossing).
   const da = scene.axisSeen ?? 1, is = scene.axisIs ?? 1;
   if (da > 0.004) for (const p of scene.axis) {
-    if (is < 0.996) lines.push({ points: p, color: ink, width: WIDTHS.axis * thin, dashed: true, xray: 0.7, ...(da * (1 - is) < 1 ? { alpha: da * (1 - is) } : {}) });
+    if (is < 0.996) lines.push({ points: p, color: ink, width: UNFOLD_WIDTHS.axis * thin, dashed: true, xray: 0.7, ...(da * (1 - is) < 1 ? { alpha: da * (1 - is) } : {}) });
     if (is > 0.004) lines.push({ points: p, color: look.mirror || PAGE_MIRROR, width: CROSS_LINE.width * thin, xray: CROSS_LINE.xray, cross: true, ...(da * is < 1 ? { alpha: da * is } : {}) });
   }
   return linesThrough(scene, lines);
@@ -499,14 +464,14 @@ export function tilingLines(scene, u, k = 1, look = DAY_LOOK) {
   if (scene.hyp) return linesThrough(scene, tilingLinesHyp(scene, u, k, look));
   const T = tilingOf(scene), lines = [], thin = Math.max(k, 0.85), ink = look.ink;
   const ca = creaseAlpha(scene, 0) * (1 - smooth(u / CREASE_GONE));
-  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
+  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: UNFOLD_WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
   for (const L of T.outlines) {
     if (!L.shown || L.mirror) continue;
     const first = L.moving && L.depth <= 1;
     const own = look.seams && scene.seamOf.has(L.edge) && scene.seamOf.get(L.edge) >= 0 ? look.seams[scene.seamOf.get(L.edge) % look.seams.length] : L.color;
-    lines.push({ points: L.out, color: first ? own : look.copy || COPY_RGB, width: (first ? WIDTHS.copyMoving : WIDTHS.copy) * thin, xray: L.under ? 0 : 0.25 });
+    lines.push({ points: L.out, color: first ? own : look.copy || COPY_RGB, width: (first ? UNFOLD_WIDTHS.copyMoving : UNFOLD_WIDTHS.copy) * thin, xray: L.under ? 0 : 0.25 });
   }
-  for (const L of T.outlines) if (L.shown && L.mirror) lines.push({ points: L.out, color: look.mirror || ink, width: WIDTHS.copyMirror * thin, xray: L.under ? 0 : 0.3 });
+  for (const L of T.outlines) if (L.shown && L.mirror) lines.push({ points: L.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.copyMirror * thin, xray: L.under ? 0 : 0.3 });
   pushBaseEdges(lines, scene, k, look);
   return linesThrough(scene, lines);
 }
@@ -585,29 +550,15 @@ const MOVE_WORDS = {
   hook: ['the neck hooks round to its other end, behind the wall', 'the neck hooks round to the wall'],
   closed: ['the two ends are sewn through the wall (dashed)', 'sewn through the wall'],
 };
-function speakingFold(fold) {
-  if (!fold || (fold.recut && fold.recut.movers > 0)) return null;
-  const f = fold.homeFold || fold;
-  return f.type === 'klein' && typeof f.stage === 'function' && f.times ? f : null;
-}
+/** The move a fold is making at t, where it names its moves (the Klein bottle: folds/bottle.js, stage). */
 function foldWords(fold, t, short) {
-  const R = fold && fold.recut;
-  if (!R || !(R.movers > 0) || typeof fold.stage !== 'function') {
-    const f = speakingFold(fold);
-    if (!f) return '';
-    const st = f.stage(clamp01(t)), w = st && MOVE_WORDS[st.stage];
-    return w ? w[short ? 1 : 0] : '';
-  }
-  const st = fold.stage(clamp01(t)), name = R.home.name;
-  if (st.stage === 'flat') return short ? `re-cut into the ${name} first` : `Fold re-cuts the tile into the ${name} (dotted) first`;
-  if (st.stage === 'recut') return short ? `re-cut ${st.piece}/${st.of}: ${st.text.replace(/^a /, '').replace(/(:| about ).*$/, '')}` : `re-cut, piece ${st.piece} of ${st.of}: ${st.text}`;
-  if (st.stage === 'fold') return short ? `${name} folds: nothing passes through` : `the ${name} folds: its cut runs along the double line, so no paper passes through paper`;
-  return '';
+  const w = fold.stage && MOVE_WORDS[fold.stage(clamp01(t)).stage];
+  return w ? w[short ? 1 : 0] : '';
 }
 /**
  * What is being done at the state { t, tile }, in The Folding's words: on the fold's half, the moves of a fold that
- * names them (the Klein bottle, a tile that is re-cut first); on the pattern's half, the motion that makes the
- * copies now ("half-turn about a 2-fold centre"). '' where nothing needs saying.
+ * names them (the Klein bottle); on the pattern's half, the motion that makes the copies now ("half-turn about a
+ * 2-fold centre"). '' where nothing needs saying.
  */
 export function wordsAt(scene, st, short = false) {
   if (!scene || !st) return '';
@@ -932,7 +883,6 @@ function fitOnFigure(scene, fig) {
     const sets = [pair(scene.pos, (v) => scene.M.cell[v], scene.M.xy)];
     for (const e of scene.edges) sets.push(pair(e.out, (i) => (e.cells ? e.cells[i] : -1), e.pts, true));
     for (const c of scene.creases) sets.push(pair(c.out, () => c.cell, c.xy));
-    for (const c of scene.cuts) sets.push(pair(c.out, (i) => (c.cells ? c.cells[i] : -1), c.pts));
     for (const c of scene.cones) sets.push(pair(c.p, () => c.cell, [c.x, c.y]));
     if (!flat) for (const a of scene.axis || []) sets.push(pair(a, () => -1));
     return sets;

@@ -43,7 +43,7 @@ const NF = 48;
 // Shared constants & helpers across unfold-handle.js, unfold-hyp.js, and unfold.js.
 export const PRINT_SIZE = Object.freeze({ small: 512, large: 1024 });
 export const FUNNEL_FADE = 0.72;
-export const UNFOLD_WIDTHS = Object.freeze({ edge: 4.5, crease: 1.6, axis: 2.2, cut: 1.9, copy: 1.1, copyMoving: 2.6, copyMirror: 2.2, rim: 1.3, waist: 1.7 });
+export const UNFOLD_WIDTHS = Object.freeze({ edge: 4.5, crease: 1.6, axis: 2.2, copy: 1.1, copyMoving: 2.6, copyMirror: 2.2, rim: 1.3, waist: 1.7 });
 export const EDGE_XRAY = 0.42, KALEIDO_EDGE_XRAY = 0.85, CREASE_GONE = 0.07;
 export const EYE_PACE = 2.2, EYE_STEPS = 240, EYE_START = 0.015;
 export const bakeDiscSize = (D) => (Math.tanh((Math.acosh(Math.max(1, D.centre[2])) + D.radius) / 2) > 0.55 ? PRINT_SIZE.large : PRINT_SIZE.small);

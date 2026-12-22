@@ -12,7 +12,7 @@
 //   R.setStyle({ print, printFront, printBack, ghostMix, palette })  the print on the paper and the palette: see below
 //
 // The print (13 Nov 2026; src/pattern.js). setSurface's `uv` gives every vertex its point of the PAPER (the plane
-// point it is at t = 0; a re-cut tile's pieces keep theirs). With style.print = printUniforms(print) the shader
+// point it is at t = 0). With style.print = printUniforms(print) the shader
 // evaluates the print there, per pixel and anti-aliased (so no mesh is cut for it, and it is crisp at every zoom): the
 // base colour is printFront[0] / [1] (light / dark) on the paper's front and printBack[0] / [1] on its back, instead
 // of front / back. print: null (or mode 0), or a surface without uv: no print. ghostMix in [0, 1] (default 1): how far

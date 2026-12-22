@@ -13,7 +13,7 @@
 // THE CUT. The group's default tile (the Rectangle: b across the glide axes, A along them) is laid on the bottle so
 // that its two glide-sewn edges are the two sides of that curve: one end of the tube ends ON the wall from outside,
 // the other ON the wall from inside. So the paper never has to pass through paper: the two rims MEET on the wall and
-// are sewn through it. (Every other cut is first re-cut into this one: src/folds/recut.js.)
+// are sewn through it.
 //
 // THE MOTION, three moves, each a bend with growing curvature:
 //   1 flap   the end of the tile that becomes the inner neck folds up and over the sheet, about the line that becomes

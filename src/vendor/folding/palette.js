@@ -27,8 +27,6 @@ export const PRINT_FRONT = ['#9ad5cc', '#4fa397'];
 export const PRINT_BACK = ['#f5e6c6', '#d8bd85'];
 // A printed sheet is paper, not glass: nearly opaque (the bold seams still shine through it, render3d.js x-ray).
 export const PRINT_OPACITY = 0.96;
-// The lines of a re-cut (src/folds/recut.js): where the tile is cut into pieces, the rim of the tile it is re-cut into.
-export const RECUT_COLOR = '#52514a';
 
 export function hexToRgb(hex) {
   const n = parseInt(hex.slice(1), 16);

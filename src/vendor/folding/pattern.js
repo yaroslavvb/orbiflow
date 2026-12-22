@@ -6,9 +6,7 @@
 // Why (13 Nov 2026, the owner: "use the Checkerboard choice … I want more of the surface to be covered with pattern,
 // for instance in *x, most of the surface is empty, so it's not obvious how the unfolding is happening. Maybe add a
 // selector at the top which allows me to pick different patterns"): one comma leaves most of a shape bare; a print covers
-// all of it, shows which side of the paper is up (front teal, back sand) and how the sheet bends. The print is fitted to
-// the group, so the pieces of a re-cut tile (src/folds/recut.js), which are carried by elements of the group, keep it in
-// register.
+// all of it, shows which side of the paper is up (front teal, back sand) and how the sheet bends.
 //
 // What is left of The Folding's prints (Sun 13 Dec 2026): Paisley, the SHAPE print (src/shapes.js) of the motif of
 // src/patterns/paisley.js, the one print src/unfold.js asks for. The checkerboard and the rings, the registry of shape

@@ -681,7 +681,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
     fold.at = (t) => { const F = over(t); return F === flatMap ? F : mirror(F); };
     fold.halfPillow = mirror(fold.halfPillow);
     // (the double line lies in z = 0)
-    fold.doubleLine = (t) => { const L = overLine(t); for (let i = 2; i < L.length; i += 3) L[i] = -L[i]; return L; };
+    fold.doubleLine = (t) => { const L = overLine(t); for (let i = 2; i < L.length; i += 3) L[i] = -L[i]; return [L]; };
   }
   return fold;
 }

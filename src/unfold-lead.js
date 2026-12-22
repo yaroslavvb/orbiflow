@@ -455,7 +455,7 @@ function pouchPlan(scene, pose, feats) {
  */
 function crosscapPlan(scene, pose) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
-  const fold = scene.fold.homeFold || scene.fold, f = fold.frame, map = fold.finalMap;
+  const f = scene.fold.frame, map = scene.fold.finalMap;
   if (!ball || !ball.ends || ball.shape || !f || !map || map.design !== 'cleft') return null;
   const cap = ball.ends.find((e) => e.kind === 'cross'), spikes = ball.ends.filter((e) => e.kind === 'spike' && !e.cusp);
   if (!cap || !cap.front || spikes.length < 2 || ball.ends.length !== spikes.length + 1 || Math.abs(cap.dir[1]) > 1e-6 || cap.front[1] < 0.99999) return null;
@@ -565,7 +565,7 @@ function crosscapPlan(scene, pose) {
 const near = (x) => x * x * (2 - x);          // (slow at the pinched line, so that the sheet's points beside it stand close to it, and the cap's end is a line and no row of teeth)
 const TURN = Object.freeze({ at: 2.03, c2: 0.27, s2: -0.23, c4: 0.07, s4: 0.01 }), SLIP = Object.freeze({ c1: -0.11, s1: 0.3, c3: -0.08, s3: 0.01 }), CAP_SHARE = 0.55;
 function bottlePlan(scene, pose) {
-  const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, P = (scene.fold.homeFold || scene.fold).params, caps = (ball && ball.ends) || [];
+  const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, P = scene.fold.params, caps = (ball && ball.ends) || [];
   if (!ball || ball.shape || !P || !P.axis || !P.center || !(P.glide > 0 && P.period > 0) || caps.length !== 2 || caps.some((e) => e.kind !== 'cross' || !e.front || e.front[1] < 0.99999 || Math.abs(e.dir[1]) > 1e-6)) return null;
   if (dot(caps[0].dir, caps[1].dir) > -1 + 1e-6 || Math.abs(caps[0].thB - caps[1].thB) > 1e-9) return null;
   // (the cap on the picture's right, the world's −x, has the axes xi = b / 2)
