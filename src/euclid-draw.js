@@ -7,8 +7,8 @@
 import { projectEuclidInto, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
 import { BAND } from './euclidean.js';
 import {
-  markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
+  markShape, marked, isRingOrder, markBadge, MARK_UNIT,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
@@ -1185,8 +1185,7 @@ export function createEuclidDrawer(labelTracker) {
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);
       eachConeScreen(c, (px, py, k, foreshort, fade) => {
-        const unit = unitOf(c);
-        const rRes = markLocalRadius(k * foreshort, kRef, (big ? 0.8 : 1) * unit, { maxR: big ? 0.8 * MARK_MAX : MARK_MAX });
+        const rRes = plainMarkSize(k * foreshort, kRef, unitOf(c), big);
         const coneFade = rRes.alpha * fade;
         if (!(coneFade > 0.01)) return;
         const rr = rRes.r;
@@ -1218,7 +1217,7 @@ export function createEuclidDrawer(labelTracker) {
       for (const c of bigCones) {
         const ord = ords ? ords[c.f] : (c.order || 0);
         eachConeScreen(c, (px, py, k, foreshort, fade) => {
-          const rRes = markLocalRadius(k * foreshort, kRef, 1.3 * unitOf(c), { maxR: 8.5 });
+          const rRes = largeMarkSize(k * foreshort, kRef, unitOf(c));
           const coneFade = rRes.alpha * fade;
           if (!(coneFade > 0.01)) return;
           const R2 = rRes.r;

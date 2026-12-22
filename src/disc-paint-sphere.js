@@ -3,8 +3,8 @@
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
 import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, conesByFeature, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
-import { MARK_UNIT, MARK_FADE, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
-import { sphereMarkAxes, globeMarkRadius } from './sphere-marks.js';
+import { MARK_FADE, markRefScale, mirrorInk, glideInk, glowInk } from './marks.js';
+import { sphereMarkAxes, globeMarkRadius, chartMarkSize } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
 import { roundOutline, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
@@ -223,7 +223,7 @@ export function createSpherePainter(labelTracker) {
         const px = _outP[0], py = _outP[1], k = _outP[2];
         if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-        const rRes = markLocalRadius(k * 0.72, kRefS * 0.72, MARK_UNIT);
+        const rRes = chartMarkSize(k, kRefS);
         if (!(rRes.alpha > 0)) continue;
         const T = c.T && useViewOnRef ? mul3(viewS, c.T) : c.T;
         recordSphereMark(markStats, null, null, c, ord, px, py, rRes.r, sphereMarkAxes(G, T, p), 1, rRes.alpha);
@@ -236,7 +236,7 @@ export function createSpherePainter(labelTracker) {
         const p = useViewOnRef ? apply3(viewS, c.p) : c.p;
         s2ToPeirce(p, _pq);
         const u0 = _pq[0], v0 = _pq[1];
-        const rRes = markLocalRadius(G.S * peirceConformalScale(p) * 0.72, kRefP * 0.72, MARK_UNIT);
+        const rRes = chartMarkSize(G.S * peirceConformalScale(p), kRefP);
         if (!(rRes.alpha > 0)) continue;
         const r = rRes.r;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);

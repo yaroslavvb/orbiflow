@@ -3,9 +3,12 @@
 // Never normalise the two columns independently: on the orthographic globe the
 // radial direction shrinks by z, the circumferential one keeps its whole length.
 import { markAngleSphere } from './sphere-chart.js';
-import { marked, markRadius, markShape, MARK_UNIT } from './marks.js';
+import { marked, markRadius, markLocalRadius, markShape, MARK_UNIT } from './marks.js';
 
 export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
+
+/** The same in a flat chart, by its local scale (markLocalRadius). */
+export const chartMarkSize = (k, kRef) => markLocalRadius(k * 0.72, kRef * 0.72, MARK_UNIT);
 
 export function sphereMarkAxes(G, T, p) {
   if (T && !G?.chartId) return [T[0], -T[3], -T[1], T[4]];

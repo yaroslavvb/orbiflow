@@ -85,6 +85,10 @@ export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
   return { r: Math.max(minR, rawR), rawR, alpha: t * (0.4 + 0.6 * t) };
 }
 
+/** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. */
+export const largeMarkSize = (k, kRef, unit) => markLocalRadius(k, kRef, 1.3 * unit, { maxR: 8.5 });
+export const plainMarkSize = (k, kRef, unit, beside) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { maxR: beside ? 0.8 * MARK_MAX : MARK_MAX });
+
 /**
  * Local screen pattern scale (CSS px per surface unit) at screen coordinate `(x, y)` for chart geometry `G`.
  */

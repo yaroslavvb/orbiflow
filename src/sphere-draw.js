@@ -8,11 +8,11 @@ import {
   projectSphereInto, sphereScaleAt, markAngleSphere,
 } from './sphere-chart.js';
 import {
-  markShape, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius,
+  markShape, marked, isRingOrder, markBadge, MARK_FADE,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
   mirrorInk, glideInk, glowInk, plateInk,
 } from './marks.js';
-import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
+import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { clamp01, calmMotion, edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
 import { apply3, norm3, transpose3 } from './gl-math.js';
@@ -865,7 +865,7 @@ function paintStereoMarks(ctx, { G, o, ground, ink, isFluid, markStats, zCut }, 
     const px = _projTmp[0], py = _projTmp[1], k = _projTmp[2];
     if (px < -24 || px > W + 24 || py < -24 || py > H + 24) continue;
     const ord = o.orders ? o.orders[c.f] : (c.order || 0);
-    const rRes = markLocalRadius(k * 0.72, kRef * 0.72, MARK_UNIT);
+    const rRes = chartMarkSize(k, kRef);
     if (!(rRes.alpha > 0)) continue;
     const bi = markFadeBucket(rRes.alpha);
     if (!recordSphereMark(markStats, fadePaths ? fadePaths[bi] : ctx, ringBadges, c, ord, px, py, rRes.r, sphereMarkAxes(G, c.T, c.p), 1, rRes.alpha)) continue;
@@ -1246,7 +1246,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones,
       const px = tG.cx + S * (mu + s * c.u + tG.ox), py = tG.cy - S * (nv + s * c.v + tG.oy);
       if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
       const ord = o.orders ? o.orders[c.f] : c.order;
-      const rRes = markLocalRadius(S * c.kScale * 0.72, kRef * 0.72, MARK_UNIT);
+      const rRes = chartMarkSize(S * c.kScale, kRef);
       if (!(rRes.alpha > 0)) continue;
       const r = rRes.r;
       const ang = tile.even ? c.ang : c.ang + Math.PI;

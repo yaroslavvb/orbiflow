@@ -11,8 +11,8 @@ import { mcross, mdot, unitLn, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
-  markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
+  markShape, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
   mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
@@ -468,6 +468,12 @@ function projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, out) {
   projectInto(G, pt, out);
 }
 
+/** How far the mark of the cone or corner `c` is turned on the screen; `frames`: the features' own (commas.js framesOf). */
+function markTurn(c, frames, hypK, chart, uhpAngle, G) {
+  const C = c.corner ? null : frames && frames[c.f];
+  return hypK ? markAngleChart(chart, uhpAngle, c.T, C, c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, C, c.p);
+}
+
 /**
  * Compute mark stats (counts per order, largest per order, plain dot count) matching `paintCones`
  * for frames whose marks were drawn on WebGL2.
@@ -487,14 +493,12 @@ export function computeMarkStatsFromArgs(a) {
     if ((isUhp || isBand) && (px < -20 || px > W + 20 || py < -20 || py > G.y0 + 20)) continue;
     const isBig = !!(big && big.has(c.f));
     const ord = ords ? ords[c.f] : 0;
-    const u = unitOf(c);
-    const rRes = markLocalRadius(k, kRef, isBig ? 1.3 * u : (big ? 0.8 : 1) * u, { maxR: isBig ? 8.5 : (big ? 0.8 * MARK_MAX : MARK_MAX) });
+    const rRes = isBig ? largeMarkSize(k, kRef, unitOf(c)) : plainMarkSize(k, kRef, unitOf(c), big);
     if (!(rRes.alpha > 0)) continue;
     const rr = rRes.r;
     const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
     if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
-    const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
-    recordMarkStat(out, ord, px, py, rr, ang, c.corner);
+    recordMarkStat(out, ord, px, py, rr, ring ? 0 : markTurn(c, markFrames, hypK, chart, uhpAngle, G), c.corner);
   }
   return out;
 }
@@ -1415,7 +1419,7 @@ export function createDiscPaint2D() {
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
-      const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
+      const ang = markTurn(c, markFrames, hypK, chart, uhpAngle, G);
       recordMarkStat(markStats, n, x, y, r, ang, c.corner);
       markShape(target, n, x, y, r, ang);
     };
@@ -1450,8 +1454,8 @@ export function createDiscPaint2D() {
     };
     const paintBigCone = (c, showHi) => {
       if (!projC(c.p)) return;
-      const px = _proj[0], py = _proj[1], u = unitOf(c);
-      const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
+      const px = _proj[0], py = _proj[1];
+      const rRes = largeMarkSize(_proj[2], kRef, unitOf(c));
       if (!(rRes.alpha > 0)) return;
       const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
       if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
@@ -1477,8 +1481,8 @@ export function createDiscPaint2D() {
         if (isPort(c) || isBend(c, ords) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
         if (!projC(c.p)) continue;
-        const px = _proj[0], py = _proj[1], u = unitOf(c);
-        const rRes = markLocalRadius(_proj[2], kRef, (big ? 0.8 : 1) * u, { maxR: big ? 0.8 * MARK_MAX : MARK_MAX });
+        const px = _proj[0], py = _proj[1];
+        const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big);
         if (!(rRes.alpha > 0)) continue;
         const rr = rRes.r, ord = ords ? ords[c.f] : 0;
         if (isRingOrder(ord) && rr >= MARK_BADGE_MIN) {
