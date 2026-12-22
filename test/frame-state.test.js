@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as FS from '../src/frame-state.js';
 import * as legacy from './legacy/frame-state.mjs';
+import { pageSrc, uiSrc, loopSrc } from './support/page-src.js';
 import { purityFaults, cutFaults, repoOf, fromOf, blocksOf, sameValue, hasCommit, codeOf } from '../tools/lib/plan-proof.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,8 @@ const EIGHT = ['patAnim', 'movingOverlay', 'rest', 'restS', 'restNow', 'isAutono
 
 const NAME = /^[A-Za-z_$][\w$]*$/;
 const word = (name) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`);
+/** (a file whose parts have files of their own by now is read with them) */
+const WITH_PARTS = { 'src/page.js': pageSrc, 'src/page-ui-input.js': uiSrc, 'src/page-loop.js': loopSrc };
 const gitLines = new Map();
 /** A file's lines at BASE, as git has them. */
 function linesAtBase(file) {
@@ -283,7 +286,7 @@ test('FRAME_STATE.elsewhere: each form stands in its home', (t) => {
       const lines = linesAtBase(h.file);
       for (const [a, b] of h.ranges) assert.match(lines.slice(a - 1, b).join('\n'), word(form), `${form}: in ${h.file}:${a}-${b} at ${FS.BASE}`);
     } else {
-      assert.match(fs.readFileSync(path.join(ROOT, h.file), 'utf8'), word(form), `${form}: in this tree's ${h.file}`);
+      assert.match(WITH_PARTS[h.file] ? WITH_PARTS[h.file]() : fs.readFileSync(path.join(ROOT, h.file), 'utf8'), word(form), `${form}: in this tree's ${h.file}`);
     }
   }
   if (!GIT) t.diagnostic(`THE HOMES WERE NOT READ AT ${FS.BASE}: ${NO_GIT}. Each form was looked for in this tree's file.`);

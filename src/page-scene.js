@@ -72,6 +72,10 @@ export function frameReach(got) {
   return r;
 }
 
+/** A picture with nothing in it, and no figures: what is drawn where a print has the canvas to itself. */
+export const makeEmptyScene = (kind) => ({ kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] });
+export const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
+
 export function createSceneHelper(deps) {
   const wv = { W: null, at: null, memo: new Map(), born: new Map(), loose: false, timer: 0, moved: 0, pointAt: new Map(), cornerAt: new Map(), nF: 0, colors: [], last: null };
   const kgProbe = { W: null, at: '' };
@@ -373,7 +377,7 @@ export function createSceneHelper(deps) {
       }
     }
     if (onlyLines && !deps.fluidHasStructuralOverlay()) {
-      const emptyRaw = { kind: m.kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] };
+      const emptyRaw = makeEmptyScene(m.kind);
       deps.setSceneState(emptyRaw, true, true, moves, encode(m));
       return { raw: emptyRaw, frames: [], euclidCommas: null, onlyLines: true };
     }

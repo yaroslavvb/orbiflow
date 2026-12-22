@@ -193,6 +193,7 @@ let bareFluidRimKey = '', lastDrawnDark = true, sphereCanonCache = null, sphereV
 let markUnitsFor = '', markUnitsCached = null, lastFrameReproj = false, geoWorkerSeq = 0, inLodStill = false, restTimer = 0;
 // (what the last picture was, as page-loop.js keeps it now: the two of these that draw2 leaves)
 const last = { set reproj(v) { lastFrameReproj = v; }, set dark(v) { lastDrawnDark = v; } };
+const invalidateBareFluidRimKey = () => { bareFluidRimKey = ''; };
 
 // ── what stands for the page's own things ──
 const GEO = { camEpoch: 0, cam: null }, OTHER_GEO = {};
@@ -1103,7 +1104,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   // A frame of the pattern. What it is drawn by, from what scene, with what over it, and what is warmed after it, is
   // the plan's to say (plan-pattern.js): draw2 gathers what the page knows, asks, and carries the answer out. It
   // builds and it draws; it holds no condition that chooses.
-  bareFluidRimKey = '';
+  invalidateBareFluidRimKey();
   page.pane.scStale = false;
   ensureGeoFresh();
   const m = page.view.m;

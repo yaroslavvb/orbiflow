@@ -180,6 +180,7 @@
     "src/open-end.js": "motion",
     "src/orbiflow-coi-sw.js": "ui",
     "src/page-about.js": "ui",
+    "src/page-bare-fluid.js": "fluid",
     "src/page-catalog.js": "ui",
     "src/page-chrome.js": "ui",
     "src/page-disc.js": "pane",

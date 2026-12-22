@@ -14,6 +14,7 @@ import {
   compactReportForStorage,
 } from '../src/skip-log-format.js';
 import { withPage } from './support/page-of.js';
+import { loopSrc } from './support/page-src.js';
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -1295,7 +1296,6 @@ test('E3 pointercancel, background return, coalesced wheel first/last event late
 });
 
 test('E3 page-fidelity + page-loop wiring: Surface Draw 1 closes surface latency without closing pattern latency, and page-loop captures consumedInputSeq', async () => {
-  const fs = await import('node:fs');
   const { createPageFidelity } = await import('../src/page-fidelity.js');
 
   const patEl = makeTarget(400, 400);
@@ -1376,7 +1376,7 @@ test('E3 page-fidelity + page-loop wiring: Surface Draw 1 closes surface latency
   assert.ok(epSurf.swipes[0].firstFrameMs >= 0);
 
   // Verify page-loop.js render boundary passes consumedInputSeq and does not call premature unqualified noteFrameRendered()
-  const pageLoopSrc = fs.readFileSync(new URL('../src/page-loop.js', import.meta.url), 'utf8');
+  const pageLoopSrc = loopSrc();
   assert.ok(pageLoopSrc.includes('fstate.consumedInputSeq'), 'page-loop.js must track consumedInputSeq');
   assert.ok(pageLoopSrc.includes('fstate.drewPattern2 = true'), 'page-loop.js must flag pattern draws');
   assert.ok(pageLoopSrc.includes('fstate.drewSurface3 = true'), 'page-loop.js must flag surface draws');
