@@ -280,7 +280,7 @@ test('domain-gl bake key reflects flipColor and source contracts across page.js,
 
   // Task 1 & 2 wiring checks
   assert.ok(src.includes("const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');"));
-  assert.ok(src.includes('const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());'));
+  assert.ok(src.includes('const paintingFluid = () => !!(fluidy() && fluid.isPainting && fluid.isPainting());'));
   assert.ok(src.includes('const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));'));
   assert.ok(src.includes('const swipingNow = !!(disc.moving() && !playingNow && !paintingNow && !glide);'));
   assert.ok(src.includes('playing: playingNow,'));

@@ -1,7 +1,6 @@
 // page-loop.js — Coordinated frame loop stages, camera accumulators, LOD/DRS governor, and 2D/3D draw orchestration.
 
 import { loop, request } from './loop.js';
-import { perf } from './perf.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { createTorusPrint } from './torus-print.js';
 import { isMotif, usesScrollLayout } from './motifs.js';
@@ -13,13 +12,12 @@ import { createPageLod, untilRest, NAME_REST } from './page-lod.js';
 import { createPagePlayExposure } from './page-play-exposure.js';
 import { createPageTiler } from './page-tiler.js';
 import { createPageDraw3 } from './page-draw3.js';
+import { createPageFluidStep } from './page-fluid-step.js';
 import { createPageBareFluid } from './page-bare-fluid.js';
 import { createPageAnswers } from './page-answers.js';
 import { createPageDraw2 } from './page-draw2.js';
 import { createPageShot } from './page-shot.js';
 import { createPageEdgeBand } from './page-edge-band.js';
-
-const NOOP_GPU = () => {};
 
 export function createPageLoop(deps) {
   const {
@@ -66,11 +64,13 @@ export function createPageLoop(deps) {
   const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
     page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
   });
-  const spanWavesRender = perf.registerStage('waves.render');
+  const camAcc = createCameraAccumulator();
+  const { stepFluid } = createPageFluidStep({
+    page, disc, fluid, playCtrl, camAcc, fstate, fluidy, shown2, getActiveTouchPtrs, pageFidelity,
+  });
   const { meter, governor, afterFrameFidelity } = pageFidelity;
   const { wv } = sceneCtrl;
 
-  const camAcc = createCameraAccumulator();
   const { lodGov, scheduleRestRedraw, finishRestTimer, resetLodGov, noteMotion, noteStill } = createPageLod({
     page, fluid, disc, playCtrl, governor, fluidy, activeChart, camAcc,
   });
@@ -274,67 +274,7 @@ export function createPageLoop(deps) {
     if (!paintingTorus()) renderSurface(ctx);
   }, { order: 30, perfSpan: false });
 
-  loop.registerStage('fluid.step', (ctx) => {
-    if (!page.view.m) return;
-    fstate.fluidShutNow = false;
-    fstate.generatorDraw = null;
-    fstate.generatorLine = null;
-    if (fluidy() && fluid.hasDomain() && fluid.isActive() && shown2()) {
-      const glide = page.hand.glide;
-      const lastGestureTouch = page.hand.lastGestureTouch, activeTouchPtrs = getActiveTouchPtrs();
-      const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
-      const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());
-      const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));
-      const swipingNow = !!(disc.moving() && !playingNow && !paintingNow && !glide);
-      const stepOpts = {
-        deltaH: camAcc.frame.H,
-        deltaE: camAcc.frame.E,
-        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta, zoomDx: camAcc.frame.zoomDx, zoomDy: camAcc.frame.zoomDy }),
-        prevView: camAcc.frame.prevSphereView,
-        prevPeircePan: camAcc.frame.prevPeircePan,
-        movingTouch: movingTouchNow,
-        swiping: swipingNow,
-        holding: !!disc.holding(),
-        playing: playingNow,
-        painting: paintingNow,
-      };
-      if (fluid.isWaves && fluid.isWaves()) {
-        perf.startSpan(spanWavesRender);
-        try {
-          fluid.stepAndRender(ctx.dtSec, ctx.pace, stepOpts);
-        } finally {
-          perf.endSpan(spanWavesRender, NOOP_GPU);
-        }
-      } else {
-        fluid.stepAndRender(ctx.dtSec, ctx.pace, stepOpts);
-      }
-      fstate.drewPattern2 = true;
-      fstate.fluidShutNow = fluid.wasShut();
-      if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
-    } else if (fluid.isOverlayActive?.() && shown2()) {
-      const glide = page.hand.glide;
-      const lastGestureTouch = page.hand.lastGestureTouch, activeTouchPtrs = getActiveTouchPtrs();
-      const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
-      const paintingNow = !!(fluid.isPainting && fluid.isPainting());
-      const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));
-      const swipingNow = !!(disc.moving() && !playingNow && !paintingNow && !glide);
-      fluid.stepAndRender(ctx.dtSec, ctx.pace, {
-        deltaH: camAcc.frame.H,
-        deltaE: camAcc.frame.E,
-        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta, zoomDx: camAcc.frame.zoomDx, zoomDy: camAcc.frame.zoomDy }),
-        prevView: camAcc.frame.prevSphereView,
-        prevPeircePan: camAcc.frame.prevPeircePan,
-        movingTouch: movingTouchNow,
-        swiping: swipingNow,
-        holding: !!disc.holding(),
-        playing: playingNow,
-        painting: paintingNow,
-      });
-      fstate.drewPattern2 = true;
-      fstate.fluidShutNow = fluid.wasShut();
-      if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
-    }
-  }, { order: 40, perfSpan: false });
+  loop.registerStage('fluid.step', stepFluid, { order: 40, perfSpan: false });
 
   loop.registerStage('pattern.render', () => {
     if (!page.view.m) return;

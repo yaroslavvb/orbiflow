@@ -314,7 +314,7 @@ test('createFluidLoop Clocks overlay stays idle before draw, activates cleanly w
 test('page-loop and page.css preserve invariants and wire Clocks overlay compositing', () => {
   const pageLoop = loopSrc();
   assert.ok(
-    pageLoop.includes('const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());'),
+    pageLoop.includes('const paintingFluid = () => !!(fluidy() && fluid.isPainting && fluid.isPainting());'),
     'page-loop preserves existing fluidy() paintingNow check for Pebbles test contract',
   );
   assert.ok(pageLoop.includes('fluid.isOverlayActive?.() && shown2()'), 'page-loop steps active Clocks fluid overlay');
