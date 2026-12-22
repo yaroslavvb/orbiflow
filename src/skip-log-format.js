@@ -145,10 +145,14 @@ export const round1OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(1) : n
 export const round2OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(2) : null);
 export const round3OrNull = (v) => (readsAsNumber(v) ? +Number(v).toFixed(3) : null);
 const wholeOr0 = (v) => (Number.isFinite(v) ? Math.round(v) : 0);
-const positiveOr0 = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+export const positiveOr0 = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 /** A time between two readings of a clock, and a count: whole, and never below zero. */
 export const wholeMs = (ms) => Math.max(0, Math.round(ms));
 export const wholeCount = (v) => Math.max(0, Math.round(Number(v) || 0));
+/** The meters' answers, where they give a number (`other` where not), and the first of them that says anything (or null). */
+export const wholeOr = (v, other) => (Number.isFinite(v) ? wholeCount(v) : other);
+export const pptOr = (v, other) => (positiveOr0(v) > 0 ? round2(v) : other);
+export const firstPositive = (...vals) => vals.find((v) => positiveOr0(v) > 0) ?? null;
 
 /** The meters number their series of counts. With another number, every total began again from nothing. */
 export const newSeries = (generation, known) => Number.isFinite(generation) && known !== null && generation !== known;
@@ -755,7 +759,7 @@ const COUNTS_NONE = Object.freeze({ lost: 0, runs: 0, ms: 0, by: Object.freeze([
  * fields keeps its notes.
  */
 export function formatSkipAccount(st, before = null, deltaFrames = null) {
-  const by = Array.isArray(st?.stood?.by) ? st.stood.by.slice(0, 5).map((k) => wholeCount(k)) : null;
+  const by = Array.isArray(st?.stood?.by) ? st.stood.by.slice(0, 5).map(wholeCount) : null;
   if (!by) return { fields: {}, note: '', counts: before };
   const counts = { lost: Number(st.lostPictures) || 0, runs: Number(st.skipRuns) || 0, ms: Number(st.stood.ms) || 0, by };
   // (the meter began again since: from nothing)
@@ -1087,9 +1091,7 @@ export function formatFidelityAndDiagnostics({
   const topbarGrade = String(uiState?.sharpnessGrade || fidGrade).slice(0, 16);
   const fidWorstGrade = (GRADE_RANK[episodeWorstGrade] || 0) >= (GRADE_RANK[fidGrade] || 0) ? episodeWorstGrade : fidGrade;
   const fallbackPpt = fid ? (Number.isFinite(fid.drsScale) && fid.drsScale > 0 ? round2(1 / fid.drsScale) : 1) : null;
-  const fidPpt = fid && Number.isFinite(fid.ppt) && fid.ppt > 0 ? round2(fid.ppt) : fallbackPpt;
-  const fidWorstPpt = episodeWorstPpt !== null ? episodeWorstPpt : (fid && Number.isFinite(fid.worstPpt) && fid.worstPpt > 0 ? round2(fid.worstPpt) : fidPpt);
-  const simPptVal = fid && Number.isFinite(fid.simPpt) && fid.simPpt > 0 ? round2(fid.simPpt) : fidPpt;
+  const fidPpt = pptOr(fid?.ppt, fallbackPpt), fidWorstPpt = episodeWorstPpt ?? pptOr(fid?.worstPpt, fidPpt);
 
   const cad = fid?.cadence && typeof fid.cadence === 'object' && (fid.cadence.frames > 0 || fid.cadence.pixelFrames > 0) ? fid.cadence : null;
 
@@ -1129,7 +1131,7 @@ export function formatFidelityAndDiagnostics({
     centerBlurRatio: spVal('centerBlurRatio', 1), lumaMean: spVal('lumaMean'), lumaStd: spVal('lumaStd'),
     flatFrac: spVal('flatFrac'), whiteFrac: spVal('whiteFrac'), blackFrac: spVal('blackFrac'), seamScore: spVal('seamScore'),
     blankFrames: wholeOr0(fid?.blankFrames),
-    ...(blankProbes !== null && Number.isFinite(blankProbes) ? { blankProbes: Math.max(0, Math.round(blankProbes)) } : {}),
+    ...(Number.isFinite(blankProbes) ? { blankProbes: wholeCount(blankProbes) } : {}),
     ...(fid?.droppedComparisons > 0 ? { droppedComparisons: fid.droppedComparisons } : {}),
     viewSwitchMs: round1(episodeViewSwitchMs),
   };
@@ -1139,8 +1141,8 @@ export function formatFidelityAndDiagnostics({
 
   const fidelitySummary = {
     grade: fidGrade, topbarGrade, worstGrade: fidWorstGrade, ppt: fidPpt,
-    pptEma: fid && Number.isFinite(fid.pptEma) && fid.pptEma > 0 ? round2(fid.pptEma) : fidPpt,
-    worstPpt: fidWorstPpt, simPpt: simPptVal,
+    pptEma: pptOr(fid?.pptEma, fidPpt),
+    worstPpt: fidWorstPpt, simPpt: pptOr(fid?.simPpt, fidPpt),
     ...shared,
     ...regionReadings(fid),
     childSpan: round3(fid?.childSpan),

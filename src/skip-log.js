@@ -12,19 +12,19 @@ import {
   MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS,
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
   episodeProducer, eligibleForCollector,
-  round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
+  round1, round2, round3, round1OrNull, round2OrNull, wholeMs, wholeCount, wholeOr, pptOr, firstPositive, newSeries, grownBy, handoverOf, ghostGenOf, ghostMaxOf,
   shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, countsSince, latestHandover, formatSwipeEntry, formatTierEventEntry,
   createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, zoomWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
-import { PRIMARY_CAUSES, GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
+import { GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
 import {
   createTelemetryTransport, createGestureCaptureController, quietTimer,
   noWait, awaitsDraw, whyNoDraw, noteDrawByFrames, noteStage, noteHidden,
 } from './skip-log-capture.js';
 import { limitTouchPaths } from '../collector/src/touch-path.js';
-import { createGpuEpisode } from './episode-fields.js';
+import { slowestOf, stallsOf, intervalsOf, paceOf, episodeCauses, allAnomalies, createGpuEpisode } from './episode-fields.js';
 import { createLoadContext } from './load-context.js';
 import { usesClockCopies } from './motifs.js';
 import { TC_TAB_LIMIT_PX } from '../tools/jerk-daily/lib/tc-tabs.mjs';
@@ -472,6 +472,13 @@ export function createSkipLogger(deps = {}) {
 
   function hasDrawGap(frames) {
     return frames > 0 && readEpisodeLatency({ reset: false, countsOnly: true })?.verySlowFrames > 0;
+  }
+
+  // A window too short to report otherwise can hold a stall, a slow frame or a late start. (Both questions are always asked.)
+  function hasSlowMoment(frames) {
+    const lat = readEpisodeLatency({ reset: false }), wm = readSyncWindow(true), reads = (o, key) => Number(o?.[key]) || 0;
+    return (frames > 0 && lat?.verySlowFrames > 0) || reads(lat, 'maxStallMs') >= 250 || reads(lat, 'worstMs') >= 80
+      || reads(wm, 'workMaxMs') >= 60 || reads(wm, 'freezeMaxMs') >= 250 || reads(wm, 'onsetSkips') > 0 || reads(wm, 'webkitBegunLate') > 0;
   }
 
   // A held or co-presented pair may cost no whole skip. Peeking leaves
@@ -932,56 +939,6 @@ export function createSkipLogger(deps = {}) {
     periodicTimer?.unref?.();
   }
 
-  function resolveEpisodeCauses(wm, st, batchCauses, deltaSkips) {
-    if (deltaSkips <= 0) return {};
-    if (wm && wm.causeCounts && typeof wm.causeCounts === 'object' && Number(wm.skips) === deltaSkips) {
-      const out = {};
-      let sum = 0;
-      for (const [k, v] of Object.entries(wm.causeCounts)) {
-        const n = Math.max(0, Math.round(Number(v) || 0));
-        if (n > 0) { out[k] = n; sum += n; }
-      }
-      if (sum > deltaSkips) return { unknown: deltaSkips };
-      if (sum < deltaSkips) out.unknown = (out.unknown || 0) + (deltaSkips - sum);
-      return out;
-    }
-    if (st.causeCounts && typeof st.causeCounts === 'object') {
-      const out = {};
-      let sum = 0;
-      const keys = new Set([...PRIMARY_CAUSES, ...Object.keys(st.causeCounts)]);
-      for (const k of keys) {
-        const curV = Math.max(0, Math.round(Number(st.causeCounts[k]) || 0));
-        const prevV = Math.max(0, Math.round(Number(lastReportedCauseCounts[k]) || 0));
-        const d = curV >= prevV ? (curV - prevV) : 0;
-        if (d > 0) { out[k] = d; sum += d; }
-      }
-      if (sum === deltaSkips) return out;
-      if (sum < deltaSkips) {
-        out.unknown = (out.unknown || 0) + (deltaSkips - sum);
-        return out;
-      }
-      // If a reclassification bumped a new bucket while decrementing an older episode's bucket,
-      // reconcile excess against batchCauses or trim proportionally so total equals deltaSkips.
-      let excess = sum - deltaSkips;
-      for (const k of Object.keys(out)) {
-        if (excess <= 0) break;
-        const batchV = Math.max(0, Math.round(Number(batchCauses[k]) || 0));
-        const trim = Math.min(excess, Math.max(0, out[k] - batchV));
-        if (trim > 0) { out[k] -= trim; excess -= trim; if (out[k] === 0) delete out[k]; }
-      }
-      if (excess === 0) return out;
-    }
-    const out = {};
-    let sum = 0;
-    for (const [k, v] of Object.entries(batchCauses || {})) {
-      const n = Math.max(0, Math.round(Number(v) || 0));
-      if (n > 0) { out[k] = n; sum += n; }
-    }
-    if (sum > deltaSkips) return { unknown: deltaSkips };
-    if (sum < deltaSkips) out.unknown = (out.unknown || 0) + (deltaSkips - sum);
-    return out;
-  }
-
   function flush(reason = 'auto', viewOverride = null) {
     if (idleSleeping) return null;
     clearTimers();
@@ -1050,22 +1007,13 @@ export function createSkipLogger(deps = {}) {
     const keepCounterWait = !viewOverride && !skipReset && !paused && !isHidden() &&
       (!boundView || !differentView(boundView, liveView)) &&
       ['auto', 'manual', 'periodic', 'burst', 'idle', 'visit', 'marker'].includes(reason);
-    const hasAnyIssueOrSwipeBase = deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence
-      || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || measuredMovement(openMotions)
-      || hasPresentationIssue(presentation) || skipMeter?.carriedWaitMs != null;
     const allowStaticVisit = reason === 'visit' || hasUiEventInEpisode || episodeJsErrors > 0 || (leaving && !visitLoggedForView && Math.max(0, tNow - episodeStartMs) >= 1200);
     // Too little happened to report, unless something in it was slow.
     const mayPass = reason !== 'marker' && !allowStaticVisit && (deltaFrames === 0 || (deltaFrames < 10 && !hasActionsOrTrace));
-    let hasShortSlowSignal = episodeViewSwitchMs >= 150 || episodeLongTasks > 0;
-    if (mayPass && !hasAnyIssueOrSwipeBase && !hasShortSlowSignal) {
-      const epLatPeek = readEpisodeLatency({ reset: false }), wmPeek = readSyncWindow(true);
-      hasShortSlowSignal = Boolean(
-        (epLatPeek && ((deltaFrames > 0 && epLatPeek.verySlowFrames > 0) ||
-          (Number(epLatPeek.maxStallMs) || 0) >= 250 || (Number(epLatPeek.worstMs) || 0) >= 80))
-        || (wmPeek && ((Number(wmPeek.workMaxMs) || 0) >= 60 || (Number(wmPeek.freezeMaxMs) || 0) >= 250 || (Number(wmPeek.onsetSkips) || 0) > 0 || (Number(wmPeek.webkitBegunLate) || 0) > 0)),
-      );
-    }
-    const hasAnyIssueOrSwipe = hasAnyIssueOrSwipeBase || hasShortSlowSignal;
+    const hasAnyIssueOrSwipe = deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence
+      || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || measuredMovement(openMotions)
+      || hasPresentationIssue(presentation) || skipMeter?.carriedWaitMs != null
+      || episodeViewSwitchMs >= 150 || episodeLongTasks > 0 || (mayPass && hasSlowMoment(deltaFrames));
 
     if (mayPass && !hasAnyIssueOrSwipe) {
       if (!keepCounterWait) deps.resetSkipMeterWindow?.();
@@ -1096,47 +1044,10 @@ export function createSkipLogger(deps = {}) {
       { skipContextMap, fallbackGpu: gmFlush },
     );
 
-    const wm = readSyncWindow(false);
-    const hasWindowMax = Boolean(wm && Number.isFinite(wm.serial));
-    const hasExplicitWindowFlags = Boolean(hasWindowMax && typeof wm.hasHandover === 'boolean' && typeof wm.hasWork === 'boolean');
-    const handoverUsualMs = round2(handoverOf(st)?.usual ?? 0);
-    const frameWorkUsualMs = round2(st.usualMs ?? 0);
-
-    let handoverMaxOut = null;
-    let frameWorkMaxOut = null;
-    if (hasExplicitWindowFlags) {
-      if (wm.hasHandover || rawMaxHandoverMs > 0) {
-        handoverMaxOut = round2(Math.max(rawMaxHandoverMs, Number.isFinite(wm.handoverMaxMs) ? wm.handoverMaxMs : 0));
-      }
-      if (wm.hasWork || maxSlowFrameMs > 0) {
-        frameWorkMaxOut = round2(Math.max(Number.isFinite(wm.workMaxMs) ? wm.workMaxMs : 0, maxSlowFrameMs));
-      }
-    } else if (hasWindowMax) {
-      let mh = rawMaxHandoverMs;
-      if (Number.isFinite(wm.handoverMaxMs) && wm.handoverMaxMs > mh) mh = wm.handoverMaxMs;
-      if (mh === 0 && deltaFrames > 0 && handoverUsualMs > 0) mh = handoverUsualMs;
-      handoverMaxOut = (deltaFrames > 0 || mh > 0) ? round2(mh) : null;
-      const wmWork = Number.isFinite(wm.workMaxMs) ? wm.workMaxMs : 0;
-      frameWorkMaxOut = (deltaFrames > 0 || wmWork > 0 || maxSlowFrameMs > 0)
-        ? round2(Math.max(wmWork, maxSlowFrameMs, deltaFrames > 0 ? (st.usualMs ?? 0) : 0))
-        : null;
-    } else {
-      let mh = rawMaxHandoverMs;
-      if (deltaFrames > 0) {
-        const stHandoverWorst = typeof st.handoverMs === 'object' && st.handoverMs !== null ? Number(st.handoverMs.worst ?? st.handoverMs.usual ?? 0) : Number(st.handoverMs ?? 0);
-        if (Number.isFinite(stHandoverWorst) && stHandoverWorst > mh) mh = stHandoverWorst;
-      }
-      handoverMaxOut = (deltaFrames > 0 || mh > 0) ? round2(mh) : null;
-      frameWorkMaxOut = (deltaFrames > 0 || maxSlowFrameMs > 0)
-        ? round2(Number.isFinite(Number(st.worstMs)) && deltaFrames > 0 ? Number(st.worstMs) : Math.max(maxSlowFrameMs, deltaFrames > 0 ? (st.usualMs ?? 0) : 0))
-        : null;
-    }
-
-    const causes = resolveEpisodeCauses(wm, st, batchCauses, deltaSkips);
-    const totalLostRefreshes = Number.isFinite(st.lostRefreshes) ? wholeCount(st.lostRefreshes) : null;
-    const lostRefreshes = (wm && Number.isFinite(wm.lostRefreshes))
-      ? wholeCount(wm.lostRefreshes)
-      : (totalLostRefreshes !== null ? Math.max(0, totalLostRefreshes - lastReportedLostRefreshes) : batchLostRefreshes);
+    const wm = readSyncWindow(false), slowest = slowestOf(wm, st, deltaFrames, rawMaxHandoverMs, maxSlowFrameMs);
+    const causes = episodeCauses(wm, st.causeCounts, lastReportedCauseCounts, batchCauses, deltaSkips);
+    const totalLostRefreshes = wholeOr(st.lostRefreshes, null);
+    const lostRefreshes = wholeOr(wm?.lostRefreshes, totalLostRefreshes !== null ? Math.max(0, totalLostRefreshes - lastReportedLostRefreshes) : batchLostRefreshes);
 
     const { popEvents, nearMissPops, maxPopScore, maxPopDL, maxPopDHF, maxPopDFine } = formatPopAndNearMissBatch(
       fid ? sliceNewRing(fid.events, popCursor) : [], fid ? sliceNewRing(fid.nearMisses, nearCursor) : [],
@@ -1149,101 +1060,21 @@ export function createSkipLogger(deps = {}) {
     const epLat = readEpisodeLatency({ reset: true, endView: !!viewOverride });
     const lat = tryCall(deps.getLatency);
     const durationMsNow = Math.max(0, Math.round(tNow - episodeStartMs));
+    const stalls = stallsOf(epLat, wm, slowest.work);
 
-    const epStallCountRaw = Math.max(
-      epLat && Number.isFinite(epLat.stallCount) ? epLat.stallCount : 0,
-      wm && Number.isFinite(wm.freezeStalls) ? wm.freezeStalls : 0,
+    const totalOnsetSkips = wholeOr(st.onsetSkips, 0), totalWebkitBegunLate = wholeOr(st.webkitBegunLate, 0);
+    const onsetSkips = wholeOr(wm?.onsetSkips, Math.max(0, totalOnsetSkips - lastReportedOnsetSkips));
+    const onsetWorstMs = Math.max(0, Number.isFinite(wm?.onsetWorstMs) ? wm.onsetWorstMs : (onsetSkips > 0 && Number.isFinite(st.onsetWorstMs) ? st.onsetWorstMs : 0));
+
+    const fps = zeroFrames ? null : firstPositive(
+      epLat?.fps, st.fps, lat?.recentFps, lat?.medianFps, account.fields.fpsMotion, st.fpsLine, (1000 * deltaFrames) / durationMsNow,
     );
-    const epMaxStallMsRaw = Math.max(
-      epLat && Number.isFinite(epLat.maxStallMs) ? epLat.maxStallMs : 0,
-      wm && Number.isFinite(wm.freezeMaxMs) ? wm.freezeMaxMs : 0,
-      Number.isFinite(frameWorkMaxOut) && frameWorkMaxOut >= 250 ? frameWorkMaxOut : 0,
-    );
-    const epStallCount = epMaxStallMsRaw >= 250 ? Math.max(1, Math.round(epStallCountRaw)) : 0;
-    const epMaxStallMs = epMaxStallMsRaw >= 250 ? epMaxStallMsRaw : 0;
-    const epVerySlowFrames = epLat && Number.isFinite(epLat.verySlowFrames) ? Math.max(0, Math.round(epLat.verySlowFrames)) : (epStallCount > 0 ? epStallCount : 0);
+    const gov = tryCall(deps.getGovernor), pacer = tryCall(deps.getPacer), pace = paceOf(st, pacer);
 
-    const totalOnsetSkips = Number.isFinite(st.onsetSkips) ? Math.max(0, Math.round(st.onsetSkips)) : 0;
-    const totalWebkitBegunLate = Number.isFinite(st.webkitBegunLate) ? Math.max(0, Math.round(st.webkitBegunLate)) : 0;
-    const epOnsetSkips = (wm && Number.isFinite(wm.onsetSkips))
-      ? Math.max(0, Math.round(wm.onsetSkips))
-      : Math.max(0, totalOnsetSkips - lastReportedOnsetSkips);
-    const epOnsetWorstMs = (wm && Number.isFinite(wm.onsetWorstMs))
-      ? Math.max(0, Number(wm.onsetWorstMs))
-      : (epOnsetSkips > 0 && Number.isFinite(st.onsetWorstMs) ? Math.max(0, Number(st.onsetWorstMs)) : 0);
-    const epWebkitBegunLate = (wm && Number.isFinite(wm.webkitBegunLate))
-      ? Math.max(0, Math.round(wm.webkitBegunLate))
-      : Math.max(0, totalWebkitBegunLate - lastReportedWebkitBegunLate);
-
-    let fpsVal = null;
-    if (!zeroFrames) {
-      if (epLat && Number.isFinite(epLat.fps) && epLat.fps > 0) fpsVal = epLat.fps;
-      else if (Number.isFinite(st.fps) && st.fps > 0) fpsVal = st.fps;
-      else if (Number.isFinite(lat?.recentFps) && lat.recentFps > 0) fpsVal = lat.recentFps;
-      else if (Number.isFinite(lat?.medianFps) && lat.medianFps > 0) fpsVal = lat.medianFps;
-      else if (Number.isFinite(account.fields?.fpsMotion) && account.fields.fpsMotion > 0) fpsVal = account.fields.fpsMotion;
-      else if (Number.isFinite(st.fpsLine) && st.fpsLine > 0) fpsVal = st.fpsLine;
-      else if (deltaFrames > 0 && durationMsNow > 0) fpsVal = (1000 * deltaFrames) / durationMsNow;
-    }
-
-    const epMin1sFps = zeroFrames
-      ? null
-      : (epLat && Number.isFinite(epLat.min1sFps) && epLat.min1sFps > 0
-        ? epLat.min1sFps
-        : (Number.isFinite(st.min1sFps) && st.min1sFps > 0 ? st.min1sFps : null));
-
-    let intP50 = null, intP95 = null, intP99 = null, intWorst = null;
-    if (!zeroFrames) {
-      if (epLat && epLat.n > 0) {
-        intP50 = round2OrNull(epLat.medianMs);
-        intP95 = round2OrNull(epLat.p95Ms);
-        intP99 = round2OrNull(epLat.p99Ms);
-        intWorst = round2OrNull(Math.max(epLat.worstMs || 0, epMaxStallMs));
-      } else if (!epLat && lat && (Number(lat.n) > 0 || Number(lat.p95Ms) > 0 || Number(lat.worstMs) > 0 || Number(lat.medianMs) > 0)) {
-        intP50 = round2OrNull(lat.medianMs);
-        intP95 = round2OrNull(lat.p95Ms);
-        intP99 = round2OrNull(lat.p99Ms);
-        intWorst = round2OrNull(Math.max(Number(lat.worstMs) || 0, epMaxStallMs));
-      }
-    }
-
-    const gov = tryCall(deps.getGovernor), pacer = tryCall(deps.getPacer);
-    const stClockHz = Number.isFinite(st.clockHz) && st.clockHz > 0 ? st.clockHz : 0;
-    const stDisplayHz = Number.isFinite(st.displayHz) && st.displayHz > 0 ? st.displayHz : 0;
-    const pacerHz = pacer && Number.isFinite(pacer.hz) && pacer.hz > 0 ? pacer.hz : 0;
-    const stEvery = Number.isFinite(st.every) && st.every >= 1 ? Math.round(st.every) : 0;
-    const rawPacerDiv = pacer && Number.isFinite(pacer.div) && pacer.div >= 1 ? Math.round(pacer.div) : (stEvery || 1);
-    let hzRaw = stClockHz || stDisplayHz || pacerHz || 0;
-    let effPacerDiv = rawPacerDiv;
-    if (effPacerDiv > 1) {
-      const highHz = Math.max(stClockHz, stDisplayHz, pacerHz);
-      if (highHz >= 90) {
-        hzRaw = highHz;
-      } else if (stEvery === 1 && hzRaw > 0 && hzRaw < 90) {
-        effPacerDiv = 1;
-      } else if (hzRaw > 0 && hzRaw < 90 && pacer && Number.isFinite(pacer.drawHz) && pacer.drawHz > 0 && pacer.drawHz * effPacerDiv >= 90) {
-        hzRaw = pacer.drawHz * effPacerDiv;
-      }
-    }
-    const effDrawHz = pacer && Number.isFinite(pacer.drawHz) && pacer.drawHz > 0
-      ? (effPacerDiv === rawPacerDiv ? pacer.drawHz : (hzRaw / effPacerDiv))
-      : (st.drawHz ? st.drawHz : (hzRaw > 0 ? hzRaw / effPacerDiv : 60));
-
-    const totalSlowNum = !Array.isArray(st.slowFrames) && Number.isFinite(Number(st.slowFrames)) ? Math.max(0, Math.round(Number(st.slowFrames))) : null;
-    const wmSlow = (wm && Number.isFinite(wm.slowFrames)) ? Math.max(0, Math.round(wm.slowFrames)) : null;
-    const latSlow = (epLat && epLat.n > 0 && Number.isFinite(epLat.slowFrames)) ? Math.max(0, Math.round(epLat.slowFrames)) : 0;
-    let slowFramesCount = 0;
-    if (zeroFrames) {
-      slowFramesCount = 0;
-    } else if (wmSlow !== null) {
-      slowFramesCount = Math.max(wmSlow, latSlow);
-    } else if (Array.isArray(st.slowFrames)) {
-      slowFramesCount = Math.max(newSlowFrames.length || (!hasExplicitFrames ? st.slowFrames.length : 0), latSlow);
-    } else if (epLat && epLat.n > 0) {
-      slowFramesCount = latSlow;
-    } else if (totalSlowNum !== null) {
-      slowFramesCount = Math.max(totalSlowNum >= lastReportedSlowFrames ? (totalSlowNum - lastReportedSlowFrames) : totalSlowNum, latSlow);
-    }
+    const totalSlowNum = Array.isArray(st.slowFrames) ? null : wholeOr(Number(st.slowFrames), null), hasIntervals = epLat?.n > 0;
+    const slowSeen = Array.isArray(st.slowFrames) ? newSlowFrames.length || (hasExplicitFrames ? 0 : st.slowFrames.length)
+      : (hasIntervals || totalSlowNum === null ? 0 : grownBy(totalSlowNum, lastReportedSlowFrames));
+    const slowFrames = zeroFrames ? 0 : Math.max(wholeOr(wm?.slowFrames, slowSeen), hasIntervals ? wholeOr(epLat.slowFrames, 0) : 0);
 
     const buildId = String(tryCall(deps.getBuildId, '') || '').slice(0, 48);
     const buildTs = String(tryCall(deps.getBuildTs, '') || '').slice(0, 48);
@@ -1252,52 +1083,27 @@ export function createSkipLogger(deps = {}) {
     const tierVal = Number.isFinite(view.tier) ? view.tier : 0;
     const tierMin = leastOf(episodeTierMin, tierVal), tierMax = mostOf(episodeTierMax, tierVal);
     const tierEventsOut = episodeTierEvents.slice(0, MAX_TIER_EVENTS);
-    const fidAnomsSlice = fid ? sliceNewRing(fid.anomalies, anomCursor) : [];
-    const mergedAnomsRaw = fidAnomsSlice.slice();
-    if (!zeroFrames && epLat?.drawGap) {
-      const { stream, t, dt, targetBeatMs } = epLat.drawGap;
-      mergedAnomsRaw.push({ kind: 'draw-gap', severity: 'low', t, source: stream,
-        durationMs: round2(dt), score: round2(dt), thresh: round2(2 * targetBeatMs) });
-    }
-    for (const extra of episodeExtraAnomalies) {
-      const extraRel = Number.isFinite(extra.tRel) ? extra.tRel : relMsFromEventTime(extra.t, episodeStartMs, episodeStartPerfMs);
-      const dup = mergedAnomsRaw.some((a) => {
-        if (!a || a.kind !== extra.kind || (a.control || '') !== (extra.control || '')) return false;
-        const aRel = relMsFromEventTime(a.t, episodeStartMs, episodeStartPerfMs);
-        return Math.abs(aRel - extraRel) <= 100 || Math.abs((Number(a.t) || 0) - (Number(extra.t) || 0)) <= 50;
-      });
-      if (!dup) {
-        const { tRel: _drop, ...cleanExtra } = extra;
-        mergedAnomsRaw.push(cleanExtra);
-      }
-    }
-    if (resolution.burst && !mergedAnomsRaw.some(a => a.kind === 'drs-thrash')) mergedAnomsRaw.push(resolution.burst);
-    const anomaliesOut = formatAnomaliesBatch(mergedAnomsRaw, episodeStartMs, episodeStartPerfMs);
+    const trackerAnoms = fid ? sliceNewRing(fid.anomalies, anomCursor) : [];
+    const allAnoms = allAnomalies(trackerAnoms, zeroFrames ? null : epLat?.drawGap, episodeExtraAnomalies, resolution.burst, episodeStartMs, episodeStartPerfMs);
+    const anomaliesOut = formatAnomaliesBatch(allAnoms, episodeStartMs, episodeStartPerfMs);
     // Counters include records beyond either sample cap.
-    const anomalyTotal = Math.max(totalAnomalies - lastReportedAnomalies, fidAnomsSlice.length)
-      + mergedAnomsRaw.length - fidAnomsSlice.length;
+    const anomalyTotal = Math.max(totalAnomalies - lastReportedAnomalies, trackerAnoms.length) + allAnoms.length - trackerAnoms.length;
 
     samplePendingLatencies();
     const first = firstInteraction ?? noWait();
 
     const fluidStats = tryCall(deps.getFluidStats);
     const uiSnap = snapshotUiState();
-    const simResNum = Number(gpuMetricsSummary?.simRes ?? fid?.simRes ?? fluidStats?.simRes);
-    const dyeResNum = Number(gpuMetricsSummary?.dyeRes ?? fid?.dyeRes ?? fluidStats?.dyeRes);
-    const fidBase = fid ? { ...fid, blankFrames: deltaBlankFrames } : fid;
-    const fidForEpisode = fidBase
-      ? {
-          ...fidBase,
-          ...(!(fidBase.simRes > 0) && simResNum > 0 ? { simRes: Math.round(simResNum) } : null),
-          ...(!(fidBase.dyeRes > 0) && dyeResNum > 0 ? { dyeRes: Math.round(dyeResNum) } : null),
-        }
-      : fidBase;
-
-    let epInputToHandoffMs = first.inputToHandoffMs, epInputToShownMs = first.inputToShownMs;
-    for (const step of [...episodeSwipes, ...episodeTrace]) {
-      if (Number.isFinite(step.inputToHandoffMs)) epInputToHandoffMs = mostOf(epInputToHandoffMs, step.inputToHandoffMs);
-      if (Number.isFinite(step.inputToShownMs)) epInputToShownMs = mostOf(epInputToShownMs, step.inputToShownMs);
-    }
+    const sizeOf = (key) => {
+      const texels = Number(gpuMetricsSummary?.[key] ?? fid?.[key] ?? fluidStats?.[key]);
+      return texels > 0 ? wholeOr(texels, null) : null;
+    };
+    const simRes = sizeOf('simRes'), dyeRes = sizeOf('dyeRes');
+    const fidForEpisode = fid && {
+      ...fid, blankFrames: deltaBlankFrames,
+      ...(!(fid.simRes > 0) && simRes !== null && { simRes }), ...(!(fid.dyeRes > 0) && dyeRes !== null && { dyeRes }),
+    };
+    const longestTo = (key) => [...episodeSwipes, ...episodeTrace].reduce((ms, step) => (Number.isFinite(step[key]) ? mostOf(ms, step[key]) : ms), first[key]);
 
     const { fidelitySummary, diagnostics, ...fdFields } = formatFidelityAndDiagnostics({
       fid: fidForEpisode, st, gw: gw || noGhosts(), gov, pacer, episodeWorstGrade, episodeWorstPpt, deltaReadbacks,
@@ -1308,23 +1114,19 @@ export function createSkipLogger(deps = {}) {
       firstInteractionMs: first.firstFrameMs,
       firstInteractionToHandoffMs: first.inputToHandoffMs,
       firstInteractionToShownMs: first.inputToShownMs,
-      inputToHandoffMs: epInputToHandoffMs,
-      inputToShownMs: epInputToShownMs,
+      inputToHandoffMs: longestTo('inputToHandoffMs'),
+      inputToShownMs: longestTo('inputToShownMs'),
       firstInteractionMissingReason: firstInteraction && whyNoDraw(firstInteraction),
       tabReturnMs: episodeTabReturnMs,
       blankProbes: deltaBlankProbes,
       surfaceDiag: viewSwitched && (view.sig !== liveView.sig || view.mode !== liveView.mode) ? null : snapshotSurfaceDiag(),
       deltaFrames: hasExplicitFrames ? deltaFrames : null,
       deltaSkips,
-      pacerDivOverride: effPacerDiv,
-      drawHzOverride: effDrawHz,
-      min1sFps: epMin1sFps,
-      verySlowFrames: epVerySlowFrames,
-      stallCount: epStallCount,
-      maxStallMs: epMaxStallMs,
-      onsetSkips: epOnsetSkips,
-      onsetWorstMs: epOnsetWorstMs,
-      webkitBegunLate: epWebkitBegunLate,
+      pacerDivOverride: pace.div,
+      drawHzOverride: pace.drawHz,
+      min1sFps: zeroFrames ? null : firstPositive(epLat?.min1sFps, st.min1sFps),
+      ...stalls, onsetSkips, onsetWorstMs,
+      webkitBegunLate: wholeOr(wm?.webkitBegunLate, Math.max(0, totalWebkitBegunLate - lastReportedWebkitBegunLate)),
     });
     // A handover can arrive between two reports at the same draw serial.
     // Difference the deduplicated counter, using the window on clock reclassification.
@@ -1354,15 +1156,10 @@ export function createSkipLogger(deps = {}) {
       diagnostics.playBoundary = { atMs: firstPlayMs, total: deltaSkips,
         before: skipReset ? null : skipsBeforePlay(newEvents, deltaSkips, firstPlayMs, durationMsNow) };
     }
-    if (view.surfaceView === 'figure' || view.mode === 'surface' || fid?.surfaceAliasQueued > 0) {
-      for (const key of ['surfaceAliasQueued', 'surfaceAliasChecks', 'surfaceAliasRisks']) {
-        if (Number.isSafeInteger(fid?.[key])) diagnostics[key] = fid[key];
-      }
-    }
+    const addCounts = (...keys) => { for (const key of keys) if (Number.isSafeInteger(fid?.[key])) diagnostics[key] = fid[key]; };
+    if (view.surfaceView === 'figure' || view.mode === 'surface' || fid?.surfaceAliasQueued > 0) addCounts('surfaceAliasQueued', 'surfaceAliasChecks', 'surfaceAliasRisks');
     if (tcTabs) diagnostics.tcTabs = { ...tcTabs };
-    for (const key of ['patternViewportFits', 'surfaceViewportFits']) {
-      if (Number.isSafeInteger(fid?.[key])) diagnostics[key] = fid[key];
-    }
+    addCounts('patternViewportFits', 'surfaceViewportFits');
     if (Number.isInteger(fid?.copyChecks) && usesClockCopies(view.print)) {
       for (const key of ['copyChecks', 'unalignedChecks', 'visibleCopyChecks', 'layoutChecks', 'figureChecks']) diagnostics[key] = fid[key];
     }
@@ -1389,7 +1186,6 @@ export function createSkipLogger(deps = {}) {
     const startHash = episodeStartHash || view.url || safeGetAddressHash();
     const currentHash = viewSwitched && reason === 'surface-view' ? view.url || startHash : safeGetAddressHash() || view.url || startHash;
     const trackedSnap = readTrackedSnapshot(view);
-    const pxPerTexelRaw = Number(fidForEpisode?.ppt ?? fluidStats?.pxPerTexel ?? fidForEpisode?.worstPpt ?? episodeWorstPpt);
     const tcStr = String(readParam('tc', '', currentHash) || readParam('tc', '', startHash) || fluidStats?.tc || '').slice(0, 64);
     const viscRaw = Number(uiSnap?.visc ?? fluidStats?.viscosity);
     const rateRaw = readParam('rate', '', currentHash) || readParam('rate', '', startHash) || trackedSnap.rate;
@@ -1397,10 +1193,9 @@ export function createSkipLogger(deps = {}) {
       ? Number(rateRaw)
       : (view.playing ? 1 : null);
     const solverSummary = Object.freeze({
-      simRes: Number.isFinite(simResNum) && simResNum > 0 ? Math.round(simResNum) : null,
-      dyeRes: Number.isFinite(dyeResNum) && dyeResNum > 0 ? Math.round(dyeResNum) : null,
+      simRes, dyeRes,
       tier: tierVal,
-      pxPerTexel: Number.isFinite(pxPerTexelRaw) && pxPerTexelRaw > 0 ? round2(pxPerTexelRaw) : null,
+      pxPerTexel: pptOr(Number(fidForEpisode?.ppt ?? fluidStats?.pxPerTexel ?? fidForEpisode?.worstPpt ?? episodeWorstPpt), null),
       tc: tcStr,
       visc: Number.isFinite(viscRaw) ? round3(viscRaw) : null,
       rate: round2OrNull(rateVal),
@@ -1408,8 +1203,8 @@ export function createSkipLogger(deps = {}) {
     diagnostics.solver = solverSummary;
 
     // Advance ALL cursors ONCE on local handoff BEFORE sealing & handing off to transport.
-    const syncToSerial = hasWindowMax ? wm.serial : lastReportedSyncSerial;
-    const syncToEventSeq = (wm && Number.isFinite(wm.eventSeq)) ? wm.eventSeq : (Number.isFinite(st.eventSeq) ? st.eventSeq : lastReportedSyncEventSeq);
+    const syncToSerial = Number.isFinite(wm?.serial) ? wm.serial : lastReportedSyncSerial;
+    const syncToEventSeq = [wm?.eventSeq, st.eventSeq].find(Number.isFinite) ?? lastReportedSyncEventSeq;
     if (syncGenNow !== null) lastReportedSyncGen = syncGenNow;
     else if (wm && Number.isFinite(wm.generation)) lastReportedSyncGen = wm.generation;
     lastReportedSyncSerial = syncToSerial;
@@ -1472,10 +1267,10 @@ export function createSkipLogger(deps = {}) {
       ...fdFields, anomalies: anomaliesOut, fidelity: fidelitySummary, diagnostics,
       solver: solverSummary,
       ...(gpuMetricsSummary ? { gpuMetrics: gpuMetricsSummary } : {}),
-      by, fps: round1OrNull(fpsVal), hz: Math.round(hzRaw), slowFrames: slowFramesCount, ...account.fields,
-      handoverUsualMs, handoverMaxMs: handoverMaxOut, maxHandoverMs: handoverMaxOut, frameWorkUsualMs, frameWorkMaxMs: frameWorkMaxOut,
-      intervalP50Ms: intP50, intervalP95Ms: intP95,
-      intervalP99Ms: intP99, intervalWorstMs: intWorst,
+      by, fps: round1OrNull(fps), hz: Math.round(pace.hz), slowFrames, ...account.fields,
+      handoverUsualMs: round2(handoverOf(st)?.usual ?? 0), handoverMaxMs: slowest.handover, maxHandoverMs: slowest.handover,
+      frameWorkUsualMs: round2(st.usualMs ?? 0), frameWorkMaxMs: slowest.work,
+      ...intervalsOf(zeroFrames ? { n: 0 } : epLat, lat, stalls.maxStallMs),
       // The visible monitor's rolling median can span unrelated views.
       shownLatencyMs: presentation?.latency?.medianMs ?? 0, maxShownLateMs: round2(maxShownLateMs),
       primaryAction, actions: actionsOut, causes, causeCounts: causes, slowNotes, topStages: formatTopStages(tryCall(deps.getPerfStages)),

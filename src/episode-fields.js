@@ -1,5 +1,124 @@
-// Per-episode GPU measurements. This module never reads the page or the clock.
-import { gpuTimerMs, round2, round2OrNull } from './skip-log-format.js';
+// What the meters' answers come to over one report (`flush`, skip-log.js), and its GPU measurements. This module never
+// reads the page or the clock.
+import { PRIMARY_CAUSES } from './meter-words.js';
+import { gpuTimerMs, round2, round2OrNull, positiveOr0, wholeCount, wholeOr, handoverOf, relMsFromEventTime } from './skip-log-format.js';
+
+const STALL_MS = 250;
+const finiteOr0 = (v) => (Number.isFinite(v) ? v : 0);
+
+/**
+ * The latest handover and the slowest frame's work of a report, in ms, null where there was none. `handedMs` and `slowMs`
+ * are the log's own, `wm` the meter's window of the report. A meter that has no window gives its whole state, `st`.
+ */
+export function slowestOf(wm, st, frames, handedMs, slowMs) {
+  const moved = frames > 0, usualWork = moved ? st.usualMs ?? 0 : 0;
+  if (!Number.isFinite(wm?.serial)) {
+    const h = handoverOf(st), stated = moved ? Number(h ? h.worst ?? h.usual ?? 0 : st.handoverMs ?? 0) : 0;
+    const handover = Math.max(handedMs, finiteOr0(stated)), worst = Number(st.worstMs);
+    return {
+      handover: moved || handover > 0 ? round2(handover) : null,
+      work: moved || slowMs > 0 ? round2(moved && Number.isFinite(worst) ? worst : Math.max(slowMs, usualWork)) : null,
+    };
+  }
+  const handover = Math.max(handedMs, finiteOr0(wm.handoverMaxMs)), work = Math.max(finiteOr0(wm.workMaxMs), slowMs);
+  if (typeof wm.hasHandover === 'boolean' && typeof wm.hasWork === 'boolean') {
+    return { handover: wm.hasHandover || handedMs > 0 ? round2(handover) : null, work: wm.hasWork || slowMs > 0 ? round2(work) : null };
+  }
+  const usual = moved ? round2(handoverOf(st)?.usual ?? 0) : 0;
+  return {
+    handover: moved || handover > 0 ? round2(handover === 0 && usual > 0 ? usual : handover) : null,
+    work: moved || work > 0 ? round2(Math.max(work, usualWork)) : null,
+  };
+}
+
+/** The stops of a report: gaps between its pictures (`lat`), gaps of the frame clock (`wm`), or one frame's work. */
+export function stallsOf(lat, wm, workMs) {
+  const worst = Math.max(finiteOr0(lat?.maxStallMs), finiteOr0(wm?.freezeMaxMs), finiteOr0(workMs)), stood = worst >= STALL_MS;
+  const stallCount = stood ? Math.max(1, Math.round(Math.max(finiteOr0(lat?.stallCount), finiteOr0(wm?.freezeStalls)))) : 0;
+  return { stallCount, maxStallMs: stood ? worst : 0, verySlowFrames: wholeOr(lat?.verySlowFrames, stallCount) };
+}
+
+/** The times between a report's pictures: its own (`own`), or for a host that keeps none the visible monitor's (`live`). */
+export function intervalsOf(own, live, stallMs) {
+  const timed = (lat) => lat && [lat.n, lat.p95Ms, lat.worstMs, lat.medianMs].some((v) => Number(v) > 0);
+  const lat = own ? (own.n > 0 ? own : null) : (timed(live) ? live : null);
+  return {
+    intervalP50Ms: round2OrNull(lat?.medianMs), intervalP95Ms: round2OrNull(lat?.p95Ms), intervalP99Ms: round2OrNull(lat?.p99Ms),
+    intervalWorstMs: lat && round2OrNull(Math.max(Number(lat.worstMs) || 0, stallMs)),
+  };
+}
+
+/**
+ * The screen's rate, how many of its refreshes one picture stands for, and the rate drawn at. The meter and the pacer each
+ * know some of these, and learn a new rate at different moments.
+ */
+export function paceOf(st, pacer) {
+  const rates = [st.clockHz, st.displayHz, pacer?.hz].map(positiveOr0), drawHz = positiveOr0(pacer?.drawHz);
+  const every = st.every >= 1 ? wholeOr(st.every, 0) : 0, asked = (pacer?.div >= 1 ? wholeOr(pacer.div, 0) : 0) || every || 1;
+  let hz = rates[0] || rates[1] || rates[2], div = asked;
+  if (div > 1) {
+    const highest = Math.max(...rates);
+    if (highest >= 90) hz = highest;
+    else if (every === 1 && hz > 0) div = 1;
+    else if (hz > 0 && drawHz * div >= 90) hz = drawHz * div;
+  }
+  return { hz, div, drawHz: drawHz > 0 ? (div === asked ? drawHz : hz / div) : st.drawHz || (hz > 0 ? hz / div : 60) };
+}
+
+/** `skips` lost pictures by cause, as `counts` has them. What it leaves out is unknown, and all of them where it says too many. */
+function causesOf(counts, skips) {
+  const out = {};
+  let sum = 0;
+  for (const [k, v] of Object.entries(counts)) {
+    const n = wholeCount(v);
+    if (n > 0) { out[k] = n; sum += n; }
+  }
+  if (sum > skips) return { unknown: skips };
+  if (sum < skips) out.unknown = (out.unknown || 0) + (skips - sum);
+  return out;
+}
+
+/** The causes of a report's skips: from the meter's window, from the growth of its totals since `before`, or from the log's own (`batch`). */
+export function episodeCauses(wm, totals, before, batch, skips) {
+  if (skips <= 0) return {};
+  if (wm?.causeCounts && typeof wm.causeCounts === 'object' && Number(wm.skips) === skips) return causesOf(wm.causeCounts, skips);
+  if (totals && typeof totals === 'object') {
+    const grown = {};
+    let sum = 0;
+    for (const k of new Set([...PRIMARY_CAUSES, ...Object.keys(totals)])) {
+      const n = wholeCount(totals[k]) - wholeCount(before[k]);
+      if (n > 0) { grown[k] = n; sum += n; }
+    }
+    if (sum <= skips) return causesOf(grown, skips);
+    // If a reclassification bumped a new bucket while decrementing an older episode's bucket,
+    // reconcile excess against the batch or trim proportionally so total equals the skips.
+    let excess = sum - skips;
+    for (const k of Object.keys(grown)) {
+      if (excess <= 0) break;
+      const trim = Math.min(excess, Math.max(0, grown[k] - wholeCount(batch[k])));
+      if (trim > 0) { grown[k] -= trim; excess -= trim; if (grown[k] === 0) delete grown[k]; }
+    }
+    if (excess === 0) return grown;
+  }
+  return causesOf(batch, skips);
+}
+
+/** The tracker's anomalies, a gap between two pictures, what the page reported itself (once, where the tracker saw it too), and a resolution that ran to and fro. */
+export function allAnomalies(seen, drawGap, reported, burst, episodeStartMs, episodeStartPerfMs) {
+  const all = seen.slice();
+  if (drawGap) {
+    const { stream, t, dt, targetBeatMs } = drawGap;
+    all.push({ kind: 'draw-gap', severity: 'low', t, source: stream,
+      durationMs: round2(dt), score: round2(dt), thresh: round2(2 * targetBeatMs) });
+  }
+  for (const { tRel, ...own } of reported) {
+    const known = all.some((a) => a && a.kind === own.kind && (a.control || '') === (own.control || '')
+      && (Math.abs(relMsFromEventTime(a.t, episodeStartMs, episodeStartPerfMs) - tRel) <= 100 || Math.abs((Number(a.t) || 0) - own.t) <= 50));
+    if (!known) all.push(own);
+  }
+  if (burst && !all.some((a) => a.kind === 'drs-thrash')) all.push(burst);
+  return all;
+}
 
 const GPU_SAMPLE_CAP = 64;
 
