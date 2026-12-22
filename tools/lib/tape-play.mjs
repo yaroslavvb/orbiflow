@@ -182,7 +182,7 @@ async function playFluid(c, { page, tape, src }) {
   const disc = discMod.createDisc(canvas, {});
   const chainGl = page.contexts[0] || null;
 
-  // a surface is loaded: src/page.js load()
+  // a surface is loaded: src/page-load.js load()
   const surf = loadSurface(m, view, disc, c, { chartMod, euc, eucChart });
   const { isFrieze, chart, uhpAngle } = surf;
   let { riemannView, zoom } = surf;

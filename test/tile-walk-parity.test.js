@@ -5,7 +5,7 @@
 //   jet-anchors-hyp.js, hyperbolicAnchors: "Seed walk identically to tilesNear(geo, R, { from: start })" and "Expand neighbors
 //     identically to tilesNear(geo, R)";
 //   fluid-domain.js, buildFluidDomain: "Fast flat-typed-array tile BFS ... (preserves exact tilesWithin BFS order)";
-//   tree.js itself: the incremental tiler's walk (a fresh one, and the set it makes ahead) and tilesAroundPoint are
+//   tiler.js and tile-walk.js themselves: the incremental tiler's walk (a fresh one, and the set it makes ahead) and tilesAroundPoint are
 //     tilesNear's loop written again, and the tiler's update keeps the tiles tilesNear would take.
 // Each of these keeps the tiles it has taken in a TileSet, so a walk is watched through it: what the set takes, in
 // order, is the walk. Each is held to its twin tile for tile, in the same order and to the bit (the sums are the same

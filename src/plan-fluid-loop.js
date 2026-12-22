@@ -82,7 +82,7 @@ export function specksOn(dev, s) {
 
 /**
  * No sparks from the jets at the lowest level (feedJets): 1 there, else 0. The loop stores the answer in
- * JET_TUNE.sparkOff, which jets.js reads, where the line stored it.
+ * JET_TUNE.sparkOff, which jet-packets.js reads, where the line stored it.
  */
 export function sparkOff(dev, s) {
   const { hasTier, tier } = s;

@@ -380,7 +380,7 @@ test('the first leg: a ball with three spikes becomes its pillow by a motion, a 
     assert.ok(rd && rd.R > 0, `${s}: the page's plate is a piece of a sphere`);
     near(place.sc, rd.R, 1e-12, `${s}: the globe is the plate's sphere`);
     mapUnfold(sc, 1);
-    const world = (u, v, h) => [one.c[0] - u, one.c[1] + h, one.c[2] + v];        // (figure.js plateToWorld)
+    const world = (u, v, h) => [one.c[0] - u, one.c[1] + h, one.c[2] + v];        // (figure-plate.js plateToWorld)
     const cw = world(rd.c[0], rd.c[1], rd.c[2]), X = [0, 0, 0];
     for (let v = 0; v < sc.n; v += 7) { place.toWorld([sc.pos[3 * v], sc.pos[3 * v + 1], sc.pos[3 * v + 2]], X); near(Math.hypot(X[0] - cw[0], X[1] - cw[1], X[2] - cw[2]), rd.R, 1e-5, `${s}: on the plate's sphere`); }
     const cps = one.plate.cornerPts.filter((cp) => !cp.ideal);
@@ -411,7 +411,7 @@ test('the first leg: a ball with three spikes becomes its pillow by a motion, a 
     const l = Math.hypot(...sum), mid = sum.map((x) => x / l), at = Math.acos(mid[2]);
     near(at, SPH.domeComma, 0.05, 'the comma is that far from the middle of the tile');
     for (const d of marks) assert.ok(Math.acos(d.c[2]) + d.R < PI / 2 - 0.05, 'the comma is on the tile, off its rim');
-    const o = place.toWorld([0, 0, -1]), p = place.toWorld([mid[0], mid[1], mid[2] - 1]), e = homeAxes().e, ew = [-e[0], e[2], e[1]];   // (figure.js plateToWorld)
+    const o = place.toWorld([0, 0, -1]), p = place.toWorld([mid[0], mid[1], mid[2] - 1]), e = homeAxes().e, ew = [-e[0], e[2], e[1]];   // (figure-plate.js plateToWorld)
     const toEye = ((p[0] - o[0]) * ew[0] + (p[1] - o[1]) * ew[1] + (p[2] - o[2]) * ew[2]) / place.sc;
     near(toEye, Math.cos(DOME_TIP - at), 0.01, 'the comma is on the side of the dome the eye sees');
     assert.ok(toEye > 0.5, `and the eye sees it (${toEye})`);

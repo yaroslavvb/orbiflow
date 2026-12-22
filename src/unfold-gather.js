@@ -10,7 +10,7 @@
 // is the figure when the view is shut.
 //
 //   gatherOf(m, L) -> { seconds, pose, at } | null
-//     m, L      the page's surface (model.js) and its figure's layout (figure.js) as they stand
+//     m, L      the page's surface (model.js) and its figure's layout (figure-layout.js) as they stand
 //     seconds   how long it takes;   pose: the whole figure's, which the sheet starts on (unfold-figure.js, placeOnFigure)
 //     at(s)     the figure at s of the way, 0 as it stands, 1 whole: { layout, view, frame }: what figure.js's pose is made
 //               of, and the sphere { c, r } it is seen in, which goes from the one figure's own to the next's at every cut

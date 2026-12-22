@@ -5,7 +5,7 @@
 // the same at every Length, seen edge on, and its lips paled to the gray of a thing that is cut off, where the funnels of
 // its relatives (fff, 22f, of) are bells in their own colours. So were f∗, f∗23, f× and the half funnels of ∗|∗|∗. The
 // class is every surface with a funnel or a half funnel: the catalogue's, and one typed for each way they are drawn. (The
-// balls' bells are drawn in gl3.js itself: funnels.test.js has their numbers, and check.mjs looks at all of them.)
+// balls' bells are laid by gl3-figure.js: funnels.test.js has their numbers, and check.mjs looks at all of them.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BELL, TUBE_REACH } from '../src/figure-sizes.js';

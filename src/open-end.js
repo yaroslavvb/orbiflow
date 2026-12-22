@@ -6,7 +6,7 @@
 // hair at its tip. Now its two mirrors run on side by side, each the other's mirror image about the corner's own
 // axis, the room between them less and less and never nothing, and fade out still apart: the end is open, and goes on.
 //
-// One law for every such end (a plate's, figure.js; a cup's on a ball, gl3.js; a tube's rim, gl3-mesh.js).
+// One law for every such end (a plate's, figure-plate.js; a cup's on a ball and a tube's rim, gl3-mesh.js).
 
 import { tangential } from './tree.js';
 import { smooth, smoothstep } from './gl-math.js';
@@ -41,7 +41,7 @@ export const cuspTint = (s) => smooth((s - 0.16) / 0.28);
 /** Opacity along a cusp horn: solid up to CUSP_FADE, then fading smoothly to 0 at s = 1. */
 export const cuspLeft = (s) => 1 - smoothstep(CUSP_FADE, 1, s);
 /** How fast each mirror of a plate's end comes in at the mouth: its slope to the axis. The plate's edges arrive with
- *  this slope (figure.js), so that a mirror runs on into its side of the end with no bend. */
+ *  this slope (figure-plate.js), so that a mirror runs on into its side of the end with no bend. */
 export const HORN_SLOPE = (HORN_FALL * (1 - HORN_GAP) * MOUTH_HALF) / HORN_LEN;
 
 /** The ends of a plate's contour: for every open mouth at a corner at infinity { gap, mouth, half, tip, dir, side,

@@ -926,7 +926,7 @@ function optionsOf(v, ctx) {
 }
 
 /**
- * The figure's angle, a number for each feature (page.js figureTheta: print.theta, the shifts added), some of them not
+ * The figure's angle, a number for each feature (page-figures.js figureTheta: print.theta, the shifts added), some of them not
  * 0: its numbers are on the tape (the folding pass's options are digested whole).
  */
 function thetaOf(s) {

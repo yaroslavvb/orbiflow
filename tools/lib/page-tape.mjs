@@ -925,7 +925,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     W.pv = pv;
     W.dirty2 = W.dirty3 = true;
   };
-  // the scene the pane builds ahead (page.js's paneBuild): only for the commas on the hyperbolic disc with the pane
+  // the scene the pane builds ahead (page-pane.js's paneBuild): only for the commas on the hyperbolic disc with the pane
   // wanted, on a surface with no cusp, no funnel, not elementary; else none
   const paneBuilds = cfg.pane && m.kind === 'H' && cfg.chart === 'disc' && cfg.print === 'commas' && !m.st.elementary
     && !(m.st.F > 0) && !(m.st.halfFunnels > 0) && !(m.st.orders || []).includes(Infinity);

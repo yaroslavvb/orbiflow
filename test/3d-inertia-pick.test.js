@@ -1,6 +1,6 @@
 // 3d-inertia-pick.test.js — Unit tests for Thu Dec 10 3D viewer fixes:
 //   1. Unified damped quaternion flick inertia (turn.js, zipview.js, unfoldview.js, gl3.js)
-//   2. 642 Q4 back-limb cone-point picking + clickable 3D feature name labels (gl3.js pickFeature)
+//   2. 642 Q4 back-limb cone-point picking + clickable 3D feature name labels (gl3-pick.js pickFeature)
 //   3. ooo (and o2..ooooooo handle surfaces) smooth 3D opening morph into Unfold (unfold-handle.js, unfold.js)
 
 import test from 'node:test';

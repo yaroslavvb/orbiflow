@@ -8,7 +8,7 @@ section('his note of Fri 11 Dec 2026, 22:04, from the iPad ("the outline of the 
   // size. The zooms here go by it on either side; the section says so if one no longer does. A domain of each size, a
   // mirror, handles. Where funnels' tint lies beside the bands they are laid over the atlas's own and never narrower, so
   // where the atlas has them wider, in the middle of `of` and of ffff, a small step stays: 13% in 79 cells, of 20% in 1151.
-  // Since Sat 12 Dec 2026 a surface with a still larger domain, oo and off here, has one painter at every zoom: domain-gl.js,
+  // Since Sat 12 Dec 2026 a surface with a still larger domain, oo and off here, has one painter at every zoom: domain-bake.js,
   // farTexels. With the scissors on every surface that has been cut has one painter too, so they are off here)
   const { ctx, page } = await stepped('k=oo&print=chain&marks=0', 'ipad-chrome');
   for (const [sig, at, chart, many = 2] of [['222222', 1.25, 'disc'], ['o33', 1.28, 'disc'], ['o22', 1.4, 'disc'], ['3333', 1.83, 'disc'], ['22222', 2, 'disc'], ['*22222', 2.61, 'disc'], ['335', 3.31, 'disc'], ['o22', 1.4, 'klein'], ['3333', 1.83, 'klein'], ['oo', 1.32, 'disc', 1], ['off', 1.32, 'disc', 1]]) {

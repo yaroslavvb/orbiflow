@@ -24,7 +24,7 @@ export const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, 
 /** Every surface of the catalogue, by its signature in plain letters, once each. */
 export const CATALOGUE = [...new Set(FAMOUS.entries.map((e) => e.ascii || e.sig))];
 
-/** The key of a surface's unfolding, as page.js has it (unfoldKey), or null. */
+/** The key of a surface's unfolding, as page-guests.js has it (unfoldKey), or null. */
 export function unfoldKeyOf(m) {
   const key = m.kind === 'H' ? hypUnfoldKey(sigOf(m)) : m.kind === 'S' ? sphUnfoldKey(sigOf(m)) : m.kind !== 'E' ? null
     : !m.euclid ? '2222' : m.st && (m.st.frieze || m.st.rosette) ? openUnfoldKey(sigOf(m)) : m.st ? m.st.key : null;

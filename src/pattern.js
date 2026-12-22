@@ -228,7 +228,7 @@ export const protoStats = {
   addedTiles: 0,
   evictedTiles: 0,
   fullRebuilds: 0,
-  lastRebuildWhy: '',           // (what made the last walk inside a frame necessary: tree.js)
+  lastRebuildWhy: '',           // (what made the last walk inside a frame necessary: tiler.js)
   aheadSwaps: 0,                // (how often a set of tiles made ahead took the place of a walk inside a frame: tiler.js, makeAhead)
   get reuseRatio() {
     const total = this.reusedTiles + this.addedTiles;
@@ -835,7 +835,7 @@ const sinhOf = (radii, pad) => { const out = new Float64Array(radii.length); for
  * rx / den along the axis and at the height 1 / den: what reaches sh from it is in sight while den <= uMaxDen, den >=
  * uMinDen and rx is no more than sh beyond uXMin den and uXMax den. (uTile..: the same of a tile, uSeg..: of a stretch of
  * mirror; cone.. and cusp..: by feature, where the pane has measured them; idealMaxDen: of an ideal point.) Nothing within
- * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tree.js), or null.
+ * uCoreZ of the middle is left out. tileFrustum: the window as the walk takes it (tile-walk.js), or null.
  * The band's window (chart.js; tile-walk.js, bandWindow) is cut out by the same tests with other numbers in them: `den`
  * is the place's own height z, and what may not pass the bound is its distance from the band's line, the second of its
  * three numbers.

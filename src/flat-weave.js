@@ -5,7 +5,7 @@ import { groupsOf, kagomeOf } from './weaving.js';
 
 export const WEAVE = { W0: 0.055 };
 
-// euclidean.js gives the lines in the classes' drawing order, top first.
+// euclid-prints.js gives the lines in the classes' drawing order, top first.
 export function euclidGroupsOf(W, lines, lit) {
   const byK = new Map();
   for (const l of lines) {

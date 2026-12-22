@@ -57,7 +57,7 @@ function mirror2(p, a, b) {
   const ex = b[0] - a[0], ey = b[1] - a[1], L2 = ex * ex + ey * ey, t = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2;
   return [2 * (a[0] + t * ex) - p[0], 2 * (a[1] + t * ey) - p[1]];
 }
-/** A site's frame, as euclidean.js has it (frameE): [m00, m01, x, m10, m11, y]. A flipped one turns its y over. */
+/** A site's frame, as euclid-model.js has it (frameE): [m00, m01, x, m10, m11, y]. A flipped one turns its y over. */
 function frame2(s) {
   const c = Math.cos(s.ang || 0), sn = Math.sin(s.ang || 0);
   return s.flip ? [c, sn, s.x, sn, -c, s.y] : [c, -sn, s.x, sn, c, s.y];

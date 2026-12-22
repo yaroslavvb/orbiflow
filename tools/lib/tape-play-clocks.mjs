@@ -1,5 +1,5 @@
 // tape-play-clocks.mjs — the Clocks and the Scrolls for the GL tape: src/clocks-view.js createClocksView with its
-// painters (clocks-mesh-gl.js, clocks-shutter-gl.js, clocks-ball-gl.js), wired as src/page.js wires it, on the page's
+// painters (clocks-mesh-gl.js, clocks-shutter-gl.js, clocks-ball-gl.js), wired as src/page-copies.js wires it, on the page's
 // own disc (src/disc.js createDisc) and the stand-ins of tools/lib/gl-tape.mjs and tape-page.mjs.
 //
 // How near the page this is. The page calls the view from inside disc.draw (page.js wraps it): the pane draws, and
@@ -15,7 +15,7 @@
 // The level is the governor's, as on the page (page-copies.js hands the view getTier: () => governor.tier): src/governor.js
 // createGovernor made as page-governor.js makes it (its phone and touch are the row's form, as the page hands it the
 // Fluid's), with `?tier=` for a level held, and told what the page tells it (tools/lib/tape-governor.mjs), the Clocks
-// being no print of the Fluid's (page.js fluidy()).
+// being no print of the Fluid's (page-ask.js fluidy()).
 
 import { pageGovernor } from './tape-governor.mjs';
 

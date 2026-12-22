@@ -58,7 +58,7 @@ export function spherePolygon(orders, n = 32) {
 
 // Where the eye stands when the figure opens: its azimuth and elevation (gl3.js takes its home view from here), and
 // the same as three directions of a plate's own (u to the right, v up, h to the front: a plate faces the world's y,
-// figure.js plateToWorld): e to the eye, r to the right of the picture, up up the picture.
+// figure-plate.js plateToWorld): e to the eye, r to the right of the picture, up up the picture.
 export const HOME_EYE = { az: -0.32, el: 0.2 };
 export function homeAxes() {
   const ce = Math.cos(HOME_EYE.el), se = Math.sin(HOME_EYE.el), ca = Math.cos(HOME_EYE.az), sa = Math.sin(HOME_EYE.az);

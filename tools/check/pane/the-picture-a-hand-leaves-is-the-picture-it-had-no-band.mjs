@@ -27,7 +27,7 @@ section('his note of Tue 8 Dec 2026, 12:40 ("When it stops scrolling ... the thi
   }
   // (the picture's own foot, which the cells leave out: there the mirrors' lines crowd into a band of their ink, his note
   // of Sat 5 Dec 2026, 12:12. The light of each row of pixels from the eighth over the rim to the second, at rest and in
-  // the middle of a drag. The walk for the marks alone ends above them: without the folding painter's own lines, domain-gl.js,
+  // the middle of a drag. The walk for the marks alone ends above them: without the folding painter's own lines, domain-gl-shaders.js,
   // uMirror, ∗642's last rows by day are 45 % of white lighter for as long as the hand is down)
   const foot = [], feet = [];
   for (const [sig, theme] of [['*642', 'light'], ['*642', 'dark'], ['*237', 'light'], ['23*', 'dark']]) {

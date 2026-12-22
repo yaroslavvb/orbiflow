@@ -697,7 +697,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
    own (--h0, set by famous.js), and its families turn it a little further each (data-k), its trays likewise (--turn); every colour here is that hue at a lightness the theme gives (the --f- numbers). A bag and a key stand on
    a low edge, as a key of a toy does, and go down on it when pressed. The group on the page has its key filled, and
    its bag is the stronger one: said by colour, not by a ring. Where a colour is filled for white to stand on it (that
-   key, a sign's disc) its lightness is the hue's own, --on-l, which famous.js works out (deepOf: a green is lighter
+   key, a sign's disc) its lightness is the hue's own, --on-l, which famous-signs.js works out (deepOf: a green is lighter
    to the eye than a blue), with --on-ink, the lightness of what stands on it (white; dark on the yellows, which are
    filled bright: fillOf); the dark theme fills light instead, with dark on it, and --f-dark says which. On a phone the sheet stands on the screen's foot, as
    wide as the screen; where there is room it is a card in the middle. The dialog itself is the dimmed ground round
@@ -709,7 +709,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
    then maybe have the symbol a little bit grayed out ... inside each group, have a more visually appealing layout ...
    I want a better selector for the second stage"): a symbol in a bag is a key of its own, a small one; the sign in a
    bag's middle is the button that opens the bag, and is gray and flat where the bag shows all it has; and an open bag
-   is trays (famous.js, BOARDS: the groups sorted by what they are), each with its own sign on a disc at its head and
+   is trays (famous-trays.js, BOARDS: the groups sorted by what they are), each with its own sign on a disc at its head and
    its keys in one line or two, the trays in rows (famous.js measures the room: --tile, and the rows it cuts). */
 .famous { position: fixed; inset: 0; z-index: 80; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--host-foot, 0px) env(safe-area-inset-left, 0px); border: 0; background: rgba(12,12,16,0.42); color: var(--ink); overflow: hidden; contain: layout style paint;
   --f-dark: 0; --f-top: #ffffff; --f-low: #f2f2f8; --f-rim: rgba(18,18,40,0.10); --f-shade: rgba(20,20,45,0.24); --f-gloss: rgba(255,255,255,0.85); --f-glow: 0.11;
@@ -773,7 +773,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .famous .famous-tab:focus-visible { outline: 2.5px solid hsl(var(--h), 80%, 46%); outline-offset: 3px; }
 .famous[data-mode="tabs"] .famous-sheet { background: radial-gradient(120% 62% at 50% 0%, hsla(var(--h), 95%, 58%, calc(var(--f-glow) * 1.5)), transparent 72%), linear-gradient(var(--f-top), var(--f-low)); }
 .famous-board[data-level="tabs"] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-/* (its trays are coloured groups with no sign over them: famous.js, TRAY_PLAIN) */
+/* (its trays are coloured groups with no sign over them: famous-trays.js, TRAY_PLAIN) */
 .famous-board[data-level="tabs"] .famous-row { padding-top: 0; }
 .famous-tray[data-plain="1"] { padding-top: 9px; }
 @media (prefers-reduced-motion: reduce) { .famous-tab { transition: none; } }

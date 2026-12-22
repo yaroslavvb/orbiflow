@@ -393,7 +393,7 @@ test('a ball with necks: every point of the sheet starts on the page\'s figure, 
     let onBell = 0;
     for (const w of startsOf(pl, set)) {
       const d = sub(w, ball.c);
-      // (beyond a funnel's rim along its axis: the bell, figure.js BELL, rings { A, B } in the rim's radius, as gl3.js revolves them)
+      // (beyond a funnel's rim along its axis: the bell, figure-sizes.js BELL, rings { A, B } in the rim's radius, as gl3-figure.js revolves them)
       const e = bells.find((b) => dot(d, b.dir) > b.rimH + 1e-7 && len3(sub(d, scale3(b.dir, dot(d, b.dir)))) < 1.02 * b.bell.wide * b.rimR);
       if (!e) { assert.ok(Math.abs(len3(d) - reach(unit(d))) < 1e-4 * ball.R, `${sig}: a point off the ball by ${Math.abs(len3(d) - reach(unit(d)))}`); continue; }
       const A = (dot(d, e.dir) - e.rimH) / e.rimR, rad = len3(sub(d, scale3(e.dir, dot(d, e.dir)))) / e.rimR, R = e.bell.rings;

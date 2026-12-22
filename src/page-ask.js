@@ -65,7 +65,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const lockedRosette = () => isRosette(page.view.m) && activeEuclidChart() === 'plane' && rosetteLocked(page.view.m.st.rosette);
 
   // ── the surface and its cuts ──
-  /** The surface as the figure is built of it (figure.js). */
+  /** The surface as the figure is built of it (figure-layout.js). */
   const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
   /** A cut's number, as the cards count them, and a feature's name or a cut's. */
   const cutNo = (id) => { const i = cutsOf(page.view.m).findIndex((c) => c.id === id); return i < 0 ? '' : String(i + 1); };

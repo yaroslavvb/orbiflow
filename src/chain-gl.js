@@ -515,7 +515,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.uniform4f(u.uOmega, rate ? om.wx / rate : 0, rate ? om.wy / rate : 0, rate ? om.wz / rate : 1, rate);
     const z0 = opts.z0 || 0, z1 = opts.z1 || 0;
     gl.uniform4f(u.uSpan, tau0, (tau1 - tau0) / taps, z0, (z1 - z0) / taps);
-    echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl.js's)
+    echartMat.set(R);   // (row-major R read as column-major: the shader's matrix is R^T, q = uRiemannT * p, as domain-gl-shaders.js's)
     gl.uniformMatrix3fv(u.uRiemannT, false, echartMat);
     const lat = motion.lattice, k = 1 / (echart.scaleE > 0 ? echart.scaleE : 1);
     const uc = [(0.5 * gW - echart.cx) / echart.Rpx, -(0.5 * gH - echart.cy) / echart.Rpx], r2 = uc[0] * uc[0] + uc[1] * uc[1];
