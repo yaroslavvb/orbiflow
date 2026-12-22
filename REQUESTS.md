@@ -25743,3 +25743,25 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 **How it was checked.** The built page differs from the one before in four words and nothing else: the address in the link to the full app, the name in the telemetry, a tag of its graphics record and the name in the console. Its unit tests, the collector's and the six browser probes pass. A new test follows the old addresses, and another asks the collector for both names.
 
 **Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [an old link](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets).
+
+## Mon 21 Dec 2026, 12:12, spoken at the iPad · n-1221-121206 · Orbiflow Mini: the catalog key and the generators of the full app · Hub #516
+
+> The catalog... yeah, I want to reuse also the catalog button from the original app. I don't need the generators. I think I want to reuse the interface in the main app. I think they don't need the names. Just use the same technique for generators as you did there. That's a beautiful one.
+
+**Class and result.** What the book key opens, for all three geometries, and how a generator is shown, on the picture and in the cards, for every surface of the catalog. The rest of the note, on blur, ghosting and skips, was built on 22 December (the entry of Hub #508).
+
+- **The book.** One press opens the short book of the full app: a round tab for each geometry and its famous groups in their colors, all seventeen wallpapers and all of Escher among them. It opens at the geometry of the surface that is shown, with its key lit. The full app always opens at the wallpapers. Holding the key, a right click or ↓ shows the whole catalog of 126.
+- **The generators** have no letters any more. A turn wears the mark of its order at its center, a lens, a triangle, a square or a hexagon, and a mirror is a line. Where the cell has two copies of one mirror, as in `4*2`, both now light up. In the cards a mirror is a bar in the colors of its two corners, a turn a filled mark, the names are bold, and the words are the full app's.
+
+**A fault met on the way**, since `cb6c751a` of the same day: with the generators on, or the pointer over a row of Time + Color, torn lines and yellow blots lay over the hyperbolic and spherical pictures. On `*2223` the marks changed 15.9 % of the picture, and 3.5 % once mended. It was live for two hours, from 12:39 to 14:25. The view probe now looks for it.
+
+**How it was checked.** Twenty surfaces beside the full app in headless Chrome, at the size of his laptop and of his phone. One unit test asks every wall of the catalog for its generator and the center of its turn, another finds all seventeen wallpapers in the book. The view probe opens the book, chooses from it and holds its key. The book and the marks of `632` were also looked at in the Mac's own WebKit, at the sizes of the laptop, the iPad and a phone.
+
+- 1. The groups, their colors, their order in a tab and the marks are the full app's. Two groups changed places so that the hyperbolic tab fits in three rows.
+- 7. The whole catalog is where he had it, one hold away.
+
+**Known, left.** A glide and a translation are still the lines of their walls, where the full app draws their axes with arrows. The turns have no little tails that say which way they go.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · on the iPad and the laptop: [632 with its generators](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=clocks&marks=1), then the book in the name field.
