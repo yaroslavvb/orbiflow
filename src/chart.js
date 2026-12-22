@@ -82,7 +82,7 @@ export function uhpAnchorZoom(G, zoom, factor, y) {
 }
 
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
-export const normChart = (chart) => (chart === 'uhp' || chart === 1 ? 'uhp' : chart === 'klein' || chart === 2 ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) ? chart : 'disc');
+export const normChart = (chart) => (chart === 'uhp' || chart === UHP_ID ? 'uhp' : chart === 'klein' || chart === KLEIN_ID ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) ? chart : 'disc');
 
 /**
  * Parse `chart=...` from URL search/hash text, defaulting to `'disc'`.

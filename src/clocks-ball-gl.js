@@ -548,7 +548,7 @@ export function createBallPainter(under) {
     const dy = way.dy = now.y - (sn * was.x + cs * was.y);
     const seen = Math.min(1, (0.5 * Math.hypot(W, H)) / now.Rpx);       // (how much of the disc's radius the picture holds)
     let far;
-    if (now.chart === 1) {
+    if (now.chart === PROJ_ID) {
       far = (Math.hypot(dx, dy) * now.Rpx) / now.sr + Math.abs(spin) * now.Rpx * seen + Math.abs(now.Rpx - was.Rpx) * seen;
       // (a leap is no motion: a new view, a reset)
       if (!(far > 1.5 && Math.abs(spin) < 0.7 && Math.abs(Math.log(now.Rpx / was.Rpx)) < 0.4 && far < 0.8 * Math.hypot(W, H))) far = 0;
@@ -625,7 +625,7 @@ export function createBallPainter(under) {
     for (let j = 0; j < 3; j++) {
       const back = j === 0 ? from : j === 1 ? 0.5 * (from + to) : to;
       const a = baseAng - back * spin, cb = Math.cos(a), sb = Math.sin(a);
-      if (now.chart !== 1) {
+      if (now.chart !== PROJ_ID) {
         if (back) turned(now.R, turn, -back * turn[3], R, 9 * j);
         else { const r0 = now.R, o9 = 9 * j; for (let u = 0; u < 9; u++) R[o9 + u] = r0[u]; }
       }

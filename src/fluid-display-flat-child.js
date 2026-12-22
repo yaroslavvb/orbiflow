@@ -5,6 +5,7 @@ import { unprojectEuclid, euclidScaleAt } from './euclid-chart.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
+import { PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 // (where the window should stand, in the piece's own measure: its middle and its side. Written again at each frame)
 const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
@@ -60,19 +61,19 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
   const { W, H, scaleE, Ge, euclidChartId } = frame, currentDomain = ctx.currentDomain, at = windowAt;
   at.camX = Vi[2];
   at.camY = Vi[5];
-  if (euclidChartId === 3) {
+  if (euclidChartId === RING_ID) {
     // A turn still spans the whole strip when magnified. Keep one full
     // dye period and the full strip height in the child, fixed to the ink.
     // Even at the 3% snap hysteresis limit, both fit inside its inner 85%.
     at.camX = at.camY = 0;
     at.wantSpan = 1.25 * eMax;
-  } else if (euclidChartId === 2 && Ge) {
+  } else if (euclidChartId === RIEMANN_ID && Ge) {
     placeRiemannWindow(ctx, frame, Vi, eMax, at);
   } else {
     const rotT = currentDomain.rosette ? 1 : Math.min(1, Math.max(0, (Math.abs(Vi[1]) - 0.02) / 0.12));
     const spanCoef = 1.12 * Math.max(W, H) * (1 - rotT) + 1.06 * Math.hypot(W, H) * rotT;
     const rawWantSpan = spanCoef / Math.max(1e-4, scaleE);
-    at.wantSpan = euclidChartId === 0
+    at.wantSpan = euclidChartId === PLANE_ID
       ? (currentDomain.rosette ? Math.min(eMax * 0.91, rawWantSpan) : rawWantSpan)
       : Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, Ge ? Ge.originScale : scaleE)));
   }
@@ -81,7 +82,7 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
 
 // (what the lever reads, filled before each call)
 const euclidChildEnterS = {
-  euclidChartId: 0, CHILD_PPT_THRESHOLD, ringOffscreen: false, zoom: 1, currentDomain: null, wantSpan: 0, eMax: 0, parentGridE: null, lowTierE: false,
+  euclidChartId: PLANE_ID, CHILD_PPT_THRESHOLD, ringOffscreen: false, zoom: 1, currentDomain: null, wantSpan: 0, eMax: 0, parentGridE: null, lowTierE: false,
 };
 const euclidChildEnterOut = { canChildE: false, canStayChildE: false, wantChildE: false };
 
@@ -91,8 +92,8 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   const { camX, camY, wantSpan } = at;
   const { currentDomain, activeMovingTouch, simTime } = ctx;
   const activePlayOrPaintE = !!(frame.playing || frame.painting);
-  const ringR0 = (euclidChartId === 3 && Ge) ? (Ge.ringMid * Math.exp(-(currentDomain.stripHalf || 1.5) / Math.max(1e-4, Ge.ringKappa))) : 0;
-  const ringOffscreen = euclidChartId === 3 && ringR0 > 0.5 * Math.hypot(W, H);
+  const ringR0 = (euclidChartId === RING_ID && Ge) ? (Ge.ringMid * Math.exp(-(currentDomain.stripHalf || 1.5) / Math.max(1e-4, Ge.ringKappa))) : 0;
+  const ringOffscreen = euclidChartId === RING_ID && ringR0 > 0.5 * Math.hypot(W, H);
   // (the lever's two runs had these two lines between them: they ask the window and nothing the lever reads, so they
   //  follow it)
   const sEnterE = euclidChildEnterS;
@@ -119,7 +120,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
     }
   } else if (eStep) {
     const isFadeE = eStep === 'fade';
-    const eSuppress = !isFadeE && euclidChartId === 2 && !activePlayOrPaintE && shut && frame.stepBeforePx >= 120;
+    const eSuppress = !isFadeE && euclidChartId === RIEMANN_ID && !activePlayOrPaintE && shut && frame.stepBeforePx >= 120;
     zoomChildOn = applyChildStep(
       ctx, 'lastViewE', existingZoomGL, eStep, currentDomain,
       { camX, camY, wantSpan, zoom, forceFadeOut: false, ...(isFadeE ? null : { suppress: eSuppress }) },
@@ -128,7 +129,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
     );
   }
 
-  if (euclidChartId === 3 && zoomChildOn) {
+  if (euclidChartId === RING_ID && zoomChildOn) {
     // A flat-strip window may still be fading out after a chart switch.
     const rc = ctx.zoomGL.rect();
     zoomChildOn = eMax < 0.85 * rc.span && Math.abs(rc.originY + 0.5 * rc.span) + currentDomain.stripHalf <= 0.425 * rc.span;

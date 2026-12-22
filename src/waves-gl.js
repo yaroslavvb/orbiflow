@@ -32,7 +32,7 @@ import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
-import { UHP_ID, BAND_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const MAX_WALLS = 48;
 const INKS = JET_INKS.length;
@@ -914,14 +914,14 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   const colMajor = (M) => toColMajor3(M, mat);
   function setEuclidUniforms(u, view, Ge) {
     // Each projection needs the parameters from its chart geometry.
-    const id = Ge?.chartId ?? 0;
+    const id = Ge?.chartId ?? PLANE_ID;
     gl.uniform2f(u.uCenter, Ge ? Ge.cx : view.cx, Ge ? Ge.cy : view.cy);
     gl.uniform1f(u.uRpx, Ge ? Ge.Rpx : view.Rpx);
     gl.uniform1f(u.uScaleE, view.scaleE);
     gl.uniform1i(u.uEuclidChart, id);
-    if (id === 1) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
-    else if (id === 2) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
-    else if (id === 3) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
+    if (id === PROJ_ID) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
+    else if (id === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
+    else if (id === RING_ID) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
     else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
     mat.set((Ge && Ge.riemannView) || DEFAULT_RIEMANN);
     gl.uniformMatrix3fv(u.uRiemannT, false, mat);

@@ -10,6 +10,7 @@ import { fluidDarkMode } from './fluid-shaders-common.js';
 import { E_CHART_SHUT_FS, RIEM_UPSAMPLE_FS } from './fluid-shaders-chart-shut.js';
 import { setMeshUniforms, bindEuclidChartUniforms, bindFlatChild } from './fluid-display-uniforms.js';
 import { bindLinMipUniforms } from './fluid-display-mip.js';
+import { RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const _euclidProjScratch = [0, 0, 0];
 const _euclidProbes = [
@@ -45,17 +46,17 @@ export function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
   const Rpx = Ge.Rpx || Math.min(W, H) * 0.44;
   const cx = Ge.cx != null ? Ge.cx : 0.5 * W;
   const cy = Ge.cy != null ? Ge.cy : 0.5 * H;
-  const zoomPx = euclidChartId === 2 && before.zoomLogDelta
+  const zoomPx = euclidChartId === RIEMANN_ID && before.zoomLogDelta
     ? radialTravelPx(before.zoomLogDelta, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * open
     : 0;
   let travelPx = 0;
-  if (euclidChartId === 2 && Array.isArray(before.riemannView) && before.riemannView.length === 9) {
+  if (euclidChartId === RIEMANN_ID && Array.isArray(before.riemannView) && before.riemannView.length === 9) {
     travelPx = Math.max(travelPx, turnAngle(Ge.riemannView, before.riemannView) * Rpx * open);
   }
   const Vp = before.Vi;
   if (Vp && Vi) {
     const vScale = Math.hypot(Vi[0], Vi[3]) || 1;
-    const spanR = euclidChartId === 3 ? (Ge.ringMid * 1.4 || 0.7 * Rpx) : Rpx;
+    const spanR = euclidChartId === RING_ID ? (Ge.ringMid * 1.4 || 0.7 * Rpx) : Rpx;
     for (let i = 0; i < _euclidProbes.length; i++) {
       const sx = cx + _euclidProbes[i][0] * spanR;
       const sy = cy + _euclidProbes[i][1] * spanR;

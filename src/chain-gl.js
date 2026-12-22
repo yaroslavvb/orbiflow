@@ -38,7 +38,7 @@ import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RIEMANN_ID } from './chart-ids.js';
 
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
@@ -507,7 +507,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
     const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
-    const X = motion.X || {}, om = echart.id === 2 ? motion.omega : null;
+    const X = motion.X || {}, om = echart.id === RIEMANN_ID ? motion.omega : null;
     const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
     const R = echart.riemannView || ID3;
     gl.uniform4f(u.uRect, echart.cx, gH - echart.cy, echart.Rpx, echart.id);

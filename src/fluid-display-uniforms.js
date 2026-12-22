@@ -7,6 +7,7 @@ import { defaultRiemannView } from './euclid-chart.js';
 import { I3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
 import { stepShutFade } from './fluid-zoom-core.js';
+import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 export const COS_PI_12 = 0.9659258262890683;
 
@@ -128,7 +129,7 @@ export function bindEuclidChartUniforms(ctx, frame, u) {
   const { Ge, euclidChartId, Rpx, curDpr, cx, cy, subtypeE, shut, before } = frame;
   if (u.uEuclidChart != null) gl.uniform1i(u.uEuclidChart, euclidChartId);
   const rpxE = Ge ? Ge.Rpx : Rpx;
-  const zoomR = shut && euclidChartId === 2 ? before?.zoomLogDelta || 0 : 0;
+  const zoomR = shut && euclidChartId === RIEMANN_ID ? before?.zoomLogDelta || 0 : 0;
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, zoomR);
   if (u.uZoomOffset != null) {
     gl.uniform2f(
@@ -141,9 +142,9 @@ export function bindEuclidChartUniforms(ctx, frame, u) {
   if (u.uDpr != null) gl.uniform1f(u.uDpr, curDpr);
   if (u.uCenter != null) gl.uniform2f(u.uCenter, Ge ? Ge.cx : cx, Ge ? Ge.cy : cy);
   if (u.uEuclidParam != null && Ge) {
-    if (euclidChartId === 1) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
-    else if (euclidChartId === 2) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
-    else if (euclidChartId === 3) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
+    if (euclidChartId === PROJ_ID) gl.uniform4f(u.uEuclidParam, Ge.projR, 0, 0, 0);
+    else if (euclidChartId === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, Ge.stereoR, 0, 0, 0);
+    else if (euclidChartId === RING_ID) gl.uniform4f(u.uEuclidParam, Ge.ringKappa, Ge.ringMid, 0, 0);
     else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
   }
   if (u.uRiemannT != null) {

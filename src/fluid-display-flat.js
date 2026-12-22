@@ -19,6 +19,7 @@ import { measureFlatFlow, exposeFlatFlow, drawFlatDisplay } from './fluid-displa
 import { chartShut, ensureEuclidChartShutP, warmRiemUpsampler, euclidChartTravelPx, bindChartShut, finishScaledOut, drawClipped } from './fluid-display-chart-shut.js';
 import { ensureRiemannSheetP, releaseRiemannSheet, refitRiemannSheets, drawRiemannSheet } from './fluid-riemann-sheet-gl.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 /**
  * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).
@@ -48,7 +49,7 @@ function paintShockVelocity(ctx, frame, out, Vi) {
     stripHalf: currentDomain.stripHalf || 0,
     rpx: Ge ? Ge.Rpx : Rpx,
     euclidChart: euclidChartId,
-    euclidParam: euclidChartId === 1 ? [Ge.projR, 0, 0, 0] : euclidChartId === 2 ? [Ge.stereoR, 0, 0, 0] : euclidChartId === 3 ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
+    euclidParam: euclidChartId === PROJ_ID ? [Ge.projR, 0, 0, 0] : euclidChartId === RIEMANN_ID ? [Ge.stereoR, 0, 0, 0] : euclidChartId === RING_ID ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
     riemannT: (Ge && Ge.riemannView) || defaultRiemannView(frame.subtypeE || 'wallpaper'),
     forceSync: shockForceSyncNow(ctx, frame),
   });
@@ -60,9 +61,9 @@ function mipFlatDye(ctx, frame, F) {
   const shownDyeObjE = ctx.displayDye();
   // The zoom patch only covers a finite part of the plane. At infinity
   // even the lean pass needs the parent tile's coarsest mip levels.
-  const poleMip = euclidChartId === 2 && subtypeE === 'wallpaper' &&
+  const poleMip = euclidChartId === RIEMANN_ID && subtypeE === 'wallpaper' &&
     (Ge.riemannView[8] < 0.75 || (shut && before?.riemannView?.[8] < 0.75));
-  const canMipE = euclidChartId === 2 && (poleMip || (!F.zoomChildOn && frame.tierR < 2)) &&
+  const canMipE = euclidChartId === RIEMANN_ID && (poleMip || (!F.zoomChildOn && frame.tierR < 2)) &&
     shownDyeObjE?.tex && typeof gl.generateMipmap === 'function' && gl.LINEAR_MIPMAP_LINEAR;
   const linMipObjE = canMipE && !frame.overlay && subtypeE === 'wallpaper'
     ? prepareLinMip(ctx, shownDyeObjE, fluidDarkMode(frame.dark, frame.args?.jets), gl.REPEAT, F.mainOutFbo, wPx, hPx)
@@ -93,7 +94,7 @@ function drawChartShut(ctx, frame, F, S, sheetP, expose, fbSweep) {
   const { cTaps, cNoJit } = plan.chartShutterTaps(ctx.dev, sChart, chartShutterTapsOut);
   const openAll = fbOpenE * (1 + cSoft);
   S.cSoft = cSoft; S.cReachPx = cReachPx; S.cTaps = cTaps; S.cNoJit = cNoJit; S.openAll = openAll;
-  S.fastRiem = euclidChartId === 2 && !warm && expose && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!shutChartP.up;
+  S.fastRiem = euclidChartId === RIEMANN_ID && !warm && expose && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!shutChartP.up;
   S.outW = wPx; S.outH = hPx; S.shutOutFbo = F.mainOutFbo; S.fastTarget = null;
   const bindShut = (P, taps, open, soft, noJit) => bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit);
   const Rnow = Ge && Ge.riemannView, Rwas = before && before.riemannView;
@@ -123,11 +124,11 @@ function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
   // pipeline in the same target the real shutter uses, before the ordinary
   // sharp pass covers it. DISPLAY_E can expose a step while the link runs.
   const needsExposure = chartTravelPx >= 0.35 && nTaps > 1;
-  const shutChartP = euclidChartId !== 0 && frame.useFastShutter && frame.tapCap > 1
+  const shutChartP = euclidChartId !== PLANE_ID && frame.useFastShutter && frame.tapCap > 1
     ? ensureEuclidChartShutP(gl, displayEP, needsExposure) : null;
   // (the sheet's four programs, compiled as the chart opens; null until all are linked, and with its flag off)
-  if (shutChartP && euclidChartId === 2) warmRiemUpsampler(gl, shutChartP);
-  const sheetOn = euclidChartId === 2 && !frame.overlay && flag('fluid.riemannSheet');
+  if (shutChartP && euclidChartId === RIEMANN_ID) warmRiemUpsampler(gl, shutChartP);
+  const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');
   const sheetP = shutChartP && sheetOn ? ensureRiemannSheetP(gl, displayEP) : null;
   if (!sheetOn) releaseRiemannSheet(gl, displayEP);
   const warm = shutChartP && (!shutChartP.drawn || (sheetP && !sheetP.drawn)) && !shut && !zooming && !activeMovingTouch;
@@ -158,7 +159,7 @@ function exposeFlatOnce(ctx, frame, F) {
     if (dAng * fbOpenE > maxFbRot) fbOpenE = maxFbRot / Math.max(1e-4, dAng);
     fbSweep = maxFbRot / Math.max(1e-6, dAng);
   }
-  const chartTravelPx = (shut && nTaps > 1 && frame.useFastShutter && before && euclidChartId !== 0)
+  const chartTravelPx = (shut && nTaps > 1 && frame.useFastShutter && before && euclidChartId !== PLANE_ID)
     ? euclidChartTravelPx(Ge, euclidChartId, Vi, before, fbOpenE, W, H)
     : 0;
   if (exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx)) return;
@@ -201,7 +202,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
     : parentGridE;
 
   // the picture
-  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== 0 || frame.overlay), fidelityGridE.centerPpt);
+  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), fidelityGridE.centerPpt);
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
   F.displayEP = ctx.displayEP;
   F.mainOutFbo = sceneFboOf(out);

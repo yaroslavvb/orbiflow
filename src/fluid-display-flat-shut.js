@@ -11,6 +11,7 @@ import { setMeshUniforms, bindEuclidChartUniforms, bindFlatChild } from './fluid
 import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { shutterStepOf, frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { PLANE_ID, RING_ID } from './chart-ids.js';
 
 // ---- the way of the picture over the exposure
 
@@ -82,8 +83,8 @@ export function measureFlatFlow(ctx, frame, Vi) {
   const { Ge, euclidChartId, before, picToDom } = frame, f = flow;
   f.canFlowBlurE = false; f.flowXE = null; f.flowTravelE = 0; f.shutOpenE = frame.shutOpen; f.latticeE = null; f.sweepStepsE = Infinity;
   if (frame.shut && frame.useFastShutter && before && before.Vi && picToDom && picToDom.Vi) {
-    if (euclidChartId === 0) measurePlaneFlow(ctx, frame, Vi, f);
-    else if (euclidChartId === 3 && Ge) measureRingFlow(ctx, frame, Vi, f);
+    if (euclidChartId === PLANE_ID) measurePlaneFlow(ctx, frame, Vi, f);
+    else if (euclidChartId === RING_ID && Ge) measureRingFlow(ctx, frame, Vi, f);
   }
   return f;
 }
@@ -261,7 +262,7 @@ export function exposeFlatFlow(ctx, frame, F, f) {
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, shutSharpFbo.fbo);
   ctx.syncViewport(wPx, hPx);
-  if (currentDomain.frieze || currentDomain.rosette || euclidChartId !== 0 || frame.overlay) {
+  if (currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
