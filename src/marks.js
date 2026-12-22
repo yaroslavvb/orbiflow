@@ -410,6 +410,14 @@ export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE) {
   path.closePath();
 }
 
+/** An arrowhead at each place of `list`, [{ x, y, ux, uy, size }]. */
+export function arrowHeadsPath(path, list) {
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    arrowHeadPath(path, a.x, a.y, a.ux, a.uy, a.size);
+  }
+}
+
 /**
  * Compute evenly spaced directional arrowhead placements `[{ x, y, ux, uy, ang }]` along a screen polyline
  * `pts = [[x, y], ...]`, respecting `forward` orientation and `minLen` / `spacing` / `edgeMargin` in CSS px.
@@ -1010,10 +1018,7 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
 /** Append surface-anchored hyperbolic arrowheads into `path`. Returns number placed. */
 export function traceHypLineArrows(path, G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
   const list = hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0, opts);
-  for (let i = 0; i < list.length; i++) {
-    const a = list[i];
-    arrowHeadPath(path, a.x, a.y, a.ux, a.uy, a.size);
-  }
+  arrowHeadsPath(path, list);
   return list.length;
 }
 

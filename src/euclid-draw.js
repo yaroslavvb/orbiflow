@@ -9,12 +9,12 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_UNIT,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadPath,
+  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
+import { clamp01, calmMotion, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -608,7 +608,7 @@ export function createEuclidDrawer(labelTracker) {
 
   // ---- Commas / Scrolls / Pinwheels / Drops
   function paintCommasEuclid(ctx, p) {
-    const { o, G, chartId, cx, cy, Rpx, dark, edge, over, sc, colors, n, byF, selC, commaStats } = p, roundPx = o.COMMA_ROUND_PX || COMMA_ROUND_PX;
+    const { o, G, chartId, cx, cy, Rpx, over, sc, colors, n, byF, selC, commaStats } = p, roundPx = o.COMMA_ROUND_PX || COMMA_ROUND_PX;
     if (p.isFluid || p.overlayOnly || !o.commas || !o.commas.polys) return;
     const minDimEu = Math.max(1, Math.min(G.W || (2 * cx), G.H || (2 * cy)));
     const trackSpan = (xs, ys, count, place = null) => {
@@ -751,21 +751,7 @@ export function createEuclidDrawer(labelTracker) {
             }
           }
         }
-        const col = colors[f] || '#0072B2';
-        if (!layer) {
-          ctx.fillStyle = edgeInk(col, edge);
-          ctx.fill(path);
-          continue;
-        }
-        if (selC.has(f)) {
-          ctx.strokeStyle = markGlowInk(dark);
-          ctx.lineWidth = over ? 3.2 : 5;
-          ctx.stroke(path);
-        }
-        if (!over) {
-          ctx.fillStyle = col;
-          ctx.fill(path);
-        }
+        paintFigures(ctx, path, colors[f] || '#0072B2', !layer, selC.has(f), p);
       }
     }
   }
@@ -849,12 +835,7 @@ export function createEuclidDrawer(labelTracker) {
                 for (let j = 0; j < lastSeg; j++) {
                   const a = rp[j], b = rp[(j + 1) % rm];
                   const pzAvg = 0.5 * (a[2] + b[2]);
-                  // Approximate local stereographic conformal scale on S^2
-                  // Note: at point p = R*q, inverse conformal factor on S^2 is (1+qz) = (1+a^2)/(2/stereoR),
-                  // or use euclidScaleAt on midpoint in E^2: since clipS2Runs already stays on front hemisphere,
-                  // approximate k from pz & E^2 or projectEuclidInto!
-                  // Even simpler: compute exact conformal scale at midpoint via projectEuclidInto when unclipped,
-                  // or (2 * Rpx / stereoR) * (1 / (1 + qz))? We already have wE2 for original points!
+                  // (kk: the plane's scale on the globe where this stretch begins, and a little less towards the globe's rim)
                   const sxA = cx + Rpx * a[0], syA = cy - Rpx * a[1];
                   const sxB = cx + Rpx * b[0], syB = cy - Rpx * b[1];
                   const dPx = Math.hypot(sxB - sxA, syB - syA);
@@ -906,8 +887,7 @@ export function createEuclidDrawer(labelTracker) {
   // ---- Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides
   /** A line's arrowheads, each at its own place in the plane, along the stretch of it within `span` of the point `at`. */
   function stampArrows(headPath, at, ux, uy, span, { G, W, H, arrows }) {
-    const list = euclidCurveArrowPlacements(G, W, H, arrows.view, { p: at, t: [ux, uy] }, -span, span, arrows.spec, arrows.opts);
-    for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+    arrowHeadsPath(headPath, euclidCurveArrowPlacements(G, W, H, arrows.view, { p: at, t: [ux, uy] }, -span, span, arrows.spec, arrows.opts));
   }
 
   /** A line through `at` along t: into one path, or into four by how close its neighbours stand (step apart). Its arrowheads into headPath. What was drawn, as traceS2FadeRuns says it. */

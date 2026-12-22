@@ -2,6 +2,8 @@
 //
 // Owns:
 //   - Shared curve/color utilities (COMMA_ROUND_PX, roundKeep, roundOutline, edgeInk, EDGE_MIN, EDGE_FLOOR, BAND_MIN)
+//   - What euclid-draw.js, sphere-draw.js and disc-paint-sphere.js paint by too: a chart's opening, rim and shade, a
+//     collar's tiers, a woven pile, a feature's commas, marks that fade out, name pills and which copy bears a name
 //   - Per-disc subdivision caches and zero-allocation scratch buffers
 //   - Pattern layers: open funnels, frieze tint, commas, plain & Kagome weave bands, tier collars,
 //     cone marks & ring badges, funnel cuffs, mirrors/crosscaps/arcs/rungs/glides, crown segments with fade fans
@@ -13,7 +15,7 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
+  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -125,6 +127,13 @@ export function roundOutline(path, xs, ys, n) {
 export function noteSpan(commaStats, minX, maxX, minY, maxY, minDim) {
   const span = Math.max(maxX - minX, maxY - minY) / minDim;
   if (span > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = span;
+}
+
+/** A feature's commas, all in one path: the dark ones that lie `under` the others, or its own, lit when it is chosen. */
+export function paintFigures(ctx, path, color, under, chosen, { edge, dark, over }) {
+  if (under) { ctx.fillStyle = edgeInk(color, edge); ctx.fill(path); return; }
+  if (chosen) { ctx.strokeStyle = markGlowInk(dark); ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
+  if (!over) { ctx.fillStyle = color; ctx.fill(path); }
 }
 
 // The ink of the lines to a corner at infinity, by how far they are drawn from the corner's place on the rim: none
@@ -622,29 +631,28 @@ export function createDiscPaint2D() {
       path.arc(cx, cy, Rpx + 2, a1, a0, turn(toPattern - a1) < turn(a0 - a1));
       path.closePath();
     };
+    const to = (path, u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first) path.moveTo(x, y); else path.lineTo(x, y); };
     const curveDisc = (path, n, s) => {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       const e1 = [Math.cos(phi + al), Math.sin(phi + al)], e2 = [Math.cos(phi - al), Math.sin(phi - al)], q = n[2] + s;
-      const to = (u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first) path.moveTo(x, y); else path.lineTo(x, y); };
-      if (Math.abs(q) < 1e-7 * h) { to(e1[0], e1[1], true); to(e2[0], e2[1], false); return [phi, al]; }
+      if (Math.abs(q) < 1e-7 * h) { to(path, e1[0], e1[1], true); to(path, e2[0], e2[1], false); return [phi, al]; }
       const C0 = n[0] / q, C1 = n[1] / q, Rc = Math.sqrt(1 + s * s) / Math.abs(q), wrap = (a) => a - TAU * Math.round(a / TAU);
       // (the middle of the arc: on the line through the disc's middle and the circle's, on the side towards the disc's)
       const t1 = Math.atan2(e1[1] - C1, e1[0] - C0), t2 = Math.atan2(e2[1] - C1, e2[0] - C0), tm = q > 0 ? phi + Math.PI : phi;
       const a = wrap(tm - t1), b = wrap(t2 - tm), m = Math.max(6, Math.min(140, Math.ceil((Rpx * Rc * (Math.abs(a) + Math.abs(b))) / 7)));
-      for (let i = 0; i <= m; i++) { const t = t1 + ((a + b) * i) / m; to(C0 + Rc * Math.cos(t), C1 + Rc * Math.sin(t), i === 0); }
+      for (let i = 0; i <= m; i++) { const t = t1 + ((a + b) * i) / m; to(path, C0 + Rc * Math.cos(t), C1 + Rc * Math.sin(t), i === 0); }
       return [phi, al];
     };
     const curveKlein = (path, n, s) => {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       const e1 = [Math.cos(phi + al), Math.sin(phi + al)], e2 = [Math.cos(phi - al), Math.sin(phi - al)];
-      const to = (u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first) path.moveTo(x, y); else path.lineTo(x, y); };
-      if (!(s > 0)) { to(e1[0], e1[1], true); to(e2[0], e2[1], false); return [phi, al]; }
+      if (!(s > 0)) { to(path, e1[0], e1[1], true); to(path, e2[0], e2[1], false); return [phi, al]; }
       const ch = Math.sqrt(1 + s * s), p0 = [(n[2] * n[0]) / h, (n[2] * n[1]) / h, h], v = [n[1] / h, -n[0] / h, 0];
       const m = Math.max(8, Math.min(48, Math.ceil((2 * Rpx / h) / 10)));
       for (let i = 0; i <= m; i++) {
         const u = (-0.5 + i / m) * Math.PI, cu = Math.cos(u), su = Math.sin(u);
         const wx = p0[0] * ch + v[0] * ch * su - n[0] * s * cu, wy = p0[1] * ch + v[1] * ch * su - n[1] * s * cu, wz = p0[2] * ch - n[2] * s * cu;
-        to(wx / wz, wy / wz, i === 0);
+        to(path, wx / wz, wy / wz, i === 0);
       }
       return [phi, al];
     };
@@ -781,7 +789,7 @@ export function createDiscPaint2D() {
   // (a print of motifs.js gives each feature's figures a dark edge besides, o.commas.under: the same figures a little
   // larger, in the feature's colour darkened, painted first and under them all)
   function paintCommas(ctx, p) {
-    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, isRadial, dark, edge, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats } = p;
+    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, isRadial, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats } = p;
     if (!o.commas || isFluid || (usedGL && glCommas)) return;
     const isHypC = o.kind === 'H';
     for (let f = n - 1; f >= 0; f--) {
@@ -876,9 +884,7 @@ export function createDiscPaint2D() {
             path.closePath();
           }
         }
-        if (!layer) { ctx.fillStyle = edgeInk(o.colors[f], edge); ctx.fill(path); continue; }
-        if (selC.has(f)) { ctx.strokeStyle = markGlowInk(dark); ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
-        if (!over) { ctx.fillStyle = o.colors[f]; ctx.fill(path); }
+        paintFigures(ctx, path, o.colors[f], !layer, selC.has(f), p);
       }
     }
   }
@@ -1718,8 +1724,7 @@ export function createDiscPaint2D() {
     const eView = o.model?.st?.view || null;
     const eArrowG = { cx, cy, scaleE };
     const stampEArrows = (headPath, l, seg) => {
-      const list = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE);
-      for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+      arrowHeadsPath(headPath, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE));
     };
     let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
     const traceEuclidDashes = (l, seg) => {
@@ -2030,11 +2035,9 @@ export function createDiscPaint2D() {
           // (a radial view: in the middle of what the cusp's horodisc takes of the radius, as in the disc)
           const pt = projectIdeal(G, vx), rc = 1 - pt.rad / Rpx, dl = Math.hypot(vx[0], vx[1]) || 1;
           put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((pt.rad - 15) / 5));
-        } else if (isKlein) {
-          const z = vx[2], r0 = (z * z - 1) / (z * z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
-          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((rad - 15) / 5));
         } else {
-          const z = vx[2], r0 = (z - 1) / (z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
+          // (Klein's disc has at the height z² what the other has at z)
+          const z = isKlein ? vx[2] * vx[2] : vx[2], r0 = (z - 1) / (z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
           put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((rad - 15) / 5));
         }
       } else if (c) {

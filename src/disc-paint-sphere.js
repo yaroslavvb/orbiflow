@@ -70,6 +70,13 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
   if (!bd) return;
   const rG = Math.max(24, Rpx * 0.72);
   const gx = (u) => cx + rG * u, gy = (v) => cy - rG * v;
+  const trace = (pts) => {
+    ctx.beginPath();
+    for (let j = 0; j < pts.length; j++) {
+      const px = gx(pts[j][0]), py = gy(pts[j][1]);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+  };
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -87,11 +94,7 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
   for (let i = 0; i < (bd.wedges || []).length; i++) {
     const w = bd.wedges[i], pts = w.pts || w;
     if (!pts || pts.length < 3) continue;
-    ctx.beginPath();
-    for (let j = 0; j < pts.length; j++) {
-      const px = gx(pts[j][0]), py = gy(pts[j][1]);
-      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
+    trace(pts);
     ctx.closePath();
     ctx.fillStyle = w.color || wedgeCols[i % wedgeCols.length];
     ctx.fill();
@@ -104,11 +107,7 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
     for (const seg of bd.mirrorWalls) {
       const pts = seg.pts || seg;
       if (!pts || pts.length < 2) continue;
-      ctx.beginPath();
-      for (let j = 0; j < pts.length; j++) {
-        const px = gx(pts[j][0]), py = gy(pts[j][1]);
-        if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
+      trace(pts);
       ctx.stroke();
     }
   }
@@ -118,11 +117,7 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
     ctx.strokeStyle = dark ? '#ffab40' : '#d84315';
     ctx.lineWidth = 2.6;
     ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    for (let j = 0; j < bd.collisionArc.length; j++) {
-      const px = gx(bd.collisionArc[j][0]), py = gy(bd.collisionArc[j][1]);
-      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
+    trace(bd.collisionArc);
     ctx.stroke();
     ctx.restore();
   }

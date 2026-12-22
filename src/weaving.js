@@ -803,11 +803,8 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
         let sup = 0;
         for (let ci = 0; ci < conflicts.length; ci++) {
           const cf = conflicts[ci];
-          let b, c;
-          if (cf.a === a) { b = cf.b; c = cf.c; }
-          else if (cf.b === a) { b = cf.a; c = cf.c; }
-          else if (cf.c === a) { b = cf.a; c = cf.b; }
-          else continue;
+          if (cf.a !== a && cf.b !== a && cf.c !== a) continue;
+          const b = cf.a === a ? cf.b : cf.a, c = cf.c === a ? cf.b : cf.c;   // (the other two)
           const s = cf.sig * Math.min(b.th * b.tp, c.th * c.tp) * Math.min(hideTri(a, b), hideTri(a, c));
           if (s > sup) sup = s;
         }
@@ -826,11 +823,8 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
       const xa = a.th * a.tp;
       for (let ci = 0; ci < conflicts.length; ci++) {
         const cf = conflicts[ci];
-        let b, c;
-        if (cf.a === a) { b = cf.b; c = cf.c; }
-        else if (cf.b === a) { b = cf.a; c = cf.c; }
-        else if (cf.c === a) { b = cf.a; c = cf.b; }
-        else continue;
+        if (cf.a !== a && cf.b !== a && cf.c !== a) continue;
+        const b = cf.a === a ? cf.b : cf.a, c = cf.c === a ? cf.b : cf.c;
         const y = Math.min(b.th * b.tp, c.th * c.tp);
         const eff = 1 - cf.sig + cf.sig * ((xa + TINY) / (xa + y + 2 * TINY));
         if (eff < q) q = eff;
