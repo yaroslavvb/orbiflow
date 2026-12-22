@@ -1177,7 +1177,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc' } = {}) {
     group: { id: key, fold: W.units.length ? 'handle' : 'crosscap', shape: W.shape, ...(c ? { crosscap: true } : {}) },
     domain: D,
     fold: { still: false, stops, duration: HANDLE.seconds, creaseAlpha: (t) => 1 - smooth((clamp01(t) / book - 0.45) / 0.55), ...(doubleLine ? { doubleLine } : {}) },
-    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece, ...(mesh.fade ? { fade: mesh.fade } : {}) }, n, size: 1, print, printU: print, anchor: null, seamOf,
+    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece, ...(mesh.fade ? { fade: mesh.fade } : {}) }, n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
     stops, duration: HANDLE.seconds,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,

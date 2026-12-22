@@ -278,7 +278,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
     id: key,
     group: { id: key, fold: O.kaleidoscope ? 'disc' : 'hinge', shape: def.shape || '' },
     domain: D, fold: { still: fold.still, stops: fold.stops, duration: fold.still ? 0 : fold.duration },
-    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece, fade: mesh.fade || null }, n, size: 1, print, printU: print, anchor: null, seamOf,
+    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece, fade: mesh.fade || null }, n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
     stops: fold.stops || [], duration: fold.still ? 0 : fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,

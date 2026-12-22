@@ -541,7 +541,7 @@ export function buildUnfoldOpen(key) {
     id: key,
     group: { id: key, fold: W.still ? 'disc' : W.fold, shape: W.shape },
     domain: null, fold: { still: W.still, stops, duration },
-    M: { tri: mesh.tri, xy: mesh.xy, cell: new Uint16Array(n) }, n, size: 1, print, printU: print, anchor: null, seamOf,
+    M: { tri: mesh.tri, xy: mesh.xy, cell: new Uint16Array(n) }, n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n), edges, creases: [], cuts: [], cutsFlat: [], cones,
     stops, duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,

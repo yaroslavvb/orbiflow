@@ -25,8 +25,8 @@
 //            the same place: the two rims meet on the wall (the orange seam closes through it).
 //
 // ---------------------------------------------------------------------------------------------------------------
-// THE MAP. Coordinates of a plane point in the anchored frame: xi across (0 on the glide axis nearest the anchor),
-// eta along (0 at the anchor). The tile's own rows eta = const are carried to circles:
+// THE MAP. Coordinates of a plane point in the tile's frame: xi across (0 on the glide axis nearest the seed),
+// eta along (0 at the seed). The tile's own rows eta = const are carried to circles:
 //     P(xi, eta) = c(eta) + [mu xi sinc(th) - z(eta) sin(th)] N(eta) + [mu xi cosc(th) + z(eta) cos(th)] e_z,
 //     th = 2 pi a xi / b,
 // i.e. the row is an arc of the circle of radius h - z about a horizontal axis at height h = mu b / (2 pi a) above its
@@ -48,27 +48,17 @@
 // D(th) = the distance along the neck from the plane circle to the wall. At t = 1 (w = 1) the two rims lie on the
 // wall, point for point.
 //
-// OTHER TILES (the direct fold of a dragged or wavy cut; the app shows the re-cut instead). The tile is pulled back
-// next to the anchor by the element of the group nearest its seed, g: (xi, eta) -> (+-xi + k b, eta + m A); rows beyond
-// a rim follow the straight run of the neck and are drawn over to their true place, the other end of the tube, as the
-// rims close (they pass through the wall there: this is the one-sheet motion that the re-cut avoids); the way back is
-// a slide, with a half turn about the glide axis when g turns the tile over.
-//
 // Exports
-//   default createFold(group, domain, mesh, opts) -> Fold (SPEC 5.3: mesh, stops, duration, at(t); opts.anchor, SPEC 7)
-//       and type 'klein', params, times, schedule(t), stage(t), doubleLine(t), anchor, anchorImage
-//   bottleShape(b, A, P?)      the solved shape (lengths in world units)
-//   SHAPE, TUNE                the proportions (in units of b) and the timing
+//   default createFold(group, domain, mesh) -> Fold (SPEC 5.3: mesh, stops, duration, at(t)) and params, stage(t), doubleLine(t)
 
-import { flatMap, pointOf } from '../geom.js';
-import { buildMesh } from '../mesh.js';
-import { rollDensity, sinc, cosc, ramp, lineDir, latticePeriod, findRep } from './roll.js';
+import { flatMap } from '../geom.js';
+import { sinc, cosc, ramp, lineDir, latticePeriod, findRep } from './roll.js';
 import { smoother as S5 } from '../../zipper/geo/vec.js';
 
 const PI = Math.PI, TAU = 2 * PI;
 
 /** Proportions, in units of b (the translation across the glide axes = the tube's girth on the paper). */
-export const SHAPE = {
+const SHAPE = {
   Rb: 0.2,        // the body's radius                      (the paper is stretched 2 pi Rb = 1.26 across on the body)
   rn: 0.094,      // the neck's radius, inside and outside  (squeezed to 0.59 across)
   hook: 0.167,    // the radius of the hook's centre line
@@ -80,16 +70,14 @@ export const SHAPE = {
   Ln1: 0.017,     // the neck's straight run above the shoulder
 };
 
-/** Timing (shares of the fold) and the mesh. */
-export const TUNE = {
+/** Timing (shares of the fold). */
+const TUNE = {
   duration: 7,
   tF: 0.33,       // the flap has landed
   tR: 0.61,       // the tube has closed
   ov: 0.08,       // each move starts this long before the one before it ends
   ramp: 0.15,     // the time a move takes to pick up speed or to brake
   shear: 0.16,    // the rows within this share of A of a rim are sheared onto the wall
-  side: 1,        // +1: the neck hooks toward +across
-  density: 104,
 };
 
 const clamp01 = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -129,17 +117,19 @@ function shoulderAt(tab, u) {
   return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * m1;
 }
 
-// The pieces of the keel, from the rim inside the body (eta = -A/2) to the rim outside (eta = A/2).
+// The pieces of the keel, from the rim inside the body (eta = -A/2) to the rim outside (eta = A/2): the inner neck at the
+// wall, its arc, its run on the axis, the rim of the base, body, shoulder, neck, hook, neck coming down, the arc to the
+// wall, neck at the wall.
 const P_INW = 0, P_INARC = 1, P_INAX = 2, P_U = 3, P_BODY = 4, P_SH = 5, P_N1 = 6, P_HOOK = 7, P_DOWN = 8, P_OUTARC = 9, P_OUTW = 10, NP = 11;
-const NAMES = ['inner neck at the wall', 'inner neck, the arc', 'inner neck on the axis', 'the rim of the base', 'body', 'shoulder', 'neck', 'hook', 'neck coming down', 'the arc to the wall', 'neck at the wall'];
 
 /**
  * The bottle for a tile b across and A along: every length in world units.
- * -> { b, A, Rb, rn, g, hook, beta, sw, rho2, rho3, L3, names, L: [the pieces' lengths on the bottle], Q, sigma (= Q / A),
- *      len: [the pieces' lengths on the paper], eta: [NP + 1 boundaries], turn: [heading turned in each piece],
- *      mu1 (the body's stretch across), ref (the row that is held, in the body), box [x0, y0, x1, y1] (closed, keel frame) }
+ * -> { Rb, rn, g (= Rb - rn), beta, sigma (the stretch along), len: [the pieces' lengths on the paper], eta: [NP + 1
+ *      boundaries], turn: [heading turned in each piece], mu1 (the body's stretch across), ref (the row that is held, in
+ *      the body), box [x0, y0, x1, y1] (closed, keel frame) }
  */
-export function bottleShape(b, A, P = SHAPE) {
+function bottleShape(b, A) {
+  const P = SHAPE;
   const Rb = P.Rb * b, rn = P.rn * b, hook = P.hook * b, sw = P.sw * b, beta = (P.beta * PI) / 180;
   const g = Rb - rn, sb = Math.sin(beta), cb = Math.cos(beta);
   if (!(g > 0 && rn > 0)) throw new Error('bottle: the neck must be narrower than the body');
@@ -178,15 +168,7 @@ export function bottleShape(b, A, P = SHAPE) {
   // the closed bottle in the keel's frame (X across, Y along, the held row at Y = ref): its box
   const yBase = ref - 0.5 * Lbody, top = yBase + Lbody + LshAx + Ln1 + hook + rn;
   const box = [-Rb, yBase - g / 2, 2 * hook + rn, top];
-  return { b, A, Rb, rn, g, hook, beta, sw, rho2, rho3, L3, LshAx, L, Q, sigma, len, eta, turn, mu1: (TAU * Rb) / b, ref, box, wallY, names: NAMES };
-}
-
-const shapes = new Map();
-function shapeFor(b, A) {
-  const key = b.toFixed(9) + '/' + A.toFixed(9);
-  let s = shapes.get(key);
-  if (!s) { s = bottleShape(b, A); shapes.set(key, s); }
-  return s;
+  return { Rb, rn, g, beta, sigma, len, eta, turn, mu1: (TAU * Rb) / b, ref, box };
 }
 
 /** The stage parameters at t: f (flap), a (roll), h (hook), each 0 -> 1, C2 in t; the moves overlap by T.ov. */
@@ -270,41 +252,30 @@ function newKeel() {
   return { sig: 1, mu: 1, w: 0, kphi: A(), kpsi: A(), x0: A(), y0: A(), z0: A(), ph0: A(), ps0: A(), sh: new Float64Array(2 * (NSH + 1)), shRise: 0, tmp: [0, 0, 0, 0] };
 }
 
-export default function createFold(group, domain, mesh, opts = {}) {
-  const T = opts && opts.tune ? { ...TUNE, ...opts.tune } : TUNE, side = T.side < 0 ? -1 : 1;
-  // the mesh: fine enough for a round tube (as the roll folds)
-  const want = opts && opts.density !== undefined ? opts.density : rollDensity(group);
-  if (!mesh || !mesh.tri) mesh = buildMesh(group, domain, want ? { density: want } : {});
-  const gl = findRep(group, 'glide');
+export default function createFold(group, domain, mesh) {
+  const T = TUNE, gl = findRep(group, 'glide');
   const [ax, ay] = lineDir(gl.dir[0], gl.dir[1]);                // along the glide axes: the tube
-  const sx = side * ay, sy = -side * ax;                         // across them: rolled; the neck hooks toward +across
+  const sx = ay, sy = -ax;                                       // across them: rolled; the neck hooks toward +across
   const A = Math.abs(gl.dist), b = latticePeriod(group, sx, sy);
   const sRef = gl.point[0] * sx + gl.point[1] * sy;              // glide axes: across = sRef + k b / 2
-  const S = shapeFor(b, A);
+  const S = bottleShape(b, A);
 
-  // THE ANCHOR: the glide axis nearest it is the tube's keel line, its place along is eta = 0
-  const p = domain.seedActual || domain.seed, anchor = pointOf(opts && opts.anchor), an = anchor || p;
-  const anS = an[0] * sx + an[1] * sy, anA = an[0] * ax + an[1] * ay;
-  const sAxis = sRef + (b / 2) * Math.round((anS - sRef) / (b / 2) - 1e-9);   // ties: the lower one
-  const O = [sAxis * sx + anA * ax, sAxis * sy + anA * ay];
-  // the element of the group that carries the anchored frame's tile to the tile next to the seed:
-  // (xi, eta) -> ((-1)^m xi + k b, eta + m A)
-  const pS = p[0] * sx + p[1] * sy - sAxis, pA = p[0] * ax + p[1] * ay - anA;
-  const m = Math.round(pA / A - 1e-9), kk = Math.round(pS / b - 1e-9), flip = (m & 1) !== 0;
-  const moved = m !== 0 || kk !== 0;
-  const vS = kk * b, vA = m * A;
-  // the pulled-back seed's place across: the sheet is rolled about its own middle (as the torus is), and the closed
+  // the glide axis nearest the seed is the tube's keel line, the seed's place along it is eta = 0
+  const p = domain.seed, pS = p[0] * sx + p[1] * sy, pA = p[0] * ax + p[1] * ay;
+  const sAxis = sRef + (b / 2) * Math.round((pS - sRef) / (b / 2) - 1e-9);   // ties: the lower one
+  const O = [sAxis * sx + pA * ax, sAxis * sy + pA * ay];
+  // the seed's place across: the sheet is rolled about its own middle (as the torus is), and the closed
   // tube then turns about its core, by at most half a turn, until the keel line is underneath
-  const xiC = (flip ? -1 : 1) * (pS - vS), coreTurn = (TAU * xiC) / b;
+  const xiC = pS - sAxis, coreTurn = (TAU * xiC) / b;
 
-  // the closed bottle is centred on the anchor: the held row drifts there while the tile folds
+  // the closed bottle is centred on the seed: the held row drifts there while the tile folds
   const Dx = -0.5 * (S.box[0] + S.box[2]), Dy = -0.5 * (S.box[1] + S.box[3]);
   const shear = clamp01(T.shear) * A, sinB = Math.sin(S.beta), cosB = Math.cos(S.beta);
   /** How far along the neck the wall lies from the plane circle of a rim, at the angle th round the neck (outside frame). */
   const saddle = (th) => { const c = S.rn * Math.cos(th); return (S.Rb - S.rn * Math.sin(th) * cosB - Math.sqrt(S.Rb * S.Rb - c * c)) / sinB; };
   const etaLo = S.eta[0], etaHi = S.eta[NP];
 
-  /** The map of the anchored frame at t: (xi, eta) -> out (keel frame X across, Y along, Z up; before the drift). */
+  /** The map of the tile's frame at t: (xi, eta) -> out (keel frame X across, Y along, Z up; before the drift). */
   function frameMap(t) {
     const st = schedule(T, t, { f: 0, a: 0, h: 0 }), K = buildKeel(S, st, newKeel());
     const a = st.a, mu = K.mu, kth = (TAU * a) / b, kth1 = TAU / b, w = K.w, sig = K.sig, row = [0, 0, 0, 0];
@@ -333,24 +304,15 @@ export default function createFold(group, domain, mesh, opts = {}) {
       out[0] = row[0] + q * nx + dx; out[1] = row[1] + q * ny + dy; out[2] = up;
       return out;
     };
-    // rows beyond a rim (another tile's): along the straight neck at first, drawn to their true place — the row of
-    // the tube they are the glide image of — as the rims close. G: the gaps still open between the rims on the way
+    // a point a rounding beyond the rim outside goes on along the straight neck at first, drawn to its true place — the
+    // row of the other end of the tube that it is the glide image of — as the rims close. R1 - R2: the gap still open
+    // between the rims on the way
     const tau = S5(st.h), B = [0, 0, 0], R1 = [0, 0, 0], R2 = [0, 0, 0];
     return (xi, eta, out) => {
-      const m = Math.floor((eta - etaLo) / A);
-      if (m === 0 || eta === etaHi) return base(xi, eta, out);
       base(xi, eta, out);
-      if (tau === 0) return out;
-      const odd = (m & 1) !== 0;
-      base(odd ? -xi : xi, eta - m * A, B);
-      let gx = 0, gy = 0, gz = 0;
-      for (let j = 1, n = Math.abs(m); j <= n; j++) {
-        // crossing the j-th rim on the way: from the rim on this side to its partner on the other
-        const sNear = (j & 1) ? xi : -xi, sFar = -sNear;
-        if (m > 0) { base(sFar, etaLo, R1); base(sNear, etaHi, R2); } else { base(sFar, etaHi, R1); base(sNear, etaLo, R2); }
-        gx += R1[0] - R2[0]; gy += R1[1] - R2[1]; gz += R1[2] - R2[2];
-      }
-      out[0] += tau * (B[0] - out[0] - gx); out[1] += tau * (B[1] - out[1] - gy); out[2] += tau * (B[2] - out[2] - gz);
+      if ((eta - etaLo) / A < 1 || eta === etaHi || tau === 0) return out;
+      base(-xi, eta - A, B); base(-xi, etaLo, R1); base(xi, etaHi, R2);
+      for (let i = 0; i < 3; i++) out[i] += tau * (B[i] - out[i] - (R1[i] - R2[i]));
       return out;
     };
   }
@@ -358,84 +320,40 @@ export default function createFold(group, domain, mesh, opts = {}) {
   /** The map of the plane at t. */
   function at(t) {
     if (!(t > 0)) return flatMap;
-    const tt = t >= 1 ? 1 : t, F = frameMap(tt), o = [0, 0, 0];
-    if (!moved) {
-      return (x, y, cell, out) => {
-        F(x * sx + y * sy - sAxis, x * ax + y * ay - anA, o);
-        out[0] = O[0] + o[0] * sx + o[1] * ax; out[1] = O[1] + o[0] * sy + o[1] * ay; out[2] = o[2];
-        return out;
-      };
-    }
-    // the tile next to the seed is g of the anchored one: fold g^-1 x, and come back by a slide (and, when g turns
-    // the tile over, a half turn about the keel line, lifted so that nothing dips under the plane)
-    const u = S5(tt), back = 1 - u, turn = flip ? PI * back : 0, ct = Math.cos(turn), sn = Math.sin(turn);
-    const lift = flip ? 0.55 * b * Math.sin(turn) : 0, bS = back * vS, bA = back * vA;
+    const F = frameMap(t >= 1 ? 1 : t), o = [0, 0, 0];
     return (x, y, cell, out) => {
-      let xi = x * sx + y * sy - sAxis - vS, eta = x * ax + y * ay - anA - vA;
-      if (flip) xi = -xi;
-      F(xi, eta, o);
-      let X = o[0], Z = o[2];
-      if (flip) { const zz = Z - lift, X2 = X * ct - zz * sn; Z = lift + X * sn + zz * ct; X = X2; }
-      X += bS; const Y = o[1] + bA;
-      out[0] = O[0] + X * sx + Y * ax; out[1] = O[1] + X * sy + Y * ay; out[2] = Z;
+      F(x * sx + y * sy - sAxis, x * ax + y * ay - pA, o);
+      out[0] = O[0] + o[0] * sx + o[1] * ax; out[1] = O[1] + o[0] * sy + o[1] * ay; out[2] = o[2];
       return out;
     };
   }
 
-  // the lines of the tile that land on the curve where the bottle passes through itself: along = anchor +- A/2 (mod A)
-  let rimLines = null;
-  const findRimLines = () => {
-    const warp = domain.warp, tmp = [0, 0], size = domain.size || Math.sqrt(group.domainArea);
-    const inside = (x, y) => { if (warp && warp.inv) { warp.inv(x, y, tmp); return domain.contains(tmp[0], tmp[1], 1e-9); } return domain.contains(x, y, 1e-9); };
-    const lines = [], reach = A + b, N = Math.ceil((2 * reach * 48) / size);
-    const k0 = Math.round(pA / A - 0.5);
-    for (let k = k0 - 2; k <= k0 + 3; k++) {
-      const off = (k + 0.5) * A;                                 // along, from the anchor
-      const px = (s) => O[0] + off * ax + (pS + s) * sx, py = (s) => O[1] + off * ay + (pS + s) * sy;
-      const edge = (sIn, sOut) => { for (let it = 0; it < 30; it++) { const mid = (sIn + sOut) / 2; if (inside(px(mid), py(mid))) sIn = mid; else sOut = mid; } return sIn; };
-      let run = [], prevIn = false, prevS = -reach;
-      for (let i = 0; i <= N + 1; i++) {
-        const s = -reach + (2 * reach * i) / N, isIn = i <= N && inside(px(s), py(s));
-        if (isIn && !prevIn && i > 0) { const e = edge(s, prevS); run.push(px(e), py(e)); }
-        if (isIn) run.push(px(s), py(s));
-        if (!isIn && prevIn) {
-          const e = edge(prevS, s); run.push(px(e), py(e));
-          if (run.length >= 4) lines.push(Float64Array.from(run));
-          run = [];
-        }
-        prevIn = isIn; prevS = s;
-      }
+  // the lines of the tile that land on the curve where the bottle passes through itself: along = seed -+ A/2
+  const rimLines = [-A / 2, A / 2].map((off) => {
+    const reach = A + b, N = Math.ceil((2 * reach * 48) / domain.size);
+    const px = (s) => O[0] + off * ax + (xiC + s) * sx, py = (s) => O[1] + off * ay + (xiC + s) * sy;
+    const inside = (s) => domain.contains(px(s), py(s), 1e-9);
+    const edge = (sIn, sOut) => { for (let it = 0; it < 30; it++) { const mid = (sIn + sOut) / 2; if (inside(mid)) sIn = mid; else sOut = mid; } return sIn; };
+    const run = [];
+    let prevIn = false, prevS = -reach;
+    for (let i = 0; i <= N; i++) {
+      const s = -reach + (2 * reach * i) / N, isIn = inside(s);
+      if (isIn !== prevIn) { const e = isIn ? edge(s, prevS) : edge(prevS, s); run.push(px(e), py(e)); }
+      if (isIn) run.push(px(s), py(s));
+      prevIn = isIn; prevS = s;
     }
-    return lines;
-  };
+    return Float64Array.from(run);
+  });
 
-  const C = [O[0], O[1]];
   return {
-    mesh, type: 'klein', duration: T.duration, anchor,
-    // the copy of the anchor the tile is folded onto: g(anchor)
-    anchorImage: anchor ? [O[0] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sx + vA * ax, O[1] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sy + vA * ay] : null,
+    mesh, duration: T.duration,
     stops: [{ t: 0, label: 'flat' }, { t: T.tF, label: 'folded over' }, { t: T.tR, label: 'tube in a tube' }, { t: 1, label: 'Klein bottle' }],
-    times: { flap: T.tF, tube: T.tR, overlap: T.ov },
-    params: {
-      axis: [ax, ay], across: [sx, sy], glide: A, period: b, bodyRadius: S.Rb, neckRadius: S.rn, hookRadius: S.hook, beta: S.beta,
-      stretch: S.sigma, stretchAcross: [(TAU * S.rn) / b, S.mu1], flip, moved, center: [C[0], C[1], S.Rb], shape: S,
-      // the closed body's axis (a line along `axis` through this point) and where along it the wall is a cylinder
-      wall: { point: [O[0] + Dx * sx, O[1] + Dx * sy, S.Rb], radius: S.Rb, from: S.ref - 0.5 * S.L[P_BODY] + Dy, to: S.ref + 0.5 * S.L[P_BODY] + Dy },
-    },
-    schedule(t) { return schedule(T, t, { f: 0, a: 0, h: 0 }); },
-    /** Which move is under way at t, in words. */
-    stage(t) {
-      const u = clamp01(t);
-      if (u <= 0) return { stage: 'flat', text: '' };
-      if (u < T.tF - 0.5 * T.ov) return { stage: 'flap', text: 'one end folds over: it will be the neck inside' };
-      if (u < T.tR - 0.5 * T.ov) return { stage: 'roll', text: 'the doubled sheet rolls up: a tube inside a tube' };
-      if (u < 1) return { stage: 'hook', text: 'the neck hooks round to meet its other end through the wall' };
-      return { stage: 'closed', text: 'the two ends are sewn through the wall' };
-    },
+    params: { axis: [ax, ay], across: [sx, sy], glide: A, period: b, center: [O[0], O[1], S.Rb] },
+    /** Which move is under way at t > 0. */
+    stage: (t) => (t < T.tF - 0.5 * T.ov ? 'flap' : t < T.tR - 0.5 * T.ov ? 'roll' : t < 1 ? 'hook' : 'closed'),
     at,
     /** The lines of the tile that become the curve where the bottle passes through itself, at t (3D polylines). */
     doubleLine(t) {
-      if (!rimLines) rimLines = findRimLines();
       const F = at(t), o = [0, 0, 0];
       return rimLines.map((ln) => {
         const pts = new Float32Array((ln.length / 2) * 3);

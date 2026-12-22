@@ -16,9 +16,9 @@ import { RHO_MOST } from './vendor/folding/hyperbolic/orbifolds.js';
 import { fineCell } from './vendor/folding/hyperbolic/mesh.js';
 import { commaDiscs, printBox, bakeDiscs } from './vendor/folding/hyperbolic/print.js';
 import { fanOf } from './vendor/folding/fan.js';
-import { crosscapMap, crosscapTimes, crosscapSchedule, actsTiming, ACTS, DOUBLE_FROM, MIDDLE_LABEL } from './vendor/folding/folds/crosscap.js';
+import { CLEFT, NO_CREASE, crosscapSchedule, crosscapStops, zipOf } from './vendor/folding/folds/crosscap.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
-import { clamp01, smooth, bakeDiscSize, mendPoint, settle, initHypScene, bookWorld, bookUnfoldKey, handleParts, buildUnfoldBook } from './unfold-handle.js';
+import { clamp01, bakeDiscSize, mendPoint, settle, initHypScene, bookWorld, bookUnfoldKey, handleParts, buildUnfoldBook } from './unfold-handle.js';
 
 const PI = Math.PI;
 const KEY = /^h:(\d+(?:\.\d+)*)x$/;
@@ -211,10 +211,6 @@ function makeWorld(key, orders, o2) {
 
   const maxR = Math.max(...K.verts.map((v) => { const d = toDisc(v); return Math.hypot(d[0], d[1]); }));
   const hx = 0.85 * maxR, hy = maxR, hz = 0.45 * maxR;
-  const map = crosscapMap('cleft');
-  const TM = crosscapTimes(0); // work = 0 (Bowl: no creases, puff from t = 0)
-  const FREE = (TM.halfStop - TM.zipStart) / (1 - TM.zipStart);
-  const { L, D: Dprof, final } = map, gamma = map.gamma, mu = map.mu;
 
   const recOf = (u) => {
     const d = toDisc(u), [xi, eta] = toSquare(u), zeta = -profile(u) / topProf;
@@ -273,78 +269,31 @@ function makeWorld(key, orders, o2) {
     return { n: nv, X: Xm, uv: uvm, tri: tm, boundary: buildBoundary(Math.max(0.04, 0.25 / Math.max(1, density))), density };
   };
 
-  return { key, orders, kk, K, O, D, Rpi, mesh, meshOf, recOf, hx, hy, hz, map, TM, FREE, L, Dprof, final, gamma, mu, maxR };
+  return { key, orders, kk, K, O, D, Rpi, mesh, meshOf, recOf, hx, hy, hz };
 }
 
-function makeFold(W) {
-  const { hx, hy, hz, TM, FREE, L, Dprof, final, gamma, mu, map } = W;
-  const DL = 9, c3 = [0, 0, 0], lineClosed = new Float32Array(3 * DL);
-  for (let i = 0; i < DL; i++) {
-    const u = i / (DL - 1);
-    final(Math.sqrt(1 - u), 0, Math.sqrt(u), c3);
-    lineClosed[3 * i] = hx * c3[0]; lineClosed[3 * i + 1] = hy * c3[1]; lineClosed[3 * i + 2] = -hz * c3[2];
-  }
-  const lineShare = (s) => (s >= 1 ? 1 : s * smooth((s - DOUBLE_FROM) / (1 - DOUBLE_FROM)));
-  const sched = [0, 0, 0], tm = [0, 0, 0, 0, 0];
-
-  const put = (rec, t, out, o) => {
-    if (!(t > 0)) { out[o] = rec.dx; out[o + 1] = rec.dy; out[o + 2] = 0; return; }
-    if (t >= 1) {
-      final(rec.xi, rec.eta, rec.zeta, c3);
-      out[o] = hx * c3[0]; out[o + 1] = hy * c3[1]; out[o + 2] = -hz * c3[2];
-      return;
-    }
-    crosscapSchedule(t, sched, 0, TM);
-    const beta = sched[1], sZip = sched[2];
-    const bx = rec.dx + beta * (hx * rec.xi - rec.dx);
-    const by = rec.dy + beta * (hy * rec.eta - rec.dy);
-    const bz = beta * hz * rec.zeta;
-    if (!(sZip > 0)) { out[o] = bx; out[o + 1] = by; out[o + 2] = -bz; return; }
-    actsTiming((t - TM.zipStart) / (1 - TM.zipStart), 1, tm, ACTS, FREE);
-    const sig = tm[0], kap = tm[1], del = tm[2], ws = 1 - sig, rr = 1 + sig * (gamma - 1);
-    const liftK = ACTS.lift * hy * Math.sin(PI * del * del), back = tm[4];
-    const xi = rec.xi, eta = rec.eta, zeta = rec.zeta, z2 = zeta * zeta;
-    const a = hx * xi, b = hz * zeta * rr;
-    let zx, zy, zz;
-    if (eta >= 0) {
-      const f = ws + sig * L(eta);
-      zx = f * a; zy = hy * (ws * eta + sig * (Dprof(eta) + mu * z2)); zz = f * b;
-    } else {
-      const l = -L(eta), f = ws + sig * l, half = -ws * eta + sig * Dprof(eta);
-      const gate = ws > 0 ? (sig * l) / (sig * l + ws) : 1, ang = PI * kap * smooth(gate);
-      const co = Math.cos(ang), si = ang === PI ? 0 : Math.sin(ang);
-      zx = f * (co * a - si * b);
-      zz = f * (si * a + co * b) + liftK * half;
-      const wn = 1 - smooth(-eta / ACTS.neck), shift = wn + (1 - wn) * del;
-      zy = hy * (sig * mu * z2 * shift + (2 * back - 1) * half);
-    }
-    if (beta < 1) {
-      zx += bx - hx * xi; zy += by - hy * eta; zz += bz - hz * zeta;
-    }
-    out[o] = zx; out[o + 1] = zy; out[o + 2] = -zz;
-  };
-
+function makeFold({ hx, hy, hz }) {
+  const frame = { xc: 0, yc: 0, hx, hy, hz }, zip = zipOf(frame, NO_CREASE, 1, 1), sched = [0, 0, 0], p = [0, 0, 0];
   return {
     still: false,
-    stops: [{ t: 0, label: 'flat' }, { t: TM.halfStop, label: MIDDLE_LABEL }, { t: 1, label: 'cross-cap' }],
+    stops: crosscapStops(NO_CREASE),
     duration: 7,
-    work: 0,
-    times: TM,
-    finalMap: map,
-    frame: { xc: 0, yc: 0, hx, hy, hz, sx: 1, sy: 1 },
-    put,
-    doubleLine(t) {
-      if (!(t > TM.zipStart)) return [];
-      if (t >= 1) return [lineClosed.slice()];
-      const s = actsTiming((t - TM.zipStart) / (1 - TM.zipStart), 1, tm, ACTS, FREE)[0];
-      const k = lineShare(s);
-      if (!(k > 0)) return [];
-      const out = new Float32Array(3 * DL);
-      for (let i = 0; i < DL; i++) {
-        out[3 * i] = k * lineClosed[3 * i]; out[3 * i + 1] = k * lineClosed[3 * i + 1]; out[3 * i + 2] = k * lineClosed[3 * i + 2];
-      }
-      return [out];
+    finalMap: CLEFT,
+    frame,
+    /** The map at t: (rec, out, o) puts the place of the point `rec` (recOf) into out from o on. */
+    at(t) {
+      if (!(t > 0)) return (rec, out, o) => { out[o] = rec.dx; out[o + 1] = rec.dy; out[o + 2] = 0; };
+      const beta = crosscapSchedule(t, NO_CREASE, sched)[1], Z = t >= 1 ? zip.closed : sched[2] > 0 ? zip.at(t) : null;
+      return ({ dx, dy, xi, eta, zeta }, out, o) => {
+        const bx = dx + beta * (hx * xi - dx), by = dy + beta * (hy * eta - dy), bz = beta * hz * zeta;
+        if (!Z) { out[o] = bx; out[o + 1] = by; out[o + 2] = -bz; return; }
+        Z(xi, eta, zeta, p);
+        // (the zip has started while the bowl is still puffing: its move away from the bowl is added)
+        if (beta < 1) { p[0] += bx - hx * xi; p[1] += by - hy * eta; p[2] += bz - hz * zeta; }
+        out[o] = p[0]; out[o + 1] = p[1]; out[o + 2] = -p[2];
+      };
     },
+    doubleLine(t) { const line = zip.doubleLine(t); return line.length ? [line] : []; },
   };
 }
 
@@ -406,7 +355,7 @@ export function buildUnfoldCrosscapHyp(key) {
     domain: D,
     fold,
     M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece },
-    n, size: 1, print, printU: print, anchor: null, seamOf,
+    n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n),
     edges, creases: [], cuts: [], cutsFlat: [], cones,
     stops: fold.stops, duration: fold.duration,
@@ -423,10 +372,10 @@ export function buildUnfoldCrosscapHyp(key) {
 
 export function mapUnfoldCrosscapHyp(scene, t) {
   t = clamp01(t);
-  const { recs, fold } = scene.hyp.crosscap, { pos, n } = scene;
+  const { recs, fold } = scene.hyp.crosscap, { pos, n } = scene, put = fold.at(t);
   let bad = 0;
-  const place = (rec, arr, o) => { fold.put(rec, t, arr, o); bad += mendPoint(arr, o); };
-  for (let v = 0; v < n; v++) { fold.put(recs[v], t, pos, 3 * v); bad += mendPoint(pos, 3 * v); }
+  const place = (rec, arr, o) => { put(rec, arr, o); bad += mendPoint(arr, o); };
+  for (let v = 0; v < n; v++) place(recs[v], pos, 3 * v);
   for (const e of scene.edges) for (let i = 0; i < e.recs.length; i++) place(e.recs[i], e.out, 3 * i);
   for (const c of scene.cones) place(c.rec, c.p, 0);
   scene.axis = fold.doubleLine(t);

@@ -32,8 +32,8 @@
 //   *x   variant 'mobius': the band (waistR + w cos(u/2)) (cos u, sin u), w sin(u/2), w in [-halfH, halfH], tipped
 //        back by MOBIUS_TILT about the world's x (gl3-mesh.js's own number, read from there). Its half twist is left-handed. The Folding's own band is the mirror
 //        image (its ring is drawn in a left-handed frame: folds/roll.js, mobiusFold), and no motion takes a band to
-//        its mirror image without passing through itself: unfold.js asks The Folding for the other twist
-//        (tune.twist -1), which it has always offered.
+//        its mirror image without passing through itself: the page takes the other twist (TUNE.mobius.twist there),
+//        which The Folding has always offered.
 //   o    a ball with two ports and one handle: a tube of radius rho along tubes[0].path, from rim to rim.
 //   22*  a ball with two spikes and a neck that ends in the mirror's rim.
 //   xx   a ball with a pinched cap at either end of one axis (gl3-mesh.js, crosscapPoint).
@@ -456,7 +456,7 @@ function pouchPlan(scene, pose, feats) {
 function crosscapPlan(scene, pose) {
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
   const f = scene.fold.frame, map = scene.fold.finalMap;
-  if (!ball || !ball.ends || ball.shape || !f || !map || map.design !== 'cleft') return null;
+  if (!ball || !ball.ends || ball.shape || !f || !map) return null;
   const cap = ball.ends.find((e) => e.kind === 'cross'), spikes = ball.ends.filter((e) => e.kind === 'spike' && !e.cusp);
   if (!cap || !cap.front || spikes.length < 2 || ball.ends.length !== spikes.length + 1 || Math.abs(cap.dir[1]) > 1e-6 || cap.front[1] < 0.99999) return null;
   if (spikes.some((e) => Math.abs(e.dir[1]) > 1e-6)) return null;

@@ -633,7 +633,7 @@ export function buildUnfoldSph(key) {
     id: key,
     group: { id: key, fold: def.cross ? 'projective' : fold.still ? 'disc' : 'hinge', shape: def.shape },
     domain: null, fold: { still: fold.still, stops: fold.stops, duration: fold.duration },
-    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece }, n, size: 1, print, printU: print, anchor: null, seamOf,
+    M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece }, n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
     stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,

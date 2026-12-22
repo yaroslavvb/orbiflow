@@ -1,10 +1,11 @@
 // unfold.js — Flat (and hyperbolic via unfold-hyp.js) surface unfolding into tile and pattern. Pure: no DOM, no WebGL.
 
 import { BY_ID, GROUPS, latticeCoords } from './vendor/folding/groups.js';
-import { apply, meanOf, pointOf, twiceArea } from './vendor/folding/geom.js';
+import { apply, meanOf, twiceArea } from './vendor/folding/geom.js';
 import { buildDomain, makeWarp } from './vendor/folding/domain.js';
 import { buildMesh } from './vendor/folding/mesh.js';
 import { createFold, foldMeshOptions } from './vendor/folding/folds/index.js';
+import { CREASE } from './vendor/folding/folds/crosscap.js';
 import { printFor, printUniforms, DEFAULT_PATTERN } from './vendor/folding/pattern.js';
 import { replicationPlan, planCaption } from './vendor/folding/replicate.js';
 import { buildTiling3D, mapTiling3D, copyPlace, placePoint } from './vendor/folding/tiling3d.js';
@@ -37,7 +38,8 @@ export const canUnfold = (id) => typeof id === 'string' && (Object.prototype.has
 
 // ---- drawing constants & page look ----------------------------------------------------------------------------------
 const CREASE_SAMPLES = 13;
-const CREASE_FADE = { hinge: [0.45, 1], crosscap: [0.2, 0.47] };
+/** When a tile's creases fade, by its fold: the cross-cap's from its flap half closed to the half pillow. */
+const CREASE_FADE = { hinge: [0.45, 1], crosscap: [0.5 * CREASE.hingeEnd, CREASE.halfEnd] };
 export const LABEL_FADE = Object.freeze([0.12, 0.4]);
 export const PATTERN_LABELS = Object.freeze([1.5, 2.6]);
 const ZWSP = '​';
@@ -135,13 +137,9 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
     return sc;
   }
   const group = BY_ID[id];
-  const p = (group.presets && group.presets[0]) || { seed: group.center };
-  const seed = [+p.seed[0], +p.seed[1]], anchor = pointOf(p.anchor) || seed.slice();
-  const domain = buildDomain(group, { seed, metric: p.metric ? p.metric.slice() : undefined, warp: makeWarp(group, 0) });
-  // (the Möbius band: the page's own band is twisted the other way from The Folding's, and a band cannot be moved
-  // onto its mirror image. The Folding offers either twist; the page's is asked for: unfold-lead.js.)
-  const tune = group.fold === 'mobius' ? { twist: -1 } : null;
-  const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)), tune ? { anchor, tune } : { anchor });
+  const p = group.presets[0];
+  const domain = buildDomain(group, { seed: p.seed.slice(), metric: p.metric ? p.metric.slice() : undefined, warp: makeWarp(group, 0) });
+  const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)));
   const M = fold.mesh, n = M.n;                     // (draw from the fold's mesh: a fold may hand back a finer one)
   const size = domain.size || Math.sqrt(group.domainArea);
   let print = null;
@@ -185,7 +183,7 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   coneClasses(group, cones).forEach((k, i) => { cones[i].cls = k; });
 
   const scene = {
-    id, group, domain, fold, M, n, size, print, anchor, seamOf, printU: null,
+    id, group, domain, fold, M, n, size, print, seamOf, printU: null,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
     stops: fold.stops || [], duration: fold.still ? 0 : fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
@@ -289,15 +287,10 @@ export function mapUnfold(scene, t) {
 const BOTTLE_SEWN = 0.01;
 export const axisIsCrossing = (scene, t) => (scene && scene.group && scene.group.fold === 'klein' ? smooth((t - (1 - BOTTLE_SEWN)) / BOTTLE_SEWN) : 1);
 
-function creaseFade(foldType, fold) {
-  const T = foldType === 'crosscap' && fold && fold.times;
-  if (T && Number.isFinite(T.hingeEnd) && Number.isFinite(T.halfEnd) && T.hingeEnd > 0 && T.halfEnd > 0.5 * T.hingeEnd && T.halfEnd <= 1) return [0.5 * T.hingeEnd, T.halfEnd];
-  return CREASE_FADE[foldType] || null;
-}
 /** How strong the creases are at t: 1 while the tile bends there, 0 when the fold is complete. */
 export function creaseAlpha(scene, t) {
   if (typeof scene.fold.creaseAlpha === 'function') return scene.fold.creaseAlpha(t);
-  const f = creaseFade(scene.group.fold, scene.fold);
+  const f = CREASE_FADE[scene.group.fold];
   return f ? 1 - smooth((t - f[0]) / (f[1] - f[0])) : 1;
 }
 
@@ -356,12 +349,6 @@ export function unfoldPoints(scene) {
   }));
 }
 
-/** How far the paper's two sides are swapped at t (a tile that ends up turned over; ** turns its page on the way). */
-export function paperMix(fold, t = 1) {
-  if (!fold) return 0;
-  if (typeof fold.mirroredAt === 'function') return clamp01(fold.mirroredAt(clamp01(t)));
-  return fold.mirrored === true ? 1 : 0;
-}
 /**
  * A sheet is solid: nothing shows through it, and what lies behind it is not seen. His note of Fri 11 Dec 2026,
  * 22:06, on ∗532: "the ball has opacity I think that's unnecessary. Generally speaking, the unfolding shapes, I
@@ -376,12 +363,11 @@ export function linesThrough(scene, lines) {
   return lines;
 }
 /**
- * The renderer's style for the sheet at t. With a print: The Folding's paper, front teal and back sand in two tones
+ * The renderer's style for the sheet (the same at every t). With a print: The Folding's paper, front teal and back sand in two tones
  * each; solid, or nearly opaque where the shape passes through itself (sheetIsSolid). Without a print (one that
  * could not be made): its plain sheet, solid or translucent likewise.
  */
 export function paperOf(scene, t = 1, look = null, tone = 1) {
-  const m = paperMix(scene.fold, t), mix = (a, b) => a.map((c, i) => c * (1 - m) + b[i] * m);
   const solid = sheetIsSolid(scene), PRINT_OP = solid ? 1 : PRINT_OPACITY, PLAIN_OP = solid ? 1 : SURFACE_OPACITY;
   if (look && look.outside && look.inside) {
     // The page's look. The Folding's rule is kept (a sheet with two sides, and a tile that ends turned over swaps
@@ -391,35 +377,28 @@ export function paperOf(scene, t = 1, look = null, tone = 1) {
     // and its pattern are sand; a tile that does not fold (a kaleidoscope's), and the one-sided surfaces whose sheet
     // lies top side out (the Moebius band, the cross-cap), stay teal. tone: how much of the print's second tone
     // shows (0 none: one colour).
-    const topOut = (scene.seenTop > 0.5) !== (paperMix(scene.fold, 1) >= 0.5);
+    const topOut = scene.seenTop > 0.5;
     // (a one-sided surface that the page draws all in one colour starts its first leg so, and its sheet takes on its
     // second side on the way: mapLead)
     const own = scene.twoTone ?? 1, inside = own < 1 ? look.inside.map((c, i) => mix3(look.outside[i], c, own)) : look.inside;
     const q = (pair) => [pair[0], mix3(pair[0], pair[1], clamp01(tone))];
     const top = q(topOut ? look.outside : inside), under = q(topOut ? inside : look.outside);
-    const cols = { printFront: [mix(top[0], under[0]), mix(top[1], under[1])], printBack: [mix(under[0], top[0]), mix(under[1], top[1])] };
+    const cols = { printFront: top, printBack: under };
     // (fade: the rim of a surface that runs on without end, toward which its sheet pales as the page's figure does:
     // unfold-open.js. It goes with the colours, so a surface that has none puts the last one's down.)
     const fade = scene.fade ? { ...scene.fade, c: look.fade || [1, 1, 1] } : null;
-    const key = 'page|' + scene.id + '|' + m.toFixed(4) + '|' + clamp01(tone).toFixed(3) + '|' + [...top[0], ...under[0], ...(fade ? fade.c : [])].map((x) => x.toFixed(3)).join(',');
+    const key = 'page|' + scene.id + '|' + clamp01(tone).toFixed(3) + '|' + [...top[0], ...under[0], ...(fade ? fade.c : [])].map((x) => x.toFixed(3)).join(',');
     if (scene.print) {
       if (!scene.printU) scene.printU = printUniforms(scene.print);
       return { key, printKey: 'print|' + scene.id, colours: { opacity: PRINT_OP, fade, ...cols }, style: { print: scene.printU, opacity: PRINT_OP, fade, ...cols } };
     }
-    const plain = { opacity: PRINT_OP, fade, front: cols.printFront[0], back: cols.printBack[0] };
+    const plain = { opacity: PRINT_OP, fade, front: top[0], back: under[0] };
     return { key, printKey: 'plain|' + scene.id, colours: plain, style: { print: null, ...plain } };
   }
   if (scene.print) {
-    return {
-      key: 'print|' + scene.id + '|' + m.toFixed(4),
-      style: {
-        print: scene.printU || printUniforms(scene.print), opacity: PRINT_OP,
-        printFront: [mix(PRINT_FRONT_RGB[0], PRINT_BACK_RGB[0]), mix(PRINT_FRONT_RGB[1], PRINT_BACK_RGB[1])],
-        printBack: [mix(PRINT_BACK_RGB[0], PRINT_FRONT_RGB[0]), mix(PRINT_BACK_RGB[1], PRINT_FRONT_RGB[1])],
-      },
-    };
+    return { key: 'print|' + scene.id, style: { print: scene.printU || printUniforms(scene.print), opacity: PRINT_OP, printFront: PRINT_FRONT_RGB, printBack: PRINT_BACK_RGB } };
   }
-  return { key: 'plain|' + scene.id + '|' + m.toFixed(4), style: { print: null, opacity: PLAIN_OP, front: mix(SURFACE_FRONT, SURFACE_BACK), back: mix(SURFACE_BACK, SURFACE_FRONT) } };
+  return { key: 'plain|' + scene.id, style: { print: null, opacity: PLAIN_OP, front: SURFACE_FRONT, back: SURFACE_BACK } };
 }
 
 // ---- the pattern: the tile's copies round it (replicate.js, tiling3d.js) -------------------------------------------
@@ -550,22 +529,17 @@ const MOVE_WORDS = {
   hook: ['the neck hooks round to its other end, behind the wall', 'the neck hooks round to the wall'],
   closed: ['the two ends are sewn through the wall (dashed)', 'sewn through the wall'],
 };
-/** The move a fold is making at t, where it names its moves (the Klein bottle: folds/bottle.js, stage). */
-function foldWords(fold, t, short) {
-  const w = fold.stage && MOVE_WORDS[fold.stage(clamp01(t)).stage];
-  return w ? w[short ? 1 : 0] : '';
-}
 /**
  * What is being done at the state { t, tile }, in The Folding's words: on the fold's half, the moves of a fold that
- * names them (the Klein bottle); on the pattern's half, the motion that makes the copies now ("half-turn about a
- * 2-fold centre"). '' where nothing needs saying.
+ * names them (the Klein bottle: folds/bottle.js, stage); on the pattern's half, the motion that makes the copies now
+ * ("half-turn about a 2-fold centre"). '' where nothing needs saying.
  */
 export function wordsAt(scene, st, short = false) {
   if (!scene || !st) return '';
   if (scene.hyp) return wordsAtHyp(scene, st);
-  if (st.t > 0) return foldWords(scene.fold, st.t, short);
+  if (st.t > 0) return scene.fold.stage ? MOVE_WORDS[scene.fold.stage(st.t)][short ? 1 : 0] : '';
   if (st.tile > 1e-4 && st.tile < 1 - 1e-4) { const plan = tilingOf(scene).plan; return planCaption(plan, clamp01(st.tile) * plan.T, short); }
-  return foldWords(scene.fold, 0, short);
+  return '';
 }
 
 // ---- the first leg: The Folding's coordinates laid on the page's figure ---------------------------------------------
