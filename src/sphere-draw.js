@@ -14,7 +14,8 @@ import {
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
-import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
+import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './paint-2d.js';
+import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';

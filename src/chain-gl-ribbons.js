@@ -4,7 +4,7 @@
 import { scaleMax, RADIAL_ID } from './chart.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
-import { ringStep } from './disc-paint-2d.js';
+import { ringStep } from './paint-2d.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];

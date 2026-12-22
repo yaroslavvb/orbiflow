@@ -35,7 +35,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent } from './chain-gl-layers.js';
 import { createPixelProbe } from './chain-gl-probe.js';
-import { conesByFeature } from './disc-paint-2d.js';
+import { conesByFeature } from './paint-2d.js';
 
 import { perf } from './perf.js';
 

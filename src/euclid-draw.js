@@ -14,7 +14,9 @@ import {
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './paint-2d.js';
+import { strokeChosen } from './disc-paint-2d.js';
+import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
 

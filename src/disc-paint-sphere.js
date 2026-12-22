@@ -6,7 +6,8 @@ import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, ka
 import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk, globeLightInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, EDGE_MIN, strokeRim, shadeLimb } from './paint-2d.js';
+import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 

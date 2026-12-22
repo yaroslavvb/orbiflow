@@ -1,0 +1,329 @@
+// paint-2d.js — what the 2D painters share (disc-paint-2d.js, euclid-draw.js, sphere-draw.js, disc-paint-sphere.js), and
+// the WebGL overlays with them: how a chart is opened, its rim and its shade, the outline of a comma, a collar's tiers, a
+// woven pile, marks that fade out.
+
+import { projectInto, BAND_ID, bandLineScale } from './chart.js';
+import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
+import { commaRoundKeep } from './chain-gl-geom.js';
+
+export const TAU = 2 * Math.PI;
+
+/**
+ * Begin the picture of a flat chart (the sphere's, or one of the plane's projected ones): clip to its disc, or to the
+ * window, on the ground's colour, or, where `ground` is null, over what is painted there already.
+ */
+export function openChart(ctx, { W, H, cx, cy, Rpx }, disc, ground) {
+  ctx.save();
+  ctx.beginPath();
+  if (disc) ctx.arc(cx, cy, Rpx, 0, TAU); else ctx.rect(0, 0, W, H);
+  if (ground !== null) { ctx.fillStyle = ground; ctx.fill(); }
+  ctx.clip();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+}
+
+/**
+ * The rim of a picture: the disc's circle (cx, cy, Rpx), or with isUhp the half-plane's edge, the line y = y0 across
+ * the width W. 1.2 px wide in the hyperbolic charts, 1.3 on the sphere's discs and the projected flat charts. (disc.js's
+ * kept rim of the hyperbolic plane is written out still: test/pane-tape.test.js spoils that text to prove its tape;
+ * sphere-gl.js lays the globe's rim with the same ink in GL.)
+ */
+export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0, bandUpright = false, xLeft = 0, xRight = 0, H = 0) {
+  ctx.beginPath();
+  if (isUhp) { ctx.moveTo(0, y0); ctx.lineTo(W, y0); }
+  else if (isBand) {
+    if (bandUpright) { ctx.moveTo(xLeft, 0); ctx.lineTo(xLeft, H); ctx.moveTo(xRight, 0); ctx.lineTo(xRight, H); }
+    else { ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, yTop); ctx.lineTo(W, yTop); }
+  }
+  else if (Rpx > 1e6) return;
+  else ctx.arc(cx, cy, Rpx, 0, TAU);
+  ctx.lineWidth = width; ctx.strokeStyle = rimInk(dark); ctx.stroke();
+}
+
+/** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. */
+export function shadeLimb(ctx, cx, cy, Rpx, dark) {
+  const shade = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
+  ctx.fillStyle = shade; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
+}
+
+// A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows
+// six of them (his note, Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make
+// it smoother"). A copy this many px large or more is drawn as a curve instead: from the middle of each side to the
+// middle of the next, bent towards the corner between them (a quadratic with the corner as its control point). The
+// curve touches every side at its middle, so the round of the head, six sides to the half turn, becomes a circle to
+// one part in a thousand; the tail's tip, where the outline has the same point twice, stays a point. It costs two additions a
+// point and no square root (the closed Catmull-Rom spline of the pane was measured first: half as much again on a
+// flat pattern's paint). A smaller copy's sides are under 2 px long, where a corner cannot be told from a curve: it
+// keeps its straight sides, so the thousands of small ones near the rim cost what they did.
+// And a curve needs fewer points than straight sides do: along a comma's two long sides, which turn 5 to 10 degrees
+// a point, every second or third point carries it (roundKeep), so a comma is some twenty curves where it was thirty
+// lines, and the picture paints as fast as it did.
+export const COMMA_ROUND_PX = 3.5;
+const ROUND_KEEP = new WeakMap();
+
+/** Which points of a closed outline its curve is led by (chain-gl-geom.js commaRoundKeep), worked out once for an outline. */
+export function roundKeep(poly, hyp = false) {
+  let keep = ROUND_KEEP.get(poly);
+  if (!keep) ROUND_KEEP.set(poly, keep = Int16Array.from(commaRoundKeep(poly, hyp)));
+  return keep;
+}
+
+/**
+ * The curve of a closed outline, for a test or another drawer: path gets moveTo, quadraticCurveTo and closePath.
+ * xs, ys: the outline's n points in px (a point given twice running stays a corner).
+ */
+export function roundOutline(path, xs, ys, n) {
+  if (n < 3) { for (let i = 0; i < n; i++) { if (i) path.lineTo(xs[i], ys[i]); else path.moveTo(xs[i], ys[i]); } if (n > 1) path.closePath(); return; }
+  const mx0 = (xs[0] + xs[1]) / 2, my0 = (ys[0] + ys[1]) / 2;
+  path.moveTo(mx0, my0);
+  for (let i = 1; i < n; i++) { const j = i + 1 === n ? 0 : i + 1; path.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[j]) / 2, (ys[i] + ys[j]) / 2); }
+  path.quadraticCurveTo(xs[0], ys[0], mx0, my0);
+  path.closePath();
+}
+
+/** How much of the window (its shorter side, minDim px) a comma's box takes: the most of all is kept, for the page's comma-screen-fill. */
+export function noteSpan(commaStats, minX, maxX, minY, maxY, minDim) {
+  const span = Math.max(maxX - minX, maxY - minY) / minDim;
+  if (span > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = span;
+}
+
+/** A feature's commas, all in one path: the dark ones that lie `under` the others, or its own, lit when it is chosen. */
+export function paintFigures(ctx, path, color, under, chosen, { edge, dark, over }) {
+  if (under) { ctx.fillStyle = edgeInk(color, edge); ctx.fill(path); return; }
+  if (chosen) { ctx.strokeStyle = markGlowInk(dark); ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
+  if (!over) { ctx.fillStyle = color; ctx.fill(path); }
+}
+
+// The ink of the lines to a corner at infinity, by how far they are drawn from the corner's place on the rim: none
+// within some r0, all of `ink` from r1 = r0 sqrt(ratio) on, and between the two as the room a line has there, which
+// goes as the square of that distance (see where the mirror of a crown is drawn). As the colour stops of a radial
+// gradient from r0 to r1; null for an ink that is not written rgb(...) or rgba(...): its lines are drawn in full.
+// `least` (0 to FADE_LEVELS): the lines keep that many parts in FADE_LEVELS of their ink wherever they are.
+export const FADES = new Map(), FADE_LEVELS = 8;
+export function fadeStops(ink, ratio, least = 0) {
+  const key = ink + '|' + ratio + '|' + least;
+  let stops = FADES.get(key);
+  if (stops !== undefined) return stops;
+  const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(ink);
+  stops = null;
+  if (m) {
+    const q = Math.sqrt(ratio), full = m[4] === undefined ? 1 : +m[4], N = 8;
+    stops = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, u = 1 + t * (q - 1); stops.push([t, `rgba(${m[1]},${m[2]},${m[3]},${(full * Math.max(least / FADE_LEVELS, (u * u - 1) / (ratio - 1))).toFixed(4)})`]); }
+  }
+  FADES.set(key, stops);
+  return stops;
+}
+
+/** The line round a filled shape: its least width on the screen (px), and the least it is taken for (it is that much fainter). */
+export const EDGE_MIN = 0.8, EDGE_FLOOR = 0.2;
+/** A band of the weave narrower than this where it is widest (px) is left out. */
+export const BAND_MIN = 0.6;
+
+const mixHex = (a, b, t) => {
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (s) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+};
+/** The ink of a coloured shape's dark edge: its colour, most of the way to the theme's edge colour. */
+export const edgeInk = (col, edge) => mixHex(col, edge, 0.62);
+/** A band laid as two shapes: its dark edge, then the band in its colour. */
+export function fillBand(ctx, rim, body, col, edge) {
+  ctx.fillStyle = edgeInk(col, edge); ctx.fill(rim);
+  ctx.fillStyle = col; ctx.fill(body);
+}
+
+/**
+ * The weave's widths, of a band `half` wide to each side: its dark edge's, its glow's when it is chosen, and the gap's
+ * that it cuts into the bands below it. In the plane each is a little wider besides, by the screen (pxE: how many css
+ * pixels a unit is drawn; Infinity in the hyperbolic plane, where nothing is added).
+ */
+export const BAND_RIM = 1.34, BAND_GLOW = 2.3;
+export const rimHalf = (half, pxE) => half * BAND_RIM + 0.55 / pxE;
+export const glowHalf = (half, pxE) => half * BAND_GLOW + 2 / pxE;
+export const gapHalf = (half, gap, pxE) => rimHalf(half, pxE) + half * gap + 0.6 / pxE;
+/** Is a band of the hyperbolic weave, `half` wide to each side of the line whose normal is n, left out: too narrow to draw, or beside the half-plane's window? */
+export function bandLeftOut(G, W, Rpx, n, half) {
+  if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
+  if (G.chartId === 1) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
+  return 2 * half * Rpx < BAND_MIN * ((G.chartId === 2 ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
+}
+/** The same in the half-plane, of a normal turned as the picture is. */
+export function uhpBandLeftOut(G, W, nx, ny, nz, half) {
+  const a = nz - ny, absA = Math.abs(a);
+  if (absA <= 1e-7) return false;
+  const rc = 1 / absA, uc = nx / a, ro = rc * Math.cosh(2.5 * half);
+  return 2 * half * G.S * rc < BAND_MIN || G.cx + G.S * (uc + ro) < -20 || G.cx + G.S * (uc - ro) > W + 20;
+}
+/** A part of a woven pile over what is painted already: the gap round it in the ground's colour, its dark edge, then itself. */
+export function paintOver(ctx, q, col, ground, edge) {
+  ctx.fillStyle = ground; ctx.fill(q.halo);
+  fillBand(ctx, q.rim, q.body, col, edge);
+}
+/** A woven pile's groups { g, halo, rim, body, any }, the lowest first; the chosen (g.on) are left for paintChosenBands. */
+export function paintPile(ctx, pile, ground, edge) {
+  let below = false;
+  for (const q of pile) {
+    if (q.g.on || !q.any) continue;
+    if (below) paintOver(ctx, q, q.g.color, ground, edge); else fillBand(ctx, q.rim, q.body, q.g.color, edge);
+    below = true;
+  }
+}
+/** The chosen groups of a woven pile: over everything, in the glow of a chosen collar. */
+export function paintChosenBands(ctx, pile, edge, dark) {
+  for (const q of pile) {
+    if (!q.g.on || !q.any) continue;
+    ctx.fillStyle = glowInk(dark); ctx.fill(q.glow);
+    fillBand(ctx, q.rim, q.body, q.g.color, edge);
+  }
+}
+
+/** No points, lines or strands. */
+export const NONE = Object.freeze([]);
+/** How many features a draw paints: as many as have names, or, before there are any, as the collar has. */
+export const featureCount = (o) => (o.colors && o.colors.length && o.names ? o.names.length : o.collar ? o.collar.length : 0);
+/** The copies of each of the n features in a scene. */
+export function conesByFeature(sc, n) {
+  const byF = Array.from({ length: n }, () => []);
+  for (const c of (sc && sc.cones) || []) if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
+  return byF;
+}
+/** Where a feature's collar is laid: at its copies (byF[f]), and at its rims, which the scene gives in `rims` (a mirror's or a neck's rim is laid along its line turn by turn). */
+export const collarPlaces = (sc, byF, f) => (sc && sc.rims && sc.rims.length ? (byF[f] || NONE).concat(sc.rims.filter((c) => c.f === f)) : (byF[f] || NONE));
+
+export function recordMarkStat(markStats, ord, x, y, r, ang, corner) {
+  markStats.n[ord] = (markStats.n[ord] || 0) + 1;
+  if (!markStats.big[ord] || r > markStats.big[ord].r + 1e-9) {
+    markStats.big[ord] = { x, y, r, ang, corner: !!corner };
+  }
+}
+
+/** Which rings to draw of rings `gap` px apart: every one, or, where two would stand less than seven pixels apart, every second one, and so on. */
+export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 4 : 8);
+/** A step along a strand: `want` points, brought down to 8, 4, 2 or 1. */
+export const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
+
+/** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them, finer the fainter. */
+export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid) {
+  if (isFluid) {
+    ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
+    ctx.strokeStyle = markRimInk(dark);
+    ctx.globalAlpha = mult;
+    ctx.stroke(path);
+  }
+  ctx.fillStyle = ink; ctx.globalAlpha = markFill(isFluid) * mult; ctx.fill(path);
+}
+
+/** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
+export const outlinesFirst = (collar) => !!(collar && (collar.outlineOnly || (Array.isArray(collar) && collar.some((c) => c && c.outlineOnly))));
+
+export function bucketInMap(map, w, invLn2, bucketStep) {
+  const b = Math.round(Math.log(w) * invLn2);
+  let entry = map.get(b);
+  if (!entry) { entry = { b, w: Math.pow(2, b / bucketStep), d: new Path2D() }; map.set(b, entry); }
+  return entry;
+}
+
+/** One colour of a collar: its ribbons, its thin dark lines ('edge') and its plain lines, each by width (bucketInMap), and its filled shapes. */
+const newTier = () => ({ buckets: new Map(), lines: new Map(), plains: new Map(), body: null });
+/** Where a strand of this look is laid in a tier: a line of some width into tierMap, a filled shape into tierBody. */
+export const tierMap = (t, look) => (look === 'edge' ? t.lines : look === 'plain' ? t.plains : t.buckets);
+export const tierBody = (t) => t.body || (t.body = new Path2D());
+
+/**
+ * The tiers of a feature's collar, one to each colour it is painted in (byCol, in the order the colours came). A collar
+ * of one colour has one, `base`, under `col`. In one of many a strand takes, copy by copy, the coset's colour or that of
+ * the side the copy shows (viewFlip: the picture itself is turned over), and base is a tier that is not painted.
+ * of(poly, c): the tier of the strand poly at the copy c.
+ */
+export function collarTiers(got, strands, col, viewFlip) {
+  const flipCol = got.flipColor || null, cosetCols = got.cosetColors || null, base = newTier(), byCol = new Map();
+  const many = !!(flipCol || cosetCols || strands.some((s) => s && (s.color || s.flipColor)));
+  if (!many) { byCol.set(col, base); return { base, byCol, many, of: () => base }; }
+  const colOf = (poly, c) => {
+    if (cosetCols && c.coset !== undefined) return cosetCols[c.coset % cosetCols.length];
+    const T = c.T, flipped = (T[0] * T[4] - T[1] * T[3] < 0) !== viewFlip;
+    return flipped ? (poly.flipColor || flipCol || poly.color || col) : (poly.color || col);
+  };
+  const of = (poly, c) => {
+    const key = colOf(poly, c);
+    let t = byCol.get(key);
+    if (!t) byCol.set(key, (t = newTier()));
+    return t;
+  };
+  return { base, byCol, many, of };
+}
+
+/** Paint a collar's tiers, colour by colour: under them all the glow of a chosen feature (sel). fine: a ribbon thinner than half a pixel is drawn that much fainter. */
+export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine) {
+  if (sel) {
+    ctx.strokeStyle = glowInk(dark);
+    for (const t of byCol.values()) {
+      for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
+      for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
+      for (const bp of t.plains.values()) { ctx.lineWidth = bp.w + 4; ctx.stroke(bp.d); }
+    }
+  }
+  let curAlpha = 1;
+  const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
+  for (const [col, { buckets, lines, plains, body }] of byCol) {
+    if (body) { ctx.fillStyle = col; ctx.fill(body); }
+    ctx.strokeStyle = edgeInk(col, edge);
+    for (const bp of buckets.values()) {
+      const w = Math.max(0.5, bp.w);
+      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
+      ctx.lineWidth = w + (fine ? Math.max(w * 0.34, Math.min(1.1, 0.55 * bp.w)) : Math.max(1.1, w * 0.34));
+      ctx.stroke(bp.d);
+    }
+    for (const bp of lines.values()) {
+      ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
+      setAlpha(Math.min(1, bp.w / EDGE_MIN));
+      ctx.stroke(bp.d);
+    }
+    ctx.strokeStyle = col;
+    for (const bp of buckets.values()) {
+      setAlpha(fine ? Math.min(1, bp.w / 0.5) : 1);
+      ctx.lineWidth = Math.max(0.5, bp.w);
+      ctx.stroke(bp.d);
+    }
+    setAlpha(1);
+    for (const bp of plains.values()) { ctx.lineWidth = bp.w; ctx.stroke(bp.d); }
+  }
+}
+
+export function projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, out) {
+  if (!hypK) { out[0] = cx + scaleE * pt[0]; out[1] = cy - scaleE * pt[1]; out[2] = scaleE; return; }
+  if (isDisc) { const k = Rpx / (1 + pt[2]); out[0] = cx + k * pt[0]; out[1] = cy - k * pt[1]; out[2] = k; return; }
+  projectInto(G, pt, out);
+}
+
+/**
+ * Compute mark stats (counts per order, largest per order, plain dot count) matching `paintCones`
+ * for frames whose marks were drawn on WebGL2.
+ */
+export function computeMarkStatsFromArgs(a) {
+  const out = { n: {}, big: {}, dots: 0 };
+  const { conesShown, ords, markFrames, hypK, isDisc, isUhp, isBand, G, W, cx, cy, Rpx, scaleE, chart, uhpAngle, mu, big, over } = a;
+  const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
+  const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE);
+  const _p = [0, 0, 0];
+  for (let i = 0; i < conesShown.length; i++) {
+    const c = conesShown[i];
+    if (isPort(c) || isBend(c, ords)) continue;
+    if (over && !(big && big.has(c.f))) continue;
+    projectPt2D(G, c.p, hypK, isDisc, cx, cy, Rpx, scaleE, _p);
+    const px = _p[0], py = _p[1], k = _p[2];
+    if ((isUhp || isBand) && (px < -20 || px > W + 20 || py < -20 || py > G.y0 + 20)) continue;
+    const isBig = !!(big && big.has(c.f));
+    const ord = ords ? ords[c.f] : 0;
+    const rRes = isBig ? largeMarkSize(k, kRef, unitOf(c)) : plainMarkSize(k, kRef, unitOf(c), big);
+    if (!(rRes.alpha > 0)) continue;
+    const rr = rRes.r;
+    const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
+    if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
+    recordMarkStat(out, ord, px, py, rr, ring ? 0 : markTurn(c, markFrames, hypK, chart, uhpAngle, G), c.corner);
+  }
+  return out;
+}

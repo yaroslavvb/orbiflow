@@ -23,7 +23,7 @@ import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { globeMarkRadius, sphereMarkFade } from './sphere-marks.js';
-import { featureCount, conesByFeature, collarPlaces } from './disc-paint-2d.js';
+import { featureCount, conesByFeature, collarPlaces } from './paint-2d.js';
 import { plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
 import { sphereMarksWithout } from './gen-omit.js';
 import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris } from './sphere-cube-faces.js';

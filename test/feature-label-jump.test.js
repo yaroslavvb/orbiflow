@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFeatureLabelTracker } from '../src/feature-label-jump.js';
-import { createCopyLabelChooser } from '../src/disc-paint-2d.js';
+import { createCopyLabelChooser } from '../src/copy-labels.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { computeCameraFidelityMotion } from '../src/fidelity-math.js';

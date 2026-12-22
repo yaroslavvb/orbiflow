@@ -4,7 +4,7 @@ import { bandLineScale } from './chart.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb } from './gl-math.js';
 import { unitLn } from './hyp.js';
-import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut } from './disc-paint-2d.js';
+import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut } from './paint-2d.js';
 import { WEAVE_FLOATS, WEAVE_VERTS, toColor3, bindChartProgram, uploadSubBuf } from './chain-gl-insts.js';
 
 function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
