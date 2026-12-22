@@ -4,8 +4,8 @@
 // each other line for line. Two builds that write the same log did the same, as far as the stand-in can tell.
 //
 // Its use: the first proof of a refactor of the page (src/page*.js, its cards, menus and panes), and the cheapest. No
-// browser, no graphics card: fifty addresses of 13,000 lines each take a few minutes, on any machine, and the answer is a
-// line, not a picture that looks alike.
+// browser, no graphics card: a walk is ten thousand lines and takes a few seconds of one processor, on any machine, and the
+// answer is a line, not a picture that looks alike. The sample takes about a minute, all the walks about ten.
 //
 //   node tools/page-twin.mjs --against <commit>     builds that commit and the tree you stand in, and plays both; exit 0:
 //                                                   the same at every address; 1: where each address parts, with the lines
@@ -16,8 +16,8 @@
 //   node tools/page-twin.mjs --list                 the walks (those --sample plays are marked)
 //   node tools/page-twin.mjs --coverage             what of each file of src/ no walk ran: what an exit 0 cannot prove
 //
-//   --sample (default)  a dozen walks that reach every geometry, each family of prints, a change of chart, Play, a cut,
-//                       Zip it up and Unfold, the ball, a phone and an iPad
+//   --sample (default)  thirteen walks (tools/lib/page-twin/sample.mjs) that reach every geometry, each family of prints, a
+//                       change of chart, Play, a cut, Zip it up and Unfold, the ball, a phone and an iPad
 //   --full              all of them: fifty addresses under a hand drawn from a seed (tools/lib/page-twin/walks.mjs) and the
 //                       tours, each through one part of the page on purpose (tours.mjs)
 //   --filter <text>     only the walks whose name or address holds the text (of all of them, unless --sample is given too)

@@ -259,6 +259,10 @@ test('two logs: the flags in another order pass and are counted; a flag of anoth
   isSame([...LOG], {});
   isSame(changed([5, 'says flags {"q":{"r":2},"p":1}'], [12, '  gives {"n":1,"flags":{"q":2,"p":1}}']), { [LISTS]: 2 });
   parts(changed([5, 'says flags {"q":{"r":3},"p":1}']), 'the opening', 5);
+  // bare, as the page's own object answers with them: they are known by their names, which have a dot
+  const turned = (x, y) => compareLogs([`  gives {${x},${y}}`], [`  gives {${y},${x}}`]);
+  assert.deepEqual([...turned('"p.a":1', '"p.b":{"def":2}').passed], [[LISTS, 1]]);
+  assert.equal(turned('"p.a":1', '"b":2').same, false);
   parts(changed([12, '  gives {"flags":{"p":1,"q":2},"n":1}']), 'the walk', 12, 'the members of anything else keep their order');
 });
 

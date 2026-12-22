@@ -1,16 +1,19 @@
-// sample.mjs — the dozen walks of --sample, by name: every geometry, every print, a change of chart, Play, a cut and its card,
-// Zip it up and Unfold, the ways home and the paths, Draw, the field, on his laptop, an iPad and a phone.
+// sample.mjs — the walks of --sample, by name: thirteen that reach the most of the page for their time. Every geometry and most
+// charts; all the prints on the ball and on a frieze; a cut and its card, Zip it up and Unfold, the ways home and the paths,
+// Play, Draw, a replayed episode, what the page sends; his laptop, an iPad and a phone. On Mon 21 Dec 2026 they ran 64 % of
+// the text of src/, and all the walks together 77 % (`--coverage` says of what).
 export const SAMPLE = [
-  '01 laptop #k=3333&print=chain',
-  '32 laptop #k=442&print=jets&play=1&visc=0.4&wells=3&jets=fill&at=a',
-  'prints of the disc',
+  '19 laptop #k=23i&chart=uhp&print=jets',
+  '22 laptop #k=3333&print=kagome',
   'charts of the disc',
-  'cuts of the plane',
+  'cuts',
   'folding views of a pillow',
-  'charts of a frieze',
-  'a rosette',
+  'prints of a frieze',
+  'ways home and paths round the ring',
   'charts of the ball',
+  'prints of the ball',
+  'charts of a rosette',
   'drawing on the plane',
-  'the field on a phone',
-  'a pencil in a frame',
+  'a replayed episode',
+  'what a phone sends',
 ];

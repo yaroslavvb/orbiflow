@@ -53,6 +53,13 @@ const cuts = (press = '#cut') => [
   ...click('#cards .show', 0, 34), ...run(`return o.join(${FIRST_CUT})`, 30), ...click('#cards button', 3, 20),
   ...click('#cards button', 4, 20), ...click('#startover', 0, 20), ...run('o.setDecompose(false)', 8),
 ];
+/** The same with the Surface in front, which is drawn anew as a slider moves and as the scissors come and go. */
+const cutsInFront = () => [
+  mark('cuts in front'), ...run('o.setMain("surface")', 8), ...run('o.setDecompose(true)', 24), ...click('#feats .feat', 0),
+  ...click('#feats .feat', 1), ...click('#cut', 0, 40), ...run('return o.state().cuts', 1), ...range('#cards input', [0.3, 0.5, 0.42]), ...rest(20),
+  ...range('#cards input', [0.7, 0.45], 1), ...rest(20), ...drag(0.2, 0.1, 8), ...rest(12), ...run('o.setDecompose(false)', 24),
+  ...run('o.setDecompose(true)', 24), ...run(`return o.join(${FIRST_CUT})`, 30), ...run('o.setDecompose(false)', 24),
+];
 const home = () => [
   mark('home'), ...run('o.centre.open()', 6), ...over('#centre-pop button', 1), ...over('#centre-pop button', 2),
   ...away(), ...click('#centre-pop button', 1, 10), ...drag(0.12, 0.05, 6), ...click('#reset2', 0, 10),
@@ -272,6 +279,8 @@ export const TOURS = [
   tour('prints of the disc', '#k=2223&print=chain', [...prints(PRINTS), ...run('o.goOn(true)', 20), ...prints(['weave', 'jets', 'ripples'])]),
   tour('cuts', '#k=33333&print=chain', cuts()),
   tour('cuts in the band', '#k=oo&print=chain&chart=band', [...cuts('#cut2'), ...run('o.show(0)', 34)]),
+  tour('cuts with the Surface in front', '#k=33333&print=chain', cutsInFront()),
+  tour('cuts of a handle with the Surface in front', '#k=oo&print=weave', cutsInFront()),
   tour('ways home', '#k=2223&print=chain', [...home(), ...run('o.setChart("band")', 5), ...home()]),
   tour('paths', '#k=3333&print=weave', [...paths(), ...run('o.setChart("uhp")', 6), ...paths()]),
   tour('folding views', '#k=3333&print=chain', folds()),

@@ -3,8 +3,8 @@
 // The logs are the same when every line is, in its order, but for two things that a build may do differently and still do
 // the same. Each is counted, and the verdict says how often it was let pass:
 //
-//   the order of the flags and the knobs   orbiflow.flags.get() and knobs.get() list them in the order in which the
-//                      modules that define them run, and any module that is moved or split changes it. They are read by name.
+//   the order of the flags and the knobs   window.orbiflow lists them, and their definitions, in the order in which the modules
+//                      that define them run, and any module that is moved or split changes it. They are read by name.
 //   the order in which different things are listened to and watched   which of two elements is given its listener first, or
 //                      whether an observer was set before it, is told by nothing. On one thing and for one kind of event the
 //                      order is the order the listeners are called in, and observers of one kind are told in the order they
@@ -20,16 +20,16 @@ const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners 
 export const OPENING = 'an opening in another order';
 
 const LISTING = /^(says (?:flags|knobs) |\s*gives )(\{.*\})$/;
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** The flags or the knobs: by what holds them, or by their names, which alone have a dot in them (gl3.meshLod). */
+const isList = (key, v) => isObject(v) && (key === 'flags' || key === 'knobs' || Object.keys(v).every((name) => /^[a-z]\w*\.\w/i.test(name)));
 /** A line that lists the flags or the knobs, with each list in the order of the names; null where it lists none. */
 function listsInOrder(line) {
   const m = LISTING.exec(line);
-  if (!m || (m[1].trim() === 'gives' && !/"(?:flags|knobs)":\{/.test(m[2]))) return null;
+  if (!m) return null;
   const inOrder = (list) => Object.fromEntries(Object.entries(list).sort(([a], [b]) => (a < b ? -1 : 1)));
-  const isList = (key, v) => (key === 'flags' || key === 'knobs') && v && typeof v === 'object' && !Array.isArray(v);
-  try {
-    const all = JSON.parse(m[2], (key, v) => (isList(key, v) ? inOrder(v) : v));
-    return m[1] + JSON.stringify(m[1].startsWith('says') ? inOrder(all) : all);
-  } catch { return null; }
+  const [, said, list] = m, top = /flags|knobs/.exec(said)?.[0] ?? '';
+  try { return said + JSON.stringify(JSON.parse(list, (key, v) => (isList(key || top, v) ? inOrder(v) : v))); } catch { return null; }
 }
 const RULES = [{
   name: LISTS,
