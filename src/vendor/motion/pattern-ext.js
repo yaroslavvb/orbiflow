@@ -46,7 +46,7 @@ import {
   parabolicJumpDisc, maxCuspDepthDisc,
 } from './ideal.js';
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
-import { mix3, smoothstep } from '../../gl-math.js';
+import { combine3, mix3, smoothstep } from '../../gl-math.js';
 import { sizeCanvas } from '../../gl-utils.js';
 import { calmMotion } from '../../browser.js';
 
@@ -131,11 +131,11 @@ const css = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 25
 
 const hypLerp = (G, a, b, u) => {
   const d = G.dist(a, b);
-  if (d < 1e-3) return G.norm([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
+  if (d < 1e-3) return G.norm(mix3(a, b, u));
   const e2 = Math.exp(-2 * d), invDen = 1 / (1 - e2);
   const wa = (Math.exp(-u * d) - Math.exp((u - 2) * d)) * invDen;
   const wb = (Math.exp(-(1 - u) * d) - Math.exp(-(1 + u) * d)) * invDen;
-  return G.norm([wa * a[0] + wb * b[0], wa * a[1] + wb * b[1], wa * a[2] + wb * b[2]]);
+  return G.norm(combine3(wa, a, wb, b));
 };
 
 

@@ -17,6 +17,7 @@ import { ORIGIN, apply, dist, footOn, frameAt, frameToward, inv, mcross, mdot, m
 import { closedLines, funnelAt, funnelled, isFunnel, isHalfFunnel } from './tree.js';
 import { scene } from './pattern.js';
 import { settle, shift } from './model.js';
+import { combine3 } from './gl-math.js';
 
 /** Two lines this near are one (the larger of the differences of their normals, for lines near the middle). */
 const SAME = 1e-4;
@@ -25,7 +26,7 @@ export const MIRROR_MOST = 3.1;
 const offOf = (n) => Math.abs(Math.asinh(n[2]));
 const sameLine = (a, b) => { const d = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])), e = Math.max(Math.abs(a[0] + b[0]), Math.abs(a[1] + b[1]), Math.abs(a[2] + b[2])); return Math.min(d, e) < SAME * (1 + Math.abs(a[2])); };
 /** Is the plane just beyond the line, on the side its normal shows, an open funnel? */
-const opens = (geo, n) => { const f = footOn(ORIGIN, n), c = Math.cosh(0.08), s = Math.sinh(0.08); return !!funnelAt(geo, unitPt([c * f[0] + s * n[0], c * f[1] + s * n[1], c * f[2] + s * n[2]])); };
+const opens = (geo, n) => !!funnelAt(geo, unitPt(combine3(Math.cosh(0.08), footOn(ORIGIN, n), Math.sinh(0.08), n)));
 
 /** The lines of the surface that a shorter look finds, then a longer one: 237 has a few hundred copies of its piece in 3.4 and five thousand in 5.5. */
 const REACH = [2.4, 3.4, 4.4, 5.5, 7];

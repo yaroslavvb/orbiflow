@@ -113,6 +113,9 @@ export const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 /** The 3-vector `a`, `s` times as long, as a new array. */
 export const scale3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 
+/** `ka` times `a` and `kb` times `b`, added (3-vectors), as a new array. */
+export const combine3 = (ka, a, kb, b) => [ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]];
+
 /** The length of a 3-vector. */
 export const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
 

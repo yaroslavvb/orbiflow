@@ -39,7 +39,7 @@ import { modelOfEuclid, defaultEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { hasPantsFlat, flatPantsAt, flatFill } from './pants-flat.js';
-import { add3, cross3, det3, dot3, norm3 } from './gl-math.js';
+import { add3, combine3, cross3, det3, dot3, norm3 } from './gl-math.js';
 
 /** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
 export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;
@@ -284,7 +284,7 @@ function roundPieces(tri) {
 /** The great arc from a to b as points a tenth of a radian apart at most (without b). */
 function arc3(a, b) {
   const w = ang3(a, b), k = Math.max(1, Math.ceil(w / 0.1)), s = Math.sin(w), out = [];
-  for (let j = 0; j < k; j++) { const t = j / k, u = s > 1e-9 ? Math.sin((1 - t) * w) / s : 1 - t, v = s > 1e-9 ? Math.sin(t * w) / s : t; out.push(norm3([u * a[0] + v * b[0], u * a[1] + v * b[1], u * a[2] + v * b[2]])); }
+  for (let j = 0; j < k; j++) { const t = j / k, u = s > 1e-9 ? Math.sin((1 - t) * w) / s : 1 - t, v = s > 1e-9 ? Math.sin(t * w) / s : t; out.push(norm3(combine3(u, a, v, b))); }
   return out;
 }
 

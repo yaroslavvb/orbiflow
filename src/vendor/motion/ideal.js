@@ -5,6 +5,7 @@
 // the numbers it gave before.
 
 import { psuInv, psuMul, psuRot, psuFrame } from '../psu.js';
+import { combine3 } from '../../gl-math.js';
 
 const PI = Math.PI;
 
@@ -54,7 +55,7 @@ export function footOnAny(p, a, b) {
 export function pointTowardIdeal(p, X, d) {
   const c = Math.max(1e-15, -ldot(p, X));
   const k = Math.exp(-d), s = Math.sinh(d) / c;
-  return normFinite([k * p[0] + s * X[0], k * p[1] + s * X[1], k * p[2] + s * X[2]]);
+  return normFinite(combine3(k, p, s, X));
 }
 
 /** Exact PSU(1,1) frame along directed geodesic a -> b (finite-finite, finite-ideal, ideal-finite, or ideal-ideal). */

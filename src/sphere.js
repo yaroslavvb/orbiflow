@@ -6,7 +6,7 @@ import { analyse, tiles as symTiles } from './vendor/sym/orbifold.js';
 import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
-import { clamp, dot3, cross3, norm3, rodrigues } from './gl-math.js';
+import { clamp, combine3, dot3, cross3, norm3, rodrigues } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
 
 export const TAU = 2 * Math.PI;
@@ -568,7 +568,7 @@ function sampleCircleFromBasis(e1, e2, segments = 64) {
   const pts = new Array(segments);
   for (let i = 0; i < segments; i++) {
     const a = (TAU * i) / segments, c = Math.cos(a), s = Math.sin(a);
-    pts[i] = [c * e1[0] + s * e2[0], c * e1[1] + s * e2[1], c * e1[2] + s * e2[2]];
+    pts[i] = combine3(c, e1, s, e2);
   }
   return pts;
 }

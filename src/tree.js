@@ -3,7 +3,7 @@
 import { I3, mul, mulAll, mulInto, apply, applyInto, inv, invInto, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, fromOrigin, dist, ORIGIN, tidy, reflect, det, horo, footOn } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag, flag } from './flags.js';
-import { wrapTurn } from './gl-math.js';
+import { combine3, wrapTurn } from './gl-math.js';
 
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
 
@@ -365,7 +365,7 @@ export function lineUnder(geo) {
 export function alongFunnel(geo, l, mid = ORIGIN) {
   if (!funnelled(geo.st)) return false;
   const foot = footOn(mid, l.n), ch = Math.cosh(0.08), sh = Math.sinh(0.08);
-  const beside = (sg) => unitPt([ch * foot[0] + sg * sh * l.n[0], ch * foot[1] + sg * sh * l.n[1], ch * foot[2] + sg * sh * l.n[2]]);
+  const beside = (sg) => unitPt(combine3(ch, foot, sg * sh, l.n));
   return !!(funnelAt(geo, beside(1)) || funnelAt(geo, beside(-1)));
 }
 

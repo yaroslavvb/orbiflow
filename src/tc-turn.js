@@ -15,7 +15,7 @@
 // where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
 // and less of it.
 
-import { apply3, invIso, mul3, smooth } from './gl-math.js';
+import { apply3, combine3, invIso, mul3, smooth } from './gl-math.js';
 import { mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
@@ -184,7 +184,7 @@ export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
   const H = turn.kind === 'H', FAR = 12;
   const p0 = H ? [turn.p0[0], turn.p0[1], turn.p0[2]] : [turn.p0[0], turn.p0[1], 1];
   const at = (sd, t) => (H
-    ? [Math.cosh(t) * sd.m[0] + Math.sinh(t) * sd.e[0], Math.cosh(t) * sd.m[1] + Math.sinh(t) * sd.e[1], Math.cosh(t) * sd.m[2] + Math.sinh(t) * sd.e[2]]
+    ? combine3(Math.cosh(t), sd.m, Math.sinh(t), sd.e)
     : [sd.m[0] + t * sd.e[0], sd.m[1] + t * sd.e[1], 1]);
   const far = (a, b) => (H ? Math.acosh(Math.max(1, -mink(a, b))) : Math.hypot(a[0] - b[0], a[1] - b[1]));
   // the piece's own sides: each the line half way to a neighbour, as far as the other neighbours leave it

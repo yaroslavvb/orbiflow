@@ -13,6 +13,7 @@
 
 import { mdot as mink } from './hyp.js';
 import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
+import { combine3 } from './gl-math.js';
 
 export { mink, dot3 };
 
@@ -78,14 +79,14 @@ export function dist(kind, a, b) {
 export function step(kind, p, d, s) {
   if (kind === 'E') return [p[0] + s * d[0], p[1] + s * d[1], 1];
   const c = kind === 'H' ? Math.cosh(s) : Math.cos(s), sn = kind === 'H' ? Math.sinh(s) : Math.sin(s);
-  return [c * p[0] + sn * d[0], c * p[1] + sn * d[1], c * p[2] + sn * d[2]];
+  return combine3(c, p, sn, d);
 }
 
 /** The heading there: d carried along its own line by the length s. */
 export function heading(kind, p, d, s) {
   if (kind === 'E') return [d[0], d[1], 0];
   const c = kind === 'H' ? Math.cosh(s) : Math.cos(s), sn = kind === 'H' ? Math.sinh(s) : Math.sin(s), k = kind === 'H' ? 1 : -1;
-  return [k * sn * p[0] + c * d[0], k * sn * p[1] + c * d[1], k * sn * p[2] + c * d[2]];
+  return combine3(k * sn, p, c, d);
 }
 
 /** From p towards q: { d (the heading at p), s (how far) }; d is null where q is p itself (or, on the sphere, opposite). */
@@ -108,7 +109,7 @@ export function left(kind, p, d) {
 /** The heading at p that stands at the angle a (radians, anticlockwise) from the heading d. */
 export function turned(kind, p, d, a) {
   const n = left(kind, p, d), c = Math.cos(a), s = Math.sin(a);
-  return [c * d[0] + s * n[0], c * d[1] + s * n[1], c * d[2] + s * n[2]];
+  return combine3(c, d, s, n);
 }
 
 /** The angle from the heading d to the vector v at p (v need not lie along the surface exactly). */

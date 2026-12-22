@@ -8,7 +8,7 @@ import { rippleStep, RIPPLES } from './prints.js';
 import { sigText } from './model.js';
 import { foldPoint } from './fluid-domain.js';
 import { I3, mul, rot, tx, horo, neg, det as det3, apply as apply3, mdot, inv as invH, posOf, headOf, leftOf } from './hyp.js';
-import { clamp, dot3, smooth, transpose3 } from './gl-math.js';
+import { clamp, combine3, dot3, smooth, transpose3 } from './gl-math.js';
 
 const wrap01 = (x) => { const r = x - Math.floor(x); return r >= 1 || r < 0 ? 0 : r; };
 const TAU = 2 * Math.PI;
@@ -207,10 +207,7 @@ function updateRotOrder(order, phi) {
 /** Rotate a tangent basis (e1, e2) by angle alpha in its own plane. */
 function rotateBasis(e1, e2, alpha) {
   const c = Math.cos(alpha), s = Math.sin(alpha);
-  return [
-    [c * e1[0] + s * e2[0], c * e1[1] + s * e2[1], c * e1[2] + s * e2[2]],
-    [-s * e1[0] + c * e2[0], -s * e1[1] + c * e2[1], -s * e1[2] + c * e2[2]],
-  ];
+  return [combine3(c, e1, s, e2), combine3(-s, e1, c, e2)];
 }
 
 /**

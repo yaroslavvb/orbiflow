@@ -30,7 +30,7 @@ import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { scrollSpine } from './motifs.js';
-import { lightIn, lightOut, smooth, srgbChanToLin as toLin } from './gl-math.js';
+import { combine3, lightIn, lightOut, smooth, srgbChanToLin as toLin } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 export const CLOCK_PERIOD = TC_PERIOD;
@@ -582,7 +582,7 @@ export function pieceRays(kind, p0, walls, edge = null, fr = frameAt(kind, p0)) 
   const out = new Array(ROOM_RAYS).fill(Infinity), [a, b] = fr;
   for (let k = 0; k < ROOM_RAYS; k++) {
     const th = (2 * Math.PI * k) / ROOM_RAYS, c = Math.cos(th), sn = Math.sin(th);
-    const u = [c * a[0] + sn * b[0], c * a[1] + sn * b[1], c * a[2] + sn * b[2]];
+    const u = combine3(c, a, sn, b);
     let t = Infinity;
     for (const wl of walls) {
       const w = wl.w, nx = p0[0] - w[0], ny = p0[1] - w[1], nz = p0[2] - w[2];

@@ -19,6 +19,7 @@ import {
   LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL,
 } from './tree.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
+import { combine3 } from './gl-math.js';
 import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
   setLengthFlat, setTwistFlat, move, modelOf, FLAT_LEN_MIN, FLAT_LEN_MAX,
@@ -364,7 +365,7 @@ export function preview(m, x, y) {
     }
     const A = findArc(m.st, x, y, m.geo);
     // (an end that is a cusp: the arc is drawn on from its horocycle towards the ideal point, far enough to reach the rim of any picture)
-    const on = (p, X) => { if (!X) return p; const k = Math.exp(-9), sh = Math.sinh(9); return [k * p[0] + sh * X[0], k * p[1] + sh * X[1], k * p[2] + sh * X[2]]; };
+    const on = (p, X) => (X ? combine3(Math.exp(-9), p, Math.sinh(9), X) : p);
     const r = { ok: !A.tooLong, a: on(A.a, A.ax), b: on(A.b, A.bx), len: A.len, line: A.line };
     if (A.tooLong) r.why = 'the cut round these two would be ' + A.len.toFixed(1) + ' long: more than this page goes to (' + CUT_LEN_MAX + ')';
     return r;

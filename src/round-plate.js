@@ -1,16 +1,15 @@
 // round-plate.js — spherical mirror fundamental domains (*, *nn, *pqr) mapped onto 3D surface-tab plates.
 // (Tested directly by test/round-plate.test.js.)
 
-import { dot3 as dot, cross3 as cross, norm3 as unit } from './gl-math.js';
+import { combine3, dot3 as dot, cross3 as cross, norm3 as unit } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
-const mix3 = (ka, a, kb, b) => [ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]];
 const acosc = (x) => Math.acos(Math.max(-1, Math.min(1, x)));
 
 /** The point `t` of the way along the great circle's arc from a to b (unit vectors, less than a half turn apart). */
 function along(a, b, t) {
   const w = acosc(dot(a, b)), s = Math.sin(w);
-  return s < 1e-9 ? a.slice() : unit(mix3(Math.sin((1 - t) * w) / s, a, Math.sin(t * w) / s, b));
+  return s < 1e-9 ? a.slice() : unit(combine3(Math.sin((1 - t) * w) / s, a, Math.sin(t * w) / s, b));
 }
 
 /**
@@ -106,7 +105,7 @@ export function layRound(orders, reach = 1.06, n = 32) {
     off = Math.max(0, cosMax);
   } else {
     const H = homeAxes(), t = K === 0 ? DOME_TIP : -LUNE_DIP;
-    M = unit(mix3(Math.cos(t), H.e, Math.sin(t), H.up)); A = H.r; B = cross(M, A);
+    M = unit(combine3(Math.cos(t), H.e, Math.sin(t), H.up)); A = H.r; B = cross(M, A);
     if (K === 0) off = DOME_SINK;
   }
   // (the farthest point of the edge from the plate's middle is `reach` away: a corner in the plate's plane, or the

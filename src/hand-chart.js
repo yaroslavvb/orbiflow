@@ -5,7 +5,7 @@
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { wrapPi } from './gl-math.js';
+import { combine3, wrapPi } from './gl-math.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -242,11 +242,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       const subD = step.d / parts;
       const sh = Math.sinh(subD) / step.d;
       const ch = Math.cosh(subD);
-      const to = toDisc([
-        ch * step.p[0] + sh * step.v[0],
-        ch * step.p[1] + sh * step.v[1],
-        ch * step.p[2] + sh * step.v[2],
-      ]);
+      const to = toDisc(combine3(ch, step.p, sh, step.v));
       // Only pass anew=true directly when anchored at [0,0]; off-center steps keep straightStep home continuous.
       const stepAnew = atCenter ? !!(anew || freshReset) : false;
       let blocked = false;
@@ -292,7 +288,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           const ang = Math.min(Math.PI, rawAng), scale = ang / rawAng;
           const parts = Math.max(1, Math.ceil(ang / 0.25)), subAng = ang / parts;
           const c = Math.cos(subAng), s = (Math.sin(subAng) / ang) * scale;
-          const q = [c * p[0] + s * dp[0], c * p[1] + s * dp[1], c * p[2] + s * dp[2]];
+          const q = combine3(c, p, s, dp);
           for (let i = 0; i < parts; i++) onPan(p, q, i + 1 < parts, false, source);
           return;
         }

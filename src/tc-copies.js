@@ -17,6 +17,7 @@ import { apply3, mul3, invIso, moveOf, fixOf, dot3, cross3, unit3, squareTo, onH
 import { step as pointAlong } from './draw-geom.js';
 import { clockCopies } from './clocks.js';
 import { tcLocate } from './tc-kernel.js';
+import { combine3 } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 
@@ -313,7 +314,7 @@ export function wallCurve(kind, wall, o, reach, long = false) {
     if (kind === 'S') {
       const len = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), sinL = Math.sin(len);
       if (!(sinL > 1e-9)) return null;
-      return { f: (s) => { const ka = Math.sin(len - s) / sinL, kb = Math.sin(s) / sinL; return unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]); }, ts: evenly(len, 6), len };
+      return { f: (s) => unit3(combine3(Math.sin(len - s) / sinL, a, Math.sin(s) / sinL, b)), ts: evenly(len, 6), len };
     }
     const ch = Math.max(1, -mink(a, b)), len = Math.acosh(ch), sh = Math.sinh(len);
     if (!(sh > 1e-9)) return null;

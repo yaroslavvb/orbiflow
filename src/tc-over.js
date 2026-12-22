@@ -18,7 +18,7 @@ import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
 import { nowMs } from './browser.js';
-import { smoothstep } from './gl-math.js';
+import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
@@ -181,7 +181,7 @@ function between(kind, a, b, t) {
     const c = Math.max(-1, Math.min(1, dot3(a, b))), w = Math.acos(c), s = Math.sin(w);
     if (s < 1e-9) return a.slice();
     const ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s;
-    return unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]);
+    return unit3(combine3(ka, a, kb, b));
   }
   const ch = Math.max(1, -mink(a, b)), D = Math.acosh(ch), sh = Math.sinh(D);
   if (sh < 1e-9) return a.slice();
