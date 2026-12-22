@@ -742,31 +742,11 @@ function outwardPts(rim, sign) {
   return out;
 }
 
-/** The mesh of filled figures as it is written, eight floats a corner: pos(3), out(3), meta(2: extrude, alpha). */
-function figurePen() {
-  const verts = [];
-  const put = (p, o, ext, alp) => {
-    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
-  };
-  return {
-    /** A triangle inside the figure. */
-    tri(a, b, c) { put(a, a, 0, 1); put(b, b, 0, 1); put(c, c, 0, 1); },
-    /** The 1-px AA fringe along a closed outline, out towards `out`. */
-    fringe(rim, out) {
-      const n = rim.length;
-      for (let i = 0; i < n; i++) {
-        const j = i + 1 === n ? 0 : i + 1;
-        put(rim[i], rim[i], 0, 1);
-        put(rim[j], rim[j], 0, 1);
-        put(rim[j], out[j], 1, 0);
-        put(rim[i], rim[i], 0, 1);
-        put(rim[j], out[j], 1, 0);
-        put(rim[i], out[i], 1, 0);
-      }
-    },
-    mesh: () => ({ data: new Float32Array(verts), vertCount: verts.length / 8 }),
-  };
-}
+// (Each of the two builders below writes its corners itself, eight floats each: pos(3), out(3), meta(2: extrude, alpha).
+// Through one pen for both, whichever builder came second cost a fifth to a third more a mesh, and a drag that changes the
+// surface builds its meshes again at every frame.)
+const figureMesh = (verts) => ({ data: new Float32Array(verts), vertCount: verts.length / 8 });
+
 /**
  * Build a curvature-conforming hyperbolic mesh for a filled pebble polygon (`look === 'fill'`).
  * Open band/cusp strips (`poly.half > 0`) are triangulated as a structured hyperbolic quad grid
@@ -774,8 +754,26 @@ function figurePen() {
  * transforms and canonical domain bakes). Closed fills subdivide any long hyperbolic triangle edge.
  */
 export function buildHypFillMeshData(poly) {
-  const pen = figurePen();
-  if (!poly || poly.length < 3) return pen.mesh();
+  const verts = [];
+  const pushV = (p, o, ext, alp) => {
+    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
+  };
+  /** A triangle inside the figure. */
+  const tri = (a, b, c) => { pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1); };
+  /** The 1-px AA fringe along a closed outline, out towards `out`. */
+  const fringe = (rim, out) => {
+    const n = rim.length;
+    for (let i = 0; i < n; i++) {
+      const j = i + 1 === n ? 0 : i + 1;
+      pushV(rim[i], rim[i], 0, 1);
+      pushV(rim[j], rim[j], 0, 1);
+      pushV(rim[j], out[j], 1, 0);
+      pushV(rim[i], rim[i], 0, 1);
+      pushV(rim[j], out[j], 1, 0);
+      pushV(rim[i], out[i], 1, 0);
+    }
+  };
+  if (!poly || poly.length < 3) return figureMesh(verts);
 
   const half = poly.half | 0;
   if (half >= 2 && poly.length === 2 * half) {
@@ -830,8 +828,8 @@ export function buildHypFillMeshData(poly) {
       const row0 = grid[r], row1 = grid[r + 1];
       for (let k = 0; k < K - 1; k++) {
         const a = row0[k], b = row0[k + 1], c = row1[k + 1], d = row1[k];
-        pen.tri(a, b, c);
-        pen.tri(a, c, d);
+        tri(a, b, c);
+        tri(a, c, d);
       }
     }
     // 4. Perimeter loop (rim -> right end -> floor reversed -> left end) for 1-px AA fringe
@@ -847,8 +845,8 @@ export function buildHypFillMeshData(poly) {
       const wa = 1 / (1 + a[2]), wb = 1 / (1 + b[2]);
       area += (a[0] * wa) * (b[1] * wb) - (b[0] * wb) * (a[1] * wa);
     }
-    pen.fringe(perim, outwardPts(perim, area >= 0 ? 1 : -1));
-    return pen.mesh();
+    fringe(perim, outwardPts(perim, area >= 0 ? 1 : -1));
+    return figureMesh(verts);
   }
 
   // A closed pebble must meet its Catmull-Rom rim too. Straight chords
@@ -860,7 +858,7 @@ export function buildHypFillMeshData(poly) {
   }
   while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();
   const N = ring.length;
-  if (N < 3) return pen.mesh();
+  if (N < 3) return figureMesh(verts);
   const xs = new Array(N), ys = new Array(N);
   let sx = 0, sy = 0, sz = 0;
   for (let i = 0; i < N; i++) {
@@ -891,7 +889,6 @@ export function buildHypFillMeshData(poly) {
     for (let i = 1; i < N; i++) {
       if (original.has(ring[i]) || hypDist3(ring[rays[rays.length - 1]], ring[i]) >= 0.16) rays.push(i);
     }
-    const tri = pen.tri;
     let inner = null;
     for (let r = 1; r < nRings; r++) {
       const row = rays.map(i => hypLerp3(center, ring[i], r / nRings));
@@ -913,11 +910,11 @@ export function buildHypFillMeshData(poly) {
   } else {
     const tris = cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
-      pen.tri(ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
+      tri(ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
     }
   }
-  pen.fringe(ring, outwardPts(ring, 1));
-  return pen.mesh();
+  fringe(ring, outwardPts(ring, 1));
+  return figureMesh(verts);
 }
 
 /** How many pieces of curve a ladder's point leads (the other figures': 8, of half as many points). */
@@ -947,8 +944,11 @@ export function ladderTris(N, curved, turned) {
 }
 
 export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
-  const pen = figurePen();
+  const verts = [];
   const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5], C6 = C[6], C7 = C[7], C8 = C[8];
+  const pushV = (p, o, ext, alp) => {
+    verts.push(p[0], p[1], p[2], o[0], o[1], o[2], ext, alp);
+  };
   const liftPt = (u, v) => {
     if (!isHyp) return [C0 * u + C1 * v + C2, C3 * u + C4 * v + C5, 1];
     let r2 = u * u + v * v;
@@ -1038,11 +1038,22 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
     }
     const tris = ladder ? ladderTris(N, smooth && m >= 3, turned) : cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
-      pen.tri(pts3[tris[t]], pts3[tris[t + 1]], pts3[tris[t + 2]]);
+      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+      pushV(pts3[a], pts3[a], 0, 1);
+      pushV(pts3[b], pts3[b], 0, 1);
+      pushV(pts3[c], pts3[c], 0, 1);
     }
-    pen.fringe(pts3, out3);
+    for (let i = 0; i < N; i++) {
+      const j = i + 1 === N ? 0 : i + 1;
+      pushV(pts3[i], pts3[i], 0, 1);
+      pushV(pts3[j], pts3[j], 0, 1);
+      pushV(pts3[j], out3[j], 1, 0);
+      pushV(pts3[i], pts3[i], 0, 1);
+      pushV(pts3[j], out3[j], 1, 0);
+      pushV(pts3[i], out3[i], 1, 0);
+    }
   }
-  return pen.mesh();
+  return figureMesh(verts);
 }
 
 export function parseCssColor(col, fallback) {
