@@ -12,8 +12,8 @@ node tools/frame-truth/present-live.mjs              # until you stop it
 node tools/frame-truth/present-live.mjs --install    # now and at every login; --uninstall takes it back
 ```
 
-Then open [Minimal Slow with `sync=screen`](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#sync=screen)
-once. Chrome asks whether the site may reach other apps on this device. After a yes, Minimal Slow listens on every visit
+Then open [Orbiflow Mini with `sync=screen`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#sync=screen)
+once. Chrome asks whether the site may reach other apps on this device. After a yes, Orbiflow Mini listens on every visit
 and its line loses the star: `60 fps · 3 skips` counts what the screen left out too. The full app has the same link,
 [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen), and remembers it until `#sync=noscreen`. The copies
 that the program serves itself, `http://127.0.0.1:8949/#sync=screen` and `/orbiflow#sync=screen`, have nothing to ask.

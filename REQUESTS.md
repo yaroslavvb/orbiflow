@@ -24150,7 +24150,7 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 
 **Class.** Separate the legible reference for a single pattern from the machinery needed to run the full interactive page. The supplied Antigravity session identified the [optimized example](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal). Its published HTML at 90ab56d95eb2 matched the author's file byte for byte. It lived outside this checkout.
 
-**Result.** [Source and guide](docs/orbiflow-minimal-slow/README.md) for a separate ∗642 example, 766 lines in HTML and eight directly loaded modules versus 8,312 in that original. One solver grid, a dye grid, explicit reflection at each step and the actual half-period history. No build or dependencies for the example. The optimized example and production renderer stay intact. Deliberately omitted the extra zoom hierarchy, particles, motion blur, inertial input, device-specific scheduling and quality adaptation. No claim of identical frames or speed.
+**Result.** [Source and guide](docs/orbiflow-mini/README.md) for a separate ∗642 example, 766 lines in HTML and eight directly loaded modules versus 8,312 in that original. One solver grid, a dye grid, explicit reflection at each step and the actual half-period history. No build or dependencies for the example. The optimized example and production renderer stay intact. Deliberately omitted the extra zoom hierarchy, particles, motion blur, inertial input, device-specific scheduling and quality adaptation. No claim of identical frames or speed.
 
 - 0. Compared all six sources across 720 time steps. Checked the four wells, three mirrors, repeated half-cycle feedback and the camera separately.
 - 2. Tried drag, wheel, Shift-turn and a two-finger pinch with twist in Chromium.
@@ -24166,7 +24166,7 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 
 **His verdict, Sat 19 Dec.** “The intent was to give a minimal version that just reproduces the original thing with all the controls dropped, so this is the intent.” Then “Orbiflow minimal slow is actually quite nice and fast. Try to refactor it to make it more concise/beautiful”.
 
-**Second pass.** Use the first Minimal Slow (`fbfa040e`) as the visual reference. Keep the canvas and gestures. Separate the camera math from event handling, share the tile and matrix operations, collect the flow equations and put the delay of each jet pair on its own corner. [Follow a frame](docs/orbiflow-minimal-slow/README.md#follow-a-frame) shows the two calls that advance and display the pattern. The example now has 753 lines, including comments and spacing.
+**Second pass.** Use the first Minimal Slow (`fbfa040e`) as the visual reference. Keep the canvas and gestures. Separate the camera math from event handling, share the tile and matrix operations, collect the flow equations and put the delay of each jet pair on its own corner. [Follow a frame](docs/orbiflow-mini/README.md#follow-a-frame) shows the two calls that advance and display the pattern. The example now has 753 lines, including comments and spacing.
 
 - 0. Ran five focused tests. The new pinch test checks the anchor and reset at all nine standalone and embedded sizes.
 - 2. Exercised drag, wheel, Shift-turn and two-finger pinch with twist at the same five standalone Chromium profiles.
@@ -24192,13 +24192,13 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 - 6. Pause and resume worked around the camera gestures.
 - 7. All 36 fixed-time captures matched `c834c42f`, 24 using 14 pressure iterations and 12 using three.
 - 8. Measured 180 → 60 WebGL draws and 60 → 0 mipmap builds over 60 paused zoom frames on the mini. Two fewer 160² RGBA16F grids save 400 KiB of texture storage. No frame rate claim.
-- 9. No new controls. The [guide](docs/orbiflow-minimal-slow/README.md#follow-a-frame) explains which work follows the camera and which follows the fluid.
+- 9. No new controls. The [guide](docs/orbiflow-mini/README.md#follow-a-frame) explains which work follows the camera and which follows the fluid.
 - 10. The comparison counted WebGL calls locally. No telemetry was added.
 - 11. Seven focused tests plus Chromium on the mini. No full suite, physical devices or native Safari.
 
 **Documentation, Sat 19 Dec.** “Readme should also explain the structure of the code and the functionality. Add an explanation of how the code works, including diagrams to make it more understandable. in the readme”
 
-**Class and result.** Make a working example readable from the first frame down to a single shader call. The [Minimal Slow README](docs/orbiflow-minimal-slow/README.md) maps all eight modules. Three diagrams show the reflected tile, the frame loop and the solver with its half-cycle history. The guide also explains which quantities repeat, how to try edits and what the focused tests cover.
+**Class and result.** Make a working example readable from the first frame down to a single shader call. The [Minimal Slow README](docs/orbiflow-mini/README.md) maps all eight modules. Three diagrams show the reflected tile, the frame loop and the solver with its half-cycle history. The guide also explains which quantities repeat, how to try edits and what the focused tests cover.
 
 - 0. Checked the module links, shader example and all six jet and four well positions against the source.
 - 9. Rendered the Markdown and inspected all three SVGs. Each figure has a text description and uses local paths.
@@ -24256,7 +24256,7 @@ Typed an hour after the Pants layer landed (the entry of that evening, Hub #447)
 
 > Maybe it can be part of the rendering. I accumulate, so I have a fixed camera and a 60 ms shutter, and it accumulates the motion that happens while I'm moving.
 
-**Class.** Camera motion in the standalone [Minimal Slow](docs/orbiflow-minimal-slow/README.md) example. A single sharp instant per frame can leave distinct copies as the eye follows the pattern. The example has no collector or frame history. No recording or device was identified.
+**Class.** Camera motion in the standalone [Minimal Slow](docs/orbiflow-mini/README.md) example. A single sharp instant per frame can leave distinct copies as the eye follows the pattern. The example has no collector or frame history. No recording or device was identified.
 
 **Measurement.** Added the offline pixel check first in `7f5099bf`. On the mini, in Chromium at the Pixel 10 CSS size and 1×, it freezes the dye, pans by 3, 12 or 30 px every 15 ms and compares the centre of the canvas to 64 sharp views integrated over the same motion. The original moving frames and stopped frames had identical root mean square RGB errors of 56.32, 74.14 and 75.37 on a 0–255 scale. With the shutter the moving errors were 1.23, 2.61 and 5.08. At 60 ms after stopping the original sharp errors returned. This measures the image drawn. Display persistence was outside the test.
 
@@ -24758,7 +24758,7 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 
 **His words.** “Just focus on the two-dimensional pattern view.” “For the layers, maybe just start with jets, clocks, pebbles and quotient. But I want to keep the smooth zooming and scrolling functionality.” “For the jets, the current trajectory centering and the generator functionality, and also the solver, which lets me do colors and times.” “One record of each frame, one count, one shutter etc.” “Make sure the orbifold description, the generic orbifold The generic orbifold surface parser has support for orbifold parameters.” “Skip the rosette and frieze views for now”.
 
-**Class and result.** [Minimal Slow](minimal/README.md) now has a single path from parameterized Conway notation through a tile and generator relations to four patterns and twelve charts. Separate surface, projection, pattern, gesture, shutter and measurement interfaces follow the [blueprint](docs/reports/refactoring-blueprint/index.html). Uses the original ribbon ink and solver relations. Preserved the [small teaching example](docs/orbiflow-minimal-slow/classic.html). Full Orbiflow retains all of its geometries.
+**Class and result.** [Minimal Slow](mini/README.md) now has a single path from parameterized Conway notation through a tile and generator relations to four patterns and twelve charts. Separate surface, projection, pattern, gesture, shutter and measurement interfaces follow the [blueprint](docs/reports/refactoring-blueprint/index.html). Uses the original ribbon ink and solver relations. Preserved the [small teaching example](docs/orbiflow-mini/classic.html). Full Orbiflow retains all of its geometries.
 
 **Usage.** Of 3,551 distinct Orbiflow episodes in the 24 hours ending around 14:12 Pacific, 3,110 remained after excluding surface, fold and drawing modes. The seven leading projections accounted for 2,988 of those. Jets had 1,967 episodes, Quotient 504, Clocks 233 and Pebbles 78. This informed the selection before the narrower geometry request.
 
@@ -24797,7 +24797,7 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 | Shared collector and nightly telemetry helpers | 15 | 874 |
 | **Total** | **128** | **44,813** |
 
-**Method.** Used esbuild 0.28.2 with [the release flags](minimal/build.mjs) and a metafile, took the union of input paths and added the page template once. Excluded build tools, tests, guides and the generated output. Reproduced the published HTML byte for byte. Seventeen inputs contributed zero output bytes. The other files include unused functions too. Full Orbiflow under the same accounting had 195,681 source lines. The standalone files were 522,718 and 5,213,431 bytes respectively. Of the smaller page, esbuild attributed 455,789 bytes to full Orbiflow dependencies.
+**Method.** Used esbuild 0.28.2 with [the release flags](mini/build.mjs) and a metafile, took the union of input paths and added the page template once. Excluded build tools, tests, guides and the generated output. Reproduced the published HTML byte for byte. Seventeen inputs contributed zero output bytes. The other files include unused functions too. Full Orbiflow under the same accounting had 195,681 source lines. The standalone files were 522,718 and 5,213,431 bytes respectively. Of the smaller page, esbuild attributed 455,789 bytes to full Orbiflow dependencies.
 
 **Simplifications measured individually in a temporary build.** Extract the tap spacing constant from the old renderer (66,292 bytes saved), give jet anchors the limited scene builder they use (49,063), generate just the supported catalog tokens (22,444), and separate motion timing and lattice helpers from the old blur shaders (7,308). Isolating the ribbon ink and palette also drops large source dependencies while saving fewer than 600 bytes combined in separate trials. Keep one shared definition of each.
 
@@ -24813,9 +24813,9 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 
 **Class.** Complete the partially shared parts of the 2D viewer identified in [the audit](#sun-20-dec-2026--typed--minimal-slow-dependency-audit--hub-456). Preserve all three curvatures and the classic example.
 
-**Built.** [Geometry](minimal/geometry.js) owns the metric, bisectors, axis frames and signed wall actions. CPU and GLSL consume the same wall order and transformations with precision-specific tolerances. The original parameter codec and group solver remain shared. The catalog is compiled to a list of symbols. Shared gesture, projection, jet anchor, ribbon, palette, pacing and transport code lets the standalone viewer omit the classic camera and domain, the full blur and chain shaders, and full-viewer input capture. The build checks the dependency boundary.
+**Built.** [Geometry](mini/geometry.js) owns the metric, bisectors, axis frames and signed wall actions. CPU and GLSL consume the same wall order and transformations with precision-specific tolerances. The original parameter codec and group solver remain shared. The catalog is compiled to a list of symbols. Shared gesture, projection, jet anchor, ribbon, palette, pacing and transport code lets the standalone viewer omit the classic camera and domain, the full blur and chain shaders, and full-viewer input capture. The build checks the dependency boundary.
 
-[One frame](minimal/frame.js) carries the actual shutter poses and layers through drawing, counting and reporting. The renderer attaches the drawing buffer dimensions and allocated atlas widths. Changes of fluid resolution separate episodes. The [compute interface](minimal/README.md#choosing-an-implementation-for-each-step) supports grid allocation, forcing, stirring, pressure, advection, shutter sampling and display resolution independently. Each runs one production implementation. Estimated FLOPs and a per-step allowance are inputs for experiments. No device calibration or second production solver was attempted.
+[One frame](mini/frame.js) carries the actual shutter poses and layers through drawing, counting and reporting. The renderer attaches the drawing buffer dimensions and allocated atlas widths. Changes of fluid resolution separate episodes. The [compute interface](mini/README.md#choosing-an-implementation-for-each-step) supports grid allocation, forcing, stirring, pressure, advection, shutter sampling and display resolution independently. Each runs one production implementation. Estimated FLOPs and a per-step allowance are inputs for experiments. No device calibration or second production solver was attempted.
 
 | Runtime code using the #456 method | Before | After |
 | --- | ---: | ---: |
@@ -24842,7 +24842,7 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - 10. Verified the shared 60 and 120 Hz timing account, dimensions and sample counts through the collector encoder and decoder. Used local interception for automated visits.
 - 11. Saved regression tests. Native Safari, physical Pixels, iPads, the laptop display and the full gate were not tried.
 
-**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Shared frame and compute guide](minimal/README.md)
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Shared frame and compute guide](mini/README.md)
 
 ## Sun 20 Dec 2026 · typed · Original controls and colors in Minimal Slow · Hub #458
 
@@ -24850,7 +24850,7 @@ The 116 source files include whole imports with unused exports. Counted the temp
 
 **Class.** Keep familiar controls and color meanings across the supported 2D projections, symmetries and prints. Read “log normal” as Orbiflow’s Log-radial disc.
 
-**Built.** Hold or right-click Play, Centre or View for the original cards. The extra trajectory key is gone. Time + Color uses the original tabs, chips, generator names and solver functions with a Minimal adapter. Changing between equivalent generator sets preserves the camera and dye. Reach and Pull use the original functions, defaults and link parameters. The two viewers share the palette and Clocks blend. Jets respects a fixed color beside a mirror, Pebbles colors features and Quotient follows the original cuts. The [guide](minimal/README.md) explains the controls and the limits of the smaller renderer.
+**Built.** Hold or right-click Play, Centre or View for the original cards. The extra trajectory key is gone. Time + Color uses the original tabs, chips, generator names and solver functions with a Minimal adapter. Changing between equivalent generator sets preserves the camera and dye. Reach and Pull use the original functions, defaults and link parameters. The two viewers share the palette and Clocks blend. Jets respects a fixed color beside a mirror, Pebbles colors features and Quotient follows the original cuts. The [guide](mini/README.md) explains the controls and the limits of the smaller renderer.
 
 **Checks against the principles.** On the mini, 174 focused tests and 58 checks in three original-viewer browser sections passed.
 
@@ -24875,7 +24875,7 @@ The 116 source files include whole imports with unused exports. Counted the temp
 
 **Class.** Share the main Orbiflow viewer's input across the supported geometries and keep the size of Minimal Slow visible.
 
-**Built.** Minimal Slow uses the original gesture controller. A new contact can catch the glide, a finger can continue a Pencil stroke, and a pinch can pan, turn and zoom in one exposure. Both the heading and tab title show the rounded source size. This build has 44,552 lines across 138 files and the borrowed sections of HTML and CSS, shown as 45k lines. The [guide](minimal/README.md) defines the count. See the combined checks below.
+**Built.** Minimal Slow uses the original gesture controller. A new contact can catch the glide, a finger can continue a Pencil stroke, and a pinch can pan, turn and zoom in one exposure. Both the heading and tab title show the rounded source size. This build has 44,552 lines across 138 files and the borrowed sections of HTML and CSS, shown as 45k lines. The [guide](mini/README.md) defines the count. See the combined checks below.
 
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow)
 
@@ -24913,7 +24913,7 @@ The 116 source files include whole imports with unused exports. Counted the temp
 
 **Class.** Preserve behavior through a standalone implementation. This supersedes the recommendation to share source modules with full Orbiflow.
 
-**Built and measured.** [The size audit](minimal/SIZE.md) breaks down all 44,552 lines and proposes a 15,000-line design budget. Measured three releases. Verified two generated assets, 138 files plus the borrowed sections and 32 zero-output inputs. A temporary pruning trial changed the output. It is unsuitable as a rewrite. No production code changed.
+**Built and measured.** [The size audit](mini/SIZE.md) breaks down all 44,552 lines and proposes a 15,000-line design budget. Measured three releases. Verified two generated assets, 138 files plus the borrowed sections and 32 zero-output inputs. A temporary pruning trial changed the output. It is unsuitable as a rewrite. No production code changed.
 
 **Scope of the experiments.** Three independent prototypes totaled 204 lines. Checked 22 mirror triangles, 10,406 color and time words, and pen and finger navigation on all 12 charts in a temporary Chromium harness. Reviewed the local audit at phone and laptop widths. A complete independent viewer, wheel and native gesture parity, general surface construction, constraint solving, native Safari, physical devices and full gate remain unverified.
 
@@ -24923,7 +24923,7 @@ The 116 source files include whole imports with unused exports. Counted the temp
 
 **Class.** A portable 2D viewer with its own surface construction, navigation, constraints, drawing, controls and measurement.
 
-**Built.** Replaced the inherited subsystems with independent implementations and integrated them into the existing Minimal-specific viewer. All 58 production inputs live under [minimal/](minimal/README.md). The local build rejects outside imports. A fresh directory containing just this package installed esbuild, passed ten standalone tests and produced a byte-identical page. [The size breakdown](minimal/SIZE.md) counts 8,141 viewer lines, down from 44,552. The build and its independent tests add 276. The external integration suite alone uses the other viewer as a comparison.
+**Built.** Replaced the inherited subsystems with independent implementations and integrated them into the existing Minimal-specific viewer. All 58 production inputs live under [minimal/](mini/README.md). The local build rejects outside imports. A fresh directory containing just this package installed esbuild, passed ten standalone tests and produced a byte-identical page. [The size breakdown](mini/SIZE.md) counts 8,141 viewer lines, down from 44,552. The build and its independent tests add 276. The external integration suite alone uses the other viewer as a comparison.
 
 **Compatibility.** The same 126 catalog entries, custom signatures, marked cuts, four patterns, twelve projections, camera controls, generator paths, ink permutations, signed clocks, shutter and frame accounting remain. The GPU uses a new fluid projection and a swept ribbon, so trajectories of individual dye plumes can differ. On 124 entries the standard generator matrices and order agree with the previous viewer. The former four- and seven-handle lists labeled some walls twice. The seven-handle cell now has all 78 sides. A mismatched assignment shows a warning and leaves the input URL intact until the user selects new settings. No ambiguous assignment was guessed. Reversing a source clock does not undo fluid dissipation.
 
@@ -25343,7 +25343,7 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 
 *"Take the Orbiflow Minimal Slow in here, and make this even more elegant, compact, or concise refactor it to make it nicer."*
 
-**Class and result.** A pure refactor of the whole standalone viewer in [minimal/](minimal/README.md): the same links, pictures, solver answers, error texts, telemetry, keyboard, pointer and screen-reader behaviour. It went from 8,141 lines to 6,976, and from 75,411 syntax tokens to 65,674, with more comments than before (660 lines against 403). The page is 133 KB instead of 153. [SIZE.md](minimal/SIZE.md) has the count by responsibility.
+**Class and result.** A pure refactor of the whole standalone viewer in [minimal/](mini/README.md): the same links, pictures, solver answers, error texts, telemetry, keyboard, pointer and screen-reader behaviour. It went from 8,141 lines to 6,976, and from 75,411 syntax tokens to 65,674, with more comments than before (660 lines against 403). The page is 133 KB instead of 153. [SIZE.md](mini/SIZE.md) has the count by responsibility.
 
 **What makes it shorter.**
 
@@ -25375,7 +25375,7 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 
 **Not tried.** His devices, Safari itself, Firefox, a real finger or Pencil.
 
-**Waiting for his look** · [Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [the guide to the code](minimal/README.md). The Jets themselves change next, by his second message of the day.
+**Waiting for his look** · [Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [the guide to the code](mini/README.md). The Jets themselves change next, by his second message of the day.
 
 ## Mon 21 Dec 2026 · n-1221-121828 · A tutorial on how the time reversal is made and solved, at the level of the equations · Hub #506
 
@@ -25498,7 +25498,7 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 
 **Not tried.** His devices, Safari itself, Firefox, and any real phone's or tablet's speed.
 
-**Waiting for his look** · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&print=jets) beside [the full app's](https://yaroslavvb.github.io/orbiflow/#k=*642) · [the landing picture](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [how the Jets work](minimal/README.md#what-one-sample-means).
+**Waiting for his look** · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&print=jets) beside [the full app's](https://yaroslavvb.github.io/orbiflow/#k=*642) · [the landing picture](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [how the Jets work](mini/README.md#what-one-sample-means).
 
 ## Mon 21 Dec 2026 · n-1221-221034-1 · Minimal Slow: sharp while it moves, even steps, and a meter that counts · Hub #508
 
@@ -25524,7 +25524,7 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 - *Late pictures.* Each drew 24 whole samples. By the full app's own readings his laptop needs about .8 of the mini's time, so the old page took an estimated 15 of the 16.7 ms there are, and any small delay cost a refresh.
 - *The meter* had one witness, the times of the browser's frames. The browser calls evenly while the graphics card finishes late. So it said 0.
 
-**The meter first.** The new account ([skips.js](minimal/skips.js)) carries over the full app's rules. A refresh at which a picture was due and the old one stayed is lost, a skip that has begun is a skip, and the rate is the full one less the skips of the last second, so the two numbers cannot disagree. The frame, the moment when the browser had the picture and the moment when the card was done each say when it came. The latest decides, so one delay counts once. Its first test is his case: 120 Hz, every frame even, a card that is late for one picture in 75. There the old meter says 0. Pointing at the line shows what the last picture took, and the telemetry now has the card's time, the handover, the step, the blur and the cause of each skip.
+**The meter first.** The new account ([skips.js](mini/skips.js)) carries over the full app's rules. A refresh at which a picture was due and the old one stayed is lost, a skip that has begun is a skip, and the rate is the full one less the skips of the last second, so the two numbers cannot disagree. The frame, the moment when the browser had the picture and the moment when the card was done each say when it came. The latest decides, so one delay counts once. Its first test is his case: 120 Hz, every frame even, a card that is late for one picture in 75. There the old meter says 0. Pointing at the line shows what the last picture took, and the telemetry now has the card's time, the handover, the step, the blur and the cause of each skip.
 
 **Then the picture.**
 
@@ -25558,7 +25558,7 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 
 **Not tried.** His M5, the iPads, the Pixels, Safari itself, Firefox. What a picture takes on his own card is an estimate until his first visit reports it.
 
-**Waiting for his look** · in Chrome on the M5: [his link in Minimal](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&rate=4&play=1) beside [the full app](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=332&print=jets&rate=4&play=1), and [Minimal with the full app's motion](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&dir=0&rate=2.4&play=1) · [how a picture moves and what the meter counts](minimal/README.md#how-a-picture-moves).
+**Waiting for his look** · in Chrome on the M5: [his link in Minimal](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&rate=4&play=1) beside [the full app](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=332&print=jets&rate=4&play=1), and [Minimal with the full app's motion](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=332&print=jets&dir=0&rate=2.4&play=1) · [how a picture moves and what the meter counts](mini/README.md#how-a-picture-moves).
 
 ### Mon 21 Dec 2026, typed about noon — Simplify the main app's code and make it more maintainable (no change of what it does)
 
@@ -25673,7 +25673,7 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 
 **What was wrong.** The solver, the walls, the clock of each copy and the Clocks print were right, tried on 126 surfaces against brute force. Only the fluid was not. That was the full app's first design too, on 19 Dec, and he turned it down within minutes.
 
-**What was built** ([how it works](minimal/README.md#what-one-sample-means)).
+**What was built** ([how it works](mini/README.md#what-one-sample-means)).
 
 - The fluid runs forward everywhere, and a film keeps its last period. A reversed copy shows the moment on film that adds up with now to a turn of the clock. The full app needs a partner for each place and a table for each surface. Here one line finds it, because every copy already has a page of its own.
 - At a wall that turns time both sides are exposed twice, as in the full app.
@@ -25689,7 +25689,7 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 
 **Not tried.** His devices and Safari itself.
 
-**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
+**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
 
 ## Tue 22 Dec 2026 · n-1222-121639-1 · Orbiflow Mini: the skips of a Mac with two screens · Hub #512
 
@@ -25707,7 +25707,7 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 **What was built.**
 
 - The native counter of 4 Dec, which he had asked for then (*"Yes, build it"*), is now [here](tools/frame-truth/README.md). It had stayed behind in the old repository, and Mini never had the link. It keeps two see-through squares of 16 points in the corners of each screen while a page listens, and asks macOS when each of their pictures was shown. What both missed the screen has left out.
-- [screen.js](minimal/screen.js) listens to it. It asks only when the address says `sync=screen`, or when Chrome has been told yes before, so nobody else ever sees a question.
+- [screen.js](mini/screen.js) listens to it. It asks only when the address says `sync=screen`, or when Chrome has been told yes before, so nobody else ever sees a question.
 - In the account the screen is a fourth witness, with a cause of its own in the telemetry.
 - Without the program the star stays, and the tooltip says what it stands for.
 
@@ -25717,4 +25717,29 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 
 **Not tried.** The question that Chrome asks, and his own window.
 
-**Waiting for his look** · in Chrome on the M5: [his link with the screen's word](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=642&p=012&print=quotient&chart=disc&dir=orbit.6&play=1&rate=8&sync=screen), after `node tools/frame-truth/present-live.mjs` · the full app has the same link, [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen).
+**Waiting for his look** · in Chrome on the M5: [his link with the screen's word](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=642&p=012&print=quotient&chart=disc&dir=orbit.6&play=1&rate=8&sync=screen), after `node tools/frame-truth/present-live.mjs` · the full app has the same link, [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen).
+
+## Tue 22 Dec 2026 · n-1222-124447-1 · Minimal Slow is Orbiflow Mini everywhere, and what it is for · Hub #514
+
+> After that, refactor to call it OrbiflowMini everywhere. The overarching purpose of Orbiflow Mini is to keep the complexity low and merge features in selectively. Maybe below 10,000 lines. I will mostly use the regular Orbiflow, and Orbiflow Mini will be used as a playground for code simplicity. Periodically, I will merge features from Orbiflow Main into Orbiflow Mini.
+
+**Class and result.** Every place in use that carried the old name. It is Orbiflow Mini to a reader, `orbiflow-mini` in an address and `mini` in the code.
+
+| | Before | Now |
+| --- | --- | --- |
+| Folder | `minimal/` | [`mini/`](mini/README.md) |
+| Page | `…/orbiflow/orbiflow-minimal-slow/` | [`…/orbiflow/orbiflow-mini/`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) |
+| Space | `@yaroslavvb/orbiflow-minimal-slow` | [`@yaroslavvb/orbiflow-mini`](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) |
+| Name in the telemetry | `orbiflow-minimal-slow` | `orbiflow-mini` |
+| In the console | `minimal.frame()` | `mini.frame()` |
+| Tests | `test/minimal-*` | `test/mini-*` |
+
+- **Old links still work.** On GitHub Pages the old address forwards, with the view that is in the link. On Spacesheep the old name leads to the same space.
+- **The history of the telemetry stays whole.** The collector counts the episodes of both names as one page.
+- **What it is for** stands at the top of its [README](mini/README.md) and in [AGENTS.md](AGENTS.md#orbiflow-mini-mini). `npm test` in `mini/` fails above 10,000 lines. It has 7,979 now.
+
+**The old name stays** in older entries here, in dated reports and in The making of Orbiflow. That is what it was called then.
+
+**How it was checked.** The built page differs from the one before in four words and nothing else: the address in the link to the full app, the name in the telemetry, a tag of its graphics record and the name in the console. Its unit tests, the collector's and the six browser probes pass. A new test follows the old addresses, and another asks the collector for both names.
+
+**Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [an old link](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets).

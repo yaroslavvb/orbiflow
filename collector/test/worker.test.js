@@ -3638,6 +3638,28 @@ test('Orbiflow is a page of its own: app orbiflow, and links and replay commands
   assert.match(md, /\?app=orbiflow/);
 });
 
+test('Orbiflow Mini is one page under the name it had until 22 Dec 2026 and the one it has', async () => {
+  const now = 1796600000000;
+  const { worker, env } = makeTestEnv(now);
+  const row = (ago, app) => ({ ts: now - ago, deviceId: 'dev_m5', deviceName: 'M5', host: 'github-pages', origin: 'https://yaroslavvb.github.io', app, buildId: 'aaaaaaa', sig: '*642', kind: 'H', print: 'jets', chart: 'disc', startUrlHash: 'k=*642&print=jets', frames: 600, skips: 2, actions: ['pan'] });
+  const sent = await callApi(worker, env, '/api/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ episodes: [row(30_000, 'orbiflow-minimal-slow'), row(20_000, 'orbiflow-mini'), row(10_000, 'orbiflow')] }),
+  });
+  assert.equal(sent.status, 200);
+  const ask = async (path) => (await callApi(worker, env, path)).json();
+  const { episodes } = await ask('/api/episodes?app=orbiflow-mini');
+  assert.deepEqual(episodes.map((e) => [e.id, e.page]).sort((a, b) => a[0] - b[0]), [[1, 'orbiflow-mini'], [2, 'orbiflow-mini']]);
+  for (const { id } of episodes) {
+    const e = await ask(`/api/episodes/${id}`);
+    assert.equal(e.reproUrls.githubPages, `https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&repro=${id}`);
+    assert.equal(e.reproUrls.spacesheep, `https://spacesheep.dev/@yaroslavvb/orbiflow-mini#k=%2A642&print=jets&repro=${id}`);
+  }
+  assert.equal((await ask('/api/summary?app=orbiflow-mini')).kpis.totalEpisodes, 2);
+  assert.deepEqual((await ask('/api/episodes?app=orbiflow')).episodes.map((e) => e.id), [3]);
+});
+
 test('Live dashboard freshness (_live=1) immediately sees new Spacesheep/Orbiflow ingests while keeping D1 scans at 0 when unchanged', async () => {
   let fakeNow = 1_797_050_000_000;
   const sqlite = new DatabaseSync(':memory:');

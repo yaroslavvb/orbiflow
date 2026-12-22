@@ -1944,7 +1944,7 @@ export function buildAgentReport({
         device: 'exact deviceId',
         deviceMatch: 'case-insensitive substring match against device label/model/os/browser/gpu (e.g. Pixel, iPad, Safari)',
         host: 'all | github-pages | spacesheep | local',
-        app: 'all | orbiflow | cut | simple (orbiflow: the page in its own repository; cut and simple: the Fenchel–Nielsen pages of animated-groups-fable)',
+        app: 'all | orbiflow | orbiflow-mini | cut | simple (orbiflow: the page in its own repository; orbiflow-mini: the small one in its folder mini/; cut and simple: the Fenchel–Nielsen pages of animated-groups-fable)',
         sig: 'exact orbifold signature (e.g. 3333, *432, 22infty)',
         print: 'print name (e.g. jets, chain, pebbles, weave, kagome, commas)',
         chart: 'chart name (e.g. disc, uhp, klein, globe, peirce)',

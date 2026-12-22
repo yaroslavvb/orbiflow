@@ -60,9 +60,11 @@ export const SPACESHEEP_BASE = 'https://spacesheep.dev/@yaroslavvb/fenchel-niels
 // [Orbiflow reports as] a page of its own, so the collector can link to it." It sends `app: 'orbiflow'`.
 export const GH_BASE_ORBIFLOW = 'https://yaroslavvb.github.io/orbiflow/';
 export const SPACESHEEP_BASE_ORBIFLOW = 'https://spacesheep.dev/@yaroslavvb/orbiflow';
-const MINIMAL = 'orbiflow-minimal-slow';
-const GH_MINIMAL = GH_BASE_ORBIFLOW + MINIMAL + '/';
-const SS_MINIMAL = 'https://spacesheep.dev/@yaroslavvb/' + MINIMAL;
+// Orbiflow Mini (mini/) sent its episodes under another name until Tue 22 Dec 2026. Those are its own too.
+const MINI = 'orbiflow-mini';
+const MINI_BEFORE = 'orbiflow-minimal-slow';
+const GH_MINI = GH_BASE_ORBIFLOW + MINI + '/';
+const SS_MINI = 'https://spacesheep.dev/@yaroslavvb/' + MINI;
 // (Orbiflow's first builds, of that day, still sent `app: 'cut'`. From its Spacesheep space they can be told all
 //  the same, by the space's own origin; from GitHub Pages they cannot, and stay with the old page.)
 export const ORBIFLOW_SPACE_ORIGIN = 'https://371a9822-e127-4920-b38b-4e5628a3b803.spacesheep.app';
@@ -70,7 +72,7 @@ export const ORBIFLOW_SPACE_ORIGIN = 'https://371a9822-e127-4920-b38b-4e5628a3b8
 /** An explicit page tag takes precedence over ambiguous shared hosting. */
 export function pageOf({ app = '', origin = '' } = {}) {
   const a = String(app || '').trim().toLowerCase();
-  if (a === MINIMAL) return MINIMAL;
+  if (a === MINI || a === MINI_BEFORE) return MINI;
   if (a === 'orbiflow') return 'orbiflow';
   if (String(origin || '').trim().toLowerCase() === ORBIFLOW_SPACE_ORIGIN) return 'orbiflow';
   if (a === 'simple') return 'simple';
@@ -387,7 +389,7 @@ export function parseMetricVersionFilter(rawVal) {
 
 /** The command that replays an episode, in the repository of the page that sent it. */
 export function reproCliFor(page, id) {
-  if (page === MINIMAL) return ''; // Saved view only. No input trace to replay.
+  if (page === MINI) return ''; // Saved view only. No input trace to replay.
   return page === 'orbiflow'
     ? `node tools/repro-episode.mjs ${id}`
     : `node standalone/fenchel-nielsen/tools/repro-episode.mjs ${id}`;
@@ -395,13 +397,13 @@ export function reproCliFor(page, id) {
 
 /** The repository a replay command is run in. */
 export function reproRepoFor(page) {
-  return page === 'orbiflow' || page === MINIMAL ? 'yaroslavvb/orbiflow' : 'yaroslavvb/animated-groups-fable';
+  return page === 'orbiflow' || page === MINI ? 'yaroslavvb/orbiflow' : 'yaroslavvb/animated-groups-fable';
 }
 
 export function buildReproUrls({ id, startUrlHash, app, origin = '' }) {
   const page = pageOf({ app, origin });
-  const ghBase = page === MINIMAL ? GH_MINIMAL : page === 'orbiflow' ? GH_BASE_ORBIFLOW : page === 'simple' ? GH_BASE_SIMPLE : GH_BASE_CUT;
-  const ssBase = page === MINIMAL ? SS_MINIMAL : page === 'orbiflow' ? SPACESHEEP_BASE_ORBIFLOW : SPACESHEEP_BASE;
+  const ghBase = page === MINI ? GH_MINI : page === 'orbiflow' ? GH_BASE_ORBIFLOW : page === 'simple' ? GH_BASE_SIMPLE : GH_BASE_CUT;
+  const ssBase = page === MINI ? SS_MINI : page === 'orbiflow' ? SPACESHEEP_BASE_ORBIFLOW : SPACESHEEP_BASE;
   const cleanHash = sanitizeHash(startUrlHash || '', 1024);
   const ssHash = cleanHash.replace(/[^A-Za-z0-9_.=&/%-]/g, (ch) =>
     '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')
@@ -1074,7 +1076,7 @@ export function buildReproSteps(ep) {
   ].filter(Boolean);
   const page = ep.page || pageOf(ep);
   steps.push(
-    (page === MINIMAL ? `Open Orbiflow Minimal Slow (${GH_MINIMAL})` :
+    (page === MINI ? `Open Orbiflow Mini (${GH_MINI})` :
       page === 'orbiflow' ? `Open Orbiflow (${GH_BASE_ORBIFLOW})` : `Open fenchel-nielsen-${page === 'simple' ? 'simple' : 'cut'}.html`) +
     (ep.startUrlHash ? ` at #${ep.startUrlHash}` : '') +
     (viewParts.length ? ` (${viewParts.join(', ')})` : '')
@@ -1443,7 +1445,7 @@ export function formatEpisodeMarkdown(ep) {
     '',
     '## Repro',
     '',
-    (ep.page || pageOf(ep)) === MINIMAL ? 'These links reopen the view. Gesture replay is unavailable.' :
+    (ep.page || pageOf(ep)) === MINI ? 'These links reopen the view. Gesture replay is unavailable.' :
       `- **CLI Repro:** \`${reproCliFor(ep.page || pageOf(ep), ep.id)}\` (in ${reproRepoFor(ep.page || pageOf(ep))})`,
     `- **GitHub Pages:** ${ep.reproUrls.githubPages}`,
     `- **Spacesheep:** ${ep.reproUrls.spacesheep}`,
@@ -1520,7 +1522,8 @@ export function buildEpisodePredicate(parsed, { alias = '', omitApp = false, for
     if (isAmbiguousAppValue(parsed.app)) {
       pushAll(ambiguousAppSql(alias));
     } else {
-      pushAll(`LOWER(TRIM(COALESCE(${p}app, ''))) = ?`, parsed.app);
+      const names = parsed.app === MINI ? [MINI, MINI_BEFORE] : [parsed.app];
+      pushAll(`LOWER(TRIM(COALESCE(${p}app, ''))) IN (${names.map(() => '?')})`, ...names);
     }
   }
   if (parsed.sig) pushAll(`${p}sig = ?`, parsed.sig);

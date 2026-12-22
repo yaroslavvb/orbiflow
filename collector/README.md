@@ -7,7 +7,7 @@ frozen Fenchel–Nielsen page still reports to it (`app: 'cut'`).
 
 Cloudflare Worker + D1 backend for Orbiflow operations and frame-skip telemetry (`fn-telemetry`).
 
-**Two pages report here.** The frozen Fenchel–Nielsen page of `animated-groups-fable` sends `app: 'cut'` (its simplified page
+**Three pages report here.** The frozen Fenchel–Nielsen page of `animated-groups-fable` sends `app: 'cut'` (its simplified page
 `'simple'`). Orbiflow, the same page in a repository of its own since Fri 11 Dec 2026
 ([yaroslavvb/orbiflow](https://github.com/yaroslavvb/orbiflow)), sends `app: 'orbiflow'`, from GitHub Pages and from
 its Spacesheep space. Every address and every replay command the collector writes goes by the page that sent the
@@ -19,6 +19,10 @@ its own, so the collector can link to it."* Orbiflow's builds of its first day s
 space they are told by the space's origin, from GitHub Pages they cannot be. `?app=orbiflow` (or `cut`) filters
 every list, and the dashboard has a Page filter. The API keeps answering with the visitor's address and place: his
 decision of the same day (*"The API should keep addresses and locations"*).
+
+**Orbiflow Mini** ([`mini/`](../mini/)) reports as `app: 'orbiflow-mini'`. It sent `'orbiflow-minimal-slow'` until Tue
+22 Dec 2026, and a tab that is still open from before goes on doing so. `?app=orbiflow-mini` finds both, and every
+address leads to the page where it is now.
 
 ## Layout
 

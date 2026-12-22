@@ -22,9 +22,9 @@
 //   --log FILE every line of the counters and every message to the pages, as JSON lines (to read a run afterwards)
 //
 // The page: open it once with sync=screen in its address,
-//   https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#sync=screen
+//   https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#sync=screen
 //   https://yaroslavvb.github.io/orbiflow/#sync=screen
-// Chrome asks once whether that site may reach other apps on this device. After a yes Minimal Slow listens on every
+// Chrome asks once whether that site may reach other apps on this device. After a yes Orbiflow Mini listens on every
 // visit, and the full app remembers sync=screen until sync=noscreen. No question is asked for the copies this serves
 // itself, from the repository's docs folder:  http://127.0.0.1:8949/  and  http://127.0.0.1:8949/orbiflow
 //
@@ -43,7 +43,7 @@
 // may read the stream. What goes out: the displays' names, sizes and places, and when a frame was not shown.
 //
 // It was built on 4 Dec 2026 for the page's predecessor (animated-groups-fable, tools/frame-truth) and came here on
-// 22 Dec 2026. src/screen.js and minimal/screen.js are the pages' ends of it.
+// 22 Dec 2026. src/screen.js and mini/screen.js are the pages' ends of it.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -261,7 +261,7 @@ http.createServer((req, res) => {
     return;
   }
   // The two built pages, straight from the repository's docs folder (a page opened from here has no permission to ask for).
-  const page = { '/': 'orbiflow-minimal-slow/index.html', '/orbiflow': 'index.html' }[u.pathname];
+  const page = { '/': 'orbiflow-mini/index.html', '/orbiflow': 'index.html' }[u.pathname];
   const full = page && path.join(here, '..', '..', 'docs', page);
   if (full && fs.existsSync(full)) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -269,7 +269,7 @@ http.createServer((req, res) => {
     return;
   }
   res.writeHead(404, cors);
-  res.end('present-live: /#sync=screen (Minimal Slow), /orbiflow#sync=screen (the full app), /events (Server-Sent Events), /status');
+  res.end('present-live: /#sync=screen (Orbiflow Mini), /orbiflow#sync=screen (the full app), /events (Server-Sent Events), /status');
 }).listen(port, '127.0.0.1', () => {
   if (!quiet) console.log(`present-live: listening on http://127.0.0.1:${port} . Open the page with sync=screen in its address, or http://127.0.0.1:${port}/#sync=screen for the copy in docs/.`);
   if (always) startAll();

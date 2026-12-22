@@ -3,7 +3,7 @@
 Explore surfaces using Conway's Orbifold notation.
 - **GitHub Pages:** https://yaroslavvb.github.io/orbiflow/ (Spacesheep [mirror](https://spacesheep.dev/@yaroslavvb/orbiflow))
 - **How it was made:** https://yaroslavvb.github.io/orbiflow/making-of/
-- **[Orbiflow Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)** explores generic orbifolds with Jets, Clocks, Pebbles and Quotient. [Read the extension guide](minimal/README.md), [study the original ∗642 example](docs/orbiflow-minimal-slow/README.md) or [compare the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
+- **[Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/)** is a small viewer of its own, a playground for simple code in under 10,000 lines. It has Jets, Clocks, Pebbles and Quotient. [Read the extension guide](mini/README.md), [study the original ∗642 example](docs/orbiflow-mini/README.md) or [compare the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
 
 
 # For agents
