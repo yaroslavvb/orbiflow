@@ -13,7 +13,7 @@ import { inSenseOf, lineAt } from './play-keep.js';
 import { inv, mcross, unitLn } from './hyp.js';
 import { featuresOf, encode, cutsOf } from './model.js';
 import { scene } from './pattern.js';
-import { marked } from './marks.js';
+import { marked, isPort } from './marks.js';
 import { cuspReach } from './weave.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { seenIso } from './play-iso.js';
@@ -113,7 +113,7 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
     const names = new Set(wanted.map((x) => `${x.source}:${x.key}`));
     const pointsIn = (sc) => {
       const out = [];
-      for (const c of sc.cones || []) if (!(c.port && !c.corner) && names.has(`cone:${c.f}`)) out.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
+      for (const c of sc.cones || []) if (!isPort(c) && names.has(`cone:${c.f}`)) out.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
       for (const c of sc.corners || []) if (names.has(`corner:${c.k}`)) out.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
       return out;
     };

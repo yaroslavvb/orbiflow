@@ -15,7 +15,7 @@ import { cuspDepth, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPT
 import { scene } from './pattern.js';
 import { bandPlayLine } from './band-line.js';
 import { linesOf, cuspReach } from './weave.js';
-import { marked } from './marks.js';
+import { marked, isPort } from './marks.js';
 import { rosetteOfKey } from './euclidean.js';
 import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
 import { playCacheKey, playViewSig } from './play-view.js';
@@ -184,7 +184,7 @@ export function createOwnLine({ deps, weaves }) {
   function lineOfSphere(m) {
     let top = null;
     for (const c of scene(m, 2).cones) {
-      if (c.port && !c.corner) continue;
+      if (isPort(c)) continue;
       const n = deps.orderAt(c.f);
       if (!marked(n)) continue;
       if (!top || n > top.n || (n === top.n && Math.abs(c.p[1]) > Math.abs(top.p[1]) + 1e-9)) top = { n, p: c.p };

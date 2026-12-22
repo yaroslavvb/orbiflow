@@ -4,16 +4,12 @@
 import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
 import { walkOf, flatLine, lineFamilies, flatCopies } from './tc-copies.js';
 import { isPort } from './marks.js';
+import { unitLn } from './hyp.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
   const s = tol * (1 + Math.abs(u[2]) + Math.abs(v[2]));
   return (Math.abs(u[0] - v[0]) < s && Math.abs(u[1] - v[1]) < s && Math.abs(u[2] - v[2]) < s)
     || (Math.abs(u[0] + v[0]) < s && Math.abs(u[1] + v[1]) < s && Math.abs(u[2] + v[2]) < s);
-};
-
-const normHLine = (n0, n1, n2) => {
-  const l = 1 / Math.sqrt(Math.max(1e-300, n0 * n0 + n1 * n1 - n2 * n2));
-  return [n0 * l, n1 * l, n2 * l];
 };
 
 /** The copies of x that at most `steps` of the piece's own motions bring it to: x, and each other once. move(g, y): what g makes of a copy. */
@@ -106,8 +102,7 @@ export function createGenOmit(kind, grp, M) {
         flatFamilies.push(f);
       }
     } else {
-      nearLines = copiesNear(normHLine(line[0], line[1], line[2]), grp.faces, 3,
-        (w, l) => { const u = apply3(w, l); return normHLine(u[0], u[1], u[2]); },
+      nearLines = copiesNear(unitLn(line), grp.faces, 3, (w, l) => unitLn(apply3(w, l)),
         (u, v) => sameVec3(u, v, 1e-5));
     }
   }

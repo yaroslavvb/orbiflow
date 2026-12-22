@@ -36,7 +36,7 @@ export function normalsOf(verts) {
 }
 const within = (x, n) => mdot(x, n) <= TOL * (1 + Math.abs(x[2]));
 /** Where the side from a (inside) to b (outside), or the other way, crosses the line n. */
-function crossing(a, b, da, db) { return unitPt([a[0] * db - b[0] * da, a[1] * db - b[1] * da, a[2] * db - b[2] * da]); }
+export function crossing(a, b, da, db) { return unitPt([a[0] * db - b[0] * da, a[1] * db - b[1] * da, a[2] * db - b[2] * da]); }
 
 /** What of the convex polygon `poly` lies on the inner side of every line of `normals`: a convex polygon, or []. */
 export function clipConvex(poly, normals) {

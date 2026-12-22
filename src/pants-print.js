@@ -27,9 +27,9 @@
 //                            no pairs of pants
 //   pantsInfo(model, cut) -> { cut, cuts, pants, pieces } for the page's state and the checks
 
-import { apply, mul, inv, dist, mdot, unitPt } from './hyp.js';
+import { apply, mul, inv, dist, mdot } from './hyp.js';
 import { geometry, TileSet, locate, inCollar } from './tree.js';
-import { HORN, normalsOf, clipConvex, clipSegment, areaOf, partsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
+import { HORN, normalsOf, clipConvex, clipSegment, crossing, areaOf, partsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
 import { hasPantsFlat, pantsOfFlat, pantsInfoFlat } from './pants-flat.js';
 import { PANTS_PALETTE, PANTS_INK, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
@@ -49,7 +49,7 @@ export function clipCuff(a, b, normals) {
     if (!ina && !inb) return null;
     if (ina === inb) continue;
     if (!(da * db < 0)) { if (ina) b = a; else a = b; continue; }
-    const x = unitPt([a[0] * db - b[0] * da, a[1] * db - b[1] * da, a[2] * db - b[2] * da]);
+    const x = crossing(a, b, da, db);
     if (ina) b = x; else a = x;
   }
   return dist(a, b) > 1e-6 ? [a, b] : null;
