@@ -6,8 +6,8 @@
 // places to decide how to draw frame is too much. It needs to be centralized." Draw came to main after that count was
 // taken, and adds no place to it.
 //
-// The answers are the Clocks' own (src/clocks-view.js decides the same two things for its scrolls), because Draw walks
-// the pattern's copies as the Clocks walk them and hands its moving frame to the same two shutters.
+// The answers were the Clocks' own, and the Clocks (src/clocks-view.js) ask for them here too: Draw walks the pattern's
+// copies as the Clocks walk them, and hands its moving frame to the same two shutters.
 
 /**
  * What a walk of the pattern's copies turns on beyond the pane's view: the name of the one field of the pane that

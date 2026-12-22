@@ -699,7 +699,7 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
   assert.ok(gl.includes('blurInfo:') && gl.includes('shutTaps:') && gl.includes('fboPasses:') && gl.includes('compiles:'), 'reports shutter and compile telemetry');
   assert.ok((gl.match(/uSphereChart == 3/g) || []).length >= 3 && (gl.match(/uSphereChart == 4/g) || []).length >= 3, 'waves-gl FS_S and BLUR_S handle projdisc (3) and lambert (4)');
   assert.ok(gl.includes('vec3 pa = ps.z < 0.0 ? -ps : ps;'), 'waves-gl BLUR_S uses antipodal wrap for projective disc');
-  assert.ok(gl.includes('Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S'), 'waves-gl travelPx uses 0.5 * Rpx origin scale for projdisc & lambert');
+  assert.ok(gl.includes('Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S'), 'waves-gl travelPx uses 0.5 * Rpx origin scale for projdisc & lambert');
 });
 
 // The step over a wall of the hyperbolic ground is the fluid's own text (fluid-shaders-common.js overWallXYGLSL), in

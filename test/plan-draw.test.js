@@ -1,9 +1,10 @@
 // plan-draw.test.js — the Draw print's plan (src/plan-draw.js): what a frame of Draw decides by its chart.
 //
 // The plan answers as the Clocks answer for their scrolls, because Draw walks the same copies and hands its moving frame
-// to the same shutters: the two expressions below are the Clocks' own, as they stand in src/clocks-view.js (the key of
-// its walk, and the mode and the travel of its sphere's shutter), written out here over every chart the page has. A
-// chart the page gains later is answered as the stereographic plane is, as the Clocks answer it.
+// to the same shutters: the two expressions below are the Clocks' own, as they stood in src/clocks-view.js until the
+// Clocks came to ask this plan too, on Mon 21 Dec 2026 (the key of its walk, and the mode and the travel of its sphere's
+// shutter), written out here over every chart the page has. A chart the page gains later is answered as the
+// stereographic plane is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
