@@ -15,15 +15,19 @@ const READ = /^(?:display|visibility|pointer-events|--.*)$/;
 /** The next question reads the page's style sheet anew (a new page). */
 export function forgetSheet() { sheet = null; styles.clear(); shows.clear(); keptFor = -1; }
 
-/** The blocks of a style sheet without comments, one after another: what stands before each brace, and what in it. */
+/**
+ * The blocks of a style sheet without comments, one after another: what stands before each brace, what in it, and the statements
+ * that end before it with a semicolon and have no block (the last one has those after them all, and no head).
+ */
 export function blocksOf(css) {
   const out = [];
   for (let at = 0; ;) {
     const open = css.indexOf('{', at);
-    if (open < 0) return out;
+    if (open < 0) { out.push({ statements: css.slice(at), head: '', body: '' }); return out; }
     let depth = 1, end = open + 1;
     for (; depth && end < css.length; end++) depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
-    out.push({ head: css.slice(Math.max(at, css.lastIndexOf(';', open) + 1), open).trim(), body: css.slice(open + 1, end - 1) });
+    const from = Math.max(at, css.lastIndexOf(';', open) + 1);
+    out.push({ statements: css.slice(at, from), head: css.slice(from, open).trim(), body: css.slice(open + 1, end - 1) });
     at = end;
   }
 }

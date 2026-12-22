@@ -395,6 +395,8 @@ test('what is written and never run: the HTML by its tags, the style sheet by it
     '<style>', '<p id="x">', '<b>word</b>', '</p>', '<script>', ':root { --gap: 4px', '.a, .b { color: red', '.a, .b { background: url("data:a;b")',
     '@media (max-width: 9px) .a { color: blue !important',
   ]);
+  // (a statement without a block, and a rule within a rule)
+  assert.deepEqual(linesOfPage('<style>@layer a, b; .a { color: red; .b { gap: 1px } } @import "x";</style>'), ['<style>', '@layer a, b', '.a { color: red', '.a .b { gap: 1px', '@import "x"']);
   const is = (other, o) => { const { same, gone, come, turned, passed } = compareWritten(page('', { css }), other, o); return [same, gone, come, turned, ...passed.values()]; };
   assert.deepEqual(is(page('', { css })), [true, [], [], '']);
   assert.deepEqual(is(page('let another = 1;', { css: css.replace('/* why */', '\n\n') })), [true, [], [], ''], 'a script and a comment are nothing of it');

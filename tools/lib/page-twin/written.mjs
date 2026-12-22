@@ -9,12 +9,13 @@ import { blocksOf } from './layout.mjs';
 
 const SHEET = /<style[^>]*>([^]*?)<\/style>/gi, SCRIPT = /<script[^>]*>[^]*?<\/script>/gi;
 const shut = (words) => words.replace(/\s+/g, ' ').trim();
-/** A style sheet's declarations; a semicolon in quotes or brackets ends none. */
+const ONE = /(?:"[^"]*"|'[^']*'|\([^()]*(?:\([^()]*\)[^()]*)*\)|[^;])+/g;           // (a semicolon in quotes or brackets ends none)
+/** A style sheet's declarations and statements, each with the heads of all it stands in. */
 function linesOfSheet(css, within = '') {
-  return blocksOf(css).flatMap(({ head, body }) => {
+  const each = (text, before) => (text.match(ONE) ?? []).map(shut).filter(Boolean).map((one) => `${before}${one}`);
+  return blocksOf(css).flatMap(({ statements, head, body }) => {
     const at = `${within}${shut(head)} `;
-    return body.includes('{') ? linesOfSheet(body, at) : (body.match(/(?:"[^"]*"|'[^']*'|\([^()]*(?:\([^()]*\)[^()]*)*\)|[^;])+/g) ?? [])
-      .map(shut).filter(Boolean).map((d) => `${at}{ ${d}`);
+    return [...each(statements, within ? `${within}{ ` : ''), ...(body.includes('{') ? linesOfSheet(body, at) : each(body, `${at}{ `))];
   });
 }
 /** A page's HTML without its script and its sheet, a line to a tag; then its sheet. */
