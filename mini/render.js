@@ -11,7 +11,7 @@ import { maxSamples } from './shutter.js';
 // receives a point in its tile, never screen or device coordinates.
 const sample = `
   struct Sample {
-    vec3 tile, p;      // the point before and after folding into the cell
+    vec3 tile, p;      // the point before folding, as the camera sees it, and in the cell
     vec2 xy, uv;       // p in the tangent plane at the center, p in a texture
     vec2 clock;        // time offset of this copy in periods, its direction
     float phase;       // its own clock, modulo one
@@ -55,7 +55,6 @@ const picture = `
     s.tile = camera[i]*q;
     if (s.tile.z > 20.) way = here;
     s.p = eye*foldNear(s.tile,way,s.wall,s.edge);
-    s.tile = eye*s.tile;
     s.transform = eye*way.map;
     vec4 copy = act(copies[i],way.word);
     s.edge = edgeDistance(s.edge)/cellScale;

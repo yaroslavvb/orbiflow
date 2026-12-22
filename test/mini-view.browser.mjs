@@ -129,6 +129,22 @@ async function probe() {
     await page.waitForFunction(()=>window.mini?.frame()?.view.sig==='3333');
     assert.match(await page.evaluate(()=>mini.link()),/p=02a.a13&c=2.8_0.1_0/);
     assert.equal(await page.innerText('body > output'),'');
+    // The generators are thin out to the rim. With them only a few pixels differ.
+    const marked = await page.evaluate(async ()=>{
+      const gl = document.querySelector('canvas').getContext('webgl2');
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      async function shot(marks) {
+        mini.change({ sig:'*2223',print:'quotient',chart:'disc',playing:false,paused:true,marks });
+        for (let n=0;n<4;n++) await new Promise(requestAnimationFrame);
+        const rgba = new Uint8Array(4*w*h);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+        return rgba;
+      }
+      const [plain,lined] = [await shot(false),await shot(true)];
+      return plain.filter((v,i)=>i%4===1 && Math.abs(v-lined[i])>40).length/(w*h);
+    });
+    assert.ok(marked>.005 && marked<.06,'the marks change '+marked);
+    await page.evaluate(()=>mini.change({ marks:false }));
     // On the real clock every picture goes one equal step. None is drawn inside
     // a frame, and the browser and the graphics card answer for each.
     await page.evaluate(()=>mini.change({ sig:'2222',print:'pebbles',rate:4,playing:true,paused:false }));
