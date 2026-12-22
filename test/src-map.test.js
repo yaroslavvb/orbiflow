@@ -32,3 +32,20 @@ test('the map says which files are written by a build step', () => {
   assert.ok(made.length >= 4);
   assert.deepEqual(made.filter((f) => !map.includes('`' + f + '`')), []);
 });
+
+test('no file of src/ imports one that imports it back', () => {
+  const asks = new Map(), files = fs.readdirSync(SRC, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.endsWith('-data.js'));
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(SRC, f), 'utf8');
+    asks.set(f, [...text.matchAll(/^(?:import|export)\b[^;'"]*?(?:from )?'(\.[^']+)';/gm)].map((m) => path.normalize(path.join(path.dirname(f), m[1]))).filter((g) => files.includes(g)));
+  }
+  assert.ok([...asks.values()].flat().length > 1000, 'the imports were read');
+  const done = new Set(), way = [], rings = [];
+  const walk = (f) => {
+    if (way.includes(f)) { rings.push([...way.slice(way.indexOf(f)), f].join(' -> ')); return; }
+    if (done.has(f)) return;
+    way.push(f); asks.get(f).forEach(walk); way.pop(); done.add(f);
+  };
+  files.forEach(walk);
+  assert.deepEqual(rings, [], 'a ring of files: put what both need in a file that imports neither');
+});

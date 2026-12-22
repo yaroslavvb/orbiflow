@@ -72,20 +72,21 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 
 | Family | Files | Begin with |
 |---|---|---|
-| Surfaces: a name read, its geometry, its cuts | `signature.js`, `tree.js`, `euclidean.js`, `flat.js`, `sphere.js`, `bad.js`, `hyp.js`, `carve.js` | `model.js`, one set of verbs for every kind |
-| Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js`, `sphere-chart.js`, `hyp-deep-zoom.js`, `chart-common.js` | the chart's own file |
-| The pattern pane | `disc.js`, `pattern.js`, `pane-painters.js`, `chain-gl*.js`, `domain-gl.js`, `sphere-gl.js`, `disc-paint-*.js`, `euclid-draw.js`, `sphere-draw.js`, `marks.js` | `plan-pane.js` (which painter), then `disc.js` |
+| Surfaces: a name read, its geometry, its cuts | `signature.js`, `tree.js`, `euclidean.js` and `euclid-*.js`, `flat.js`, `sphere.js`, `bad.js`, `hyp.js`, `carve.js` | `model.js`, one set of verbs for every kind |
+| The tiles of a hyperbolic surface | `tile-set.js`, `tile-locate.js` (which holds a point), `tile-walk.js` (which a view shows), `tiler.js` (kept while it moves) | `tile-walk.js` |
+| Charts: how a plane or a sphere is shown | `chart.js`, `radial-chart.js`, `euclid-chart.js`, `sphere-chart.js`, `hyp-deep-zoom.js`, `chart-common.js`, `chart-ids.js` (their numbers) | the chart's own file |
+| The pattern pane | `disc.js`, `pattern.js`, `pane-painters.js`; in WebGL `chain-gl*.js`, `domain-gl*.js` with `domain-bake.js` and `domain-cell.js`, `sphere-gl*.js` with `sphere-shutter.js` and `sphere-cube-faces.js`; on a 2D canvas `paint-2d.js`, `disc-paint-*.js`, `euclid-draw.js`, `sphere-draw.js`; `marks.js`, `copy-labels.js` | `plan-pane.js` (which painter), then `disc.js` |
 | The prints | `print-kinds.js`, `print-on.js`, `commas.js`, `motifs.js`, `weave.js`, `weaving.js`, `kagome-geom.js`, `pebbles.js`, `prints.js`, `subtiling.js`, `kaleido.js`, `pants-*.js`, `clocks*.js`, `draw-*.js`, `print-canvas.js`, `waves*.js` | `print-kinds.js`, one row a print |
 | The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |
 | "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
-| The Surface in 3D | `figure.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
+| The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
 | Unfold and Zip it up | `unfold*.js`, `double-*.js`, `triple-domain.js`, `hyp-pillow-domain.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/` | `unfoldview.js`, `zipview.js` |
 | Motion | `loop.js`, `ahead.js`, `frame-clock.js`, `rhythm.js`, `vendor/motion/`, `pattern-gestures.js`, `hand-chart.js`, `wheel-*.js`, `release.js`, `slide.js` | `loop.js` |
 | Play | `play-*.js` | `play-controller.js` |
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
 | The meters and the telemetry | `vsync.js`, `clock-rate.js`, `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
-| Cards and catalogues | `about.js`, `about-html.js`, `famous.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
-| Small shared things | `gl-math.js`, `gl-utils.js`, `shader-compile.js`, `gpu-monitor.js` | |
+| Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
+| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `gl-utils.js`, `shader-compile.js`, `gpu-monitor.js` | |
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
@@ -114,8 +115,8 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A print**: its row in `print-kinds.js`; its line in the list of `page.template.html`; its painter as a row of the
   pane's registry (`pane-painters.js`) or an engine of its own; and which of them draws it when, in `plan-pattern.js`
   and `plan-pane.js`.
-- **A chart**: its name and its number in the chart file of its geometry, its projection beside them; `views-note.js`
-  has its words.
+- **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry;
+  `views-note.js` has its words.
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.
