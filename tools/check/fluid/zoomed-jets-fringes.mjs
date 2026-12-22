@@ -1,6 +1,6 @@
 import { GLSL_HEAD, QUAD_VS } from '../../../src/gl-utils.js';
 import { DISPLAY_E_FS, SHADE_FLUID_GLSL } from '../../../src/fluid-shaders-display.js';
-import { buildDyeAnchorBlock } from '../../../src/fluid-zoom-core.js';
+import { buildDyeAnchorBlock } from '../../../src/fluid-zoom-shaders.js';
 import { QUAD_VS as STATS_VS, STATS_FS } from '../../../src/fidelity-math.js';
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { browser, ok, section } from '../harness.mjs';

@@ -21,8 +21,9 @@ import { createFluidInk, INK_COPIES, INK_INKS, INK_H_FS, INK_E_FS, INK_H_VS, INK
 import { LONG_FRAME_S } from '../src/fluid-gl-step.js';
 import {
   INK_WAS_SPAN, packInkWas, unpackInkWas, STREAM_GAIN, encodeSplatGain, STREAM_INK, SOFT_RATE, streamInkGap, streamInkLate,
-  ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, buildZoomSplatPktLoopGLSL,
+  ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS,
 } from '../src/fluid-zoom-core.js';
+import { buildZoomSplatPktLoopGLSL } from '../src/fluid-zoom-shaders.js';
 import { HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { SPHERE_ZOOM_SPLAT_SHADERS } from '../src/fluid-sphere-zoom-gl.js';

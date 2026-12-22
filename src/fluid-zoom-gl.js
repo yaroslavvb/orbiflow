@@ -8,13 +8,17 @@ import {
   INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, createZoomInk, INK_TILE,
 } from './fluid-gl-ink.js';
 import {
-  QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL, buildSampleCrispGLSL,
-  buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  createZoomRuntime, createZoomState, assignZoomCoreProgs, bindZoomShiftExtras,
-  prepareZoomStep, finishZoomReproject, encodeSplatGain, runZoomPdeStep, createZoomFilm,
-  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
-  lockFactorNow, smoothCurlScale, advanceBlend, setUniform1fIf,
+  QUAD_VS, GLSL_HDR, clampVelGLSL, createZoomState, encodeSplatGain, evaluateSyncGate, ZOOM_SPLAT_INK_GLSL,
+  STREAM_INK_UNIFORMS, streamInkGap, streamInkLate, lockFactorNow, smoothCurlScale, advanceBlend,
 } from './fluid-zoom-core.js';
+import {
+  ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
+  buildDyeAnchorBlock,
+} from './fluid-zoom-shaders.js';
+import { createZoomRuntime, createZoomFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
+import {
+  assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+} from './fluid-zoom-step.js';
 
 const ZOOM_DOMAIN_GLSL = `
 vec2 zWorldToRawUv(vec2 xm, vec4 invM, int domainType) {

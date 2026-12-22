@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ONE_SCALE, MULTISCALE_DEFAULT, computeViewportPptGrid } from '../src/fluid-quality.js';
-import { buildSampleCrispGLSL, buildDyeAnchorBlock } from '../src/fluid-zoom-core.js';
+import { buildSampleCrispGLSL, buildDyeAnchorBlock } from '../src/fluid-zoom-shaders.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { createFluidZoomGL, ZOOM_SHADERS } from '../src/fluid-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';

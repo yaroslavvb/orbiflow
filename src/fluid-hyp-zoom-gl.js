@@ -11,19 +11,26 @@ import { needsFineProjection } from './jet-velocity-grid.js';
 import { packHypWallBuf } from './fluid-gl-programs.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { deviceView } from './device-profile.js';
-import { hypZoomBase, hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes, hypAnchorCadence } from './plan-fluid-parts.js';
+import {
+  hypZoomBase, hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes, hypAnchorCadence,
+} from './plan-fluid-parts.js';
 import {
   INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL, createZoomInk,
 } from './fluid-gl-ink.js';
 import {
-  QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL,
-  buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
-  createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
-  assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
-  finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
-  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
-  lockFactorNow, smoothCurlScale, setUniform1fIf, snapHalfSpan, createZoomFilm,
+  QUAD_VS, GLSL_HDR, clampVelGLSL, createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, ZOOM_SPLAT_INK_GLSL,
+  STREAM_INK_UNIFORMS, streamInkGap, streamInkLate, lockFactorNow, smoothCurlScale, snapHalfSpan,
 } from './fluid-zoom-core.js';
+import {
+  ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock,
+} from './fluid-zoom-shaders.js';
+import {
+  createSquareFbo, createNearestDataTex, createZoomRuntime, setUniform1fIf, createZoomFilm,
+} from './fluid-zoom-runtime.js';
+import {
+  assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
+} from './fluid-zoom-step.js';
 import { TURN_OVER_GLSL } from './fluid-shaders-common.js';
 import { readMaxTexSize } from './device-profile.js';
 

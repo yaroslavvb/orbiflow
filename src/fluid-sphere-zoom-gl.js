@@ -14,14 +14,15 @@ import { ONE_SCALE } from './fluid-quality.js';
 import { deviceView } from './device-profile.js';
 import { zoomBase } from './plan-fluid-sphere.js';
 import {
-  QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL, buildSampleCrispGLSL,
-  buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
-  bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
-  finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
-  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL,
+  QUAD_VS, GLSL_HDR, clampVelGLSL, createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, ZOOM_SPLAT_INK_GLSL,
   lockFactorNow, smoothCurlScale, snapHalfSpan, stepShutFade,
 } from './fluid-zoom-core.js';
+import {
+  ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock,
+} from './fluid-zoom-shaders.js';
+import { createSquareFbo, createNearestDataTex, createZoomRuntime } from './fluid-zoom-runtime.js';
+import { bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep } from './fluid-zoom-step.js';
 
 defineFlag('fluid.sphereZoom', true, {
   desc: 'Conformal stereographic tangent-plane nested fine-scale Navier-Stokes solver for zoomed spherical orbifolds',
