@@ -30,14 +30,11 @@
 //   P.resetView()   P.draw()   P.state()   for the tests
 //
 // For a page whose tile moves under a knob (the twist pages, Nov 2026); all of it off unless asked for:
-//   P.set(model, { keepView, moving })  the view and the chosen character stay; moving: draw as during a drag
+//   P.set(model, { keepView, moving })  the view stays; moving: draw as during a drag
 //   model.design(D)                     the print
-//   model.lines = [{ a, b, color, width, dash, alpha }]   lines in the tile's coordinates, on every tile
-//   model.marks = [class id, ...]       corner classes brought out together
 //   model.bare = true                   nothing of the group is marked: no mirror's line, no glide's axis, no mark at
-//                                       a gyration point or where mirrors cross. The tiles, the print and the caller's
-//                                       own lines are drawn as ever (the Fenchel-Nielsen page's key for the marks, Dec 2026)
-//   model.area                          the area the pane's scale is set by, in place of the tile's own
+//                                       a gyration point or where mirrors cross. The tiles and the print are drawn as
+//                                       ever (the Fenchel-Nielsen page's key for the marks, Dec 2026)
 
 import { apply, det, I3 } from '../sym/geom.js';
 import { PRINT_FRONT, hexToRgb } from '../folding/palette.js';
@@ -154,7 +151,7 @@ const kleinToDisc = (k) => { const r2 = k[0] * k[0] + k[1] * k[1], s = 1 / (1 + 
 export function locateTilePSU(D, A, targetDisc, maxSteps = 400) {
   if (!D.n) return { g: psuI(), inside: true, steps: 0 };
   const target = clampDisc(targetDisc);
-  const maps2 = A.maps2 || A.maps.map((M, i) => so21ToPSU(M, !!(D.edges[i].mirror || D.edges[i].rev)));
+  const maps2 = A.maps2;
   const norms = buildKleinNorms(D);
   const atD = [D.at[0] / (1 + D.at[2]), D.at[1] / (1 + D.at[2])];
   let gAcc = psuI(), pD = atD, lastEdge = -1, zeroRun = 0;
@@ -229,7 +226,7 @@ export function tilesPSU(D, A, { focus = [0, 0], radius = 5.6, max = 4200, ms = 
   if (!n) return [{ g: psuI(), M: I3.slice(), flip: false, d: 0 }];
   const [fx, fy] = clampDisc(focus);
   const focusTo0 = psuNorm([1, 0, -fx, -fy, 0]);
-  const maps2 = A.maps2 || A.maps.map((M, i) => so21ToPSU(M, !!(D.edges[i].mirror || D.edges[i].rev)));
+  const maps2 = A.maps2;
   const toDisc = (p) => [p[0] / (1 + p[2]), p[1] / (1 + p[2])];
   const atD = toDisc(D.at);
   const samplesD = [atD];
@@ -351,10 +348,8 @@ export function createPattern(canvas, opts = {}) {
   let W = 0, H = 0, dpr = 1, sizeDirty = true;
   const hasResizeObserver = typeof ResizeObserver === 'function';
   let usingGL = false, overlayDirty = true, overlayHidden = false;
-  let glScaleOverride = 0;
   let activeMotion = null, lastFrameBlurred = false;
-  let model = null, G = null, V = I3.slice(), base = I3.slice(), zoom = 1, sel = null, quick = false;
-  let cachedMarks = null, cachedMarksSet = null;
+  let model = null, G = null, V = I3.slice(), base = I3.slice(), zoom = 1, quick = false;
   // Does V turn the plane over? Does base? Kept as facts (each flips when the middle of the view crosses onto a
   // mirror-image neighbour; base's is set when the outline moves), never read back off a determinant: a long way
   // out on the hyperbolic plane a determinant is rounding. fix() is told them.
@@ -416,23 +411,18 @@ export function createPattern(canvas, opts = {}) {
     }
   }
 
-  function makeMotionPayload(kind, stepObj, p) {
+  function makeMotionPayload(stepObj, p) {
     if (!p || !(p.openSec > 0) || !stepObj || !(p.stepSec > 1e-6)) return null;
     const cfg = pacer.getConfig();
-    if (cfg.shutter <= 0) return null;
-    if (kind === 'H') {
-      if (isIdentityPsu(stepObj)) return null;
-      const X = genLog(stepObj, p.stepSec);
-      if (genIsZero(X)) return null;
-      return { kind: 'H', X, open: p.openSec, frameT: p.frameT, gate: cfg.gate, taps: p.taps };
-    }
-    return null;
+    if (cfg.shutter <= 0 || isIdentityPsu(stepObj)) return null;
+    const X = genLog(stepObj, p.stepSec);
+    if (genIsZero(X)) return null;
+    return { kind: 'H', X, open: p.openSec, frameT: p.frameT, gate: cfg.gate, taps: p.taps };
   }
 
-  function wants2DBlur(kind, L, motion) {
+  function wants2DBlur(L, motion) {
     if (usingGL || !gl || !gl.isReady() || !motion || !(motion.open > 0) || typeof document === 'undefined') return false;
-    if (kind === 'H') return psuMaxTravel(motion.X, motion.open) * L.R >= 0.35;
-    return false;
+    return psuMaxTravel(motion.X, motion.open) * L.R >= 0.35;
   }
 
   function size(force = false) {
@@ -446,13 +436,10 @@ export function createPattern(canvas, opts = {}) {
     if (!overlayHidden) {
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     }
-    if (gl) {
-      gl.resize(Math.round(W * dpr), Math.round(H * dpr));
-      if (!usingGL) {
-        if (gl.prepare2DBox) gl.prepare2DBox(W, H, dpr);
-        const { bw, bh } = ensureBlur2DSource();
-        if (gl.prepare2DTargets) gl.prepare2DTargets(bw, bh);
-      }
+    if (gl && !usingGL) {
+      gl.prepare2DBox(W, H, dpr);
+      const { bw, bh } = ensureBlur2DSource();
+      gl.prepare2DTargets(bw, bh);
     }
     overlayDirty = true;
   }
@@ -521,20 +508,13 @@ export function createPattern(canvas, opts = {}) {
     if (!model) return;
     const t0 = performance.now();
     size();
-    const { D, A, binding } = model, kind = G.kind, L = lay(), { cx, cy, R } = L;
+    const { D, A } = model, L = lay(), { cx, cy, R } = L;
     const n = D.n;
-    const pick = sel !== null && binding && binding[sel] ? binding[sel] : null;
-    const also = !pick && model.marks ? (model.marks === cachedMarks ? cachedMarksSet : new Set(model.marks)) : null;
 
     ctx = baseCtx;
-    if (usingGL && gl && gl.isReady()) {
-      gl.render({
-        W, H, dpr, cx, cy, R, vPsu, pick, also,
-        interactive: glInteractive,
-        scaleOverride: glInteractive ? glScaleOverride : 0,
-        motion: activeMotion,
-      });
-      lastFrameBlurred = !!(gl.renderInfo && gl.renderInfo().blurActive);
+    if (usingGL && gl.isReady()) {
+      gl.render({ W, H, dpr, cx, cy, R, vPsu, interactive: glInteractive, motion: activeMotion });
+      lastFrameBlurred = !!gl.renderInfo().blurActive;
       const M = psuToSO21(psuMul(vPsu, bPsu)), c = apply(M, D.at), ppu = R / (1 + c[2]), px = D.clear * ppu;
       if (n && px > 3) {
         const hx = cx + R * (isIdealPt(c) ? c[0] / c[2] : c[0] / (1 + c[2]));
@@ -575,7 +555,7 @@ export function createPattern(canvas, opts = {}) {
       hypArcD(path, ax, ay, cx + R * ax, cy - R * ay, bx, by, cx + R * bx, cy - R * by, move);
     };
 
-    const blur2d = wants2DBlur(kind, L, activeMotion);
+    const blur2d = wants2DBlur(L, activeMotion);
     if (blur2d) {
       const { bw, bh } = ensureBlur2DSource();
       ctx = blurSrcCtx;
@@ -600,12 +580,8 @@ export function createPattern(canvas, opts = {}) {
       ctx.fillStyle = css(bg); ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
     }
 
-    // which corner class, star, glide the selected character stands for
-    const dim = pick ? 0.32 : also ? 0.38 : 1;
-    const pickHalo = pick && pick.t === 'd' ? new Path2D() : null;
     const needFill = A.stars.length > 0;
-    const showEdges = model.tileEdges !== false;
-    const fill = new Path2D(), edge = [0, 1, 2].map(() => new Path2D());
+    const fill = new Path2D();
     const ink = new Path2D();       // the print, in the darker tone
     // a comma of the print, carried to a tile; on a small tile it keeps every second or third of its points,
     // and when large enough on screen it renders as a corner-preserving closed Catmull-Rom spline
@@ -654,7 +630,6 @@ export function createPattern(canvas, opts = {}) {
       }
     };
     const mirrors = A.stars.map(() => [0, 1, 2].map(() => new Path2D())), glides = A.glides.map(() => [0, 1, 2].map(() => new Path2D()));
-    const extras = (model.lines || []).map(() => [0, 1, 2].map(() => new Path2D()));          // the caller's own lines (a loop of the orbifold), tile by tile
     const marks = A.classes.map(() => new Path2D());
     const fadingMarks = [];
     const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
@@ -709,7 +684,6 @@ export function createPattern(canvas, opts = {}) {
       const M = psuToSO21(psuMul(vPsuEff, t.g));
       const c = apply(M, D.at);
       for (let i = 0; i < n; i++) P[i] = apply(M, D.verts[i]);
-      let b, effPx;
       {
         const m6 = M[6], m7 = M[7], m8 = M[8];
         let minZ = c[2];
@@ -725,8 +699,6 @@ export function createPattern(canvas, opts = {}) {
         }
         if (minZ > H_CULL_Z) continue;
         drawn++;
-        effPx = (hScale * R) / (1 + minZ);
-        b = effPx >= 20 ? 0 : effPx >= 7 ? 1 : 2;
         for (let i = 0; i < n; i++) {
           const pi = P[i];
           const isInf = (D.ideal && D.ideal[i]) || isIdealPt(pi);
@@ -743,14 +715,6 @@ export function createPattern(canvas, opts = {}) {
               hypArcD(fill, DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], false);
             }
           }
-          if (showEdges && effPx >= 2.0) {
-            const ep = edge[b];
-            ep.moveTo(SX[0], SY[0]);
-            for (let i = 0; i < n; i++) {
-              const j = i + 1 === n ? 0 : i + 1;
-              hypArcD(ep, DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], false);
-            }
-          }
         } else {
           if (needFill) fill.arc(cx, cy, R, 0, TAU);
         }
@@ -762,7 +726,6 @@ export function createPattern(canvas, opts = {}) {
           }
         }
         A.glides.forEach((g, k) => { if (g.seg) { const ga = apply(M, g.seg[0]), gb = apply(M, g.seg[1]); hypArc(glides[k][segBucket(ga, gb)], ga, gb, true); } });
-        (model.lines || []).forEach((ln, k) => { if (!ln.once) { const la = apply(M, ln.a), lb = apply(M, ln.b); hypArc(extras[k][segBucket(la, lb)], la, lb, true); } });
       }
       {
         // an outline is drawn by its own size on the screen (its near-edge reach from its middle, at the disc's scale
@@ -775,10 +738,8 @@ export function createPattern(canvas, opts = {}) {
         }
       }
       for (const mk of marked) {
-        const picked = !!(pick && pick.t === 'd' && pick.cls === mk.c.id);
         const p = P[mk.v];
-        const on = picked || !!(also && also.has(mk.c.id));
-        const rHyp = (picked ? 0.125 : on ? 0.115 : 0.080) * markScale;
+        const rHyp = 0.080 * markScale;
         const r = (rHyp * R) / (1 + p[2]);
         if (r < 0.40) continue;
         let ang;
@@ -791,13 +752,8 @@ export function createPattern(canvas, opts = {}) {
           ang = Math.atan2(Y(q) - Y(p), X(q) - X(p));
         }
         const x = X(p), y = Y(p);
-        if (picked && pickHalo && r >= 0.7) {
-          const hr = r * 1.85;
-          pickHalo.moveTo(x + hr, y);
-          pickHalo.arc(x, y, hr, 0, TAU);
-        }
         if (r < 2.8) {
-          fadingMarks.push({ mk, picked, on, r, x, y, ang });
+          fadingMarks.push({ mk, r, x, y, ang });
         } else {
           stampMark(marks[mk.c.id], mk.c.n, x, y, r, ang);
         }
@@ -808,79 +764,37 @@ export function createPattern(canvas, opts = {}) {
     if (needFill) { ctx.fillStyle = css(FRONT); ctx.fill(fill); }
     ctx.fillStyle = css(FRONT_INK); ctx.fill(ink);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    if (showEdges) [[0.9, 0.2], [0.7, 0.16], [0.5, 0.12]].forEach(([w, a], b) => { ctx.lineWidth = w; ctx.strokeStyle = css(DARK, a); ctx.stroke(edge[b]); });
     // mirrors and glide axes: red (none of them on a bare pattern)
     const widths = [2.1, 1.4, 0.8];
-    if (!model.bare) A.stars.forEach((s, k) => {
-      // chosen: bold. One of its corners chosen: left at full strength, since that corner is where these mirrors cross
-      const on = pick && pick.t === '*' && pick.star === k, near = pick && pick.t === 'd' && pick.role === 'corner' && pick.star === k;
-      if (on) {
-        ctx.strokeStyle = css(RED, 0.25);
-        mirrors[k].forEach((p, b) => { ctx.lineWidth = widths[b] * 3.6; ctx.stroke(p); });
-      }
-      ctx.strokeStyle = css(RED, on || near || !pick ? 1 : dim);
-      mirrors[k].forEach((p, b) => { ctx.lineWidth = widths[b] * (on ? 1.85 : 1); ctx.stroke(p); });
+    if (!model.bare) mirrors.forEach((paths) => {
+      ctx.strokeStyle = css(RED);
+      paths.forEach((p, b) => { ctx.lineWidth = widths[b]; ctx.stroke(p); });
     });
-    if (!model.bare) A.glides.forEach((g, k) => {
-      const on = pick && pick.t === 'x' && pick.k % A.glides.length === k;
-      const a0 = on || !pick ? 1 : dim;
-      if (on) {
-        ctx.setLineDash([]);
-        ctx.strokeStyle = css(RED, 0.24);
-        glides[k].forEach((p, b) => { ctx.lineWidth = widths[b] * 3.6; ctx.stroke(p); });
-      }
-      glides[k].forEach((p, b) => { ctx.strokeStyle = css(RED, b === 2 ? a0 * 0.78 : a0); ctx.lineWidth = widths[b] * (on ? 1.85 : 1); ctx.setLineDash(b === 2 ? [] : [widths[b] * 3.2, widths[b] * 3]); ctx.stroke(p); });
+    if (!model.bare) glides.forEach((paths) => {
+      paths.forEach((p, b) => { ctx.strokeStyle = css(RED, b === 2 ? 0.78 : 1); ctx.lineWidth = widths[b]; ctx.setLineDash(b === 2 ? [] : [widths[b] * 3.2, widths[b] * 3]); ctx.stroke(p); });
       ctx.setLineDash([]);
     });
-    // the caller's lines, in their own colour (never the mirrors' red or the gyration points' blue), thinner on small tiles
-    (model.lines || []).forEach((ln, k) => {
-      if (ln.once) return;
-      const on = !!(pick && pick.t === 'o' && ln.role === 'o');
-      const a0 = on ? 1 : (ln.alpha === undefined ? 1 : ln.alpha) * (pick ? 0.38 : 1);
-      if (on) {
-        ctx.setLineDash([]);
-        extras[k].forEach((p, b) => { const f = [1, 0.7, 0.4][b]; ctx.strokeStyle = css(ln.color || BLUE, 0.26); ctx.lineWidth = (ln.width || 2) * 3.2 * f; ctx.stroke(p); });
-      }
-      extras[k].forEach((p, b) => { const f = [1, 0.7, 0.4][b]; ctx.strokeStyle = css(ln.color || DARK, b === 2 && ln.dash ? a0 * 0.78 : a0); ctx.lineWidth = (ln.width || 2) * (on ? 1.8 : 1) * f; ctx.setLineDash(b === 2 || !ln.dash ? [] : ln.dash.map((x) => x * f)); ctx.stroke(p); });
-      ctx.setLineDash([]);
-    });
-    // the marked points: blue inside the surface (gyrations), red on a mirror. Drawn last, over the outlined tile,
-    // whose coloured edges would otherwise cover the marks at its corners
+    // the marked points: blue inside the surface (gyrations), red on a mirror. Drawn last
     const drawMarks = () => {
-      if (pickHalo && A.classes[pick.cls]) {
-        const col = A.classes[pick.cls].kind === 'cone' ? BLUE : RED;
-        ctx.fillStyle = css(col, 0.22);
-        ctx.fill(pickHalo);
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = css(col, 0.78);
-        ctx.stroke(pickHalo);
-      }
       for (const mk of marked) {
-        const picked = !!(pick && pick.t === 'd' && pick.cls === mk.c.id);
-        const on = picked || !!(also && also.has(mk.c.id)), col = mk.c.kind === 'cone' ? BLUE : RED;
-        // model.dimMarks === false: every mark in its full colour, as on the Classification of Surfaces page with
-        // nothing chosen; the marks brought out together are told by their size alone
-        const full = on || !(pick || also) || (!pick && model.dimMarks === false);
-        ctx.fillStyle = css(col, full ? 1 : dim);
+        ctx.fillStyle = css(mk.c.kind === 'cone' ? BLUE : RED);
         ctx.fill(marks[mk.c.id]);
-        ctx.lineWidth = picked ? 2 : on ? 1.6 : 1; ctx.strokeStyle = `rgba(255,255,255,${full ? 0.95 : 0.5})`;
+        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
         ctx.stroke(marks[mk.c.id]);
       }
       for (const item of fadingMarks) {
-        const { mk, picked, on, r, x, y, ang } = item;
+        const { mk, r, x, y, ang } = item;
         const col = mk.c.kind === 'cone' ? BLUE : RED;
-        const full = on || !(pick || also) || (!pick && model.dimMarks === false);
         const fillVis = smoothstep(0.40, 2.8, r);
         const strokeVis = smoothstep(1.2, 3.0, r);
         if (fillVis <= 0.005) continue;
         const p = new Path2D();
         stampMark(p, mk.c.n, x, y, r, ang);
-        ctx.fillStyle = css(col, (full ? 1 : dim) * fillVis);
+        ctx.fillStyle = css(col, fillVis);
         ctx.fill(p);
         if (strokeVis > 0.01) {
-          const baseSw = picked ? 2 : on ? 1.6 : 1;
-          ctx.lineWidth = Math.min(baseSw, Math.max(0.25, 0.24 * r));
-          ctx.strokeStyle = `rgba(255,255,255,${(full ? 0.95 : 0.5) * strokeVis})`;
+          ctx.lineWidth = Math.min(1, Math.max(0.25, 0.24 * r));
+          ctx.strokeStyle = `rgba(255,255,255,${0.95 * strokeVis})`;
           ctx.stroke(p);
         }
       }
@@ -902,7 +816,7 @@ export function createPattern(canvas, opts = {}) {
       ctx = baseCtx;
       const ok = gl.blurCanvas2D({
         sourceCanvas: blurSrcCanvas,
-        W, H, dpr, cx, cy, R, kind,
+        W, H, dpr, cx, cy, R,
         motion: activeMotion,
       });
       if (ok) {
@@ -976,7 +890,6 @@ export function createPattern(canvas, opts = {}) {
       glRefine = 0;
       if (!wheelRaf && glInteractive) {
         glInteractive = false;
-        glScaleOverride = 0;
         activeMotion = null;
         if (model) schedule();
       }
@@ -1018,7 +931,6 @@ export function createPattern(canvas, opts = {}) {
     pacer.resetCadence();
     clearTimeout(glRefine); glRefine = 0;
     glInteractive = false;
-    glScaleOverride = 0;
   };
   function stepWheel(now) {
     wheelRaf = 0;
@@ -1039,7 +951,7 @@ export function createPattern(canvas, opts = {}) {
     if (Math.hypot(wRemX, wRemY) >= WHEEL_STOP_EPS || Math.hypot(wLeadX, wLeadY) >= WHEEL_STOP_EPS) {
       glInteractive = usingGL;
       quick = !usingGL;
-      activeMotion = makeMotionPayload(G.kind, stepObj, p);
+      activeMotion = makeMotionPayload(stepObj, p);
       clearTimeout(glRefine); glRefine = 0;
       clearTimeout(still); still = 0;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -1112,7 +1024,7 @@ export function createPattern(canvas, opts = {}) {
     } else {
       still = setTimeout(() => {
         const moved = settle();
-        const wasTruncated = G.kind === 'H' && (!hCache || (hCache.max < H_FULL_MAX && hCache.list.length >= hCache.max));
+        const wasTruncated = !hCache || (hCache.max < H_FULL_MAX && hCache.list.length >= hCache.max);
         quick = false;
         if (moved || wasTruncated) schedule();
       }, 180);     // the tile comes back, and the far rim is filled in, once it rests
@@ -1140,8 +1052,8 @@ export function createPattern(canvas, opts = {}) {
 
   const api = {
     /**
-     * A new pattern. o.keepView: it is the last one a little changed (a knob moved its tile), so the view, the
-     * outline's place and the chosen character stay. o.moving: more such changes follow at once, so draw as during a
+     * A new pattern. o.keepView: it is the last one a little changed (a knob moved its tile), so the view and the
+     * outline's place stay. o.moving: more such changes follow at once, so draw as during a
      * drag (on the hyperbolic plane: the nearest tiles only) and fill in when they stop. o.carry (with keepView, on
      * the hyperbolic plane): a motion, as a spinor, by which the new pattern's frame differs from the last one's;
      * the view goes with it, so that what the page holds still (a picked pair) stays where it is on the screen.
@@ -1149,12 +1061,10 @@ export function createPattern(canvas, opts = {}) {
     set(m, o = {}) {
       stopMotion(!!o.keepView);
       home = null;
-      if (!m) { usingGL = false; if (gl) gl.setVisible(false); ensureOverlayCanvasSize(); overlayDirty = false; glScaleOverride = 0; model = null; G = null; sel = null; cachedMarks = null; cachedMarksSet = null; hCache = null; hMidSamples = []; des = []; desAt = []; desRad = []; desExpNeg = []; desSamples = []; stats = { tiles: 0, drawn: 0 }; size(true); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return; }      // a signature no pattern has
+      if (!m) { usingGL = false; if (gl) gl.setVisible(false); ensureOverlayCanvasSize(); overlayDirty = false; model = null; G = null; hCache = null; hMidSamples = []; des = []; desAt = []; desRad = []; desExpNeg = []; desSamples = []; stats = { tiles: 0, drawn: 0 }; size(true); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return; }      // a signature no pattern has
       const keep = !!(o.keepView && model && G);
       model = m; G = m.D.G;
-      cachedMarks = m.marks || null;
-      cachedMarksSet = m.marks ? new Set(m.marks) : null;
-      if (o.sel !== undefined) sel = o.sel; else if (!keep) sel = null; quick = false;
+      quick = false;
       hCache = null;
       hMidSamples = [];
       if (m.D.n) {
@@ -1183,7 +1093,7 @@ export function createPattern(canvas, opts = {}) {
           }
         }
       }
-      area = m.area > 0 ? m.area : m.D.hasIdeal ? domainAreaH(m.D, m.A) : (m.D.n ? Math.abs(G.area(m.D.verts)) || 1 : 1);
+      area = m.D.hasIdeal ? domainAreaH(m.D, m.A) : (m.D.n ? Math.abs(G.area(m.D.verts)) || 1 : 1);
       des = m.design(m.D);
       desAt = des.map((sh) => {
         if (!sh.pts || !sh.pts.length) return m.D.at;
@@ -1207,9 +1117,9 @@ export function createPattern(canvas, opts = {}) {
       if (gl) {
         gl.setVisible(usingGL);
         if (!usingGL && W > 0 && H > 0) {
-          if (gl.prepare2DBox) gl.prepare2DBox(W, H, dpr);
+          gl.prepare2DBox(W, H, dpr);
           const { bw, bh } = ensureBlur2DSource();
-          if (gl.prepare2DTargets) gl.prepare2DTargets(bw, bh);
+          gl.prepare2DTargets(bw, bh);
         }
       }
       if (!keep) { emaMs = 8; budget = H_FULL_MAX; firstView(); }
@@ -1225,13 +1135,12 @@ export function createPattern(canvas, opts = {}) {
         recentre(null);
         if (o.moving) {
           if (usingGL) {
-            glScaleOverride = o.scaleOverride || 0;
             markGlInteractive(140);
           } else {
             quick = true; clearTimeout(still); still = setTimeout(() => { quick = false; schedule(); }, 180);
           }
         } else if (usingGL) {
-          clearTimeout(glRefine); glRefine = 0; glInteractive = false; glScaleOverride = 0;
+          clearTimeout(glRefine); glRefine = 0; glInteractive = false;
         }
       }
       draw();
@@ -1263,7 +1172,7 @@ export function createPattern(canvas, opts = {}) {
       quick = !usingGL && !!o.moving;
       activeMotion = o.motion || null;
       if (usingGL && o.moving) markGlInteractive(140);
-      else if (usingGL && !o.moving) { clearTimeout(glRefine); glRefine = 0; glInteractive = false; glScaleOverride = 0; }
+      else if (usingGL && !o.moving) { clearTimeout(glRefine); glRefine = 0; glInteractive = false; }
       if (o.sync) draw(); else schedule();
       return true;
     },
@@ -1271,21 +1180,21 @@ export function createPattern(canvas, opts = {}) {
     state: () => ({
       kind: G && G.kind,
       gl: usingGL,
-      glScale: usingGL && gl ? gl.lastScale() : 1,
+      glScale: usingGL ? gl.lastScale() : 1,
       blurActive: lastFrameBlurred,
       motion: pacer.snapshot(),
-      glInfo: usingGL && gl && gl.renderInfo
+      glInfo: usingGL
         ? gl.renderInfo()
         : { scale: 1, targetW: canvas.width, targetH: canvas.height, canvasW: canvas.width, canvasH: canvas.height, mode: '2d', initError: getLastGlInitError() },
       panDist,
       ...stats,
       V: V.slice(),
       base: base.slice(),
-      sel,
+      sel: null,
       turned: bRev,
       shapes: des.length,
       home: home && home.slice(),
-      // (no glued edge is ever brought out here: the outlined tile and its note were taken out, Sun 13 Dec 2026)
+      // (no glued edge is ever brought out here, and no character chosen: the outlined tile and its note were taken out, Sun 13 Dec 2026)
       hot: null,
       edges: [],
     }),

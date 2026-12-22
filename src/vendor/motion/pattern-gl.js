@@ -755,8 +755,7 @@ function segMinkNorm(aH, bH) {
 }
 
 function edgeFrameAndLen(G, a, b) {
-  const aInf = G.kind === 'H' && isIdealPt(a);
-  const bInf = G.kind === 'H' && isIdealPt(b);
+  const aInf = isIdealPt(a), bInf = isIdealPt(b);
   if (!aInf && !bInf) return { S: psuInv(so21ToPSU(G.frame(a, b), false)), lenH: G.dist(a, b) };
   if (!aInf && bInf) return { S: psuInv(psuFrameAny(a, b)), lenH: 1e6 };
   if (aInf && !bInf) return { S: psuInv(psuFrameAny(b, a)), lenH: 1e6 };
@@ -842,29 +841,11 @@ export function bfsFeatureTiles(seeds, maps2, atD, acceptAndExpand, maxVisited =
   return { visited: visited.length, truncated };
 }
 
-/** Collect exact tiles intersecting each comma, segment, and vertex mark near fundamental domain D. */
-export function collectFeatureTiles(D, A, {
-  commaSamples = [], repSegs = [], marked = [], area = 1, locateTile,
-  norms: normsIn, S_edges: sEdgesIn, edgeLens: edgeLensIn, vDiscs: vDiscsIn, vKleins: vKleinsIn,
-} = {}) {
+/** Collect exact tiles intersecting each comma, glide's axis, and vertex mark near fundamental domain D. */
+export function collectFeatureTiles(D, A, { commaSamples, axes, marked, area, locateTile, norms, S_edges, edgeLens, vDiscs, vKleins }) {
   const G = D.G;
-  const n = D.n;
-  const maps2 = A.maps2 || A.maps.map((M, i) => so21ToPSU(M, !!(D.edges[i].mirror || D.edges[i].rev)));
+  const maps2 = A.maps2;
   const atD = toDisc(D.at);
-  const norms = normsIn || buildKleinNorms(D);
-  const vDiscs = vDiscsIn || D.verts.map(toDiscAny);
-  const vKleins = vKleinsIn || vDiscs.map(discToKlein);
-  let S_edges = sEdgesIn;
-  let edgeLens = edgeLensIn;
-  if (!S_edges || !edgeLens) {
-    S_edges = [];
-    edgeLens = [];
-    for (let i = 0; i < n; i++) {
-      const { S, lenH } = edgeFrameAndLen(G, D.verts[i], D.verts[(i + 1) % n]);
-      S_edges.push(S);
-      edgeLens.push(lenH);
-    }
-  }
 
   let truncated = false;
   const gI = psuI();
@@ -890,25 +871,24 @@ export function collectFeatureTiles(D, A, {
     return out;
   });
 
-  const segTiles = repSegs.map((seg) => {
+  const segTiles = axes.map(({ a, b }) => {
     const out = [];
-    const a0 = toDisc(seg.a), b0 = toDisc(seg.b);
-    const lenH = G.dist(seg.a, seg.b);
+    const a0 = toDisc(a), b0 = toDisc(b);
+    const lenH = G.dist(a, b);
     if (lenH < 1e-7) return out;
-    const segMargin = (seg.kind === 0 || seg.kind === 2) ? 0.14 : 0.09;
     const tb = Math.tanh(0.5 * lenH);
     const rA = locateTile(D, A, a0);
-    const rM = locateTile(D, A, toDisc(G.mix(seg.a, seg.b, 0.5)));
+    const rM = locateTile(D, A, toDisc(G.mix(a, b, 0.5)));
     const rB = locateTile(D, A, b0);
     const seeds = [rA && rA.g, rM && rM.g, rB && rB.g].filter(Boolean);
     if (!seeds.length || !rA?.inside || !rM?.inside || !rB?.inside) seeds.push(gI);
     const sSeen = [];
     const bfs = bfsFeatureTiles(seeds, maps2, atD, (g) => {
       const M = psuToSO21(g);
-      const gaH = apply(M, seg.a), gbH = apply(M, seg.b);
+      const gaH = apply(M, a), gbH = apply(M, b);
       const ga = psuApplyDisc(g, a0), gb = psuApplyDisc(g, b0);
       const S_ab = psuInv(so21ToPSU(G.frame(gaH, gbH), false));
-      if (segDistToD(ga, gb, S_ab, lenH, D, norms, S_edges, edgeLens, vDiscs, vKleins) > segMargin) return false;
+      if (segDistToD(ga, gb, S_ab, lenH, D, norms, S_edges, edgeLens, vDiscs, vKleins) > 0.14) return false;
       let dup = false;
       for (const p of sSeen) {
         if ((discDist(p.a, ga) < 1e-3 && discDist(p.b, gb) < 1e-3) ||
@@ -1230,7 +1210,7 @@ export function createHyperbolicGL(canvas2d) {
       if (glCanvas.style.visibility !== want) glCanvas.style.visibility = want;
     },
 
-    prepare2DBox(W, H, dpr = 1) {
+    prepare2DBox(W, H, dpr) {
       if (!W || !H) return;
       if (lastBox.left !== 0 || lastBox.top !== 0 || lastBox.w !== W || lastBox.h !== H) {
         glCanvas.style.left = '0px';
@@ -1248,11 +1228,7 @@ export function createHyperbolicGL(canvas2d) {
     },
 
     prepare2DTargets(w, h) {
-      if (gl && !lost && flowBlur && flowBlur.prepareTargets) flowBlur.prepareTargets(w, h);
-    },
-
-    resize() {
-      // Sizing is driven directly from disc layout inside render() to avoid blank/oversized allocations.
+      if (!lost && flowBlur) flowBlur.prepareTargets(w, h);
     },
 
     setModel(model, opts) {
@@ -1262,7 +1238,7 @@ export function createHyperbolicGL(canvas2d) {
       const G = D.G;
       const n = D.n;
       const norms = buildKleinNorms(D);
-      const maps2 = A.maps2 || A.maps.map((M, i) => so21ToPSU(M, !!(D.edges[i].mirror || D.edges[i].rev)));
+      const maps2 = A.maps2;
       const invMaps2 = maps2.map((m) => psuInv(m));
       const vDiscs = D.verts.map(toDiscAny);
       const vKleins = vDiscs.map(discToKlein);
@@ -1285,7 +1261,7 @@ export function createHyperbolicGL(canvas2d) {
         if (!pts || pts.length < 3) {
           localFrames.push(null);
           bakedInfos.push(null);
-          commaSamples.push({ atH: desAt[si] || D.at, atD: toDisc(desAt[si] || D.at), rad: 0, pts: [] });
+          commaSamples.push({ atD: toDisc(desAt[si] || D.at), rad: 0, pts: [] });
           continue;
         }
         const atH = desAt[si] || D.at;
@@ -1301,34 +1277,13 @@ export function createHyperbolicGL(canvas2d) {
         if (info) totalCommaArea += info.hypArea;
         localFrames.push(L_si);
         bakedInfos.push(info);
-        commaSamples.push({ atH, atD: toDisc(atH), rad: desRad[si] || 0, pts });
+        commaSamples.push({ atD: toDisc(atH), rad: desRad[si] || 0, pts });
       }
 
       // (model.bare: nothing of the group is marked: no glide's axis here, no mark and no mirror's line below)
       const bare = !!model.bare;
-      const repSegs = [];
-      if (!bare) A.glides.forEach((g, k) => {
-        if (g.seg) repSegs.push({
-          a: g.seg[0], b: g.seg[1], color: RED, alpha: 1, width: 2.1, dash: [2.1 * 3.2, 2.1 * 3],
-          kind: 0, grpIdx: k, scaleMode: 0, groupId: k,
-        });
-      });
-      (model.lines || []).forEach((ln, k) => {
-        if (ln.once) return;
-        repSegs.push({
-          a: ln.a, b: ln.b,
-          color: ln.color || DARK,
-          alpha: ln.alpha === undefined ? 1 : ln.alpha,
-          width: ln.width || 2,
-          dash: ln.dash || null,
-          kind: ln.role === 'o' ? 2 : 1,
-          grpIdx: k,
-          scaleMode: 1,
-          groupId: A.glides.length + k,
-        });
-      });
-
-      const alsoSet = model.marks ? new Set(model.marks) : null;
+      const axes = [];
+      if (!bare) A.glides.forEach((g, k) => { if (g.seg) axes.push({ a: g.seg[0], b: g.seg[1], glide: k }); });
       const marked = bare ? [] : A.classes.filter((c) => c.n > 1 && Number.isFinite(c.n)).map((c) => {
         const ref = model.markRefs && model.markRefs[c.id];
         const v = ref ? ref.v : c.verts[0];
@@ -1341,7 +1296,7 @@ export function createHyperbolicGL(canvas2d) {
       });
 
       const { commaTiles, segTiles, markTiles, truncated } = collectFeatureTiles(D, A, {
-        commaSamples, repSegs, marked, area, locateTile, norms, S_edges, edgeLens, vDiscs, vKleins,
+        commaSamples, axes, marked, area, locateTile, norms, S_edges, edgeLens, vDiscs, vKleins,
       });
       if (truncated) return false;
 
@@ -1362,20 +1317,10 @@ export function createHyperbolicGL(canvas2d) {
       }
 
       const segInst = [];
-      let maxSegHalfW = 2.0;
-      for (let ri = 0; ri < repSegs.length; ri++) {
-        const seg = repSegs[ri];
-        for (const hit of segTiles[ri]) {
+      for (let ai = 0; ai < axes.length; ai++) {
+        for (const hit of segTiles[ai]) {
           if (segInst.length >= MAX_ITEMS) return false;
-          const sN = segMinkNorm(hit.gaH, hit.gbH);
-          const peakHalfW = 0.5 * seg.width * (seg.kind === 1 ? 1.0 : 1.85);
-          if (peakHalfW > maxSegHalfW) maxSegHalfW = peakHalfW;
-          segInst.push({
-            N: sN, S: hit.S_ab, lenH: hit.lenH, tb: hit.tb,
-            color: seg.color, alpha: seg.alpha, width: seg.width,
-            dashOn: seg.dash ? seg.dash[0] : 0, dashOff: seg.dash ? seg.dash[1] : 0,
-            kind: seg.kind, grpIdx: seg.grpIdx, scaleMode: seg.scaleMode, groupId: seg.groupId,
-          });
+          segInst.push({ N: segMinkNorm(hit.gaH, hit.gbH), S: hit.S_ab, lenH: hit.lenH, tb: hit.tb, glide: axes[ai].glide });
         }
       }
 
@@ -1415,7 +1360,6 @@ export function createHyperbolicGL(canvas2d) {
             F, mH, order: mk.c.n,
             isCone: mk.c.kind === 'cone' ? 1 : 0,
             clsId: mk.c.id,
-            isAlso: alsoSet && alsoSet.has(mk.c.id) ? 1 : 0,
           });
         }
       }
@@ -1446,11 +1390,11 @@ export function createHyperbolicGL(canvas2d) {
       segData.fill(0);
       for (let i = 0; i < segInst.length; i++) {
         const s = segInst[i];
-        putVec4(segData, 0 * MAX_ITEMS, i, s.N[0], s.N[1], s.N[2], s.groupId);
+        putVec4(segData, 0 * MAX_ITEMS, i, s.N[0], s.N[1], s.N[2], s.glide);
         putVec4(segData, 1 * MAX_ITEMS, i, s.S[0], s.S[1], s.S[2], s.S[3]);
-        putVec4(segData, 2 * MAX_ITEMS, i, s.color[0], s.color[1], s.color[2], s.alpha);
-        putVec4(segData, 3 * MAX_ITEMS, i, s.width, s.lenH, s.dashOn, s.dashOff);
-        putVec4(segData, 4 * MAX_ITEMS, i, s.kind, s.grpIdx, s.scaleMode, s.tb);
+        putVec4(segData, 2 * MAX_ITEMS, i, RED[0], RED[1], RED[2], 1);
+        putVec4(segData, 3 * MAX_ITEMS, i, 2.1, s.lenH, 2.1 * 3.2, 2.1 * 3);
+        putVec4(segData, 4 * MAX_ITEMS, i, 0, s.glide, 0, s.tb);
       }
       gl.bindBuffer(gl.UNIFORM_BUFFER, segUbo);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, segData);
@@ -1459,7 +1403,7 @@ export function createHyperbolicGL(canvas2d) {
       for (let i = 0; i < markInst.length; i++) {
         const mk = markInst[i];
         putVec4(markData, 0 * MAX_ITEMS, i, mk.F[0], mk.F[1], mk.F[2], mk.F[3]);
-        putVec4(markData, 1 * MAX_ITEMS, i, mk.order, mk.isCone, mk.clsId, mk.isAlso);
+        putVec4(markData, 1 * MAX_ITEMS, i, mk.order, mk.isCone, mk.clsId, 0);
         putVec4(markData, 2 * MAX_ITEMS, i, -mk.mH[0], -mk.mH[1], mk.mH[2], markScale);
       }
       gl.bindBuffer(gl.UNIFORM_BUFFER, markUbo);
@@ -1500,22 +1444,18 @@ export function createHyperbolicGL(canvas2d) {
       modelInfo = {
         atD: toDisc(D.at),
         hScale,
-        showEdges: model.tileEdges !== false ? 1 : 0,
         hasMirrors: A.stars.length > 0 && !bare ? 1 : 0,
-        dimMarks: model.dimMarks === false ? 0 : 1,
-        maxSegHalfW,
         nEdges: n,
         nCommas: commaInst.length,
         nSegs: segInst.length,
         nMarks: markInst.length,
-        nGlides: A.glides.length,
         nIdeals,
         rimColor,
       };
       return true;
     },
 
-    render({ W, H, dpr, cx, cy, R, vPsu, pick, also, interactive = false, scaleOverride = 0, motion = null }) {
+    render({ W, H, dpr, cx, cy, R, vPsu, interactive, motion }) {
       if (!gl || lost || !modelInfo || !W || !H) return;
       const pad = 4;
       const gLeft = Math.max(0, Math.floor(cx - R - pad));
@@ -1535,9 +1475,7 @@ export function createHyperbolicGL(canvas2d) {
       const hPx = Math.max(1, Math.round(gH * dpr));
 
       let scale = 1.0;
-      if (scaleOverride > 0 && scaleOverride < 0.99) {
-        scale = Math.max(0.35, Math.min(0.95, scaleOverride));
-      } else if (interactive && (dpr > 1.25 || wPx * hPx > 1_200_000)) {
+      if (interactive && (dpr > 1.25 || wPx * hPx > 1_200_000)) {
         scale = Math.min(0.68, Math.max(0.40, Math.sqrt(750_000 / Math.max(1, wPx * hPx))));
       }
       lastRenderScale = scale;
@@ -1597,17 +1535,6 @@ export function createHyperbolicGL(canvas2d) {
       const ryNdc = (2 * radCss) / gH;
 
       const invV = psuInv(vPsu);
-      let pickType = 0, pickId = 0, pickExtra = -1;
-      if (pick) {
-        if (pick.t === '*') { pickType = 1; pickId = pick.star; }
-        else if (pick.t === 'x') { pickType = 2; pickId = modelInfo.nGlides ? (pick.k % modelInfo.nGlides) : 0; }
-        else if (pick.t === 'o') { pickType = 3; }
-        else if (pick.t === 'd') {
-          pickType = 4; pickId = pick.cls;
-          pickExtra = pick.role === 'corner' && pick.star !== undefined ? pick.star : -1;
-        }
-      }
-      const dimAlpha = pick ? 0.32 : also ? 0.38 : 1.0;
       const isMotion = interactive || scaled;
 
       gl.useProgram(mainProg);
@@ -1623,9 +1550,9 @@ export function createHyperbolicGL(canvas2d) {
       gl.uniform4f(mainLocs.uInvView, invV[0], invV[1], invV[2], invV[3]);
       gl.uniform1f(mainLocs.uInvViewFlip, invV[4] ? 1 : 0);
       gl.uniform2f(mainLocs.uAtD, modelInfo.atD[0], modelInfo.atD[1]);
-      gl.uniform4f(mainLocs.uParams, modelInfo.hScale, modelInfo.showEdges, modelInfo.dimMarks, modelInfo.maxSegHalfW);
+      gl.uniform4f(mainLocs.uParams, modelInfo.hScale, 0, 0, 2.0);      // (no tile's edge is drawn here and no mark dimmed, nor anything picked: the shader could)
       gl.uniform4i(mainLocs.uCounts, modelInfo.nEdges, modelInfo.nCommas, modelInfo.nSegs, modelInfo.nMarks);
-      gl.uniform4f(mainLocs.uPick, pickType, pickId, pickExtra, dimAlpha);
+      gl.uniform4f(mainLocs.uPick, 0, 0, -1, 1.0);
       gl.uniform3f(mainLocs.uRimColor, modelInfo.rimColor[0], modelInfo.rimColor[1], modelInfo.rimColor[2]);
       gl.uniform3f(mainLocs.uFoldCtrl, isMotion ? 36 : 56, isMotion ? 0.992 : 0.996, isMotion ? 0.986 : 0.992);
       gl.uniform1f(mainLocs.uHasMirrors, modelInfo.hasMirrors);
@@ -1658,15 +1585,13 @@ export function createHyperbolicGL(canvas2d) {
     },
 
     /** Blur a sharp 2D canvas frame (the 2D hyperbolic fall-back) in 2 light WebGL2 passes. */
-    blurCanvas2D({ sourceCanvas, W, H, dpr, cx, cy, R, kind = 'E', motion = null }) {
+    blurCanvas2D({ sourceCanvas, W, H, dpr, cx, cy, R, motion }) {
       if (!gl || lost || !flowBlur || !flowBlur.isReady() || !sourceCanvas || !motion || !(motion.open > 0) || !W || !H) {
         lastBlurActive = false;
         lastBlurTaps = 0;
         return false;
       }
-      let travelPx = 0;
-      if (kind === 'H') travelPx = psuMaxTravel(motion.X, motion.open) * R;
-      if (!(travelPx >= 0.35)) {
+      if (!(psuMaxTravel(motion.X, motion.open) * R >= 0.35)) {
         lastBlurActive = false;
         lastBlurTaps = 0;
         return false;
@@ -1691,7 +1616,7 @@ export function createHyperbolicGL(canvas2d) {
         return false;
       }
       const ok = flowBlur.applyBlur({
-        kind,
+        kind: 'H',
         gW: W,
         gH: H,
         cxL: cx,
