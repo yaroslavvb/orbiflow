@@ -7,7 +7,8 @@ import { cullHypBall } from '../src/chain-gl-insts.js';
 import { chartGeom, projectInto } from '../src/chart.js';
 import { psuMaxTravel } from '../src/vendor/motion/motion-60hz.js';
 import { softEnd } from '../src/exposure.js';
-import { CHARTS, straightRim } from '../src/chart.js';
+import { CHARTS } from '../src/chart.js';
+import { straightRim } from '../src/chart-kinds.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
 

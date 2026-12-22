@@ -26,6 +26,7 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
+import { straightRim } from './chart-kinds.js';
 
 const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
@@ -501,7 +502,7 @@ export function createPageCamera({ page, ask, parts }) {
   /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? */
   function zoomsOnScreen() {
     const kind = page.view.m.kind, chart = page.view.chartKind;
-    if (kind === 'H') return chart !== 'uhp' && chart !== 'band';
+    if (kind === 'H') return !straightRim(chart);
     return kind === 'E' && (activeEuclidChart() !== 'plane' || lockedRosette());
   }
   /** The half-plane as it stands now (disc.js, hypGeom), where that is the chart. */

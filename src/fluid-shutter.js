@@ -5,13 +5,13 @@
 import { picToDomBefore, picToDomBeforeExact } from './fluid-domain.js';
 import { chartGeom } from './chart.js';
 import { isRadialChart } from './radial-chart.js';
-import { isSphereDiscChart } from './sphere-chart.js';
 import { turnAngle } from './gl-math.js';
 import { coarsePointer } from './browser.js';
 import { flag } from './flags.js';
 import { knob } from './knobs.js';
 import { radialTravelPx } from './exposure.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
+import { isSphereDiscChart, roundRim } from './chart-kinds.js';
 
 function isIdentityStep(s, absFirst = true) {
   if (!s) return true;
@@ -90,7 +90,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
   // Only expose the step the gesture actually made. A reset, a new address or a missed frame
   // can put the previous picture at a different zoom. Ripples has its own fixed-radius shader.
   const madeByZoom = (pic, chart, dZoom, frameMotion) => dZoom !== 0 && !isWaves()
-    && ((pic.kind === 'E' && chart === 'riemann') || pic.kind === 'S' || (pic.kind === 'H' && (chart === 'disc' || chart === 'klein' || isRadialChart(chart))))
+    && (pic.kind === 'S' || (pic.kind === 'E' ? chart === 'riemann' : roundRim(pic.kind, chart)))
     && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
     && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
 

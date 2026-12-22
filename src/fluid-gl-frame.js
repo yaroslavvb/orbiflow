@@ -3,7 +3,6 @@
 
 import { chartGeom } from './chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
-import { isSphereDiscChart } from './sphere-chart.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
 import { knobDefs } from './knobs.js';
@@ -13,6 +12,7 @@ import * as fluidPlan from './plan-fluid.js';
 import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf } from './fluid-gl-render.js';
 import { UHP_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
+import { isSphereDiscChart } from './chart-kinds.js';
 
 /** A caller that has placed the picture itself says where: its centre and its radius. */
 function placeAsAsked(G, args) {

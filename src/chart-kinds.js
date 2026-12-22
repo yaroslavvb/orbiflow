@@ -1,0 +1,18 @@
+// chart-kinds.js — the questions about a chart that go by its name and are asked in more than one file, each written once, as
+// print-kinds.js has them of a print. A name tells its geometry: no two geometries share one. Which charts a surface has, and
+// their numbers, are in chart.js (the hyperbolic plane's), euclid-chart.js and sphere-chart.js.
+
+import { isRadialChart } from './radial-chart.js';
+
+/** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
+export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
+/** Is it one of the two charts that lay the sphere out flat in a disc, the projective one and Lambert's? */
+export const flatSphereDisc = (chart) => chart === 'projdisc' || chart === 'lambert';
+/** … or its globe: a chart of the sphere whose picture ends at a circle. */
+export const isSphereDiscChart = (chart) => chart === 'globe' || flatSphereDisc(chart);
+/**
+ * Does the picture end at a circle? On the hyperbolic plane's discs it does, on the flat plane as Riemann's sphere and
+ * as a disc, and on the sphere's three. (A deep view of the hyperbolic plane has no rim: its caller asks for that.)
+ */
+export const roundRim = (kind, chart) => (kind === 'H' ? chart === 'disc' || chart === 'klein' || isRadialChart(chart)
+  : kind === 'S' ? isSphereDiscChart(chart) : kind === 'E' && (chart === 'riemann' || chart === 'proj'));

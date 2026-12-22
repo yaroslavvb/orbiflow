@@ -61,6 +61,7 @@
     "src/chart-carrier.js": "scrolls",
     "src/chart-common.js": "model",
     "src/chart-ids.js": "pane",
+    "src/chart-kinds.js": "chart",
     "src/chart.js": "model",
     "src/clock-rate.js": "meters",
     "src/clocks-ball-gl.js": "scrolls",

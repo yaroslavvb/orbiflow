@@ -950,7 +950,7 @@ test('an upper half-plane swipe keeps the approaching edge inside the previous C
 // out in one frame, and came in likewise: it was left out by the size things have at its middle, which lay outside, and
 // the hyperbolic charts show things larger towards the picture's middle.
 test('a scroll is drawn while any part of it may stand in the picture, in every chart that draws it whole', async () => {
-  const { carrier } = await import('../src/chart-carrier.js'), { CHARTS, chartGeom, straightRim } = await import('../src/chart.js'), { euclidChartGeom } = await import('../src/euclid-chart.js');
+  const { carrier } = await import('../src/chart-carrier.js'), { CHARTS, chartGeom } = await import('../src/chart.js'), { straightRim } = await import('../src/chart-kinds.js'), { euclidChartGeom } = await import('../src/euclid-chart.js');
   const one = [1, 0, 0, 0, 1, 0, 0, 0, 1], W = 421, H = 421, o = [0, 0, 0, 0], q = [0, 0, 0, 0];
   const charts = [
     ...CHARTS.map((chart) => ['H', chart, carrier({ hypGeom: () => chartGeom(chart, W, H, 0, 2) }, 'H')]),

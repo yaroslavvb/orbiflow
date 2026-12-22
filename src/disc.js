@@ -43,6 +43,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
 import { DISC_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { straightRim } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 
@@ -248,7 +249,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let W = 2, H = 2, openW = 2, dpr = 1, cx = 1, cy = 1, RpxBase = 1, Rpx = 1;
   let viewOffX = 0, viewOffY = 0; // screen-space chart center offset in units of RpxBase for pure Euclidean zoom
   let rectLeft = 0, rectTop = 0, sizeDirty = true, rectDirty = true;
-  const hasViewOffset = () => (D.kind === 'H' && D.chart !== 'uhp' && D.chart !== 'band')
+  const hasViewOffset = () => (D.kind === 'H' && !straightRim(D.chart))
     || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype === 'rosette'));
   const fitWidth = () => (isOpenCenteredView({
     kind: D.kind,

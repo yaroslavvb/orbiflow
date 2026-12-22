@@ -2,7 +2,7 @@
 // (the folding painter draws without one): it is then made again in a task of its own, before the next scene wants it.
 
 import { later } from './loop.js';
-import { straightRim } from './chart.js';
+import { straightRim } from './chart-kinds.js';
 
 const TILER_SYNC_COSH = Math.cosh(0.12);
 

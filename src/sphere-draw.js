@@ -16,6 +16,7 @@ import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
 import { STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { flatSphereDisc } from './chart-kinds.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
 // test/gl-math.test.js still imports the name, to hold that it is apply3; this line goes with that import)
@@ -117,8 +118,7 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
       }
     }
   } else {
-    const zLim = chart === 'projdisc' ? -0.02 : (chart === 'lambert' ? -0.995 : G.zCut);
-    const discClip = chart === 'projdisc' || chart === 'lambert';
+    const discClip = flatSphereDisc(chart), zLim = discClip ? (chart === 'lambert' ? -0.995 : -0.02) : G.zCut;
     for (let f = 0; f < nS; f++) {
       if (!names[f]) continue;
       const list = byFS ? byFS[f] : cones;

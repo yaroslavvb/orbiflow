@@ -7,10 +7,11 @@
 //                   by the names scene() reads it by, and whether there is nothing to walk for (empty)
 
 import { cutsOf } from './model.js';
-import { straightRim, chartGeom, isRadialChart, radialSeen } from './chart.js';
+import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, funnelled } from './tree.js';
+import { straightRim } from './chart-kinds.js';
 
 /** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
 const frameReaches = new WeakMap();

@@ -1,15 +1,14 @@
 // page-bare-fluid.js — the Pattern while a fluid has it to itself: no marks, nothing chosen and nothing cut over it.
 // The pane then draws the surface's rim alone, and only when what the rim is drawn by has changed.
 
-import { isRadialChart } from './radial-chart.js';
 import { perf } from './perf.js';
 import { cutsOf } from './model.js';
 import { funnelled } from './tree.js';
-import { isSphereDiscChart } from './sphere-chart.js';
 import { cornerFrom } from './chart-common.js';
 import { deepKey } from './print-canvas.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
 import { density } from './browser.js';
+import { roundRim } from './chart-kinds.js';
 
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
 
@@ -65,8 +64,7 @@ export function createPageBareFluid({
     const chartNow = chartOnDisc();
     const patZoom = getPatZoom();
     const noRim = !m || m.kind === 'B'
-      || (m.kind === 'E' && chartNow !== 'proj' && chartNow !== 'riemann')
-      || (m.kind === 'S' && !isSphereDiscChart(chartNow));
+      || (m.kind !== 'H' && !roundRim(m.kind, chartNow));
     const cx = typeof disc.cx === 'function' ? disc.cx() : box.width * 0.5;
     const cy = typeof disc.cy === 'function' ? disc.cy() : box.height * 0.5;
     const deepNow = typeof disc.deep === 'function' ? disc.deep() : null;
@@ -74,13 +72,13 @@ export function createPageBareFluid({
     let posKey = '';
     if (noRim) {
       zoomKey = 'norim';
-    } else if (!deepNow && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)))) {
+    } else if (m.kind === 'E') {
+      posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
+    } else if (!deepNow && roundRim(m.kind, chartNow)) {
       const rpx = typeof disc.Rpx === 'function' ? disc.Rpx() : 0;
       const cornerR = cornerFrom(cx, cy, box.width, box.height) + 2;
       if (rpx > cornerR) zoomKey = 'offscreen';
       else posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
-    } else if (m.kind === 'E' && (chartNow === 'proj' || chartNow === 'riemann')) {
-      posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
     }
     return `${m.kind}|${chartNow}|${page.view.uhpAngle}|${zoomKey}${posKey}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
   }

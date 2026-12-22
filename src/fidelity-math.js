@@ -1,11 +1,10 @@
 // fidelity-math.js — Pure GLSL shader sources, CPU pixel/ghosting analysis, and camera motion math.
 
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
-import { isRadialChart } from './radial-chart.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
-import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
+import { sphereChartGeom, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
 import { smooth, turnAngle } from './gl-math.js';
@@ -13,6 +12,7 @@ import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motio
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
 import { UHP_ID, BAND_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { roundRim } from './chart-kinds.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;
@@ -538,6 +538,9 @@ function so3StepCenter(A, B) {
 export function discMaskFor(radius, width, height, exponent, fitW = width) {
   return [radius / width, radius / height, exponent, fitW > 0 ? fitW / (2 * width) : 0.5];
 }
+/** That disc on this chart, or null where the picture ends at none. Its edge is softer where the picture is a sphere's. */
+export const chartDiscMask = (kind, chart, radius, width, height, fitW) => (roundRim(kind, chart)
+  ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW) : null);
 
 /** Compute screen-space UV shift and visual flow speedPx across H, E, S charts. */
 export function computeCameraFidelityMotion({
@@ -639,9 +642,6 @@ export function computeCameraFidelityMotion({
   const speedPx = flowPx + zoomPx + slidePx;
   const rawWarpZoom = zoomRatio * warpScale;
   const warpZoom = Number.isFinite(rawWarpZoom) && rawWarpZoom > 0.05 && rawWarpZoom < 20 ? rawWarpZoom : zoomRatio;
-  const isCircular = (kind === 'H' && (chart === 'disc' || chart === 'klein' || isRadialChart(chart)))
-    || (kind === 'S' && isSphereDiscChart(chart))
-    || (kind === 'E' && (chart === 'riemann' || chart === 'proj'));
   // A centred spin has no heading at the centre. Retain the sign of
   // travel along the rim. Do not infer a spin from a mixed pan.
   if (!turnPx && rotRad && dx * dx + dy * dy < 1e-4) turnPx = Math.sign(rotRad) * flowPx;
@@ -649,7 +649,7 @@ export function computeCameraFidelityMotion({
     shiftUv: [Number.isFinite(dx) ? dx / safeW : 0, Number.isFinite(dy) ? -dy / safeH : 0],
     turnPx: Number.isFinite(turnPx) ? turnPx : 0,
     rotRad: Number.isFinite(rotRad) ? rotRad : 0,
-    discMask: isCircular ? discMaskFor(effRpx, safeW, safeH, (kind === 'S' || chart === 'riemann') ? 0.5 : 1.0, fitW) : [0, 0, 0],
+    discMask: chartDiscMask(kind, chart, effRpx, safeW, safeH, fitW) || [0, 0, 0],
     zoomRatio, warpZoom,
     zoomPx: Number.isFinite(zoomPx) ? zoomPx : 0,
     speedPx: Number.isFinite(speedPx) ? speedPx : 0,

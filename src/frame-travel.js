@@ -1,10 +1,9 @@
 // frame-travel.js — How far the picture went since the last frame that was measured: the camera's step and what it came to on the screen, the disc
 // that the picture ends at, the zoom and the turn in it, and the rhythm of a drag.
 
-import { computeCameraFidelityMotion, discMaskFor } from './fidelity.js';
+import { computeCameraFidelityMotion, chartDiscMask } from './fidelity.js';
 import { euclidSubtype } from './euclid-chart.js';
-import { isRadialChart } from './radial-chart.js';
-import { isSphereDiscChart } from './sphere-chart.js';
+import { roundRim } from './chart-kinds.js';
 
 /** Four steps of a frame, each finding what page-fidelity.js's record lists under its name. */
 export function createFrameTravel({ page, meter, tell, activeChart, isRosette, getSkipLog }) {
@@ -40,15 +39,13 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     const chartNow = activeChart();
     const isHyperbolicDisc = Boolean(m?.kind === 'H' && chartNow === 'disc');
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
-    const isRound = Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow)))
-      || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj'))));
+    const isRound = roundRim(m?.kind, chartNow);
     let discMask = camMotion ? camMotion.discMask : null;
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
       // (a deep view of the hyperbolic plane has no rim)
-      discMask = (!(m?.kind === 'H' && disc.deep?.()) && isRound && effRpx > 0)
-        ? discMaskFor(effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600,
-          (m.kind === 'S' || chartNow === 'riemann') ? 0.5 : 1.0, disc.fitW?.())
+      discMask = !(m?.kind === 'H' && disc.deep?.()) && effRpx > 0
+        ? chartDiscMask(m?.kind, chartNow, effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600, disc.fitW?.())
         : null;
     }
     f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask;

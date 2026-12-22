@@ -46,6 +46,7 @@ import { createBallPainter } from './clocks-ball-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
+import { flatSphereDisc } from './chart-kinds.js';
 
 /**
  * deps: { canvas, getModel(), getBase() (the surface's own piece), getPlan(model, base) → { tc } | null (the
@@ -159,7 +160,7 @@ export function createClocksView(deps) {
     walk.follow(pic);
     const tWalk = nowMs();
     if (layout.stale(pic)) layPicture(popsBefore);
-    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: (chart === 'projdisc' || chart === 'lambert') ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
+    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
   }
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */

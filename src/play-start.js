@@ -8,10 +8,10 @@ import { PLAY } from './play-numbers.js';
 import { I3 } from './hyp.js';
 import { cusped } from './tree.js';
 import { cuspDepth } from './model.js';
-import { straightRim } from './chart.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { newSlide, newTurn } from './play-ride.js';
+import { straightRim } from './chart-kinds.js';
 
 export function createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo }) {
   const { playViewKey, playPoseSig, riemannViewOf, goSpeed } = view;

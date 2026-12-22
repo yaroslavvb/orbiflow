@@ -355,7 +355,7 @@ export function createClocksPaint(canvas) {
     if (kept) g.drawImage(over, 0, 0, W, H); else strokeEdges(g, laid, dark);
     if (clipDisc) {
       g.restore();
-      if (onScreen && (pr.chart === 'projdisc' || pr.chart === 'lambert')) {
+      if (onScreen) {
         drawSphereDiscRim(g, pr.discClip.cx, pr.discClip.cy, pr.discClip.R, pr.dark, pr.chart === 'projdisc');
       }
     }

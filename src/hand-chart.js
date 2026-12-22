@@ -8,6 +8,7 @@ import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { combine3, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { flatSphereDisc } from './chart-kinds.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -57,7 +58,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   // hand that holds it, along the strip and across it: every step of a hand is handed on as the two places it goes
   // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
   // the last place short of them.
-  const onBand = () => D.kind === 'H' && D.chart === 'band';
+  const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && D.chart === 'band';
   const onRing = () => D.kind === 'E' && D.euclidChart === 'ring';
   // THE RADIAL VIEWS (radial-chart.js). Far from the middle such a picture is pressed thin across its radius: a point
   // held there and carried a finger's width sideways would go many of the plane's units, and the whole picture would
@@ -92,7 +93,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   const coordAt = (at, x, y) => {
     if (!at) return null;
-    if (D.kind === 'H' && D.chart === 'uhp') { const G = geom(); return [(x - G.cx) / G.S, (G.y0 - y) / G.S]; }
+    if (onHalfPlane()) { const G = geom(); return [(x - G.cx) / G.S, (G.y0 - y) / G.S]; }
     if (onBand()) return bandAt(x, y);
     if (D.kind === 'S') {
       if (D.sphereChart === 'stereo' || D.sphereChart === 'projdisc' || D.sphereChart === 'lambert') return at.p;
@@ -147,11 +148,11 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const distCoord = (a, b) => {
     if (!a || !b) return 0;
     if (a.length === 3 || b.length === 3) return Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
-    if (D.kind === 'H' && D.chart === 'uhp') {
+    if (onHalfPlane()) {
       const v0 = Math.max(1e-6, a[1]), v1 = Math.max(1e-6, b[1]);
       return Math.hypot((b[0] - a[0]) / v0, Math.log(v1 / v0));
     }
-    if (D.kind === 'H' && D.chart === 'band') {
+    if (onBand()) {
       const c = Math.max(0.07, Math.min(Math.cos(a[1]), Math.cos(b[1])));
       return Math.hypot(b[0] - a[0], b[1] - a[1]) / c;
     }
@@ -175,7 +176,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       }
       return [x / l, y / l, z / l];
     }
-    if (D.kind === 'H' && D.chart === 'uhp' && a[1] > 1e-9 && b[1] > 1e-9) {
+    if (onHalfPlane() && a[1] > 1e-9 && b[1] > 1e-9) {
       return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] * Math.pow(b[1] / a[1], f)];
     }
     return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] + (b[1] - a[1]) * f];
@@ -270,7 +271,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           let u = (ax - cx) / denom, v = -(ay - cy) / denom;
           const du = stepPxX / denom, dv = -stepPxY / denom;
           let r2 = u * u + v * v;
-          const maxR2 = chart === 'globe' ? 0.998 : (chart === 'lambert' || chart === 'projdisc' || chart === 'riemann') ? 0.9995 : Infinity;
+          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || chart === 'riemann' ? 0.9995 : Infinity;
           if (r2 > maxR2) { const s = Math.sqrt(maxR2 / r2); u *= s; v *= s; r2 = maxR2; }
           let p, dp;
           if (chart === 'globe' || chart === 'riemann') {
@@ -334,7 +335,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       return;
     }
     const G = geom();
-    if (D.chart === 'uhp') { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
+    if (onHalfPlane()) { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
     if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
     const k = isRadialChart(D.chart) ? 1 / G.originScale : (D.chart === 'klein' ? 1 : 2) / G.Rpx;
     let sx = dx * k, sy = -dy * k;

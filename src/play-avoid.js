@@ -4,13 +4,13 @@
 //   lookAhead(q, now)         before a step: how deep the line goes from here, looked at the more often the deeper it is
 //   stepAround(q, now, by)    after a refused step of `by`: another way on. False where there is none
 
-import { straightRim } from './chart.js';
 import { PLAY } from './play-numbers.js';
 import { dist, ORIGIN, partStep, posOf, straightStep, unitPt } from './hyp.js';
 import { cusped } from './tree.js';
 import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { uhpHighCuspLine } from './play-own-line.js';
+import { straightRim } from './chart-kinds.js';
 
 export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom }) {
   const { pickCuspSafeLine } = cusps;

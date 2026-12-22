@@ -22,6 +22,7 @@ import {
 } from './radial-chart.js';
 import { chartNamed, clampZoom, farCorner, insidePoly, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { straightRim } from './chart-kinds.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -54,8 +55,6 @@ export const CHART_NAMES = {
   soft: 'Soft disc',
 };
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
-/** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
-export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 
 export const HYP_ZOOM_MAX = Infinity;
 export const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);

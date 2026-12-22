@@ -35,7 +35,7 @@
 // skip is counted only where the script made a picture late; the page's other calls (a chart or a print changed, a tab,
 // a wake: resetWindow and suppressMotionAdaptation again) have no cell.
 
-import { straightRim } from '../../src/chart.js';
+import { straightRim } from '../../src/chart-kinds.js';
 
 /** What the row's browser would hand the governor as `by` when the screen's word is trusted: Chrome off iOS has it. */
 export function meterByOf(dev) {

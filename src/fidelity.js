@@ -12,7 +12,7 @@ import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
 export { CADENCE_BURST_LEN };
-export { discMaskFor, FIDELITY_SHADERS, CADENCE_FS, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
+export { discMaskFor, chartDiscMask, FIDELITY_SHADERS, CADENCE_FS, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
 
 const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;

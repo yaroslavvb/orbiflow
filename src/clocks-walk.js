@@ -9,6 +9,7 @@ import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { clockCopies, walkPlaces } from './clocks.js';
 import { nowMs } from './browser.js';
+import { straightRim } from './chart-kinds.js';
 
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 const MOST = 2400;          // copies drawn at most
@@ -200,7 +201,7 @@ export function createClocksWalk(deps) {
     // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
     // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
     walk.walked = { stand: mid.stand, W, H, set, ref, ringTx: T[2], list, chartKey: pic.chartKey, zoom: pic.zoom, midX: mid.x, midY: mid.y, rpx: mid.rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
-    if (kind === 'H' && (disc.chart === 'uhp' || disc.chart === 'band')) walk.walked.corners = was?.stand === mid.stand && was.corners ? was.corners : horizonCorners(disc, W, H);
+    if (kind === 'H' && straightRim(disc.chart)) walk.walked.corners = was?.stand === mid.stand && was.corners ? was.corners : horizonCorners(disc, W, H);
     auditWalk(was, pic, cam);
   }
 

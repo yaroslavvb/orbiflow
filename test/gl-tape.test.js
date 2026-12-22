@@ -13,7 +13,7 @@ import { DEVICE_ROWS, PAIR_AXES, allowPair, CLOCKS_AXES, allowClocks, allCells, 
 import { createSkipMeter, meterByOf, hardMotionOf, pageGovernor, MOVED_KEYS } from '../tools/lib/tape-governor.mjs';
 import { playAll } from '../tools/plan-tape.mjs';
 import { classifyGpu, detectGovernorDevice } from '../src/governor.js';
-import { straightRim } from '../src/chart.js';
+import { straightRim } from '../src/chart-kinds.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

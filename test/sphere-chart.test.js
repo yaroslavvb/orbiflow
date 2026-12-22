@@ -12,7 +12,6 @@ import {
   isCentrosymmetricSpec,
   sphereSubtype,
   sphereChartsFor,
-  isSphereDiscChart,
   normSphereChart,
   sphereChartOf,
   wrapPeircePan,
@@ -30,6 +29,7 @@ import {
   peirceVisibleTiles,
   PEIRCE_GLSL,
 } from '../src/sphere-chart.js';
+import { isSphereDiscChart } from '../src/chart-kinds.js';
 import {
   SPHERE_FAMILIES,
   defaultSphere,

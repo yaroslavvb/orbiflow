@@ -12,6 +12,7 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
+import { straightRim } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
@@ -864,7 +865,7 @@ export function attachPatternGestures(
   const initSoftPos = (x, y) => {
     restSoftPos();
     softPos.has = true;
-    softPos.fresh = D.kind === 'H' && D.chart !== 'uhp' && D.chart !== 'band' && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx();
+    softPos.fresh = D.kind === 'H' && !straightRim(D.chart) && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx();
     softPos.seenInside = !!D.toPoint(x, y);
     softPos.x = x; softPos.y = y;
   };
@@ -1112,7 +1113,7 @@ export function attachPatternGestures(
       wayGoes(dx, dy, when);
       const { deep } = G;
       px = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : deep.mode === 3 ? Math.sqrt(Math.max(1, deep.vRefPx)) : Math.max(1, deep.vRefPx))
-        : D.chart === 'uhp' || D.chart === 'band' ? G.S
+        : straightRim(D.chart) ? G.S
         : D.chart === 'klein' ? G.Rpx
         : isRadialChart(D.chart) ? G.originScale
         : G.Rpx / 2;
