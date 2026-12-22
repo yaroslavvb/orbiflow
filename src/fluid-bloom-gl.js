@@ -3,21 +3,11 @@
 // and premultiplied scene.a alpha across composite.
 
 import { defineFlag, flag } from './flags.js';
-import {
-  QUAD_VS,
-  stageProgramSpec,
-  finalizeReadyBatch,
-  cleanupStagedPrograms,
-  createFbo,
-  deleteFbo,
-  deletePrograms,
-  bindUniforms,
-  drawFullscreen,
-  createLruPool,
-} from './gl-utils.js';
+import { QUAD_VS, createFbo, deleteFbo, bindUniforms, drawFullscreen, createLruPool } from './gl-utils.js';
 import { GLSL_HDR, setPassStateGl } from './fluid-shaders-common.js';
 import { deviceView } from './device-profile.js';
 import { bloomMips, bloomSingleMip } from './plan-fluid-parts.js';
+import { createPassPrograms, passVao } from './fluid-pass-gl.js';
 
 defineFlag('fluid.bloom', true, {
   desc: 'Subtle Pavel Dobryakov-style mip bloom glow for fluid Jets & Fluid prints',
@@ -173,65 +163,15 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
   const mipsS = { wPx: 0, hPx: 0 };
   const frameS = { levels: undefined, fast: false, mAlpha: 0, outW: 0, outH: 0, mips: null };
   const frameOut = { baseLevels: 4, singleMip: false, activeLevels: 4, startIdx: 0, endIdx: 4 };
-  const ownsVao = !emptyVao;
-  const vao = emptyVao || gl.createVertexArray();
+  const own = passVao(gl, emptyVao), { vao } = own;
   let perfHooks = perf || null;
-  let failed = false;
-  let ready = false;
-  const parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
-  const hasParallelCompile = !!(parallelExt && typeof parallelExt.COMPLETION_STATUS_KHR === 'number');
-
-  const stageProgram = (fsSrc) => stageProgramSpec(gl, [QUAD_VS, fsSrc, { label: 'fluid-bloom-gl link failed' }]);
-
-  let prefilterP = null;
-  let downsampleP = null;
-  let upsampleP = null;
-  let compositeP = null;
-  let allPrograms = [];
-  let pendingPrograms = null;
-
-  try {
-    pendingPrograms = [
-      stageProgram(BLOOM_PREFILTER_FS),
-      stageProgram(BLOOM_DOWNSAMPLE_FS),
-      stageProgram(BLOOM_UPSAMPLE_FS),
-      stageProgram(BLOOM_COMPOSITE_FS),
-    ];
-  } catch {
-    failed = true;
-    cleanupStagedPrograms(gl, pendingPrograms);
-    pendingPrograms = null;
-  }
-
-  function pollReady() {
-    if (ready) return true;
-    if (failed || !pendingPrograms) return false;
-    try {
-      const finalized = finalizeReadyBatch(gl, pendingPrograms, hasParallelCompile ? parallelExt : null);
-      if (!finalized) return false;
-      pendingPrograms = null;
-      [prefilterP, downsampleP, upsampleP, compositeP] = finalized;
-      allPrograms = finalized;
-      ready = true;
-      return true;
-    } catch {
-      failed = true;
-      cleanupStagedPrograms(gl, pendingPrograms);
-      pendingPrograms = null;
-      deletePrograms(gl, allPrograms);
-      allPrograms = [];
-      return false;
-    }
-  }
-
-  if (!hasParallelCompile && !failed) pollReady();
+  const programs = createPassPrograms(gl, [BLOOM_PREFILTER_FS, BLOOM_DOWNSAMPLE_FS, BLOOM_UPSAMPLE_FS, BLOOM_COMPOSITE_FS].map((fs) => [QUAD_VS, fs, { label: 'fluid-bloom-gl link failed' }]));
 
   const createRgba8Fbo = (w, h) => createFbo(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
 
   let scene = null;
   let mips = [];
   const freePoolEntry = (e) => {
-    if (!e) return;
     deleteFbo(gl, e.scene);
     for (const m of e.mips) deleteFbo(gl, m);
   };
@@ -239,6 +179,17 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
   const shinePosBuf = new Float32Array(16);
   const shineColBuf = new Float32Array(16);
 
+  /** The brush's lights (at most four), for bindShine. Gives how many. */
+  function packShine(paintShine) {
+    const list = Array.isArray(paintShine) ? paintShine : [], count = Math.min(4, list.length);
+    for (let i = 0; i < count; i++) {
+      const sp = list[i], o4 = i * 4;
+      shinePosBuf[o4] = sp.u; shinePosBuf[o4 + 1] = sp.v;
+      shinePosBuf[o4 + 2] = sp.radUv; shinePosBuf[o4 + 3] = sp.strength;
+      shineColBuf[o4] = sp.r; shineColBuf[o4 + 1] = sp.g; shineColBuf[o4 + 2] = sp.b; shineColBuf[o4 + 3] = 0;
+    }
+    return count;
+  }
   function bindShine(u, shineCount, shineAspect) {
     if (u.uShineCount === undefined || u.uShineCount === null) return;
     gl.uniform1i(u.uShineCount, shineCount);
@@ -249,32 +200,21 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     }
   }
 
+  /** The scene's picture and its mips, for a picture of that size. */
   function ensureFbos(wPx, hPx) {
     const key = `${wPx}x${hPx}`;
-    if (scene && scene.w === wPx && scene.h === hPx && mips.length === 4) {
-      fboPool.get(key);
-      return true;
+    let entry = fboPool.get(key);
+    if (!entry) {
+      const whole = createRgba8Fbo(wPx, hPx);
+      mipsS.wPx = wPx; mipsS.hPx = hPx;
+      entry = { scene: whole, mips: bloomMips(dev, mipsS).map((s) => createRgba8Fbo(s.w, s.h)) };
+      fboPool.set(key, entry);
+      fboPool.trim(key);
     }
-    const hit = fboPool.get(key);
-    if (hit) {
-      scene = hit.scene;
-      mips = hit.mips;
-      return true;
-    }
-    const nextScene = createRgba8Fbo(wPx, hPx);
-    mipsS.wPx = wPx; mipsS.hPx = hPx;
-    const sizes = bloomMips(dev, mipsS);
-    const nextMips = sizes.map((s) => createRgba8Fbo(s.w, s.h));
-    fboPool.set(key, { scene: nextScene, mips: nextMips });
-    fboPool.trim(key);
-    scene = nextScene;
-    mips = nextMips;
-    return true;
+    ({ scene, mips } = entry);
   }
 
   const drawPass = (fbo, w, h) => drawFullscreen(gl, fbo, w, h, perfHooks);
-
-  function resetQuadState() { setPassStateGl(gl); }
 
   function runMipPass(p, src, dst) {
     bindUniforms(gl, p, {
@@ -285,30 +225,24 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     drawPass(dst.fbo, dst.w, dst.h);
   }
 
+  function ensureTargets(wPx, hPx) {
+    if (programs.failed() || !flag('fluid.bloom') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
+    if (!programs.poll()) return false;
+    ensureFbos(Math.max(1, Math.round(wPx)), Math.max(1, Math.round(hPx)));
+    return true;
+  }
+
   return {
     setPerf(p) { perfHooks = p || null; },
-    isReady: () => ready,
-    pollReady,
-    warm(wPx = 64, hPx = 64) {
-      if (failed || !gl) return false;
-      if (!pollReady()) return false;
-      return ensureFbos(Math.max(16, wPx), Math.max(16, hPx));
-    },
-
-    ensureTargets(wPx, hPx) {
-      if (failed || !flag('fluid.bloom') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
-      if (!pollReady()) return false;
-      ensureFbos(Math.max(1, Math.round(wPx)), Math.max(1, Math.round(hPx)));
-      return true;
-    },
+    isReady: programs.ready,
+    pollReady: programs.poll,
+    ensureTargets,
 
     beginScene(wPx, hPx) {
-      if (failed || !flag('fluid.bloom') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
-      if (!pollReady()) return false;
-      ensureFbos(Math.max(1, Math.round(wPx)), Math.max(1, Math.round(hPx)));
+      if (!ensureTargets(wPx, hPx)) return false;
       gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
       gl.viewport(0, 0, scene.w, scene.h);
-      resetQuadState();
+      setPassStateGl(gl);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       return true;
@@ -318,7 +252,8 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     sceneTex: () => (scene ? scene.tex : null),
 
     endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false } = {}) {
-      if (failed || !scene || mips.length !== 4) return false;
+      if (!scene || mips.length !== 4) return false;
+      const [prefilterP, downsampleP, upsampleP, compositeP] = programs.list();
       const srcSceneTex = sceneTex || scene.tex;
       const outW = wPx > 0 ? Math.round(wPx) : scene.w;
       const outH = hPx > 0 ? Math.round(hPx) : scene.h;
@@ -328,33 +263,25 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       // (which of the mips the bloom runs in this frame: bloomSingleMip of src/plan-fluid-parts.js)
       frameS.levels = levels; frameS.fast = fast; frameS.mAlpha = mAlpha; frameS.outW = outW; frameS.outH = outH; frameS.mips = mips;
       bloomSingleMip(dev, frameS, frameOut);
-      const { startIdx, endIdx } = frameOut;
+      const { startIdx, endIdx } = frameOut, top = mips[startIdx];
 
-      resetQuadState();
+      setPassStateGl(gl);
       gl.bindVertexArray(vao);
 
-      const shineList = Array.isArray(paintShine) ? paintShine : [];
-      const shineCount = Math.min(4, shineList.length);
-      for (let i = 0; i < shineCount; i++) {
-        const sp = shineList[i], o4 = i * 4;
-        shinePosBuf[o4] = sp.u; shinePosBuf[o4 + 1] = sp.v;
-        shinePosBuf[o4 + 2] = sp.radUv; shinePosBuf[o4 + 3] = sp.strength;
-        shineColBuf[o4] = sp.r; shineColBuf[o4 + 1] = sp.g; shineColBuf[o4 + 2] = sp.b; shineColBuf[o4 + 3] = 0;
-      }
-      const shineAspect = outW / Math.max(1, outH);
+      const shineCount = packShine(paintShine), shineAspect = outW / Math.max(1, outH);
 
       // 1. Prefilter scene -> mips[startIdx]
       gl.useProgram(prefilterP.prog);
       bindUniforms(gl, prefilterP, {
         uScene: { tex: srcSceneTex, unit: 0 },
-        uTexelSize: [1 / mips[startIdx].w, 1 / mips[startIdx].h],
+        uTexelSize: [1 / top.w, 1 / top.h],
         uSrcTexelSize: [1 / outW, 1 / outH],
         uDark: isDark,
         uThreshold: 0.34,
         uKnee: 0.25,
       });
       bindShine(prefilterP.u, shineCount, shineAspect);
-      drawPass(mips[startIdx].fbo, mips[startIdx].w, mips[startIdx].h);
+      drawPass(top.fbo, top.w, top.h);
 
       // 2. Downsample mips[startIdx] -> ... -> mips[endIdx - 1]
       gl.useProgram(downsampleP.prog);
@@ -372,14 +299,14 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
 
       // 4. Composite scene + mips[startIdx] -> targetFbo (default null), smoothly attenuating during fast motion
       const intensity = (dark ? 0.36 : 0.10) * scale * (1 - 0.65 * mAlpha);
-      const maxRatio = Math.max(outW / mips[startIdx].w, outH / mips[startIdx].h);
+      const maxRatio = Math.max(outW / top.w, outH / top.h);
       const useCompositeTent = (endIdx <= startIdx + 1) || maxRatio > 2.2;
       gl.useProgram(compositeP.prog);
       bindUniforms(gl, compositeP, {
         uScene: { tex: srcSceneTex, unit: 0 },
-        uBloom: { tex: mips[startIdx].tex, unit: 1 },
+        uBloom: { tex: top.tex, unit: 1 },
         uTexelSize: [1 / outW, 1 / outH],
-        uBloomTexelSize: useCompositeTent ? [0.5 / mips[startIdx].w, 0.5 / mips[startIdx].h] : [0, 0],
+        uBloomTexelSize: useCompositeTent ? [0.5 / top.w, 0.5 / top.h] : [0, 0],
         uDark: isDark,
         uIntensity: intensity,
       });
@@ -393,19 +320,12 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     },
 
     dispose() {
-      cleanupStagedPrograms(gl, pendingPrograms);
-      pendingPrograms = null;
-      ready = false;
-      deletePrograms(gl, allPrograms);
-      allPrograms = [];
-      prefilterP = downsampleP = upsampleP = compositeP = null;
+      programs.dispose();
       for (const e of fboPool.values()) freePoolEntry(e);
       fboPool.clear();
       scene = null;
       mips = [];
-      if (ownsVao && vao && typeof gl.deleteVertexArray === 'function') {
-        gl.deleteVertexArray(vao);
-      }
+      own.dispose();
     },
   };
 }

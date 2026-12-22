@@ -69,7 +69,7 @@ export function installChildren(ctx) {
     return ctx.bloomPass;
   }
   function ensureShockPass() {
-    if (!ctx.shockPass && !gone()) ctx.shockPass = attempt(() => createFluidShockPass(ctx.gl, ctx.emptyVao, { dev: ctx.devHead, isFloat: ctx.simIsFloat, perf: ctx.perfHooks }));
+    if (!ctx.shockPass && !gone()) ctx.shockPass = attempt(() => createFluidShockPass(ctx.gl, ctx.emptyVao, { isFloat: ctx.simIsFloat, perf: ctx.perfHooks }));
     return ctx.shockPass;
   }
 
