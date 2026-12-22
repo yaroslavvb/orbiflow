@@ -4,15 +4,15 @@
 // and back up by calm ones, ran in no cell (the tape's review, Sun 13 Dec 2026, F1).
 //
 // What the page tells it, and from where; a player calls each hook at the same moment of its frame:
-//   a load            src/page.js load(): resetForSwitch(), resetWindow(), suppressMotionAdaptation(1500)    atLoad()
-//   a zoom step       page.js zoomAt() and setZoom(): suppressMotionAdaptation(1500)                          zoomStep()
+//   a load            page-load.js load(): resetForSwitch(), resetWindow(), suppressMotionAdaptation(1500)    atLoad()
+//   a zoom step       page-camera.js zoomPattern() and setZoom(): suppressMotionAdaptation(1500)                          zoomStep()
 //   a pointer         page-ui-input.js, on the window: a finger down noteTouchActive(true), the last finger up
 //                     noteTouchActive(false), a mouse down noteTouchActive(false)                             hand(was, now)
-//   a moving frame    page-loop.js, the camera's stage, before the draw: the lod governor's velEma, the rule of
+//   a moving frame    page-lod.js, told by the camera's stage before the draw: the lod governor's velEma, the rule of
 //                     a hard motion, noteMotion(t, { workloadKey, hardMotion, isFluid }), then scheduleGovRest:
 //                     680 ms later, if nothing moves, noteRest(now)                                         moved(t, …)
 //
-// The rule of a hard motion here is a COPY of page-loop.js's (hardMotionOf, below): the tape does not run page-loop.js,
+// The rule of a hard motion here is a COPY of page-lod.js's (hardMotionOf, below): the tape does not run page-lod.js,
 // so a lane that changes the page's rule is seen by no cell, and changes this copy with it. test/gl-tape.test.js sets
 // the copy against the page's own text over every input the rule reads, and fails where they part. (The GL tape's
 // second look, Sun 13 Dec 2026, G1: the copy read a `cusps` that the players never handed, for they hand the
@@ -34,6 +34,8 @@
 // (page-loop.js restSnap needs a blurred last frame, which a moving fluid has); the brush's pointer is not a touch; a
 // skip is counted only where the script made a picture late; the page's other calls (a chart or a print changed, a tab,
 // a wake: resetWindow and suppressMotionAdaptation again) have no cell.
+
+import { straightRim } from '../../src/chart.js';
 
 /** What the row's browser would hand the governor as `by` when the screen's word is trusted: Chrome off iOS has it. */
 export function meterByOf(dev) {
@@ -63,14 +65,14 @@ export function createSkipMeter(by) {
 }
 
 /**
- * The rule of a hard motion, a copy of src/page-loop.js's (the camera's stage, `const hardMotion = (…)`), read with the
+ * The rule of a hard motion, a copy of src/page-lod.js's (`const hardMotion = (…)`), read with the
  * page's names: `kind` m.kind, `chart` chartKind (the H chart), `isFluid` fluidy(), `B` m.st.B (the surface's count of
  * boundaries, not of its cusps: ∞∞∞ has none, 22∞ one), `velEma` lodGov.velEma.
  */
 export function hardMotionOf({ kind, chart, isFluid, B, velEma }) {
   return (
-    (kind === 'H' && chart === 'uhp' && (velEma >= 0.20 || ((B || 0) > 0 && velEma >= 0.14)))
-    || (kind === 'H' && isFluid && (chart === 'uhp' || chart === 'klein') && velEma >= 0.28)
+    (kind === 'H' && straightRim(chart) && (velEma >= 0.20 || ((B || 0) > 0 && velEma >= 0.14)))
+    || (kind === 'H' && isFluid && chart !== 'disc' && velEma >= 0.28)
   );
 }
 
@@ -79,7 +81,7 @@ export const MOVED_KEYS = Object.freeze(['kind', 'chart', 'deltaH', 'stepSec', '
 
 /**
  * The hooks of one cell. `governor`: the cell's createGovernor. `page`: the stand-in page (its clock, timers and marks).
- * `isFluid`: page.js fluidy() (the Fluid, the Jets, the Ripples). `by`: the meter's. `workloadKey`: page-loop.js's key
+ * `isFluid`: page-ask.js fluidy() (the Fluid, the Jets, the Ripples). `by`: the meter's. `workloadKey`: page-lod.js's key
  * of the surface, chart and print. `genLog`: the played tree's src/vendor/motion/motion-60hz.js genLog.
  */
 export function pageGovernor({ governor, page, isFluid, by, workloadKey, genLog }) {
@@ -91,13 +93,13 @@ export function pageGovernor({ governor, page, isFluid, by, workloadKey, genLog 
   };
   return {
     meter,
-    /** page.js load(), at its start. */
+    /** page-load.js load(), at its start. */
     atLoad() {
       said('is told of a load', governor.resetForSwitch());
       governor.resetWindow();
       governor.suppressMotionAdaptation(1500);
     },
-    /** page.js zoomAt() and setZoom(): each step of a zoom. */
+    /** page-camera.js zoomPattern() and setZoom(): each step of a zoom. */
     zoomStep() { governor.suppressMotionAdaptation(1500); },
     /** page-ui-input.js: the pointers that go down and up as one hand gives way to the next. */
     hand(was, now) {
@@ -108,8 +110,8 @@ export function pageGovernor({ governor, page, isFluid, by, workloadKey, genLog 
     /** What the rest timer asks when it fires: is anything moving (a hand held, Play, a glide)? */
     setMoving(fn) { moving = fn; },
     /**
-     * page-loop.js, a frame in which the camera moved (didMove, and a step of time): the lod governor's velEma, the rule
-     * of a hard motion, noteMotion, and the rest timer. `kind`: H, E or S; `chart`: the H chart (disc, uhp, klein);
+     * page-lod.js, a frame in which the camera moved (didMove, and a step of time): the lod governor's velEma, the rule
+     * of a hard motion, noteMotion, and the rest timer. `kind`: H, E or S; `chart`: the H chart (disc, uhp, band, klein, a radial one);
      * `deltaH`: the frame's hyperbolic step (a PSU spinor), `stepSec` its time; `B`: the surface's m.st.B.
      */
     moved(t, m) {
