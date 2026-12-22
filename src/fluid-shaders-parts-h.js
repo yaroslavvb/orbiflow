@@ -1,0 +1,502 @@
+// fluid-shaders-parts-h.js — The pieces of the hyperbolic display (fluid-shaders-display-h.js): the place under a pixel in every
+// chart and its way home over the walls, the ink read at a size, the cusps' ink and the zoom window's laid over it, a colour
+// symmetry's turn, and the rim.
+
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
+import { RADIAL_GLSL } from './radial-chart.js';
+import { fluidGroundGLSL, buildCatmull5TapGLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
+import { LIN_MIP_HELPER_GLSL } from './fluid-shaders-shade.js';
+
+// (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
+// says how much of the ink is shown at each place of its box: fluid-veil.js)
+export const CUSP_DISPLAY_UNIFORMS_GLSL = `
+uniform int uCuspCount;
+uniform mat3 uCuspInv[4];
+uniform vec2 uCuspSRange;
+uniform vec2 uCuspDyeSize;
+uniform sampler2D uCuspDye0;
+uniform sampler2D uCuspDye1;
+uniform sampler2D uCuspDye2;
+uniform sampler2D uCuspDye3;`;
+
+export const BEST_CUSP_SEARCH_GLSL = `
+    int bestC = -1;
+    float bestS = -1e9, bestX = 0.0;
+    for (int c = 0; c < 4; c++) {
+      if (c >= uCuspCount) break;
+      vec3 pl = uCuspInv[c] * q;
+      // On the deep side avoid subtracting two nearly equal float32s:
+      // (z+y)(z-y) = 1+x² on the unit hyperboloid.
+      float den = pl.y < 0.0 ? (1.0 + pl.x * pl.x) / (pl.z - pl.y) : pl.y + pl.z;
+      if (den > 1e-6) {
+        float y = 1.0 / den, s = log(y);
+        if (s > bestS) { bestS = s; bestC = c; bestX = pl.x * y; }
+      }
+    }`;
+
+export const CUSP_DISPLAY_GLSL = `
+vec4 texCuspLod(int idx, vec2 uv, float lod) {
+  if (idx == 0) return textureLod(uCuspDye0, uv, lod);
+  if (idx == 1) return textureLod(uCuspDye1, uv, lod);
+  if (idx == 2) return textureLod(uCuspDye2, uv, lod);
+  return textureLod(uCuspDye3, uv, lod);
+}
+vec4 sampleDyeCrispRectIdx(int idx, vec2 uv, vec2 res) {
+  float epsY = 0.5 / max(1.0, res.y);
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  sample: (c) => `texCuspLod(idx, vec2(fract((${c}).x), clamp((${c}).y, epsY, 1.0 - epsY)), 0.0)`,
+}) + `
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+vec4 sampleCuspTexIdx(int idx, vec2 uv, float lod) {
+  vec4 mip = (lod > 0.0 || uFilter != 0) ? clamp(texCuspLod(idx, uv, lod), vec4(0.0), vec4(1.0)) : vec4(0.0);
+  if (uFilter == 1 || lod >= 0.75) return mip;
+  vec4 crisp = sampleDyeCrispRectIdx(idx, uv, uCuspDyeSize);
+  return lod <= 0.0 ? crisp : mix(crisp, mip, smoothstep(0.0, 0.75, lod));
+}
+vec4 sampleCuspDye(int idx, vec2 uv, float s) {
+  // In (x, s = log y) the metric is exp(-2s) dx² + ds². Compute
+  // the footprint before wrapping x, including across the periodic seam.
+  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float dl = hypPixelLength(pos, uChart, uUhp, uCenter, uRpx, uDpr);
+  float nx = uCuspDyeSize.x * exp(s) * dl;
+  float ny = uCuspDyeSize.y * dl / (uCuspSRange.y - uCuspSRange.x);
+  // Avoid mixing distant heights into a thin horizontal period.
+  float lod = uUseMip > 0.5 ? log2(clamp(nx, 1.0, 8.0 * max(1.0, ny))) : 0.0;
+  return sampleCuspTexIdx(idx, uv, lod);
+}
+float gCuspWSum = 0.0;
+float gCuspWCount = 0.0;
+float cuspInkShare() {
+  return gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
+}
+vec4 veilInkH(vec4 base, vec2 uv) {
+  float left = textureLod(uCuspDye0, uv, max(0.0, gTapLod + log2(float(textureSize(uCuspDye0, 0).x) / float(uDyeRes)))).r;
+  gCuspWSum += 1.0 - left;
+  return base * left;
+}
+vec4 blendCuspInkH(vec4 base, vec3 q) {
+  gCuspWCount += 1.0;
+  if (uCuspCount < 0) return veilInkH(base, (q.xy / (1.0 + q.z) - uDomCenter) / (2.0 * uDomHalf) + 0.5);
+  if (uCuspCount == 0) return base;` + BEST_CUSP_SEARCH_GLSL + `
+  if (bestC < 0 || bestS <= 0.60) return base;
+  vec4 cInk = vec4(0.0);
+  if (bestS < uCuspSRange.y) {
+    float epsY = 0.5 / max(1.0, uCuspDyeSize.y);
+    float v = clamp((bestS - uCuspSRange.x) / max(1e-5, uCuspSRange.y - uCuspSRange.x), epsY, 1.0 - epsY);
+    cInk = sampleCuspDye(bestC, vec2(fract(bestX), v), bestS) * smoothstep(uCuspSRange.y, uCuspSRange.y - 0.65, bestS);
+  }
+  float w = smoothstep(0.60, 0.95, bestS);
+  gCuspWSum += w;
+  return mix(base, cInk, w);
+}`;
+
+// Keep one base filter per sampler. Inlining it separately for magnified
+// pixels and for the transition to a mip doubles the costly part of the
+// shader on a cold Metal pipeline. Fully minified pixels still skip it.
+const dyeMipBody = (base) => `
+  gTapLod = useMip > 0.5 ? lod : 0.0;
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  bool blendMip = useMip > 0.5 && lod > 0.15;
+  vec4 mipCol = vec4(0.0);
+  if (blendMip) {
+    float topLod = log2(max(2.0, res));
+    float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
+    mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
+    if (lod > topLod - 3.2) {
+      vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
+      mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+    }
+    if (lod >= 0.75 || filt == 1) return mipCol;
+  }
+  vec4 baseCol = ${base};
+  return blendMip ? mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod)) : baseCol;
+`;
+
+function buildSampleDyeClampedGLSL(resType, { withCascade = true } = {}) {
+  const isVec2 = resType === 'vec2';
+  const loInit = isVec2 ? 'vec2 lo = eps, hi = 1.0 - eps;' : 'vec2 lo = vec2(eps), hi = vec2(1.0 - eps);';
+  const sharp = withCascade ? '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))' : '0.28';
+  const fnName = withCascade ? 'sampleDyeClamped' : 'sampleDyeClampedBasic';
+  const params = withCascade
+    ? `sampler2D tex, vec2 uv, ${resType} res, int filt, float mag, float ppt, float simTime`
+    : `sampler2D tex, vec2 uv, ${resType} res, int filt`;
+  const resScalar = isVec2 ? 'max(res.x, res.y)' : 'res';
+  const cascade = !withCascade ? '' : `
+  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
+    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
+    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
+    if (act > 0.004) {
+      vec3 ms = msCascade(uv, ${resScalar}, ppt, simTime, act);
+      if (dot(ms.xy, ms.xy) > 1e-12) {
+        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
+        resCol = mix(resCol, adv, 0.65);
+        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
+      }
+    }
+  }`;
+  return `vec4 ${fnName}(${params}) {
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  ${resType} eps = 0.5 / res;
+  ${loInit}
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+${buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: sharp,
+})}${cascade}
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}`;
+}
+
+export const SAMPLE_CLAMPED_GLSL = `
+uniform int uHasFunnel;
+${buildSampleDyeClampedGLSL('float')}
+${buildSampleDyeClampedGLSL('vec2')}
+// (the band, chart 4: how many CSS px the plane's unit has across the strip. uhp.y: on its middle line)
+float bandUnit(vec2 pos, vec4 uhp, vec2 center) {
+  float off = uSize.y > uSize.x ? abs(pos.x - center.x) : abs(pos.y - center.y);
+  return uhp.y * max(0.0, cos(min(1.5707, off / uhp.y)));
+}
+float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr) {
+  float screenMetric;
+  if (uDeepAxis.z > 0.5) {
+    screenMetric = 1.0 / deepPxPerUnitAt(pos, uSize);
+  } else if (chart == 1) {
+    screenMetric = 1.0 / max(0.12, uhp.x - pos.y);
+  } else if (chart == 4) {
+    screenMetric = 1.0 / max(0.12, bandUnit(pos, uhp, center));
+  } else if (chart == 5) {
+    // (a radial view, radial-chart.js: along the radius a unit has rpx f', across it rpx f / sinh. Across is the
+    //  smaller far out, by much: the level is taken between the two, a quarter of the way from the smaller, so that
+    //  what is drawn far out is neither a blur of the whole tile nor a glitter of single samples)
+    vec2 p = (pos - center) / max(1.0, rpx);
+    float r = min(length(p), 0.9995);
+    float rho = radialRho(r);
+    float along = radialDr(rho);
+    float across = r > 1e-4 ? r / max(1e-6, sinh(rho)) : along;
+    float lo = max(1e-7, min(along, across)), hi = max(along, across);
+    screenMetric = 1.0 / (lo * pow(hi / lo, 0.25) * max(1.0, rpx));
+  } else {
+    vec2 p = (pos - center) / max(1.0, rpx);
+    float r2 = min(dot(p, p), 0.9995);
+    screenMetric = (chart == 2 ? 1.0 : 2.0) / (max(1e-3, 1.0 - r2) * max(1.0, rpx));
+  }
+  return screenMetric / max(0.001, dpr);
+}
+float hypConformalLod(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr, vec2 uvDom, vec2 domCenter, vec2 domHalf, float res) {
+  float metric = hypPixelLength(pos, chart, uhp, center, rpx, dpr);
+  vec2 zDom = domCenter + (uvDom * 2.0 - 1.0) * domHalf;
+  float domScaleZ = 0.5 * max(1e-4, 1.0 - min(dot(zDom, zDom), 0.9995));
+  float texPerPhys = metric * domScaleZ * res / (2.0 * max(1e-3, min(domHalf.x, domHalf.y)));
+  float maxLod = max(5.5, log2(max(2.0, res)));
+  return texPerPhys > 1.0 ? clamp(log2(texPerPhys), 0.0, maxLod) : 0.0;
+}
+vec4 sampleDomainInteriorMean(sampler2D tex, float mipLod) {
+  return clamp(
+    0.36 * textureLod(tex, vec2(0.5, 0.5), mipLod)
+    + 0.16 * (
+      textureLod(tex, vec2(0.38, 0.5), mipLod)
+      + textureLod(tex, vec2(0.62, 0.5), mipLod)
+      + textureLod(tex, vec2(0.5, 0.38), mipLod)
+      + textureLod(tex, vec2(0.5, 0.62), mipLod)
+    ),
+    vec4(0.0), vec4(1.0)
+  );
+}
+// (the level at which the ink was read last, for what is laid over it)
+float gTapLod = 0.0;
+${buildSampleDyeClampedGLSL('float', { withCascade: false })}
+vec4 sampleDyeTapLod(sampler2D tex, vec2 uv, float res, int filt, float lod, float useMip) {
+  ${dyeMipBody('sampleDyeClampedBasic(tex, uv, res, filt)')}}
+vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
+  ${dyeMipBody('sampleDyeClamped(tex, uv, res, filt, mag, ppt, simTime)')}}`;
+
+export const SCREEN_TO_QPIC_GLSL = `
+vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
+  if (uDeepAxis.z > 0.5) return deepScreenToQPic(pos, uSize);
+  if (chart == 1) {
+    vec2 uhp = vec2((pos.x - center.x) / uhpParam.y, max(0.002, (uhpParam.x - pos.y) / uhpParam.y));
+    float r2 = dot(uhp, uhp);
+    float rx = uhp.x / uhp.y;
+    float ry = (r2 - 1.0) / (2.0 * uhp.y);
+    float pz = (r2 + 1.0) / (2.0 * uhp.y);
+    return vec3(uhpParam.z * rx + uhpParam.w * ry, -uhpParam.w * rx + uhpParam.z * ry, pz);
+  }
+  if (chart == 4) {
+    vec2 b = (uSize.y > uSize.x ? vec2(center.y - pos.y, center.x - pos.x) : vec2(pos.x - center.x, center.y - pos.y)) / uhpParam.y;
+    b.y = clamp(b.y, -1.5688, 1.5688);
+    return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / cos(b.y);
+  }
+  if (chart == 2) {
+    vec2 k = vec2((pos.x - center.x) / rpx, -(pos.y - center.y) / rpx);
+    float r2 = dot(k, k);
+    if (r2 >= 0.9995) {
+      k *= inversesqrt(r2) * sqrt(0.9995);
+      r2 = 0.9995;
+    }
+    float pz = inversesqrt(max(1e-4, 1.0 - r2));
+    return vec3(k * pz, pz);
+  }
+  if (chart == 5) {
+    // (a radial view: the point rho = f^-1(r) from the middle, in the pixel's own direction)
+    return radialToQ(vec2((pos.x - center.x) / rpx, -(pos.y - center.y) / rpx));
+  }
+  vec2 z = vec2((pos.x - center.x) / rpx, -(pos.y - center.y) / rpx);
+  float r2 = dot(z, z);
+  if (r2 >= 0.9995) {
+    z *= inversesqrt(r2) * sqrt(0.9995);
+    r2 = 0.9995;
+  }
+  float k = 1.0 / max(1e-5, 1.0 - r2);
+  return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + r2) * k);
+}`;
+
+export const FOLD_H_DISPLAY_GLSL = SCREEN_TO_QPIC_GLSL + `
+` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + `
+uniform float uUhpPeriod;
+vec3 screenToFoldQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
+  // Only the base ink repeats. The child window, horizon and lighting
+  // still use the original pixel. Reduce before constructing large q.
+  if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - center.x) / uUhpPeriod);
+  return screenToQPic(pos, chart, uhpParam, center, rpx);
+}
+vec3 foldHypQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh) {
+  vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
+  vec3 q = picToDom * qPic;
+  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+  for (int step = 0; step < 48; step++) {
+    if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
+    int best = worstWallFast(q, wallCount);
+    if (best < 0) break;
+    q = overWallFast(q, best);
+  }
+  return q;
+}
+vec2 computeHypUvDom(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, vec2 domCenter, vec2 domHalf) {
+  vec3 q = foldHypQ(pos, chart, uhpParam, center, rpx, picToDom, wallCount, maxFoldSteps, inradiusCosh);
+  return zToUv(toDisc(q), domCenter, domHalf);
+}`;
+
+export const HYP_CHILD_UNIFORMS_GLSL = `
+uniform sampler2D uHypChildDye;
+uniform sampler2D uHypSpark;
+uniform float uHypSparkGain;
+uniform vec2 uHypChildParams; // (halfR > 0 ? 1/(2*halfR) : 0, blendWeight)
+uniform float uHypChildDyeRes;
+uniform mat3 uHypChildInvC;
+uniform int uHypChildMode;
+uniform vec2 uHypChildCenter;
+uniform vec2 uHypChildInv2Half;
+uniform float uHypChildFeather;
+uniform vec2 uHypChildDyeSize;
+`;
+export const HYP_CHILD_SAMPLE_GLSL = `
+// Only dye is simulated in the window. Composite the parent's current
+// premultiplied particles on it before feathering against the lit parent.
+// Still pixels share the fold of the dye. Moving pixels accumulate each
+// tap in display colors, since successive taps may cross a color wall.
+vec2 gHypSparkUv = vec2(0.0);
+vec4 gHypSparkSum = vec4(0.0);
+float gHypSparkCount = 0.0;
+vec4 hypSpark(vec2 uv) {
+  vec2 sz = vec2(textureSize(uHypSpark, 0));
+  if (sz.x < 4.0 || sz.y < 4.0) return vec4(0.0);
+  vec2 p = uv * sz - 0.5;
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) * (1.0 / 6.0);
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) * (1.0 / 6.0);
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) * (1.0 / 6.0);
+  vec2 w3 = f3 * (1.0 / 6.0);
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 eps = 0.5 / sz;
+  vec2 h0 = clamp((i - 0.5 + w1 / max(vec2(1e-5), g0)) / sz, eps, 1.0 - eps);
+  vec2 h1 = clamp((i + 1.5 + w3 / max(vec2(1e-5), g1)) / sz, eps, 1.0 - eps);
+  vec4 c = g0.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h0.y), 0.0)
+                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h0.y), 0.0))
+         + g1.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h1.y), 0.0)
+                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h1.y), 0.0));
+  return clamp(c, vec4(0.0), vec4(1.0)) * uHypSparkGain;
+}
+vec2 screenToZPicH(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
+  vec3 qChild = uHypChildInvC * screenToQPic(pos, chart, uhpParam, center, rpx);
+  return qChild.xy / max(1.0, 1.0 + qChild.z);
+}
+vec2 hypToLocalUhpH(vec3 q) {
+  float den = q.y > 0.0 ? (1.0 + q.x * q.x) / max(1e-6, q.z + q.y) : max(1e-6, q.z - q.y);
+  den = max(1e-6, den);
+  return vec2(q.x / den, 1.0 / den);
+}
+vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
+  if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
+    // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
+    float keep = 1.0 - cuspInkShare();
+    if (keep <= 0.002) return baseDye;
+    vec2 cUv;
+    if (uHypChildMode == 1) {
+      vec3 qChild = uHypChildInvC * screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
+      cUv = (hypToLocalUhpH(qChild) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+    } else {
+      vec2 zChild = screenToZPicH(pos, uChart, uUhp, uCenter, uRpx);
+      vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);
+      cUv = (zChild - uHypChildCenter) * inv2H + 0.5;
+    }
+    float fWidth = uHypChildFeather > 0.0 ? uHypChildFeather : 0.085;
+    float edgeMin = min(min(cUv.x, 1.0 - cUv.x), min(cUv.y, 1.0 - cUv.y));
+    if (edgeMin > 0.004) {
+      float t = clamp((edgeMin - 0.004) / fWidth, 0.0, 1.0);
+      float edge = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+      vec2 cSize = uHypChildDyeSize.x > 1.0 ? uHypChildDyeSize : vec2(uHypChildDyeRes);
+      float cMag = uFilter == 0 ? viewMagFromUv2(cUv, cSize) : 0.0;
+      float cPpt = uFilter == 0 ? viewPptFromUv2(cUv, cSize) : 0.0;
+      vec4 childCol = sampleDyeClamped(uHypChildDye, cUv, cSize, uFilter, cMag, cPpt, uSimTime);
+      if (uHypSparkGain > 0.0) {
+        vec4 s = gHypSparkCount > 0.0 ? gHypSparkSum / gHypSparkCount : hypSpark(gHypSparkUv);
+        childCol = childCol * (1.0 - s.a) + s;
+      }
+      return mix(baseDye, childCol, edge * uHypChildParams.y * keep);
+    }
+  }
+  return baseDye;
+}
+`;
+
+export const H_SCREEN_UNIFORMS_GLSL = `uniform int uChart;
+uniform vec4 uUhp;
+uniform vec2 uCenter;
+uniform float uRpx;
+uniform float uDpr;
+uniform vec2 uSize;
+uniform vec2 uInvPxScale;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
+
+export const COLOR_SYM_H_GLSL = `
+ivec3 stepColorPerm(ivec3 perm, int wallIdx) {
+  int sw = int(uWallInv0[wallIdx].w + 0.5);
+  if (sw == 1) return perm.yxz;
+  if (sw == 2) return perm.xzy;
+  return perm;
+}
+vec4 applyColorSym3(vec4 dye, ivec3 perm) {
+  if (perm.x == 0 && perm.y == 1) return dye;
+  vec3 w = uInkInv * dye.rgb;
+  return vec4(uInk[perm.x] * w.x + uInk[perm.y] * w.y + uInk[perm.z] * w.z, dye.a);
+}
+vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, out ivec3 permOut) {
+  vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
+  vec3 q = picToDom * qPic;
+  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+  ivec3 perm = ivec3(uColorPerm0 + 0.5);
+  for (int step = 0; step < 48; step++) {
+    if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
+    int best = worstWallFast(q, wallCount);
+    if (best < 0) break;
+    q = overWallFast(q, best);
+    if (uColorSym != 0) perm = stepColorPerm(perm, best);
+  }
+  permOut = perm;
+  return q;
+}`;
+
+export const SAMPLE_TAP_H_GLSL = `
+vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
+  vec2 zTap = toDisc(qTap);
+  vec2 uvTap = uHasFunnel != 0 ? ((zTap - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(zTap, uDomCenter, uDomHalf);
+  if (uHypSparkGain > 0.0 && uHypChildParams.y > 0.001) {
+    vec4 s = hypSpark(uvTap);
+    gHypSparkSum += uColorSym != 0 ? applyColorSym3(s, perm) : s;
+    gHypSparkCount += 1.0;
+  }
+  float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym == 0 && uHasFunnel == 0 && lodTap > 1.2) {
+    float topLod = log2(max(2.0, float(uDyeRes)));
+    float topLinLod = max(2.0, topLod - uLinMipShift);
+    vec4 m = textureLod(uLinMip, clamp(uvTap, vec2(0.002), vec2(0.998)), max(0.0, lodTap - uLinMipShift));
+    if (lodTap > topLod - 3.2) {
+      vec4 infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
+      m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lodTap));
+    }
+    float ma = clamp(m.a, 0.0, 1.0);
+    if (ma <= 1e-4) return vec4(0.0);
+    vec3 mSrgb = linToSrgb(clamp(m.rgb / ma, 0.0, 1.0));
+    vec4 mDye = vec4(mSrgb * ma, ma);
+    if (lodTap >= 2.6 || uFilter == 1) return mDye;
+    vec4 bDye = sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, 0.0, 0.0);
+    return mix(bDye, mDye, smoothstep(1.2, 2.6, lodTap));
+  }
+  return sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, lodTap, uUseMip);
+}`;
+
+export const MOBIUS_H_APPLY_GLSL = `
+vec2 mobiusApplyH(vec4 g, vec2 w) {
+  float nr = g.x * w.x - g.y * w.y + g.z, ni = g.x * w.y + g.y * w.x + g.w;
+  float dr = g.z * w.x + g.w * w.y + g.x, di = g.z * w.y - g.w * w.x - g.y;
+  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
+}`;
+
+export const rimSetupH = (opaque = false, needSoft = true) => `
+  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
+  float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+  if (rimCov <= 0.002) discard;${needSoft ? `
+  float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);
+  if (uChart == 5) rimSoft = 1.0;   // (a radial view's rim is a circle as the disc's is)` : ''}`;
+
+export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
+vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
+  if (uOverlay > 0.5 || uHasFunnel != 0) return shaded;
+  float topLod = log2(max(2.0, float(uDyeRes)));
+  bool isDiscRim = uChart == 0 || uChart == 2;
+  vec3 groundShaded = ${fluidGroundGLSL('uDark')};
+  vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));
+  vec3 colLin = srgbToLin(clamp(shaded.rgb / max(1e-4, rimCov), 0.0, 1.0));
+  vec4 infMean = vec4(0.0);
+  bool haveInf = false;
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && colorSym == 0) {
+    float topLinLod = max(2.0, topLod - uLinMipShift);
+    infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
+    haveInf = true;
+    if (lod > 1.2 && (1.0 - cuspShare) > 0.01) {
+      vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
+      if (lod > topLod - 3.2) m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+      vec3 mipLin = linMipOpticalLin(m, groundShaded);
+      float lodW = smoothstep(1.2, 2.6, lod) * (1.0 - cuspShare * (1.0 - smoothstep(topLod - 2.5, topLod - 0.5, lod)));
+      colLin = mix(colLin, mipLin, lodW);
+    }
+  } else if (isDiscRim && uUseMip > 0.5) {
+    vec4 dm = sampleDomainInteriorMean(uDye, max(2.0, topLod - 2.5));
+    float da = clamp(dm.a, 0.0, 1.0);
+    if (da > 1e-4) {
+      vec3 dInk = clamp(dm.rgb / da, 0.0, 1.0);
+      if (colorSym != 0) dInk = vec3(dot(dInk, vec3(0.3333333)));
+      vec3 shadedInk = uDark > 0.5
+        ? dInk * (1.0 + 0.18 * smoothstep(0.15, 0.75, dot(dInk, vec3(0.299, 0.587, 0.114))))
+        : pow(dInk, vec3(1.18)) * 0.90;
+      infMean = vec4(da * srgbToLin(clamp(shadedInk, 0.0, 1.0)), da);
+    }
+    haveInf = true;
+  }
+  if (isDiscRim && haveInf && isOpaqueRim == 0 && distRim > -3.0) {
+    float infA = clamp(infMean.a, 0.0, 1.0);
+    float hasInf = smoothstep(0.004, 0.06, infA);
+    if (hasInf > 0.0) {
+      vec3 infLin = clamp(gLin * (1.0 - infA) + infMean.rgb, 0.0, 1.0);
+      vec3 pureInkLin = clamp(infMean.rgb / max(1e-4, infA), 0.0, 1.0);
+      vec3 rimLin = uDark > 0.5
+        ? clamp(infLin * 1.45 + 0.18 * pureInkLin + 0.012, 0.0, 1.0)
+        : mix(infLin, pureInkLin, 0.55);
+      float rimBand = smoothstep(-2.6, -0.5, distRim);
+      colLin = mix(colLin, rimLin, 0.88 * rimBand * hasInf);
+    }
+  }
+  return vec4(linToSrgb(clamp(colLin, 0.0, 1.0)) * rimCov, rimCov);
+}
+`;

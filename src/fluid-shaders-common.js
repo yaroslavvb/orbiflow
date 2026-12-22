@@ -329,3 +329,47 @@ vec3 ${fnName}(vec3 q, int i) {
   vec2 qxy = uWallInv0[i].xy * q.x + uWallInv1[i].xy * q.y + uWallInv2[i].xy * q.z;
   return vec3(qxy, sqrt(1.0 + dot(qxy, qxy)));
 }`;
+
+// A rosette's own cell is one disc of the plane: how much of the flow and of the ink there is at a place of it.
+export const ROSETTE_GLSL = `
+uniform vec3 uRosette;
+float rosetteFlow(vec2 uv) {
+  float r = length(uv - 0.5);
+  return r >= uRosette.x ? 0.0 : 1.0 - 0.12 * smoothstep(uRosette.y, uRosette.x, r);
+}
+float rosetteInk(vec2 uv) {
+  float r = length(uv - 0.5);
+  if (r >= uRosette.x) return 0.0;
+  float s = clamp((r - uRosette.y) / max(1e-4, uRosette.x - uRosette.y), 0.0, 1.0);
+  return 1.0 - uRosette.z * s * s;
+}
+`;
+
+/** A colour symmetry's turn: the ink `rgb` in the colours of another copy, `code` one of the six orders of its three inks (color-sym.js); and the code a fold's table keeps. */
+export const COLOR_TWIST_GLSL = `
+uniform int uColorSym;
+uniform mat3 uInk;
+uniform mat3 uInkInv;
+vec3 inkTwist(vec3 rgb, int code) {
+  if (code <= 0 || code > 5) return rgb;
+  ivec3 p = code == 1 ? ivec3(1, 0, 2) : code == 2 ? ivec3(0, 2, 1) : code == 3 ? ivec3(1, 2, 0) : code == 4 ? ivec3(2, 0, 1) : ivec3(2, 1, 0);
+  vec3 w = uInkInv * rgb;
+  return uInk[p.x] * w.x + uInk[p.y] * w.y + uInk[p.z] * w.z;
+}
+int foldCode(vec4 f) {
+  return int(f.w * 16.0 + 0.5);
+}`;
+
+/** The grid of a pass of the step: what kind of piece it is, its side, and the box of the disc it shows. */
+export const SIM_GRID_UNIFORMS_GLSL = `uniform int uMode;
+uniform int uRes;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;`;
+
+/** The flow `v` of a place that was brought home, turned back to how it stands where the place is (fSim: the table of the flow's fold). */
+export function unrotateSimVelGLSL(v = 'vel') {
+  return `  if (isFolded) {
+    float sigma = fSim.x < 0.0 ? -1.0 : 1.0;
+    ${v} = vec2(fSim.z * ${v}.x + fSim.w * ${v}.y, sigma * (-fSim.w * ${v}.x + fSim.z * ${v}.y));
+  }`;
+}

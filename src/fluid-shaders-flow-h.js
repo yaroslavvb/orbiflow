@@ -1,0 +1,236 @@
+// fluid-shaders-flow-h.js — The shutter of a moving hyperbolic picture that slides one sharp picture along the camera's own flow,
+// in the charts where the whole picture moves by one Moebius map (FLOW_FLUID_H_FS).
+
+import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
+import { RADIAL_GLSL } from './radial-chart.js';
+import { GLSL_HDR } from './fluid-shaders-common.js';
+import { MOBIUS_H_APPLY_GLSL } from './fluid-shaders-parts-h.js';
+
+// Keep the radius decision outside the hot pan loop. Both paths use the
+// same inverse camera move, visibility weights and linear-light average.
+const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
+      vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? radialFromW(wj) : wj;
+      vec2 posj = uRect.xy + pj * uRect.z;`;
+const discFlowTap = `${discFlowPosition}
+      float weight = cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
+      if (uShaped > 0.5) weight *= uTapW[j];
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        wSum += weight;
+      }`;
+
+// Lazy-compiled exact Lie-group hyperbolic flow blur for Fluid/Jets (Disc, UHP, Klein, Band).
+// Renders 1 sharp pass into shutSharpFbo and averages it over the moments of uTapsMat along exact PSU(1,1) /
+// PSL(2,R) flow curves (fluid-gl-render.js lays them in two or three passes, evenly over the step from the pose of the frame
+// before to this one), so outer edges blur smoothly along curved equidistant arcs with zero fold-budget drop-off.
+// uShaped: the pass that paints the screen weighs its moments by the shape of a fast frame's exposure (uTapW, of mean
+// 1: exposure.js, exposureWeights). At 0, as it stands when nothing sets it, they are alike.
+export const FLOW_FLUID_H_FS = GLSL_HDR + `
+uniform sampler2D uSrc;
+uniform float uSrcFlipY;
+uniform float uSrcLinear;
+uniform float uDstLinear;
+uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band
+uniform vec4 uRect;      // (cx, H - cy, Rpx, log radius change) in Y-up CSS px
+uniform vec2 uRadiusStep; // First projected scale and factor per tap in this pass
+uniform vec2 uZoomOffset; // Current centre minus pivot, disc radii, Y up
+uniform int uBandPairs;
+uniform vec2 uBandReads[4]; // signed texel offset, fraction of the exposure
+uniform vec4 uUhp;       // (H - y0, S, cosA, sinA) in Y-up CSS px
+uniform vec2 uCssSize;   // (W, H) in CSS px
+uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
+uniform vec2 uSrcScale;  // (activeW/texW, activeH/texH)
+uniform float uDpr;
+uniform float uApplyRim; // 1.0 on final screen pass to apply crisp antialiased disc/UHP rim
+uniform int uTaps;
+uniform vec4 uTapsMat[24];
+uniform float uTapW[24];
+uniform float uShaped;
+out vec4 o;
+` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + `
+// (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
+vec2 radialToW(vec2 q) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
+vec2 radialFromW(vec2 w) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
+` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
+vec2 uhpMobApplyF(vec4 m, vec2 z) {
+  float dr = m.z * z.x + m.w;
+  float di = m.z * z.y;
+  float invD = 1.0 / max(1e-20, dr * dr + di * di);
+  float nr = m.x * z.x + m.y;
+  return vec2((nr * dr + m.x * z.y * di) * invD, z.y * invD);
+}
+// Each tap covers a time interval. Clip that interval to the visible
+// source using its local projected width.
+// The first and middle passes straddle the current pose. The final pass
+// starts there, so its first midpoint is half a spacing away.
+float visibleTap(vec2 p, vec2 prev, int j, vec2 lo) {
+  vec2 span = abs(p - prev);
+  if (j == 0) span *= uApplyRim > 0.5 ? 2.0 : 2.0 / max(1.0, float(uTaps - 1));
+  vec2 dist = min(p - lo, uCssSize - p);
+  vec2 coverage = 0.5 + dist / max(span, vec2(0.001));
+  return clamp(min(coverage.x, coverage.y), 0.0, 1.0);
+}
+vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
+  if (wSum < 1.0) acc += (1.0 - wSum) * sampleLin(here);
+  return encodeOut(acc / max(1.0, wSum));
+}
+void main() {
+  vec2 uv0 = gl_FragCoord.xy * uDstInv;
+  vec2 cssPos = uv0 * uCssSize;
+  if (uDeepAxis.z > 0.5) {
+    vec2 srcScaleD = max(vec2(1e-4), uSrcScale);
+    vec2 srcSzD = vec2(textureSize(uSrc, 0));
+    vec2 halfSrcPxD = 0.5 / max(vec2(1.0), srcSzD);
+    vec2 uvSrcMaxD = max(halfSrcPxD, srcScaleD - halfSrcPxD);
+    vec2 uv0SrcD = clamp(uv0 * srcScaleD, halfSrcPxD, uvSrcMaxD);
+    vec2 invCssD = 1.0 / uCssSize;
+    vec2 posD = vec2(cssPos.x, uCssSize.y - cssPos.y);
+    float dRim = deepDistRimAt(posD, uCssSize);
+    float rc = uApplyRim > 0.5 ? clamp(0.5 - dRim * uDpr, 0.0, 1.0) : 1.0;
+    if (rc <= 0.002) discard;
+    vec4 accD = vec4(0.0);
+    float wSumD = 0.0;
+    float gainD = uRadiusStep.x;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
+      gainD *= uRadiusStep.y;
+      vec2 posjD = vec2(posj.x, uCssSize.y - posj.y);
+      if (deepDistRimAt(posjD, uCssSize) > 0.0) continue;
+      if (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y) continue;
+      float wj = uShaped > 0.5 ? uTapW[j] : 1.0;
+      accD += wj * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
+      wSumD += wj;
+    }
+    vec4 resD = finishFlow(accD, wSumD, uv0SrcD);
+    o = uApplyRim > 0.5 ? resD * rc : resD;
+    return;
+  }
+  bool bandUpright = uCssSize.y > uCssSize.x;
+  float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
+  float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);
+  float rimCov = uApplyRim > 0.5 ? clamp(0.5 - distRim * uDpr, 0.0, 1.0) : 1.0;
+  if (rimCov <= 0.002) discard;
+  vec2 srcScale = max(vec2(1e-4), uSrcScale);
+  vec2 srcSz = vec2(textureSize(uSrc, 0));
+  vec2 halfSrcPx = 0.5 / max(vec2(1.0), srcSz);
+  vec2 uvSrcMax = max(halfSrcPx, srcScale - halfSrcPx);
+  vec2 uv0Src = clamp(uv0 * srcScale, halfSrcPx, uvSrcMax);
+  vec2 invCss = 1.0 / uCssSize;
+  vec2 prev = cssPos;
+  vec4 acc = vec4(0.0);
+  if (uChart == 4) {
+    // (the band is the half-plane whose point at infinity is its endless end, through a logarithm: w = e^x (-sin y, cos y),
+    // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
+    vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
+    if (abs(z.y) >= 1.5706) {
+      vec4 res = encodeOut(sampleLin(uv0Src));
+      o = uApplyRim > 0.5 ? res * rimCov : res;
+      return;
+    }
+    if (uBandPairs > 0 && (bandUpright ? min(uv0.y, 1.0 - uv0.y) > 8.0 * uDstInv.y : min(uv0.x, 1.0 - uv0.x) > 8.0 * uDstInv.x)) {
+      for (int j = 0; j < 4; j++) {
+        if (j >= uBandPairs) break;
+        vec2 tap = uBandReads[j];
+        acc += tap.y * sampleLin(uv0Src + (bandUpright ? vec2(0.0, tap.x / srcSz.y) : vec2(tap.x / srcSz.x, 0.0)));
+      }
+      o = encodeOut(acc) * rimCov;
+      return;
+    }
+    vec2 w0 = exp(z.x) * vec2(-sin(z.y), cos(z.y));
+    float sum = 0.0;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec4 m = uTapsMat[j];
+      vec2 posj;
+      if (abs(m.y) + abs(m.z) < 1e-6) {
+        float ds = log(m.x / m.w) * uUhp.y;
+        posj = cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
+      } else {
+        vec2 wj = uhpMobApplyF(m, w0);
+        vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
+        posj = uRect.xy + (bandUpright ? vec2(-zj.y, zj.x) : zj);
+      }
+      float weight = visibleTap(posj, prev, j, vec2(0.0));
+      if (uShaped > 0.5) weight *= uTapW[j];
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((clamp(posj, vec2(0.0), uCssSize) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        sum += weight;
+      }
+    }
+    vec4 res = finishFlow(acc, sum, uv0Src);
+    o = uApplyRim > 0.5 ? res * rimCov : res;
+    return;
+  }
+  if (uChart == 1) {
+    vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
+    if (uhp.y <= 0.0001) {
+      vec4 res = encodeOut(sampleLin(uv0Src));
+      o = uApplyRim > 0.5 ? res * rimCov : res;
+      return;
+    }
+    float wSum = 0.0;
+    vec2 origin = vec2(uRect.x, uUhp.x);
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
+      float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
+      if (uShaped > 0.5) weight *= uTapW[j];
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        wSum += weight;
+      }
+    }
+    vec4 res = finishFlow(acc, wSum, uv0Src);
+    o = uApplyRim > 0.5 ? res * rimCov : res;
+    return;
+  }
+  vec2 q = (cssPos - uRect.xy) / uRect.z;
+  float r2 = dot(q, q);
+  if (r2 >= 0.9995) {
+    q *= inversesqrt(max(1e-8, r2)) * sqrt(0.9995);
+    r2 = 0.9995;
+  }
+  float wSum = 0.0;
+  // An uncropped disc stays inside its source rectangle under every isometry.
+  vec2 inset = min(uRect.xy, uCssSize - uRect.xy);
+  bool cropped = uRect.z > min(inset.x, inset.y);
+  if (uRect.w == 0.0) {
+    vec2 w = uChart == 2 ? (q / (1.0 + sqrt(max(0.0, 1.0 - r2)))) : uChart == 5 ? radialToW(q) : q;
+    // With a complete disc and hardware linear filtering, all moments
+    // contribute. Leave visibility and colour conversion out of this loop.
+    if (!cropped && uSrcLinear > 0.5 && uSrcFlipY <= 0.5) {
+      for (int j = 0; j < 24; j++) {
+        if (j >= uTaps) break;
+        ${discFlowPosition}
+        float weight = uShaped > 0.5 ? uTapW[j] : 1.0;
+        acc += weight * texture(uSrc, clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        wSum += weight;
+      }
+    } else {
+      for (int j = 0; j < 24; j++) {
+        if (j >= uTaps) break;
+        ${discFlowTap}
+      }
+    }
+  } else {
+    float gain = uRadiusStep.x;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      // Scale in the displayed chart before the inverse camera move.
+      // A centred inner pass may re-enter the visible disc at later taps.
+      vec2 qt = q * gain + uZoomOffset * (gain - 1.0);
+      gain *= uRadiusStep.y;
+      float rr = dot(qt, qt);
+      if (rr >= 1.0) continue;
+      vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : uChart == 5 ? radialToW(qt) : qt;
+      ${discFlowTap}
+    }
+  }
+  vec4 res = finishFlow(acc, wSum, uv0Src);
+  o = uApplyRim > 0.5 ? res * rimCov : res;
+}`;

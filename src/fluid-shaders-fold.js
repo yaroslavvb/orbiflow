@@ -1,0 +1,276 @@
+// fluid-shaders-fold.js — How a place of the piece's pictures comes home to the piece: the tables that say where each texel's own
+// place is (BAKE_FOLD_LUT_FS), the pictures of one piece read into those of the next as a slider moves it (REMAP_FS), and the
+// passes that give every copy the flow and the ink of the first (SYNC_VEL_FS, SYNC_DYE_FS).
+
+import {
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, buildCatmull5TapGLSL, worstWallGLSL, overWallXYGLSL, E_SYM_MATS_GLSL,
+  ROSETTE_GLSL, COLOR_TWIST_GLSL,
+} from './fluid-shaders-common.js';
+
+const WORST_WALL_GLSL = worstWallGLSL('worstWallSim') + overWallXYGLSL('overWallSim');
+
+function euclidVoronoiGLSL(refExpr) {
+  return `
+    vec2 bestUv = uv;
+    float bestD2 = 1e9;
+    int bestK = 0;
+    for (int k = 0; k < 12; k++) {
+      if (k >= uSymCount) break;
+      vec4 M = uSymM[k];
+      vec2 t = uSymT[k];
+      vec2 uvk = vec2(M.x * uv.x + M.y * uv.y + t.x, M.z * uv.x + M.w * uv.y + t.y);
+      uvk.x = fract(uvk.x);
+      if (uFrieze == 0) uvk.y = fract(uvk.y);
+      else uvk.y = clamp(uvk.y, 0.001, 0.999);
+      vec2 duv = uvk - (${refExpr});
+      duv.x -= floor(duv.x + 0.5);
+      if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
+      vec2 dc = duv.x * uE1 + duv.y * uE2;
+      float d2 = dot(dc, dc);
+      if (d2 < bestD2) { bestD2 = d2; bestUv = uvk; bestK = k; }
+    }`;
+}
+
+export const BAKE_FOLD_LUT_FS = GLSL_HDR + WALL_UBO_GLSL + `
+uniform int uMode;
+uniform int uWallCount;
+uniform int uMaxFoldSteps;
+uniform float uInradiusCosh;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;
+uniform vec2 uE1;
+uniform vec2 uE2;
+` + E_SYM_MATS_GLSL + `uniform vec4 uSymA[12];
+uniform int uRes;
+uniform int uIsVel;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + `
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  if (uMode == 1) {
+    if (uSymCount <= 1) { o = uIsVel == 0 ? vec4(uv, 1.0, 0.0) : vec4(uv, 0.0, 0.0); return; }` +
+    euclidVoronoiGLSL('vec2(0.1731, 0.3147)') + `
+    if (bestK == 0) { o = uIsVel == 0 ? vec4(uv, 1.0, 0.0) : vec4(uv, 0.0, 0.0); return; }
+    if (uIsVel == 0) { o = vec4(bestUv, 0.0, 0.0); return; }
+    vec4 A = uSymA[bestK];
+    float detA = A.x * A.w - A.y * A.z;
+    float uIn = max(1e-4, bestUv.x);
+    vec2 cs = vec2(A.x, A.z);
+    float clen = length(cs);
+    cs = clen > 1e-6 ? cs / clen : vec2(1.0, 0.0);
+    o = vec4(detA < 0.0 ? -uIn : uIn, bestUv.y, cs.x, cs.y);
+    return;
+  }
+  vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
+  float r2Raw = dot(z, z);
+  if (r2Raw >= 0.996) z *= inversesqrt(r2Raw) * sqrt(0.996);
+  vec3 q = fromDisc(z);
+  mat3 Mfold = mat3(1.0);
+  float detSign = 1.0;
+  int steps = 0;
+  ivec3 perm = ivec3(0, 1, 2);
+  for (int step = 0; step < 48; step++) {
+    if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
+    int best = worstWallSim(q);
+    if (best < 0) break;
+    if (uIsVel == 0) {
+      q = overWallSim(q, best);
+      int sw = int(uWallInv0[best].w + 0.5);
+      if (sw == 1) perm = perm.yxz;
+      else if (sw == 2) perm = perm.xzy;
+    } else {
+      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
+      q = Ginv * q;
+      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+      Mfold = Ginv * Mfold;
+      detSign *= uWallW[best].w;
+    }
+    steps++;
+  }
+  if (uIsVel == 0) {
+    if (steps == 0) { o = vec4(uv, 1.0, 0.0); return; }
+    vec2 uvIn = zToUv(toDisc(q), uDomCenter, uDomHalf);
+    int code = perm.x == 0 ? (perm.y == 2 ? 2 : 0) : perm.x == 1 ? (perm.y == 0 ? 1 : 3) : (perm.y == 0 ? 4 : 5);
+    o = vec4(uvIn, 0.0, float(code) / 16.0);
+    return;
+  }
+  if (steps == 0) {
+    ivec2 ij = ivec2(gl_FragCoord.xy);
+    bool onBorder = (ij.x == 0 || ij.x == uRes - 1 || ij.y == 0 || ij.y == uRes - 1);
+    o = (r2Raw >= 0.94 || onBorder) ? vec4(-2.0, 0.0, 0.0, 0.0) : vec4(uv, 0.0, 0.0);
+    return;
+  }
+  vec2 zIn = toDisc(q);
+  vec2 uvIn = zToUv(zIn, uDomCenter, uDomHalf);
+  vec3 w1 = Mfold * e1Vec(z);
+  vec2 cs = vec2(mdot(w1, e1Vec(zIn)), mdot(w1, e2Vec(zIn)));
+  float clen = length(cs);
+  cs = clen > 1e-6 ? cs / clen : vec2(1.0, 0.0);
+  o = vec4(detSign < 0.0 ? -uvIn.x : uvIn.x, uvIn.y, cs.x, cs.y);
+}`;
+
+const REMAP_CATMULL_GLSL = buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: `  vec2 lo = vec2(0.5 / res), hi = vec2(1.0 - 0.5 / res);`,
+  sample: (c) => `textureLod(tex, clamp(${c}, lo, hi), 0.0)`,
+});
+
+export const REMAP_FS = GLSL_HDR + WALL_UBO_GLSL + `
+uniform sampler2D uSrc;
+uniform sampler2D uOldFoldDye;
+uniform float uOldInradiusCosh;
+uniform int uWallCount;
+uniform int uMaxFoldSteps;
+uniform vec2 uNewDomCenter;
+uniform vec2 uNewDomHalf;
+uniform vec2 uOldDomCenter;
+uniform vec2 uOldDomHalf;
+uniform int uRes;
+uniform int uIsVel;
+uniform int uMode;
+uniform vec4 uEuclidU;
+uniform mat3 uRemapM;
+uniform mat3 uRemapInv;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + `
+vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
+` + REMAP_CATMULL_GLSL + `
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+void main() {
+  if (uMode == 1) {
+    if (uIsVel == 2) {
+      vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
+      if (s.z >= 1.0e5) { o = s; return; }
+      vec2 nuv = fract(vec2(uEuclidU.x * s.x + uEuclidU.y * s.y, uEuclidU.z * s.x + uEuclidU.w * s.y));
+      o = vec4(nuv, s.z, s.w);
+      return;
+    }
+    vec2 uv = gl_FragCoord.xy / float(uRes);
+    vec2 oldUv = fract(vec2(uEuclidU.x * uv.x + uEuclidU.y * uv.y, uEuclidU.z * uv.x + uEuclidU.w * uv.y));
+    o = texture(uSrc, oldUv);
+    return;
+  }
+  if (uIsVel == 2) {
+    vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
+    if (s.z >= 1.0e5) { o = s; return; }
+    vec3 qs = uRemapInv * fromDisc(uvToZ(s.xy, uOldDomCenter, uOldDomHalf));
+    qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
+    for (int step = 0; step < 48; step++) {
+      if (step >= uMaxFoldSteps) break;
+      int best = worstWallSim(qs);
+      if (best < 0) break;
+      qs = overWallSim(qs, best);
+    }
+    vec2 uf = (toDisc(qs) - uNewDomCenter) / (2.0 * uNewDomHalf) + 0.5;
+    if (uf.x < 0.0 || uf.x > 1.0 || uf.y < 0.0 || uf.y > 1.0) { o = vec4(0.5, 0.5, 1.0e4, s.w); return; }
+    o = vec4(clamp(uf, 0.001, 0.999), s.z, s.w);
+    return;
+  }
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec2 zNew = uvToZ(uv, uNewDomCenter, uNewDomHalf);
+  float r2 = dot(zNew, zNew);
+  if (r2 >= 0.996) zNew *= inversesqrt(r2) * sqrt(0.996);
+  vec3 q = uRemapM * fromDisc(zNew);
+  q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+  if (uIsVel == 0) {
+    if (q.z <= uOldInradiusCosh) {
+      o = sampleDyeCrispClamp(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf), float(uRes));
+      return;
+    }
+    vec2 uv1 = (toDisc(q) - uOldDomCenter) / (2.0 * uOldDomHalf) + 0.5;
+    if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
+      vec4 f = texture(uOldFoldDye, uv1);
+      o = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
+      return;
+    }
+  }
+  mat3 Mfold = uRemapM;
+  float detSign = determinant(uRemapM) < 0.0 ? -1.0 : 1.0;
+  for (int step = 0; step < 48; step++) {
+    if (step >= uMaxFoldSteps || q.z <= uOldInradiusCosh) break;
+    int best = worstWallSim(q);
+    if (best < 0) break;
+    if (uIsVel == 0) {
+      q = overWallSim(q, best);
+    } else {
+      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
+      q = Ginv * q;
+      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+      Mfold = Ginv * Mfold;
+      detSign *= uWallW[best].w;
+    }
+  }
+  vec2 zOld = toDisc(q);
+  vec2 uvOld = zToUv(zOld, uOldDomCenter, uOldDomHalf);
+  if (uIsVel == 0) { o = sampleDyeCrispClamp(uSrc, uvOld, float(uRes)); return; }
+  vec2 u = texture(uSrc, uvOld).xy;
+  vec3 w1 = Mfold * e1Vec(zNew);
+  vec2 cs = vec2(mdot(w1, e1Vec(zOld)), mdot(w1, e2Vec(zOld)));
+  float clen = length(cs);
+  cs = clen > 1e-6 ? cs / clen : vec2(1.0, 0.0);
+  o = vec4(cs.x * u.x + cs.y * u.y, detSign * (-cs.y * u.x + cs.x * u.y), 0.0, 1.0);
+}`;
+
+export const SYNC_VEL_FS = GLSL_HDR + `
+uniform sampler2D uVelocity;
+uniform sampler2D uFoldSim;
+uniform int uMode;
+uniform int uRes;
+` + E_SYM_MATS_GLSL + `uniform vec4 uSymA[12];
+out vec4 o;` + ROSETTE_GLSL + `
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  if (uMode == 1) {
+    vec2 uv = gl_FragCoord.xy / float(uRes);
+    vec2 sumV = vec2(0.0);
+    for (int k = 0; k < 12; k++) {
+      if (k >= uSymCount) break;
+      vec4 M = uSymM[k], A = uSymA[k];
+      vec2 t = uSymT[k];
+      vec2 uvk = vec2(M.x * uv.x + M.y * uv.y + t.x, M.z * uv.x + M.w * uv.y + t.y);
+      uvk.x = fract(uvk.x);
+      uvk.y = uFrieze == 0 ? fract(uvk.y) : clamp(uvk.y, 0.001, 0.999);
+      vec2 vk = (k == 0) ? texelFetch(uVelocity, ij, 0).xy : texture(uVelocity, uvk).xy;
+      sumV += vec2(A.x * vk.x + A.z * vk.y, A.y * vk.x + A.w * vk.y);
+    }
+    vec2 outV = sumV / float(max(1, uSymCount));
+    if (uFrieze != 0) outV *= smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+    if (uRosette.x > 0.0) outV *= rosetteFlow(uv);
+    o = vec4(outV, 0.0, 1.0);
+    return;
+  }
+  vec4 f = texelFetch(uFoldSim, ij, 0);
+  if (dot(f.zw, f.zw) < 0.25) {
+    o = f.x < -1.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texelFetch(uVelocity, ij, 0);
+    return;
+  }
+  float sigma = f.x < 0.0 ? -1.0 : 1.0;
+  vec2 u = texture(uVelocity, vec2(abs(f.x), f.y)).xy;
+  o = vec4(f.z * u.x + f.w * u.y, sigma * (-f.w * u.x + f.z * u.y), 0.0, 1.0);
+}`;
+
+export const SYNC_DYE_FS = GLSL_HDR + `
+uniform sampler2D uDye;
+uniform sampler2D uFoldDye;
+uniform int uMode;
+uniform int uRes;
+uniform vec2 uDomCenter;
+uniform vec2 uE1;
+uniform vec2 uE2;
+` + E_SYM_MATS_GLSL + `out vec4 o;` + ROSETTE_GLSL + COLOR_TWIST_GLSL + `
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  if (uMode == 1) {
+    vec2 uv = gl_FragCoord.xy / float(uRes);` +
+    euclidVoronoiGLSL('uDomCenter') + `
+    vec4 col = (bestK == 0) ? texelFetch(uDye, ij, 0) : textureLod(uDye, bestUv, 0.0);
+    if (uFrieze != 0) col *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
+    if (uRosette.x > 0.0) col *= rosetteInk(uv);
+    o = col;
+    return;
+  }
+  vec4 f = texelFetch(uFoldDye, ij, 0);
+  if (f.z > 0.5) { o = texelFetch(uDye, ij, 0); return; }
+  o = textureLod(uDye, f.xy, 0.0);
+  if (uColorSym != 0) o.rgb = inkTwist(o.rgb, foldCode(f));
+}`;

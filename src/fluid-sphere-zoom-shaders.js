@@ -5,11 +5,10 @@
 
 import { QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL } from './fluid-shaders-common.js';
-import { SHADE_FLUID_GLSL } from './fluid-shaders-display.js';
+import { SHADE_FLUID_GLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL } from './sphere-chart.js';
-import {
-  sphereChartScreenGLSL, cubeDirGLSL, DOMINANT_CUBE_FACE_UV_GLSL, buildSampleCubeCrispGLSL,
-} from './fluid-sphere-shaders.js';
+import { sphereChartScreenGLSL } from './fluid-sphere-display-shaders.js';
+import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-cube.js';
 import { ZOOM_SPLAT_INK_GLSL } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
@@ -114,13 +113,25 @@ void main() {
   o = vec4(domUv, bestDet, clamp(gap * 12.0, 0.0, 1.0));
 }`;
 
-const SAMPLE_CUBE_CRISP_S_GLSL = cubeDirGLSL('cubeFaceDir') + DOMINANT_CUBE_FACE_UV_GLSL
-  + buildSampleCubeCrispGLSL({
-    fnName: 'sampleCubeCrispInit',
-    samplerExpr: 'uParentDye',
-    sharpExpr: 'edgeClean * uParentCrisp',
-    argDecl: 'float uParentCrisp',
-  });
+// The ball's ink read sharp from its cube, `res` texels to a face; at the cube's edges, where the sharp reading would need
+// texels of two faces, as the card reads it.
+const SAMPLE_CUBE_CRISP_S_GLSL = CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL + `vec4 sampleCubeCrispInit(vec3 pWorld, float uParentCrisp, float res) {
+  vec4 hwLin = clamp(textureLod(uParentDye, pWorld, 0.0), vec4(0.0), vec4(1.0));
+  if (res <= 1.0) return hwLin;
+  int face; vec2 uv;
+  dominantCubeFaceUv(pWorld, face, uv);
+  float faceEdge = 1.0 - max(abs(uv.x * 2.0 - 1.0), abs(uv.y * 2.0 - 1.0));
+  float edgeClean = smoothstep(0.0, 3.5 / max(1.0, res), faceEdge);
+  if (edgeClean <= 0.001) return hwLin;
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  sample: (c) => `textureLod(uParentDye, cubeFaceDir(face, ${c}), 0.0)`,
+  sharpExpr: 'edgeClean * uParentCrisp',
+}) + `
+  return mix(hwLin, clamp(resCol, vec4(0.0), vec4(1.0)), edgeClean);
+}
+`;
 
 const SPHERE_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
 float sSymPsiRaw(vec2 w, float freq, float t, mat3 Bnow, vec3 r0, vec3 r1, vec3 r2, int useFold) {

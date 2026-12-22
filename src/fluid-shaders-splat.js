@@ -1,0 +1,253 @@
+// fluid-shaders-splat.js — The passes that lay splats, a push and a spot of ink each, into the piece's flow and ink: one splat to a
+// pass (SPLAT_VEL_FS, SPLAT_DYE_FS), or all of a step's jets in one (BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS).
+
+import {
+  GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL,
+  SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
+} from './fluid-shaders-common.js';
+
+export const MAX_SPLAT_COPIES = 12;
+export const MAX_BATCH_COPIES = 80;
+export const MAX_BATCH_JETS = 12;
+
+const SPLAT_TEXSIZE_GLSL = `
+  float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
+  float texSize = uMode == 1
+    ? max(length(uE1), length(uE2)) / float(uRes)
+    : (2.0 * avgH / float(uRes)) * lamH(uv, uDomCenter, uDomHalf);`;
+
+const SPLAT_SYMS_UNIFORMS_GLSL = `uniform sampler2D uTarget;
+` + SIM_GRID_UNIFORMS_GLSL + `
+uniform vec2 uE1;
+uniform vec2 uE2;
+uniform vec3 uSplatQ[12];
+uniform int uSplatCount;
+uniform float uSplatRadius;
+uniform vec2 uSplatUV;
+` + E_SYM_MATS_GLSL + `uniform float uStripHalf;`;
+
+const splatSymLoopGLSL = (accumLine, extraUniforms = '') => `
+  for (int k = 0; k < 12; k++) {
+    if (k >= uSymCount) break;
+    vec4 M = uSymM[k]; vec2 t = uSymT[k];${extraUniforms}
+    vec2 uvSym = vec2(M.x * uSplatUV.x + M.y * uSplatUV.y + t.x, M.z * uSplatUV.x + M.w * uSplatUV.y + t.y);
+    uvSym.x = fract(uvSym.x);
+    if (uFrieze == 0) uvSym.y = fract(uvSym.y);
+    vec2 duv = uv - uvSym;
+    duv.x -= floor(duv.x + 0.5);
+    if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
+    vec2 d = duv.x * uE1 + duv.y * uE2;
+    ${accumLine}
+  }`;
+
+export const SPLAT_VEL_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
+uniform vec2 uSplatV[12];
+uniform vec2 uSplatVelE;
+uniform vec4 uSymA[12];
+out vec4 o;` + HYP_MINKOWSKI_GLSL + `
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec2 vel = texture(uTarget, uv).xy;` + SPLAT_TEXSIZE_GLSL + `
+  float rEff = max(uSplatRadius, 1.15 * texSize), r2Inv = 1.0 / max(1e-6, rEff * rEff);
+  if (uMode == 1) {` + splatSymLoopGLSL(
+    `vel += exp(-dot(d, d) * r2Inv) * vec2(A.x * uSplatVelE.x + A.y * uSplatVelE.y, A.z * uSplatVelE.x + A.w * uSplatVelE.y);`,
+    ' vec4 A = uSymA[k];'
+  ) + `
+    if (uFrieze != 0) vel *= smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+  } else {
+    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
+    if (dot(z, z) < 0.996) {
+      vec3 q = fromDisc(z);
+      for (int i = 0; i < 12; i++) {
+        if (i >= uSplatCount) break;
+        vec3 qk = uSplatQ[i];
+        float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
+        vel += exp(-2.0 * max(0.0, ch - 1.0) * r2Inv) * uSplatV[i];
+      }
+    }
+  }
+` + clampVelGLSL('vel') + `
+  o = vec4(vel, 0.0, 1.0);
+}`;
+
+export const SPLAT_DYE_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
+uniform vec3 uSplatColor;
+uniform float uSplatHard;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SPLAT_W_GLSL + `
+float splatW(float x) { return splatW(x, uSplatHard); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 cur = texture(uTarget, uv);` + SPLAT_TEXSIZE_GLSL + `
+  float rEff = max(uSplatRadius, 0.85 * texSize), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;
+  if (uMode == 1) {` + splatSymLoopGLSL('wSum += splatW(dot(d, d) * r2Inv);') + `
+    wSum = min(1.2, wSum);
+    if (uFrieze != 0) wSum *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
+  } else {
+    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
+    if (dot(z, z) < 0.996) {
+      vec3 q = fromDisc(z);
+      for (int i = 0; i < 12; i++) {
+        if (i >= uSplatCount) break;
+        vec3 qk = uSplatQ[i];
+        float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
+        wSum += splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);
+      }
+      wSum = min(1.2, wSum);
+    }
+  }
+` + blendInkIntoCurGLSL('wSum', 'uSplatColor', 'uSplatHard') + `
+  o = cur;
+}`;
+
+const SPLAT_UBO_GLSL = `
+layout(std140) uniform SplatBlock {
+  vec4 uBatchQ[${MAX_BATCH_COPIES}];
+  vec4 uBatchV[${MAX_BATCH_COPIES}];
+  vec4 uJetColor[${MAX_BATCH_JETS}];
+  vec4 uJetRange[${MAX_BATCH_JETS}];
+};`;
+
+const BATCH_COMMON_UNIFORMS_GLSL = GLSL_HDR + SPLAT_UBO_GLSL + `
+uniform sampler2D uTarget;
+` + SIM_GRID_UNIFORMS_GLSL + `
+uniform int uJetCount;
+uniform int uFuseSync;
+uniform vec2 uE1;
+uniform vec2 uE2;
+uniform int uFrieze;
+uniform float uStripHalf;`;
+
+export const BATCH_SPLAT_VEL_FS = BATCH_COMMON_UNIFORMS_GLSL + `
+uniform sampler2D uFoldSim;
+uniform int uBatchCount;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + `
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 fSim = vec4(0.0);
+  bool isFolded = false;
+  if (uMode == 1) {
+    if (uFuseSync != 0) {
+      fSim = texelFetch(uFoldSim, ij, 0);
+      if (dot(fSim.zw, fSim.zw) >= 0.25) isFolded = true;
+    }
+    vec2 uvDom = isFolded ? vec2(abs(fSim.x), fSim.y) : uv;
+    vec2 vel = isFolded ? texture(uTarget, uvDom).xy : texelFetch(uTarget, ij, 0).xy;
+    float minR = 1.15 * max(length(uE1), length(uE2)) / float(uRes);
+    for (int i = 0; i < ${MAX_BATCH_COPIES}; i++) {
+      if (i >= uBatchCount) break;
+      vec4 bq = uBatchQ[i];
+      float rEff = max(bq.z, minR);
+      vec2 duv = uvDom - bq.xy;
+      duv.x -= floor(duv.x + 0.5);
+      if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
+      vec2 d = duv.x * uE1 + duv.y * uE2;
+      float arg = dot(d, d) / max(1e-6, rEff * rEff);
+      if (arg < 14.0) vel += exp(-arg) * uBatchV[i].xy;
+    }
+    if (uFrieze != 0) vel *= smoothstep(0.0, 0.08, uvDom.y) * smoothstep(1.0, 0.92, uvDom.y);
+` + clampVelGLSL('vel') + unrotateSimVelGLSL('vel') + `
+    o = vec4(vel, 0.0, 1.0);
+    return;
+  }
+  fSim = texelFetch(uFoldSim, ij, 0);
+  if (fSim.x < -1.5) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  isFolded = uFuseSync != 0 && dot(fSim.zw, fSim.zw) >= 0.25;
+  vec2 uvDom = isFolded ? vec2(abs(fSim.x), fSim.y) : uv;
+  vec2 vel = isFolded ? texture(uTarget, uvDom).xy : texelFetch(uTarget, ij, 0).xy;
+  vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
+  if (dot(z, z) < 0.996) {
+    float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
+    float minR = 1.15 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
+    vec3 q = fromDisc(z);
+    for (int i = 0; i < ${MAX_BATCH_COPIES}; i++) {
+      if (i >= uBatchCount) break;
+      vec4 bq = uBatchQ[i];
+      float rEff = max(bq.w, minR);
+      float ch = q.z * bq.z - q.x * bq.x - q.y * bq.y;
+      float arg = 2.0 * max(0.0, ch - 1.0) / max(1e-6, rEff * rEff);
+      if (arg < 14.0) vel += exp(-arg) * uBatchV[i].xy;
+    }
+  }
+` + clampVelGLSL('vel') + unrotateSimVelGLSL('vel') + `
+  o = vec4(vel, 0.0, 1.0);
+}`;
+
+export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
+uniform sampler2D uFoldDye;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+float batchSplatW(float arg, float hard) {
+  if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
+  return arg < 14.0 ? exp(-arg) : 0.0;
+}
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 f = texelFetch(uFoldDye, ij, 0);
+  bool isInterior = uFuseSync == 0 || f.z > 0.5;
+  vec2 uvDom = isInterior ? uv : f.xy;
+  vec4 cur = isInterior ? texelFetch(uTarget, ij, 0) : texture(uTarget, uvDom);
+  if (uMode == 1) {
+    float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
+    float friezeMask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uvDom.y) * smoothstep(1.0, 0.95, uvDom.y)) : 1.0;
+    for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
+      if (j >= uJetCount) break;
+      vec4 jr = uJetRange[j];
+      int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
+      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));
+      float isHard = uJetColor[j].w, wSum = 0.0;
+      for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
+        vec2 duv = uvDom - uBatchQ[i].xy;
+        duv.x -= floor(duv.x + 0.5);
+        if (uFrieze == 0) duv.y -= floor(duv.y + 0.5);
+        vec2 d = duv.x * uE1 + duv.y * uE2;
+        wSum += batchSplatW(dot(d, d) * r2Inv, isHard);
+      }
+      wSum = min(1.2, wSum) * friezeMask;
+      if (wSum > 1e-5) {
+` + blendInkIntoCurGLSL('wSum', 'uJetColor[j].rgb', 'isHard') + `
+      }
+    }
+    o = cur;
+    return;
+  }
+  vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
+  if (dot(z, z) < 0.996) {
+    float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
+    float minR = 0.85 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
+    vec3 q = fromDisc(z);
+    for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
+      if (j >= uJetCount) break;
+      vec4 jr = uJetRange[j];
+      int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
+      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));
+      float isHard = uJetColor[j].w;
+      if (uColorSym != 0) {
+        float wOf[6];
+        for (int c = 0; c < 6; c++) wOf[c] = 0.0;
+        for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
+          vec3 qk = uBatchQ[i].xyz;
+          float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
+          wOf[clamp(int(uBatchV[i].w + 0.5), 0, 5)] += batchSplatW(arg, isHard);
+        }
+        for (int c = 0; c < 6; c++) {
+          if (wOf[c] > 1e-5) {
+` + blendInkIntoCurGLSL('min(1.2, wOf[c])', 'inkTwist(uJetColor[j].rgb, c)', 'isHard') + `
+          }
+        }
+        continue;
+      }
+      float wSum = 0.0;
+      for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
+        vec3 qk = uBatchQ[i].xyz;
+        float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
+        wSum += batchSplatW(arg, isHard);
+      }
+      if (wSum > 1e-5) {
+` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uJetColor[j].rgb', 'isHard') + `
+      }
+    }
+  }
+  if (uColorSym != 0 && !isInterior) cur.rgb = inkTwist(cur.rgb, foldCode(f));
+  o = cur;
+}`;
