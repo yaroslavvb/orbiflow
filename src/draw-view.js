@@ -28,14 +28,14 @@
 // is drawn as the frame saw it: a ball as the stretch it flew in the frame, a fast wheel's spoke as the wedge it
 // swept, each as much fainter as it is longer.
 
-import { apply3, mul3, invIso } from './tc-group.js';
-import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
-import { buildClocks, clockCopies, walkPlaces, roomAt } from './clocks.js';
-import { carrier, clockInk, createGroundBehind, peirceOf } from './clocks-view.js';
+import { apply3, mul3 } from './tc-group.js';
+import { tcGroup, tcLocate } from './tc-kernel.js';
+import { clocksOn, clockCopies, walkPlaces, roomAt } from './clocks.js';
+import { carrier, clockInk, peirceOf } from './clocks-view.js';
+import { fix0, now, clock, createGroundBehind, layGround, paneSize as sizeOfPane, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
-import { softEnd } from './exposure.js';
 import { fixPoint, dist, step, turned, midPoint, alongFlight } from './draw-geom.js';
 import { DRAW_PERIOD, copyTime, wheelTurn, cannonWay, ballsAt, ringsAt, strokeWay, beadsAt, alongStroke } from './draw-motion.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
@@ -77,7 +77,6 @@ export const TILE_OVER = 1.25;
 export const TILE_TEXELS = 4.2e6;
 /** How wide a tile's picture is, px, for `n` values: as wide as TILE_TEXELS allows, in steps of 64, from 128 to 2048. */
 export const tileCellFor = (n) => Math.max(128, Math.min(2048, 64 * Math.floor(Math.sqrt(TILE_TEXELS / Math.max(1, n)) / 64)));
-const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
 const css = (c) => `rgb(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])})`;
 
 /** The colour an ink is drawn in by a copy that reads the value `src`: css text. `tc`: { n, vals } or null. */
@@ -125,8 +124,6 @@ export function createDrawView(deps) {
   // (for the checks: the moving frames the chip laid and the ones the canvas did, and how often the shutter's tiles were made)
   let chipFrames = 0, canvasFrames = 0, tileMakes = 0;
   let RX = new Float32Array(1024), RY = new Float32Array(1024), RW = new Float32Array(1024);
-  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : now());
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   function holdAt(t) {
     if (t != null) held = Number(t) || 0;
@@ -134,21 +131,8 @@ export function createDrawView(deps) {
   }
   const groundCache = createGroundBehind(canvas);
   const groundBehind = (dark) => groundCache.get(dark);
-  function paneSize() {
-    const disc = deps.getDisc(), rect = disc && disc.rect();
-    return rect ? { W: Math.round(rect.width), H: Math.round(rect.height) } : { W: 0, H: 0 };
-  }
-
-  /** The picture's frame against the piece's, as the Clocks have it: { toPicM, toPieceM }. */
-  function frames(m, base, tc) {
-    if (m.kind === 'H') {
-      const T = tc ? tcViewInto(tc, deps.rawToPiece(m, base)) : deps.foldedToPiece(m, base);
-      if (!T) return null;
-      return { toPicM: invIso('H', T), toPieceM: T };
-    }
-    const V = m.st.view;
-    return { toPicM: V, toPieceM: invIso(m.kind === 'S' ? 'S' : 'E', V) };
-  }
+  const paneSize = () => sizeOfPane(deps.getDisc());
+  const isDark = () => (deps.dark ? !!deps.dark() : true);
 
   /** The piece, the assignment and the frames as they are now (no walk): null where the print has nothing to stand on. */
   function ground() {
@@ -160,13 +144,12 @@ export function createDrawView(deps) {
     if (!grp) return null;
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!set || setFor !== base || setTc !== tc) {
-      const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
-      set = buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel)); setFor = base; setTc = tc; copiesKey = '';
+      set = clocksOn(base, grp, tc); setFor = base; setTc = tc; copiesKey = '';
       stillKey = ''; shownKey = ''; tg = null; atlasKey = ''; statsKey = ''; poleStillKey = ''; poleDynKey = ''; poleTexKey = '';
       if (set && deps.onSet) deps.onSet();
     }
     if (!set) return null;
-    const F = frames(m, base, tc);
+    const F = pieceFrames(deps, m, base, tc);
     if (!F) return null;
     return { m, disc, base, tc, F };
   }
@@ -208,7 +191,7 @@ export function createDrawView(deps) {
     if (!on || !(W > 2) || !(H > 2)) return null;
     const gr = ground();
     if (!gr) { last.problem = 'no piece'; return null; }
-    const { disc, tc, F } = gr, kind = set.kind, dark = deps.dark ? !!deps.dark() : true;
+    const { disc, tc, F } = gr, kind = set.kind, dark = isDark();
     const C = carrier(disc, kind);
     if (!C) { last.problem = 'no chart'; return null; }
     const got = deps.getItems ? deps.getItems(lite(gr)) : null, items = got ? got.items : [], rev = got ? got.rev : -1;
@@ -231,8 +214,7 @@ export function createDrawView(deps) {
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
-    const deepKey = deepNow ? `d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : '';
-    const key = [W, H, deepKey || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
+    const key = [W, H, deepKey(deepNow) || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
     const T = F.toPicM, w3 = [0, 0, 0, 0];
     if (key !== copiesKey) {
       copiesKey = key;
@@ -898,7 +880,6 @@ export function createDrawView(deps) {
 
   // ---- the strokes from tiles ------------------------------------------------------------------------------------
   const hideKey = () => (live && live.hide && live.hide.size ? Array.from(live.hide).sort().join(',') : '');
-  const sized = (cv, w, h) => { const c = cv || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
   /** The strokes of the drawing as they are drawn now: { items, parts (how many parts they are kept in), wide (half the widest, a length), sheer (whether any of their ink lets the ground through) }. */
   function strokeStats(pr) {
     const k = pr.rev + '|' + hideKey();
@@ -1312,7 +1293,7 @@ export function createDrawView(deps) {
     if (typeof document === 'undefined') return no('no page');
     const R = primsFor(gl);
     if (!R) return no('no WebGL 2');
-    const bg = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(groundBehind(pr.dark) || '');
+    const bg = groundCache.rgb(pr.dark);
     if (!bg) return no('no ground');
     const t1 = now(), ss = strokeStats(pr), tilesWere = lastTiles;
     let plan = ss.parts ? tilePlan(pr) : null, E = null, exact = null, not = null;
@@ -1341,7 +1322,7 @@ export function createDrawView(deps) {
         if (!E.ok) { lastTiles = tilesWere; return no('the tiles could not be made in the shutter'); }
       }
     }
-    R.begin(dst, w, h, [Number(bg[1]), Number(bg[2]), Number(bg[3])]);
+    R.begin(dst, w, h, bg);
     prim.reset();
     prim.box(pr.W, pr.H);
     // (the copies no tile serves, as tileStrokes sorts them: `cuts`, each with its rim as a region; `rest`, the
@@ -1448,8 +1429,7 @@ export function createDrawView(deps) {
     cv.width = w; cv.height = h;
     const g = cv.getContext('2d', { willReadFrequently: true });
     g.setTransform(k, 0, 0, k, 0, 0);
-    const bg = groundBehind(pr.dark);
-    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, pr.W, pr.H); }
+    layGround(g, groundBehind(pr.dark), pr);
     paintPoleInto(g, pr, t, dt);
     paintFrame(g, pr, t, dt);
     const byCanvas = { ms: last.ms - keep.ms, tiles: !!(lastTiles && lastTiles.on), madeMs: lastTiles && lastTiles.madeMs, madeIn: tileGl.counts().madeIn };
@@ -1498,7 +1478,7 @@ export function createDrawView(deps) {
   }
 
   function clear({ W, H }, forShutter = false) {
-    const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const dpr = density();
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); shownKey = ''; }
     if (forShutter && baked > 0) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1541,9 +1521,9 @@ export function createDrawView(deps) {
     if (!pr) { clear(size); return false; }
     const t = time(), dt = frameSpan(t), going = moves(pr);
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, hideKey(), tilesWant, tileGl.counts().made].join('|');
-    const sized = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)) < 0.01;
+    const fits = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - density()) < 0.01;
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
-    if (!going && !wasBaked && sized && key === shownKey) { last = { ...shown, copies: last.copies, skipped: (shown.skipped || 0) + 1 }; return false; }
+    if (!going && !wasBaked && fits && key === shownKey) { last = { ...shown, copies: last.copies, skipped: (shown.skipped || 0) + 1 }; return false; }
     clear(size);
     if (going && layStill(pr, key)) {
       paintPoleInto(ctx, pr, t, dt);
@@ -1573,7 +1553,6 @@ export function createDrawView(deps) {
     if (!G) { why = 'no chart'; return false; }
     const plan = planDrawSphereShutter(disc.sphereChart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0, open = exposureSpan(motion);
     let travel = 0, axis = null, angle = 0, slide = null;
-    const mode = plan.mode;
     if (plan.slides) {
       if (w * open * G.S > 0.75 || !motion.peirceVel) { why = 'the sphere turns in the square'; return false; }
       slide = [G.S * motion.peirceVel[0] * open, -G.S * motion.peirceVel[1] * open];
@@ -1586,35 +1565,28 @@ export function createDrawView(deps) {
     }
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
-    const ramp = Math.min(1, (travel - 1.5) / 1.5), size = paneSize();
+    const size = paneSize();
     clear(size, true);
-    const frames = motion.shutter >= 0 ? motion.shutter : motion.open / (motion.frameT > 0 ? motion.frameT : 1 / 60);
-    const soft = softEnd(travel, frames, stepBefore, Math.min(size.W, size.H));
-    const most = mode === 1 ? travel * 0.5 * (1 + (G.rVis || 1) ** 2) : (mode === 3 ? 2 * travel : travel);
-    const taps = Math.max(6, Math.min(96, Math.ceil((most * ramp * (1 + soft)) / 0.75)));
-    const scale = (mode === 0 || mode === 3 || mode === 4) ? G.Rpx : G.S;
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     const t = time(), dt = frameSpan(t);
-    const opts = { W: size.W, H: size.H, mode, geom: [G.cx, G.cy, scale], axis, angle: angle * ramp, slide: slide ? [slide[0] * ramp, slide[1] * ramp] : null, taps, soft };
+    const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
     // (laid by the chip straight into the shutter's own source where it can be, the pane's marks over it there:
     // meshFrame. Else painted on a canvas first and handed over, as before.)
     let done = shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt), overlay });
     if (done) chipFrames++;
     else {
-      if (!srcCv) srcCv = document.createElement('canvas');
-      if (srcCv.width !== canvas.width || srcCv.height !== canvas.height) { srcCv.width = canvas.width; srcCv.height = canvas.height; }
+      srcCv = sized(srcCv, canvas.width, canvas.height);
       const g = srcCv.getContext('2d'), dpr = canvas.width / Math.max(1, pr.W);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const bg = groundBehind(pr.dark);
-      if (bg) { g.fillStyle = bg; g.fillRect(0, 0, pr.W, pr.H); } else g.clearRect(0, 0, pr.W, pr.H);
+      if (!layGround(g, groundBehind(pr.dark), pr)) g.clearRect(0, 0, pr.W, pr.H);
       paintFrame(g, pr, t, dt);
       if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
       done = shutter.blur({ ...opts, src: srcCv });
       if (done) canvasFrames++;
     }
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft; shownKey = '';
+    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + opts.soft; shownKey = '';
     return true;
   }
 
@@ -1671,10 +1643,7 @@ export function createDrawView(deps) {
       if (baked > 0 && bakedNow) { bakedNow = false; return; }
       if (o && o.kind === 'S' && sphereShutter(o.motion, o.sphereOverlay)) {
         // (the marks went through the shutter with the drawing: the sharp ones are taken off the pane's canvas)
-        if (o.sphereOverlay) {
-          const cv = o.sphereOverlay, c2 = cv.getContext('2d');
-          c2.save(); c2.resetTransform(); c2.clearRect(0, 0, cv.width, cv.height); c2.restore();
-        }
+        if (o.sphereOverlay) wipe(o.sphereOverlay);
         return;
       }
       draw();
@@ -1690,8 +1659,7 @@ export function createDrawView(deps) {
       const pr = prepare();
       if (!pr) return false;
       g.save();
-      const bg = groundBehind(pr.dark);
-      if (bg) { g.fillStyle = bg; g.fillRect(0, 0, pr.W, pr.H); }
+      layGround(g, groundBehind(pr.dark), pr);
       const t = time(), dt = frameSpan(t);
       paintPoleInto(g, pr, t, dt);
       paintFrame(g, pr, t, dt);
@@ -1723,7 +1691,7 @@ export function createDrawView(deps) {
     pause: (paused, at) => { if (at === undefined && on) at = Number.isFinite(last.t) ? last.t : time(); holdAt(paused ? at ?? 0 : null); },
     pausedAt: () => held,
     seek: (t) => { holdAt(t); shownKey = ''; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
-    ground: () => groundBehind(deps.dark ? !!deps.dark() : true),
+    ground: () => groundBehind(isDark()),
     /** What is under the hand, to draw with the rest (see `live` above), or null. */
     setLive: (l) => { live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
@@ -1741,8 +1709,8 @@ export function createDrawView(deps) {
       const kind = set.kind, Cc = carrier(gr.disc, kind), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0];
       return {
         ...lite(gr),
-        toPiece: (p) => fixPoint(kind, apply3(gr.F.toPieceM, kind === 'H' ? onH(p) : p)),
-        scaleAt: (p) => (Cc && Cc.put(I, kind === 'H' ? onH(p) : p, o) ? o[2] : 0),
+        toPiece: (p) => fixPoint(kind, apply3(gr.F.toPieceM, fix0(kind, p))),
+        scaleAt: (p) => (Cc && Cc.put(I, fix0(kind, p), o) ? o[2] : 0),
         screenAt: (X) => (Cc && Cc.put(gr.F.toPicM, X, o) === 1 ? [o[0], o[1]] : null),
       };
     },

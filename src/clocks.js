@@ -705,6 +705,11 @@ export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = f
   return { q: y, room: room(y) };
 }
 
+/** buildClocks for the piece `base` of a surface (fluid-domain.js, baseFluidDomain), with what the piece says of its plane and of its open ends. */
+export function clocksOn(base, grp, tc) {
+  const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
+  return buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel));
+}
 /**
  * The print's own account of a surface's piece.
  *   grp: tcGroup(base) of the surface's own piece (kind, p0, faces: the symmetries across its walls, scale).
