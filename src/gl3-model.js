@@ -1,5 +1,5 @@
 // gl3-model.js: another drawing of the whole surface on the stage (surface-shapes.js), as one piece of a pose:
-// { shape: 'model', model: 'boy' }. The stage lays it into its own mesh (gl3.js, rebuildMesh) as it does a plate or a
+// { shape: 'model', model: 'boy' }. The stage lays it into its own mesh (gl3-figure.js, lay) as it does a plate or a
 // tube, and so it is turned, lit and smeared as the figure is, with the figure's inks.
 //
 // What the colours say, as on the figure:
