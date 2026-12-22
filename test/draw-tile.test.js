@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { lay, SURFACES, rnd } from './_draw-helpers.js';
 import { pieceRim, reachOfPoints, tileChart, tileWalls, tileRoom, tileNeighbours, ringMesh, tileTemplates, ringsFor, createTileList, layTile, tileCell, TILE_PAD, TILE_RINGS, TILE_FIT_PX, TILE_RIM_FIT_PX, TILE_FAR_H, TILE_MARGIN, TILE_WALLS_MOST } from '../src/draw-tile.js';
-import { tileCellFor, TILE_TEXELS } from '../src/draw-view.js';
+import { tileCellFor, TILE_TEXELS } from '../src/draw-tiles.js';
 import { roomAt, clockCopies } from '../src/clocks.js';
 import { dist, step, turned, someDir, fixPoint, inPiece } from '../src/draw-geom.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';

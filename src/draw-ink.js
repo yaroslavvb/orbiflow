@@ -1,0 +1,387 @@
+// draw-ink.js — the ink of a frame of Draw: a run of points of the piece carried to the screen through a copy, and laid from
+// there as a line, a dot or a wedge, into paths for a canvas or into stretches for the graphics chip (draw-prims-gl.js).
+
+import { peirceOf } from './peirce-table.js';
+import { peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
+import { midPoint } from './draw-geom.js';
+import { createOutline } from './draw-outline.js';
+import { byColour } from './draw-prims-gl.js';
+
+const TAU = 2 * Math.PI;
+export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
+const SUB_PX = 14;                      // a stretch longer than this on the screen is laid as two, where the chart bends
+const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
+/** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
+export const DOT_LEAST_PX = 0.6;
+
+/**
+ * The ink of a Draw view.
+ *   begin(pr, wide, reach, sink)   a frame begins: what it is drawn from (draw-view.js, prepare), the widest line or ball in it and
+ *                    how far the drawing reaches from a copy's place (lengths of the surface), and the chip's frame it goes
+ *                    into (draw-prims-gl.js), or null: a canvas's
+ *   line, dot, spot, wedge   the things a frame is made of, each through a copy's matrix
+ *   flush(g)         what was laid, onto the canvas g (or, for the chip, closed as a group of its own)
+ *   dashes(on, off)  for the chip, which has no dashes of its own: the lines from here on are cut into dashes, px (0, 0: whole)
+ *   sizeAt(PM, x)    how many pixels a length of the surface is at a point; 0 where the chart does not show it
+ *   prims(), balls() how many lines and how many dots the frame has
+ */
+export function createDrawInk() {
+  // ---- laying a run of points of the piece on the screen, through a copy -----------------------------------------
+  // (one frame's scratch: the places of a run, how large things are there, and whether the chart shows them)
+  let X = new Float32Array(4096), Y = new Float32Array(4096), S = new Float32Array(4096), OK = new Uint8Array(4096), nRun = 0;
+  const grow = () => { const k = 2 * X.length, x = new Float32Array(k), y = new Float32Array(k), s = new Float32Array(k), o = new Uint8Array(k); x.set(X); y.set(Y); s.set(S); o.set(OK); X = x; Y = y; S = s; OK = o; };
+  const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
+  // (the frame, as begin sets it: what it is drawn from, its carrier, whether that bends a stretch, Peirce's square, how far the drawing reaches)
+  let P = null, C = null, bend = true, peirceG = null, reach = 0;
+  // (the picture's width and height where a run's places are the picture's own and a stretch is an arc of half a
+  // circle at most, or straight: see refine. 0: not known to be so.)
+  let offW = 0, offH = 0;
+  let wideNow = 0;                         // (the widest line or ball of the frame being drawn, as a length of the surface)
+  const push = (x, y, s, ok) => { if (nRun >= X.length) grow(); X[nRun] = x; Y[nRun] = y; S[nRun] = s; OK[nRun] = ok; nRun++; };
+  /** The point x of the piece as the copy PM shows it, into the run. In Peirce's square: its place in the square's own plane. */
+  function place(PM, x) {
+    if (peirceG) {
+      // (its place from the Clocks' table of the square, and how large things are there from the chart's own
+      // formula: the map itself, an elliptic integral for every point, took a third of a frame's time)
+      C.space(PM, x, q3);
+      peirceOf(q3, zb);
+      const k = peirceG.S * peirceConformalScale(q3), ok = zb[0] === zb[0] && zb[1] === zb[1] && k === k ? 1 : 0;
+      push(zb[0], zb[1], ok ? k : 0, ok);
+      return ok === 1;
+    }
+    const st = C.put(PM, x, o4);
+    push(o4[0], o4[1], o4[2], st === 1 ? 1 : 0);
+    return st === 1;
+  }
+  /** The stretch from the point a (already in the run, its last) to b: b, and where the chart bends the stretch, points between. */
+  function stretch(PM, kind, a, b, depth) {
+    place(PM, b);
+    if (bend) refine(PM, kind, a, b, depth);
+  }
+  /**
+   * The stretch from a to b, the run's last two places: where the chart bends it, places between them.
+   *
+   * A stretch longer than SUB_PX on the screen is laid as two, to four times over. In a chart of the hyperbolic
+   * plane whose places are the picture's own (`arcs`, draw-view.js, prepare) two kinds of stretch are left as they are:
+   *
+   * - one that lies off the picture. An arc of half a circle at most stands no farther from its chord than half the
+   *   chord, and d is the chord at least: with both ends farther beyond one side of the picture than d and the
+   *   widest ink there, nothing of it is in the picture.
+   * - one that is flat: its middle, as the chart shows it, within FLAT_PX of the middle of its chord (no place of an
+   *   arc is nearer the chord's middle than the arc's own middle, so the arc stands no farther from the chord than
+   *   that), and the line no wider or narrower there than half way between its ends by more than FLAT_PX.
+   *
+   * In the half-plane the copies at the top are many times as large as the picture, and their stretches, a seventh
+   * of a pixel from their chords at most, were cut in sixteen each, off the picture as on it: 62,000 stretches a
+   * frame for twenty copies, of which a quarter is left (Sun 13 Dec 2026).
+   */
+  function refine(PM, kind, a, b, depth) {
+    if (depth >= 4) return;
+    const i1 = nRun - 1, i0 = i1 - 1;
+    if (!OK[i0] || !OK[i1]) return;
+    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1];
+    // (how long the stretch is on the screen; in Peirce's square the run holds places of the square's own plane.
+    // A stretch the chart tears is long too, and is left as it is: emitLine leaves it out)
+    const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
+    if (!(d > SUB_PX && d < (peirceG ? 0.3 * peirceG.S * PEIRCE_TILE : 4000))) return;
+    if (offW > 0) {
+      const room = d + wideNow * Math.max(as, bs) + 2;
+      if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
+    }
+    const mid = midPoint(kind, a, b);
+    // (the middle goes where b stood, and b after what lies between a and the middle)
+    nRun--;
+    place(PM, mid);
+    if (offW > 0 && OK[i1] === 1 && Math.abs(X[i1] - 0.5 * (ax + bx)) + Math.abs(Y[i1] - 0.5 * (ay + by)) < FLAT_PX && 0.25 * wideNow * Math.abs(S[i1] - 0.5 * (as + bs)) < FLAT_PX) {
+      X[i1] = bx; Y[i1] = by; S[i1] = bs; OK[i1] = 1;
+      return;
+    }
+    refine(PM, kind, a, mid, depth + 1);
+    push(bx, by, bs, 1);
+    refine(PM, kind, mid, b, depth + 1);
+  }
+  /** A run of points [x, y, z, …] of the piece through the copy PM, every `stride`-th (and the last). */
+  function layRun(PM, kind, pts, stride, closed) {
+    nRun = 0;
+    const n = pts.length / 3;
+    let a = [pts[0], pts[1], pts[2]];
+    place(PM, a);
+    for (let i = stride; i < n + stride - 1; i += stride) {
+      const j = i < n ? i : n - 1, b = [pts[3 * j], pts[3 * j + 1], pts[3 * j + 2]];
+      stretch(PM, kind, a, b, 0);
+      a = b;
+      if (j === n - 1) break;
+    }
+    if (closed && n > 2) stretch(PM, kind, a, [pts[0], pts[1], pts[2]], 0);
+  }
+
+  // ---- the paths of a frame, kept apart by ink and by width ------------------------------------------------------
+  const buckets = new Map(), outline = createOutline();
+  // (a line's width goes in steps: a twentieth at a time where every copy is laid by itself, and many widths would
+  // be many paths; a fiftieth for a tile's picture and for the copies set beside the tiles, which are few)
+  const W_STEP = Math.log(1.05), W_STEP_FINE = Math.log(1.02);
+  let wLn = W_STEP;
+  // (for the chip, which could lay every width as it is: from this width on, px, a stroked line is as wide as the
+  // canvas strokes it, a step at a time. Narrower, the step is under a sixth of a pixel at each edge and the width
+  // goes as it is, with no logarithm for each of a hundred thousand stretches. Without it the edge of a line a
+  // hundred pixels wide, in the one very large copy of a stereographic chart, stood two pixels from where the
+  // still picture has it, and moved there as the motion began.)
+  const WIDE_PX = 12;
+  let lastB = null, lastCol = '', lastW = 0, lastA = 0, lastFill = false;
+  // (`sink`: the chip's frame that is being laid, or null while a canvas is painted; a dash of its lines, px on and off; and the
+  // places and widths of a line on its way there)
+  let sink = null, dashOn = 0, dashOff = 0, RX = new Float32Array(1024), RY = new Float32Array(1024), RW = new Float32Array(1024);
+  let prims = 0, balls = 0;
+  const bucket = (col, wStep, alpha, fill, exactW = 0) => {
+    // (the one asked for last is asked for again nine times in ten: no key is made for it)
+    if (lastB && col === lastCol && wStep === lastW && alpha === lastA && fill === lastFill) return lastB;
+    const key = col + '|' + wStep + '|' + alpha + (fill ? 'f' : '');
+    let b = buckets.get(key);
+    // (`exactW`: the width itself, where the chart shows every copy at one size and a step's lines are all as wide)
+    if (!b) { b = { path: new Path2D(), col, w: wStep < -900 ? 0 : exactW > 0 ? exactW : Math.exp(wLn * wStep), alpha: alpha / 16, fill, dash: false }; buckets.set(key, b); }
+    lastB = b; lastCol = col; lastW = wStep; lastA = alpha; lastFill = fill;
+    return b;
+  };
+  function flush(g) {
+    if (sink) { sink.flush(); return; }
+    for (const b of byColour(buckets)) {
+      g.globalAlpha = b.alpha;
+      if (b.fill) { g.fillStyle = b.col; g.fill(b.path); } else { g.strokeStyle = b.col; g.lineWidth = b.w; g.stroke(b.path); }
+    }
+    buckets.clear(); lastB = null;
+    g.globalAlpha = 1;
+  }
+  /**
+   * The run as it stands in X, Y, S, OK into the paths: a line of the width `w` (a length of the surface) in the
+   * colour `col`, `alpha` strong (0 to 1). `ax`, `bx`, `ay`, `by`: where a place of the run goes on the screen (x to
+   * ax x + bx for each tile of Peirce's square, unchanged for other charts). `far`: a
+   * stretch longer than this is torn by the chart. `fade`: how much less of the line a small copy shows.
+   *
+   * The line is as wide at each point as the chart shows a length there. Ink that hides what is under it is
+   * stroked, in widths a step apart: each step is a path of its own, which begins where the one before ended, and
+   * where their round ends lie over each other nothing shows. A small copy's line is as much fainter as `fade`
+   * says, and a line under half a pixel is laid half a pixel wide and fainter again.
+   *
+   * Ink that lets the ground through is laid as its outline instead (draw-outline.js has what it showed when it
+   * was stroked): all that is of one colour and strength is one path, which the canvas fills once. A small copy's
+   * line is as much thinner as `fade` says and keeps its strength, so that it stays in that path, and where faded
+   * copies lie over each other the ink is still nowhere stronger than it was mixed.
+   */
+  function emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx = 0) {
+    if (sink) { emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx); return; }
+    if (Math.round(16 * alpha) < 16 && !(fixedPx > 0)) {
+      let have = false, px = 0, py = 0;
+      outline.begin(bucket(col, -999, Math.max(1, Math.round(16 * alpha)), true).path);
+      for (let i = 0; i < nRun; i++) {
+        if (OK[i] !== 1) { outline.end(); have = false; continue; }
+        const x = ax * X[i] + bx, y = ay * Y[i] + by;
+        if (have && Math.abs(x - px) + Math.abs(y - py) > far) outline.end();
+        outline.to(x, y, w * S[i] * fade);
+        px = x; py = y; have = true;
+      }
+      outline.end();
+      return;
+    }
+    // (the point before, if the line goes on from it: its place, its width in pixels, its strength's step; how many
+    // stretches were laid since the line last broke; the stroked path that is being gone on with)
+    let have = false, px = 0, py = 0, pw = 0, pa = 0, segs = 0;
+    let sb = null, sStep = 0, sA = 0;
+    const exact = bend ? 0 : 1, a0 = alpha * fade;
+    for (let i = 0; i <= nRun; i++) {
+      const ok = i < nRun && OK[i] === 1;
+      let x = 0, y = 0, wp = 0, aStep = 0, joined = false;
+      if (ok) {
+        x = ax * X[i] + bx; y = ay * Y[i] + by;
+        joined = have && Math.abs(x - px) + Math.abs(y - py) <= far;
+        wp = fixedPx > 0 ? fixedPx : w * S[i];
+        let a = a0;
+        if (wp < THIN_PX) { a *= Math.max(0.12, wp / THIN_PX); wp = THIN_PX; }
+        aStep = Math.max(1, Math.round(16 * a));
+      }
+      if (!joined) {
+        // (a point that stood alone: a dot)
+        if (have && !segs) { const b = bucket(col, Math.round(Math.log(pw) / wLn), pa, false, exact * pw); b.path.moveTo(px, py); b.path.lineTo(px + 0.01, py); }
+        sb = null; segs = 0;
+      } else {
+        const stepW = Math.round(Math.log(wp) / wLn);
+        if (!sb || stepW !== sStep || aStep !== sA) { sb = bucket(col, stepW, aStep, false, exact * wp); sb.path.moveTo(px, py); sStep = stepW; sA = aStep; }
+        sb.path.lineTo(x, y);
+        segs++;
+      }
+      if (!ok) { have = false; continue; }
+      px = x; py = y; pw = wp; pa = aStep; have = true;
+    }
+  }
+  /**
+   * emitLine for the chip (draw-prims-gl.js): the same places, widths and strengths, as stretches. Ink that hides
+   * what is under it: a stretch for each step of the line, as wide and as strong as the canvas strokes it (WIDE_PX). Ink that
+   * lets the ground through: the line's stretches, as thin as `fade` says and as strong as mixed, each as wide at
+   * its two ends as the line is there. Each strength of an ink is a list of its own, as it is a path of its own on
+   * the canvas, and what the canvas fills (this outline, a wedge, a dot and the stretch a moving one covered) a list
+   * apart from what it strokes (a line of ink that hides).
+   */
+  function emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx) {
+    const per = dashOn + dashOff, steps = bend;
+    if (Math.round(16 * alpha) < 16 && !(fixedPx > 0)) {
+      const aStep = Math.max(1, Math.round(16 * alpha)), a = aStep / 16, G = sink.group(col, aStep, true);
+      let n = 0;
+      for (let i = 0; i < nRun; i++) {
+        if (OK[i] !== 1) { G.line(RX, RY, RW, n, a); n = 0; continue; }
+        const x = ax * X[i] + bx, y = ay * Y[i] + by;
+        if (n && Math.abs(x - RX[n - 1]) + Math.abs(y - RY[n - 1]) > far) { G.line(RX, RY, RW, n, a); n = 0; }
+        // (two places on each other are one)
+        if (n && Math.abs(x - RX[n - 1]) + Math.abs(y - RY[n - 1]) < 1e-3) continue;
+        if (n >= RX.length) { const k = 2 * RX.length, rx = new Float32Array(k), ry = new Float32Array(k), rw = new Float32Array(k); rx.set(RX); ry.set(RY); rw.set(RW); RX = rx; RY = ry; RW = rw; }
+        RX[n] = x; RY[n] = y; RW[n] = w * S[i] * fade; n++;
+      }
+      G.line(RX, RY, RW, n, a);
+      return;
+    }
+    // (`gone`: how far along the line this place is, for a dashed one: the canvas begins its dashes where a path begins)
+    let have = false, px = 0, py = 0, pw = 0, pa = 0, segs = 0, gone = 0;
+    const a0 = alpha * fade;
+    for (let i = 0; i <= nRun; i++) {
+      const ok = i < nRun && OK[i] === 1;
+      let x = 0, y = 0, wp = 0, aStep = 0, joined = false;
+      if (ok) {
+        x = ax * X[i] + bx; y = ay * Y[i] + by;
+        joined = have && Math.abs(x - px) + Math.abs(y - py) <= far;
+        wp = fixedPx > 0 ? fixedPx : w * S[i];
+        let a = a0;
+        if (wp < THIN_PX) { a *= Math.max(0.12, wp / THIN_PX); wp = THIN_PX; }
+        else if (steps && wp > WIDE_PX) wp = Math.exp(wLn * Math.round(Math.log(wp) / wLn));
+        aStep = Math.max(1, Math.round(16 * a));
+      }
+      if (!joined) {
+        // (a point that stood alone: a dot)
+        if (have && !segs) sink.group(col, pa).cap(px, py, px, py, 0.5 * pw, pa / 16);
+        segs = 0; gone = 0;
+      } else if (per > 0) {
+        const G = sink.group(col, aStep);
+        // (a dashed line: of each stretch the parts that fall in a dash, each with its round ends as the canvas lays it)
+        const len = Math.hypot(x - px, y - py);
+        if (len > 0) {
+          const ux = (x - px) / len, uy = (y - py) / len;
+          let s = 0;
+          for (let guard = 0; s < len && guard < 4096; guard++) {
+            const at = gone + s, ph = at - per * Math.floor(at / per), on = ph < dashOn;
+            const e = Math.min(len, s + Math.max(1e-3, (on ? dashOn : per) - ph));
+            if (on) G.cap(px + ux * s, py + uy * s, px + ux * e, py + uy * e, 0.5 * wp, aStep / 16);
+            s = e;
+          }
+          gone += len;
+        }
+        segs++;
+      } else { sink.group(col, aStep).cap(px, py, x, y, 0.5 * wp, aStep / 16); segs++; }
+      if (!ok) { have = false; continue; }
+      px = x; py = y; pw = wp; pa = aStep; have = true;
+    }
+  }
+  /** The same run as a filled shape (a wedge a spoke swept). */
+  function emitFill(col, alpha, ax, bx, ay, by) {
+    let any = 0;
+    for (let i = 0; i < nRun; i++) if (OK[i]) any++;
+    if (any < 3 || any < nRun) return;
+    if (sink) {
+      const aStep = Math.max(1, Math.round(16 * alpha)), G = sink.group(col, aStep, true), a = aStep / 16, x0 = ax * X[0] + bx, y0 = ay * Y[0] + by;
+      for (let i = 1; i + 1 < nRun; i++) G.tri(x0, y0, ax * X[i] + bx, ay * Y[i] + by, ax * X[i + 1] + bx, ay * Y[i + 1] + by, a);
+      return;
+    }
+    const b = bucket(col, -999, Math.max(1, Math.round(16 * alpha)), true);
+    // (round the way the canvas's own rounds go, as every piece of a line's outline does, draw-outline.js: under
+    // the canvas's rule a figure that went round the other way would cut a hole in what it lies over in this path,
+    // a dot or the smear of one, of the same ink and strength. A wedge goes round the way its wheel turns, and in
+    // a copy across a mirror that is the other way.)
+    const x0 = ax * X[0] + bx, y0 = ay * Y[0] + by;
+    const back = (ax * X[1] + bx - x0) * (ay * Y[2] + by - y0) - (ax * X[2] + bx - x0) * (ay * Y[1] + by - y0) < 0;
+    b.path.moveTo(x0, y0);
+    if (back) for (let i = nRun - 1; i >= 1; i--) b.path.lineTo(ax * X[i] + bx, ay * Y[i] + by);
+    else for (let i = 1; i < nRun; i++) b.path.lineTo(ax * X[i] + bx, ay * Y[i] + by);
+    // (no closePath: a fill closes each figure by itself, and in Chrome closePath on a path that already holds
+    // thousands of figures costs by the whole path's length: LESSONS.md, section 5)
+  }
+  /** A round dot at the run's first place, `r` (a length of the surface) in radius; with a second place in the run, the stretch between as the frame saw it. */
+  function emitDot(col, r, alpha, ax, bx, ay, by, far) {
+    if (!OK[0]) return;
+    const x = ax * X[0] + bx, y = ay * Y[0] + by, rp = Math.max(DOT_LEAST_PX, r * S[0]);
+    if (nRun > 1 && OK[1]) {
+      const px = ax * X[1] + bx, py = ay * Y[1] + by, d = Math.hypot(x - px, y - py);
+      if (d > 0.75 && d < far) {
+        // (a ball that flew d pixels in the frame: the stretch it covered, as much fainter as it is longer than the
+        // ball. Filled, as a dot that stands is, and not stroked: all the dots of one ink and strength are then one
+        // path, laid once where they lie on each other, whether they move or stand. Stroked, each width's step was
+        // a path of its own: where the bobs of two large copies lay over each other the ink was stronger while the
+        // picture moved than when it stood, and the chip, which gathers an ink's strength in one list, showed it
+        // once. Seen Sun 13 Dec 2026 on ∗237 at the edge of the half-plane, the two pictures side by side.)
+        const a = alpha * ((Math.PI * rp) / (Math.PI * rp + 2 * d)), aStep = Math.max(1, Math.round(16 * Math.max(a, 0.08)));
+        if (sink) { sink.group(col, aStep, true).cap(px, py, x, y, rp, aStep / 16); return 1; }
+        outline.begin(bucket(col, -999, aStep, true).path);
+        outline.to(px, py, 2 * rp); outline.to(x, y, 2 * rp); outline.end();
+        return 1;
+      }
+    }
+    if (sink) { const aStep = Math.max(1, Math.round(16 * alpha)); sink.group(col, aStep, true).cap(x, y, x, y, rp, aStep / 16); return 1; }
+    const b = bucket(col, -999, Math.max(1, Math.round(16 * alpha)), true);
+    b.path.moveTo(x + rp, y); b.path.arc(x, y, rp, 0, TAU);
+    return 1;
+  }
+  /** Draw the run once, or once per visible tile of Peirce's square. */
+  function everywhere(pr, f) {
+    if (pr.peirce) {
+      // (the tiles of the square that show this run, and no others: the list of tiles is made with room to spare, three
+      // dozen at a laptop's size, and a run stands in one or two of them. Laid in all of them, 120 copies of three
+      // things took 36 ms a frame.)
+      const G = pr.peirce, far = 0.3 * G.S * PEIRCE_TILE;
+      let lox = Infinity, hix = -Infinity, loy = Infinity, hiy = -Infinity, big = 0;
+      for (let i = 0; i < nRun; i++) if (OK[i]) {
+        if (X[i] < lox) lox = X[i]; if (X[i] > hix) hix = X[i];
+        if (Y[i] < loy) loy = Y[i]; if (Y[i] > hiy) hiy = Y[i];
+        if (S[i] > big) big = S[i];
+      }
+      if (!(hix >= lox)) return;
+      // (how far beyond its places a line's width or a ball reaches, in pixels)
+      const room = 3 + 0.5 * wideNow * big, x0 = G.S * lox - room, x1 = G.S * hix + room, y0 = G.S * loy - room, y1 = G.S * hiy + room;
+      for (const tl of pr.tiles) {
+        const sg = tl.even ? 1 : -1, bx = G.cx + G.S * (tl.m * PEIRCE_TILE + G.ox), by = G.cy - G.S * (tl.n * PEIRCE_TILE + G.oy);
+        // (x goes to sg x + bx, y to −sg y + by)
+        if (sg > 0 ? (bx + x1 < 0 || bx + x0 > pr.W || by - y0 < 0 || by - y1 > pr.H) : (bx - x0 < 0 || bx - x1 > pr.W || by + y1 < 0 || by + y0 > pr.H)) continue;
+        f(sg * G.S, bx, -sg * G.S, by, far);
+      }
+      return;
+    }
+    const far = pr.C.rigid || pr.C.whole ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60;
+    f(1, 0, 1, 0, far);
+  }
+
+  function begin(pr, wide, far, into) {
+    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
+    offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
+    wideNow = wide; reach = far; sink = into; prims = 0; balls = 0;
+  }
+  const strideFor = (pts, px, reachHere) => {
+    // (a small copy is drawn with fewer of a run's points: about one every two pixels)
+    const n = pts.length / 3;
+    if (n <= 3 || px > 200) return 1;
+    const per = (px / Math.max(1e-9, reachHere)) * 0.02;        // (pixels to a fiftieth of a length: a guess of a stretch's size)
+    return Math.max(1, Math.min(Math.floor(n / 3), Math.floor(2 / Math.max(per, 1e-6))));
+  };
+  /** A run of points of the piece through the copy PM, `px` large there, as a line `w` wide (a length of the surface; `fixedPx`: so many pixels, in every copy). */
+  const line = (PM, px, pts, w, col, alpha, fade = 1, closed = false, stride = 0, fixedPx = 0) => {
+    layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
+    everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
+    prims++;
+  };
+  /** The point x of the piece through the copy PM as a dot, or as the stretch it covered from xPrev; `spot`: not counted among the balls. */
+  const dot = (PM, x, xPrev, r, col, alpha) => { spot(PM, x, xPrev, r, col, alpha); balls++; };
+  const spot = (PM, x, xPrev, r, col, alpha) => {
+    nRun = 0; place(PM, x); if (xPrev) place(PM, xPrev);
+    everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, r, alpha, ax, bx, ay, by, far); });
+  };
+  /** The shape between four points of the piece through the copy PM: what a spoke swept. */
+  const wedge = (PM, a, b, c, d, col, alpha) => {
+    nRun = 0; place(PM, a); place(PM, b); place(PM, c); place(PM, d);
+    everywhere(P, (ax, bx, ay, by) => emitFill(col, alpha, ax, bx, ay, by));
+  };
+  const sizeAt = (PM, x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
+  return { begin, flush, line, dot, spot, wedge, sizeAt, dashes: (on, off) => { dashOn = on; dashOff = off; }, prims: () => prims, balls: () => balls };
+}

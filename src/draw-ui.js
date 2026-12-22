@@ -37,7 +37,7 @@ import {
   removeItems, foldItem, foldedItems, unfolded, hitItems, packDrawing, unpackDrawing, starterDrawing, copyNear, gripOn, sameCopy, movedItem, sizedItem, movesByItself,
 } from './draw-model.js';
 import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from './draw-motion.js';
-import { inkCss } from './draw-view.js';
+import { inkCss } from './draw-paint.js';
 import { wheelSlide } from './wheel-slide.js';
 import { isTypingTarget, nowMs } from './browser.js';
 import { clamp } from './gl-math.js';

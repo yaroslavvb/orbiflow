@@ -896,7 +896,7 @@ test('the Draw print under a turning: a copy that runs backwards shows the home 
   }
   assert.ok(solved >= 10, `${solved} of ${tried} cannons were solved under a turning`);
   // the view draws by it: which way each value's time runs, a frame ago on the right side
-  const view = read('src/draw-view.js');
+  const view = read('src/draw-paint.js');
   assert.match(view, /runs\[v\] = back \? -1 : 1;/);
   assert.match(view, /times\[v\] = copyTime\(t, tau, T, pr\.loop, back\); prev\[v\] = times\[v\] - runs\[v\] \* dt;/);
   tcClear();
