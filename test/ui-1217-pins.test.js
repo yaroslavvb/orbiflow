@@ -21,7 +21,7 @@ test("n-1217-114850: Play's key is one drawing of movement, off and on, and no s
 
 test("n-1217-114850: Reload's two keys draw a target, the one the cut cards' centring keys have", () => {
   const html = read('page.template.html');
-  const cards = read('page-cards.js'), target = cards.slice(cards.indexOf("const TARGET = '"), cards.indexOf("';", cards.indexOf("const TARGET = '")));
+  const cards = read('cut-card.js'), target = cards.slice(cards.indexOf("const TARGET = '"), cards.indexOf("';", cards.indexOf("const TARGET = '")));
   assert.ok(drawing(target).includes('<circle cx="10" cy="10" r="5.2"/>'), "the cut cards' target is still the ring, the ticks and the dot");
   for (const id of ['reset2', 'reset3']) {
     const key = keyOf(html, id);

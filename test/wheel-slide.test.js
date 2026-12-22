@@ -92,6 +92,6 @@ test('every slider of the page has it', () => {
   has('src/print-settings.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
   has('src/print-settings.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');
   has('src/print-settings.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
-  has('src/page-cards.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
+  has('src/cut-card.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
   assert.ok(pageSrc().includes("nav: $('zip-nav')"));
 });

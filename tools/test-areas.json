@@ -61,6 +61,7 @@
     "src/color-sym.js": "model",
     "src/commas.js": "ripples",
     "src/cut-band-jagged.js": "sphere3d",
+    "src/cut-card.js": "ui",
     "src/describe.js": "model",
     "src/device-profile.js": "quality",
     "src/disc-paint-2d.js": "pane",

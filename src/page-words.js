@@ -9,39 +9,74 @@
 
 import { cutsOf, piecesOf, sigOf, sigText } from './model.js';
 import { describe } from './describe.js';
-import { escHtml } from './page-cards.js';
+import { escHtml, kindOfCut } from './cut-card.js';
 import { isFixedCut } from './page-ask.js';
+
+/** What the scissors say on a surface that has nothing to cut and nothing to adjust (they are gray there). */
+const RIGID_SAYS = 'No adjustable parameters';
+
+/** Is it a surface that a hand can cut into pairs of pants? The others are rigid, or their cards are all they have. */
+const canCarve = (m) => (m.kind === 'H' && !m.st.mirrorDouble && !m.st.elementary) || (m.kind === 'E' && !m.euclid);
+
+/** So many of a thing in words: '', 'a handle', '3 handles'. */
+const count = (n, one, a = 'a') => (n > 1 ? `${n} ${one}s` : n === 1 ? `${a} ${one}` : '');
+
+/** What a drag does on a sphere, in its view. */
+const SPHERE_DRAGS = {
+  globe: 'drag the globe to rotate',
+  peirce: 'drag to pan infinitely',
+  stereo: 'drag to turn stereographically',
+  projdisc: 'drag the projective disc to rotate',
+  lambert: 'drag the equal-area disc to rotate',
+};
+
+/** A surface with nothing to cut: its name, and how it comes apart where a line has the room for that. */
+function rigidLine(m) {
+  const d = describe(sigOf(m)), name = String(d.name || '').trim().replace(/\.+$/, ''), parting = String(d.parting || '').trim();
+  const whole = parting ? `${name}. ${parting}` : `${name}.`;
+  return `<b>${escHtml(sigText(m).replace(/\*/g, '∗'))}</b> — ${escHtml(whole.length > 155 ? `${name}.` : whole)}`;
+}
+/** A surface that a hand cuts: what it is made of, and how far the cutting has come. features: how many it has. */
+function carvedLine(m, features, made, total) {
+  const st = m.st, H = st.H || 0, B = st.B || 0, X = st.X || 0, F = st.F || 0;
+  const cusps = st.orders.filter((p) => p === Infinity).length;
+  const points = [count(st.orders.length - cusps, 'cone point'), count(cusps, 'cusp')].filter(Boolean).join(' and ');
+  if (total === 0) {
+    return H || B || X ? 'Three features make a single pair of pants: there is nothing to cut. The numbers on the cards belong to the features themselves.'
+      : cusps ? `A sphere with ${points}: three features make a single pair of pants. It is rigid, and there is nothing to cut.`
+        : 'Three cone points make a single pair of pants: it is rigid, and there is nothing to cut.';
+  }
+  if (made === total) return '';
+  const list = [count(H, 'handle'), points, count(F, 'open funnel', 'an'), count(B - F, 'mirror'), count(X, 'crosscap')].filter(Boolean).join(', ');
+  const what = H || B || X ? `${list[0].toUpperCase() + list.slice(1)}: ${features} features${H ? ', each handle open at its waist' : ''}` : `A sphere with ${points}`;
+  return what + (m.kind === 'E' ? ' — flat torus: Length scales one handle, Twist shears it' : made ? ` — ${made} of ${total} cuts made` : '');
+}
 
 export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, fluid, syncDecOff, getSceneCtrl }) {
   const print = page.print;
   const { cutNo, activeSphereChart, label, fluidy } = ask;
-  const { cutBtnEl, decBtn } = els;
+  const { cutBtnEl: cutBtn, decBtn } = els;
 
-  const sub3El = $('sub3'), statusEl = $('status'), cutBtn2El = $('cut2');
+  const sub3El = $('sub3'), statusEl = $('status'), cutBtn2 = $('cut2');
   // (what stands in the page's own lines now, so that a line is written only when it changes)
   let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
-  /** What the scissors say on a surface that has nothing to cut and nothing to adjust (say() grays them there). */
-  const RIGID_SAYS = 'No adjustable parameters';
   let decTitle = null;
 
   function cutName(id) {
-    const c = cutsOf(page.view.m).find((q) => q.id === id), n = cutNo(id);
-    return !c ? 'that cut' : c.o !== undefined ? `the handle's waist ${n}` : c.halfFunnel !== undefined ? `the half-funnel ${n}` : c.open ? `the funnel's cuff ${n}` : c.mir !== undefined ? `the mirror ${n}` : c.cross !== undefined ? `the crosscap ${n}` : c.arc !== undefined ? `the arc ${n}` : c.crown !== undefined || c.twoCrown ? `the crown's neck ${n}` : `cut ${n}`;
+    const c = cutsOf(page.view.m).find((q) => q.id === id);
+    return c ? `${kindOfCut(c).named} ${cutNo(id)}` : 'that cut';
   }
 
   let cutLeftFor = null, cutLeftIs = false;
   function cutLeft() {
-    if (!page.view.m || !((page.view.m.kind === 'H' && !page.view.m.st.mirrorDouble && !page.view.m.st.elementary) || (page.view.m.kind === 'E' && !page.view.m.euclid))) return false;
+    if (!page.view.m || !canCarve(page.view.m)) return false;
     const key = sigText(page.view.m) + '|' + cutsOf(page.view.m).map((c) => c.id).join(',');
     if (key !== cutLeftFor) { cutLeftFor = key; cutLeftIs = piecesOf(page.view.m).some((p) => (p.ends || []).length >= 4); }
     return cutLeftIs;
   }
-  function say(text = null, tone = '') {
-    const sub = sub3El, cutBtn = cutBtnEl;
-    const canCarve = (page.view.m.kind === 'H' && !page.view.m.st.mirrorDouble && !page.view.m.st.elementary) || (page.view.m.kind === 'E' && !page.view.m.euclid);
-    const total = canCarve ? Math.max(0, page.view.feats.length - 3) : 0;
-    const made = cutsOf(page.view.m).filter((c) => !isFixedCut(c)).length;
-    const H = page.view.m.st.H || 0, B = page.view.m.st.B || 0, X = page.view.m.st.X || 0;
+
+  /** The Cut keys: lit where a cut goes round the two features that are chosen; gray for good where none is left. */
+  function syncCutKeys() {
     const ready = !!(page.choice.sel.length === 2 && page.choice.pv && page.choice.pv.ok);
     if (ready && cutBtn.disabled) {
       if (!IS_IOS_WK_THIRD_PARTY) { cutBtn.classList.remove('flash'); void cutBtn.offsetWidth; cutBtn.classList.add('flash'); cutBtnFlash = true; }
@@ -49,88 +84,71 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
     if (cutBtn.disabled !== !ready) cutBtn.disabled = !ready;
     const none = !ready && !cutLeft();
     if (cutBtn.dataset.none !== (none ? '1' : '0')) { cutBtn.dataset.none = none ? '1' : '0'; cutBtn.title = none ? 'Nothing is left to cut on this surface' : ''; }
-    // (the second Cut key, beside the features of the cut row, says what the first says: page-ui-input.js, onCut)
-    if (cutBtn2El) {
-      if (cutBtn2El.disabled !== cutBtn.disabled) cutBtn2El.disabled = cutBtn.disabled;
-      if (cutBtn2El.dataset.none !== cutBtn.dataset.none) { cutBtn2El.dataset.none = cutBtn.dataset.none; cutBtn2El.title = cutBtn.title; }
+    // (the second Cut key, beside the features of the cut row, says what the first says: page-bar-keys.js, onCut)
+    if (cutBtn2.disabled !== cutBtn.disabled) cutBtn2.disabled = cutBtn.disabled;
+    if (cutBtn2.dataset.none !== cutBtn.dataset.none) { cutBtn2.dataset.none = cutBtn.dataset.none; cutBtn2.title = cutBtn.title; }
+  }
+
+  // (a surface with nothing to cut and no cut to adjust has no number of its own: the scissors are gray, and a press
+  //  says so. His note of Thu 10 Dec 2026, 17:28: "if an orbifold has no adjustable parameter, the cut button should
+  //  look grayed out. And when I click it, maybe it'll give a message, something like no adjustable parameters")
+  function syncScissors() {
+    const rigid = !cutLeft() && cutsOf(page.view.m).length === 0;
+    if (decBtn.dataset.none !== (rigid ? '1' : '0')) {
+      decBtn.dataset.none = rigid ? '1' : '0';
+      if (!decTitle) decTitle = { title: decBtn.title, label: decBtn.getAttribute('aria-label') || '' };
+      decBtn.title = rigid ? RIGID_SAYS + ': this surface has one shape only' : decTitle.title;
+      decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, this surface has one shape only` : decTitle.label);
     }
-    // (a surface with nothing to cut and no cut to adjust has no number of its own: the scissors are gray, and a press
-    //  says so. His note of Thu 10 Dec 2026, 17:28: "if an orbifold has no adjustable parameter, the cut button should
-    //  look grayed out. And when I click it, maybe it'll give a message, something like no adjustable parameters")
-    if (decBtn) {
-      const rigid = !cutLeft() && cutsOf(page.view.m).length === 0;
-      if (decBtn.dataset.none !== (rigid ? '1' : '0')) {
-        decBtn.dataset.none = rigid ? '1' : '0';
-        if (!decTitle) decTitle = { title: decBtn.title, label: decBtn.getAttribute('aria-label') || '' };
-        decBtn.title = rigid ? RIGID_SAYS + ': this surface has one shape only' : decTitle.title;
-        decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, this surface has one shape only` : decTitle.label);
-      }
-      syncDecOff();
-    }
-    let nextSub;
-    if (page.view.m.kind === 'B') nextSub = 'Bad orbifold: no constant-curvature tiling';
-    else if (page.view.m.kind === 'S') {
-      const scNow = activeSphereChart();
-      nextSub = scNow === 'peirce'
-        ? 'Spherical orbifold: rigid (drag to pan infinitely)'
-        : scNow === 'stereo'
-          ? 'Spherical orbifold: rigid (drag to turn stereographically)'
-          : scNow === 'projdisc'
-            ? 'Spherical orbifold: rigid (drag the projective disc to rotate)'
-            : scNow === 'lambert'
-              ? 'Spherical orbifold: rigid (drag the equal-area disc to rotate)'
-              : 'Spherical orbifold: rigid (drag the globe to rotate)';
-    }
-    else if (page.view.m.kind === 'E' && page.view.m.euclid) nextSub = page.view.m.st.rosette ? 'Rosette: rigid' : page.view.m.st.frieze ? 'Frieze strip: rigid' : cutsOf(page.view.m).length ? 'Flat orbifold: adjust its shape on the card' : 'Flat orbifold: rigid';
-    else if (page.view.m.kind === 'H' && (page.view.m.st.mirrorDouble || page.view.m.st.elementary)) nextSub = cutsOf(page.view.m).length ? 'Adjust the shape on the cards' : 'Rigid mirror polygon: nothing to cut';
+    syncDecOff();
+  }
+
+  /** The line beside the features' keys. made, total: the cuts made on the surface, and those that take all of it apart. */
+  function stepLine(made, total) {
+    const m = page.view.m, sel = page.choice.sel, pv = page.choice.pv;
+    if (m.kind === 'B') return 'Bad orbifold: no constant-curvature tiling';
+    if (m.kind === 'S') return `Spherical orbifold: rigid (${SPHERE_DRAGS[activeSphereChart()] || SPHERE_DRAGS.globe})`;
+    if (m.kind === 'E' && m.euclid) return m.st.rosette ? 'Rosette: rigid' : m.st.frieze ? 'Frieze strip: rigid' : cutsOf(m).length ? 'Flat orbifold: adjust its shape on the card' : 'Flat orbifold: rigid';
+    if (!canCarve(m)) return cutsOf(m).length ? 'Adjust the shape on the cards' : 'Rigid mirror polygon: nothing to cut';
     // (what to tap is said here and nowhere else: beside the features' own buttons, in both panes, and it goes on to the
     //  next step. A line on the figure, the status line's tail, the empty place of the cards and the scissors' own name
     //  said it as well)
-    else if (page.choice.sel.length === 0) nextSub = made >= total ? (total ? '' : 'One pair of pants: nothing to cut') : 'Tap two features';
-    else if (page.choice.sel.length === 1) nextSub = `<b>${label(page.choice.sel[0])}</b> · ${made >= total ? 'nothing is left to cut' : 'tap another'}`;
-    else if (page.choice.pv && page.choice.pv.ok) nextSub = `<b>${label(page.choice.sel[0])}</b> + <b>${label(page.choice.sel[1])}</b> · the cut round them is ${page.choice.pv.len.toFixed(2)} long`;
-    else nextSub = `<b>${label(page.choice.sel[0])}</b> + <b>${label(page.choice.sel[1])}</b> · ${page.choice.pv ? page.choice.pv.why : ''}`;
-    if (sub3Html !== nextSub) { sub3Html = nextSub; sub.innerHTML = nextSub; }
-    const st = statusEl;
-    if (text !== null) {
-      if (statusHtml !== text) { statusHtml = text; st.innerHTML = text; }
-      if (statusTone !== tone) { statusTone = tone; st.dataset.tone = tone; }
-    } else if (!statusHtml || statusAuto === '1' || st.dataset.auto === '1') {
-      if (statusTone !== '') { statusTone = ''; st.dataset.tone = ''; }
-      const kagomeState = getSceneCtrl().getKagomeState();
-      const fluidNote = fluidy() && !fluid.hasDomain() && page.view.m.kind !== 'B' ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
-      const kagomeNote = print.kind === 'kagome' && kagomeState && !kagomeState.ok && page.view.m.kind !== 'B'
-        ? (kagomeState.reason === 'overlaps' || kagomeState.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : kagomeState.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>')
-        : '';
-      const printNote = fluidNote + kagomeNote;
-      let nextStatus;
-      if (page.view.m.kind === 'B') {
-        // (its name and no more. Until Sun 13 Dec 2026 a paragraph stood under the field here while the scissors were
-        //  off, as for no other surface: the name, why it has no geometry, and keys for the sound surfaces near it. His
-        //  note of 08:45 that day, at `2`: "there is an extra, menu that pops up below which says, 'Try a valid
-        //  neighbor.' ... this is unnecessary information. I, I don't need that completion. Keep it minimal." The
-        //  surfaces near it are in its (i) card, about.js.)
-        nextStatus = `<b>${escHtml((page.view.m.st.spec || {}).title || 'Bad orbifold')}.</b>`;
-      } else if (page.view.m.kind === 'S' || (page.view.m.kind === 'E' && page.view.m.euclid) || (page.view.m.kind === 'H' && (page.view.m.st.mirrorDouble || page.view.m.st.elementary))) {
-        const d = describe(sigOf(page.view.m)), nameClean = String(d.name || '').trim().replace(/\.+$/, ''), partClean = String(d.parting || '').trim();
-        const combined = partClean ? `${nameClean}. ${partClean}` : `${nameClean}.`, body = combined.length > 155 ? `${nameClean}.` : combined;
-        nextStatus = `<b>${escHtml(sigText(page.view.m).replace(/\*/g, '∗'))}</b> — ${escHtml(body)}${printNote}`;
-      } else {
-        const n = page.view.m.st.orders.length, nCusp = page.view.m.st.orders.filter((p) => p === Infinity).length, nCone = n - nCusp, count = (k, one) => (k > 1 ? k + ' ' + one + 's' : k === 1 ? 'a ' + one : ''), points = [nCone > 1 ? nCone + ' cone points' : nCone ? 'a cone point' : '', count(nCusp, 'cusp')].filter(Boolean).join(' and ');
-        const F = page.view.m.st.F || 0, Bm = B - F;
-        const list = [H ? (H > 1 ? H + ' handles' : 'a handle') : '', points, F ? (F > 1 ? F + ' open funnels' : 'an open funnel') : '', Bm ? (Bm > 1 ? Bm + ' mirrors' : 'a mirror') : '', X ? (X > 1 ? X + ' crosscaps' : 'a crosscap') : ''].filter(Boolean).join(', ');
-        const what = H || B || X ? `${list[0].toUpperCase() + list.slice(1)}: ${page.view.feats.length} features${H ? ', each handle open at its waist' : ''}` : `A sphere with ${points}`;
-        nextStatus = (total === 0 ? (H || B || X ? 'Three features make a single pair of pants: there is nothing to cut. The numbers on the cards belong to the features themselves.' : nCusp ? `A sphere with ${points}: three features make a single pair of pants. It is rigid, and there is nothing to cut.` : 'Three cone points make a single pair of pants: it is rigid, and there is nothing to cut.')
-          : made === total ? ''
-            : what + (page.view.m.kind === 'E' ? ' — flat torus: Length scales one handle, Twist shears it' : made ? ` — ${made} of ${total} cuts made` : '')) + printNote;
-      }
-      if (statusHtml !== nextStatus) {
-        statusHtml = nextStatus;
-        st.innerHTML = nextStatus;
-      }
-    }
-    const nextAuto = text === null ? '1' : '0';
-    if (statusAuto !== nextAuto) { statusAuto = nextAuto; st.dataset.auto = nextAuto; }
+    if (sel.length === 0) return made >= total ? (total ? '' : 'One pair of pants: nothing to cut') : 'Tap two features';
+    if (sel.length === 1) return `<b>${label(sel[0])}</b> · ${made >= total ? 'nothing is left to cut' : 'tap another'}`;
+    return `<b>${label(sel[0])}</b> + <b>${label(sel[1])}</b> · ${!pv ? '' : pv.ok ? `the cut round them is ${pv.len.toFixed(2)} long` : pv.why}`;
+  }
+
+  /** What of the print in front this surface does not have, after the page's own line; '' where nothing is missing. */
+  function printNote() {
+    const flow = fluidy() && !fluid.hasDomain() ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
+    const weave = print.kind === 'kagome' ? getSceneCtrl().getKagomeState() : null;
+    if (!weave || weave.ok) return flow;
+    return flow + (weave.reason === 'overlaps' || weave.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : weave.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>');
+  }
+  /** The page's own line for the surface that is up. */
+  function ownLine(made, total) {
+    const m = page.view.m;
+    // (a bad orbifold's name and no more. Until Sun 13 Dec 2026 a paragraph stood under the field here while the
+    //  scissors were off, as for no other surface: the name, why it has no geometry, and keys for the sound surfaces
+    //  near it. His note of 08:45 that day, at `2`: "there is an extra, menu that pops up below which says, 'Try a valid
+    //  neighbor.' ... this is unnecessary information. I, I don't need that completion. Keep it minimal." The
+    //  surfaces near it are in its (i) card, about.js.)
+    if (m.kind === 'B') return `<b>${escHtml((m.st.spec || {}).title || 'Bad orbifold')}.</b>`;
+    return (canCarve(m) ? carvedLine(m, page.view.feats.length, made, total) : rigidLine(m)) + printNote();
+  }
+
+  const putStatus = (html) => { if (statusHtml !== html) { statusHtml = html; statusEl.innerHTML = html; } };
+  const putTone = (tone) => { if (statusTone !== tone) { statusTone = tone; statusEl.dataset.tone = tone; } };
+  function say(text = null, tone = '') {
+    const total = canCarve(page.view.m) ? Math.max(0, page.view.feats.length - 3) : 0;
+    const made = cutsOf(page.view.m).filter((c) => !isFixedCut(c)).length;
+    syncCutKeys(); syncScissors();
+    const step = stepLine(made, total);
+    if (sub3Html !== step) { sub3Html = step; sub3El.innerHTML = step; }
+    if (text !== null) { putStatus(text); putTone(tone); }
+    else if (!statusHtml || statusAuto === '1' || statusEl.dataset.auto === '1') { putTone(''); putStatus(ownLine(made, total)); }
+    const auto = text === null ? '1' : '0';
+    if (statusAuto !== auto) { statusAuto = auto; statusEl.dataset.auto = auto; }
     syncFar();
   }
   /** Another surface is up: every line is written again. */
@@ -144,13 +162,11 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
    * took the sentence away that then said where the cut is (Fri 11 Dec 2026, 22:00).
    */
   function syncFar() {
-    if (typeof document === 'undefined') return;
     const want = page.hand.farCut === null ? '' : String(page.hand.farCut), lit = document.querySelector('#cards .card .show[data-far="1"]');
-    const has = lit && lit.closest('.card') ? lit.closest('.card').dataset.cut : '';
-    if (want === has) return;
+    if (want === (lit ? lit.closest('.card').dataset.cut : '')) return;
     if (lit) { delete lit.dataset.far; lit.classList.remove('flash'); }
-    let key = null;
-    if (want) for (const c of document.querySelectorAll('#cards .card')) if (c.dataset.cut === want) { key = c.querySelector('.show'); break; }
+    const card = want ? [...document.querySelectorAll('#cards .card')].find((c) => c.dataset.cut === want) : null;
+    const key = card && card.querySelector('.show');
     if (key) { key.dataset.far = '1'; key.classList.remove('flash'); void key.offsetWidth; key.classList.add('flash'); }
   }
 
