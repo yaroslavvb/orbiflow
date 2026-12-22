@@ -625,7 +625,7 @@ export function createPageFidelity(deps) {
    * here; the others stand as they do until the step they are listed under has found them.
    */
   const frameOf = (ctx, blurNow, activeDraw, fidSnap) => ({
-    ctx, t: ctx.t, blurNow, activeDraw, fidSnap,
+    ctx, t: ctx.t, dtMs: (ctx.dtSec || 1 / 60) * 1000, blurNow, activeDraw, fidSnap,
     m: page.view.m, print: page.print, disc: getDisc(), fluid: getFluid(), stage: getStage(), playCtrl: getPlayCtrl(),
     fstate: getFstate(), lodGov: getLodGov(), glide: page.hand.glide, pendingSlide: page.hand.pendingSlide,
     patZoom: page.view.patZoom, shown2Now: isShown2(), shown3Now: isShown3(),
@@ -633,12 +633,12 @@ export function createPageFidelity(deps) {
     holdingNow: false,
     // readPicture: a flow draws it, its box on the page, and the generators slide or a cut turns
     isFluidNow: false, box: null, slidingNow: false,
-    // measureCamera: how far the picture went (fidelity-math.js; null: not measured)
-    camMotion: null,
+    // measureCamera: the view before and now, how far that took the picture (fidelity-math.js; null: not measured), and the step in px, its zoom or its flow
+    cameraStep: null, camMotion: null, stepPx: 0,
     // sampleGhost: how much of that way its shutter was open for
     exposurePx: 0,
-    // readChart: the chart, and the disc that the picture ends at (null: none)
-    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, discMask: null,
+    // readChart: the chart, whether its picture ends at a circle, and the disc that it ends at (null: none)
+    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isRound: false, discMask: null,
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
@@ -696,7 +696,7 @@ export function createPageFidelity(deps) {
   function measureCamera(f) {
     const { ctx, t, m, disc, box, fidSnap, patZoom, activeDraw, isFluidNow, shown2Now, slidingNow } = f;
     if (!isFluidNow && !activeDraw) return;
-    const camMotion = computeCameraFidelityMotion({
+    const cameraStep = {
       kind: m ? m.kind : 'H', chart: activeChart(),
       W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
       Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
@@ -708,19 +708,19 @@ export function createPageFidelity(deps) {
       ringY: m?.st?.view?.[5] || 0,
       euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
       hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
-    });
+    };
+    const camMotion = computeCameraFidelityMotion(cameraStep);
     const jump = disc.takeLabelJump?.(camMotion.speedPx);
     if (jump && shown2Now && activeDraw && !slidingNow) fidelity.noteLabelJump({ ...jump, t });
-    f.camMotion = camMotion;
+    f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
   }
 
   /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
   function sampleGhost(f) {
-    const { ctx, t, m, print, disc, fluid, fstate, box, camMotion, blurNow, isFluidNow, shown2Now } = f;
+    const { t, dtMs, m, print, disc, fluid, fstate, box, camMotion, stepPx, blurNow, isFluidNow, shown2Now } = f;
     if (!camMotion) return;
     const paneBridge = getPaneBridge(), pane = getPane(), fluidInitStats = getFluidInitStats();
-    const ghostStepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
-    if ((fstate.didMove || fstate.zoomChanged) && (ghostStepPx > 0.1 || fstate.zoomChanged)) {
+    if ((fstate.didMove || fstate.zoomChanged) && (stepPx > 0.1 || fstate.zoomChanged)) {
       const isWavesFrame = !!(isFluidNow && fluid.isWaves?.());
       const { wStats, wBlur } = isWavesFrame ? readWavesGl(fluid) : { wStats: null, wBlur: null };
       const bInfo = (paneBridge.on && pane?.state().glInfo) ? pane.state().glInfo : (wBlur || disc.blurInfo?.());
@@ -737,7 +737,7 @@ export function createPageFidelity(deps) {
         ? (isWavesFrame ? !!(wBlur?.blurActive || wStats?.blurActive) : fluidTaps > 0) : !!blurNow;
       // Use travel in the displayed frame only if its shutter actually
       // ran. Never reuse the previous moving frame's ghost measurement.
-      if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) f.exposurePx = ghostStepPx;
+      if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) f.exposurePx = stepPx;
       const uiSnap = getUiFlags();
       const mShown = disc.marksShown?.() || null;
       const marksVisibleNow = mShown
@@ -776,10 +776,9 @@ export function createPageFidelity(deps) {
         blurInfo: bInfo,
       });
       const unblurredGenNow = generatorDraw ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
-      const dtMsNow = (ctx.dtSec || 1 / 60) * 1000;
       const ghostRes = fidelity.sampleGhosting({
-        stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: dtMsNow,
-        drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMsNow), screenHz: syncMon.clockHz() || 60,
+        stepPx, zoomPx: camMotion.zoomPx, t, dtMs,
+        drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs), screenHz: syncMon.clockHz() || 60,
         dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
         isPhone: !!fluidInitStats?.isPhone, blurActive: blurActiveNow,
         generatorDraw,
@@ -809,30 +808,31 @@ export function createPageFidelity(deps) {
     const chartNow = activeChart();
     const isHyperbolicDisc = Boolean(m?.kind === 'H' && chartNow === 'disc');
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
+    const isRound = Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow)))
+      || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj'))));
     let discMask = camMotion ? camMotion.discMask : null;
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
-      const isCircular = !!m && !(m.kind === 'H' && disc.deep?.()) && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow)))
-        || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj')));
-      discMask = (isCircular && effRpx > 0)
+      // (a deep view of the hyperbolic plane has no rim)
+      discMask = (!(m?.kind === 'H' && disc.deep?.()) && isRound && effRpx > 0)
         ? discMaskFor(effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600,
           (m.kind === 'S' || chartNow === 'riemann') ? 0.5 : 1.0, disc.fitW?.())
         : null;
     }
-    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask;
+    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.isRound = isRound; f.discMask = discMask;
   }
 
   let lastFidZoomAt = -1e9, prevNonFluidZooming = false;
   /** What of the frame's motion was a zoom, and all of it as one step in px. */
   function measureTravel(f) {
-    const { t, fstate, camMotion, fidSnap, isFluidNow, shown2Now } = f;
+    const { t, fstate, camMotion, stepPx, fidSnap, isFluidNow, shown2Now } = f;
     const zoomActiveGlobal = !!(fstate.zoomChanged || (camMotion && Math.abs((camMotion.zoomRatio || 1) - 1) > 1e-3));
     const nonFluidZoomSettled = !isFluidNow && prevNonFluidZooming && !zoomActiveGlobal;
     prevNonFluidZooming = !isFluidNow && zoomActiveGlobal;
     if (zoomActiveGlobal) lastFidZoomAt = t;
     const fidZoomingNow = !!(zoomActiveGlobal || (t - lastFidZoomAt) < 160);
     const turnPx = camMotion?.turnPx || 0;
-    const stepPxCombined = camMotion ? Math.max(Number(camMotion.flowPx) || 0, Number(camMotion.zoomPx) || 0, Math.abs(turnPx)) : 0;
+    const stepPxCombined = Math.max(stepPx, Math.abs(turnPx));
     if (shown2Now && (fstate.didMove || fstate.zoomChanged)) {
       // Play can turn a rosette under a fixed Riemann sphere. The view's
       // rotation alone then has zero travel, but the Euclidean step turned.
@@ -844,7 +844,7 @@ export function createPageFidelity(deps) {
 
   /** The rhythm of a drag, a wheel or a coast: a frame whose step jerks or stalls between its neighbours. */
   function sampleDrag(f) {
-    const { ctx, t, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
+    const { t, dtMs, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
     const wheelKindNow = getDisc()?.wheelKind?.() || '';
     const popsBefore = fidelity.pops();
     const dragCadRes = fidelity.sampleDragCadence({
@@ -856,7 +856,7 @@ export function createPageFidelity(deps) {
       stepPx: stepPxCombined, turnPx,
       dxPx: (camMotion?.shiftUv?.[0] || 0) * (box?.width || 0),
       dyPx: (camMotion?.shiftUv?.[1] || 0) * (box?.height || 0),
-      dtMs: (ctx.dtSec || 1 / 60) * 1000, t,
+      dtMs, t,
     });
     if (fidelity.pops() > popsBefore) { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); }
     noteDragCadenceFrame(t, {
@@ -1007,7 +1007,7 @@ export function createPageFidelity(deps) {
 
   /** The paused picture's stars: a few bright points of it, carried with the view and looked at again, so that a picture which changes though nothing flows is seen. */
   function samplePausedStars(f) {
-    const { t, m, print, disc, fluid, fstate, box, patZoom, fidSnap, activeDraw, chartNow, discMask, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, fm, pausedNow, hadQualityTransition } = f;
+    const { t, m, print, disc, fluid, fstate, box, cameraStep, activeDraw, chartNow, discMask, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, fm, pausedNow, hadQualityTransition } = f;
     if (!(activeDraw && fm?.wPx > 0 && fm?.hPx > 0)) return;
     const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
     const pausedProbeOk = pausedNow && !hadQualityTransition && !dimensionsChanged && !fluid.hasActiveBrush?.() && !isPageHiddenNow();
@@ -1021,15 +1021,7 @@ export function createPageFidelity(deps) {
         pausedStarState.chartKey = chartKey;
         pausedStarState.fidGen = fidGen;
       }
-      const transportArgs = {
-        kind: m ? m.kind : 'H', chart: chartNow, W: curW, H: curH, fitW: disc.fitW?.(),
-        scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
-        uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
-        sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
-        peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-        riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
-        euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
-      };
+      const transportArgs = { ...cameraStep, W: curW, H: curH };
       const hasDisc = Boolean(discMask && discMask[0] > 0 && discMask[1] > 0);
       const inSafeRim = (u, v) => {
         if (!hasDisc) return true;
@@ -1226,7 +1218,7 @@ export function createPageFidelity(deps) {
 
   /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
   function sampleCadence(f) {
-    const { ctx, t, print, disc, fstate, camMotion, activeDraw, slidingNow, fidZoomingNow, wheelActiveNow, fm, stepClock, pausedNow } = f;
+    const { t, dtMs, print, disc, fstate, camMotion, activeDraw, slidingNow, fidZoomingNow, wheelActiveNow, fm, stepClock, pausedNow } = f;
     if (activeDraw && !pausedNow && fstate.fluidRunning && stepClock) {
       const movingCad = Boolean(
         fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow
@@ -1234,7 +1226,7 @@ export function createPageFidelity(deps) {
       );
       fidelity.samplePictureCadence({
         t,
-        dtMs: (ctx.dtSec || 1 / 60) * 1000,
+        dtMs,
         steps: stepClock.steps,
         childSteps: stepClock.childSteps,
         childActive: Boolean(fm?.childActive),
@@ -1262,7 +1254,7 @@ export function createPageFidelity(deps) {
 
   /** The scene's picture is read, frame against frame (fidelity.js, sampleFrame): on every frame of a desk's machine; on a phone or a tablet while something moves, and now and then. */
   function sampleScene(f) {
-    const { ctx, t, print, disc, playCtrl, fstate, lodGov, glide, box, blurNow, camMotion, activeDraw, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, dimensionsChanged, fm, stepClock, hadQualityTransition, sceneTex, pausedNow } = f;
+    const { ctx, t, dtMs, print, disc, playCtrl, fstate, lodGov, glide, box, blurNow, camMotion, activeDraw, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, dimensionsChanged, fm, stepClock, hadQualityTransition, sceneTex, pausedNow } = f;
     if (sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion) {
       const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
       const zoomRatio = camMotion.zoomRatio;
@@ -1311,7 +1303,7 @@ export function createPageFidelity(deps) {
           moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || camMotion.flowPx > 0.25),
           paused: pausedNow,
           zooming: fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || blurNow),
-          dtMs: (ctx.dtSec || 1 / 60) * 1000, deferReadback: true,
+          dtMs, deferReadback: true,
           deferKick: !!(mobileFid && !activeFidCapture && !hadQualityTransition),
           flushPbo: hadQualityTransition || !(mobileFid && activeFidCapture),
           flushReadback: hadQualityTransition,
@@ -1337,7 +1329,7 @@ export function createPageFidelity(deps) {
 
   /** The Waves have no scene to read: their own canvas is looked at (captureWavesProbe). */
   function probeWaves(f) {
-    const { t, m, print, fluid, fstate, blurNow, camMotion, chartNow, discMask, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, isWavesNow, sceneTex } = f;
+    const { t, m, print, fluid, fstate, blurNow, stepPx, discMask, isHyperbolicDisc, isUhPlane, isRound, slidingNow, fidZoomingNow, isWavesNow, sceneTex } = f;
     if (sceneTex || !isWavesNow) return;
     const { wStats: wStatsProbe, wBlur: wBlurProbe } = readWavesGl(fluid);
     captureWavesProbe(fluid, {
@@ -1345,8 +1337,8 @@ export function createPageFidelity(deps) {
       moving: !!(fstate.didMove || fstate.zoomChanged || slidingNow || fstate.fluidRunning),
       blurActive: !!(fstate.fluidShutNow || blurNow || wBlurProbe?.blurActive || wStatsProbe?.blurActive), drsScale: fidelity.drsScale() || 1,
       ppt: fidelity.ppt() || 1, discMask, isHyperbolicDisc, isUhPlane,
-      isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
-      stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
+      isCircularOrRosette: isRound || isRosette(m),
+      stepPx,
       zooming: fidZoomingNow, sliding: slidingNow, t,
     });
   }
@@ -1430,7 +1422,7 @@ export function createPageFidelity(deps) {
   let prevProbeRenderPath = '', prevDomainAtlasPpt = 1, prevProbeMoving = false, prevProbeBlur = false, prevProbeDrs = 1.0;
   /** The pattern's own look, where no flow draws it: what its painter switched since the frame before, handed to the probe that reads the canvas. */
   function probePattern(f) {
-    const { ctx, t, m, print, disc, fstate, blurNow, activeDraw, camMotion, chartNow, discMask, isHyperbolicDisc, isUhPlane, isFluidNow, shown2Now, slidingNow, fidZoomingNow, nonFluidZoomSettled, drewNonFluid2ThisFrame } = f;
+    const { ctx, t, m, print, disc, fstate, blurNow, activeDraw, stepPx, discMask, isHyperbolicDisc, isUhPlane, isRound, isFluidNow, shown2Now, slidingNow, fidZoomingNow, nonFluidZoomSettled, drewNonFluid2ThisFrame } = f;
     if (isFluidNow || !shown2Now) return;
     if (activeDraw || drewNonFluid2ThisFrame) {
       const cStats = disc.commaStats?.();
@@ -1470,8 +1462,8 @@ export function createPageFidelity(deps) {
           lodChanged: lodChangedNow, zoomSettled: nonFluidZoomSettled, causeHint: probeHint,
           blurActive: blurNow, drsScale: drsNow, ppt: fidelity.ppt() || (1 / drsNow),
           discMask, isHyperbolicDisc, isUhPlane,
-          isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
-          stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
+          isCircularOrRosette: isRound || isRosette(m),
+          stepPx,
           zooming: fidZoomingNow, sliding: slidingNow,
           lateFrame: Boolean((ctx.handoverMs || 0) >= 4 || (ctx.dtSec || 0) > 0.025), t,
         });
