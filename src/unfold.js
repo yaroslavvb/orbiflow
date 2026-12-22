@@ -421,7 +421,8 @@ export function mapTiling(scene, u) {
  * The pattern's lines, bottom to top: the creases of the fold to come (gone as the first copies are made), the
  * outlines of the copies in the picture (a seam thin and gray, in its zipper's colour while a copy of the first
  * layer is on its way; a mirror edge in ink; a copy turning under the paper does not show through it), and last the
- * tile's own bold edges.
+ * tile's own bold edges. (The first layer explains, the rest only grows: the 10-20 coloured copies in flight were "too
+ * much stuff", 10 Nov 2026.)
  */
 export function tilingLines(scene, u, k = 1, look = DAY_LOOK) {
   if (scene.hyp) return linesThrough(scene, tilingLinesHyp(scene, u, k, look));
@@ -741,7 +742,7 @@ export function figurePinch(pose, place) {
       const line = new Float32Array(6);
       for (let i = 0; i < 2; i++) {
         const d = p.R + e.H + (i ? e.k : -e.k);
-      place.toFold(addScaled(p.c, e.dir, d), q);
+        place.toFold(addScaled(p.c, e.dir, d), q);
         line.set(q, 3 * i);
       }
       out.push(line);
