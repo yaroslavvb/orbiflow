@@ -1,7 +1,7 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
 import { clampVal, analyzePixelGrid, discMaskOf, meanOr } from './fidelity-math.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
 import { createPictureCadence, createCameraCadence } from './fidelity-cadence.js';

@@ -7,8 +7,8 @@
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
 import { request } from './loop.js';
-import { takesTc } from './motifs.js';
-import { PRINTS, SURFACE_PRINT, noPrintOn } from './print-kinds.js';
+import { PRINTS, SURFACE_PRINT, takesTc } from './print-kinds.js';
+import { noPrintOn } from './print-on.js';
 import { printedShape } from './printed-shapes.js';
 
 export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, workEl, slotMain, slotSmall } }) {

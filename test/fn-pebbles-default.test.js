@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 import { contextOf, pick } from '../tools/lib/devices.mjs';
 import { createPageState } from '../src/page-state.js';
-import { HOME_PRINT, FN_PRINT, canUseFnPrint } from '../src/print-kinds.js';
+import { HOME_PRINT, FN_PRINT } from '../src/print-kinds.js';
+import { canUseFnPrint } from '../src/print-on.js';
 import { pageSrc } from './support/page-src.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

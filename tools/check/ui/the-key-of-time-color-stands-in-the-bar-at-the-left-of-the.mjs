@@ -4,7 +4,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { here, section, errors, ok, waitFrames, openBare, mainTab, rest } from '../harness.mjs';
 
 section('his notes of Sat 12 Dec 2026, 21:31 ("it should show up, as another button ... and use a single icon"), Sun 13 Dec, 08:20 and 12:54, and Mon 14 Dec, 14:24 ("the green dot is unnecessary ... layers, views, colors, and then information"): the key of Time + Color stands in the bar before the ⓘ, under every print that takes an assignment and under no other, at each of his screens; nothing on it says that one is on; under the other prints the keys beside it keep their places; its card lies over none of the bar\'s keys where the window is wide, and the key shuts it again', async () => {
-  const err0 = errors.length, { takesTc } = await import(path.join(here, '..', 'src', 'motifs.js'));
+  const err0 = errors.length, { takesTc } = await import(path.join(here, '..', 'src', 'print-kinds.js'));
   const look = (pg) => pg.evaluate(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
     const up = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };

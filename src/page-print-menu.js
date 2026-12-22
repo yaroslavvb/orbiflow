@@ -4,7 +4,8 @@
 import { afterTap, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet } from './pop-card.js';
 import { createApplyPrint } from './print-apply.js';
-import { PRINTS, entryOf, noPrintOn } from './print-kinds.js';
+import { PRINTS, entryOf } from './print-kinds.js';
+import { noPrintOn } from './print-on.js';
 import { fitPrintMenu } from './print-menu-place.js';
 import { holdOpens } from './page-pops.js';
 import { createCutRow, createJetStyleRow, createMultiscale, createViscosityRow, createWellsRow } from './print-settings.js';

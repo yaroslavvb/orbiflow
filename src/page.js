@@ -15,8 +15,7 @@ import { getKnobs, onKnobsChange } from './knobs.js';
 import { COLORS } from './model.js';
 import { setSceneDefer } from './pattern.js';
 import { subtilingName } from './subtiling.js';
-import { takesTc } from './motifs.js';
-import { figured } from './print-kinds.js';
+import { figured, takesTc } from './print-kinds.js';
 import { parseHexRgb } from './gl-math.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
 import { createIos120HzController } from './vendor/motion/ios-120hz.js';
@@ -137,7 +136,7 @@ parts.stage = createPageStage(all);
 parts.fluid = createPageFluid(all);
 longWork.add(parts.fluid.turnSolveProgress);
 page.pane.knobsSnap = getKnobs();                                    // (the fluid has knobs of its own)
-// ("Time + Color", tc-store.js: an assignment is looked at under the prints that take one alone: motifs.js, takesTc)
+// ("Time + Color", tc-store.js: an assignment is looked at under the prints that take one alone: print-kinds.js, takesTc)
 tcSetLiveTest(() => takesTc(print.kind));
 parts.disc = createPageDisc(all);
 

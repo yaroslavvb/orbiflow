@@ -9,7 +9,8 @@
 
 import { request } from './loop.js';
 import { sigOf } from './model.js';
-import { SURFACE_PRINT, noPrintOn } from './print-kinds.js';
+import { SURFACE_PRINT } from './print-kinds.js';
+import { noPrintOn } from './print-on.js';
 import { pose } from './figure.js';
 import { describe } from './describe.js';
 import { patchOf } from './zipword.js';

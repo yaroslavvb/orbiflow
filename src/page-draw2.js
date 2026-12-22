@@ -6,7 +6,7 @@
 import { perf } from './perf.js';
 import { encode, badDiagram } from './model.js';
 import { keyOf } from './tree.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { ask, planCanvas, planBase, planWarmDue, planPlayWarm } from './plan-pattern.js';
 import { createPageCollars } from './page-collars.js';
 import { createPageDraw2Sphere } from './page-draw2-sphere.js';

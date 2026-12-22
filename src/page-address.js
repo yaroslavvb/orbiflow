@@ -17,7 +17,7 @@ import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { mat3ToQuat, quatToMat3, fine } from './sphere.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
-import { takesTc } from './motifs.js';
+import { takesTc } from './print-kinds.js';
 import { encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
 

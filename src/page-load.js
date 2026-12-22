@@ -2,8 +2,8 @@
 
 import { request } from './loop.js';
 import { refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText } from './model.js';
-import { takesTc } from './motifs.js';
-import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from './print-kinds.js';
+import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
+import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure.js';
 import { isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';

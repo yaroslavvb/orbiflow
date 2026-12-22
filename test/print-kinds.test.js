@@ -1,9 +1,10 @@
 // The prints' table (src/print-kinds.js): every print in one family, the lists that other files keep of some of them,
-// and which prints a surface has.
+// and which prints a surface has (src/print-on.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PRINTS, HOME_PRINT, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, isFlow, isStrands, jetsLike, enginePrint, figureStyle, entryOf, rosetteFlows, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from '../src/print-kinds.js';
+import { PRINTS, HOME_PRINT, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, isFlow, isStrands, jetsLike, enginePrint, figureStyle, entryOf, poorOnFrieze, usesClockCopies, usesScrollLayout, takesTc } from '../src/print-kinds.js';
+import { rosetteFlows, defaultPrintOf, noPrintOn, canUseFnPrint } from '../src/print-on.js';
 import { MOTIFS } from '../src/motifs.js';
 import { CELL_PRINTS } from '../src/prints.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -17,9 +18,12 @@ test('each print has one row, and the lists that other files keep are among them
   for (const kind of PRINTS) assert.ok(PRINTS.includes(entryOf(kind)) && PRINTS.includes(enginePrint(kind)) && PRINTS.includes(figureStyle(kind)), kind);
 });
 
-test('a print has at most one family of the four that are asked for, and the Clocks, the Scrolls and Draw have none of them', () => {
-  const families = (kind) => [figured, isWoven, isFlow, isStrands].filter((is) => is(kind)).length;
-  assert.deepEqual(PRINTS.filter((kind) => families(kind) !== 1), ['scrolls', 'clocks', 'draw']);
+test('a print has one family of the five', () => {
+  const families = (kind) => [figured, isWoven, isFlow, isStrands, usesScrollLayout].filter((is) => is(kind)).length;
+  assert.deepEqual(PRINTS.filter((kind) => families(kind) !== 1), []);
+  assert.deepEqual(PRINTS.filter(usesScrollLayout), ['scrolls', 'clocks', 'draw']);
+  assert.deepEqual(PRINTS.filter(usesClockCopies), ['scrolls', 'clocks'], 'Draw lays what he drew');
+  assert.deepEqual(PRINTS.filter(takesTc), ['scrolls', 'jets', 'clocks', 'draw']);
   assert.deepEqual(PRINTS.filter(figured), ['commas', 'pinwheels', 'drops']);
   assert.deepEqual(PRINTS.filter(isWoven), ['weave', 'kagome']);
   assert.deepEqual(PRINTS.filter(isFlow), ['fluid', 'jets', 'waves']);

@@ -13,7 +13,7 @@ import { request } from './loop.js';
 import { sigText } from './model.js';
 import { straightRim } from './chart.js';
 import { genLog } from './vendor/motion/motion-60hz.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 
 const DRS_REST_MS = 120;
 const DRS_DWELL_MS = 260;

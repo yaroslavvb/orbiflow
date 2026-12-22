@@ -29,7 +29,7 @@ import {
 } from './episode-fields.js';
 import { ringCursor, resetRingCursor, syncRingCursor, sliceNewRing, drainOld } from './ring-cursor.js';
 import { createLoadContext } from './load-context.js';
-import { usesClockCopies } from './motifs.js';
+import { usesClockCopies } from './print-kinds.js';
 import { TC_TAB_LIMIT_PX } from '../tools/jerk-daily/lib/tc-tabs.mjs';
 import { sanitizeVisiblePanes } from '../tools/jerk-daily/lib/visible-panes.mjs';
 

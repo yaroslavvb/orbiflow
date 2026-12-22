@@ -15,7 +15,7 @@ import { tcSet, tcClear, tcInfo, tcText, tcGet } from '../src/tc-store.js';
 import { tcGroup, tcGenSets, tcRows } from '../src/tc-kernel.js';
 import { offsetsWith } from '../src/tc-group.js';
 import { tcSummary } from '../src/tc-ui.js';
-import { takesTc } from '../src/motifs.js';
+import { takesTc } from '../src/print-kinds.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 

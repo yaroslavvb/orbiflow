@@ -9,8 +9,8 @@
 //   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
 
 import { request } from './loop.js';
-import { usesScrollLayout } from './motifs.js';
-import { rosetteFlows } from './print-kinds.js';
+import { usesScrollLayout } from './print-kinds.js';
+import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcUid, tcInfo } from './tc-store.js';

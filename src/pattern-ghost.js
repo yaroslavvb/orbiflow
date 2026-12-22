@@ -2,7 +2,7 @@
 // for, and whether its marks rode sharp over it.
 
 import { hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { readWavesGl } from './waves-probe.js';
 
 // What each painter says of the exposure it drew: whether its shutter ran, from how many pictures, in how many passes, jittered or not, and

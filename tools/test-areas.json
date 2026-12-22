@@ -340,6 +340,7 @@
     "src/print-apply.js": "ui",
     "src/print-canvas.js": "scrolls",
     "src/print-menu-place.js": "ui",
+    "src/print-on.js": "ui",
     "src/print-settings.js": "ui",
     "src/printed-shapes.js": "sphere3d",
     "src/printed-unfold.js": "unfold",

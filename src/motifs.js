@@ -9,12 +9,6 @@ const TAU = 2 * Math.PI;
 /** The prints of this family, in the list's order; the first is the one that stands where the commas stood. */
 export const MOTIFS = ['scrolls', 'pinwheels', 'drops'];
 export const isMotif = (kind) => MOTIFS.includes(kind);
-// A canvas of the print's own under the pattern's marks, laid in every copy of the surface's piece: a scroll in each
-// (the Scrolls; the Clocks, which alone animate the fill), or what he drew (Draw: draw-view.js).
-export const usesClockCopies = (kind) => kind === 'scrolls' || kind === 'clocks';
-export const usesScrollLayout = (kind) => usesClockCopies(kind) || kind === 'draw';
-/** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
-export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 
 /** How far a print of size 1 reaches from a cone point of order p: its pinwheel of commas (commas.js), or a figure of these. */
 export const reachOf = (p) => 0.6 * (1 + Math.min(0.38, 1.9 / p));

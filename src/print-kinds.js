@@ -1,9 +1,6 @@
 // print-kinds.js — the prints, one row each, and every question about a print that goes by its name: which family
-// draws it, whose place it takes, which surfaces have it. A new print begins with a row here.
-
-import { hasPants } from './pants-cuts.js';
-import { isFrieze, isRosette } from './euclid-chart.js';
-import { rosetteStreams } from './euclidean.js';
+// draws it, and whose place it takes. A new print begins with a row here. Imports nothing: the meters ask it too. Which
+// prints a surface has is print-on.js.
 
 /**
  * Every print that an address can name, with the family that draws it. The list in the bar has some of them, in an
@@ -64,6 +61,12 @@ export const isWoven = (kind) => FAMILY[kind] === 'weave';
 export const isFlow = (kind) => FAMILY[kind] === 'flow';
 /** (and a name that has no row is drawn as the chain is) */
 export const isStrands = (kind) => FAMILY[kind] === 'strands' || !(kind in FAMILY);
+/** Laid in every copy of the surface's piece: the Scrolls, the Clocks, and what he drew. */
+export const usesScrollLayout = (kind) => FAMILY[kind] === 'copies';
+/** … and a scroll in each: the Scrolls, and the Clocks, which alone animate the fill. */
+export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'draw';
+/** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
+export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 
 /** The Jets, and the Ripples, which have their place on the page. */
 export const jetsLike = (kind) => kind === 'jets' || kind === 'waves';
@@ -73,18 +76,5 @@ export const enginePrint = (kind) => (kind === 'waves' ? 'jets' : kind);
 export const figureStyle = (kind) => (figured(kind) ? kind : 'commas');
 /** The entry of the list that a print is ticked under. */
 export const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
-
-/** Does the fluid have a piece of a rosette to run on? One of more than twelve symmetries has none. */
-export const rosetteFlows = (model) => isRosette(model) && rosetteStreams(model.st.rosette);
-/** The print a surface opens in when nothing else is asked. */
-export const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model) ? 'jets' : FIGURE_PRINT) : isFrieze(model) ? FIGURE_PRINT : 'chain');
-/** The prints that a surface has nothing to show of. The list leaves them out. */
-export function noPrintOn(model, kind) {
-  if (kind === 'pants' && !hasPants(model)) return true;
-  if (!isRosette(model) || figured(kind) || kind === 'scrolls' || kind === 'draw') return false;
-  // (what moves on a rosette needs the fluid's piece, and so do the Clocks, a scroll in each of its wedges: tc-kernel.js, tcGroup)
-  return !((isFlow(kind) || kind === 'clocks') && rosetteFlows(model));
-}
 /** A frieze opens in none of these, though he may choose one: "freeze groups … only have one nice visualization … should default to the working one" (his note of Fri 4 Dec 2026, 09:13). */
 export const poorOnFrieze = (kind) => isStrands(kind) || isWoven(kind);
-export const canUseFnPrint = (model) => !!model && model.kind !== 'B' && !noPrintOn(model, FN_PRINT) && !(isFrieze(model) && poorOnFrieze(FN_PRINT));

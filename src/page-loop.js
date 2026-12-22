@@ -12,7 +12,8 @@
 import { loop, request } from './loop.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { createTorusPrint } from './torus-print.js';
-import { isMotif, usesScrollLayout } from './motifs.js';
+import { isMotif } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
 import { ask, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';

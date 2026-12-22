@@ -30,10 +30,9 @@ import {
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 import { attachFastStepUpPacer } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
-import { takesTc, usesScrollLayout } from '../src/motifs.js';
 import { planCanvas, settle } from '../src/plan-pattern.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
-import { PRINTS } from '../src/print-kinds.js';
+import { PRINTS, takesTc, usesScrollLayout } from '../src/print-kinds.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

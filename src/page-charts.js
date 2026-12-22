@@ -10,7 +10,7 @@
 
 import { request } from './loop.js';
 import { fence, forgetCam } from './model.js';
-import { takesTc } from './motifs.js';
+import { takesTc } from './print-kinds.js';
 import { chartOf, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
 import { safeLinearZoom, exitDeepToChart } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';

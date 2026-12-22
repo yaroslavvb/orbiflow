@@ -1,6 +1,7 @@
 // print-apply.js — another print is put on: what the page's choice, the meters, the fluid, the pane and the address do with it.
 
-import { PRINTS, defaultPrintOf, enginePrint, entryOf, figured, isWoven, noPrintOn } from './print-kinds.js';
+import { PRINTS, enginePrint, entryOf, figured, isWoven } from './print-kinds.js';
+import { defaultPrintOf, noPrintOn } from './print-on.js';
 
 export function createApplyPrint({
   page, getFluid, getGovernor, getFidelity, getPageFidelity, getPlayCtrl, fluidy, marksDefault, marksOn, sizeFigures,

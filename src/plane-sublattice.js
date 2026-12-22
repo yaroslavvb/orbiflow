@@ -9,7 +9,7 @@
 // tc-kernel's carry-over state.
 
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
-import { takesTc } from './motifs.js';
+import { takesTc } from './print-kinds.js';
 import { baseFluidDomain, domainShapeKey, tcSigOf } from './fluid-domain.js';
 import { tcGet, tcEffective, tcImages, tcText } from './tc-store.js';
 import { tcGroup, tcGens, tcCheck, tcWallWords, valueOfWord, tcApplies, tcLocate, CLOCK_MAX_INDEX } from './tc-kernel.js';

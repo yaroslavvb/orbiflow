@@ -9,7 +9,7 @@
 
 import { request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { picToPieceRaw } from './fluid-domain.js';
 import { scrollToPiece } from './scroll-frame.js';
 import { createClocksView } from './clocks-view.js';

@@ -2,7 +2,7 @@
 // canvas it is taken of, and what the fidelity tracker is told with it.
 
 import { isFrameHandoverPending } from './ahead.js';
-import { usesScrollLayout } from './motifs.js';
+import { usesScrollLayout } from './print-kinds.js';
 import { loop, later } from './loop.js';
 import { createLooker } from './canvas-probe.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';

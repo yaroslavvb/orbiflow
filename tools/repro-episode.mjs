@@ -18,7 +18,7 @@ import { replayParity, visualReadings, wheelPathGap } from '../src/repro.js';
 import { recordedRingWrap, ringWrapForView, describeRingWrap } from '../src/ring-wrap.js';
 import { recordedRiemannPole, readRiemannPole, describeRiemannPole } from '../src/riemann-pole.js';
 import { recordedUnfoldSeams, describeUnfoldSeams } from '../src/unfold-seams.js';
-import { usesClockCopies } from '../src/motifs.js';
+import { usesClockCopies } from '../src/print-kinds.js';
 import { serveFolder } from './lib/serve.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

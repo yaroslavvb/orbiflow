@@ -20,7 +20,7 @@ import { buildHypFillMeshData } from '../src/chain-gl-geom.js';
 import { subdivideH2 } from '../src/smooth.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { createPageAsk } from '../src/page-ask.js';
-import { noPrintOn } from '../src/print-kinds.js';
+import { noPrintOn } from '../src/print-on.js';
 import { build } from '../src/figure.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { pageSrc, uiSrc } from './support/page-src.js';

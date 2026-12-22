@@ -1,7 +1,7 @@
 // tc-key.js — the key "Time + Color" in the bar: whether it is there, what it says is on, why it is gray, and what a press does.
 
 import { tcSummary } from './tc-open.js';
-import { takesTc } from './motifs.js';
+import { takesTc } from './print-kinds.js';
 import { noopOn, showKeyNote } from './key-note.js';
 
 /**

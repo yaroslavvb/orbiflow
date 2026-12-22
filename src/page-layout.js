@@ -12,7 +12,8 @@
 
 import { request } from './loop.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
-import { FN_PRINT, canUseFnPrint } from './print-kinds.js';
+import { FN_PRINT } from './print-kinds.js';
+import { canUseFnPrint } from './print-on.js';
 import { toyOf, withoutToy } from './toy.js';
 
 /**

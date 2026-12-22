@@ -13,8 +13,8 @@
 import { request } from './loop.js';
 import { cutsOf, piecesOf, preview, doCut, doJoin, refresh, encode, endTokens } from './model.js';
 import { retie } from './commas.js';
-import { usesScrollLayout } from './motifs.js';
-import { FN_PRINT, canUseFnPrint } from './print-kinds.js';
+import { FN_PRINT, usesScrollLayout } from './print-kinds.js';
+import { canUseFnPrint } from './print-on.js';
 import { planCut, planJoin, retarget } from './figure.js';
 import { levelLineIs } from './band-line.js';
 import { keyOf } from './tree.js';
