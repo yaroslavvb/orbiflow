@@ -172,8 +172,8 @@ export const CELLS_MOST = 120000;
  *   opts.centre   (normals, verts) -> the point of T to put at the origin (default: the middle of its vertices)
  *   opts.turn     radians: T is turned by this about the origin afterwards
  *   opts.tight    the search for cells keeps to what it needs (see `margin`); without it, to what it always kept to
- * -> K = { k, normals, verts, orders, refl: [the reflection in side i], centre: [0, 0, 1], diam, rho, margin, inradius,
- *          area, fold(p), cellsNear(centre, radius), cellOf(M) }
+ * -> K = { k, normals, verts, orders, refl: [the reflection in side i], rho, margin, inradius, area, fold(p),
+ *          cellsNear(centre, radius), cellsOver(seed, poly) }
  *      rho      how far a point of T can be from T's middle (the origin): to its farthest corner
  *      margin   how far beyond a disc the search for the cells in it looks, and how much a caller adds to a disc
  *               about some point of a cell to be sure of the cell's middle. rho is enough for both (a cell lies
@@ -319,5 +319,5 @@ export function makeKaleidoscope(poly, opts = {}) {
     return cells;
   }
 
-  return { k, normals, verts, orders: poly.orders.slice(), refl, open, opened: open.some(Boolean), centre: [0, 0, 1], inCentre: best, inradius: inr, diam, rho, margin, tight, area, fold, cellsNear, cellsOver, cusped, ideal, xi };
+  return { k, normals, verts, orders: poly.orders.slice(), refl, open, opened: open.some(Boolean), inCentre: best, inradius: inr, rho, margin, tight, area, fold, cellsNear, cellsOver, cusped, ideal, xi };
 }

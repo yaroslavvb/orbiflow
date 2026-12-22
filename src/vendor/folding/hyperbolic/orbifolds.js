@@ -12,64 +12,29 @@
 //   a corner of T at infinity (m = Infinity, the angle 0)   a cusp between two glued sides; else a corner of the
 //                                                           mirror at infinity (kaleido.js: K.cusped)
 //
-// ORBIFOLDS: the definitions. buildOrbifold(def) -> O with the kaleidoscope K, placed for the page's view.
+// A definition is { id, shape: what the closed sheet is called, polygon(): the cell T, glued: which of its sides are,
+// open: which are a funnel's waist (or none), turn: how far T is turned for the page's view, presets: the one cut a
+// tile is opened on }. buildOrbifold(def) -> O with the kaleidoscope K, placed for the page's view.
 // defFor({ cones, corners }) -> the definition of any orbifold that is such a doubled cell: one of ORBIFOLDS where it
 //                               is one of them, else made here (null where it is not such an orbifold)
 //   O.inG(cell)         is the cell's element in G
 //   O.features          per vertex of T: null | { kind: 'cone' | 'corner', order, label }
-//   O.seedOf(preset)    the preset's seed, a point of T
+//   O.seedOf()          the tile's seed, whose Dirichlet cell it is: the middle of T (a triangle's incentre)
 
 import { makeKaleidoscope, trianglePolygon, lambertPolygon, tangentialPolygon, polygonVertices, incentre, middle } from './kaleido.js';
-import { form, onSheet, footOn, meet } from './h2.js';
+import { form, meet } from './h2.js';
 
 const DEG = Math.PI / 180;
 
-/**
- * A preset names a point of T, the seed of its tile (the tile is the seed's Dirichlet cell):
- *   at: 'centre'              the incentre of a triangle, else the middle of T's largest disc
- *   at: ['side', i, f]        the point of side i at the fraction f of the way from vertex i to vertex i + 1
- *   at: ['mix', [w0, w1, …]]  the vertices of T weighed
- */
-export const ORBIFOLDS = [
-  {
-    id: '237', label: '237', surface: 'sphere', shape: 'triangular pillow',
-    topology: 'a sphere with cone points of order 2, 3, 7',
-    polygon: () => trianglePolygon(7, 2, 3), glued: [1, 1, 1], turn: 196 * DEG,
-    presets: [
-      { name: 'Envelope', at: 'centre' },
-      { name: 'Kite', at: ['side', 2, 0.5] },
-      { name: 'Wedge', at: ['side', 0, 0.5] },
-    ],
-  },
-  {
-    id: '2223', label: '2223', surface: 'sphere', shape: 'pillow',
-    topology: 'a sphere with cone points of order 2, 2, 2, 3',
-    polygon: () => lambertPolygon(3), glued: [1, 1, 1, 1], turn: 45 * DEG,
-    presets: [
-      { name: 'Envelope', at: 'centre' },
-      { name: 'Book', at: ['side', 0, 0.5] },
-      { name: 'Hexagon', at: ['mix', [0.5, 0.2, 0.1, 0.2]] },
-    ],
-  },
-  {
-    id: '3*4', label: '3∗4', surface: 'disk', shape: 'cone pouch',
-    topology: 'a punched sphere with a cone point of order 3; its rim is a mirror with a corner of order 4',
-    // T: π/3 at vertex 0 (the cone point), π/2 at vertex 1, π/8 at vertex 2; the side opposite the cone point is the mirror
-    polygon: () => trianglePolygon(3, 2, 8), glued: [1, 0, 1], turn: -112 * DEG,
-    presets: [
-      { name: 'Pouch', at: 'centre' },
-      { name: 'Kite', at: ['side', 2, 0.55] },
-      { name: 'Fan', at: ['side', 0, 0.55] },
-    ],
-  },
-  {
-    id: '*237', label: '∗237', surface: 'disk', shape: 'triangle',
-    topology: 'a punched sphere; its rim is a mirror with corners of order 2, 3, 7',
-    polygon: () => trianglePolygon(7, 2, 3), glued: [0, 0, 0], turn: 196 * DEG,
-    presets: [{ name: 'Triangle', at: 'centre' }],
-  },
+export const define = (id, shape, polygon, glued, turn = 0) => ({ id, shape, polygon, glued, turn, presets: [{ at: 'centre' }] });
+const ORBIFOLDS = [
+  define('237', 'triangular pillow', () => trianglePolygon(7, 2, 3), [1, 1, 1], 196 * DEG),
+  define('2223', 'pillow', () => lambertPolygon(3), [1, 1, 1, 1], 45 * DEG),
+  // T: π/3 at vertex 0 (the cone point), π/2 at vertex 1, π/8 at vertex 2; the side opposite the cone point is the mirror
+  define('3*4', 'cone pouch', () => trianglePolygon(3, 2, 8), [1, 0, 1], -112 * DEG),
+  define('*237', 'triangle', () => trianglePolygon(7, 2, 3), [0, 0, 0], 196 * DEG),
 ];
-export const BY_ID = new Map(ORBIFOLDS.map((d) => [d.id, d]));
+const BY_ID = new Map(ORBIFOLDS.map((d) => [d.id, d]));
 
 // ---- any orbifold that is a kaleidoscope's cell doubled ------------------------------------------------------------
 // A sphere with cone points is the cell with every side glued (a pillow: front and back). A kaleidoscope is the cell
@@ -82,23 +47,14 @@ export const BY_ID = new Map(ORBIFOLDS.map((d) => [d.id, d]));
 // with the sides  a1 … ak, ak Q and P a1  glued (they lie on the line) and the sides from Q through the c's to P the
 // mirror. The orbifold is  a1 … ak ∗ [b] c1 … cj [b′] cj … c1  (b, b′: the corners on the line, where it ends on one).
 
-const hyperbolicAngles = (orders) => orders.length >= 3 && orders.reduce((sum, m) => sum + 1 / m, 0) < orders.length - 2 - 1e-9;
-const wholeOrders = (list) => Array.isArray(list) && list.every((m) => m === Infinity || (Number.isInteger(m) && m >= 2 && m <= 99));
+export const hyperbolicAngles = (orders) => orders.length >= 3 && orders.reduce((sum, m) => sum + 1 / m, 0) < orders.length - 2 - 1e-9;
+export const wholeOrders = (list) => Array.isArray(list) && list.every((m) => m === Infinity || (Number.isInteger(m) && m >= 2 && m <= 99));
 /**
  * Orders written as a signature writes them: side by side, or between dots when one of them has two digits. A point
- * at infinity is `i` in an id (the letter the page types for it) and ∞ where it is read.
+ * at infinity is `i` in an id (the letter the page types for it).
  */
 const letter = (m) => (m === Infinity ? 'i' : String(m));
 const written = (list) => (list.some((m) => m !== Infinity && m > 9) ? list.map(letter).join('.') : list.map(letter).join(''));
-const read = (id) => id.replace('*', '∗').replace(/i/g, '∞');
-const orderRead = (m) => (m === Infinity ? '∞' : String(m));
-/** The points of a sphere in words: its cone points by their orders, and its cusps. */
-function pointsRead(orders) {
-  const cones = orders.filter((m) => m !== Infinity), cusps = orders.length - cones.length, parts = [];
-  if (cones.length) parts.push(`${cones.length === 1 ? 'a cone point' : 'cone points'} of order ${cones.join(', ')}`);
-  if (cusps) parts.push(cusps === 1 ? 'a cusp' : `${cusps} cusps`);
-  return parts.join(' and ');
-}
 
 /**
  * The ways a ring of corners can lie about a mirror line: -> [{ q, p, side }] with q, p the orders of the cell's
@@ -139,7 +95,8 @@ function sameRing(a, b) {
  * and the two for four. Up to 2.86 no cell was found twice; 2.6 leaves room.
  */
 export const RHO_MOST = 2.6;
-const reachOf = (orders) => {
+/** How far from its middle the farthest corner in the plane lies of the cell with the angles π/orders[i]. */
+export const reachOf = (orders) => {
   const N = tangentialPolygon(orders).normals;
   if (!orders.includes(Infinity)) return Math.max(...polygonVertices(N).map((v) => Math.acosh(Math.max(1, v[2]))));
   // (a corner at infinity is no point of the plane, and nothing is searched round it: the cells about it are found
@@ -178,24 +135,14 @@ export function defFor({ cones = [], corners = null } = {}) {
     if (own && own.glued.every(Boolean) && (cones.length === 3 ? ascends(cones) : sameRing(cones, own.id.split('').map(Number)))) return keep(own);
     const orders = cones.length === 3 ? round3(cones) : cones.slice();
     if (!(reachOf(orders) <= RHO_MOST)) return keep(null);
-    def = {
-      id, label: read(id), surface: 'sphere', shape: orders.length === 3 ? 'triangular pillow' : 'pillow',
-      topology: `a sphere with ${pointsRead(orders)}`,
-      polygon: () => tangentialPolygon(orders), glued: orders.map(() => 1), turn: 0,
-      presets: [{ name: 'Envelope', at: 'centre' }],
-    };
+    def = define(id, orders.length === 3 ? 'triangular pillow' : 'pillow', () => tangentialPolygon(orders), orders.map(() => 1));
   } else if (!cones.length) {
     if (!hyperbolicAngles(corners)) return keep(null);
     const own = corners.length === 3 && ascends(corners) ? BY_ID.get('*' + written(sorted(corners))) : null;
     if (own && own.glued.every((g) => !g)) return keep(own);
     const orders = corners.length === 3 ? round3(corners) : corners.slice();
     if (!(reachOf(orders) <= RHO_MOST)) return keep(null);
-    def = {
-      id, label: read(id), surface: 'disk', shape: orders.length === 3 ? 'triangle' : 'polygon',
-      topology: `a punched sphere; its rim is a mirror with corners of order ${orders.map(orderRead).join(', ')}`,
-      polygon: () => tangentialPolygon(orders), glued: orders.map(() => 0), turn: 0,
-      presets: [{ name: 'Tile', at: 'centre' }],
-    };
+    def = define(id, orders.length === 3 ? 'triangle' : 'polygon', () => tangentialPolygon(orders), orders.map(() => 0));
   } else {
     const own = BY_ID.get(id);
     if (own) return keep(own);
@@ -204,12 +151,7 @@ export function defFor({ cones = [], corners = null } = {}) {
       if (!hyperbolicAngles(orders) || !(reachOf(orders) <= RHO_MOST)) continue;
       // sides: cone to cone and the last cone to Q are glued, Q through the side's corners to P the mirror, P to the first cone glued
       const glued = orders.map((_, i) => (i < cones.length || i === orders.length - 1 ? 1 : 0));
-      def = {
-        id, label: read(id), surface: 'disk', shape: cones.length === 1 ? 'cone pouch' : 'pouch',
-        topology: `a punched sphere with ${pointsRead(cones)}; its rim is a mirror${corners.length ? ' with ' + (corners.length === 1 ? 'a corner' : 'corners') + ' of order ' + corners.map(orderRead).join(', ') : ''}`,
-        polygon: () => tangentialPolygon(orders), glued, turn: 0,
-        presets: [{ name: 'Pouch', at: 'centre' }],
-      };
+      def = define(id, cones.length === 1 ? 'cone pouch' : 'pouch', () => tangentialPolygon(orders), glued);
       break;
     }
   }
@@ -280,23 +222,15 @@ export function defForRims({ cones = [], mirrors = [], funnels = 0, halves = 0, 
     }
   }
   if (!hyperbolicAngles(orders) || !(reachOf(orders) <= RHO_MOST)) return keep(null);
-  const corners = mirrors.reduce((n, c) => n + c.length, 0);
   const shape = halves ? 'polygon' : k === 1 ? (cones.length === 1 ? 'cone pouch' : 'pouch') : k === 2 ? 'sleeve' : k === 3 ? 'pair of pants' : 'pouch with ' + k + ' mouths';
-  const rimsRead = [mirrors.length ? (mirrors.length === 1 ? 'a mirror' : mirrors.length + ' mirrors') : '', funnels ? (funnels === 1 ? 'a funnel' : funnels + ' funnels') : ''].filter(Boolean).join(' and ');
-  return keep({
-    id, label: read(id).replace(/\*/g, '∗'), surface: halves ? 'disk' : 'sphere with ' + k + (k === 1 ? ' hole' : ' holes'), shape,
-    topology: halves ? `a punched sphere; its rim is a mirror cut by ${halves} half funnels`
-      : `a sphere punched ${k === 1 ? 'once' : k + ' times'}${cones.length ? ' with ' + pointsRead(cones) : ''}; round its holes ${rimsRead}${corners ? ', with ' + (corners === 1 ? 'a corner' : corners + ' corners') + ' in all' : ''}`,
-    polygon: () => ({ ...tangentialPolygon(orders), open: open.map(Boolean) }), glued, open: open.map(Boolean), turn: 0,
-    presets: [{ name: 'Seams', at: 'centre' }],
-  });
+  return keep(defineOpen(id, shape, orders, glued, open.map(Boolean)));
 }
+/** A definition with open sides: `open` says which. */
+export const defineOpen = (id, shape, orders, glued, open) => ({ ...define(id, shape, () => ({ ...tangentialPolygon(orders), open }), glued), open });
 
 const built = new Map();
-/** The orbifold of a definition (or of its id), with its kaleidoscope; cached. */
-export function buildOrbifold(defOrId) {
-  const def = typeof defOrId === 'string' ? BY_ID.get(defOrId) : defOrId;
-  if (!def) throw new Error('no such orbifold: ' + defOrId);
+/** The orbifold of a definition, with its kaleidoscope; cached. */
+export function buildOrbifold(def) {
   if (built.has(def.id)) return built.get(def.id);
   const poly = def.polygon(), k = poly.normals.length, glued = def.glued.map((g) => !!g);
   if (glued.length !== k) throw new Error(`${def.id}: glued must name every side`);
@@ -329,20 +263,7 @@ export function buildOrbifold(defOrId) {
     area: K.area * (anyGlued ? 2 : 1),
     /** Is the element of this cell (its word) in G: an even number of glued letters. */
     inG(cell) { let p = 0; for (const s of cell.word) if (glued[s]) p ^= 1; return p === 0; },
-    seedOf(preset) {
-      const at = preset && preset.at ? preset.at : 'centre';
-      if (at === 'centre') return K.k === 3 || round ? [0, 0, 1] : K.inCentre.slice();
-      if (at[0] === 'side') {
-        const i = at[1], f = at[2], p = K.verts[i], q = K.verts[(i + 1) % k];
-        return footOn(K.normals[i], onSheet([p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1]), p[2] + f * (q[2] - p[2])]));
-      }
-      if (at[0] === 'mix') {
-        const s = [0, 0, 0];
-        at[1].forEach((w, i) => { s[0] += w * K.verts[i][0]; s[1] += w * K.verts[i][1]; s[2] += w * K.verts[i][2]; });
-        return onSheet(s);
-      }
-      throw new Error('preset: ' + JSON.stringify(at));
-    },
+    seedOf: () => (K.k === 3 || round ? [0, 0, 1] : K.inCentre.slice()),
   };
   // a seed must keep clear of the mirrors of G and of its cone points (there it has a stabiliser)
   O.clearance = (p) => {

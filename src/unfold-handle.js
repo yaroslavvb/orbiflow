@@ -401,21 +401,17 @@ function makeWorld(key, parts) {
   // ---- the tile: the cell's corners off the hinge (and unmerged hinge corners), and their mirror images ----
   const mergePrev = canMerge(sides[at(k - 1)], sides[hinge].start);
   const mergeNext = canMerge(sides[at(1)], sides[at(1)].start);
-  const spec = [];
-  if (!mergeNext) spec.push({ v: VA[at(1)], ideal: idealCell[at(1)], xi: xiA[at(1)], side: at(1), mirrored: false, merged: false });
-  for (let i = 2; i <= k - 2; i++) spec.push({ v: VA[at(i)], ideal: idealCell[at(i)], xi: xiA[at(i)], side: at(i), mirrored: false, merged: false });
-  if (mergePrev) {
-    spec.push({ v: VA[at(k - 1)], ideal: idealCell[at(k - 1)], xi: xiA[at(k - 1)], side: at(k - 1), mirrored: false, merged: true });
-  } else {
-    spec.push({ v: VA[at(k - 1)], ideal: idealCell[at(k - 1)], xi: xiA[at(k - 1)], side: at(k - 1), mirrored: false, merged: false });
-    spec.push({ v: VA[at(0)], ideal: idealCell[at(0)], xi: xiA[at(0)], side: at(k - 1), mirrored: true, merged: false });
-  }
-  for (let i = k - 1; i >= 3; i--) {
-    const x = xiA[at(i)];
-    spec.push({ v: flipX(VA[at(i)]), ideal: idealCell[at(i)], xi: x ? flipX(x) : null, side: at(i - 1), mirrored: true, merged: false });
-  }
-  const x2 = xiA[at(2)];
-  spec.push({ v: flipX(VA[at(2)]), ideal: idealCell[at(2)], xi: x2 ? flipX(x2) : null, side: at(1), mirrored: !mergeNext, merged: mergeNext });
+  // (i: the cell's corner, counted from the hinge; side: the cell's side that leaves it; over: the corner's mirror image)
+  const spec = [], corner = (i, side, over, mirrored, merged) => {
+    const v = VA[at(i)], xi = xiA[at(i)];
+    spec.push({ v: over ? flipX(v) : v, ideal: idealCell[at(i)], xi: over && xi ? flipX(xi) : xi, side: at(side), mirrored, merged });
+  };
+  if (!mergeNext) corner(1, 1, false, false, false);
+  for (let i = 2; i <= k - 2; i++) corner(i, i, false, false, false);
+  corner(k - 1, k - 1, false, false, mergePrev);
+  if (!mergePrev) corner(0, k - 1, false, true, false);
+  for (let i = k - 1; i >= 3; i--) corner(i, i - 1, true, true, false);
+  corner(2, 1, true, !mergeNext, mergeNext);
 
   const ne = spec.length, Wv = spec.map((q) => (q.ideal ? towardRim([0, 0, 1], q.xi, TIP_DEPTH) : q.v));
   const RS = NA.map((n) => reflection(n));
@@ -447,9 +443,9 @@ function makeWorld(key, parts) {
     const gm = isOp ? null : mirrored ? conj(pairOf(s)) : pairOf(s);
     const normal = mirrored ? flipX(NA[s]) : NA[s].slice();
     edges.push({
-      g: gm, cell: null, kind: isOp ? 'open' : isMir ? 'mirror' : 'cut', motion: isOp ? { kind: 'open' } : motionOf(gm),
+      g: gm, kind: isOp ? 'open' : isMir ? 'mirror' : 'cut', motion: isOp ? { kind: 'open' } : motionOf(gm),
       partner: isOp || isMir ? e : -1, cls: isOp || isMir ? -1 : sd.type === 'cuff' ? 0 : isCross ? 2 : 1,
-      hue: isOp || isMir ? -1 : hueOf(s), halfTurn: false, normal, flip: isCross || isMir ? 1 : 0,
+      hue: isOp || isMir ? -1 : hueOf(s), normal, flip: isCross || isMir ? 1 : 0,
       side: s, mirrored, merged, type: sd.type, unit: sd.unit, ...(isMir ? { mirror: sd.mirror } : {}),
     });
   }
@@ -460,14 +456,13 @@ function makeWorld(key, parts) {
     : Wv.map((_, i) => (idealD[i] ? 0 : Math.acos(Math.max(-1, Math.min(1, -form(edges[(i + ne - 1) % ne].normal, edges[i].normal))))));
   const centre = [0, 0, 1];
   const body = cuspedD ? Math.max(rho, ...Wv.filter((_, i) => !idealD[i]).map((w) => dist(centre, w))) : 0;
+  const O = { id: key, ...(f ? { opened: true } : {}) };
   const D = {
-    O: null, seed: centre, poly: Wv.map((w) => toKlein(w)), verts: Wv, edges, classes: c ? 3 : 2, angles,
+    O, seed: centre, poly: Wv.map((w) => toKlein(w)), verts: Wv, edges, angles,
     area: polygonArea(angles), centre, radius: Math.max(...Wv.map((w) => dist(centre, w))),
     ...(cuspedD ? { cusped: true, ideal: idealD, xi: xiD, body } : {}),
     contains(p, eps = 1e-9) { for (const e of edges) if (form(p, e.normal) < -eps) return false; return true; },
   };
-  const O = { id: key, kaleidoscope: false, handle: g > 0, ...(c ? { crosscap: true } : {}), ...(f ? { opened: true } : {}) };
-  D.O = O;
   // ---- the puff: 0 on the rim's outer/inner stretches, open at mouths, mirrors, and funnel waists ----
   const seams = [];
   for (let s = 0; s < k; s++) if (!isMouth(sides[s]) && !isOpen(sides[s]) && !isMirror(sides[s])) seams.push({ n: N[s], far: Math.max(...V.map((v) => Math.asinh(Math.max(0, form(v, N[s]))))) });
@@ -1189,7 +1184,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc' } = {}) {
     ],
     hyp: {
       chart: hypChart,
-      O, D, mesh, def: { shape: W.shape }, flat: null, fold: null, funnels: W.funnels.length > 0,
+      O, D, mesh, flat: null, fold: null, funnels: W.funnels.length > 0,
       handle: { W, recs, state: newState(), axes },
       map: mapUnfoldHandle,
       limits: { grow: () => growCopies(W), ...firstCopies(D) },

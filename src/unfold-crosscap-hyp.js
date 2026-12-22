@@ -11,8 +11,8 @@
 // (pinch along eta = 0, roll by pi, fold back) to close all 2k glide edges onto the cross-cap with no other self-intersection.
 
 import { form, onSheet, apply, mul, boost, rotation, toDisc, toKlein, fromKlein, classify } from './vendor/folding/hyperbolic/h2.js';
-import { makeKaleidoscope, tangentialPolygon, polygonVertices } from './vendor/folding/hyperbolic/kaleido.js';
-import { RHO_MOST } from './vendor/folding/hyperbolic/orbifolds.js';
+import { makeKaleidoscope, tangentialPolygon } from './vendor/folding/hyperbolic/kaleido.js';
+import { RHO_MOST, reachOf } from './vendor/folding/hyperbolic/orbifolds.js';
 import { fineCell } from './vendor/folding/hyperbolic/mesh.js';
 import { commaDiscs, printBox, bakeDiscs } from './vendor/folding/hyperbolic/print.js';
 import { fanOf } from './vendor/folding/fan.js';
@@ -35,11 +35,6 @@ export function crosscapHypParts(key) {
   if (!(orders.reduce((s, n) => s + 1 / n, 0) < orders.length - 1 - 1e-9)) return null;
   return orders;
 }
-
-const reachOf = (orders) => {
-  const N = tangentialPolygon(orders).normals;
-  return Math.max(...polygonVertices(N).map((v) => Math.acosh(Math.max(1, v[2]))));
-};
 
 const worlds = new Map();
 export const crosscapHypErrors = new Map();
@@ -110,9 +105,6 @@ function makeWorld(key, orders, o2) {
   const O = {
     id: orders.join('.') + 'x',
     K,
-    kaleidoscope: false,
-    opened: false,
-    crosscap: true,
     glued: o2.map(() => true),
     area: K.area,
     features: o2.map((m) => ({ kind: 'cone', order: m, label: String(m) })),
@@ -121,12 +113,7 @@ function makeWorld(key, orders, o2) {
 
   const edges = K.normals.map((n, i) => {
     const g = mul(K.refl[i], Rpi);
-    const s = Math.hypot(n[0], n[1]) || 1;
-    return {
-      g, cell: null, kind: 'cut', motion: classify(g),
-      partner: (i + kk) % (2 * kk), cls: i % kk, halfTurn: false,
-      normal: n, h: [-n[0] / s, -n[1] / s, -n[2] / s], flip: 1,
-    };
+    return { g, kind: 'cut', motion: classify(g), partner: (i + kk) % (2 * kk), cls: i % kk, normal: n };
   });
 
   const D = {
@@ -135,8 +122,6 @@ function makeWorld(key, orders, o2) {
     poly: K.verts.map((v) => toKlein(v)),
     verts: K.verts,
     edges,
-    classes: kk,
-    angles: o2.map((m) => PI / m),
     area: K.area,
     contains(x, eps = 0) { for (const e of edges) if (form(x, e.normal) < -eps) return false; return true; },
     centre: [0, 0, 1],
@@ -347,7 +332,7 @@ export function buildUnfoldCrosscapHyp(key) {
     q, cell: 0, h: 0, rec: recOf(q), order: W.orders[i % kk], onMirror: false,
     label: String(W.orders[i % kk]), cls: i % kk, p: [0, 0, 0],
   }));
-  let print = null;
+  let print;
   try { print = bakePrintOf(W, bakeDiscSize(D)); } catch { print = null; }
   const scene = {
     id: key,

@@ -1,8 +1,8 @@
 // unfold-hyp.js — Unfold for hyperbolic surfaces (doubled kaleidoscope cells and handle surfaces via unfold-handle.js). Pure: no DOM, no WebGL.
 // The surfaces of the sphere come through the same doors (unfold-sph.js: a scene whose scene.hyp.own holds its own pattern).
 
-import { axesOf, defFor, defForMirrors, defForRims, buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
-import { tangentialPolygon, polygonVertices } from './vendor/folding/hyperbolic/kaleido.js';
+import { RHO_MOST, axesOf, defFor, defForMirrors, defForRims, define, defineOpen, hyperbolicAngles, reachOf, wholeOrders, buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
+import { tangentialPolygon } from './vendor/folding/hyperbolic/kaleido.js';
 import { buildDomain, tilePoints } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold } from './vendor/folding/hyperbolic/fold.js';
@@ -11,7 +11,7 @@ import { bakePrint } from './vendor/folding/hyperbolic/print.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { form, apply } from './vendor/folding/hyperbolic/h2.js';
 import {
-  handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
+  listOrders, lettersOf, handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
   clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
   EYE_STEPS, bakeDiscSize, poseLines, eachRun, settle, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
@@ -85,6 +85,9 @@ function projectDiscArrInPlace(arr, chart, ra, blend = 1) {
 }
 
 const chartParamFor = (chart) => (isRadialChart(chart) ? radialParam(chart) : 0);
+/** The chart a scene is drawn in, and that chart's one number. */
+const drawnIn = (scene) => scene.hyp.chart || 'disc';
+const paramOf = (scene, chart) => (Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(chart));
 
 export { HORN_MOUTH };
 /** The mesh of the tile that folds: in rings about the cell's middle, as fine as the ball it is at the start asks (vendor/folding/fan.js). */
@@ -98,13 +101,11 @@ const RIM = (() => { const n = 240, p = new Float32Array(3 * (n + 1)); for (let 
 // page types it: h:2.3.i, h:*2.3.i, h:2.2*i. Several mirrors: a star for each, with its corners: h:***, h:*2.2*.
 // Funnels: an f for each, after the mirrors: h:fff, h:2.3f, h:2*f. Half funnels on the one mirror: a bar for each: h:*|||.
 const KEY = /^h:((?:(?:\d+|i)(?:\.(?:\d+|i))*)?)((?:\*(?:(?:\d+|i)(?:\.(?:\d+|i))*)?)*)(f*)(\|*)$/;
-const listOf = (s) => (s ? s.split('.').map((x) => (x === 'i' ? Infinity : Number(x))) : []);
-const lettersOf = (list) => list.map((x) => (x === Infinity ? 'i' : String(x))).join('.');
 function partsOf(key) {
   const m = typeof key === 'string' ? KEY.exec(key) : null;
   if (!m) return null;
-  const mirrors = m[2] ? m[2].slice(1).split('*').map(listOf) : [];
-  return { cones: listOf(m[1]), corners: mirrors.length === 1 ? mirrors[0] : null, mirrors, funnels: m[3].length, halves: m[4].length };
+  const mirrors = m[2] ? m[2].slice(1).split('*').map(listOrders) : [];
+  return { cones: listOrders(m[1]), corners: mirrors.length === 1 ? mirrors[0] : null, mirrors, funnels: m[3].length, halves: m[4].length };
 }
 /**
  * Two rims and no cone point, ∗2∗2 or f∗2: on the page a tube, with the corners of each mirror where rim.js, tubeRims, has
@@ -131,55 +132,28 @@ function walkOnTube({ cones, mirrors, funnels, halves }) {
   }
   return best && best.walk;
 }
+/** The definition of the orbifold of these parts, orbifolds.js's or one of two kinds it leaves out; null when it is none. */
+function defOfParts(id, parts) {
+  const { cones, mirrors, funnels, halves } = parts, all = { ...parts, walk: walkOnTube(parts) };
+  const def = funnels || halves ? defForRims(all) : mirrors.length > 1 ? defForMirrors(all) : defFor(parts);
+  if (def || funnels) return def;
+  const isCell = (orders, most) => hyperbolicAngles(orders) && reachOf(orders) <= most;
+  if (halves) {                                                // a mirror with corners, cut by half funnels
+    if (mirrors.length !== 1 || cones.length || !wholeOrders(mirrors[0])) return null;
+    const orders = mirrors[0].slice(), open = orders.map(() => false);
+    for (let i = 0; i < halves; i++) { orders.push(2, 2); open.push(false, true); }
+    return isCell(orders, RHO_MOST) ? defineOpen(id, 'polygon', orders, orders.map(() => 0), open) : null;
+  }
+  // a pillow with corners a little farther out than RHO_MOST
+  return !mirrors.length && cones.length >= 4 && wholeOrders(cones) && isCell(cones, 2.65)
+    ? define(id, 'pillow', () => tangentialPolygon(cones), cones.map(() => 1)) : null;
+}
 const defs = new Map();
-const hypAngles = (orders) => orders.length >= 3 && orders.reduce((s, m) => s + 1 / m, 0) < orders.length - 2 - 1e-9;
-const maxCornerDist = (orders) => {
-  const N = tangentialPolygon(orders).normals;
-  if (!orders.includes(Infinity)) return Math.max(...polygonVertices(N).map((v) => Math.acosh(Math.max(1, v[2]))));
-  let far = 0;
-  for (let i = 0; i < N.length; i++) if (orders[i] !== Infinity) far = Math.max(far, Math.acosh(Math.max(1, polygonVertices(N)[i][2])));
-  return far;
-};
 function defOf(key) {
   if (defs.has(key)) return defs.get(key);
   const parts = partsOf(key);
-  let def = null;
-  try {
-    const all = parts && { ...parts, walk: walkOnTube(parts) };
-    def = !parts ? null : parts.funnels || parts.halves ? defForRims(all) : parts.mirrors.length > 1 ? defForMirrors(all) : defFor(parts);
-    if (!def && parts && parts.halves > 0 && parts.mirrors.length === 1 && !parts.cones.length && !parts.funnels) {
-      const cs = parts.mirrors[0];
-      if (cs.every((m) => m === Infinity || (Number.isInteger(m) && m >= 2 && m <= 99))) {
-        const orders = cs.slice(), open = cs.map(() => false);
-        for (let i = 0; i < parts.halves; i++) { orders.push(2, 2); open.push(false, true); }
-        if (hypAngles(orders) && maxCornerDist(orders) <= 2.6) {
-          def = {
-            id: key.slice(2),
-            label: key.slice(2).replace(/\*/g, '∗').replace(/i/g, '∞'),
-            surface: 'disk', shape: 'polygon',
-            topology: `a punched sphere; its rim is a mirror with corners and ${parts.halves} half funnels`,
-            polygon: () => ({ ...tangentialPolygon(orders), open }),
-            glued: orders.map(() => 0), open, turn: 0,
-            presets: [{ name: 'Seams', at: 'centre' }],
-          };
-        }
-      }
-    }
-    if (!def && parts && !parts.mirrors.length && !parts.funnels && !parts.halves && parts.cones.length >= 4) {
-      const orders = parts.cones;
-      if (orders.every((m) => m === Infinity || (Number.isInteger(m) && m >= 2 && m <= 99)) && hypAngles(orders) && maxCornerDist(orders) <= 2.65) {
-        def = {
-          id: key.slice(2),
-          label: key.slice(2).replace(/i/g, '∞'),
-          surface: 'sphere', shape: 'pillow',
-          topology: `a sphere with ${orders.length} cone points`,
-          polygon: () => tangentialPolygon(orders),
-          glued: orders.map(() => 1), turn: 0,
-          presets: [{ name: 'Envelope', at: 'centre' }],
-        };
-      }
-    }
-  } catch { def = null; }
+  let def;
+  try { def = parts && defOfParts(key.slice(2), parts); } catch { def = null; }
   defs.set(key, def);
   return def;
 }
@@ -203,25 +177,17 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
   if (canUnfoldOpen(key)) return buildUnfoldOpen(key);
   const viewChart = normChart(chart);
   const hypChart = viewChart === 'klein' ? 'klein' : 'disc';
-  const finish = (sc) => {
+  // (own: the chart that surface's maker has drawn it in)
+  const finish = (sc, own = hypChart) => {
     if (!sc) return null;
     sc.hyp.chart = viewChart;
-    if (isAltHypChart(viewChart)) {
-      sc.hyp.chartParam = chartParamFor(viewChart);
-      mapUnfoldHyp(sc, 0);
-      sc.hyp.flat = { center: sc.frame.center.slice(), radius: sc.frame.radius };
-      sc.size = sc.frame.radius / 0.7;
-    }
-    return sc;
+    if (viewChart === own) return sc;
+    if (isAltHypChart(viewChart)) sc.hyp.chartParam = chartParamFor(viewChart);
+    return initHypScene(sc, mapUnfoldHyp);
   };
   if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart }));
   if (canUnfoldCrosscapMix(key)) return finish(buildUnfoldCrosscapMix(key, { chart: hypChart }));
-  if (canUnfoldCrosscapHyp(key)) {
-    const sc = buildUnfoldCrosscapHyp(key);
-    if (!sc) return null;
-    sc.hyp.chart = viewChart;
-    return viewChart === 'klein' ? initHypScene(sc, mapUnfoldHyp) : finish(sc);
-  }
+  if (canUnfoldCrosscapHyp(key)) return finish(buildUnfoldCrosscapHyp(key), 'disc');
   const def = canUnfoldHyp(key) ? defOf(key) : null;
   if (!def) return null;
   let O, D, mesh, fold;
@@ -269,7 +235,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
       (f.kind === 'cone' ? cusps : tips).push({ cls: i, xi, n1, n2, mouth: HORN_MOUTH * (form(mid, n1) + form(mid, n2)), across: [side * ax, side * ay] });
     }
   }
-  let print = null;
+  let print;
   try {
     // (a tile with collars: its print's square holds them too)
     print = bakePrint(O, D, { size: bakeDiscSize(D), hold: mesh.fade ? mesh.uv : null });
@@ -277,23 +243,21 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
   const scene = {
     id: key,
     group: { id: key, fold: O.kaleidoscope ? 'disc' : 'hinge', shape: def.shape || '' },
-    domain: D, fold: { still: fold.still, stops: fold.stops, duration: fold.still ? 0 : fold.duration },
+    domain: D, fold: { still: fold.still, stops: fold.stops, duration: fold.duration },
     M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece, fade: mesh.fade || null }, n, size: 1, print, printU: print, seamOf,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
-    stops: fold.stops || [], duration: fold.still ? 0 : fold.duration,
+    stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
     // (a funnel: beyond its waist the sheet runs on in a collar and pales, vertex by vertex: mesh.js COLLAR; the
     // renderer's fade of mode 3, as far as the page's own figures pale: gl3.js)
     fade: mesh.fade ? { mode: 3, p: [0, 0, 0], q: [0, 0, 0], k: [0, 1, FUNNEL_FADE] } : null,
-    hyp: { chart: viewChart, chartParam: chartParamFor(viewChart), O, D, mesh, fold, def, flat: null, cusps, tips, funnels: O.opened },
+    hyp: { chart: viewChart, chartParam: chartParamFor(viewChart), O, D, mesh, fold, flat: null, cusps, tips, funnels: O.opened },
   };
   return initHypScene(scene, mapUnfoldHyp);
 }
 
 export function mapUnfoldHyp(scene, t) {
-  const viewChart = scene.hyp.chart || 'disc';
-  const alt = isAltHypChart(viewChart);
-  const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
+  const viewChart = drawnIn(scene), alt = isAltHypChart(viewChart), ra = paramOf(scene, viewChart);
   if (scene.hyp.map) {
     const out = scene.hyp.map(scene, t);
     const klein = scene.hyp.crosscap && viewChart === 'klein';
@@ -316,14 +280,13 @@ export function mapUnfoldHyp(scene, t) {
 export function tilingOfHyp(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
-  const { O, D, mesh, flat } = scene.hyp, viewChart = scene.hyp.chart || 'disc';
-  const chart = viewChart === 'klein' ? 'klein' : 'disc';
+  const { O, D, mesh, flat } = scene.hyp, chart = scene.hyp.chart === 'klein' ? 'klein' : 'disc';
   const limits = scene.hyp.limits || {};
   const plan = buildPlan(O, D, { ...limits, chart });
   // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
   // buildPlan leaves plan.fill null; supply the matching endpoint rim band so every closed hyperbolic unfolding
   // finishes as a smooth full disc at unf = 1 without deforming before the endpoint.
-  if (!plan.fill && typeof limits.grow === 'function' && !(D.O && D.O.opened) && limits.fill !== false && plan.layers >= 2) {
+  if (!plan.fill && typeof limits.grow === 'function' && !O.opened && limits.fill !== false && plan.layers >= 2) {
     const rimPic = chart === 'klein' ? (2 * SHOW) / (1 + SHOW * SHOW) : SHOW;
     const inner = D.cusped ? rimPic - 1.1 * NEEDLE : rimPic - 0.015;
     if (inner > 0.6) plan.fill = { inner };
@@ -331,7 +294,6 @@ export function tilingOfHyp(scene) {
   const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart });
   T.radius = flat.radius;
   T.copies = plan.copies; T.layers = plan.layers;
-  T.viewChart = viewChart;
   scene.tiling = T;
   return T;
 }
@@ -341,27 +303,28 @@ export function mapTilingHyp(scene, u) {
   const T = tilingOfHyp(scene);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
   mapTiling(T, clamp01(u));
-  const viewChart = scene.hyp.chart || 'disc';
+  const viewChart = drawnIn(scene);
   if (isAltHypChart(viewChart)) {
-    const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
+    const ra = paramOf(scene, viewChart);
     projectDiscArrInPlace(T.pos, viewChart, ra, 1);
-    for (const L of T.outlines || []) if (L.shown && L.out) projectDiscArrInPlace(L.out, viewChart, ra, 1);
-    T.frame = frameOf(T.pos, T.pos.length / 3, T.radius || 1);
+    for (const L of T.outlines) if (L.shown) projectDiscArrInPlace(L.out, viewChart, ra, 1);
+    T.frame = frameOf(T.pos, T.pos.length / 3, T.radius);
   }
   return T;
 }
 
+const pushRim = (lines, points, alpha, thin, look) => {
+  lines.push({ points, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha, xray: 0 });
+};
 export function tilingLinesHyp(scene, u, k = 1, look = {}) {
   if (scene.hyp.own) return scene.hyp.own.tilingLines(scene, u, k, look);
   const T = tilingOfHyp(scene), lines = [], thin = Math.max(k, 0.85);
-  const fr = T.frame, viewChart = scene.hyp.chart || 'disc';
+  const fr = T.frame, viewChart = drawnIn(scene);
   const rim = fr ? smooth((1.1 * fr.radius - (1 + Math.hypot(fr.center[0], fr.center[1]))) / 0.08 + 1) : 0;
   if (viewChart === 'band') {
-    lines.push({ points: BAND_RIM_TOP, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.85, xray: 0 });
-    lines.push({ points: BAND_RIM_BOT, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.85, xray: 0 });
-  } else if (viewChart !== 'uhp' && rim > 0.004) {
-    lines.push({ points: RIM, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.8 * rim, xray: 0 });
-  }
+    pushRim(lines, BAND_RIM_TOP, 0.85, thin, look);
+    pushRim(lines, BAND_RIM_BOT, 0.85, thin, look);
+  } else if (viewChart !== 'uhp' && rim > 0.004) pushRim(lines, RIM, 0.8 * rim, thin, look);
   pushCopyLines(lines, scene, T, u, k, look);
   return lines;
 }
@@ -409,11 +372,15 @@ export function patternDisc(T, u) {
 }
 
 function eyeWayHyp(scene, place, k, frameIn) {
-  const T = tilingOfHyp(scene), viewChart = scene.hyp.chart || 'disc';
-  const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
+  const T = tilingOfHyp(scene), viewChart = drawnIn(scene);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
   const F0 = frameIn(place, scene.pos, scene.n, k);
-  const ring = (d, m = 48) => { const p = new Float32Array(3 * m); for (let i = 0; i < m; i++) { const a = (2 * Math.PI * i) / m; p[3 * i] = d[0] + d[2] * Math.cos(a); p[3 * i + 1] = d[1] + d[2] * Math.sin(a); } if (isAltHypChart(viewChart)) projectDiscArrInPlace(p, viewChart, ra, 1); return p; };
+  const ring = (d) => {
+    const m = 48, p = new Float32Array(3 * m);
+    for (let i = 0; i < m; i++) { const a = (2 * Math.PI * i) / m; p[3 * i] = d[0] + d[2] * Math.cos(a); p[3 * i + 1] = d[1] + d[2] * Math.sin(a); }
+    projectDiscArrInPlace(p, viewChart, paramOf(scene, viewChart), 1);
+    return p;
+  };
   const last = viewChart === 'band' ? new Float32Array([-BAND_EDGE_X, -1, 0, BAND_EDGE_X, -1, 0, BAND_EDGE_X, 1, 0, -BAND_EDGE_X, 1, 0]) : ring(patternDisc(T, 1)), F1 = frameIn(place, last, last.length / 3, k);
   const eye = { scene, k, F0: null, dc: null, dr: 0, rho: 1, g: new Float32Array(EYE_STEPS + 1) };
   const { dr, rho, lg } = finalizeEyeWay(eye, F0, F1);
