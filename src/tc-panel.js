@@ -1,0 +1,188 @@
+// tc-panel.js — how Time + Color's card (tc-ui.js) is written: its head with the two tabs, the rows of a tab, and its foot
+// with the card's one line of words. Each is HTML of a view (tc-look.js) and of what is told with it; nothing is kept here.
+//
+// What is told with a view, `ctx`:
+//   dis                     nothing can be set here, or not yet: every key is off
+//   hasSet(n), hasTime(m)   whether a count has anything to set (tc-look.js, countsOf)
+//   plainTime, plainColor   nothing is on in that half
+//   draft                   the permutations that do not fit the group yet (tc-edit.js), or null
+//   shownPerms              the permutations to show, the draft's or the assignment's
+//   pinned                  the generator whose name was pressed, or -1
+//   noTime                  the print stands still, and there is no tab for time
+//   whyNot                  what the card's line says for a moment, or ''
+//   problem                 what the fluid's builder says of the assignment, or ''
+
+import { tcIsPlain } from './tc-store.js';
+import { tcValidPerms } from './tc-kernel.js';
+import { offsetsOpen, permId, permCycles } from './tc-group.js';
+import { genChipHtml } from './gen-chip.js';
+import { permAt, shown } from './tc-look.js';
+import { COLOR_COUNTS, TIME_PARTS, plainHalf } from './tc-open.js';
+import { partWord, esc, fracText, timeDirSvg, genLabel, setLabel, setDiagramHtml, permCycleGroups, inkCss } from './tc-marks.js';
+
+/** A row of its own over the generators': what it chooses, and its chips. */
+const rowHtml = (id, label, chips, more = '') => `<div class="tc-row${more}"><span class="tc-lab" id="${id}">${label}</span><span class="tc-chips" role="radiogroup" aria-labelledby="${id}">${chips}</span></div>`;
+
+/**
+ * The chips of one choice among `values`, `cur` the one that is on.
+ * `none(v)`: the value has nothing to set on this surface, and why, in a few words. Its chip is gray and chooses
+ * nothing, and a press on it is told why (so it is `aria-disabled`, which still hears a press, and not `disabled`,
+ * which a finger cannot reach). The one that is on stays a key.
+ */
+function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, swatch = null, none = null }) {
+  const has = values.includes(cur);   // (the Tab key stops at the chip that is on; where none is, at the first)
+  return values.map((v, vi) => {
+    const why = none && !disabled && v !== cur ? none(v) : '';
+    return `<button type="button" class="tc-chip" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}">${swatch ? `<i class="tc-sw" style="background:${swatch(v)}"></i>` : ''}${esc(text(v))}</button>`;
+  }).join('');
+}
+
+/** Into how many parts the period is cut. */
+function partsRow(v, { dis, hasTime }) {
+  const m = v.m, list = dis || !v.parts.length ? TIME_PARTS : v.parts, turned = v.rev.some(Boolean);
+  // (his notes of Sun 20 Dec 2026, 09:00 and 11:52: the known-reversals row is gone; reversals are toggled on each generator's own switch below)
+  return rowHtml('tc-m-lab', 'Period ÷', chipsHtml({
+    act: 'm', values: list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y), cur: m, text: String, title: (x) => `Offsets in ${partWord(x)} of the period`, disabled: dis,
+    none: (x) => (hasTime(x) ? '' : turned ? `No offsets in ${partWord(x)} of the period under this reversal` : `No offsets in ${partWord(x)} of the period on this surface`),
+  }));
+}
+
+/** How many colours. */
+function colorsRow(v, { dis, hasSet }) {
+  return rowHtml('tc-n-lab', 'Colors', chipsHtml({
+    act: 'n', values: COLOR_COUNTS, cur: v.n, text: String, title: (x) => `${x} colors`, disabled: dis,
+    // (an odd count on mirrors can have a permutation, but never a nonzero offset)
+    none: (x) => {
+      if (v.empty.includes(x)) return `No coloring of this surface in ${x} colors`;
+      return !v.a.generic && !hasSet(x) ? `No offsets in ${x} colors` : '';
+    },
+  }));
+}
+
+/** Which set of generators, where the surface has more than one. */
+function setsRow(v, dis) {
+  if (v.sets.length < 2) return '';
+  return rowHtml('tc-sets-lab', 'Generators', v.sets.map((s, i) => {
+    const text = setLabel(s);
+    return `<button type="button" class="tc-chip tc-setchip" role="radio" aria-checked="${i === v.set}" tabindex="${i === v.set ? 0 : -1}" data-act="set" data-val="${i}"${dis ? ' disabled' : ''} aria-label="${esc(text)}" title="${esc(text + (i ? ' (minimal set)' : ' (standard set)'))}">${setDiagramHtml(s, v.setNames && v.setNames[i])}</button>`;
+  }).join(''), ' tc-sets');
+}
+
+// ---- a generator's row: what it adds to the row's class, and what follows the generator's name in it
+
+/** Under Time: the way the generator's time runs, and its offset. */
+function timeRow(v, i, name, { dis }) {
+  const m = v.m, openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0];
+  // (the way this generator's time runs: a switch. Gray, and it says why, where no map of the group turns it.
+  //  It looks as a chip looks and is none, `tc-dir` alone: a chip of a generator's row is a value on offer,
+  //  and the keys, the checks and the tools that count a row's chips go by that.)
+  const back = !!v.rev[i], why = !dis && !back && !v.canTurn[i] ? `No time reversal for ${name} on this surface` : '';
+  const dir = `<button type="button" class="tc-dir" role="switch" aria-checked="${back}" data-act="dir" data-gen="${i}"${dis ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || `${name}: time runs ${back ? 'backwards' : 'forwards'}`)}" aria-label="${esc(`Time reversal of ${name}`)}">${timeDirSvg(back)}</button>`;
+  const say = (x) => (back ? (x ? `${name}: backwards, ${fracText(x, m)} of a period later` : `${name}: backwards`) : (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`));
+  const chips = chipsHtml({ act: 'time', gen: i, values: openVals, cur: v.a.m === m ? (v.a.time[i] || 0) % m : 0, text: (x) => fracText(x, m), title: say, disabled: dis || openVals.length < 2 });
+  // (more than four offsets on offer stand on a line of their own, under the name and the switch: beside
+  //  them they left what the generator is no room, and the word ran under the switch. Four do so where the
+  //  card is narrow and its keys are a finger's, which is his iPad: page.css)
+  return [` tc-gen-time${openVals.length > 4 ? ' tc-gen-many' : openVals.length === 4 ? ' tc-gen-four' : ''}`, `${dir}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chips}</span>`];
+}
+
+/** Under Color: by how many colours the generator moves each on. */
+function colorRow(v, i, name, { dis }) {
+  const n = v.n, openVals = !dis ? offsetsOpen(v.rows, v.k, n, i) : [0];
+  const chips = chipsHtml({
+    act: 'col', gen: i, values: openVals, cur: v.a.n === n ? (v.a.col[i] || 0) % n : 0, disabled: dis || openVals.length < 2, swatch: (x) => inkCss(n, x),
+    text: (x) => (x ? '+' + x : '0'), title: (x) => (x ? `${name}: every color ${x} on` : `${name}: every color stays`),
+  });
+  return ['', `<span class="tc-chips" role="radiogroup" aria-label="The color offset of ${esc(name)}">${chips}</span>`];
+}
+
+/** Under Color with "Any permutation" on: the generator's permutation of the colours. */
+function permRow(v, i, name, { dis, shownPerms }) {
+  const n = v.n;
+  return [' tc-gen-perm', permStripHtml(i, permAt(shownPerms, i, n), !dis ? tcValidPerms(v.base, v.set, n, i) : [permId(n)], n, name, dis)];
+}
+
+/**
+ * Compact horizontal strip of valid permutations for one generator: cycles written in colours instead of numbers
+ * (his notes of Mon 14 Dec 2026, 15:11 & 20:56: "a compact selector which gives me a list of valid permutations ...
+ * scroll through them horizontally ... use the cycle notation, but instead of numbers, use colors").
+ */
+function permStripHtml(gen, curP, valid, n, name, dis) {
+  const curKey = curP.join('.');
+  const list = valid.length ? (valid.some((q) => q.join('.') === curKey) ? valid : [valid[0], curP, ...valid.slice(1)]) : [curP];
+  const off = dis || list.length < 2;
+  const chips = list.map((q) => {
+    const valKey = q.join('.'), on = valKey === curKey, cycText = permCycles(q), cycs = permCycleGroups(q);
+    const inner = cycs.length
+      ? cycs.map((cyc) => `<span class="tc-pcyc"><span class="tc-ppar" aria-hidden="true">(</span>${cyc.map((c) => `<i class="tc-pdot" style="background:${inkCss(n, c)}"></i>`).join('')}<span class="tc-ppar" aria-hidden="true">)</span></span>`).join('')
+      : '<span class="tc-pid" aria-hidden="true">e</span>';
+    return `<button type="button" class="tc-chip tc-pchip" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-act="perm" data-gen="${gen}" data-val="${valKey}"${off ? ' disabled' : ''} title="${esc(name + ': ' + cycText)}" aria-label="${esc(name + ': ' + cycText)}">${inner}</button>`;
+  }).join('');
+  return `<div class="tc-perm-strip" role="radiogroup" data-gen="${gen}" aria-label="The permutation of ${esc(name)}">${chips}</div>`;
+}
+
+/** The generators, a row to each. */
+function gensHtml(v, which, ctx) {
+  const row = which === 'time' ? timeRow : v.a.generic ? permRow : colorRow;
+  return `<div class="tc-gens${which === 'time' ? ' tc-gens-time' : ''}" role="group" aria-label="The generators">` + v.gens.map((g, i) => {
+    // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
+    //  it is in a word or three, on every row, as before: a hand and the checks find a row by it)
+    const nm = shown(v, i), name = nm.label, lab = genLabel(g.what), [more, body] = row(v, i, name, ctx);
+    const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what) + ' · right-click to centre')}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
+    return `<div class="tc-gen${i === ctx.pinned ? ' pinned' : ''}${more}" data-gen="${i}">${head}${body}</div>`;
+  }).join('') + `</div>`;
+}
+
+/** The box that gives each generator a permutation of its own. It cannot be put down where a surface has no offset at all. */
+function anyBoxHtml(v, dis) {
+  const onlyPerms = !dis && v.a.generic && !v.turn;
+  return `<label class="tc-any"><input type="checkbox" id="tc-generic" data-act="generic"${v.a.generic ? ' checked' : ''}${dis || onlyPerms ? ' disabled' : ''}${onlyPerms ? ' title="No offsets here"' : ''}><span>Any permutation</span></label>`;
+}
+
+/**
+ * The body of one tab, 'color' or 'time', as `html`; and what the foot goes by: `plainHere`, nothing is on in this half;
+ * `waits`, a draft is up; `half`, what the card says of a half with nothing on (tc-open.js, plainHalf), or null; `bare`,
+ * that is all there is of it.
+ */
+export function panelHtml(v, which, ctx) {
+  const time = which === 'time', plainHere = time ? ctx.plainTime : ctx.plainColor, waits = !time && !!ctx.draft;
+  const half = ctx.dis || !plainHere || waits ? null : plainHalf(which, { ...v, here: time ? ctx.hasTime(v.m) : ctx.hasSet(v.n), generic: v.a.generic });
+  const bare = !!half && half.bare;
+  const html = bare ? '' : (time ? partsRow(v, ctx) : colorsRow(v, ctx)) + setsRow(v, ctx.dis) + gensHtml(v, which, ctx) + (time ? '' : anyBoxHtml(v, ctx.dis));
+  return { html, half, bare, plainHere, waits };
+}
+
+/** The two tabs, or the one, and the key that shuts the card. */
+function headHtml(tab, { noTime, plainColor, plainTime }) {
+  const on = '<i class="tc-on" aria-hidden="true"></i>';
+  // (Color first, Time second: his note of Mon 14 Dec 2026, 14:25, "maybe the color should be the first choice, and time the second")
+  return `<div class="tc-head"><div class="tc-tabs${noTime ? ' one' : ''}" role="tablist" aria-label="${noTime ? 'Color' : 'Color or time'}">`
+    + `<button type="button" class="tc-tab" role="tab" id="tc-tab-color" data-act="tab" data-tab="color" aria-selected="${tab === 'color'}" aria-controls="tc-panel" tabindex="${tab === 'color' ? 0 : -1}">Color${plainColor ? '' : on}</button>`
+    + (noTime ? '' : `<button type="button" class="tc-tab" role="tab" id="tc-tab-time" data-act="tab" data-tab="time" aria-selected="${tab === 'time'}" aria-controls="tc-panel" tabindex="${tab === 'time' ? 0 : -1}">Time${plainTime ? '' : on}</button>`) + `</div>`
+    + `<button class="btn-icon tc-shut" type="button" id="tc-close" data-act="close" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>`;
+}
+
+/**
+ * What the card has to say: why nothing can be set; a gray count's reason; a draft's trouble, or the fluid's.
+ * (No "Index N: ..." footer line: his note of Mon 14 Dec 2026, 21:11, "get rid of the group row and the text below that says index something".)
+ */
+function noteOf(v, tab, { half, bare }, { draft, whyNot, problem }) {
+  let note = '', tone = '';
+  if (v.wait) note = 'One moment: the Jets are getting ready.';
+  else if (v.off) { note = v.off; tone = 'warn'; }
+  else if (bare) note = half.note;
+  else if (whyNot) note = whyNot + '.';   // (a gray count was pressed: why it is gray, for a moment)
+  else if (draft && tab === 'color') { note = 'Not on the picture yet: ' + draft.bad + '.'; tone = 'warn'; }
+  else if (problem && !tcIsPlain(v.a)) { note = problem; tone = 'warn'; }
+  else if (half) note = half.note;
+  return { note, tone };
+}
+
+/** The whole card, with `tab` in front. */
+export function cardHtml(v, tab, ctx) {
+  const panel = panelHtml(v, tab, ctx), { note, tone } = noteOf(v, tab, panel, ctx);
+  const clear = `<button type="button" class="tc-key" data-act="none"${panel.plainHere && !panel.waits && !(tab === 'color' && v.a.generic && v.turn) ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time, no reversal' : 'No coloring'}">Clear</button>`;
+  return headHtml(tab, ctx)
+    + `<div class="tc-panel" id="tc-panel" role="tabpanel" aria-labelledby="tc-tab-${tab}">${panel.html}</div>`
+    + `<div class="tc-foot"><p class="tc-note${tone ? ' ' + tone : ''}" id="tc-note" role="status">${esc(note)}</p>${panel.bare ? '' : clear}</div>`;
+}

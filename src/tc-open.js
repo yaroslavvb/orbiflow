@@ -63,6 +63,9 @@ export function tcSummary(a = tcGet(), timed = true) {
   return out.join(' · ');
 }
 
+/** No generator moves a colour in the assignment `a`. */
+export const noColoring = (a) => (a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n));
+
 const keyOffCache = new Map();
 /**
  * Why the bar's Time + Color key has nothing to set on this surface and print, or '' when something can be set
@@ -75,9 +78,8 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
   if (m.st && m.st.colorSym) return 'This surface has a coloring of its own';
   const sig = tcSigOf(m);
   if (a && a.sig === sig && !tcIsPlain(a)) {
-    const plainCol = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
     const plainTime = !a.time.some((x) => x % a.m) && !(a.rev || []).some(Boolean);
-    if (!plainCol || (!still && !plainTime)) return '';
+    if (!noColoring(a) || (!still && !plainTime)) return '';
   }
   if (!base) return '';
   const ckey = sig

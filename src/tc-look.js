@@ -1,0 +1,111 @@
+// tc-look.js — the surface as Time + Color's card (tc-ui.js) needs it: its generators with their names, their relations,
+// the assignment that is on, and which counts have anything to set.
+
+import { tcGet, tcFresh } from './tc-store.js';
+import { tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
+import { offsetsOpen, countOpen, permId } from './tc-group.js';
+import { tcSigOf } from './fluid-domain.js';
+import { createGenNamer, namesOf, wordName } from './gen-names.js';
+import { COLOR_COUNTS, TIME_PARTS, openingOf } from './tc-open.js';
+
+/** A generator's number for each of `k` generators: 0 where the list has none. */
+export const pad = (arr, k) => Array.from({ length: k }, (_, i) => arr[i] || 0);
+
+/** Generator `i`'s permutation of `n` colours in a list of them: none of them moves where the list has none for that count. */
+export const permAt = (perms, i, n) => (perms && Array.isArray(perms[i]) && perms[i].length === n ? perms[i] : permId(n));
+
+/** The name the card shows for generator `i` of the view `v`: gen-names.js's ({ label, icon, ends }). */
+export const shown = (v, i) => (v.names && v.names[i]) || wordName(v.gens[i].what.type, 0, v.gens[i].what.order);
+
+/** A view with no generator in it, and so with nothing to set. */
+const bareView = (a) => ({
+  off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [],
+  rev: [], pat: '', trows: [], turnings: [], canTurn: [],
+});
+
+/**
+ * page: the page's state; getBase(): the surface's own domain for the fluid, or null while there is none.
+ *   look()          the surface as the card needs it now, a view:
+ *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, m,
+ *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), and openingOf's }
+ *   countsOf(v, dis) which counts have anything to set in it: hasSet(colors), hasTime(parts of the period)
+ */
+export function createTcLook({ page, getBase }) {
+  const openMemo = { key: '', at: new Map() };   // (which counts have anything to set, for the surface and set that are up)
+  let opening = { sig: '', of: null };           // (openingOf, kept by the surface)
+  // (the ways time can be turned round, and which generators any of them turns: by the piece's own relations. Not by
+  //  the surface's name: a way is said by the generators' places, and a slider can change which mirror stands at
+  //  which place while the name stays. On ∗3232 the ways are 0000 1010 0101 1111 where its first cut is short and
+  //  0000 1100 0011 1111 past 0.075 of the slider's way, and the row went on offering the first.)
+  let turnMemo = { rows: null, list: [], can: [] };
+  const timeMemo = new WeakMap();                // (which periods have an offset to set under a reversal: by the relations it twists)
+
+  // The names of the generators that are up (gen-names.js): each the Fenchel–Nielsen name of the feature it belongs
+  // to, as Play's list and Reload's say it (his word of Thu 17 Dec 2026: "I should use the same names everywhere").
+  // Until then a row said a letter and a word, "b, 3-fold rotation". Found once for a piece and a set: the namer asks
+  // the picture's scene which feature each generator keeps in place.
+  // (every set of the piece is named in the one pass that makes the namer: it tells the generators by the picture as
+  //  it stands then, and the picture moves)
+  let nameMemo = { base: null, sets: [] };
+  function namesFor(m, base, grp, sets) {
+    if (nameMemo.base === base && nameMemo.sets.length === sets.length) return nameMemo.sets;
+    let namer = null;
+    try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = null; }
+    const named = sets.map((gens) => {
+      let names = null;
+      try { names = namer ? namesOf(namer, gens) : null; } catch { names = null; }
+      return names || gens.map((g) => wordName(g.what.type, 0, g.what.order));
+    });
+    nameMemo = { base, sets: named };
+    return named;
+  }
+
+  const mine = () => { const a = tcGet(), m = page.view.m; return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
+
+  function look() {
+    const m = page.view.m;
+    if (!m || m.kind === 'B') return { ...bareView(tcFresh()), sig: '', off: 'No pattern on this surface.' };
+    const sig = tcSigOf(m), base = getBase(), a = mine();
+    if (!base) return { ...bareView(a), sig, wait: true };
+    const grp = tcGroup(base), sets = tcGenSets(base), set = a.set < sets.length ? a.set : 0, gens = sets[set] || [];
+    // (a surface with no symmetry at all, the sphere 1 or the rosette •, has a group of one element and nothing to set)
+    if (!gens.length) return { ...bareView(a), sig, base };
+    const off = m.st && m.st.colorSym ? 'This surface has a coloring of its own.' : '';
+    const rows = tcRows(base, set), k = gens.length;
+    if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
+    const o = opening.of;
+    // (which generators turn time round, and the relations of the offsets in time as those turns make them: a
+    //  generator that turns time round changes the sign of what follows it in a relation. `rows` stay the colours'.)
+    const rev = pad(a.rev || [], k).map((x) => (x ? 1 : 0)), pat = rev.join('');
+    const trows = rev.some(Boolean) ? tcRows(base, set, rev) : rows;
+    // (every way time can be turned round here, and whether any of them turns a given generator: a turning is an
+    //  offset in halves by another name, so the same relations say it)
+    if (turnMemo.rows !== rows) turnMemo = { rows, list: tcTurnings(base, set).list.map((r) => r.join('')), can: gens.map((_, i) => offsetsOpen(rows, k, 2, i).length > 1) };
+    const setNames = namesFor(m, base, grp, sets);
+    // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
+    return { sig, base, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
+  }
+
+  // (a count that gives no generator an offset to take has nothing to set, and its chip is gray: his note of Fri 11
+  //  Dec 2026, 11:36, "if a period has no possible settings, gray it out". Found once for a surface and a set of
+  //  generators, and kept: the relations do not change under the sliders.)
+  function countsOf(v, dis) {
+    const setKey = v.sig + '|' + (v.set || 0), none = dis || !v.k;
+    if (openMemo.key !== setKey) { openMemo.key = setKey; openMemo.at = new Map(); }
+    const hasSet = (cnt) => { if (none) return true; if (!openMemo.at.has(cnt)) openMemo.at.set(cnt, countOpen(v.rows, v.k, cnt)); return openMemo.at.get(cnt); };
+    // (the same of the offsets in time, which go by the relations as the turnings that are on make them.
+    //  With none on they are the colours' relations and are kept as those are; under a reversal they are kept by the
+    //  twisted relations themselves, which a slider that moves a mirror to another place changes.)
+    const hasTime = (cnt) => {
+      if (none) return true;
+      if (!v.rev.some(Boolean)) { const at = 't|' + cnt; if (!openMemo.at.has(at)) openMemo.at.set(at, countOpen(v.trows, v.k, cnt)); return openMemo.at.get(at); }
+      let kept = timeMemo.get(v.trows);
+      if (!kept) timeMemo.set(v.trows, kept = new Map());
+      if (!kept.has(cnt)) kept.set(cnt, countOpen(v.trows, v.k, cnt));
+      return kept.get(cnt);
+    };
+    return { hasSet, hasTime };
+  }
+
+  return { look, countsOf };
+}

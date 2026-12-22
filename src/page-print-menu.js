@@ -1,6 +1,5 @@
 // page-print-menu.js — the list of prints, its key, and the settings that a print has of its own.
 
-import { sigText } from './model.js';
 import { afterTap, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { tcSummary } from './tc-open.js';
@@ -9,7 +8,7 @@ import { JETS_VISCOSITY } from './viscosity.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { wheelSlide } from './wheel-slide.js';
 import { hasPants, pantsCutNames } from './pants-cuts.js';
-import { dispatchUiNoop, showKeyNote } from './key-note.js';
+import { noopOn, showKeyNote } from './key-note.js';
 
 /**
  * Compute responsive print-menu height clamp and 2-column compact fallback so bottom entries (the Ripples, the Clocks)
@@ -487,8 +486,7 @@ export function createPrintMenuUI(deps) {
     const isOpen = typeof deps.isTimeColorOpen === 'function' && !!deps.isTimeColorOpen();
     if (!isOpen && printTcEl.dataset.none === '1') {
       showKeyNote(printTcEl, printTcEl.dataset.why || 'No offsets here');
-      const m = page.view.m;
-      dispatchUiNoop('print-tc', m ? sigText(m) : '', 'none');
+      noopOn(page, 'print-tc', 'none');
       return;
     }
     if (deps.toggleTimeColor) deps.toggleTimeColor();

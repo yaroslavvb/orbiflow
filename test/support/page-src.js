@@ -45,6 +45,9 @@ export const LOOP_PARTS = [
 export const loopSrc = () => ['src/page-loop.js', ...LOOP_PARTS].map(read).join('\n');
 
 /** The files of Time + Color's card, in the order they stood in when they were one (tc-ui.js). */
-export const TC_PARTS = ['src/tc-marks.js', 'src/tc-open.js', 'src/tc-ui.js'];
+export const TC_PARTS = [
+  'src/tc-marks.js', 'src/tc-open.js', 'src/tc-look.js', 'src/tc-panel.js', 'src/tc-edit.js', 'src/tc-hover.js',
+  'src/tc-stand.js', 'src/tc-ui.js',
+];
 
 export const tcSrc = () => TC_PARTS.map(read).join('\n');

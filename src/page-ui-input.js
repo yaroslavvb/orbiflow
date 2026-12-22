@@ -1,6 +1,6 @@
 // page-ui-input.js — the page's keys: the listeners of the bar, the tabs, the keyboard, the window and the address.
 
-import { makeModel, sigOf, sigText } from './model.js';
+import { makeModel, sigOf } from './model.js';
 import { chartOf } from './chart.js';
 import { sphereChartOf } from './sphere-chart.js';
 import { euclidSubtype } from './euclid-chart.js';
@@ -8,7 +8,7 @@ import { toyOf } from './toy.js';
 import { parseToplineParam } from './page-meter.js';
 import { parseSyncConfig } from './vsync.js';
 import { parseTierConfig } from './governor.js';
-import { dispatchUiNoop, showKeyNote } from './key-note.js';
+import { noopOn, showKeyNote } from './key-note.js';
 import { installPenTapNormalizer } from './page-pen.js';
 
 /** Do the keys go to a field that is being typed in? */
@@ -210,10 +210,7 @@ export function installPageInputListeners(deps) {
     page.choice.openCut = Number(card.dataset.cut); syncOpen();
   }, true);
 
-  const curSigText = () => {
-    try { const m = page.view.m; return m ? sigText(m) : ''; } catch { return ''; }
-  };
-  const emitNoop = (control, reason) => dispatchUiNoop(control, curSigText(), reason);
+  const emitNoop = (control, reason) => noopOn(page, control, reason);
 
   // A few words beside a key, for the two seconds they take to read: why a press did nothing. Over the key where there
   // is room, and never on another one (float-place.js).
