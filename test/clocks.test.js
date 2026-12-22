@@ -497,7 +497,7 @@ test('under a slider the scroll goes with its piece: it does not turn over, and 
 });
 
 test('Peirce\'s map from the table is the map', async () => {
-  const { peirceOf } = await import('../src/clocks-view.js'), { s2ToPeirce } = await import('../src/sphere-chart.js');
+  const { peirceOf } = await import('../src/peirce-table.js'), { s2ToPeirce } = await import('../src/sphere-chart.js');
   let worst = 0, seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, a = [0, 0], b = [0, 0];
   for (let i = 0; i < 40000; i++) {
@@ -950,7 +950,7 @@ test('an upper half-plane swipe keeps the approaching edge inside the previous C
 // out in one frame, and came in likewise: it was left out by the size things have at its middle, which lay outside, and
 // the hyperbolic charts show things larger towards the picture's middle.
 test('a scroll is drawn while any part of it may stand in the picture, in every chart that draws it whole', async () => {
-  const { carrier } = await import('../src/clocks-view.js'), { CHARTS, chartGeom, straightRim } = await import('../src/chart.js'), { euclidChartGeom } = await import('../src/euclid-chart.js');
+  const { carrier } = await import('../src/chart-carrier.js'), { CHARTS, chartGeom, straightRim } = await import('../src/chart.js'), { euclidChartGeom } = await import('../src/euclid-chart.js');
   const one = [1, 0, 0, 0, 1, 0, 0, 0, 1], W = 421, H = 421, o = [0, 0, 0, 0], q = [0, 0, 0, 0];
   const charts = [
     ...CHARTS.map((chart) => ['H', chart, carrier({ hypGeom: () => chartGeom(chart, W, H, 0, 2) }, 'H')]),

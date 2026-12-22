@@ -31,7 +31,10 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces, roomAt } from './clocks.js';
-import { carrier, clockInk, peirceOf, ptInPoly } from './clocks-view.js';
+import { clockInk } from './ink-palette.js';
+import { carrier } from './chart-carrier.js';
+import { peirceOf } from './peirce-table.js';
+import { ptInPoly } from './clocks-outline.js';
 import { fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';

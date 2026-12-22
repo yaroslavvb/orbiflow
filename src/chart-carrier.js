@@ -1,0 +1,195 @@
+// chart-carrier.js — how the pane's chart carries a point of the model to the screen, for the prints that lay points of
+// their own there: the Clocks and the Scrolls (clocks-view.js), and what he drew (draw-view.js). The charts themselves are
+// in chart.js, sphere-chart.js and euclid-chart.js.
+
+import { deepProjectInto } from './hyp-deep-zoom.js';
+import { projectSphereInto } from './sphere-chart.js';
+import { projectSphereCompat } from './sphere-draw.js';
+import { projectEuclidInto } from './euclid-chart.js';
+
+/**
+ * How a point of the picture's model goes to the screen, with nothing made on the way.
+ *   put(P, x, out)   the place of the point P x (P a copy's matrix, x a point of the home copy): out[0], out[1] css
+ *                    pixels, out[2] how many pixels a unit of length is there, out[3] how far in front of a limb the
+ *                    point stands (negative: behind it). Gives 1 where the chart shows the point; 2 where it is
+ *                    behind a limb, and then the place is the point of the limb it is hidden behind; 0 where the
+ *                    chart has no place for it.
+ *   space(P, x, t)   the point itself, into t
+ *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
+ *   limb             { cx, cy, R }: the circle a globe ends at, or null
+ *   peirce           the chart's geometry where it is Peirce's square, or null
+ *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
+ *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
+ *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
+ *                    with a good part of itself, and went out (and came in) in one frame while he zoomed (his note of
+ *                    Fri 11 Dec 2026, 22:04: it "just appears and disappears").
+ * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
+ * pane has none of them.
+ */
+export function carrier(disc, kind) {
+  const fine = (out) => Number.isFinite(out[0]) && Number.isFinite(out[1]) && Math.abs(out[0]) < 1e7 && Math.abs(out[1]) < 1e7;
+  const t = [0, 0, 0];
+  const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
+  const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
+  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, reach: (P, x, r, k) => r * k };
+  // (a point behind a limb: the point of the limb it is hidden behind)
+  const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
+  if (kind === 'H' && typeof disc.hypGeom === 'function') {
+    const G = disc.hypGeom();
+    // (a step s towards the middle makes things e^s larger at most: in the disc, in the half-plane, and, for the
+    // larger of its two scales, which is k √z at the height z, in Klein's chart)
+    const reach = (P, x, r, k) => {
+      const far = k * (Math.exp(r) - 1);
+      return G.chartId === 2 ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
+    };
+    let put;
+    if (G.deep) {
+      const pTmp = [0, 0, 1];
+      put = (P, x, out) => {
+        const x0 = x[0], x1 = x[1], x2 = x[2];
+        const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+        pTmp[0] = px; pTmp[1] = py; pTmp[2] = Math.sqrt(1 + px * px + py * py);
+        deepProjectInto(G.deep, G.W, G.H, pTmp, out);
+        out[3] = 1;
+        return fine(out) ? 1 : 0;
+      };
+      return { ...base, uhp: false, rim: null, reach, put };
+    }
+    if (G.chartId === 1) {
+      const { cosA, sinA, S, cx, y0 } = G;
+      put = Math.abs(sinA) < 1e-12 && cosA > 0
+        ? (P, x, out) => {
+          const x0 = x[0], x1 = x[1], x2 = x[2];
+          const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+          const d = Math.sqrt(1 + px * px + py * py) - py, k = S / (d > 1e-9 ? d : 1e-9);
+          const ox = cx + k * px, oy = y0 - k;
+          out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
+          return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+        }
+        : (P, x, out) => {
+          const x0 = x[0], x1 = x[1], x2 = x[2];
+          const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+          const pz = Math.sqrt(1 + px * px + py * py);
+          const rx = cosA * px - sinA * py, ry = sinA * px + cosA * py;
+          const d = pz - ry, k = S / (d > 1e-9 ? d : 1e-9);
+          const ox = cx + k * rx, oy = y0 - k;
+          out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
+          return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+        };
+    } else if (G.chartId === 2) {
+      const { cx, cy, Rpx } = G;
+      put = (P, x, out) => {
+        const x0 = x[0], x1 = x[1], x2 = x[2];
+        const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+        const z = Math.sqrt(1 + px * px + py * py), invZ = 1 / (z > 1 ? z : 1);
+        const ox = cx + Rpx * px * invZ, oy = cy - Rpx * py * invZ;
+        out[0] = ox; out[1] = oy; out[2] = (Rpx * invZ) / Math.sqrt(z > 1 ? z : 1); out[3] = 1;
+        return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+      };
+    } else if (G.chartId === 4) {
+      const { cx, cy, S, upright } = G;
+      put = (P, x, out) => {
+        const x0 = x[0], x1 = x[1], x2 = x[2];
+        const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+        const c = Math.hypot(1, py), bx = Math.asinh(px / c), by = Math.atan(py), k = S / c;
+        const ox = upright ? cx - S * by : cx + S * bx;
+        const oy = upright ? cy - S * bx : cy - S * by;
+        out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
+        return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+      };
+    } else {
+      const { cx, cy, Rpx } = G;
+      put = (P, x, out) => {
+        const x0 = x[0], x1 = x[1], x2 = x[2];
+        const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+        const k = Rpx / (1 + Math.sqrt(1 + px * px + py * py));
+        const ox = cx + k * px, oy = cy - k * py;
+        out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
+        return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+      };
+    }
+    return { ...base, uhp: G.chartId === 1, rim: G.chartId !== 1 && G.chartId !== 4 ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === 2 } : null, reach, put };
+  }
+  if (kind === 'S' && typeof disc.sphereGeom === 'function') {
+    const G = disc.sphereGeom(), chart = disc.sphereChart;
+    if (chart === 'globe') {
+      const R = G.Rpx, cx = G.cx, cy = G.cy;
+      return {
+        ...base, pieces: true, limb: { cx, cy, R },
+        put: (P, x, out) => { at(P, x); out[2] = R; out[3] = t[2]; if (t[2] < 0) return hide(out, cx, cy, R, t[0], t[1]); out[0] = cx + R * t[0]; out[1] = cy - R * t[1]; return 1; },
+      };
+    }
+    if (chart === 'peirce') {
+      return { ...base, pieces: true, peirce: G, put: (P, x, out) => { at(P, x); projectSphereInto(G, t, out); out[3] = 1; return fine(out) ? 1 : 0; } };
+    }
+    if (chart === 'projdisc') {
+      const R = G.Rpx, cx = G.cx, cy = G.cy;
+      return {
+        ...base, pieces: true, limb: { cx, cy, R },
+        put: (P, x, out) => {
+          at(P, x);
+          if (t[2] < 0) { out[2] = R; out[3] = t[2]; return hide(out, cx, cy, R, t[0], t[1]); }
+          const k = R / (1 + t[2]);
+          out[0] = cx + k * t[0]; out[1] = cy - k * t[1]; out[2] = k; out[3] = t[2];
+          return 1;
+        },
+      };
+    }
+    if (chart === 'lambert') {
+      const R = G.Rpx, cx = G.cx, cy = G.cy;
+      return {
+        ...base, pieces: true, limb: { cx, cy, R },
+        put: (P, x, out) => {
+          at(P, x);
+          if (t[2] < -0.995) return 0;
+          projectSphereCompat(G, t, out);
+          out[3] = 1;
+          return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0;
+        },
+      };
+    }
+    // (stereographic: the point opposite the middle is nowhere, and what lies close to it is far off the picture)
+    return { ...base, pieces: true, put: (P, x, out) => { at(P, x); if (t[2] < -0.9995) return 0; projectSphereInto(G, t, out); out[3] = 1; return Number.isFinite(out[0]) && Number.isFinite(out[1]) ? 1 : 0; } };
+  }
+  if (kind === 'E' && disc.euclidChart !== 'plane' && typeof disc.euclidGeom === 'function') {
+    const G = disc.euclidGeom();
+    if (G.chartId === 2) {
+      // (the plane on Riemann's sphere, seen as a globe: euclid-chart.js, projectEuclidInto, with the far side told apart)
+      const R = G.riemannView, sr = G.stereoR, Rp = G.Rpx, cx = G.cx, cy = G.cy;
+      return {
+        ...base, pieces: true, limb: { cx, cy, R: Rp },
+        put: (P, x, out) => {
+          at(P, x);
+          const ax = t[0] / sr, ay = t[1] / sr, a2 = ax * ax + ay * ay, inv = 1 / (1 + a2), qx = 2 * ax * inv, qy = 2 * ay * inv, qz = (1 - a2) * inv;
+          const s0 = R[0] * qx + R[1] * qy + R[2] * qz, s1 = R[3] * qx + R[4] * qy + R[5] * qz, s2 = R[6] * qx + R[7] * qy + R[8] * qz;
+          out[2] = ((2 * Rp) / sr) * inv * (0.82 + 0.18 * Math.max(0, s2)); out[3] = s2;
+          if (s2 < 0) return hide(out, cx, cy, Rp, s0, s1);
+          out[0] = cx + Rp * s0; out[1] = cy - Rp * s1;
+          return 1;
+        },
+      };
+    }
+    const ring = G.chartId === 3 ? G : null;
+    // (the plane as a disc: its larger scale, across the way to the middle, at the nearest place the scroll reaches)
+    const reach = G.chartId === 1 ? (P, x, r) => {
+      at(P, x);
+      return (r * G.Rpx) / Math.hypot(G.projR, Math.max(0, Math.hypot(t[0], t[1]) - r));
+    } : base.reach;
+    return { ...base, ring, reach, put: (P, x, out) => { at(P, x); projectEuclidInto(G, t, out); out[3] = 1; return fine(out) && out[2] > 0 ? 1 : 0; } };
+  }
+  if (kind === 'E') {
+    // (the plane as it lies: a place and a scale, read off two points)
+    const o = disc.toScreen([0, 0, 1]), e = disc.toScreen([1, 0, 1]);
+    if (!o || !e) return null;
+    const sc = e[0] - o[0];
+    return { ...base, rigid: true, put: (P, x, out) => { at(P, x); out[0] = o[0] + sc * t[0]; out[1] = o[1] - sc * t[1]; out[2] = sc; out[3] = 1; return fine(out) ? 1 : 0; } };
+  }
+  return null;
+}
+
+/**
+ * How far in front of the limb (`put`'s out[3]) the middle of a scroll that reaches r stands at least, on a globe of
+ * the sphere, while any of it may show: a globe scroll fits inside this spherical cap, including the small
+ * differences between its levels of detail. −Infinity on the other charts.
+ */
+export const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math.sin(Math.min(1.5, r * 1.02)) - 1e-6 : -Infinity);
