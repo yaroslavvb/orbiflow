@@ -17,6 +17,7 @@ import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, diric
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
+import { nowMs } from './browser.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
@@ -860,7 +861,7 @@ export function createTcOverlay(deps) {
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
     shown = { M: Array.from(M), shapes: null, fig: null, copies: null, grp: null, fillHome: look.fillHome, fillImage: look.fillImage };
     drawnKey = '';
-    t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    t0 = nowMs();
     canvas.hidden = false;
     deps.onChange?.();
     if (!raf) raf = requestAnimationFrame(tick);

@@ -30,6 +30,7 @@ import {
   createGlBuffer, createColorTex, attachTex2D, coarsePointer, fenceMetrics, sizeCanvas,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
+import { nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
 
@@ -1094,7 +1095,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const p = programFor(K);
       if (!p) return false;
       last = args;
-      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+      const t0 = nowMs();
       const raw = W * H * dpr * dpr, most = areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
       const tier = Number.isFinite(args.tier) ? args.tier : 0;
@@ -1193,7 +1194,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       log.frames++; log.count = count; log.culled = packed - count; log.w = wPx; log.h = hPx; log.kind = K; log.chart = K === 'S' ? view.sphereGeom.chart : view.chart || '';
       log.scale = +(wPx / fullW).toFixed(3);
       log.ppt = +(fullW / Math.max(1, wPx)).toFixed(3);
-      log.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
+      log.ms = nowMs() - t0;
       log.shutTaps = shutTaps; log.shutN1 = shutN1; log.shutN2 = shutN2;
       log.blurActive = shutTaps > 0; log.blurTaps = shutTaps; log.blurPasses = blurPasses; log.blurJitter = blurJitter;
       log.fboPasses = fbo ? (blurPasses + 1) : 1;

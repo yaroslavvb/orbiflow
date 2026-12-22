@@ -19,6 +19,7 @@
 // and handed over once for each. Nothing of that context's state is left changed but what the Clocks' mesh
 // leaves too (clocks-mesh-gl.js): the texture and the unit that were up are put back.
 
+import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
 import { linkProgram, setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
 
@@ -255,22 +256,21 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     } else gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    const clk = () => (typeof performance !== 'undefined' ? performance.now() : 0);
     let tp = 0, tu = 0;
     for (let v = 0; v < layers; v++) {
-      const a = clk();
+      const a = nowMs();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, cell, cell);
       paint(v, g);
-      const b = clk();
+      const b = nowMs();
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, v, cell, cell, 1, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
       uploads++;
-      tp += b - a; tu += clk() - b;
+      tp += b - a; tu += nowMs() - b;
     }
-    const c = clk();
+    const c = nowMs();
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    madeIn = { paint: tp, upload: tu, mips: clk() - c };
+    madeIn = { paint: tp, upload: tu, mips: nowMs() - c };
     putBack(gl.TEXTURE_2D_ARRAY, was);
     return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
   }

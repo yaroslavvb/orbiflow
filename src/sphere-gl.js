@@ -19,6 +19,7 @@ import { apply3, colorAt, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMaj
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms,
 } from './gl-utils.js';
+import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
 import { blurOnsetRamp, earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
@@ -2920,11 +2921,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // way before the step is a way the picture did not come. (A frame drawn over 60 ms after the last counts as
     // after rest: the globe is not drawn while it stands.)
     const shutterFrames = hasMotion ? (motion.shutter >= 0 ? motion.shutter : motion.open / (motion.frameT > 0 ? motion.frameT : 1 / 60)) : 0;
-    const nowMs = typeof performance !== 'undefined' && performance.now ? performance.now() : 0;
-    const prevTravelPx = nowMs - lastTravelAt <= 60 ? lastTravelPx : 0;
+    const drawnAt = nowMs();
+    const prevTravelPx = drawnAt - lastTravelAt <= 60 ? lastTravelPx : 0;
     const softWant = hasMotion ? softEnd(blurTravel, shutterFrames, prevTravelPx, Math.min(W, H)) : 0;
     lastTravelPx = hasMotion ? blurTravel : 0;
-    lastTravelAt = nowMs;
+    lastTravelAt = drawnAt;
     const globePlan = (chartId === 0 && hasMotion && omega) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
     const fluidMarks = !!(o && o.fluidMarks);
     const wantChartBlur = chartId !== 0 && hasMotion && chartTravel >= 0.75;

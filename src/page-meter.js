@@ -2,6 +2,7 @@
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
 import { loop, later } from './loop.js';
+import { nowMs } from './browser.js';
 import { perf } from './perf.js';
 import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
@@ -207,7 +208,7 @@ export function createPageMeter(deps) {
   // A painter can leave and return while its last completed query stays
   // in the snapshot. Each painter owns a timer and a separate fence ring.
   const gpuCursors = new Map();
-  let viewSwitchStartAt = typeof performance !== 'undefined' ? performance.now() : 0;
+  let viewSwitchStartAt = nowMs();
   let viewSwitchPending = false;
   const isMobile = () => (deps.getIsMobile ? !!deps.getIsMobile() : SYNC_ANDROID);
   const isIdleMobile = () => isMobile() && !!deps.isFidelitySteadyIdle?.();
