@@ -1,8 +1,9 @@
-// What the meters' answers come to over one report (`flush`, skip-log.js), and its GPU measurements. This module never
-// reads the page or the clock.
+// What the meters' and the page's answers come to over one report (`flush`, skip-log.js), and its GPU measurements. This
+// module never reads the page or the clock.
 import { medianSorted, percentileSorted } from './latency.js';
+import { readTopline } from './meter-line.js';
 import { PRIMARY_CAUSES } from './meter-words.js';
-import { gpuTimerMs, round2, round2OrNull, positiveOr0, wholeCount, wholeOr, handoverOf, relMsFromEventTime } from './skip-log-format.js';
+import { gpuTimerMs, round1, round2, round3, round2OrNull, positiveOr0, wholeCount, wholeOr, handoverOf, relMsFromEventTime } from './skip-log-format.js';
 
 const STALL_MS = 250;
 const finiteOr0 = (v) => (Number.isFinite(v) ? v : 0);
@@ -119,6 +120,98 @@ export function allAnomalies(seen, drawGap, reported, burst, episodeStartMs, epi
   }
   if (burst && !all.some((a) => a.kind === 'drs-thrash')) all.push(burst);
   return all;
+}
+
+// What the page tells of itself, in the words of a report. Of these names a number goes in where the page told one, and
+// where `counts` takes it.
+const some = (n) => n > 0, moves = (n) => Math.abs(n) > 1e-4;
+function putNumbers(out, told, names, round, counts = () => true) {
+  for (const name of names) {
+    const n = Number(told[name]);
+    if (Number.isFinite(n) && counts(n)) out[name] = round(n);
+  }
+}
+
+function hexOf(c) {
+  if (!c) return '';
+  if (typeof c === 'string') return c.slice(0, 24);
+  if (!Array.isArray(c) || c.length < 3) return '';
+  const [r, g, b] = c.map(Number), rgb = [r, g, b];
+  if (!rgb.every(Number.isFinite)) return '';
+  const scale = Math.max(r, g, b) <= 1 ? 255 : 1;
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * scale))).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The controls. `noopClicks` are the report's own count of clicks that did nothing. */
+export function uiStateOf(raw, noopClicks) {
+  if (!raw || typeof raw !== 'object') return noopClicks > 0 ? { noopClicks } : null;
+  const out = {};
+  const word = (key, most) => { if (raw[key]) out[key] = String(raw[key]).slice(0, most); };
+  const on = (...keys) => { for (const key of keys) if (raw[key]) out[key] = true; };
+  const told = (key) => { if (raw[key] !== undefined) out[key] = !!raw[key]; };
+  word('mainTab', 16); word('theme', 12);
+  on('framed'); told('marksOn'); on('full');
+  putNumbers(out, raw, ['visc'], round3);
+  if (typeof raw.multiscale === 'boolean') out.multiscale = raw.multiscale;
+  word('fluidMode', 16); told('toplineOn');
+  Object.assign(out, readTopline(raw));
+  word('quality', 20); word('cssPx', 24);
+  on('catalogOpen'); if (raw.catalogOpen) word('catalogCat', 32);
+  on('printMenuOpen', 'printTuning', 'viewsNoteOpen', 'infoOpen', 'zipOpen', 'unfoldOpen', 'hidden', 'idleSleep');
+  told('focused');
+  out.noopClicks = Math.max(noopClicks, wholeCount(raw.noopClicks));
+  return out;
+}
+
+export function playSummaryOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  const out = {};
+  if (p.kind) out.kind = String(p.kind).slice(0, 24);
+  putNumbers(out, p, ['v'], round3); putNumbers(out, p, ['spin', 'pan'], round3, moves);
+  putNumbers(out, p, ['kept', 'anew'], Math.round); putNumbers(out, p, ['slipped'], Math.round, some);
+  if (p.avoiding) out.avoiding = true;
+  if (p.blocked) out.blocked = true;
+  putNumbers(out, p, ['laps'], Math.round, some);
+  if (p.led && typeof p.led === 'object' && Number.isFinite(Number(p.led.turn))) out.ledTurn = round2(Number(p.led.turn));
+  putNumbers(out, p, ['dirDeg'], round1);
+  return Object.keys(out).length ? out : null;
+}
+
+/** The brush, and the strokes since `before`: null where there are none, unless `always`. */
+export function paintStateOf(p, before, always) {
+  if (!p || typeof p !== 'object') return null;
+  const strokes = Number(p.strokes) || 0;
+  if (!always && strokes <= before) return null;
+  const out = { strokes: wholeCount(strokes - before) };
+  putNumbers(out, p, ['radius', 'force'], round2, some); putNumbers(out, p, ['speed'], round1, some);
+  const seen = hexOf(p.seen), ink = hexOf(p.ink);
+  if (seen) out.seen = seen;
+  if (ink) out.ink = ink;
+  if (p.last && typeof p.last === 'object' && Number.isFinite(Number(p.last.radius))) out.lastRadius = round2(Number(p.last.radius));
+  return out;
+}
+
+export function surfaceDiagOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  return {
+    nonFiniteVerts: wholeCount(s.nonFiniteVerts),
+    zeroAreaTris: wholeCount(s.zeroAreaTris),
+    maxCuffGap: round3(Math.max(0, Number(s.maxCuffGap) || 0)),
+    ...(Number.isFinite(s.handleErrorPx) ? { handleErrorPx: round3(s.handleErrorPx) } : {}),
+    ...(Number.isFinite(s.handleSegments) ? { handleSegments: Math.round(s.handleSegments) } : {}),
+    glErr: wholeCount(s.glErr),
+  };
+}
+
+/** The view that was left, for the next one's report. */
+export function compactPrevView(view, ui, reason) {
+  if (!view) return null;
+  const out = {};
+  for (const k of ['sig', 'print', 'chart', 'mode', 'surfaceView', 'visiblePanes']) if (view[k]) out[k] = view[k];
+  if (ui?.mainTab) out.mainTab = ui.mainTab;
+  if (Number.isFinite(view.zoom)) out.zoom = round2(view.zoom);
+  if (reason) out.reason = String(reason).slice(0, 24);
+  return Object.keys(out).length ? out : null;
 }
 
 const GPU_SAMPLE_CAP = 64;

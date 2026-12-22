@@ -1,6 +1,5 @@
 // skip-log.js — zero-UI smooth & skip telemetry recorder for Orbiflow.
 
-import { readTopline } from './meter-line.js';
 import { readUhpFold } from './uhp-fold.js';
 import { readReleaseTurn } from './release-turn.js';
 import { ringWrapForView, ringWrapConflict, ringWrapJump } from './ring-wrap.js';
@@ -24,7 +23,10 @@ import {
   noWait, awaitsDraw, whyNoDraw, noteDrawByFrames, noteStage, noteHidden,
 } from './skip-log-capture.js';
 import { limitTouchPaths } from '../collector/src/touch-path.js';
-import { slowestOf, stallsOf, intervalsOf, paceOf, episodeCauses, allAnomalies, createGpuEpisode } from './episode-fields.js';
+import {
+  slowestOf, stallsOf, intervalsOf, paceOf, episodeCauses, allAnomalies, uiStateOf, playSummaryOf, paintStateOf, surfaceDiagOf, compactPrevView, createGpuEpisode,
+} from './episode-fields.js';
+import { ringCursor, resetRingCursor, syncRingCursor, sliceNewRing, drainOld } from './ring-cursor.js';
 import { createLoadContext } from './load-context.js';
 import { usesClockCopies } from './motifs.js';
 import { TC_TAB_LIMIT_PX } from '../tools/jerk-daily/lib/tc-tabs.mjs';
@@ -39,7 +41,6 @@ export {
 const PERSIST_IDLE_MS = 800;
 const ACTION_WINDOW_MS = 12_000;
 const SKIP_CONTEXTS = 256;       // (as many as the meter's log keeps: vsync.js, `log`)
-const PENDING_MAX = 512;         // events held back between two reports, of each of the meter's logs
 const EXTRA_ANOMALIES_MAX = 16;
 const LAST_HIDDEN_KEY = 'orbiflow.lastHidden';
 // What the page's tabs show: by the step that records a change, and its name in the snapshot. The first two open and close.
@@ -49,10 +50,57 @@ const ownStorage = () => { try { return typeof localStorage !== 'undefined' ? lo
 const tryCall = (fn, fallback = null) => { if (typeof fn !== 'function') return fallback; try { return fn() ?? fallback; } catch { return fallback; } };
 const blank = (id) => typeof id !== 'string' || !id.trim();
 const leastOf = (was, v) => (was === null ? v : Math.min(was, v)), mostOf = (was, v) => (was === null ? v : Math.max(was, v));
-const ringCursor = (key) => ({ idx: 0, serial: -1, idSerial: 0, key });
-const resetRingCursor = (c) => { Object.assign(c, ringCursor(c.key)); };
 const showsPattern = (panes) => panes === 'pattern' || panes === 'both';
 const showsGhosts = (gw) => Boolean(gw && gw.samples > 0 && (Number(gw.maxScore) || 0) >= GHOST_COUNTED);
+
+// This browser's own id is kept in its storage; where that keeps nothing, in the tab's session or in the window's name.
+function readWinNameDeviceId() {
+  try {
+    const wn = typeof window !== 'undefined' && typeof window.name === 'string' ? window.name : '';
+    const m = /(?:^|;)orbiflow:devId=(dev_[a-zA-Z0-9_-]{6,40})(?:;|$)/.exec(wn);
+    return m ? m[1] : '';
+  } catch { return ''; }
+}
+function writeWinNameDeviceId(id) {
+  try {
+    const cur = typeof window.name === 'string' ? window.name : '';
+    if (/(?:^|;)orbiflow:devId=/.test(cur)) window.name = cur.replace(/(^|;)orbiflow:devId=[^;]*/, `$1orbiflow:devId=${id}`);
+    else if (cur.length < 256) window.name = `${cur && `${cur};`}orbiflow:devId=${id}`;
+  } catch { /* ignore */ }
+}
+function ownDeviceId(storage, sStorage, tabToo) {
+  let id = safeStorageGet(storage, SKIP_LOG_DEVICE_ID_KEY);
+  if (blank(id) && tabToo) id = safeStorageGet(sStorage, SKIP_LOG_DEVICE_ID_KEY) || readWinNameDeviceId();
+  if (blank(id)) id = 'dev_' + randomToken();
+  if (!safeStorageSet(storage, SKIP_LOG_DEVICE_ID_KEY, id) && tabToo && !safeStorageSet(sStorage, SKIP_LOG_DEVICE_ID_KEY, id)) writeWinNameDeviceId(id);
+  return id;
+}
+
+function differentView(a, b) {
+  return a.sig !== b.sig || a.print !== b.print || a.chart !== b.chart || a.mode !== b.mode
+    || a.jetsLook !== b.jetsLook || a.surfaceView !== b.surfaceView
+    || (a.surfaceView && a.decomposing !== b.decomposing);
+}
+
+function parseFrameStageArgs(gmOrMeta, metaArg) {
+  let gm = null, meta = null;
+  if (metaArg && typeof metaArg === 'object') {
+    gm = gmOrMeta;
+    meta = metaArg;
+  } else if (gmOrMeta && typeof gmOrMeta === 'object') {
+    if (
+      ('pane' in gmOrMeta || 'consumedInputSeq' in gmOrMeta || 'drawPerfT' in gmOrMeta || 'handoffPerfT' in gmOrMeta || 'shownPerfT' in gmOrMeta)
+      && !('gpuMs' in gmOrMeta || 'fboPasses' in gmOrMeta || 'gpuFrameSeq' in gmOrMeta || 'drawCalls' in gmOrMeta || 'gpuQueueMs' in gmOrMeta)
+    ) {
+      meta = gmOrMeta;
+    } else {
+      gm = gmOrMeta;
+    }
+  } else if (typeof gmOrMeta === 'string') {
+    meta = { pane: gmOrMeta };
+  }
+  return { gm, meta };
+}
 
 export function createSkipLogger(deps = {}) {
   const now = typeof deps.now === 'function' ? deps.now : () => Date.now();
@@ -96,27 +144,7 @@ export function createSkipLogger(deps = {}) {
     else { try { sStorage = typeof sessionStorage !== 'undefined' ? sessionStorage : null; } catch { sStorage = null; } }
   }
 
-  const readWinNameDeviceId = () => {
-    try {
-      const wn = typeof window !== 'undefined' && typeof window.name === 'string' ? window.name : '';
-      const m = /(?:^|;)orbiflow:devId=(dev_[a-zA-Z0-9_-]{6,40})(?:;|$)/.exec(wn);
-      return m ? m[1] : '';
-    } catch { return ''; }
-  };
-  const writeWinNameDeviceId = (id) => {
-    try {
-      const cur = typeof window.name === 'string' ? window.name : '';
-      if (/(?:^|;)orbiflow:devId=/.test(cur)) window.name = cur.replace(/(^|;)orbiflow:devId=[^;]*/, `$1orbiflow:devId=${id}`);
-      else if (cur.length < 256) window.name = `${cur && `${cur};`}orbiflow:devId=${id}`;
-    } catch { /* ignore */ }
-  };
-
-  const useSessionDeviceFallback = !localOnly && (deps.sessionStorage !== undefined || typeof window !== 'undefined');
-  let deviceId = safeStorageGet(storage, SKIP_LOG_DEVICE_ID_KEY);
-  if (blank(deviceId) && useSessionDeviceFallback) deviceId = safeStorageGet(sStorage, SKIP_LOG_DEVICE_ID_KEY) || readWinNameDeviceId();
-  if (blank(deviceId)) deviceId = 'dev_' + randomToken();
-  if (!safeStorageSet(storage, SKIP_LOG_DEVICE_ID_KEY, deviceId) && useSessionDeviceFallback
-      && !safeStorageSet(sStorage, SKIP_LOG_DEVICE_ID_KEY, deviceId)) writeWinNameDeviceId(deviceId);
+  const deviceId = ownDeviceId(storage, sStorage, !localOnly && (deps.sessionStorage !== undefined || typeof window !== 'undefined'));
   const sessionId = 'ses_' + randomToken();
 
   let deviceName = '';
@@ -270,19 +298,6 @@ export function createSkipLogger(deps = {}) {
     if (needTab && framesNow > tabReturnStartFrames) noteTabReturnDraw(ptNow);
   }
 
-  function snapshotSurfaceDiag() {
-    const s = tryCall(deps.getSurfaceStats);
-    if (!s || typeof s !== 'object') return null;
-    return {
-      nonFiniteVerts: wholeCount(s.nonFiniteVerts),
-      zeroAreaTris: wholeCount(s.zeroAreaTris),
-      maxCuffGap: round3(Math.max(0, Number(s.maxCuffGap) || 0)),
-      ...(Number.isFinite(s.handleErrorPx) ? { handleErrorPx: round3(s.handleErrorPx) } : {}),
-      ...(Number.isFinite(s.handleSegments) ? { handleSegments: Math.round(s.handleSegments) } : {}),
-      glErr: wholeCount(s.glErr),
-    };
-  }
-
   if (nav?.userAgentData?.getHighEntropyValues) {
     try {
       Promise.resolve(nav.userAgentData.getHighEntropyValues(['model', 'platform', 'platformVersion', 'fullVersionList']))
@@ -308,89 +323,8 @@ export function createSkipLogger(deps = {}) {
     return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
   }
 
-  function formatRgbHex(c) {
-    if (!c) return '';
-    if (typeof c === 'string') return c.slice(0, 24);
-    if (Array.isArray(c) && c.length >= 3) {
-      const [r0, g0, b0] = c.map(Number);
-      if (!Number.isFinite(r0) || !Number.isFinite(g0) || !Number.isFinite(b0)) return '';
-      const scale = (r0 <= 1 && g0 <= 1 && b0 <= 1 && (r0 !== Math.round(r0) || g0 !== Math.round(g0) || b0 !== Math.round(b0) || Math.max(r0, g0, b0) <= 1)) ? 255 : 1;
-      const toHex = (v) => Math.max(0, Math.min(255, Math.round(v * scale))).toString(16).padStart(2, '0');
-      return `#${toHex(r0)}${toHex(g0)}${toHex(b0)}`;
-    }
-    return '';
-  }
-
-  function snapshotUiState() {
-    const raw = tryCall(deps.getUiState);
-    if (!raw || typeof raw !== 'object') {
-      return episodeNoopClicks > 0 ? { noopClicks: episodeNoopClicks } : null;
-    }
-    const out = {};
-    if (raw.mainTab) out.mainTab = String(raw.mainTab).slice(0, 16);
-    if (raw.theme) out.theme = String(raw.theme).slice(0, 12);
-    if (raw.framed) out.framed = true;
-    if (raw.marksOn !== undefined) out.marksOn = !!raw.marksOn;
-    if (raw.full) out.full = true;
-    if (Number.isFinite(Number(raw.visc))) out.visc = round3(Number(raw.visc));
-    if (typeof raw.multiscale === 'boolean') out.multiscale = raw.multiscale;
-    if (raw.fluidMode) out.fluidMode = String(raw.fluidMode).slice(0, 16);
-    if (raw.toplineOn !== undefined) out.toplineOn = !!raw.toplineOn;
-    Object.assign(out, readTopline(raw));
-    if (raw.quality) out.quality = String(raw.quality).slice(0, 20);
-    if (raw.cssPx) out.cssPx = String(raw.cssPx).slice(0, 24);
-    if (raw.catalogOpen) { out.catalogOpen = true; if (raw.catalogCat) out.catalogCat = String(raw.catalogCat).slice(0, 32); }
-    for (const k of ['printMenuOpen', 'printTuning', 'viewsNoteOpen', 'infoOpen', 'zipOpen', 'unfoldOpen', 'hidden', 'idleSleep']) if (raw[k]) out[k] = true;
-    if (raw.focused !== undefined) out.focused = !!raw.focused;
-    out.noopClicks = Math.max(episodeNoopClicks, wholeCount(raw.noopClicks));
-    return Object.keys(out).length ? out : null;
-  }
-
-  function snapshotPlaySummary(view, actions) {
-    if (!view?.playing && !(Array.isArray(actions) && actions.includes('play'))) return null;
-    const p = tryCall(deps.getPlaySummary);
-    if (!p || typeof p !== 'object') return null;
-    const out = {};
-    if (p.kind) out.kind = String(p.kind).slice(0, 24);
-    if (Number.isFinite(Number(p.v))) out.v = round3(Number(p.v));
-    if (Number.isFinite(Number(p.spin)) && Math.abs(Number(p.spin)) > 1e-4) out.spin = round3(Number(p.spin));
-    if (Number.isFinite(Number(p.pan)) && Math.abs(Number(p.pan)) > 1e-4) out.pan = round3(Number(p.pan));
-    if (Number.isFinite(Number(p.kept))) out.kept = Math.round(Number(p.kept));
-    if (Number.isFinite(Number(p.anew))) out.anew = Math.round(Number(p.anew));
-    if (Number.isFinite(Number(p.slipped)) && Number(p.slipped) > 0) out.slipped = Math.round(Number(p.slipped));
-    if (p.avoiding) out.avoiding = true;
-    if (p.blocked) out.blocked = true;
-    if (Number.isFinite(Number(p.laps)) && Number(p.laps) > 0) out.laps = Math.round(Number(p.laps));
-    if (p.led && typeof p.led === 'object' && Number.isFinite(Number(p.led.turn))) out.ledTurn = round2(Number(p.led.turn));
-    if (Number.isFinite(Number(p.dirDeg))) out.dirDeg = round1(Number(p.dirDeg));
-    return Object.keys(out).length ? out : null;
-  }
-
-  function snapshotPaintState(force = false) {
-    const p = tryCall(deps.getPaintState);
-    if (!p || typeof p !== 'object') return null;
-    const strokes = Number(p.strokes) || 0;
-    if (!force && strokes <= paintStartStrokes) return null;
-    const out = { strokes: wholeCount(strokes - paintStartStrokes) };
-    if (Number.isFinite(Number(p.radius)) && Number(p.radius) > 0) out.radius = round2(Number(p.radius));
-    if (Number.isFinite(Number(p.force)) && Number(p.force) > 0) out.force = round2(Number(p.force));
-    if (Number.isFinite(Number(p.speed)) && Number(p.speed) > 0) out.speed = round1(Number(p.speed));
-    const seenHex = formatRgbHex(p.seen), inkHex = formatRgbHex(p.ink);
-    if (seenHex) out.seen = seenHex;
-    if (inkHex) out.ink = inkHex;
-    if (p.last && typeof p.last === 'object' && Number.isFinite(Number(p.last.radius))) out.lastRadius = round2(Number(p.last.radius));
-    return out;
-  }
-
-  function compactPrevView(view, ui, reason) {
-    if (!view) return null;
-    const out = {};
-    for (const k of ['sig', 'print', 'chart', 'mode', 'surfaceView', 'visiblePanes']) if (view[k]) out[k] = view[k];
-    if (ui?.mainTab) out.mainTab = ui.mainTab;
-    if (Number.isFinite(view.zoom)) out.zoom = round2(view.zoom);
-    if (reason) out.reason = String(reason).slice(0, 24);
-    return Object.keys(out).length ? out : null;
-  }
+  const snapshotUiState = () => uiStateOf(tryCall(deps.getUiState), episodeNoopClicks);
+  const snapshotPaintState = (force = false) => paintStateOf(tryCall(deps.getPaintState), paintStartStrokes, force);
 
   function getDevice() {
     if (!cachedDevice) cachedDevice = collectDeviceInfo(deps, uaHints);
@@ -570,40 +504,6 @@ export function createSkipLogger(deps = {}) {
     return out;
   }
 
-  function sliceNewRing(list, cursorObj) {
-    if (!Array.isArray(list) || list.length === 0) return [];
-    const key = cursorObj.key;
-    if (list[0] && typeof list[0].id === 'number' && list[0].id > 0) {
-      const out = [];
-      let maxId = cursorObj.idSerial || 0;
-      for (const item of list) if (item && typeof item.id === 'number' && item.id > (cursorObj.idSerial || 0)) { out.push(item); if (item.id > maxId) maxId = item.id; }
-      cursorObj.idSerial = maxId; cursorObj.idx = list.length;
-      if (list[list.length - 1] && typeof list[list.length - 1][key] === 'number') cursorObj.serial = list[list.length - 1][key];
-      return out;
-    }
-    if (list[0] && typeof list[0][key] === 'number') {
-      const out = [];
-      let maxSerial = cursorObj.serial;
-      for (const item of list) if (item && item[key] > cursorObj.serial) { out.push(item); if (item[key] > maxSerial) maxSerial = item[key]; }
-      cursorObj.serial = maxSerial; cursorObj.idx = list.length;
-      return out;
-    }
-    const startIdx = cursorObj.idx <= list.length ? cursorObj.idx : 0;
-    cursorObj.idx = list.length;
-    return list.slice(startIdx);
-  }
-
-  const syncRingCursor = (c, list) => {
-    const arr = Array.isArray(list) ? list : [], last = arr[arr.length - 1];
-    c.idx = arr.length;
-    c.serial = arr.length && typeof last[c.key] === 'number' ? last[c.key] : -1;
-    c.idSerial = arr.length && typeof last.id === 'number' && last.id > 0 ? last.id : 0;
-  };
-  // The meter's logs are rings too. Take what may fall out of one before the report, all but its newest eight.
-  function drainOld(list, cursor, pending) {
-    if (!Array.isArray(list) || list.length <= 8 || pending.length >= PENDING_MAX) return;
-    for (const item of sliceNewRing(list.slice(0, list.length - 8), cursor)) if (pending.length < PENDING_MAX) pending.push(item);
-  }
   // The tracker evicts the oldest entry after 24 anomalies. A full ring
   // can change while its length stays constant, even with zero new draws.
   function foldEvidence(fid, view, panes) {
@@ -1108,7 +1008,8 @@ export function createSkipLogger(deps = {}) {
       fid: fidForEpisode, st, gw: gw || noGhosts(), gov, pacer, episodeWorstGrade, episodeWorstPpt, deltaReadbacks,
       maxPopScore, maxPopDL, maxPopDHF, maxPopDFine, nearMissPops, tierEventsOut, tierMin, tierMax, deltaPops,
       anomaliesOut, anomalyTotal, episodeViewSwitchMs, episodeLongTasks, episodeMaxLongTaskMs, episodeJsErrors, jsErrorMsgs: episodeJsErrorMsgs,
-      uiState: uiSnap, prevView: prevViewSnapshot, zoomRange: zoom.range(), playSummary: snapshotPlaySummary(view, actions),
+      uiState: uiSnap, prevView: prevViewSnapshot, zoomRange: zoom.range(),
+      playSummary: view.playing || actions.includes('play') ? playSummaryOf(tryCall(deps.getPlaySummary)) : null,
       lastPaint: snapshotPaintState(actions.includes('paint')), addSlowNote, skipBreakdown, gpuMetrics: gpuMetricsSummary,
       firstInteractionMs: first.firstFrameMs,
       firstInteractionToHandoffMs: first.inputToHandoffMs,
@@ -1118,7 +1019,7 @@ export function createSkipLogger(deps = {}) {
       firstInteractionMissingReason: firstInteraction && whyNoDraw(firstInteraction),
       tabReturnMs: episodeTabReturnMs,
       blankProbes: deltaBlankProbes,
-      surfaceDiag: viewSwitched && (view.sig !== liveView.sig || view.mode !== liveView.mode) ? null : snapshotSurfaceDiag(),
+      surfaceDiag: viewSwitched && (view.sig !== liveView.sig || view.mode !== liveView.mode) ? null : surfaceDiagOf(tryCall(deps.getSurfaceStats)),
       deltaFrames: hasExplicitFrames ? deltaFrames : null,
       deltaSkips,
       pacerDivOverride: pace.div,
@@ -1556,11 +1457,6 @@ export function createSkipLogger(deps = {}) {
     scheduleIdleFlush();
   }
 
-  function differentView(a, b) {
-    return a.sig !== b.sig || a.print !== b.print || a.chart !== b.chart || a.mode !== b.mode
-      || a.jetsLook !== b.jetsLook || a.surfaceView !== b.surfaceView
-      || (a.surfaceView && a.decomposing !== b.decomposing);
-  }
   function onAddressChange(previous) {
     if (!boundView) return;
     const next = snapshotView();
@@ -1838,26 +1734,6 @@ export function createSkipLogger(deps = {}) {
     setPaused(true);
   }
   const getDeviceName = () => deviceName, getDeviceId = () => deviceId, getSessionId = () => sessionId;
-
-  function parseFrameStageArgs(gmOrMeta, metaArg) {
-    let gm = null, meta = null;
-    if (metaArg && typeof metaArg === 'object') {
-      gm = gmOrMeta;
-      meta = metaArg;
-    } else if (gmOrMeta && typeof gmOrMeta === 'object') {
-      if (
-        ('pane' in gmOrMeta || 'consumedInputSeq' in gmOrMeta || 'drawPerfT' in gmOrMeta || 'handoffPerfT' in gmOrMeta || 'shownPerfT' in gmOrMeta)
-        && !('gpuMs' in gmOrMeta || 'fboPasses' in gmOrMeta || 'gpuFrameSeq' in gmOrMeta || 'drawCalls' in gmOrMeta || 'gpuQueueMs' in gmOrMeta)
-      ) {
-        meta = gmOrMeta;
-      } else {
-        gm = gmOrMeta;
-      }
-    } else if (typeof gmOrMeta === 'string') {
-      meta = { pane: gmOrMeta };
-    }
-    return { gm, meta };
-  }
 
   function noteFrameRendered(gmOrMeta = null, metaArg = null) {
     if (idleSleeping) return;
