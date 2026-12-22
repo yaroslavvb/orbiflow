@@ -1,16 +1,16 @@
 # The size of Orbiflow Mini
 
-The standalone viewer has **7,979 lines in 65 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 155,000 characters.
+The standalone viewer has **7,964 lines in 65 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 155,000 characters.
 
 | Responsibility | Files | Lines |
 | --- | ---: | ---: |
-| Signature, catalog, geometry and surfaces | 16 | 1,822 |
-| Names, relations and Time + Color | 9 | 1,035 |
+| Signature, catalog, geometry and surfaces | 16 | 1,826 |
+| Names, relations and Time + Color | 9 | 1,028 |
 | Camera, paths, projections, shutter and input | 10 | 1,030 |
-| Four patterns, inks, marks and renderer | 13 | 1,444 |
-| Controls, styles, page, state and startup | 10 | 2,133 |
+| Four patterns, inks, marks and renderer | 13 | 1,440 |
+| Controls, styles, page, state and startup | 10 | 2,125 |
 | Frame record, timing, skips, compute selection and telemetry | 7 | 515 |
-| **Viewer** | **65** | **7,979** |
+| **Viewer** | **65** | **7,964** |
 
 The build script adds 52 lines and the three standalone test files add 638. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
 
@@ -28,5 +28,6 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 22 Dec 2026 | 7,758 | 73,922 | The picture folds from its camera, which takes the grain out of cells that reach far, and a link opens the same view in the full app |
 | 22 Dec 2026 | 7,888 | 75,000 | Time that runs backwards. A film of the fluid, two exposures at a wall that turns time and a solve with a bar, with the switch of the original and no row of ready-made reversals |
 | 22 Dec 2026 | 7,979 | 75,750 | The meter hears from the screen, where a program on the same Mac tells what the screen left out |
+| 22 Dec 2026 | 7,964 | 75,679 | Its new name, and the film told in fewer words |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.
