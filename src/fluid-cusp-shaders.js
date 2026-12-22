@@ -58,10 +58,6 @@ function buildCuspMirrorFS(isVel, uniforms, body, helpers = '') {
   return `${GLSL_HDR}${uniforms}uniform vec2 uSize;\nuniform int uIdeal;\nuniform int uFuseSync;\nout vec4 o;\n${helpers}void main() {${isVel ? CUSP_MIRROR_VEL_HEAD : CUSP_MIRROR_DYE_HEAD}\n${body}\n}`;
 }
 
-/** The flow at the four texels beside `uv`; `pad`: the indent of the second line. */
-const besideVel = (pad) => `vec2 vL = texture(uVelocity, uv - vec2(h.x, 0.0)).xy, vR = texture(uVelocity, uv + vec2(h.x, 0.0)).xy;
-${pad}vec2 vB = texture(uVelocity, uv - vec2(0.0, h.y)).xy, vT = texture(uVelocity, uv + vec2(0.0, h.y)).xy;`;
-
 function buildCuspMetricDiffFS(expr) {
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uSize;\nuniform vec2 uYRange;\nout vec4 o;
 void main() {
@@ -69,7 +65,8 @@ void main() {
   float yC = mix(uYRange.x, uYRange.y, uv.y);
   float yB = mix(uYRange.x, uYRange.y, clamp(uv.y - h.y, 0.5 * h.y, 1.0 - 0.5 * h.y));
   float yT = mix(uYRange.x, uYRange.y, clamp(uv.y + h.y, 0.5 * h.y, 1.0 - 0.5 * h.y));
-  ${besideVel('  ')}
+  vec2 vL = texture(uVelocity, uv - vec2(h.x, 0.0)).xy, vR = texture(uVelocity, uv + vec2(h.x, 0.0)).xy;
+  vec2 vB = texture(uVelocity, uv - vec2(0.0, h.y)).xy, vT = texture(uVelocity, uv + vec2(0.0, h.y)).xy;
   o = vec4(${expr}, 0.0, 0.0, 1.0);
 }`;
 }
@@ -251,7 +248,8 @@ export const CUSP_VORTICITY_FS = buildCuspMirrorFS(true,
   force = (len > 1e-6 ? force / len : vec2(0.0)) * (max(0.0, uCurlStrength) * cC * uDt);
   vec2 vel = texelFetch(uVelocity, ij, 0).xy + force;
   if (uVelSmooth > 1e-4) {
-    ${besideVel('    ')}
+    vec2 vL = texture(uVelocity, uv - vec2(h.x, 0.0)).xy, vR = texture(uVelocity, uv + vec2(h.x, 0.0)).xy;
+    vec2 vB = texture(uVelocity, uv - vec2(0.0, h.y)).xy, vT = texture(uVelocity, uv + vec2(0.0, h.y)).xy;
     vel = mix(vel, 0.25 * (vL + vR + vB + vT), clamp(uVelSmooth, 0.0, 0.25));
   }
 ` + velOut('vel'));
