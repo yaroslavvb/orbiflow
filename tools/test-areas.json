@@ -37,6 +37,7 @@
     "src/ahead.js": "motion",
     "src/api.js": "ui",
     "src/arcs.js": "pane",
+    "src/bad-diagram.js": "meters",
     "src/bad.js": "meters",
     "src/band-line.js": "pane",
     "src/blur3.js": "sphere3d",
