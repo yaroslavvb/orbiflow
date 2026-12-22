@@ -2,10 +2,10 @@
 // found by a walk over the tiles and closed under products; and the piece of a tube (ff, f∗, f×).
 
 import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toOrigin, tidy, tidyInto, tx } from './hyp.js';
-import { geometry, TileSet, areaOf, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
+import { geometry, areaOf, inCollar, cusped, star238cWallSwapsFromMats } from './tree.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
-import { Seen, acquireSeen, releaseSeen } from './fluid-domain-seen.js';
+import { Seen, acquireSeen, releaseSeen, acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { Z_FAR, o21Err, clipKleinDomain, wallOwners, isCompactExactArea, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius } from './fluid-domain-poly.js';
 import { tightenCuspedCoreBox, extractDomainCusps, nearestCusps } from './fluid-domain-cusps.js';
 
@@ -215,15 +215,6 @@ function areasOf(st) {
 
 // ---- the walk
 
-const _domTileSetPool = [];
-function acquireTileSet() {
-  const ts = _domTileSetPool.pop();
-  if (ts) { ts.clear(); return ts; }
-  return new TileSet(1024);
-}
-function releaseTileSet(ts) {
-  if (_domTileSetPool.length < 4) _domTileSetPool.push(ts);
-}
 // Reusable flat BFS buffers & scratch matrices for buildFluidDomain (zero per-tile allocations)
 let _bfsCap = 4096;
 let _bfsY = new Int32Array(_bfsCap);

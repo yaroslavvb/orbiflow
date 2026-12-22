@@ -1,5 +1,7 @@
 // fluid-domain-seen.js — the places a walk over the copies of a piece has been to: a hash of points of the hyperboloid, each
-// with its parity, and a pool of them, so that a walk allocates none.
+// with its parity. A pool of them, and one of tree.js's sets of tiles, so that a walk allocates none.
+
+import { TileSet } from './tree.js';
 
 /**
  * Deduplicating hash table of hyperboloid points with orientation parity (`flip`)
@@ -158,4 +160,15 @@ export function acquireSeen(tolHyp = 1e-3, cap = 512) {
 }
 export function releaseSeen(s) {
   if (_seenPool.length < 8) _seenPool.push(s);
+}
+
+const _tilePool = [];
+/** An empty set of tiles. */
+export function acquireTileSet(cap = 1024) {
+  const ts = _tilePool.pop();
+  if (ts) { ts.clear(); return ts; }
+  return new TileSet(cap);
+}
+export function releaseTileSet(ts) {
+  if (_tilePool.length < 14) _tilePool.push(ts);
 }

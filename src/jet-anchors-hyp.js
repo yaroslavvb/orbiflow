@@ -4,6 +4,7 @@
 import { mul, apply, mdot, horo, rot, det, dist, frameToward, tx, FLIP_X, I3, ORIGIN } from './hyp.js';
 import { cornerFrame } from './collars-h.js';
 import { TileSet, coshGap, tileHere } from './tree.js';
+import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { featuresOf } from './model.js';
 
 /** How far out the scene is listed, in turn, until it holds every feature (hyperbolic surfaces). */
@@ -15,15 +16,6 @@ export const SELF = (h) => Math.max(0.02, 3e-5 * h);
 const BESIDE = [0, Math.sinh(0.5), Math.cosh(0.5)];
 
 // Reusable scratch buffers for fast hyperbolic anchor extraction (avoids full scene() + segs/lines/funnels work)
-const _jtPool = [];
-function acquireJetTileSet(cap = 512) {
-  const ts = _jtPool.pop();
-  if (ts) { ts.clear(); return ts; }
-  return new TileSet(cap);
-}
-function releaseJetTileSet(ts) {
-  if (_jtPool.length < 10) _jtPool.push(ts);
-}
 let _jwCap = 2048;
 let _jwY = new Int32Array(_jwCap);
 let _jwPar = new Uint8Array(_jwCap);
@@ -139,60 +131,59 @@ function getJetMeta(geo, st) {
   return meta;
 }
 
-/** Fast exact hyperbolic anchor extraction without building unused scene segments/funnels. */
-export function hyperbolicAnchors(model) {
-  const { st, geo } = model;
-  const feats = featuresOf(model);
-  const meta = getJetMeta(geo, st);
-  const start = tileHere(geo) || { y: st.root, par: 0, M: geo.M[st.root] };
-
-  // Build descriptor slots matching jetAnchors(model, sc) feature order
+/**
+ * What the walk looks for: one slot for every frame that jetAnchors(model, sc) would give, in its order, and the slots by
+ * what a tile calls them (a cone's or a cusp's f, a cut's c, a corner's k). `points`: whether there is a cone or a corner,
+ * whose room is wanted.
+ */
+function slotsOf({ st, geo }, feats) {
   const slots = [];
   const coneSlot = new Map(), cuspSlot = new Map(), rowSlot = new Map(), edgeSlot = new Map(), cornerSlot = new Map();
-  let hasPointFeat = false;
-  for (let fi = 0; fi < feats.length; fi++) {
-    const x = feats[fi], e = x.end || {};
+  let points = false;
+  const add = (s) => { slots.push(s); return slots.length - 1; };
+  const addTo = (map, key, idx) => { const prev = map.get(key); if (prev) prev.push(idx); else map.set(key, [idx]); };
+  const addLine = (map, x, kind, more) => {
+    const { c } = x.end || {}, cut = st.cuts && st.cuts[c], cStr = String(c);
+    addTo(map, cStr, add({ x, kind, cStr, fi: x.i, len: cut ? cut.len : 0, ...more }));
+  };
+  for (const x of feats) {
+    const e = x.end || {};
     if (x.kind === 'cone') {
-      hasPointFeat = true;
-      const idx = slots.length;
-      slots.push({ x, kind: 'cone', f: e.f, order: x.order, fi: x.i, cf: cornerFrame(geo, e.f) });
-      coneSlot.set(e.f, idx);
+      points = true;
+      coneSlot.set(e.f, add({ x, kind: 'cone', f: e.f, order: x.order, fi: x.i, cf: cornerFrame(geo, e.f) }));
     } else if (x.kind === 'cusp') {
-      const idx = slots.length;
-      slots.push({ x, kind: 'cusp', f: e.f, fi: x.i });
-      cuspSlot.set(e.f, idx);
+      cuspSlot.set(e.f, add({ x, kind: 'cusp', f: e.f, fi: x.i }));
     } else if (x.kind === 'port') {
-      const cut = st.cuts && st.cuts[e.c];
-      const cStr = String(e.c);
-      const idx = slots.length;
-      slots.push({ x, kind: e.s === 0 ? 'port' : 'round', cStr, fi: x.i, len: cut ? cut.len : 0 });
-      const prev = rowSlot.get(cStr);
-      if (prev) prev.push(idx); else rowSlot.set(cStr, [idx]);
+      addLine(rowSlot, x, e.s === 0 ? 'port' : 'round');
     } else if (x.kind === 'mirror' || x.kind === 'cross' || x.kind === 'funnel' || x.kind === 'halfFunnel') {
-      const cut = st.cuts && st.cuts[e.c];
-      const cStr = String(e.c);
-      const idx = slots.length;
-      slots.push({ x, kind: x.kind, cStr, fi: x.i, len: cut ? cut.len : 0, side: e.s });
-      const prev = edgeSlot.get(cStr);
-      if (prev) prev.push(idx); else edgeSlot.set(cStr, [idx]);
+      addLine(edgeSlot, x, x.kind, { side: e.s });
     } else if (x.kind === 'crown') {
-      const cs = x.corners || [];
-      for (let j = 0; j < cs.length; j++) {
-        const k = cs[j];
-        const ord = (x.orders && x.orders[j]) || 2;
-        if (st.corners[k] !== Infinity) hasPointFeat = true;
-        const idx = slots.length;
-        slots.push({ x, kind: 'corner', k, ord, fi: x.i, sub: j });
-        cornerSlot.set(k, idx);
-      }
+      (x.corners || []).forEach((k, j) => {
+        if (st.corners[k] !== Infinity) points = true;
+        cornerSlot.set(k, add({ x, kind: 'corner', k, ord: (x.orders && x.orders[j]) || 2, fi: x.i, sub: j }));
+      });
     } else if (x.kind === 'corner' || x.kind === 'ideal-corner') {
-      if (x.kind === 'corner' && st.corners[e.k] !== Infinity) hasPointFeat = true;
-      const idx = slots.length;
-      slots.push({ x, kind: 'corner', k: e.k, ord: x.order, fi: x.i, sub: undefined });
-      cornerSlot.set(e.k, idx);
+      if (x.kind === 'corner' && st.corners[e.k] !== Infinity) points = true;
+      cornerSlot.set(e.k, add({ x, kind: 'corner', k: e.k, ord: x.order, fi: x.i, sub: undefined }));
     }
   }
+  return { slots, coneSlot, cuspSlot, rowSlot, edgeSlot, cornerSlot, points };
+}
 
+/** cosh(base + lim), each `lim` worked out once. */
+function coshPast(base) {
+  const cache = new Map();
+  return (lim) => { let v = cache.get(lim); if (v === undefined) { v = Math.cosh(base + lim); cache.set(lim, v); } return v; };
+}
+
+/**
+ * The walk over the tiles from `start` out, that keeps for every slot the copy nearest to the picture's middle.
+ *   collectAt(R, checkR)   a walk as far as R: { missing, missingInCheck }, how many slots it did not meet, and how many a
+ *                          walk as far as checkR would not have met
+ *   anchors()              what the last walk met, as jetAnchors gives it
+ *   beyond(R)              whether that walk met a cone's nearest copy only beyond R
+ */
+function createAnchorWalk(geo, meta, start, { slots, coneSlot, cuspSlot, rowSlot, edgeSlot, cornerSlot }) {
   const nSlots = slots.length;
   const bestZ = new Float64Array(nSlots);
   const bestPx = new Float64Array(nSlots);
@@ -201,28 +192,117 @@ export function hyperbolicAnchors(model) {
   const bestTileIdx = new Int32Array(nSlots);
   const bestItem = new Array(nSlots);
   const foundInCheckR = new Uint8Array(nSlots);
+  let qLen = 0, ptCount = 0, missing = 0;       // the tiles in _jw…, and the cone points and corners in _jwPtBuf
+  let zmax = 0, shmax = 0, zCuspLim = 0, checkZ = 0, checkCuspZ = 0, lineLim = null, checkLineLim = null;
+  let seen = null;                              // the sets of the walk that is on: the tiles, and each kind of feature
+
+  const recordBest = (sl, qIdx, pz, px, py, it, in3Ok, idealFlag) => {
+    if (sl === undefined) return;
+    if (in3Ok) foundInCheckR[sl] = 1;
+    if (pz < bestZ[sl]) {
+      bestZ[sl] = pz; bestPx[sl] = px; bestPy[sl] = py; bestTileIdx[sl] = qIdx; bestItem[sl] = it;
+      if (idealFlag !== undefined) bestIdeal[sl] = idealFlag;
+    }
+  };
+  const recordSlotList = (sls, qIdx, pz, px, py, it, in3Ok) => {
+    if (!sls) return;
+    for (let si = 0; si < sls.length; si++) recordBest(sls[si], qIdx, pz, px, py, it, in3Ok);
+  };
+
+  /** Extract the features of tile q, in exact scene() order. */
+  const readTile = (q) => {
+    const tin3 = _jwIn3[q], off = q * 9;
+    const a0 = _jwMc[off], a1 = _jwMc[off + 1], a2 = _jwMc[off + 2];
+    const a3 = _jwMc[off + 3], a4 = _jwMc[off + 4], a5 = _jwMc[off + 5];
+    const a6 = _jwMc[off + 6], a7 = _jwMc[off + 7], a8 = _jwMc[off + 8];
+    const items = meta[_jwY[q]][_jwPar[q]];
+    for (let ii = 0; ii < items.length; ii++) {
+      const it = items[ii];
+      const pz = a6 * it.p0 + a7 * it.p1 + a8 * it.p2;
+      const knd = it.kind;
+      const lim = knd === 1 || knd === 3 ? zmax : (knd === 2 || knd === 4 ? zCuspLim : lineLim(it.halfLenLim));
+      if (pz > lim) continue;
+      const px = a0 * it.p0 + a1 * it.p1 + a2 * it.p2;
+      const py = a3 * it.p0 + a4 * it.p1 + a5 * it.p2;
+      if (knd === 6) {
+        _jwV3[0] = a0 * it.b0 + a1 * it.b1 + a2 * it.b2;
+        _jwV3[1] = a3 * it.b0 + a4 * it.b1 + a5 * it.b2;
+        _jwV3[2] = a6 * it.b0 + a7 * it.b1 + a8 * it.b2;
+        if (!seen.edges.add(it.cNum, it.flip, _jwV3)) continue;
+        recordSlotList(edgeSlot.get(it.cStr), q, pz, px, py, it, tin3 && pz <= checkLineLim(it.halfLenLim));
+        continue;
+      }
+      _jwV3[0] = px; _jwV3[1] = py; _jwV3[2] = pz;
+      if (knd === 1 || knd === 3) {
+        const ok = knd === 1 ? seen.points.add(it.f, 0, _jwV3) : seen.corners.add(it.k, 0, _jwV3);
+        if (!ok) continue;
+        const pOff = ptCount * 3;
+        if (pOff + 3 > _jwPtBuf.length) ensureJwPtCap(pOff + 3);
+        _jwPtBuf[pOff] = px; _jwPtBuf[pOff + 1] = py; _jwPtBuf[pOff + 2] = pz;
+        ptCount++;
+        recordBest(knd === 1 ? coneSlot.get(it.f) : cornerSlot.get(it.k), q, pz, px, py, it, tin3 && pz <= checkZ, knd === 3 ? 0 : undefined);
+      } else if (knd === 2 || knd === 4) {
+        const ok = knd === 4 ? seen.corners.add(it.k, 0, _jwV3) : seen.cusps.add(it.f, 0, _jwV3);
+        if (!ok) continue;
+        recordBest(knd === 4 ? cornerSlot.get(it.k) : cuspSlot.get(it.f), q, pz, px, py, it, tin3 && pz <= checkCuspZ, knd === 4 ? 1 : undefined);
+      } else {
+        if (!seen.rows.add(it.cNum, it.s, _jwV3)) continue;
+        if (it.s === 0) recordSlotList(rowSlot.get(it.cStr), q, pz, px, py, it, tin3 && pz <= checkLineLim(it.halfLenLim));
+      }
+    }
+  };
+
+  /** Expand the neighbours of tile q identically to tilesNear(geo, R), computing cz & row-2 before full 3x3 mul. */
+  const expandTile = (q) => {
+    const tin3 = _jwIn3[q], off = q * 9;
+    const a0 = _jwMc[off], a1 = _jwMc[off + 1], a2 = _jwMc[off + 2];
+    const a3 = _jwMc[off + 3], a4 = _jwMc[off + 4], a5 = _jwMc[off + 5];
+    const a6 = _jwMc[off + 6], a7 = _jwMc[off + 7], a8 = _jwMc[off + 8];
+    const list = geo.nb[_jwY[q]][_jwPar[q]];
+    for (let k = 0; k < list.length; k++) {
+      const r = list[k], rM = r.Mc, H = geo.hc[r.y];
+      const b2 = rM[2], b5 = rM[5], b8 = rM[8];
+      const cz = a6 * b2 + a7 * b5 + a8 * b8;
+      if (H.maxCoshR !== undefined && cz > (zmax * H.maxCoshR + shmax * H.maxSinhR) * (1 + 1e-9)) continue;
+      const b0 = rM[0], b1 = rM[1], b3 = rM[3], b4 = rM[4], b6 = rM[6], b7 = rM[7];
+      _jwTmpMc[6] = a6 * b0 + a7 * b3 + a8 * b6;
+      _jwTmpMc[7] = a6 * b1 + a7 * b4 + a8 * b7;
+      _jwTmpMc[8] = cz;
+      const gap = coshGap(H, _jwTmpMc, zmax, shmax);
+      if (!(gap <= zmax)) continue;
+      const cx = a0 * b2 + a1 * b5 + a2 * b8;
+      const cy = a3 * b2 + a4 * b5 + a5 * b8;
+      _jwV3[0] = cx; _jwV3[1] = cy; _jwV3[2] = cz;
+      if (!seen.tiles.add(r.y, r.par, _jwV3, TileSet.slack(cz))) continue;
+      if (qLen >= _jwCap) ensureJwCap(qLen + 1);
+      const nOff = qLen * 9;
+      _jwMc[nOff]     = a0 * b0 + a1 * b3 + a2 * b6;
+      _jwMc[nOff + 1] = a0 * b1 + a1 * b4 + a2 * b7;
+      _jwMc[nOff + 2] = cx;
+      _jwMc[nOff + 3] = a3 * b0 + a4 * b3 + a5 * b6;
+      _jwMc[nOff + 4] = a3 * b1 + a4 * b4 + a5 * b7;
+      _jwMc[nOff + 5] = cy;
+      _jwMc[nOff + 6] = _jwTmpMc[6];
+      _jwMc[nOff + 7] = _jwTmpMc[7];
+      _jwMc[nOff + 8] = cz;
+      _jwY[qLen] = r.y;
+      _jwPar[qLen] = r.par;
+      _jwIn3[qLen] = tin3 && gap <= checkZ ? 1 : 0;
+      qLen++;
+      if (qLen >= 60000) break;
+    }
+  };
 
   const collectAt = (R, checkR = 0) => {
-    const zmax = Math.cosh(R), shmax = Math.sqrt(Math.max(0, zmax * zmax - 1)), zCuspLim = Math.cosh(R + 1.1);
-    const checkZ = checkR > 0 ? Math.cosh(checkR) : 0, checkCuspZ = checkR > 0 ? Math.cosh(checkR + 1.1) : 0;
-    const coshLimCache = new Map(), checkLimCache = checkR > 0 ? new Map() : null;
-    const cachedCosh = (cache, base, lim) => { let v = cache.get(lim); if (v === undefined) { v = Math.cosh(base + lim); cache.set(lim, v); } return v; };
-    const getCoshLim = (lim) => cachedCosh(coshLimCache, R, lim);
-    const getCheckLim = (lim) => cachedCosh(checkLimCache, checkR, lim);
-
+    zmax = Math.cosh(R); shmax = Math.sqrt(Math.max(0, zmax * zmax - 1)); zCuspLim = Math.cosh(R + 1.1);
+    checkZ = checkR > 0 ? Math.cosh(checkR) : 0; checkCuspZ = checkR > 0 ? Math.cosh(checkR + 1.1) : 0;
+    lineLim = coshPast(R); checkLineLim = checkR > 0 ? coshPast(checkR) : null;
     bestZ.fill(Infinity);
     bestTileIdx.fill(-1);
     bestIdeal.fill(0);
     foundInCheckR.fill(0);
-    let ptCount = 0;
-
-    const tileSeen = acquireJetTileSet(512);
-    const seenP = acquireJetTileSet(256);
-    const seenK = acquireJetTileSet(256);
-    const seenC = acquireJetTileSet(64);
-    const seenR = acquireJetTileSet(64);
-    const seenE = acquireJetTileSet(64);
-
+    ptCount = 0;
+    seen = { tiles: acquireTileSet(512), points: acquireTileSet(256), corners: acquireTileSet(256), cusps: acquireTileSet(64), rows: acquireTileSet(64), edges: acquireTileSet(64) };
     try {
       // Seed walk identically to tilesNear(geo, R, { from: start })
       _jwMc.set(mul(start.M, geo.C[start.y]));
@@ -230,185 +310,88 @@ export function hyperbolicAnchors(model) {
       _jwPar[0] = start.par;
       _jwIn3[0] = checkR > 0 ? 1 : 0;
       _jwV3[0] = _jwMc[2]; _jwV3[1] = _jwMc[5]; _jwV3[2] = _jwMc[8];
-      tileSeen.add(start.y, start.par, _jwV3);
-
-      const recordBest = (sl, qIdx, pz, px, py, it, in3Ok, idealFlag) => {
-        if (sl === undefined) return;
-        if (in3Ok) foundInCheckR[sl] = 1;
-        if (pz < bestZ[sl]) {
-          bestZ[sl] = pz; bestPx[sl] = px; bestPy[sl] = py; bestTileIdx[sl] = qIdx; bestItem[sl] = it;
-          if (idealFlag !== undefined) bestIdeal[sl] = idealFlag;
-        }
-      };
-      const recordSlotList = (sls, qIdx, pz, px, py, it, in3Ok) => {
-        if (!sls) return;
-        for (let si = 0; si < sls.length; si++) recordBest(sls[si], qIdx, pz, px, py, it, in3Ok);
-      };
-
-      let qLen = 1;
-      for (let q = 0; q < qLen && qLen < 60000; q++) {
-        const ty = _jwY[q], tpar = _jwPar[q], tin3 = _jwIn3[q];
-        const off = q * 9;
-        const a0 = _jwMc[off], a1 = _jwMc[off + 1], a2 = _jwMc[off + 2];
-        const a3 = _jwMc[off + 3], a4 = _jwMc[off + 4], a5 = _jwMc[off + 5];
-        const a6 = _jwMc[off + 6], a7 = _jwMc[off + 7], a8 = _jwMc[off + 8];
-
-        // Extract features for tile q in exact scene() order
-        const items = meta[ty][tpar];
-        for (let ii = 0; ii < items.length; ii++) {
-          const it = items[ii];
-          const pz = a6 * it.p0 + a7 * it.p1 + a8 * it.p2;
-          const knd = it.kind;
-          const lim = knd === 1 || knd === 3 ? zmax : (knd === 2 || knd === 4 ? zCuspLim : getCoshLim(it.halfLenLim));
-          if (pz > lim) continue;
-          const px = a0 * it.p0 + a1 * it.p1 + a2 * it.p2;
-          const py = a3 * it.p0 + a4 * it.p1 + a5 * it.p2;
-          if (knd === 1 || knd === 3) {
-            _jwV3[0] = px; _jwV3[1] = py; _jwV3[2] = pz;
-            const ok = knd === 1 ? seenP.add(it.f, 0, _jwV3) : seenK.add(it.k, 0, _jwV3);
-            if (!ok) continue;
-            const pOff = ptCount * 3;
-            if (pOff + 3 > _jwPtBuf.length) ensureJwPtCap(pOff + 3);
-            _jwPtBuf[pOff] = px; _jwPtBuf[pOff + 1] = py; _jwPtBuf[pOff + 2] = pz;
-            ptCount++;
-            recordBest(knd === 1 ? coneSlot.get(it.f) : cornerSlot.get(it.k), q, pz, px, py, it, tin3 && pz <= checkZ, knd === 3 ? 0 : undefined);
-          } else if (knd === 2 || knd === 4) {
-            _jwV3[0] = px; _jwV3[1] = py; _jwV3[2] = pz;
-            const ok = knd === 4 ? seenK.add(it.k, 0, _jwV3) : seenC.add(it.f, 0, _jwV3);
-            if (!ok) continue;
-            recordBest(knd === 4 ? cornerSlot.get(it.k) : cuspSlot.get(it.f), q, pz, px, py, it, tin3 && pz <= checkCuspZ, knd === 4 ? 1 : undefined);
-          } else if (knd === 5) {
-            _jwV3[0] = px; _jwV3[1] = py; _jwV3[2] = pz;
-            if (!seenR.add(it.cNum, it.s, _jwV3)) continue;
-            if (it.s === 0) recordSlotList(rowSlot.get(it.cStr), q, pz, px, py, it, tin3 && pz <= getCheckLim(it.halfLenLim));
-          } else {
-            _jwV3[0] = a0 * it.b0 + a1 * it.b1 + a2 * it.b2;
-            _jwV3[1] = a3 * it.b0 + a4 * it.b1 + a5 * it.b2;
-            _jwV3[2] = a6 * it.b0 + a7 * it.b1 + a8 * it.b2;
-            if (!seenE.add(it.cNum, it.flip, _jwV3)) continue;
-            recordSlotList(edgeSlot.get(it.cStr), q, pz, px, py, it, tin3 && pz <= getCheckLim(it.halfLenLim));
-          }
-        }
-
-        // Expand neighbors identically to tilesNear(geo, R), computing cz & row-2 before full 3x3 mul
-        const list = geo.nb[ty][tpar];
-        for (let k = 0; k < list.length; k++) {
-          const r = list[k], rM = r.Mc, H = geo.hc[r.y];
-          const b2 = rM[2], b5 = rM[5], b8 = rM[8];
-          const cz = a6 * b2 + a7 * b5 + a8 * b8;
-          if (H.maxCoshR !== undefined && cz > (zmax * H.maxCoshR + shmax * H.maxSinhR) * (1 + 1e-9)) continue;
-          const b0 = rM[0], b1 = rM[1], b3 = rM[3], b4 = rM[4], b6 = rM[6], b7 = rM[7];
-          _jwTmpMc[6] = a6 * b0 + a7 * b3 + a8 * b6;
-          _jwTmpMc[7] = a6 * b1 + a7 * b4 + a8 * b7;
-          _jwTmpMc[8] = cz;
-          const gap = coshGap(H, _jwTmpMc, zmax, shmax);
-          if (!(gap <= zmax)) continue;
-          const cx = a0 * b2 + a1 * b5 + a2 * b8;
-          const cy = a3 * b2 + a4 * b5 + a5 * b8;
-          _jwV3[0] = cx; _jwV3[1] = cy; _jwV3[2] = cz;
-          if (!tileSeen.add(r.y, r.par, _jwV3, TileSet.slack(cz))) continue;
-          if (qLen >= _jwCap) ensureJwCap(qLen + 1);
-          const nOff = qLen * 9;
-          _jwMc[nOff]     = a0 * b0 + a1 * b3 + a2 * b6;
-          _jwMc[nOff + 1] = a0 * b1 + a1 * b4 + a2 * b7;
-          _jwMc[nOff + 2] = cx;
-          _jwMc[nOff + 3] = a3 * b0 + a4 * b3 + a5 * b6;
-          _jwMc[nOff + 4] = a3 * b1 + a4 * b4 + a5 * b7;
-          _jwMc[nOff + 5] = cy;
-          _jwMc[nOff + 6] = _jwTmpMc[6];
-          _jwMc[nOff + 7] = _jwTmpMc[7];
-          _jwMc[nOff + 8] = cz;
-          _jwY[qLen] = r.y;
-          _jwPar[qLen] = r.par;
-          _jwIn3[qLen] = tin3 && gap <= checkZ ? 1 : 0;
-          qLen++;
-          if (qLen >= 60000) break;
-        }
-      }
-
-      let missing = 0, missingInCheck = 0;
+      seen.tiles.add(start.y, start.par, _jwV3);
+      qLen = 1;
+      for (let q = 0; q < qLen && qLen < 60000; q++) { readTile(q); expandTile(q); }
+      let missingInCheck = 0;
+      missing = 0;
       for (let sl = 0; sl < nSlots; sl++) {
         if (bestTileIdx[sl] < 0) missing++;
         if (!foundInCheckR[sl]) missingInCheck++;
       }
-
-      const buildResult = () => {
-        const out = [];
-        out.missing = missing;
-        const roomOf = (px, py, pz) => {
-          const chOwn = Math.cosh(SELF(pz));
-          let bestCh = Infinity;
-          const n3 = ptCount * 3;
-          for (let j = 0; j < n3; j += 3) {
-            const ch = pz * _jwPtBuf[j + 2] - px * _jwPtBuf[j] - py * _jwPtBuf[j + 1];
-            if (ch > chOwn && ch < bestCh) bestCh = ch;
-          }
-          return bestCh < Infinity ? Math.acosh(Math.max(1, bestCh)) : Infinity;
-        };
-        for (let sl = 0; sl < nSlots; sl++) {
-          const tIdx = bestTileIdx[sl];
-          if (tIdx < 0) continue;
-          const s = slots[sl], it = bestItem[sl];
-          const off = tIdx * 9;
-          const Mc = [_jwMc[off], _jwMc[off + 1], _jwMc[off + 2], _jwMc[off + 3], _jwMc[off + 4], _jwMc[off + 5], _jwMc[off + 6], _jwMc[off + 7], _jwMc[off + 8]];
-          const F = mul(Mc, it.F);
-          if (s.kind === 'cone') {
-            out.push({ kind: 'cone', order: s.order, B: mul(F, s.cf), fi: s.fi, room: roomOf(bestPx[sl], bestPy[sl], bestZ[sl]) });
-          } else if (s.kind === 'cusp') {
-            out.push({ kind: 'cusp', order: Infinity, B: F, fi: s.fi });
-          } else if (s.kind === 'port' || s.kind === 'round') {
-            out.push({ kind: s.kind, B: F, fi: s.fi, len: s.len, room: it.room });
-          } else if (s.kind === 'corner') {
-            const ideal = !!bestIdeal[sl];
-            const rec = { kind: ideal ? 'ideal-corner' : 'corner', order: ideal ? Infinity : s.ord, B: F, fi: s.fi, room: ideal ? Infinity : roomOf(bestPx[sl], bestPy[sl], bestZ[sl]) };
-            if (s.sub !== undefined) rec.sub = s.sub;
-            out.push(rec);
-          } else {
-            out.push({ kind: s.kind, B: F, fi: s.fi, len: s.len, side: s.side });
-          }
-        }
-        return out;
-      };
-
-      return { missing, missingInCheck, buildResult };
+      return { missing, missingInCheck };
     } finally {
-      for (const ts of [tileSeen, seenP, seenK, seenC, seenR, seenE]) releaseJetTileSet(ts);
+      for (const ts of Object.values(seen)) releaseTileSet(ts);
+      seen = null;
     }
   };
 
-  if (hasPointFeat) {
-    // Almost every surface finds all features within R=3.0 and then steps to R=4.4 for roomOf;
-    // check R=4.4 directly while proving R=3.0 coverage in the same single walk!
-    const r1 = collectAt(SCENE_REACH[1], SCENE_REACH[0]);
-    if (r1.missing === 0 && r1.missingInCheck === 0) return r1.buildResult();
-    if (r1.missing === 0) {
-      // Rare: all found at 4.4, check if 3.0 actually missed any (if so, step to 5.8)
-      let anyBeyond3 = false;
-      const z3 = Math.cosh(SCENE_REACH[0]);
-      for (let sl = 0; sl < nSlots; sl++) {
-        if (!foundInCheckR[sl] && slots[sl].kind === 'cone' && bestZ[sl] > z3) { anyBeyond3 = true; break; }
-      }
-      if (!anyBeyond3) {
-        const r0 = collectAt(SCENE_REACH[0]);
-        if (r0.missing === 0) return collectAt(SCENE_REACH[1]).buildResult();
-      }
-      return collectAt(SCENE_REACH[2]).buildResult();
+  /** How far from the slot's point the nearest other cone point or corner stands. */
+  const roomOf = (sl) => {
+    const px = bestPx[sl], py = bestPy[sl], pz = bestZ[sl], chOwn = Math.cosh(SELF(pz));
+    let bestCh = Infinity;
+    const n3 = ptCount * 3;
+    for (let j = 0; j < n3; j += 3) {
+      const ch = pz * _jwPtBuf[j + 2] - px * _jwPtBuf[j] - py * _jwPtBuf[j + 1];
+      if (ch > chOwn && ch < bestCh) bestCh = ch;
     }
-    // Missing at 4.4 too -> continue from k = 2 (5.8, 7.2)
-    for (let k = 2; k < SCENE_REACH.length; k++) {
-      const rk = collectAt(SCENE_REACH[k]);
-      if (rk.missing === 0) {
-        if (k + 1 < SCENE_REACH.length) return collectAt(SCENE_REACH[k + 1]).buildResult();
-        return rk.buildResult();
-      }
-      if (k === SCENE_REACH.length - 1) return rk.buildResult();
-    }
-  }
+    return bestCh < Infinity ? Math.acosh(Math.max(1, bestCh)) : Infinity;
+  };
 
-  let last = null;
-  for (let k = 0; k < SCENE_REACH.length; k++) {
-    last = collectAt(SCENE_REACH[k]);
-    if (last.missing === 0) return last.buildResult();
+  const anchorAt = (sl) => {
+    const s = slots[sl], it = bestItem[sl], off = bestTileIdx[sl] * 9;
+    const F = mul(Array.from(_jwMc.subarray(off, off + 9)), it.F);
+    if (s.kind === 'cone') return { kind: 'cone', order: s.order, B: mul(F, s.cf), fi: s.fi, room: roomOf(sl) };
+    if (s.kind === 'cusp') return { kind: 'cusp', order: Infinity, B: F, fi: s.fi };
+    if (s.kind === 'port' || s.kind === 'round') return { kind: s.kind, B: F, fi: s.fi, len: s.len, room: it.room };
+    if (s.kind === 'corner') {
+      const ideal = !!bestIdeal[sl];
+      const rec = { kind: ideal ? 'ideal-corner' : 'corner', order: ideal ? Infinity : s.ord, B: F, fi: s.fi, room: ideal ? Infinity : roomOf(sl) };
+      if (s.sub !== undefined) rec.sub = s.sub;
+      return rec;
+    }
+    return { kind: s.kind, B: F, fi: s.fi, len: s.len, side: s.side };
+  };
+
+  return {
+    collectAt,
+    anchors() {
+      const out = [];
+      out.missing = missing;
+      for (let sl = 0; sl < nSlots; sl++) if (bestTileIdx[sl] >= 0) out.push(anchorAt(sl));
+      return out;
+    },
+    beyond(R) {
+      const z = Math.cosh(R);
+      for (let sl = 0; sl < nSlots; sl++) if (!foundInCheckR[sl] && slots[sl].kind === 'cone' && bestZ[sl] > z) return true;
+      return false;
+    },
+  };
+}
+
+/** Fast exact hyperbolic anchor extraction without building unused scene segments/funnels. */
+export function hyperbolicAnchors(model) {
+  const { st, geo } = model;
+  const feats = featuresOf(model);
+  const meta = getJetMeta(geo, st);
+  const start = tileHere(geo) || { y: st.root, par: 0, M: geo.M[st.root] };
+  const table = slotsOf(model, feats);
+  const { collectAt, anchors, beyond } = createAnchorWalk(geo, meta, start, table);
+  const anchorsWithin = (R) => { collectAt(R); return anchors(); };
+
+  if (!table.points) {
+    for (const R of SCENE_REACH) if (collectAt(R).missing === 0) break;
+    return anchors();
   }
-  return last ? last.buildResult() : Object.assign([], { missing: nSlots });
+  // Almost every surface finds all features within R=3.0 and then steps to R=4.4 for roomOf;
+  // check R=4.4 directly while proving R=3.0 coverage in the same single walk!
+  const { missing, missingInCheck } = collectAt(SCENE_REACH[1], SCENE_REACH[0]);
+  if (missing === 0 && missingInCheck === 0) return anchors();
+  if (missing === 0) {
+    // Rare: all found at 4.4, check if 3.0 actually missed any (if so, step to 5.8)
+    if (!beyond(SCENE_REACH[0]) && collectAt(SCENE_REACH[0]).missing === 0) return anchorsWithin(SCENE_REACH[1]);
+    return anchorsWithin(SCENE_REACH[2]);
+  }
+  // Missing at 4.4 too: as far as the walk goes.
+  return anchorsWithin(SCENE_REACH[3]);
 }
