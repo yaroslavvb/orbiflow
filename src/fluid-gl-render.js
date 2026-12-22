@@ -11,7 +11,7 @@
 // stood where it is called, word for word, and its facts are gathered into a record of its own beside it, filled before
 // each call.
 
-import { isFastBloom } from './fluid-display-scene.js';
+import { endScene } from './fluid-display-scene.js';
 import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
 
 export { renderSphericalBranch } from './fluid-display-sphere.js';
@@ -21,36 +21,10 @@ export { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 export { shutterStepOf } from './fluid-display-exposure.js';
 
 export function finishTwoDRender(ctx, frame, out) {
-  const { wPx, hPx, dark, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels, mAlphaR } = frame;
+  const { wPx, hPx, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels } = frame;
   const gl = ctx.gl;
 
-  let shockTex = null;
-  if (out.shockActive && out.shockPassRef && out.shockPlan) {
-    if (typeof out.shockVelFn === 'function') out.shockVelFn();
-    shockTex = out.shockPassRef.apply({
-      wPx,
-      hPx,
-      strength: out.shockPlan.strength,
-      iters: out.shockPlan.iters,
-      maxRadius: out.shockPlan.maxRadius,
-      tensorScale: out.shockPlan.tensorScale,
-      targetFbo: out.bloomActive ? undefined : null,
-    });
-    ctx.setVp(0, 0);
-  }
-  if (out.bloomActive && out.bloomPassRef) {
-    out.bloomPassRef.endAndComposite({
-      dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(frame, out.fidelityChildActive),
-      ...(shockTex ? { sceneTex: shockTex } : null),
-    });
-    ctx.setVp(0, 0);
-    ctx.lastSceneTex = shockTex || out.bloomPassRef.sceneTex();
-  } else if (shockTex) {
-    ctx.lastSceneTex = shockTex;
-  }
-  ctx.shockActive = !!(out.shockActive && shockTex);
-  ctx.shockStrength = ctx.shockActive ? out.shockPlan.strength : 0;
+  endScene(ctx, frame, out, out.fidelityChildActive);
   // Leave the other geometry for after the gesture. The brush has its
   // own input flag, and autonomous Play still gets one program a frame.
   const movingHand = ctx.activeMovingTouch || frame.movingTouch || frame.painting;

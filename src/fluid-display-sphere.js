@@ -1,65 +1,50 @@
 // fluid-display-sphere.js — a frame of the fluid on the sphere: its own engine's picture (fluid-sphere-gl.js), the zoom
-// window laid over it, the shock filter, the glow and the measures.
+// window laid over it (fluid-sphere-zoom-gl.js), the shock filter, the glow and the measures.
 
 import { sphereChartGeom } from './sphere-chart.js';
 import { flag } from './flags.js';
-import { SPHERE_CHILD_PPT_THRESHOLD, computeSphereChildPlan, computeViewportPptGrid, regionPpt } from './fluid-quality.js';
+import {
+  SPHERE_CHILD_PPT_THRESHOLD,
+  computeSphereChildPlan,
+  computeViewportPptGrid, regionPpt,
+} from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep, isChildActiveNow } from './fluid-display-child.js';
-import { shockForceSyncNow, planShockForFrame, isFastBloom } from './fluid-display-scene.js';
+import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
 import { IDENTITY_MAT3 } from './fluid-display-uniforms.js';
 import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
 
-// (what the sphere's levers read, filled before each call. The knob and the flag of the low level are read at every
-//  call: reading either does nothing else, see src/plan-fluid-render.js)
+/**
+ * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).
+ *   sg              the sphere's engine                         Gs, fitW, cx, cy, Rpx     the chart and where it stands
+ *   lowTierS        the plan's low level of quality             spPlan                    where the zoom window should stand
+ *   sphereChildOn   the zoom window is shown                    targetFbo                 what is painted into (null: the canvas)
+ */
+const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null };
+// (its two filters: fluid-display-scene.js, beginScene)
+const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, bloomPassRef: null, bloomActive: false };
+
+// (what the levers read, filled before each call. The knob and the flag of the low level are read at every call: reading
+//  either does nothing else, see src/plan-fluid-render.js)
 const sphereLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 const sphereChildEnterS = { chart: 'disc', zoom: 1, parentGridS: null, lowTierS: false, sphereFlagOn: false, SPHERE_CHILD_PPT_THRESHOLD };
 const sphereChildEnterOut = { enterPptS: 0, wantSphereEnter: false };
 const warmAfterFramesS = { zooming: false, shut: false, activePlayOrPaint: false, activeMovingTouch: false, renderCount: 0, hasParallelCompile: false };
 const sphereParentUnderChildS = { sphereChildOn: false, sphereZoomGL: false, sphereZoomActive: false, sphereBlendEff: 0, tierR: 0, shutFilter: 0 };
 const sphereParentUnderChildOut = { sphereParentTier: 0, sphereParentFilter: 0 };
-export function renderSphericalBranch(ctx, frame) {
-  const {
-    W, H, wPx, hPx, curDpr, chart, zoom, dark, picToDom, before,
-    useBilinear, tierR, zooming, shut, nTaps, shutOpen, turnVal, shutFilter,
-    bloomLevels, mAlphaR,
-  } = frame;
-  const { prevRenderInfo } = ctx;
-  const currentDomain = ctx.currentDomain;
-  const renderCount = ctx.renderCount;
-  const activeMovingTouch = ctx.activeMovingTouch;
-  const simTime = ctx.simTime;
 
-  ctx.lastSceneTex = null;
-  ctx.shockActive = false;
-  ctx.shockStrength = 0;
-  const sg = ctx.ensureSphereGL();
-  if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
-  const fitW = frame.args && frame.args.fitW ? frame.args.fitW : W;
-  const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW);
-  const cx = frame.args && frame.args.cx !== undefined ? frame.args.cx : Gs.cx;
-  const cy = frame.args && frame.args.cy !== undefined ? frame.args.cy : Gs.cy;
-  const Rpx = frame.args && frame.args.Rpx !== undefined ? frame.args.Rpx : Gs.Rpx;
-  const sLow = sphereLowTierS;
-  sLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); sLow.perfGovernor = flag('perf.governor'); sLow.useBilinear = useBilinear;
-  const lowTierS = plan.sphereLowTier(ctx.dev, sLow);
-  const spPlan = computeSphereChildPlan(chart, {
-    W,
-    H,
-    zoom,
-    peircePan: picToDom && picToDom.peircePan,
-    view: picToDom && picToDom.view,
-    Gs,
-  });
+/** How much of the zoom window `z` is seen, its shutter's fade counted. */
+const shownWeight = (z) => (typeof z.effectiveBlendWeight === 'function' ? z.effectiveBlendWeight() : z.blendWeight());
+/** How far the picture went over the last exposure that was measured, in pixels; 0 for a frame that is not exposed. */
+const shutTravelPx = (ctx, shut) => ((shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0);
+
+// The zoom window's step in this frame. Gives whether it is shown.
+function syncSphereWindow(ctx, frame, F, parentGridS) {
+  const { chart, zoom, shut, zooming, tierR } = frame;
+  const { sg, lowTierS, spPlan } = F;
+  const { activeMovingTouch, simTime } = ctx;
   const activePlayOrPaint = !!(frame.playing || frame.painting);
-  const pptGridOptsS = {
-    W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * (sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES),
-    dyeFaceRes: sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES,
-    peircePan: picToDom && picToDom.peircePan, view: picToDom && picToDom.view,
-  };
-  const parentGridS = computeViewportPptGrid(currentDomain, chart, pptGridOptsS);
-  let sphereChildOn = false;
   const sphereFlagOn = !!flag('fluid.sphereZoom') && !frame.overlay;
   const existingSphereZoom = ctx.sphereZoomGL;
   const sphereWasActive = !!(existingSphereZoom && existingSphereZoom.isActive());
@@ -73,64 +58,48 @@ export function renderSphericalBranch(ctx, frame) {
   );
   if (sStep === 'deferred') {
     const szCur = ctx.sphereZoomGL;
-    sphereChildOn = !!(szCur && szCur.isActive());
-  } else if (sStep) {
-    const isFade = sStep === 'fade';
-    const prevBlurTravel = (shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0;
-    const playShutSuppress = !isFade && !!(frame.playing && !frame.painting && prevBlurTravel > 6.5 && typeof sStep.isShutFaded === 'function' && sStep.isShutFaded());
-    const sSuppress = (!isFade && !activePlayOrPaint && (
-      frame.nTaps >= 8 || frame.mAlphaR >= 0.85
-      || !!(typeof sStep.isSuppressed === 'function' && sStep.isSuppressed() && (frame.nTaps >= 6 || frame.mAlphaR > 0.45))
-    )) || playShutSuppress;
-    sphereChildOn = applyChildStep(
-      ctx, 'lastViewS', existingSphereZoom, sStep, currentDomain,
-      { B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: parentGridS.worstPpt, ...(isFade ? null : { forceFadeOut: false }), suppress: isFade ? false : sSuppress },
-      {
-        B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: enterPptS,
-        parentVelTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
-        parentDyeTex: typeof sg.dyeTex === 'function' ? sg.dyeTex() : null,
-        simTime, dt: ctx.lastStepDt, ...(isFade ? null : { suppress: sSuppress }), dyeOnly: ctx.dyeOnly,
-      },
-      shut, activePlayOrPaint, activeMovingTouch,
-    );
+    return !!(szCur && szCur.isActive());
   }
-  const sWarm = warmAfterFramesS;
-  sWarm.zooming = zooming; sWarm.shut = shut; sWarm.activePlayOrPaint = activePlayOrPaint; sWarm.activeMovingTouch = activeMovingTouch; sWarm.renderCount = renderCount; sWarm.hasParallelCompile = ctx.hasParallelCompile;
-  if (plan.warmAfterFrames(ctx.dev, sWarm) && typeof sg.warmStep === 'function') {
-    sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
-  }
+  if (!sStep) return false;
+  const isFade = sStep === 'fade';
+  const prevBlurTravel = shutTravelPx(ctx, shut);
+  const playShutSuppress = !isFade && !!(frame.playing && !frame.painting && prevBlurTravel > 6.5 && typeof sStep.isShutFaded === 'function' && sStep.isShutFaded());
+  const sSuppress = (!isFade && !activePlayOrPaint && (
+    frame.nTaps >= 8 || frame.mAlphaR >= 0.85
+    || !!(typeof sStep.isSuppressed === 'function' && sStep.isSuppressed() && (frame.nTaps >= 6 || frame.mAlphaR > 0.45))
+  )) || playShutSuppress;
+  return applyChildStep(
+    ctx, 'lastViewS', existingSphereZoom, sStep, ctx.currentDomain,
+    { B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: parentGridS.worstPpt, ...(isFade ? null : { forceFadeOut: false }), suppress: isFade ? false : sSuppress },
+    {
+      B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: enterPptS,
+      parentVelTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
+      parentDyeTex: typeof sg.dyeTex === 'function' ? sg.dyeTex() : null,
+      simTime, dt: ctx.lastStepDt, ...(isFade ? null : { suppress: sSuppress }), dyeOnly: ctx.dyeOnly,
+    },
+    shut, activePlayOrPaint, activeMovingTouch,
+  );
+}
 
+// How fine the ink stands on the screen with the zoom window over it, at the weight it is shown with.
+function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, blendWeight) {
+  return computeViewportPptGrid(ctx.currentDomain, chart, {
+    ...opts, dyeFaceRes,
+    sphereChild: {
+      active: true,
+      B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (ctx.lastViewS ? ctx.lastViewS.B : spPlan.B),
+      halfR: sphereZoomGL.halfR(),
+      dyeRes: sphereZoomGL.dyeRes,
+      blendWeight,
+    },
+  });
+}
+
+// The sphere's own picture, sharp or exposed. Gives whether its engine painted it.
+function paintSphere(ctx, frame, F, sphereBlendEff) {
+  const { W, H, wPx, hPx, chart, zoom, dark, picToDom, tierR, shut, shutFilter } = frame;
+  const { sg, fitW, cx, cy, Rpx, sphereChildOn, targetFbo } = F;
   const sphereZoomGL = ctx.sphereZoomGL;
-  const sphereBlendEff = (sphereZoomGL && sphereZoomGL.isActive())
-    ? (typeof sphereZoomGL.effectiveBlendWeight === 'function' ? sphereZoomGL.effectiveBlendWeight() : sphereZoomGL.blendWeight())
-    : 0;
-  const preGridS = (sphereChildOn && sphereZoomGL && sphereZoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, sphereBlendEff))
-    ? computeViewportPptGrid(currentDomain, chart, {
-        ...pptGridOptsS,
-        sphereChild: {
-          active: true,
-          B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (ctx.lastViewS ? ctx.lastViewS.B : spPlan.B),
-          halfR: sphereZoomGL.halfR(),
-          dyeRes: sphereZoomGL.dyeRes,
-          blendWeight: sphereBlendEff,
-        },
-      })
-    : parentGridS;
-  const shockPlanS = planShockForFrame(ctx, frame, preGridS.centerPpt);
-  const sp = shockPlanS.active ? ctx.ensureShockPass() : null;
-  const bp = (bloomLevels > 0 && flag('fluid.bloom')) ? ctx.ensureBloomPass() : null;
-  let bloomActive = false;
-  let shockActive = false;
-  if (shockPlanS.active && sp) {
-    if (bp) bloomActive = !!bp.ensureTargets(wPx, hPx);
-    shockActive = !!sp.beginScene(wPx, hPx, { forceSync: shockForceSyncNow(ctx, frame) });
-    if (!shockActive) {
-      bloomActive = !!(bp && bp.beginScene(wPx, hPx));
-    }
-  } else {
-    bloomActive = !!(bp && bp.beginScene(wPx, hPx));
-  }
-  const targetFbo = shockActive ? sp.sceneFbo() : (bloomActive ? bp.sceneFbo() : null);
   // (the window's isActive() is asked wherever there is a window: it reads the window's state and does nothing else)
   const sParent = sphereParentUnderChildS;
   sParent.sphereChildOn = sphereChildOn; sParent.sphereZoomGL = !!sphereZoomGL; sParent.sphereZoomActive = !!sphereZoomGL && sphereZoomGL.isActive();
@@ -150,136 +119,109 @@ export function renderSphericalBranch(ctx, frame) {
     dark,
     jets: frame.args?.jets,
     picToDom,
-    before,
-    nTaps,
-    open: shutOpen,
+    before: frame.before,
+    nTaps: frame.nTaps,
+    open: frame.shutOpen,
     exposed: shut ? frameShutStep(frame) : 0,
     shutter: frame.shutFrames,
     stepBeforePx: frame.stepBeforePx,
-    turn: turnVal,
+    turn: frame.turnVal,
     filter: sphereParentFilter,
-    simTime,
+    simTime: ctx.simTime,
     targetFbo,
     tier: sphereParentTier,
     overlay: !!frame.overlay,
   });
   ctx.lastFlowTaps = (ok && shut && typeof sg.lastBlurStats === 'function') ? sg.lastBlurStats() : null;
   ctx.stepNowPx = ctx.lastFlowTaps && ctx.lastFlowTaps.stepPx > 0 ? ctx.lastFlowTaps.stepPx : 0;
-  let sphereComposited = false;
-  if (ok && sphereChildOn && sphereZoomGL && sphereZoomGL.isActive() && sphereZoomGL.blendWeight() > 0.002) {
-    const curTravelPx = (shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0;
-    sphereComposited = !!sphereZoomGL.composite({
-      targetFbo: targetFbo ? targetFbo.fbo : null,
-      wPx,
-      hPx,
-      W,
-      H,
-      fitW,
-      cx,
-      cy,
-      Rpx,
-      curDpr,
-      chart,
-      zoom,
-      dark,
-      jets: frame.args?.jets,
-      picToDom,
-      simTime,
-      filter: shutFilter,
-      open: shutOpen,
-      motionAlpha: mAlphaR,
-      nTaps,
-      travelPx: curTravelPx,
-      activePlay: !!frame.playing,
-      dyeOnly: ctx.dyeOnly,
-    });
-    ctx.setVp(0, 0);
-    // The zoom child is laid over the parent after the parent's shutter and has none of its own (fluid-sphere-zoom-gl.js,
-    // composite): where it covers, fast drags or Play shutter travel fade it out smoothly via sphereShutFade.
-    if (shut && ctx.lastFlowTaps) {
-      const wChild = typeof sphereZoomGL.effectiveBlendWeight === 'function' ? sphereZoomGL.effectiveBlendWeight() : sphereZoomGL.blendWeight();
-      ctx.lastFlowTaps = { ...ctx.lastFlowTaps, sharpChild: sphereComposited ? Math.max(0, Math.min(1, Number(wChild) || 0)) : 0 };
-    }
+  return ok;
+}
+
+// The zoom window over it. Gives whether it was laid.
+function layWindow(ctx, frame, F) {
+  const { W, H, wPx, hPx, curDpr, chart, zoom, dark, picToDom, shut } = frame;
+  const { fitW, cx, cy, Rpx, sphereChildOn, targetFbo } = F;
+  const sphereZoomGL = ctx.sphereZoomGL;
+  if (!(sphereChildOn && sphereZoomGL && sphereZoomGL.isActive() && sphereZoomGL.blendWeight() > 0.002)) return false;
+  const curTravelPx = shutTravelPx(ctx, shut);
+  const sphereComposited = !!sphereZoomGL.composite({
+    targetFbo: targetFbo ? targetFbo.fbo : null,
+    wPx,
+    hPx,
+    W,
+    H,
+    fitW,
+    cx,
+    cy,
+    Rpx,
+    curDpr,
+    chart,
+    zoom,
+    dark,
+    jets: frame.args?.jets,
+    picToDom,
+    simTime: ctx.simTime,
+    filter: frame.shutFilter,
+    open: frame.shutOpen,
+    motionAlpha: frame.mAlphaR,
+    nTaps: frame.nTaps,
+    travelPx: curTravelPx,
+    activePlay: !!frame.playing,
+    dyeOnly: ctx.dyeOnly,
+  });
+  ctx.setVp(0, 0);
+  // The zoom child is laid over the parent after the parent's shutter and has none of its own (fluid-sphere-zoom-gl.js,
+  // composite): where it covers, fast drags or Play shutter travel fade it out smoothly via sphereShutFade.
+  if (shut && ctx.lastFlowTaps) {
+    const wChild = shownWeight(sphereZoomGL);
+    ctx.lastFlowTaps = { ...ctx.lastFlowTaps, sharpChild: sphereComposited ? Math.max(0, Math.min(1, Number(wChild) || 0)) : 0 };
   }
-  let shockTexS = null;
-  if (ok && shockActive && sp) {
-    const V = (picToDom && picToDom.view) || IDENTITY_MAT3;
-    const Vt = [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]];
-    sp.renderVelocityS({
-      velCubeTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
-      peirceLutTex: typeof sg.peirceLutTex === 'function' ? sg.peirceLutTex() : null,
-      usePeirceLut: typeof sg.usePeirceLut === 'function' ? sg.usePeirceLut() : 0,
-      peircePan: [Gs.ox, Gs.oy],
-      sphereChart: Gs.chartId,
-      sphereScale: Gs.S,
-      center: [cx, cy],
-      rpx: Rpx,
-      dpr: curDpr,
-      size: [W, H],
-      picToDom: Vt,
-      forceSync: shockForceSyncNow(ctx, frame),
-    });
-    shockTexS = sp.apply({
-      wPx,
-      hPx,
-      strength: shockPlanS.strength,
-      iters: shockPlanS.iters,
-      maxRadius: shockPlanS.maxRadius,
-      tensorScale: shockPlanS.tensorScale,
-      targetFbo: bloomActive ? undefined : null,
-    });
-    ctx.setVp(0, 0);
-  }
-  if (ok && bloomActive) {
-    bp.endAndComposite({
-      dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(frame, sphereChildOn),
-      ...(shockTexS ? { sceneTex: shockTexS } : null),
-    });
-    ctx.lastSceneTex = shockTexS || bp.sceneTex();
-  } else if (ok && shockTexS) {
-    ctx.lastSceneTex = shockTexS;
-  }
-  ctx.shockActive = !!(ok && shockActive && shockTexS);
-  ctx.shockStrength = ctx.shockActive ? shockPlanS.strength : 0;
-  if (ok && !shut && !zooming && !activeMovingTouch && renderCount >= 2 && typeof sg.warmStep === 'function' && typeof sg.isTentReady === 'function' && !sg.isTentReady()) {
-    sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
-  }
-  const sChildBlendRaw = (ok && sphereChildOn && sphereComposited && sphereZoomGL && sphereZoomGL.isActive())
-    ? (typeof sphereZoomGL.effectiveBlendWeight === 'function' ? sphereZoomGL.effectiveBlendWeight() : sphereZoomGL.blendWeight())
-    : 0;
-  const sChildActive = !!(sphereChildOn && sphereComposited && sphereZoomGL && sphereZoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, sChildBlendRaw));
-  const lastViewS = ctx.lastViewS;
+  return sphereComposited;
+}
+
+// The flow of the ink under this picture, for the shock filter.
+function paintShockVelocity(ctx, frame, F, shockPass) {
+  const { W, H, curDpr, picToDom } = frame, { sg, Gs, cx, cy, Rpx } = F;
+  const V = (picToDom && picToDom.view) || IDENTITY_MAT3;
+  const Vt = [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]];
+  shockPass.renderVelocityS({
+    velCubeTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
+    peirceLutTex: typeof sg.peirceLutTex === 'function' ? sg.peirceLutTex() : null,
+    usePeirceLut: typeof sg.usePeirceLut === 'function' ? sg.usePeirceLut() : 0,
+    peircePan: [Gs.ox, Gs.oy],
+    sphereChart: Gs.chartId,
+    sphereScale: Gs.S,
+    center: [cx, cy],
+    rpx: Rpx,
+    dpr: curDpr,
+    size: [W, H],
+    picToDom: Vt,
+    forceSync: shockForceSyncNow(ctx, frame),
+  });
+}
+
+// What the frame tells the meters (`laid`: the zoom window was laid over it).
+function recordSphere(ctx, frame, F, laid, parentGridS, pptGridOptsS) {
+  const { chart } = frame, { sg, spPlan, sphereChildOn } = F;
+  const sphereZoomGL = ctx.sphereZoomGL;
+  const sChildBlendRaw = (laid && sphereZoomGL && sphereZoomGL.isActive()) ? shownWeight(sphereZoomGL) : 0;
+  const sChildActive = !!(sphereChildOn && laid && sphereZoomGL && sphereZoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, sChildBlendRaw));
   // The cube can change size during this draw. Reuse the parent measurement
   // at its new scale without changing the plan that selected the zoom patch.
   const faceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const fidelityGridS = sChildActive
-    ? computeViewportPptGrid(currentDomain, chart, {
-        ...pptGridOptsS, dyeFaceRes: faceRes,
-        sphereChild: {
-          active: true,
-          B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (lastViewS ? lastViewS.B : spPlan.B),
-          halfR: sphereZoomGL.halfR(),
-          dyeRes: sphereZoomGL.dyeRes,
-          blendWeight: sChildBlendRaw,
-        },
-      })
+    ? measureWithWindow(ctx, chart, pptGridOptsS, faceRes, spPlan, sphereZoomGL, sChildBlendRaw)
     : parentGridS;
-  const sFilterName = useBilinear ? 'bilinear' : 'catmull';
-  const sEffBloom = bloomActive ? bloomLevels : 0;
-  const sChildBlend = sChildActive ? sChildBlendRaw : 0;
-  const sDyeRes = 2 * faceRes;
-  const sSimRes = 2 * (sg.simFaceRes || ctx.SPHERE_SIM_FACE_RES);
   recordRenderTransitionsAndMetrics(
     ctx,
     frame,
-    sSimRes,
-    sDyeRes,
-    sFilterName,
-    sEffBloom,
+    2 * (sg.simFaceRes || ctx.SPHERE_SIM_FACE_RES),
+    2 * faceRes,
+    frame.useBilinear ? 'bilinear' : 'catmull',
+    sphereOut.bloomActive ? frame.bloomLevels : 0,
     sChildActive,
     sChildActive ? 2 * sphereZoomGL.halfR() : 0,
-    sChildBlend,
+    sChildActive ? sChildBlendRaw : 0,
     fidelityGridS.worstPpt,
     fidelityGridS.centerPpt,
     fidelityGridS.worstPpt,
@@ -289,6 +231,57 @@ export function renderSphericalBranch(ctx, frame) {
   ctx.lastFidelityMetrics.dyeFootprintCssPx = sChildActive
     ? fidelityGridS.dyeFootprintCssPx
     : parentGridS.dyeFootprintCssPx * pptGridOptsS.dyeFaceRes / faceRes;
+}
+
+export function renderSphericalBranch(ctx, frame) {
+  const { args, W, H, wPx, hPx, curDpr, chart, zoom, picToDom, zooming, shut } = frame;
+  const activeMovingTouch = ctx.activeMovingTouch, renderCount = ctx.renderCount, F = sphereFrame;
+
+  ctx.lastSceneTex = null;
+  ctx.shockActive = false;
+  ctx.shockStrength = 0;
+  const sg = F.sg = ctx.ensureSphereGL();
+  if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
+  const peircePan = picToDom && picToDom.peircePan, view = picToDom && picToDom.view;
+  const fitW = F.fitW = args && args.fitW ? args.fitW : W;
+  const Gs = F.Gs = sphereChartGeom(chart, W, H, peircePan, zoom, fitW);
+  F.cx = args && args.cx !== undefined ? args.cx : Gs.cx;
+  F.cy = args && args.cy !== undefined ? args.cy : Gs.cy;
+  F.Rpx = args && args.Rpx !== undefined ? args.Rpx : Gs.Rpx;
+  const sLow = sphereLowTierS;
+  sLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); sLow.perfGovernor = flag('perf.governor'); sLow.useBilinear = frame.useBilinear;
+  F.lowTierS = plan.sphereLowTier(ctx.dev, sLow);
+
+  // the zoom window
+  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs });
+  const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
+  const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
+  const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);
+  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, parentGridS);
+  const sWarm = warmAfterFramesS;
+  sWarm.zooming = zooming; sWarm.shut = shut; sWarm.activePlayOrPaint = !!(frame.playing || frame.painting); sWarm.activeMovingTouch = activeMovingTouch; sWarm.renderCount = renderCount; sWarm.hasParallelCompile = ctx.hasParallelCompile;
+  if (plan.warmAfterFrames(ctx.dev, sWarm) && typeof sg.warmStep === 'function') {
+    sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
+  }
+  const sphereZoomGL = ctx.sphereZoomGL;
+  const sphereBlendEff = (sphereZoomGL && sphereZoomGL.isActive()) ? shownWeight(sphereZoomGL) : 0;
+  const preGridS = (sphereChildOn && sphereZoomGL && sphereZoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, sphereBlendEff))
+    ? measureWithWindow(ctx, chart, pptGridOptsS, dyeFaceRes, spPlan, sphereZoomGL, sphereBlendEff)
+    : parentGridS;
+
+  // the picture
+  beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
+  F.targetFbo = sceneOf(sphereOut);
+  const ok = paintSphere(ctx, frame, F, sphereBlendEff);
+  const laid = ok && layWindow(ctx, frame, F);
+  if (ok) {
+    if (sphereOut.shockActive) paintShockVelocity(ctx, frame, F, sphereOut.shockPassRef);
+    endScene(ctx, frame, sphereOut, sphereChildOn);
+  }
+  if (ok && !shut && !zooming && !activeMovingTouch && renderCount >= 2 && typeof sg.warmStep === 'function' && typeof sg.isTentReady === 'function' && !sg.isTentReady()) {
+    sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
+  }
+  recordSphere(ctx, frame, F, laid, parentGridS, pptGridOptsS);
   ctx.setVp(wPx, hPx);
   ctx.setLastWritten(null, false);
   return ok;
