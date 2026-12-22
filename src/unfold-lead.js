@@ -45,7 +45,7 @@ import { MOBIUS_TILT, MOBIUS_FLARE, crosscapPoint, CROSSCAP_ANGLE_POWER } from '
 import { HORN_LEN, endHalf } from './open-end.js';
 import { cupOf } from './rim.js';
 import { sub, addScaled, dot, cross, len, norm, smooth } from './vendor/zipper/geo/vec.js';
-import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, paperOf, pastEnd, rayOf, ringOf, shareAt, shareStraight, turnOnto, wrapPi, wrapTau, ON_RIM, TAU, TURN_MOST } from './unfold-cell.js';
+import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, overPlane, paperOf, pastEnd, rayOf, ringOf, shareAt, shareStraight, turnOnto, wrapPi, wrapTau, ON_RIM, TAU, TURN_MOST } from './unfold-cell.js';
 import { conedPlan, skirtsPlan, sleevePlan } from './unfold-lead-hyp.js';
 
 export { MOBIUS_TILT, MOBIUS_FLARE };
@@ -920,7 +920,7 @@ function bareConePlan(scene, pose, frame) {
   const H = scene.hyp, K = H.W && H.W.K, glued = H.W && H.W.glued, p = pose.pieces.length === 1 ? pose.pieces[0] : null, pl = p && p.plate, ics = (pl && pl.interiorCones) || [];
   if (!frame || !H.globe || !K || K.k !== 3 || !glued[0] || glued[1] || !glued[2] || K.orders[1] !== 2 || K.orders[2] !== 2) return null;
   if (!pl || pl.round || pl.hemisphere || ics.length !== 1 || (pl.cornerPts || []).length || (pl.halfFunnels || []).length || !pl.contour || pl.contour.length < 3) return null;
-  const { U, V, N } = frame, ic = ics[0], rim = roundRim(pl.contour, ic), G = H.globe, lift = plateLift(pl);
+  const ic = ics[0], rim = roundRim(pl.contour, ic), G = H.globe, lift = plateLift(pl);
   if (!rim) return null;
   // the sector as seen from the cone point: e1 along the first side that meets there, e2 across it toward the other
   const a = K.verts[0], k1 = dot(K.verts[1], a), e1 = norm(K.verts[1].map((x, i) => x - k1 * a[i])), k2 = dot(K.verts[2], a), k3 = dot(K.verts[2], e1), e2 = norm(K.verts[2].map((x, i) => x - k2 * a[i] - k3 * e1[i]));
@@ -933,9 +933,8 @@ function bareConePlan(scene, pose, frame) {
       const start = (x, y, z, side, out) => {
         const w = [x - G.centre[0], y - G.centre[1], z - G.centre[2]], l = Math.hypot(w[0], w[1], w[2]) || 1;
         const r = clampNum(Math.acos(clampNum(dot(w, a) / l, -1, 1)) / (Math.PI / 2), 0, 1), s = clampNum(Math.atan2(dot(w, e2), dot(w, e1)) / span, 0, 1);
-        const th = J + (side < 0 ? -way : way) * Math.PI * s, u = ic.u + r * rim * Math.cos(th), v = ic.v + r * rim * Math.sin(th), h = lift(u, v, r);
-        for (let i = 0; i < 3; i++) out[i] = p.c[i] + u * U[i] + v * V[i] + h * N[i];
-        return out;
+        const th = J + (side < 0 ? -way : way) * Math.PI * s, u = ic.u + r * rim * Math.cos(th), v = ic.v + r * rim * Math.sin(th);
+        return overPlane(p.c, frame, u, v, lift(u, v, r), out);
       };
       // where the leaves join: the turn of the plate's start that brings it nearest to the closed sheet
       const S = leastTurn(scene, sim, p.c, frame, start);

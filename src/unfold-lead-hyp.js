@@ -14,7 +14,7 @@ import { buildExtendedMesh } from './gl3-mesh.js';
 import { HORN_LEN, endHalf } from './open-end.js';
 import { skirtOf, tubePlace, tubeRims } from './rim.js';
 import { dist, form, unit } from './vendor/folding/hyperbolic/h2.js';
-import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, onBell, ontoRims, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, ON_RIM, TURN_MOST } from './unfold-cell.js';
+import { cellOf, clampNum, downIn, evenWay, evenWithin, howDeep, inCollar, inNeedle, inPlane, onBell, ontoRims, overPlane, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, ON_RIM, TURN_MOST } from './unfold-cell.js';
 
 // ---- ∗22∗, ∗2∗2, f∗2: a tube whose mirrors have corners ------------------------------------------------------------------
 
@@ -181,7 +181,7 @@ export function skirtsPlan(scene, pose, frame) {
   // the runs of the plate's rim, the way it goes round: mouth, mirror, mouth ...; T's the same way, from its first waist
   const run = [];
   hfs.forEach((h, i) => { run.push(rimRun(pl.contour, h.mouthStart, h.mouthEnd), rimRun(pl.contour, h.mouthEnd, hfs[(i + 1) % n].mouthStart)); });
-  const { U, V, N } = frame, waists = sides.filter((sd, j) => cell.open(j)), at = { P: [0, 0, 0], Q: [0, 0, 0], f: 0 }, q = [0, 0, 0];
+  const waists = sides.filter((sd, j) => cell.open(j)), at = { P: [0, 0, 0], Q: [0, 0, 0], f: 0 }, q = [0, 0, 0];
   const rim = (sd, dth, o) => run[(sides.indexOf(sd) - first + k) % k](shareAt(sd, dth), o), even = evenWithin(ringOf(sides, rim));
   return {
     kind: 'plate', least: true,
@@ -193,8 +193,7 @@ export function skirtsPlan(scene, pose, frame) {
         const ray = rayOf(sides, at.P);
         if (ray.u < ON_RIM) { even(at.P, q); q[2] = face.lift(q[0], q[1]); } else rim(ray.sd, ray.dth, q);
       }
-      for (let i = 0; i < 3; i++) out[i] = p.c[i] + q[0] * U[i] + q[1] * V[i] + q[2] * N[i];
-      return out;
+      return overPlane(p.c, frame, q[0], q[1], q[2], out);
     },
   };
 }
@@ -294,7 +293,7 @@ const EDGE = 1e-4;
  *   onto(cls)   which of the plate's cornerPts the corner cls of T stands on
  *   toWorld     the place's
  */
-export function mirrorsStart(scene, pose, face, { U, V, N }, onto, toWorld) {
+export function mirrorsStart(scene, pose, face, frame, onto, toWorld) {
   const p = pose.pieces[0], pl = p.plate, cell = cellOf(scene.hyp);
   if (!cell || (pl.halfFunnels || []).length || (pl.interiorCones || []).length) return null;
   const { k, sides } = cell, rim = rimOfPlate(pl), first = rim ? rim.findIndex((c) => c.i === onto(cell.bv[0])) : -1, on = (j) => rim[(first + j) % k];
@@ -304,8 +303,8 @@ export function mirrorsStart(scene, pose, face, { U, V, N }, onto, toWorld) {
   howDeep(scene, needles).forEach((long, i) => { const nd = needles[i]; nd.long = long; nd.up = long > 0 && long < 1 ? upHorn(on(nd.q).horn, long) : null; });
   if (needles.some((nd) => !nd.up)) return null;
   const W = [0, 0, 0], q = [0, 0, 0], at = { P: [0, 0, 0], Q: [0, 0, 0], f: 0 }, rimAt = (sd, dth, o) => on(sides.indexOf(sd)).run(shareAt(sd, dth), o);
-  /** Where a point of the paper is on the plate's plane when the leg has ended, into W = [u, v]. */
-  const ends = (x, y) => { toWorld([x, y, 0], W); const a = W[0] - p.c[0], b = W[1] - p.c[1], c = W[2] - p.c[2]; W[0] = a * U[0] + b * U[1] + c * U[2]; W[1] = a * V[0] + b * V[1] + c * V[2]; return W; };
+  /** Where a point of the paper is on the plate's plane when the leg has ended: [u, v]. */
+  const ends = (x, y) => inPlane(toWorld([x, y, 0], W), p.c, frame);
   const way = (o, P) => { const w = ends(P[0] / (1 + P[2]), P[1] / (1 + P[2])); o[0] -= w[0]; o[1] -= w[1]; };
   const even = evenWithin(ringOf(sides, (sd, dth, o, P) => { rimAt(sd, dth, o); way(o, P); }, needles, (nd, w, o, P) => { nd.up(1, w, o); way(o, P); }));
   return Object.assign((x, y, z, side, out) => {
@@ -317,9 +316,7 @@ export function mirrorsStart(scene, pose, face, { U, V, N }, onto, toWorld) {
       const ray = rayOf(sides, at.P);
       if (ray.u < ON_RIM) { even(at.P, q); const w = ends(x, y); q[0] += w[0]; q[1] += w[1]; } else { rimAt(ray.sd, ray.dth, q); h = q[2]; }
     }
-    if (h === null) h = face.lift(q[0], q[1]);
-    for (let i = 0; i < 3; i++) out[i] = p.c[i] + q[0] * U[i] + q[1] * V[i] + h * N[i];
-    return out;
+    return overPlane(p.c, frame, q[0], q[1], h === null ? face.lift(q[0], q[1]) : h, out);
   }, { past: pastEnd(needles) });
 }
 
@@ -368,7 +365,7 @@ export function conedPlan(scene, pose, frame) {
       return [nd, (t, w, o) => { const x = w0 + (w1 - w0) * w; return up(t, s > 0 ? x : 1 - x, o); }];
     })),
   });
-  const halves = [half(-1), half(1)], { U, V, N } = frame;
+  const halves = [half(-1), half(1)];
   return {
     kind: 'cone-plate', least: true,
     make: () => Object.assign((x, y, z, side, out) => {
@@ -391,9 +388,7 @@ export function conedPlan(scene, pose, frame) {
         if (!end.nd && r > ON_RIM) h = q[2];
         q[0] = ic.u + r * du; q[1] = ic.v + r * dv;
       }
-      if (h === null) h = face.lift(q[0], q[1]);
-      for (let i = 0; i < 3; i++) out[i] = p.c[i] + q[0] * U[i] + q[1] * V[i] + h * N[i];
-      return out;
+      return overPlane(p.c, frame, q[0], q[1], h === null ? face.lift(q[0], q[1]) : h, out);
     }, { past: pastEnd(needles) }),
   };
 }

@@ -22,6 +22,10 @@ const RIM_NEAR = 1 - 1e-9;
 /** A point is on T's rim from this share of its ray on: the sheet's points are single precision numbers. */
 export const ON_RIM = 1 - 2e-5;
 
+/** The picture's plane { U, V, N } through c (unfold.js, whose own it is): where the world's point X is in it, [u, v]; and the point that is h over (u, v), into `out`. */
+export const inPlane = (X, c, { U, V }) => [(X[0] - c[0]) * U[0] + (X[1] - c[1]) * U[1] + (X[2] - c[2]) * U[2], (X[0] - c[0]) * V[0] + (X[1] - c[1]) * V[1] + (X[2] - c[2]) * V[2]];
+export const overPlane = (c, { U, V, N }, u, v, h, out) => { for (let i = 0; i < 3; i++) out[i] = c[i] + u * U[i] + v * V[i] + h * N[i]; return out; };
+
 /**
  * T as the closed sheet has it, on the root's cell, or null for a surface with no such cell, or one whose middle is
  * not the paper's. The index j counts round T, counter-clockwise for the eye.
@@ -160,10 +164,11 @@ export function ontoRims(upper, lower, high, low) {
  * right angles), into `at`: P, on the hyperboloid; Q and f, the same before it is brought to the hyperboloid, which
  * stay exact near the paper's rim. On the rim itself, where a corner at infinity can be to the last digit (∞5∗23, typed),
  * f and Q are 0, the end of a needle (inNeedle), and P is far out that way: with no P the sheet had a point nowhere.
+ * klein: the sheet is drawn in the Klein disc.
  */
-export function paperOf(x, y, z, at) {
-  const r2 = x * x + y * y + z * z, f = r2 < 1 ? 1 / (1 - r2) : 0, Q = at.Q, P = at.P;
-  Q[0] = 2 * x * f; Q[1] = 2 * y * f; Q[2] = (1 + r2) * f; at.f = f;
+export function paperOf(x, y, z, at, klein = false) {
+  const r2 = x * x + y * y + z * z, f = r2 < 1 ? (klein ? 1 / Math.sqrt(1 - r2) : 1 / (1 - r2)) : 0, Q = at.Q, P = at.P;
+  Q[0] = (klein ? x : 2 * x) * f; Q[1] = (klein ? y : 2 * y) * f; Q[2] = (klein ? 1 : 1 + r2) * f; at.f = f;
   if (!f) { const r = Math.sqrt(r2); P[0] = (1e8 * x) / r; P[1] = (1e8 * y) / r; P[2] = 1e8; return at; }
   const l = Math.sqrt(Math.max(1e-300, Q[2] * Q[2] - Q[0] * Q[0] - Q[1] * Q[1]));
   P[0] = Q[0] / l; P[1] = Q[1] / l; P[2] = Q[2] / l;
