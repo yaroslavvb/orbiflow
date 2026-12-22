@@ -13,104 +13,114 @@ import { clamp } from './jet-look.js';
 
 /** The picture's frame of every feature that carries a jet: [{ kind, order, B, fi, len? }]. */
 export function jetAnchors(model, sc) {
-  const K = model.kind, out = [];
-  if (K === 'B' || !sc) return out;
-  const height = K === 'H' ? (c) => c.p[2] : K === 'E' ? (c) => Math.hypot(c.p[0], c.p[1]) : (c) => -c.p[2];
-  // (the copy nearest the picture's middle: every copy would do, and this one is the best conditioned)
-  const nearest = (list, ok) => { let best = null, hb = Infinity; for (const c of list || []) { if (!ok(c)) continue; const h = height(c); if (h < hb) { hb = h; best = c; } } return best; };
-  const eq = (a, b) => String(a) === String(b);
-  // Self-distance floor SELF(p2) filters out coincident tile-corner copies of the same point.
-  const roomOf = K === 'H'
-    ? (p) => {
-      const p0 = p[0], p1 = p[1], p2 = p[2], chOwn = Math.cosh(SELF(p2));
-      let bestCh = Infinity;
-      for (const list of [sc.cones, sc.corners]) {
-        if (!list) continue;
-        for (let i = 0; i < list.length; i++) {
-          const q = list[i];
-          if (q.ideal) continue;
-          const qp = q.p, ch = p2 * qp[2] - p0 * qp[0] - p1 * qp[1];
-          if (ch > chOwn && ch < bestCh) bestCh = ch;
-        }
-      }
-      return bestCh < Infinity ? Math.acosh(Math.max(1, bestCh)) : Infinity;
-    }
-    : K === 'E'
-    ? (p) => {
-      let best = Infinity;
-      for (const q of sc.cones || []) {
-        if (q.ideal) continue;
-        const d = Math.hypot(p[0] - q.p[0], p[1] - q.p[1]);
-        if (d > 1e-5 && d < best) best = d;
-      }
-      return best;
-    }
-    : (p) => {
-      const cosOwn = Math.cos(1e-5);
-      let bestDot = -Infinity;
-      for (const q of sc.cones || []) {
-        if (q.ideal) continue;
-        const dp = clamp(p[0] * q.p[0] + p[1] * q.p[1] + p[2] * q.p[2], -1, 1);
-        if (dp < cosOwn && dp > bestDot) bestDot = dp;
-      }
-      return bestDot > -Infinity ? Math.acos(bestDot) : Infinity;
-    };
+  const out = [];
+  if (model.kind === 'B' || !sc) return out;
   out.missing = 0;
-  if (K === 'H') {
-    const st = model.st, feats = featuresOf(model);
-    const take = (c, a) => { if (c) out.push(a(c)); else out.missing++; };
-    for (const x of feats) {
-      const e = x.end || {};
-      if (x.kind === 'cone') {
-        take(nearest(sc.cones, (q) => q.f === e.f), (c) => ({ kind: 'cone', order: x.order, B: st.elementary ? c.T : mul(c.T, cornerFrame(model.geo, e.f)), fi: x.i, room: roomOf(c.p) }));
-      } else if (x.kind === 'cusp') {
-        take(nearest(sc.cusps, (q) => q.f === e.f), (c) => ({ kind: 'cusp', order: Infinity, B: c.F, fi: x.i }));
-      } else if (x.kind === 'port') {
-        // (a handle is two ports and two jets, laid from the frame of its first side into each half of the body so
-        // adjacent handles' streams meet and swirl across the separating cuff rather than circling isolated waists)
-        const cut = st.cuts && st.cuts[e.c];
-        take(nearest(sc.rows, (q) => eq(q.c, e.c) && q.s === 0), (r) => {
-          let room = Infinity;
-          if (cut && model.geo && model.geo.hex) {
-            const L = cut.len || 2;
-            for (let y = 0; y < st.pants.length; y++) {
-              const idx = st.pants[y].findIndex((pe) => pe.c === e.c && pe.s === 0);
-              if (idx >= 0) { room = handleRoom(model.geo.hex[y], model.geo.hex[y].end[idx], 0.16 * L); break; }
-            }
-          }
-          return { kind: e.s === 0 ? 'port' : 'round', B: r.F, fi: x.i, len: cut ? cut.len : 0, room };
-        });
-      } else if (x.kind === 'mirror' || x.kind === 'cross' || x.kind === 'funnel' || x.kind === 'halfFunnel') {
-        const cut = st.cuts && st.cuts[e.c];
-        take(nearest(sc.edges, (q) => eq(q.c, e.c) && (e.s === undefined || q.s === undefined || q.s === e.s)), (r) => ({ kind: x.kind, B: r.F, fi: x.i, len: cut ? cut.len : 0, side: e.s }));
-      } else if (x.kind === 'crown') {
-        (x.corners || []).forEach((k, j) => {
-          take(nearest(sc.corners, (q) => q.k === k), (c) => ({ kind: c.ideal ? 'ideal-corner' : 'corner', order: c.ideal ? Infinity : (x.orders && x.orders[j]) || 2, B: c.T, fi: x.i, sub: j, room: c.ideal ? Infinity : roomOf(c.p) }));
-        });
-      } else if (x.kind === 'corner' || x.kind === 'ideal-corner') {
-        take(nearest(sc.corners, (q) => q.k === e.k), (c) => ({ kind: c.ideal ? 'ideal-corner' : 'corner', order: c.ideal ? Infinity : x.order, B: c.T, fi: x.i, room: c.ideal ? Infinity : roomOf(c.p) }));
+  return model.kind === 'H' ? hyperbolicOnes(model, sc, out) : flatOrRoundOnes(model, sc, out);
+}
+
+const HEIGHT = { H: (c) => c.p[2], E: (c) => Math.hypot(c.p[0], c.p[1]), S: (c) => -c.p[2] };
+/** Of the copies in the scene's list that are `ok`, the one nearest the picture's middle: every copy would do, and this one is the best conditioned. */
+function nearest(K, list, ok) {
+  const height = HEIGHT[K];
+  let best = null, hb = Infinity;
+  for (const c of list || []) { if (!ok(c)) continue; const h = height(c); if (h < hb) { hb = h; best = c; } }
+  return best;
+}
+
+/** How far from the point p of the scene its nearest other cone point or corner stands, in each geometry. */
+const ROOM = {
+  H(sc, p) {
+    // Self-distance floor SELF(p2) filters out coincident tile-corner copies of the same point.
+    const p0 = p[0], p1 = p[1], p2 = p[2], chOwn = Math.cosh(SELF(p2));
+    let bestCh = Infinity;
+    for (const list of [sc.cones, sc.corners]) {
+      if (!list) continue;
+      for (let i = 0; i < list.length; i++) {
+        const q = list[i];
+        if (q.ideal) continue;
+        const qp = q.p, ch = p2 * qp[2] - p0 * qp[0] - p1 * qp[1];
+        if (ch > chOwn && ch < bestCh) bestCh = ch;
       }
     }
-    return out;
+    return bestCh < Infinity ? Math.acosh(Math.max(1, bestCh)) : Infinity;
+  },
+  E(sc, p) {
+    let best = Infinity;
+    for (const q of sc.cones || []) {
+      if (q.ideal) continue;
+      const d = Math.hypot(p[0] - q.p[0], p[1] - q.p[1]);
+      if (d > 1e-5 && d < best) best = d;
+    }
+    return best;
+  },
+  S(sc, p) {
+    const cosOwn = Math.cos(1e-5);
+    let bestDot = -Infinity;
+    for (const q of sc.cones || []) {
+      if (q.ideal) continue;
+      const dp = clamp(p[0] * q.p[0] + p[1] * q.p[1] + p[2] * q.p[2], -1, 1);
+      if (dp < cosOwn && dp > bestDot) bestDot = dp;
+    }
+    return bestDot > -Infinity ? Math.acos(bestDot) : Infinity;
+  },
+};
+
+/** The anchors of a hyperbolic surface, into `out`; `out.missing` counts the features that the scene does not reach. */
+function hyperbolicOnes(model, sc, out) {
+  const { st, geo } = model;
+  const eq = (a, b) => String(a) === String(b);
+  const take = (list, ok, anchor) => { const c = nearest('H', list, ok); if (c) out.push(anchor(c)); else out.missing++; };
+  const cornerAnchor = (c, order, fi, more) => ({ kind: c.ideal ? 'ideal-corner' : 'corner', order: c.ideal ? Infinity : order, B: c.T, fi, ...more, room: c.ideal ? Infinity : ROOM.H(sc, c.p) });
+  for (const x of featuresOf(model)) {
+    const e = x.end || {}, cut = st.cuts && st.cuts[e.c], len = cut ? cut.len : 0;
+    if (x.kind === 'cone') {
+      take(sc.cones, (q) => q.f === e.f, (c) => ({ kind: 'cone', order: x.order, B: st.elementary ? c.T : mul(c.T, cornerFrame(geo, e.f)), fi: x.i, room: ROOM.H(sc, c.p) }));
+    } else if (x.kind === 'cusp') {
+      take(sc.cusps, (q) => q.f === e.f, (c) => ({ kind: 'cusp', order: Infinity, B: c.F, fi: x.i }));
+    } else if (x.kind === 'port') {
+      // (a handle is two ports and two jets, laid from the frame of its first side into each half of the body so
+      // adjacent handles' streams meet and swirl across the separating cuff rather than circling isolated waists)
+      take(sc.rows, (q) => eq(q.c, e.c) && q.s === 0, (r) => ({ kind: e.s === 0 ? 'port' : 'round', B: r.F, fi: x.i, len, room: roomAtHandle(st, geo, cut, e.c) }));
+    } else if (x.kind === 'mirror' || x.kind === 'cross' || x.kind === 'funnel' || x.kind === 'halfFunnel') {
+      take(sc.edges, (q) => eq(q.c, e.c) && (e.s === undefined || q.s === undefined || q.s === e.s), (r) => ({ kind: x.kind, B: r.F, fi: x.i, len, side: e.s }));
+    } else if (x.kind === 'crown') {
+      (x.corners || []).forEach((k, j) => take(sc.corners, (q) => q.k === k, (c) => cornerAnchor(c, (x.orders && x.orders[j]) || 2, x.i, { sub: j })));
+    } else if (x.kind === 'corner' || x.kind === 'ideal-corner') {
+      take(sc.corners, (q) => q.k === e.k, (c) => cornerAnchor(c, x.order, x.i, null));
+    }
   }
-  // (the plane and the sphere: the scene lists the point features as `cones`, the line features as `rims`, and
-  // their `f` is the feature's own number)
-  const seenP = new Set(), seenR = new Set(), orders = (model.st && model.st.orders) || [];
-  const points = [], lines = [];
+  return out;
+}
+
+/** The room beside the waist of the handle that the cut `c` opens. */
+function roomAtHandle(st, geo, cut, c) {
+  if (!cut || !geo || !geo.hex) return Infinity;
+  for (let y = 0; y < st.pants.length; y++) {
+    const idx = st.pants[y].findIndex((pe) => pe.c === c && pe.s === 0);
+    if (idx >= 0) return handleRoom(geo.hex[y], geo.hex[y].end[idx], 0.16 * (cut.len || 2));
+  }
+  return Infinity;
+}
+
+/** The numbers `f` of a list's items, each once, in their order. */
+const numbersOf = (list) => [...new Set((list || []).map((c) => c.f))];
+
+/** The anchors of a flat surface or a sphere: the scene lists the point features as `cones`, the line features as `rims`, and their `f` is the feature's own number. */
+function flatOrRoundOnes(model, sc, out) {
+  const K = model.kind, orders = (model.st && model.st.orders) || [];
   const ro = K === 'E' && sc.rosette ? sc.rosette : null;
-  for (const c of sc.cones || []) if (!seenP.has(c.f)) { seenP.add(c.f); points.push(c.f); }
-  for (const c of sc.rims || []) if (!seenR.has(c.f)) { seenR.add(c.f); lines.push(c.f); }
-  for (const f of points) {
-    const c = nearest(sc.cones, (q) => q.f === f);
+  for (const f of numbersOf(sc.cones)) {
+    const c = nearest(K, sc.cones, (q) => q.f === f);
     // (the plain plane, •: its one point is the picture's own and no point of the group. The dot's jets are all it has.)
     if (ro && c.port) continue;
     const order = c.order || orders[f] || 1;
     // (the flat 2222 of flat.js lists a cone point with its tile's frame: its own frame is at the point)
     const B = K === 'E' && !model.euclid ? [1, 0, c.p[0], 0, 1, c.p[1], 0, 0, 1] : c.T;
-    out.push({ kind: c.corner ? 'corner' : c.port || !(order >= 2) ? 'free' : 'cone', order, B, fi: f, room: roomOf(c.p) });
+    out.push({ kind: c.corner ? 'corner' : c.port || !(order >= 2) ? 'free' : 'cone', order, B, fi: f, room: ROOM[K](sc, c.p) });
   }
-  for (const f of lines) {
-    const c = nearest(sc.rims, (q) => q.f === f);
+  for (const f of numbersOf(sc.rims)) {
+    const c = nearest(K, sc.rims, (q) => q.f === f);
     // (on the sphere the scene's frame of a line stands at the line's pole, the line being its equator: the frame
     // on the line itself, heading along it with that pole to its left, is this one)
     out.push({ kind: c.kind === 'cross' ? 'cross' : c.kind === 'end' ? 'end' : 'mirror', B: K === 'S' ? mul(c.T, [0, 0, 1, 1, 0, 0, 0, 1, 0]) : c.T, fi: f });
