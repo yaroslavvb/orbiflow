@@ -33,17 +33,17 @@ import { isGeoStale } from './tree.js';
 import { clockInk } from './ink-palette.js';
 export { clockInk };
 import { carrier } from './chart-carrier.js';
-import { clocksOn, SCROLLS, CLOCK_PERIOD } from './clocks.js';
+import { clocksOn, CLOCK_PERIOD } from './clocks.js';
 import { createClocksWalk } from './clocks-walk.js';
 import { createClocksLayout } from './clocks-layout.js';
 import { createClocksPaint, kindsAt } from './clocks-paint.js';
 import { nearestScroll, nearestOnBall } from './clocks-nearest.js';
+import { createFrontExposure } from './clocks-exposure.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
-import { softEnd } from './exposure.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
 
 /**
@@ -79,38 +79,18 @@ export function createClocksView(deps) {
   // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own: clocks-ball-gl.js)
   const ball = createBallPainter(canvas);
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
-  let animPrevMs = -Infinity, animCurrMs = -Infinity, cachedExpo = null, syncMotionOpen = 0, syncMotionMs = -Infinity;
-  const resetAnimClock = () => { animPrevMs = animCurrMs = -Infinity; cachedExpo = null; };
+  const fronts = createFrontExposure();
   function holdAt(t) {
-    if (t != null) { held = Number(t) || 0; resetAnimClock(); }
-    else if (held !== null) { t0 = clock() - held * 1000; held = null; resetAnimClock(); }
+    if (t != null) { held = Number(t) || 0; fronts.reset(); }
+    else if (held !== null) { t0 = clock() - held * 1000; held = null; fronts.reset(); }
   }
+  /** How far the fronts go in this frame's exposure: not at all where the time stands. */
   function clocksExposure(W, H, maxPx) {
     if (rehearsing || still || held !== null) {
-      if (!rehearsing) resetAnimClock();
+      if (!rehearsing) fronts.reset();
       return { open: 0, dPhi: 0, soft: 0, nSlices: 0 };
     }
-    const shutter = deps.shutterFrames ? deps.shutterFrames() : 2;
-    if (!(shutter > 0)) { resetAnimClock(); return { open: 0, dPhi: 0, soft: 0, nSlices: 0 }; }
-    const frameMs = clock();
-    if (cachedExpo && cachedExpo.ms === frameMs && cachedExpo.maxPx === maxPx && cachedExpo.shutter === shutter) {
-      return cachedExpo;
-    }
-    if (frameMs !== animCurrMs) {
-      animPrevMs = (frameMs > animCurrMs && frameMs - animCurrMs <= 200) ? animCurrMs : -Infinity;
-      animCurrMs = frameMs;
-    }
-    const stepSec = (animPrevMs > -Infinity && animCurrMs > animPrevMs) ? (animCurrMs - animPrevMs) / 1000 : 0;
-    const open = (syncMotionMs === frameMs && syncMotionOpen > 0)
-      ? syncMotionOpen
-      : (stepSec > 0 ? (shutter >= 1 ? stepSec : Math.min(stepSec, shutter / 60)) : 0);
-    const dPhi = set && set.period > 0 ? open / set.period : 0;
-    const maxFrontPx = 2 * dPhi * SCROLLS[1].total * maxPx;
-    const prevFrontPx = cachedExpo && frameMs - cachedExpo.ms <= 200 ? cachedExpo.maxFrontPx : 0;
-    const soft = maxFrontPx > 0 ? softEnd(maxFrontPx, shutter, prevFrontPx, Math.min(W, H)) : 0;
-    const sweepPx = maxFrontPx * (1 + soft);
-    const nSlices = sweepPx >= 0.25 ? Math.max(4, Math.min(24, Math.ceil(sweepPx / 0.75))) : 0;
-    return (cachedExpo = { ms: frameMs, open, dPhi, soft, nSlices, maxFrontPx, maxPx, shutter });
+    return fronts.of(W, H, maxPx, deps.shutterFrames ? deps.shutterFrames() : 2, set ? set.period : 0);
   }
 
   /** What there is to draw: { m, disc, F (frames) } with `set` made for it; or null, and `last.problem` says why. */
@@ -127,7 +107,7 @@ export function createClocksView(deps) {
     // leave alone: paint, below)
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
-      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); resetAnimClock();
+      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
     }
     if (!set) { last.problem = 'no room'; return null; }
     const F = pieceFrames(deps, m, base, tc);
@@ -290,7 +270,7 @@ export function createClocksView(deps) {
     // frame that came late has a longer way, none is longer than what was travelled, and a shutter set to less
     // than a frame is shorter than the step. One reading for every shutter: exposureSpan, chain-gl-geom.js)
     const open = exposureSpan(motion);
-    if (open > 0) { syncMotionOpen = open; syncMotionMs = clock(); }
+    if (open > 0) fronts.moved(open, clock());
     let travel = 0, axis = null, angle = 0, slide = null;
     if (plan.slides) {
       // (the sphere itself turning in Peirce's square: no shutter here for that)
@@ -437,7 +417,7 @@ export function createClocksView(deps) {
     if (raf) { cancelTick(raf); raf = 0; }
     endIdleAnim();
     on = want;
-    resetAnimClock();
+    fronts.reset();
     if (figures) figures.reset();
     still = staticFill;
     canvas.hidden = !on;
@@ -462,7 +442,7 @@ export function createClocksView(deps) {
       if (!on) return;
       cancelWarm();
       syncedAt = clock();
-      if (o?.motion?.open > 0) { syncMotionOpen = exposureSpan(o.motion); syncMotionMs = syncedAt; }
+      if (o?.motion?.open > 0) fronts.moved(exposureSpan(o.motion), syncedAt);
       // A static print needs only the sharp-frame recovery after a shutter.
       if (still && !raf && (bakedNow || o?.motion)) raf = reqTick(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
