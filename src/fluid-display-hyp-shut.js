@@ -142,7 +142,7 @@ const hypFlowLowBlurS = { tapCap: 0, tierR: 0, gpuHot: false, G: null, wPx: 0, h
 const flowPassesS = { fastTouchShut: false, tabletUhpFlow: false, lowBlur: false, tentTravel: 0, FLOW_MAX_TAPS, shortPasses: false };
 const flowPassesOut = { n0: 1, n1: 0, n2: 0, passes: 2 };
 
-function measureHypFlow(ctx, frame, M, f) {
+function measureHypFlow(frame, M, f) {
   const { W, H, cx, cy, Rpx, G, before, shut, useFastShutter } = frame;
   const stepOpen = f.stepOpen = frameShutStep(frame);
   // Always measure the exposed step. Halving a double turn's chord can
@@ -373,7 +373,7 @@ function exposeHypOnce(ctx, frame, F, f) {
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
 export function drawHypPicture(ctx, frame, F) {
   const { shut, useFastShutter, shutOpen } = frame, f = hypFlow;
-  measureHypFlow(ctx, frame, F.M, f);
+  measureHypFlow(frame, F.M, f);
   sizeHypShutter(ctx, frame, f);
   const flowProgReady = ctx.peekFlowFluidHP
     ? ctx.peekFlowFluidHP

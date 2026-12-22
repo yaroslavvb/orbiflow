@@ -21,11 +21,12 @@ const riemannSheets = createLatePrograms(RIEM_SHEET_PROGRAMS.map(([, fs]) => fs)
   return sheet;
 });
 export const ensureRiemannSheetP = (gl, display) => riemannSheets.get(gl, display, false);
+
 // The sheets themselves: two targets, the picture's size and two margins each way (riemann-sheet.js, sheetMargin; a
-// frame lays the picture in them so that the room is where its moments come from), kept while they are large enough: the sharp picture's, and the short exposures' of a frame laid in two passes. A
-// frame at rest makes them, so that nothing is made under a hand, and makes smaller ones where the picture has shrunk.
-// They take light where the card renders to an sRGB target (eight bits then hold the dark ground's light), and the
-// colour as shown where it does not.
+// frame lays the picture in them so that the room is where its moments come from), kept while they are large enough:
+// the sharp picture's, and the short exposures' of a frame laid in two passes. A frame at rest makes them, so that
+// nothing is made under a hand, and makes smaller ones where the picture has shrunk. They take light where the card
+// renders to an sRGB target (eight bits then hold the dark ground's light), and the colour as shown where it does not.
 function ensureRiemannSheetFbo(ctx, item, wPx, hPx, atRest) {
   const gl = ctx.gl;
   if (!item.maxSide) item.maxSide = readMaxTexSize(gl) || 2048;
@@ -165,7 +166,7 @@ function layOutSheet(frame, sheet, kx, ky, wPx, hPx) {
 
 // The frame's passes: the sharp picture into the sheet, its short exposures into the second one where the frame is laid in
 // two, and the frame from them. A frame at rest makes every one of the four once, clipped to a pixel.
-function drawFromSheet(ctx, frame, S, sheetP, sheet, L, rMin, bindShut) {
+function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
   const gl = ctx.gl;
   const { warm, cSoft, openAll } = S;
   const { radial, uOx, uOy, two, stepAngle } = T;
@@ -250,7 +251,7 @@ export function drawRiemannSheet(ctx, frame, F, S, sheetP, bindShut) {
     L = layOutSheet(frame, sheet, fkx, fky, S.outW, S.outH);
     rMin = rCss * Math.min(fkx, fky);
   }
-  drawFromSheet(ctx, frame, S, sheetP, sheet, L, rMin, bindShut);
+  drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut);
   if (fastRiem) finishScaledOut(ctx, frame, F, S);
   sheetP.drawn = true;
   if (warm) return false;
