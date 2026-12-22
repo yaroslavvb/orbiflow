@@ -342,7 +342,7 @@ export function buildUnfoldCrosscapHyp(key) {
     stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
     hyp: {
-      O, D, mesh, def: { shape: 'cross-cap' }, flat: null, fold: null,
+      O, D, mesh, flat: null, fold: null,
       crosscap: { W, recs, fold },
       map: mapUnfoldCrosscapHyp,
       meshOf: W.meshOf,

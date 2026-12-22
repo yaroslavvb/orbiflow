@@ -427,7 +427,7 @@ function makeLevel(D, M, grow) {
       X[3 * v] = y[0]; X[3 * v + 1] = y[1]; X[3 * v + 2] = y[2]; uv[2 * v] = q[0]; uv[2 * v + 1] = q[1];
     }
   }
-  return { density: M.density, mesh: M, nv, mt: tri.length / 3, tri, X, uv, X0, seg, ns, delta, copies: 0, outline: D.cusped ? ends : null, chordV: D.cusped ? chordV : null, rim: null, need: null };
+  return { density: M.density, mesh: M, nv, mt: tri.length / 3, tri, X, uv, X0, seg, ns, delta, outline: D.cusped ? ends : null, chordV: D.cusped ? chordV : null, rim: null, need: null };
 }
 
 /** (A tile that reaches the rim.) The vertices of a level's outline that lie on the tile's edges, and the way out of the tile at each. */
@@ -622,8 +622,7 @@ function outlinesOf(D, copies, rim, isKlein) {
  *                    tile's meshes are not mesh.js's own
  *   opts.densities, opts.tolerance, opts.vertices     the ladder, the tolerance and the most vertices (the constants)
  * -> T = { plan, levels: [the tile's own mesh, then the ladder], level: Uint8Array (a copy's mesh), off: Uint32Array
- *          (its first vertex),
- *          n, m, pos, tri, uv, outlines: [{ copy, edge, kind, cls, X, out, shown, moving, under, alpha, first }],
+ *          (its first vertex), n, m, pos, tri, uv, outlines: [{ copy, edge, kind, cls, X, out, shown, moving, under, alpha, first }],
  *          frame, shown, u, tolerance }
  */
 export function buildTiling(O, D, plan, opts = {}) {
@@ -634,14 +633,12 @@ export function buildTiling(O, D, plan, opts = {}) {
   const fine = ladder[ladder.length - 1];
   const own = makeLevel(D, opts.tileMesh || fine.mesh, false), all = [own, ...ladder];
   const { level, n: copiesSize, tol } = pickLevels(copies, own, ladder, opts.vertices || (D.cusped ? MAX_VERTICES_RIM : MAX_VERTICES), opts.tolerance || TOLERANCE);
-  const off = new Uint32Array(K + 1), toff = new Uint32Array(K + 1);
+  const off = new Uint32Array(K + 1);
   // Keep the vertices of the copies contiguous. The rim's vertices follow them,
   // but its triangles precede theirs in the renderer's draw order.
   const rimSize = plan.fill ? 2 * RIM_STEPS : 0;
   let m = rimSize, turned = 0;
-  toff[0] = m;
-  for (const L of all) L.copies = 0;
-  for (let k = 0; k < K; k++) { const L = all[level[k]]; off[k + 1] = off[k] + L.nv; m += L.mt; toff[k + 1] = m; L.copies++; }
+  for (let k = 0; k < K; k++) { const L = all[level[k]]; off[k + 1] = off[k] + L.nv; m += L.mt; }
   const n = copiesSize + rimSize;
   const pos = new Float32Array(3 * n), tri = new Uint32Array(3 * m), uv = new Float32Array(2 * n);
   const rimPoints = plan.fill && makeRim(D, plan.fill.inner, off[K], tri, uv);
@@ -649,7 +646,7 @@ export function buildTiling(O, D, plan, opts = {}) {
   const fade = all.some((L) => L.mesh.fade) ? new Float32Array(n) : null;
   // (a tile that reaches the rim: each copy's own grown outline, grownOutline; the tile itself is as it is)
   const rims = D.cusped ? new Array(K).fill(null) : null;
-  for (let k = 0, o = 3 * toff[0]; k < K; k++) {
+  for (let k = 0, o = 3 * rimSize; k < K; k++) {
     const L = all[level[k]], b = off[k], t = L.tri;
     uv.set(L.uv, 2 * b);
     if (fade && L.mesh.fade) fade.set(L.mesh.fade, b);

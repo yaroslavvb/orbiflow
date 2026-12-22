@@ -20,6 +20,7 @@
 // flicker or hop to and fro while the view turns or the shape moves. The renderer forgets the old spot (chooses
 // afresh, at once) when the label is new or comes back into view, when its marker jumped by more than 12 % of the
 // canvas, when the view turned by more than 20° at once, or after a pause of 250 ms.
+
 import { smooth } from './geo/vec.js';
 
 const LABEL_GAP = 3;               // css px between a marker's rim and its label's box
