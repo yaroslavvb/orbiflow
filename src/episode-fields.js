@@ -8,6 +8,41 @@ import { gpuTimerMs, round1, round2, round3, round2OrNull, positiveOr0, wholeCou
 const STALL_MS = 250;
 const finiteOr0 = (v) => (Number.isFinite(v) ? v : 0);
 
+/** The sync meter's running counts. A count that may be missing is null then, and the cursors stay where they are. */
+export function syncTotalsOf(st) {
+  const hasExplicitFrames = st.frames !== undefined && st.frames !== null && Number.isFinite(Number(st.frames));
+  return {
+    syncGen: Number.isFinite(st.generation) ? st.generation : null,
+    hasExplicitFrames, totalFrames: hasExplicitFrames ? Number(st.frames) : 0, totalSkips: Number(st.skips) || 0,
+    totalLostRefreshes: wholeOr(st.lostRefreshes, null), totalOnsetSkips: wholeOr(st.onsetSkips, 0), totalWebkitBegunLate: wholeOr(st.webkitBegunLate, 0),
+    totalSlowFrames: Array.isArray(st.slowFrames) ? null : wholeOr(Number(st.slowFrames), null),
+  };
+}
+
+/** The fidelity tracker's running counts; `totalBlankProbes` is null where it has none. */
+export const fidelityTotalsOf = (fid) => ({
+  fidGen: Number.isFinite(fid?.generation) ? fid.generation : null,
+  totalPops: Number(fid?.pops) || 0, totalReadbacks: Number(fid?.readbacks) || 0, totalBlankFrames: Number(fid?.blankFrames) || 0,
+  totalAnomalies: Number(fid?.anomalyCount) || 0, totalBlankProbes: wholeOr(fid?.blankProbes, null),
+});
+
+/**
+ * What a report covers of the meters' counts, from the cursors before it (`from`) to the totals it has read. The serials
+ * and the generations are the cursors' own after it (`to`).
+ */
+export const cursorRangeOf = (from, to, { totalFrames, totalSkips }, { totalPops, totalBlankFrames, totalBlankProbes }, gpu) => Object.freeze({
+  sync: Object.freeze({
+    generation: to.syncGen, fromFrames: from.frames, toFrames: totalFrames, fromSkips: from.skips, toSkips: totalSkips,
+    fromSerial: from.syncSerial, toSerial: to.syncSerial, fromEventSeq: from.eventSeq, toEventSeq: to.eventSeq,
+  }),
+  ghost: Object.freeze({ generation: to.ghostGen, fromSerial: from.ghostSerial, toSerial: to.ghostSerial }),
+  fidelity: Object.freeze({
+    generation: to.fidGen, fromPops: from.pops, toPops: totalPops, fromBlankFrames: from.blankFrames, toBlankFrames: totalBlankFrames,
+    ...(totalBlankProbes !== null ? { fromBlankProbes: from.blankProbes, toBlankProbes: totalBlankProbes } : {}),
+  }),
+  ...(gpu ? { gpu: Object.freeze(gpu) } : {}),
+});
+
 /**
  * The latest handover and the slowest frame's work of a report, in ms, null where there was none. `handedMs` and `slowMs`
  * are the log's own, `wm` the meter's window of the report. A meter that has no window gives its whole state, `st`.
