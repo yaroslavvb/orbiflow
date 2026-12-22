@@ -31,7 +31,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces, roomAt } from './clocks.js';
-import { carrier, clockInk, peirceOf } from './clocks-view.js';
+import { carrier, clockInk, peirceOf, ptInPoly } from './clocks-view.js';
 import { fix0, now, clock, createGroundBehind, layGround, paneSize as sizeOfPane, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
@@ -426,8 +426,8 @@ export function createDrawView(deps) {
    * line is as much thinner as `fade` says and keeps its strength, so that it stays in that path, and where faded
    * copies lie over each other the ink is still nowhere stronger than it was mixed.
    */
-  function emitLine(col, w, alpha, fade, ax, bx, ay, by, far, sScale = 1, fixedPx = 0) {
-    if (sink) { emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, sScale, fixedPx); return; }
+  function emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx = 0) {
+    if (sink) { emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx); return; }
     if (Math.round(16 * alpha) < 16 && !(fixedPx > 0)) {
       let have = false, px = 0, py = 0;
       outline.begin(bucket(col, -999, Math.max(1, Math.round(16 * alpha)), true).path);
@@ -435,7 +435,7 @@ export function createDrawView(deps) {
         if (OK[i] !== 1) { outline.end(); have = false; continue; }
         const x = ax * X[i] + bx, y = ay * Y[i] + by;
         if (have && Math.abs(x - px) + Math.abs(y - py) > far) outline.end();
-        outline.to(x, y, w * S[i] * sScale * fade);
+        outline.to(x, y, w * S[i] * fade);
         px = x; py = y; have = true;
       }
       outline.end();
@@ -452,7 +452,7 @@ export function createDrawView(deps) {
       if (ok) {
         x = ax * X[i] + bx; y = ay * Y[i] + by;
         joined = have && Math.abs(x - px) + Math.abs(y - py) <= far;
-        wp = fixedPx > 0 ? fixedPx : w * S[i] * sScale;
+        wp = fixedPx > 0 ? fixedPx : w * S[i];
         let a = a0;
         if (wp < THIN_PX) { a *= Math.max(0.12, wp / THIN_PX); wp = THIN_PX; }
         aStep = Math.max(1, Math.round(16 * a));
@@ -479,7 +479,7 @@ export function createDrawView(deps) {
    * the canvas, and what the canvas fills (this outline, a wedge, a dot and the stretch a moving one covered) a list
    * apart from what it strokes (a line of ink that hides).
    */
-  function emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, sScale, fixedPx) {
+  function emitLineGl(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx) {
     const per = dashOn + dashOff, steps = bend;
     if (Math.round(16 * alpha) < 16 && !(fixedPx > 0)) {
       const aStep = Math.max(1, Math.round(16 * alpha)), a = aStep / 16, G = sink.group(col, aStep, true);
@@ -491,7 +491,7 @@ export function createDrawView(deps) {
         // (two places on each other are one)
         if (n && Math.abs(x - RX[n - 1]) + Math.abs(y - RY[n - 1]) < 1e-3) continue;
         if (n >= RX.length) { const k = 2 * RX.length, rx = new Float32Array(k), ry = new Float32Array(k), rw = new Float32Array(k); rx.set(RX); ry.set(RY); rw.set(RW); RX = rx; RY = ry; RW = rw; }
-        RX[n] = x; RY[n] = y; RW[n] = w * S[i] * sScale * fade; n++;
+        RX[n] = x; RY[n] = y; RW[n] = w * S[i] * fade; n++;
       }
       G.line(RX, RY, RW, n, a);
       return;
@@ -505,7 +505,7 @@ export function createDrawView(deps) {
       if (ok) {
         x = ax * X[i] + bx; y = ay * Y[i] + by;
         joined = have && Math.abs(x - px) + Math.abs(y - py) <= far;
-        wp = fixedPx > 0 ? fixedPx : w * S[i] * sScale;
+        wp = fixedPx > 0 ? fixedPx : w * S[i];
         let a = a0;
         if (wp < THIN_PX) { a *= Math.max(0.12, wp / THIN_PX); wp = THIN_PX; }
         else if (steps && wp > WIDE_PX) wp = Math.exp(wLn * Math.round(Math.log(wp) / wLn));
@@ -560,9 +560,9 @@ export function createDrawView(deps) {
     // thousands of figures costs by the whole path's length: LESSONS.md, section 5)
   }
   /** A round dot at the run's first place, `r` (a length of the surface) in radius; with a second place in the run, the stretch between as the frame saw it. */
-  function emitDot(col, r, alpha, ax, bx, ay, by, far, sScale = 1) {
+  function emitDot(col, r, alpha, ax, bx, ay, by, far) {
     if (!OK[0]) return;
-    const x = ax * X[0] + bx, y = ay * Y[0] + by, rp = Math.max(DOT_LEAST_PX, r * S[0] * sScale);
+    const x = ax * X[0] + bx, y = ay * Y[0] + by, rp = Math.max(DOT_LEAST_PX, r * S[0]);
     if (nRun > 1 && OK[1]) {
       const px = ax * X[1] + bx, py = ay * Y[1] + by, d = Math.hypot(x - px, y - py);
       if (d > 0.75 && d < far) {
@@ -604,12 +604,12 @@ export function createDrawView(deps) {
         const sg = tl.even ? 1 : -1, bx = G.cx + G.S * (tl.m * PEIRCE_TILE + G.ox), by = G.cy - G.S * (tl.n * PEIRCE_TILE + G.oy);
         // (x goes to sg x + bx, y to −sg y + by)
         if (sg > 0 ? (bx + x1 < 0 || bx + x0 > pr.W || by - y0 < 0 || by - y1 > pr.H) : (bx - x0 < 0 || bx - x1 > pr.W || by + y1 < 0 || by + y0 > pr.H)) continue;
-        f(sg * G.S, bx, -sg * G.S, by, far, 1);
+        f(sg * G.S, bx, -sg * G.S, by, far);
       }
       return;
     }
     const far = pr.C.rigid || pr.C.whole ? 1e9 : 0.45 * Math.max(pr.W, pr.H) + 60;
-    f(1, 0, 1, 0, far, 1);
+    f(1, 0, 1, 0, far);
   }
 
   // ---- what a frame draws ----------------------------------------------------------------------------------------
@@ -634,6 +634,17 @@ export function createDrawView(deps) {
     }
     return px < 6 ? px / 6 : 1;
   };
+  /** A dot of `sz` px, which the dot's least size makes larger than it is, is as much fainter. */
+  const tinyFade = (sz) => (sz < DOT_LEAST_PX ? (sz / DOT_LEAST_PX) * (sz / DOT_LEAST_PX) : 1);
+  /** The widest line or ball of a frame, as a length of the surface: of the drawing, and of what is under the hand. */
+  function widest(pr) {
+    let w = live && live.style ? live.style.w || 0 : 0;
+    for (const it of pr.items) w = Math.max(w, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
+    if (live && live.items) for (const it of live.items) w = Math.max(w, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
+    return w;
+  }
+  /** How many of the copies are drawn. */
+  const drawnOf = (list) => { let n = 0; for (const c of list) if (c.px >= LEAST_PX && !c.off) n++; return n; };
 
   /**
    * One frame into the canvas g (its transform set for css pixels): the strokes, then the moving things, in every
@@ -645,9 +656,7 @@ export function createDrawView(deps) {
     C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
     offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
     if (g) { g.lineCap = 'round'; g.lineJoin = 'round'; }
-    wideNow = live && live.style ? live.style.w || 0 : 0;
-    for (const it of pr.items) wideNow = Math.max(wideNow, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
-    if (live && live.items) for (const it of live.items) wideNow = Math.max(wideNow, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
+    wideNow = widest(pr);
     const hide = live && live.hide ? live.hide : null;
     const items = hide ? pr.items.filter((it) => !hide.has(it.id)) : pr.items, cs = pr.copies;
     const srcOf = (vi, hv) => (N > 1 ? mulT[vi * N + inv[hv]] : 0);
@@ -659,7 +668,7 @@ export function createDrawView(deps) {
     let prims = 0, balls = 0;
     const line = (PM, px, pts, w, col, alpha, fade = 1, closed = false, stride = 0, fixedPx = 0) => {
       layRun(PM, kind, pts, stride || strideFor(pts, px, reach), closed);
-      everywhere(pr, (ax, bx, ay, by, far, ss) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, ss, fixedPx));
+      everywhere(pr, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
       prims++;
     };
     const strokeOf = (st, parts) => {
@@ -690,7 +699,7 @@ export function createDrawView(deps) {
     if (live && live.items) for (const it of live.items) moving.push(it);
     const dot = (PM, x, xPrev, r, col, alpha) => {
       nRun = 0; place(PM, x); if (xPrev) place(PM, xPrev);
-      everywhere(pr, (ax, bx, ay, by, far, ss) => { emitDot(col, r, alpha, ax, bx, ay, by, far, ss); });
+      everywhere(pr, (ax, bx, ay, by, far) => { emitDot(col, r, alpha, ax, bx, ay, by, far); });
       balls++;
     };
     for (const it of moving) {
@@ -711,10 +720,10 @@ export function createDrawView(deps) {
           if (c.px < 3 || c.off) continue;
           const fade = pr.pole ? copyFade(c.px, pr) : 1;
           if (!(fade > 0)) continue;
-          // (a bead under a fifth of a pixel is not drawn; one that the dot's least size makes larger than it is, as much fainter)
+          // (a bead under a fifth of a pixel is not drawn)
           const sz = r * scaleOf(c);
           if (sz < BALL_LEAST_PX) continue;
-          const tiny = sz < DOT_LEAST_PX ? (sz / DOT_LEAST_PX) * (sz / DOT_LEAST_PX) : 1;
+          const tiny = tinyFade(sz);
           for (let v = 0; v < N; v++) for (const b of by[v]) {
             if (srcOf(c.vi, b.hv) !== v) continue;
             const edge = Math.min(1, 8 * b.k, 8 * (1 - b.k));
@@ -788,13 +797,12 @@ export function createDrawView(deps) {
         const barrel = [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], base = circle(kind, it.q, it.dir, 1.7 * it.r, 14);
         for (const c of cs) {
           if (c.px < LEAST_PX || c.off) continue;
-          // (a ball under a fifth of a pixel is not drawn, and one that the dot's least size makes larger than it is,
-          // as much fainter; a barrel of under four pixels is left out)
+          // (a ball under a fifth of a pixel is not drawn; a barrel of under four pixels is left out)
           const sz = it.r * scaleOf(c);
           if (sz < BALL_LEAST_PX) continue;
           const fade = copyFade(c.px, pr);
           if (!(fade > 0)) continue;
-          const tiny = sz < DOT_LEAST_PX ? (sz / DOT_LEAST_PX) * (sz / DOT_LEAST_PX) : 1;
+          const tiny = tinyFade(sz);
           for (const b of by[c.vi]) dot(c.PM, b.x, b.was, it.r, inkOf(it.ink, b.src), it.a * fade * b.edge * tiny);
           if (c.px < 5 || 3.2 * sz < BARREL_LEAST_PX) continue;
           const col = inkOf(it.ink, srcOf(c.vi, it.hv));
@@ -859,7 +867,7 @@ export function createDrawView(deps) {
       // (how large a length of the surface is at a place of that copy, px: the chart's own word, asked where the
       // mark goes. 0 where the chart does not show the place: the far side of a globe, past the rim of a disc)
       const sizeAt = (x) => { nRun = 0; return place(PM, x) && S[0] > 0 ? S[0] : 0; };
-      const spot = (x, r, col, alpha) => { nRun = 0; place(PM, x); everywhere(pr, (ax, bx, ay, by2, far, ss) => { emitDot(col, r, alpha, ax, bx, ay, by2, far, ss); }); };
+      const spot = (x, r, col, alpha) => { nRun = 0; place(PM, x); everywhere(pr, (ax, bx, ay, by2, far) => { emitDot(col, r, alpha, ax, bx, ay, by2, far); }); };
       const km = sizeAt(picked.q), ke = km > 0 ? sizeAt(end) : 0;
       if (km > 0) {
         const loop = ke > 0 ? circle(kind, end, picked.dir, GRIP_END_PX / ke, 14) : null;
@@ -872,9 +880,7 @@ export function createDrawView(deps) {
         flush(g);
       }
     }
-    let drawn = 0;
-    for (const c of cs) if (c.px >= LEAST_PX && !c.off) drawn++;
-    last.drawn = drawn; last.prims += prims; last.balls = balls; last.ms += now() - t1; last.t = t; last.loop = pr.loop; last.N = N;
+    last.drawn = drawnOf(cs); last.prims += prims; last.balls = balls; last.ms += now() - t1; last.t = t; last.loop = pr.loop; last.N = N;
     return true;
   }
 
@@ -920,10 +926,8 @@ export function createDrawView(deps) {
     if (tilesWant !== 'on' && (pr.kind === 'S' || pr.C.limb)) return no('a sphere: few copies, and large');
     const ss = strokeStats(pr);
     if (!ss.parts) return no('no strokes');
-    let drawn = 0;
-    for (const c of pr.copies) if (c.px >= LEAST_PX && !c.off) drawn++;
     if (tilesWant !== 'on') {
-      tilesOn = drawn * ss.parts > (tilesOn ? TILES_UNTIL : TILES_FROM);
+      tilesOn = drawnOf(pr.copies) * ss.parts > (tilesOn ? TILES_UNTIL : TILES_FROM);
       if (!tilesOn) return no('few');
     }
     const kind = pr.kind, G = tileGeom(kind, reach + dist(kind, set.p0, set.q) + ss.wide);
@@ -953,15 +957,6 @@ export function createDrawView(deps) {
     if (!atlasOk) return no('the tiles could not be made');
     return { cell, N, chart: G.chart, items: ss.items, G, ss };
   }
-  /** Whether the point (x, y) is inside the closed line [x, y, …]. */
-  function insideLine(poly, x, y) {
-    let inside = false;
-    for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
-      const xi = poly[i], yi = poly[i + 1], xj = poly[j], yj = poly[j + 1];
-      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-  }
   /**
    * The rim of the copy c on the screen, as a closed line [x, y, …] that goes round the way every such line here
    * does, or null where the chart gives none to rely on (a copy whose own place is hidden, or that holds the point
@@ -975,11 +970,17 @@ export function createDrawView(deps) {
       if (!(Math.abs(o4[0]) < 3e4 && Math.abs(o4[1]) < 3e4)) return null;
       poly.push(o4[0], o4[1]);
     }
-    if (poly.length < 6 || put(c.PM, set.q, o4) !== 1 || !insideLine(poly, o4[0], o4[1])) return null;
+    if (poly.length < 6 || put(c.PM, set.q, o4) !== 1 || !ptInPoly(o4[0], o4[1], poly, poly.length / 2)) return null;
     let area = 0;
     for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) area += poly[j] * poly[i + 1] - poly[i] * poly[j + 1];
     if (area < 0) for (let a = 0, b = poly.length - 2; a < b; a += 2, b -= 2) { const tx = poly[a], ty = poly[a + 1]; poly[a] = poly[b]; poly[a + 1] = poly[b + 1]; poly[b] = tx; poly[b + 1] = ty; }
     return poly;
+  }
+  /** Whether that line lies off the picture altogether: the copy has nothing to show. */
+  function offPicture(line, pr) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < line.length; i += 2) { if (line[i] < x0) x0 = line[i]; if (line[i] > x1) x1 = line[i]; if (line[i + 1] < y0) y0 = line[i + 1]; if (line[i + 1] > y1) y1 = line[i + 1]; }
+    return x1 < -2 || x0 > pr.W + 2 || y1 < -2 || y0 > pr.H + 2;
   }
   // (a part of a stroke: a point of it, how far the others are from that one at most, and the longest step between two)
   const bounds = new WeakMap();
@@ -1057,6 +1058,34 @@ export function createDrawView(deps) {
     }
     return out;
   }
+  // (of the frame's copies, how many no tile served, by why: layTile's word, and `away`, those whose rim is off the picture)
+  let not = null;
+  /**
+   * The copies of a frame sorted for the tiles: those a tile serves go into tileList (`k`: the picture's pixels to a css
+   * pixel), and the answer is the others that show, for the painter. null where the tiles would serve fewer than are
+   * left: the painter lays them all, it is not slower.
+   */
+  function sortCopies(pr, plan, k) {
+    const most = plan.cell / (2 * k * TILE_OVER), put = pr.C.put, tpl = plan.G.tpl, layered = pr.N > 1, exact = [];
+    tileList.reset();
+    not = { hidden: 0, odd: 0, large: 0, bent: 0 };
+    for (const c of pr.copies) {
+      if (c.px < LEAST_PX || c.off) continue;
+      const fade = copyFade(c.px, pr);
+      if (!(fade > 0)) continue;
+      const st = layTile(tileList, put, c.PM, tpl, layered ? c.vi : 0, fade, most);
+      if (st === 'laid') continue;
+      not[st]++;
+      if (st !== 'hidden') exact.push(c);
+    }
+    if (tilesWant === 'on' || exact.length <= tileList.copies) return exact;
+    lastTiles = { on: false, why: 'the tiles serve too few of the copies', ...not, laid: tileList.copies };
+    return null;
+  }
+  /** The pixels of g to a css pixel, as its transform has them. */
+  const pixelsOf = (g, pr) => { const m = typeof g.getTransform === 'function' ? g.getTransform() : null; return m ? Math.hypot(m.a, m.b) : canvas.width / Math.max(1, pr.W); };
+  /** The canvas of g emptied, w by h px, and g laying whole ink by its own pixels again. */
+  const blank = (g, w, h) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); };
   /**
    * The strokes of a frame into g from the tiles, if this frame's are laid that way (true), or nothing (false: the
    * painter lays them stroke by stroke). A copy the tile serves is the chip's; the others are painted here, cut at
@@ -1066,23 +1095,10 @@ export function createDrawView(deps) {
   function tileStrokes(g, pr) {
     const t1 = now(), ms0 = last.ms, plan = tilePlan(pr);
     if (!plan) return false;
-    const G = plan.G, m = typeof g.getTransform === 'function' ? g.getTransform() : null;
-    const k = m ? Math.hypot(m.a, m.b) : canvas.width / Math.max(1, pr.W);
+    const G = plan.G, k = pixelsOf(g, pr);
     const pxW = Math.max(1, Math.round(pr.W * k)), pxH = Math.max(1, Math.round(pr.H * k));
-    const most = plan.cell / (2 * k * TILE_OVER), put = pr.C.put, layered = pr.N > 1, exact = [];
-    tileList.reset();
-    const not = { hidden: 0, odd: 0, large: 0, bent: 0 };
-    for (const c of pr.copies) {
-      if (c.px < LEAST_PX || c.off) continue;
-      const fade = copyFade(c.px, pr);
-      if (!(fade > 0)) continue;
-      const st = layTile(tileList, put, c.PM, G.tpl, layered ? c.vi : 0, fade, most);
-      if (st === 'laid') continue;
-      not[st]++;
-      if (st !== 'hidden') exact.push(c);
-    }
-    // (where the tiles serve fewer copies than are left to the painter, the painter lays them all: it is not slower)
-    if (tilesWant !== 'on' && exact.length > tileList.copies) { lastTiles = { on: false, why: 'the tiles serve too few of the copies', ...not, laid: tileList.copies }; return false; }
+    const exact = sortCopies(pr, plan, k);
+    if (!exact) return false;
     const glc = tileGl.draw(tileList, { W: pr.W, H: pr.H, pxW, pxH, walls: G.walls });
     if (!glc) { atlasKey = ''; lastTiles = { on: false, why: 'the chip would not draw' }; return false; }
     let cut = 0, plain = 0;
@@ -1092,10 +1108,7 @@ export function createDrawView(deps) {
       for (const c of exact) {
         const line = rimLine(pr, c, G.rim);
         if (!line) { rest.push(c); continue; }
-        // (a copy whose rim lies off the picture altogether has nothing to show)
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (let i = 0; i < line.length; i += 2) { if (line[i] < x0) x0 = line[i]; if (line[i] > x1) x1 = line[i]; if (line[i + 1] < y0) y0 = line[i + 1]; if (line[i + 1] > y1) y1 = line[i + 1]; }
-        if (x1 < -2 || x0 > pr.W + 2 || y1 < -2 || y0 > pr.H + 2) { not.away = (not.away || 0) + 1; continue; }
+        if (offPicture(line, pr)) { not.away = (not.away || 0) + 1; continue; }
         path.moveTo(line[0], line[1]);
         for (let i = 2; i < line.length; i += 2) path.lineTo(line[i], line[i + 1]);
         path.closePath();
@@ -1114,16 +1127,14 @@ export function createDrawView(deps) {
         // so that along a rim the one has what the other lacks of each pixel)
         layerCv = sized(layerCv, pxW, pxH);
         const lg = layerCv.getContext('2d');
-        lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
-        lg.clearRect(0, 0, pxW, pxH);
+        blank(lg, pxW, pxH);
         lg.drawImage(glc, 0, 0);
         lg.setTransform(k, 0, 0, k, 0, 0);
         if (own) {
           lg.globalCompositeOperation = 'destination-out'; lg.fillStyle = '#000'; lg.fill(path);
           exactCv = sized(exactCv, pxW, pxH);
           const xg = exactCv.getContext('2d');
-          xg.setTransform(1, 0, 0, 1, 0, 0); xg.globalAlpha = 1; xg.globalCompositeOperation = 'source-over';
-          xg.clearRect(0, 0, pxW, pxH);
+          blank(xg, pxW, pxH);
           xg.setTransform(k, 0, 0, k, 0, 0);
           xg.save(); xg.clip(path);
           paint(xg, own, 0, 0, 'still');
@@ -1164,14 +1175,13 @@ export function createDrawView(deps) {
     }
     return n > 0 ? [sr / n, sg / n, sb / n, sa / n] : [0, 0, 0, 0];
   }
+  /** The canvas `cv` (null: a new one, whose pixels will be read back) for the pole's cell, side by side px. */
+  const cellCanvas = (cv, side) => { if (!cv) { cv = document.createElement('canvas'); cv.getContext('2d', { willReadFrequently: true }); } return sized(cv, side, side); };
   function preparePole(pr, t, dt) {
     const pole = pr.pole;
     if (!pole || typeof document === 'undefined') return null;
     const cell = pole.cell, side = cell.reps.length > 24 ? 512 : 256, scale = side / Math.max(cell.la, cell.lb);
-    let wide = live && live.style ? live.style.w || 0 : 0;
-    for (const it of pr.items) wide = Math.max(wide, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
-    if (live && live.items) for (const it of live.items) wide = Math.max(wide, 4 * (it.w || 0), it.type === 'wheel' ? 0 : 4 * (it.r || 0));
-    const pad = reach + 0.5 * wide;
+    const pad = reach + 0.5 * widest(pr);
     const stillK = [set ? set.N : 1, cell.la.toFixed(4), cell.lb.toFixed(4), side, pr.rev, pr.dark ? 1 : 0, pr.tc ? 1 : 0, hideKey(), pad.toFixed(3)].join('|');
     const poleCarrier = {
       rigid: true, whole: true, peirce: null,
@@ -1184,17 +1194,14 @@ export function createDrawView(deps) {
     };
     const setCellTransform = (g) => {
       const sc = side / scale, L = cell.Li, ox = cell.o[0], oy = cell.o[1];
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-      g.clearRect(0, 0, side, side);
+      blank(g, side, side);
       g.setTransform(sc * L[0], sc * L[2], sc * L[1], sc * L[3], -side * (L[0] * ox + L[1] * oy), -side * (L[2] * ox + L[3] * oy));
     };
     const hide = live && live.hide ? live.hide : null;
     const strokeItems = hide ? pr.items.filter((it) => it.type === 'stroke' && !hide.has(it.id)) : pr.items.filter((it) => it.type === 'stroke');
     const hasDyn = !!(live && (live.parts || (live.items && live.items.length))) || pr.items.some((it) => (it.type !== 'stroke' || it.beads > 0) && !(hide && hide.has(it.id)));
     if (stillK !== poleStillKey || !poleStillCv) {
-      if (!poleStillCv) { poleStillCv = document.createElement('canvas'); poleStillCv.getContext('2d', { willReadFrequently: true }); }
-      if (poleStillCv.width !== side || poleStillCv.height !== side) { poleStillCv.width = side; poleStillCv.height = side; }
+      poleStillCv = cellCanvas(poleStillCv, side);
       poleCellCopies = poleCopies(cell, pad, scale);
       const g = poleStillCv.getContext('2d', { willReadFrequently: true });
       setCellTransform(g);
@@ -1209,8 +1216,7 @@ export function createDrawView(deps) {
     if (hasDyn) {
       const dynK = stillK + '|' + t.toFixed(4) + '|' + (live ? live.rev || 0 : 0);
       if (dynK !== poleDynKey || !poleDynCv) {
-        if (!poleDynCv) { poleDynCv = document.createElement('canvas'); poleDynCv.getContext('2d', { willReadFrequently: true }); }
-        if (poleDynCv.width !== side || poleDynCv.height !== side) { poleDynCv.width = side; poleDynCv.height = side; }
+        poleDynCv = cellCanvas(poleDynCv, side);
         const g = poleDynCv.getContext('2d', { willReadFrequently: true });
         setCellTransform(g);
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(poleStillCv, 0, 0); g.restore();
@@ -1239,8 +1245,7 @@ export function createDrawView(deps) {
   function paintPoleInto(g, pr, t, dt) {
     const p = preparePole(pr, t, dt);
     if (!p) return;
-    const m = typeof g.getTransform === 'function' ? g.getTransform() : null;
-    const k = m ? Math.hypot(m.a, m.b) : canvas.width / Math.max(1, pr.W);
+    const k = pixelsOf(g, pr);
     const pxW = Math.max(1, Math.round(pr.W * k)), pxH = Math.max(1, Math.round(pr.H * k));
     if (tileGl.ok()) {
       const tk = p.texKey + '|' + tileGl.counts().made;
@@ -1296,31 +1301,17 @@ export function createDrawView(deps) {
     const bg = groundCache.rgb(pr.dark);
     if (!bg) return no('no ground');
     const t1 = now(), ss = strokeStats(pr), tilesWere = lastTiles;
-    let plan = ss.parts ? tilePlan(pr) : null, E = null, exact = null, not = null;
-    if (plan) {
-      // (which copies the tiles serve and which are left, as tileStrokes finds them)
-      const k = w / Math.max(1, pr.W), most = plan.cell / (2 * k * TILE_OVER), put = pr.C.put, layered = pr.N > 1;
-      exact = []; not = { hidden: 0, odd: 0, large: 0, bent: 0 };
-      tileList.reset();
-      for (const c of pr.copies) {
-        if (c.px < LEAST_PX || c.off) continue;
-        const fade = copyFade(c.px, pr);
-        if (!(fade > 0)) continue;
-        const st = layTile(tileList, put, c.PM, plan.G.tpl, layered ? c.vi : 0, fade, most);
-        if (st === 'laid') continue;
-        not[st]++;
-        if (st !== 'hidden') exact.push(c);
+    let plan = ss.parts ? tilePlan(pr) : null, E = null;
+    const exact = plan ? sortCopies(pr, plan, w / Math.max(1, pr.W)) : null;
+    if (!exact) plan = null;
+    else {
+      E = tilesOf(gl);
+      if (E.key !== atlasKey) {
+        const keep = { ...last }, t2 = now();
+        E.ok = !!atlasFn && E.T.setTiles(plan.cell, plan.N, atlasFn);
+        last = keep; E.key = atlasKey; E.ms = now() - t2; tileMakes++;
       }
-      if (tilesWant !== 'on' && exact.length > tileList.copies) { lastTiles = { on: false, why: 'the tiles serve too few of the copies', ...not, laid: tileList.copies }; plan = null; }
-      else {
-        E = tilesOf(gl);
-        if (E.key !== atlasKey) {
-          const keep = { ...last }, t2 = now();
-          E.ok = !!atlasFn && E.T.setTiles(plan.cell, plan.N, atlasFn);
-          last = keep; E.key = atlasKey; E.ms = now() - t2; tileMakes++;
-        }
-        if (!E.ok) { lastTiles = tilesWere; return no('the tiles could not be made in the shutter'); }
-      }
+      if (!E.ok) { lastTiles = tilesWere; return no('the tiles could not be made in the shutter'); }
     }
     R.begin(dst, w, h, bg);
     prim.reset();
@@ -1333,9 +1324,7 @@ export function createDrawView(deps) {
       for (const c of exact) {
         const line = rimLine(pr, c, plan.G.rim);
         if (!line) { rest.push(c); continue; }
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (let i = 0; i < line.length; i += 2) { if (line[i] < x0) x0 = line[i]; if (line[i] > x1) x1 = line[i]; if (line[i + 1] < y0) y0 = line[i + 1]; if (line[i + 1] > y1) y1 = line[i + 1]; }
-        if (x1 < -2 || x0 > pr.W + 2 || y1 < -2 || y0 > pr.H + 2) { not.away = (not.away || 0) + 1; continue; }
+        if (offPicture(line, pr)) { not.away = (not.away || 0) + 1; continue; }
         prim.poly(line);
         cuts.push(c);
       }

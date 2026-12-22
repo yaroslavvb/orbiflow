@@ -321,7 +321,7 @@ function peirceNear(p, pu, pv, out) {
   }
 }
 
-function ptInPoly(px, py, pts, n) {
+export function ptInPoly(px, py, pts, n) {
   let inside = false;
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const xi = pts[2 * i], yi = pts[2 * i + 1];
