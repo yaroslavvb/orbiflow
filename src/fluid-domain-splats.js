@@ -175,22 +175,24 @@ export function strokeSplats(model, domain, fromPt, toPt, colorRgb, opts = {}) {
     return { dyeRadius: Math.max(0.004, o.inkScale * r, least) };
   };
   const r0 = viewSplatRadius(domain, from, o), r1 = viewSplatRadius(domain, to, o);
-  const brush = {
-    o, color: colorRgb, forceScale: (o.forceScale ?? 1) * brushNorm.velGain, alphaGain: brushNorm.alphaGain, inkOf,
-    r1, rMinStep: Math.min(r0, r1), maxSteps: o.maxSteps ?? (o.targetPx > 0 ? 8 : 6),
-  };
-  if (domain.kind === 'S') return strokeOnSphere(model, domain, from, to, brush);
-  return domain.kind === 'E' ? strokeOnPlane(model, domain, from, to, brush) : strokeOnHyperboloid(model, domain, from, to, brush);
+  brush.o = o; brush.color = colorRgb; brush.inkOf = inkOf;
+  brush.forceScale = (o.forceScale ?? 1) * brushNorm.velGain; brush.alphaGain = brushNorm.alphaGain;
+  brush.r1 = r1; brush.rMinStep = Math.min(r0, r1); brush.maxSteps = o.maxSteps ?? (o.targetPx > 0 ? 8 : 6);
+  if (domain.kind === 'S') return strokeOnSphere(model, domain, from, to);
+  return domain.kind === 'E' ? strokeOnPlane(model, domain, from, to) : strokeOnHyperboloid(model, domain, from, to);
 }
 
+// The brush of the stroke at hand (strokeSplats writes it anew): the view's options, the ink and how wide it is laid (`inkOf`), how
+// hard it pushes, its radius at the stroke's end and at the narrower one, and in how many steps a stroke is laid at most.
+const brush = { o: null, color: null, inkOf: null, forceScale: 1, alphaGain: 1, r1: 0, rMinStep: 0, maxSteps: 0 };
 /** In how many steps a stroke of the length d is laid: each under half of the brush's narrower end. */
-const stepsOver = (d, { rMinStep, maxSteps }) => Math.max(1, Math.min(maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * rMinStep))));
+const stepsOver = (d) => Math.max(1, Math.min(brush.maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * brush.rMinStep))));
 
-function strokeOnSphere(model, domain, p0Scr, p1Scr, brush) {
+function strokeOnSphere(model, domain, p0Scr, p1Scr) {
   const { o, color, forceScale, alphaGain, inkOf } = brush;
   const Vt = transpose3(model.st.view || I3);
   const p0 = norm3(apply3(Vt, p0Scr)), p1 = norm3(apply3(Vt, p1Scr));
-  const d = sdist(p0, p1), nSteps = stepsOver(d, brush), out = [];
+  const d = sdist(p0, p1), nSteps = stepsOver(d), out = [];
 
   for (let k = 1; k <= nSteps; k++) {
     const t0 = (k - 1) / nSteps, t1 = k / nSteps;
@@ -208,7 +210,7 @@ function strokeOnSphere(model, domain, p0Scr, p1Scr, brush) {
   return out;
 }
 
-function strokeOnPlane(model, domain, pFrom, pTo, brush) {
+function strokeOnPlane(model, domain, pFrom, pTo) {
   const { o, color, forceScale, alphaGain, inkOf } = brush;
   const Vi = invE(model.st.view);
   const w0 = apply(Vi, pFrom), w1 = apply(Vi, pTo);
@@ -222,7 +224,7 @@ function strokeOnPlane(model, domain, pFrom, pTo, brush) {
     pDx -= Math.round(pDx / period) * period;
   }
   const dy = w1[1] - w0[1], pDy = pTo[1] - pFrom[1], d = Math.hypot(dx, dy);
-  const nSteps = stepsOver(d, brush), out = [];
+  const nSteps = stepsOver(d), out = [];
 
   for (let k = 1; k <= nSteps; k++) {
     const t0 = (k - 1) / nSteps, t1 = k / nSteps;
@@ -235,9 +237,9 @@ function strokeOnPlane(model, domain, pFrom, pTo, brush) {
   return out;
 }
 
-function strokeOnHyperboloid(model, domain, p0, p1, brush) {
+function strokeOnHyperboloid(model, domain, p0, p1) {
   const { o, color, forceScale, alphaGain, inkOf } = brush;
-  const d = dist(p0, p1), nSteps = stepsOver(d, brush), out = [];
+  const d = dist(p0, p1), nSteps = stepsOver(d), out = [];
   const { M: picM, colorPerm: perm0 } = picToDomMatrix(model, domain);
   // Color-symmetric H domains store ink in home-triangle permutation order and carry symPerm for sparks.
   const sym = domain.colorSym && domain.colorSym.basis ? domain.colorSym : null;

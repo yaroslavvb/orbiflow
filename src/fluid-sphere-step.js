@@ -22,7 +22,12 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   // The steps that a fast motion holds back, every other one: its time and its splats go to the next.
   const held = { tick: 0, dt: 0, splats: [] };
   let simTime = 0;
-  // What the passes of one step share, written anew at each.
+  // What the caller asks of one step, and what its passes share: written anew at each.
+  const ask = {
+    dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
+    pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, gpuClass: undefined, swipeFast: false,
+    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined,
+  };
   const now = {
     mrtW: 1, dyeMrtW: 1, sim: null, dye: null,                       // the faces of a pass and the programs, of the flow and of the ink
     fuse: false, fuseFold: 0, semilag: false, skipSyncVel: false, calm: false,
@@ -31,13 +36,13 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   };
 
   /** How this step stands to a picture in motion (the plan's stepCadence); the step's own class where it names one, else the engine's. */
-  function readCadence(devNow, { motionAlpha, tier, zooming, swipeFast, playing, painting }) {
+  function readCadence(devNow) {
     cadenceFacts.surrogateOn = flag('fluid.motionSurrogate') !== false;
-    cadenceFacts.playOrPaint = !!(playing || painting);
-    cadenceFacts.motionAlpha = motionAlpha;
-    cadenceFacts.tier = tier;
-    cadenceFacts.zooming = zooming;
-    cadenceFacts.swipeFast = swipeFast;
+    cadenceFacts.playOrPaint = !!(ask.playing || ask.painting);
+    cadenceFacts.motionAlpha = ask.motionAlpha;
+    cadenceFacts.tier = ask.tier;
+    cadenceFacts.zooming = ask.zooming;
+    cadenceFacts.swipeFast = ask.swipeFast;
     return stepCadence(devNow, cadenceFacts, cadenceOut);
   }
 
@@ -57,13 +62,13 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   }
 
   /** The plan's levers of this step: the pressure's iterations, how the ink is carried, whether the flow's symmetry is left for now. */
-  function readLevers(devNow, { pressureIters, dyeAdvect }) {
-    stepFacts.pressureIters = pressureIters;
+  function readLevers(devNow) {
+    stepFacts.pressureIters = ask.pressureIters;
     stepFacts.surrogateActive = cadenceOut.surrogateActive;
     stepFacts.tierNow = cadenceOut.tierNow;
     stepFacts.playOrPaint = cadenceFacts.playOrPaint;
     now.iters = stepIters(devNow, stepFacts);
-    stepFacts.dyeAdvect = dyeAdvect;
+    stepFacts.dyeAdvect = ask.dyeAdvect;
     stepFacts.mAlpha = cadenceOut.mAlpha;
     stepFacts.SIM_RES = ball.simRes;
     stepFacts.DYE_RES = ball.dyeRes;
@@ -74,14 +79,15 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   }
 
   /** What fades and what seeps in `effDt` seconds. */
-  function readFades(effDt, { velFade, dyeFade, curlStrength, viscosity, seepRate, seepCap, seepReach }) {
-    const vt = resolveViscosityTuning({ velFade, curl: curlStrength, viscosity, simRes: ball.simRes });
+  function readFades(effDt) {
+    const { seepRate, seepCap } = ask;
+    const vt = resolveViscosityTuning({ velFade: ask.velFade, curl: ask.curlStrength, viscosity: ask.viscosity, simRes: ball.simRes });
     now.curl = vt.curl;
     now.velDissip = Math.pow(vt.velFade, effDt * 60.0);
-    now.dyeDissip = Math.pow(dyeFade, effDt * 60.0);
+    now.dyeDissip = Math.pow(ask.dyeFade, effDt * 60.0);
     now.seep = seepRate > 0 && seepCap > 0 ? 1.0 - Math.pow(1.0 - seepRate, effDt * 60.0) : 0.0;
     now.seepCap = seepCap;
-    now.reachRad = seepReach * (Math.PI / 512.0);
+    now.reachRad = ask.seepReach * (Math.PI / 512.0);
     now.reachCos = Math.cos(now.reachRad);
     now.reachSin = Math.sin(now.reachRad);
   }
@@ -226,38 +232,21 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform2f(p.u.uReachCS, rCos, rSin);
   }
 
-  function step({
-    dt = 1 / 60,
-    stepClock = null,
-    splats = null,
-    velFade = 0.985,
-    dyeFade = 0.9975,
-    curlStrength = 28.0,
-    viscosity = 0.5,
-    seepRate = 0,
-    seepCap = 0.7,
-    seepReach = 2,
-    pressureIters = undefined,
-    dyeAdvect = undefined,
-    useFuse = undefined,
-    motionAlpha = 0,
-    tier = 0,
-    gpuClass = undefined,
-    swipeFast = false,
-    zooming = false,
-    playing = false,
-    painting = false,
-    forceStep = false,
-    holdClock = undefined,
-    holdRate = undefined,
-    chart = undefined,
-  } = {}) {
+  function step(options = {}) {
     if (!programs.isReady() || !ball.domain) return false;
+    ({
+      dt: ask.dt = 1 / 60, stepClock: ask.stepClock = null, splats: ask.splats = null, velFade: ask.velFade = 0.985, dyeFade: ask.dyeFade = 0.9975,
+      curlStrength: ask.curlStrength = 28.0, viscosity: ask.viscosity = 0.5, seepRate: ask.seepRate = 0, seepCap: ask.seepCap = 0.7,
+      seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
+      tier: ask.tier = 0, gpuClass: ask.gpuClass, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
+      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart,
+    } = options);
+    const { dt, stepClock, splats, chart } = ask;
     if (chart && SPHERE_CHART_PACE[chart]) ball.chart = chart;
     targets.ensureSim();
-    const devNow = withClass(dev, gpuClass);
-    const { surrogateActive } = readCadence(devNow, { motionAlpha, tier, zooming, swipeFast, playing, painting });
-    if (surrogateActive && !forceStep && (held.tick++ & 1) === 1) {
+    const devNow = withClass(dev, ask.gpuClass);
+    const { surrogateActive } = readCadence(devNow);
+    if (surrogateActive && !ask.forceStep && (held.tick++ & 1) === 1) {
       holdBack(dt, splats);
       return true;
     }
@@ -267,8 +256,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     const effSplats = takeSplats(splats);
 
     const mrtW = now.mrtW = formats.mrtWidth(), dyeMrtW = now.dyeMrtW = formats.dyeMrtWidth(mrtW);
-    now.fuse = useFuse !== undefined ? !!useFuse : flag('fluid.fusePasses') !== false;
-    readLevers(devNow, { pressureIters, dyeAdvect });
+    now.fuse = ask.useFuse !== undefined ? !!ask.useFuse : flag('fluid.fusePasses') !== false;
+    readLevers(devNow);
     // If fluid.sphereMrt / sphereDyeMrt was toggled live, ensure the matching fold LUT format is baked.
     if (ball.groupSize > 1) {
       folds.bake(ball.domain, mrtW);
@@ -285,8 +274,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     now.dye = programs.dye(dyeMrtW);
     setPassState();
     if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace);
-    now.calm = hand.pull(effDt, mrtW, holdClock, holdRate);
-    readFades(effDt / nSub, { velFade, dyeFade, curlStrength, viscosity, seepRate, seepCap, seepReach });
+    now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate);
+    readFades(effDt / nSub);
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
 
     for (let sub = 0; sub < nSub; sub++) {
