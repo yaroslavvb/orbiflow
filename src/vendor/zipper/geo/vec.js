@@ -1,5 +1,9 @@
 // vec.js — the few 3-vector helpers the geometry needs. Vectors are plain arrays [x, y, z].
 
+export const TAU = 2 * Math.PI;
+/** a, brought into 0 .. n by whole n's. */
+export const mod = (a, n) => ((a % n) + n) % n;
+
 export function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
 export function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 export function scale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }

@@ -10,10 +10,7 @@
 //                   half-twisted strap across it is a crosscap with a hole beside it: a punched Moebius band
 
 import { addCell } from '../geo/scene.js';
-import { cross, norm, rotate, smooth } from '../geo/vec.js';
-
-const TAU = 2 * Math.PI;
-const mod = (a, n) => ((a % n) + n) % n;
+import { TAU, mod, cross, rotate, smooth } from '../geo/vec.js';
 
 /**
  * How many short sides the round disc of a patch with one or two edges is drawn with. There were 24, and one saw
@@ -30,18 +27,23 @@ export function regularCorners(m, R) {
   return { pts: Array.from({ length: C }, (_, i) => { const a = Math.PI / 2 + Math.PI / Math.max(m, 1) - (TAU * i) / C; return [0.8 * R * Math.cos(a), 0.8 * R * Math.sin(a)]; }), per };
 }
 
+/** A disc of `rings` rings of n samples round ring 0, all of whose samples lie in one place. -> the vertex of ring i's sample j. */
+function addDisc(scene, rings, n) {
+  const base = scene.alloc((rings + 1) * n), idx = (i, j) => base + i * n + mod(j, n);
+  for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) {
+    const a = idx(i, j), b = idx(i + 1, j), c = idx(i + 1, j + 1), d = idx(i, j + 1);
+    scene.tri(a, c, b); scene.tri(a, d, c);            // samples run clockwise: wound so the front is on top
+  }
+  return idx;
+}
+
 /**
  * A flat polygon in the plane of `site`. corners() -> array of [x, y] (closed, clockwise seen from the front);
  * K samples along each side; hub() -> [x, y], the point the fan is drawn from (the corners must be visible from it).
  * Word edge k of m lies on fractions [k / m, (k + 1) / m] of the ring.
  */
-export function addCornerPoly(scene, { site, corners, K = 10, hub = () => [0, 0], rings = 3 }) {
-  const C = corners().length, n = C * K, base = scene.alloc((rings + 1) * n);
-  const idx = (i, j) => base + i * n + mod(j, n);
-  for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) {
-    const a = idx(i, j), b = idx(i + 1, j), c = idx(i + 1, j + 1), d = idx(i, j + 1);
-    scene.tri(a, c, b); scene.tri(a, d, c);            // samples run clockwise: wound so the front is on top
-  }
+export function addCornerPoly(scene, { site, corners, K, hub = () => [0, 0] }) {
+  const rings = 3, C = corners().length, n = C * K, idx = addDisc(scene, rings, n);
   scene.onUpdate((P) => {
     const cs = corners(), h = hub();
     for (let j = 0; j < n; j++) {
@@ -58,20 +60,15 @@ export function addCornerPoly(scene, { site, corners, K = 10, hub = () => [0, 0]
  * `center` with a hole of chart radius rh at the site (frame n0, e1, e2), its rim sample f * n exactly where the
  * ball's hole rim sample is. In between: caps of spheres, the pole turning from "up" to the far side of the ball.
  */
-export function addInflate(scene, { center, R, m, n0, e1, e2, rh, n = 120, rings = 30, progress }) {
-  const base = scene.alloc((rings + 1) * n);
-  const idx = (i, j) => base + i * n + mod(j, n);
-  for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) {
-    const a = idx(i, j), b = idx(i + 1, j), c = idx(i + 1, j + 1), d = idx(i, j + 1);
-    scene.tri(a, c, b); scene.tri(a, d, c);
-  }
+export function addInflate(scene, { center, R, m, n0, e1, e2, rh, progress }) {
+  const n = 120, rings = 30, idx = addDisc(scene, rings, n);
   const p1 = [-n0[0], -n0[1], -n0[2]], Z = [0, 0, 1];
   let axis = cross(Z, p1);
   const sA = Math.hypot(axis[0], axis[1], axis[2]), theta = Math.atan2(sA, p1[2]);
   axis = sA > 1e-6 ? [axis[0] / sA, axis[1] / sA, axis[2] / sA] : [1, 0, 0];
   const t10 = rotate(e1, axis, -theta), t20 = rotate(e2, axis, -theta), psi1 = Math.atan2(t10[1], t10[0]);
   // the flat outline, sampled by fraction of the word
-  const { pts, per } = regularCorners(m, R), C = pts.length, K = n / C;
+  const { pts } = regularCorners(m, R), C = pts.length, K = n / C;
   const flat = [];
   let mean = 0;
   for (let j = 0; j < n; j++) {
@@ -100,7 +97,7 @@ export function addInflate(scene, { center, R, m, n0, e1, e2, rh, n = 120, rings
       }
     }
   });
-  return { n, ring: (j) => idx(rings, j), K: K * per };
+  return { n, ring: (j) => idx(rings, j) };
 }
 
 /**
@@ -108,9 +105,9 @@ export function addInflate(scene, { center, R, m, n0, e1, e2, rh, n = 120, rings
  * is centred at g = 0, then the zip z up to the gap U (width gU) centred at g = 1/2, then the mate z' back to W.
  * As it closes, z and z' fall onto one straight seam and each gap that is there curls into a small round eyelet.
  */
-export function addPurse(scene, L, s, { r, axisFrac = 0, gU = 0, gW = 0, progress, eyelet = 0.3 }) {
+export function addPurse(scene, L, s, { r, axisFrac, gU, gW, progress }) {
   const { site, boundary } = L.sites[s], n = L.n, alpha = TAU * axisFrac, ca = Math.cos(alpha), sa = Math.sin(alpha);
-  const rU = gU > 0 ? eyelet * r : 0, rW = gW > 0 ? eyelet * r : 0, xR = r - 2 * rW, xL = -r + 2 * rU;
+  const rU = gU > 0 ? 0.3 * r : 0, rW = gW > 0 ? 0.3 * r : 0, xR = r - 2 * rW, xL = -r + 2 * rU;      // (the eyelets' radii)
   const zLen = 0.5 - gU / 2 - gW / 2;
   const target = (g) => {       // where rim fraction g ends up, in axis coordinates
     if (g < gW / 2 || g > 1 - gW / 2) { const u = mod(g + gW / 2, 1) / gW, ph = Math.PI + TAU * u; return [xR + rW + rW * Math.cos(ph), rW * Math.sin(ph)]; }
@@ -118,7 +115,7 @@ export function addPurse(scene, L, s, { r, axisFrac = 0, gU = 0, gW = 0, progres
     if (g < 0.5 + gU / 2) { const u = (g - (0.5 - gU / 2)) / gU, ph = TAU * u; return [xL - rU + rU * Math.cos(ph), rU * Math.sin(ph)]; }
     const v = (g - (0.5 + gU / 2)) / zLen; return [xL + (xR - xL) * v, 0];
   };
-  const cell = addCell(scene, {
+  return addCell(scene, {
     site, boundary, Rs: L.Rs, ni: 6,
     hole: (j, th, out) => {
       const e = smooth(Math.min(1, Math.max(0, progress()))), g = mod(j / n - axisFrac, 1), T = target(g);
@@ -126,27 +123,27 @@ export function addPurse(scene, L, s, { r, axisFrac = 0, gU = 0, gW = 0, progres
       out[0] = x0 + (x1 - x0) * e; out[1] = y0 + (y1 - y0) * e;
     },
   });
-  return cell;
 }
 
 /**
  * The twisted strap. cell: a round hole of radius r at `site`; z lies on rim samples jz - hw .. jz + hw and its
  * mate on the opposite samples. Each flap is 2 hw columns wide and grows to the middle of the hole, turning a
  * quarter turn about the line from lip to lip; they meet edge to edge, standing upright, front against back.
+ * -> the two flaps
  */
-export function addStrap(scene, cell, site, { r, n, jz, hw, bump, progress, m = 10 }) {
-  const cols = 2 * hw, w = (TAU * hw) / n, phi = (TAU * jz) / n;
+export function addStrap(scene, cell, site, { r, n, jz, hw, progress }) {
+  const m = 10, cols = 2 * hw, w = (TAU * hw) / n, phi = (TAU * jz) / n;
   const yx = Math.cos(phi), yy = Math.sin(phi), xx = Math.sin(phi), xy = -Math.cos(phi);      // strap axes in the chart
   const half = r * Math.sin(w), reach = r * Math.cos(w);
   // S(u, s) in strap coordinates (x', y', z): a chord strap from lip to lip with a half twist, eased onto the round lips
-  const chord = (u, s) => { const k = (2 * u - 1) * half, c = Math.cos(Math.PI * s), sn = Math.sin(Math.PI * s); return [-k * c, reach * (1 - 2 * s), bump * sn + k * sn]; };
+  const chord = (u, s) => { const k = (2 * u - 1) * half, c = Math.cos(Math.PI * s), sn = Math.sin(Math.PI * s); return [-k * c, reach * (1 - 2 * s), k * sn]; };
   const lip0 = (u) => { const b = w * (1 - 2 * u); return [r * Math.sin(b), r * Math.cos(b), 0]; };
   const lip1 = (u) => { const b = w * (1 - 2 * u); return [-r * Math.sin(b), -r * Math.cos(b), 0]; };
   const S = (u, s) => {
     const p = chord(u, s), a = lip0(u), a0 = chord(u, 0), b = lip1(u), b0 = chord(u, 1), ka = (1 - s) ** 3, kb = s ** 3;
     return [p[0] + ka * (a[0] - a0[0]) + kb * (b[0] - b0[0]), p[1] + ka * (a[1] - a0[1]) + kb * (b[1] - b0[1]), p[2] + ka * (a[2] - a0[2]) + kb * (b[2] - b0[2])];
   };
-  const flaps = [0, 1].map((side) => {
+  return [0, 1].map((side) => {
     const base = scene.alloc(m * (cols + 1));
     const foot = (c) => cell.rim(side === 0 ? jz - hw + c : jz + n / 2 - hw + c);
     const idx = (k, c) => (k === 0 ? foot(c) : base + (k - 1) * (cols + 1) + c);
@@ -160,7 +157,4 @@ export function addStrap(scene, cell, site, { r, n, jz, hw, bump, progress, m = 
     });
     return { end: (c) => idx(m, c), edge: (k, c) => idx(k, c), cols, m };
   });
-  return { flaps };
 }
-
-export { norm };

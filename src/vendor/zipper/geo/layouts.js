@@ -1,6 +1,6 @@
 // layouts.js — where the sites of a body are and what each cell's outline is.
 //
-// A layout is { n, Rs, sites: [{ site, boundary, toward }], frame: { center, radius } }:
+// A layout is { n, Rs, R, sites: [{ site, boundary, toward }] }:
 //   n         samples round every rim and every cell outline (even, so an opposite sample exists)
 //   Rs        footprint radius of a feature (in the site's chart)
 //   boundary  the cell's outline, n world points (see scene.js addCell)
@@ -10,9 +10,7 @@
 // sites are 63.4 degrees apart, and the outline samples of neighbouring cells coincide, so the body has no cracks.
 
 import { sphereSite } from './sites.js';
-import { add, sub, scale, norm, dot, cross, slerp, addScaled, rotate } from './vec.js';
-
-const TAU = 2 * Math.PI;
+import { TAU, add, sub, scale, norm, dot, cross, slerp, addScaled, rotate } from './vec.js';
 
 export const SIZES = Object.freeze({
   Rs: 0.5,         // footprint of a feature
@@ -21,57 +19,46 @@ export const SIZES = Object.freeze({
   hole: 0.23,      // a plain hole, and the hole a zipper starts from
   rc: 0.47,        // the collar of a crosscap
   H: 0.36, k: 0.2, // crosscap: the crossing segment runs from H - k to H + k above the sheet
-  arch: 0.66,      // handle: how far the Bezier handles reach out of the two holes
-  stitchUp: 0.5, stitchDown: 0.46,   // cross-handle: the arch over the sheet and the U under it
+  arch: 0.66,      // handle: how far the Bezier handles reach out of the two holes (half as far again on the ball)
 });
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 
-/** The 12 directions of an icosahedron's vertices, turned so that the first one points at `facing`. */
-function icosahedron(facing, spin) {
-  let V = [];
-  for (const a of [-1, 1]) for (const b of [-1, 1]) { V.push([0, a, b * PHI]); V.push([a, b * PHI, 0]); V.push([b * PHI, 0, a]); }
-  V = V.map(norm);
-  const f = norm(facing), v0 = V[0];
-  const axis = cross(v0, f), s = Math.hypot(axis[0], axis[1], axis[2]), ang = Math.atan2(s, dot(v0, f));
-  if (s > 1e-9) { const k = scale(axis, 1 / s); V = V.map((v) => rotate(v, k, ang)); }
-  if (spin) V = V.map((v) => rotate(v, f, spin));
-  return V;
+/** The unit vectors V turned together, so that `from` comes to point at `to` (unit vectors too). */
+function turnedOnto(V, from, to) {
+  const axis = cross(from, to), s = Math.hypot(axis[0], axis[1], axis[2]), ang = Math.atan2(s, dot(from, to));
+  if (!(s > 1e-9)) return V;
+  const k = scale(axis, 1 / s);
+  return V.map((v) => rotate(v, k, ang));
 }
 
 /**
- * ball({ R, center, n, facing, spin }): twelve sites. Site 0 points at `facing` (by default at the eye of the
- * renderer's default view), sites 1-5 ring it in counter-clockwise order, 6-10 ring the far side, 11 is opposite.
- * look: 'vertex' leaves it so; 'edge' / 'face' turn the middle of sites 0, 1 (and 2) to the viewer.
- * aim: [site, ...] instead turns the middle of THOSE sites to the viewer, and a little below the centre of the
- * view, so that what stands on them is seen from slightly above (a handle shows its arch). An empty list: 'face'.
+ * ball({ R, center, n, aim }): twelve sites round a sphere, n (a multiple of 10) samples to a rim. Site 0 is the
+ * one that points at the eye of the renderer's default view, sites 1-5 ring it in counter-clockwise order, 6-10 ring
+ * the far side, 11 is opposite. Then the whole is turned: with the middle of the sites `aim` lists to the viewer, and
+ * a little below the centre of the view, so that what stands on them is seen from slightly above (a handle shows its
+ * arch); with none listed, with the middle of sites 0, 1 and 2.
  */
-export function ball({ R = 1, center = [0, 0, 0], n = 40, facing = [0, -Math.cos((55 * Math.PI) / 180), Math.sin((55 * Math.PI) / 180)], spin = 0, look = 'face', aim = null } = {}) {
-  if (n % 10) throw new Error('ball: n must be a multiple of 10');
-  const K = n / 5;
-  let V = icosahedron(facing, spin);
-  // order: 0 = facing, then by angle from it; within a ring counter-clockwise about `facing`
-  const f = norm(facing), ref = norm(sub(V[1], scale(f, dot(V[1], f)))), ref2 = cross(f, ref);
+export function ball({ R = 1, center = [0, 0, 0], n, aim = [] }) {
+  const K = n / 5, f = norm([0, -Math.cos((55 * Math.PI) / 180), Math.sin((55 * Math.PI) / 180)]);
+  let V = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { V.push([0, a, b * PHI]); V.push([a, b * PHI, 0]); V.push([b * PHI, 0, a]); }
+  V = V.map(norm);
+  V = turnedOnto(V, V[0], f);
+  // order: 0 = the eye's, then by angle from it; within a ring counter-clockwise about it
+  const ref = norm(sub(V[1], scale(f, dot(V[1], f)))), ref2 = cross(f, ref);
   // angles are read from just before `ref`, so that no vertex sits on the cut (one of the far ring lies exactly opposite
   // `ref`, and the sign of its zero would decide its place: differently in different browsers)
   const key = (v) => { const c = dot(v, f); const ring = c > 0.9 ? 0 : c > 0 ? 1 : c > -0.9 ? 2 : 3; return ring * 10 + ((Math.atan2(dot(v, ref2), dot(v, ref)) + TAU + 0.2) % TAU) / TAU; };
   V = V.slice().sort((a, b) => key(a) - key(b));
-  // what faces the viewer: site 0 itself, the middle of sites 0 and 1, or the middle of sites 0, 1 and 2
-  if (aim && aim.length) {
+  if (aim.length) {
     let m = [0, 0, 0];
     for (const i of aim) m = add(m, V[i]);
     const l = Math.hypot(m[0], m[1], m[2]);
-    const target = l > 0.3 ? scale(m, 1 / l) : V[aim[0]];
-    // where it should point: the eye's direction tipped down the screen by `tilt`
+    // where the middle should point: the eye's direction tipped down the screen by `tilt`
     const up = norm(sub([0, 0, 1], scale(f, f[2]))), tilt = 0.14;
-    const goal = norm(sub(scale(f, Math.cos(tilt)), scale(up, Math.sin(tilt))));
-    const ax2 = cross(target, goal), s2 = Math.hypot(ax2[0], ax2[1], ax2[2]);
-    if (s2 > 1e-9) { const k2 = scale(ax2, 1 / s2), a2 = Math.atan2(s2, dot(target, goal)); V = V.map((v) => rotate(v, k2, a2)); }
-  } else if (look !== 'vertex') {
-    const target = norm(look === 'edge' ? add(V[0], V[1]) : add(add(V[0], V[1]), V[2]));
-    const ax2 = cross(target, f), s2 = Math.hypot(ax2[0], ax2[1], ax2[2]);
-    if (s2 > 1e-9) { const k2 = scale(ax2, 1 / s2), a2 = Math.atan2(s2, dot(target, f)); V = V.map((v) => rotate(v, k2, a2)); }
-  }
+    V = turnedOnto(V, l > 0.3 ? scale(m, 1 / l) : V[aim[0]], norm(sub(scale(f, Math.cos(tilt)), scale(up, Math.sin(tilt)))));
+  } else V = turnedOnto(V, norm(add(add(V[0], V[1]), V[2])), f);
   const adj = (a, b) => Math.abs(dot(V[a], V[b]) - 1 / Math.sqrt(5)) < 1e-6;
   const sites = [];
   for (let v = 0; v < 12; v++) {
@@ -97,5 +84,5 @@ export function ball({ R = 1, center = [0, 0, 0], n = 40, facing = [0, -Math.cos
     nb.forEach((w, k) => toward.set(w, k * K + K / 2));
     sites.push({ site, boundary, toward });
   }
-  return { n, Rs: SIZES.Rs * R, sites, frame: { center: center.slice(), radius: 1.45 * R }, R };
+  return { n, Rs: SIZES.Rs * R, R, sites };
 }

@@ -1,9 +1,8 @@
-// curve.js — a chain of cubic Bezier segments, read by arc length. The centre line of a tube.
+// curve.js — a cubic Bezier curve, read by arc length. The centre line of a tube.
 //
-//   const C = bezierChain([[P0, P1, P2, P3], [P3, P4, P5, P6], ...]);
-//   C.length                     total arc length
+//   const C = bezier([P0, P1, P2, P3]);
+//   C.length                     its arc length
 //   C.at(s) -> { p, t }          point and unit tangent at arc length s (clamped to 0 .. length)
-//   C.lengthAt(seg, u)           arc length at parameter u (0..1) of segment `seg`
 
 const SAMPLES = 96;
 
@@ -18,38 +17,23 @@ function bezTan(P, u) {
   return [t[0] / l, t[1] / l, t[2] / l];
 }
 
-export function bezierChain(segments) {
-  // cum[i * (SAMPLES + 1) + k] = arc length at parameter k / SAMPLES of segment i
-  const cum = [];
-  let total = 0;
-  for (const P of segments) {
-    let prev = bez(P, 0);
+export function bezier(P) {
+  const cum = [0];                      // cum[k]: the arc length at parameter k / SAMPLES
+  let total = 0, prev = bez(P, 0);
+  for (let k = 1; k <= SAMPLES; k++) {
+    const q = bez(P, k / SAMPLES);
+    total += Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2]);
     cum.push(total);
-    for (let k = 1; k <= SAMPLES; k++) {
-      const q = bez(P, k / SAMPLES);
-      total += Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2]);
-      cum.push(total);
-      prev = q;
-    }
-  }
-  const W = SAMPLES + 1;
-  function locate(s) {
-    s = Math.min(total, Math.max(0, s));
-    let seg = 0;
-    while (seg < segments.length - 1 && cum[(seg + 1) * W] <= s) seg++;
-    let lo = 0, hi = SAMPLES;
-    const off = seg * W;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[off + mid] <= s) lo = mid; else hi = mid; }
-    const a = cum[off + lo], b = cum[off + hi];
-    const u = (lo + (b > a ? (s - a) / (b - a) : 0)) / SAMPLES;
-    return [seg, u];
+    prev = q;
   }
   return {
     length: total,
-    at(s) { const [seg, u] = locate(s); return { p: bez(segments[seg], u), t: bezTan(segments[seg], u) }; },
-    lengthAt(seg, u) {
-      const x = Math.min(1, Math.max(0, u)) * SAMPLES, lo = Math.min(SAMPLES - 1, Math.floor(x)), off = seg * W;
-      return cum[off + lo] + (cum[off + lo + 1] - cum[off + lo]) * (x - lo);
+    at(s) {
+      s = Math.min(total, Math.max(0, s));
+      let lo = 0, hi = SAMPLES;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid; }
+      const a = cum[lo], b = cum[hi], u = (lo + (b > a ? (s - a) / (b - a) : 0)) / SAMPLES;
+      return { p: bez(P, u), t: bezTan(P, u) };
     },
   };
 }

@@ -21,7 +21,7 @@
 
 export const edge = (id, s) => ({ id, s });
 const inv = (word) => word.slice().reverse().map((e) => ({ id: e.id, s: -e.s || 0 }));
-const copyComp = (c) => ({ o: c.o, x: c.x, X: c.X, rims: c.rims.map((r) => r.map((e) => ({ id: e.id, s: e.s }))), tag: c.tag });
+const copyComp = (c) => ({ o: c.o, x: c.x, X: c.X, rims: c.rims.map((r) => r.map((e) => ({ id: e.id, s: e.s }))) });
 export const copyState = (st) => ({ comps: st.comps.map(copyComp) });
 
 /**
@@ -53,29 +53,32 @@ export function zips(state) {
 export const isDone = (state) => zips(state).size === 0;
 
 const after = (rim, p) => rim.slice(p + 1).concat(rim.slice(0, p));     // the rim read from just after position p, without it
+/** What a zip leaves of its rims, as a rim of `comp`; an empty word is no hole. */
+function keep(comp, info, word) {
+  if (!word.length) return;
+  info.gaping = true;
+  info.newRims.push(comp.rims.push(word) - 1);
+}
 
 export function zip(state, id) {
   const st = copyState(state);
   const where = zips(st).get(id);
   if (!where || where.length !== 2) throw new Error('zip: no such zip ' + id);
   let [A, B] = where;
-  const info = { id, kind: '', fig: '', gaping: false, flipped: false, from: [A.c, B.c], rimsFrom: [A.r, B.r] };
+  const info = { id, kind: '', gaping: false, rimsFrom: [A.r, B.r], newRims: [] };
 
   if (A.c !== B.c) {
     const ca = st.comps[A.c], cb = st.comps[B.c];
     if (A.s === B.s) {                      // turn component B over: every rim reversed, every arrow with it
       cb.rims = cb.rims.map(inv);
       B = { c: B.c, r: B.r, p: cb.rims[B.r].length - 1 - B.p, s: -B.s };
-      info.flipped = true;
     }
-    const U = after(ca.rims[A.r], A.p), W = after(cb.rims[B.r], B.p), merged = U.concat(W);
-    const comp = { o: ca.o + cb.o, x: ca.x + cb.x, X: ca.X + cb.X, rims: [], tag: ca.tag };
+    const U = after(ca.rims[A.r], A.p), W = after(cb.rims[B.r], B.p);
+    const comp = { o: ca.o + cb.o, x: ca.x + cb.x, X: ca.X + cb.X, rims: [] };
     ca.rims.forEach((r, i) => { if (i !== A.r) comp.rims.push(r); });
     cb.rims.forEach((r, i) => { if (i !== B.r) comp.rims.push(r); });
-    info.kept = { a: ca.rims.length - 1, b: cb.rims.length - 1 };   // how many untouched rims came from each
-    if (merged.length) comp.rims.push(merged);
-    info.kind = 'join'; info.gaping = merged.length > 0; info.fig = merged.length ? '8.5' : '8.2';
-    info.gaps = [U.length, W.length]; info.newRims = merged.length ? [comp.rims.length - 1] : [];
+    keep(comp, info, U.concat(W));
+    info.kind = 'join';
     const lo = Math.min(A.c, B.c), hi = Math.max(A.c, B.c);
     st.comps.splice(hi, 1); st.comps.splice(lo, 1, comp);
     info.to = lo;
@@ -86,11 +89,8 @@ export function zip(state, id) {
   info.to = A.c;
   if (A.r !== B.r) {
     const U = after(comp.rims[A.r], A.p), W = after(comp.rims[B.r], B.p);
-    const opposite = A.s !== B.s, merged = U.concat(opposite ? W : inv(W));
     comp.rims = comp.rims.filter((r, i) => i !== A.r && i !== B.r);
-    if (merged.length) comp.rims.push(merged);
-    if (opposite) { comp.o++; info.kind = 'handle'; info.fig = merged.length ? '8.9' : '8.3'; } else { comp.X++; info.kind = 'crosshandle'; info.fig = merged.length ? '8.8' : '8.3'; }
-    info.gaping = merged.length > 0; info.gaps = [U.length, W.length]; info.newRims = merged.length ? [comp.rims.length - 1] : [];
+    if (A.s !== B.s) { keep(comp, info, U.concat(W)); comp.o++; info.kind = 'handle'; } else { keep(comp, info, U.concat(inv(W))); comp.X++; info.kind = 'crosshandle'; }
     return { state: st, info };
   }
 
@@ -99,17 +99,7 @@ export function zip(state, id) {
   const rim = comp.rims[A.r];
   const U = rim.slice(A.p + 1, B.p), W = rim.slice(B.p + 1).concat(rim.slice(0, A.p));
   comp.rims = comp.rims.filter((r, i) => i !== A.r);
-  info.gaps = [U.length, W.length]; info.newRims = [];
-  if (A.s !== B.s) {
-    if (U.length) { comp.rims.push(U); info.newRims.push(comp.rims.length - 1); }
-    if (W.length) { comp.rims.push(W); info.newRims.push(comp.rims.length - 1); }
-    info.kind = 'cap'; info.gaping = U.length + W.length > 0; info.fig = info.gaping ? '8.6' : '8.4';
-  } else {
-    const merged = U.concat(inv(W));
-    if (merged.length) { comp.rims.push(merged); info.newRims.push(comp.rims.length - 1); }
-    comp.x++;
-    info.kind = 'crosscap'; info.gaping = merged.length > 0; info.fig = info.gaping ? '8.7' : '8.4';
-  }
+  if (A.s !== B.s) { keep(comp, info, U); keep(comp, info, W); info.kind = 'cap'; } else { keep(comp, info, U.concat(inv(W))); comp.x++; info.kind = 'crosscap'; }
   return { state: st, info };
 }
 

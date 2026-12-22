@@ -1,8 +1,8 @@
 // zipview.js — Interactive "Zip it up" patch-assembly player inside the Surface stage using Classification of Surfaces.
 
 import { fromWords, zip, zips, isDone, countsOf } from './vendor/zipper/zipper/engine.js';
-import { buildScene, nextLooks, polyLook, rimKeys, makeNeighbours, fits, ballOf, slots } from './vendor/zipper/zipper/view.js';
-import { playZip } from './vendor/zipper/zipper/moves.js';
+import { buildScene, nextLooks, polyLook, cloneLook, rimKeys, makeNeighbours, fits, ballOf, slots } from './vendor/zipper/zipper/view.js';
+import { phasesOf } from './vendor/zipper/zipper/moves.js';
 import { createStage } from './vendor/zipper/stage.js';
 import { __test as R3 } from './vendor/zipper/render3d.js';
 import { THEME, setDark } from './vendor/zipper/theme.js';
@@ -61,10 +61,9 @@ export function stepsOf(patch) {
     // two rims of one ball are joined by a tube: the two holes have to be neighbours first (as Zip it up does)
     let looks0 = looksBefore;
     if (where[0].c === where[1].c && where[0].r !== where[1].r && looksBefore[where[0].c].kind === 'ball') {
-      looks0 = looksBefore.slice();
-      const old = looksBefore[where[0].c], l = { kind: 'ball', rims: new Map(old.rims), tubes: old.tubes.map((t) => ({ ...t })), caps: old.caps.slice() };
-      const keys = rimKeys(before.comps[where[0].c]);
+      const l = cloneLook(looksBefore[where[0].c]), keys = rimKeys(before.comps[where[0].c]);
       makeNeighbours(l, keys[where[0].r], keys[where[1].r]);
+      looks0 = looksBefore.slice();
       looks0[where[0].c] = l;
     }
     const { state: after, info } = zip(before, id);
@@ -85,23 +84,7 @@ export function stepCountOf(patch) {
   return (pcs ? pcs.steps.length : 0) + stepsOf(patch).steps.length;
 }
 
-/**
- * The motion of a step (one of stepsOf's), as a row of phases taken from moves.js on a stage that draws nothing:
- * [{ scene, frame, seconds, step(u) }]. A phase draws any of its moments (u: 0 .. 1) whatever was drawn before it:
- * its scene is a function of u alone. One with no scene is a rest on the picture before it.
- */
-export function phasesOf(s, colorOf, point = null) {
-  const phases = [];
-  let cur = null;
-  const quiet = {
-    R: { reducedMotion: false },
-    setScene(scene, frame) { cur = { scene, frame }; },
-    refresh() {},
-    animate(seconds, step, done) { phases.push({ scene: cur ? cur.scene : null, frame: cur ? cur.frame : null, seconds, step }); cur = null; done(); return () => {}; },
-  };
-  try { playZip({ stage: quiet, before: s.before, looks: s.looks0, after: s.after, looksAfter: s.looksAfter, info: s.info, id: s.id, colorOf, point, done: () => {} }); } catch { return []; }
-  return phases;
-}
+export { phasesOf };
 
 /**
  * createZipView(els, opts) -> { open, close, isOpen, pos, go, play, pause, toggle, to, settle, resetView, theme, blurInfo, state }
@@ -535,7 +518,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (own) { const { scene, frame } = own.tidy(); showStill(scene, frame, reframe); return; }
     const { state, looks } = all.hist[pos - T];
     const cones = conesFor(pos - T, looks);
-    const built = buildScene(state, aimedLooks(looks, cones.length > 0), { colorOf, hot: nextId, n: state.comps.length > 2 ? 30 : 40 });
+    const built = buildScene(state, aimedLooks(looks, cones.length > 0), { colorOf, hot: nextId });
     const spikes = cones.map((cn) => spikeOn(built.scene, cn)), flat = looks.every((l) => l.kind === 'poly');
     showStill(built.scene, flat ? { center: built.frame.center, radius: built.frame.radius * 0.8 } : withRoom(built.frame, looks), reframe, {
       hot: built.picks,
