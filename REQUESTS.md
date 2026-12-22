@@ -25515,6 +25515,8 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 | One picture on the mini's M4 | 19.5 ms | 7.5 ms | 10.8 ms |
 | Counts a picture that the graphics card finishes late | no | yes | yes |
 
+**He had said it that noon.** His spoken note n-1221-121206 (12:12), from the iPad in Chrome: *"when I'm fast-scrolling, I think I still see ghosting, so the motion blur looks quite different to the original OrbiFlow app … there's 632. There's significant skipping."* The episodes around it, build `aea85c4`, have 100 skips in 2,360 pictures of `*642` (37034) and 137 under a drag of `632` at zoom .4. The same change answers it. At the size of an iPad both take about a quarter of the graphics card's time that they did in the page of before (best of six rounds on the mini, which was busy), and a fast scroll of 45 px a picture is within .9 of 255 of its exact exposure. The note also asks for the main app's catalog button, and for its generators without names. Those two are not in this change and stay open.
+
 **What was wrong.** His laptop's own episodes of 22:08 to 22:10 (37514 to 37528, build `5366f7b7`) say 0 skips over 1,610 pictures of Play, with frames at most 17.7 ms apart, and nothing about the graphics card.
 
 - *Blur.* The shutter was open for a fixed 60 ms, 3.6 pictures long. The number is from his note of 19 Dec (n-1219-215331-1), when Minimal had no blur at all. The full app's rule is one step.
