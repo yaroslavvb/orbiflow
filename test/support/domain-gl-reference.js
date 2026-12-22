@@ -12,7 +12,7 @@
 
 import { det } from '../../src/hyp.js';
 import { BAND_ID } from '../../src/chart.js';
-import { DOMAIN_MAX_FOLD_STEPS } from '../../src/domain-gl.js';
+import { DOMAIN_MAX_FOLD_STEPS } from '../../src/domain-gl-shaders.js';
 
 /**
  * Pure reference implementation of Hyperbolic chart unprojection + Dirichlet fold + exact analytic 2x2 Jacobian

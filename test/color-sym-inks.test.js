@@ -263,7 +263,7 @@ test('colour symmetry: the fluid\'s passes and its painter carry the permutation
 
 test('colour symmetry: the chainmail\'s collars are in the slots of what stands on their corners', async () => {
   const { cornerSlots, pointSlots, hexOfRgb } = await import('../src/color-sym.js');
-  const { symCollarColors, buildDomainBakeKey } = await import('../src/domain-gl.js');
+  const { symCollarColors, buildDomainBakeKey } = await import('../src/domain-bake.js');
   const { featuresOf } = await import('../src/model.js');
   const { m, dom, set, swaps } = ready();
   const slots = cornerSlots(dom);

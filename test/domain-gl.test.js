@@ -15,28 +15,10 @@ import { rims } from '../src/pattern.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
 import { pick } from '../tools/lib/devices.mjs';
-import {
-  DOMAIN_MAX_WALLS,
-  DOMAIN_CACHE_SLOTS,
-  foldStepsForDomain,
-  DOMAIN_H_VS,
-  DOMAIN_H_FS,
-  DOMAIN_E_VS,
-  DOMAIN_E_FS,
-  DomainBakeCache,
-  buildDomainBakeKey,
-  litBandsOf,
-  packDomainWalls,
-  computeEuclidBakeMetrics,
-  canRenderDomainGL,
-  createDomainGLPass,
-  FAR_TEXELS,
-  farTexels,
-  fieldBandsOf,
-  fieldLinesOf,
-  bandLaw,
-  BAND_MOST,
-} from '../src/domain-gl.js';
+import { DOMAIN_MAX_WALLS, DOMAIN_H_VS, DOMAIN_H_FS, DOMAIN_E_VS, DOMAIN_E_FS, BAND_MOST } from '../src/domain-gl-shaders.js';
+import { DOMAIN_CACHE_SLOTS, DomainBakeCache, buildDomainBakeKey, litBandsOf, packDomainWalls, computeEuclidBakeMetrics, canRenderDomainGL, FAR_TEXELS, farTexels } from '../src/domain-bake.js';
+import { foldStepsForDomain, createDomainGLPass } from '../src/domain-gl.js';
+import { fieldBandsOf, fieldLinesOf, bandLaw } from '../src/domain-cell.js';
 import { computeHypSampleAndJacobian, computeEuclidSampleAndJacobian } from './support/domain-gl-reference.js';
 
 function relDiff2(a, b) {

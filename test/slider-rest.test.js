@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, setLen, setTw } from '../src/model.js';
 import { rims } from '../src/collars-h.js';
-import { buildDomainBakeKey, resolveEuclidTargetScale } from '../src/domain-gl.js';
+import { buildDomainBakeKey, resolveEuclidTargetScale } from '../src/domain-bake.js';
 
 // The slider and the worker must describe the same outline. Looking at
 // unrounded Voronoi rays alone misses corners which change as they soften.

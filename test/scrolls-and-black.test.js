@@ -13,7 +13,7 @@ import {
   tierScaleOf,
   resolveBlurPlan,
 } from '../src/chain-gl-geom.js';
-import { resolveEuclidTargetScale } from '../src/domain-gl.js';
+import { resolveEuclidTargetScale } from '../src/domain-bake.js';
 import { resetFlags } from '../src/flags.js';
 import { createDisc } from '../src/disc.js';
 import { createFidelityTracker } from '../src/fidelity.js';

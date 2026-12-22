@@ -12,7 +12,9 @@ import {
   EUCLID_RING_COPIES,
 } from '../src/euclid-chart.js';
 import { FLUID_SHADERS, createFluidGL } from '../src/fluid-gl.js';
-import { DOMAIN_E_FS, canRenderDomainGL, createDomainGLPass } from '../src/domain-gl.js';
+import { DOMAIN_E_FS } from '../src/domain-gl-shaders.js';
+import { canRenderDomainGL } from '../src/domain-bake.js';
+import { createDomainGLPass } from '../src/domain-gl.js';
 import { buildFluidDomain, picToDomMatrix, viewSplatRadius, strokeSplats, FLAT_PEN, flatTileInradius } from '../src/fluid-domain.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { pick } from '../tools/lib/devices.mjs';

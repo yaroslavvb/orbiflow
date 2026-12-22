@@ -1,0 +1,166 @@
+// domain-cell.js — what is drawn into a piece before it is folded over the plane: its scene, laid once in the
+// piece's own frame, and the bands and lines that the shader draws for itself.
+
+import { I3 } from './hyp.js';
+import { geometry } from './tree.js';
+import { featuresOf } from './model.js';
+import { BAND_ID } from './chart.js';
+import { scene } from './pattern.js';
+import { framesOf } from './commas.js';
+import { sceneByFeature, mirrorCorners, ordersWith } from './scene-by-feature.js';
+import { atlasWeave } from './flat-weave.js';
+import { rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
+import { rgbToLin, safeHexRgb } from './gl-math.js';
+import { filterMarksForOmit } from './gen-omit.js';
+import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, riemannWeave, litBandsOf } from './domain-bake.js';
+import { BAND_MOST } from './domain-gl-shaders.js';
+
+/** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
+export const straightId = (id) => id === 1 || id === BAND_ID;
+
+/** What a cell's painter is told in either geometry: a square of w CSS px at zoom 1 with dpr of the atlas's to each, in the page's looks. */
+function cellOpts(opts, feats, extraCorners, w, dpr, isSrgb) {
+  return {
+    W: w, H: w, dpr, cx: 0.5 * w, cy: 0.5 * w, zoom: 1, chart: 'disc', uhpAngle: 0, lod: 0, srgb: !!isSrgb, clear: true, drawGround: true,
+    ground: opts.ground, edge: opts.edge, dark: !!opts.dark, ink: opts.ink, mirrorInk: opts.mirrorInk || null,
+    ribbon: opts.ribbon || 0.075, gap: opts.gap || 0.5, levelGap: opts.levelGap || 0,
+    collar: opts.collar || [], colors: opts.colors || feats.map((x) => x.color),
+    n: opts.n !== undefined ? opts.n : feats.length + extraCorners.length,
+    orders: opts.orders || ordersWith(feats, extraCorners),
+    markUnit: opts.markUnit || null, mark: opts.mark || null, marksOff: opts.marks === false, drawLines: opts.marks !== false,
+    selC: new Set(), selK: new Set(), litBands: litBandsOf(opts),
+  };
+}
+
+export function flatCell(opts, domain, bakeSize, isSrgb) {
+  const { bakeScaleE, canonR } = computeEuclidBakeMetrics(domain, bakeSize);
+  const canonModel = { ...opts.model, st: { ...opts.model.st, view: I3.slice() } };
+  const raw = scene(canonModel, canonR, { cache: false });
+  const frames = framesOf(canonModel, opts.theta || []);
+  // (W, scaleE and dpr: the picture at zoom 1 in CSS pixels, and how many of the atlas's stand for one)
+  const cssScale = resolveEuclidTargetScale(opts) || bakeScaleE, bakeDpr = bakeScaleE / cssScale, canonW = bakeSize / bakeDpr;
+  const cell = cellOpts(opts, featuresOf(opts.model), [], canonW, bakeDpr, isSrgb), { marksOff } = cell;
+  const weave = riemannWeave(opts) ? atlasWeave(canonModel, raw, canonR, cell.colors, opts.woven, opts.weave?.some(g => g.on)) : null;
+  const marks = marksOff ? { cones: [], lines: [], segs: [], glides: [] } : { cones: raw.cones, lines: raw.lines, segs: raw.segs, glides: raw.glides };
+  const omit = !marksOff && opts.omitGen && opts.omitGen.omit;
+  return {
+    ...cell, kind: 'E', Rpx: 0.5 * canonW, scaleE: cssScale, sceneR: canonR, scene: raw, frames,
+    commas: opts.commas ? { ...opts.commas, frames } : null, weave, woven: !!(weave && opts.woven),
+    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), ideal: [], rims: raw.rims || [], funnels: [],
+  };
+}
+
+/** How far the disc's cell is walked: past the atlas's edge by the farthest collar. */
+function discCellReach(collar, domain, bz) {
+  const rDom = domain.rMaxP > 0 && domain.rMaxP < 0.98 ? 2 * Math.atanh(domain.rMaxP) : 2.5;
+  let maxReach = 0;
+  for (const c of collar) if (c && c.reach > maxReach) maxReach = c.reach;
+  const rBakeEdge = bz > 1.01 ? 2 * Math.atanh(Math.min(0.96, 1.0 / bz)) : Math.max(2.5, rDom);
+  return Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
+}
+
+/** The Poincaré disc about the domain's own middle (view = domain.C0 on domain.domPants). */
+export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
+  const canonSt = { ...opts.model.st, root: domain.domPants || 0, view: domain.C0 ? domain.C0.slice() : I3.slice() };
+  const canonModel = { ...opts.model, st: canonSt, geo: geometry(canonSt) }, feats = featuresOf(opts.model);
+  const bz = Math.max(1.0, bakeZoom || 1.0), targetRpx = resolveHypTargetRpx(opts, domain), canonW = (2 * targetRpx) / bz;
+  const raw = scene(canonModel, discCellReach(opts.collar || [], domain, bz), { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
+  const frames = framesOf(canonModel, opts.theta || []);
+  const extraCorners = mirrorCorners(canonModel);
+  const cell = cellOpts(opts, feats, extraCorners, canonW, bakeSize / canonW, isSrgb), { marksOff, mark: lit } = cell;
+  const all = sceneByFeature(raw, canonModel, feats, new Map(feats.map((x) => [x.key, x])), frames);
+  const shown = (list) => (!marksOff ? list : lit && lit.size ? list.filter((c) => lit.has(c.f)) : []);
+  let marks = { cones: shown(all.cones), lines: marksOff ? [] : raw.lines || [], segs: marksOff ? [] : raw.segs || [] };
+  if (!marksOff && opts.omitGen && opts.omitGen.omit) {
+    const { cones, lines, segs } = filterMarksForOmit(opts.omitGen.omit, domain.midInv || null, { ...marks, lit });
+    marks = { cones, lines, segs };
+  }
+  return {
+    ...cell, kind: 'H', Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
+    commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
+    drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
+  };
+}
+
+/**
+ * How far the atlas is stretched on the screen, as a share of what it bears: past 1 the other painter draws (isCrisp).
+ * With the cell given, its far end counts too, where the atlas is coarsest (farTexels).
+ */
+export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Math.max(
+  (0.94 * Rpx * dpr) / (0.5 * bakeSize * bakeZoom),
+  domain ? FAR_TEXELS / Math.max(1e-6, farTexels(domain, bakeSize, Rpx * dpr)) : 0,
+);
+
+/**
+ * How wide the field's bands are: [how far from the atlas's width to the other painter's, how much of the field is seen,
+ * how many times its 11 px the widest is, how many CSS px the atlas's disc has], or null where the atlas is the picture.
+ *
+ * In the half-plane a band is as wide as the still picture has it. On the disc and on Klein's chart the folding painter
+ * draws the still picture too, up to the zoom where its atlas would be stretched, and there the widths changed in one
+ * frame, on two surfaces in three by more than 5 % of white at the iPad's size: the atlas has a band as wide as the
+ * domain in the middle has it, smaller in every copy further out, and the other painter 11 px wherever there is the room
+ * (his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears"). So
+ * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes.
+ */
+export function bandLaw({ chartId, Rpx, zoom = 1, dpr, bakeSize, bakeZoom, atlasRpx, domain = null }) {
+  const most = Math.max(1, zoom);
+  if (straightId(chartId)) return [1, 1, most, atlasRpx];
+  const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
+  if (!(s > from) || from > 0.97) return null;
+  const t = Math.min(1, (s - from) / (1 - from));
+  return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
+}
+
+/** The mirrors' ink as the shader takes it: in the atlas's light, and as strong over the ground as the other painter lays it. */
+const NO_MIRROR = [0, 0, 0, 0];
+export const mirrorOf = (ink, linear, p) => (!ink ? NO_MIRROR : linear ? rgbaOverGroundToLin(ink, p.groundSrgb, p.groundLin) : ink);
+
+/** What the shader is told of them: `law` (half width, widest), `ink` (colour, border) in the atlas's light, the thinnest. */
+export function packBands(bands, linear) {
+  const law = new Float32Array(2 * BAND_MOST), ink = new Float32Array(6 * BAND_MOST), light = (c) => (linear ? rgbToLin(c) : c);
+  bands.forEach((b, i) => { law.set([b.rib, b.wmax], 2 * i); ink.set(light(b.ink), 6 * i); ink.set(light(b.edge), 6 * i + 3); });
+  return { n: bands.length, law, ink, least: Math.min(...bands.map((b) => b.rib)) };
+}
+
+/**
+ * The bands of a hyperbolic picture for the field, or null where the picture is not bands alone on the ground (a print
+ * of figures, a fill, a weave, a mark, a funnel's tint unless `tinted`) or has more of them than the field holds:
+ * [{ f, rib (half the width, the plane's unit), wmax (the widest, CSS px), ink, edge (colours, 0 to 1) }] in the
+ * features' order. What makes a band is the collar's: one strand or more, of one width, in the chainmail's look.
+ */
+export function fieldBandsOf(o, tinted = false) {
+  if (!o || !o.collar || (o.commas && o.commas.polys && o.commas.polys.some((p) => p && p.length)) || (o.weave && o.weave.length) || (!tinted && o.funnels && o.funnels.length)) return null;
+  if ((o.cones && o.cones.length && o.drawCones !== false) || (o.mark && o.mark.size)) return null;
+  const out = [], edgeRgb = safeHexRgb(o.edge, [0.07, 0.09, 0.09]);
+  for (let f = 0; f < o.collar.length; f++) {
+    const got = o.collar[f];
+    if (!got) continue;
+    if (got.outlineOnly) return null;
+    const strands = got.strands ? got : [got], rib = strands[0] && (strands[0].rib || o.ribbon || 0.075), wmax = (strands[0] && strands[0].wmax) || 11;
+    for (const s of strands) {
+      if (!s || s.length < 3 || (s.look || 'mail') !== 'mail' || !s.fine || s.level !== undefined) return null;
+      if (Math.abs((s.rib || o.ribbon || 0.075) - rib) > 1e-9 || (s.wmax || 11) !== wmax) return null;
+    }
+    if (!strands.length || out.length === BAND_MOST) return null;
+    const ink = safeHexRgb(o.colors && o.colors[f], [0.5, 0.5, 0.5]);
+    out.push({ f, rib, wmax, ink, edge: rimRgb(ink, edgeRgb) });
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * The thin lines of a picture of figures, for the field of the moving half-plane, or null where it has none or not of one
+ * width: { rib (half the width, the plane's unit), wmax (the widest, CSS px), under (they lie under the figures) }. The
+ * faint outlines of the pieces under the Scrolls, the Commas and the Pinwheels, and the rims of the Pebbles.
+ */
+export function fieldLinesOf(o) {
+  if (!o || !o.collar || (o.weave && o.weave.length)) return null;
+  let law = null;
+  for (const got of o.collar) for (const s of got ? (got.strands ? got : [got]) : []) {
+    if (!s || s.look === 'fill') continue;
+    const under = !!got.outlineOnly;
+    if (s.look !== 'edge' || s.level !== undefined || !(s.rib > 0) || !(s.wmax > 0) || (law && (law.rib !== s.rib || law.wmax !== s.wmax || law.under !== under))) return null;
+    law = { rib: s.rib, wmax: s.wmax, under };
+  }
+  return law;
+}
