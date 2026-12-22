@@ -16,10 +16,11 @@ Four things are handed to every part:
 | `dom` | The page's own elements, and what stays as it is while the window is open. | `page-dom.js` |
 
 A part is a file `page-<name>.js` with one factory, `createPageName({ page, ask, parts, dom })`, that hands back what
-the others may call. It takes another part's function where it uses it, never as it is made itself: only the engines
-(`stage`, `fluid`, `disc`, `pane`) stand by then. A few parts take a bag of named functions in place of `parts`,
-because a test or a tool builds them alone. `test/page-parts.test.js` holds the table together: every part named is
-made once, and every name asked of a part, of `ask` or of `dom` is one that is handed out.
+the others may call. It takes another part's function where it uses it. What it takes as it is made itself has to
+stand above it in `page.js`: the engines (`stage`, `fluid`, `disc`, `pane`) and the parts made before it. A few parts
+take a bag of named functions in place of `parts`, because a test or a tool builds them alone.
+`test/page-parts.test.js` holds the table together: every part named is made once, and every name asked of a part, of
+`ask` or of `dom` is one that is handed out.
 
 ## The parts
 
@@ -41,7 +42,7 @@ made once, and every name asked of a part, of `ask` or of `dom` is one that is h
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`); the list of prints, and each print's own settings (`print-settings.js`) |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
 | `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
-| `page-pane.js` | the second pane in WebGL, a picture between the pattern's own |
+| `page-pane.js` | the pane of its own (the canvas `#p2`, `vendor/motion/pattern-ext.js`) that draws the commas on the disc |
 | **A frame** | |
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
