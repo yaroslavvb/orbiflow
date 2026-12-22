@@ -24,11 +24,11 @@ const DEG = Math.PI / 180;
 
 // quaternions [x, y, z, w]; the view q takes world to camera space (x right, y up, z toward the eye)
 /** Where the eye is, seen from the middle of the scene (the camera's z axis in world coordinates). */
-export const eyeOf = (q) => [2 * (q[0] * q[2] - q[3] * q[1]), 2 * (q[1] * q[2] + q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])];
+const eyeOf = (q) => [2 * (q[0] * q[2] - q[3] * q[1]), 2 * (q[1] * q[2] + q[3] * q[0]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])];
 const upOf = (q) => [2 * (q[0] * q[1] + q[3] * q[2]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]), 2 * (q[1] * q[2] - q[3] * q[0])];
 
 /** Azimuth and elevation (degrees) of a view, whatever twist it has. */
-export function azElOf(q) {
+function azElOf(q) {
   const d = eyeOf(q), el = Math.asin(Math.max(-1, Math.min(1, d[2])));
   let az;
   if (Math.cos(el) > 1e-3) az = Math.atan2(d[0], -d[1]);
@@ -144,6 +144,4 @@ export function createTurning(R, pane, canvas) {
     const [az, el] = azElOf(v.q);
     R.setView({ q: viewFromAzEl(az + step[0], tilt(el + step[1])).q });
   }, true);
-
-  return { mode: 'turntable' };
 }

@@ -1397,7 +1397,7 @@ function stubRenderer(canvas, labelLayer) {
   if (labelLayer && typeof document !== 'undefined') {
     const el = document.createElement('div');
     el.className = 'r3d-message';
-    el.style.cssText = 'position:absolute;left:0;right:0;top:40%;text-align:center;font:14px system-ui,sans-serif;color:#52514a;padding:0 16px';
+    el.style.cssText = 'position:absolute;left:0;right:0;top:40%;text-align:center;font:14px system-ui,sans-serif;padding:0 16px';
     el.textContent = 'This view needs WebGL 2, which this browser does not provide.';
     labelLayer.appendChild(el);
   }
