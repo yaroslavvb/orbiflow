@@ -17,7 +17,7 @@
 //   fix(M, sign)             M put back onto the group of motions (after many products it has drifted off);
 //                            sign (optional): -1 if it is known to turn the plane over, +1 if not
 
-import { I3, clamp, mul3 as mul, apply3 as apply, det3 as det, cross3 as cross } from '../../gl-math.js';
+import { I3, clamp, mul3 as mul, apply3 as apply, det3 as det, cross3 as cross, mix3 } from '../../gl-math.js';
 
 export { I3, mul, apply, det };
 export function inv(M) {
@@ -53,7 +53,7 @@ export function geometry(kind) {
     if (kind === 'H') return 2 * Math.asinh(Math.sqrt(Math.max(0, form(d, d))) / 2);
     return Math.hypot(d[0], d[1]);
   };
-  G.mix = (a, b, t) => G.norm([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+  G.mix = (a, b, t) => G.norm(mix3(a, b, t));
 
   /** The unit tangent at p that points toward q. */
   G.toward = (p, q) => {

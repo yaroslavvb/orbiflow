@@ -19,7 +19,7 @@
 
 import { HOME_EYE } from './round-plate.js';
 import { viewOf, axesOf } from './turn.js';
-import { cross3 as cross, dot3 as dot } from './gl-math.js';
+import { cross3 as cross, dot3 as dot, len3 as len, mix3, sub3 as sub } from './gl-math.js';
 
 /** The stage's eye at home: its right, its up and the way to it, in the stage's own axes (z up: turn.js). */
 export const homeEye = () => { const a = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)); return { r: a.r, up: a.u, e: a.e }; };
@@ -27,8 +27,6 @@ export const homeEye = () => { const a = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)
 /** How large a drawing stands: every one of them fills the ball of this radius about the origin (the figure's ball is 1). */
 export const MODEL_R = 1.3;
 const WELD = 1e-6;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
 /** The point i of a list that has three numbers to a point. */
 const at3 = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
 /** v, one more on the list the map keeps under k. */
@@ -252,7 +250,7 @@ function crossOf(P, a, b) {
     const out = [];
     for (let k = 0; k < 3; k++) {
       const p = T[k], q = T[(k + 1) % 3], dp = d[k], dq = d[(k + 1) % 3];
-      if ((dp > 0) !== (dq > 0)) { const s = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]); }
+      if ((dp > 0) !== (dq > 0)) out.push(mix3(p, q, dp / (dp - dq)));
     }
     return out.length === 2 ? out : null;
   };

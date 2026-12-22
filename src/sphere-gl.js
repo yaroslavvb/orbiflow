@@ -15,13 +15,12 @@
 
 import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_BADGE_R, markRadius, mirrorInk } from './marks.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
-import { apply3, colorAt, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
+import { apply3, colorAt, cross3, det3, dot3, mix3, mul3, norm3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms,
 } from './gl-utils.js';
 import { nowMs } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
-import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
 import { blurOnsetRamp, earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
 import { softEnd, exposureWeights } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
@@ -313,10 +312,7 @@ function subdivideSphereSmooth(pts, closed, maxChord = 0.020) {
       const steps = ch > 0.14 ? Math.min(12, Math.ceil(ch / 0.14)) : 1;
       for (let s = 0; s < steps; s++) {
         if (s === 0) sub.push(a);
-        else {
-          const t = s / steps;
-          sub.push(norm3([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]));
-        }
+        else sub.push(norm3(mix3(a, b, s / steps)));
       }
     }
     if (!closed) sub.push(pts[srcLen - 1]);

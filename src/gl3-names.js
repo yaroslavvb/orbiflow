@@ -14,7 +14,8 @@
 //   names.info()              for the checks: how many marks the latest frame smeared, and the longest way
 
 import { marked, markPath } from './marks.js';
-import { add, scale, dot, norm, chosen, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
+import { chosen, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
+import { add3 as add, scale3 as scale, dot3 as dot, norm3 as norm } from './gl-math.js';
 import { conesOf, cornerFeats, cornerSpots, funnelSpots } from './rim.js';
 import { hiddenBehind } from './vendor/zipper/render3d.js';
 

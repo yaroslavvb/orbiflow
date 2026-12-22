@@ -27,7 +27,7 @@
 
 import { I3, apply3, mul3 } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
-import { wrapPi } from './gl-math.js';
+import { len3, wrapPi } from './gl-math.js';
 import { mink, dot3, fixPoint, fixDir, someDir, dist, step, heading, toward, left, turned, angleTo, flight, alongFlight, runLength } from './draw-geom.js';
 
 export const DRAW_PERIOD = TC_PERIOD;
@@ -374,13 +374,13 @@ function copiesNear(set, walk, most = 4000) {
  * read from. Gives { ok, z, f (the last residual), steps: [{ z, f }] (z0's first) }.
  */
 function newton(resid, z0, hOf, S, { most = 40, tol = 1e-9 } = {}) {
-  const norm = (r) => Math.hypot(r[0], r[1], r[2]), n = z0.length;
+  const n = z0.length;
   let z = z0.slice(), f = resid(z);
   if (!f) return { ok: false, z, f: null, steps: [] };
   const steps = [{ z: z.slice(), f }];
   let lam = 1e-3, ok = false;
   for (let it = 0; it < most; it++) {
-    const g0 = norm(f.r);
+    const g0 = len3(f.r);
     if (g0 < tol) { ok = true; break; }
     // (how the end moves with each unknown, from a small step either way)
     const J = new Array(3 * n), hs = hOf(z);
@@ -402,14 +402,14 @@ function newton(resid, z0, hOf, S, { most = 40, tol = 1e-9 } = {}) {
         const zn = z.slice();
         for (let k = 0; k < n; k++) zn[k] += S[k] * S[k] * (J[k] * y[0] + J[n + k] * y[1] + J[2 * n + k] * y[2]);
         const fn = resid(zn);
-        if (fn && norm(fn.r) < g0) { z = zn; f = fn; lam = Math.max(1e-9, lam / 4); moved = true; break; }
+        if (fn && len3(fn.r) < g0) { z = zn; f = fn; lam = Math.max(1e-9, lam / 4); moved = true; break; }
       }
       lam *= 6;
     }
     if (!moved) break;
     steps.push({ z: z.slice(), f });
   }
-  if (!ok && norm(f.r) < 30 * tol) ok = true;               // (the last digits of a long way: as near as the numbers go)
+  if (!ok && len3(f.r) < 30 * tol) ok = true;               // (the last digits of a long way: as near as the numbers go)
   return { ok, z, f, steps };
 }
 
@@ -456,7 +456,6 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv)
     // (the aim carried along with the place, at the angle it stood at to the way there, then turned)
     return { q, d: turned(kind, q, hv, z[2] - Math.atan2(z[0], z[1])), len: z[3] };
   };
-  const norm = (r) => Math.hypot(r[0], r[1], r[2]);
   // (where the ball ends on the plane itself, against the copy G of the cannon)
   const residOf = (G) => (z) => {
     const s = state(z);
@@ -529,7 +528,7 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv)
       const fine = newton(foldResid, w.run.z, hOf, S, { most: 12, tol });
       if (fine.ok && fine.f.c.gap < c.gap && fine.z[3] > 1e-6 * unit) { s = fine.f.s; c = fine.f.c; }
     }
-    const steps = w.run.steps.map((st) => ({ q: st.f.s.q, dir: st.f.s.d, len: st.f.s.len, gap: norm(st.f.r) }));
+    const steps = w.run.steps.map((st) => ({ q: st.f.s.q, dir: st.f.s.d, len: st.f.s.len, gap: len3(st.f.r) }));
     if (first.gap > steps[0].gap) steps.unshift(first);
     // the cannon as solved: stood in the piece again, and timed
     const back = restand(set, locate, el, s.q, s.d);

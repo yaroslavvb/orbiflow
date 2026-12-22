@@ -30,13 +30,9 @@
 //             round z from the side of -y towards +x. The stage's eye has its own home, so the mesh is turned to
 //             show this side to it (surface-mesh.js): Reset view comes back to it, and an address's eye means the same.
 
-import { dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
+import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
 
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 const wrap = (x, n) => ((x % n) + n) % n;
 /** 0 to 1 with no speed and no turn at either end (a strip's half twist begins and ends flat). */
 const smoother = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * x * (x * (6 * x - 15) + 10); };

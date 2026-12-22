@@ -39,6 +39,7 @@ import { modelOfEuclid, defaultEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { hasPantsFlat, flatPantsAt, flatFill } from './pants-flat.js';
+import { add3, cross3, det3, dot3, norm3 } from './gl-math.js';
 
 /** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
 export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;
@@ -225,15 +226,10 @@ function flatLayer(model, palette) {
 // =====================================================================================================================
 // round
 
-const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm3 = (v) => { const r = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / r, v[1] / r, v[2] / r]; };
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const ang3 = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot3(a, b))));
 /** The image of p in the great circle through a and b. */
 function mirror3(p, a, b) { const n = norm3(cross3(a, b)), d = 2 * dot3(p, n); return [p[0] - d * n[0], p[1] - d * n[1], p[2] - d * n[2]]; }
 const tApply = (T, p) => [T[0] * p[0] + T[3] * p[1] + T[6] * p[2], T[1] * p[0] + T[4] * p[1] + T[7] * p[2], T[2] * p[0] + T[5] * p[1] + T[8] * p[2]];
-const det3 = (T) => T[0] * (T[4] * T[8] - T[5] * T[7]) - T[1] * (T[3] * T[8] - T[5] * T[6]) + T[2] * (T[3] * T[7] - T[4] * T[6]);
 
 /** The bigger group's triangle on a round surface, in the model's own frame: { tri: [three points], sign }. sc: its scene, unturned. */
 function roundBase(spec, sc) {

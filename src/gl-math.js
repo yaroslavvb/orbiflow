@@ -104,6 +104,18 @@ export function maxAbsDiff3(A, B) {
 // The 3-vectors and turns of the sphere. Each was written out in two to five files; these are those bodies, operation
 // for operation, so they give the same bits (test/gl-math.test.js holds the copies they replaced).
 
+/** The sum of two 3-vectors, as a new array. */
+export const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+/** The difference `a` - `b` of two 3-vectors, as a new array. */
+export const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+
+/** The 3-vector `a`, `s` times as long, as a new array. */
+export const scale3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+
+/** The length of a 3-vector. */
+export const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
+
 /** The dot product of two 3-vectors. */
 export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 

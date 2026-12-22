@@ -13,8 +13,8 @@
 //   fig.balls, fig.beads                    what the balls' shader is told of each ball, and the beads: { c, r, col }
 //   fig.grids, fig.cutBands                 the sheets that hide what stands behind them (shadeOf), and the chosen necks' first rows (cut-band-jagged.js)
 
-import { dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver } from './gl3-mesh.js';
-import { smoothstep } from './gl-math.js';
+import { mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver } from './gl3-mesh.js';
+import { sub3 as sub, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smoothstep } from './gl-math.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { emitModel } from './gl3-model.js';
 import { emitPrintedHull } from './gl3-printed.js';
@@ -222,7 +222,7 @@ export function createFigureMesh() {
     for (let i = 0; i < n; i++) {
       if (i === 0 && t.a && t.a.dir) T.push(norm(t.a.dir));
       else if (i === n - 1 && t.b && t.b.dir) T.push(norm([-t.b.dir[0], -t.b.dir[1], -t.b.dir[2]]));
-      else { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; T.push(norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]])); }
+      else { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; T.push(norm(sub(b, a))); }
     }
     let nn = t.a.front;
     for (let i = 0; i < n; i++) { const d = dot(nn, T[i]); nn = norm([nn[0] - T[i][0] * d, nn[1] - T[i][1] * d, nn[2] - T[i][2] * d]); N.push(nn); }
@@ -241,9 +241,9 @@ export function createFigureMesh() {
       // the point, tangent and frame at the arc length sArc
       let i = 1;
       while (i < n - 1 && acc[i] < sArc) i++;
-      const u = Math.max(0, Math.min(1, (sArc - acc[i - 1]) / Math.max(1e-9, acc[i] - acc[i - 1]))), mixv = (a, b) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-      const c = mixv(P[i - 1], P[i]), tg = norm(mixv(T[i - 1], T[i]));
-      let nv = mixv(N[i - 1], N[i]);
+      const u = Math.max(0, Math.min(1, (sArc - acc[i - 1]) / Math.max(1e-9, acc[i] - acc[i - 1])));
+      const c = mix3(P[i - 1], P[i], u), tg = norm(mix3(T[i - 1], T[i], u));
+      let nv = mix3(N[i - 1], N[i], u);
       const d = dot(nv, tg);
       nv = norm([nv[0] - tg[0] * d, nv[1] - tg[1] * d, nv[2] - tg[2] * d]);
       return { c, tg, nv, bv: cross(tg, nv) };

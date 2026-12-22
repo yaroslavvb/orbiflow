@@ -4,10 +4,10 @@
 import { roundPoint } from './round-plate.js';
 import { CUSP_FADE, END_COLS, HORN_LEN, cuspHalf, cuspLeft, cuspTint, plateSheet } from './open-end.js';
 import { bandPoint, bandRim, columnsFor, cornerFeats, cornerSpots, cupOf, endRows, skirtOf, tubePlace, tubeRims } from './rim.js';
-import { dot3 as dot, cross3 as cross, norm3 as norm, smoothstep } from './gl-math.js';
+import { add3 as add, sub3 as sub, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smoothstep } from './gl-math.js';
 
 export { MOBIUS_TILT, MOBIUS_FLARE } from './rim.js';
-// (gl3.js, sphere-gl.js and unfold-projective.js take these three from here, by these names)
+// (unfold-projective.js and test/gl-math.test.js take these from here, by these names)
 export { dot, cross, norm };
 
 export function icosphere(level) {
@@ -23,9 +23,6 @@ export function icosphere(level) {
   return { pos: new Float32Array(verts.flat()), idx: new Uint32Array(faces.flat()) };
 }
 
-export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 export const safeNorm = (a, fb = [0, 1, 0]) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-8 && Number.isFinite(l) ? [a[0] / l, a[1] / l, a[2] / l] : fb; };
 const perp3 = (a) => safeNorm(cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), [1, 0, 0]);
 export const mirrorCol = (th) => (th && th.mirror ? th.mirror : [0.85, 0.23, 0.20]);
@@ -34,7 +31,6 @@ export const chosen = (deco, key) => !!(deco.selected && deco.selected.has(key))
 /** What a rim that runs on pales into: a gray near the ground's, by day and by night. (Unfold's sheet pales into the same: unfold.js.) */
 export const fadeCol = (th) => (th && th.ink && th.ink[0] + th.ink[1] + th.ink[2] > 1.5 ? [0.16, 0.19, 0.23] : [0.91, 0.93, 0.94]);
 const fade4 = (th) => [...fadeCol(th), 1];
-const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const CROSSCAP_ANGLE_POWER = 0.72;
 const crossProfile = (th) => 1 - 2 * Math.pow(Math.abs(Math.sin(th)), 3.2);
 // Ends overlap the ball by OVER_EXT radians past the analytic hole so no crack shows.

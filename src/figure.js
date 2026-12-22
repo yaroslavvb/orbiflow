@@ -9,7 +9,7 @@
 import { HOME_EYE, layRound } from './round-plate.js';
 import { MOUTH_AT, MOUTH_HALF, HORN_SLOPE, arcSides, hornsOf, openLayout, plateSheet, roundAbout } from './open-end.js';
 import { BAND_TOOTH, skirtOf, tubeTips } from './rim.js';
-import { clamp, smooth } from './gl-math.js';
+import { add3, clamp, cross3, dot3, len3, norm3, scale3, smooth, sub3 } from './gl-math.js';
 
 export const Q2 = 0.5, GAP = 0.17;
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
@@ -113,14 +113,11 @@ const footOf = (view, cuts, R, e) => {
 // vectors, and points of a ball
 
 const V = {
-  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
-  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  add: add3, sub: sub3, scale: scale3, dot: dot3, cross: cross3, norm: norm3,
   /** v turned about the unit axis k by the angle t */
   turn: (v, k, t) => { const c = Math.cos(t), s = Math.sin(t), kv = V.cross(k, v), kd = V.dot(k, v) * (1 - c); return [v[0] * c + kv[0] * s + k[0] * kd, v[1] * c + kv[1] * s + k[1] * kd, v[2] * c + kv[2] * s + k[2] * kd]; },
 };
 export { V };
-const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
 const FRONT = [0, 1, 0], UP = [0, 0, 1], DOWN = [0, 0, -1], I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** The angle between two unit vectors (exact for near ones and for opposite ones alike). */
 const ang = (a, b) => Math.atan2(len3(V.cross(a, b)), V.dot(a, b));

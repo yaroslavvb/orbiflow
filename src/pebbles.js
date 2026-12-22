@@ -10,8 +10,6 @@ function rotate(p, angle) {
   return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
 }
 
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
 function addStone(strands, rim, h) {
   const fill = Object.assign(rim.slice(), { open: false, look: 'fill', h, half: 0 });
   const edge = Object.assign(rim, { open: false, look: 'edge', h, rib: 0.014, wmax: 1.5 });
@@ -131,8 +129,8 @@ function sphereStone(p, sites, n, inset) {
     const v = [c * p[2] * x - s * y, c * p[2] * y + s * x, -l * c];
     let t = Infinity;
     for (const q of sites) {
-      const d = dot(v, q);
-      if (d > 1e-8) t = Math.min(t, (1 - dot(p, q)) / d);
+      const d = dot3(v, q);
+      if (d > 1e-8) t = Math.min(t, (1 - dot3(p, q)) / d);
     }
     rays.push(v);
     radii.push(Math.atan(t));

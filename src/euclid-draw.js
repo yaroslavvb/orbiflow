@@ -13,7 +13,7 @@ import {
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
-import { apply3, clamp01 } from './gl-math.js';
+import { apply3, clamp01, mix3 } from './gl-math.js';
 import { calmMotion } from './browser.js';
 import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
@@ -231,7 +231,7 @@ function traceS2FadeRuns(buckets, runs, G, step) {
       if (sa < 0.9 && sb < 0.9) continue;
       if (sa < 0.9 || sb < 0.9) {
         const t = (0.9 - sa) / (sb - sa);
-        const cut = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+        const cut = mix3(a, b, t);
         if (sa < 0.9) { a = cut; sa = 0.9; lastIdx[0] = lastIdx[1] = lastIdx[2] = lastIdx[3] = -1; }
         else { b = cut; sb = 0.9; }
       }
