@@ -29,6 +29,7 @@ import { mdot as mink } from './hyp.js';
 import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
+import { shortestLatticePair } from './euclid-chart.js';
 import { scrollSpine } from './motifs.js';
 import { combine3, lightIn, lightOut, smooth, srgbChanToLin as toLin } from './gl-math.js';
 import { exposureShare } from './exposure.js';
@@ -1099,6 +1100,46 @@ export function walkPlaces(W, H, limb = null) {
   for (let k = 0; k < LIMB_PLACES; k++) {
     const a = (2 * Math.PI * k) / LIMB_PLACES, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
     if (x >= 0 && x <= W && y >= 0 && y <= H) out.push([x, y]);
+  }
+  return out;
+}
+
+/** A cell of the plane by its corner o and its two sides: { o, a, b, Li (placeIn), la and lb (how long the sides are), det (its area, with a sign) }, or null where the sides lie along one line. */
+export function cellOn(o, a, b) {
+  const det = a[0] * b[1] - a[1] * b[0];
+  if (!(Math.abs(det) > 1e-12)) return null;
+  return { o, a, b, Li: [b[1] / det, -b[0] / det, -a[1] / det, a[0] / det], la: Math.hypot(a[0], a[1]), lb: Math.hypot(b[0], b[1]), det };
+}
+/** Where the point x of the plane lies in a cell: (0, 0) at its corner, (1, 1) at the one across. `Li`: the rows of that map. */
+export const placeIn = ({ o, Li }, x) => [Li[0] * (x[0] - o[0]) + Li[1] * (x[1] - o[1]), Li[2] * (x[0] - o[0]) + Li[3] * (x[1] - o[1])];
+/**
+ * The cell that a flat surface's copies repeat over, values and all, its middle at the home copy's place (cellOn): the
+ * slides whose value is the home copy's are its lattice. null where there is none: a frieze, a rosette, a curved surface.
+ */
+export function cellOfCopies(set) {
+  const lat = set && set.kind === 'E' && set.tc && set.tc.lat;
+  if (!lat || lat.frieze) return null;
+  // (the least steps (i, j) of those slides along the first side, and the least along the second)
+  const { e1, e2, pa, pb } = lat, oa = pa.length, ob = pb.length, home = (i, j) => set.mul[pa[i % oa] * set.N + pb[j % ob]] === 0;
+  let i0 = 1, j0 = 1, i1 = 0;
+  while (i0 < oa && !home(i0, 0)) i0++;
+  out: for (; j0 <= ob; j0++) for (i1 = 0; i1 < i0; i1++) if (home(i1, j0)) break out;
+  if (j0 > ob) return null;
+  const [a, b] = shortestLatticePair([i0 * e1[0], i0 * e1[1]], [i1 * e1[0] + j0 * e2[0], i1 * e1[1] + j0 * e2[1]]);
+  return cellOn([set.p0[0] - 0.5 * (a[0] + b[0]), set.p0[1] - 0.5 * (a[1] + b[1])], a, b);
+}
+/**
+ * The copies that stand in that cell, each once: of those within `reach` of the home copy's place that fall on one place
+ * of the cell, the first. Each as clockCopies has it, with that place, (u0, v0), and how many sides carry the copy there, (si, sj).
+ */
+export function copiesInCell(set, cell, reach) {
+  const near = clockCopies(set, (M, p) => (Math.hypot(p[0] - set.p0[0], p[1] - set.p0[1]) < reach ? 1 : 0), null, 60000), seen = new Set(), out = [];
+  const there = (fu, fv) => { for (const i of [Math.floor(fu), Math.ceil(fu)]) for (const j of [Math.floor(fv), Math.ceil(fv)]) if (seen.has(i * 65536 + j)) return true; return false; };
+  for (const k of near) {
+    const [u, v] = placeIn(cell, k.p), i = Math.floor(u + 1e-6), j = Math.floor(v + 1e-6), fu = 8192 * (u - i) + 0.25, fv = 8192 * (v - j) + 0.25;
+    if (there(fu, fv)) continue;
+    seen.add(Math.round(fu) * 65536 + Math.round(fv));
+    out.push({ ...k, u0: u - i, v0: v - j, si: -i, sj: -j });
   }
   return out;
 }

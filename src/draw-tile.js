@@ -24,8 +24,7 @@
 // Pure: no DOM, no WebGL.
 
 import { apply3, invIso } from './tc-group.js';
-import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { clockCopies, roomAt } from './clocks.js';
+import { cellOfCopies, clockCopies, copiesInCell, roomAt } from './clocks.js';
 import { someDir, left, turned, step, dist, wallAhead } from './draw-geom.js';
 
 /**
@@ -451,41 +450,11 @@ export function tileCell(r, dpr, most, over = 1.25) {
 /**
  * The periodic cell of a flat wallpaper surface (`set`: buildClocks) for the Riemann sphere pole fill:
  * { o, a, b, Li, la, lb, det, reps } or null for non-wallpaper surfaces (frieze, rosette, hyperbolic, spherical).
- * Each `rep` in `reps` is a fundamental copy whose anchor lies in [0, 1)^2 of (o, a, b): { M, vi, u0, v0, si, sj }.
+ * Each `rep` in `reps` is a fundamental copy whose anchor lies in [0, 1)^2 of (o, a, b): { M, vi, u0, v0, si, sj } (clocks.js, copiesInCell).
  */
 export function poleCell(set) {
-  if (!set || set.kind !== 'E' || !set.walls || !set.walls.length || !set.tc || !set.tc.lat || set.tc.lat.frieze) return null;
-  const lat = set.tc.lat, N = set.N || 1, mul = set.mul;
-  const { e1, e2, pa, pb } = lat, oa = pa.length, ob = pb.length;
-  const home = (i, j) => mul[pa[i % oa] * N + pb[j % ob]] === 0;
-  let i0 = 1, j0 = 1, i1 = 0;
-  while (i0 < oa && !home(i0, 0)) i0++;
-  out: for (; j0 <= ob; j0++) for (i1 = 0; i1 < i0; i1++) if (home(i1, j0)) break out;
-  if (j0 > ob) return null;
-  const [a, b] = shortest([i0 * e1[0], i0 * e1[1]], [i1 * e1[0] + j0 * e2[0], i1 * e1[1] + j0 * e2[1]]);
-  const o = [set.p0[0] - 0.5 * (a[0] + b[0]), set.p0[1] - 0.5 * (a[1] + b[1])];
-  const det = a[0] * b[1] - a[1] * b[0];
-  if (!(Math.abs(det) > 1e-12)) return null;
-  const Li = [b[1] / det, -b[0] / det, -a[1] / det, a[0] / det];
-  const la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
-  const reach = la + lb + 2 * (set.span || 0) + 1;
-  const near = clockCopies(set, (M, p) => (Math.hypot(p[0] - set.p0[0], p[1] - set.p0[1]) < reach ? 1 : 0), null, 60000);
-  const seen = new Map(), reps = [];
-  const there = (fu, fv) => {
-    for (const i of [Math.floor(fu), Math.ceil(fu)]) for (const j of [Math.floor(fv), Math.ceil(fv)]) if (seen.has(i * 65536 + j)) return true;
-    return false;
-  };
-  for (const k of near) {
-    const dx = k.p[0] - o[0], dy = k.p[1] - o[1];
-    const u = Li[0] * dx + Li[1] * dy, v = Li[2] * dx + Li[3] * dy;
-    const mi = Math.floor(u + 1e-6), mj = Math.floor(v + 1e-6);
-    const u0 = u - mi, v0 = v - mj;
-    const fu = 8192 * u0 + 0.25, fv = 8192 * v0 + 0.25;
-    if (there(fu, fv)) continue;
-    seen.set(Math.round(fu) * 65536 + Math.round(fv), k);
-    reps.push({ M: k.M, vi: k.vi, u0, v0, si: -mi, sj: -mj });
-  }
-  return { o, a, b, Li, la, lb, det: Math.abs(det), reps };
+  const cell = set && set.walls && set.walls.length ? cellOfCopies(set) : null;
+  return cell && { ...cell, det: Math.abs(cell.det), reps: copiesInCell(set, cell, cell.la + cell.lb + 2 * (set.span || 0) + 1) };
 }
 
 /**

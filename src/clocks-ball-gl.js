@@ -25,9 +25,8 @@
 // In motion the picture is exposed over the way it came since the one before, as light, and a fast one fades at both ends
 // of that way (src/exposure.js has the rule, momentsOf below how it is cut into moments).
 
-import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
+import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
-import { shortestLatticePair as shortest } from './euclid-chart.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
@@ -152,40 +151,17 @@ export function frontAt(s, M = SCROLLS[0]) {
  */
 export function flatCell(set) {
   if (!set || set.kind !== 'E' || !(set.r > 0)) return null;
-  const lat = set.tc && set.tc.lat, N = set.N, mul = set.mul, rose = !lat;
-  if (lat && lat.frieze) return null;
-  let o, a, b, all;
-  const r = set.r, c = Math.cos(set.turn || 0), s = Math.sin(set.turn || 0);
+  const rose = !(set.tc && set.tc.lat), r = set.r, c = Math.cos(set.turn || 0), s = Math.sin(set.turn || 0);
+  let cell, all;
   if (rose) {
     // (a rosette: all of its copies, and a square about them)
     all = clockCopies(set, () => 1, null, 400);
     let far = 0; for (const k of all) far = Math.max(far, Math.abs(k.p[0]) + r, Math.abs(k.p[1]) + r);
-    far *= 1.04; o = [-far, -far]; a = [2 * far, 0]; b = [0, 2 * far];
-  } else {
-    // the slides (i, j) whose value is the home copy's: their least steps along the first side, and the least along the second
-    const { e1, e2, pa, pb } = lat, oa = pa.length, ob = pb.length, home = (i, j) => mul[pa[i % oa] * N + pb[j % ob]] === 0;
-    let i0 = 1, j0 = 1, i1 = 0;
-    while (i0 < oa && !home(i0, 0)) i0++;
-    out: for (; j0 <= ob; j0++) for (i1 = 0; i1 < i0; i1++) if (home(i1, j0)) break out;
-    if (j0 > ob) return null;
-    [a, b] = shortest([i0 * e1[0], i0 * e1[1]], [i1 * e1[0] + j0 * e2[0], i1 * e1[1] + j0 * e2[1]]);
-    o = [set.p0[0] - 0.5 * (a[0] + b[0]), set.p0[1] - 0.5 * (a[1] + b[1])];
-  }
-  const det = a[0] * b[1] - a[1] * b[0];
-  if (!(Math.abs(det) > 1e-12)) return null;
-  const Li = [b[1] / det, -b[0] / det, -a[1] / det, a[0] / det], la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
-  const uvOf = (x) => [Li[0] * (x[0] - o[0]) + Li[1] * (x[1] - o[1]), Li[2] * (x[0] - o[0]) + Li[3] * (x[1] - o[1])];
-  if (!rose) {
-    // (every copy near the cell, and of those that stand at one place of it the first)
-    const reach = la + lb + 2 * set.span, near = clockCopies(set, (M, p) => (Math.hypot(p[0] - set.p0[0], p[1] - set.p0[1]) < reach ? 1 : 0), null, 60000), seen = new Map();
-    const there = (fu, fv) => { for (const i of [Math.floor(fu), Math.ceil(fu)]) for (const j of [Math.floor(fv), Math.ceil(fv)]) if (seen.has(i * 65536 + j)) return true; return false; };
-    all = [];
-    for (const k of near) {
-      const [u, v] = uvOf(k.p), fu = 8192 * (u - Math.floor(u + 1e-6)) + 0.25, fv = 8192 * (v - Math.floor(v + 1e-6)) + 0.25;
-      if (there(fu, fv)) continue;
-      seen.set(Math.round(fu) * 65536 + Math.round(fv), k); all.push({ ...k, i: -Math.floor(u + 1e-6), j: -Math.floor(v + 1e-6) });
-    }
-  }
+    far *= 1.04; cell = cellOn([-far, -far], [2 * far, 0], [0, 2 * far]);
+  } else cell = cellOfCopies(set);
+  if (!cell) return null;
+  const { o, a, b, det, Li, la, lb } = cell;
+  if (!rose) all = copiesInCell(set, cell, la + lb + 2 * set.span);
   const n = Math.max(16, Math.min(512, Math.ceil(Math.max(la, lb) / (0.28 * r)))), grid = new Uint16Array(4 * n * n), poses = [];
   const diag = 0.5 * Math.max(Math.hypot(a[0] + b[0], a[1] + b[1]), Math.hypot(a[0] - b[0], a[1] - b[1])) / n, told = NEAR + diag / r, B = bakeScroll();
   let crowd = 0;
@@ -194,8 +170,8 @@ export function flatCell(set) {
     const I = invIso('E', k.M), own = (x) => { const h = apply3(I, [x[0], x[1], 1]), ux = (h[0] - set.q[0]) / r, uy = -(h[1] - set.q[1]) / r; return [c * ux + s * uy, -s * ux + c * uy]; };
     const z = own([0, 0]), ex = own([1, 0]), ey = own([0, 1]), m = [ex[0] - z[0], ey[0] - z[0], ex[1] - z[1], ey[1] - z[1]];
     for (let di = rose ? 0 : -1; di <= (rose ? 0 : 1); di++) for (let dj = rose ? 0 : -1; dj <= (rose ? 0 : 1); dj++) {
-      const si = (k.i || 0) + di, sj = (k.j || 0) + dj, sx = si * a[0] + sj * b[0], sy = si * a[1] + sj * b[1];   // (the copy slid by so much)
-      const p = [k.p[0] + sx, k.p[1] + sy], [pu, pv] = uvOf(p), ru = ((1 + told) * r * lb) / Math.abs(det), rv = ((1 + told) * r * la) / Math.abs(det);
+      const si = (k.si || 0) + di, sj = (k.sj || 0) + dj, sx = si * a[0] + sj * b[0], sy = si * a[1] + sj * b[1];   // (the copy slid by so much)
+      const p = [k.p[0] + sx, k.p[1] + sy], [pu, pv] = placeIn(cell, p), ru = ((1 + told) * r * lb) / Math.abs(det), rv = ((1 + told) * r * la) / Math.abs(det);
       const u0 = Math.max(0, Math.floor(n * (pu - ru))), u1 = Math.min(n - 1, Math.floor(n * (pu + ru))), v0 = Math.max(0, Math.floor(n * (pv - rv))), v1 = Math.min(n - 1, Math.floor(n * (pv + rv)));
       let id = 0;
       for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
