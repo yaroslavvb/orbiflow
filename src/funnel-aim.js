@@ -3,11 +3,10 @@
 // a funnel goes along the cuff.
 
 import { defaultUhpAngle, uhpBorelMotion } from './chart.js';
-import { apply, rot, mcross, footOn, ORIGIN, inv, straightStep } from './hyp.js';
+import { apply, rot, ORIGIN, inv, straightStep } from './hyp.js';
 import { cusped, funnelled, funnelAt, closedLines, alongFunnel } from './tree.js';
-import { encode, shift, settle, refreshView, funnelDepth, FUNNEL_DEPTH_MAX } from './model.js';
-import { scene } from './pattern.js';
-import { weave, linesOf } from './weave.js';
+import { encode, FUNNEL_DEPTH_MAX } from './model.js';
+import { roomiestAngle } from './uhp-angle.js';
 
 export const AIM = { TOL: 1e-5, EVERY: 1.5, SEEK: 4, FINE: 1e-12, LOOK: 5.5, WIDE: 7, RAIL: 0.27, RAIL_IN: 0.7, NEAR: 0.25, HELD: 1e-9 };
 const wrapTurn = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -17,6 +16,22 @@ export const isAimedModel = (model) => !!model && model.kind === 'H' && !!model.
 const uvAt = (A, p) => { const c = Math.cos(A), sn = Math.sin(A), den = p[2] - (sn * p[0] + c * p[1]); return den > 1e-12 ? [(c * p[0] - sn * p[1]) / den, 1 / den] : null; };
 /** The motion that keeps that point of the rim and takes a to b (points of the plane), as a step for moveStep; null if there is none. */
 export const aimedStep = (a, b, A) => uhpBorelMotion(A, uvAt(A, a), uvAt(A, b));
+
+/**
+ * The end of a closed geodesic that stands nearest to straight up in the disc is the half-plane's point at infinity:
+ * every way up the half-plane then runs to that geodesic. As the surface opens that end IS straight up (tree.js,
+ * funnelView), and the angle is 0. null: the surface has no such line (a tube, 22f: uhp-angle.js).
+ */
+function turnToLine(model) {
+  for (const reach of [AIM.LOOK, AIM.WIDE]) {
+    const ends = [];
+    for (const l of closedLines(model.geo, reach)) for (const X of [l.to, l.from]) ends.push({ l, d: wrapTurn(Math.atan2(X[1], X[0]) - Math.PI / 2) });
+    ends.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+    // (an end that is straight up as the surface opens is found by the near look, or, fff, by the wide one alone)
+    for (const e of ends.slice(0, 12)) if (!alongFunnel(model.geo, e.l) && (reach === AIM.WIDE || Math.abs(e.d) < AIM.TOL)) return Math.abs(e.d) < 1e-12 ? 0 : -e.d;
+  }
+  return null;
+}
 
 // When the centre would leave the allowed part of an open funnel, keep the
 // component of the drag along its cuff. Project the proposed centre onto the
@@ -151,89 +166,14 @@ export function createFunnelAim(deps) {
     if (!model || model.kind !== 'H' || kind === 'band') return 0;
     const base = defaultUhpAngle(model);
     if (kind !== 'uhp' || !model.geo || cusped(model.st) || !funnelled(model.st)) return base;
-    // (the end of a closed geodesic that stands nearest to straight up in the disc is the half-plane's point at
-    // infinity: every way up the half-plane then runs to that geodesic. As the surface opens that end IS straight up
-    // (tree.js, funnelView), and the angle is 0. What follows is for a surface that has no such line: a tube, 22f.)
-    if (aims(model)) {
-      const ends = [];
-      for (const reach of [AIM.LOOK, AIM.WIDE]) {
-        ends.length = 0;
-        for (const l of closedLines(model.geo, reach)) for (const X of [l.to, l.from]) ends.push({ l, d: wrapTurn(Math.atan2(X[1], X[0]) - Math.PI / 2) });
-        ends.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
-        // (an end that is straight up as the surface opens is found by the near look, or, fff, by the wide one alone)
-        for (const e of ends.slice(0, 12)) if (!alongFunnel(model.geo, e.l) && (reach === AIM.WIDE || Math.abs(e.d) < AIM.TOL)) return Math.abs(e.d) < 1e-12 ? 0 : -e.d;
-      }
-    }
+    const toLine = aims(model) ? turnToLine(model) : null;
+    if (toLine !== null) return toLine;
     const key = encode(model);
     if (uhpAngleCache.has(key)) return uhpAngleCache.get(key);
-    const view0 = model.st.view.slice(), root0 = model.st.root;
-    const cam0 = model.geo.cam ? model.geo.cam.slice() : null;
-    const camPrev0 = model.geo.camPrev ? model.geo.camPrev.slice() : null;
-    const camEpoch0 = model.geo.camEpoch || 0;
-    const probe = (A, dirSign, maxSteps = 120) => {
-      model.st.view = view0.slice();
-      model.st.root = root0;
-      refreshView(model);
-      let total = 0;
-      const step = 0.25;
-      for (let i = 0; i < maxSteps; i++) {
-        const mot = uhpBorelMotion(A, [0, 1], [0, Math.exp(dirSign * step)]);
-        if (!mot || !mot.S) break;
-        shift(model, mot.S);
-        if (!model.st.elementary) {
-          const c = apply(model.geo.M[model.st.root], model.geo.hex[model.st.root].centre);
-          if (c[2] >= Math.cosh(2.2)) settle(model);
-        }
-        if (!model.st.view.every(Number.isFinite) || funnelDepth(model) > FUNNEL_DEPTH_MAX + 1e-9) break;
-        total += step;
-      }
-      return total;
-    };
-    let bestA = base;
-    try {
-      const up0 = probe(base, 1), dn0 = probe(base, -1);
-      let bestScore = Math.min(up0, dn0) + 0.01 * (up0 + dn0);
-      if (Math.min(up0, dn0) < 25) {
-        model.st.view = view0.slice();
-        model.st.root = root0;
-        refreshView(model);
-        const cands = [Math.PI / 2];
-        const W = weave(model, null, deps.weaveOpts);
-        const lines = W.classes && W.classes.length ? linesOf(model, W, scene(model, 3.2, { cache: false }).tiles || [], 2.8) : [];
-        for (const l of lines.slice(0, 16)) {
-          const foot = footOn(ORIGIN, l.n), T = mcross(foot, l.n);
-          for (const sgn of [1, -1]) {
-            const X0 = foot[0] + sgn * T[0], X1 = foot[1] + sgn * T[1];
-            cands.push(Math.PI / 2 - Math.atan2(X1, X0));
-          }
-        }
-        const normA = (a) => ((a % Math.PI) + Math.PI) % Math.PI;
-        const uniq = [normA(base)];
-        for (const a of cands) {
-          const w = normA(a);
-          if (uniq.some((u) => Math.min(Math.abs(u - w), Math.PI - Math.abs(u - w)) < 1e-5)) continue;
-          uniq.push(w);
-          const up = probe(w, 1), dn = probe(w, -1);
-          const sc = Math.min(up, dn) + 0.01 * (up + dn);
-          if (sc > bestScore) { bestScore = sc; bestA = w; }
-          if (Math.min(up, dn) >= 28) break;
-        }
-      }
-    } finally {
-      model.st.view = view0;
-      model.st.root = root0;
-      refreshView(model);
-      if (model.geo) {
-        model.geo.cam = cam0;
-        model.geo.camPrev = camPrev0;
-        model.geo.camEpoch = camEpoch0;
-        model.geo._expectedView = view0.slice();
-        model.geo._expectedRoot = root0;
-      }
-    }
+    const A = roomiestAngle(model, base, deps.weaveOpts);
     if (uhpAngleCache.size >= 64) uhpAngleCache.clear();
-    uhpAngleCache.set(key, bestA);
-    return bestA;
+    uhpAngleCache.set(key, A);
+    return A;
   }
 
   return {

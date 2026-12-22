@@ -418,6 +418,7 @@
     "src/toy.js": "model",
     "src/tree.js": "pane",
     "src/turn.js": "motion",
+    "src/uhp-angle.js": "motion",
     "src/uhp-axis.js": "pane",
     "src/uhp-fold.js": "meters",
     "src/unfold-cell.js": "unfold",
