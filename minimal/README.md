@@ -72,7 +72,7 @@ Points are columns, matrices are row-major and a line is the covector that vanis
 | Controls | [shell.js](ui/shell.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
 | How a panel is written and kept up to date | [elements.js](ui/elements.js), [controls.js](ui/controls.js) |
 | Links | [view.js](view.js) |
-| Instruments | [stopwatch.js](render/stopwatch.js) for the graphics card, [skips.js](skips.js) for the account, [telemetry.js](telemetry.js), [delivery.js](delivery.js) |
+| Instruments | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](screen.js) for the screen, [skips.js](skips.js) for the account, [telemetry.js](telemetry.js), [delivery.js](delivery.js) |
 
 `charts/`, `input/`, `render/` and `surface/` hold the private parts of the module they are named after, and `surface/pants/` those of `surface/hyperbolic.js`. [patterns.js](patterns.js) lists the patterns in `prints/`. `solver/` is shared by `surface.js`, `symmetry.js` and the Time + Color sheet.
 
@@ -174,7 +174,7 @@ In Chrome each picture is drawn right after the browser has taken the last one. 
 
 The browser can call the page evenly and still show a picture late. So three witnesses say when each picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides, and a delay that two of them saw counts once. [stopwatch.js](render/stopwatch.js) asks the card with a timer query, or with a fence where the browser has no timer, as in Safari. It never waits for an answer, so a picture is judged two or three pictures later. The first four pictures of a motion count for nothing.
 
-The star marks what a page cannot know. A display can still miss a picture that it got in time. Rest the pointer on the line to see what the last picture took.
+The star marks what a page cannot know. A screen can still leave out a picture that came in time. A Mac with two screens does so in spells, about one in six seconds over some minutes and up to one a second in the worst of them. A small program on the same Mac can tell, and [screen.js](screen.js) listens to it. [Start it](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) and open the viewer once with `#sync=screen`. Then the star goes, and the line counts the skips of the screen too. Without the program nothing is asked or sent. Rest the pointer on the line to see what the last picture took.
 
 ## Three small experiments
 
@@ -249,7 +249,7 @@ The first estimate that fits wins. The flow of the landing pattern is 226 texels
 
 [frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the instants, the clock and the marks from that record and attaches the drawing buffer, the grids of the fluid and the work of the graphics card. [skips.js](skips.js) adds how long the picture before stood, what was lost and why. The status bar, the next choice of instants and the episodes read that same record.
 
-Inspect `minimal.frame()` in the console. `step` is how many pixels the picture went, and `exposure` has the length of its blur in `pixels` and its number of `samples`, which equals the number of `views`. `work.ms`, the time on the graphics card, and `taken.ms`, how late in its frame the browser had the picture, come two or three pictures later, so keep the record and look again. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink, and `solved`. `minimal.episodes()` shows recent completed episodes.
+Inspect `minimal.frame()` in the console. `step` is how many pixels the picture went, and `exposure` has the length of its blur in `pixels` and its number of `samples`, which equals the number of `views`. `work.ms`, the time on the graphics card, and `taken.ms`, how late in its frame the browser had the picture, come two or three pictures later, so keep the record and look again. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink, and `solved`. `watched` says whether the screen has a word too. `minimal.episodes()` shows recent completed episodes.
 
 The collector receives a summary of the moving pictures of an episode, never poses or textures. What a browser cannot measure is left out. A change of the flow’s grid starts a new episode, a change of the ink’s sheet does not. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.
 

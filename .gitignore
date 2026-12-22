@@ -9,3 +9,4 @@ tmp/
 *.tmp
 *.log
 npm-debug.log*
+tools/frame-truth/present-times

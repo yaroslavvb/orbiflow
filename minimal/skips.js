@@ -2,7 +2,8 @@
 // picture is due every `div` refreshes and stands until the next one comes.
 // Three witnesses say when it came: the frame that it was drawn for, the
 // moment the browser had it and the moment the graphics card was done. The
-// latest of them decides, so two that saw one delay count it once.
+// latest of them decides, so two that saw one delay count it once. The screen
+// itself can be a fourth, where a program tells us of it.
 //
 // A refresh at which a picture was due and the old one stayed is lost. A skip
 // is as many lost refreshes as one picture stands for, and it counts as soon
@@ -18,6 +19,9 @@ export function account(ahead, book) {
   const next = ahead ? 1 : 0;
   let waiting = [],
     gaps = [],
+    told = [], // what the screen left out, by those who can see it
+    began = 0,
+    moved = 0,
     before,
     still = 0,
     age = 0,
@@ -38,9 +42,9 @@ export function account(ahead, book) {
     const usual = refresh + Math.max(div, next + 1),
       had = taken.refresh + 1 + Math.max(0, after(taken.ms - tolerance * div * nominalMs)),
       done = work.done ? refresh + after(work.done - now) : (work.busy ?? refresh) + 1,
-      late = Math.min(Math.max(usual, had, done), refresh + hz) - usual;
+      over = Math.min(Math.max(usual, had, done), refresh + hz) - usual;
     // Nobody sees a still picture come late, but it can hold up the next one.
-    const behind = active ? late : Math.min(late, before?.behind ?? 0),
+    const behind = active ? over : Math.min(over, before?.behind ?? 0),
       at = usual + behind;
 
     // A slow hand leaves some pictures still. Only a longer stop ends a motion.
@@ -49,10 +53,20 @@ export function account(ahead, book) {
     age = moving ? age + 1 : 0;
     const ms = moving ? now - before.now : 0,
       ticks = moving ? at - before.at : -1, // that the picture before stood
-      lost = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
+      late = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
+    // The screen's own word comes up to a third of a second later. It counts if
+    // a picture of the motion was due at that moment.
+    if (active) {
+      if (age <= grace) began = now;
+      moved = now;
+    }
+    const out = told.filter((t) => t.at > began && t.at < moved + 3 * div * nominalMs),
+      lost = late + total(out.map((t) => t.refreshes)) / div;
+    told = [];
     // After a long script the card is late too, and not to blame.
     const slow = done > had && !(work.start - now > work.done - work.start),
-      cause = lost && (behind > before.behind ? (slow ? 'gpu' : 'handover') : 'clock');
+      page = behind > before?.behind ? (slow ? 'gpu' : 'handover') : 'clock',
+      cause = lost && (late ? page : 'screen');
     before = still < 6 && { now, hz, at, behind };
 
     if (now - opened > 1000) room = 0;
@@ -88,5 +102,6 @@ export function account(ahead, book) {
     settle(true);
     before = null;
   }
-  return { picture, handed, rest };
+  const missed = (at, refreshes) => told.push({ at, refreshes });
+  return { picture, handed, missed, rest };
 }

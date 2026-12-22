@@ -1,5 +1,6 @@
 import { ahead, handover, pacing } from './timing.js';
 import { account } from './skips.js';
+import { witness } from './screen.js';
 import { input } from './input.js';
 import { decode, encode, update } from './view.js';
 import { camera } from './camera.js';
@@ -24,6 +25,7 @@ const meter = account(ahead, (picture) => {
   ui.report(picture);
 });
 const schedule = handover(draw, meter.handed);
+const screen = witness(meter.missed);
 const eye = camera(canvas, state, mark);
 const hand = input(canvas, state, eye, reset);
 
@@ -128,6 +130,7 @@ document.addEventListener('visibilitychange', () => {
   pacer.rest();
   hand.stop();
   eye.resize(); // and forget the step before
+  screen.listen();
   leave('hidden');
 });
 new ResizeObserver(eye.resize).observe(canvas);
@@ -166,6 +169,7 @@ function draw(now, beat) {
   action = '';
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
+  picture.watched = screen.watched();
   ui.solving(picture.solved);
   // A picture of a solve has many steps to take, and is no skip either.
   if (picture.solved < 1) meter.rest();

@@ -25690,3 +25690,31 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 **Not tried.** His devices and Safari itself.
 
 **Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.
+
+## Tue 22 Dec 2026 · n-1222-121639-1 · Orbiflow Mini: the skips of a Mac with two screens · Hub #512
+
+<!-- orbiflow-report jerk 2026-12-22T12:16:39-08:00 38178 302d7b89 -->
+> Also note that there are some skips which are not being registered. IE, https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=642&p=012&c=&print=quotient&chart=disc&dir=orbit.6&play=1&rate=8, on my laptop screen, I see that every couple of seconds there is a skip, but it's not reported. I've spent a while iterating. Maybe look at the history of trying to find the skips. Maybe there's a systemic solution, something about late frames, but I want all skips to be correctly reported. Also, this was Chrome-specific. On Safari, I didn't see any skips.
+
+**Class and result.** Every picture that reaches Chrome in time and that the screen then leaves out, on a Mac. No page can see one. A small program on the same Mac can, and Mini now listens to it. With it the line loses its star and counts what the screen left out too.
+
+**What he saw.** His page did everything in time: 3,433 pictures in episode 38178, each handed over within 2.1 ms and drawn in 6.6, and none late. On an ideal clock every step at his address is the same 8.657 px. The history had the answer. On 3 Dec, with the Dell attached and both screens at 60 Hz, .42 pictures a second were lost on the laptop's panel after Chrome had handed them over. Since about 10:05 that morning the Dell was attached again.
+
+**Why not in Safari.** The two screens refresh 3.4 thousandths of a hertz apart, so one slides past the other in 296 seconds, and how many pictures are lost depends on where they stand. Counted on the M5 from 12:46 to 12:56, a window on the panel lost .02 a second while the Dell refreshed 0 to 4 ms after it, and .1 to .7 in the rest of the cycle, up to one a second in the worst 20 seconds. His Chrome at 12:08 ran through 13.5 to 16.3 ms, a bad stretch. His Safari a minute later ran through .7 to 3.6 ms, the good one. Safari itself was not measured.
+
+**Part of it was mine.** A sweep of this session ran three browsers on his laptop from 12:15:47 to 12:21:34, across the visit he wrote about. While such tests ran, both screens lost about two pictures a second. They now run one at a time there, and `LESSONS.md` has the rule.
+
+**What was built.**
+
+- The native counter of 4 Dec, which he had asked for then (*"Yes, build it"*), is now [here](tools/frame-truth/README.md). It had stayed behind in the old repository, and Mini never had the link. It keeps two see-through squares of 16 points in the corners of each screen while a page listens, and asks macOS when each of their pictures was shown. What both missed the screen has left out.
+- [screen.js](minimal/screen.js) listens to it. It asks only when the address says `sync=screen`, or when Chrome has been told yes before, so nobody else ever sees a question.
+- In the account the screen is a fourth witness, with a cause of its own in the telemetry.
+- Without the program the star stays, and the tooltip says what it stands for.
+
+**How far it goes.** The counter hears of about five in six of the pictures that a window loses (81 of 98 in ten minutes). The rest a window loses alone. To count those too, a program has to read the window off the screen, and macOS wants his permission for that.
+
+**How it was checked.** The program and the page together on the M5, in a browser out of sight, for four minutes: 286 told, and all of them in the line's 299, the others its own. The account and the link have unit tests, and nine faults put in on purpose are caught.
+
+**Not tried.** The question that Chrome asks, and his own window.
+
+**Waiting for his look** · in Chrome on the M5: [his link with the screen's word](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=642&p=012&print=quotient&chart=disc&dir=orbit.6&play=1&rate=8&sync=screen), after `node tools/frame-truth/present-live.mjs` · the full app has the same link, [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen).

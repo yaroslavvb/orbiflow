@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pacing } from '../timing.js';
 import { account } from '../skips.js';
+import { witness } from '../screen.js';
 import { stopwatch } from '../render/stopwatch.js';
 import { sampling } from '../shutter.js';
 import { contacts } from '../input/contacts.js';
@@ -365,4 +366,94 @@ test('two fingers side by side neither zoom nor turn, though one is heard before
     if (now > 100 && now < 380) assert.ok(way > 6 && way < 11, `${way} px at ${now}`);
   }
   assert.ok(Math.abs(total(moves.map(({ way }) => way)) - 200) < 1e-9);
+});
+
+test('the screen has a word too, for as long as something moves', () => {
+  // Every picture is in time. The screen says at some moments, each in seconds
+  // and told 0.3 seconds later, that it left one refresh out.
+  function hear(hz, moments, active = () => true) {
+    const said = [],
+      meter = account(true, (frame) => said.push(frame)),
+      div = hz / 60,
+      T = 1000 / hz;
+    for (let i = 0; i < 180; i++) {
+      const now = (i * 1000) / 60,
+        beat = { refresh: i * div, div, hz, drawHz: 60, nominalMs: T };
+      for (const s of moments) if (Math.round(60 * (s + 0.3)) === i) meter.missed(1000 * s, 1);
+      const work = { answered: true, start: now, done: now + 5 };
+      meter.picture({ now, beat, active: active(i), work });
+    }
+    meter.rest();
+    return [said.at(-1).skips, lostIn(said), new Set(said.map(({ cause }) => cause).filter(Boolean))];
+  }
+  const screen = new Set(['screen']);
+  assert.deepEqual(hear(60, [1, 1.5, 2.2]), [3, 3, screen]);
+  // Half a picture at 120 Hz, so two in one second are one skip.
+  assert.deepEqual(hear(120, [1, 1.5]), [1, 1, screen]);
+  // Before a motion and after it nobody could see one, but at its end they do.
+  const moves = (i) => i >= 60 && i < 120;
+  assert.deepEqual(hear(60, [0.5, 0.95, 2.5], moves), [0, 0, new Set()]);
+  assert.deepEqual(hear(60, [1.5, 1.95], moves), [2, 2, screen]);
+});
+
+test('the page listens to the screen that it is on, once it may', async () => {
+  let time = 1000;
+  const sources = [],
+    heard = [];
+  class EventSource {
+    constructor(address) {
+      Object.assign(this, { address, open: true });
+      sources.push(this);
+    }
+    close() {
+      this.open = false;
+    }
+  }
+  const say = (message) => sources.at(-1).onmessage({ data: JSON.stringify(message) });
+  function visit(href, state) {
+    const permissions = { query: async () => (state ? { state } : Promise.reject(TypeError())) };
+    const env = { performance: { now: () => time }, location: { href }, document: {}, EventSource };
+    Object.assign(env, { navigator: { permissions }, screenX: 700, screenY: 1744, outerWidth: 900 });
+    env.outerHeight = 800;
+    return { env, screen: witness((...at) => heard.push(at), env) };
+  }
+  const page = 'https://example.org/#k=642';
+  for (const state of ['prompt', 'denied', undefined]) visit(page, state);
+  await null;
+  await new Promise(setImmediate);
+  assert.equal(sources.length, 0);
+  visit(page, 'granted');
+  await new Promise(setImmediate);
+  assert.equal(sources.length, 1);
+
+  const { env, screen } = visit(page + '&sync=screen', 'prompt');
+  await new Promise(setImmediate);
+  assert.equal(sources.at(-1).address, 'http://127.0.0.1:8949/events');
+  assert.equal(screen.watched(), false);
+  const displays = [
+    { id: 3, x: 0, y: 0, w: 3008, h: 1692 },
+    { id: 1, x: 618, y: 1692, w: 1728, h: 1117 },
+  ];
+  say({ t: 'hello', displays });
+  // The other clock is 500 ahead, and a message takes 2 ms or more.
+  for (const delay of [9, 2, 4]) say({ t: 'beat', display: 1, nowMs: time + 500 - delay, of: 2 });
+  assert.equal(screen.watched(), true);
+  say({ t: 'skip', display: 1, atMs: 1400, n: 1, seen: 2, of: 2 });
+  say({ t: 'skip', display: 1, atMs: 1410, n: 1, seen: 1, of: 2 });
+  say({ t: 'skip', display: 3, atMs: 1420, n: 1, seen: 2, of: 2 });
+  assert.deepEqual(heard, [[902, 1]]);
+  // On the other screen nobody watches, and here not without a beat.
+  env.screenY = 300;
+  assert.equal(screen.watched(), false);
+  env.screenY = 1744;
+  time += 2500;
+  assert.equal(screen.watched(), false);
+  // A hidden page lets go, and asks again when it is seen.
+  env.document.hidden = true;
+  await screen.listen();
+  assert.equal(sources.at(-1).open, false);
+  env.document.hidden = false;
+  const before = sources.length;
+  await screen.listen();
+  assert.equal(sources.length, before + 1);
 });

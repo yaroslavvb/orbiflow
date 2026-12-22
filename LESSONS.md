@@ -393,8 +393,19 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   and on any 2D canvas that the card keeps, whatever `imageSmoothingQuality` says: the edges of the Ripples read
   0.056, where the mean of every pixel has 0.031. The card's mips are the mean, and so is a copy drawn four times
   as fine and averaged by the page.
-- The tools that read the screen itself (`tools/frame-truth` at the old repository's root,
-  `tools/sync-vs-screen.mjs` in its page folder) did not come with the move.
+- **On a Mac with two screens the skips that no page can see come in spells.** At 60 Hz each, the M5's panel and
+  the Dell refresh 3.4 thousandths of a hertz apart, so one slides past the other in 296 s. While the Dell's
+  refresh falls 0 to 4 ms after the panel's a window on the panel loses 0.02 pictures a second, and 0.1 to 0.7 in
+  the rest of the cycle (22 Dec 2026, ten minutes, nothing else running). He watched Chrome in a bad stretch and
+  Safari a minute later in the good one, and it looked like a fault of Chrome's. Compare two browsers, or two
+  builds, over a whole cycle or at the same place in it. `tools/frame-truth` counts these skips with no recording
+  and tells the page (`sync=screen`). It came over from the old repository that day. The recorder, which reads a
+  page off the screen, and `sync-vs-screen.mjs` are still there.
+- **A test browser on the machine he looks at makes its screens skip.** While headless browsers of reviewing agents
+  ran on the M5, out of sight and at a low priority, both its screens lost about two pictures a second. A sweep of
+  the same session ran there from 12:15 to 12:21 on 22 Dec, across the visit in which he counted skips. Keep such
+  runs off the machine he is using, or one at a time, tell him, and look up what ran there before reading a
+  complaint about motion.
 
 What the ghosting investigation of Sat 12 Dec 2026 cost
 ([the report](docs/reports/ghosting-at-60hz/), `tools/perf/motion-naturalness.mjs`):

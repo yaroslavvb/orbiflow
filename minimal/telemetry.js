@@ -131,8 +131,8 @@ export function telemetry(buildId, { enabled = true, env = globalThis, transport
         ...spread((f) => f.exposure.samples, { shutTaps: 1 }),
       },
       diagnostics: {
-        skipBreakdown: { gpuBackpressure: causes.gpu ?? 0 },
-        ui: { pageTimingOnly: true, screenHz: beat.hz },
+        skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },
+        ui: { pageTimingOnly: !last.watched, screenHz: beat.hz },
         zoomRange: { start: zooms[0], min: Math.min(...zooms), max: Math.max(...zooms), end: view.zoom },
       },
     };

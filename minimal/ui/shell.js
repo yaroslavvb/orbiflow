@@ -245,13 +245,16 @@ export function shell(viewer) {
 
   // Every picture that the account has judged, two or three after it was drawn.
   // The mark turns orange for a moment at each skip. The star is for what a page
-  // cannot know.
+  // cannot know, unless it hears from the screen.
   let latest,
+    own = 0, // skips of the screen
     lastSkip = -Infinity;
   function report(picture) {
-    const { now, fps, skips, lost } = (latest = picture);
+    const { now, fps, skips, lost, cause, begun, watched } = (latest = picture);
     if (lost) lastSkip = now;
-    const text = `${fps == null ? 'Idle' : fps + ' fps*'} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`;
+    if (cause === 'screen') own += begun;
+    const rate = fps == null ? 'Idle' : fps + (watched ? ' fps' : ' fps*');
+    const text = `${rate} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`;
     const mood = fps == null ? 'idle' : now - lastSkip < 1500 ? 'slow' : 'ok';
     if (meter.textContent !== text) meter.textContent = text;
     if (meter.dataset.state !== mood) meter.dataset.state = mood;
@@ -265,13 +268,15 @@ export function shell(viewer) {
   }
   function explain() {
     if (!latest) return '';
-    const { beat, taken, work, exposure } = latest,
+    const { beat, taken, work, exposure, watched } = latest,
       ms = (x) => (x ? x.toFixed(1) : '?') + ' ms';
     return [
       `One skip is one picture left out, and the rate is ${beat.drawHz} less those of the last second.`,
       `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
       `${ms(taken.ms)} into a frame and has a blur of ${exposure.pixels.toFixed(1)} px.`,
-      '* The display can still miss one that came in time.',
+      watched
+        ? `The screen is watched too, and left out ${own} that came in time.`
+        : '* The screen can still leave out one that came in time, above all on a Mac with two of them.',
     ].join(' ');
   }
   document.body.append(dock, pause, exit, solve, card);
