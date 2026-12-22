@@ -143,27 +143,32 @@ function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
   return parentPpt;
 }
 
-function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
-  let qPic, screenPxPerHyp;
-  if (G.deep) {
-    const unp = unprojectHyp(G, sx, sy);
-    if (!unp) return null;
-    qPic = unp.p;
-    if (G.deep.mode === 2) {
-      screenPxPerHyp = Math.max(1, G.deep.scalePx);
-    } else {
-      const dx = sx - 0.5 * G.W, dy = sy - 0.5 * G.H;
-      const tx = dx * G.deep.ny - dy * G.deep.nx;
-      const eps = G.deep.h0Px - (dx * G.deep.nx + dy * G.deep.ny);
-      const kap = Math.max(0, G.deep.kap);
-      if (G.deep.mode === 4) {
-        screenPxPerHyp = Math.max(0.12, kap > 1e-12 ? Math.sin(Math.max(0, Math.min(Math.PI, eps * kap))) / kap : eps);
-      } else {
-        const numer = Math.max(0.12, eps - 0.5 * kap * (tx * tx + eps * eps));
-        screenPxPerHyp = G.deep.mode === 3 && kap > 0 ? Math.sqrt((2 * numer) / kap) : numer;
-      }
-    }
-  } else if (G.chartId === 1) {
+// How many px a unit of length takes at a pixel of a deep zoom (hyp-deep-zoom.js), where the horizon passes `h0Px` from the
+// middle of the picture.
+function deepPxPerHyp({ mode, scalePx, nx, ny, h0Px, kap: bend }, dx, dy) {
+  if (mode === 2) return Math.max(1, scalePx);
+  const tx = dx * ny - dy * nx;
+  const eps = h0Px - (dx * nx + dy * ny);
+  const kap = Math.max(0, bend);
+  if (mode === 4) return Math.max(0.12, kap > 1e-12 ? Math.sin(Math.max(0, Math.min(Math.PI, eps * kap))) / kap : eps);
+  const numer = Math.max(0.12, eps - 0.5 * kap * (tx * tx + eps * eps));
+  return mode === 3 && kap > 0 ? Math.sqrt((2 * numer) / kap) : numer;
+}
+
+// The point of the hyperboloid that a pixel of the picture shows, and how many px a unit of length takes there: one record,
+// written again at each pixel. Null where the pixel is off the picture.
+const hypPlace = { q: null, pxPerHyp: 0 };
+function placeOnHyp(G, sx, sy) {
+  const at = hypPlace;
+  if (G.deep || G.chartId === RADIAL_ID) {
+    const hit = unprojectHyp(G, sx, sy);
+    if (!hit) return null;
+    at.q = hit.p;
+    // (a radial view, radial-chart.js: the larger of its two scales, along the radius or across it, as Klein's below)
+    at.pxPerHyp = G.deep ? deepPxPerHyp(G.deep, sx - 0.5 * G.W, sy - 0.5 * G.H) : scaleMax(G, hit.p);
+    return at;
+  }
+  if (G.chartId === 1) {
     if (sy < 2 || sy >= G.y0 - 2) return null;
     const u = (sx - G.cx) / G.S;
     const v = Math.max(0.02, (G.y0 - sy) / G.S);
@@ -171,58 +176,57 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     const rx = u / v;
     const ry = (r2 - 1) / (2 * v);
     const pz = (r2 + 1) / (2 * v);
-    qPic = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
-    screenPxPerHyp = G.S * v;
-  } else if (G.chartId === BAND_ID) {
+    at.q = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
+    at.pxPerHyp = G.S * v;
+    return at;
+  }
+  if (G.chartId === BAND_ID) {
     const x = G.upright ? (G.cy - sy) / G.S : (sx - G.cx) / G.S;
     const y = G.upright ? (G.cx - sx) / G.S : (G.cy - sy) / G.S;
     if (!(Math.abs(y) < 1.5)) return null;
-    qPic = bandPoint(x, y);
-    screenPxPerHyp = G.S * Math.cos(y);
-  } else if (G.chartId === RADIAL_ID) {
-    // (a radial view, radial-chart.js: the larger of its two scales, along the radius or across it, as Klein's below)
-    const hit = unprojectHyp(G, sx, sy);
-    if (!hit) return null;
-    qPic = hit.p;
-    screenPxPerHyp = scaleMax(G, hit.p);
-  } else if (G.chartId === 2) {
-    const kx = (sx - G.cx) / G.Rpx;
-    const ky = -(sy - G.cy) / G.Rpx;
-    const r2 = kx * kx + ky * ky;
-    if (r2 >= 0.9995) return null;
+    at.q = bandPoint(x, y);
+    at.pxPerHyp = G.S * Math.cos(y);
+    return at;
+  }
+  const x = (sx - G.cx) / G.Rpx;
+  const y = -(sy - G.cy) / G.Rpx;
+  const r2 = x * x + y * y;
+  if (r2 >= 0.9995) return null;
+  if (G.chartId === 2) {
     const pz = 1 / Math.sqrt(1 - r2);
-    qPic = [kx * pz, ky * pz, pz];
+    at.q = [x * pz, y * pz, pz];
     // Radial: d_px / (Rpx * (1 - r^2)), Tangential: d_px / (Rpx * sqrt(1 - r^2)); tangential yields larger px/hyp (worstPpt).
-    screenPxPerHyp = G.Rpx * Math.sqrt(1 - r2);
+    at.pxPerHyp = G.Rpx * Math.sqrt(1 - r2);
   } else {
-    const zx = (sx - G.cx) / G.Rpx;
-    const zy = -(sy - G.cy) / G.Rpx;
-    const r2 = zx * zx + zy * zy;
-    if (r2 >= 0.9995) return null;
     const k = 1 / (1 - r2);
-    qPic = [2 * zx * k, 2 * zy * k, (1 + r2) * k];
-    screenPxPerHyp = 0.5 * G.Rpx * (1 - r2);
+    at.q = [2 * x * k, 2 * y * k, (1 + r2) * k];
+    at.pxPerHyp = 0.5 * G.Rpx * (1 - r2);
   }
+  return at;
+}
 
-  let oneMinusZDom2 = 1;
+function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
+  const at = placeOnHyp(G, sx, sy);
+  if (!at) return null;
+  const { q, pxPerHyp } = at;
+
+  // The place in the disc of the piece, whose texels are the finer the nearer it is to the rim.
+  let zx = 0, zy = 0;
   if (M || (walls && walls.length)) {
-    const mat = M || I3;
-    const qDom = foldHyperboloidQ(qPic, mat, walls, maxFoldSteps);
+    const qDom = foldHyperboloidQ(q, M || I3, walls, maxFoldSteps);
     const inv = 1 / (1 + Math.max(1, qDom[2]));
-    const zx = qDom[0] * inv;
-    const zy = qDom[1] * inv;
-    oneMinusZDom2 = Math.max(0.05, 1 - (zx * zx + zy * zy));
+    zx = qDom[0] * inv;
+    zy = qDom[1] * inv;
   } else if (G.chartId === 0) {
-    const zx = (sx - G.cx) / G.Rpx;
-    const zy = -(sy - G.cy) / G.Rpx;
-    oneMinusZDom2 = Math.max(0.05, 1 - (zx * zx + zy * zy));
+    zx = (sx - G.cx) / G.Rpx;
+    zy = -(sy - G.cy) / G.Rpx;
   }
-  const texHypParent = (2 * texDisc) / oneMinusZDom2;
-  const parentPpt = texHypParent * screenPxPerHyp;
+  const texHypParent = (2 * texDisc) / Math.max(0.05, 1 - (zx * zx + zy * zy));
+  const parentPpt = texHypParent * pxPerHyp;
   if (flow) flow.ppt = parentPpt * flow.parent;
 
   return hypChild && hypChild.active && (hypChild.halfR > 0 || (hypChild.half && hypChild.half[0] > 0 && hypChild.half[1] > 0)) && hypChild.dyeRes > 0
-    ? blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) : parentPpt;
+    ? blendWithHypChild(parentPpt, hypChild, q, pxPerHyp, flow) : parentPpt;
 }
 
 // Largest screen step made by a texel on one face. The face spans [-1,1].

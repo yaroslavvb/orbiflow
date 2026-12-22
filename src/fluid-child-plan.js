@@ -105,54 +105,32 @@ function localUhpWindow(g, crop, x, y, center) {
   };
 }
 
-function discWindow(g, W, H) {
-  if (g.deep) {
-    // In deep mode, local coordinates are already O(1) normalized UHP (modes 1,3,4) or conformal disc (mode 2).
-    if (g.deep.mode === 2) {
-      return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.5, vCenter: 1, visible: true };
-    }
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.92, vCenter: 1, visible: false };
-  }
-  const crop = visibleDisc(g, W, H);
-  const klein = g.chartId === 2, radial = g.chartId === RADIAL_ID;
-  // (px to Poincare's disc's unit at the middle: twice the middle's scale, which is Rpx / 2 there, Rpx in Klein's
-  //  disc, and Rpx f'(0) in a radial view)
-  const scale = radial ? 2 * g.originScale : (klein ? 2 : 1) * g.Rpx;
-  // (a radius of the picture, in the rim's radii, as a radius of Poincare's disc)
-  const toDiscR = (k) => (klein ? k / (1 + Math.sqrt(1 - k * k)) : radial ? Math.tanh(radialRho(g.rk, g.ra, Math.min(k, 0.999)) / 2) : k);
-  const kMost = klein || radial ? .96 : .92;
-  const x = crop && (crop.left + crop.right) / 2;
-  const y = crop && (crop.top + crop.bottom) / 2;
-  const center = crop && unprojectHyp(g, x, y);
-  // A vanishing sliver can require subtracting two enormous, nearly
-  // equal float32 coordinates in the shader. Leave it to the parent.
-  if (!center || center.p[2] > 64) {
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: .92, vCenter: 1, visible: false };
-  }
-  const k = Math.min(kMost, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
-  const centered = Math.max(.015, toDiscR(k));
-  if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) {
-    const winZoomed = g.zoom >= 1.25;
-    let halfX = centered, halfY = centered;
-    if (winZoomed) {
-      const kx = Math.min(kMost, (0.5 * W) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
-      const ky = Math.min(kMost, (0.5 * H) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
-      halfX = Math.max(.015, toDiscR(kx));
-      halfY = Math.max(.015, toDiscR(ky));
-    }
-    return {
-      C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1,
-      ...(winZoomed ? { winMode: 0, winCenter: [0, 0], winHalf: [halfX, halfY], feather: HYP_RIM_FEATHER } : null),
-    };
-  }
-  const Cinv = toOrigin(center.p);
-  const discPxScale = 2 * scaleMax(g, center.p);
-  // Measure in screen pixels first. A single radial scale misses the
-  // large difference between radial and tangential stretch in Klein.
-  // The shader is fully opaque to .822 of the half-span. Reserve room
-  // for the span quantizer and for small pans on the retained texture.
-  let extent = 0;
-  let extX = 0, extY = 0;
+// No window: the whole picture is left to the parent.
+const noWindow = (wantHalfR) => ({ C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1, visible: false });
+
+// (a radius of the picture, in the rim's radii, as a radius of Poincare's disc)
+function toDiscR(g, k) {
+  if (g.chartId === 2) return k / (1 + Math.sqrt(1 - k * k));
+  return g.chartId === RADIAL_ID ? Math.tanh(radialRho(g.rk, g.ra, Math.min(k, 0.999)) / 2) : k;
+}
+
+// A window about the middle of the disc itself, for a picture that has it in its own middle.
+function centredWindow(g, W, H, wantHalfR, kMost) {
+  const win = { C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1 };
+  if (!(g.zoom >= 1.25)) return win;
+  const across = (side) => Math.max(.015, toDiscR(g, Math.min(kMost, (0.5 * side) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE))));
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(W), across(H)], feather: HYP_RIM_FEATHER });
+}
+
+// How far the visible part of the picture reaches from its middle (x, y), in the disc about that: each way, and the larger.
+// Measure in screen pixels first. A single radial scale misses the
+// large difference between radial and tangential stretch in Klein.
+// The shader is fully opaque to .822 of the half-span. Reserve room
+// for the span quantizer and for small pans on the retained texture.
+const reachOut = { extX: 0, extY: 0, extent: 0 };
+function measureReach(g, crop, x, y, Cinv, discPxScale) {
+  const out = reachOut;
+  out.extX = out.extY = out.extent = 0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     if (!i && !j) continue;
     const q = unprojectHyp(g, x + .41 * i * (crop.right - crop.left), y + .41 * j * (crop.bottom - crop.top));
@@ -161,10 +139,37 @@ function discWindow(g, W, H) {
     // Compressed pixels at the horizon need less detail. Let their
     // influence fall continuously to zero as they leave the picture.
     const weight = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale);
-    extX = Math.max(extX, weight * Math.abs(u));
-    extY = Math.max(extY, weight * Math.abs(v));
-    extent = Math.max(extent, weight * Math.max(Math.abs(u), Math.abs(v)));
+    out.extX = Math.max(out.extX, weight * Math.abs(u));
+    out.extY = Math.max(out.extY, weight * Math.abs(v));
+    out.extent = Math.max(out.extent, weight * Math.max(Math.abs(u), Math.abs(v)));
   }
+  return out;
+}
+
+// The window of a disc: Poincare's, Klein's or a radial view.
+function discWindow(g, W, H) {
+  if (g.deep) {
+    // In deep mode, local coordinates are already O(1) normalized UHP (modes 1,3,4) or conformal disc (mode 2).
+    return g.deep.mode === 2 ? { ...noWindow(0.5), visible: true } : noWindow(0.92);
+  }
+  const crop = visibleDisc(g, W, H);
+  const x = crop && (crop.left + crop.right) / 2;
+  const y = crop && (crop.top + crop.bottom) / 2;
+  const center = crop && unprojectHyp(g, x, y);
+  // A vanishing sliver can require subtracting two enormous, nearly
+  // equal float32 coordinates in the shader. Leave it to the parent.
+  if (!center || center.p[2] > 64) return noWindow(.92);
+  const klein = g.chartId === 2, radial = g.chartId === RADIAL_ID;
+  const kMost = klein || radial ? .96 : .92;
+  const centered = Math.max(.015, toDiscR(g, Math.min(kMost, .52 * Math.max(W, H) / Math.max(10, g.Rpx))));
+  if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) return centredWindow(g, W, H, centered, kMost);
+
+  const Cinv = toOrigin(center.p);
+  const discPxScale = 2 * scaleMax(g, center.p);
+  const { extX, extY, extent } = measureReach(g, crop, x, y, Cinv, discPxScale);
+  // (px to Poincare's disc's unit at the middle: twice the middle's scale, which is Rpx / 2 there, Rpx in Klein's
+  //  disc, and Rpx f'(0) in a radial view)
+  const scale = radial ? 2 * g.originScale : (klein ? 2 : 1) * g.Rpx;
   // Keep at least the centered framing until the rim compresses it.
   // There a .625 half-span keeps the snapped square's corners inside
   // the local unit disc. The parent fills the surrounding fine repeats.
@@ -176,12 +181,10 @@ function discWindow(g, W, H) {
   if (uhpWin) {
     return { C: uhpWin.C, Cinv: uhpWin.Cinv, wantHalfR, vCenter: 1, winMode: 1, winCenter: uhpWin.winCenter, winHalf: uhpWin.winHalf, feather: uhpWin.feather };
   }
-  if (g.zoom >= 1.25 && extX > 0 && extY > 0) {
-    const hx = Math.min(cap, Math.max(0.015, extX / HYP_WIN_OPAQUE));
-    const hy = Math.min(cap, Math.max(0.015, extY / HYP_WIN_OPAQUE));
-    return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER };
-  }
-  return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
+  const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
+  if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
+  const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER });
 }
 
 /** How far from a window's middle the point `p` stands in the disc about it: the larger of its two coordinates there. */
@@ -192,26 +195,29 @@ export function reachInWindow(Cinv, p) {
   return Math.max(Math.abs(zL[0]), Math.abs(zL[1]));
 }
 
-// The half-plane's.
-function uhpWindow(g, W, H) {
-  // At large zoom the entire viewport fits inside the fine window.
-  // Center at the geometric mean of the extreme heights so the top
-  // and bottom are equidistant in the disc. For horizontal offset x
-  // and height y, the child coordinates are (2cx, x²+y²-c²) / D.
-  // Check the true extrema (including the interior x maximum), then
-  // leave the shader's blend border plus 3% snap hysteresis outside.
+// The half-plane's where the entire viewport fits inside the fine window, at large zoom; null where it does not.
+// Center at the geometric mean of the extreme heights so the top
+// and bottom are equidistant in the disc. For horizontal offset x
+// and height y, the child coordinates are (2cx, x²+y²-c²) / D.
+// Check the true extrema (including the interior x maximum), then
+// leave the shader's blend border plus 3% snap hysteresis outside.
+function wholeUhpWindow(g, W, H) {
   const top = g.y0, bottom = top - H, side = W / 2;
-  if (bottom > 0) {
-    const c = Math.sqrt(top * bottom);
-    const bound = (x, y) => Math.max(2 * c * x, Math.abs(x*x + y*y - c*c)) / (x*x + (y+c)*(y+c));
-    const extent = Math.max(bound(0, bottom), bound(side, top), bound(side, bottom),
-      bound(Math.min(side, bottom + c), bottom)) / .79;
-    if (extent < .22) {
-      const vCenter = c / g.S;
-      const C = hypMul(hypRot(-g.uhpAngle), hypTy(Math.log(vCenter)));
-      return { C, Cinv: hypInv(C), wantHalfR: Math.max(.015, extent), vCenter, fullViewport: true };
-    }
-  }
+  if (!(bottom > 0)) return null;
+  const c = Math.sqrt(top * bottom);
+  const bound = (x, y) => Math.max(2 * c * x, Math.abs(x*x + y*y - c*c)) / (x*x + (y+c)*(y+c));
+  const extent = Math.max(bound(0, bottom), bound(side, top), bound(side, bottom),
+    bound(Math.min(side, bottom + c), bottom)) / .79;
+  if (!(extent < .22)) return null;
+  const vCenter = c / g.S;
+  const C = hypMul(hypRot(-g.uhpAngle), hypTy(Math.log(vCenter)));
+  return { C, Cinv: hypInv(C), wantHalfR: Math.max(.015, extent), vCenter, fullViewport: true };
+}
+
+// The half-plane's: by a few points of the picture that are to lie in it.
+function uhpWindow(g, W, H) {
+  const whole = wholeUhpWindow(g, W, H);
+  if (whole) return whole;
   const vBot = Math.max(0.04, (g.y0 - H) / Math.max(10, g.S));
   const vTop = Math.max(vBot + 0.25, (g.y0 - 4) / Math.max(10, g.S));
   const tallOrSquare = H >= 0.9 * W;
