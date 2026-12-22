@@ -12,7 +12,7 @@ import {
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
-import { clipS2Runs } from './sphere-draw.js';
+import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
 import { fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { calmMotion } from './browser.js';
@@ -98,24 +98,18 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
     traceS2ProjSpan(path, wCCW, cx, cy, Rpx, minDim, commaStats);
     return true;
   }
-  const cutPt = (a, b) => {
-    const t = a[2] / (a[2] - b[2]);
-    const ix = a[0] + t * (b[0] - a[0]), iy = a[1] + t * (b[1] - a[1]);
-    const l = Math.hypot(ix, iy) || 1;
-    return [ix / l, iy / l, 0];
-  };
   const runs = [];
   let curRun = null;
   for (let step = 0; step < m; step++) {
     const a = wCCW[(startOut + step) % m], b = wCCW[(startOut + step + 1) % m];
     const inA = a[2] >= 0, inB = b[2] >= 0;
     if (!inA && inB) {
-      const en = cutPt(a, b);
+      const en = cutAtLimb(a, b);
       curRun = { pts: [en, b], enAng: Math.atan2(en[1], en[0]), exAng: 0 };
     } else if (inA && inB) {
       if (curRun) curRun.pts.push(b);
     } else if (inA && !inB && curRun) {
-      const ex = cutPt(a, b);
+      const ex = cutAtLimb(a, b);
       curRun.pts.push(ex);
       curRun.exAng = Math.atan2(ex[1], ex[0]);
       runs.push(curRun);

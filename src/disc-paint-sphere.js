@@ -2,7 +2,7 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, isFlipT3, strokeSphereDashes, chordAtLimb, cutAtLimb } from './sphere-draw.js';
 import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk, globeLightInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
@@ -23,15 +23,8 @@ function traceS2ClippedZ0(path, w, closed, cx, cy, Rpx) {
     const a = w[i], b = w[(i + 1) % m];
     if (a[2] < 0 && b[2] < 0) { penDown = false; continue; }
     let p0 = a, p1 = b, broke = false;
-    if (a[2] < 0 && b[2] >= 0) {
-      const t = a[2] / (a[2] - b[2]);
-      p0 = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 0];
-      penDown = false;
-    } else if (a[2] >= 0 && b[2] < 0) {
-      const t = a[2] / (a[2] - b[2]);
-      p1 = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 0];
-      broke = true;
-    }
+    if (a[2] < 0 && b[2] >= 0) { p0 = chordAtLimb(a, b); penDown = false; }
+    else if (a[2] >= 0 && b[2] < 0) { p1 = chordAtLimb(a, b); broke = true; }
     const x0 = cx + Rpx * p0[0], y0 = cy - Rpx * p0[1];
     const x1 = cx + Rpx * p1[0], y1 = cy - Rpx * p1[1];
     if (!penDown) { path.moveTo(x0, y0); penDown = true; }
@@ -344,12 +337,7 @@ export function createSpherePainter(labelTracker) {
           const a = w[i], b = w[(i + 1) % m];
           const inA = a[2] >= 0, inB = b[2] >= 0;
           if (inA) clipped.push({ p: a, idx: i, limbEnter: false });
-          if (inA !== inB) {
-            const t = a[2] / (a[2] - b[2]);
-            const ix = a[0] + t * (b[0] - a[0]), iy = a[1] + t * (b[1] - a[1]);
-            const l = Math.hypot(ix, iy) || 1;
-            clipped.push({ p: [ix / l, iy / l, 0], idx: i, limbEnter: !inA && inB });
-          }
+          if (inA !== inB) clipped.push({ p: cutAtLimb(a, b), idx: i, limbEnter: !inA && inB });
         }
         if (clipped.length < 3) return false;
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;

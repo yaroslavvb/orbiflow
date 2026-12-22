@@ -315,6 +315,10 @@ export function paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBa
   }
 }
 
+/** Where the step a → b of the sphere passes the globe's limb, z = 0: on the chord, and out on the limb's circle itself. */
+export const chordAtLimb = (a, b) => { const t = a[2] / (a[2] - b[2]); return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 0]; };
+export const cutAtLimb = (a, b) => { const p = chordAtLimb(a, b), l = Math.hypot(p[0], p[1]) || 1; p[0] /= l; p[1] /= l; return p; };
+
 /** Where the step a → b of the sphere crosses the height zCut: on that circle, whose radius is rXY. */
 function cutAtZ(a, b, zCut, rXY) {
   const t = (zCut - a[2]) / (b[2] - a[2]);
