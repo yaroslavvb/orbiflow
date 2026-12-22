@@ -76,6 +76,12 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
   const setPacerConfig = pacer.setConfig.bind(pacer);
   pacer.setConfig = (next = {}) => { setPacerConfig(next); syncTargetHzFromPacer(); };
   meters.paintAfterProbe();
+  /** Another view is up (`what`: 'chart', 'print' or 'orbifold'). The log's episode ends with the old one, and what the meters held to compare with it is forgotten. */
+  meters.viewChanged = (what) => {
+    meters.getSkipLog()?.onViewChange(what);
+    meters.fidelity.resetMetrics();
+    meters.markViewSwitch();
+  };
   return meters;
 }
 

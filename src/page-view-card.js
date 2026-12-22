@@ -26,7 +26,7 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
     setView: (id) => parts.charts.setChart(id),
     // (the slider ends at 8, where a flat and a round picture's zoom ends; a hyperbolic one goes on under a wheel)
     zoom: () => (hasPattern() ? { z: page.view.patZoom, min: patZoomMin(), max: Math.min(patZoomMax(), PAT_ZOOM_MAX) } : null),
-    zoomBy: (d) => { if (disc.zoomBy) disc.zoomBy(d); },
+    zoomBy: (d) => disc.zoomBy(d),
     // (a radial view's own number, its reach or the soft disc's pull: radial-chart.js)
     param: () => {
       const chart = page.view.chartKind;
@@ -38,7 +38,7 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
     // (as turnPattern has it: a band and a frieze's strip lie level, and a frieze turns only as a ring or on the ball)
     canTurn: () => hasPattern() && !disc.lockY && !onBand() && !(isKind('E') && isFrieze(page.view.m) && activeEuclidChart() !== 'ring' && activeEuclidChart() !== 'riemann'),
     // (the card's wheel counts clockwise on the screen, as the hand goes round it; the pane's own turn counts the other way)
-    turnBy: (a) => { if (disc.turnBy) disc.turnBy(-a); },
+    turnBy: (a) => disc.turnBy(-a),
     places: () => (!parts.layout.figureAlone() && hasPattern() ? specialPointsOf(page.view.m) : []),
     kept: () => parts.places.keptPlace()?.id ?? null,
     goPlace: parts.places.placeChosen,

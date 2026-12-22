@@ -10,7 +10,7 @@ import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
-import { mul, inv, tidy, ORIGIN } from './hyp.js';
+import { mul, inv, tidy } from './hyp.js';
 import { areaOfState } from './tree.js';
 import { modelOfEuclid, ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclidean.js';
 import { patchOf } from './zipword.js';
@@ -61,8 +61,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
       const sub = euclidSubtype(m) || 'wallpaper';
       if (look && look.euclidChart) parts.charts.setActiveEuclidChart(look.euclidChart);
       page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); page.view.riemannSubtype = sub;
-      if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
-      if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
+      disc.setEuclidSubtype(sub);
+      disc.setRiemannView(page.view.riemannView);
     }
     page.view.uhpAngle = m.kind === 'H' ? uhpAngleFor(m, page.view.chartKind) : 0;
     parts.charts.openAxis(saved);
@@ -78,7 +78,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     disc.setCellScale(cellScale);
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
-    if (disc.setDeep) disc.setDeep(null);
+    disc.setDeep(null);
     disc.setViewOffset(...(look?.viewOffset ?? []));
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   }
@@ -106,7 +106,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const m = page.view.m;
     page.view.patZoom = Math.min(patZoomMax(m.kind), Math.max(patZoomMin(), look ? look.zoom : 1));
     page.view.patLogZoom = Math.log(page.view.patZoom);
-    if (disc.setZoom) disc.setZoom(page.view.patZoom);
+    disc.setZoom(page.view.patZoom);
     if (m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
       const boxE = disc.rect();
       const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);
@@ -227,7 +227,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const jetsWere = page.choice.marksHis !== null && !marksDefault();
     const keepGo = look ? null : parts.play.asked();
     parts.meters.endStreak();
-    if (typeof parts.meters.governor.resetForSwitch === 'function') parts.meters.governor.resetForSwitch();
+    parts.meters.governor.resetForSwitch();
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     letGo(look, card);
@@ -241,7 +241,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
     parts.views.syncChartUI();
-    disc.stop(); stage.stop(); disc.resetNames(); page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; parts.camera.clocksCamAnew();
+    disc.stop(); stage.stop(); disc.resetNames(); parts.camera.standAnew();
     aim.top = aim.bot = aim.loose = false; aim.travel = 0; aim.turns = 0;
     if (aims()) { const off = aimLook(); aim.top = Math.abs(off.top) < AIM.TOL; aim.bot = Math.abs(off.bot) < AIM.TOL; }
     const tokOpen = viewToken(page.view.m);
@@ -280,9 +280,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false }));
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
-    parts.meters.getSkipLog()?.onViewChange('orbifold');
-    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
-    parts.meters.markViewSwitch();
+    parts.meters.viewChanged('orbifold');
     parts.playWarm.schedulePlayWarm(420);
   }
 

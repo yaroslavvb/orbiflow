@@ -53,7 +53,7 @@ export function createPageCharts({ page, ask, parts }) {
   };
   const syncRingCopies = () => {
     const copies = activeRingCopies();
-    if (disc.setRingCopies) disc.setRingCopies(copies);
+    disc.setRingCopies(copies);
     return copies;
   };
   const activeEuclidGeom = () => {
@@ -125,14 +125,14 @@ export function createPageCharts({ page, ask, parts }) {
 
   /** The deep camera is of the chart it was gone into (hyp-deep-zoom.js): another chart opens at a zoom of its own. */
   function leaveDeep() {
-    const deep = disc.deep ? disc.deep() : null;
+    const deep = disc.deep();
     if (!deep) return;
     const box = disc.rect();
     const ex = exitDeepToChart({ ...deep, logZ: Math.min(deep.logZ, Math.log(16)) }, box.width, box.height, disc.RpxBase(), disc.SBase());
     disc.setDeep(null);
     if (isKind('H')) { parts.camera.applyDeepShift(ex.T_exit); forgetCam(page.view.m); }
     page.view.patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
-    if (disc.setZoom) disc.setZoom(page.view.patZoom);
+    disc.setZoom(page.view.patZoom);
   }
   /** The zoom is brought between the new chart's two ends. */
   function keepZoomWithin() {
@@ -161,10 +161,10 @@ export function createPageCharts({ page, ask, parts }) {
     const sub = flatSubtype();
     setActiveEuclidChart(chart);
     if (page.view.riemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub; }
-    if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
+    disc.setEuclidSubtype(sub);
     syncRingCopies();
     disc.setChart(chart);
-    if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
+    disc.setRiemannView(page.view.riemannView);
     syncLockY();
   }
   function takeHypChart(chart, changed, stood) {
@@ -196,7 +196,7 @@ export function createPageCharts({ page, ask, parts }) {
     const keepGo = quiet ? null : parts.play.asked();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     take(chart, changed, stood);
-    if (changed && disc.setViewOffset) disc.setViewOffset(0, 0);
+    if (changed) disc.setViewOffset(0, 0);
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);
@@ -206,18 +206,15 @@ export function createPageCharts({ page, ask, parts }) {
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     parts.loop.invalidateBareFluidRimKey();
-    page.hand.glide = null;
-    if (keepGo) parts.play.clearPlay(); else parts.play.stopPlay();
-    parts.cuts.unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false; disc.stop(); disc.resetNames();
+    parts.places.putDown(keepGo);
+    disc.stop(); disc.resetNames();
     page.view.home = ORIGIN.slice();
     if (hyp && isKind('H')) parts.pane.paneBuild(false, true);
     if (geometry === 'S' && isKind('S')) parts.words.say();
     fluid.markDirty();
     page.pane.dirty2 = true;
     if (!(keepGo && parts.play.takeUp(keepGo))) { request(); if (!quiet) parts.url.address(); }
-    parts.meters.getSkipLog()?.onViewChange('chart');
-    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
-    parts.meters.markViewSwitch();
+    parts.meters.viewChanged('chart');
   }
   /** The next view of the list; Unfold, while it is open, has two of its own. */
   const stepView = () => setChart(isKind('S') ? nextSphereChart(activeSphereChart(), sphereSubtype(page.view.m))

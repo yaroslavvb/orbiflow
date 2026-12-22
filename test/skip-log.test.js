@@ -1686,18 +1686,14 @@ test('skip-log: preserves ghostMax/ghostFrames across view-switch flush (#5652) 
   assert.ok(sent[0].ghostFrames >= 2, `view-switch episode must preserve ghostFrames (got ${sent[0].ghostFrames})`);
   assert.equal(sent[0].ghostGrade, 'severe');
 
-  // Verify page.js calls skipLog.onViewChange before fidelity.resetMetrics in setChart, load, and setPrint
-  const src = pageSrc();
+  // The three ways to another view tell the meters by one call, and it closes the log's episode before the tracker forgets the ghosts that belong to it
+  const src = pageSrc(), told = src.slice(src.indexOf('meters.viewChanged = (what) => {'));
+  const order = ['getSkipLog()?.onViewChange(what);', 'fidelity.resetMetrics();', 'markViewSwitch();'].map((call) => told.indexOf(call));
+  assert.ok(order[0] > 0 && order[1] > order[0] && order[2] > order[1], `viewChanged() must call onViewChange, then resetMetrics, then markViewSwitch (${order})`);
   for (const [fnName, reason] of [['setChart', 'chart'], ['load', 'orbifold'], ['setPrint', 'print']]) {
     const fnStart = src.indexOf(`function ${fnName}(`);
-    assert.ok(fnStart >= 0, `page.js must define ${fnName}`);
-    const fnEnd = src.indexOf('\n  markViewSwitch();', fnStart);
-    assert.ok(fnEnd > fnStart, `${fnName} must call markViewSwitch()`);
-    const nextBlock = src.slice(fnStart, fnEnd + 32);
-    const viewIdx = nextBlock.indexOf(`getSkipLog()?.onViewChange('${reason}')`);
-    const resetIdx = nextBlock.indexOf('fidelity.resetMetrics()');
-    assert.ok(viewIdx > 0, `${fnName} must call skipLog.onViewChange('${reason}')`);
-    assert.ok(resetIdx > viewIdx, `${fnName} must call fidelity.resetMetrics() AFTER skipLog.onViewChange('${reason}')`);
+    assert.ok(fnStart >= 0, `the page must define ${fnName}`);
+    assert.ok(src.slice(fnStart, src.indexOf('\n}\n', fnStart)).includes(`viewChanged('${reason}');`), `${fnName} must call viewChanged('${reason}')`);
   }
 
   // Long episode: ghosting followed by > 256 clean frames wrapping fidelity's ghost ring

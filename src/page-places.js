@@ -29,35 +29,42 @@ export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
   const { uhpAngleFor, aim, aimNow, aimedDisc } = parts.aim;
 
   /**
-   * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
-   * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
+   * What is going is put down: a glide, the cut whose slider was held, the names as they were seeded, and Play. `keepGo`:
+   * Play as it was asked for (playCtrl.asked()), where the caller takes it up again after the move; it is then set aside
+   * and not stopped.
    */
+  function putDown(keepGo) {
+    page.hand.glide = null;
+    if (keepGo) parts.play.clearPlay(); else parts.play.stopPlay();
+    parts.cuts.unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
+  }
+  /** The picture is brought home. `keepGo`: as putDown has it (centreOn, centreOnWay, wayHome). */
   function centre(keepGo = null) {
     parts.meters.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
     parts.meters.fidelity.suppress(450);
-    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
+    parts.meters.fidelity.resetMetrics();
     parts.meters.governor.suppressMotionAdaptation(1500);
     parts.meters.resetFidelityZoom(1);
     parts.loop.resetRestOnCentre();
     page.pane.sharpAnchor = null;
-    if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
-    page.hand.glide = null; if (keepGo) parts.play.clearPlay(); else parts.play.stopPlay(); parts.cuts.unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
+    disc.invalidateSharpAnchor();
+    putDown(keepGo);
     page.view.patZoom = 1;
     page.view.patLogZoom = 0;
-    if (disc.setDeep) disc.setDeep(null);
-    if (disc.setViewOffset) disc.setViewOffset(0, 0);
-    if (disc.setZoom) disc.setZoom(1);
+    disc.setDeep(null);
+    disc.setViewOffset(0, 0);
+    disc.setZoom(1);
     if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
     disc.stop(); disc.resetNames();
-    page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; parts.camera.clocksCamAnew();
+    parts.camera.standAnew();
     recentre(page.view.m);
     if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
     if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); parts.charts.openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
     if (page.view.m.kind === 'E') {
       const sub = euclidSubtype(page.view.m) || 'wallpaper';
       page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
-      if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
-      if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
+      disc.setEuclidSubtype(sub);
+      disc.setRiemannView(page.view.riemannView);
       parts.charts.syncRingCopies();
       parts.charts.syncLockY();
     }
@@ -308,7 +315,7 @@ export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
   }
 
   return {
-    centre, showCut, stepGlide, centreOnGen, centreOnWayId, wayHome, keptPlace, placeChosen, wayChosen, lightPlace,
+    putDown, centre, showCut, stepGlide, centreOnGen, centreOnWayId, wayHome, keptPlace, placeChosen, wayChosen, lightPlace,
     installRightClick,
   };
 }

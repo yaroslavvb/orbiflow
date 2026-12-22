@@ -54,6 +54,8 @@ export function createPageCamera({ page, ask, parts }) {
   // times the picture was stood anew, with no motion to say where it went.)
   const clocksCam = { M: [1, 0, 0, 0, 1, 0, 0, 0, 1], serial: 0 };
   const clocksCamAnew = () => { clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCam.serial++; };
+  /** The way the picture goes is counted from where it stands now. */
+  function standAnew() { page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew(); }
 
   // ---- what every move tells
 
@@ -91,7 +93,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   /** Where the hand is on the plane, and how far it reaches there; null where there is none. */
   function handFlat() {
-    const h = disc.hand ? disc.hand() : null, at = h ? disc.toPoint(h.x, h.y) : null;      // (pattern-gestures.js gives the disc its hand)
+    const h = disc.hand(), at = h ? disc.toPoint(h.x, h.y) : null;      // (pattern-gestures.js gives the disc its hand)
     return at && disc.scaleE > 0 ? { x: at.z[0], y: at.z[1], r: h.r / disc.scaleE } : null;
   }
   /** Hold a flat pattern where it may be (euclidean.js, fenceEuclid). → was it brought back? */
@@ -601,5 +603,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom };
 }

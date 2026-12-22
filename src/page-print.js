@@ -67,9 +67,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.copies.clocksSync();
     parts.charts.syncRingCopies();
     parts.play.syncAnimPause();
-    parts.meters.getSkipLog()?.onViewChange('print');
-    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
-    parts.meters.markViewSwitch();
+    parts.meters.viewChanged('print');
   }
 
   // The marks of the group, shown or hidden. They had a key in the bar from Fri 4 Dec 2026; since his note of Tue 8 Dec
