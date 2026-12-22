@@ -24,7 +24,7 @@
 //   default createFold(group, domain, mesh) -> Fold                 (SPEC 5.3)
 //   hingeKinematics(group, mesh, opts) -> { pose, pillow, ... }      (SPEC 5.4; the cross-cap builds on it)
 //   hingeSchedule(t, out) -> [theta, beta]                          the timing of this fold, reusable
-//   refineBoundary(group, domain, mesh) -> mesh                     the mesh with a finer outline
+//   refineBoundary(domain, mesh) -> mesh                            the mesh with a finer outline
 //
 // A point that lies ACROSS a crease from its nominal piece. The callers hand over points with a piece index that can
 // be off by one crease: a mesh vertex on a crease belongs to two pieces and its Float32 coordinates sit ~1e-7 to
@@ -37,6 +37,7 @@
 // side the height is the square root of a rounding error), well inside the 1e-6 of the SPEC.
 
 import { inverse, flatMap, meanOf, reachFrom, boxOf, polyArea } from '../geom.js';
+import { piecesAlong } from '../mesh.js';
 
 const PI = Math.PI;
 const MAX_REFLECT = 8;   // a point next to its cell is at most 6 reflections away (around the 6-fold corner of *632)
@@ -266,31 +267,13 @@ const BOUNDARY_STEP = 1 / 120;
  * The mesh with every boundary edge resampled k times finer (k per edge, the same for the two partners of a glued
  * pair; old sample j = new sample k·j).
  */
-export function refineBoundary(group, domain, mesh) {
-  const { poly, edges: E, warp } = domain, step = BOUNDARY_STEP * Math.sqrt(group.domainArea);
-  const H = poly.length, tmp = [0, 0];
-  const [cx, cy] = meanOf(poly);
+export function refineBoundary(domain, mesh) {
+  const step = BOUNDARY_STEP * domain.size;
   const boundary = mesh.boundary.map((b) => {
-    const i = b.edge, m = b.cells.length - 1;
-    const r = E[i].partner >= 0 && E[i].partner < i ? E[i].partner : i;          // the pair's first edge sets the count
-    const len = Math.hypot(poly[(r + 1) % H][0] - poly[r][0], poly[(r + 1) % H][1] - poly[r][1]);
-    const isMirror = E[i].kind === 'mirror';
-    const edgeStep = isMirror ? step * 0.1 : step;
-    const k = Math.min(isMirror ? 36 : 8, Math.ceil(len / m / edgeStep - 1e-6));
-    if (!(k > 1)) return b;
-    const M = m * k, pts = new Float32Array(2 * (M + 1)), cells = new Uint16Array(M + 1);
-    const a = poly[i], c = poly[(i + 1) % H];
-    for (let j = 0; j <= M; j++) {
-      if (j % k === 0) { pts[2 * j] = b.pts[(2 * j) / k]; pts[2 * j + 1] = b.pts[(2 * j) / k + 1]; cells[j] = b.cells[j / k]; continue; }
-      const t = j / M, sx = (1 - t) * a[0] + t * c[0], sy = (1 - t) * a[1] + t * c[1];
-      warp.fwd(sx, sy, tmp);
-      pts[2 * j] = tmp[0]; pts[2 * j + 1] = tmp[1];
-      // its piece: the one of the point nudged toward the inside of the tile (as mesh.js does for its own samples)
-      const dx = cx - sx, dy = cy - sy, l = Math.hypot(dx, dy) || 1;
-      warp.fwd(sx + (1e-6 * dx) / l, sy + (1e-6 * dy) / l, tmp);
-      cells[j] = mesh.locate(tmp[0], tmp[1]);
-    }
-    return { ...b, pts, cells };
+    const { edge: i, kind } = b, m = b.cells.length - 1, isMirror = kind === 'mirror';
+    const len = domain.edges[Math.min(i, domain.edges[i].partner)].len;          // the pair's first edge sets the count
+    const k = Math.min(isMirror ? 36 : 8, Math.ceil(len / m / (isMirror ? step * 0.1 : step) - 1e-6));
+    return k > 1 ? { ...b, pts: domain.along(i, m * k), cells: piecesAlong(domain, mesh.locate, i, m * k) } : b;
   });
   return { ...mesh, boundary };
 }
@@ -299,7 +282,7 @@ export default function createFold(group, domain, mesh) {
   const kin = hingeKinematics(group, mesh, { plump: PLUMP_OF[group.id] ?? PLUMP });
   const sched = [0, 0], closed = kin.pose(PI, 1);
   return {
-    mesh: refineBoundary(group, domain, mesh),
+    mesh: refineBoundary(domain, mesh),
     stops: [{ t: 0, label: 'flat' }, { t: 1, label: 'closed' }],
     duration: 6,
     at(t) {

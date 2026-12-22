@@ -214,7 +214,7 @@ const isoKey = (g) => {
  */
 export function replicationPlan(group, domain, opts = {}) {
   const T = { ...REP_TIMING, ...(opts.timing || {}) };
-  const seedA = opts.seedA || domain.seedActual || domain.seed;
+  const seedA = opts.seedA || domain.seed;
   const reach = opts.reach || Math.sqrt(group.domainArea);
   const region = opts.region, win = opts.window || region;
   const gens = domain.edges.map((e, i) => ({ i, g: e.g, motion: sidePairingMotion(group, e.g) }));

@@ -130,6 +130,16 @@ export function boxOf(poly) {
   return [x0, y0, x1, y1];
 }
 
+/** The box of the points x, y, x, y, …: [x0, y0, x1, y1], and of `box` with them when one is given. */
+export function boxOfXY(xy, box = [Infinity, Infinity, -Infinity, -Infinity]) {
+  let [x0, y0, x1, y1] = box;
+  for (let i = 0; i < xy.length; i += 2) {
+    const x = xy[i], y = xy[i + 1];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+}
+
 /** Twice the signed area of the triangle a, b, c of the points X (x, y, x, y, …), positive when counter-clockwise. */
 export function twiceArea(X, a, b, c) {
   return (X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a]);

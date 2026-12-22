@@ -250,13 +250,7 @@ export function find(group) {
   const toLocal = (x, y) => [((x - Ox) * ex + (y - Oy) * ey) / u, (-(x - Ox) * ey + (y - Oy) * ex) / u];
 
   // ---- the tile of the big comma: the page's default tile ---------------------------------------------------------
-  let tile = null;
-  if (group.presets && group.presets[0] && group.presets[0].seed) {
-    try { tile = buildDomain(group, { seed: group.presets[0].seed, metric: group.presets[0].metric }).poly.map((p) => toLocal(p[0], p[1])); } catch (err) { tile = null; }
-  }
-  if (!tile || tile.length < 3) throw new Error(`paisley: the group ${group.id} has no default tile`);
-  // (a clipped cell can repeat a corner: a corner with no side of its own would be no corner at all)
-  tile = tile.filter((p, i) => { const q = tile[(i + 1) % tile.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-7; });
+  const tile = buildDomain(group).poly.map((p) => toLocal(p[0], p[1]));
   /** A mark of the local frame, out in world coordinates: { pts: [[x, y], ...], hole: false }. */
   const toWorld = (mk) => {
     const pts = [];

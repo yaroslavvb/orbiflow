@@ -378,7 +378,7 @@ export default function createFold(group, domain, mesh) {
   /** The pillow coordinates (xi, eta, zeta) of a point of the tile. */
   const pillowOf = (x, y, cell) => { kin.pillow(x, y, cell, p); p[2] *= iz; return p; };
 
-  const drawn = refineBoundary(group, domain, refineNearRim(mesh, yc, hy));
+  const drawn = refineBoundary(domain, refineNearRim(mesh, yc, hy));
   const { nearReach, lift } = nearPart(drawn, pillowOf), T = CREASE;
   const frame = { xc, yc, hx, hy, hz }, zip = zipOf(frame, T, nearReach, lift);
   /** A map of zipOf's as a map of the tile. */

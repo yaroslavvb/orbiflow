@@ -2,7 +2,7 @@
 
 import { BY_ID, GROUPS, latticeCoords } from './vendor/folding/groups.js';
 import { apply, meanOf, twiceArea } from './vendor/folding/geom.js';
-import { buildDomain, makeWarp } from './vendor/folding/domain.js';
+import { buildDomain } from './vendor/folding/domain.js';
 import { buildMesh } from './vendor/folding/mesh.js';
 import { createFold, foldMeshOptions } from './vendor/folding/folds/index.js';
 import { CREASE } from './vendor/folding/folds/crosscap.js';
@@ -136,12 +136,10 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
     sc.seenTop = seenTop(sc);
     return sc;
   }
-  const group = BY_ID[id];
-  const p = group.presets[0];
-  const domain = buildDomain(group, { seed: p.seed.slice(), metric: p.metric ? p.metric.slice() : undefined, warp: makeWarp(group, 0) });
+  const group = BY_ID[id], domain = buildDomain(group);
   const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)));
   const M = fold.mesh, n = M.n;                     // (draw from the fold's mesh: a fold may hand back a finer one)
-  const size = domain.size || Math.sqrt(group.domainArea);
+  const size = domain.size;
   let print = null;
   try { print = printFor(group, pattern) || null; } catch { print = null; }
 
@@ -411,7 +409,7 @@ export function tilingOf(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp) return tilingOfHyp(scene);
   const { group, domain } = scene;
-  const seedA = domain.seedActual || (domain.warp && typeof domain.warp.fwd === 'function' ? domain.warp.fwd(domain.seed[0], domain.seed[1]) : domain.seed);
+  const seedA = domain.seed;
   let reach = 0;
   for (const o of domain.outline(1e9)) for (let i = 0; i < o.pts.length; i += 2) reach = Math.max(reach, Math.hypot(o.pts[i] - seedA[0], o.pts[i + 1] - seedA[1]));
   const h = group.viewHalf || 1.2, c = group.center || [0, 0], E = 0.6 * h;
