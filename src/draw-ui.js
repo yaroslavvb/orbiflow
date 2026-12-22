@@ -34,7 +34,7 @@
 import { toward, beginLine, extendLine, slide } from './draw-geom.js';
 import {
   undo, redo, canUndo, canRedo, clearDrawing, thinLine, makeStroke, makeElement, addItem, replaceItem, replaceItems,
-  removeItems, foldItem, foldedItems, unfolded, hitItems, packDrawing, unpackDrawing, starterDrawing, copyNear, gripOn, sameCopy, movedItem, sizedItem,
+  removeItems, foldItem, foldedItems, unfolded, hitItems, packDrawing, unpackDrawing, starterDrawing, copyNear, gripOn, sameCopy, movedItem, sizedItem, movesByItself,
 } from './draw-model.js';
 import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from './draw-motion.js';
 import { inkCss } from './draw-view.js';
@@ -101,6 +101,8 @@ export function createDrawUi(deps) {
   if (!doc || !bar || !view) return none;
   const store = deps.store || null;
   const isOn = () => !!(deps.isOn && deps.isOn());
+  const isDark = () => (deps.dark ? !!deps.dark() : true);
+  const redraw = () => { if (deps.redraw) deps.redraw(); };
 
   // ---- what is chosen ---------------------------------------------------------------------------------------
   const chosen = { tool: 'pen', ink: 'c0', sizePx: 6, alpha: 1, beads: 0, spokes: 5, turns: 1, balls: 2, rings: 1 };
@@ -212,9 +214,8 @@ export function createDrawUi(deps) {
   const rowOpts = el(doc, 'div', { class: 'draw-row draw-opts' });
   const rowActs = el(doc, 'div', { class: 'draw-row draw-acts' });
   const rowState = el(doc, 'div', { class: 'draw-row draw-state' });
-  const undoKey = el(doc, 'button', { class: 'draw-key', type: 'button', 'aria-label': 'Undo', title: 'Undo' }, svg(ICONS.undo));
-  const redoKey = el(doc, 'button', { class: 'draw-key', type: 'button', 'aria-label': 'Redo', title: 'Redo' }, svg(ICONS.redo));
-  const clearKey = el(doc, 'button', { class: 'draw-key', type: 'button', 'aria-label': 'Clear', title: 'Clear' }, svg(ICONS.clear));
+  const actKey = (name, icon) => el(doc, 'button', { class: 'draw-key', type: 'button', 'aria-label': name, title: name }, svg(icon));
+  const undoKey = actKey('Undo', ICONS.undo), redoKey = actKey('Redo', ICONS.redo), clearKey = actKey('Clear', ICONS.clear);
   const chip = el(doc, 'span', { class: 'draw-chip', role: 'status', 'aria-live': 'polite' });
   // (said only where the browser did not keep his drawing: saveNow)
   const lost = el(doc, 'span', { class: 'draw-chip draw-lost', role: 'status', 'aria-live': 'polite' }, 'not kept');
@@ -322,7 +323,7 @@ export function createDrawUi(deps) {
   const setOpt = (type, key, own, v) => {
     chosen[key] = v; keepChosen();
     const it = pickedItem();
-    if (it && it.type === type && cur && it[own] !== v) { mine(); replaceItem(cur, it.id, { ...it, [own]: v }); changed('option'); }
+    if (it && it.type === type && cur && it[own] !== v) putInPlace(it.id, { ...it, [own]: v }, 'option');
   };
   const turnsText = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2));
   /**
@@ -346,9 +347,11 @@ export function createDrawUi(deps) {
   const OPTS = { pen: ['beads'], wheel: ['spokes', 'turns'], cannon: ['balls'], pulse: ['rings'], hand: [], eraser: [] };
   const typeOfTool = (t) => (t === 'pen' ? 'stroke' : t);
 
+  /** The assignment that is up, or null: what the first inks of the row are the colours of. */
+  const tcUp = () => (curSet && curSet.on ? curSet.tc : null);
   function inkRow() {
     rowInks.textContent = '';
-    const tc = curSet && curSet.on ? curSet.tc : null, n = tc && tc.n > 1 ? tc.n : 0, dark = deps.dark ? !!deps.dark() : true;
+    const tc = tcUp(), n = tc && tc.n > 1 ? tc.n : 0, dark = isDark();
     const add = (ink, label) => {
       const b = el(doc, 'button', { class: 'draw-ink', type: 'button', role: 'radio', 'data-ink': ink, 'aria-checked': String(chosen.ink === ink), 'aria-label': label, title: label });
       b.style.setProperty('--draw-ink', inkCss(ink, tc, 0, dark));
@@ -382,7 +385,7 @@ export function createDrawUi(deps) {
       if (isOwnInk(chosen.ink)) { ownLab.dataset.on = '1'; ownLab.style.setProperty('--draw-ink', chosen.ink); }
       else { delete ownLab.dataset.on; ownLab.style.removeProperty('--draw-ink'); }
     }
-    const tc = curSet && curSet.on ? curSet.tc : null, dark = deps.dark ? !!deps.dark() : true;
+    const tc = tcUp(), dark = isDark();
     for (const dot of [sizeDot, moreDot]) {
       dot.style.setProperty('--draw-ink', inkCss(chosen.ink, tc, 0, dark));
       dot.style.setProperty('--draw-d', `${clamp(chosen.sizePx, 2, 22)}px`);
@@ -457,14 +460,12 @@ export function createDrawUi(deps) {
     chosen.tool = t; keepChosen();
     const it = pickedItem();
     if (it && it.type !== typeOfTool(t)) pick(null);
-    syncBar();
-    view.touch();
-    if (deps.redraw) deps.redraw();
+    showPicked();
   }
   function setInk(ink) {
     chosen.ink = ink; keepChosen();
     const it = pickedItem();
-    if (it && cur && it.ink !== ink && chosen.tool !== 'eraser' && chosen.tool !== 'hand') { mine(); replaceItem(cur, it.id, { ...it, ink }); changed('ink'); }
+    if (it && cur && it.ink !== ink && chosen.tool !== 'eraser' && chosen.tool !== 'hand') putInPlace(it.id, { ...it, ink }, 'ink');
     syncBar();
   }
   sizeIn.addEventListener('input', () => { chosen.sizePx = Number(sizeIn.value) || 6; keepChosen(); syncBar(); });
@@ -473,11 +474,17 @@ export function createDrawUi(deps) {
   /** The drawing has changed: the picture, the store, the bar. */
   function changed(what) {
     view.touch();
-    if (deps.redraw) deps.redraw();
+    redraw();
     save();
     syncBar();
     if (deps.onAct) deps.onAct(what);
   }
+  /** Another thing is chosen, or none, and the drawing is as it was: the bar, and the ring in the picture. */
+  function showPicked() { syncBar(); view.touch(); redraw(); }
+  /** A thing he has made goes into the drawing, and is the one that is chosen: one step of undo. */
+  function addMade(item) { mine(); addItem(cur, item); pick(item.id); changed(item.type); }
+  /** `next` in the place of the thing of this id: one step of undo. */
+  function putInPlace(id, next, what) { mine(); replaceItem(cur, id, next); changed(what); }
   const afterHistory = () => { if (pickedId && !cur.items.some((x) => x.id === pickedId)) pick(null); };
   const doUndo = () => { if (cur && !solving && undo(cur)) { mine(); afterHistory(); changed('undo'); } };
   const doRedo = () => { if (cur && !solving && redo(cur)) { mine(); afterHistory(); changed('redo'); } };
@@ -503,11 +510,7 @@ export function createDrawUi(deps) {
     view.setLive(null);
     if (!keep || !cur) return;
     const item = makeStroke(curKind, thinLine(curKind, s.line.raw, THIN_PX / s.scale), s.style);
-    if (!item) return;
-    mine();
-    addItem(cur, item);
-    pick(item.id);
-    changed('stroke');
+    if (item) addMade(item);
   }
 
   /** What stands under the eraser goes; 1 where something went (one step of undo), else 0. */
@@ -536,14 +539,10 @@ export function createDrawUi(deps) {
     }
     return makeElement(kind, 'pulse', s.P, D, { ...base, w, n: chosen.rings, speed: tap ? PULSE_TAP_PX / s.scale : far, life: 1 });
   }
-  const showStanding = (fr, item, type) => {
+  /** A thing as the hand has it now; `hide`: in place of the one that stands (which is not drawn meanwhile), its id in a set. */
+  const showInHand = (fr, item, hide = null) => {
     const f = foldItem(item, fr.set, fr.locate);
-    view.setLive({ items: [f], ways: type === 'cannon' ? [f] : [], rev: ++liveRev });
-  };
-  /** The chosen thing as the hand has it now, in place of the one that stands (which is not drawn meanwhile). */
-  const showHeld = (fr, item) => {
-    const f = foldItem(item, fr.set, fr.locate);
-    view.setLive({ items: [f], ways: item.type === 'cannon' ? [f] : [], hide: new Set([item.id]), rev: ++liveRev });
+    view.setLive({ items: [f], ways: item.type === 'cannon' ? [f] : [], hide, rev: ++liveRev });
   };
 
   /**
@@ -575,7 +574,7 @@ export function createDrawUi(deps) {
    */
   function letGo() {
     if (stroke) endStroke(true);
-    if (stand) { const s = stand; stand = null; view.setLive(null); if (s.type !== 'eraser' && deps.redraw) deps.redraw(); }
+    if (stand) { const s = stand; stand = null; view.setLive(null); if (s.type !== 'eraser') redraw(); }
     penId = null;
   }
   function onPaintStart(at, pointerId, xy, t, ev) {
@@ -602,7 +601,7 @@ export function createDrawUi(deps) {
       view.setLive({ parts: stroke.line.parts, style: stroke.style, rev: ++liveRev });
       return;
     }
-    if (tool === 'wheel' || tool === 'cannon' || tool === 'pulse') {
+    if (movesByItself(tool)) {
       // (the thing that is chosen is in the hand where the press is on its middle or on its end, the two places the
       // picture marks on one copy of it: the middle carries it, the end gives it its size and its heading again. His
       // note, Mon 14 Dec 2026, 16:26: "I need to have editing for the wheels, like selecting a wheel. I should be
@@ -618,7 +617,7 @@ export function createDrawUi(deps) {
         const near = on.near;
         stand.same = hit.id === pickedId && !!near && sameCopy(fr.kind, hit, near.M, pickedM, sameTol(fr.set));
         stand.copy = near ? near.M : null;
-      } else { stand.item = standing(fr, stand, u.P); if (stand.item) showStanding(fr, stand.item, tool); }
+      } else { stand.item = standing(fr, stand, u.P); if (stand.item) showInHand(fr, stand.item); }
     }
   }
   /** One more place of the line under the pen; true where the line grew by it. */
@@ -658,12 +657,12 @@ export function createDrawUi(deps) {
       const g = stand.grip, next = g.what === 'move'
         ? movedItem(fr.kind, stand.of, g.M, slide(fr.kind, stand.P, u.P))
         : sizedItem(fr.kind, stand.of, g.M, u.P, SIZE_LEAST_PX / stand.scale);
-      if (next) { stand.item = next; showHeld(fr, next); }
+      if (next) { stand.item = next; showInHand(fr, next, new Set([next.id])); }
       return;
     }
     stand.hit = null;
     stand.item = standing(fr, stand, u.P);
-    if (stand.item) showStanding(fr, stand.item, stand.type);
+    if (stand.item) showInHand(fr, stand.item);
   }
   /**
    * The hand has let go. Or a second finger has come down (pattern-gestures.js ends the first finger's stroke with no
@@ -692,24 +691,15 @@ export function createDrawUi(deps) {
       if (taken && cur && s.took) { for (let i = 0; i < s.took; i++) undo(cur); cur.future.length = Math.max(0, cur.future.length - s.took); changed('erase-back'); }
       return;
     }
-    if (!cur || taken) { if (deps.redraw) deps.redraw(); return; }
-    if (s.grip && s.item) {
-      // (the chosen thing where the hand left it: one step of undo. What Solve had found for it is to find again)
-      mine();
-      replaceItem(cur, s.of.id, s.item);
-      changed(s.grip.what);
-      return;
-    }
+    if (!cur || taken) { redraw(); return; }
+    // (the chosen thing where the hand left it: one step of undo. What Solve had found for it is to find again)
+    if (s.grip && s.item) { putInPlace(s.of.id, s.item, s.grip.what); return; }
     // (a press that did not move: on a thing of this kind it chooses that thing, with its two places on the copy
     // under the press; on the copy of the chosen one that has them it lets the thing go, so that the ring and the two
     // places leave the picture. No press on a thing does nothing)
-    if (s.grip) { if (s.moved <= slopOf(s.hand)) pick(null); syncBar(); view.touch(); if (deps.redraw) deps.redraw(); return; }
-    if (s.hit) { if (s.hit === pickedId && s.same) pick(null); else pick(s.hit, s.copy); syncBar(); view.touch(); if (deps.redraw) deps.redraw(); return; }
-    if (!s.item) return;
-    mine();
-    addItem(cur, s.item);
-    pick(s.item.id);
-    changed(s.type);
+    if (s.grip) { if (s.moved <= slopOf(s.hand)) pick(null); showPicked(); return; }
+    if (s.hit) { if (s.hit === pickedId && s.same) pick(null); else pick(s.hit, s.copy); showPicked(); return; }
+    if (s.item) addMade(s.item);
   }
 
   // ---- Solve ------------------------------------------------------------------------------------------------
@@ -771,7 +761,7 @@ export function createDrawUi(deps) {
           items.push(restand(fr.set, fr.locate, { ...p.f, speed: st.len / p.f.life, closed: null }, st.q, st.dir));
         }
         view.setLive({ items, ways: items, hide, rev: ++liveRev });
-        if (deps.redraw) deps.redraw();
+        redraw();
         chip.textContent = `step ${Math.min(k, most - 1)} · gap ${gapText(gap)}`;
         if (k >= most - 1) { setTimeout(() => { solveKey.disabled = false; done(finish()); }, 2 * SOLVE_STEP_MS); return; }
         solving.k++;
@@ -792,6 +782,12 @@ export function createDrawUi(deps) {
   }
   if (doc.addEventListener) doc.addEventListener('keydown', onKey);
 
+  /** For a check: a press at this place of the window, { fr (the piece), pl (the place in the picture), u (under the hand, or null) }. */
+  function pressAt(clientX, clientY) {
+    const fr = frame(), pl = fr && deps.placeOf ? deps.placeOf({ clientX, clientY }) : null;
+    return { fr, pl, u: pl ? under(fr, pl.at) : null };
+  }
+
   inkRow();
   syncBar();
 
@@ -801,7 +797,7 @@ export function createDrawUi(deps) {
     onPaintStart, onPaintMove, onPaintEnd,
     itemsFor,
     /** The thing the bar's counts belong to, for the view to ring (a moving thing, while its own tool is up). */
-    picked: () => (isOn() && pickedId && chosen.tool !== 'hand' && chosen.tool !== 'eraser' && chosen.tool !== 'pen' ? pickedId : null),
+    picked: () => (isOn() && pickedId && movesByItself(chosen.tool) ? pickedId : null),
     /** And the copy of it that shows the two places a hand takes it by: the pattern's symmetry to that copy, or null for the copy he made. */
     pickedCopy: () => pickedM,
     /** The print, the surface, the assignment or the theme has changed. */
@@ -833,13 +829,13 @@ export function createDrawUi(deps) {
     },
     /** For a check: what a press at this place of the window would take the chosen thing by, 'move', 'size' or ''. */
     gripAt: (clientX, clientY) => {
-      const fr = frame(), pl = fr && deps.placeOf ? deps.placeOf({ clientX, clientY }) : null, u = pl ? under(fr, pl.at) : null, own = pickedItem();
+      const { fr, u } = pressAt(clientX, clientY), own = pickedItem();
       const g = u && own && own.type === chosen.tool ? gripOf(fr, own, u) : null;
       return g ? g.what : '';
     },
     /** For a check: the things of the tool in hand that a press at this place of the window would be on (a tap there chooses the first), their ids. */
     hitAt: (clientX, clientY) => {
-      const fr = frame(), pl = fr && deps.placeOf ? deps.placeOf({ clientX, clientY }) : null, u = pl ? under(fr, pl.at) : null;
+      const { fr, u } = pressAt(clientX, clientY);
       if (!u || !cur) return [];
       return hitItems(folded(), fr.set, fr.locate, u.P, HIT_PX / u.scale).filter((id) => { const x = cur.items.find((y) => y.id === id); return !!x && x.type === chosen.tool; });
     },
@@ -848,7 +844,7 @@ export function createDrawUi(deps) {
      * of the window, [x, y]; null where the press is on no thing of the tool in hand, or the picture does not show it.
      */
     copyAt: (clientX, clientY) => {
-      const fr = frame(), pl = fr && deps.placeOf ? deps.placeOf({ clientX, clientY }) : null, u = pl ? under(fr, pl.at) : null;
+      const { fr, pl, u } = pressAt(clientX, clientY);
       const on = u && cur ? tapOn(fr, u, chosen.tool) : null, s = on && on.near ? fr.screenAt(on.near.at) : null;
       return s ? [clientX - pl.xy[0] + s[0], clientY - pl.xy[1] + s[1]] : null;
     },
