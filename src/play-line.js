@@ -20,7 +20,8 @@ import {
   FUNNEL_DEPTH_MAX,
 } from './model.js';
 import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, leftOf, posOf, unitLn, pointOn, slideOn } from './hyp.js';
-import { tidyHigh, locate, tilesWithin } from './tree.js';
+import { tidyHigh, locate } from './tree.js';
+import { tilesWithin } from './tile-walk.js';
 import { extractTileFeats } from './pattern.js';
 import { linesOf, cuspReach } from './weave.js';
 import { leadUpright } from './play.js';

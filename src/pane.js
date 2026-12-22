@@ -1,7 +1,8 @@
 // pane.js — Extracts a convex Dirichlet tile (with glued edges and spinor maps) from tree.js for the Poincaré pane.
 
 import { FLIP_X, mul, inv, apply, det, dist, toOrigin } from './hyp.js';
-import { tilesWithin, areaOf, areaOfState, geometry, cusped, funnelled } from './tree.js';
+import { tilesWithin } from './tile-walk.js';
+import { areaOf, areaOfState, geometry, cusped, funnelled } from './tree.js';
 import { GH } from './vendor/psu.js';
 import { makeDomain } from './vendor/sym/domains.js';
 import { analyse } from './vendor/sym/orbifold.js';

@@ -1,7 +1,7 @@
 // Feature positions shared by the tiling and jet anchors. Ordinary hyperbolic
 // surfaces have a separate walk in each caller, over visible tiles or anchors.
 import { apply, mul, neg, posOf, ROT_PI } from './hyp.js';
-import { elementaryTiles } from './tree.js';
+import { elementaryTiles } from './tile-walk.js';
 import { sceneFlat } from './flat.js';
 import { sceneEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';

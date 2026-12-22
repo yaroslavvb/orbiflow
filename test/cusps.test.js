@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mul, mulAll, apply, inv, I3, matDiff, dist, mdot, fromDisc, horo, horoDist, tx, ORIGIN, TAU } from '../src/hyp.js';
 import { hexagon, seamLength, thirdFrom, exists, inside } from '../src/pants.js';
-import { defaultState, geometry, checkState, areaOf, isHyperbolic, locate, tilesNear, coshGap, conePoint, reroot, TileSet } from '../src/tree.js';
+import { defaultState, geometry, checkState, areaOf, isHyperbolic, locate, conePoint, reroot } from '../src/tree.js';
+import { tilesNear, coshGap } from '../src/tile-walk.js';
+import { TileSet } from '../src/tile-set.js';
 import { rng, randomState } from './support.js';
 
 const INF = Infinity;

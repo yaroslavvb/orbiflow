@@ -2,7 +2,8 @@
 // h:oo supplies the cuts and their order. Pattern supplies the actual metric.
 import { I3, inv, matDiff, mul, mulAll } from './hyp.js';
 import { glue } from './pants.js';
-import { coshGap, TileSet } from './tree.js';
+import { coshGap } from './tile-walk.js';
+import { TileSet } from './tile-set.js';
 import { planPhases, progress } from './unfold-copies.js';
 import { classify, translationAlong } from './vendor/folding/hyperbolic/h2.js';
 

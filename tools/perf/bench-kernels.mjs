@@ -8,7 +8,7 @@
 //   bun  tools/perf/bench-kernels.mjs [--json] [--filter <regex>] [--iters <N>]
 
 import { makeModel, parseSignature, cutsOf, piecesOf, featuresOf, doCut, setLen, setTw } from '../../src/model.js';
-import { createIncrementalTiler, fullRebuild, makeAhead } from '../../src/tree.js';
+import { createIncrementalTiler, fullRebuild, makeAhead } from '../../src/tiler.js';
 import { scene, extractTileFeats, rims, setSceneDefer } from '../../src/pattern.js';
 import { buildFluidDomain } from '../../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../../src/jets.js';

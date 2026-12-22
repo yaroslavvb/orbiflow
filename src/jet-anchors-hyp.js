@@ -3,7 +3,9 @@
 
 import { mul, apply, mdot, horo, rot, det, dist, frameToward, tx, FLIP_X, I3, ORIGIN } from './hyp.js';
 import { cornerFrame } from './collars-h.js';
-import { TileSet, coshGap, tileHere } from './tree.js';
+import { TileSet } from './tile-set.js';
+import { coshGap } from './tile-walk.js';
+import { tileHere } from './tree.js';
 import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { featuresOf } from './model.js';
 

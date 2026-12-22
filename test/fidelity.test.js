@@ -3320,7 +3320,7 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
   // 6. Tiler epoch + stepDist sync prevents "the view was set anew" / "the view jumped" fullRebuild after multi-epoch drag on domain-gl
   {
     const { makeModel, parseSignature, shift, settle } = await import('../src/model.js');
-    const { createIncrementalTiler } = await import('../src/tree.js');
+    const { createIncrementalTiler } = await import('../src/tiler.js');
     const { apply, tx } = await import('../src/hyp.js');
     const m = makeModel(parseSignature('3333'));
     const tiler = createIncrementalTiler();

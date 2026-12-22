@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dist, mdot } from '../src/hyp.js';
-import { defaultState, geometry, tilesWithin, checkState, pieces, partOf, cloneState, setTwist, setLength } from '../src/tree.js';
+import { defaultState, geometry, checkState, pieces, partOf, cloneState, setTwist, setLength } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
 import { cut, join, canCut, findArc, SLIP_MAX } from '../src/carve.js';
 import { decode } from '../src/model.js';
 import { rng, SIGS, randomState } from './support.js';

@@ -12,12 +12,7 @@
 
 import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import {
-  defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh, tubeView,
-  cusped, funnelled, funnelAt, checkState, centreView, homeRoot, tileHere, locate,
-  isCross, mirrorsIn, advanceStar238cPerm,
-  LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL,
-} from './tree.js';
+import { defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, tileHere, locate, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3 } from './gl-math.js';
 import {

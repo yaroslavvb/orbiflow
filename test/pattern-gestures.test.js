@@ -7,7 +7,7 @@ import { dispatchUiNoop } from '../src/key-note.js';
 import { makeModel, parseSignature, shift, settle, restand, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
 import { weave, linesOf } from '../src/weave.js';
 import { scene } from '../src/pattern.js';
-import { tilesWithin } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
 import { lapOf } from '../src/play.js';
 import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
 import { rosetteTurn } from '../src/euclidean.js';

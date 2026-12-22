@@ -9,7 +9,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, mdot, dist, det, tx } from '../src/hyp.js';
-import { tilesWithin, geometry } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
+import { geometry } from '../src/tree.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, setLen, setTw, encode, decode } from '../src/model.js';
 import { scene, rims, neckDepth, NECK_SHARE, FUNNEL_DEEP, RMAX, OVERLAP } from '../src/pattern.js';
 import { printOf, CELL_PRINTS } from '../src/prints.js';

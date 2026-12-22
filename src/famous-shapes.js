@@ -21,7 +21,8 @@
 //   famousInfo(model)               -> { name, label, quotient, tilesPerDomain, exact, shape } there, or null
 
 import { decode } from './model.js';
-import { geometry, cloneState, tilesWithin } from './tree.js';
+import { geometry, cloneState } from './tree.js';
+import { tilesWithin } from './tile-walk.js';
 import { I3, apply, mul, inv, mdot, mcross, unitLn, reflect, dist, det } from './hyp.js';
 import { clipConvex, normalsOf, wholeOf, partsOf, areaOf, fillStrand, hypLineStrand, innerSides, segsOf, shapeKey } from './hyp-pieces.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';

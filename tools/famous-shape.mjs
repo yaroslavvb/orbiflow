@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), src = (f) => path.join(here, '..', 'src', f);
 const { decode } = await import(src('model.js'));
-const { tilesWithin, geometry, cloneState } = await import(src('tree.js'));
+const { geometry, cloneState } = await import(src('tree.js'));
+const { tilesWithin } = await import(src('tile-walk.js'));
 const { mul, rot, I3, fromOrigin, det } = await import(src('hyp.js'));
 const { FAMOUS_SHAPES, triangleOf, miss } = await import(src('famous-shapes.js'));
 

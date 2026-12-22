@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weave, linesOf } from '../src/weave.js';
 import { setTw, setLen, refresh } from '../src/model.js';
-import { tilesNear } from '../src/tree.js';
+import { tilesNear } from '../src/tile-walk.js';
 import { mul, apply, mdot } from '../src/hyp.js';
 import { rng } from './support.js';
 import { model, copy, withCuts, shaken, lengths, inSight, setAll, numbersOf } from './_weave-helpers.js';

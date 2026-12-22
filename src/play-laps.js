@@ -9,7 +9,7 @@ import { lapOf } from './play.js';
 import { lockModelToLine } from './play-line.js';
 import { motionOf } from './play-ride.js';
 import { flipOf, mul, inv, tidy } from './hyp.js';
-import { tilesWithin } from './tree.js';
+import { tilesWithin } from './tile-walk.js';
 import { pan, restand } from './model.js';
 import { modelOfEuclid } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';

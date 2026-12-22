@@ -1,7 +1,8 @@
 // _carve-helpers.js — what the tests of the Cut share (carve.test.js, carve-extreme.test.js): every copy of every cone
 // point near the centre, whether two such sets are the same pattern, and a pick at random from a list.
 import { apply, dist } from '../src/hyp.js';
-import { geometry, tilesWithin } from '../src/tree.js';
+import { geometry } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
 
 /** Every copy of every cone point within the distance R of the centre: [[points of feature 0], ...]. */
 export function copies(st, R) {

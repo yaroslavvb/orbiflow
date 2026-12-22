@@ -4,7 +4,8 @@ import { settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { apply, mul, inv, dist } from './hyp.js';
-import { keyOf, cusped, funnelled, sameMat9 } from './tree.js';
+import { keyOf, cusped, funnelled } from './tree.js';
+import { sameMat9 } from './gl-math.js';
 import { tileOf, spinorOf } from './pane.js';
 import { createPattern } from './vendor/motion/pattern-ext.js';
 

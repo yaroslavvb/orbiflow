@@ -7,7 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mul, apply, inv, dist, mdot, mcross, unitLn, fromDisc, reflect, rot, tx, horoDist, ORIGIN, TAU } from '../src/hyp.js';
-import { defaultState, geometry, checkState, pieces, reroot, keyOf, cusped, locate, TileSet } from '../src/tree.js';
+import { defaultState, geometry, checkState, pieces, reroot, keyOf, cusped, locate } from '../src/tree.js';
+import { TileSet } from '../src/tile-set.js';
 import { cut } from '../src/carve.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setLen, setTw, encode, decode, sigText, sigToken, shift, settle, fence, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
 import { friezeOf, FRIEZES } from '../src/signature.js';

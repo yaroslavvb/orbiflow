@@ -95,6 +95,9 @@ export function inv3(M, out = new Array(9)) {
   return out;
 }
 
+/** Whether two 3x3 matrices are the same to the last bit (no matrix is the same as none). */
+export const sameMat9 = (a, b) => !!(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3] && a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[7] === b[7] && a[8] === b[8]);
+
 /** Maximum elementwise absolute difference between two 3x3 matrices `A` and `B`. */
 export function maxAbsDiff3(A, B) {
   let m = 0;

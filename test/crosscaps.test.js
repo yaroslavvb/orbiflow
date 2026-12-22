@@ -4,10 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { I3, ORIGIN, TAU, mul, mulAll, inv, apply, det, dist, mdot, tx, rot, fromDisc, matDiff, ROT_PI } from '../src/hyp.js';
-import {
-  defaultState, geometry, stepOf, checkState, isHyperbolic, areaOf, isCross, isMirror,
-  tilesWithin, tilesNear, reroot, setTwist, setLength, pieces, partKeys, keyOf, CROSS0,
-} from '../src/tree.js';
+import { defaultState, geometry, stepOf, checkState, isHyperbolic, areaOf, isCross, isMirror, reroot, setTwist, setLength, pieces, partKeys, keyOf, CROSS0 } from '../src/tree.js';
+import { tilesWithin, tilesNear } from '../src/tile-walk.js';
 import { cut, join, canCut } from '../src/carve.js';
 import { tileOf, surfaceArea } from '../src/pane.js';
 import { scene, rims } from '../src/pattern.js';

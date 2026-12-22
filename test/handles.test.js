@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, inv, mdot, fromDisc, dist, mul, TAU } from '../src/hyp.js';
-import { defaultState, geometry, tilesWithin, checkState, pieces, cloneState, reroot, keyOf, partKeys, isWaist, WAIST0 } from '../src/tree.js';
+import { defaultState, geometry, checkState, pieces, cloneState, reroot, keyOf, partKeys, isWaist, WAIST0 } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
 import { cut, canCut, join, landmarks } from '../src/carve.js';
 import { makeModel, parseSignature, featuresOf, cutsOf, piecesOf, doCut, setLen, setTw, encode, decode, sigText } from '../src/model.js';
 import { scene } from '../src/pattern.js';

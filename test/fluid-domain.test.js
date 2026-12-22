@@ -58,7 +58,8 @@ import {
   featuresOf,
   refresh,
 } from '../src/model.js';
-import { geometry, tilesWithin } from '../src/tree.js';
+import { geometry } from '../src/tree.js';
+import { tilesWithin } from '../src/tile-walk.js';
 import { scene } from '../src/pattern.js';
 import { fluidSubstepsForQueue, buildSubstepSplatQueue } from '../src/fluid-domain-splats.js';
 import { buildJets, jetPackets } from '../src/jets.js';

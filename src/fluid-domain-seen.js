@@ -1,7 +1,7 @@
 // fluid-domain-seen.js — the places a walk over the copies of a piece has been to: a hash of points of the hyperboloid, each
 // with its parity. A pool of them, and one of tree.js's sets of tiles, so that a walk allocates none.
 
-import { TileSet } from './tree.js';
+import { TileSet } from './tile-set.js';
 
 function seenHash(ix, iy, fl) {
   let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(fl, 1597334677)) | 0;

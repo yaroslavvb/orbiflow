@@ -17,7 +17,10 @@
 
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
+import { tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { tileHere, cuspMiddle, twinBorder, seamsMirror } from './tree.js';
+import { TileSet } from './tile-set.js';
+import { createIncrementalTiler } from './tiler.js';
 import { flag } from './flags.js';
 import { featureScene } from './feature-scene.js';
 import { neighboursFlat, modelOf } from './flat.js';

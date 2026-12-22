@@ -5,10 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TAU, apply, inv, det, dist, mdot, fromDisc, ORIGIN } from '../src/hyp.js';
-import {
-  defaultState, geometry, checkState, isHyperbolic, areaOf, isArc, isMirror, isCross, isFunnel,
-  funnelled, cusped, funnelAt, tilesWithin, tilesNear, reroot, setTwist, setLength,
-} from '../src/tree.js';
+import { defaultState, geometry, checkState, isHyperbolic, areaOf, isArc, isMirror, isCross, isFunnel, funnelled, cusped, funnelAt, reroot, setTwist, setLength } from '../src/tree.js';
+import { tilesWithin, tilesNear } from '../src/tile-walk.js';
 import { canCut, join } from '../src/carve.js';
 import { tileOf, surfaceArea } from '../src/pane.js';
 import { scene, rims } from '../src/pattern.js';

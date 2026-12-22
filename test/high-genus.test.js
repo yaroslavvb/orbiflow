@@ -3,9 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { I3, TAU, mul, dist, turnAbout, matDiff } from '../src/hyp.js';
-import {
-  defaultState, geometry, checkState, areaOf, conePoint, tilesNear, reroot, incidence,
-} from '../src/tree.js';
+import { defaultState, geometry, checkState, areaOf, conePoint, reroot, incidence } from '../src/tree.js';
+import { tilesNear } from '../src/tile-walk.js';
 import { tileOf, surfaceArea } from '../src/pane.js';
 import { scene, rims } from '../src/pattern.js';
 import { printOf, CELL_PRINTS, rippleStep } from '../src/prints.js';

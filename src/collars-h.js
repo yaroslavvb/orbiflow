@@ -3,7 +3,9 @@
 // Re-exported verbatim from pattern.js so all existing importers remain unbroken.
 
 import { I3, mul, apply, inv, mdot, dist, frameToward, tx, rot, ty, horo, horoDist, offAxis, ORIGIN } from './hyp.js';
-import { TileSet, inCollar, coshGap, twinBorder } from './tree.js';
+import { TileSet } from './tile-set.js';
+import { inCollar, twinBorder } from './tree.js';
+import { coshGap } from './tile-walk.js';
 import { gapTo, _segStart as segStart } from './carve.js';
 import { pickEuclid } from './euclidean.js';
 import { pickSphere } from './sphere.js';

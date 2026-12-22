@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { weave, linesOf, bandOf, W0 } from '../src/weave.js';
 import { makeModel, parseSignature, decode, cutsOf, piecesOf, doCut, setTw, setLen, rangeOf, refresh } from '../src/model.js';
-import { tilesNear } from '../src/tree.js';
+import { tilesNear } from '../src/tile-walk.js';
 import { modelOf } from '../src/flat.js';
 
 export const FIRST = 'k=oo33&p=bBc.0ad.cde.e1A&c=2_0.264_1_o0/2_0_2_o1/3.6_0.13428_0/2.17_-0.218_3/7.10763_-0.22626_0&a=1.703_-1.8401_-0.1832_0.5611_0_0&v=2_2.9458910147_1.0816600607_3.0690270852';
