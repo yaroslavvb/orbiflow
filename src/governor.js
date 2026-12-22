@@ -175,9 +175,10 @@ export function createGovernor(opts = {}) {
 
   // The level somebody asked for, or let go (`prevTier`: the one before): its knobs are set in any case.
   function settleTier(prevTier) {
-    if (tier === prevTier) { setKnobsOf(tier); return; }
+    setKnobsOf(tier);
+    if (tier === prevTier) return;
     transitions++;
-    showTier();
+    onTierChange?.(snapshot());
   }
 
   // Asks a context for the card's name, until one answers. If nothing has moved the level yet, it starts where the class does.
