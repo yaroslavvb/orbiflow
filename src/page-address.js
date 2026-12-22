@@ -1,4 +1,9 @@
-// page-address.js — Pure URL/hash serialization & look parsing extracted from page.js.
+// page-address.js — the words of an address: what a page says of itself in its hash, and what an address says of a page.
+//
+//   fullAddress(state)          the surface's own code, and after it a word for each thing that is not as a page opened on
+//                               the bare address would have it: chartWords, printWords, placeWords, figureWords,
+//                               panelWords, playWords, in that order
+//   lookOf(hash, model, opts)   the same words read back
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { printedShape } from './printed-shapes.js';
@@ -17,11 +22,6 @@ import { encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
 
 /**
- * Is Decompose pressed on a page opened at an address that does not say? Where there is something of it to show: a
- * cut that was made (not a handle's waist, a mirror or a crown's neck, which are there from the start), or a feature
- * chosen. So an address written before Thu 3 Dec 2026 opens with its cuts' cards as it did, and a bare one stays bare.
- */
-/**
  * The place Reload goes to (page.js, centreAt) as a word of the address, `at=`: a named place's id (gen-names.js: f0,
  * k2, c3, c1-, c1+) with its sign spelt m or p, since an address reads + as a space. '' for none, or for no id.
  */
@@ -30,6 +30,11 @@ export const centreAtToken = (id) => (typeof id === 'string' && /^[fkc]\d{1,3}[-
 export const centreAtOf = (word) => (typeof word === 'string' && /^[fkc]\d{1,3}[pm]?$/.test(word) ? word.replace(/p$/, '+').replace(/m$/, '-') : null);
 
 export const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
+/**
+ * Is Decompose pressed on a page opened at an address that does not say? Where there is something of it to show: a
+ * cut that was made (not a handle's waist, a mirror or a crown's neck, which are there from the start), or a feature
+ * chosen. So an address written before Thu 3 Dec 2026 opens with its cuts' cards as it did, and a bare one stays bare.
+ */
 export const decByDefault = (model, chosen) => chosen || cutsOf(model).some(madeCut);
 /** What the address says of Decompose: nothing where it is as a page opened there would have it. */
 export const decFlagOf = (model, decomposing, hasSel) => (decomposing === decByDefault(model, hasSel) ? '' : 'dec=' + (decomposing ? 1 : 0));
@@ -91,126 +96,111 @@ export function ballOf(token) {
   return q.length === 4 && q.every(Number.isFinite) ? quatToMat3(q) : null;
 }
 
-/** Serialize the current page state into a hash address string. */
-export function fullAddress(state) {
-  const {
-    m,
-    viewOf,
-    fresh,
-    L,
-    chartKind,
-    sphereChart,
-    activeEuclidChart,
-    opensIn,
-    print,
-    marksOn,
-    marksDefault,
-    jetsLook,
-    jetsViscosity,
-    jetWells, jetStyle,
-    tc,
-    waveInks,
-    patZoom,
-    viewOffset,
-    deepZoom = null,
-    deepView = null,
-    deepPerm = null,
-    deepBaseUnit = 400,
-    riemannView,
-    stageView,
-    eye0,
-    sv,
-    unpainted,
-    sel,
-    mainTab,
-    defaultTabOf,
-    decomposing,
-    aboutToken,
-    toyAsked,
-    toy,
-    guestKind,
-    zipPos,
-    unfPos,
-    playPath,
-    centreAt,
-    isPlayingGo,
-    printPaused,
-    printTime,
-    debugParam = null,
-  } = state;
-  const base = encode(m), tok = endTokens(m), f = freshOf(fresh, base, tok, viewOf), parts = [base];
-  if (m.kind === 'H' && chartKind !== 'disc') parts.push('chart=' + chartKind);
-  // (a radial view's own number, where a hand has set it: its reach, or the soft disc's pull)
-  if (m.kind === 'H' && isRadialChart(chartKind) && Math.abs(radialParam(chartKind) - radialStartNow(chartKind)) > 1e-9) {
-    parts.push((chartKind === 'soft' ? 'pull=' : 'reach=') + String(Math.round(radialParam(chartKind) * 100) / 100));
-  }
-  if (m.kind === 'S' && sphereChart !== 'globe') parts.push('chart=' + sphereChart);
+/** The view that is shown, where the surface does not open in it, and a radial view's own number, where a hand has set it: its reach, or the soft disc's pull. */
+function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
+  const chart = (name, opens) => (name === opens ? [] : ['chart=' + name]);
+  if (m.kind === 'S') return chart(sphereChart, 'globe');
   // (a flat surface's address names its chart where it is not the one it opens in: a frieze's strip, not its ring)
-  if (m.kind === 'E' && activeEuclidChart !== opensIn(euclidSubtype(m) || 'wallpaper')) parts.push('chart=' + activeEuclidChart);
-  // (the print, always: an address that names none shows the print its reader wants, printWant)
-  parts.push('print=' + print.kind);
-  if (marksOn !== marksDefault) parts.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
-  if (print.kind === 'jets' && jetsLook === 'fill') parts.push('jets=fill');   // (the Jets' even ink that stays: said only while it is on; flashes that fade are how they open)
-  if (print.kind === 'jets' && jetStyle) {
-    const token = jetStyleToken(jetStyle);
-    if (token && token !== jetStyleToken(defaultJetStyle(jetsLook))) parts.push('tune=' + token);
+  if (m.kind === 'E') return chart(activeEuclidChart, opensIn(euclidSubtype(m) || 'wallpaper'));
+  if (m.kind !== 'H') return [];
+  const own = isRadialChart(chartKind) && Math.abs(radialParam(chartKind) - radialStartNow(chartKind)) > 1e-9;
+  return [...chart(chartKind, 'disc'), ...(own ? [(chartKind === 'soft' ? 'pull=' : 'reach=') + String(Math.round(radialParam(chartKind) * 100) / 100)] : [])];
+}
+
+/** The print, always (an address that names none shows the print its reader wants, printWant), and what is set of it. */
+function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jetWells, jetStyle, tc, waveInks }) {
+  const words = ['print=' + print.kind];
+  if (marksOn !== marksDefault) words.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
+  if (print.kind === 'jets') {
+    if (jetsLook === 'fill') words.push('jets=fill');                       // (the Jets' even ink that stays: said only while it is on; flashes that fade are how they open)
+    const token = jetStyle ? jetStyleToken(jetStyle) : '';
+    if (token && token !== jetStyleToken(defaultJetStyle(jetsLook))) words.push('tune=' + token);
+    if (Number.isInteger(jetWells) && jetWells >= 0) words.push('wells=' + jetWells);
+    if (Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) words.push('visc=' + r3(jetsViscosity));
   }
-  if (print.kind === 'jets' && Number.isInteger(jetWells) && jetWells >= 0) parts.push('wells=' + jetWells);
-  if (print.kind === 'jets' && Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) parts.push('visc=' + r3(jetsViscosity));
   // (the colouring and the timing of the Jets, the Clocks and the Scrolls, "Time + Color": said only while one is on
   // for this surface. tc-store.js, tcText)
-  if (takesTc(print.kind) && tc) parts.push('tc=' + tc);
+  if (takesTc(print.kind) && tc) words.push('tc=' + tc);
   // (the Ripples' colours: said only where every feature has its own. They open with one colour for each kind.)
-  if (print.kind === 'waves' && waveInks === 'own') parts.push('inks=own');
+  if (print.kind === 'waves' && waveInks === 'own') words.push('inks=own');
   // (the Pants layer's cut: said only where it is one of the ready-made ones, by its name. pants-cuts.js)
-  if (print.kind === 'pants' && print.cut && print.cut !== 'own') parts.push('cut=' + print.cut);
-  if (print.scrollFrame) parts.push('sf=' + print.scrollFrame.map(t => +t.toFixed(10)).join('_'));
-  if (print.theta.some((t) => Math.abs(t) > 5e-4)) parts.push('a=' + print.theta.map((t) => String(Math.round(t * 1e4) / 1e4)).join('_'));
-  const v = viewToken(m);
-  if (v && !sameView(v, m.kind === 'H' && chartKind === 'band' ? bandHomeOf(f, base) : f.v, m.kind)) parts.push('v=' + v);
+  if (print.kind === 'pants' && print.cut && print.cut !== 'own') words.push('cut=' + print.cut);
+  if (print.scrollFrame) words.push('sf=' + print.scrollFrame.map(t => +t.toFixed(10)).join('_'));
+  if (print.theta.some((t) => Math.abs(t) > 5e-4)) words.push('a=' + print.theta.map((t) => String(Math.round(t * 1e4) / 1e4)).join('_'));
+  return words;
+}
+
+/** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
+function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400 }, home) {
+  const words = [], v = viewToken(m);
+  if (v && !sameView(v, home, m.kind)) words.push('v=' + v);
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
-  if (ball) parts.push('ball=' + ball);
-  if (deepZoom) {
-    parts.push(...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit));
-  } else {
-    if (Math.abs(patZoom - 1) > 5e-4) parts.push('z=' + r3(patZoom));
-    // Pointer zoom can move the chart on screen even at 1×. Save that
-    // displacement in units of the unzoomed radius, independent of device size.
-    const pan = viewOffset?.map(fine).join('_');
-    if (pan && pan !== '0_0') parts.push('pan=' + pan);
-  }
-  const e = stageView;
-  // (where the eye is: its azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the
-  // line of sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
+  if (ball) words.push('ball=' + ball);
+  if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];
+  if (Math.abs(patZoom - 1) > 5e-4) words.push('z=' + r3(patZoom));
+  // Pointer zoom can move the chart on screen even at 1×. Save that
+  // displacement in units of the unzoomed radius, independent of device size.
+  const pan = viewOffset?.map(fine).join('_');
+  if (pan && pan !== '0_0') words.push('pan=' + pan);
+  return words;
+}
+
+/** The Surface: where the eye is, what drawing of it is in front, and how the figure's pieces stand (`home`: as they do at first). */
+function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
+  const words = [];
+  // (the eye's azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the line of
+  // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
-  if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) parts.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
-  if (unpainted) parts.push('coat=plane');
-  if (sv) parts.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
+  if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
+  if (unpainted) words.push('coat=plane');
+  if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
-  if (g && g !== f.g) parts.push('g=' + g);
-  if (sel.length) parts.push('s=' + sel.map(tok.of).join(''));
-  if (mainTab !== defaultTabOf(m)) parts.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
+  if (g && g !== home) words.push('g=' + g);
+  return words;
+}
+
+/** What is chosen, which picture is in front, and which of the page's panels are up. */
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, tok) {
+  const words = [];
+  if (sel.length) words.push('s=' + sel.map(tok.of).join(''));
+  if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
   const d = decFlagOf(m, decomposing, sel.length > 0);
-  if (d) parts.push(d);
-  if (aboutToken) parts.push('info=' + aboutToken);
-  if (toyAsked && toy) parts.push('toy=1');                                // (the page on one screen, where an address asked for it)
-  if (guestKind === 'zip') parts.push('gk=zip');                           // (of the Surface's two guests he chose Zip it up last: said only where it is not Unfold, page-guest-kinds.js)
-  if (zipPos !== null && zipPos !== undefined) parts.push('zip=' + zipPos);    // (Zip it up is open, with so many steps done: 2.4, and the third has come so far)
+  if (d) words.push(d);
+  if (aboutToken) words.push('info=' + aboutToken);
+  if (toyAsked && toy) words.push('toy=1');                                // (the page on one screen, where an address asked for it)
+  if (guestKind === 'zip') words.push('gk=zip');                           // (of the Surface's two guests he chose Zip it up last: said only where it is not Unfold, page-guest-kinds.js)
+  if (zipPos !== null && zipPos !== undefined) words.push('zip=' + zipPos);    // (Zip it up is open, with so many steps done: 2.4, and the third has come so far)
   if (unfPos !== null && unfPos !== undefined) {
     // Only the endpoint fills a closed pattern. Don't reopen a partial layer as a whole disc.
     const at = r3(unfPos);
-    parts.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
+    words.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
   }
-  parts.push(...pathTokens(playPath));                                      // (Play's path, where it is not the page's own: play-path.js)
-  { const at = centreAtToken(centreAt); if (at) parts.push('at=' + at); }               // (the place Reload goes to, where one is kept)
-  if (isPlayingGo) parts.push('play=1');                                   // (the slide that goes on is going: a page opened on this sets it going)
+  return words;
+}
+
+/** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line, where the address says. */
+function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null }) {
+  const words = [...pathTokens(playPath)], at = centreAtToken(centreAt);    // (Play's path, where it is not the page's own: play-path.js)
+  if (at) words.push('at=' + at);                                           // (the place Reload goes to, where one is kept)
+  if (isPlayingGo) words.push('play=1');                                    // (the slide that goes on is going: a page opened on this sets it going)
   if (printPaused) {
-    parts.push('paused=1');
-    if ((print.kind === 'clocks' || print.kind === 'waves' || print.kind === 'draw') && Number.isFinite(printTime)) parts.push('time=' + printTime);
+    words.push('paused=1');
+    if ((print.kind === 'clocks' || print.kind === 'waves' || print.kind === 'draw') && Number.isFinite(printTime)) words.push('time=' + printTime);
   }
-  if (debugParam === true) parts.push('debug=1');
-  else if (debugParam === false) parts.push('debug=0');
-  return parts.join('&');
+  if (debugParam === true) words.push('debug=1');
+  else if (debugParam === false) words.push('debug=0');
+  return words;
+}
+
+/** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
+export function fullAddress(state) {
+  const { m, viewOf, fresh, chartKind } = state;
+  const base = encode(m), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
+  return [
+    base, ...chartWords(state), ...printWords(state), ...placeWords(state, placeHome),
+    ...figureWords(state, tok, home.g), ...panelWords(state, tok), ...playWords(state),
+  ].join('&');
 }
 
 /** What an address says beyond the shape: the print, the eye, the figure, what is chosen. */
