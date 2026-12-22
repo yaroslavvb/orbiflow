@@ -2,7 +2,8 @@
 // Trailing `-` flips edge orientation; trailing `!` marks an open/mirror boundary edge.
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const word = (n) => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
+/** A number in words, as far as twelve. */
+export const word = (n) => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
 const orderSym = (o) => (o === Infinity ? '∞' : Number.isFinite(o) ? (o >= 10 ? '(' + o + ')' : String(o)) : '');
 const PARTS = ['', 'a whole turn', 'half a turn', 'a third of a turn', 'a quarter of a turn', 'a fifth of a turn', 'a sixth of a turn', 'a seventh of a turn', 'an eighth of a turn', 'a ninth of a turn', 'a tenth of a turn', 'an eleventh of a turn', 'a twelfth of a turn'];
 const turnPart = (n) => PARTS[n] || `1/${n} of a turn`;

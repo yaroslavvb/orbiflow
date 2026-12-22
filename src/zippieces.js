@@ -1,8 +1,7 @@
 // zippieces.js — Decompose a fundamental polygon patch into grouped feature pieces around a central polygon.
+import { word } from './zipword.js';
 
 const TAU = 2 * Math.PI;
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const word = (n) => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (list) => (list.length <= 1 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]);
 
