@@ -75,7 +75,7 @@ export function snapPitch(wantPitch, prevPitch = 0) {
 const DISC_PROBES = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
 const HYP_PROBES = DISC_PROBES.map(([x, y]) => poincareToHyp([x, y]));
 
-export function maxDiscTravel(S) {
+function maxDiscTravel(S) {
   let worst = 0;
   for (let i = 0; i < HYP_PROBES.length; i++) {
     const p = apply(S, HYP_PROBES[i]);
@@ -115,4 +115,24 @@ export function findBestHypShift(prevM, nextM, walls = null, maxWalls = MAX_FLUI
     }
   }
   return bestS;
+}
+
+/**
+ * How far the shift S of the piece moves the picture of the window `win`, in parts of the window: the most that any of five
+ * places about its middle goes.
+ */
+export function maxWinTravel(S, { mode, center, half }) {
+  if (mode !== 1) return maxDiscTravel(S) / Math.max(1e-4, Math.max(half[0], half[1]));
+  let worst = 0;
+  const inv2X = 0.5 / Math.max(1e-4, half[0]), inv2Y = 0.5 / Math.max(1e-4, half[1]);
+  for (const [fx, fy] of [[0, 0], [-0.3, 0], [0.3, 0], [0, -0.3], [0, 0.3]]) {
+    const u = center[0] + 2 * fx * half[0];
+    const v = Math.max(0.02, center[1] + 2 * fy * half[1]);
+    const p = apply(S, uhpToHyp([u, v]));
+    if (!(p[2] > 0)) return Infinity;
+    const [u2, v2] = hypToUhp(p);
+    const d = Math.hypot((u2 - u) * inv2X, (v2 - v) * inv2Y);
+    if (d > worst) worst = d;
+  }
+  return worst;
 }

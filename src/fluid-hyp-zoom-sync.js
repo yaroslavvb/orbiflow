@@ -1,0 +1,289 @@
+// fluid-hyp-zoom-sync.js — A frame of the hyperbolic zoom window (fluid-hyp-zoom-gl.js): whether it is open, where the camera
+// wants it, how large its grids and its texels are to be, whether its picture can stay as it lies or is to be filled anew,
+// and the record of where it lies (`win`) and of its grids (`grid`), which it alone writes.
+
+import { flag } from './flags.js';
+import { det as hypDet, inv as hypInv, mul as hypMul } from './hyp.js';
+import { maxAbsDiff3 } from './gl-math.js';
+import { hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes } from './plan-fluid-parts.js';
+import { DETAIL_TAU_S, advanceEnterRamp, evaluateSyncGate } from './fluid-zoom-core.js';
+import { finishZoomReproject } from './fluid-zoom-step.js';
+import { I3, rectGridSize, snapHypSpan, snapPitch, maxWinTravel } from './fluid-hyp-window.js';
+
+export const HYP_ZOOM_TAU_S = 0.26;
+export const HYP_ZOOM_MIN_DWELL_S = 0.45;
+const ENTER_ZOOM = 1.25;
+const EXIT_ZOOM = 1.08;
+const ENTER_PPT = 1.45;
+const EXIT_PPT = 1.22;
+
+/**
+ * Where a window lies: its chart (`mode`: 1 the half-plane, 0 Poincaré's disc), its middle and the halves of its two sides
+ * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
+ * (M and its determinant's sign) with the way from the screen back into the window's picture (Cinv).
+ */
+export const newHypWin = () => ({ mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice() });
+
+const isMat3 = (m) => Array.isArray(m) && m.length === 9;
+const signOf = (M) => (hypDet(M) < 0 ? -1 : 1);
+/** The surface and its form in a piece's key: two pieces of one family differ in their sliders alone. */
+const familyOf = (key) => key.split('|').slice(0, 3).join('|');
+
+/**
+ * `base`: the sizes the window was made with (hypZoomBase); `walls`: createHypWalls; `anchorS`: the record of the step's
+ * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
+ * from, simTime)`: the pass that fills a picture of the window anew.
+ */
+export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill }) {
+  let lastCamera = I3, pausedAnchor = null, lastRequested = null;
+  // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
+  const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
+  const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
+  // The frame, one record written anew at each: what the levers of src/plan-fluid-parts.js read of it, with hypZoomBase's
+  // answers (stillFrames and deepRest1024 are hypZoomFrameNext's memory; maxDyeRes stays 0: no caller caps the grid) …
+  const f = {
+    ...base, dyeOnly: false, highWall: false, forceFadeOut: false, zoom: 1, cameraStill: false,
+    sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
+    wantHalfR: 0.5, curHalfR: 0,
+    // … the piece and the camera of this frame, and where the frame wants the window (aim)
+    domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3,
+    mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    // … and what becomes of it (fitGrid, snapSides, judgeMove)
+    resized: false, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
+  };
+  // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, and the piece's shift since)
+  const from = { fresh: false, shiftM: I3, shiftDet: 1, mode: 0, center: win.center, half: win.half, w: 0, h: 0 };
+
+  /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the piece fills. */
+  function askGate(parentPpt) {
+    // (what the gate is given, longer on a piece of twelve walls or more: hypGateTimes of src/plan-fluid-parts.js)
+    hypGateTimes(dev, gateS, gateOut);
+    const { highWall, effEnterPpt, effExitPpt, effMinDwell, effExitCooldown } = gateOut;
+    const { domain, zoom, forceFadeOut } = f;
+    f.highWall = highWall;
+    f.sameDomain = st.valid && st.domainKey === domain.key;
+    f.sameFamily = !f.sameDomain && st.valid && st.active && typeof st.domainKey === 'string' && typeof domain.key === 'string'
+      && familyOf(st.domainKey) === familyOf(domain.key);
+    f.kin = f.sameDomain || f.sameFamily;
+    return evaluateSyncGate(st, {
+      sameOrFamily: f.kin,
+      wantEnter: !forceFadeOut && (zoom > ENTER_ZOOM || parentPpt > effEnterPpt),
+      wantStay: !forceFadeOut && (zoom > EXIT_ZOOM || parentPpt > effExitPpt || (st.stateAge < effMinDwell && (zoom > 1.04 || parentPpt > Math.min(1.22, effExitPpt)))),
+      strongOverride: !forceFadeOut && (zoom >= 1.55 || parentPpt >= (highWall ? 3.2 : Math.max(1.85, effEnterPpt + 0.4))),
+      sameDomainKey: st.domainKey === domain.key,
+      dt: f.dt, tau: HYP_ZOOM_TAU_S, minDwellS: effMinDwell, exitCooldownS: effExitCooldown, targetThreshold: 0.5, fadeCutoff: 0.002, fadeCompareInclusive: true, clearValidOnFadeOut: true,
+    });
+  }
+
+  function followFade(gate, camera) {
+    // The fading texture stays in its old chart. Move the lookup with the camera,
+    // including changes of representative at walls. Taking each step separately
+    // keeps the patch attached to the same copy even after a long swipe.
+    if (gate === 'fading' && maxAbsDiff3(lastCamera, camera) > 1e-10) {
+      win.Cinv = hypMul(win.Cinv, walls.shiftOf(lastCamera, camera));
+      lastCamera = camera.slice();
+    }
+    lastRequested = null;
+    f.stillFrames = 0;
+    f.deepRest1024 = false;
+    anchorS.anchorDirty = true;
+    return gate === 'fading';
+  }
+
+  /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. */
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 }) {
+    lastCamera = camera.slice();
+    const childC = isMat3(C) ? C : I3;
+    f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
+    f.M = childC === I3 ? camera.slice() : hypMul(camera, childC);
+    f.MDet = signOf(f.M);
+    f.wasActive = f.kin && st.active;
+    // The visible crop can shrink much faster than the whole disc.
+    // Use the half-plane's two-step resize hysteresis for it too.
+    const shiftedDisc = !isUhp && !isBand && childC[8] > 1;
+    f.isUhp = isUhp || shiftedDisc; f.curHalfR = win.halfR;
+    f.shrink = hypWindowShrink(dev, f);
+    f.isUhp = isUhp;
+    if (st.domainKey !== f.domain.key) walls.upload(f.domain);
+
+    f.hasPrev = f.kin && win.halfR > 0;
+    from.shiftM = f.hasPrev ? walls.shiftOf(win.M, f.M) : I3.slice();
+    from.shiftDet = signOf(from.shiftM);
+    f.custom = !!(winHalf && winHalf[0] > 0 && winHalf[1] > 0);
+    f.mode = winMode === 1 && f.custom ? 1 : 0;
+    f.wantHalfX = f.custom ? winHalf[0] : f.wantHalfR;
+    f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
+    f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
+    f.feather = f.custom && feather > 0 ? feather : 0.085;
+    f.wantAr = f.custom ? Math.max(0.25, Math.min(4, f.wantHalfX / Math.max(1e-5, f.wantHalfY))) : 1;
+  }
+
+  /** The side of a texel that the frame's own sides ask of the grid as it stands. */
+  const wantPitch = () => Math.max((2 * f.wantHalfX) / grid.dyeW, (2 * f.wantHalfY) / grid.dyeH);
+  /** The least shift that counts: half a texel of the window. */
+  const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
+
+  /** A tablet's deep rest, a rule with memory: hypZoomFrameNext of src/plan-fluid-parts.js. */
+  function noteRest() {
+    const eps = leastShift();
+    const sameShape = f.hasPrev && f.sameDomain && f.mode === win.mode
+      && (f.custom
+        ? (win.pitch > 0 && Math.abs(snapPitch(wantPitch(), !f.shrink ? win.pitch : 0) - win.pitch) <= 1e-6
+            && Math.abs(Math.log(f.wantAr / (grid.dyeW / Math.max(1, grid.dyeH)))) < 0.22)
+        : Math.abs(snapHypSpan(f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0) - win.halfR) <= 1e-6);
+    // Small pans move the lookup but can leave the window's camera behind
+    // permanently. Measure tablet rest against the last requested view in
+    // that case.
+    f.cameraStill = sameShape
+      && (maxAbsDiff3(from.shiftM, I3) <= eps || (lastRequested !== null && maxAbsDiff3(lastRequested, f.M) <= eps));
+    lastRequested = base.isTabletHigh ? f.M : null;
+    hypZoomFrameNext(dev, f, f);
+  }
+
+  /** The grids the frame wants (the ink's, capped: hypZoomDyeRes of src/plan-fluid-parts.js), and their pictures at that size. */
+  function fitGrid() {
+    const { custom, wantAr, highWall } = f, { SIM_RES } = base;
+    f.DYE_RES = grid.dyeRes;
+    const budget = hypZoomDyeRes(dev, f);
+    f.resized = false;
+    const keepAr = custom && f.sameDomain && Math.abs(Math.log(wantAr / (grid.dyeW / Math.max(1, grid.dyeH)))) < 0.22
+      && Math.abs(Math.log((grid.dyeW * grid.dyeH) / (budget * budget))) < 0.25;
+    if (keepAr) return;
+    const sideCap = highWall ? Math.min(maxTexSize, budget) : maxTexSize;
+    const [dyeW, dyeH] = custom ? rectGridSize(budget, wantAr, sideCap, 256, 64) : [budget, budget];
+    const [simW, simH] = custom ? rectGridSize(SIM_RES, dyeW / dyeH, Math.max(256, SIM_RES * 2), 64, 16) : [SIM_RES, SIM_RES];
+    if (dyeW === grid.dyeW && dyeH === grid.dyeH && simW === grid.simW && simH === grid.simH) return;
+    // On desktop the first pinch can replace the warm grid with 1536
+    // and then need it back 32 ms later. Only hold a spare for this
+    // crossing. Phones, tablets and the smaller high-wall cap opt out.
+    const keepDye = !dev.isPhone && !base.isTabletHigh && !highWall
+      && dyeW === dyeH && grid.dyeW === grid.dyeH
+      && Math.min(grid.dyeRes, dyeW) === 1536 && Math.max(grid.dyeRes, dyeW) <= 2560;
+    if (!rt.resizeGrid(dyeW, dyeH, simW, simH, keepDye ? 120 : 0)) return;
+    const [nw, nh] = rt.getDyeSize();
+    const [sw, sh] = rt.getSimSize();
+    f.resized = nw !== grid.dyeW || nh !== grid.dyeH || sw !== grid.simW || sh !== grid.simH;
+    grid.dyeW = nw; grid.dyeH = nh; grid.dyeRes = Math.max(nw, nh);
+    grid.simW = sw; grid.simH = sh;
+  }
+
+  /** The window's sides, in steps of a sixth of an octave with hysteresis, so that a gentle zoom never churns. */
+  function snapSides() {
+    if (!f.custom) {
+      f.halfR = f.halfX = f.halfY = snapHypSpan(f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0);
+      win.pitch = (2 * f.halfR) / grid.dyeW;
+      return;
+    }
+    // (by the pitch, 2 * half / res, which its two sides have alike)
+    const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && win.pitch > 0;
+    const pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    f.halfX = 0.5 * pitch * grid.dyeW;
+    f.halfY = 0.5 * pitch * grid.dyeH;
+    // Clamp disc mode corners strictly inside the unit disc while preserving equal texel pitch.
+    if (f.mode === 0) {
+      const lim = 0.92;
+      if (f.halfX > lim || f.halfY > lim) {
+        const s = lim / Math.max(f.halfX, f.halfY);
+        f.halfX *= s; f.halfY *= s;
+      }
+    }
+    win.pitch = Math.max((2 * f.halfX) / grid.dyeW, (2 * f.halfY) / grid.dyeH);
+    f.halfR = Math.max(f.halfX, f.halfY);
+  }
+
+  /** Whether the picture can stay as it lies, or is to be filled anew: from itself, or (coldInit) from the piece alone. */
+  function judgeMove() {
+    f.preserve = f.kin && !f.resized;
+    f.coldInit = !f.preserve || !(win.half[0] > 0 && win.half[1] > 0);
+    const modeChanged = f.preserve && f.mode !== win.mode;
+    f.octaveChanged = f.preserve && (Math.abs(f.halfX - win.half[0]) > 1e-6 || Math.abs(f.halfY - win.half[1]) > 1e-6);
+    const centerChanged = f.preserve && (Math.abs(f.center[0] - win.center[0]) > 0.04 * f.halfX || Math.abs(f.center[1] - win.center[1]) > 0.04 * f.halfY);
+    // In a moving window, let the lookup follow small camera
+    // steps without filtering the whole dye grid on each step.
+    const changed = f.coldInit || modeChanged || f.octaveChanged || centerChanged;
+    f.keepGrid = f.sameDomain && !changed && maxWinTravel(from.shiftM, win) < 0.016;
+    f.reproject = !f.keepGrid && (changed || maxAbsDiff3(from.shiftM, I3) > leastShift());
+    if (f.reproject || !f.sameDomain) anchorS.anchorDirty = true;
+  }
+
+  /** The window's coming in, one frame on: from nothing where it is new, and its fine detail a little back where it changed. */
+  function comeIn() {
+    if (f.coldInit) { st.blendAlpha = 0; st.detailTimer = 0; }
+    if (!f.wasActive || st.targetBlend <= 0.5) st.stateAge = 0;
+    if (!f.coldInit && st.multiscale) {
+      if (f.sameFamily) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU_S * 0.40);
+      else if (f.octaveChanged && f.halfR > win.halfR) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU_S * 0.60);
+    }
+    st.targetBlend = 1;
+    advanceEnterRamp(st, f.dt, HYP_ZOOM_TAU_S);
+  }
+
+  /** The window lies where the frame wants it; where its picture stays, only the way into the picture moves. */
+  function take() {
+    const wasHalfR = win.halfR;
+    from.fresh = f.coldInit;
+    from.mode = win.mode; from.center = win.center; from.half = win.half; from.w = grid.dyeW; from.h = grid.dyeH;
+    st.domainKey = f.domain.key;
+    if (f.keepGrid) {
+      win.Cinv = hypMul(from.shiftM, f.Cinv);
+    } else {
+      win.halfR = f.halfR; win.mode = f.mode; win.center = f.center; win.half = [f.halfX, f.halfY]; win.feather = f.feather;
+      win.M = f.M; win.MDet = f.MDet; win.Cinv = f.Cinv;
+    }
+    st.active = true;
+    if (!f.preserve) st.pendingTransition = { kind: 'init', prevSpan: st.valid ? 2 * wasHalfR : 0, newSpan: 2 * win.halfR, abrupt: false };
+    else if (f.octaveChanged) st.pendingTransition = { kind: 'octave', prevSpan: 2 * wasHalfR, newSpan: 2 * win.halfR, abrupt: false };
+  }
+
+  return {
+    /** A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted and the piece's pictures. */
+    frame(domain, opts) {
+      const {
+        M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
+        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0,
+      } = opts;
+      if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !rt.pollReady()) {
+        st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
+        st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
+        return false;
+      }
+      f.domain = domain; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly;
+      f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
+      gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
+      st.stateAge = Math.min(10, st.stateAge + f.dt);
+      pausedAnchor = null;
+      const camera = isMat3(M) ? M : I3, gate = askGate(parentPpt);
+      if (gate !== 'active') return followFade(gate, camera);
+
+      aim(camera, opts);
+      noteRest();
+      fitGrid();
+      snapSides();
+      judgeMove();
+      comeIn();
+      take();
+      if (f.reproject && parentVelTex && parentDyeTex) {
+        const { vel, dye } = rt.getFbos();
+        finishZoomReproject(
+          rt, st, Math.max(grid.simW, grid.simH), f.coldInit, f.coldInit,
+          dyeOnly ? null : () => fill(vel, parentVelTex, grid.simW, grid.simH, true, parentDyeRes, from, simTime),
+          () => fill(dye, parentDyeTex, grid.dyeW, grid.dyeH, false, parentDyeRes, from, simTime),
+        );
+      }
+      st.valid = true;
+      return true;
+    },
+
+    // Resolve wall crossings relative to the camera at pause. The grid
+    // itself can be far off-centre, so using its own camera could
+    // select a different copy on the very first pixel of travel.
+    trackPaused(M) {
+      if (maxAbsDiff3(lastCamera, M) <= 1e-10) return;
+      pausedAnchor ??= { camera: lastCamera, lookup: win.Cinv };
+      win.Cinv = hypMul(pausedAnchor.lookup, walls.shiftOf(pausedAnchor.camera, M));
+      lastCamera = M.slice();
+    },
+
+    forget() { pausedAnchor = null; lastRequested = null; },
+  };
+}
