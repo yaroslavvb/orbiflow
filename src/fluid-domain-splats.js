@@ -3,14 +3,14 @@
 // files of their own, given out here too. Pure ES module (zero DOM/WebGL).
 
 import { I3, unitPt, mul, apply, toDisc, dist } from './hyp.js';
-import { permCode, untwistRgb } from './color-sym.js';
+import { untwistRgb } from './color-sym.js';
 import { sphereScaleAt } from './sphere-chart.js';
 import { scaleAt as chartScaleAt } from './chart.js';
 import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
 import { tcMoves, tcLocate } from './tc-kernel.js';
 import { dot3, norm3, transpose3, apply3 } from './gl-math.js';
-import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies } from './fluid-domain-copies.js';
+import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies, codeCopies } from './fluid-domain-copies.js';
 import { invE, picToDomMatrix } from './fluid-domain-frame.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { torusUv, wrap01 } from './fluid-domain-flat.js';
@@ -267,7 +267,7 @@ function strokeOnHyperboloid(model, domain, p0, p1, brush) {
     const [vx, vy] = clampSpeed((zB[0] - zA[0]) * conf * 14 * forceScale, (zB[1] - zA[1]) * conf * 14 * forceScale);
     const copies = nearbySplatCopies(domain, qB, [vx, vy], rStep);
     if (sym) {
-      for (const c of copies) c.c = permCode(foldPoint(domain, c.q).colorPerm);
+      codeCopies(domain, copies);
       out.push({ kind: 'H', copies, color: untwistRgb(color, folded.colorPerm, sym.basis), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm });
       continue;
     }

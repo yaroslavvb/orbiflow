@@ -3,8 +3,7 @@
 import { mdot, toDisc } from './hyp.js';
 import { dot3 } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
-import { nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
-import { permCode } from './color-sym.js';
+import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
 import { cellAt, TUNE } from './jets.js';
 
 function planeSite(d, jet, dx, dy, radius, taken) {
@@ -28,11 +27,7 @@ function planeSite(d, jet, dx, dy, radius, taken) {
   return { uv: [u, v] };
 }
 
-function hyperbolicCopies(d, q, radius) {
-  const copies = nearbySplatCopies(d, q, [0, 0], radius);
-  if (d.colorSym) for (const copy of copies) copy.c = permCode(foldPoint(d, copy.q).colorPerm);
-  return copies;
-}
+const hyperbolicCopies = (d, q, radius) => codeCopies(d, nearbySplatCopies(d, q, [0, 0], radius));
 
 // A wider well may reach across an additional seam. The plane already
 // draws all its images and a sphere's copy list is independent of radius.

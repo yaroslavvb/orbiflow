@@ -2,19 +2,19 @@
 // fluid's piece holds, with the colour and the time each copy says.
 
 import { mul } from './hyp.js';
-import { tcMoves, tcLocate, tcDepth, tcMirrorBeside } from './tc-kernel.js';
+import { tcColorOf, tcMoves, tcLocate, tcDepth, tcMirrorBeside } from './tc-kernel.js';
+import { gapOf } from './tc-group.js';
+import { tcInk } from './ink-palette.js';
+import { euclidSymDist } from './jet-nozzles.js';
 
 /** How far apart two frames stand (a nozzle's place and heading): { pos, dir }, their own points and a point `s` ahead of each. */
 function frameGap(kind, F, G, s) {
-  const gap = (a, b) => (kind === 'H' ? Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]))
-    : kind === 'S' ? Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
-      : Math.hypot(a[0] - b[0], a[1] - b[1]));
   const ahead = (M) => {
     if (kind === 'E') { const l = Math.hypot(M[0], M[3]) || 1; return [M[2] + (s * M[0]) / l, M[5] + (s * M[3]) / l, 1]; }
     const c = kind === 'H' ? Math.cosh(s) : Math.cos(s), sn = kind === 'H' ? Math.sinh(s) : Math.sin(s);
     return [sn * M[0] + c * M[2], sn * M[3] + c * M[5], sn * M[6] + c * M[8]];
   };
-  return { pos: gap([F[2], F[5], F[8]], [G[2], G[5], G[8]]), dir: gap(ahead(F), ahead(G)) };
+  return { pos: gapOf(kind, [F[2], F[5], F[8]], [G[2], G[5], G[8]]), dir: gapOf(kind, ahead(F), ahead(G)) };
 }
 
 /**
@@ -99,4 +99,107 @@ export function tcNozzles(tc, nozzles, mid, budget) {
   }
   tc.laid = laid;
   return out;
+}
+
+/**
+ * A colouring and a timing ("Time + Color", tc-kernel.js): the copy of the value v gives its ink at the time, and
+ * where there are colours in the colour, that the value says. `tph`: how far behind the home copy it runs, as a
+ * part of the period; `hue`: the ink of its colour, in place of its feature's own.
+ * `tback`: its round runs backwards. A value may turn time round (a space-time crystal's symmetry): the copy then
+ * does at the time t what the home copy does at −(t − τ T/m), and so do its nozzles: their flash, their sway and
+ * the bands of their tones come in the home copy's order turned round. What a nozzle does is laid on the fluid as
+ * a push and as ink, and both stand as they are under a film run backwards, so the push is the home copy's own,
+ * carried over. The ink that the fluid then carries off does not run backwards: the fluid is not a film. The law
+ * holds of what drives the fluid (as the paper has it of a driven crystal's potential), and the Clocks show it whole.
+ * (The nozzle's own time at home, `tct` and `tcr`, is a motion of the period's circle too, taken over from the last
+ *  piece under a slider: the copy's time is the value's motion after the nozzle's.)
+ */
+function timeCopies(tc, list, colored) {
+  for (const o of list) {
+    const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
+    o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
+    o.tback = !!v.r !== !!o.tcr;
+    o.tfwd = !v.r;       // (its copy's own time runs forwards: under a film run backwards, only such a copy lays ink)
+    if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
+  }
+}
+
+/** Whether two wells of one feature stand on one place of the fluid's piece. */
+function wellSamePlace(domain, a, b) {
+  if (Math.abs(a.radius - b.radius) > 1e-6) return false;
+  const K = domain.kind, tol = 0.25 * a.radius;
+  if (K === 'E') {
+    if (!a.uv || !b.uv) return false;
+    const syms = domain.syms && domain.syms.length ? domain.syms : [{ M: [1, 0, 0, 1], t: [0, 0] }];
+    return syms.some((s) => euclidSymDist(domain, a.uv, b.uv, s) < tol);
+  }
+  const at = K === 'H' ? 'q' : 'p', pa = a.copies[0]?.[at], pb = b.copies[0]?.[at];
+  return !!(pa && pb && gapOf(K, pa, pb) < tol);
+}
+
+const pulseOf = ({ tph, tback, tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
+  ({ tph, tback: !!tback, tfwd: !!tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc });
+
+/**
+ * A cone or mirror corner can be fixed in space but shifted in time.
+ * Keep one physical site and all its distinct arrival times. mixedTc on
+ * the site groups presets as before. On each arrival it means that the
+ * *same instant* has conflicting colours, not that later flashes change hue.
+ * A copy whose time runs backwards arrives there too, with its round turned
+ * round: `phases` are the arrivals that run forwards, `phasesBack` the others.
+ */
+function sharedSites(domain, wells, colored) {
+  const sites = [];
+  for (const w of wells) {
+    const prev = sites.find((o) => o.key === w.key && wellSamePlace(domain, o, w));
+    if (prev) {
+      if (!prev.phases && (prev.tph !== w.tph || !prev.tback !== !w.tback)) prev.phases = [pulseOf(prev)];
+      if (prev.phases) {
+        const pulse = prev.phases.find(p => p.tph === w.tph && p.tback === !!w.tback);
+        if (!pulse) prev.phases.push(pulseOf(w));
+        else {
+          if (colored && pulse.tccNow !== w.tccNow) pulse.mixedTc = true;
+          if (w.tfwd) pulse.tfwd = true;
+        }
+      } else if (w.tfwd) prev.tfwd = true;
+      if (colored && prev.tccNow !== w.tccNow) prev.mixedTc = true;
+    } else {
+      sites.push(w);
+    }
+  }
+  sites.forEach((w, i) => {
+    w.index = i;
+    if (!w.phases) return;
+    const back = w.phases.filter(p => p.tback).sort((a, b) => a.tph - b.tph);
+    if (back.length) { w.phasesBack = back; w.phases = w.phases.filter(p => !p.tback); }
+    if (w.phases.length) w.phases.sort((a, b) => a.tph - b.tph); else delete w.phases;
+  });
+  return sites;
+}
+
+/**
+ * A film run backwards (fluid-turn-gl.js): the fluid is one that runs forwards, and what a copy does whose time
+ * is turned round is the film's to show, the rounds that arrive at a shared site among it. So under a shown film
+ * a site lays the arrivals of the copies that run forwards alone: `fwdOnly` is the site with those (null: it has
+ * none, and lays nothing). A site of one arrival says the same by its own `tfwd`.
+ */
+function forwardSites(sites) {
+  for (const w of sites) {
+    if (!w.phases && !w.phasesBack) continue;
+    const a = (w.phases || []).filter((p) => p.tfwd), b = (w.phasesBack || []).filter((p) => p.tfwd);
+    w.fwdOnly = a.length || b.length ? { src: w.src, ...(a.length ? { phases: a } : {}), ...(b.length ? { phasesBack: b } : {}) } : null;
+  }
+}
+
+/** The jets and wells of buildJets under the assignment on the fluid's piece: each copy at its time and in its colour, and the wells that share a place one site. `sources`: how many nozzles the surface's own piece has. */
+export function timedJets(domain, { kind, key, radius, jets, wells }, sources) {
+  const tc = domain.tc;
+  // (colours that no generator moves are no colouring: the jets keep their features' own inks, as under a timing alone)
+  const colored = tc.n > 1 && tc.vals.some((v) => v.p.some((x, c) => x !== c));
+  timeCopies(tc, [...jets, ...wells], colored);
+  const sites = sharedSites(domain, wells, colored);
+  if (tc.vals.some((v) => v.r)) forwardSites(sites);
+  tc.jetPacketsPerStep = jets.length + sites.length;
+  const coverage = { sources, copies: tc.N, expected: sources * tc.N, placed: jets.length };
+  return { kind, key, radius, jets, wells: sites, tc: { period: tc.period, n: tc.n, m: tc.m, N: tc.N, text: tc.text, coverage } };
 }
