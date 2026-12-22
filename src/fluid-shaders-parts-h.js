@@ -4,8 +4,8 @@
 
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { fluidGroundGLSL, buildCatmull5TapGLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
-import { LIN_MIP_HELPER_GLSL } from './fluid-shaders-shade.js';
+import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
+import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 
 // (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
 // says how much of the ink is shown at each place of its box: fluid-veil.js)
@@ -123,32 +123,13 @@ function buildSampleDyeClampedGLSL(resType, { withCascade = true } = {}) {
   const params = withCascade
     ? `sampler2D tex, vec2 uv, ${resType} res, int filt, float mag, float ppt, float simTime`
     : `sampler2D tex, vec2 uv, ${resType} res, int filt`;
-  const resScalar = isVec2 ? 'max(res.x, res.y)' : 'res';
-  const cascade = !withCascade ? '' : `
-  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
-    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
-    if (act > 0.004) {
-      vec3 ms = msCascade(uv, ${resScalar}, ppt, simTime, act);
-      if (dot(ms.xy, ms.xy) > 1e-12) {
-        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
-        resCol = mix(resCol, adv, 0.65);
-        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
-      }
-    }
-  }`;
+  const cascade = withCascade ? fineEddiesGLSL(isVec2 ? 'max(res.x, res.y)' : 'res') : '';
   return `vec4 ${fnName}(${params}) {
   if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
   ${resType} eps = 0.5 / res;
   ${loInit}
   if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-${buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: sharp,
-})}${cascade}
+${buildCatmull5TapGLSL({ uvExpr: 'uv', resExpr: 'res', prepCoords: CLAMP_TAPS_GLSL, sharpExpr: sharp })}${cascade}
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }`;
 }
@@ -256,6 +237,21 @@ vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + r2) * k);
 }`;
 
+/**
+ * A point `q` of the hyperboloid brought home: over the wall that it is most beyond, again and again, until it is beyond none
+ * or within the circle that fits in the piece; 48 walls at most, and as many as the uniforms say, or a function's arguments
+ * (FOLD_ARGS). `lines`: what is done at each wall, whose number is `best`.
+ */
+export const foldHomeGLSL = (indent, q, lines, { used = 'step', most = 'uMaxFoldSteps', inradius = 'uInradiusCosh', count = 'uWallCount' } = {}) => [
+  'for (int step = 0; step < 48; step++) {',
+  `  if (${used} >= ${most} || ${q}.z <= ${inradius}) break;`,
+  `  int best = worstWallFast(${q}, ${count});`,
+  '  if (best < 0) break;',
+  ...lines.map((l) => `  ${l}`),
+  '}',
+].map((l) => indent + l).join('\n');
+const FOLD_ARGS = { most: 'maxFoldSteps', inradius: 'inradiusCosh', count: 'wallCount' };
+
 export const FOLD_H_DISPLAY_GLSL = SCREEN_TO_QPIC_GLSL + `
 ` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + `
 uniform float uUhpPeriod;
@@ -269,12 +265,7 @@ vec3 foldHypQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 p
   vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
   vec3 q = picToDom * qPic;
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-  for (int step = 0; step < 48; step++) {
-    if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
-    int best = worstWallFast(q, wallCount);
-    if (best < 0) break;
-    q = overWallFast(q, best);
-  }
+${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);'], FOLD_ARGS)}
   return q;
 }
 vec2 computeHypUvDom(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, vec2 domCenter, vec2 domHalf) {
@@ -394,13 +385,7 @@ vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, m
   vec3 q = picToDom * qPic;
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   ivec3 perm = ivec3(uColorPerm0 + 0.5);
-  for (int step = 0; step < 48; step++) {
-    if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
-    int best = worstWallFast(q, wallCount);
-    if (best < 0) break;
-    q = overWallFast(q, best);
-    if (uColorSym != 0) perm = stepColorPerm(perm, best);
-  }
+${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
   permOut = perm;
   return q;
 }`;

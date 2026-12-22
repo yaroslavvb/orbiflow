@@ -5,7 +5,7 @@
 import { GLSL_HDR, TAP_PHASE_GLSL, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL } from './fluid-shaders-common.js';
 import {
   CUSP_DISPLAY_UNIFORMS_GLSL, BEST_CUSP_SEARCH_GLSL, CUSP_DISPLAY_GLSL, SAMPLE_CLAMPED_GLSL, SCREEN_TO_QPIC_GLSL,
-  FOLD_H_DISPLAY_GLSL, HYP_CHILD_UNIFORMS_GLSL, HYP_CHILD_SAMPLE_GLSL, H_SCREEN_UNIFORMS_GLSL, COLOR_SYM_H_GLSL,
+  FOLD_H_DISPLAY_GLSL, foldHomeGLSL, HYP_CHILD_UNIFORMS_GLSL, HYP_CHILD_SAMPLE_GLSL, H_SCREEN_UNIFORMS_GLSL, COLOR_SYM_H_GLSL,
   SAMPLE_TAP_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL,
 } from './fluid-shaders-parts-h.js';
 import { SHADE_FLUID_GLSL } from './fluid-shaders-shade.js';
@@ -41,10 +41,13 @@ const blendTapH = (qExpr, permExpr) =>
 
 const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
 
+// Where a point q that is home lies in the piece's pictures; a funnel's ends beyond them.
+const DOM_UV_OF_Q = 'uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf)';
+
 const makeDisplayHRestGlsl = (linearOut = false) => `
     ivec3 permRest = ivec3(uColorPerm0 + 0.5);
     vec3 q = foldHypQColor(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh, permRest);
-    vec2 uvDom = uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf);
+    vec2 uvDom = ${DOM_UV_OF_Q};
     float mag = uFilter == 0 ? viewMagFromUv(uvDom, float(uDyeRes)) : 0.0;
     float ppt = uFilter == 0 ? viewPptFromUv(uvDom, float(uDyeRes)) : 0.0;
     float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvDom, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
@@ -62,13 +65,7 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     o = ${linearOut ? 'maybeLinearOut(outShaded, uDstLinear)' : 'outShaded'};
     return;`;
 
-const hypFoldTapGLSL = (qVar, permVar) => `      for (int step = 0; step < 48; step++) {
-        if (step >= uMaxFoldSteps || ${qVar}.z <= uInradiusCosh) break;
-        int best = worstWallFast(${qVar}, uWallCount);
-        if (best < 0) break;
-        ${qVar} = overWallFast(${qVar}, best);
-        if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);
-      }`;
+const hypFoldTapGLSL = (qVar, permVar) => foldHomeGLSL('      ', qVar, [`${qVar} = overWallFast(${qVar}, best);`, `if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);`]);
 
 // Trace the centre as well as the radius. This keeps the same point
 // under the fingers in each sample, including the rim visibility test.
@@ -94,6 +91,11 @@ const zoomSampleH = `float ratio = exp(-uZoomLogDelta * t);
           p = screenToFoldQ(pos, uChart, uUhp, center, radius);
         }`;
 
+// The light on a moving frame's ink: the shine leaves the rim free, and the relief goes where many texels fall on a pixel.
+const SHUT_LIGHT_GLSL = `  float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
+  float shutLod = uDeepAxis.z > 0.5 ? clamp(log2(max(1.0, 24.0 / deepPxPerUnitAt(pos, uSize))), 0.0, 8.0) : (uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0);`;
+
+// The exact picture: every pixel folded home; and in a moving frame the mean of up to eight moments, each folded by itself.
 export const DISPLAY_H_FS = DISPLAY_H_HEADER_GLSL + `
 out vec4 o;
 ` + DISPLAY_H_COMMON_GLSL + `
@@ -110,13 +112,7 @@ void main() {` + rimSetupH(false, true) + `
     int wayLen = 0;
     if (!isZoom) {
       vec3 q = q0;
-      for (int step = 0; step < 48; step++) {
-        if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-        int best = worstWallFast(q, uWallCount);
-        if (best < 0) break;
-        way[wayLen++] = best;
-        q = overWallFast(q, best);
-      }
+${foldHomeGLSL('      ', 'q', ['way[wayLen++] = best;', 'q = overWallFast(q, best);'])}
     }
     vec3 qBefore = isZoom ? vec3(0.0) : uPicToDomPrev * qPic;
     ivec3 perm0 = ivec3(uColorPerm0 + 0.5);
@@ -147,11 +143,12 @@ void main() {` + rimSetupH(false, true) + `
     dye = applyHypChild(dye, pos, 0.0);
   } else {` + makeDisplayHRestGlsl(false) + `
   }
-  float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-  float shutLod = uDeepAxis.z > 0.5 ? clamp(log2(max(1.0, 24.0 / deepPxPerUnitAt(pos, uSize))), 0.0, 8.0) : (uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0);
+${SHUT_LIGHT_GLSL}
   o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, 0);
 }`;
 
+// The quick picture of a moving frame: the two ends of the step are folded together, and the moments between them lie on a
+// line where both ends come home to the piece, on the camera's own flow where they do not, or are folded on step by step.
 export const DISPLAY_H_FAST_FS = DISPLAY_H_HEADER_GLSL + `
 uniform float uOpaqueRim;
 uniform vec4 uFlowGen;
@@ -192,14 +189,7 @@ void main() {` + rimSetupH(true, true) + `
       qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
       // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
       int foldSteps = 0;
-      for (int step = 0; step < 48; step++) {
-        if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-        int best = worstWallFast(q, uWallCount);
-        if (best < 0) break;
-        stepPairWall(q, qp, best);
-        if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
-        foldSteps++;
-      }
+${foldHomeGLSL('      ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'foldSteps++;'])}
       if (foldSteps >= uMaxFoldSteps) {
         tapMode = 4;
       } else {
@@ -245,14 +235,7 @@ void main() {` + rimSetupH(true, true) + `
         float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
         vec3 v = mix(q, qp, frac);
         q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-        for (int step = 0; step < 48; step++) {
-          if (subUsed >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-          int best = worstWallFast(q, uWallCount);
-          if (best < 0) break;
-          stepPairWall(q, qp, best);
-          if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
-          subUsed++;
-        }
+${foldHomeGLSL('        ', 'q', ['stepPairWall(q, qp, best);', 'if (uColorSym != 0) permFast = stepColorPerm(permFast, best);', 'subUsed++;'], { used: 'subUsed' })}
         qTap = q;
         permTap = permFast;
       }
@@ -266,11 +249,11 @@ void main() {` + rimSetupH(true, true) + `
     dye = applyHypChild(dye, pos, 0.0);
   } else {` + makeDisplayHRestGlsl(true) + `
   }
-  float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-  float shutLod = uDeepAxis.z > 0.5 ? clamp(log2(max(1.0, 24.0 / deepPxPerUnitAt(pos, uSize))), 0.0, 8.0) : (uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0);
+${SHUT_LIGHT_GLSL}
   o = maybeLinearOut(applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, uOpaqueRim > 0.5 ? 1 : 0), uDstLinear);
 }`;
 
+// Where every pixel's place lies in the piece's pictures, and in which cusp: kept while the camera rests.
 export const BAKE_DISPLAY_UV_FS = GLSL_HDR + WALL_UBO_GLSL + `
 ` + H_SCREEN_UNIFORMS_GLSL + `
 uniform mat3 uPicToDom;
@@ -284,7 +267,7 @@ out vec4 o;
 ` + HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + `
 void main() {` + rimSetupH(false, false) + `
   vec3 q = foldHypQ(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh);
-  vec2 uvDom = uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf);
+  vec2 uvDom = ${DOM_UV_OF_Q};
   float cuspPacked = -1.0;
   float cuspS = 0.0;
   if (uCuspCount > 0) {` + BEST_CUSP_SEARCH_GLSL + `
@@ -296,6 +279,7 @@ void main() {` + rimSetupH(false, false) + `
   o = vec4(uvDom, cuspPacked, cuspS);
 }`;
 
+// The picture at rest, from the places BAKE_DISPLAY_UV_FS kept.
 export const DISPLAY_CACHED_H_FS = GLSL_HDR + `
 uniform sampler2D uDye;
 uniform sampler2D uDisplayUv;

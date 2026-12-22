@@ -40,6 +40,20 @@ const splatSymLoopGLSL = (accumLine, extraUniforms = '') => `
     ${accumLine}
   }`;
 
+// (the same on the disc: `ch` is the cosh of how far the copy is; `after`: what is done with the sum)
+const splatDiscLoopGLSL = (accumLine, after = '') => `
+    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
+    if (dot(z, z) < 0.996) {
+      vec3 q = fromDisc(z);
+      for (int i = 0; i < 12; i++) {
+        if (i >= uSplatCount) break;
+        vec3 qk = uSplatQ[i];
+        float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
+        ${accumLine}
+      }${after ? `\n      ${after}` : ''}
+    }`;
+
+// One splat's push, at every copy of it: on the plane by the cell's symmetries, on the disc by the copies it is handed.
 export const SPLAT_VEL_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
 uniform vec2 uSplatV[12];
 uniform vec2 uSplatVelE;
@@ -54,22 +68,13 @@ void main() {
     ' vec4 A = uSymA[k];'
   ) + `
     if (uFrieze != 0) vel *= smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
-  } else {
-    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
-    if (dot(z, z) < 0.996) {
-      vec3 q = fromDisc(z);
-      for (int i = 0; i < 12; i++) {
-        if (i >= uSplatCount) break;
-        vec3 qk = uSplatQ[i];
-        float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
-        vel += exp(-2.0 * max(0.0, ch - 1.0) * r2Inv) * uSplatV[i];
-      }
-    }
+  } else {${splatDiscLoopGLSL('vel += exp(-2.0 * max(0.0, ch - 1.0) * r2Inv) * uSplatV[i];')}
   }
 ` + clampVelGLSL('vel') + `
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// One splat's spot of ink, soft or with an edge, laid over what is there.
 export const SPLAT_DYE_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
 uniform vec3 uSplatColor;
 uniform float uSplatHard;
@@ -82,18 +87,7 @@ void main() {
   if (uMode == 1) {` + splatSymLoopGLSL('wSum += splatW(dot(d, d) * r2Inv);') + `
     wSum = min(1.2, wSum);
     if (uFrieze != 0) wSum *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
-  } else {
-    vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
-    if (dot(z, z) < 0.996) {
-      vec3 q = fromDisc(z);
-      for (int i = 0; i < 12; i++) {
-        if (i >= uSplatCount) break;
-        vec3 qk = uSplatQ[i];
-        float ch = q.z * qk.z - q.x * qk.x - q.y * qk.y;
-        wSum += splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);
-      }
-      wSum = min(1.2, wSum);
-    }
+  } else {${splatDiscLoopGLSL('wSum += splatW(2.0 * max(0.0, ch - 1.0) * r2Inv);', 'wSum = min(1.2, wSum);')}
   }
 ` + blendInkIntoCurGLSL('wSum', 'uSplatColor', 'uSplatHard') + `
   o = cur;
@@ -117,6 +111,7 @@ uniform vec2 uE2;
 uniform int uFrieze;
 uniform float uStripHalf;`;
 
+// The pushes of all of a step's jets at once, and the same flow in every copy of the piece (uFuseSync).
 export const BATCH_SPLAT_VEL_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldSim;
 uniform int uBatchCount;
@@ -173,6 +168,13 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// The j-th jet of the batch: its copies, from iStart to iEnd, and one over its radius squared.
+const JET_OF_BATCH_GLSL = `      if (j >= uJetCount) break;
+      vec4 jr = uJetRange[j];
+      int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
+      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));`;
+
+// The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
 export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldDye;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
@@ -191,10 +193,7 @@ void main() {
     float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
     float friezeMask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uvDom.y) * smoothstep(1.0, 0.95, uvDom.y)) : 1.0;
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
-      if (j >= uJetCount) break;
-      vec4 jr = uJetRange[j];
-      int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
-      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));
+${JET_OF_BATCH_GLSL}
       float isHard = uJetColor[j].w, wSum = 0.0;
       for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
         vec2 duv = uvDom - uBatchQ[i].xy;
@@ -217,10 +216,7 @@ void main() {
     float minR = 0.85 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
     vec3 q = fromDisc(z);
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
-      if (j >= uJetCount) break;
-      vec4 jr = uJetRange[j];
-      int iStart = int(jr.x + 0.5), iEnd = int(jr.y + 0.5);
-      float r2Inv = 1.0 / max(1e-6, max(jr.w, minR) * max(jr.w, minR));
+${JET_OF_BATCH_GLSL}
       float isHard = uJetColor[j].w;
       if (uColorSym != 0) {
         float wOf[6];

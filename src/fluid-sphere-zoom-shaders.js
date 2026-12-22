@@ -4,8 +4,8 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL } from './fluid-shaders-common.js';
-import { SHADE_FLUID_GLSL } from './fluid-shaders-shade.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
+import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL } from './sphere-chart.js';
 import { sphereChartScreenGLSL } from './fluid-sphere-display-shaders.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-cube.js';
@@ -161,6 +161,8 @@ vec2 sSymCurlNoise(vec2 w, float freq, float t, float epsW, mat3 Bnow, sampler2D
 }
 `;
 
+// The window filled anew: from its own picture where it had the place, and elsewhere from the ball's cubes; its flow with fine
+// eddies of its own.
 const SPHERE_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform samplerCube uParentDye;
@@ -244,7 +246,7 @@ vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
 ` + buildCatmull5TapGLSL({
   uvExpr: 'uvc',
   resExpr: 'res',
-  prepCoords: '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);',
+  prepCoords: CLAMP_TAPS_GLSL,
 }) + `
   ivec2 b0 = clamp(ivec2(floor(uvc * vec2(sz) - 0.5)), ivec2(0), max(ivec2(0), sz - 2));
   vec4 s00 = texelFetch(tex, b0, 0), s10 = texelFetch(tex, b0 + ivec2(1, 0), 0);
@@ -270,10 +272,12 @@ const {
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, vec2(min(0.085, 0.0028 / max(0.02, uHalfR))))', edgeWidth: '0.025', edgeMix: '0.25',
   }),
 });
+// (the ball's window reads the ink it carries sharp, and held to the four texels about the place)
 const SPHERE_ZOOM_ADVECT_DYE_FS = _SPHERE_ZOOM_ADVECT_DYE_BASE_FS
   .replace('out vec4 o;\n', 'out vec4 o;\n' + SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL)
   .replace('texture(uDye, uvOut)', 'sampleZoomDyeClamped(uDye, uvOut, uTexelSize)');
 
+// The window laid over the ball's picture: the point of the ball under a pixel, where it lies in the window, and the light on its ink.
 export const SPHERE_ZOOM_COMPOSITE_FS = GLSL_HDR + `
 uniform sampler2D uChildDye;
 uniform int uSphereChart;
@@ -293,33 +297,10 @@ uniform float uChildDyeRes;
 uniform int uFilter;
 uniform float uSimTime;
 out vec4 o;
-` + PEIRCE_GLSL + SHADE_FLUID_GLSL + `
-vec4 sampleSphereChildCrisp(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime) {
-  float eps = 0.5 / max(1.0, res);
-  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
-  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);',
-  sharpExpr: 'res > 512.5 ? mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt)) : mix(0.0, 0.28, smoothstep(1.2, 2.5, ppt))',
-}) + `
-  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
-    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
-    if (act > 0.004) {
-      vec3 ms = msCascade(uv, res, ppt, simTime, act);
-      if (dot(ms.xy, ms.xy) > 1e-12) {
-        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
-        resCol = mix(resCol, adv, 0.65);
-        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
-      }
-    }
-  }
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
-void main() {
+` + PEIRCE_GLSL + SHADE_FLUID_GLSL + sampleWindowInkGLSL(
+  'sampleSphereChildCrisp', 'float mag, float ppt, float simTime',
+  'res > 512.5 ? mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt)) : mix(0.0, 0.28, smoothstep(1.2, 2.5, ppt))', fineEddiesGLSL('res'),
+) + `void main() {
   if (uBlendWeight <= 0.002 || uHalfR <= 0.0) discard;
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float rimCov = 1.0;
@@ -391,6 +372,7 @@ vec3 sphereHome(vec3 p, out vec3 r0, out vec3 r1, out vec3 r2) {
 }
 `;
 
+// The pushes of a chunk of splats, laid at home and carried back to where the texel is.
 export const SPHERE_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 uniform int uRes;
@@ -425,6 +407,7 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// The ink of a chunk of splats.
 export const SPHERE_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 uniform int uRes;

@@ -196,6 +196,8 @@ uniform float uInradiusCosh;
 `;
 const WINDOW_UNIFORMS = `${H_WALL_UNIFORMS}uniform ivec2 uRes2;\n${WIN_UNIFORMS_GLSL}`;
 
+// The window filled anew: from its own picture where it had the place (uShiftM: how far the piece has moved since), and elsewhere
+// from the piece's; its flow with fine eddies of its own.
 const HYP_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform sampler2D uParent;
@@ -340,6 +342,7 @@ const TEXEL_ON_CHART_GLSL = `
   vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);`;
 const TEXEL_SIDE = 'max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y)';
 
+// The pushes of a chunk of splats, laid at home and carried back to where the texel is.
 export const HYP_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 ${WINDOW_UNIFORMS}uniform float uMNowDet;
@@ -418,6 +421,7 @@ vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float 
 }
 `;
 
+// The ink of a chunk of splats: a soft spot, a spot with an edge, or a nozzle's ribbon in a stream.
 export const HYP_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 ${WINDOW_UNIFORMS}uniform int uCopyCount;
@@ -514,6 +518,7 @@ void main() {
   gl_Position = vec4(mix(lo, hi, k) * (2.0 / resF) - 1.0, 0.0, 1.0);
 }`;
 
+// … and the ink at a texel of such a tile, of the few copies that its corners named.
 const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
 ${WINDOW_UNIFORMS}${STREAM_INK_UNIFORMS}flat in mat3 vHome;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
@@ -551,6 +556,7 @@ void main() {
 export const HYP_ZOOM_INK = { vs: HYP_ZOOM_INK_VS, fs: HYP_ZOOM_INK_FS };
 export const HYP_ZOOM_INK_SHADERS = Object.freeze({ HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS });
 
+// A chunk's ink that was laid on a small picture, blended up into the window's.
 export const SPLAT_BLIT_FS = GLSL_HDR + `
 uniform sampler2D uSrc;
 uniform vec2 uDstInv;

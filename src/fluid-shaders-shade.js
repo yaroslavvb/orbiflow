@@ -3,7 +3,7 @@
 // light (LIN_MIP_…).
 
 import { SRGB_GLSL } from './gl-utils.js';
-import { fluidGroundGLSL } from './fluid-shaders-common.js';
+import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
 
 export const SHADE_FLUID_GLSL = `
 uniform float uMsCascade;
@@ -163,3 +163,30 @@ vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
 }
 `;
 export const LIN_MIP_HELPER_GLSL = SRGB_GLSL + LIN_MIP_OPTICAL_GLSL;
+
+/** The fine eddies of an enlarged picture (msCascade), after buildCatmull5TapGLSL: the ink read again a little along them. `res`: the picture's side. */
+export const fineEddiesGLSL = (res) => `
+  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
+    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
+    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
+    if (act > 0.004) {
+      vec3 ms = msCascade(uv, ${res}, ppt, simTime, act);
+      if (dot(ms.xy, ms.xy) > 1e-12) {
+        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
+        resCol = mix(resCol, adv, 0.65);
+        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
+      }
+    }
+  }`;
+
+/** The ink of a zoom window (the plane's, the ball's) read sharp by `sharp`, or plainly where the filter says so. `args`: what else the function is given; `after`: what is done to the reading. */
+export const sampleWindowInkGLSL = (fn, args, sharp, after = '') => `
+vec4 ${fn}(sampler2D tex, vec2 uv, float res, int filt, ${args}) {
+  float eps = 0.5 / max(1.0, res);
+  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+${buildCatmull5TapGLSL({ uvExpr: 'uv', resExpr: 'res', prepCoords: CLAMP_TAPS_GLSL, sharpExpr: sharp })}${after}
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+`;

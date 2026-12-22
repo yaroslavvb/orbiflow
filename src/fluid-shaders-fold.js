@@ -31,6 +31,15 @@ function euclidVoronoiGLSL(refExpr) {
     }`;
 }
 
+// Over the wall `best` by its whole matrix, for a flow, which must be turned back: the way so far is kept in Mfold and detSign.
+const OVER_WALL_KEPT_GLSL = `      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
+      q = Ginv * q;
+      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
+      Mfold = Ginv * Mfold;
+      detSign *= uWallW[best].w;`;
+
+// The two tables of the fold: for the ink, where a texel's own place on the piece is, and the turn of its colours; for the flow,
+// that place (its sign: whether the way there mirrors) and the turn of a vector on the way.
 export const BAKE_FOLD_LUT_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform int uMode;
 uniform int uWallCount;
@@ -78,11 +87,7 @@ void main() {
       if (sw == 1) perm = perm.yxz;
       else if (sw == 2) perm = perm.xzy;
     } else {
-      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
-      q = Ginv * q;
-      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-      Mfold = Ginv * Mfold;
-      detSign *= uWallW[best].w;
+${OVER_WALL_KEPT_GLSL}
     }
     steps++;
   }
@@ -115,6 +120,7 @@ const REMAP_CATMULL_GLSL = buildCatmull5TapGLSL({
   sample: (c) => `textureLod(tex, clamp(${c}, lo, hi), 0.0)`,
 });
 
+// The flow, the ink or the sparks of the piece before, read into the pictures of the piece that has taken its place.
 export const REMAP_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uSrc;
 uniform sampler2D uOldFoldDye;
@@ -193,11 +199,7 @@ void main() {
     if (uIsVel == 0) {
       q = overWallSim(q, best);
     } else {
-      mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
-      q = Ginv * q;
-      q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
-      Mfold = Ginv * Mfold;
-      detSign *= uWallW[best].w;
+${OVER_WALL_KEPT_GLSL}
     }
   }
   vec2 zOld = toDisc(q);
@@ -211,6 +213,7 @@ void main() {
   o = vec4(cs.x * u.x + cs.y * u.y, detSign * (-cs.y * u.x + cs.x * u.y), 0.0, 1.0);
 }`;
 
+// The same flow in every copy: on the plane the mean over the cell's symmetries, on the disc the piece's own, turned.
 export const SYNC_VEL_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
 uniform sampler2D uFoldSim;
@@ -249,6 +252,7 @@ void main() {
   o = vec4(f.z * u.x + f.w * u.y, sigma * (-f.w * u.x + f.z * u.y), 0.0, 1.0);
 }`;
 
+// The same ink in every copy: the piece's own.
 export const SYNC_DYE_FS = GLSL_HDR + `
 uniform sampler2D uDye;
 uniform sampler2D uFoldDye;

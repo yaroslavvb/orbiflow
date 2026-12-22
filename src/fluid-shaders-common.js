@@ -93,6 +93,24 @@ float lamH(vec2 uv, vec2 domCenter, vec2 domHalf) {
   return 2.0 / (1.0 - min(dot(z, z), 0.985));
 }`;
 
+/** The rim of a picture that is a disc of uRpx about uCenter, in the lines of a main() that has declared rimCov, rimSoft and specMask. */
+export const DISC_RIM_GLSL = `
+    float distRim = length(pos - uCenter) - uRpx;
+    rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+    if (rimCov <= 0.002) discard;
+    rimSoft = smoothstep(0.0, 2.0, -distRim * uDpr);
+    specMask = smoothstep(1.0, 3.0, -distRim * uDpr);`;
+
+/** The corners of a disc of uMeshR about uCenter, in the lines of a vertex shader's main(). */
+export const DISC_MESH_GLSL = `
+  // Circumscribed regular 12-gon as 10 wide chord triangles (30 verts, zero hub overdraw)
+  int tri = gl_VertexID / 3;
+  int s = tri + (gl_VertexID - tri * 3);
+  int k = (s & 1) == 0 ? ((12 - (s >> 1)) % 12) : ((s + 1) >> 1);
+  float a = float(k) * 0.5235987755982988;
+  vec2 p = uCenter + uMeshR * vec2(cos(a), sin(a));
+  gl_Position = vec4((p.x / uSize.x) * 2.0 - 1.0, 1.0 - (p.y / uSize.y) * 2.0, 0.0, 1.0);`;
+
 export const TAP_PHASE_GLSL = `
 float tapPhase() {
   return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uTurn, vec2(0.06711056, 0.00583715))));
@@ -211,6 +229,9 @@ export function buildCatmull5TapGLSL({
   vec4 nbMin = min(t2, min(min(t0, t4), min(t1, t3))), nbMax = max(t2, max(max(t0, t4), max(t1, t3)));
   resCol = clamp(resCol + (${sharpExpr}) * (t2 - 0.25 * (t0 + t1 + t3 + t4)), nbMin, nbMax);` : ''}`;
 }
+
+/** The five taps held inside the picture, `lo` to `hi` (buildCatmull5TapGLSL's prepCoords). */
+export const CLAMP_TAPS_GLSL = '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);';
 
 /** Shared 8-neighbor seep accumulation block used across 2D, cusp, and spherical dye advection/seep passes. */
 export function buildSeep8TapGLSL({

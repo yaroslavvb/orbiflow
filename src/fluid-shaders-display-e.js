@@ -1,10 +1,12 @@
 // fluid-shaders-display-e.js — The flat pictures of the fluid (DISPLAY_E_FS), in the plane and in the charts of it: Riemann's
 // sphere, the projective disc and the ring; and the pieces of it that the charts' shutter (fluid-gl-render.js) takes too.
 
+import { GLOBE_SHADE_GLSL } from './gl-utils.js';
 import {
-  GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, EUCLID_FOLD_SEAM_GLSL,
+  GLSL_HDR, TAP_PHASE_GLSL, DISC_RIM_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL,
+  EUCLID_FOLD_SEAM_GLSL,
 } from './fluid-shaders-common.js';
-import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL } from './fluid-shaders-shade.js';
+import { SHADE_FLUID_GLSL, LIN_MIP_HELPER_GLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
 // (fluid-gl-render.js E_CHART_SHUT_FS, whose head the Riemann sheet's passes take too). What they write alike is written
@@ -80,11 +82,7 @@ bool applyFriezeRimE(float absY, float scale, bool allowDiscard, bool minSoft, i
 export const E_CHART_UNPROJECT_GLSL = `  vec2 wp = vec2(0.0);
   vec3 pScreen = vec3(0.0, 0.0, 1.0), qRiem = vec3(0.0, 0.0, 1.0);
   if (uEuclidChart == 1 || uEuclidChart == 2) {
-    float distRim = length(pos - uCenter) - uRpx;
-    rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002) discard;
-    rimSoft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
+${DISC_RIM_GLSL.slice(1)}
     vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(u, u);
     if (uEuclidChart == 1) {
@@ -96,7 +94,7 @@ export const E_CHART_UNPROJECT_GLSL = `  vec2 wp = vec2(0.0);
     } else {
       if (r2 >= 1.0) { u *= inversesqrt(r2) * 0.9999; r2 = dot(u, u); }
       pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-      globeShade = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+      globeShade = ${GLOBE_SHADE_GLSL};
       qRiem = uRiemannT * pScreen;
       float denom = riemannDenom(qRiem);
       wp = uEuclidParam.x * riemannPlane(qRiem, denom);
@@ -145,6 +143,8 @@ vec4 applyChildDyeE(vec4 baseDye, vec2 xmW, float mag) {
 }
 `;
 
+// The flat picture, at rest or as the mean of up to eight moments: a wallpaper, a strip or a rosette (the first branch: in
+// the charts that are not the plane itself).
 export const DISPLAY_E_FS = GLSL_HDR + E_CHART_UNIFORMS_GLSL + `uniform int uFilter;
 uniform vec3 uScreenToUvX;
 uniform vec3 uScreenToUvY;
@@ -168,20 +168,8 @@ uniform mat3 uRiemannTPrev;
 uniform float uUseMip;
 uniform float uDstLinear;
 out vec4 o;
-` + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + E_CHART_SCREEN_GLSL + LIN_MIP_HELPER_GLSL + `
-vec4 sampleDyeChild(sampler2D tex, vec2 uv, float res, int filt, float mag) {
-  float eps = 0.5 / max(1.0, res);
-  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
-  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: '0.28',
-}) + `
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
-// A rosette is one square of the plane and no more: is this point of the lattice's own measure beyond it?
+` + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + E_CHART_SCREEN_GLSL + LIN_MIP_HELPER_GLSL
+  + sampleWindowInkGLSL('sampleDyeChild', 'float mag', '0.28') + `// A rosette is one square of the plane and no more: is this point of the lattice's own measure beyond it?
 ${EUCLID_FOLD_SEAM_GLSL}
 vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float mag, float ppt, float simTime, vec2 symUv, float seamFade) {
   float eps = 0.5 / res;

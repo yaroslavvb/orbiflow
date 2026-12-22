@@ -3,12 +3,14 @@
 // (TENT_PASS1_FS, TENT_PASS2_FS).
 
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
-import { SRGB_GLSL } from './gl-utils.js';
+import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 import {
-  GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL,
+  GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL, DISC_RIM_GLSL,
+  DISC_MESH_GLSL,
 } from './fluid-shaders-common.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-cube.js';
 
+// The whole screen, or a disc's mesh where the chart is one.
 export const SPHERE_DISPLAY_VS = GLSL_HDR + `
 uniform int uMeshMode;
 uniform vec2 uCenter;
@@ -20,14 +22,7 @@ void main() {
     float y = float((gl_VertexID & 2) << 1) - 1.0;
     gl_Position = vec4(x, y, 0.0, 1.0);
     return;
-  }
-  // Circumscribed regular 12-gon as 10 wide chord triangles (30 verts, zero hub overdraw)
-  int tri = gl_VertexID / 3;
-  int s = tri + (gl_VertexID - tri * 3);
-  int k = (s & 1) == 0 ? ((12 - (s >> 1)) % 12) : ((s + 1) >> 1);
-  float a = float(k) * 0.5235987755982988;
-  vec2 p = uCenter + uMeshR * vec2(cos(a), sin(a));
-  gl_Position = vec4((p.x / uSize.x) * 2.0 - 1.0, 1.0 - (p.y / uSize.y) * 2.0, 0.0, 1.0);
+  }${DISC_MESH_GLSL}
 }`;
 
 // The ink's colour is not a straight function of the dye: averaging the dye along a step and colouring the average
@@ -48,19 +43,14 @@ vec3 sphereInkLight(vec4 dye, vec3 groundShaded) {
 
 // The globe, the projective disc and Lambert's disc begin alike: the rim's coverage, its soft edge and the specular
 // mask, and the point of the disc under the pixel, held inside the rim. Each then lifts that point to the sphere.
-const SPHERE_DISC_RIM_GLSL = `
-    float distRim = length(pos - uCenter) - uRpx;
-    rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002) discard;
-    rimSoft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
+const SPHERE_DISC_RIM_GLSL = DISC_RIM_GLSL + `
     vec2 uvDisk = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(uvDisk, uvDisk);
     if (r2 >= 1.0) { uvDisk *= inversesqrt(r2) * 0.9999; r2 = dot(uvDisk, uvDisk); }`;
 
 const SPHERE_GLOBE_SETUP_GLSL = SPHERE_DISC_RIM_GLSL + `
     pScreen = vec3(uvDisk, sqrt(max(0.0, 1.0 - r2)));
-    globeShade = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));`;
+    globeShade = ${GLOBE_SHADE_GLSL};`;
 
 const SPHERE_STEREO_PROJ_GLSL = `
     vec2 uv = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
@@ -122,6 +112,8 @@ uniform int uTaps;
 uniform float uLinearLight;   // 1.0: a moving frame's moments are averaged in linear light (0.0: the dye is, as it was)
 `;
 
+// The ball's picture, at rest or as the mean of a step's moments: along the great circle a pixel's place went by, through a
+// zoom, or (uDirect) by the turn from one moment to the next.
 export const DISPLAY_FS = GLSL_HDR + SPHERE_DISPLAY_BASE_UNIFORMS + `
 uniform sampler2D uPeirceLut;
 uniform int uUsePeirceLut;

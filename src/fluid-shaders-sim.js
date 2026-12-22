@@ -66,13 +66,17 @@ const LAMH_4NBR_GLSL = `
     float lB = lamH(clamp(uv - vec2(0.0, h), uvLo, uvHi), uDomCenter, uDomHalf);
     float lT = lamH(clamp(uv + vec2(0.0, h), uvLo, uvHi), uDomCenter, uDomHalf);`;
 
-export const CURL_FS = GLSL_HDR + `
+// The curl's and the divergence's program begin alike: the flow at the texel's four neighbours (vL, vR, vB, vT).
+const FLOW_STENCIL_HEAD_GLSL = GLSL_HDR + `
 uniform sampler2D uVelocity;
 ` + SIM_INV_UNIFORMS_GLSL + `
 out vec4 o;` + HYP_MINKOWSKI_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  float h = 1.0 / float(uRes);` + nbr4GLSL('vec2', 'v', 'uVelocity', '.xy') + `
+  float h = 1.0 / float(uRes);` + nbr4GLSL('vec2', 'v', 'uVelocity', '.xy');
+
+// How the flow turns at a place: its curl.
+export const CURL_FS = FLOW_STENCIL_HEAD_GLSL + `
   float curl;
   if (uMode == 1) {
     vec2 dvdu = 0.5 * (vR - vL), dvdv = 0.5 * (vT - vB);
@@ -85,6 +89,7 @@ void main() {
   o = vec4(curl, 0.0, 0.0, 1.0);
 }`;
 
+// The vortices kept from dying away: a push round the places where the flow turns most.
 export const VORTICITY_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
 uniform sampler2D uCurl;
@@ -121,13 +126,8 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-export const DIVERGENCE_FS = GLSL_HDR + `
-uniform sampler2D uVelocity;
-` + SIM_INV_UNIFORMS_GLSL + `
-out vec4 o;` + HYP_MINKOWSKI_GLSL + `
-void main() {
-  vec2 uv = gl_FragCoord.xy / float(uRes);
-  float h = 1.0 / float(uRes);` + nbr4GLSL('vec2', 'v', 'uVelocity', '.xy') + `
+// How the flow gathers at a place, or parts: its divergence.
+export const DIVERGENCE_FS = FLOW_STENCIL_HEAD_GLSL + `
   float div;
   if (uMode == 1) {
     float uL = uInv.x * vL.x + uInv.y * vL.y, uR = uInv.x * vR.x + uInv.y * vR.y;
@@ -140,6 +140,7 @@ void main() {
   o = vec4(div, 0.0, 0.0, 1.0);
 }`;
 
+// A part of the pressure of the step before, for this one to begin from.
 export const CLEAR_PRESSURE_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
 uniform int uRes;
@@ -149,6 +150,7 @@ void main() {
   o = vec4(uValue * texelFetch(uPressure, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 1.0);
 }`;
 
+// One more round of the pressure that answers the divergence.
 export const PRESSURE_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
 uniform sampler2D uDivergence;
@@ -191,6 +193,7 @@ void main() {
   o = vec4(mix(pC, p, 0.85), 0.0, 0.0, 1.0);
 }`;
 
+// The flow less the pressure's slope: it neither gathers nor parts now.
 export const GRAD_SUB_FS = GLSL_HDR + `
 uniform sampler2D uPressure;
 uniform sampler2D uVelocity;
@@ -212,6 +215,7 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// The flow carried along itself for a step.
 export const ADVECT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
 uniform sampler2D uFoldSim;
@@ -240,7 +244,8 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
   o = vec4(outV, 0.0, 1.0);
 }`;
 
-const DYE_FOLD_PREAMBLE_GLSL = `
+// Where a texel's ink is read, at home on the piece (uv, seepIj, twist), and the way the flow took it in this step (stepUv).
+const DYE_STEP_PREAMBLE_GLSL = `
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = gl_FragCoord.xy / float(uRes);
   ivec2 seepIj = ij;
@@ -255,7 +260,8 @@ const DYE_FOLD_PREAMBLE_GLSL = `
       seepIj = clamp(ivec2(floor(uv * float(uRes))), ivec2(0), ivec2(uRes - 1));
     }
   }
-  vec2 vel = texture(uVelocity, uv).xy;`;
+  vec2 vel = texture(uVelocity, uv).xy;
+  vec2 stepUv = uMode == 1 ? (uDt * vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y)) : ((uDt / (2.0 * uDomHalf * lamH(uv, uDomCenter, uDomHalf))) * vel);`;
 
 function dyePostGLSL(seepTex) {
   return buildSeep8TapGLSL({
@@ -277,10 +283,10 @@ function dyePostGLSL(seepTex) {
   o = outC;`;
 }
 
+// The ink carried back along the flow for a step, in one pass.
 export const ADVECT_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + `
-void main() {` + DYE_FOLD_PREAMBLE_GLSL + `
-  vec2 stepUv = uMode == 1 ? (uDt * vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y)) : ((uDt / (2.0 * uDomHalf * lamH(uv, uDomCenter, uDomHalf))) * vel);
+void main() {` + DYE_STEP_PREAMBLE_GLSL + `
   vec2 uvPrev = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
   if (uMode == 1 && uFrieze != 0) uvPrev.y = clamp(uvPrev.y, 0.001, 0.999);
   vec4 outC = uDissip * textureLod(uDye, uvPrev, 0.0);
@@ -288,11 +294,11 @@ void main() {` + DYE_FOLD_PREAMBLE_GLSL + `
 ` + dyePostGLSL('uDye') + `
 }`;
 
+// The same, mended by the way on (MacCormack): uDyeHat is the ink as ADVECT_DYE_FS carried it.
 export const MACCORMACK_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 uniform sampler2D uDyeHat;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + `
-void main() {` + DYE_FOLD_PREAMBLE_GLSL + `
-  vec2 stepUv = uMode == 1 ? (uDt * vec2(uInv.x * vel.x + uInv.y * vel.y, uInv.z * vel.x + uInv.w * vel.y)) : ((uDt / (2.0 * uDomHalf * lamH(uv, uDomCenter, uDomHalf))) * vel);
+void main() {` + DYE_STEP_PREAMBLE_GLSL + `
   vec2 uvBack = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
   vec2 uvFwd = uMode == 1 ? (uv + stepUv) : clamp(uv + stepUv, 0.001, 0.999);
   if (uMode == 1 && uFrieze != 0) {
@@ -311,6 +317,7 @@ void main() {` + DYE_FOLD_PREAMBLE_GLSL + `
 ` + dyePostGLSL('uDyeHat') + `
 }`;
 
+// Bare ground soaks up thin ink from about it, in a pass of its own: the two above do it as they carry.
 export const SEEP_DYE_FS = GLSL_HDR + `
 uniform sampler2D uDye;
 uniform sampler2D uFoldDye;

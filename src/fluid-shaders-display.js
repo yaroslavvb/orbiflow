@@ -5,6 +5,7 @@
 // (fluid-shaders-sparks.js).
 
 import { QUAD_VS } from './gl-utils.js';
+import { GLSL_HDR, DISC_MESH_GLSL } from './fluid-shaders-common.js';
 import {
   MAX_FLUID_WALLS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, CLEAR_PRESSURE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS,
   ADVECT_DYE_FS, MACCORMACK_DYE_FS, SEEP_DYE_FS,
@@ -27,23 +28,13 @@ export {
   E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, DISPLAY_E_FS,
 } from './fluid-shaders-display-e.js';
 
-export const DISPLAY_VS = `#version 300 es
-precision highp float;
-precision highp int;
-uniform int uMeshMode;
+export const DISPLAY_VS = GLSL_HDR + `uniform int uMeshMode;
 uniform vec2 uCenter;
 uniform float uMeshR;
 uniform vec2 uSize;
 uniform float uMeshYMax;
 void main() {
-  if (uMeshMode == 1) {
-    // Circumscribed regular 12-gon as 10 wide chord triangles (30 verts, zero hub overdraw)
-    int tri = gl_VertexID / 3;
-    int s = tri + (gl_VertexID - tri * 3);
-    int k = (s & 1) == 0 ? ((12 - (s >> 1)) % 12) : ((s + 1) >> 1);
-    float a = float(k) * 0.5235987755982988;
-    vec2 p = uCenter + uMeshR * vec2(cos(a), sin(a));
-    gl_Position = vec4((p.x / uSize.x) * 2.0 - 1.0, 1.0 - (p.y / uSize.y) * 2.0, 0.0, 1.0);
+  if (uMeshMode == 1) {${DISC_MESH_GLSL.replace(/^(?=.)/gm, '  ')}
     return;
   }
   if (uMeshMode == 2) {

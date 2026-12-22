@@ -115,6 +115,8 @@ const EDGE_FLOW_GLSL = `  if (uDomainType == 1) vel *= zFriezeMask(rawUv.y);
 const FINE_EDDIES_GLSL = `      float freq = 14.0 / max(1e-4, uSpan);
       vec2 cn = zSymCurlNoise(xm, freq, uTime, 0.004 * uSpan, 0.025 * uSpan, uInv, uE1, uE2, uDomCenter, uSymCount, uSymM, uSymT, uSymA, uDomainType, uRosette);`;
 
+// The window filled anew: from its own picture where it had the place, so many texels on or at another size, and elsewhere from
+// the piece's; its flow with fine eddies of its own.
 const ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform sampler2D uParent;
@@ -279,6 +281,7 @@ const splatESymLoopGLSL = (extraSym, bodyLine) => `
       ${bodyLine}
     }`;
 
+// The pushes of a chunk of splats, at every image of each in the cell.
 export const ZOOM_SPLAT_VEL_FS = E_SPLAT_HEADER + `
 uniform vec4 uSymA[12];
 uniform int uSplatCount;
@@ -318,6 +321,7 @@ vec2 eStreamBack(vec2 uv, float span, out vec2 backUv) {
 }
 `;
 
+// The ink of a chunk of splats: a soft spot, a spot with an edge, or a nozzle's ribbon in a stream.
 export const ZOOM_SPLAT_DYE_FS = E_SPLAT_HEADER + `
 uniform int uSplatCount;
 uniform vec4 uSplatUVR[16];
@@ -379,6 +383,7 @@ void main() {
   nameNearE(uv, circle, 0.85 * (uSpan / res), uE1, uE2, uDomainType != 2, uDomainType == 0, uInkLate);
   placeCorner(lo, hi, false);
 }`;
+// … and the ink at a texel of such a tile, of the few copies that its corners named.
 const ZOOM_INK_FS = INK_FS_HEAD + ZOOM_INK_UNIFORMS + STREAM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + E_STREAM_GLSL + `
 vec2 farE(vec2 uv, vec2 at) {
   vec2 duv = uv - at;

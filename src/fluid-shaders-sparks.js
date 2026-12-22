@@ -11,6 +11,8 @@ export const SPARK_N = 512;
 export const SPARK_EMITTERS = 40;
 export const SPECK_N = 48;
 
+// A step of every particle: a spark goes with the flow and its own kick until its life is over; a speck is laid again at
+// another place when its is.
 export const SPARK_UPDATE_FS = GLSL_HDR + `
 uniform sampler2D uState;
 uniform sampler2D uVelocity;
@@ -146,6 +148,7 @@ void main() {
   o = vec4(uv, age, 8.0 * ef + th);
 }`;
 
+// A particle as a point on the piece's picture: its size, its colour and how bright it is at its age.
 export const SPARK_DRAW_VS = GLSL_HDR + `
 uniform sampler2D uState;
 uniform int uMode;
@@ -215,6 +218,7 @@ void main() {
   emitParticle(uRad[e] * uScale * (brush ? 0.78 : 1.0) * (0.75 + 0.6 * r3), s.xy, uMode == 0 ? uvToZ(s.xy, uDomCenter, uDomHalf) : vec2(0.0), vec4(uTint[e].rgb, 1.0) * tone);
 }`;
 
+// The point itself, round on the surface, with a soft side.
 export const SPARK_DRAW_FS = GLSL_HDR + `
 uniform vec4 uTexel;
 in vec4 vCol;
@@ -229,10 +233,12 @@ void main() {
   o = vCol * w;
 }`;
 
+// Nothing of its own: the pass dims the light of the frame before by the card's blending alone.
 export const SPARK_FADE_FS = GLSL_HDR + `
 out vec4 o;
 void main() { o = vec4(0.0); }`;
 
+// The ink with the particles' light over it, which the display reads in the ink's place.
 export const SPARK_LIT_FS = GLSL_HDR + `
 uniform sampler2D uDye;
 uniform sampler2D uSpark;

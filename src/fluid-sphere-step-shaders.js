@@ -66,6 +66,7 @@ function sphereSeepGLSL(tex, cExpr, sExpr, guard) {
   });
 }
 
+// The table of the fold for the flow and the ink: which element brings a texel home, and where a mirror or a cone's tip is near.
 export const BAKE_FOLD_SPEC = {
   uniforms: `uniform sampler2D uGroupTex;
 uniform int uGroupSize;
@@ -172,6 +173,7 @@ uniform int uRes;`,
   return vec4(float(bestK), 0.0, 0.0, 0.0);`,
 };
 
+// The pushes of a batch of splats, laid at home and carried back to where the texel is.
 export const SPLAT_VEL_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uTarget;
@@ -210,6 +212,7 @@ uniform vec4 uPktRange[8];`,
 ` + clampVel3GLSL('vel'),
 };
 
+// The spots of ink of a batch of splats.
 export const SPLAT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uTarget;
@@ -250,6 +253,7 @@ uniform vec3 uPktColor[8];`,
   return cur;`,
 };
 
+// The same flow in every copy: the base cell's, turned.
 export const SYNC_VEL_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;
@@ -282,6 +286,7 @@ uniform int uRes;`,
 ` + clampVel3GLSL('v'),
 };
 
+// The same ink in every copy: the base cell's.
 export const SYNC_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uDye;
@@ -315,6 +320,7 @@ uniform int uFuseFold;
 uniform int uIdIdx;
 uniform int uRes;`;
 
+// How the flow turns at a place.
 export const CURL_SPEC = {
   uniforms: `uniform samplerCube uVelocity;\nuniform int uRes;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + cubeNbr4GLSL('vec3', 'v', 'uVelocity', '.xyz') + `
@@ -322,6 +328,7 @@ export const CURL_SPEC = {
   return vec4(curl, 0.0, 0.0, 1.0);`,
 };
 
+// The vortices kept from dying away, and fine eddies of noise where the flow is quick.
 export const VORTICITY_SPEC = {
   uniforms: `uniform samplerCube uVelocity;
 uniform samplerCube uCurl;
@@ -382,6 +389,7 @@ uniform float uCalm;`,
   return vec4(vel, 1.0);`,
 };
 
+// How the flow gathers at a place, or parts.
 export const DIVERGENCE_SPEC = {
   uniforms: `uniform samplerCube uVelocity;\nuniform int uRes;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + cubeNbr4GLSL('vec3', 'v', 'uVelocity', '.xyz') + `
@@ -389,6 +397,7 @@ export const DIVERGENCE_SPEC = {
   return vec4(div, 0.0, 0.0, 1.0);`,
 };
 
+// One more round of the pressure that answers the divergence.
 export const PRESSURE_SPEC = {
   uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uDivergence;\nuniform int uRes;\nuniform float uScale;\nuniform float uOmega;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + `
@@ -399,6 +408,7 @@ export const PRESSURE_SPEC = {
   return vec4(pOut, 0.0, 0.0, 1.0);`,
 };
 
+// The flow less the pressure's slope.
 export const GRAD_SUB_SPEC = {
   uniforms: `uniform samplerCube uPressure;\nuniform samplerCube uVelocity;\nuniform int uRes;`,
   evalBody: CUBE_FRAME_PREAMBLE_GLSL + cubeNbr4GLSL('float', 'p', 'uPressure', '.x') + `
@@ -408,6 +418,7 @@ export const GRAD_SUB_SPEC = {
 ` + clampVel3GLSL('vel'),
 };
 
+// The flow carried along itself for a step, the same in every copy (uFuseFold).
 export const ADVECT_VEL_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\n${SPHERE_FOLD_UNIFORMS}\nuniform float uDt;\nuniform float uDissip;`,
@@ -424,6 +435,7 @@ export const ADVECT_VEL_SPEC = {
 ` + clampVel3GLSL('outV'),
 };
 
+// The ink carried back along the flow for a step, in one pass, read sharp where a face has the texels for it.
 export const ADVECT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
@@ -461,6 +473,7 @@ vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
   return cur;`,
 };
 
+// The same, mended by the way on (MacCormack): uDyeHat is the ink as ADVECT_DYE_SPEC carried it.
 export const MACCORMACK_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\nuniform samplerCube uDyeHat;\n${SPHERE_FOLD_UNIFORMS}
@@ -489,6 +502,7 @@ uniform float uDt;\nuniform float uDissip;\nuniform float uSeepRate;\nuniform fl
   return cur;`,
 };
 
+// Bare ground soaks up thin ink from about it, in a pass of its own: the two above do it as they carry.
 export const SEEP_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
