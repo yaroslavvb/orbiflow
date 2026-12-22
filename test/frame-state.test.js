@@ -307,8 +307,8 @@ test('the table is frozen through and through', () => {
 
 test('page-loop.js makes its frame state once, by createFrameState, and keeps no literal of its own', () => {
   // (the meters write into the loop's record through pageLoop.fstate: a second record would part them; spec-state,
-  //  section 6, risk 4)
-  const code = codeOf(fs.readFileSync(path.join(ROOT, 'src', 'page-loop.js'), 'utf8'));
+  //  section 6, risk 4. The loop's parts are read with it: each is handed the record, and none makes one)
+  const code = codeOf(loopSrc());
   assert.equal((code.match(/(?<![\w$.])createFrameState\s*\(/g) || []).length, 1, 'one call of createFrameState');
   assert.match(code, /\bconst\s+fstate\s*=\s*createFrameState\s*\(\s*\)/, 'fstate is that record');
   assert.doesNotMatch(code, /(?<![\w$.])fstate\s*=\s*\{/, 'no literal of fstate');
