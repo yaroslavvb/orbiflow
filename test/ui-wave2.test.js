@@ -19,8 +19,7 @@ import { tcSrc, uiSrc } from './support/page-src.js';
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
 test('n-1220-120607: meter bar, tooltip, and template say ghosts instead of ghost risks', () => {
-  assert.doesNotMatch(read('page-meter.js'), /ghost risk/i);
-  assert.doesNotMatch(read('page.template.html'), /ghost risk/i);
+  for (const f of ['page-meter.js', 'meter-probes.js', 'meter-words.js', 'page.template.html']) assert.doesNotMatch(read(f), /ghost risk/i, f);
   assert.match(read('page-meter.js'), /'1 ghost'/);
   assert.match(read('page-meter.js'), /\$\{fm\.ghostFrames\} ghosts/);
   assert.equal(evenCount('1 ghost'), '1 ghost ');

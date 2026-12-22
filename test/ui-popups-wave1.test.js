@@ -154,6 +154,5 @@ test('n-1219-153741: print switches (including Quotient) and skip-log never muta
   const inputJs = uiSrc();
   const applyPrint = inputJs.slice(inputJs.indexOf('function applyPrint('), inputJs.indexOf('\n  }\n', inputJs.indexOf('function applyPrint(')));
   assert.doesNotMatch(applyPrint, /setTopline|no-topline|TOPLINE_KEY|toplineOff/);
-  const skipJs = read('skip-log.js');
-  assert.doesNotMatch(skipJs, /setTopline|no-topline|TOPLINE_KEY|orbiflow-topline/);
+  for (const f of ['skip-log.js', 'skip-log-capture.js', 'episode-fields.js', 'ring-cursor.js']) assert.doesNotMatch(read(f), /setTopline|no-topline|TOPLINE_KEY|orbiflow-topline/, f);
 });

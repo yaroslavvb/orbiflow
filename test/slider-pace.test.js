@@ -3,7 +3,7 @@
 // The piece took a new shape once in six frames at best, whatever it cost to make.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { SLIDER_FAST_MS, SLIDER_SLOW_WAIT, SLIDER_TURN_MS, sliderWait, sliceSharesTurn } from '../src/slider-pace.js';
 
 test('a flat surface\'s piece follows the slider by what its last whole rebuild took; a piece not yet timed, and a hyperbolic one, wait six frames', () => {
@@ -39,7 +39,9 @@ test('the loop asks the rule: its slack\'s wait and its turns are slider-pace.js
   const src = readFileSync(new URL('../src/fluid-loop-domain.js', import.meta.url), 'utf8');
   assert.ok(/sinceRebuild >= sliderWait\(m\.kind, lastRebuildCostMs\)/.test(src), 'the slack\'s wait is the rule\'s');
   assert.ok(/sliceSharesTurn\(m\.kind, turnMs\)/.test(src), 'the slices share a turn by the rule');
-  assert.ok(!/SLIDER_SLACK_STRIDE\s*=/.test(src), 'the loop holds no wait of its own for the slack');
+  const parts = readdirSync(new URL('../src/', import.meta.url)).filter((f) => /^fluid-(?:loop|step|feed|shutter|settings|paint|turn-solve|told|ui)/.test(f));
+  assert.ok(parts.includes('fluid-loop.js') && parts.length >= 13, `the loop and its parts: ${parts.length} files`);
+  for (const f of parts) assert.doesNotMatch(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /SLIDER_SLACK_STRIDE\s*=/, `${f}: the loop holds no wait of its own for the slack`);
   assert.ok(/slackCommits, sliderCostMs: lastRebuildCostMs/.test(src), 'the loop\'s state says how many rebuilds were made and what the last took');
   // (another surface's rebuilds have not been timed: the first of them keeps the six frames)
   assert.ok(/if \(fluidDomainTopo !== nextTopo\) lastRebuildCostMs = null;/.test(src));

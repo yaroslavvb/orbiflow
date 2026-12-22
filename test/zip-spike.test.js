@@ -145,5 +145,5 @@ test('the zip view draws every zipped cone point as a spike: in the tidy picture
   assert.match(src, /const spike = spikeOn\(sc, cn, dir, \(\) => smooth\(/, 'the point a step zips, rising');
   assert.match(src, /p: spike\.beyond\(\)/, 'its mark stands beyond the tip');
   assert.match(src, /withRoom\(built\.frame, looks\)/, 'the frame has room for the spikes');
-  assert.ok(!/coneMarksFor/.test(src), 'no flat mark on the ball is left');
+  assert.ok(!/coneMarksFor/.test(src + fs.readFileSync(new URL('../src/zipview-hand.js', import.meta.url), 'utf8')), 'no flat mark on the ball is left');
 });

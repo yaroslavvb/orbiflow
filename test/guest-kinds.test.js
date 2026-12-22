@@ -214,7 +214,7 @@ test('Zip\'s key plays what is left with a rest after each step; the flag keeps 
   assert.ok(STEP_REST_MS >= OPEN_HOLD_MS - 1, 'no shorter than Unfold\'s wait before its first play');
   const view = read('src/zipview.js');
   assert.ok(view.includes("els.next.addEventListener('click', toggle);"), 'the one key is play and pause');
-  assert.ok(!/els\.back\b/.test(view) && !view.includes('createHelp'), 'no key back, no question mark');
+  for (const f of ['src/zipview.js', 'src/zipview-hand.js']) assert.ok(!/els\.back\b/.test(read(f)) && !read(f).includes('createHelp'), `${f}: no key back, no question mark`);
   assert.ok(view.includes("if (!stops()) { go(1); return; }"), 'with the flag off a press is a step');
   // a surface with nothing to zip has no Zip it up, and so no switch to it: the count the page asks
   const count = (text) => stepCountOf(patchOf(featuresOf(makeModel(parseSignature(text)))));
