@@ -66,7 +66,7 @@ function carriedLabel(tc, key, J0, radius) {
  * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`; `tcr`: its round
  * runs backwards there, which a nozzle taken over from a copy that turned time round does). The home ones
  * are written on the piece's own account (`tc.laid`), for the next piece to take over (carriedLabel). `mid`: from the
- * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain.js).
+ * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain-kernel.js).
  */
 export function tcNozzles(tc, nozzles, mid, budget) {
   const N = tc.N, most = Math.max(1, Math.floor(budget / N)), out = [], laid = [];

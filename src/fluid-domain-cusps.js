@@ -17,7 +17,7 @@ export const MAX_FLUID_CUSPS = 4;
 export function tightenCuspedCoreBox(domainOut, finalPoly) {
   const cusps = domainOut.cusps;
   if (!cusps || !cusps.length) return;
-  // (CORE_S_MAX, above: coupling ends at s=0.56, display blends over TIP_INK)
+  // (CORE_S_MAX, fluid-domain-ends.js: coupling ends at s=0.56, display blends over TIP_INK)
   const bestCuspS = (pHyp) => {
     let best = -1e9;
     for (let k = 0; k < cusps.length; k++) {

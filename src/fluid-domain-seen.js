@@ -3,11 +3,6 @@
 
 import { TileSet } from './tree.js';
 
-/**
- * Deduplicating hash table of hyperboloid points with orientation parity (`flip`)
- * using exact hyperbolic distance `-mdot(u, v) <= cosh(tolHyp)`.
- * Flat open-addressing typed-array hash table with generation-counter O(1) reset.
- */
 function seenHash(ix, iy, fl) {
   let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(fl, 1597334677)) | 0;
   h ^= h >>> 16;
@@ -18,6 +13,11 @@ function seenHash(ix, iy, fl) {
 
 const _seenTmp = new Float64Array(5);
 
+/**
+ * Deduplicating hash table of hyperboloid points with orientation parity (`flip`)
+ * using exact hyperbolic distance `-mdot(u, v) <= cosh(tolHyp)`.
+ * Flat open-addressing typed-array hash table with generation-counter O(1) reset.
+ */
 export class Seen {
   constructor(tolHyp = 1e-3, initialCap = 256) {
     let cap = 64;

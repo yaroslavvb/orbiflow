@@ -57,7 +57,7 @@ function site(d, jet, distance, angle, radius, taken) {
     const c = Math.cosh(distance), s = Math.sinh(distance);
     const p = jet.q.map((v, i) => c * v + s * (x * e1[i] + y * e2[i]));
     const q = foldPoint(d, p).q, z = toDisc(q);
-    // Match the native well's rim and coarse-grid guards (jets.js).
+    // Match the native well's rim and coarse-grid guards (jets.js, layWell).
     if (!(z[0] ** 2 + z[1] ** 2 < 0.9955) || (!d.tc && cellAt(d, z) > TUNE.wellCoarse * radius)) return null;
     copies = hyperbolicCopies(d, q, radius);
   }

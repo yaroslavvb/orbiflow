@@ -243,7 +243,7 @@ const _wTmp = new Float64Array(9);
 export function collectPolyWalls(els, finalPoly, fallbackAll, far = Infinity) {
   const wallSeen = acquireSeen(2e-3, 128);
   const selected = [];
-  // (`far`: from this z on a wall is kept as the product it is, see `neat`)
+  // (`far`: from this z on a wall is kept as the product it is, see `neat` in fluid-domain-kernel.js)
   const right = (g) => { if (g[8] < far) tidyInto(_wTidy, g); else for (let i = 0; i < 9; i++) _wTidy[i] = g[i]; };
   try {
     wallSeen.addXYZ(0, 0, 1, false);

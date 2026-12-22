@@ -326,7 +326,7 @@ export function strokeEchoes(domain, splats, now = 0) {
   const N = tc.N, T = tc.period, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
   for (const s of splats) {
     if (!s || !s.src) continue;
-    // (the copies are told in the frame of the surface's own piece: fluid-domain.js, openDomainH)
+    // (the copies are told in the frame of the surface's own piece: fluid-domain-kernel.js, openDomainH)
     const mid = s.kind === 'H' && domain.mid ? domain.mid : null;
     const x = s.kind === 'E' ? [s.src.p[0], s.src.p[1], 1] : s.kind === 'H' ? (mid ? apply(domain.midInv, s.src.q) : s.src.q) : s.src.p;
     const here = tcLocate(tc, x).vi;

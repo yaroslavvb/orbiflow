@@ -17,7 +17,7 @@ import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from '
 const KERNEL_RMAX = 0.93;
 
 /**
- * ... and how much farther out it may be seen on a piece than on the one before it, while a slider reshapes the surface.
+ * How much farther out in a funnel the ink may be seen on a piece than on the one before it, while a slider reshapes the surface.
  * Where a piece takes another middle the grid reaches farther at once: on fff, half a period on one cuff, the ink went
  * from 1.0 to 1.5 beyond every cuff in one step of a Length, a band that lit up by 50 of 255.
  */

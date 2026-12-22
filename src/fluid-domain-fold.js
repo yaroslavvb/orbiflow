@@ -15,10 +15,10 @@ export function bestFoldWall(walls, q0, q1, q2) {
   return bestWall && bestZn < q2 - 1e-9 * q2 ? bestWall : null;
 }
 
+const _fpM0 = new Float64Array(9), _fpM1 = new Float64Array(9);
 /**
  * Float64 greedy Dirichlet descent folding `q` into `domain`.
  */
-const _fpM0 = new Float64Array(9), _fpM1 = new Float64Array(9);
 export function foldPoint(domain, q, maxSteps = 48, colorPerm0 = null) {
   let q0 = q[0], q1 = q[1], q2 = Math.hypot(1, q0, q1);
   let flip = false;
