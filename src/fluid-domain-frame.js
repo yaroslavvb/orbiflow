@@ -1,0 +1,254 @@
+// fluid-domain-frame.js — the motion that takes the picture to the fluid's piece, now and a frame ago, and how far the picture
+// went between the two.
+
+import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
+import { twistAnchorShift } from './flat.js';
+import { geometry, applyColorSwap } from './tree.js';
+import { wrapPeirceDelta } from './sphere-chart.js';
+import { tcViewInto } from './tc-kernel.js';
+import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
+import { bestFoldWall } from './fluid-domain-fold.js';
+
+export const invE = (M) => {
+  const a = M[0], b = M[1], tx0 = M[2], c = M[3], d = M[4], ty0 = M[5];
+  return [a, c, -(a * tx0 + c * ty0), b, d, -(b * tx0 + d * ty0), 0, 0, 1];
+};
+
+/**
+ * Picture-to-domain transport matrix (bounded near the domain origin even after large panning).
+ */
+export function picToDomMatrix(model, domain) {
+  if (domain.kind === 'S') {
+    return {
+      kind: 'S',
+      view: model.st.view.slice(),
+      peircePan: model.st.peircePan ? model.st.peircePan.slice() : [0, 0],
+    };
+  }
+  if (domain.kind === 'E') {
+    const V = model.st.view, Vi = invE(V);
+    // Keep deferred fluid domains aligned with their own twist while st.view tracks model.st.tw.
+    if (domain.tw !== undefined && model.st && Number.isFinite(model.st.tw) && model.st.tw !== domain.tw) {
+      const dx = twistAnchorShift(V, model.st.len || domain.len, model.st.tw - domain.tw);
+      if (dx) Vi[2] += dx;
+    }
+    return { kind: 'E', Vi };
+  }
+  const geo = model.geo || geometry(model.st);
+  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(geo.M[domain.domPants]));
+  // (a colouring or a timing is on, tc-kernel.js: the fluid's piece is several copies of the surface's own, and the
+  // view keeps to the copy it stands on while the page moves it from tile to tile. `mid`: that piece may have a middle
+  // of its own, fluid-domain.js, openDomainH)
+  if (domain.tc) { T = tcViewInto(domain.tc, T); if (domain.mid) T = mul(domain.mid, T); }
+  const walls = domain.walls || [];
+  let colorPerm = domain.colorSym ? ((model.st && model.st.colorPerm) || [0, 1, 2]).slice() : null;
+  for (let s = 0; s < 64; s++) {
+    const bestWall = bestFoldWall(walls, T[2], T[5], T[8]);
+    if (!bestWall) break;
+    T = tidy(mul(bestWall.gInv, T));
+    if (colorPerm && bestWall.colorSwap) colorPerm = applyColorSwap(colorPerm, bestWall.colorSwap);
+  }
+  T = tidy(T);
+  return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };
+}
+
+/**
+ * Reproject the prior frame's `picToDomMatrix` (`was`) beside `now` across deck-group copies (accounting for
+ * wall jumps), returning `{ ..., travel }` or null on cross-kind / huge-jump discontinuities.
+ */
+const RING_06 = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
+const RING_14 = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
+
+function travelE(A, B, lim) {
+  const V = invE(B);
+  let t = 0;
+  for (const z of RING_14) {
+    const x = A[0] * z[0] + A[1] * z[1] + A[2], y = A[3] * z[0] + A[4] * z[1] + A[5];
+    const d = Math.hypot(V[0] * x + V[1] * y + V[2] - z[0], V[3] * x + V[4] * y + V[5] - z[1]);
+    if (!(d <= lim)) return -1;
+    if (d > t) t = d;
+  }
+  return t;
+}
+
+function travelS(A, B, lim) {
+  let t = 0;
+  for (const z of RING_06) {
+    const p = [z[0], z[1], Math.sqrt(Math.max(0, 1 - z[0] * z[0] - z[1] * z[1]))];
+    const w = [A[0] * p[0] + A[3] * p[1] + A[6] * p[2], A[1] * p[0] + A[4] * p[1] + A[7] * p[2], A[2] * p[0] + A[5] * p[1] + A[8] * p[2]];
+    const d = Math.hypot(B[0] * w[0] + B[1] * w[1] + B[2] * w[2] - z[0], B[3] * w[0] + B[4] * w[1] + B[5] * w[2] - z[1]);
+    if (!(d <= lim)) return -1;
+    if (d > t) t = d;
+  }
+  return t;
+}
+
+function peircePanStep(nowPan, wasPan, maxPanD, travel) {
+  let panBefore = wasPan ? wasPan.slice() : [0, 0];
+  let bestTravel = travel;
+  if (nowPan && wasPan) {
+    const dux = wrapPeirceDelta(wasPan[0] - nowPan[0]);
+    const duy = wrapPeirceDelta(wasPan[1] - nowPan[1]);
+    const panD = Math.hypot(dux, duy);
+    if (maxPanD > 0 && panD > maxPanD) return null;
+    panBefore = [nowPan[0] + dux, nowPan[1] + duy];
+    bestTravel = Math.max(bestTravel, panD * 0.55);
+  }
+  return { panBefore, travel: bestTravel };
+}
+
+export function picToDomBefore(now, was, domain = null) {
+  if (!now || !was || now.kind !== was.kind) return null;
+  if (now.kind === 'H') {
+    if (!now.M || !was.M) return null;
+    const pts = RING_06.map((z) => ({ z, q: apply(now.M, fromDisc(z[0], z[1])) }));
+    // (a point of the disc, z: what stands there now stood at inv(B) M z a frame ago)
+    const tryB = (B, lim) => {
+      const Bi = inv(B);
+      let t = 0;
+      for (const { z, q } of pts) { const w = toDisc(apply(Bi, q)), d = Math.hypot(w[0] - z[0], w[1] - z[1]); if (!(d <= lim)) return -1; if (d > t) t = d; }
+      return t;
+    };
+    let best = was.M, travel = tryB(was.M, 0.5);
+    const walls = (domain && domain.walls) || [];
+    if (!walls.length || (travel >= 0 && travel < 1e-9)) return travel < 0 ? null : { kind: 'H', M: best, travel };
+    const c = apply(now.M, ORIGIN), d0 = Math.acosh(Math.max(1, c[2]));
+    const same = (A, B) => { for (let i = 0; i < 9; i++) if (Math.abs(A[i] - B[i]) > 1e-6 * (1 + Math.abs(A[8]))) return false; return true; };
+    for (const [reach, enough, most] of [[0.2, 0.2, 40], [0.6, 0.5, 72]]) {
+      const lim = Math.cosh(d0 + 2 * reach), seen = [I3];
+      let level = [{ h: I3, u: c }];
+      for (let depth = 0; depth < 4 && level.length && seen.length < most; depth++) {
+        const next = [];
+        for (const node of level) {
+          for (const wall of walls) {
+            if (seen.length >= most) break;
+            const u = apply(wall.gInv, node.u);
+            if (!(u[2] <= lim)) continue;
+            const h = mul(node.h, wall.g);
+            if (seen.some((x) => same(x, h))) continue;
+            seen.push(h);
+            const B = tidy(mul(h, was.M)), t = tryB(B, travel < 0 ? 0.5 : travel);
+            if (t >= 0 && (travel < 0 || t < travel)) { travel = t; best = B; }
+            next.push({ h, u });
+          }
+        }
+        level = next;
+      }
+      if (travel >= 0 && travel <= enough) break;
+    }
+    return travel < 0 ? null : { kind: 'H', M: best, travel };
+  }
+  if (now.kind === 'E') {
+    if (!now.Vi || !was.Vi) return null;
+    const travel = travelE(now.Vi, was.Vi, 1.2);
+    return travel < 0 ? null : { kind: 'E', Vi: was.Vi, travel };
+  }
+  if (now.kind === 'S') {
+    if (!now.view || !was.view) return null;
+    const travel = travelS(now.view, was.view, 0.72);
+    if (travel < 0) return null;
+    const pan = peircePanStep(now.peircePan, was.peircePan, 1.4, travel);
+    if (!pan) return null;
+    return { kind: 'S', view: was.view, peircePan: pan.panBefore, travel: pan.travel };
+  }
+  return null;
+}
+
+function psuToSO21Local(g) {
+  const ar = g[0], ai = g[1], br = g[2], bi = g[3], s = g[4] ? -1 : 1;
+  const n2 = ar * ar + ai * ai - br * br - bi * bi;
+  const k = n2 > 1e-30 ? 1 / Math.sqrt(n2) : 1;
+  const a0 = ar * k, a1 = ai * k, b0 = br * k, b1 = bi * k;
+  const a2r = a0 * a0 - a1 * a1, a2i = 2 * a0 * a1;
+  const b2r = b0 * b0 - b1 * b1, b2i = 2 * b0 * b1;
+  return [
+    a2r + b2r, s * (b2i - a2i), 2 * (a0 * b0 - a1 * b1),
+    a2i + b2i, s * (a2r - b2r), 2 * (a0 * b1 + a1 * b0),
+    2 * (a0 * b0 + a1 * b1), s * 2 * (a0 * b1 - a1 * b0), a0 * a0 + a1 * a1 + b0 * b0 + b1 * b1,
+  ];
+}
+
+/** Exact frame-delta counterpart to `picToDomBefore` using `exactStepMat` (prevents small-domain tile aliasing). */
+export function picToDomBeforeExact(now, was, exactStepMat, domain = null) {
+  if (!now) return null;
+  if (was && was.kind !== now.kind) return null;
+  if (exactStepMat == null) return picToDomBefore(now, was, domain);
+
+  if (now.kind === 'H') {
+    if (!now.M) return null;
+    const raw = (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat))
+      ? exactStepMat
+      : (exactStepMat.deltaH || exactStepMat.S || exactStepMat.frameAccH || null);
+    if (!raw) return picToDomBefore(now, was, domain);
+    let S = null;
+    if (raw.length === 9) S = raw;
+    else if (raw.length === 4 || raw.length === 5) S = psuToSO21Local(raw);
+    if (!S) return picToDomBefore(now, was, domain);
+    for (let i = 0; i < 9; i++) if (!Number.isFinite(S[i])) return null;
+    const B = tidy(mul(now.M, S));
+    for (let i = 0; i < 9; i++) if (!Number.isFinite(B[i])) return null;
+    const Bi = inv(B);
+    let travel = 0;
+    for (const z of RING_06) {
+      const q = apply(now.M, fromDisc(z[0], z[1]));
+      const w = toDisc(apply(Bi, q));
+      const d = Math.hypot(w[0] - z[0], w[1] - z[1]);
+      if (!Number.isFinite(d)) return null;
+      if (d > travel) travel = d;
+    }
+    return { kind: 'H', M: B, travel };
+  }
+
+  if (now.kind === 'E') {
+    if (!now.Vi) return null;
+    const raw = (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat))
+      ? exactStepMat
+      : (exactStepMat.deltaE || exactStepMat.frameAccE || null);
+    if (!raw) return picToDomBefore(now, was, domain);
+    let D = null;
+    if (raw.length === 4) D = [raw[0], -raw[1], raw[2], raw[1], raw[0], raw[3], 0, 0, 1];
+    else if (raw.length === 9) D = raw;
+    if (!D) return picToDomBefore(now, was, domain);
+    for (let i = 0; i < 9; i++) if (!Number.isFinite(D[i])) return null;
+    const B = mul3(now.Vi, D);
+    for (let i = 0; i < 9; i++) if (!Number.isFinite(B[i])) return null;
+    const travel = travelE(now.Vi, B, Infinity);
+    return travel < 0 ? null : { kind: 'E', Vi: B, travel };
+  }
+
+  if (now.kind === 'S') {
+    if (!now.view) return null;
+    let viewBefore = null;
+    let peircePanSrc = (was && was.peircePan) || null;
+    if (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat)) {
+      if (exactStepMat.length === 9) {
+        if (was && was.view) {
+          if (maxAbsDiff3(exactStepMat, was.view) < 1e-4) viewBefore = exactStepMat;
+          else if (maxAbsDiff3(mul3(exactStepMat, was.view), now.view) < 1e-4) viewBefore = mul3(transpose3(exactStepMat), now.view);
+          else viewBefore = exactStepMat;
+        } else {
+          viewBefore = exactStepMat;
+        }
+      }
+    } else if (typeof exactStepMat === 'object') {
+      if (exactStepMat.prevView || exactStepMat.view) {
+        viewBefore = exactStepMat.prevView || exactStepMat.view;
+      } else if (exactStepMat.deltaS || exactStepMat.R) {
+        const R = exactStepMat.deltaS || exactStepMat.R;
+        if (R.length === 9) viewBefore = mul3(transpose3(R), now.view);
+      } else if (was && was.view) {
+        viewBefore = was.view;
+      }
+      if (exactStepMat.prevPeircePan || exactStepMat.peircePan) {
+        peircePanSrc = exactStepMat.prevPeircePan || exactStepMat.peircePan;
+      }
+    }
+    if (!viewBefore || viewBefore.length < 9) return picToDomBefore(now, was, domain);
+    for (let i = 0; i < 9; i++) if (!Number.isFinite(viewBefore[i])) return null;
+    const travel = travelS(now.view, viewBefore, Infinity);
+    if (travel < 0) return null;
+    const pan = peircePanStep(now.peircePan, peircePanSrc, 0, travel);
+    return { kind: 'S', view: viewBefore.slice(), peircePan: pan.panBefore, travel: pan.travel };
+  }
+  return null;
+}
