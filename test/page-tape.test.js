@@ -77,8 +77,8 @@ const SPOILINGS = {
     'const patAnim = getPhases().length > 0 || !!getGlide() || !!playCtrl.getPlay() || disc.moving() || disc.holding() || !!getPendingSlide() || fluidRunning;',
     'const patAnim = [getPhases().length > 0, !!getGlide(), !!playCtrl.getPlay(), disc.moving(), disc.holding(), !!getPendingSlide(), fluidRunning].some(Boolean);']],
   'a clock read moved': [
-    ['page-loop.js', '    const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();\n', '    const t0 = performance.now();\n    const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();\n'],
-    ['page-loop.js', 'const encKey = encode(m), t0 = performance.now();', 'const encKey = encode(m);'],
+    ['page-draw2.js', '    const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();\n', '    const t0 = performance.now();\n    const scrollLayout = usesScrollLayout(print.kind), fluidyPrint = fluidy();\n'],
+    ['page-draw2.js', 'const encKey = encode(m), t0 = performance.now();', 'const encKey = encode(m);'],
   ],
   'a key of the bag wired to another field': [['page.js',
     '  touch, getTimes: () => times, isFeat, schedulePlayWarm,\n',
@@ -217,8 +217,8 @@ for (const [name, edits] of Object.entries(SPOILINGS)) {
         assert.match(a, /^get times → /); assert.match(b, /^get m → /);
       }
       // and where in src/ each side wrote the line
-      assert.match(clean.places[i], /^src\/(?:page-loop\.js:\d+|frame-state\.js:\d+ ← src\/page-loop\.js:\d+)$/);
-      assert.match(spoiled.places[i], /^src\/(?:page-loop\.js:\d+|frame-state\.js:\d+ ← src\/page-loop\.js:\d+)$/);
+      assert.match(clean.places[i], /^src\/(?:page-loop\.js:\d+|(?:frame-state|page-draw2)\.js:\d+ ← src\/page-loop\.js:\d+)$/);
+      assert.match(spoiled.places[i], /^src\/(?:page-loop\.js:\d+|(?:frame-state|page-draw2)\.js:\d+ ← src\/page-loop\.js:\d+)$/);
     } finally { gone(dir); }
   });
 }
@@ -385,7 +385,7 @@ test('the command: --record and --compare name a spoiled copy\'s first line (exi
       assert.match(r.stdout, /names page\.js's scope had no field for, read as undefined: noSuchName$/m);
     } finally { gone(unnamed); }
     // two long lines that part past what is shown of them (a draw's arguments): the two around where they part
-    const tent = treeWith([['page-loop.js', 'motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,', 'motion,']]);
+    const tent = treeWith([['page-draw2.js', 'motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,', 'motion,']]);
     try {
       r = tool(['--record', path.join(recs, 'e'), '--root', clean, '--runs', 'clocks']);
       assert.equal(r.status, 0, r.stderr);

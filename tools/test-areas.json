@@ -186,6 +186,7 @@
     "src/page-chrome.js": "ui",
     "src/page-disc.js": "pane",
     "src/page-dom.js": "ui",
+    "src/page-draw2.js": "pane",
     "src/page-draw3.js": "sphere3d",
     "src/page-fluid.js": "fluid",
     "src/page-lod.js": "motion",

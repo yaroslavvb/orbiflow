@@ -192,6 +192,7 @@ const tilerSync = { model: null, epoch: 0, r: 4.2, cam: null };
 const sceneCtrl = { sceneRadius: () => 4 };
 let bareFluidRimKey = '', lastDrawnDark = true, sphereCanonCache = null, sphereViewSceneCache = null;
 let markUnitsFor = '', markUnitsCached = null, lastFrameReproj = false, geoWorkerSeq = 0, inLodStill = false, restTimer = 0;
+const isInLodStill = () => inLodStill;
 // (what the last picture was, as page-loop.js keeps it now: the two of these that draw2 leaves)
 const last = { set reproj(v) { lastFrameReproj = v; }, set dark(v) { lastDrawnDark = v; } };
 const invalidateBareFluidRimKey = () => { bareFluidRimKey = ''; };
@@ -1464,7 +1465,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     const polys = (polysSrc ? polysSrc : feats.map(() => null)).map((pp, i) => (feats[i] && feats[i].kind === 'crown' ? null : pp)).concat(bare ? extraCorners.map(() => null) : print.corner);
     commasArg = {
       polys,
-      frames: frames.concat(extraCorners.map(() => ID)),
+      frames: frames.concat(extraCorners.map(() => I3)),
       size: print.size.concat(extraCorners.map((_, k) => print.cornerSize[k] ?? CORNER_SIZE)),
       usesRims: usesRimsFor(m).concat(extraCorners.map(() => false)),
       under: bare || !print.under ? null : print.under.map((pp, i) => (feats[i] && feats[i].kind === 'crown' ? null : pp)).concat(print.cornerUnder || extraCorners.map(() => null)),
@@ -1642,7 +1643,7 @@ function legacyStage() {
 function plannedStage() {
   const nowT = performance.now();
   // (may draw2 be left out of this frame: plan-pattern.js, planFluidSkip, which asks each of these when it comes to it)
-  const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill, now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
+  const { canSkipFluidDraw2 } = ask(planFluidSkip({ inLodStill: isInLodStill(), now: nowT, restAfter: NAME_REST, hadSlide: fstate.hadSlide, didMove: fstate.didMove, zoomChanged: fstate.zoomChanged }), answers);
   note('skip', LAST.restNow, canSkipFluidDraw2); // ~
   page.pane.dirty2 = false;
   fluid.setOverlayDirty(false);
@@ -1907,7 +1908,7 @@ const ONE_OF_EACH = [P('chain'), P('commas'), P('scrolls'), P('drops'), P('weave
 // ══════════════════════════════════════ this file's copies are the code ═════════════════════════════════════════
 // planned() and the steps of draw2 that it calls: the file each is in, and its name there.
 const COPIES = {
-  planned: ['page-loop.js', 'draw2'],
+  planned: ['page-draw2.js', 'draw2'],
   tellDisc: ['page-loop.js', 'tellDisc'],
 };
 test('the copies are their sources: planned() is draw2 as src/page-loop.js has it, line for line, and legacy() the old text', () => {

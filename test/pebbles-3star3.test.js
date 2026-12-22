@@ -22,7 +22,7 @@ import { parseHexRgb } from '../src/gl-math.js';
 import { rims } from '../src/collars-h.js';
 import { scene } from '../src/pattern.js';
 import { createTape, createTapeGL, fnum } from '../tools/lib/gl-tape.mjs';
-import { pageSrc, uiSrc } from './support/page-src.js';
+import { pageSrc, uiSrc, loopSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -274,8 +274,7 @@ test('domain-gl bake key reflects flipColor and source contracts across page.js,
   const kNoFlip = buildDomainBakeKey({ kind: 'E', collar: pebNoFlip, colors: [COLORS[0], COLORS[1]] }, { kind: 'E', key: 'E|3*3' }, 1024, 1);
   assert.notEqual(kWithFlip, kNoFlip, 'domain bake key distinguishes flipColor');
 
-  const src = pageSrc() + '\n' + uiSrc() + '\n' + ['page-loop.js', 'page-fidelity.js']
-    .map((f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
+  const src = pageSrc() + '\n' + uiSrc() + '\n' + loopSrc() + '\n' + fs.readFileSync(path.join(ROOT, 'src/page-fidelity.js'), 'utf8');
   const meterSrc = fs.readFileSync(path.join(ROOT, 'src/page-meter.js'), 'utf8');
   const chainGlSrc = fs.readFileSync(path.join(ROOT, 'src/chain-gl.js'), 'utf8');
 

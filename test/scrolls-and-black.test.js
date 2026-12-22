@@ -20,7 +20,7 @@ import { createFidelityTracker } from '../src/fidelity.js';
 import { defaultState, geometry } from '../src/tree.js';
 import { scene } from '../src/pattern.js';
 import { figuresFor } from '../src/commas.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, loopSrc } from './support/page-src.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.resolve(__dirname, '../src');
@@ -172,7 +172,7 @@ test('page.js drs-snap abrupt guard uses valid fstate motion flags rather than n
 });
 
 test('page.js keeps desktop_high Tier 0 locked against velocity-only DRS drops and damps initial jsEma spikes', () => {
-  const src = pageSrc() + '\n' + fs.readFileSync(path.join(SRC_DIR, 'page-loop.js'), 'utf8');
+  const src = pageSrc() + '\n' + loopSrc();
   assert.equal(src.includes('lodGov.jsEma = lodGov.jsEma === 0 ? jsFrame'), false);
   assert.match(src, /lodGov\.jsEma = 0\.25 \* jsFrame \+ 0\.75 \* lodGov\.jsEma;/);
   assert.match(src, /const lockDesktopDrs = !!\(govSnap && govSnap\.tier === 0 && \(govSnap\.gpuClass === 'desktop_high' \|\| govSnap\.mode === 'manual'\)\);/);
