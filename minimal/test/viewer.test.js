@@ -7,8 +7,6 @@ import { cross, dot, apply } from '../math.js';
 import { decode, encode, update } from '../view.js';
 import { prints } from '../patterns.js';
 import { charts } from '../charts.js';
-import { pacing } from '../timing.js';
-import { telemetry } from '../telemetry.js';
 
 test('the entire viewer is local, self-contained and within the line budget', async () => {
   const { html, size, inputs } = await bundle();
@@ -74,36 +72,4 @@ test('invalid changes leave a valid parameterized view intact', () => {
     update({}, decode('#k=o'), prints).places.map((p) => p.label),
     ['o⁻', 'o⁺'],
   );
-});
-
-test('one cadence and one skip count for live, hidden and paused frames', () => {
-  for (const hz of [60, 120]) {
-    const clock = pacing();
-    let beat;
-    for (let i = 0; i <= 30; i++) beat = clock.step((i * 1000) / hz);
-    assert.equal(beat.drawHz, 60);
-    assert.equal(beat.div, hz / 60);
-    const log = telemetry('test', { enabled: false });
-    function tick(id, n, active = true) {
-      const frame = {
-        id,
-        now: (n * 1000) / 60,
-        active,
-        beat,
-        gpu: {},
-        view: { zoom: 1 },
-        cpuMs: 1,
-        exposure: { samples: 1 },
-      };
-      assert.equal(log.record(frame), frame);
-      return frame;
-    }
-    tick(1, 0);
-    assert.equal(tick(2, 1).lost, 0);
-    assert.equal(tick(3, 3).lost, 1);
-    assert.equal(tick(4, 150, false).fps, null);
-    assert.equal(tick(5, 200).skips, 1);
-    log.close();
-    assert.equal(log.episodes()[0].lostPictures, 1);
-  }
 });

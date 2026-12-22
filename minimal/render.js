@@ -1,6 +1,7 @@
 import { chartShader } from './charts.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
+import { stopwatch } from './render/stopwatch.js';
 import { maxSamples } from './shutter.js';
 
 // What a pattern or a mark may know about one point of the picture. It
@@ -56,6 +57,7 @@ const picture = `
   }`;
 
 export function renderer(canvas, run) {
+  const watch = stopwatch(gpu(canvas).gl);
   let current = {};
   // A chart change replaces only the display shader. Another assignment of
   // colors or times changes the neighbors in the atlas and restarts the fluid.
@@ -86,8 +88,14 @@ export function renderer(canvas, run) {
     current.display?.dispose();
     if (restart) current.memory?.dispose();
     current = next;
+    return true;
   }
+  // Run the simulation and draw the picture. The record gets the work of the
+  // graphics card, which is known later.
   function draw(frame) {
+    frame.work = watch.time(() => paint(frame));
+  }
+  function paint(frame) {
     const { views, size, time, exposure, layers } = frame;
     const { display, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
@@ -110,5 +118,5 @@ export function renderer(canvas, run) {
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
     frame.gpu = { ...grid, renderW, renderH };
   }
-  return { configure, draw };
+  return { configure, draw, look: watch.look };
 }

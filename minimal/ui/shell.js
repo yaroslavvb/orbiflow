@@ -23,7 +23,7 @@ export function shell(viewer) {
   }
   const { sheet, card, show, menu, behind } = panels(viewer, () => error(''));
 
-  const meter = el('div#fps-meter.muted', { title: 'Estimated from browser frame times' });
+  const meter = el('div#fps-meter.muted', { onpointerenter: () => (meter.title = explain()) });
   const field = el('input#custom-in.grow', {
     ariaLabel: 'Orbifold signature',
     title: 'Type a signature and press Enter',
@@ -220,13 +220,30 @@ export function shell(viewer) {
     refresh(document.body);
     error(text);
   }
-  function report({ fps, skips, beat }) {
-    const rate = fps == null ? 'Idle' : `≈ ${fps} fps`;
-    const text = `${rate} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`;
-    if (meter.textContent === text) return;
-    meter.textContent = text;
-    const target = Math.min(60, Math.round(beat.drawHz));
-    meter.dataset.state = fps == null ? 'idle' : fps < target ? 'slow' : 'ok';
+
+  // Every picture that the account has judged, two or three after it was drawn.
+  // The mark turns orange for a moment at each skip. The star is for what a page
+  // cannot know.
+  let latest,
+    lastSkip = -Infinity;
+  function report(picture) {
+    const { now, fps, skips, lost } = (latest = picture);
+    if (lost) lastSkip = now;
+    const text = `${fps == null ? 'Idle' : fps + ' fps*'} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`;
+    const mood = fps == null ? 'idle' : now - lastSkip < 1500 ? 'slow' : 'ok';
+    if (meter.textContent !== text) meter.textContent = text;
+    if (meter.dataset.state !== mood) meter.dataset.state = mood;
+  }
+  function explain() {
+    if (!latest) return '';
+    const { beat, taken, work } = latest,
+      ms = (x) => (x ? x.toFixed(1) : '?') + ' ms';
+    return [
+      `One skip is one picture left out, and the rate is ${beat.drawHz} less those of the last second.`,
+      `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
+      `${ms(taken.ms)} into a frame.`,
+      '* The display can still miss one that came in time.',
+    ].join(' ');
   }
   document.body.append(dock, pause, exit, card);
   return { sync, report, error };

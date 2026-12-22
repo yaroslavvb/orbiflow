@@ -3,6 +3,7 @@ export const clamp = (x, low, high) => Math.max(low, Math.min(x, high));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const mod = (x, n) => ((x % n) + n) % n;
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
+export const total = (list) => list.reduce((a, b) => a + b, 0);
 
 // Points are columns, transforms are row-major, and a line is the covector
 // that vanishes on it. One projective convention covers the plane z = 1, the

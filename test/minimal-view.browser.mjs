@@ -122,6 +122,20 @@ async function probe() {
     await page.waitForFunction(()=>window.minimal?.frame()?.view.sig==='3333');
     assert.match(await page.evaluate(()=>minimal.link()),/p=02a.a13&c=2.8_0.1_0/);
     assert.equal(await page.innerText('body > output'),'');
+    // On the real clock the browser and the graphics card answer for every
+    // picture, and the line has a rate and a count.
+    await page.evaluate(()=>minimal.change({ sig:'2222',print:'pebbles',rate:4,playing:true,paused:false }));
+    const told = await page.evaluate(async ()=>{
+      const seen = new Map();
+      for (let n=0; n<90; n++) {
+        await new Promise(requestAnimationFrame);
+        seen.set(minimal.frame().id,minimal.frame());
+      }
+      const all = [...seen.values()].slice(5,-9);
+      return all.length>20 && all.every(p=>p.work.answered && p.taken.ms>0 && p.fps!==null);
+    });
+    assert.ok(told);
+    assert.match(await page.innerText('#fps-meter'),/^\d+ fps\* · \d+ skips?$/);
     // An old duplicate-generator assignment has no unambiguous meaning.
     // Don't overwrite its URL while displaying the warning and fallback.
     const old = '#k=oooo&print=pebbles&tc=c2.0.1.0.0.0.0.0.0.0.0.0.0.0.0';

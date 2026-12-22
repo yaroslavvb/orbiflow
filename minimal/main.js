@@ -1,4 +1,5 @@
 import { pacing } from './timing.js';
+import { account } from './skips.js';
 import { input } from './input.js';
 import { decode, encode, update } from './view.js';
 import { camera } from './camera.js';
@@ -17,6 +18,11 @@ const run = compute();
 const sampler = sampling();
 const monitor = telemetry(__BUILD__);
 const display = renderer(canvas, run);
+const meter = account(false, (picture) => {
+  monitor.record(picture);
+  sampler.observe(picture);
+  ui.report(picture);
+});
 const eye = camera(canvas, state, mark);
 const hand = input(canvas, state, eye, reset);
 
@@ -42,7 +48,8 @@ function save(now = performance.now()) {
 // Replace the view only when its surface, constraints and shader all work.
 function adopt(patch) {
   const next = update(state, patch, prints);
-  display.configure(next);
+  // Building another picture takes a while, and is no skip.
+  if (display.configure(next)) meter.rest();
   const { scene, chart, tc } = state;
   Object.assign(state, next);
   const assigned = tc?.shifts !== next.tc.shifts;
@@ -105,27 +112,39 @@ window.addEventListener('hashchange', () => {
   if (complaint) ui.error(complaint);
   else show();
 });
-window.addEventListener('pagehide', () => save());
+// Settle the account before the episode ends, whichever comes first.
+function leave(reason) {
+  save();
+  meter.rest();
+  monitor.close(reason);
+}
+window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
   hand.stop();
   eye.clear();
+  leave('hidden');
 });
 new ResizeObserver(eye.resize).observe(canvas);
 
 let id = 0,
-  time = 0;
+  time = 0,
+  picture;
 function tick(now) {
   requestAnimationFrame(tick);
   const beat = pacer.step(now);
-  if (!beat.draw || document.hidden) return;
+  display.look(beat.refresh);
+  if (beat.draw && !document.hidden) draw(now, beat);
+  meter.handed(beat, performance.now() - now);
+}
+function draw(now, beat) {
   const start = performance.now(),
     delta = state.paused ? 0 : beat.dt;
   time += delta;
   const navigating = hand.step(start, beat.dt);
   const shot = eye.expose(start, beat.dt, sampler.choose(run, state.shutter), navigating);
   if (now - saved >= 220) save(now);
-  const picture = frame(state, shot, {
+  picture = frame(state, shot, {
     id: ++id,
     now,
     beat,
@@ -138,9 +157,7 @@ function tick(now) {
   action = '';
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
-  monitor.record(picture);
-  ui.report(picture);
-  sampler.observe(picture);
+  meter.picture(picture);
 }
 requestAnimationFrame(tick);
-window.minimal = { frame: monitor.latest, episodes: monitor.episodes, link, change };
+window.minimal = { frame: () => picture, episodes: monitor.episodes, link, change };

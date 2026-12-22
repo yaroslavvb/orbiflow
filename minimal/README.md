@@ -70,7 +70,7 @@ Points are columns, matrices are row-major and a line is the covector that vanis
 | Controls | [shell.js](ui/shell.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
 | How a panel is written and kept up to date | [elements.js](ui/elements.js), [controls.js](ui/controls.js) |
 | Links | [view.js](view.js) |
-| Instruments | [frame.js](frame.js), [timing.js](timing.js), [telemetry.js](telemetry.js), [delivery.js](delivery.js) |
+| Instruments | [stopwatch.js](render/stopwatch.js) for the graphics card, [skips.js](skips.js) for the account, [telemetry.js](telemetry.js), [delivery.js](delivery.js) |
 
 `charts/`, `input/`, `render/` and `surface/` hold the private parts of the module they are named after, and `surface/pants/` those of `surface/hyperbolic.js`. [patterns.js](patterns.js) lists the patterns in `prints/`. `solver/` is shared by `surface.js`, `symmetry.js` and the Time + Color sheet.
 
@@ -146,6 +146,14 @@ Ink covers ink. The texture stores an amount beside the color, so an old plume f
 **Links.** A link records the view and settings, with the complete pose in `camera`. The viewer also reads the `v` orientation, `z` and `pan` of a link from the full app. Fluid history, the full app’s deep zoom and extra Peirce offsets are outside this format. A link whose assignment does not match the generators of its surface shows a warning and stays in the address bar until you choose new settings. Open **Time + Color** to select a replacement.
 
 **Quotient** tests symmetries of the cell and its side pairings. Scalene mirror triangles are already chambers. Where it finds no exact subdivision, the menu says **Quotient · fan**.
+
+### What the meter counts
+
+`60 fps* · 0 skips` comes from one account in [skips.js](skips.js). While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. So 59 fps means one skip in that second. A longer stop counts for a second at most, and building another picture for nothing.
+
+The browser can call the page evenly and still show a picture late. So three witnesses say when each picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides, and a delay that two of them saw counts once. [stopwatch.js](render/stopwatch.js) asks the card with a timer query, or with a fence where the browser has no timer, as in Safari. It never waits for an answer, so a picture is judged two or three pictures later. The first four pictures of a motion count for nothing.
+
+The star marks what a page cannot know. A display can still miss a picture that it got in time. Rest the pointer on the line to see what the last picture took.
 
 ## Three small experiments
 
