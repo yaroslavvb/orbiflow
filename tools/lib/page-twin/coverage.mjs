@@ -43,12 +43,14 @@ export async function counted(name, run) {
     if (url !== name) continue;
     const ranges = functions.flatMap((f) => f.ranges).sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
     const one = new Uint8Array(ranges[0].endOffset);
-    for (const { startOffset, endOffset, count } of ranges) one.fill(count > 0 ? 1 : 0, startOffset, endOffset);       // (the inner over the outer)
+    // (the inner over the outer)
+    for (const { startOffset, endOffset, count } of ranges) one.fill(count > 0 ? 1 : 0, startOffset, endOffset);
     covered = covered ? covered.map((x, i) => x | one[i]) : one;
   }
   return { result, covered };
 }
 
+const TABLE = /-data\.js$|\.css$/;                 // (written by a build step: text, not code)
 const CATCH = /\bcatch\s*(?:\(\w+\)\s*)?\{/g;
 /**
  * The page's catch blocks that ran: errors it swallowed, which no line of a log tells. Each is the page's own way, or else
@@ -56,10 +58,10 @@ const CATCH = /\bcatch\s*(?:\(\w+\)\s*)?\{/g;
  */
 function caught({ script, ran, files }) {
   const line = (from, n) => script.slice(from, from + n).replace(/\s+/g, ' ');
-  return [...script.matchAll(CATCH)].map((m) => ({ at: m.index, body: m.index + m[0].length })).filter(({ body }) => ran[body]).map(({ at, body }) => {
-    const file = files.findLast((f) => f.from <= at)?.name ?? '', tried = Math.max(0, script.lastIndexOf('try {', at));
-    return /-data\.js$/.test(file) ? '' : `    ${file}: ${line(tried, 90)} … catch { ${line(body, 60)}`;
-  }).filter(Boolean);
+  const fileAt = (at) => files.findLast((f) => f.from <= at)?.name ?? '';
+  const all = [...script.matchAll(CATCH)].map((m) => ({ at: m.index, body: m.index + m[0].length, file: fileAt(m.index) }));
+  return all.filter(({ body, file }) => ran[body] && !TABLE.test(file))
+    .map(({ at, body, file }) => `    ${file}: ${line(Math.max(0, script.lastIndexOf('try {', at)), 90)} … catch { ${line(body, 60)}`);
 }
 
 /** Each file by how much of it no walk ran, the most first, with its largest stretches that did not run. */
@@ -68,7 +70,7 @@ export function coverageText(modules) {
   const isWord = (i) => /\S/.test(script[i]), rows = [];
   let all = 0, never = 0;
   for (const { name, from, to } of files) {
-    if (/-data\.js$|\.css$/.test(name)) continue;               // (tables written by a build step)
+    if (TABLE.test(name)) continue;
     let size = 0, still = 0, start = -1;
     const stretches = [];
     for (let i = from; i <= to; i++) {
@@ -79,14 +81,15 @@ export function coverageText(modules) {
     }
     all += size;
     never += still;
-    if (still) rows.push({ name, size, still, stretches: stretches.filter(([a, b]) => /\w/.test(script.slice(a, b))).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])) });
+    const largest = stretches.filter(([a, b]) => /\w/.test(script.slice(a, b))).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]));
+    if (still) rows.push({ name, size, still, largest: largest.slice(0, 3) });
   }
   const share = (part, of) => `${((100 * part) / Math.max(1, of)).toFixed(1)} %`;
   const firstLine = ([a, b]) => script.slice(a, b).trim().split('\n')[0].slice(0, 100);
   return [
     ...rows.sort((a, b) => b.still - a.still).flatMap((r) => [
       `${r.name}: ${share(r.still, r.size)} of its text ran in no walk (${r.still} of ${r.size} characters)`,
-      ...r.stretches.slice(0, 3).map((s) => `    ${s[1] - s[0]} characters from  ${firstLine(s)}`),
+      ...r.largest.map((s) => `    ${s[1] - s[0]} characters from  ${firstLine(s)}`),
     ]),
     `errors the page caught, each its own way of going on or something the stand-in lacks (${swallowed.length}):`, ...swallowed,
     `in all: ${share(all - never, all)} of the text of ${files.length} files ran in some walk`,

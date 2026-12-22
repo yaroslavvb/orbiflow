@@ -128,7 +128,10 @@ function newFolder() {
   return dir;
 }
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k) && k !== 'NODE_TEST_CONTEXT'));
-const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8', env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (...args) => {
+  const said = execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8', env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  return said.trim();
+};
 
 const READ_BY_A_BUILD = ['src', 'cards', 'data', 'tools', 'collector', 'package.json', 'package-lock.json'];
 /** What a build reads, of a commit, in a folder of its own: by git archive, so that no checkout is touched. */
@@ -143,11 +146,12 @@ function treeOf(rev) {
 }
 /** A tree's page by the tree's own builder, not minified, into a folder of this run's: the tree itself stays as it is. */
 async function pageOf(tree) {
-  const out = newFolder(), page = path.join(out, 'index.html'), env = cleanEnv(), esbuild = env.ESBUILD_BIN || findEsbuildBin(REPO);
+  const out = newFolder(), page = path.join(out, 'index.html'), env = cleanEnv();
+  const esbuild = env.ESBUILD_BIN || findEsbuildBin(REPO);
   if (esbuild) env.ESBUILD_BIN = esbuild;                    // (a tree taken out of git has no packages of its own)
   const build = [path.join(tree, 'tools', 'build.mjs'), '--out-dir', out, '--no-minify', '--quiet'];
-  let said = '';
-  try { await promisify(execFile)(process.execPath, build, { cwd: tree, env, maxBuffer: 1 << 26 }); } catch (e) { said = e.stderr || e.stdout || e.message; }
+  const run = promisify(execFile)(process.execPath, build, { cwd: tree, env, maxBuffer: 1 << 26 });
+  const said = await run.then(() => '', (e) => e.stderr || e.stdout || e.message);
   if (said || !fs.existsSync(page)) stop(`the page of ${tree} does not build:\n${said.trim().split('\n').slice(-8).join('\n')}`);
   return page;
 }
@@ -272,8 +276,10 @@ async function against(files, o) {
     return r;
   }, (r) => {
     tellRow(r);
-    const { apart, same } = r.verdict, frameOf = (side, at) => { const { visit, frame } = momentOf(side.lines, at); return [visit, frame]; };
-    if (!same) differ.push({ walk: r.walk, apart: !!apart, writeOut: apart ? { a: frameOf(r.a, apart.a), b: frameOf(r.b, apart.b) } : {} });
+    const { apart, same } = r.verdict;
+    const frameOf = (side, at) => { const { visit, frame } = momentOf(side.lines, at); return [visit, frame]; };
+    const writeOut = apart ? { a: frameOf(r.a, apart.a), b: frameOf(r.b, apart.b) } : {};
+    if (!same) differ.push({ walk: r.walk, apart: !!apart, writeOut });
     r.a = r.b = null;                                        // (a log is a megabyte or two: it goes when it is told)
   });
   // the first of those that part, once more: with the functions behind each line, and that frame's canvas calls written out
@@ -295,7 +301,11 @@ async function against(files, o) {
 /** What no walk ran, file by file. */
 async function coverage(o) {
   const file = await pageOf(REPO), modules = modulesOf(fs.readFileSync(file, 'utf8')), walks = walksOf({ ...o, set: o.set || 'full' });
-  await inTurn(walks, o.jobs, async (walk) => { modules.add((await played({ file, walk, coverage: true }, o, 'this tree')).covered); return true; });
+  await inTurn(walks, o.jobs, async (walk) => {
+    const { covered } = await played({ file, walk, coverage: true }, o, 'this tree');
+    modules.add(covered);
+    return true;
+  });
   console.log(`${coverageText(modules)}\nover ${count(walks.length, 'walk')}`);
   return 0;
 }
@@ -330,7 +340,9 @@ async function main(o) {
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(SELF)) {
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { clear(); process.exit(2); });
   let code = 2;
-  try { code = await main(optionsOf(process.argv.slice(2))); } catch (e) { console.error(`page-twin: ${e instanceof Stop ? e.message : e?.stack || e}`); }
+  try { code = await main(optionsOf(process.argv.slice(2))); } catch (e) {
+    console.error(`page-twin: ${e instanceof Stop ? e.message : e?.stack || e}`);
+  }
   clear();
   process.stdout.write('', () => process.exit(code));          // (when the last line is out: a reader may be slow)
 }

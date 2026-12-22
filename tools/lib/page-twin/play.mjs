@@ -10,19 +10,19 @@ import { ACTS, emptyHand } from './hand.mjs';
 import { randomWalk } from './walks.mjs';
 import { written } from './tally.mjs';
 
-const CHROME = 'Chrome/158.0.0.0', KIT = 'AppleWebKit/537.36 (KHTML, like Gecko)';
+const AS_CHROME = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0', AS_SAFARI = 'AppleWebKit/605.1.15 (KHTML, like Gecko)';
 /** What each kind of device says it is. A browser on an iPad is WebKit, whatever its name. */
 const AGENTS = {
-  laptop: { agent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${KIT} ${CHROME} Safari/537.36`, platform: 'MacIntel' },
-  ipad: { agent: 'Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1', platform: 'iPad' },
-  pixel: { agent: `Mozilla/5.0 (Linux; Android 10; K) ${KIT} ${CHROME} Mobile Safari/537.36`, platform: 'Linux armv81' },
+  laptop: { platform: 'MacIntel', agent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${AS_CHROME} Safari/537.36` },
+  ipad: { platform: 'iPad', agent: `Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) ${AS_SAFARI} CriOS/158.0.0.0 Mobile/15E148 Safari/604.1` },
+  pixel: { platform: 'Linux armv81', agent: `Mozilla/5.0 (Linux; Android 10; K) ${AS_CHROME} Mobile Safari/537.36` },
 };
 const AT_HOME = 'http://127.0.0.1:8123/', LIVE = 'https://yaroslavvb.github.io/orbiflow/';
 
 /** What the page finds on a device: its screen, its card and what the browser says of itself. */
 export function placeOf({ device: id, address, theme, still = false, person = false, live = false }) {
-  const device = DEVICES.find((d) => d.id === id), { viewport, dpr, touch, engine, host } = device, { card, vendor } = CLASSES[classOf(device)];
-  const isChrome = engine === 'chromium';
+  const device = DEVICES.find((d) => d.id === id), { viewport, dpr, touch, host } = device;
+  const { card, vendor } = CLASSES[classOf(device)], isChrome = device.engine === 'chromium';
   return {
     url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, touches: touch ? 5 : 0,
     screen: { ...viewport, dpr, touch, dark: theme !== 'light', still },
@@ -33,24 +33,25 @@ export function placeOf({ device: id, address, theme, still = false, person = fa
 
 /** The name a build gives itself, at the head of its script, is made one for both builds: it is in every episode. */
 export function withoutName(html) {
-  const end = html.indexOf('__ORBIFLOW_BUILD__') + 1000;
-  const head = html.slice(0, end).replace(/(__ORBIFLOW_BUILD(?:_TS)?__\s*=\s*)"[^"]*"/g, '$1"a build"').replace(/\w+\.__ORBIFLOW_BUILD_MARK__\s*=\s*"[^"]*";/g, '');
-  return head + html.slice(end);
+  const end = html.indexOf('__ORBIFLOW_BUILD__') + 1000, named = html.slice(0, end);
+  return named.replace(/(__ORBIFLOW_BUILD(?:_TS)?__\s*=\s*)"[^"]*"/g, '$1"a build"')
+    .replace(/\w+\.__ORBIFLOW_BUILD_MARK__\s*=\s*"[^"]*";/g, '') + html.slice(end);
 }
 
 // ---------------------------------------------------------------------------------------------- what the page says of itself
 
 /** Asked after every frame, by the names window.orbiflow has them under. */
 const ALWAYS = {
-  paintView: (o) => o.paintView(), motion: (o) => o.motion.get(), gone: (o) => o.gone(), trip: (o) => o.trip(), home: (o) => o.home(), aim: (o) => o.aim(),
-  band: (o) => o.band(), path: (o) => o.path.get(), play: (o) => o.play(), pane: (o) => o.pane(),
+  paintView: (o) => o.paintView(), motion: (o) => o.motion.get(), gone: (o) => o.gone(), trip: (o) => o.trip(), home: (o) => o.home(),
+  aim: (o) => o.aim(), band: (o) => o.band(), path: (o) => o.path.get(), play: (o) => o.play(), pane: (o) => o.pane(),
 };
 /** And at each mark of the walk: what is larger, or changes seldom. */
 const AT_MARKS = {
-  fidelity: (o) => o.fidelity.get(), sync: (o) => o.sync.get(), latency: (o) => o.latency.get(), loop: (o) => o.loop.stats(), views: (o) => o.views(),
-  viewCard: (o) => o.viewCard.state(), centreCard: (o) => o.centre.state(), pathCard: (o) => o.path.state(), famous: (o) => o.famous.state(), about: (o) => o.about.state(),
-  zip: (o) => o.zip.state(), unfold: (o) => o.unfold.state(), clocks: (o) => o.clocks(), draw: (o) => o.draw(), tc: (o) => o.tc(), flags: (o) => o.flags.get(),
-  knobs: (o) => o.knobs.get(), names: (o) => o.names(), marks: (o) => o.marks(), figures: (o) => o.figures(), layout: (o) => o.layout(), collar: (o) => o.collar(),
+  fidelity: (o) => o.fidelity.get(), sync: (o) => o.sync.get(), latency: (o) => o.latency.get(), loop: (o) => o.loop.stats(),
+  views: (o) => o.views(), viewCard: (o) => o.viewCard.state(), centreCard: (o) => o.centre.state(), pathCard: (o) => o.path.state(),
+  famous: (o) => o.famous.state(), about: (o) => o.about.state(), zip: (o) => o.zip.state(), unfold: (o) => o.unfold.state(),
+  clocks: (o) => o.clocks(), draw: (o) => o.draw(), tc: (o) => o.tc(), flags: (o) => o.flags.get(), knobs: (o) => o.knobs.get(),
+  names: (o) => o.names(), marks: (o) => o.marks(), figures: (o) => o.figures(), layout: (o) => o.layout(), collar: (o) => o.collar(),
   proto: (o) => o.proto, weave: (o) => o.weave(), idle: (o) => o.idleSleep.get(),
   episodes: (o) => o.skipLog.summary(), sending: (o) => o.skipLog.getTransportState(), lastEpisode: (o) => o.skipLog.list().at(-1),
 };
@@ -114,7 +115,7 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   }
   // the second visit, at the address the first one ended at
   let address = walk.address.split('#')[0];
-  try { address += `#${String(world.window.orbiflow.state().address).replace(/^[^#]*#/, '')}`; } catch { /* a page that never came up */ }
+  try { address += `#${String(world.window.orbiflow.state().address).replace(/^[^#]*#/, '')}`; } catch { /* it never came up */ }
   await open(address, kept());
   for (let i = 0; i < SECOND_VISIT_FRAMES; i++) await next(null);
   return { lines: log.lines, looked: log.looked, where: log.where };

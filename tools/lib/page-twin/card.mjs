@@ -8,11 +8,14 @@ import { fillPixels } from './canvas2d.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
 import { WEBGL2_METHODS } from '../gl-tape.mjs';
 
-const COMPILE_MS = 30, TIMED_MS = 34, FRAME_NS = 2e6;       // a program is ready, and a timer's answer there, so long after; a frame costs 2 ms
+// (a program is ready, and a timer's answer there, so long after it was asked for; a frame costs the card 2 ms)
+const COMPILE_MS = 30, TIMED_MS = 34, FRAME_NS = 2e6;
 
 /** A thing the card made: its kind and its number, counted for each kind. */
 class Thing {
-  constructor(kind, number, more) { this.kind_ = kind; this.number_ = number; this.name_ = hashNumber(hashText(SEED, kind), number); Object.assign(this, more); }
+  constructor(kind, number, more) {
+    Object.assign(this, { kind_: kind, number_: number, name_: hashNumber(hashText(SEED, kind), number), ...more });
+  }
   hash_() { return this.name_; }
   word_() { return `${this.kind_}${this.number_}`; }
 }
@@ -33,7 +36,8 @@ const refuse = (words) => { throw new Error(words); };
 const PRECISION = '(?:(?:highp|mediump|lowp)\\s+)?';
 const NUMBERS = /#define\s+(\w+)\s+(\d+)\b|\bint\s+(\w+)\s*=\s*(\d+)\s*;/g, BLOCKS = /\buniform\s+(\w+)\s*\{/g;
 const UNIFORMS = new RegExp(`\\buniform\\s+${PRECISION}(\\w+)\\s+([^;{}]+);`, 'g');
-const INPUTS = new RegExp(`(?:layout\\s*\\(\\s*location\\s*=\\s*(\\d+)\\s*\\)\\s*)?\\b(?:in|attribute)\\s+${PRECISION}(\\w+)\\s+(\\w+)\\s*;`, 'g');
+const AT_PLACE = String.raw`(?:layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?`;
+const INPUTS = new RegExp(`${AT_PLACE}\\b(?:in|attribute)\\s+${PRECISION}(\\w+)\\s+(\\w+)\\s*;`, 'g');
 /** What a program's two shaders declare, read from their text: its uniforms (each once), its blocks, its vertex shader's inputs. */
 function declaredBy(program) {
   if (program.declared_) return program.declared_;
@@ -57,20 +61,24 @@ function declaredBy(program) {
 
 /** The limits of the card, by the constant that asks for them. An Apple chip's; the phones' are as large where the page looks. */
 const LIMITS = {
-  MAX_TEXTURE_SIZE: 8192, MAX_CUBE_MAP_TEXTURE_SIZE: 8192, MAX_RENDERBUFFER_SIZE: 8192, MAX_3D_TEXTURE_SIZE: 2048, MAX_ARRAY_TEXTURE_LAYERS: 256,
+  MAX_TEXTURE_SIZE: 8192, MAX_CUBE_MAP_TEXTURE_SIZE: 8192, MAX_RENDERBUFFER_SIZE: 8192, MAX_3D_TEXTURE_SIZE: 2048,
+  MAX_ARRAY_TEXTURE_LAYERS: 256,
   MAX_TEXTURE_IMAGE_UNITS: 16, MAX_COMBINED_TEXTURE_IMAGE_UNITS: 32, MAX_VERTEX_TEXTURE_IMAGE_UNITS: 16, MAX_DRAW_BUFFERS: 8,
   MAX_COLOR_ATTACHMENTS: 8, MAX_SAMPLES: 4, MAX_UNIFORM_BLOCK_SIZE: 65536, MAX_UNIFORM_BUFFER_BINDINGS: 24, MAX_VERTEX_ATTRIBS: 16,
   MAX_FRAGMENT_UNIFORM_VECTORS: 1024, MAX_VERTEX_UNIFORM_VECTORS: 1024, MAX_VARYING_VECTORS: 30,
-  RENDERER: 'WebKit WebGL', VENDOR: 'WebKit', VERSION: 'WebGL 2.0 (OpenGL ES 3.0 Chromium)', SHADING_LANGUAGE_VERSION: 'WebGL GLSL ES 3.00',
+  RENDERER: 'WebKit WebGL', VENDOR: 'WebKit', VERSION: 'WebGL 2.0 (OpenGL ES 3.0 Chromium)',
+  SHADING_LANGUAGE_VERSION: 'WebGL GLSL ES 3.00',
   UNPACK_ALIGNMENT: 4, PACK_ALIGNMENT: 4,
 };
 const LIMIT_OF = new Map(Object.entries(LIMITS).map(([name, value]) => [GL[name], value]));
 const EXT = Object.assign({}, ...Object.values(EXTENSION_CONSTANTS));
 
-const has = (name) => {
-  const { compilesBeside, timesItself } = world.card;
-  return { KHR_parallel_shader_compile: compilesBeside, EXT_disjoint_timer_query_webgl2: timesItself }[name] ?? (name in EXTENSION_CONSTANTS || name === 'WEBGL_lose_context');
-};
+/** Whether the card has an extension: those the page asks for, but two that a browser of his may lack. */
+function has(name) {
+  if (name === 'KHR_parallel_shader_compile') return world.card.compilesBeside;
+  if (name === 'EXT_disjoint_timer_query_webgl2') return world.card.timesItself;
+  return name in EXTENSION_CONSTANTS || name === 'WEBGL_lose_context';
+}
 
 /** What the card answers. A method that is not here answers nothing. The first list only asks: it is not in the tally. */
 const QUESTIONS = {
@@ -78,8 +86,8 @@ const QUESTIONS = {
   isContextLost: () => false,
   getContextAttributes() {
     return {
-      alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default',
-      desynchronized: false, failIfMajorPerformanceCaveat: false, ...this.options_,
+      alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false,
+      powerPreference: 'default', desynchronized: false, failIfMajorPerformanceCaveat: false, ...this.options_,
     };
   },
   getSupportedExtensions: () => [...Object.keys(EXTENSION_CONSTANTS), 'WEBGL_lose_context'].filter(has),
@@ -108,7 +116,9 @@ const QUESTIONS = {
   getProgramParameter(program, name) {
     if (name === EXT.COMPLETION_STATUS_KHR) return world.now >= program.linkedAt_ + COMPILE_MS;
     const { uniforms, blocks, inputs } = declaredBy(program);
-    return { [GL.ACTIVE_UNIFORMS]: uniforms.size, [GL.ACTIVE_ATTRIBUTES]: inputs.length, [GL.ACTIVE_UNIFORM_BLOCKS]: blocks.length }[name] ?? true;
+    if (name === GL.ACTIVE_UNIFORMS) return uniforms.size;
+    if (name === GL.ACTIVE_ATTRIBUTES) return inputs.length;
+    return name === GL.ACTIVE_UNIFORM_BLOCKS ? blocks.length : true;
   },
   getActiveUniform: (program, i) => [...declaredBy(program).uniforms.values()][i] ?? null,
   getActiveAttrib(program, i) {
@@ -148,14 +158,19 @@ const ANSWERS = {
   endQuery() { if (this.query_) this.query_.endedAt_ = world.now; },
   fenceSync() { return this.make_('sync'); },
   clientWaitSync: () => GL.ALREADY_SIGNALED,
-  readPixels(x, y, w, h, format, type, into) { if (into?.length) fillPixels(into, /Float/.test(into[Symbol.toStringTag]) ? 1 / 255 : 1); },
+  readPixels(x, y, w, h, format, type, into) {
+    if (into?.length) fillPixels(into, /Float/.test(into[Symbol.toStringTag]) ? 1 / 255 : 1);
+  },
 };
 
 export class WebGL2RenderingContext {
   constructor(canvas, options) {
     this.canvas = canvas;
     this.drawingBufferColorSpace = this.unpackColorSpace = 'srgb';
-    const inner = { options_: options, tally_: new Tally(canvas), made_: {}, viewport_: [0, 0, canvas.width, canvas.height], target_: null, program_: null, query_: null };
+    const inner = {
+      options_: options, tally_: new Tally(canvas), made_: {}, viewport_: [0, 0, canvas.width, canvas.height], target_: null,
+      program_: null, query_: null,
+    };
     for (const [name, value] of Object.entries(inner)) Object.defineProperty(this, name, { value, writable: true });
   }
   get drawingBufferWidth() { return this.canvas.width; }
@@ -174,5 +189,6 @@ for (const name of WEBGL2_METHODS) {
   };
 }
 for (const [name, value] of Object.entries(GL)) {
-  for (const on of [WebGL2RenderingContext, WebGL2RenderingContext.prototype]) Object.defineProperty(on, name, { value, enumerable: true });
+  Object.defineProperty(WebGL2RenderingContext, name, { value, enumerable: true });
+  Object.defineProperty(WebGL2RenderingContext.prototype, name, { value, enumerable: true });
 }

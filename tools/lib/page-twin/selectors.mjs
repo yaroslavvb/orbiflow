@@ -119,7 +119,8 @@ class Reader {
     if (colons === '::' || PARTS_OF_BOX.test(name)) return () => false;
     if (words !== null) {
       if (name === 'nth-child') { const place = nth(words.trim()); return (el) => place(siblingsOf(el).indexOf(el) + 1); }
-      const inner = readSelector(name === 'has' ? words.replace(/^\s*[>+~]\s*/, '') : words), any = (el) => inner.some((c) => fits(el, c));
+      const inner = readSelector(name === 'has' ? words.replace(/^\s*[>+~]\s*/, '') : words);
+      const any = (el) => inner.some((c) => fits(el, c));
       if (name === 'not') return (el) => !any(el);
       if (name === 'is' || name === 'where') return any;
       if (name === 'has') return (el) => el.all_().some(any);

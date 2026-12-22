@@ -10,8 +10,12 @@ const run = (js, n = 3) => [{ act: 'run', js }, ...rest(n)];
 const click = (on, n = 0, after = 3) => [{ act: 'click', on, n }, ...rest(after)];
 const key = (name, after = 3) => [{ act: 'key', key: name }, ...rest(after)];
 const write = (text, end = '', after = 3) => [{ act: 'write', on: '#custom-in', text, end }, ...rest(after)];
-const range = (on, places, n = 0) => [...places.map((f) => ({ act: 'range', on, n, f })), { act: 'range', on, n, f: places.at(-1), last: true }, ...rest(3)];
-const hold = (on, frames = 40, type = 'touch', n = 0) => [{ act: 'pointerdown', on, n, type }, ...rest(frames), { act: 'pointerup', type }, ...rest(3)];
+const range = (on, places, n = 0) => [
+  ...places.map((f) => ({ act: 'range', on, n, f })), { act: 'range', on, n, f: places.at(-1), last: true }, ...rest(3),
+];
+const hold = (on, frames = 40, type = 'touch', n = 0) => [
+  { act: 'pointerdown', on, n, type }, ...rest(frames), { act: 'pointerup', type }, ...rest(3),
+];
 const over = (on, n) => [{ act: 'over', on, n, type: 'mouse' }, ...rest(4)];
 const away = () => [{ act: 'over', on: '' }, ...rest(3)];
 const drag = (dx = 0.1, dy = 0.04, n = 6, type = 'mouse') => [
@@ -19,7 +23,9 @@ const drag = (dx = 0.1, dy = 0.04, n = 6, type = 'mouse') => [
   ...Array.from({ length: n }, (_, i) => ({ act: 'move', x: 0.45 + (dx * (i + 1)) / n, y: 0.5 + (dy * (i + 1)) / n, type })),
   { act: 'up', x: 0.45 + dx, y: 0.5 + dy, type }, ...rest(6),
 ];
-const zoom = (way, n = 5) => [...Array.from({ length: n }, () => ({ act: 'wheel', x: 0.55, y: 0.45, dx: 0, dy: -100 * way, pinch: true })), ...rest(6)];
+const zoom = (way, n = 5) => [
+  ...Array.from({ length: n }, () => ({ act: 'wheel', x: 0.55, y: 0.45, dx: 0, dy: -100 * way, pinch: true })), ...rest(6),
+];
 const quoted = (v) => JSON.stringify(v);
 
 // ---- the parts of the page, one after another
@@ -126,7 +132,9 @@ const timeAndColour = () => [
 ];
 const drawing = (type = 'mouse') => [
   mark('drawing'), ...run('o.setPrint("draw")', 10),
-  ...['line', 'wheel', 'cannon', 'pen', 'pencil', 'select'].flatMap((tool) => [...run(`return o.drawDo("tool", ${quoted(tool)})`), ...drag(0.08, 0.06, 6, type)]),
+  ...['line', 'wheel', 'cannon', 'pen', 'pencil', 'select'].flatMap((tool) => [
+    ...run(`return o.drawDo("tool", ${quoted(tool)})`), ...drag(0.08, 0.06, 6, type),
+  ]),
   ...click('#draw-bar button', 1, 4), ...click('#draw-bar button', 3, 4), ...run('return o.drawDo("items")', 1),
   ...run('o.drawDo("undo")', 4), ...run('o.drawDo("redo")', 4), ...run('return o.draw(0.5)', 4),
   ...run('return o.draw(null)', 6), ...run('o.goOn(true)', 16), ...run('o.goOn(false)', 8), ...run('o.drawDo("save")'),
@@ -147,13 +155,15 @@ const flow = () => [
 ];
 const penOver = (on) => [{ act: 'over', on, n: 0, type: 'pen' }, ...rest(4)];
 /** A pencil that slips a little (a tap all the same), and one that slips far (none). */
-const penSlip = (on, dx, dy, after) => ['pointerdown', 'pointerslip', 'pointerup'].map((act, i) => (i ? { act, type: 'pen', dx, dy } : { act, on, type: 'pen' })).concat(rest(after));
+const penSlip = (on, dx, dy, after) => [
+  { act: 'pointerdown', on, type: 'pen' }, { act: 'pointerslip', type: 'pen', dx, dy }, { act: 'pointerup', type: 'pen', dx, dy }, ...rest(after),
+];
 const pencil = () => [
   mark('pencil'), ...penOver('#go2'), ...penOver('#views-key'), ...away(), ...penSlip('#go2', 6, 3, 20),
   ...hold('#go2', 60, 'pen'), ...hold('#print-pick', 5, 'pen'), ...penSlip('#views-key', 40, 30, 6),
   ...hold('#print-menu button', 4, 'pen', 1), { act: 'pointerdown', on: '#go2', type: 'pen' },
   { act: 'pointercancel', type: 'pen' }, ...rest(6),
-  ...run('return [o.penTaps && (typeof o.penTaps === "function" ? o.penTaps() : o.penTaps), typeof o.penHover === "function" ? o.penHover() : 0]', 2),
+  ...run('const now = (x) => (typeof x === "function" ? x() : x); return [now(o.penTaps), now(o.penHover)]', 2),
   ...drag(0.1, 0.05, 5, 'pen'),
 ];
 
@@ -168,7 +178,9 @@ const marks = (names) => [
 ];
 const PANE_KEYS = `ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight + - = 0 Home [ ] . , x c s v`.split(' ');
 /** The keys a pane takes while it has the focus. */
-const paneKeys = (pane) => [mark(`the keys of ${pane}`), ...run(`document.querySelector(${quoted(pane)}).focus()`, 2), ...PANE_KEYS.flatMap((name) => key(name, 5))];
+const paneKeys = (pane) => [
+  mark(`the keys of ${pane}`), ...run(`document.querySelector(${quoted(pane)}).focus()`, 2), ...PANE_KEYS.flatMap((name) => key(name, 5)),
+];
 
 /** window.orbiflow as the tools and his console have it: each name, what it is and how many arguments it takes, four deep. */
 const NAMES = `const out = [], met = new Set(), look = (x, at, deep) => {
@@ -181,44 +193,65 @@ const NAMES = `const out = [], met = new Set(), look = (x, at, deep) => {
   }
 }; look(o, '', 0); return out.join(', ');`.replace(/\n\s*/g, ' ');
 /** Its calls, each once, right and wrong: what it answers is a line. */
-const CALLS = `perf.summary(3)|perf.config()|perf.stages()|perf.tier()|perf.tier("auto")|flags.defs()|knobs.defs()|knobs.setOne("gl3.meshLod", "low")|knobs.force({ "gl3.meshLod": "high" })
-  |knobs.clearForced()|loop.stages()|loop.request("me")|fluid.viscosity()|fluid.viscosity(NaN)|fluid.multiscale()|fluid.multiscale(false)|fluid.multiscale(null)|fluid.hold()|fluid.hold(0.5)
-  |fluid.hold(null)|jetStyle()|jetWells()|waveInks()|domainGL()|geoWorker()|lodStill(0.5, 1)|lodStill()|kagome()|kagomePile()|kagomeStatus()|weaveParts()|about.go("cost")|about.token()
-  |about.close()|famous.where()|famous.step(1)|famous.go("wallpaper")|famous.back()|famous.tree()|famous.close()|zip.open(1)|zip.settle()|zip.close()|unfold.open(0.5)|unfold.probe([0.1, 0.2])
-  |unfold.close()|motion.set({ shutter: 0.4 })|motion.blurInfo()|motion.lod()|topline()|setTopline(true)|setTopline(false, false)|setTopline(true)|pantsCut("own")|pantsCut("nope")|describe()
-  |marksShown()|commaStats()|setPrintPaused(true, 1.5)|setPrintPaused(false)|viewCard.open()|viewCard.close()|path.can()|path.ticks()|place()|shaders()|coi()|choose(0)|choose(null)
-  |setZoom(1.8)|setZoom(0.4)|setZoom(1)|repro.state()|drawDo("nope")|setInfo(true)|setInfo(false)|theme()|setPrint("nope")|setPrint("weave", true)|setChart("nope")|setMain("nope")`.split(/\s*\|/);
+const CALLS = `perf.summary(3)|perf.config()|perf.stages()|perf.tier()|perf.tier("auto")|flags.defs()|knobs.defs()
+  |knobs.setOne("gl3.meshLod", "low")|knobs.force({ "gl3.meshLod": "high" })|knobs.clearForced()|loop.stages()
+  |loop.request("me")|fluid.viscosity()|fluid.viscosity(NaN)|fluid.multiscale()|fluid.multiscale(false)
+  |fluid.multiscale(null)|fluid.hold()|fluid.hold(0.5)|fluid.hold(null)|jetStyle()|jetWells()|waveInks()|domainGL()
+  |geoWorker()|lodStill(0.5, 1)|lodStill()|kagome()|kagomePile()|kagomeStatus()|weaveParts()|about.go("cost")|about.token()
+  |about.close()|famous.where()|famous.step(1)|famous.go("wallpaper")|famous.back()|famous.tree()|famous.close()|zip.open(1)
+  |zip.settle()|zip.close()|unfold.open(0.5)|unfold.probe([0.1, 0.2])|unfold.close()|motion.set({ shutter: 0.4 })
+  |motion.blurInfo()|motion.lod()|topline()|setTopline(true)|setTopline(false, false)|setTopline(true)|pantsCut("own")
+  |pantsCut("nope")|describe()|marksShown()|commaStats()|setPrintPaused(true, 1.5)|setPrintPaused(false)|viewCard.open()
+  |viewCard.close()|path.can()|path.ticks()|place()|shaders()|coi()|choose(0)|choose(null)|setZoom(1.8)|setZoom(0.4)
+  |setZoom(1)|repro.state()|drawDo("nope")|setInfo(true)|setInfo(false)|theme()|setPrint("nope")|setPrint("weave", true)
+  |setChart("nope")|setMain("nope")`.split(/\s*\|/);
 const ownObject = () => [mark('the page\'s own object'), ...run(NAMES, 1), ...CALLS.flatMap((call) => run(`return o.${call}`, 4))];
 
 /** An episode with a step of every kind the replay knows, as an address carries it. */
 const EPISODE = (sig, print, chart) => {
   const steps = [
-    ['orbifold', 0, { to: sig }], ['print', 0, { to: print }], ['chart', 0, { to: chart }], ['marks', 100, { to: 'on' }], ['drag', 200, { target: 'pattern', from: [0.4, 0.5], to: [0.6, 0.55], dx: 120, dy: 30, dt: 300 }],
-    ['wheel', 700, { target: 'pattern', dx: 0, dy: 160, dt: 200 }], ['zoom', 1000, { target: 'pattern', dy: -120, dt: 200 }], ['zoom-pinch', 1300, { target: 'pattern', from: 1, to: 1.4, dt: 260 }],
-    ['print-menu', 1700, { to: 'open' }], ['print-menu', 1900, { to: 'close' }], ['views-note', 2000, { to: 'open' }], ['views-note', 2200, { to: 'close' }], ['marks', 2300, { to: 'off' }],
-    ['play', 2400, { to: 'on' }], ['play', 3400, { to: 'off' }], ['fullscreen', 3500, { to: 'on' }], ['fullscreen', 3700, { to: 'off' }], ['decompose', 3800, { to: 'on' }],
-    ['cut-select', 3900, { cutId: 'clear', to: 's=' }], ['cut-select', 4000, { cutId: '0', to: 's=0' }], ['cut-select', 4100, { cutId: '1', to: 's=01' }], ['cut', 4300, { label: 'apply', cutId: '01' }],
-    ['slide', 5000, { cutId: '0', from: 0.3, to: 0.6, dt: 300 }], ['decompose', 5500, { to: 'off' }], ['tab', 5600, { to: 'surface' }], ['zip', 5800, { to: 'open' }], ['zip', 6300, { to: 'close' }],
-    ['unfold', 6500, { to: 'open' }], ['unfold', 7000, { to: 'close' }], ['surface-drag', 7200, { target: 'surface', dx: 60, dy: 20, dt: 200 }], ['tab', 7500, { to: 'pattern' }],
-    ['jetStyle', 7700, { to: 'ink' }], ['wells', 7800, { to: 4 }], ['tc', 7900, { from: '', to: 'c2.0.0.1_t2.0.0.1' }], ['idle', 8400, { dt: 300 }],
+    ['orbifold', 0, { to: sig }], ['print', 0, { to: print }], ['chart', 0, { to: chart }], ['marks', 100, { to: 'on' }],
+    ['drag', 200, { target: 'pattern', from: [0.4, 0.5], to: [0.6, 0.55], dx: 120, dy: 30, dt: 300 }],
+    ['wheel', 700, { target: 'pattern', dx: 0, dy: 160, dt: 200 }],
+    ['zoom', 1000, { target: 'pattern', dy: -120, dt: 200 }],
+    ['zoom-pinch', 1300, { target: 'pattern', from: 1, to: 1.4, dt: 260 }], ['print-menu', 1700, { to: 'open' }],
+    ['print-menu', 1900, { to: 'close' }], ['views-note', 2000, { to: 'open' }], ['views-note', 2200, { to: 'close' }],
+    ['marks', 2300, { to: 'off' }], ['play', 2400, { to: 'on' }], ['play', 3400, { to: 'off' }],
+    ['fullscreen', 3500, { to: 'on' }], ['fullscreen', 3700, { to: 'off' }], ['decompose', 3800, { to: 'on' }],
+    ['cut-select', 3900, { cutId: 'clear', to: 's=' }], ['cut-select', 4000, { cutId: '0', to: 's=0' }],
+    ['cut-select', 4100, { cutId: '1', to: 's=01' }], ['cut', 4300, { label: 'apply', cutId: '01' }],
+    ['slide', 5000, { cutId: '0', from: 0.3, to: 0.6, dt: 300 }], ['decompose', 5500, { to: 'off' }],
+    ['tab', 5600, { to: 'surface' }], ['zip', 5800, { to: 'open' }], ['zip', 6300, { to: 'close' }],
+    ['unfold', 6500, { to: 'open' }], ['unfold', 7000, { to: 'close' }],
+    ['surface-drag', 7200, { target: 'surface', dx: 60, dy: 20, dt: 200 }], ['tab', 7500, { to: 'pattern' }],
+    ['jetStyle', 7700, { to: 'ink' }], ['wells', 7800, { to: 4 }], ['tc', 7900, { from: '', to: 'c2.0.0.1_t2.0.0.1' }],
+    ['idle', 8400, { dt: 300 }],
   ];
-  const trace = steps.map(([op, t, more]) => ({ op, t, ...more })), episode = { id: 77, sig, print, chart, durationMs: 9000, buildId: 'a build', fidelity: {}, trace };
+  const trace = steps.map(([op, t, more]) => ({ op, t, ...more }));
+  const episode = { id: 77, sig, print, chart, durationMs: 9000, buildId: 'a build', fidelity: {}, trace };
   return `inline:${Buffer.from(JSON.stringify(episode)).toString('base64url')}`;
 };
-const replayed = () => [mark('a replayed episode'), ...rest(1000), ...run('const r = o.repro.lastResult(); return [o.repro.state(), r && { ...r, steps: r.steps.map((s) => [s.op, s.status, s.reason]) }]', 4)];
+const REPLAY_SAYS = `const r = o.repro.lastResult();
+  return [o.repro.state(), r && { ...r, steps: r.steps.map((s) => [s.op, s.status, s.reason]) }];`.replace(/\n\s*/g, ' ');
+const replayed = () => [mark('a replayed episode'), ...rest(1000), ...run(REPLAY_SAYS, 4)];
 
 // ---- the tours
 
 const DISC_CHARTS = ['band', 'uhp', 'band', 'disc', 'band', 'klein', 'equi', 'log', 'area', 'soft', 'uhp', 'band'];
-const PLANE_CHARTS = ['proj', 'riemann', 'plane', 'riemann'], BALL_CHARTS = ['stereo', 'peirce', 'projdisc', 'lambert', 'globe'], STRIP_CHARTS = ['ring', 'plane', 'ring'];
-const PRINTS = ['commas', 'scrolls', 'pinwheels', 'drops', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw', 'chain'];
+const PLANE_CHARTS = ['proj', 'riemann', 'plane', 'riemann'], STRIP_CHARTS = ['ring', 'plane', 'ring'];
+const BALL_CHARTS = ['stereo', 'peirce', 'projdisc', 'lambert', 'globe'];
+const PRINTS = `commas scrolls pinwheels drops weave kagome pebbles rings ripples quotient pants fluid jets waves clocks draw
+  chain`.split(/\s+/);
 
 /** Addresses with something to read in them, right and wrong: each opened, moved, left for another and come back to. */
-const READ = `#k=2223&print=chain&at=a|#k=333&at=f0&print=commas|#k=532&at=f1|#k=3333&play=1&go=a|#k=3333&play=1&path=b&rate=2|#k=2223&chart=band&band=0&p=012|#k=9z|#k=|#nonsense|?k=333
-  |#k=3333&print=nope&chart=nope|#k=oo&s=ab&dec=1&cut=other&unf=0.5|#k=2222&unf=1&print=jets|#k=o&zip=0.5|#k=3333&theme=light&marks=1&full=1|#k=22i&chart=ring&ga=0.3&gx=0.2
-  |#k=632&chart=riemann&rv=1_0_0_0|#k=3333&tc=c2.0.0.1_t2.0.0.1&print=clocks&time=1.5&paused=1|#k=237&f=famous&book=1|#k=*532&coat=jets&tab=surface&sv=1|#k=3333&info=cost&tab=surface
-  |#k=iii&z=8&dr=0.3&da=1&chart=uhp|?theme=light&debug=1#k=f22&print=pants&pc=2|?opt=slider.worker:0,pen.ink:0#k=33333&dec=1|#k=x&print=waves&inks=kind&visc=0.2|#k=2*22&print=draw
-  |#k=*i&print=scrolls|#k=7.&print=jets&wells=5&jets=ink`.split(/\s*\|/);
+const READ = `#k=2223&print=chain&at=a|#k=333&at=f0&print=commas|#k=532&at=f1|#k=3333&play=1&go=a
+  |#k=3333&play=1&path=b&rate=2|#k=2223&chart=band&band=0&p=012|#k=9z|#k=|#nonsense|?k=333|#k=3333&print=nope&chart=nope
+  |#k=oo&s=ab&dec=1&cut=other&unf=0.5|#k=2222&unf=1&print=jets|#k=o&zip=0.5|#k=3333&theme=light&marks=1&full=1
+  |#k=22i&chart=ring&ga=0.3&gx=0.2|#k=632&chart=riemann&rv=1_0_0_0
+  |#k=3333&tc=c2.0.0.1_t2.0.0.1&print=clocks&time=1.5&paused=1|#k=237&f=famous&book=1|#k=*532&coat=jets&tab=surface&sv=1
+  |#k=3333&info=cost&tab=surface|#k=iii&z=8&dr=0.3&da=1&chart=uhp|?theme=light&debug=1#k=f22&print=pants&pc=2
+  |?opt=slider.worker:0,pen.ink:0#k=33333&dec=1|#k=x&print=waves&inks=kind&visc=0.2|#k=2*22&print=draw|#k=*i&print=scrolls
+  |#k=7.&print=jets&wells=5&jets=ink`.split(/\s*\|/);
 const readAndReturn = () => [
   ...drag(0.05, 0.05, 4), ...run('return o.state()', 6), { act: 'keep' }, { act: 'address', hash: 'k=333' }, ...rest(8),
   { act: 'back' }, ...rest(12), ...click('#reset2', 0, 8),
@@ -292,7 +325,9 @@ export const TOURS = [
   tour('marks of the plane', '#k=632&print=chain', marks(['plane', 'riemann'])),
   tour('marks of a frieze and its ring', '#k=22i&print=commas', marks(['plane', 'ring'])),
   tour('marks of the ball', '#k=532&print=chain', marks(['globe', 'stereo'])),
-  tour('the keys of the panes', '#k=3333&print=commas', [...paneKeys('#c2'), ...run('o.setMain("surface")', 6), ...paneKeys('#c3'), ...run('o.usePane(true)', 8), ...paneKeys('#p2')]),
+  tour('the keys of the panes', '#k=3333&print=commas', [
+    ...paneKeys('#c2'), ...run('o.setMain("surface")', 6), ...paneKeys('#c3'), ...run('o.usePane(true)', 8), ...paneKeys('#p2'),
+  ]),
   tour('the page\'s own object', '#k=3333&print=weave', ownObject()),
   tour('the page\'s own object on the plane', '#k=632&print=kagome', ownObject()),
   tour('a replayed episode', `?repro=${EPISODE('3333', 'chain', 'disc')}#k=3333&print=chain`, replayed()),

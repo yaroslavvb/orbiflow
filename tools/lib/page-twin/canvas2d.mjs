@@ -13,7 +13,7 @@ class Made {
   word_() { return `${this.constructor.name}#${hex(this.made_)}`; }
 }
 export class Path2D extends Made { constructor(from) { super('Path2D', from === undefined ? [] : [from]); } }
-for (const name of ['moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'closePath', 'addPath']) {
+for (const name of 'moveTo lineTo bezierCurveTo quadraticCurveTo arc arcTo ellipse rect roundRect closePath addPath'.split(' ')) {
   Path2D.prototype[name] = function (...args) { this.more_(name, args); };
 }
 class CanvasGradient extends Made { addColorStop(at, colour) { this.more_('stop', [at, colour]); } }
@@ -54,8 +54,9 @@ export class ImageData {
 }
 
 const FRESH = {
-  fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over', font: '10px sans-serif',
-  textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt', lineJoin: 'miter', miterLimit: 10, lineDashOffset: 0, shadowBlur: 0,
+  fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over',
+  font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt', lineJoin: 'miter', miterLimit: 10,
+  lineDashOffset: 0, shadowBlur: 0,
   shadowColor: 'rgba(0, 0, 0, 0)', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', imageSmoothingEnabled: true,
   imageSmoothingQuality: 'low', direction: 'ltr', fontKerning: 'auto', letterSpacing: '0px', wordSpacing: '0px',
 };
@@ -89,8 +90,8 @@ export class CanvasRenderingContext2D {
     let width = 0;
     for (const c of String(words)) width += widthOf(c) * px;
     return {
-      width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width, actualBoundingBoxAscent: px * 0.72, actualBoundingBoxDescent: px * 0.2,
-      fontBoundingBoxAscent: px * 0.9, fontBoundingBoxDescent: px * 0.25,
+      width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width, actualBoundingBoxAscent: px * 0.72,
+      actualBoundingBoxDescent: px * 0.2, fontBoundingBoxAscent: px * 0.9, fontBoundingBoxDescent: px * 0.25,
     };
   }
   createImageData(w, h) { return typeof w === 'object' ? new ImageData(w.width, w.height) : new ImageData(w, h); }
@@ -106,7 +107,9 @@ export class CanvasRenderingContext2D {
   createPattern(image, repeat) { return new CanvasPattern(String(repeat), [image]); }
   isPointInPath(...a) { this.tally_.call('isPointInPath', a); return false; }
   isPointInStroke(...a) { this.tally_.call('isPointInStroke', a); return false; }
-  getContextAttributes() { return { alpha: true, desynchronized: false, colorSpace: 'srgb', willReadFrequently: false, ...this.options_ }; }
+  getContextAttributes() {
+    return { alpha: true, desynchronized: false, colorSpace: 'srgb', willReadFrequently: false, ...this.options_ };
+  }
   isContextLost() { return false; }
 }
 for (const name of `beginPath closePath moveTo lineTo bezierCurveTo quadraticCurveTo arc arcTo ellipse rect roundRect fill stroke clip

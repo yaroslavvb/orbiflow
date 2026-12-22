@@ -131,14 +131,19 @@ export function hashValue(h, v) {
 export function countObjectsAfresh() { lastMet = 0; }
 export const hex = (h) => h.toString(16).padStart(8, '0');
 
+const hashed = (v) => hex(hashValue(SEED, v));
 /** A value of a canvas's call as words, for the calls of one frame written out: numbers whole, long data by its hash. */
 export function word(v) {
   if (typeof v === 'number') return Object.is(v, -0) ? '-0' : String(v);
-  if (typeof v === 'string') return v.length > 90 ? `"${v.slice(0, 60).replace(/\n/g, '\\n')}…" (${v.length}, ${hex(hashText(SEED, v))})` : JSON.stringify(v);
+  if (typeof v === 'string' && v.length > 90) return `${JSON.stringify(v.slice(0, 60)).slice(0, -1)}…" (${v.length}, ${hashed(v)})`;
+  if (typeof v === 'string') return JSON.stringify(v);
   if (typeof v !== 'object' || v === null) return typeof v === 'function' ? 'ƒ' : String(v);
   if (typeof v.word_ === 'function') return v.word_();
-  if (ArrayBuffer.isView(v)) return `${v[Symbol.toStringTag] || 'DataView'}(${v.length ?? v.byteLength})[${Array.from(v.length > 16 ? v.slice(0, 6) : v.length ? v : []).join(', ')}${v.length > 16 ? '…' : ''}] ${hex(hashValue(SEED, v))}`;
-  if (Array.isArray(v)) return v.length > 16 ? `[${v.slice(0, 6).map(word).join(', ')}… ${v.length}] ${hex(hashValue(SEED, v))}` : `[${v.map(word).join(', ')}]`;
+  if (ArrayBuffer.isView(v) || Array.isArray(v)) {
+    const kind = Array.isArray(v) ? '' : v[Symbol.toStringTag] || 'DataView', n = v.length ?? v.byteLength, isLong = n > 16;
+    const shown = Array.from(isLong ? v.slice?.(0, 6) ?? [] : v, word).join(', ');
+    return `${kind}[${shown}${isLong ? `… ${n}] ${hashed(v)}` : ']'}`;
+  }
   if (typeof v.hash_ === 'function') return `${v.nodeType ? nameOf(v) : v.constructor?.name || 'thing'} ${hex(v.hash_())}`;
-  return `${v.constructor?.name || 'thing'} ${hex(hashValue(SEED, v))}`;
+  return `${v.constructor?.name || 'thing'} ${hashed(v)}`;
 }

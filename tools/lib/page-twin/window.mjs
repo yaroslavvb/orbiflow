@@ -19,7 +19,9 @@ import { WebGL2RenderingContext } from './card.mjs';
 import { ImageBitmap, OffscreenCanvas } from './canvas.mjs';
 import { forgetPaints, sayPaints } from './tally.mjs';
 import { EventSource, WebSocket, XMLHttpRequest, fetch, sendBeacon } from './network.mjs';
-import { AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs, newRealm } from './workers.mjs';
+import {
+  AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs, newRealm,
+} from './workers.mjs';
 
 const EPOCH = 1797800000000;         // the day it is, to the page, when its clock stands at 0: 20 Dec 2026
 
@@ -164,7 +166,8 @@ const navigatorOf = (place) => ({
   clipboard: { writeText: async (words) => { say(`clipboard ${text(words)}`); }, readText: async () => '' },
 });
 const LOADED = {
-  type: 'navigate', startTime: 0, responseEnd: 40, domInteractive: 90, domContentLoadedEventEnd: 100, loadEventEnd: 200, transferSize: 1000,
+  type: 'navigate', startTime: 0, responseEnd: 40, domInteractive: 90, domContentLoadedEventEnd: 100, loadEventEnd: 200,
+  transferSize: 1000,
 };
 const performanceOf = () => ({
   now: () => world.now, timeOrigin: EPOCH,
@@ -191,7 +194,8 @@ class Image extends elements.HTMLImageElement {
 }
 
 /** The classes of a module, by their names: what a page may ask for of it. */
-const classesOf = (module) => Object.fromEntries(Object.entries(module).filter(([name, v]) => typeof v === 'function' && /^[A-Z]/.test(name)));
+const isClass = ([name, v]) => typeof v === 'function' && /^[A-Z]/.test(name);
+const classesOf = (module) => Object.fromEntries(Object.entries(module).filter(isClass));
 const CLASSES = {
   ...classesOf(events), ...classesOf(nodes), ...classesOf(elements), ...classesOf(observers), Document, Window, Storage, Image,
   DOMRect: Rect, DOMRectReadOnly: Rect, DOMMatrix, DOMMatrixReadOnly: DOMMatrix, Path2D, ImageData, CanvasRenderingContext2D,
@@ -249,9 +253,11 @@ function newDocument(html) {
   document.childNodes = parseHtml(html).childNodes.filter((c) => c.nodeType === 1);
   for (const child of document.childNodes) child.parentNode = document;
   return Object.assign(document, {
-    visibilityState: 'visible', hidden: false, readyState: 'loading', currentScript: null, timeline: { get currentTime() { return world.now; } },
+    visibilityState: 'visible', hidden: false, readyState: 'loading', currentScript: null,
+    timeline: { get currentTime() { return world.now; } },
     fonts: {
-      ready: Promise.resolve(), status: 'loaded', size: 0, load: async () => [], check: () => true, addEventListener() {}, removeEventListener() {}, forEach() {},
+      ready: Promise.resolve(), status: 'loaded', size: 0, load: async () => [], check: () => true, addEventListener() {},
+      removeEventListener() {}, forEach() {},
     },
   });
 }
@@ -273,7 +279,8 @@ export async function openPage(html, place, left = {}) {
     try { vm.runInContext(el.textContent, window, { filename: SCRIPT }); } catch (e) { report(e, 'the script'); }
     await settle();
   }
-  for (const [state, target, type] of [['interactive', document, 'DOMContentLoaded'], ['complete', window, 'load'], ['', window, 'pageshow']]) {
+  const steps = [['interactive', document, 'DOMContentLoaded'], ['complete', window, 'load'], ['', window, 'pageshow']];
+  for (const [state, target, type] of steps) {
     if (state) { document.readyState = state; tell(document, new Event('readystatechange')); }
     tell(target, new Event(type, { bubbles: target === document }));
     await settle();

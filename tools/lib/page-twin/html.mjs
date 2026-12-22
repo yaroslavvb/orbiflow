@@ -16,7 +16,8 @@ const unescaped = (s) => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (whole, name) => {
 const escaped = (s) => s.replace(/&/g, '&amp;').replace(/\u00a0/g, '&nbsp;');
 
 // a comment, a doctype, a closing tag, or an opening tag with its attributes and its slash
-const TAG = /<!--([^]*?)-->|<!doctype[^>]*>|<\/([a-z][\w:-]*)\s*>|<([a-z][\w:-]*)((?:\s+[^\s=>/"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?|\s*\/(?!>))*)\s*(\/?)>/gi;
+const ONE_ATTRIBUTE = String.raw`\s+[^\s=>/"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?`, NAME = String.raw`[a-z][\w:-]*`;
+const TAG = new RegExp(String.raw`<!--([^]*?)-->|<!doctype[^>]*>|</(${NAME})\s*>|<(${NAME})((?:${ONE_ATTRIBUTE}|\s*/(?!>))*)\s*(/?)>`, 'gi');
 const ATTRIBUTE = /([^\s=>/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 
 /** The nodes of a text, in a fragment. `isSvg`: it is written into an SVG element. */
@@ -58,7 +59,8 @@ export function parseHtml(source, isSvg = false) {
 
 export function htmlOf(node) {
   if (node.nodeType === 8) return `<!--${node.data}-->`;
-  if (node.nodeType === 3) return RAW.has(node.parentNode?.localName) ? node.data : escaped(node.data).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (node.nodeType === 3 && RAW.has(node.parentNode?.localName)) return node.data;
+  if (node.nodeType === 3) return escaped(node.data).replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const attributes = [...node.attrs_].map(([k, v]) => ` ${k}="${escaped(v).replace(/"/g, '&quot;')}"`).join('');
   return `<${node.localName}${attributes}>${VOID.has(node.localName) ? '' : `${node.innerHTML}</${node.localName}>`}`;
 }

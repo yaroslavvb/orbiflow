@@ -16,7 +16,7 @@ const READ = /^(?:display|visibility|pointer-events|--.*)$/;
 export function forgetSheet() { sheet = null; styles.clear(); shows.clear(); keptFor = -1; }
 
 function readSheet() {
-  const css = world.document.all_().filter((el) => el.localName === 'style').map((el) => el.textContent).join('\n').replace(/\/\*[^]*?\*\//g, '');
+  const css = world.document.getElementsByTagName('style').map((el) => el.textContent).join('\n').replace(/\/\*[^]*?\*\//g, '');
   sheet = new Map();
   let order = 0;
   const read = (part, conditions) => {
@@ -78,8 +78,8 @@ function styleFor(el) {
     for (const r of sheet.get(key) || []) {
       if (!fits(el, r.chain) || !r.conditions.every(mediaHolds)) continue;
       for (const [name, value] of r.kept) {
-        const was = held.get(name);
-        if (!was || r.weight > was.weight || (r.weight === was.weight && r.order > was.order)) held.set(name, { value, weight: r.weight, order: r.order });
+        const was = held.get(name), { weight, order } = r;
+        if (!was || weight > was.weight || (weight === was.weight && order > was.order)) held.set(name, { value, weight, order });
       }
     }
   }
@@ -131,7 +131,9 @@ function computed(el, name) {
 export function getComputedStyle(el) {
   looked('getComputedStyle');
   const ask = (name) => (el?.nodeType === 1 ? computed(el, name) : '');
-  return new Proxy({}, { get: (_, name) => (name === 'getPropertyValue' ? ask : typeof name === 'string' ? ask(name.startsWith('--') ? name : kebab(name)) : undefined) });
+  return new Proxy({ getPropertyValue: ask }, {
+    get: (own, name) => own[name] ?? (typeof name === 'string' ? ask(name.startsWith('--') ? name : kebab(name)) : undefined),
+  });
 }
 
 // ---------------------------------------------------------------------------------------------- the boxes
@@ -163,10 +165,13 @@ export function boxOf(el) {
   for (let up = el.parentElement; up; up = up.parentElement) { depth++; if (!pane && PANES.has(up.id)) pane = up.id; }
   if (pane && (el.localName === 'canvas' || IN_PANE.test(el.attrs_.get('class') || ''))) return paneBox(pane);
   const place = el.parentElement ? el.parentElement.children.indexOf(el) : 0;
-  if (el.localName === 'input' && el.attrs_.get('type') === 'range') return [20 + (place * 60) % Math.max(60, w - 220), 80 + (depth * 23) % Math.max(60, h - 120), 160, 24];
+  if (el.localName === 'input' && el.attrs_.get('type') === 'range') {
+    return [20 + (place * 60) % Math.max(60, w - 220), 80 + (depth * 23) % Math.max(60, h - 120), 160, 24];
+  }
   if (el.localName === 'canvas') return [20, 20, Math.max(1, Math.round(el.width / dpr)), Math.max(1, Math.round(el.height / dpr))];
   if (/^(div|section|aside|header|nav|ul|ol|p|dl|footer|article)$/.test(el.localName)) {
-    return [12, 40 + (depth * 31 + place * 7) % Math.max(60, h - 200), Math.min(w - 24, 280), 44 + Math.min(300, el.childNodes.length * 9)];
+    const tall = 44 + Math.min(300, el.childNodes.length * 9);
+    return [12, 40 + (depth * 31 + place * 7) % Math.max(60, h - 200), Math.min(w - 24, 280), tall];
   }
   return [12 + (place * 46) % Math.max(60, w - 80), 12 + (depth * 17) % Math.max(60, h - 60), 40, 32];
 }
@@ -186,6 +191,7 @@ export function under(x, y) {
 // ---------------------------------------------------------------------------------------------- media queries
 
 const LENGTH = /^(?:(min|max)-)?(?:device-)?(width|height)\s*(?::|(<=|>=|<|>))\s*([\d.]+)(px|em|rem)?$/;
+const HOLDS = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '<': (a, b) => a < b, '=': (a, b) => a === b };
 const FEATURES = {
   orientation: (s) => (s.width >= s.height ? 'landscape' : 'portrait'),
   'prefers-reduced-motion': (s) => (s.still ? 'reduce' : 'no-preference'),
@@ -198,8 +204,8 @@ function featureHolds(feature) {
   const { screen } = world;
   let m = LENGTH.exec(feature);
   if (m) {
-    const have = screen[m[2]], asked = Number(m[4]) * (m[5] === 'em' || m[5] === 'rem' ? 16 : 1), how = m[3] || { min: '>=', max: '<=' }[m[1]];
-    return how === '>=' ? have >= asked : how === '<=' ? have <= asked : how === '>' ? have > asked : how === '<' ? have < asked : have === asked;
+    const [, least, side, sign, n, unit] = m, asked = Number(n) * (/em$/.test(unit) ? 16 : 1);
+    return HOLDS[sign ?? { min: '>=', max: '<=' }[least] ?? '='](screen[side], asked);
   }
   if ((m = /^(?:(min|max)-)?resolution\s*:\s*([\d.]+)(dppx|dpi)$/.exec(feature))) {
     const asked = Number(m[2]) / (m[3] === 'dpi' ? 96 : 1);

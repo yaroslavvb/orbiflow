@@ -94,17 +94,35 @@ function movedLines(a, b) {
   let from = 0, end = 0;
   while (from < a.length && a[from] === b[from]) from++;
   while (end < a.length - from && a.at(-1 - end) === b.at(-1 - end)) end++;
-  const x = a.slice(from, a.length - end), y = b.slice(from, b.length - end), width = y.length + 1, long = new Uint32Array((x.length + 1) * width);
+  const x = a.slice(from, a.length - end), y = b.slice(from, b.length - end), width = y.length + 1;
+  // (how many lines of x from i on and of y from j on can be had in one order)
+  const long = new Uint32Array((x.length + 1) * width), at = (i, j) => i * width + j;
   for (let i = x.length - 1; i >= 0; i--) {
-    for (let j = y.length - 1; j >= 0; j--) long[i * width + j] = x[i] === y[j] ? long[(i + 1) * width + j + 1] + 1 : Math.max(long[(i + 1) * width + j], long[i * width + j + 1]);
+    for (let j = y.length - 1; j >= 0; j--) {
+      long[at(i, j)] = x[i] === y[j] ? long[at(i + 1, j + 1)] + 1 : Math.max(long[at(i + 1, j)], long[at(i, j + 1)]);
+    }
   }
   const moved = [];
   for (let i = 0, j = 0; i < x.length;) {
-    if (j < y.length && x[i] === y[j]) { i++; j++; } else if (j < y.length && long[i * width + j + 1] >= long[(i + 1) * width + j]) j++; else moved.push(from + i++);
+    if (j < y.length && x[i] === y[j]) { i++; j++; }
+    else if (j < y.length && long[at(i, j + 1)] >= long[at(i + 1, j)]) j++;
+    else moved.push(from + i++);
   }
   return moved;
 }
 const sameBag = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
+
+/** A log without the lines that a rule leaves out, and where in the log a line of it stood. */
+function without(lines, rules, passed) {
+  const leaving = rules.filter((r) => r.drop);
+  if (!leaving.length) return [lines, (at) => at];
+  const places = [];
+  lines.forEach((l, at) => {
+    const rule = leaving.find((r) => r.drop(l));
+    if (rule) passed.set(rule.name, (passed.get(rule.name) || 0) + 1); else places.push(at);
+  });
+  return [places.map((at) => lines[at]), (at) => places[at] ?? lines.length];
+}
 
 /**
  * Two logs → { same, apart, orders, passed }.
@@ -113,10 +131,8 @@ const sameBag = (a, b) => a.length === b.length && [...a].sort().join('\n') === 
  *   passed   what was let pass: a Map of names and how many lines
  */
 export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = false } = {}) {
-  const all = [...RULES, ...rules], passed = new Map(), orders = [], leaving = rules.filter((r) => r.drop);
-  const keep = (lines) => lines.map((line, at) => ({ line, at })).filter(({ line }) => !leaving.some((r) => r.drop(line) && passed.set(r.name, (passed.get(r.name) || 0) + 1)));
-  const A = leaving.length ? keep(linesA) : null, B = leaving.length ? keep(linesB) : null;
-  const a = A ? A.map((x) => x.line) : linesA, b = B ? B.map((x) => x.line) : linesB;
+  const all = [...RULES, ...rules], passed = new Map(), orders = [];
+  const [a, placeA] = without(linesA, rules, passed), [b, placeB] = without(linesB, rules, passed);
   const partsA = partsOf(a), partsB = partsOf(b);
   let apart = null;
   for (let i = 0; i < Math.max(partsA.length, partsB.length) && !apart; i++) {
@@ -129,8 +145,8 @@ export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = fals
     if (openingAnyOrder) passed.set(OPENING, (passed.get(OPENING) || 0) + 1);
     else orders.push({ part: p.name, moved: movedLines(x, y).map((m) => p.from + m) });
   }
-  if (apart && A) { apart.a = A[apart.a]?.at ?? linesA.length; apart.b = B[apart.b]?.at ?? linesB.length; }
-  if (A) for (const o of orders) o.moved = o.moved.map((m) => A[m].at);
+  if (apart) Object.assign(apart, { a: placeA(apart.a), b: placeB(apart.b) });
+  for (const o of orders) o.moved = o.moved.map(placeA);
   return { same: !apart && !orders.length, apart, orders, passed };
 }
 
@@ -141,7 +157,8 @@ export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = fals
  */
 export function checkRules(rules, file) {
   if (!Array.isArray(rules)) throw new Error(`${file}: it exports no list of rules (export const rules = [{ name, why, same, drop }])`);
-  for (const r of rules) if (!r.name || !r.why || (typeof r.same !== 'function' && typeof r.drop !== 'function')) throw new Error(`${file}: a rule has a name, a why, and same(before, after) or drop(line): ${JSON.stringify(r)}`);
+  const bad = rules.find((r) => !r.name || !r.why || (typeof r.same !== 'function' && typeof r.drop !== 'function'));
+  if (bad) throw new Error(`${file}: a rule has a name, a why, and same(before, after) or drop(line): ${JSON.stringify(bad)}`);
   return rules;
 }
 

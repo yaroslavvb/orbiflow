@@ -7,7 +7,7 @@ import { CloseEvent, Event, EventTarget, giveHandlers, tell } from './events.mjs
 import { later, putTask } from './clock.mjs';
 
 /** What is sent, as words. */
-const bodyOf = (body) => (body === undefined || body === null ? '' : typeof body === 'string' ? text(body) : body.words_ !== undefined ? text(body.words_) : text(json(body)));
+const bodyOf = (body) => text(body === undefined || body === null ? '' : typeof body === 'string' ? body : body.words_ ?? json(body));
 
 export function fetch(resource, o = {}) {
   say(`fetch ${o.method || 'GET'} ${text(String(resource?.url ?? resource))} ${bodyOf(o.body)}`);

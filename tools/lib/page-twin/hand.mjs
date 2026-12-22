@@ -10,7 +10,10 @@ import { canFocus, focusFrom, moveFocus, press } from './presses.mjs';
 import { resize } from './window.mjs';
 
 let on = null;                    // what the hand holds: fresh for every visit (emptyHand)
-export function emptyHand() { on = { pointers: new Map(), hovered: null, pressed: null, mark: null, kept: on?.kept ?? '', size: { ...world.screen } }; }
+export function emptyHand() {
+  const { width, height } = world.screen;
+  on = { pointers: new Map(), hovered: null, pressed: null, mark: null, kept: on?.kept ?? '', size: { width, height } };
+}
 
 const page = () => world.window.orbiflow, byId = (id) => world.document.getElementById(id);
 const middleOf = (el) => { const [left, top, w, h] = boxOf(el); return [left + w / 2, top + h / 2]; };
@@ -50,8 +53,8 @@ function pointer(type, step, isDown = type !== 'pointerup') {
   const target = captured.get(id) || on.pointers.get(id) || under(clientX, clientY);
   if (type === 'pointerdown') { on.pointers.set(id, target); touched(); }
   const went = tell(target, new PointerEvent(type, {
-    ...COMMON, clientX, clientY, screenX: clientX, screenY: clientY, pointerId: id, pointerType, isPrimary: id !== 8, button: type === 'pointermove' ? -1 : 0,
-    buttons: isDown ? 1 : 0, pressure: isDown ? 0.5 : 0, width: size, height: size,
+    ...COMMON, clientX, clientY, screenX: clientX, screenY: clientY, pointerId: id, pointerType, isPrimary: id !== 8,
+    button: type === 'pointermove' ? -1 : 0, buttons: isDown ? 1 : 0, pressure: isDown ? 0.5 : 0, width: size, height: size,
   }));
   if (type === 'pointerdown' && went) focusFrom(target);
   if (lifted) { on.pointers.delete(id); captured.get(id)?.releasePointerCapture(id); }
@@ -62,8 +65,8 @@ function pointerOn(el, type, { type: pointerType = world.screen.touch ? 'touch' 
   const [x, y] = middleOf(el), bubbles = !/enter|leave/.test(type);
   if (type === 'pointerdown') touched();
   return tell(el, new PointerEvent(type, {
-    ...COMMON, bubbles, clientX: x + dx, clientY: y + dy, pointerId: pointerIdOf(pointerType), pointerType, isPrimary: true, button: type === 'pointermove' ? -1 : 0,
-    buttons: down ? 1 : 0, pressure: down ? 0.5 : 0,
+    ...COMMON, bubbles, clientX: x + dx, clientY: y + dy, pointerId: pointerIdOf(pointerType), pointerType, isPrimary: true,
+    button: type === 'pointermove' ? -1 : 0, buttons: down ? 1 : 0, pressure: down ? 0.5 : 0,
   }));
 }
 /** The page has been touched: from here on it may do what a browser allows after a gesture alone. */
@@ -88,7 +91,8 @@ function tap(el, how) {
 }
 /** The same as a finger's on a screen, with the mouse events a browser makes up after it. */
 function tapWithFinger(el) {
-  const [clientX, clientY] = middleOf(el), mouse = (type, buttons) => tell(el, new MouseEvent(type, { ...COMMON, clientX, clientY, buttons, detail: 1 }));
+  const [clientX, clientY] = middleOf(el);
+  const mouse = (type, buttons) => tell(el, new MouseEvent(type, { ...COMMON, clientX, clientY, buttons, detail: 1 }));
   const went = pointerOn(el, 'pointerdown', { type: 'touch' }, true);
   pointerOn(el, 'pointerup', { type: 'touch' });
   if (went && el.isConnected) { if (mouse('mousedown', 1)) focusFrom(el); mouse('mouseup', 0); }
@@ -113,7 +117,8 @@ function write(el, { text: words, back = 0, end = '' }) {
   if (words !== undefined) el.selection_ = [0, el.value.length];
   if (words === '') typed('Backspace', () => change('deleteContentBackward', null, 0, el.value.length));
   for (const c of words || '') typed(c, () => change('insertText', c, el.selectionStart, el.selectionEnd));
-  for (let i = 0; i < back; i++) typed('Backspace', () => change('deleteContentBackward', null, Math.max(0, el.value.length - 1), el.value.length));
+  const last = () => Math.max(0, el.value.length - 1);
+  for (let i = 0; i < back; i++) typed('Backspace', () => change('deleteContentBackward', null, last(), el.value.length));
   if (end) typed(end, () => {});
 }
 
@@ -158,15 +163,15 @@ export const ACTS = {
   move(s) { pointer('pointermove', s); },
   look(s) { const { target } = pointer('pointermove', s, false); say(`  the cursor: ${target.style.cursor}`); },
   up(s) {
-    const { target, at } = pointer('pointerup', s);
+    const { target, at } = pointer('pointerup', s), [clientX, clientY] = at;
     if (!s.click) return;
     press(target, { at, detail: s.double ? 2 : 1 });
-    if (s.double) tell(target, new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: at[0], clientY: at[1], detail: 2 }));
+    if (s.double) tell(target, new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX, clientY, detail: 2 }));
   },
   two(s) { pointer('pointermove', { ...s, x: s.x - s.apart, id: 7 }); pointer('pointermove', { ...s, x: s.x + s.apart, id: 8 }); },
   wheel(s) {
-    const [clientX, clientY] = onPicture(s.x, s.y);
-    tell(under(clientX, clientY), new WheelEvent('wheel', { ...COMMON, deltaX: s.dx, deltaY: s.dy, ctrlKey: !!s.pinch, clientX, clientY }));
+    const [clientX, clientY] = onPicture(s.x, s.y), turned = { deltaX: s.dx, deltaY: s.dy, ctrlKey: !!s.pinch };
+    tell(under(clientX, clientY), new WheelEvent('wheel', { ...COMMON, ...turned, clientX, clientY }));
   },
   rightclick(s) {
     const { x, y } = placed(s), [clientX, clientY] = onPicture(x, y);

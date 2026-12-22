@@ -170,7 +170,8 @@ export const HANDLED = `click change input load error pointerdown pointerup poin
 let reporting = false;
 /** An error the page let out: a line of the log, and the window's error event, as a browser tells it. */
 export function report(e, where = '') {
-  const stood = String(e?.stack ?? '').split('\n').filter((l) => l.includes(SCRIPT)).slice(0, 4).map((l) => (/at (?:async )?(\S+) \(/.exec(l) || [0, '(a function)'])[1]);
+  const stack = String(e?.stack ?? '').split('\n').filter((l) => l.includes(SCRIPT)).slice(0, 4);
+  const stood = stack.map((l) => /at (?:async )?(\S+) \(/.exec(l)?.[1] ?? '(a function)');
   log.lines.push(`ERROR ${where ? `(${where}) ` : ''}${e?.message ?? e}${stood.length ? ` | ${stood.join(' < ')}` : ''}`);
   if (log.where) log.where.push([]);
   if (reporting || !world.window) return;

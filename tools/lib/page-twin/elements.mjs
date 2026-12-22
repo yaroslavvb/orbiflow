@@ -115,8 +115,16 @@ function dataOf(el) {
   return new Proxy({}, {
     has: (_, name) => el.attrs_.has(attribute(name)),
     get: (_, name) => (typeof name === 'string' ? el.attrs_.get(attribute(name)) : undefined),
-    set: (_, name, value) => { say(`data ${nameOf(el)} ${String(name)} = ${text(String(value))}`); el.attribute_(attribute(name), value); return true; },
-    deleteProperty: (_, name) => { say(`data ${nameOf(el)} without ${String(name)}`); el.noAttribute_(attribute(name)); return true; },
+    set: (_, name, value) => {
+      say(`data ${nameOf(el)} ${String(name)} = ${text(String(value))}`);
+      el.attribute_(attribute(name), value);
+      return true;
+    },
+    deleteProperty: (_, name) => {
+      say(`data ${nameOf(el)} without ${String(name)}`);
+      el.noAttribute_(attribute(name));
+      return true;
+    },
     ownKeys: () => [...el.attrs_.keys()].filter((k) => k.startsWith('data-')).map((k) => camel(k.slice(5))),
     getOwnPropertyDescriptor: (_, name) => (el.attrs_.has(attribute(name))
       ? { value: el.attrs_.get(attribute(name)), enumerable: true, configurable: true, writable: true } : undefined),
@@ -157,7 +165,10 @@ export class Element extends withChildren(Node) {
   style_() { return (this.ownStyle_ ||= new Map(declarations(this.attrs_.get('style') || ''))); }
   box_() { return boxOf(this); }
   setAttribute(name, value) { say(`setAttribute ${nameOf(this)} ${text(name)} ${text(value)}`); this.attribute_(name, value); }
-  setAttributeNS(ns, name, value) { say(`setAttributeNS ${nameOf(this)} ${text(ns)} ${text(name)} ${text(value)}`); this.attribute_(name, value); }
+  setAttributeNS(ns, name, value) {
+    say(`setAttributeNS ${nameOf(this)} ${text(ns)} ${text(name)} ${text(value)}`);
+    this.attribute_(name, value);
+  }
   removeAttribute(name) { say(`removeAttribute ${nameOf(this)} ${text(name)}`); this.noAttribute_(name); }
   toggleAttribute(name, on) {
     say(`toggleAttribute ${nameOf(this)} ${text(name)}${on === undefined ? '' : ` ${on}`}`);
@@ -201,8 +212,10 @@ export class Element extends withChildren(Node) {
   remove() { say(`remove ${nameOf(this)}`); if (this.parentNode) this.parentNode.take_(this); }
   insert_(where, nodes) {
     const { parentNode, firstChild, nextSibling } = this;
-    const at = { beforebegin: [parentNode, this], afterbegin: [this, firstChild], beforeend: [this, null], afterend: [parentNode, nextSibling] }[where.toLowerCase()];
-    for (const node of nodes) at[0].put_(node, at[1]);
+    const [holder, before] = {
+      beforebegin: [parentNode, this], afterbegin: [this, firstChild], beforeend: [this, null], afterend: [parentNode, nextSibling],
+    }[where.toLowerCase()];
+    for (const node of nodes) holder.put_(node, before);
   }
 
   // HTML written into it
@@ -224,8 +237,15 @@ export class Element extends withChildren(Node) {
     say(`insertAdjacentHTML ${nameOf(this)} ${text(where)} ${text(v)}`);
     this.insert_(where, [...parseHtml(String(v), this.isSvg_).childNodes]);
   }
-  insertAdjacentElement(where, el) { say(`insertAdjacentElement ${nameOf(this)} ${text(where)} ${text(el)}`); this.insert_(where, [el]); return el; }
-  insertAdjacentText(where, v) { say(`insertAdjacentText ${nameOf(this)} ${text(where)} ${text(v)}`); this.insert_(where, [new Text(v)]); }
+  insertAdjacentElement(where, el) {
+    say(`insertAdjacentElement ${nameOf(this)} ${text(where)} ${text(el)}`);
+    this.insert_(where, [el]);
+    return el;
+  }
+  insertAdjacentText(where, v) {
+    say(`insertAdjacentText ${nameOf(this)} ${text(where)} ${text(v)}`);
+    this.insert_(where, [new Text(v)]);
+  }
 
   // where it stands (layout.mjs); a scroll is kept and moves nothing
   getBoundingClientRect() { looked(`getBoundingClientRect ${nameOf(this)}`); return new Rect(...boxOf(this)); }
@@ -259,7 +279,10 @@ export class Element extends withChildren(Node) {
   }
   animate(...a) {
     say(`animate ${nameOf(this)} ${a.map(text).join(' ')}`);
-    return { finished: new Promise(() => {}), cancel() {}, finish() {}, play() {}, pause() {}, addEventListener() {}, currentTime: 0, effect: null, playState: 'running' };
+    return {
+      finished: new Promise(() => {}), currentTime: 0, effect: null, playState: 'running', cancel() {}, finish() {}, play() {}, pause() {},
+      addEventListener() {},
+    };
   }
   getAnimations() { return []; }
 }
@@ -301,7 +324,8 @@ export class HTMLInputElement extends HTMLElement {
   held_(v) {
     if (this.attrs_.get('type') !== 'range') return String(v);
     const number = (name, other) => { const x = parseFloat(this.attrs_.get(name)); return Number.isFinite(x) ? x : other; };
-    const min = number('min', 0), max = Math.max(min, number('max', 100)), step = this.attrs_.get('step') === 'any' ? 0 : number('step', 1);
+    const min = number('min', 0), max = Math.max(min, number('max', 100));
+    const step = this.attrs_.get('step') === 'any' ? 0 : number('step', 1);
     let x = parseFloat(v);
     x = Math.min(max, Math.max(min, Number.isFinite(x) ? x : (min + max) / 2));
     if (step > 0) x = min + Math.round((x - min) / step) * step;
@@ -411,8 +435,9 @@ function reflect(proto, member, attribute, read, isTruth = false) {
 }
 const words = (v) => v ?? '';
 for (const m of `title name type href alt placeholder lang dir rel as download target min max step autocomplete media src draggable accept
-  pattern value popover slot nonce crossOrigin content label kind`.split(/\s+/)) reflect(HTMLElement.prototype, m, m.toLowerCase(), words);
-for (const m of ['inputMode', 'enterKeyHint', 'accessKey', 'contentEditable']) reflect(HTMLElement.prototype, m, m.toLowerCase(), words);
+  pattern value popover slot nonce crossOrigin content label kind inputMode enterKeyHint accessKey contentEditable`.split(/\s+/)) {
+  reflect(HTMLElement.prototype, m, m.toLowerCase(), words);
+}
 reflect(HTMLElement.prototype, 'htmlFor', 'for', words);
 for (const m of ['hidden', 'disabled', 'readOnly', 'required', 'multiple', 'autofocus', 'inert', 'selected', 'noValidate']) {
   reflect(HTMLElement.prototype, m, m.toLowerCase(), (v) => v !== undefined, true);

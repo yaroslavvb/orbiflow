@@ -31,8 +31,10 @@ class BoxObserver {
 export class ResizeObserver extends BoxObserver {
   seen_([, , w, h]) { return `${w}x${h}`; }
   entry_(target, [, , w, h]) {
-    const size = [{ inlineSize: w, blockSize: h }], { dpr } = world.screen;
-    return { target, contentRect: new Rect(0, 0, w, h), contentBoxSize: size, borderBoxSize: size, devicePixelContentBoxSize: [{ inlineSize: w * dpr, blockSize: h * dpr }] };
+    const { dpr } = world.screen, size = (k) => [{ inlineSize: w * k, blockSize: h * k }];
+    return {
+      target, contentRect: new Rect(0, 0, w, h), contentBoxSize: size(1), borderBoxSize: size(1), devicePixelContentBoxSize: size(dpr),
+    };
   }
 }
 export class IntersectionObserver extends BoxObserver {
@@ -65,13 +67,28 @@ const asksFor = (record, o) => {
 };
 export class MutationObserver {
   constructor(fn) { this.fn_ = fn; this.watched_ = []; this.records_ = []; this.hear_ = (record) => this.note_(record); }
-  observe(node, o) { say(`observe MutationObserver ${nameOf(node)} ${text(o)}`); this.watched_.push([node, o]); watchers.add(this.hear_); }
-  disconnect() { say('disconnect MutationObserver'); this.watched_ = []; this.records_ = []; watchers.delete(this.hear_); }
+  observe(node, o) {
+    say(`observe MutationObserver ${nameOf(node)} ${text(o)}`);
+    this.watched_.push([node, o]);
+    watchers.add(this.hear_);
+  }
+  disconnect() {
+    say('disconnect MutationObserver');
+    this.watched_ = [];
+    this.records_ = [];
+    watchers.delete(this.hear_);
+  }
   takeRecords() { const records = this.records_; this.records_ = []; return records; }
   note_(record) {
-    if (!this.watched_.some(([node, o]) => (node === record.target || (o.subtree && node.contains(record.target))) && asksFor(record, o))) return;
-    if (!this.records_.length) Promise.resolve().then(() => { const records = this.takeRecords(); if (records.length) guarded(this.fn_, records, this); });
+    const { target } = record, isOver = (node, o) => node === target || (o.subtree && node.contains(target));
+    if (!this.watched_.some(([node, o]) => isOver(node, o) && asksFor(record, o))) return;
     this.records_.push(record);
+    if (this.records_.length === 1) Promise.resolve().then(() => this.tell_());
+  }
+  /** What has changed in one turn is told at its end, together. */
+  tell_() {
+    const records = this.takeRecords();
+    if (records.length) guarded(this.fn_, records, this);
   }
 }
 /** The browser's timing: nothing here is slow, so it is never told anything. */

@@ -13,7 +13,8 @@ export function forgetBlobs() { blobs = new Map(); }
 
 export class Blob {
   constructor(parts = [], o = {}) {
-    this.words_ = parts.map((p) => (typeof p === 'string' ? p : p?.words_ ?? (ArrayBuffer.isView(p) ? new TextDecoder().decode(p) : String(p)))).join('');
+    const words = (p) => (typeof p === 'string' ? p : p?.words_ ?? (ArrayBuffer.isView(p) ? new TextDecoder().decode(p) : String(p)));
+    this.words_ = parts.map(words).join('');
     this.size = this.words_.length;
     this.type = o.type || '';
   }
@@ -29,7 +30,8 @@ export const URL_OF_BLOB = {
 /** A realm with the language's globals and these names. */
 export function newRealm(names) {
   const realm = vm.createContext(vm.constants.DONT_CONTEXTIFY);
-  for (const [name, value] of Object.entries(names)) Object.defineProperty(realm, name, { value, writable: true, configurable: true, enumerable: true });
+  const kept = { writable: true, configurable: true, enumerable: true };
+  for (const [name, value] of Object.entries(names)) Object.defineProperty(realm, name, { value, ...kept });
   return realm;
 }
 /** A copy of a message made in the realm that takes it, so that its arrays are that realm's (an `instanceof` holds there). */
@@ -39,7 +41,8 @@ const COPIER = `(function copy(v, met = new Map()) {
   if (met.has(v)) return met.get(v);
   const tag = Object.prototype.toString.call(v).slice(8, -1), keep = (c) => { met.set(v, c); return c; };
   if (tag === 'ArrayBuffer') return keep(Uint8Array.from(new Uint8Array(v)).buffer);
-  if (ArrayBuffer.isView(v)) return keep(tag === 'DataView' ? new DataView(copy(v.buffer, met), v.byteOffset, v.byteLength) : globalThis[tag].from(v));
+  if (tag === 'DataView') return keep(new DataView(copy(v.buffer, met), v.byteOffset, v.byteLength));
+  if (ArrayBuffer.isView(v)) return keep(globalThis[tag].from(v));
   if (tag === 'Date') return keep(new Date(v.getTime()));
   if (tag === 'Error') return keep(new Error(v.message));
   if (tag === 'Map') { const c = keep(new Map()); for (const [k, x] of v) c.set(copy(k, met), copy(x, met)); return c; }
@@ -96,7 +99,10 @@ export class Worker extends EventTarget {
 giveHandlers(Worker.prototype, ['message', 'error', 'messageerror']);
 
 export class MessagePort extends EventTarget {
-  postMessage(message) { const { other_ } = this, data = copyInto(world.window, message); putTask(() => tell(other_, new MessageEvent('message', { data }))); }
+  postMessage(message) {
+    const { other_ } = this, data = copyInto(world.window, message);
+    putTask(() => tell(other_, new MessageEvent('message', { data })));
+  }
   start() {}
   close() {}
 }
