@@ -43,7 +43,7 @@ function makeFakeScheduler() {
 
 function makeMockGl({ parallel = true, failFragment = null, onCompileMs = 0, clock = null } = {}) {
   const COMPLETION_STATUS_KHR = 0x91B1;
-  let nextProgId = 1;
+  let nextProgId = 1, allComplete = false;
   let nextShaderId = 1;
   let lost = false;
   const programs = new Map();
@@ -115,7 +115,7 @@ function makeMockGl({ parallel = true, failFragment = null, onCompileMs = 0, clo
     getShaderInfoLog(sh) { return sh.compiled ? '' : 'mock compile error'; },
     deleteShader(sh) { if (sh) deletedShaders.push(sh.id); },
     createProgram() {
-      const p = { id: nextProgId++, vs: null, fs: null, complete: !parallel, linked: false };
+      const p = { id: nextProgId++, vs: null, fs: null, complete: !parallel || allComplete, linked: false };
       programs.set(p.id, p);
       return p;
     },
@@ -178,7 +178,9 @@ function makeMockGl({ parallel = true, failFragment = null, onCompileMs = 0, clo
       const list = [...programs.values()];
       if (list[idx]) list[idx].complete = true;
     },
+    /** Every program is ready, and so is one begun from now on: on a slow machine a batch is begun in more than one turn, and a test on real timers would wait for the later ones for ever. */
     markAllComplete() {
+      allComplete = true;
       for (const p of programs.values()) p.complete = true;
     },
   };
