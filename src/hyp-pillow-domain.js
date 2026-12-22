@@ -6,7 +6,7 @@
 // `2225`, `2233`, `22222`, `222222`, etc.) whose unfold cell matches
 // `model.geo`'s cone vertices by exact Lorentz isometry.
 import { apply, dist, frameToward, inv, mul, toDisc, I3, FLIP_Y } from './hyp.js';
-import { buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
+import { buildOrbifold, define } from './vendor/folding/hyperbolic/orbifolds.js';
 import { lambertPolygon, tangentialPolygon, trianglePolygon } from './vendor/folding/hyperbolic/kaleido.js';
 import { buildDomain } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
@@ -43,21 +43,10 @@ function makeDef(orders) {
   const k = orders.length;
   const id = orders.some((m) => m > 9) ? orders.join('.') : orders.join('');
   const is222n = k === 4 && orders.filter((m) => m === 2).length === 3;
-  const listed = `a sphere with cone points of order ${orders.join(', ')}`;
-  const [topology, polygon] = k === 3 ? [listed, () => trianglePolygon(...orders)]
-    : is222n ? [listed, () => lambertPolygon(orders.find((x) => x !== 2) ?? 2)]
-    : [`a sphere with ${k} cone points`, () => tangentialPolygon(orders)];
-  return {
-    id,
-    label: id,
-    surface: 'sphere',
-    shape: 'pillow',
-    topology,
-    polygon,
-    glued: orders.map(() => 1),
-    turn: 0,
-    presets: [{ name: 'Envelope', at: 'centre' }],
-  };
+  const polygon = k === 3 ? () => trianglePolygon(...orders)
+    : is222n ? () => lambertPolygon(orders.find((x) => x !== 2) ?? 2)
+    : () => tangentialPolygon(orders);
+  return define(id, 'pillow', polygon, orders.map(() => 1));
 }
 
 function getPillowBase(orders) {
