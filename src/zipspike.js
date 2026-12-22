@@ -3,7 +3,7 @@
 // His note of Fri 18 Dec 2026, 13:33, on 732: "when I'm doing the zip proof, I want the endpoints to be more pointed,
 // like in the original visualization of the shape." And of Tue 15 Dec, 13:27: "they should zip up to cone points."
 // Until now a zipped cone point was a flat mark on a round ball. The Surface's figure has a spike there, the cone of
-// angle 2 pi / order (figure.js, spikeOf; gl3.js, spikeRings): the same spike stands on Zip it up's ball, its tip in
+// angle 2 pi / order (figure-sizes.js, spikeOf; gl3-figure.js, spikeRings): the same spike stands on Zip it up's ball, its tip in
 // the point's colour, its mark beyond the tip.
 //
 //   spikeDims(order, R, k)        the spike of a cone point of that order on a ball of radius R, k times the figure's
@@ -14,6 +14,7 @@
 
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { spikeOf } from './figure-sizes.js';
+import { combine3 } from './gl-math.js';
 
 /** A spike is drawn in this many sectors round its axis, and this many rings from its tip to its foot. */
 export const SPIKE_SECTORS = 20, SPIKE_RINGS = 14;
@@ -102,7 +103,7 @@ const slerpUnit = (a, b, w) => {
   const d = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), th = Math.acos(d);
   if (th < 1e-6) return [a[0], a[1], a[2]];
   const s = Math.sin(th), x = Math.sin((1 - w) * th) / s, y = Math.sin(w * th) / s;
-  return [x * a[0] + y * b[0], x * a[1] + y * b[1], x * a[2] + y * b[2]];
+  return combine3(x, a, y, b);
 };
 /** Between two unit directions, along the great circle. */
 export const dirBetween = (a, b, w) => (w <= 0 ? [a[0], a[1], a[2]] : w >= 1 ? [b[0], b[1], b[2]] : slerpUnit(a, b, w));

@@ -20,6 +20,7 @@ import { crossLines } from './unfold-cross.js';
 import { openCanvasBounds } from './open-space.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { CHART_NAMES, normChart } from './chart.js';
+import { nowMs, coarsePointer, calmMotion } from './browser.js';
 
 const GATHER = 3.2, KALEIDO_GATHER = 1.5, REPLAY_GATHER = 7;
 export const OPEN_HOLD_MS = 450;
@@ -127,7 +128,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (jumpNext) { jumpNext = false; return 'cut'; }
     return hands.size > 0 || performance.now() - wheelAt < HAND_WHEEL_MS || (typeof host.moving === 'function' && host.moving()) ? 'move' : undefined;
   };
-  const still = () => scene?.printed ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : !!R?.reducedMotion;
+  const still = () => scene?.printed ? calmMotion() : !!R?.reducedMotion;
   const canDraw = () => scene?.printed || !!(R && R.ok !== false);
   const exposure = () => scene?.printed ? host.exposure?.() : R?.blurInfo?.() ?? null;
   const lookNow = () => pageLook((host.theme && host.theme()) || { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] }, !!isDark());
@@ -352,7 +353,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   });
   function onJourney(j) {
     const playing = timeline.isPlaying();
-    const tStart = inFrame ? frameT : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const tStart = inFrame ? frameT : nowMs();
     applyJourney(j);
     // The live stage already reports its actual draws, including stills.
     if (scene.printed) return;
@@ -454,7 +455,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function ensureRenderer() {
     if (R) return;
     // (no layer of labels for the renderer: the points carry the page's marks, set down by placeMarks)
-    const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const coarse = coarsePointer();
     R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter });
     if (typeof R.setTurn === 'function') R.setTurn(pictureDue);
     // (a frame the renderer draws of its own accord, the still that follows a motion: the marks go sharp with it)

@@ -38,9 +38,9 @@ import { projectiveSheet, onFigure, rowsOnCap } from './unfold-projective.js';
 import { crossOf, rhoOf, bodyR } from './figure-sizes.js';
 import { createSelfCross, warmSelfCross } from './self-cross.js';
 import { PAGE_MIRROR, CROSS_LINE } from './unfold-look.js';
+import { combine3 } from './gl-math.js';
 
 const DEG = Math.PI / 180, HALF = Math.PI / 2;
-const lin = (a, x, b, y) => [a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y];
 
 /** The eye the view opens with (zipview.js: el 55), and how far up the screen from the eye's line the cap ends. */
 export const EYE_EL = 55 * DEG, CAP_UP = 65 * DEG;
@@ -80,13 +80,13 @@ export function isCrossDisc(s) {
  */
 export function stagingOf(R = 1, center = [0, 0, 0], tilt = sheet().tilt) {
   const eye = [0, -Math.cos(EYE_EL), Math.sin(EYE_EL)], up = [0, Math.sin(EYE_EL), Math.cos(EYE_EL)];
-  const dir = lin(eye, Math.cos(CAP_UP), up, Math.sin(CAP_UP)), front = lin(eye, Math.sin(CAP_UP), up, -Math.cos(CAP_UP));
+  const dir = combine3(Math.cos(CAP_UP), eye, Math.sin(CAP_UP), up), front = combine3(Math.sin(CAP_UP), eye, -Math.cos(CAP_UP), up);
   const Rb = BALL * R, cr = crossOf(WAIST * Rb, Rb);
   const cap = { kind: 'cross', dir, front, thB: cr.thC, H: cr.H, k: cr.k, rc: cr.rc };
   const ball = { R: Rb, c: center.map((x, i) => x - 0.5 * (cr.H + cr.k) * dir[i]) };
   // (the frame of the fold on the figure: unfold-projective.js, placeProjective)
   const fig = onFigure(1, ball, cap), c = Math.cos(tilt), s = Math.sin(tilt);
-  const ax = lin(fig.front, c, fig.axis, s), ay = fig.across, az = lin(fig.axis, c, fig.front, -s);
+  const ax = combine3(c, fig.front, s, fig.axis), ay = fig.across, az = combine3(c, fig.axis, -s, fig.front);
   const roll = Math.acos(Math.max(-1, Math.min(1, az[2])));
   return { ball, cap, fig, ax, ay, az, roll, x0: rotate(ax, ay, -roll), z0: rotate(az, ay, -roll) };
 }
