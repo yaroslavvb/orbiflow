@@ -9,7 +9,7 @@ export const mirrorCorners = (m) => (m.kind === 'H' && !m.st.mirrorDouble ? m.st
 /** The order that a mark can have written in its ring: a cone point's, or a corner's. 0: it has none. */
 export const ringOrderOf = (x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0);
 export const ordersOf = (feats) => feats.map(ringOrderOf);
-/** The features' orders, and behind them the orders of the corners that are none (mirrorCorners). */
+/** The features' orders, and behind them those of the corners that are no features (mirrorCorners). */
 export const ordersWith = (feats, corners) => ordersOf(feats).concat(corners.map((p) => (Number.isFinite(p) ? p : 0)));
 
 /** The feature of a cut's copy: its side's own, where the cut's two sides are told apart, or the cut's. */

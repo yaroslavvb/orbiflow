@@ -632,7 +632,8 @@ export const twinBorder = (st, e) => !!(e.twin && st.mirrorDouble === 'two-borde
 // a set of tiles, looked up by where their centre lies in the disc (flat open-addressing typed-array hash table)
 
 const TS_Q = 262144;
-function tsHash(ix, iy, tag) {
+/** The hash of a cell (ix, iy) of the disc and a whole number `tag`: here for the tiles, in weave.js for the lines. */
+export function tsHash(ix, iy, tag) {
   let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(tag, 1597334677)) | 0;
   h ^= h >>> 16;
   h = Math.imul(h, 0x85ebca6b | 0);

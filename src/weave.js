@@ -35,7 +35,7 @@
 // points, there and back), its length the length of that lattice vector. The same rule says which are shown.
 
 import { mul, inv, apply, mdot, mcross, det, reflect, matDiff, footOf, posOf } from './hyp.js';
-import { geometry, TileSet, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
+import { geometry, TileSet, tsHash, stepOf, locate, acrossCut, seamsMirror } from './tree.js';
 import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
 import { weaveSphere } from './sphere.js';
@@ -790,14 +790,6 @@ export function rateOf(model, W) {
 // ---------------------------------------------------------------------------------------------------------------
 // the lines in the picture
 
-function feetHash(ix, iy, k) {
-  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(k, 1597334677)) | 0;
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b | 0);
-  h ^= h >>> 13;
-  return h;
-}
-
 /** Lines already listed, by class and by the foot of the picture's centre on them (and their direction: at the centre itself a foot says nothing). */
 class Feet {
   constructor(initialCap = 4096) {
@@ -839,7 +831,7 @@ class Feet {
     for (let i = 0; i < oldCap; i++) {
       if (oldGen[i] !== g) continue;
       const ix = oldIx[i], iy = oldIy[i], k = oldK[i];
-      let s = feetHash(ix, iy, k) & mask;
+      let s = tsHash(ix, iy, k) & mask;
       while (slotGen[s] === g) s = (s + 1) & mask;
       slotGen[s] = g;
       slotIx[s] = ix; slotIy[s] = iy; slotK[s] = k;
@@ -852,7 +844,7 @@ class Feet {
     const g = this.gen, mask = this.mask;
     const slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotK = this.slotK;
     const slotX = this.slotX, slotY = this.slotY, slotDx = this.slotDx, slotDy = this.slotDy;
-    const h0 = feetHash(ix, iy, k);
+    const h0 = tsHash(ix, iy, k);
     let s = h0 & mask;
     let cellCnt = 0;
     while (slotGen[s] === g) {
@@ -868,7 +860,7 @@ class Feet {
       for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) {
         if (a === 0 && b === 0) continue;
         const cx = ix + a, cy = iy + b;
-        let ns = feetHash(cx, cy, k) & mask;
+        let ns = tsHash(cx, cy, k) & mask;
         while (slotGen[ns] === g) {
           if (slotIx[ns] === cx && slotIy[ns] === cy && slotK[ns] === k) {
             if (Math.abs(slotX[ns] - x) < tol && Math.abs(slotY[ns] - y) < tol && Math.abs(Math.abs(slotDx[ns] * dx + slotDy[ns] * dy) - 1) < 1e-6) return false;
