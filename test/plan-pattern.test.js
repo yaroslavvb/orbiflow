@@ -178,6 +178,7 @@ const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
 const TILER_SYNC_COSH = Math.cosh(0.12);
 const BOX = { width: 800, height: 600, left: 0, top: 0 };
 const window = { get devicePixelRatio() { return X.dpr; } };
+const density = () => Math.min(2, window.devicePixelRatio || 1);   // (browser.js's, of this window)
 const perf = { startSpan() {}, endSpan() {}, setCount(name, n) { full('perf.setCount.' + name, n); }, addCount(name, n) { full('perf.addCount.' + name, n); } };
 const spanDiscDraw = undefined, spanCollars = undefined, spanScene = undefined, spanWeave = undefined;
 const finishChainGl = () => {};
@@ -784,7 +785,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // and every drag. It costs no more there (the copies are walked at each frame for their names), but for the prints
   // with figures on the few smallest mirror surfaces (*2223, 2*23 and their like), where it draws so many that the
   // folding one keeps them, in the charts where that one draws the rest too.
-  // And except where the cell is so large that its picture is coarse at the cell's ends (domain-bake.js, farTexels): the
+  // And except where the cell is so large that its picture is coarse at the cell's ends (domain-gl.js, farTexels): the
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && m.kind === 'H' && !symPainted && disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts));
   const manyFigures = () => { const area = figured(print.kind) && chartNow !== 'uhp' ? areaOfState(m.st) : 0; return area > 0 && area < 1; };
@@ -1328,7 +1329,7 @@ function noteWeave({ encKey, times }, sphereWeave, kagome) {
 
 function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
   const box = disc.rect();
-  const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+  const dpr = density();
   // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
   const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}`;
   if (!firstRestOf(warmKey)) return;
@@ -1374,7 +1375,7 @@ function lookOf(f, t1) {
   const phase = ask(planPhase({ motion, glide: f.glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - f.movedAt, restAfter: NAME_REST }), answers);
   note('phase', phase.movingOverlay, phase.rest); // ~
   const box = disc.rect();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = density();
   const chartNow = chartOnDisc();
   const marks = marksOn();
   const omitGen = omitGenOf(marks);
