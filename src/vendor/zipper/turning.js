@@ -18,7 +18,7 @@
 // 2026). The twist of a two-finger pinch (and of Safari's trackpad rotate) is taken out again, and the arrow keys turn
 // and tilt instead of rolling the ball.
 
-import { viewFromAzEl } from './render3d.js';
+import { viewFromAzEl } from './render3d-camera.js';
 
 const DEG = Math.PI / 180;
 

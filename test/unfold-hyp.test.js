@@ -13,7 +13,7 @@ import {
 } from '../src/unfold.js';
 import { hypUnfoldKey, canUnfoldHyp, buildUnfoldHyp, patternDisc, DENSITY, HORN_MOUTH } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
-import { __test as R3 } from '../src/vendor/zipper/render3d.js';
+import * as R3 from '../src/vendor/zipper/render3d-lines.js';
 import { OUTLINE, OUTLINE_MAX, OUTLINE_FAINT, OUTLINE_ALL } from '../src/vendor/folding/hyperbolic/tiling.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';

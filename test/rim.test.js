@@ -12,7 +12,7 @@ import { HORN_LEN, HORN_SLOPE, HORN_GAP } from '../src/open-end.js';
 import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, tubePlace, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';
 import { makeModel, parseSignature, cutsOf, piecesOf, featuresOf } from '../src/model.js';
 import { nudgeIn } from '../src/gl3.js';
-import { hiddenBehind } from '../src/vendor/zipper/render3d.js';
+import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
 import { precoded } from '../tools/jets-list.mjs';
 
 const INF = Infinity, TAU = 2 * Math.PI;

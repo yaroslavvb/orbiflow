@@ -1,6 +1,8 @@
 // unfoldview.js — "Unfold" overlay view inside the Surface's stage: opens a surface into its tile and planar/hyperbolic pattern.
 
-import { createRenderer, __test as R3 } from './vendor/zipper/render3d.js';
+import { createRenderer } from './vendor/zipper/render3d.js';
+import { FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX } from './vendor/zipper/render3d-camera.js';
+import { smearOf } from './vendor/zipper/render3d-shutter.js';
 import { journeyLayout, journeyStops } from './vendor/folding/journey.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
@@ -78,7 +80,7 @@ export function scrubRest(onRest, beat = requestBeat, cancel = cancelFrame) {
 }
 const HAND_WHEEL_MS = 150;           // a wheel turned over the Surface no longer ago than this is a hand on the picture
 const SHUT_MS = 220;
-const RN = { fovY: R3.FOV_Y, margin: R3.FIT_MARGIN, zoomMin: R3.ZOOM_MIN, zoomMax: R3.ZOOM_MAX };
+const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
 /** The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what. */
@@ -182,7 +184,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const look = lookNow();
     marksSmeared = placeGuestMarks(els.labels, markEls, points, {
       R,
-      smearOf: R3.smearOf,
+      smearOf,
       cls: 'unf-mark',
       checkHidden: sheetIsSolid(scene),
       hideBehind: true,

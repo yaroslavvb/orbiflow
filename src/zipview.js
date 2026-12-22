@@ -4,7 +4,7 @@ import { fromWords, zip, zips, isDone, countsOf } from './vendor/zipper/zipper/e
 import { buildScene, nextLooks, polyLook, cloneLook, rimKeys, makeNeighbours, fits, ballOf, slots } from './vendor/zipper/zipper/view.js';
 import { phasesOf } from './vendor/zipper/zipper/moves.js';
 import { createStage } from './vendor/zipper/stage.js';
-import { __test as R3 } from './vendor/zipper/render3d.js';
+import { smearOf } from './vendor/zipper/render3d-shutter.js';
 import { THEME, setDark } from './vendor/zipper/theme.js';
 import { Scene } from './vendor/zipper/geo/scene.js';
 import { flatSite } from './vendor/zipper/geo/sites.js';
@@ -191,7 +191,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (!markLayer) return;
     placeGuestMarks(markLayer, markEls, activeMarks ? activeMarks() : [], {
       R: stage ? stage.R : null,
-      smearOf: R3.smearOf,
+      smearOf,
       cls: 'zip-mark',
       checkHidden: true,
       hideBehind: false,

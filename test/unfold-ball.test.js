@@ -15,7 +15,7 @@
 // hold those: cracks along the creases of every copy, and light that broke from one part of the mesh to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { __test as stage } from '../src/vendor/zipper/render3d.js';
+import * as stage from '../src/vendor/zipper/render3d-mesh.js';
 import { fanOf, ringsFor, along } from '../src/vendor/folding/fan.js';
 import { buildUnfold, mapLead, mapTiling, mapUnfold, tilingOf } from '../src/unfold.js';
 import { sphUnfoldKey } from '../src/unfold-sph.js';

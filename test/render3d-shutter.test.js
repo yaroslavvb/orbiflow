@@ -3,8 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { __test as R3 } from '../src/vendor/zipper/render3d.js';
+import * as camera from '../src/vendor/zipper/render3d-camera.js';
+import * as shutter from '../src/vendor/zipper/render3d-shutter.js';
+import { packLines } from '../src/vendor/zipper/render3d-lines.js';
 
+const R3 = { ...camera, ...shutter, packLines };
 const {
   srgbToLin, linToSrgb, momentsFor, capFor, cameraBetween, screenTravel, exposureJitter, shiftCamera, exposedValue,
   createExposureGuard, smearOf, cameraMatrices, makeCamera, qAxisAngle,
