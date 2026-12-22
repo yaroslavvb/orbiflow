@@ -5,7 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CATALOG_TABS, SIGNS, quickTrays, trayLayout, TRAY_PLAIN as TRAY } from '../src/famous.js';
+import { CATALOG_TABS, quickTrays } from '../src/famous.js';
+import { SIGNS } from '../src/famous-signs.js';
+import { trayLayout, TRAY_PLAIN as TRAY } from '../src/famous-trays.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { fullAddress as buildFullAddress } from '../src/page-address.js';
 import { makeModel, parseSignature } from '../src/model.js';

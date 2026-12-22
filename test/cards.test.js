@@ -18,7 +18,7 @@ import {
 } from '../src/cards.js';
 import { KIND_IDS } from '../src/kinds.js';
 import { FEET, feetOf, feetSvg, roseOf, signSvg, fieldSvg, FIELD_SIGNS, MORE_SIGNS } from '../src/emblem.js';
-import { SIGNS } from '../src/famous.js';
+import { SIGNS } from '../src/famous-signs.js';
 import { shapeWords, geometryWords } from '../src/about.js';
 import { parseSignature, classifySignature } from '../src/signature.js';
 import { FAMOUS } from '../src/famous-data.js';

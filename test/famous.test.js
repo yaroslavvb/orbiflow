@@ -21,12 +21,9 @@ import fs from 'node:fs';
 import { parseSignature as modelParseSignature, makeModel, sigText } from '../src/model.js';
 import { parseSignature, sigTextOf, sigTokenOf, classifySignature } from '../src/signature.js';
 import { FAMOUS } from '../src/famous-data.js';
-import {
-  famousTree, createFamous, WHY, SHOWCASE, TWO_FEATURES,
-  LOOKS, FAMILY_TURN, TRAY_TURN, lookOf, SIGNS, luminance, deepOf, fillOf,
-  sigWidth, widthClass, PEEK_WIDE, peekOf, peekPlain, PEEK_SWAP, hasMore, CELLS, GAP, BAG_MIN, BAG_MAX, rowsOf, bagLayout,
-  BOARDS, TRAY_WIDE, traysOf, TRAY, trayLayout,
-} from '../src/famous.js';
+import { famousTree, createFamous, WHY, SHOWCASE, TWO_FEATURES } from '../src/famous.js';
+import { LOOKS, FAMILY_TURN, TRAY_TURN, lookOf, SIGNS, luminance, deepOf, fillOf } from '../src/famous-signs.js';
+import { sigWidth, widthClass, PEEK_WIDE, peekOf, peekPlain, PEEK_SWAP, hasMore, CELLS, GAP, BAG_MIN, BAG_MAX, rowsOf, bagLayout, BOARDS, TRAY_WIDE, traysOf, TRAY, trayLayout } from '../src/famous-trays.js';
 import { CARDS } from '../src/cards-data.js';
 import { keyOfSig } from '../src/describe.js';
 import { SOURCE, OWN, TARGET, render, whyOf, listOf, EXCLUDED_CATEGORIES, SIGNIFICANT_EVENTS, storyIdsOf } from '../tools/build-famous.mjs';

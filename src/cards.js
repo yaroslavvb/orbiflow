@@ -3,7 +3,8 @@
 import { CARDS, PEOPLE } from './cards-data.js';
 import { parseSignature, classifySignature, orderText } from './signature.js';
 import { keyOfSig, list, nameOf, partingOf, turnText, word } from './describe.js';
-import { LOOKS, BOARDS } from './famous.js';
+import { LOOKS } from './famous-signs.js';
+import { BOARDS } from './famous-trays.js';
 import { kindOf } from './kinds.js';
 
 export { CARDS, PEOPLE, kindOf };

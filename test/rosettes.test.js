@@ -29,7 +29,7 @@ import { pose } from '../src/figure.js';
 import { describe, keyOfSig, nameOf, geometryOf, partingOf, noteOf } from '../src/describe.js';
 import { kindOf, KIND_IDS } from '../src/kinds.js';
 import { badSpec } from '../src/bad.js';
-import { petalsPath, SIGNS, LOOKS } from '../src/famous.js';
+import { petalsPath, SIGNS, LOOKS } from '../src/famous-signs.js';
 import { roseOf, signSvg } from '../src/emblem.js';
 
 const sig = (t) => { const r = parseSignature(t); assert.ok(r && !r.error, `${t} is read`); return r; };

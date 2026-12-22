@@ -6,7 +6,7 @@
 // for a rosette its own figure (roseOf: commas round a point, petals where it has mirrors), and a few signs of this
 // file's own. Every connection has the sign of its field.
 
-import { SIGNS, petalsPath } from './famous.js';
+import { SIGNS, petalsPath } from './famous-signs.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

@@ -3,7 +3,9 @@
 
 import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
 import { signSvg, fieldSvg } from './emblem.js';
-import { SHOWCASE, fillOf, widthClass } from './famous.js';
+import { SHOWCASE } from './famous.js';
+import { fillOf } from './famous-signs.js';
+import { widthClass } from './famous-trays.js';
 
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const star = (t) => String(t).replace(/\*/g, '∗');
