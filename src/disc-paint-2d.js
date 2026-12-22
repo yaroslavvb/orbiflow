@@ -29,6 +29,19 @@ export const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
 /** Does the visitor's machine ask for less motion? (names then change without a fade) */
 export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Begin the picture of a flat chart (the sphere's, or one of the plane's projected ones): clip to its disc, or to the
+ * window, on the ground's colour, or, where `ground` is null, over what is painted there already.
+ */
+export function openChart(ctx, { W, H, cx, cy, Rpx }, disc, ground) {
+  ctx.save();
+  ctx.beginPath();
+  if (disc) ctx.arc(cx, cy, Rpx, 0, TAU); else ctx.rect(0, 0, W, H);
+  if (ground !== null) { ctx.fillStyle = ground; ctx.fill(); }
+  ctx.clip();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+}
+
 /** The rim's ink, in the dark theme and the light. */
 export const RIM_INK = Object.freeze({ dark: '#5d6b68', light: '#7d8a87' });
 /**

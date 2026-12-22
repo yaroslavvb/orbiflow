@@ -2,11 +2,11 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, conesByFeature, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
-import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
-import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
+import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, conesByFeature, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
+import { MARK_UNIT, MARK_FADE, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
+import { sphereMarkAxes, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { roundOutline, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
@@ -189,25 +189,6 @@ export function createSpherePainter(labelTracker) {
   const drawSphereProjected = createSphereDrawer(labelTracker, labelChooser);
   let s2x = new Float64Array(64), s2y = new Float64Array(64);
   const _outP = [0, 0, 0], _pq = [0, 0];
-
-  function recordSphereMark(markStats, ctx, ringBadges, c, ord, px, py, r, axes, area = 1, alpha = 1) {
-    const ang = axes ? Math.atan2(axes[1], axes[0]) : 0;
-    // The largest visible mark is the one with the greatest projected
-    // area. Use its equal-area radius for the meter and the tap probes.
-    const displayedR = r * Math.sqrt(area);
-    if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
-      if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha });
-      if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
-      return false;
-    }
-    if (marked(ord) && r >= MARK_SHAPE_MIN) {
-      if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
-    } else {
-      if (markStats) markStats.dots++;
-    }
-    if (ctx) appendSphereMark(ctx, ord, px, py, r, axes);
-    return true;
-  }
 
   function globeMarks(sc, view, orders, cx, cy, Rpx, stats, ctx, badges) {
     let any = false;

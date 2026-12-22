@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -1355,22 +1355,11 @@ export function createEuclidDrawer(labelTracker) {
     const o = opts || {};
     const G = o.euclidGeom;
     if (!G || G.chartId === 0) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
-    const p = pictureOf(o, G), { chartId, W, H, cx, cy, Rpx, dark, isFluid, overlayOnly, over, markStats, commaStats } = p;
+    const p = pictureOf(o, G), { chartId, cx, cy, Rpx, dark, isFluid, overlayOnly, over, markStats, commaStats } = p;
     if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
 
     const isDiscChart = chartId === 1 || chartId === 2;
-    ctx.save();
-    ctx.beginPath();
-    if (isDiscChart) ctx.arc(cx, cy, Rpx, 0, TAU);
-    else ctx.rect(0, 0, W, H);
-    if (!isFluid && !overlayOnly && !over) {
-      ctx.fillStyle = p.ground;
-      ctx.fill();
-    }
-    ctx.clip();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
+    openChart(ctx, p, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
     paintOpenTint(ctx, p);
     paintWeave(ctx, p);
     if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }

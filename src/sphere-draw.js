@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
-import { clamp01, calmMotion, edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
 import { apply3, norm3, transpose3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
@@ -264,6 +264,27 @@ export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemisphe
 
 /** Can the marks be gathered into paths by their strength, one for each step of the fade? */
 const hasCurvedPaths = () => typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+
+/**
+ * Count a mark of the sphere and add its outline to `path`, or hold its badge for paintSphereMarksFlush; each of the
+ * three only where it is given. Is it an outline? (`area`: the area the chart leaves of a unit there)
+ */
+export function recordSphereMark(markStats, path, ringBadges, c, ord, px, py, r, axes, area = 1, alpha = 1) {
+  const ang = axes ? Math.atan2(axes[1], axes[0]) : 0;
+  // The largest visible mark is the one with the greatest projected
+  // area. Use its equal-area radius for the meter and the tap probes.
+  const displayedR = r * Math.sqrt(area);
+  if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
+    if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha });
+    if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
+    return false;
+  }
+  if (marked(ord) && r >= MARK_SHAPE_MIN) {
+    if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
+  } else if (markStats) markStats.dots++;
+  if (path) appendSphereMark(path, ord, px, py, r, axes);
+  return true;
+}
 
 export function paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha, colors }) {
   if (fadePaths && hasFade) {
@@ -712,207 +733,169 @@ export function strokeSphereDashes(ctx, path, width, ink) {
   ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path); ctx.restore();
 }
 
-function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
-  const { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
-  const { W, H, cx, cy, Rpx } = G;
-  const isDiscClip = G.chartId === 3 || G.chartId === 4;
-  const zCut = G.chartId === 3 ? -0.02 : (G.chartId === 4 ? -0.992 : G.zCut);
-  const scS = o.scene;
-  const viewS = viewOf(o);
-  const nS = featureCount(o);
-  const byFS = conesByFeature(scS, nS);
-  const selCS = (o.sel && o.sel.cones) || new Set();
-  const RIB_S = o.ribbon || 0.075;
-
-  if (isFluid && o.fluidOverlaySkip) return;
-  ctx.save();
-  ctx.beginPath();
-  if (isDiscClip) {
-    ctx.arc(cx, cy, Rpx, 0, TAU);
-  } else {
-    ctx.rect(0, 0, W, H);
-  }
-  if (!isFluid) {
-    ctx.fillStyle = ground;
-    ctx.fill();
-  }
-  ctx.clip();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // 1. Spherical weave (great-circle bands) — plain or Kagome interlaced
-  if (!isFluid && o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
-    const bands = o.sphereWeave.bands;
-    const wMax = Math.max(10, Math.min(15, 0.036 * Math.min(W, H)));
-    if (o.woven) {
-      for (let bi = 0; bi < bands.length; bi++) {
-        const b = bands[bi], runs = clipStereoRuns(b.pts, viewS, true, zCut);
-        if (!runs.length) continue;
-        const haloP = bi > 0 ? new Path2D() : null, edgeP = new Path2D(), bodyP = new Path2D();
-        drawStereoRibbonRuns(runs, G, wovenHalf(b), 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP, 2.3);
-        if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
-        fillBand(ctx, edgeP, bodyP, b.color, edge);
-      }
-      forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
-        bothHemispheres: true,
-        acceptQ: (q) => {
-          if (q[2] < zCut + 0.02) return false;
-          projectSphereCompat(G, q, _projTmp);
-          const qx = _projTmp[0], qy = _projTmp[1];
-          if (isDiscClip && (qx - cx) * (qx - cx) + (qy - cy) * (qy - cy) > (Rpx + 8) * (Rpx + 8)) return false;
-          return qx >= -36 && qx <= W + 36 && qy >= -36 && qy <= H + 36;
-        },
-      }, (band, q, tVec, near, bUnder, sinCross) => {
+/** The bands of the weave's great circles on the stereographic chart and the two discs, plain or Kagome interlaced. */
+function paintStereoWeave(ctx, { G, o, ground, edge, viewS, isDisc, zCut }) {
+  if (!o.sphereWeave || !o.sphereWeave.bands || !o.sphereWeave.bands.length) return;
+  const { W, H, cx, cy, Rpx } = G, bands = o.sphereWeave.bands;
+  const wMax = Math.max(10, Math.min(15, 0.036 * Math.min(W, H)));
+  if (o.woven) {
+    for (let bi = 0; bi < bands.length; bi++) {
+      const b = bands[bi], runs = clipStereoRuns(b.pts, viewS, true, zCut);
+      if (!runs.length) continue;
+      const haloP = bi > 0 ? new Path2D() : null, edgeP = new Path2D(), bodyP = new Path2D();
+      drawStereoRibbonRuns(runs, G, wovenHalf(b), 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP, 2.3);
+      if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
+      fillBand(ctx, edgeP, bodyP, b.color, edge);
+    }
+    forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
+      bothHemispheres: true,
+      acceptQ: (q) => {
+        if (q[2] < zCut + 0.02) return false;
         projectSphereCompat(G, q, _projTmp);
-        const angHalf = patchReach(bands, near, bUnder, sinCross, 4 / Math.max(20, _projTmp[2])), half = wovenHalf(band);
-        const paintStrip = (scaleAng, layer, color) => {
-          const runs = clipStereoRuns(sampleArcS2(q, tVec, angHalf * scaleAng, 10), null, false, zCut);
-          if (!runs.length) return;
-          const pth = new Path2D();
-          drawStereoRibbonRuns(runs, G, half, 1.0, wMax, layer === 1 ? pth : null, layer === 2 ? pth : null, null, 0.36, 0, layer === 0 ? pth : null, 2.3);
-          ctx.fillStyle = color;
-          ctx.fill(pth);
-        };
-        paintStrip(1.0, 0, ground);
-        paintStrip(1.04, 1, edgeInk(band.color, edge));
-        paintStrip(1.08, 2, band.color);
-      });
-    } else {
-      for (const b of bands) {
-        const runs = clipStereoRuns(b.pts, viewS, true, zCut);
-        if (!runs.length) continue;
-        const edgeP = new Path2D(), bodyP = new Path2D();
-        drawStereoRibbonRuns(runs, G, b.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
-        fillBand(ctx, edgeP, bodyP, b.color, edge);
-      }
+        const qx = _projTmp[0], qy = _projTmp[1];
+        if (isDisc && (qx - cx) * (qx - cx) + (qy - cy) * (qy - cy) > (Rpx + 8) * (Rpx + 8)) return false;
+        return qx >= -36 && qx <= W + 36 && qy >= -36 && qy <= H + 36;
+      },
+    }, (band, q, tVec, near, bUnder, sinCross) => {
+      projectSphereCompat(G, q, _projTmp);
+      const angHalf = patchReach(bands, near, bUnder, sinCross, 4 / Math.max(20, _projTmp[2])), half = wovenHalf(band);
+      const paintStrip = (scaleAng, layer, color) => {
+        const runs = clipStereoRuns(sampleArcS2(q, tVec, angHalf * scaleAng, 10), null, false, zCut);
+        if (!runs.length) return;
+        const pth = new Path2D();
+        drawStereoRibbonRuns(runs, G, half, 1.0, wMax, layer === 1 ? pth : null, layer === 2 ? pth : null, null, 0.36, 0, layer === 0 ? pth : null, 2.3);
+        ctx.fillStyle = color;
+        ctx.fill(pth);
+      };
+      paintStrip(1.0, 0, ground);
+      paintStrip(1.04, 1, edgeInk(band.color, edge));
+      paintStrip(1.08, 2, band.color);
+    });
+  } else {
+    for (const b of bands) {
+      const runs = clipStereoRuns(b.pts, viewS, true, zCut);
+      if (!runs.length) continue;
+      const edgeP = new Path2D(), bodyP = new Path2D();
+      drawStereoRibbonRuns(runs, G, b.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
+      fillBand(ctx, edgeP, bodyP, b.color, edge);
     }
   }
+}
 
-  // 2. Spherical commas
-  if (!isFluid && o.sphereCommas && o.sphereCommas.polys && o.sphereCommas.polys.length) {
-    const byCol = new Map();
-    for (const p of o.sphereCommas.polys) {
-      traceStereoFill(figurePath(byCol, o.colors, p, edge), p.pts, viewS, !!p.flip, 0, G, roundOutline, true, commaStats, zCut);
-    }
-    for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
+function paintStereoCommas(ctx, { G, o, edge, roundOutline, commaStats, viewS, zCut }) {
+  if (!o.sphereCommas || !o.sphereCommas.polys || !o.sphereCommas.polys.length) return;
+  const byCol = new Map();
+  for (const fig of o.sphereCommas.polys) {
+    traceStereoFill(figurePath(byCol, o.colors, fig, edge), fig.pts, viewS, !!fig.flip, 0, G, roundOutline, true, commaStats, zCut);
   }
+  for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
+}
 
-  // 3. Spherical collars / pebbles / rings / ripples
-  if (!isFluid && o.collar && o.collar.length) {
-    for (let f = nS - 1; f >= 0; f--) {
-      const got = o.collar[f];
-      if (!got) continue;
-      const strands = got.strands ? got : [got];
-      const at = collarPlaces(scS, byFS, f);
-      if (!at.length) continue;
-      const col = o.colors[f] || '#0072B2';
-      const flipCol = got.flipColor || null;
-      const hiP = selCS.has(f) ? new Path2D() : null;
-      const buckets = new Map();
-      let hasHi = false;
-      for (const poly of strands) {
-        if (!poly || poly.length < 2) continue;
-        const open = !!poly.open, look = poly.look || 'mail';
-        const rib = poly.rib || RIB_S;
-        const wMax = Math.max(poly.wmax || 11, 13);
-        const uCol = poly.color || col;
-        const fCol = poly.flipColor || flipCol || uCol;
-        for (const c of at) {
-          const b = getSphereBucket(buckets, isFlipT3(c.T) ? fCol : uCol);
-          if (look === 'fill') {
-            if (!b.fillP) b.fillP = new Path2D();
-            if (traceStereoFill(b.fillP, poly, c.T, !!c.flip, poly.half || 0, G, roundOutline, false, null, zCut)) b.hasFill = true;
-          } else if (look === 'edge') {
-            const runs = clipStereoRuns(poly, c.T, !open, zCut);
-            if (!b.edgeP) b.edgeP = new Path2D();
-            if (drawStereoRibbonRuns(runs, G, Math.max(0.008, rib), EDGE_MIN * 0.5, Math.min(2.2, wMax * 0.5), null, b.edgeP, null)) b.hasEdge = true;
-          } else if (look === 'plain') {
-            const runs = clipStereoRuns(poly, c.T, !open, zCut);
-            if (!b.plainP) b.plainP = new Path2D();
-            if (drawStereoRibbonRuns(runs, G, rib, 0.55, Math.min(6, wMax * 0.7), null, b.plainP, hiP, 0, 2.0)) { b.hasPlain = true; hasHi = true; }
-          } else {
-            const runs = clipStereoRuns(poly, c.T, !open, zCut);
-            if (!b.mailEdgeP) { b.mailEdgeP = new Path2D(); b.mailBodyP = new Path2D(); }
-            if (drawStereoRibbonRuns(runs, G, rib, 0.65, wMax, b.mailEdgeP, b.mailBodyP, hiP, 0.34, 2.2)) { b.hasMail = true; hasHi = true; }
-          }
+/** The collars, pebbles, rings and ripples of the features, the last feature's first; `byFS` has each feature's copies. */
+function paintStereoCollars(ctx, { G, o, edge, dark, roundOutline, scS, nS, selCS, zCut }, byFS) {
+  if (!o.collar || !o.collar.length) return;
+  const RIB_S = o.ribbon || 0.075;
+  for (let f = nS - 1; f >= 0; f--) {
+    const got = o.collar[f];
+    if (!got) continue;
+    const strands = got.strands ? got : [got];
+    const at = collarPlaces(scS, byFS, f);
+    if (!at.length) continue;
+    const col = o.colors[f] || '#0072B2';
+    const flipCol = got.flipColor || null;
+    const hiP = selCS.has(f) ? new Path2D() : null;
+    const buckets = new Map();
+    let hasHi = false;
+    for (const poly of strands) {
+      if (!poly || poly.length < 2) continue;
+      const open = !!poly.open, look = poly.look || 'mail';
+      const rib = poly.rib || RIB_S;
+      const wMax = Math.max(poly.wmax || 11, 13);
+      const uCol = poly.color || col;
+      const fCol = poly.flipColor || flipCol || uCol;
+      for (const c of at) {
+        const b = getSphereBucket(buckets, isFlipT3(c.T) ? fCol : uCol);
+        if (look === 'fill') {
+          if (!b.fillP) b.fillP = new Path2D();
+          if (traceStereoFill(b.fillP, poly, c.T, !!c.flip, poly.half || 0, G, roundOutline, false, null, zCut)) b.hasFill = true;
+          continue;
+        }
+        const runs = clipStereoRuns(poly, c.T, !open, zCut);
+        if (look === 'edge') {
+          if (!b.edgeP) b.edgeP = new Path2D();
+          if (drawStereoRibbonRuns(runs, G, Math.max(0.008, rib), EDGE_MIN * 0.5, Math.min(2.2, wMax * 0.5), null, b.edgeP, null)) b.hasEdge = true;
+        } else if (look === 'plain') {
+          if (!b.plainP) b.plainP = new Path2D();
+          if (drawStereoRibbonRuns(runs, G, rib, 0.55, Math.min(6, wMax * 0.7), null, b.plainP, hiP, 0, 2.0)) { b.hasPlain = true; hasHi = true; }
+        } else {
+          if (!b.mailEdgeP) { b.mailEdgeP = new Path2D(); b.mailBodyP = new Path2D(); }
+          if (drawStereoRibbonRuns(runs, G, rib, 0.65, wMax, b.mailEdgeP, b.mailBodyP, hiP, 0.34, 2.2)) { b.hasMail = true; hasHi = true; }
         }
       }
-      paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets });
     }
+    paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets });
   }
+}
 
-  // 4. Spherical mirror arcs & antipodal glides
-  const markScS = o.markScene || ((!marksOff && scS && o.omitGen && o.omitGen.omit)
-    ? sphereSceneWithout(scS, o.omitGen.omit, o.omitGen.fromMat)
-    : scS);
-  let stroked = false;
-  const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid), lineW = isFluid ? 1.1 : 1.25;
-  if (!marksOff && markScS) {
-    const mCircles = (markScS.mirrors && markScS.mirrors.length) ? markScS.mirrors : markScS.segs;
-    if (mCircles && mCircles.length) {
-      const mp = new Path2D();
-      if (traceSphereProjectedDashes(mp, mCircles, G, zCut, sphereDashSpec(G.RpxBase, 'mirror'), projectSphereCompat)) {
-        stroked = true;
-        strokeSphereDashes(ctx, mp, lineW, mInkS);
-      }
-    }
-    if (markScS.glides && markScS.glides.length) {
-      const gp = new Path2D();
-      if (traceSphereProjectedDashes(gp, markScS.glides, G, zCut, sphereDashSpec(G.RpxBase, 'glide'), projectSphereCompat)) {
-        stroked = true;
-        strokeSphereDashes(ctx, gp, lineW, glideInk(dark, isFluid));
-      }
-    }
+/** The mirrors and the antipodal glides of `sc` in their dashes. Was any seen? */
+function strokeStereoLines(ctx, { G, o, dark, isFluid, zCut }, sc) {
+  let any = false;
+  for (let glide = 0; glide < 2; glide++) {
+    const circles = glide ? sc.glides : sc.mirrors && sc.mirrors.length ? sc.mirrors : sc.segs;
+    if (!circles || !circles.length) continue;
+    const path = new Path2D();
+    if (!traceSphereProjectedDashes(path, circles, G, zCut, sphereDashSpec(G.RpxBase, glide ? 'glide' : 'mirror'), projectSphereCompat)) continue;
+    strokeSphereDashes(ctx, path, isFluid ? 1.1 : 1.25, glide ? glideInk(dark, isFluid) : o.mirrorInk || chartMirrorInk(dark, isFluid));
+    any = true;
   }
+  return any;
+}
 
-  // 5. Spherical cone & corner marks (full visible sphere!)
-  const ordsS = o.orders || null, ringBadgesS = [];
-  const kRefS = markRefScale('S', G);
-  const useFadeBuckets = hasCurvedPaths();
-  const fadePathsS = useFadeBuckets ? [new Path2D(), new Path2D(), new Path2D()] : null;
-  const hasFadeS = [false, false, false];
-  if (!useFadeBuckets) ctx.beginPath();
-  let hasDotsS = false;
-  for (const c of (!marksOff && markScS && markScS.cones) || []) {
+/** The marks at the cones and the corners of `sc`, over the whole of the chart. Was any seen? */
+function paintStereoMarks(ctx, { G, o, ground, ink, isFluid, markStats, zCut }, sc) {
+  const { W, H } = G, ringBadges = [];
+  const kRef = markRefScale('S', G);
+  const fadePaths = hasCurvedPaths() ? [new Path2D(), new Path2D(), new Path2D()] : null;
+  const hasFade = [false, false, false];
+  if (!fadePaths) ctx.beginPath();
+  let hasDots = false;
+  for (const c of (sc && sc.cones) || []) {
     if (!c.p || c.p[2] < zCut) continue;
     projectSphereCompat(G, c.p, _projTmp);
     const px = _projTmp[0], py = _projTmp[1], k = _projTmp[2];
     if (px < -24 || px > W + 24 || py < -24 || py > H + 24) continue;
-    const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-    const rRes = markLocalRadius(k * 0.72, kRefS * 0.72, MARK_UNIT);
+    const ord = o.orders ? o.orders[c.f] : (c.order || 0);
+    const rRes = markLocalRadius(k * 0.72, kRef * 0.72, MARK_UNIT);
     if (!(rRes.alpha > 0)) continue;
-    const r = rRes.r;
-    const axes = sphereMarkAxes(G, c.T, c.p), ang = Math.atan2(axes[1], axes[0]);
-    if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
-      ringBadgesS.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha: rRes.alpha });
-      recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-      continue;
-    }
-    if (marked(ord) && r >= MARK_SHAPE_MIN) {
-      recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-    } else markStats.dots++;
-    if (useFadeBuckets) {
-      const bi = markFadeBucket(rRes.alpha);
-      appendSphereMark(fadePathsS[bi], ord, px, py, r, axes);
-      hasFadeS[bi] = true;
-    } else {
-      appendSphereMark(ctx, ord, px, py, r, axes);
-    }
-    hasDotsS = true;
+    const bi = markFadeBucket(rRes.alpha);
+    if (!recordSphereMark(markStats, fadePaths ? fadePaths[bi] : ctx, ringBadges, c, ord, px, py, rRes.r, sphereMarkAxes(G, c.T, c.p), 1, rRes.alpha)) continue;
+    hasFade[bi] = true;
+    hasDots = true;
   }
-  paintSphereMarksFlush(ctx, { hasDots: hasDotsS, fadePaths: fadePathsS, hasFade: hasFadeS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
-  o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0, !!o.marksExposed);
+  paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+  return hasDots || ringBadges.length > 0;
+}
 
-  // 6. Feature name pills when decomposing (smooth copy tracking & handoff)
-  const chartName = G.chartId === 3 ? 'projdisc' : (G.chartId === 4 ? 'lambert' : 'stereo');
-  paintSphereNamePills(ctx, labelChooser, labelTracker, {
-    chart: chartName, G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
+/** The stereographic chart, and the projective disc and Lambert's (`isDisc`). */
+function drawStereo(ctx, p) {
+  const { G, o, ground, ink, dark, isFluid, marksOff, scS, viewS, nS, selCS, isDisc } = p;
+  const { W, H, cx, cy, Rpx, chartId } = G;
+  const byFS = conesByFeature(scS, nS);
+  openChart(ctx, G, isDisc, isFluid ? null : ground);
+  if (!isFluid) {
+    paintStereoWeave(ctx, p);
+    paintStereoCommas(ctx, p);
+    paintStereoCollars(ctx, p, byFS);
+  }
+  const markSc = marksOff ? null : o.markScene || (scS && o.omitGen && o.omitGen.omit ? sphereSceneWithout(scS, o.omitGen.omit, o.omitGen.fromMat) : scS);
+  const linesSeen = !!markSc && strokeStereoLines(ctx, p, markSc), marksSeen = paintStereoMarks(ctx, p, markSc);
+  o.onGeneratorDraw?.(linesSeen || marksSeen, !!o.marksExposed);
+  // Feature name pills when decomposing (smooth copy tracking & handoff)
+  paintSphereNamePills(ctx, p.labelChooser, p.labelTracker, {
+    chart: chartId === 3 ? 'projdisc' : (chartId === 4 ? 'lambert' : 'stereo'), G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
   });
   ctx.restore();
-  if (isDiscClip) {
-    if (!isFluid) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, G.chartId === 3);
-    else if (G.chartId === 3) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, true);
-  }
+  if (isDisc && (!isFluid || chartId === 3)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === 3);
 }
 
 // ===============================================================================================================
@@ -1088,6 +1071,19 @@ function peirceViewKey(o, viewS, isFluid, marksOff, rBucket = 0) {
   return vk;
 }
 
+/** The sphere's curves lifted into the chart: lifted again when the view, the print or a collar changed, never by a pan. */
+function peirceLifts(cache, { G, o, viewS, isFluid, marksOff }) {
+  const vk = peirceViewKey(o, viewS, isFluid, marksOff, sphereDashBucket(G.RpxBase));
+  if (cache.key !== vk || cache.collar !== o.collar || cache.commas !== o.sphereCommas || cache.weave !== o.sphereWeave) {
+    cache.data = buildPeirceCache(o, viewS, isFluid, marksOff, G.RpxBase);
+    cache.key = vk;
+    cache.collar = o.collar;
+    cache.commas = o.sphereCommas;
+    cache.weave = o.sphereWeave;
+  }
+  return cache.data;
+}
+
 function fillPeirceTileCoords(us, vs, n, tile, G) {
   const { cx, cy, S, ox, oy } = G;
   const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE;
@@ -1161,207 +1157,190 @@ function strokePeirceLines(ctx, lines, tiles, G, width, ink) {
   return any;
 }
 
-function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
-  const { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
-  const { W, H, cx, cy, S, ox, oy } = G;
-  const viewS = viewOf(o);
-  const nS = featureCount(o);
-  const selCS = (o.sel && o.sel.cones) || new Set();
-
-  if (isFluid && o.fluidOverlaySkip) return;
-
-  // Reuse cached Peirce lifts across infinite 2D panning (only rebuild when sphere view, print, or collar changes)
-  const rBucket = sphereDashBucket(G.RpxBase);
-  const vk = peirceViewKey(o, viewS, isFluid, marksOff, rBucket);
-  if (cache.key !== vk || cache.collar !== o.collar || cache.commas !== o.sphereCommas || cache.weave !== o.sphereWeave) {
-    cache.data = buildPeirceCache(o, viewS, isFluid, marksOff, G.RpxBase);
-    cache.key = vk;
-    cache.collar = o.collar;
-    cache.commas = o.sphereCommas;
-    cache.weave = o.sphereWeave;
-  }
-  const C = cache.data;
-  const tiles = peirceVisibleTiles(G, 3.2 * PEIRCE_K);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  if (!isFluid) {
-    ctx.fillStyle = ground;
-    ctx.fill();
-  }
-  ctx.clip();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // 1. Spherical weave & Kagome
-  if (!isFluid && C.weaveBands.length) {
-    const wMax = Math.max(10, Math.min(14, 0.035 * Math.min(W, H)));
-    if (o.woven) {
-      for (const { band, bi, lifted } of C.weaveBands) {
-        const half = wovenHalf(band);
-        const haloP = bi > 0 ? new Path2D() : null;
-        const edgeP = new Path2D(), bodyP = new Path2D();
-        stampPeirceRibbon(lifted, tiles, G, half, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP);
-        if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
-        fillBand(ctx, edgeP, bodyP, band.color, edge);
-      }
-      for (const { band, lH, lE, lB } of C.kagomePatches) {
-        const half = wovenHalf(band);
-        const haloP = new Path2D(), edgeP = new Path2D(), bodyP = new Path2D();
-        stampPeirceRibbon(lH, tiles, G, half, 1.0, wMax, null, null, null, 0.36, 0, haloP);
-        stampPeirceRibbon(lE, tiles, G, half, 1.0, wMax, edgeP, null, null, 0.36, 0);
-        stampPeirceRibbon(lB, tiles, G, half, 1.0, wMax, null, bodyP, null, 0.36, 0);
-        ctx.fillStyle = ground; ctx.fill(haloP);
-        fillBand(ctx, edgeP, bodyP, band.color, edge);
-      }
-    } else {
-      for (const { band, lifted } of C.weaveBands) {
-        const edgeP = new Path2D(), bodyP = new Path2D();
-        stampPeirceRibbon(lifted, tiles, G, band.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
-        fillBand(ctx, edgeP, bodyP, band.color, edge);
-      }
+function paintPeirceWeave(ctx, { G, o, ground, edge }, C, tiles) {
+  if (!C.weaveBands.length) return;
+  const wMax = Math.max(10, Math.min(14, 0.035 * Math.min(G.W, G.H)));
+  if (o.woven) {
+    for (const { band, bi, lifted } of C.weaveBands) {
+      const half = wovenHalf(band);
+      const haloP = bi > 0 ? new Path2D() : null;
+      const edgeP = new Path2D(), bodyP = new Path2D();
+      stampPeirceRibbon(lifted, tiles, G, half, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP);
+      if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
+      fillBand(ctx, edgeP, bodyP, band.color, edge);
+    }
+    for (const { band, lH, lE, lB } of C.kagomePatches) {
+      const half = wovenHalf(band);
+      const haloP = new Path2D(), edgeP = new Path2D(), bodyP = new Path2D();
+      stampPeirceRibbon(lH, tiles, G, half, 1.0, wMax, null, null, null, 0.36, 0, haloP);
+      stampPeirceRibbon(lE, tiles, G, half, 1.0, wMax, edgeP, null, null, 0.36, 0);
+      stampPeirceRibbon(lB, tiles, G, half, 1.0, wMax, null, bodyP, null, 0.36, 0);
+      ctx.fillStyle = ground; ctx.fill(haloP);
+      fillBand(ctx, edgeP, bodyP, band.color, edge);
+    }
+  } else {
+    for (const { band, lifted } of C.weaveBands) {
+      const edgeP = new Path2D(), bodyP = new Path2D();
+      stampPeirceRibbon(lifted, tiles, G, band.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
+      fillBand(ctx, edgeP, bodyP, band.color, edge);
     }
   }
+}
 
-  // 2. Commas
-  if (!isFluid && C.commas.length) {
-    const byCol = new Map();
-    for (const item of C.commas) {
-      stampPeirceFill(figurePath(byCol, o.colors, item, edge), item.lifted, tiles, G, roundOutline, true, commaStats);
-    }
-    for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
+function paintPeirceCommas(ctx, { G, o, edge, roundOutline, commaStats }, C, tiles) {
+  if (!C.commas.length) return;
+  const byCol = new Map();
+  for (const item of C.commas) {
+    stampPeirceFill(figurePath(byCol, o.colors, item, edge), item.lifted, tiles, G, roundOutline, true, commaStats);
   }
+  for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
+}
 
-  // 3. Collars / Pebbles / Rings / Ripples
-  if (!isFluid && C.collarTiers.length) {
-    for (const tier of C.collarTiers) {
-      const f = tier.f;
-      const col = o.colors[f] || '#0072B2';
-      const hiP = selCS.has(f) ? new Path2D() : null;
-      const buckets = new Map();
-      let hasHi = false;
-      for (const it of tier.items) {
-        const wMax = it.wmax || 11;
-        const uCol = it.strandCol || col;
-        const fCol = it.strandFlipCol || uCol;
-        const b = getSphereBucket(buckets, it.flipped ? fCol : uCol);
-        if (it.look === 'fill') {
-          if (!b.fillP) b.fillP = new Path2D();
-          if (stampPeirceFill(b.fillP, it.lifted, tiles, G, roundOutline, false)) b.hasFill = true;
-        } else if (it.look === 'edge') {
-          if (!b.edgeP) b.edgeP = new Path2D();
-          if (stampPeirceRibbon(it.lifted, tiles, G, Math.max(0.008, it.rib), EDGE_MIN * 0.5, Math.min(2.2, wMax * 0.5), null, b.edgeP, null)) b.hasEdge = true;
-        } else if (it.look === 'plain') {
-          if (!b.plainP) b.plainP = new Path2D();
-          if (stampPeirceRibbon(it.lifted, tiles, G, it.rib, 0.55, Math.min(6, wMax * 0.7), null, b.plainP, hiP, 0, 2.0)) { b.hasPlain = true; hasHi = true; }
-        } else {
-          if (!b.mailEdgeP) { b.mailEdgeP = new Path2D(); b.mailBodyP = new Path2D(); }
-          if (stampPeirceRibbon(it.lifted, tiles, G, it.rib, 0.65, wMax, b.mailEdgeP, b.mailBodyP, hiP, 0.34, 2.2)) { b.hasMail = true; hasHi = true; }
-        }
-      }
-      paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets });
-    }
-  }
-
-  const paintPeirceCones = (targetCtx, coneTiles, tG, pad, doDraw, doStats, colors, alpha) => {
-    const badges = [];
-    const kRefP = markRefScale('S', G);
-    const useFade = doDraw && targetCtx === ctx && hasCurvedPaths();
-    const fadePathsP = useFade ? [new Path2D(), new Path2D(), new Path2D()] : null;
-    const hasFadeP = [false, false, false];
-    if (doDraw && !useFade) targetCtx.beginPath();
-    let hasDots = false;
-    for (let ti = 0; ti < coneTiles.length; ti++) {
-      const tile = coneTiles[ti], mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, s = tile.even ? 1 : -1;
-      for (let ci = 0; ci < C.cones.length; ci++) {
-        const c = C.cones[ci];
-        if (c.omitMark || (c.onBranch && !tile.even)) continue;
-        const px = tG.cx + S * (mu + s * c.u + tG.ox), py = tG.cy - S * (nv + s * c.v + tG.oy);
-        if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
-        const ord = ordsS ? ordsS[c.f] : c.order;
-        const rRes = markLocalRadius(S * c.kScale * 0.72, kRefP * 0.72, MARK_UNIT);
-        if (!(rRes.alpha > 0)) continue;
-        const r = rRes.r;
-        const ang = tile.even ? c.ang : c.ang + Math.PI;
-        if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
-          if (doDraw) badges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang), alpha: rRes.alpha });
-          if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-          continue;
-        }
-        const bi = markFadeBucket(rRes.alpha);
-        const dest = useFade ? fadePathsP[bi] : targetCtx;
-        if (marked(ord) && r >= MARK_SHAPE_MIN) {
-          if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-          if (doDraw) markShape(dest, ord, px, py, r, ang);
-        } else {
-          if (doStats) markStats.dots++;
-          if (doDraw) { dest.moveTo(px + r, py); dest.arc(px, py, r, 0, TAU); }
-        }
-        if (useFade) hasFadeP[bi] = true;
-        hasDots = true;
+/** The collars, pebbles, rings and ripples of the features, the last feature's first. */
+function paintPeirceCollars(ctx, { G, o, edge, dark, roundOutline, selCS }, C, tiles) {
+  for (const { f, items } of C.collarTiers) {
+    const col = o.colors[f] || '#0072B2';
+    const hiP = selCS.has(f) ? new Path2D() : null;
+    const buckets = new Map();
+    let hasHi = false;
+    for (const it of items) {
+      const wMax = it.wmax || 11;
+      const uCol = it.strandCol || col;
+      const fCol = it.strandFlipCol || uCol;
+      const b = getSphereBucket(buckets, it.flipped ? fCol : uCol);
+      if (it.look === 'fill') {
+        if (!b.fillP) b.fillP = new Path2D();
+        if (stampPeirceFill(b.fillP, it.lifted, tiles, G, roundOutline, false)) b.hasFill = true;
+      } else if (it.look === 'edge') {
+        if (!b.edgeP) b.edgeP = new Path2D();
+        if (stampPeirceRibbon(it.lifted, tiles, G, Math.max(0.008, it.rib), EDGE_MIN * 0.5, Math.min(2.2, wMax * 0.5), null, b.edgeP, null)) b.hasEdge = true;
+      } else if (it.look === 'plain') {
+        if (!b.plainP) b.plainP = new Path2D();
+        if (stampPeirceRibbon(it.lifted, tiles, G, it.rib, 0.55, Math.min(6, wMax * 0.7), null, b.plainP, hiP, 0, 2.0)) { b.hasPlain = true; hasHi = true; }
+      } else {
+        if (!b.mailEdgeP) { b.mailEdgeP = new Path2D(); b.mailBodyP = new Path2D(); }
+        if (stampPeirceRibbon(it.lifted, tiles, G, it.rib, 0.65, wMax, b.mailEdgeP, b.mailBodyP, hiP, 0.34, 2.2)) { b.hasMail = true; hasHi = true; }
       }
     }
-    if (doDraw) paintSphereMarksFlush(targetCtx, { hasDots, fadePaths: fadePathsP, hasFade: hasFadeP, ringBadges: badges, ink, ground, alpha, colors });
-    return hasDots || badges.length > 0;
-  };
+    paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets });
+  }
+}
 
-  // 4 & 5. Mirrors, Glides, and Cone/Corner Marks
-  const ordsS = o.orders || null;
-  const markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
+/**
+ * The marks at the cones and the corners, over the tiles of `tG`: the window's own chart, whose marks are counted
+ * (with no ctx they are counted alone), or the one period that the fluid's overlay keeps. Was any seen?
+ */
+function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones, tiles, tG) {
+  const own = tG === G, pad = own ? 20 : 16, { S } = G;
+  const ringBadges = [];
+  const kRef = markRefScale('S', G);
+  const fadePaths = own && ctx && hasCurvedPaths() ? [new Path2D(), new Path2D(), new Path2D()] : null;
+  const hasFade = [false, false, false];
+  if (ctx && !fadePaths) ctx.beginPath();
+  let hasDots = false;
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const tile = tiles[ti], mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, s = tile.even ? 1 : -1;
+    for (let ci = 0; ci < cones.length; ci++) {
+      const c = cones[ci];
+      if (c.omitMark || (c.onBranch && !tile.even)) continue;
+      const px = tG.cx + S * (mu + s * c.u + tG.ox), py = tG.cy - S * (nv + s * c.v + tG.oy);
+      if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
+      const ord = o.orders ? o.orders[c.f] : c.order;
+      const rRes = markLocalRadius(S * c.kScale * 0.72, kRef * 0.72, MARK_UNIT);
+      if (!(rRes.alpha > 0)) continue;
+      const r = rRes.r;
+      const ang = tile.even ? c.ang : c.ang + Math.PI;
+      if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
+        if (ctx) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang), alpha: rRes.alpha });
+        if (own) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
+        continue;
+      }
+      const bi = markFadeBucket(rRes.alpha);
+      const dest = fadePaths ? fadePaths[bi] : ctx;
+      if (marked(ord) && r >= MARK_SHAPE_MIN) {
+        if (own) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
+        if (ctx) markShape(dest, ord, px, py, r, ang);
+      } else {
+        if (own) markStats.dots++;
+        if (ctx) { dest.moveTo(px + r, py); dest.arc(px, py, r, 0, TAU); }
+      }
+      hasFade[bi] = true;
+      hasDots = true;
+    }
+  }
+  if (ctx) paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+  return hasDots || ringBadges.length > 0;
+}
+
+/**
+ * The mirrors, the glides and the marks over this chart's fluid: painted once on a canvas of one period, which is then
+ * laid over the window, so that a pan paints none of them again. False where a period is too small or too large to keep.
+ */
+function layPeirceOverlay(ctx, p, C, cache) {
+  const { G, o, ground, ink, dark } = p, { W, H, cx, cy, S, ox, oy } = G;
   const periodPx = PEIRCE_PERIOD * S;
-  const canCacheFluidOverlay = isFluid && !marksOff && typeof document !== 'undefined' && periodPx >= 32 && periodPx <= 2400;
-  let usedOverlayTile = false;
-  if (canCacheFluidOverlay) {
-    const rawDpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
-    const tileDpr = Math.min(rawDpr, 1536 / periodPx);
-    const tW = Math.max(16, Math.round(periodPx * tileDpr));
-    const colKey = Array.isArray(o.colors) ? o.colors.join(',') : '';
-    const ordKey = Array.isArray(ordsS) ? ordsS.join(',') : '';
-    const oKey = `${vk}|${Math.round(S * 4)}|${tW}|${dark ? 1 : 0}|${ink}|${ground}|${o.mirrorInk || ''}|${colKey}|${ordKey}`;
-    if (!cache.overlayCanvas) cache.overlayCanvas = document.createElement('canvas');
-    if (cache.overlayKey !== oKey || cache.overlayCanvas.width !== tW || cache.overlayCanvas.height !== tW) {
-      const oc = cache.overlayCanvas;
-      if (oc.width !== tW || oc.height !== tW) { oc.width = tW; oc.height = tW; }
-      const octx = oc.getContext('2d');
-      octx.setTransform(1, 0, 0, 1, 0, 0);
-      octx.clearRect(0, 0, tW, tW);
-      const sc = tW / periodPx;
-      octx.setTransform(sc, 0, 0, sc, 0, 0);
-      octx.lineJoin = 'round';
-      octx.lineCap = 'round';
-      const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
-      const pTiles = [];
-      for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ m, n, even: ((m + n) & 1) === 0 });
-      strokePeirceLines(octx, C.mirrors, pTiles, tileG, 1.15, o.mirrorInk || chartMirrorInk(dark, true));
-      strokePeirceLines(octx, C.glides, pTiles, tileG, 1.1, glideInk(dark, true));
-      paintPeirceCones(octx, pTiles, tileG, 16, true, false, o.colors, 0.78);
-      cache.overlayKey = oKey;
-    }
-    const baseLeft = cx + S * ox, baseBot = cy - S * oy;
-    const pMin = Math.floor(-baseLeft / periodPx), pMax = Math.floor((W - baseLeft) / periodPx);
-    const qMin = Math.floor((baseBot - H) / periodPx), qMax = Math.floor(baseBot / periodPx);
-    for (let p = pMin; p <= pMax; p++) {
-      const dx = baseLeft + p * periodPx;
-      for (let q = qMin; q <= qMax; q++) ctx.drawImage(cache.overlayCanvas, dx, baseBot - (q + 1) * periodPx, periodPx, periodPx);
-    }
-    usedOverlayTile = true;
-    if (!o.motion && C.cones.length) paintPeirceCones(null, markTiles, G, 20, false, true, null, 1);
-    o.onGeneratorDraw?.(C.mirrors.length > 0 || C.glides.length > 0 || C.cones.length > 0, !!o.marksExposed);
+  if (typeof document === 'undefined' || !(periodPx >= 32 && periodPx <= 2400)) return false;
+  const rawDpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const tileDpr = Math.min(rawDpr, 1536 / periodPx);
+  const tW = Math.max(16, Math.round(periodPx * tileDpr));
+  const colKey = Array.isArray(o.colors) ? o.colors.join(',') : '';
+  const ordKey = Array.isArray(o.orders) ? o.orders.join(',') : '';
+  const oKey = `${cache.key}|${Math.round(S * 4)}|${tW}|${dark ? 1 : 0}|${ink}|${ground}|${o.mirrorInk || ''}|${colKey}|${ordKey}`;
+  if (!cache.overlayCanvas) cache.overlayCanvas = document.createElement('canvas');
+  const oc = cache.overlayCanvas;
+  if (cache.overlayKey !== oKey || oc.width !== tW || oc.height !== tW) {
+    if (oc.width !== tW || oc.height !== tW) { oc.width = tW; oc.height = tW; }
+    const octx = oc.getContext('2d');
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.clearRect(0, 0, tW, tW);
+    const sc = tW / periodPx;
+    octx.setTransform(sc, 0, 0, sc, 0, 0);
+    octx.lineJoin = 'round';
+    octx.lineCap = 'round';
+    const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
+    const pTiles = [];
+    for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ m, n, even: ((m + n) & 1) === 0 });
+    strokePeirceLines(octx, C.mirrors, pTiles, tileG, 1.15, o.mirrorInk || chartMirrorInk(dark, true));
+    strokePeirceLines(octx, C.glides, pTiles, tileG, 1.1, glideInk(dark, true));
+    paintPeirceCones(octx, p, C.cones, pTiles, tileG);
+    cache.overlayKey = oKey;
   }
+  const baseLeft = cx + S * ox, baseBot = cy - S * oy;
+  const pMin = Math.floor(-baseLeft / periodPx), pMax = Math.floor((W - baseLeft) / periodPx);
+  const qMin = Math.floor((baseBot - H) / periodPx), qMax = Math.floor(baseBot / periodPx);
+  for (let i = pMin; i <= pMax; i++) {
+    const dx = baseLeft + i * periodPx;
+    for (let q = qMin; q <= qMax; q++) ctx.drawImage(oc, dx, baseBot - (q + 1) * periodPx, periodPx, periodPx);
+  }
+  return true;
+}
 
-  if (!usedOverlayTile) {
+/** Peirce's quincuncial chart, whose square repeats over the whole window. */
+function drawPeirce(ctx, p, cache) {
+  const { G, o, ground, ink, dark, isFluid, marksOff, viewS, nS, selCS } = p;
+  const { W, H, cx, cy, Rpx } = G;
+  const C = peirceLifts(cache, p);
+  const tiles = peirceVisibleTiles(G, 3.2 * PEIRCE_K), markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
+  openChart(ctx, G, false, isFluid ? null : ground);
+  if (!isFluid) {
+    paintPeirceWeave(ctx, p, C, tiles);
+    paintPeirceCommas(ctx, p, C, tiles);
+    paintPeirceCollars(ctx, p, C, tiles);
+  }
+  let seen = false;
+  if (isFluid && !marksOff && layPeirceOverlay(ctx, p, C, cache)) {
+    if (!o.motion && C.cones.length) paintPeirceCones(null, p, C.cones, markTiles, G);
+    seen = C.mirrors.length > 0 || C.glides.length > 0 || C.cones.length > 0;
+  } else if (!marksOff) {
     const lineW = isFluid ? 1.1 : 1.25;
-    const mirrorsSeen = !marksOff && strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || chartMirrorInk(dark, isFluid));
-    const glidesSeen = !marksOff && strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, isFluid));
-    const drewCones = !marksOff && C.cones.length && paintPeirceCones(ctx, markTiles, G, 20, true, true, isFluid ? o.colors : null, isFluid ? 0.78 : MARK_FADE);
-    o.onGeneratorDraw?.(mirrorsSeen || glidesSeen || !!drewCones, !!o.marksExposed);
+    if (strokePeirceLines(ctx, C.mirrors, tiles, G, lineW, o.mirrorInk || chartMirrorInk(dark, isFluid))) seen = true;
+    if (strokePeirceLines(ctx, C.glides, tiles, G, lineW, glideInk(dark, isFluid))) seen = true;
+    if (C.cones.length && paintPeirceCones(ctx, p, C.cones, markTiles, G)) seen = true;
   }
-
-  // 6. Feature name pills (smooth copy tracking & handoff across visible tiles)
-  paintSphereNamePills(ctx, labelChooser, labelTracker, {
-    chart: 'peirce', G, W, H, cx, cy, Rpx: G.Rpx, viewS, o, nS, selCS, dark, ink,
-    peirceCones: C.cones, markTiles,
+  o.onGeneratorDraw?.(seen, !!o.marksExposed);
+  // Feature name pills (smooth copy tracking & handoff across visible tiles)
+  paintSphereNamePills(ctx, p.labelChooser, p.labelTracker, {
+    chart: 'peirce', G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, peirceCones: C.cones, markTiles,
   });
   ctx.restore();
 }
@@ -1373,7 +1352,15 @@ export function createSphereDrawer(labelTracker, sharedChooser = null) {
   const peirceCache = { key: '', collar: null, commas: null, weave: null, data: null };
   const labelChooser = sharedChooser || createCopyLabelChooser();
   return function drawSphereProjected(ctx, G, o, helpers) {
-    if (G.chartId === 1 || G.chartId === 3 || G.chartId === 4) return drawStereo(ctx, G, o, helpers, labelTracker, labelChooser);
-    if (G.chartId === 2) return drawPeirce(ctx, G, o, helpers, peirceCache, labelTracker, labelChooser);
+    const { chartId } = G, { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
+    if (isFluid && o.fluidOverlaySkip) return;
+    const isDisc = chartId === 3 || chartId === 4;
+    const p = {
+      G, o, ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats, labelTracker, labelChooser,
+      scS: o.scene, viewS: viewOf(o), nS: featureCount(o), selCS: (o.sel && o.sel.cones) || new Set(),
+      isDisc, zCut: chartId === 3 ? -0.02 : (chartId === 4 ? -0.992 : G.zCut),
+    };
+    if (chartId === 2) drawPeirce(ctx, p, peirceCache);
+    else if (chartId === 1 || isDisc) drawStereo(ctx, p);
   };
 }
