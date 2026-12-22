@@ -190,7 +190,12 @@ test('two logs: what may differ is let pass and counted, and nothing else is', (
   assert.deepEqual(verdict(changed([[5, 'says flags {"q":{"r":3},"p":1}']])).apart, ['the opening', 5]);
   assert.deepEqual(verdict(changed([[12, '  gives {"flags":{"p":1,"q":2},"n":1}']])).apart, ['the walk', 12], 'the order of anything else');
   // listeners on different things in another order; on one thing, for one kind of event; one more, one fewer, another option
-  assert.deepEqual(verdict(changed([[1, LOG[3]], [2, LOG[1]], [3, LOG[2]]])), { same: true, apart: null, orders: [], passed: { 'listeners on different things in another order': 3 } });
+  const LISTENERS = 'listeners and observers of different things in another order';
+  assert.deepEqual(verdict(changed([[1, LOG[3]], [2, LOG[1]], [3, LOG[2]]])), { same: true, apart: null, orders: [], passed: { [LISTENERS]: 3 } });
+  // an observer set before a listener or after it; two observers of one kind changed over
+  const [listen, one, two, seen] = ['listen window blur false', 'observe ResizeObserver #a', 'observe ResizeObserver #b', 'observe IntersectionObserver #a'], opening = (...l) => compareLogs([one, two, listen, seen], l);
+  assert.deepEqual([...opening(listen, one, seen, two).passed], [[LISTENERS, 4]]);
+  assert.equal(opening(two, one, listen, seen).same, false);
   assert.deepEqual(verdict(changed([[9, LOG[10]], [10, LOG[9]]])).apart, ['the walk', 9]);
   assert.deepEqual(verdict(changed([[2, 'listen #b click {}']])).apart, ['the opening', 1 + 1]);
   assert.deepEqual(verdict([...LOG.slice(0, 11), 'listen #c click {}', ...LOG.slice(11)]).apart, ['the walk', 11]);
@@ -249,4 +254,33 @@ test('the command line: which walks it plays, and what it will not take', () => 
   assert.deepEqual(optionsOf(['--twice', '-j', '7', '--seed', '3', '--show', '0']), { ...optionsOf(['--twice']), jobs: 7, seed: 3, show: 0 });
   for (const args of [['--frobnicate'], ['--against'], ['--a', 'x.html'], ['--twice', '--list'], ['--twice', '--jobs', '0'], ['--twice', '--seed', '1.5']]) assert.throws(() => optionsOf(args), Error, args.join(' '));
   assert.throws(() => chosen('--twice', '--filter', 'no such walk'), /no walk's name/);
+});
+
+// ---------------------------------------------------------------------------------------------- this tree's page
+
+test('this tree\'s page: against itself the same; with one number changed, told, with the function and the file it is in', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-twin-test-')), file = path.join(dir, 'index.html'), other = path.join(dir, 'changed.html');
+  try {
+    const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env: cleanEnv() });
+    assert.equal(build.status, 0, build.stderr);
+    // (the governor's rest, 680 ms after the last frame that moved: src/page-lod.js, scheduleGovRest)
+    const html = fs.readFileSync(file, 'utf8'), text = '}, 680);';
+    assert.equal(html.split(text).length - 1, 1, `the text to change stands once in the page: ${text} (choose another that a drag comes to)`);
+    fs.writeFileSync(other, html.replace(text, '}, 681);'));
+    const type = 'mouse', walk = { id: 'a short one', device: 'laptop', address: '#k=2222&print=chain', theme: 'dark', steps: [
+      { act: 'down', x: 0.5, y: 0.5, type }, { act: 'move', x: 0.52, y: 0.5, type }, { act: 'up', x: 0.52, y: 0.5, type }, { act: 'run', js: 'o.setMain("surface")' },
+      ...[17, 40, 17, 17].map((ms) => ({ act: 'rest', ms })),
+    ] };
+    const [a, b, c] = await Promise.all([{ file }, { file }, { file: other, where: true }].map((job) => playApart({ ...job, walk })));
+    for (const r of [a, b, c]) assert.equal(r.fell, undefined);
+    assert.deepEqual(a.lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn))/.test(l)), [], 'the page runs without an error');
+    assert.deepEqual(compareLogs(a.lines, b.lines), { same: true, apart: null, orders: [], passed: new Map() });
+    assert.deepEqual(b.looked, a.looked);
+    const { apart } = compareLogs(a.lines, c.lines);
+    assert.match(a.lines[apart.a], /^setTimeout \d+ 680$/);
+    assert.match(c.lines[apart.b], /^setTimeout \d+ 681$/);
+    assert.match(c.where[apart.b][0], /^scheduleGovRest \(src\/page-lod\.js\)$/);
+    // (and it was the whole page: it drew on its canvases, said what it is, and came back to where it had been)
+    for (const [what, re] of [['the pane', /^paint #c2 \d+ /], ['its card', /^paint canvas\(\S+\) \d+ /], ['the surface', /^paint #c3 \d+ /], ['its state', /^says state\.sig "2222"$/], ['its second visit', /^== the page opens at \S+#\S*k=2222/]]) assert.ok(a.lines.some((l) => re.test(l)), what);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

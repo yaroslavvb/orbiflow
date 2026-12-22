@@ -16,6 +16,14 @@ export function contextOf(canvas, kind, options) {
   return canvas.context_;
 }
 
+/** A picture taken off a canvas: what the canvas was told until then stands for it. A message hands it over as it is. */
+export class ImageBitmap {
+  handedOver_ = true;
+  constructor(canvas) { Object.assign(this, { width: canvas.width, height: canvas.height, taken_: canvas.hash_() }); }
+  hash_() { return this.taken_; }
+  close() {}
+}
+
 export class OffscreenCanvas extends EventTarget {
   constructor(width, height) { super(); say(`offscreen ${width} ${height}`); this.size_ = { width, height }; }
   get width() { return this.size_.width; }
@@ -23,7 +31,7 @@ export class OffscreenCanvas extends EventTarget {
   get height() { return this.size_.height; }
   set height(v) { this.size_.height = v; this.context_?.sized_(); }
   getContext(kind, options) { say(`context offscreen ${kind} ${options ? text(options) : ''}`); return contextOf(this, kind, options); }
-  transferToImageBitmap() { const { width, height } = this, hash = this.hash_(); return { width, height, close() {}, hash_: () => hash }; }
+  transferToImageBitmap() { return new ImageBitmap(this); }
   convertToBlob() { return Promise.resolve(new world.window.Blob(['png'])); }
   hash_() { return this.context_ ? this.context_.tally_.hash_() : 0; }
 }

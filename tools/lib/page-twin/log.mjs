@@ -36,7 +36,7 @@ export function text(v) {
   if (typeof v === 'string') return v.includes('\n') ? v.replace(/\n/g, '\\n') : v;
   if (typeof v === 'function') return 'a function';
   if (typeof v !== 'object' || v === null) return Object.is(v, -0) ? '-0' : String(v);
-  return v.nodeType ? nameOf(v) : json(v);
+  return v.nodeType ? nameOf(v) : v.hash_ ? `${v.constructor.name} ${hex(v.hash_())}` : json(v);
 }
 
 /** JSON that keeps what JSON drops: -0, NaN and the infinities by name; a function is ƒ. */

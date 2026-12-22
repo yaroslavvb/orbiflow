@@ -2,6 +2,7 @@
 // four combinators, and the states the page's own code and style sheet ask for. A state it does not know matches nothing
 // (:hover, :active); a selector it cannot read throws, as a browser does.
 import { world } from './world.mjs';
+import { say } from './log.mjs';
 
 const known = new Map();
 /**
@@ -82,7 +83,10 @@ class Reader {
     if (m) this.at += m[0].length;
     return m;
   }
-  fail() { throw new world.window.SyntaxError(`a selector the stand-in cannot read: ${this.source} at "${this.rest().slice(0, 20)}"`); }
+  fail() {
+    say(`ERROR (a selector) the stand-in cannot read ${this.source} at "${this.rest().slice(0, 20)}"`);
+    throw new world.window.SyntaxError(`no selector: ${this.source}`);
+  }
   list() {
     const chains = [];
     while (this.at < this.source.length) {

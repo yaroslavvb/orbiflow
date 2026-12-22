@@ -5,8 +5,10 @@
 //
 //   the order of the flags and the knobs   orbiflow.flags.get() and knobs.get() list them in the order in which the
 //                      modules that define them run, and any module that is moved or split changes it. They are read by name.
-//   the order of listeners on different things   which of two elements is given its listener first is told by nothing. On one
-//                      thing and for one kind of event the order is the order they are called in: there it must hold.
+//   the order in which different things are listened to and watched   which of two elements is given its listener first, or
+//                      whether an observer was set before it, is told by nothing. On one thing and for one kind of event the
+//                      order is the order the listeners are called in, and observers of one kind are told in the order they
+//                      were set: there it must hold.
 //
 // Nothing else passes. What a change means to do otherwise is said by whoever makes it, in a file of rules (`--rules`: see
 // `readRules`), and stays with that change. The first lines of a visit are the page building itself in one run of its
@@ -14,7 +16,7 @@
 // all the same (`--opening-any-order` lets it pass).
 import { FRAME, OPENS } from './play.mjs';
 
-const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners on different things in another order';
+const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners and observers of different things in another order';
 export const OPENING = 'an opening in another order';
 
 const LISTING = /^(says (?:flags|knobs) |\s*gives )(\{.*\})$/;
@@ -34,18 +36,22 @@ const RULES = [{
   same: (a, b) => { const x = listsInOrder(a); return x !== null && x === listsInOrder(b); },
 }];
 
-const LISTENS = /^(?:un)?listen (.+) (\S+) (?:\{[^{}]*\}|true|false)$/;
-/** How many lines from here on only add or take away listeners. */
+// (a line that sets or takes away a listener, an observer; and what of it must keep its order)
+const LISTENS = /^(?:un)?listen (.+ \S+) (?:\{[^{}]*\}|true|false)$|^(?:observe|unobserve|disconnect) (\w+Observer)\b.*$/;
+/** How many lines from here on only add or take away listeners and observers. */
 function listeningFrom(lines, at) {
   let end = at;
   while (end < lines.length && LISTENS.test(lines[end])) end++;
   return end - at;
 }
-/** The same listeners on the same things, each thing's own (of one kind of event) in the same order. */
+/** The same listeners on the same things, each thing's own (of one kind of event) in the same order; each kind of observer too. */
 function sameListeners(a, b) {
   const byThing = (lines) => {
     const all = new Map();
-    for (const l of lines) { const [, thing, type] = LISTENS.exec(l), key = `${thing} ${type}`; all.set(key, `${all.get(key) ?? ''}${l}\n`); }
+    for (const l of lines) {
+      const [, thing, observer] = LISTENS.exec(l), key = thing ?? observer;
+      all.set(key, `${all.get(key) ?? ''}${l}\n`);
+    }
     return all;
   };
   const x = byThing(a), y = byThing(b);
@@ -70,11 +76,14 @@ function whereApart(a, b, rules, passed) {
 
 /** A log in its parts: an opening (to the first frame's end), what follows it, the second opening, and what follows that. */
 export function partsOf(lines) {
-  const parts = [];
-  const from = (name, at) => { if (parts.length) parts.at(-1).to = at; parts.push({ name, from: at, to: lines.length, isOpening: name.startsWith('the opening') }); };
+  const parts = [], from = (name, at) => {
+    if (parts.length) parts.at(-1).to = at;
+    parts.push({ name, from: at, to: lines.length, isOpening: name.startsWith('the opening') });
+  };
   let visits = 0;
   lines.forEach((l, i) => {
     if (l.startsWith(OPENS)) from(++visits === 1 ? 'the opening' : 'the opening of the second visit', i);
+    else if (i === 0) from('the log', 0);
     else if (l === `${FRAME}0`) from(visits === 1 ? 'the walk' : 'the second visit', i + 1);
   });
   return parts;

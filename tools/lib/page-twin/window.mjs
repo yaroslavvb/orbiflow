@@ -16,7 +16,7 @@ import * as observers from './observers.mjs';
 import { forgetObservers, matchMedia, tellBoxes, tellQueries } from './observers.mjs';
 import { CanvasRenderingContext2D, DOMMatrix, ImageData, Path2D } from './canvas2d.mjs';
 import { WebGL2RenderingContext } from './card.mjs';
-import { OffscreenCanvas } from './canvas.mjs';
+import { ImageBitmap, OffscreenCanvas } from './canvas.mjs';
 import { forgetPaints, sayPaints } from './tally.mjs';
 import { EventSource, WebSocket, XMLHttpRequest, fetch, sendBeacon } from './network.mjs';
 import { AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs, newRealm } from './workers.mjs';
@@ -195,7 +195,7 @@ const classesOf = (module) => Object.fromEntries(Object.entries(module).filter((
 const CLASSES = {
   ...classesOf(events), ...classesOf(nodes), ...classesOf(elements), ...classesOf(observers), Document, Window, Storage, Image,
   DOMRect: Rect, DOMRectReadOnly: Rect, DOMMatrix, DOMMatrixReadOnly: DOMMatrix, Path2D, ImageData, CanvasRenderingContext2D,
-  WebGL2RenderingContext, OffscreenCanvas, Blob, Worker, MessageChannel, MessagePort, AbortController, AbortSignal,
+  WebGL2RenderingContext, OffscreenCanvas, ImageBitmap, Blob, Worker, MessageChannel, MessagePort, AbortController, AbortSignal,
   XMLHttpRequest, WebSocket, EventSource, TextEncoder, TextDecoder, URLSearchParams, URL: Object.assign(class extends URL {}, URL_OF_BLOB),
 };
 /** What a window can be asked to do that comes to nothing here but a line, or not even that. */

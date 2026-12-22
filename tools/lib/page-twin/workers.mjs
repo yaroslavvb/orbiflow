@@ -3,8 +3,10 @@
 import vm from 'node:vm';
 import { world } from './world.mjs';
 import { say, text } from './log.mjs';
-import { Event, EventTarget, MessageEvent, giveHandlers, guarded, tell } from './events.mjs';
-import { RANK, putTask } from './clock.mjs';
+import { ErrorEvent, Event, EventTarget, MessageEvent, giveHandlers, tell } from './events.mjs';
+import { RANK, later, putTask } from './clock.mjs';
+import { ImageData } from './canvas2d.mjs';
+import { OffscreenCanvas } from './canvas.mjs';
 
 let blobs = new Map();
 export function forgetBlobs() { blobs = new Map(); }
@@ -33,7 +35,7 @@ export function newRealm(names) {
 /** A copy of a message made in the realm that takes it, so that its arrays are that realm's (an `instanceof` holds there). */
 const COPIER = `(function copy(v, met = new Map()) {
   if (typeof v === 'function' || typeof v === 'symbol') throw new Error('a message cannot hold ' + String(v).slice(0, 60));
-  if (typeof v !== 'object' || v === null) return v;
+  if (typeof v !== 'object' || v === null || v.handedOver_) return v;
   if (met.has(v)) return met.get(v);
   const tag = Object.prototype.toString.call(v).slice(8, -1), keep = (c) => { met.set(v, c); return c; };
   if (tag === 'ArrayBuffer') return keep(Uint8Array.from(new Uint8Array(v)).buffer);
@@ -52,31 +54,42 @@ export function copyInto(realm, message) {
   return copiers.get(realm)(message);
 }
 
+/** A worker: its script runs as a task of its own, later than the page that made it; each message comes after. */
 export class Worker extends EventTarget {
   constructor(url) {
     super();
     say('a worker');
     const script = blobs.get(String(url));
-    if (!script) throw new Error(`no script at ${url}`);
-    const answer = (message) => {
-      const data = copyInto(world.window, message);
-      putTask(() => { if (!this.ended_) { say('the worker answers'); tell(this, new MessageEvent('message', { data })); } }, RANK.worker);
-    };
     this.takers_ = [];
     this.realm_ = newRealm({
-      postMessage: answer, addEventListener: (type, fn) => { if (type === 'message') this.takers_.push(fn); }, close() {}, onmessage: null,
-      performance: world.window.performance, TextDecoder, TextEncoder,
+      postMessage: (message) => this.answer_(message), addEventListener: (type, fn) => { if (type === 'message') this.takers_.push(fn); },
+      close: () => { this.ended_ = true; }, onmessage: null, ...later, performance: world.window.performance, console: world.window.console,
+      OffscreenCanvas, ImageData, TextDecoder, TextEncoder,
     });
     this.realm_.self = this.realm_;
-    vm.runInContext(script.words_, this.realm_, { filename: 'the-worker.js' });
+    this.task_(() => {
+      if (!script) throw new Error(`there is no script at ${url}`);
+      vm.runInContext(script.words_, this.realm_, { filename: 'the-worker.js' });
+    });
+  }
+  /** Something the worker does; what it throws is a line, and the page's to hear of. */
+  task_(run) {
+    putTask(() => {
+      if (this.ended_) return;
+      try { run(); } catch (e) {
+        say(`ERROR (the worker) ${e.message}`);
+        tell(this, new ErrorEvent('error', { message: e.message, error: e }));
+      }
+    }, RANK.worker);
+  }
+  answer_(message) {
+    const data = copyInto(world.window, message);
+    putTask(() => { if (!this.ended_) { say('the worker answers'); tell(this, new MessageEvent('message', { data })); } }, RANK.worker);
   }
   postMessage(message) {
     say(`the worker is asked ${text(message)}`);
     const data = copyInto(this.realm_, message);
-    putTask(() => {
-      if (this.ended_) return;
-      for (const fn of [this.realm_.onmessage, ...this.takers_]) if (typeof fn === 'function') guarded(fn, { data });
-    }, RANK.worker);
+    this.task_(() => { for (const fn of [this.realm_.onmessage, ...this.takers_]) if (typeof fn === 'function') fn.call(this.realm_, { data }); });
   }
   terminate() { say('the worker is ended'); this.ended_ = true; }
 }

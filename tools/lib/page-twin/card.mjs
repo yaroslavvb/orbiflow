@@ -6,7 +6,7 @@ import { SEED, hashNumber, hashText, looked, say } from './log.mjs';
 import { Tally } from './tally.mjs';
 import { fillPixels } from './canvas2d.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
-import { WEBGL2_METHODS, readShaderInterface } from '../gl-tape.mjs';
+import { WEBGL2_METHODS } from '../gl-tape.mjs';
 
 const COMPILE_MS = 30, TIMED_MS = 34, FRAME_NS = 2e6;       // a program is ready, and a timer's answer there, so long after; a frame costs 2 ms
 
@@ -23,20 +23,34 @@ class UniformLocation {
 }
 
 const TYPES = {
-  float: 'FLOAT', vec2: 'FLOAT_VEC2', vec3: 'FLOAT_VEC3', vec4: 'FLOAT_VEC4', int: 'INT', ivec2: 'INT_VEC2', ivec3: 'INT_VEC3', ivec4: 'INT_VEC4',
-  uint: 'UNSIGNED_INT', bool: 'BOOL', mat2: 'FLOAT_MAT2', mat3: 'FLOAT_MAT3', mat4: 'FLOAT_MAT4', sampler2D: 'SAMPLER_2D',
-  samplerCube: 'SAMPLER_CUBE', sampler2DArray: 'SAMPLER_2D_ARRAY', sampler3D: 'SAMPLER_3D',
+  float: 'FLOAT', vec2: 'FLOAT_VEC2', vec3: 'FLOAT_VEC3', vec4: 'FLOAT_VEC4', int: 'INT', ivec2: 'INT_VEC2', ivec3: 'INT_VEC3',
+  ivec4: 'INT_VEC4', uint: 'UNSIGNED_INT', uvec2: 'UNSIGNED_INT_VEC2', uvec3: 'UNSIGNED_INT_VEC3', uvec4: 'UNSIGNED_INT_VEC4', bool: 'BOOL',
+  bvec2: 'BOOL_VEC2', bvec3: 'BOOL_VEC3', bvec4: 'BOOL_VEC4', mat2: 'FLOAT_MAT2', mat3: 'FLOAT_MAT3', mat4: 'FLOAT_MAT4',
+  sampler2D: 'SAMPLER_2D', samplerCube: 'SAMPLER_CUBE', sampler2DArray: 'SAMPLER_2D_ARRAY', sampler3D: 'SAMPLER_3D',
 };
-/** What a program's two shaders declare: its uniforms (each once), its blocks, its vertex shader's inputs. */
+const typeOf = (type) => GL[TYPES[type]] ?? refuse(`a type it does not know: ${type}`);
+const refuse = (words) => { throw new Error(words); };
+const PRECISION = '(?:(?:highp|mediump|lowp)\\s+)?';
+const NUMBERS = /#define\s+(\w+)\s+(\d+)\b|\bint\s+(\w+)\s*=\s*(\d+)\s*;/g, BLOCKS = /\buniform\s+(\w+)\s*\{/g;
+const UNIFORMS = new RegExp(`\\buniform\\s+${PRECISION}(\\w+)\\s+([^;{}]+);`, 'g');
+const INPUTS = new RegExp(`(?:layout\\s*\\(\\s*location\\s*=\\s*(\\d+)\\s*\\)\\s*)?\\b(?:in|attribute)\\s+${PRECISION}(\\w+)\\s+(\\w+)\\s*;`, 'g');
+/** What a program's two shaders declare, read from their text: its uniforms (each once), its blocks, its vertex shader's inputs. */
 function declaredBy(program) {
   if (program.declared_) return program.declared_;
-  const uniforms = new Map(), blocks = new Set();
-  let inputs = [];
-  for (const shader of program.shaders_) {
-    const read = readShaderInterface(shader.source_);
-    for (const u of read.uniforms) if (!uniforms.has(u.name)) uniforms.set(u.name, { name: u.isArray ? `${u.name}[0]` : u.name, size: u.size, type: GL[TYPES[u.type]] ?? GL.FLOAT });
-    for (const b of read.blocks) blocks.add(b);
-    if (shader.type_ === GL.VERTEX_SHADER) ({ inputs } = read);
+  const uniforms = new Map(), blocks = new Set(), inputs = [];
+  for (const { type_, source_ } of program.shaders_) {
+    const source = source_.replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, ' ');
+    const numbers = new Map([...source.matchAll(NUMBERS)].map(([, a, x, b, y]) => [a ?? b, Number(x ?? y)]));
+    for (const [, name] of source.matchAll(BLOCKS)) blocks.add(name);
+    for (const [, type, names] of source.matchAll(UNIFORMS)) {
+      for (const one of names.split(',')) {
+        const [, name, many] = /(\w+)\s*(?:\[\s*(\w+)\s*\])?\s*$/.exec(one) ?? refuse(`a uniform it cannot read: ${type} ${one}`);
+        const size = many === undefined ? 1 : Number(many) || (numbers.get(many) ?? refuse(`an array whose size is no number: ${one}`));
+        if (!uniforms.has(name)) uniforms.set(name, { name: many === undefined ? name : `${name}[0]`, size, type: typeOf(type) });
+      }
+    }
+    if (type_ !== GL.VERTEX_SHADER) continue;
+    for (const [, at, type, name] of source.matchAll(INPUTS)) inputs.push({ name, type, location: at === undefined ? inputs.length : Number(at) });
   }
   return (program.declared_ = { uniforms, blocks: [...blocks], inputs });
 }
@@ -99,7 +113,7 @@ const QUESTIONS = {
   getActiveUniform: (program, i) => [...declaredBy(program).uniforms.values()][i] ?? null,
   getActiveAttrib(program, i) {
     const input = declaredBy(program).inputs[i];
-    return input ? { name: input.name, type: GL[TYPES[input.type]] ?? GL.FLOAT, size: 1 } : null;
+    return input ? { name: input.name, type: typeOf(input.type), size: 1 } : null;
   },
   getUniformLocation(program, name) {
     if (!program.locations_.has(name)) {
@@ -151,10 +165,13 @@ export class WebGL2RenderingContext {
 }
 for (const name of WEBGL2_METHODS) {
   const isQuestion = name in QUESTIONS || /^(get|is)[A-Z]/.test(name), made = /^create(\w+)$/.exec(name)?.[1].toLowerCase();
-  const answer = QUESTIONS[name] || ANSWERS[name] || (made && function () { return this.make_(made); }) || (/^is[A-Z]/.test(name) ? (x) => !!x : null);
-  WebGL2RenderingContext.prototype[name] = isQuestion
-    ? function (...args) { looked(`card ${name}`); return answer?.apply(this, args); }
-    : function (...args) { this.tally_.call(name, args); return answer?.apply(this, args); };
+  const makes = made && function () { return this.make_(made); }, exists = /^is[A-Z]/.test(name) ? (x) => !!x : null;
+  const answer = QUESTIONS[name] || ANSWERS[name] || makes || exists;
+  WebGL2RenderingContext.prototype[name] = function (...args) {
+    if (isQuestion) looked(`card ${name}`); else this.tally_.call(name, args);
+    // (what the stand-in cannot do is a line of the log: the page may catch the error, and go on without what it was making)
+    try { return answer?.apply(this, args); } catch (e) { say(`ERROR (the card's ${name}) ${e.message}`); throw e; }
+  };
 }
 for (const [name, value] of Object.entries(GL)) {
   for (const on of [WebGL2RenderingContext, WebGL2RenderingContext.prototype]) Object.defineProperty(on, name, { value, enumerable: true });
