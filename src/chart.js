@@ -20,7 +20,7 @@ import {
 import {
   RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
 } from './radial-chart.js';
-import { chartNamed, clampZoom, farCorner, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
+import { chartNamed, clampZoom, farCorner, insidePoly, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -203,9 +203,8 @@ export function bandBeyond(G, n) {
   for (let k = Math.floor(from - 1e-9), end = to < from ? to : to - 4; k > end; k--) back.push(corners[((k % 4) + 4) % 4]);
   const h = Math.hypot(n[0], n[1]), c = Math.cosh(0.02), s = Math.sinh(0.02);
   const p = project(G, [(c * n[2] * n[0]) / h - s * n[0], (c * n[2] * n[1]) / h - s * n[1], c * h - s * n[2]]);
-  const holds = (poly) => { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; };
   const one = curve.concat(walk);
-  return holds(one) ? one : curve.concat(back);
+  return insidePoly(one, p[0], p[1]) ? one : curve.concat(back);
 }
 /** How many CSS px the plane's unit has on the line with the normal n where it has the most of them in the band's picture; 0 where the line does not come into it. */
 export function bandLineScale(G, n, padPx = 20) {

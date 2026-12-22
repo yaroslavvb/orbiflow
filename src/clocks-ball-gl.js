@@ -27,6 +27,7 @@
 
 import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
+import { unitWay } from './motifs.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
@@ -99,8 +100,7 @@ let baked = null;
 export function bakeScroll(n = BAKE_N) {
   if (baked && baked.n === n) return baked;
   const M = SCROLLS[0], sp = M.spine, K = M.K, h0 = M.half[0], px = new Float32Array(4 * n * n), step = 6;
-  const end = (i, j) => { const a = sp[i], b = sp[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  const d0 = end(0, 1), d1 = end(K - 2, K - 1);
+  const d0 = unitWay(sp[0], sp[1]), d1 = unitWay(sp[K - 2], sp[K - 1]);
   for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
     const X = BAKE_HALF * ((2 * (x + 0.5)) / n - 1), Y = BAKE_HALF * ((2 * (y + 0.5)) / n - 1);
     // (the nearest of every sixth point of the middle line, then the nearest place on the line about it)

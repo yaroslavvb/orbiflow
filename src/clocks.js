@@ -30,8 +30,9 @@ import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { shortestLatticePair } from './euclid-chart.js';
-import { scrollSpine } from './motifs.js';
-import { combine3, lightIn, lightOut, smooth, srgbChanToLin as toLin } from './gl-math.js';
+import { scrollSpine, unitWay } from './motifs.js';
+import { insidePoly } from './chart-common.js';
+import { lightIn, lightOut, srgbChanToLin as toLin, combine3, smooth } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 export const CLOCK_PERIOD = TC_PERIOD;
@@ -95,7 +96,7 @@ function scrollOf(K, cap, ref = null) {
   };
   const spine = [], u = new Float64Array(K), half = [];
   for (let i = 0; i < K; i++) { u[i] = i / (K - 1); spine.push(at(long * u[i])); half.push(S.half(u[i])); }
-  const dirAt = (i) => { const a = spine[Math.max(0, i - 1)], b = spine[Math.min(K - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const dirAt = (i) => unitWay(spine[Math.max(0, i - 1)], spine[Math.min(K - 1, i + 1)]);
   const L = [], R = [], h0 = half[0], h1 = half[K - 1];
   for (let i = 0; i < K; i++) { const d = dirAt(i), h = half[i]; L.push([spine[i][0] - d[1] * h, spine[i][1] + d[0] * h]); R.push([spine[i][0] + d[1] * h, spine[i][1] - d[0] * h]); }
   // (a half circle round an end, an odd count of points so that one of them is its tip: at the eye from the left
@@ -464,15 +465,7 @@ export function fillPoly(ph, M = SCROLL) {
 }
 
 /** Whether the point (x, y) of the scroll's frame lies in the scroll. */
-export function inScroll(x, y, M = SCROLL) {
-  const poly = M.poly;
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i], b = poly[j];
-    if ((a[1] > y) !== (b[1] > y) && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside;
-  }
-  return inside;
-}
+export const inScroll = (x, y, M = SCROLL) => insidePoly(M.poly, x, y);
 /**
  * How far along the band the point (x, y) of the scroll's frame is, as a share of the band's length from the tip of
  * its round end at the foot (0) to the tip of the one at the eye (1): by the nearest point of the middle line, and

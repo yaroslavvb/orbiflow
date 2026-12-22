@@ -53,6 +53,9 @@ export function outset(poly, e) {
   return out;
 }
 
+/** The way from the point a to the point b, of length 1; [0, 0] where they are one. */
+export const unitWay = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+
 /**
  * A band along a line of points: its outline. half: the half width (a number, or a function of the place 0..1 along
  * the line). Each end is 'round' (a half circle), 'flat' (cut square) or [nx, ny, off]: cut along the line
@@ -62,7 +65,7 @@ export function band(pts, half, endA = 'round', endB = 'round') {
   const n = pts.length, hw = typeof half === 'function' ? half : () => half, L = [], R = [], len = [0];
   for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = len[n - 1] || 1;
-  const dirAt = (i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const dirAt = (i) => unitWay(pts[Math.max(0, i - 1)], pts[Math.min(n - 1, i + 1)]);
   for (let i = 0; i < n; i++) { const d = dirAt(i), h = hw(len[i] / total); L.push([pts[i][0] - d[1] * h, pts[i][1] + d[0] * h]); R.push([pts[i][0] + d[1] * h, pts[i][1] - d[0] * h]); }
   // (a side's end point slid along the band's own direction onto the cutting line)
   const cut = (q, d, end) => { const den = d[0] * end[0] + d[1] * end[1]; if (Math.abs(den) < 1e-9) return q; const t = (end[2] - (q[0] * end[0] + q[1] * end[1])) / den; return [q[0] + t * d[0], q[1] + t * d[1]]; };
