@@ -11,7 +11,7 @@ import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 // was zoomed in, and it could not be zoomed out at all (his "zoom out" was read as zooming in). Now the point is tied
 // to the middle of the picture by a leash (2.304: euclid-rosette.js, ROSETTE_REACH), the same at every zoom, so a finger
 // slides the picture at every zoom and no zoom about the middle moves it; the picture is zoomed out to half size
-// (ROSETTE_ZOOM_MIN), where the whole pool is in it; and beyond the pool nothing is painted (fluid-gl.js,
+// (ROSETTE_ZOOM_MIN), where the whole pool is in it; and beyond the pool nothing is painted (fluid-shaders-sparks.js,
 // SPARK_LIT_FS: the sparks and specks of the pool were laid into the corners of the fluid's square, unseen until the
 // corners could come into the picture).
 // Sun 6 Dec 2026, 16:00, of that leash: "The rosette, uh, navigation improved, but I still want to keep the center in

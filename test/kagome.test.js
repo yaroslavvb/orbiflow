@@ -20,7 +20,7 @@ function kagome(m, { R = 4.6, W = null, memo = new Map(), born = null } = {}) {
   const hyp = m.kind === 'H', raw = scene(m, R), lines = hyp ? linesOf(m, W, raw.tiles, R) : linesOf(m, W, null, R);
   const feats = featuresOf(m), pointy = feats.map((x, i) => ({ x, i })).filter((q) => q.x.kind === 'cone' || q.x.kind === 'cusp'), at = new Map(pointy.map((q, j) => [q.i, j]));
   const lim = Math.cosh(R - 0.05), pts = [], wit = [];
-  // (as page.js weaveOf lists them: in the flat plane every cone point of the scene)
+  // (as page-weave.js weaveOf lists them: in the flat plane every cone point of the scene)
   for (const c of raw.cones) { const j = at.get(c.f); if (j !== undefined && (!hyp || c.p[2] < lim)) pts.push({ f: j, p: c.p }); }
   for (const c of raw.cusps || []) { const j = at.get(c.f); if (j !== undefined && c.p[2] < lim) pts.push({ f: j, p: c.p }); }
   if (hyp) for (const r of raw.rows || []) if (r.p[2] < lim) wit.push({ g: r.c + ':' + r.s, p: r.p });
@@ -161,7 +161,7 @@ test('nothing jumps while a Twist moves: 3333 from -0.5 to 0.5 through the tie, 
     for (let i = 0; i <= steps; i++) {
       const tw = -0.5 + i / steps, m = copy(m0);
       setTw(m, id, tw);
-      // (as page.js weaveOf: the numbers read again, and a new search first where a class may have come into sight;
+      // (as page-weave.js weaveOf: the numbers read again, and a new search first where a class may have come into sight;
       // what it finds that was not kept before grows in, here over GROW steps)
       let Wn = W ? weave(m, W) : weave(m, null, { W0: 0.055 });
       if (Wn.stale >= 1) { Wn = weave(m, null, { was: Wn }); for (const c of Wn.classes) if (c.born) bornAt.set(c.key, i); }

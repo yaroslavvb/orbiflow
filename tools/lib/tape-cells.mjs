@@ -168,7 +168,7 @@ export function governorClassOf(row, { touched = false } = {}) {
 }
 
 /**
- * The levels a row reaches by itself: from its class's floor to the extreme the governor may go to (src/governor.js
+ * The levels a row reaches by itself: from its class's floor to the extreme the governor may go to (src/device-profile.js
  * gpuProfile); a locked class stays at its start. The others only the address's `?tier=` reaches.
  */
 export function levelsReached(row) {
@@ -588,7 +588,7 @@ function fluidCells() {
   }
 
   // every triple of form, level and chart (pairs hold no triple, and the census's rules join these three:
-  // src/fluid-gl-render.js phoneKleinTier2 is a phone, level 2 and Klein), on a row of each form, under a hand
+  // src/plan-fluid-render.js phoneKleinTier2 is a phone, level 2 and Klein), on a row of each form, under a hand
   const CHART_VIEWS = ['H-disc', 'H-uhp', 'H-klein', 'E-wide', 'E-proj', 'E-riemann', 'E-frieze-ring', 'E-rosette-mirrors-riemann', 'S-globe', 'S-stereo', 'S-peirce', 'S-lambert', 'S-projdisc'];
   first = true;
   for (const [device, motion] of [['phone-mobile_mid', 'finger'], ['tablet-tablet_high', 'finger'], ['desk-desktop_high', 'drag']]) {

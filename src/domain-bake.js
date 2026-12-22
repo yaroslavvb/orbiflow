@@ -1,5 +1,5 @@
 // domain-bake.js — the picture of one piece, baked once: how large it is made, which one is wanted (its key), and the
-// few that are kept.
+// few that are kept; and which surfaces are drawn by such a picture at all (canRenderDomainGL).
 
 import { flag } from './flags.js';
 import { featuresOf } from './model.js';

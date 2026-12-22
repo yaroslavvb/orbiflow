@@ -298,7 +298,7 @@ async function playFluid(c, { page, tape, src }) {
         }
       } else if (m.kind === 'S') {
         if (chart === 'peirce') {
-          // (page.js movePattern: under Peirce's square a drag pans the square, in its own units, G.S pixels each)
+          // (page-camera.js movePattern: under Peirce's square a drag pans the square, in its own units, G.S pixels each)
           const Gs = disc.sphereGeom ? disc.sphereGeom() : null, unit = Gs && Gs.S > 0 ? Gs.S : R;
           sphereMod.panPeirce(m.st, (px * Math.cos(a)) / unit, (px * Math.sin(a)) / unit);
           disc.setPeircePan(m.st.peircePan);

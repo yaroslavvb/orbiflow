@@ -106,7 +106,7 @@ function buildTubePose(p, view, L) {
   } else if (style === 'cone-strip') {
     const ic = rawCones[0] || { order: 2, key: 'tc0' }, ord = ic.order || 2, slope = Math.sqrt(Math.max(1, ord * ord - 1));
     const r0 = Math.min(0.22, 0.62 / slope), h = (r0 * slope) / 1.5;
-    // (it stands at the middle of the strip's round end, as far from the mirror as half the strip is wide: gl3.js
+    // (it stands at the middle of the strip's round end, as far from the mirror as half the strip is wide: gl3-mesh.js
     // draws that end round about this point. On the surface itself the near end is folded shut about it)
     const base = [0.85 * halfH - waistR, 0.16, 0.0], dir = [0, 1, 0];
     cones.push({ order: ord, f: ic.f, key: ic.key, base, dir, r0, h, tip: V.add(base, V.scale(dir, h)) });

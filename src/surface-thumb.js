@@ -2,7 +2,7 @@
 //
 // The stage has one WebGL picture, and it is the one in front. The board shows every drawing at once, each some
 // sixty pixels across: they are drawn here, from the same mesh, by the same eye (the stage's home), in the same inks
-// and with the same light (gl3.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once.
+// and with the same light (gl3-shaders.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once.
 
 import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R } from './surface-mesh.js';
 import { RAIL } from './gl3-mesh.js';

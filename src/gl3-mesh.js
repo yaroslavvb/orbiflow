@@ -98,7 +98,7 @@ const coneCol = (deco, th, ic) => (ic.f !== undefined && deco.color && deco.colo
 /** How thick a mirror is drawn (a red rail along the edge of the sheet), and how large the bead at its corner. */
 export const RAIL = 0.028;
 export const CORNER_BEAD = 0.048;
-/** A corner is seen while a part of its bead is: to so far from the bead's middle (gl3.js, what hides a mark). */
+/** A corner is seen while a part of its bead is: to so far from the bead's middle (gl3-names.js, what hides a mark). */
 export const BEAD_SEEN = 0.75 * CORNER_BEAD;
 
 const NO_INK = [0, 0, 0, 0];

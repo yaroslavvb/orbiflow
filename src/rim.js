@@ -1,5 +1,5 @@
 // rim.js — the rim of a cup or of a tube on the page's figure: a mirror that goes round, with its corners. And where
-// every corner of a figure's mirrors stands: for its bead (gl3-mesh.js) and for the sign of its order (gl3.js).
+// every corner of a figure's mirrors stands: for its bead (gl3-mesh.js) and for the sign of its order (gl3-names.js).
 //
 // A corner one can reach is a tooth of the rim, with a point. At a corner at infinity the rim comes up on both sides of
 // the corner's axis to the mouth of an open end (open-end.js), which stands on it and runs on: the two never meet.

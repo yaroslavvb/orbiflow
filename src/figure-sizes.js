@@ -22,7 +22,7 @@ export const keyOf = (e) => {
   return 'e';
 };
 
-/** The pillow of 22∞ (tubeGeometry, and gl3.js emitTube): where its seam stands along the tube (of halfH) and how far
+/** The pillow of 22∞ (figure.js buildTubePose, and gl3-mesh.js emitTube): where its seam stands along the tube (of halfH) and how far
  *  it reaches to either side (of waistR); a corner's point: how long, which way it leans (along the tube, across it),
  *  how far round the corner the pillow is drawn out with it, and how far from the point its colour is told. */
 export const PILLOW_SEAM_AT = 0.85, PILLOW_SEAM_HALF = 0.92;

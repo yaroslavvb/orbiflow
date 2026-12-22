@@ -4,7 +4,7 @@
 // central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The view's card
 // offers four radial views (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
 // the view's own projection, and two painters do:
-//   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-display.js,
+//   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;
 //   'strands'   the painter of the still picture lays every vertex out through one projection (chain-gl-shaders.js,
 //               proj), and the 2D canvas draws its lines through the same one (chart.js, radialCurve). In a radial

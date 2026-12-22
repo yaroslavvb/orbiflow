@@ -156,9 +156,9 @@ export { computeBloomMipSizes } from './plan-fluid-parts.js';
  */
 export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), perf = null } = {}) {
   // (the pass's view of the device: the one it is handed (src/fluid-gl-children.js hands the view of the engine's
-  // detector's two flags), and where none is handed, the view of the two flags it is given, and no class. Its
-  // decisions by device are src/plan-fluid-parts.js's, the old lines word for word; mipsS is what the mip sizes' lever
-  // is handed, frameS and frameOut what the frame's lever is handed and fills, made once)
+  // detector's two flags), and a desk's where none is handed. Its decisions by device are src/plan-fluid-parts.js's, the
+  // old lines word for word; mipsS is what the mip sizes' lever is handed, frameS and frameOut what the frame's lever is
+  // handed and fills, made once)
   const mipsS = { wPx: 0, hPx: 0 };
   const frameS = { levels: undefined, fast: false, mAlpha: 0, outW: 0, outH: 0, mips: null };
   const frameOut = { baseLevels: 4, singleMip: false, activeLevels: 4, startIdx: 0, endIdx: 4 };

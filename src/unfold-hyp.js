@@ -251,7 +251,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
     stops: fold.stops, duration: fold.duration,
     axis: [], frame: null, nonFinite: 0, t: -1, tiling: null, seenTop: 0,
     // (a funnel: beyond its waist the sheet runs on in a collar and pales, vertex by vertex: mesh.js COLLAR; the
-    // renderer's fade of mode 3, as far as the page's own figures pale: gl3.js)
+    // renderer's fade of mode 3, as far as the page's own figures pale: gl3-shaders.js)
     fade: mesh.fade ? { mode: 3, p: [0, 0, 0], q: [0, 0, 0], k: [0, 1, FUNNEL_FADE] } : null,
     hyp: { chart: viewChart, chartParam: chartParamFor(viewChart), O, D, mesh, fold, flat: null, cusps, tips, funnels: O.opened },
   };

@@ -608,7 +608,7 @@ export function forgetCam(m) {
 // ---- the address: enough to come back to the same shape and the same cuts
 
 /**
- * The address's own names for the ends (single char per end for figure.js layoutToken / layoutFrom).
+ * The address's own names for the ends (single char per end for figure-layout.js layoutToken / layoutFrom).
  */
 export function endTokens(m) {
   if (m.kind === 'B' || m.kind === 'S') {

@@ -231,7 +231,7 @@ function clip(P, p, T) {
   return [lo, hi];
 }
 
-/** cosh of the distance from the point x to the polygon P (as tree.js coshGap, for a point of the tile's own frame). */
+/** cosh of the distance from the point x to the polygon P (as tile-walk.js coshGap, for a point of the tile's own frame). */
 function gapPt(P, x) {
   const V = P.V, S = P.sn, m = V.length, zs = P.zs;
   let inside = !P.flat, best = Infinity;
@@ -291,7 +291,7 @@ const sameLine = (a, b, eps = 1e-7) => { const tol = eps * (1 + Math.abs(a[0]) +
 
 /**
  * Tiles already met, by where their centres lie: two tiles of one pair of pants and one side whose centres are within
- * about `near` of each other (a distance) are one tile. What tree.js TileSet does, for any `near`: TileSet's cells
+ * about `near` of each other (a distance) are one tile. What tile-set.js TileSet does, for any `near`: TileSet's cells
  * hold for a millionth, and where the geometry is rough (exactOf) a tile comes back a thousandth off. The tiles are
  * kept in rings round the middle, half a unit wide, and a ring is read through: a search has a few hundred tiles.
  */
@@ -893,7 +893,7 @@ const sharedFeet = new Feet();
 /**
  * Every line of every class in sight that passes within R of the picture's centre, each once.
  *   hyperbolic: linesOf(model, W, tiles, R) -> [{ n, k }]: n the line's unit normal in the picture, k its class in
- *     W.classes; tiles: tree.js tilesNear(geo, R, ...), the tiles that meet that disc, however they were walked.
+ *     W.classes; tiles: tile-walk.js tilesNear(geo, R, ...), the tiles that meet that disc, however they were walked.
  *   flat:       linesOf(model, W, null, R)  -> [{ p, t, k }]: a point (the foot of the picture's centre) and a unit
  *     direction, as flat.js sceneFlat gives the cut's lines.
  * W must be of the model's present numbers (weave(model, W) first, after a slider moved). A line is listed from the

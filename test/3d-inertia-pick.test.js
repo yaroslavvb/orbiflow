@@ -116,7 +116,7 @@ test('642 clickable 3D feature labels: clicking P6, Q4, or R2 label text selects
   const view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) };
   const P = pose(build(view), view);
   const ball = P.pieces[0];
-  const off = 0.2 * P.radius * 0.16 + 0.13; // gl3.js placeLabels offset
+  const off = 0.2 * P.radius * 0.16 + 0.13; // gl3-names.js, how far a name stands off
 
   for (let deg = 0; deg < 360; deg += 20) {
     const az = (deg * Math.PI) / 180;

@@ -38,7 +38,7 @@ function chainLoop(tapsMatBuf, X, tau0, tau1, taps, jit, phase, scalePx, opts) {
   return { pureTrans, jitStep };
 }
 
-/** fluid-gl-render.js runPlanePass, its taps (pureTrans is made once outside the pass there). */
+/** fluid-display-flat-shut.js runPlanePass, its taps (pureTrans is made once outside the pass there). */
 function fluidLoop(flowTapsBuf, flowXE, tau0, tau1, taps, jitterOn, scaleE) {
   const kx = flowXE.k || 0, br = flowXE.br || 0, bi = flowXE.bi || 0;
   const pureTrans = Math.abs(kx) < 1e-6;

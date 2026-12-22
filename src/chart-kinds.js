@@ -1,6 +1,6 @@
 // chart-kinds.js — the questions about a chart that go by its name and are asked in more than one file, each written once, as
-// print-kinds.js has them of a print. A name tells its geometry: no two geometries share one. Which charts a surface has, and
-// their numbers, are in chart.js (the hyperbolic plane's), euclid-chart.js and sphere-chart.js.
+// print-kinds.js has them of a print. A name tells its geometry: no two geometries share one. Which charts a surface has is in
+// chart.js (the hyperbolic plane's), euclid-chart.js and sphere-chart.js; their numbers are chart-ids.js.
 
 import { isRadialChart } from './radial-chart.js';
 

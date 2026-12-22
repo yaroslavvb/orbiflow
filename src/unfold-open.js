@@ -46,7 +46,7 @@ import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption
  * farther along it from the tile's than the last of these three times its period (how far it slides onto itself),
  * that way not less than the first nor more than the second (the figure's own measure: a tube's girth is 3.5).
  * fade: how far the sheet pales at a rim that runs on, into the gray the page's figures pale into; fadeFrom: where
- * that begins, as a share of the way to the rim (gl3.js: its own figures pale by 0.72, over the last 0.34 of the
+ * that begins, as a share of the way to the rim (gl3-shaders.js: its own figures pale by 0.72, over the last 0.34 of the
  * way). nearEnd: where a strip's near end stands, in half
  * lengths (gl3-mesh.js, emitTube). swell: how far a strip swells toward the eye at its middle (the same place).
  */

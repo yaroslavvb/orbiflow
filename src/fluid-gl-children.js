@@ -16,9 +16,8 @@ export function installChildren(ctx) {
   /** The card's texture limit, where it is one, and less than `most`. */
   const texturesTo = (most) => (ctx.glMaxTextureSize >= 256 && ctx.glMaxTextureSize < most ? ctx.glMaxTextureSize : most);
 
-  // (a zoom window is handed its view of the device, `dev`, as the one it made of the phone's flag and the class it was
-  // given: devHead where it was given no class, the GL context's view where it was given that class. None of its levers
-  // reads the touch flag, which its own view held false and these hold as the detector says)
+  // (a zoom window is handed its view of the device, `dev`: the hyperbolic one the GL context's, with the card's class, and
+  // the others devHead, the detector's two flags and no class. None of their levers reads the touch flag)
   const makeWindow = (factory, dyeRes, staggered, extraOpts, dev) => attempt(() => {
     const z = factory(ctx.gl, {
       dev, dyeRes, velFmt: ctx.velFmt, dyeFmt: ctx.dyeFmt, scalarFmt: ctx.scalarFmt,
@@ -63,7 +62,7 @@ export function installChildren(ctx) {
     return (ctx.sphereZoomGL = makeWindow(createFluidSphereZoomGL, childDyeRes, staggered, tabletHigh ? { simRes: 128 } : null, ctx.devHead));
   }
 
-  // (their view of the device: devHead, the very view of the two flags they were given)
+  // (the bloom's view of the device: devHead, the detector's two flags and no class)
   function ensureBloomPass() {
     if (!ctx.bloomPass && !gone()) ctx.bloomPass = attempt(() => createFluidBloomPass(ctx.gl, ctx.emptyVao, { dev: ctx.devHead, perf: ctx.perfHooks }));
     return ctx.bloomPass;

@@ -697,7 +697,7 @@ test('222× UHP Clocks carries the same visible labels as the full walk, even on
 });
 
 // His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears". Zoomed in
-// until the picture's corners lie inside the disc, the edge of the scene, where copies fade (chain-gl-layers.js,
+// until the picture's corners lie inside the disc, the edge of the scene, where copies fade (chain-gl-insts.js,
 // setFadeZUniform: the last 0.65 of a scene wider than 2.5), lay inside the picture: on 3333 at zoom 2.5 6 of the 82 bands
 // in sight were gone and 28 pale.
 test('zoomed in on the disc and on Klein\'s chart, every band in sight is in the scene and none of it in the fade at its edge', () => {

@@ -260,7 +260,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       const next = buildFluidDomain(m);
       if (!next) return resetDomainEmpty(nextKey);
       const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
-      // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain.js,
+      // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
       const stood = effectiveOldPicToDom || (keep && sameShapeH(prev, next) ? picToDomMatrix(m, prev) : null);

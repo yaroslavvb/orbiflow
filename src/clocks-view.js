@@ -265,7 +265,7 @@ export function createClocksView(deps) {
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
     if (!G) { why = 'no chart'; return false; }
-    // (the turn a second: sphere-gl.js, sphereDeltaOmega, { wx, wy, wz, radPerSec }. And the time the shutter counts
+    // (the turn a second: sphere-shutter.js, sphereDeltaOmega, { wx, wy, wz, radPerSec }. And the time the shutter counts
     // for, as the pane's own sphere has it: half of a shutter that stands open longer than a frame)
     const plan = planDrawSphereShutter(disc.sphereChart), om = motion.omega, w = om && om.radPerSec > 0 ? om.radPerSec : 0;
     // (the shutter's way is the frame's own step, the turn the picture really made since the frame before it: a
@@ -542,7 +542,7 @@ export function createClocksView(deps) {
 
 /**
  * The `clocks` row, made of a Clocks view's members (createClocksView's, or any record of the same members), each
- * looked up when it is asked, as page.js asks them. `setOn`: the page's word on whether the Clocks are up (page.js,
+ * looked up when it is asked, as page.js asks them. `setOn`: the page's word on whether the Clocks are up (page-copies.js,
  * clocksSync), said after every draw of the pane.
  *   name, layer       'clocks', 'under': their canvas lies under the pane's
  *   path(p)           the pane's word for its last picture (p) as the Clocks have it: '2d-blur' while their own

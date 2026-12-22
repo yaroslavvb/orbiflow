@@ -8,7 +8,7 @@
 // pattern stage (the scene, the commas, the weave), which the tape does not have yet. So this player calls the two
 // in the order disc.draw does: paintMesh into the pane's GL context (the disc's chain-gl.js context, where there is
 // one) while the picture moves and the chart has a mesh, then sync with what the pane would hand it. The camera's
-// travel (page.js clocksCam) is kept as the page keeps it. What the pane itself draws is not on this tape.
+// travel (page-camera.js clocksCam) is kept as the page keeps it. What the pane itself draws is not on this tape.
 //
 // The surface is set up by the caller's setupView (tools/lib/tape-play.mjs), the same as for the Fluid.
 //
@@ -101,7 +101,7 @@ export async function playClocks(c, { page, tape, src, setupView, beatsOf, fnum 
         const dx = (px * Math.cos(a)) / disc.scaleE, dy = (px * Math.sin(a)) / disc.scaleE;
         pan(m, [0, 0], [dx, dy]);
       } else if (disc.sphereChart === 'peirce') {
-        // (page.js movePattern: under Peirce's square a drag pans the square; the view's own shutter reads its velocity)
+        // (page-camera.js movePattern: under Peirce's square a drag pans the square; the view's own shutter reads its velocity)
         const Gs = disc.sphereGeom ? disc.sphereGeom() : null, unit = Gs && Gs.S > 0 ? Gs.S : R;
         const dx = (px * Math.cos(a)) / unit, dy = (px * Math.sin(a)) / unit;
         sphereMod.panPeirce(m.st, dx, dy);

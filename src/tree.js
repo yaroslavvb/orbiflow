@@ -1,5 +1,5 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants: a surface's state and its shape, its cuts and their
-// lengths, where a point of it lies, its pieces. (Its tiles: tile-walk.js finds them, tiler.js keeps them.)
+// lengths, its pieces. (Its tiles: tile-walk.js finds them, tile-locate.js the one that holds a point, tiler.js keeps them.)
 
 import { I3, mul, mulAll, apply, inv, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, dist, ORIGIN, reflect, det, horo, footOn, tidyHigh } from './hyp.js';
 import { hexagon, exists } from './pants.js';

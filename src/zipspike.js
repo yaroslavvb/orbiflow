@@ -111,7 +111,7 @@ export const dirBetween = (a, b, w) => (w <= 0 ? [a[0], a[1], a[2]] : w >= 1 ? [
 /** How high the spike stands over the ball at the share t of the way from its tip (0) to its foot's circle (1), of its height. */
 export const spikeProfile = (t, cusp = false) => {
   const s = 1 - Math.max(0, Math.min(1, t));
-  // (a cone point: the figure's own law, gl3.js spikeRings. A cusp: a horn, thinner toward its end.)
+  // (a cone point: the figure's own law, gl3-figure.js spikeRings. A cusp: a horn, thinner toward its end.)
   return cusp ? Math.pow(s, 2.6) : Math.pow(s, 1.5);
 };
 
