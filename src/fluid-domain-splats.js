@@ -11,7 +11,7 @@ import { scaleAt as chartScaleAt } from './chart.js';
 import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
 import { tcViewInto, tcMoves, tcLocate } from './tc-kernel.js';
-import { dot3, norm3, det3, transpose3, apply3, mul3 } from './gl-math.js';
+import { dot3, norm3, det3, transpose3, apply3, mul3, maxAbsDiff3 } from './gl-math.js';
 
 export const MAX_SPLAT_COPIES = 12;
 
@@ -424,15 +424,6 @@ function psuToSO21Local(g) {
   ];
 }
 
-function maxDiff9(A, B) {
-  let m = 0;
-  for (let i = 0; i < 9; i++) {
-    const d = Math.abs(A[i] - B[i]);
-    if (d > m) m = d;
-  }
-  return m;
-}
-
 /** Exact frame-delta counterpart to `picToDomBefore` using `exactStepMat` (prevents small-domain tile aliasing). */
 export function picToDomBeforeExact(now, was, exactStepMat, domain = null) {
   if (!now) return null;
@@ -488,8 +479,8 @@ export function picToDomBeforeExact(now, was, exactStepMat, domain = null) {
     if (Array.isArray(exactStepMat) || ArrayBuffer.isView(exactStepMat)) {
       if (exactStepMat.length === 9) {
         if (was && was.view) {
-          if (maxDiff9(exactStepMat, was.view) < 1e-4) viewBefore = exactStepMat;
-          else if (maxDiff9(mul3(exactStepMat, was.view), now.view) < 1e-4) viewBefore = mul3(transpose3(exactStepMat), now.view);
+          if (maxAbsDiff3(exactStepMat, was.view) < 1e-4) viewBefore = exactStepMat;
+          else if (maxAbsDiff3(mul3(exactStepMat, was.view), now.view) < 1e-4) viewBefore = mul3(transpose3(exactStepMat), now.view);
           else viewBefore = exactStepMat;
         } else {
           viewBefore = exactStepMat;

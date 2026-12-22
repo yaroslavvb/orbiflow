@@ -3,8 +3,8 @@
 // rosette dots, bare surfaces), aiming asymmetrically and lending coarse rim features to inner `moved` stand-ins.
 // Pure ES module (zero DOM/WebGL); outputs fluid-gl.js splat packets.
 
-import { mul, apply, mdot, toDisc, horo, rot, coordOn, det, dist, frameToward, ORIGIN } from './hyp.js';
-import { det3 } from './gl-math.js';
+import { mul, apply, mdot, toDisc, horo, rot, coordOn, det, dist, frameToward, FLIP_X, I3, ORIGIN, TAU } from './hyp.js';
+import { det3, mix3, transpose3 } from './gl-math.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
 import { TileSet, coshGap, tileHere } from './tree.js';
@@ -135,8 +135,6 @@ export function tcRecolour(n, rgb, perm) {
   return i === 0 ? [mx, t, p] : i === 1 ? [q, mx, p] : i === 2 ? [p, mx, t] : i === 3 ? [p, q, mx] : i === 4 ? [t, p, mx] : [mx, p, q];
 }
 
-const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const transpose = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
 const invE = (M) => { const a = M[0], b = M[1], x = M[2], c = M[3], d = M[4], y = M[5]; return [a, c, -(a * x + c * y), b, d, -(b * x + d * y), 0, 0, 1]; };
 const wrap01 = (x) => { const r = x - Math.floor(x); return r >= 1 || r < 0 ? 0 : r; };
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -190,7 +188,6 @@ export function bodyArea(model) {
 // Metric floor for identifying coincident hyperboloid scene copies (accounts for slider drift scaling with h).
 const SELF = (h) => Math.max(0.02, 3e-5 * h);
 
-const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
 const BESIDE = [0, Math.sinh(0.5), Math.cosh(0.5)];
 
 // Reusable scratch buffers for fast hyperbolic anchor extraction (avoids full scene() + segs/lines/funnels work)
@@ -771,24 +768,8 @@ function anchorsIn(model, domain, sc = null) {
   } else {
     anchors = hyperbolicAnchors(model);
   }
-  const P2D = K === 'H' ? picToDomMatrix(model, domain).M : K === 'E' ? invE(model.st.view) : transpose(model.st.view || I3);
+  const P2D = K === 'H' ? picToDomMatrix(model, domain).M : K === 'E' ? invE(model.st.view) : transpose3(model.st.view || I3);
   return { anchors, P2D };
-}
-
-function mapFeatureFrames(model, domain, sc, frame) {
-  if (!model || !domain || model.kind === 'B') return [];
-  const { anchors, P2D } = anchorsIn(model, domain, sc);
-  const out = [];
-  for (const a of anchors || []) {
-    const D = mul(P2D, a.B);
-    if (D.every(Number.isFinite)) out.push(frame(a, D));
-  }
-  return out;
-}
-
-/** Feature identity, position and heading, without computing line periods for Waves. */
-export function featureFrames(model, domain, sc = null) {
-  return mapFeatureFrames(model, domain, sc, ({ kind, fi, sub, order }, D) => ({ kind, fi, sub, order, D }));
 }
 
 /**
@@ -806,7 +787,12 @@ export function jetFrames(model, domain, sc = null) {
   const lined = (k) => k === 'mirror' || k === 'cross' || k === 'funnel' || k === 'halfFunnel' || k === 'port' || k === 'round' || k === 'end';
   // (a point beside the line: `along` it from the frame's origin, then `off` to its left)
   const beside = (F, along, off) => apply(mul(F, mul(step(along), mul(rot(Math.PI / 2), step(off)))), [0, 0, 1]);
-  return mapFeatureFrames(model, domain, sc, (a, D) => {
+  if (!model || !domain || model.kind === 'B') return [];
+  const { anchors, P2D } = anchorsIn(model, domain, sc);
+  const out = [];
+  for (const a of anchors || []) {
+    const D = mul(P2D, a.B);
+    if (!D.every(Number.isFinite)) continue;
     let whole = 0;
     if (lined(a.kind)) {
       // (the line's own length where the surface says it; on a flat surface the shortest translation along it; on
@@ -837,8 +823,9 @@ export function jetFrames(model, domain, sc = null) {
         whole = tries.find((w) => sameOrbit(domain, home, beside(D, w, off))) || (K === 'S' ? TAU : base);
       }
     }
-    return { kind: a.kind, fi: a.fi, order: a.order, sub: a.sub || 0, D, len: a.len || 0, side: a.side, whole };
-  });
+    out.push({ kind: a.kind, fi: a.fi, order: a.order, sub: a.sub || 0, D, len: a.len || 0, side: a.side, whole });
+  }
+  return out;
 }
 
 /**
@@ -1412,7 +1399,6 @@ export function easeJets(set, dt) {
 /** How long the waves of a jet's push and of its sway are (seconds). */
 const WAVE_SEC = 5.3, SWAY_SEC = 7.9;
 
-const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const smooth = (x) => x * x * (3 - 2 * x);
 
 /** How long a well's ink takes to go from one tone of its colour to the other and back (seconds). */

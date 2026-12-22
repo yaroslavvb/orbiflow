@@ -3,8 +3,8 @@
 // for the Fluid print across all hyperbolic orbifolds and flat 2222. Pure ES module (zero DOM/WebGL).
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { ORIGIN, mdot, unitPt, mul, mulInto, apply, inv, invInto, det, toDisc, toOrigin, tidy, tidyInto, horo, ty } from './hyp.js';
-import { geometry, TileSet, areaOf, inCollar, keyOf, cusped, tx, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
+import { FLIP_X, FLIP_Y, ORIGIN, unitPt, mul, mulInto, apply, inv, invInto, det, toDisc, toOrigin, tidy, tidyInto, triArea, horo, tx, ty } from './hyp.js';
+import { geometry, TileSet, areaOf, inCollar, keyOf, cusped, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { Seen, acquireSeen, releaseSeen, foldPoint } from './fluid-domain-splats.js';
 import { norm3 } from './gl-math.js';
 import { scrollIsometry } from './scroll-frame.js';
@@ -71,7 +71,7 @@ import { defaultEuclid, modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, RO
 export const ROSETTE_RIM = 0.96;
 export const ROSETTE_FADE = ROSETTE_VIEW / (0.5 * ROSETTE_CELL);
 export const ROSETTE_SYMS = ROSETTE_FLUID_MAX;
-import * as sphereMod from './sphere.js';
+import { sphereGroup } from './sphere.js';
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 
 export { MAX_FLUID_WALLS };
@@ -83,8 +83,6 @@ const NUDGE_X = 0.137;
 const NUDGE_Y = 0.059;
 const NUDGE_FLAT_Y = 0.15;
 const SQRT3 = Math.sqrt(3);
-const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
-const FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
 const wrap01Tol = (x) => {
   const r = x - Math.floor(x);
@@ -141,19 +139,11 @@ const kleinToHyp = (q) => {
   return [q[0] * k, q[1] * k, k];
 };
 
-function triAreaHyp(a, b, c) {
-  const d =
-    a[0] * (b[1] * c[2] - b[2] * c[1]) -
-    a[1] * (b[0] * c[2] - b[2] * c[0]) +
-    a[2] * (b[0] * c[1] - b[1] * c[0]);
-  return 2 * Math.atan2(d, 1 - mdot(a, b) - mdot(b, c) - mdot(c, a));
-}
-
 function polyAreaHyp(verts) {
   if (verts.length < 3) return 0;
   let sum = 0;
   for (let i = 1; i + 1 < verts.length; i++) {
-    sum += triAreaHyp(verts[0], verts[i], verts[i + 1]);
+    sum += triArea(verts[0], verts[i], verts[i + 1]);
   }
   return Math.abs(sum);
 }
@@ -360,19 +350,6 @@ export function domainShapeKey(model) {
     })
     .join('|');
   return `H|${sigText(model)}${tcs}|${pantsKey}|${cutsKey}`;
-}
-
-function fallbackSphereGroup(st) {
-  const group = (st.group || []).map((g) => (g && g.M ? g.M.slice() : g.slice()));
-  let p0 = null;
-  if (typeof sphereMod.commasSphere === 'function') {
-    const sc = sphereMod.commasSphere(st);
-    if (sc && sc.polys && sc.polys.length && sc.polys[0].center) {
-      p0 = norm3(sc.polys[0].center);
-    }
-  }
-  if (!p0) p0 = norm3([0.35, 0.25, 0.9]);
-  return { group, p0 };
 }
 
 /**
@@ -637,7 +614,7 @@ export function tcPlanOn(model, base) {
   const sig = tcSigOf(model);
   if (!tcApplies(sig)) return null;
   if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a colouring of its own.', index: 1 }); return null; }
-  try { return tcPlan(base, sig, tcLinkOf(model), true); } catch (err) { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
+  try { return tcPlan(base, sig, tcLinkOf(model), true); } catch { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }
 
 /**
@@ -661,8 +638,8 @@ export function buildFluidDomain(model) {
   if (tcRefused && tcRefused.sig === sig && tcRefused.uid === uid && tcRefused.key !== base.key && tcNow() - tcRefused.at < tcRetryMs) return base;
   if (model.st && model.st.colorSym) return refuse('This surface has a colouring of its own.');
   const link = tcLinkOf(model);
-  let plan = null;
-  try { plan = tcPlan(base, sig, link); } catch (err) { return refuse('The offsets could not be worked out on this surface.'); }
+  let plan;
+  try { plan = tcPlan(base, sig, link); } catch { return refuse('The offsets could not be worked out on this surface.'); }
   if (!plan) { if (tcInfo().sig === sig && tcInfo().problem) tcRefused = { sig, uid, key: base.key, at: tcNow() }; return base; }
   tcRefused = null;
   if (plan.kind === 'S') return plan.domain;
@@ -1210,9 +1187,7 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
   const key = domainShapeKey(model);
 
   if (model.kind === 'S') {
-    const sg = typeof sphereMod.sphereGroup === 'function'
-      ? sphereMod.sphereGroup(model.st)
-      : fallbackSphereGroup(model.st);
+    const sg = sphereGroup(model.st);
     const group = (sg.group || []).map((g) => (g && g.M ? g.M.slice() : g.slice()));
     const p0 = norm3(sg.p0 || [0.35, 0.25, 0.9]);
     if (!group.length) return null;
@@ -1331,7 +1306,7 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
     const trimmed = collectPolyWalls(els, finalPoly, true);
     if (!trimmed) return null;
 
-    const [rMaxKlein, rMaxP0] = polyMaxRadii(finalPoly);
+    const [, rMaxP0] = polyMaxRadii(finalPoly);
     let rMaxP = rMaxP0;
     if (!(rMaxP > 0)) {
       const wZ0 = trimmed[0].w[2];
