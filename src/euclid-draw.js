@@ -7,7 +7,7 @@
 import { projectEuclidInto, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
 import { BAND } from './euclidean.js';
 import {
-  markShape, marked, isRingOrder, markBadge, MARK_UNIT,
+  markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
@@ -1102,15 +1102,9 @@ export function createEuclidDrawer(labelTracker) {
       fn(px, py, k, 1, fade);
     };
 
-    const dirOf = (c) => {
-      if (!c.T) return [1, 0];
-      const C = c.corner ? null : markFrames && markFrames[c.f];
-      const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0;
-      return [c.T[0] * c0 + c.T[1] * c3, c.T[3] * c0 + c.T[4] * c3];
-    };
     // (a point's mark into a path, turned as its copy is: the angle; a point without a shape, or too small to show one, is a dot: null)
     const traceMark = (target, c, ord, px, py, r) => {
-      const ang = marked(ord) && r >= MARK_SHAPE_MIN && c.T ? euclidMarkAngle(G, c.p, dirOf(c)) : null;
+      const ang = marked(ord) && r >= MARK_SHAPE_MIN && c.T ? euclidMarkAngle(G, c.p, markHeading(c, markFrames, [1, 0])) : null;
       if (target && ang !== null) markShape(target, ord, px, py, r, ang);
       else if (target) { target.moveTo(px + r, py); target.arc(px, py, r, 0, TAU); }
       return ang;

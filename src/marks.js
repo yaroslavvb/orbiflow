@@ -2,7 +2,7 @@
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
 import { projectEuclidInto } from './euclid-chart.js';
-import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
 
@@ -85,9 +85,9 @@ export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
   return { r: Math.max(minR, rawR), rawR, alpha: t * (0.4 + 0.6 * t) };
 }
 
-/** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. */
-export const largeMarkSize = (k, kRef, unit) => markLocalRadius(k, kRef, 1.3 * unit, { maxR: 8.5 });
-export const plainMarkSize = (k, kRef, unit, beside) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { maxR: beside ? 0.8 * MARK_MAX : MARK_MAX });
+/** That size for a mark drawn large, as a cut's own features are (o.mark), and for the others: smaller `beside` large ones. pen: what a pixel of the picture at zoom 1 is there. */
+export const largeMarkSize = (k, kRef, unit, pen = 1) => markLocalRadius(k, kRef, 1.3 * unit, { pen, maxR: 8.5 });
+export const plainMarkSize = (k, kRef, unit, beside, pen = 1) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { pen, maxR: beside ? 0.8 * MARK_MAX : MARK_MAX });
 
 /**
  * Local screen pattern scale (CSS px per surface unit) at screen coordinate `(x, y)` for chart geometry `G`.
@@ -136,8 +136,8 @@ export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize
   return sz >= minSize ? sz : 0;
 }
 
-/** How the 2D painters lay a line's arrowheads (px): 6.2 large where the pattern is as large as it gets, 85 apart. */
-export const markArrowOpts = (kind, G, scaleE) => ({ size: 6.2, sizeAt: (x, y) => markArrowSize(kind, G, x, y, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 });
+/** How a line's arrowheads are laid (px): `size` large where the pattern is as large as it gets, none smaller than `least`, 85 apart. */
+export const markArrowOpts = (kind, G, scaleE, size = 6.2, least = 1.1) => ({ size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 20, edgeMargin: 16 });
 
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
@@ -305,6 +305,21 @@ export function markAngle(hyp, T, C, p) {
   return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
 }
 
+/** A point's own frame in its pair of pants, by which its mark is turned (`frames`: commas.js framesOf); null for a corner, which its copy's frame turns. */
+const ownFrame = (c, frames) => (c.corner ? null : frames && frames[c.f]);
+/** How far the mark of the cone or corner `c` is turned on the screen: in the hyperbolic plane (hyp), seen in the chart G, or in the plane. */
+export function markTurn(c, frames, hyp, chart, uhpAngle, G) {
+  const C = ownFrame(c, frames);
+  return hyp ? markAngleChart(chart, uhpAngle, c.T, C, c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, C, c.p);
+}
+/** The heading of that mark as a direction of the plane, into `out`. */
+export function markHeading(c, frames, out) {
+  const T = c.T, C = ownFrame(c, frames), c0 = C ? C[0] : 1, c3 = C ? C[3] : 0;
+  out[0] = T[0] * c0 + T[1] * c3;
+  out[1] = T[3] * c0 + T[4] * c3;
+  return out;
+}
+
 /**
  * The same shape as an SVG path, about (0, 0), for a mark that stands in a line of text or beside a name (the
  * figure's tips), as it is printed in a table of symbols: a lens lying on its side, a triangle or a pentagon with a
@@ -357,6 +372,11 @@ export const transInk4 = (dark, fluid = false) => glInk(inkIn(TRANS_INK, dark, f
 /** The glides' ink: the globe's, and the plane's where no fluid runs. */
 export const glideInk = (dark, fluid = false) => cssInk(inkIn(GLIDE_INK, dark, fluid));
 export const planeGlideInk = (dark) => (dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)');
+/** The ink of a crosscap's line in the hyperbolic plane, and of an arc's. */
+export const crossInk = (dark) => (dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)');
+export const arcInk = (dark) => (dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)');
+/** The line round a point's mark over a fluid. */
+export const markRimInk = (dark) => (dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)');
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
 export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
 export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');

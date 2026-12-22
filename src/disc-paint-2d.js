@@ -11,11 +11,11 @@
 
 import { mcross, mdot, unitLn, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
-  markShape, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
+  markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
+  mirrorInk, transInk, planeGlideInk, crossInk, arcInk, markRimInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, rimInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadsPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -396,7 +396,7 @@ const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
 export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid) {
   if (isFluid) {
     ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
-    ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)';
+    ctx.strokeStyle = markRimInk(dark);
     ctx.globalAlpha = mult;
     ctx.stroke(path);
   }
@@ -484,12 +484,6 @@ function projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, out) {
   if (!hypK) { out[0] = cx + scaleE * pt[0]; out[1] = cy - scaleE * pt[1]; out[2] = scaleE; return; }
   if (isDisc) { const k = Rpx / (1 + pt[2]); out[0] = cx + k * pt[0]; out[1] = cy - k * pt[1]; out[2] = k; return; }
   projectInto(G, pt, out);
-}
-
-/** How far the mark of the cone or corner `c` is turned on the screen; `frames`: the features' own (commas.js framesOf). */
-function markTurn(c, frames, hypK, chart, uhpAngle, G) {
-  const C = c.corner ? null : frames && frames[c.f];
-  return hypK ? markAngleChart(chart, uhpAngle, c.T, C, c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, C, c.p);
 }
 
 /**
@@ -1684,7 +1678,7 @@ export function createDiscPaint2D() {
     }
     const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInk = transInk(dark, isFluid);
-    const cInk = dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)';
+    const cInk = crossInk(dark);
     const mW = isFluid ? 1.1 : 1.3;
     if (hasMirrors || hasCross || hasTrans || hasArcs || selMirrors.length) p.generatorStroke = true;
     if (hasMirrors) { ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(mirrorPath); }
@@ -1696,7 +1690,7 @@ export function createDiscPaint2D() {
       strokeDashed(ctx, crossPath, hasCrossSolid ? crossSolid : null, 7 / 12, mW, cInk);
       ctx.fillStyle = cInk; ctx.fill(crossHeads);
     }
-    if (hasArcs) strokeDashed(ctx, arcPath, arcSolid, 3 / 8, 1.05, dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)');
+    if (hasArcs) strokeDashed(ctx, arcPath, arcSolid, 3 / 8, 1.05, arcInk(dark));
     for (const sp of selMirrors) strokeChosen(ctx, sp, mW, mInk, dark);
   }
 

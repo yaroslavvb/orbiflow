@@ -2,13 +2,14 @@
 
 import { isOutlineOnlyCollar } from './prints.js';
 import {
-  MARK_MAX, MARK_SHAPE_MIN, markRefScale, markLocalRadius, markArrowSize,
-  marked, markAngle, MARK_UNIT, MARK_FADE, MIRROR_INK, mirrorInk4, transInk4,
+  MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markArrowOpts,
+  marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, MARK_FADE,
+  mirrorInk4, transInk4, glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk,
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   hypLineArrowPlacements, euclidLineArrowPlacements,
 } from './marks.js';
-import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
 import { BAND, FRIEZE_PERIOD } from './euclidean.js';
 import { discLine } from './arcs.js';
@@ -27,18 +28,13 @@ export const LINE_STRIP_VERTS = (LINE_STRIP_SEGS + 1) * 2;
 const DEFAULT_CENTER_PT = [0, 0, 1];
 const DEFAULT_INK_DARK = [0.91, 0.91, 0.93];
 const DEFAULT_INK_LIGHT = [0.133, 0.133, 0.165];
-const HI_DARK = [1, 214 / 255, 64 / 255, 0.9];
-const HI_LIGHT = [1, 196 / 255, 0, 0.95];
-const HI_CUSP_DARK = [1, 214 / 255, 64 / 255, 0.95];
-const HI_CUSP_LIGHT = [1, 196 / 255, 0, 0.98];
-const OPEN_FILL_DARK = [90 / 255, 140 / 255, 145 / 255, 0.11];
-const OPEN_FILL_LIGHT = [0, 114 / 255, 178 / 255, 0.065];
-const OPEN_FILL_FLUID_DARK = [90 / 255, 140 / 255, 145 / 255, 0.08];
-const OPEN_FILL_FLUID_LIGHT = [0, 114 / 255, 178 / 255, 0.05];
-const CROSS_COL_E_DARK = [235 / 255, 196 / 255, 136 / 255, 0.72];
-const CROSS_COL_E_LIGHT = [130 / 255, 78 / 255, 38 / 255, 0.62];
-const CROSS_COL_E_FLUID_DARK = [232 / 255, 200 / 255, 140 / 255, 0.46];
-const CROSS_COL_E_FLUID_LIGHT = [120 / 255, 76 / 255, 40 / 255, 0.42];
+/** An ink of marks.js as numbers from 0 to 1, by night and by day: made once. */
+const inksOf = (css) => ({ night: parseCssColor(css(true)), day: parseCssColor(css(false)) });
+const inkOf = (inks, dark) => (dark ? inks.night : inks.day);
+const GLOW = inksOf(glowInk), MARK_GLOW = inksOf(markGlowInk), MARK_RIM = inksOf(markRimInk);
+const BEYOND = inksOf(beyondInk), BEYOND_FLUID = inksOf((dark) => beyondInk(dark, true));
+const GLIDE_E = inksOf(planeGlideInk), GLIDE_E_FLUID = inksOf((dark) => glideInk(dark, true));
+const CROSS_H = inksOf(crossInk), ARC_H = inksOf(arcInk);
 const RING_TINT_SEGS = 128;
 const RING_COS = new Float32Array(RING_TINT_SEGS + 1);
 const RING_SIN = new Float32Array(RING_TINT_SEGS + 1);
@@ -47,14 +43,6 @@ for (let i = 0; i <= RING_TINT_SEGS; i++) {
   RING_COS[i] = Math.cos(a);
   RING_SIN[i] = Math.sin(a);
 }
-const mirrorInk4Fluid = (dark) => {
-  const c = MIRROR_INK[dark ? 'nightFluid' : 'dayFluid'];
-  return [c[0] / 255, c[1] / 255, c[2] / 255, c[3]];
-};
-const CROSS_COL_H_DARK = [235 / 255, 196 / 255, 136 / 255, 0.78];
-const CROSS_COL_H_LIGHT = [130 / 255, 78 / 255, 38 / 255, 0.70];
-const ARC_COL_H_DARK = [190 / 255, 206 / 255, 214 / 255, 0.48];
-const ARC_COL_H_LIGHT = [60 / 255, 76 / 255, 92 / 255, 0.42];
 /** How strong the faint outline of a piece is under the prints of figures. */
 const OUTLINE_STRENGTH = 0.42;
 /**
@@ -300,10 +288,7 @@ function drawEuclidOpenTintLayer(ctx, frame) {
       const { gl, kagomePolyP, kagomeVbo, kagomeVao } = ctx;
       uploadSubBuf(gl, kagomeVbo, out, w);
       bindChartProgram(ctx, frame, kagomePolyP, kagomeVao);
-      const baseFill = isFluidMarks
-        ? (dark ? OPEN_FILL_FLUID_DARK : OPEN_FILL_FLUID_LIGHT)
-        : (dark ? OPEN_FILL_DARK : OPEN_FILL_LIGHT);
-      const openFill = toColor4Over(baseFill, sharpLinear, gRgb, gCol);
+      const openFill = toColor4Over(inkOf(isFluidMarks ? BEYOND_FLUID : BEYOND, dark), sharpLinear, gRgb, gCol);
       gl.uniform4f(kagomePolyP.u.uColor, openFill[0], openFill[1], openFill[2], openFill[3]);
       gl.drawArrays(gl.TRIANGLES, 0, w / 3);
     }
@@ -334,7 +319,7 @@ function drawEuclidOpenTintLayer(ctx, frame) {
     gl.useProgram(flatP.prog);
     gl.bindVertexArray(flatVao);
     gl.uniform2f(flatP.u.uSize, W, H);
-    const openFill = toColor4Over(dark ? OPEN_FILL_DARK : OPEN_FILL_LIGHT, sharpLinear, gRgb, gCol);
+    const openFill = toColor4Over(inkOf(BEYOND, dark), sharpLinear, gRgb, gCol);
     gl.uniform4f(flatP.u.uColor, openFill[0], openFill[1], openFill[2], openFill[3]);
     gl.drawArrays(gl.TRIANGLES, 0, openCount * 6);
   }
@@ -1169,12 +1154,7 @@ function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) 
   const ringHalf = Ge.ringHalf || DEFAULT_RING_HALF;
   const halfWMir = fluidRing ? 0.55 : 0.65;
   const halfWCr = fluidRing ? 0.55 : 0.625;
-  const crossColE = toColor4Over(
-    fluidRing
-      ? (dark ? CROSS_COL_E_FLUID_DARK : CROSS_COL_E_FLUID_LIGHT)
-      : (dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT),
-    sharpLinear, gRgb, gCol,
-  );
+  const crossColE = toColor4Over(inkOf(fluidRing ? GLIDE_E_FLUID : GLIDE_E, dark), sharpLinear, gRgb, gCol);
   const pushChord = (P, Q, halfW, col, dashOn, dashOff) => {
     projectEuclidInto(Ge, P, _pA);
     projectEuclidInto(Ge, Q, _pB);
@@ -1236,7 +1216,7 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen } = frame;
   const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
   const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
-  const crossColE = toColor4Over(dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT, sharpLinear, gRgb, gCol);
+  const crossColE = toColor4Over(inkOf(GLIDE_E, dark), sharpLinear, gRgb, gCol);
   const specE = euclidDashSpec(scaleE / Math.max(1e-6, frame.zoom || 1), false);
   const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, frame.zoom || 1), 85);
   const eView = frame.view || frame.model?.st?.view || null;
@@ -1253,11 +1233,7 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
     if (withArrows) {
       const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
       if (seg) {
-        const minSz = 1.1 * pen;
-        pushPlacedArrows(arrowInsts, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, {
-          size: 6.2 * pen,
-          sizeAt: (px, py) => markArrowSize('E', G, px, py, 6.2 * pen, scaleE, minSz),
-        }), col);
+        pushPlacedArrows(arrowInsts, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, markArrowOpts('E', G, scaleE, 6.2 * pen, 1.1 * pen)), col);
       }
     }
   };
@@ -1284,8 +1260,8 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
 function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const { W, H, G, isUhp, isBand, isKlein, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
   const halfWidth = frame.fluidMarks ? 0.55 : 0.65;
-  const crossColH = toColor4Over(dark ? CROSS_COL_H_DARK : CROSS_COL_H_LIGHT, sharpLinear, gRgb, gCol);
-  const arcColH = toColor4Over(dark ? ARC_COL_H_DARK : ARC_COL_H_LIGHT, sharpLinear, gRgb, gCol);
+  const crossColH = toColor4Over(inkOf(CROSS_H, dark), sharpLinear, gRgb, gCol);
+  const arcColH = toColor4Over(inkOf(ARC_H, dark), sharpLinear, gRgb, gCol);
   const vTopUhp = (G.y0 + 8) / G.S;
   const baseHyp = hypBasePx(G);
   const hypAnchors = frame.scene && frame.model ? getHypLineAnchors(frame.scene, frame.model) : null;
@@ -1345,22 +1321,18 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   };
 
   const pushHypArrows = (item, rawN, orient, size, col) => {
-    const anc = hypAnchors && hypAnchors.get(item), minSz = 1.1 * pen;
+    const anc = hypAnchors && hypAnchors.get(item), arrowOpts = markArrowOpts('H', G, scaleE, size, 1.1 * pen);
     if (anc) {
       const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
       const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
-      pushPlacedArrows(arrowInsts, hypLineArrowPlacements(G, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp, isBand, isKlein }, rawN, orient, aSpec, s0, {
-        size,
-        sizeAt: (px, py) => markArrowSize('H', G, px, py, size, scaleE, minSz),
-      }), col);
+      pushPlacedArrows(arrowInsts, hypLineArrowPlacements(G, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp, isBand, isKlein }, rawN, orient, aSpec, s0, arrowOpts), col);
     } else {
       const runs = hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, rawN, orient);
-      const arrowOpts = { spacing: 85, minLen: 20, edgeMargin: 16 };
       for (let r = 0; r < runs.length; r++) {
         const placed = polylineArrowPlacements(runs[r], arrowOpts);
         for (let k = 0; k < placed.length; k++) {
           const pk = placed[k];
-          const sz = markArrowSize('H', G, pk.x, pk.y, size, scaleE, minSz);
+          const sz = arrowOpts.sizeAt(pk.x, pk.y);
           if (sz > 0) arrowInsts.push({ x: pk.x, y: pk.y, r: sz, ang: pk.ang, col });
         }
       }
@@ -1480,10 +1452,8 @@ function drawLinesAndIdealLayer(ctx, frame) {
   };
 
   const fluidRing = !!(isEuclidRing && (isFluidMarks || frame.fluidMarks));
-  const mirrorFallback = fluidRing ? mirrorInk4Fluid(dark) : mirrorInk4(dark, frame.fluidMarks && !isEuclid);
-  const mirrorCol = toColor4Over(parseCssColor(mirrorInk, mirrorFallback), sharpLinear, gRgb, gCol);
-  const transColBase = transInk4(dark, frame.fluidMarks || fluidRing);
-  const transCol = toColor4Over([transColBase[0], transColBase[1], transColBase[2], transColBase[3]], sharpLinear, gRgb, gCol);
+  const mirrorCol = toColor4Over(parseCssColor(mirrorInk, mirrorInk4(dark, fluidRing || (frame.fluidMarks && !isEuclid))), sharpLinear, gRgb, gCol);
+  const transCol = toColor4Over(transInk4(dark, frame.fluidMarks || fluidRing), sharpLinear, gRgb, gCol);
   const arrowInsts = [];
 
   if (isEuclidRing) hasRingCircles = layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst);
@@ -1517,7 +1487,7 @@ function drawLinesAndIdealLayer(ctx, frame) {
 /** The dots of the cusps on the rim, and by each large enough the arc that turns about it. */
 function drawIdealCusps(ctx, frame) {
   const { W, H, G, isUhp, isBand, dark, sharpLinear, gRgb, gCol, inkLin, ideal, selC, useCull } = frame;
-  const hiCuspCol = toColor4Over(dark ? HI_CUSP_DARK : HI_CUSP_LIGHT, sharpLinear, gRgb, gCol);
+  const hiCuspCol = toColor4Over(inkOf(MARK_GLOW, dark), sharpLinear, gRgb, gCol);
   let hiCount = 0;
   const inkItems = [], cuspArrows = [];
   for (let i = 0; i < ideal.length; i++) {
@@ -1580,7 +1550,7 @@ function drawConesLayer(ctx, frame) {
   const { _p3 } = ctx;
 
   const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks));
-  const outline = fluid && toColor4Over(frame.dark ? [12 / 255, 18 / 255, 17 / 255, 0.72] : [1, 1, 1, 0.78], sharpLinear, gRgb, gCol);
+  const outline = fluid && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
   const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], fluid ? 0.85 : MARK_FADE], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
@@ -1593,16 +1563,7 @@ function drawConesLayer(ctx, frame) {
   const shapeOf = (c, r) => {
     const nn = orders ? orders[c.f] : 0;
     if (!marked(nn) || r < MARK_SHAPE_MIN || !c.T) return [0, 0];
-    if (isEuclidRing) {
-      const C = c.corner ? null : frames && frames[c.f];
-      const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0;
-      ringDir[0] = c.T[0] * c0 + c.T[1] * c3;
-      ringDir[1] = c.T[3] * c0 + c.T[4] * c3;
-      return [nn, euclidMarkAngle(euclidGeom, c.p, ringDir)];
-    }
-    return [nn, isEuclid
-      ? markAngle(false, c.T, c.corner ? null : frames && frames[c.f], c.p)
-      : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p, !!G.upright, G.deep || null)];
+    return [nn, isEuclidRing ? euclidMarkAngle(euclidGeom, c.p, markHeading(c, frames, ringDir)) : markTurn(c, frames, !isEuclid, G.chart, G.uhpAngle, G)];
   };
   const projectCone = (p) => {
     if (isEuclidRing) {
@@ -1614,11 +1575,11 @@ function drawConesLayer(ctx, frame) {
   };
   for (let i = 0; i < cones.length; i++) {
     const c = cones[i];
-    if ((c.port && !c.corner) || (c.corner && !(orders && marked(orders[c.f])))) continue;
+    if (isPort(c) || isBend(c, orders)) continue;
     if (mark && mark.has(c.f)) { bigList.push(c); continue; }
     if (!projectCone(c.p)) continue;
     const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
-    const rRes = markLocalRadius(_p3[2], kRef, (mark ? 0.8 : 1) * u, { pen, maxR: mark ? 0.8 * MARK_MAX : MARK_MAX });
+    const rRes = plainMarkSize(_p3[2], kRef, u, mark, pen);
     if (!(rRes.alpha > 0)) continue;
     const rad = rRes.r;
     const [nn, ang] = shapeOf(c, rad);
@@ -1635,7 +1596,7 @@ function drawConesLayer(ctx, frame) {
     const c = bigList[i];
     if (!projectCone(c.p)) continue;
     const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
-    const rRes = markLocalRadius(_p3[2], kRef, 1.3 * u, { pen, maxR: 8.5 });
+    const rRes = largeMarkSize(_p3[2], kRef, u, pen);
     if (!(rRes.alpha > 0)) continue;
     const r2 = rRes.r;
     const fc = toColor3(safeHexRgb(colors[c.f], inkRgb), sharpLinear);
@@ -1663,7 +1624,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
 
   const gRgb = parseHexRgb(params.ground), gCol = fluidMarks ? null : toColor3(gRgb, sharpLinear);
   const edgeRgb = parseHexRgb(params.edge);
-  const hiCol = toColor4Over(params.dark ? HI_DARK : HI_LIGHT, sharpLinear, gRgb, gCol);
+  const hiCol = toColor4Over(inkOf(GLOW, params.dark), sharpLinear, gRgb, gCol);
   const inkRgb = safeHexRgb(params.ink, params.dark ? DEFAULT_INK_DARK : DEFAULT_INK_LIGHT);
   const inkLin = toColor3(inkRgb, sharpLinear);
 
