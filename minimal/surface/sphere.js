@@ -1,6 +1,6 @@
 // The finite groups by Conway type. Each gives its generating motions, an
 // observer off every axis and the named points.
-import { I3, TAU, apply, cross, inv, mul, rotation, spaces, unit } from '../math.js';
+import { I3, TAU, apply, cross, det, inv, mul, rotation, spaces, unit } from '../math.js';
 import { marker, triangular } from './cell.js';
 
 const { S } = spaces,
@@ -104,8 +104,32 @@ function savedView(v) {
   return I3.map((c, i) => c + 2 * (square[i] - w * skew[i]));
 }
 
+// The quaternion of a turn. A reflected camera has none.
+function viewOf(m) {
+  if (det(m) < 0) return;
+  const [a, b, c, d, e, f, g, h, i] = m,
+    w = Math.sqrt(Math.max(0, 1 + a + e + i)) / 2;
+  const q =
+    w > 0.1
+      ? [h - f, c - g, d - b].map((x) => x / (4 * w)).concat(w)
+      : largest(m);
+  // The reader turns by the opposite of the usual sign of w.
+  return [q[0], q[1], q[2], -q[3]].map((x) => +x.toFixed(10)).join('_');
+}
+// Near a half turn take the axis from the largest diagonal entry.
+function largest([a, b, c, d, e, f, g, h, i]) {
+  const k = [a, e, i].indexOf(Math.max(a, e, i));
+  const s = 2 * Math.sqrt(Math.max(1e-12, 1 + 2 * [a, e, i][k] - a - e - i));
+  const v = [
+    [s / 4, (b + d) / s, (c + g) / s, (h - f) / s],
+    [(b + d) / s, s / 4, (f + h) / s, (c - g) / s],
+    [(c + g) / s, (f + h) / s, s / 4, (d - b) / s],
+  ][k];
+  return v;
+}
+
 export function sphere({ sig, type, orders, mirrors }, { p, c, e }) {
   if (p != null || c != null || e != null) throw Error('Invalid parameters for ' + sig);
   const family = families[sig] ?? families[type];
-  return { opening: lateral, ...family(...orders, ...mirrors.flat()), savedView };
+  return { opening: lateral, ...family(...orders, ...mirrors.flat()), savedView, viewOf };
 }

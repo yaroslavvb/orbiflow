@@ -1,4 +1,6 @@
 import { chartShader } from './charts.js';
+import { folding } from './geometry.js';
+import { apply, mul, transpose } from './math.js';
 import { gpu } from './render/gpu.js';
 import signs from './render/marks.js';
 import smear from './render/smear.js';
@@ -26,14 +28,21 @@ const sample = `
 // and a time. From one to the next a point hardly moves in its tile, so each
 // folds on from the way that the last one took. Rounding grows along a way, so
 // a far point folds from the start.
+//
+// The cameras and the walls are given as the first camera sees them, and eye
+// takes that view back to the cell. A camera far out in a long cell would
+// otherwise fold in numbers of thousands, and in the eight digits of the card
+// the walls near the eye give each pixel a copy at random.
 const picture = `
   uniform vec2 size;
   uniform int count;
-  uniform mat3 camera[${maxSamples}];
+  uniform mat3 eye, camera[${maxSamples}], nearCross[MAX_WALLS];
+  uniform vec3 nearWalls[MAX_WALLS];
   uniform vec3 lens[${maxSamples}];
   uniform vec4 copies[${maxSamples}];
   uniform vec2 instants[${maxSamples}];
   uniform int more; // another pass follows, and takes light
+  ${folding('foldNear', 'nearWalls', 'nearCross')}
   Way way = here;
   vec3 shade(vec2 xy, int i) {
     vec2 z = (xy-lens[i].xy)*vec2(1.,-1.)/lens[i].z;
@@ -45,8 +54,9 @@ const picture = `
     s.pixel = sqrt(max(1e-12,step2*.5))/cellScale;
     s.tile = camera[i]*q;
     if (s.tile.z > 20.) way = here;
-    s.p = fold(s.tile,way,s.wall,s.edge);
-    s.transform = way.map;
+    s.p = eye*foldNear(s.tile,way,s.wall,s.edge);
+    s.tile = eye*s.tile;
+    s.transform = eye*way.map;
     vec4 copy = act(copies[i],way.word);
     s.edge = edgeDistance(s.edge)/cellScale;
     s.xy = tangent(local*s.p);
@@ -62,6 +72,19 @@ const picture = `
     light /= light.a;
     result = more == 1 ? light : vec4(colorOf(light.rgb),1.);
   }`;
+
+// The cameras and the walls as the first camera sees them, worked out in
+// doubles.
+function seen({ G, walls }, views) {
+  const eye = views[0].matrix,
+    back = G.inverse(eye);
+  return {
+    eye,
+    camera: views.map((v) => mul(back, v.matrix)),
+    nearWalls: walls.flatMap((w) => apply(transpose(eye), w.normal)),
+    nearCross: walls.map((w) => mul(back, mul(w.matrix, eye))),
+  };
+}
 
 export function renderer(canvas, run) {
   const watch = stopwatch(gpu(canvas).gl);
@@ -123,7 +146,7 @@ export function renderer(canvas, run) {
       dpr,
       count: views.length,
       more: light ? 1 : 0,
-      camera: views.map((v) => v.matrix),
+      ...seen(current.scene, views),
       lens: views.flatMap((v) => [...v.center, v.radius]),
       copies: views.flatMap((v) => v.copy),
       instants: views.flatMap((v) => [v.light, time - v.ago * delta]),

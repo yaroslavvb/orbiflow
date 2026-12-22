@@ -85,6 +85,21 @@ export function encode(state, pose) {
   return '#' + new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
 }
 
+// The same view in the full viewer, which keeps the place as a saved view and
+// leaves out what only this page has.
+const fullOnly = ['camera', 'shutter'];
+export function fullLink(state, pose, base) {
+  const link = new URLSearchParams(encode(state, pose).slice(1));
+  for (const key of fullOnly) link.delete(key);
+  const v = pose && state.scene.viewOf?.(pose.matrix);
+  if (v) {
+    link.set('v', v);
+    if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));
+    if (pose.pan.some((x) => Math.abs(x) > 5e-4)) link.set('pan', pose.pan.map((x) => +x.toFixed(4)).join('_'));
+  }
+  return base + '#' + link;
+}
+
 // A new surface brings its own choices. Any path or place chosen on the
 // last one is forgotten.
 const offers = (scene, prints) => ({

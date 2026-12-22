@@ -44,6 +44,26 @@ const colorActions = `
 // Each fold crosses the most violated wall, breaking ties by index.
 // Float shaders need a wider tolerance at a mirror than doubles do.
 const fold = { limit: 96, cpu: 1e-7, gpu: 1e-6 };
+
+// The fold of a point into the cell, by the walls and crossings named. The
+// picture folds by the same walls seen from its camera, so that rounding stays
+// small where the eye is, however far the camera stands from the middle.
+export const folding = (name, walls, cross) => `
+    vec3 ${name}(vec3 p, inout Way way, out int wall, out float edge) {
+      p = way.map*p;
+      for (int step = 0; step < ${fold.limit}; step++) {
+        edge = 1e5; wall = -1;
+        for (int i = 0; i < wallCount; i++) {
+          float d = -dot(${walls}[i],p);
+          if (d < edge) { edge = d; wall = i; }
+        }
+        if (edge >= -${fold.gpu}) break;
+        p = ${cross}[wall]*p;
+        way = Way(${cross}[wall]*way.map,act(way.word,shifts[wall]));
+      }
+      return p;
+    }`;
+
 export function rebase({ G, walls }, tc, pose) {
   let { matrix, copy } = pose;
   for (let step = 0; step < fold.limit; ++step) {
@@ -131,20 +151,7 @@ export function kernel(surface) {
     // walls on it do. Fold on from the end of the way so far.
     struct Way { mat3 map; vec4 word; };
     const Way here = Way(mat3(1.),vec4(0.,0.,1.,1.));
-    vec3 fold(vec3 p, inout Way way, out int wall, out float edge) {
-      p = way.map*p;
-      for (int step = 0; step < ${fold.limit}; step++) {
-        edge = 1e5; wall = -1;
-        for (int i = 0; i < wallCount; i++) {
-          float d = -dot(walls[i],p);
-          if (d < edge) { edge = d; wall = i; }
-        }
-        if (edge >= -${fold.gpu}) break;
-        p = crossWall[wall]*p;
-        way = Way(crossWall[wall]*way.map,act(way.word,shifts[wall]));
-      }
-      return p;
-    }`;
+    ${folding('fold', 'walls', 'crossWall')}`;
   const uniforms = (tc) => ({
     local,
     world,

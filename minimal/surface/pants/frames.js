@@ -6,6 +6,7 @@ import { endNamed, innermost, placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
 
 const right = TAU / 4;
+const round = (x) => +x.toFixed(10);
 const upright = (p, above) => H.frame(p, above, -right);
 
 // Center finite funnels on a short internal geodesic. Ignore translations
@@ -105,7 +106,24 @@ export function views(plan, pieces, base, faces) {
     // Invert the KAK factors individually, preserving the camera hand.
     return at(piece, compose(turned ? flip(1, -1) : I3, rotation(-b), slide(-d), rotation(-a)));
   }
-  return { opening, savedView };
+  // The saved view of a camera, from the nearest pair of pants: the full
+  // viewer reads the same words.
+  function viewOf(pose) {
+    const words = pieces.map((piece, index) => {
+      const local = placements(pieces, piece, I3).get(base.piece);
+      const seen = inverse(compose(local, inverse(base.map), pose)),
+        turned = H.hand(seen) < 0;
+      if (turned && !(plan.rims.length + plan.cross > 0)) return;
+      const upright = turned ? mul(seen, flip(1, -1)) : seen,
+        [x, y, z] = apply(upright, ORIGIN),
+        d = H.dist(ORIGIN, [x, y, z]),
+        a = d > 1e-9 ? Math.atan2(y, x) : 0,
+        r = compose(slide(-d), rotation(-a), upright);
+      return { d, word: [index, a, d, Math.atan2(r[3], r[0])].map(round).join('_') + (turned ? '_f' : '') };
+    });
+    return words.filter((w) => w && w.d < 40).sort((p, q) => p.d - q.d)[0]?.word;
+  }
+  return { opening, savedView, viewOf };
 }
 
 // Local x is tangent to the outgoing edge. A cusp's null direction

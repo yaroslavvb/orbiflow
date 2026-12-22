@@ -1,4 +1,5 @@
 import { catalog } from '../catalog.js';
+import { fullLink } from '../view.js';
 import { paceCard, placeList, viewCard } from './cards.js';
 import { el, refresh } from './elements.js';
 import { icon } from './icons.js';
@@ -13,7 +14,7 @@ const price = (cost) => '$' + cost.toFixed(2);
 // The toolbar and what opens from it. Keys, shortcuts and links all read and
 // change the same viewer state.
 export function shell(viewer) {
-  const { state, change, reset } = viewer;
+  const { state, eye, change, reset } = viewer;
   const flip = (name) => change({ [name]: !state[name] });
 
   const notice = el('div#notice', { role: 'alert', hidden: true });
@@ -63,14 +64,33 @@ export function shell(viewer) {
   const views = menu('views-key', () => icon(state.chart), 'View', projections, {
     title: 'View · Hold for settings',
   });
+  // The full viewer stands one folder up on GitHub Pages, and has a space of
+  // its own beside this one on Spacesheep. The link is made when it is used,
+  // so that it opens the view as it is.
+  const fullAt = () =>
+    /\/orbiflow-minimal-slow\//.test(location.pathname)
+      ? new URL('../', location).href
+      : /spacesheep\./.test(location.hostname)
+        ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
+        : 'https://yaroslavvb.github.io/orbiflow/';
+  const aim = () => (fullView.href = fullLink(state, eye.pose(), fullAt()));
+  const fullView = el('a#full-link', 'Full', {
+    href: 'https://yaroslavvb.github.io/orbiflow/',
+    target: '_top',
+    title: 'Open this view in the full Orbiflow',
+    onpointerenter: aim,
+    onfocus: aim,
+    onclick: aim,
+  });
   const title = el(
     'h1',
-    'Orbiflow',
+    'Orbiflow Mini',
     el(
       'small.muted',
       { title: 'Source lines including dependencies, rounded to the nearest thousand' },
       ' · __SOURCE_SIZE__',
     ),
+    fullView,
   );
   const book = menu('famous-key', icon('book'), 'Orbifold catalog', surfaces);
   const bar = el(

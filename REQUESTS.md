@@ -25602,3 +25602,23 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
 - **Built**: `holdOpens` takes that click at the window, ahead of every listener and wherever it lands, and no longer counts a pointer leaving the key as a release.
 - **Not tried**: his devices, Safari, the Pencil. Headless Chrome only (mouse and emulated touch).
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/ : hold the layers key and let go.
+
+## Tue 22 Dec 2026 · n-1222-121500-1 · Orbiflow Mini: grain in Quotient far out in a long cell; the new name, and a link to the full app · Hub #513
+
+<!-- orbiflow-report visual 2026-12-22T12:15:00-08:00 -->
+> This looks weird. There is a lot of noise in this animation. Maybe the coloring needs to be redone.
+
+His link: [`o*333` Quotient in Minimal](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o*333&p=aAb.zyc.cxd.bBd&c=2_0_1_o0%2F2.4_0_2_c0%2F2.4_0_0_a0%2F2.4_0.25_0_a0&print=quotient&chart=disc&rate=4&camera=1_0_0_0.850966962_1.9189706271_-1.8456958141_3.10955707_-38.9141896747_39.0254212432_3.0648800861_-38.948640622_39.0818384451_0_0_1_-1), with a screenshot. Then, typed a few minutes later: *"Also, this is the minimal app. Call it Orbiflow Mini, and also give a link to full, which catapults me to the full version."* (The time is when his message came; his screenshot carries none.)
+
+**Class and result.** Every print, chart and symbol of Mini, seen from a camera far from the middle of its cell. His link is the example. The coloring was right. The grain was rounding: this cell of `o*333` reaches out to a corner at distance 4.5, and his camera stood 4.4 out in it. In the eight digits of the graphics card, crossing a wall out there multiplies by thousands, so the pixels near the eye landed in copies at random, with colors at random. Drawn on the CPU in doubles the same view is clean, and in rounded floats it shows the same grain. Now the picture folds in the frame of its first camera, with the walls moved there in doubles each picture. His view is clean, and so are Jets, Clocks and Pebbles there; on main, Clocks showed the same speckle at his camera.
+
+The page is called **Orbiflow Mini** in its title and its header. A **Full** link beside the line count opens the same view in the full app, made at the moment it is used: the symbol, its cuts and colors, the print, the chart, the rate, and the place as the full app's `v=` with its zoom and pan. From GitHub Pages it opens `../`, and from Spacesheep the full app's space. A pose turned into `v=` and read back gives the same camera to 3e-10, over 200 random poses on each of ten symbols of the three geometries. A mirrored camera on a sphere has no `v=` the reader takes, so the full app opens at its own opening there. The colors of a copy are not carried, and Mini's `shutter=` and `camera=` stay behind.
+
+**How it was checked.** On the mini in Chrome: his view before and after, and the opening view of `o*333`, which is the same picture as before. Jets, Clocks and Pebbles at his camera; `632`, `*532` and `*642` at their openings. Minimal's 20 unit tests and the repository's 15, and the five Minimal browser probes (exposure, input, Jets, shutter, view). Following Full from his view opened the full app at the same place. The probe that reads the line count from `#dock h1 small` caught a first version of the link, and the link is now outside that element.
+
+- 0. The class was every print at a far camera, and the three geometries.
+- 7. At rest elsewhere nothing changes: the opening views are the same picture.
+
+**Not tried.** His devices, Safari, the moving picture at his far camera beyond the exposure probe.
+
+**Waiting for his look** · on the M5: [his link in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o*333&p=aAb.zyc.cxd.bBd&c=2_0_1_o0%2F2.4_0_2_c0%2F2.4_0_0_a0%2F2.4_0.25_0_a0&print=quotient&chart=disc&rate=4&camera=1_0_0_0.850966962_1.9189706271_-1.8456958141_3.10955707_-38.9141896747_39.0254212432_3.0648800861_-38.948640622_39.0818384451_0_0_1_-1), then its **Full** link.

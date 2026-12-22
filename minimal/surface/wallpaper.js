@@ -169,10 +169,16 @@ function savedView(v) {
   return E.inverse(compose(shift(+x, +y), rotation(+a), flip(1, f === 'f' ? -1 : 1)));
 }
 
+function viewOf(pose) {
+  const m = E.inverse(pose),
+    turned = m[0] * m[4] - m[1] * m[3] < 0;
+  return [m[2], m[5], Math.atan2(m[3], m[0])].map((x) => +x.toFixed(10)).join('_') + (turned ? '_f' : '');
+}
+
 export function wallpaper({ sig }, { p, c, e }) {
   // 236 and *263 are other spellings of 632 and *632.
   const key = sig.replace(/\d+/g, (run) => [...run].sort().reverse().join(''));
   const tile = (e == null && rigid[key]) || stretched(key, e);
   if (p != null || c != null) throw Error('Invalid hyperbolic parameters for ' + sig);
-  return { ...tile, savedView };
+  return { ...tile, savedView, viewOf };
 }
