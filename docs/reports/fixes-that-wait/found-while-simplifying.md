@@ -8,7 +8,7 @@ in the file it stands in since that work. The ones he would notice first stand i
 **How they were found, and what was not tried.** By twins (the old code beside the new one over the same input), by reading,
 and by a scripted hand on the built page in headless Chromium. On the night after, a last reader tried each of them again on
 clean main and on the new tree, in Node where that could be done, and the first six entries and fs-5 on the built pages of both, in
-Chrome for Testing on the mini. fs-5 turned out to be another thing than it was said to be; fs-36 was met that night; fs-8, fs-22, fs-33 and fs-34
+Chrome for Testing on the mini. fs-5 turned out to be another thing than it was said to be; fs-36 and fs-37 were met that night; fs-8, fs-22, fs-33 and fs-34
 are no faults and are out (the end of this page). Where an entry says "by reading", nobody has seen it happen. "Tried" beside a change means
 a copy with the change in it, run once and thrown away. Nothing ran on his iPads or phones, or in WebKit.
 
@@ -26,9 +26,9 @@ a copy with the change in it, run once and thrown away. Nothing ran on his iPads
   each further round. The comment in `buildDomain` says what a kaleidoscope with `tight` set does about it (*"Without this a large
   cell's search ran to millions of cells"*); `buildOrbifold` sets it for tangential polygons and not for triangles.
 - **Change, tried:** set `tight` for the triangles that the pillows build. All 106 names then give their pillow, each in some
-  hundredths of a second, with 5,081 points at most (the limit is 65,535), and on the 61 names that end today the tile and its mesh are the same to the bit.
+  hundredths of a second, with 5,081 points at most (the limit is 65,535), and on the 61 names that end today the tile and its mesh are the same to the bit (and the folded pillow, on the five tried).
   In the browser `777`, `999`, `299`, `377`, `2.3.30` and `10.10.10` each stood open within 1.7 s. An order near 99 still costs a second, where the tight search stops at its own limit and there is no
-  pillow. `buildOrbifold` keeps what it built by the name alone, so the pillows want names of their own first (fs-36).
+  pillow. `buildOrbifold` keeps what it built by the name alone, so the pillows want names of their own first (fs-36, with what goes with it).
 - **Shown by:** a unit test that builds the base of all 106 names within a bound of cells, and the tile of the 61 pinned by a digest;
   the page opened at `#k=777`, `#k=999` and `#k=299`.
 - **Changes the picture:** no, where there is one today. **Effort:** S.
@@ -44,9 +44,11 @@ a copy with the change in it, run once and thrown away. Nothing ran on his iPads
   `surfDash = vDash.x > 0.0 && vTip0.x > 0.0` (src/chain-gl-shaders.js) is never true.
 - **Evidence:** counted in what the script sends the graphics card, with marks on, over 24 notches of the wheel: of 9,544 dashed lines (clean main) and 9,869 (the new tree) on
   `*2223` under the Jets in the disc, none carried the surface's own dash. Nor did any of the 7,652 in the half-plane, of the 641 on `xx`, or of those under the Clocks, the
-  Scrolls, the Quotient and the Weave. (Under the last two WebGL has the lines at rest as well; under the Chain no dashed line was sent.) Counted, not looked at by eye.
-- **Change:** write the four numbers as they come where the line is a dashed one. The shader's branch has then never been seen by anyone: look at
-  it on each chart, at rest beside the 2D painter's picture and in motion. The commit's own check (tools/check/pane, "dashed generator
+  Scrolls, the Quotient and the Weave. (Under the last two WebGL has the lines at rest as well; under the Chain no dashed line was sent.) Measured in stills, on the arc over the middle of `*2223`:
+  at rest the dashes stand 6 to 7 px apart, closer towards the rim, as the surface does; while a hand holds the picture they stand 8 px apart all along. So they jump, too, each time
+  the picture starts or stops to move.
+- **Change, tried on that arc alone:** write the four numbers as they come where the line is a dashed one. The dashes of the moving picture then stood where those of the picture at rest stand, to within a px.
+  The shader's branch has never drawn before: look at it on each chart, at rest beside the 2D painter's picture and in motion. The commit's own check (tools/check/pane, "dashed generator
   lines …") asks the 2D painter for the dashes, and the moving picture only for ghosts. **Changes the picture:** yes, in motion with marks on. **Effort:** S.
 
 ## 3. Another chart chosen out of a deep zoom of the Klein disc can throw the view away (fs-3)
@@ -94,8 +96,9 @@ a copy with the change in it, run once and thrown away. Nothing ran on his iPads
   print.js beside it); in the pillow's they land elsewhere, and the larger one runs into its own image. In Node, Unfold built by itself beside Unfold built after the pillow was
   asked for: on `245`, `246`, `256` and `444` only the smaller commas stand a little elsewhere, and none touch; on `334`, `2223`, `2233` and `3333` nothing differs. The stages
   between the surface and the pattern were not looked at.
-- **Change, tried as said:** names of their own for the pillow's definitions. **Changes the picture:** yes, Unfold of `237` gets its print of before
-  Sun 20 Dec back. **Effort:** S.
+- **Change, tried as said:** names of their own for the pillow's definitions. One thing goes with it: how plump a pillow is folded is asked by that name too (`PLUMP`, fold.js), so it has to be
+  asked by the surface's name from then on. Under a new name alone the pillow of `237` in Shape view comes out a third flatter and that of `2223` a tenth fuller (Node). **Changes the
+  picture:** yes, Unfold of `237` gets its print of before Sun 20 Dec back. **Effort:** S.
 
 ## 6. The Clocks stand still under the hand on a small picture zoomed far out (fs-4)
 
@@ -105,7 +108,8 @@ a copy with the change in it, run once and thrown away. Nothing ran on his iPads
   6 px across (`CLOCK_DOT` to `CLOCK_WHOLE`). On the built pages, `*632` at the least zoom, 0.35: in a window of 300 × 300 and in one of 915 × 330, a phone on its side, each step of a
   drag threw it. The picture stood still under the hand and was right again at rest. In a window of 412 × 800, a phone held upright, nothing threw. In Node the largest picture that
   throws at the least zoom has a shorter side of some 328 px on `*632`, some 250 on `*442` and `*333`, and less on `632` and `442`.
-- **Change:** the radius that `dotAt` gives a dot, in the function above it. Not tried. **Changes the picture:** only where it throws today. **Effort:** S.
+- **Change, tried:** the radius that `dotAt` gives a dot, in the function above it: half the scroll's own, and 0.6 px at least. Both small windows then threw nothing, and the picture moved under the
+  hand. **Changes the picture:** only where it throws today. **Effort:** S.
 
 ## 7. Four faults of the 2D painters (fs-7, fs-9, fs-10, fs-11)
 
@@ -172,7 +176,7 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
 - **fs-20: Time + Color may offer fewer permutations after a moment when the machine was busy.** `tcValidPerms` (src/tc-kernel.js) looks for them under a limit of 60 ms, and
   what it found is kept for as long as the surface's group is. Of 168 lists asked for in Node, none was shorter on a clock 10 times as fast, 2 were at 30 times and 9 at 100 times.
 
-## 10. Smaller ones (fs-5, fs-21, fs-23 to fs-30)
+## 10. Smaller ones (fs-5, fs-21, fs-23 to fs-30, fs-37)
 
 - **fs-5: the arrow keys slide the pattern under one print and one chart alone.** The keys that slide it (Up and Down, and Left and Right with Shift) are heard by `arrowsOnPane` (src/page-ui-input.js),
   and only while the commas' own pane is up, which is on the disc, for a surface with no cusp and no funnel. On the built pages, `237`: with the commas in the disc they slide it; in the upright band, in
@@ -199,6 +203,11 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
 - **fs-30: tests that say something else than they mean.** Two of test/pattern-gestures.test.js ("Safari gesture events …") read the real clock and fail
   now and then on a busy machine; "PLAY_CACHE covers all 122 famous orbifolds … in < 2 ms" holds a limit of 5 ms by the wall clock, and fails there too; test/jets-sharpness.test.js counts 12
   charts where there are 13 (on main it stops before that: its tool handed `createFunnelAim` nothing); tools/check/ui/time-reversal-in-time-color.mjs looks for `.tc-turn-strip`, which nothing has written since 20 Dec.
+- **fs-37: a line that passes close by the middle of the disc is broken by dark specks for a moment, while the picture moves.** Met that night, on clean main and on the new tree, in stills of `*2223` under
+  the Jets with marks on, while a mouse held the picture and moved it by a px to and fro: in some of them the mirrors through the middle were dotted. The shader of the lines (src/chain-gl-shaders.js,
+  `arcSpanMeta`) tells a pixel beyond the end of a line by the cosine of half its arc's angle. Where the line passes within some quarter of a px of the middle, that cosine is as good as 1 in numbers of 32 bits:
+  worked out in Node, up to a quarter of the line's own pixels are then left out. A chord is taken only for a line nearer still (`abs(aP0.z) > 1e-4`). In a copy that takes the chord up to
+  4e-3 the lines stood whole in the still that was looked at, the one with the most dark pixels of 36. **Effort:** S.
 
 ## 11. One question, two answers
 
