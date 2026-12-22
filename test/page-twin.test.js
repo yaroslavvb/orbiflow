@@ -252,6 +252,8 @@ test('the time: a frame a step at 60 beats, two on an iPad\'s 120; a page that s
   assert.deepEqual([...new Set(laptop)], [16.7]);
   assert.ok(most(ipad) > 40 && ipad.every((x) => x === 8.3 || x === 16.7), ipad.join(' '));
   assert.deepEqual([long(slow), slow.filter((x) => x === 16.7).length], [1, laptop.length - 1]);
+  const burst = await beats({ steps: [...rest(4), { act: 'beats', n: 2 }, ...rest(4), { act: 'beats', n: 1 }, ...rest(4)] });
+  assert.equal(most(burst), 10, burst.join(' '));
   // an animation a script asks for goes by the same clock, and ends
   assert.deepEqual(await saidBy(`const a = document.body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 40 }), b = document.body.animate([], 40);
     b.currentTime = 30;

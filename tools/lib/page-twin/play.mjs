@@ -28,7 +28,7 @@ export function placeOf({ device: id, address, theme, still = false, person = fa
   return {
     url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, isAnswered: answered,
     touches: touch ? 5 : 0,
-    screen: { ...viewport, dpr, touch, dark: theme !== 'light', still }, beats: (hz ?? 60) / 60,
+    screen: { ...viewport, dpr, touch, dark: theme !== 'light', still, beats: (hz ?? 60) / 60 },
     card: { renderer: card, vendor, compilesBeside: isChrome, timesItself: isChrome },
     vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', model: /Pixel \d+/.exec(name)?.[0] ?? '',
     ...AGENTS[safari ? 'safari' : id.split('-')[0]],
@@ -127,7 +127,7 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   // that stumbles every 19th step takes three pictures' time)
   const next = async (act, ms = walk.stumbles && n % 19 === 18 ? 50 : 0) => {
     written.on = isWritten(n + 1);
-    const beats = ms ? 1 : place.beats;
+    const beats = ms ? 1 : world.screen.beats;
     for (let i = 0; i < beats; i++) await frame(i ? null : act, ms || STEP_MS / beats);
     askPage(++n > 0 && n % ALL_EVERY === 0);
     say(`${FRAME}${n}`);

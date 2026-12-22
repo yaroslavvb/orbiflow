@@ -13,7 +13,8 @@ export const world = {
   now: 0,               // the page's clock in milliseconds (clock.mjs moves it; nothing else does)
   version: 0,           // goes up at every change of the tree, a class or a style: what is worked out from them is
                         // worked out once for each value of it
-  screen: { width: 1470, height: 760, dpr: 2, touch: false, dark: true, still: false },     // still: he asks for little motion
+  screen: { width: 1470, height: 760, dpr: 2, touch: false, dark: true, still: false, beats: 1 },     // still: he asks for little
+                        // motion; beats: how often it is drawn in a 60th of a second
   card: { renderer: '', vendor: '', compilesBeside: false, timesItself: false },            // (card.mjs)
   isAnswered: false,    // what the page fetches is taken, by an answer made up here (network.mjs)
 };

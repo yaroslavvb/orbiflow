@@ -283,4 +283,6 @@ export const ACTS = {
   hide() { tell(world.window, new Event('blur')); showing('hidden'); },
   show() { showing('visible'); tell(world.window, new Event('focus')); },
   size({ dw, dh }) { resize(Math.max(360, on.size.width + dw), Math.max(420, on.size.height + dh)); },
+  // the screen goes over to so many beats in a 60th of a second, as a phone's does under a finger
+  beats({ n }) { world.screen.beats = n; },
 };

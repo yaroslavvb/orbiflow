@@ -38,6 +38,12 @@ const notches = () => {
     ...three(0, 100, true), { act: 'letkey', key: 'Shift' }, ...rest(4),
   ];
 };
+/** A phone's screen that beats twice as often under a finger and a while after, and then as before. */
+const bursts = () => [
+  mark('bursts'), ...[0.12, -0.12].flatMap((dx) => [
+    { act: 'beats', n: 2 }, ...drag(dx, 0.04, 14, 'touch'), ...rest(20), { act: 'beats', n: 1 }, ...rest(40),
+  ]),
+];
 /** Two fingers on a Mac's trackpad, as Safari alone tells of them: parted and turned at once, then let go. */
 const twist = () => {
   const at = (type, i) => ({ act: 'gesture', type, x: 0.52, y: 0.48, scale: 1 + 0.05 * i, rotation: 3 * i });
@@ -374,6 +380,7 @@ export const TOURS = [
   ], { safari: true }),
   tour('sweeps on an iPad', '', sweeps(), { device: 'ipad-chrome' }),
   tour('sweeps on a phone', '', sweeps(), { device: 'pixel-9', theme: 'light' }),
+  tour('a screen that beats faster under a finger', '#k=3333&print=chain', [...bursts(), ...run('o.setPrint("jets")', 10), ...bursts()], { device: 'pixel-10' }),
   tour('a page that stumbles', '#k=3333&print=jets', [...paths(), ...prints(['weave', 'fluid', 'clocks']), ...folds()], { stumbles: true }),
   tour('a phone that stumbles', '#k=22i&print=jets', [...home(), ...prints(['chain', 'waves']), ...flow()], { device: 'pixel-9', stumbles: true }),
   tour('the toy', '?toy=1#k=3333&print=jets', [...home(), ...paths(), ...prints(['weave', 'jets']), ...cuts()], { device: 'pixel-9' }),
