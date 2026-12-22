@@ -3,7 +3,7 @@
 // dev/patterns/kit.js) on the folding paper by sampling this texture: one fetch per pixel, and an edge stays crisp at
 // any zoom, because a texel holds the DISTANCE to the outline, not coverage.
 //
-//   bakeSDF({ origin, e1, e2, size, range, polys })  -> Uint8Array(size * size)
+//   bakeSDF({ origin, e1, e2, size, range }, polys)  -> Uint8Array(size * size)
 //
 // The texture
 //   covers the parallelogram origin + s e1 + t e2, 0 <= s, t < 1. Texel (i, j) = column i, row j, index j * size + i;
@@ -13,35 +13,17 @@
 //   repeating; the shader decodes a value as the distance (value - 128) / 127 * range.
 //   The lattice may be skew, its two vectors of different length, det(e1, e2) of either sign.
 // The polygons
-//   polys = [{ pts, hole }], pts = Float64Array [x0, y0, x1, y1, ...] or [[x, y], ...] in WORLD coordinates, closed
-//   implicitly (no repeated last point). The CALLER lists every polygon (every copy of the motif) that covers a part
+//   polys = [Float64Array [x0, y0, x1, y1, ...], ...] in WORLD coordinates, each counter-clockwise and closed implicitly
+//   (no repeated point). The CALLER lists every polygon (every copy of the motif) that covers a part
 //   of the parallelogram or comes within `range` of it (src/shapes.js copiesIn, for the cell's box widened by the
-//   range): nothing is wrapped here. Polygons may coincide (the same shape listed k times: a motif that sits on a
-//   mirror or a rotation centre).
+//   range): nothing is wrapped here.
 // The value
-//   W(x) = the number of outer polygons that x is inside, minus the number of holes that x is inside. DARK <=> W(x) > 0.
+//   W(x) = the number of polygons that x is inside. DARK <=> W(x) > 0.
 //   sd(x) = the Euclidean distance in world units from x to the nearest outline (the nearest point of any edge of any
 //           polygon), NEGATIVE where dark.
 //   value = round(128 + 127 * clamp(sd / range, -1, 1)): 128 on an outline, 1 deep in the dark, 255 far out in the light
 //   (0 never occurs). EXACT in the band |sd| <= range (the rounding to a byte is the only error), saturated outside it.
 //   So `range` is also the resolution: one step of the byte is range / 127. A few texels is a good range.
-//
-// Input that breaks the rules (nothing crashes):
-//   * The `hole` flag decides what a polygon counts, NOT the direction its points run in: an outer polygon listed
-//     clockwise by mistake is as dark as one listed counter-clockwise, a hole listed counter-clockwise is a hole, and a
-//     mirrored copy of a motif (a reflection reverses the direction) needs no re-ordering. This is W of kit.js.
-//   * A point that repeats the one before it (also the first point repeated as the last) is dropped. A polygon without
-//     area (fewer than three different points, or all of them on one line) is left out: it bounds nothing, so it is no
-//     outline either.
-//   * Polygons that overlap without coinciding: the tone is still W > 0, but their edges INSIDE the dark stay
-//     outlines (sd is 0 on them), so the print shows a hairline where two copies overlap. kit.js measure().overlap
-//     is the check that a design has none.
-//   * A hole listed twice in an outer polygon listed once is still that hole (W = -1), but an island in it sinks
-//     (W = 1 - 2 + 1 = 0): copies of a motif coincide as a whole, or not at all.
-//   * A polygon that crosses itself: a part it winds around twice counts twice (kit.js, which counts crossings, would
-//     count it not at all).
-//   * Throws: a point that is no finite number, a size that is no integer in 1..MAX_SIZE, a range that is not a
-//     positive length, e1 and e2 on one line.
 // What a texture cannot hold: a part of the print thinner than about one texel. The bytes are right at the texel
 //   centres, but the fetch between them no longer sees it: the needle point of a comma's tail ends a few texels early
 //   (and may leave a speck). A stroke 1.5 texels wide keeps its tone all along its centre line (there is a test).
@@ -49,9 +31,8 @@
 // How. Exact, and the cost follows the area of the band, not the number of edges an outline is chopped into:
 //   sign      In texel space, row by row: an edge adds +1 or -1 at the first texel right of the place where it crosses
 //             the row's centre line (the row index j with v0 <= j < v1, so a vertex ON a centre line counts once), and
-//             the running sum along the row is W. Texel space is mirrored when det(e1, e2) < 0, and a polygon may run
-//             either way: the crossings of a polygon are weighted by the sign of its area THERE, so "inside" counts
-//             +1 for an outer polygon and -1 for a hole whatever the two orientations are.
+//             the running sum along the row is W. Texel space is mirrored when det(e1, e2) < 0: the crossings then
+//             count the other way.
 //   distance  Every edge visits the texels of ONE rectangle, from -m0 to length + m1 along the edge and +-range across
 //             it, with the exact point-to-segment distance, and a texel keeps its minimum. Why that is every texel
 //             of the band: if the nearest outline point of x is INSIDE an edge, x is in that edge's own strip (m = 0).
@@ -66,17 +47,6 @@
 //   range 8 texels: about 5 ms at size 512 and 9 ms at 1024 (range 32 texels: 24 ms; the same outline cut into
 //   24064 edges: 12 ms); the first bake of a fresh process about 25 ms at 1024, 16 ms at 512. The page's comma on the
 //   lattice cell of *632 (48 copies, 4416 edges): 6 ms at 1024. Half of a bake at 1024 is the last pass over the texels.
-
-/** The largest texture side bakeSDF accepts (a guard against a size passed in the wrong unit, not a limit of the method). */
-export const MAX_SIZE = 8192;
-
-const SLIVER = 2e-12;       // a polygon whose area is under this share of its perimeter squared has no area
-
-function pointsOf(P) {
-  const src = P && (P.pts || P);
-  if (!src || typeof src.length !== 'number') throw new TypeError('bakeSDF: a polygon is { pts: Float64Array | [[x, y], ...], hole }');
-  return src;
-}
 
 /**
  * The sign. The edge (u0, v0) -> (u1, v1) of texel space (texel centres at the integers) adds s (a rising edge: -s)
@@ -164,18 +134,8 @@ function finish(dist, wind, size) {
  * (world coordinates; the caller lists every copy that covers a part of the cell or comes within `range` of it).
  * Returns a new Uint8Array(size * size): texel (i, j) at index j * size + i, 128 on an outline, below 128 in the dark.
  */
-export function bakeSDF({ origin = [0, 0], e1, e2, size, range, polys } = {}) {
-  if (!Number.isInteger(size) || size < 1 || size > MAX_SIZE) throw new RangeError(`bakeSDF: size must be an integer from 1 to ${MAX_SIZE}`);
-  if (!(range > 0) || range === Infinity) throw new RangeError('bakeSDF: range must be a positive length');
-  if (!origin || !e1 || !e2) throw new TypeError('bakeSDF: origin, e1 and e2 are [x, y]');
-  if (polys == null) polys = [];
-  if (typeof polys.length !== 'number') throw new TypeError('bakeSDF: polys is a list of polygons');
-  const ox = +origin[0], oy = +origin[1], e1x = +e1[0], e1y = +e1[1], e2x = +e2[0], e2y = +e2[1];
+export function bakeSDF({ origin: [ox, oy], e1: [e1x, e1y], e2: [e2x, e2y], size, range }, polys) {
   const det = e1x * e2y - e1y * e2x;
-  if (!(ox - ox === 0 && oy - oy === 0) || !(Math.abs(det) > 1e-12 * Math.hypot(e1x, e1y) * Math.hypot(e2x, e2y))) {
-    throw new RangeError('bakeSDF: origin, e1 and e2 must be finite, e1 and e2 not on one line');
-  }
-
   // world -> texel space, where the centre of texel (i, j) is the point (i, j):  u = m11 (x - ox) + m12 (y - oy) - 0.5
   const k0 = size / det;
   const m11 = e2y * k0, m12 = -e2x * k0, m21 = -e1y * k0, m22 = e1x * k0;
@@ -192,46 +152,19 @@ export function bakeSDF({ origin = [0, 0], e1, e2, size, range, polys } = {}) {
   const dist = new Float32Array(size * size).fill(1);     // (distance / range)^2, the minimum so far
   const wind = new Int16Array(size * size);               // the steps of W along each row, at the texels where it changes
 
-  let cap = 0;
-  for (let p = 0; p < polys.length; p++) {
-    const src = pointsOf(polys[p]), c = typeof src[0] === 'number' ? src.length >> 1 : src.length;
-    if (c > cap) cap = c;
-  }
-  // one polygon at a time: its points (world), their texel coordinates, the edges' unit vectors and lengths (in
+  const cap = polys.reduce((most, pts) => Math.max(most, pts.length >> 1), 0);
+  // one polygon at a time: its points' texel coordinates, the edges' unit vectors and lengths (in
   // ranges), and at every vertex half the chord between the two unit vectors that meet there = sin(turn / 2)
-  const X = new Float64Array(cap), Y = new Float64Array(cap), U = new Float64Array(cap), V = new Float64Array(cap);
+  const U = new Float64Array(cap), V = new Float64Array(cap);
   const DX = new Float64Array(cap), DY = new Float64Array(cap), LN = new Float64Array(cap), HS = new Float64Array(cap);
+  const w = det > 0 ? 1 : -1;                                         // the way round a polygon runs in texel space
 
-  for (let p = 0; p < polys.length; p++) {
-    const P = polys[p], src = pointsOf(P), flat = typeof src[0] === 'number';
-    if (flat && (src.length & 1)) throw new TypeError('bakeSDF: a flat list of points has an odd length');
-    const count = flat ? src.length >> 1 : src.length;
-    let n = 0;
-    for (let i = 0; i < count; i++) {
-      let x, y;
-      if (flat) { x = +src[2 * i]; y = +src[2 * i + 1]; } else { const pt = src[i]; x = pt ? +pt[0] : NaN; y = pt ? +pt[1] : NaN; }
-      if (!(x - x === 0 && y - y === 0)) throw new TypeError('bakeSDF: a polygon has a point that is not a finite number');
-      if (n > 0 && x === X[n - 1] && y === Y[n - 1]) continue;
-      X[n] = x; Y[n] = y; n++;
-    }
-    while (n > 1 && X[n - 1] === X[0] && Y[n - 1] === Y[0]) n--;
-    if (n < 3) continue;
-
+  for (const pts of polys) {
+    const n = pts.length >> 1;
     for (let k = 0; k < n; k++) {
-      const x = X[k] - ox, y = Y[k] - oy;
+      const j = k + 1 === n ? 0 : k + 1, x = pts[2 * k] - ox, y = pts[2 * k + 1] - oy;
       U[k] = m11 * x + m12 * y - 0.5; V[k] = m21 * x + m22 * y - 0.5;
-    }
-    let area2 = 0, per = 0;
-    for (let k = 0, j = n - 1; k < n; j = k++) per += Math.abs(U[k] - U[j]) + Math.abs(V[k] - V[j]);
-    for (let k = 1; k + 1 < n; k++) area2 += (U[k] - U[0]) * (V[k + 1] - V[0]) - (U[k + 1] - U[0]) * (V[k] - V[0]);
-    if (!(Math.abs(area2) > SLIVER * per * per)) continue;
-    // the factor that turns the winding number of texel space (+1 or -1 inside) into +1 for an outer polygon, -1 for a hole
-    const w = (area2 > 0) === !P.hole ? 1 : -1;
-
-    for (let k = 0; k < n; k++) {
-      const j = k + 1 === n ? 0 : k + 1, ex = X[j] - X[k], ey = Y[j] - Y[k];
-      let L = Math.sqrt(ex * ex + ey * ey);
-      if (!(L > 1e-150 && L < 1e150)) L = Math.hypot(ex, ey);           // the squares left the range of a double
+      const ex = pts[2 * j] - pts[2 * k], ey = pts[2 * j + 1] - pts[2 * k + 1], L = Math.sqrt(ex * ex + ey * ey);
       DX[k] = ex / L; DY[k] = ey / L; LN[k] = L / range;
     }
     for (let k = 0, j = n - 1; k < n; j = k++) {

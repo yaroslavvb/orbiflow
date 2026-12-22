@@ -16,85 +16,40 @@
 //
 //   DEFAULT_PATTERN          'paisley': the five judges of the round all asked for a new default, and Paisley had their
 //                            best mean score (notes/patterns-round.md)
-//   printFor(group, key)     the print of a group for the key of a built-in pattern (its key or its label, in any case),
-//                            or null for any other key and for a shape pattern whose find threw, gave a motif that cannot
-//                            be used, or one that breaks the rules of a shape print (src/shapes.js printable: it would be
-//                            drawn wrong) — console.warn says so once, naming the problem. The same object every time.
+//   printFor(group, key)     the print of a group for the key DEFAULT_PATTERN, the same object every time; null for any
+//                            other key, and for a group whose default tile has no row in Paisley's table (console.warn
+//                            says so)
 //   printUniforms(print)     what the renderer's shader needs (render3d.js setStyle({ print }))
-//
-// A Print: the Print of src/shapes.js (key, kind 'shapes', tone, winding, margin, polys, cell, …; its name is the
-// pattern's key).
 
-import { makeShapePrint, bakeShapes, printable } from './shapes.js';
-import { SHAPE_PATTERNS } from './patterns/index.js';
+import { makeShapePrint, bakeShapes } from './shapes.js';
+import { find } from './patterns/paisley.js';
 
-/** The shape patterns built in (src/patterns/), by key: { meta, find }. */
-const BUILT_IN = new Map(SHAPE_PATTERNS.map((p) => [p.meta.key, p]));
 export const DEFAULT_PATTERN = 'paisley';
 
-/** The key of a built-in pattern from its key or its label in any case ('Paisley', ' PAISLEY '); null if none. */
-function resolvePattern(raw) {
-  if (raw == null) return null;
-  const s = String(raw).trim().toLowerCase();
-  if (!s) return null;
-  for (const { meta: p } of SHAPE_PATTERNS) if (p.key === s || p.label.toLowerCase() === s) return p.key;
-  return null;
-}
-
-const warned = new Set();
-/**
- * The print of a shape pattern (one of src/patterns/): the orbit of the motif its find gives; null (and one warning)
- * when there is none — find threw, the motif cannot be read, or it breaks the rules (src/shapes.js printable; a design
- * that is not finished: its copies cross or lie in each other, a polygon touches itself, ... — shown, it would have
- * hairlines in 3D).
- */
-function findShapes(group, key) {
-  const r = BUILT_IN.get(key);
-  if (!r) return null;
-  try {
-    const res = r.find(group);
-    if (!res || res.shapes == null) throw new Error('find(group) gave no { shapes }');
-    const print = makeShapePrint(group, { key, name: key, shapes: res.shapes, info: res.info });
-    const v = printable(print);
-    if (!v.ok) throw new Error(`the motif breaks the rules of a shape print: ${v.problems.slice(0, 2).join('; ')}${v.problems.length > 2 ? ` (and ${v.problems.length - 2} more)` : ''}`);
-    return print;
-  } catch (e) {
-    const why = String((e && e.message) || e).split('\n')[0];
-    const msg = `pattern.js: the pattern '${key}' has no print for the group ${group.id != null ? group.id : '(no id)'}: ${why}. The comma is shown instead, on the sheet.`;
-    if (!warned.has(msg)) { warned.add(msg); if (typeof console !== 'undefined' && console.warn) console.warn(msg); }
-    return null;
-  }
-}
-
-const cache = new WeakMap();
-/**
- * The print `key` of a group (Paisley: src/patterns/); null for any other key and for a shape pattern whose find threw,
- * gave a motif that cannot be used (makeShapePrint throws: no polygon, a point that is no number) or one that breaks
- * the rules of a shape print (src/shapes.js printable: validateShapes with the gap the 3D texture holds; GAP_MIN, the
- * wider gap of a finished design, is the kit's) — console.warn says so, once. Cached per group: the same object every
- * time. The first ask runs find, makeShapePrint and printable (Paisley draws a table since 15 Nov).
- */
+const prints = new WeakMap();
+/** The print `key` of a group: Paisley, or null (see the top of the file). */
 export function printFor(group, key) {
-  const k = resolvePattern(key);
-  if (!group || !k) return null;
-  let m = cache.get(group);
-  if (!m) { m = new Map(); cache.set(group, m); }
-  if (!m.has(k)) m.set(k, findShapes(group, k) || null);
-  return m.get(k);
+  if (key !== DEFAULT_PATTERN) return null;
+  if (!prints.has(group)) {
+    const motif = find(group);
+    if (!motif) console.warn(`pattern.js: the pattern '${key}' has no print for the group ${group.id}: paisley: the default tile of the group ${group.id} is not in the table. The comma is shown instead, on the sheet.`);
+    prints.set(group, motif && makeShapePrint(group, { key, shapes: motif.shapes }));
+  }
+  return prints.get(group);
 }
 
 /**
- * What the renderer's fragment shader needs (render3d.js): { mode: 0 | 3, L: Float32Array(9), A: Float32Array(4),
- * I: Float32Array(4), O: Float32Array(3) }. mode 0: no print. mode 3 (a shape print): tex = the print's distance texture
+ * What the renderer's fragment shader needs (render3d.js): { mode: 0 | 3, A: Float32Array(4), I: Float32Array(4),
+ * O: Float32Array(3) }. mode 0: no print. mode 3 (a shape print): tex = the print's distance texture
  * (src/shapes.js bakeShapes: baked at the first call, the SAME object after that, so the renderer uploads it once),
- * A = the texture's cell (e1, e2), I = the rows of [e1 e2]^-1, O = (origin, range); L is unused (zeros).
+ * A = the texture's cell (e1, e2), I = the rows of [e1 e2]^-1, O = (origin, range).
  */
 export function printUniforms(print) {
-  const L = new Float32Array(9), A = new Float32Array(4), I = new Float32Array(4), O = new Float32Array(3);
-  if (!print) return { mode: 0, L, A, I, O };
-  const tex = bakeShapes(print), e1 = tex.e1, e2 = tex.e2, d = e1[0] * e2[1] - e1[1] * e2[0];
-  A.set([e1[0], e1[1], e2[0], e2[1]]);
+  const A = new Float32Array(4), I = new Float32Array(4), O = new Float32Array(3);
+  if (!print) return { mode: 0, A, I, O };
+  const tex = bakeShapes(print), { origin, e1, e2 } = tex, d = e1[0] * e2[1] - e1[1] * e2[0];
+  A.set([...e1, ...e2]);
   I.set([e2[1] / d, -e2[0] / d, -e1[1] / d, e1[0] / d]);
-  O.set([tex.origin[0], tex.origin[1], tex.range]);
-  return { mode: 3, L, A, I, O, tex };
+  O.set([...origin, tex.range]);
+  return { mode: 3, A, I, O, tex };
 }

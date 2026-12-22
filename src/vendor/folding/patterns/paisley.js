@@ -32,16 +32,14 @@
 // another mark, so every engine draws the same outlines to rounding (test/patterns-engines.test.js moves the last bit
 // of Math and keeps a fingerprint), in a fraction of a millisecond. The search itself stays in the lab: the Unfold asks
 // for the 17 groups alone (src/unfold.js), and a group whose default tile is not in the table gets no print (find
-// throws; printFor says so once). test/paisley-pinned.test.js holds that every group of GROUPS is in it.
+// gives null; printFor says so once). test/paisley-pinned.test.js holds that every group of GROUPS is in it.
 // Everything is computed in a frame of the group itself (origin group.center, x along e1, unit sqrt(domainArea)), so
 // a turned, scaled or shifted group gets the turned, scaled, shifted pattern.
 
 import { buildDomain } from '../domain.js';
 
-export const meta = { key: 'paisley', label: 'Paisley', hint: 'a big comma and smaller ones nestled around it, as on a paisley cloth' };
-
 /** The knobs of the comma's outline; every length is in tile sizes (sqrt(domainArea)) unless it says otherwise. */
-export const KNOBS = {
+const KNOBS = {
   // the comma, in units of its head's radius: the spine's length and total turn at e = 0 and e = 1; where along the
   // spine it turns (late > 0: more toward the tip; late < 0: by the head, the tail running out straight; 0: a circular
   // arc); the taper's exponent at e = 0 and e = 1 (2: the yin-yang's own; less: a fatter tail); the tip's radius
@@ -60,7 +58,7 @@ export const KNOBS = {
  * pinScales[b]: knobs of the search, in the lab), 1 when its quick family won, then the tile's corners in the group's
  * frame (tile sizes; matched within 0.03)]. Dimensionless; made by dev/patterns/designs/paisley/lab/r3/winners.mjs from
  * the search itself (and to be made again whenever a knob changes). The page draws the marks each start grew into
- * (GROWN, below), and no other tile: find throws for a tile that is not in the table.
+ * (GROWN, below), and no other tile: find gives null for a tile that is not in the table.
  */
 const WINNERS = [
   [1, 0, 0, 2, 0, 0, 0.25, -0.74, 0.43, 0.74, -0.25, 0.74, -0.43, -0.74],   // o (L)
@@ -166,7 +164,7 @@ const TAU = 2 * Math.PI;
 // ---------------------------------------------------------------------------------------------------------------
 const SHAPES = new Map();
 const E_STEPS = 16, E_TOP = 20, TIP_STEP = 0.01;   // curls in sixteenths, up to e = 1.25 (a straighter tail, only for thin corners)
-function shapeOf(e, st = 0, tq = 0) {
+function shapeOf(e, st, tq) {
   const ek = Math.max(0, Math.min(E_TOP, Math.round(e * E_STEPS))), key = ek + (E_TOP + 1) * ((st ? 1 : 0) + 2 * tq);
   let S = SHAPES.get(key);
   if (S) return S;
@@ -204,19 +202,16 @@ function shapeOf(e, st = 0, tq = 0) {
   arc(ex, ey, w(1), Math.atan2(right[2 * N + 1] - ey, right[2 * N] - ex), Math.atan2(left[2 * N + 1] - ey, left[2 * N] - ex), 22);  // round the tip
   for (let i = N; i > 0; i--) d.push(left[2 * i], left[2 * i + 1]);                                   // back down the hollow
   const dense = Float64Array.from(d);
-  let A = 0, reach = 0;
-  for (let i = 0, n = dense.length / 2; i < n; i++) { const j = (i + 1) % n; A += dense[2 * i] * dense[2 * j + 1] - dense[2 * j] * dense[2 * i + 1]; reach = Math.max(reach, Math.hypot(dense[2 * i], dense[2 * i + 1])); }
   // its length: the largest distance between two points of the outline (on a thinned copy)
   const thin = decimate(dense, 1, 0.5, 20);
   let span = 0;
   for (let i = 0; i < thin.length; i += 2) for (let j = i + 2; j < thin.length; j += 2) span = Math.max(span, Math.hypot(thin[i] - thin[j], thin[i + 1] - thin[j + 1]));
-  // how wide the tail is along the spine (in head radii, at t = 0.5, 0.7, 0.85), and the tip's radius
-  S = { e, st: st ? 1 : 0, tq, L, turn: Th, dense, area: A / 2, reach, span, wAt: [w(0.5), w(0.7), w(0.85)], tipR: w(1) };
+  S = { e, dense, span, tipR: w(1) };
   SHAPES.set(key, S);
   return S;
 }
-/** For the lab: the outline of the unit comma (head radius 1) of curl e, slender (st 0) or stout (st 1), and its sizes. */
-export function glyph(e, st = 0, tq = 0) { const S = shapeOf(e, st, tq); return { pts: S.dense, span: S.span, area: S.area, reach: S.reach, wAt: S.wAt, tipR: S.tipR }; }
+/** The unit comma (head radius 1) of curl e, slender (st 0) or stout (st 1), its tip tq steps blunter: { pts: [x0, y0, x1, y1, ...] }. */
+export const glyph = (e, st, tq) => ({ pts: shapeOf(e, st, tq).dense });
 
 /** A closed outline thinned: between two kept points the path is at most `step` long (after scaling) and turns at most `deg` degrees. */
 function decimate(d, scale, step, deg) {
@@ -233,9 +228,8 @@ function decimate(d, scale, step, deg) {
 }
 
 /** The unit points placed: scaled by s, turned by al, the head's centre at (cx, cy). */
-function place(unit, cx, cy, al, s, out) {
-  const ca = Math.cos(al) * s, sa = Math.sin(al) * s, n = unit.length;
-  out = out || new Float64Array(n);
+function place(unit, cx, cy, al, s) {
+  const ca = Math.cos(al) * s, sa = Math.sin(al) * s, n = unit.length, out = new Float64Array(n);
   for (let i = 0; i < n; i += 2) { const x = unit[i], y = unit[i + 1]; out[i] = cx + ca * x - sa * y; out[i + 1] = cy + sa * x + ca * y; }
   return out;
 }
@@ -244,38 +238,32 @@ function place(unit, cx, cy, al, s, out) {
 // find: the motif of the group's default tile, the marks of its row of GROWN
 // ---------------------------------------------------------------------------------------------------------------
 export function find(group) {
-  const K = KNOBS;
   const u = Math.sqrt(group.domainArea), l1 = Math.hypot(group.e1[0], group.e1[1]);
   const ex = group.e1[0] / l1, ey = group.e1[1] / l1, Ox = group.center[0], Oy = group.center[1];
-  const toLocal = (x, y) => [((x - Ox) * ex + (y - Oy) * ey) / u, (-(x - Ox) * ey + (y - Oy) * ex) / u];
+  const toLocal = ([x, y]) => [((x - Ox) * ex + (y - Oy) * ey) / u, (-(x - Ox) * ey + (y - Oy) * ex) / u];
+  // the tile of the big comma: the page's default tile
+  // (a clipped cell can repeat a corner: a corner with no side of its own would be no corner at all)
+  const tile = buildDomain(group).poly.map(toLocal).filter((p, i, all) => { const q = all[(i + 1) % all.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-7; });
 
-  // ---- the tile of the big comma: the page's default tile ---------------------------------------------------------
-  const tile = buildDomain(group).poly.map((p) => toLocal(p[0], p[1]));
-  /** A mark of the local frame, out in world coordinates: { pts: [[x, y], ...], hole: false }. */
-  const toWorld = (mk) => {
-    const pts = [];
-    for (let i = 0; i < mk.pts.length; i += 2) pts.push([Ox + u * (mk.pts[i] * ex - mk.pts[i + 1] * ey), Oy + u * (mk.pts[i] * ey + mk.pts[i + 1] * ex)]);
-    return { pts, hole: false };
-  };
-  /** What find tells of a motif: the marks' sizes, curls and cuts, and the numbers that made them. */
-  const infoOf = (marks, more) => ({
-    seated: 'tile', ...more, marks: marks.length,
-    long: marks.map((m) => +(m.s * shapeOf(m.e, m.st, m.tq).span).toFixed(2)), head: marks.map((m) => +(2 * m.s).toFixed(2)), e: marks.map((m) => +m.e.toFixed(2)), st: marks.map((m) => m.st || 0),
-    tip: marks.map((m) => +(2 * m.s * shapeOf(m.e, m.st, m.tq).tipR).toFixed(3)),
-    // (GROWN's marks: x, y, turn, s, curl in sixteenths, cut, tip)
-    grown: marks.map((m) => [m.x, m.y, m.al, m.s, Math.round(m.e * E_STEPS), m.st || 0, m.tq]),
-  });
-
-  // ---- the page's own tiles: the start that won the search (WINNERS) and the marks it grew into (GROWN) --------------
+  // the start that won the search (WINNERS) and the marks it grew into (GROWN)
   const nRefl = group.reps.filter((r) => r.a * r.d - r.b * r.c < 0).length;
   const hitAt = WINNERS.findIndex((w) => w[0] === group.reps.length && w[1] === nRefl && w.length === 6 + 2 * tile.length && tile.every((p, i) => Math.abs(p[0] - w[6 + 2 * i]) < 0.03 && Math.abs(p[1] - w[7 + 2 * i]) < 0.03));
-  if (hitAt < 0 || !GROWN[hitAt]) throw new Error(`paisley: the default tile of the group ${group.id} is not in the table`);
-  const hit = WINNERS[hitAt];
-  // drawn as the search's addMark draws a mark: the comma of that curl, cut and tip, thinned at that size, placed
-  const [cover, bare, stop, f, rows] = GROWN[hitAt];
-  const marks = rows.map(([x, y, al, s, k, st, tq]) => {
-    const S = shapeOf(k / E_STEPS, st, tq);
-    return { x, y, al, s, e: S.e, st, tq, pts: place(decimate(S.dense, s, K.seg, K.segAngle), x, y, al, s) };
+  if (hitAt < 0) return null;
+  const [cover, bare, stop, scale, rows] = GROWN[hitAt];
+  // drawn as the search's addMark draws a mark: the comma of that curl, cut and tip, thinned at that size, placed, and
+  // out in world coordinates
+  const marks = rows.map(([x, y, turn, s, k, st, tq]) => {
+    const S = shapeOf(k / E_STEPS, st, tq), p = place(decimate(S.dense, s, KNOBS.seg, KNOBS.segAngle), x, y, turn, s), pts = [];
+    for (let i = 0; i < p.length; i += 2) pts.push([Ox + u * (p[i] * ex - p[i + 1] * ey), Oy + u * (p[i] * ey + p[i + 1] * ex)]);
+    return { s, st, S, pts };
   });
-  return { shapes: marks.map(toWorld), info: infoOf(marks, { stop, cover, bare, scale: f, tried: [], looked: true, pinned: true, won: hit.slice() }) };
+  // what find tells of the motif: the marks' sizes, curls and cuts, and the numbers that made them
+  return {
+    shapes: marks.map(({ pts }) => ({ pts, hole: false })),
+    info: {
+      seated: 'tile', stop, cover, bare, scale, tried: [], looked: true, pinned: true, won: WINNERS[hitAt].slice(), marks: marks.length,
+      long: marks.map(({ s, S }) => +(s * S.span).toFixed(2)), head: marks.map(({ s }) => +(2 * s).toFixed(2)), e: marks.map(({ S }) => +S.e.toFixed(2)), st: marks.map(({ st }) => st),
+      tip: marks.map(({ s, S }) => +(2 * s * S.tipR).toFixed(3)), grown: rows.map((row) => row.slice()),
+    },
+  };
 }
