@@ -305,7 +305,7 @@ export function createGestureCaptureController({
     } else if (fid) {
       const gScore = Number(fid.ghost?.score) || 0, gMaxNow = ghostMaxOf(fid);
       ghostMax = Math.max(gScore, gMaxNow > b.startGhostMax ? gMaxNow : 0);
-      ghostFrames = wholeMs((Number(fid.ghost?.ghostFrames) || 0) - b.startGhostFrames);
+      ghostFrames = wholeCount((Number(fid.ghost?.ghostFrames) || 0) - b.startGhostFrames);
     }
     b.ghostMax = ghostMax; b.ghostFrames = ghostFrames;
     b.firstDrawMissingReason = whyNoDraw(b);
