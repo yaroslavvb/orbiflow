@@ -1,0 +1,76 @@
+// draw-keep.js — which drawing is up, the one of the surface the pattern shows, and his drawings in the browser's store
+// (draw-ui.js; draw-model.js has what a drawing is).
+
+import { foldedItems, packDrawing, unpackDrawing, starterDrawing } from './draw-model.js';
+
+const DRAW_STORE = 'orbiflow.draw.1.';
+
+/**
+ * `ui`, `parts`: what the hand and the bar share (createDrawUi); `store`: the browser's, or null; `view`: draw-view.js.
+ *   frame()        the piece as it is now, with the drawing that goes with it, in `ui`; null where the print has nothing to stand on
+ *   itemsFor(fr)   the things of that drawing on this piece, folded; folded(): the same on the piece that is up
+ *   save(), saveNow(), saveDue()   the drawing is kept soon; now; now, if that is due
+ */
+export function createDrawKeep({ ui, parts, store, view }) {
+  const drawings = new Map();           // the surface's name → its drawing
+  let saveTimer = 0;
+  function load(sig, kind) {
+    if (!store || !sig) return null;
+    try { const text = store.getItem(DRAW_STORE + sig); return text ? unpackDrawing(JSON.parse(text), kind) : null; } catch { return null; }
+  }
+  /**
+   * Whether his drawing of this surface is in the browser's store, said in the bar where it is not: '' (it is, or
+   * nothing of his is there to keep), 'none' (the browser gives the page no store), 'full', 'refused'. The word is
+   * the drawing's own, so that it is still said when he comes back to the surface. (Until Mon 14 Dec 2026 a save
+   * that failed said nothing: the drawing was there until the page was closed, and then it was not.)
+   */
+  const sayKept = (why) => { const { cur } = ui; if (cur && (cur.notKept || '') !== why) { cur.notKept = why; parts.bar.sayState(); } };
+  function saveNow() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    // (the first drawing a surface comes with is not his: it is kept once he has changed it. An empty one is kept
+    // too, so that what he cleared stays cleared)
+    const { cur } = ui; if (!cur || !ui.sig || cur.starter) return;
+    if (!store) { sayKept('none'); return; }
+    try { store.setItem(DRAW_STORE + ui.sig, JSON.stringify(packDrawing(cur, ui.kind))); sayKept(''); }
+    catch (e) { sayKept(e && /quota|full/i.test(`${e.name} ${e.message}`) ? 'full' : 'refused'); }
+  }
+  const save = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); };
+
+  /** The drawing of the surface that is up, read or made where there is none yet. `fr`: the view's word of the piece. */
+  function adopt(fr) {
+    if (ui.cur && fr.sig === ui.sig && fr.kind === ui.kind) {
+      // (a new piece of the same surface: a slider has given it another shape, or the assignment changed. The copy that
+      // showed the chosen thing's two places was one of the old piece's: the copy he made shows them now)
+      if (fr.set !== ui.set) { ui.set = fr.set; ui.locate = fr.locate; ui.pickedM = null; parts.bar.soon(); }
+      return;
+    }
+    if (ui.cur) saveNow();
+    ui.sig = fr.sig; ui.kind = fr.kind; ui.set = fr.set; ui.locate = fr.locate;
+    let dr = drawings.get(fr.sig) || null;
+    if (dr && dr.kind !== fr.kind) dr = null;
+    if (!dr) dr = load(fr.sig, fr.kind);
+    if (!dr) {
+      // (where the picture shows it: the view says, which knows the picture)
+      const at = fr.start ? fr.start() : { c: fr.set.q || fr.set.p0, r: fr.set.room || 1 };
+      dr = starterDrawing(fr.kind, at.c, at.r);
+    }
+    dr.kind = fr.kind;
+    drawings.set(fr.sig, dr);
+    ui.cur = dr; parts.acts.pick(null); parts.hand.forget();
+    parts.bar.soon();
+  }
+  /** The view asks, each frame: the things of this piece's drawing, folded, and a word that changes when they do. */
+  function itemsFor(fr) {
+    adopt(fr);
+    return { items: foldedItems(ui.cur, fr.set, fr.locate), rev: ui.sig + ':' + ui.cur.rev };
+  }
+  /** The piece as it is now, with the drawing that goes with it; null where the print has nothing to stand on. */
+  function frame() {
+    const fr = view.frame();
+    if (!fr) return null;
+    adopt(fr);
+    return fr;
+  }
+  const folded = () => (ui.cur && ui.set ? foldedItems(ui.cur, ui.set, ui.locate) : []);
+  return { frame, itemsFor, folded, save, saveNow, saveDue: () => { if (saveTimer) saveNow(); } };
+}
