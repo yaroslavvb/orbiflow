@@ -49,7 +49,7 @@ defineFlag('unfold.through', true, { desc: 'One press of Unfold goes on from the
  */
 export function routeToPattern(lay, j, through = true, cut = true) {
   if (stopOf(lay, j) === 'pattern') return [{ j: lay.a, gather: REPLAY_GATHER }, { j: 1, gather: 1 }];
-  const next = nextTarget(lay, j, 'pattern'), pts = [{ j: next, gather: 1 }];
+  const next = nextTarget(lay, j), pts = [{ j: next, gather: 1 }];
   if (through && next < 1 - AT_STOP) { if (cut) pts.push({ rest: TILE_REST_MS }); pts.push({ j: 1, gather: 1 }); }
   return pts;
 }

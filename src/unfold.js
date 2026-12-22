@@ -9,7 +9,7 @@ import { CREASE } from './vendor/folding/folds/crosscap.js';
 import { printFor, printUniforms, DEFAULT_PATTERN } from './vendor/folding/pattern.js';
 import { replicationPlan, planCaption } from './vendor/folding/replicate.js';
 import { buildTiling3D, mapTiling3D, copyPlace, placePoint } from './vendor/folding/tiling3d.js';
-import { journeyLayout, journeyStops } from './vendor/folding/journey.js';
+import { journeyLayout, journeyStops, stateOf } from './vendor/folding/journey.js';
 import { classColor, hexToRgb, CREASE_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
 import {
   clamp01, smooth, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
@@ -26,7 +26,7 @@ import { axesOf, qconj, qmul, qpow, rollQ, viewOf } from './turn.js';
 import { fadeCol } from './gl3-mesh.js';
 import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp, frameOverPatternHyp } from './unfold-hyp.js';
 
-export { journeyOf, stateOf, stopOf, nextTarget, segmentSeconds, normalizeState, AT_STOP } from './vendor/folding/journey.js';
+export { journeyOf, stateOf, stopOf, nextTarget, segmentSeconds, AT_STOP } from './vendor/folding/journey.js';
 export { EYE_PACE };
 export { HORN_LOG, HORN_TOP, HORN_BLEND } from './unfold-lead.js';
 /** a then b as one rotation: the quaternion b·a is qmul(b, a) (Hamilton's product, [x, y, z, w]): turn.js's. */
@@ -462,35 +462,14 @@ export function tilingMarkers(scene, k = 1, look = DAY_LOOK) {
  * its right end; a kaleidoscope's tile is its surface, at the left end. { lay, stops } for timeline.js.
  */
 export function layoutOf(scene, lead = 0) {
-  const T = tilingOf(scene), plan = T.plan;
-  const fold = Math.max(0, scene.duration), lay = journeyLayout(fold + (lead > 0 ? lead : 0), plan.T);
+  const { plan } = tilingOf(scene), leg = lead > 0 ? lead : 0, seconds = Math.max(0, scene.duration) + leg, lay = journeyLayout(seconds, plan.T);
   if (plan.fill) lay.exactPattern = true;
-  if (!(lead > 0)) {
-    return { lay, stops: journeyStops(lay, scene.stops, plan.stops), lam: 0 };
-  }
   // With a first leg (the page's figure becomes the surface that is cut) the surface's half of the scrubber holds
   // the leg and then the fold, each as long as it takes; a kaleidoscope, which has no fold, has the leg alone, and
   // so three places like every other surface: its plate, its tile, its pattern.
-  const lam = lead / (fold + lead), a = lay.a;
-  const stops = [{ t: 0, label: 'surface', main: true }, { t: a, label: 'tile', main: true }, { t: 1, label: 'pattern', main: true }];
-  const far = (j) => stops.every((s) => Math.abs(s.t - j) >= STOP_GAP);
-  // (where the figure has become the surface that is cut: a place the thumb finds, named by the shape)
-  if (lam < 1 && far(a * lam)) stops.push({ t: a * lam, label: scene.group.shape || '' });
-  for (const s of scene.stops || []) {
-    const t = Number(s && s.t);
-    if (!(t > 0 && t < 1) || !(lam < 1)) continue;
-    const j = a * (lam + (1 - lam) * (1 - t));
-    if (far(j)) stops.push({ t: j, label: (s && s.label) || '' });
-  }
-  for (const s of plan.stops || []) {
-    const u = Number(s && s.t);
-    if (!(u > 0 && u < 1)) continue;
-    const j = a + (1 - a) * u;
-    if (far(j)) stops.push({ t: j, label: (s && s.label) || '' });
-  }
-  return { lay, stops: stops.sort((p, q) => p.t - q.t), lam };
+  const lam = leg > 0 ? leg / seconds : 0;
+  return { lay, stops: journeyStops(lay, scene.stops, plan.stops, lam, scene.group.shape), lam };
 }
-const STOP_GAP = 0.06;      // (journey.js: a stop nearer than this to another is left out)
 
 /**
  * Where the scrubber stands, for a layout with a first leg: { t, tile, w }. w: 0 the page's own figure, 1 the surface
@@ -498,8 +477,7 @@ const STOP_GAP = 0.06;      // (journey.js: a stop nearer than this to another i
  */
 export function stateWithLead(L, j) {
   const lay = L.lay, lam = L.lam || 0, x = clamp01(j), a = lay.a;
-  if (!(lam > 0) || !(a > 0)) { const s = a > 0 && x < a ? { t: clamp01(1 - x / a), tile: 0 } : { t: 0, tile: a < 1 ? clamp01((x - a) / (1 - a)) : 1 }; return { t: s.t, tile: s.tile, w: 1 }; }
-  if (x >= a) return { t: 0, tile: a < 1 ? clamp01((x - a) / (1 - a)) : 1, w: 1 };
+  if (!(lam > 0) || x >= a) return { ...stateOf(lay, x), w: 1 };
   const f = x / a;
   if (lam >= 1) return { t: 0, tile: 0, w: clamp01(f) };                      // (a kaleidoscope: its tile lies flat all the way)
   if (f < lam) return { t: 1, tile: 0, w: clamp01(f / lam) };

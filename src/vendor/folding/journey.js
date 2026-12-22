@@ -27,8 +27,7 @@
 //   stateOf(lay, j)                          -> { t, tile }
 //   journeyStops(lay, foldStops, tileStops)  -> [{ t: j, label, main? }]   for timeline.js setStops
 //   stopOf(lay, j)                           -> 'surface' | 'tile' | 'pattern' | null   the main stop j is at
-//   nextTarget(lay, j, toward)               -> the next main stop from j toward 'surface' or 'pattern'
-//   normalizeState(t, tile)                  -> { t, tile } with the invariant (a URL or a script may ask for both)
+//   nextTarget(lay, j)                       -> the next main stop from j toward the pattern
 
 const clamp01 = (v) => { const x = Number(v); return x > 0 ? (x < 1 ? x : 1) : 0; };   // NaN -> 0
 
@@ -36,6 +35,8 @@ const clamp01 = (v) => { const x = Number(v); return x > 0 ? (x < 1 ? x : 1) : 0
 export const AT_STOP = 1e-4;
 /** Where the tile sits on the track when there is a fold: the middle. */
 export const TILE_AT = 0.5;
+/** An inner stop nearer than this to a stop already kept is left out (in j): a magnet needs room. */
+const STOP_GAP = 0.06;
 
 /**
  * The scrubber's layout for a fold of foldSeconds (0 or less: nothing to zip, the tile is the surface) and a tiling of
@@ -47,17 +48,11 @@ export function journeyLayout(foldSeconds, tileSeconds) {
   return { a: f > 0 ? TILE_AT : 0, fold: f, tile: k, seconds: f + k };
 }
 
-/** The invariant: a tile that is not flat has no copies (t > 0 wins over tile). */
-export function normalizeState(t, tile) {
-  const tt = clamp01(t);
-  return { t: tt, tile: tt > 0 ? 0 : clamp01(tile === undefined || tile === null ? 1 : tile) };
-}
-
-/** Where the state (t, tile) lies on the scrubber. */
+/** Where the state (t, tile) lies on the scrubber. (A tile that is not flat has no copies: t > 0 wins over tile.) */
 export function journeyOf(lay, t, tile) {
-  const s = normalizeState(t, tile), a = lay.a;
-  if (s.t > 0) return a > 0 ? a * (1 - s.t) : 0;
-  return a + (1 - a) * s.tile;
+  const x = clamp01(t), a = lay.a;
+  if (x > 0) return a > 0 ? a * (1 - x) : 0;
+  return a + (1 - a) * clamp01(tile);
 }
 
 /** The state at j: on the fold's half t = 1 - j / a (tile = 0), on the tiling's half tile = (j - a) / (1 - a) (t = 0). */
@@ -68,50 +63,39 @@ export function stateOf(lay, j) {
 }
 
 /** The main stop j is at, or null. A kaleidoscope's tile (a = 0) is at j = 0: 'tile' (it is the surface as well). */
-export function stopOf(lay, j, eps = AT_STOP) {
+export function stopOf(lay, j) {
   const x = clamp01(j), a = lay.a;
   // A closed disc fills its rim only at 1. A tap on Play just short of it should finish, not replay.
-  if (x >= (lay.exactPattern ? 1 : 1 - eps)) return 'pattern';
-  if (Math.abs(x - a) <= eps) return 'tile';
-  if (a > 0 && x <= eps) return 'surface';
+  if (x >= (lay.exactPattern ? 1 : 1 - AT_STOP)) return 'pattern';
+  if (Math.abs(x - a) <= AT_STOP) return 'tile';
+  if (a > 0 && x <= AT_STOP) return 'surface';
   return null;
 }
 
-/**
- * The next main stop from j toward 'surface' (down the track) or toward 'pattern' (up): the j to play to. At the end
- * already: that end.
- */
-export function nextTarget(lay, j, toward, eps = AT_STOP) {
+/** The next main stop from j toward the pattern: the j to play to. At the pattern already: the pattern. */
+export function nextTarget(lay, j) {
   const x = clamp01(j), a = lay.a;
-  if (toward === 'surface') return a > 0 && x > a + eps ? a : 0;
-  return x < a - eps ? a : 1;
+  return x < a - AT_STOP ? a : 1;
 }
 
 /**
  * The stops of the scrubber: the three main ones ({ main: true }, labelled 'surface', 'tile', 'pattern'; a
- * kaleidoscope: 'tile = surface' and 'pattern'), the fold's own inner stops and the ends of the tiling's layers
- * (never nearer than `gap` of the track to a stop already kept: a magnet needs room).
+ * kaleidoscope: 'tile = surface' and 'pattern'), the fold's own inner stops and the ends of the tiling's layers.
+ * With a first leg (the page's figure becomes the surface that is cut), which has the share `lam` of the surface's
+ * half, the fold's stops lie on the rest of it, and there is one more where the leg ends, named `shape`.
  */
-export function journeyStops(lay, foldStops = [], tileStops = [], gap = 0.06) {
+export function journeyStops(lay, foldStops = [], tileStops = [], lam = 0, shape = '') {
   const a = lay.a, out = [];
   if (a > 0) out.push({ t: 0, label: 'surface', main: true });
   out.push({ t: a, label: a > 0 ? 'tile' : 'tile = surface', main: true });
   out.push({ t: 1, label: 'pattern', main: true });
-  const far = (j) => out.every((s) => Math.abs(s.t - j) >= gap);
-  if (a > 0) {
-    for (const s of foldStops || []) {
-      const t = Number(s && s.t);
-      if (!(t > 0 && t < 1)) continue;
-      const j = a * (1 - t);
-      if (far(j)) out.push({ t: j, label: (s && s.label) || '' });
-    }
+  const add = (j, label) => { if (out.every((s) => Math.abs(s.t - j) >= STOP_GAP)) out.push({ t: j, label }); };
+  if (a > 0 && lam < 1) {
+    // (where the figure has become the surface that is cut: a place the thumb finds, named by the shape)
+    if (lam > 0) add(a * lam, shape);
+    for (const { t, label } of foldStops) if (t > 0 && t < 1) add(a * (lam + (1 - lam) * (1 - t)), label);
   }
-  for (const s of tileStops || []) {
-    const u = Number(s && s.t);
-    if (!(u > 0 && u < 1)) continue;
-    const j = a + (1 - a) * u;
-    if (far(j)) out.push({ t: j, label: (s && s.label) || '' });
-  }
+  for (const { t, label } of tileStops) if (t > 0 && t < 1) add(a + (1 - a) * t, label);
   return out.sort((p, q) => p.t - q.t);
 }
 
