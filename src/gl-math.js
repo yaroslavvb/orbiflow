@@ -148,6 +148,17 @@ export const apply3 = (M, q) => [
 /** The transpose of the row-major 3x3 matrix `M` (of a rotation, its inverse), as a new array. */
 export const transpose3 = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
 
+/** The four numbers of the turn whose matrix has the rows r, u, e, up to a sign and what rounding leaves of their length. */
+export function quatOfRows(r, u, e) {
+  const m00 = r[0], m01 = r[1], m02 = r[2], m10 = u[0], m11 = u[1], m12 = u[2], m20 = e[0], m21 = e[1], m22 = e[2], tr = m00 + m11 + m22;
+  let x, y, z, w;
+  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; w = s / 4; x = (m21 - m12) / s; y = (m02 - m20) / s; z = (m10 - m01) / s; }
+  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (m21 - m12) / s; x = s / 4; y = (m01 + m10) / s; z = (m02 + m20) / s; }
+  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (m02 - m20) / s; x = (m01 + m10) / s; y = s / 4; z = (m12 + m21) / s; }
+  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = s / 4; }
+  return [x, y, z, w];
+}
+
 /** Inverse of a row-major 3x3 isometry of geometry `kind`: `'H'` (Lorentz O(2,1)), `'S'` (orthogonal), or `'E'` (2D affine). */
 export function invIso(kind, M) {
   if (kind === 'H') return [M[0], M[3], -M[6], M[1], M[4], -M[7], -M[2], -M[5], M[8]];
@@ -176,15 +187,4 @@ export function axisTurn(kx, ky, kz, th) {
     ky * kx * t + kz * s, c + ky * ky * t, ky * kz * t - kx * s,
     kz * kx * t - ky * s, kz * ky * t + kx * s, c + kz * kz * t,
   ];
-}
-
-/** The four numbers of the turn whose matrix has the rows r, u, e, up to a sign and what rounding leaves of their length. */
-export function quatOfRows(r, u, e) {
-  const m00 = r[0], m01 = r[1], m02 = r[2], m10 = u[0], m11 = u[1], m12 = u[2], m20 = e[0], m21 = e[1], m22 = e[2], tr = m00 + m11 + m22;
-  let x, y, z, w;
-  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; w = s / 4; x = (m21 - m12) / s; y = (m02 - m20) / s; z = (m10 - m01) / s; }
-  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; w = (m21 - m12) / s; x = s / 4; y = (m01 + m10) / s; z = (m02 + m20) / s; }
-  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; w = (m02 - m20) / s; x = (m01 + m10) / s; y = s / 4; z = (m12 + m21) / s; }
-  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = s / 4; }
-  return [x, y, z, w];
 }
