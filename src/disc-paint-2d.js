@@ -13,7 +13,7 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
-  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
+  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -751,7 +751,7 @@ export function createDiscPaint2D() {
     for (const l of linesShown) {
       if (!l.open || !l.p || !l.t) continue;
       if (!hasOpenTint) {
-        ctx.fillStyle = dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)';
+        ctx.fillStyle = beyondInk(dark);
         hasOpenTint = true;
       }
       const tx0 = l.t[0], ty0 = l.t[1], nx0 = -ty0, ny0 = tx0;
@@ -1892,7 +1892,7 @@ export function createDiscPaint2D() {
     const { o, G, W, H, cx, cy, scaleE, isKlein, dark, ink } = p;
     if (!o.preview || !o.preview.a) return;
     const pv = o.preview;
-    ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8; ctx.strokeStyle = pv.ok ? ink : (dark ? '#f08a4b' : '#c2500a');
+    ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8; ctx.strokeStyle = pv.ok ? ink : refusedInk(dark);
     ctx.beginPath();
     if (o.kind === 'H' && !isKlein) {
       // the geodesic from a to b
@@ -1912,7 +1912,7 @@ export function createDiscPaint2D() {
       ctx.beginPath();
       if (o.kind === 'H') traceHypLine(ctx, line.n, p);
       else { const big = Math.hypot(W, H) / scaleE; ctx.moveTo(cx + scaleE * (line.p[0] - line.t[0] * big), cy - scaleE * (line.p[1] - line.t[1] * big)); ctx.lineTo(cx + scaleE * (line.p[0] + line.t[0] * big), cy - scaleE * (line.p[1] + line.t[1] * big)); }
-      if (pv.ok && o.cutInk) { const ink2 = ctx.strokeStyle; ctx.save(); ctx.setLineDash([]); ctx.lineWidth = 5; ctx.strokeStyle = dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,255,255,0.62)'; ctx.stroke(); ctx.restore(); ctx.strokeStyle = ink2; }
+      if (pv.ok && o.cutInk) { const ink2 = ctx.strokeStyle; ctx.save(); ctx.setLineDash([]); ctx.lineWidth = 5; ctx.strokeStyle = underCutInk(dark); ctx.stroke(); ctx.restore(); ctx.strokeStyle = ink2; }
       ctx.stroke();
     }
     ctx.setLineDash([]);

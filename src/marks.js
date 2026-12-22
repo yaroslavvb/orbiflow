@@ -358,6 +358,19 @@ export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,
 export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');
 /** The plate under a name that stands in the picture. */
 export const plateInk = (dark) => (dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)');
+/** The arc of a Cut that cannot be made; and what lies under the line of one that can, so that its colour reads on the print. */
+export const refusedInk = (dark) => (dark ? '#f08a4b' : '#c2500a');
+export const underCutInk = (dark) => (dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,255,255,0.62)');
+/** The tint of the plane beyond a frieze's open edges, fainter over a fluid. */
+export const beyondInk = (dark, fluid = false) => (fluid
+  ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
+  : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)'));
+/** The theme's own colours, night and day: a picture's ground, its ink, and the dark edge of its figures and ribbons. */
+const THEME = {
+  night: Object.freeze({ ground: '#000000', ink: '#e8e8ee', edge: '#0c1211' }),
+  day: Object.freeze({ ground: '#f3faf8', ink: '#22222a', edge: '#1d1d24' }),
+};
+export const themeOf = (dark) => (dark ? THEME.night : THEME.day);
 
 // The fluid probe runs before the guide layer is composited. Estimate the
 // contrast contributed by a fully covered stroke against black or white.

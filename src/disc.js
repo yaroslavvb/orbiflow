@@ -23,7 +23,7 @@ import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
-import { isRingOrder, mirrorInk } from './marks.js';
+import { isRingOrder, mirrorInk, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
 import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
@@ -223,13 +223,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return [wPx, hPx];
   };
   const themePalette = (o) => {
-    const dark = !!o.dark;
-    return {
-      dark,
-      ground: dark ? '#000000' : '#f3faf8',
-      ink: o.ink || (dark ? '#e8e8ee' : '#22222a'),
-      edge: dark ? '#0c1211' : '#1d1d24',
-    };
+    const dark = !!o.dark, { ground, ink, edge } = themeOf(dark);
+    return { dark, ground, ink: o.ink || ink, edge };
   };
   /** chain-gl's targets for a picture painted on a canvas: the first pool's size, the screen's (wPx, hPx) and every pool's. */
   const prepPools = (wPx, hPx) => chainGL.prepare2DTargets(patPools[0].canvas.width, patPools[0].canvas.height, wPx, hPx, dpr, patPools.map((p) => [p.canvas.width, p.canvas.height]));

@@ -9,7 +9,7 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
-  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, generatorLineSample, arrowHeadPath,
+  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
@@ -359,7 +359,7 @@ function crossingCell(px, py, ax, ay, wa, wb, sinT) {
 
 /** What a draw is given, with what a caller leaves out made up from the rest: the painters below take it as `p`. */
 function pictureOf(o, G) {
-  const sc = o.scene || {}, colors = o.colors || NONE, dark = !!o.dark;
+  const sc = o.scene || {}, colors = o.colors || NONE, dark = !!o.dark, theme = themeOf(dark);
   const n = o.n !== undefined ? o.n : (colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0));
   const marksOff = o.marksOff !== undefined ? !!o.marksOff : o.marks === false;
   const selC = o.selC || (o.sel && o.sel.cones) || new Set(), selK = o.selK || (o.sel && o.sel.cuts) || new Set(), lit = o.mark || null;
@@ -381,7 +381,7 @@ function pictureOf(o, G) {
     chartId: G.chartId,                   // 1: proj, 2: riemann, 3: ring
     ringHalf: G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF),
     W: o.W ?? G.W, H: o.H ?? G.H, cx: o.cx ?? G.cx, cy: o.cy ?? G.cy, Rpx: o.Rpx ?? G.Rpx,
-    ground: o.ground || (dark ? '#000000' : '#f3faf8'), edge: o.edge || (dark ? '#0c1211' : '#1d1d24'), ink: o.ink || (dark ? '#e8e8ee' : '#22222a'),
+    ground: o.ground || theme.ground, edge: o.edge || theme.edge, ink: o.ink || theme.ink,
     isFluid: !!o.isFluid, overlayOnly: !!o.overlayOnly, over: !!o.over,
     glDrewCones: !!o.glDrewCones, glDrewLines: !!o.glDrewLines, glDrewSegs: !!o.glDrewSegs,
     conesShown: o.conesShown || (!marksOff ? conesAll : chosen ? conesAll.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE),
@@ -440,9 +440,7 @@ export function createEuclidDrawer(labelTracker) {
       ? linesShown.filter((l) => l && l.open && l.p && l.t)
       : NONE;
     if (!openLines.length) return;
-    ctx.fillStyle = isFluid
-      ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
-      : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)');
+    ctx.fillStyle = beyondInk(dark, isFluid);
     if (chartId === 3) {
       // Ring: tint r < rInner and r > rOuter
       const radii = [];
@@ -1250,7 +1248,7 @@ export function createEuclidDrawer(labelTracker) {
     ctx.save();
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 1.8;
-    ctx.strokeStyle = pv.ok ? ink : (dark ? '#f08a4b' : '#c2500a');
+    ctx.strokeStyle = pv.ok ? ink : refusedInk(dark);
     const arcP = new Path2D();
     traceSegInto(arcP, pv.a, pv.b, p);
     ctx.stroke(arcP);
@@ -1260,7 +1258,7 @@ export function createEuclidDrawer(labelTracker) {
       if (pv.ok && o.cutInk) {
         ctx.setLineDash([]);
         ctx.lineWidth = 5;
-        ctx.strokeStyle = dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,255,255,0.62)';
+        ctx.strokeStyle = underCutInk(dark);
         ctx.stroke(cutP);
         ctx.strokeStyle = o.cutInk;
       }
