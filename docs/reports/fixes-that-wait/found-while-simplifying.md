@@ -176,7 +176,7 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
 - **fs-20: Time + Color may offer fewer permutations after a moment when the machine was busy.** `tcValidPerms` (src/tc-kernel.js) looks for them under a limit of 60 ms, and
   what it found is kept for as long as the surface's group is. Of 168 lists asked for in Node, none was shorter on a clock 10 times as fast, 2 were at 30 times and 9 at 100 times.
 
-## 10. Smaller ones (fs-5, fs-21, fs-23 to fs-30, fs-37)
+## 10. Smaller ones (fs-5, fs-21, fs-23 to fs-30, fs-37, fs-38)
 
 - **fs-5: the arrow keys slide the pattern under one print and one chart alone.** The keys that slide it (Up and Down, and Left and Right with Shift) are heard by `arrowsOnPane` (src/page-ui-input.js),
   and only while the commas' own pane is up, which is on the disc, for a surface with no cusp and no funnel. On the built pages, `237`: with the commas in the disc they slide it; in the upright band, in
@@ -208,6 +208,9 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
   `arcSpanMeta`) tells a pixel beyond the end of a line by the cosine of half its arc's angle. Where the line passes within some quarter of a px of the middle, that cosine is as good as 1 in numbers of 32 bits:
   worked out in Node, up to a quarter of the line's own pixels are then left out. A chord is taken only for a line nearer still (`abs(aP0.z) > 1e-4`). In a copy that takes the chord up to
   4e-3 the lines stood whole in the still that was looked at, the one with the most dark pixels of 36. **Effort:** S.
+- **fs-38: the card "Time + Color" may keep names that are no longer the generators'.** Met once, in the browser's checks on a very busy machine: after a slide of `*3232` it said Mirror 1, Mirror 2, Mirror 3.
+  The old code and the new one both give those names for the surface of now with the piece of a step before, so the card was drawn in between. What decides whether it is written again (`render`, src/tc-ui.js) goes
+  by the generators' kinds and not by their names, so they stay until something else changes. **Change:** the names into that key. **Effort:** S.
 
 ## 11. One question, two answers
 
