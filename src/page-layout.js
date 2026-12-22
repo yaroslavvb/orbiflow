@@ -167,7 +167,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     page.pane.tagsSeeded = false;
     disc.resetNames();
     rowKeys();
-    parts.about?.about.refresh();
+    parts.about?.about?.refresh();
     if (!on && !quiet && page.view.m) { parts.cuts.flushSlide(false); page.choice.sel = []; page.choice.pv = null; page.choice.active = null; parts.words.say(); parts.cards.syncCards(); }
     invalidateLayouts();
     if (shown2() && parts.pane.stale) { parts.pane.stale = false; parts.pane.paneBuild(false, true); }

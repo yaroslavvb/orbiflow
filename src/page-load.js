@@ -213,7 +213,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.sigField?.syncCost(sigOf(m));
     { const pop = $('custom-pop'); pop.hidden = true; pop.textContent = ''; }
     parts.cards.buildCards(); $('status').innerHTML = '';
-    parts.about?.about.refresh();
+    parts.about?.about?.refresh();
   }
 
   /**

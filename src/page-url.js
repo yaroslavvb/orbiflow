@@ -36,7 +36,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       deepBaseUnit: parts.disc.RpxBase ? parts.disc.RpxBase() : 400,
       riemannView: page.view.riemannView, stageView: parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
       unpainted: print.torusMode === 'plane', sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
-      decomposing: page.layout.decomposing, aboutToken: parts.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
+      decomposing: page.layout.decomposing, aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().pos() : null,
