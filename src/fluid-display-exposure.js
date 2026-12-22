@@ -7,7 +7,7 @@ import { softEnd, exposureWeights } from './exposure.js';
  * How much of the way back to `before` a frame is exposed over, in steps, for a caller that says only how long the
  * shutter stands open: the step itself, from where the picture stood a frame ago to where it stands now, and never
  * beyond it. `open` is two under the default shutter, whose first half is that step; 1.25 and under it is read as the
- * exposure itself. The loop says the part outright (`exposed`, fluid-loop.js fluidShutter; `frame.shutStep` here),
+ * exposure itself. The loop says the part outright (`exposed`, fluid-shutter.js; `frame.shutStep` here),
  * because `open` alone cannot: see there.
  */
 export const shutterStepOf = (open) => Math.min(1, open > 1.25 ? 0.5 * open : open);

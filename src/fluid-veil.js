@@ -17,6 +17,8 @@
 // the piece meets: in a cusp l·p = 1 / y, with y the distance from the horizon in the half-plane in which once round
 // the surface's cusp is x → x + 1 (the height is s = ln y); beyond a cuff r·p = −sinh(the distance from it).
 
+import { bindTex2D, setTexParams } from './gl-utils.js';
+
 /** The heights in a cusp between which the ink goes out, within `CORE_S_MAX` (1.25) so `tc` cusps do not clip at the 0.60..0.95 handoff band. */
 export const TIP_INK = [0.95, 1.25];
 
@@ -100,18 +102,14 @@ export function createVeil() {
       on = !!(domain && domain.kind === 'H' && domain.tc && Array.isArray(domain.tips) && domain.tips.length + domain.cuffs.length > 0);
       if (!on) return;
       if (!tex) tex = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
+      bindTex2D(gl, tex, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, VEIL_RES, VEIL_RES, 0, gl.RED, gl.UNSIGNED_BYTE, veilMap(domain));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.bindTexture(gl.TEXTURE_2D, null);
     },
     on: () => on,
-    attach(gl, unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); return unit; },
+    attach: (gl, unit) => bindTex2D(gl, tex, unit),
     /** The context is gone, and the texture with it. */
     lost() { tex = null; on = false; },
   };

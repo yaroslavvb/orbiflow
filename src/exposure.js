@@ -1,7 +1,7 @@
 // exposure.js: how long a moving frame is exposed. One rule for every shutter of the page. Its second part, the
 // soft end, is in the flat pane (chain-gl-geom.js, resolveBlurPlan), the globe's two passes and the one pass of
 // the flat sphere charts (sphere-gl.js), the Clocks' own shutter on the sphere (clocks-shutter-gl.js) and, since
-// Sun 13 Dec 2026, the fluid's in every chart (fluid-gl-render.js softEndOf, fluid-sphere-gl.js). The Ripples'
+// Sun 13 Dec 2026, the fluid's in every chart (fluid-display-exposure.js, fluid-sphere-gl.js). The Ripples'
 // shutter, the solid of Unfold and Zip and the Surface's own pane still keep the plain box at every speed
 // (QUEUE.md, item 17).
 //

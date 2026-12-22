@@ -4,7 +4,7 @@
 
 import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
-import { SRGB_GLSL } from './gl-utils.js';
+import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
 // (its uniforms, its screen and the point of the chart under a pixel are DISPLAY_E_FS's own words:
 //  fluid-shaders-display.js, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL)
@@ -223,7 +223,7 @@ bool sheetPixel(out vec3 pScreen, out float rimCov, out float rimSoft, out float
   float r2 = dot(u, u);
   if (r2 >= 1.0) { u *= inversesqrt(r2) * 0.9999; r2 = dot(u, u); }
   pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-  globeShade = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+  globeShade = ` + GLOBE_SHADE_GLSL + `;
   if (rimCov <= 0.002) return false;
   if (uFrieze != 0) {
     vec3 qRiem = uRiemannT * pScreen;
