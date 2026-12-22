@@ -13,6 +13,7 @@ Explore surfaces using Conway's Orbifold notation.
 
 - **Historical surfaces** on [GitHub Pages](https://yaroslavvb.github.io/orbiflow/historical-surfaces/) and [Spacesheep](https://spacesheep.dev/@yaroslavvb/historical-surfaces) traces twelve milestones from Euclid to Costa, with illustrated orbifold symbols and links into the app.
 - **Tutorial:** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/) works through the time reversal of Time + Color at the level of the equations (the law, how the solver picks the reversals and the offsets, the Clocks, and the Jets' film, solve and seam), with nine live figures and the scripts that check it against the code (Mon 21 Dec 2026).
+- **Tutorial and app:** [Jets that run both ways in time](https://yaroslavvb.github.io/orbiflow/tenet/) goes through the seven choices behind a Tenet-style animation, each of them live, and [its app](https://yaroslavvb.github.io/orbiflow/tenet/play/) mixes them. Coloured jets, some forward in time and some backward, share one fluid and push on each other. The sources are in [`tenet/`](tenet/README.md) (Tue 22 Dec 2026).
 - **Telemetry:** https://fn-telemetry.mathornament.workers.dev/
 - **Reports:** [Why you find the problems before the checks do](https://yaroslavvb.github.io/orbiflow/reports/why-you-find-problems-first/) (a meta-analysis, Fri 11 Dec 2026); [Why 60 Hz ghosts, and what a natural blur is](https://yaroslavvb.github.io/orbiflow/reports/ghosting-at-60hz/) (an investigation of the ghosting, Sat 12 Dec 2026); [What to make faster, and what to take out](https://yaroslavvb.github.io/orbiflow/reports/faster-and-leaner/) (an audit of the code for speed and for what can go, Sat 12 to Sun 13 Dec 2026)
 
@@ -62,11 +63,13 @@ orbiflow/
 │   ├── jerk-daily/           # The state of jerk, daily: Play at 4x each night, his devices scored each morning
 │   └── perf/                 # Desktop, Safari, iOS, Android, stepped-cost & fleet benchmarks
 ├── collector/                # The telemetry collector (Cloudflare Worker + D1) the page reports to
+├── tenet/                    # Jets that run both ways in time: engine, stage, app, tutorial and tests of its own
 ├── test/                     # Node built-in unit tests (node --test)
 └── docs/                     # Canonical built output served by GitHub Pages
     ├── index.html
     ├── orbiflow-coi-sw.js
     ├── historical-surfaces/  # Illustrated timeline with links to Orbiflow models
+    ├── tenet/                # The tutorial and the app of tenet/ (node tenet/build.mjs)
     ├── making-of/            # The making of Orbiflow and its replay files (generated in gyroscope, never by hand)
     └── .nojekyll
 ```

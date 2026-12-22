@@ -1,0 +1,70 @@
+/* page.css — the tutorial's page. Red is forward and blue backward, as in the film; both are always beside ▶ or ◀ or a
+   word. Text colours pass 4.5:1 on their grounds in both themes. */
+:root {
+  color-scheme: light;
+  --page: #ffffff; --surface: #f7f7f5; --ink: #111214; --ink-2: #4c4e55; --muted: #696b72; --line: #dfdfda; --link: #1d5fb0;
+  --f: #c22f24; --b: #1f63c4; --take: #0d7a4f; --take-soft: #e9f5ef;
+  --c-ink: var(--ink); --c-quiet: var(--muted); --c-line: #cfd0cb; --c-chip: var(--page); --c-on: #17181c; --c-on-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0c0d10; --surface: #17181c; --ink: #f1f1f3; --ink-2: #c0c2c9; --muted: #9a9ca5; --line: #2b2d34; --link: #7db3f5;
+    --f: #ff7a6b; --b: #74aefb; --take: #5fd3a0; --take-soft: #10261d;
+    --c-line: #3a3d45; --c-chip: #17181c; --c-on: #f1f1f3; --c-on-ink: #101114;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-emoji: text; -webkit-text-size-adjust: 100%; }
+main { max-width: 980px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right)) 80px max(16px, env(safe-area-inset-left)); }
+main > p, main > ol, main > ul, main > details, main > .law { max-width: 700px; }
+h1 { font-size: clamp(1.8rem, 4.6vw, 2.7rem); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 12px; }
+h2 { font-size: 1.45rem; line-height: 1.25; letter-spacing: -0.01em; margin: 64px 0 14px; scroll-margin-top: calc(var(--ss-top, 0px) + 14px); }
+h3 { font-size: 1.02rem; line-height: 1.3; margin: 10px 0 4px; }
+h2 .n { display: inline-grid; place-items: center; min-width: 1.55em; height: 1.55em; margin-right: 0.15em; border-radius: 999px; background: var(--ink); color: var(--page); font-size: 0.72em; font-weight: 700; letter-spacing: 0; vertical-align: 0.12em; }
+p { margin: 14px 0; }
+a { color: var(--link); text-underline-offset: 2px; }
+.masthead { margin: 0 0 10px; font-size: 0.88rem; color: var(--muted); }
+.masthead a { color: inherit; }
+.lede { font-size: 1.14rem; margin: 0 0 18px; }
+.f { color: var(--f); } .b { color: var(--b); }
+.note, .foot, figcaption { font-size: 0.92rem; color: var(--ink-2); }
+.foot { margin-top: 40px; }
+.go { margin: 18px 0 26px; }
+.button { display: inline-block; padding: 12px 22px; border-radius: 999px; background: var(--ink); color: var(--page); font-weight: 650; text-decoration: none; }
+.button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 6px; }
+.button:focus-visible { border-radius: 999px; }
+.ref { font-size: 0.8em; text-decoration: none; white-space: nowrap; }
+.scroll { overflow-x: auto; margin: 18px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; line-height: 1.42; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+thead th { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+tbody th { font-weight: 700; white-space: nowrap; }
+.menu td:first-child { min-width: 13em; } .menu td:nth-child(2) { color: var(--ink-2); min-width: 14em; }
+.cards { display: grid; gap: 14px; margin: 18px 0; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.card { padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1.5px solid transparent; }
+.card.take { border-color: var(--take); }
+.card p { margin: 4px 0 2px; font-size: 0.94rem; line-height: 1.48; color: var(--ink-2); }
+.card svg { width: 100%; max-width: 170px; display: block; }
+.card svg path { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.card .axis path { stroke: var(--muted); stroke-width: 1; opacity: 0.6; } .card .axis .wall { stroke: var(--ink); stroke-width: 1.6; opacity: 0.9; stroke-dasharray: 3 4; }
+.card .fl path { stroke: var(--f); } .card .bl path { stroke: var(--b); }
+.card path.fh { fill: var(--f); stroke: none; } .card path.bh { fill: var(--b); stroke: none; }
+details { margin: 12px 0; } summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.more { margin: 4px 0; padding-left: 1.1em; } .more li { margin: 8px 0; }
+.steps { padding-left: 1.3em; } .steps li { margin: 6px 0; padding-left: 0.2em; }
+.law { margin: 22px 0; padding: 16px 18px; border-radius: 14px; background: var(--surface); overflow-x: auto; }
+.law math { font-size: 1.12em; } .law p { margin: 12px 0 0; font-size: 0.95rem; color: var(--ink-2); }
+pre { max-width: 700px; margin: 18px 0; padding: 14px 16px; border-radius: 14px; background: var(--surface); overflow-x: auto; font: min(13.5px, 3vw)/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; } pre code { font-size: inherit; }
+figure { margin: 18px 0 22px; } figcaption { margin-top: 10px; max-width: 700px; }
+.sources { padding-left: 1.5em; font-size: 0.93rem; color: var(--ink-2); } .sources li { margin: 7px 0; scroll-margin-top: calc(var(--ss-top, 0px) + 14px); }
+.sources li:target { background: var(--take-soft); border-radius: 6px; }
+@media (max-width: 640px) {
+  .stack thead { display: none; } .stack, .stack tbody, .stack tr, .stack td, .stack th { display: block; }
+  .stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); } .stack td, .stack tbody th { padding: 1px 0; border: 0; }
+  .stack td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }
+  .menu td:nth-child(2) { font-size: 0.9rem; }
+}

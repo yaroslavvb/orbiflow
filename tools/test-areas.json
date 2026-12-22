@@ -670,6 +670,7 @@
   "noPage": [
     "**/*.md",
     "docs/**",
+    "tenet/**",
     "test/**",
     "collector/**",
     "tools/jerk-daily/**",
