@@ -82,6 +82,8 @@ export function thinLine(kind, pts, tol) {
   return out;
 }
 
+/** Whether a thing of this type stands in a place and moves by itself: every one but a stroke. */
+export const movesByItself = (type) => type === 'wheel' || type === 'cannon' || type === 'pulse';
 const cleanInk = (ink) => (typeof ink === 'string' && (/^c[0-7]$/.test(ink) || /^#[0-9a-f]{6}$/i.test(ink)) ? ink.toLowerCase() : 'c0');
 const num = (x, d, lo, hi) => { const v = Number(x); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const strokeOf = (o, raw) => ({
@@ -107,7 +109,7 @@ function elementOf(type, o, at, aim) {
  * where nothing had to change.
  */
 export function kept(it) {
-  if (!it || (it.type !== 'wheel' && it.type !== 'cannon' && it.type !== 'pulse')) return it;
+  if (!it || !movesByItself(it.type)) return it;
   const c = countsOf(it.type, it);
   for (const k in c) if (c[k] !== it[k]) return { ...it, ...c };
   return it;
@@ -134,7 +136,7 @@ export function makeStroke(kind, pts, style = {}) {
  * heading). `type`: 'wheel', 'cannon' or 'pulse'; `opts`: what the thing is made with.
  */
 export function makeElement(kind, type, P, D, opts = {}) {
-  if (type !== 'wheel' && type !== 'cannon' && type !== 'pulse') return null;
+  if (!movesByItself(type)) return null;
   if (!P || !P.every(Number.isFinite)) return null;
   const at = fixPoint(kind, P);
   if (!carried(kind, at)) return null;
@@ -146,14 +148,7 @@ export function makeElement(kind, type, P, D, opts = {}) {
 export function addItem(dr, item) { if (!item) return null; commit(dr, dr.items.concat([item])); return item; }
 
 /** The thing of this id put in another's place (a change of its speed, what Solve found): one step of undo. */
-export function replaceItem(dr, id, next) {
-  const i = dr.items.findIndex((x) => x.id === id);
-  if (i < 0 || !next) return false;
-  const items = dr.items.slice();
-  items[i] = { ...kept(next), id };
-  commit(dr, items);
-  return true;
-}
+export const replaceItem = (dr, id, next) => replaceItems(dr, [[id, next]]);
 /** Several changes as one step of undo: `changes` is [[id, next], …]. */
 export function replaceItems(dr, changes) {
   const items = dr.items.slice();
@@ -335,7 +330,7 @@ export function copyNear(set, locate, X, P, lim) {
  * no copy had the room to show the two and the thing could not be taken at all.
  */
 export function gripOn(kind, it, M, P, reach) {
-  if (!it || (it.type !== 'wheel' && it.type !== 'cannon' && it.type !== 'pulse')) return null;
+  if (!it || !movesByItself(it.type)) return null;
   const by = M || I3, p = fixPoint(kind, P);
   const mid = fixPoint(kind, apply3(by, it.at)), end = fixPoint(kind, apply3(by, endOf(kind, it)));
   // (how far the press is from each, in parts of the reach: the nearer takes it)

@@ -210,6 +210,21 @@ export function alongFlight(kind, legs, s) {
 }
 
 /**
+ * The legs of a way added to the parts of a folded line: the first goes on with the last part, each later one begins
+ * a part of its own. Gives the point the way ends in.
+ */
+function addLegs(kind, legs, parts) {
+  let cur = parts[parts.length - 1], q = null;
+  for (let k = 0; k < legs.length; k++) {
+    const leg = legs[k], end = step(kind, leg.x, leg.d, leg.s1 - leg.s0);
+    if (k > 0) { cur = { h: leg.h, hv: leg.hv, pts: [leg.x[0], leg.x[1], leg.x[2]] }; parts.push(cur); }
+    cur.pts.push(end[0], end[1], end[2]);
+    q = fixPoint(kind, end);
+  }
+  return q;
+}
+
+/**
  * A line of points anywhere on the surface (the piece's frame), folded into the piece: the parts,
  * [{ h, hv, pts: [x, y, z, x, y, z, …] }], each a run of points of the piece with the symmetry h (of the value hv)
  * that carries it to where it was drawn. Where the line crosses a wall the crossing itself ends one part and, as
@@ -221,21 +236,15 @@ export function foldLine(set, locate, pts) {
   if (!n) return parts;
   const first = fixPoint(kind, [pts[0], pts[1], pts[2]]), loc = locate(first);
   let h = loc.g, hi = loc.f, hv = loc.vi, q = fixPoint(kind, apply3(hi, first));
-  let cur = { h, hv, pts: [q[0], q[1], q[2]] };
-  parts.push(cur);
+  parts.push({ h, hv, pts: [q[0], q[1], q[2]] });
   for (let i = 1; i < n; i++) {
     const P = fixPoint(kind, [pts[3 * i], pts[3 * i + 1], pts[3 * i + 2]]);
     const t = fixPoint(kind, apply3(hi, P));
-    if (inPiece(set, t, 0)) { cur.pts.push(t[0], t[1], t[2]); q = t; continue; }
+    if (inPiece(set, t, 0)) { parts[parts.length - 1].pts.push(t[0], t[1], t[2]); q = t; continue; }
     const to = toward(kind, q, t);
     if (!to.d) continue;
     const legs = flight(set, q, to.d, to.s, { most: 64, h0: h, hv0: hv });
-    for (let k = 0; k < legs.length; k++) {
-      const leg = legs[k], end = step(kind, leg.x, leg.d, leg.s1 - leg.s0);
-      if (k > 0) { cur = { h: leg.h, hv: leg.hv, pts: [leg.x[0], leg.x[1], leg.x[2]] }; parts.push(cur); }
-      cur.pts.push(end[0], end[1], end[2]);
-      q = fixPoint(kind, end);
-    }
+    q = addLegs(kind, legs, parts);
     const lastLeg = legs[legs.length - 1];
     if (lastLeg.h !== h) { h = lastLeg.h; hv = lastLeg.hv; hi = invIso(kind, h); }
   }
@@ -296,19 +305,13 @@ export function extendLine(line, P, expect = null) {
     line.A = mul3(line.h, via ? mul3(via, loc.f) : loc.f);
   }
   if (!(best > 1e-12)) return false;
-  let cur = line.parts[line.parts.length - 1];
   const to = toward(kind, line.q, t);
   if (!to.d) return false;
   // (the point not folded: where the part the stroke's end is in was drawn, and the point as that part has it)
   const U = fixPoint(kind, apply3(line.h, t));
   line.raw.push(U[0], U[1], U[2]);
   const legs = flight(set, line.q, to.d, to.s, { most: 64, h0: line.h, hv0: line.hv });
-  for (let k = 0; k < legs.length; k++) {
-    const leg = legs[k], end = step(kind, leg.x, leg.d, leg.s1 - leg.s0);
-    if (k > 0) { cur = { h: leg.h, hv: leg.hv, pts: [leg.x[0], leg.x[1], leg.x[2]] }; line.parts.push(cur); }
-    cur.pts.push(end[0], end[1], end[2]);
-    line.q = fixPoint(kind, end);
-  }
+  line.q = addLegs(kind, legs, line.parts);
   const last = legs[legs.length - 1];
   line.h = last.h; line.hv = last.hv; line.len += best;
   return true;
