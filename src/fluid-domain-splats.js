@@ -39,25 +39,17 @@ function clampSpeed3(v, maxSpd = MAX_SPEED) {
   return [v[0] * k, v[1] * k, v[2] * k];
 }
 
-function interpS2(p0, p1, d, t) {
+const blend3 = (p0, p1, a, b) => [a * p0[0] + b * p1[0], a * p0[1] + b * p1[1], a * p0[2] + b * p1[2]];
+/** The point a part t of the way from p0 to p1, which stand d apart: `sine` is the geometry's, and `onto` puts a point back on its surface. */
+function between(sine, onto, p0, p1, d, t) {
   if (t <= 0) return p0;
   if (t >= 1) return p1;
-  if (d < 1e-6) return norm3([(1 - t) * p0[0] + t * p1[0], (1 - t) * p0[1] + t * p1[1], (1 - t) * p0[2] + t * p1[2]]);
-  const sn = Math.sin(d);
-  const a = Math.sin((1 - t) * d) / sn;
-  const b = Math.sin(t * d) / sn;
-  return norm3([a * p0[0] + b * p1[0], a * p0[1] + b * p1[1], a * p0[2] + b * p1[2]]);
+  if (d < 1e-6) return onto(blend3(p0, p1, 1 - t, t));
+  const sd = sine(d);
+  return onto(blend3(p0, p1, sine((1 - t) * d) / sd, sine(t * d) / sd));
 }
-
-function interpHyp(p0, p1, d, t) {
-  if (t <= 0) return p0;
-  if (t >= 1) return p1;
-  if (d < 1e-6) return unitPt([(1 - t) * p0[0] + t * p1[0], (1 - t) * p0[1] + t * p1[1], (1 - t) * p0[2] + t * p1[2]]);
-  const sh = Math.sinh(d);
-  const a = Math.sinh((1 - t) * d) / sh;
-  const b = Math.sinh(t * d) / sh;
-  return unitPt([a * p0[0] + b * p1[0], a * p0[1] + b * p1[1], a * p0[2] + b * p1[2]]);
-}
+const interpS2 = (p0, p1, d, t) => between(Math.sin, norm3, p0, p1, d, t);
+const interpHyp = (p0, p1, d, t) => between(Math.sinh, unitPt, p0, p1, d, t);
 
 /**
  * Target CSS-pixel brush radius for a canvas of size W x H.

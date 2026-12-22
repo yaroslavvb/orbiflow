@@ -56,6 +56,21 @@ export function handleRoom(H, end, along) {
   return room;
 }
 
+// What a tile holds that may carry a jet (getJetMeta's `kind`): a cone point, a cusp, a corner, a corner at infinity, a side of
+// a cut handle, a mirror's or a crosscap's or a funnel's edge.
+const CONE = 1, CUSP = 2, CORNER = 3, IDEAL = 4, ROW = 5, EDGE = 6;
+
+/** The frame of a corner in its hexagon: at its point and along the side from there, or for one at infinity on its horocycle. `top`: the pants have a twin end (tree.js). */
+function cornerInHexagon(H, end, top) {
+  if (end.kind === 'cusp') return top ? mul(end.K, horo(0.25)) : end.K;
+  const P = end.P;
+  if (top) return frameToward(P, ORIGIN);
+  const idx = H.verts.indexOf(P);
+  let q = P;
+  for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(idx + s) % H.verts.length];
+  return dist(q, P) > 1e-9 ? frameToward(P, q) : I3.slice();
+}
+
 /** Precompute centre-frame local point & frame descriptors per (pants y, par, end i) on geo._jetMeta. */
 function getJetMeta(geo, st) {
   if (geo._jetMeta) return geo._jetMeta;
@@ -68,60 +83,40 @@ function getJetMeta(geo, st) {
     const byPar = [[], []];
     for (let i = 0; i < 3; i++) {
       const e = pp[i];
-      const twinCone = !!(e.twin && e.f !== undefined);
-      const twinBorder = !!(e.twin && st.mirrorDouble === 'two-border' && e.c !== undefined && (st.cuts[e.c].mir !== undefined || st.cuts[e.c].cross !== undefined));
-      if (e.twin && !twinCone && !twinBorder) continue;
-      const end = H.end[i];
-      const refl = H.refl[(i + 1) % 3];
       const cut = e.c !== undefined ? st.cuts[e.c] : null;
       const isMir = !!(cut && cut.mir !== undefined);
       const isCr = !!(cut && cut.cross !== undefined);
+      const twinCone = !!(e.twin && e.f !== undefined);
+      const twinBorder = !!(e.twin && st.mirrorDouble === 'two-border' && cut && (isMir || isCr));
+      if (e.twin && !twinCone && !twinBorder) continue;
+      const end = H.end[i], atInfinity = end.kind === 'cusp';
+      const refl = H.refl[(i + 1) % 3];
       const edgeOk = !collar || st.mirrorDouble === 'half-funnel' || (st.mirrorDouble === 'two-border' && (isMir || isCr));
-      const isRow = e.s !== undefined;
-      const isEdge = e.c !== undefined && edgeOk && (isMir || cut.crown !== undefined || isCr);
-      const halfLenLim = cut ? cut.len / 2 + 0.6 : 0;
-
-      let cornerT = null, cuspCornerF = null;
-      if (e.k !== undefined) {
-        if (end.kind === 'cusp') {
-          cuspCornerF = top ? mul(end.K, horo(0.25)) : end.K;
-        } else {
-          const P = end.P;
-          if (top) {
-            cornerT = frameToward(P, ORIGIN);
-          } else {
-            const idx = H.verts.indexOf(P);
-            let q = P;
-            for (let s = 1; s <= H.verts.length && dist(q, P) < 1e-9; s++) q = H.verts[(idx + s) % H.verts.length];
-            cornerT = dist(q, P) > 1e-9 ? frameToward(P, q) : I3.slice();
-          }
-        }
-      }
+      const isEdge = cut && edgeOk && (isMir || cut.crown !== undefined || isCr);
+      const line = cut && { c: e.c, cNum: Number(e.c), cStr: String(e.c) }, halfLenLim = cut ? cut.len / 2 + 0.6 : 0;
+      const cornerF = e.k !== undefined ? cornerInHexagon(H, end, top) : null;
 
       for (let par = 0; par < 2; par++) {
         const evenM = par === 0 ? Ci : mul(Ci, refl);
         const addF = (kind, F, extra) => byPar[par].push({ kind, F, p0: F[2], p1: F[5], p2: F[8], ...extra });
-        if (e.k !== undefined && end.kind === 'cusp') { addF(4, mul(top ? evenM : Ci, cuspCornerF), { k: e.k }); continue; }
-        if (e.k !== undefined) { addF(3, mul(top ? evenM : Ci, cornerT), { k: e.k }); continue; }
-        if (isRow) {
+        const addCone = (F, P) => { const p = apply(F, P); byPar[par].push({ kind: CONE, f: e.f, F, p0: p[0], p1: p[1], p2: p[2] }); };
+        if (cornerF) { addF(atInfinity ? IDEAL : CORNER, mul(top ? evenM : Ci, cornerF), { k: e.k }); continue; }
+        if (e.s !== undefined) {
           const room = e.s === 0 && cut ? handleRoom(H, end, 0.16 * (cut.len || 2)) : Infinity;
-          addF(5, mul(evenM, end.K), { c: e.c, cNum: Number(e.c), cStr: String(e.c), s: e.s, halfLenLim, room });
-        }
-        else if (isEdge) {
+          addF(ROW, mul(evenM, end.K), { ...line, s: e.s, halfLenLim, room });
+        } else if (isEdge) {
           // As in pattern.js, the twin must carry the first cuff's marked origin.
           const K = twinBorder ? mul(FLIP_X, H.end[0].K) : end.K;
           const F = mul(evenM, K), bs = apply(F, BESIDE);
-          addF(6, F, { c: e.c, cNum: Number(e.c), cStr: String(e.c), halfLenLim, flip: det(F) < 0 ? 1 : 0, b0: bs[0], b1: bs[1], b2: bs[2] });
+          addF(EDGE, F, { ...line, halfLenLim, flip: det(F) < 0 ? 1 : 0, b0: bs[0], b1: bs[1], b2: bs[2] });
         }
         if (twinCone) {
           const Te = mul(evenM, FLIP_X), E0 = H.end[0];
-          if (E0.kind === 'cusp') addF(2, mul(Te, E0.K), { f: e.f });
-          else { const p = apply(Te, E0.P); byPar[par].push({ kind: 1, f: e.f, F: Te, p0: p[0], p1: p[1], p2: p[2] }); }
-        } else if (e.f !== undefined && end.kind === 'cusp') {
-          addF(2, mul(evenM, end.K), { f: e.f });
+          if (E0.kind === 'cusp') addF(CUSP, mul(Te, E0.K), { f: e.f });
+          else addCone(Te, E0.P);
         } else if (e.f !== undefined) {
-          const p = apply(evenM, end.P);
-          byPar[par].push({ kind: 1, f: e.f, F: evenM, p0: p[0], p1: p[1], p2: p[2] });
+          if (atInfinity) addF(CUSP, mul(evenM, end.K), { f: e.f });
+          else addCone(evenM, end.P);
         }
       }
     }
@@ -220,11 +215,12 @@ function createAnchorWalk(geo, meta, start, { slots, coneSlot, cuspSlot, rowSlot
       const it = items[ii];
       const pz = a6 * it.p0 + a7 * it.p1 + a8 * it.p2;
       const knd = it.kind;
-      const lim = knd === 1 || knd === 3 ? zmax : (knd === 2 || knd === 4 ? zCuspLim : lineLim(it.halfLenLim));
+      const isPoint = knd === CONE || knd === CORNER, isTip = knd === CUSP || knd === IDEAL;
+      const lim = isPoint ? zmax : (isTip ? zCuspLim : lineLim(it.halfLenLim));
       if (pz > lim) continue;
       const px = a0 * it.p0 + a1 * it.p1 + a2 * it.p2;
       const py = a3 * it.p0 + a4 * it.p1 + a5 * it.p2;
-      if (knd === 6) {
+      if (knd === EDGE) {
         _jwV3[0] = a0 * it.b0 + a1 * it.b1 + a2 * it.b2;
         _jwV3[1] = a3 * it.b0 + a4 * it.b1 + a5 * it.b2;
         _jwV3[2] = a6 * it.b0 + a7 * it.b1 + a8 * it.b2;
@@ -233,18 +229,18 @@ function createAnchorWalk(geo, meta, start, { slots, coneSlot, cuspSlot, rowSlot
         continue;
       }
       _jwV3[0] = px; _jwV3[1] = py; _jwV3[2] = pz;
-      if (knd === 1 || knd === 3) {
-        const ok = knd === 1 ? seen.points.add(it.f, 0, _jwV3) : seen.corners.add(it.k, 0, _jwV3);
+      if (isPoint) {
+        const ok = knd === CONE ? seen.points.add(it.f, 0, _jwV3) : seen.corners.add(it.k, 0, _jwV3);
         if (!ok) continue;
         const pOff = ptCount * 3;
         if (pOff + 3 > _jwPtBuf.length) ensureJwPtCap(pOff + 3);
         _jwPtBuf[pOff] = px; _jwPtBuf[pOff + 1] = py; _jwPtBuf[pOff + 2] = pz;
         ptCount++;
-        recordBest(knd === 1 ? coneSlot.get(it.f) : cornerSlot.get(it.k), q, pz, px, py, it, tin3 && pz <= checkZ, knd === 3 ? 0 : undefined);
-      } else if (knd === 2 || knd === 4) {
-        const ok = knd === 4 ? seen.corners.add(it.k, 0, _jwV3) : seen.cusps.add(it.f, 0, _jwV3);
+        recordBest(knd === CONE ? coneSlot.get(it.f) : cornerSlot.get(it.k), q, pz, px, py, it, tin3 && pz <= checkZ, knd === CORNER ? 0 : undefined);
+      } else if (isTip) {
+        const ok = knd === IDEAL ? seen.corners.add(it.k, 0, _jwV3) : seen.cusps.add(it.f, 0, _jwV3);
         if (!ok) continue;
-        recordBest(knd === 4 ? cornerSlot.get(it.k) : cuspSlot.get(it.f), q, pz, px, py, it, tin3 && pz <= checkCuspZ, knd === 4 ? 1 : undefined);
+        recordBest(knd === IDEAL ? cornerSlot.get(it.k) : cuspSlot.get(it.f), q, pz, px, py, it, tin3 && pz <= checkCuspZ, knd === IDEAL ? 1 : undefined);
       } else {
         if (!seen.rows.add(it.cNum, it.s, _jwV3)) continue;
         if (it.s === 0) recordSlotList(rowSlot.get(it.cStr), q, pz, px, py, it, tin3 && pz <= checkLineLim(it.halfLenLim));

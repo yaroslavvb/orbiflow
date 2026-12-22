@@ -120,8 +120,8 @@ function tubeDomain(st, key) {
     } else if (elem === 'f*') {
       if (k !== 0) takeElem(tx(k * L));
       takeElem(mul(tx(k * L), FLIP_Y));
-    } else {
-      if (k !== 0) takeElem(k % 2 !== 0 ? mul(tx((k * L) / 2), FLIP_Y) : tx((k * L) / 2));
+    } else if (k !== 0) {
+      takeElem(k % 2 !== 0 ? mul(tx((k * L) / 2), FLIP_Y) : tx((k * L) / 2));
     }
   }
   const poly = clipKleinDomain(els);

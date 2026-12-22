@@ -184,7 +184,7 @@ function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
   const els = [], seen = acquireSeen(2e-3, 1024), Si = S && inv(S);
   const into = S ? (g) => mul(mul(S, g), Si) : (g) => g;
   const zMin = S ? 1 + 1e-3 : leastStep(tc);
-  let far = false, fixed = false;
+  let far, fixed = false;
   const take = (g) => {
     if (!g.every(Number.isFinite)) return false;
     const h = S ? mul(mul(Si, g), S) : g;

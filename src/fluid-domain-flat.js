@@ -69,49 +69,31 @@ function euclidGens(key, L, h, aSq) {
   return table[key] || [];
 }
 
-function generateEuclidSyms(key, m, e1, e2, invLat) {
-  const L = m.L, h = AREA / L, aSq = Math.hypot(m.v1[0], m.v1[1]), frieze = !!m.frieze;
-  const gens = euclidGens(key, L, h, aSq);
+/** The motion g after f, each the rows of a 2 x 2 matrix with its shift: [a, b, x, c, d, y]. */
+const compose = (g, f) => [
+  g[0] * f[0] + g[1] * f[3],
+  g[0] * f[1] + g[1] * f[4],
+  g[0] * f[2] + g[1] * f[5] + g[2],
+  g[3] * f[0] + g[4] * f[3],
+  g[3] * f[1] + g[4] * f[4],
+  g[3] * f[2] + g[4] * f[5] + g[5],
+];
 
-  const wrapT = (bx, by) => {
-    if (frieze) {
-      return [wrap01Tol(bx / L), 0];
-    }
-    return [
-      wrap01Tol(invLat[0] * bx + invLat[1] * by),
-      wrap01Tol(invLat[2] * bx + invLat[3] * by),
-    ];
-  };
-
-  const compose = (g, f) => [
-    g[0] * f[0] + g[1] * f[3],
-    g[0] * f[1] + g[1] * f[4],
-    g[0] * f[2] + g[1] * f[5] + g[2],
-    g[3] * f[0] + g[4] * f[3],
-    g[3] * f[1] + g[4] * f[4],
-    g[3] * f[2] + g[4] * f[5] + g[5],
-  ];
-
-  const cleanIso = (g) => {
-    const t = wrapT(g[2], g[5]);
-    const bx = frieze ? t[0] * L : t[0] * e1[0] + t[1] * e2[0];
-    const by = frieze ? 0 : t[0] * e1[1] + t[1] * e2[1];
-    return [g[0], g[1], bx, g[3], g[4], by];
-  };
-
+/** Every motion that the generators make, up to the lattice's steps, 24 of them at most. `wrapT`: a shift in the lattice's own coordinates, without its whole steps. */
+function closeEuclidGroup(gens, wrapT, shiftOf) {
+  const clean = (g) => { const [x, y] = shiftOf(wrapT(g[2], g[5])); return [g[0], g[1], x, g[3], g[4], y]; };
   const isoKey = (g) => {
     const t = wrapT(g[2], g[5]);
     const q = (v) => Math.round(v * 1e5);
     return `${q(g[0])},${q(g[1])},${q(g[3])},${q(g[4])}|${q(t[0])},${q(t[1])}`;
   };
-
   const all = [[1, 0, 0, 0, 1, 0]];
   const seen = new Set([isoKey(all[0])]);
   for (let head = 0; head < all.length && all.length < 24; head++) {
     const cur = all[head];
     for (const gen of gens) {
       for (const cand of [compose(cur, gen), compose(gen, cur)]) {
-        const cleaned = cleanIso(cand);
+        const cleaned = clean(cand);
         const k = isoKey(cleaned);
         if (!seen.has(k)) {
           seen.add(k);
@@ -120,8 +102,26 @@ function generateEuclidSyms(key, m, e1, e2, invLat) {
       }
     }
   }
+  return all;
+}
 
-  return all.map((g) => {
+/** A number that is a rounding away from a whole or a half one, as that one. */
+const snapHalf = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : Math.abs(2 * v - Math.round(2 * v)) < 1e-8 ? Math.round(2 * v) / 2 : v);
+
+/**
+ * The symmetries of a wallpaper or a frieze up to its steps: each { M, t } in the lattice's coordinates (M its matrix, t its shift),
+ * `A` its matrix in the plane and `det` whether it turns the plane over.
+ */
+function generateEuclidSyms(key, m, e1, e2, invLat) {
+  const L = m.L, h = AREA / L, aSq = Math.hypot(m.v1[0], m.v1[1]), frieze = !!m.frieze;
+  const wrapT = frieze
+    ? (bx) => [wrap01Tol(bx / L), 0]
+    : (bx, by) => [wrap01Tol(invLat[0] * bx + invLat[1] * by), wrap01Tol(invLat[2] * bx + invLat[3] * by)];
+  const shiftOf = frieze
+    ? (t) => [t[0] * L, 0]
+    : (t) => [t[0] * e1[0] + t[1] * e2[0], t[0] * e1[1] + t[1] * e2[1]];
+
+  return closeEuclidGroup(euclidGens(key, L, h, aSq), wrapT, shiftOf).map((g) => {
     const A = [g[0], g[1], g[3], g[4]];
     const d = A[0] * A[3] - A[1] * A[2] < 0 ? -1 : 1;
     if (frieze) {
@@ -134,15 +134,13 @@ function generateEuclidSyms(key, m, e1, e2, invLat) {
     const ae11 = A[2] * e1[0] + A[3] * e1[1];
     const ae20 = A[0] * e2[0] + A[1] * e2[1];
     const ae21 = A[2] * e2[0] + A[3] * e2[1];
-    const snap = (v) => (Math.abs(v - Math.round(v)) < 1e-8 ? Math.round(v) : Math.abs(2 * v - Math.round(2 * v)) < 1e-8 ? Math.round(2 * v) / 2 : v);
     const M = [
-      snap(invLat[0] * ae10 + invLat[1] * ae11),
-      snap(invLat[0] * ae20 + invLat[1] * ae21),
-      snap(invLat[2] * ae10 + invLat[3] * ae11),
-      snap(invLat[2] * ae20 + invLat[3] * ae21),
+      snapHalf(invLat[0] * ae10 + invLat[1] * ae11),
+      snapHalf(invLat[0] * ae20 + invLat[1] * ae21),
+      snapHalf(invLat[2] * ae10 + invLat[3] * ae11),
+      snapHalf(invLat[2] * ae20 + invLat[3] * ae21),
     ];
-    const t = wrapT(g[2], g[5]);
-    return { M, t, A, det: d };
+    return { M, t: wrapT(g[2], g[5]), A, det: d };
   });
 }
 
