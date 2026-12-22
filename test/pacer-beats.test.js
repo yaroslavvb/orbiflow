@@ -317,7 +317,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   // rule of their own for when to draw, or none, and drew in other frames than the page. A new file that asks for frames fails
   // here until it has its place: it asks pictureDue(t) (src/loop.js), or the list says why it need not.
   // (draw-view.js: the Draw print, Sun 13 Dec 2026. Its wheels turn and its balls fly while the pattern stands)
-  const ASKS = ['clocks-view.js', 'draw-view.js', 'tc-over.js', 'unfoldview.js', 'zipview.js'];
+  const ASKS = ['clocks-view.js', 'draw-view.js', 'tc-over.js', 'unfoldview.js', 'zipview-hand.js', 'zipview.js'];
   const NEED_NOT = {
     'page-ui-input.js': 'coalesces cursor hit tests on pointer hover without drawing a picture',
     'surface-alias.js': 'polls an existing GPU readback without drawing or advancing the camera',
@@ -341,7 +341,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   assert.doesNotMatch(code('surface-alias.js'), /\b(?:drawArrays\w*|drawElements\w*|drawImage|blitFramebuffer|clear)\s*\(/,
     'the Surface probe may read a completed image but must never render its own frame');
   assert.deepEqual(ASKS.filter((f) => !/\bpictureDue\(/.test(code(f))), [], 'these draw by a rule of their own');
-  assert.ok(ASKS.filter((f) => /unfold|zip/.test(f)).every((f) => /\.setTurn\(pictureDue\)/.test(code(f))), 'the stage under Unfold and Zip it up is told whose turn it is');
+  assert.ok(ASKS.filter((f) => /^(unfold|zip)view\.js$/.test(f)).every((f) => /\.setTurn\(pictureDue\)/.test(code(f))), 'the stage under Unfold and Zip it up is told whose turn it is');
   // (a distance in ms between two frames, as each of them had one: `t - last < 13.0`)
   assert.deepEqual(asking.filter((f) => /\bt - \w+ <=? ?1[0-9](?:\.\d+)?\b/.test(code(f))), [], 'and none counts the ms itself');
 });

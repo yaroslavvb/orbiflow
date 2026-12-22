@@ -1,0 +1,210 @@
+// zipview-hand.js — the hand on the patch of Zip it up (zipview.js): a drag turns it and lets it spin on, two fingers on a
+// trackpad or a wheel turn it too, and zoom it with Option, Command or Z; and the frames that such a hand draws, told to the page.
+
+import { requestFrame, requestBeat, cancelFrame } from './ahead.js';
+import { pictureDue } from './loop.js';
+import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
+import { stampOf, trimTrail } from './release.js';
+import { wheelUnit } from './wheel-kind.js';
+import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
+
+/**
+ *   stageNow()   the stage (vendor/zipper/stage.js), null before it is made;   isOpen(), isBusy(): is the view up, does a step play
+ *   onFrame(t), onStill(t), onIdle()   what the page asks to be told of the frames (or null): one that a hand drew, one with
+ *                nothing to draw, and that no more will come
+ */
+export function createPatchHand(els, { stageNow, isOpen, isBusy }, { onFrame, onStill, onIdle }) {
+  // Shared drift-free quaternion trackball & damped flick-spin inertia (uniform with gl3.js: RUN_TAU = 500 ms).
+  const turner = createTurner();
+  const spin = createSpinStepper({ tau: SPIN_TAU, turn: SPIN_TURN });
+  let spinRaf = 0, spinLastT = -Infinity;
+  let zHeld = false;                       // the Z key is down: a wheel zooms
+  const dragPts = new Map();
+  let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
+  function stopSpin(idle = false) {
+    const was = spin.active() || !!spinRaf;
+    spin.stop();
+    if (spinRaf) { cancelFrame(spinRaf); spinRaf = 0; }
+    spinLastT = -Infinity;
+    if (idle && was && onIdle && !isBusy()) onIdle();
+  }
+  /** The way the stage has the patch turned, read into the trackball. */
+  const takeView = () => { turner.set(stageNow().R.getView().q); };
+  function startSpin(vx, vy) {
+    const stage = stageNow();
+    if (!isOpen() || !stage || stage.R.reducedMotion) return;
+    stopSpin(false);
+    takeView();
+    if (!spin.start(vx, vy, SPIN_TURN)) return;
+    unwatch();
+    const tick = (t) => {
+      spinRaf = 0;
+      if (!isOpen() || !spin.active()) { stopSpin(true); return; }
+      if (!pictureDue(t)) { spinRaf = requestFrame(tick); return; }
+      const dtMs = spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : 16.6667;
+      spinLastT = t;
+      const st = spin.step(t, dtMs);
+      if (!st) { stopSpin(true); return; }
+      const nextQ = qunit(qmul(st.dq, stage.R.getView().q));
+      turner.set(nextQ);
+      stage.R.setView({ q: nextQ }, 'move');
+      stage.R.render();
+      watchKey = viewKey();
+      if (onFrame && !isBusy() && Number.isFinite(t)) onFrame(t);
+      if (st.more) spinRaf = requestFrame(tick);
+      else stopSpin(true);
+    };
+    spinRaf = requestFrame(tick);
+  }
+  /** The eye as the view opens with it. */
+  function firstView() { stageNow().R.setView({ az: 0, el: 55, zoom: 1 }, 'cut'); takeView(); }
+  const showTurn = () => { stageNow().R.setView({ q: turner.q }); watchView(); };
+  /** The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp. */
+  function zoomPatch(by, how) {
+    const { R } = stageNow(), v = R.getView();
+    R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1 }, how);
+    R.render();
+    watchView();
+  }
+  /** The patch tipped toward the eye or away from it by a key: the whole step at once, drawn sharp. */
+  function tip(by) {
+    const { R } = stageNow();
+    takeView();
+    turner.turn(0, by, performance.now());
+    R.setView({ q: turner.q }, 'cut');
+    R.render();
+    watchView();
+  }
+  function drop() { dragPts.clear(); dragTrail = []; }
+  // A finger, a pencil or the mouse on the patch: the free quaternion trackball and the 500 ms flick inertia of the
+  // main 3D Surface viewer (uniform across all 3D views).
+  function turnDown(ev) {
+    if (!isOpen() || !stageNow() || ev.target !== els.canvas || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    const wasFast = spin.speed() > SPIN_CATCH;
+    stopSpin(true);
+    dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen' });
+    takeView();
+    if (dragPts.size === 1) {
+      dragMoved = 0; dragCrossed = false; dragCaught = wasFast;
+      const t = performance.now(), s = stampOf(ev);
+      dragLastDead = { x: ev.clientX, y: ev.clientY, t, s };
+      dragTrail = [dragLastDead];
+    } else {
+      dragTrail = []; dragMoved = 99; dragCaught = false;
+    }
+  }
+  function turnMove(ev) {
+    const stage = stageNow();
+    if (!isOpen() || !stage) return;
+    const p = dragPts.get(ev.pointerId);
+    if (!p) return;
+    const dx = ev.clientX - p.x, dy = ev.clientY - p.y;
+    p.x = ev.clientX; p.y = ev.clientY;
+    if (dragPts.size === 1) {
+      if (p.pen) dragMoved = Math.max(dragMoved, Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0));
+      else dragMoved += Math.abs(dx) + Math.abs(dy);
+      if (dragMoved <= 5) {
+        dragLastDead = { x: p.x, y: p.y, t: performance.now(), s: stampOf(ev) };
+        stage.R.setView({ q: turner.q });
+        return;
+      }
+      if (!dragCrossed) {
+        dragCrossed = true;
+        dragTrail = dragLastDead ? [dragLastDead] : [];
+      }
+      const t = performance.now();
+      dragTrail.push({ x: p.x, y: p.y, t, s: stampOf(ev) });
+      trimTrail(dragTrail, t, 120);
+      turner.turn(dx * SPIN_TURN, dy * SPIN_TURN, t);
+    } else dragMoved = 99;                                   // (a pinch: render3d zooms, and the turn is kept, which turning.js's level() would otherwise strip of its roll)
+    showTurn();
+  }
+  function turnUp(ev) {
+    const p = dragPts.get(ev.pointerId);
+    if (!p) return;
+    dragPts.delete(ev.pointerId);
+    const stage = stageNow();
+    if (!isOpen() || !stage) { drop(); return; }
+    if (dragPts.size === 1) { dragTrail = []; takeView(); return; }
+    if (dragPts.size !== 0) return;
+    if (dragMoved <= 5) {
+      if (dragCaught && ev.type === 'pointerup') stage.R.setView({ q: turner.q });
+      return;
+    }
+    if (ev.type === 'pointerup') {
+      stage.R.setView({ q: turner.q });
+      const fv = flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
+      if (fv) startSpin(fv.vx, fv.vy);
+    }
+  }
+  /** Two fingers on a trackpad, or a wheel: they turn the patch, and with Option, Command or Z zoom it. */
+  function turnWheel(ev) {
+    if (!isOpen() || !stageNow() || ev.target !== els.canvas) return;
+    stopSpin(true);
+    if (wheelModHeld(ev, 'alt') || wheelModHeld(ev, 'meta') || zHeld) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
+      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))));
+      return;
+    }
+    if (wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (dragPts.size > 0) return;
+    const unit = ev.deltaMode === 1 ? 30 : ev.deltaMode === 2 ? 300 : 1;
+    const dx = Math.max(-240, Math.min(240, ev.deltaX * unit)), dy = Math.max(-240, Math.min(240, ev.deltaY * unit));
+    if (!dx && !dy) return;
+    takeView();
+    turner.turn(-dx * 0.0045, -dy * 0.0045, performance.now());
+    showTurn();
+  }
+  // The frames a hand draws when it turns the patch. The steps report theirs as they play (routed through
+  // ahead.js requestFrame with the exact rAF timestamp `t`); a turn, a pinch or the wheel is drawn by the
+  // stage itself (turning.js, the renderer). While the view is being moved, every animation frame in which
+  // it has changed is reported as a frame, and one in which it has not as a frame with nothing to draw. (The
+  // frames that are pictures, by the page's pacer: the stage draws in no other.)
+  let watchId = 0, watchKey = '', watchStill = 0, watchLive = false;
+  const viewKey = () => { try { return JSON.stringify(stageNow().R.getView()); } catch { return ''; } };
+  function watchTick(t) {
+    watchId = 0;
+    if (!isOpen() || !stageNow()) { watchLive = false; return; }
+    if (!pictureDue(t)) { watchId = requestBeat(watchTick); return; }
+    const k = viewKey();
+    if (k !== watchKey) { watchKey = k; watchStill = 0; watchLive = true; if (onFrame && !isBusy()) onFrame(t); }
+    else if (watchLive) { watchStill++; if (watchStill <= 2) { if (onStill && !isBusy()) onStill(t); } else { watchLive = false; if (onIdle && !isBusy()) onIdle(); } }
+    else watchStill++;
+    if (watchStill < 45) watchId = requestBeat(watchTick);
+  }
+  function watchView() {
+    if (!stageNow() || !(onFrame || onIdle)) return;
+    watchStill = 0;
+    if (!watchId) { if (!watchLive) watchKey = viewKey(); watchId = requestBeat(watchTick); }
+  }
+  function unwatch() { if (watchId) { cancelAnimationFrame(watchId); watchId = 0; watchLive = false; } }
+
+  /** The hand's listeners, once the stage stands. */
+  function listen() {
+    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) els.canvas.addEventListener(type, watchView, { passive: true });
+    // (the bubble phase of the canvas's parent, registered after createStage's turning.js: what the hand does here is the last word)
+    const turnTarget = els.canvas.parentElement || els.stageEl || els.canvas;
+    turnTarget.addEventListener('pointerdown', turnDown);
+    turnTarget.addEventListener('pointermove', turnMove);
+    turnTarget.addEventListener('pointerup', turnUp);
+    turnTarget.addEventListener('pointercancel', turnUp);
+    turnTarget.addEventListener('gesturechange', (ev) => {
+      if (!isOpen() || !stageNow() || ev.target !== els.canvas) return;
+      stopSpin(false);
+      stageNow().R.setView({ q: turner.q });
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (ev) => { if (isOpen() && (ev.key === 'z' || ev.key === 'Z') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) zHeld = true; });
+      window.addEventListener('keyup', (ev) => { if (ev.key === 'z' || ev.key === 'Z') zHeld = false; });
+      window.addEventListener('blur', () => { zHeld = false; drop(); });
+    }
+    watchModifiers();
+    els.root.addEventListener('wheel', turnWheel, { capture: true, passive: false });
+  }
+
+  return { listen, stopSpin, spinning: () => spin.active(), firstView, zoomPatch, tip, drop, letZ() { zHeld = false; }, watchView, unwatch };
+}
