@@ -1,0 +1,50 @@
+// page-fluid.js — the fluids' engine (fluid-loop.js: the Fluid, the Jets, the Waves) as the page has it: what it asks of
+// the page, and what its keys and its solver do to it.
+
+import { request } from './loop.js';
+import { perf } from './perf.js';
+import { createFluidLoop } from './fluid-loop.js';
+import { enginePrint } from './print-kinds.js';
+
+export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, stage2 } }) {
+  const print = page.print;
+  return createFluidLoop({
+    asyncCompile: true,
+    getTorusCell: () => parts.loop?.torusPrint?.fluidCell,
+    canvas: $('c2'),
+    stage2,
+    fluidBarEl: $('draw-btn'),
+    fluidBtns: [$('draw-btn')].filter(Boolean),
+    onJetsLook: () => { parts.printMenu.syncJetStyle(); if (page.view.m) parts.url.address(); parts.meters.markViewSwitch(); const sl = parts.meters.getSkipLog(); if (sl) { sl.onViewChange('jets-look'); sl.recordAction('jets-look'); } },
+    getModel: () => page.view.m,
+    getPrintKind: () => enginePrint(print.kind),
+    onJetStyle: () => parts.printMenu.syncJetStyle(),
+    onJetWells: () => { parts.printMenu.syncJetWellsUI(); parts.printMenu.syncTimeColorKey(); },
+    onLoopStatus: () => parts.printMenu.syncTimeColorKey(),
+    // (the solve of a time reversal runs the fluid at several steps a frame for a few seconds: a frame of it that comes
+    // late is the solve's own, and no reason to draw the picture coarser from then on; and a picture that runs on that
+    // fast, under a bar that says so, is no pop of the picture's for the meter to count)
+    onTurnSolve: () => { parts.meters.governor.suppressMotionAdaptation(1500); parts.meters.fidelity.suppress(1500); },
+    getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),
+    isPrintPaused: () => parts.play.isPrintPaused(),
+    getChartKind: renderChart,
+    getUhpAngle: () => page.view.uhpAngle,
+    getRiemannView: () => page.view.riemannView,
+    getCellScale: () => parts.disc.cellScale,
+    getMotionShutter: () => parts.pacer.getConfig().shutter,
+    isDark: parts.theme.isDark,
+    getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
+    isShown2: () => parts.layout.patternNeeded(),
+    isDecomposing: () => page.layout.decomposing,
+    getDisc: () => parts.disc,
+    getClocksView: () => parts.copies?.clocksView,
+    hitAt: (p, unit) => parts.pick.hitAt(p, unit),
+    choose: (item) => parts.cuts.choose(item),
+    promote: (item) => parts.cuts.promote(item),
+    onSetPrint: (kind) => parts.print.setPrint(kind),
+    onPaneOff: () => parts.pane.paneOff(),
+    onUiSync: () => parts.play?.syncAnimPause?.(),
+    request,
+    perf,
+  });
+}

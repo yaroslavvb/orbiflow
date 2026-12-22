@@ -70,7 +70,7 @@ test('an episode sent from either host says that it is Orbiflow\'s', () => {
 
 test('the page starts its telemetry as Orbiflow, and not as the page it came from', () => {
   const src = pageSrc();
-  const m = /pageFidelity\.initTelemetry\(\{\s*app:\s*'([^']+)'/.exec(src);
-  assert.ok(m, 'page.js calls pageFidelity.initTelemetry({ app: ... })');
+  const m = /\binitTelemetry\(\{\s*app:\s*'([^']+)'/.exec(src);
+  assert.ok(m, 'the page calls initTelemetry({ app: ... })');
   assert.equal(m[1], 'orbiflow');
 });

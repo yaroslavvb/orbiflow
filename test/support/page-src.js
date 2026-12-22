@@ -1,19 +1,25 @@
 // page-src.js — the page's own source as one text: src/page.js and the files that its parts were moved to, for a test
-// that reads a line of it wherever the line stands. A part's lines stand two spaces in, within its factory, and are
-// given back at the margin.
+// that reads a line of it wherever the line stands, and whoever holds what it calls. A part's lines stand two spaces in,
+// within its factory, and are given back at the margin; and what is another part's is given back by its own name:
+// `parts.charts.setChart('band')` as `setChart('band')`, and of a part that is a thing in itself `parts.disc.draw(o)` as
+// `disc.draw(o)`.
 import fs from 'node:fs';
 
 /** The files that hold what was page.js's own (a part that always had a file is read by its name). */
 export const PAGE_PARTS = [
   'src/page-about.js', 'src/page-ask.js', 'src/page-boot.js', 'src/page-camera.js', 'src/page-charts.js',
-  'src/page-copies.js', 'src/page-cuts.js', 'src/page-figures.js', 'src/page-guests.js', 'src/page-layout.js',
-  'src/page-load.js', 'src/page-pick.js', 'src/page-places.js', 'src/page-print.js', 'src/page-theme.js',
-  'src/page-time-color.js', 'src/page-url.js', 'src/page-view-card.js', 'src/page-words.js',
+  'src/page-copies.js', 'src/page-cuts.js', 'src/page-disc.js', 'src/page-dom.js', 'src/page-figures.js',
+  'src/page-fluid.js', 'src/page-guests.js', 'src/page-layout.js', 'src/page-load.js', 'src/page-meters.js',
+  'src/page-pick.js', 'src/page-places.js', 'src/page-play.js', 'src/page-popups.js', 'src/page-print.js',
+  'src/page-stage.js', 'src/page-theme.js', 'src/page-time-color.js', 'src/page-url.js', 'src/page-view-card.js',
+  'src/page-words.js',
 ];
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
-export const pageSrc = () => [read('src/page.js'), ...PAGE_PARTS.map((file) => read(file).replace(/^ {2}/gm, ''))].join('\n');
+const byOwnName = (text) => text.replace(/\bparts\.(disc|fluid|stage|pane|play|surfaceViews)\b/g, '$1').replace(/\bparts\.(?:\w+\??\.)?(?=\w)/g, '');
+
+export const pageSrc = () => byOwnName([read('src/page.js'), ...PAGE_PARTS.map((file) => read(file).replace(/^ {2}/gm, ''))].join('\n'));
 
 /** The files of the page's keys, lists and cards, in the order they stood in when they were one (page-ui-input.js). */
 export const UI_PARTS = [

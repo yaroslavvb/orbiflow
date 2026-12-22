@@ -1,13 +1,16 @@
-// page-boot.js — the page's first surface: the address's, or the one it opens on; and what is made ready once it stands.
+// page-boot.js — the page opens, and rests while it is out of sight.
+//
+//   start(coiReady)            the first surface: the address's, or the one the page opens on; and what is made ready once it stands
+//   restOutOfSight(…)          the meters rest while the page is hidden
+//   drawWhenBackInSight(…)     both pictures are drawn anew as it is seen again
 
-import { later } from './loop.js';
+import { loop, request, later } from './loop.js';
 import { makeModel, parseSignature, decode } from './model.js';
 import { shaderCompile } from './shader-compile.js';
+import { jetsLike } from './print-kinds.js';
 
-export function createPageBoot({
-  page, $, INITIAL_SEARCH, rootEl, theme, fluid, framed, openLook, fullAddress, activeAllPtrs, stage, disc, sizeLatencyCanvas,
-  fitMain, shown3, playCtrl, load,
-}) {
+export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
+  const { fluid, disc, stage } = parts;
   const print = page.print;
 
   const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
@@ -16,15 +19,15 @@ export function createPageBoot({
   function openFirst() {
     let d = null;
     try { d = decode(location.hash); } catch { /* not an address of a surface */ }
-    if (d) { try { openLook(d, location.hash); return; } catch { /* then the page's own */ } }
+    if (d) { try { parts.url.openLook(d, location.hash); return; } catch { /* then the page's own */ } }
     const homeModel = decode(HOME_HASH);
-    if (homeModel) openLook(homeModel, HOME_HASH);
-    else load(makeModel(parseSignature('*642')));
+    if (homeModel) parts.url.openLook(homeModel, HOME_HASH);
+    else parts.load.load(makeModel(parseSignature('*642')));
   }
 
   // The comparison report embeds this same simulation and its real controls.
   // Only mount the compact layout for an explicit Jets link in a frame.
-  const isJetLab = () => framed && print.kind === 'jets' && new URLSearchParams(INITIAL_SEARCH).get('jetlab') === '1';
+  const isJetLab = () => framed && print.kind === 'jets' && new URLSearchParams(search).get('jetlab') === '1';
   function mountJetLab() {
     rootEl.classList.remove('bleed');
     rootEl.classList.add('jet-lab');
@@ -36,7 +39,7 @@ export function createPageBoot({
     open.textContent = 'Open this mix in Orbiflow ↗';
     open.target = '_blank';
     open.rel = 'noopener';
-    const refresh = () => { open.href = location.pathname + '?theme=dark#' + fullAddress(); };
+    const refresh = () => { open.href = location.pathname + '?theme=dark#' + parts.url.fullAddress(); };
     controls.append(open);
     controls.addEventListener('input', refresh);
     controls.addEventListener('change', refresh);
@@ -48,7 +51,7 @@ export function createPageBoot({
 
   /** The Surface's programs are made ready while the pattern alone is up and nothing moves. */
   function warmStageLater() {
-    const idle = () => !shown3() && page.view.m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !page.hand.glide && !activeAllPtrs.size;
+    const idle = () => !parts.layout.shown3() && page.view.m && !parts.play.getPlay() && !disc.moving() && !disc.holding() && !page.hand.glide && !activeAllPtrs.size;
     setTimeout(() => {
       // Stage setup queries GL synchronously. Don't make it wait behind
       // the initial pattern's driver work on a cold cache.
@@ -62,10 +65,34 @@ export function createPageBoot({
     pageBooted = true;
     openFirst();
     if (isJetLab()) mountJetLab();
-    sizeLatencyCanvas(); fitMain(); theme();
+    parts.meters.sizeLatencyCanvas(); parts.layout.fitMain(); parts.theme.theme();
     if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
     if (typeof window !== 'undefined' && stage.warm) warmStageLater();
   };
 
-  return { bootPageView };
+  /** At once; or, where a reload for full-rate frames may be on its way (`coiReady`: ios-120hz.js), once it is known that none comes. */
+  function start(coiReady) {
+    if (jetsLike(page.choice.printWant) && !disc.hasChainGL()) page.choice.printWant = 'chain';
+    if (parts.coi.shouldDeferBoot()) coiReady.then((st) => { if (!st || !st.flipping) bootPageView(); }, () => bootPageView());
+    else bootPageView();
+  }
+
+  return { start };
+}
+
+export function restOutOfSight({ page, parts }) {
+  /** What was being timed on the card as the page went out of sight is not counted. */
+  const restartGpuMonitors = () => { for (const drawn of [parts.disc, parts.fluid, parts.stage]) drawn.resetGpuMonitor(); };
+  loop.bindVisibility(document, {
+    onHide: () => { parts.coi.onVisibilityChange(true); parts.meters.endStreak(); restartGpuMonitors(); parts.meters.screenLink.pause(); },
+    onShow: () => { parts.coi.onVisibilityChange(false); parts.meters.screenLink.resume(); restartGpuMonitors(); parts.meters.governor.resetWindow(); page.pane.dirty2 = page.pane.dirty3 = true; request(); parts.meters.paintAfterProbe(); },
+  });
+}
+
+export function drawWhenBackInSight({ page, ask: { fluidy }, parts }) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (parts.layout.shown3()) { page.pane.dirty3 = true; parts.stage.request?.(); request('visibility'); }
+    if (parts.layout.shown2()) { page.pane.dirty2 = true; if (fluidy()) parts.fluid.markDirty(); request('visibility'); }
+  });
 }

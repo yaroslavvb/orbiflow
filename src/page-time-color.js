@@ -18,9 +18,8 @@ import { tcGroup } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 
-export function createPageTimeColor({
-  page, ask, $, fluid, disc, pageFidelity, printMenuUI, closePopups, syncRingCopies, centreOnGen, touch,
-}) {
+export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
+  const { fluid, disc } = parts;
   const print = page.print;
   const { fluidy } = ask;
 
@@ -63,11 +62,11 @@ export function createPageTimeColor({
     // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
     still: () => print.kind === 'scrolls',
     // (every other floating dialog goes before Time + Color opens)
-    onBeforeOpen: () => closePopups('tc'),
-    onCentreGen: (base, setIdx, genIdx) => centreOnGen(base, setIdx, genIdx),
-    onOpen: () => printMenuUI.syncTimeColorKey(),
-    onClose: () => printMenuUI.syncTimeColorKey(),
-    onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
+    onBeforeOpen: () => parts.popups.closePopups('tc'),
+    onCentreGen: (base, setIdx, genIdx) => parts.places.centreOnGen(base, setIdx, genIdx),
+    onOpen: () => parts.printMenu.syncTimeColorKey(),
+    onClose: () => parts.printMenu.syncTimeColorKey(),
+    onTabSwitch: detail => parts.meters.getSkipLog()?.recordEvent('tc-tab', detail),
     page,
   });
   // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. Where the Jets' fluid holds a
@@ -88,7 +87,7 @@ export function createPageTimeColor({
         ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
       const previous = clocksPlanMemo.problem;
       clocksPlanMemo = { base, uid, plan, problem };
-      if (previous || problem) printMenuUI.syncTimeColorKey();
+      if (previous || problem) parts.printMenu.syncTimeColorKey();
     }
     return clocksPlanMemo.plan;
   }
@@ -106,16 +105,16 @@ export function createPageTimeColor({
   // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
   // a new address; the key in the list of prints says what is on)
   tcListen((_, how) => {
-    printMenuUI.syncTimeColorKey();
+    parts.printMenu.syncTimeColorKey();
     if (!page.view.m) return;
-    syncRingCopies();
+    parts.charts.syncRingCopies();
     // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)
     // The pane is drawn again whatever the print: a stopped one has no clock to draw it by, and the Clocks stood with
     // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...
     // if I change the generator offsets under time and color, it doesn't actually update them").
     if (!(how && how.rewrite)) { page.pane.dirty2 = true; if (fluid && fluidy()) fluid.markDirty(); }
     if (!(how && how.rewrite) && fluid && fluid.isOverlayActive?.()) fluid.ensureDomain(true);
-    touch(); request('tc');
+    parts.url.touch(); request('tc');
   });
 
   return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase };

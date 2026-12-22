@@ -10,10 +10,10 @@ import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { marked } from './marks.js';
 import { PLAY } from './play-controller.js';
 
-export function createPagePick({ page, ask, still, ensureScene }) {
+export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
 
-  const hitAt = (p, unit) => { ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, 15 * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
+  const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, 15 * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
 
   const orderAt = (f) => {
     const nF = page.view.feats.length;
@@ -41,7 +41,7 @@ export function createPagePick({ page, ask, still, ensureScene }) {
         idealList = loc.ideal;
       }
     }
-    if (!conesList) { ensureScene(); if (!page.pane.sc || page.pane.sc.kind === 'B') return null; conesList = page.pane.sc.cones; idealList = page.pane.sc.ideal || []; }
+    if (!conesList) { parts.scene.ensureScene(); if (!page.pane.sc || page.pane.sc.kind === 'B') return null; conesList = page.pane.sc.cones; idealList = page.pane.sc.ideal || []; }
     let best = null;
     for (const c of conesList) {
       if (c.port && !c.corner) continue;

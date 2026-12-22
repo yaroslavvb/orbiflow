@@ -41,18 +41,22 @@ function halfOf(step) {
   return step.F ? partStep(step, step.d / 2) : null;
 }
 
-export function createPageCamera({
-  page, ask, funnelAim, fluid, clocksCam, playRide, disc, paneBridge, pane, panePush, settleAll, getPageLoop, governor,
-  activeEuclidGeom, bandNow, getPlayCtrl, refreshPreview, address, touch,
-}) {
+export function createPageCamera({ page, ask, parts }) {
+  const { fluid, disc, pane: { pane } } = parts;
   const { activeSphereChart, activeEuclidChart, lockedRosette, patZoomMin, patZoomMax, clampPatZoom } = ask;
-  const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = funnelAim;
+  const { railUhp, aimedDisc, railAlong, aims, aim, aimKept, aimNow } = parts.aim;
+
+  // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
+  // frame is which copy of a later one, whatever tile the picture has been stood on in between. `serial` counts the
+  // times the picture was stood anew, with no motion to say where it went.)
+  const clocksCam = { M: [1, 0, 0, 0, 1, 0, 0, 0, 1], serial: 0 };
+  const clocksCamAnew = () => { clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCam.serial++; };
 
   // ---- what every move tells
 
   /** The pattern moved: it is drawn again (its marks' canvas is left alone under a fluid that has the picture to itself). */
   function markPatternDirty() {
-    if (getPageLoop().isFluidBare()) { fluid.setNeedsRender(true); page.pane.scStale = true; }
+    if (parts.loop.isFluidBare()) { fluid.setNeedsRender(true); page.pane.scStale = true; }
     else { fluid.markDirty(); page.pane.dirty2 = true; }
     request();
   }
@@ -62,9 +66,9 @@ export function createPageCamera({
     markPatternDirty();
   }
   /** The exposure of the frame, and of the meter's window: a motion of a flat pattern, [cos, sin, dx, dy]. */
-  const exposeFlat = (c, s, dx, dy) => getPageLoop().camAcc.addE([c, s, dx, dy], page.hand.inTick);
+  const exposeFlat = (c, s, dx, dy) => parts.loop.camAcc.addE([c, s, dx, dy], page.hand.inTick);
   /** A move that comes between two frames is of the next one: its pose before the move is kept. */
-  const holdPose = () => { if (!page.hand.inTick) getPageLoop().beforePan(); };
+  const holdPose = () => { if (!page.hand.inTick) parts.loop.beforePan(); };
 
   // ---- the sphere
 
@@ -114,7 +118,7 @@ export function createPageCamera({
   /** On the ring a turn of it is a slide of the strip that is laid round it. */
   function slideRing(turn, counts) {
     page.view.moves++;
-    slidePlane(activeEuclidGeom().ringKappa * turn, 0, counts);
+    slidePlane(parts.charts.activeEuclidGeom().ringKappa * turn, 0, counts);
   }
   /** The Riemann sphere that the plane is laid on is seen another way. */
   function rollRiemann(R, trip) {
@@ -176,7 +180,7 @@ export function createPageCamera({
     return moveStep(applied, 0, batch, anchor, sample);
   }
   function slideBand(from, to, batch, sample) {
-    const depth = bandNow();
+    const depth = parts.charts.bandNow();
     let step = bandMotion(depth, from, to);
     // (as funnelDragStep does: the middle goes no further into a funnel than it may, and along its waist as far as the hand)
     const f = step && funnelled(page.view.m.st) ? funnelAt(page.view.m.geo, apply(inv(step.S), ORIGIN)) : null;
@@ -273,17 +277,17 @@ export function createPageCamera({
   function keepView() {
     const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide, copy = (M) => (M ? M.slice() : null);
     const view = st.view.slice(), root = st.root, home = page.view.home, gone = page.view.gone, trip = page.view.trip;
-    const M = clocksCam.M, B = paneBridge.B, p = glide && glide.p, lay = glide && glide.lay;
+    const M = clocksCam.M, B = parts.pane.B, p = glide && glide.p, lay = glide && glide.lay;
     const cam = geo ? { cam: copy(geo.cam), camPrev: copy(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
     return (S) => {
       const m = page.view.m;
       m.st.view = view; m.st.root = root;
       page.view.home = home; page.view.gone = gone; page.view.trip = trip;
-      clocksCam.M = M; paneBridge.B = B;
+      clocksCam.M = M; parts.pane.B = B;
       if (page.hand.glide) { page.hand.glide.p = p; page.hand.glide.lay = lay; }
       refreshView(m);
       if (m.geo) Object.assign(m.geo, cam, { _expectedView: view.slice(), _expectedRoot: root });
-      refreshPreview();
+      parts.cuts.refreshPreview();
       disc.carry(inv(S));
     };
   }
@@ -336,14 +340,14 @@ export function createPageCamera({
       return halved < 3 && moveStep(halfOf(step), halved + 1, batch);
     }
     followBand(step, S);
-    playRide(S);
+    parts.play?.ride(S);
     const gS = step.psu || so21StepToPSU(S), anchor = page.pane.sharpAnchor;
-    getPageLoop().camAcc.addH(gS, page.hand.inTick);
+    parts.loop.camAcc.addH(gS, page.hand.inTick);
     if (anchor) { anchor.accH = psuMul(gS, anchor.accH); anchor.moves = page.view.moves; }
-    const turnPane = (before, after) => { if (paneBridge.on && paneBridge.B) paneBridge.B = mul(paneBridge.B, mul(inv(before), after)); };
+    const turnPane = (before, after) => { if (parts.pane.on && parts.pane.B) parts.pane.B = mul(parts.pane.B, mul(inv(before), after)); };
     if (page.view.zoomAxis && !page.view.zoomAxis.advance(S, turnPane)) page.view.zoomAxis = null;
     if (!page.view.zoomAxis && !aiming) followAim(S);
-    if (!batch && !page.hand.inTick) panePush(true);
+    if (!batch && !page.hand.inTick) parts.pane.panePush(true);
     markPatternDirty();
     return true;
   }
@@ -357,7 +361,7 @@ export function createPageCamera({
     const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
     if (!c.every(Number.isFinite)) return false;
     if (c[2] < Math.cosh(2.2)) return true;
-    settleAll();
+    parts.pane.settleAll();
     return m.st.view.every(Number.isFinite) && placed(m);
   }
 
@@ -365,15 +369,15 @@ export function createPageCamera({
 
   /** What a zoom tells the exposure, the pane and the address: by how much, in logarithm, and how far the chart's own middle went with it. */
   function noteZoom(by, dx, dy) {
-    getPageLoop().camAcc.addZoom(by, dx, dy);
+    parts.loop.camAcc.addZoom(by, dx, dy);
     if (page.hand.inTick) return;
-    if (paneBridge.on) panePush(false);
-    touch();
+    if (parts.pane.on) parts.pane.panePush(false);
+    parts.url.touch();
   }
   /** The pattern is drawn again at its new size. (A fluid that has the picture to itself draws alone, where the rim it stands in is still good.) */
   function markZoomDirty() {
-    const m = page.view.m, bare = getPageLoop().isFluidBare();
-    const paneStands = (bare && getPageLoop().isBareFluidRimCurrent()) || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann');
+    const m = page.view.m, bare = parts.loop.isFluidBare();
+    const paneStands = (bare && parts.loop.isBareFluidRimCurrent()) || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann');
     if (paneStands) page.pane.scStale = true;
     if (paneStands && bare) fluid.setNeedsRender(true); else fluid.markDirty();
     page.pane.dirty2 = true;
@@ -391,10 +395,10 @@ export function createPageCamera({
     const S = inv(S_picToOld);
     shift(m, S);
     carryFrames(S);
-    playRide(S);
+    parts.play?.ride(S);
     carryMarks(S);
     disc.carry(S);
-    settleAll();
+    parts.pane.settleAll();
     forgetCam(m);
     page.view.moves++;
   }
@@ -470,7 +474,7 @@ export function createPageCamera({
       applyDeepShift(out.T_exit);
       leaveDeep(out.logZ, [out.viewOffX, out.viewOffY]);
     }
-    governor.suppressMotionAdaptation(1500);
+    parts.meters.governor.suppressMotionAdaptation(1500);
     page.pane.sharpAnchor = null;
     disc.invalidateSharpAnchor();
     pane.setZoom(page.view.patZoom, { sync: false });
@@ -520,7 +524,7 @@ export function createPageCamera({
     holdPose();
     page.view.patZoom = next;
     page.view.patLogZoom = Math.log(next);
-    governor.suppressMotionAdaptation(1500);
+    parts.meters.governor.suppressMotionAdaptation(1500);
     let dx = 0, dy = 0;
     if (onScreen) {
       const cx = disc.cx(), cy = disc.cy();
@@ -549,14 +553,14 @@ export function createPageCamera({
     if (Math.abs(factor - 1) < 1e-9) return false;
     holdPose();
     const moved = movePattern([0, 1], [0, factor], false, true, null, true);
-    if (moved && !page.hand.inTick) touch();
+    if (moved && !page.hand.inTick) parts.url.touch();
     return moved;
   }
 
   /** Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is known better. */
   function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
-    const m = page.view.m, play = getPlayCtrl().getPlay(), deep = disc.deep();
+    const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
     if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play) return zoomAlongAxis(factor);
     if (play && play.kind === 'go') x = y = NaN;                                // (Play has the picture by its middle)
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
@@ -576,16 +580,16 @@ export function createPageCamera({
     } else {
       page.view.patZoom = next;
       page.view.patLogZoom = Math.log(next);
-      governor.suppressMotionAdaptation(1500);
+      parts.meters.governor.suppressMotionAdaptation(1500);
       disc.setDeep(null);
       disc.setZoom(next);
       pane.setZoom(next, { sync: false });
-      if (paneBridge.on) panePush(false);
+      if (parts.pane.on) parts.pane.panePush(false);
       markZoomDirty();
     }
-    if (!quiet) address();
+    if (!quiet) parts.url.address();
     return page.view.patZoom;
   }
 
-  return { fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom };
+  return { clocksCam, clocksCamAnew, fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom };
 }

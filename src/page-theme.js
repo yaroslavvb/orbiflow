@@ -6,9 +6,7 @@
 
 import { request } from './loop.js';
 
-export function createPageTheme({
-  page, rootEl, getFluid, getStage, getPageFidelity, getZipView, getUnfView, getDrawView, getDrawUi,
-}) {
+export function createPageTheme({ page, parts, dom: { rootEl } }) {
   const THEME_KEY = 'fn_theme_v1';
   const FRAMED_ELSEWHERE = (() => { try { if (window.parent === window) return false; void window.parent.location.href; return false; } catch { return true; } })();
   const urlTheme = (() => {
@@ -32,7 +30,7 @@ export function createPageTheme({
   const isDark = () => rootEl.dataset.theme !== 'light';
   function setTheme(want) {
     if (want !== 'dark' && want !== 'light') return;
-    if (getPageFidelity()) getPageFidelity().fidelity.suppress(450);
+    parts.meters?.fidelity.suppress(450);
     rootEl.dataset.theme = want;
     try { if (want === 'dark') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, 'light'); } catch { /* ignore */ }
     theme();
@@ -40,14 +38,14 @@ export function createPageTheme({
 
   function theme() {
     const dark = isDark();
-    getPageFidelity().meter.applyTheme(dark);
-    getFluid().onThemeChange();
+    parts.meters.meter.applyTheme(dark);
+    parts.fluid.onThemeChange();
     try { page.pane.cutInkCached = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || (dark ? '#3cb8ab' : '#0f766e'); } catch { page.pane.cutInkCached = dark ? '#3cb8ab' : '#0f766e'; }
-    getStage().setTheme(dark ? { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1.0, 0.84, 0.25], cut: [0.235, 0.722, 0.671] } : { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.77, 0.0], cut: [0.03, 0.36, 0.33] });
-    getZipView()?.theme();
-    getUnfView()?.theme();
-    getDrawView().touch(); getDrawUi().sync();
-    getFluid().markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request();
+    parts.stage.setTheme(dark ? { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1.0, 0.84, 0.25], cut: [0.235, 0.722, 0.671] } : { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.77, 0.0], cut: [0.03, 0.36, 0.33] });
+    parts.guests.getZipView()?.theme();
+    parts.guests.getUnfView()?.theme();
+    parts.copies.drawView.touch(); parts.copies.drawUi.sync();
+    parts.fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request();
   }
 
   return { FRAMED_ELSEWHERE, isDark, setTheme, theme };

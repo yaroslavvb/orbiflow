@@ -51,6 +51,10 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? page.view.rosetteChart : sub === 'frieze' ? page.view.friezeChart : page.view.wallpaperChart; };
   const activeChart = () => (isKind('S') ? activeSphereChart() : isKind('E') ? activeEuclidChart() : page.view.chartKind);
   const onBand = () => isKind('H') && page.view.chartKind === 'band';
+  // (as the pattern is painted: while the Surface wears the print, on the plain round or flat chart and with no marks)
+  const renderChart = () => paintingTorus() ? (page.view.m.kind === 'H' ? 'disc' : 'plane') : activeChart();
+  const renderFlatChart = () => paintingTorus() ? 'plane' : activeEuclidChart();
+  const renderMarks = () => !paintingTorus() && marksOn();
   /** Whether `chart` is a radial view that does not draw the print that is up: which do is the plan's to say (plan-views.js, radialViewDraws). */
   const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
   /** The least and the most that the pattern is magnified, and a number brought between the two. */
@@ -70,7 +74,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
 
   return {
     styleOf, strandy, fluidy, woven, paintingTorus, marksDefault, marksOn,
-    isKind, hasPattern, activeSphereChart, activeEuclidChart, activeChart, onBand, radialRefused, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
+    isKind, hasPattern, activeSphereChart, activeEuclidChart, activeChart, onBand, renderChart, renderFlatChart, renderMarks, radialRefused, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
     viewOf, cutNo, isFeat, label,
   };
 }

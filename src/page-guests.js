@@ -23,13 +23,10 @@ import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 
-export function createPageGuests({
-  page, ask, els, $, isDark, stage, getPageLoop, pageFidelity, syncMon, endStreak, getSurfaceViews, closePopups, syncChartUI,
-  closeViewsNote, setDecompose, setMain, finishMoves, address, syncTorus, setPrint,
-}) {
+export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El, decBtn } }) {
+  const { stage } = parts;
   const print = page.print;
   const { viewOf } = ask;
-  const { workEl, stage3El, decBtn } = els;
 
   let zipView = null, unfView = null;
   /** Zip it up and Unfold, made when each is first opened; and each while it is open, else null. */
@@ -43,8 +40,8 @@ export function createPageGuests({
     });
   }
   function guestStage(quiet) {
-    if (page.layout.decomposing) { setDecompose(false, quiet); if (quiet && page.choice.sel.length) { page.choice.sel = []; page.choice.pv = null; page.choice.active = null; } }
-    if (page.layout.mainTab !== 'surface') setMain('surface', quiet);
+    if (page.layout.decomposing) { parts.layout.setDecompose(false, quiet); if (quiet && page.choice.sel.length) { page.choice.sel = []; page.choice.pv = null; page.choice.active = null; } }
+    if (page.layout.mainTab !== 'surface') parts.layout.setMain('surface', quiet);
   }
 
   // (the Surface's one key for its two guests, Unfold and Zip it up, and the key on each strip that goes to the other:
@@ -57,19 +54,19 @@ export function createPageGuests({
     isOpen: () => (zipNow() ? 'zip' : unfNow() ? 'unf' : ''),
     open: (k) => (k === 'zip' ? zipUp(0) : unfoldUp(null)),
     close: () => { zipNow()?.close(); unfNow()?.close(); },
-    record: (op, detail) => { pageFidelity.getSkipLog()?.recordEvent(op, detail); },
-    changed: () => { if (page.view.m && !page.figure.addrQuiet) address(); },
+    record: (op, detail) => { parts.meters.getSkipLog()?.recordEvent(op, detail); },
+    changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
   });
   function zipUp(at = 0, quiet = false) {
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
-    closePopups();
+    parts.popups.closePopups();
     if (unfNow()) hushed(() => unfView.close({ focus: false, now: true }));
     guestStage(quiet);
-    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { guestKinds.sync(); syncTorus(); if (page.view.m && !page.figure.addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
+    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
     const patch = patchOf(page.view.feats);
     zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn });
-    pageFidelity.getSkipLog()?.recordEvent('zip', { to: 'open' });
+    parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }
   function unfoldKey() {
@@ -116,25 +113,25 @@ export function createPageGuests({
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;
-    if (printedShape(page.view.m) && getSurfaceViews().now() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
-      setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
+    if (printedShape(page.view.m) && parts.surfaceViews.now() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+      parts.print.setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
-    closePopups();
+    parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
     guestStage(quiet);
-    finishMoves();
+    parts.cuts.finishMoves();
     if (!unfView) {
       let wasUnfOpen = false;
       unfView = createUnfoldView({ root, host: stage3El, canvas: $('unfc'), labels: $('unf-labels'), cap: $('unf-cap'), nav: $('unf-nav'), fold: $('unf-fold'), next: $('unf-next'), scrub: $('unf-scrub'), range: $('unf-range'), help: $('unf-help'), pop: $('unf-pop'), key: unfOpenBtn, bar: decBtn ? decBtn.parentElement : null, under: [$('c3'), $('labels3')] }, {
-        isDark,
+        isDark: parts.theme.isDark,
         host: {
           chart: () => page.view.chartKind,
-          inspectSeams: pageFidelity.inspectUnfoldSeams,
-          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && getSurfaceViews().now() && getSurfaceViews().now() === printedShape(page.view.m) && (print.unpainted ? 'plane' : print.kind),
+          inspectSeams: parts.meters.inspectUnfoldSeams,
+          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m) && (print.unpainted ? 'plane' : print.kind),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
-            getPageLoop().torusPrint.unfold(journey);
-            syncTorus();
+            parts.loop.torusPrint.unfold(journey);
+            parts.print.syncTorus();
           },
           figure: () => ({ pose: page.figure.now3 ? pose(page.figure.now3, viewOf()) : null, feats: page.view.feats }),
           // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)
@@ -163,19 +160,19 @@ export function createPageGuests({
         onChange: () => {
           const nowOpen = !!unfNow();
           guestKinds.sync();
-          syncTorus();
+          parts.print.syncTorus();
           if (nowOpen !== wasUnfOpen) {
             wasUnfOpen = nowOpen;
-            syncChartUI();
-            if (!nowOpen) closeViewsNote(false);
+            parts.views.syncChartUI();
+            if (!nowOpen) parts.popups.closeViewsNote(false);
           }
-          if (page.view.m && !page.figure.addrQuiet) address();
-        }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onIdle: () => endStreak('surface'),
+          if (page.view.m && !page.figure.addrQuiet) parts.url.address();
+        }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onIdle: () => parts.meters.endStreak('surface'),
       });
       page.figure.guestEye = () => unfView.eye();
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
-    const skipLog = pageFidelity.getSkipLog();
+    const skipLog = parts.meters.getSkipLog();
     if (opened && skipLog) skipLog.recordEvent('unfold', { to: 'open', label: key });
     return opened;
   }

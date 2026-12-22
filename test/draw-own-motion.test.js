@@ -60,9 +60,9 @@ test('the page hands the prints with a loop of their own its clock and its meter
   // (page-copies.js: what both are handed, and what a frame of either's own motion is)
   const asked = part('const asked = {', '\n};'), ownFrame = part('const ownFrame = (view) => (t) => {', '\n};');
   assert.match(asked, /pictureDue, requestFrame, cancelFrame,/, "the page's clock");
-  assert.match(asked, /onIdle: \(\) => pageFidelity\.endStreak\('pattern'\)/, 'where its motion ends, the streak ends');
-  assert.match(ownFrame, /pageFidelity\.recordFrame\('pattern', t\);/, "a picture of its own motion is one of the pattern's frames");
-  assert.match(ownFrame, /pageFidelity\.getSkipLog\(\)\?\.noteFrameRendered\?\.\(/, "and one of the telemetry's");
+  assert.match(asked, /onIdle: \(\) => endStreak\('pattern'\)/, 'where its motion ends, the streak ends');
+  assert.match(ownFrame, /recordFrame\('pattern', t\);/, "a picture of its own motion is one of the pattern's frames");
+  assert.match(ownFrame, /getSkipLog\(\)\?\.noteFrameRendered\?\.\(/, "and one of the telemetry's");
   for (const [create, view] of [['createClocksView', 'clocksView'], ['createDrawView', 'drawView']]) {
     const wiring = part(`${create}({`, '\n});');
     assert.match(wiring, /^create\w+\(\{\s*\.\.\.asked,/, `${create}: the page's clock`);

@@ -511,6 +511,8 @@ export async function recordRun({ root, run: runId, where: keepWhere = true, cov
     for (const [k, v] of Object.entries(parts)) table.set(k, v);
     for (const [k, v] of Object.entries(fns)) table.set(k, v);
     for (const [k, v] of Object.entries(consts)) table.set(k, v);
+    // (page.js keeps its parts in one record, since 21 Dec 2026, and reads this one off it when it is needed)
+    table.set('parts', { timeColor: { tcOverlay: table.get('tcOverlay') } });
     // (in page.js a free name of the bag is first one of page.js's own: a let, a const, a function, an import. Here
     // it is the table's or the world's, and only the language's own globals and the few of the browser's a closure
     // may use go past the scope: any other name is page.js's, read as state, and named in the tape's meta if the

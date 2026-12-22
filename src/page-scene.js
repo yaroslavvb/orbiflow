@@ -516,6 +516,17 @@ export function createSceneHelper(deps) {
     return { raw, frames, euclidCommas, onlyLines: false, rBase };
   }
 
+  /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */
+  function ensureScene() {
+    const { page } = deps;
+    if (!page.view.m) return null;
+    if (!page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m)) return page.pane.sc;
+    buildSceneForCurrent(null, false, false, false);
+    return page.pane.sc;
+  }
+  /** Which weave the surface takes: the Kagome where its bands cross, else the plain one. */
+  const wovenKind = () => (evalKagomeStatus(true).ok ? 'kagome' : 'weave');
+
   return {
     wv,
     kgProbe,
@@ -531,5 +542,7 @@ export function createSceneHelper(deps) {
     chainOf,
     sceneRadius,
     buildSceneForCurrent,
+    ensureScene,
+    wovenKind,
   };
 }

@@ -297,14 +297,14 @@ test('page.template.html and page.js expose print options compatible with all th
   assert.ok(!/print-note|data-dim/.test(pageHtml), 'and no entry of it is tagged or grayed');
   assert.equal((pageHtml.match(/class="print-opt"[^>]*aria-checked="true"/g) || []).length, 1, 'one print is ticked in the template');
   assert.match(pageHtml, /class="print-opt"[^>]*data-print="jets"[^>]*aria-checked="true"/, 'and it is the Jets, what the page opens in');
-  const pageJs = pageSrc() + '\n' + uiSrc();
+  const pageJs = pageSrc() + '\n' + uiSrc(), read = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   assert.match(pageJs, /function listed\(kind\) \{\s*\n\s*if \(!PRINTS\.includes\(kind\)\) return;/, 'page.js still lists a print an address names');
   assert.deepEqual(PRINTS, ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'], 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
   assert.deepEqual([entryOf('kagome'), entryOf('commas')], ['weave', 'drops'], 'the Kagome weave is listed under the Weave, the old commas under the Commas');
   assert.deepEqual(PRINTS.filter((kind) => !inList.includes(entryOf(kind))), ['commas', 'pinwheels', 'drops', 'rings', 'ripples', 'fluid', 'waves'], 'these are in no list: an address alone opens them');
   assert.equal(FIGURE_PRINT, MOTIFS[0], 'a frieze, and a rosette without a fluid, open in the first print of figures');
-  assert.match(pageJs, /print\.kind !== 'commas' \|\| cusped\(page\.view\.m\.st\) \|\| funnelled\(page\.view\.m\.st\)\) \{ paneOff\(\); return null; \}/, 'only the old commas are handed to the pane of Two features, two handles: every print of figures is drawn by the page itself');
-  assert.match(pageJs, /function wovenKind\(\) \{ return evalKagomeStatus\(true\)\.ok \? 'kagome' : 'weave'; \}/, 'and the entry shows the Kagome weave where it can be drawn, else the Weave');
+  assert.match(read('page-pane.js'), /page\.print\.kind === 'commas' && !cusped\(m\.st\) && !funnelled\(m\.st\);[^]*if \(!api\.want \|\| !takesPane\(\) \|\| !ensurePane\(\)\) \{ paneOff\(\); return null; \}/, 'only the old commas are handed to the pane of Two features, two handles: every print of figures is drawn by the page itself');
+  assert.match(read('page-scene.js'), /const wovenKind = \(\) => \(evalKagomeStatus\(true\)\.ok \? 'kagome' : 'weave'\);/, 'and the entry shows the Kagome weave where it can be drawn, else the Weave');
   assert.match(pageJs, /else if \(isWoven\(kind\) && !exact\) kind = wovenKind\(\);/, 'when it is picked, unless the print is named outright');
   assert.equal(HOME_PRINT, 'jets', 'the page opens in the Jets');
 });

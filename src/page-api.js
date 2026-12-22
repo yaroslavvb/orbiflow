@@ -1,7 +1,7 @@
 // page-api.js — `window.orbiflow`: what the page answers to the checks, to the measuring tools and to a hand at the
 // console, and the runner that plays a recorded episode again (repro.js).
 //
-// Each function below makes one slice of it, out of what it names of the page's bag; installPageApi registers them (api.js)
+// Each function below makes one slice of it, out of the parts it names (page.js); installPageApi registers them (api.js)
 // and puts the whole on the window. A call that is given nothing says what stands; given something, it sets that.
 //
 //   engineApi, fluidApi, inkApi     the stages' times, the flags and knobs, the loop; the fluid's settings
@@ -12,7 +12,7 @@
 //   meterApi                        the episode's log, its replay, the top line
 //   handApi, pictureApi             what a press on the controls does; what stands in the two panes
 
-import { loop } from './loop.js';
+import { loop, request } from './loop.js';
 import { perf, playTrace, createDomTraceDrivers } from './perf.js';
 import { defineFlag, flag, setFlags, resetFlags, getFlags, flagDefs } from './flags.js';
 import { defineKnob, knob, setKnob, setKnobs, forceKnobs, clearForcedKnobs, getKnobs, knobDefs } from './knobs.js';
@@ -31,13 +31,14 @@ import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
+import { PRINTS, figured } from './print-kinds.js';
 import { pantsInfo } from './pants-print.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 
 /** A call that asks when it is given nothing, and sets when it is given something. */
 const askOrSet = (ask, set) => (v) => (v === undefined ? ask() : set(v));
 
-const engineApi = ({ pageFidelity: { governor, holdTier } }) => ({
+const engineApi = ({ parts: { meters: { governor, holdTier } } }) => ({
   perf: {
     summary: (n) => perf.summary(n),
     ring: (n) => perf.ring(n),
@@ -77,7 +78,7 @@ const engineApi = ({ pageFidelity: { governor, holdTier } }) => ({
 });
 
 /** What stands beside the fluid's own slice, on orbiflow.fluid. */
-const fluidApi = ({ fluid, printMenuUI: { getViscosity, setViscosity, getMultiscale, setMultiscale } }) => ({
+const fluidApi = ({ parts: { fluid, printMenu: { getViscosity, setViscosity, getMultiscale, setMultiscale } } }) => ({
   viscosity: askOrSet(getViscosity, setViscosity),
   multiscale: askOrSet(getMultiscale, setMultiscale),
   // ("Time + Color": the hand that draws the flow towards the film that has the law, fluid-hold-gl.js. With a number,
@@ -86,18 +87,18 @@ const fluidApi = ({ fluid, printMenuUI: { getViscosity, setViscosity, getMultisc
 });
 
 /** The jets' colours and wells and the Ripples' inks stand in the address: it is written as one is set. */
-function inkSetters({ page, fluid, address }) {
+function inkSetters({ page, parts: { fluid, url: { address } } }) {
   const told = (set) => (v) => { const got = set(v); if (page.view.m) address(); return got; };
   return { setJetStyle: told((patch) => fluid.setJetStyle(patch)), setJetWells: told((n) => fluid.setJetWells(n)), setWaveInks: told((mode) => fluid.setWaveInks(mode)) };
 }
-const inkApi = ({ fluid, setJetStyle, setJetWells, setWaveInks }) => ({
+const inkApi = ({ setJetStyle, setJetWells, setWaveInks, parts: { fluid } }) => ({
   jetStyle: askOrSet(() => fluid.getJetStyle(), setJetStyle),
   jetWells: askOrSet(() => fluid.getJetWells(), setJetWells),
   // (the Ripples' colours: `kind`, one for each kind of feature, or `own`, every feature its own)
   waveInks: askOrSet(() => fluid.getWaveInks(), setWaveInks),
 });
 
-const timeColorApi = ({ page, fluid, tcDialog, tcOverlay, currentLoopProblem }) => ({
+const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, currentLoopProblem } } }) => ({
   // (tc-store.js: the assignment that is on, as an address says it. With a text, that one is put on for the surface that
   // is up; with '', none. `info` is what the fluid's builder had to say of it, `index` how many copies of the surface's
   // piece the fluid's piece holds.)
@@ -151,7 +152,7 @@ function drawDoings(view, ui) {
 }
 
 /** The Clocks and Draw: what is drawn. At a time in seconds their moving things stand at that time; null lets them run again. */
-function copiesApi({ clocksView, drawView, drawUi }) {
+function copiesApi({ parts: { copies: { clocksView, drawView, drawUi } } }) {
   const doings = drawDoings(drawView, drawUi);
   return {
     clocks: (t) => {
@@ -166,12 +167,17 @@ function copiesApi({ clocksView, drawView, drawUi }) {
   };
 }
 
-function sceneApi({ page, request, isShown2, disc, paneBridge, pageLoop, sceneCtrl: { wv }, evalKagomeStatus }) {
+function sceneApi({
+  page,
+  parts: {
+    disc, pane, loop: pageLoop, layout: { shown2: isShown2 }, scene: { wv, evalKagomeStatus },
+  },
+}) {
   const { lodGov, draw2, setInLodStill, protoStats } = pageLoop;
 
   /** Draw the pattern once, at a level of detail and a tier that are given, for a test to look at. */
   function lodStill(lod = 0, tier = 0, motion = null) {
-    if (!page.view.m || !isShown2() || paneBridge.on) return false;
+    if (!page.view.m || !isShown2() || pane.on) return false;
     const was = { lod: lodGov.lod, drsTier: lodGov.drsTier, hasDir: lodGov.hasDir, jsEma: lodGov.jsEma };
     lodGov.lod = Math.max(0, Math.min(1, Number(lod) || 0));
     lodGov.drsTier = tier === 2 ? 2 : tier === 1 ? 1 : 0;
@@ -231,7 +237,12 @@ function sceneApi({ page, request, isShown2, disc, paneBridge, pageLoop, sceneCt
   };
 }
 
-const guestsApi = ({ about, setInfo, catalogUI: { famous, bookStep, bookGo, slidingStats }, zipUp, unfoldUp, getZipView, getUnfView }) => ({
+const guestsApi = ({
+  parts: {
+    about: { about, setInfo }, catalog: { famous, bookStep, bookGo, slidingStats },
+    guests: { zipUp, unfoldUp, getZipView, getUnfView },
+  },
+}) => ({
   about: about ? {
     state: () => about.state(),
     go: (t, o) => about.go(t, o),
@@ -286,11 +297,15 @@ const guestsApi = ({ about, setInfo, catalogUI: { famous, bookStep, bookGo, slid
 });
 
 const stateApi = ({
-  page, ask: { activeChart, isKind, marksOn }, $, PRINTS, stage, disc, fluid, paneBridge, playCtrl, about, getGuest, isDark, isShown2, isShown3,
-  fullAddress, evalKagomeStatus, unfoldKey, unfoldWhy, getPenTaps, getPenHover, chromeUI: { isFull }, printMenuUI: { getListed, getViscosity, getMultiscale, isPrintTuning },
-  pageFidelity: { meter }, pageLoop: { isFluidBare },
+  page, ask: { activeChart, isKind, marksOn }, dom: { $ },
+  parts: {
+    stage, disc, fluid, pane, play, input: { penTaps }, pen: getPenHover, about: { about }, theme: { isDark },
+    layout: { shown2: isShown2, shown3: isShown3 }, url: { fullAddress }, scene: { evalKagomeStatus },
+    guests: { unfoldKey, unfoldWhy, guestKinds }, chrome: { isFull },
+    printMenu: { getListed, getViscosity, getMultiscale, isPrintTuning }, meters: { meter }, loop: { isFluidBare },
+  },
 }) => ({
-  penTaps: getPenTaps,
+  penTaps,
   penHover: getPenHover,
   state: () => {
     const m = page.view.m, print = page.print, chart = activeChart(), kagome = evalKagomeStatus(true);
@@ -307,12 +322,12 @@ const stateApi = ({
       cuts: cutsOf(m),
       pieces: piecesOf(m),
       sel: page.choice.sel.map(keyOf),
-      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
-      playWaits: playCtrl.isWaiting(),                                     // (Play is on and the pattern is out of sight)
+      moving: page.figure.phases.length > 0 || !!page.hand.glide || !!play.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
+      playWaits: play.isWaiting(),                                     // (Play is on and the pattern is out of sight)
       address: fullAddress(),
-      printPaused: playCtrl.isPrintPaused(),
+      printPaused: play.isPrintPaused(),
       gliding: page.hand.glide ? page.hand.glide.id : null,
-      pane: paneBridge.on,
+      pane: pane.on,
       chainGL: disc.chainGL(),
       print: print.kind,
       subtiling: print.kind === 'quotient' ? subtilingInfo(m) : null,
@@ -320,7 +335,7 @@ const stateApi = ({
       pants: print.kind === 'pants' ? pantsInfo(m, print.cut) : null,
       surfacePrint: print.surfacePrint || '',
       zipSteps: page.figure.zipSteps,
-      guest: getGuest(),
+      guest: guestKinds.state(),
       unfold: unfoldKey(),
       unfoldWhy: unfoldWhy(),
       prints: PRINTS.slice(),
@@ -352,11 +367,16 @@ const stateApi = ({
   },
 });
 
-const motionApi = ({ page, request, stage, disc, paneBridge, pane, motionPacer, pageFidelity: { meter }, pageLoop }) => ({
+const motionApi = ({
+  page,
+  parts: {
+    stage, disc, pane, pacer, loop: pageLoop, meters: { meter },
+  },
+}) => ({
   motion: {
-    get: () => ({ ...motionPacer.snapshot(), draws: pageLoop.getFrameDrawCount(), blurredDraws: pageLoop.getBlurredDrawCount(), lastBlur: pageLoop.getLastFrameBlurred() }),
-    set: (cfg) => { motionPacer.setConfig(cfg); stage.setMotion(cfg); page.pane.dirty2 = true; request(); return motionPacer.snapshot(); },
-    blurInfo: () => (paneBridge.on && pane && pane.state().glInfo ? pane.state().glInfo : disc.blurInfo()),
+    get: () => ({ ...pacer.snapshot(), draws: pageLoop.getFrameDrawCount(), blurredDraws: pageLoop.getBlurredDrawCount(), lastBlur: pageLoop.getLastFrameBlurred() }),
+    set: (cfg) => { pacer.setConfig(cfg); stage.setMotion(cfg); page.pane.dirty2 = true; request(); return pacer.snapshot(); },
+    blurInfo: () => (pane.on && pane.pane.state().glInfo ? pane.pane.state().glInfo : disc.blurInfo()),
     lod: () => ({ ...pageLoop.protoStats }),
   },
   latency: meter.latencyApi(),
@@ -365,17 +385,21 @@ const motionApi = ({ page, request, stage, disc, paneBridge, pane, motionPacer, 
 
 /** The runner that plays a recorded episode again: what it asks of the page, and the hands it has on it (repro.js). */
 const reproRunnerOf = ({
-  $, page, ask: { activeChart, marksOn }, INITIAL_SEARCH, INITIAL_HASH, fluid, playCtrl, pageFidelity, chromeUI: { isFull, setFull }, setMain, setDecompose, setMarks,
-  setPrint, setChart, setJetStyle, setJetWells, isShown2, isShown3, surfaceViews, choose, cutNow, goOn, zipUp, unfoldUp, getZipView, getUnfView,
+  page, ask: { activeChart, marksOn }, dom: { $, search, hash }, setJetStyle, setJetWells,
+  parts: {
+    fluid, play, meters, surfaceViews, chrome: { isFull, setFull },
+    layout: { setMain, setDecompose, shown2: isShown2, shown3: isShown3 }, print: { setMarks, setPrint },
+    charts: { setChart }, cuts: { choose, cutNow }, guests: { zipUp, unfoldUp, getZipView, getUnfView },
+  },
 }, tc) => createReproRunner({
-  skipLog: pageFidelity.getSkipLog(),
-  beginMotionReplay: pageFidelity.beginMotionReplay,
-  search: INITIAL_SEARCH,
-  hash: INITIAL_HASH,
-  resetMetrics: () => pageFidelity.meter.resetReproMetrics(),
-  getFidelity: pageFidelity.meter.fidelityApi().get,
-  getSync: () => pageFidelity.syncStats(),
-  getLatency: () => pageFidelity.latencyMeter.episodeStats(),
+  skipLog: meters.getSkipLog(),
+  beginMotionReplay: meters.beginMotionReplay,
+  search,
+  hash,
+  resetMetrics: () => meters.meter.resetReproMetrics(),
+  getFidelity: meters.meter.fidelityApi().get,
+  getSync: () => meters.syncStats(),
+  getLatency: () => meters.latencyMeter.episodeStats(),
   getPerfSummary: (n) => perf.summary(n),
   getPerfFrames: () => perf.ring(),
   pendingShaders: () => shaderCompile.getState().active ? shaderCompile.whenIdle() : null,
@@ -385,7 +409,7 @@ const reproRunnerOf = ({
       sig: m ? sigText(m) : '',
       print: page.print.kind,
       chart: activeChart(),
-      playing: !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go'),
+      playing: !!(play.getPlay() && play.getPlay().kind === 'go'),
       decomposing: !!page.layout.decomposing,
     };
   },
@@ -420,7 +444,7 @@ const reproRunnerOf = ({
   setPrint: (kind) => setPrint(kind, true),
   setChart: (kind) => setChart(kind),
   setJetsLook: (name) => fluid.setJetsLook(name),
-  setPlay: (on) => goOn(!!on),
+  setPlay: (on) => play.goOn(!!on),
   getPatternEl: () => $('c2'),
   // Zip receives gestures on its own canvas. Unfold listens on c3.
   getSurfaceEl: () => getZipView()?.isOpen() ? $('zipc') : $('c3'),
@@ -428,7 +452,7 @@ const reproRunnerOf = ({
   getPlayBtn: () => $('go2'),
 });
 
-function meterApi({ pageFidelity: { meter, getSkipLog, getIdleSleepCtrl, setTopline } }, reproRunner) {
+function meterApi({ parts: { meters: { meter, getSkipLog, getIdleSleepCtrl, setTopline } } }, reproRunner) {
   const sleep = getIdleSleepCtrl();                                              // (null: the page has none)
   return {
     fidelity: meter.fidelityApi(),
@@ -446,20 +470,24 @@ function meterApi({ pageFidelity: { meter, getSkipLog, getIdleSleepCtrl, setTopl
 
 /** What a press on the page's controls does. */
 const handApi = ({
-  page, request, address, fluid, playCtrl, paneBridge, paneBuild, printMenuUI, chromeUI, choose, setChart, setZoom, setPrint, setMain, setDecompose, setInfo,
-  setToy, toyDue, setTheme, isDark, setMarks, stepView, cutNow, joinNow, showCut, goOn,
+  page,
+  parts: {
+    fluid, play, pane, printMenu, chrome, url: { address },
+    cuts: { choose, cutNow, joinNow }, charts: { setChart, stepView }, camera: { setZoom }, print: { setPrint, setMarks },
+    layout: { setMain, setDecompose, setToy, toyDue }, about: { setInfo }, theme: { setTheme, isDark }, places: { showCut },
+  },
 }) => ({
   choose: (k) => choose(k),
   setChart,
   setZoom,
   setPrint: (kind, listed = false) => setPrint(kind, !listed),
   // (the Pants layer's cut, by its name: pants-cuts.js. Without a name: the cut shown)
-  pantsCut: askOrSet(() => page.print.cut, (name) => printMenuUI.setPantsCut(name)),
+  pantsCut: askOrSet(() => page.print.cut, (name) => printMenu.setPantsCut(name)),
   setMain,
   setDecompose,
   setInfo,
   setToy: (on) => { page.layout.toyAsked = !!on; setToy(toyDue()); },
-  setFull: (on, screen = false) => chromeUI.setFull(on, { screen }),
+  setFull: (on, screen = false) => chrome.setFull(on, { screen }),
   setJetsLook: (name) => fluid.setJetsLook(name),
   setTheme,
   theme: (want) => { if (want === 'dark' || want === 'light') setTheme(want); return isDark() ? 'dark' : 'light'; },
@@ -468,22 +496,26 @@ const handApi = ({
   cut: cutNow,
   join: joinNow,
   show: showCut,
-  usePane: (on) => { paneBridge.want = !!on; paneBuild(false, true); page.pane.dirty2 = true; request(); },
-  goOn: (on, until, speed) => goOn(on, until, speed),
-  togglePrintPaused: () => playCtrl.togglePrintPaused(),
-  setPrintPaused: (on, time) => { playCtrl.setPrintPaused(on, time); address(); return playCtrl.isPrintPaused(); },
+  usePane: (on) => { pane.want = !!on; pane.paneBuild(false, true); page.pane.dirty2 = true; request(); },
+  goOn: (on, until, speed) => play.goOn(on, until, speed),
+  togglePrintPaused: () => play.togglePrintPaused(),
+  setPrintPaused: (on, time) => { play.setPrintPaused(on, time); address(); return play.isPrintPaused(); },
 });
 
 /** The three cards of the pattern's keys: each is opened, put away, and says what it lists. */
-const cardsApi = ({ playCtrl, centreUI: { centrePop }, viewUI: { viewPop }, pathUI: { pathPop, shareLink } }) => ({
+const cardsApi = ({ parts: { play, centre: { centrePop }, viewCard: { viewPop }, paths: { pathPop, shareLink } } }) => ({
   centre: { open: () => centrePop.open(), close: () => centrePop.close(false), state: () => centrePop.state() },
   viewCard: { open: () => viewPop.open(), close: () => viewPop.close(false), state: () => viewPop.state() },
-  path: { get: () => playCtrl.getPath(), set: (p) => playCtrl.setPath(p), can: () => playCtrl.pathCan(), ticks: () => playCtrl.pathTicks(), open: () => pathPop.open(), close: () => pathPop.close(), state: () => pathPop.state(), link: () => shareLink() },
+  path: { get: () => play.getPath(), set: (p) => play.setPath(p), can: () => play.pathCan(), ticks: () => play.pathTicks(), open: () => pathPop.open(), close: () => pathPop.close(), state: () => pathPop.state(), link: () => shareLink() },
 });
 
 function pictureApi({
-  page, ask: { styleOf }, funnelAim: { aim, aims, aimLook }, disc, stage, paneBridge, pane, paneGap, playCtrl, viewsUI, pageLoop, figured, figureTheta,
-  bandState, playable, goLine, hitAt, promote, ensureGeoFresh, ensureLayoutFresh, ensureScene, times, coiCtrl,
+  page, ask: { styleOf }, times,
+  parts: {
+    disc, stage, pane, play, views, loop: pageLoop, coi, aim: { aim, aims, aimLook },
+    figures: { figureTheta }, charts: { bandState }, pick: { playable, hitAt }, scene: { ensureScene },
+    cuts: { promote, ensureGeoFresh, ensureLayoutFresh },
+  },
 }) {
   /** The figures of the print: their colours, sizes and places, and the discs that would meet. */
   function figures() {
@@ -499,13 +531,13 @@ function pictureApi({
     describe: () => describe(sigOf(page.view.m)),
     names: () => disc.names(),
     marks: () => disc.marks(),
-    views: () => viewsUI.viewsApiState(),
+    views: () => views.viewsApiState(),
     marksShown: () => disc.marksShown(),
     commaStats: () => disc.commaStats(),
     figures,
     shot: pageLoop.shot,
-    pane: () => (pane && paneBridge.on ? pane.state() : null),
-    paneApi: () => pane,
+    pane: () => (pane.on ? pane.pane.state() : null),
+    paneApi: () => pane.pane,
     layout: () => (ensureLayoutFresh(), page.figure.L),
     stage,
     disc,
@@ -516,7 +548,7 @@ function pictureApi({
     model: () => page.view.m,
     collar: () => page.pane.collar,
     home: () => page.view.home.slice(),
-    play: () => playCtrl.playSummary(),
+    play: () => play.playSummary(),
     playable: (x, y) => {
       const at = disc.toPoint(x, y) || disc.toRimPoint(x, y), h = at ? playable(at.p, disc.unitAt(at.p)) : null;
       return h ? { kind: h.kind, total: h.total, swing: h.swing, d: h.d } : null;
@@ -524,24 +556,24 @@ function pictureApi({
     /** The key of the mark a tap at this place of the pattern's canvas (CSS px) would choose with the scissors on, or null. */
     hit: (x, y) => { const at = disc.toPoint(x, y), end = at && at.p ? hitAt(at.p, disc.unitAt(at.p)) : null; return end ? keyOf(promote(end)) : null; },
     goLine: () => {
-      const l = goLine();
+      const l = play.goLine();
       return l ? { len: l.len, F: l.F || null, t: l.t || null, axis: l.axis || null, spin: !!l.spin, pan: !!l.pan } : null;
     },
     gone: () => page.view.gone.slice(),
     trip: () => page.view.trip,
     place: () => apply(page.view.gone, ORIGIN),
-    paneGap,
+    paneGap: pane.paneGap,
     times,
     shaders: () => shaderCompile.getState(),
     waitShaders: () => shaderCompile.whenIdle(),
-    coi: () => coiCtrl.getState(),
+    coi: () => coi.getState(),
   };
 }
 
-export function installPageApi(pageBag) {
-  const bag = { ...pageBag, ...inkSetters(pageBag) };
+export function installPageApi(all) {
+  const bag = { ...all, ...inkSetters(all) };
   registerApi(engineApi(bag));
-  registerApi(bag.fluid.apiSlice());
+  registerApi(bag.parts.fluid.apiSlice());
   extendApi('fluid', fluidApi(bag));
   const timeColor = timeColorApi(bag);
   for (const slice of [timeColor, copiesApi(bag), inkApi(bag), sceneApi(bag), guestsApi(bag), stateApi(bag), motionApi(bag)]) registerApi(slice);

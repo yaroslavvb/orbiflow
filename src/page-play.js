@@ -1,0 +1,65 @@
+// page-play.js — Play (play-controller.js) as the page has it: what it asks of the page, and what its start, its stop and a
+// pause of the print do to it.
+//   createPagePlay(…) → what createPlayController hands out
+//   createPlayWarm(…) → { schedulePlayWarm }: Play's line is looked for ahead of the press
+
+import { request, later } from './loop.js';
+import { ORIGIN } from './hyp.js';
+import { isFrieze, isRosette } from './euclid-chart.js';
+import { createPlayController } from './play-controller.js';
+import { WEAVE } from './page-scene.js';
+
+export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
+  const print = page.print;
+  const { hasPattern, fluidy, activeSphereChart, activeEuclidChart } = ask;
+  const { address } = parts.url;
+  const { shown2, bookOver } = parts.layout;
+  const { orderAt, playable } = parts.pick;
+  const { moveStep, movePattern, turnPattern, fenceFlat } = parts.camera;
+  const { settleAll, panePush } = parts.pane;
+  const { refreshPreview, unslide, finishMoves } = parts.cuts;
+  return createPlayController({
+    getCatalogLine: () => page.view.zoomAxis?.line,
+    deferPlay: (fn) => later('play.steps', fn, 0.35),
+    deferStop: true,
+    deferAddress: () => later('play.stop.address', () => parts.url.address()),
+    getChartKind: () => page.view.chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, getUhpAngle: () => page.view.uhpAngle,
+    getWeave: () => parts.scene.wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2, isCovered: bookOver,
+    isStill: () => still, getDisc: () => parts.disc,
+    getPaneState: () => ({ paneOn: parts.pane.on, paneB: parts.pane.B, setPaneB: (v) => { parts.pane.B = v; } }),
+    resetGone: () => { page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; parts.camera.clocksCamAnew(); }, resetHome: () => { page.view.home = ORIGIN.slice(); },
+    getSkipLog: () => parts.meters.getSkipLog(), getGoBtn: () => $('go2'), getAnimPauseBtn: () => $('anim-pause'),
+    isAnimatedPrint: () => hasPattern() && (print.kind === 'clocks' || print.kind === 'draw' || (fluidy() && parts.fluid.hasDomain() && parts.fluid.isActive())),
+    onPrintPause: (on, time) => {
+      parts.copies.clocksView.pause(on, time);
+      parts.copies.drawView.pause(on, time);
+      if (!on) {
+        if (parts.fluid && (fluidy() || parts.fluid.isOverlayActive?.())) parts.fluid.setNeedsRender(true);
+        request('print-resume');
+      }
+    },
+    orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
+    fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
+    clearGlide: () => { page.hand.glide = null; }, unslide, finishMoves, looseWeave: () => parts.scene.looseWeave(),
+    onPlayDirFlip: (d) => {
+      if (!d) return;
+      parts.meters.fidelity.recordAnomaly('play-dir-flip', { prevDirDeg: d.prevDirDeg, nextDirDeg: d.nextDirDeg, deltaDeg: d.deltaDeg, severity: 'medium', source: print ? print.kind : '' });
+    },
+    page,
+  });
+}
+
+export function createPlayWarm({ page, ask: { hasPattern }, parts, dom: { activeAllPtrs } }) {
+  let playWarmTimer = 0;
+  /** Play's line is looked for ahead of the press, `delayMs` from now, in a moment when nothing moves and no hand is on the page. */
+  function schedulePlayWarm(delayMs = 420) {
+    const needless = () => !hasPattern() || parts.play.hasWarmLine();
+    const busy = () => parts.disc.moving() || parts.disc.holding() || page.hand.glide || parts.play.getPlay() || page.hand.pendingSlide || activeAllPtrs.size > 0;
+    const whenIdle = (go) => () => { if (needless()) return; if (busy()) schedulePlayWarm(350); else go(); };
+    if (playWarmTimer) { clearTimeout(playWarmTimer); playWarmTimer = 0; }
+    if (needless()) return;
+    const look = whenIdle(() => later('play.prewarm', whenIdle(() => parts.play.prewarmPlay()), 1.5));
+    playWarmTimer = setTimeout(() => { playWarmTimer = 0; look(); }, delayMs);
+  }
+  return { schedulePlayWarm };
+}

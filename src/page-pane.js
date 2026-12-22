@@ -4,7 +4,7 @@ import { settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { apply, mul, inv, dist } from './hyp.js';
-import { keyOf } from './tree.js';
+import { keyOf, cusped, funnelled } from './tree.js';
 import { tileOf, spinorOf } from './pane.js';
 import { createPattern } from './vendor/motion/pattern-ext.js';
 
@@ -129,6 +129,12 @@ export function createPaneBridge(deps) {
     if (v) { api.B = mul(inv(v.V), m.st.view); api.V = v.V.slice(); }
   }
 
+  /** The pane draws the commas, on the disc, of a surface with no cusp and no funnel. */
+  function takesPane() {
+    const m = page.view.m;
+    return !!m && m.kind === 'H' && !m.st.elementary && page.view.chartKind === 'disc' && page.print.kind === 'commas' && !cusped(m.st) && !funnelled(m.st);
+  }
+
   /**
    * Hand the pane the pattern as it is now. moving: a slider is still held (the pane then draws coarser and fills in
    * when it rests). fresh: a new surface or a jump of the picture: the pane starts from this page's view. If no tile
@@ -136,7 +142,8 @@ export function createPaneBridge(deps) {
    * itself as before.
    */
   function paneBuild(moving = false, fresh = false) {
-    if (!ensurePane()) { paneOff(); return null; }
+    deps.ensureGeoFresh();
+    if (!api.want || !takesPane() || !ensurePane()) { paneOff(); return null; }
     const m = page.view.m;
     const disc = deps.getDisc();
     const nowMs = performance.now();
@@ -193,7 +200,7 @@ export function createPaneBridge(deps) {
     if (!v || !api.B) return;
     const m = page.view.m;
     const V = mul(m.st.view, inv(api.B));
-    if (!(V[8] < PANE_FAR)) { deps.requestPaneBuild(moving); return; }
+    if (!(V[8] < PANE_FAR)) { paneBuild(moving); return; }
     // (while the page moves the picture the pane draws at once, in this very frame: a frame late, the names and marks
     // this page draws over it would run ahead of it)
     perf.startSpan(spanPanePush);

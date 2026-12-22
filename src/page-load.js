@@ -21,17 +21,11 @@ import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
 
-export function createPageLoad({
-  page, ask, funnelAim, $, fluid, clocksCamAnew, sizeFigures, noteFresh, address, stage, disc, paneBridge, pane, paneBuild,
-  pageLoop, pageFidelity, fidelity, endStreak, governor, markViewSwitch, surfaceViews, printMenuUI, syncChartUI, getAbout,
-  getSigFieldCtrl, forgetSaid, say, syncTorus, refreshPreview, setMain, setDecompose, guestKinds, zipUp, zipNow, hushed, unfoldUp,
-  unfNow, setInfo, setActiveEuclidChart, openAxis, syncLockY, syncRingCopies, applyDeepShift, fenceFlat, playCtrl, syncGo,
-  schedulePlayWarm, sceneCtrl, wv, wovenKind, buildCards, syncCards, closePrintMenu, listed, setViscosity, getViscosity,
-  syncPrintUI, tcDialog, clocksSync,
-}) {
+export function createPageLoad({ page, ask, parts, dom: { $ } }) {
+  const { fluid, disc, pane: { pane }, stage } = parts;
   const print = page.print;
   const { marksDefault, activeChart, patZoomMax, patZoomMin, onBand, radialRefused, viewOf } = ask;
-  const { uhpAngleFor, aim, aims, aimLook } = funnelAim;
+  const { uhpAngleFor, aim, aims, aimLook } = parts.aim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
 
@@ -39,16 +33,16 @@ export function createPageLoad({
   function letGo(look, card) {
     page.choice.card = card; page.hand.pendingSlide = null; page.view.geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
     clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0;
-    page.pane.collarFast = false; paneBridge.buildAt = 0;
-    pageLoop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
-    pageLoop.invalidateMarkUnits();
-    fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
+    page.pane.collarFast = false; parts.pane.buildAt = 0;
+    parts.loop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
+    parts.loop.invalidateMarkUnits();
+    fluid.resetOnLoad(look?.wells ?? null); parts.scene.resetKagome(); parts.printMenu.closePrintMenu(false);
   }
 
   /** Play's path, its pause and the place Reload goes to: an address's; else they stay while the surface is the same one. */
   function takePath(look, model) {
-    if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
-    if (look) playCtrl.setPath(look.path || null, true); else if (!page.view.m || sigText(page.view.m) !== sigText(model)) playCtrl.setPath(null, true);
+    if (look) parts.play.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
+    if (look) parts.play.setPath(look.path || null, true); else if (!page.view.m || sigText(page.view.m) !== sigText(model)) parts.play.setPath(null, true);
     if (look) page.choice.centreAt = look.centreAt || null; else if (!page.view.m || sigText(page.view.m) !== sigText(model)) page.choice.centreAt = null;
   }
 
@@ -65,14 +59,14 @@ export function createPageLoad({
     if (look && m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
     if (m.kind === 'E') {
       const sub = euclidSubtype(m) || 'wallpaper';
-      if (look && look.euclidChart) setActiveEuclidChart(look.euclidChart);
+      if (look && look.euclidChart) parts.charts.setActiveEuclidChart(look.euclidChart);
       page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); page.view.riemannSubtype = sub;
       if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
       if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
     }
     page.view.uhpAngle = m.kind === 'H' ? uhpAngleFor(m, page.view.chartKind) : 0;
-    openAxis(saved);
-    disc.kind = m.kind; syncLockY();
+    parts.charts.openAxis(saved);
+    disc.kind = m.kind; parts.charts.syncLockY();
     const opensWhole = isRosette(m) && rosetteWhole(m.st.rosette);
     disc.setWhole(opensWhole ? ROSETTE_WHOLE : 0);
     disc.setCover(isRosette(m) && !opensWhole ? ROSETTE_VIEW : 0);
@@ -82,7 +76,7 @@ export function createPageLoad({
       if (em && em.det > 4.01) cellScale = 2 / Math.sqrt(em.det);
     }
     disc.setCellScale(cellScale);
-    syncRingCopies();
+    parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
     if (disc.setDeep) disc.setDeep(null);
     disc.setViewOffset(...(look?.viewOffset ?? []));
@@ -116,7 +110,7 @@ export function createPageLoad({
     if (m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
       const boxE = disc.rect();
       const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);
-      applyDeepShift(ent.T_enter);
+      parts.camera.applyDeepShift(ent.T_enter);
       disc.setDeep(ent.deep);
     }
   }
@@ -136,9 +130,9 @@ export function createPageLoad({
 
   /** Nothing is chosen, lit, cut or moving, and every line of words is written again. */
   function clearChoice() {
-    page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; playCtrl.clearPlay(); page.hand.probe = null; page.hand.farCut = null;
-    syncGo();
-    forgetSaid(); page.choice.openCut = null;
+    page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; parts.play.clearPlay(); page.hand.probe = null; page.hand.farCut = null;
+    parts.play.syncGo();
+    parts.words.forgetSaid(); page.choice.openCut = null;
   }
 
   /** The surface's features, and what is numbered by them: the figure's steps, and the points of the weave (`wv`). */
@@ -148,6 +142,7 @@ export function createPageLoad({
     try { page.figure.zipSteps = stepCountOf(patchOf(page.view.feats)); } catch { page.figure.zipSteps = 1; }
   }
   function restWeave() {
+    const { wv } = parts.scene;
     const pointy = page.view.feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), cornery = page.view.feats.filter((x) => x.kind === 'corner' || x.kind === 'ideal-corner');
     wv.pointAt = new Map(pointy.map((x, j) => [x.i, j])); wv.cornerAt = new Map(cornery.map((x, j) => [x.corner, pointy.length + j]));
     wv.nF = pointy.length + cornery.length; wv.colors = pointy.concat(cornery).map((x) => x.color);
@@ -174,20 +169,20 @@ export function createPageLoad({
       const want = (!page.choice.printExplicit && fnOpen && canUseFnPrint(m)) ? FN_PRINT : page.choice.printWant;
       print.kind = noPrintOn(m, want) ? defaultPrintOf(m) : isFrieze(m) && poorOnFrieze(want) ? FIGURE_PRINT : want;
     }
-    sizeFigures(look);
+    parts.figures.sizeFigures(look);
   }
 
   /** Which picture is in front, the scissors and the (i) card, as an address has them. */
   function takeLayout(look) {
     const m = page.view.m;
-    if (look) { setMain(look.tab, true); setDecompose(look.dec, true); setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
-    else if (page.layout.tabForBad && m.kind !== 'B') setMain('pattern', true);
+    if (look) { parts.layout.setMain(look.tab, true); parts.layout.setDecompose(look.dec, true); parts.about.setInfo(look.info, true, look.infoAt); page.layout.tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
+    else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
   /** What the prints that move are set to: the Jets' viscosity and look, the Ripples' inks, "Time + Color". */
   function takeFluid(look) {
-    if (look) setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
-    else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(getViscosity());
+    if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
+    else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
     if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
@@ -199,14 +194,14 @@ export function createPageLoad({
 
   /** The print's keys and cards say what is on. */
   function syncPrintKeys() {
-    syncTorus(true);
-    syncPrintUI();
+    parts.print.syncTorus(true);
+    parts.printMenu.syncPrintUI();
     // (the card "Time + Color" stays open from one surface to the next)
-    printMenuUI.syncTimeColorKey();
-    if (page.view.m.kind === 'B' || !takesTc(print.kind)) tcDialog.close(false); else tcDialog.sync();
-    clocksSync();
-    syncRingCopies();
-    playCtrl.syncAnimPause();
+    parts.printMenu.syncTimeColorKey();
+    if (page.view.m.kind === 'B' || !takesTc(print.kind)) parts.timeColor.tcDialog.close(false); else parts.timeColor.tcDialog.sync();
+    parts.copies.clocksSync();
+    parts.charts.syncRingCopies();
+    parts.play.syncAnimPause();
   }
 
   /** The field and the cards are the new surface's. */
@@ -215,10 +210,10 @@ export function createPageLoad({
     const field = $('custom-in');
     if (!keepField) field.value = sig.replace(/\*/g, '∗');
     field.dataset.on = '1';
-    if (getSigFieldCtrl()) getSigFieldCtrl().syncCost(sigOf(m));
+    parts.sigField?.syncCost(sigOf(m));
     { const pop = $('custom-pop'); pop.hidden = true; pop.textContent = ''; }
-    buildCards(); $('status').innerHTML = '';
-    if (getAbout()) getAbout().refresh();
+    parts.cards.buildCards(); $('status').innerHTML = '';
+    parts.about?.about.refresh();
   }
 
   /**
@@ -227,14 +222,14 @@ export function createPageLoad({
    * `keepField`: the field is being typed in. `card`: the famous surface that was chosen. `saved`: the address has a view.
    */
   function load(model, { keepField = false, look = null, card = null, saved = false } = {}) {
-    fidelity.suppress(450);
-    pageFidelity.resetFidelityZoom(look && Number.isFinite(look.zoom) && look.zoom > 0 ? look.zoom : 1);
+    parts.meters.fidelity.suppress(450);
+    parts.meters.resetFidelityZoom(look && Number.isFinite(look.zoom) && look.zoom > 0 ? look.zoom : 1);
     const jetsWere = page.choice.marksHis !== null && !marksDefault();
-    const keepGo = look ? null : playCtrl.asked();
-    endStreak();
-    if (typeof governor.resetForSwitch === 'function') governor.resetForSwitch();
-    governor.resetWindow();
-    governor.suppressMotionAdaptation(1500);
+    const keepGo = look ? null : parts.play.asked();
+    parts.meters.endStreak();
+    if (typeof parts.meters.governor.resetForSwitch === 'function') parts.meters.governor.resetForSwitch();
+    parts.meters.governor.resetWindow();
+    parts.meters.governor.suppressMotionAdaptation(1500);
     letGo(look, card);
     takePath(look, model);
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
@@ -244,9 +239,9 @@ export function createPageLoad({
     standInChart(look, surfaceWas, saved);
     if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) openDeep(look.deep); else openZoom(look);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
-    if (isRosette(page.view.m)) fenceFlat();
-    syncChartUI();
-    disc.stop(); stage.stop(); disc.resetNames(); page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew();
+    if (isRosette(page.view.m)) parts.camera.fenceFlat();
+    parts.views.syncChartUI();
+    disc.stop(); stage.stop(); disc.resetNames(); page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; parts.camera.clocksCamAnew();
     aim.top = aim.bot = aim.loose = false; aim.travel = 0; aim.turns = 0;
     if (aims()) { const off = aimLook(); aim.top = Math.abs(off.top) < AIM.TOL; aim.bot = Math.abs(off.bot) < AIM.TOL; }
     const tokOpen = viewToken(page.view.m);
@@ -254,18 +249,18 @@ export function createPageLoad({
     clearChoice();
     countFeatures();
     // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
-    if (look) guestKinds.load(look.gk); else guestKinds.sync();
-    surfaceViews.load(look ? look.sv : null);
+    if (look) parts.guests.guestKinds.load(look.gk); else parts.guests.guestKinds.sync();
+    parts.surfaceViews.load(look ? look.sv : null);
     print.unpainted = !!look?.unpainted;
     restWeave();
 
     // the print
     takePrint(look);
     takeLayout(look);
-    if (!(look && look.named) && isWoven(print.kind)) print.kind = wovenKind();
+    if (!(look && look.named) && isWoven(print.kind)) print.kind = parts.scene.wovenKind();
     // (a link that names a radial view under a print it does not draw opens as Poincaré's disc)
-    if (radialRefused(page.view.chartKind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); syncChartUI(); }
-    listed(print.kind);
+    if (radialRefused(page.view.chartKind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); parts.views.syncChartUI(); }
+    parts.printMenu.listed(print.kind);
     takeFluid(look);
     syncPrintKeys();
     if (look) page.choice.marksHis = typeof look.marks === 'boolean' ? look.marks : marksDefault();
@@ -274,21 +269,21 @@ export function createPageLoad({
 
     // the figure, and the words and cards beside it
     page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
-    if (!look) noteFresh(tokOpen);
+    if (!look) parts.url.noteFresh(tokOpen);
     if (look) stage.view = { ...look.eye };
-    pageLoop.setDraw3First(true);
+    parts.loop.setDraw3First(true);
     writeCards(keepField);
-    if (look && look.s) { const tok = endTokens(page.view.m); page.choice.sel = [...look.s].map((ch) => tok.end(ch)).filter(Boolean).slice(-2); refreshPreview(); }
-    say(); syncCards(); paneBuild(false, true);
+    if (look && look.s) { const tok = endTokens(page.view.m); page.choice.sel = [...look.s].map((ch) => tok.end(ch)).filter(Boolean).slice(-2); parts.cuts.refreshPreview(); }
+    parts.words.say(); parts.cards.syncCards(); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
-    if (look && look.zip !== null) zipUp(look.zip, true); else if (zipNow()) hushed(() => zipNow().close({ focus: false }));
-    if (!(look && look.unf !== null && unfoldUp(look.unf, true)) && unfNow()) hushed(() => unfNow().close({ focus: false }));
-    if (!(keepGo && playCtrl.takeUp(keepGo))) { address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
-    pageFidelity.getSkipLog()?.onViewChange('orbifold');
-    if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
-    markViewSwitch();
-    schedulePlayWarm(420);
+    if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
+    if (!(look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) && parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false }));
+    if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
+    parts.meters.getSkipLog()?.onViewChange('orbifold');
+    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
+    parts.meters.markViewSwitch();
+    parts.playWarm.schedulePlayWarm(420);
   }
 
   return { load };

@@ -10,7 +10,7 @@ import { describe, legendOf } from './describe.js';
 import { createAbout } from './about.js';
 import { CARDS, sigOfCard } from './cards.js';
 
-export function createPageAbout({ page, $, infoBtn, load, getSigFieldCtrl, surfaceForBad, closePopups, hostFoot, pageFidelity, address }) {
+export function createPageAbout({ page, parts, dom: { $, infoBtn } }) {
   /** What the card is told of the surface that is up. */
   function aboutNow() {
     if (!page.view.m) return null;
@@ -32,13 +32,13 @@ export function createPageAbout({ page, $, infoBtn, load, getSigFieldCtrl, surfa
 
   const about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about-back'), close: $('about-close'), body: $('about-body') }, {
     current: aboutNow, canShow: (id) => !!sigOfCard(id),
-    onShow: (id) => { const r = sigOfCard(id); if (!r) return; load(makeModel(r), { card: id }); $('custom-in').value = CARDS[id].sig; getSigFieldCtrl()?.syncCost(r); surfaceForBad(); },
-    onTry: (text) => { try { const r = parseSignature(text); if (r && r.orders) load(makeModel(r)); } catch { /* ignore */ } },
-    onOpen: () => { closePopups(); hostFoot(); },
+    onShow: (id) => { const r = sigOfCard(id); if (!r) return; parts.load.load(makeModel(r), { card: id }); $('custom-in').value = CARDS[id].sig; parts.sigField?.syncCost(r); parts.layout.surfaceForBad(); },
+    onTry: (text) => { try { const r = parseSignature(text); if (r && r.orders) parts.load.load(makeModel(r)); } catch { /* ignore */ } },
+    onOpen: () => { parts.popups.closePopups(); parts.chrome.hostFoot(); },
     onChange: () => {
       if (infoBtn) infoBtn.setAttribute('aria-expanded', String(about.isOpen()));
-      pageFidelity.getSkipLog()?.recordEvent('info', { to: about.isOpen() ? 'open' : 'close', label: about.token() || '' });
-      if (page.view.m) address();
+      parts.meters.getSkipLog()?.recordEvent('info', { to: about.isOpen() ? 'open' : 'close', label: about.token() || '' });
+      if (page.view.m) parts.url.address();
     },
     from: infoBtn,
   }) : null;

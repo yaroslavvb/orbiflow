@@ -54,8 +54,8 @@ test('n-1217-135114: every way home is one act (wayHome), and Play goes on throu
   assert.ok(at > 0, 'the way home is one function');
   const f = js.slice(at, js.indexOf('\n}\n', at));
   assert.match(f, /if \(centreOnWay\(\)\) return;/, "a generator of Play's list comes to the middle first");
-  assert.match(f, /const keepGo = playCtrl\.asked\(\);\s*centre\(keepGo\);/, 'Play is set aside, not stopped');
-  assert.match(f, /playCtrl\.takeUp\(keepGo\)/, 'and taken up again from home');
+  assert.match(f, /const keepGo = play\.asked\(\);\s*centre\(keepGo\);/, 'Play is set aside, not stopped');
+  assert.match(f, /play\.takeUp\(keepGo\)/, 'and taken up again from home');
   assert.match(js, /onReset: \(\) => wayHome\(\),/, 'a double click on the picture is the way home');
   // (Reload's press, the keys 0 and Home and the double click over the pane ask for the way home, never for centre() alone)
   const input = ui.slice(ui.indexOf('export function installPageInputListeners('));

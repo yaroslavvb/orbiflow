@@ -7,18 +7,37 @@
 //   startLayout()           the page's first layout, and what a window that changes its shape asks for
 //   rowKeys(), standReset() the keys beside the field are those of the picture in front, and the target stands with it
 //   shown2(), shown3()      is the pattern in sight, and the surface; both(), figureAlone()
+//   patternNeeded()         is the pattern painted: in sight, or worn by the Surface
+// and wholeWindow(parts): on a wide window the picture takes all of it
 
 import { request } from './loop.js';
+import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { FN_PRINT, canUseFnPrint } from './print-kinds.js';
 import { toyOf, withoutToy } from './toy.js';
 
-export function createPageLayout({
-  page, els, $, rootEl, still, fluid, ensureGeoFresh, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
-  endStreak, fidelity, governor, getTcDialog, getCentreUI, viewsUI, closeViewsNote, getAbout, zipNow, closeGuests, drawSync,
-  getPlayCtrl, stopPlay, say, syncCards, flushSlide, address, syncTorus, closePrintMenu, setPrint, getChromeUI,
-}) {
+/**
+ * The picture on the whole window, the controls over its top right corner, on every window that is wider than it is
+ * tall (page.css, `html.bleed`, which the template has from the start, so that no other layout shows first). His
+ * notes of Fri 11 Dec 2026, 16:38: "I want to redesign the layout on, horizontal surfaces like iPad to use the whole
+ * space ... the OrbiFlow, control can be on the top right, maybe with the opacity similar to the opacity of the
+ * current catalog card", and 18:24: "this huge empty space underneath the Orbiflow controls on the right, they should
+ * really be used". opt=layout.bleed:0 in the address gives the layouts of before.
+ */
+export function wholeWindow(parts) {
+  defineFlag('layout.bleed', true, { desc: 'On a wide window the picture takes all of it and the controls stand over its top right corner' });
+  const syncBleed = () => {
+    document.documentElement.classList.toggle('bleed', !!flag('layout.bleed'));
+    if (parts.layout) { parts.layout.invalidateLayouts(); parts.layout.redrawAll(); }                         // (as the page opens there is nothing to lay out yet)
+  };
+  syncBleed();
+  onFlagsChange(syncBleed);
+}
+
+export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
+  const { disc, stage, fluid } = parts;
   const print = page.print;
-  const { barEl, workEl, stage3El, slotMain, slotSmall, decBtn, cutBtnEl } = els;
+  const { $, rootEl, still, stage2, stage3El, workEl, slotMain, slotSmall, barEl, decBtn, cutBtnEl } = dom;
+  page.layout.decomposing = !workEl;                                             // (a page with no place for one picture alone has both up, and the scissors on)
 
   const wideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
   const shortSideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 5/4) and (pointer: coarse) and (max-height: 560px)') : null;
@@ -33,6 +52,8 @@ export function createPageLayout({
   const both = () => !workEl || !wideMq || (wideMq.matches && page.layout.decomposing && !shortSide());
   const shown2 = () => both() || page.layout.mainTab === 'pattern';
   const shown3 = () => both() || page.layout.mainTab === 'surface';
+  /** The pattern is painted: it is in sight, or the Surface wears it. */
+  const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled';
   const defaultTabOf = (model) => (model && model.kind === 'B' ? 'surface' : 'pattern');
   /** The famous orbifolds' sheet lies over the pattern, as it does on a phone: a strip at its edge is no sight of it.
    *  (The ⓘ's card lets the pattern through, by his word of Sat 5 Dec 2026, 23:40, and hides nothing.) */
@@ -66,11 +87,11 @@ export function createPageLayout({
   }
 
   function setMain(tab, quiet = false) {
-    ensureGeoFresh();
+    parts.cuts.ensureGeoFresh();
     if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
     page.layout.tabForBad = false;
-    if (tab !== 'surface') closeGuests();
-    if (tab === 'surface') { closePrintMenu(false); if (!both()) { closeViewsNote(false); getTcDialog().close(false); } }
+    if (tab !== 'surface') parts.guests.closeGuests();
+    if (tab === 'surface') { parts.printMenu.closePrintMenu(false); if (!both()) { parts.popups.closeViewsNote(false); parts.timeColor.tcDialog.close(false); } }
     const prevTab = page.layout.mainTab;
     const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
     const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
@@ -82,27 +103,27 @@ export function createPageLayout({
     if (barEl) barEl.dataset.main = tab;
     for (const b of document.querySelectorAll('.tab')) { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
     slotMain.setAttribute('aria-labelledby', 'tab-' + tab);
-    syncTorus();
+    parts.print.syncTorus();
     rowKeys();
     if (!changed) return;
-    const skipLog = pageFidelity.getSkipLog();
+    const skipLog = parts.meters.getSkipLog();
     if (skipLog && !quiet) { skipLog.onViewChange('tab'); skipLog.recordEvent('tab', { from: prevTab, to: tab }); }
-    endStreak();
-    fidelity.suppress(450, { keepBlankWatch: true });
-    governor.suppressMotionAdaptation(1200);
-    governor.resetWindow();
+    parts.meters.endStreak();
+    parts.meters.fidelity.suppress(450, { keepBlankWatch: true });
+    parts.meters.governor.suppressMotionAdaptation(1200);
+    parts.meters.governor.resetWindow();
     if (!shown3()) stage.stop();
     invalidateLayouts();
-    if (shown2() && paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
-    getPlayCtrl().sightChanged();                                        // (Play waits while the pattern is away, and goes on when it is back)
+    if (shown2() && parts.pane.stale) { parts.pane.stale = false; parts.pane.paneBuild(false, true); }
+    parts.play.sightChanged();                                        // (Play waits while the pattern is away, and goes on when it is back)
     redrawAll();
-    if (!quiet) address();
+    if (!quiet) parts.url.address();
   }
 
   /** The Surface alone is in front: its figure, Unfold or Zip it up. */
   const figureAlone = () => !both() && page.layout.mainTab === 'surface';
   /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera.) */
-  const resetFigure = () => { (zipNow() || stage).resetView(); };
+  const resetFigure = () => { (parts.guests.zipNow() || stage).resetView(); };
   /**
    * The keys beside the field are those of the picture in front, each in its one place. His words of Fri 11 Dec 2026,
    * 16:40, of the Surface: "The pattern visualization has a play, reload, and full screen. I think I should still have
@@ -120,13 +141,13 @@ export function createPageLayout({
     back.style.visibility = fig ? 'visible' : '';
     const [label, title, group] = rowSays[fig ? 'surface' : 'pattern'];
     back.setAttribute('aria-label', label); back.title = title;
-    if (fig) { back.removeAttribute('aria-haspopup'); back.removeAttribute('aria-expanded'); if (getCentreUI()) getCentreUI().centrePop.close(false); }
-    else { back.setAttribute('aria-haspopup', 'menu'); back.setAttribute('aria-expanded', String(!!(getCentreUI() && getCentreUI().centrePop.isOpen()))); }
+    if (fig) { back.removeAttribute('aria-haspopup'); back.removeAttribute('aria-expanded'); parts.centre?.centrePop.close(false); }
+    else { back.setAttribute('aria-haspopup', 'menu'); back.setAttribute('aria-expanded', String(!!parts.centre?.centrePop.isOpen())); }
     keys.setAttribute('aria-label', group);                                    // (the keys' group, as a reader of the screen is told it)
     own.hidden = !both();
   }
   function setDecompose(on, quiet = false) {
-    ensureGeoFresh();
+    parts.cuts.ensureGeoFresh();
     on = !workEl || !!on;
     const changed = on !== page.layout.decomposing;
     page.layout.decomposing = on;
@@ -134,29 +155,29 @@ export function createPageLayout({
     if (barEl) barEl.dataset.dec = on ? '1' : '0';
     if (decBtn) { decBtn.setAttribute('aria-pressed', String(on)); syncDecOff(); }
     if (!changed) return;
-    if (on && workEl) closeGuests();
-    syncTorus(false, false);
+    if (on && workEl) parts.guests.closeGuests();
+    parts.print.syncTorus(false, false);
     setToy(toyDue(), { quiet: true });
     standReset();
-    fidelity.suppress(450);
-    const skipLog = pageFidelity.getSkipLog();
+    parts.meters.fidelity.suppress(450);
+    const skipLog = parts.meters.getSkipLog();
     if (skipLog && !quiet) skipLog.recordEvent('decompose', { to: on ? 'on' : 'off' });
     if (!shown3()) stage.stop();
-    if (on) stopPlay();
+    if (on) parts.play.stopPlay();
     page.pane.tagsSeeded = false;
     disc.resetNames();
     rowKeys();
-    if (getAbout()) getAbout().refresh();
-    if (!on && !quiet && page.view.m) { flushSlide(false); page.choice.sel = []; page.choice.pv = null; page.choice.active = null; say(); syncCards(); }
+    parts.about?.about.refresh();
+    if (!on && !quiet && page.view.m) { parts.cuts.flushSlide(false); page.choice.sel = []; page.choice.pv = null; page.choice.active = null; parts.words.say(); parts.cards.syncCards(); }
     invalidateLayouts();
-    if (shown2() && paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
+    if (shown2() && parts.pane.stale) { parts.pane.stale = false; parts.pane.paneBuild(false, true); }
     stage.setCuff(on, still || !page.figure.cuffSet);
     redrawAll();
-    drawSync();
+    parts.copies?.drawUi.sync();
     if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
-      setPrint(FN_PRINT, false, { explicit: false, quiet: true });
+      parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
-    if (!quiet) { address(); if (on) getChromeUI().reveal($('bench')); }
+    if (!quiet) { parts.url.address(); if (on) parts.chrome.reveal($('bench')); }
   }
 
   const phoneMq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 600px)') : null;
@@ -186,22 +207,22 @@ export function createPageLayout({
     on = !!workEl && !!on;
     if (on !== page.layout.toy) {
       page.layout.toy = on;
-      fidelity.suppress(450);
+      parts.meters.fidelity.suppress(450);
       rootEl.classList.toggle('toy', on);
       syncOpen();
       try { window.scrollTo(0, 0); } catch { /* nothing to scroll */ }
       invalidateLayouts();
       redrawAll();
       fitMain();
-      viewsUI.placeViewsNote();                                // (a views' note that is up: a drawer no more, or one again)
+      parts.views.placeViewsNote();                                // (a views' note that is up: a drawer no more, or one again)
     }
     if (!quiet) { try { if (toyOf(location.search) !== null) history.replaceState(null, '', location.pathname + withoutToy(location.search) + location.hash); } catch { /* ignore */ } }
-    if (!quiet && page.view.m) address();
+    if (!quiet && page.view.m) parts.url.address();
   }
 
   let mainTop;                                                                   // (--main-top as it was last written)
   function fitMain() {
-    if (!slotMain || getChromeUI().isFull()) return;
+    if (!slotMain || parts.chrome.isFull()) return;
     const top = Math.round(slotMain.getBoundingClientRect().top + (window.scrollY || 0));
     if (mainTop === top) return;
     mainTop = top;
@@ -221,7 +242,7 @@ export function createPageLayout({
   }
 
   return {
-    wideMq, shortSideMq, syncDecOff, both, shown2, shown3, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
+    wideMq, shortSideMq, syncDecOff, both, shown2, shown3, patternNeeded, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
     setMain, figureAlone, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
   };
 }

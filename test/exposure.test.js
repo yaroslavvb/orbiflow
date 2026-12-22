@@ -152,5 +152,5 @@ test('the address moves the two sizes for a look at the other choices, and nothi
   // the page reads it once, at its start
   const page = pageSrc();
   assert.equal(page.split('setSoftSizes(').length - 1, 1);
-  assert.ok(page.includes('setSoftSizes(parseSoftSizes(INITIAL_SEARCH, INITIAL_HASH));'));
+  assert.ok(page.includes('setSoftSizes(parseSoftSizes(dom.search, dom.hash));'));
 });

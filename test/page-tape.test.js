@@ -96,7 +96,7 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const page = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   const bag = bagLiteralOf(page);
   assert.ok(bag && bag.startsWith('{') && bag.endsWith('}'), 'an object literal');
-  for (const key of ['getTimes: () => times', 'getOmitGen: () => (tcOverlay && tcOverlay.omitFilter ? tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
+  for (const key of ['getTimes: () => times', 'getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
     assert.ok(bag.includes(key), `the bag holds ${key}`);
   }
   // a scanner that counts brackets in a string, a template, a comment or a regular expression closes too soon
@@ -375,7 +375,7 @@ test('the command: --record and --compare name a spoiled copy\'s first line (exi
       assert.match(r.stdout, /: 1 line ✗ \(an error left the loop, or loop\.js reported one\); the first: ✗ threw createCameraAccumulatorX is not defined/);
     } finally { gone(broken); }
     // a name the bag reads that page.js's scope has no field for is said beside the verdict, in every mode
-    const unnamed = treeWith([['page.js', 'pageLoop = createPageLoop({\n  stage2,', 'pageLoop = createPageLoop({\n  noSuchName, stage2,']]);
+    const unnamed = treeWith([['page.js', ' = createPageLoop({\n    stage2,', ' = createPageLoop({\n    noSuchName, stage2,']]);
     try {
       r = tool(['--record', path.join(recs, 'd'), '--root', unnamed, '--runs', 'plane']);
       assert.equal(r.status, 0, r.stderr);

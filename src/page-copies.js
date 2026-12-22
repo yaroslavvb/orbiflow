@@ -45,42 +45,40 @@ function layRound(disc, view, between = () => {}) {
   disc.renderPath = () => (view.shuttered() ? '2d-blur' : panePath.call(disc));
 }
 
-export function createPageCopies({
-  page, ask, $, isDark, fluid, clocksCam, patternNeeded, stage2, motionPacer, disc, pageLoop, pageFidelity, governor, fidelity,
-  choose, promote, shown2, hitAt, playCtrl, scrollBase, clocksPlan, currentLoopProblem,
-}) {
+export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
+  const { disc, fluid } = parts, { clocksCam } = parts.camera;
   const print = page.print;
   const { paintingTorus } = ask;
 
   /** What either view asks of the page. */
   const asked = {
-    isShown: patternNeeded, pictureDue, requestFrame, cancelFrame,
-    paneAnimating: () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay(),
-    onIdle: () => pageFidelity.endStreak('pattern'),
-    getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
+    isShown: parts.layout.patternNeeded, pictureDue, requestFrame, cancelFrame,
+    paneAnimating: () => disc.moving() || !!page.hand.glide || !!parts.play.getPlay(),
+    onIdle: () => parts.meters.endStreak('pattern'),
+    getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: isDark,
+    dark: parts.theme.isDark,
   };
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {
-    if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
-    pageFidelity.recordFrame('pattern', t);
+    if (paintingTorus()) { parts.loop.torusPrint.paint(); return; }
+    parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)
-    if (gm) pageFidelity.meter.noteGpuMetrics(gm, t);
-    pageFidelity.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
+    if (gm) parts.meters.meter.noteGpuMetrics(gm, t);
+    parts.meters.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
   };
   const redraw = (why) => { page.pane.dirty2 = true; request(why); };
 
   const clocksView = createClocksView({
     ...asked, canvas: $('clocks'),
     onFrame: ownFrame(() => clocksView),
-    shutterFrames: () => motionPacer.getConfig().shutter, getTier: () => (governor ? governor.tier : 0),
+    shutterFrames: () => parts.pacer.getConfig().shutter, getTier: () => parts.meters.governor.tier,
     // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
-    copyCheck: (aligned, eligible) => fidelity?.noteCopyCheck(aligned, eligible),
-    layoutCheck: checked => fidelity?.noteLayoutCheck(checked),
+    copyCheck: (aligned, eligible) => parts.meters.fidelity.noteCopyCheck(aligned, eligible),
+    layoutCheck: checked => parts.meters.fidelity.noteLayoutCheck(checked),
     pop: (d) => {
-      if (d.kind === 'local-figure-pop') fidelity?.noteLocalFigurePop({ ...d, source: print.kind });
-      else fidelity?.noteTransition(print.kind + '-copies', {
+      if (d.kind === 'local-figure-pop') parts.meters.fidelity.noteLocalFigurePop({ ...d, source: print.kind });
+      else parts.meters.fidelity.noteTransition(print.kind + '-copies', {
         abrupt: true, score: Math.min(1, 0.25 + (d.px || 0) / 40), source: print.kind,
         copies: d.copies, px: d.px, lost: d.lost, gained: d.gained,
       });
@@ -102,16 +100,16 @@ export function createPageCopies({
   // (a drag draws while Draw is the print and the pattern is what a drag is on. With the scissors on it draws still,
   // as a drag paints the Jets there, and a tap on one of the cut view's marks is the cut view's: a surface with
   // something to cut opens with the scissors on, and Draw chosen there showed no bar and drew nothing)
-  const drawHandOn = () => print.kind === 'draw' && drawView.isOn() && shown2();
+  const drawHandOn = () => print.kind === 'draw' && drawView.isOn() && parts.layout.shown2();
   const drawUi = createDrawUi({
-    bar: $('draw-bar'), stage: stage2, view: drawView, store: drawStore, dark: isDark,
-    currentLoopProblem,
+    bar: $('draw-bar'), stage: stage2, view: drawView, store: drawStore, dark: parts.theme.isDark,
+    currentLoopProblem: parts.timeColor.currentLoopProblem,
     isOn: drawHandOn,
-    cutTap: (p, unit) => { if (!page.layout.decomposing) return false; const hit = hitAt(p, unit); if (!hit) return false; choose(promote(hit)); return true; },
+    cutTap: (p, unit) => { if (!page.layout.decomposing) return false; const hit = parts.pick.hitAt(p, unit); if (!hit) return false; parts.cuts.choose(parts.cuts.promote(hit)); return true; },
     // (where a pointer's event is on the picture: a pencil reports several places between two frames)
     placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
     redraw: () => redraw('draw'),
-    onAct: (what) => { pageFidelity.getSkipLog()?.recordAction('draw-' + what); },
+    onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); },
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
   let drawWasOn = null;

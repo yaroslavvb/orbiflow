@@ -23,28 +23,25 @@ import { isoTargetOf } from './play-controller.js';
 import { aimedStep } from './page-views.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
-export function createPagePlaces({
-  page, ask, funnelAim, still, fluid, clocksCamAnew, disc, pane, settleAll, panePush, paneBuild, getPageLoop, pageFidelity,
-  fidelity, governor, say, cutName, unslide, refreshPreview, finishMoves, openAxis, syncRingCopies, syncLockY, moveStep,
-  fenceFlat, playCtrl, stopPlay, ensureScene, address, touch, tcCardBase, getTcOverlay,
-}) {
+export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
+  const { disc, pane: { pane }, fluid } = parts;
   const { hasPattern, onBand, activeEuclidChart } = ask;
-  const { uhpAngleFor, aim, aimNow, aimedDisc } = funnelAim;
+  const { uhpAngleFor, aim, aimNow, aimedDisc } = parts.aim;
 
   /**
    * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
    * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
    */
   function centre(keepGo = null) {
-    pageFidelity.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
-    fidelity.suppress(450);
-    if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
-    governor.suppressMotionAdaptation(1500);
-    pageFidelity.resetFidelityZoom(1);
-    getPageLoop().resetRestOnCentre();
+    parts.meters.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
+    parts.meters.fidelity.suppress(450);
+    if (typeof parts.meters.fidelity.resetMetrics === 'function') parts.meters.fidelity.resetMetrics();
+    parts.meters.governor.suppressMotionAdaptation(1500);
+    parts.meters.resetFidelityZoom(1);
+    parts.loop.resetRestOnCentre();
     page.pane.sharpAnchor = null;
     if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
-    page.hand.glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
+    page.hand.glide = null; if (keepGo) parts.play.clearPlay(); else parts.play.stopPlay(); parts.cuts.unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
     page.view.patZoom = 1;
     page.view.patLogZoom = 0;
     if (disc.setDeep) disc.setDeep(null);
@@ -52,42 +49,42 @@ export function createPagePlaces({
     if (disc.setZoom) disc.setZoom(1);
     if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
     disc.stop(); disc.resetNames();
-    page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew();
+    page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; parts.camera.clocksCamAnew();
     recentre(page.view.m);
     if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
-    if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
+    if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); parts.charts.openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
     if (page.view.m.kind === 'E') {
       const sub = euclidSubtype(page.view.m) || 'wallpaper';
       page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
       if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
       if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
-      syncRingCopies();
-      syncLockY();
+      parts.charts.syncRingCopies();
+      parts.charts.syncLockY();
     }
     aim.top = aim.bot = false;
     { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
     if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
-    paneBuild(false, true); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); address();
+    parts.pane.paneBuild(false, true); parts.cuts.refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); parts.url.address();
   }
   function showCut(id) {
     if (page.view.m.kind !== 'H') return;
-    finishMoves(); page.hand.glide = null; stopPlay();
+    parts.cuts.finishMoves(); page.hand.glide = null; parts.play.stopPlay();
     page.hand.farCut = null;
-    ensureScene();
+    parts.scene.ensureScene();
     const of = (list) => list.filter((l) => String(l.c) === String(id));
     let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
     if (!lines.length) lines = of(scene(page.view.m, 7, { cache: false }).lines);
-    if (!lines.length) { say(`No line of ${cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
+    if (!lines.length) { parts.words.say(`No line of ${parts.words.cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
     let best = lines[0];
     for (const l of lines) if (Math.abs(l.n[2]) < Math.abs(best.n[2])) best = l;
     const foot = footOn(ORIGIN, best.n), d = dist(ORIGIN, foot) - 0.002;
-    const name = cutName(id), Name = name[0].toUpperCase() + name.slice(1);
+    const name = parts.words.cutName(id), Name = name[0].toUpperCase() + name.slice(1);
     // (on the band the cut's waist is laid level in the middle as well: the chart then shows what goes round that cut, and
     // Play slides the sheet along it)
     const lay = onBand() ? nearerWayUp(best.n) : undefined;
-    if (!(d > 1e-3) && !(lay && Math.abs(lay[0]) > 1e-6)) { say(`<b>${Name}</b> runs through the middle of the pattern already.`); return; }
+    if (!(d > 1e-3) && !(lay && Math.abs(lay[0]) > 1e-6)) { parts.words.say(`<b>${Name}</b> runs through the middle of the pattern already.`); return; }
     page.hand.glide = { id, p: foot, b: pointOn(frameToward(foot, ORIGIN), d), lay, e: 0, t0: 0 };
-    say(`<b>${Name}</b> runs through the middle of the pattern now: its sliders move the side across it.`);
+    parts.words.say(`<b>${Name}</b> runs through the middle of the pattern now: its sliders move the side across it.`);
     if (still) stepGlide(Infinity);
     request();
   }
@@ -105,23 +102,23 @@ export function createPagePlaces({
       if (page.view.chartKind === 'uhp') {
         const G = chartGeom('uhp', 2, 2, page.view.uhpAngle);
         const left = uhpBorelMotion(page.view.uhpAngle, toUhp(G, g.p), toUhp(G, g.b));
-        if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
+        if (left) parts.camera.moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
       } else if (g.lay) {
         const n = g.lay, part = (f) => layPart(n, f);
-        if (moveStep({ S: part(share), part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
+        if (parts.camera.moveStep({ S: part(share), part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
       } else {
         if (g.about === undefined) g.about = aimedDisc(true);
         if (g.about !== null && aimedDisc(g.about === 0) === g.about) {
           const left = aimedStep(g.p, g.b, g.about);
-          if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
+          if (left) parts.camera.moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
           page.view.home = ORIGIN.slice();
         } else {
           const left = straightStep(page.view.home, g.p, g.b);
-          if (left.d > 0) moveStep(u >= 1 ? left : partStep(left, left.d * share));
+          if (left.d > 0) parts.camera.moveStep(u >= 1 ? left : partStep(left, left.d * share));
         }
       }
     }
-    if (u >= 1) { page.hand.glide = null; page.hand.probedSlideId = null; settleAll(); if (!page.hand.inTick) panePush(false); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; address(); return false; }
+    if (u >= 1) { page.hand.glide = null; page.hand.probedSlideId = null; parts.pane.settleAll(); if (!page.hand.inTick) parts.pane.panePush(false); parts.cuts.refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; parts.url.address(); return false; }
     return true;
   }
   /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
@@ -142,24 +139,24 @@ export function createPagePlaces({
         pan(page.view.m, [p[0], p[1]], [0, 0]);
         disc.carryFlat(-p[0], -p[1]);
       }
-      if (page.view.m.euclid) fenceFlat();
+      if (page.view.m.euclid) parts.camera.fenceFlat();
       page.view.moves++; page.view.movedAt = performance.now();
     } else if (target.kind === 'H' && target.S) {
       if (dist(ORIGIN, target.p) > 1e-9) {
-        moveStep({ S: target.S }, 0, true, true);
-        settleAll();
+        parts.camera.moveStep({ S: target.S }, 0, true, true);
+        parts.pane.settleAll();
         forgetCam(page.view.m);
       }
     }
   }
   /** After a move of Reload's: the picture is drawn anew, and Play goes on if it was on (`keepGo`: playCtrl.asked() of before the move). */
   function afterCentreOn(keepGo) {
-    getPageLoop().resetRestOnCentre();
-    paneBuild(false, true);
-    refreshPreview();
+    parts.loop.resetRestOnCentre();
+    parts.pane.paneBuild(false, true);
+    parts.cuts.refreshPreview();
     fluid.markDirty();
     page.pane.dirty2 = true;
-    if (!(keepGo && playCtrl.takeUp(keepGo))) { request(); address(); }
+    if (!(keepGo && parts.play.takeUp(keepGo))) { request(); parts.url.address(); }
   }
   /**
    * A place of Reload's list is brought to the middle. Play goes on through it: his note of Thu 17 Dec 2026, 09:53,
@@ -168,13 +165,13 @@ export function createPagePlaces({
    */
   function centreOn(pt) {
     if (!page.view.m || page.view.m.kind === 'B' || !pt) { centre(); return; }
-    const keepGo = playCtrl.asked();
+    const keepGo = parts.play.asked();
     centre(keepGo);
     // (the scene is the picture's as it stands, and the picture has just gone home: the scene of before the move would
     //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
     //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
     page.pane.scStale = true;
-    const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : ensureScene();
+    const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : parts.scene.ensureScene();
     moveToTarget(findSpecialTarget(page.view.m, pt, scNow));
     afterCentreOn(keepGo);
   }
@@ -188,15 +185,15 @@ export function createPagePlaces({
    */
   function centreOnWay() {
     if (!page.view.m || page.view.m.kind === 'B') return false;
-    const dir = playCtrl.getPath().dir;
+    const dir = parts.play.getPath().dir;
     if (dir === null || dir === undefined || typeof dir === 'number') return false;
-    const id = playCtrl.wayPlace(dir), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
+    const id = parts.play.wayPlace(dir), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
     if (pt) { centreOn(pt); return true; }
-    if (!playCtrl.wayTarget(dir, tcCardBase())) return false;
-    const keepGo = playCtrl.asked();
+    if (!parts.play.wayTarget(dir, parts.timeColor.tcCardBase())) return false;
+    const keepGo = parts.play.asked();
     centre(keepGo);
     // (where the generator is, told anew from home: the picture has just moved)
-    moveToTarget(playCtrl.wayTarget(dir, tcCardBase()));
+    moveToTarget(parts.play.wayTarget(dir, parts.timeColor.tcCardBase()));
     afterCentreOn(keepGo);
     return true;
   }
@@ -217,29 +214,29 @@ export function createPagePlaces({
   /** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
   function centreOnGen(base, setIdx, genIdx) {
     if (!page.view.m || page.view.m.kind === 'B') return false;
-    const b = base || tcCardBase();
+    const b = base || parts.timeColor.tcCardBase();
     const gens = b ? tcGens(b, setIdx) : null;
     const g = gens && gens[genIdx];
     if (!g || !g.M) return false;
     if (!genTargetOf(b, g.M)) return false;
-    const keepGo = playCtrl.asked();
+    const keepGo = parts.play.asked();
     centre(keepGo);
     moveToTarget(genTargetOf(b, g.M));
     afterCentreOn(keepGo);
-    touch();
+    parts.url.touch();
     return true;
   }
   /** Right-clicking a generator chip inside Play's trajectory menu centres it without toggling Play (n-1219-125855). */
   function centreOnWayId(wayId) {
     if (!page.view.m || page.view.m.kind === 'B' || !wayId) return false;
-    const id = playCtrl.wayPlace(wayId), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
-    if (pt) { centreOn(pt); touch(); return true; }
-    if (!playCtrl.wayTarget(wayId, tcCardBase())) return false;
-    const keepGo = playCtrl.asked();
+    const id = parts.play.wayPlace(wayId), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
+    if (pt) { centreOn(pt); parts.url.touch(); return true; }
+    if (!parts.play.wayTarget(wayId, parts.timeColor.tcCardBase())) return false;
+    const keepGo = parts.play.asked();
     centre(keepGo);
-    moveToTarget(playCtrl.wayTarget(wayId, tcCardBase()));
+    moveToTarget(parts.play.wayTarget(wayId, parts.timeColor.tcCardBase()));
     afterCentreOn(keepGo);
-    touch();
+    parts.url.touch();
     return true;
   }
   /**
@@ -254,10 +251,10 @@ export function createPagePlaces({
     const kept = keptPlace();
     if (kept) { centreOn(kept); return; }
     if (centreOnWay()) return;
-    const keepGo = playCtrl.asked();
+    const keepGo = parts.play.asked();
     centre(keepGo);
     // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
-    if (keepGo && !playCtrl.takeUp(keepGo)) address();
+    if (keepGo && !parts.play.takeUp(keepGo)) parts.url.address();
   }
   /** The place Reload goes to (page.choice.centreAt keeps its id): one of the surface's named places, or null for none. */
   function keptPlace() {
@@ -266,10 +263,10 @@ export function createPagePlaces({
   }
   /** A place was chosen in Reload's list: it comes to the middle and is kept; the kept one, pressed again, is put down and the picture goes home. */
   function placeChosen(pt) {
-    if (pt && pt.id === page.choice.centreAt) { page.choice.centreAt = null; wayHome(); touch(); return; }
+    if (pt && pt.id === page.choice.centreAt) { page.choice.centreAt = null; wayHome(); parts.url.touch(); return; }
     page.choice.centreAt = pt ? pt.id : null;
     centreOn(pt);
-    touch();
+    parts.url.touch();
   }
   /**
    * A path was chosen in Play's list by its key: its generator comes to the middle, as a press on Reload brought it
@@ -281,27 +278,27 @@ export function createPagePlaces({
     page.choice.centreAt = null;
     centreOnWay();
     // (his note of Sat 19 Dec 2026, 12:16: choosing a trajectory centres it and starts it right away)
-    if (!playCtrl.isOn()) playCtrl.toggleByHand();
-    touch();
+    if (!parts.play.isOn()) parts.play.toggleByHand();
+    parts.url.touch();
   }
   /** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
   let placeLit = false;
   function lightPlace(pt) {
     let M = null;
-    try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { /* a place that no generator goes with */ }
-    if (M) { placeLit = true; getTcOverlay().show(M); }
-    else if (placeLit) { placeLit = false; getTcOverlay().hide(); }
+    try { M = pt ? parts.play.placeMatrix(pt.id, parts.timeColor.tcCardBase()) : null; } catch { /* a place that no generator goes with */ }
+    if (M) { placeLit = true; parts.timeColor.tcOverlay.show(M); }
+    else if (placeLit) { placeLit = false; parts.timeColor.tcOverlay.hide(); }
   }
 
   /** A right click on a feature centres on it (n-1219-125855); over empty ground the browser's own menu opens. */
-  function installRightClick({ p2El, painting, hitAt }) {
+  function installRightClick() {
     if (!p2El) return;
     p2El.addEventListener('contextmenu', (ev) => {
-      if (!hasPattern() || painting()) return;
+      if (!hasPattern() || parts.copies.painting()) return;
       const r = disc.rect();
       const p = disc.toPoint(ev.clientX - r.left, ev.clientY - r.top);
       if (!p) return;
-      const hit = hitAt(p, disc.unitAt(p));
+      const hit = parts.pick.hitAt(p, disc.unitAt(p));
       if (!hit) return;
       const pt = specialPointsOf(page.view.m).find((x) => (hit.k !== undefined && x.k === hit.k) || (hit.f !== undefined && x.f === hit.f) || (hit.cut !== undefined && x.cut === hit.cut)) || null;
       if (!pt) return;

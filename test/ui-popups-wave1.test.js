@@ -67,8 +67,8 @@ test('n-1219-121612: wayChosen centres on the chosen trajectory and starts Play 
   assert.ok(at > 0, 'wayChosen exists in page.js');
   const body = js.slice(at, js.indexOf('\n}', at));
   assert.match(body, /centreOnWay\(\);/, 'centres on the chosen way');
-  assert.match(body, /if \(!playCtrl\.isOn\(\)\) playCtrl\.toggleByHand\(\);/, 'starts Play only when not already running');
-  assert.ok(body.indexOf('centreOnWay()') < body.indexOf('playCtrl.toggleByHand()'), 'centres before starting Play');
+  assert.match(body, /if \(!play\.isOn\(\)\) play\.toggleByHand\(\);/, 'starts Play only when not already running');
+  assert.ok(body.indexOf('centreOnWay()') < body.indexOf('play.toggleByHand()'), 'centres before starting Play');
 });
 
 test('n-1220-112505: closePopups covers every floating popup/menu and every opener routes through it', () => {
