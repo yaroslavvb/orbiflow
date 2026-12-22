@@ -500,26 +500,13 @@ function makeRim(D, inner, first, tri, uv) {
 }
 
 /**
- * One mesh for all the copies of the plan (the tile first): positions for mapTiling to fill.
- *   opts.tileMesh    the mesh the tile itself is drawn with (mesh.js; default: the finest of the ladder)
- *   opts.tileDisc    [x, y, radius]: the frame the folded tile ends on (see below)
- *   opts.meshOf      (density) -> a mesh of the tile in mesh.js's shape (n, X, uv, tri, density, boundary), where the
- *                    tile's meshes are not mesh.js's own
- *   opts.densities, opts.tolerance, opts.vertices     the ladder, the tolerance and the most vertices (the constants)
- * -> T = { plan, levels: [the tile's own mesh, then the ladder], level: Uint8Array (a copy's mesh), off: Uint32Array
- *          (its first vertex),
- *          n, m, pos, tri, uv, outlines: [{ copy, edge, kind, cls, X, out, shown, moving, under, alpha, first }],
- *          frame, shown, u, tolerance }
+ * Which mesh each copy of the tile takes: 0 the tile's own (own), else 1 + its place on the ladder: the coarsest that strays no
+ * further than the tolerance where the copy lies. The tolerance is loosened until all of them have no more than `budget`
+ * vertices. -> { level, n: how many vertices, tol }
  */
-export function buildTiling(O, D, plan, opts = {}) {
-  const copies = plan.copies, K = copies.length, isKlein = (opts.chart || plan.chart) === 'klein';
-  // (opts.meshOf: another maker of the tile's meshes by their density, for a tile that is not a kaleidoscope's)
-  const meshOf = opts.meshOf || ((density) => buildMesh(O, D, { density, edgeStep: 0.06 }));
-  const ladder = (opts.densities || DENSITIES).map((density) => makeLevel(D, meshOf(density), true));
-  const fine = ladder[ladder.length - 1];
-  const own = makeLevel(D, opts.tileMesh || fine.mesh, false), all = [own, ...ladder];
-  const level = new Uint8Array(K), budget = opts.vertices || (D.cusped ? MAX_VERTICES_RIM : MAX_VERTICES);
-  let tol = opts.tolerance || TOLERANCE, n = 0;
+function pickLevels(copies, own, ladder, budget, tol) {
+  const K = copies.length, level = new Uint8Array(K);
+  let n = 0;
   for (let round = 0; round < 12; round++) {
     n = own.nv;
     for (let k = 1; k < K; k++) {
@@ -531,71 +518,46 @@ export function buildTiling(O, D, plan, opts = {}) {
     if (n <= budget) break;
     tol *= 1.3;
   }
-  const off = new Uint32Array(K + 1), toff = new Uint32Array(K + 1);
-  // Keep the vertices of the copies contiguous. The rim's vertices follow them,
-  // but its triangles precede theirs in the renderer's draw order.
-  const rimSize = plan.fill ? 2 * RIM_STEPS : 0;
-  let m = rimSize, turned = 0;
-  toff[0] = m;
-  for (const L of all) L.copies = 0;
-  for (let k = 0; k < K; k++) { const L = all[level[k]]; off[k + 1] = off[k] + L.nv; m += L.mt; toff[k + 1] = m; L.copies++; }
-  n += rimSize;
-  const pos = new Float32Array(3 * n), tri = new Uint32Array(3 * m), uv = new Float32Array(2 * n);
-  const rimPoints = plan.fill && makeRim(D, plan.fill.inner, off[K], tri, uv);
-  // (a tile with collars, mesh.js COLLAR: how far each vertex of each copy has paled)
-  const fade = all.some((L) => L.mesh.fade) ? new Float32Array(n) : null;
-  // (a tile that reaches the rim: each copy's own grown outline, grownOutline; the tile itself is as it is)
-  const rims = D.cusped ? new Array(K).fill(null) : null;
-  for (let k = 0, o = 3 * toff[0]; k < K; k++) {
-    const L = all[level[k]], b = off[k], t = L.tri;
-    uv.set(L.uv, 2 * b);
-    if (fade && L.mesh.fade) fade.set(L.mesh.fade, b);
-    for (let i = 0; i < t.length; i++) tri[o + i] = t[i] + b;
-    o += t.length;
-    if (rims && k > 0) {
-      const G = grownOutline(D, L, copies[k].g, isKlein);
-      rims[k] = G;
-      for (let j = 0; j < G.v.length; j++) { uv[2 * (b + G.v[j])] = G.uv[2 * j]; uv[2 * (b + G.v[j]) + 1] = G.uv[2 * j + 1]; }
-    }
-    // A tile that reaches the rim has triangles down its needles that are many times longer than wide, and the
-    // picture bends: where a copy lies, three corners of such a triangle can stand the other way round than in the
-    // tile, and it would show the paper's other side, a speck of the wrong colour. So each copy's triangles are
-    // named in the order they have in the picture where the copy lies (clockwise for a copy that is turned over).
-    if (rims) turned += windAsDrawn(L, rims[k], copies[k].g, tri, o - t.length, isKlein);
+  return { level, n, tol };
+}
+/** How long the edge b of the tile (a boundary of its mesh) is in the picture in the copy g, and where its middle is there. base: 1 the Poincaré disc, 0 the Klein disc. */
+function edgeSpan(g, b, base) {
+  const m = b.X.length / 3, step = Math.max(1, Math.floor(m / 12));
+  let len = 0, px = 0, py = 0;
+  for (let i = 0; i < m; i += step) {
+    const x = b.X[3 * i], y = b.X[3 * i + 1], w = b.X[3 * i + 2];
+    const d = 1 / (base + g[6] * x + g[7] * y + g[8] * w);
+    const dx = (g[0] * x + g[1] * y + g[2] * w) * d, dy = (g[3] * x + g[4] * y + g[5] * w) * d;
+    if (i > 0) len += Math.hypot(dx - px, dy - py);
+    px = dx; py = dy;
   }
-  // Outlines for every edge large enough in the disc to stay readable (measured by the edge's own disc span,
-  // not the copy's centre, which lies near the rim on cusped, funnel, and handled tiles). Always keep first-layer
-  // copies so moving seams stay visible. An edge two copies share is drawn once while both lie in the paper: by the
-  // nearer of the two (`dup`: the copy that draws it instead; the tile draws its own edges).
+  const li = m - 1, lx = b.X[3 * li], ly = b.X[3 * li + 1], lw = b.X[3 * li + 2];
+  const ld = 1 / (base + g[6] * lx + g[7] * ly + g[8] * lw);
+  len += Math.hypot((g[0] * lx + g[1] * ly + g[2] * lw) * ld - px, (g[3] * lx + g[4] * ly + g[5] * lw) * ld - py);
+  // Symmetric midpoint between floor((m-1)/2) and ceil((m-1)/2) so reversed mate edges match exactly.
+  const ia = (m - 1) >> 1, ib = m >> 1;
+  const xm = 0.5 * (b.X[3 * ia] + b.X[3 * ib]), ym = 0.5 * (b.X[3 * ia + 1] + b.X[3 * ib + 1]), wm = 0.5 * (b.X[3 * ia + 2] + b.X[3 * ib + 2]);
+  const dm = 1 / (base + g[6] * xm + g[7] * ym + g[8] * wm);
+  return { len, mx: (g[0] * xm + g[1] * ym + g[2] * wm) * dm, my: (g[3] * xm + g[4] * ym + g[5] * wm) * dm };
+}
+/**
+ * Outlines for every edge large enough in the disc to stay readable (measured by the edge's own disc span,
+ * not the copy's centre, which lies near the rim on cusped, funnel, and handled tiles). Always keep first-layer
+ * copies so moving seams stay visible. An edge two copies share is drawn once while both lie in the paper: by the
+ * nearer of the two (`dup`: the copy that draws it instead; the tile draws its own edges).
+ * rim: the tile's edges as its finest mesh has them. -> { outlines, whole, capped }
+ */
+function outlinesOf(D, copies, rim, isKlein) {
+  const base = isKlein ? 0 : 1;
   const keyOf = (q) => Math.round(q[0] * 2e4) + ',' + Math.round(q[1] * 2e4);
   const at = new Map(copies.map((c) => [keyOf(c.centre), c.index]));
-  const rim = fine.mesh.boundary, base = isKlein ? 0 : 1;
-  const edgeSpan = (g, b) => {
-    const m = b.X.length / 3, step = Math.max(1, Math.floor(m / 12));
-    let len = 0, px = 0, py = 0;
-    for (let i = 0; i < m; i += step) {
-      const x = b.X[3 * i], y = b.X[3 * i + 1], w = b.X[3 * i + 2];
-      const d = 1 / (base + g[6] * x + g[7] * y + g[8] * w);
-      const dx = (g[0] * x + g[1] * y + g[2] * w) * d, dy = (g[3] * x + g[4] * y + g[5] * w) * d;
-      if (i > 0) len += Math.hypot(dx - px, dy - py);
-      px = dx; py = dy;
-    }
-    const li = m - 1, lx = b.X[3 * li], ly = b.X[3 * li + 1], lw = b.X[3 * li + 2];
-    const ld = 1 / (base + g[6] * lx + g[7] * ly + g[8] * lw);
-    len += Math.hypot((g[0] * lx + g[1] * ly + g[2] * lw) * ld - px, (g[3] * lx + g[4] * ly + g[5] * lw) * ld - py);
-    // Symmetric midpoint between floor((m-1)/2) and ceil((m-1)/2) so reversed mate edges match exactly.
-    const ia = (m - 1) >> 1, ib = m >> 1;
-    const xm = 0.5 * (b.X[3 * ia] + b.X[3 * ib]), ym = 0.5 * (b.X[3 * ia + 1] + b.X[3 * ib + 1]), wm = 0.5 * (b.X[3 * ia + 2] + b.X[3 * ib + 2]);
-    const dm = 1 / (base + g[6] * xm + g[7] * ym + g[8] * wm);
-    return { len, mx: (g[0] * xm + g[1] * ym + g[2] * wm) * dm, my: (g[3] * xm + g[4] * ym + g[5] * wm) * dm };
-  };
   // (whole: a tile that does not reach the rim has every edge of every copy, out to the rim: OUTLINE_FAINT)
   const whole = !D.cusped, most = whole ? OUTLINE_ALL : OUTLINE_MAX;
   const cands = [];
   for (let k = 1; k < copies.length; k++) {
     const c = copies[k], g = c.g;
     for (const b of rim) {
-      const { len, mx, my } = edgeSpan(g, b);
+      const { len, mx, my } = edgeSpan(g, b, base);
       if (c.depth === 1 || whole || len > OUTLINE[0]) cands.push({ c, b, len, mx, my });
     }
   }
@@ -629,6 +591,62 @@ export function buildTiling(O, D, plan, opts = {}) {
     }
     outlines.push({ copy: c.index, edge: b.edge, kind: b.kind, cls: b.cls, X, out: new Float32Array(3 * idx.length), shown: false, moving: false, under: false, alpha, dup, first: c.depth === 1, state: -1 });
   }
+  return { outlines, whole, capped };
+}
+
+/**
+ * One mesh for all the copies of the plan (the tile first): positions for mapTiling to fill.
+ *   opts.tileMesh    the mesh the tile itself is drawn with (mesh.js; default: the finest of the ladder)
+ *   opts.tileDisc    [x, y, radius]: the frame the folded tile ends on (see below)
+ *   opts.meshOf      (density) -> a mesh of the tile in mesh.js's shape (n, X, uv, tri, density, boundary), where the
+ *                    tile's meshes are not mesh.js's own
+ *   opts.densities, opts.tolerance, opts.vertices     the ladder, the tolerance and the most vertices (the constants)
+ * -> T = { plan, levels: [the tile's own mesh, then the ladder], level: Uint8Array (a copy's mesh), off: Uint32Array
+ *          (its first vertex),
+ *          n, m, pos, tri, uv, outlines: [{ copy, edge, kind, cls, X, out, shown, moving, under, alpha, first }],
+ *          frame, shown, u, tolerance }
+ */
+export function buildTiling(O, D, plan, opts = {}) {
+  const copies = plan.copies, K = copies.length, isKlein = (opts.chart || plan.chart) === 'klein';
+  // (opts.meshOf: another maker of the tile's meshes by their density, for a tile that is not a kaleidoscope's)
+  const meshOf = opts.meshOf || ((density) => buildMesh(O, D, { density, edgeStep: 0.06 }));
+  const ladder = (opts.densities || DENSITIES).map((density) => makeLevel(D, meshOf(density), true));
+  const fine = ladder[ladder.length - 1];
+  const own = makeLevel(D, opts.tileMesh || fine.mesh, false), all = [own, ...ladder];
+  const { level, n: copiesSize, tol } = pickLevels(copies, own, ladder, opts.vertices || (D.cusped ? MAX_VERTICES_RIM : MAX_VERTICES), opts.tolerance || TOLERANCE);
+  const off = new Uint32Array(K + 1), toff = new Uint32Array(K + 1);
+  // Keep the vertices of the copies contiguous. The rim's vertices follow them,
+  // but its triangles precede theirs in the renderer's draw order.
+  const rimSize = plan.fill ? 2 * RIM_STEPS : 0;
+  let m = rimSize, turned = 0;
+  toff[0] = m;
+  for (const L of all) L.copies = 0;
+  for (let k = 0; k < K; k++) { const L = all[level[k]]; off[k + 1] = off[k] + L.nv; m += L.mt; toff[k + 1] = m; L.copies++; }
+  const n = copiesSize + rimSize;
+  const pos = new Float32Array(3 * n), tri = new Uint32Array(3 * m), uv = new Float32Array(2 * n);
+  const rimPoints = plan.fill && makeRim(D, plan.fill.inner, off[K], tri, uv);
+  // (a tile with collars, mesh.js COLLAR: how far each vertex of each copy has paled)
+  const fade = all.some((L) => L.mesh.fade) ? new Float32Array(n) : null;
+  // (a tile that reaches the rim: each copy's own grown outline, grownOutline; the tile itself is as it is)
+  const rims = D.cusped ? new Array(K).fill(null) : null;
+  for (let k = 0, o = 3 * toff[0]; k < K; k++) {
+    const L = all[level[k]], b = off[k], t = L.tri;
+    uv.set(L.uv, 2 * b);
+    if (fade && L.mesh.fade) fade.set(L.mesh.fade, b);
+    for (let i = 0; i < t.length; i++) tri[o + i] = t[i] + b;
+    o += t.length;
+    if (rims && k > 0) {
+      const G = grownOutline(D, L, copies[k].g, isKlein);
+      rims[k] = G;
+      for (let j = 0; j < G.v.length; j++) { uv[2 * (b + G.v[j])] = G.uv[2 * j]; uv[2 * (b + G.v[j]) + 1] = G.uv[2 * j + 1]; }
+    }
+    // A tile that reaches the rim has triangles down its needles that are many times longer than wide, and the
+    // picture bends: where a copy lies, three corners of such a triangle can stand the other way round than in the
+    // tile, and it would show the paper's other side, a speck of the wrong colour. So each copy's triangles are
+    // named in the order they have in the picture where the copy lies (clockwise for a copy that is turned over).
+    if (rims) turned += windAsDrawn(L, rims[k], copies[k].g, tri, o - t.length, isKlein);
+  }
+  const { outlines, whole, capped } = outlinesOf(D, copies, fine.mesh.boundary, isKlein);
   const state = new Int8Array(K).fill(-1);                    // what pos holds of each copy: −1 nothing, 0 hidden, 2 landed (1: moving, always redone)
   // the discs the frame is made of: each copy's own, but the tile's may be given (opts.tileDisc: [x, y, radius], the
   // frame the folded tile ends on) so the eye does not step where the fold hands over to the pattern
