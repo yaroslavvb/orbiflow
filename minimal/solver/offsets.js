@@ -78,18 +78,6 @@ export function nearest(rows, prev, m, index, value) {
   return fill(rows, pins, m);
 }
 
-// The first 64 consistent ways to reverse the generators.
-export function directions(rows, k) {
-  const list = [];
-  function extend(pins, i) {
-    if (list.length === 64 || !fill(rows, pins, 2)) return;
-    if (i === k) list.push(pins);
-    else for (const r of [0, 1]) extend(pins.with(i, r), i + 1);
-  }
-  extend(Array(k).fill(null), 0);
-  return list;
-}
-
 export function redivide(values, from, to) {
   const scaled = values.map((v) => (v * to) / from);
   return scaled.every(Number.isInteger) ? scaled : null;

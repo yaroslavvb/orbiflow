@@ -25648,3 +25648,45 @@ His link: [`oo` Quotient, three cuts, the Double torus in front](https://yarosla
 **Known, left.** A small pattern dragged so far that a handle's copy nears the rim dims that handle on the painted surface, as a view slid so far in the Pattern tab did before. With the scissors on the paint is softer, for the pane it comes from is smaller.
 
 **Waiting for his look** on the M5 in Chrome: [his view](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0.139_2_o1/3.6_0.361_3&print=quotient&marks=0&eye=-0.522_-0.74_1_0.449&sv=double&tab=surface), then the pattern's tab.
+
+## Tue 22 Dec 2026 · n-1222-110714-1 · Orbiflow Mini: time that really runs backwards, and its icons · Hub #509
+
+<!-- orbiflow-report visual 2026-12-22T11:07:14-08:00 -->
+> Can you double-check that the time flows backwards correctly visually? It doesn't look like the backwards solved properly. Also, can you reuse the icons for backwards from the original Orbiflow app?
+
+**Class and result.** Every reversal in Mini's Jets: all 114 surfaces of the catalog that allow one, every offset, ink and chart. He was right. The nozzles of a reversed copy kept a reversed timetable, but their ink still puffed out. Now the ink of such a copy gathers and runs back into the nozzle, with the white flash last, as its neighbor's film played backwards.
+
+How far a reversed copy is from the mirrored film of its neighbor, in levels of 255, over one period, on the views he had open that morning:
+
+| View | Before | Now | The full app |
+| --- | ---: | ---: | ---: |
+| `*442` `t2.0.0.r0` | 42.5 | .3 | 2.6 |
+| the same with two inks | 44.4 | .9 | 4.4 |
+| `*642` `t2.0.0.r1` | 44.5 | 1.3 | 7.9 |
+| `*642` `c2.0.0.1_t2.r0.0.1` | 39.0 | .8 | 4.2 |
+| `*632` `g1_c2.0.0_t2.r0.0` | 47.9 | .5 | 3.2 |
+| `**` `t2.0.r0.0` | 58.8 | .4 | 3.7 |
+| `*2222` with two inks | 59.9 | 1.6 | 8.9 |
+| `o` `t2.0.r0` | 49.5 | .4 | 3.5 |
+
+Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slides, where the copies are small and hard to read. The best fit falls exactly on the moment that the symmetry asks for, everywhere.
+
+**What was wrong.** The solver, the walls, the clock of each copy and the Clocks print were right, tried on 126 surfaces against brute force. Only the fluid was not. That was the full app's first design too, on 19 Dec, and he turned it down within minutes.
+
+**What was built** ([how it works](minimal/README.md#what-one-sample-means)).
+
+- The fluid runs forward everywhere, and a film keeps its last period. A reversed copy shows the moment on film that adds up with now to a turn of the clock. The full app needs a partner for each place and a table for each surface. Here one line finds it, because every copy already has a page of its own.
+- At a wall that turns time both sides are exposed twice, as in the full app.
+- A view with a reversal is solved first: two periods in about two seconds on the M5, under the original's bar, "Solving the time reversal…". Then the flow repeats its film, so the picture comes round exactly every six seconds. The full app's comes round to within 4 to 18 levels.
+- Only clocks that some copy shows have a page. `t2` with one reversed generator simulated two pages that nobody saw.
+- The switch of a generator has the original's triangles, size, colors, ring and words, and is gray where nothing can be reversed. The row "Reversal" is gone, as he had it removed from the full app on 20 Dec (n-1220-090028).
+
+**How it was checked.** A probe reads single points of a cell and of its reversed neighbor through one period, on twelve views of the three geometries. It fails on all twelve in the page of before and passes now. One picture of `*442` with two inks at the size of his window takes 7.5 ms on the M5, where it took 6.8. Without a reversal 208 of 216 views are the same byte for byte. The other eight are `t4` addresses with even offsets only, which now draw what `t2` does. Faults put into the code on purpose are all caught.
+
+- 0. The class was every surface with a reversal, and offsets in every division of the clock from 2 to 12.
+- 8. The cost is above. The film takes up to 160 MB, or 48 on a touch screen.
+- 11. The published page was the measure of before, and the full app of what he likes.
+
+**Not tried.** His devices and Safari itself.
+
+**Waiting for his look** · in Chrome on the M5: [*442](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*442&tc=c2.0.0.1_t2.0.0.r0&print=jets) · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.r0.0.1&print=jets) · [*632](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*632&tc=g1_c2.0.0_t2.r0.0&print=jets) · [**](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=**&tc=t2.0.r0.0&print=jets) · [o](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o&tc=t2.0.r0&print=jets), and the Time tab of Time + Color.

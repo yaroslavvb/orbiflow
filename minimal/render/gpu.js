@@ -46,12 +46,13 @@ export function gpu(canvas) {
     gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     return { texture };
   }
-  function field(size, { lookup, mipmaps } = {}) {
-    const sampler = lookup ? gl.NEAREST : gl.LINEAR;
+  // A field has half floats unless it asks for something else. Not every browser
+  // can filter whole ones.
+  function field(size, { format = 'RGBA16F', mipmaps } = {}) {
+    const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
     const texture = allocate(sampler, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : sampler);
     const levels = mipmaps ? Math.floor(Math.log2(size)) + 1 : 1;
-    // An address rounded to half floats would act like a steady current.
-    return { size, ...target(texture, levels, lookup ? gl.RGBA32F : gl.RGBA16F, size, size) };
+    return { size, ...target(texture, levels, gl[format], size, size) };
   }
   function target(texture, levels, format, width, height) {
     gl.texStorage2D(T, levels, format, width, height);

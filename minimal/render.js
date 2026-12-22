@@ -130,7 +130,7 @@ export function renderer(canvas, run) {
     const { views, size, time, delta, marks, smear } = frame;
     const { display, simulation } = current;
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
-    const { grid, ...textures } = simulation?.advance({ ...frame, scale: dpr * frame.scale }) ?? {};
+    const { grid, solved, ...textures } = simulation?.advance({ ...frame, scale: dpr * frame.scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
@@ -153,7 +153,7 @@ export function renderer(canvas, run) {
     });
     if (light) current.smear(null, { ...frame.uniforms, ...smear, light, size, taps });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
-    frame.gpu = { ...grid, renderW, renderH };
+    Object.assign(frame, { solved, gpu: { ...grid, renderW, renderH } });
   }
   return { configure, draw, look: watch.look };
 }

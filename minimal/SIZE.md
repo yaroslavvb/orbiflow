@@ -1,16 +1,16 @@
 # Minimal Slow source size
 
-The standalone viewer has **7,634 lines in 64 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 148,000 characters.
+The standalone viewer has **7,888 lines in 64 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 154,000 characters.
 
 | Responsibility | Files | Lines |
 | --- | ---: | ---: |
-| Signature, catalog, geometry and surfaces | 16 | 1,769 |
-| Names, relations and Time + Color | 9 | 1,062 |
+| Signature, catalog, geometry and surfaces | 16 | 1,825 |
+| Names, relations and Time + Color | 9 | 1,032 |
 | Camera, paths, projections, shutter and input | 10 | 1,030 |
-| Four patterns, inks, marks and renderer | 13 | 1,309 |
-| Controls, styles, page, state and startup | 10 | 2,010 |
+| Four patterns, inks, marks and renderer | 13 | 1,444 |
+| Controls, styles, page, state and startup | 10 | 2,103 |
 | Frame record, timing, skips, compute selection and telemetry | 6 | 454 |
-| **Viewer** | **64** | **7,634** |
+| **Viewer** | **64** | **7,888** |
 
 The build script adds 52 lines and the three standalone test files add 547. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
 
@@ -25,5 +25,7 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 21 Dec 2026 | 6,976 | 65,674 | The same viewer with fewer ideas. One construction for the three geometries, one group for every orbit, relation and name, and a declarative interface |
 | 21 Dec 2026 | 7,219 | 68,653 | Jets that look like those of the full app. Every feature blows its own, with the rhythm, the inks and the sharpness of the original, and the fluid runs on every surface of the catalog |
 | 22 Dec 2026 | 7,634 | 72,667 | Sharp while it moves, with even steps, and a meter that counts each late picture whoever held it up. An exposure of one step in two passes, a clock of refreshes, a hand read between its reports and an account with three witnesses |
+| 22 Dec 2026 | 7,758 | 73,922 | The picture folds from its camera, which takes the grain out of cells that reach far, and a link opens the same view in the full app |
+| 22 Dec 2026 | 7,888 | 75,000 | Time that runs backwards. A film of the fluid, two exposures at a wall that turns time and a solve with a bar, with the switch of the original and no row of ready-made reversals |
 
 The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite are in the history of this file. They aimed at 15,000 lines.

@@ -2,6 +2,7 @@ export const TAU = 2 * Math.PI;
 export const clamp = (x, low, high) => Math.max(low, Math.min(x, high));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const mod = (x, n) => ((x % n) + n) % n;
+export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const total = (list) => list.reduce((a, b) => a + b, 0);
 

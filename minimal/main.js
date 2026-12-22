@@ -166,7 +166,10 @@ function draw(now, beat) {
   action = '';
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
-  meter.picture(picture);
+  ui.solving(picture.solved);
+  // A picture of a solve has many steps to take, and is no skip either.
+  if (picture.solved < 1) meter.rest();
+  else meter.picture(picture);
 }
 requestAnimationFrame(tick);
 window.minimal = { frame: () => picture, episodes: monitor.episodes, link, change };

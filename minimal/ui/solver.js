@@ -5,7 +5,7 @@ import { range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
 import { imagesOf } from '../solver/actions.js';
-import { canShift, directions, nearest, openOffsets, redivide, rowsOf } from '../solver/offsets.js';
+import { canShift, nearest, openOffsets, redivide, rowsOf } from '../solver/offsets.js';
 import { choicesFor, cycles, repair } from '../solver/permutations.js';
 import { inBasis } from '../symmetry.js';
 import { el, neighbor } from './elements.js';
@@ -70,9 +70,8 @@ function chips(act, label, values, current, look, gen) {
       ...look(value),
     );
   });
-  const long = act === 'perm' || act === 'turn';
   return el(
-    long ? 'div.tc-chips.tc-strip.row' : 'div.tc-chips.row',
+    act === 'perm' ? 'div.tc-chips.tc-strip.row' : 'div.tc-chips.row',
     { role: 'radiogroup', ariaLabel: label },
     ...keys,
   );
@@ -164,18 +163,6 @@ export function solver({ state, change, preview, follow }, close) {
     const closed = (v) => !perms && !canShift(rows, basis.gens.length, v);
     return row(half.sizeLabel, half.size, values, size, (v) => [v, remark(closed(v) && half.none)]);
   }
-  function reversals() {
-    const values = directions(rowsOf(basis), basis.gens.length).map((r) => r.join('')),
-      current = a.rev.join('');
-    if (values.length < 2) return [];
-    if (!values.includes(current)) values.unshift(current);
-    return row('Reversal', 'turn', values, current, (value) => {
-      const back = names[a.set].filter((_, i) => value[i] === '1');
-      return back.length
-        ? [{ label: 'Reverse ' + listed(back) }, icon('backward', 18), ...symbols(back)]
-        : [{ label: 'All forward' }, icon('forward', 18)];
-    });
-  }
   const bases = () =>
     row('Generators', 'set', range(sets.length), a.set, (i) => [
       { label: listed(names[i]) },
@@ -205,17 +192,20 @@ export function solver({ state, change, preview, follow }, close) {
         : el('span', nameTag(name), { title }),
       el('span.tc-what.muted.grow', { title }, title),
     );
-    if (timed)
-      line.append(
-        el('button.tc-dir', icon(back ? 'backward' : 'forward', 18), {
-          role: 'switch',
-          ariaChecked: back,
-          title: back ? 'Backwards' : 'Forwards',
-          ariaLabel: 'Time reversal of ' + name.label,
-          'data-act': 'dir',
-          'data-gen': i,
-        }),
-      );
+    if (timed) {
+      const way = back ? 'backward' : 'forward',
+        turns = openOffsets(rowsOf(basis), basis.gens.length, 2, i).includes(1);
+      const props = {
+        role: 'switch',
+        ariaChecked: back,
+        title: `${name.label}: time runs ${way}s`,
+        ariaLabel: 'Time reversal of ' + name.label,
+        'data-act': 'dir',
+        'data-gen': i,
+      };
+      const none = remark(!turns && `No time reversal for ${name.label} on this surface`);
+      line.append(el('button.tc-dir', icon(way, 14), props, none));
+    }
     if (perms) line.append(permutations(basis.gens[i], size, perms[i].join(''), name.label, i));
     else {
       const valid = openOffsets(rows, basis.gens.length, size, i);
@@ -242,13 +232,7 @@ export function solver({ state, change, preview, follow }, close) {
       });
     tabs.replaceChildren(...Object.entries(halves).map(key));
     panel.setAttribute('aria-labelledby', 'tc-tab-' + tab);
-    const lines = [
-      sizes(),
-      timed ? reversals() : [],
-      sets.length > 1 ? bases() : [],
-      basis.gens.map(generator),
-      timed ? [] : any(),
-    ];
+    const lines = [sizes(), sets.length > 1 ? bases() : [], basis.gens.map(generator), timed ? [] : any()];
     panel.replaceChildren(...lines.flat());
     clear.title = half.clear;
     clear.disabled = !half.touched(a) && a[half.size] === 1 && !(perms && cyclic);
@@ -274,12 +258,6 @@ export function solver({ state, change, preview, follow }, close) {
     return after;
   }
   const inks = (part) => ({ set: a.set, m: a.m, time: a.time, rev: a.rev, ...part });
-  const reverse = (rev) => ({
-    ...a,
-    m: size,
-    rev,
-    time: relink('delays', rowsOf(basis, rev), a.time, size),
-  });
   const offset = (value, i) => ({
     ...a,
     [half.size]: size,
@@ -315,8 +293,10 @@ export function solver({ state, change, preview, follow }, close) {
     },
     col: offset,
     time: offset,
-    turn: (value) => reverse(digits(value)),
-    dir: (_, i) => reverse(relink('reversals', rowsOf(basis), a.rev, 2, i, 1 - a.rev[i])),
+    dir(_, i) {
+      const rev = relink('reversals', rowsOf(basis), a.rev, 2, i, 1 - a.rev[i]);
+      return { ...a, m: size, rev, time: relink('delays', rowsOf(basis, rev), a.time, size) };
+    },
     perm(value, i) {
       const fit = repair(basis, perms, i, digits(value)) ?? fail('No solution found for this permutation.');
       if (fit.moved) linked = 'Linked permutations updated.';
@@ -328,7 +308,9 @@ export function solver({ state, change, preview, follow }, close) {
     const chip = event.target.closest('[data-act]');
     if (!chip) return;
     const { act, gen, val, none } = chip.dataset;
-    if (chip.role === 'radio' && chip.ariaChecked === 'true') return say(none ?? '');
+    // The value in force, or a switch that nothing here can turn.
+    if (chip.role === 'switch' ? none : chip.role === 'radio' && chip.ariaChecked === 'true')
+      return say(none ?? '');
     try {
       read();
       linked = '';

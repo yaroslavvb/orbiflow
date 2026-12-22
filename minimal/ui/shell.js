@@ -133,6 +133,8 @@ export function shell(viewer) {
     hidden: true,
     onclick: () => full(false),
   });
+  const progress = el('progress'),
+    solve = el('label#solve', { hidden: true }, 'Solving the time reversal…', progress);
 
   function lookAt(centerId) {
     change({ centerId });
@@ -254,6 +256,13 @@ export function shell(viewer) {
     if (meter.textContent !== text) meter.textContent = text;
     if (meter.dataset.state !== mood) meter.dataset.state = mood;
   }
+  // How much of a pattern that has to be solved is there, if it is one.
+  let solved = 1;
+  function solving(part = 1) {
+    if (part === solved) return;
+    progress.value = solved = part;
+    solve.hidden = part === 1;
+  }
   function explain() {
     if (!latest) return '';
     const { beat, taken, work, exposure } = latest,
@@ -265,6 +274,6 @@ export function shell(viewer) {
       '* The display can still miss one that came in time.',
     ].join(' ');
   }
-  document.body.append(dock, pause, exit, card);
-  return { sync, report, error };
+  document.body.append(dock, pause, exit, solve, card);
+  return { sync, report, solving, error };
 }

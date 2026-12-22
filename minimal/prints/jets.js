@@ -37,7 +37,8 @@ const injection = (jets, copies) => `
       // and its image, seen from both sides of a wall.
       vec2 at = places[i].xy, delta = xy-at;
       float d2 = dot(delta,delta)*scale(p)*conformal(at);
-      if (d2 > 20.*jet.x*jet.x) continue;
+      // A copy that runs backwards shows a film, and its own jets stay silent.
+      if (d2 > 20.*jet.x*jet.x || action.z*clock.y < 0.) continue;
       float k = float(rhythms[id]), time = action.z*now + action.y;
       // Inks take turns on a common clock, or the whole picture would beat from
       // one to the other.

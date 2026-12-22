@@ -5,6 +5,7 @@ import { frame } from '../minimal/frame.js';
 import { sampling } from '../minimal/shutter.js';
 import { prints } from '../minimal/patterns.js';
 import { charts } from '../minimal/charts.js';
+import { range } from '../minimal/math.js';
 import { decode, update } from '../minimal/view.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
@@ -156,4 +157,56 @@ test('a new sheet starts from the ink of the last one, and a delayed page follow
   for (let i=0;i<240;i++) pulls.push(...timed(300).draws.map(([,{ pull }])=>pull).filter(p=>p!=null));
   assert.equal(pulls.length,40);
   assert.ok(pulls.slice(0,30).every(p=>p===0) && pulls.at(-1)>0);
+});
+
+test('where time turns round, now and the moment on film add up to a turn of the clock', () => {
+  // A graphics card that notes at which step each shot of the film was taken.
+  const watch = hash => {
+    const { scene, field, tc } = update({},decode(hash),prints), taken = new Map(), looks = [], jets = [], pulls = [];
+    let now = 0, live = 0;
+    const gpu = {
+      filter() {},
+      field:(size,{ format }={})=>(live++, { size, format, release:()=>live-- }),
+      pass:()=>(out,input)=>{
+        if (input.seconds) now = Math.round(60*input.seconds);
+        if (input.dt===0 && out.format==='SRGB8_ALPHA8') taken.set(out,now);
+        if (input.gaps) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
+        if (input.phases) jets.push(input.phases);
+        if (input.pull!=null) pulls.push(input.pull);
+      },
+    };
+    return { fluid:field.create(gpu,scene,compute(),tc), looks, tc, pulls, pages:()=>jets.at(-1), live:()=>live };
+  };
+  const draw = (fluid,paused=false) => fluid.advance({ delta:paused ? 0 : 1/60, view:{ paused }, scale:100 });
+  // Two mirrors of ** a part of the period apart use every division.
+  const most = range(11).map(i=>`**&tc=t${i+2}.r0.r1.0`), few = ['t2.0.0.r0','t2.0.0.r1','t4.r1.0.r2','t12.r5.r5.r5'];
+  for (const tc of [...most,...few.map(tc=>'*642&tc='+tc)]) {
+    const { fluid, looks, pulls, pages, tc:{ m, time, rev } } = watch('#k='+tc);
+    let pictures = 0;
+    while (draw(fluid).solved<1) assert.ok(pictures++<200);
+    for (let i=0;i<1500;i++) draw(fluid);
+    // The flow repeats the film from then on.
+    assert.deepEqual([pulls[0],pulls.at(-1)],[0,1]);
+    const offset = time[rev.indexOf(1)]*360/m, tick = 720/pages();
+    for (const { now, gaps, at, sum } of looks.slice(-1500)) {
+      // The shots around that moment were taken, on both sides of it.
+      const then = at.map((step,i)=>step-60*gaps[i]);
+      assert.ok(Math.abs(then[0]-then[1])<1e-6 && gaps[0]<=0 && gaps[1]>0 && at[1]<=now, tc);
+      // It keeps the law, to half a step where a tick is no whole number of them.
+      const ticks = (now+then[0]-offset)/tick;
+      assert.ok(Math.abs(ticks-Math.round(ticks))*tick<=.5+1e-6, tc);
+      assert.ok(Math.abs(Math.sin(Math.PI*(sum-(now+then[0])/360)))<.01, tc);
+      assert.ok(now-then[0]<=371, tc);
+    }
+  }
+  // Only what some copy shows has a page. The number of divisions says nothing.
+  const pages = tc => watch('#k=*642&tc='+tc).pages();
+  assert.deepEqual(['t2.0.0.r0','t2.0.0.r1','t4.r1.0.r2','t4.r2.0.r2','t2.0.0.1','t4.0.0.2','t2.0.0.0'].map(pages),[2,2,8,2,2,2,1]);
+  // A paused launch is solved too, and a sheet that is out of use goes.
+  const { fluid, looks, live } = watch('#k=*642&tc=t2.0.0.r0'), before = live();
+  let steps = 0;
+  for (let i=0;i<300;i++) steps += draw(fluid,true).solved<1;
+  assert.ok(steps>80 && steps<200);
+  assert.equal(looks.at(-1).now,721);
+  assert.equal(live(),before);
 });

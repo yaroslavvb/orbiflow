@@ -5,6 +5,7 @@ import { el } from './elements.js';
 
 const line = (d) => `<path d="${d}"/>`;
 const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
+const flat = (d) => `<path fill="currentColor" stroke="none" d="${d}"/>`;
 const circle = (r, y = 10) => `<circle cx="10" cy="${y}" r="${r}"/>`;
 const dot = (x, y, r, color = 'currentColor') =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="none"/>`;
@@ -17,7 +18,6 @@ const draw = (body, size = 20) =>
 
 const rim = circle(7.6);
 const arrow = 'M16 7A7 7 0 1 0 16 13M16 2V7H11';
-const forward = `<path stroke-width="1.8" d="${arrow}M10 6V10L13 12"/>`;
 const symbols = {
   book: 'M10 5.6C8.4 4.5 6.4 4 3.4 4.1v10.6c3-.1 5 .4 6.6 1.5 1.6-1.1 3.6-1.6 6.6-1.5V4.1c-3-.1-5 .4-6.6 1.5zM10 5.6v10.6',
   go: 'M7.4 10h9M12.8 6.2 16.6 10l-3.8 3.8M3.6 6.2h4.6M2 10h2.6M3.6 13.8h4.6',
@@ -34,8 +34,9 @@ const symbols = {
     '<g stroke-width="2.2"><path stroke="#26abfb" d="M12.07 2.79A7.5 7.5 0 0 1 17.28 11.81"/><path stroke="#fd8223" d="M15.21 15.40A7.5 7.5 0 0 1 4.79 15.40"/><path stroke="#46cd7c" d="M2.72 11.81A7.5 7.5 0 0 1 7.93 2.79"/></g>' +
     line('M10 6.4V10l2.6 1.8'),
   info: rim + dot(10, 6.4, 1) + line('M10 9.3v4.5'),
-  forward,
-  backward: `<g transform="translate(20 0) scale(-1 1)">${forward}</g>`,
+  // The way that time runs.
+  forward: flat('M5.25 3.75v12.5l10-6.25z'),
+  backward: flat('M14.75 3.75v12.5l-10-6.25z'),
 
   // The projections, each by its horizon and a triangle or a line in it.
   disc:
