@@ -52,7 +52,7 @@ export function each(read, make) {
 }
 
 // The key an arrow leads to from this one. A group of keys has no ends.
-const groups = '.choices, .nav-options, .nav-notches, [role=radiogroup], [role=tablist]';
+const groups = '.choices, .trays, .nav-options, .nav-notches, [role=radiogroup], [role=tablist]';
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 export function neighbor({ key, target }) {
   const keys = [...(target.closest(groups)?.querySelectorAll('button:not([hidden])') ?? [])];

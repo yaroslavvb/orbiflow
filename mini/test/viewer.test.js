@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from '../build.mjs';
-import { catalog } from '../catalog.js';
+import { catalog, famous } from '../catalog.js';
 import { surface } from '../surface.js';
 import { cross, dot, apply } from '../math.js';
 import { decode, encode, update } from '../view.js';
@@ -16,6 +16,15 @@ test('the entire viewer is local, self-contained and within the line budget', as
   assert.ok(size.total < 10000, 'Orbiflow Mini stays small. Make room before you add more.');
   assert.ok(html.includes(size.label));
   assert.doesNotMatch(html, /<script[^>]+\bsrc=|<link[^>]+rel="stylesheet"|__SOURCE_SIZE__|__BUILD__/i);
+});
+
+test('the famous surfaces are in the catalog, each in the book of its geometry', () => {
+  const symbols = (kind) => famous[kind].flatMap(([, , lines]) => lines.match(/[^ /-]+/g));
+  for (const kind of ['E', 'S', 'H'])
+    for (const sig of symbols(kind)) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
+  const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
+  assert.deepEqual(symbols('E').sort(), wallpapers.sort());
+  assert.equal(wallpapers.length, 17);
 });
 
 test('every menu surface can be encoded, revisited, and used with all four patterns', () => {

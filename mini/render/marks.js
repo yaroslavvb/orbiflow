@@ -1,64 +1,65 @@
-import { apply } from '../math.js';
-
+// The generators on the picture, as in the full viewer. A turn wears the mark of
+// its order at its center, a lens, a triangle, a square and so on. Any other
+// motion is the line of its wall.
 export default {
-  // One row of glyphs for this surface. A wall and its mate carry the same
-  // letter, so a reflected sample reads the same key as the menu.
-  setup({ G, center, walls, generators, group }, gpu) {
-    const atlas = document.createElement('canvas');
-    atlas.width = 64 * Math.max(1, generators.length);
-    atlas.height = 64;
-    const ctx = atlas.getContext('2d');
-    ctx.font = 'bold 46px system-ui';
-    ctx.textAlign = 'center';
-    generators.forEach(({ name }, i) => ctx.fillText(name, i * 64 + 32, 44, 54));
-    const labels = walls.flatMap(({ outward, from, to }, i) => {
-      const [letter, ...rest] = group.wallWords[i],
-        p = from && to ? G.mix(from, to, 0.5) : G.mix(center, apply(outward, center), 0.5);
-      return [...p, rest.length ? 0 : Math.abs(letter)];
+  setup({ walls, generators, group }) {
+    // A wall has the number of its generator, also where it is a copy of one, as
+    // in the word b a b⁻¹. Of the other products only mirrors and turns show.
+    const undoes = (a, b) => a === -b || (a === b && generators[Math.abs(a) - 1].what.order === 2);
+    const core = (word) => (word.length > 2 && undoes(word[0], word.at(-1)) ? core(word.slice(1, -1)) : word);
+    const numbers = walls.map(({ what }, i) => {
+      const [letter, ...rest] = core(group.wallWords[i]);
+      if (!rest.length) return Math.abs(letter);
+      return ['mirror', 'turn'].includes(what.type) ? -1 : 0;
     });
-    return { glyphs: gpu.texture(atlas), labels };
+    const centers = walls.flatMap(({ what }) =>
+      what.type === 'turn' ? [...what.center, what.order] : [0, 0, 0, 0],
+    );
+    return { numbers, centers };
   },
   glsl: `
-    uniform sampler2D glyphs;
-    uniform vec4 labels[MAX_WALLS];
+    uniform float numbers[MAX_WALLS];
+    uniform vec4 centers[MAX_WALLS]; // of a turn, with its order
     uniform float dpr;
     uniform int show, highlight;
 
+    // How far q lies outside the mark of a turn, with a corner on the x axis.
+    float outside(vec2 q, float order, float size) {
+      if (order == 2.) return length(vec2(q.x,abs(q.y)+1.05*size)) - 1.45*size;
+      float wedge = PI/order, a = abs(mod(atan(q.y,q.x)+wedge,2.*wedge)-wedge);
+      return length(q)*cos(wedge-a) - size*cos(wedge);
+    }
     vec3 mark(Sample s, vec3 color) {
       if (show == 0 && highlight < 0) return color;
-      // Differentiate before folding, so neighbors on opposite sides of a
-      // seam agree on the width and orientation of the mark in screen pixels.
-      vec3 dx = s.transform * dFdx(s.tile), dy = s.transform * dFdy(s.tile);
-      if (s.wall < 0) return color;
-      vec4 label = labels[s.wall];
-      if (label.w == 0.) return color;
-      bool lit = highlight >= 0 && labels[highlight].w == label.w;
-      if (!lit && show == 0) return color;
-      float room = 1. / max(1e-5, s.pixel * dpr);
-      vec3 normal = walls[s.wall];
-      vec2 gradient = vec2(dot(normal, dx), dot(normal, dy));
-      float dist = abs(dot(normal, s.p)) / max(1e-8, dpr * length(gradient));
-      vec3 line = shifts[s.wall].w < 0. ? vec3(.82,.87,.91) : vec3(.58,.89,.88);
-      if (lit) line = vec3(1.,.84,.25);
-      float radius = lit ? 1.3 : .65;
-      float band = 1. - smoothstep(-.55, .55, (dist - radius) * dpr);
-      float halo = exp(-.065 * dist * dist);
-      float strength = lit ? mix(.4 * halo, 1., band) : .54 * band;
-      color = mix(color, line, strength * smoothstep(1., 7., room));
-      if (dist > 12. || room < 16. || (curvature > 0. && dot(s.p,label.xyz) <= 0.)) return color;
-
-      // Resolve the offset from the middle of the wall in the screen basis.
-      vec3 delta = s.p - label.xyz;
-      vec3 n = cross(dx, dy);
-      vec2 q = vec2(dot(delta, cross(dy,n)), dot(delta, cross(n,dx))) /
-               max(1e-25, dpr * dot(n,n));
-      float r = length(q);
-      if (r > 10.) return color;
-      vec2 uv = .5 + q * vec2(1., -1.) / 18.;
-      uv.x = (label.w - 1. + uv.x) * 64. / float(textureSize(glyphs, 0).x);
-      float letter = textureLod(glyphs, uv, 0.).a;
-      vec3 badge = mix(vec3(.05,.07,.09), line, max(letter, smoothstep(7.8, 8.8, r)));
-      return mix(color, badge, smoothstep(16., 34., room) * (1. - smoothstep(9., 10., r)));
+      // Differentiate before folding, so neighbors on opposite sides of a seam
+      // agree on the width and the place of a mark in CSS pixels.
+      vec3 dx = dpr * s.transform * dFdx(s.tile), dy = dpr * s.transform * dFdy(s.tile);
+      float room = 1. / max(1e-5, s.pixel * dpr), strength = 0.;
+      vec3 ink = vec3(0.);
+      for (int i = 0; i < wallCount; i++) {
+        vec3 normal = walls[i];
+        vec4 center = centers[i];
+        bool turn = center.w > 0., lit = highlight >= 0 && numbers[i] > 0. && numbers[i] == numbers[highlight];
+        // The two walls at the center of a turn share its mark.
+        if ((turn && i != s.wall) || (!lit && (show == 0 || numbers[i] == 0.))) continue;
+        vec2 slope = vec2(dot(normal, dx), dot(normal, dy));
+        float steep = max(1e-8, length(slope)), d = abs(dot(normal, s.p)) / steep - (lit ? 1.3 : .65);
+        if (turn) {
+          // Resolve the offset from the center along the wall and across it. The
+          // wall goes away from the center. On a sphere a turn has two of them.
+          if (curvature > 0.) center.xyz *= sign(dot(s.p, center.xyz));
+          vec3 delta = s.p - center.xyz, n = cross(dx, dy);
+          vec2 q = vec2(dot(delta, cross(dy, n)), dot(delta, cross(n, dx))) / max(1e-25, dot(n, n));
+          q = vec2(abs(q.x*slope.y - q.y*slope.x), dot(q, slope)) / steep;
+          d = outside(q, center.w, min(lit ? 8.5 : 5.6, .35*room));
+        }
+        float band = 1. - smoothstep(-.55, .55, d * dpr);
+        band = lit ? max(band, .4 * exp(-.065 * d * d)) : turn ? .8 * band : .54 * band;
+        if (band <= strength) continue;
+        strength = band;
+        ink = lit ? vec3(1.,.84,.25) : turn || shifts[i].w < 0. ? vec3(.82,.87,.91) : vec3(.58,.89,.88);
+      }
+      return mix(color, ink, strength * smoothstep(1., 7., room));
     }
   `,
 };

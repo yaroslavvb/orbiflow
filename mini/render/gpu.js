@@ -41,11 +41,6 @@ export function gpu(canvas) {
     gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return texture;
   }
-  function texture(source) {
-    const texture = allocate(gl.LINEAR);
-    gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    return { texture };
-  }
   // A field has half floats unless it asks for something else. Not every device
   // can filter full ones.
   function field(size, { format = 'RGBA16F', mipmaps } = {}) {
@@ -127,5 +122,5 @@ export function gpu(canvas) {
   function dispose() {
     while (releases.length) releases.pop()();
   }
-  return { gl, pass, field, sheet, filter, texture, dispose };
+  return { gl, pass, field, sheet, filter, dispose };
 }

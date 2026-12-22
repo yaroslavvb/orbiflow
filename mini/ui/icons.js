@@ -20,6 +20,9 @@ const rim = circle(7.6);
 const arrow = 'M16 7A7 7 0 1 0 16 13M16 2V7H11';
 const symbols = {
   book: 'M10 5.6C8.4 4.5 6.4 4 3.4 4.1v10.6c3-.1 5 .4 6.6 1.5 1.6-1.1 3.6-1.6 6.6-1.5V4.1c-3-.1-5 .4-6.6 1.5zM10 5.6v10.6',
+  bricks:
+    '<rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.2"/>' +
+    line('M2.8 7.6h14.4M2.8 12.4h14.4M10 2.8v4.8M6.4 7.6v4.8M13.6 7.6v4.8M10 12.4v4.8'),
   go: 'M7.4 10h9M12.8 6.2 16.6 10l-3.8 3.8M3.6 6.2h4.6M2 10h2.6M3.6 13.8h4.6',
   center: circle(5.2) + dot(10, 10, 1) + line('M10 1.8v3.2M10 15v3.2M1.8 10h3.2M15 10h3.2'),
   full: 'M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4',
@@ -59,8 +62,9 @@ export const icon = (name, size) => draw(symbols[name] ?? '', size);
 
 function polygon(order) {
   const n = Math.min(order, 10);
+  // With a corner at the top or, of an even number, a side.
   const corners = range(n).map((i) => {
-    const a = (TAU * i) / n;
+    const a = (TAU * (i + (n % 2 ? 0 : 0.5))) / n;
     return (10 + 7 * Math.sin(a)).toFixed(1) + ' ' + (10 - 7 * Math.cos(a)).toFixed(1);
   });
   return 'M' + corners.join('L') + 'z';
@@ -70,10 +74,10 @@ function polygon(order) {
 // two of them.
 export function featureIcon({ shape, order, colors: [first = 'currentColor', second = first] }) {
   const body = {
-    mirror: '<path d="M3 10H17" stroke="currentColor"/>' + dot(4, 10, 3.3, first) + dot(16, 10, 3.3, second),
+    mirror: `<g stroke-width="2.6">${line('M10 3V10')}<g stroke="${second}">${line('M10 10V17')}</g></g>`,
     ideal: '<circle cx="10" cy="10" r="7" stroke-dasharray="3 3"/>',
     corner: line('M3 16L10 4L17 16M6 11Q10 9 14 11'),
-    mark: order === 2 ? line('M3 10H17') + dot(10, 10, 3.3, first) : line(polygon(order)),
+    mark: `<path fill="${first}" d="${order === 2 ? 'M3 10Q10 4.5 17 10Q10 15.5 3 10z' : polygon(order)}"/>`,
     slide: line('M2 10H18M12 4L18 10L12 16'),
     glide: line('M2 7H13L9 3M18 13H7L11 17'),
   };

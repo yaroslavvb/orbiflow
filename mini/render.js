@@ -106,7 +106,7 @@ export function renderer(canvas, run) {
         simulation: restart ? field.create?.(memory, scene, run, tc) : current.simulation,
         pass: display.pass(
           [scene.glsl, chartShader(projection), sample, field.glsl, signs.glsl, picture].join('\n'),
-          { ...scene.uniforms(tc), ...field.setup?.(scene, tc), ...signs.setup(scene, display) },
+          { ...scene.uniforms(tc), ...field.setup?.(scene, tc), ...signs.setup(scene) },
         ),
         smear: display.pass([scene.glsl, chartShader(projection), smear].join('\n')),
       };

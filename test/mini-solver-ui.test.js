@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { catalog } from '../mini/catalog.js';
+import { dot, near } from '../mini/math.js';
+import marks from '../mini/render/marks.js';
 import { surface } from '../mini/surface.js';
 import { inBasis, solve } from '../mini/symmetry.js';
 import { apply, colorAt, compose, kernel, rebase } from '../mini/geometry.js';
@@ -82,4 +85,25 @@ test('a missing, conflicting or impossible permutation never falls back to shift
   }
   assert.throws(() => solve(scene, { n: 3, generic: true, perms: [swap, swap], col: [1, 0] }), /either/);
   assert.equal(solve(scene, { n: 3, generic: true, perms: [swap, swap] }).token, 'p3.021.021');
+});
+
+test('a wall has the number of its generator on the picture, and so has a copy of it', () => {
+  const signs = sig => marks.setup(surface(sig)).numbers;
+  // In 4*2 the turn takes one mirror to the other. In 632 the half turn is a product.
+  assert.deepEqual(signs('4*2').toSorted(),[1,1,2,2]);
+  assert.deepEqual(new Set(signs('632')),new Set([1,2,-1]));
+  // One motion of 2222 is a product of three turns, and two walls are slides.
+  assert.deepEqual(signs('2222').toSorted(),[-1,0,0,1,2,3]);
+  for (const sig of catalog) {
+    const scene = surface(sig), { numbers, centers } = marks.setup(scene);
+    scene.walls.forEach(({ what, normal, outward },i) => {
+      const [x,y,z,order] = centers.slice(4*i,4*i+4), generator = scene.generators[numbers[i]-1];
+      if (generator) assert.deepEqual([generator.what.type,generator.what.order],[what.type,what.order],sig);
+      assert.equal(order>0,what.type==='turn',sig);
+      if (!order) return assert.ok(what.type!=='mirror' || numbers[i],sig);
+      // The turn has its mark on its wall, at the point that it keeps.
+      const point = [x,y,z];
+      assert.ok(Math.abs(dot(normal,point))<1e-5 && near(apply(outward,point),point),sig);
+    });
+  }
 });

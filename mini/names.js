@@ -11,6 +11,15 @@ const titles = {
   slide: 'Slide',
   limit: 'Horocycle',
 };
+// What it is, in the words of the full viewer. A turn also has its order.
+const kinds = {
+  mirror: 'mirror',
+  turn: '-fold rotation',
+  roto: '-fold rotoreflection',
+  glide: 'glide reflection',
+  slide: 'translation',
+  limit: 'rotation about a cusp',
+};
 const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f', halfFunnel: '|' };
 const orderText = (n) => (n === Infinity ? '∞' : n);
 const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅₆₇₈₉'[digit]);
@@ -99,7 +108,7 @@ export function placeName(place) {
   return named([word(place)], { shape, order, colors: [color] });
 }
 export const motionName = (type) => named([{ text: titles[type] }], { shape: type, colors: [] });
-export const motionTitle = ({ type, center, order }) => titles[type] + (center ? ' ×' + order : '');
+export const motionTitle = ({ type, center, order }) => (center ? order : '') + kinds[type];
 
 // Name the motions of any generating set after the places they keep.
 export function namesOf({ places }, generators) {

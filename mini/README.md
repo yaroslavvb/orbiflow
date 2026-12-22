@@ -6,14 +6,15 @@ Orbiflow Mini is a playground for simple code. The [full Orbiflow](https://yaros
 
 This directory is a complete 2D viewer. You can move it to an empty folder, run `npm ci && npm test && npm run build` there and open `dist/index.html` offline. The only build dependency is esbuild. The application runs on browser APIs and WebGL 2.
 
-Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book. Try `oo`, `∗∞∞∞∞`, `o` and `*532`. The View menu follows the geometry.
+Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book of famous ones. Try `oo`, `∗∞∞∞∞`, `o` and `*532`. The View menu follows the geometry.
 
-Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch again to catch the picture. You can put a finger down before lifting the Pencil and continue from there. A two-finger slide pans, a pinch zooms and a twist turns. Scroll with a trackpad to pan or use a mouse wheel to zoom. Shift + wheel turns. **Space** pauses the pattern while you move the camera. **G** shows generators.
+Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch again to catch the picture. You can put a finger down before lifting the Pencil and continue from there. A two-finger slide pans, a pinch zooms and a twist turns. Scroll with a trackpad to pan or use a mouse wheel to zoom. Shift + wheel turns. **Space** pauses the pattern while you move the camera. **G** shows the generators, a turn by the mark of its order and the others by the line of their wall.
 
 | Control | Press | Hold, right-click or press ↓ on the key |
 | --- | --- | --- |
 | Play | Start or stop moving | Choose a pace, aim with the dial or follow a named generator. Select it again to release it. |
 | Centre | Return to the chosen place, also **R** | Choose a corner, cone or other named place. Select it again to clear it. |
+| Book | Choose a famous surface | Choose from the whole catalog |
 | View | Choose a projection | Adjust Zoom, Reach or Pull where applicable, Turn, Centre and the Shutter, the part of each picture’s time that it stays open. |
 
 Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [radial projections](charts.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.

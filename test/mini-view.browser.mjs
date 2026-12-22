@@ -41,6 +41,17 @@ async function probe() {
     await field.fill('*642');
     await field.press('Enter');
     await page.waitForFunction(()=>mini.frame().view.sig==='*642');
+    // The book opens at the geometry of the surface. Its key, held, shows them all.
+    await page.click('#famous-key');
+    assert.equal(await page.innerText('.book [aria-pressed=true]'),'∗642');
+    await page.click('.book [title="Spherical"]');
+    await page.click('.book [data-sig="532"]');
+    await page.waitForFunction(()=>mini.frame().view.sig==='532');
+    assert.equal(await page.locator('.book').count(),0);
+    await page.click('#famous-key',{delay:620});
+    assert.equal(await page.locator('.catalog [data-sig]').count(),126);
+    await page.click('.catalog [data-sig="*642"]');
+    await page.waitForFunction(()=>mini.frame().view.sig==='*642');
     await page.click('#anim-pause');
     await page.click('#marks');
     assert.equal(await page.locator('#path-key').count(),0);
@@ -173,7 +184,7 @@ async function probe() {
     await page.click('#marks');
     assert.notEqual(new URL(page.url()).hash,old);
     assert.deepEqual(errors,[]);
-    console.log('Mini viewer OK. Cusp dye, family filter, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
+    console.log('Mini viewer OK. Cusp dye, the book, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
   } finally { await browser.close(); }
 }
 

@@ -1,14 +1,15 @@
-import { catalog } from '../catalog.js';
+import { catalog, famous } from '../catalog.js';
 import { fullLink } from '../view.js';
 import { paceCard, placeList, viewCard } from './cards.js';
-import { el, refresh } from './elements.js';
+import { each, el, refresh } from './elements.js';
 import { icon } from './icons.js';
 import { hold, panels } from './panels.js';
 import { solver } from './solver.js';
 import './style.css';
 
 const curvatures = { H: 'Hyperbolic', E: 'Euclidean', S: 'Spherical' };
-const signature = (sig) => sig.replaceAll('*', '∗');
+const books = { E: ['Wallpaper', 'bricks'], S: ['Spherical', 'globe'], H: ['Hyperbolic', 'disc'] };
+const signature = (sig) => sig.replace(/[*xi]/g, (mark) => ({ '*': '∗', x: '×', i: '∞' })[mark]);
 const price = (cost) => '$' + cost.toFixed(2);
 
 // The toolbar and what opens from it. Keys, shortcuts and links all read and
@@ -92,7 +93,9 @@ export function shell(viewer) {
     ),
     fullView,
   );
-  const book = menu('famous-key', icon('book'), 'Orbifold catalog', surfaces);
+  const book = menu('famous-key', icon('book'), 'Famous orbifolds', short, {
+    title: 'Famous orbifolds · Hold for the whole catalog',
+  });
   const bar = el(
     'div.bar.row',
     el('form.signature.row.grow', { onsubmit: enter }, field, cost, book),
@@ -169,9 +172,38 @@ export function shell(viewer) {
       },
       ...parts,
     );
-  function surfaces(heading) {
-    const keys = catalog.map((sig) => choice('sig', sig, state.scene.sig, signature(sig)));
-    return [heading, el('div.choices.catalog', ...keys)];
+  const surfaceKey = (sig) => choice('sig', sig, state.scene.sig, signature(sig));
+  const whole = { root: sheet, id: 'sheet', key: book, title: 'Orbifold catalog' };
+  whole.fill = (heading) => [heading, el('div.choices.catalog', ...catalog.map(surfaceKey))];
+  hold(book, (keyboard) => show(whole, keyboard));
+  // The famous surfaces of each geometry stand behind a tab, in groups. A line of
+  // a group is as long as its first one.
+  function short(_, close) {
+    let shown = state.scene.kind;
+    const tabs = Object.entries(books).map(([kind, [label, sign]]) =>
+      el('button', icon(sign, 26), {
+        role: 'tab',
+        label,
+        style: '--hue:' + famous[kind][0][0],
+        ariaSelected: () => kind === shown,
+        tabIndex: () => (kind === shown ? 0 : -1),
+        onclick() {
+          shown = kind;
+          refresh(sheet);
+        },
+      }),
+    );
+    const tray = ([hue, ariaLabel, keys]) => {
+      const style = `--hue:${hue};--columns:${keys.split('/')[0].split(' ').length}`;
+      const cells = keys.split(/[ /]/).map((sig) => (sig === '-' ? el('i') : surfaceKey(sig)));
+      return el('div.tray', { role: 'group', ariaLabel, title: ariaLabel, style }, ...cells);
+    };
+    const trays = each(
+      () => famous[shown],
+      (groups) => groups.map(tray),
+    );
+    const head = el('div.row', el('div.row.grow', { role: 'tablist' }, ...tabs), close);
+    return [el('div.book', head, el('div.trays.row', { role: 'tabpanel' }, trays))];
   }
   function layers() {
     const keys = state.prints.map(({ id, name }) => choice('print', id, state.print, name));
@@ -200,6 +232,7 @@ export function shell(viewer) {
       ['Hold shortcuts', 'Right-click or ↓'],
       ['Generators', 'G'],
       ['Pause animation', 'Space'],
+      ['Whole catalog', 'Hold the book'],
       ['Show controls', 'Esc'],
     ];
     return [heading, el('dl', ...rows.flatMap(([term, text]) => [el('dt', term), el('dd.muted', text)]))];
