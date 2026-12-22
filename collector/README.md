@@ -737,6 +737,7 @@ seen. It holds the doors in a real Chromium (and Playwright's WebKit) against a 
 | `tools/perf/bench-safari.mjs`, `eval-fleet.mjs --safari` | Safari through `safaridriver`, a local port (`eval-fleet` takes `--url` too) | yes | the driver's own session | no |
 | The night (`tools/jerk-daily`): `lab/m5-run.mjs` (his Chrome on the laptop), `lab/android-run.mjs` with the patched suite (his phone), `lab/play4x.mjs` (the mini) | 127.0.0.1 | yes on the laptop and the mini; no on the phone | a fresh profile or a browser context of the run's own (else the address's storage cleared); measured only when the page's endpoint reads `''`; the ingest path answered and every post counted | no |
 | `tools/perf/with-phone.mjs`, `tools/perf/preflight.mjs` | none | | | no |
+| `tools/page-twin.mjs` | the built page, at its live address among others, on a stand-in for the browser in Node | no, in the walks of a visitor | the page's own | no: every way out of the page is a line of the log and nothing is sent (`test/page-twin.test.js` has a real server that hears nothing) |
 
 **Who reads it** (from Node, not from a browser; left as they are: whether agents may read it is his to decide,
 `DESIGN_PRINCIPLES.md`):
