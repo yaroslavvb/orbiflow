@@ -16,7 +16,7 @@ import { euclidSubtype } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { printEdges } from './ghost-model.js';
 import { createSurfaceGuests } from './surface-guest.js';
-import { compute3dGhostStep, guestExposure, ghostExposureFields } from './surface-ghost.js';
+import { createSurfaceGhosts } from './surface-ghost.js';
 import { createSceneMeters } from './scene-meters.js';
 import { createPausedStars } from './paused-stars.js';
 import { createWavesProbe } from './waves-probe.js';
@@ -130,11 +130,16 @@ export function createPageFidelity(deps) {
     markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame, setTcDiscrepancy,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
-  // What a look at the picture found is told where it shows: the meter's line is painted again, and the episode hears of it.
+  // What the parts below tell the tracker (fidelity.js). Where it finds something in that, the meter's line is painted again and the episode hears of it.
   const tell = {
     pop() { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); },
-    /** (of what fidelity.sampleGhosting found of a step) */
-    ghost(found) {
+    /** A step of the picture, to be graded as the eye sees it on this screen. */
+    ghost(step) {
+      step.screenHz = syncMon.clockHz() || 60;
+      step.dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      step.isPhone = !!getFluidInitStats()?.isPhone;
+      step.edges = printEdges(page.print.kind);
+      const found = fidelity.sampleGhosting(step);
       if (!found?.counted) return;
       markMetaDirty();
       schedulePaintLatency(found.ghostFrames === 1);
@@ -149,96 +154,13 @@ export function createPageFidelity(deps) {
   });
   const pausedStars = createPausedStars({ meter, tell, isPageHiddenNow });
 
-  function resolveActive3dSnap() {
-    if (typeof isShown3 === 'function' && !isShown3()) return null;
-    const stage = getStage();
-    const surf = guests.canvas();
-    const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
-    const rectFallback = stage?.rect?.();
-    // The step is in CSS px: a canvas's own box first. Its buffer over the device's ratio is short of
-    // that wherever the renderer caps its pixels (a 921 px pane drawn 1588 wide read as 794).
-    const dimsOf = (el) => ({
-      w: el?.clientWidth > 0 ? el.clientWidth : el?.width > 0 ? el.width / dpr : (rectFallback?.width > 0 ? rectFallback.width : 340),
-      h: el?.clientHeight > 0 ? el.clientHeight : el?.height > 0 ? el.height / dpr : (rectFallback?.height > 0 ? rectFallback.height : 320),
-    });
-    if (surf.guest === 'zip') {
-      const zipView = guests.view('zip');
-      const zSt = zipView?.state?.() || null;
-      if (!zSt || !zSt.open || !Array.isArray(zSt.q)) return null;
-      const { w, h } = dimsOf(surf.canvas);
-      return { paneKey: 'zip', q: zSt.q.slice(), zoom: Number(zSt.zoom) || 1, margin: 1.02, w, h, ...guestExposure(zipView) };
-    }
-    if (surf.guest === 'unf') {
-      const { w, h } = dimsOf(surf.canvas);
-      const veiled = !!stage?.veiled?.()?.on;
-      const leadAttr = c3El?.parentElement?.querySelector?.('#unfview')?.dataset?.lead || '';
-      const cam = (veiled || (leadAttr && leadAttr !== 'none')) ? stage?.camera?.() : null;
-      // Whichever eye leads, the picture in the pane is the Unfold renderer's, and so is the exposure.
-      const unfView = guests.view('unf');
-      if (cam && Array.isArray(cam.q)) {
-        return { paneKey: 'unf', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02, w, h, ...guestExposure(unfView) };
-      }
-      const uSt = unfView?.state?.() || null;
-      const uView = uSt?.view;
-      if (!uSt || !uSt.open || !uView || !Array.isArray(uView.q)) return null;
-      return { paneKey: 'unf', q: uView.q.slice(), zoom: Number(uView.zoom) || 1, margin: 1.02, w, h, ...guestExposure(unfView) };
-    }
-    const cam = stage?.camera?.();
-    if (!cam || !Array.isArray(cam.q)) return null;
-    const w = rectFallback?.width > 0 ? rectFallback.width : dimsOf(c3El).w;
-    const h = rectFallback?.height > 0 ? rectFallback.height : dimsOf(c3El).h;
-    const b3 = stage?.blurInfo?.();
-    // A saved eye can turn behind flat printed tiles. Drop both ends of
-    // that camera interval, including the first frame on the way back.
-    if (b3?.screenFixed) return null;
-    return {
-      paneKey: 'gl3', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
-      w, h, blurActive: !!b3?.blurActive, blurTaps: Number(b3?.taps) || 0,
-      blurSteps: b3?.steps, blurSamples: b3?.samples,
-      // gl3 reports a single sample per camera pose when it couldn't
-      // gather the requested intermediate samples along the motion hull.
-      missingGather: b3?.taps > 1 && b3.moments >= 2 && b3.samples === b3.moments,
-    };
-  }
-
-  let prev3dView = null;
-  const forget3dView = () => { prev3dView = null; };
-  function sampleSurface3dGhosting(t, pace = null) {
-    const snap = resolveActive3dSnap();
-    if (!snap) { prev3dView = null; return null; }
-    const nowT = Number.isFinite(t) ? t : (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (!prev3dView || prev3dView.paneKey !== snap.paneKey || nowT <= prev3dView.t + 0.5 || nowT - prev3dView.t > 180) {
-      prev3dView = { ...snap, t: nowT };
-      return null;
-    }
-    const dtMs = pace && Number.isFinite(pace.stepSec) && pace.stepSec > 0
-      ? pace.stepSec * 1000
-      : Math.max(4, Math.min(250, nowT - prev3dView.t));
-    const { stepPx, zoomPx } = compute3dGhostStep(prev3dView, snap);
-    prev3dView = { ...snap, t: nowT };
-    if (!(stepPx > 0.1)) return null;
-    const fi = getFluidInitStats();
-    const ghostRes = fidelity.sampleGhosting({
-      stepPx, zoomPx, t: nowT, dtMs,
-      drawHz: syncMon.drawHz() || 60,
-      screenHz: syncMon.clockHz() || 60,
-      dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
-      isPhone: !!fi?.isPhone,
-      unblurredMarks: false,
-      ...ghostExposureFields(snap, stepPx),
-      missingGather: snap.missingGather,
-      spanPx: Math.min(snap.w > 0 ? snap.w : 800, snap.h > 0 ? snap.h : 600),
-      edges: printEdges(page.print.kind),
-    });
-    tell.ghost(ghostRes);
-    return ghostRes;
-  }
+  const surfaceGhosts = createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isShown3 });
 
   function recordFrame(stream, t, pace = null) {
     if (idleSleepCtrl?.isSleeping()) return;
     meterRecordFrame(stream, t, pace);
     if (stream === 'surface') {
-      sampleSurface3dGhosting(t, pace);
+      surfaceGhosts.frame(t, pace);
       const fstate = typeof getFstate === 'function' ? getFstate() : null;
       if (fstate) fstate.notifiedSurface3 = true;
       skipLog?.noteFrameRendered(null, {
@@ -249,7 +171,7 @@ export function createPageFidelity(deps) {
   }
 
   function endStreak(stream) {
-    if (!stream || stream === 'surface') forget3dView();
+    if (!stream || stream === 'surface') surfaceGhosts.reset();
     meterEndStreak(stream);
   }
 
@@ -304,8 +226,8 @@ export function createPageFidelity(deps) {
     deps, page, meter, isShown3, getStage, c3El, isDark, getSkipLog, isPageHiddenNow, guests,
   });
   const { sampleCadence, restScene, sampleScene } = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
-  const { sampleGhost } = createPatternGhost({
-    meter, tell, getPaneBridge, getPane, getFluidInitStats, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
+  const patternGhost = createPatternGhost({
+    meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, readWavesGl,
   });
 
   /**
@@ -323,7 +245,7 @@ export function createPageFidelity(deps) {
     isFluidNow: false, box: null, slidingNow: false,
     // measureCamera: the view before and now, how far that took the picture (fidelity-math.js; null: not measured), and the step in px, its zoom or its flow
     cameraStep: null, camMotion: null, stepPx: 0,
-    // sampleGhost: how much of that way its shutter was open for
+    // patternGhost: how much of that way its shutter was open for
     exposurePx: 0,
     // readChart: the chart, whether its picture ends at a circle, and the disc that it ends at (null: none)
     chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isRound: false, discMask: null,
@@ -615,7 +537,7 @@ export function createPageFidelity(deps) {
     governor.sample(f.t, skipRuns, { isFluid: fluidy() });
     readPicture(f);
     measureCamera(f);
-    sampleGhost(f);
+    patternGhost.frame(f);
     checkViewSwitch();
     readChart(f);
     measureTravel(f);

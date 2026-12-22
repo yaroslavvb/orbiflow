@@ -1,5 +1,6 @@
 // surface-ghost.js — the ghosts of a turn in the 3D panes (the Surface, Unfold, Zip it up): how far the picture went
 // since the frame before, and what of that way its renderer exposed.
+//   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest
 
 /**
  * Compute CSS-pixel step & zoom delta between two 3D camera orientations (`q`, `zoom`, viewport `w x h`).
@@ -73,4 +74,86 @@ export function ghostExposureFields(snap, stepPx) {
     return { blurActive: true, blurTaps: Math.max(2, step / snap.blurGap), blurPasses: 2, blurJitter: false, blurSteps };
   }
   return { blurActive: true, blurTaps: Number(snap.blurTaps) || 0, blurPasses: 1, blurJitter: false, blurSteps };
+}
+
+/**
+ * A pane's size in CSS px, the step's unit: a canvas's own box first. Its buffer over the device's ratio is short of
+ * that wherever the renderer caps its pixels (a 921 px pane drawn 1588 wide read as 794).
+ */
+function cssSize(el, rect) {
+  const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
+  const side = (client, buffer, box, plain) => (client > 0 ? client : buffer > 0 ? buffer / dpr : box > 0 ? box : plain);
+  return { w: side(el?.clientWidth, el?.width, rect?.width, 340), h: side(el?.clientHeight, el?.height, rect?.height, 320) };
+}
+
+/** Meters the ghosts of whichever 3D pane shows. An eye is a pane's view as its last frame had it: a turn `q`, a zoom, a size, and the renderer's word on the exposure. */
+export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isShown3 }) {
+  const { syncMon } = meter;
+
+  /** A guest's eye. Whichever eye leads, the picture in the pane is the guest's renderer's, and so is the exposure. */
+  const guestEye = (paneKey, { q, zoom, margin }, canvas, rect, view) => ({
+    paneKey, q: q.slice(), zoom: Number(zoom) || 1, margin: margin || 1.02, ...cssSize(canvas, rect), ...guestExposure(view),
+  });
+
+  function zipEye(canvas, rect) {
+    const view = guests.view('zip'), st = view?.state?.();
+    return st?.open && Array.isArray(st.q) ? guestEye('zip', { q: st.q, zoom: st.zoom }, canvas, rect, view) : null;
+  }
+
+  /** (the Surface's own camera leads while its veil is on, or where the view names it) */
+  function unfoldEye(stage, canvas, rect) {
+    const view = guests.view('unf'), veiled = !!stage?.veiled?.()?.on;
+    const lead = c3El?.parentElement?.querySelector?.('#unfview')?.dataset?.lead || '';
+    const cam = veiled || (lead && lead !== 'none') ? stage?.camera?.() : null;
+    if (Array.isArray(cam?.q)) return guestEye('unf', cam, canvas, rect, view);
+    const st = view?.state?.();
+    return st?.open && Array.isArray(st.view?.q) ? guestEye('unf', { q: st.view.q, zoom: st.view.zoom }, canvas, rect, view) : null;
+  }
+
+  function figureEye(stage, rect) {
+    const cam = stage?.camera?.();
+    if (!Array.isArray(cam?.q)) return null;
+    const b3 = stage.blurInfo?.();
+    // A saved eye can turn behind flat printed tiles. Drop both ends of
+    // that camera interval, including the first frame on the way back.
+    if (b3?.screenFixed) return null;
+    return {
+      paneKey: 'gl3', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
+      w: rect?.width > 0 ? rect.width : cssSize(c3El, rect).w, h: rect?.height > 0 ? rect.height : cssSize(c3El, rect).h,
+      blurActive: !!b3?.blurActive, blurTaps: Number(b3?.taps) || 0, blurSteps: b3?.steps, blurSamples: b3?.samples,
+      // gl3 reports a single sample per camera pose when it couldn't
+      // gather the requested intermediate samples along the motion hull.
+      missingGather: b3?.taps > 1 && b3.moments >= 2 && b3.samples === b3.moments,
+    };
+  }
+
+  function eyeNow() {
+    if (!isShown3()) return null;
+    const stage = getStage(), { canvas, guest } = guests.canvas(), rect = stage?.rect?.();
+    return guest === 'zip' ? zipEye(canvas, rect) : guest === 'unf' ? unfoldEye(stage, canvas, rect) : figureEye(stage, rect);
+  }
+
+  let last = null;
+  const reset = () => { last = null; };
+
+  function frame(t, pace = null) {
+    const from = last, eye = eyeNow();
+    last = eye;
+    if (!eye) return;
+    const now = Number.isFinite(t) ? t : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    eye.t = now;
+    if (!from || from.paneKey !== eye.paneKey || now <= from.t + 0.5 || now - from.t > 180) return;
+    const dtMs = pace && Number.isFinite(pace.stepSec) && pace.stepSec > 0
+      ? pace.stepSec * 1000
+      : Math.max(4, Math.min(250, now - from.t));
+    const { stepPx, zoomPx } = compute3dGhostStep(from, eye);
+    if (!(stepPx > 0.1)) return;
+    tell.ghost({
+      stepPx, zoomPx, t: now, dtMs, drawHz: syncMon.drawHz() || 60, unblurredMarks: false,
+      ...ghostExposureFields(eye, stepPx), missingGather: eye.missingGather,
+      spanPx: Math.min(eye.w > 0 ? eye.w : 800, eye.h > 0 ? eye.h : 600),
+    });
+  }
+
+  return { frame, reset };
 }
