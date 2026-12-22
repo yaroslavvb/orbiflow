@@ -96,64 +96,48 @@ export function installPenTapNormalizer({
   return { getStats: () => ({ made, dropped }) };
 }
 
-export function installPenHover({ $, rootEl, stage2, p2El }) {
-  const splitTop = (sel) => {
-    const out = [];
-    let depth = 0, from = 0;
-    for (let i = 0; i < sel.length; i++) {
-      const ch = sel[i];
-      if (ch === '(' || ch === '[') depth++;
-      else if (ch === ')' || ch === ']') depth--;
-      else if (ch === ',' && !depth) { out.push(sel.slice(from, i)); from = i + 1; }
-    }
-    out.push(sel.slice(from));
-    return out.map((x) => x.trim()).filter(Boolean);
-  };
-  let widened = false, penOn = false, ring = null, ringShown = false;
-  let lastX = NaN, lastY = NaN, lastAct = null, lastTarget = null;
-  const scaleOf = (act) => (act === 'tap' ? 26 / 14 : act === 'draw' ? 10 / 14 : 1);
-  const widen = () => {
-    if (widened) return 0;
-    widened = true;
-    let n = 0;
-    try {
-      for (const sheet of document.styleSheets) {
-        let rules = null;
-        try { rules = sheet.cssRules; } catch { rules = null; }
-        if (!rules) continue;
-        for (let i = rules.length - 1; i >= 0; i--) {
-          const r = rules[i];
-          if (!r || !r.media || !r.cssRules || String(r.conditionText || r.media.mediaText || '').replace(/\s+/g, '') !== '(hover:hover)') continue;
-          let at = i + 1;
-          for (const inner of r.cssRules) {
-            if (!inner.selectorText || !inner.style) continue;
-            const sel = splitTop(inner.selectorText).map((x) => `html.pen-hover ${x}`).join(', ');
-            try { sheet.insertRule(`${sel} { ${inner.style.cssText} }`, at); at++; n++; } catch { /* ignore */ }
-          }
+/** The parts of a list of selectors: a comma within brackets parts nothing. */
+function partsOf(sel) {
+  const out = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const ch = sel[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === ',' && !depth) { out.push(sel.slice(from, i)); from = i + 1; }
+  }
+  out.push(sel.slice(from));
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+const isHoverMedia = (r) => !!r && !!r.media && !!r.cssRules && String(r.conditionText || r.media.mediaText || '').replace(/\s+/g, '') === '(hover:hover)';
+/** The rules under `@media (hover: hover)` stand a second time, right after that block, for html.pen-hover: a tablet answers no to that question, and a pencil hovers over it all the same. */
+function widenHover() {
+  try {
+    for (const sheet of document.styleSheets) {
+      let rules = null;
+      try { rules = sheet.cssRules; } catch { rules = null; }
+      if (!rules) continue;
+      for (let i = rules.length - 1; i >= 0; i--) {
+        if (!isHoverMedia(rules[i])) continue;
+        let at = i + 1;
+        for (const inner of rules[i].cssRules) {
+          if (!inner.selectorText || !inner.style) continue;
+          const sel = partsOf(inner.selectorText).map((x) => `html.pen-hover ${x}`).join(', ');
+          try { sheet.insertRule(`${sel} { ${inner.style.cssText} }`, at); at++; } catch { /* ignore */ }
         }
       }
-    } catch { /* ignore */ }
-    return n;
-  };
-  const setPen = (on) => { if (on === penOn) return; penOn = on; if (on) widen(); rootEl.classList.toggle('pen-hover', on); };
-  const hideRing = () => {
-    if (ring && ringShown) {
-      ring.hidden = true;
-      ringShown = false;
-      lastTarget = null;
     }
-  };
-  const c3El = $('c3');
-  const pictures = new Set([$('c2'), p2El, c3El].filter(Boolean));
-  const actOf = (t) => {
-    if (!t) return '';
-    if (t.style.cursor === 'pointer') return 'tap';
-    // (the Fluid, the Jets and the Clocks with their pencil on; Draw with any tool but the hand, draw-ui.js)
-    const draws = t !== c3El && stage2 && (((stage2.dataset.print === 'fluid' || stage2.dataset.print === 'jets' || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
-      || (stage2.dataset.print === 'draw' && !!stage2.dataset.drawTool && stage2.dataset.drawTool !== 'hand'));
-    return draws ? 'draw' : '';
-  };
-  const applyTransform = (x, y, act) => {
+  } catch { /* ignore */ }
+}
+
+const RING_SIZES = { tap: 26 / 14, draw: 10 / 14 };
+/** The ring under the tip of a pencil held over a picture (page.css, .pen-ring). actOf(picture): what the tip would do there, 'tap', 'draw' or ''. */
+function createPenRing(actOf) {
+  let ring = null, over = null, lastX = NaN, lastY = NaN, lastAct = null;            // over: the picture it stands on; null while it is hidden
+  const make = () => { ring = document.createElement('div'); ring.className = 'pen-ring'; ring.setAttribute('aria-hidden', 'true'); ring.hidden = true; document.body.appendChild(ring); };
+  const place = (x, y) => {
+    const act = actOf(over);
     if (act !== lastAct) {
       lastAct = act;
       ring.dataset.act = act;
@@ -162,36 +146,60 @@ export function installPenHover({ $, rootEl, stage2, p2El }) {
     }
     lastX = x;
     lastY = y;
-    const s = scaleOf(act);
-    ring.style.transform = s === 1
-      ? `translate3d(${x}px, ${y}px, 0)`
-      : `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+    ring.style.transform = act in RING_SIZES
+      ? `translate3d(${x}px, ${y}px, 0) scale(${RING_SIZES[act]})`
+      : `translate3d(${x}px, ${y}px, 0)`;
+  };
+  return {
+    isShown: () => over !== null,
+    act: () => lastAct || '',
+    show(picture, x, y) {
+      if (!ring) make();
+      const hidden = !over;
+      over = picture;
+      place(x, y);
+      if (hidden) ring.hidden = false;
+    },
+    hide() { if (over) { ring.hidden = true; over = null; } },
+    /** What the tip would do over that picture may have changed under it. */
+    sync(picture) { if (over && picture === over) place(lastX, lastY); },
+  };
+}
+
+/** A pencil held over the page: the keys light under it as under a mouse, and a ring stands under its tip over the pictures. */
+export function installPenHover({ $, rootEl, stage2, p2El }) {
+  let widened = false, penOn = false;
+  const c3El = $('c3'), pictures = new Set([$('c2'), p2El, c3El].filter(Boolean));
+  const ring = createPenRing((t) => {
+    if (t.style.cursor === 'pointer') return 'tap';
+    // (the Fluid, the Jets and the Clocks with their pencil on; Draw with any tool but the hand, draw-ui.js)
+    const draws = t !== c3El && stage2 && (((stage2.dataset.print === 'fluid' || stage2.dataset.print === 'jets' || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
+      || (stage2.dataset.print === 'draw' && !!stage2.dataset.drawTool && stage2.dataset.drawTool !== 'hand'));
+    return draws ? 'draw' : '';
+  });
+  const setPen = (on) => {
+    if (on === penOn) return;
+    penOn = on;
+    if (on && !widened) { widened = true; widenHover(); }
+    rootEl.classList.toggle('pen-hover', on);
   };
   const onMove = (ev) => {
     if (ev.pointerType !== 'pen') return;
-    if (ev.buttons) { hideRing(); return; }
+    if (ev.buttons) { ring.hide(); return; }
     setPen(true);
-    const t = ev.target;
-    if (!pictures.has(t)) { hideRing(); return; }
-    if (!ring) { ring = document.createElement('div'); ring.className = 'pen-ring'; ring.setAttribute('aria-hidden', 'true'); ring.hidden = true; document.body.appendChild(ring); }
+    if (!pictures.has(ev.target)) { ring.hide(); return; }
     const cs = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : null;
     const pt = cs && cs.length > 0 ? cs[cs.length - 1] : ev;
-    lastTarget = t;
-    applyTransform(pt.clientX, pt.clientY, actOf(t));
-    if (!ringShown) { ring.hidden = false; ringShown = true; }
+    ring.show(ev.target, pt.clientX, pt.clientY);
   };
   // Listen in capture phase on both pointerrawupdate and pointermove so .pen-ring moves
   // immediately before any bubble-phase hit-testing runs.
   document.addEventListener('pointerrawupdate', onMove, { passive: true, capture: true });
   document.addEventListener('pointermove', onMove, { passive: true, capture: true });
-  document.addEventListener('pointerdown', (ev) => { hideRing(); if (ev.pointerType === 'touch') setPen(false); }, { passive: true, capture: true });
-  document.addEventListener('pointerout', (ev) => { if (ev.pointerType === 'pen' && !ev.relatedTarget) hideRing(); }, { passive: true });
-  window.addEventListener('blur', hideRing);
-  const syncHoverTarget = (t) => {
-    if (!ring || !ringShown || t !== lastTarget || !Number.isFinite(lastX)) return;
-    applyTransform(lastX, lastY, actOf(t));
-  };
-  const api = () => ({ on: penOn, widened, ring: ringShown, act: ring ? ring.dataset.act || '' : '' });
-  api.syncTarget = syncHoverTarget;
+  document.addEventListener('pointerdown', (ev) => { ring.hide(); if (ev.pointerType === 'touch') setPen(false); }, { passive: true, capture: true });
+  document.addEventListener('pointerout', (ev) => { if (ev.pointerType === 'pen' && !ev.relatedTarget) ring.hide(); }, { passive: true });
+  window.addEventListener('blur', () => ring.hide());
+  const api = () => ({ on: penOn, widened, ring: ring.isShown(), act: ring.act() });
+  api.syncTarget = ring.sync;
   return api;
 }
