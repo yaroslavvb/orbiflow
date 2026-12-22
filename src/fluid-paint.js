@@ -190,6 +190,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
   // colour (23:15: "when the time delayed copy appears, it's without sparkles"). What waits, what goes round, how
   // many at most and which emitter a copy's sparks fly from: stroke-round.js. A change of the fluid's piece (the
   // surface, a slider, the assignment) or a new start of its clock lets them all go.
+
   // The time a stroke is laid at, for its copies that run backwards. A symmetry that turns time round carries what is
   // laid at t into its offset less t, by the clock of the picture the copies stand in: the Jets' own under the Jets,
   // and over the Clocks the scrolls', which began with the page where the Jets' clock begins with the first stroke.
