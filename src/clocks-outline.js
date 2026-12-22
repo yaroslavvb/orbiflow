@@ -143,6 +143,27 @@ export function flatAll(g, pts, n) {
   g.lineTo(pts[0], pts[1]);
 }
 
+
+/**
+ * The band between the places x0 and x1 of a scroll's ladder, as one closed shape into the path g: along the left
+ * side from the one to the other, across, and back along the right side. [ka, kb]: the stretch of the ladder that
+ * the chart shows, which the shape lies in. `it`: the scroll as laid ({ pts, flat, back, limb }).
+ */
+export function band(g, it, M, x0, x1, ka, kb) {
+  const n = M.n, tip = M.tip, last = M.rl.length - 1, pts = it.pts;
+  if (it.flat) { flatRun(g, pts, n, tip + x0, tip + x1, true); flatRun(g, pts, n, tip - x1, tip - x0, false); return; }
+  if (it.back && it.limb) {
+    // (where a front's two ends are both hidden, the front itself is: the shape goes on along the limb there)
+    const back = it.back, limb = it.limb, la = [0], lb = [0];
+    limbRun(g, pts, n, tip + x0, tip + x1, true, back, limb);
+    if (limbPlace(pts, n, tip + x1, back, limb, la) && limbPlace(pts, n, tip - x1, back, limb, lb)) limbArc(g, limb, la[0], lb[0]);
+    limbRun(g, pts, n, tip - x1, tip - x0, false, back, limb);
+    if (limbPlace(pts, n, tip - x0, back, limb, la) && limbPlace(pts, n, tip + x0, back, limb, lb)) limbArc(g, limb, la[0], lb[0]);
+    return;
+  }
+  smoothRun(g, pts, n, tip + x0, tip + x1, true, ka === 0 ? -Infinity : tip + ka, kb === last ? Infinity : tip + kb);
+  smoothRun(g, pts, n, tip - x1, tip - x0, false, kb === last ? -Infinity : tip - kb, ka === 0 ? Infinity : tip - ka);
+}
 /** Whether the place (px, py) is inside the closed outline of the first n of the points pts (x, y pairs). */
 export function ptInPoly(px, py, pts, n) {
   let inside = false;

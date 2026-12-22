@@ -19,24 +19,25 @@
 //            against one another): the band as the rungs of a ladder, each small four-sided piece drawn where the
 //            chart puts it, cut off at a limb and laid in every tile. No scroll is left out because one of its
 //            points is not shown.
+//
+// The parts: which copies a picture shows (clocks-walk.js), where each scroll stands on the screen (clocks-layout.js), the
+// canvas painted from that (clocks-paint.js) or the mesh (clocks-mesh-gl.js), the sphere's shutter (clocks-shutter-gl.js), a
+// ball for the flat surfaces (clocks-ball-gl.js), and the scroll nearest to the pointer (clocks-nearest.js). Here: what
+// there is to draw, a frame by each of its ways, and the loop.
 
-import { apply3, mul3, invIso } from './tc-group.js';
-import { mulInto } from './hyp.js';
-import { onH, fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { apply3, mul3 } from './tc-group.js';
+import { fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
-import { tcGroup, tcLocate } from './tc-kernel.js';
+import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
 import { clockInk } from './ink-palette.js';
 export { clockInk };
-import { carrier, capAt } from './chart-carrier.js';
-import { peirceOf, peirceNear } from './peirce-table.js';
-import { smoothAll, smoothRun, flatRun, flatAll, turnTo, limbPlace, limbArc, limbRun, canonPoints, canonPaths, polyDist } from './clocks-outline.js';
-import { s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE } from './sphere-chart.js';
-import { drawSphereDiscRim } from './sphere-draw.js';
-import { EUCLID_RING_COPIES } from './euclid-chart.js';
-import { FRIEZE_PERIOD } from './euclid-rosette.js';
-const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
-import { clocksOn, clockCopies, walkPlaces, clockPhase, clockBack, clockColour, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
+import { carrier } from './chart-carrier.js';
+import { clocksOn, SCROLLS, CLOCK_PERIOD } from './clocks.js';
+import { createClocksWalk } from './clocks-walk.js';
+import { createClocksLayout } from './clocks-layout.js';
+import { createClocksPaint, kindsAt } from './clocks-paint.js';
+import { nearestScroll, nearestOnBall } from './clocks-nearest.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
@@ -44,92 +45,6 @@ import { createBallPainter } from './clocks-ball-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
-
-// What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
-// picture stands or moves: his note of Fri 11 Dec 2026, 11:54, "when I'm scrolling things are appearing and
-// disappearing", was also the copies that the first version left out while the picture moved.
-const MOST = 2400;          // copies drawn at most
-// (a scroll smaller than CLOCK_DOT, 4.2 px, is a round dot, one of CLOCK_WHOLE, 6 px, or more the scroll alone; its
-// outline grows from nothing at 5 px to its whole strength at CLOCK_EDGED, 8.5 px: clocks.js, clockBody and clockEdge)
-const DOT_FULL = 1.7;       // a dot is at its full strength from this size on, and fades away below it
-const LEAST_PX = 0.5;       // nothing smaller than this is drawn, nor walked beyond: a dot is gone by here
-const SIZES = 24;           // a canvas fills a path in one strength: the scrolls from CLOCK_DOT to CLOCK_EDGED are laid by size, in this many steps
-const FLAT_PX = 14;         // a scroll smaller than this is drawn with straight sides: its points are under a pixel and a half apart
-const FIT_PX = 48;          // a scroll smaller than this may be carried to the screen by six of its places (see `fit`)
-const FIT_TOL = 0.3;        // ... where that puts a seventh place within this many pixels of where the chart does
-const SLID_PX = 9;          // a scroll smaller than this, which that map bends by less than SLID_BEND of its reach, is laid as the
-const SLID_BEND = 0.1;      // scroll's own outline, stretched and slid (under a pixel off at its tips, on a figure 18 pixels across at most)
-const FADES = 16;           // how many strengths a dot can have
-const WALK_PAD = 140;       // the copies are walked this far beyond the picture's edge, and down to WALK_LEAST of the least
-const WALK_LEAST = 0.7;     // size drawn, so that the walk need not be made again until the picture has moved by REWALK_PX
-const REWALK_PX = WALK_PAD / 2;
-const UHP_PAD = 240;        // wider UHP walk margin cuts fast Play x16 rewalk frequency nearly in half while keeping 50% safety room (n-1213-085638)
-const UHP_REWALK = UHP_PAD / 2;
-const walkPad = (r, span, scale, side, basePad = WALK_PAD) => r * scale + basePad + Math.min(1.5 * side, 2 * (span || 0) * scale);
-const CUT_ROOM = 1.4;       // where the walk stopped at MOST, dots are gone by this many times the largest size it left out
-const AUDIT_PX = 2.5;       // a copy this large that one walk has and the next has not, in the picture, is counted (state().pops)
-// At distance d on the Poincaré disc the local scale can grow by exp(d).
-// Spend half the margin between the walk's smallest dot and a visible
-// jump, leaving room for the next swipe frame. M[8] is cosh(d).
-const DISC_REWALK_Z = Math.cosh(0.5 * Math.log(AUDIT_PX / (WALK_LEAST * LEAST_PX)));
-// A walk stopped by MOST has only CUT_ROOM between its smallest retained
-// centre and the drawing threshold. Refresh before an omitted dot can
-// grow through it. For the Klein projection put() scales as z^(-3/2).
-const CAPPED_DISC_Z = Math.cosh(Math.log(CUT_ROOM));
-const CAPPED_KLEIN_Z = Math.cosh(Math.log(CUT_ROOM) * 2 / 3);
-const TAU = 2 * Math.PI;
-const css = (c, a = 1) => `rgba(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])},${a})`;
-const tint = (dark, a) => (dark ? `rgba(255,255,255,${a})` : `rgba(20,30,45,${a})`);
-const FULL_RUNS = SCROLLS.map((M) => Object.freeze([0, M.rl.length - 1]));
-const chord = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
-
-/** Which of the scroll's outlines a scroll of this reach (css pixels) is drawn with: SCROLLS[1] (72 points along its line) down to SCROLLS[4] (12). */
-const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= CLOCK_WHOLE ? 3 : 4);
-/** Which of the SIZES steps a scroll of this reach is laid in, and the reach that stands for the step. */
-const sizeOf = (px) => Math.max(0, Math.min(SIZES - 1, Math.floor((SIZES * (px - CLOCK_DOT)) / (CLOCK_EDGED - CLOCK_DOT))));
-const sizePx = (b) => CLOCK_DOT + ((b + 0.5) * (CLOCK_EDGED - CLOCK_DOT)) / SIZES;
-/** How strong the scrolls of the step b are drawn; -1: those that are all there. */
-const strengthAt = (b) => (b < 0 ? 1 : clockBody(sizePx(b)));
-
-
-// The small scrolls' full parts are filled by the scrolls' size: one path for those that are all there, the last, and
-// one for each step of size below them.
-const pathFor = (paths, px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
-const fillSizes = (g, paths, ink) => { for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); } };
-
-/** Of the cell at q of cs (a cell round a branch point runs from the place cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it) the part between the places lo and hi, into the path g. */
-function cellPart(g, cs, q, lo, hi) {
-  const s0 = cs[q + 8], s1 = cs[q + 9], fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-  g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
-  g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
-}
-
-/** Smooth circular rim merge band for closed hyperbolic disc/Klein views (matching clocks-mesh-gl.js). */
-function paintRimRing2D(g, ring, rgb) {
-  const { cx, cy, Rpx, rStart, stops } = ring;
-  if (!(Rpx > 0) || !stops || !stops.length) return;
-  g.save();
-  g.beginPath();
-  g.arc(cx, cy, Rpx, 0, TAU);
-  if (rStart > 0.5) {
-    g.moveTo(cx + rStart, cy);
-    g.arc(cx, cy, rStart, 0, TAU, true);
-  }
-  const span = Rpx - rStart;
-  if (span > 1e-3 && typeof g.createRadialGradient === 'function') {
-    const grad = g.createRadialGradient(cx, cy, rStart, cx, cy, Rpx);
-    for (const s of stops) {
-      const t = Math.max(0, Math.min(1, (s.r - rStart) / span));
-      grad.addColorStop(t, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${s.w})`);
-    }
-    g.fillStyle = grad;
-  } else {
-    g.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-  }
-  g.fill();
-  g.restore();
-}
 
 /**
  * deps: { canvas, getModel(), getBase() (the surface's own piece), getPlan(model, base) → { tc } | null (the
@@ -150,32 +65,10 @@ export function createClocksView(deps) {
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
   let on = false, still = false, raf = 0, t0 = 0, held = null;
-  let set = null, setFor = null, copies = [], copyView = null, last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [] }, lastCls = null;
-  let laid = null, laidSet = null;         // (the scrolls' places on the screen, for the view that is up)
-  let copiesPose = null, laidPose = null;
-  const fScratch = new Float64Array(14), coScratch = new Float64Array(12), w3Scratch = [0, 0, 0, 0], o4Scratch = [0, 0, 0, 0], q3Scratch = [0, 0, 0], zbScratch = [0, 0], pmScratch = new Float64Array(9), auditQScratch = [0, 0, 0], walkTaken = new Set();
-  const sameViewPose = (p, W, H, zoom, chartKey, T, ox, oy) => {
-    if (!p || p.W !== W || p.H !== H || p.zoom !== zoom || p.chartKey !== chartKey) return false;
-    if (Math.abs(p.ox - ox) >= 5e-5 || Math.abs(p.oy - oy) >= 5e-5) return false;
-    const m = p.T;
-    for (let i = 0; i < 9; i++) if (Math.abs(m[i] - T[i]) >= 5e-6) return false;
-    return true;
-  };
-  const saveViewPose = (p, W, H, zoom, chartKey, T, ox, oy) => {
-    const out = p || { W: 0, H: 0, zoom: 0, chartKey: '', T: new Float64Array(9), ox: 0, oy: 0 };
-    out.W = W; out.H = H; out.zoom = zoom; out.chartKey = chartKey; out.ox = ox; out.oy = oy;
-    for (let i = 0; i < 9; i++) out.T[i] = T[i];
-    return out;
-  };
-  const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
-  const putBack = (a) => { const b = spare.get(a.length); if (b) b.push(a); else spare.set(a.length, [a]); };
-  const spareBytes = new Map(), takeBytes = (len) => { const b = spareBytes.get(len); return b && b.length ? b.pop() : new Uint8Array(len); };
-  let stamps = 0, pops = 0, popLast = null, lost = 0;         // (lost: audits that could not lay two walks over one another)
-  const neighbourhood = {};
+  let set = null, setFor = null, last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [] }, lastCls = null;
+  const walk = createClocksWalk(deps), layout = createClocksLayout(), paintScrolls = createClocksPaint(canvas);
   const figures = deps.pop && createFigureAudit(deps.layoutCheck);
   let rehearsing = false;
-  let walked = null;                                     // (the last walk: its picture's size and chart, and where its middle was, as a point of the piece's frame)
-  let lifts = null;                                      // (Peirce's square: each copy's outline in the square's own plane, kept while the sphere is not turned)
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)
   // (the sphere's shutter, which is the Clocks' own, and the picture it is given: clocks-shutter-gl.js)
   const shutter = createClocksShutter(canvas);
@@ -185,9 +78,6 @@ export function createClocksView(deps) {
   let ownSteps = 1, shutTravelPx = 0, shutAt = -Infinity, shutSharpOk = false;
   // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own: clocks-ball-gl.js)
   const ball = createBallPainter(canvas);
-  // (what does not change while the picture stands, kept as two pictures: the empty scrolls under the colour, their outlines over it)
-  const layer = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null);
-  let under = null, over = null, keptFor = null;
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   let animPrevMs = -Infinity, animCurrMs = -Infinity, cachedExpo = null, syncMotionOpen = 0, syncMotionMs = -Infinity;
   const resetAnimClock = () => { animPrevMs = animCurrMs = -Infinity; cachedExpo = null; };
@@ -223,37 +113,10 @@ export function createClocksView(deps) {
     return (cachedExpo = { ms: frameMs, open, dPhi, soft, nSlices, maxFrontPx, maxPx, shutter });
   }
 
-  const slidPool = [], itemPool = [];
-  /** The arrays of points of a layout that is done with, for the next one to use. */
-  function giveBack(L) {
-    if (!L) return;
-    if (L.slid) for (let i = 0; i < L.slid.length; i++) {
-      const list = L.slid[i];
-      if (!list) continue;
-      for (let j = 0; j < list.length && slidPool.length < 4000; j++) slidPool.push(list[j]);
-    }
-    for (const lists of [L.items, L.flats, ...L.faint]) for (const list of lists) for (const it of list || []) {
-      for (const a of [it.pts, it.pts3]) {
-        if (!a) continue;
-        let b = spare.get(a.length);
-        if (!b) spare.set(a.length, (b = []));
-        if (b.length < 4000) b.push(a);
-      }
-      // Recycle only records made by the plain path. Some clipped globe records
-      // also have no pts3, but carry a limb or a back mask into the next chart.
-      if (it.back) {
-        const b = spareBytes.get(it.back.length);
-        if (b) { if (b.length < 4000) b.push(it.back); } else spareBytes.set(it.back.length, [it.back]);
-        it.back = null;
-      }
-      if (typeof it.flat === 'boolean' && itemPool.length < 4000) { it.pts = null; it.runs = null; itemPool.push(it); }
-    }
-  }
-
   /** What there is to draw: { m, disc, F (frames) } with `set` made for it; or null, and `last.problem` says why. */
   function scene({ W, H }) {
     const m = deps.getModel(), disc = deps.getDisc();
-    last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [], kind: m ? m.kind : null, problem: '', pops, baked: baked > 0 };
+    last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [], kind: m ? m.kind : null, problem: '', pops: walk.pops, baked: baked > 0 };
     if (!on || !m || !disc || m.kind === 'B' || !(W > 2) || !(H > 2)) return null;
     if (isGeoStale(m)) { last.problem = 'stale geo'; return null; }
     const base = deps.getBase();
@@ -264,7 +127,7 @@ export function createClocksView(deps) {
     // leave alone: paint, below)
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
-      set = clocksOn(base, grp, tc); setFor = base; copiesPose = null; laidPose = null; resetAnimClock();
+      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); resetAnimClock();
     }
     if (!set) { last.problem = 'no room'; return null; }
     const F = pieceFrames(deps, m, base, tc);
@@ -272,1051 +135,69 @@ export function createClocksView(deps) {
     return F ? { m, disc, F, closed } : null;
   }
 
-  /**
-   * What a walk asks of each copy it comes to (clocks.js, clockCopies): how large the copy is drawn (its reach, css
-   * pixels), or 0 where the picture has no use for it. `walkBasePad`: how far beyond the picture's edge the walk goes;
-   * `ringX0`: on a frieze's ring, the place of the copy it begins at.
-   */
-  function copyWanted(C, T, W, H, walkBasePad, ringX0) {
-    const kind = set.kind, limb = C.limb, w3 = w3Scratch;
-    walkTaken.clear();
-    const taken = walkTaken, side = Math.max(W, H);
-    const eNegR = Math.exp(-set.r), uhpDownK = 1 - eNegR, uhpUpK = Math.exp(set.r) - 1, uhpXK = Math.sinh(set.r);
-    const uhpStepDownK = eNegR * (1 - Math.exp(-(set.span || 0))), span2 = 2 * (set.span || 0);
-    const ringHalf = C.ring ? (C.ring.ringHalf || DEFAULT_RING_HALF) : DEFAULT_RING_HALF;
-    return (M, centre) => {
-      if (kind === 'S') return 1;
-      if (C.ring) {
-        const dxRing = (T[0] * centre[0] + T[1] * centre[1] + T[2] * centre[2]) - ringX0;
-        if (dxRing < -ringHalf || dxRing >= ringHalf) return 0;
-      }
-      const st = C.put(T, centre, w3);
-      if (!st) return 0;
-      const sx = w3[0], sy = w3[1], px = set.r * w3[2];
-      if (!(px >= WALK_LEAST * LEAST_PX)) return 0;
-      // (behind a limb: wanted while the scroll may still reach round to the front)
-      if (st === 2 && limb && !(w3[3] > -(1.2 * px) / limb.R - 0.02)) return 0;
-      // (the margin: the scroll's own reach — including hyperbolic/Klein conformal growth — the room a walk is
-      // kept for, and how far the next copy's scroll may stand, so that even at extreme zoom an off-screen copy
-      // whose scroll reaches into the viewport is kept and walked through)
-      if (C.uhp) {
-        // In UHP a hyperbolic ball of radius r at height k above the horizon reaches k*(1-e^-r) down,
-        // k*(e^r-1) up, and k*sinh(r) sideways. Using the exact downward bound prevents runaway walks upward.
-        const k = w3[2], dDown = k * uhpDownK, dUp = k * uhpUpK, dX = k * uhpXK;
-        const padDown = dDown + walkBasePad + Math.min(1.5 * side, k * uhpStepDownK);
-        const padUp = dUp + walkBasePad + Math.min(Math.max(1.5 * side, 2 * dUp), span2 * k);
-        const padX = dX + walkBasePad + Math.min(Math.max(1.5 * side, 2 * dX), span2 * k);
-        if (!(sx > -padX && sx < W + padX && sy > -padDown && sy < H + padUp)) return 0;
-      } else {
-        const far = Math.max(px, C.reach(T, centre, set.r, w3[2]));
-        const pad = far + walkBasePad + Math.min(Math.max(1.5 * side, 2 * far), span2 * w3[2]);
-        if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
-      }
-      // (a chart that winds the plane round, as a frieze's ring does, shows many copies at one place: one of them is drawn)
-      if (!C.ring) {
-        const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
-        if (taken.has(spot)) return 0;
-        if (kind === 'H' && px >= 1.5) {
-          const spot2 = Math.floor(sx * 2) * 65536 + Math.floor(sy * 2);
-          if (taken.has(spot2)) return 0;
-          taken.add(spot2);
-        }
-        taken.add(spot);
-      }
-      return px;
-    };
-  }
-
-  /**
-   * The audit of a walk just made (`walked`) against the one before it (`was`): a copy large enough to see, inside the
-   * picture, that one walk has and the other has not, came or went at once. Counted, and told to the page's meter of pops.
-   *
-   * Which copy of the last walk is which of this one: on the plane and the sphere a copy keeps its place in
-   * the piece's frame. On the hyperbolic plane the picture is stood on another tile now and then, and the
-   * frame with it; there the last walk's copies are carried here by the picture's own motion since (the
-   * page's count of it, cameraMark): where a copy stood in the picture then, moved as the picture has moved,
-   * is where it stands now, and that place read in this walk's frame is the copy's place here (`cam`: that count).
-   */
-  function auditWalk(was, C, T, cam) {
-    const { stand, W, H, chartKey, list } = walked, kind = set.kind, w3 = w3Scratch;
-    if (!was || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
-    const here = kind === 'H' ? mul3(mul3(invIso('H', T), cam.M), was.toPic) : null, there = here ? invIso('H', here) : null;
-    const sameFrame = !here || (
-      Math.abs(here[0] - 1) < 1e-6 && Math.abs(here[4] - 1) < 1e-6 && Math.abs(here[8] - 1) < 1e-6
-      && Math.abs(here[1]) < 1e-6 && Math.abs(here[2]) < 1e-6 && Math.abs(here[5]) < 1e-6
-    );
-    const carriedInto = (X, p, o) => {
-      if (!X) return p;
-      const x = X[0] * p[0] + X[1] * p[1] + X[2] * p[2], y = X[3] * p[0] + X[4] * p[1] + X[5] * p[2];
-      o[0] = x; o[1] = y; o[2] = Math.sqrt(1 + x * x + y * y);
-      return o;
-    };
-    let gone = 0, most = 0, looked = 0;
-    const seenAt = (p) => {
-      const st = C.put(T, p, w3);
-      if (st !== 1) return 0;
-      const px = set.r * w3[2];
-      return px >= AUDIT_PX && w3[0] > 0 && w3[0] < W && w3[1] > 0 && w3[1] < H ? px : 0;
-    };
-    const least = Math.max(walked.cut, was.cut || 0);
-    // clockCopies.has() tests coordinates. At large z a small hyperbolic
-    // distance can span many coordinate cells, so test distance too.
-    const oldCut = kind === 'H' && C.rim && was.stand === stand && copyView ? Math.max(LEAST_PX, was.cut) : 0;
-    const accountedFor = (lst, q, node) => {
-      if (sameFrame && node && lst.hasNode && lst.hasNode(node)) return true;
-      if (lst.has(q)) return true;
-      if (kind !== 'H') return false;
-      // A fast pan can bring hundreds of dots up from below the rim's
-      // drawing cutoff. Test a candidate gain in the last displayed
-      // pose (a walk can span several frames) before the linear search.
-      // Even a perfect match there would not have drawn this copy.
-      if (lst === was.list && oldCut && C.put(copyView, q, w3) === 1 && set.r * w3[2] <= oldCut) return true;
-      const lim = 0.02 * Math.max(1, q[2]);
-      for (let i = 0; i < lst.length; i++) {
-        const p = lst[i].p, dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
-        if (Math.abs(dx) < lim && Math.abs(dy) < lim && (dx * dx + dy * dy - dz * dz) < 0.0004) return true;
-      }
-      return false;
-    };
-    for (const c of list) {
-      const px = seenAt(c.p);
-      if (!(px > least)) continue;
-      looked++;
-      if (!accountedFor(was.list, sameFrame ? c.p : carriedInto(there, c.p, auditQScratch), c.e)) { gone++; most = Math.max(most, px); }
-    }
-    const gained = gone;
-    // An empty walk can align without checking a single visible copy.
-    // If the last copy disappears, only the previous walk supplies one.
-    let eligible = looked > 0;
-    // (and those of the last walk that would be seen now: where each stands in this walk's frame)
-    for (const c of was.list) {
-      const p = sameFrame ? c.p : carriedInto(here, c.p, auditQScratch);
-      const px = seenAt(p);
-      if (!(px > least)) continue;
-      eligible = true;
-      if (!accountedFor(list, p, c.e)) { gone++; most = Math.max(most, px); }
-    }
-    // Many unmatched copies suggest a failed alignment. Count that gap in
-    // coverage separately, without claiming every copy on screen jumped.
-    const aligned = gone <= Math.max(6, 0.3 * looked);
-    if (!rehearsing) deps.copyCheck?.(aligned, eligible);
-    if (!aligned) lost++;
-    else if (gone) {
-      const change = { copies: gone, gained, lost: gone - gained, px: +most.toFixed(1) };
-      pops += gone; popLast = { ...change, at: now() };
-      if (!rehearsing) deps.pop?.({ kind: 'clocks-copies', ...change, px: most });
-    }
-  }
-
-  /**
-   * A scroll that is not large: seven places of its frame are carried to the screen (CLOCK_NODES). The map of the second
-   * order through the first six, into coScratch, puts the seventh somewhere: how far from where the chart puts it, css
-   * pixels. Within FIT_TOL the outline goes by that map (a fifth to a twentieth of the points to carry), and beyond it
-   * point by point. On the flat plane the map is the chart itself. Infinity: the chart does not show all of the seven, or
-   * puts one farther than the root of maxR2 from the first.
-   */
-  function fitMap(C, P, maxR2) {
-    const f = fScratch, co = coScratch, o4 = o4Scratch;
-    for (let k = 0; k < 7; k++) {
-      if (C.put(P, set.nodes[k], o4) !== 1) return Infinity;
-      if (k) { const dx = o4[0] - f[0], dy = o4[1] - f[1]; if (dx * dx + dy * dy > maxR2) return Infinity; }
-      f[2 * k] = o4[0]; f[2 * k + 1] = o4[1];
-    }
-    const a = CLOCK_NODES[5][0], cx = CLOCK_NODES[6][0], cy = CLOCK_NODES[6][1];
-    let miss = 0;
-    for (let d = 0; d < 2; d++) {
-      const c0 = f[d], c1 = (f[2 + d] - f[4 + d]) / 2, c3 = (f[2 + d] + f[4 + d]) / 2 - c0, c2 = (f[6 + d] - f[8 + d]) / 2, c4 = (f[6 + d] + f[8 + d]) / 2 - c0;
-      const c5 = (f[10 + d] - c0 - (c1 + c2) * a) / (a * a) - c3 - c4;
-      co[6 * d] = c0; co[6 * d + 1] = c1; co[6 * d + 2] = c2; co[6 * d + 3] = c3; co[6 * d + 4] = c4; co[6 * d + 5] = c5;
-      miss = Math.max(miss, Math.abs(c0 + c1 * cx + c2 * cy + c3 * cx * cx + c4 * cy * cy + c5 * cx * cy - f[12 + d]));
-    }
-    return miss;
-  }
-
-  /**
-   * The outline in the square's own plane, point after point along the ladder, each the nearest of its
-   * places to the one before (the left ends from rung to rung, each right end from its left one): what is
-   * near on the sphere stays near in the plane, whichever tiles the scroll lies over.
-   *
-   * Except round the chart's four branch points (on the sphere's equator, where the square's plane shows
-   * a full turn of the sphere as a half turn): a piece of the band that lies over one, or close by, has no
-   * one place in the plane. Those pieces (`near`) are cut into small cells, the smaller the closer to the
-   * point, and each cell is put where the chart puts it, by itself. Twelve numbers for a cell: its four corners, from
-   * where to where it lies along the ladder, and whether each of its two sides is a side of the band.
-   */
-  function liftInSquare(C, P, M, src) {
-    const n = src.length, q3 = q3Scratch, zb = zbScratch;
-    const L = new Float32Array(2 * n), X = new Float32Array(3 * n), rungs = M.rl.length, near = new Uint8Array(rungs), cells = [];
-    for (let i = 0; i < n; i++) { C.space(P, src[i], q3); X[3 * i] = q3[0]; X[3 * i + 1] = q3[1]; X[3 * i + 2] = q3[2]; }
-    const at = (i) => ((i % n) + n) % n;
-    const lift = (i, from) => {
-      q3[0] = X[3 * i]; q3[1] = X[3 * i + 1]; q3[2] = X[3 * i + 2];
-      if (from < 0) peirceOf(q3, zb); else peirceNear(q3, L[2 * from], L[2 * from + 1], zb);
-      L[2 * i] = zb[0]; L[2 * i + 1] = zb[1];
-    };
-    lift(M.tip, -1);
-    for (let k = 1; k < rungs; k++) {
-      const li = at(M.tip + k), ri = at(M.tip - k);
-      lift(li, at(M.tip + k - 1));
-      if (ri !== li) lift(ri, li);
-    }
-    // how near a place of the sphere is to a branch point: the least of its distances to the four (as chords)
-    const toBranch = (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2));
-    const pa = [0, 0, 0], pb = [0, 0, 0], pc = [0, 0, 0], pd = [0, 0, 0], cz = [0, 0, 0, 0, 0, 0, 0, 0];
-    // (the point of a piece at the part s along it and t across it, into o)
-    const inPiece = (ia, ib, ic, id, sg, tt, o) => {
-      const wa = (1 - sg) * (1 - tt), wb = sg * (1 - tt), wc = sg * tt, wd = (1 - sg) * tt;
-      let x = wa * X[3 * ia] + wb * X[3 * ib] + wc * X[3 * ic] + wd * X[3 * id], y = wa * X[3 * ia + 1] + wb * X[3 * ib + 1] + wc * X[3 * ic + 1] + wd * X[3 * id + 1], z = wa * X[3 * ia + 2] + wb * X[3 * ib + 2] + wc * X[3 * ic + 2] + wd * X[3 * id + 2];
-      const l = Math.sqrt(x * x + y * y + z * z) || 1;
-      o[0] = x / l; o[1] = y / l; o[2] = z / l;
-    };
-    const cut = (k, ia, ib, ic, id, s0, s1, t0, t1, depth, edge) => {
-      inPiece(ia, ib, ic, id, s0, t0, pa); inPiece(ia, ib, ic, id, s1, t0, pb); inPiece(ia, ib, ic, id, s1, t1, pc); inPiece(ia, ib, ic, id, s0, t1, pd);
-      const mx = pa[0] + pb[0] + pc[0] + pd[0], my = pa[1] + pb[1] + pc[1] + pd[1], mz = pa[2] + pb[2] + pc[2] + pd[2], ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
-      const size = Math.max(chord(pa, pc), chord(pb, pd)), gap = toBranch(mx / ml, my / ml);
-      if (depth < 22 && gap < 2.2 * size) {
-        // (in two, across its longer way: the pieces of a band are long across it and short along it)
-        const along = chord(pa, pb) + chord(pd, pc), across = chord(pa, pd) + chord(pb, pc);
-        if (along > across) { const sm = 0.5 * (s0 + s1); cut(k, ia, ib, ic, id, s0, sm, t0, t1, depth + 1, edge); cut(k, ia, ib, ic, id, sm, s1, t0, t1, depth + 1, edge); } else { const tm = 0.5 * (t0 + t1); cut(k, ia, ib, ic, id, s0, s1, t0, tm, depth + 1, edge); cut(k, ia, ib, ic, id, s0, s1, tm, t1, depth + 1, edge); }
-        return;
-      }
-      if (gap < 2.2 * size) {
-        // (the last cell, on the branch point itself: a small square about the point's own place in the
-        // plane, as far out as the cell's corners stand from it. The band covers all round such a point.)
-        const bx = Math.abs(mx) > Math.abs(my), bp = [bx ? Math.sign(mx) : 0, bx ? 0 : Math.sign(my), 0];
-        s2ToPeirce(bp, zb);
-        const zu = zb[0], zv = zb[1];
-        let far2 = 0;
-        for (const q of [pa, pb, pc, pd]) { peirceNear(q, zu, zv, zb); far2 = Math.max(far2, Math.abs(zb[0] - zu), Math.abs(zb[1] - zv)); }
-        cells.push(zu - far2, zv - far2, zu + far2, zv - far2, zu + far2, zv + far2, zu - far2, zv + far2, k + s0, k + s1, 0, 0);
-        return;
-      }
-      // (the cell's four corners in the plane: the first where the chart's own square has it, the others near it)
-      inPiece(ia, ib, ic, id, s0, t0, pa); peirceOf(pa, zb); cz[0] = zb[0]; cz[1] = zb[1];
-      inPiece(ia, ib, ic, id, s1, t0, pb); peirceNear(pb, cz[0], cz[1], zb); cz[2] = zb[0]; cz[3] = zb[1];
-      inPiece(ia, ib, ic, id, s1, t1, pc); peirceNear(pc, cz[2], cz[3], zb); cz[4] = zb[0]; cz[5] = zb[1];
-      inPiece(ia, ib, ic, id, s0, t1, pd); peirceNear(pd, cz[0], cz[1], zb); cz[6] = zb[0]; cz[7] = zb[1];
-      cells.push(cz[0], cz[1], cz[2], cz[3], cz[4], cz[5], cz[6], cz[7], k + s0, k + s1, edge && t0 === 0 ? 1 : 0, edge && t1 === 1 ? 1 : 0);
-    };
-    for (let k = 0; k + 1 < rungs; k++) {
-      const ia = at(M.tip + k), ib = at(M.tip + k + 1), ic = at(M.tip - k - 1), id = at(M.tip - k);
-      const mx = X[3 * ia] + X[3 * ib] + X[3 * ic] + X[3 * id], my = X[3 * ia + 1] + X[3 * ib + 1] + X[3 * ic + 1] + X[3 * id + 1], mz = X[3 * ia + 2] + X[3 * ib + 2] + X[3 * ic + 2] + X[3 * id + 2], ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
-      const size = Math.max(
-        Math.sqrt((X[3 * ia] - X[3 * ic]) ** 2 + (X[3 * ia + 1] - X[3 * ic + 1]) ** 2 + (X[3 * ia + 2] - X[3 * ic + 2]) ** 2),
-        Math.sqrt((X[3 * ib] - X[3 * id]) ** 2 + (X[3 * ib + 1] - X[3 * id + 1]) ** 2 + (X[3 * ib + 2] - X[3 * id + 2]) ** 2)
-      );
-      if (toBranch(mx / ml, my / ml) < 1.7 * size) near[k] = 1;
-    }
-    // (the pieces next to those are drawn both ways, as stretches of the band and in cells, so that the two
-    // meet with no gap; their sides are the band's)
-    for (let k = 0; k + 1 < rungs; k++) if (!near[k] && ((k > 0 && near[k - 1] === 1) || (k + 2 < rungs && near[k + 1] === 1))) near[k] = 2;
-    for (let k = 0; k + 1 < rungs; k++) if (near[k]) cut(k, at(M.tip + k), at(M.tip + k + 1), at(M.tip - k - 1), at(M.tip - k), 0, 1, 0, 1, 0, near[k] === 1);
-    return { L, near, cells: Float32Array.from(cells) };
-  }
-
-  /**
-   * The copies and their places on the screen for the picture as it is now: { W, H, dark, kind } with `laid` set,
-   * or null where there is nothing to draw. The places are worked out once for a view and kept while it stands;
-   * while the picture is moved they are worked out at every frame, the same copies in the same way.
-   */
-  function prepare(size = paneSize(), mesh = false) {
-    const t1 = now(), { W, H } = size, at = scene(size);
-    if (!at) return null;
-    const { disc, F } = at;
-    const kind = set.kind, dark = isDark();
-    const chart = kind === 'S' ? disc.sphereChart : '';
-    const C = carrier(disc, kind);
-    if (!C) { last.problem = 'no chart'; return null; }
-    const peirce = C.peirce, limb = C.limb;
-    // Torn/non-spherical piece charts (e.g. Riemann sphere in E) stay on the 2D path renderer.
-    if (mesh && C.pieces && kind !== 'S') return null;
-
-    // -- the copies the picture shows: walked from the copy under the middle. The walk is kept while the picture
-    // moves a little (the copies it found are a margin wider than the picture, and smaller than what is drawn), and
-    // made again when the picture has moved by REWALK_PX, or has another size, zoom or chart.
+  // (the picture being prepared, as the walk and the layout are told of it: one record, filled anew each time. `C`: the chart's
+  // carrier; `T`: the piece's frame to the picture; `chartKey`: the chart, and what moves its picture without moving the view;
+  // `onDisc`: on the Poincaré disc, with no deep camera; `travel`: the hyperbolic picture's own motion since the last walk)
+  const pic = Object.seal({ set: null, kind: '', disc: null, chart: '', C: null, F: null, T: null, W: 0, H: 0, mesh: false, closed: false, zoom: 1, chartKey: '', ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false });
+  /** That record for a picture of this size: `at`, what there is to draw (scene). */
+  function describe({ W, H }, { disc, F, closed }, C, mesh) {
+    const { kind } = set, { peirce } = C;
     // These camera moves change the projection without changing the model's matrix.
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
-    const chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '');
-    const zoom = deepNow ? deepNow.logZ : (disc.zoom || 1), ox = peirce ? peirce.ox : 0, oy = peirce ? peirce.oy : 0;
-    const w3 = w3Scratch, T = F.toPicM;
-    const travelBefore = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null, popsBefore = pops;
-    const isHypDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
-    if (!sameViewPose(copiesPose, W, H, zoom, chartKey, T, ox, oy)) {
-      const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
-      const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2, rpx = pv ? pv.Rpx : 0;
-      copiesPose = saveViewPose(copiesPose, W, H, zoom, chartKey, T, ox, oy);
-      // In the Poincaré disc, reuse the walked copy neighborhood across moderate zoom/pan steps
-      // within the WALK_PAD / WALK_LEAST margin instead of rewalking 2400 copies on every wheel tick.
-      const stand = isHypDisc
-        ? W + '|' + H + '|' + chartKey
-        : W + '|' + H + '|' + zoom + '|' + chartKey + '|' + midX.toFixed(1) + '|' + rpx.toFixed(1);
-      let again = !walked || walked.stand !== stand || walked.set !== set;
-      if (!again && isHypDisc) {
-        const zPrev = walked.zoom || 1;
-        if ((zPrev < 4 && zoom >= 4) || (zPrev >= 4 && zoom < 4)) again = true;
-        else if (zoom > zPrev && zoom / zPrev >= 1.35) again = true;
-        else if (zoom < zPrev) {
-          const outLimit = 1 + Math.min(0.25, (0.5 * REWALK_PX) / Math.max(100, walked.rpx || rpx || 300));
-          if (zPrev / Math.max(1e-6, zoom) >= outLimit) again = true;
-        }
-        if (!again && Math.hypot(midX - (walked.midX ?? midX), midY - (walked.midY ?? midY)) > REWALK_PX) again = true;
-      }
-      const walkBasePad = C.uhp ? UHP_PAD : WALK_PAD, rewalkLim = C.uhp ? UHP_REWALK : REWALK_PX;
-      if (!again && C.ring) {
-        again = !!(set.on && Math.abs(T[2] - (walked.ringTx || 0)) > 0.25);
-      } else if (!again && walked.ref) {
-        const s0 = disc.toScreen(fix0(kind, apply3(T, walked.ref)));
-        again = !s0 || ((s0[0] - midX) * (s0[0] - midX) + (s0[1] - midY) * (s0[1] - midY)) > rewalkLim * rewalkLim;
-      }
-      // A small mirrored tile can fold back to the centre repeatedly. Its
-      // position then says little about the motion of the visible copies.
-      // Refresh the walk before their travel exhausts the off-screen margin.
-      if (!again && kind === 'H' && walked.ref && deps.cameraTravel) {
-        const travel = travelBefore;
-        if (C.rim && walked.cut) again = travel[8] >= (C.rim.klein ? CAPPED_KLEIN_Z : CAPPED_DISC_Z);
-        else again = disc.chart === 'disc' && travel[8] >= DISC_REWALK_Z;
-        // In the half-plane a drag translates and scales the picture.
-        // A short trip of the centre can bring in an entire strip at one
-        // edge. Map the new viewport back to the previous walk. Its
-        // corners bound every side under the affine half-plane drag.
-        if (walked.corners) {
-          const back = invIso('H', travel);
-          for (const p of walked.corners) {
-            if (!C.put(back, p, w3)) { again = true; break; }
-            // The margin narrows towards the horizon. Leave half for the next step.
-            const pad = 0.5 * walkPad(set.r, set.span, w3[2], Math.max(W, H), walkBasePad);
-            if (w3[0] < -pad || w3[0] > W + pad || w3[1] < -pad || w3[1] > H + pad) {
-              again = true;
-              break;
-            }
-          }
-        }
-        if (!again) {
-          const at = apply3(walked.toPic, walked.ref);
-          const screen = disc.toScreen(onH(apply3(travel, at)));
-          again = !screen || ((screen[0] - midX) * (screen[0] - midX) + (screen[1] - midY) * (screen[1] - midY)) >= walkBasePad * walkBasePad;
-        }
-      }
-      if (again) {
-        // (from the copy in the middle of the picture; on a frieze's ring at 12 o'clock on the ring midline, avoiding
-        // the centre hole; on Riemann's sphere from more places, for the plane's infinity may stand in the middle,
-        // where every copy is too small to draw: walkPlaces, clocks.js)
-        const seeds = [];
-        let ref = null;
-        if (kind !== 'S') {
-          const places = C.ring ? [[C.ring.cx, C.ring.cy - C.ring.ringMid]] : walkPlaces(W, H, limb);
-          // The controls can leave the disc well to one side. Start at
-          // the same centre used to measure travel, even with a pane open.
-          if (!C.ring && (C.rim || pv)) places[0] = [midX, midY];
-          // At strong zoom a single tile can exceed the viewport; also seed the viewport corners
-          // so any neighbouring scroll intruding at an edge is reached directly without vanishing.
-          if (!C.ring && !limb && (disc.zoom || 1) >= 4) {
-            const uhpBottom = C.uhp
-              ? Math.min(H - 2, disc.hypGeom().y0 - 0.005 * disc.hypGeom().S) : H - 2;
-            const bot = Math.max(2, uhpBottom);
-            places.push([2, 2], [W - 2, 2], [W - 2, bot], [2, bot]);
-          }
-          places.forEach(([x, y], i) => {
-            const mid = disc.toPoint(x, y);
-            if (!mid || !mid.p) return;
-            const p = fix0(kind, apply3(F.toPieceM, mid.p)), loc = tcLocate(set.tc, p);
-            if (!i) ref = p;
-            seeds.push({ M: loc.g, vi: loc.vi });
-          });
-        }
-        const seedQ = C.ring ? (seeds[0] ? apply3(seeds[0].M, set.q) : set.q) : null;
-        const ringX0 = C.ring
-          ? ((set.on && ref ? 0 : (T[0] * seedQ[0] + T[1] * seedQ[1] + T[2] * seedQ[2])) + 1.37e-3)
-          : 0;
-        const was = walked, list = clockCopies(set, copyWanted(C, T, W, H, walkBasePad, ringX0), seeds, MOST, neighbourhood, true);
-        const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
-        // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
-        // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
-        walked = { stand, W, H, set, ref, ringTx: T[2], list, chartKey, zoom, midX, midY, rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
-        if (kind === 'H' && (disc.chart === 'uhp' || disc.chart === 'band')) {
-          // The horizon itself has no finite inverse. Step just inside
-          // the chart, past the v = .004 numerical limit of unproject. (The band has one at its head as well.)
-          const G = disc.hypGeom(), isBand = disc.chart === 'band', upright = isBand && G.upright;
-          const left = upright ? Math.max(0, G.xLeft + 0.005 * G.S) : 0, right = upright ? Math.min(W, G.xRight - 0.005 * G.S) : W;
-          const top = isBand && !upright ? Math.max(0, G.yTop + 0.005 * G.S) : 0, bottom = upright ? H : Math.min(H, G.y0 - 0.005 * G.S);
-          walked.corners = was?.stand === stand && was.corners ? was.corners : [
-            disc.toPoint(left, top).p, disc.toPoint(right, top).p,
-            disc.toPoint(left, bottom).p, disc.toPoint(right, bottom).p,
-          ];
-        }
-        auditWalk(was, C, T, cam);
-      }
-      // Keep the walk in its own frame. Use the single scratch matrix for each copy below instead of
-      // allocating a matrix and wrapper for every copy in every frame. Only state() needs the view later.
-      copies = walked.list;
-      copyView = Array.from(T);
-    }
-    // (dots are gone by the least size drawn; where the walk stopped at MOST, by what it left out and some room)
-    const cutScale = (isHypDisc && walked.zoom > 0) ? Math.max(1, zoom / walked.zoom) : 1;
-    const leastPx = Math.max(LEAST_PX, (walked.cut || 0) * cutScale), dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
-
+    pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
+    pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
+    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '');
+    pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
+    pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
+    pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
+  }
+  /** Where the scrolls stand on the screen. `popsBefore`: the walk's count of pops as this picture began. */
+  function layPicture(popsBefore) {
+    const { C, travel } = pic, audit = figures && !rehearsing && !C.pieces && (pic.kind === 'E' || travel) ? figures : null;
+    if (figures && !rehearsing && !audit) figures.reset();
+    layout.lay(pic, walk.copies, walk.leastPx(pic), audit);
+    const fault = audit && audit.finish(walk.walked, pic.T, C, pic.W, pic.H, travel, travel && deps.cameraTravel(), popsBefore !== walk.pops);
+    if (fault) deps.pop(fault);
+  }
+  /**
+   * The copies and their places on the screen for the picture as it is now: { W, H, dark, kind, chart, still, laid (clocks-layout.js),
+   * discClip (the circle the picture is cut at, or null), copies (how many), t1, tWalk, tLay (when it was begun, walked and
+   * laid) }, or null where there is nothing to draw. The places are worked out once for a view and kept while it stands;
+   * while the picture is moved they are worked out at every frame, the same copies in the same way.
+   */
+  function prepare(size = paneSize(), mesh = false) {
+    const t1 = now(), at = scene(size);
+    if (!at) return null;
+    const { kind } = set, dark = isDark(), C = carrier(at.disc, kind);
+    if (!C) { last.problem = 'no chart'; return null; }
+    // Torn/non-spherical piece charts (e.g. Riemann sphere in E) stay on the 2D path renderer.
+    if (mesh && C.pieces && kind !== 'S') return null;
+    describe(size, at, C, mesh);
+    const popsBefore = walk.pops, { chart } = pic;
+    walk.follow(pic);
     const tWalk = now();
-    // -- where the scrolls stand on the screen: worked out once for a view, since they do not move while it stands
-    if (!laid || !sameViewPose(laidPose, W, H, zoom, chartKey, T, ox, oy) || laidSet !== set || laid.mesh !== mesh) {
-      laidPose = saveViewPose(laidPose, W, H, zoom, chartKey, T, ox, oy); laidSet = set;
-      const audit = figures && !rehearsing && !C.pieces && (kind === 'E' || travelBefore);
-      if (figures && !rehearsing && !audit) figures.reset();
-      // (the last layout's arrays of points are used again: while the picture is dragged a layout is made at every
-      // frame, and hundreds of new arrays a frame are work for the browser's own housekeeping)
-      giveBack(laid);
-      const N0 = set.N, rim = Math.max(W, H), P2 = !mesh && typeof Path2D === 'function';
-      const mk = () => (P2 ? new Path2D() : null);
-      laid = {
-        // (both: scrolls drawn whole, filled and stroked; fill and edge: the pieces of scrolls drawn in pieces; sizes: the
-        // same three for the scrolls smaller than CLOCK_EDGED, one set for each step of their size; faint: for each kind
-        // of copy, the scrolls drawn in pieces that are not all there yet, by that step)
-        both: mk(), sizes: [], fill: mk(), edge: mk(), pole: mk(), poled: false, items: Array.from({ length: N0 }, () => []), faint: Array.from({ length: N0 }, () => []),
-        // (the scrolls drawn with straight sides, by kind of copy: their full parts change by a fraction of a pixel
-        // from frame to frame, and are kept as one path for each kind while that fraction is small: see paint)
-        flats: Array.from({ length: N0 }, () => []), flatKept: Array.from({ length: N0 }, () => null),
-        // (and those laid as the scroll's own outline stretched and slid: { lod, mat })
-        slid: Array.from({ length: N0 }, () => []),
-        instances: mesh && C.rigid ? Array.from({ length: N0 }, () => []) : null,
-        mesh, dotList: mesh ? Array.from({ length: N0 }, () => []) : null,
-        dots: Array.from({ length: N0 }, () => []), drawn: 0, dotted: 0, fitted: 0, parts: 0,
-        rimRing: at.closed && C.rim && set.cover > 0 ? clockRimRing(C.rim, set.r, leastPx, dotFull, W, H) : null,
-        rimCover: set.cover || 0,
-        frames: 0, stamp: ++stamps, leastPx, maxPx: 0,
-      };
-      const o4 = o4Scratch, q3 = q3Scratch, zb = zbScratch, canon = canonPaths(), co = coScratch;
-      const uhpDownL = C.uhp ? 1 - Math.exp(-set.r) : 0, uhpUpL = C.uhp ? Math.exp(set.r) - 1 : 0, uhpXL = C.uhp ? Math.sinh(set.r) : 0;
-      const tiles = peirce ? peirceVisibleTiles(peirce, 3.2 * (PEIRCE_TILE / 2)) : null;
-      // (Peirce's square: the outlines in the square's own plane stay while the sphere is not turned; a drag there slides the tiles)
-      const liftKey = peirce ? F.toPicM.map((x) => x.toFixed(6)).join(',') : '';
-      if (peirce && (!lifts || lifts.key !== liftKey || lifts.set !== set)) lifts = { key: liftKey, set, of: new Map() };
-      // (where a scroll of this size is laid: with all the others, or with those of its own step)
-      const laidIn = (px) => {
-        if (px >= CLOCK_EDGED || mesh) return laid;
-        const b = sizeOf(px);
-        return laid.sizes[b] || (laid.sizes[b] = { both: mk(), fill: mk(), edge: mk(), body: clockBody(sizePx(b)), line: limb ? clockBody(sizePx(b)) : clockEdge(sizePx(b)) });
-      };
-      // (a scroll drawn in pieces that is not all there yet has its full part filled in its own strength)
-      const itemsOf = (vi, px) => { if (mesh || px >= CLOCK_WHOLE) return laid.items[vi]; const b = sizeOf(px), kind = laid.faint[vi]; return kind[b] || (kind[b] = []); };
-      const dotAt = mesh
-        ? (vi, sx, sy, px, strength) => {
-          const fade = Math.max(0, Math.min(FADES - 1, Math.ceil(FADES * strength) - 1));
-          const r = px > 1.2 ? 0.5 * px : 0.6;
-          laid.dotList[vi].push(sx, sy, r, (fade + 1) / FADES);
-          laid.dotted++;
-        }
-        : (vi, sx, sy, px, strength) => {
-          // (a round dot, half the scroll's reach across at least, in one of FADES strengths)
-          const fade = Math.max(0, Math.min(FADES - 1, Math.ceil(FADES * strength) - 1)), kind = laid.dots[vi];
-          const path = kind[fade] || (kind[fade] = mk()), r = px > 1.2 ? 0.5 * px : 0.6;
-          if (path) { path.moveTo(sx + r, sy); path.arc(sx, sy, r, 0, TAU); }
-          laid.dotted++;
-        };
-      // Cull only wholly hidden caps.
-      const behind = capAt(kind, limb, set.r);
-      for (let ci = 0; ci < copies.length; ci++) {
-        // Most copies size down to a dot or miss the pane. Project the
-        // centre the walk already has before composing a whole matrix.
-        const c = copies[ci], st0 = C.put(T, c.p, o4);
-        if (!st0 || o4[3] < behind) continue;
-        const sx = o4[0], sy = o4[1], px = set.r * o4[2];
-        if (!(px >= leastPx)) continue;
-        if (!C.pieces && (sx < 0 || sx > W || sy < 0 || sy > H)) {
-          if (C.uhp) {
-            const k = o4[2], dDown = k * uhpDownL, dUp = k * uhpUpL, dX = k * uhpXL;
-            if (sx < -dX || sx > W + dX || sy < -dDown || sy > H + dUp) continue;
-          } else {
-            const far = C.reach(T, c.p, set.r, o4[2]);
-            if (sx < -far || sx > W + far || sy < -far || sy > H + far) continue;
-          }
-        }
-        // (a dot alone under CLOCK_DOT, and gone at leastPx; from there to CLOCK_WHOLE it goes as its scroll comes)
-        const body = clockBody(px), dot = body < 1 && st0 === 1 ? (1 - body) * Math.min(1, (px - leastPx) / (dotFull - leastPx)) : 0;
-        if (dot > 0 && !(laid.instances && body > 0)) {
-          if (peirce) {
-            // (a dot in every tile that shows it: the tiles of one kind are slid copies, those of the other turned half round)
-            peirceOf((C.space(T, c.p, q3), q3), zb);
-            for (const tl of tiles) {
-              const x = peirce.cx + peirce.S * ((tl.even ? tl.m * PEIRCE_TILE + zb[0] : tl.m * PEIRCE_TILE - zb[0]) + peirce.ox), y = peirce.cy - peirce.S * ((tl.even ? tl.n * PEIRCE_TILE + zb[1] : tl.n * PEIRCE_TILE - zb[1]) + peirce.oy);
-              if (x > -px && x < W + px && y > -px && y < H + px) dotAt(c.vi, x, y, px, dot);
-            }
-          } else dotAt(c.vi, sx, sy, px, dot);
-        }
-        if (!(body > 0)) continue;
-        // (the copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
-        const P = mulInto(pmScratch, T, c.M);
-        if (laid.instances) {
-          // On the ordinary plane, each copy of a given phase is an
-          // isometry of one scroll. Measure its axes in screen pixels.
-          if (!C.put(P, set.nodes[1], o4)) continue;
-          const a = (o4[0] - sx) / px, b = (o4[1] - sy) / px;
-          if (!C.put(P, set.nodes[3], o4)) continue;
-          const copies = laid.instances[c.vi];
-          if (!copies.length) {
-            const mat = { a: px, b: 0, c: 0, d: px, e: 0, f: 0 };
-            laid.slid[c.vi].push({ lod: px > 240 ? 0 : lodOf(px), px, mat });
-            if (dot > 0) laid.dotList[c.vi].push(0, 0, dotR(px), dot);
-          }
-          copies.push(a, (o4[0] - sx) / px, sx, b, (o4[1] - sy) / px, sy);
-          if (audit) figures.add(ci, sx, sy, px);
-          noteDrawn(px); laid.fitted++;
-          continue;
-        }
-        if (!C.pieces) {
-          // ---- a scroll drawn whole: its outline carried to the screen, then one smooth curve through it
-          // Use the finest outline (SCROLLS[0]) above 240 px on both 2D and WebGL so strong zoom matches across rest and motion.
-          const lod = px > 240 ? 0 : lodOf(px), src = set.bodies[lod], n = src.length;
-          let ok = true, pts;
-          if (px <= FIT_PX && fitMap(C, P, (0.25 * rim) * (0.25 * rim)) <= FIT_TOL) {
-            // A small scroll that the map hardly bends (its second-order part moves no point by SLID_BEND of the
-            // scroll's reach): the scroll's own outline, stretched and slid to its place by the browser in one
-            // step, with no point of it carried here. Most of the scrolls of a fine tiling are such, hundreds in
-            // a frame.
-            if (px < SLID_PX && canon && Math.abs(co[3]) + Math.abs(co[4]) + Math.abs(co[5]) < SLID_BEND * px && Math.abs(co[9]) + Math.abs(co[10]) + Math.abs(co[11]) < SLID_BEND * px) {
-              let sl = slidPool.length ? slidPool.pop() : null;
-              if (!sl) sl = { lod: 0, mat: { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0 }, px: 0 };
-              sl.lod = lod; sl.px = px;
-              sl.mat.a = co[1]; sl.mat.b = co[7]; sl.mat.c = co[2]; sl.mat.d = co[8]; sl.mat.e = co[0]; sl.mat.f = co[6];
-              const path = laidIn(px).both;
-              if (path) path.addPath(canon[lod], sl.mat);
-              laid.slid[c.vi].push(sl);
-              noteDrawn(px); laid.fitted++;
-              continue;
-            }
-            pts = take(2 * n);
-            const own = canonPoints()[lod], a0 = co[0], a1 = co[1], a2 = co[2], a3 = co[3], a4 = co[4], a5 = co[5], b0 = co[6], b1 = co[7], b2 = co[8], b3 = co[9], b4 = co[10], b5 = co[11];
-            for (let i = 0, e = 2 * n; i < e; i += 2) {
-              const x = own[i], y = own[i + 1], xx = x * x, yy = y * y, xy = x * y;
-              pts[i] = a0 + a1 * x + a2 * y + a3 * xx + a4 * yy + a5 * xy;
-              pts[i + 1] = b0 + b1 * x + b2 * y + b3 * xx + b4 * yy + b5 * xy;
-            }
-            laid.fitted++;
-          } else {
-            pts = take(2 * n);
-            // On a continuous chart even a long projected edge is valid at high zoom.
-            for (let i = 0; i < n; i++) {
-              if (C.put(P, src[i], o4) !== 1) { ok = false; break; }
-              pts[2 * i] = o4[0]; pts[2 * i + 1] = o4[1];
-            }
-          }
-          if (!ok) { putBack(pts); continue; }
-          if (audit) figures.add(ci, sx, sy, px);
-          const flat = px < FLAT_PX, runs0 = FULL_RUNS[lod], targetList = (flat ? laid.flats : laid.items)[c.vi];
-          const path0 = P2 ? laidIn(px).both : null;
-          if (path0) { if (flat) flatAll(path0, pts, n); else smoothAll(path0, pts, n); }
-          let it = itemPool.length ? itemPool.pop() : null;
-          if (!it) it = { lod: 0, px: 0, pts: null, runs: null, flat: false };
-          it.lod = lod; it.px = px; it.pts = pts; it.runs = runs0; it.flat = flat;
-          targetList.push(it);
-          noteDrawn(px);
-          continue;
-        }
-        // ---- a scroll drawn in pieces: every point where the chart puts it, with what is hidden told apart. One
-        // that fills the picture is drawn with the finest outline: a chart that hides and tears also bends.
-        const lod = (px > 240 || (mesh && kind === 'S' && set.r >= 0.45 && px > 80)) ? 0 : lodOf(px), M = SCROLLS[lod], src = set.bodies[lod], n = src.length;
-        if (peirce) {
-          const keyL = ci + '|' + lod;
-          let LL = lifts.of.get(keyL);
-          if (!LL) lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src)));
-          const L = LL.L, far = 0.3 * peirce.S * PEIRCE_TILE;
-          let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-          for (let i = 0; i < n; i++) { u0 = Math.min(u0, L[2 * i]); u1 = Math.max(u1, L[2 * i]); v0 = Math.min(v0, L[2 * i + 1]); v1 = Math.max(v1, L[2 * i + 1]); }
-          const cellsOn = [];
-          for (const tl of tiles) {
-            const mu = tl.m * PEIRCE_TILE, nv = tl.n * PEIRCE_TILE, sg = tl.even ? 1 : -1;
-            const bx = peirce.cx + peirce.S * (mu + peirce.ox), by = peirce.cy - peirce.S * (nv + peirce.oy), kx = peirce.S * sg, ky = -peirce.S * sg;
-            // (the cells round the branch points, each where this tile shows it)
-            const Cc = LL.cells;
-            for (let q = 0; q < Cc.length; q += 12) {
-              const x0 = bx + kx * Cc[q], y0 = by + ky * Cc[q + 1];
-              if (x0 < -80 || x0 > W + 80 || y0 < -80 || y0 > H + 80) continue;
-              cellsOn.push(x0, y0, bx + kx * Cc[q + 2], by + ky * Cc[q + 3], bx + kx * Cc[q + 4], by + ky * Cc[q + 5], bx + kx * Cc[q + 6], by + ky * Cc[q + 7], Cc[q + 8], Cc[q + 9], Cc[q + 10], Cc[q + 11]);
-            }
-            const xa = bx + kx * u0, xb = bx + kx * u1, ya = by + ky * v0, yb = by + ky * v1;
-            if (Math.max(xa, xb) < 0 || Math.min(xa, xb) > W || Math.max(ya, yb) < 0 || Math.min(ya, yb) > H) continue;
-            const pts = take(2 * n);
-            for (let i = 0; i < n; i++) { pts[2 * i] = bx + kx * L[2 * i]; pts[2 * i + 1] = by + ky * L[2 * i + 1]; }
-            const runs = layPieces(laidIn(px), M, pts, null, far, LL.near);
-            if (!runs.length) continue;
-            itemsOf(c.vi, px).push({ lod, px, pts, runs });
-            noteDrawn(px);
-          }
-          if (cellsOn.length) {
-            const cs = Float32Array.from(cellsOn), { fill: g, edge: e } = laidIn(px);
-            for (let q = 0; q < cs.length; q += 12) {
-              if (Math.abs(cs[q] - cs[q + 4]) + Math.abs(cs[q + 1] - cs[q + 5]) > far) { cs[q + 8] = cs[q + 9] = -1; continue; }   // (a cell the chart tears: left out)
-              if (e && cs[q + 10]) { e.moveTo(cs[q], cs[q + 1]); e.lineTo(cs[q + 2], cs[q + 3]); }
-              if (e && cs[q + 11]) { e.moveTo(cs[q + 6], cs[q + 7]); e.lineTo(cs[q + 4], cs[q + 5]); }
-              // (each corner most of a pixel out from the cell's middle: neighbouring cells, which the chart bends a
-              // little differently, then overlap by a hair instead of leaving a hairline between them)
-              const mx = 0.25 * (cs[q] + cs[q + 2] + cs[q + 4] + cs[q + 6]), my = 0.25 * (cs[q + 1] + cs[q + 3] + cs[q + 5] + cs[q + 7]);
-              for (let v = 0; v < 8; v += 2) { const dx = cs[q + v] - mx, dy = cs[q + v + 1] - my, l = Math.sqrt(dx * dx + dy * dy) || 1; cs[q + v] += (0.8 * dx) / l; cs[q + v + 1] += (0.8 * dy) / l; }
-              if (g) { g.moveTo(cs[q], cs[q + 1]); g.lineTo(cs[q + 2], cs[q + 3]); g.lineTo(cs[q + 4], cs[q + 5]); g.lineTo(cs[q + 6], cs[q + 7]); }
-            }
-            itemsOf(c.vi, px).push({ lod, px, cells: cs, kept: null });
-          }
-          continue;
-        }
-        const pts = take(2 * n), pts3 = mesh && kind === 'S' && chart === 'globe' ? take(3 * n) : null, back = takeBytes(n);
-        let shown = 0;
-        for (let i = 0; i < n; i++) {
-          const st = C.put(P, src[i], o4);
-          pts[2 * i] = o4[0]; pts[2 * i + 1] = o4[1];
-          if (pts3) { C.space(P, src[i], q3); pts3[3 * i] = q3[0]; pts3[3 * i + 1] = q3[1]; pts3[3 * i + 2] = q3[2]; }
-          back[i] = st === 1 ? 0 : st === 2 ? 1 : 2;
-          if (st === 1) shown++;
-        }
-        if (!shown) {
-          putBack(pts);
-          if (pts3) putBack(pts3);
-          continue;
-        }
-        if (limb && chart !== 'lambert') {
-          // (behind a limb: the whole ladder is one stretch, and what is hidden of it lies along the limb)
-          const whole = kind === 'S' && shown === n;
-          const use3d = !!(pts3 && (!whole || set.r >= 0.45));
-          if (pts3 && !use3d) putBack(pts3);
-          const it = { lod, px, pts, pts3: use3d ? pts3 : null, runs: [0, M.rl.length - 1], back: whole ? null : back, limb };
-          const L = laidIn(px);
-          if (!mesh && !whole) layLimb(L, M, it);
-          if (whole && L.fill) {
-            // A fully visible globe scroll has the same cubic outline for its empty band and its edge.
-            // Start at the same tip and keep each in drawing order so translucent neighbours blend once.
-            const path = new Path2D();
-            smoothRun(path, pts, n, M.tip, M.tip + n, true);
-            L.fill.addPath(path);
-            L.edge.addPath(path);
-          }
-          itemsOf(c.vi, px).push(it);
-          noteDrawn(px);
-          continue;
-        }
-        const runs = layPieces(laidIn(px), M, pts, back, chart === 'lambert' ? 0.65 * limb.R : Math.max(4 * rim, 2 * px));
-        if (!runs.length) continue;
-        itemsOf(c.vi, px).push({ lod, px, pts, runs });
-        noteDrawn(px);
-      }
-      if (audit) {
-        const fault = figures.finish(walked, T, C, W, H, travelBefore, travelBefore && deps.cameraTravel(), popsBefore !== pops);
-        if (fault) deps.pop(fault);
-      }
-    }
-    return { W, H, dark, kind, chart, discClip: (chart === 'projdisc' || chart === 'lambert') ? limb : null, t1, tWalk, tLay: now(), copies: copies.length };
+    if (layout.stale(pic)) layPicture(popsBefore);
+    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: (chart === 'projdisc' || chart === 'lambert') ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: now() };
   }
 
-  /** One scroll more is laid, of this size. */
-  const noteDrawn = (px) => { if (px > laid.maxPx) laid.maxPx = px; laid.drawn++; };
-
-  /**
-   * A scroll drawn in pieces: which stretches of its ladder the chart shows, as pairs of rungs [from, to, from, to…]
-   * (`runs`), with the empty band of each stretch laid into L.fill and its two sides into L.edge. `back`: for each
-   * point of the outline, 0 shown, 1 behind a limb (its place is then on the limb), 2 nowhere; null: all shown.
-   * `far`: a piece of the band with a side longer than this is torn by the chart, and left out (0: none is).
-   * `skip`: the pieces that are drawn some other way (Peirce's square: in cells, round a branch point).
-   * A piece of the band, between a rung and the next, is drawn where one of its corners at least is shown and none
-   * is nowhere; a side of it, where one of its two ends is shown.
-   */
-  function layPieces(L, M, pts, back, far, skip = null) {
-    const n = M.n, tip = M.tip, last = M.rl.length - 1, runs = [];
-    const at = (i) => ((i % n) + n) % n;
-    let from = -1;
-    for (let k = 0; k <= last; k++) {
-      let ok = k < last && !(skip && skip[k] === 1);
-      if (ok) {
-        const a = at(tip + k), b = at(tip + k + 1), c = at(tip - k - 1), d = at(tip - k);
-        if (back && ((back[a] && back[b] && back[c] && back[d]) || back[a] === 2 || back[b] === 2 || back[c] === 2 || back[d] === 2)) ok = false;
-        else if (far > 0) {
-          const ax = pts[2 * a], ay = pts[2 * a + 1], bx = pts[2 * b], by = pts[2 * b + 1], cx = pts[2 * c], cy = pts[2 * c + 1], dx = pts[2 * d], dy = pts[2 * d + 1];
-          if (Math.abs(ax - bx) + Math.abs(ay - by) > far || Math.abs(ax - dx) + Math.abs(ay - dy) > far || Math.abs(cx - bx) + Math.abs(cy - by) > far || Math.abs(cx - dx) + Math.abs(cy - dy) > far) ok = false;
-        }
-      }
-      if (ok) { if (from < 0) from = k; } else if (from >= 0) { runs.push(from, k); from = -1; }
-    }
-    const g = L.fill, e = L.edge;
-    for (let r = 0; r < runs.length; r += 2) {
-      const ka = runs[r], kb = runs[r + 1];
-      if (g) band(g, { pts }, M, ka, kb, ka, kb);
-      if (!e) continue;
-      // the two sides: on each, the stretches whose steps have an end shown
-      for (let side = 0; side < 2; side++) {
-        const lo = side ? (kb === last ? -Infinity : tip - kb) : (ka === 0 ? -Infinity : tip + ka), hi = side ? (ka === 0 ? Infinity : tip - ka) : (kb === last ? Infinity : tip + kb);
-        let open = -1;
-        for (let k = ka; k <= kb; k++) {
-          // (the step from the rung k to the next, on this side: from the place p to the place q round the outline)
-          const p = side ? tip - k - 1 : tip + k, q = p + 1;
-          const seen = k < kb && !(back && back[at(p)] && back[at(q)]);
-          if (seen) { if (open < 0) open = k; } else if (open >= 0) {
-            if (side) smoothRun(e, pts, n, tip - k, tip - open, true, lo, hi); else smoothRun(e, pts, n, tip + open, tip + k, true, lo, hi);
-            open = -1;
-          }
-        }
-      }
-    }
-    return runs;
-  }
-
-  /**
-   * The band between the places x0 and x1 of a scroll's ladder, as one closed shape into the path g: along the left
-   * side from the one to the other, across, and back along the right side. [ka, kb]: the stretch of the ladder that
-   * the chart shows, which the shape lies in. `it`: the scroll as laid ({ pts, flat, back, limb }).
-   */
-  function band(g, it, M, x0, x1, ka, kb) {
-    const n = M.n, tip = M.tip, last = M.rl.length - 1, pts = it.pts;
-    if (it.flat) { flatRun(g, pts, n, tip + x0, tip + x1, true); flatRun(g, pts, n, tip - x1, tip - x0, false); return; }
-    if (it.back && it.limb) {
-      // (where a front's two ends are both hidden, the front itself is: the shape goes on along the limb there)
-      const back = it.back, limb = it.limb, la = [0], lb = [0];
-      limbRun(g, pts, n, tip + x0, tip + x1, true, back, limb);
-      if (limbPlace(pts, n, tip + x1, back, limb, la) && limbPlace(pts, n, tip - x1, back, limb, lb)) limbArc(g, limb, la[0], lb[0]);
-      limbRun(g, pts, n, tip - x1, tip - x0, false, back, limb);
-      if (limbPlace(pts, n, tip - x0, back, limb, la) && limbPlace(pts, n, tip + x0, back, limb, lb)) limbArc(g, limb, la[0], lb[0]);
-      return;
-    }
-    smoothRun(g, pts, n, tip + x0, tip + x1, true, ka === 0 ? -Infinity : tip + ka, kb === last ? Infinity : tip + kb);
-    smoothRun(g, pts, n, tip - x1, tip - x0, false, kb === last ? -Infinity : tip - kb, ka === 0 ? Infinity : tip - ka);
-  }
-
-  /**
-   * The full parts of the small scrolls of one kind, by the scrolls' size (pathFor). `parts`: for each fineness, the
-   * stretches [from, to] of its ladder. The scrolls of `flats` have points of their own; to those of `slid` the part of
-   * the scroll's own outline, laid once for each fineness, is stretched and slid.
-   */
-  function smallParts(flats, slid, parts) {
-    const paths = [];
-    for (const it of flats) {
-      const M = SCROLLS[it.lod];
-      for (const [lo, hi] of parts[it.lod]) if (hi > lo + 1e-9) band(pathFor(paths, it.px), it, M, lo, hi, 0, M.rl.length - 1);
-    }
-    if (slid.length) slidParts(paths, slid, parts);
-    return paths;
-  }
-  function slidParts(paths, slid, parts) {
-    const own = SCROLLS.map((M, lod) => {
-      let q = null;
-      for (const [lo, hi] of parts[lod]) if (hi > lo + 1e-9) band(q || (q = new Path2D()), { pts: canonPoints()[lod], flat: true }, M, lo, hi, 0, M.rl.length - 1);
-      return q;
-    });
-    for (const it of slid) if (own[it.lod]) pathFor(paths, it.px).addPath(own[it.lod], it.mat);
-  }
-
-  /** Scrolls whose part between two fronts lies over a globe's far point (`over`: the scroll, its model and the two places, one scroll after another), each filled by itself, inside out: see layLimb. */
-  function fillInsideOut(g, over) {
-    for (let q = 0; q < over.length; q += 4) {
-      const it = over[q], M = over[q + 1], lim = it.limb;
-      g.beginPath();
-      band(g, it, M, over[q + 2], over[q + 3], 0, M.rl.length - 1);
-      g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
-      g.fill('evenodd');
-    }
-  }
-
-  /**
-   * A scroll that passes behind a limb: its empty band into L.fill (what the globe shows of it), and into L.edge
-   * its two sides where they are shown: each stretch of a side whose steps have an end in front of the limb.
-   */
-  function layLimb(L, M, it) {
-    const n = M.n, tip = M.tip, last = M.rl.length - 1, back = it.back, pts = it.pts, e = L.edge, limb = it.limb;
-    const at = (i) => ((i % n) + n) % n;
-    // The point of the globe that is farthest from the eye, right behind the middle of the limb: does the scroll lie
-    // over it? Where it does, the hidden part of the outline goes all the way round the limb, and what the outline
-    // then encloses on the screen is everything but the scroll. It lies over it where a rung with both ends hidden
-    // passes through the middle of the limb: where its two ends, on the limb, stand opposite one another. `it.pole`:
-    // that place on the ladder. (A front that has passed it has the far point in the full part: `band`'s callers
-    // then turn the shape inside out, by drawing the whole limb with it.)
-    const ang = (i) => Math.atan2(pts[2 * i + 1] - limb.cy, pts[2 * i] - limb.cx);
-    for (let k = 0; k < last && it.pole === undefined; k++) {
-      const a = at(tip + k), b = at(tip + k + 1), c = at(tip - k - 1), d = at(tip - k);
-      if (!(back[a] && back[b] && back[c] && back[d])) continue;
-      // (how far apart the two ends of the rung stand on the limb, from this rung to the next: it passes a half turn?)
-      const la = ang(a), ra = ang(d), d0 = turnTo(ra, la), d1 = d0 + turnTo(la, ang(b)) - turnTo(ra, ang(c));
-      for (const half of [Math.PI, -Math.PI]) {
-        if ((d0 - half) * (d1 - half) <= 0 && d1 !== d0) { it.pole = k + (half - d0) / (d1 - d0); break; }
-      }
-    }
-    if (it.pole !== undefined && L.pole) { band(L.pole, it, M, 0, last, 0, last); L.pole.moveTo(limb.cx + limb.R, limb.cy); L.pole.arc(limb.cx, limb.cy, limb.R, 0, TAU); L.poled = true; } else if (L.fill) band(L.fill, it, M, 0, last, 0, last);
-    if (!e) return;
-    // (round the outline once, from the foot's tip: the steps with an end shown, in stretches)
-    let open = -1;
-    for (let q = 0; q <= n; q++) {
-      const seen = q < n && !(back[at(tip + q)] && back[at(tip + q + 1)]);
-      if (seen) { if (open < 0) open = q; } else if (open >= 0) { limbRun(e, pts, n, tip + open, tip + q, true, back, it.limb); open = -1; }
-    }
-  }
-
-  /**
-   * What each kind of copy shows at the time t: its part of the period, its colour, and (`spans`) between which two
-   * places on each ladder it is full. Halfway through its period a band is full, and every scroll of the still print
-   * stands there, whatever offset in time its copy has.
-   */
-  function kindsAt(t, spans = false, expo = null) {
-    const cls = [], phases = [], inks = [];
-    const useSweep = !!(expo && expo.dPhi > 1e-6 && expo.nSlices > 0);
-    for (let v = 0; v < set.N; v++) {
-      // Several group elements can have the same offset or show the same colour.
-      // Only the offset moves the fill front, and which way time runs. Keep the class order for painting.
-      const back = !still && clockBack(set, v), offset = (still || !set.m ? 0 : 2 * set.vals[v].t) + (back ? 1 : 0), colour = clockColour(set, v);
-      if (!phases[offset]) {
-        const ph = still ? 0.5 : clockPhase(set, v, t);
-        if (useSweep) {
-          const sw = (back ? fillSweepBack : fillSweep)(ph, expo.dPhi, expo.soft, expo.nSlices);
-          phases[offset] = {
-            ph,
-            part: sw.part,
-            span: spans ? SCROLLS.map((M) => fillRungs(ph, M)) : null,
-            sweep: spans ? SCROLLS.map((M) => sweepRungs(sw, M)) : null,
-          };
-        } else {
-          phases[offset] = { ph, part: fillShare(ph), span: spans ? SCROLLS.map((M) => fillRungs(ph, M)) : null, sweep: null };
-        }
-      }
-      const { ph, part, span, sweep } = phases[offset];
-      const ink = inks[colour] ??= clockInk(set.n, colour);
-      cls.push({ ph, ink, part, colour, span, sweep, back });
-    }
-    return cls;
-  }
-
-  /**
-   * Every scroll that is laid, empty: a faint tint, a small one's as strong as the scroll is there. (laid.pole: a scroll
-   * that lies over a globe's far point, drawn inside out; see layLimb)
-   */
-  function fillEmpties(h, dark) {
-    // SC7: when still (Scrolls), full-size scrolls (s === laid, body === 1) are wholly covered by the opaque fill after it.
-    for (const s of still ? laid.sizes : [laid, ...laid.sizes]) {
-      if (!s) continue;
-      h.fillStyle = tint(dark, (dark ? 0.10 : 0.09) * (s === laid ? 1 : s.body));
-      if (s.both) h.fill(s.both);
-      if (s.fill) h.fill(s.fill);
-      if (s.poled) h.fill(s.pole, 'evenodd');
-    }
-  }
-  /** And its outline. */
-  function strokeEdges(h, dark) {
-    h.lineJoin = 'round'; h.lineCap = 'round';
-    for (const s of [laid, ...laid.sizes]) {
-      const line = s === laid ? 1 : s ? s.line : 0;
-      if (!(line > 0)) continue;
-      h.strokeStyle = tint(dark, (dark ? 0.42 : 0.5) * line); h.lineWidth = 0.75 + 0.25 * line;
-      if (s.both) h.stroke(s.both);
-      if (s.edge) h.stroke(s.edge);
-    }
-  }
-  /**
-   * While the picture stands, the empty scrolls and the outlines are the same at every frame: each is drawn once into a
-   * picture of its own and laid down from there (a path of thousands of sides is filled and stroked once, not sixty times
-   * a second: his note of Fri 11 Dec 2026, 11:48, the Clocks jerking on his phone). While it moves they are drawn
-   * straight, since the next frame has other places. false: there is nowhere to keep them.
-   */
-  function keepLayers(W, dark) {
-    if (!(under || (under = layer())) || !(over || (over = layer()))) return false;
-    const dpr = canvas.width / Math.max(1, W), keepKey = laid.stamp + '|' + (dark ? 1 : 0) + '|' + canvas.width + 'x' + canvas.height;
-    if (keptFor !== keepKey) {
-      for (const [cv, lay] of [[under, fillEmpties], [over, strokeEdges]]) {
-        const h = sized(cv, canvas.width, canvas.height).getContext('2d');
-        h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, cv.width, cv.height); h.setTransform(dpr, 0, 0, dpr, 0, 0);
-        lay(h, dark);
-      }
-      keptFor = keepKey;
-    }
-    return true;
-  }
-
-  /**
-   * The full parts of the small scrolls of the kind v, by their size. `k`: what the kind shows now (kindsAt); `emptyRgb`:
-   * the colour of an empty band; `frontFactor`: how far a front goes in the exposure, for each pixel of a scroll's reach.
-   */
-  function paintSmall(g, v, k, emptyRgb, frontFactor) {
-    const flats = laid.flats[v] || [], slid = laid.slid[v] || [];
-    if (!(flats.length || slid.length) || typeof Path2D !== 'function') return;
-    if (k.sweep && frontFactor * FLAT_PX >= 0.35) {
-      const sw0 = k.sweep[0];
-      for (let si = 0; si < sw0.slices.length; si++) {
-        const paths = [];
-        for (const it of flats) {
-          const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
-          if (!sl) continue;
-          const pad = it.px >= CLOCK_WHOLE ? 0.35 * (sl.r1 - sl.r0) : 0;
-          const lo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
-          const hi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
-          if (hi > lo + 1e-9) band(pathFor(paths, it.px), it, M, lo, hi, 0, M.rl.length - 1);
-        }
-        if (slid.length) slidParts(paths, slid, k.sweep.map((s) => { const sl = s.slices[si]; return sl ? [[sl.r0, sl.r1]] : []; }));
-        fillSizes(g, paths, clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a));
-      }
-      fillSizes(g, smallParts(flats, slid, k.sweep.map((s) => s.solids)), k.ink);
-    } else {
-      // The small scrolls of this kind, drawn with straight sides. Their fronts move a fraction of a pixel a
-      // frame (the largest of them is FLAT_PX in reach, some fifty pixels of band, which the colour runs along in
-      // three seconds), so their full parts are worked out once for each hundred-and-twentieth of the period
-      // and filled from one kept path until the next: while the picture stands, one frame in three.
-      const stepKey = Math.floor(120 * k.ph);
-      let kp = laid.flatKept[v];
-      if (!kp || kp.step !== stepKey) kp = laid.flatKept[v] = { step: stepKey, paths: smallParts(flats, slid, k.span.map((s) => (s ? [s] : []))) };
-      fillSizes(g, kp.paths, k.ink);
-    }
-  }
-  /**
-   * What the fronts of these scrolls swept in the exposure, a slice after another, each in its colour between an empty
-   * band's and the kind's. `b`: the step of the scrolls' size, -1 for those that are all there.
-   */
-  function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
-    const sw0 = k.sweep[0], bodyA = strengthAt(b);
-    for (let si = 0; si < sw0.slices.length; si++) {
-      const sliceCol = css(clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a), bodyA);
-      let any = false, overSlice = null;
-      g.beginPath();
-      for (const it of items) {
-        const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
-        if (!sl) continue;
-        if (it.cells) {
-          const cs = it.cells;
-          for (let q = 0; q < cs.length; q += 12) {
-            const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(sl.r0, s0), hi = Math.min(sl.r1, s1);
-            if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-            cellPart(g, cs, q, lo, hi);
-            any = true;
-          }
-          continue;
-        }
-        if (frontFactor * (it.px || 0) < 0.4) continue;
-        const pad = b < 0 ? 0.35 * (sl.r1 - sl.r0) : 0;
-        const sLo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
-        const sHi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
-        for (let r = 0; r < it.runs.length; r += 2) {
-          const lo = Math.max(sLo, it.runs[r]), hi = Math.min(sHi, it.runs[r + 1]);
-          if (!(hi > lo + 1e-9)) continue;
-          if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (overSlice || (overSlice = [])).push(it, M, lo, hi); continue; }
-          band(g, it, M, lo, hi, it.runs[r], it.runs[r + 1]);
-          any = true;
-        }
-      }
-      if (any || overSlice) g.fillStyle = sliceCol;
-      if (any) g.fill();
-      if (overSlice) fillInsideOut(g, overSlice);
-    }
-  }
-  /** The full parts of these scrolls (`b`: as paintSlices has it). */
-  function paintFull(g, items, b, k, frontFactor) {
-    let over0 = null, kept0 = null;
-    g.beginPath();
-    for (const it of items) {
-      const span = k.span[it.lod], M = SCROLLS[it.lod], runs = it.runs;
-      const sw = k.sweep ? k.sweep[it.lod] : null;
-      const useStaticSpan = !sw || (!it.cells && frontFactor * (it.px || 0) < 0.4);
-      const solids = useStaticSpan ? (span ? [span] : []) : sw.solids;
-      if (!solids.length) continue;
-      if (it.cells) {
-        const whole = fullCells(g, it, solids);
-        if (whole) (kept0 || (kept0 = [])).push(whole);
-        continue;
-      }
-      // (of each stretch of the ladder that the chart shows, the part between the two fronts)
-      for (const [rLo, rHi] of solids) {
-        for (let r = 0; r < runs.length; r += 2) {
-          const lo = Math.max(rLo, runs[r]), hi = Math.min(rHi, runs[r + 1]);
-          if (!(hi > lo + 1e-9)) continue;
-          // (the full part lies over a globe's far point: it is drawn by itself, inside out)
-          if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (over0 || (over0 = [])).push(it, M, lo, hi); continue; }
-          band(g, it, M, lo, hi, runs[r], runs[r + 1]);
-        }
-      }
-    }
-    g.fillStyle = css(k.ink, strengthAt(b));
-    g.fill();
-    if (kept0) for (const path of kept0) g.fill(path);
-    if (over0) fillInsideOut(g, over0);
-  }
-  /**
-   * Of a scroll's cells round a branch point, the part between the two fronts. The cells of the pieces that are full from
-   * end to end are the same from frame to frame until a front comes to the next rung: they are kept as one path (it.kept),
-   * given back to be filled from there (null: there is none); the cells of the two pieces the fronts are in go into the
-   * frame's own path, g.
-   */
-  function fullCells(g, it, solids) {
-    const cs = it.cells, solid = solids[0];
-    const fullLo = Math.ceil(solid[0] - 1e-9), fullHi = Math.floor(solid[1] + 1e-9);
-    let whole = null;
-    if (fullHi > fullLo && typeof Path2D === 'function') {
-      if (!it.kept || it.kept.lo !== fullLo || it.kept.hi !== fullHi) {
-        const path = new Path2D();
-        for (let q = 0; q < cs.length; q += 12) {
-          const s0 = cs[q + 8], s1 = cs[q + 9];
-          if (!(s1 > s0) || s0 < fullLo - 1e-6 || s1 > fullHi + 1e-6) continue;
-          path.moveTo(cs[q], cs[q + 1]); path.lineTo(cs[q + 2], cs[q + 3]); path.lineTo(cs[q + 4], cs[q + 5]); path.lineTo(cs[q + 6], cs[q + 7]);
-        }
-        it.kept = { lo: fullLo, hi: fullHi, path };
-      }
-      whole = it.kept.path;
-    }
-    for (const [rLo, rHi] of solids) {
-      for (let q = 0; q < cs.length; q += 12) {
-        const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
-        if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-        if (fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (in the kept path)
-        cellPart(g, cs, q, lo, hi);
-      }
-    }
-    return whole;
-  }
-
-  /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: the two kept pictures may be used. */
+  /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */
   function paint(g, pr, layers, target = null) {
-    const { W, H, dark } = pr, tLay = now();
+    const { W, H, dark, laid } = pr, tLay = now();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
-    const t = still ? CLOCK_PERIOD / 2 : time(), N = set.N;
+    const t = still ? CLOCK_PERIOD / 2 : time();
     const expo = clocksExposure(W, H, laid.maxPx || 0);
-    const cls = kindsAt(t, true, expo);
+    const cls = kindsAt(set, still, t, true, expo);
     if (target) {
       const { gl, dst, w, h, flip, bg } = target;
       if (!drawClockMesh(gl, dst, w, h, flip, pr, laid, cls, bg)) return false;
       finishPaint(pr, cls, t, tLay, false);
       return true;
     }
-    // the empty scrolls, the full parts in each kind's colour, then every scroll's outline over both
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    const kept = !still && layers && laid.frames > 0 && !!laid.both && keepLayers(W, dark);
-    const clipDisc = !!(pr.discClip && typeof g.save === 'function' && typeof g.clip === 'function' && typeof g.restore === 'function');
-    if (clipDisc) {
-      g.save();
-      g.beginPath();
-      g.arc(pr.discClip.cx, pr.discClip.cy, pr.discClip.R, 0, TAU);
-      g.clip();
-    }
-    if (laid.rimRing && typeof g.arc === 'function') {
-      const rgb = clockRimColor(cls, dark, groundRgb(dark), laid.rimCover);
-      if (rgb) paintRimRing2D(g, laid.rimRing, rgb);
-    }
-    if (kept) g.drawImage(under, 0, 0, W, H); else fillEmpties(g, dark);
-    const emptyRgb = emptyRgbOf(groundRgb(dark), dark);
-    const frontFactor = 2 * expo.dPhi * (1 + expo.soft) * SCROLLS[1].total;
-    for (let v = 0; v < N; v++) {
-      const k = cls[v], dotsV = laid.dots[v];
-      paintSmall(g, v, k, emptyRgb, frontFactor);
-      for (let b = -1; b < laid.faint[v].length; b++) {
-        const items = b < 0 ? laid.items[v] : laid.faint[v][b];
-        if (!items || !items.length) continue;
-        if (k.sweep) paintSlices(g, items, b, k, emptyRgb, frontFactor);
-        paintFull(g, items, b, k, frontFactor);
-      }
-      // (a dot is as strong as its scroll is full, and fainter the smaller it is)
-      if (laid.dotted) for (let b = 0; dotsV && b < FADES; b++) {
-        if (!dotsV[b]) continue;
-        g.fillStyle = css(k.ink, (0.25 + 0.75 * k.part) * ((b + 1) / FADES));
-        g.fill(dotsV[b]);
-      }
-    }
-    if (kept) g.drawImage(over, 0, 0, W, H); else strokeEdges(g, dark);
-    if (clipDisc) {
-      g.restore();
-      if (layers && (pr.chart === 'projdisc' || pr.chart === 'lambert')) {
-        drawSphereDiscRim(g, pr.discClip.cx, pr.discClip.cy, pr.discClip.R, pr.dark, pr.chart === 'projdisc');
-      }
-    }
-    if (layers) laid.frames++;
-    finishPaint(pr, cls, t, tLay, kept);
+    finishPaint(pr, cls, t, tLay, paintScrolls(g, pr, cls, expo, groundRgb(dark), layers));
   }
   function finishPaint(pr, cls, t, tLay, kept) {
-    const { kind } = pr;
+    const { kind, laid } = pr, { walked, pops, popLast, lost } = walk;
     lastCls = cls;
     last = {
       ...last, mesh: laid.mesh, ball: false, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: now() - pr.t1, kind, problem: '', t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r,
@@ -1363,13 +244,13 @@ export function createClocksView(deps) {
     if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function') return false;
     const t1 = now(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
-    const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(t), tLay = now();
+    const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = now();
     const expo = clocksExposure(size.W, size.H, 0);
     if (!ball.draw({ set, W: size.W, H: size.H, dpr: density(), G: disc.euclidGeom(), V: at.F.toPicM, kinds: cls, still, dark, ground: bg, shutter: deps.shutterFrames ? deps.shutterFrames() : 0, open: expo.open, period: set.period, at: t1, tier: deps.getTier ? deps.getTier() : 0 })) return false;
     const b = ball.stats();
     lastCls = cls;
     last = {
-      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: now() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast, lost, kept: false,
+      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: now() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false,
       parts: [0, tLay - t1, now() - tLay],
     };
     return true;
@@ -1380,7 +261,7 @@ export function createClocksView(deps) {
     if (isGeoStale(deps.getModel?.())) { last = { ...last, problem: 'stale geo' }; return; }
     lastDrawAt = clock();
     const size = paneSize(), had = ball.isShown(), onBall = drawBall(size);
-    if (!onBall) { ball.hide(); clear(size); } else if (!had) { clear(size); copies = []; copiesPose = null; laidPose = null; }          // (nothing stands under the ball's canvas)
+    if (!onBall) { ball.hide(); clear(size); } else if (!had) { clear(size); walk.copies = []; walk.forget(); layout.forget(); }          // (nothing stands under the ball's canvas)
     baked = 0; own = false; ownSharp = false;
     shutter.hide();
     const pr = onBall ? null : prepare(size);
@@ -1470,9 +351,9 @@ export function createClocksView(deps) {
   let warmTimer = 0, rehearsed = {};
   /** The mesh of the picture as it stands, onto a picture nobody sees. What stands on the canvases, and its layout, stay. */
   function rehearse(gl, dst, w, h) {
-    const keep = [laid, laidPose, laidSet, last, lastCls];
-    laid = null; laidPose = null; rehearsing = true;
-    try { return meshOnto(paneSize(), gl, dst, w, h, false); } finally { rehearsing = false; giveBack(laid); [laid, laidPose, laidSet, last, lastCls] = keep; }
+    const keep = [last, lastCls];
+    rehearsing = true;
+    try { return layout.apart(() => meshOnto(paneSize(), gl, dst, w, h, false)); } finally { rehearsing = false; [last, lastCls] = keep; }
   }
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
@@ -1565,7 +446,7 @@ export function createClocksView(deps) {
     if (on) {
       syncedAt = -Infinity;
       lastDrawAt = -Infinity;
-      copiesPose = laidPose = null;
+      walk.forget(); layout.forget();
       if (!still) {
         if (!t0) t0 = clock();
         if (!raf) raf = reqTick(tick);
@@ -1638,6 +519,7 @@ export function createClocksView(deps) {
     /** The colour behind the canvas, for whoever compares this canvas with the pane's own picture (the page's probe). */
     ground: () => groundBehind(isDark()),
     state: (most = 400) => {
+      const { laid } = layout, { copies, copyView } = walk;
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
       const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ...(k.back ? { back: true } : null), ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
       return {
@@ -1653,116 +535,13 @@ export function createClocksView(deps) {
       if (!on || !Number.isFinite(lx) || !Number.isFinite(ly)) return null;
       const size = paneSize(), at = scene(size);
       if (!at || !set) return null;
-      const { m, disc, F } = at, kind = set.kind;
-      const isBall = m.kind === 'E' && (disc.euclidChart === 'riemann' || disc.euclidChart === 'proj') && typeof disc.euclidGeom === 'function';
-      if (!isBall && (!copies.length || !copyView)) prepare(size);
-      const C = carrier(disc, kind);
+      const { m, disc, F } = at;
+      const onBall = m.kind === 'E' && (disc.euclidChart === 'riemann' || disc.euclidChart === 'proj') && typeof disc.euclidGeom === 'function';
+      if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
+      const C = carrier(disc, set.kind);
       if (!C) return null;
-      const T = !isBall && copyView ? copyView : F.toPicM;
-      const src = set.bodies[3], vn = src.length;
-      const pts = new Float32Array(2 * vn), vis = new Uint8Array(vn);
-      const maxDim = Math.max(size.W, size.H);
-      let bestVi = -1, bestDist = Infinity, bestX = lx, bestY = ly;
-
-      const considerList = (list) => {
-        if (C.peirce) {
-          const Prc = C.peirce, tiles = peirceVisibleTiles(Prc, 3.2 * (PEIRCE_TILE / 2));
-          for (let ci = 0; ci < list.length; ci++) {
-            const c = list[ci];
-            peirceOf((C.space(T, c.p, q3Scratch), q3Scratch), zbScratch);
-            const u0 = zbScratch[0], v0 = zbScratch[1];
-            for (let ti = 0; ti < tiles.length; ti++) {
-              const tl = tiles[ti];
-              const uc = tl.even ? tl.m * PEIRCE_TILE + u0 : tl.m * PEIRCE_TILE - u0;
-              const vc = tl.even ? tl.n * PEIRCE_TILE + v0 : tl.n * PEIRCE_TILE - v0;
-              const sx = Prc.cx + Prc.S * (uc + Prc.ox), sy = Prc.cy - Prc.S * (vc + Prc.oy);
-              const dc = Math.hypot(lx - sx, ly - sy);
-              const bound = Math.max(4, 3.5 * set.r * Prc.S);
-              if (bound <= 0.25 * maxDim && dc - bound > bestDist) continue;
-              const P = mulInto(pmScratch, T, c.M);
-              let pu = uc, pv = vc;
-              for (let i = 0; i < vn; i++) {
-                C.space(P, src[i], q3Scratch);
-                peirceNear(q3Scratch, pu, pv, zbScratch);
-                pu = zbScratch[0]; pv = zbScratch[1];
-                pts[2 * i] = Prc.cx + Prc.S * (pu + Prc.ox);
-                pts[2 * i + 1] = Prc.cy - Prc.S * (pv + Prc.oy);
-              }
-              const d = polyDist(lx, ly, pts, vn);
-              if (d < bestDist) { bestDist = d; bestVi = c.vi; bestX = sx; bestY = sy; }
-            }
-          }
-          return;
-        }
-        const behind = capAt(kind, C.limb, set.r);
-        for (let ci = 0; ci < list.length; ci++) {
-          const c = list[ci], st0 = C.put(T, c.p, o4Scratch);
-          if (!st0) continue;
-          if (C.limb && o4Scratch[3] < behind && o4Scratch[3] < -0.25) continue;
-          const sx = o4Scratch[0], sy = o4Scratch[1], px = set.r * o4Scratch[2];
-          if (!(px >= LEAST_PX * 0.5)) continue;
-          const dc = Math.hypot(lx - sx, ly - sy);
-          const bound = Math.max(2, 2.8 * px);
-          if (px <= 0.25 * maxDim && dc - bound > bestDist) continue;
-          if (px < CLOCK_DOT && st0 === 1) {
-            const d = Math.max(0, dc - 0.5 * px);
-            if (d < bestDist) { bestDist = d; bestVi = c.vi; bestX = sx; bestY = sy; }
-            continue;
-          }
-          const P = mulInto(pmScratch, T, c.M);
-          let visCount = 0;
-          for (let i = 0; i < vn; i++) {
-            const st = C.put(P, src[i], o4Scratch);
-            const okPt = st === 1;
-            vis[i] = okPt ? 1 : 0;
-            if (okPt) visCount++;
-            pts[2 * i] = o4Scratch[0]; pts[2 * i + 1] = o4Scratch[1];
-          }
-          let d = Infinity;
-          if (visCount === vn) {
-            d = polyDist(lx, ly, pts, vn);
-          } else if (visCount > 0) {
-            for (let i = 0, j = vn - 1; i < vn; j = i++) {
-              if (vis[i] && vis[j]) {
-                const ax = pts[2 * j], ay = pts[2 * j + 1], bx = pts[2 * i], by = pts[2 * i + 1];
-                const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-                let t = l2 > 1e-12 ? ((lx - ax) * dx + (ly - ay) * dy) / l2 : 0;
-                if (t < 0) t = 0; else if (t > 1) t = 1;
-                const s = Math.hypot(ax + t * dx - lx, ay + t * dy - ly);
-                if (s < d) d = s;
-              } else if (vis[i]) {
-                const s = Math.hypot(pts[2 * i] - lx, pts[2 * i + 1] - ly);
-                if (s < d) d = s;
-              }
-            }
-          } else if (st0 === 1) {
-            d = Math.max(0, dc - 0.5 * px);
-          }
-          if (d < bestDist) { bestDist = d; bestVi = c.vi; bestX = sx; bestY = sy; }
-        }
-      };
-
-      if (isBall) {
-        let pt = disc.toPoint(lx, ly);
-        if (!pt) {
-          const G = disc.euclidGeom(), dx = lx - G.cx, dy = ly - G.cy, len = Math.hypot(dx, dy) || 1;
-          const r = Math.max(1, (G.Rpx || 100) - 1);
-          pt = disc.toPoint(G.cx + (r * dx) / len, G.cy + (r * dy) / len);
-        }
-        if (pt && pt.p) {
-          const x0 = apply3(F.toPieceM, pt.p), loc = tcLocate(set.tc, x0);
-          const rad = 3.2 * ((set.span || 0) + set.r);
-          const near = clockCopies(set, (_M, p) => (Math.hypot(p[0] - x0[0], p[1] - x0[1]) <= rad ? 1 : 0), { M: loc.g, vi: loc.vi }, 48);
-          considerList(near);
-          if (bestVi < 0) { bestVi = loc.vi; bestDist = 0; }
-        }
-      } else {
-        considerList(copies);
-      }
-
-      if (bestVi < 0) return null;
-      const colour = clockColour(set, bestVi);
-      return { vi: bestVi, colour, rgb: clockInk(set.n, colour), dist: bestDist, x: bestX, y: bestY };
+      const look = { set, C, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H) };
+      return onBall ? nearestOnBall(look, disc, F.toPieceM, lx, ly) : nearestScroll(look, walk.copies, lx, ly);
     },
     /** The Clocks as a row of the pane's painters, of this view's members (clocksPainter, at the end of this file). */
     painter({ setOn }) { return clocksPainter(this, { setOn }); },
