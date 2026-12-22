@@ -697,6 +697,13 @@ const discToKlein = (w) => {
 export const hScaleOf = (area) => Math.min(0.75, Math.max(0.45, 0.30 * Math.sqrt(area)));
 export const markScaleOf = (area) => Math.min(0.75, Math.max(0.20, 0.30 * Math.sqrt(area)));
 
+/** Which star each edge of the tile lies on (-1: on none, it is no mirror). */
+export function starOfEdges(D, A) {
+  const starOf = new Array(D.n).fill(-1);
+  A.stars.forEach((s, k) => s.edges.forEach((e) => { starOf[e] = k; }));
+  return starOf;
+}
+
 /** The corner classes of the pane's model that get a mark (none on a bare one): from which corner each is drawn, and which way it points
  *  (`dir` where the model says it, else towards the corner `toward`, else, null, towards the tile's middle). */
 export const markedCorners = ({ D, A, bare, markRefs }) => (bare ? [] : A.classes.filter((c) => c.n > 1 && Number.isFinite(c.n)).map((c) => {
@@ -707,15 +714,15 @@ export const markedCorners = ({ D, A, bare, markRefs }) => (bare ? [] : A.classe
   return { c, v, toward, dir: ref ? ref.dir : null };
 }));
 
+const unit2 = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+
 function pushDirDisc(g, p0, dir0) {
   const u = p0[0], v = g[4] ? -p0[1] : p0[1];
   const dr = g[2] * u + g[3] * v + g[0];
   const di = g[2] * v - g[3] * u - g[1];
   const sx = dir0[0], sy = g[4] ? -dir0[1] : dir0[1];
   const d2r = dr * dr - di * di, d2i = 2 * dr * di;
-  const wx = sx * d2r + sy * d2i, wy = sy * d2r - sx * d2i;
-  const l = Math.hypot(wx, wy) || 1;
-  return [wx / l, wy / l];
+  return unit2(sx * d2r + sy * d2i, sy * d2r - sx * d2i);
 }
 
 /** Local PSU(1,1) frame sending disc point pg to 0 and tangent direction ug to (+1, 0). */
@@ -997,6 +1004,81 @@ function sampleSmoothCommaDisc(pts0, L_si, smoothClosedPath) {
   return null;
 }
 
+/** One outline of the print as the card has it: its own `frame` (a spinor: the outline's middle to 0, its farthest point toward +x), its
+ *  curve there as a polygon to bake (`info`; null: too few points), and what the tiles that show it are found by. */
+function outlineOf(D, sh, atH, rad, smoothClosedPath) {
+  const G = D.G, pts = sh && sh.pts;
+  if (!pts || pts.length < 3) return { frame: null, info: null, atD: toDisc(atH), rad: 0, pts: [] };
+  let farPt = pts[0], farD = -1;
+  for (const p of pts) {
+    const d = G.dist(atH, p);
+    if (d > farD) { farD = d; farPt = p; }
+  }
+  const frame = psuInv(so21ToPSU(farD > 1e-6 ? G.frame(atH, farPt) : G.translate(G.origin, atH), false));
+  return { frame, info: sampleSmoothCommaDisc(pts, frame, smoothClosedPath), atD: toDisc(atH), rad, pts };
+}
+
+/** The copies of the outlines that reach the tile, each with the frame that takes a point of the tile to its picture. */
+function commaCopies(outlines, commaTiles) {
+  const out = [];
+  outlines.forEach(({ frame, info }, layer) => {
+    if (!info) return;
+    const rCorner = Math.SQRT2 * info.rBox;
+    const coshBound = rCorner < 0.995
+      ? ((1 + rCorner * rCorner) / (1 - rCorner * rCorner)) * 1.005 + 1e-3
+      : 1e9;
+    for (const hit of commaTiles[layer]) out.push({ M: psuMul(frame, hit.h), layer, rBox: info.rBox, cH: discToH(hit.centerG), coshBound });
+  });
+  return out;
+}
+
+/** The copies of the glides' axes that reach it. */
+function axisCopies(axes, segTiles) {
+  const out = [];
+  axes.forEach(({ glide }, ai) => {
+    for (const hit of segTiles[ai]) out.push({ N: segMinkNorm(hit.gaH, hit.gbH), S: hit.S_ab, lenH: hit.lenH, tb: hit.tb, glide });
+  });
+  return out;
+}
+
+/** Which way a mark points where it stands, as a direction of the disc there. */
+function markDirDisc(D, mk) {
+  const G = D.G, pH = D.verts[mk.v];
+  if (mk.dir) {
+    const u = mk.dir;
+    return unit2(u[0] * (1 + pH[2]) - pH[0] * u[2], u[1] * (1 + pH[2]) - pH[1] * u[2]);
+  }
+  const tgt = mk.toward === null ? D.at : D.verts[mk.toward];
+  let q;
+  if (isIdealPt(tgt)) {
+    q = pointTowardIdeal(pH, tgt, 0.06);
+  } else {
+    const d = G.dist(pH, tgt);
+    const u = d > 1e-6 ? 0.06 : 0;
+    q = G.norm([pH[0] + (tgt[0] - pH[0]) * u, pH[1] + (tgt[1] - pH[1]) * u, pH[2] + (tgt[2] - pH[2]) * u]);
+  }
+  const p0 = toDisc(pH), qD = toDisc(q);
+  return unit2(qD[0] - p0[0], qD[1] - p0[1]);
+}
+
+/** The copies of the marks that reach it, each with its own frame. */
+function markCopies(D, marked, markTiles) {
+  const out = [];
+  marked.forEach((mk, mi) => {
+    const dir0 = markDirDisc(D, mk);
+    for (const hit of markTiles[mi]) {
+      out.push({
+        F: markLocalFrame(hit.pg, pushDirDisc(hit.g, hit.p0, dir0)),
+        mH: discToH(hit.pg),
+        order: mk.c.n,
+        isCone: mk.c.kind === 'cone' ? 1 : 0,
+        clsId: mk.c.id,
+      });
+    }
+  });
+  return out;
+}
+
 /**
  * Create a WebGL2 Poincaré disc renderer paired behind `canvas2d`.
  * Returns `null` cleanly in Node/headless or non-WebGL2 environments so the caller keeps Canvas2D active.
@@ -1195,6 +1277,62 @@ export function createHyperbolicGL(canvas2d) {
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, data);
   }
 
+  function packFold({ D, A, bare }, norms, S_edges, edgeLens) {
+    const starOf = starOfEdges(D, A);
+    foldData.fill(0);
+    for (let i = 0; i < D.n; i++) {
+      const N = norms[i], im = psuInv(A.maps2[i]), Se = S_edges[i];
+      const e = D.edges[i], nextLast = e.mirror ? i : e.to;
+      putVec4(foldData, 0 * MAX_EDGES, i, N[0], N[1], N[2], bare ? 0 : starOf[i] + 1);   // (the star's number is read only to draw its mirror)
+      putVec4(foldData, 1 * MAX_EDGES, i, im[0], im[1], im[2], im[3]);
+      putVec4(foldData, 2 * MAX_EDGES, i, im[4] ? 1 : 0, nextLast, edgeLens[i], N[3]);
+      putVec4(foldData, 3 * MAX_EDGES, i, Se[0], Se[1], Se[2], Se[3]);
+    }
+    uploadBlock(foldUbo, foldData);
+  }
+  function packCommas(commas) {
+    commaData.fill(0);
+    commas.forEach((c, i) => {
+      putVec4(commaData, 0 * MAX_ITEMS, i, c.M[0], c.M[1], c.M[2], c.M[3]);
+      putVec4(commaData, 1 * MAX_ITEMS, i, c.M[4] ? 1 : 0, c.layer, c.rBox, 1 / (2 * c.rBox));
+      putVec4(commaData, 2 * MAX_ITEMS, i, -c.cH[0], -c.cH[1], c.cH[2], c.coshBound);
+    });
+    uploadBlock(commaUbo, commaData);
+  }
+  function packAxes(segs) {
+    segData.fill(0);
+    segs.forEach((s, i) => {
+      putVec4(segData, 0 * MAX_ITEMS, i, s.N[0], s.N[1], s.N[2], s.glide);
+      putVec4(segData, 1 * MAX_ITEMS, i, s.S[0], s.S[1], s.S[2], s.S[3]);
+      putVec4(segData, 2 * MAX_ITEMS, i, RED[0], RED[1], RED[2], 1);
+      putVec4(segData, 3 * MAX_ITEMS, i, 2.1, s.lenH, 2.1 * 3.2, 2.1 * 3);
+      putVec4(segData, 4 * MAX_ITEMS, i, 0, s.glide, 0, s.tb);
+    });
+    uploadBlock(segUbo, segData);
+  }
+  function packMarks(marks, markScale) {
+    markData.fill(0);
+    marks.forEach((mk, i) => {
+      putVec4(markData, 0 * MAX_ITEMS, i, mk.F[0], mk.F[1], mk.F[2], mk.F[3]);
+      putVec4(markData, 1 * MAX_ITEMS, i, mk.order, mk.isCone, mk.clsId, 0);
+      putVec4(markData, 2 * MAX_ITEMS, i, -mk.mH[0], -mk.mH[1], mk.mH[2], markScale);
+    });
+    uploadBlock(markUbo, markData);
+  }
+  function packIdeals(ideals) {
+    const nIdeals = Math.min(MAX_IDEALS, ideals.length);
+    let hasIdealCorners = false;
+    ideal0Data.fill(0);
+    ideal1Data.fill(0);
+    for (let i = 0; i < nIdeals; i++) {
+      const id = ideals[i];
+      putVec4(ideal0Data, 0, i, id.cos, id.sin, id.s, id.refX);
+      putVec4(ideal1Data, 0, i, id.isCorner ? 1 : 0, id.absS, 0, 0);
+      if (id.isCorner) hasIdealCorners = true;
+    }
+    return { nIdeals, hasIdealCorners };
+  }
+
   /** Lay the canvas at (left, top) of the pane, w x h CSS px. */
   function placeCanvas(left, top, w, h) {
     if (lastBox.left === left && lastBox.top === top && lastBox.w === w && lastBox.h === h) return;
@@ -1251,51 +1389,16 @@ export function createHyperbolicGL(canvas2d) {
       if (lost || model.D.n <= 0 || model.D.n > MAX_EDGES) return false;
       const { D, A } = model;
       const { des, desAt, desRad, area, smoothClosedPath, locateTile } = opts;
-      const G = D.G;
-      const n = D.n;
       const norms = buildKleinNorms(D);
-      const maps2 = A.maps2;
-      const invMaps2 = maps2.map((m) => psuInv(m));
       const vDiscs = D.verts.map(toDiscAny);
       const vKleins = vDiscs.map(discToKlein);
-
-      const starOf = new Array(n).fill(-1);
-      A.stars.forEach((s, k) => s.edges.forEach((e) => { starOf[e] = k; }));
       const S_edges = [], edgeLens = [];
-      for (let i = 0; i < n; i++) {
-        const { S, lenH } = edgeFrameAndLen(G, D.verts[i], D.verts[(i + 1) % n]);
+      for (let i = 0; i < D.n; i++) {
+        const { S, lenH } = edgeFrameAndLen(D.G, D.verts[i], D.verts[(i + 1) % D.n]);
         S_edges.push(S);
         edgeLens.push(lenH);
       }
-
-      const localFrames = [];
-      const bakedInfos = [];
-      const commaSamples = [];
-      let totalCommaArea = 0;
-      for (let si = 0; si < des.length; si++) {
-        const pts = des[si] && des[si].pts;
-        if (!pts || pts.length < 3) {
-          localFrames.push(null);
-          bakedInfos.push(null);
-          commaSamples.push({ atD: toDisc(desAt[si] || D.at), rad: 0, pts: [] });
-          continue;
-        }
-        const atH = desAt[si] || D.at;
-        let farPt = pts[0], farD = -1;
-        for (const p of pts) {
-          const d = G.dist(atH, p);
-          if (d > farD) { farD = d; farPt = p; }
-        }
-        const L_si = farD > 1e-6
-          ? psuInv(so21ToPSU(G.frame(atH, farPt), false))
-          : psuInv(so21ToPSU(G.translate(G.origin, atH), false));
-        const info = sampleSmoothCommaDisc(pts, L_si, smoothClosedPath);
-        if (info) totalCommaArea += info.hypArea;
-        localFrames.push(L_si);
-        bakedInfos.push(info);
-        commaSamples.push({ atD: toDisc(atH), rad: desRad[si] || 0, pts });
-      }
-
+      const outlines = des.map((sh, si) => outlineOf(D, sh, desAt[si] || D.at, desRad[si] || 0, smoothClosedPath));
       // (model.bare: nothing of the group is marked: no glide's axis here, no mark and no mirror's line below)
       const bare = !!model.bare;
       const axes = [];
@@ -1303,153 +1406,36 @@ export function createHyperbolicGL(canvas2d) {
       const marked = markedCorners(model);
 
       const { commaTiles, segTiles, markTiles, truncated } = collectFeatureTiles(D, A, {
-        commaSamples, axes, marked, area, locateTile, norms, S_edges, edgeLens, vDiscs, vKleins,
+        commaSamples: outlines, axes, marked, area, locateTile, norms, S_edges, edgeLens, vDiscs, vKleins,
       });
       if (truncated) return false;
-
-      const commaInst = [];
-      for (let si = 0; si < des.length; si++) {
-        const info = bakedInfos[si], L_si = localFrames[si];
-        if (!info || !L_si) continue;
-        const rCorner = Math.SQRT2 * info.rBox;
-        const coshBound = rCorner < 0.995
-          ? ((1 + rCorner * rCorner) / (1 - rCorner * rCorner)) * 1.005 + 1e-3
-          : 1e9;
-        for (const hit of commaTiles[si]) {
-          if (commaInst.length >= MAX_ITEMS) return false;
-          const M_c = psuMul(L_si, hit.h);
-          const cH = discToH(hit.centerG);
-          commaInst.push({ M: M_c, flip: M_c[4] ? 1 : 0, layer: si, rBox: info.rBox, cH, coshBound });
-        }
-      }
-
-      const segInst = [];
-      for (let ai = 0; ai < axes.length; ai++) {
-        for (const hit of segTiles[ai]) {
-          if (segInst.length >= MAX_ITEMS) return false;
-          segInst.push({ N: segMinkNorm(hit.gaH, hit.gbH), S: hit.S_ab, lenH: hit.lenH, tb: hit.tb, glide: axes[ai].glide });
-        }
-      }
-
-      const markInst = [];
-      const hScale = hScaleOf(area);
-      const markScale = markScaleOf(area);
-      for (let mi = 0; mi < marked.length; mi++) {
-        const mk = marked[mi];
-        const pH = D.verts[mk.v], p0 = toDisc(pH);
-        let dir0;
-        if (mk.dir) {
-          const u = mk.dir;
-          const dx = u[0] * (1 + pH[2]) - pH[0] * u[2];
-          const dy = u[1] * (1 + pH[2]) - pH[1] * u[2];
-          const l = Math.hypot(dx, dy) || 1;
-          dir0 = [dx / l, dy / l];
-        } else {
-          const tgt = mk.toward === null ? D.at : D.verts[mk.toward];
-          let q;
-          if (isIdealPt(tgt)) {
-            q = pointTowardIdeal(pH, tgt, 0.06);
-          } else {
-            const d = G.dist(pH, tgt);
-            const u = d > 1e-6 ? 0.06 : 0;
-            q = G.norm([pH[0] + (tgt[0] - pH[0]) * u, pH[1] + (tgt[1] - pH[1]) * u, pH[2] + (tgt[2] - pH[2]) * u]);
-          }
-          const qD = toDisc(q);
-          const dx = qD[0] - p0[0], dy = qD[1] - p0[1], l = Math.hypot(dx, dy) || 1;
-          dir0 = [dx / l, dy / l];
-        }
-        for (const hit of markTiles[mi]) {
-          if (markInst.length >= MAX_ITEMS) return false;
-          const ug = pushDirDisc(hit.g, hit.p0, dir0);
-          const F = markLocalFrame(hit.pg, ug);
-          const mH = discToH(hit.pg);
-          markInst.push({
-            F, mH, order: mk.c.n,
-            isCone: mk.c.kind === 'cone' ? 1 : 0,
-            clsId: mk.c.id,
-          });
-        }
-      }
+      const commas = commaCopies(outlines, commaTiles), segs = axisCopies(axes, segTiles), marks = markCopies(D, marked, markTiles);
+      if (Math.max(commas.length, segs.length, marks.length) > MAX_ITEMS) return false;
 
       // Pack and upload 4 std140 UBOs once per model change
-      foldData.fill(0);
-      for (let i = 0; i < n; i++) {
-        const N = norms[i], im = invMaps2[i], Se = S_edges[i];
-        const e = D.edges[i], nextLast = e.mirror ? i : e.to;
-        putVec4(foldData, 0 * MAX_EDGES, i, N[0], N[1], N[2], bare ? 0 : starOf[i] + 1);   // (the star's number is read only to draw its mirror)
-        putVec4(foldData, 1 * MAX_EDGES, i, im[0], im[1], im[2], im[3]);
-        putVec4(foldData, 2 * MAX_EDGES, i, im[4] ? 1 : 0, nextLast, edgeLens[i], N[3]);
-        putVec4(foldData, 3 * MAX_EDGES, i, Se[0], Se[1], Se[2], Se[3]);
-      }
-      uploadBlock(foldUbo, foldData);
-
-      commaData.fill(0);
-      for (let i = 0; i < commaInst.length; i++) {
-        const c = commaInst[i];
-        putVec4(commaData, 0 * MAX_ITEMS, i, c.M[0], c.M[1], c.M[2], c.M[3]);
-        putVec4(commaData, 1 * MAX_ITEMS, i, c.flip, c.layer, c.rBox, 1 / (2 * c.rBox));
-        putVec4(commaData, 2 * MAX_ITEMS, i, -c.cH[0], -c.cH[1], c.cH[2], c.coshBound);
-      }
-      uploadBlock(commaUbo, commaData);
-
-      segData.fill(0);
-      for (let i = 0; i < segInst.length; i++) {
-        const s = segInst[i];
-        putVec4(segData, 0 * MAX_ITEMS, i, s.N[0], s.N[1], s.N[2], s.glide);
-        putVec4(segData, 1 * MAX_ITEMS, i, s.S[0], s.S[1], s.S[2], s.S[3]);
-        putVec4(segData, 2 * MAX_ITEMS, i, RED[0], RED[1], RED[2], 1);
-        putVec4(segData, 3 * MAX_ITEMS, i, 2.1, s.lenH, 2.1 * 3.2, 2.1 * 3);
-        putVec4(segData, 4 * MAX_ITEMS, i, 0, s.glide, 0, s.tb);
-      }
-      uploadBlock(segUbo, segData);
-
-      markData.fill(0);
-      for (let i = 0; i < markInst.length; i++) {
-        const mk = markInst[i];
-        putVec4(markData, 0 * MAX_ITEMS, i, mk.F[0], mk.F[1], mk.F[2], mk.F[3]);
-        putVec4(markData, 1 * MAX_ITEMS, i, mk.order, mk.isCone, mk.clsId, 0);
-        putVec4(markData, 2 * MAX_ITEMS, i, -mk.mH[0], -mk.mH[1], mk.mH[2], markScale);
-      }
-      uploadBlock(markUbo, markData);
+      packFold(model, norms, S_edges, edgeLens);
+      packCommas(commas);
+      packAxes(segs);
+      packMarks(marks, markScaleOf(area));
       gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+      bakeCommas(outlines.map((o) => o.info));
+      const { nIdeals, hasIdealCorners } = packIdeals(A.ideals || []);
 
-      bakeCommas(bakedInfos);
-
-      const ideals = (A.ideals && A.ideals.length) ? A.ideals : [];
-      const nIdeals = Math.min(MAX_IDEALS, ideals.length);
-      let hasIdealCorners = false;
-      ideal0Data.fill(0);
-      ideal1Data.fill(0);
-      for (let i = 0; i < nIdeals; i++) {
-        const id = ideals[i];
-        ideal0Data[4 * i] = id.cos;
-        ideal0Data[4 * i + 1] = id.sin;
-        ideal0Data[4 * i + 2] = id.s;
-        ideal0Data[4 * i + 3] = id.refX;
-        ideal1Data[4 * i] = id.isCorner ? 1 : 0;
-        ideal1Data[4 * i + 1] = id.absS;
-        if (id.isCorner) hasIdealCorners = true;
-      }
-
+      let totalCommaArea = 0;
+      for (const { info } of outlines) if (info) totalCommaArea += info.hypArea;
       const inkFrac = Math.min(0.42, Math.max(0.10, totalCommaArea / Math.max(0.05, area)));
-      const baseMix = (A.stars.length && !hasIdealCorners && !bare) ? 0.35 : 0;
-      const baseC = mix3(FRONT, RED, baseMix);
-      const rimColor = [
-        baseC[0] + (FRONT_INK[0] - baseC[0]) * inkFrac * 0.45,
-        baseC[1] + (FRONT_INK[1] - baseC[1]) * inkFrac * 0.45,
-        baseC[2] + (FRONT_INK[2] - baseC[2]) * inkFrac * 0.45,
-      ];
-
+      const mirrored = A.stars.length > 0 && !bare;
+      const baseC = mix3(FRONT, RED, mirrored && !hasIdealCorners ? 0.35 : 0);
       modelInfo = {
         atD: toDisc(D.at),
-        hScale,
-        hasMirrors: A.stars.length > 0 && !bare ? 1 : 0,
-        nEdges: n,
-        nCommas: commaInst.length,
-        nSegs: segInst.length,
-        nMarks: markInst.length,
+        hScale: hScaleOf(area),
+        hasMirrors: mirrored ? 1 : 0,
+        nEdges: D.n,
+        nCommas: commas.length,
+        nSegs: segs.length,
+        nMarks: marks.length,
         nIdeals,
-        rimColor,
+        rimColor: baseC.map((c, k) => c + (FRONT_INK[k] - c) * inkFrac * 0.45),
       };
       return true;
     },

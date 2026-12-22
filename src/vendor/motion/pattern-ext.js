@@ -39,7 +39,7 @@
 import { apply, det, I3 } from '../sym/geom.js';
 import { psuI, psuNorm, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } from '../psu.js';
 import {
-  createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf, markedCorners, toDisc, FRONT, FRONT_INK, DARK, RED, BLUE,
+  createHyperbolicGL, getLastGlInitError, buildKleinNorms, hScaleOf, markScaleOf, starOfEdges, markedCorners, toDisc, FRONT, FRONT_INK, DARK, RED, BLUE,
 } from './pattern-gl.js';
 import {
   isIdealPt, toDiscAny, pointTowardIdeal, footOnAny, domainAreaH,
@@ -136,6 +136,23 @@ const hypLerp = (G, a, b, u) => {
   const wb = (Math.exp(-(1 - u) * d) - Math.exp(-(1 + u) * d)) * invDen;
   return G.norm([wa * a[0] + wb * b[0], wa * a[1] + wb * b[1], wa * a[2] + wb * b[2]]);
 };
+
+const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+/** Add the mark of a point of the given order to `path`: a lens for order 2, else a triangle, a square, ..., r px large about (x, y), turned by `ang`. */
+function stampMark(path, order, x, y, r, ang) {
+  if (order === 2) {
+    const ux = Math.cos(ang), uy = Math.sin(ang), a1 = 1.25 * r, w = 0.95 * r;
+    path.moveTo(x + a1 * ux, y + a1 * uy);
+    path.quadraticCurveTo(x - w * uy, y + w * ux, x - a1 * ux, y - a1 * uy);
+    path.quadraticCurveTo(x + w * uy, y - w * ux, x + a1 * ux, y + a1 * uy);
+  } else {
+    const rr = r * (order === 3 ? 1.25 : 1.08), x0 = x + rr * Math.cos(ang), y0 = y + rr * Math.sin(ang);
+    path.moveTo(x0, y0);
+    for (let k = 1; k < order; k++) { const a = ang + (TAU * k) / order; path.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
+    path.lineTo(x0, y0);
+  }
+}
 
 const clampDisc = (w) => {
   const r = Math.hypot(w[0], w[1]);
@@ -324,7 +341,6 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
 
 export function createPattern(canvas, opts = {}) {
   const baseCtx = canvas.getContext('2d');
-  let ctx = baseCtx;
   const gl = createHyperbolicGL(canvas);
   let blurSrcCanvas = null, blurSrcCtx = null;
   const initMotionCfg = (typeof location !== 'undefined' && !opts.externalPacer)
@@ -507,21 +523,109 @@ export function createPattern(canvas, opts = {}) {
     if (!model) return;
     const t0 = performance.now();
     size();
-    const { D, A } = model, L = lay(), { cx, cy, R } = L;
-    const n = D.n;
+    if (usingGL && gl.isReady()) { drawByGL(lay()); return; }
+    draw2D(lay());
+    // Keep 60+ fps smooth with EMA hysteresis and zero frame-to-frame budget oscillation
+    if (quick) {
+      const ms = performance.now() - t0;
+      emaMs = 0.75 * emaMs + 0.25 * ms;
+      if (emaMs > 18) budget = Math.max(1600, Math.round(budget * 0.88));
+      else if (emaMs < 11 && budget < H_FULL_MAX) budget = Math.min(H_FULL_MAX, Math.round(budget * 1.15));
+    }
+  }
 
-    ctx = baseCtx;
-    if (usingGL && gl.isReady()) {
-      gl.render({ W, H, dpr, cx, cy, R, vPsu, interactive: glInteractive, motion: activeMotion });
-      lastFrameBlurred = !!gl.renderInfo().blurActive;
-      home = homeIn(L);
-      const est = Math.min(2900, Math.max(16, Math.round((2 * Math.PI * (Math.cosh(7.9) - 1)) / Math.max(0.05, area))));
-      stats = { tiles: est, drawn: est };
-      // (nothing is drawn over the WebGL picture: the 2D canvas is emptied and hidden)
-      hideEmptyOverlay();
+  function drawByGL(L) {
+    const { cx, cy, R } = L;
+    gl.render({ W, H, dpr, cx, cy, R, vPsu, interactive: glInteractive, motion: activeMotion });
+    lastFrameBlurred = !!gl.renderInfo().blurActive;
+    home = homeIn(L);
+    const est = Math.min(2900, Math.max(16, Math.round((2 * Math.PI * (Math.cosh(7.9) - 1)) / Math.max(0.05, area))));
+    stats = { tiles: est, drawn: est };
+    // (nothing is drawn over the WebGL picture: the 2D canvas is emptied and hidden)
+    hideEmptyOverlay();
+  }
+
+  /** A frame without WebGL's picture: what every tile adds is laid in a few paths, and each path drawn at once. */
+  function draw2D(L) {
+    const { cx, cy, R } = L;
+    const blur2d = wants2DBlur(L, activeMotion);
+    let ctx = baseCtx;
+    if (blur2d) {
+      const { bw, bh } = ensureBlur2DSource();
+      ctx = blurSrcCtx;
+      ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
+    } else {
+      if (gl && !usingGL) gl.setVisible(false);
+      showOverlay();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const list = tileList();
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
+    // the hyperbolic disc has infinitely many tiles toward its rim and only some thousands are drawn: what is left
+    // of the rim gets the colour the tiles there would blur to, not the page's white
+    ctx.fillStyle = css(model.A.stars.length ? mix3(FRONT, RED, 0.35) : FRONT); ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    const paths = layTiles(list, L);
+    stats = { tiles: list.length, drawn: paths.drawn };
+    paintTiles(ctx, paths);
+    home = homeIn(L);
+    paintMarks(ctx, paths);
+    ctx.restore();
+    // the edge of the world: the disc's rim
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.lineWidth = 1.2; ctx.strokeStyle = css(DARK, 0.55); ctx.stroke();
+    lastFrameBlurred = blur2d && showBlurred(L);
+  }
+
+  /** Blur the frame made in the blur's own canvas, and show it; where that fails, show it as it is. Returns whether it was blurred. */
+  function showBlurred({ cx, cy, R }) {
+    if (gl.blurCanvas2D({ sourceCanvas: blurSrcCanvas, W, H, dpr, cx, cy, R, motion: activeMotion })) {
+      if (canvas.style && canvas.style.opacity !== '0') canvas.style.opacity = '0';
+      return true;
+    }
+    showOverlay();
+    baseCtx.setTransform(1, 0, 0, 1, 0, 0);
+    baseCtx.clearRect(0, 0, canvas.width, canvas.height);
+    baseCtx.drawImage(blurSrcCanvas, 0, 0, canvas.width, canvas.height);
+    gl.setVisible(false);
+    return false;
+  }
+
+  /** A comma of the print, carried to a tile by `M`; on a small tile (`b` 1 or 2) it keeps every third or fifth of its points,
+   *  and when large enough on screen (`rPx`) it renders as a corner-preserving closed Catmull-Rom spline. */
+  function layComma(path, sh, M, b, rPx, { cx, cy, R }) {
+    const pts0 = sh.pts, nPts = pts0.length;
+    if (!nPts) return;
+    const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
+    if (b === 0 && rPx >= 10) {
+      if (smBuf.cap < nPts) {
+        const cap = Math.max(128, nPts);
+        smBuf = { ...splineRoom(cap), sx: new Float64Array(cap), sy: new Float64Array(cap) };
+      }
+      const { sx, sy } = smBuf;
+      const gap2 = (x, y, i) => (x - sx[i]) * (x - sx[i]) + (y - sy[i]) * (y - sy[i]);
+      let sc = 0;
+      for (let i = 0; i < nPts; i++) {
+        const p = pts0[i], z = R / (1 + m6 * p[0] + m7 * p[1] + m8 * p[2]);
+        const x = cx + (m0 * p[0] + m1 * p[1] + m2 * p[2]) * z, y = cy - (m3 * p[0] + m4 * p[1] + m5 * p[2]) * z;
+        if (!sc || gap2(x, y, sc - 1) > 1e-4) { sx[sc] = x; sy[sc] = y; sc++; }
+      }
+      while (sc > 1 && gap2(sx[0], sy[0], sc - 1) <= 1e-4) sc--;
+      smoothClosedPath(path, sx, sy, sc, smBuf);
       return;
     }
+    const skip = b ? Math.min(2 * b + 1, Math.max(1, Math.floor(nPts / 8))) : 1;
+    for (let i = 0; i < nPts; i += skip) {
+      const p = pts0[i], z = R / (1 + m6 * p[0] + m7 * p[1] + m8 * p[2]);
+      const x = cx + (m0 * p[0] + m1 * p[1] + m2 * p[2]) * z, y = cy - (m3 * p[0] + m4 * p[1] + m5 * p[2]) * z;
+      if (i) path.lineTo(x, y); else path.moveTo(x, y);
+    }
+  }
 
+  /** What the tiles of `list` add to the picture, as paths: the tiles themselves (`fill`: asked for where there are mirrors), the print (`ink`),
+   *  every mirror's and glide's lines by their size on the screen (three paths each), and the marks; a small mark goes on the list `fading`. */
+  function layTiles(list, L) {
+    const { D, A } = model, { cx, cy, R } = L, n = D.n;
     const X = (p) => cx + R * (isIdealPt(p) ? p[0] / p[2] : p[0] / (1 + p[2]));
     const Y = (p) => cy - R * (isIdealPt(p) ? p[1] / p[2] : p[1] / (1 + p[2]));
     const hypArcD = (path, ax, ay, sx1, sy1, bx, by, sx2, sy2, move) => {
@@ -542,97 +646,11 @@ export function createPattern(canvas, opts = {}) {
       else if (da < -Math.PI) da += TAU;
       path.arc(scx, scy, sr, a1, a2, da < 0);
     };
-    const hypArc = (path, a, b, move) => {
+    const hypArc = (path, a, b) => {
       const [ax, ay] = toDiscAny(a), [bx, by] = toDiscAny(b);
-      hypArcD(path, ax, ay, cx + R * ax, cy - R * ay, bx, by, cx + R * bx, cy - R * by, move);
+      hypArcD(path, ax, ay, cx + R * ax, cy - R * ay, bx, by, cx + R * bx, cy - R * by, true);
     };
-
-    const blur2d = wants2DBlur(L, activeMotion);
-    if (blur2d) {
-      const { bw, bh } = ensureBlur2DSource();
-      ctx = blurSrcCtx;
-      ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
-    } else {
-      if (gl && !usingGL) gl.setVisible(false);
-      showOverlay();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    const list = tileList();
-    ctx.clearRect(0, 0, W, H);
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
-    {
-      // the hyperbolic disc has infinitely many tiles toward its rim and only some thousands are drawn: what is left
-      // of the rim gets the colour the tiles there would blur to, not the page's white
-      const bg = A.stars.length ? mix3(FRONT, RED, 0.35) : FRONT;
-      ctx.fillStyle = css(bg); ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
-    }
-
-    const needFill = A.stars.length > 0;
-    const fill = new Path2D();
-    const ink = new Path2D();       // the print, in the darker tone
-    // a comma of the print, carried to a tile; on a small tile it keeps every second or third of its points,
-    // and when large enough on screen it renders as a corner-preserving closed Catmull-Rom spline
-    const print = (path, sh, M, b, rPx = 0) => {
-      const pts0 = sh.pts, nPts = pts0.length;
-      if (!nPts) return;
-      const smooth = b === 0 && rPx >= 10;
-      const skip = b ? Math.min(2 * b + 1, Math.max(1, Math.floor(nPts / 8))) : 1;
-      let sx, sy, sc = 0;
-      const ensureSm = () => {
-        if (smBuf.cap < nPts) {
-          const cap = Math.max(128, nPts);
-          smBuf = { ...splineRoom(cap), sx: new Float64Array(cap), sy: new Float64Array(cap) };
-        }
-        sx = smBuf.sx; sy = smBuf.sy;
-      };
-      const pushPt = (x, y) => {
-        if (!sc || (x - sx[sc - 1]) * (x - sx[sc - 1]) + (y - sy[sc - 1]) * (y - sy[sc - 1]) > 1e-4) {
-          sx[sc] = x; sy[sc] = y; sc++;
-        }
-      };
-      const trimClose = () => {
-        while (sc > 1 && (sx[0] - sx[sc - 1]) * (sx[0] - sx[sc - 1]) + (sy[0] - sy[sc - 1]) * (sy[0] - sy[sc - 1]) <= 1e-4) sc--;
-      };
-      const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
-      if (smooth) {
-        ensureSm();
-        for (let i = 0; i < nPts; i++) {
-          const p = pts0[i], z = R / (1 + m6 * p[0] + m7 * p[1] + m8 * p[2]);
-          pushPt(cx + (m0 * p[0] + m1 * p[1] + m2 * p[2]) * z, cy - (m3 * p[0] + m4 * p[1] + m5 * p[2]) * z);
-        }
-        trimClose();
-        smoothClosedPath(path, sx, sy, sc, smBuf);
-        return;
-      }
-      const p0 = pts0[0], z0 = R / (1 + m6 * p0[0] + m7 * p0[1] + m8 * p0[2]);
-      path.moveTo(cx + (m0 * p0[0] + m1 * p0[1] + m2 * p0[2]) * z0, cy - (m3 * p0[0] + m4 * p0[1] + m5 * p0[2]) * z0);
-      for (let i = skip; i < nPts; i += skip) {
-        const p = pts0[i], z = R / (1 + m6 * p[0] + m7 * p[1] + m8 * p[2]);
-        path.lineTo(cx + (m0 * p[0] + m1 * p[1] + m2 * p[2]) * z, cy - (m3 * p[0] + m4 * p[1] + m5 * p[2]) * z);
-      }
-    };
-    const mirrors = A.stars.map(() => [0, 1, 2].map(() => new Path2D())), glides = A.glides.map(() => [0, 1, 2].map(() => new Path2D()));
-    const marks = A.classes.map(() => new Path2D());
-    const fadingMarks = [];
-    const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    const stampMark = (path, order, x, y, r, ang) => {
-      if (order === 2) {
-        const ux = Math.cos(ang), uy = Math.sin(ang), a1 = 1.25 * r, w = 0.95 * r;
-        path.moveTo(x + a1 * ux, y + a1 * uy);
-        path.quadraticCurveTo(x - w * uy, y + w * ux, x - a1 * ux, y - a1 * uy);
-        path.quadraticCurveTo(x + w * uy, y - w * ux, x + a1 * ux, y + a1 * uy);
-      } else {
-        const rr = r * (order === 3 ? 1.25 : 1.08), x0 = x + rr * Math.cos(ang), y0 = y + rr * Math.sin(ang);
-        path.moveTo(x0, y0);
-        for (let k = 1; k < order; k++) { const a = ang + (TAU * k) / order; path.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
-        path.lineTo(x0, y0);
-      }
-    };
-    const starOf = new Array(n).fill(-1);
-    A.stars.forEach((s, k) => s.edges.forEach((e) => { starOf[e] = k; }));
     const hScale = hScaleOf(area);
-    const markScale = markScaleOf(area);
     const segBucket = (a, q) => {
       const aInf = isIdealPt(a), qInf = isIdealPt(q);
       let minZSeg;
@@ -648,75 +666,66 @@ export function createPattern(canvas, opts = {}) {
       const sPx = (hScale * R) / (1 + minZSeg);
       return sPx >= 20 ? 0 : sPx >= 7 ? 1 : 2;
     };
-    const marked = markedCorners(model);
+    const needFill = A.stars.length > 0;
+    const fill = new Path2D(), ink = new Path2D();
+    const mirrors = A.stars.map(() => [0, 1, 2].map(() => new Path2D())), glides = A.glides.map(() => [0, 1, 2].map(() => new Path2D()));
+    const marks = A.classes.map(() => new Path2D()), fading = [];
+    const starOf = starOfEdges(D, A), marked = markedCorners(model), rMark = 0.080 * markScaleOf(area);
     let drawn = 0;
-    const P = new Array(n);
     const vPsuEff = hCache ? psuMul(vPsu, hCache.shift) : vPsu;
-    const DX = n ? new Float64Array(n) : null;
-    const DY = DX ? new Float64Array(n) : null;
-    const SX = DX ? new Float64Array(n) : null;
-    const SY = DX ? new Float64Array(n) : null;
+    const P = new Array(n), DX = new Float64Array(n), DY = new Float64Array(n), SX = new Float64Array(n), SY = new Float64Array(n);
     for (const t of list) {
       const M = psuToSO21(psuMul(vPsuEff, t.g));
       const c = apply(M, D.at);
       for (let i = 0; i < n; i++) P[i] = apply(M, D.verts[i]);
-      {
-        const m6 = M[6], m7 = M[7], m8 = M[8];
-        let minZ = c[2];
-        for (let i = 0; i < n; i++) if (!(D.ideal && D.ideal[i]) && P[i][2] < minZ) minZ = P[i][2];
-        for (let i = 0; i < hMidSamples.length; i++) {
-          const s = hMidSamples[i], sz = m6 * s[0] + m7 * s[1] + m8 * s[2];
-          if (sz < minZ) minZ = sz;
-        }
-        for (let si = 0; si < desAt.length; si++) {
-          const da = desAt[si];
-          const cz = Math.max(1, (m6 * da[0] + m7 * da[1] + m8 * da[2]) * desExpNeg[si]);
-          if (cz < minZ) minZ = cz;
-        }
-        if (minZ > H_CULL_Z) continue;
-        drawn++;
-        for (let i = 0; i < n; i++) {
-          const pi = P[i];
-          const isInf = (D.ideal && D.ideal[i]) || isIdealPt(pi);
-          const invZ = isInf ? 1 / pi[2] : 1 / (1 + pi[2]);
-          const dx = pi[0] * invZ, dy = pi[1] * invZ;
-          DX[i] = dx; DY[i] = dy;
-          SX[i] = cx + R * dx; SY[i] = cy - R * dy;
-        }
-        if (n) {
-          if (needFill) {
-            fill.moveTo(SX[0], SY[0]);
-            for (let i = 0; i < n; i++) {
-              const j = i + 1 === n ? 0 : i + 1;
-              hypArcD(fill, DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], false);
-            }
-          }
-        } else {
-          if (needFill) fill.arc(cx, cy, R, 0, TAU);
-        }
-        for (let i = 0; i < n; i++) {
-          if (starOf[i] >= 0) {
-            const j = i + 1 === n ? 0 : i + 1;
-            const mb = segBucket(P[i], P[j]);
-            hypArcD(mirrors[starOf[i]][mb], DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], true);
-          }
-        }
-        A.glides.forEach((g, k) => { if (g.seg) { const ga = apply(M, g.seg[0]), gb = apply(M, g.seg[1]); hypArc(glides[k][segBucket(ga, gb)], ga, gb, true); } });
+      const m6 = M[6], m7 = M[7], m8 = M[8];
+      let minZ = c[2];
+      for (let i = 0; i < n; i++) if (!(D.ideal && D.ideal[i]) && P[i][2] < minZ) minZ = P[i][2];
+      for (let i = 0; i < hMidSamples.length; i++) {
+        const s = hMidSamples[i], sz = m6 * s[0] + m7 * s[1] + m8 * s[2];
+        if (sz < minZ) minZ = sz;
       }
-      {
-        // an outline is drawn by its own size on the screen (its near-edge reach from its middle, at the disc's scale
-        // there, so a large comma extending inward from the rim still renders smoothly): all points + splines from
-        // 9 px (smooth >= 10 px), every third from 4 px, every fifth below, and not at all under 1.2 px.
-        for (let si = 0; si < des.length; si++) {
-          const sh = des[si], q = apply(M, desAt[si] || D.at);
-          const rNear = (desRad[si] * R) / (1 + Math.max(1, q[2] * desExpNeg[si]));
-          if (rNear >= 1.2) print(ink, sh, M, rNear >= 9 ? 0 : rNear >= 4 ? 1 : 2, rNear);
+      for (let si = 0; si < desAt.length; si++) {
+        const da = desAt[si];
+        const cz = Math.max(1, (m6 * da[0] + m7 * da[1] + m8 * da[2]) * desExpNeg[si]);
+        if (cz < minZ) minZ = cz;
+      }
+      if (minZ > H_CULL_Z) continue;
+      drawn++;
+      for (let i = 0; i < n; i++) {
+        const pi = P[i];
+        const isInf = (D.ideal && D.ideal[i]) || isIdealPt(pi);
+        const invZ = isInf ? 1 / pi[2] : 1 / (1 + pi[2]);
+        const dx = pi[0] * invZ, dy = pi[1] * invZ;
+        DX[i] = dx; DY[i] = dy;
+        SX[i] = cx + R * dx; SY[i] = cy - R * dy;
+      }
+      if (needFill && n) {
+        fill.moveTo(SX[0], SY[0]);
+        for (let i = 0; i < n; i++) {
+          const j = i + 1 === n ? 0 : i + 1;
+          hypArcD(fill, DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], false);
         }
+      } else if (needFill) fill.arc(cx, cy, R, 0, TAU);
+      for (let i = 0; i < n; i++) {
+        if (starOf[i] >= 0) {
+          const j = i + 1 === n ? 0 : i + 1;
+          const mb = segBucket(P[i], P[j]);
+          hypArcD(mirrors[starOf[i]][mb], DX[i], DY[i], SX[i], SY[i], DX[j], DY[j], SX[j], SY[j], true);
+        }
+      }
+      A.glides.forEach((g, k) => { if (g.seg) { const ga = apply(M, g.seg[0]), gb = apply(M, g.seg[1]); hypArc(glides[k][segBucket(ga, gb)], ga, gb); } });
+      // an outline is drawn by its own size on the screen (its near-edge reach from its middle, at the disc's scale
+      // there, so a large comma extending inward from the rim still renders smoothly): all points + splines from
+      // 9 px (smooth >= 10 px), every third from 4 px, every fifth below, and not at all under 1.2 px.
+      for (let si = 0; si < des.length; si++) {
+        const sh = des[si], q = apply(M, desAt[si] || D.at);
+        const rNear = (desRad[si] * R) / (1 + Math.max(1, q[2] * desExpNeg[si]));
+        if (rNear >= 1.2) layComma(ink, sh, M, rNear >= 9 ? 0 : rNear >= 4 ? 1 : 2, rNear, L);
       }
       for (const mk of marked) {
         const p = P[mk.v];
-        const rHyp = 0.080 * markScale;
-        const r = (rHyp * R) / (1 + p[2]);
+        const r = (rMark * R) / (1 + p[2]);
         if (r < 0.40) continue;
         let ang;
         if (mk.dir) {
@@ -728,87 +737,52 @@ export function createPattern(canvas, opts = {}) {
           ang = Math.atan2(Y(q) - Y(p), X(q) - X(p));
         }
         const x = X(p), y = Y(p);
-        if (r < 2.8) {
-          fadingMarks.push({ mk, r, x, y, ang });
-        } else {
-          stampMark(marks[mk.c.id], mk.c.n, x, y, r, ang);
-        }
+        if (r < 2.8) fading.push({ mk, r, x, y, ang });
+        else stampMark(marks[mk.c.id], mk.c.n, x, y, r, ang);
       }
     }
-    stats = { tiles: list.length, drawn };
+    return { fill, ink, mirrors, glides, marked, marks, fading, drawn };
+  }
 
-    if (needFill) { ctx.fillStyle = css(FRONT); ctx.fill(fill); }
+  function paintTiles(ctx, { fill, ink, mirrors, glides }) {
+    if (model.A.stars.length > 0) { ctx.fillStyle = css(FRONT); ctx.fill(fill); }
     ctx.fillStyle = css(FRONT_INK); ctx.fill(ink);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (model.bare) return;
     // mirrors and glide axes: red (none of them on a bare pattern)
     const widths = [2.1, 1.4, 0.8];
-    if (!model.bare) mirrors.forEach((paths) => {
+    mirrors.forEach((paths) => {
       ctx.strokeStyle = css(RED);
       paths.forEach((p, b) => { ctx.lineWidth = widths[b]; ctx.stroke(p); });
     });
-    if (!model.bare) glides.forEach((paths) => {
+    glides.forEach((paths) => {
       paths.forEach((p, b) => { ctx.strokeStyle = css(RED, b === 2 ? 0.78 : 1); ctx.lineWidth = widths[b]; ctx.setLineDash(b === 2 ? [] : [widths[b] * 3.2, widths[b] * 3]); ctx.stroke(p); });
       ctx.setLineDash([]);
     });
-    // the marked points: blue inside the surface (gyrations), red on a mirror. Drawn last
-    const drawMarks = () => {
-      for (const mk of marked) {
-        ctx.fillStyle = css(mk.c.kind === 'cone' ? BLUE : RED);
-        ctx.fill(marks[mk.c.id]);
-        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-        ctx.stroke(marks[mk.c.id]);
-      }
-      for (const item of fadingMarks) {
-        const { mk, r, x, y, ang } = item;
-        const col = mk.c.kind === 'cone' ? BLUE : RED;
-        const fillVis = smoothstep(0.40, 2.8, r);
-        const strokeVis = smoothstep(1.2, 3.0, r);
-        if (fillVis <= 0.005) continue;
-        const p = new Path2D();
-        stampMark(p, mk.c.n, x, y, r, ang);
-        ctx.fillStyle = css(col, fillVis);
-        ctx.fill(p);
-        if (strokeVis > 0.01) {
-          ctx.lineWidth = Math.min(1, Math.max(0.25, 0.24 * r));
-          ctx.strokeStyle = `rgba(255,255,255,${0.95 * strokeVis})`;
-          ctx.stroke(p);
-        }
-      }
-    };
+  }
 
-    home = homeIn(L);
-    drawMarks();
-    ctx.restore();
-
-    // the edge of the world: the disc's rim
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.lineWidth = 1.2; ctx.strokeStyle = css(DARK, 0.55); ctx.stroke();
-    if (blur2d) {
-      ctx = baseCtx;
-      const ok = gl.blurCanvas2D({
-        sourceCanvas: blurSrcCanvas,
-        W, H, dpr, cx, cy, R,
-        motion: activeMotion,
-      });
-      if (ok) {
-        if (canvas.style && canvas.style.opacity !== '0') canvas.style.opacity = '0';
-        lastFrameBlurred = true;
-      } else {
-        showOverlay();
-        baseCtx.setTransform(1, 0, 0, 1, 0, 0);
-        baseCtx.clearRect(0, 0, canvas.width, canvas.height);
-        baseCtx.drawImage(blurSrcCanvas, 0, 0, canvas.width, canvas.height);
-        if (gl && !usingGL) gl.setVisible(false);
-        lastFrameBlurred = false;
-      }
-    } else {
-      lastFrameBlurred = false;
+  /** The marked points: blue inside the surface (gyrations), red on a mirror. Drawn last. */
+  function paintMarks(ctx, { marked, marks, fading }) {
+    for (const mk of marked) {
+      ctx.fillStyle = css(mk.c.kind === 'cone' ? BLUE : RED);
+      ctx.fill(marks[mk.c.id]);
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.stroke(marks[mk.c.id]);
     }
-    // Keep 60+ fps smooth with EMA hysteresis and zero frame-to-frame budget oscillation
-    if (quick) {
-      const ms = performance.now() - t0;
-      emaMs = 0.75 * emaMs + 0.25 * ms;
-      if (emaMs > 18) budget = Math.max(1600, Math.round(budget * 0.88));
-      else if (emaMs < 11 && budget < H_FULL_MAX) budget = Math.min(H_FULL_MAX, Math.round(budget * 1.15));
+    for (const { mk, r, x, y, ang } of fading) {
+      const col = mk.c.kind === 'cone' ? BLUE : RED;
+      const fillVis = smoothstep(0.40, 2.8, r);
+      const strokeVis = smoothstep(1.2, 3.0, r);
+      if (fillVis <= 0.005) continue;
+      const p = new Path2D();
+      stampMark(p, mk.c.n, x, y, r, ang);
+      ctx.fillStyle = css(col, fillVis);
+      ctx.fill(p);
+      if (strokeVis > 0.01) {
+        ctx.lineWidth = Math.min(1, Math.max(0.25, 0.24 * r));
+        ctx.strokeStyle = `rgba(255,255,255,${0.95 * strokeVis})`;
+        ctx.stroke(p);
+      }
     }
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { draw(); }); };
@@ -1022,7 +996,7 @@ export function createPattern(canvas, opts = {}) {
     set(m, o = {}) {
       stopMotion(!!o.keepView);
       home = null;
-      if (!m) { usingGL = false; if (gl) gl.setVisible(false); ensureOverlayCanvasSize(); overlayDirty = false; model = null; G = null; hCache = null; hMidSamples = []; des = []; desAt = []; desRad = []; desExpNeg = []; desSamples = []; stats = { tiles: 0, drawn: 0 }; size(true); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return; }      // a signature no pattern has
+      if (!m) { usingGL = false; if (gl) gl.setVisible(false); ensureOverlayCanvasSize(); overlayDirty = false; model = null; G = null; hCache = null; hMidSamples = []; des = []; desAt = []; desRad = []; desExpNeg = []; desSamples = []; stats = { tiles: 0, drawn: 0 }; size(true); baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0); baseCtx.clearRect(0, 0, W, H); return; }      // a signature no pattern has
       const keep = !!(o.keepView && model && G);
       model = m; G = m.D.G;
       quick = false;
