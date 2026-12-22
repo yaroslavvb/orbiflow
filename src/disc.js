@@ -34,7 +34,7 @@ import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, pla
 import { flag } from './flags.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
-import { createDiscPaint2D, computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim } from './disc-paint-2d.js';
+import { createDiscPaint2D, computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './disc-paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
@@ -60,9 +60,13 @@ export function patDprOf(i, dpr, W, H) {
   return Math.max(floorDpr, baseDpr * f);
 }
 
-const NONE = Object.freeze([]);
 /** The projective disc and Lambert's equal-area disc (sphereGeom's chartId 3 and 4): drawn by sphere-draw.js's compat projection. */
+const isSphereDisc = (c) => c === 'projdisc' || c === 'lambert';
 const isCompatSphere = (Gs) => Gs.chartId === 3 || Gs.chartId === 4;
+/** Whether a draw has names to write; whether anything of it is chosen (the scissors' points and cuts) or lit (o.mark); whether a cone point it shows has its order told by a ring. */
+const hasNames = (o) => !!(o.names && o.names.some(Boolean));
+const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, D.kind === 'H' ? z : Math.min(8.0, z)) : 1);
@@ -131,6 +135,18 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let lastDrawFluidNoMarks = false;
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
   const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; };
+  /** ... or it did: they are kept, chain-gl's sharp anchor is dropped, and its canvas, which the pass draws on, is shown. */
+  const keepDomain = (domOpts, domRes) => {
+    drew.renderPath = ROWS.folding.path;
+    drew.domainOpts = domOpts;
+    drew.domainInfo = domRes;
+    if (chainGL && chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
+    if (chainGL && chainGL.setVisible) chainGL.setVisible(true);
+  };
+  /** The picture was drawn in full detail, whatever the frame's lod and tier were. */
+  const drewInFull = () => { drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false; };
+  /** The commas were drawn as curves, every copy of them (D.commaStats). */
+  const countRoundCommas = (o) => { if (o.commas && o.commas.polys) { drew.commaStats.round = o.commas.polys.reduce((s, p) => s + (p ? p.length : 0), 0); drew.commaStats.plain = 0; } };
   const ensureDomainGLPass = () => {
     if (!domainGLPass && chainGL && chainGL.isReady()) {
       domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
@@ -183,6 +199,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     baseCtx.clearRect(0, 0, W, H);
   };
+  /** #c2 wiped for a painting that is not a rim to keep, and what is painted from here on goes onto it. */
+  const openBase = () => {
+    c2RimKey = '';
+    resetBaseCtx();
+    ctx = baseCtx;
+  };
+  /** A length of the pane in the screen's own pixels. */
+  const screenPx = (css) => Math.max(2, Math.round(css * dpr));
   const clearRingBaseOnce = () => {
     const emptyKey = `E|ring|empty|${W}|${H}|${dpr}`;
     if (c2RimKey !== emptyKey) {
@@ -191,7 +215,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
   };
   const syncChainGLSize = () => {
-    const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
+    const wPx = screenPx(W), hPx = screenPx(H);
     if (chainGL && chainGL.canvas && (chainGL.canvas.width !== wPx || chainGL.canvas.height !== hPx)) {
       chainGL.canvas.width = wPx;
       chainGL.canvas.height = hPx;
@@ -250,7 +274,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * which stands D.whole units from the middle: all of the rosette is in the picture (his note of Mon 7 Dec 2026,
    * 21:30).
    */
-  const scaleEOf = () => flatFit(fitWidth(), H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc: RpxBase }) * D.zoom;
+  const scaleEOf = (fw = fitWidth(), disc = RpxBase) => flatFit(fw, H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc }) * D.zoom;
   const syncCenter = () => {
     if (!(W > 2) || !(H > 2)) return;
     const fw = fitWidth();
@@ -259,7 +283,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const nextCx = fw / 2 + (off ? viewOffX * nextRpxBase : 0);
     const nextCy = H / 2 + (off ? viewOffY * nextRpxBase : 0);
     const nextRpx = nextRpxBase * D.zoom;
-    const nextScaleE = flatFit(fw, H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc: nextRpxBase }) * D.zoom;
+    const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
       drawG = null;
       c2RimKey = '';
@@ -314,10 +338,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
     return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null);
   };
-  const isSphereChartName = (c) => c === 'projdisc' || c === 'lambert' || SPHERE_CHARTS.includes(c);
+  const isSphereChartName = (c) => isSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
-    if (G.chartId === 0 && (D.sphereChart === 'projdisc' || D.sphereChart === 'lambert')) {
+    if (G.chartId === 0 && isSphereDisc(D.sphereChart)) {
       return {
         ...G,
         chart: D.sphereChart,
@@ -379,7 +403,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (d && Number.isFinite(d.logZ)) {
       logZoom = d.logZ;
       D.zoom = Math.exp(Math.min(690, d.logZ));
-      if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
     }
     bumpLayout();
     syncUhpViewport();
@@ -391,7 +414,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (Math.abs(nz - D.zoom) < 1e-9 && (!deepState || Math.abs(Math.log(nz) - logZoom) < 1e-9)) return D.zoom;
     D.zoom = nz;
     logZoom = Math.log(nz);
-    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
     bumpLayout();
     syncUhpViewport();
     return D.zoom;
@@ -413,7 +435,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     D.zoom = nz;
     logZoom = Math.log(nz);
-    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
     bumpLayout();
     zoomShiftX += cx - prevCx;
     zoomShiftY += cy - prevCy;
@@ -442,7 +463,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     if (EUCLID_CHARTS.includes(chart)) {
       setEuclidChart(chart);
-      syncCenter();
       return;
     }
     D.chart = normChart(chart);
@@ -458,7 +478,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const nextOpenW = openCanvasBounds(canvas, r.width, r.height).openW;
     if (sizeDirty || Math.abs(r.width - W) > 0.25 || Math.abs(r.height - H) > 0.25 || Math.abs(nextOpenW - openW) > 0.25) {
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+      const w = screenPx(r.width), h = screenPx(r.height);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       W = r.width; H = r.height; openW = nextOpenW;
       zoomShiftX = 0; zoomShiftY = 0;
@@ -687,8 +707,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * D.draw's own names that its four worlds read (the walk, drawSphere, drawProjected, drawPlane, below it); the
    * projected world's names that its GL try reads; the answers of the plane's GL try, for its pieces after it; and
    * what a world hands its painters (the rows below it): which world draws (a painter of two worlds asks), the
-   * sphere's scene, view and count, the ring's shutter, the 2D shutter's scale and overlay, the plane's GL options and
-   * what it asks chain-gl to draw.
+   * sphere's scene, view and count, and where chain-gl drew it the scene its marks are of and its chart, the ring's
+   * shutter, the 2D shutter's scale and overlay, the plane's GL options and what it asks chain-gl to draw.
    */
   const f = {
     G: null, lod: 0, drsTier: 0, fastLod: false, chart: '', uhpAngle: 0, isUhp: false, isBand: false, isKlein: false, isRadial: false, isDisc: false,
@@ -697,7 +717,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     segsShown: null, glidesShown: null, idealShown: null, RIB: 0, hasAnyWeaveE: false, hasAnyCollarE: false,
     euclidBaseOpts: null, usedGL: false, glWeave: false, glCommas: false, funnels: null, showRungs: false,
     hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
-    world: '', scS: null, viewS: null, nS: 0, setSphereShown: null, sphereMarksSc: null, omitS: null,
+    world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
     blur: null, emptyRingOverlay: false, patScale: 1,
     p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null,
   };
@@ -888,10 +908,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     forgetDomain();
     if (chainGL) chainGL.setVisible(false);
     drew.renderPath = ROWS.bad.path;
-    c2RimKey = '';
     drew.patScale = 1.0;
-    resetBaseCtx();
-    ctx = baseCtx;
+    openBase();
     spherePainter.paintBad(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink });
     return true;
   }
@@ -902,76 +920,89 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * draw the sphere, and sphere-2d last).
    */
   function drawSphere(o, f, plan) {
-    const { marksOff } = f;
     forgetDomain();
     clearTags();
     const scS = o.scene, viewS = o.sphereView || (scS && scS.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
-    const nS = featureCount(o);
-    const omitS = !marksOff && o.omitGen && o.omitGen.omit ? o.omitGen : null;
-    const sphereMarksSc = (scObj, fromMat) => (!scObj || !omitS ? scObj : sphereSceneWithout(scObj, omitS.omit, fromMat));
-    const setSphereShown = (ref) => {
-      drew.shownRef = { off: marksOff, cones: marksOff ? null : ref && ref.cones, lines: null, segs: marksOff ? null : ref && ref.segs, glides: marksOff ? null : ref && ref.glides, ideal: null };
-      drew.pendingMarkStats = null;
-      drew.markStats = { n: {}, big: {}, dots: 0 };
-    };
-    f.scS = scS; f.viewS = viewS; f.nS = nS; f.setSphereShown = setSphereShown;
-    f.sphereMarksSc = sphereMarksSc; f.omitS = omitS;
+    f.scS = scS; f.viewS = viewS; f.nS = featureCount(o);
+    f.omitS = !f.marksOff && o.omitGen && o.omitGen.omit ? o.omitGen : null;
 
     walk(o, f, plan);
   }
 
+  /** The scene whose marks are drawn: without those left out by f.omitS, which are looked for in the picture's frame or, in the canon's scene, in its own. */
+  const sphereMarksSc = (f, sc, isCanon) => (!sc || !f.omitS ? sc : sphereSceneWithout(sc, f.omitS.omit, isCanon ? null : f.omitS.fromMat));
+  /** What of it is shown (D.marksShown): with the marks off, none; and none of it counted yet. */
+  function setSphereShown(f, ref) {
+    const { marksOff } = f;
+    drew.shownRef = { off: marksOff, cones: marksOff ? null : ref && ref.cones, lines: null, segs: marksOff ? null : ref && ref.segs, glides: marksOff ? null : ref && ref.glides, ideal: null };
+    drew.pendingMarkStats = null;
+    drew.markStats = { n: {}, big: {}, dots: 0 };
+  }
+  /** What the kept rim of the sphere's round charts depends on. */
+  const sphereRimKey = (dark) => `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}`;
+  /**
+   * chain-gl has drawn the sphere (the two rows below ask it, each in its own words): its marks shown and counted, from
+   * the picture's scene, or from the canon's, which the view still has to turn (f.useViewOnRef).
+   */
+  function countSphereGL(o, f) {
+    const { marksOff, scS, viewS } = f;
+    drew.renderPath = ROWS['sphere-gl'].path;
+    drew.patScale = 1.0;
+    const refSc = scS && scS.cones && scS.cones.length ? scS : o.sphereCanonScene;
+    const useViewOnRef = refSc === o.sphereCanonScene;
+    const marksRefSc = sphereMarksSc(f, refSc, useViewOnRef);
+    setSphereShown(f, marksRefSc);
+    const Gs = D.sphereChart === 'globe' ? null : sphereGeom();
+    spherePainter.computeSphereGLMarkStats({ o, refSc: marksRefSc, useViewOnRef, viewS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, marksOff, markStats: drew.markStats });
+    f.refSc = refSc; f.marksRefSc = marksRefSc; f.useViewOnRef = useViewOnRef; f.Gs = Gs;
+  }
+  /** ... and #c2 over it (src/plan-pane.js planOverlay): its rim alone, kept from frame to frame, or the names, and the marks unless they are in chain-gl's picture (skipMarksDraw). */
+  function layOverSphereGL(o, f, skipMarksDraw) {
+    const { dark, ground, ink, edge, viewS, nS, refSc, marksRefSc, useViewOnRef, Gs } = f;
+    const hasNamesS = hasNames(o);
+    if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
+      const needRim = isSphereDisc(D.sphereChart);
+      const rimKey = needRim ? sphereRimKey(dark) : `SGL|${W}|${H}|${dpr}`;
+      if (c2RimKey !== rimKey) {
+        resetBaseCtx();
+        if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
+        c2RimKey = rimKey;
+      }
+      return;
+    }
+    openBase();
+    spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
+  }
+
   /**
    * The row 'sphere-gl': chain-gl draws the sphere (renderSphere); then #c2 keeps its rim alone, or the marks and the
-   * names are laid over it. drawSphere's lines as they stood; true where chain-gl drew.
+   * names are laid over it. True where chain-gl drew.
    */
   function rowSphereGL(o, f) {
-    const { dark, ground, ink, edge, marksOff, scS, viewS, nS, setSphereShown, sphereMarksSc, omitS } = f;
+    const { dark, ground, ink, edge, marksOff, viewS } = f;
     const drewSphereGL = chainGL.renderSphere({
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
       canonScene: o.sphereCanonScene, viewS, W, H, fitW: fitWidth(), dpr, cx, cy, Rpx, RpxBase,
       sphereChart: D.sphereChart, peircePan: o.peircePan || D.peircePan, zoom: o.zoom || D.zoom,
       motion: o.motion || null, isPhone: phoneForGlobeDraw(),
     });
-    if (drewSphereGL) {
-      drew.renderPath = ROWS['sphere-gl'].path;
-      drew.patScale = 1.0;
-      const refSc = scS && scS.cones && scS.cones.length ? scS : o.sphereCanonScene;
-      const useViewOnRef = refSc === o.sphereCanonScene;
-      const marksRefSc = sphereMarksSc(refSc, useViewOnRef ? null : (omitS ? omitS.fromMat : null));
-      setSphereShown(marksRefSc);
-      const Gs = D.sphereChart === 'globe' ? null : sphereGeom();
-      spherePainter.computeSphereGLMarkStats({ o, refSc: marksRefSc, useViewOnRef, viewS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, marksOff, markStats: drew.markStats });
-      if (o.sphereCommas && o.sphereCommas.polys) { drew.commaStats.round = o.sphereCommas.polys.length; drew.commaStats.plain = 0; }
-      const hasNamesS = !!(o.names && o.names.some(Boolean));
-      const sphereInfo = chainGL.blurInfo ? chainGL.blurInfo() : null;
-      const sphereBlurActive = !!(sphereInfo && sphereInfo.blurActive && sphereInfo.marksInTex !== false);
-      const skipMarksDraw = marksOff || sphereBlurActive;
-      drew.unblurredMarks = !!(!skipMarksDraw && sphereInfo && sphereInfo.blurActive);
-      if (planOverlay('sphere', { skipMarksDraw, hasNamesS }) === 'rim') {
-        const needRim = D.sphereChart === 'projdisc' || D.sphereChart === 'lambert';
-        const sRimKey = needRim ? `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}` : `SGL|${W}|${H}|${dpr}`;
-        if (c2RimKey !== sRimKey) {
-          resetBaseCtx();
-          if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
-          c2RimKey = sRimKey;
-        }
-        return true;
-      }
-      c2RimKey = '';
-      resetBaseCtx();
-      ctx = baseCtx;
-      spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
-      return true;
-    }
-    return false;
+    if (!drewSphereGL) return false;
+    countSphereGL(o, f);
+    if (o.sphereCommas && o.sphereCommas.polys) { drew.commaStats.round = o.sphereCommas.polys.length; drew.commaStats.plain = 0; }
+    const sphereInfo = chainGL.blurInfo ? chainGL.blurInfo() : null;
+    const sphereBlurActive = !!(sphereInfo && sphereInfo.blurActive && sphereInfo.marksInTex !== false);
+    const skipMarksDraw = marksOff || sphereBlurActive;
+    drew.unblurredMarks = !!(!skipMarksDraw && sphereInfo && sphereInfo.blurActive);
+    layOverSphereGL(o, f, skipMarksDraw);
+    return true;
   }
 
   /**
-   * The row 'sphere-2d': the sphere's charts painted on #c2, the rim kept from frame to frame where nothing on it moves.
-   * drawSphere's lines as they stood.
+   * The row 'sphere-2d': the sphere's charts painted on #c2, the rim kept from frame to frame where nothing on it moves;
+   * or, over a fluid that turns, its marks by chain-gl, through the shutter.
    */
   function rowSphere2D(o, f) {
-    const { dark, ground, ink, edge, isFluid, marksOff, scS, viewS, nS, setSphereShown, sphereMarksSc, omitS } = f;
+    const { dark, ground, ink, edge, isFluid, marksOff, scS, viewS, nS } = f;
     if (isFluid && !marksOff && o.exposeGenerators !== false && !o.captureSharp && !o.fluidOverlaySkip && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function' && o.sphereCanonScene) {
       const drewFluidSphereGL = chainGL.renderSphere({
         o: { ...o, fluid: true, fluidMarks: true, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, true) },
@@ -981,14 +1012,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       });
       const sphereInfo = drewFluidSphereGL && chainGL.blurInfo ? chainGL.blurInfo() : null;
       if (drewFluidSphereGL && sphereInfo && sphereInfo.blurActive && sphereInfo.marksInTex !== false) {
-        drew.renderPath = ROWS['sphere-gl'].path;
-        drew.patScale = 1.0;
-        const refSc = scS && scS.cones && scS.cones.length ? scS : o.sphereCanonScene;
-        const useViewOnRef = refSc === o.sphereCanonScene;
-        const marksRefSc = sphereMarksSc(refSc, useViewOnRef ? null : (omitS ? omitS.fromMat : null));
-        setSphereShown(marksRefSc);
-        const Gs = D.sphereChart === 'globe' ? null : sphereGeom();
-        spherePainter.computeSphereGLMarkStats({ o, refSc: marksRefSc, useViewOnRef, viewS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, marksOff, markStats: drew.markStats });
+        countSphereGL(o, f);
+        const { marksRefSc, useViewOnRef } = f;
         const zLimS = D.sphereChart === 'globe' ? 0 : (D.sphereChart === 'projdisc' ? -0.02 : (D.sphereChart === 'lambert' ? -0.995 : -1.1));
         const hasConesS = !!(marksRefSc && marksRefSc.cones && marksRefSc.cones.some((c) => {
           if (!c || !c.p) return false;
@@ -997,22 +1022,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           return pz >= zLimS;
         }));
         const hasMarksS = !!(hasConesS || (marksRefSc && ((marksRefSc.mirrors && marksRefSc.mirrors.length) || (marksRefSc.segs && marksRefSc.segs.length) || (marksRefSc.glides && marksRefSc.glides.length))));
-        const hasNamesS = !!(o.names && o.names.some(Boolean));
-        if (planOverlay('sphere', { skipMarksDraw: true, hasNamesS }) === 'rim') {
-          const needRim = D.sphereChart === 'projdisc' || D.sphereChart === 'lambert';
-          const sRimKey = needRim ? `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}` : `SGL|${W}|${H}|${dpr}`;
-          if (c2RimKey !== sRimKey) {
-            resetBaseCtx();
-            if (needRim) spherePainter.drawSphereDiscRim(baseCtx, cx, cy, Rpx, dark, D.sphereChart === 'projdisc');
-            c2RimKey = sRimKey;
-          }
-          o.onGeneratorDraw?.(hasMarksS, true, null);
-          return true;
-        }
-        c2RimKey = '';
-        resetBaseCtx();
-        ctx = baseCtx;
-        spherePainter.paintSphereGLOverlay(ctx, { o, refSc, marksRefSc, useViewOnRef, viewS, nS, sphereChart: D.sphereChart, G: Gs, W, H, cx, cy, Rpx, dark, ground, edge, ink, skipMarksDraw: true, hasNamesS, commaStats: drew.commaStats, markStats: drew.markStats });
+        layOverSphereGL(o, f, true);
         o.onGeneratorDraw?.(hasMarksS, true, null);
         return true;
       }
@@ -1020,24 +1030,21 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (chainGL) chainGL.setVisible(false);
     drew.renderPath = ROWS['sphere-2d'].path;
     drew.patScale = 1.0;
-    const scSMarks = sphereMarksSc(scS, omitS ? omitS.fromMat : null);
+    const scSMarks = sphereMarksSc(f, scS, false);
     // The globe (or projective/Lambert disc) turns under a fixed rim. When the print has its own canvas
     // and no marks or names are visible, the rim (or empty overlay) is cached across frames.
-    const isDiscRimChart = D.sphereChart === 'globe' || D.sphereChart === 'projdisc' || D.sphereChart === 'lambert';
-    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !o.names?.some(Boolean)
-      ? `${D.sphereChart}|${W}|${H}|${dpr}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${dark}` : '';
-    if (rimKey && c2RimKey === rimKey) { setSphereShown(scSMarks); return true; }
-    c2RimKey = '';
-    resetBaseCtx();
-    ctx = baseCtx;
+    const isDiscRimChart = D.sphereChart === 'globe' || isSphereDisc(D.sphereChart);
+    const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !hasNames(o) ? sphereRimKey(dark) : '';
+    if (rimKey && c2RimKey === rimKey) { setSphereShown(f, scSMarks); return true; }
+    openBase();
     if (D.sphereChart !== 'globe') {
-      setSphereShown(scSMarks);
+      setSphereShown(f, scSMarks);
       spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
       c2RimKey = rimKey;
       return true;
     }
     if (isFluid && o.fluidOverlaySkip) return true;
-    setSphereShown(scSMarks);
+    setSphereShown(f, scSMarks);
     spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats: drew.commaStats, markStats: drew.markStats });
     c2RimKey = rimKey;
     return true;
@@ -1074,7 +1081,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.Ge = Ge; f.viewE = viewE;
     view.over = over; view.hasAnyWeaveE = hasAnyWeaveE; view.hasAnyCollarE = hasAnyCollarE; view.useDomainGL = o.useDomainGL;
     view.underPaint = !!underPaint; view.underMesh = !!o.underMesh; view.motion = o.motion; view.marksOff = marksOff;
-    view.chosen = f.chosen; view.preview = !!o.preview; view.hasNames = !!o.names?.some(Boolean);
+    view.chosen = f.chosen; view.preview = !!o.preview; view.hasNames = hasNames(o);
     const plan = ask(planFlat(view), questions);
     if (plan.folding && P.get('folding').draw(o, f)) return;
     forgetDomain();
@@ -1082,10 +1089,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const emptyRingOverlay = c2RimKey === 'ring-empty';
     c2RimKey = '';
     const isRingChart = D.euclidChart === 'ring';
-    const hasRingNames = !!(o.names && o.names.some(Boolean));
+    const hasRingNames = hasNames(o);
     const hasRingPreview = !!(o.preview && o.preview.a);
-    const hasRingOrdE = !!(o.orders && o.orders.some(isRingOrder)) && conesShown.length > 0;
-    const hasRingSel = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+    const hasRingOrdE = hasRingOrders(o, conesShown);
+    const hasRingSel = hasChosen(o, selC, selK);
     const ringY = viewE?.[5] || 0;
     const rOuterRing = isRingChart ? Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, (BAND + ringY) / Ge.ringKappa))) : 0;
     const ringAnchorable = !!(
@@ -1131,8 +1138,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
     }
     if (isFluid && !underPaint && !over && !marksOff && !o.fluidOverlaySkip && o.exposeGenerators !== false && !o.captureSharp && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady()) {
-      const hasNamesE = !!(o.names && o.names.some(Boolean));
-      const hasOverlayExtras = hasNamesE || selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0) || !!(o.preview && o.preview.a);
+      const hasOverlayExtras = hasRingNames || hasRingSel || hasRingPreview;
       if (D.euclidChart === 'ring') {
         const ringTravel = ringTravelPx(o.motion.X, o.motion.open, Ge, W, H, cx, cy, 1.5, ringY);
         if (ringTravel >= 1.5) {
@@ -1163,7 +1169,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
               param: D.euclidChart === 'proj' ? Ge.projR : Ge.stereoR,
               riemannView: Ge.riemannView || D.riemannView,
             };
-            const blurRes = chainGL.applyBlurToFbo(srcTex, null, Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)), {
+            const blurRes = chainGL.applyBlurToFbo(srcTex, null, screenPx(W), screenPx(H), {
               W, H, dpr, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE: D.scaleE, zoom: D.zoom,
               kind: 'E', chart: 'plane', echart, motion: o.motion,
               srcFlipY: 1, srcLinear: 0, srcTransparent: true, srcW: pat2d.width, srcH: pat2d.height,
@@ -1211,36 +1217,28 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const domRes = domainGLPass.render(domProbe);
       if (domRes && domRes.rendered) {
         drewProjGL = true;
-        drew.renderPath = ROWS.folding.path;
-        drew.domainOpts = domProbe;
-        drew.domainInfo = domRes;
-        if (chainGL && chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
-        if (chainGL && chainGL.setVisible) chainGL.setVisible(true);
+        keepDomain(domProbe, domRes);
         const glCones = !!domRes.drewCones;
         const glLines = !!(domRes.drewLines || domRes.drewOverlay);
         const glSegs = !!(domRes.drewSegs || domRes.drewOverlay);
         if (domRes.blurActive && !marksOff && ((!glCones && conesShown?.length > 0) || (!glLines && !over && (linesShown?.length > 0 || glidesShown?.length > 0)) || (!glSegs && !over && segsShown?.length > 0))) {
           drew.unblurredMarks = true;
         }
-        const hasNames = !!(o.names && o.names.some(Boolean));
-        const hasPreview = !!(o.preview && o.preview.a);
-        const hasRing = !!(o.orders && o.orders.some(isRingOrder)) && conesShown.length > 0;
-        const hasSelOverlay = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+        const hasSelOverlay = hasChosen(o, selC, selK);
         const needRim = D.euclidChart === 'proj' || D.euclidChart === 'riemann';
-        if (planOverlay('projected', { glCones, glLines, glSegs, hasNames, hasPreview, hasRing, hasSelOverlay, marksOff, chosen }) === 'rim') {
+        if (planOverlay('projected', { glCones, glLines, glSegs, hasNames: hasNames(o), hasPreview: !!(o.preview && o.preview.a), hasRing: hasRingOrders(o, conesShown), hasSelOverlay, marksOff, chosen }) === 'rim') {
           const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
           if (c2RimKey !== rimKey) {
             resetBaseCtx();
             if (needRim) strokeRim(baseCtx, cx, cy, Rpx, 1.3, dark);
             c2RimKey = rimKey;
           }
-          if (o.commas && o.commas.polys) { drew.commaStats.round = o.commas.polys.reduce((s, p) => s + (p ? p.length : 0), 0); drew.commaStats.plain = 0; }
+          countRoundCommas(o);
           drew.patScale = 1.0; drew.usedRimOnly = false;
           return drewProjGL;
         }
-        c2RimKey = ''; drew.patScale = 1.0;
-        resetBaseCtx();
-        ctx = baseCtx;
+        drew.patScale = 1.0;
+        openBase();
         drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: false, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, glDrewLines: glLines, glDrewSegs: glSegs });
         return drewProjGL;
       }
@@ -1268,7 +1266,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     if (!hasRingNames) c2RimKey = 'ring-empty';
     chainGL.setVisible?.(true);
-    drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+    drewInFull();
     drew.renderPath = ROWS.mesh.path; drew.patScale = 1;
     return true;
   }
@@ -1287,14 +1285,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
       if (chainGL.hasRingAnchor(ringAnchorKey)) {
         if (chainGL.blurCanvas2D({ ...blur, reuseRingAnchor: true, ringAnchorKey, ringAnchorTx: ringTx, patScale: 1.0 })) {
-          if (o.commas && o.commas.polys) { drew.commaStats.round = o.commas.polys.reduce((s, p) => s + (p ? p.length : 0), 0); drew.commaStats.plain = 0; }
-          drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+          countRoundCommas(o);
+          drewInFull();
           usedScale = 1.0;
           ok = true;
         }
       }
       if (!ok) {
-        const wFull = Math.max(2, Math.round(W * dpr)), hFull = Math.max(2, Math.round(H * dpr));
+        const wFull = screenPx(W), hFull = screenPx(H);
         if (!ringFullCanvas) {
           ringFullCanvas = document.createElement('canvas');
           ringFullCtx = ringFullCanvas.getContext('2d');
@@ -1307,7 +1305,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         ringFullCtx.clearRect(0, 0, W, H);
         drawEuclidProjected(ringFullCtx, { ...euclidBaseOpts, lod: 0, isFluid: false, overlayOnly: false });
         if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: ringFullCanvas, ringAnchorKey, ringAnchorTx: ringTx, patScale: 1.0 })) {
-          drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+          drewInFull();
           usedScale = 1.0;
           ok = true;
         }
@@ -1349,11 +1347,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function rowFlat2D(o, f) {
     const { isFluid, euclidBaseOpts, isRingChart, ringAnchorable, ringAnchorKey, ringTx } = f;
     if (chainGL) chainGL.setVisible(false);
-    c2RimKey = '';
     drew.patScale = 1.0;
-    if (isRingChart) { drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false; }
-    resetBaseCtx();
-    ctx = baseCtx;
+    if (isRingChart) drewInFull();
+    openBase();
     drawEuclidProjected(ctx, { ...euclidBaseOpts, ...(isRingChart ? { lod: 0 } : {}), isFluid, overlayOnly: false });
     if (ringAnchorable) lastRingRest = { key: ringAnchorKey, tx: ringTx };
     return true;
@@ -1384,11 +1380,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // In H, names are painted by paintOverlay *after* the shutter on
     // either path. They need no full-size canvas upload of the bands.
     // Keep the composite path for ink in the shutter or a missing target.
-    const hasRingOrder = !!(o.orders && o.orders.some(isRingOrder)) && conesShown.length > 0;
-    const hasSelOverlay = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+    const hasRingOrder = hasRingOrders(o, conesShown);
+    const hasSelOverlay = hasChosen(o, selC, selK);
     view.over = over; view.useDomainGL = o.useDomainGL; view.hasAnyWeave = hasAnyWeave; view.hasAnyCommas = hasAnyCommas;
     view.commasGl = !!flag('commas.gl'); view.hasAnyCollar = hasAnyCollar; view.marksOff = marksOff; view.chosen = chosen;
-    view.hasNames = !!o.names?.some(Boolean); view.tags = tags.list.length; view.hasRingOrder = hasRingOrder;
+    view.hasNames = hasNames(o); view.tags = tags.list.length; view.hasRingOrder = hasRingOrder;
     view.showRungs = showRungs; view.hasSelOverlay = hasSelOverlay; view.underPaint = !!underPaint;
     view.underMesh = !!o.underMesh; view.funnels = !!funnels; view.preview = !!o.preview; view.motionOpen = o.motion?.open > 0;
     // Include cusped hyperbolic scenes so ideal dots/cusps also render in the WebGL shutter without a 2D canvas upload.
@@ -1466,15 +1462,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const domOpts = buildDomOpts(o, { ...commonGLOpts, mark: null });
     const domRes = domainGLPass.render(domOpts);
     if (domRes && domRes.rendered) {
-      drew.renderPath = ROWS.folding.path;
-      drew.domainOpts = domOpts;
-      drew.domainInfo = domRes;
-      if (chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
-      if (chainGL.setVisible) chainGL.setVisible(true);
+      keepDomain(domOpts, domRes);
       return true;
-    } else {
-      forgetDomain();
     }
+    forgetDomain();
     return false;
   }
 
@@ -1553,7 +1544,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // #c2's rim alone, kept from the frame before where its key is the same, where the GL drew it all and nothing of
     // #c2 is to be laid over it (src/plan-pane.js planOverlay)
     const rest = o.rest === undefined ? true : !!o.rest;
-    const hasSelOverlay = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
     planeDrew.usedGL = usedGL; planeDrew.glDrewCones = glDrewCones; planeDrew.glDrewLines = glDrewLines;
     planeDrew.glDrewSegs = glDrewSegs; planeDrew.glDrewIdeal = glDrewIdeal; planeDrew.glInfo = glInfo;
     planeDrew.marksOff = marksOff; planeDrew.conesShown = conesShown; planeDrew.linesShown = linesShown;
@@ -1561,7 +1551,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     planeDrew.captureSharp = o.captureSharp; planeDrew.kind = o.kind; planeDrew.over = over; planeDrew.showRungs = showRungs;
     planeDrew.preview = o.preview; planeDrew.rest = rest; planeDrew.names = o.names; planeDrew.tags = tags.list.length;
     planeDrew.tagsFresh = tags.fresh; planeDrew.tagsForce = tags.force; planeDrew.hasRingOrder = hasRingOrder;
-    planeDrew.hasSelOverlay = hasSelOverlay;
+    planeDrew.hasSelOverlay = hasChosen(o, selC, selK);
     if (planOverlay('plane', planeDrew) === 'rim') {
       const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
       if (c2RimKey !== rimKey) {
@@ -1593,9 +1583,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { marksOff, underPaint, over, sc, n, selC, selK, byF, conesShown, linesShown, segsShown, glidesShown } = f;
     const { idealShown, RIB, usedGL, glWeave, glCommas, funnels, showRungs, hasRingOrder, glDrewCones } = f;
     const { glDrewLines, glDrewSegs, glDrewIdeal } = f;
-    c2RimKey = '';
-    resetBaseCtx();
-    ctx = baseCtx;
+    openBase();
 
     const chartScale = isUhp || isBand ? G.S : Rpx;
     // the picture through chain-gl's 2D shutter, or on #c2 (src/plan-pane.js planShutter)
@@ -1654,7 +1642,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.renderPath = ROWS['2d'].path;
     if (chainGL) {
       chainGL.setVisible(false);
-      if (!over && !isFluid && chainGL.prepare2DTargets) prepPools(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
+      if (!over && !isFluid && chainGL.prepare2DTargets) prepPools(screenPx(W), screenPx(H));
     }
     return true;
   }
@@ -1783,7 +1771,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.domainGLStats = () => (domainGLPass && domainGLPass.cacheStats ? domainGLPass.cacheStats() : null);
   D.getChainGL = () => chainGL;
   D.redrawGL = () => {
-    drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+    drewInFull();
     if (domainGLPass && drew.domainOpts && domainGLPass.render) {
       const res = domainGLPass.render({ ...drew.domainOpts, motion: null, lod: 0, drsTier: 0 });
       if (res && res.rendered) { drew.domainInfo = res; drew.renderPath = ROWS.folding.path; return; }

@@ -14,14 +14,13 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeRim, shadeLimb, NONE } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
 const PROJ_MAX_R = 18;
 const RING_HALF = 8; // Math.PI * (8 / Math.PI)
 const NAME_LEAST = 40;      // a feature's name stands only where a unit of the plane is drawn this many css pixels long or longer
-const NONE = Object.freeze([]);
 
 // Reusable scratch buffers
 let scX = new Float64Array(256), scY = new Float64Array(256), scK = new Float64Array(256);

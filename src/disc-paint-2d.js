@@ -335,7 +335,8 @@ export function paintChosenBands(ctx, pile, edge, dark) {
   }
 }
 
-const NONE = Object.freeze([]);
+/** No points, lines or strands. */
+export const NONE = Object.freeze([]);
 /** How many features a draw paints: as many as have names, or, before there are any, as the collar has. */
 export const featureCount = (o) => (o.colors.length && o.names ? o.names.length : o.collar.length);
 /** Where a feature's collar is laid: at its copies (byF[f]), and at its rims, which the scene gives in `rims` (a mirror's or a neck's rim is laid along its line turn by turn). */
