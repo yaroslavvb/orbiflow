@@ -1,0 +1,267 @@
+// fluid-settings.js — what the Fluid, the Jets and the Ripples are set to: the Jets' look and style, the viscosity, the wells,
+// the Ripples' inks; the numbers of the engine those come to; and the set of jets, or of pebbles, that streams into the piece.
+
+import { tcAddressText } from './fluid-domain.js';
+import { MULTISCALE_DEFAULT } from './fluid-quality.js';
+import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
+import { buildJets, carryJets, setJetLook, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { jetWellPresets } from './jet-wells.js';
+import { turnFor, turnHues } from './tc-turn.js';
+import { tcInfo, tcUid } from './tc-store.js';
+import { sigToken } from './model.js';
+import { JETS_VISCOSITY } from './viscosity.js';
+import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
+import { JETS_PEN_LOOK } from './fluid-paint.js';
+import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
+
+/**
+ * The settings of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions, `strokeRound` the strokes
+ * that come again (stroke-round.js: while any does, the ink fades by their period), `showEngine` and `syncUI` the loop's own,
+ * and `devLoop` the device as the plan's levers are handed it.
+ */
+export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, devLoop, reqFrame, showEngine, syncUI }) {
+  const { isWaves, styledJets, isClocksOverlay, usesFluidLayer, overlayEngaged, turnWanted } = ask;
+
+  // ---- the look and the style of the Jets, and the engine's numbers
+
+  const PEN = { ...JETS_PEN_LOOK };                           // (tools may try other numbers: jetsTune({ pen }))
+  const brushKick = () => styledJets() ? loop.styleOverrides.kick ?? 1 : 1;
+  const getJetStyle = () => ({ ...defaultJetStyle(loop.jetsLook), ...loop.styleOverrides });
+  function setJetStyle(patch, quiet = false) {
+    loop.styleOverrides = jetOverrides(loop.jetsLook, loop.styleOverrides, patch);
+    if (!quiet) {
+      if (styledJets()) applyEngineTuning('jet-style');
+      deps.onJetStyle?.();
+    }
+    return getJetStyle();
+  }
+
+  const jetFade = () => strokeRound.dyeFade(styledJets() && loop.styleOverrides.trail != null
+    ? jetDyeFade(loop.styleOverrides.trail) : JET_ENGINE.dyeFade);
+  /**
+   * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
+   * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
+   * that edge and draw it as a line.
+   */
+  const jetEngineFor = (domain) => ({
+    ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,
+    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay()
+      || (styledJets() && deps.isDark?.() && loop.jetsLook === 'glow') ? 0 : JET_ENGINE.seep,
+    curl: styledJets() ? loop.styleOverrides.curl ?? JET_ENGINE.curl : JET_ENGINE.curl,
+    dyeFade: jetFade(),
+  });
+  /** What the Fluid print is told beyond its own numbers: the two things the list of prints sets for every ink. */
+  const fluidTuning = () => ({ viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false });
+
+  // (what the levers read, filled before each call)
+  const tuningIn = { printKind: '', jetsTuning: null, fluidTuning: null }, retuningIn = { printKind: '', jetsTuning: null, fluidTuning: null };
+  const fill = (s, printKind, domain) => { s.printKind = printKind; s.jetsTuning = jetEngineFor(domain); s.fluidTuning = fluidTuning(); return s; };
+  /** The engine's numbers for a print that begins on the piece `domain`. */
+  const numbersFor = (printKind, domain) => engineTuning(devLoop, fill(tuningIn, printKind, domain));
+  // (the ink over the Clocks is the Jets', with nothing that fills the ground)
+  const overClocks = (domain) => ({ ...numbersFor('jets', domain), seep: 0 });
+
+  function applyEngineTuning(reason) {
+    if (!usesFluidLayer()) return;
+    if (isClocksOverlay() && !overlayEngaged()) { reqFrame(reason); return; }
+    const tuned = engineRetuning(devLoop, fill(retuningIn, isClocksOverlay() ? 'jets' : deps.getPrintKind(), loop.fluidDomain));
+    fluidGL.setTuning(isClocksOverlay() ? { ...tuned, seep: 0 } : tuned);
+    loop.fluidNeedsRender = true;
+    reqFrame(reason);
+  }
+
+  /** The strokes that come again have another period now: the ink fades by it. */
+  function tuneForRound() {
+    fluidGL.setTuning(isClocksOverlay() ? overClocks(loop.fluidDomain) : jetEngineFor(loop.fluidDomain));
+  }
+
+  /** The engine over the Clocks, on the piece `dom`: the ink that is there stays where `preserve` says so. */
+  function activateClocksGL(dom, preserve = false, remapM = null) {
+    if (!dom) return;
+    if (!fluidGL.isActive()) showEngine(true);
+    fluidGL.setTuning(overClocks(dom));
+    fluidGL.setDomain(dom, {
+      jetGrid: null,
+      preserve: !!(preserve && loop.hasOverlayInk),
+      remapM,
+      burst: false,
+      chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
+    });
+    if (!preserve || !loop.hasOverlayInk) fluidGL.clear();
+  }
+
+  /** Set normalized fluid/jets viscosity in [0, 1] (default JETS_VISCOSITY). */
+  function setViscosity(v) {
+    const next = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : JETS_VISCOSITY;
+    loop.jetsViscosity = next;
+    JET_ENGINE.viscosity = next;
+    applyEngineTuning('jets-viscosity');
+    return loop.jetsViscosity;
+  }
+
+  function setMultiscale(on) {
+    loop.jetsMultiscale = typeof on === 'boolean' ? on : MULTISCALE_DEFAULT;
+    applyEngineTuning('jets-multiscale');
+    return loop.jetsMultiscale;
+  }
+
+  /** Put a look of the Jets on (`glow` or `fill`). The ink that is in the picture stays, and goes on under the new rule. */
+  function setJetsLook(name, quiet = false) {
+    const next = name === 'fill' ? 'fill' : 'glow';
+    if (next !== loop.jetsLook || JET_TUNE.flash !== (next === 'glow' ? 1 : 0)) {
+      loop.jetsLook = setJetLook(next);
+      if (deps.getPrintKind() === 'jets') { fluidGL.setTuning(jetEngineFor(loop.fluidDomain)); loop.fluidNeedsRender = true; reqFrame('jets-look'); }
+    }
+    syncUI();
+    if (!quiet && deps.onJetsLook) deps.onJetsLook(loop.jetsLook);
+    return loop.jetsLook;
+  }
+
+  // ---- the set: the jets and their wells, or the Ripples' pebbles
+
+  let wellPlan = null, requestedWells = null;
+  let scheduleProblem = '', feedbackProblem = '', statusUid = -1, nextFeedbackCheck = 0;
+
+  const buildSet = (m, domain) => (isWaves()
+    ? buildWaves(m, domain, null, loop.jetSet && loop.jetSet.waves ? loop.jetSet : null)
+    : buildJets(m, domain));
+  /** A new set takes the old one's place: the jets keep their strength (jets.js), the pebbles their time. */
+  const carrySet = (prev, next) => (next && next.waves ? carryWaves(prev, next) : carryJets(prev, next));
+
+  // Keep an unsuccessful plan's reason with the committed picture. A different
+  // print can ask the shared planner for the same surface at a higher limit.
+  function scheduleStatus(m, set) {
+    if (!set || set.waves || !tcAddressText(m)) return '';
+    const { fluidDomain } = loop, tc = fluidDomain?.tc;
+    if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
+    if (tc.holdProblem) return tc.holdProblem;
+    const perSource = new Map();
+    for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
+    const partial = [...perSource.values()].some(n => n !== tc.N)
+      ? 'No complete loop found. Some jet copies could not be placed.' : '';
+    // (a symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its
+    //  film is run: the sources keep it, each copy running its round backwards, and the flow is held to the
+    //  symmetries that keep time's direction. Said on the picture, as every constraint the flow cannot keep is;
+    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.
+    //  Where the engine can, the copies whose value turns time round show the fluid of the others as a film run
+    //  backwards, and nothing need be said: fluid-turn-gl.js. A sphere, a frieze and a rosette have the sources alone.)
+    if (tc.turns) return partial || (turnFor(fluidDomain) ? '' : 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.');
+    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
+      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
+    return partial;
+  }
+  function loopProblem() {
+    if (statusUid !== tcUid() || !loop.jetSet || deps.getPrintKind() !== 'jets') return '';
+    return scheduleProblem || feedbackProblem || wellPlan?.problem(loop.jetSet.wells) || '';
+  }
+  function checkFeedback() {
+    const tc = loop.fluidDomain?.tc;
+    if (!tc || (!tc.hold && !turnWanted()) || !loop.jetSet || loop.jetSet.waves || loop.jetClock < nextFeedbackCheck) return;
+    nextFeedbackCheck = loop.jetClock + 0.5;
+    // (a card that cannot keep the film: said once it is known, and the sources go on following the reversal alone)
+    const turned = turnWanted() ? fluidGL.turnStats() : null;
+    const message = (turned && turned.stuck ? 'Only the sources follow the time reversal. ' + turned.problem : '')
+      || (tc.hold ? fluidGL.holdStats?.()?.problem : '') || '';
+    if (message !== feedbackProblem) {
+      feedbackProblem = message;
+      deps.onLoopStatus?.();
+    }
+  }
+
+  // Keep the natural layout when no count was chosen. Apply the current
+  // choice at commit, even if a slider rebuild started before the choice.
+  function installSet(m, set) {
+    wellPlan = set && !set.waves ? jetWellPresets(set, loop.fluidDomain, sigToken(m)) : null;
+    if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
+    loop.jetSet = set && carrySet(loop.jetSet, set);
+    loop.turnBack = null;
+    const turn = loop.jetSet && !loop.jetSet.waves ? turnFor(loop.fluidDomain) : null;
+    if (turn) {
+      const vals = loop.fluidDomain.tc.vals;
+      loop.turnBack = loop.jetSet.jets.map((j) => (vals[j.tcv] && vals[j.tcv].r ? 1 : 0));
+      if (turn.p && turn.hues === undefined) turn.hues = turnHues(loop.fluidDomain.tc.n, turn.p, tcInk);
+    }
+    statusUid = tcUid();
+    scheduleProblem = scheduleStatus(m, loop.jetSet);
+    feedbackProblem = '';
+    nextFeedbackCheck = 0;
+    deps.onJetWells?.();
+  }
+  /** No set: there is no piece for one. */
+  function dropSet() { loop.jetSet = wellPlan = null; }
+
+  function applyWellCount(count) {
+    const wells = wellPlan.choose(count);
+    requestedWells = wells.length === wellPlan.natural ? null : wells.length;
+    return wells;
+  }
+
+  function getJetWells() {
+    return wellPlan ? { counts: wellPlan.counts.slice(), count: loop.jetSet.wells.length, natural: wellPlan.natural } : null;
+  }
+
+  function setJetWells(count) {
+    if (!wellPlan || (count !== null && !wellPlan.counts.includes(count))) return getJetWells();
+    const wells = applyWellCount(count);
+    if (loop.jetSet.wells !== wells) {
+      loop.jetSet = carryJets(loop.jetSet, { ...loop.jetSet, wells });
+      loop.fluidNeedsRender = true;
+      deps.onJetWells?.();
+      reqFrame('jet-wells');
+    }
+    return getJetWells();
+  }
+
+  /**
+   * The Ripples' colours: `kind`, one for each kind of feature (how the page opens), or `own`, every feature its
+   * own (waves.js, WAVE_TUNE.inks). The page's, like the viscosity: it stays while surfaces and prints change. The
+   * rings that are in the water take the new colours at once.
+   */
+  function setWaveInks(mode, quiet = false) {
+    const next = mode === 'own' ? 'own' : 'kind';
+    if (next !== WAVE_TUNE.inks) {
+      WAVE_TUNE.inks = next;
+      const m = deps.getModel();
+      if (isWaves() && loop.fluidDomain && m) { loop.jetSet = carrySet(loop.jetSet, buildSet(m, loop.fluidDomain)); loop.fluidNeedsRender = true; if (!quiet) reqFrame('wave-inks'); }
+    }
+    return WAVE_TUNE.inks;
+  }
+  const getWaveInks = () => (WAVE_TUNE.inks === 'own' ? 'own' : 'kind');
+
+  /** The tables behind them all, for the tools and the console (orbiflow.jetsTune). */
+  function jetsTune(o = {}) {
+    Object.assign(JET_TUNE, o.jets || {});
+    Object.assign(JET_ENGINE, o.engine || {});
+    Object.assign(WAVE_TUNE, o.waves || {});
+    for (const k of ['ink', 'reach', 'push']) if (o.pen && o.pen[k] > 0) PEN[k] = Math.min(4, Number(o.pen[k]));
+    if (o.sparks && typeof fluidGL.setSparkLook === 'function') fluidGL.setSparkLook(o.sparks);
+    if (o.engine && Number.isFinite(o.engine.viscosity)) {
+      loop.jetsViscosity = Math.max(0, Math.min(1, o.engine.viscosity));
+      JET_ENGINE.viscosity = loop.jetsViscosity;
+    }
+    if (o.engine && typeof o.engine.multiscale === 'boolean') {
+      loop.jetsMultiscale = o.engine.multiscale;
+      delete JET_ENGINE.multiscale;
+    }
+    if (deps.getPrintKind() === 'jets') {
+      if (!isWaves()) {
+        fluidGL.setTuning(jetEngineFor(loop.fluidDomain));
+      }
+      const m = deps.getModel();
+      if (loop.fluidDomain && m) installSet(m, buildSet(m, loop.fluidDomain));
+      if (isWaves()) { loop.fluidNeedsRender = true; reqFrame('waves-tune'); }
+    } else if (o.engine && (Number.isFinite(o.engine.viscosity) || typeof o.engine.multiscale === 'boolean')) {
+      fluidGL.setTuning(fluidTuning());
+    }
+    return { jets: { ...JET_TUNE }, engine: { ...JET_ENGINE }, waves: { ...WAVE_TUNE }, pen: { ...PEN }, sparks: typeof fluidGL.setSparkLook === 'function' ? fluidGL.setSparkLook() : null };
+  }
+
+  return {
+    PEN, brushKick, getJetStyle, setJetStyle, jetFade, numbersFor, applyEngineTuning, tuneForRound, activateClocksGL,
+    getViscosity: () => loop.jetsViscosity, setViscosity, getMultiscale: () => loop.jetsMultiscale, setMultiscale,
+    getJetsLook: () => loop.jetsLook, setJetsLook,
+    buildSet, installSet, dropSet, loopProblem, checkFeedback,
+    getJetWells, setJetWells, wellOverride: () => requestedWells, askWells: (n) => { requestedWells = n; },
+    getWaveInks, setWaveInks, jetsTune,
+  };
+}

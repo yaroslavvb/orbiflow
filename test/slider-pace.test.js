@@ -36,7 +36,7 @@ test('the slices of a flat surface\'s rebuild share a turn of the slack while it
 });
 
 test('the loop asks the rule: its slack\'s wait and its turns are slider-pace.js\'s, and it says what it does', () => {
-  const src = readFileSync(new URL('../src/fluid-loop.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/fluid-loop-domain.js', import.meta.url), 'utf8');
   assert.ok(/sinceRebuild >= sliderWait\(m\.kind, lastRebuildCostMs\)/.test(src), 'the slack\'s wait is the rule\'s');
   assert.ok(/sliceSharesTurn\(m\.kind, turnMs\)/.test(src), 'the slices share a turn by the rule');
   assert.ok(!/SLIDER_SLACK_STRIDE\s*=/.test(src), 'the loop holds no wait of its own for the slack');

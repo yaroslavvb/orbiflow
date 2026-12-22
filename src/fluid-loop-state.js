@@ -1,0 +1,33 @@
+// fluid-loop-state.js — what the parts of the fluid's loop (fluid-loop.js) know together: one record, made once for a loop
+// and handed to each of them. What only one part writes and reads is that part's own.
+
+import { JETS_VISCOSITY } from './viscosity.js';
+import { MULTISCALE_DEFAULT } from './fluid-quality.js';
+
+export const createLoopState = () => Object.seal({
+  // ---- what a hand does on the picture: draw, or pan it (the Jets and the Clocks start in pan; the draw key turns the pencil on)
+  fluidMode: 'draw', jetsMode: 'pan', clocksMode: 'pan',
+
+  // ---- how the print is set
+  jetsLook: '',                              // `glow` or `fill` (jets.js, setJetLook)
+  styleOverrides: {},                        // the settings of the Jets' style that are not the look's own (jet-style.js)
+  jetsViscosity: JETS_VISCOSITY,
+  jetsMultiscale: MULTISCALE_DEFAULT,        // page-wide multiscale toggle (ONE_SCALE when false)
+
+  // ---- the piece of surface the fluid is kept on (fluid-domain.js), and the word it goes by
+  fluidDomain: null, fluidDomainKey: '',
+
+  // ---- what streams into it
+  jetSet: null,                              // the jets and the wells, or the Ripples' pebbles (`waves`)
+  jetClock: 0,                               // its time, seconds
+  turnGain: 0,                               // how much of the film run backwards is shown: nothing till the engine holds a period of it, then all of it
+  turnBack: null,                            // for each jet, whether its copy is one that is shown as a film: its nozzle then lays nothing
+  wavesHeld: false,                          // for the checks and for stills: the Ripples' clock stands at a moment that was asked for (orbiflow.waves().seek)
+
+  // ---- what the next frame owes
+  fluidNeedsRender: true, fluidOverlayDirty: true,
+  needsSeed: false, seedRemaining: 0,        // an empty field of a stopped print is seeded, this many steps still
+  brushPending: false,                       // a stroke has laid ink that no step has carried
+  hasOverlayInk: false,                      // the Clocks have ink over them
+  stepFrame: 0,                              // the frames the loop has drawn
+});

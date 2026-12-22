@@ -1,0 +1,109 @@
+// fluid-turn-solve.js — "Time + Color" with a time reversal, the Jets: the copies of the piece whose value turns time round
+// show the fluid of the others as a film run backwards (fluid-turn-gl.js), and the two are found together by the solve
+// (tc-turn.js, TURN_SOLVE): the fluid run on at several steps to a frame, with a bar that says how far it has come.
+
+import { turnSolveSteps, createTurnPace, TURN_SOLVE } from './tc-turn.js';
+import { readRealNow } from './perf.js';
+
+/**
+ * The solve of one loop, and the film's clock. `loop` is the loop's record (fluid-loop-state.js: turnGain, how much of the
+ * film is shown), `turnWanted` whether the piece asks for a film and the engine can show it.
+ */
+export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
+  let turnClockWas = 0;
+  // The steps the solve has still to take, of solveTotal; solveArmedAt: when a piece that wants a solve came (the solve
+  // begins once it has stood a while: not under a slider), or -1.
+  let solveLeft = 0, solveTotal = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
+  let solveDropped = false;                           // (the last solve was given up for a new piece, not run to its end)
+  const solveSubs = new Set();
+
+  const solveState = () => ({
+    active: solveLeft > 0, label: 'Solving the time reversal', doneLabel: 'Time reversal solved', counts: false,
+    aria: 'Progress of the time reversal solve', total: solveTotal, done: Math.max(0, solveTotal - solveLeft), dropped: solveDropped && solveLeft <= 0,
+    elapsedMs: solveLeft > 0 ? Math.max(0, readRealNow() - solveBeganAt) : 0,
+  });
+  /** The bar hears of the solve where it begins and ends, and at every twentieth of it. */
+  function say(force = false) {
+    const part = solveLeft > 0 && solveTotal > 0 ? Math.floor((20 * (solveTotal - solveLeft)) / solveTotal) : -1;
+    if (!force && part === solveSaid) return;
+    solveSaid = part;
+    if (!solveSubs.size) return;
+    const snap = solveState();
+    for (const fn of solveSubs) { try { fn(snap); } catch { /* a listener's own */ } }
+  }
+  /** What the progress bar listens to (shader-progress-ui.js): { subscribe(fn, { immediate }), getState() }. */
+  const progress = {
+    getState: solveState,
+    subscribe(fn, { immediate = false } = {}) {
+      if (typeof fn !== 'function') return () => {};
+      solveSubs.add(fn);
+      if (immediate) fn(solveState());
+      return () => solveSubs.delete(fn);
+    },
+  };
+
+  /** The solve of the piece that is up begins. Gives how many steps it takes. */
+  function begin() {
+    const steps = turnSolveSteps(loop.fluidDomain.tc.turn.period);
+    solveLeft = solveTotal = Math.max(1, steps | 0);
+    solveDropped = false;
+    solveArmedAt = -1; solveFrameAt = 0; solveBeganAt = solveToldAt = readRealNow();
+    // (a device under a finger takes fewer steps a frame: the film's own word for it, by which it is sized too)
+    solvePace = createTurnPace(!!fluidGL.turnStats().touch);
+    // (the page is told, now, twice a second while the solve runs and at its end: its frames are no measure of the
+    // device, and a picture that runs on several steps a frame is no fault of the picture's)
+    deps.onTurnSolve?.();
+    say(true);
+    return steps;
+  }
+  function end() {
+    if (solveLeft <= 0 && solveArmedAt < 0) return;
+    const was = solveLeft > 0;
+    solveLeft = 0; solveArmedAt = -1;
+    if (was) { solveDropped = true; say(true); }
+  }
+
+  /** Before each step of the fluid: the film's clock, and how much of the film is shown. */
+  function drive() {
+    if (typeof fluidGL.setTurn !== 'function') return;
+    if (!turnWanted()) {
+      if (loop.turnGain !== 0 || turnClockWas !== -1) { loop.turnGain = 0; turnClockWas = -1; fluidGL.setTurn({ on: false, gain: 0 }); }
+      return;
+    }
+    const st = fluidGL.turnStats();
+    const gone = turnClockWas < 0 ? 0 : Math.max(0, Math.min(0.1, loop.jetClock - turnClockWas));
+    turnClockWas = loop.jetClock;
+    loop.turnGain = st.ready ? Math.min(1, loop.turnGain + gone / TURN_SOLVE.ramp) : 0;
+    fluidGL.setTurn({ on: true, clock: loop.jetClock, gain: loop.turnGain, flip: 0, nozzle: loop.jetSet && loop.jetSet.radius > 0 ? loop.jetSet.radius : 0 });
+  }
+
+  return {
+    progress, begin, end, drive, say,
+    left: () => solveLeft,
+    took() { solveLeft--; },
+    /** A frame's steps are taken: said, and at the solve's end the page is told once more (the film then comes into the copies that run backwards over a little while). */
+    told() { say(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); },
+    /** A piece has come: if it wants a solve, that begins once the piece has stood a while. */
+    arm() { end(); if (turnWanted()) solveArmedAt = readRealNow(); },
+    /** The piece has stood that while (`still`: nothing changes it, and the print runs). */
+    ripe: (still) => solveArmedAt >= 0 && solveLeft <= 0 && still && turnWanted() && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs,
+    /** The time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js. */
+    setDue(pace) { solveDueMs = pace && pace.hz > 0 ? (1000 * (pace.div > 0 ? pace.div : 1)) / pace.hz : 1000 / 60; },
+    /** The steps this frame of the solve takes: as many as its frames have borne, tc-turn.js. */
+    frameSteps() {
+      const now = readRealNow();
+      const steps = solvePace.next(solveFrameAt > 0 ? now - solveFrameAt : NaN, solveDueMs);
+      solveFrameAt = now;
+      if (now - solveToldAt > 500) { solveToldAt = now; deps.onTurnSolve?.(); }
+      return steps;
+    },
+    /** The film's pictures are let go with the piece they were of, and its solve with them. */
+    forget() {
+      end();
+      loop.turnBack = null;
+      loop.turnGain = 0; turnClockWas = -1;
+      if (typeof fluidGL.setTurn === 'function') fluidGL.setTurn({ on: false, gain: 0 });
+    },
+    stats: () => ({ left: solveLeft, total: solveTotal, steps: solvePace ? solvePace.n : 0, armed: solveArmedAt >= 0 }),
+  };
+}

@@ -1,0 +1,348 @@
+// fluid-loop-domain.js — the piece of surface that the loop's fluid is kept on (fluid-domain.js): made when the surface
+// changes, handed to the engine with the ink that stays, and, while a slider changes the surface at every frame, rebuilt in
+// slices after a frame is handed over, no more often than a rebuild costs (slider-pace.js).
+
+import { buildFluidDomain, domainShapeKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
+import { jetVelocityGrid } from './jet-velocity-grid.js';
+import { mul, inv } from './hyp.js';
+import { readRealNow } from './perf.js';
+import { flag } from './flags.js';
+import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
+import { pieceBurst, jetsSlice } from './plan-fluid-loop.js';
+
+const SLIDER_DOMAIN_STRIDE = 4;
+// (the slack's own wait between two rebuilds: src/slider-pace.js, sliderWait; SLIDER_SLOW_WAIT where a rebuild is dear)
+const NOOP_GPU = () => {};
+
+function domainTopologyKey(m, shapeKey) {
+  if (!m || !shapeKey) return '';
+  if (m.kind === 'H') {
+    const p1 = shapeKey.indexOf('|'), p2 = p1 >= 0 ? shapeKey.indexOf('|', p1 + 1) : -1, p3 = p2 >= 0 ? shapeKey.indexOf('|', p2 + 1) : -1;
+    return p3 >= 0 ? shapeKey.slice(0, p3) : shapeKey;
+  }
+  if (m.kind === 'E') {
+    // (a colouring or a timing is on: the fluid's torus is another one, tcKeySuffix)
+    return 'E|' + String(m.euclid && m.st ? (m.st.key || '') : (m.st && Array.isArray(m.st.pair) ? m.st.pair.join(',') : '')) + tcKeySuffix(m);
+  }
+  return shapeKey;
+}
+
+/** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
+const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && String(a.key).replace(/#tc\d+/, '') === String(b.key).replace(/#tc\d+/, ''));
+const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
+  if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
+  const np = newPic || (m ? picToDomMatrix(m, nextDom) : null);
+  return np && np.M ? mul(oldPic.M, inv(np.M)) : null;
+};
+// While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
+// the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
+// offsets. It is then made anew, as a stopped print's first picture is (fluid-step.js).
+const otherLaw = (a, b) => ((a && a.tc && a.tc.uid) || 0) !== ((b && b.tc && b.tc.uid) || 0)
+  && ((a && a.tc && a.tc.text) || '') !== ((b && b.tc && b.tc.text) || '');
+
+/**
+ * The piece of one loop (loop.fluidDomain, loop.fluidDomainKey). `host` is what the page lends the loop: the meter, the
+ * frames, what is put off to after one (fluid-loop.js); `settings` makes the set of jets for a piece, `solve` finds its
+ * film, `ui` is the bar and its words, and `devLoop` the device as the plan's levers are handed it.
+ */
+export function createLoopDomain({ deps, host, loop, ask, settings, solve, strokeRound, fluidGL, devLoop, showEngine, ui }) {
+  const { perf, spans, reqFrame, scheduleLater, unscheduleLater, isPrintPaused } = host;
+  const { isWaves, isJetsOn, isClocksOverlay, usesFluidLayer, overlayEngaged, engineLive } = ask;
+
+  let fluidDomainTopo = '';
+  let lastDomainRebuildFrame = -999, lastDomainKeyChangeFrame = -999, lastSeenDomainKey = '';
+  // The rebuild that waits: the pose its ink is taken over from, what is made of it so far, whether its next slice is asked for.
+  let deferredDomainPending = false, pendingOldPicToDom = null, stagedRebuild = null, slackQueued = false;
+  // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
+  let rebuildCostMs = 0, lastRebuildCostMs = null;
+  // (for the meters)
+  let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
+
+  function captureOldPicToDom() {
+    const m = deps.getModel();
+    if (!usesFluidLayer() || !m || m.kind !== 'H' || !loop.fluidDomain || loop.fluidDomain.kind !== 'H') return null;
+    return picToDomMatrix(m, loop.fluidDomain);
+  }
+
+  function clearDeferredDomain() {
+    if (slackQueued && unscheduleLater) unscheduleLater('fluid.domain');
+    slackQueued = false;
+    stagedRebuild = null;
+    deferredDomainPending = false;
+    pendingOldPicToDom = null;
+  }
+
+  function resetDomainEmpty(nextKey) {
+    loop.fluidDomain = null;
+    loop.fluidDomainKey = nextKey;
+    fluidDomainTopo = '';
+    settings.dropSet();
+    deps.onJetWells?.();
+    clearDeferredDomain();
+    showEngine(false);
+    ui.sync();
+    return null;
+  }
+
+  // ---- a piece takes the place of the one before
+
+  const burstIn = { printKind: '' };
+  function commitDomain(m, next, nextKey, nextTopo, preserve, remapM, prebuiltJets = null) {
+    strokeRound.clear();                                        // (they were laid out in the piece that goes)
+    loop.fluidDomain = next;
+    loop.fluidDomainKey = nextKey;
+    fluidDomainTopo = nextTopo;
+    lastDomainRebuildFrame = loop.stepFrame;
+    const printKind = deps.getPrintKind();
+    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null);
+    if (printKind === 'clocks') {
+      if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remapM);
+      loop.needsSeed = false;
+      loop.seedRemaining = 0;
+    } else if (!isWaves()) {
+      fluidGL.setTuning(settings.numbersFor(printKind, next));
+      burstIn.printKind = printKind;
+      fluidGL.setDomain(next, {
+        jetGrid: jetVelocityGrid(next, loop.jetSet),
+        preserve,
+        remapM,
+        burst: pieceBurst(devLoop, burstIn),
+        chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
+      });
+      if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
+    }
+    // (the film is of the piece that went: the solve, where one ran, is over, and the new piece's begins when it has stood)
+    solve.arm();
+    loop.fluidNeedsRender = true;
+  }
+
+  // ---- the slices of a rebuild under a slider
+  //
+  // Slice 1 (after Frame N handover): pure CPU domain + picToDom build, then yield so
+  // Slice 1b (buildJets when in Jets mode) and Slice 2 (WebGL remap + LUT bake + commit)
+  // each stay well inside a single 120 Hz touch slack window on mobile CPUs. (A flat
+  // surface's three slices are short enough to share a turn: slider-pace.js.)
+
+  const sliceIn = { printKind: '' };
+  function stageDomain(m) {
+    const nextKey = domainShapeKey(m);
+    if (nextKey === loop.fluidDomainKey) {
+      clearDeferredDomain();
+      return false;
+    }
+    const nextTopo = domainTopologyKey(m, nextKey);
+    if (nextTopo !== fluidDomainTopo) return false;
+    const next = buildFluidDomain(m);
+    if (!next) {
+      resetDomainEmpty(nextKey);
+      return false;
+    }
+    let newPicToDom = null;
+    if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
+      newPicToDom = picToDomMatrix(m, next);
+    }
+    sliceIn.printKind = deps.getPrintKind();
+    stagedRebuild = {
+      domain: next,
+      key: nextKey,
+      topo: nextTopo,
+      newPicToDom,
+      jets: null,
+      needsJets: jetsSlice(devLoop, sliceIn),
+    };
+    return true;
+  }
+
+  // Slice 2: upload & remap GL domain and commit state.
+  function commitStaged(m) {
+    const staged = stagedRebuild;
+    stagedRebuild = null;
+    if (!loop.fluidDomain || loop.fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) return;
+    const remapM = computeRemapH(loop.fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, remapM, staged.jets);
+    if (ui.isStale()) ui.sync();
+
+    if (domainShapeKey(m) !== staged.key) {
+      deferredDomainPending = true;
+      pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
+    } else {
+      deferredDomainPending = false;
+      pendingOldPicToDom = null;
+    }
+    slackCommits++;
+    reqFrame('fluid-domain-slack');
+  }
+
+  /** One slice of the staged rebuild. True: another slice is staged behind it. */
+  function sliderSlice(m) {
+    if (!stagedRebuild) return stageDomain(m);
+    // Slice 1b (Jets only): build new jet packets on its own slack turn so buildFluidDomain + buildJets never stack.
+    if (stagedRebuild.needsJets) {
+      stagedRebuild.needsJets = false;
+      if (deps.getPrintKind() === 'jets') stagedRebuild.jets = settings.buildSet(m, stagedRebuild.domain);
+      return true;
+    }
+    commitStaged(m);
+    return false;
+  }
+
+  function runSliderSlackSlice() {
+    slackQueued = false;
+    const m = deps.getModel();
+    if (!usesFluidLayer() || !engineLive() || !m || !loop.fluidDomain || loop.fluidDomain.kind !== m.kind) {
+      clearDeferredDomain();
+      rebuildCostMs = 0;
+      return false;
+    }
+
+    const tSlack0 = readRealNow();
+    perf.startSpan(spans.slack);
+    let more, closed = false;
+    try {
+      for (;;) {
+        const commits = slackCommits;
+        more = sliderSlice(m);
+        slackSlices++;
+        const turnMs = Math.max(0, readRealNow() - tSlack0);
+        // (what a whole rebuild took: the turns before this one, and this one up to its upload)
+        if (slackCommits !== commits) lastRebuildCostMs = rebuildCostMs + turnMs;
+        if (!more) { closed = true; break; }                        // (made, or given up)
+        if (!sliceSharesTurn(m.kind, turnMs)) break;                // (the next slice waits for the next frame's slack)
+      }
+      if (more) slackQueued = true;
+      return more;
+    } finally {
+      perf.endSpan(spans.slack, NOOP_GPU);
+      const dtSlack = Math.max(0, readRealNow() - tSlack0);
+      rebuildCostMs = closed ? 0 : rebuildCostMs + dtSlack;
+      pendingSlackMs += dtSlack;
+      slackTotalMs += dtSlack;
+      if (dtSlack > slackMaxMs) slackMaxMs = dtSlack;
+    }
+  }
+
+  // ---- the piece for the picture as it stands
+
+  // The rebuild waits, and its ink will be taken over from the picture as it stood when it began to.
+  function holdBack(oldPicToDom) {
+    if (deferredDomainPending) return;
+    pendingOldPicToDom = oldPicToDom || captureOldPicToDom();
+    deferredDomainPending = true;
+  }
+
+  // Whether the rebuild for a surface that a slider changes is put off, to the slack after this frame or to a later one.
+  function putOff(m, oldPicToDom) {
+    const sinceRebuild = loop.stepFrame - lastDomainRebuildFrame;
+    const sinceChange = loop.stepFrame - lastDomainKeyChangeFrame;
+    if (flag('fluid.sliderDomainSlack') && scheduleLater) {
+      holdBack(oldPicToDom);
+      // Start the next Ripples search as soon as the previous one is
+      // done. It has no simulation texture to upload between searches.
+      if (!slackQueued && (isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
+        slackQueued = true;
+        scheduleLater('fluid.domain', runSliderSlackSlice, 0.01);
+      }
+      return true;
+    }
+    if (!(sinceRebuild < SLIDER_DOMAIN_STRIDE && sinceChange < 1)) return false;
+    holdBack(oldPicToDom);
+    return true;
+  }
+
+  function rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom) {
+    const effectiveOldPicToDom = pendingOldPicToDom || oldPicToDom;
+    clearDeferredDomain();
+    if (fluidDomainTopo !== nextTopo) lastRebuildCostMs = null;   // (another surface: its rebuild has not been timed)
+
+    perf.startSpan(spans.domain);
+    try {
+      const prev = loop.fluidDomain;
+      const next = buildFluidDomain(m);
+      if (!next) return resetDomainEmpty(nextKey);
+      const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
+      // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain.js,
+      // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
+      // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
+      const stood = effectiveOldPicToDom || (keep && sameShapeH(prev, next) ? picToDomMatrix(m, prev) : null);
+      const remapM = keep ? computeRemapH(prev, next, stood, null, m) : null;
+      const engage = !isClocksOverlay() || overlayEngaged();
+      if (engage && !engineLive()) showEngine(true);
+      commitDomain(m, next, nextKey, nextTopo, keep, remapM);
+      ui.sync();
+      return next;
+    } finally {
+      perf.endSpan(spans.domain, fluidGL.finishGl);
+    }
+  }
+
+  /**
+   * The piece for the surface as it is, made if it must be; null where there is none. `preserve`: its ink stays, carried from
+   * the pose `oldPicToDom` (or the picture as it stands); a slider's rebuild may then wait, unless `opts.force`.
+   */
+  function ensure(preserve = false, oldPicToDom = null, opts = null) {
+    const m = deps.getModel();
+    if (!usesFluidLayer() || !m) return null;
+    const nextKey = domainShapeKey(m);
+    if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !buildFluidDomain(m))) {
+      clearDeferredDomain();
+      lastSeenDomainKey = nextKey;
+      return loop.fluidDomain;
+    }
+
+    const force = !!(opts && opts.force);
+    const nextTopo = domainTopologyKey(m, nextKey);
+    if (nextKey !== lastSeenDomainKey) {
+      lastSeenDomainKey = nextKey;
+      lastDomainKeyChangeFrame = loop.stepFrame;
+    }
+
+    // Ripples on a lattice or a tube only need the new analytic sites.
+    // Waiting for the simulation's upload slot held the old lengths for
+    // seven steps, then applied the whole change in one frame. General
+    // hyperbolic pieces still need a wall search and a walk of the copies.
+    const directWaves = isWaves() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary));
+    if (
+      !force &&
+      preserve &&
+      !directWaves &&
+      flag('fluid.deferSliderDomain') &&
+      loop.fluidDomain &&
+      loop.fluidDomain.kind === m.kind &&
+      fluidDomainTopo === nextTopo &&
+      putOff(m, oldPicToDom)
+    ) return loop.fluidDomain;
+
+    return rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom);
+  }
+
+  return {
+    ensure, captureOldPicToDom,
+    /** A rebuild waits, or its next slice does. */
+    isRebuilding: () => deferredDomainPending || slackQueued || !!stagedRebuild,
+    /** A slider is at work, or was a few frames ago. */
+    sliderActive: () => !!(deferredDomainPending || stagedRebuild || (loop.stepFrame - lastDomainKeyChangeFrame) <= 8),
+    /** What the slices took since the last frame, for the meter. */
+    countSlack() {
+      if (pendingSlackMs > 0 && typeof perf.addCount === 'function') {
+        perf.addCount('fluidDomainSlackMs', pendingSlackMs);
+        pendingSlackMs = 0;
+      }
+    },
+    /** No piece: the next one is made anew (`afresh`: as if no slider had been at work). */
+    forget(afresh) {
+      loop.fluidDomain = null;
+      loop.fluidDomainKey = '';
+      fluidDomainTopo = '';
+      lastSeenDomainKey = '';
+      if (afresh) {
+        lastDomainRebuildFrame = -999;
+        lastDomainKeyChangeFrame = -999;
+      }
+      clearDeferredDomain();
+    },
+    stats: () => ({
+      slackSlices, slackTotalMs, slackMaxMs, slackCommits, sliderCostMs: lastRebuildCostMs,
+      sliderWait: loop.fluidDomain ? sliderWait(loop.fluidDomain.kind, lastRebuildCostMs) : SLIDER_SLOW_WAIT,
+    }),
+  };
+}

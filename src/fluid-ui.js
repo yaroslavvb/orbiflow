@@ -1,0 +1,59 @@
+// fluid-ui.js — the bar of the Fluid, the Jets and the Clocks (draw, or pan), and what the pattern's canvas says of itself.
+
+// What the canvas is, in words, for the print that is on it.
+function patternLabel({ printKind, isFluid, isClocks, isJets, isWaves }, loop) {
+  if (isJets && isWaves) return 'The pattern, ripples: a pebble falls on each special place of the surface in turn, and its rings spread over the water at one speed, in the colour of that kind of place. Drag to slide it. With the scissors on, tap a feature to choose it.';
+  if (isClocks) {
+    return loop.clocksMode === 'draw'
+      ? 'The pattern, clocks: each scroll sweeps out its time, and you can paint in its colour on top. Drag to paint in the turbulence layer. With the scissors on, tap a feature to choose it.'
+      : 'The pattern, clocks. Drag to slide it. With the scissors on, tap a feature to choose it.';
+  }
+  if (isJets) {
+    return loop.jetsMode === 'draw'
+      ? 'The pattern, jets: every feature of the surface streams ink into a fluid simulation. Drag to paint more of it. With the scissors on, tap a feature to choose it.'
+      : 'The pattern, jets: every feature of the surface streams ink into a fluid simulation. Drag to slide it. With the scissors on, tap a feature to choose it.';
+  }
+  if (isFluid) {
+    return loop.fluidMode === 'draw'
+      ? 'The pattern, fluid simulation. Drag to paint symmetric fluid on the surface. With the scissors on, tap a feature to choose it.'
+      : 'The pattern, fluid simulation. Drag to slide it. With the scissors on, tap a feature to choose it.';
+  }
+  if (printKind === 'draw') return 'The pattern, your drawing: what is drawn in one copy of the surface stands in every copy. With a tool of the Draw bar, drag to draw, to rub out, or to stand a wheel, a cannon or a pulse; with its hand, drag to slide the picture. Two fingers always slide it.';
+  return 'The pattern. Drag to slide it. With the scissors on, tap a collar or a belt to choose that feature.';
+}
+
+/** The bar and the words of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions. */
+export function createFluidUi({ deps, loop, ask }) {
+  const { inkMode, isWaves, pencilHere, isFluidPrint, isClocksOverlay, usesFluidLayer } = ask;
+  const { stage2, fluidBarEl, canvas } = deps, fluidBtns = deps.fluidBtns || [];
+  // (what the page last heard: which print, whether it has a fluid, and what a drag does)
+  const uiKey = () => `${deps.getPrintKind()}|${usesFluidLayer() && !!loop.fluidDomain ? 1 : 0}|${inkMode()}`;
+  let lastUiKey = '';
+
+  function sync() {
+    const printKind = deps.getPrintKind();
+    const isFluid = isFluidPrint() && !!loop.fluidDomain;
+    const isClocks = isClocksOverlay() && !!loop.fluidDomain;
+    const isJets = isFluid && printKind === 'jets';
+    const curMode = inkMode();
+    lastUiKey = uiKey();
+    if (stage2) {
+      stage2.dataset.print = printKind;
+      stage2.dataset.fluidMode = curMode;
+      // (which of the two canvases shows: page.css)
+      stage2.dataset.programme = isJets && typeof deps.getProgramme === 'function' ? deps.getProgramme() : '';
+    }
+    if (fluidBarEl) fluidBarEl.hidden = !(isFluid || isClocks) || !pencilHere();          // (the Jets and Clocks have the pencil too, not pressed until it is; the Ripples have none)
+    for (const b of fluidBtns) {
+      b.setAttribute('aria-pressed', String(b.dataset.fluidMode === curMode));
+      if (b.dataset.fluidToggle === undefined) continue;
+      const says = curMode === 'draw' ? 'Drawing: a drag paints.' : 'Draw: a drag slides the picture now.';
+      b.title = `${says} Tap to ${curMode === 'draw' ? 'slide the picture instead' : 'paint with it instead'}.`;
+      b.setAttribute('aria-label', `${says} Press to ${curMode === 'draw' ? 'slide the picture instead' : 'paint with it instead'}.`);
+    }
+    if (canvas) canvas.setAttribute('aria-label', patternLabel({ printKind, isFluid, isClocks, isJets, isWaves: isWaves() }, loop));
+    deps.onUiSync?.();
+  }
+
+  return { sync, isStale: () => uiKey() !== lastUiKey };
+}

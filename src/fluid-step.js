@@ -1,0 +1,166 @@
+// fluid-step.js — one step of the fluid's engine as the loop asks for it: what streams in first (fluid-feed.js), then the
+// engine with its two clocks; the steps that make a stopped print's first picture; and those of a time reversal's solve
+// (fluid-turn-solve.js), several to a frame.
+
+import { readRealNow } from './perf.js';
+
+const SEED_STEPS = 72, SEED_RATE = 60, SEED_MAX_STEPS_PER_FRAME = 2, SEED_BUDGET_MS = 3.0;
+
+/**
+ * The stepping of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions, `ensureFluidDomain` the
+ * piece of surface made for the picture as it stands (fluid-loop-domain.js), `sideAt` the side of the film a point is on
+ * (fluid-told.js).
+ */
+export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, reqFrame, isPrintPaused, ensureFluidDomain, sideAt }) {
+  const { isJetsOn, isWaves, isClocksOverlay, engineLive, turnWanted } = ask;
+
+  // One mutable reading per renderer. A displayed frame can have no
+  // advection at all, or only its zoom patch can have advanced.
+  const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+  let renderedClock = null;
+
+  const seedStepOpts = {
+    stepClock: null, movingTouch: false, playing: false, painting: false,
+    motionAlpha: 0, swipeFast: false, zooming: false, sliderActive: false,
+    px60: 0, tier: 0, forceStep: false, dyeOnly: false, seeding: true,
+  };
+  function seedOptsOf(stepOpts) {
+    seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
+    seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
+    return seedStepOpts;
+  }
+
+  // The engine's step, told of the jets' clock first, on which "Time + Color" counts its period, and of the film's.
+  function stepEngine(dt, opts) {
+    fluidGL.setHoldClock(loop.jetClock);
+    solve.drive();
+    return fluidGL.step(dt, opts);
+  }
+
+  // The first picture of a stopped print, or of one made anew while it is stopped: grown from an empty field, within a share
+  // of each frame (or at once for a shot), or, for a piece half of whose copies show the fluid backwards, by the solve.
+  function beginStopped() {
+    const solving = turnWanted();
+    const steps = solving ? solve.begin() : SEED_STEPS;
+    loop.seedRemaining = solving ? 0 : steps;
+    // (a picture made anew while the print is stopped is the one of the moment it stopped at)
+    loop.jetClock = Math.max(0, loop.jetClock - steps / SEED_RATE);
+    loop.needsSeed = false;
+  }
+  function growStopped(solving, solveSteps, stepOpts) {
+    const syncSeed = !!(stepOpts && stepOpts.syncSeed);
+    const seedDt = 1 / SEED_RATE;
+    const t0 = syncSeed ? 0 : readRealNow();
+    const opts = seedOptsOf(stepOpts);
+    let ran = 0;
+    while (solving ? solve.left() > 0 : loop.seedRemaining > 0) {
+      feed.run(seedDt);
+      if (!stepEngine(seedDt, opts)) renderedClock = null;
+      settings.checkFeedback();
+      if (solving) solve.took(); else loop.seedRemaining--;
+      ran++;
+      if (!syncSeed && (solving ? ran >= solveSteps : (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS))) break;
+    }
+    if (solving) solve.told();
+    if (loop.seedRemaining === 0 && solve.left() <= 0) loop.brushPending = false;
+  }
+
+  // The solve while the print runs: this frame's own step, and the rest of the frame's share after it. What the
+  // frame then shows is several steps on from the last, which is no reading of the fluid's pace.
+  function solveOn(solveSteps, stepOpts) {
+    const opts = seedOptsOf(stepOpts);
+    solve.took();
+    for (let ran = 1; ran < solveSteps && solve.left() > 0; ran++) {
+      feed.run(1 / SEED_RATE);
+      stepEngine(1 / SEED_RATE, opts);
+      settings.checkFeedback();
+      solve.took();
+    }
+    renderedClock = null;
+    solve.told();
+  }
+
+  /** The step of one frame, `dt` seconds on. */
+  function run(dt, stepOpts) {
+    if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) return;
+    // A paused print can still be dragged, zoomed, redrawn or captured.
+    // Seed an empty field progressively within the frame budget (or synchronously
+    // on shot capture). A new brush stroke can lay down ink, but neither it
+    // nor a redraw starts the jets' clock or the echo cycle.
+    const paused = isPrintPaused();
+    if (!paused && loop.seedRemaining > 0) loop.seedRemaining = 0;
+    if (paused && !loop.needsSeed && loop.seedRemaining <= 0 && solve.left() <= 0 && !loop.brushPending) return;
+    if (paused && loop.needsSeed && isJetsOn()) beginStopped();
+    const solving = solve.left() > 0 && isJetsOn();
+    // (a shot waits for all of the solve's steps)
+    const solveSteps = solving ? solve.frameSteps() : 0;
+    if (paused && (loop.seedRemaining > 0 || solving) && isJetsOn()) { growStopped(solving, solveSteps, stepOpts); return; }
+    if (!paused || loop.needsSeed) feed.run(dt);
+    else if (isClocksOverlay() && loop.fluidDomain && loop.fluidDomain.tc) feed.echoes(0);
+    if (!stepEngine(dt, stepOpts)) renderedClock = null;
+    settings.checkFeedback();
+    loop.needsSeed = loop.brushPending = false;
+    if (solving && !paused) solveOn(solveSteps, stepOpts);
+  }
+
+  // ---- for the checks and the console
+
+  /** `n` steps at once, of `dt` seconds. Gives how many were taken. */
+  function jetsStep(n = 60, dt = 1 / 60) {
+    ensureFluidDomain(true, null, { force: true });
+    let k = 0;
+    for (; k < n && isJetsOn() && engineLive(); k++) {
+      feed.run(dt);
+      if (isWaves()) fluidGL.setHoldClock(loop.jetClock);
+      else stepEngine(dt);
+    }
+    loop.fluidNeedsRender = true;
+    reqFrame('jets-step');
+    return k;
+  }
+
+  /**
+   * "Time + Color" with a time reversal, for the checks: what the film run backwards is doing (fluid-turn-gl.js, stats),
+   * how much of it the loop shows, how many of the jets stand in copies that are shown as a film (their nozzles lay
+   * nothing), and the solve: { left, total, steps (a frame), armed }. With { solve: true } the solve is run to its end
+   * now, as a shot does it; with { band } the band at the walls is another; with { at: [[x, y]…] }, points of the
+   * picture in css pixels, `sides` says of each whether the copy it lies in runs backwards (1), forwards (0), or
+   * that it is no point of the picture (-1).
+   */
+  function jetsTurn(o = null) {
+    if (o && o.band) fluidGL.setTurn({ band: o.band });
+    if (o && o.solve && turnWanted() && engineLive()) {
+      ensureFluidDomain(true, null, { force: true });
+      if (solve.left() <= 0) solve.begin();
+      while (solve.left() > 0 && isJetsOn()) {
+        feed.run(1 / SEED_RATE);
+        stepEngine(1 / SEED_RATE, seedStepOpts);
+        solve.took();
+      }
+      solve.end(); solve.say(true);
+      loop.fluidNeedsRender = true;
+      reqFrame('jets-turn');
+    }
+    const st = typeof fluidGL.turnStats === 'function' ? fluidGL.turnStats() : null;
+    const { jetSet, turnBack } = loop;
+    return {
+      ...(st || {}), wanted: turnWanted(), shown: loop.turnGain, clock: loop.jetClock,
+      back: turnBack ? turnBack.reduce((a, b) => a + b, 0) : 0, jets: jetSet && jetSet.jets ? jetSet.jets.length : 0,
+      solve: solve.stats(),
+      ...(o && Array.isArray(o.at) ? { sides: o.at.map((q) => sideAt(q[0], q[1])) } : null),
+    };
+  }
+
+  return {
+    run, jetsStep, jetsTurn,
+    /** The reading of the frame that was drawn last, for the page's meters; null where it is no reading (a shot, a seed, a failed step). */
+    clock: () => renderedClock,
+    noClock() { renderedClock = null; },
+    /** A frame begins its reading: a held draw is a measured zero, and a stopped print's is none. */
+    startClock() {
+      stepClock.ms = stepClock.steps = stepClock.childMs = stepClock.childSteps = 0;
+      if (!isPrintPaused()) renderedClock = stepClock;
+      return renderedClock;
+    },
+  };
+}
