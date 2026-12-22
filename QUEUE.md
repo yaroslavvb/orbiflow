@@ -242,7 +242,7 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   folds every moment at every pixel: on the Pixel 9, 28 moments take 12.9 ms a frame (the projective disc 13.4),
   where the globe's two passes take 3.8 for 80. At 50 px a frame its moments stand 3.6 px apart and leave 3.5 jnd,
   where the true exposure leaves 2.9, and at 70 px 5.0 apart, 6.0 and 3.2: past 76 the page counts them (8). A turn of Riemann's sphere is the globe's turn: wanted, the globe's way, a
-  sheet of the sphere that holds the light of the first pass's moments (`fluid-sphere-gl.js`, `TENT_PASS1_FS`), for
+  sheet of the sphere that holds the light of the first pass's moments (`fluid-sphere-display-shaders.js`, `TENT_PASS1_FS`), for
   the drag and Play that turn it, with the one pass kept for a motion of the plane under it. His note of
   Mon 14 Dec 2026, 09:36, is this on the iPad (*"the scrolling is quite slow. I'm looking at, Star X on my iPad"*): the
   Jets of `∗×` on Riemann's sphere, 50 pictures a second with up to 72 moments a frame (`REQUESTS.md`, that entry).
@@ -386,7 +386,7 @@ Most settings refused on surfaces with a cusp or a funnel are refused for this: 
 large ones, all of `oof`. Their pieces reach 0.947 to 0.999 of the disc's radius round the best middle, and the grid holds
 0.945 (cusps) and 0.957 (funnels). It takes a second grid or a finer one. And 115 of 821 small typed signatures with two
 cone points or more beside a mirror with two or more corners at infinity (`23∗∞∞∞`) have a plain piece with a stretch of
-the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and could make the plain piece too.
+the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls and could make the plain piece too.
 
 ### 23. Small ones, found on the way
 
@@ -410,7 +410,7 @@ the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and cou
   It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
 - On the laptop's whole window the Jets of `oo` and `oof` read "soft" (2.0 device pixels to a texel, where it was 1.5).
   1536 texels mend `oo` and cost half as much again on the M4.
-- One drawer for both lists of the phone: `src/page-views.js` has its own beside `createDrawer` in `src/float-place.js`.
+- One drawer for both lists of the phone: `src/views-stand.js` has its own beside `createDrawer` in `src/float-place.js`.
 - The sheet's collar pales to gray where its funnel is a bell in its own colour (`FUNNEL_FADE`, `src/unfold-hyp.js`), so
   the colour changes at the start of `fff`, `f∗` and `∗|∗|∗`.
 - `2∗|∗`, `3∗|∗`, `22∗|∗` throw in `conePoint` (`src/tree.js`); `f∗|∗` is made without its funnel; `o∗|∗|∗` is drawn
@@ -484,7 +484,7 @@ neither: the Weave, the Kagome, and the mirror lines, the dashed lines and the m
 - At the zoom 8 the lines that go across are missing, where the tiles are still some 20 pixels wide.
 
 Why: lines are asked for only within `euclidViewRadius`, about 9.5 units of the plane's middle (`linesOf` in
-`src/page-scene.js`, `linesWeaveEuclid` in `src/euclidean.js`, `traceLineInto` in `src/euclid-draw.js`). At the zoom 1 they
+`src/page-scene.js`, `linesWeaveEuclid` in `src/euclid-prints.js`, `traceLineInto` in `src/euclid-draw.js`). At the zoom 1 they
 would be needed to about 27 units, and to 76 at the zoom 8. The crossings grow with the square of that, so each pixel has to
 ask for its point of the plane, as it does for the scrolls (`src/clocks-ball-gl.js`) and for the Chain (`src/domain-gl.js`).
 
@@ -631,7 +631,7 @@ measure and a way to mend it:
   picture, so both thin out along the band: with the window 2.4 px in the middle and 5.7 to 6.8 at the sides, where
   on some surfaces it is coarser than the grid it covers (`3333`: 3.7 at the sides without it, 5.65 with). A way: a
   window that is even in the band's own coordinates, a third shape beside the disc's and the half-plane's
-  (`src/fluid-hyp-zoom-gl.js`, `winMode`): 2560 by 1440 of ink is 1.3 px in the laptop's window. Until then, at
+  (`src/fluid-child-plan.js`, `winMode`): 2560 by 1440 of ink is 1.3 px in the laptop's window. Until then, at
   the sides, the finer of window and grid should show.
 - **Klein rests soft**: 73 of 88, 2.1 px in the middle and 2.5 to 2.8 at worst with the window open. The chart
   shows the middle twice as large as the disc does, and the window is held to 1536² under a zoom of 1.45

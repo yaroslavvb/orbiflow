@@ -549,7 +549,7 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
   In Time + Color, a permutation set for one generator that the group does not allow moves the others with it
   where some coloring has it, and the card says who followed; where no coloring of the surface has it, it is not
   taken, the card says so for a moment, and the press is told once as one that changed nothing (`tcMend` in
-  `src/tc-kernel.js`, `setPerm` in `src/tc-ui.js`; his note of 11 Dec 21:55: *"it should not allow me to do
+  `src/tc-kernel.js`, `setPerm` in `src/tc-edit.js`; his note of 11 Dec 21:55: *"it should not allow me to do
   it. … or it should modify the other permutation to match"*). The telemetry records a press that changed nothing (`dead-click` in `src/skip-log-capture.js`). `canCut` in
   `orbiflow.state()` is read back from the button, the wrong way round.
 - Not built: `applies(model, state) → { ok, reason }` for every control, read by the button, the key and the
