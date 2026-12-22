@@ -13,6 +13,7 @@ import { dot3, norm3, transpose3, apply3 } from './gl-math.js';
 import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies } from './fluid-domain-copies.js';
 import { invE, picToDomMatrix } from './fluid-domain-frame.js';
 import { foldPoint } from './fluid-domain-fold.js';
+import { torusUv, wrap01 } from './fluid-domain-flat.js';
 export { Seen, acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 export { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 export { MAX_SPLAT_COPIES, nearbySplatCopiesS, tangentBasis, pushforwardVel, nearbySplatCopiesS2, nearbySplatCopies, nearbySplatCopies2 } from './fluid-domain-copies.js';
@@ -23,10 +24,6 @@ export { fluidSubstepsForQueue, buildSubstepSplatQueue } from './fluid-substeps.
 const MAX_SPEED = 14;
 
 const sdist = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
-const wrap01 = (x) => {
-  const r = x - Math.floor(x);
-  return r >= 1 || r < 0 ? 0 : r;
-};
 
 function clampSpeed(vx, vy, maxSpd = MAX_SPEED) {
   const s = Math.hypot(vx, vy);
@@ -81,10 +78,6 @@ export function flatTileInradius(domain) {
 }
 
 /**
- * Intrinsic splat radius at hyperboloid/plane point `p` matching `opts.targetPx` on screen,
- * falling back to `domain.splatRadius * radiusScale` when `opts.targetPx` is absent.
- */
-/**
  * How many CSS pixels a unit of the surface takes on the screen at `p`, as the view's options say it (the same
  * reading viewSplatRadius makes); 0 where they do not say.
  */
@@ -105,6 +98,10 @@ export function viewScale(domain, p, opts = null) {
   return k > 1e-6 ? k : 0;
 }
 
+/**
+ * Intrinsic splat radius at hyperboloid/plane point `p` matching `opts.targetPx` on screen,
+ * falling back to `domain.splatRadius * radiusScale` when `opts.targetPx` is absent.
+ */
 export function viewSplatRadius(domain, p, opts = null) {
   const radiusScale = opts && opts.radiusScale > 0 ? opts.radiusScale : 1;
   if (!domain || !opts || !(opts.targetPx > 0)) {
@@ -156,6 +153,17 @@ function liftToS2Screen(pt) {
   return [z[0], z[1], Math.sqrt(1 - r2)];
 }
 
+/** The place `pt` of the picture as a point of the surface's geometry: of the hyperboloid, the plane, or the half of the sphere towards the eye. */
+const placeOf = (kind, pt) => (kind === 'S' ? liftToS2Screen(pt) : pt.p || (kind === 'E' ? [pt.z[0], pt.z[1], 1] : safeFromDisc(pt.z[0], pt.z[1])));
+
+/** Whether a place lies off what the fluid has of the plane: beyond a frieze's strip, or a rosette's square. */
+function offThePiece(domain, x, y) {
+  if (domain.frieze && Math.abs(y) > domain.stripHalf * 1.15) return true;
+  if (!domain.rosette) return false;
+  const [a, b, c, d] = domain.inv;
+  return !(Math.abs(a * x + b * y - 0.5) < 0.5 && Math.abs(c * x + d * y - 0.5) < 0.5);
+}
+
 /**
  * Generate symmetric splat packets along a pointer stroke (or tap splash) in picture coordinates.
  */
@@ -164,89 +172,86 @@ export function strokeSplats(model, domain, fromPt, toPt, colorRgb, opts = {}) {
   const o = opts || {};
   const zoomNow = [o.zoom, o.geom?.zoom, o.sphereGeom?.zoom, o.euclidGeom?.zoom].find((v) => Number.isFinite(v) && v > 0) || 1;
   const brushNorm = computeBrushNormalization(zoomNow, domain, o.chart);
-  const forceScale = (o.forceScale ?? 1) * brushNorm.velGain;
-  const alphaGain = brushNorm.alphaGain;
-  const maxSteps = o.maxSteps ?? (o.targetPx > 0 ? 8 : 6);
+  const from = placeOf(domain.kind, fromPt), to = placeOf(domain.kind, toPt);
   // (inkScale: the ink is laid this part of the push's reach wide, as a jet's is narrower than its nozzle; 1 or
   //  none: as wide as the push, as strokes were. inkLeastPx: and never narrower on the screen than this many CSS
   //  pixels, nor wider than the push: on a phone the tile bounds the brush, and half of that is a hair)
-  const inkPx = o.inkLeastPx > 0 ? viewScale(domain, domain.kind === 'S' ? liftToS2Screen(toPt) : domain.kind === 'E' ? (toPt.p || [toPt.z[0], toPt.z[1], 1]) : (toPt.p || safeFromDisc(toPt.z[0], toPt.z[1])), o) : 0;
+  const inkPx = o.inkLeastPx > 0 ? viewScale(domain, to, o) : 0;
   const inkOf = (r) => {
     if (!(o.inkScale > 0 && o.inkScale < 1)) return null;
     const least = inkPx > 0 ? Math.min(r, o.inkLeastPx / inkPx) : 0;
     return { dyeRadius: Math.max(0.004, o.inkScale * r, least) };
   };
+  const r0 = viewSplatRadius(domain, from, o), r1 = viewSplatRadius(domain, to, o);
+  const brush = {
+    o, color: colorRgb, forceScale: (o.forceScale ?? 1) * brushNorm.velGain, alphaGain: brushNorm.alphaGain, inkOf,
+    r1, rMinStep: Math.min(r0, r1), maxSteps: o.maxSteps ?? (o.targetPx > 0 ? 8 : 6),
+  };
+  if (domain.kind === 'S') return strokeOnSphere(model, domain, from, to, brush);
+  return domain.kind === 'E' ? strokeOnPlane(model, domain, from, to, brush) : strokeOnHyperboloid(model, domain, from, to, brush);
+}
 
-  if (domain.kind === 'S') {
-    const Vt = transpose3(model.st.view || I3);
-    const p0Scr = liftToS2Screen(fromPt), p1Scr = liftToS2Screen(toPt);
-    const p0 = norm3(apply3(Vt, p0Scr)), p1 = norm3(apply3(Vt, p1Scr));
-    const rMinStep = Math.min(viewSplatRadius(domain, p0Scr, o), viewSplatRadius(domain, p1Scr, o));
-    const d = sdist(p0, p1);
-    const nSteps = Math.max(1, Math.min(maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * rMinStep))));
-    const out = [];
+/** In how many steps a stroke of the length d is laid: each under half of the brush's narrower end. */
+const stepsOver = (d, { rMinStep, maxSteps }) => Math.max(1, Math.min(maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * rMinStep))));
 
-    for (let k = 1; k <= nSteps; k++) {
-      const t0 = nSteps === 1 ? 0 : (k - 1) / nSteps, t1 = k / nSteps;
-      const pA = interpS2(p0, p1, d, t0), pB = interpS2(p0, p1, d, t1);
-      const rStep = viewSplatRadius(domain, interpS2(p0Scr, p1Scr, d, t1), o), dStep = sdist(pA, pB);
-      let v3 = [0, 0, 0];
-      if (dStep > 1e-8) {
-        const dp = dot3(pA, pB), spd = Math.min(MAX_SPEED, dStep * 14 * forceScale);
-        const dir = norm3([dp * pB[0] - pA[0], dp * pB[1] - pA[1], dp * pB[2] - pA[2]]);
-        v3 = clampSpeed3([dir[0] * spd, dir[1] * spd, dir[2] * spd]);
-      }
-      const splats = nearbySplatCopiesS(domain, pB, v3, rStep);
-      out.push({ kind: 'S', splats, copies: splats, color: colorRgb, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { p: pB, v: v3 } });
+function strokeOnSphere(model, domain, p0Scr, p1Scr, brush) {
+  const { o, color, forceScale, alphaGain, inkOf } = brush;
+  const Vt = transpose3(model.st.view || I3);
+  const p0 = norm3(apply3(Vt, p0Scr)), p1 = norm3(apply3(Vt, p1Scr));
+  const d = sdist(p0, p1), nSteps = stepsOver(d, brush), out = [];
+
+  for (let k = 1; k <= nSteps; k++) {
+    const t0 = (k - 1) / nSteps, t1 = k / nSteps;
+    const pA = interpS2(p0, p1, d, t0), pB = interpS2(p0, p1, d, t1);
+    const rStep = viewSplatRadius(domain, interpS2(p0Scr, p1Scr, d, t1), o), dStep = sdist(pA, pB);
+    let v3 = [0, 0, 0];
+    if (dStep > 1e-8) {
+      const dp = dot3(pA, pB), spd = Math.min(MAX_SPEED, dStep * 14 * forceScale);
+      const dir = norm3([dp * pB[0] - pA[0], dp * pB[1] - pA[1], dp * pB[2] - pA[2]]);
+      v3 = clampSpeed3([dir[0] * spd, dir[1] * spd, dir[2] * spd]);
     }
-    return out;
+    const splats = nearbySplatCopiesS(domain, pB, v3, rStep);
+    out.push({ kind: 'S', splats, copies: splats, color, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { p: pB, v: v3 } });
   }
+  return out;
+}
 
-  if (domain.kind === 'E') {
-    const Vi = invE(model.st.view);
-    const pFrom = fromPt.p || [fromPt.z[0], fromPt.z[1], 1], pTo = toPt.p || [toPt.z[0], toPt.z[1], 1];
-    const r0 = viewSplatRadius(domain, pFrom, o), r1 = viewSplatRadius(domain, pTo, o);
-    const rMinStep = Math.min(r0, r1);
-    const w0 = apply(Vi, pFrom), w1 = apply(Vi, pTo);
-    const ringHalf = o.euclidGeom && o.euclidGeom.ringHalf > 0
-      ? o.euclidGeom.ringHalf
-      : (o.euclidGeom && o.euclidGeom.ringKappa > 0 ? Math.PI * o.euclidGeom.ringKappa : ringCopies(ringPeriodOf(domain)));
-    const period = ringHalf * 2;
-    let dx = w1[0] - w0[0], pDx = pTo[0] - pFrom[0];
-    if (o.chart === 'ring') {
-      dx -= Math.round(dx / period) * period;
-      pDx -= Math.round(pDx / period) * period;
-    }
-    const dy = w1[1] - w0[1], pDy = pTo[1] - pFrom[1], d = Math.hypot(dx, dy);
-    const nSteps = Math.max(1, Math.min(maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * rMinStep))));
-    const [a, b, c, dd] = domain.inv, out = [];
-
-    for (let k = 1; k <= nSteps; k++) {
-      const t0 = nSteps === 1 ? 0 : (k - 1) / nSteps, t1 = k / nSteps;
-      const ax = w0[0] + t0 * dx, ay = w0[1] + t0 * dy, bx = w0[0] + t1 * dx, by = w0[1] + t1 * dy;
-      if (domain.frieze && Math.abs(by) > domain.stripHalf * 1.15) continue;
-      if (domain.rosette && !(Math.abs(a * bx + b * by - 0.5) < 0.5 && Math.abs(c * bx + dd * by - 0.5) < 0.5)) continue;
-      const rStep = o.euclidGeom ? viewSplatRadius(domain, [pFrom[0] + t1 * pDx, pFrom[1] + t1 * pDy, 1], o) : r1;
-      const vRaw = domain.frieze ? 0.5 + c * bx + dd * by : wrap01(c * bx + dd * by);
-      const [vx, vy] = clampSpeed((bx - ax) * 14 * forceScale, (by - ay) * 14 * forceScale);
-      out.push({ kind: 'E', uv: [wrap01(a * bx + b * by), domain.frieze ? Math.max(0.02, Math.min(0.98, vRaw)) : vRaw], v: [vx, vy], color: colorRgb, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { p: [bx, by], v: [vx, vy] } });
-    }
-    return out;
+function strokeOnPlane(model, domain, pFrom, pTo, brush) {
+  const { o, color, forceScale, alphaGain, inkOf } = brush;
+  const Vi = invE(model.st.view);
+  const w0 = apply(Vi, pFrom), w1 = apply(Vi, pTo);
+  const ringHalf = o.euclidGeom && o.euclidGeom.ringHalf > 0
+    ? o.euclidGeom.ringHalf
+    : (o.euclidGeom && o.euclidGeom.ringKappa > 0 ? Math.PI * o.euclidGeom.ringKappa : ringCopies(ringPeriodOf(domain)));
+  const period = ringHalf * 2;
+  let dx = w1[0] - w0[0], pDx = pTo[0] - pFrom[0];
+  if (o.chart === 'ring') {
+    dx -= Math.round(dx / period) * period;
+    pDx -= Math.round(pDx / period) * period;
   }
+  const dy = w1[1] - w0[1], pDy = pTo[1] - pFrom[1], d = Math.hypot(dx, dy);
+  const nSteps = stepsOver(d, brush), out = [];
 
-  const p0 = fromPt.p || safeFromDisc(fromPt.z[0], fromPt.z[1]);
-  const p1 = toPt.p || safeFromDisc(toPt.z[0], toPt.z[1]);
-  const rMinStep = Math.min(viewSplatRadius(domain, p0, o), viewSplatRadius(domain, p1, o));
-  const d = dist(p0, p1);
-  const nSteps = Math.max(1, Math.min(maxSteps, Math.ceil(d / Math.max(1e-4, 0.45 * rMinStep))));
+  for (let k = 1; k <= nSteps; k++) {
+    const t0 = (k - 1) / nSteps, t1 = k / nSteps;
+    const ax = w0[0] + t0 * dx, ay = w0[1] + t0 * dy, bx = w0[0] + t1 * dx, by = w0[1] + t1 * dy;
+    if (offThePiece(domain, bx, by)) continue;
+    const rStep = o.euclidGeom ? viewSplatRadius(domain, [pFrom[0] + t1 * pDx, pFrom[1] + t1 * pDy, 1], o) : brush.r1;
+    const [vx, vy] = clampSpeed((bx - ax) * 14 * forceScale, (by - ay) * 14 * forceScale);
+    out.push({ kind: 'E', uv: torusUv(domain, bx, by, 0.02), v: [vx, vy], color, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { p: [bx, by], v: [vx, vy] } });
+  }
+  return out;
+}
+
+function strokeOnHyperboloid(model, domain, p0, p1, brush) {
+  const { o, color, forceScale, alphaGain, inkOf } = brush;
+  const d = dist(p0, p1), nSteps = stepsOver(d, brush), out = [];
   const { M: picM, colorPerm: perm0 } = picToDomMatrix(model, domain);
   // Color-symmetric H domains store ink in home-triangle permutation order and carry symPerm for sparks.
   const sym = domain.colorSym && domain.colorSym.basis ? domain.colorSym : null;
-  const out = [];
 
   for (let k = 1; k <= nSteps; k++) {
-    const t0 = nSteps === 1 ? 0 : (k - 1) / nSteps;
-    const t1 = k / nSteps;
+    const t0 = (k - 1) / nSteps, t1 = k / nSteps;
     const pA = interpHyp(p0, p1, d, t0);
     const pB = interpHyp(p0, p1, d, t1);
     const rStep = viewSplatRadius(domain, pB, o);
@@ -263,10 +268,10 @@ export function strokeSplats(model, domain, fromPt, toPt, colorRgb, opts = {}) {
     const copies = nearbySplatCopies(domain, qB, [vx, vy], rStep);
     if (sym) {
       for (const c of copies) c.c = permCode(foldPoint(domain, c.q).colorPerm);
-      out.push({ kind: 'H', copies, color: untwistRgb(colorRgb, folded.colorPerm, sym.basis), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm });
+      out.push({ kind: 'H', copies, color: untwistRgb(color, folded.colorPerm, sym.basis), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm });
       continue;
     }
-    out.push({ kind: 'H', copies, color: colorRgb, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { q: qB, v: [vx, vy] } });
+    out.push({ kind: 'H', copies, color, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { q: qB, v: [vx, vy] } });
   }
   return out;
 }
@@ -288,11 +293,8 @@ export function strokeEcho(domain, s, M, back = false) {
   if (s.kind === 'E' && domain.kind === 'E') {
     const [px, py] = s.src.p, [vx, vy] = s.src.v;
     const bx = M[0] * px + M[1] * py + M[2], by = M[3] * px + M[4] * py + M[5], wx = M[0] * vx + M[1] * vy, wy = M[3] * vx + M[4] * vy;
-    if (domain.frieze && Math.abs(by) > domain.stripHalf * 1.15) return null;
-    const [a, b, c, dd] = domain.inv;
-    if (domain.rosette && !(Math.abs(a * bx + b * by - 0.5) < 0.5 && Math.abs(c * bx + dd * by - 0.5) < 0.5)) return null;
-    const vRaw = domain.frieze ? 0.5 + c * bx + dd * by : wrap01(c * bx + dd * by);
-    return { ...s, uv: [wrap01(a * bx + b * by), domain.frieze ? Math.max(0.02, Math.min(0.98, vRaw)) : vRaw], v: [wx, wy], src: { p: [bx, by], v: [wx, wy] } };
+    if (offThePiece(domain, bx, by)) return null;
+    return { ...s, uv: torusUv(domain, bx, by, 0.02), v: [wx, wy], src: { p: [bx, by], v: [wx, wy] } };
   }
   if (s.kind === 'S' && domain.kind === 'S') {
     const p = norm3(apply3(M, s.src.p)), v = apply3(M, s.src.v), splats = nearbySplatCopiesS(domain, p, v, s.radius);

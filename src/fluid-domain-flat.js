@@ -21,6 +21,12 @@ export const ROSETTE_SYMS = ROSETTE_FLUID_MAX;
 
 const SQRT3 = Math.sqrt(3);
 
+/** x brought into [0, 1) by whole steps. */
+export const wrap01 = (x) => {
+  const r = x - Math.floor(x);
+  return r >= 1 || r < 0 ? 0 : r;
+};
+/** The same, where a place a rounding away from a whole number is that number's. */
 const wrap01Tol = (x) => {
   const r = x - Math.floor(x);
   return r < 1e-10 || r > 1 - 1e-10 ? 0 : r;
@@ -180,6 +186,12 @@ function wallpaperPoint(key, syms) {
     wallpaperPoints.set(key, pickGenericEuclidUV(syms, home.v1, home.v2, false));
   }
   return wallpaperPoints.get(key);
+}
+
+/** The place x, y of the plane on the fluid's torus, as parts of its two sides. A frieze's strip does not come round: the place is held `edge` within it. */
+export function torusUv(domain, x, y, edge) {
+  const [a, b, c, d] = domain.inv;
+  return [wrap01(a * x + b * y), domain.frieze ? Math.max(edge, Math.min(1 - edge, 0.5 + c * x + d * y)) : wrap01(c * x + d * y)];
 }
 
 export function euclidGinv([a, b, c, d]) {
