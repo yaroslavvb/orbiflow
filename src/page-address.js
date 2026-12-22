@@ -15,6 +15,7 @@ import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { mat3ToQuat, quatToMat3, fine } from './sphere.js';
+import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
 import { takesTc } from './print-kinds.js';
@@ -211,7 +212,6 @@ export function lookOf(hash, model, opts) {
   const zv = Number(q.get('z'));
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
-  const lim = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const eSub = euclidSubtype(model);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1';
@@ -231,7 +231,7 @@ export function lookOf(hash, model, opts) {
     print: prints.includes(q.get('print')) ? q.get('print') : null,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
-    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: lim(eye[1], -Math.PI / 2, Math.PI / 2), zoom: lim(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
+    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
     unpainted: !!printedShape(model) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
     sv: /^[a-z][a-z0-9-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',
     g: q.get('g') || '',
@@ -243,7 +243,7 @@ export function lookOf(hash, model, opts) {
     infoAt: q.get('info') && q.get('info') !== '1' ? q.get('info') : null,
     gk: q.get('gk') === 'zip' ? 'zip' : null,
     zip: q.has('zip') && /^\d+(\.\d+)?$/.test(q.get('zip')) ? Number(q.get('zip')) : null,
-    unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? lim(Number(q.get('unf')), 0, 1) : null,
+    unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? clamp(Number(q.get('unf')), 0, 1) : null,
     go: q.get('play') === '1',
     printPaused,
     printTime: printPaused && time >= 0 && time <= 1e9 ? time : null,
@@ -253,7 +253,7 @@ export function lookOf(hash, model, opts) {
     jets: q.get('jets') === 'fill' ? 'fill' : q.get('jets') === 'glow' ? 'glow' : null,
     jetStyle: q.get('print') === 'jets' ? parseJetStyle(q.get('tune')) : null,
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
-    visc: viscRaw !== null && Number.isFinite(viscRaw) ? lim(viscRaw, 0, 1) : null,
+    visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',

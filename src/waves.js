@@ -8,9 +8,8 @@ import { rippleStep, RIPPLES } from './prints.js';
 import { sigText } from './model.js';
 import { foldPoint } from './fluid-domain.js';
 import { I3, mul, rot, tx, horo, neg, det as det3, apply as apply3, mdot, inv as invH, posOf, headOf, leftOf } from './hyp.js';
-import { dot3, smooth, transpose3 } from './gl-math.js';
+import { clamp, dot3, smooth, transpose3 } from './gl-math.js';
 
-const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap01 = (x) => { const r = x - Math.floor(x); return r >= 1 || r < 0 ? 0 : r; };
 const TAU = 2 * Math.PI;
 const MAX_SPIRAL_ARMS = 12;

@@ -1,6 +1,7 @@
 // view-pop-rows.js — the rows of the view's card (view-pop.js) that a hand slides or turns: the zoom with its marks, the
 // view's own number, and the wheel that turns the picture.
 
+import { clamp } from './gl-math.js';
 import { wheelSlide } from './wheel-slide.js';
 import { arrowStep, fromMiddle, keepHand, svgEl } from './pop-card.js';
 
@@ -70,7 +71,7 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
     }
     // (while a hand holds the slider it stands where the hand put it; the picture comes after it, eased)
     if (!hand.held()) {
-      const v = Math.max(Number(zoomIn.min), Math.min(Number(zoomIn.max), sliderOfZoom(zs.z)));
+      const v = clamp(sliderOfZoom(zs.z), Number(zoomIn.min), Number(zoomIn.max));
       if (Math.abs(Number(zoomIn.value) - v) > 0.004) zoomIn.value = String(v);
       asked = null;
     }
@@ -81,7 +82,7 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
   function zoomTo(z) {
     const zs = zoom();
     if (!zs || !(zs.z > 0)) return;
-    const want = Math.max(zs.min, Math.min(zs.max, z)), from = asked !== null ? asked : zs.z;
+    const want = clamp(z, zs.min, zs.max), from = asked !== null ? asked : zs.z;
     const d = Math.log(want) - Math.log(from);
     asked = want;
     if (Math.abs(d) > 1e-6) zoomBy(d);

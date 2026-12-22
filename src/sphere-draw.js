@@ -15,8 +15,8 @@ import {
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { calmMotion } from './browser.js';
-import { clamp01, edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
-import { apply3, norm3, transpose3 } from './gl-math.js';
+import { edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './disc-paint-2d.js';
+import { apply3, clamp01, norm3, transpose3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only

@@ -6,7 +6,7 @@ import { analyse, tiles as symTiles } from './vendor/sym/orbifold.js';
 import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
-import { dot3, cross3, norm3, rodrigues } from './gl-math.js';
+import { clamp, dot3, cross3, norm3, rodrigues } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
 
 export const TAU = 2 * Math.PI;
@@ -32,7 +32,6 @@ export const SPHERE_FAMILIES = [
   '332', '*332', '3*2', '432', '*432', '532', '*532',
 ];
 
-const clamp =(x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const sdist = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
 
 export function ribOf(room, overlap = OVERLAP, own = OWN, wide = RIB_WIDE, thin = RIB_THIN) {

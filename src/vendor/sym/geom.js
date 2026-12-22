@@ -17,7 +17,7 @@
 //   fix(M, sign)             M put back onto the group of motions (after many products it has drifted off);
 //                            sign (optional): -1 if it is known to turn the plane over, +1 if not
 
-import { I3, mul3 as mul, apply3 as apply, det3 as det, cross3 as cross } from '../../gl-math.js';
+import { I3, clamp, mul3 as mul, apply3 as apply, det3 as det, cross3 as cross } from '../../gl-math.js';
 
 export { I3, mul, apply, det };
 export function inv(M) {
@@ -29,7 +29,6 @@ export function inv(M) {
   ];
 }
 const cols = (t, n, p) => [t[0], n[0], p[0], t[1], n[1], p[1], t[2], n[2], p[2]];
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 export function geometry(kind) {
   const sgn = kind === 'S' ? 1 : kind === 'H' ? -1 : 0;

@@ -40,6 +40,7 @@ import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from '.
 import { inkCss } from './draw-view.js';
 import { wheelSlide } from './wheel-slide.js';
 import { nowMs } from './browser.js';
+import { clamp } from './gl-math.js';
 
 export const DRAW_STORE = 'orbiflow.draw.1.';
 export const DRAW_TOOL_STORE = 'orbiflow.draw.tool';
@@ -78,7 +79,6 @@ function el(doc, tag, attrs = {}, html = '') {
   if (html) e.innerHTML = html;
   return e;
 }
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 /** An ink of his own choosing: a colour that is none of the bar's own. */
 const isOwnInk = (ink) => typeof ink === 'string' && ink[0] === '#' && !DRAW_FIXED_INKS.some(([fixed]) => fixed === ink);
 /** A gap as a few figures: a length of the surface. */

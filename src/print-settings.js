@@ -14,6 +14,7 @@
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';
+import { clamp01 } from './gl-math.js';
 import { wheelSlide } from './wheel-slide.js';
 import { hasPants, pantsCutNames } from './pants-cuts.js';
 
@@ -25,7 +26,7 @@ export function createViscosityRow({ $, page, list, getFluid, getSkipLog, addres
   const printViscEl = $('print-visc'), viscRangeEl = $('visc-range'), viscOutEl = $('visc-out');
   const { setPrintTuning } = list;
   let jetsViscosity = JETS_VISCOSITY;
-  const clampViscosity = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : JETS_VISCOSITY);
+  const clampViscosity = (v) => (Number.isFinite(v) ? clamp01(v) : JETS_VISCOSITY);
   function getViscosity() {
     const fluid = getFluid();
     return fluid && typeof fluid.getViscosity === 'function' ? clampViscosity(fluid.getViscosity()) : jetsViscosity;

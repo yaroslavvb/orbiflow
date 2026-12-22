@@ -2,7 +2,7 @@
 // and comma/ribbon polygon tessellation helpers for chain-gl.
 
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
-import { srgbChanToLin, parseHexRgb, smooth } from './gl-math.js';
+import { clamp01, srgbChanToLin, parseHexRgb, smooth } from './gl-math.js';
 import { softEnd } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
@@ -317,7 +317,6 @@ export function rgbaOverGroundToLin(rgba, gRgb, gLin) {
   boundA(m1, g1);
   boundA(m2, g2);
   const aL = Math.max(aMin, Math.min(1, aBest));
-  const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
   return [
     clamp01((m0 - (1 - aL) * g0) / aL),
     clamp01((m1 - (1 - aL) * g1) / aL),

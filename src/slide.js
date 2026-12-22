@@ -1,7 +1,8 @@
 // slide.js — Sliding board transitions with shutter-width motion blur and critically-damped catalog glides.
+import { clamp01 } from './gl-math.js';
+
 export const SLIDE = Object.freeze({ ms: 300, shutter: 0.3, most: 16, least: 0.35, far: 0.3, drag: 0.3, through: 400, stall: 50 });
 
-const clamp01 = (u) => Math.max(0, Math.min(1, u));
 /** The push's way, 0 to 1, at the part u of its time: quick at first, slowing to its place. */
 export const slideEase = (u) => 1 - Math.pow(1 - clamp01(u), 3);
 

@@ -55,6 +55,11 @@ export function parseHexRgb(hex) {
 /** Feature `f`'s colour, where the colours begin again after the last. */
 export const colorAt = (colors, f) => colors[f % Math.max(1, colors.length)] || '#0072B2';
 
+/** `x`, held between `lo` and `hi`. */
+export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+/** `u`, held between 0 and 1. */
+export const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
+
 /** 0 up to u = 0, 1 from u = 1 on, and smoothly from the one to the other between them. */
 export const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** The same from `a` to `b`, as GLSL has it. */

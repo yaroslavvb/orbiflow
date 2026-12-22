@@ -9,6 +9,7 @@
 // ({ l, t, r, b }, pixels of the window), so that it can be tried without a browser (test/float-place.test.js).
 
 import { calmMotion } from './browser.js';
+import { clamp } from './gl-math.js';
 
 /** Do two rectangles overlap, or stand nearer than `gap`? */
 export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
@@ -16,7 +17,6 @@ export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap &&
 const at = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
 /** An element's rectangle in the window, as the rules here speak of one. */
 export const boxOf = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-const held = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * A few words beside a key: as near to it as they can stand with no other key under them, over it before under it, and
@@ -25,7 +25,7 @@ const held = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  */
 export function noteSpot({ key, w, h, win, keys = [], gap = 6, reach = 240 }) {
   const lo = win.l + gap, hi = Math.max(lo, win.r - gap - w), lefts = [];
-  for (const x of [key.r - w, (key.l + key.r - w) / 2, key.l]) { const v = held(x, lo, hi); if (!lefts.includes(v)) lefts.push(v); }
+  for (const x of [key.r - w, (key.l + key.r - w) / 2, key.l]) { const v = clamp(x, lo, hi); if (!lefts.includes(v)) lefts.push(v); }
   const inside = (b) => b.t >= win.t + gap && b.b <= win.b - gap;
   const free = (b) => inside(b) && !overlaps(b, key) && !keys.some((k) => overlaps(b, k, 2));
   for (let d = 0; d <= reach; d += 4) {
@@ -34,7 +34,7 @@ export function noteSpot({ key, w, h, win, keys = [], gap = 6, reach = 240 }) {
     }
   }
   // (no such place: over the key, inside the window)
-  return { left: lefts[0], top: held(key.t - gap - h, win.t + gap, Math.max(win.t + gap, win.b - gap - h)) };
+  return { left: lefts[0], top: clamp(key.t - gap - h, win.t + gap, Math.max(win.t + gap, win.b - gap - h)) };
 }
 
 /**
@@ -46,7 +46,7 @@ export function cardSpot({ w, h, win, keys = [], places, gap = 8, least = 300 })
   const need = Math.min(h, least);
   let best = null;
   for (const p of places) {
-    const left = held(p.left, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
+    const left = clamp(p.left, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
     const top = Math.max(win.t + gap, p.top);
     let end = win.b - gap;
     for (const k of keys) {
@@ -111,7 +111,7 @@ export function placeUnderBar(card, { key = null, least = 300 } = {}) {
  * screen away from its key; with the phone on its side, under the keys' second row, or left of the cut cards.)
  */
 export function menuSpot({ key, w, h, win, gap = 8, least = 132 }) {
-  const left = held((key.l + key.r - w) / 2, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
+  const left = clamp((key.l + key.r - w) / 2, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
   const under = Math.max(0, win.b - gap - (key.b + gap)), over = Math.max(0, key.t - gap - (win.t + gap));
   if (under >= Math.min(h, least) || under >= over) return { left, top: key.b + gap, room: under };
   const tall = Math.min(h, over);
