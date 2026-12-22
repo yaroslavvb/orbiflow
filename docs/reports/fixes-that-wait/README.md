@@ -21,8 +21,9 @@ line numbers are of the day they were read.
 | [cusp-band.md](cusp-band.md) | the cusp's neck: the band where its grid follows the surface's | cb-1 to cb-4 | decided: bake the coupling tables over the whole band their passes read |
 | [gpu-targets-pools.md](gpu-targets-pools.md) | targets made and freed in motion, and the hand-made pools | T1 to T12 | the meter's "fboAlloc" is three things under one name, and sees no texture |
 | [integrator-probes.md](integrator-probes.md) | what the session's own probes on the M5 showed, with what it withdrew | | on a phone or tablet the pop meter counts fast steady motion as pops |
+| [found-while-simplifying.md](found-while-simplifying.md) | faults met while the page's code was simplified, Mon 21 Dec | fs-1 to fs-36 | opening some triangle groups (`777`, `999`) freezes the tab |
 
-Each `.json` holds its report's list as data.
+Each `.json` holds its report's list as data. (The last two have none.)
 
 **How they were made, and what they are not.** Each reader says at its head what it ran and what it did not. Most
 counts are from the code run in Node on a stand-in for WebGL2, some from headless Chromium and Playwright's WebKit on

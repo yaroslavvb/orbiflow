@@ -97,8 +97,8 @@ function arrowsOnPane({ page, parts, dom: { stage2, p2El } }) {
     if (!d) { parts.places.wayHome(); return; }
     const r = Math.tanh(0.35 / 2);
     page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide(); disc.stop();
-    // (on the band's strip the same number is as far: 2 atan(tanh(d / 2)) up, d along. On an upright band the keys were
-    //  to go a quarter round, and never did: docs/reports/fixes-that-wait/found-while-simplifying.md, fs-5)
+    // (the pane is the commas' alone, on the disc: under another chart or print these keys slide nothing,
+    //  docs/reports/fixes-that-wait/found-while-simplifying.md, fs-5)
     parts.camera.movePattern([0, 0], [d[0] * r, d[1] * r]);
     pane.settleAll(); pane.panePush(false);
     parts.cuts.refreshPreview(); parts.url.address();
