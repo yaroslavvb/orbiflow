@@ -121,6 +121,7 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
 
   /** The packets laid on the cusp `sl`: their pushes (`doVel`), as strong as `velScale` says, and their ink (`doDye`). */
   return function lay(sl, queue, doVel, doDye, velScale, fuseFlag) {
+    vCnt = dPkts = dHits = 0;       // (a pass that threw has left its count)
     for (let i = 0; i < queue.length; i++) {
       const pkt = queue[i];
       if (!pkt || pkt.kind !== 'H') continue;
