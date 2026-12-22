@@ -37,7 +37,7 @@ import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
 import { carrier } from './chart-carrier.js';
-import { fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, PEIRCE_TILE } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -51,6 +51,8 @@ import { createDrawTiles } from './draw-tiles.js';
 import { createDrawPole } from './draw-pole.js';
 import { createDrawChip } from './draw-chip.js';
 import { drawBeside } from './draw-beside.js';
+import { RIEMANN_ID } from './chart-ids.js';
+import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
 const WALK_PAD = 90;
@@ -224,7 +226,7 @@ export function createDrawView(deps) {
     if (!(set.kind === 'E' && !base.rosette && !base.frieze && disc.euclidChart === 'riemann' && set.tc && set.tc.lat && !set.tc.lat.frieze && typeof disc.euclidGeom === 'function' && (items.length > 0 || !!live))) return null;
     const eg = disc.euclidGeom();
     const pCell = set._poleCell || (set._poleCell = poleCell(set));
-    if (!(pCell && eg && eg.chartId === 2)) return null;
+    if (!(pCell && eg && eg.chartId === RIEMANN_ID)) return null;
     const pxLo = poleCut, pxHi = Math.max(6, 1.5 * pxLo), R = eg.riemannView;
     const minQz = -R[8] >= 0 ? -1 : -Math.sqrt(Math.max(0, 1 - R[8] * R[8]));
     const minPx = reach * (eg.Rpx / Math.max(1e-6, eg.stereoR)) * (1 + minQz) * (minQz === -1 ? 1 : 0.82);
@@ -237,7 +239,7 @@ export function createDrawView(deps) {
    * mul, inv, loop, peirce, tiles }, or null.
    */
   function prepare(size = paneSize()) {
-    const t1 = now(), { W, H } = size;
+    const t1 = nowMs(), { W, H } = size;
     state.last = { copies: 0, drawn: 0, prims: 0, balls: 0, ms: 0, problem: '' };
     if (!on || !(W > 2) || !(H > 2)) return null;
     const gr = ground();
@@ -250,7 +252,7 @@ export function createDrawView(deps) {
     walk(gr, C, W, H);
     const { peirce } = C, N = set.N || 1, loop = !!(tc && tc.m > 1);
     const seen = poleSeen(gr, items), square = peirce ? peirceVisibleTiles(peirce, 3.2 * (PEIRCE_TILE / 2)) : null;
-    state.last.copies = copies.length; state.last.ms = now() - t1;
+    state.last.copies = copies.length; state.last.ms = nowMs() - t1;
     // (`arcs`: every chart of the hyperbolic plane here shows a stretch as an arc of half a circle at most, the disc
     // and the half-plane, or straight, Klein's: what refine() goes by for a stretch that is off the picture or flat)
     return { W, H, dark, kind, C, T: F.toPicM, copies, tc: set.on ? set.tc : null, N, mul: set.mul, inv: set.tc.inv, loop, peirce, tiles: square, items, rev, toPieceM: F.toPieceM, arcs: kind === 'H', pole: seen };
@@ -363,7 +365,7 @@ export function createDrawView(deps) {
    */
   function sphereShutter(motion, overlay) {
     // (the step before this one, if the shutter drew it and the frame is the next: after a rest an exposure has no soft end)
-    const at = now(), stepBefore = at - shutAt <= 60 ? shutTravelPx : 0;
+    const at = nowMs(), stepBefore = at - shutAt <= 60 ? shutTravelPx : 0;
     shutTravelPx = 0; shutAt = at;
     why = !motion ? 'no motion' : motion.kind !== 'S' ? 'not a sphere\'s motion' : !(motion.open > 0) ? 'shutter shut' : '';
     if (why) return false;
@@ -404,7 +406,7 @@ export function createDrawView(deps) {
       if (done) canvasFrames++;
     }
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + opts.soft; shownKey = '';
+    baked = nowMs(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + opts.soft; shownKey = '';
     return true;
   }
 
@@ -419,7 +421,7 @@ export function createDrawView(deps) {
     if (!on) { endOwnMotion(); return; }
     if (synced) { synced = false; ownMotion = false; }      // (the pane drew this frame, and the page counted it)
     else if (baked > 0) {
-      if (now() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (now() - baked > 4 * BAKED_MOST) draw(); }
+      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (nowMs() - baked > 4 * BAKED_MOST) draw(); }
     } else if (held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
       // (the things move by themselves while the pattern stands: in the frames that are pictures by the page's own
       // pacer, as the Clocks do, and by no count of its own)
@@ -481,7 +483,7 @@ export function createDrawView(deps) {
       g.restore();
       clear(pr, true);
       shutter.hide();
-      baked = now(); bakedNow = true; own = false; canvasFrames++;
+      baked = nowMs(); bakedNow = true; own = false; canvasFrames++;
       return true;
     },
     /**
@@ -497,7 +499,7 @@ export function createDrawView(deps) {
       if (!meshFrame(gl, dst, w, h, flip, pr, t, frameSpan(t))) { prevT = before; return false; }
       clear(pr, true);
       shutter.hide();
-      baked = now(); bakedNow = true; own = false; chipFrames++;
+      baked = nowMs(); bakedNow = true; own = false; chipFrames++;
       return true;
     },
     /** Whether a moving frame is laid by the chip where it can be: 'auto', or 'off' for a check. */

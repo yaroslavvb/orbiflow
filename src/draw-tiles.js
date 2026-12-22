@@ -4,12 +4,13 @@
 
 import { mul3 } from './tc-group.js';
 import { roomAt } from './clocks.js';
-import { now, sized } from './print-canvas.js';
+import { sized } from './print-canvas.js';
 import { ptInPoly } from './clocks-outline.js';
 import { dist } from './draw-geom.js';
 import { pieceRim, reachOfPoints, tileChart, tileWalls, tileNeighbours, tileTemplates, createTileList, layTile } from './draw-tile.js';
 import { createTileGl } from './draw-tile-gl.js';
 import { LEAST_PX, copyFade, drawnOf } from './draw-paint.js';
+import { nowMs } from './browser.js';
 
 /**
  * When the strokes are laid from tiles: where the copies that are drawn times the parts the strokes are kept in come
@@ -111,7 +112,7 @@ export function createDrawTiles(state, paint, canvas) {
     // did not say so, the chip then would not draw, and the painter laid every stroke until the drawing next changed)
     const key = [G.id, spill, cell, N, pr.rev, pr.dark ? 1 : 0, pr.tc ? 1 : 0, hideKey(), tileGl.counts().made].join('|');
     if (key !== atlas.key) {
-      const t1 = now(), keep = { ...state.last }, chart = G.chart, mulT = pr.mul;
+      const t1 = nowMs(), keep = { ...state.last }, chart = G.chart, mulT = pr.mul;
       // (kept: the shutter's context has tiles of its own, made from this same painter, draw-chip.js)
       atlas.lay = (v, g) => {
         const copies = G.nb.map((c) => ({ PM: mul3(chart.into, c.M), vi: N > 1 ? mulT[v * N + c.vi] : 0, px: 1e9 }));
@@ -120,7 +121,7 @@ export function createDrawTiles(state, paint, canvas) {
       atlasOk = tileGl.setTiles(cell, N, atlas.lay);
       state.last = keep;
       atlas.key = key;
-      G.made = (G.made || 0) + 1; G.madeMs = now() - t1;
+      G.made = (G.made || 0) + 1; G.madeMs = nowMs() - t1;
     }
     if (!atlasOk) return no('the tiles could not be made');
     return { cell, N, chart: G.chart, items: ss.items, G, ss };
@@ -249,7 +250,7 @@ export function createDrawTiles(state, paint, canvas) {
    * two cuts along one line do.
    */
   function tileStrokes(g, pr) {
-    const t1 = now(), ms0 = state.last.ms, plan = tilePlan(pr);
+    const t1 = nowMs(), ms0 = state.last.ms, plan = tilePlan(pr);
     if (!plan) return false;
     const G = plan.G, k = pixelsOf(g, canvas, pr.W);
     const pxW = Math.max(1, Math.round(pr.W * k)), pxH = Math.max(1, Math.round(pr.H * k));
@@ -306,7 +307,7 @@ export function createDrawTiles(state, paint, canvas) {
       }
       cut = cuts.length; plain = rest.length;
     }
-    state.lastTiles = { on: true, cell: plan.cell, layers: plan.N, laid: tileList.copies, formula: tileList.formula, rings: tileList.rings.slice(), verts: tileList.nv, cut, plain, ...tiles.not, holds: G.nb.length, made: G.made || 0, madeMs: G.madeMs || 0, ms: now() - t1 };
+    state.lastTiles = { on: true, cell: plan.cell, layers: plan.N, laid: tileList.copies, formula: tileList.formula, rings: tileList.rings.slice(), verts: tileList.nv, cut, plain, ...tiles.not, holds: G.nb.length, made: G.made || 0, madeMs: G.madeMs || 0, ms: nowMs() - t1 };
     // (the frame's time: all of this, the painting of the copies that are cut out counted once)
     state.last.ms = ms0 + state.lastTiles.ms;
     return true;

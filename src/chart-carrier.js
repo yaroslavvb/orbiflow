@@ -6,6 +6,7 @@ import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
+import { KLEIN_ID, UHP_ID, BAND_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
  * How a point of the picture's model goes to the screen, with nothing made on the way.
@@ -40,7 +41,7 @@ export function carrier(disc, kind) {
     // larger of its two scales, which is k √z at the height z, in Klein's chart)
     const reach = (P, x, r, k) => {
       const far = k * (Math.exp(r) - 1);
-      return G.chartId === 2 ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
+      return G.chartId === KLEIN_ID ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
     };
     let put;
     if (G.deep) {
@@ -55,7 +56,7 @@ export function carrier(disc, kind) {
       };
       return { ...base, uhp: false, rim: null, reach, put };
     }
-    if (G.chartId === 1) {
+    if (G.chartId === UHP_ID) {
       const { cosA, sinA, S, cx, y0 } = G;
       put = Math.abs(sinA) < 1e-12 && cosA > 0
         ? (P, x, out) => {
@@ -76,7 +77,7 @@ export function carrier(disc, kind) {
           out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
           return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
         };
-    } else if (G.chartId === 2) {
+    } else if (G.chartId === KLEIN_ID) {
       const { cx, cy, Rpx } = G;
       put = (P, x, out) => {
         const x0 = x[0], x1 = x[1], x2 = x[2];
@@ -86,7 +87,7 @@ export function carrier(disc, kind) {
         out[0] = ox; out[1] = oy; out[2] = (Rpx * invZ) / Math.sqrt(z > 1 ? z : 1); out[3] = 1;
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
-    } else if (G.chartId === 4) {
+    } else if (G.chartId === BAND_ID) {
       const { cx, cy, S, upright } = G;
       put = (P, x, out) => {
         const x0 = x[0], x1 = x[1], x2 = x[2];
@@ -108,7 +109,7 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
     }
-    return { ...base, uhp: G.chartId === 1, rim: G.chartId !== 1 && G.chartId !== 4 ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === 2 } : null, reach, put };
+    return { ...base, uhp: G.chartId === UHP_ID, rim: G.chartId !== UHP_ID && G.chartId !== BAND_ID ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID } : null, reach, put };
   }
   if (kind === 'S' && typeof disc.sphereGeom === 'function') {
     const G = disc.sphereGeom(), chart = disc.sphereChart;
@@ -153,7 +154,7 @@ export function carrier(disc, kind) {
   }
   if (kind === 'E' && disc.euclidChart !== 'plane' && typeof disc.euclidGeom === 'function') {
     const G = disc.euclidGeom();
-    if (G.chartId === 2) {
+    if (G.chartId === RIEMANN_ID) {
       // (the plane on Riemann's sphere, seen as a globe: euclid-chart.js, projectEuclidInto, with the far side told apart)
       const R = G.riemannView, sr = G.stereoR, Rp = G.Rpx, cx = G.cx, cy = G.cy;
       return {
@@ -169,9 +170,9 @@ export function carrier(disc, kind) {
         },
       };
     }
-    const ring = G.chartId === 3 ? G : null;
+    const ring = G.chartId === RING_ID ? G : null;
     // (the plane as a disc: its larger scale, across the way to the middle, at the nearest place the scroll reaches)
-    const reach = G.chartId === 1 ? (P, x, r) => {
+    const reach = G.chartId === PROJ_ID ? (P, x, r) => {
       at(P, x);
       return (r * G.Rpx) / Math.hypot(G.projR, Math.max(0, Math.hypot(t[0], t[1]) - r));
     } : base.reach;

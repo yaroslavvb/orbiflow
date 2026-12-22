@@ -3,11 +3,12 @@
 // once in the middle of the picture is counted.
 
 import { apply3, mul3, invIso } from './tc-group.js';
-import { onH, fix0, now } from './print-canvas.js';
+import { onH, fix0 } from './print-canvas.js';
 import { tcLocate } from './tc-kernel.js';
 import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { clockCopies, walkPlaces } from './clocks.js';
+import { nowMs } from './browser.js';
 
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 const MOST = 2400;          // copies drawn at most
@@ -333,7 +334,7 @@ export function createClocksWalk(deps) {
     if (!aligned) walk.lost++;
     else if (gone) {
       const change = { copies: gone, gained, lost: gone - gained, px: +most.toFixed(1) };
-      walk.pops += gone; walk.popLast = { ...change, at: now() };
+      walk.pops += gone; walk.popLast = { ...change, at: nowMs() };
       if (!pic.rehearsing) deps.pop?.({ kind: 'clocks-copies', ...change, px: most });
     }
   }

@@ -26,7 +26,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, now, clock, printStage, BAKED_MOST, layGround, density, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -45,6 +45,7 @@ import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
+import { nowMs, density } from './browser.js';
 
 /**
  * deps: { canvas, getModel(), getBase() (the surface's own piece), getPlan(model, base) → { tc } | null (the
@@ -147,7 +148,7 @@ export function createClocksView(deps) {
    * while the picture is moved they are worked out at every frame, the same copies in the same way.
    */
   function prepare(size = paneSize(), mesh = false) {
-    const t1 = now(), at = scene(size);
+    const t1 = nowMs(), at = scene(size);
     if (!at) return null;
     const { kind } = set, dark = isDark(), C = carrier(at.disc, kind);
     if (!C) { last.problem = 'no chart'; return null; }
@@ -156,14 +157,14 @@ export function createClocksView(deps) {
     describe(size, at, C, mesh);
     const popsBefore = walk.pops, { chart } = pic;
     walk.follow(pic);
-    const tWalk = now();
+    const tWalk = nowMs();
     if (layout.stale(pic)) layPicture(popsBefore);
-    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: (chart === 'projdisc' || chart === 'lambert') ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: now() };
+    return { W: size.W, H: size.H, dark, kind, chart, still, laid: layout.laid, discClip: (chart === 'projdisc' || chart === 'lambert') ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
   }
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */
   function paint(g, pr, layers, target = null) {
-    const { W, H, dark, laid } = pr, tLay = now();
+    const { W, H, dark, laid } = pr, tLay = nowMs();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
     const t = still ? CLOCK_PERIOD / 2 : time();
     const expo = clocksExposure(W, H, laid.maxPx || 0);
@@ -180,9 +181,9 @@ export function createClocksView(deps) {
     const { kind, laid } = pr, { walked, pops, popLast, lost } = walk;
     lastCls = cls;
     last = {
-      ...last, mesh: laid.mesh, ball: false, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: now() - pr.t1, kind, problem: '', t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r,
+      ...last, mesh: laid.mesh, ball: false, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: nowMs() - pr.t1, kind, problem: '', t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r,
       least: laid.leastPx, cut: walked ? walked.cut : 0, pops, popLast, lost, baked: baked > 0, kept,
-      parts: [pr.tWalk - pr.t1, pr.tLay - pr.tWalk, now() - tLay],
+      parts: [pr.tWalk - pr.t1, pr.tLay - pr.tWalk, nowMs() - tLay],
     };
   }
 
@@ -205,7 +206,7 @@ export function createClocksView(deps) {
   /** The scrolls stand in the pane's own picture now, and on no canvas here. */
   function lentToPane() {
     shutter.hide(); ball.hide();
-    baked = now(); bakedNow = true; own = false; ownSharp = false;
+    baked = nowMs(); bakedNow = true; own = false; ownSharp = false;
   }
   /** The canvas here, at the picture's size, and empty. */
   function clear({ W, H }, forShutter = false) {
@@ -222,16 +223,16 @@ export function createClocksView(deps) {
   function drawBall(size) {
     const m = deps.getModel(), disc = deps.getDisc();
     if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function') return false;
-    const t1 = now(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
+    const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
-    const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = now();
+    const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();
     const expo = clocksExposure(size.W, size.H, 0);
     if (!ball.draw({ set, W: size.W, H: size.H, dpr: density(), G: disc.euclidGeom(), V: at.F.toPicM, kinds: cls, still, dark, ground: bg, shutter: deps.shutterFrames ? deps.shutterFrames() : 0, open: expo.open, period: set.period, at: t1, tier: deps.getTier ? deps.getTier() : 0 })) return false;
     const b = ball.stats();
     lastCls = cls;
     last = {
-      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: now() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false,
-      parts: [0, tLay - t1, now() - tLay],
+      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: nowMs() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false,
+      parts: [0, tLay - t1, nowMs() - tLay],
     };
     return true;
   }
@@ -257,7 +258,7 @@ export function createClocksView(deps) {
   function sphereShutter(motion, overlay) {
     // (the step before this one, if the shutter drew it and the frame is the next: a frame the shutter did not draw,
     // and one over 60 ms after the last, count as rest, and after rest an exposure has no soft end)
-    const at = now(), stepBefore = at - shutAt <= 60 ? shutTravelPx : 0;
+    const at = nowMs(), stepBefore = at - shutAt <= 60 ? shutTravelPx : 0;
     shutTravelPx = 0; shutAt = at; shutSharpOk = !motion;
     why = !motion ? 'no motion' : motion.kind !== 'S' ? 'not a sphere\'s motion' : !(motion.open > 0) ? 'shutter shut' : '';
     if (why) return false;
@@ -308,7 +309,7 @@ export function createClocksView(deps) {
   }
   /** The scrolls stand on the shutter's own canvas, exposed with this soft end, the pane's marks (`overlay`) with them. */
   function onShutter(soft, overlay) {
-    baked = now(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
+    baked = nowMs(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
     return true;
   }
   function sphereSharpGL() {
@@ -394,7 +395,7 @@ export function createClocksView(deps) {
     else if (baked > 0) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
-      if (now() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (!stale && now() - baked > 4 * BAKED_MOST) draw(); }
+      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (!stale && nowMs() - baked > 4 * BAKED_MOST) draw(); }
     } else if (!stale && !still && held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
       // The colour has its own animation loop while the pattern stands still. It draws in the frames
       // that are pictures by the page's pacer. Never gate sync(), an explicit seek, or recovery of the

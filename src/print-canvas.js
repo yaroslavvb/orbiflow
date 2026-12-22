@@ -10,7 +10,6 @@ import { nowMs } from './browser.js';
 export const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
 export const fix0 = (kind, q) => (kind === 'H' ? onH(q) : q);
 
-export { nowMs as now };
 // (the frame's own time, the same for everything drawn in it, so that the colour moves on by one frame's worth at
 // every frame however long the frame's work took: his note of Fri 11 Dec 2026, 11:48, "visible jerkiness")
 export const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : nowMs());
@@ -80,8 +79,6 @@ export function printStage(deps, canvas) {
     cancelTick: (id) => (typeof deps.cancelFrame === 'function' ? deps.cancelFrame(id) : cancelAnimationFrame(id)),
   };
 }
-/** The canvas's pixels to a css pixel. */
-export const density = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 /** The canvas `cv` (null: a new one) at this size; it is emptied only where it had another. */
 export const sized = (cv, w, h) => { const c = cv || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
 /** A canvas emptied, whatever its context was set to. */

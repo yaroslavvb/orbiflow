@@ -4,11 +4,11 @@
 
 import { mul3 } from './tc-group.js';
 import { clockInk } from './ink-palette.js';
-import { now } from './print-canvas.js';
 import { step, turned, alongFlight } from './draw-geom.js';
 import { DRAW_PERIOD, copyTime, wheelTurn, cannonWay, ballsAt, ringsAt, strokeWay, beadsAt, alongStroke } from './draw-motion.js';
 import { reachOf, endOf } from './draw-model.js';
 import { THIN_PX, DOT_LEAST_PX } from './draw-ink.js';
+import { nowMs } from './browser.js';
 
 export const LEAST_PX = 1.5;            // a copy whose reach is smaller than this is not drawn
 const TAU = 2 * Math.PI;
@@ -280,13 +280,13 @@ export function createDrawPaint(state, ink, deps) {
    * for). `what`: 'all'; 'still' (the strokes alone, which stand while the picture does); 'moving' (the rest).
    */
   function paint(g, pr, t, dt, what = 'all') {
-    const t1 = now(), { live, last } = state, tc = pr.tc, T = DRAW_PERIOD;
+    const t1 = nowMs(), { live, last } = state, tc = pr.tc, T = DRAW_PERIOD;
     P = pr; N = pr.N; mulT = pr.mul; inv = pr.inv; inkRows = new Map();
     ink.begin(pr, widest(pr), state.reach, state.sink);
     if (g) { g.lineCap = 'round'; g.lineJoin = 'round'; }
     const hide = live && live.hide ? live.hide : null, items = hide ? pr.items.filter((it) => !hide.has(it.id)) : pr.items;
     if (what !== 'moving') for (const it of items) if (it.type === 'stroke') layStroke(g, it, it.parts);
-    if (what === 'still') { last.prims += ink.prims(); last.ms += now() - t1; return true; }
+    if (what === 'still') { last.prims += ink.prims(); last.ms += nowMs() - t1; return true; }
     if (live && live.parts && live.style) layStroke(g, live.style, live.parts);
 
     // -- the moving things
@@ -311,7 +311,7 @@ export function createDrawPaint(state, ink, deps) {
       if ((shown && shown.length) || picked) layMarks(g, shown, picked);
       if (picked && picked.h) layGrips(g, picked);
     }
-    last.drawn = drawnOf(pr.copies); last.prims += ink.prims(); last.balls = ink.balls(); last.ms += now() - t1; last.t = t; last.loop = pr.loop; last.N = N;
+    last.drawn = drawnOf(pr.copies); last.prims += ink.prims(); last.balls = ink.balls(); last.ms += nowMs() - t1; last.t = t; last.loop = pr.loop; last.N = N;
     return true;
   }
   return { paint, moves, widest };

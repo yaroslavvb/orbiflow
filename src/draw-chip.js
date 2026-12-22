@@ -1,10 +1,10 @@
 // draw-chip.js — a moving frame of Draw laid by the graphics chip straight into the shutter's own source, with no canvas
 // between (draw-prims-gl.js has what that spares).
 
-import { now } from './print-canvas.js';
 import { createPrimFrame, primsFor } from './draw-prims-gl.js';
 import { createTileGl } from './draw-tile-gl.js';
 import { offPicture } from './draw-tiles.js';
+import { nowMs } from './browser.js';
 
 /**
  * The chip's frames of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `paint`: createDrawPaint's; `tiles`,
@@ -42,16 +42,16 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb) {
     if (!R) return no('no WebGL 2');
     const bg = groundRgb(pr.dark);
     if (!bg) return no('no ground');
-    const t1 = now(), ss = tiles.stats(pr), tilesWere = state.lastTiles;
+    const t1 = nowMs(), ss = tiles.stats(pr), tilesWere = state.lastTiles;
     let plan = ss.parts ? tiles.plan(pr) : null, E = null;
     const exact = plan ? tiles.sort(pr, plan, w / Math.max(1, pr.W)) : null;
     if (!exact) plan = null;
     else {
       E = tilesOf(gl);
       if (E.key !== atlas.key) {
-        const keep = { ...state.last }, t2 = now();
+        const keep = { ...state.last }, t2 = nowMs();
         E.ok = !!atlas.lay && E.T.setTiles(plan.cell, plan.N, atlas.lay);
-        state.last = keep; E.key = atlas.key; E.ms = now() - t2; state.tileMakes++;
+        state.last = keep; E.key = atlas.key; E.ms = nowMs() - t2; state.tileMakes++;
       }
       if (!E.ok) { state.lastTiles = tilesWere; return no('the tiles could not be made in the shutter'); }
     }
@@ -97,7 +97,7 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb) {
       } else paint(null, pr, t, dt, 'all');
     } finally { state.sink = null; prim.clip(false); }
     if (!(R.lay(prim, dst, w, h, pr.W, pr.H, flip, regions) && R.end())) return no('the chip would not draw');
-    const ms = now() - t1;
+    const ms = nowMs() - t1;
     if (plan) state.lastTiles = { on: true, chip: true, cell: plan.cell, layers: plan.N, laid: tileList.copies, formula: tileList.formula, rings: tileList.rings.slice(), verts: tileList.nv, cut: cuts.length, plain: rest.length, ...not, holds: plan.G.nb.length, made: plan.G.made || 0, madeMs: plan.G.madeMs || 0, ms };
     // (`exact`: of the stretches, those of the copies no tile serves; the others are of what moves, or, with no tiles, of all)
     state.lastMesh = { on: true, why: '', ...prim.counts(), exact: exactCaps, tiles: !!plan, tilesMs: E ? E.ms : 0, tilesIn: E ? E.T.counts().madeIn : null, ms };
