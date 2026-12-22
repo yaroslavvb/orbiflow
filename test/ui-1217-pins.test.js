@@ -60,7 +60,7 @@ test('n-1217-135114: every way home is one act (wayHome), and Play goes on throu
   // (Reload's press, the keys 0 and Home and the double click over the pane ask for the way home, never for centre() alone)
   const input = ui.slice(ui.indexOf('export function installPageInputListeners('));
   assert.ok(input.length > 1000 && !/\bcentre\(\)/.test(input), 'no hand calls centre() by itself');
-  assert.ok((input.match(/\bwayHome\(\)/g) || []).length >= 4, 'the keys, the double click and the unmanaged key call wayHome()');
+  assert.ok((input.match(/\bwayHome\(\)/g) || []).length >= 3, 'the keys and the double click call wayHome()');
   const pop = ui.slice(ui.indexOf('export function installCentrePop('), ui.indexOf('export function installPenHover('));
   assert.match(pop, /const home = \(\) => \{ if \(typeof wayHome === 'function'\) wayHome\(\); else centre\(\); \};/, "Reload's press is the way home");
 });

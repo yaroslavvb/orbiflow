@@ -2,8 +2,10 @@
 // address, and the size of things. The keys of the bar are page-bar-keys.js, the keyboard page-keyboard.js.
 
 import { chartOf } from './chart.js';
+import { request } from './loop.js';
+import { decode } from './model.js';
 import { sphereChartOf } from './sphere-chart.js';
-import { euclidSubtype } from './euclid-chart.js';
+import { euclidChartOf, euclidSubtype } from './euclid-chart.js';
 import { toyOf } from './toy.js';
 import { parseToplineParam } from './page-meter.js';
 import { parseSyncConfig } from './vsync.js';
@@ -12,23 +14,20 @@ import { installBarKeys } from './page-bar-keys.js';
 import { installKeyboard } from './page-keyboard.js';
 import { installPenTapNormalizer } from './page-pen.js';
 
-/** Each part takes what it reads of the page by name; two that hear one thing hear it in the order they stand in here. */
-export function installPageInputListeners(deps) {
-  const at = {
-    ...deps, disc: deps.getDisc(), stage: deps.getStage(), fluid: deps.getFluid(), paneBridge: deps.getPaneBridge(),
-    playCtrl: deps.getPlayCtrl(), governor: deps.getGovernor(),
-  };
-  handsOnPane(at);
-  handsOnWindow(at);
-  arrowsOnPane(at);
-  cursorsOverPictures(at);
-  pressesThatCatchPlay(at);
-  pressesOnCardTabs(at);
-  const { guestPress } = installBarKeys(at);
-  rightPressesOnWays(at);
-  addressTyped(at);
-  installKeyboard({ ...at, guestPress });
-  changesOfSize(at);
+/** Two that hear one thing hear it in the order they stand in here. */
+export function installPageInputListeners({ page, ask, parts, dom }) {
+  const all = { page, ask, parts, dom };
+  handsOnPane(all);
+  handsOnWindow(all);
+  arrowsOnPane(all);
+  cursorsOverPictures(all);
+  pressesThatCatchPlay(all);
+  pressesOnCardTabs(all);
+  const { guestPress } = installBarKeys(all);
+  rightPressesOnWays(all);
+  addressTyped(all);
+  installKeyboard(all, guestPress);
+  changesOfSize(all);
 
   // Global Apple Pencil tap normalizer (outside #famous)
   const scrolledBy = (el) => { let s = window.scrollX + window.scrollY; for (let e = el; e; e = e.parentElement) s += e.scrollLeft + e.scrollTop; return s; };
@@ -44,11 +43,12 @@ export function installPageInputListeners(deps) {
 }
 
 /** Pattern pane gesture/wheel/pointer capture: while the pane of p2 is up, its hands go to the disc before anything else hears them. */
-function handsOnPane({ $, page, stage2, p2El, disc, paneBridge, wayHome }) {
-  stage2.addEventListener('wheel', (ev) => { page.hand.lastWheelAt = performance.now(); if (paneBridge.on && disc.wheel(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
-  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage2.addEventListener(type, (ev) => { if (paneBridge.on && disc.gesture(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
-  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage2.addEventListener(type, (ev) => { if ((paneBridge.on || type !== 'pointerdown') && ev.target === p2El && disc.pointer(ev)) ev.stopPropagation(); }, { capture: true });
-  p2El.addEventListener('dblclick', () => { if (paneBridge.on) wayHome(); });
+function handsOnPane({ page, parts, dom: { $, stage2, p2El } }) {
+  const { disc, pane } = parts;
+  stage2.addEventListener('wheel', (ev) => { page.hand.lastWheelAt = performance.now(); if (pane.on && disc.wheel(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage2.addEventListener(type, (ev) => { if (pane.on && disc.gesture(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage2.addEventListener(type, (ev) => { if ((pane.on || type !== 'pointerdown') && ev.target === p2El && disc.pointer(ev)) ev.stopPropagation(); }, { capture: true });
+  p2El.addEventListener('dblclick', () => { if (pane.on) parts.places.wayHome(); });
   const noMenu = (ev) => { if (ev.target === $('c2') || ev.target === p2El || ev.target === stage2) ev.preventDefault(); };
   stage2.addEventListener('contextmenu', noMenu);
   stage2.addEventListener('selectstart', noMenu);
@@ -56,7 +56,7 @@ function handsOnPane({ $, page, stage2, p2El, disc, paneBridge, wayHome }) {
 }
 
 /** Which pointers are down anywhere, whether the last hand was a finger's, and when it last did anything. */
-function handsOnWindow({ page, governor, activeAllPtrs, activeTouchPtrs }) {
+function handsOnWindow({ page, parts: { meters: { governor } }, dom: { activeAllPtrs, activeTouchPtrs } }) {
   window.addEventListener('pointerdown', (ev) => {
     activeAllPtrs.add(ev.pointerId);
     page.hand.lastInputAt = performance.now();
@@ -85,32 +85,34 @@ function handsOnWindow({ page, governor, activeAllPtrs, activeTouchPtrs }) {
   }, { capture: true, passive: true });
 }
 
-/** The arrows slide the pattern while its pane has the keyboard; 0 and Home take it home. */
-function arrowsOnPane({ page, stage2, p2El, disc, paneBridge, activeChart, bookWalks, clearGlide, handOnPlay, unslide, movePattern, settleAll, panePush, refreshPreview, address, wayHome }) {
+/** The arrows slide the pattern while its pane has the keyboard (but for Left and Right alone, which walk through the catalogue: page-keyboard.js); 0 and Home take it home. */
+function arrowsOnPane({ page, parts, dom: { stage2, p2El } }) {
+  const { disc, pane } = parts;
   stage2.addEventListener('keydown', (ev) => {
-    if (!paneBridge.on || ev.target !== p2El || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!pane.on || ev.target !== p2El || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
     if (!d && ev.key !== '0' && ev.key !== 'Home') return;
-    if (d && d[0] && !ev.shiftKey && bookWalks()) return;
+    if (d && d[0] && !ev.shiftKey) return;
     ev.preventDefault(); ev.stopPropagation();
-    if (!d) { wayHome(); return; }
+    if (!d) { parts.places.wayHome(); return; }
     const r = Math.tanh(0.35 / 2);
-    clearGlide(); handOnPlay(); unslide(); disc.stop();
-    const onUprightBand = (page.view ? page.view.kind === 'H' && page.view.chartKind === 'band' : activeChart() === 'band') && disc.hypGeom && disc.hypGeom().upright;
-    if (onUprightBand) movePattern([0, 0], [d[1] * r, -d[0] * r]);
-    else movePattern([0, 0], [d[0] * r, d[1] * r]);   // (on the band's strip the same number is as far: 2 atan(tanh(d / 2)) up, d along)
-    settleAll(); panePush(false);
-    refreshPreview(); address();
+    page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide(); disc.stop();
+    // (on the band's strip the same number is as far: 2 atan(tanh(d / 2)) up, d along. On an upright band the keys were
+    //  to go a quarter round, and never did: docs/reports/fixes-that-wait/found-while-simplifying.md, fs-5)
+    parts.camera.movePattern([0, 0], [d[0] * r, d[1] * r]);
+    pane.settleAll(); pane.panePush(false);
+    parts.cuts.refreshPreview(); parts.url.address();
   }, { capture: true });
 }
 
 /** The cursor over a picture is a hand where a press would do something. It is asked once a frame, and not at each move. */
-function cursorsOverPictures({ $, page, p2El, disc, stage, paneBridge, hitAt, playable, syncPenHoverTarget }) {
+function cursorsOverPictures({ page, parts, dom: { $, p2El } }) {
+  const { disc, stage, pane, pick: { hitAt, playable }, pen: { syncTarget } } = parts;
   const bindPatCursor = (el, needPane) => {
     let last = '', raf = 0, pendingX = 0, pendingY = 0;
     const runHit = () => {
       raf = 0;
-      if (needPane && !paneBridge.on) return;
+      if (needPane && !pane.on) return;
       let next = '';
       if (page.layout.decomposing || !disc.moving()) {
         const r = disc.rect(), lx = pendingX - r.left, ly = pendingY - r.top;
@@ -120,11 +122,11 @@ function cursorsOverPictures({ $, page, p2El, disc, stage, paneBridge, hitAt, pl
       if (next !== last) {
         last = next;
         el.style.cursor = next;
-        syncPenHoverTarget(el);
+        syncTarget(el);
       }
     };
     el.addEventListener('pointermove', (ev) => {
-      if (ev.buttons || ev.pointerType === 'touch' || (needPane && !paneBridge.on)) return;
+      if (ev.buttons || ev.pointerType === 'touch' || (needPane && !pane.on)) return;
       pendingX = ev.clientX;
       pendingY = ev.clientY;
       if (!raf) raf = requestAnimationFrame(runHit);
@@ -143,7 +145,7 @@ function cursorsOverPictures({ $, page, p2El, disc, stage, paneBridge, hitAt, pl
     if (next !== last3) {
       last3 = next;
       c3El.style.cursor = next;
-      syncPenHoverTarget(c3El);
+      syncTarget(c3El);
     }
   };
   c3El.addEventListener('pointermove', (ev) => {
@@ -155,16 +157,16 @@ function cursorsOverPictures({ $, page, p2El, disc, stage, paneBridge, hitAt, pl
 }
 
 /** A press on the pattern that stops Play is remembered, so that its tap starts nothing. */
-function pressesThatCatchPlay({ $, page, stage2, p2El, playCtrl, isPainting }) {
+function pressesThatCatchPlay({ page, parts, dom: { $, stage2, p2El } }) {
   stage2.addEventListener('pointerdown', (ev) => {
     if (ev.target !== $('c2') && ev.target !== p2El) return;
-    const draws = isPainting() && !(ev.pointerType === 'mouse' && ev.button !== 0);
-    const pl = playCtrl.getPlay();
+    const draws = parts.copies.painting() && !(ev.pointerType === 'mouse' && ev.button !== 0);
+    const pl = parts.play.getPlay();
     page.hand.goCaught = !draws && !!pl && pl.kind === 'go';
   }, { capture: true });
 }
 
-function pressesOnCardTabs({ $, page, cardsAreTabs, syncOpen }) {
+function pressesOnCardTabs({ page, parts: { layout: { cardsAreTabs, syncOpen } }, dom: { $ } }) {
   $('cards').addEventListener('click', (ev) => {
     // (a tab that is not the open one: a press opens it, and does nothing else)
     const card = cardsAreTabs() && ev.target instanceof Element ? ev.target.closest('.card') : null;
@@ -175,41 +177,41 @@ function pressesOnCardTabs({ $, page, cardsAreTabs, syncOpen }) {
 }
 
 /** A right press on a line of Play's list takes the pattern to what that line goes round. */
-function rightPressesOnWays({ $, centreOnWayId }) {
+function rightPressesOnWays({ parts, dom: { $ } }) {
   if (!$('path-pop')) return;
   $('path-pop').addEventListener('contextmenu', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null;
     if (!b || !b.dataset.way) return;
     ev.preventDefault();
-    centreOnWayId(b.dataset.way);
+    parts.places.centreOnWayId(b.dataset.way);
   });
 }
 
 /** Another address typed over the page's own, or gone back to: its options, then its surface, or else its view of this one. */
-function addressTyped({
-  page, setScreenWatch, onToplineParam, setTopline, holdTier, fullAddress, setToy, toyDue, decode, openLook, flatChartOf, activeChart, setChart, address,
-}) {
+function addressTyped({ page, ask, parts }) {
+  const { meters, url, layout } = parts;
   window.addEventListener('hashchange', () => {
-    { const scr = parseSyncConfig(location.search, location.hash).screen; if (scr !== null) setScreenWatch(scr); }
-    { const tl = parseToplineParam('', location.hash); if (tl !== null) { onToplineParam(tl); setTopline(tl, true); } }
-    { const tCfg = parseTierConfig('', location.hash); if (tCfg.explicit) holdTier(tCfg.mode === 'manual' ? tCfg.tier : 'auto'); }
+    { const scr = parseSyncConfig(location.search, location.hash).screen; if (scr !== null) meters.setScreenWatch(scr); }
+    { const tl = parseToplineParam('', location.hash); if (tl !== null) { page.layout.urlDebug = tl; url.touch(); meters.setTopline(tl, true); } }
+    { const tCfg = parseTierConfig('', location.hash); if (tCfg.explicit) meters.holdTier(tCfg.mode === 'manual' ? tCfg.tier : 'auto'); }
     let h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch { /* as it is */ }
-    if (h === fullAddress()) return;
+    if (h === url.fullAddress()) return;
     const t = toyOf(location.hash);
-    if (t !== null) { page.layout.toyAsked = t; setToy(toyDue(), { quiet: true }); }
+    if (t !== null) { page.layout.toyAsked = t; layout.setToy(layout.toyDue(), { quiet: true }); }
     let d = null;
     try { d = decode(location.hash); } catch { d = null; }
-    if (d) { try { openLook(d, location.hash); return; } catch { /* fall through */ } }
+    if (d) { try { url.openLook(d, location.hash); return; } catch { /* fall through */ } }
     const m = page.view.m;
-    const ch = m && m.kind === 'S' ? sphereChartOf(location.hash) : m && m.kind === 'E' ? flatChartOf(location.hash, euclidSubtype(m) || 'wallpaper') : chartOf(location.hash);
-    if (ch !== activeChart()) setChart(ch, true);
-    if (t !== null) address();
+    const ch = m && m.kind === 'S' ? sphereChartOf(location.hash) : m && m.kind === 'E' ? euclidChartOf(location.hash, euclidSubtype(m) || 'wallpaper') : chartOf(location.hash);
+    if (ch !== ask.activeChart()) parts.charts.setChart(ch, true);
+    if (t !== null) url.address();
   });
 }
 
 /** The pictures' places and sizes are read anew when the window, the bar over them or the pattern's own canvas changes. */
-function changesOfSize({ $, page, disc, stage, fluid, slotMain, fitMain, sizeLatencyCanvas, wideMq, shortSideMq, isShown3, request }) {
+function changesOfSize({ page, parts, dom: { $ } }) {
+  const { disc, stage, fluid, layout: { fitMain, wideMq, shortSideMq, shown3 } } = parts;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => { disc.invalidateSize(); fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }).observe($('c2'));
     const tall = new WeakMap();
@@ -225,10 +227,10 @@ function changesOfSize({ $, page, disc, stage, fluid, slotMain, fitMain, sizeLat
     });
     for (const el of [document.querySelector('header.top'), document.querySelector('.ctrl-bar')]) if (el) shifted.observe(el);
   }
-  if (slotMain) window.addEventListener('resize', fitMain, { passive: true });
-  window.addEventListener('resize', sizeLatencyCanvas, { passive: true });
+  window.addEventListener('resize', fitMain, { passive: true });
+  window.addEventListener('resize', parts.meters.sizeLatencyCanvas, { passive: true });
   if (wideMq) {
-    const on = () => { if (!isShown3()) stage.stop(); disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; page.pane.dirty3 = true; request(); };
+    const on = () => { if (!shown3()) stage.stop(); disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; page.pane.dirty3 = true; request(); };
     for (const mq of [wideMq, shortSideMq]) if (mq) (mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener?.(on));
   }
 }

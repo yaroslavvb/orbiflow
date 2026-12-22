@@ -1,5 +1,6 @@
 // page-chrome.js — the picture on the whole screen, and what stands at the page's foot and top while it is.
 
+import { request } from './loop.js';
 import { focusQuiet } from './pop-card.js';
 
 const FULL_SEEN_MS = 2600;
@@ -48,10 +49,10 @@ function createScreen() {
   const isTaken = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   return {
     take() {
-      const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (!ask || !(document.fullscreenEnabled || document.webkitFullscreenEnabled) || isTaken()) return;
+      const el = document.documentElement, enter = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!enter || !(document.fullscreenEnabled || document.webkitFullscreenEnabled) || isTaken()) return;
       ours = true;
-      try { const p = ask.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { ours = false; }); } catch { ours = false; }
+      try { const p = enter.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { ours = false; }); } catch { ours = false; }
     },
     giveBack() {
       if (ours && isTaken()) {
@@ -65,11 +66,9 @@ function createScreen() {
   };
 }
 
-export function createViewportChrome(deps) {
-  const {
-    rootEl, slotMain, fullBtn, fullExit, getFluid, getDisc, getStage, getFidelity, getGovernor, getSkipLog, getAbout, getFamous,
-    closePrintMenu, closeViewsNote, fitMain, request, page,
-  } = deps;
+export function createPageChrome({ page, parts, dom: { $, rootEl, slotMain } }) {
+  const { disc, stage, fluid, meters } = parts;
+  const fullBtn = $('full-btn'), fullExit = $('full-exit');
 
   let lastHostFoot = null;
   /** The page is told how tall that band is (--host-foot), and so is who asks. */
@@ -89,12 +88,11 @@ export function createViewportChrome(deps) {
   function setFull(on, { screen = true } = {}) {
     on = !!on;
     if (on === full) return;
-    getFidelity().suppress(450);
-    getGovernor().suppressMotionAdaptation(1200);
-    const skipLog = getSkipLog();
-    if (skipLog) skipLog.recordEvent('fullscreen', { to: on ? 'on' : 'off' });
+    meters.fidelity.suppress(450);
+    meters.governor.suppressMotionAdaptation(1200);
+    meters.getSkipLog()?.recordEvent('fullscreen', { to: on ? 'on' : 'off' });
     full = on;
-    if (on) { closePrintMenu(false); closeViewsNote(false); hostFoot(); }
+    if (on) { parts.printMenu.closePrintMenu(false); parts.popups.closeViewsNote(false); hostFoot(); }
     const holder = slotMain.parentElement;
     holder.style.minHeight = on ? `${holder.getBoundingClientRect().height}px` : '';
     rootEl.classList.toggle('full', on);
@@ -111,11 +109,10 @@ export function createViewportChrome(deps) {
       display.giveBack();
       focusQuiet(fullBtn);
     }
-    const disc = getDisc(), stage = getStage(), fluid = getFluid();
     disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize();
     fluid.markDirty();
     page.pane.dirty2 = true; page.pane.dirty3 = true; request();
-    if (!on) fitMain();
+    if (!on) parts.layout.fitMain();
   }
 
   fullBtn.addEventListener('click', () => setFull(!full));
@@ -132,8 +129,7 @@ export function createViewportChrome(deps) {
   }, { passive: true });
 
   window.addEventListener('resize', () => {
-    const famous = getFamous(), about = getAbout();
-    if (full || (famous && famous.isOpen()) || (about && about.isOpen())) hostFoot();
+    if (full || parts.catalog?.famous.isOpen() || parts.about?.about?.isOpen()) hostFoot();
   }, { passive: true });
 
   return {

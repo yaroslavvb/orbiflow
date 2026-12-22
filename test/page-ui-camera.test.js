@@ -116,7 +116,7 @@ test('page.template.html, page.css, and page-ui-input.js wire #anim-pause inside
   assert.match(pageCss, /\.stage-tools\s*\{/);
   assert.match(pageCss, /\.btn-icon\.on-stage\.anim-pause\b/);
   assert.ok(pageJs.includes("getAnimPauseBtn: () => $('anim-pause')"));
-  assert.ok(pageJs.includes('playCtrl.togglePrintPaused()'));
+  assert.ok(pageJs.includes('play.togglePrintPaused()'));
   assert.ok(pageJs.includes("owner !== $('anim-pause')"));
 });
 

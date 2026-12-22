@@ -102,8 +102,10 @@ function takenOf(of, text, whole = true) {
 const page = fileOf('page.js').code;
 /** Each part as page.js makes it, in order: its name, where it is made, and the function that makes it with its file. */
 const made = [...page.matchAll(/\bparts\.(\w+) = (\w+)\(/g)].map((m) => ({ part: m[1], at: m.index, by: m[2], file: importOf('page.js', m[2]) }));
-// (a file that is handed the parts says so in its factory's first line; elsewhere `parts` is a local of another meaning)
-const files = fs.readdirSync(SRC).filter((f) => f === 'page.js' || (/^page-.*\.js$/.test(f) && /^export function \w+\((?:\{[^\n]*\bparts\b[^\n]*|parts)\) \{$|\bparts: \{/m.test(fileOf(f).code)));
+// (a file that is handed the parts says so in the first line of a function of its own, `{ page, ask, parts, dom }` or some of
+//  them; elsewhere `parts` is a local of another meaning)
+const HANDED = /^(?:export )?function \w+\((?=[^\n]*\bparts\b)(?:[^\n]*\{ (?:page|ask|parts)\b[^\n]*|parts)\) \{$/m;
+const files = fs.readdirSync(SRC).filter((f) => f === 'page.js' || (f.endsWith('.js') && !f.endsWith('-data.js') && HANDED.test(fileOf(f).code)));
 const asked = (of) => files.flatMap((file) => takenOf(of, fileOf(file).asks).map(({ took }) => ({ file, took })));
 const askedOfParts = asked('parts');
 

@@ -57,7 +57,6 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   });
   const tcDialog = createTcDialog({
     pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
-    noFluid: () => usesScrollLayout(print.kind),
     // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
     // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
     still: () => print.kind === 'scrolls',

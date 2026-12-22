@@ -129,5 +129,5 @@ test('one rule says which prints take an assignment, and the key, the address an
   assert.ok(ui.includes("printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);"));
   assert.ok(addr.includes("if (takesTc(print.kind) && tc) words.push('tc=' + tc);"));
   for (const src of [page, ui, addr]) assert.doesNotMatch(src, /kind === 'jets' \|\| [\w.]*kind === 'clocks'/, 'nobody spells the list out again');
-  assert.ok(page.includes("still: () => print.kind === 'scrolls',") && page.includes('noFluid: () => usesScrollLayout(print.kind),'));
+  assert.ok(page.includes("still: () => print.kind === 'scrolls',"));
 });

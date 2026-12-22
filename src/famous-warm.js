@@ -2,18 +2,18 @@
 
 import { loop, later } from './loop.js';
 
-export function warmFamous(famous, { page, getFluid, getDisc, getPaneBridge, getPane, getPlayCtrl, getFstate, getLastActiveAt, getActiveAllPtrs }) {
+export function warmFamous(famous, { page, parts, activeAllPtrs }) {
   let done = false;
 
   /** Does anything move, is a hand on the page, or was one within the last 600 ms? */
   const isBusy = () => {
-    const now = performance.now(), disc = getDisc(), pane = getPane();
-    const blurNow = getPaneBridge().on && pane && pane.state().glInfo
+    const now = performance.now(), { disc, pane: { on: paneOn, pane } } = parts;
+    const blurNow = paneOn && pane && pane.state().glInfo
       ? !!pane.state().glInfo.blurActive
       : !!(disc.blurInfo && disc.blurInfo().blurActive);
-    const handNow = getActiveAllPtrs().size > 0 || disc.hasHand() || disc.holding() || !!page.hand.pendingSlide;
-    if (getFluid().isRunning() || getFstate().keepMoving || blurNow || handNow || page.figure.phases.length > 0 || !!page.hand.glide || !!getPlayCtrl().getPlay() || disc.moving() || loop.isActive()) return true;
-    return (now - Math.max(page.view.movedAt, page.hand.lastInputAt, getLastActiveAt())) < 600;
+    const handNow = activeAllPtrs.size > 0 || disc.hasHand() || disc.holding() || !!page.hand.pendingSlide;
+    if (parts.fluid.isRunning() || parts.loop.fstate.keepMoving || blurNow || handNow || page.figure.phases.length > 0 || !!page.hand.glide || !!parts.play.getPlay() || disc.moving() || loop.isActive()) return true;
+    return (now - Math.max(page.view.movedAt, page.hand.lastInputAt, parts.meters.getLastActiveAt())) < 600;
   };
   const isOver = () => done || famous.isOpen();
   /** Is no slice to be made now? Where the page is busy it is asked again a little later. */

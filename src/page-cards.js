@@ -1,6 +1,7 @@
 // page-cards.js — the cards of the cuts (#cards, each of them cut-card.js), and over them the row of chips: the features
 // of the surface and the cuts a hand has made (#feats).
 
+import { request } from './loop.js';
 import { cutsOf, piecesOf, rangeOf, orderText } from './model.js';
 import { keyOf } from './tree.js';
 import { isFixedCut } from './page-ask.js';
@@ -91,8 +92,25 @@ function buildCards(deps) {
   buildFeats(deps);
 }
 
-/** deps: { page, getCardsEl(), getFeatsEl(), slide, choose, promote, joinNow, showCut, syncOpen, onTwistInput(id), onTwistChange(), onSliderChange(), onPointChange() } */
-export function createCardsUI(deps) {
+export function createPageCards({ page, parts, dom: { $ } }) {
+  const { slide, choose, promote, joinNow } = parts.cuts, { showCut } = parts.places, { syncOpen } = parts.layout;
+  /** Where the cards stand, and what a hand on one of them does to the page. */
+  const deps = {
+    page, slide, choose, promote, joinNow, showCut, syncOpen,
+    getCardsEl: () => $('cards'), getFeatsEl: () => $('feats'),
+    onTwistInput: (cutId) => { clearTimeout(page.hand.twistOff); page.hand.twisting = cutId; },
+    onTwistChange: () => { clearTimeout(page.hand.twistOff); page.hand.twistOff = setTimeout(() => { page.hand.twisting = null; page.pane.dirty3 = true; request(); }, 900); },
+    onSliderChange: () => {
+      clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0; page.hand.probedSlideId = null;
+      parts.cuts.flushSlide(false); parts.cuts.ensureGeoFresh(); parts.pane.settleAll();
+      if (parts.layout.shown2()) {
+        const preScene = parts.pane.paneBuild(false);
+        if (preScene && parts.layout.shown2()) { page.pane.dirty2 = false; parts.loop.draw2(preScene); }
+      } else if (parts.pane.want && page.print.kind === 'commas') parts.pane.stale = true;
+      parts.url.address();
+    },
+    onPointChange: () => { parts.fluid.setOverlayDirty(true); page.pane.dirty2 = page.pane.dirty3 = true; request(); },
+  };
   return {
     buildCards: () => buildCards(deps),
     syncCards: () => syncCards(deps),

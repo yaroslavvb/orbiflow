@@ -46,9 +46,15 @@ function penTapsOnSheet(famous, sheet, body) {
   });
 }
 
-export function createCatalogAndBook(deps) {
-  const { $, still, getSkipLog, getSigFieldCtrl, load, surfaceForBad, closePrintMenu, closeViewsNote, hostFoot, page } = deps;
-  const slot = $('slot-main'), win = $('win');
+/** Play asks what is in sight when the book has come up, when it is put away, and when the window changes under it. */
+function tellPlay(book, look) {
+  book.addEventListener('animationend', (ev) => { if (ev.target === book.firstElementChild) look(); });
+  book.addEventListener('close', look);
+  window.addEventListener('resize', () => { if (book.open) look(); }, { passive: true });
+}
+
+export function createPageCatalog({ page, parts, dom: { $, still, slotMain: slot, activeAllPtrs } }) {
+  const { getSkipLog } = parts.meters, win = $('win');
 
   const famous = createFamous({
     dialog: $('famous'), tabs: $('famous-tabs'), back: $('famous-back'), down: $('famous-down'), close: $('famous-close'),
@@ -56,16 +62,16 @@ export function createCatalogAndBook(deps) {
   }, {
     read: (ascii) => { const r = parseSignature(ascii); return r.orders ? { text: sigTextOf(r) } : { error: r.error || '' }; },
     current: () => { const m = page.view.m; return m ? sigText(m) : ''; },
-    onOpen: () => { closePrintMenu(false); closeViewsNote(false); hostFoot(); },
+    onOpen: () => { parts.printMenu.closePrintMenu(false); parts.popups.closeViewsNote(false); parts.popups.closePopups(); parts.chrome.hostFoot(); },
     onEvent: (ev) => { const skipLog = getSkipLog(); if (skipLog) skipLog.recordEvent('catalog', eventOf(ev)); },
     from: $('famous-key'),
     onChoose: (e) => {
       const r = parseSignature(e.ascii);
       if (!r.orders) return;
-      load(makeModel(r), { card: e.id });
+      parts.load.load(makeModel(r), { card: e.id });
       $('custom-in').value = e.sig;
-      if (getSigFieldCtrl()) getSigFieldCtrl().syncCost(r);
-      surfaceForBad();
+      parts.sigField?.syncCost(r);
+      parts.layout.surfaceForBad();
     },
   });
 
@@ -105,8 +111,9 @@ export function createCatalogAndBook(deps) {
   $('famous-key').addEventListener('click', () => famous.openTabs());
   holdOpens($('famous-key'), { open: () => famous.open() });
   onHeadSwipe((dir) => { const went = bookGo(dir); if (went) bookSwept++; return went; });
-  warmFamous(famous, deps);
+  warmFamous(famous, { page, parts, activeAllPtrs });
   penTapsOnSheet(famous, $('famous'), $('famous-body'));
+  tellPlay($('famous'), () => parts.play.sightChanged());
 
-  return { famous, bookWalks: () => true, bookStep, bookGo, slidingStats };
+  return { famous, bookStep, bookGo, slidingStats };
 }

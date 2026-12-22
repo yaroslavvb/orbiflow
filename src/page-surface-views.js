@@ -28,6 +28,7 @@ import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
+import { request } from './loop.js';
 
 const KEY_PX = 26, TILE_PX = 64;
 
@@ -227,4 +228,24 @@ export function createSurfaceViews(deps) {
     return tab === 'surface' ? id : '';
   }
   return { now, front, addressId, set, load, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+}
+
+/** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
+export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
+  const { meters, guests } = parts, print = page.print;
+  const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && !print.unpainted;
+  return createSurfaceViews({
+    key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
+    figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    redraw: () => { parts.print.syncTorus(); meters.markViewSwitch(); page.pane.dirty3 = true; request(); },
+    changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
+    swapped: () => {
+      // The scissors and the guest views can also change the drawing.
+      meters.getSkipLog()?.onViewChange('surface-view');
+      meters.fidelity.resetMetrics();
+      meters.fidelity.suppress(450);
+    },
+    record: (op, detail) => { meters.getSkipLog()?.recordEvent(op, detail); },
+    closeOthers: () => parts.popups.closePopups('sv'),
+  });
 }

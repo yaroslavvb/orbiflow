@@ -31,14 +31,11 @@ function listenForDisabled(told) {
   document.addEventListener('pointercancel', () => { disabledDown = null; }, true);
 }
 
-/** deps: the page's own (page-ui-input.js). Gives guestPress, for the key that opens a guest view from the keyboard. */
-export function installBarKeys(deps) {
-  const {
-    $, page, playCtrl, decBtn, infoBtn, unfOpenBtn, guestKinds, getZipView, getUnfView, cutNow, load, fullAddress, figureAlone, resetFigure, wayHome,
-    setMain, setDecompose, setInfo,
-  } = deps;
+/** Gives guestPress(el, res), which says why a press on a guest's key opened nothing: the keyboard has one too (page-keyboard.js). */
+export function installBarKeys({ page, parts, dom: { $, decBtn, infoBtn } }) {
+  const { play, guests: { unfOpenBtn, guestKinds, unfNow, zipNow }, layout: { setMain, resetFigure, setDecompose }, url: { fullAddress } } = parts;
   const emitNoop = (control, reason) => noopOn(page, control, reason);
-  const guestUp = () => { const u = getUnfView(), z = getZipView(); return (u && u.isOpen()) || (z && z.isOpen()); };
+  const guestUp = () => unfNow() || zipNow();
   listenForDisabled((id) => emitNoop(id, 'disabled'));
 
   // (Cut has two keys, one by the picture and one beside the features of the cut row, and they are one key: his note
@@ -47,40 +44,37 @@ export function installBarKeys(deps) {
   const onCut = () => {
     if (guestUp()) { emitNoop('cut', 'guest-open'); return; }
     const beforeAddr = fullAddress();
-    const res = cutNow();
+    const res = parts.cuts.cutNow();
     if (res === false || fullAddress() === beforeAddr) emitNoop('cut', 'cannot-cut');
   };
   for (const id of ['cut', 'cut2']) { const b = $(id); if (b) b.addEventListener('click', onCut); }
-  $('startover').addEventListener('click', () => load(makeModel(sigOf(page.view.m))));
-  // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with;
-  //  when installCentrePop is wired, it owns #reset2's click + long-press + contextmenu.)
+  $('startover').addEventListener('click', () => parts.load.load(makeModel(sigOf(page.view.m))));
+  // (the round arrow puts back what is in front: the figure to the view it opens with; the pattern to the middle is the
+  //  other one's, #reset2, whose press and hold are installCentrePop's, page-pops.js)
   $('reset3').addEventListener('click', resetFigure);
   const animPauseBtn = $('anim-pause');
   if (animPauseBtn) animPauseBtn.addEventListener('click', () => {
-    if (!playCtrl.togglePrintPaused()) emitNoop('anim-pause', 'unavailable');
+    if (!play.togglePrintPaused()) emitNoop('anim-pause', 'unavailable');
   });
-  if (!deps.centreManaged) {
-    $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else wayHome(); });
-  }
 
   // (the Surface's one key for Unfold and Zip it up, and the key on each one's strip that goes to the other:
   //  page-guest-kinds.js. A key that is gray says why at a press, in a few words beside it, and opens nothing)
   const guestPress = (el, res) => { if (res.why) showKeyNote(el, res.why); if (!res.ok) emitNoop(el.id, 'unavailable'); };
-  if (unfOpenBtn && guestKinds) unfOpenBtn.addEventListener('click', () => guestPress(unfOpenBtn, guestKinds.press()));
+  if (unfOpenBtn) unfOpenBtn.addEventListener('click', () => guestPress(unfOpenBtn, guestKinds.press()));
   for (const from of ['unf', 'zip']) {
     const el = $(from + '-kind');
-    if (el && guestKinds) el.addEventListener('click', (ev) => { ev.stopPropagation(); guestPress(el, guestKinds.swap(from)); });
+    if (el) el.addEventListener('click', (ev) => { ev.stopPropagation(); guestPress(el, guestKinds.swap(from)); });
   }
   if (decBtn) decBtn.addEventListener('click', () => {
     if (guestUp()) { emitNoop('dec', 'guest-open'); return; }
     const was = page.layout.decomposing;
-    // (nothing to cut and nothing to adjust, page.js say(): the key is gray, and a press says why and opens nothing.
+    // (nothing to cut and nothing to adjust, page-words.js: the key is gray, and a press says why and opens nothing.
     //  Scissors that are on can still be put away.)
     if (!was && decBtn.dataset.none === '1') { showKeyNote(decBtn, 'No adjustable parameters'); emitNoop('dec', 'rigid'); return; }
     setDecompose(!was);
     if (page.layout.decomposing === was) emitNoop('dec', 'unavailable');
   });
-  if (infoBtn) infoBtn.addEventListener('click', () => { setInfo(true); });
+  if (infoBtn) infoBtn.addEventListener('click', () => { parts.about.setInfo(true); });
 
   for (const b of document.querySelectorAll('.tab')) {
     b.addEventListener('click', () => setMain(b.dataset.tab));

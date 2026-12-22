@@ -11,7 +11,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
   return createStage3($('c3'), $('labels3'), {
     asyncCompile: true,
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
-    sideKeysShift: () => !!parts.catalog?.bookWalks(),
+    sideKeysShift: () => !!parts.catalog,
     onTap: (end) => { if (!page.layout.decomposing) return; parts.cuts.choose(end ? parts.cuts.promote(endOf(end)) : null); },
     onChange: () => {
       const veiledNow = !!(page.figure.guestOpaque3 || (parts.stage.veiled && parts.stage.veiled().on));

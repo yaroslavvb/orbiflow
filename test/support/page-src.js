@@ -11,8 +11,8 @@ export const PAGE_PARTS = [
   'src/page-copies.js', 'src/page-cuts.js', 'src/page-disc.js', 'src/page-dom.js', 'src/page-figures.js',
   'src/page-fluid.js', 'src/page-guests.js', 'src/page-layout.js', 'src/page-load.js', 'src/page-meters.js',
   'src/page-pick.js', 'src/page-places.js', 'src/page-play.js', 'src/page-popups.js', 'src/page-print.js',
-  'src/page-stage.js', 'src/page-theme.js', 'src/page-time-color.js', 'src/page-url.js', 'src/page-view-card.js',
-  'src/page-words.js',
+  'src/page-stage.js', 'src/page-surface-views.js', 'src/page-theme.js', 'src/page-time-color.js', 'src/page-url.js',
+  'src/page-view-card.js', 'src/page-words.js',
   // (what was page-fidelity.js's own: its pins are read with the page's)
   'src/frame-travel.js', 'src/gpu-report.js', 'src/page-governor.js', 'src/page-report.js', 'src/page-sleep.js',
   'src/page-telemetry.js', 'src/pattern-ghost.js', 'src/pattern-quality.js', 'src/paused-stars.js',

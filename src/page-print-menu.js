@@ -6,6 +6,7 @@ import { focusQuiet } from './pop-card.js';
 import { createApplyPrint } from './print-apply.js';
 import { PRINTS, entryOf, noPrintOn } from './print-kinds.js';
 import { fitPrintMenu } from './print-menu-place.js';
+import { holdOpens } from './page-pops.js';
 import { createCutRow, createJetStyleRow, createMultiscale, createViscosityRow, createWellsRow } from './print-settings.js';
 import { createTcKey } from './tc-key.js';
 
@@ -227,4 +228,36 @@ export function createPrintMenuUI(deps) {
     isPrintTuning: () => !!printTuning,
     getListed: () => lines.all().map((b) => b.dataset.print),
   };
+}
+
+/**
+ * A press on the print key opens the prints of the core, a hold or a right click all of them (his note of Sun 20 Dec
+ * 2026, 11:41). Every other card is put away before the list comes: this hears the key in the capture phase, ahead of
+ * the list's own listeners above.
+ */
+export function installPrintKey({ parts, dom: { $ } }) {
+  const pk = $('print-pick'), pm = $('print-menu');
+  if (!pk) return;
+  let holdOpen = false;
+  pk.addEventListener('click', () => {
+    if (pm && !holdOpen) delete pm.dataset.all;
+    parts.popups.closePopups('print');
+  }, true);
+  pk.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      if (pm && !holdOpen) delete pm.dataset.all;
+      parts.popups.closePopups('print');
+    }
+  }, true);
+  holdOpens(pk, {
+    can: () => !pk.disabled,
+    open: () => {
+      if (!pm) return;
+      holdOpen = true;
+      pm.dataset.all = '1';
+      parts.popups.closePopups('print');
+      if (!parts.printMenu.isPrintMenuOpen()) pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      holdOpen = false;
+    },
+  });
 }

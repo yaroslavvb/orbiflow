@@ -82,7 +82,7 @@ function hearTwist(deps, c, tw, out) {
 
 /**
  * The card of the cut `c`, the i-th of the surface. reach: { lo, hi }, how short and how long a cut can be; used: the
- * dots that the tabs before this one show. deps: createCardsUI's (page-cards.js).
+ * dots that the tabs before this one show. deps: createPageCards's (page-cards.js).
  */
 export function cutCard(deps, c, i, reach, used) {
   const page = deps.page, m = page.view.m, featAt = page.view.featAt, kind = kindOfCut(c), fixed = isFixedCut(c);

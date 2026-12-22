@@ -299,6 +299,6 @@ test('n-1216-110419: unfoldview exposes toggle() and both guest views + page-ui-
   assert.match(unf, /toggle\(\)\s*\{\s*if\s*\(open\)\s*toggle\(\);\s*\}/);
   assert.match(unf, /ev\.code === 'Space'/);
   assert.match(zip, /ev\.code === 'Space'/);
-  assert.match(ui, /unfNow\.toggle\(\)/);
+  assert.match(ui, /const guest = unfNow\(\) \|\| zipNow\(\);\s*if \(guest\) return \(\) => guest\.toggle\(\);/);
   assert.match(ui, /guestKinds\.press\(\)/);
 });

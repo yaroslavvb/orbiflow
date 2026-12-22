@@ -4,7 +4,6 @@
 //   say(), say(text, tone)   the page's own line for the surface that is up, or one of the caller's, in its place
 //   sayAnew()                the page's own line again, after one of a caller's
 //   forgetSaid()             another surface is up: every line is written again
-//   syncFar()                the target on the card of a cut whose sliders show nothing here is lit
 //   cutName(id)              a cut as a sentence names it
 
 import { cutsOf, piecesOf, sigOf, sigText } from './model.js';
@@ -52,10 +51,9 @@ function carvedLine(m, features, made, total) {
   return what + (m.kind === 'E' ? ' — flat torus: Length scales one handle, Twist shears it' : made ? ` — ${made} of ${total} cuts made` : '');
 }
 
-export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, fluid, syncDecOff, getSceneCtrl }) {
+export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl: cutBtn, decBtn } }) {
   const print = page.print;
   const { cutNo, activeSphereChart, label, fluidy } = ask;
-  const { cutBtnEl: cutBtn, decBtn } = els;
 
   const sub3El = $('sub3'), statusEl = $('status'), cutBtn2 = $('cut2');
   // (what stands in the page's own lines now, so that a line is written only when it changes)
@@ -79,7 +77,7 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
   function syncCutKeys() {
     const ready = !!(page.choice.sel.length === 2 && page.choice.pv && page.choice.pv.ok);
     if (ready && cutBtn.disabled) {
-      if (!IS_IOS_WK_THIRD_PARTY) { cutBtn.classList.remove('flash'); void cutBtn.offsetWidth; cutBtn.classList.add('flash'); cutBtnFlash = true; }
+      if (!iosGuest) { cutBtn.classList.remove('flash'); void cutBtn.offsetWidth; cutBtn.classList.add('flash'); cutBtnFlash = true; }
     } else if (!ready && cutBtnFlash) { cutBtn.classList.remove('flash'); cutBtnFlash = false; }
     if (cutBtn.disabled !== !ready) cutBtn.disabled = !ready;
     const none = !ready && !cutLeft();
@@ -100,7 +98,7 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
       decBtn.title = rigid ? RIGID_SAYS + ': this surface has one shape only' : decTitle.title;
       decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, this surface has one shape only` : decTitle.label);
     }
-    syncDecOff();
+    parts.layout.syncDecOff();
   }
 
   /** The line beside the features' keys. made, total: the cuts made on the surface, and those that take all of it apart. */
@@ -120,8 +118,8 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
 
   /** What of the print in front this surface does not have, after the page's own line; '' where nothing is missing. */
   function printNote() {
-    const flow = fluidy() && !fluid.hasDomain() ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
-    const weave = print.kind === 'kagome' ? getSceneCtrl().getKagomeState() : null;
+    const flow = fluidy() && !parts.fluid.hasDomain() ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
+    const weave = print.kind === 'kagome' ? parts.scene.getKagomeState() : null;
     if (!weave || weave.ok) return flow;
     return flow + (weave.reason === 'overlaps' || weave.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : weave.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>');
   }
@@ -156,7 +154,7 @@ export function createPageWords({ page, ask, els, $, IS_IOS_WK_THIRD_PARTY, flui
   /** What the page says by itself, said anew: a line about one cut (showCut) goes with it. */
   function sayAnew() { if (statusAuto === '0') say(''); say(); }
   /**
-   * The target on the card of the cut whose sliders show nothing here (`slid`) is lit while that is so, and flashes
+   * The target on the card of the cut whose sliders show nothing here (page.hand.farCut) is lit while that is so, and flashes
    * when it begins: the eye is led to the key that brings the cut to the middle. It is the page's whole word on it: he
    * read the still picture as a fault (Mon 30 Nov 2026, "moving the 2 controls doesn't seem to do anything"), and
    * took the sentence away that then said where the cut is (Fri 11 Dec 2026, 22:00).

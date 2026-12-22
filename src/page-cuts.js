@@ -21,13 +21,10 @@ import { keyOf } from './tree.js';
 import { scrollFrameAfter } from './scroll-frame.js';
 import { across, isFixedCut } from './page-ask.js';
 
-export function createPageCuts({
-  page, ask, funnelAim, fluid, stage, disc, paneBridge, paneBuild, getPageLoop, pageFidelity, sayAnew, say, setDecompose, shown2,
-  shown3, redrawAll, holdBand, bandNow, getWv, ensureScene, syncCards, buildCards, address, touch, tcBase, scrollBase, setPrint,
-}) {
+export function createPageCuts({ page, ask, parts }) {
+  const { fluid, stage, disc, pane, aim: { aim } } = parts;
   const print = page.print;
   const { fluidy, viewOf, isFeat, onBand } = ask;
-  const { aim } = funnelAim;
 
   const same = (a, b) => keyOf(a) === keyOf(b);
   const cutOf = (id) => cutsOf(page.view.m).find((q) => q.id === id);
@@ -45,14 +42,14 @@ export function createPageCuts({
     if (page.view.m && page.view.m.kind === 'H') {
       const oldPicToDom = fluid ? fluid.captureOldPicToDom() : null;
       refresh(page.view.m);
-      holdBand();
+      parts.charts.holdBand();
       if ((fluidy() || (fluid && fluid.hasDomain())) && fluid) fluid.ensureDomain(true, oldPicToDom);
     }
   }
   function ensureLayoutFresh() {
     if (page.figure.layoutStale && page.view.m && page.figure.L) standFrom(page.figure.L);
   }
-  const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; sayAnew(); } };
+  const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; parts.words.sayAnew(); } };
 
   function carvedSide(id) {
     const c = cutOf(id);
@@ -114,7 +111,7 @@ export function createPageCuts({
   // get rid of that message." The centering button, the target on that cut's card, is lit (page.hand.farCut; syncFar).
   function hint(id, moved) {
     if (moved || page.hand.glide || (page.pane.sc && page.pane.sc.lines.some((l) => String(l.c) === String(id) && Math.abs(l.n[2]) < 0.3))) return;
-    if (page.hand.farCut !== id) { page.hand.farCut = id; sayAnew(); }
+    if (page.hand.farCut !== id) { page.hand.farCut = id; parts.words.sayAnew(); }
   }
 
   function finishMoves() {
@@ -125,14 +122,14 @@ export function createPageCuts({
   function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
   function choose(item) {
     flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
-    if (item && !page.layout.decomposing) setDecompose(true, true);
+    if (item && !page.layout.decomposing) parts.layout.setDecompose(true, true);
     if (!item) page.choice.sel = [];
     else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
     else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
-    refreshPreview(); say(); syncCards(); address();
+    refreshPreview(); parts.words.say(); parts.cards.syncCards(); parts.url.address();
     // End tokens follow the address alphabet. A tap on the same end
     // deselects it. Keep the resulting pair too, to check replay.
-    const sl = pageFidelity.getSkipLog();
+    const sl = parts.meters.getSkipLog();
     if (sl) {
       const tok = endTokens(page.view.m);
       sl.recordEvent('cut-select', { cutId: item ? tok.of(item) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
@@ -143,7 +140,7 @@ export function createPageCuts({
   /** What the slide of the cut `id` began from, for the probe that asks afterwards whether anything in sight moved. */
   function sightBefore(id) {
     const was = id !== null && page.view.m.kind === 'H' && page.hand.probedSlideId !== id ? encode(page.view.m) : '';
-    if (was && page.pane.scStale) ensureScene();
+    if (was && page.pane.scStale) parts.scene.ensureScene();
     return { was, before: was && page.pane.sc ? inSight(page.pane.sc.cones) : null };
   }
   /** The slider has been still for a while: the picture is made up whole. */
@@ -151,38 +148,38 @@ export function createPageCuts({
     page.hand.slideRestTimer = 0; page.hand.slideUntil = 0; page.hand.probedSlideId = null;
     if (!page.view.m) return;
     flushSlide(false);
-    if (shown2() && paneBridge.want && print.kind === 'commas') paneBuild(false);
+    if (parts.layout.shown2() && pane.want && print.kind === 'commas') pane.paneBuild(false);
     redraw();
   }
   function slide(change, id = null) {
-    pageFidelity.getSkipLog()?.recordAction('slide');
+    parts.meters.getSkipLog()?.recordAction('slide');
     finishMoves();
     page.hand.glide = null;
     if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
-      setPrint(FN_PRINT, false, { explicit: false, quiet: true });
+      parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }
     if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
     const had = page.hand.pendingSlide, { was, before } = had || sightBefore(id);
     const cut = id !== null ? cutOf(id) : null, len = cut ? cut.len : 0, tw = cut ? cut.tw : 0;
-    if (onBand() && !had && !page.view.geoStale) { const depth = bandNow(); if (page.view.bandIs === undefined) page.view.bandIs = levelLineIs(page.view.m, depth); }
+    if (onBand() && !had && !page.view.geoStale) { const depth = parts.charts.bandNow(); if (page.view.bandIs === undefined) page.view.bandIs = levelLineIs(page.view.m, depth); }
     change();
     const cutNext = cut ? cutOf(id) : null;
-    if (cutNext) getPageLoop().camAcc.addSlide(Math.abs(cutNext.len - len) + Math.abs(cutNext.tw - tw) * Math.max(1, cutNext.len));
+    if (cutNext) parts.loop.camAcc.addSlide(Math.abs(cutNext.len - len) + Math.abs(cutNext.tw - tw) * Math.max(1, cutNext.len));
     page.view.zoomAxis = null; aim.loose = true;
     const now = performance.now();
-    page.hand.lastInputAt = now; getWv().moved = now; page.hand.slideUntil = now + 140;
-    getPageLoop().setSlideSettleFrames(6);
+    page.hand.lastInputAt = now; parts.scene.wv.moved = now; page.hand.slideUntil = now + 140;
+    parts.loop.setSlideSettleFrames(6);
     clearTimeout(page.hand.slideRestTimer);
     page.hand.slideRestTimer = setTimeout(slideRested, 150);
     page.hand.pendingSlide = { id, was, before };
-    touch(); redraw();
+    parts.url.touch(); redraw();
   }
   /** The surface's geometry after a slide, and all that is measured on it. ps: the slide that is made up (sightBefore, and its cut). */
   function takeSlide(ps) {
     const oldPicToDom = fluid.captureOldPicToDom();
     refresh(page.view.m); page.view.geoStale = false;
-    holdBand();
-    if (print.torusMode) getPageLoop().torusPrint.reset(print.torusMode, page.view.patZoom);
+    parts.charts.holdBand();
+    if (print.torusMode) parts.loop.torusPrint.reset(print.torusMode, page.view.patZoom);
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     disc.namesMoved(); page.view.movedAt = performance.now();
     if (ps.was && ps.before && encode(page.view.m) !== ps.was) { page.hand.probe = { id: ps.id, before: ps.before }; page.hand.probedSlideId = ps.id; }
@@ -191,14 +188,14 @@ export function createPageCuts({
     if (!moving) page.hand.slideUntil = 0;
     if (!page.hand.pendingSlide) { if (!moving && page.figure.layoutStale) ensureLayoutFresh(); return null; }
     const ps = page.hand.pendingSlide; page.hand.pendingSlide = null;
-    getPageLoop().setSlideSettleFrames(6);
+    parts.loop.setSlideSettleFrames(6);
     // (with the pattern out of sight its geometry waits until it is asked for: ensureGeoFresh)
-    if (!shown2() && !print.torusMode && page.view.m.kind === 'H') { page.view.geoStale = true; page.view.movedAt = performance.now(); } else takeSlide(ps);
-    if (!shown3() && moving) page.figure.layoutStale = true; else standFrom(page.figure.L);
+    if (!parts.layout.shown2() && !print.torusMode && page.view.m.kind === 'H') { page.view.geoStale = true; page.view.movedAt = performance.now(); } else takeSlide(ps);
+    if (!parts.layout.shown3() && moving) page.figure.layoutStale = true; else standFrom(page.figure.L);
     if (page.choice.sel.length === 2) refreshPreview();
-    say(); fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true;
-    if (shown2()) return moving ? paneBuild(true) : null;
-    if (paneBridge.want && print.kind === 'commas') paneBridge.stale = true;
+    parts.words.say(); fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true;
+    if (parts.layout.shown2()) return moving ? pane.paneBuild(true) : null;
+    if (pane.want && print.kind === 'commas') pane.stale = true;
     return null;
   }
 
@@ -208,7 +205,7 @@ export function createPageCuts({
   function letGo() { finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true; }
   function finishTopologyEdit() {
     page.view.bandIs = undefined;
-    buildCards(); say(''); say(); paneBuild(false); address(); redrawAll();
+    parts.cards.buildCards(); parts.words.say(''); parts.words.say(); pane.paneBuild(false); parts.url.address(); parts.layout.redrawAll();
   }
   function cutNow() {
     settleSlide();
@@ -216,11 +213,11 @@ export function createPageCuts({
     letGo();
     const [x, y] = page.choice.sel, before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
     const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
-    const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? scrollBase() : null;
+    const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? parts.timeColor.scrollBase() : null;
     let r;
-    try { r = doCut(page.view.m, x, y); } catch (e) { say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
-    pageFidelity.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
-    if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, tcBase());
+    try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
+    parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
+    if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, parts.timeColor.tcBase());
     try { print.theta = retie(before, page.view.m, print.theta); } catch { /* keep the angles */ }
     if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
     page.figure.phases = planCut(page.figure.L, viewOf(), { x: keyOf(x), y: keyOf(y), id: r.id, toward: stage.eye ? stage.eye() : null }); page.figure.phaseAt = 0;

@@ -8,9 +8,9 @@ import { caretTo, createSigPad, typeInto } from './sig-pad-ui.js';
 
 export { conwayCostTitle, sigCostFits } from './sig-cost.js';
 
-export function installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page }) {
+export function createPageSigField({ page, parts, dom: { $ } }) {
   const field = $('custom-in'), pop = $('custom-pop');
-  const syncCost = createSigCost({ $, field }), pad = createSigPad({ $, field, hostFoot });
+  const syncCost = createSigCost({ $, field }), pad = createSigPad({ $, field, hostFoot: parts.chrome.hostFoot });
   let fresh = false;
   let typed = false;
   // The page's offer on a desk: entering the field selects its whole text, so what is typed takes its place. That
@@ -32,7 +32,7 @@ export function installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page }
     if (tidy.changed) { field.value = tidy.text; if (tidy.caret !== null) caretTo(field, tidy.caret); }
     try {
       const r = parseSignature(field.value);
-      if (r.orders) { typed = true; load(makeModel(r), { keepField: true }); syncCost(r); }
+      if (r.orders) { typed = true; parts.load.load(makeModel(r), { keepField: true }); syncCost(r); }
       else refuse(r.error || '');
     } catch (err) {
       refuse(err && err.message ? err.message : 'could not build this orbifold');
@@ -86,7 +86,7 @@ export function installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page }
     fresh = false;
     offered = false;
     pad.left();
-    if (typed) { typed = false; surfaceForBad(); }
+    if (typed) { typed = false; parts.layout.surfaceForBad(); }
     const m = page.view.m;
     if (field.value.trim() || !m) return;
     field.value = sigText(m).replace(/\*/g, '∗'); field.dataset.on = '1';
