@@ -7,15 +7,16 @@ import { clamp, gcd, mod, range } from '../math.js';
 // One of them, planes, is the number of pages of ink in each phase of the
 // clock, one for all inks or one each.
 
-// Every phase of the clock and every ink has a page in one square atlas.
-// A wall crossing changes the page in the boundary stencil exactly as it
-// does in the final picture. The pages that run backwards come after those
-// that run forwards, and their offsets begin at `first`.
+// Every phase of the clock and every ink has a page in one atlas, as nearly
+// square as they allow. A wall crossing changes the page in the boundary stencil
+// exactly as it does in the final picture. The pages that run backwards come
+// after those that run forwards, and their offsets begin at `first`.
 export const atlas = `
-  uniform float side, divisions, phases, first;
+  uniform vec2 side; // the pages in a row and the rows
+  uniform float divisions, phases, first;
   uniform int planes;
-  vec2 page(float id, float width) { return vec2(mod(id,width),floor(id/width)); }
-  float pageId(vec2 p) { return dot(floor(p*side),vec2(1.,side)); }
+  vec2 page(float id, vec2 side) { return vec2(mod(id,side.x),floor(id/side.x)); }
+  float pageId(vec2 p) { return dot(floor(p*side),vec2(1.,side.x)); }
   // Read the clock (an offset in periods, a direction) and the ink of a page.
   vec2 clockAt(vec2 p) {
     float id = mod(pageId(p),phases), back = step(divisions,id);
@@ -54,8 +55,8 @@ const seams = `
 // pressure Poisson equation therefore uses an ordinary flat stencil.
 const stencils = `
   uniform sampler2D velocity, pressure, curl, divergence, prediction, dye, lookup, past;
-  uniform vec2 dx, dy, aspect;
-  uniform float dt, retain, flowSide, pull;
+  uniform vec2 dx, dy, aspect, flowSide;
+  uniform float dt, retain, pull;
   // All pigments at a given time share one velocity field.
   vec2 flowUV(vec2 p) {
     if (planes==1) return p;
@@ -203,15 +204,14 @@ export function fluid(gpu, scene, run, tc, source) {
     divisions = tc.m / tc.time.reduce((n, t, i) => gcd(n, t - tc.rev[i] * first), tc.m),
     phases = turned ? 2 * divisions : divisions;
   const side = Math.ceil(Math.sqrt(phases)),
-    inkSide = Math.ceil(Math.sqrt(phases * planes));
+    inkSide = Math.ceil(Math.sqrt(phases * planes)),
+    inkRows = Math.ceil((phases * planes) / inkSide);
   const simRes = run('grid', { scene, side }, flowSize),
     width = (scene.span[0] + scene.span[1]) / 2;
   const constants = {
     ...scene.uniforms(tc),
     ...source.uniforms,
-    flowSide: side,
-    dx: [1 / simRes, 0],
-    dy: [0, 1 / simRes],
+    flowSide: [side, Math.ceil(phases / side)],
     aspect: scene.span.map((w) => width / w),
   };
   const code = scene.glsl + atlas;
@@ -219,10 +219,13 @@ export function fluid(gpu, scene, run, tc, source) {
   // The fields of one atlas share its layout and its neighbor lookup. An
   // address rounded to half floats would act like a steady current.
   function sheet(size, side, planes, format) {
-    const lookup = gpu.field(size, { format: 'RGBA32F' }),
-      layout = { side, planes, divisions, phases, first: first / tc.m, lookup };
+    const rows = Math.ceil((phases * planes) / side),
+      height = (size / side) * rows,
+      lookup = gpu.field(size, height, { format: 'RGBA32F' }),
+      steps = { dx: [1 / size, 0], dy: [0, 1 / height] },
+      layout = { ...steps, side: [side, rows], planes, divisions, phases, first: first / tc.m, lookup };
     bake(lookup, layout);
-    return (mipmaps) => ({ ...gpu.field(size, { format, mipmaps }), layout });
+    return (mipmaps) => ({ ...gpu.field(size, height, { format, mipmaps }), layout });
   }
   // Fill a field with an expression of p. Each expression compiles once.
   const passes = {};
@@ -264,7 +267,7 @@ export function fluid(gpu, scene, run, tc, source) {
     perTick = phases > 1 ? Math.round(tick / (turned ? 10 : 6)) : 0,
     perPeriod = perTick * divisions,
     shots = turned ? perTick + 2 : perTick,
-    texels = Math.min(most, Math.sqrt((touch ? 12e6 : 40e6) / shots)),
+    texels = Math.min(most, Math.sqrt(((touch ? 12e6 : 40e6) / shots) * (inkSide / inkRows))),
     reel = turned && sheet(inkSide * Math.floor(texels / inkSide), inkSide, planes, 'SRGB8_ALPHA8'),
     film = range(shots).map(() => ({ flow: flowField(), ink: turned && reel() })),
     shot = (i) => film[mod(i, shots)];
@@ -325,9 +328,8 @@ export function fluid(gpu, scene, run, tc, source) {
   // How deep a place lies among copies that run one way. The directions of the
   // pages, 1 and -1, spread into each other like heat, over most of a cell.
   function depths() {
-    const size = 64 * side,
-      field = sheet(size, side, 1),
-      still = { dx: [1 / size, 0], dy: [0, 1 / size], retain: 1, divergence: field() };
+    const field = sheet(64 * side, side, 1),
+      still = { retain: 1, divergence: field() };
     let [depth, next] = [field(), field()];
     write(depth, 'clockAt(p).y');
     for (let left = ((48 * scene.inradius) / width) ** 2; left > 0; left--) {

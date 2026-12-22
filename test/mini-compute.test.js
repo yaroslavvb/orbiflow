@@ -166,7 +166,7 @@ test('where time turns round, now and the moment on film add up to a turn of the
     let now = 0, live = 0;
     const gpu = {
       filter:({ mipmaps })=>assert.ok(mipmaps,'only a field with mip levels can be shown'),
-      field:(size,options)=>(live++, { size, ...options, release:()=>live-- }),
+      field:(size,height,options)=>(live++, { size, height, ...options, release:()=>live-- }),
       pass:()=>(out,input)=>{
         if (input.seconds) now = Math.round(60*input.seconds);
         taken.set(out,now);

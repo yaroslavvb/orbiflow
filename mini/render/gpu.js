@@ -43,11 +43,11 @@ export function gpu(canvas) {
   }
   // A field has half floats unless it asks for something else. Not every device
   // can filter full ones.
-  function field(size, { format = 'RGBA16F', mipmaps } = {}) {
+  function field(size, height, { format = 'RGBA16F', mipmaps } = {}) {
     const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
     const texture = allocate(sampler, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : sampler);
     const levels = mipmaps ? Math.floor(Math.log2(size)) + 1 : 1;
-    return { size, ...target(texture, levels, gl[format], size, size) };
+    return { size, ...target(texture, levels, gl[format], size, height) };
   }
   function target(texture, levels, format, width, height) {
     gl.texStorage2D(T, levels, format, width, height);

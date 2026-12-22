@@ -102,7 +102,7 @@ export default {
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
       float width = cellScale*s.pixel / conformal(disc(s.uv));
-      float lod = log2(max(1.,width*float(textureSize(dye,0).x)/(side*sqrt(span.x*span.y))));
+      float lod = log2(max(1.,width*float(textureSize(dye,0).x)/(side.x*sqrt(span.x*span.y))));
       // Every page holds the same amount. Add their colors and keep one amount.
       vec4 sharp = vec4(0.), soft = vec4(0.);
       for (int i = 0; i < planes; i++) {
