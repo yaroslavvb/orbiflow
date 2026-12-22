@@ -88,7 +88,7 @@ export function createClocksLayout() {
     // frame, and hundreds of new arrays a frame are work for the browser's own housekeeping)
     giveBack(laid);
     ({ set, C, T, W, H, kind, chart, mesh } = pic); audit = figures;
-    const { peirce, limb } = C, N0 = set.N, dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
+    const { peirce, limb, put, pieces } = C, N0 = set.N, dotFull = Math.max(DOT_FULL, 2.2 * leastPx);
     rim = Math.max(W, H); drawsPaths = !mesh && typeof Path2D === 'function';
     laid = {
       // (both: scrolls drawn whole, filled and stroked; fill and edge: the pieces of scrolls drawn in pieces; sizes: the
@@ -118,19 +118,19 @@ export function createClocksLayout() {
     for (let ci = 0; ci < copies.length; ci++) {
       // Most copies size down to a dot or miss the pane. Project the
       // centre the walk already has before composing a whole matrix.
-      const c = copies[ci], st0 = C.put(T, c.p, o4);
+      const c = copies[ci], st0 = put(T, c.p, o4);
       if (!st0 || o4[3] < behind) continue;
       const sx = o4[0], sy = o4[1], px = set.r * o4[2];
       if (!(px >= leastPx)) continue;
-      if (!C.pieces && clearOfPicture(c.p, sx, sy, o4[2])) continue;
+      if (!pieces && (sx < 0 || sx > W || sy < 0 || sy > H) && outOfReach(c.p, sx, sy, o4[2])) continue;
       // (a dot alone under CLOCK_DOT, and gone at leastPx; from there to CLOCK_WHOLE it goes as its scroll comes)
       const body = clockBody(px), dot = body < 1 && st0 === 1 ? (1 - body) * Math.min(1, (px - leastPx) / (dotFull - leastPx)) : 0;
-      if (dot > 0 && !(laid.instances && body > 0)) layDots(c, sx, sy, px, dot);
+      if (dot > 0 && !(laid.instances && body > 0)) { if (peirce) dotOnSquare(c, px, dot); else dotAt(c.vi, sx, sy, px, dot); }
       if (!(body > 0)) continue;
       // (the copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
       const P = mulInto(pm, T, c.M);
       if (laid.instances) layRigid(c, ci, P, sx, sy, px, dot);
-      else if (!C.pieces) layWhole(c, ci, P, sx, sy, px);
+      else if (!pieces) layWhole(c, ci, P, sx, sy, px);
       else {
         // (one that fills the picture is drawn with the finest outline: a chart that hides and tears also bends)
         const lod = (px > 240 || (mesh && kind === 'S' && set.r >= 0.45 && px > 80)) ? 0 : lodOf(px);
@@ -138,9 +138,8 @@ export function createClocksLayout() {
       }
     }
   }
-  /** Whether a scroll at (sx, sy), k pixels to a unit there, is out of the picture with all it reaches. `p`: its place in the piece's frame. */
-  function clearOfPicture(p, sx, sy, k) {
-    if (!(sx < 0 || sx > W || sy < 0 || sy > H)) return false;
+  /** Whether a scroll whose middle is out of the picture, at (sx, sy), k pixels to a unit there, is out of it with all it reaches. `p`: its place in the piece's frame. */
+  function outOfReach(p, sx, sy, k) {
     if (C.uhp) {
       const dDown = k * uhpDownL, dUp = k * uhpUpL, dX = k * uhpXL;
       return sx < -dX || sx > W + dX || sy < -dDown || sy > H + dUp;
@@ -163,10 +162,9 @@ export function createClocksLayout() {
   const noteDrawn = (px) => { if (px > laid.maxPx) laid.maxPx = px; laid.drawn++; };
 
   // ---- the ways a scroll is laid
-  /** The dot of a small scroll, this strong: one, or in Peirce's square one in every tile that shows it. */
-  function layDots(c, sx, sy, px, strength) {
+  /** The dot of a small scroll in Peirce's square, this strong. */
+  function dotOnSquare(c, px, strength) {
     const { peirce } = C;
-    if (!peirce) { dotAt(c.vi, sx, sy, px, strength); return; }
     // (a dot in every tile that shows it: the tiles of one kind are slid copies, those of the other turned half round)
     peirceOf((C.space(T, c.p, q3), q3), zb);
     for (const tl of tiles) {
@@ -231,8 +229,9 @@ export function createClocksLayout() {
    * puts one farther than the root of maxR2 from the first.
    */
   function fitMap(P, maxR2) {
+    const { put } = C, { nodes } = set;
     for (let k = 0; k < 7; k++) {
-      if (C.put(P, set.nodes[k], o4) !== 1) return Infinity;
+      if (put(P, nodes[k], o4) !== 1) return Infinity;
       if (k) { const dx = o4[0] - f[0], dy = o4[1] - f[1]; if (dx * dx + dy * dy > maxR2) return Infinity; }
       f[2 * k] = o4[0]; f[2 * k + 1] = o4[1];
     }
@@ -270,10 +269,10 @@ export function createClocksLayout() {
   }
   /** By the chart itself, point by point; null where it does not show one of them. */
   function carried(P, src, n) {
-    const pts = take(2 * n);
+    const pts = take(2 * n), { put } = C;
     // On a continuous chart even a long projected edge is valid at high zoom.
     for (let i = 0; i < n; i++) {
-      if (C.put(P, src[i], o4) !== 1) { putBack(pts); return null; }
+      if (put(P, src[i], o4) !== 1) { putBack(pts); return null; }
       pts[2 * i] = o4[0]; pts[2 * i + 1] = o4[1];
     }
     return pts;
@@ -325,11 +324,11 @@ export function createClocksLayout() {
   }
   /** A scroll of which the chart may hide a part: every point where the chart puts it, with what is hidden told apart. */
   function layPartly(c, P, px, lod) {
-    const M = SCROLLS[lod], src = set.bodies[lod], n = src.length, { limb } = C;
+    const M = SCROLLS[lod], src = set.bodies[lod], n = src.length, { limb, put } = C;
     const pts = take(2 * n), pts3 = mesh && kind === 'S' && chart === 'globe' ? take(3 * n) : null, back = takeBytes(n);
     let shown = 0;
     for (let i = 0; i < n; i++) {
-      const st = C.put(P, src[i], o4);
+      const st = put(P, src[i], o4);
       pts[2 * i] = o4[0]; pts[2 * i + 1] = o4[1];
       if (pts3) { C.space(P, src[i], q3); pts3[3 * i] = q3[0]; pts3[3 * i + 1] = q3[1]; pts3[3 * i + 2] = q3[2]; }
       back[i] = st === 1 ? 0 : st === 2 ? 1 : 2;
