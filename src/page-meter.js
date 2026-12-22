@@ -1,18 +1,16 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
-import { usesScrollLayout } from './motifs.js';
 import { loop, later } from './loop.js';
 import { perf } from './perf.js';
 import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
-import { createLooker } from './canvas-probe.js';
-import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
 import { createScreenLink } from './screen.js';
-import { createFidelityTracker, discMaskFor, fidelityMark, fidelityTitle } from './fidelity.js';
+import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
+import { createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
 
 export { OWNER_DEVICE_IDS };
@@ -28,13 +26,11 @@ export function parseToplineParam(search = '', hash = '') {
     if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
     return null;
   };
-  for (const name of TOPLINE_PARAMS) {
-    const q = parseVal(readParam(name, search, ''));
-    if (q !== null) return q;
-  }
-  for (const name of TOPLINE_PARAMS) {
-    const h = parseVal(readParam(name, '', hash));
-    if (h !== null) return h;
+  for (const [query, fragment] of [[search, ''], ['', hash]]) {
+    for (const name of TOPLINE_PARAMS) {
+      const v = parseVal(readParam(name, query, fragment));
+      if (v !== null) return v;
+    }
   }
   return null;
 }
@@ -77,7 +73,6 @@ const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
 const QUALITY_NAMES = ['high', 'medium', 'low'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
-const FIDELITY_IDLE_NONFLUID_PROBE_MS = 1500;
 const SCREEN_KEY = 'orbiflow-sync-screen';
 const SYNC_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
 
@@ -91,20 +86,17 @@ export function createPageMeter(deps) {
   const latencyMeter = createLatencyMeter({ capacity: 300 });
   const fpsCtx = fpsCanvas && fpsCanvas.getContext ? fpsCanvas.getContext('2d') : null;
 
-  const locSearch = deps.search !== undefined ? deps.search : (typeof location !== 'undefined' ? (location.search || '') : '');
-  const locHash = deps.hash !== undefined ? deps.hash : (typeof location !== 'undefined' ? (location.hash || '') : '');
-  const locHost = deps.host !== undefined ? deps.host : (typeof location !== 'undefined' ? (location.hostname || location.host || '') : '');
-  const locProto = deps.protocol !== undefined ? deps.protocol : (typeof location !== 'undefined' ? (location.protocol || '') : '');
-  let storedTopline = null, storedDeviceId = '';
+  const { search, hash, hostname, host: hostAndPort, protocol: scheme } = globalThis.location || {};
+  const given = (v, otherwise) => (v !== undefined ? v : otherwise);
+  let stored = null, storedDeviceId = '';
   try {
-    storedTopline = localStorage.getItem(TOPLINE_KEY) ?? localStorage.getItem('fn-topline');
+    stored = localStorage.getItem(TOPLINE_KEY) ?? localStorage.getItem('fn-topline');
     storedDeviceId = localStorage.getItem(SKIP_LOG_DEVICE_ID_KEY) || '';
   } catch { /* nothing kept */ }
-  const deviceIdNow = deps.deviceId !== undefined ? deps.deviceId : storedDeviceId;
-  const defaultToplineOn = resolveToplineDefault({ deviceId: deviceIdNow, host: locHost, protocol: locProto, stored: null });
-  const initialToplineOn = resolveToplineDefault({ search: locSearch, hash: locHash, deviceId: deviceIdNow, host: locHost, protocol: locProto, stored: storedTopline });
+  const visitor = { deviceId: given(deps.deviceId, storedDeviceId), host: given(deps.host, hostname || hostAndPort), protocol: given(deps.protocol, scheme) };
+  const defaultToplineOn = resolveToplineDefault(visitor);
 
-  let toplineOff = !initialToplineOn;
+  let toplineOff = !resolveToplineDefault({ ...visitor, search: given(deps.search, search), hash: given(deps.hash, hash), stored });
   function toplineMode() {
     if (!fpsCtx) return 'unavailable';
     if (toplineOff) return 'off';
@@ -113,6 +105,8 @@ export function createPageMeter(deps) {
     return 'on';
   }
   const skipMeter = createSkipMeterAudit(toplineMode);
+  const printKind = () => { const print = deps.getPrint(); return print ? print.kind : ''; };
+  const inMotion = () => loop.isActive() || !!deps.isMoving?.();
   // (metaDirty from the start: the note is written at the first hover or focus, with what the mark counts and how the
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
@@ -134,7 +128,6 @@ export function createPageMeter(deps) {
     if (fpsCtx && !toplineOff) schedulePaintLatency(changedState || !loop.isActive());
   }
 
-  const { search, hash } = globalThis.location || {};
   const syncCfg = parseSyncConfig(search, hash);
   let autoPlay = autoDirectPlay(globalThis.navigator, search, hash);
   let directDraw = false;
@@ -158,12 +151,11 @@ export function createPageMeter(deps) {
     absSlowShare: STEADY_SLOW_SHARE,
     onColdStartHitch: (ev) => {
       if (!ev || ev.updated) return;
-      const print = deps.getPrint();
       fidelity.recordAnomaly('cold-start-hitch', {
         t: ev.at,
         severity: 'high',
         cause: ev.cause || 'cold-start',
-        source: print ? print.kind : '',
+        source: printKind(),
         ...(Number.isFinite(ev.workMs) ? { workMs: +ev.workMs.toFixed(1) } : {}),
         ...(Number.isFinite(ev.clockMs) ? { clockMs: +ev.clockMs.toFixed(1) } : {}),
         ...(Number.isFinite(ev.handedMs) ? { handedMs: +ev.handedMs.toFixed(1) } : {}),
@@ -172,12 +164,11 @@ export function createPageMeter(deps) {
     onFreezeStall: (ev) => {
       if (!ev || !(ev.dt > 0)) return;
       latencyMeter.recordStall(ev.dt);
-      const print = deps.getPrint();
       fidelity.recordAnomaly(ev.kind || 'freeze-stall', {
         t: ev.at,
         severity: 'high',
         dtMs: Math.round(ev.dt),
-        source: print ? print.kind : '',
+        source: printKind(),
       });
     },
     onLateStart: (t, startMs, handedMs, limit) => {
@@ -196,30 +187,21 @@ export function createPageMeter(deps) {
     },
     onShownGap: (ev) => {
       if (!ev) return;
-      const print = deps.getPrint();
       fidelity.recordAnomaly('shown-gap', {
         t: ev.at,
         severity: 'medium',
         missedFrames: Math.max(0, Math.round(ev.missedFrames || 0)),
         ...(Number.isFinite(ev.dP) ? { dP: Math.round(ev.dP) } : {}),
-        source: print ? print.kind : '',
+        source: printKind(),
       });
     },
   });
+  const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
+  const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
     spatialStats: true,
-    onPop: () => {
-      metaDirty = true;
-      schedulePaintLatency(true);
-      const skipLog = deps.getSkipLog();
-      if (skipLog) skipLog.onPopsChanged();
-    },
-    onAnomaly: () => {
-      metaDirty = true;
-      schedulePaintLatency(true);
-      const skipLog = deps.getSkipLog();
-      if (skipLog && typeof skipLog.onAnomalyChanged === 'function') skipLog.onAnomalyChanged();
-    },
+    onPop: popsChanged,
+    onAnomaly: () => { faceChanged(); deps.getSkipLog()?.onAnomalyChanged?.(); },
   });
   fidelity.suppress(1000);
 
@@ -227,63 +209,17 @@ export function createPageMeter(deps) {
   let fidelityReadbackTimer = 0;
   let fidelityReadbackTimerDelay = 0;
   let lastFidelityPollAt = 0;
-  let lastNonFluidProbeAt = 0;
-  let lastSurfaceProbeAt = 0;
-  let wantNonFluidProbe = false;
   let lastGlErrCheckAt = -1e9;
   // A painter can leave and return while its last completed query stays
   // in the snapshot. Each painter owns a timer and a separate fence ring.
   const gpuCursors = new Map();
   let viewSwitchStartAt = typeof performance !== 'undefined' ? performance.now() : 0;
   let viewSwitchPending = false;
-  // (the picture is looked at without holding the page: canvas-probe.js. Such a look is there some frames after its picture, the
-  // disc's own probe one frame after, and the meter compares each with the one before: a change of painter shows between two
-  // pictures. So looks are handed on in the order of their pictures. One that is there too soon waits for those before it, for
-  // none longer than LOOK_WAITS_MS; a change of view empties the line)
-  const looker = deps.looker || createLooker({ onFailure: () => triggerImmediateProbe() }), LOOK_WAITS_MS = 250, line = [];
-  /** A place in the line for the picture of now: here(f), once its pixels are there, and f() when its turn has come. */
-  function inTurn() {
-    const own = { at: performance.now(), give: null }, generation = fidelity.canvasGeneration();
-    line.push(own);
-    return (f) => {
-      if (!line.includes(own)) return;
-      own.give = () => { if (generation === fidelity.canvasGeneration()) f(); };
-      while (line.length && (line[0].give || performance.now() - line[0].at > LOOK_WAITS_MS)) line.shift().give?.();
-    };
-  }
-  let probe2dCtx = null;
-  const discRim = createDiscRimTracker();
-  let lastRimRef = -Infinity, lastRimRead = -Infinity;
-  let probe2dMidCanvas = null;
-  let probe2dMidCtx = null;
-  let pending2dProbeCtx = null;
-  let pendingSurfaceProbeCtx = null;
-  const timers = { p2d: 0, p3d: 0, gl: 0, post: 0 };
-
-  function clearProbeTimer(key) {
-    if (timers[key]) { clearTimeout(timers[key]); timers[key] = 0; }
-  }
-  function armProbeTimer(key, delayMs, fn) {
-    if (typeof setTimeout !== 'function') return;
-    clearProbeTimer(key);
-    const id = setTimeout(() => { timers[key] = 0; fn(); }, delayMs);
-    if (id && typeof id.unref === 'function') id.unref();
-    timers[key] = id;
-  }
-  function makeProbeCanvas(size, willReadFrequently = true) {
-    const c = document.createElement('canvas');
-    c.width = size; c.height = size;
-    const ctx = c.getContext('2d', willReadFrequently ? { willReadFrequently: true } : undefined);
-    if (ctx) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; }
-    return { canvas: c, ctx };
-  }
-  function dropHidden2dProbes() {
-    if (deps.isShown2()) return false;
-    pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
-    clearProbeTimer('gl');
-    return true;
-  }
+  const isMobile = () => (deps.getIsMobile ? !!deps.getIsMobile() : SYNC_ANDROID);
+  const isIdleMobile = () => isMobile() && !!deps.isFidelitySteadyIdle?.();
+  const probes = createCanvasProbes(deps, {
+    fidelity, sample: sampleCanvasAndSyncMeter, readBack: () => scheduleFidelityReadback(true), printKind, isMobile, isIdleMobile,
+  });
 
   let syncSerial = -1, syncSerialT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
   let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
@@ -291,33 +227,19 @@ export function createPageMeter(deps) {
   let hzPaint = 0;
 
   function markViewSwitch() {
-    line.length = 0;
-    pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
     if (deps.getFrameDrawCount() > 0) {
       viewSwitchStartAt = performance.now();
       viewSwitchPending = true;
     }
-    wantNonFluidProbe = true;
-    armProbeTimer('post', 465, () => {
-      wantNonFluidProbe = true;
-      if (!loop.isActive() && !deps.fluidy() && deps.isShown2()) {
-        const disc = deps.getDisc();
-        if (!(disc && disc.isGlActive && disc.isGlActive())) maybeScheduleNonFluidProbe({ rest0: true });
-      }
-    });
+    probes.viewChanged();
   }
 
   function checkViewSwitch() {
     if (!viewSwitchPending) return;
     const swMs = performance.now() - viewSwitchStartAt;
     viewSwitchPending = false;
-    const skipLog = deps.getSkipLog();
-    if (skipLog && typeof skipLog.recordViewSwitchMs === 'function') skipLog.recordViewSwitchMs(swMs);
-    if (swMs >= 150) {
-      const print = deps.getPrint();
-      fidelity.recordAnomaly('view-switch-stall', { ms: +swMs.toFixed(1), source: print ? print.kind : '' });
-    }
+    deps.getSkipLog()?.recordViewSwitchMs?.(swMs);
+    if (swMs >= 150) fidelity.recordAnomaly('view-switch-stall', { ms: +swMs.toFixed(1), source: printKind() });
   }
 
   function sampleCanvasAndSyncMeter(rgbaBytes, w, h, opts) {
@@ -325,324 +247,35 @@ export function createPageMeter(deps) {
     const gradeBefore = fidelity.grade();
     fidelity.sampleCanvasPixels(rgbaBytes, w, h, opts);
     const popsAfter = fidelity.pops();
-    if (popsAfter !== popsBefore || fidelity.grade() !== gradeBefore) {
-      metaDirty = true;
-      schedulePaintLatency(true);
-    }
-    if (popsAfter > popsBefore) {
-      const skipLog = deps.getSkipLog();
-      if (skipLog) skipLog.onPopsChanged();
-    }
-  }
-
-  let probe3dCtx = null;
-
-  function clearSurfaceProbe() {
-    line.length = 0;
-    pendingSurfaceProbeCtx = null;
-    clearProbeTimer('p3d');
-  }
-  const isSurfaceGuestNow = () => (typeof deps.isSurfaceGuestActive === 'function' ? !!deps.isSurfaceGuestActive() : false);
-
-  function runNonFluidProbe() {
-    if (loop.isInTick() || deps.isInTick() || isFrameHandoverPending()) return false;
-    const now = performance.now();
-    if (pendingSurfaceProbeCtx && probe3dCtx) {
-      const ctx3d = pendingSurfaceProbeCtx;
-      clearSurfaceProbe();
-      if (isSurfaceGuestNow()) return false;
-      try {
-        const img3 = probe3dCtx.getImageData(0, 0, 32, 32);
-        lastSurfaceProbeAt = now;
-        sampleCanvasAndSyncMeter(img3.data, 32, 32, { source: 'surface', isHyperbolicDisc: false, flipY: false, ...ctx3d });
-        return true;
-      } catch { /* ignore */ }
-    }
-    if (dropHidden2dProbes()) return false;
-    const fluid = deps.getFluid();
-    const isWavesNow = !!(deps.fluidy() && fluid && fluid.isWaves && fluid.isWaves());
-    if (deps.fluidy() && !isWavesNow && fluid.hasDomain() && fluid.isActive() && deps.isShown2()) return false;
-    const m = deps.getModel(), disc = deps.getDisc(), print = deps.getPrint();
-    const source = print ? print.kind : '';
-    const isHypDisc = Boolean(m && m.kind === 'H' && deps.activeChart() === 'disc');
-    const glActive = !!(disc.isGlActive && disc.isGlActive());
-    const glPending = !!(disc.hasGlProbePending && disc.hasGlProbePending());
-    if (glPending || glActive) {
-      const glProbe = disc.pollGlProbe ? disc.pollGlProbe() : null;
-      const items = glProbe && Array.isArray(glProbe.results) && glProbe.results.length > 0
-        ? glProbe.results
-        : (glProbe && glProbe.buf ? [glProbe] : null);
-      if (items) {
-        clearProbeTimer('gl');
-        lastNonFluidProbeAt = now;
-        inTurn()(() => {
-          for (const item of items) {
-            if (!item || !item.buf) continue;
-            if (item.rim && isHypDisc && source === item.meta?.source &&
-                fidelity.canvasGeneration() === item.meta?.rimRegion?.generation) {
-              const gap = discRim.measure(item.rim, item.meta.rimRegion, item.meta.t);
-              if (gap) fidelity.recordAnomaly('disc-rim-gap', { ...gap, t: item.meta.t,
-                source, drsScale: item.meta.drsScale, cooldownMs: 2000 });
-            }
-            sampleCanvasAndSyncMeter(item.buf, item.w, item.h, {
-              source, isHyperbolicDisc: isHypDisc, flipY: true, ...(item.meta || {}),
-            });
-          }
-        });
-        return true;
-      }
-      if (glActive || !pending2dProbeCtx) return false;
-    }
-    if (!pending2dProbeCtx) return false;
-    const ctx2d = pending2dProbeCtx;
-    pending2dProbeCtx = null;
-    clearProbeTimer('p2d');
-    if (ctx2d.generation !== fidelity.canvasGeneration() || (ctx2d.source && ctx2d.source !== source)) {
-      wantNonFluidProbe = true;
-      return false;
-    }
-    const c2El = deps.getC2El();
-    const wavesEl = isWavesNow && c2El?.parentElement?.querySelector ? c2El.parentElement.querySelector('canvas.waves-gl') : null;
-    // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Ripples')
-    const clocksHost = !wavesEl && usesScrollLayout(source) ? c2El?.parentElement : null;
-    const clocksEl = clocksHost?.querySelector ? clocksHost.querySelector('canvas.clocks:not(.clocks-gl):not([hidden])') : null;
-    // The spherical shutter or WebGL ball owns the whole pane (alpha:false). Neither the
-    // cleared Clocks canvas nor its CSS backdrop contributes pixels below it.
-    const shutter = clocksHost?.querySelector ? clocksHost.querySelector('canvas.clocks-gl:not([hidden])') : null;
-    const underEl = wavesEl || shutter || clocksEl;
-    const baseEl = (underEl && underEl.width >= 32 && underEl.height >= 32) ? underEl : c2El;
-    if (baseEl && baseEl.width >= 32 && baseEl.height >= 32 && typeof document !== 'undefined') {
-      const drawLayer = (g, layerEl) => {
-        if (!layerEl || !(layerEl.width >= 2) || !(layerEl.height >= 2)) return;
-        if (layerEl.width > 256 || layerEl.height > 256) {
-          if (!probe2dMidCanvas) ({ canvas: probe2dMidCanvas, ctx: probe2dMidCtx } = makeProbeCanvas(128, false));
-          if (probe2dMidCtx) {
-            probe2dMidCtx.clearRect(0, 0, 128, 128);
-            probe2dMidCtx.drawImage(layerEl, 0, 0, 128, 128);
-            g.drawImage(probe2dMidCanvas, 0, 0, 32, 32);
-          } else {
-            g.drawImage(layerEl, 0, 0, 32, 32);
-          }
-        } else {
-          g.drawImage(layerEl, 0, 0, 32, 32);
-        }
-      };
-      let rimGround;
-      const paint = (g) => {
-        g.clearRect(0, 0, 32, 32);
-        // (the Clocks stand on the stage's own ground, and go through the pane's shutter on it: the probe sees them on it too)
-        if (clocksEl && !shutter && clocksEl.parentElement && typeof getComputedStyle === 'function') {
-          for (let el = clocksEl.parentElement; el; el = el.parentElement) {
-            const b = getComputedStyle(el).backgroundColor;
-            if (b && b !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(b)) { rimGround = b; g.fillStyle = b; g.fillRect(0, 0, 32, 32); break; }
-          }
-        }
-        drawLayer(g, baseEl);
-        if (baseEl !== c2El && c2El && c2El.width >= 32 && c2El.height >= 32) drawLayer(g, c2El);
-      };
-      const meta = { source, isHyperbolicDisc: isHypDisc, flipY: false, ...ctx2d }, here = inTurn();
-      const got = (pixels) => here(() => {
-        if (deps.isShown2() && source === deps.getPrint()?.kind) sampleCanvasAndSyncMeter(pixels, 32, 32, meta);
-      });
-      const glUnder = Boolean((shutter && baseEl === shutter) || (wavesEl && baseEl === wavesEl));
-      const over = (baseEl !== c2El && c2El && c2El.width >= 32 && c2El.height >= 32)
-        ? (g) => { g.clearRect(0, 0, 32, 32); drawLayer(g, c2El); }
-        : null;
-      try {
-        if ((glUnder && looker.lookAt(baseEl, null, got, over)) || looker.look(paint, got)) {
-          if (rimGround && isHypDisc && !ctx2d.moving && !ctx2d.zooming && !ctx2d.sliding && clocksEl && !shutter) {
-            // The initial, settled look has no camera movement metadata.
-            // Recover its radius from the disc's cached geometry.
-            const radius = disc.Rpx?.(), box = !ctx2d.discMask && disc.rect?.();
-            const mask = ctx2d.discMask || (box && discMaskFor(radius, box.width, box.height, 1, disc.fitW?.()));
-            const region = rimRegion(mask, radius, ctx2d.generation, source);
-            if (region && (!discRim.ready(region, now) || now - lastRimRef >= 4000)) {
-              // A second, infrequent asynchronous look. Never force a read
-              // or change the timing of the ordinary fidelity measurement.
-              try {
-                looker.look(g => paintRim(g, region, rimGround, baseEl, c2El), bytes => {
-                  if (region.generation === fidelity.canvasGeneration()) discRim.reference(bytes, region, now);
-                });
-                lastRimRef = now;
-              } catch { /* unavailable */ }
-            }
-          }
-          lastNonFluidProbeAt = now;
-          return true;
-        }
-        if (!probe2dCtx) ({ ctx: probe2dCtx } = makeProbeCanvas(32, true));
-        if (probe2dCtx) {
-          paint(probe2dCtx);
-          const img = probe2dCtx.getImageData(0, 0, 32, 32);
-          lastNonFluidProbeAt = now;
-          got(img.data);
-          return true;
-        }
-      } catch { /* ignore tainted/empty canvas */ }
-      here(() => {});
-    }
-    return false;
-  }
-
-  const runNonFluidProbeTask = () => runNonFluidProbe();
-
-  const isMobileDevice = () => (typeof deps.getIsMobile === 'function' ? !!deps.getIsMobile() : SYNC_ANDROID);
-  const isSteadyIdle = () => (typeof deps.isFidelitySteadyIdle === 'function' ? !!deps.isFidelitySteadyIdle() : false);
-
-  function maybeScheduleNonFluidProbe(ctx = {}) {
-    if (!deps.isShown2()) return false;
-    const disc = deps.getDisc();
-    const nowMs = performance.now();
-    const probeMinMs = ctx.moving
-      ? (isMobileDevice() ? 500 : 90)
-      : ((isMobileDevice() && isSteadyIdle()) ? FIDELITY_IDLE_NONFLUID_PROBE_MS : 480);
-    const triggerNow = Boolean(
-      wantNonFluidProbe || ctx.force || ctx.renderPathChanged || ctx.motionOnset || ctx.restSnap
-      || ctx.blurChanged || ctx.drsChanged || ctx.lodChanged || ctx.zoomSettled || ctx.causeHint
-    );
-    if (triggerNow || nowMs - lastNonFluidProbeAt >= probeMinMs) {
-      const probeMeta = {
-        source: ctx.source || '', renderPath: ctx.renderPath || '',
-        renderPathChanged: !!ctx.renderPathChanged, motionOnset: !!ctx.motionOnset,
-        restSnap: !!ctx.restSnap, blurChanged: !!ctx.blurChanged, drsChanged: !!ctx.drsChanged,
-        lodChanged: !!ctx.lodChanged, zoomSettled: !!ctx.zoomSettled,
-        causeHint: ctx.causeHint ? String(ctx.causeHint) : '',
-        moving: !!ctx.moving, blurActive: !!ctx.blurActive,
-        drsScale: Number.isFinite(ctx.drsScale) ? ctx.drsScale : 1.0,
-        ...(Number.isFinite(ctx.ppt) ? { ppt: ctx.ppt } : {}),
-        discMask: ctx.discMask || null, isHyperbolicDisc: !!ctx.isHyperbolicDisc,
-        isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette,
-        stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
-        zooming: !!ctx.zooming, sliding: !!ctx.sliding, lateFrame: !!ctx.lateFrame,
-        flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
-      };
-      wantNonFluidProbe = false;
-      if (disc.isGlActive && disc.isGlActive() && disc.kickGlProbe) {
-        if (usesScrollLayout(ctx.source) && ctx.isHyperbolicDisc && ctx.moving && !ctx.zooming &&
-            !ctx.sliding && ctx.renderPath === '2d-blur' && nowMs - lastRimRead >= 240) {
-          const region = rimRegion(ctx.discMask, disc.Rpx?.(), fidelity.canvasGeneration(), ctx.source);
-          if (region && discRim.ready(region, nowMs)) {
-            probeMeta.rimRegion = region;
-            lastRimRead = nowMs;
-          }
-        }
-        disc.kickGlProbe(probeMeta);
-        if (typeof disc.clearGlFrameDrawn === 'function') disc.clearGlFrameDrawn();
-        later('fidelity.canvasProbe', runNonFluidProbeTask, 1.5);
-        if ((triggerNow || !loop.isActive()) && disc.hasGlProbePending && disc.hasGlProbePending()) {
-          armProbeTimer('gl', 32, () => { if (disc.hasGlProbePending && disc.hasGlProbePending()) runNonFluidProbe(); });
-        }
-      } else {
-        probeMeta.generation = fidelity.canvasGeneration();
-        if (pending2dProbeCtx?.generation === probeMeta.generation && pending2dProbeCtx.source === probeMeta.source) {
-          for (const k of ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled', 'lateFrame']) {
-            probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
-          }
-          if (!probeMeta.causeHint && pending2dProbeCtx.causeHint) probeMeta.causeHint = pending2dProbeCtx.causeHint;
-        }
-        pending2dProbeCtx = probeMeta;
-        later('fidelity.canvasProbe', runNonFluidProbeTask, 1.5);
-        if (triggerNow || !loop.isActive()) {
-          armProbeTimer('p2d', 32, () => { if (pending2dProbeCtx) runNonFluidProbe(); });
-        }
-      }
-    } else if (disc.hasGlProbePending && disc.hasGlProbePending()) {
-      later('fidelity.canvasProbe', runNonFluidProbeTask, 1.5);
-    }
-  }
-
-  function maybeScheduleSurfaceProbe(ctx = {}) {
-    if (deps.isShown2() || (typeof deps.isShown3 === 'function' && !deps.isShown3())) return false;
-    if (isSurfaceGuestNow()) {
-      clearSurfaceProbe();
-      return false;
-    }
-    if (!ctx.drawn) return false;
-    const nowMs = performance.now();
-    const minGap = ctx.moving ? 180 : 480;
-    if (!wantNonFluidProbe && !ctx.force && nowMs - lastSurfaceProbeAt < minGap) return false;
-    const c3El = typeof deps.getC3El === 'function' ? deps.getC3El() : null;
-    if (!c3El || c3El.width < 32 || c3El.height < 32 || typeof document === 'undefined') return false;
-    const dark = typeof deps.isDark === 'function' && deps.isDark();
-    const paint = (g) => { g.fillStyle = dark ? '#000000' : '#f3faf8'; g.fillRect(0, 0, 32, 32); g.drawImage(c3El, 0, 0, 32, 32); };
-    const meta = { source: 'surface', moving: !!ctx.moving, t: Number.isFinite(ctx.t) ? ctx.t : nowMs };
-    const here = inTurn(), got = (pixels) => here(() => {
-      if (deps.isShown2() || (typeof deps.isShown3 === 'function' && !deps.isShown3()) || isSurfaceGuestNow()) return;
-      sampleCanvasAndSyncMeter(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta });
-    });
-    let asked;
-    try {
-      asked = looker.lookAt(c3El, dark ? [23, 34, 32] : [243, 250, 248], got) || looker.look(paint, got);
-      if (!asked) {
-        if (!probe3dCtx) ({ ctx: probe3dCtx } = makeProbeCanvas(32, true));
-        if (!probe3dCtx) return false;
-        paint(probe3dCtx);
-      }
-    } catch { return false; }
-    wantNonFluidProbe = false;
-    lastSurfaceProbeAt = nowMs;
-    if (asked) return true;
-    pendingSurfaceProbeCtx = meta;
-    later('fidelity.canvasProbe', runNonFluidProbeTask, 1.5);
-    armProbeTimer('p3d', 32, () => { if (pendingSurfaceProbeCtx) runNonFluidProbe(); });
-    return true;
-  }
-
-  function triggerImmediateProbe() {
-    wantNonFluidProbe = true;
-    if (deps.isShown2()) {
-      const fluid = deps.getFluid();
-      if (deps.fluidy() && fluid && fluid.hasDomain && fluid.hasDomain() && fluid.isActive && fluid.isActive()) {
-        if (fidelity.hasPendingReadback()) scheduleFidelityReadback(true);
-      } else if (!loop.isActive()) {
-        const m = deps.getModel(), print = deps.getPrint(), chartNow = deps.activeChart();
-        maybeScheduleNonFluidProbe({
-          source: print ? print.kind : '',
-          moving: false,
-          isHyperbolicDisc: Boolean(m && m.kind === 'H' && chartNow === 'disc'),
-          isUhPlane: Boolean(m && m.kind === 'H' && chartNow === 'uhp'),
-        });
-      }
-    } else if (typeof deps.isShown3 === 'function' && deps.isShown3()) {
-      if (!isSurfaceGuestNow() && typeof deps.requestSurfaceRedraw === 'function') deps.requestSurfaceRedraw();
-    }
+    if (popsAfter > popsBefore) popsChanged();
+    else if (popsAfter !== popsBefore || fidelity.grade() !== gradeBefore) faceChanged();
   }
 
   const glErrorCheckTask = () => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
-    if (loop.isActive() || (typeof deps.isMoving === 'function' && deps.isMoving())) return false;
-    const shown2 = typeof deps.isShown2 === 'function' ? !!deps.isShown2() : true;
-    const shown3 = typeof deps.isShown3 === 'function' ? !!deps.isShown3() : false;
-    if (!shown2 && !shown3) return false;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (inMotion()) return;
+    const shown2 = deps.isShown2 ? !!deps.isShown2() : true, shown3 = !!deps.isShown3?.();
     const fluid = shown2 ? deps.getFluid() : null;
-    const ctxGl = fluid && typeof fluid.getGlContext === 'function' ? fluid.getGlContext() : null;
-    const contexts = [];
-    const g2 = shown2 ? ((ctxGl && ctxGl.gl) || (fluid && fluid.gl && fluid.gl.gl) || deps.getChainGl() || null) : null;
-    const g3 = shown3 ? (deps.getStage?.()?.gl || null) : null;
-    if (g2) contexts.push(g2);
-    if (g3 && g3 !== g2) contexts.push(g3);
-    if (!contexts.length) return;
-    for (const g of contexts) {
-      if (typeof g.isContextLost === 'function' && g.isContextLost()) continue;
+    const g2 = shown2 ? (fluid?.getGlContext?.()?.gl || fluid?.gl?.gl || deps.getChainGl()) : null;
+    const g3 = shown3 ? deps.getStage?.()?.gl : null;
+    for (const g of new Set([g2, g3])) {
+      if (!g || g.isContextLost?.()) continue;
       try {
         const err = g.getError();
-        if (err && err !== g.NO_ERROR) {
-          const print = deps.getPrint();
-          fidelity.recordAnomaly('gl-error', { code: err, source: g === g3 && g3 !== g2 ? 'gl3' : (print ? print.kind : '') });
-        }
+        if (err && err !== g.NO_ERROR) fidelity.recordAnomaly('gl-error', { code: err, source: g === g3 && g3 !== g2 ? 'gl3' : printKind() });
       } catch { /* ignore */ }
     }
   };
 
   let glErrRestTimer = 0;
   function scheduleGlErrorCheck(now, { atRest = false } = {}) {
-    if (!atRest && (loop.isActive() || (typeof deps.isMoving === 'function' && deps.isMoving()))) return;
+    if (!atRest && inMotion()) return;
     if (now - lastGlErrCheckAt < 10000) return;
     lastGlErrCheckAt = now;
     if (atRest && loop.isActive()) {
       if (!glErrRestTimer) {
         glErrRestTimer = setTimeout(() => { glErrRestTimer = 0; glErrorCheckTask(); }, 32);
-        if (glErrRestTimer && typeof glErrRestTimer.unref === 'function') glErrRestTimer.unref();
+        glErrRestTimer?.unref?.();
       }
       return;
     }
@@ -709,6 +342,8 @@ export function createPageMeter(deps) {
     return added;
   }
 
+  const pollGapMs = (idle) => (idle ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS);
+
   function clearFidelityReadbackTimer() {
     if (fidelityReadbackTimer) {
       clearTimeout(fidelityReadbackTimer);
@@ -718,18 +353,16 @@ export function createPageMeter(deps) {
   }
 
   function ensureFidelityGlAttached(fluid) {
-    if (!fidelityGlAttached) {
-      const ctxGl = fluid.getGlContext();
-      if (ctxGl && ctxGl.gl) {
-        fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
-        if (typeof deps.onGlReady === 'function') deps.onGlReady(ctxGl.gl);
-      }
-    }
+    if (fidelityGlAttached) return;
+    const ctxGl = fluid.getGlContext();
+    if (!ctxGl?.gl) return;
+    fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
+    deps.onGlReady?.(ctxGl.gl);
   }
 
   function runFidelityReadback(flushStale = false) {
     if (!fidelityGlAttached || !fidelity.hasPendingReadback()) return false;
-    if (loop.isInTick() || deps.isInTick() || isFrameHandoverPending()) return false;
+    if (inFrame(deps)) return false;
     const now = performance.now();
     const gradeBefore = fidelity.grade();
     // A short gesture can stop before the batch fills. Let a quiet batch
@@ -737,44 +370,29 @@ export function createPageMeter(deps) {
     const res = fidelity.pollReadback(now, { flush: flushStale, flushStale: true });
     lastFidelityPollAt = now;
     const gradeChanged = fidelity.grade() !== gradeBefore;
-    if (res.popsDelta > 0 || gradeChanged) {
-      metaDirty = true;
-      schedulePaintLatency(true);
-      if (res.popsDelta > 0) {
-        const skipLog = deps.getSkipLog();
-        if (skipLog) skipLog.onPopsChanged();
-      }
-    }
+    if (res.popsDelta > 0) popsChanged();
+    else if (gradeChanged) faceChanged();
     if (res.pending) scheduleFidelityReadback(false);
     return true;
   }
 
   function scheduleFidelityReadback(urgent = false) {
     if (!fidelityGlAttached || !fidelity.hasPendingReadback()) return;
-    const now = performance.now();
-    const throttleIdleMobile = !urgent && isMobileDevice() && isSteadyIdle();
-    const pollMinMs = throttleIdleMobile ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS;
-    if (loop.isActive()) {
-      if (urgent || now - lastFidelityPollAt >= pollMinMs) {
-        later('fidelity.readback', () => {
-          const minGap = (!urgent && isMobileDevice() && isSteadyIdle()) ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS;
-          if (!urgent && performance.now() - lastFidelityPollAt < minGap) return;
-          runFidelityReadback(false);
-        }, 2.0);
-      }
+    const active = loop.isActive(), idle = !urgent && isIdleMobile();
+    if (active && (urgent || performance.now() - lastFidelityPollAt >= pollGapMs(idle))) {
+      later('fidelity.readback', () => {
+        if (urgent || performance.now() - lastFidelityPollAt >= pollGapMs(isIdleMobile())) runFidelityReadback(false);
+      }, 2.0);
     }
-    const wantDelay = throttleIdleMobile ? (loop.isActive() ? FIDELITY_IDLE_POLL_MIN_MS : 240) : (loop.isActive() ? 180 : 16);
-    if (fidelityReadbackTimer) {
-      if (wantDelay >= fidelityReadbackTimerDelay) return;
-      clearTimeout(fidelityReadbackTimer);
-      fidelityReadbackTimer = 0;
-    }
+    const wantDelay = idle ? (active ? FIDELITY_IDLE_POLL_MIN_MS : 240) : (active ? 180 : 16);
+    if (fidelityReadbackTimer && wantDelay >= fidelityReadbackTimerDelay) return;
+    clearFidelityReadbackTimer();
     fidelityReadbackTimerDelay = wantDelay;
     fidelityReadbackTimer = setTimeout(() => {
       fidelityReadbackTimer = 0;
       fidelityReadbackTimerDelay = 0;
       if (!fidelityGlAttached || !fidelity.hasPendingReadback()) return;
-      if (loop.isInTick() || deps.isInTick() || isFrameHandoverPending()) {
+      if (inFrame(deps)) {
         scheduleFidelityReadback(urgent);
         return;
       }
@@ -817,8 +435,7 @@ export function createPageMeter(deps) {
       lastSkipAt = at;
       if (more) skipMeter.changed(syncSkipsSeen, skips, at);
       syncSkipsSeen = skips; syncLostSeen = lostAt;
-      const skipLog = deps.getSkipLog();
-      if (more && skipLog) skipLog.onSkipsChanged();
+      if (more) deps.getSkipLog()?.onSkipsChanged();
       schedulePaintLatency(more && (!loop.isActive() || at - lastMeterRefresh >= METER_INTERVAL_MS));
       clearTimeout(syncFade);
       syncFade = setTimeout(() => schedulePaintLatency(true), 1600);      // (the mark goes from red to amber, and at rest the rate goes back to what it is with nothing missing)
@@ -860,7 +477,7 @@ export function createPageMeter(deps) {
 
   const screenLink = createScreenLink({
     onHeld: (t, n, how, hz) => { const counted = syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
-    onChange: () => { metaDirty = true; paintLatency(true); syncLatencyMeta(); },
+    onChange: () => { metaDirty = true; paintAll(); },
   });
   // The opt-in WebKit lab stamps the actual submitted serial. An independent
   // animation callback would keep counting while the page had stopped.
@@ -965,6 +582,13 @@ export function createPageMeter(deps) {
     fpsDpr = dpr;
     paintLatency(true);
   }
+
+  /** The line at the top, and the note that says more of it. */
+  function paintAll() {
+    paintLatency(true);
+    syncLatencyMeta();
+  }
+  const getMeterFit = () => ({ ...meterFit });
 
   const paceOpts = { hz: 60, div: 1 };
 
@@ -1104,7 +728,7 @@ export function createPageMeter(deps) {
     if (fpsBtn && (fpsTabW === 0 || tab > fpsTabW + 4 || (force && fpsTabW - tab > 16))) {
       fpsTabW = tab;
       fpsBtn.style.setProperty('--fps-tab', `${tab}px`);
-      if (fpsBtn.parentElement && fpsBtn.parentElement.style) fpsBtn.parentElement.style.setProperty('--fps-tab', `${tab}px`);
+      fpsBtn.parentElement?.style?.setProperty('--fps-tab', `${tab}px`);
     }
   }
 
@@ -1195,11 +819,9 @@ export function createPageMeter(deps) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
     latencyMeter.breakStreak(stream);
     syncMon.rest(stream);
-    const skipLog = deps.getSkipLog();
-    if (skipLog) skipLog.onMotionEnd();
+    deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
-      paintLatency(true);
-      syncLatencyMeta();
+      paintAll();
       metaDirty = false;
     }
     scheduleGlErrorCheck(performance.now(), { atRest: true });
@@ -1222,33 +844,30 @@ export function createPageMeter(deps) {
     return !toplineOff;
   }
 
-  function resetSyncMeters({ notifySkipLog = false, clearProbes = false, resetLatency = false, resetPerf = false, clearGpu = false } = {}) {
-    if (notifySkipLog) {
-      const skipLog = deps.getSkipLog();
-      if (skipLog) skipLog.onSyncReset();
-    }
-    if (clearProbes) {
-      for (const k of ['p2d', 'p3d', 'gl', 'post']) clearProbeTimer(k);
-      pending2dProbeCtx = null;
-      pendingSurfaceProbeCtx = null;
-    }
-    if (resetLatency) latencyMeter.reset();
+  /** The count of skips begins again, and what is told of it with it. */
+  function resetSkips() {
     syncDrawSerial.fill(-1);
-    lastLateWarning = -Infinity;
     syncMon.reset();
     skipMeter.reset();
+    syncSkipsSeen = 0;
+    syncLostSeen = -Infinity;
+    perfSkipsSeen = 0;
+  }
+
+  function resetSyncMeters({ notifySkipLog = false, clearProbes = false, resetLatency = false, resetPerf = false, clearGpu = false } = {}) {
+    if (notifySkipLog) deps.getSkipLog()?.onSyncReset();
+    if (clearProbes) probes.reset();
+    if (resetLatency) latencyMeter.reset();
+    resetSkips();
+    lastLateWarning = -Infinity;
     fidelity.reset();
     screenLink.reset();
     if (resetPerf) perf.reset();
-    syncSkipsSeen = 0;
-    syncLostSeen = -Infinity;
     lastSkipAt = performance.now(); isolatedSkip = false;
-    perfSkipsSeen = 0;
     if (clearGpu) gpuCursors.clear();
     meterMinPx = 11;
     metaDirty = false;
-    paintLatency(true);
-    syncLatencyMeta();
+    paintAll();
   }
 
   if (fpsBtn) {
@@ -1267,10 +886,11 @@ export function createPageMeter(deps) {
         if (!ev.repeat) setTopline(toplineOff);
       });
     }
+    const refreshNote = () => { if (metaDirty) { syncLatencyMeta(); metaDirty = false; } };
     fpsBtn.addEventListener('click', () => resetSyncMeters({ notifySkipLog: true, resetLatency: true }));
-    fpsBtn.addEventListener('pointerenter', () => { if (metaDirty) { syncLatencyMeta(); metaDirty = false; } });
-    fpsBtn.addEventListener('focus', () => { if (metaDirty) { syncLatencyMeta(); metaDirty = false; } });
-    const hideBtn = fpsHideBtn || (fpsBtn.parentElement && typeof fpsBtn.parentElement.querySelector === 'function' ? fpsBtn.parentElement.querySelector('#fps-hide') : null);
+    fpsBtn.addEventListener('pointerenter', refreshNote);
+    fpsBtn.addEventListener('focus', refreshNote);
+    const hideBtn = fpsHideBtn || fpsBtn.parentElement?.querySelector?.('#fps-hide');
     if (hideBtn) {
       hideBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -1306,18 +926,11 @@ export function createPageMeter(deps) {
   }
 
   function fillEndSkipInfo(endInfo) {
-    const curSkips = syncMon.skips();
-    if (curSkips !== perfSkipsSeen) {
-      perfSkipsSeen = curSkips;
-      const lastEv = syncMon.lastEvent();
-      endInfo.skip = true;
-      endInfo.lateKind = lastEv ? lastEv.kinds.join('+') : 'late';
-      endInfo.cause = lastEv ? lastEv.cause : '';
-    } else {
-      endInfo.skip = false;
-      endInfo.lateKind = '';
-      endInfo.cause = '';
-    }
+    const curSkips = syncMon.skips(), skip = curSkips !== perfSkipsSeen, lastEv = skip ? syncMon.lastEvent() : null;
+    perfSkipsSeen = curSkips;
+    endInfo.skip = skip;
+    endInfo.lateKind = lastEv ? lastEv.kinds.join('+') : skip ? 'late' : '';
+    endInfo.cause = lastEv ? lastEv.cause : '';
   }
 
   function resetReproMetrics() {
@@ -1327,7 +940,7 @@ export function createPageMeter(deps) {
   function latencyApi() {
     return {
       get: () => latencyMeter.stats(),
-      reset: () => { latencyMeter.reset(); metaDirty = false; paintLatency(true); syncLatencyMeta(); },
+      reset: () => { latencyMeter.reset(); metaDirty = false; paintAll(); },
     };
   }
 
@@ -1349,7 +962,7 @@ export function createPageMeter(deps) {
       reset: () => resetSyncMeters({ notifySkipLog: true, clearGpu: true }),
       // Test a single paint with synthetic readings, e.g. { hitchText: '16 hitches' }.
       hitches: () => syncMon.hitches(),
-      paintAs: (as = {}) => { paintLatency(true, performance.now(), as); return { px: meterFit.px, showGrade: meterFit.showGrade, slots: meterFit.slots }; },
+      paintAs: (as = {}) => { paintLatency(true, performance.now(), as); return getMeterFit(); },
       skips: () => syncMon.skips(),
       /* (the screen's measured refresh rate, and the rate the pacer of the last frame went by; cheap: for a tool that asks ten times a second) */
       hz: () => ({ clock: syncMon.clockHz(), pace: syncSerial >= 0 ? paceOpts.hz : 0 }),
@@ -1361,7 +974,7 @@ export function createPageMeter(deps) {
         if (cfg.probe !== undefined) { syncProbeOn = !!cfg.probe; if (syncProbe) syncProbe.set(syncProbeOn); changed = true; }
         /* (trust: the browser's times are the count, as in Chrome on Android) */
         if (cfg.trust !== undefined) { syncTrust = !!cfg.trust; changed = true; }
-        if (changed) { syncDrawSerial.fill(-1); syncMon.setTrust(syncByShown()); syncMon.reset(); skipMeter.reset(); syncSkipsSeen = 0; syncLostSeen = -Infinity; perfSkipsSeen = 0; paintLatency(true); syncLatencyMeta(); }
+        if (changed) { syncMon.setTrust(syncByShown()); resetSkips(); paintAll(); }
         /* (screen: true or false, or a helper's own port or address on this computer, which is not kept) */
         if (cfg.screen !== undefined) setScreenWatch(!!cfg.screen, { url: typeof cfg.screen === 'string' || typeof cfg.screen === 'number' ? cfg.screen : null, keep: cfg.keep !== false });
         return { ahead: framesAhead(), probe: syncProbeOn, byShown: syncByShown(), canSee: !!syncProbe, screen: screenLink.stats().asked };
@@ -1373,9 +986,9 @@ export function createPageMeter(deps) {
     return {
       get: () => fidelity.get(),
       mark: (now = performance.now()) => fidelityMark(fidelity.get(), now),
-      reset: () => { fidelity.reset(); metaDirty = true; paintLatency(true); syncLatencyMeta(); },
+      reset: () => { fidelity.reset(); metaDirty = true; paintAll(); },
       suppress: (ms = 350, opts) => fidelity.suppress(ms, opts),
-      injectPop: (d = {}) => { fidelity.injectPop(d); metaDirty = true; paintLatency(true); syncLatencyMeta(); return fidelity.get(); },
+      injectPop: (d = {}) => { fidelity.injectPop(d); metaDirty = true; paintAll(); return fidelity.get(); },
       noteTransition: (k, d = {}) => fidelity.noteTransition(k, d),
       sampleCanvasPixels: (rgba, w, h, opts = {}) => fidelity.sampleCanvasPixels(rgba, w, h, opts),
     };
@@ -1385,16 +998,16 @@ export function createPageMeter(deps) {
     latencyMeter,
     syncMon,
     fidelity,
-    looker,
-    inTurn,
+    looker: probes.looker,
+    inTurn: probes.inTurn,
     screenLink,
     markViewSwitch,
     checkViewSwitch,
-    runNonFluidProbe,
-    maybeScheduleNonFluidProbe,
-    maybeScheduleSurfaceProbe,
-    clearSurfaceProbe,
-    triggerImmediateProbe,
+    runNonFluidProbe: probes.runNonFluidProbe,
+    maybeScheduleNonFluidProbe: probes.maybeScheduleNonFluidProbe,
+    maybeScheduleSurfaceProbe: probes.maybeScheduleSurfaceProbe,
+    clearSurfaceProbe: probes.clearSurfaceProbe,
+    triggerImmediateProbe: probes.triggerImmediateProbe,
     scheduleGlErrorCheck,
     noteGpuMetrics,
     clearFidelityReadbackTimer,
@@ -1433,7 +1046,7 @@ export function createPageMeter(deps) {
     getQualityNow: () => qualityNow,
     setQualityNow: (q) => { qualityNow = q; },
     markMetaDirty: () => { metaDirty = true; },
-    getMeterFit: () => ({ px: meterFit.px, showGrade: meterFit.showGrade, slots: meterFit.slots }),
+    getMeterFit,
     isToplineOff: () => toplineOff,
   };
 }
