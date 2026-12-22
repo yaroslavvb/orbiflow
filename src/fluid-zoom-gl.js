@@ -16,7 +16,7 @@ import { ZOOM_PASSES, ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS, ZOOM_INK, ZOOM_TURN_
 export { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from './fluid-flat-zoom-shaders.js';
 
 /**
- * Pure half-octave window snap helper (exported for unit tests).
+ * The window's square on the plane, its side in quarter octaves with hysteresis (exported for unit tests).
  */
 export function snapZoomWindow(camX, camY, wantSpan, simRes, curSpan = 0) {
   const safeWant = Math.max(0.04, wantSpan);

@@ -303,7 +303,7 @@ ${EDGE_FLOW_GLSL}
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-// A stream's ink in the window (zStreamCopy of fluid-zoom-core.js): the fluid at a texel was, when ink was last laid,
+// A stream's ink in the window (zStreamCopy of stream-ink.js): the fluid at a texel was, when ink was last laid,
 // back along the flow that carried the dye since, and on the plane that is one vector for every copy of the nozzle.
 const E_STREAM_GLSL = `
 // e: from the copy to the texel, on the plane. mid: where the copy that gives most of the level stands in the

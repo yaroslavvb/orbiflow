@@ -62,9 +62,10 @@ export function rectGridSize(baseSide, wantAr, maxSide = 4096, minSide = 256, mu
   return [w, h];
 }
 
-/** Pure half-octave Poincaré-disc half-extent quantizer with hysteresis (exported for unit tests). */
+/** Half a window's side on the disc, in sixths of an octave with hysteresis (exported for unit tests). */
 export const snapHypSpan = (wantHalfR, prevHalfR = 0) => snapHalfSpan(wantHalfR, prevHalfR, 6, 1.03, 0.5);
 
+/** … and the side of a texel, the same way. */
 export function snapPitch(wantPitch, prevPitch = 0) {
   const safe = Math.max(1e-5, Number.isFinite(wantPitch) ? wantPitch : 0.01);
   if (prevPitch > 0 && safe <= prevPitch * 1.03 && safe >= prevPitch * 0.56) return prevPitch;

@@ -380,7 +380,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   o = vec4(vel, 0.0, 1.0);
 }`;
 
-// A stream's ink in the window (zStreamCopy of fluid-zoom-core.js). The fluid at a texel was, when ink was last laid,
+// A stream's ink in the window (zStreamCopy of stream-ink.js). The fluid at a texel was, when ink was last laid,
 // where the flow that carried the dye since had it: the way of runZoomPdeStep's trace, one step of it. Both places
 // come home by the texel's own element, and the nozzle's copies are asked there, by differences: a product of two
 // places on the hyperboloid loses a rim of three texels where the window is small.

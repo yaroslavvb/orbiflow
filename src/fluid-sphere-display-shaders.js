@@ -79,7 +79,7 @@ const SPHERE_TENT_SCREEN_SETUP_GLSL = `  vec2 pos = vec2(gl_FragCoord.x * uInvPx
  * The point of the sphere under the pixel, chart by chart: 0 the globe, 1 stereographic, 3 the projective disc,
  * 4 Lambert's disc, and `peirce`, where it is given, for the rest (Peirce's chart). The GLSL of an `if` chain; it sets
  * pScreen and, on the three discs, rimCov, rimSoft, specMask and globeShade. The sphere child's composite
- * (fluid-sphere-zoom-gl.js) builds its own with its exact Peirce branch.
+ * (fluid-sphere-zoom-shaders.js) builds its own with its exact Peirce branch.
  */
 export function sphereChartScreenGLSL(peirce = '') {
   return `  if (uSphereChart == 0) {
