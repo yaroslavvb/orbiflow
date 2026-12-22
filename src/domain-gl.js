@@ -16,7 +16,7 @@ import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, uhpMaxTrav
 import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
-import { touchScreen } from './browser.js';
+import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL } from './domain-bake.js';
@@ -41,7 +41,7 @@ const DOMAIN_ANISO_MAX = 8;
 
 /** The radius of the disc that shows the middle of the picture as large as the chart does (the band's middle line is drawn as the middle of a disc of twice its unit is). */
 const midRpx = (G) => (G.chartId === BAND_ID ? 2 * G.S : G.Rpx);
-const dprOf = (opts) => opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
+const dprOf = (opts) => opts.dpr || density();
 
 defineFlag('domain.gl', true, { desc: 'GPU Dirichlet fundamental-domain folding + mipmapped atlas renderer' });
 defineFlag('domain.gl.aniso', true, { desc: 'Use EXT_texture_filter_anisotropic (up to 8x) for fundamental-domain atlas sampling' });

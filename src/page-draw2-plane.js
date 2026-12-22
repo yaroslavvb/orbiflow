@@ -21,6 +21,7 @@ import {
   planLoad, planWarm,
 } from './plan-pattern.js';
 import { NAME_REST, untilRest } from './page-lod.js';
+import { density } from './browser.js';
 
 const NOOP_GPU = () => {};
 
@@ -104,7 +105,7 @@ export function createPageDraw2Plane(deps, {
     const extraCorners = mirrorCorners(m);
     const phase = ask(planPhase({ motion, glide: f.glide, pendingSlide, zoomChanged: fstate.zoomChanged, sinceMoved: t1 - f.movedAt, restAfter: NAME_REST }), answers);
     const box = disc.rect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = density();
     const chartNow = chartOnDisc();
     const marks = marksOn();
     const omitGen = omitGenOf(marks);

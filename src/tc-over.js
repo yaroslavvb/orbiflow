@@ -19,7 +19,7 @@ import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
 import { layDeepSide } from './hyp-deep-zoom.js';
-import { nowMs } from './browser.js';
+import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
@@ -562,7 +562,7 @@ export function createTcOverlay(deps) {
 
   function draw(now) {
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
-    const dpr = Math.min(2, window.devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
+    const dpr = density(), W = canvas.clientWidth, H = canvas.clientHeight;
     const blank = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; drawnKey = ''; };
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
     if (!shown || !disc || !fits(m, d, grp)) { blank(); return; }

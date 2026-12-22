@@ -20,7 +20,7 @@
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { calmMotion } from './browser.js';
+import { calmMotion, density } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
@@ -386,7 +386,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = false;
     if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = density();
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       sizeCanvas(canvas, w, h);
       rectW = rect.width; rectH = rect.height;

@@ -12,6 +12,7 @@ import {
   levelLevers, reasons, baseIters, learnedTier, releaseReason, skipEvidence, windowTrigger, stepDownRate, tierCeiling, motionCeiling,
   anticipatedTier,
 } from './plan-governor.js';
+import { nowMs } from './browser.js';
 
 // (the detection, the classification and the preset keep the names this module gave them)
 export { detectGovernorDevice, readGlRenderer, classifyGpu } from './device-profile.js';
@@ -48,7 +49,6 @@ export const GOVERNOR_CONSTANTS = Object.freeze({
 // (what a lever of the plan that reads nothing but the device is handed)
 const NO_FACTS = Object.freeze({});
 
-const defaultNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
 /** The level a word asks for, { mode, tier }, `auto` among them; null where it says none. */
 function levelOf(word) {
@@ -102,7 +102,7 @@ function createTierKnobs(opts, device) {
 /** Create the adaptive reduced-quality tier governor instance. */
 export function createGovernor(opts = {}) {
   const C = GOVERNOR_CONSTANTS;
-  const nowFn = typeof opts.now === 'function' ? opts.now : defaultNow;
+  const nowFn = typeof opts.now === 'function' ? opts.now : nowMs;
   const timeOf = (t) => (Number.isFinite(t) ? t : nowFn());
   const onTierChange = typeof opts.onTierChange === 'function' ? opts.onTierChange : null;
   const device = createGovernorDevice(opts);

@@ -1,6 +1,8 @@
 // page-shot.js — the Pattern as a picture: what the pane shows, drawn anew where it is behind, and its canvases laid on
 // white in the order the page lays them. For the page's API (page-api.js), and so for the checks.
 
+import { density } from './browser.js';
+
 export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid }) {
   const { stage2, page, pane, paneBridge, disc, fluid, fluidy, isDark, flushSlide, ensureGeoFresh, paneBuild, pageFidelity } = deps;
 
@@ -8,7 +10,7 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
     const preScene = flushSlide(false);
     ensureGeoFresh();
     if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
-    const box = stage2.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1), o = document.createElement('canvas');
+    const box = stage2.getBoundingClientRect(), k = density(), o = document.createElement('canvas');
     o.width = Math.max(2, Math.round(box.width * k)); o.height = Math.max(2, Math.round(box.height * k));
     const g = o.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, o.width, o.height);

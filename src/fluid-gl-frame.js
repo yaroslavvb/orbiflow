@@ -12,6 +12,7 @@ import { turnAngle } from './gl-math.js';
 import * as fluidPlan from './plan-fluid.js';
 import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf } from './fluid-gl-render.js';
 import { UHP_ID } from './chart-ids.js';
+import { nowMs } from './browser.js';
 
 /** A caller that has placed the picture itself says where: its centre and its radius. */
 function placeAsAsked(G, args) {
@@ -223,7 +224,7 @@ export function installFrame(ctx) {
     const { before, shut, cx, cy } = frame;
     // (the step of the frame drawn before: none after rest, which is a frame drawn sharp, or no frame for as long as
     //  the pane's own shutter takes for rest, chain-gl.js stepBefore)
-    const drawnAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const drawnAt = nowMs();
     let px = drawnAt - ctx.stepNowAt <= 6.5 * 1000 / 60 ? ctx.stepNowPx : 0;
     // The soft end looks back along this step. A pinch reversal, pivot jump, or a
     // transition between zoom and pan cannot extend into the old path. A pivot that

@@ -11,6 +11,7 @@ import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
+import { density } from './browser.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -115,7 +116,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     }
     const box = stage2.getBoundingClientRect();
     if (!box.width || !box.height || (!cell.disc && !disc.scaleE)) return;
-    const size = Math.min(2048, Math.round(box.width * Math.min(2, window.devicePixelRatio || 1)));
+    const size = Math.min(2048, Math.round(box.width * density()));
     if (!tile) {
       tile = document.createElement('canvas');
       ctx = tile.getContext('2d', { alpha: false });

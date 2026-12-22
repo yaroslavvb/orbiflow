@@ -12,6 +12,7 @@ import { sceneSphere } from './sphere.js';
 import { ordersOf } from './scene-by-feature.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
+import { density } from './browser.js';
 
 const NOOP_GPU = () => {};
 
@@ -143,7 +144,7 @@ export function createPageDraw2Sphere(deps, {
   /** The marks of the view at rest are made ahead, so that a turn that begins finds them. */
   function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
     const box = disc.rect();
-    const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const dpr = density();
     // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
     const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}`;
     if (!firstRestOf(warmKey)) return;

@@ -2,7 +2,7 @@
 // since the frame before, and what of that way its renderer exposed.
 //   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest
 
-import { nowMs } from './browser.js';
+import { nowMs, density } from './browser.js';
 
 /**
  * Compute CSS-pixel step & zoom delta between two 3D camera orientations (`q`, `zoom`, viewport `w x h`).
@@ -83,7 +83,7 @@ export function ghostExposureFields(snap, stepPx) {
  * that wherever the renderer caps its pixels (a 921 px pane drawn 1588 wide read as 794).
  */
 function cssSize(el, rect) {
-  const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
+  const dpr = density();
   const side = (client, buffer, box, plain) => (client > 0 ? client : buffer > 0 ? buffer / dpr : box > 0 ? box : plain);
   return { w: side(el?.clientWidth, el?.width, rect?.width, 340), h: side(el?.clientHeight, el?.height, rect?.height, 320) };
 }

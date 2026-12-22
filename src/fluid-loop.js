@@ -35,6 +35,7 @@ import { createFluidPaint } from './fluid-paint.js';
 import { createFluidFeed } from './fluid-feed.js';
 import { createFluidStep } from './fluid-step.js';
 import { createFluidTold } from './fluid-told.js';
+import { density } from './browser.js';
 
 export { speckCount } from './fluid-feed.js';
 export { JETS_PEN, JETS_PEN_LOOK, JETS_PEN_LEAST_PX } from './fluid-paint.js';
@@ -244,7 +245,7 @@ export function createFluidLoop(deps) {
     if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
       if (!isPrintPaused()) feed.run(stepSec);
     }
-    const drawn = wavesGL.render(wavesFrame(r.width, r.height, Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), shut, pic));
+    const drawn = wavesGL.render(wavesFrame(r.width, r.height, density(), shut, pic));
     if (!drawn) {
       loop.fluidNeedsRender = true;
       return false;
@@ -311,7 +312,7 @@ export function createFluidLoop(deps) {
     paint.flushPaintMoves();
 
     const r2 = disc.rect();
-    const dpr2 = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const dpr2 = density();
     const prevZoom = lastSeenZoom;
     const curZoom = disc && Number.isFinite(disc.zoom) ? disc.zoom : 1;
     const zooming = noteZoom(curZoom);

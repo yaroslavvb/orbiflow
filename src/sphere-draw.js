@@ -13,7 +13,7 @@ import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLift
 import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, recordMarkStat, EDGE_MIN, openChart, strokeRim } from './paint-2d.js';
 import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
-import { calmMotion } from './browser.js';
+import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
 import { STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
@@ -1286,7 +1286,7 @@ function layPeirceOverlay(ctx, p, C, cache) {
   const { G, o, ground, ink, dark } = p, { W, H, cx, cy, S, ox, oy } = G;
   const periodPx = PEIRCE_PERIOD * S;
   if (typeof document === 'undefined' || !(periodPx >= 32 && periodPx <= 2400)) return false;
-  const rawDpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+  const rawDpr = density();
   const tileDpr = Math.min(rawDpr, 1536 / periodPx);
   const tW = Math.max(16, Math.round(periodPx * tileDpr));
   const colKey = Array.isArray(o.colors) ? o.colors.join(',') : '';

@@ -9,6 +9,7 @@ import { isSphereDiscChart } from './sphere-chart.js';
 import { cornerFrom } from './chart-common.js';
 import { deepKey } from './print-canvas.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
+import { density } from './browser.js';
 
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
 
@@ -60,7 +61,7 @@ export function createPageBareFluid({
   function bareFluidRimKeyFor() {
     const m = page.view.m;
     const box = disc.rect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = density();
     const chartNow = chartOnDisc();
     const patZoom = getPatZoom();
     const noRim = !m || m.kind === 'B'

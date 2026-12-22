@@ -18,6 +18,7 @@
 // the surface's cusp is x → x + 1 (the height is s = ln y); beyond a cuff r·p = −sinh(the distance from it).
 
 import { bindTex2D, setTexParams } from './gl-utils.js';
+import { smoothstep } from './gl-math.js';
 
 /** The heights in a cusp between which the ink goes out, within `CORE_S_MAX` (1.25) so `tc` cusps do not clip at the 0.60..0.95 handoff band. */
 export const TIP_INK = [0.95, 1.25];
@@ -31,9 +32,8 @@ const VEIL_RES = 512;
 /** The value of the row `l` at the point p of the hyperboloid. */
 export const rowAt = (l, p) => l[0] * p[0] + l[1] * p[1] + l[2] * p[2];
 
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const tipShows = (v) => 1 - smooth(TIP_INK[0], TIP_INK[1], -Math.log(Math.max(1e-30, v)));
-const cuffShows = (v, flare) => 1 - smooth(flare - FLARE_FADE, flare, Math.asinh(-v));
+const tipShows = (v) => 1 - smoothstep(TIP_INK[0], TIP_INK[1], -Math.log(Math.max(1e-30, v)));
+const cuffShows = (v, flare) => 1 - smoothstep(flare - FLARE_FADE, flare, Math.asinh(-v));
 
 /** The part of the ink that is shown at the point `p` of the copied piece `d`, 0 to 1. */
 export function veilAt(d, p) {

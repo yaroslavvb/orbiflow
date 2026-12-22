@@ -14,6 +14,7 @@ import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
 import { hyperbolicDomain } from './fluid-domain-hyp.js';
 import { kernelDomainH } from './fluid-domain-kernel.js';
+import { nowMs } from './browser.js';
 
 export { MAX_FLUID_WALLS, star238cWallSwapsFromMats, applyColorSwap };
 export { tcSigOf, tcKeySuffix, tcAddressText, domainShapeKey } from './fluid-domain-key.js';
@@ -28,7 +29,6 @@ export { unimodularLatticeRemap, tcLatticeRemap } from './fluid-domain-remap.js'
 // (an assignment that the fluid could not take on a piece of surface: on the same surface reshaped it is tried again
 // only now and then, so that a slider does not wait for a piece that will not be made)
 let tcRefused = null, tcRetryMs = 350;
-const tcNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 /** How long a refused assignment waits before it is tried on the surface reshaped (ms; 0: every time, as the tests want it). */
 export const tcSetRetryMs = (ms) => { tcRetryMs = Math.max(0, Number(ms) || 0); };
 
@@ -77,13 +77,13 @@ export function buildFluidDomain(model) {
   base.tcSig = sig;
   if (!tcApplies(sig)) return base;
   const uid = tcUid();
-  const refuse = (problem) => { tcSetInfo({ sig, problem, index: 1 }); tcRefused = { sig, uid, key: base.key, at: tcNow() }; return base; };
-  if (tcRefused && tcRefused.sig === sig && tcRefused.uid === uid && tcRefused.key !== base.key && tcNow() - tcRefused.at < tcRetryMs) return base;
+  const refuse = (problem) => { tcSetInfo({ sig, problem, index: 1 }); tcRefused = { sig, uid, key: base.key, at: nowMs() }; return base; };
+  if (tcRefused && tcRefused.sig === sig && tcRefused.uid === uid && tcRefused.key !== base.key && nowMs() - tcRefused.at < tcRetryMs) return base;
   if (model.st && model.st.colorSym) return refuse('This surface has a colouring of its own.');
   const link = tcLinkOf(model);
   let plan;
   try { plan = tcPlan(base, sig, link); } catch { return refuse('The offsets could not be worked out on this surface.'); }
-  if (!plan) { if (tcInfo().sig === sig && tcInfo().problem) tcRefused = { sig, uid, key: base.key, at: tcNow() }; return base; }
+  if (!plan) { if (tcInfo().sig === sig && tcInfo().problem) tcRefused = { sig, uid, key: base.key, at: nowMs() }; return base; }
   tcRefused = null;
   if (plan.kind === 'S') return plan.domain;
   if (plan.kind === 'E') {

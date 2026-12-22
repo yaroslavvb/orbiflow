@@ -32,7 +32,7 @@ import { createPainters } from './pane-painters.js';
 import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
-import { nowMs } from './browser.js';
+import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D } from './disc-paint-2d.js';
@@ -472,7 +472,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     rectDirty = false;
     const nextOpenW = openCanvasBounds(canvas, r.width, r.height).openW;
     if (sizeDirty || Math.abs(r.width - W) > 0.25 || Math.abs(r.height - H) > 0.25 || Math.abs(nextOpenW - openW) > 0.25) {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = density();
       const w = screenPx(r.width), h = screenPx(r.height);
       sizeCanvas(canvas, w, h);
       W = r.width; H = r.height; openW = nextOpenW;

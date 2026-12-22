@@ -1,5 +1,5 @@
 // browser.js — What any file may ask of the browser it runs in: the time, whether the reader wants less motion, where the
-// keys go, and what points at the window. Asked anew at each call, and answered where there is no browser too (the worker, Node).
+// keys go, what points at the window, and how fine its pixels are. Asked anew at each call, and answered where there is no browser too (the worker, Node).
 
 /** The time in ms, on the page's own clock (the day's, where there is none). */
 export const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
@@ -15,3 +15,6 @@ export const coarsePointer = () => typeof window !== 'undefined' && typeof windo
 /** Whether this is a screen for fingers: a coarse pointer, or touch points and no fine pointer. */
 export const touchScreen = () => coarsePointer()
   || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
+
+/** The page's canvases have this many pixels to a css pixel: the screen's own, two at most. */
+export const density = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);

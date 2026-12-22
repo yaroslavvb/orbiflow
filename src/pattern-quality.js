@@ -1,6 +1,8 @@
 // pattern-quality.js — The pattern's picture where no flow draws it: its resolution and its painter's switches of quality, frame by frame, and the
 // look at its canvas.
 
+import { density } from './browser.js';
+
 const above0 = (v) => Number.isFinite(v) && v > 0;
 
 export function createPatternQuality({
@@ -27,7 +29,7 @@ export function createPatternQuality({
     if (!ls && !above0(li.ppt)) {
       if (path === 'domain-gl' && above0(bInfo?.atlasPpt)) ppt = Math.max(ppt, 1 / bInfo.atlasPpt);
       if (page.view.m?.kind === 'S' && path === 'sphere-gl' && faceSize > 0 && rpx > 0) {
-        const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
+        const dpr = density();
         ppt = Math.max(ppt, (2 * rpx * dpr) / faceSize);
       }
     }
