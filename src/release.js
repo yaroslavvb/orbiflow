@@ -79,6 +79,21 @@ export function createStepClock(start) {
 /** An event's own time (ms, on the page's clock); the clock's, where an event tells none. */
 export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof performance !== 'undefined' ? performance.now() : 0));
 
+/**
+ * A finger's pace along `axis` ('x' or 'y') as it lets go, px a millisecond, from its last points [{ x or y, t }, ...]: over the last
+ * `span` ms of them, and over the last step alone where that took longer (a browser that is busy hands over few points). None where the
+ * finger lay still for `rest` ms before it let go (`now`: when it did, or null).
+ */
+export function fingerPace(points, axis, span, rest, now) {
+  if (!points || points.length < 2) return 0;
+  const last = points[points.length - 1];
+  if (now !== null && now - last.t > rest) return 0;
+  let first = points[points.length - 2];
+  for (let i = points.length - 3; i >= 0; i--) { if (last.t - points[i].t > span) break; first = points[i]; }
+  const dt = last.t - first.t;
+  return dt > 0 ? (last[axis] - first[axis]) / dt : 0;
+}
+
 /** When a hand was at a place of its trail: by the event's own time (s); the page's (t) where the place has none, as a pair's. */
 const when = (q) => (Number.isFinite(q.s) ? q.s : q.t);
 

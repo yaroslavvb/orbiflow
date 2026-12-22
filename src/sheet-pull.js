@@ -1,6 +1,7 @@
 // sheet-pull.js — Touch pull-down gesture recognizer and sheet/board follower for modal drawers.
 
 import { nowMs } from './browser.js';
+import { fingerPace } from './release.js';
 
 export const PULL = {
   slop: 10,        // px a finger may wander before the pull is told from a tap
@@ -45,20 +46,8 @@ export function pullEnd(s, p, state, height, v = 0, P = PULL) {
   return 'back';
 }
 
-/**
- * The finger's pace downward, px a millisecond, from its last points [{ y, t }, ...]: over the last 100 ms of them,
- * and over the last step alone where that took longer (a browser that is busy hands over few points). With `now`
- * (when the finger let go): none where the finger lay still for `rest` ms before that.
- */
-export function pullPace(points, span = 100, now = null, rest = 80) {
-  if (!points || points.length < 2) return 0;
-  const last = points[points.length - 1];
-  if (now !== null && now - last.t > rest) return 0;
-  let first = points[points.length - 2];
-  for (let i = points.length - 3; i >= 0; i--) { if (last.t - points[i].t > span) break; first = points[i]; }
-  const dt = last.t - first.t;
-  return dt > 0 ? (last.y - first.y) / dt : 0;
-}
+/** The finger's pace downward, px a millisecond, over its last 100 ms (release.js, fingerPace). */
+export const pullPace = (points, span = 100, now = null, rest = 80) => fingerPace(points, 'y', span, rest, now);
 
 /**
  * A sheet that follows a finger pulled down on it, and goes when the finger lets go far enough down.

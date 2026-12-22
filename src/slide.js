@@ -1,5 +1,6 @@
 // slide.js — Sliding board transitions with shutter-width motion blur and critically-damped catalog glides.
 import { clamp01 } from './gl-math.js';
+import { fingerPace } from './release.js';
 
 export const SLIDE = Object.freeze({ ms: 300, shutter: 0.3, most: 16, least: 0.35, far: 0.3, drag: 0.3, through: 400, stall: 50 });
 
@@ -225,17 +226,5 @@ export function glideThrift(want, top, P = GLIDE) {
   const one = top > 0 ? Math.max(P.steps[0], top / 2) : 0;
   return one > 0 && want >= one ? one : 0;
 }
-/**
- * A finger's pace across as it lets go, px a millisecond, from its last points [{ x, t }, ...]: over the last
- * P.span ms of them, and over the last step alone where that took longer. None where the finger lay still for
- * P.rest ms before it let go (`now`: when it did).
- */
-export function slidePace(points, now = null, P = GLIDE) {
-  if (!points || points.length < 2) return 0;
-  const last = points[points.length - 1];
-  if (now !== null && now - last.t > P.rest) return 0;
-  let first = points[points.length - 2];
-  for (let i = points.length - 3; i >= 0; i--) { if (last.t - points[i].t > P.span) break; first = points[i]; }
-  const dt = last.t - first.t;
-  return dt > 0 ? (last.x - first.x) / dt : 0;
-}
+/** A finger's pace across as it lets go, px a millisecond (release.js, fingerPace). */
+export const slidePace = (points, now = null, P = GLIDE) => fingerPace(points, 'x', P.span, P.rest, now);
