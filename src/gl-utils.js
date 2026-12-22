@@ -412,29 +412,6 @@ export function fitTarget(gl, T, w, h) {
   return whole;
 }
 
-/** What a painter with no timer of its own tells the page's meter: how the card's queue stands, by its fences
- *  (gpu-monitor.js), and, for the painter to fill in, what its last picture asked of the card. */
-export function fenceMetrics(source, fence, gpuFrameSeq) {
-  const fst = fence.stats();
-  return {
-    source,
-    gpuGeneration: fst.generation,
-    gpuFrameSeq,
-    gpuMs: null, gpuMsP95: null, gpuMsMax: null,
-    gpuInFlight: fst.inFlight,
-    gpuQueueMs: +fst.queueMs.toFixed(2),
-    gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
-    lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
-    gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
-    gpuOldestFenceSeq: fst.oldestFenceSeq,
-    fboPasses: 0, drawCalls: 0,
-    totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
-    shutTaps: 0,
-    renderW: 0, renderH: 0,
-    timerSupported: false,
-  };
-}
-
 /** The bound texture read along up to `most` places of a slant, where the card can (`ext`: its EXT_texture_filter_anisotropic, or null). */
 export function setAnisotropy(gl, target, ext, most) {
   if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));

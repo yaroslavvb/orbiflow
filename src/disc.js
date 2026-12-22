@@ -32,6 +32,7 @@ import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
 import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
 import { flag } from './flags.js';
+import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
@@ -112,10 +113,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!euclidUploadTex) {
       euclidUploadTex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, euclidUploadTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      setTexParams(gl, gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     } else {
       gl.bindTexture(gl.TEXTURE_2D, euclidUploadTex);
     }
@@ -475,7 +473,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (sizeDirty || Math.abs(r.width - W) > 0.25 || Math.abs(r.height - H) > 0.25 || Math.abs(nextOpenW - openW) > 0.25) {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = screenPx(r.width), h = screenPx(r.height);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      sizeCanvas(canvas, w, h);
       W = r.width; H = r.height; openW = nextOpenW;
       zoomShiftX = 0; zoomShiftY = 0;
       syncCenter();
@@ -1293,10 +1291,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           ringFullCanvas = document.createElement('canvas');
           ringFullCtx = ringFullCanvas.getContext('2d');
         }
-        if (ringFullCanvas.width !== wFull || ringFullCanvas.height !== hFull) {
-          ringFullCanvas.width = wFull;
-          ringFullCanvas.height = hFull;
-        }
+        sizeCanvas(ringFullCanvas, wFull, hFull);
         ringFullCtx.setTransform(wFull / W, 0, 0, hFull / H, 0, 0);
         ringFullCtx.clearRect(0, 0, W, H);
         drawEuclidProjected(ringFullCtx, { ...euclidBaseOpts, lod: 0, isFluid: false, overlayOnly: false });

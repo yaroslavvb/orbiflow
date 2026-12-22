@@ -40,8 +40,8 @@ import { ROLL_VERTEX, setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, createTex2D } from './gl-utils.js';
-import { createGpuFenceTracker } from './gpu-monitor.js';
+import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, createTex2D, sizeCanvas } from './gl-utils.js';
+import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
@@ -528,20 +528,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { p: prog, u };
   };
   const NOOP_GPU = () => {};
-  const gl3SyncPx = new Uint8Array(4);
-  const gl3Finish = () => {
-    try {
-      if (gl && (!gl.isContextLost || !gl.isContextLost())) {
-        if (typeof gl.finish === 'function') gl.finish();
-        if (typeof gl.readPixels === 'function') {
-          const prevFb = typeof gl.getParameter === 'function' ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
-          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gl3SyncPx);
-          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
-        }
-      }
-    } catch { /* context lost */ }
-  };
+  const gl3Finish = () => finishGl(gl);
   const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
   const spanMesh = spanOf('gl3.mesh'), spanDraw = spanOf('gl3.draw'), spanBlur = spanOf('blur'), spanLabels = spanOf('gl3.labels');
   const contextLost = () => typeof gl.isContextLost === 'function' && gl.isContextLost();
@@ -646,25 +633,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.resetGpuMonitor = () => { if (gpuFence) gpuFence.reset(); };
   S.getGpuMetrics = () => {
     if (!gpuFence) return null;
-    const fst = gpuFence.stats();
-    return {
-      source: 'gl3',
-      gpuGeneration: fst.generation,
-      gpuFrameSeq,
-      gpuMs: null, gpuMsP95: null, gpuMsMax: null,
-      gpuInFlight: fst.inFlight,
-      gpuQueueMs: +fst.queueMs.toFixed(2),
-      gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
-      lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
-      gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
-      gpuOldestFenceSeq: fst.oldestFenceSeq,
-      fboPasses: smeared ? Math.max(1, lastK) : 0,
-      drawCalls: draws > 0 ? 1 : 0,
-      totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
-      shutTaps: lastTaps || 0,
-      renderW: canvas?.width || 0, renderH: canvas?.height || 0,
-      timerSupported: false,
-    };
+    const m = fenceMetrics('gl3', gpuFence, gpuFrameSeq);
+    m.fboPasses = smeared ? Math.max(1, lastK) : 0; m.drawCalls = draws > 0 ? 1 : 0;
+    m.shutTaps = lastTaps || 0;
+    m.renderW = canvas?.width || 0; m.renderH = canvas?.height || 0;
+    return m;
   };
   let pvbCap = 0, prevPvbCap = 0, pibCap = 0;
   let prevPn = 0, prevPi = 0, prevTopo = 0, topoMatches = false;
@@ -730,7 +703,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      sizeCanvas(canvas, w, h);
       rectW = rect.width; rectH = rect.height;
       sizeDirty = false;
     }

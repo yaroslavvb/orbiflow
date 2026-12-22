@@ -1,6 +1,6 @@
 // page-disc.js — the pattern's engine (disc.js) as the page has it: what a tap, a drag, a turn, a pinch and a brush on the
 // pattern do to the page.
-//   chainGlOf(disc), finishGl(gl)   the pattern's WebGL context, and a wait until its card is through: for the meters
+//   chainGlOf(disc)   the pattern's WebGL context, for the meters
 
 import { request, later } from './loop.js';
 import { createDisc } from './disc.js';
@@ -72,18 +72,4 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
 export const chainGlOf = (disc) => {
   const cgl = disc && disc.getChainGL ? disc.getChainGL() : null;
   return cgl && typeof cgl.peekGL === 'function' ? cgl.peekGL() : null;
-};
-
-const syncPx = new Uint8Array(4);
-export const finishGl = (gl) => {
-  if (!gl || (gl.isContextLost && gl.isContextLost())) return;
-  try {
-    if (typeof gl.finish === 'function') gl.finish();
-    if (typeof gl.readPixels === 'function') {
-      const prevFb = typeof gl.getParameter === 'function' ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
-      if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
-      if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
-    }
-  } catch { /* context lost */ }
 };

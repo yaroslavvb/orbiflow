@@ -25,8 +25,8 @@
 // elliptic integral, which this pass does not have.)
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
-import { createGpuFenceTracker } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, fenceMetrics, sizeCanvas } from './gl-utils.js';
+import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
+import { SHUTTER_LIGHT_GLSL, linkProgram, setTexParams, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 
 const VERT = `

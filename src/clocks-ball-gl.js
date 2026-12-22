@@ -28,10 +28,10 @@
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, fenceMetrics, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
-import { createGpuFenceTracker } from './gpu-monitor.js';
+import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 
 /** The baked scroll lies on a square this far either way from its middle (it reaches 1), and has so many places a side. */
 export const BAKE_HALF = 1.16;

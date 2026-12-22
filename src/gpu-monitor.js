@@ -83,6 +83,44 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
   };
 }
 
+const syncPx = new Uint8Array(4);
+/** Wait until the card is through with what `gl` was asked: a pixel is read back from the canvas (for the meters). */
+export function finishGl(gl) {
+  if (!gl || (gl.isContextLost && gl.isContextLost())) return;
+  try {
+    if (typeof gl.finish === 'function') gl.finish();
+    if (typeof gl.readPixels === 'function') {
+      const prevFb = typeof gl.getParameter === 'function' ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
+      if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
+      if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+    }
+  } catch { /* context lost */ }
+}
+
+/** What a painter with no timer of its own tells the page's meter: how the card's queue stands, by its `fence`
+ *  (createGpuFenceTracker), and, for the painter to fill in, what its last picture asked of the card. */
+export function fenceMetrics(source, fence, gpuFrameSeq) {
+  const fst = fence.stats();
+  return {
+    source,
+    gpuGeneration: fst.generation,
+    gpuFrameSeq,
+    gpuMs: null, gpuMsP95: null, gpuMsMax: null,
+    gpuInFlight: fst.inFlight,
+    gpuQueueMs: +fst.queueMs.toFixed(2),
+    gpuQueueMsMax: +fst.queueMsMax.toFixed(2),
+    lifetimeGpuQueueMsMax: +fst.lifetimeQueueMsMax.toFixed(2),
+    gpuFenceSeq: fst.fenceSeq, gpuFencePollSeq: fst.pollSeq, gpuFenceGen: fst.generation,
+    gpuOldestFenceSeq: fst.oldestFenceSeq,
+    fboPasses: 0, drawCalls: 0,
+    totalCompiles: 0, totalFboAllocs: 0, compiles: 0, fboAllocs: 0,
+    shutTaps: 0,
+    renderW: 0, renderH: 0,
+    timerSupported: false,
+  };
+}
+
 /** Re-entrant WebGL2 frame GPU timer, GL call counter, and fence-queue monitor. */
 export function createGpuFrameMonitor(targetGl, {
   source = 'chain-gl', everyNthMoving = 1, ringSize = GPU_QUERY_RING_SIZE, historySize = GPU_MS_HISTORY_SIZE,
