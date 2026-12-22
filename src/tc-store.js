@@ -120,7 +120,7 @@ export function tcEffective(a = state) {
  */
 export function tcText(a = state) {
   if (tcIsPlain(a)) return '';
-  const k = Math.max(a.col.length, a.time.length, a.perms.length, revOf(a).length), im = tcImages(a, k);
+  const im = tcImages(a), k = im.length;
   const parts = [];
   if (a.set) parts.push('g' + a.set);
   if (a.n > 1 && im.some((v) => v.p.some((x, i) => x !== i))) {

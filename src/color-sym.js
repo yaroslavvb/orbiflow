@@ -95,6 +95,18 @@ export function wallDistances(domain, q) {
   return (domain.walls || []).map(({ w }) => (q2 * w[2] - q[0] * w[0] - q[1] * w[1] - q2) / Math.sqrt(Math.max(1e-12, 2 * (w[2] - 1))));
 }
 
+/** A slot for each of `pools`, the slots it may have (none: `emptyFallback`): one no other has, as long as there is one. */
+function assignConstrainedSlots(pools, emptyFallback) {
+  const order = pools.map((_, i) => i).sort((x, y) => (pools[x].length || 4) - (pools[y].length || 4) || x - y);
+  const used = new Set(), out = new Array(pools.length).fill(0);
+  for (const i of order) {
+    const pool = pools[i].length ? pools[i] : emptyFallback, free = pool.filter((s) => !used.has(s));
+    out[i] = free.length ? free[0] : pool[0];
+    used.add(out[i]);
+  }
+  return out;
+}
+
 /**
  * The slots of the jets and wells of a kaleidoscope with a colour symmetry (jets.js, buildJets).
  *
@@ -108,17 +120,6 @@ export function wallDistances(domain, q) {
  *
  * Returns { jets: [slot…], walls: [the wall each jet runs beside, or -1…], wells: [slot…] }.
  */
-function assignConstrainedSlots(pools, emptyFallback) {
-  const order = pools.map((_, i) => i).sort((x, y) => (pools[x].length || 4) - (pools[y].length || 4) || x - y);
-  const used = new Set(), out = new Array(pools.length).fill(0);
-  for (const i of order) {
-    const pool = pools[i].length ? pools[i] : emptyFallback, free = pool.filter((s) => !used.has(s));
-    out[i] = free.length ? free[0] : pool[0];
-    used.add(out[i]);
-  }
-  return out;
-}
-
 export function slotsFor(domain, jets, wells = []) {
   const swaps = (domain.walls || []).map((w) => w.colorSwap || 0);
   const beside = jets.map((j) => {
