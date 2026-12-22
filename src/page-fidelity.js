@@ -1,17 +1,11 @@
-// page-fidelity.js — Meter, governor, fidelity tracking, skip-log telemetry, and idle-sleep controller for page.js.
+// page-fidelity.js — The host of the page's meters: after each frame, what was drawn is measured step by step and told to the tracker, the governor
+// and the episodes' logger.
 
 import { createGovernor, readGlRenderer } from './governor.js';
 import { isRadialChart } from './radial-chart.js';
 import { getKnobs } from './knobs.js';
-import { createPageMeter, isLocalDevHost, QUALITY_TRANSITION_KINDS } from './page-meter.js';
+import { createPageMeter, QUALITY_TRANSITION_KINDS } from './page-meter.js';
 import { computeCameraFidelityMotion, discMaskFor } from './fidelity.js';
-import { watchViewportFidelity } from './viewport-fidelity.js';
-import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from './skip-log.js';
-import { createIdleSleepController, parseIdleSleepMs } from './idle-sleep.js';
-import { installRafGate } from './raf-gate.js';
-import { mountBuildWatch, STILL_MS } from './build-watch.js';
-import { parseSyncConfig } from './vsync.js';
-import { sigText } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { printEdges } from './ghost-model.js';
@@ -25,10 +19,11 @@ import { createPatternQuality } from './pattern-quality.js';
 import { createSurfaceQuality } from './surface-quality.js';
 import { createSceneSample } from './scene-sample.js';
 import { createPatternGhost } from './pattern-ghost.js';
+import { startPageTelemetry } from './page-telemetry.js';
 
 export function createPageFidelity(deps) {
   const {
-    rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, p2El = null, zipcEl = null, unfcEl = null, isDark,
+    rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, isDark,
     getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
     getPlayCtrl, getFluidInitStats, getFstate, getLodGov,
     getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred,
@@ -40,9 +35,10 @@ export function createPageFidelity(deps) {
   const fluidMotion = (fluid) => fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.();
   const paintMode = () => !!(((fluidy() || getFluid()?.hasOverlay?.()) && getFluid()?.isPainting?.()) || deps.isDrawPainting?.());
 
-  // What initTelemetry makes; null until then.
-  let skipLog = null, idleSleepCtrl = null, getUiFlagsFn = null, viewportWatch = null;
-  const getSkipLog = () => skipLog;
+  // What starts with the telemetry (page-telemetry.js); null until then.
+  const made = { skipLog: null, idleSleep: null, viewportWatch: null, buildWatch: null, getUiFlags: null };
+  const getSkipLog = () => made.skipLog, getUiFlags = () => (made.getUiFlags ? made.getUiFlags() : null);
+  const isAsleep = () => !!made.idleSleep?.isSleeping();
   // The pattern's streak: its last frame that moved, and the still ones since.
   let lastActiveAt = 0, idleTicks = 0;
   let frameResChanged = false;
@@ -51,15 +47,13 @@ export function createPageFidelity(deps) {
   const isClocksBallActive = (printKind) => printKind === 'clocks' && getClocksView?.()?.getGpuMetrics?.()?.source === 'clocks-ball-gl';
   const activeRenderPath = (disc, printKind) => (isClocksBallActive(printKind) ? 'clocks-ball-gl' : (disc?.renderPath?.() || ''));
 
-  const isPageHiddenNow = () => (typeof document !== 'undefined' && !!document.hidden) || !!idleSleepCtrl?.isSleeping();
+  const isPageHiddenNow = () => (typeof document !== 'undefined' && !!document.hidden) || isAsleep();
 
   const isMobileFidelityDevice = () => {
     const fi = getFluidInitStats();
     if (fi && (fi.isMobile || fi.isPhone)) return true;
-    const govSnap = governor ? governor.snapshot() : null;
-    if (govSnap && (govSnap.isTouch || govSnap.isPhone || govSnap.gpuClass === 'tablet_high' || govSnap.gpuClass === 'mobile_mid' || govSnap.gpuClass === 'mobile_low')) {
-      return true;
-    }
+    const gov = governor.snapshot();
+    if (gov.isTouch || gov.isPhone || gov.gpuClass === 'tablet_high' || gov.gpuClass === 'mobile_mid' || gov.gpuClass === 'mobile_low') return true;
     const nav = typeof navigator !== 'undefined' ? navigator : null;
     const ua = nav ? (nav.userAgent || '') : '';
     if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
@@ -90,16 +84,20 @@ export function createPageFidelity(deps) {
     const renderer = readGlRenderer(gl);
     if (!renderer) return;
     lastGlRendererSeen = renderer;
-    if (governor) {
-      governor.reclassify(gl); governor.reclassify(renderer);
-      try { setQualityNow(governor.snapshot()); } catch { /* ignore */ }
-      page.pane.knobsSnap = getKnobs();
-    }
-    if (skipLog) skipLog.refreshDevice();
+    governor.reclassify(gl); governor.reclassify(renderer);
+    try { setQualityNow(governor.snapshot()); } catch { /* ignore */ }
+    page.pane.knobsSnap = getKnobs();
+    if (made.skipLog) made.skipLog.refreshDevice();
   }
 
-  const getUiFlags = () => (getUiFlagsFn ? getUiFlagsFn() : null);
   const guests = createSurfaceGuests({ rootEl, c3El, page, getStage, getUiFlags, getUnfView: deps.getUnfView, getZipView: deps.getZipView });
+
+  /** The Surface is drawn again, but not under a guest. @returns {boolean} whether it is */
+  const redrawSurface = (why) => {
+    if (!isShown3() || guests.active()) return false;
+    deps.markDirty3?.(); getStage()?.request?.(); request(why);
+    return true;
+  };
 
   const isMovingNow = () => {
     const disc = getDisc(), playCtrl = getPlayCtrl();
@@ -117,23 +115,18 @@ export function createPageFidelity(deps) {
     getIsMobile: () => isMobileFidelityDevice(),
     isFidelitySteadyIdle: () => isFidelitySteadyIdleNow(),
     isMoving: isMovingNow,
-    requestSurfaceRedraw: () => {
-      if (isShown3() && !guests.active()) { deps.markDirty3?.(); getStage()?.request?.(); request('probe'); }
-    },
+    requestSurfaceRedraw: () => { redrawSurface('probe'); },
   });
 
   const {
-    latencyMeter, syncMon, fidelity, screenLink, looker, inTurn,
-    markViewSwitch, checkViewSwitch, maybeScheduleNonFluidProbe, maybeScheduleSurfaceProbe, clearSurfaceProbe,
-    triggerImmediateProbe, scheduleGlErrorCheck, noteGpuMetrics, ensureFidelityGlAttached,
-    scheduleFidelityReadback, clearFidelityReadbackTimer, schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency,
-    markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame, setTcDiscrepancy,
+    latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, checkViewSwitch, scheduleGlErrorCheck, noteGpuMetrics, ensureFidelityGlAttached,
+    schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency, markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
   // What the parts below tell the tracker (fidelity.js). Where it finds something in that, the meter's line is painted again and the episode hears of it.
   const tell = {
     grade() { markMetaDirty(); schedulePaintLatency(true); },
-    pop() { tell.grade(); skipLog?.onPopsChanged(); },
+    pop() { tell.grade(); made.skipLog?.onPopsChanged(); },
     /** The resolution of a picture. */
     metrics(picture, exposurePx) {
       const grade = fidelity.grade();
@@ -150,11 +143,11 @@ export function createPageFidelity(deps) {
       if (!found?.counted) return;
       markMetaDirty();
       schedulePaintLatency(found.ghostFrames === 1);
-      skipLog?.recordGhosting();
+      made.skipLog?.recordGhosting();
     },
   };
   const sceneMeters = createSceneMeters({
-    meter, c2El, isShown3, isDark, activeChart, paintMode, isPageHiddenNow, getSkipLog, getViewportWatch: () => viewportWatch,
+    meter, c2El, isShown3, isDark, activeChart, paintMode, isPageHiddenNow, getSkipLog, getViewportWatch: () => made.viewportWatch,
   });
   const pausedStars = createPausedStars({ meter, tell, isPageHiddenNow });
 
@@ -164,14 +157,13 @@ export function createPageFidelity(deps) {
   const seqOf = (fstate) => (fstate.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {});
 
   function recordFrame(stream, t, pace = null) {
-    if (idleSleepCtrl?.isSleeping()) return;
+    if (isAsleep()) return;
     meterRecordFrame(stream, t, pace);
-    if (stream === 'surface') {
-      surfaceGhosts.frame(t, pace);
-      const fstate = getFstate();
-      fstate.notifiedSurface3 = true;
-      skipLog?.noteFrameRendered(null, { pane: 'surface', ...seqOf(fstate) });
-    }
+    if (stream !== 'surface') return;
+    surfaceGhosts.frame(t, pace);
+    const fstate = getFstate();
+    fstate.notifiedSurface3 = true;
+    made.skipLog?.noteFrameRendered(null, { pane: 'surface', ...seqOf(fstate) });
   }
 
   function endStreak(stream) {
@@ -192,7 +184,7 @@ export function createPageFidelity(deps) {
       if (snap && Number.isFinite(snap.tier)) prevGovTier = snap.tier;
       if (prevTier >= 0 && snap && snap.tier !== prevTier) {
         fidelity.noteTransition('tier-change', { fromTier: prevTier, toTier: snap.tier, reason: snap.reason, mode: snap.mode, abrupt: false });
-        skipLog?.recordTierChange({
+        made.skipLog?.recordTierChange({
           kind: 'tier', fromTier: prevTier, toTier: snap.tier, reason: snap.reason,
           mode: snap.mode, gpuClass: snap.gpuClass, recentGpuSkipPct: snap.recentGpuSkipPct,
         });
@@ -355,7 +347,7 @@ export function createPageFidelity(deps) {
     if (shown2Now && (fstate.didMove || fstate.zoomChanged)) {
       // Play can turn a rosette under a fixed Riemann sphere. The view's
       // rotation alone then has zero travel, but the Euclidean step turned.
-      skipLog?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
+      made.skipLog?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
     }
     f.zoomActiveGlobal = zoomActiveGlobal; f.nonFluidZoomSettled = nonFluidZoomSettled; f.fidZoomingNow = fidZoomingNow;
     f.turnPx = turnPx; f.stepPxCombined = stepPxCombined; f.wheelActiveNow = (t - page.hand.lastWheelAt) < 220;
@@ -431,7 +423,7 @@ export function createPageFidelity(deps) {
       if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
         hadQualityTransition = true;
         if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) noteResChanged();
-        skipLog?.recordTierChange(tr);
+        made.skipLog?.recordTierChange(tr);
       }
     }
     f.hadQualityTransition = hadQualityTransition;
@@ -474,26 +466,17 @@ export function createPageFidelity(deps) {
 
   /** Which panes drew a picture, told to the episode with what the renderer counted; the loop's marks of it are taken down. */
   function noteDrawn(f) {
-    const { fstate, gpuMFrame, isFluidNow, activeDraw, shown2Now, shown3Now } = f;
-    const drewNonFluid2ThisFrame = !!fstate.drewNonFluid2; fstate.drewNonFluid2 = false;
+    const { fstate, gpuMFrame, activeDraw } = f;
     // The offscreen flat tile is an input to a single visible Surface frame.
-    const drewPattern2ThisFrame = shown2Now && !!(fstate.drewPattern2 || drewNonFluid2ThisFrame || isFluidNow || activeDraw); fstate.drewPattern2 = false;
-    const drewSurface3ThisFrame = !!fstate.drewSurface3; fstate.drewSurface3 = false;
-    const notifiedSurface3ThisFrame = !!fstate.notifiedSurface3; fstate.notifiedSurface3 = false;
-    const seqMeta = seqOf(fstate);
-    if (drewPattern2ThisFrame) {
-      skipLog?.noteFrameRendered(gpuMFrame, { pane: 'pattern', ...seqMeta });
-    }
-    if (drewSurface3ThisFrame) {
-      if (notifiedSurface3ThisFrame) {
-        if (gpuMFrame && !drewPattern2ThisFrame) skipLog?.sampleGpuMetrics(gpuMFrame);
-      } else {
-        skipLog?.noteFrameRendered(!drewPattern2ThisFrame ? gpuMFrame : null, { pane: 'surface', ...seqMeta });
-      }
-    } else if (!drewPattern2ThisFrame && gpuMFrame && shown3Now && !shown2Now && activeDraw) {
-      skipLog?.noteFrameRendered(gpuMFrame, { pane: 'surface', ...seqMeta });
-    }
-    f.drewSurface3ThisFrame = drewSurface3ThisFrame;
+    const drewPattern = f.shown2Now && !!(fstate.drewPattern2 || fstate.drewNonFluid2 || f.isFluidNow || activeDraw);
+    const drewSurface = !!fstate.drewSurface3, isTold = !!fstate.notifiedSurface3, seq = seqOf(fstate), log = made.skipLog;
+    fstate.drewPattern2 = fstate.drewNonFluid2 = fstate.drewSurface3 = fstate.notifiedSurface3 = false;
+    // (the count goes with one pane, the pattern's where both drew)
+    const count = drewPattern ? null : gpuMFrame;
+    if (drewPattern) log?.noteFrameRendered(gpuMFrame, { pane: 'pattern', ...seq });
+    if (drewSurface && isTold) { if (count) log?.sampleGpuMetrics(count); }
+    else if (drewSurface || (count && f.shown3Now && activeDraw)) log?.noteFrameRendered(count, { pane: 'surface', ...seq });
+    f.drewSurface3ThisFrame = drewSurface;
   }
 
   /** A look at the canvas of each pane that drew (a flow's own was looked at as it was sampled). */
@@ -516,13 +499,13 @@ export function createPageFidelity(deps) {
     const fidGradeNow = fidelity.grade();
     if (fidGradeNow !== prevFidGrade) {
       prevFidGrade = fidGradeNow;
-      skipLog?.noteGrade(fidGradeNow, fidelity.ppt());
+      made.skipLog?.noteGrade(fidGradeNow, fidelity.ppt());
     }
   }
 
   /** After each frame of the loop: what was drawn is measured, one step after another. */
   function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
-    if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
+    if (isAsleep()) return { isFluidNow: false, lastActiveAt, idleTicks };
     const f = frameOf(ctx, blurNow, activeDraw, camAcc.fid);
     noteStreak(f);
     governor.sample(f.t, skipRuns, { isFluid: fluidy() });
@@ -547,209 +530,32 @@ export function createPageFidelity(deps) {
     return { isFluidNow: f.isFluidNow, lastActiveAt, idleTicks };
   }
 
-  function initTelemetry(tDeps) {
-    const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt, getCatalogOpenSnap, getUiFlags, onSleep, onWake } = tDeps;
-    getUiFlagsFn = typeof getUiFlags === 'function' ? getUiFlags : null;
-    if (fidelity.ppt() === null) {
-      if (isShown3() && !isShown2()) {
-        surfaceQuality.sample({ stage: getStage(), m: page.view.m, print: page.print, fluid: getFluid() });
-      } else if (fluidy()) {
-        const fl0 = getFluid();
-        const fm0 = fl0 && !(fl0.isWaves && fl0.isWaves()) ? fl0.getFidelityMetrics?.() : null;
-        if (fm0) fidelity.sampleMetrics(fm0);
-        else if (fl0?.isWaves?.()) waves.sample(fl0);
-        else fidelity.sampleMetrics({ ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
-      } else {
-        patternQuality.sampleNonFluidFidelity();
-      }
+  /** The resolution before any frame was measured, for an episode that begins with none. */
+  function sampleFirst() {
+    const fluid = getFluid();
+    if (isShown3() && !isShown2()) surfaceQuality.sample({ stage: getStage(), m: page.view.m, print: page.print, fluid });
+    else if (!fluidy()) patternQuality.sampleNonFluidFidelity();
+    else if (fluid?.isWaves?.()) waves.sample(fluid);
+    else {
+      fidelity.sampleMetrics(fluid?.getFidelityMetrics?.()
+        || { ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
     }
-    skipLog = createSkipLogger({
-      ...sceneMeters.own,
-      getVisiblePanes: () => viewportWatch?.visiblePanes?.(isShown2(), isShown3()) ?? 'unknown',
-      app, defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT, search, hash,
-      getSync: () => syncStats(), getSyncCursor: () => syncMon.cursor(),
-      getSyncWindowMax: (since, opts) => syncMon.windowMax(since, opts),
-      getPresentation: syncMon.getPresentation, resetPresentation: syncMon.resetPresentation,
-      getLatency: () => latencyMeter.stats(),
-      getEpisodeLatency(opts) {
-        if (!sceneMeters.isReplaying()) return latencyMeter.episodeStats(opts);
-        // The paused logger can still flush locally. The trace owns the
-        // counters until it ends, even across normal episode boundaries.
-        if (opts?.reset && opts.endView) latencyMeter.breakStreak();
-        return null;
-      },
-      getPerfStages: () => perf.summary(180).stages,
-      getFidelity: () => fidelity.get({ episode: true }),
-      readFidelityGrade: fidelity.readFidelityGrade,
-      resetImageWindow: fidelity.resetImageWindow,
-      resetFidelityWindow() { fidelity.resetReportWindow(); viewportWatch?.check(); },
-      getGhostWindowMax: (since, opts) => fidelity.ghostWindowMax(since, opts),
-      getGovernor: () => governor?.snapshot() || null, getMarkFace: () => meterFace().text,
-      getSkipMeter: meter.getSkipMeter, resetSkipMeterWindow: meter.resetSkipMeterWindow,
-      getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: () => getFluid()?.stats?.() || null,
-      getFluidMotion: () => fluidMotion(getFluid()),
-      getZoom: () => page.view.patZoom, getWheelKind: () => getDisc()?.wheelKind?.() || '',
-      getPlaySummary: () => getPlayCtrl()?.playSummary?.() || null, getPaintState: () => getFluid()?.painted?.() || null,
-      getUiState: () => {
-        const d = getDisc(), r2 = d?.rect?.(), catSnap = getCatalogOpenSnap(), ui = getUiFlags(), fl = getFluid();
-        return {
-          mainTab: ui.mainTab, theme: isDark() ? 'dark' : 'light', framed: !!ui.framedElsewhere,
-          marksOn: ui.marksOn, full: !!ui.full, visc: ui.visc, multiscale: ui.multiscale,
-          fluidMode: fluidy() ? (fl.getMode() || '') : '', toplineOn: !meter.isToplineOff(),
-          ...meter.toplineReading(),
-          cssPx: r2?.width > 0 ? `${Math.round(r2.width)}x${Math.round(r2.height)}` : '',
-          catalogOpen: !!catSnap, catalogCat: catSnap?.cat || '',
-          printMenuOpen: !!ui.printMenuOpen, printTuning: !!ui.printTuning, viewsNoteOpen: !!ui.viewsNoteOpen,
-          infoOpen: !!ui.infoOpen, zipOpen: !!ui.zipOpen, unfoldOpen: !!ui.unfoldOpen,
-          focused: typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? !!document.hasFocus() : undefined,
-          hidden: typeof document !== 'undefined' ? !!document.hidden : undefined,
-          idleSleep: !!idleSleepCtrl?.isSleeping(),
-        };
-      },
-      getBuildId: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD__ ? String(window.__ORBIFLOW_BUILD__) : ''),
-      getBuildTs: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_TS__ ? String(window.__ORBIFLOW_BUILD_TS__) : (typeof globalThis !== 'undefined' && globalThis.__ORBIFLOW_BUILD_TS__ ? String(globalThis.__ORBIFLOW_BUILD_TS__) : '')),
-      getBuildMark: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_MARK__ ? String(window.__ORBIFLOW_BUILD_MARK__) : ''),
-      getAddressHash: () => { const last = page.layout.addrLast; return last ? '#' + last : (typeof location !== 'undefined' ? (location.hash || '') : ''); },
-      getView: () => {
-        const m = page.view.m, print = page.print, fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
-        return {
-          sig: m ? sigText(m) : '', kind: m ? m.kind : '', print: print.surfacePrint || print.kind, chart: m ? activeChart() : '',
-          mode: ui.unfoldOpen ? 'unfold' : ui.zipOpen ? 'zip' : ui.full ? 'full' : (fluidy() && !print.surfacePrint ? fl.getMode() : ui.mainTab),
-          jetsLook: print.kind === 'jets' ? (fl.getJetsLook() || '') : '', zoom: page.view.patZoom,
-          tier: governor ? governor.tier : 0, toy: !!ui.toy, decomposing: !!ui.decomposing,
-          surfaceView: ui.surfaceView,
-          playing: pc.getPlay()?.kind === 'go', url: typeof location !== 'undefined' ? (location.hash || '') : '',
-        };
-      },
-      getDeviceClass: () => governor?.snapshot()?.gpuClass || '',
-      getGpuMetrics: () => activeGpuMetrics(),
-      getSurfaceStats: surfaceQuality.getStats,
-      onTabReturn: (info) => {
-        if (!info) return;
-        const print = page.print;
-        fidelity.suppress(450);
-        fidelity.recordAnomaly(info.kind || (info.reload ? 'tab-return-reload' : 'tab-return'), {
-          tabReturnMs: Number.isFinite(info.hiddenMs) ? Math.round(info.hiddenMs) : 0,
-          severity: info.reload ? 'high' : 'low', source: print ? print.kind : '',
-        });
-        if (isShown3() && !guests.active()) { deps.markDirty3?.(); getStage()?.request?.(); request('tab-return'); }
-        else if (isShown2()) {
-          request('tab-return');
-          if (!fluidy() && !(getDisc()?.isGlActive?.())) triggerImmediateProbe();
-        }
-      },
-      onNoopClick: (detail) => {
-        const print = page.print;
-        fidelity.recordAnomaly('noop-click', {
-          control: detail?.control || detail?.id || '',
-          reason: detail?.reason || detail?.note || '',
-          sig: detail?.sig || '',
-          severity: 'low',
-          source: print ? print.kind : '',
-        });
-      },
-      getFramePhase: () => {
-        const rec = perf?.ring?.(1)[0], times = getTimes();
-        const fl = getFluid(), pc = getPlayCtrl(), d = getDisc(), st = getStage(), fstate = getFstate();
-        let stageName = '', topMs = 0;
-        if (rec?.stages) for (const [k, v] of Object.entries(rec.stages)) if (v > topMs) { topMs = v; stageName = k; }
-        const jsMs = Number.isFinite(rec?.scriptTotalMs) ? +rec.scriptTotalMs.toFixed(2) : +((times.scene + times.paint + times.weave + times.collars) || 0).toFixed(2);
-        const phase = paintMode() ? 'paint' : (pc.getPlay()?.kind === 'go') ? 'play'
-          : (page.hand.glide || pc.getPlay()) ? 'glide' : fstate.zoomChanged ? 'zoom' : d.holding() ? 'drag'
-          : d.moving() ? 'swipe' : (page.hand.pendingSlide || fstate.hadSlide) ? 'slide'
-          : (page.figure.phases.length > 0 || (isShown3() && st.loopState(performance.now()).wantTick)) ? 'surface'
-          : (fluidy() && fl.isRunning?.()) ? 'fluid' : 'rest';
-        return { phase, jsMs, stage: stageName, resChanged: frameResChanged };
-      },
-      getGpuRenderer: () => governor?.snapshot()?.renderer || '',
-    });
-    const hostWin = rootEl?.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
-    const rafGate = installRafGate(hostWin);
-    let buildWatch = null;
-    const explicitIdleMs = parseIdleSleepMs(search, hash, null);
-    const idleTimeoutMs = explicitIdleMs !== null ? explicitIdleMs : (parseSyncConfig(search, hash).screen === true ? 0 : undefined);
-    const rawIdleCtrl = createIdleSleepController({
-      ...(idleTimeoutMs !== undefined ? { timeoutMs: idleTimeoutMs } : {}),
-      onSleep: ({ afterMs }) => {
-        loop.setPaused(true);
-        rafGate.pause();
-        surfaceQuality.rest();
-        clearFidelityReadbackTimer();
-        clearSurfaceProbe();
-        sceneMeters.rest();
-        endStreak();
-        syncMon.away();
-        screenLink.pause();
-        buildWatch?.rest();
-        if (skipLog) {
-          skipLog.recordEvent('idle-sleep', { ms: Math.round(afterMs) });
-          skipLog.flush('idle-sleep');
-          skipLog.setIdleSleeping(true);
-        }
-        onSleep?.();
-      },
-      onWake: ({ reason }) => {
-        endStreak();
-        syncMon.away();
-        fidelity.suppress(450);
-        governor.resetWindow();
-        getDisc()?.resetGpuMonitor?.();
-        getFluid()?.resetGpuMonitor?.();
-        getStage()?.resetGpuMonitor?.();
-        sceneMeters.rest();
-        screenLink.resume();
-        if (skipLog) {
-          skipLog.setIdleSleeping(false);
-          skipLog.recordEvent('idle-wake', { reason });
-        }
-        rafGate.resume();
-        loop.setPaused(false);
-        onWake?.();
-        buildWatch?.back();
-      },
-    });
-    const closeIdleSleep = () => {
-      rawIdleCtrl.close();
-      rafGate.close();
-    };
-    idleSleepCtrl = { ...rawIdleCtrl, close: closeIdleSleep, destroy: closeIdleSleep };
+  }
 
-    const extraPatternEls = [p2El].filter((e) => e && e !== c2El);
-    const extraSurfaceEls = [zipcEl, unfcEl].filter((e) => e && e !== c3El);
-    skipLog.attachGestureCapture({
-      patternEl: c2El, ...(extraPatternEls.length ? { patternEls: extraPatternEls } : {}), getPatternRect: () => getDisc().rect(),
-      surfaceEl: c3El, ...(extraSurfaceEls.length ? { surfaceEls: extraSurfaceEls } : {}), getSurfaceRect: getStage()?.ok ? () => getStage().rect() : null,
-      cardsEl, isPainting: () => paintMode(),
-    });
-    // A clipped pane can stay still for the rest of the visit. Observe layout
-    // independently of the draw loop. The meter's onPop/onAnomaly hooks also
-    // wake the logger for an episode without any further rendered frames.
-    viewportWatch = watchViewportFidelity({ rootEl, report: info => fidelity.noteViewportFault(info),
-      onFit: pane => { skipLog.noteVisiblePanes(); fidelity.noteViewportFit(pane); } });
-    skipLog.onViewChange('init');
-    rootEl?.ownerDocument?.defaultView?.addEventListener('pagehide', event => {
-      if (!event.persisted) viewportWatch.destroy();
-    });
-    syncLateGlDevice();
-
-    // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets and the Waves
-    // flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
-    // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move).
-    const still = () => {
-      const now = performance.now();
-      if (isMovingNow() || page.figure.phases.length > 0 || now - handAt() <= STILL_MS) return false;
-      if (now - meter.lastFrameAt() > STILL_MS) return true;
-      if (!fluidy() || !getFluid().isRunning()) return false;
-      return guests.active() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);
-    };
-    buildWatch = mountBuildWatch({ btn: newBuildBtn, isLocal: isLocalDevHost, beforeLeave, still, asleep: () => idleSleepCtrl.isSleeping() });
-    return { skipLog, idleSleepCtrl };
+  /** The page is up: from here on it reports. `given`: see page-telemetry.js. */
+  function initTelemetry(given) {
+    made.getUiFlags = typeof given.getUiFlags === 'function' ? given.getUiFlags : null;
+    if (fidelity.ppt() === null) sampleFirst();
+    return startPageTelemetry(deps, {
+      made, meter, governor, guests, sceneMeters, surfaceQuality, paintMode, fluidMotion, activeGpuMetrics, isAsleep, isMoving: isMovingNow,
+      endStreak, syncLateGlDevice, redrawSurface, getFrameResChanged: () => frameResChanged,
+    }, given);
   }
 
   return {
     meter, governor, holdTier, syncLateGlDevice, activeGpuMetrics,
     sampleNonFluidFidelity: patternQuality.sampleNonFluidFidelity, afterFrameFidelity, initTelemetry,
-    getSkipLog, getIdleSleepCtrl: () => idleSleepCtrl,
+    getSkipLog, getIdleSleepCtrl: () => made.idleSleep,
     beginMotionReplay: sceneMeters.beginMotionReplay, getPanDrift: sceneMeters.getPanDrift,
     getLastActiveAt: () => lastActiveAt, getIdleTicks: () => idleTicks,
     clearPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
