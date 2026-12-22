@@ -16,9 +16,9 @@ export const usesScrollLayout = (kind) => usesClockCopies(kind) || kind === 'dra
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || usesScrollLayout(kind);
 
-/** How far a figure of size 1 reaches from a cone point of order p (as the commas': commas.js, coneReach). */
+/** How far a print of size 1 reaches from a cone point of order p: its pinwheel of commas (commas.js), or a figure of these. */
 export const reachOf = (p) => 0.6 * (1 + Math.min(0.38, 1.9 / p));
-/** ... and from a corner of order p (commas.js, cornerReach). */
+/** ... and from a corner of order p: its ring of commas, or of these figures. */
 export const cornerReachOf = (p) => 0.6 * (1 + Math.min(0.34, (0.22 * Math.PI) / p));
 /** The dark edge round a figure, as a part of the figure's reach. */
 export const EDGE = 0.032;

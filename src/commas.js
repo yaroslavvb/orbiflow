@@ -102,11 +102,16 @@ export function kaleidoPolys(order, size) {
   return out;
 }
 
-const isBoundaryOnly = (feats) => feats.length > 0 && feats.every((x) => x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross');
+const isBoundary = (x) => x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross';
+const isBoundaryOnly = (feats) => feats.length > 0 && feats.every(isBoundary);
+/** An end of a handle, or half a funnel. */
+const isEnd = (x) => x.kind === 'port' || x.kind === 'halfFunnel';
+/** Is the print one comma beside the feature's line? An end's is; a boundary's only on a surface that has nothing else. */
+const isOneComma = (x, boundaryOnly) => isEnd(x) || (boundaryOnly && isBoundary(x));
+const isCorner = (x) => x.kind === 'corner' || x.kind === 'ideal-corner';
+/** The things an elementary surface has a print for: its features, or its waist where it has none. */
+const onElementary = (feats) => (feats.length ? feats : [{ i: 0 }]);
 
-/** How far a print of size 1 reaches from the point it stands at: a cone point's pinwheel, a corner's ring of commas. */
-const coneReach = (p) => 0.6 * (1 + Math.min(0.38, 1.9 / p));
-const cornerReach = (p) => 0.6 * (1 + Math.min(0.34, (0.22 * Math.PI) / p));
 /** Of the way between two prints' points, how much the two prints may take up between them. */
 const FIT = 0.9;
 /** The smallest a print is made for want of room, as a cone point's is. */
@@ -150,8 +155,8 @@ function cornerFit(model, sc, sizes, style = 'commas') {
   const nearest = (list) => { let b = null; for (const c of list) if (!b || c.p[2] < b.p[2]) b = c; return b; };
   // (the things with a print round a point: usual, the size it has where it has the room; per, how far a print of size 1 reaches)
   const things = [];
-  orders.forEach((p, f) => { if (!Number.isFinite(p)) return; const at = (sc.cones || []).filter((c) => c.f === f); if (at.length) things.push({ f, at, base: nearest(at), usual: sizes[f], per: coneReach(p), size: sizes[f] }); });
-  corners.forEach((p, k) => { if (!Number.isFinite(p)) return; const at = (sc.corners || []).filter((c) => c.k === k && !c.ideal); if (at.length) things.push({ k, at, base: nearest(at), usual: CORNER_SIZE, per: cornerReach(p), size: CORNER_SIZE }); });
+  orders.forEach((p, f) => { if (!Number.isFinite(p)) return; const at = (sc.cones || []).filter((c) => c.f === f); if (at.length) things.push({ f, at, base: nearest(at), usual: sizes[f], per: reachOf(p), size: sizes[f] }); });
+  corners.forEach((p, k) => { if (!Number.isFinite(p)) return; const at = (sc.corners || []).filter((c) => c.k === k && !c.ideal); if (at.length) things.push({ k, at, base: nearest(at), usual: CORNER_SIZE, per: cornerReachOf(p), size: CORNER_SIZE }); });
   const isCone = (a) => a.k === undefined;
   // (how far it is from each thing to the nearest copy of each other, and of itself)
   const gap = things.map((a) => things.map((b) => { let D = Infinity; for (const c of b.at) { const x = dist(c.p, a.base.p); if (x > 1e-6 && x < D) D = x; } return D; }));
@@ -263,10 +268,9 @@ export function sizesFor(model, style = 'commas') {
   const boundaryOnly = isBoundaryOnly(feats);
   for (const x of feats) {
     if (x.kind !== 'cone') {
-      sizes[x.i] = (x.kind === 'port' || x.kind === 'halfFunnel') ? PORT_SIZE
-        : (boundaryOnly && (x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross')) ? PORT_SIZE
+      sizes[x.i] = isOneComma(x, boundaryOnly) ? PORT_SIZE
         : x.kind === 'cusp' ? CUSP_SIZE
-        : (x.kind === 'corner' || x.kind === 'ideal-corner') ? fit.corner[x.corner] ?? CORNER_SIZE
+        : isCorner(x) ? fit.corner[x.corner] ?? CORNER_SIZE
         : x.kind === 'crown' ? CORNER_SIZE
         : 0;
     }
@@ -289,14 +293,13 @@ export const polysFor = (model, sizes) => {
   if (model.kind === 'B' || model.kind === 'S') return [];
   if (model.kind === 'E' && model.euclid) return commasEuclid(model.st).polys;
   const feats = featuresOf(model);
-  if (model.kind === 'H' && model.st.elementary) return (feats.length ? feats : [{ i: 0 }]).map((_, idx) => commaPolys(1, (sizes && sizes[idx]) || PORT_SIZE, 'H'));
+  if (model.kind === 'H' && model.st.elementary) return onElementary(feats).map((_, idx) => commaPolys(1, (sizes && sizes[idx]) || PORT_SIZE, 'H'));
   const boundaryOnly = isBoundaryOnly(feats);
   return feats.map((x) => (
     x.kind === 'cone' ? commaPolys(x.order, sizes[x.i], model.kind)
-      : (x.kind === 'port' || x.kind === 'halfFunnel' || (boundaryOnly && (x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross')))
-        ? commaPolys(1, sizes[x.i] || PORT_SIZE, 'H')
+      : isOneComma(x, boundaryOnly) ? commaPolys(1, sizes[x.i] || PORT_SIZE, 'H')
       : x.kind === 'cusp' ? commaPolys(1, sizes[x.i], 'H').map((poly) => like(poly, poly.map((q) => apply(ty(cuspOff(sizes[x.i])), q))))
-      : (x.kind === 'corner' || x.kind === 'ideal-corner') ? kaleidoPolys(x.order, sizes[x.i] || CORNER_SIZE)
+      : isCorner(x) ? kaleidoPolys(x.order, sizes[x.i] || CORNER_SIZE)
       : null
   ));   // (a mirror beside cone/port features has no print of its own: the pattern is reflected in it)
 };
@@ -333,13 +336,13 @@ export function figuresFor(model, sizes, style) {
     const on = (poly) => { const q = lift(poly, kind === 'H' ? 'H' : 'E'); return T ? like(q, q.map((v) => apply(T, v))) : q; };
     polys.push(got.fill.map(on)); under.push(got.edge.map(on));
   };
-  if (kind === 'H' && model.st.elementary) { (feats.length ? feats : [{ i: 0 }]).forEach((_, idx) => put(figure(style, 1, (sizes && sizes[idx]) || PORT_SIZE))); return { polys, under }; }
+  if (kind === 'H' && model.st.elementary) { onElementary(feats).forEach((_, idx) => put(figure(style, 1, (sizes && sizes[idx]) || PORT_SIZE))); return { polys, under }; }
   const boundaryOnly = isBoundaryOnly(feats);
   for (const x of feats) {
     if (x.kind === 'cone') put(figure(style, x.order, sizes[x.i]));
-    else if (x.kind === 'port' || x.kind === 'halfFunnel' || (boundaryOnly && (x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross'))) put(figure(style, 1, sizes[x.i] || PORT_SIZE));
+    else if (isOneComma(x, boundaryOnly)) put(figure(style, 1, sizes[x.i] || PORT_SIZE));
     else if (x.kind === 'cusp') put(figure(style, 1, sizes[x.i]), ty(cuspOff(sizes[x.i])));
-    else if (x.kind === 'corner' || x.kind === 'ideal-corner') { const got = cornerFigure(style, x.order, sizes[x.i] || CORNER_SIZE); polys.push(got.polys); under.push(got.under); }
+    else if (isCorner(x)) { const got = cornerFigure(style, x.order, sizes[x.i] || CORNER_SIZE); polys.push(got.polys); under.push(got.under); }
     else { polys.push(null); under.push(null); }
   }
   return { polys, under };
@@ -358,7 +361,7 @@ function discsIn(model, sc, sizes, theta, cornerSize = null) {
   for (const c of sc.cones) { const x = feats[c.f]; if (x && x.kind === 'cone' && sizes[x.i] > 0) out.push({ f: x.i, p: c.p, r: reachOf(x.order) * sizes[x.i] }); }
   for (const r of sc.rows || []) {
     const x = at.get(keyOf(r)) || at.get('c' + r.c);
-    if (!x || (x.kind !== 'port' && x.kind !== 'halfFunnel')) continue;
+    if (!x || !isEnd(x)) continue;
     out.push({ f: x.i, p: apply(mul(r.F, frames[x.i]), O), r: reachOf(1) * (sizes[x.i] || PORT_SIZE) });
   }
   if (boundaryOnly) {
@@ -430,7 +433,7 @@ export function placesFor(model, sizes, style, cornerSize = null) {
   const feats = featuresOf(model), sc = scene(model, 3.6), cuts = model.st.cuts || {};
   const discsAt = (th) => discsIn(model, sc, size, th, corner);
   if (!discsMeeting(discsAt(shift)).length) return out;
-  const riders = feats.filter((x) => (x.kind === 'port' || x.kind === 'halfFunnel') && x.end && cuts[x.end.c] && cuts[x.end.c].len > 0);
+  const riders = feats.filter((x) => isEnd(x) && x.end && cuts[x.end.c] && cuts[x.end.c].len > 0);
   // (how well an end's figure stands: its copy nearest the middle against every other disc)
   const ease = (x, th) => {
     const discs = discsAt(th);
@@ -477,9 +480,9 @@ export function usesRimsFor(model) {
     return model.st.orders.map(() => false);
   }
   const feats = featuresOf(model);
-  if (model.st.elementary) return (feats.length ? feats : [{ i: 0 }]).map(() => false);
+  if (model.st.elementary) return onElementary(feats).map(() => false);
   const boundaryOnly = isBoundaryOnly(feats);
-  return feats.map((x) => boundaryOnly && (x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross'));
+  return feats.map((x) => boundaryOnly && isBoundary(x));
 }
 
 /**
@@ -496,10 +499,10 @@ export function framesOf(model, theta) {
     return model.st.orders.map((_, f) => mul(move(m.pts[f][0], m.pts[f][1]), rot(theta[f] || 0)));
   }
   const feats = featuresOf(model);
-  if (model.st.elementary) return (feats.length ? feats : [{ i: 0 }]).map((_, idx) => mul(tx((theta && theta[idx]) || 0), up(PORT_OFF)));
+  if (model.st.elementary) return onElementary(feats).map((_, idx) => mul(tx((theta && theta[idx]) || 0), up(PORT_OFF)));
   return feats.map((x) => {
     if (x.kind === 'cone') return mul(cornerFrame(model.geo, x.end.f), rot(theta[x.i] || 0));
-    if (x.kind === 'port' || x.kind === 'funnel' || x.kind === 'mirror' || x.kind === 'cross') return mul(tx(theta[x.i] || 0), up(PORT_OFF));
+    if (x.kind === 'port' || isBoundary(x)) return mul(tx(theta[x.i] || 0), up(PORT_OFF));
     if (x.kind === 'halfFunnel') {
       const cut = x.end && x.end.c !== undefined ? model.st.cuts[x.end.c] : null;
       const mid = cut ? 0.25 * cut.len : 0.6;
