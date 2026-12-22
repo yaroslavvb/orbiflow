@@ -1,56 +1,293 @@
-// fluid-gl-step.js — Simulation step and splat batching for fluid-gl.js.
+// fluid-gl-step.js — a step of the fluid. A frame's time is taken in one step or in several (stepFluidFrame); on a flat or a hyperbolic
+// piece a step lays the splats, makes the flow swirl and keeps it from thinning, carries flow and ink along, and then steps the
+// cusps and the window of finer ink. (The sphere's step is fluid-gl-sphere-step.js.)
 
 import { flag } from './flags.js';
 import { knobDefs } from './knobs.js';
-import {
-  MAX_FLUID_WALLS,
-  MAX_SPLAT_COPIES,
-  MAX_BATCH_COPIES,
-  MAX_BATCH_JETS,
-} from './fluid-shaders-sim.js';
 import { resolveViscosityTuning } from './fluid-quality.js';
 import { fluidSubstepsForQueue, buildSubstepSplatQueue } from './fluid-domain-splats.js';
-import { inkTilesOn, drawInkTiles, nearPiece, reachSinh } from './fluid-gl-ink.js';
-import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
-import { prep2D, blitSwap, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
-import {
-  anyCuspZoomed as anyCuspZoomedState,
-  anyCuspVisible as anyCuspVisibleState,
-  buildCuspPacing as buildCuspPacingState,
-  isPureCuspWell,
-} from './fluid-gl-cusps.js';
+import { anyCuspZoomed, anyCuspVisible, buildCuspPacing } from './fluid-gl-cusps.js';
 import { withClass } from './device-profile.js';
 import * as plan from './plan-fluid-step.js';
+import { prep2D, blitSwap, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
+import { applySplatPacket, applySplatBatch } from './fluid-gl-splats.js';
+import { stepHeldChild, stepHypWindow, stepFlatWindow } from './fluid-gl-child-step.js';
+import { stepSphereFrame } from './fluid-gl-sphere-step.js';
 
 /**
- * A frame of the fluid longer than this, in seconds, carries a window's dye once (stepTwoDFrame, longFrameFirstHalf).
+ * A frame of the fluid longer than this, in seconds, carries a window's dye once (readFrame, longFirstHalf).
  * Not at a sixtieth: there the window carried once left 3 and 4 ribbed lines in two of fourteen zoomed views, where
  * two carries leave none (Sat 19 Dec 2026).
  */
 export const LONG_FRAME_S = 1 / 50;
 
-function packBatchJetHeader(buf, offCol, offRng, jetIdx, color, push, startIdx, copyCount, radius, dyeRadius) {
-  const j4 = jetIdx * 4;
-  buf[offCol + j4] = color[0];
-  buf[offCol + j4 + 1] = color[1];
-  buf[offCol + j4 + 2] = color[2];
-  buf[offCol + j4 + 3] = push ? 0 : 1;
-  buf[offRng + j4] = startIdx;
-  buf[offRng + j4 + 1] = copyCount;
-  buf[offRng + j4 + 2] = radius;
-  buf[offRng + j4 + 3] = dyeRadius;
-}
+/**
+ * The step's record: what the frame says of the step, what its levers read (src/plan-fluid-step.js) and what they give.
+ * It is made once and filled anew in each step, so that a step allocates nothing for it; its parts and the levers are
+ * handed the whole of it.
+ */
+const S = {
+  // ---- the frame (stepFluidFrame)
+  stepOpts: null, isPlaying: false, isPainting: false, playOrPaint: false, surrogateOn: true, mAlpha: 0, tierNow: 0, forceStep: false,
+  dyeOnly: false,
+  surrogateSkipped: false,                               // (told back: the whole grid sat this step out)
+  dt: 0, gpuHot: false, stepCount: 0, lastShut: null, dyeRes: 0,
+  // ---- a flat or a hyperbolic piece: the step's view of the device, and the gates of motion
+  devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false,
+  // ... the whole grid's pressure turns and advection, and the window's
+  pressureItersKnob: undefined, PRESSURE_ITERS: 0, kdIters2D: undefined, kdAdv2D: undefined, currentDomain: null, lastRenderChart: undefined,
+  lastCanvasW: 0, lastCanvasH: 0, cuspCount: 0, SIM_RES: 0, DYE_RES: 0, activeZoomChild: false, wallCount2D: 0, BASE_SIM_RES: 0,
+  stepRateKnob: undefined, dyeAdvectKnob: undefined, multiscale: false,
+  kIters: undefined, pressureIters: 0, highMotion: false, holdChildPde: false, tabletTouch: false, childIters2D: 0,
+  dyeAdvect: undefined, childDyeAdvect: undefined,
+  sparksOk: false, hypMustStep: false, highWallH: false, hypIters: 0,
+  // ... its time and its passes: seconds of the whole grid, and of the window; 0 the hyperbolic plane, 1 a flat piece
+  dt2D: 0, childDt: 0, mode: 0, velOnly: false, longFirstHalf: false, fuse: true, batchSplat: true,
+  // ... and the cusps that step (cuspsOn), each at its own pace
+  cuspsOn: false, cuspPacing: null, anyCuspZoomed: false, cuspDeferUnderHyp: false, multiCuspIters: 0, cuspAdvect: undefined,
+  // ---- the sphere (fluid-gl-sphere-step.js)
+  kd: undefined, rawK: 0, simFaceRes: 0, kItersS: undefined, kdAdvS: undefined, dyeFaceRes: 0, kAdvS: undefined,
+  childCoveredS: false, sphereChildDeep: false, sphereMustStep: false,
+  tabletTouchS: false, tabletSphereCadence: false, runParentSphereStep: false, parentSphereIters: undefined, parentSphereDt: 0, parentAdvS: undefined,
+  childItersS: 0, childAdvectS: undefined,
+};
 
 function bindFuseFold(gl, u, foldKey, foldFbo, unit, fuse) {
   if (u[foldKey] != null) gl.uniform1i(u[foldKey], foldFbo.attach(unit));
   if (u.uFuseSync != null) gl.uniform1i(u.uFuseSync, fuse ? 1 : 0);
 }
 
-function syncPendingChild(childGL, lastView, domain, opts, pendingTransitions) {
-  lastView.synced = true;
-  childGL.syncWindow(domain, opts);
-  const tr = typeof childGL.didTransition === 'function' ? childGL.didTransition() : null;
-  if (tr) pendingTransitions.push(tr);
+// ---- how this step is taken
+
+/** How the picture moves, and whether the whole grid may step at half the pace (swipeSurrogateActive). */
+function readMotion(ctx, stepOpts) {
+  const { currentDomain } = ctx;
+  // (the step's view of the device: its GL context's, under the class the call names where it names one)
+  S.devNow = withClass(ctx.devGl, stepOpts && stepOpts.gpuClass);
+  S.isZooming = !!(stepOpts && stepOpts.zooming);
+  S.gpuHot = (stepOpts && stepOpts.seeding) ? false : !!ctx.gpuHot;
+  // A delayed generator compares this field to the one on the other
+  // side of the turn. Combining two Jets ticks advances the right total
+  // time but changes advection and the history sampled by the solver.
+  // Keep the ordinary motion quality caps, and skip only the half-rate
+  // shortcut on grids that actually have a nonzero time shift.
+  const delayed = !currentDomain.frieze && !currentDomain.rosette &&
+    currentDomain.tc?.hold?.list?.some(g => g.parts > 0);
+  S.fluidSwipeSurrogate = !delayed && flag('fluid.swipeSurrogate');
+  S.fastTouchDragActive = ctx.fastTouchDragActive;
+  plan.motionGatesNext(S.devNow, S, S);
+  ctx.fastTouchDragActive = S.fastTouchDragActive;
+  ctx.lastSwipeSurrogateActive = S.swipeSurrogateActive;
+  if (S.swipeSurrogateActive) ctx.swipeSurrogateFrames++;
+}
+
+/** The step that the whole grid sits out: its time is kept for the next, and the window of finer ink steps alone. */
+function sitOut(ctx, dt, stepOpts) {
+  const { splatQueue, currentDomain } = ctx;
+  const skipDt = (stepOpts && Number.isFinite(stepOpts.fullDt)) ? Math.max(dt, stepOpts.fullDt) : dt;
+  ctx.surrogate2DAccumDt = Math.min(1 / 20, ctx.surrogate2DAccumDt + skipDt);
+  S.surrogateSkipped = true;
+  // queueSplat already reserves both ticks for Time + Color. Trimming here
+  // would discard the first source family on every other swipe tick.
+  if (splatQueue.length > 48 && !currentDomain?.jetPacketsPerStep && !currentDomain?.tc?.jetPacketsPerStep) splatQueue.splice(0, splatQueue.length - 48);
+  stepHeldChild(ctx, dt, stepOpts?.stepClock, S);
+}
+
+/** The time this step takes, and what its levers read of the engine; then how well the whole grid and the window step. */
+function readFrame(ctx, dt, stepOpts) {
+  const { hypZoomGL, zoomGL, cuspGL, currentDomain } = ctx;
+  S.dt2D = ctx.surrogate2DAccumDt > 0 ? Math.min(1 / 20, dt + ctx.surrogate2DAccumDt) : dt;
+  ctx.surrogate2DAccumDt = 0;
+  S.childDt = ctx.surrogateChildStepped ? dt : S.dt2D;                       // (a window that stepped alone has no time to make up)
+  ctx.surrogateChildStepped = false;
+
+  const defs = knobDefs();
+  S.kdIters2D = defs['fluid.pressureIters'];
+  S.kdAdv2D = defs['fluid.dyeAdvect'];
+  S.cuspCount = cuspGL ? cuspGL.count() : 0;
+  S.wallCount2D = currentDomain.walls ? currentDomain.walls.length : 0;
+  S.activeZoomChild = (hypZoomGL && hypZoomGL.isActive()) || (zoomGL && zoomGL.isActive());
+  S.pressureItersKnob = ctx.readKnob('fluid.pressureIters');
+  S.PRESSURE_ITERS = ctx.PRESSURE_ITERS;
+  S.currentDomain = currentDomain;
+  S.lastRenderChart = ctx.lastRenderChart;
+  S.lastShut = ctx.lastShut;
+  S.lastCanvasW = ctx.lastCanvasW;
+  S.lastCanvasH = ctx.lastCanvasH;
+  S.SIM_RES = ctx.SIM_RES;
+  S.DYE_RES = ctx.DYE_RES;
+  S.BASE_SIM_RES = ctx.BASE_SIM_RES;
+  S.multiscale = ctx.multiscale;
+  S.stepCount = ctx.stepCount;
+  S.stepRateKnob = ctx.readKnob('fluid.stepRate');
+  S.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
+  plan.parentStep(S.devNow, S, S);
+  if (stepOpts && Number.isFinite(stepOpts.pressureSubstepScale)) S.pressureIters = Math.max(4, Math.ceil(S.pressureIters * stepOpts.pressureSubstepScale));
+
+  S.velOnly = !!(stepOpts && stepOpts.velOnlySubstep);
+  // A frame of the fluid longer than a fiftieth of a second (a screen that draws under sixty pictures a second),
+  // in its first half. The window's dye then waits for the second half and is carried once, by the whole frame:
+  // a stream's ink is laid once a frame, along the one way that its flow says the dye went since the last lay
+  // (zStreamNozzle), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
+  // less than the ribbon's side is wide, and two short carries keep the older ink truer; at a thirtieth the piece
+  // a lay drew ended beside the piece before it, a notch to a frame (STREAM_INK.late).
+  S.longFirstHalf = S.velOnly && !ctx.multiscale && Number.isFinite(stepOpts.fullDt) && stepOpts.fullDt > LONG_FRAME_S;
+  S.batchSplat = !!flag('fluid.batchSplat');
+  S.fuse = !!flag('fluid.fusePasses');
+}
+
+/** Whether the cusps step, and at which pace each of them (cuspPacing; null: every one in every step). */
+function readCusps(ctx, stepOpts) {
+  const { cuspGL, cuspState, hypZoomGL } = ctx, { cuspCount } = S;
+  const cadence = ctx.readCuspCadence(stepOpts);
+  ctx.lastCuspCadence = cadence;
+  const ready = S.mode === 0 && cuspCount > 0 && (!cuspGL.isReady || cuspGL.isReady(true));
+  S.cuspsOn = ready && cadence !== 'off' && (cadence !== 'zoom' || anyCuspZoomed(cuspState, cuspCount));
+  S.cuspPacing = null;
+  S.anyCuspZoomed = S.cuspDeferUnderHyp = false;
+  if (!S.cuspsOn) return;
+
+  S.cuspPacing = buildCuspPacing(cuspState, S.dt2D, cuspCount, cadence, S.highMotion, S.holdChildPde && ctx.dev.isPhone, !!ctx.lastViewH, !!(stepOpts && stepOpts.sliderActive), ctx.dev.isTouch);
+  S.anyCuspZoomed = anyCuspZoomed(cuspState, cuspCount);
+  const visible = cuspState.warmupFrames <= 2 || anyCuspVisible(cuspState, cuspCount);
+  S.cuspDeferUnderHyp = !!(hypZoomGL && hypZoomGL.isActive()) && !S.anyCuspZoomed && cuspState.warmupFrames > 2 && !(stepOpts && Number.isFinite(stepOpts.pressureIters));
+  if (S.cuspPacing && S.cuspDeferUnderHyp && !S.forceStep) {
+    // Keep each cusp's two dye updates and one velocity solve per four
+    // steps, but put the expensive pressure solves on different frames.
+    for (let ci = 0; ci < Math.min(4, cuspCount); ci++) {
+      const pc = S.cuspPacing[ci];
+      if (!pc) continue;
+      const phase = (cuspState.tick - ci) & 3;
+      pc.stepDye = visible && (phase & 1) === 0;
+      pc.stepVel = visible && phase === 0;
+      if (pc.stepDye) pc.dtDye = Math.min(1 / 20, S.dt2D * 2);
+      if (pc.stepVel) { pc.dtVel = Math.min(1 / 20, S.dt2D * 4); pc.velScale = 4; }
+    }
+  }
+  cuspState.tick++;
+  cuspState.warmupFrames++;
+}
+
+// ---- its passes
+
+/** What waits in the queue, into the whole grid, the cusps and the window. */
+function laySplats(ctx) {
+  const { splatQueue, sparks, perfHooks, cuspGL } = ctx, { dyeOnly, velOnly } = S;
+  S.sparksOk = sparks.isOk();
+  if (plan.sparksOn(null, S)) {
+    for (let i = 0; i < splatQueue.length; i++) {
+      if (splatQueue[i].sparks > 0) sparks.spawn(splatQueue[i]);
+    }
+  }
+  if (perfHooks) {
+    perfHooks.startSpan(ctx.spanSplat);
+    perfHooks.addCount('fluidSplats', splatQueue.length);
+  }
+  try {
+    if (S.batchSplat) {
+      applySplatBatch(ctx, splatQueue, S.fuse, dyeOnly, velOnly);
+    } else {
+      for (let i = 0; i < splatQueue.length; i++) applySplatPacket(ctx, splatQueue[i], dyeOnly, velOnly);
+    }
+    if (!S.batchSplat || !S.fuse) {
+      if (!dyeOnly) runSyncVel(ctx);
+      if (!velOnly) runSyncDye(ctx);
+    }
+    if (S.cuspsOn) {
+      if (S.batchSplat && typeof cuspGL.applySplatBatch === 'function') {
+        cuspGL.applySplatBatch(splatQueue, { useFuse: S.fuse, pacing: S.cuspPacing });
+      } else {
+        for (let i = 0; i < splatQueue.length; i++) cuspGL.applySplatPacket(splatQueue[i], { useFuse: S.fuse });
+      }
+      ctx.setPassState();
+      ctx.setVp(0, 0);
+      if (typeof cuspGL.lastWrittenFbo === 'function') ctx.setLastWritten(cuspGL.lastWrittenFbo() || ctx.lastWrittenFbo, ctx.simIsFloat);
+    }
+    // The child borrows parent velocity in one-scale mode. A velocity-only
+    // substep then needs no splat at all. Both steps still advect the dye.
+    const child = S.mode === 0 ? ctx.hypZoomGL : ctx.zoomGL;
+    if (child && child.isActive() && (!velOnly || ctx.multiscale)) {
+      child.applySplatBatch(splatQueue, {
+        cusps: S.mode === 0 && cuspGL && cuspGL.count() > 0 && Array.isArray(ctx.currentDomain.cusps) ? ctx.currentDomain.cusps : null,
+        dyeOnly,
+        velOnly,
+        ink: S.batchSplat && ctx.inkLaid ? ctx.ink : null,
+      });
+      // The child sets gl.viewport directly, outside the parent blit cache.
+      ctx.setVp(0, 0);
+    }
+    splatQueue.length = 0;
+    ctx.wake(18);
+  } finally {
+    if (perfHooks) perfHooks.endSpan(ctx.spanSplat, ctx.finishFluidGl);
+  }
+}
+
+/** The flow: its eddies, and the pressure that keeps it from thinning or thickening anywhere. */
+function solveFlow(ctx, stepOpts, tuning) {
+  const { gl, velFbo, pressureFbo, curlFbo, divFbo, foldSimFbo, SIM_RES } = ctx, { dt2D, fuse } = S;
+  // ("Time + Color" on a flat or a hyperbolic surface: the flow is drawn towards the film that has the
+  // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
+  const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : dt2D;
+  if (!S.velOnly && ctx.holdStep?.(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
+  // ("Time + Color" with a time reversal: the copies whose value turns time round take the flow of the film run
+  // backwards, so that the fluid of the others feels it across the walls. fluid-turn-gl.js)
+  if (!S.velOnly && ctx.turnFlow?.()) ctx.setPassState();
+  let u = prep2D(ctx, ctx.curlP, SIM_RES);
+  gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+  ctx.blit(curlFbo.fbo, SIM_RES, SIM_RES);
+
+  u = prep2D(ctx, ctx.vorticityP, SIM_RES);
+  gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+  gl.uniform1i(u.uCurl, curlFbo.attach(1));
+  bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
+  gl.uniform1f(u.uCurlStrength, tuning.curl);
+  const effVelSmooth = tuning.velSmooth > 1e-4
+    ? Math.min(0.25, 1 - Math.pow(1 - Math.min(0.25, tuning.velSmooth), dt2D * 60.0))
+    : 0;
+  if (u.uVelSmooth != null) gl.uniform1f(u.uVelSmooth, effVelSmooth);
+  gl.uniform1f(u.uDt, dt2D);
+  blitSwap(ctx, velFbo, SIM_RES);
+  if (!fuse) runSyncVel(ctx);
+
+  u = prep2D(ctx, ctx.divP, SIM_RES);
+  gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+  ctx.blit(divFbo.fbo, SIM_RES, SIM_RES);
+
+  if (!fuse) {
+    u = prep2D(ctx, ctx.ensureClearP(), SIM_RES, false);
+    gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
+    gl.uniform1f(u.uValue, 0.8);
+    blitSwap(ctx, pressureFbo, SIM_RES);
+  }
+
+  u = prep2D(ctx, ctx.pressureP, SIM_RES);
+  gl.uniform1i(u.uDivergence, divFbo.attach(1));
+  bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
+  for (let i = 0; i < S.pressureIters; i++) {
+    if (u.uPrevScale != null) gl.uniform1f(u.uPrevScale, (fuse && i === 0) ? 0.8 : 1.0);
+    gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
+    blitSwap(ctx, pressureFbo, SIM_RES);
+  }
+
+  u = prep2D(ctx, ctx.gradSubP, SIM_RES);
+  gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
+  gl.uniform1i(u.uVelocity, velFbo.read.attach(1));
+  bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
+  blitSwap(ctx, velFbo, SIM_RES);
+  if (!fuse) runSyncVel(ctx);
+}
+
+/** The flow carried along by itself. */
+function advectFlow(ctx, tuning) {
+  const { gl, velFbo, SIM_RES } = ctx;
+  const u = prep2D(ctx, ctx.advectVelP, SIM_RES);
+  gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
+  bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 1, S.fuse);
+  gl.uniform1f(u.uDt, S.dt2D);
+  gl.uniform1f(u.uDissip, Math.pow(tuning.velFade, S.dt2D * 60.0));
+  blitSwap(ctx, velFbo, SIM_RES);
+  if (!S.fuse) runSyncVel(ctx);
 }
 
 function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, dissip, seepRate, reachScaled, targetFbo) {
@@ -74,1044 +311,155 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
   ctx.blit(targetFbo, ctx.DYE_RES, ctx.DYE_RES);
 }
 
-export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
-  const currentDomain = ctx.currentDomain;
-  if (!pkt || !currentDomain || pkt.kind !== currentDomain.kind) return;
-  const gl = ctx.gl;
-  const splatVelP = ctx.ensureSplatVelP();
-  const splatDyeP = ctx.ensureSplatDyeP();
-  const radius = pkt.radius || currentDomain.splatRadius || 0.14;
-  const color = pkt.color || [0.3, 0.85, 0.8];
-  const dyeRadius = pkt.dyeRadius || radius;
-  const push = !pkt.inkOnly;
+/** The ink carried along by the flow, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
+function advectDye(ctx) {
+  const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;
+  const dissip = Math.pow(ctx.dyeFade, dt2D * 60.0);
+  const semilag = dyeOnly || S.dyeAdvect === 'semilag';
+  const seep = (!dyeOnly && ctx.seepRate > 0 && ctx.seepCap > 0) ? (1.0 - Math.pow(1.0 - ctx.seepRate, dt2D * 60.0)) : 0.0;
+  const reachScaled = Math.max(1, Math.round((ctx.seepReach * DYE_RES) / 512));
 
-  const bindSplat = (p, target, res, r) => {
-    gl.useProgram(p.prog);
-    gl.uniform1i(p.u.uTarget, target);
-    gl.uniform1i(p.u.uRes, res);
-    ctx.setDomainModeUniforms(p.u);
-    gl.uniform1f(p.u.uSplatRadius, r);
-  };
-
-  if (pkt.kind === 'E') {
-    const uv = pkt.uv || [0.5, 0.5], v = pkt.v || [0, 0];
-    if (push && !dyeOnly) {
-      bindSplat(splatVelP, ctx.velFbo.read.attach(0), ctx.SIM_RES, radius);
-      gl.uniform2f(splatVelP.u.uSplatUV, uv[0], uv[1]);
-      gl.uniform2f(splatVelP.u.uSplatVelE, v[0], v[1]);
-      blitSwap(ctx, ctx.velFbo, ctx.SIM_RES);
+  runDyeAdvectPass(
+    ctx, ctx.advectDyeP, dyeFbo.read, null, 2, fuse, dyeOnly ? 0.0 : dt2D,
+    semilag ? dissip : 1.0,
+    (semilag && fuse) ? seep : 0.0,
+    reachScaled, !semilag && fuse ? dyeTmpFbo.fbo : dyeFbo.write.fbo
+  );
+  if (!semilag) {
+    if (fuse) runDyeAdvectPass(ctx, ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, 3, true, dt2D, dissip, seep, reachScaled, dyeFbo.write.fbo);
+    else {
+      runSyncDye(ctx, dyeFbo.write, dyeTmpFbo);
+      runDyeAdvectPass(ctx, ctx.macCormackDyeP, dyeFbo.read, dyeTmpFbo, -1, false, dt2D, dissip, 0.0, reachScaled, dyeFbo.write.fbo);
     }
-    if (!velOnly) {
-      bindSplat(splatDyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, dyeRadius);
-      gl.uniform2f(splatDyeP.u.uSplatUV, uv[0], uv[1]);
-      gl.uniform3f(splatDyeP.u.uSplatColor, color[0], color[1], color[2]);
-      gl.uniform1f(splatDyeP.u.uSplatHard, push ? 0 : 1);
-      blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
-    }
-    return;
+  }
+  dyeFbo.swap();
+
+  if (!fuse && seep > 0) {
+    const u = prep2D(ctx, ctx.ensureSeepDyeP(), DYE_RES);
+    gl.uniform1i(u.uDye, dyeFbo.read.attach(0));
+    bindFuseFold(gl, u, 'uFoldDye', ctx.foldDyeFbo, 1, false);
+    gl.uniform1i(u.uMode, S.mode);
+    gl.uniform1f(u.uRate, seep);
+    gl.uniform1f(u.uCap, ctx.seepCap);
+    gl.uniform1i(u.uReach, reachScaled);
+    blitSwap(ctx, dyeFbo, DYE_RES);
   }
 
-  const copies = pkt.copies || [];
-  const count = Math.min(MAX_SPLAT_COPIES, copies.length);
-  if (count === 0) return;
-  const splatQBuf = ctx.splatQBuf, splatVBuf = ctx.splatVBuf;
-  for (let i = 0; i < count; i++) {
-    const cp = copies[i];
-    splatQBuf[i * 3] = cp.q[0]; splatQBuf[i * 3 + 1] = cp.q[1]; splatQBuf[i * 3 + 2] = cp.q[2];
-    splatVBuf[i * 2] = cp.v[0]; splatVBuf[i * 2 + 1] = cp.v[1];
-  }
-
-  if (push && !dyeOnly) {
-    bindSplat(splatVelP, ctx.velFbo.read.attach(0), ctx.SIM_RES, radius);
-    gl.uniform3fv(splatVelP.u.uSplatQ, splatQBuf);
-    gl.uniform2fv(splatVelP.u.uSplatV, splatVBuf);
-    gl.uniform1i(splatVelP.u.uSplatCount, count);
-    blitSwap(ctx, ctx.velFbo, ctx.SIM_RES);
-  }
-
-  if (!velOnly) {
-    bindSplat(splatDyeP, ctx.dyeFbo.read.attach(0), ctx.DYE_RES, dyeRadius);
-    gl.uniform3fv(splatDyeP.u.uSplatQ, splatQBuf);
-    gl.uniform1i(splatDyeP.u.uSplatCount, count);
-    gl.uniform3f(splatDyeP.u.uSplatColor, color[0], color[1], color[2]);
-    gl.uniform1f(splatDyeP.u.uSplatHard, push ? 0 : 1);
-    blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
-  }
+  if (!fuse) runSyncDye(ctx);
 }
 
-/** The least radius that the cells of a grid give a spot on a hyperbolic piece, where the piece is farthest out. */
-function leastRadiusH(domain, half2, res, cells) {
-  const out = !domain.hasIdeal && !domain.hasFunnel && domain.rMaxP > 0 ? domain.rMaxP * domain.rMaxP : 1;
-  return (cells * half2 / res) * (2 / (1 - Math.min(out, 0.985)));
+function stepSparks(ctx, stepOpts) {
+  const sparkDt = (stepOpts && Number.isFinite(stepOpts.sparkDt)) ? stepOpts.sparkDt : S.dt2D;
+  if (S.tierNow < 2) ctx.sparks.step(sparkDt);
+  else ctx.sparks.leave(sparkDt);
 }
 
-/** The step's ink, in one draw over the tiles that it falls on (fluid-gl-ink.js). */
-function layInk(ctx, p, queue, cusps) {
-  const { gl, ink, currentDomain, DYE_RES } = ctx;
-  const isH = currentDomain.kind === 'H';
-  const child = isH && ctx.hypZoomGL && ctx.hypZoomGL.isActive() && typeof ctx.hypZoomGL.leastInk === 'function' ? ctx.hypZoomGL.leastInk() : 0;
-  const least = isH ? Math.max(leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, DYE_RES, 0.85), child) : 0;
-  const late = isH && ctx.hypZoomGL && ctx.hypZoomGL.isActive() && typeof ctx.hypZoomGL.inkLate === 'function' ? ctx.hypZoomGL.inkLate() : 1;
-  const n = ink.pack(queue, currentDomain, { cusps, least, late });
-  if (!n) return false;
-  gl.useProgram(p.prog);
-  gl.uniform1i(p.u.uRes, DYE_RES);
-  if (p.u.uFoldDye != null) gl.uniform1i(p.u.uFoldDye, ctx.foldDyeFbo.attach(0));
-  if (p.u.uWallCount != null) gl.uniform1i(p.u.uWallCount, Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0));
-  ctx.setDomainModeUniforms(p.u);
-  ctx.syncViewport(DYE_RES, DYE_RES);
-  for (let i = 0; i < n; i++) {
-    ink.upload(i);
-    gl.uniform1i(p.u.uInkCount, ink.copiesOf(i));
-    drawInkTiles(gl, ctx.dyeFbo.read.fbo, DYE_RES);
-    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', 1);
-  }
-  ctx.setLastWritten(ctx.dyeFbo.read.fbo, ctx.simIsFloat);
-  return true;
+function stepCusps(ctx) {
+  const { cuspGL, velFbo, dyeFbo } = ctx;
+  plan.cuspStep(ctx.dev, S, S);
+  cuspGL.step(S.dt2D, velFbo.read, dyeFbo.read, ctx.DYE_RES, {
+    useFuse: S.fuse,
+    pressureIters: S.multiCuspIters,
+    dyeAdvect: S.cuspAdvect,
+    pacing: S.cuspPacing,
+  });
+  ctx.setVp(0, 0);
+  ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
 }
 
-export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly = false) {
-  const currentDomain = ctx.currentDomain;
-  if (!currentDomain || !queue || queue.length === 0) return false;
-  const gl = ctx.gl;
-  const kind = currentDomain.kind;
-  const mode = ctx.modeOfDomain(currentDomain);
-  // (with the ink in tiles the passes below are the push alone, and only what pushes is in them)
-  const inkP = !velOnly && fuseSync && inkTilesOn() && typeof ctx.ensureInkP === 'function' ? ctx.ensureInkP(kind) : null;
-  ctx.inkLaid = !!inkP;
-  const splatUboBuf = ctx.splatUboBuf;
-  const OFF_Q = 0;
-  const OFF_V = MAX_BATCH_COPIES * 4;
-  const OFF_COL = MAX_BATCH_COPIES * 8;
-  const OFF_RNG = OFF_COL + MAX_BATCH_JETS * 4;
-
-  const flushChunk = (jetCount, copyCount, hasPush) => {
-    if (jetCount <= 0) return;
-    gl.bindBuffer(gl.UNIFORM_BUFFER, ctx.splatUbo);
-    gl.bufferSubData(gl.UNIFORM_BUFFER, 0, splatUboBuf);
-    gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, ctx.splatUbo);
-    gl.bindBuffer(gl.UNIFORM_BUFFER, null);
-
-    const runBatch = (p, fboDbl, foldFbo, res, isVel) => {
-      gl.useProgram(p.prog);
-      gl.uniform1i(p.u.uTarget, fboDbl.read.attach(0));
-      gl.uniform1i(isVel ? p.u.uFoldSim : p.u.uFoldDye, foldFbo.attach(1));
-      gl.uniform1i(p.u.uRes, res);
-      if (isVel) gl.uniform1i(p.u.uBatchCount, copyCount);
-      gl.uniform1i(p.u.uJetCount, jetCount);
-      gl.uniform1i(p.u.uFuseSync, fuseSync ? 1 : 0);
-      ctx.setDomainModeUniforms(p.u);
-      ctx.blit(fboDbl.write.fbo, res, res);
-      fboDbl.swap();
-    };
-    if (hasPush && !dyeOnly) runBatch(ctx.batchSplatVelP, ctx.velFbo, ctx.foldSimFbo, ctx.SIM_RES, true);
-    if (!inkP && !velOnly) runBatch(ctx.batchSplatDyeP, ctx.dyeFbo, ctx.foldDyeFbo, ctx.DYE_RES, false);
-  };
-
-  let didAny = false;
-  let jetCount = 0;
-  let copyCount = 0;
-
-  if (kind === 'E') {
-    const syms = Array.isArray(currentDomain.syms) && currentDomain.syms.length > 0 ? currentDomain.syms : DEFAULT_E_SYMS;
-    const symCount = Math.min(12, syms.length);
-    const isFrieze = !!currentDomain.frieze;
-    // Trailing wells add zero velocity. Keep their dye ranges and the original
-    // order of every copy, but stop the velocity loop after the last push.
-    let velocityCount = 0;
-    for (let qIdx = 0; qIdx < queue.length; qIdx++) {
-      const pkt = queue[qIdx];
-      if (!pkt || pkt.kind !== 'E') continue;
-      if (inkP && (dyeOnly || pkt.inkOnly)) continue;
-      if (copyCount + symCount > MAX_BATCH_COPIES || (!inkP && jetCount >= MAX_BATCH_JETS)) {
-        flushChunk(inkP ? 1 : jetCount, velocityCount, velocityCount > 0);
-        didAny = true;
-        jetCount = 0;
-        copyCount = 0;
-        velocityCount = 0;
-      }
-      const push = !pkt.inkOnly;
-      const radius = pkt.radius || currentDomain.splatRadius || 0.14;
-      const dyeRadius = pkt.dyeRadius || radius;
-      const color = pkt.color || [0.3, 0.85, 0.8];
-      const uv = pkt.uv || [0.5, 0.5];
-      const v = pkt.v || [0, 0];
-      const startIdx = copyCount;
-      for (let k = 0; k < symCount; k++) {
-        const s = syms[k];
-        let uvx = s.M[0] * uv[0] + s.M[1] * uv[1] + s.t[0];
-        let uvy = s.M[2] * uv[0] + s.M[3] * uv[1] + s.t[1];
-        uvx -= Math.floor(uvx);
-        if (!isFrieze) uvy -= Math.floor(uvy);
-        const vx = push ? (s.A[0] * v[0] + s.A[1] * v[1]) : 0;
-        const vy = push ? (s.A[2] * v[0] + s.A[3] * v[1]) : 0;
-        const o4 = copyCount * 4;
-        splatUboBuf[OFF_Q + o4] = uvx;
-        splatUboBuf[OFF_Q + o4 + 1] = uvy;
-        splatUboBuf[OFF_Q + o4 + 2] = radius;
-        splatUboBuf[OFF_Q + o4 + 3] = dyeRadius;
-        splatUboBuf[OFF_V + o4] = vx;
-        splatUboBuf[OFF_V + o4 + 1] = vy;
-        splatUboBuf[OFF_V + o4 + 2] = 0;
-        splatUboBuf[OFF_V + o4 + 3] = 0;
-        copyCount++;
-      }
-      if (push) velocityCount = copyCount;
-      packBatchJetHeader(splatUboBuf, OFF_COL, OFF_RNG, jetCount, color, push, startIdx, copyCount, radius, dyeRadius);
-      jetCount++;
-    }
-    if (inkP || jetCount > 0) {
-      flushChunk(inkP ? 1 : jetCount, velocityCount, velocityCount > 0);
-      didAny = true;
-    }
-    if (inkP && layInk(ctx, inkP, queue, null)) didAny = true;
-    return didAny && mode === 1;
-  }
-
-  let hasPush = false;
-  const cuspGL = ctx.cuspGL;
-  const cuspsForCull = (kind === 'H' && cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps))
-    ? currentDomain.cusps
-    : null;
-
-  const leastPush = inkP ? leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, ctx.SIM_RES, 1.15) : 0;
-
-  if (inkP) {
-    for (let qIdx = 0; qIdx < queue.length; qIdx++) {
-      const pkt = queue[qIdx];
-      if (!pkt || pkt.kind !== kind) continue;
-      const copies = pkt.copies || [];
-      const count = Math.min(MAX_SPLAT_COPIES, copies.length);
-      if (count === 0 || pkt.inkOnly) continue;
-      const radius = pkt.radius || currentDomain.splatRadius || 0.14;
-      const dyeRadius = pkt.dyeRadius || radius;
-      if (cuspsForCull && isPureCuspWell(pkt, cuspsForCull, count, dyeRadius)) continue;
-      const reach = reachSinh(Math.max(radius, leastPush));
-      for (let i = 0; i < count; i++) {
-        const cp = copies[i];
-        if (!nearPiece(currentDomain.walls, cp.q, reach)) continue;
-        if (copyCount >= MAX_BATCH_COPIES) {
-          flushChunk(1, copyCount, true);
-          didAny = true;
-          copyCount = 0;
-        }
-        const o4 = copyCount * 4;
-        splatUboBuf[OFF_Q + o4] = cp.q[0];
-        splatUboBuf[OFF_Q + o4 + 1] = cp.q[1];
-        splatUboBuf[OFF_Q + o4 + 2] = cp.q[2];
-        splatUboBuf[OFF_Q + o4 + 3] = radius;
-        splatUboBuf[OFF_V + o4] = cp.v[0];
-        splatUboBuf[OFF_V + o4 + 1] = cp.v[1];
-        splatUboBuf[OFF_V + o4 + 2] = dyeRadius;
-        splatUboBuf[OFF_V + o4 + 3] = cp.c || 0;
-        copyCount++;
+/** One step of a flat or a hyperbolic piece. */
+function stepTwoDFrame(ctx, dt, stepOpts) {
+  if (!ctx.ensure2DResources()) return false;
+  ctx.setPassState();
+  const { perfHooks } = ctx, clock = stepOpts?.stepClock;
+  S.stepOpts = stepOpts;
+  S.mode = ctx.modeOfDomain(ctx.currentDomain);
+  readMotion(ctx, stepOpts);
+  if (S.swipeSurrogateActive && !S.forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
+    sitOut(ctx, dt, stepOpts);
+  } else {
+    readFrame(ctx, dt, stepOpts);
+    readCusps(ctx, stepOpts);
+    ctx.mark2DFbosDirty?.();
+    if (ctx.splatQueue.length > 0) laySplats(ctx);
+    const tuning = resolveViscosityTuning({ velFade: ctx.velFade, curl: ctx.curlStrength, viscosity: ctx.viscosity, simRes: ctx.SIM_RES });
+    if (!S.dyeOnly) {
+      if (perfHooks) perfHooks.startSpan(ctx.spanPressure);
+      try {
+        solveFlow(ctx, stepOpts, tuning);
+      } finally {
+        if (perfHooks) perfHooks.endSpan(ctx.spanPressure, ctx.finishFluidGl);
       }
     }
-    if (copyCount > 0) {
-      flushChunk(1, copyCount, true);
-      didAny = true;
-    }
-    if (layInk(ctx, inkP, queue, cuspsForCull)) didAny = true;
-    return didAny;
-  }
 
-  for (let qIdx = 0; qIdx < queue.length; qIdx++) {
-    const pkt = queue[qIdx];
-    if (!pkt || pkt.kind !== kind) continue;
-    const copies = pkt.copies || [];
-    const count = Math.min(MAX_SPLAT_COPIES, copies.length);
-    if (count === 0) continue;
-    const push = !pkt.inkOnly;
-    if (inkP && (dyeOnly || !push)) continue;
-    const radius = pkt.radius || currentDomain.splatRadius || 0.14;
-    const dyeRadius = pkt.dyeRadius || radius;
-    if (cuspsForCull && isPureCuspWell(pkt, cuspsForCull, count, dyeRadius)) continue;
-    if (jetCount >= MAX_BATCH_JETS || copyCount + count > MAX_BATCH_COPIES) {
-      flushChunk(jetCount, copyCount, hasPush);
-      didAny = true;
-      jetCount = 0;
-      copyCount = 0;
-      hasPush = false;
-    }
-    if (push && !dyeOnly) hasPush = true;
-    const color = pkt.color || [0.3, 0.85, 0.8];
-    const startIdx = copyCount;
-    // (a copy whose push does not reach the piece: the texels past the walls are read where they come home)
-    const reach = inkP ? reachSinh(Math.max(radius, leastPush)) : 0;
-    for (let i = 0; i < count; i++) {
-      const cp = copies[i];
-      if (inkP && !nearPiece(currentDomain.walls, cp.q, reach)) continue;
-      const o4 = copyCount * 4;
-      splatUboBuf[OFF_Q + o4] = cp.q[0];
-      splatUboBuf[OFF_Q + o4 + 1] = cp.q[1];
-      splatUboBuf[OFF_Q + o4 + 2] = cp.q[2];
-      splatUboBuf[OFF_Q + o4 + 3] = radius;
-      splatUboBuf[OFF_V + o4] = (push && !dyeOnly) ? cp.v[0] : 0;
-      splatUboBuf[OFF_V + o4 + 1] = (push && !dyeOnly) ? cp.v[1] : 0;
-      splatUboBuf[OFF_V + o4 + 2] = dyeRadius;
-      // (a colour symmetry: the permutation of the inks this copy lays its ink under, color-sym.js; 0 is none)
-      splatUboBuf[OFF_V + o4 + 3] = cp.c || 0;
-      copyCount++;
-    }
-    packBatchJetHeader(splatUboBuf, OFF_COL, OFF_RNG, jetCount, color, push, startIdx, copyCount, radius, dyeRadius);
-    jetCount++;
-  }
-  if (jetCount > 0) {
-    flushChunk(jetCount, copyCount, hasPush);
-    didAny = true;
-  }
-  if (inkP && layInk(ctx, inkP, queue, cuspsForCull)) didAny = true;
-  return didAny;
-}
-
-// What the sphere's step hands its levers (src/plan-fluid-step.js), and what they give back: records made once and
-// filled before each call, so that a step allocates nothing for them.
-const sphereStepS = {
-  childCoveredS: false, sphereChildDeep: false, forceStep: false, kItersS: undefined, dt: 0, stepOpts: null, kAdvS: undefined,
-  gpuHot: false, stepCount: 0,
-};
-const sphereStepOut = {
-  tabletTouchS: false, tabletSphereCadence: false, runParentSphereStep: false, parentSphereIters: undefined, parentSphereDt: 0,
-  parentAdvS: undefined,
-};
-const sphereKnobItersS = { kd: undefined, rawK: 0, kItersS: undefined, PRESSURE_ITERS: 0, simFaceRes: 0 };
-const sphereAdvectS = { stepOpts: null, kdAdvS: undefined, dyeFaceRes: 0, dyeAdvectKnob: undefined };
-const sphereHeldSplatCapS = { tabletSphereCadence: false };
-const sphereChildStaggerS = {
-  sphereChildDeep: false, runParentSphereStep: false, forceStep: false, playOrPaint: false, sphereMustStep: false, stepCount: 0,
-  gpuHot: false,
-};
-const sphereChildS = {
-  kItersS: undefined, tierNow: 0, tabletTouchS: false, mAlpha: 0, kAdvS: undefined, lastShut: null, gpuHot: false, dyeRes: 0,
-};
-const sphereChildOut = { childItersS: 0, childAdvectS: undefined };
-
-function stepSphereFrame(ctx, dt, stepOpts, state) {
-  const sg = ctx.ensureSphereGL();
-  if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
-  const { isPlaying, isPainting, playOrPaint, surrogateOn, mAlpha, tierNow, forceStep } = state;
-  const { splatQueue, pendingParentSphereSplats, pendingTransitions, perfHooks } = ctx;
-  // (the step's view of the device: its GL context's, under the class the call names where it names one)
-  const devS = withClass(ctx.devGl, stepOpts && stepOpts.gpuClass);
-  const isZoomingS = !!(stepOpts && stepOpts.zooming);
-  const swipeFastS = !isZoomingS && !playOrPaint && !!(stepOpts && stepOpts.swipeFast);
-  let kItersS = stepOpts && Number.isFinite(stepOpts.pressureIters) ? stepOpts.pressureIters : undefined;
-  if (kItersS === undefined) {
-    const rawK = ctx.readKnob('fluid.pressureIters');
-    if (Number.isFinite(rawK)) {
-      const kd = knobDefs()['fluid.pressureIters'];
-      sphereKnobItersS.kd = kd;
-      sphereKnobItersS.rawK = rawK;
-      sphereKnobItersS.kItersS = kItersS;
-      sphereKnobItersS.PRESSURE_ITERS = ctx.PRESSURE_ITERS;
-      sphereKnobItersS.simFaceRes = sg.simFaceRes;
-      kItersS = plan.sphereKnobIters(ctx.dev, sphereKnobItersS);
-    }
-  }
-  const kdAdvS = knobDefs()['fluid.dyeAdvect'];
-  sphereAdvectS.stepOpts = stepOpts;
-  sphereAdvectS.kdAdvS = kdAdvS;
-  sphereAdvectS.dyeFaceRes = sg.dyeFaceRes;
-  sphereAdvectS.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
-  const kAdvS = plan.sphereAdvect(null, sphereAdvectS);
-  const useFuseS = !!flag('fluid.fusePasses');
-  const hadSplats = splatQueue.length > 0;
-  const sphereZoomGL = ctx.sphereZoomGL;
-  const lastViewS = ctx.lastViewS;
-  const sphereSuppressed = !!(sphereZoomGL && (
-    (typeof sphereZoomGL.isSuppressed === 'function' && sphereZoomGL.isSuppressed())
-    || (typeof sphereZoomGL.isShutFaded === 'function' && sphereZoomGL.isShutFaded())
-  ));
-  const shutFadeChild = !playOrPaint && ((ctx.lastShut && ctx.lastShut.taps >= 6) || mAlpha > 0.45);
-  const shutOrMotionS = !!(ctx.lastShut || mAlpha > 0);
-  const hasSphereRender = !!(ctx.prevRenderInfo && ctx.prevRenderInfo.domainSeq >= 0);
-  const effChildBlendS = (shutOrMotionS && hasSphereRender && typeof sphereZoomGL?.effectiveBlendWeight === 'function')
-    ? sphereZoomGL.effectiveBlendWeight()
-    : (sphereZoomGL ? sphereZoomGL.blendWeight() : 0);
-  const childCoveredS = !!(sphereZoomGL && sphereZoomGL.isActive() && !sphereSuppressed && !shutFadeChild
-    && sphereZoomGL.blendWeight() > 0.25 && (!shutOrMotionS || effChildBlendS >= 0.5) && !isPainting);
-  const sphereChildDeep = !!(childCoveredS && sphereZoomGL.blendWeight() > 0.70 && (!shutOrMotionS || effChildBlendS > 0.70));
-  sphereStepS.childCoveredS = childCoveredS;
-  sphereStepS.sphereChildDeep = sphereChildDeep;
-  sphereStepS.forceStep = forceStep;
-  sphereStepS.kItersS = kItersS;
-  sphereStepS.dt = dt;
-  sphereStepS.stepOpts = stepOpts;
-  sphereStepS.kAdvS = kAdvS;
-  const gpuHotS = (stepOpts && stepOpts.seeding) ? false : ctx.gpuHot;
-  sphereStepS.gpuHot = gpuHotS;
-  sphereStepS.stepCount = ctx.stepCount;
-  const {
-    tabletTouchS, tabletSphereCadence, runParentSphereStep, parentSphereIters, parentSphereDt, parentAdvS,
-  } = plan.sphereStep(devS, sphereStepS, sphereStepOut);
-
-  let ok = true;
-  if (runParentSphereStep) {
-    const parentSplats = hadSplats
-      ? splatQueue
-      : (pendingParentSphereSplats.length ? pendingParentSphereSplats.slice() : null);
-    if (perfHooks) {
-      perfHooks.startSpan(ctx.spanAdvect);
-      if (parentSplats && parentSplats.length) perfHooks.addCount('fluidSplats', parentSplats.length);
-    }
+    if (perfHooks) perfHooks.startSpan(ctx.spanAdvect);
     try {
-      ok = sg.step({
-        dt: parentSphereDt,
-        stepClock: stepOpts?.stepClock,
-        splats: parentSplats,
-        velFade: ctx.velFade,
-        dyeFade: ctx.dyeFade,
-        curlStrength: ctx.curlStrength,
-        viscosity: ctx.viscosity,
-        seepRate: ctx.seepRate,
-        seepCap: ctx.seepCap,
-        seepReach: ctx.seepReach,
-        pressureIters: parentSphereIters,
-        dyeAdvect: parentAdvS,
-        useFuse: useFuseS,
-        motionAlpha: mAlpha,
-        tier: tierNow,
-        gpuClass: devS.gpuClass,
-        swipeFast: swipeFastS,
-        zooming: isZoomingS,
-        playing: isPlaying,
-        painting: isPainting,
-        forceStep,
-        holdClock: ctx.holdClock,
-        holdRate: ctx.holdRate,
-      });
-      pendingParentSphereSplats.length = 0;
-      ctx.setVp(0, 0);
-      ctx.setLastWritten(typeof sg.lastWrittenFbo === 'function' ? sg.lastWrittenFbo() : null, !!sg.isFloat);
+      if (!S.dyeOnly) advectFlow(ctx, tuning);
+      advectDye(ctx);
+      // ("Time + Color" with a time reversal: the ink of the copies whose value turns time round is the film's, run
+      // backwards; and the fluid as it is now is kept for the film. fluid-turn-gl.js)
+      if (!S.velOnly && ctx.turnInk) { ctx.turnInk(); ctx.setPassState(); }
+      // The predictor and corrector together advance the dye once.
+      if (clock && !S.dyeOnly && S.dt2D > 0) {
+        clock.ms += S.dt2D * 1000;
+        clock.steps++;
+      }
+      if (!S.velOnly) stepSparks(ctx, stepOpts);
+      if (S.cuspsOn) stepCusps(ctx);
+      if (S.mode === 0) stepHypWindow(ctx, clock, S);
+      else stepFlatWindow(ctx, clock, S);
     } finally {
       if (perfHooks) perfHooks.endSpan(ctx.spanAdvect, ctx.finishFluidGl);
     }
-  } else if (hadSplats) {
-    pendingParentSphereSplats.length = 0;
-    sphereHeldSplatCapS.tabletSphereCadence = tabletSphereCadence;
-    const capPending = plan.sphereHeldSplatCap(null, sphereHeldSplatCapS);
-    for (let i = 0; i < splatQueue.length && i < capPending; i++) {
-      pendingParentSphereSplats.push(splatQueue[i]);
-    }
-  }
-  if (hadSplats) {
-    if (sphereZoomGL && sphereZoomGL.isActive()) {
-      sphereZoomGL.applySplatBatch(splatQueue, { dyeOnly: state.dyeOnly });
-    }
-    splatQueue.length = 0;
-    ctx.wake(18);
-  }
-  if (sphereZoomGL && sphereZoomGL.isActive()) {
-    const sParentTex = typeof sg.dyeTex === 'function' ? sg.dyeTex() : null;
-    const sParentVelTex = typeof sg.velTex === 'function' ? sg.velTex() : null;
-    if (lastViewS && !lastViewS.synced) {
-      syncPendingChild(sphereZoomGL, lastViewS, ctx.currentDomain, {
-        B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt,
-        parentVelTex: sParentVelTex, parentDyeTex: sParentTex, simTime: ctx.simTime, dt,
-        forceFadeOut: !!lastViewS.forceFadeOut, suppress: !!lastViewS.suppress, dyeOnly: state.dyeOnly,
-      }, pendingTransitions);
-    }
-    // At one scale the window reuses the parent's velocity. It has no
-    // pressure solve to stagger, and holding the dye on a parent update
-    // would make the centre pause every fourth or sixth draw.
-    const sphereMustStep = (!ctx.multiscale && !!sParentVelTex) ||
-      (typeof sphereZoomGL.needsStep === 'function' && sphereZoomGL.needsStep());
-    sphereChildStaggerS.sphereChildDeep = sphereChildDeep;
-    sphereChildStaggerS.runParentSphereStep = runParentSphereStep;
-    sphereChildStaggerS.forceStep = forceStep;
-    sphereChildStaggerS.playOrPaint = playOrPaint;
-    sphereChildStaggerS.sphereMustStep = sphereMustStep;
-    sphereChildStaggerS.stepCount = ctx.stepCount;
-    sphereChildStaggerS.gpuHot = gpuHotS;
-    const staggerSkipChild = plan.sphereChildStagger(null, sphereChildStaggerS);
-    if (sphereSuppressed) {
-      sphereZoomGL.step({ suppress: true });
-    } else if (staggerSkipChild) {
-      ctx.skippedSphereChildDt = Math.min(1 / 20, ctx.skippedSphereChildDt + dt);
-    } else if (sphereZoomGL.isActive()) {
-      sphereChildS.kItersS = kItersS;
-      sphereChildS.tierNow = tierNow;
-      sphereChildS.tabletTouchS = tabletTouchS;
-      sphereChildS.mAlpha = mAlpha;
-      sphereChildS.kAdvS = kAdvS;
-      sphereChildS.lastShut = ctx.lastShut;
-      sphereChildS.gpuHot = gpuHotS;
-      sphereChildS.dyeRes = sphereZoomGL.dyeRes;
-      const { childItersS, childAdvectS } = plan.sphereChild(devS, sphereChildS, sphereChildOut);
-      const childStepDt = ctx.skippedSphereChildDt > 0 ? Math.min(1 / 20, dt + ctx.skippedSphereChildDt) : dt;
-      ctx.skippedSphereChildDt = 0;
-      const advanced = sphereZoomGL.step({
-        dt: childStepDt, simTime: ctx.simTime, velFade: ctx.velFade, dyeFade: ctx.dyeFade,
-        curlStrength: ctx.curlStrength, viscosity: ctx.viscosity,
-        parentDyeTex: sParentTex, parentVelTex: sParentVelTex, parentSimRes: sg.simFaceRes,
-        parentStepped: !!(runParentSphereStep && ok),
-        dyeAdvect: childAdvectS, pressureIters: childItersS, dyeOnly: state.dyeOnly,
-      });
-      if (advanced && !state.dyeOnly) recordZoomStep(stepOpts?.stepClock, childStepDt);
-      ctx.setVp(0, 0);
-    }
   }
   ctx.decayEnergy(dt);
   ctx.stepCount++;
+  return true;
+}
+
+// ---- a frame
+
+/** What the call says of the frame, for every step of it. */
+function beginFrame(ctx, stepOpts) {
+  S.isPlaying = !!(stepOpts && stepOpts.playing);
+  S.isPainting = !!(stepOpts && stepOpts.painting);
+  S.playOrPaint = S.isPlaying || S.isPainting;
+  S.surrogateOn = flag('fluid.motionSurrogate') !== false;
+  S.mAlpha = S.surrogateOn && !S.playOrPaint && stepOpts && Number.isFinite(stepOpts.motionAlpha)
+    ? Math.max(0, Math.min(1, stepOpts.motionAlpha))
+    : 0;
+  S.tierNow = stepOpts && Number.isFinite(stepOpts.tier) ? Math.max(0, Math.round(stepOpts.tier)) : 0;
+  S.forceStep = !!(stepOpts && stepOpts.forceStep);
+  S.dyeOnly = !!(stepOpts && stepOpts.dyeOnly !== undefined ? stepOpts.dyeOnly : ctx.dyeOnly);
+  S.surrogateSkipped = false;
+  if (stepOpts && typeof stepOpts.dyeOnly === 'boolean') ctx.dyeOnly = stepOpts.dyeOnly;
+}
+
+/** A frame whose splats push too hard for one step: `nSub` steps of a part of its time, the ink carried with the last. */
+function stepInParts(ctx, dt, stepOpts, nSub) {
+  const { splatQueue } = ctx, origQueue = splatQueue.slice();
+  const refill = (list) => { splatQueue.length = 0; for (let i = 0; i < list.length; i++) splatQueue.push(list[i]); };
+  const subDt = dt / nSub, subScale = 1 / nSub;
+  const totalStepDt = Math.min(1 / 20, dt + ctx.surrogate2DAccumDt);
+  const iters = stepOpts && Number.isFinite(stepOpts.pressureIters)
+    ? { pressureIters: Math.min(stepOpts.pressureIters, Math.max(4, Math.ceil(stepOpts.pressureIters * 0.6))) }
+    : { pressureSubstepScale: 0.6 };
+  const velocityOpts = { ...stepOpts, ...iters, velOnlySubstep: true, fullDt: dt };
+  const finalOpts = { ...stepOpts, ...iters, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt };
+  let ok = false;
+  for (let sub = 0; sub < nSub; sub++) {
+    ctx.simTime += subDt;
+    const final = sub === nSub - 1;
+    refill(buildSubstepSplatQueue(origQueue, subScale, final));
+    if (sub > 0) S.forceStep = true;
+    S.surrogateSkipped = false;
+    const stepped = stepTwoDFrame(ctx, subDt, final ? finalOpts : velocityOpts);
+    if (stepped) ok = true;
+    // (nothing was stepped, or the whole grid sat the frame out: what waited waits on)
+    if (stepped ? S.surrogateSkipped : sub === 0) { refill(origQueue); break; }
+  }
   return ok;
 }
-
-function recordZoomStep(clock, dt) {
-  if (!clock || !(dt > 0)) return;
-  clock.childMs += dt * 1000;
-  clock.childSteps++;
-}
-
-function stepTwoDChild(ctx, child, dt, dyeAdvect, pressureIters, dyeOnly, trackLastWritten, clock) {
-  const advanced = child.step({
-    jetRadius: ctx.jetRadius,
-    dt, simTime: ctx.simTime, velFade: ctx.velFade, dyeFade: ctx.dyeFade,
-    curlStrength: ctx.curlStrength, viscosity: ctx.viscosity,
-    parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
-    dyeAdvect, pressureIters, dyeOnly,
-  });
-  if (advanced && !dyeOnly) recordZoomStep(clock, dt);
-  ctx.setVp(0, 0);
-  if (trackLastWritten) ctx.setLastWritten(child.lastWrittenFbo() || ctx.dyeFbo.read.fbo, ctx.simIsFloat);
-}
-
-// What the 2D step hands its levers (src/plan-fluid-step.js), and what they give back: records made once and filled
-// before each call, so that a step allocates nothing for them.
-const motionGatesS = {
-  playOrPaint: false, stepOpts: null, isZooming: false, gpuHot: false, tierNow: 0, fluidSwipeSurrogate: true, surrogateOn: true,
-  mAlpha: 0, fastTouchDragActive: false,
-};
-const motionGatesOut = { fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false };
-const heldChildItersS = { tierNow: 0 };
-const parentStepS = {
-  stepOpts: null, pressureItersKnob: undefined, PRESSURE_ITERS: 0, playOrPaint: false, surrogateOn: true, disableTier0Surrogate: false,
-  mAlpha: 0, swipeSurrogateActive: false, kdIters2D: undefined, kdAdv2D: undefined, tierNow: 0, currentDomain: null,
-  lastRenderChart: undefined, lastShut: null, lastCanvasW: 0, lastCanvasH: 0, cuspCount: 0, SIM_RES: 0, DYE_RES: 0, gpuHot: false,
-  activeZoomChild: false, wallCount2D: 0, BASE_SIM_RES: 0, stepRateKnob: undefined, dyeAdvectKnob: undefined,
-};
-const parentStepOut = {
-  kIters: undefined, pressureIters: 0, highMotion: false, holdChildPde: false, tabletTouch: false, childIters2D: 0,
-  dyeAdvect: undefined, childDyeAdvect: undefined,
-};
-const sparksOnS = { tierNow: 0, sparksOk: false };
-const cuspStepS = {
-  kIters: undefined, anyCuspZoomed: false, cuspCount: 0, stepOpts: null, cuspDeferUnderHyp: false, dyeOnly: false, highMotion: false,
-  tierNow: 0, dyeAdvect: undefined,
-};
-const cuspStepOut = { multiCuspIters: 0, cuspAdvect: undefined };
-const hypChildHalfCadenceS = {
-  gpuHot: false, playOrPaint: false, mAlpha: 0, hypMustStep: false, swipeSurrogateActive: false, lastShut: null, stepCount: 0,
-};
-const hypChildItersS = { wallCount2D: 0, gpuHot: false, tabletTouch: false, cuspCount: 0, lastRenderChart: undefined, childIters2D: 0 };
-const hypChildItersOut = { highWallH: false, hypIters: 0 };
-const hypChildAdvectS = {
-  dyeOnly: false, highMotion: false, highWallH: false, tierNow: 0, mAlpha: 0, childDyeAdvect: undefined, multiscale: false,
-  lastShut: null, dyeRes: 0,
-};
-const flatChildAdvectS = { dyeOnly: false, highMotion: false, tierNow: 0, childDyeAdvect: undefined };
-
-function stepTwoDFrame(ctx, dt, stepOpts, state) {
-  if (!ctx.ensure2DResources()) return false;
-  ctx.setPassState();
-
-  const gl = ctx.gl;
-  const currentDomain = ctx.currentDomain;
-  const { splatQueue, pendingTransitions, perfHooks, cuspState, sparks } = ctx;
-  const { playOrPaint, surrogateOn, mAlpha, tierNow, forceStep, dyeOnly } = state;
-  // (the step's view of the device: its GL context's, under the class the call names where it names one)
-  const devNow = withClass(ctx.devGl, stepOpts && stepOpts.gpuClass);
-  const isZooming = !!(stepOpts && stepOpts.zooming);
-  const gpuHot = (stepOpts && stepOpts.seeding) ? false : !!ctx.gpuHot;
-  motionGatesS.playOrPaint = playOrPaint;
-  motionGatesS.stepOpts = stepOpts;
-  motionGatesS.isZooming = isZooming;
-  motionGatesS.gpuHot = gpuHot;
-  motionGatesS.tierNow = tierNow;
-  // A delayed generator compares this field to the one on the other
-  // side of the turn. Combining two Jets ticks advances the right total
-  // time but changes advection and the history sampled by the solver.
-  // Keep the ordinary motion quality caps, and skip only the half-rate
-  // shortcut on grids that actually have a nonzero time shift.
-  const delayed = !currentDomain.frieze && !currentDomain.rosette &&
-    currentDomain.tc?.hold?.list?.some(g => g.parts > 0);
-  motionGatesS.fluidSwipeSurrogate = !delayed && flag('fluid.swipeSurrogate');
-  motionGatesS.surrogateOn = surrogateOn;
-  motionGatesS.mAlpha = mAlpha;
-  motionGatesS.fastTouchDragActive = ctx.fastTouchDragActive;
-  const { disableTier0Surrogate, swipeSurrogateActive, fastTouchDragActive } = plan.motionGatesNext(devNow, motionGatesS, motionGatesOut);
-  ctx.fastTouchDragActive = fastTouchDragActive;
-  ctx.lastSwipeSurrogateActive = swipeSurrogateActive;
-  if (swipeSurrogateActive) ctx.swipeSurrogateFrames++;
-
-  const hypZoomGL = ctx.hypZoomGL;
-  const zoomGL = ctx.zoomGL;
-  if (swipeSurrogateActive && !forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
-    const skipDt = (stepOpts && Number.isFinite(stepOpts.fullDt)) ? Math.max(dt, stepOpts.fullDt) : dt;
-    ctx.surrogate2DAccumDt = Math.min(1 / 20, ctx.surrogate2DAccumDt + skipDt);
-    state.surrogateSkipped = true;
-    // queueSplat already reserves both ticks for Time + Color. Trimming here
-    // would discard the first source family on every other swipe tick.
-    if (splatQueue.length > 48 && !currentDomain?.jetPacketsPerStep && !currentDomain?.tc?.jetPacketsPerStep) splatQueue.splice(0, splatQueue.length - 48);
-    const modeEarly = ctx.modeOfDomain(currentDomain);
-    const childZoom = modeEarly === 0 ? hypZoomGL : (modeEarly === 1 ? zoomGL : null);
-    if (childZoom && childZoom.isActive()) {
-      let cuspFullCovEarly = false;
-      if (modeEarly === 0 && cuspState && ctx.cuspGL && ctx.cuspGL.count() > 0 && cuspState.visCov60 && anyCuspZoomedState(cuspState, ctx.cuspGL.count())) {
-        for (let ci = 0; ci < Math.min(4, ctx.cuspGL.count()); ci++) {
-          if (cuspState.visCov60[ci] >= 0.95) { cuspFullCovEarly = true; break; }
-        }
-      }
-      const childFaded = modeEarly === 0
-        ? (cuspFullCovEarly || (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend < 0.03 && !playOrPaint && (!!ctx.lastShut || mAlpha > 0.25)))
-        : !!((ctx.lastViewE && ctx.lastViewE.suppress) || (typeof childZoom.isSuppressed === 'function' && childZoom.isSuppressed()));
-      if (!childFaded) {
-        const waited = modeEarly === 0 ? ctx.skippedHypChildDt : ctx.skippedFlatChildDt;
-        const childDt = waited > 0 ? Math.min(1 / 20, dt + waited) : dt;
-        if (modeEarly === 0) ctx.skippedHypChildDt = 0;
-        else ctx.skippedFlatChildDt = 0;
-        heldChildItersS.tierNow = tierNow;
-        stepTwoDChild(
-          ctx, childZoom, childDt, 'semilag',
-          plan.heldChildIters(devNow, heldChildItersS),
-          dyeOnly, false, stepOpts?.stepClock
-        );
-        ctx.surrogateChildStepped = true;
-      } else if (modeEarly === 0 && !cuspFullCovEarly) {
-        ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + dt);
-      }
-    }
-    ctx.decayEnergy(dt);
-    ctx.stepCount++;
-    return modeEarly >= 0;
-  }
-
-  const effDt2D = ctx.surrogate2DAccumDt > 0 ? Math.min(1 / 20, dt + ctx.surrogate2DAccumDt) : dt;
-  ctx.surrogate2DAccumDt = 0;
-  const childSteppedOdd = !!ctx.surrogateChildStepped;
-  ctx.surrogateChildStepped = false;
-  const childBaseDt2D = childSteppedOdd ? dt : effDt2D;
-
-  const kdIters2D = knobDefs()['fluid.pressureIters'];
-  const kdAdv2D = knobDefs()['fluid.dyeAdvect'];
-  const cuspGL = ctx.cuspGL;
-  const cuspCount = cuspGL ? cuspGL.count() : 0;
-  const wallCount2D = currentDomain.walls ? currentDomain.walls.length : 0;
-  const activeZoomChild = (hypZoomGL && hypZoomGL.isActive()) || (zoomGL && zoomGL.isActive());
-  parentStepS.stepOpts = stepOpts;
-  parentStepS.pressureItersKnob = ctx.readKnob('fluid.pressureIters');
-  parentStepS.PRESSURE_ITERS = ctx.PRESSURE_ITERS;
-  parentStepS.playOrPaint = playOrPaint;
-  parentStepS.surrogateOn = surrogateOn;
-  parentStepS.disableTier0Surrogate = disableTier0Surrogate;
-  parentStepS.mAlpha = mAlpha;
-  parentStepS.swipeSurrogateActive = swipeSurrogateActive;
-  parentStepS.kdIters2D = kdIters2D;
-  parentStepS.kdAdv2D = kdAdv2D;
-  parentStepS.tierNow = tierNow;
-  parentStepS.currentDomain = currentDomain;
-  parentStepS.lastRenderChart = ctx.lastRenderChart;
-  parentStepS.lastShut = ctx.lastShut;
-  parentStepS.lastCanvasW = ctx.lastCanvasW;
-  parentStepS.lastCanvasH = ctx.lastCanvasH;
-  parentStepS.cuspCount = cuspCount;
-  parentStepS.SIM_RES = ctx.SIM_RES;
-  parentStepS.DYE_RES = ctx.DYE_RES;
-  parentStepS.gpuHot = gpuHot;
-  parentStepS.activeZoomChild = activeZoomChild;
-  parentStepS.wallCount2D = wallCount2D;
-  parentStepS.BASE_SIM_RES = ctx.BASE_SIM_RES;
-  parentStepS.stepRateKnob = ctx.readKnob('fluid.stepRate');
-  parentStepS.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
-  const {
-    kIters, pressureIters: rawPressureIters, highMotion, holdChildPde, tabletTouch, childIters2D, dyeAdvect, childDyeAdvect,
-  } = plan.parentStep(devNow, parentStepS, parentStepOut);
-  const pressureIters = (stepOpts && Number.isFinite(stepOpts.pressureSubstepScale))
-    ? Math.max(4, Math.ceil(rawPressureIters * stepOpts.pressureSubstepScale))
-    : rawPressureIters;
-  const cuspCadence = ctx.readCuspCadence(stepOpts);
-  ctx.lastCuspCadence = cuspCadence;
-  const useBatchSplat = !!flag('fluid.batchSplat');
-  const useFuse = !!flag('fluid.fusePasses');
-  const mode = ctx.modeOfDomain(currentDomain);
-  const velOnlySubstep = !!(stepOpts && stepOpts.velOnlySubstep);
-  // A frame of the fluid longer than a fiftieth of a second (a screen that draws under sixty pictures a second),
-  // in its first half. The window's dye then waits for the second half and is carried once, by the whole frame:
-  // a stream's ink is laid once a frame, along the one way that its flow says the dye went since the last lay
-  // (zStreamNozzle), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
-  // less than the ribbon's side is wide, and two short carries keep the older ink truer; at a thirtieth the piece
-  // a lay drew ended beside the piece before it, a notch to a frame (STREAM_INK.late).
-  const longFrameFirstHalf = velOnlySubstep && !ctx.multiscale && Number.isFinite(stepOpts.fullDt) && stepOpts.fullDt > LONG_FRAME_S;
-  const hasCuspsOnDomain = mode === 0 && cuspCount > 0;
-  const cuspReady = hasCuspsOnDomain && (!cuspGL.isReady || cuspGL.isReady(true));
-  const cuspBypassed = !cuspReady || cuspCadence === 'off' || (cuspCadence === 'zoom' && !anyCuspZoomedState(cuspState, cuspCount));
-  const hasActiveCusps = cuspReady && !cuspBypassed;
-  if (mode >= 0 && typeof ctx.mark2DFbosDirty === 'function') ctx.mark2DFbosDirty();
-  const sliderActive = !!(stepOpts && stepOpts.sliderActive);
-  const cuspPacing = hasActiveCusps
-    ? buildCuspPacingState(cuspState, effDt2D, cuspCount, cuspCadence, highMotion, holdChildPde && ctx.dev.isPhone, !!ctx.lastViewH, sliderActive, ctx.dev.isTouch)
-    : null;
-  const anyCuspZoomedNow = hasActiveCusps ? anyCuspZoomedState(cuspState, cuspCount) : false;
-  const cuspVisibleNow = hasActiveCusps ? (cuspState.warmupFrames <= 2 || anyCuspVisibleState(cuspState, cuspCount)) : false;
-  const hypChildActiveNow = mode === 0 && !!(hypZoomGL && hypZoomGL.isActive());
-  const cuspDeferUnderHyp = hasActiveCusps && hypChildActiveNow && !anyCuspZoomedNow && cuspState.warmupFrames > 2 && !(stepOpts && Number.isFinite(stepOpts.pressureIters));
-  if (cuspPacing && cuspDeferUnderHyp && !forceStep) {
-    const nC = Math.min(4, cuspCount);
-    // Keep each cusp's two dye updates and one velocity solve per four
-    // steps, but put the expensive pressure solves on different frames.
-    for (let ci = 0; ci < nC; ci++) {
-      const pc = cuspPacing[ci];
-      if (!pc) continue;
-      const phase = (cuspState.tick - ci) & 3;
-      pc.stepDye = cuspVisibleNow && (phase & 1) === 0;
-      pc.stepVel = cuspVisibleNow && phase === 0;
-      if (pc.stepDye) pc.dtDye = Math.min(1 / 20, effDt2D * 2);
-      if (pc.stepVel) { pc.dtVel = Math.min(1 / 20, effDt2D * 4); pc.velScale = 4; }
-    }
-  }
-  if (hasActiveCusps) {
-    cuspState.tick++;
-    cuspState.warmupFrames++;
-  }
-
-  if (splatQueue.length > 0) {
-    sparksOnS.tierNow = tierNow;
-    sparksOnS.sparksOk = sparks.isOk();
-    if (plan.sparksOn(null, sparksOnS)) {
-      for (let i = 0; i < splatQueue.length; i++) {
-        if (splatQueue[i].sparks > 0) sparks.spawn(splatQueue[i]);
-      }
-    }
-    if (perfHooks) {
-      perfHooks.startSpan(ctx.spanSplat);
-      perfHooks.addCount('fluidSplats', splatQueue.length);
-    }
-    try {
-      const velOnly = !!(stepOpts && stepOpts.velOnlySubstep);
-      if (useBatchSplat) {
-        applySplatBatch(ctx, splatQueue, useFuse, dyeOnly, velOnly);
-        if (!useFuse) {
-          if (!dyeOnly) runSyncVel(ctx);
-          if (!velOnly) runSyncDye(ctx);
-        }
-      } else {
-        for (let i = 0; i < splatQueue.length; i++) {
-          applySplatPacket(ctx, splatQueue[i], dyeOnly, velOnly);
-        }
-        if (!dyeOnly) runSyncVel(ctx);
-        if (!velOnly) runSyncDye(ctx);
-      }
-      if (hasActiveCusps) {
-        if (useBatchSplat && typeof cuspGL.applySplatBatch === 'function') {
-          cuspGL.applySplatBatch(splatQueue, { useFuse, pacing: cuspPacing });
-        } else {
-          for (let i = 0; i < splatQueue.length; i++) {
-            cuspGL.applySplatPacket(splatQueue[i], { useFuse });
-          }
-        }
-        ctx.setPassState();
-        ctx.setVp(0, 0);
-        if (typeof cuspGL.lastWrittenFbo === 'function') {
-          ctx.setLastWritten(cuspGL.lastWrittenFbo() || ctx.lastWrittenFbo, ctx.simIsFloat);
-        }
-      }
-      // The child borrows parent velocity in one-scale mode. A velocity-only
-      // substep then needs no splat at all. Both steps still advect the dye.
-      const child = mode === 0 ? hypZoomGL : zoomGL;
-      if (child && child.isActive() && (!velOnly || ctx.multiscale)) {
-        child.applySplatBatch(splatQueue, {
-          cusps: mode === 0 && cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps) ? currentDomain.cusps : null,
-          dyeOnly,
-          velOnly,
-          ink: useBatchSplat && ctx.inkLaid ? ctx.ink : null,
-        });
-        // The child sets gl.viewport directly, outside the parent blit cache.
-        ctx.setVp(0, 0);
-      }
-      splatQueue.length = 0;
-      ctx.wake(18);
-    } finally {
-      if (perfHooks) perfHooks.endSpan(ctx.spanSplat, ctx.finishFluidGl);
-    }
-  }
-
-  const SIM_RES = ctx.SIM_RES;
-  const DYE_RES = ctx.DYE_RES;
-  const velFbo = ctx.velFbo;
-  const dyeFbo = ctx.dyeFbo;
-  const dyeTmpFbo = ctx.dyeTmpFbo;
-  const pressureFbo = ctx.pressureFbo;
-  const vt2D = resolveViscosityTuning({
-    velFade: ctx.velFade,
-    curl: ctx.curlStrength,
-    viscosity: ctx.viscosity,
-    simRes: SIM_RES,
-  });
-
-  if (!dyeOnly) {
-    if (perfHooks) perfHooks.startSpan(ctx.spanPressure);
-    try {
-      // ("Time + Color" on a flat or a hyperbolic surface: the flow is drawn towards the film that has the
-      // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
-      const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : effDt2D;
-      if (!velOnlySubstep && typeof ctx.holdStep === 'function' && ctx.holdStep(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
-      // ("Time + Color" with a time reversal: the copies whose value turns time round take the flow of the film run
-      // backwards, so that the fluid of the others feels it across the walls. fluid-turn-gl.js)
-      if (!velOnlySubstep && typeof ctx.turnFlow === 'function' && ctx.turnFlow()) ctx.setPassState();
-      let u = prep2D(ctx, ctx.curlP, SIM_RES);
-      gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-      ctx.blit(ctx.curlFbo.fbo, SIM_RES, SIM_RES);
-
-      u = prep2D(ctx, ctx.vorticityP, SIM_RES);
-      gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-      gl.uniform1i(u.uCurl, ctx.curlFbo.attach(1));
-      bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 2, useFuse);
-      gl.uniform1f(u.uCurlStrength, vt2D.curl);
-      const effVelSmooth = vt2D.velSmooth > 1e-4
-        ? Math.min(0.25, 1 - Math.pow(1 - Math.min(0.25, vt2D.velSmooth), effDt2D * 60.0))
-        : 0;
-      if (u.uVelSmooth != null) gl.uniform1f(u.uVelSmooth, effVelSmooth);
-      gl.uniform1f(u.uDt, effDt2D);
-      blitSwap(ctx, velFbo, SIM_RES);
-      if (!useFuse) runSyncVel(ctx);
-
-      u = prep2D(ctx, ctx.divP, SIM_RES);
-      gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-      ctx.blit(ctx.divFbo.fbo, SIM_RES, SIM_RES);
-
-      if (!useFuse) {
-        u = prep2D(ctx, ctx.ensureClearP(), SIM_RES, false);
-        gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
-        gl.uniform1f(u.uValue, 0.8);
-        blitSwap(ctx, pressureFbo, SIM_RES);
-      }
-
-      u = prep2D(ctx, ctx.pressureP, SIM_RES);
-      gl.uniform1i(u.uDivergence, ctx.divFbo.attach(1));
-      bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 2, useFuse);
-      for (let i = 0; i < pressureIters; i++) {
-        if (u.uPrevScale != null) gl.uniform1f(u.uPrevScale, (useFuse && i === 0) ? 0.8 : 1.0);
-        gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
-        blitSwap(ctx, pressureFbo, SIM_RES);
-      }
-
-      u = prep2D(ctx, ctx.gradSubP, SIM_RES);
-      gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
-      gl.uniform1i(u.uVelocity, velFbo.read.attach(1));
-      bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 2, useFuse);
-      blitSwap(ctx, velFbo, SIM_RES);
-      if (!useFuse) runSyncVel(ctx);
-    } finally {
-      if (perfHooks) perfHooks.endSpan(ctx.spanPressure, ctx.finishFluidGl);
-    }
-  }
-
-  if (perfHooks) perfHooks.startSpan(ctx.spanAdvect);
-  try {
-    if (!dyeOnly) {
-      const u = prep2D(ctx, ctx.advectVelP, SIM_RES);
-      gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
-      bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 1, useFuse);
-      gl.uniform1f(u.uDt, effDt2D);
-      gl.uniform1f(u.uDissip, Math.pow(vt2D.velFade, effDt2D * 60.0));
-      blitSwap(ctx, velFbo, SIM_RES);
-      if (!useFuse) runSyncVel(ctx);
-    }
-
-    const dyeDissip = Math.pow(ctx.dyeFade, effDt2D * 60.0);
-    const effDyeAdvect = dyeOnly ? 'semilag' : dyeAdvect;
-    const dyeAdvectDt = dyeOnly ? 0.0 : effDt2D;
-    const effSeep = (!dyeOnly && ctx.seepRate > 0 && ctx.seepCap > 0) ? (1.0 - Math.pow(1.0 - ctx.seepRate, effDt2D * 60.0)) : 0.0;
-    const reachScaled = Math.max(1, Math.round((ctx.seepReach * DYE_RES) / 512));
-
-    const advectDyeP = ctx.advectDyeP;
-    const macCormackDyeP = ctx.macCormackDyeP;
-    const advectTarget = effDyeAdvect === 'semilag'
-      ? dyeFbo.write.fbo
-      : (useFuse ? dyeTmpFbo.fbo : dyeFbo.write.fbo);
-    runDyeAdvectPass(
-      ctx, advectDyeP, dyeFbo.read, null, 2, useFuse, dyeAdvectDt,
-      effDyeAdvect === 'semilag' ? dyeDissip : 1.0,
-      (effDyeAdvect === 'semilag' && useFuse) ? effSeep : 0.0,
-      reachScaled, advectTarget
-    );
-    if (effDyeAdvect === 'semilag') {
-      dyeFbo.swap();
-    } else if (useFuse) {
-      runDyeAdvectPass(ctx, macCormackDyeP, dyeFbo.read, dyeTmpFbo, 3, true, effDt2D, dyeDissip, effSeep, reachScaled, dyeFbo.write.fbo);
-      dyeFbo.swap();
-    } else {
-      const u = prep2D(ctx, ctx.ensureSyncDyeP(), DYE_RES);
-      gl.uniform1i(u.uDye, dyeFbo.write.attach(0));
-      gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(1));
-      gl.uniform1i(u.uMode, mode);
-      ctx.blit(dyeTmpFbo.fbo, DYE_RES, DYE_RES);
-
-      runDyeAdvectPass(ctx, macCormackDyeP, dyeFbo.read, dyeTmpFbo, -1, false, effDt2D, dyeDissip, 0.0, reachScaled, dyeFbo.write.fbo);
-      dyeFbo.swap();
-    }
-
-    if (!useFuse && effSeep > 0) {
-      const u = prep2D(ctx, ctx.ensureSeepDyeP(), DYE_RES);
-      gl.uniform1i(u.uDye, dyeFbo.read.attach(0));
-      bindFuseFold(gl, u, 'uFoldDye', ctx.foldDyeFbo, 1, false);
-      gl.uniform1i(u.uMode, mode);
-      gl.uniform1f(u.uRate, effSeep);
-      gl.uniform1f(u.uCap, ctx.seepCap);
-      gl.uniform1i(u.uReach, reachScaled);
-      blitSwap(ctx, dyeFbo, DYE_RES);
-    }
-
-    if (!useFuse) runSyncDye(ctx);
-
-    // ("Time + Color" with a time reversal: the ink of the copies whose value turns time round is the film's, run
-    // backwards; and the fluid as it is now is kept for the film. fluid-turn-gl.js)
-    if (!velOnlySubstep && typeof ctx.turnInk === 'function') { ctx.turnInk(); ctx.setPassState(); }
-
-    // The predictor and corrector together advance the dye once.
-    if (stepOpts?.stepClock && dyeAdvectDt > 0) {
-      stepOpts.stepClock.ms += dyeAdvectDt * 1000;
-      stepOpts.stepClock.steps++;
-    }
-    if (!velOnlySubstep) {
-      const sparkDt = (stepOpts && Number.isFinite(stepOpts.sparkDt)) ? stepOpts.sparkDt : effDt2D;
-      if (tierNow < 2) sparks.step(sparkDt);
-      else sparks.leave(sparkDt);
-    }
-
-    if (hasActiveCusps) {
-      const anyCuspZoomed = anyCuspZoomedNow;
-      cuspStepS.kIters = kIters;
-      cuspStepS.anyCuspZoomed = anyCuspZoomed;
-      cuspStepS.cuspCount = cuspCount;
-      cuspStepS.stepOpts = stepOpts;
-      cuspStepS.cuspDeferUnderHyp = cuspDeferUnderHyp;
-      cuspStepS.dyeOnly = dyeOnly;
-      cuspStepS.highMotion = highMotion;
-      cuspStepS.tierNow = tierNow;
-      cuspStepS.dyeAdvect = dyeAdvect;
-      const { multiCuspIters, cuspAdvect } = plan.cuspStep(ctx.dev, cuspStepS, cuspStepOut);
-      cuspGL.step(effDt2D, velFbo.read, dyeFbo.read, DYE_RES, {
-        useFuse,
-        pressureIters: multiCuspIters,
-        dyeAdvect: cuspAdvect,
-        pacing: cuspPacing,
-      });
-      ctx.setVp(0, 0);
-      ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
-    }
-    if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
-      const dropHighResMotion = !(devNow.gpuClass === 'desktop_high' && tierNow === 0 && !ctx.isPowerVrD)
-        && hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10);
-      if (velOnlySubstep && !ctx.multiscale && (longFrameFirstHalf || ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || dropHighResMotion)) {
-        ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
-      } else {
-        const lvH = ctx.lastViewH;
-        if (lvH && !lvH.synced) {
-          syncPendingChild(hypZoomGL, lvH, currentDomain, {
-            M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
-            enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
-            winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085,
-            parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: childBaseDt2D,
-            forceFadeOut: !!lvH.forceFadeOut, dyeOnly,
-          }, pendingTransitions);
-        }
-        let cuspFullCov = false;
-        if (hasActiveCusps && anyCuspZoomedState(cuspState, cuspCount) && cuspState.visCov60) {
-          for (let ci = 0; ci < Math.min(4, cuspCount); ci++) {
-            if (cuspState.visCov60[ci] >= 0.95) { cuspFullCov = true; break; }
-          }
-        }
-        const hypMustStep = typeof hypZoomGL.needsStep === 'function' && hypZoomGL.needsStep();
-        const hypFadedOut = Number.isFinite(ctx.lastHypEffBlend)
-          && ctx.lastHypEffBlend < 0.03
-          && !playOrPaint
-          && (!!ctx.lastShut || mAlpha > 0.25);
-        hypChildHalfCadenceS.gpuHot = gpuHot;
-        hypChildHalfCadenceS.playOrPaint = playOrPaint;
-        hypChildHalfCadenceS.mAlpha = mAlpha;
-        hypChildHalfCadenceS.hypMustStep = hypMustStep;
-        hypChildHalfCadenceS.swipeSurrogateActive = swipeSurrogateActive;
-        hypChildHalfCadenceS.lastShut = ctx.lastShut;
-        hypChildHalfCadenceS.stepCount = ctx.stepCount;
-        const hypSkipHotStep = plan.hypChildHalfCadence(null, hypChildHalfCadenceS);
-        if ((hypFadedOut || hypSkipHotStep) && !forceStep) {
-          ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
-        } else if (hypZoomGL.isActive() && !cuspFullCov) {
-          const hypStepDt = ctx.skippedHypChildDt > 0 ? Math.min(1 / 20, childBaseDt2D + ctx.skippedHypChildDt) : childBaseDt2D;
-          ctx.skippedHypChildDt = 0;
-          hypChildItersS.wallCount2D = wallCount2D;
-          hypChildItersS.gpuHot = gpuHot;
-          hypChildItersS.tabletTouch = tabletTouch;
-          hypChildItersS.cuspCount = cuspCount;
-          hypChildItersS.lastRenderChart = ctx.lastRenderChart;
-          hypChildItersS.childIters2D = childIters2D;
-          const { highWallH, hypIters } = plan.hypChildIters(ctx.dev, hypChildItersS, hypChildItersOut);
-          hypChildAdvectS.dyeOnly = dyeOnly;
-          hypChildAdvectS.highMotion = highMotion;
-          hypChildAdvectS.highWallH = highWallH;
-          hypChildAdvectS.tierNow = tierNow;
-          hypChildAdvectS.mAlpha = mAlpha;
-          hypChildAdvectS.childDyeAdvect = childDyeAdvect;
-          hypChildAdvectS.multiscale = ctx.multiscale;
-          hypChildAdvectS.lastShut = ctx.lastShut;
-          hypChildAdvectS.dyeRes = hypZoomGL.dyeRes;
-          const hypAdvMode = (!ctx.multiscale && dropHighResMotion)
-            ? 'semilag'
-            : plan.hypChildAdvect(ctx.dev, hypChildAdvectS);
-          stepTwoDChild(
-            ctx, hypZoomGL, hypStepDt,
-            hypAdvMode,
-            hypIters,
-            dyeOnly, true, stepOpts?.stepClock,
-          );
-        }
-      }
-    }
-    if (mode === 1 && zoomGL && zoomGL.isActive()) {
-      const lvE = ctx.lastViewE;
-      if (lvE && !lvE.synced) {
-        syncPendingChild(zoomGL, lvE, currentDomain, {
-          camX: lvE.camX, camY: lvE.camY, wantSpan: lvE.wantSpan, zoom: lvE.zoom,
-          parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES,
-          simTime: ctx.simTime, dt: childBaseDt2D, forceFadeOut: !!lvE.forceFadeOut,
-        }, pendingTransitions);
-      }
-      if (zoomGL.isActive() && longFrameFirstHalf) {
-        ctx.skippedFlatChildDt = Math.min(1 / 20, ctx.skippedFlatChildDt + childBaseDt2D);
-      } else if (zoomGL.isActive()) {
-        const flatStepDt = ctx.skippedFlatChildDt > 0 ? Math.min(1 / 20, childBaseDt2D + ctx.skippedFlatChildDt) : childBaseDt2D;
-        ctx.skippedFlatChildDt = 0;
-        flatChildAdvectS.dyeOnly = dyeOnly;
-        flatChildAdvectS.highMotion = highMotion;
-        flatChildAdvectS.tierNow = tierNow;
-        flatChildAdvectS.childDyeAdvect = childDyeAdvect;
-        stepTwoDChild(
-          ctx, zoomGL, flatStepDt,
-          plan.flatChildAdvect(ctx.dev, flatChildAdvectS),
-          childIters2D, false, true, stepOpts?.stepClock,
-        );
-      }
-    }
-  } finally {
-    if (perfHooks) perfHooks.endSpan(ctx.spanAdvect, ctx.finishFluidGl);
-  }
-
-  ctx.decayEnergy(dt);
-  ctx.stepCount++;
-  return mode >= 0;
-}
-
-const stepStateScratch = {
-  isPlaying: false,
-  isPainting: false,
-  playOrPaint: false,
-  surrogateOn: true,
-  mAlpha: 0,
-  tierNow: 0,
-  forceStep: false,
-  dyeOnly: false,
-  surrogateSkipped: false,
-};
 
 export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   if (!ctx.ready || ctx.lost || !ctx.active || !ctx.currentDomain) return false;
@@ -1120,76 +468,17 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   if (!(stepOpts && stepOpts.seeding)) ctx.updateGpuHot();
   ctx.updateDrs(stepOpts);
   const dt = Math.max(1 / 240, Math.min(1 / 20, Number.isFinite(dtSec) ? dtSec : 1 / 60));
-  const isPlaying = !!(stepOpts && stepOpts.playing);
-  const isPainting = !!(stepOpts && stepOpts.painting);
-  const playOrPaint = isPlaying || isPainting;
-  const surrogateOn = flag('fluid.motionSurrogate') !== false;
-  const mAlpha = surrogateOn && !playOrPaint && stepOpts && Number.isFinite(stepOpts.motionAlpha)
-    ? Math.max(0, Math.min(1, stepOpts.motionAlpha))
-    : 0;
-  const tierNow = stepOpts && Number.isFinite(stepOpts.tier) ? Math.max(0, Math.round(stepOpts.tier)) : 0;
-  const forceStep = !!(stepOpts && stepOpts.forceStep);
-  const dyeOnly = !!(stepOpts && stepOpts.dyeOnly !== undefined ? stepOpts.dyeOnly : ctx.dyeOnly);
-  if (stepOpts && typeof stepOpts.dyeOnly === 'boolean') ctx.dyeOnly = stepOpts.dyeOnly;
+  beginFrame(ctx, stepOpts);
   ctx.lastStepDt = dt;
 
-  stepStateScratch.isPlaying = isPlaying;
-  stepStateScratch.isPainting = isPainting;
-  stepStateScratch.playOrPaint = playOrPaint;
-  stepStateScratch.surrogateOn = surrogateOn;
-  stepStateScratch.mAlpha = mAlpha;
-  stepStateScratch.tierNow = tierNow;
-  stepStateScratch.forceStep = forceStep;
-  stepStateScratch.dyeOnly = dyeOnly;
-  stepStateScratch.surrogateSkipped = false;
-
-  const nSub = (ctx.currentDomain.kind !== 'S' && !dyeOnly)
-    ? fluidSubstepsForQueue(ctx.splatQueue, ctx.currentDomain, dt)
-    : 1;
-
-  let ok = false;
-  if (nSub <= 1) {
+  const isSphere = ctx.currentDomain.kind === 'S';
+  const nSub = (!isSphere && !S.dyeOnly) ? fluidSubstepsForQueue(ctx.splatQueue, ctx.currentDomain, dt) : 1;
+  let ok;
+  if (nSub > 1) ok = stepInParts(ctx, dt, stepOpts, nSub);
+  else {
     ctx.simTime += dt;
-    ok = ctx.currentDomain.kind === 'S'
-      ? stepSphereFrame(ctx, dt, stepOpts, stepStateScratch)
-      : stepTwoDFrame(ctx, dt, stepOpts, stepStateScratch);
-  } else {
-    const origQueue = ctx.splatQueue.slice();
-    const subDt = dt / nSub;
-    const subScale = 1 / nSub;
-    const totalStepDt = Math.min(1 / 20, dt + ctx.surrogate2DAccumDt);
-    const hasCallerIters = !!(stepOpts && Number.isFinite(stepOpts.pressureIters));
-    const subIters = hasCallerIters ? Math.min(stepOpts.pressureIters, Math.max(4, Math.ceil(stepOpts.pressureIters * 0.6))) : undefined;
-    const velocityOpts = hasCallerIters
-      ? { ...stepOpts, pressureIters: subIters, velOnlySubstep: true, fullDt: dt }
-      : { ...stepOpts, pressureSubstepScale: 0.6, velOnlySubstep: true, fullDt: dt };
-    const finalOpts = hasCallerIters
-      ? { ...stepOpts, pressureIters: subIters, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt }
-      : { ...stepOpts, pressureSubstepScale: 0.6, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt };
-    for (let sub = 0; sub < nSub; sub++) {
-      ctx.simTime += subDt;
-      ctx.splatQueue.length = 0;
-      const final = sub === nSub - 1;
-      const subQ = buildSubstepSplatQueue(origQueue, subScale, final);
-      for (let i = 0; i < subQ.length; i++) ctx.splatQueue.push(subQ[i]);
-      if (sub > 0) stepStateScratch.forceStep = true;
-      stepStateScratch.surrogateSkipped = false;
-      const stepped = stepTwoDFrame(ctx, subDt, final ? finalOpts : velocityOpts, stepStateScratch);
-      if (stepped) {
-        ok = true;
-        if (stepStateScratch.surrogateSkipped) {
-          ctx.splatQueue.length = 0;
-          for (let i = 0; i < origQueue.length; i++) ctx.splatQueue.push(origQueue[i]);
-          break;
-        }
-      } else if (sub === 0) {
-        ctx.splatQueue.length = 0;
-        for (let i = 0; i < origQueue.length; i++) ctx.splatQueue.push(origQueue[i]);
-        break;
-      }
-    }
+    ok = isSphere ? stepSphereFrame(ctx, dt, stepOpts, S) : stepTwoDFrame(ctx, dt, stepOpts);
   }
-
   ctx.gpuMonitor.snapshot(false);
   return ok;
 }

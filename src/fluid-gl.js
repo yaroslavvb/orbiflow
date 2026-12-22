@@ -10,7 +10,7 @@
 //   fluid-gl-domain.js     the piece of surface (its walls and its copies on the grids: fluid-gl-fold.js)
 //   fluid-gl-children.js   the sphere's engine, the cusps', the zoom windows, the bloom, the shock filter
 //   fluid-gl-film.js       "Time + Color": the hand on the flow, and the film run backwards
-//   fluid-gl-step.js       a step
+//   fluid-gl-step.js       a step (fluid-gl-splats.js, fluid-gl-sphere-step.js, fluid-gl-child-step.js)
 //   fluid-gl-frame.js      a frame, which fluid-gl-render.js draws
 //   fluid-gl-pace.js, fluid-gl-figures.js   how hard it may work, and what it says of itself
 
