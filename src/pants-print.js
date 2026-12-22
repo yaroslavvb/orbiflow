@@ -62,27 +62,23 @@ export function clipCuff(a, b, normals) {
  */
 const toned = (st, y) => !st.mirrorDouble && !inCollar(st.pants[y]);
 
-/** A cut's stretch, as a bold line. */
-function cutStrand(a, b) {
+/** A stretch of a line in the cuts' ink, the same in a mirror image. */
+function inkStrand(a, b, look, rib, wmax) {
   const d = dist(a, b);
   if (!(d > 1e-6)) return null;
-  const s = hypLineStrand(a, b, { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: Math.max(2, Math.min(16, Math.ceil(d / 0.4))) });
+  const s = hypLineStrand(a, b, { look, rib, wmax, color: PANTS_INK, segs: Math.max(2, Math.min(16, Math.ceil(d / 0.4))) });
   if (s) s.flipColor = PANTS_INK;
   return s;
 }
+/** A cut's stretch, as a bold line. */
+const cutStrand = (a, b) => inkStrand(a, b, 'plain', CUT_RIB, CUT_WMAX);
 /**
  * A mirror's stretch, as a thin line. On a surface that is a mirror's polygon the seams of its pairs of pants are the
  * polygon's sides: a pair of pants meets its own image there, in the one tone they share (toned), and only a line
  * shows where it ends. (Seen first on the flat ∗2222, which without it was plain stripes: his note of Sat 19 Dec
  * 2026, "why don't I have this view showing up for *2222?")
  */
-function mirrorStrand(a, b) {
-  const d = dist(a, b);
-  if (!(d > 1e-6)) return null;
-  const s = hypLineStrand(a, b, { look: 'edge', rib: MIRROR_RIB, wmax: MIRROR_WMAX, color: PANTS_INK, segs: Math.max(2, Math.min(16, Math.ceil(d / 0.4))) });
-  if (s) s.flipColor = PANTS_INK;
-  return s;
-}
+const mirrorStrand = (a, b) => inkStrand(a, b, 'edge', MIRROR_RIB, MIRROR_WMAX);
 const entryOf = (strands) => {
   let reach = 0;
   for (const s of strands) if (s.reach > reach) reach = s.reach;

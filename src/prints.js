@@ -70,6 +70,15 @@ function ringOf(info) {
   return entry([Object.assign(pts, { open: info.open, h: info.gap(r), i0: info.i0, ...seam })], info.reach(r));
 }
 
+/** A cell's rim, at the radius rs[k] along its ray k; an open cell's ends on its first ray again, a turn on. */
+function rimOf(info, rs) {
+  const m = info.open ? info.n + 1 : info.n, rim = new Array(m);
+  for (let k = 0; k < m; k++) rim[k] = info.pt(k, rs[k % info.n]);
+  return rim;
+}
+/** ... and the points beyond an open rim's two ends, by which the curve through it runs on into the next. */
+const seamOf = (info, rs) => (info.open ? { prev: info.pt(-1, rs[info.n - 1]), next: info.pt(info.n + 1, rs[1 % info.n]) } : {});
+
 /** pebbles: the rounded cell, filled; and its rim as a thin line. */
 function pebbleOf(info) {
   const rs = info.round(info.rs), rib = 0.014, gap = 1.6 * rib;
@@ -89,24 +98,18 @@ function pebbleOf(info) {
     }
     if (scale < 1) for (let k = 0; k < info.n; k++) rs[k] = floor + (rs[k] - floor) * scale;
   }
-  const top = most(rs), m = info.open ? info.n + 1 : info.n, rim = new Array(m);
-  for (let k = 0; k < m; k++) rim[k] = info.pt(k, rs[k % info.n]);
-  const body = rim.slice(), h = info.gap(0.7 * top);
-  const seam = info.open ? { prev: info.pt(-1, rs[info.n - 1]), next: info.pt(info.n + 1, rs[1 % info.n]) } : {};
+  const top = most(rs), rim = rimOf(info, rs), body = rim.slice(), h = info.gap(0.7 * top), seam = seamOf(info, rs);
   const cuspE = info.kind === 'cusp' ? Math.exp(least(rs) - CUSP_DEEP) : 0;
   // (a band's or a cusp's cell: from its rim back along the feature itself. A band's goes a hair beyond its line.)
   if (info.open) for (let k = info.n; k >= 0; k--) body.push(info.pt(k, info.kind === 'band' ? info.floor - SEAM : info.floor));
   return entry([
-    Object.assign(body, { open: false, look: 'fill', h, half: info.open ? m : 0, ...(cuspE > 0 ? { cuspE } : {}), ...seam }),
+    Object.assign(body, { open: false, look: 'fill', h, half: info.open ? rim.length : 0, ...(cuspE > 0 ? { cuspE } : {}), ...seam }),
     Object.assign(rim, { open: info.open, look: 'edge', h, i0: info.i0, rib, wmax: 1.5, ...seam }),
   ], info.reach(top));
 }
 
 function cellOutlineOf(info) {
-  const top = most(info.rs), m = info.open ? info.n + 1 : info.n, rim = new Array(m);
-  for (let k = 0; k < m; k++) rim[k] = info.pt(k, info.rs[k % info.n]);
-  const h = info.gap(Math.max(0.15, top));
-  const seam = info.open ? { prev: info.pt(-1, info.rs[info.n - 1]), next: info.pt(info.n + 1, info.rs[1 % info.n]) } : {};
+  const top = most(info.rs), rim = rimOf(info, info.rs), h = info.gap(Math.max(0.15, top)), seam = seamOf(info, info.rs);
   return Object.assign([
     Object.assign(rim, { open: info.open, look: 'edge', h, i0: info.i0, rib: 0.011, wmax: 1.25, ...seam }),
   ], { strands: true, reach: info.reach(top), outlineOnly: true });
