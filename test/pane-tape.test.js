@@ -392,7 +392,7 @@ test('two recordings of the quick runs are one tape, each run in a thread of its
 
 // ---------------------------------------------------------------------------------------------------- the command
 
-test('the Clocks\' block is cut from this tree\'s page.js, and D.draw is found where it stands', () => {
+test('what the page lays round the pane for the Clocks is cut from this tree, and D.draw is found where it stands', () => {
   assert.throws(() => runsOf('no-such-run'), /no run/);
   const block = clocksBlockOf(ROOT);
   assert.match(block, /const paneDraw = disc\.draw/);
@@ -438,7 +438,7 @@ test('what page.js\'s block writes on o for the Clocks is on their sync line: th
   assert.ok(clean.lines.includes('clocks sync under=under mesh=clocks.paintMesh overlay=canvas:c2'), 'the globe\'s sync line, with what the block wrote on o');
   for (const [what, from] of [
     ['the sphere\'s overlay', "    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');\n"],
-    ['the mesh', '      o.underMesh = clocksView.paintMesh;\n'],
+    ['the mesh', '      o.underMesh = view.paintMesh;\n'],
   ]) {
     const r = await play({ root: ROOT, script: CLOCKS_SCRIPT, clocksBlock: spoilText(block, from, ''), against: clean.lines });
     assert.ok(r.seen, `the block without ${what}: the tape did not see it`);

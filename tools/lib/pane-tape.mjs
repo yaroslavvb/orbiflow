@@ -36,9 +36,9 @@
 //     to ask (on a tree without that door, a line says so and nothing is handed). setUhpViewport and
 //     setUhpCollarForTiles (src/pattern.js) are wrapped so that their arguments are written down, and then do what
 //     they do.
-//   - The Clocks: page.js wraps the pane's draw, blurInfo and renderPath for them (the block "const paneDraw =
-//     disc.draw"). That block is cut from the tree's page.js and run here around the pane, with a stand-in for
-//     clocksView that writes down isOn, paintInto, paintMesh, setOn and sync.
+//   - The Clocks: the page lays them round the pane's draw, blurInfo and renderPath (src/page-copies.js, layRound; in an
+//     older tree a block of page.js, "const paneDraw = disc.draw"). That text is cut from the tree and run here around
+//     the pane, with a stand-in for clocksView that writes down isOn, paintInto, paintMesh, setOn and sync.
 //   - The window, the screen, matchMedia, the clock (performance.now, Date), timers and Math.random: the script's
 //     alone. Timers run after each step, in their order.
 //

@@ -93,22 +93,25 @@ function closeOf(code, open) {
   return -1;
 }
 
-/** Where a tree keeps that block: page-copies.js, and page.js until Mon 21 Dec 2026. */
-const CLOCKS_HOMES = ['src/page-copies.js', 'src/page.js'];
-
 /**
- * The page's block around the pane for the Clocks (`{ const paneDraw = disc.draw, ... }`): its text between the braces,
- * which the recorder runs around the pane. Throws where the tree has no such block (the painters' lane P3 moves it:
- * the tape must then be taught the new seam).
+ * What the page lays round the pane for the Clocks, as text that the recorder runs around the pane: the function that
+ * lays a view of copies round it, and the Clocks' call of it (src/page-copies.js, layRound); in an older tree their
+ * block of page.js, or of page-copies.js (`{ const paneDraw = disc.draw, ... }`), between its braces. Throws where the tree
+ * has neither (the tape must then be taught the new seam).
  */
 export function clocksBlockOf(root) {
-  const texts = CLOCKS_HOMES.map((f) => path.join(root, f)).filter((f) => fs.existsSync(f)).map((file) => { const text = fs.readFileSync(file, 'utf8'), code = codeOf(text); return { file, text, code, at: code.indexOf('const paneDraw = disc.draw') }; });
-  const { file, text, code, at } = texts.find((t) => t.at >= 0) || {};
-  if (!file) throw new Error(`${root}: no block "const paneDraw = disc.draw" (the Clocks' wrapping of the pane) in ${CLOCKS_HOMES.join(' or ')}: the tape must be taught where the Clocks are now`);
-  const open = code.lastIndexOf('{', at);
-  const close = open < 0 ? -1 : closeOf(code, open);
-  if (close < 0) throw new Error(`${file}: the Clocks' block does not close`);
-  return text.slice(open + 1, close);
+  const read = (f) => { const file = path.join(root, f), text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''; return { file, text, code: codeOf(text) }; };
+  const now = read('src/page-copies.js'), fn = now.code.indexOf('\nfunction layRound('), call = now.code.indexOf('  layRound(disc, clocksView,');
+  if (fn >= 0 && call >= 0) {
+    const end = closeOf(now.code, now.code.indexOf('{\n', fn)), last = closeOf(now.code, now.code.indexOf('(', call));
+    if (end < 0 || last < 0) throw new Error(`${now.file}: layRound does not close`);
+    return `${now.text.slice(fn + 1, end + 1)}\n${now.text.slice(call, last + 1)};\n`;
+  }
+  const block = (t) => t.code.indexOf('const paneDraw = disc.draw'), old = block(now) >= 0 ? now : read('src/page.js'), at = block(old);
+  if (at < 0) throw new Error(`${root}: neither layRound(disc, clocksView, …) in src/page-copies.js nor a block "const paneDraw = disc.draw" in src/page.js: the tape must be taught where the Clocks are now`);
+  const open = old.code.lastIndexOf('{', at), close = open < 0 ? -1 : closeOf(old.code, open);
+  if (close < 0) throw new Error(`${old.file}: the Clocks' block does not close`);
+  return old.text.slice(open + 1, close);
 }
 
 /** D.draw in a text of disc.js: { from, to } offsets of `D.draw = ...` up to its closing `};`, and its lines. */

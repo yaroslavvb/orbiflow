@@ -16,6 +16,35 @@ import { createClocksView } from './clocks-view.js';
 import { createDrawView } from './draw-view.js';
 import { createDrawUi } from './draw-ui.js';
 
+/**
+ * Lay a view of copies round the pane. While the view is on, the pane paints its copies under the marks, through its own
+ * shutter when the picture moves (disc.js, underPaint); and whenever the pane has drawn, the view is told in that very
+ * frame, after `between`: marks and copies are one picture.
+ */
+function layRound(disc, view, between = () => {}) {
+  const paneDraw = disc.draw, paneBlur = disc.blurInfo, panePath = disc.renderPath, under = (g) => view.paintInto(g);
+  disc.draw = (o) => {
+    if (o && view.isOn()) {
+      o.underPaint = under;
+      o.underMesh = view.paintMesh;
+    }
+    const r = paneDraw.call(disc, o);
+    between(o);
+    view.sync(o);
+    return r;
+  };
+  // (on the sphere a view has a shutter of its own, clocks-shutter-gl.js: while it is on, the pane says so for it, so that
+  // the loop draws the sharp picture when the motion ends, and the meters know a blur is on)
+  disc.blurInfo = () => {
+    const b = paneBlur.call(disc), taps = view.shuttered();
+    if (!taps) return b;
+    // (the moments stand over the exposure's whole length, so over one step there are that many fewer)
+    const marked = view.exposedMarks(), steps = view.shutterSteps() || 1;
+    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
+  };
+  disc.renderPath = () => (view.shuttered() ? '2d-blur' : panePath.call(disc));
+}
+
 export function createPageCopies({
   page, ask, $, isDark, fluid, clocksCam, patternNeeded, stage2, motionPacer, disc, pageLoop, pageFidelity, governor, fidelity,
   choose, promote, shown2, hitAt, playCtrl, scrollBase, clocksPlan, currentLoopProblem,
@@ -23,21 +52,29 @@ export function createPageCopies({
   const print = page.print;
   const { paintingTorus } = ask;
 
-  const clocksView = createClocksView({
+  /** What either view asks of the page. */
+  const asked = {
     isShown: patternNeeded, pictureDue, requestFrame, cancelFrame,
     paneAnimating: () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay(),
-    onFrame: (t) => {
-      if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
-      pageFidelity.recordFrame('pattern', t);
-      const gm = clocksView?.getGpuMetrics?.() || null;
-      if (gm) pageFidelity.meter.noteGpuMetrics(gm, t);
-      pageFidelity.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
-    },
     onIdle: () => pageFidelity.endStreak('pattern'),
-    shutterFrames: () => motionPacer.getConfig().shutter, getTier: () => (governor ? governor.tier : 0),
-    canvas: $('clocks'), getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
+    getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: isDark,
+  };
+  /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
+  const ownFrame = (view) => (t) => {
+    if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
+    pageFidelity.recordFrame('pattern', t);
+    const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)
+    if (gm) pageFidelity.meter.noteGpuMetrics(gm, t);
+    pageFidelity.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
+  };
+  const redraw = (why) => { page.pane.dirty2 = true; request(why); };
+
+  const clocksView = createClocksView({
+    ...asked, canvas: $('clocks'),
+    onFrame: ownFrame(() => clocksView),
+    shutterFrames: () => motionPacer.getConfig().shutter, getTier: () => (governor ? governor.tier : 0),
     // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
     copyCheck: (aligned, eligible) => fidelity?.noteCopyCheck(aligned, eligible),
     layoutCheck: checked => fidelity?.noteLayoutCheck(checked),
@@ -48,7 +85,7 @@ export function createPageCopies({
         copies: d.copies, px: d.px, lost: d.lost, gained: d.gained,
       });
     },
-    redraw: () => { page.pane.dirty2 = true; request(print.kind); },
+    redraw: () => redraw(print.kind),
     // (the hyperbolic picture's motion since this was last asked, and how often the picture has been stood anew)
     cameraTravel: () => clocksCam.M,
     cameraMark: () => { const out = { M: clocksCam.M, serial: clocksCam.serial }; clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; return out; },
@@ -57,19 +94,9 @@ export function createPageCopies({
   // drawing at each frame, and the hand asks the view for the piece: each is handed the other through these closures.)
   const drawStore = (() => { try { const s = window.localStorage; s.getItem('orbiflow.draw.tool'); return s; } catch { return null; } })();
   const drawView = createDrawView({
-    isShown: patternNeeded, pictureDue, requestFrame, cancelFrame,
-    paneAnimating: () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay(),
-    // (its wheels and balls move while the pattern stands: those frames are the pattern's to the meters, as the Clocks')
-    onFrame: (t) => {
-      if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
-      pageFidelity.recordFrame('pattern', t);
-      pageFidelity.getSkipLog()?.noteFrameRendered?.(null, { pane: 'pattern', drawPerfT: performance.now() });
-    },
-    onIdle: () => pageFidelity.endStreak('pattern'),
-    canvas: $('drawing'), getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
-    rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: isDark,
-    redraw: () => { page.pane.dirty2 = true; request('draw'); },
+    ...asked, canvas: $('drawing'),
+    onFrame: ownFrame(() => drawView),                                          // (its wheels and balls move while the pattern stands)
+    redraw: () => redraw('draw'),
     getItems: (fr) => drawUi.itemsFor(fr), getPicked: () => drawUi.picked(), getPickedCopy: () => drawUi.pickedCopy(), onSet: () => drawUi.onSet(),
   });
   // (a drag draws while Draw is the print and the pattern is what a drag is on. With the scissors on it draws still,
@@ -83,7 +110,7 @@ export function createPageCopies({
     cutTap: (p, unit) => { if (!page.layout.decomposing) return false; const hit = hitAt(p, unit); if (!hit) return false; choose(promote(hit)); return true; },
     // (where a pointer's event is on the picture: a pencil reports several places between two frames)
     placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
-    redraw: () => { page.pane.dirty2 = true; request('draw'); },
+    redraw: () => redraw('draw'),
     onAct: (what) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('draw-' + what); },
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
@@ -94,60 +121,15 @@ export function createPageCopies({
     drawView.setOn(draws);
     if (draws !== drawWasOn) { drawWasOn = draws; drawUi.sync(); }
   }
-  // (whenever the pane has drawn its marks the commas are drawn again in that very frame: marks and commas are one picture)
-  // (and while the picture moves the pane takes the scrolls onto its own canvas, through its shutter: disc.js, underPaint)
-  {
-    const paneDraw = disc.draw, under = (g) => clocksView.paintInto(g);
-    disc.draw = (o) => {
-      if (o && clocksView.isOn()) {
-        o.underPaint = under;
-        o.underMesh = clocksView.paintMesh;
-      }
-      const r = paneDraw.call(disc, o);
-      // The sphere's canvas above the scrolls contains only the transparent
-      // marks, names and rim. Expose them along with the scrolls.
-      if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
-      clocksSync(); clocksView.sync(o);
-      return r;
-    };
-    // (on the sphere the Clocks have a shutter of their own, clocks-shutter-gl.js: while it is on, the pane says so for
-    // them, so that the loop draws the sharp picture when the motion ends, and the meters know a blur is on)
-    const info = disc.blurInfo, way = disc.renderPath;
-    disc.blurInfo = () => {
-      const b = info.call(disc), taps = clocksView.shuttered();
-      if (!taps) return b;
-      const marked = clocksView.exposedMarks();
-      // (the moments stand over the exposure's whole length, so over one step there are that many fewer)
-      const steps = clocksView.shutterSteps() || 1;
-      return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: clocksView.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
-    };
-    disc.renderPath = () => (clocksView.shuttered() ? '2d-blur' : way.call(disc));
-  }
-  // (Draw goes round the pane as the Clocks do, in a block of its own laid round theirs: what he drew goes through the
-  // pane's shutter as the scrolls do, laid by the chip where it can be, draw-prims-gl.js. The Clocks are off while Draw
-  // is on, so their block hands this one's `o` on as it is, and gives the sphere its overlay for either. Their block
-  // stays theirs alone: the pane's tape, tools/pane-tape.mjs, plays that text by itself.)
-  {
-    const laidDraw = disc.draw, underDrawn = (g) => drawView.paintInto(g);
-    disc.draw = (o) => {
-      if (o && drawView.isOn()) {
-        o.underPaint = underDrawn;
-        o.underMesh = drawView.paintMesh;
-      }
-      const r = laidDraw.call(disc, o);
-      drawView.sync(o);
-      return r;
-    };
-    // (on the sphere Draw has a shutter of its own too, and says so through the pane as the Clocks do)
-    const info = disc.blurInfo, way = disc.renderPath;
-    disc.blurInfo = () => {
-      const b = info.call(disc), taps = drawView.shuttered();
-      if (!taps) return b;
-      const marked = drawView.exposedMarks(), steps = drawView.shutterSteps() || 1;
-      return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: drawView.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
-    };
-    disc.renderPath = () => (drawView.shuttered() ? '2d-blur' : way.call(disc));
-  }
+  // (the Clocks first, and Draw round them: while Draw is on they are off, and hand its `o` on as it is, and they give the
+  // sphere its overlay for either)
+  layRound(disc, clocksView, (o) => {
+    // The sphere's canvas above the scrolls contains only the transparent
+    // marks, names and rim. Expose them along with the scrolls.
+    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
+    clocksSync();
+  });
+  layRound(disc, drawView);
 
   return { clocksView, drawView, drawUi, painting, clocksSync };
 }

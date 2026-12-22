@@ -105,15 +105,15 @@ export function createPagePlaces({
       if (page.view.chartKind === 'uhp') {
         const G = chartGeom('uhp', 2, 2, page.view.uhpAngle);
         const left = uhpBorelMotion(page.view.uhpAngle, toUhp(G, g.p), toUhp(G, g.b));
-        if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
+        if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
       } else if (g.lay) {
         const n = g.lay, part = (f) => layPart(n, f);
-        if (moveStep({ S: part(share), part, rootPart: part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
+        if (moveStep({ S: part(share), part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
       } else {
         if (g.about === undefined) g.about = aimedDisc(true);
         if (g.about !== null && aimedDisc(g.about === 0) === g.about) {
           const left = aimedStep(g.p, g.b, g.about);
-          if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
+          if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
           page.view.home = ORIGIN.slice();
         } else {
           const left = straightStep(page.view.home, g.p, g.b);
