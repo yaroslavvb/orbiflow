@@ -139,7 +139,6 @@ const hypLerp = (G, a, b, u) => {
   return G.norm(combine3(wa, a, wb, b));
 };
 
-
 /** Add the mark of a point of the given order to `path`: a lens for order 2, else a triangle, a square, ..., r px large about (x, y), turned by `ang`. */
 function stampMark(path, order, x, y, r, ang) {
   if (order === 2) {
@@ -306,9 +305,7 @@ export function tilesPSU(D, A, { focus, radius, max, extraSamples, ms = 1500 }) 
     return bestR2;
   };
   const distFromR2 = (r2) => 2 * Math.atanh(Math.sqrt(Math.min(1 - 1e-15, r2)));
-  const heap = [];
-
-  const out = [], t0 = nowMs();
+  const heap = [], out = [], t0 = nowMs();
   const g0 = locateTilePSU(D, A, [fx, fy]).g;
   const gRel0 = psuMul(focusTo0, g0);
   put(psuApplyDisc(gRel0, atD), !!g0[4]);

@@ -1,4 +1,5 @@
-// gl-math.js — Shared tiny zero-dep 3-vector, 3x3 matrix and sRGB/hex color helpers (WebGL modules and the sphere's).
+// gl-math.js — Shared tiny zero-dep helpers: small numbers (mod, lerp, clamp, an angle's whole turns, the smooth step), 3-vectors, 3x3
+// matrices and sRGB/hex colors.
 
 /** Row-major 3x3 identity matrix. */
 export const I3 = Object.freeze([1, 0, 0, 0, 1, 0, 0, 0, 1]);
@@ -108,8 +109,8 @@ export function maxAbsDiff3(A, B) {
   return m;
 }
 
-// The 3-vectors and turns of the sphere. Each was written out in two to five files; these are those bodies, operation
-// for operation, so they give the same bits (test/gl-math.test.js holds the copies they replaced).
+// The 3-vectors and turns. Each was written out in two files or more; these are those bodies, operation for operation, so
+// they give the same bits (test/gl-math.test.js holds the copies that dot3, cross3, norm3, apply3, transpose3 and rodrigues replaced).
 
 /** The sum of two 3-vectors, as a new array. */
 export const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

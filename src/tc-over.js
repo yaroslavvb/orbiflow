@@ -159,7 +159,7 @@ function sampleSphereWallPts(w) {
 export const TURN_MARK_PX = 9.5;
 /** Its copies: a line's width and a mark's radius (px; the generator's own line is 3 px), and how strong they are beside it. */
 export const COPY_LINE_PX = 1.5, COPY_MARK_PX = 5.6, COPY_ALPHA = 0.62;
-/** How strong a copy `px` wide is drawn: not at all up to `a` px, whole from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
+/** How strong a copy `px` wide is drawn: not at all up to `a` px, COPY_ALPHA from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
 const copyAlpha = (px, a, b) => COPY_ALPHA * smoothstep(a, b, px);
 
 /** The point a part `t` of the shortest way from a to b. */

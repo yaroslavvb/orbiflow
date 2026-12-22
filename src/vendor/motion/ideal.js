@@ -10,7 +10,6 @@ import { combine3 } from '../../gl-math.js';
 
 const PI = Math.PI;
 
-// ---- (the Lorentz products are hyp.js's; the spinor's product, inverse, turn and frame are psu.js's)
 /** True iff p is a positive null vector on the light cone (an ideal point on the Poincare/Klein disc boundary). */
 export function isIdealPt(p) {
   if (!p || p.length < 3 || !(p[2] > 0) || p[2] > 1e6) return false;
