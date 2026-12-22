@@ -12,7 +12,7 @@ import { cuspDepth } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { uhpHighCuspLine } from './play-own-line.js';
 
-export function createPlayAvoid({ deps, cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom }) {
+export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom }) {
   const { pickCuspSafeLine } = cusps;
 
   function lookAhead(q, { m, chartKind }) {
@@ -49,10 +49,7 @@ export function createPlayAvoid({ deps, cusps, goLine, lineNow, ownStep, playSte
     if (!(dist(ORIGIN, on) > 0.02)) return false;
     const pull = straightStep(ORIGIN, on, ORIGIN);
     if (!pull || !(pull.d > 0)) return false;
-    const before = deps.page.view.gone;
-    ownStep(partStep(pull, Math.min(pull.d, by)));
-    deps.resetHome();
-    if (deps.page.view.gone === before) return false;
+    if (!ownStep(partStep(pull, Math.min(pull.d, by)))) return false;
     q.lap = null; q.anchor = null; q.resync = true; q.why = 'blocked';
     return true;
   }

@@ -36,7 +36,7 @@ import { createPlayDial } from './play-dial.js';
 import { createPlayMeters } from './play-meters.js';
 import { createPlayCarry } from './play-carry.js';
 import { createPlayLaps } from './play-laps.js';
-import { createPlayBlend } from './play-blend.js';
+import { createPlayBlend, smooth } from './play-blend.js';
 import { createPlayLead, coasting } from './play-lead.js';
 import { createPlayStep } from './play-step.js';
 import { createPlayAvoid } from './play-avoid.js';
@@ -65,7 +65,7 @@ export function createPlayController(deps) {
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
   const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase });
-  const { lookAhead, stepAround } = createPlayAvoid({ deps, cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom });
+  const { lookAhead, stepAround } = createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom });
   const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters });
   const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay });
   /** Play is on: it goes, or it waits for the pattern to be in sight. */
@@ -235,7 +235,7 @@ export function createPlayController(deps) {
     if (q.at !== encode(deps.page.view.m)) { stopPlay(); return false; }
     q.ms += dt;
     const u = Math.min(1, q.ms / (q.back ? q.back.dur : q.dur));
-    const e = u * u * (3 - 2 * u);
+    const e = smooth(u);
     const want = q.back ? q.back.from * (1 - e) : q.total * e;
     const by = want - q.done;
     if (by !== 0) {

@@ -7,7 +7,8 @@
 
 import { lapOf } from './play.js';
 import { lockModelToLine } from './play-line.js';
-import { det, mul, inv, slideRound, tx, tidy } from './hyp.js';
+import { motionOf } from './play-ride.js';
+import { det, mul, inv, tidy } from './hyp.js';
 import { tilesWithin } from './tree.js';
 import { pan, restand } from './model.js';
 import { modelOfEuclid } from './euclidean.js';
@@ -77,9 +78,7 @@ export function createPlayLaps({ deps }) {
     if (lap.at < lap.next) return;
     const period = lap.len || q.len;
     const { laps, into } = lapOf(lap.at, period);
-    const Sinto = q.horo && q.X
-      ? slideRound(q.X, (q.sense || 1) * into)
-      : mul(q.F, mul(tx(into), q.Fi));
+    const Sinto = motionOf(q, into);
     let hitAlt = null;
     const tryAlts = () => {
       const before = m.st.view;

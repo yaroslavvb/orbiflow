@@ -72,10 +72,7 @@ export function createPlayLead({ deps, state, view, ownStep, lapFrom }) {
     if (e > L.e) {
       let frame = L.frame(e);
       if (L.coast && L.t < PLAY_RISE_MS) frame = mul(L.coast(L.t), mul(L.endInv, frame));
-      const before = deps.page.view.gone;
-      ownStep({ S: mul(frame, inv(L.prev)) });
-      deps.resetHome();
-      if (deps.page.view.gone === before) {
+      if (!ownStep({ S: mul(frame, inv(L.prev)) })) {
         q.F = L.prev;
         q.Fi = inv(q.F);
         q.lead = null;

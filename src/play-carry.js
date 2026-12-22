@@ -1,22 +1,41 @@
 // play-carry.js — whose step is it? Play's own steps go along its line; every other motion of the picture is a hand's, and
 // the line rides along with that.
 //
-//   ownStep(step)   a step of the hyperbolic plane that Play makes itself
+//   ownStep(step)   a step of the hyperbolic plane that Play makes itself. → whether the page has let the picture move
 //   ride(S)         page-camera.js tells of every step S here, whoever made it
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
-import { apply3 } from './gl-math.js';
+import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
 import { apply, unitPt, mul } from './hyp.js';
+
+/** Is the view V another than W, the one that Play left? */
+function turned(W, V) {
+  if (!W || !V || W.length !== 9 || V.length !== 9) return false;
+  for (let i = 0; i < 9; i++) if (V[i] !== W[i]) return true;
+  return false;
+}
+
+/** An axis of the globe as it is seen once the globe has been turned from the view W to V. */
+function axisWith(axis, W, V) {
+  const b = apply3(mul(V, transpose3(W)), axis), n = Math.hypot(b[0], b[1], b[2]);
+  return n > 0.5 && Number.isFinite(n) ? [b[0] / n, b[1] / n, b[2] / n] : axis;
+}
 
 export function createPlayCarry({ deps, state, view }) {
   const { riemannViewOf } = view;
   // (how many steps of the picture Play itself is making just now: its line does not ride along with those; see ride)
   let own = 0;
 
-  const ownStep = (step) => { own++; try { deps.moveStep(step, 0, true); } finally { own--; } };
+  function ownStep(step) {
+    const before = deps.page.view.gone;
+    own++;
+    try { deps.moveStep(step, 0, true); } finally { own--; }
+    deps.resetHome();
+    return deps.page.view.gone !== before;
+  }
 
   /**
    * A step S of the picture has been made (page.js, moveStep tells of every one). While a hand moves the picture
@@ -62,37 +81,17 @@ export function createPlayCarry({ deps, state, view }) {
   function carryPlay(q) {
     const m = deps.page.view.m;
     if (m && m.kind === 'E' && q.axis) {
-      const W = q.riemannWas;
-      const V = riemannViewOf();
-      if (!W || !V || W.length !== 9 || V.length !== 9) return;
-      let same = true;
-      for (let i = 0; i < 9; i++) if (V[i] !== W[i]) { same = false; break; }
-      if (same) return;
-      const g = mul(V, [W[0], W[3], W[6], W[1], W[4], W[7], W[2], W[5], W[8]]);
-      const b = apply3(g, q.axis);
-      const n = Math.hypot(b[0], b[1], b[2]);
-      if (n > 0.5 && Number.isFinite(n)) q.axis = [b[0] / n, b[1] / n, b[2] / n];
+      const W = q.riemannWas, V = riemannViewOf();
+      if (!turned(W, V)) return;
+      q.axis = axisWith(q.axis, W, V);
       q.riemannWas = V.slice();
       q.plan = null;
       return;
     }
-    const W = q.viewWas;
-    const V = m && m.st && m.st.view;
-    if (!W || !V || W.length !== 9 || V.length !== 9) return;
-    let same = true;
-    for (let i = 0; i < 9; i++) if (V[i] !== W[i]) { same = false; break; }
-    if (same) return;
-    if (m.kind === 'S' && q.axis) {
-      const g = mul(V, [W[0], W[3], W[6], W[1], W[4], W[7], W[2], W[5], W[8]]);
-      const a = q.axis;
-      const b = [
-        g[0] * a[0] + g[1] * a[1] + g[2] * a[2],
-        g[3] * a[0] + g[4] * a[1] + g[5] * a[2],
-        g[6] * a[0] + g[7] * a[1] + g[8] * a[2],
-      ];
-      const n = Math.hypot(b[0], b[1], b[2]);
-      if (n > 0.5 && Number.isFinite(n)) q.axis = [b[0] / n, b[1] / n, b[2] / n];
-    } else if (m.kind === 'E' && q.orbit && q.orbitAt) {
+    const W = q.viewWas, V = m && m.st && m.st.view;
+    if (!turned(W, V)) return;
+    if (m.kind === 'S' && q.axis) q.axis = axisWith(q.axis, W, V);
+    else if (m.kind === 'E' && q.orbit && q.orbitAt) {
       const dt = W[0] * W[4] - W[1] * W[3];
       if (Math.abs(dt) > 1e-12) {
         const ox = ((W[4] * (q.orbitAt[0] - W[2]) - W[1] * (q.orbitAt[1] - W[5])) / dt);
@@ -103,8 +102,7 @@ export function createPlayCarry({ deps, state, view }) {
     } else if (m.kind === 'E' && q.t && !q.pan && !q.spin) {
       const da = Math.atan2(V[3], V[0]) - Math.atan2(W[3], W[0]);
       if (Math.abs(da) > 1e-12) {
-        const c = Math.cos(da);
-        const s = Math.sin(da);
+        const c = Math.cos(da), s = Math.sin(da);
         q.t = [c * q.t[0] - s * q.t[1], s * q.t[0] + c * q.t[1]];
       }
     }

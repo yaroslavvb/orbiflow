@@ -56,6 +56,7 @@
 // Of a turn that was tapped: p or X, what it goes round; total, how far; ms, dur, the time it has taken and will take; back,
 // { from, dur }, once the page has refused it and it goes back; done and at, as a slide's.
 
+import { mul, slideRound, turnAbout, tx } from './hyp.js';
 import { encode } from './model.js';
 import { computePlayDirDeg } from './play-meters.js';
 
@@ -112,6 +113,13 @@ export const newTurn = (hit, m, dur) => ({
   back: null,
   at: encode(m),
 });
+
+/** The motion that takes a hyperbolic slide on by s: about its ideal point, about its point, or along its line. */
+export function motionOf(q, s, sense = q.sense || 1) {
+  if (q.horo && q.X) return slideRound(q.X, sense * s);
+  if (q.orbit && q.p) return turnAbout(q.p, sense * s);
+  return mul(q.F, mul(tx(s), q.Fi));
+}
 
 /** The ride as window.orbiflow.play() shows it and an episode carries it (skip-log-format.js). kind: the surface's geometry. */
 export const rideSummary = (q, kind) => ({

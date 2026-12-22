@@ -13,6 +13,18 @@ function frameGen(F, Fi = inv(F)) {
   return mul(F, mul(JX, Fi));
 }
 
+/** From rest to rest: 0 at u = 0, 1 at u = 1 and after. */
+export const smooth = (u) => (u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/** A line's frame at the foot of the middle on it, or as it is where that cannot be told (play-keep.js, refoot). */
+const footed = (line) => refoot(line.F) || { F: line.F, Fi: line.Fi || inv(line.F) };
+
+/** Both lines of a blend ride along with a step of the picture. */
+function rideAlong(B, S) {
+  const r0 = refoot(mul(S, B.F0)); if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
+  const r1 = refoot(mul(S, B.F1)); if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
+}
+
 export function expmSO21(M) {
   let maxAbs = 0;
   for (let i = 0; i < 9; i++) {
@@ -79,22 +91,19 @@ function blendStepMatrix(B, e, by) {
 
 function probeBlendCusp(m, F0, F1, dur, v) {
   if (!m || m.kind !== 'H' || !m.geo || !cusped(m.st)) return -Infinity;
-  const F0r = refoot(F0) || { F: F0, Fi: inv(F0) };
-  const F1r = refoot(F1) || { F: F1, Fi: inv(F1) };
-  const B = { F0: F0r.F, F0i: F0r.Fi, F1: F1r.F, F1i: F1r.Fi };
+  const from = footed({ F: F0 }), to = footed({ F: F1 }), B = { F0: from.F, F0i: from.Fi, F1: to.F, F1i: to.Fi };
   const nSteps = Math.max(3, Math.ceil(dur / 35)), ds = ((v * dur) / 1000) / nSteps;
   const snap = snapGeoPose(m);
   let maxD = cuspDepth(m);
   try {
     for (let k = 1; k <= nSteps; k++) {
-      const u = k / nSteps, e = u >= 1 ? 1 : u * u * (3 - 2 * u), S = blendStepMatrix(B, e, ds);
+      const S = blendStepMatrix(B, smooth(k / nSteps), ds);
       if (!S || !S.every(Number.isFinite)) return Infinity;
       stepAndSettleProbe(m, S);
       if (!m.st.view.every(Number.isFinite) || !placed(m)) return Infinity;
       const dk = cuspDepth(m);
       if (dk > maxD) maxD = dk;
-      const r0 = refoot(mul(S, B.F0)); if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
-      const r1 = refoot(mul(S, B.F1)); if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
+      rideAlong(B, S);
     }
   } finally {
     restoreGeoPose(m, snap);
@@ -103,13 +112,8 @@ function probeBlendCusp(m, F0, F1, dur, v) {
 }
 
 function carryBlendFrames(B, q, S) {
-  const r0 = refoot(mul(S, B.F0));
-  if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
-  const r1 = refoot(mul(S, B.F1));
-  if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
-  const u = Math.min(1, B.t / B.dur);
-  const e = u >= 1 ? 1 : u * u * (3 - 2 * u);
-  const A = blendGenerator(B, e);
+  rideAlong(B, S);
+  const A = blendGenerator(B, smooth(Math.min(1, B.t / B.dur)));
   const vr = Math.hypot(A[2], A[5]);
   if (vr > 1e-9) {
     q.F = frameAt(ORIGIN, [A[2] / vr, A[5] / vr, 0]);
@@ -117,33 +121,28 @@ function carryBlendFrames(B, q, S) {
   }
 }
 
+/** How long the blend may take beside a cusp: the longest time that keeps out of it, or the one that goes least deep. */
+function shallowTime(m, F0, F1, v, maxDur) {
+  let best = Math.min(90, maxDur), least = Infinity;
+  for (const dur of [520, 380, 260, 150, 90].filter((x) => x <= maxDur).concat(maxDur < 90 ? [maxDur] : [])) {
+    const peak = probeBlendCusp(m, F0, F1, dur, v);
+    if (peak < CUSP_DEPTH_MAX - 0.008) return dur;
+    if (peak < least) { least = peak; best = dur; }
+  }
+  return best;
+}
+
 export function createPlayBlend({ deps, ownStep, lapFrom }) {
   function startBlend(q, target, dNow = cuspDepth(deps.page.view.m), maxDur = 520) {
     if (!q || !target || !target.F) return false;
-    const m = deps.page.view.m;
-    const F0r = q.F ? (refoot(q.F) || { F: q.F, Fi: q.Fi || inv(q.F) }) : null;
-    const F1r = refoot(target.F) || { F: target.F, Fi: target.Fi || inv(target.F) };
-    if (!F0r) {
-      q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
+    const m = deps.page.view.m, from = q.F ? footed(q) : null, to = footed(target);
+    // (there is no line to come from, or it is on that line already)
+    if (!from || (cosApart(from, to) > 0.999 && Math.abs(lineAt(from.F, from.Fi).d - lineAt(to.F, to.Fi).d) < 0.02)) {
+      q.F = to.F; q.Fi = to.Fi; q.len = target.len; q.blend = null; lapFrom(q);
       return true;
     }
-    const d0 = lineAt(F0r.F, F0r.Fi).d, d1 = lineAt(F1r.F, F1r.Fi).d;
-    if (cosApart(F0r, F1r) > 0.999 && Math.abs(d0 - d1) < 0.02) {
-      q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
-      return true;
-    }
-    let dur = maxDur;
-    if (cusped(m.st) && Number.isFinite(dNow)) {
-      let bestDur = Math.min(90, maxDur);
-      let bestMax = Infinity;
-      for (const candDur of [520, 380, 260, 150, 90].filter((x) => x <= maxDur).concat(maxDur < 90 ? [maxDur] : [])) {
-        const peak = probeBlendCusp(m, F0r.F, F1r.F, candDur, q.v);
-        if (peak < CUSP_DEPTH_MAX - 0.008) { bestDur = candDur; bestMax = peak; break; }
-        if (peak < bestMax) { bestMax = peak; bestDur = candDur; }
-      }
-      dur = bestDur;
-    }
-    q.blend = { F0: F0r.F, F0i: F0r.Fi, F1: F1r.F, F1i: F1r.Fi, len: target.len, lockKind: target.lockKind || null, t: 0, dur };
+    const dur = cusped(m.st) && Number.isFinite(dNow) ? shallowTime(m, from.F, to.F, q.v, maxDur) : maxDur;
+    q.blend = { F0: from.F, F0i: from.Fi, F1: to.F, F1i: to.Fi, len: target.len, lockKind: target.lockKind || null, t: 0, dur };
     q.lap = null;
     q.anchor = null;
     return true;
@@ -162,26 +161,12 @@ export function createPlayBlend({ deps, ownStep, lapFrom }) {
     const B = q.blend;
     B.t += dt;
     const u = Math.min(1, B.t / B.dur);
-    const e = u >= 1 ? 1 : u * u * (3 - 2 * u);
-    const S = blendStepMatrix(B, e, by);
-    if (!S) { q.blend = null; return false; }
-    const before = deps.page.view.gone;
-    ownStep({ S });
-    deps.resetHome();
-    if (deps.page.view.gone === before) {
-      const S1 = blendStepMatrix(B, 1, by * 0.5);
-      if (S1) {
-        ownStep({ S: S1 });
-        deps.resetHome();
-        if (deps.page.view.gone !== before) {
-          carryBlendFrames(B, q, S1);
-          if (u >= 1) finishBlend(q, B);
-          return true;
-        }
-      }
-      q.blend = null;
-      return false;
+    let S = blendStepMatrix(B, smooth(u), by), moved = !!S && ownStep({ S });
+    if (S && !moved) {                                                       // (the page has refused it: half as far, along the new line)
+      S = blendStepMatrix(B, 1, by * 0.5);
+      moved = !!S && ownStep({ S });
     }
+    if (!moved) { q.blend = null; return false; }
     carryBlendFrames(B, q, S);
     if (u >= 1) finishBlend(q, B);
     return true;
