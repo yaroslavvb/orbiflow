@@ -11,6 +11,18 @@ const PROBE_INTERVAL_MS = 450;
 const PROBE_TIMEOUT_MS = 240;
 const INTERIOR_PHASE_SPAN_CSS = 104;
 const INTERIOR_PHASE_STEP_CSS = 4;
+const NOTHING = { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
+
+const dprOf = (dpr) => (Number.isFinite(dpr) && dpr > 0 ? dpr : 1);
+const isLevel = (edge) => edge === 'bottom' || edge === 'top';
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Where the pixel `i` along an edge and `off + d` in from it stands in the `w x h` bytes. */
+function inFrom(edge, w, h, flipY) {
+  if (edge === 'left') return (i, d, off) => [off + d, i];
+  if (!isLevel(edge)) return (i, d, off) => [w - 1 - off - d, i];
+  return (edge === 'bottom') === !!flipY ? (i, d, off) => [i, off + d] : (i, d, off) => [i, h - 1 - off - d];
+}
 
 function medianOf(arr, fallback) {
   if (!arr.length) return fallback;
@@ -33,7 +45,7 @@ function estimateGround(bytes, count) {
 }
 
 function scanDepthNeeded(dpr, bandCssPx) {
-  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const safeDpr = dprOf(dpr);
   const band = Number.isFinite(bandCssPx) && bandCssPx > 0 ? bandCssPx : 8;
   const outerEnd = Math.max(2, Math.round(Math.min(5, Math.max(2, 0.45 * band)) * safeDpr));
   const innerStart = Math.max(outerEnd + 2, Math.round((band + 2) * safeDpr));
@@ -41,19 +53,18 @@ function scanDepthNeeded(dpr, bandCssPx) {
   return { safeDpr, outerEnd, innerStart, innerEnd };
 }
 
-function scanAxis(bytes, w, h, getXY, span, depthAvail, bg, dpr, bandCssPx) {
-  const { safeDpr, outerEnd, innerStart, innerEnd: needEnd } = scanDepthNeeded(dpr, bandCssPx);
+/** One look across the picture `pic` (`{ bytes, w, h, bg, dpr, bandCssPx }`): `span` pixels along, from `off` in. */
+function scanAxis(pic, getXY, span, depthAvail, off = 0) {
+  const { bytes, w, h, bg } = pic, { safeDpr, outerEnd, innerStart, innerEnd: needEnd } = scanDepthNeeded(pic.dpr, pic.bandCssPx);
   const innerEnd = Math.min(depthAvail, needEnd);
-  if (!(innerEnd > innerStart) || !(span > 0)) {
-    return { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
-  }
+  if (!(innerEnd > innerStart) || !(span > 0)) return NOTHING;
   let fgCols = 0, flipCols = 0;
   for (let i = 0; i < span; i++) {
     let rO = 0, gO = 0, bO = 0, nO = 0;
     let rI = 0, gI = 0, bI = 0, nI = 0;
     let minBridge = 1;
     for (let d = 0; d < innerEnd; d++) {
-      const [x, y] = getXY(i, d);
+      const [x, y] = getXY(i, d, off);
       if (x < 0 || x >= w || y < 0 || y >= h) { minBridge = 0; break; }
       const o = (y * w + x) * 4;
       const a = bytes[o + 3];
@@ -90,21 +101,19 @@ function scanAxis(bytes, w, h, getXY, span, depthAvail, bg, dpr, bandCssPx) {
  * transition (e.g. adjacent opposite-colour scrolls smeared together at high speed) is measured at
  * its peak interior phase, eliminating phase-mismatch false positives against the canvas edge.
  */
-function maxInteriorScan(bytes, w, h, getXYAt, span, availDepth, bg, dpr, bandCssPx) {
-  const { safeDpr, innerEnd } = scanDepthNeeded(dpr, bandCssPx);
+function maxInteriorScan(pic, getXY, span, availDepth) {
+  const { safeDpr, innerEnd } = scanDepthNeeded(pic.dpr, pic.bandCssPx);
   const sliceDepth = Math.min(availDepth, innerEnd);
-  if (!(sliceDepth > 0) || !(span > 0)) return { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
+  if (!(sliceDepth > 0) || !(span > 0)) return NOTHING;
   const extra = Math.max(0, availDepth - sliceDepth);
   const step = Math.max(2, Math.round(INTERIOR_PHASE_STEP_CSS * safeDpr));
-  let best = { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
-  for (let off = 0; off <= extra; off += step) {
-    const s = scanAxis(bytes, w, h, (i, d) => getXYAt(i, d, off), span, sliceDepth, bg, dpr, bandCssPx);
+  let best = NOTHING;
+  const look = (off) => {
+    const s = scanAxis(pic, getXY, span, sliceDepth, off);
     if (s.flipCssPx > best.flipCssPx || (s.flipCssPx === best.flipCssPx && s.flipShare > best.flipShare)) best = s;
-  }
-  if (extra > 0 && extra % step !== 0) {
-    const s = scanAxis(bytes, w, h, (i, d) => getXYAt(i, d, extra), span, sliceDepth, bg, dpr, bandCssPx);
-    if (s.flipCssPx > best.flipCssPx || (s.flipCssPx === best.flipCssPx && s.flipShare > best.flipShare)) best = s;
-  }
+  };
+  for (let off = 0; off <= extra; off += step) look(off);
+  if (extra > 0 && extra % step !== 0) look(extra);
   return best;
 }
 
@@ -134,29 +143,12 @@ function summarizeEdge(edge, edgeStats, midStats) {
 export function detectEdgeStripPair(edgeBytes, midBytes, w, h, {
   edge = 'bottom', dpr = 1, bandCssPx = 8, flipY = true, midW = w, midH = h,
 } = {}) {
-  const horiz = edge === 'bottom' || edge === 'top';
-  const span = horiz ? w : h;
-  const depthAvail = horiz ? h : w;
+  const horiz = isLevel(edge);
   const hasMid = !!(midBytes && midBytes.length >= midW * midH * 4 && midW > 0 && midH > 0);
   const bg = hasMid ? estimateGround(midBytes, midW * midH) : estimateGround(edgeBytes, w * h);
-  let getXY;
-  if (edge === 'bottom') getXY = flipY ? ((i, d) => [i, d]) : ((i, d) => [i, h - 1 - d]);
-  else if (edge === 'top') getXY = flipY ? ((i, d) => [i, h - 1 - d]) : ((i, d) => [i, d]);
-  else if (edge === 'left') getXY = (i, d) => [d, i];
-  else getXY = (i, d) => [w - 1 - d, i];
-  const edgeStats = scanAxis(edgeBytes, w, h, getXY, span, depthAvail, bg, dpr, bandCssPx);
-
-  let midStats = { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
-  if (hasMid) {
-    const midSpan = horiz ? midW : midH;
-    const midDepth = horiz ? midH : midW;
-    let getMidXY;
-    if (edge === 'bottom') getMidXY = flipY ? ((i, d, off) => [i, off + d]) : ((i, d, off) => [i, midH - 1 - off - d]);
-    else if (edge === 'top') getMidXY = flipY ? ((i, d, off) => [i, midH - 1 - off - d]) : ((i, d, off) => [i, off + d]);
-    else if (edge === 'left') getMidXY = (i, d, off) => [off + d, i];
-    else getMidXY = (i, d, off) => [midW - 1 - off - d, i];
-    midStats = maxInteriorScan(midBytes, midW, midH, getMidXY, midSpan, midDepth, bg, dpr, bandCssPx);
-  }
+  const edgeStats = scanAxis({ bytes: edgeBytes, w, h, bg, dpr, bandCssPx }, inFrom(edge, w, h, flipY), horiz ? w : h, horiz ? h : w);
+  const midStats = !hasMid ? NOTHING : maxInteriorScan(
+    { bytes: midBytes, w: midW, h: midH, bg, dpr, bandCssPx }, inFrom(edge, midW, midH, flipY), horiz ? midW : midH, horiz ? midH : midW);
   return summarizeEdge(edge, edgeStats, midStats);
 }
 
@@ -168,36 +160,22 @@ export function detectEdgeColorBand(rgba, w, h, { dpr = 1, bandCssPx = 8, flipY 
   if (!rgba || rgba.length < w * h * 4 || w < 16 || h < 16) {
     return { detected: false, worstEdge: null, excessCssPx: 0, flipCssPx: 0, midFlipCssPx: 0, flipShare: 0, edges: {} };
   }
-  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  const bg = estimateGround(rgba, w * h);
+  const pic = { bytes: rgba, w, h, bg: estimateGround(rgba, w * h), dpr, bandCssPx };
   const maxDepth = Math.floor(Math.min(w, h) / 3);
-  const { innerEnd } = scanDepthNeeded(safeDpr, bandCssPx);
+  const { safeDpr, innerEnd } = scanDepthNeeded(dpr, bandCssPx);
   const phaseSpan = Math.round(INTERIOR_PHASE_SPAN_CSS * safeDpr);
-
-  const midHAvail = Math.min(Math.floor(h / 2), innerEnd + phaseSpan);
-  const midHTop = Math.max(0, (h - midHAvail) >> 1);
-  const midHUp = maxInteriorScan(rgba, w, h, (i, d, off) => [i, midHTop + off + d], w, midHAvail, bg, safeDpr, bandCssPx);
-  const midHDown = maxInteriorScan(rgba, w, h, (i, d, off) => [i, midHTop + midHAvail - 1 - off - d], w, midHAvail, bg, safeDpr, bandCssPx);
-  const midH = midHUp.flipCssPx >= midHDown.flipCssPx ? midHUp : midHDown;
-
-  const midVAvail = Math.min(Math.floor(w / 2), innerEnd + phaseSpan);
-  const midVLeft = Math.max(0, (w - midVAvail) >> 1);
-  const midVRight = maxInteriorScan(rgba, w, h, (i, d, off) => [midVLeft + off + d, i], h, midVAvail, bg, safeDpr, bandCssPx);
-  const midVLeftDir = maxInteriorScan(rgba, w, h, (i, d, off) => [midVLeft + midVAvail - 1 - off - d, i], h, midVAvail, bg, safeDpr, bandCssPx);
-  const midV = midVRight.flipCssPx >= midVLeftDir.flipCssPx ? midVRight : midVLeftDir;
-
-  const scan = {
-    bottom: scanAxis(rgba, w, h, flipY ? ((i, d) => [i, d]) : ((i, d) => [i, h - 1 - d]), w, maxDepth, bg, safeDpr, bandCssPx),
-    top: scanAxis(rgba, w, h, flipY ? ((i, d) => [i, h - 1 - d]) : ((i, d) => [i, d]), w, maxDepth, bg, safeDpr, bandCssPx),
-    left: scanAxis(rgba, w, h, (i, d) => [d, i], h, maxDepth, bg, safeDpr, bandCssPx),
-    right: scanAxis(rgba, w, h, (i, d) => [w - 1 - d, i], h, maxDepth, bg, safeDpr, bandCssPx),
+  // The middle of a side `size` long, swept both ways: what the two edges across it are held against.
+  const middle = (size, span, at) => {
+    const avail = Math.min(Math.floor(size / 2), innerEnd + phaseSpan), from = Math.max(0, (size - avail) >> 1);
+    const there = maxInteriorScan(pic, (i, d, off) => at(from + off + d, i), span, avail);
+    const back = maxInteriorScan(pic, (i, d, off) => at(from + avail - 1 - off - d, i), span, avail);
+    return there.flipCssPx >= back.flipCssPx ? there : back;
   };
-  const edges = {
-    bottom: summarizeEdge('bottom', scan.bottom, midH),
-    top: summarizeEdge('top', scan.top, midH),
-    left: summarizeEdge('left', scan.left, midV),
-    right: summarizeEdge('right', scan.right, midV),
-  };
+  const midH = middle(h, w, (y, i) => [i, y]), midV = middle(w, h, (x, i) => [x, i]), edges = {};
+  for (const edge of ['bottom', 'top', 'left', 'right']) {
+    const horiz = isLevel(edge);
+    edges[edge] = summarizeEdge(edge, scanAxis(pic, inFrom(edge, w, h, flipY), horiz ? w : h, maxDepth), horiz ? midH : midV);
+  }
   let best = edges.bottom;
   for (const k of ['top', 'left', 'right']) {
     if (edges[k].excessCssPx > best.excessCssPx) best = edges[k];
@@ -239,8 +217,8 @@ export function createEdgeBandProbe() {
     const gl = typeof glCanvas.getContext === 'function' ? glCanvas.getContext('webgl2') : null;
     if (!gl || !gl.fenceSync || !gl.getBufferSubData || gl.isContextLost()) return false;
 
-    const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-    const horiz = edge === 'bottom' || edge === 'top';
+    const safeDpr = dprOf(dpr);
+    const horiz = isLevel(edge);
     const axisDim = horiz ? h : w;
     const stripDepth = Math.min(64, Math.floor(axisDim / 4), Math.max(12, Math.round((bandCssPx + 9) * safeDpr)));
     const midDepth = Math.min(Math.floor(axisDim / 2), stripDepth + Math.round(INTERIOR_PHASE_SPAN_CSS * safeDpr));
@@ -278,16 +256,17 @@ export function createEdgeBandProbe() {
     if (!fence) { gl.deleteBuffer(pbo); return false; }
 
     busy = true;
-    const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const started = nowMs();
+    const release = () => { gl.deleteSync(fence); gl.deleteBuffer(pbo); };
+    const pollNext = () => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(poll);
+      else { busy = false; release(); }
+    };
     const poll = () => {
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const now = nowMs();
       const alive = !gl.isContextLost() && valid() && w === glCanvas.width && h === glCanvas.height;
       const status = alive && now - started <= PROBE_TIMEOUT_MS ? gl.clientWaitSync(fence, 0, 0) : null;
-      if (status === gl.TIMEOUT_EXPIRED) {
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(poll);
-        else { busy = false; gl.deleteSync(fence); gl.deleteBuffer(pbo); }
-        return;
-      }
+      if (status === gl.TIMEOUT_EXPIRED) { pollNext(); return; }
       busy = false;
       try {
         if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED) return;
@@ -301,13 +280,9 @@ export function createEdgeBandProbe() {
           edge, dpr: safeDpr, bandCssPx, flipY: true, midW: mw, midH: mh,
         });
         if (res.detected) done(res);
-      } finally {
-        gl.deleteSync(fence);
-        gl.deleteBuffer(pbo);
-      }
+      } finally { release(); }
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(poll);
-    else { busy = false; gl.deleteSync(fence); gl.deleteBuffer(pbo); }
+    pollNext();
     return true;
   }
 
