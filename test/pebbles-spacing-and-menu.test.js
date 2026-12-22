@@ -9,7 +9,7 @@ import { rims, collars, scene, CUSP_DEEP } from '../src/pattern.js';
 import { PEBBLE, printOf } from '../src/prints.js';
 import { dist } from '../src/hyp.js';
 import { chartGeom } from '../src/chart.js';
-import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { parseHexRgb } from '../src/gl-math.js';
 import { uiSrc } from './support/page-src.js';
 

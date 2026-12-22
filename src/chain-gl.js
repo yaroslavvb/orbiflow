@@ -32,10 +32,8 @@ import {
   DRS_TIERS,
   blurCapOf, tier0BlurCapOf, blurOnsetRamp, tierScaleOf,
 } from './chain-gl-geom.js';
-import {
-  CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS,
-  LINE_STRIP_SEGS, LINE_STRIP_VERTS, renderSceneContent,
-} from './chain-gl-layers.js';
+import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
+import { renderSceneContent } from './chain-gl-layers.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './disc-paint-2d.js';
 

@@ -496,7 +496,8 @@ test('tilesAroundPoint and playableNearH match full scene() locally in < 180 til
 
 // n-1215-130320: Fix tangled Voronoi lines on f* (and all elementary / open / mirror hyperbolic surfaces) in UHP.
 test('cullHypBall and UHP instance matrices cull high-UHP copies without Float32 cancellation', async () => {
-  const { cullHypBall, drawRibbonsLayer } = await import('../src/chain-gl-layers.js');
+  const { cullHypBall } = await import('../src/chain-gl-insts.js');
+  const { drawRibbonsLayer } = await import('../src/chain-gl-ribbons.js');
   const { viewport } = pick('ipad-chrome')[0];
 
   // 1. Direct cullHypBall sweep over elementary surfaces (f*, ff, fx) in both default and ep20780 tilted views

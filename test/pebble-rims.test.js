@@ -11,7 +11,7 @@ import { makeModel, parseSignature, featuresOf } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { CHARTS, chartGeom } from '../src/chart.js';
-import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { parseHexRgb } from '../src/gl-math.js';
 
 /** A card that remembers: its buffers, and by which copies each band and each fill is drawn. */

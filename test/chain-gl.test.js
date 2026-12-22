@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createChainGL } from '../src/chain-gl.js';
 import { resolveBlurPlan, tier0BlurCapOf, blurOnsetRamp, discMaxTravelPx } from '../src/chain-gl-geom.js';
-import { cullHypBall } from '../src/chain-gl-layers.js';
+import { cullHypBall } from '../src/chain-gl-insts.js';
 import { chartGeom, projectInto } from '../src/chart.js';
 import { psuMaxTravel } from '../src/vendor/motion/motion-60hz.js';
 import { softEnd } from '../src/exposure.js';

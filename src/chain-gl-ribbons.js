@@ -1,0 +1,417 @@
+// chain-gl-ribbons.js — the ribbons of the chainmail as the chain renderer draws them: a strand at its three sizes, the
+// fills, the discs at a cusp, and the bands and lines of a field.
+
+import { scaleMax, RADIAL_ID } from './chart.js';
+import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
+import { colorAt, parseHexRgb } from './gl-math.js';
+import { ringStep } from './disc-paint-2d.js';
+import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
+
+const DEFAULT_CENTER_PT = [0, 0, 1];
+
+/** How strong the faint outline of a piece is under the prints of figures. */
+const OUTLINE_STRENGTH = 0.42;
+/**
+ * How far apart, in the plane's unit, two lines may lie and be taken for one: two neighbours' outlines lie on each other to
+ * a hundred-thousandth along the edge they share, and part at its ends, where each is a line by itself and no darker.
+ */
+const LINE_NEAR = 0.0008;
+
+// ---- 6. Chainmail ribbons, fills, and collapsed dots ----
+
+function drawRibbonBatchPass(ctx, frame, { poly, entry, geom, instCount, vbo, byteOff }, minAdd, mulAdd, r, g, b, a, thin) {
+  const { gl, dotP, ribbonP } = ctx;
+  const { ribbon, zWmax, isEuclid } = frame;
+  const progObj = entry.collapsed ? dotP : ribbonP;
+  if (entry.collapsed) ctx.bindDotInstAttrib(vbo, byteOff);
+  else ctx.bindInstAttrib(geom, vbo, byteOff);
+  bindChartProgram(ctx, frame, progObj, null, isEuclid, frame.chartRpx, !!poly.open);
+  gl.uniform1f(progObj.u.uRib2, (poly.rib || ribbon) * 2);
+  gl.uniform1f(progObj.u.uWmax, ctx.ribbonWmax(poly, zWmax));
+  if (entry.collapsed) {
+    gl.uniform3f(progObj.u.uPt, entry.pt[0], entry.pt[1], entry.pt[2]);
+  } else if (progObj.u.uCenterPt !== undefined && progObj.u.uCenterPt !== null) {
+    const cp = entry.centerPt || DEFAULT_CENTER_PT;
+    gl.uniform3f(progObj.u.uCenterPt, cp[0], cp[1], cp[2]);
+  }
+  gl.uniform2f(progObj.u.uPass, minAdd * (frame.pen || 1), mulAdd);
+  if (progObj.u.uThin) gl.uniform1f(progObj.u.uThin, thin === 3 ? 3 : (poly.fine ? thin : 0));
+  gl.uniform4f(progObj.u.uColor, r, g, b, a);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, entry.collapsed ? 4 : geom.vertCount, instCount);
+}
+
+function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
+  const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
+  if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
+  if (G && G.chartId === RADIAL_ID) return;                  // (a horodisc is a round disc in Poincare's and in Klein's alone)
+  let cuspE = 0;
+  for (let fi = 0; fi < fillStrands.length; fi++) {
+    const e = fillStrands[fi].poly.cuspE;
+    if (e > 0) cuspE = cuspE > 0 ? Math.max(cuspE, e) : e;
+  }
+  if (!(cuspE > 0)) return;
+  let capCount = 0;
+  for (let i = 0; i < sceneIdeal.length; i++) if (sceneIdeal[i].f === f) capCount++;
+  if (!capCount) return;
+  const { gl, cuspFillP, funnelVbo, funnelVao } = ctx;
+  ctx.ensureFunnelCap(capCount * 16);
+  const buf = ctx.funnelBuf;
+  let count = 0;
+  const invE = 1 / cuspE;
+  for (let i = 0; i < sceneIdeal.length; i++) {
+    const item = sceneIdeal[i];
+    if (item.f !== f || !item.X) continue;
+    const x0 = item.X[0] * invE, x1 = item.X[1] * invE, x2 = item.X[2] * invE;
+    if (useCull) {
+      if (isDisc) {
+        const rPx = G.Rpx / (1 + x2);
+        if (rPx < cullPxMin * 0.5) continue;
+        const sx = G.cx + rPx * x0, sy = G.cy - rPx * x1;
+        if (sx + rPx < -24 || sx - rPx > W + 24 || sy + rPx < -24 || sy - rPx > H + 24) continue;
+      } else if (isKlein) {
+        const d2 = 1 + x2 * x2, rPx = G.Rpx / Math.sqrt(d2);
+        if (rPx < cullPxMin * 0.5) continue;
+        const k = G.Rpx * (x2 / d2), sx = G.cx + k * x0, sy = G.cy - k * x1;
+        if (sx + rPx < -24 || sx - rPx > W + 24 || sy + rPx < -24 || sy - rPx > H + 24) continue;
+      } else if (isUhp) {
+        const rx = G.cosA * x0 - G.sinA * x1, ry = G.sinA * x0 + G.cosA * x1, a = x2 - ry;
+        if (a > 1e-5) {
+          const rPx = G.S / a;
+          if (rPx < cullPxMin * 0.5) continue;
+          const cxPx = G.cx + G.S * (rx / a);
+          if (cxPx + rPx < -24 || cxPx - rPx > W + 24 || G.y0 - 2 * rPx > H + 24) continue;
+        }
+      }
+    }
+    const o = count * 16;
+    buf[o] = x0; buf[o + 1] = x1; buf[o + 2] = x2; buf[o + 3] = 0;
+    buf[o + 4] = 0; buf[o + 5] = 0; buf[o + 6] = 0; buf[o + 7] = 0;
+    buf[o + 8] = 0; buf[o + 9] = 0; buf[o + 10] = 0; buf[o + 11] = 0;
+    buf[o + 12] = colLin[0]; buf[o + 13] = colLin[1]; buf[o + 14] = colLin[2]; buf[o + 15] = 1;
+    count++;
+  }
+  if (!count) return;
+  uploadSubBuf(gl, funnelVbo, buf, count * 16);
+  bindChartProgram(ctx, frame, cuspFillP, funnelVao, false, frame.chartRpx, true);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+}
+
+function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, totalAt, colLin, cullPxMin, flipFilter, highCount, cosetFilter) {
+  if (!fillStrands.length) return;
+  if (flipFilter >= 0 && cosetFilter <= 0) drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin);
+  const { gl, commaP, instVbo } = ctx;
+  const { W, H, G, isEuclid, isDisc, isUhp, scaleE } = frame;
+  // The smooth edges still need their transforms after the fill. The fill
+  // list includes low-detail and differently culled copies. Keep its upload
+  // beyond the high-detail edges already in the shared instance buffer.
+  const byteOff = highCount * 36;
+  ctx.ensureInstCap(highCount + totalAt);
+  const instBuf = ctx.instBuf;
+  bindChartProgram(ctx, frame, commaP);
+  gl.uniform4f(commaP.u.uColor, colLin[0], colLin[1], colLin[2], 1.0);
+  for (let fi = 0; fi < fillStrands.length; fi++) {
+    const { poly, entry, cullReach } = fillStrands[fi];
+    setFadeZUniform(gl, commaP.u.uFadeZ, isEuclid, G, frame.sceneR, !!(poly && (poly.open || poly.half > 0)));
+    const euPad = isEuclid ? scaleE * entry.maxExtent + 20 : 0;
+    const cullPad = 24;
+    let count = 0;
+    for (let li = 0; li < 2; li++) {
+      const list = li === 0 ? baseList : extraList;
+      if (!list || !list.length) continue;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i], T = c.T;
+        if (flipFilter && ((T[0] * T[4] - T[1] * T[3] < 0) ? -1 : 1) !== flipFilter) continue;
+        if (cosetFilter >= 0 && (c.coset ?? 0) !== cosetFilter) continue;
+        if (isEuclid) {
+          if (c.p) {
+            const px = G.cx + scaleE * c.p[0], py = G.cy - scaleE * c.p[1];
+            if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
+          }
+        } else {
+          if (cullHypBall(frame, entry, T, 0.92, cullPad) < 0) continue;
+          const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
+          if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
+        }
+        writeInstMat3(instBuf, count++, T, isUhp ? G : null);
+      }
+    }
+    if (!count) continue;
+    uploadSubBuf(gl, instVbo, instBuf, count * 9, byteOff);
+    ctx.bindCommaInstAttrib(entry.slot, instVbo, byteOff);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, entry.slot.vertCount, count);
+  }
+}
+
+function packStrandInstances(ctx, frame, sInfo, baseList, extraList, tinyBase, midBase, loBase, hiBase, allowStripLod, cullPxMin, hiPxMin, outCounts, flipFilter = 0, cosetFilter = -1) {
+  const { cullReach, entry, poly } = sInfo;
+  const { isEuclid, isDisc, isUhp, isKlein, scaleE, zWmax, levelGap, G, W, H } = frame;
+  const { instBuf, loInstBuf, midInstBuf, tinyInstBuf } = ctx;
+  let tinyCount = 0, midCount = 0, loCount = 0, hiCount = 0;
+  const padWmax = ctx.strandWmaxPad(poly, zWmax);
+  const euPad = isEuclid ? scaleE * entry.maxExtent + padWmax + 4 : 0;
+  const cullPad = padWmax + 12;
+  const useLodHere = allowStripLod && !entry.collapsed && !!(entry.tiny || entry.mid);
+  const hasLevel = poly.level !== undefined && levelGap > 0;
+  const levelCulled = (scalePx) => hasLevel && poly.level % ringStep(levelGap * scalePx) !== 0;
+
+  for (let li = 0; li < 2; li++) {
+    const list = li === 0 ? baseList : extraList;
+    if (!list || !list.length) continue;
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i], T = c.T;
+      if (flipFilter && ((T[0] * T[4] - T[1] * T[3] < 0) ? -1 : 1) !== flipFilter) continue;
+      if (cosetFilter >= 0 && (c.coset ?? 0) !== cosetFilter) continue;
+      let bucket = 2;
+      if (isEuclid) {
+        if (levelCulled(scaleE)) continue;
+        if (c.p) {
+          const px = G.cx + scaleE * c.p[0], py = G.cy - scaleE * c.p[1];
+          if (px + euPad < 0 || px - euPad > W || py + euPad < 0 || py - euPad > H) continue;
+        }
+        bucket = entry.hi && scaleE >= 10 ? 3 : 2;
+      } else {
+        const k0 = cullHypBall(frame, entry, T, 1.04, cullPad);
+        if (k0 < 0) continue;
+        const sm = c.p ? (isDisc ? G.Rpx / (1 + c.p[2]) : scaleMax(G, c.p)) : G.Rpx;
+        if (levelCulled(sm)) continue;
+        if (cullReach > 0 && c.p && cullReach * sm < cullPxMin) continue;
+        const sLod = isKlein && c.p ? G.Rpx / (c.p[2] * Math.sqrt(Math.max(1, c.p[2]))) : sm;
+        if (entry.hi && (!c.p || entry.hiFactor * sLod >= hiPxMin)) bucket = 3;
+        else if (useLodHere) {
+          const radPx = (k0 > 0 ? k0 : sm) * entry.sinhMaxR;
+          if (entry.tiny && radPx <= 12) bucket = 0;
+          else if (entry.mid && radPx <= 36) bucket = 1;
+        }
+      }
+      const matG = isUhp ? G : null;
+      if (bucket === 3) writeInstMat3(instBuf, hiBase + hiCount++, T, matG);
+      else if (bucket === 2) writeInstMat3(loInstBuf, loBase + loCount++, T, matG);
+      else if (bucket === 1) writeInstMat3(midInstBuf, midBase + midCount++, T, matG);
+      else writeInstMat3(tinyInstBuf, tinyBase + tinyCount++, T, matG);
+    }
+  }
+  outCounts.tinyCount = tinyCount; outCounts.midCount = midCount;
+  outCounts.loCount = loCount; outCounts.hiCount = hiCount;
+}
+
+function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a, thin = 0) {
+  for (let bi = 0; bi < batches.length; bi++) {
+    if (batches[bi].look === look) drawRibbonBatchPass(ctx, frame, batches[bi], minAdd, mulAdd, r, g, b, a, thin);
+  }
+}
+
+const strandsOf = (got) => (got.strands ? got : [got]);
+const cosetColsOf = (got) => (Array.isArray(got.cosetColors) && got.cosetColors.length ? got.cosetColors : null);
+/** How far a strand goes from its tile's place, for the test of its size: 0 is no test (the plane). An open one is as long as it is drawn. */
+function cullReachOf(got, poly, entry, open, isEuclid) {
+  if (isEuclid) return 0;
+  const reach = Number.isFinite(poly.reach) ? poly.reach : got.reach;
+  return !open && Number.isFinite(reach) ? 2.0 * Math.exp(reach) : entry.maxExtent;
+}
+
+export function drawRibbonsLayer(ctx, frame) {
+  const { collar, n, byF, collarByF = null, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, gRgb, dark, selC, litBands = selC, hiCol } = frame;
+  if (!collar || !collar.length) return;
+  const tileMode = !!(collarByF && collar.byTile);
+  const activeByF = tileMode ? collarByF : byF;
+  const activeRimByF = tileMode ? null : rimByF;
+  const activeN = tileMode ? collar.length : n;
+  const { gl, instVbo, loInstVbo, midInstVbo, tinyInstVbo, _strandCounts } = ctx;
+  const cullPxMin = 0.9, hiPxMin = 1.8 + 2.4 * lod, allowStripLod = !isEuclid && (useBlur || lod > 0);
+  const activeStrands = ctx._activeStrands || (ctx._activeStrands = []);
+  const fillStrands = ctx._fillStrands || (ctx._fillStrands = []);
+  const batches = ctx._batches || (ctx._batches = []);
+  const tierBatches = ctx._tierBatches || (ctx._tierBatches = [[], [], [], []]);
+  const tierTotals = ctx._tierTotals || (ctx._tierTotals = [0, 0, 0, 0]);
+  const tierVbos = [tinyInstVbo, midInstVbo, loInstVbo, instVbo];
+  const tierKeys = ['tiny', 'mid', 'lo', 'hi'], tierBufs = ['tinyInstBuf', 'midInstBuf', 'loInstBuf', 'instBuf'];
+
+  for (let f = activeN - 1; f >= 0; f--) {
+    const got = collar[f];
+    if (!got) continue;
+    const strands = strandsOf(got);
+    const baseList = activeByF[f] || [], extraList = activeRimByF ? activeRimByF[f] : null;
+    const totalAt = baseList.length + (extraList ? extraList.length : 0);
+    if (!totalAt) continue;
+
+    activeStrands.length = 0;
+    fillStrands.length = 0;
+    for (let si = 0; si < strands.length; si++) {
+      const poly = strands[si];
+      const minLen = got.strands && poly && poly.open ? 2 : 3;
+      if (!poly || poly.length < minLen) continue;
+      const look = poly.look || 'mail';
+      if (look === 'edge' && frame.noLines) continue;   // (they are in a field of their own: drawLineField)
+      if (look === 'fill') {
+        const entry = ctx.getFillPolyEntry(poly, isEuclid);
+        if (!entry.slot) continue;
+        fillStrands.push({ poly, entry, cullReach: cullReachOf(got, poly, entry, poly.open || poly.half > 0, isEuclid) });
+        continue;
+      }
+      const entry = ctx.getPolyEntry(poly, isEuclid);
+      if (entry.collapsed && poly.level !== undefined) continue;
+      activeStrands.push({ poly, entry, cullReach: cullReachOf(got, poly, entry, poly.open, isEuclid), look });
+    }
+    if (!activeStrands.length && !fillStrands.length) continue;
+
+    const fallbackCol = colorAt(colors, f);
+    // (the faint outline of each piece, under the prints of figures, is as bright here as in the atlas of domain-gl.js,
+    // which mixes light: by the stored values its colour changed at once wherever the one painter gave way to the other)
+    const outlineInk = (rgb) => (sharpLinear ? [...toColor3(rgb, true), OUTLINE_STRENGTH] : inkAsInLight(rgb, OUTLINE_STRENGTH, gRgb, dark));
+    const flipHex = got.flipColor || null, cosetCols = cosetColsOf(got);
+
+    const runGroup = (groupActive, groupFill, flipFilter, cosetFilter, hex) => {
+      const rgb = parseHexRgb(hex);
+      const cLin = toColor3(rgb, sharpLinear);
+      for (let t = 0; t < 4; t++) { tierBatches[t].length = 0; tierTotals[t] = 0; }
+      if (groupActive.length) ctx.ensureInstCap((groupActive.length + (groupFill.length ? 1 : 0)) * totalAt);
+      for (let si = 0; si < groupActive.length; si++) {
+        const sInfo = groupActive[si];
+        packStrandInstances(ctx, frame, sInfo, baseList, extraList, tierTotals[0], tierTotals[1], tierTotals[2], tierTotals[3], allowStripLod, cullPxMin, hiPxMin, _strandCounts, flipFilter, cosetFilter);
+        const counts = [_strandCounts.tinyCount, _strandCounts.midCount, _strandCounts.loCount, _strandCounts.hiCount];
+        for (let t = 0; t < 4; t++) {
+          const cnt = counts[t];
+          if (!cnt) continue;
+          tierBatches[t].push({ poly: sInfo.poly, entry: sInfo.entry, look: sInfo.look, geom: sInfo.entry[tierKeys[t]], instCount: cnt, vbo: tierVbos[t], byteOff: tierTotals[t] * 36 });
+          tierTotals[t] += cnt;
+        }
+      }
+      batches.length = 0;
+      for (let t = 0; t < 4; t++) {
+        if (!tierTotals[t]) continue;
+        uploadSubBuf(gl, tierVbos[t], ctx[tierBufs[t]], tierTotals[t] * 9);
+        for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
+      }
+      if (batches.length && !tileMode && litBands.has(f)) {
+        runRibbonPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
+        runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
+        runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
+      }
+      drawFillStrandList(ctx, frame, groupFill, f, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter, tierTotals[3], cosetFilter);
+      if (!batches.length) return;
+      const bRgb = rimRgb(rgb, edgeRgb), bLin = toColor3(bRgb, sharpLinear);
+      runRibbonPassList(ctx, frame, batches, 'mail', 1.1, 0.34, bLin[0], bLin[1], bLin[2], 1.0, 1);
+      const eInk = got.outlineOnly ? outlineInk(bRgb) : [bLin[0], bLin[1], bLin[2], 1.0];
+      runRibbonPassList(ctx, frame, batches, 'edge', 0.0, 0.0, eInk[0], eInk[1], eInk[2], eInk[3], 3);
+      runRibbonPassList(ctx, frame, batches, 'mail', 0.0, 0.0, cLin[0], cLin[1], cLin[2], 1.0, 2);
+      runRibbonPassList(ctx, frame, batches, 'plain', 0.0, 0.0, cLin[0], cLin[1], cLin[2], 1.0, 0);
+    };
+
+    const hasStrandCols = activeStrands.some((s) => s.poly.color || s.poly.flipColor)
+      || fillStrands.some((s) => s.poly.color || s.poly.flipColor);
+
+    if (cosetCols) {
+      for (let ci = 0; ci < cosetCols.length; ci++) {
+        runGroup(activeStrands, fillStrands, 0, ci, cosetCols[ci]);
+      }
+    } else if (hasStrandCols) {
+      const groups = new Map();
+      const pushTo = (ff, hex, isFill, sInfo) => {
+        const key = `${ff}:${hex}`;
+        let g = groups.get(key);
+        if (!g) groups.set(key, (g = { ff, hex, active: [], fill: [] }));
+        (isFill ? g.fill : g.active).push(sInfo);
+      };
+      const addList = (list, isFill) => {
+        for (let si = 0; si < list.length; si++) {
+          const sInfo = list[si], p = sInfo.poly;
+          const uCol = p.color || fallbackCol;
+          const fCol = p.flipColor || flipHex || null;
+          if (fCol && fCol !== uCol) {
+            pushTo(1, uCol, isFill, sInfo);
+            pushTo(-1, fCol, isFill, sInfo);
+          } else {
+            pushTo(0, uCol, isFill, sInfo);
+          }
+        }
+      };
+      addList(fillStrands, true);
+      addList(activeStrands, false);
+      for (const g of groups.values()) runGroup(g.active, g.fill, g.ff, -1, g.hex);
+    } else if (!flipHex) {
+      runGroup(activeStrands, fillStrands, 0, -1, fallbackCol);
+    } else {
+      runGroup(activeStrands, fillStrands, 1, -1, fallbackCol);
+      runGroup(activeStrands, fillStrands, -1, -1, flipHex);
+    }
+  }
+}
+
+/** One strand's strips for a field, as fine as there are, whatever the size: the field is laid once, and looked at from every distance. */
+function layFieldStrips(ctx, frame, progObj, f, poly, reach, flipFilter = 0, cosetFilter = -1) {
+  const { gl, instVbo, _strandCounts } = ctx, baseList = frame.byF[f] || [], extraList = frame.rimByF ? frame.rimByF[f] : null;
+  const total = baseList.length + (extraList ? extraList.length : 0), entry = ctx.getPolyEntry(poly, false);
+  if (!total || (entry.collapsed && !progObj.dot)) return;
+  ctx.ensureInstCap(total);
+  packStrandInstances(ctx, frame, { entry, poly, cullReach: 0 }, baseList, extraList, 0, 0, 0, 0, false, 0, 0, _strandCounts, flipFilter, cosetFilter);
+  const fine = _strandCounts.hiCount > 0, count = fine ? _strandCounts.hiCount : _strandCounts.loCount;
+  if (!count) return;
+  const prog = entry.collapsed ? progObj.dot : progObj.strip, geom = fine ? entry.hi : entry.lo;
+  uploadSubBuf(gl, instVbo, fine ? ctx.instBuf : ctx.loInstBuf, count * 9);
+  if (entry.collapsed) ctx.bindDotInstAttrib(instVbo, 0); else ctx.bindInstAttrib(geom, instVbo, 0);
+  bindChartProgram(ctx, frame, prog, null, false, frame.chartRpx, true);
+  gl.uniform1f(prog.u.uReach, reach);
+  if (entry.collapsed) gl.uniform3f(prog.u.uPt, entry.pt[0], entry.pt[1], entry.pt[2]);
+  if (progObj.tell) progObj.tell(prog);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, entry.collapsed ? 4 : geom.vertCount, count);
+}
+
+/**
+ * The bands as a field, in place of a picture: for each of `feats` (four at most), in a channel of its own, how far
+ * every place lies from the nearest band of that feature, in the plane's own unit (BAND_FIELD_FS). The picture it goes
+ * into has been cleared to a distance nothing is at.
+ */
+export function drawBandField(ctx, frame, feats) {
+  const { gl, bandFieldP, bandDotP } = ctx, progs = { strip: bandFieldP, dot: bandDotP };
+  gl.enable(gl.BLEND);
+  gl.blendEquation(gl.MIN);
+  for (let ch = 0; ch < Math.min(4, feats.length); ch++) {
+    const { f, reach } = feats[ch];
+    gl.colorMask(ch === 0, ch === 1, ch === 2, ch === 3);
+    for (const poly of strandsOf(frame.collar[f])) layFieldStrips(ctx, frame, progs, f, poly, reach);
+  }
+  gl.colorMask(true, true, true, true);
+  gl.blendEquation(gl.FUNC_ADD);
+}
+
+/**
+ * The thin lines of a print (the pieces' faint outlines, the pebbles' rims) as a field: the way to the nearest of them
+ * (LINE_FIELD_FS), or with `ink` the colour they have there, laid in the order and at the strength drawRibbonsLayer has.
+ * Into a picture with a depth buffer, which the first of the two passes leaves for the second.
+ */
+export function drawLineField(ctx, frame, { reach, ink }) {
+  const { gl, lineFieldP } = ctx, { collar, n, colors, edgeRgb, sharpLinear } = frame;
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(ink ? gl.LEQUAL : gl.LESS);
+  gl.depthMask(!ink);
+  if (ink) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+  for (let f = n - 1; f >= 0; f--) {
+    const got = collar[f];
+    if (!got) continue;
+    const a = got.outlineOnly ? OUTLINE_STRENGTH : 1;
+    const cosetCols = cosetColsOf(got);
+    const runEdge = (poly, hex, flipFilter, cosetFilter) => {
+      const c = ink ? toColor3(rimRgb(parseHexRgb(hex), edgeRgb), sharpLinear) : [0, 0, 0];
+      const progs = { strip: lineFieldP, tell: ({ u }) => { gl.uniform4f(u.uInk, a * c[0], a * c[1], a * c[2], ink ? a : 0); gl.uniform1f(u.uNear, ink ? LINE_NEAR : 0); } };
+      layFieldStrips(ctx, frame, progs, f, poly, reach, flipFilter, cosetFilter);
+    };
+    for (const poly of strandsOf(got)) {
+      if (!poly || poly.look !== 'edge') continue;
+      if (cosetCols) {
+        for (let ci = 0; ci < cosetCols.length; ci++) runEdge(poly, cosetCols[ci], 0, ci);
+      } else {
+        const uCol = poly.color || colors[f];
+        const fCol = poly.flipColor || got.flipColor;
+        if (fCol && fCol !== uCol) {
+          runEdge(poly, uCol, 1, -1);
+          runEdge(poly, fCol, -1, -1);
+        } else {
+          runEdge(poly, uCol, 0, -1);
+        }
+      }
+    }
+  }
+  gl.depthMask(true);
+  gl.depthFunc(gl.LESS);
+  gl.disable(gl.DEPTH_TEST);
+}

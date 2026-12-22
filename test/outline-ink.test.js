@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { inkAsInLight, mixRgb } from '../src/chain-gl-geom.js';
 import { parseHexRgb, srgbChanToLin } from '../src/gl-math.js';
-import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { COLORS } from '../src/signature.js';
 
 const enc = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055), STRONG = 0.42;

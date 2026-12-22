@@ -11,7 +11,7 @@ import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { createSphereDrawer } from '../src/sphere-draw.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
-import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { buildDomainBakeKey, canRenderDomainGL } from '../src/domain-bake.js';
 import { createDomainGLPass } from '../src/domain-gl.js';
 import { createChainGL } from '../src/chain-gl.js';

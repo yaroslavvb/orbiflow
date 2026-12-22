@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHypFillMeshData } from '../src/chain-gl-geom.js';
-import { drawRibbonsLayer } from '../src/chain-gl-layers.js';
+import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
 import { chartGeom } from '../src/chart.js';
 import { dist, tx } from '../src/hyp.js';
 import { makeModel } from '../src/model.js';
