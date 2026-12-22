@@ -1,18 +1,16 @@
 // fluid-paint.js — the pencil on the Fluid, the Jets and the Clocks: the strokes of each pointer as disc.js tells of them,
-// their ink (a wheel of hues, the picture's own colour where a stroke of the Jets begins, the colour of a clock), the sparks
-// they throw and the shine they leave, a hand that rests while the picture moves under it, and a tap's splash.
+// their ink (a wheel of hues, the picture's own colour where a stroke of the Jets begins, the colour of a clock), a hand that
+// rests while the picture moves under it, and a tap's splash. What they give off beside the ink is fluid-paint-light.js.
 
-import { picToDomMatrix, picToDomBefore, strokeSplats, strokeEchoes } from './fluid-domain.js';
-import { SPARK_EMITTERS } from './fluid-gl.js';
-import { strokePeriod, BRUSH_SLOTS } from './stroke-round.js';
+import { picToDomMatrix, strokeSplats, strokeEchoes } from './fluid-domain.js';
+import { strokePeriod } from './stroke-round.js';
 import { tcRecolour } from './jets.js';
-import { untwistRgb } from './color-sym.js';
-import { fromDisc, inv, apply, unitPt, dist } from './hyp.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { speedAfter, swipeGain } from './swipe-force.js';
-import { PICK, canPick, pickBegin, pickRead, pickDrop, inkFor, isDim, sparkTint } from './paint-pick.js';
-import { brushSparksOff } from './plan-fluid-loop.js';
+import { PICK, canPick, pickBegin, pickRead, pickDrop, inkFor, isDim } from './paint-pick.js';
+import { isPlace, mapHeldPrevPt, paintPtDist, splashEnd } from './fluid-paint-points.js';
+import { createPaintShine, createBrushSparks } from './fluid-paint-light.js';
 
 /**
  * The pencil in the Jets paints narrower than in the Fluid print: 0.7 of that brush (his note of Sun 6 Dec 2026,
@@ -52,82 +50,6 @@ function hsvToRgb(h, s, v) {
   return i === 0 ? [v, t, p] : i === 1 ? [q, v, p] : i === 2 ? [p, v, t] : i === 3 ? [p, q, v] : i === 4 ? [t, p, v] : [v, p, q];
 }
 
-/** Whether `xy` is a place of the picture, in CSS px. */
-const isPlace = (xy) => Array.isArray(xy) && Number.isFinite(xy[0]) && Number.isFinite(xy[1]);
-
-/** Map a point from a prior frame's picture coordinates (`prevPt` under `prevPic`) into the current picture (`curPic`). */
-function mapHeldPrevPt(m, domain, prevPt, prevPic, curPic) {
-  if (!m || !domain || !prevPt || !prevPic || !curPic || prevPic.kind !== curPic.kind) return null;
-  const before = picToDomBefore(curPic, prevPic, domain);
-  if (!before) return null;
-  if (curPic.kind === 'H') {
-    const pPrev = prevPt.p || (prevPt.z ? fromDisc(prevPt.z[0], prevPt.z[1]) : null);
-    if (!pPrev) return null;
-    const q = apply(before.M, pPrev);
-    const pNow = unitPt(apply(inv(curPic.M), q));
-    if (!pNow || !pNow.every(Number.isFinite) || !(pNow[2] >= 1) || pNow[2] > 1e4) return null;
-    const k = 1 / (1 + pNow[2]);
-    return { p: pNow, z: [pNow[0] * k, pNow[1] * k] };
-  }
-  if (curPic.kind === 'E') {
-    const pPrev = prevPt.p || (prevPt.z ? [prevPt.z[0], prevPt.z[1], 1] : null);
-    if (!pPrev) return null;
-    const w = apply(before.Vi, pPrev);
-    const pNow = apply(m.st.view, w);
-    if (!pNow || !Number.isFinite(pNow[0]) || !Number.isFinite(pNow[1])) return null;
-    return { p: [pNow[0], pNow[1], 1], z: [pNow[0], pNow[1]] };
-  }
-  if (curPic.kind === 'S') {
-    const pPrev = prevPt.p;
-    if (!pPrev || pPrev.length < 3) return null;
-    const A = curPic.view, B = before.view;
-    if (!A || !B) return null;
-    const q0 = B[0] * pPrev[0] + B[3] * pPrev[1] + B[6] * pPrev[2];
-    const q1 = B[1] * pPrev[0] + B[4] * pPrev[1] + B[7] * pPrev[2];
-    const q2 = B[2] * pPrev[0] + B[5] * pPrev[1] + B[8] * pPrev[2];
-    const r0 = A[0] * q0 + A[1] * q1 + A[2] * q2;
-    const r1 = A[3] * q0 + A[4] * q1 + A[5] * q2;
-    const r2 = A[6] * q0 + A[7] * q1 + A[8] * q2;
-    const len = Math.hypot(r0, r1, r2);
-    if (!(len > 1e-9)) return null;
-    const pNow = [r0 / len, r1 / len, r2 / len];
-    return { p: pNow, z: [pNow[0], pNow[1]] };
-  }
-  return null;
-}
-
-function paintPtDist(kind, a, b) {
-  if (!a || !b || !a.p || !b.p) return 0;
-  if (kind === 'H') return dist(a.p, b.p);
-  if (kind === 'S') return Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
-  return Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]);
-}
-
-/** Where a tap's splash at `pt` is thrown to: some pixels inwards on the screen, or where that is no place, a little way on the surface. */
-function splashEnd(kind, disc, pv, pt, screenXY) {
-  if (isPlace(screenXY)) {
-    const dxPx = screenXY[0] >= pv.W / 2 ? -10 : 10;
-    const dyPx = screenXY[1] >= pv.H / 2 ? -10 : 10;
-    const at = disc.toPoint(screenXY[0] + dxPx, screenXY[1] + dyPx) || disc.toPoint(screenXY[0] - dxPx, screenXY[1] - dyPx);
-    if (at) return at;
-  }
-  if (kind === 'H') {
-    const r2 = pt.z[0] * pt.z[0] + pt.z[1] * pt.z[1];
-    const step = 0.045 * Math.max(0.15, 1 - r2);
-    const dx = pt.z[0] >= 0 ? -step : step, dy = pt.z[1] >= 0 ? -step : step;
-    const z2 = [pt.z[0] + dx, pt.z[1] + dy];
-    return { z: z2, p: fromDisc(z2[0], z2[1]) };
-  }
-  if (kind === 'S') {
-    const u = pt.z[0], v = pt.z[1], step = 0.06;
-    const u2 = u + (u >= 0 ? -step : step), v2 = v + (v >= 0 ? -step : step);
-    const r2 = u2 * u2 + v2 * v2, k = r2 > 1 ? 1 / Math.sqrt(r2) : 1;
-    const nu = u2 * k, nv = v2 * k;
-    return { z: [nu, nv], p: [nu, nv, Math.sqrt(Math.max(0, 1 - nu * nu - nv * nv))] };
-  }
-  return { z: [pt.z[0] + 0.08, pt.z[1] + 0.06], p: [pt.p[0] + 0.08, pt.p[1] + 0.06, 1] };
-}
-
 /**
  * The pencil of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions, `settings` what the print
  * is set to (fluid-settings.js), `strokeRound` the strokes that come again (stroke-round.js), `ensureFluidDomain` the piece
@@ -139,10 +61,9 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
   // For each pointer that is down: the ink of its stroke, how far it has moved since the last frame, and where it holds.
   const paintHue = new Map(), pendingPaintMoves = new Map(), heldPaint = new Map();
   let nextPaintHue = 0.08, strokeNo = 0;
-  // (what the page is told of the strokes laid, of the colours taken from the picture and of the sparks: paintedState)
+  // (what the page is told of the strokes laid and of the colours taken from the picture: state)
   let paintStrokeCount = 0, paintSplatCount = 0, paintRadius = 0, paintInkRadius = 0, paintForce = 1, paintSpeed = null, paintLast = null;
   let pickCount = 0, pickSeen = null, pickInk = null, pickLate = 0;
-  let paintSpark = null, paintSparked = 0;
 
   /** Whether ink can be laid on the model `m` now. */
   const takesInk = (m) => !!m && usesFluidLayer() && inkMode() === 'draw' && fluidGL.isActive();
@@ -154,34 +75,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
     return { radiusScale: JETS_PEN * PEN.reach, forceScale: push * PEN.push * settings.brushKick(), inkScale: PEN.ink < 1 ? PEN.ink : flag('pen.ink'), inkLeastPx: JETS_PEN_LEAST_PX };
   };
 
-  // ---- the shine a stroke leaves on the picture for a moment
-
-  const paintShines = new Map();
-  let shineListDirty = false;
-  const discSize = () => {
-    const r = deps.getDisc && deps.getDisc()?.rect();
-    return { W: r && r.width > 0 ? r.width : 1, H: r && r.height > 0 ? r.height : 1 };
-  };
-  const syncPaintShine = (now) => {
-    if (typeof fluidGL.setPaintShine !== 'function' || (paintShines.size === 0 && !shineListDirty)) return;
-    const out = [], { W, H } = discSize();
-    for (const [pid, s] of paintShines) {
-      const age = (now - s.t) * 0.001, strength = s.strength * Math.exp(-age / 0.16);
-      if (!(age >= 0 && age <= 0.45) || !(s.lx >= 0 && s.lx <= W && s.ly >= 0 && s.ly <= H) || strength < 0.04) {
-        paintShines.delete(pid);
-      } else {
-        out.push({ u: s.lx / W, v: 1 - s.ly / H, radUv: s.radUv, strength, r: s.rgb[0], g: s.rgb[1], b: s.rgb[2] });
-      }
-    }
-    shineListDirty = out.length > 0;
-    fluidGL.setPaintShine(out);
-  };
-  const notePaintShine = (pid, lx, ly, rgb, isTap = false) => {
-    if (!Array.isArray(rgb) || !Number.isFinite(lx) || !Number.isFinite(ly)) return;
-    const { W, H } = discSize();
-    paintShines.set(pid, { lx, ly, rgb, radUv: Math.max(0.025, Math.min(0.085, 22 / Math.max(120, Math.min(W, H)))), strength: isTap ? 1.25 : 1.05, t: readRealNow() });
-    shineListDirty = true;
-  };
+  const shine = createPaintShine({ deps, fluidGL }), sparks = createBrushSparks({ deps, loop, strokeRound, devLoop });
   // (dark ink has no shine, but where it is a colour of the picture's in the Fluid)
   const shines = (entry) => !(entry && entry.dark && (styledJets() || !entry.ink));
 
@@ -217,7 +111,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
       pickSeen = near.rgb;
       pickInk = near.rgb;
       pickCount++;
-      notePaintShine(pointerId, localXY[0], localXY[1], near.rgb, false);
+      shine.note(pointerId, localXY[0], localXY[1], near.rgb, false);
     } else inkFromWheel(pointerId);
   }
 
@@ -279,54 +173,6 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
 
   // ---- what is laid in the fluid
 
-  // Attach directional/radial sparkles to interactive user brush strokes in both Fluid and Jets Draw modes
-  // (Hi-Q 2026-12-05 15:35). Respects Tier-2 sparkOff and uses the last 4 emitter slots reserved from Jets.
-  const brushIn = { hasTier: false, tier: undefined };
-  function attachBrushSparks(splats, rgb, entry, pointerId, isTap) {
-    paintSpark = null;
-    if (!splats || !splats.length || (entry && entry.dark)) return;
-    brushIn.hasTier = !!deps.getTier; brushIn.tier = deps.getTier ? deps.getTier() : undefined;
-    if (brushSparksOff(devLoop, brushIn)) return;
-    const onLight = !!(deps.isDark && !deps.isDark());
-    const w = 0.72;
-    // (a stroke whose ink was taken from the picture throws sparks as bright as that ink: paint-pick.js, sparkTint)
-    const tint = entry && entry.ink ? sparkTint(entry.ink, !onLight) : onLight
-      ? [rgb[0] * 0.75, rgb[1] * 0.75, rgb[2] * 0.75]
-      : [rgb[0] + (1 - rgb[0]) * w, rgb[1] + (1 - rgb[1]) * w, rgb[2] + (1 - rgb[2]) * w];
-    const slot0 = Math.max(0, SPARK_EMITTERS - BRUSH_SLOTS);
-    const slot = Math.max(0, SPARK_EMITTERS - BRUSH_SLOTS + (Math.abs(pointerId | 0) & (BRUSH_SLOTS - 1)));
-    const pk = splats[splats.length - 1];
-    if (!pk || pk.kind === 'S') return;
-    const colorSym = loop.fluidDomain && loop.fluidDomain.colorSym;
-    // (a colour symmetry: the sparks are kept as the fluid's home triangle shows them, as the stroke's ink is)
-    const laid = pk.symPerm && colorSym && colorSym.basis ? untwistRgb(tint, pk.symPerm, colorSym.basis) : tint;
-    let spd = 0;
-    if (pk.kind === 'E' && pk.v) spd = Math.hypot(pk.v[0], pk.v[1]);
-    else if (pk.kind === 'H' && pk.copies && pk.copies[0] && pk.copies[0].v) {
-      spd = Math.hypot(pk.copies[0].v[0], pk.copies[0].v[1]);
-    }
-    const r = pk.radius || (loop.fluidDomain && loop.fluidDomain.splatRadius) || 0.12;
-    const count = isTap ? 5 : Math.max(2, Math.min(6, Math.round(1.1 + splats.length * 0.65 + spd * 0.3)));
-    pk.sparks = count;
-    paintSparked += count;
-    pk.sparkFrom = slot;
-    pk.sparkTint = laid;
-    // (a copy in another colour throws its sparks from another of the pencil's emitters: stroke-round.js)
-    strokeRound.hand(slot - slot0, laid, loop.jetClock);
-    paintSpark = tint;
-    pk.sparkSize = Math.max(0.006, Math.min(0.024, 0.20 * r));
-    if (isTap) {
-      pk.sparkRadial = 1;
-      pk.sparkRho = 0.38 * r;
-      pk.sparkKick = Math.min(1.1, 4.5 * r);
-      pk.sparkSpread = Math.PI;
-    } else {
-      pk.sparkRho = 0.55 * r;
-      pk.sparkKick = Math.min(3.4, 0.38 * spd + 3.0 * r);
-      pk.sparkSpread = 0.65;
-    }
-  }
-
   // "Time + Color", the pencil. His note of Fri 11 Dec 2026, 18:31: "When I have a time offset ... if there's a half
   // delay in the mirror, when I draw in one place, the stroke appears with a half cycle delay on another place."
   // The fluid's piece holds one copy of the surface for each kind of copy the assignment tells apart, and the law
@@ -367,7 +213,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
   }
 
   function emitBrushSplats(splats, rgb, entry, pointerId, isTap) {
-    attachBrushSparks(splats, rgb, entry, pointerId, isTap);
+    sparks.attach(splats, rgb, entry, pointerId, isTap);
     for (const s of splats) fluidGL.queueSplat(s);
     if (splats.length) {
       loop.brushPending = true;
@@ -407,7 +253,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
     if (!loop.fluidDomain) return;
     const rgb = fluidStrokeRgb(entry, false);
     paintLast = rgb;
-    if (isPlace(screenXY) && shines(entry)) notePaintShine(pointerId, screenXY[0], screenXY[1], rgb, true);
+    if (isPlace(screenXY) && shines(entry)) shine.note(pointerId, screenXY[0], screenXY[1], rgb, true);
     const disc = deps.getDisc();
     const pv = disc.paintView();
     const toPt = splashEnd(m.kind, disc, pv, pt, screenXY);
@@ -515,7 +361,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
       h.lx = localXY[0];
       h.ly = localXY[1];
       const entryNow = paintHue.get(pointerId);
-      if (entryNow && shines(entryNow)) notePaintShine(pointerId, h.lx, h.ly, fluidStrokeRgb(entryNow, false), false);
+      if (entryNow && shines(entryNow)) shine.note(pointerId, h.lx, h.ly, fluidStrokeRgb(entryNow, false), false);
     }
     if (flag('fluid.coalescePaint')) {
       const prev = pendingPaintMoves.get(pointerId);
@@ -552,7 +398,7 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
 
   return {
     onPaintStart, onPaintMove, onPaintEnd,
-    pickStep, stepHeldPaint, flushPaintMoves, syncPaintShine,
+    pickStep, stepHeldPaint, flushPaintMoves, syncPaintShine: shine.sync,
     /** A pointer is down, or what it drew is still to be laid. */
     isDown: () => paintHue.size > 0 || pendingPaintMoves.size > 0 || heldPaint.size > 0,
     /** The same, but for a stroke that has only begun: a pointer that holds a place, or has moved. */
@@ -568,9 +414,8 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
       strokes: paintStrokeCount, splats: paintSplatCount, radius: paintRadius, inkRadius: paintInkRadius, force: paintForce, speed: paintSpeed,
       took: pickCount, seen: pickSeen ? pickSeen.slice() : null, ink: pickInk ? pickInk.slice() : null, late: pickLate,
       waiting: [...paintHue.values()].filter((e) => e.pick).length, last: paintLast ? Array.from(paintLast) : null,
-      spark: paintSpark ? Array.from(paintSpark) : null,
       // (the sparks the hand's strokes have asked the engine for; their copies': orbiflow.fluid().echoes.sparked)
-      sparked: paintSparked,
+      ...sparks.told(),
     }),
   };
 }
