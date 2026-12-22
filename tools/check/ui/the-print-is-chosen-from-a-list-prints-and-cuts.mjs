@@ -12,6 +12,21 @@ section('the print is chosen from a list: prints and cuts', async () => {
   ok(ls.print === 'chain' && (await checkedPrint(L)) === 'chain' && names[values.indexOf('chain')] === 'Voronoi' && kinds[0] === 'chain' && kinds.includes('commas') && names.includes('Weave') && ['weave', 'pebbles', 'rings', 'ripples', 'drops', 'waves'].every((k) => kinds.includes(k)), 'the head of the picture names its print, "Voronoi", and the icon opens a menu; the page can still draw rings and ripples', `(${names.join(', ')})`);
   ok(values.join() === MENU_IDS.join() && ls.listed.join() === values.join() && names.join() === fanned(MENU_LABELS).join() && (await L.getAttribute('#print-pick', 'aria-label')),
     'the seven default prints are in order, with the same menu in page state and a label for screen readers', `(${values.join(', ')})`);
+  {
+    // (his word, Tue 22 Dec 2026: "When I do a long press on the pattern menu: it first shows the large pattern, and then
+    // it collapses to a small one. ... I want the long press to give me the expanded view.")
+    const lines = () => L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => x.offsetParent !== null).length);
+    const b = await L.locator('#print-pick').boundingBox();
+    await L.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await L.mouse.down(); await L.waitForTimeout(900);
+    const held = await lines();
+    await L.mouse.up(); await L.waitForTimeout(500);
+    const left = await lines();
+    await L.keyboard.press('Escape');
+    await L.click('#print-pick');
+    const short = await lines();
+    await L.keyboard.press('Escape');
+    ok(held > short && left === held, 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list', `(held ${held}, let go ${left}, pressed ${short})`);
+  }
   let allDrawn = true, why = '';
   const glUsed = {};
   for (const k of kinds) {

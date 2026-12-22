@@ -175,6 +175,28 @@ test('a press that slides off, the right button held down, a second finger and a
   assert.equal(menu.defaultPrevented, false, 'a key that opens nothing leaves the browser\'s menu alone');
 });
 
+test('the click that ends a hold is taken away ahead of every listener, and when it lands off the key; leaving the key is no release', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  // (the window: it hears a click before the key does, wherever the click lands)
+  const win = new EventTarget(), key = Object.assign(new EventTarget(), { ownerDocument: { defaultView: win } });
+  let opened = 0;
+  holdOpens(key, { open: () => { opened++; } });
+  key.dispatchEvent(ev('pointerdown')); t.mock.timers.tick(PATH.hold + 1);
+  // (what opened comes over the key: the finger is still down, for as long as it likes)
+  key.dispatchEvent(ev('pointerleave')); t.mock.timers.tick(2000);
+  win.dispatchEvent(ev('pointerup'));
+  const click = ev('click'); win.dispatchEvent(click);
+  assert.equal(opened, 1);
+  assert.equal(click.defaultPrevented, true);
+  // (one click only; and a press elsewhere right after a hold is heard)
+  const next = ev('click'); win.dispatchEvent(next);
+  assert.equal(next.defaultPrevented, false);
+  key.dispatchEvent(ev('pointerdown')); t.mock.timers.tick(PATH.hold + 1); win.dispatchEvent(ev('pointerup'));
+  win.dispatchEvent(ev('pointerdown'));
+  const other = ev('click'); win.dispatchEvent(other);
+  assert.equal(other.defaultPrevented, false);
+});
+
 test('a line of a list is held as a key is: the hold answers with the line the press began on', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const list = new EventTarget();

@@ -141,7 +141,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
 /**
  * A key, or a line of a list, that answers a hold (PATH.hold), the right button or the menu key with `open(el, ev)`,
  * and a plain press as it did before. One press, one answer: the click that ends a hold that was answered is taken
- * away before the key's own listeners hear it. `find(target)`: the element of `root` the press is on (root itself,
+ * away before any listener hears it, wherever it lands: the key, or what the hold opened under the finger. `find(target)`: the element of `root` the press is on (root itself,
  * or one of its lines), or null; `can(el)`: whether a hold on it opens anything now.
  * (Play's key and Reload's have a hold of their own, holdKey.)
  */
@@ -161,6 +161,11 @@ export function holdOpens(root, { find = () => root, can = () => true, open, hol
   // (a press that slides off its key, or is taken by a scroll, is no hold)
   const move = (ev) => { if (timer && ev.pointerId === ptr && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) stop(); };
   const up = (ev) => { if (ptr !== null && ev.pointerId !== ptr) return; stop(); at = null; ptr = null; if (answered) setTimeout(() => { answered = null; }, 400); };
+  // (leaving the key is no release: what a hold opens may come over it, or make it inert, with the finger still down.
+  //  His note of Tue 22 Dec 2026: the whole list came, then shrank to the short one as the finger left)
+  const leave = (ev) => { if (!answered) up(ev); };
+  // (the next press, wherever it is, is a press again)
+  const anew = (ev) => { if (ev.isPrimary !== false) answered = null; };
   const menu = (ev) => {
     const el = find(ev.target);
     if (!el || !can(el)) return;
@@ -181,15 +186,21 @@ export function holdOpens(root, { find = () => root, can = () => true, open, hol
   root.addEventListener('pointerdown', down);
   root.addEventListener('pointermove', move);
   root.addEventListener('pointerup', up);
-  root.addEventListener('pointerleave', up);
+  root.addEventListener('pointerleave', leave);
   root.addEventListener('pointercancel', up);
   root.addEventListener('contextmenu', menu);
   root.addEventListener('click', click, true);
+  // (the window hears the release and its click first, ahead of every listener of the key, and also where they land
+  //  off the key)
+  const win = root.ownerDocument?.defaultView || null;
+  const onWin = [['pointerdown', anew], ['pointerup', up], ['pointercancel', up], ['click', click]];
+  if (win) for (const [type, fn] of onWin) win.addEventListener(type, fn, true);
   return () => {
     stop();
     root.removeEventListener('pointerdown', down); root.removeEventListener('pointermove', move);
-    root.removeEventListener('pointerup', up); root.removeEventListener('pointerleave', up); root.removeEventListener('pointercancel', up);
+    root.removeEventListener('pointerup', up); root.removeEventListener('pointerleave', leave); root.removeEventListener('pointercancel', up);
     root.removeEventListener('contextmenu', menu); root.removeEventListener('click', click, true);
+    if (win) for (const [type, fn] of onWin) win.removeEventListener(type, fn, true);
   };
 }
 
