@@ -6,10 +6,10 @@
 // play both trees. It is meant to run once in a process or a worker of its own: the page's modules keep state.
 //
 // What it mirrors of the page, and from where (a player is the page around an engine, no more):
-//   the Fluid and the Jets: createFluidLoop (src/fluid-loop.js) with the page's own createDisc, as src/page.js wires
-//   them; a surface is loaded as page.js load() sets the disc up; a frame is page-loop.js's stage 'fluid.step' (the
+//   the Fluid and the Jets: createFluidLoop (src/fluid-loop.js) with the page's own createDisc, as src/page-fluid.js wires
+//   them; a surface is loaded as page-load.js sets the disc up; a frame is page-loop.js's stage 'fluid.step' (the
 //   pacer's beat, the step the camera made, what the hand does); the level is the governor's (src/governor.js
-//   createGovernor as page-fidelity.js makes it, `?tier=` for a level held), told what the page tells it: a load, each
+//   createGovernor as page-governor.js makes it, `?tier=` for a level held), told what the page tells it: a load, each
 //   zoom step, the pointers, every moving frame and the rest after it, every picture with the skip meter's counts
 //   (tools/lib/tape-governor.mjs), and what a script says (a level set, a hard motion, a rest forced).
 //
@@ -217,7 +217,7 @@ async function playFluid(c, { page, tape, src }) {
   if (dev.dress && dev.dress.gpuClass && !c.noWebGL2 && initStats && initStats.gpuClass !== dev.dress.gpuClass) {
     ISSUE(`the row dresses the engine as ${dev.dress.gpuClass} and it says ${initStats.gpuClass}: src/fluid-loop.js no longer makes it through createFluidGL of src/fluid-gl.js, and the player's hook must learn the new way`);
   }
-  // the governor, as src/page-fidelity.js makes it
+  // the governor, as src/page-governor.js makes it
   governor = govMod.createGovernor({
     getGl: () => (fluid.getGlContext() && fluid.getGlContext().gl) || (fluid.gl && fluid.gl.gl) || chainGl,
     isPhone: initStats && initStats.isPhone ? true : undefined,
@@ -276,7 +276,7 @@ async function playFluid(c, { page, tape, src }) {
     if (!p.draw) continue;
     const dtSec = p.stepSec > 0 ? p.stepSec : 1 / 60;
 
-    // the camera's step of this picture, and what the hand does (page.js movePattern, moveStep; page-loop.js camAcc)
+    // the camera's step of this picture, and what the hand does (page-camera.js movePattern, moveStep; camera-accumulator.js)
     const fm = { deltaH: psuMod.psuI(), deltaE: motionMod.eI(), prevView: m.kind === 'S' && m.st.view ? m.st.view.slice() : null, prevPeircePan: m.kind === 'S' && chart === 'peirce' && m.st.peircePan ? [m.st.peircePan[0], m.st.peircePan[1]] : null };
     const speed = seg.v || 0;
     if (speed > 0) {
@@ -332,7 +332,7 @@ async function playFluid(c, { page, tape, src }) {
     fm.holding = !!((hand === 'mouse' || hand === 'touch') && !(speed > 0));
     if (p.gap > p.div) lateSeen = true;
 
-    // (page-loop.js: a frame in which the camera moved tells the governor before the draw; the first still one after it
+    // (page-lod.js: a frame in which the camera moved tells the governor before the draw; the first still one after it
     // starts the lod governor again from rest)
     if (speed > 0) { gov.moved(t, { kind: m.kind, chart, deltaH: fm.deltaH, stepSec: p.stepSec, Rpx: disc.Rpx(), B: m.st && m.st.B }); movedLast = true; }
     else if (movedLast) { gov.still(); movedLast = false; }

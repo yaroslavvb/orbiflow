@@ -17,7 +17,7 @@ section('his note of Fri 11 Dec 2026, 22:04, from the iPad, with Decompose on ("
   // (a check written ahead of its mend, so it stands by itself: the ring of an order of 10 or more is a small gray one while
   // the hand moves the picture, and a white one twice as large with the number in it when it stops. The folding painter,
   // which draws both pictures there, has the small one in its picture of one piece, and the pane lays the other over it at
-  // rest alone: page-loop.js, ringsAtRest)
+  // rest alone: plan-pattern.js, ringsAtRest)
   const ahead = [];
   for (const [what, hash, o] of views) {
     const shown = await standAt(page, hash, o), w = await page.evaluate(() => window.__drive.stop());

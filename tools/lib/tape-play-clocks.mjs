@@ -12,8 +12,8 @@
 //
 // The surface is set up by the caller's setupView (tools/lib/tape-play.mjs), the same as for the Fluid.
 //
-// The level is the governor's, as on the page (page.js hands the view getTier: () => governor.tier): src/governor.js
-// createGovernor made as page-fidelity.js makes it (its phone and touch are the row's form, as the page hands it the
+// The level is the governor's, as on the page (page-copies.js hands the view getTier: () => governor.tier): src/governor.js
+// createGovernor made as page-governor.js makes it (its phone and touch are the row's form, as the page hands it the
 // Fluid's), with `?tier=` for a level held, and told what the page tells it (tools/lib/tape-governor.mjs), the Clocks
 // being no print of the Fluid's (page.js fluidy()).
 
@@ -50,7 +50,7 @@ export async function playClocks(c, { page, tape, src, setupView, beatsOf, fnum 
   const still = c.print === 'scrolls';
   const pacer = motionMod.createMotionPacer(motionMod.parseMotionConfig(globalThis.location.search, globalThis.location.hash));
   let moving = false, redraws = 0, pops = 0;
-  // (the governor, as src/page-fidelity.js makes it; the page's own load() tells it of the load first)
+  // (the governor, as src/page-governor.js makes it; the page's own load() tells it of the load first)
   const governor = govMod.createGovernor({
     getGl: () => paneGl,
     isPhone: dev.form === 'phone' ? true : undefined,

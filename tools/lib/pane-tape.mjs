@@ -13,7 +13,7 @@
 //   comes; the page's (page-scene.js buildSceneForCurrent) adds rims made from its edges, and its rows, cusps and
 //   corners as cones with a `port`. So what D.draw does with those (seam f's sample of a feature by its rim, its
 //   branch for a copy with a port) is not on any tape: test/pane-tape.test.js lists those spoilings as NOT TOLD.
-//   A second: draw2 hands the pane a crown's corners after the features (page-loop.js drawOptsBase: colors, orders,
+//   A second: draw2 hands the pane a crown's corners after the features (page-draw2-plane.js optionsOf: colors, orders,
 //   names and the commas each have an entry more for every corner of m.st.corners, so `n` is larger on the page for
 //   2*23 and the crowns); the options here have the features alone (optionsOf). Both are for P1 step 2's twin to
 //   make as the page makes them (the second look of Mon 14 Dec 2026, its notes). A third: draw2 hands the figure's
@@ -848,13 +848,13 @@ function labelParts(sc, name) {
 
 const ID3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-/** The options the page hands the pane for a draw, from the step's view (what draw2 builds: page-loop.js drawOptsBase). */
+/** The options the page hands the pane for a draw, from the step's view (what draw2 builds: page-draw2-plane.js optionsOf). */
 function optionsOf(v, ctx) {
   const { D, lib } = ctx;
   const s = surfaceOf(v.sig, ctx);
   const { m, feats } = s;
   if (m.kind === 'B') {
-    // (page-loop.js:646)
+    // (page-draw2.js, drawBad)
     return { kind: 'B', bad: lib.modelMod.badDiagram(m.st), scene: { kind: 'B', cones: [], lines: [] }, collar: [], colors: feats.map((x) => x.color), names: v.names ? feats.map((x) => x.name) : [], dark: !!v.dark, zoom: v.zoom || 1 };
   }
   // the scene within the pane's radius, made once for a chart, a zoom and a size (and handed again: the page's stale scene)
@@ -865,7 +865,7 @@ function optionsOf(v, ctx) {
     return sc;
   };
   const sc = sceneOf(key, () => {
-    if (v.empty) return { kind: m.kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] };   // page-loop.js makeEmptyScene
+    if (v.empty) return { kind: m.kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] };   // page-scene.js makeEmptyScene
     const R = m.kind === 'S' ? 2 : D.radius();
     s.sceneRs.set(key, R);
     return lib.patternMod.scene(m, R);
@@ -876,7 +876,7 @@ function optionsOf(v, ctx) {
   const names = feats.map((x) => (v.names ? x.name : null));
   const sel = { cones: new Set(v.selCones || []), cuts: new Set(m.kind === 'S' ? [] : v.selCuts || []) };
   if (m.kind === 'S') {
-    // (page-loop.js:767-780, sphereDrawOpts: no chart and no folding painter; the view's scene left out when GL draws the canonical one)
+    // (page-draw2-sphere.js, drawSphere: no chart and no folding painter; the view's scene left out when GL draws the canonical one)
     const canon = sceneOf('canon', () => lib.patternMod.scene({ kind: 'S', st: { ...m.st, view: ID3.slice() } }, 2));
     return {
       kind: 'S', sphereChart: v.chart, peircePan: v.pan ? [0.12, -0.07] : m.st.peircePan, scene: v.skipView ? null : sc, sphereCanonScene: v.canon ? canon : null,
@@ -905,7 +905,7 @@ function optionsOf(v, ctx) {
     motion: motionFor(v, ctx, m, uhpAngle),
     lod: v.lod || 0, drsTier: v.drsTier || 0, fluid: !!v.fluid, fluidOverlaySkip: !!v.skip, marks: v.marks !== false, zoom: v.zoomNear ? nearZoom(v, ctx, m) : v.zoom || 1, sceneR: v.sceneR && !v.empty ? (s.sceneRs.get(key) || 0) : 0,
     captureSharp: !!v.captureSharp,
-    // (the figure's angle and the Fluid's domain, which draw2 hands (page-loop.js: `theta: thetaNow, domain:
+    // (the figure's angle and the Fluid's domain, which draw2 hands (page-draw2-plane.js: `theta: thetaNow, domain:
     // fluidDomainNow`) and the folding pass is handed through buildDomOpts: on the views that say so, since the third
     // look of Mon 14 Dec 2026 (its R3-S1); null on every other, as before, so that no earlier line moves)
     model: m, theta: v.theta ? thetaOf(s) : null, domain: v.domain ? fluidDomainOf(s) : null, print: v.print || 'none', st: m.st,
@@ -954,7 +954,7 @@ function riemannViewOf(v, sub, lib) {
   return out;
 }
 
-/** Weave groups along the scene's own lines, made once for a scene (page-loop.js weaveOf hands { color, lines, on, over }). */
+/** Weave groups along the scene's own lines, made once for a scene (page-weave.js weaveOf hands { color, lines, on, over }). */
 function weaveOf(s, key, sc, kind) {
   const k = `weave:${kind}:${key}`;
   if (s.weaves && s.weaves.has(k)) return s.weaves.get(k);
@@ -967,7 +967,7 @@ function weaveOf(s, key, sc, kind) {
   return groups;
 }
 
-/** What draw2 hands as commas (page-loop.js commasArg): none (EMPTY_COMMAS), the figures, the figures bare, or nothing at all. */
+/** What draw2 hands as commas (page-draw2-plane.js figuresOf): none (EMPTY_COMMAS), the figures, the figures bare, or nothing at all. */
 function commasArgOf(how, s, sc, lib) {
   if (!how) return s.noCommas || (s.noCommas = label({ polys: [], frames: [], size: [], usesRims: [] }, 'EMPTY_COMMAS'));
   if (how === 'absent') return undefined;
@@ -1090,7 +1090,7 @@ function playStep(step, ctx) {
       const o = optionsOf(step.v, ctx);
       D.draw(o);
       if (step.v.fallback) {
-        // draw2's second draw (page-loop.js:1009-1024): the folding painter was planned with no scene; if nothing
+        // draw2's second draw (page-draw2-plane.js, paintWithScene): the folding painter was planned with no scene; if nothing
         // drew by GL, the pane draws again with the scene, the first draw's options spread (what the Clocks wrote on them too)
         if (!D.chainGL()) {
           ctx.tape.ev('draw2 draws again');
@@ -1101,7 +1101,7 @@ function playStep(step, ctx) {
       return;
     }
     case 'bareFluid': {
-      // the Fluid with nothing of the pattern over it: page-loop.js:568-588, the pane's rim alone, an empty scene
+      // the Fluid with nothing of the pattern over it: page-bare-fluid.js, the pane's rim alone, an empty scene
       const { m, feats } = surfaceOf(step.v.sig, ctx);
       const emptySc = label({ kind: m.kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] }, 'empty-scene');
       const EMPTY_SEL = label({ cones: new Set(), cuts: new Set() }, 'EMPTY_SEL');
@@ -1142,7 +1142,7 @@ function playStep(step, ctx) {
     }
     case 'redraw': D.redrawGL(); return;
     case 'reproject': {
-      // (page-loop.js:858-866: the chart, its turn, the theme, the hand's motion, the zoom, and where the anchor stood)
+      // (page-draw2-plane.js, showAgain: the chart, its turn, the theme, the hand's motion, the zoom, and where the anchor stood)
       const { m } = surfaceOf(step.v.sig, ctx);
       const uhpAngle = m.kind === 'H' ? ctx.lib.chartMod.defaultUhpAngle(m) + (step.v.turned ? 0.3 : 0) : 0;
       const ok = D.reprojectGL({ chart: step.v.chart, uhpAngle, dark: !!step.v.dark, motion: motionOf(step.v.motion, 'H'), zoom: step.v.zoom || 1, reprojPsu: step.v.psu === false ? null : ID3.slice() });

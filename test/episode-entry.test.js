@@ -4,7 +4,7 @@
 // and E2 of docs/reports/refactor/design/spec-meters.md) and changes none of them. This test runs the logger as the page
 // runs it, on a stand-in clock, page and transport, and holds every body it hands the transport, and what it keeps in
 // storage, to the bytes in test/fixtures/episode-entry/, which main wrote. Two hosts:
-//   page  wired as src/page-fidelity.js wires it: the meters' windows and cursor, the card's GPU pipe, a window and a
+//   page  wired as src/page-telemetry.js wires it: the meters' windows and cursor, the card's GPU pipe, a window and a
 //         document (errors, long tasks, hidden and back, pagehide, the no-op event);
 //   bare  none of those, a card without a pipe, a transport that batches: every fallback the logger has for them.
 // The meters are stand-ins written here (the shapes vsync.js, fidelity.js and the card answer with), so that what is held
@@ -307,7 +307,7 @@ const WORDS = [
   { cause: '', primary: 'unknown' },
 ];
 
-/** The host wired as src/page-fidelity.js wires the logger, on a tablet's browser, as one visit of some minutes. */
+/** The host wired as src/page-telemetry.js wires the logger, on a tablet's browser, as one visit of some minutes. */
 function runPage() {
   const clock = makeClock();
   const win = eventTarget({ innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, matchMedia: (q) => ({ matches: q === '(pointer: coarse)' }) });

@@ -128,7 +128,7 @@ test('the class the governor gives each row, and the levels it reaches, are the 
   const had = Object.getOwnPropertyDescriptor(globalThis, 'screen');
   try {
     for (const [id, row] of Object.entries(DEVICE_ROWS)) {
-      // (the page's governor: page-fidelity.js hands it the Fluid's phone and touch where they are true; it finds the rest)
+      // (the page's governor: page-governor.js hands it the Fluid's phone and touch where they are true; it finds the rest)
       Object.defineProperty(globalThis, 'screen', { value: { width: row.screen[0], height: row.screen[1] }, configurable: true, writable: true });
       const win = { navigator: { userAgent: row.ua, maxTouchPoints: row.maxTouchPoints }, matchMedia: (q) => ({ matches: q === '(pointer: coarse)' && !!row.coarse }), innerWidth: row.win[0], innerHeight: row.win[1], devicePixelRatio: row.dpr };
       const both = row.form === 'phone';

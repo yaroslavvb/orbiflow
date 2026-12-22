@@ -42,7 +42,7 @@ test('resolveBlurPlan covers the whole step on a flat lattice at any speed: no c
       assert.equal(p1.span, frameT, `${what}, ${said}: one pass covers the whole step`);
     }
   }
-  // A hand's frame that came a frame late covers its whole real way on the lattice (page-loop.js opens the shutter to it)
+  // A hand's frame that came a frame late covers its whole real way on the lattice (page-motion.js opens the shutter to it)
   const late = resolveBlurPlan({ kind: 'E', open, step: 2 * frameT, frameT, tent: true, lattice: lat442 }, 220);
   assert.equal(late.span, 2 * frameT);
 

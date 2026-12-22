@@ -135,7 +135,7 @@ function jsFiles(srcDir) {
  * replay never runs it. --replay feeds the tape's calls to what createSyncMonitor, createFidelityTracker,
  * createLatencyMeter, createSkipLogger (and createMeters) make, and to every function of the meters' files those call;
  * the host imports more of the same files: vsync.js's frame-end clock (loop.js), fidelity-math.js's camera motion
- * through fidelity.js (page-fidelity.js), rhythm.js's rhythm (the pacer), and the GL pipe (fidelity-gl.js, the outside)
+ * through fidelity.js (frame-travel.js), rhythm.js's rhythm (the pacer), and the GL pipe (fidelity-gl.js, the outside)
  * fidelity-math.js's shaders. A change there reaches the page and not the replay (the second look of Mon 14 Dec 2026, N9a
  * and N9b: 195 of 195 tapes the same, and told by --record and --compare). Every file of src/ that is not the meters'
  * own counts as the host's; a name the host takes through a re-export of the meters' own is followed to the file that

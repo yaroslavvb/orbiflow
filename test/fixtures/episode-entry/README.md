@@ -26,7 +26,7 @@ The host scripts, counts and ordering are unchanged.
 
 | File | What it holds |
 |---|---|
-| `page.sent.jsonl` | every body sent by a host wired as `src/page-fidelity.js` wires the logger, one a line, as sent: 17 bodies, the 16 episodes and the third again (as a retry sends it) |
+| `page.sent.jsonl` | every body sent by a host wired as `src/page-telemetry.js` wires the logger, one a line, as sent: 17 bodies, the 16 episodes and the third again (as a retry sends it) |
 | `page.stored.json` | that host's list in storage at the end (`orbiflow.skipLog.v1`, each entry as `compactReportForStorage` keeps it) |
 | `bare.sent.jsonl` | the same for a host with none of the page's windows, cursor, GPU pipe, window or document, whose transport sends in batches (`{"episodes":[...]}`): 9 bodies, 14 episodes |
 | `bare.stored.json` | that host's list in storage at the end |

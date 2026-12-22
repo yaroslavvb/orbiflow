@@ -277,7 +277,7 @@ export function paneScript({ seed, pane, steps: count, block = 10 }) {
     // (the same frame again, at once, often: a rim kept, a key revisited)
     // (and now and then the same frame with the painters answering otherwise: a refusal where there was none)
     if (chance(0.3)) push({ op: 'draw', v: snap(), a: chance(0.5) ? steps[steps.length - 1].a : answers(), dt: 16.667, label: labelOf('draw again', view), readMarks: chance(0.4) });
-    // (a picture that only moved: draw2 asks the pane to move its last picture, page-loop.js planReproject)
+    // (a picture that only moved: draw2 asks the pane to move its last picture, page-draw2-plane.js showAgain)
     if (v.kind === 'H' && chance(0.3)) push({ op: 'reproject', v: { sig: v.sig, chart: v.chart, dark: v.dark, motion: pick(['none', 'big', 'tiny']), zoom: v.zoom, psu: chance(0.95) }, a: answers(), dt: 16.667, label: 'reproject ' + v.chart });
   };
 
@@ -515,7 +515,7 @@ export function probeSteps(P) {
   // the strands' painter and the folding pass refusing; the 2D blur refused, then drawn: the path '2d', then
   // '2d-blur'), and the plane drawn by the folding pass (its result kept); each then at once another surface, in each
   // of its worlds: the sphere drawn in GL (the globe, and a disc's chart with its rim), the sphere drawn in 2D (the
-  // globe, and a projected chart), the bad orbifold. (lodInfo().patScale is what draw2's meters read: page-loop.js
+  // globe, and a projected chart), the bad orbifold. (lodInfo().patScale is what draw2's meters read: page-draw2-plane.js
   // protoStats, page-fidelity.js.)
   const BLUR_2D = { ...NONE_DREW, blur: DREW_ALL.blur };
   for (const [before, a, how] of [
@@ -559,7 +559,7 @@ export function probeSteps(P) {
   put({ op: 'flags', f: { 'commas.gl': true, 'weave.gl': true, 'commas.glRest': true }, a: DREW_ALL, dt: 0, label: 'the flags as they stand' });
 
   // (since the third look of Mon 14 Dec 2026, R3-M1, R3-M3, R3-S1: three groups more, after all the others)
-  // ---- the sphere zoomed. The page draws the sphere at its zoom (page-loop.js, `zoom: patZoom`), and at zoom 1 the
+  // ---- the sphere zoomed. The page draws the sphere at its zoom (page-draw2-sphere.js, `zoom: patZoom`), and at zoom 1 the
   // disc's radius at that zoom (Rpx) is its radius at 1 (RpxBase): a slip between the two, in what the sphere's GL
   // painter is handed, its kept GL rim, its 2D painter or its marks' warmer, is told only at another zoom. Each chart
   // opened at a zoom: drawn in GL with the marks off (the rim laid, then kept), with the marks on, at a zoom the hand
@@ -615,7 +615,7 @@ export function probeSteps(P) {
   }
 
   // ---- what draw2 hands the folding pass that no step handed before: the figure's angle (theta) and the Fluid's
-  // domain (page-loop.js; buildDomOpts hands both on). On the plane drawn by the folding pass, on a folded flat chart
+  // domain (page-draw2-plane.js; buildDomOpts hands both on). On the plane drawn by the folding pass, on a folded flat chart
   // (its canRender, then its render), and to the pass's warmer.
   const TD = { theta: true, domain: true };
   for (const [sig, chart, patch] of [['3333', 'disc', { print: 'chain' }], ['*632', 'plane', {}], ['*632', 'proj', {}], ['2222', 'riemann', {}]]) {

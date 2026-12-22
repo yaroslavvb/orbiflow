@@ -6,7 +6,7 @@ import { stepped } from '../helpers/stepped.mjs';
 // on 442's Drops on Riemann's sphere under Play at x16, from his Pixel 10 Pro XL (n-1214-204840): "ghosting, which is
 // actually reported correctly. This needs to be blurred much better"; "the Riemann sphere rotations … the motion blur is
 // not there". Two things had kept it off. The domain painter's shutter served the plane chart alone (domain-gl.js), and
-// on Riemann's sphere Play's slide and the hand turn the sphere's view, which the frame's motion left out (page-loop.js,
+// on Riemann's sphere Play's slide and the hand turn the sphere's view, which the frame's motion left out (page-motion.js,
 // buildFrameMotion). The shutter there is e-chart-motion.js's map, in FLOW_ECHART_FS. The Weave is drawn on these
 // charts by the pane on a canvas, with no shutter yet (disc.js): it is not in this list.
 section('on the projective chart and Riemann\'s sphere, the prints the domain painter draws go through a shutter under Play and the hand', async () => {

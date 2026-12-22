@@ -33,7 +33,7 @@ test('an episode sent from either host says that it is Orbiflow\'s', () => {
     const logger = createSkipLogger({
       storage: makeMemoryStorage(),
       now: () => clock,
-      defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT,       // as the page gives it (page-fidelity.js, initTelemetry)
+      defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT,       // as the page gives it (page-telemetry.js)
       hostname,
       protocol: 'https:',
       origin: `https://${hostname}`,

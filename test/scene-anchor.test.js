@@ -6,7 +6,7 @@
 // 2026 behind the browser check "the slide goes along a closed geodesic", on oo and 33∗23. (The picture was right: a print
 // the GPU draws by itself asks for no list. What next asked for the list had the old place's marks beside the new one's;
 // with the cutting turned on from the console, the pattern in view, it was drawn twice.)
-//   - the page walks the tiles at rest, when it has drawn without a list (page-loop.js: tiler.epochSync). Where that
+//   - the page walks the tiles at rest, when it has drawn without a list (page-tiler.js: tiler.epochSync). Where that
 //     walk moved the anchor, the list went on in the coordinates of the anchor before;
 //   - Centre is no step, so it lets the kept camera go (forgetCam), and told nobody: the next step reckoned the camera
 //     from the middle of the surface, and the tiles took it for a step from wherever the page had opened.
@@ -51,7 +51,7 @@ test('a walk of the tiles that is not the list\'s own (the page\'s, at rest) may
       const m = model(k);
       scene(m, R);
       go(m, phi, n);
-      const own = m._tiler.update(m.geo, R, null, null, { needM: true });          // (page-loop.js: tiler.epochSync)
+      const own = m._tiler.update(m.geo, R, null, null, { needM: true });          // (page-tiler.js: tiler.epochSync)
       const { n: many, w } = off(m);
       assert.ok(w < 1e-6, `${k}, ${(n * 0.05).toFixed(1)} on, the tiles walked ${own.rebuilt ? 'anew' : 'on'} by another: the list is ${w.toExponential(1)} off`);
       if (many && own.rebuilt) seen++;

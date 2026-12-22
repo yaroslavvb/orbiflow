@@ -175,7 +175,7 @@ function rig(sig, o = {}) {
     getSkipLog: () => null, getGoBtn: () => null, orderAt: () => 0, playable: () => null,
     moveStep, movePattern: () => {}, turnPattern: () => {}, fenceFlat: () => false, settleAll: () => {}, panePush: () => {},
     refreshPreview: () => {}, fluidMarkDirty: () => {}, markDirty2: () => {}, request: () => {}, address: () => {},
-    // (lines: the page's own search for closed lines, as page-scene.js makes it; without, a surface that is not in
+    // (lines: the page's own search for closed lines, as page-weave.js makes it; without, a surface that is not in
     // Play's table of surfaces as they open has no line)
     clearGlide: () => {}, unslide: () => {}, finishMoves: () => {}, looseWeave: () => (o.lines ? looseWeave(m) : { classes: [], lmin: 0 }),
   });

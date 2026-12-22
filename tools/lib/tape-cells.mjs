@@ -142,7 +142,7 @@ export const DEVICE_ROWS = Object.freeze({
 });
 
 /**
- * The class the page's governor gives a row (src/page-fidelity.js makes it with the Fluid's phone and touch where they
+ * The class the page's governor gives a row (src/page-governor.js makes it with the Fluid's phone and touch where they
  * are true, and src/governor.js detectGovernorDevice finds the rest; classifyGpu then reads the renderer the card
  * reports), with the levels of its profile: { gpuClass, floor, max, extreme, locked }. A dressed row is classed by its
  * renderer like any other: the governor reads the card, not the class the engine was handed. `touched`: as while a

@@ -692,7 +692,7 @@ test('the bands\' field: the half-plane has it beside an atlas of its own, the d
   a.draw({ chart: 'uhp', model: eight.m, collar: eight.collar, colors: eight.collar.map(() => '#40a0e0') });
   assert.deepEqual(a.baked.slice(5).map((b) => b.field), [4, 4, 0], 'eight features take two textures');
   const fff = voronoiOf('fff'), tinted = { model: fff.m, collar: fff.collar, colors: fff.collar.map(() => '#40a0e0') }; a.draw({ chart: 'uhp', ...tinted });
-  assert.deepEqual(a.baked.slice(8).map((b) => [b.field, b.whole]), [[0, false]], 'a surface with a funnel has the atlas alone in the half-plane (its moving picture is the other painter\'s, page-loop.js, onePainter)');
+  assert.deepEqual(a.baked.slice(8).map((b) => [b.field, b.whole]), [[0, false]], 'a surface with a funnel has the atlas alone in the half-plane (its moving picture is the other painter\'s, plan-pattern.js, planPainter)');
   a.draw({ chart: 'disc', ...tinted });
   assert.deepEqual(a.baked.slice(9).map((b) => [b.field, b.whole]), [[3, false], [0, false]], 'and the field on the disc');
   const n = a.ints.length; a.draw({ chart: 'disc', zoom: 1.3, ...tinted }); a.draw({ chart: 'klein', zoom: 1.3, ...tinted });

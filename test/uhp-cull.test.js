@@ -266,7 +266,7 @@ test('in every frame of a zoom the half-plane\'s walk has every band that stands
         const inIt = copies(scene(there(), R, { cache: false })).filter(shows);
         setUhpViewport({ W: G.W, H: G.H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA });
         try {
-          // (as the page asks while the picture moves: page-scene.js)
+          // (as the page asks while the picture moves: page-scene-reach.js, uhpCullOf)
           const sc = scene(m, R, { uhpCull: { cosA: G.cosA, sinA: G.sinA, maxDen: Math.max(10, (G.S * er) / 2.5), uMax: G.W / (2 * G.S) + er * 0.65 + 1.5, reach: from } }), have = new Set(copies(sc).map(key));
           seen += inIt.length; for (const c of inIt) if (!have.has(key(c))) missing.push(`${k} at ${zoom}`);
           const r = new Float64Array(feats.length).fill(from); setUhpCollarForTiles(sc.tiles, { maxR: from, coneR: r, originR: r, is2D: false });
@@ -427,7 +427,7 @@ test('uhpCull.marksOnly prunes sub-pixel UHP dust on *642 while keeping all visi
 });
 
 test('a walk for the marks alone, over another painter\'s moving half-plane, has every mark that shows and throws out none of the whole picture\'s copies', () => {
-  // (page-scene.js, marksAlone: without a set of its own the first frame of a drag over 237 threw out thousands of copies
+  // (page-scene-reach.js, marksAlone: without a set of its own the first frame of a drag over 237 threw out thousands of copies
   // one by one, and the picture that stood when the hand let go walked them all again)
   const { viewport } = pick('ipad-chrome')[0], at = [0, 0, 0];
   for (const sig of ['237', '*237', '3333', '23i']) {

@@ -17,7 +17,7 @@ import { precoded } from '../tools/jets-list.mjs';
 const INF = Infinity, TAU = 2 * Math.PI;
 const figureOf = (text) => {
   const m = makeModel(text), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = new Map(featuresOf(m).map((x) => [x.key, x]));
-  // (what the page answers by a feature's key: page-loop.js, draw3)
+  // (what the page answers by a feature's key: page-draw3.js, draw3)
   const port = (key) => { const x = feats.get(key); return x ? { name: x.name, color: x.color, order: x.order } : null; };
   return { P: pose(build(v), v), port, feats };
 };

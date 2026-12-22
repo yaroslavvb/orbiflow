@@ -103,11 +103,11 @@ export const CHANGES_NOTHING = {
   "D.draw: && -> || #10": "a zoom's step is read only on the plane (effMotion: disc.js:1002, handed to src/plan-pane.js planStrands at :1018): a projected chart, the sphere and the bad orbifold never read it, and withZoomStep keeps the frame alike either way",
   "D.draw: || -> ?? #8": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
   "D.draw: || -> ?? #9": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
-  "D.draw: && -> || #16": "the colours are empty only in the Fluid's bare draw (page-loop.js:580-589), whose names and collar are empty too: n is 0 either way",
+  "D.draw: && -> || #16": "the colours are empty only in the Fluid's bare draw (page-bare-fluid.js, draw2BareFluid), whose names and collar are empty too: n is 0 either way",
   "D.draw: || -> ?? #10": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
   "D.draw: || -> ?? #11": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
   "D.draw: || -> ?? #12": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
-  "D.draw: || -> ?? #14": "a scene always has its lines (pattern.js scene, page-loop.js makeEmptyScene): with the marks off the right side is false either way",
+  "D.draw: || -> ?? #14": "a scene always has its lines (pattern.js scene, page-scene.js makeEmptyScene): with the marks off the right side is false either way",
   "D.draw: || -> ?? #15": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
   "D.draw: || -> ?? #16": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
   "D.draw: || -> ?? #17": "`x || d` and `x ?? d` differ only where x is 0, '', false or NaN; here x is a list, an object, a positive number or nothing whenever the page hands it",
@@ -417,7 +417,7 @@ test('what the page lays round the pane for the Clocks is cut from this tree, an
 // A script of the test's own for page.js's block around the pane (spec-painters.md, risk 6: "the Clocks' calls
 // reordered, or `o` no longer written"): the Clocks on, under the Fluid, the globe drawn in GL with its marks, and the
 // flat plane with the hand moving. What the block writes on `o` that the pane does not read is told by the Clocks'
-// sync line alone (`clocks sync under=… mesh=… overlay=…`), since draw2's second draw spreads it (page-loop.js).
+// sync line alone (`clocks sync under=… mesh=… overlay=…`), since draw2's second draw spreads it (page-draw2-plane.js, paintWithScene).
 const CLOCKS_ON = { ...OK, clocks: { on: true, mesh: true, shuttered: 0, exposed: false, steps: 0, passes: 2, layout: true, scrolls: false } };
 export const CLOCKS_SCRIPT = Object.freeze({
   seed: 11,

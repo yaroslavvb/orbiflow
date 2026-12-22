@@ -364,7 +364,7 @@ test('incremental tiler handles zoom-in hysteresis, incremental radial growth, a
   }
 });
 
-// (page-loop.js, which painter draws the cutting's pattern: the prints with figures stay with the folding one where a
+// (plan-pattern.js, planPainter, which painter draws the cutting's pattern: the prints with figures stay with the folding one where a
 // copy is under 1, the few mirror surfaces whose copies are the smallest of those with a cut)
 test('the area of one copy, from the surface as the page holds it: the orders, the mirrors and their corners, the handles', () => {
   const area = (k) => areaOfState(makeModel(parseSignature(k)).st), pi = Math.PI;

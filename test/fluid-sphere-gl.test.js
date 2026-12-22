@@ -688,7 +688,7 @@ test('PEIRCE_LUT_GLSL, createPeirceLut caching/lazy Peirce init, and 512x512 FP1
   assert.equal(createPeirceLut(glNoFloat), null);
 });
 
-// The first drag on a tablet brings tier 1 (page-loop.js, hardMotion): "When the quality setting drops, and the meter
+// The first drag on a tablet brings tier 1 (page-lod.js, hardMotion): "When the quality setting drops, and the meter
 // flags ghosting, well, this should be fixed. Maybe the quality should drop gradually" (Fri 11 Dec 2026, 17:57).
 test('a globe that stands or goes slowly takes every step of its flow at tier 1 on a tablet and a strong desktop; one that goes fast, and a phone, every second', () => {
   const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
