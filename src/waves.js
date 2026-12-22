@@ -7,7 +7,8 @@ import { jetNozzles, jetFrames, jetRadius, JET_INKS } from './jets.js';
 import { rippleStep, RIPPLES } from './prints.js';
 import { sigText } from './model.js';
 import { foldPoint } from './fluid-domain.js';
-import { mul, rot, horo, det as det3, apply as apply3, mdot, inv as invH } from './hyp.js';
+import { I3, mul, rot, tx, horo, neg, det as det3, apply as apply3, mdot, inv as invH, posOf, headOf, leftOf } from './hyp.js';
+import { dot3, transpose3 } from './gl-math.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -78,7 +79,7 @@ export const WAVE_ROOM = 256;
 
 /** One step along a frame's heading, in each geometry (a frame's columns: its heading, its left, its place). */
 const STEP = {
-  H: (d) => { const c = Math.cosh(d), sh = Math.sinh(d); return [c, 0, sh, 0, 1, 0, sh, 0, c]; },
+  H: tx,
   E: (d) => [1, 0, d, 0, 1, 0, 0, 0, 1],
   S: (d) => { const c = Math.cos(d), sn = Math.sin(d); return [c, 0, sn, 0, 1, 0, -sn, 0, c]; },
 };
@@ -90,16 +91,6 @@ function radiusOf(K, r0, own) {
   if (K === 'S') return Math.acos(Math.max(-1, 1 - own * (1 - Math.cos(Math.min(Math.PI, r0)))));
   return Math.sqrt(own) * r0;
 }
-const placeOf = (F) => [F[2], F[5], F[8]];
-const col0Of = (F) => [F[0], F[3], F[6]];
-const col1Of = (F) => [F[1], F[4], F[7]];
-const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const invS = (m) => [
-  m[0], m[3], m[6],
-  m[1], m[4], m[7],
-  m[2], m[5], m[8],
-];
-const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** Orthonormalize tangent basis (e1, e2) at hyperboloid point p, preserving handedness. */
 function orthoH(p, e1, e2) {
@@ -166,34 +157,23 @@ function orthoE(e1, e2) {
   return [u1, u2];
 }
 
+/** A tangent basis [e1, e2] at the point P of a curved geometry, its second vector turned about where the two go round the other way. */
+function rightHanded(P, [e1, e2]) {
+  const detF = det3([e1[0], e2[0], P[0], e1[1], e2[1], P[1], e1[2], e2[2], P[2]]);
+  return [e1, detF < 0 ? neg(e2) : e2];
+}
 function defaultFrameOf(K, P) {
-  if (K === 'H') {
-    const [e1, e2] = orthoH(P, [1, 0, 0], [0, 1, 0]);
-    const detF = det3([e1[0], e2[0], P[0], e1[1], e2[1], P[1], e1[2], e2[2], P[2]]);
-    return detF < 0 ? [e1, [-e2[0], -e2[1], -e2[2]]] : [e1, e2];
-  }
-  if (K === 'S') {
-    const [e1, e2] = orthoS(P, [1, 0, 0], [0, 1, 0]);
-    const detF = det3([e1[0], e2[0], P[0], e1[1], e2[1], P[1], e1[2], e2[2], P[2]]);
-    return detF < 0 ? [e1, [-e2[0], -e2[1], -e2[2]]] : [e1, e2];
-  }
+  if (K === 'H') return rightHanded(P, orthoH(P, [1, 0, 0], [0, 1, 0]));
+  if (K === 'S') return rightHanded(P, orthoS(P, [1, 0, 0], [0, 1, 0]));
   return [[1, 0, 0], [0, 1, 0]];
 }
 
 /** Extract right-handed tangent basis (e1, e2) at P in geometry K from frame matrix F. */
 function basisFromFrame(K, P, F) {
   if (!F) return defaultFrameOf(K, P);
-  if (K === 'H') {
-    const [e1, e2] = orthoH(P, col0Of(F), col1Of(F));
-    const detF = det3([e1[0], e2[0], P[0], e1[1], e2[1], P[1], e1[2], e2[2], P[2]]);
-    return detF < 0 ? [e1, [-e2[0], -e2[1], -e2[2]]] : [e1, e2];
-  }
-  if (K === 'S') {
-    const [e1, e2] = orthoS(P, col0Of(F), col1Of(F));
-    const detF = det3([e1[0], e2[0], P[0], e1[1], e2[1], P[1], e1[2], e2[2], P[2]]);
-    return detF < 0 ? [e1, [-e2[0], -e2[1], -e2[2]]] : [e1, e2];
-  }
-  const [e1, e2] = orthoE(col0Of(F), col1Of(F));
+  if (K === 'H') return rightHanded(P, orthoH(P, headOf(F), leftOf(F)));
+  if (K === 'S') return rightHanded(P, orthoS(P, headOf(F), leftOf(F)));
+  const [e1, e2] = orthoE(headOf(F), leftOf(F));
   return e1[0] * e2[1] - e1[1] * e2[0] < 0 ? [e1, [-e2[0], -e2[1], 0]] : [e1, e2];
 }
 
@@ -233,6 +213,35 @@ function rotateBasis(e1, e2, alpha) {
     [c * e1[0] + s * e2[0], c * e1[1] + s * e2[1], c * e1[2] + s * e2[2]],
     [-s * e1[0] + c * e2[0], -s * e1[1] + c * e2[1], -s * e1[2] + c * e2[2]],
   ];
+}
+
+/**
+ * What is known of the motions that keep a place still: onMirror, whether one of them is a reflection; order, of the
+ * turns among them; angles, the reflections' axes (at most 16), in the place's own basis (e1, e2). It begins with what
+ * the feature's `frame` says, and noteStill adds a motion to it: `flips`, whether it turns the plane over, and
+ * the images of e1 and e2 in that basis, (c11, c21) and (c12, c22).
+ */
+const stillOf = (frame) => ({ onMirror: !!(frame && frame.mirror), order: Math.max(1, Math.round((frame && frame.order) || 1)), angles: [] });
+function noteStill(st, flips, c11, c21, c12, c22) {
+  if (!flips) { st.order = updateRotOrder(st.order, Math.atan2(c21, c11)); return; }
+  st.onMirror = true;
+  const alpha = reflectionAxisAngle(c11, c21, c12, c22);
+  for (const prevA of st.angles) st.order = updateRotOrder(st.order, 2 * (alpha - prevA));
+  if (st.angles.length < 16) st.angles.push(alpha);
+}
+/** How far the first of those axes stands from e1: 0 where it is e1, or there is none. */
+const tiltOf = (st) => (Math.abs(st.angles[0]) > 1e-9 ? st.angles[0] : 0);
+/** The copies `out` of a place, told what keeps it still and the basis their frames were carried from. */
+const toldOf = (out, st, e1, e2) => { out.onMirror = st.onMirror; out.stabOrder = st.order; out.e1 = e1; out.e2 = e2; return out; };
+/** The same in a curved geometry (`ortho`: orthoH or orthoS), where every copy's frame is carried again from the basis turned to have e1 along the mirror. `mats`: the motion that made each copy. */
+function alongMirror(ortho, P, [e1, e2], out, mats, st) {
+  const tilt = tiltOf(st);
+  if (tilt) {
+    [e1, e2] = rotateBasis(e1, e2, tilt);
+    [e1, e2] = ortho(P, e1, e2);
+    for (let i = 0; i < out.length; i++) [out[i].e1, out[i].e2] = ortho(out[i].p, apply3(mats[i], e1), apply3(mats[i], e2));
+  }
+  return toldOf(out, st, e1, e2);
 }
 
 /** Choose spiral arm count m for a site with rotational stabilizer order n: m = n for n >= 2 (<= MAX), 2 for n = 1. */
@@ -311,10 +320,7 @@ function copiesH(domain, P, need, frame = null) {
   const fresh = keeper(), walls = domain.walls || [];
   const wallDet = walls.map((wl) => (wl.flip ? -1 : det3(wl.g) < 0 ? -1 : 1));
   fresh(out[0].p, 0);
-  let onMirror = !!(frame && frame.mirror);
-  let stabOrder = Math.max(1, Math.round((frame && frame.order) || 1));
-  let mirrorAlpha = null;
-  const reflAngles = [];
+  const st = stillOf(frame);
   for (let at = 0; at < out.length && out.length < COPIES_MOST; at++) {
     const x = out[at].p, mAt = mats[at], detAt = out[at].det;
     for (let wi = 0; wi < walls.length; wi++) {
@@ -329,19 +335,8 @@ function copiesH(domain, P, need, frame = null) {
       if (hit >= 0) {
         // Stabilizer element h = M_hit^{-1} * mNew fixes P
         const h = mul(invH(mats[hit]), mNew);
-        const detH = out[hit].det * detNew;
         const r1 = apply3(h, baseE1), r2 = apply3(h, baseE2);
-        const c11 = mdot(r1, baseE1), c21 = mdot(r1, baseE2);
-        const c12 = mdot(r2, baseE1), c22 = mdot(r2, baseE2);
-        if (detH < 0) {
-          onMirror = true;
-          const alpha = reflectionAxisAngle(c11, c21, c12, c22);
-          if (mirrorAlpha === null) mirrorAlpha = alpha;
-          for (const prevA of reflAngles) stabOrder = updateRotOrder(stabOrder, 2 * (alpha - prevA));
-          if (reflAngles.length < 16) reflAngles.push(alpha);
-        } else {
-          stabOrder = updateRotOrder(stabOrder, Math.atan2(c21, c11));
-        }
+        noteStill(st, out[hit].det * detNew < 0, mdot(r1, baseE1), mdot(r1, baseE2), mdot(r2, baseE1), mdot(r2, baseE2));
         continue;
       }
       const [e1, e2] = orthoH(y, apply3(mNew, baseE1), apply3(mNew, baseE2));
@@ -350,20 +345,7 @@ function copiesH(domain, P, need, frame = null) {
       if (out.length >= COPIES_MOST) break;
     }
   }
-  let finE1 = baseE1, finE2 = baseE2;
-  if (mirrorAlpha !== null && Math.abs(mirrorAlpha) > 1e-9) {
-    [finE1, finE2] = rotateBasis(baseE1, baseE2, mirrorAlpha);
-    [finE1, finE2] = orthoH(P, finE1, finE2);
-    for (let i = 0; i < out.length; i++) {
-      const [e1, e2] = orthoH(out[i].p, apply3(mats[i], finE1), apply3(mats[i], finE2));
-      out[i].e1 = e1; out[i].e2 = e2;
-    }
-  }
-  out.onMirror = onMirror;
-  out.stabOrder = stabOrder;
-  out.e1 = finE1;
-  out.e2 = finE2;
-  return out;
+  return alongMirror(orthoH, P, [baseE1, baseE2], out, mats, st);
 }
 
 /**
@@ -387,11 +369,7 @@ function copiesE(domain, P, need, frame = null) {
     ];
   };
   const apply2 = (A, v) => [A[0] * v[0] + A[1] * v[1], A[2] * v[0] + A[3] * v[1], 0];
-  const base = [];
-  let onMirror = !!(frame && frame.mirror);
-  let stabOrder = Math.max(1, Math.round((frame && frame.order) || 1));
-  let mirrorAlpha = null;
-  const reflAngles = [];
+  const base = [], st = stillOf(frame);
   for (const sy of syms) {
     let U = sy.M[0] * U0 + sy.M[1] * V0 + sy.t[0], V = sy.M[2] * U0 + sy.M[3] * V0 + sy.t[1];
     if (!domain.rosette) { U = wrap01(U); if (!domain.frieze) V = wrap01(V); }
@@ -411,26 +389,17 @@ function copiesE(domain, P, need, frame = null) {
         Ah[0] * A[0] + Ah[2] * A[2], Ah[0] * A[1] + Ah[2] * A[3],
         Ah[1] * A[0] + Ah[3] * A[2], Ah[1] * A[1] + Ah[3] * A[3],
       ];
-      const detH = base[hit].det * detA;
       const r1 = apply2(h, baseE1), r2 = apply2(h, baseE2);
       const c11 = r1[0] * baseE1[0] + r1[1] * baseE1[1], c21 = r1[0] * baseE2[0] + r1[1] * baseE2[1];
       const c12 = r2[0] * baseE1[0] + r2[1] * baseE1[1], c22 = r2[0] * baseE2[0] + r2[1] * baseE2[1];
-      if (detH < 0) {
-        onMirror = true;
-        const alpha = reflectionAxisAngle(c11, c21, c12, c22);
-        if (mirrorAlpha === null) mirrorAlpha = alpha;
-        for (const prevA of reflAngles) stabOrder = updateRotOrder(stabOrder, 2 * (alpha - prevA));
-        if (reflAngles.length < 16) reflAngles.push(alpha);
-      } else {
-        stabOrder = updateRotOrder(stabOrder, Math.atan2(c21, c11));
-      }
+      noteStill(st, base[hit].det * detA < 0, c11, c21, c12, c22);
       continue;
     }
     base.push({ U, V, A, det: detA });
   }
   let finE1 = baseE1, finE2 = baseE2;
-  if (mirrorAlpha !== null && Math.abs(mirrorAlpha) > 1e-9) {
-    [finE1, finE2] = rotateBasis(baseE1, baseE2, mirrorAlpha);
+  if (tiltOf(st)) {
+    [finE1, finE2] = rotateBasis(baseE1, baseE2, tiltOf(st));
     [finE1, finE2] = orthoE(finE1, finE2);
   }
   for (const q of base) {
@@ -451,11 +420,7 @@ function copiesE(domain, P, need, frame = null) {
       out.push({ p: [U * e1Lat[0] + V * e2Lat[0], U * e1Lat[1] + V * e2Lat[1], 1], e1: q.e1, e2: q.e2, det: q.det, far });
     }
   }
-  out.onMirror = onMirror;
-  out.stabOrder = stabOrder;
-  out.e1 = finE1;
-  out.e2 = finE2;
-  return out;
+  return toldOf(out, st, finE1, finE2);
 }
 
 /** The same on a sphere: every image of the point under the surface's finite group, carrying tangent frame (e1, e2). */
@@ -463,11 +428,7 @@ function copiesS(domain, P, frame = null) {
   const out = [], n = Math.hypot(P[0], P[1], P[2]) || 1, p = [P[0] / n, P[1] / n, P[2] / n];
   const [baseE1, baseE2] = frame && frame.e1 && frame.e2 ? orthoS(p, frame.e1, frame.e2) : defaultFrameOf('S', p);
   const group = Array.isArray(domain.group) && domain.group.length ? domain.group : [I3];
-  const mats = [];
-  let onMirror = !!(frame && frame.mirror);
-  let stabOrder = Math.max(1, Math.round((frame && frame.order) || 1));
-  let mirrorAlpha = null;
-  const reflAngles = [];
+  const mats = [], st = stillOf(frame);
   for (const g of group) {
     const q = apply3(g, p);
     const detG = det3(g) < 0 ? -1 : 1;
@@ -476,40 +437,16 @@ function copiesS(domain, P, frame = null) {
       if (dot3(out[oi].p, q) > 1 - 1e-10) { hit = oi; break; }
     }
     if (hit >= 0) {
-      const h = mul(invS(mats[hit]), g);
-      const detH = out[hit].det * detG;
+      const h = mul(transpose3(mats[hit]), g);
       const r1 = apply3(h, baseE1), r2 = apply3(h, baseE2);
-      const c11 = dot3(r1, baseE1), c21 = dot3(r1, baseE2);
-      const c12 = dot3(r2, baseE1), c22 = dot3(r2, baseE2);
-      if (detH < 0) {
-        onMirror = true;
-        const alpha = reflectionAxisAngle(c11, c21, c12, c22);
-        if (mirrorAlpha === null) mirrorAlpha = alpha;
-        for (const prevA of reflAngles) stabOrder = updateRotOrder(stabOrder, 2 * (alpha - prevA));
-        if (reflAngles.length < 16) reflAngles.push(alpha);
-      } else {
-        stabOrder = updateRotOrder(stabOrder, Math.atan2(c21, c11));
-      }
+      noteStill(st, out[hit].det * detG < 0, dot3(r1, baseE1), dot3(r1, baseE2), dot3(r2, baseE1), dot3(r2, baseE2));
       continue;
     }
     const [e1, e2] = orthoS(q, apply3(g, baseE1), apply3(g, baseE2));
     out.push({ p: q, e1, e2, det: detG, far: 0 });
     mats.push(g);
   }
-  let finE1 = baseE1, finE2 = baseE2;
-  if (mirrorAlpha !== null && Math.abs(mirrorAlpha) > 1e-9) {
-    [finE1, finE2] = rotateBasis(baseE1, baseE2, mirrorAlpha);
-    [finE1, finE2] = orthoS(p, finE1, finE2);
-    for (let i = 0; i < out.length; i++) {
-      const [e1, e2] = orthoS(out[i].p, apply3(mats[i], finE1), apply3(mats[i], finE2));
-      out[i].e1 = e1; out[i].e2 = e2;
-    }
-  }
-  out.onMirror = onMirror;
-  out.stabOrder = stabOrder;
-  out.e1 = finE1;
-  out.e2 = finE2;
-  return out;
+  return alongMirror(orthoS, p, [baseE1, baseE2], out, mats, st);
 }
 
 /** The kind of the symmetry that keeps a feature still, as a word: features of one kind have one colour. */
@@ -535,7 +472,7 @@ export function buildWaves(model, domain, sc = null, prev = null) {
   // (the disc that has a feature's share of the surface: prints.js)
   const r0 = RIPPLES * ripple, sites = [];
   const add = (F, o, from, own) => {
-    const P = placeOf(F);
+    const P = posOf(F);
     if (!P.every(Number.isFinite)) return;
     let Q = P, e1, e2;
     if (K === 'H') {
