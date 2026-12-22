@@ -18,7 +18,7 @@ const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 import { rgbaOverGroundToLin, inkAsInLight, parseCssColor, rimRgb } from './chain-gl-geom.js';
 import { colorAt, rgbToLin, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { unitLn } from './hyp.js';
-import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut, ringStep } from './disc-paint-2d.js';
+import { BAND_MIN, BAND_RIM, BAND_GLOW, bandLeftOut, uhpBandLeftOut, ringStep, bothBeyond } from './disc-paint-2d.js';
 
 export const CONE_FLOATS = 14;
 export const LINE_FLOATS = 26;
@@ -1362,7 +1362,7 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
     if (!Number.isFinite(ax + ay + bx + by)) continue;
     if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
-    const off = useCull && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24));
+    const off = useCull && bothBeyond(ax, ay, bx, by, W, H);
     if (!isUhp && off) continue;
     const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
     const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;

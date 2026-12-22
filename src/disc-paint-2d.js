@@ -556,7 +556,7 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
 }
 
 /** Do the two ends of a stretch both lie more than 24 px beyond one side of the picture? */
-const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
+export const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
 /** Stroke a line's dashes, and `solid`, the stretches where they would be too fine to tell apart, fainter by the dashes' share of the line. */
 function strokeDashed(ctx, dashes, solid, share, width, ink) {
   ctx.lineCap = 'butt';
