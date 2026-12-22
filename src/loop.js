@@ -33,6 +33,8 @@ export function attachFastStepUpPacer(pacer, { maxClockHz } = {}) {
   return pacer;
 }
 
+const fnOrNull = (f) => (typeof f === 'function' ? f : null);
+
 function reportErr(err) {
   if (typeof reportError === 'function') reportError(err);
   else console.error(err);
@@ -55,11 +57,11 @@ export function createFrameLoop(initialOpts = {}) {
     ? initialOpts.defaultSlackBudgetMs
     : DEFAULT_SLACK_BUDGET_MS;
 
-  let onFrameEnd = typeof initialOpts.onFrameEnd === 'function' ? initialOpts.onFrameEnd : null;
-  let onHandoverEvent = typeof initialOpts.onHandoverEvent === 'function' ? initialOpts.onHandoverEvent : null;
-  let onClockEvent = typeof initialOpts.onClockEvent === 'function' ? initialOpts.onClockEvent : null;
-  let beforeFrame = typeof initialOpts.beforeFrame === 'function' ? initialOpts.beforeFrame : null;
-  let afterFrame = typeof initialOpts.afterFrame === 'function' ? initialOpts.afterFrame : null;
+  let onFrameEnd = fnOrNull(initialOpts.onFrameEnd);
+  let onHandoverEvent = fnOrNull(initialOpts.onHandoverEvent);
+  let onClockEvent = fnOrNull(initialOpts.onClockEvent);
+  let beforeFrame = fnOrNull(initialOpts.beforeFrame);
+  let afterFrame = fnOrNull(initialOpts.afterFrame);
 
   // Ordered stage table
   let nextSeq = 0;
@@ -166,28 +168,16 @@ export function createFrameLoop(initialOpts = {}) {
     if (typeof fn !== 'function') {
       throw new TypeError(`loop.registerStage("${key}") requires a callback function`);
     }
-    const existing = stageByName.get(key);
-    const spanId = perfSpan && perf ? perf.registerStage(key) : -1;
-    if (existing) {
-      existing.fn = fn;
-      existing.order = Number.isFinite(order) ? order : 0;
-      existing.perfSpan = !!perfSpan;
-      existing.spanId = spanId;
-      existing.gpuFinish = typeof gpuFinish === 'function' ? gpuFinish : null;
-      sortStages();
-      return () => unregisterStage(key);
-    }
-    const entry = {
-      name: key,
-      fn,
-      order: Number.isFinite(order) ? order : 0,
-      seq: nextSeq++,
-      perfSpan: !!perfSpan,
-      spanId,
-      gpuFinish: typeof gpuFinish === 'function' ? gpuFinish : null,
+    const given = {
+      fn, order: Number.isFinite(order) ? order : 0, perfSpan: !!perfSpan, spanId: perfSpan && perf ? perf.registerStage(key) : -1, gpuFinish: fnOrNull(gpuFinish),
     };
-    stageByName.set(key, entry);
-    stages.push(entry);
+    const existing = stageByName.get(key);
+    if (existing) Object.assign(existing, given);
+    else {
+      const entry = { name: key, seq: nextSeq++, ...given };
+      stageByName.set(key, entry);
+      stages.push(entry);
+    }
     sortStages();
     return () => unregisterStage(key);
   }
@@ -261,6 +251,7 @@ export function createFrameLoop(initialOpts = {}) {
   }
 
   const isMultiBeatPacing = () => !!(pacer && typeof pacer.div === 'function' && pacer.div() >= 2);
+  const restPacer = () => { if (pacer && typeof pacer.resetCadence === 'function') pacer.resetCadence(); };
 
   function scheduleSlack(spareBeat) {
     if (slackScheduled || !slackQueue.length) return;
@@ -375,9 +366,7 @@ export function createFrameLoop(initialOpts = {}) {
         scheduleNextTick(plan && plan.keepGoing ? 'keep' : 'deferred');
       } else {
         pendingExternalRequest = false;
-        if (plan && plan.resetCadence && pacer && typeof pacer.resetCadence === 'function') {
-          pacer.resetCadence();
-        }
+        if (plan && plan.resetCadence) restPacer();
       }
       if (slackQueue.length > 0 && (slackWaitingNextFrame || isMultiBeatPacing())) {
         const paced = isMultiBeatPacing();
@@ -446,9 +435,7 @@ export function createFrameLoop(initialOpts = {}) {
 
     if (ctx.keepGoing || requested) {
       scheduleNextTick('continue');
-    } else if (pacer && plan.resetCadence !== false && typeof pacer.resetCadence === 'function') {
-      pacer.resetCadence();
-    }
+    } else if (plan.resetCadence !== false) restPacer();
 
     // If we turned away two spare slots, make progress on a pending rebuild
     // after the draw. Never force work onto continuous drawing with no
@@ -477,7 +464,7 @@ export function createFrameLoop(initialOpts = {}) {
     const want = !!on;
     if (want === paused) return paused;
     paused = want;
-    if (pacer && typeof pacer.resetCadence === 'function') pacer.resetCadence();
+    restPacer();
     if (paused) {
       if (raf) {
         canFrame(raf);
