@@ -57,7 +57,7 @@ export function createPageGuests({
     isOpen: () => (zipNow() ? 'zip' : unfNow() ? 'unf' : ''),
     open: (k) => (k === 'zip' ? zipUp(0) : unfoldUp(null)),
     close: () => { zipNow()?.close(); unfNow()?.close(); },
-    record: (op, detail) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent(op, detail); },
+    record: (op, detail) => { pageFidelity.getSkipLog()?.recordEvent(op, detail); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) address(); },
   });
   function zipUp(at = 0, quiet = false) {
@@ -69,8 +69,7 @@ export function createPageGuests({
     if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { guestKinds.sync(); syncTorus(); if (page.view.m && !page.figure.addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
     const patch = patchOf(page.view.feats);
     zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn });
-    const skipLog = pageFidelity.getSkipLog();
-    if (skipLog) skipLog.recordEvent('zip', { to: 'open' });
+    pageFidelity.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }
   function unfoldKey() {

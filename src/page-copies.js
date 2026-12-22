@@ -111,7 +111,7 @@ export function createPageCopies({
     // (where a pointer's event is on the picture: a pencil reports several places between two frames)
     placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
     redraw: () => redraw('draw'),
-    onAct: (what) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('draw-' + what); },
+    onAct: (what) => { pageFidelity.getSkipLog()?.recordAction('draw-' + what); },
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
   let drawWasOn = null;

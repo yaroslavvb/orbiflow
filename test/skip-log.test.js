@@ -1693,7 +1693,7 @@ test('skip-log: preserves ghostMax/ghostFrames across view-switch flush (#5652) 
     const fnEnd = src.indexOf('\n  markViewSwitch();', fnStart);
     assert.ok(fnEnd > fnStart, `${fnName} must call markViewSwitch()`);
     const nextBlock = src.slice(fnStart, fnEnd + 32);
-    const viewIdx = nextBlock.indexOf(`skipLog.onViewChange('${reason}')`);
+    const viewIdx = nextBlock.indexOf(`getSkipLog()?.onViewChange('${reason}')`);
     const resetIdx = nextBlock.indexOf('fidelity.resetMetrics()');
     assert.ok(viewIdx > 0, `${fnName} must call skipLog.onViewChange('${reason}')`);
     assert.ok(resetIdx > viewIdx, `${fnName} must call fidelity.resetMetrics() AFTER skipLog.onViewChange('${reason}')`);

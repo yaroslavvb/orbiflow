@@ -184,7 +184,7 @@ test('the page: the key in the bar, before the ⓘ, with no mark on it, the card
   assert.ok(page.includes('const tcOverlay = createTcOverlay({'));
   assert.ok(page.includes('tcDialog = createTcDialog({'));
   assert.ok(page.includes('toggleTimeColor: () => tcDialog.toggle(),'));
-  assert.ok(page.includes('if (!takesTc(print.kind)) tcDialog.close(false);'), 'another print: the card closes');
+  assert.ok(page.includes('if (!takesTc(print.kind)) getTcDialog().close(false);'), 'another print: the card closes');
   // (a stopped print has no clock to draw it by, and has to be drawn for the change: his note of Sat 12 Dec 2026, 21:53,
   //  "If my animation is stopped right now, if I change the generator offsets ... it doesn't actually update them")
   assert.ok(page.includes('if (!(how && how.rewrite)) { page.pane.dirty2 = true; if (fluid && fluidy()) fluid.markDirty(); }'), 'a change is drawn whatever the print, and the same assignment said anew is no change of the picture');

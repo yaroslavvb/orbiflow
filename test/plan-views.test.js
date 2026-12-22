@@ -6,9 +6,9 @@
 // painter it names, and that painter has the radial projection in its shader; a print off it is one the page shows
 // gray in the view's card, takes from no link, and leaves a radial view for when it is chosen. So these tests hold
 // (1) the table against every print the page offers, each on one side with its reason; (2) each painter the table
-// names against the code that gives it a radial pass; (3) the page against the plan: it asks radialViewDraws at each
-// of its four places and keeps no list of its own. tools/plan-mutate.mjs src/plan-views.js spoils the table one sign
-// at a time, and each spoiling fails here.
+// names against the code that gives it a radial pass; (3) the page against the plan: it asks radialViewDraws in one
+// place (page-ask.js, radialRefused), asks that wherever a radial view meets a print, and keeps no list of its own.
+// tools/plan-mutate.mjs src/plan-views.js spoils the table one sign at a time, and each spoiling fails here.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,14 +74,16 @@ test('each painter the table names has the radial projection: the fluid\'s displ
   assert.equal(RADIAL_CHARTS.length, 4, 'the four radial views');
 });
 
-test('the page asks the plan at each place a radial view meets a print, and keeps no list of its own', () => {
+test('the page asks the plan in one place, each place a radial view meets a print asks that, and the page keeps no list of its own', () => {
   const page = pageSrc();
   assert.match(page, /^import \{ radialViewDraws \} from '\.\/plan-views\.js';$/m);
-  const asks = page.match(/!radialViewDraws\(print\.kind\)/g) || [];
-  assert.equal(asks.length, 4, 'setChart, the load, setPrint and the card\'s gray options');
-  assert.equal((page.match(/radialViewDraws/g) || []).length, 4 + 2, 'the import, the four asks and one mention in a comment: the page has no other use of it');
+  assert.equal((page.match(/radialViewDraws\(/g) || []).length, 1, 'one use of the plan: radialRefused (page-ask.js)');
+  assert.match(page, /const radialRefused = \(chart\) => isKind\('H'\) && isRadialChart\(chart\) && !radialViewDraws\(page\.print\.kind\);/);
   assert.doesNotMatch(page, /RADIAL_PRINTS|radialDraws\b/, 'no list or rule of the page\'s own');
-  // a print the views do not draw leaves the view; a view it does not draw is not taken
-  assert.match(page, /if \(isHyp && isRadialChart\(kind\) && page\.view\.m && page\.view\.m\.kind === 'H' && !radialViewDraws\(print\.kind\)\) return;/, 'setChart refuses a radial view under a print it does not draw');
-  assert.match(page, /if \(page\.view\.m && page\.view\.m\.kind === 'H' && isRadialChart\(page\.view\.chartKind\) && !radialViewDraws\(print\.kind\)\) \{ setChart\('disc', true\);/, 'setPrint goes back to the disc');
+  // a view that the print is not drawn in is not taken, and is gray in the lists of views; a print that the view does not draw leaves the view
+  assert.match(page, /if \(!geometry \|\| radialRefused\(kind\)\) return;/, 'setChart refuses a radial view under a print it does not draw');
+  assert.match(page, /const whyNotView = \(chart\) => \(radialRefused\(chart\) \? 'Not with this print' : ''\);/, 'the gray options say why');
+  assert.equal((page.match(/whyNot: (?:\(id\) => whyNotView\(id\)|whyNotView)/g) || []).length, 2, 'the views\' note and the view\'s card have them gray');
+  assert.match(page, /if \(radialRefused\(page\.view\.chartKind\)\) \{ setChart\('disc', true\);/, 'setPrint goes back to the disc');
+  assert.match(page, /if \(radialRefused\(page\.view\.chartKind\)\) \{ page\.view\.chartKind = 'disc';/, 'and so does an address that names both');
 });

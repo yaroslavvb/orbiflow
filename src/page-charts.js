@@ -1,6 +1,7 @@
 // page-charts.js — the chart the pattern is shown in: taking another, and what each of them keeps.
 //
-//   setChart(kind)              another view of the same surface, with what goes by the old one let go
+//   setChart(kind)              another view of the same surface, with what goes by the old one let go: FAMILY has what
+//                               each geometry's charts do as one is taken; whyNotView says why the card has one gray
 //   setChartParam(v)            a radial view's own number (the view's card)
 //   stepView()                  the next view in the list
 //   the ring                    a frieze closed on itself: how many of its repeats stand on it, and its geometry
@@ -20,28 +21,27 @@ import { cusped } from './tree.js';
 import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
-import { radialViewDraws } from './plan-views.js';
 
 export function createPageCharts({
   page, ask, funnelAim, fluid, clocksCam, unslide, disc, settleAll, paneBuild, getPageLoop, pageFidelity, fidelity, endStreak,
-  governor, markViewSwitch, syncChartUI, getUnfView, moveStep, applyDeepShift, setZoom, getPlayCtrl, syncGo, stopPlay, say,
+  governor, markViewSwitch, syncChartUI, unfNow, moveStep, applyDeepShift, setZoom, getPlayCtrl, syncGo, stopPlay, say,
   address, tcFluidDomain, tcBase, clocksPlan,
 }) {
   const print = page.print;
-  const { activeEuclidChart, onBand, activeSphereChart, patZoomMin, patZoomMax } = ask;
+  const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin, patZoomMax } = ask;
   const { aimTilt, aims, aim, uhpAngleFor, aimNow } = funnelAim;
 
   function openAxis(saved = false) {
-    page.view.zoomAxis = page.view.chartKind === 'uhp' && page.view.m?.kind === 'H' ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
+    page.view.zoomAxis = page.view.chartKind === 'uhp' && isKind('H') ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
   }
+  const flatSubtype = () => euclidSubtype(page.view.m) || 'wallpaper';
   const setActiveEuclidChart = (c) => {
-    const sub = euclidSubtype(page.view.m) || 'wallpaper', nc = normEuclidChart(c, sub);
+    const sub = flatSubtype(), nc = normEuclidChart(c, sub);
     if (sub === 'rosette') page.view.rosetteChart = nc; else if (sub === 'frieze') page.view.friezeChart = nc; else page.view.wallpaperChart = nc;
     return nc;
   };
   const activeRingCopies = () => {
-    if (!page.view.m || page.view.m.kind !== 'E' || !isFrieze(page.view.m)) return EUCLID_RING_COPIES;
-    if (!takesTc(print.kind)) return EUCLID_RING_COPIES;
+    if (!isKind('E') || !isFrieze(page.view.m) || !takesTc(print.kind)) return EUCLID_RING_COPIES;
     const d = tcFluidDomain();
     if (d) return ringCopies(ringPeriodOf(d));
     const base = tcBase();
@@ -57,7 +57,7 @@ export function createPageCharts({
     const box = disc.rect();
     const copies = syncRingCopies();
     return euclidChartGeom(activeEuclidChart(), box && box.width > 0 ? box.width : 400, box && box.height > 0 ? box.height : 400, {
-      subtype: euclidSubtype(page.view.m) || 'wallpaper', zoom: page.view.patZoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView: page.view.riemannView, ringCopies: copies,
+      subtype: flatSubtype(), zoom: page.view.patZoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView: page.view.riemannView, ringCopies: copies,
     });
   };
   const syncLockY = () => { disc.lockY = isFrieze(page.view.m) && activeEuclidChart() === 'plane'; };
@@ -105,7 +105,7 @@ export function createPageCharts({
    * picture is another from then on: the scene, the ink's place in it and the address follow.
    */
   function setChartParam(v) {
-    if (!page.view.m || page.view.m.kind !== 'H' || !isRadialChart(page.view.chartKind)) return;
+    if (!isKind('H') || !isRadialChart(page.view.chartKind)) return;
     const was = radialParam(page.view.chartKind), now = setRadialParam(page.view.chartKind, v);
     if (now === was) return;
     fidelity.suppress(450);
@@ -117,69 +117,87 @@ export function createPageCharts({
     address();
   }
 
-  /**
-   * Which prints a radial view draws is the plan's to say (plan-views.js, radialViewDraws). Under the others such a view
-   * is gray in the view's card, with these words.
-   */
-  const RADIAL_WHY = 'Not with this print';
+  /** Why a view in the view's card is gray, in few words; '' for one that can be taken. */
+  const whyNotView = (chart) => (radialRefused(chart) ? 'Not with this print' : '');
+
+  /** The deep camera is of the chart it was gone into (hyp-deep-zoom.js): another chart opens at a zoom of its own. */
+  function leaveDeep() {
+    const deep = disc.deep ? disc.deep() : null;
+    if (!deep) return;
+    const box = disc.rect();
+    const ex = exitDeepToChart({ ...deep, logZ: Math.min(deep.logZ, Math.log(16)) }, box.width, box.height, disc.RpxBase(), disc.SBase());
+    disc.setDeep(null);
+    if (isKind('H')) { applyDeepShift(ex.T_exit); forgetCam(page.view.m); }
+    page.view.patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
+    if (disc.setZoom) disc.setZoom(page.view.patZoom);
+  }
+  /** The zoom is brought between the new chart's two ends. */
+  function keepZoomWithin() {
+    if (page.view.patZoom < patZoomMin()) { setZoom(patZoomMin(), true); pageFidelity.resetFidelityZoom(page.view.patZoom); }
+    if (page.view.patZoom > patZoomMax('H')) { setZoom(patZoomMax('H'), true); pageFidelity.resetFidelityZoom(page.view.patZoom); }
+  }
+  /** The picture is stood on the tile that its middle is in. */
+  function fenceIn() {
+    for (let k = 0; k < 3; k++) {
+      const C = fence(page.view.m);
+      if (!C) break;
+      if (Array.isArray(C)) { page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); }
+      settleAll();
+    }
+    forgetCam(page.view.m);
+  }
+
+  // ---- a chart of each family is taken; `stood`: how an aimed surface stood before (its tilt, and whether by its own top)
+
+  function takeSphereChart(chart) {
+    page.view.sphereChart = chart;
+    disc.setChart(chart);
+    if (isKind('S')) disc.setPeircePan(page.view.m.st.peircePan);
+  }
+  function takeEuclidChart(chart) {
+    const sub = flatSubtype();
+    setActiveEuclidChart(chart);
+    if (page.view.riemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub; }
+    if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
+    syncRingCopies();
+    disc.setChart(chart);
+    if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
+    syncLockY();
+  }
+  function takeHypChart(chart, changed, stood) {
+    if (changed) leaveDeep();
+    if (changed && page.view.chartKind === 'band') leaveBand(chart);
+    page.view.chartKind = chart;
+    keepZoomWithin();
+    if (chart !== 'uhp' && isKind('H')) fenceIn();
+    page.view.uhpAngle = !isKind('H') ? 0 : stood.sure && chart === 'uhp' && stood.tilt === 0 ? 0 : uhpAngleFor(page.view.m, chart);
+    if (changed) openAxis();
+    disc.setChart(chart, page.view.uhpAngle);
+    if (changed) openBand();
+  }
+
+  /** The families of charts, by the geometry: the chart that a name comes to there, the one that is up, and the taking. */
+  const FAMILY = {
+    S: { has: (kind) => SPHERE_CHARTS.includes(kind), named: (kind) => normSphereChart(kind, isKind('S') ? sphereSubtype(page.view.m) : null), now: activeSphereChart, take: takeSphereChart },
+    E: { has: (kind) => EUCLID_CHARTS.includes(kind), named: (kind) => normEuclidChart(kind, flatSubtype()), now: activeEuclidChart, take: takeEuclidChart },
+    H: { has: isHypChart, named: (kind) => kind, now: () => page.view.chartKind, take: takeHypChart },
+  };
 
   function setChart(kind, quiet = false) {
-    const isSphere = SPHERE_CHARTS.includes(kind), isHyp = isHypChart(kind), isEuclid = EUCLID_CHARTS.includes(kind);
-    if (!isSphere && !isHyp && !isEuclid) return;
-    if (isHyp && isRadialChart(kind) && page.view.m && page.view.m.kind === 'H' && !radialViewDraws(print.kind)) return;
+    const geometry = Object.keys(FAMILY).find((k) => FAMILY[k].has(kind)), hyp = geometry === 'H';
+    if (!geometry || radialRefused(kind)) return;
+    const { named, now, take } = FAMILY[geometry];
     fidelity.suppress(450);
     pageFidelity.resetFidelityZoom(page.view.patZoom || 1);
-    const sub = isEuclid ? (euclidSubtype(page.view.m) || 'wallpaper') : null;
-    const sSub = isSphere && page.view.m && page.view.m.kind === 'S' ? sphereSubtype(page.view.m) : null;
-    const nc = isSphere ? normSphereChart(kind, sSub) : isEuclid ? normEuclidChart(kind, sub) : kind;
-    const changed = isSphere ? nc !== activeSphereChart() : isEuclid ? nc !== activeEuclidChart() : kind !== page.view.chartKind;
+    const chart = named(kind), changed = chart !== now();
     const keepGo = quiet ? null : getPlayCtrl().asked();
-    const upWas = aimTilt(), sure = !!page.view.m && aims() && aim.top && !aim.loose;
-    if (isSphere) {
-      page.view.sphereChart = nc;
-      disc.setChart(nc);
-      if (page.view.m && page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
-    } else if (isEuclid) {
-      setActiveEuclidChart(nc);
-      if (page.view.riemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub; }
-      if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
-      syncRingCopies();
-      disc.setChart(nc);
-      if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
-      syncLockY();
-    } else {
-      const deepWas = disc.deep ? disc.deep() : null;
-      if (changed && deepWas) {
-        const boxS = disc.rect();
-        const ex = exitDeepToChart({ ...deepWas, logZ: Math.min(deepWas.logZ, Math.log(16)) }, boxS.width, boxS.height, disc.RpxBase(), disc.SBase());
-        disc.setDeep(null);
-        if (page.view.m && page.view.m.kind === 'H') { applyDeepShift(ex.T_exit); forgetCam(page.view.m); }
-        page.view.patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
-        if (disc.setZoom) disc.setZoom(page.view.patZoom);
-      }
-      if (changed && page.view.chartKind === 'band') leaveBand(kind);
-      page.view.chartKind = kind;
-      if (page.view.patZoom < patZoomMin()) { setZoom(patZoomMin(), true); pageFidelity.resetFidelityZoom(page.view.patZoom); }
-      if (page.view.patZoom > patZoomMax('H')) { setZoom(patZoomMax('H'), true); pageFidelity.resetFidelityZoom(page.view.patZoom); }
-      if (kind !== 'uhp' && page.view.m && page.view.m.kind === 'H') {
-        for (let k = 0; k < 3; k++) {
-          const C = fence(page.view.m);
-          if (!C) break;
-          if (Array.isArray(C)) { page.view.gone = tidy(mul(C, page.view.gone)); clocksCam.M = mul(C, clocksCam.M); }
-          settleAll();
-        }
-        forgetCam(page.view.m);
-      }
-      page.view.uhpAngle = page.view.m && page.view.m.kind === 'H' ? (sure && kind === 'uhp' && upWas === 0 ? 0 : uhpAngleFor(page.view.m, page.view.chartKind)) : 0;
-      if (changed) openAxis();
-      disc.setChart(page.view.chartKind, page.view.uhpAngle);
-      if (changed) openBand();
-    }
+    const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
+    take(chart, changed, stood);
     if (changed && disc.setViewOffset) disc.setViewOffset(0, 0);
     syncChartUI();
     syncGo();
-    if (!isSphere && !isEuclid && page.view.m && page.view.m.kind === 'H' && getUnfView() && getUnfView().isOpen()) getUnfView().setChart(page.view.chartKind);
-    if (page.view.m) { if (aimTilt() !== upWas) { aim.top = aim.bot = false; } aimNow(true); }
+    if (hyp && isKind('H') && unfNow()) unfNow().setChart(page.view.chartKind);
+    if (page.view.m) { if (aimTilt() !== stood.tilt) { aim.top = aim.bot = false; } aimNow(true); }
     if (!changed && quiet) return;
     endStreak();
     governor.resetWindow();
@@ -189,20 +207,23 @@ export function createPageCharts({
     if (keepGo) getPlayCtrl().clearPlay(); else stopPlay();
     unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false; disc.stop(); disc.resetNames();
     page.view.home = ORIGIN.slice();
-    if (!isSphere && !isEuclid && page.view.m && page.view.m.kind === 'H') paneBuild(false, true);
-    if (isSphere && page.view.m && page.view.m.kind === 'S') say();
+    if (hyp && isKind('H')) paneBuild(false, true);
+    if (geometry === 'S' && isKind('S')) say();
     fluid.markDirty();
     page.pane.dirty2 = true;
     if (!(keepGo && getPlayCtrl().takeUp(keepGo))) { request(); if (!quiet) address(); }
-    const skipLog = pageFidelity.getSkipLog();
-    if (skipLog) skipLog.onViewChange('chart');
+    pageFidelity.getSkipLog()?.onViewChange('chart');
     if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
     markViewSwitch();
   }
-  const stepView = () => setChart(page.view.m && page.view.m.kind === 'S' ? nextSphereChart(activeSphereChart(), sphereSubtype(page.view.m)) : page.view.m && page.view.m.kind === 'E' ? nextEuclidChart(activeEuclidChart(), euclidSubtype(page.view.m)) : page.view.m && page.view.m.kind === 'H' && getUnfView() && getUnfView().isOpen() ? (page.view.chartKind === 'klein' ? 'disc' : 'klein') : nextChart(page.view.chartKind));
+  /** The next view of the list; Unfold, while it is open, has two of its own. */
+  const stepView = () => setChart(isKind('S') ? nextSphereChart(activeSphereChart(), sphereSubtype(page.view.m))
+    : isKind('E') ? nextEuclidChart(activeEuclidChart(), euclidSubtype(page.view.m))
+      : isKind('H') && unfNow() ? (page.view.chartKind === 'klein' ? 'disc' : 'klein')
+        : nextChart(page.view.chartKind));
 
   return {
     openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
-    RADIAL_WHY, setChart, stepView,
+    whyNotView, setChart, stepView,
   };
 }

@@ -132,8 +132,7 @@ export function createPageCuts({
   }
 
   function slide(change, id = null) {
-    const sl = pageFidelity.getSkipLog();
-    if (sl) sl.recordAction('slide');
+    pageFidelity.getSkipLog()?.recordAction('slide');
     finishMoves();
     page.hand.glide = null;
     if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {

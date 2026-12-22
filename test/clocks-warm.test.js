@@ -440,9 +440,9 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.ok(!/acc \+= light\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
   // the page tells its meter the exposure's length and the moments in one step of it
   const page = pageSrc();
-  assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: clocksView.shutterPasses(), blurSteps: steps'));
-  // (Draw, whose shutter is of the same make, goes round the pane in a block of its own and tells the meter the same of its own passes)
-  assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: drawView.shutterPasses(), blurSteps: steps'));
+  assert.ok(page.includes('effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: view.shutterPasses(), blurSteps: steps'));
+  // (Draw, whose shutter is of the same make, is laid round the pane by the same function, and tells the meter the same of its own passes)
+  for (const view of ['clocksView', 'drawView']) assert.match(page, new RegExp(`\\nlayRound\\(disc, ${view}[,)]`), view);
 });
 
 test('a soft exposure on the globe is collected from up to twelve short ones, as many moments as were asked or more', () => {

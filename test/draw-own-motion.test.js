@@ -56,12 +56,16 @@ test('a frame in which Draw drew nothing that moves is no frame to the meters, a
 
 test('the page hands the prints with a loop of their own its clock and its meters: the Clocks and Draw alike', () => {
   const page = pageSrc();
-  const wiringOf = (name) => { const i = page.indexOf(`${name}({`); assert.ok(i > 0, name); return page.slice(i, page.indexOf('\n});', i)); };
-  for (const name of ['createClocksView', 'createDrawView']) {
-    const wiring = wiringOf(name);
-    assert.match(wiring, /pictureDue, requestFrame, cancelFrame,/, `${name}: the page's clock`);
-    assert.match(wiring, /onFrame: \(t\) => \{\s*pageFidelity\.recordFrame\('pattern', t\);/, `${name}: a picture of its own motion is one of the pattern's frames`);
-    assert.match(wiring, /pageFidelity\.getSkipLog\(\)\?\.noteFrameRendered\?\.\(/, `${name}: and one of the telemetry's`);
-    assert.match(wiring, /onIdle: \(\) => pageFidelity\.endStreak\('pattern'\)/, `${name}: where its motion ends, the streak ends`);
+  const part = (start, end) => { const i = page.indexOf(start); assert.ok(i > 0, start); return page.slice(i, page.indexOf(end, i)); };
+  // (page-copies.js: what both are handed, and what a frame of either's own motion is)
+  const asked = part('const asked = {', '\n};'), ownFrame = part('const ownFrame = (view) => (t) => {', '\n};');
+  assert.match(asked, /pictureDue, requestFrame, cancelFrame,/, "the page's clock");
+  assert.match(asked, /onIdle: \(\) => pageFidelity\.endStreak\('pattern'\)/, 'where its motion ends, the streak ends');
+  assert.match(ownFrame, /pageFidelity\.recordFrame\('pattern', t\);/, "a picture of its own motion is one of the pattern's frames");
+  assert.match(ownFrame, /pageFidelity\.getSkipLog\(\)\?\.noteFrameRendered\?\.\(/, "and one of the telemetry's");
+  for (const [create, view] of [['createClocksView', 'clocksView'], ['createDrawView', 'drawView']]) {
+    const wiring = part(`${create}({`, '\n});');
+    assert.match(wiring, /^create\w+\(\{\s*\.\.\.asked,/, `${create}: the page's clock`);
+    assert.ok(wiring.includes(`onFrame: ownFrame(() => ${view}),`), `${create}: its own motion is counted`);
   }
 });

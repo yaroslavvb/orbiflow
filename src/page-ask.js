@@ -5,10 +5,11 @@
 
 import { cutsOf, piecesOf } from './model.js';
 import { keyOf } from './tree.js';
-import { chartZoomMin, chartZoomMax } from './chart.js';
+import { chartZoomMin, chartZoomMax, isRadialChart } from './chart.js';
 import { sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, isRosette } from './euclid-chart.js';
 import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclidean.js';
+import { radialViewDraws } from './plan-views.js';
 import { figureStyle, isStrands, isFlow, isWoven } from './print-kinds.js';
 
 const PAT_ZOOM_MIN = 0.35;
@@ -36,18 +37,24 @@ export function createPageAsk(page, { fluidHasPiece }) {
   const marksOn = () => (page.choice.marksHis === null ? marksDefault() : page.choice.marksHis);
 
   // ── the view ──
+  /** Whether a surface is up, and of the geometry `kind`: 'H', 'E', 'S', or 'B' for a bad orbifold. */
+  const isKind = (kind) => !!page.view.m && page.view.m.kind === kind;
+  /** … and one that has a pattern: any but a bad orbifold. */
+  const hasPattern = () => !!page.view.m && page.view.m.kind !== 'B';
   /** (the fourth round chart is the projective disc on a surface with a centre of symmetry, and the equal-area disc on one without) */
   const activeSphereChart = () => {
-    const sub = page.view.m && page.view.m.kind === 'S' ? sphereSubtype(page.view.m) : null;
+    const sub = isKind('S') ? sphereSubtype(page.view.m) : null;
     if (sub === 'centro' && page.view.sphereChart === 'lambert') return 'projdisc';
     if (sub === 'noncentro' && page.view.sphereChart === 'projdisc') return 'lambert';
     return page.view.sphereChart;
   };
   const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? page.view.rosetteChart : sub === 'frieze' ? page.view.friezeChart : page.view.wallpaperChart; };
-  const activeChart = () => (page.view.m && page.view.m.kind === 'S' ? activeSphereChart() : page.view.m && page.view.m.kind === 'E' ? activeEuclidChart() : page.view.chartKind);
-  const onBand = () => !!page.view.m && page.view.m.kind === 'H' && page.view.chartKind === 'band';
+  const activeChart = () => (isKind('S') ? activeSphereChart() : isKind('E') ? activeEuclidChart() : page.view.chartKind);
+  const onBand = () => isKind('H') && page.view.chartKind === 'band';
+  /** Whether `chart` is a radial view that does not draw the print that is up: which do is the plan's to say (plan-views.js, radialViewDraws). */
+  const radialRefused = (chart) => isKind('H') && isRadialChart(chart) && !radialViewDraws(page.print.kind);
   /** The least and the most that the pattern is magnified, and a number brought between the two. */
-  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(PAT_ZOOM_MIN, ROSETTE_ZOOM_MIN) : page.view.m && page.view.m.kind === 'H' ? Math.max(PAT_ZOOM_MIN, chartZoomMin(page.view.chartKind)) : PAT_ZOOM_MIN);
+  const patZoomMin = () => (isRosette(page.view.m) ? Math.max(PAT_ZOOM_MIN, ROSETTE_ZOOM_MIN) : isKind('H') ? Math.max(PAT_ZOOM_MIN, chartZoomMin(page.view.chartKind)) : PAT_ZOOM_MIN);
   const patZoomMax = (kind = (page.view.m ? page.view.m.kind : 'H')) => (kind === 'H' ? chartZoomMax(page.view.chartKind) : kind === 'E' && activeEuclidChart() === 'ring' ? RING_ZOOM_MAX : PAT_ZOOM_MAX);
   const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
   /** A rosette that a hand turns about its middle and does not slide (euclidean.js, rosetteLocked). */
@@ -63,7 +70,7 @@ export function createPageAsk(page, { fluidHasPiece }) {
 
   return {
     styleOf, strandy, fluidy, woven, paintingTorus, marksDefault, marksOn,
-    activeSphereChart, activeEuclidChart, activeChart, onBand, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
+    isKind, hasPattern, activeSphereChart, activeEuclidChart, activeChart, onBand, radialRefused, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
     viewOf, cutNo, isFeat, label,
   };
 }

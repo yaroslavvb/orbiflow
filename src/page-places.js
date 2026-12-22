@@ -6,6 +6,7 @@
 //   centreOnWayId(id), centreOnGen(base, set, gen), wayChosen()   a generator, by Play's list or by Time + Color's
 //   showCut(id)             the picture glides until the cut's line runs through its middle: stepGlide, frame by frame
 //   lightPlace(pt)          the generator of a place is drawn over the picture while a pointer is on it in the list
+//   installRightClick()     a right click on a feature of the pattern brings it to the middle
 
 import { request } from './loop.js';
 import { pan, recentre, forgetCam } from './model.js';
@@ -27,7 +28,7 @@ export function createPagePlaces({
   fidelity, governor, say, cutName, unslide, refreshPreview, finishMoves, openAxis, syncRingCopies, syncLockY, moveStep,
   fenceFlat, playCtrl, stopPlay, ensureScene, address, touch, tcCardBase, getTcOverlay,
 }) {
-  const { onBand, activeEuclidChart } = ask;
+  const { hasPattern, onBand, activeEuclidChart } = ask;
   const { uhpAngleFor, aim, aimNow, aimedDisc } = funnelAim;
 
   /**
@@ -35,8 +36,7 @@ export function createPagePlaces({
    * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
    */
   function centre(keepGo = null) {
-    const sl = pageFidelity.getSkipLog();
-    if (sl) sl.recordEvent('centre', { from: page.view.patZoom, to: 1 });
+    pageFidelity.getSkipLog()?.recordEvent('centre', { from: page.view.patZoom, to: 1 });
     fidelity.suppress(450);
     if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
     governor.suppressMotionAdaptation(1500);
@@ -293,7 +293,25 @@ export function createPagePlaces({
     else if (placeLit) { placeLit = false; getTcOverlay().hide(); }
   }
 
+  /** A right click on a feature centres on it (n-1219-125855); over empty ground the browser's own menu opens. */
+  function installRightClick({ p2El, painting, hitAt }) {
+    if (!p2El) return;
+    p2El.addEventListener('contextmenu', (ev) => {
+      if (!hasPattern() || painting()) return;
+      const r = disc.rect();
+      const p = disc.toPoint(ev.clientX - r.left, ev.clientY - r.top);
+      if (!p) return;
+      const hit = hitAt(p, disc.unitAt(p));
+      if (!hit) return;
+      const pt = specialPointsOf(page.view.m).find((x) => (hit.k !== undefined && x.k === hit.k) || (hit.f !== undefined && x.f === hit.f) || (hit.cut !== undefined && x.cut === hit.cut)) || null;
+      if (!pt) return;
+      ev.preventDefault();
+      placeChosen(pt);
+    });
+  }
+
   return {
     centre, showCut, stepGlide, centreOnGen, centreOnWayId, wayHome, keptPlace, placeChosen, wayChosen, lightPlace,
+    installRightClick,
   };
 }

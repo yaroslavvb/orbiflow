@@ -19,7 +19,6 @@ import { tcSigOf } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
-import { radialViewDraws } from './plan-views.js';
 import { printedShape } from './printed-shapes.js';
 
 export function createPageLoad({
@@ -31,7 +30,7 @@ export function createPageLoad({
   syncPrintUI, tcDialog, clocksSync,
 }) {
   const print = page.print;
-  const { marksDefault, activeChart, patZoomMax, patZoomMin, onBand, viewOf } = ask;
+  const { marksDefault, activeChart, patZoomMax, patZoomMin, onBand, radialRefused, viewOf } = ask;
   const { uhpAngleFor, aim, aims, aimLook } = funnelAim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
@@ -265,7 +264,7 @@ export function createPageLoad({
     takeLayout(look);
     if (!(look && look.named) && isWoven(print.kind)) print.kind = wovenKind();
     // (a link that names a radial view under a print it does not draw opens as Poincaré's disc)
-    if (page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && !radialViewDraws(print.kind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); syncChartUI(); }
+    if (radialRefused(page.view.chartKind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); syncChartUI(); }
     listed(print.kind);
     takeFluid(look);
     syncPrintKeys();
@@ -286,8 +285,7 @@ export function createPageLoad({
     if (look && look.zip !== null) zipUp(look.zip, true); else if (zipNow()) hushed(() => zipNow().close({ focus: false }));
     if (!(look && look.unf !== null && unfoldUp(look.unf, true)) && unfNow()) hushed(() => unfNow().close({ focus: false }));
     if (!(keepGo && playCtrl.takeUp(keepGo))) { address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
-    const skipLog = pageFidelity.getSkipLog();
-    if (skipLog) skipLog.onViewChange('orbifold');
+    pageFidelity.getSkipLog()?.onViewChange('orbifold');
     if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
     markViewSwitch();
     schedulePlayWarm(420);
