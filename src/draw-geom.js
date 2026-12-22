@@ -12,7 +12,7 @@
 // Pure: no DOM, no WebGL.
 
 import { mdot as mink } from './hyp.js';
-import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
+import { I3, dot3, cross3, apply3, mul3, invIso } from './tc-group.js';
 import { combine3 } from './gl-math.js';
 
 export { mink, dot3 };
@@ -101,7 +101,7 @@ export function toward(kind, p, q) {
 export function left(kind, p, d) {
   if (kind === 'E') return [-d[1], d[0], 0];
   // (the cross product of the surface's own space: on the hyperboloid the last coordinate's sign is turned)
-  const n = [p[1] * d[2] - p[2] * d[1], p[2] * d[0] - p[0] * d[2], p[0] * d[1] - p[1] * d[0]];
+  const n = cross3(p, d);
   if (kind === 'H') n[2] = -n[2];
   return fixDir(kind, p, n) || n;
 }

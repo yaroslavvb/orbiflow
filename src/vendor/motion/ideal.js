@@ -5,18 +5,12 @@
 // the numbers it gave before.
 
 import { psuInv, psuMul, psuRot, psuFrame } from '../psu.js';
+import { mcross, mdot } from '../../hyp.js';
 import { combine3 } from '../../gl-math.js';
 
 const PI = Math.PI;
 
-// ---- Lorentz & PSU(1,1) x Z2 primitives (the spinor's product, inverse, turn and frame are psu.js's, the same bits)
-export const ldot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
-export const lcross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  -(a[0] * b[1] - a[1] * b[0]),
-];
-
+// ---- (the Lorentz products are hyp.js's; the spinor's product, inverse, turn and frame are psu.js's)
 /** True iff p is a positive null vector on the light cone (an ideal point on the Poincare/Klein disc boundary). */
 export function isIdealPt(p) {
   if (!p || p.length < 3 || !(p[2] > 0) || p[2] > 1e6) return false;
@@ -39,21 +33,21 @@ export function toDiscAny(p) {
 
 /** Spacelike unit normal of the hyperbolic geodesic through a and b (each finite or ideal). */
 export function lineNorm(a, b) {
-  const N = lcross(a, b);
-  const nn = Math.sqrt(Math.max(1e-30, ldot(N, N)));
+  const N = mcross(a, b);
+  const nn = Math.sqrt(Math.max(1e-30, mdot(N, N)));
   return [N[0] / nn, N[1] / nn, N[2] / nn];
 }
 
 /** Exact orthogonal foot of finite point p on the geodesic through a, b (each finite or ideal). */
 export function footOnAny(p, a, b) {
   const n = lineNorm(a, b);
-  const s = ldot(p, n);
+  const s = mdot(p, n);
   return normFinite([p[0] - s * n[0], p[1] - s * n[1], p[2] - s * n[2]]);
 }
 
 /** Point at hyperbolic distance d from finite point p along the ray toward ideal point X. */
 export function pointTowardIdeal(p, X, d) {
-  const c = Math.max(1e-15, -ldot(p, X));
+  const c = Math.max(1e-15, -mdot(p, X));
   const k = Math.exp(-d), s = Math.sinh(d) / c;
   return normFinite(combine3(k, p, s, X));
 }

@@ -206,7 +206,7 @@ export function heldLevel(model, depth, is = null, near = 0.6) {
     let best = null, bestAt = Infinity;
     for (const l of list) {
       for (const n of l.kind === 'funnel' && !l.both && !model.st.elementary ? [l.n] : [l.n, neg(l.n)]) {
-        const c = n[0] * want[0] + n[1] * want[1] - n[2] * want[2];            // (1: the same line, the same way up)
+        const c = mdot(n, want);            // (1: the same line, the same way up)
         if (!(c > 0) && most < Infinity) continue;
         const turn = Math.abs(Math.atan2(n[0], n[1])), d = Math.abs(-Math.asinh(n[2]) - depth), at = turn + d;
         if (turn < most && d < most && at < bestAt) { best = n; bestAt = at; }

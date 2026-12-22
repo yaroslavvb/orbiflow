@@ -165,8 +165,12 @@ export function turnAngle(A, B) {
 /** The rotation by |w| radians about the axis w (Rodrigues: exp([w]x)), as a new row-major 3x3 array; the identity when |w| is not above 1e-12. */
 export function rodrigues(wx, wy, wz) {
   const th = Math.hypot(wx, wy, wz);
-  if (!(th > 1e-12)) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const kx = wx / th, ky = wy / th, kz = wz / th, c = Math.cos(th), s = Math.sin(th), t = 1 - c;
+  return th > 1e-12 ? axisTurn(wx / th, wy / th, wz / th, th) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
+}
+
+/** The rotation by th radians about the unit axis k, as a new row-major 3x3 array. */
+export function axisTurn(kx, ky, kz, th) {
+  const c = Math.cos(th), s = Math.sin(th), t = 1 - c;
   return [
     c + kx * kx * t, kx * ky * t - kz * s, kx * kz * t + ky * s,
     ky * kx * t + kz * s, c + ky * ky * t, ky * kz * t - kx * s,

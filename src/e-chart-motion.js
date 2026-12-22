@@ -20,7 +20,7 @@
 // The exposure averages the sharp picture over those points (chain-gl-shaders.js, FLOW_ECHART_FS, which is this
 // file's map in GLSL).
 
-import { eExp } from './vendor/motion/motion-60hz.js';
+import { eApply, eExp } from './vendor/motion/motion-60hz.js';
 
 export const E_CHART_PROJ = 1;
 export const E_CHART_RIEMANN = 2;
@@ -88,10 +88,7 @@ export function chartTapPoint(id, u, tau, X, omega, param, R = ID_R) {
   if (id === E_CHART_RIEMANN) p = turnPoint(omega, tau, p);
   let w = chartPlanePoint(id, p, param, R);
   if (!w) return null;
-  if (moves(X)) {
-    const g = eExp({ k: X.k || 0, br: X.br || 0, bi: X.bi || 0 }, tau);
-    w = [g[0] * w[0] - g[1] * w[1] + g[2], g[1] * w[0] + g[0] * w[1] + g[3]];
-  }
+  if (moves(X)) w = eApply(eExp({ k: X.k || 0, br: X.br || 0, bi: X.bi || 0 }, tau), w);
   const p2 = chartScreenPoint(id, w, param, R);
   return p2[2] > 0 ? p2 : null;
 }

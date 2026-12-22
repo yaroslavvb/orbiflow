@@ -2,9 +2,9 @@
 // Extracted from two-features-two-handles/src/handles.js (lines 23–155) with zero module-level side effects.
 
 import { geometry, mul, apply, det, I3 } from './sym/geom.js';
+import { inv as invH } from '../hyp.js';
 
 // ---- Exact Lorentz O+(2,1) & PSU(1,1) x Z2 hyperbolic isometries (exact at large L and twist)
-export const invH = (M) => [M[0], M[3], -M[6], M[1], M[4], -M[7], -M[2], -M[5], M[8]];
 const boostTo0 = (p) => { const [x, y, z] = p, k = 1 / (z + 1); return [1 + x * x * k, x * y * k, -x, x * y * k, 1 + y * y * k, -y, -x, -y, z]; };
 const boostFrom0 = (p) => { const [x, y, z] = p, k = 1 / (z + 1); return [1 + x * x * k, x * y * k, x, x * y * k, 1 + y * y * k, y, x, y, z]; };
 const normH = (v) => {

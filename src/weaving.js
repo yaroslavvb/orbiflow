@@ -112,22 +112,21 @@ export function partOf(lines, k, pts, nF, wit = []) {
   // The hyperbolic plane. The lines of a class that divides the surface divide the plane into pieces of two kinds
   // by turns: which kind a point is in is whether an even or an odd number of the lines pass between it and a fixed
   // point. The fixed point is one that lies on none of them.
-  const side = (n, v) => n[0] * v[0] + n[1] * v[1] - n[2] * v[2];
   let base = null;
   for (const [d, a] of [[0, 0], [0.31, 0.7], [0.23, 2.9], [0.17, 4.6], [0.4, 1.9]]) {
     const b = [Math.sinh(d) * Math.cos(a), Math.sinh(d) * Math.sin(a), Math.cosh(d)];
     let clear = true;
-    for (const l of own) if (Math.abs(side(l.n, b)) < 1e-6) { clear = false; break; }
+    for (const l of own) if (Math.abs(mdot(l.n, b)) < 1e-6) { clear = false; break; }
     if (clear) { base = b; break; }
   }
   if (!base) return null;
-  const sb = own.map((l) => side(l.n, base) > 0);
+  const sb = own.map((l) => mdot(l.n, base) > 0);
   const par = new Int8Array(nF).fill(-1);
   let on = 0, sep = true, any = false;
   const lineParity = (v) => {
     let odd = 0;
     for (let j = 0; j < own.length; j++) {
-      const s = side(own[j].n, v);
+      const s = mdot(own[j].n, v);
       if (Math.abs(s) < 1e-7 * Math.max(1, v[2])) return -1;
       if ((s > 0) !== sb[j]) odd ^= 1;
     }

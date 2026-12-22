@@ -3,6 +3,7 @@
 // Pure ES module with zero DOM dependencies.
 
 import { I3, mul as mul3 } from './hyp.js';
+import { axisTurn } from './gl-math.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
 import { chartMeant, chartNamed, clampZoom, farCorner } from './chart-common.js';
 
@@ -152,17 +153,6 @@ function fixSO3(M) {
   return [c0[0], c1[0], c2[0], c0[1], c1[1], c2[1], c0[2], c1[2], c2[2]];
 }
 
-function rodrigues(kx, ky, kz, ang) {
-  const c = Math.cos(ang);
-  const s = Math.sin(ang);
-  const t = 1 - c;
-  return [
-    c + kx * kx * t,      kx * ky * t - kz * s, kx * kz * t + ky * s,
-    ky * kx * t + kz * s, c + ky * ky * t,      ky * kz * t - kx * s,
-    kz * kx * t - ky * s, kz * ky * t + kx * s, c + kz * kz * t,
-  ];
-}
-
 function liftToS2(v) {
   if (!v || v.length < 2 || !Number.isFinite(v[0]) || !Number.isFinite(v[1])) return null;
   if (v.length >= 3 && Number.isFinite(v[2])) {
@@ -204,11 +194,11 @@ export function stepRiemannView(R, fromS2, toS2) {
   if (!(ang > 1e-12)) return base;
   let rot;
   if (kl > 1e-12) {
-    rot = rodrigues(k[0] / kl, k[1] / kl, k[2] / kl, ang);
+    rot = axisTurn(k[0] / kl, k[1] / kl, k[2] / kl, ang);
   } else {
     const ref = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
     const ax = norm3(cross3(a, ref));
-    rot = rodrigues(ax[0], ax[1], ax[2], Math.PI);
+    rot = axisTurn(ax[0], ax[1], ax[2], Math.PI);
   }
   return fixSO3(mul3(rot, base));
 }

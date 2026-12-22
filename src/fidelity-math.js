@@ -8,7 +8,7 @@ import { bandMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
-import { smooth } from './gl-math.js';
+import { smooth, turnAngle } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
@@ -519,7 +519,6 @@ export function psuToSO21Mat(g) {
 
 function so3StepCenter(A, B) {
   const q0 = B[6], q1 = B[7], q2 = B[8];
-  const tr = A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] + A[7] * B[7] + A[8] * B[8];
   const rotRad = Math.atan2(
     A[3] * B[0] + A[4] * B[1] + A[5] * B[2] - (A[0] * B[3] + A[1] * B[4] + A[2] * B[5]),
     A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5],
@@ -528,7 +527,7 @@ function so3StepCenter(A, B) {
     px: A[0] * q0 + A[1] * q1 + A[2] * q2,
     py: A[3] * q0 + A[4] * q1 + A[5] * q2,
     pz: A[6] * q0 + A[7] * q1 + A[8] * q2,
-    ang: Math.acos(Math.max(-1, Math.min(1, 0.5 * (tr - 1)))),
+    ang: turnAngle(A, B),
     rotRad,
   };
 }

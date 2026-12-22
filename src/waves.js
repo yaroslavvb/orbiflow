@@ -6,6 +6,7 @@
 import { jetNozzles, jetFrames, jetRadius, JET_INKS } from './jets.js';
 import { rippleStep, RIPPLES } from './prints.js';
 import { sigText } from './model.js';
+import { rotY } from './sphere.js';
 import { foldPoint } from './fluid-domain.js';
 import { I3, mul, rot, tx, horo, neg, det as det3, apply as apply3, mdot, inv as invH, posOf, headOf, leftOf } from './hyp.js';
 import { clamp, combine3, dot3, smooth, transpose3 } from './gl-math.js';
@@ -79,7 +80,7 @@ export const WAVE_ROOM = 256;
 const STEP = {
   H: tx,
   E: (d) => [1, 0, d, 0, 1, 0, 0, 0, 1],
-  S: (d) => { const c = Math.cos(d), sn = Math.sin(d); return [c, 0, sn, 0, 1, 0, -sn, 0, c]; },
+  S: rotY,
 };
 /** How many steps a place may take to come home to the fluid's ground. */
 const FOLDS = 96;

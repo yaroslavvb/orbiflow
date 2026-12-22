@@ -4,6 +4,7 @@
 import { half } from './vendor/sym/domains.js';
 import { analyse, tiles as symTiles } from './vendor/sym/orbifold.js';
 import { I3, mul, apply, det } from './vendor/sym/geom.js';
+import { rot as rotZ } from './hyp.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
 import { clamp, combine3, dot3, cross3, norm3, rodrigues } from './gl-math.js';
@@ -158,9 +159,8 @@ function fixO3(M, forcedFlip = null) {
 
 const fixSO3 = (M) => fixO3(M, false);
 
-const rotZ = (ang) => { const c = Math.cos(ang), s = Math.sin(ang); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 const rotX = (ang) => { const c = Math.cos(ang), s = Math.sin(ang); return [1, 0, 0, 0, c, -s, 0, s, c]; };
-const rotY = (ang) => { const c = Math.cos(ang), s = Math.sin(ang); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+export const rotY = (ang) => { const c = Math.cos(ang), s = Math.sin(ang); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
 
 const MZ = [1, 0, 0, 0, 1, 0, 0, 0, -1];
 const MY = [1, 0, 0, 0, -1, 0, 0, 0, 1];

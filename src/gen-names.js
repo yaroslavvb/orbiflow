@@ -22,12 +22,11 @@ import { featuresOf } from './model.js';
 import { orderText } from './signature.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { describeIso, apply3, mul3, invIso } from './tc-group.js';
+import { describeIso, apply3, mul3, invIso, dot3, cross3 } from './tc-group.js';
 import { mdot } from './hyp.js';
 import { isPort } from './marks.js';
+import { subNum } from './sphere.js';
 
-const SUB = '₀₁₂₃₄₅₆₇₈₉';
-const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('');
 /** After a second, a third generator of one name: ∗2₁–∗2₂, ∗2₁–∗2₂′ (the two sides of a mirror with two corners). */
 const PRIMES = ['', '′', '″', '‴'];
 
@@ -261,7 +260,7 @@ export function createGenNamer(m, base, p0 = null) {
 
   /** How far a point of the model is from the place a turn keeps. */
   const offCentre = (p, c) => (kind === 'E' ? Math.hypot(p[0] - c[0], p[1] - c[1]) / scale
-    : kind === 'S' ? 1 - Math.abs(p[0] * c[0] + p[1] * c[1] + p[2] * c[2])
+    : kind === 'S' ? 1 - Math.abs(dot3(p, c))
     : Math.max(0, -mdot(p, c) - 1));
   /** On the sphere: the circle, a mirror's or a crosscap's (`of`), whose pole is v or the point opposite. */
   const circleOf = (of, v) => points().find((t) => t.pole && byId.get(t.id).kind === of && offCentre(t.pole, v) < EPS);
@@ -277,15 +276,15 @@ export function createGenNamer(m, base, p0 = null) {
     }
     const n = what.axis;
     if (kind === 'S') {
-      const d = oPic[0] * n[0] + oPic[1] * n[1] + oPic[2] * n[2];
+      const d = dot3(oPic, n);
       let q = [oPic[0] - d * n[0], oPic[1] - d * n[1], oPic[2] - d * n[2]];
       const ql = Math.hypot(q[0], q[1], q[2]);
       // (the piece's own point right over the mirror's pole: any point of the circle is its foot)
       q = ql > 1e-9 ? [q[0] / ql, q[1] / ql, q[2] / ql] : (Math.abs(n[2]) < 0.9 ? (() => { const l = Math.hypot(n[1], n[0]); return [-n[1] / l, n[0] / l, 0]; })() : [1, 0, 0]);
-      const u = [n[1] * q[2] - n[2] * q[1], n[2] * q[0] - n[0] * q[2], n[0] * q[1] - n[1] * q[0]];
+      const u = cross3(n, q);
       return {
-        off: (p) => Math.abs(p[0] * n[0] + p[1] * n[1] + p[2] * n[2]),
-        t: (p) => Math.atan2(p[0] * u[0] + p[1] * u[1] + p[2] * u[2], p[0] * q[0] + p[1] * q[1] + p[2] * q[2]),
+        off: (p) => Math.abs(dot3(p, n)),
+        t: (p) => Math.atan2(dot3(p, u), dot3(p, q)),
         tInf: () => null,
       };
     }
@@ -293,7 +292,7 @@ export function createGenNamer(m, base, p0 = null) {
     const s = mdot(oPic, n), raw = [oPic[0] - s * n[0], oPic[1] - s * n[1], oPic[2] - s * n[2]];
     const ql = Math.sqrt(Math.max(1e-300, -mdot(raw, raw))), q = [raw[0] / ql, raw[1] / ql, raw[2] / ql];
     // (the line's direction at q: at right angles to q and to n, for the form x² + y² − z²)
-    const w = [q[1] * n[2] - q[2] * n[1], q[2] * n[0] - q[0] * n[2], q[0] * n[1] - q[1] * n[0]], u0 = [w[0], w[1], -w[2]];
+    const w = cross3(q, n), u0 = [w[0], w[1], -w[2]];
     const ul = Math.sqrt(Math.max(1e-300, mdot(u0, u0))), u = [u0[0] / ul, u0[1] / ul, u0[2] / ul];
     return {
       off: (p) => Math.abs(mdot(p, n)) / (1 + Math.abs(p[2])),
