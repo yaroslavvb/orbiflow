@@ -22,7 +22,7 @@ import { encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
 
 /**
- * The place Reload goes to (page.js, centreAt) as a word of the address, `at=`: a named place's id (gen-names.js: f0,
+ * The place Reload goes to (page-state.js, centreAt) as a word of the address, `at=`: a named place's id (gen-names.js: f0,
  * k2, c3, c1-, c1+) with its sign spelt m or p, since an address reads + as a space. '' for none, or for no id.
  */
 export const centreAtToken = (id) => (typeof id === 'string' && /^[fkc]\d{1,3}[-+]?$/.test(id) ? id.replace('+', 'p').replace('-', 'm') : '');

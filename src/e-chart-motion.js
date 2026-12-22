@@ -3,13 +3,13 @@
 // on a sphere the view turns). The plane chart's shutter (FLOW_PLANE_FAST_FS) moves each moment's sample by the plane's
 // own step. On these two charts the step is carried through the chart and back. On Riemann's sphere the sphere's turn
 // over the frame comes first, because Play's slide and the hand turn that view and leave the plane where it was
-// (page.js, movePattern). Until Mon 14 Dec 2026 neither chart had a shutter for these prints: his notes of that evening,
+// (page-camera.js, movePattern). Until Mon 14 Dec 2026 neither chart had a shutter for these prints: his notes of that evening,
 // 20:48 to 21:06 (n-1214-204840), on Riemann's sphere under Play at x16: "the motion blur is not there".
 //
 // Points: u is a screen pixel's point of the disc, y up, in units of the disc's radius (domain-gl.js, DOMAIN_E_FS);
 // p = (u, sqrt(1 - |u|^2)) is the point of the hemisphere facing the eye; w is the plane point the chart shows there,
 // before the view's inverse (Vi), in the plane units of the pattern's view, the units of the frame's step X
-// (page-loop.js, buildFrameMotion). R is the sphere's view as page.js keeps it: row-major, p = R q for q on the
+// (page-loop.js, buildFrameMotion). R is the sphere's view as the page keeps it: row-major, p = R q for q on the
 // pattern's sphere (the shader's uRiemannT is its transpose: euclid-chart.js, projectEuclidInto). `param` is the chart's
 // radius in plane units: projR or stereoR (euclid-chart.js, euclidChartGeom).
 //

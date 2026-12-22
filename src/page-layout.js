@@ -173,7 +173,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     if (shown2() && parts.pane.stale) { parts.pane.stale = false; parts.pane.paneBuild(false, true); }
     stage.setCuff(on, still || !page.figure.cuffSet);
     redrawAll();
-    parts.copies?.drawUi.sync();
+    parts.copies?.drawUi.sync();   // (Draw's bar: the page is laid out anew, and the bar has another place)
     if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
       parts.print.setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }

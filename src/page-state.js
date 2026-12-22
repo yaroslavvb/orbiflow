@@ -17,7 +17,7 @@ export function createPageState() {
       feats: [],                            // its features, in the order of their colours (model.js, featuresOf)
       featAt: new Map(),                    // the same, by their keys
       geoStale: false,                      // a slider moved while the pattern was not shown: its geometry is made again when next asked for
-      // The view of each kind of surface is kept while another kind is up. page.js, activeChart: which of them is on.
+      // The view of each kind of surface is kept while another kind is up. page-ask.js, activeChart: which of them is on.
       chartKind: undefined,                 // the hyperbolic chart (chart.js)
       sphereChart: undefined,               // the round one (sphere-chart.js)
       wallpaperChart: undefined,            // the flat ones (euclid-chart.js)
@@ -29,7 +29,7 @@ export function createPageState() {
       riemannSubtype: 'wallpaper',          // the kind of flat pattern it was last set up for
       patZoom: 1,                           // the pattern's magnification
       patLogZoom: 0,                        // its logarithm, which goes on where the number itself is held back (hyp-deep-zoom.js)
-      bandDepth: 0,                         // on the band (page.js, THE BAND): how far its line lies under the middle
+      bandDepth: 0,                         // on the band (page-charts.js, THE BAND): how far its line lies under the middle
       bandLost: false,                      // that has to be looked up again
       bandIs: undefined,                    // which line of the surface it is; undefined until a slider asks
       home: [0, 0, 1],                      // the point that a hand's slide is kept straight about (hyp.js, straightStep)
@@ -51,11 +51,11 @@ export function createPageState() {
       openCut: null,                        // the cut whose card is open, where the cards are tabs
       // The place Reload goes to, by its id among the surface's named places (null: none, and Reload goes to Play's
       // generator or home). His note of Fri 18 Dec 2026, 09:37, of Reload's list: "it should remember it, so clicking
-      // the center again should center at the same point." The address keeps it as `at=`. What changes it (page.js): a
-      // place chosen in Reload's list (kept); the kept place's own key pressed again (put down, as Play's list puts a
-      // path down); a path chosen in Play's list (put down: Reload then goes to that path's generator, the later choice
-      // of the two); another surface (put down); an address. A cut that takes the place away leaves the id with no
-      // place, which is none.
+      // the center again should center at the same point." The address keeps it as `at=`. What changes it
+      // (page-places.js): a place chosen in Reload's list (kept); the kept place's own key pressed again (put down, as
+      // Play's list puts a path down); a path chosen in Play's list (put down: Reload then goes to that path's
+      // generator, the later choice of the two); and (page-load.js) another surface (put down); an address. A cut that
+      // takes the place away leaves the id with no place, which is none.
       centreAt: null,
     }),
 
@@ -113,7 +113,7 @@ export function createPageState() {
       guestOpaque3: false,                  // the guest covers the figure, which is then not drawn
       cuffSet: false,                       // the handles' cuffs have been set once: from then on they come and go in time
       zipSteps: 1,                          // the steps Zip it up has on this surface: with none it is not offered
-      addrQuiet: 0,                         // above 0, what the guests do is not written in the address (page.js, hushed)
+      addrQuiet: 0,                         // above 0, what the guests do is not written in the address (page-guests.js, hushed)
     }),
 
     /** How the page is laid out, and its address. */

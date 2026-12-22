@@ -132,7 +132,7 @@ export function toBandView(model) {
   const still = Math.max(...S.map((v, i) => Math.abs(v - (i % 4 === 0 ? 1 : 0))));
   return still < 1e-9 ? null : S;
 }
-/** Stand a model that nothing is drawn from yet on the band (page.js, as it loads a surface and at Centre); the motion made, or null. */
+/** Stand a model that nothing is drawn from yet on the band (page-load.js, as a surface opens; page-places.js, centre); the motion made, or null. */
 export function standOnBand(model) {
   if (!model || model.kind !== 'H') return null;
   const S = toBandView(model);

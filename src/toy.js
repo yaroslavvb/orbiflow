@@ -1,4 +1,4 @@
-// toy.js — what an address says of the toy, the page laid out on one screen (page.js, setToy; page.css, html.toy).
+// toy.js — what an address says of the toy, the page laid out on one screen (page-layout.js, setToy; page.css, html.toy).
 // His note, Thu 3 Dec 2026: "Maybe add version "?toy" or something that simplifies the interface for no-scroll
 // operation and a way to get to it from the main screen". Pure: no page is needed to ask it.
 
