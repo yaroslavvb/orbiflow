@@ -27,12 +27,14 @@ export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc'];
 export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'lambert'];
 export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
 
+/** A chart of the sphere by its number in sphereChartGeom (`G.chartId`) and in the shaders. */
+export const GLOBE_ID = 0, STEREO_ID = 1, PEIRCE_ID = 2, PROJDISC_ID = 3, LAMBERT_ID = 4;
 export const SPHERE_CHART_IDS = {
-  globe: 0,
-  stereo: 1,
-  peirce: 2,
-  projdisc: 3,
-  lambert: 4,
+  globe: GLOBE_ID,
+  stereo: STEREO_ID,
+  peirce: PEIRCE_ID,
+  projdisc: PROJDISC_ID,
+  lambert: LAMBERT_ID,
 };
 
 // (a view's name has a capital for its first letter and for a person's name, and no other: in chart.js and
@@ -270,30 +272,30 @@ export function peirceConformalScale(p, minFactor = 1e-4) {
 export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = W) {
   const c = normSphereChart(chart);
   const chartId = SPHERE_CHART_IDS[c];
-  const fw = chartId !== 1 && chartId !== 2 && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
+  const fw = chartId !== STEREO_ID && chartId !== PEIRCE_ID && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
   const cx = fw / 2;
   const cy = H / 2;
   const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
   const RpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
   const Rpx = RpxBase * z;
   let S, originScale, rVis = 1, zCut = 0;
-  if (chartId === 1) {
+  if (chartId === STEREO_ID) {
     S = Math.max(10, 0.65 * Rpx);
     originScale = S / 2;
     const pad = 48;
     rVis = Math.hypot(cx + pad, cy + pad) / S;
     const r2 = rVis * rVis;
     zCut = (1 - r2) / (1 + r2);
-  } else if (chartId === 2) {
+  } else if (chartId === PEIRCE_ID) {
     // One 2K x 2K whole-sphere tile fills 78% of min(W, H) at zoom = 1, revealing seamless neighboring tiles around all 4 edges.
     S = Math.max(10, ((0.39 * Math.min(W, H)) / PEIRCE_K) * z);
     originScale = S / SQRT2;
-  } else if (chartId === 3) {
+  } else if (chartId === PROJDISC_ID) {
     S = Rpx;
     originScale = Rpx * 0.5;
     rVis = 1;
     zCut = 0;
-  } else if (chartId === 4) {
+  } else if (chartId === LAMBERT_ID) {
     S = Rpx;
     originScale = Rpx * 0.5;
     rVis = 1;
@@ -311,16 +313,16 @@ export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = 
  * Local screen scale (CSS px per spherical radian) at unit sphere point p.
  */
 export function sphereScaleAt(G, p) {
-  if (G.chartId === 1) {
+  if (G.chartId === STEREO_ID) {
     return G.S / Math.max(1e-4, 1 + p[2]);
   }
-  if (G.chartId === 2) {
+  if (G.chartId === PEIRCE_ID) {
     return G.S * peirceConformalScale(p);
   }
-  if (G.chartId === 3) {
+  if (G.chartId === PROJDISC_ID) {
     return G.Rpx / Math.max(1e-4, 1 + Math.max(0, p[2]));
   }
-  if (G.chartId === 4) {
+  if (G.chartId === LAMBERT_ID) {
     return G.Rpx * 0.5;
   }
   return G.Rpx;
@@ -333,7 +335,7 @@ const _pqBuf = [0, 0];
  * For Peirce Quincuncial this projects into the base tile (0, 0) shifted by G.ox, G.oy.
  */
 export function projectSphereInto(G, p, out) {
-  if (G.chartId === 2) {
+  if (G.chartId === PEIRCE_ID) {
     s2ToPeirce(p, _pqBuf);
     out[0] = G.cx + G.S * (_pqBuf[0] + G.ox);
     out[1] = G.cy - G.S * (_pqBuf[1] + G.oy);
@@ -341,9 +343,9 @@ export function projectSphereInto(G, p, out) {
     return out;
   }
   let k = G.Rpx, unit = k;                                                      // (k lays the place out, unit is the scale told of it)
-  if (G.chartId === 1) unit = k = G.S / Math.max(1e-6, 1 + p[2]);
-  else if (G.chartId === 3) unit = k = G.Rpx / Math.max(1e-6, 1 + p[2]);
-  else if (G.chartId === 4) { k = G.Rpx / Math.sqrt(Math.max(1e-12, 2 * (1 + p[2]))); unit = G.Rpx * 0.5; }
+  if (G.chartId === STEREO_ID) unit = k = G.S / Math.max(1e-6, 1 + p[2]);
+  else if (G.chartId === PROJDISC_ID) unit = k = G.Rpx / Math.max(1e-6, 1 + p[2]);
+  else if (G.chartId === LAMBERT_ID) { k = G.Rpx / Math.sqrt(Math.max(1e-12, 2 * (1 + p[2]))); unit = G.Rpx * 0.5; }
   out[0] = G.cx + k * p[0];
   out[1] = G.cy - k * p[1];
   out[2] = unit;
@@ -358,22 +360,22 @@ export function projectSphere(G, p) {
  * Unproject CSS pixel coordinates (x, y) back to { z, p, pq? } on S^2, or null outside the unit disc charts.
  */
 export function unprojectSphere(G, x, y) {
-  if (G.chartId === 2) {
+  if (G.chartId === PEIRCE_ID) {
     const ux = (x - G.cx) / G.S;
     const vy = -(y - G.cy) / G.S;
     const p = peirceToS2(ux - G.ox, vy - G.oy);
     return { z: [ux - G.ox, vy - G.oy], pq: [ux, vy], p };
   }
-  const whole = G.chartId === 1, unit = whole ? G.S : G.Rpx;                    // (the stereographic plane has no rim)
+  const whole = G.chartId === STEREO_ID, unit = whole ? G.S : G.Rpx;                    // (the stereographic plane has no rim)
   const u = (x - G.cx) / unit;
   const v = -(y - G.cy) / unit;
   const r2 = u * u + v * v;
   if (r2 > 1 && !whole) return null;
-  if (whole || G.chartId === 3) {
+  if (whole || G.chartId === PROJDISC_ID) {
     const inv = 1 / (1 + r2);
     return { z: [u, v], p: [2 * u * inv, 2 * v * inv, (1 - r2) * inv] };
   }
-  if (G.chartId === 4) {
+  if (G.chartId === LAMBERT_ID) {
     const s = 2 * Math.sqrt(Math.max(0, 1 - r2));
     return { z: [u, v], p: [s * u, s * v, 1 - 2 * r2] };
   }
@@ -386,11 +388,11 @@ export function unprojectSphere(G, x, y) {
  */
 export function markAngleSphere(G, T, p) {
   const v0 = T ? T[0] : 1, v1 = T ? T[3] : 0, v2 = T ? T[6] : 0;
-  if (G.chartId === 1 || G.chartId === 3 || G.chartId === 4) {
-    const w = G.chartId === 4 ? 2 * (1 + p[2]) : 1 + p[2];
+  if (G.chartId === STEREO_ID || G.chartId === PROJDISC_ID || G.chartId === LAMBERT_ID) {
+    const w = G.chartId === LAMBERT_ID ? 2 * (1 + p[2]) : 1 + p[2];
     return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
   }
-  if (G.chartId === 2) {
+  if (G.chartId === PEIRCE_ID) {
     // Exact finite-difference conformal pushforward in Peirce Z-plane (smooth everywhere away from branch points)
     const eps = 1e-4;
     const Z0 = s2ToPeirce(p, [0, 0]);

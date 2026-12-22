@@ -4,7 +4,7 @@
 
 import { isOutlineOnlyCollar } from './prints.js';
 import { MARK_SHAPE_MIN, markRefScale, largeMarkSize, plainMarkSize, markPen, markFill, marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, beyondCorners } from './marks.js';
-import { projectInto, uhpReachSeen, funnelView, bandReachSeen, BAND_ID, RADIAL_ID } from './chart.js';
+import { projectInto, uhpReachSeen, funnelView, bandReachSeen, BAND_ID, RADIAL_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
 import { ringEdges } from './euclid-draw.js';
 import { cornerFrom } from './chart-common.js';
@@ -37,7 +37,7 @@ function drawGroundLayer(ctx, frame) {
   bindChartProgram(ctx, frame, groundP, emptyVao);
   gl.uniform2f(groundP.u.uInvPxScale, W / targetW, H / targetH);
   if (groundP.u.uOpaqueRim !== undefined && groundP.u.uOpaqueRim !== null) {
-    gl.uniform1f(groundP.u.uOpaqueRim, (frame.useBlur && !isEuclid && G.chartId !== 1 && G.chartId !== BAND_ID) ? 1.0 : 0.0);
+    gl.uniform1f(groundP.u.uOpaqueRim, (frame.useBlur && !isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID) ? 1.0 : 0.0);
   }
   gl.uniform3f(groundP.u.uGround, gCol[0], gCol[1], gCol[2]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -105,7 +105,6 @@ function drawEuclidOpenTintLayer(ctx, frame) {
     const q = beyondCorners(tintQuad, l, big, G.cx, G.cy, scaleE), base = openCount * 12;
     ctx.ensureFlatCap(base + 12);
     const b = ctx.flatBuf;
-    // (two triangles of the four corners: 0 1 2 and 0 2 3)
     for (let k = 0; k < 6; k++) b[base + k] = q[k];
     b[base + 6] = q[0]; b[base + 7] = q[1]; b[base + 8] = q[4]; b[base + 9] = q[5]; b[base + 10] = q[6]; b[base + 11] = q[7];
     openCount++;
@@ -137,7 +136,7 @@ function drawFunnelTintLayer(ctx, frame) {
     const showLevels = funnelSeen[1];
     let nx = fn[0], ny = fn[1];
     const nz = fn[2];
-    if (G.chartId === 1) {
+    if (G.chartId === UHP_ID) {
       nx = G.cosA * fn[0] - G.sinA * fn[1];
       ny = G.sinA * fn[0] + G.cosA * fn[1];
     } else if (G.chartId === BAND_ID) {
@@ -346,13 +345,13 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     isEuclidRing: !!(isEuclid && params.euclidChart === 'ring' && params.euclidGeom),
     euclidGeom: params.euclidGeom || null,
     isFluidMarks: !!params.isFluidMarks,
-    isDisc: !isEuclid && G.chartId === 0, isUhp: !isEuclid && G.chartId === 1, isKlein: !isEuclid && G.chartId === 2, isBand: !isEuclid && G.chartId === BAND_ID,
+    isDisc: !isEuclid && G.chartId === DISC_ID, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID,
     // (pen: what a pixel of the picture at zoom 1 is here. A wallpaper's zoom is a magnifying glass: at zoom 2 a band,
     // a mark and a mirror are twice as wide, and at a half, half, as they are in the atlas the other painter lays out,
     // so that nothing changes its size where a zoom goes from one painter to the other. Elsewhere a mark and a mirror
     // keep their pixels, and the widest band grows with the zoom and does not shrink with it)
     sharpLinear, pen: params.magnify && zoom > 0 ? zoom : 1, zWmax: params.wholeBands ? 1e4 : params.magnify && zoom > 0 ? zoom : Math.max(1, Number.isFinite(zoom) && zoom > 0 ? zoom : 1),
-    chartScale: isEuclid ? scaleE : (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
+    chartScale: isEuclid ? scaleE : (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,
     colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,

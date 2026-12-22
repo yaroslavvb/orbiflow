@@ -14,8 +14,8 @@
 // be drawn as dark belts on top, a tick box: he asked for it to go.)
 
 import { apply, mdot, mul } from './hyp.js';
-import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
-import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
+import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart, DISC_ID } from './chart.js';
+import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND, ringOuterPx } from './euclid-rosette.js';
 import { createEuclidDrawer } from './euclid-draw.js';
@@ -335,11 +335,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const isSphereChartName = (c) => isSphereDisc(c) || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
-    if (G.chartId === 0 && isSphereDisc(D.sphereChart)) {
+    if (G.chartId === DISC_ID && isSphereDisc(D.sphereChart)) {
       return {
         ...G,
         chart: D.sphereChart,
-        chartId: D.sphereChart === 'projdisc' ? 3 : 4,
+        chartId: D.sphereChart === 'projdisc' ? PROJDISC_ID : LAMBERT_ID,
         originScale: G.Rpx * 0.5,
         rVis: 1,
         zCut: D.sphereChart === 'projdisc' ? 0 : -0.995,

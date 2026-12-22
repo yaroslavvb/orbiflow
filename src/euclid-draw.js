@@ -4,7 +4,7 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle } from './euclid-chart.js';
+import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, RING_ID, PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, MARK_UNIT,
@@ -256,9 +256,9 @@ function strokeLineFades(ctx, paths, mask) {
 }
 
 /** Does x lie outside the one turn of the strip that the ring shows? (each feature is drawn once, in that turn) */
-const offRing = (p, x) => p.chartId === 3 && (x < -p.ringHalf - 1e-6 || x >= p.ringHalf - 1e-6);
+const offRing = (p, x) => p.chartId === RING_ID && (x < -p.ringHalf - 1e-6 || x >= p.ringHalf - 1e-6);
 /** Is a feature at the point q not drawn: outside the ring's turn, or too far out on the projective disc? */
-const offChart = (p, q) => offRing(p, q[0]) || (p.chartId === 1 && Math.hypot(q[0], q[1]) > PROJ_MAX_R);
+const offChart = (p, q) => offRing(p, q[0]) || (p.chartId === PROJ_ID && Math.hypot(q[0], q[1]) > PROJ_MAX_R);
 
 /** The inner and the outer radius of a frieze bent into the ring, by its open lines (null: it has none); of one line alone, the strip's own two edges. */
 export function ringEdges(G, lines) {
@@ -297,7 +297,7 @@ function lineBand(p, l, half) {
   }
   const tl = Math.hypot(l.t[0], l.t[1]) || 1;
   const ux = l.t[0] / tl, uy = l.t[1] / tl, nx = -uy, ny = ux;
-  if (chartId === 3) {
+  if (chartId === RING_ID) {
     // Ring: horizontal lines wrap modulo 16 in x
     const wraps = Math.abs(uy) < 1e-4, N = wraps ? Math.max(72, Math.round(9 * ringHalf)) : 48, big = wraps ? ringHalf : 10, pts = new Array(2 * N + 2);
     for (let i = 0; i <= N; i++) {
@@ -308,7 +308,7 @@ function lineBand(p, l, half) {
     return pts;
   }
   const dot = l.p[0] * ux + l.p[1] * uy, px0 = l.p[0] - dot * ux, py0 = l.p[1] - dot * uy, N = 40;
-  if (chartId === 2) {
+  if (chartId === RIEMANN_ID) {
     // Riemann: sample both parallel edges via tan(u/2) up to south pole
     const r0 = Math.hypot(px0, py0) / G.stereoR, sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
     const south = apply3(G.riemannView, [0, 0, -1]), sPts = new Array(2 * N);
@@ -377,7 +377,7 @@ function pictureOf(o, G) {
   const commaStats = o.commaStats || { round: 0, plain: 0, sizes: (o.commas && o.commas.size) ? Array.from(o.commas.size) : [] };
   return {
     o, G, sc, colors, dark, n, selC, selK, byF: o.byF || conesByFeature(sc, n), markStats, commaStats,
-    chartId: G.chartId,                   // 1: proj, 2: riemann, 3: ring
+    chartId: G.chartId,                   // (the projective disc, Riemann's sphere or the ring)
     ringHalf: G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF),
     W: o.W ?? G.W, H: o.H ?? G.H, cx: o.cx ?? G.cx, cy: o.cy ?? G.cy, Rpx: o.Rpx ?? G.Rpx,
     ground: o.ground || theme.ground, edge: o.edge || theme.edge, ink: o.ink || theme.ink,
@@ -413,7 +413,7 @@ export function createEuclidDrawer(labelTracker) {
         && s.T[0] === T[0] && s.T[1] === T[1] && s.T[3] === T[3] && s.T[4] === T[4] && s.T[5] === T[5]
         && s.frame.every((v, i) => v === frame[i])) return s;
     }
-    const unit = { chartId: 3, cx: 0, cy: 0, ringMid: 1, ringKappa: kappa };
+    const unit = { chartId: RING_ID, cx: 0, cy: 0, ringMid: 1, ringKappa: kappa };
     const n = Math.ceil(points.length / step), xs = new Float64Array(n), ys = new Float64Array(n);
     const path = new Path2D();
     for (let i = 0; i < n; i++) {
@@ -440,7 +440,7 @@ export function createEuclidDrawer(labelTracker) {
       : NONE;
     if (!openLines.length) return;
     ctx.fillStyle = beyondInk(dark, isFluid);
-    if (chartId === 3) {
+    if (chartId === RING_ID) {
       // Ring: tint r < rInner and r > rOuter
       const [rInner, rOuter] = ringEdges(G, openLines);
       const pTint = new Path2D();
@@ -452,7 +452,7 @@ export function createEuclidDrawer(labelTracker) {
       pTint.arc(cx, cy, rOuter, 0, TAU, true);
       pTint.closePath();
       ctx.fill(pTint);
-    } else if (chartId === 2) {
+    } else if (chartId === RIEMANN_ID) {
       // Riemann: clip spherical cap outside each open boundary to pz >= 0
       for (const l of openLines) {
         const tl = Math.hypot(l.t[0], l.t[1]) || 1;
@@ -467,7 +467,7 @@ export function createEuclidDrawer(labelTracker) {
         const pTint = new Path2D();
         if (traceS2Fill(pTint, sPts, G)) ctx.fill(pTint);
       }
-    } else if (chartId === 1) {
+    } else if (chartId === PROJ_ID) {
       // Projective disc: trace boundary line + outer rim arc
       const pTint = new Path2D();
       const big = PROJ_MAX_R;
@@ -502,7 +502,7 @@ export function createEuclidDrawer(labelTracker) {
   const traceE2BandPoly = (path, ptsE2, { G, chartId }) => {
     const m = ptsE2.length;
     if (m < 2) return false;
-    if (chartId === 1 || chartId === 3) {
+    if (chartId === PROJ_ID || chartId === RING_ID) {
       for (let i = 0; i < m; i++) {
         projectEuclidInto(G, ptsE2[i], _proj);
         if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
@@ -520,7 +520,7 @@ export function createEuclidDrawer(labelTracker) {
     const stretch = l.a && l.b;
     if (stretch && offRing(p, 0.5 * (l.a[0] + l.b[0]))) return;
     const pts = lineBand(p, l, half);
-    if (p.chartId === 2 && !stretch) traceS2Fill(path, pts, p.G); else traceE2BandPoly(path, pts, p);
+    if (p.chartId === RIEMANN_ID && !stretch) traceS2Fill(path, pts, p.G); else traceE2BandPoly(path, pts, p);
   };
 
   function paintWeave(ctx, p) {
@@ -582,9 +582,9 @@ export function createEuclidDrawer(labelTracker) {
             if (la.bounded && (sa < -0.1 || sa > la.len + 0.1)) continue;
             if (lb.bounded && (sb < -0.1 || sb > lb.len + 0.1)) continue;
             const ix = la.px + sa * la.ux, iy = la.py + sa * la.uy;
-            if (chartId === 1 && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
-            if (chartId === 3 && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
-            if (chartId === 2) {
+            if (chartId === PROJ_ID && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
+            if (chartId === RING_ID && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
+            if (chartId === RIEMANN_ID) {
               const s2 = euclidToS2View(G, ix, iy);
               if (s2[2] < -0.15) continue;
             }
@@ -659,7 +659,7 @@ export function createEuclidDrawer(labelTracker) {
           const cxW = T0 * pre[0].cent[0] + T1 * pre[0].cent[1] + T2;
           const cyW = T3 * pre[0].cent[0] + T4 * pre[0].cent[1] + T5;
           let kScale = euclidScaleAt(G, [cxW, cyW, 1]);
-          if (chartId === 2) {
+          if (chartId === RIEMANN_ID) {
             // On Riemann, check if copy centroid or any part could be on front hemisphere
             const s2c = euclidToS2View(G, cxW, cyW);
             if (s2c[2] < -0.45 && size < 1.5) continue;
@@ -670,7 +670,7 @@ export function createEuclidDrawer(labelTracker) {
           const step = wantRound ? 1 : (kScale * size < 2.2 ? 2 : 1);
 
           let ringPlace = null;
-          if (chartId === 3 && typeof path.addPath === 'function') {
+          if (chartId === RING_ID && typeof path.addPath === 'function') {
             const angle = T2 / G.ringKappa, a = G.ringMid * Math.cos(angle), b = G.ringMid * Math.sin(angle);
             ringPlace = { a, b, c: -b, d: a, e: G.cx, f: G.cy };
           }
@@ -685,7 +685,7 @@ export function createEuclidDrawer(labelTracker) {
                 trackSpan(shape.xs, shape.ys, shape.xs.length, ringPlace);
                 if (wantRound) commaStats.round++; else commaStats.plain++;
               }
-            } else if (chartId === 2) {
+            } else if (chartId === RIEMANN_ID) {
               // Riemann: round when wholly in front hemisphere, else clipS2Fill
               const wPts = new Array(pr.mKeep);
               let allFront = true;
@@ -792,11 +792,11 @@ export function createEuclidDrawer(labelTracker) {
 
           const kCenter = euclidScaleAt(G, c.p);
           if (poly.level !== undefined && levelGap > 0) {
-            const kUse = kCenter > 0 ? kCenter : (chartId === 2 ? G.Rpx / G.stereoR : G.originScale);
+            const kUse = kCenter > 0 ? kCenter : (chartId === RIEMANN_ID ? G.Rpx / G.stereoR : G.originScale);
             if (poly.level % ringStep(levelGap * kUse)) continue;
           }
-          if (chartId === 1 && kCenter * (radE || 1) < 0.35) continue;
-          if (chartId === 2) {
+          if (chartId === PROJ_ID && kCenter * (radE || 1) < 0.35) continue;
+          if (chartId === RIEMANN_ID) {
             const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
             const kConf = ((2 * Rpx) / G.stereoR) / (1 + ax * ax + ay * ay);
             if (kConf * (radE || 1) < 0.35) continue;
@@ -808,7 +808,7 @@ export function createEuclidDrawer(labelTracker) {
           const T0 = T[0], T1 = T[1], T2 = T[2];
           const T3 = T[3], T4 = T[4], T5 = T[5];
 
-          if (chartId === 2) {
+          if (chartId === RIEMANN_ID) {
             // Riemann sphere: transform E^2 poly -> lift to S^2 in view space
             const wE2 = new Array(smE);
             for (let j = 0; j < smE; j++) {
@@ -868,7 +868,7 @@ export function createEuclidDrawer(labelTracker) {
             for (let j = 0; j < lastSeg; j++) {
               const a = j, b2 = (j + 1) % smE;
               const kk = 0.5 * (scK[a] + scK[b2]);
-              if (kk < kMinMail && chartId === 1) { prevEntry = null; prevEnd = -1; continue; }
+              if (kk < kMinMail && chartId === PROJ_ID) { prevEntry = null; prevEnd = -1; continue; }
               prevEntry = emitBucketSeg(map, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
               prevEnd = b2;
             }
@@ -894,7 +894,7 @@ export function createEuclidDrawer(labelTracker) {
     const fullBit = buckets ? (1 << (buckets.length - 1)) : 4;
     const tl = Math.hypot(t[0], t[1]) || 1;
     const ux = t[0] / tl, uy = t[1] / tl;
-    if (chartId === 3) {
+    if (chartId === RING_ID) {
       if (Math.abs(uy) < 1e-4) {
         const r = ringRadius(G, at[1]);
         path.moveTo(cx + r, cy);
@@ -915,7 +915,7 @@ export function createEuclidDrawer(labelTracker) {
       if (headPath) stampArrows(headPath, at, ux, uy, big, p);
       return fullBit;
     }
-    if (chartId === 2) {
+    if (chartId === RIEMANN_ID) {
       const runs = clipS2Runs(sampleLineRiemannS2(at, [ux, uy], G, 72), true, 0);
       if (buckets && G.subtype === 'wallpaper' && step > 0) {
         const mask = traceS2FadeRuns(buckets, runs, G, step);
@@ -932,7 +932,7 @@ export function createEuclidDrawer(labelTracker) {
       }
       return runs.length ? fullBit : 0;
     }
-    if (chartId === 1) {
+    if (chartId === PROJ_ID) {
       const dot = at[0] * ux + at[1] * uy;
       const px0 = at[0] - dot * ux, py0 = at[1] - dot * uy;
       const sScale = Math.max(2.0, G.projR);
@@ -956,7 +956,7 @@ export function createEuclidDrawer(labelTracker) {
     const { G, chartId, cx, cy, Rpx } = p;
     if (offRing(p, 0.5 * (a[0] + b[0]))) return;
     const N = 16;
-    if (chartId === 2) {
+    if (chartId === RIEMANN_ID) {
       const sPts = new Array(N + 1);
       for (let i = 0; i <= N; i++) {
         const t = i / N;
@@ -1076,7 +1076,7 @@ export function createEuclidDrawer(labelTracker) {
     const eachConeScreen = (c, fn) => {
       if (!c || !c.p) return;
       if (offChart(p, c.p)) return;
-      if (chartId === 2) {
+      if (chartId === RIEMANN_ID) {
         const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
         const inv = 1 / (1 + ax * ax + ay * ay);
         const qx = 2 * ax * inv, qy = 2 * ay * inv, qz = (1 - (ax * ax + ay * ay)) * inv;
@@ -1097,7 +1097,7 @@ export function createEuclidDrawer(labelTracker) {
       const px = _proj[0], py = _proj[1], k = _proj[2];
       if (px < -24 || px > W + 24 || py < -24 || py > H + 24) return;
       let fade = 1;
-      if (chartId === 1) {
+      if (chartId === PROJ_ID) {
         const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
         if (r2 >= 0.996) return;
         fade = Math.max(0, Math.min(1, (1 - r2) / 0.12));
@@ -1280,7 +1280,7 @@ export function createEuclidDrawer(labelTracker) {
       for (const c of byF[f] || NONE) {
         if (!c || c.cusp || !c.p) continue;
         if (offRing(p, c.p[0])) continue;
-        if (chartId === 2) {
+        if (chartId === RIEMANN_ID) {
           const s2 = euclidToS2View(G, c.p[0], c.p[1]);
           if (s2[2] < 0.15) continue;
           const px = cx + Rpx * s2[0], py = cy - Rpx * s2[1];
@@ -1297,14 +1297,14 @@ export function createEuclidDrawer(labelTracker) {
         const px = _proj[0], py = _proj[1];
         if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
         let health = clamp01(Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py) / 28);
-        if (chartId === 1) {
+        if (chartId === PROJ_ID) {
           const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
           if (r2 > 0.88) continue;
           health = Math.min(health, clamp01((0.88 - r2) / 0.20));
         }
         take(px, py, c.p, health);
       }
-      const picked = labelChooser.pick(f, cands, { maxMatchPx, rest, calm, allowOverlap: false, matchPoint: chartId === 2 && !planeViewChanged });
+      const picked = labelChooser.pick(f, cands, { maxMatchPx, rest, calm, allowOverlap: false, matchPoint: chartId === RIEMANN_ID && !planeViewChanged });
       if (!picked) continue;
       placed.push({ x: picked.cand.px, y: picked.cand.py, wide });
       drawNamePill(ctx, text, picked.cand.px, picked.cand.py, plate, selC.has(f) ? ink : (colors[f] || ink), textWidths, labelTracker, f, picked.alpha);
@@ -1314,18 +1314,18 @@ export function createEuclidDrawer(labelTracker) {
   return function drawEuclidProjected(ctx, opts) {
     const o = opts || {};
     const G = o.euclidGeom;
-    if (!G || G.chartId === 0) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
+    if (!G || G.chartId === PLANE_ID) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
     const p = pictureOf(o, G), { chartId, cx, cy, Rpx, dark, isFluid, overlayOnly, over, markStats, commaStats } = p;
     if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
 
-    const isDiscChart = chartId === 1 || chartId === 2;
+    const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID;
     openChart(ctx, p, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
     paintOpenTint(ctx, p);
     paintWeave(ctx, p);
     if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
     else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
     // (the Riemann sphere's limb, where no fluid runs)
-    if (chartId === 2 && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
+    if (chartId === RIEMANN_ID && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
     paintLines(ctx, p);
     paintCones(ctx, p);
     paintPreview(ctx, p);

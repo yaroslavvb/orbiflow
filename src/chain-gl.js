@@ -4,7 +4,7 @@
 import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
-import { chartGeom, chartGeomAt, BAND_ID } from './chart.js';
+import { chartGeom, chartGeomAt, BAND_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
@@ -439,7 +439,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, G.chartId === 1 || G.chartId === BAND_ID, G.cosA, G.sinA, reprojPsu, phase));
+      gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, G.chartId === UHP_ID || G.chartId === BAND_ID, G.cosA, G.sinA, reprojPsu, phase));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -605,10 +605,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   /** The pass that blurs a picture of the plane, of the disc, or of a chart of its own. */
-  const blurPassOf = (isEuclid, G) => (isEuclid ? runFastPlaneBlurPass : G.chartId === 0 ? runFastDiscBlurPass : runChartBlurPass);
+  const blurPassOf = (isEuclid, G) => (isEuclid ? runFastPlaneBlurPass : G.chartId === DISC_ID ? runFastDiscBlurPass : runChartBlurPass);
 
   function applyFastBlur(a) {
-    if (!a.isEuclid && a.G.chartId !== 0 && !flowChartP) return false;
+    if (!a.isEuclid && a.G.chartId !== DISC_ID && !flowChartP) return false;
     return applyPlannedBlur(blurPassOf(a.isEuclid, a.G), a);
   }
 
@@ -1189,7 +1189,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const { X, open } = motion, deep = kind !== 'E' && G.deep;
     const raw = kind === 'E' ? eMaxTravelPx(X, open, W, H, G.cx, G.cy, scaleE)
       : deep ? psuMaxTravel(X, open) * Math.max(1, deep.mode === 2 ? deep.scalePx : deep.vRefPx)
-        : G.chartId === 1 ? Math.max(psuMaxTravel(X, open) * G.S, uhpMaxTravelPx(G, W, H, X, open))
+        : G.chartId === UHP_ID ? Math.max(psuMaxTravel(X, open) * G.S, uhpMaxTravelPx(G, W, H, X, open))
           : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, X, open) : discMaxTravelPx(G, W, H, X, open);
     const zT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
     return zT > 0 ? Math.hypot(raw, zT) : raw;
@@ -1217,7 +1217,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
     const tierIdx = tierIdxOf(drsTier);
     const useFastBlur = !motion || !(motion.gate > 0);
-    const useChartBlur = !isEuclid && G.chartId !== 0;
+    const useChartBlur = !isEuclid && G.chartId !== DISC_ID;
     const blurCapable = hasShutter(useChartBlur, useFastBlur) && !G.deep;
     const travel = computeMotionTravel(kind, G, W, H, motion, scaleE);
     let useBlur = !!(motion && motion.open > 0 && blurCapable && travel >= 1.5);
@@ -1227,8 +1227,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const effTravel = travel * blurRamp;
     const useSlotBlur = useBlur && (useChartBlur || useFastBlur);
     const useCaptureSharp = !!(
-      !useBlur && args.captureSharp && !isEuclid && (G.chartId === 0 || G.chartId === 2)
-      && (G.chartId === 0 ? !!flowDiscFastP : !!flowChartP)
+      !useBlur && args.captureSharp && !isEuclid && (G.chartId === DISC_ID || G.chartId === KLEIN_ID)
+      && (G.chartId === DISC_ID ? !!flowDiscFastP : !!flowChartP)
     );
 
     let targetW = wPx, targetH = hPx, sharpDrsSlot = null;
@@ -1277,7 +1277,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const info = !useSlotBlur
         ? flowBlur.applyBlur({ kind: isEuclid ? 'E' : 'H', gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: chartRpx, dstW: wPx, dstH: hPx, motion: { ...blurMotion, open: exposureSpan(blurMotion) } })
         : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel });
-      if (useSlotBlur && !isEuclid && (G.chartId === 0 || G.chartId === 2) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
+      if (useSlotBlur && !isEuclid && (G.chartId === DISC_ID || G.chartId === KLEIN_ID) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
       if (!useSlotBlur) noteRest();
       setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
     } else if (useCaptureSharp && activeChartSlot && activeChartSlot.sharpTex) {
@@ -1399,14 +1399,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const kind = opts.kind || 'H', isEuclid = kind === 'E', scaleE = opts.scaleE ?? 1;
     const ech = isEuclid && opts.echart && isDiscChart(opts.echart.id) ? opts.echart : null;
     const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1, opts.deep || null);
-    if (ech ? !ensureEChartProg() : !hasShutter(!isEuclid && G.chartId !== 0, true)) return false;
+    if (ech ? !ensureEChartProg() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true)) return false;
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
       : ech ? chartTravelPx(ech.id, motion.X, motion.omega, motion.open, { W, H, cx: ech.cx, cy: ech.cy, Rpx: ech.Rpx, param: ech.param, R: ech.riemannView })
         : computeMotionTravel(kind, G, W, H, motion, scaleE);
     if (rawTravel < (Number.isFinite(opts.travelPx) ? 0.01 : 1.5)) { noteRest(); return false; }
-    const travel = !isEuclid && G.chartId === 1 ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
+    const travel = !isEuclid && G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
 
     const toScreen = !dstFbo && opts.activate !== false;
     if (toScreen) ensureCanvasActive(dstW, dstH);
@@ -1548,7 +1548,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom;
-    const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== 0;
+    const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
     const blurCapable = hasShutter(useChartBlur, useFastBlur) && !(kind === 'H' && G.deep);
     const marksOnly = !!marks?.marksOnly && !paintMesh;
     const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
@@ -1559,7 +1559,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
       : computeMotionTravel(kind, G, W, H, motion, scaleE));
     if (rawTravel < 1.5) return failBlur2D();
-    const travel = travelPx != null && kind === 'H' ? (G.chartId === 1 ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
+    const travel = travelPx != null && kind === 'H' ? (G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : rawTravel) : rawTravel;
     const ramp2d = blurOnsetRamp(travel);
     if (ramp2d <= 0.02) return failBlur2D();
 
@@ -1731,8 +1731,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const meta = sharpAnchorMeta;
       if (meta.W !== W || meta.H !== H || meta.dpr !== dpr) return false;
       const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, deep);
-      if (G.chartId !== meta.chartId || (G.chartId !== 0 && G.chartId !== 2)) return false;
-      if (G.chartId === 0 ? !flowDiscFastP : !flowChartP) return false;
+      if (G.chartId !== meta.chartId || (G.chartId !== DISC_ID && G.chartId !== KLEIN_ID)) return false;
+      if (G.chartId === DISC_ID ? !flowDiscFastP : !flowChartP) return false;
       const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
       if (glCanvas.width !== wPx || glCanvas.height !== hPx) return false;
       if (!active) { glCanvas.style.visibility = ''; active = true; }

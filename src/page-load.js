@@ -5,7 +5,7 @@ import { refreshView, encode, decode, viewToken, endTokens, featuresOf, isCorner
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
-import { isRadialChart } from './chart.js';
+import { isRadialChart, KLEIN_ID, BAND_ID, UHP_ID, DISC_ID } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
@@ -87,11 +87,11 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The zoom of an address that stands past what a chart's own numbers can hold (hyp-deep-zoom.js, parseDeepUrlParams). */
   function openDeep(ld) {
     const m = page.view.m, baseUnit = disc.RpxBase();
-    const chartId = page.view.chartKind === 'uhp' ? 1 : page.view.chartKind === 'klein' ? 2 : page.view.chartKind === 'band' ? 4 : 0;
-    const mode = ld.ls !== null ? 2 : (chartId === 2 ? 3 : chartId === 4 ? 4 : 1);
+    const chartId = page.view.chartKind === 'uhp' ? UHP_ID : page.view.chartKind === 'klein' ? KLEIN_ID : page.view.chartKind === 'band' ? BAND_ID : DISC_ID;
+    const mode = ld.ls !== null ? 2 : (chartId === KLEIN_ID ? 3 : chartId === BAND_ID ? 4 : 1);
     const nx = Math.sin(ld.da), ny = Math.cos(ld.da);
     const h0Px = ld.dr * baseUnit;
-    const kap = chartId === 1 ? 0 : Math.exp(-ld.logZ) / Math.max(1, (chartId === 4 ? disc.SBase() : baseUnit));
+    const kap = chartId === UHP_ID ? 0 : Math.exp(-ld.logZ) / Math.max(1, (chartId === BAND_ID ? disc.SBase() : baseUnit));
     const logScalePx = ld.ls !== null ? (ld.ls + Math.log(baseUnit)) : Math.log(Math.max(1, h0Px));
     const dOpen = {
       mode, chartId, nx, ny, h0Px, kap, vRefPx: baseUnit,

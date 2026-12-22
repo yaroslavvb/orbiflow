@@ -1,7 +1,7 @@
 // fluid-gl-frame.js — a frame of the engine, up to the drawing: the picture's size, where the piece stands in it, how it moves, its
 // shutter and its light, worked out in that order into one record, which fluid-gl-render.js draws from.
 
-import { chartGeom } from './chart.js';
+import { chartGeom, UHP_ID } from './chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
@@ -311,7 +311,7 @@ export function installFrame(ctx) {
       openShutter(args);
       countFrame();
       chooseLevels(args);
-      if (frame.kindNow !== 'H' || frame.G?.chartId !== 1) frame.foldDomain = -1;
+      if (frame.kindNow !== 'H' || frame.G?.chartId !== UHP_ID) frame.foldDomain = -1;
       return frame.kindNow === 'S' ? renderSphericalBranch(ctx, frame) : drawTwoD(args);
     } finally {
       ctx.gpuMonitor.snapshot(true);

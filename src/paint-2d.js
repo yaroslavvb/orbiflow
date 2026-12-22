@@ -2,7 +2,7 @@
 // the WebGL overlays with them: how a chart is opened, its rim and its shade, the outline of a comma, a collar's tiers, a
 // woven pile, marks that fade out.
 
-import { projectInto, BAND_ID, bandLineScale } from './chart.js';
+import { projectInto, BAND_ID, bandLineScale, UHP_ID, KLEIN_ID } from './chart.js';
 import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 
@@ -147,8 +147,8 @@ export const gapHalf = (half, gap, pxE) => rimHalf(half, pxE) + half * gap + 0.6
 /** Is a band of the hyperbolic weave, `half` wide to each side of the line whose normal is n, left out: too narrow to draw, or beside the half-plane's window? */
 export function bandLeftOut(G, W, Rpx, n, half) {
   if (G.chartId === BAND_ID) return 2 * half * bandLineScale(G, n, 60) < BAND_MIN;
-  if (G.chartId === 1) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
-  return 2 * half * Rpx < BAND_MIN * ((G.chartId === 2 ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
+  if (G.chartId === UHP_ID) return uhpBandLeftOut(G, W, G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2], half);
+  return 2 * half * Rpx < BAND_MIN * ((G.chartId === KLEIN_ID ? 0 : 1) + Math.sqrt(1 + n[2] * n[2]));
 }
 /** The same in the half-plane, of a normal turned as the picture is. */
 export function uhpBandLeftOut(G, W, nx, ny, nz, half) {

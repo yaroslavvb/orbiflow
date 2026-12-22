@@ -1,7 +1,7 @@
 // fluid-sphere-render.js — the ball's fluid on the screen, in each of the sphere's charts: still, or exposed along the way it
 // turned since the frame before (two passes through a small sheet, or one pass of several moments).
 
-import { sphereChartGeom, createPeirceLut, wrapPeirceDelta } from './sphere-chart.js';
+import { sphereChartGeom, createPeirceLut, wrapPeirceDelta, GLOBE_ID, PROJDISC_ID, LAMBERT_ID, STEREO_ID } from './sphere-chart.js';
 import { dyeFaceRes, shutterMoments, shutterMapSide, directMoments, peirceTaps } from './plan-fluid-sphere.js';
 import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
@@ -49,7 +49,7 @@ export function globeSheetRadius(angle) {
 
 const PEIRCE = 2;
 /** The charts that show the ball as a disc: the globe, and the two of Poincaré's kind. */
-const isDisc = (chartId) => chartId === 0 || chartId === 3 || chartId === 4;
+const isDisc = (chartId) => chartId === GLOBE_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID;
 
 /**
  * `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseDyeRes`: the side of the ink's faces before a view asks for
@@ -125,7 +125,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function bindView({ prog, u }, light) {
     const { Gs, W, H } = f;
     gl.useProgram(prog);
-    gl.uniform1i(u.uMeshMode, Gs.chartId === 0 ? 1 : 0);
+    gl.uniform1i(u.uMeshMode, Gs.chartId === GLOBE_ID ? 1 : 0);
     gl.uniform1f(u.uMeshR, f.meshR);
     gl.uniform1i(u.uSphereChart, Gs.chartId);
     gl.uniform1f(u.uSphereScale, Gs.S);
@@ -156,7 +156,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   }
   function unbind(unit, target) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, null); }
   /** The ball as a mesh on the globe, the whole screen in the other charts. */
-  const drawBall = () => gl.drawArrays(gl.TRIANGLES, 0, f.Gs.chartId === 0 ? 30 : 3);
+  const drawBall = () => gl.drawArrays(gl.TRIANGLES, 0, f.Gs.chartId === GLOBE_ID ? 30 : 3);
 
   /** How far the picture went since the frame `before`: into `way`. */
   function readWay() {
@@ -167,7 +167,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     way.sLen = Math.hypot(way.x, way.y, way.z);
     const th = way.th = Math.atan2(0.5 * way.sLen, cosTh);
     const radialPx = way.radial ? radialTravelPx(way.radial, isDisc(Gs.chartId) ? Rpx : Infinity, f.cx, f.cy, W, H) * tentT : 0;
-    const spScale = Gs.chartId === 0 ? Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
+    const spScale = Gs.chartId === GLOBE_ID ? Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
     way.travelPx = th * spScale * tentT + radialPx;
     way.panPx = 0;
     if (Gs.chartId === PEIRCE) {
@@ -187,7 +187,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
    */
   function planTent() {
     const { chartId } = f.Gs;
-    const canTent = !way.radial && (chartId === 0 || chartId === 1 || chartId === 3 || chartId === 4 || (chartId === PEIRCE && way.panPx < 0.25));
+    const canTent = !way.radial && (chartId === GLOBE_ID || chartId === STEREO_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID || (chartId === PEIRCE && way.panPx < 0.25));
     renderFacts.canTentChart = canTent;
     renderFacts.travelPx = way.travelPx;
     renderFacts.tier = f.tier;
@@ -204,10 +204,10 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
    * [-0.5, 1.5] of the step with its ends in clusters: bands across a fast turn.)
    */
   function drawTent(plan, side) {
-    const { th, sLen } = way, ux = way.x / sLen, uy = way.y / sLen, uz = way.z / sLen, chartId = f.Gs.chartId, globe = chartId === 0;
+    const { th, sLen } = way, ux = way.x / sLen, uy = way.y / sLen, uz = way.z / sLen, chartId = f.Gs.chartId, globe = chartId === GLOBE_ID;
     const reachT = f.tentT * (1 + plan.soft);
     const rMax = globe ? globeSheetRadius(th * reachT)
-      : chartId === 3 ? 1.35 : (chartId === PEIRCE || chartId === 4 ? 2.5 : 2.0);
+      : chartId === PROJDISC_ID ? 1.35 : (chartId === PEIRCE || chartId === LAMBERT_ID ? 2.5 : 2.0);
     // A moving frame's moments are averaged in linear light, each coloured first. On the dark ground the averaged dye
     // kept 77 to 85 % of the light at Play x16 and this keeps 99 to 104 % (the pixel measure of Sat 12 Dec 2026). On
     // the light ground too since Sun 13 Dec: against the mean of 72 sharp pictures of the Jets, weighed by the
@@ -351,7 +351,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
       //  the plan is not asked)
       renderFacts.plan = plan;
       renderFacts.sLen = way.sLen;
-      renderFacts.globe = f.Gs.chartId === 0;
+      renderFacts.globe = f.Gs.chartId === GLOBE_ID;
       renderFacts.directTaps = 0;
       if (!(plan && plan.soft > 0)) directTaps = directMoments(dev, renderFacts);
       const side = shutterMapSide(dev);

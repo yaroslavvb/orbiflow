@@ -2,7 +2,7 @@
 // runs down, hence the sign on the second column as in sphere-gl's drawFaceMark.
 // Never normalise the two columns independently: on the orthographic globe the
 // radial direction shrinks by z, the circumferential one keeps its whole length.
-import { markAngleSphere } from './sphere-chart.js';
+import { markAngleSphere, LAMBERT_ID } from './sphere-chart.js';
 import { marked, markRadius, markLocalRadius, markShape, MARK_UNIT, MARK_FADE } from './marks.js';
 
 export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
@@ -15,7 +15,7 @@ export const chartMarkSize = (k, kRef) => markLocalRadius(k * 0.72, kRef * 0.72,
 
 export function sphereMarkAxes(G, T, p) {
   if (T && !G?.chartId) return [T[0], -T[3], -T[1], T[4]];
-  if (T && G?.chartId === 4) {
+  if (T && G?.chartId === LAMBERT_ID) {
     // Lambert azimuthal equal-area. Differentiate (x,y) / sqrt(2 (1 + z)),
     // in units of the chart's central scale R/2.
     const w = 2 * Math.max(1e-6, 1 + p[2]), s = 2 / Math.sqrt(w);

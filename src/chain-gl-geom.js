@@ -8,6 +8,7 @@ import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
+import { KLEIN_ID } from './chart.js';
 
 // ---- the exposure of a moving frame
 // The contract (Sat 12 Dec 2026). A frame whose pose came from the pose of the frame drawn before it by a step shows
@@ -454,7 +455,7 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
   const ay0 = Math.max(-0.96, qy0), ay1 = Math.min(0.96, qy1);
   if (ax0 > ax1 || ay0 > ay1) return 0;
   const g = genExp4(X, open);
-  const isKlein = G.chartId === 2;
+  const isKlein = G.chartId === KLEIN_ID;
   let best = 0;
   const probe = (qx, qy) => {
     const r2 = qx * qx + qy * qy;

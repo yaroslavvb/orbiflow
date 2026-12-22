@@ -2,7 +2,7 @@
 // and its parts).
 
 import { flag } from './flags.js';
-import { bandPoint, toBand, BAND_ID, RADIAL_ID, unproject, projectInto } from './chart.js';
+import { bandPoint, toBand, BAND_ID, RADIAL_ID, unproject, projectInto, UHP_ID, KLEIN_ID } from './chart.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { deviceView } from './device-profile.js';
 import { cuspCadence, cuspZoomedNext } from './plan-fluid-parts.js';
@@ -67,7 +67,7 @@ const _q = [0, 0, 0], _at = [0, 0, 0];
 /** The point of the model at the pixel (px, py) of a picture whose centre is (cx, cy) and radius Rpx, into `out`; false where the chart has none. */
 function pixelToModel(G, px, py, cx, cy, Rpx, out) {
   const { chartId } = G;
-  if (chartId === 1) {
+  if (chartId === UHP_ID) {
     if (py >= G.y0) return false;
     const ux = (px - cx) / G.S;
     const uy = Math.max(0.002, (G.y0 - py) / G.S);
@@ -93,7 +93,7 @@ function pixelToModel(G, px, py, cx, cy, Rpx, out) {
   }
   const x = (px - cx) / Rpx, y = -(py - cy) / Rpx, r2 = x * x + y * y;
   if (r2 >= 0.998) return false;
-  if (chartId === 2) {
+  if (chartId === KLEIN_ID) {
     out[2] = 1 / Math.sqrt(1 - r2);
     out[0] = x * out[2];
     out[1] = y * out[2];
@@ -110,7 +110,7 @@ function pixelToModel(G, px, py, cx, cy, Rpx, out) {
 function modelToPixel(G, x, y, z, cx, cy, Rpx, out) {
   const { chartId } = G;
   out[0] = out[1] = -1;
-  if (chartId === 1) {
+  if (chartId === UHP_ID) {
     const rx = G.cosA * x - G.sinA * y;
     const ry = G.sinA * x + G.cosA * y;
     const den = z - ry;
@@ -126,7 +126,7 @@ function modelToPixel(G, x, y, z, cx, cy, Rpx, out) {
     out[1] = G.upright ? cy - b[0] * G.S : cy - b[1] * G.S;
   } else if (chartId === RADIAL_ID) {
     projectInto(G, [x, y, z], out);
-  } else if (chartId === 2) {
+  } else if (chartId === KLEIN_ID) {
     out[0] = cx + (x / z) * Rpx;
     out[1] = cy - (y / z) * Rpx;
   } else {

@@ -10,6 +10,7 @@ import {
 } from './fluid-gl-cusps.js';
 import { bindHypScreenUniforms } from './fluid-display-uniforms.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { UHP_ID, RADIAL_ID } from './chart.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):
@@ -17,7 +18,7 @@ import { countPasses } from './fluid-display-metrics.js';
 // translates x by 1, including both mirrors of an ideal corner. A Time
 // + Color cover has its own (often longer) periods in kernelCusps.
 export function uhpPeriodPx(domain, M, G, before = null) {
-  if (G.deep || G.chartId !== 1 || domain.colorSym) return 0;
+  if (G.deep || G.chartId !== UHP_ID || domain.colorSym) return 0;
   const ends = domain.tc ? domain.ends : domain.allCusps;
   if (!ends?.length) return 0;
   const { sinA, cosA, S, W } = G;
@@ -52,7 +53,7 @@ function standsStill(ctx, frame, M) {
   const uvCache = ctx.uvCache, staticUvKey = uvCache.key, cand = staticUvCand;
   cand[0] = ctx.domainSeq; cand[1] = wPx; cand[2] = hPx; cand[3] = W; cand[4] = H;
   // (a radial view, chart 5: which of them and its number stand where the half-plane's rim and unit do, which it has not)
-  const radialG = G.chartId === 5;
+  const radialG = G.chartId === RADIAL_ID;
   cand[5] = G.chartId; cand[6] = radialG ? G.rk : G.y0; cand[7] = radialG ? G.ra : G.S; cand[8] = G.cosA; cand[9] = G.sinA;
   cand[10] = cx; cand[11] = cy; cand[12] = G.deep ? 0 : Rpx;
   for (let i = 0; i < 9; i++) cand[13 + i] = M[i];

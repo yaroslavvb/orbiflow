@@ -6,9 +6,9 @@
 import { defineFlag, flag } from './flags.js';
 import { I3 } from './hyp.js';
 import { geometry, isGeoStale } from './tree.js';
-import { chartGeomAt, straightRim, BAND_ID } from './chart.js';
+import { chartGeomAt, straightRim, BAND_ID, KLEIN_ID, UHP_ID, DISC_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
-import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
+import { euclidChartGeom, euclidSubtype, defaultRiemannView, PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
@@ -27,12 +27,12 @@ import { straightId, flatCell, discCell, atlasStretch, bandLaw, mirrorOf, packBa
  * Larger compact domains (like `oo`, 18 walls, inradius ~1.14) converge in <= 5-9 steps across the entire disc,
  * whereas small-inradius triangles (`*237`, `*238c`) need up to 56 steps.
  */
-export function foldStepsForDomain(domain, inradiusCosh, chartId = 0) {
+export function foldStepsForDomain(domain, inradiusCosh, chartId = DISC_ID) {
   if (!domain || domain.hasIdeal || domain.hasFunnel) return DOMAIN_MAX_FOLD_STEPS;
   const inrad = inradiusCosh > 1 ? Math.acosh(inradiusCosh) : 0;
   if (!(inrad > 0.08)) return DOMAIN_MAX_FOLD_STEPS;
   const rDom = domain.rMaxP > 0 && domain.rMaxP < 0.99 ? 2 * Math.atanh(domain.rMaxP) : 2.5;
-  const maxD = (chartId === 2 ? 4.6 : chartId === 1 ? 15.0 : chartId === BAND_ID ? 9.6 : 8.6) + rDom;
+  const maxD = (chartId === KLEIN_ID ? 4.6 : chartId === UHP_ID ? 15.0 : chartId === BAND_ID ? 9.6 : 8.6) + rDom;
   const est = Math.ceil((maxD / inrad) * 1.25) + 6;
   return Math.max(12, Math.min(DOMAIN_MAX_FOLD_STEPS, est));
 }
@@ -439,7 +439,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!opts || !opts.W || !opts.H) return false;
     const dpr = dprOf(opts), bakeSize = resolvedBakeSize(opts), G = chartGeomOf(opts);
     if (opts.kind === 'H') {
-      if (G.chartId === 1) return false; // UHP top can magnify arbitrarily
+      if (G.chartId === UHP_ID) return false; // UHP top can magnify arbitrarily
       const dom = resolveDomain(opts);
       return atlasStretch(midRpx(G), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
     }
@@ -558,8 +558,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1f(u.uScaleE, p.scaleE);
     if (u.uEuclidChart !== undefined && u.uEuclidChart !== null) gl.uniform1i(u.uEuclidChart, p.chartId);
     if (u.uEuclidParam !== undefined && u.uEuclidParam !== null) {
-      if (p.chartId === 1) gl.uniform4f(u.uEuclidParam, p.projR, 0, 0, 0);
-      else if (p.chartId === 2) gl.uniform4f(u.uEuclidParam, p.stereoR, 0, 0, 0);
+      if (p.chartId === PROJ_ID) gl.uniform4f(u.uEuclidParam, p.projR, 0, 0, 0);
+      else if (p.chartId === RIEMANN_ID) gl.uniform4f(u.uEuclidParam, p.stereoR, 0, 0, 0);
       else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
     }
     if (u.uRpx !== undefined && u.uRpx !== null) gl.uniform1f(u.uRpx, p.Rpx);
@@ -651,15 +651,15 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const zoomT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
     let t0;
     if (Ge) {
-      t0 = Ge.chartId === 0 ? eMaxTravelPx(motion.X, motion.open, W, H, Ge.cx, Ge.cy, scaleE)
+      t0 = Ge.chartId === PLANE_ID ? eMaxTravelPx(motion.X, motion.open, W, H, Ge.cx, Ge.cy, scaleE)
         : echart ? chartTravelPx(echart.id, motion.X, motion.omega, motion.open, { W, H, cx: echart.cx, cy: echart.cy, Rpx: echart.Rpx, param: echart.param, R: echart.riemannView })
           : -1;
       if (!(t0 >= 0)) return 0;
     } else if (G.deep) {
       return 0; // sharp cancellation-free frame when deep-zoomed (blur shader follows in chain-gl)
     } else {
-      const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === 1 ? G.S : G.Rpx);
-      t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === 1 ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
+      const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === UHP_ID ? G.S : G.Rpx);
+      t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === UHP_ID ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
     }
     return zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
   }
@@ -667,8 +667,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   /** How many of the atlas's pixels stand for one of the screen's in the middle, to three places: 0 in the half-plane and on the flat discs. */
   function atlasPptOf(domain, entry, G, Ge, scaleE, dpr) {
     const raw = domain.kind === 'H'
-      ? (G.chartId === 1 ? 0 : (0.5 * entry.size * (entry.bakeZoom || 1)) / Math.max(1, midRpx(G) * dpr))
-      : (Ge.chartId === 0 ? ((entry.bakeScaleE || 0) / Math.max(1, scaleE * dpr)) : 0);
+      ? (G.chartId === UHP_ID ? 0 : (0.5 * entry.size * (entry.bakeZoom || 1)) / Math.max(1, midRpx(G) * dpr))
+      : (Ge.chartId === PLANE_ID ? ((entry.bakeScaleE || 0) / Math.max(1, scaleE * dpr)) : 0);
     return Number.isFinite(raw) ? +raw.toFixed(3) : 0;
   }
 
@@ -708,7 +708,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const echart = Ge && isDiscChart(Ge.chartId)
       ? {
           id: Ge.chartId, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE,
-          param: Ge.chartId === 1 ? Ge.projR : Ge.stereoR,
+          param: Ge.chartId === PROJ_ID ? Ge.projR : Ge.stereoR,
           riemannView: Ge.riemannView || defaultRiemannView(subE),
         }
       : null;
@@ -797,7 +797,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           mirrorInk: straightId(G.chartId) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
           // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
           // bands are the wider ones, and nothing laid over them would hide them)
-          bandLaw: entry.fields && !(entry.tinted && G.chartId === 2) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
+          bandLaw: entry.fields && !(entry.tinted && G.chartId === KLEIN_ID) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
         });
         if (!targetFbo) psoWarmedH = true;
       }
@@ -911,14 +911,14 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       if (isH) {
         mat3Buf.set(I3);
         submitDomainHPass(domain, entry, {
-          chartId: 0, y0: 2, S: 1, cosA: 1, sinA: 0, cx: 1, cy: 1, Rpx: 1, fboDpr: 1,
+          chartId: DISC_ID, y0: 2, S: 1, cosA: 1, sinA: 0, cx: 1, cy: 1, Rpx: 1, fboDpr: 1,
           W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, dstLinear, opaqueRim: 0.0,
           groundLin: WARM_GLIN, groundSrgb: WARM_GSRGB, colorSym: false, permD: WARM_PERM,
           inkBasisD: null, dark: false,
         });
       } else {
         submitDomainEPass(domain, entry, {
-          cx: 1, cy: 1, scaleE: 1, chartId: 0, projR: 0, stereoR: 0, Rpx: 1, fboDpr: 1,
+          cx: 1, cy: 1, scaleE: 1, chartId: PLANE_ID, projR: 0, stereoR: 0, Rpx: 1, fboDpr: 1,
           riemannView: I3, W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, Vi: WARM_VI,
           dstLinear, groundLin: WARM_GLIN, groundSrgb: WARM_GSRGB,
         });

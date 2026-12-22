@@ -24,8 +24,9 @@ import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
-import { riemannLineRadius } from './euclid-chart.js';
-import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
+import { riemannLineRadius, PROJ_ID, RIEMANN_ID } from './euclid-chart.js';
+import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
+import { UHP_ID, BAND_ID } from './chart.js';
 
 const TAU = 2 * Math.PI;
 /** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */
@@ -44,8 +45,8 @@ export function overlayClipOf(kind, disc) {
     const G = geomOf(disc, 'hypGeom');
     if (!G) return { type: 'none' };
     if (G.deep) return G.deep.mode === 2 ? { type: 'none' } : { type: 'deep', deep: G.deep, W: G.W, H: G.H };
-    if (G.chartId === 1) return { type: 'rect', x: 0, y: 0, w: G.W, h: G.y0 };
-    if (G.chartId === 4) {
+    if (G.chartId === UHP_ID) return { type: 'rect', x: 0, y: 0, w: G.W, h: G.y0 };
+    if (G.chartId === BAND_ID) {
       return G.upright
         ? { type: 'rect', x: G.xLeft, y: 0, w: G.xRight - G.xLeft, h: G.H }
         : { type: 'rect', x: 0, y: G.yTop, w: G.W, h: G.y0 - G.yTop };
@@ -54,14 +55,14 @@ export function overlayClipOf(kind, disc) {
   }
   if (kind === 'S') {
     const G = geomOf(disc, 'sphereGeom');
-    if (G && (G.chartId === 0 || G.chartId === 3 || G.chartId === 4)) {
+    if (G && (G.chartId === GLOBE_ID || G.chartId === PROJDISC_ID || G.chartId === LAMBERT_ID)) {
       return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
     }
     return { type: 'none' };
   }
   if (kind === 'E') {
     const G = geomOf(disc, 'euclidGeom');
-    if (G && (G.chartId === 1 || G.chartId === 2)) {
+    if (G && (G.chartId === PROJ_ID || G.chartId === RIEMANN_ID)) {
       return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
     }
     return { type: 'none' };

@@ -14,7 +14,7 @@
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
 
 import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk } from './marks.js';
-import { createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
+import { createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale, PROJDISC_ID, LAMBERT_ID, STEREO_ID, GLOBE_ID, PEIRCE_ID } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { nowMs } from './browser.js';
@@ -153,9 +153,9 @@ function globeSight(W, H, cx, cyUp, Rpx, pad) {
 
 /** A flat chart's scale at the middle of the picture, in CSS px to the radian of the ball. */
 function flatScaleAtMiddle({ chartId, S, ox, oy }, W, H, cx, cyUp, Rpx) {
-  if (chartId === 3 || chartId === 4) return 0.5 * Rpx;
+  if (chartId === PROJDISC_ID || chartId === LAMBERT_ID) return 0.5 * Rpx;
   const u = (0.5 * W - cx) / Math.max(1, S), v = (0.5 * H - cyUp) / Math.max(1, S);
-  if (chartId === 1) return 0.5 * S * (1 + (u * u + v * v));
+  if (chartId === STEREO_ID) return 0.5 * S * (1 + (u * u + v * v));
   return S * peirceConformalScale(peirceToS2(u - ox, v - oy), 1e-2);
 }
 
@@ -1324,11 +1324,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (exposureSpan, chain-gl-geom.js): a shutter set to less than a frame is shorter than the step, and a motion
     // that names no step keeps the half of `open` it had.
     const tentT = hasMotion ? exposureSpan(motion) : 0;
-    const globeTravelPx = (chartId === 0 && omega) ? omega.radPerSec * tentT * Rpx : 0;
-    const chartTravel = chartId !== 0
-      ? ((omega ? omega.radPerSec * tentT * (G.originScale || 0.5 * Rpx) : 0) + ((chartId === 2 && peirceVel) ? Math.hypot(peirceVel[0], peirceVel[1]) * tentT * G.S : 0))
+    const globeTravelPx = (chartId === GLOBE_ID && omega) ? omega.radPerSec * tentT * Rpx : 0;
+    const chartTravel = chartId !== GLOBE_ID
+      ? ((omega ? omega.radPerSec * tentT * (G.originScale || 0.5 * Rpx) : 0) + ((chartId === PEIRCE_ID && peirceVel) ? Math.hypot(peirceVel[0], peirceVel[1]) * tentT * G.S : 0))
       : 0;
-    const blurTravel = chartId === 0 ? globeTravelPx : chartTravel;
+    const blurTravel = chartId === GLOBE_ID ? globeTravelPx : chartTravel;
     // The soft end of a fast frame's exposure (exposure.js): as long as the rule asks at this step and this shutter
     // setting, and never longer than the step of the frame drawn before really was. After rest there is none: the
     // way before the step is a way the picture did not come. (A frame drawn over 60 ms after the last counts as
@@ -1339,24 +1339,24 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const softWant = hasMotion ? softEnd(blurTravel, shutterFrames, prevTravelPx, Math.min(W, H)) : 0;
     lastTravelPx = hasMotion ? blurTravel : 0;
     lastTravelAt = drawnAt;
-    const globePlan = (chartId === 0 && hasMotion && omega) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
+    const globePlan = (chartId === GLOBE_ID && hasMotion && omega) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
     const fluidMarks = !!(o && o.fluidMarks);
-    const wantChartBlur = chartId !== 0 && hasMotion && chartTravel >= 0.75;
-    const blurActiveNow = chartId === 0 ? globePlan.passes === 2 : wantChartBlur;
+    const wantChartBlur = chartId !== GLOBE_ID && hasMotion && chartTravel >= 0.75;
+    const blurActiveNow = chartId === GLOBE_ID ? globePlan.passes === 2 : wantChartBlur;
     if (fluidMarks && !blurActiveNow) return null;
     const effTentT = tentT * (blurActiveNow ? blurOnsetRamp(blurTravel, 0.75) : 0);
     // the exposure's soft end and its whole length in time: what the shutter reads back over
-    const softNow = blurActiveNow ? (chartId === 0 ? globePlan.soft : softWant) : 0;
+    const softNow = blurActiveNow ? (chartId === GLOBE_ID ? globePlan.soft : softWant) : 0;
     const reachT = effTentT * (1 + softNow);
     const cyUp = H - cy;
     const viewT = transpose3(viewS);
     toColMajor3(viewT, viewTMat);
 
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
-    const pxDiam = 2 * (chartId === 0 ? Rpx : flatScaleAtMiddle(G, W, H, cx, cyUp, Rpx)) * dpr;
+    const pxDiam = 2 * (chartId === GLOBE_ID ? Rpx : flatScaleAtMiddle(G, W, H, cx, cyUp, Rpx)) * dpr;
     const wantZoomSize = zoomSideWanted(lowTier, isPhone);
     // Determine whether hardware gnomonic zoom patch (zoomTex) engages to keep deep zoom <= 1.0 ppt
-    const sight = chartId === 0 && !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize
+    const sight = chartId === GLOBE_ID && !fluidMarks && zoomPatchP && pxDiam > 1.05 * faceSize
       ? globeSight(W, H, cx, cyUp, Rpx, blurActiveNow && omega ? Math.min(0.42, 0.70 * omega.radPerSec * reachT) : 0) : null;
     const wantZoomPatch = !!sight && sight.tanCorner < 1.15;
 
@@ -1428,7 +1428,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     setQuadState();
 
     // 3D Globe (chartId === 0): SO(3) shutter or 4x RGSSAA at rest.
-    if (chartId === 0) {
+    if (chartId === GLOBE_ID) {
       const plan = globePlan;
       // Circumscribed regular 12-gon radius: R / cos(pi/12) + 3 px AA margin
       const meshR = (Rpx + 3.0) * 1.036;
@@ -1529,13 +1529,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }
 
     // Stereographic (chartId === 1), Peirce Quincuncial (chartId === 2), Projective disc (chartId === 3), & Equal-area disc (chartId === 4) — lazily compile chart shaders on first use
-    const lut = chartId === 2 ? ensurePeirceLut() : null;
+    const lut = chartId === PEIRCE_ID ? ensurePeirceLut() : null;
     if (!ensureChartProgs(cubeTex, W, H, wPx, hPx, cx, cyUp, G.S)) return null;
 
     setQuadState();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, wPx, hPx);
-    if (chartId === 3 || chartId === 4 || fluidMarks) {
+    if (chartId === PROJDISC_ID || chartId === LAMBERT_ID || fluidMarks) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }

@@ -3,9 +3,9 @@
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { isRadialChart } from './radial-chart.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
-import { chartGeom, projectInto, unproject, BAND_ID } from './chart.js';
+import { chartGeom, projectInto, unproject, BAND_ID, UHP_ID } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
-import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
+import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere, STEREO_ID, PROJDISC_ID, PEIRCE_ID, LAMBERT_ID, GLOBE_ID } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
 import { smooth, turnAngle } from './gl-math.js';
@@ -556,11 +556,11 @@ export function computeCameraFidelityMotion({
     if (frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12)) {
       const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW, 0, 0, deep), S = psuToSO21Mat(frameAccH);
       let p0 = [0, 0, 1];
-      if (G.chartId === 1) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
+      if (G.chartId === UHP_ID) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
       const out = projectInto(G, apply(S, p0), [0, 0, 0]);
       if (Number.isFinite(out[0]) && Number.isFinite(out[1])) { dx = out[0] - G.cx; dy = out[1] - G.cy; }
       const Xv = genLog(frameAccH, safeDt), hypTravelPx = G.chartId === BAND_ID ? bandMaxTravelPx(G, safeW, safeH, Xv, safeDt) : psuMaxTravel(Xv, safeDt) * effRpx;
-      if (G.chartId === 1) {
+      if (G.chartId === UHP_ID) {
         const eps = Math.max(0.5, 0.01 * G.S), ux = unproject(G, G.cx + eps, G.cy);
         if (ux?.p && Number.isFinite(out[0]) && Number.isFinite(out[1])) {
           const qx = projectInto(G, apply(S, ux.p), [0, 0, 0]);
@@ -621,11 +621,11 @@ export function computeCameraFidelityMotion({
     }
     if (sphereView && prevSphereView) {
       const step = so3StepCenter(sphereView, prevSphereView);
-      const s = Gs.chartId === 1
+      const s = Gs.chartId === STEREO_ID
         ? (Gs.S / Math.max(0.25, 1 + step.pz))
-        : Gs.chartId === 3
+        : Gs.chartId === PROJDISC_ID
           ? (Gs.Rpx / Math.max(0.25, 1 + step.pz))
-          : (Gs.chartId === 2 || Gs.chartId === 4)
+          : (Gs.chartId === PEIRCE_ID || Gs.chartId === LAMBERT_ID)
             ? Gs.originScale
             : Gs.Rpx;
       dx = panDx + step.px * s; dy = panDy - step.py * s; rotRad = step.rotRad; rotPx = step.ang * effRpx;
@@ -715,7 +715,7 @@ export function transportChartPoints({
           A[6] * w0 + A[7] * w1 + A[8] * w2,
         ];
       }
-      if (GsCurr.chartId === 0 && pNext[2] < 0.08) return null;
+      if (GsCurr.chartId === GLOBE_ID && pNext[2] < 0.08) return null;
       projectSphereInto(GsCurr, pNext, outBuf);
       return insideUv(outBuf, safeW, safeH);
     });

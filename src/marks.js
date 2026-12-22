@@ -1,10 +1,11 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { projectEuclidInto } from './euclid-chart.js';
-import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { projectEuclidInto, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './euclid-chart.js';
+import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx, UHP_ID, KLEIN_ID } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID } from './sphere-chart.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -38,27 +39,27 @@ export const markRadius = (k, unit = MARK_UNIT) => Math.max(0.7, Math.min(MARK_M
  */
 export function markRefScale(kind, G, scaleE = 0) {
   if (kind === 'E') {
-    if (!G || G.chartId === 0) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
-    if (G.chartId === 1) return G.Rpx / Math.max(1e-6, G.projR || 2.6);
-    if (G.chartId === 2) {
+    if (!G || G.chartId === PLANE_ID) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
+    if (G.chartId === PROJ_ID) return G.Rpx / Math.max(1e-6, G.projR || 2.6);
+    if (G.chartId === RIEMANN_ID) {
       const vz = G.riemannView ? G.riemannView[8] : 1;
       const maxInv = vz >= 0 ? 1 : 0.5 * (1 + Math.sqrt(Math.max(0, 1 - vz * vz)));
       const fore = vz >= 0 ? 0.82 + 0.18 * vz : 0.82;
       return ((2 * G.Rpx) / Math.max(1e-6, G.stereoR || 2.1)) * maxInv * fore;
     }
-    if (G.chartId === 3) return Math.max(scaleE > 0 ? scaleE : (G.scaleE || 0), G.ringMid / Math.max(1e-6, G.ringKappa || 1));
+    if (G.chartId === RING_ID) return Math.max(scaleE > 0 ? scaleE : (G.scaleE || 0), G.ringMid / Math.max(1e-6, G.ringKappa || 1));
     return scaleE > 0 ? scaleE : (G.scaleE || 0);
   }
   if (kind === 'S') {
-    if (!G || G.chartId === 0) return G && G.Rpx > 0 ? G.Rpx : 0;
-    if (G.chartId === 1) return G.S > 0 ? G.S : 0;
-    if (G.chartId === 2) return G.S > 0 ? 1.25 * G.S : 0;
-    if (G.chartId === 3) return G.Rpx > 0 ? G.Rpx : 0;
+    if (!G || G.chartId === GLOBE_ID) return G && G.Rpx > 0 ? G.Rpx : 0;
+    if (G.chartId === STEREO_ID) return G.S > 0 ? G.S : 0;
+    if (G.chartId === PEIRCE_ID) return G.S > 0 ? 1.25 * G.S : 0;
+    if (G.chartId === PROJDISC_ID) return G.Rpx > 0 ? G.Rpx : 0;
     return G.Rpx > 0 ? 0.5 * G.Rpx : 0;
   }
   if (!G) return 0;
-  if (G.chartId === 1) return Math.max(G.S || 0, (G.y0 || 0) - 0.5 * (G.H || 0));
-  if (G.chartId === 2) return G.Rpx || 0;
+  if (G.chartId === UHP_ID) return Math.max(G.S || 0, (G.y0 || 0) - 0.5 * (G.H || 0));
+  if (G.chartId === KLEIN_ID) return G.Rpx || 0;
   if (G.chartId === BAND_ID) return G.S || 0;
   if (G.chartId === RADIAL_ID) return G.originScale || 0;
   return 0.5 * (G.Rpx || 0);
@@ -96,13 +97,13 @@ export const markPen = (r) => Math.max(0.4, r * 0.22), markFill = (fluid) => (fl
  */
 export function screenScaleAt(kind, G, x, y, scaleE = 0) {
   if (kind === 'E') {
-    if (!G || G.chartId === 0) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
-    if (G.chartId === 1) {
+    if (!G || G.chartId === PLANE_ID) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
+    if (G.chartId === PROJ_ID) {
       const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);
       const r2 = dx * dx + dy * dy;
       return r2 < 1 ? (G.Rpx / Math.max(1e-6, G.projR || 2.6)) * (1 - r2) : 0;
     }
-    if (G.chartId === 2) {
+    if (G.chartId === RIEMANN_ID) {
       const sx = (x - G.cx) / Math.max(1, G.Rpx), sy = (G.cy - y) / Math.max(1, G.Rpx);
       const r2 = sx * sx + sy * sy;
       if (r2 >= 1) return 0;
@@ -111,11 +112,11 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
       const qz = Rv ? Rv[2] * sx + Rv[5] * sy + Rv[8] * sz : sz;
       return (G.Rpx / Math.max(1e-6, G.stereoR || 2.1)) * Math.max(0, 1 + qz) * (0.82 + 0.18 * sz);
     }
-    if (G.chartId === 3) return Math.hypot(x - G.cx, y - G.cy) / Math.max(1e-6, G.ringKappa || 1);
+    if (G.chartId === RING_ID) return Math.hypot(x - G.cx, y - G.cy) / Math.max(1e-6, G.ringKappa || 1);
     return scaleE > 0 ? scaleE : (G.scaleE || 0);
   }
   if (!G) return 0;
-  if (G.chartId === 1) return Math.max(0, G.y0 - y);
+  if (G.chartId === UHP_ID) return Math.max(0, G.y0 - y);
   if (G.chartId === BAND_ID) {
     const d = Math.abs(G.upright ? x - G.cx : y - G.cy) / Math.max(1, G.S);
     return d < 0.5 * Math.PI ? G.S * Math.cos(d) : 0;
@@ -124,7 +125,7 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
   const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);
   const r2 = dx * dx + dy * dy;
   if (r2 >= 1) return 0;
-  return G.chartId === 2 ? G.Rpx * Math.pow(1 - r2, 0.75) : 0.5 * G.Rpx * (1 - r2);
+  return G.chartId === KLEIN_ID ? G.Rpx * Math.pow(1 - r2, 0.75) : 0.5 * G.Rpx * (1 - r2);
 }
 
 /**
@@ -527,7 +528,7 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
-/** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
+/** The dot of a cusp whose horocycle is `rad` px across (its radius, px). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {
@@ -535,7 +536,7 @@ export function cuspInward(G, pt, cx, cy, out) {
   if (G.chartId === BAND_ID) {
     if (G.upright) { ix = pt.up; iy = 0; }
     else iy = pt.up;
-  } else if (G.chartId !== 1) {
+  } else if (G.chartId !== UHP_ID) {
     const dx = cx - pt.x, dy = cy - pt.y, d = Math.hypot(dx, dy);
     if (d > 1e-3) { ix = dx / d; iy = dy / d; }
   }
@@ -713,8 +714,8 @@ export function hypDashBucket(rpxBase) {
 /** Zoom-1 CSS px per hyperbolic unit at the chart origin for chart geometry G. */
 export function hypBasePx(G) {
   if (!G) return 200;
-  if (G.chartId === 1 || G.chartId === BAND_ID) return G.SBase || G.S || 200;
-  if (G.chartId === 2) return G.RpxBase || G.Rpx || 200;
+  if (G.chartId === UHP_ID || G.chartId === BAND_ID) return G.SBase || G.S || 200;
+  if (G.chartId === KLEIN_ID) return G.RpxBase || G.Rpx || 200;
   if (G.chartId === RADIAL_ID) return ((G.RpxBase || G.Rpx || 200) * (G.originScale || 0)) / Math.max(1e-9, G.Rpx || 1) || 200;
   return 0.5 * (G.RpxBase || G.Rpx || 200);
 }
@@ -1128,8 +1129,8 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
     projectEuclidInto(G, [wx, wy, 1], pOut);
     if (!Number.isFinite(pOut[0] + pOut[1])) continue;
     if (pOut[0] < -20 || pOut[0] > W + 20 || pOut[1] < -20 || pOut[1] > H + 20) continue;
-    if ((G.chartId === 1 || G.chartId === 2) && Math.hypot(pOut[0] - G.cx, pOut[1] - G.cy) > G.Rpx) continue;
-    if (G.chartId === 2) {
+    if ((G.chartId === PROJ_ID || G.chartId === RIEMANN_ID) && Math.hypot(pOut[0] - G.cx, pOut[1] - G.cy) > G.Rpx) continue;
+    if (G.chartId === RIEMANN_ID) {
       const sx = (pOut[0] - G.cx) / Math.max(1, G.Rpx), sy = (G.cy - pOut[1]) / Math.max(1, G.Rpx);
       const r2 = sx * sx + sy * sy;
       if (r2 >= 0.995) continue;

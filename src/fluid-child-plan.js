@@ -1,9 +1,9 @@
 // fluid-child-plan.js — where a zoom window of the fluid should stand for the picture as it is: its frame on the surface and
 // its reach, over the visible part of a hyperbolic chart (computeHypChildPlan) or of a spherical one (computeSphereChildPlan).
 
-import { chartGeom, unproject as unprojectHyp, scaleMax, BAND_ID, RADIAL_ID } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax, BAND_ID, RADIAL_ID, KLEIN_ID, UHP_ID } from './chart.js';
 import { radialRho } from './radial-chart.js';
-import { sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
+import { sphereChartGeom, peirceToS2, peirceConformalScale, PEIRCE_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 
@@ -110,7 +110,7 @@ const noWindow = (wantHalfR) => ({ C: I3.slice(), Cinv: I3.slice(), wantHalfR, v
 
 // (a radius of the picture, in the rim's radii, as a radius of Poincare's disc)
 function toDiscR(g, k) {
-  if (g.chartId === 2) return k / (1 + Math.sqrt(1 - k * k));
+  if (g.chartId === KLEIN_ID) return k / (1 + Math.sqrt(1 - k * k));
   return g.chartId === RADIAL_ID ? Math.tanh(radialRho(g.rk, g.ra, Math.min(k, 0.999)) / 2) : k;
 }
 
@@ -159,7 +159,7 @@ function discWindow(g, W, H) {
   // A vanishing sliver can require subtracting two enormous, nearly
   // equal float32 coordinates in the shader. Leave it to the parent.
   if (!center || center.p[2] > 64) return noWindow(.92);
-  const klein = g.chartId === 2, radial = g.chartId === RADIAL_ID;
+  const klein = g.chartId === KLEIN_ID, radial = g.chartId === RADIAL_ID;
   const kMost = klein || radial ? .96 : .92;
   const centered = Math.max(.015, toDiscR(g, Math.min(kMost, .52 * Math.max(W, H) / Math.max(10, g.Rpx))));
   if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) return centredWindow(g, W, H, centered, kMost);
@@ -284,7 +284,7 @@ function bandWindow(g, W, H) {
  */
 export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
-  if (g.chartId === 1 && !g.deep) return uhpWindow(g, W, H);
+  if (g.chartId === UHP_ID && !g.deep) return uhpWindow(g, W, H);
   if (g.chartId === BAND_ID && !g.deep) return bandWindow(g, W, H);
   return discWindow(g, W, H);
 }
@@ -298,7 +298,7 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom);
   const inverse = screenToWorld(view);
   let Lscr, e1Scr, e2Scr;
-  if (g.chartId === 2) {
+  if (g.chartId === PEIRCE_ID) {
     Lscr = peirceToS2(-g.ox, -g.oy);
     const eps = 1e-3;
     const px = peirceToS2(-g.ox + eps, -g.oy);
@@ -326,16 +326,16 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   ];
 
   let wantHalfR;
-  if (g.chartId === 0) {
+  if (g.chartId === GLOBE_ID) {
     const ux = Math.min(0.95, (0.52 * W) / Math.max(10, g.Rpx));
     const uy = Math.min(0.95, (0.52 * H) / Math.max(10, g.Rpx));
     const uMax = Math.max(ux, uy);
     wantHalfR = uMax / (1 + Math.sqrt(Math.max(1e-4, 1 - uMax * uMax)));
-  } else if (g.chartId === 1) {
+  } else if (g.chartId === STEREO_ID) {
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, g.S);
-  } else if (g.chartId === 3) {
+  } else if (g.chartId === PROJDISC_ID) {
     wantHalfR = Math.min(0.95, (0.52 * Math.max(W, H)) / Math.max(10, g.Rpx));
-  } else if (g.chartId === 4) {
+  } else if (g.chartId === LAMBERT_ID) {
     const uMax = Math.min(0.95, (0.52 * Math.max(W, H)) / Math.max(10, g.Rpx));
     wantHalfR = uMax / Math.sqrt(Math.max(1e-4, 1 - uMax * uMax));
   } else {
@@ -345,10 +345,10 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, 2 * sc);
   }
   wantHalfR = Math.max(0.015, Math.min(0.92, wantHalfR));
-  const originScale = g.chartId === 0
+  const originScale = g.chartId === GLOBE_ID
     ? g.Rpx
-    : (g.chartId === 1
+    : (g.chartId === STEREO_ID
       ? g.S * 0.5
-      : ((g.chartId === 3 || g.chartId === 4) ? 0.5 * g.Rpx : g.S * peirceConformalScale(Lscr)));
+      : ((g.chartId === PROJDISC_ID || g.chartId === LAMBERT_ID) ? 0.5 * g.Rpx : g.S * peirceConformalScale(Lscr)));
   return { B, lookDir: L, e1, e2, wantHalfR, originScale, Gs: g };
 }

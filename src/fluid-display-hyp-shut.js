@@ -1,7 +1,7 @@
 // fluid-display-hyp-shut.js — a frame of the hyperbolic plane that moves: one sharp picture averaged along the isometry of
 // the step in two or three passes, or, where those cannot run, every moment folded in one.
 
-import { BAND_ID } from './chart.js';
+import { BAND_ID, UHP_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
@@ -68,7 +68,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
   gl.uniform1i(u.uTaps, nTaps);
   gl.uniform1f(u.uOpen, p.open);
   gl.uniform1f(u.uTurn, p.turn);
-  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && G.chartId !== 1 && G.chartId !== BAND_ID ? before?.zoomLogDelta || 0 : 0);
+  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && G.chartId !== UHP_ID && G.chartId !== BAND_ID ? before?.zoomLogDelta || 0 : 0);
   if (u.uZoomOffset != null && nTaps > 1) {
     if (G.deep) {
       gl.uniform2f(u.uZoomOffset, frame.W * 0.5 - (before?.zoomOffsetX || 0), frame.H * 0.5 - (before?.zoomOffsetY || 0));
@@ -148,7 +148,7 @@ function measureHypFlow(frame, M, f) {
   // Always measure the exposed step. Halving a double turn's chord can
   // make a half turn look stationary and disable the flow passes entirely.
   const sShort = flowShortPassesS;
-  const radial = f.radial = shut && G.chartId !== 1 && G.chartId !== BAND_ID ? before.zoomLogDelta || 0 : 0;
+  const radial = f.radial = shut && G.chartId !== UHP_ID && G.chartId !== BAND_ID ? before.zoomLogDelta || 0 : 0;
   sShort.G = G; sShort.fastTouchShut = frame.fastTouchShut;
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
   f.tabletUhpFlow = tabletUhpFlow; f.shortPasses = shortPasses;
@@ -230,7 +230,7 @@ function planHypPasses(ctx, frame, f) {
 // What the flow's program is told once a frame. Gives whether its passes can keep to the disc's own mesh.
 function bindFlowProgram(ctx, frame, F, f, fu) {
   const { W, H, cx, cy, Rpx, curDpr, G, before } = frame, { radial } = f;
-  const gl = ctx.gl, isUhpF = G.chartId === 1 || G.chartId === BAND_ID;
+  const gl = ctx.gl, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID;
   // The disc and Klein flows stay inside the disc. Clamping a tap to the
   // viewport also stays inside when the centre is on screen. Leave room
   // for the final AA edge and two bilinear reads at the active resolution.
@@ -264,7 +264,7 @@ function runHypPasses(ctx, frame, F, f, p) {
   const { W, H, wPx, hPx, G } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
-  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === 1 || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
+  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu);
 

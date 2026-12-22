@@ -4,8 +4,9 @@
 
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
-import { EUCLID_CHART_IDS } from './euclid-chart.js';
+import { EUCLID_CHART_IDS, PROJ_ID, RIEMANN_ID, RING_ID, PLANE_ID } from './euclid-chart.js';
 import { combine3, wrapPi } from './gl-math.js';
+import { PROJDISC_ID, LAMBERT_ID, PEIRCE_ID, SPHERE_CHART_IDS, GLOBE_ID } from './sphere-chart.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -67,13 +68,13 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const getSphereGeom = () => {
     if (sphereGeom) return sphereGeom();
     const sc = D.sphereChart || 'globe';
-    const chartId = sc === 'stereo' ? 1 : sc === 'peirce' ? 2 : sc === 'projdisc' ? 3 : sc === 'lambert' ? 4 : 0;
+    const chartId = SPHERE_CHART_IDS[sc] ?? GLOBE_ID;
     const R = getRpx();
-    return { chart: sc, chartId, Rpx: R, S: R, originScale: chartId === 3 || chartId === 4 ? 0.5 * R : R };
+    return { chart: sc, chartId, Rpx: R, S: R, originScale: chartId === PROJDISC_ID || chartId === LAMBERT_ID ? 0.5 * R : R };
   };
   const getEuclidGeom = () => (euclidGeom ? euclidGeom() : {
     chart: D.euclidChart || 'plane',
-    chartId: EUCLID_CHART_IDS[D.euclidChart] ?? 0,
+    chartId: EUCLID_CHART_IDS[D.euclidChart] ?? PLANE_ID,
     originScale: D.scaleE,
     Rpx: getRpx(),
     ringMid: 0.54 * getRpx(),
@@ -83,7 +84,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const ringMid = (Ge) => Ge.ringMid || 0.54 * getRpx();
   /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (in its square chart: anywhere). */
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
-  const spherePx = (Gs) => (Gs.chartId === 2 ? Gs.S : Gs.originScale || getRpx());
+  const spherePx = (Gs) => (Gs.chartId === PEIRCE_ID ? Gs.S : Gs.originScale || getRpx());
 
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const BAND_EDGE = 1.5;
@@ -98,7 +99,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     }
     const Ge = bentGeom();
     if (Ge) {
-      if (Ge.chartId === 1) {
+      if (Ge.chartId === PROJ_ID) {
         const dx = x - getCx(), dy = y - getCy(), maxR = 0.96 * Ge.Rpx, r = Math.hypot(dx, dy);
         if (r > maxR && r > 1e-9) {
           const sc = maxR / r;
@@ -107,14 +108,14 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
         }
         return at.z;
       }
-      if (Ge.chartId === 2) {
+      if (Ge.chartId === RIEMANN_ID) {
         if (at.s2) return at.s2;
         const ux = (x - getCx()) / Ge.Rpx, uy = -(y - getCy()) / Ge.Rpx;
         const r2 = ux * ux + uy * uy;
         if (r2 >= 1) { const r = Math.sqrt(r2) || 1; return [ux / r, uy / r, 0]; }
         return [ux, uy, Math.sqrt(1 - r2)];
       }
-      if (Ge.chartId === 3) {
+      if (Ge.chartId === RING_ID) {
         return [Number.isFinite(at.ringTheta) ? at.ringTheta : Math.atan2(x - getCx(), -(y - getCy())), 0];
       }
     }
@@ -328,7 +329,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     }
     if (D.kind !== 'H') {
       const Ge = bentGeom(), sc = planePx(Ge);
-      onPan([0, 0], Ge && Ge.chartId === 3 ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
+      onPan([0, 0], Ge && Ge.chartId === RING_ID ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
       return;
     }
     const G = geom();

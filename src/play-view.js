@@ -11,7 +11,7 @@
 //   goSpeed(line)               Play's pace along it, in units a second
 
 import { isHalfPlane } from './plan-pattern.js';
-import { RING_KAPPA } from './euclid-chart.js';
+import { RING_KAPPA, RIEMANN_ID, PLANE_ID, RING_ID } from './euclid-chart.js';
 import { exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
 import { flowAt } from './play-keep.js';
@@ -19,6 +19,8 @@ import { inv } from './hyp.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
+import { UHP_ID } from './chart.js';
+import { PEIRCE_ID } from './sphere-chart.js';
 
 const round9 = (v) => {
   const r = Math.round(v * 1e9) / 1e9;
@@ -38,7 +40,7 @@ export function playCacheKey(m, chartKind, uhpAngle = 0) {
 }
 
 /** Riemann's sphere as a flat picture's geometry has it turned; null on another chart. */
-const riemannViewIn = (ge) => (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9 ? ge.riemannView : null);
+const riemannViewIn = (ge) => (ge && ge.chartId === RIEMANN_ID && Array.isArray(ge.riemannView) && ge.riemannView.length === 9 ? ge.riemannView : null);
 
 /** A number of pixels, or 0 for none. */
 const orNone = (px) => (px > 0 ? px : 0);
@@ -52,14 +54,14 @@ function pxHyperbolic(pv, line) {
 function timesMiddle(G, line) {
   if (line && line.horo && line.X) return Math.max(1e-4, line.X[2]);
   if (line && line.orbit && line.p) return Math.max(0.5, Math.hypot(line.p[0], line.p[1]));
-  if (!(G && G.chartId !== 1 && line && line.F && !line.lead)) return 1;
+  if (!(G && G.chartId !== UHP_ID && line && line.F && !line.lead)) return 1;
   const fl = flowAt(line.F, line.Fi || inv(line.F)), sp = Math.hypot(fl[0], fl[1]);
   return Number.isFinite(sp) && sp > 1 ? sp : 1;
 }
 
 function pxRound(pv, line) {
   const Gs = pv.sphereGeom;
-  if (Gs && Gs.chartId === 2) return orNone(line && !line.pan ? Gs.originScale : Gs.S);
+  if (Gs && Gs.chartId === PEIRCE_ID) return orNone(line && !line.pan ? Gs.originScale : Gs.S);
   return orNone(Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale);
 }
 
@@ -116,11 +118,11 @@ export function createPlayView({ deps, state }) {
   }
 
   function pxFlat(m, pv, line) {
-    const Ge = pv.euclidGeom, onChart = !!Ge && Ge.chartId !== 0;                // (the plane itself is chart 0)
+    const Ge = pv.euclidGeom, onChart = !!Ge && Ge.chartId !== PLANE_ID;                // (the plane itself is chart 0)
     const scale = orNone(onChart ? Ge.originScale : pv.scaleE);
     if (line && line.orbit && line.orbitAt) return scale && scale * Math.max(0.5, Math.hypot(line.orbitAt[0], line.orbitAt[1]));
-    if (onChart && Ge.chartId === 3) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
-    if (!deps.isRosette(m) || (onChart && Ge.chartId !== 2)) return scale;
+    if (onChart && Ge.chartId === RING_ID) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
+    if (!deps.isRosette(m) || (onChart && Ge.chartId !== RIEMANN_ID)) return scale;
     return onChart ? orNone(0.55 * Ge.Rpx) : orNone(0.5 * pv.Rpx);
   }
 

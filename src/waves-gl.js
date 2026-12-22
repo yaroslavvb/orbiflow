@@ -19,8 +19,8 @@
 //   createWavesGL(overlayCanvas) -> { canvas, isActive(), setVisible(on), render(args), redraw(), stats() }
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
 
-import { PEIRCE_GLSL } from './sphere-chart.js';
-import { BAND_ID } from './chart.js';
+import { PEIRCE_GLSL, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './sphere-chart.js';
+import { BAND_ID, UHP_ID } from './chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
@@ -33,6 +33,7 @@ import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
+import { RIEMANN_ID } from './euclid-chart.js';
 
 const MAX_WALLS = 48;
 const INKS = JET_INKS.length;
@@ -1031,7 +1032,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(scratchB));
       const d0 = Math.acosh(Math.max(1, scratchB[8]));
       const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
-      return (d0 + dRot) * (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx);
+      return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx);
     }
     if (domain.kind === 'E') {
       const Ge = view.euclidGeom, Vi = picToDom.Vi, Vb = bef.Vi || Vi;
@@ -1044,7 +1045,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
       const rvPrev = bef.riemannView || DEFAULT_RIEMANN;
       gl.uniformMatrix3fv(bu.uPrevRiemannT, false, toColMajor3(rvPrev, mat2));
-      const scE = (Ge && Ge.chartId === 2 && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
+      const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
       return Math.max(dPan + dRot, turnAngle((Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
@@ -1058,7 +1059,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     mul3(Vb, toColMajor3(V, scratchA), mat);
     gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
     const panPx = Math.hypot(Gs.ox - prevPan[0], Gs.oy - prevPan[1]) * Gs.S;
-    return Math.max(turnAngle(V, Vb) * (Gs.chartId === 0 ? Gs.Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S)), panPx);
+    return Math.max(turnAngle(V, Vb) * (Gs.chartId === GLOBE_ID ? Gs.Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S)), panPx);
   }
 
   const api = {
@@ -1120,7 +1121,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
 
       // ---- this moment's rings
       const packed = packWaves(set, args.t === undefined ? null : args.t, A, B, C, D);
-      const globeView = K === 'S' && view.sphereGeom.chartId === 0 ? picToDom.view : null;
+      const globeView = K === 'S' && view.sphereGeom.chartId === GLOBE_ID ? picToDom.view : null;
       const count = uploadRings(packed, globeView);
       gl.uniform1i(u.uCount, count);
       const drawDpr = drawW / W;

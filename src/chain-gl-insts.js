@@ -2,7 +2,7 @@
 // written, the inks, a program bound to the chart, and which tiles a picture need not draw.
 
 import { glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk } from './marks.js';
-import { projectInto, BAND_ID } from './chart.js';
+import { projectInto, BAND_ID, UHP_ID, DISC_ID, KLEIN_ID } from './chart.js';
 import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { rgbaOverGroundToLin, parseCssColor } from './chain-gl-geom.js';
@@ -39,7 +39,7 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
 
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
-  if (!isEuclid && G.chartId !== 1 && G.chartId !== BAND_ID && sceneR > 2.5 && !open) {
+  if (!isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID && sceneR > 2.5 && !open) {
     gl.uniform2f(uFadeZ, Math.cosh(sceneR - 0.65), Math.cosh(sceneR - 0.03));
   } else {
     gl.uniform2f(uFadeZ, 0.0, 0.0);
@@ -75,7 +75,7 @@ export function drawConeInsts(ctx, frame, count, clipRim, isEuclid = frame.isEuc
 
 export function writeInstMat3(buf, idx, T, G = null) {
   const o = idx * 9;
-  if (G && G.chartId === 1 && !G.deep) {
+  if (G && G.chartId === UHP_ID && !G.deep) {
     // Rotate into the UHP frame and form den = pz - ry in float64 so Float32
     // projection in PROJ_GLSL avoids catastrophic cancellation near UHP infinity.
     const cosA = G.cosA ?? 1, sinA = G.sinA ?? 0;
@@ -104,8 +104,8 @@ export function writeConeInst(buf, idx, px, py, r, sw, fill, stroke, nn = 0, ang
 export function cullHypBall(frame, entry, T, minScale, pad = 0) {
   const { G, W, isDisc, isUhp, isBand, isKlein, useCull } = frame;
   if (!useCull || frame.isEuclid || G?.deep || T[8] < 1) return 0;
-  const chartId = isUhp ? 1 : isKlein ? 2 : isDisc ? 0 : G?.chartId;
-  if (chartId !== 0 && chartId !== 1 && chartId !== 2 && chartId !== BAND_ID) return 0;
+  const chartId = isUhp ? UHP_ID : isKlein ? KLEIN_ID : isDisc ? DISC_ID : G?.chartId;
+  if (chartId !== DISC_ID && chartId !== UHP_ID && chartId !== KLEIN_ID && chartId !== BAND_ID) return 0;
   const p0x = T[2], p0y = T[5], p0z = T[8];
   const H = frame.H ?? G.H;
   const hasBox = Number.isFinite(W) && W > 0 && Number.isFinite(H) && H > 0;
@@ -133,7 +133,7 @@ export function cullHypBall(frame, entry, T, minScale, pad = 0) {
     }
     return k0;
   }
-  if (chartId === 0) {
+  if (chartId === DISC_ID) {
     const k0 = G.Rpx / (1 + p0z);
     if (k0 * entry.maxScaleMul <= minScale) return -1;
     if (hasBox) {
@@ -144,7 +144,7 @@ export function cullHypBall(frame, entry, T, minScale, pad = 0) {
     }
     return k0;
   }
-  if (chartId === 2) {
+  if (chartId === KLEIN_ID) {
     const k0 = G.Rpx / Math.max(1, p0z);
     if (k0 * entry.maxScaleMul <= minScale) return -1;
     if (hasBox) {

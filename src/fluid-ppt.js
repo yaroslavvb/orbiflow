@@ -1,13 +1,10 @@
 // fluid-ppt.js — how far the fluid's texels are stretched on the screen, in pixels per texel (PPT): sampled over the visible
 // part of the picture in every chart, with the zoom window that lies over it.
 
-import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID, RADIAL_ID } from './chart.js';
-import { sphereChartGeom, sphereScaleAt, peirceToS2 } from './sphere-chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID, RADIAL_ID, UHP_ID, KLEIN_ID, DISC_ID } from './chart.js';
+import { sphereChartGeom, sphereScaleAt, peirceToS2, GLOBE_ID, LAMBERT_ID, PEIRCE_ID, PROJDISC_ID, STEREO_ID } from './sphere-chart.js';
 import {
-  euclidChartGeom,
-  euclidSubtype,
-  unprojectEuclid,
-  euclidScaleAt,
+  euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt, RING_ID,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
 import { visibleDisc, HYP_CHILD_FEATHER, hypToLocalUhp, screenToWorld } from './fluid-child-plan.js';
@@ -86,7 +83,7 @@ function foldHyperboloidQ(qPic, M, walls, maxFoldSteps, wallCount = walls?.lengt
 // fold. Leave the adaptive resolution grid and its decisions alone.
 const edgeRows = [0.05, 0.5, 0.85, 0.95, 0.99];
 export function sampleUhpFold(G, M, walls, wallCount, inradiusCosh, maxSteps, periodPx) {
-  if (G?.chartId !== 1 || !(G.W >= 4 && G.H >= 4 && G.S > 0) || !M ||
+  if (G?.chartId !== UHP_ID || !(G.W >= 4 && G.H >= 4 && G.S > 0) || !M ||
       !Number.isInteger(wallCount) || !(wallCount > 0 && wallCount <= walls?.length) ||
       !(inradiusCosh >= 1 && Number.isFinite(inradiusCosh)) || !Number.isInteger(maxSteps) ||
       maxSteps < 1 || !Number.isFinite(periodPx) || periodPx < 0) return null;
@@ -168,7 +165,7 @@ function placeOnHyp(G, sx, sy) {
     at.pxPerHyp = G.deep ? deepPxPerHyp(G.deep, sx - 0.5 * G.W, sy - 0.5 * G.H) : scaleMax(G, hit.p);
     return at;
   }
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     if (sy < 2 || sy >= G.y0 - 2) return null;
     const u = (sx - G.cx) / G.S;
     const v = Math.max(0.02, (G.y0 - sy) / G.S);
@@ -192,7 +189,7 @@ function placeOnHyp(G, sx, sy) {
   const y = -(sy - G.cy) / G.Rpx;
   const r2 = x * x + y * y;
   if (r2 >= 0.9995) return null;
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     const pz = 1 / Math.sqrt(1 - r2);
     at.q = [x * pz, y * pz, pz];
     // Radial: d_px / (Rpx * (1 - r^2)), Tangential: d_px / (Rpx * sqrt(1 - r^2)); tangential yields larger px/hyp (worstPpt).
@@ -217,7 +214,7 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     const inv = 1 / (1 + Math.max(1, qDom[2]));
     zx = qDom[0] * inv;
     zy = qDom[1] * inv;
-  } else if (G.chartId === 0) {
+  } else if (G.chartId === DISC_ID) {
     zx = (sx - G.cx) / G.Rpx;
     zy = -(sy - G.cy) / G.Rpx;
   }
@@ -237,12 +234,12 @@ export function cubeStepCss(g, inverse, p, world, faceRes, scale) {
   const i = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
   const a = world[i], z = p[2];
   const step = 2 * Math.abs(a) * scale / faceRes;
-  if (g.chartId !== 0 && g.chartId !== 4) return step;
+  if (g.chartId !== GLOBE_ID && g.chartId !== LAMBERT_ID) return step;
   // The two eigenvalues of the projected face's squared Jacobian
   // follow from its trace and determinant. Work in units of chart scale.
   const h = inverse[3 * i + 2] - z * a;
   let trace = a * a + z * z + h * h, det = a * a * z * z;
-  if (g.chartId === 4) {
+  if (g.chartId === LAMBERT_ID) {
     const k2 = (1 + z) / 2;
     if (k2 >= 1 - 1e-12) return step;
     const radial2 = h * h / (1 - z * z);
@@ -305,7 +302,7 @@ function spherePptGrid(chart, opts) {
       const texRadChild = ((2 * scChild.halfR) / scChild.dyeRes) * lamS;
       if (spacing) {
         const weight = sphereDyeCoverage(extent / (2 * scChild.halfR), scChild.blendWeight ?? 1);
-        const childStep = texRadChild * scale * (Gs.chartId === 4 ? Math.sqrt(2 / (1 + pScr[2])) : 1);
+        const childStep = texRadChild * scale * (Gs.chartId === LAMBERT_ID ? Math.sqrt(2 / (1 + pScr[2])) : 1);
         const last = spacing.length - 1;
         spacing[last] += (childStep - spacing[last]) * weight;
       }
@@ -316,21 +313,21 @@ function spherePptGrid(chart, opts) {
     return parentPpt;
   };
 
-  const centerPScr = Gs.chartId === 2 ? peirceToS2(-Gs.ox, -Gs.oy) : [0, 0, 1];
+  const centerPScr = Gs.chartId === PEIRCE_ID ? peirceToS2(-Gs.ox, -Gs.oy) : [0, 0, 1];
   const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
   const centerSpacing = spacing?.pop();
   for (let iy = 0; iy < gridN; iy++) {
     for (let ix = 0; ix < gridN; ix++) {
       let sx, sy, p;
-      if (Gs.chartId === 0 || Gs.chartId === 3 || Gs.chartId === 4) {
+      if (Gs.chartId === GLOBE_ID || Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID) {
         const uy = -0.88 + (1.76 * iy) / (gridN - 1), ux = -0.88 + (1.76 * ix) / (gridN - 1);
         const r2 = ux * ux + uy * uy;
         if (r2 >= 0.92) continue;
         sx = Gs.cx + ux * Gs.Rpx; sy = Gs.cy - uy * Gs.Rpx;
         if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
-        if (Gs.chartId === 0) {
+        if (Gs.chartId === GLOBE_ID) {
           p = [ux, uy, Math.sqrt(1 - r2)];
-        } else if (Gs.chartId === 3) {
+        } else if (Gs.chartId === PROJDISC_ID) {
           const inv = 1 / (1 + r2);
           p = [2 * ux * inv, 2 * uy * inv, (1 - r2) * inv];
         } else {
@@ -339,7 +336,7 @@ function spherePptGrid(chart, opts) {
         }
       } else {
         sy = ((iy + 0.5) / gridN) * H; sx = ((ix + 0.5) / gridN) * W;
-        if (Gs.chartId === 1) {
+        if (Gs.chartId === STEREO_ID) {
           const u = (sx - Gs.cx) / Gs.S, v = -(sy - Gs.cy) / Gs.S, r2 = u * u + v * v, inv = 1 / (1 + r2);
           p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
         } else {
@@ -379,7 +376,7 @@ function flatPptGrid(domain, chart, opts) {
     const xm0 = Vi[0] * wx + Vi[1] * wy + Vi[2], xm1 = Vi[3] * wx + Vi[4] * wy + Vi[5];
     // On the ring every angular copy samples the same complete ink
     // period. The solver can still be holding a flat strip while fading.
-    const wrapped = Ge.chartId === 3 && eMax < 0.85 * ec.span;
+    const wrapped = Ge.chartId === RING_ID && eMax < 0.85 * ec.span;
     if ((wrapped || (xm0 >= ec.originX + 0.02 * ec.span && xm0 <= ec.originX + 0.98 * ec.span)) &&
         xm1 >= ec.originY + 0.02 * ec.span && xm1 <= ec.originY + 0.98 * ec.span) {
       return blendWithChildPpt(parentPpt, (ec.span / ec.dyeRes) * sc * dpr, ec.blendWeight ?? 1);
@@ -389,8 +386,8 @@ function flatPptGrid(domain, chart, opts) {
 
   // The centre of the ring is a hole. Measure at its middle radius,
   // and omit points beyond the two rims when estimating screen pitch.
-  const centerUnp = unprojectEuclid(Ge, Ge.cx, Ge.cy - (Ge.chartId === 3 ? Ge.ringMid : 0));
-  const centerPpt = Ge.chartId === 3
+  const centerUnp = unprojectEuclid(Ge, Ge.cx, Ge.cy - (Ge.chartId === RING_ID ? Ge.ringMid : 0));
+  const centerPpt = Ge.chartId === RING_ID
     ? evalEuclidSample(centerUnp, Ge.ringMid / Ge.ringKappa)
     : evalEuclidSample(centerUnp, centerUnp ? euclidScaleAt(Ge, centerUnp.p) : Ge.originScale);
 
@@ -399,7 +396,7 @@ function flatPptGrid(domain, chart, opts) {
     for (let ix = 0; ix < gridN; ix++) {
       const sx = ((ix + 0.5) / gridN) * W;
       const unp = unprojectEuclid(Ge, sx, sy);
-      if (Ge.chartId === 3 && unp && Math.abs(Vi[3] * unp.p[0] + Vi[4] * unp.p[1] + Vi[5]) > (domain.stripHalf || 1.5)) continue;
+      if (Ge.chartId === RING_ID && unp && Math.abs(Vi[3] * unp.p[0] + Vi[4] * unp.p[1] + Vi[5]) > (domain.stripHalf || 1.5)) continue;
       const sc = unp ? euclidScaleAt(Ge, unp.p) : 0;
       if (sc > 0) samples.push({ sx, sy, ppt: evalEuclidSample(unp, sc) });
     }
@@ -426,7 +423,7 @@ function hypPptGrid(domain, chart, opts) {
         samples: [],
       }
     : null;
-  const flatRim = G.chartId === 1 || G.chartId === BAND_ID;
+  const flatRim = G.chartId === UHP_ID || G.chartId === BAND_ID;
   const clipped = !flatRim && (G.cx - G.Rpx < 0 || G.cx + G.Rpx > W || G.cy - G.Rpx < 0 || G.cy + G.Rpx > H);
   // A deep zoom about a pointer can leave every sample of the full disc
   // outside the picture. Measure the visible crop in screen coordinates,
@@ -435,12 +432,12 @@ function hypPptGrid(domain, chart, opts) {
   if (clipped && !crop) return { centerPpt: 0, worstPpt: 0, samples };
   const { left, right, top, bottom } = crop || {};
   const centerX = clipped ? (left + right) / 2 : G.cx;
-  const centerY = clipped ? (top + bottom) / 2 : G.chartId === 1 ? G.y0 - G.S : G.cy;
+  const centerY = clipped ? (top + bottom) / 2 : G.chartId === UHP_ID ? G.y0 - G.S : G.cy;
   const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
   const centerPpt = (rawCenter ?? (clipped ? 0 : texDisc * 2 * G.originScale)) * dpr;
   const centerFlow = flow?.ppt;
 
-  const yTop = 4, yBot = G.chartId === BAND_ID ? H - 4 : G.chartId === 1 ? Math.max(8, Math.min(H - 4, G.y0 - 4)) : 0;
+  const yTop = 4, yBot = G.chartId === BAND_ID ? H - 4 : G.chartId === UHP_ID ? Math.max(8, Math.min(H - 4, G.y0 - 4)) : 0;
   for (let iy = 0; iy < gridN; iy++) {
     for (let ix = 0; ix < gridN; ix++) {
       let sx, sy;

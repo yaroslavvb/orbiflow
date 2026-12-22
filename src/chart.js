@@ -52,8 +52,8 @@ export const CHART_NAMES = {
   area: 'Equal-area disc',
   soft: 'Soft disc',
 };
-/** The chart's number in chartGeom and in the shaders (3 is the flat plane there). */
-export const BAND_ID = 4;
+/** A chart's number in chartGeom (`G.chartId`) and in the shaders, `uChart` (3 is the flat plane there). The flat charts and the sphere's have numbers of their own: euclid-chart.js, sphere-chart.js. */
+export const DISC_ID = 0, UHP_ID = 1, KLEIN_ID = 2, BAND_ID = 4;
 /** The radial charts' number there, all four: which of them, and its number, are G.rk and G.ra (the shaders' uRadial). */
 export const RADIAL_ID = 5;
 export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
@@ -264,7 +264,7 @@ export function defaultUhpAngle(m) {
 export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 0, panY = 0, deep = null) {
   const c = normChart(chart);
   const rk = radialIndex(c);
-  const chartId = c === 'uhp' ? 1 : c === 'klein' ? 2 : c === 'band' ? BAND_ID : rk >= 0 ? RADIAL_ID : 0;
+  const chartId = c === 'uhp' ? UHP_ID : c === 'klein' ? KLEIN_ID : c === 'band' ? BAND_ID : rk >= 0 ? RADIAL_ID : DISC_ID;
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
   const cx = fw / 2 + (!straightRim(c) && Number.isFinite(panX) ? panX : 0);
   const cy = H / 2 + (!straightRim(c) && Number.isFinite(panY) ? panY : 0);
@@ -338,7 +338,7 @@ export function chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom = 1, deep =
  */
 export function projectInto(G, p, out) {
   if (G.deep) return deepProjectInto(G.deep, G.W, G.H, p, out);
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const rx = G.cosA * p[0] - G.sinA * p[1];
     const ry = G.sinA * p[0] + G.cosA * p[1];
     const k = G.S / Math.max(1e-9, p[2] - ry);
@@ -347,7 +347,7 @@ export function projectInto(G, p, out) {
     out[2] = k;
     return out;
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     const z = Math.max(1, p[2]);
     const invZ = 1 / z;
     out[0] = G.cx + G.Rpx * p[0] * invZ;
@@ -410,10 +410,10 @@ export function scaleMax(G, p) {
     deepProjectInto(G.deep, G.W, G.H, p, tmp);
     return Math.max(0.12, deepPixelScale(G.deep, G.W, G.H, tmp[0], tmp[1]));
   }
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     return G.S / Math.max(1e-6, p[2] - (G.sinA * p[0] + G.cosA * p[1]));
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     return G.Rpx / Math.max(1, p[2]);
   }
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + p[1] * p[1]);
@@ -429,7 +429,7 @@ export function scaleMax(G, p) {
  * chart that keeps angles has one scale, twice; Klein's disc and the radial views have two.
  */
 export function scalesAt(G, p, out = [0, 0]) {
-  if (G.chartId === 2 && !G.deep) {
+  if (G.chartId === KLEIN_ID && !G.deep) {
     const z = Math.max(1, p[2]);
     out[0] = G.Rpx / (z * z); out[1] = G.Rpx / z;
     return out;
@@ -475,11 +475,11 @@ function atUhp(G, u, v) {
  */
 export function unproject(G, x, y) {
   if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, false);
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const v = (G.y0 - y) / G.S;
     return v > 0.004 ? atUhp(G, (x - G.cx) / G.S, v) : null;
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     const kx = (x - G.cx) / G.Rpx;
     const ky = -(y - G.cy) / G.Rpx;
     const r2 = kx * kx + ky * ky;
@@ -520,7 +520,7 @@ export function unproject(G, x, y) {
 export function unprojectNearRim(G, x, y, padPx = 8) {
   if (!G) return null;
   if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, true);
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     if (!(G.S > 0) || x < -padPx || x > G.W + padPx) return null;
     const v = (G.y0 - y) / G.S;
     return v > 0.004 || v < -padPx / G.S ? null : atUhp(G, (x - G.cx) / G.S, 0.005);
@@ -548,7 +548,7 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
     const p = [u * sh, v * sh, Math.cosh(rho)];
     return { z: toDisc(p), p };
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     if (r2 < 0.9998 || r2 > lim * lim) return null;
     const s = Math.sqrt(0.9997 / r2);
     const kx = u * s, ky = v * s;
@@ -566,7 +566,7 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
  * Project an ideal boundary null vector X (X[2] > 0) into chart screen info { x, y, atInf, rad, ... }.
  */
 export function projectIdeal(G, X) {
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const rx = G.cosA * X[0] - G.sinA * X[1];
     const ry = G.sinA * X[0] + G.cosA * X[1];
     const den = X[2] - ry;
@@ -591,7 +591,7 @@ export function projectIdeal(G, X) {
     const near = Math.log(Math.max(1, X[2]));
     const rNear = near < radialSeen(G) || !radialEnds(G.rk) ? Math.min(1, radialR(G.rk, G.ra, near)) : 1;
     rad = (G.Rpx * (1 - rNear)) / 2;
-  } else rad = G.chartId === 2 ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
+  } else rad = G.chartId === KLEIN_ID ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
   const dl = Math.hypot(X[0], X[1]) || 1;
   return { x: G.cx + (G.Rpx * X[0]) / dl, y: G.cy - (G.Rpx * X[1]) / dl, atInf: false, rad };
 }
@@ -662,7 +662,7 @@ export function bandReachSeen(G, x, y, k, r, pad = 0) {
 /** How far the picture's farthest corner lies from the middle, on the disc and on Klein's chart: Infinity where it lies outside them. */
 export function cornerRadius(G) {
   if (G.deep) return deepCornerRadius(G.deep, G.W, G.H);
-  if (G.chartId === 1) return Infinity;
+  if (G.chartId === UHP_ID) return Infinity;
   if (G.chartId === BAND_ID) {
     const y = (G.upright ? Math.max(G.cx, G.W - G.cx) : Math.max(G.cy, G.H - G.cy)) / G.S;
     const x = (G.upright ? Math.max(G.cy, G.H - G.cy) : Math.max(G.cx, G.W - G.cx)) / G.S;
@@ -670,7 +670,7 @@ export function cornerRadius(G) {
   }
   const r = farCorner(G) / G.Rpx;
   if (G.chartId === RADIAL_ID) return r < 0.99 ? radialRho(G.rk, G.ra, r) : (radialEnds(G.rk) ? G.ra : Infinity);
-  return r < 0.99 ? (G.chartId === 2 ? 1 : 2) * Math.atanh(r) : Infinity;
+  return r < 0.99 ? (G.chartId === KLEIN_ID ? 1 : 2) * Math.atanh(r) : Infinity;
 }
 
 /**
@@ -740,7 +740,7 @@ const RADIAL_VIEW_MOST = 9;
  */
 export function viewRadius(G) {
   if (G.deep) return deepViewRadius(G.deep, G.W, G.H);
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const uMax = G.W / (2 * G.S);
     const vMinRes = 3.2 / G.S;
     const vMinScr = G.y0 > G.H ? ((G.y0 - G.H) / G.S) * 0.65 : 0;
@@ -768,7 +768,7 @@ export function viewRadius(G) {
     }
     return Math.min(RADIAL_VIEW_MOST, Math.max(1.8, far));
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     const zRes = Math.max(1.5, G.Rpx / 3.2);
     const kCorner = farCorner(G) / G.Rpx;
     if (kCorner < 0.96) {
@@ -795,7 +795,7 @@ export function sightOf(G, half, bandMin = 0.6) {
     const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
     return Math.min(6.6, Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)));
   }
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const uMax = G.W / (2 * G.S);
     return Math.acosh(Math.max(1.01, ((1 + uMax * uMax) * half * G.S) / bandMin));
   }
@@ -808,7 +808,7 @@ export function sightOf(G, half, bandMin = 0.6) {
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (wide(mid) < bandMin) hi = mid; else lo = mid; }
     return Math.max(0.1, lo);
   }
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     return Math.acosh(Math.max(1.01, (2 * half * G.Rpx) / bandMin));
   }
   return Math.acosh(Math.max(1.01, (2 * half * G.Rpx) / bandMin - 1));
@@ -830,7 +830,7 @@ export function funnelView(G, n, Rpx, out) {
     // In local deep UHP coordinates, act as a UHP view with scale = vRefPx
     a = n[2] - n[1];
     rho = Math.max(1, G.deep.vRefPx) / Math.max(1e-9, Math.abs(a));
-  } else if (G.chartId === 1) {
+  } else if (G.chartId === UHP_ID) {
     a = n[2] - (G.sinA * n[0] + G.cosA * n[1]);
     rho = G.S / Math.max(1e-9, Math.abs(a));
   } else if (onBand) rho = G.S / Math.max(1, Math.abs(n[1]));
@@ -839,7 +839,7 @@ export function funnelView(G, n, Rpx, out) {
     //  nothing where it lies beyond a rim that ends the picture)
     const near = Math.asinh(Math.abs(n[2]));
     rho = near < radialSeen(G) || !radialEnds(G.rk) ? Rpx * Math.max(0, 1 - Math.min(1, radialR(G.rk, G.ra, near))) : 0;
-  } else rho = Rpx / Math.max(1e-9, G.chartId === 2 ? Math.hypot(n[0], n[1]) : Math.abs(n[2]));
+  } else rho = Rpx / Math.max(1e-9, G.chartId === KLEIN_ID ? Math.hypot(n[0], n[1]) : Math.abs(n[2]));
   out[0] = a < 0 && (rho < 1.5 || (onBand && !bandLineScale(G, n))) ? 1 : 0;
   out[1] = rho >= 30 || a >= 0 ? 1 : 0;
   out[2] = rho;

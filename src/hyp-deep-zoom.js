@@ -15,6 +15,7 @@
 // so matrices never overflow or lose digits, and Time+Color / colorSym permutations stay exact forever.
 
 import { I3, mul, inv, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTranslate, bandPoint } from './hyp.js';
+import { KLEIN_ID, UHP_ID, DISC_ID } from './chart.js';
 
 const BAND_ID = 4;
 
@@ -311,7 +312,7 @@ export function deepMarkAngle(d, v0, v1, v2, p) {
 
 /** The point that the disc, or Klein's (chartId 2), shows at (u, v), its u^2 + v^2 held in at r2. */
 function interiorPoint(chartId, u, v, r2) {
-  if (chartId === 2) { const pz = 1 / Math.sqrt(1 - r2); return [u * pz, v * pz, pz]; }
+  if (chartId === KLEIN_ID) { const pz = 1 / Math.sqrt(1 - r2); return [u * pz, v * pz, pz]; }
   const k = 1 / (1 - r2);
   return [2 * u * k, 2 * v * k, (1 + r2) * k];
 }
@@ -324,13 +325,13 @@ function interiorPoint(chartId, u, v, r2) {
 export function enterDeepFromChart(G, W, H, logZ) {
   const mw = Math.max(W, H, 100);
   const vRefBase = Math.max(10, G.RpxBase || G.SBase || 0.45 * Math.min(W, H));
-  if (G.chartId === 1) {
+  if (G.chartId === UHP_ID) {
     const h0Px = G.y0 - 0.5 * H;
     const S = G.SBase * Math.exp(logZ);
     const interior = h0Px > DEEP_RIM_FACTOR * mw;
     return {
       deep: {
-        mode: interior ? 2 : 1, chartId: 1, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
+        mode: interior ? 2 : 1, chartId: UHP_ID, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
         logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
       },
       T_enter: mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log((interior ? h0Px : vRefBase) / S)))),
@@ -386,7 +387,7 @@ export function enterDeepFromChart(G, W, H, logZ) {
     // Strictly interior: move viewport center to local origin (0, 0, 1).
     const u0 = dxc / Rpx, v0 = -dyc / Rpx;
     const r2 = Math.min(0.999999, u0 * u0 + v0 * v0);
-    const scalePx = G.chartId === 2 ? Rpx * (1 - r2) : 0.5 * Rpx * (1 - r2);
+    const scalePx = G.chartId === KLEIN_ID ? Rpx * (1 - r2) : 0.5 * Rpx * (1 - r2);
     const T_enter = fromOriginNoTurn(interiorPoint(G.chartId, u0, v0, r2));
     return {
       deep: {
@@ -397,13 +398,13 @@ export function enterDeepFromChart(G, W, H, logZ) {
     };
   }
   const phi = Math.atan2(nx, ny);
-  if (G.chartId === 2) {
+  if (G.chartId === KLEIN_ID) {
     // Klein mode 3
     const sk = Math.sqrt(0.5 * kap * vRefBase);
     const T_enter = mul(rot(phi), ty(Math.log(sk)));
     return {
       deep: {
-        mode: 3, chartId: 2, nx, ny, h0Px, kap, vRefPx: vRefBase,
+        mode: 3, chartId: KLEIN_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
         logZ, logScalePx: Math.log(Math.max(1, Math.sqrt(2 * Math.max(1, h0Px) * Rpx))), scalePx: Math.max(1, h0Px),
       },
       T_enter,
@@ -412,7 +413,7 @@ export function enterDeepFromChart(G, W, H, logZ) {
   const T_enter = mul(rot(phi), ty(Math.log(vRefBase / (2 * Rpx))));
   return {
     deep: {
-      mode: 1, chartId: 0, nx, ny, h0Px, kap, vRefPx: vRefBase,
+      mode: 1, chartId: DISC_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
       logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
     },
     T_enter,
@@ -435,7 +436,7 @@ function fromOriginNoTurn(p) {
  */
 export function exitDeepToChart(d, W, H, RpxBase, SBase) {
   const z = Math.exp(d.logZ);
-  if (d.chartId === 1) {
+  if (d.chartId === UHP_ID) {
     const T_exit = ty(Math.log((SBase * z) / Math.max(1, d.mode === 2 ? d.h0Px : d.vRefPx)));
     return { logZ: d.logZ, zoom: z, viewOffX: 0, viewOffY: 0, T_exit };
   }
@@ -451,7 +452,7 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase) {
     return { logZ: d.logZ, zoom: z, viewOffX, viewOffY, T_exit: inv(fromOriginNoTurn(p0)) };
   }
   const vRef = Math.max(1, d.vRefPx), onBand = d.chartId === BAND_ID;
-  const k = d.chartId === 2 ? Math.sqrt(0.5 * (1 / Rpx) * vRef) : vRef / (2 * (onBand ? SBase * z : Rpx));
+  const k = d.chartId === KLEIN_ID ? Math.sqrt(0.5 * (1 / Rpx) * vRef) : vRef / (2 * (onBand ? SBase * z : Rpx));
   const T_exit = inv(mul(rot(Math.atan2(d.nx, d.ny)), ty(Math.log(k))));
   return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
 }
@@ -468,8 +469,8 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   const f = Math.exp(dLogZ);
   const nextLogZ = d.logZ + dLogZ;
   const mw = Math.max(W, H, 100);
-  const baseUnit = d.chartId === 1 || d.chartId === BAND_ID ? SBase : RpxBase;
-  const kapNew = d.chartId === 1 ? 0 : Math.exp(-nextLogZ) / Math.max(1, baseUnit);
+  const baseUnit = d.chartId === UHP_ID || d.chartId === BAND_ID ? SBase : RpxBase;
+  const kapNew = d.chartId === UHP_ID ? 0 : Math.exp(-nextLogZ) / Math.max(1, baseUnit);
   const vRef = Math.max(1, d.vRefPx);
   const px = Number.isFinite(ax) ? ax : 0.5 * W;
   const py = Number.isFinite(ay) ? ay : 0.5 * H;
@@ -586,7 +587,7 @@ function promoteMode1To2(d, W, H, S_soFar) {
 }
 
 function promoteMode2To1(d, W, H, S_soFar) {
-  const targetMode = d.chartId === 2 ? 3 : d.chartId === BAND_ID ? 4 : 1;
+  const targetMode = d.chartId === KLEIN_ID ? 3 : d.chartId === BAND_ID ? 4 : 1;
   const cand = { ...d, mode: targetMode };
   const cPt = deepUnproject(cand, W, H, 0.5 * W, 0.5 * H, true);
   const T = cPt ? inv(fromOriginNoTurn(cPt.p)) : I3.slice();

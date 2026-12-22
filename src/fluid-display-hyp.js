@@ -2,7 +2,7 @@
 // the picture, from the places kept for one that stands still (fluid-display-hyp-uv.js), or folded, and exposed over the
 // step it made (fluid-display-hyp-shut.js).
 
-import { BAND_ID } from './chart.js';
+import { BAND_ID, RADIAL_ID, UHP_ID } from './chart.js';
 import { flag } from './flags.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
@@ -60,7 +60,7 @@ function paintShockVelocity(ctx, frame, out, F) {
     center: [cx, cy],
     rpx: G.deep ? 1 : Rpx,
     deep: G.deep || null,
-    radial: G.chartId === 5 ? G : null,
+    radial: G.chartId === RADIAL_ID ? G : null,
     size: [W, H],
     picToDom: F.M,
     uhpPeriod: frame.uhpPeriod || 0,
@@ -147,7 +147,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   F.hypChildOn = hypChildOn;
   showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn);
 
-  const isUhp = F.isUhp = G.chartId === 1 || G.chartId === BAND_ID;
+  const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID;
   F.meshMode = G.deep ? 0 : (isUhp ? 2 : 1);
   F.meshR = (G.deep || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
   F.meshYMax = G.deep ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);

@@ -2,11 +2,7 @@
 // Handles every print (Voronoi chainmail, Pebbles, Rings, Ripples, Commas, Weave, Kagome, Fluid/Jets overlay),
 // mirrors, antipodal glides, crystallographic marks, ring badges, and feature pills.
 
-import {
-  PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD,
-  s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles,
-  projectSphereInto, markAngleSphere,
-} from './sphere-chart.js';
+import { PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD, s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles, projectSphereInto, markAngleSphere, PROJDISC_ID, LAMBERT_ID, PEIRCE_ID, STEREO_ID } from './sphere-chart.js';
 import {
   markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
@@ -518,7 +514,7 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
   if (!anyIn) return false;
 
   const { cx, cy, S, Rpx, rVis } = G;
-  const scale = (G.chartId === 3 || G.chartId === 4) ? Rpx : S;
+  const scale = (G.chartId === PROJDISC_ID || G.chartId === LAMBERT_ID) ? Rpx : S;
   if (allIn) {
     ensureScratch(m);
     let area2 = 0, uPrev = 0, vPrev = 0, u0 = 0, v0 = 0;
@@ -536,7 +532,7 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
     area2 += uPrev * v0 - u0 * vPrev;
     if (area2 < 0) {
       // Polygon encloses the antipodal south pole (0, 0, -1): add CCW outer circle so nonzero fills the exterior
-      const R = G.chartId === 4 ? Rpx * 1.02 : S * (rVis + 0.25);
+      const R = G.chartId === LAMBERT_ID ? Rpx * 1.02 : S * (rVis + 0.25);
       const N = 48;
       for (let i = 0; i < N; i++) {
         const a = (TAU * i) / N;
@@ -621,7 +617,7 @@ function ensureLambertScratch(n) {
 function forEachProjectedRun(pts, closed, G, onSeg) {
   const n = pts.length;
   if (n < 2) return;
-  if (G.chartId !== 4) {
+  if (G.chartId !== LAMBERT_ID) {
     ensureScratch(n);
     for (let i = 0; i < n; i++) {
       projectSphereCompat(G, pts[i], _projTmp);
@@ -901,10 +897,10 @@ function drawStereo(ctx, p) {
   o.onGeneratorDraw?.(linesSeen || marksSeen, !!o.marksExposed);
   // Feature name pills when decomposing (smooth copy tracking & handoff)
   paintSphereNamePills(ctx, p.labelChooser, p.labelTracker, {
-    chart: chartId === 3 ? 'projdisc' : (chartId === 4 ? 'lambert' : 'stereo'), G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
+    chart: chartId === PROJDISC_ID ? 'projdisc' : (chartId === LAMBERT_ID ? 'lambert' : 'stereo'), G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
   });
   ctx.restore();
-  if (isDisc && (!isFluid || chartId === 3)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === 3);
+  if (isDisc && (!isFluid || chartId === PROJDISC_ID)) drawSphereDiscRim(ctx, cx, cy, Rpx, dark, chartId === PROJDISC_ID);
 }
 
 // ===============================================================================================================
@@ -1055,7 +1051,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
   }
 
   // 5. Cones & Corner Marks
-  const dummyG = { chartId: 2 };
+  const dummyG = { chartId: PEIRCE_ID };
   const cones = [];
   const keepConeSet = !marksOff && markScS && markScS !== scS ? new Set(markScS.cones || []) : null;
   const invV = transpose3(viewS);
@@ -1363,13 +1359,13 @@ export function createSphereDrawer(labelTracker, sharedChooser = null) {
   return function drawSphereProjected(ctx, G, o, helpers) {
     const { chartId } = G, { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
     if (isFluid && o.fluidOverlaySkip) return;
-    const isDisc = chartId === 3 || chartId === 4;
+    const isDisc = chartId === PROJDISC_ID || chartId === LAMBERT_ID;
     const p = {
       G, o, ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats, labelTracker, labelChooser,
       scS: o.scene, viewS: viewOf(o), nS: featureCount(o), selCS: (o.sel && o.sel.cones) || new Set(),
-      isDisc, zCut: chartId === 3 ? -0.02 : (chartId === 4 ? -0.992 : G.zCut),
+      isDisc, zCut: chartId === PROJDISC_ID ? -0.02 : (chartId === LAMBERT_ID ? -0.992 : G.zCut),
     };
-    if (chartId === 2) drawPeirce(ctx, p, peirceCache);
-    else if (chartId === 1 || isDisc) drawStereo(ctx, p);
+    if (chartId === PEIRCE_ID) drawPeirce(ctx, p, peirceCache);
+    else if (chartId === STEREO_ID || isDisc) drawStereo(ctx, p);
   };
 }

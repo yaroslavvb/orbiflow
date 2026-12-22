@@ -1,7 +1,7 @@
 // fluid-display-hyp-child.js — the fine window of the hyperbolic plane (fluid-hyp-zoom-gl.js) in a frame: where it should
 // stand, whether the picture asks for one, and its step.
 
-import { unproject as unprojectHyp, BAND_ID } from './chart.js';
+import { unproject as unprojectHyp, BAND_ID, UHP_ID } from './chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
@@ -123,7 +123,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
 
   const activePlayOrPaintH = !!(frame.playing || frame.painting);
   let hypPlan = computeHypChildPlan(chart, { W, H, uhpAngle, zoom, G });
-  if (G.chartId === 1 && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
+  if (G.chartId === UHP_ID && !hypPlan.fullViewport) hypPlan = placeUhpWindow(ctx, frame);
   const parentGridH = computeViewportPptGrid(currentDomain, chart, {
     W,
     H,

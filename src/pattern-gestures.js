@@ -11,6 +11,8 @@ import {
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
+import { RING_ID, PROJ_ID, RIEMANN_ID } from './euclid-chart.js';
+import { PEIRCE_ID } from './sphere-chart.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 export const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
@@ -328,7 +330,7 @@ export function attachPatternGestures(
     ev && ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey
     && ev.pointerType === 'mouse' && ev.button === 0
     && D.kind !== 'B' && !D.lockY && !onBand()
-    && !(D.kind === 'E' && getEuclidGeom().chartId === 3)
+    && !(D.kind === 'E' && getEuclidGeom().chartId === RING_ID)
   );
   const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50;
   const twinPend = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x0: 0, y0: 0, mx: 0, my: 0, has: false };
@@ -1119,12 +1121,12 @@ export function attachPatternGestures(
     } else if (D.kind === 'S') {
       const Gs = getSphereGeom();
       px = spherePx(Gs);
-      if (Gs.chartId !== 2) vCap = 6;
+      if (Gs.chartId !== PEIRCE_ID) vCap = 6;
     } else {
       const Ge = getEuclidGeom();
-      if (Ge.chartId === 1) { px = planePx(Ge); vCap = 12; }
-      else if (Ge.chartId === 2) { px = Ge.originScale || getRpx(); vCap = 6; }
-      else px = Ge.chartId === 3 ? ringMid(Ge) : D.scaleE;
+      if (Ge.chartId === PROJ_ID) { px = planePx(Ge); vCap = 12; }
+      else if (Ge.chartId === RIEMANN_ID) { px = Ge.originScale || getRpx(); vCap = 6; }
+      else px = Ge.chartId === RING_ID ? ringMid(Ge) : D.scaleE;
     }
     let vx = -dx / px, vy = dy / px;
     const pxMag = Math.hypot(dx, dy), vMag = Math.hypot(vx, vy);
@@ -1441,7 +1443,7 @@ export function attachPatternGestures(
       const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
       const stepPxX = run.vx * far, stepPxY = run.vy * far;
       run.vx *= k; run.vy *= k;
-      if (!isE && Gs.chartId === 2) {
+      if (!isE && Gs.chartId === PEIRCE_ID) {
         const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
         if (sx || sy) onPan([0, 0], [sx, sy], false, false, src);
       } else if (stepPxX || stepPxY) {
@@ -1455,7 +1457,7 @@ export function attachPatternGestures(
       const Ge = bentGeom(), sc = planePx(Ge);
       const sx = (run.vx * far) / sc, sy = (-run.vy * far) / sc;
       if (sx || sy) {
-        if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, src);
+        if (Ge && Ge.chartId === PROJ_ID) stepAnchoredProj(Ge, ax, ay, sx, sy, src);
         else onPan([0, 0], [sx, sy], false, false, src);
       }
     }
@@ -1752,7 +1754,7 @@ export function attachPatternGestures(
       }
     } else if (wheelKind !== 'B' && (sx || sy)) {
       const Ge = wheelKind === 'E' && wheelChart && wheelChart !== 'plane' ? getEuclidGeom() : null;
-      if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, 'wheel');
+      if (Ge && Ge.chartId === PROJ_ID) stepAnchoredProj(Ge, ax, ay, sx, sy, 'wheel');
       else onPan([0, 0], [sx, sy], false, false, 'wheel');
     }
     if (!more) { wheeling = false; wPrev = 0; wPrevPx = 0; wAnchor = null; wBurst.reset(); onPanEnd(); }

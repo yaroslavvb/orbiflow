@@ -15,11 +15,13 @@ export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
 export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring'];
 
+/** A flat chart's number in euclidChartGeom (`G.chartId`) and in the shaders. */
+export const PLANE_ID = 0, PROJ_ID = 1, RIEMANN_ID = 2, RING_ID = 3;
 export const EUCLID_CHART_IDS = {
-  plane: 0,
-  proj: 1,
-  riemann: 2,
-  ring: 3,
+  plane: PLANE_ID,
+  proj: PROJ_ID,
+  riemann: RIEMANN_ID,
+  ring: RING_ID,
 };
 
 export const EUCLID_RING_COPIES = 8;
@@ -243,9 +245,9 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
   const ringMid = 0.54 * Rpx;
 
   let originScale;
-  if (chartId === 0) originScale = scaleE;
-  else if (chartId === 1) originScale = Rpx / projR;
-  else if (chartId === 2) originScale = Rpx;
+  if (chartId === PLANE_ID) originScale = scaleE;
+  else if (chartId === PROJ_ID) originScale = Rpx / projR;
+  else if (chartId === RIEMANN_ID) originScale = Rpx;
   else originScale = ringMid;
 
   return {
@@ -461,7 +463,7 @@ export function euclidViewRadius(G) {
  * the view's own radius, and no farther than `most` (which goes with the size of the cells).
  */
 function riemannReach(G, unit, minPx, most) {
-  if (!G || G.chartId !== 2 || G.subtype !== 'wallpaper') return euclidViewRadius(G);
+  if (!G || G.chartId !== RIEMANN_ID || G.subtype !== 'wallpaper') return euclidViewRadius(G);
   const stereoR = Math.max(1e-6, G.stereoR);
   const ratio = (2 * G.Rpx * unit) / (stereoR * minPx);
   const r = stereoR * Math.sqrt(Math.max(0, ratio - 1));

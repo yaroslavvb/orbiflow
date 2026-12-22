@@ -32,6 +32,7 @@ import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUn
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
+import { PROJ_ID, RIEMANN_ID, PLANE_ID } from './euclid-chart.js';
 
 /** The baked scroll lies on a square this far either way from its middle (it reaches 1), and has so many places a side. */
 export const BAKE_HALF = 1.16;
@@ -652,7 +653,7 @@ export function createBallPainter(under) {
   }
   function draw(o) {
     const { W, H, dpr, G, V } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
-    const chartId = G && (G.chartId === 1 || G.chartId === 2) ? G.chartId : 0;
+    const chartId = G && (G.chartId === PROJ_ID || G.chartId === RIEMANN_ID) ? G.chartId : PLANE_ID;
     if (!chartId || !(w > 2 && h > 2) || !init() || gl.isContextLost() || !lay(o.set)) return false;
     if (fence) fence.poll();
     sizeCanvas(cv, w, h);
@@ -661,7 +662,7 @@ export function createBallPainter(under) {
     if (few && (T.smallW !== sw || T.smallH !== sh)) makeSmall(sw, sh);
     gl.bindVertexArray(T.vao); gl.disable(gl.BLEND);
     // -- the disc (Riemann's sphere or the projective disc)
-    const isProj = chartId === 1, sr = isProj ? G.projR : G.stereoR;
+    const isProj = chartId === PROJ_ID, sr = isProj ? G.projR : G.stereoR;
     const now = { chart: chartId, R: G.riemannView, Rpx: G.Rpx, c: V[0], s: V[3], flip: V[0] * V[4] - V[1] * V[3] < 0 ? -1 : 1, x: V[2], y: V[5], sr, w, h, still: !!o.still };
     const { far } = wayTo(now, o), openSec = openFor(o), N = o.kinds.length;
     let open = 0, soft = 0, cut = nowCutDefault;

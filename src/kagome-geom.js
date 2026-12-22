@@ -26,7 +26,7 @@
 // It answers the order in which the colours' coats are painted: after the cells (1024 + i, i in turn), the coats
 // (2048 + i, i as it answers). Nothing is made for a point: the points go through buf, the polygons through scratch
 // arrays kept here.
-import { projectInto } from './chart.js';
+import { projectInto, DISC_ID } from './chart.js';
 
 const PC1 = { side: 1, ends: 1 };
 
@@ -229,7 +229,7 @@ export function createKagomeCells() {
 
   function layCells(P, nls, cmax, hyp_, G_, W_, H_, scaleE_, minPx_, bendMul_, cellOf_, emit_) {
     hyp = hyp_; G = G_; W = W_; H = H_; scaleE = scaleE_; minPx = minPx_; bendMul = bendMul_; cellOf = cellOf_; emit = emit_;
-    DISC = hyp && G.chartId === 0; GR = G.Rpx; GX = G.cx; GY = G.cy;
+    DISC = hyp && G.chartId === DISC_ID; GR = G.Rpx; GX = G.cx; GY = G.cy;
     const NP = P.length;
     ovLen = NP * NP;
     if (ovBuf.length < ovLen) ovBuf = new Uint8Array(ovLen);
