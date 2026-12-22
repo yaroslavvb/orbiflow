@@ -2,8 +2,7 @@
 
 import { geometry } from './tree.js';
 import { rims, OVERLAP } from './collars-h.js';
-
-const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+import { nowMs } from './browser.js';
 
 const hydrateModel = (m) => (!m || typeof m !== 'object' ? null
   : m.kind === 'H' && !m.geo && m.st ? { kind: 'H', st: m.st, geo: geometry(m.st), _rev: m._rev || 0 } : m);

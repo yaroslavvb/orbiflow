@@ -1,16 +1,16 @@
 // perf.js — per-frame performance ruler, GPU sync hooks, and frame-indexed trace player.
 // Zero per-frame allocations after stage/counter registration via preallocated Float64Array rings.
 
+import { nowMs } from './browser.js';
 import { medianSorted, percentileSorted } from './latency.js';
 import { yesOrNo } from './url-param-store.js';
 
 export const DEFAULT_RING = 600;
 
-/** The real clock: the stepped tools' __perfRealNow when it is set, else performance.now(), else Date.now(). */
+/** The real clock: the stepped tools' __perfRealNow when it is set, else the page's. */
 export function readRealNow() {
   if (typeof globalThis !== 'undefined' && typeof globalThis.__perfRealNow === 'function') return globalThis.__perfRealNow();
-  if (typeof performance !== 'undefined' && typeof performance.now === 'function') return performance.now();
-  return Date.now();
+  return nowMs();
 }
 
 /** location.search or location.hash (`part`), or '' where there is none. */

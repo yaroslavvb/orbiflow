@@ -32,6 +32,7 @@ import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
 import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
 import { flag } from './flags.js';
+import { nowMs } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, NONE } from './disc-paint-2d.js';
@@ -654,7 +655,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * stood sharp and soft by turns as a zoom began.
    */
   function withZoomStep(motion, shuts, kind, chartKey, model) {
-    const at = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const at = nowMs();
     let out = motion;
     // Subtract intentional off-center pinch center drift (D.setZoomAbout) so only pane/layout shifts suppress zoom blur.
     const centerShifted = Math.hypot(cx - prevDrawCx - zoomShiftX, cy - prevDrawCy - zoomShiftY) > 0.25;

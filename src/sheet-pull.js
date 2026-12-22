@@ -1,5 +1,7 @@
 // sheet-pull.js — Touch pull-down gesture recognizer and sheet/board follower for modal drawers.
 
+import { nowMs } from './browser.js';
+
 export const PULL = {
   slop: 10,        // px a finger may wander before the pull is told from a tap
   steep: 1.2,      // the pull is downward: at least this many px down for each px across, as it begins
@@ -76,7 +78,7 @@ export function pullPace(points, span = 100, now = null, rest = 80) {
 export function attachPull(dlg, sheet, opts = {}) {
   const free = opts.free || (() => true), go = opts.go || (() => {}), still = opts.still || (() => false);
   const elOf = opts.el || (() => sheet), begin = opts.begin || (() => {}), hand = opts.hand || (() => false);
-  const clock = opts.clock || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+  const clock = opts.clock || nowMs;
   let s = null, state = null, ok = false, pts = [], dy = 0, busy = 0, pulls = 0, gone = 0, handed = 0, el = sheet;
   const put = (y, how) => {
     el.style.transition = how ? `transform ${PULL.ms}ms ${how}` : 'none';

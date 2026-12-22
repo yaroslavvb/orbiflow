@@ -6,6 +6,8 @@
 // sweep spanning a full wallpaper/frieze phase so normal interior neighbour smear at fast motion
 // never triggers false positives. Pure analysis + optional async WebGL2 PBO strip probe.
 
+import { nowMs } from './browser.js';
+
 const MAX_SPAN = 1024;
 const PROBE_INTERVAL_MS = 450;
 const PROBE_TIMEOUT_MS = 240;
@@ -15,7 +17,6 @@ const NOTHING = { fgCssPx: 0, flipCssPx: 0, flipShare: 0 };
 
 const dprOf = (dpr) => (Number.isFinite(dpr) && dpr > 0 ? dpr : 1);
 const isLevel = (edge) => edge === 'bottom' || edge === 'top';
-const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 /** Where the pixel `i` along an edge and `off + d` in from it stands in the `w x h` bytes. */
 function inFrom(edge, w, h, flipY) {

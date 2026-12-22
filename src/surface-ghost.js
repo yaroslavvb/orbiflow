@@ -2,6 +2,8 @@
 // since the frame before, and what of that way its renderer exposed.
 //   createSurfaceGhosts({ … })    the page's own panes: frame(t, pace) after each picture of theirs, reset() when they rest
 
+import { nowMs } from './browser.js';
+
 /**
  * Compute CSS-pixel step & zoom delta between two 3D camera orientations (`q`, `zoom`, viewport `w x h`).
  * Uniform across all 3D panes: Surface (`#c3`), Unfold (`#unfc`), and Zip (`#zipc`).
@@ -140,7 +142,7 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
     const from = last, eye = eyeNow();
     last = eye;
     if (!eye) return;
-    const now = Number.isFinite(t) ? t : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const now = Number.isFinite(t) ? t : nowMs();
     eye.t = now;
     if (!from || from.paneKey !== eye.paneKey || now <= from.t + 0.5 || now - from.t > 180) return;
     const dtMs = pace && Number.isFinite(pace.stepSec) && pace.stepSec > 0

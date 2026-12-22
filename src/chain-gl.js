@@ -11,6 +11,7 @@ import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
+import { nowMs } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
@@ -132,11 +133,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // frame drawn sharp, a pane hidden or drawn by another shutter, or no frame for longer than the pacer itself takes
   // for a new start (loop.js, FRESH_GAP_FRAMES).
   let stepBeforePx = 0, stepBeforeAt = -Infinity;
-  const clockMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
   const noteRest = () => { stepBeforePx = 0; };
   const stepBefore = (motion) => {
     const frameMs = 1000 * (motion && motion.frameT > 0 ? motion.frameT : 1 / 60);
-    return clockMs() - stepBeforeAt <= 6.5 * frameMs ? stepBeforePx : 0;
+    return nowMs() - stepBeforeAt <= 6.5 * frameMs ? stepBeforePx : 0;
   };
 
   const gpuTimer = {
@@ -543,7 +543,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       spanPx,
     });
     stepBeforePx = plan.stepPx > 0 ? plan.stepPx : 0;
-    stepBeforeAt = clockMs();
+    stepBeforeAt = nowMs();
     return plan;
   };
 

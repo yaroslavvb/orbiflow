@@ -23,6 +23,7 @@ import {
 import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
+import { nowMs } from './browser.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
@@ -192,7 +193,7 @@ export function createCopyLabelChooser() {
   }
 
   function beginFrame(key, viewNums = null, calm = false) {
-    const nowT = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const nowT = nowMs();
     lastCalm = !!calm;
     if (key !== sessionKey) {
       entries.clear();

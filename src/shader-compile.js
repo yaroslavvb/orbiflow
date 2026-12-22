@@ -4,9 +4,8 @@
 // (such as D3D11 FXC on Windows) runs on background threads while the browser UI stays fully responsive.
 // Falls back to time-sliced macrotask yielding when the extension is absent so the main thread never locks.
 
+import { nowMs } from './browser.js';
 import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
-
-const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;

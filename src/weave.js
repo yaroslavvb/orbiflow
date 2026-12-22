@@ -40,6 +40,7 @@ import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
+import { nowMs } from './browser.js';
 
 /** A class is shown while it is shorter than CUT times the shortest; its band is full up to FADE0 times; classes up to MARGIN more are followed. */
 export const CUT = 1.9, FADE0 = 1.35, MARGIN = 0.2;
@@ -56,7 +57,6 @@ const MAX_TILES = 2400, MAX_DROPPED = 200, MAX_TRACE = 400, MAX_TRIES = 2e7, MAX
 /** How near a line must pass to a tile to count as touching it (sinh of the distance). */
 const TOUCH = 1e-8;
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 /** What a W says of itself before its classes: the options it was made by, the CUT and the full band in force (settle may bring them down), and that a search made it. */
 const blankW = (kind, o) => ({ kind, opt: o, CUT: o.CUT, MARGIN: o.MARGIN, W0: o.W0, cut: o.CUT, fade0: o.FADE0, stale: 0, capped: null, fresh: true });
 /** W.walk of a weave whose classes were known without a search: L, how long they may be. */
@@ -626,7 +626,7 @@ function again(geo, kit, prev, all = false) {
 }
 
 function afresh(geo, kit, sig, o, was) {
-  const st = geo.st, t0 = now(), reach = o.CUT + o.MARGIN;
+  const st = geo.st, t0 = nowMs(), reach = o.CUT + o.MARGIN;
   const base = { ...blankW('H', o), sig, at: Object.fromEntries(Object.entries(st.cuts).map(([id, c]) => [id, { len: c.len, tw: c.tw }])) };
   // A sphere with three cone points has no simple closed geodesic at all (a simple closed curve on it goes round one
   // cone point): nothing to look for.
@@ -680,7 +680,7 @@ function afresh(geo, kit, sig, o, was) {
       if (hit !== undefined) c.key = was.classes[hit].key; else c.born = shown(W, k);
     });
   }
-  W.walk.ms = now() - t0;
+  W.walk.ms = nowMs() - t0;
   return W;
 }
 

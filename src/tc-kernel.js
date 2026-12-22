@@ -27,6 +27,7 @@ import {
 } from './tc-group.js';
 import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
+import { nowMs } from './browser.js';
 
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
 export const TC_MAX_INDEX = 24;
@@ -47,7 +48,6 @@ export function tcFluidLimit(base) {
 export const CLOCK_MAX_INDEX = 192;
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const slideE = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
 
 /** A point of the plane from the fluid's own coordinates on a flat domain. */
@@ -527,7 +527,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   for (let i = 0; i < k; i++) if (i !== gen) others.push(i);
   const lists = others.map((i) => permLevels(images[i].p, most)), whole = lists.every((l) => l.all);
   const deepest = lists.reduce((a, l) => a + l.levels.length - 1, 0);
-  const t0 = now();
+  const t0 = nowMs();
   let tried = 0, checked = 0, cut = false;
   const vals = images.map((v) => ({ ...v, p: v.p.slice() }));
   // (every way of spending `left` transpositions on the generators from `at` on, the earlier ones spending the
@@ -537,7 +537,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
     if (cut) return;
     if (at === others.length) {
       if (left) return;
-      if (++tried > tries || (tried % 256 === 0 && now() - t0 > ms)) { cut = true; return; }
+      if (++tried > tries || (tried % 256 === 0 && nowMs() - t0 > ms)) { cut = true; return; }
       if (!quick(vals)) return;
       if (++checked > checks) { cut = true; return; }
       if (!verify(vals, m).ok) return;
@@ -609,7 +609,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
   const rows = tcRows(base, set), zero = new Array(k).fill(0);
   const canOdd = !!offsetsWith(rows, zero, 2, gen, 1);
   const check = tcChecker(base, set);
-  const t0 = now();
+  const t0 = nowMs();
 
   // Enumerate candidate permutations ordered by transposition distance from identity, then simplest cycle shape.
   const { levels } = permLevels(id, n <= 5 ? 120 : 320);
@@ -641,7 +641,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
       typeOk.set(tk, true);
       return true;
     }
-    const left = ms - (now() - t0);
+    const left = ms - (nowMs() - t0);
     if (left <= 1) { typeOk.set(tk, false); return false; }
     const imgs = Array.from({ length: k }, (_, i) => ({ p: i === gen ? cand.p : id, t: 0 }));
     const fix = tcMend(base, set, imgs, 1, gen, {

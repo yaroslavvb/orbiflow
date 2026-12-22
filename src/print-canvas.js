@@ -5,14 +5,15 @@
 import { invIso } from './tc-group.js';
 import { tcViewInto } from './tc-kernel.js';
 import { softEnd } from './exposure.js';
+import { nowMs } from './browser.js';
 
 export const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
 export const fix0 = (kind, q) => (kind === 'H' ? onH(q) : q);
 
-export const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+export { nowMs as now };
 // (the frame's own time, the same for everything drawn in it, so that the colour moves on by one frame's worth at
 // every frame however long the frame's work took: his note of Fri 11 Dec 2026, 11:48, "visible jerkiness")
-export const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : now());
+export const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : nowMs());
 
 /** Cached computed background colour lookup behind a canvas parent chain. */
 export function createGroundBehind(canvas) {

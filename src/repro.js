@@ -1,5 +1,6 @@
 // repro.js — dormant-until-requested episode replay runner & .repro-bar pill for Orbiflow.
 
+import { nowMs } from './browser.js';
 import { firstPositive, formatSkipAccount, handoverOf, MAX_WHEEL_SAMPLES, readParam, round2 } from './skip-log-format.js';
 import { tcParse, tcText } from './tc-store.js';
 import { sanitizeGeneratorMarks } from './generator-marks.js';
@@ -433,8 +434,7 @@ export function createReproRunner(deps = {}) {
   const doc = given(deps.document, typeof document !== 'undefined' ? document : null);
   const win = given(deps.window, typeof window !== 'undefined' ? window : null);
   const fetchFn = given(deps.fetch, typeof fetch === 'function' ? fetch : null);
-  const clockNow = typeof deps.now === 'function' ? deps.now
-    : typeof performance !== 'undefined' && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
+  const clockNow = typeof deps.now === 'function' ? deps.now : nowMs;
   const rafFn = given(deps.requestAnimationFrame, typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(() => cb(clockNow()), 16));
   const cancelRafFn = given(deps.cancelAnimationFrame, typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
   const setTimer = deps.setTimeout || setTimeout;

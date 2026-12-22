@@ -39,6 +39,7 @@ import {
 import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from './draw-motion.js';
 import { inkCss } from './draw-view.js';
 import { wheelSlide } from './wheel-slide.js';
+import { nowMs } from './browser.js';
 
 export const DRAW_STORE = 'orbiflow.draw.1.';
 export const DRAW_TOOL_STORE = 'orbiflow.draw.tool';
@@ -78,7 +79,6 @@ function el(doc, tag, attrs = {}, html = '') {
   return e;
 }
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 /** An ink of his own choosing: a colour that is none of the bar's own. */
 const isOwnInk = (ink) => typeof ink === 'string' && ink[0] === '#' && !DRAW_FIXED_INKS.some(([fixed]) => fixed === ink);
 /** A gap as a few figures: a length of the surface. */
@@ -585,7 +585,7 @@ export function createDrawUi(deps) {
       if (stroke && stroke.hand === 'touch') endStroke(false);
       if (stand && stand.hand === 'touch') onPaintEnd(stand.id, false, null, 0, null);
       penId = pointerId;
-    } else if (hand === 'touch' && (penId !== null || clock() - penUpAt < PALM_MS)) return;
+    } else if (hand === 'touch' && (penId !== null || nowMs() - penUpAt < PALM_MS)) return;
     // (one mark at a time: the pointer that began it makes it, and one that comes down meanwhile makes none. But a
     // mouse is one thing and so is a pencil: where it comes down while a mark of its own is in the making, that
     // mark's end never came, its release having gone to another window, and the mark ends here)
@@ -596,7 +596,7 @@ export function createDrawUi(deps) {
     const tool = chosen.tool;
     if (tool === 'eraser') { stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0 }; stand.took += erase(fr, u); return; }
     if (tool === 'pen') {
-      stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.scale), scale: u.scale, far: 0, t0: clock() };
+      stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.scale), scale: u.scale, far: 0, t0: nowMs() };
       pick(null);
       view.setLive({ parts: stroke.line.parts, style: stroke.style, rev: ++liveRev });
       return;
@@ -671,7 +671,7 @@ export function createDrawUi(deps) {
    * stood is not stood, and what the eraser took in that touch comes back. A line he had been drawing stays.
    */
   function onPaintEnd(pointerId, wasTap, at, unit, xy) {
-    if (pointerId === penId) { penId = null; penUpAt = clock(); }
+    if (pointerId === penId) { penId = null; penUpAt = nowMs(); }
     // (a pointer that made no mark, the hand that holds the pencil or one that came down during a mark, ends none)
     if (!(stroke && stroke.id === pointerId) && !(stand && stand.id === pointerId)) return;
     // (with the scissors on, a tap on one of the cut view's marks chooses that mark, as it does under the Jets: the
@@ -682,7 +682,7 @@ export function createDrawUi(deps) {
     const onThing = !!(stand && stand.id === pointerId && (stand.hit || stand.grip));
     const cut = !onThing && !!(wasTap && at && at.p && (stroke || stand) && deps.cutTap && deps.cutTap(at.p, unit));
     const taken = cut || (at == null && xy == null && wasTap === false);
-    if (stroke && stroke.id === pointerId) { endStroke(!(taken && (clock() - stroke.t0 < TAKEN_MS || stroke.far < TAKEN_PX))); return; }
+    if (stroke && stroke.id === pointerId) { endStroke(!(taken && (nowMs() - stroke.t0 < TAKEN_MS || stroke.far < TAKEN_PX))); return; }
     if (!stand || stand.id !== pointerId) return;
     const s = stand;
     stand = null;

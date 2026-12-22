@@ -1,13 +1,13 @@
 // gpu-monitor.js — Lightweight WebGL2 frame timer, GL counter hooks, & non-blocking fenceSync queue-depth monitor.
 
+import { nowMs } from './browser.js';
+
 const GPU_QUERY_RING_SIZE = 4;
 const GPU_MS_HISTORY_SIZE = 64;
 const HOOK_STATE_PROP = '__fnGpuMonitorHooks';
 
-const defaultNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
-
 /** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. */
-export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = defaultNow } = {}) {
+export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs } = {}) {
   const cap = Math.max(2, Math.round(maxInFlight) || 12);
   const ring = Array.from({ length: cap }, () => ({ sync: null, submittedAt: 0 }));
   let gl = targetGl || null;
@@ -86,7 +86,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
 /** Re-entrant WebGL2 frame GPU timer, GL call counter, and fence-queue monitor. */
 export function createGpuFrameMonitor(targetGl, {
   source = 'chain-gl', everyNthMoving = 1, ringSize = GPU_QUERY_RING_SIZE, historySize = GPU_MS_HISTORY_SIZE,
-  getDims = null, getRenderSize = null, getMeta = null, now = defaultNow,
+  getDims = null, getRenderSize = null, getMeta = null, now = nowMs,
   maxInFlight = 12, staleMs = 1000, maxQueryWaitFrames = 16, maxQueryWaitMs = 500,
   installGlHooks = true, strictDrawCounts = false,
 } = {}) {
@@ -429,7 +429,7 @@ export function createGpuFrameMonitor(targetGl, {
 /** Adapter factory for `chain-gl` / `domain-gl` / `sphere-gl` renderers. */
 export function createChainGpuTimer(gl, {
   everyNthMoving = 4, ringSize = 2, historySize = 32,
-  getDims = null, getRenderSize = null, getMeta = null, now = defaultNow, maxInFlight = 12, staleMs = 1000,
+  getDims = null, getRenderSize = null, getMeta = null, now = nowMs, maxInFlight = 12, staleMs = 1000,
   maxQueryWaitFrames = 16, maxQueryWaitMs = 500,
 } = {}) {
   const mon = createGpuFrameMonitor(gl, {
