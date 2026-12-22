@@ -25579,6 +25579,9 @@ On `*642` the ink itself follows that of the full app with a correlation of .94 
   - lines 196,353 in 369 files → 193,045 in 696 files; `docs/index.html` 5,248,187 → 4,940,344 bytes (gzip 1,874,033 → 1,807,550)
 - **Checks**: clean main `9b665006` beside the new tree, on the mini, the night of Mon 21 to Tue 22 Dec.
   - **The whole page in Node** (`tools/page-twin.mjs --full`): 151 of 151 walks the same, 1,773,308 lines. Let pass and counted: an opening's lines, flags and listeners of different things in another order; a word of a record, two names of the console's object and empty styles that nothing read.
+  - **The two built pages in Chrome for Testing, under one hand** (a script of the session's own; its last half was played after the landing, on the page that is live): forty addresses at the
+    laptop's, the Pixels' and the iPad's sizes, 456 acts at each (presses, holds, drags, wheels, keys, sliders, typed names, prints and charts), and after every act the document, the address, the
+    page's state and each pane's picture: the same at all forty. One reading differed once and, played again, did not.
   - **Golden frames**, every cell in all five device classes: 5 × 392 cells, 5 × 26,126 frames, every frame the same pixels.
   - **The tapes**: the pane's five runs (134,941 lines), the GL's 3,567 cells and the meters' 40 are the same; of the loop's 18 surfaces 16 are, and the other two (a globe, a bad orbifold) part in one record that lost fields nobody reads.
   - **The unit suite**: 5,291 tests by name (what came after it, tools and their tests, was run file by file). 25 fail, every one of them a failure of clean main's too, which has 44; none is new. Fifteen that fail there pass now, among them the census, five of the pacer's and three of the page tape's own.
