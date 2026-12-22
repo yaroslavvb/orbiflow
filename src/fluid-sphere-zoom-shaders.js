@@ -150,7 +150,7 @@ vec2 sSymCurlNoise(vec2 w, float freq, float t, float epsW, mat3 Bnow, sampler2D
 }
 `;
 
-export const SPHERE_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
+const SPHERE_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform samplerCube uParentDye;
 uniform samplerCube uParentVel;
@@ -223,8 +223,6 @@ ${buildZoomVelBoxGLSL('vec3', 'v3', 'textureLod(uParentVel, normalize(pWorld + (
   o = uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0);
 }`;
 
-const S_DYE_EXTRA_UNIFORMS = `uniform int uHasParentDye;\nuniform mat3 uBNow;\n`;
-const S_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\n`;
 const SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL = `
 vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
   ivec2 sz = textureSize(tex, 0);
@@ -243,7 +241,7 @@ vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
   return clamp(resCol, min(min(s00, s10), min(s01, s11)), max(max(s00, s10), max(s01, s11)));
 }
 `;
-export const {
+const {
   curl: SPHERE_ZOOM_CURL_FS, vorticity: SPHERE_ZOOM_VORTICITY_CASCADE_FS, div: SPHERE_ZOOM_DIV_FS, pressure: SPHERE_ZOOM_PRESSURE_FS,
   gradSub: SPHERE_ZOOM_GRAD_SUB_FS, advectVel: SPHERE_ZOOM_ADVECT_VEL_FS, advectDye: _SPHERE_ZOOM_ADVECT_DYE_BASE_FS, macCormackDye: SPHERE_ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
@@ -254,15 +252,14 @@ export const {
   flowRefExpr: 'max(length(vel), 0.35 * smoothstep(0.04, 0.25, dC.a))',
   cascadeBody: `      float freq = clamp(14.0 / max(0.02, uHalfR), 16.0, 240.0);\n      vec2 cn = sSymCurlNoise(w, freq, uTime, 0.004 * uHalfR, uBNow, uFoldOctTex, uGroupTex, uUseFold);`,
   hasParentVel: false,
-  extraDyeUniforms: S_DYE_EXTRA_UNIFORMS,
-  anchorUniforms: S_DYE_ANCHOR_UNIFORMS,
-  anchorCond: 'uAnchorParent != 0 && uHasParentDye != 0',
+  dyeUniforms: 'uniform int uHasParentDye;\nuniform mat3 uBNow;\nuniform float uDyeLock;\nuniform float uAnchorRate;\n',
+  anchorIf: 'uHasParentDye != 0',
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: '    vec3 pWorld = normalize(uBNow * stereoToS2(uvToW(uv, uHalfR)));\n    vec4 parentCol = clamp(textureLod(uParentDye, pWorld, 0.0), vec4(0.0), vec4(1.0));',
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, vec2(min(0.085, 0.0028 / max(0.02, uHalfR))))', edgeWidth: '0.025', edgeMix: '0.25',
   }),
 });
-export const SPHERE_ZOOM_ADVECT_DYE_FS = _SPHERE_ZOOM_ADVECT_DYE_BASE_FS
+const SPHERE_ZOOM_ADVECT_DYE_FS = _SPHERE_ZOOM_ADVECT_DYE_BASE_FS
   .replace('out vec4 o;\n', 'out vec4 o;\n' + SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL)
   .replace('texture(uDye, uvOut)', 'sampleZoomDyeClamped(uDye, uvOut, uTexelSize)');
 

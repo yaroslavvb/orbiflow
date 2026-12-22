@@ -17,7 +17,7 @@ import {
 import { setPassStateGl } from './fluid-shaders-common.js';
 
 /** Create a rectangular 2D FBO with `.size` alias (`max(w, h)`). */
-export function createRectFbo(gl, w, h, fmt, filterOverride = null) {
+function createRectFbo(gl, w, h, fmt, filterOverride = null) {
   const fbo = glCreateFbo(gl, w, h, fmt.internal, fmt.format, fmt.type, filterOverride ?? fmt.filter);
   fbo.size = Math.max(w, h);
   return fbo;
@@ -408,7 +408,7 @@ export function createZoomRuntime(gl, {
  * it, or null while it is being made (and for good where the card would not make it). take(): hand it over to be
  * deleted with the runtime's own.
  */
-export function createLateProgram(gl, rt, fs) {
+function createLateProgram(gl, rt, fs) {
   const ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
   const beside = !!(rt.hasParallelCompile && ext && typeof ext.COMPLETION_STATUS_KHR === 'number');
   let prog = null, pending = null, failed = false;

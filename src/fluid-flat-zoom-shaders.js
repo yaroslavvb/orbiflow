@@ -107,7 +107,15 @@ ${buildZoomCurlDiffGLSL('zSymPsi', 'xm', 'eps', ', freq, t, seamWidth, invM, e1,
 
 const E_SYM_UNIFORMS = `uniform int uDomainType;\nuniform vec2 uRosette;\n` + E_SYM_UNIFORMS_GLSL.replace('uniform vec2 uSymT[12];\n', 'uniform vec2 uDomCenter;\nuniform vec2 uSymT[12];\n');
 
-export const ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
+// The flow dies away at a strip's two sides and at a rosette's rim.
+const EDGE_FLOW_GLSL = `  if (uDomainType == 1) vel *= zFriezeMask(rawUv.y);
+  else if (uDomainType == 2 && uRosette.x > 0.0) vel *= zRosetteFlow(rawUv, uRosette);`;
+
+// The curl of the fine eddies' noise at a texel's place `xm`, as wide as the window's texels ask: `cn`.
+const FINE_EDDIES_GLSL = `      float freq = 14.0 / max(1e-4, uSpan);
+      vec2 cn = zSymCurlNoise(xm, freq, uTime, 0.004 * uSpan, 0.025 * uSpan, uInv, uE1, uE2, uDomCenter, uSymCount, uSymM, uSymT, uSymA, uDomainType, uRosette);`;
+
+const ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform sampler2D uParent;
 uniform sampler2D uPrevTex;
@@ -161,8 +169,7 @@ void main() {
 ${buildZoomVelBoxGLSL('vec2', 'v', 'textureLod(uParent, zWrapDomainUv(rawUv + vec2(float(i), float(j)) * (uVelBox / 3.0), uDomainType), 0.0).xy')}
     float spd = length(v);
     if (spd > 1e-3 && uCascadeAmp > 0.0) {
-      float freq = 14.0 / max(1e-4, uSpan);
-      vec2 cn = zSymCurlNoise(xm, freq, uTime, 0.004 * uSpan, 0.025 * uSpan, uInv, uE1, uE2, uDomCenter, uSymCount, uSymM, uSymT, uSymA, uDomainType, uRosette);
+${FINE_EDDIES_GLSL}
       v += cn * (0.12 * spd * uCascadeAmp);
     }
     o = vec4(v * zDomainMask(rawUv, uDomainType, uRosette, 1), 0.0, 1.0);
@@ -170,9 +177,6 @@ ${buildZoomVelBoxGLSL('vec2', 'v', 'textureLod(uParent, zWrapDomainUv(rawUv + ve
   }
   o = sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0);
 }`;
-
-const E_DYE_EXTRA_UNIFORMS = `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\n`;
-const E_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\n`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
 // piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL);
@@ -204,7 +208,7 @@ void main() {
   o = turnOver(ink, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), m.x, m.y, uGain);
 }`;
 
-export const {
+const {
   curl: ZOOM_CURL_FS, vorticity: ZOOM_VORTICITY_CASCADE_FS, div: ZOOM_DIV_FS, pressure: ZOOM_PRESSURE_FS,
   gradSub: ZOOM_GRAD_SUB_FS, advectVel: ZOOM_ADVECT_VEL_FS, advectDye: ZOOM_ADVECT_DYE_FS, macCormackDye: ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
@@ -213,10 +217,9 @@ export const {
   extraVorticityUniforms: `uniform sampler2D uParentVel;\nuniform vec2 uOrigin;\nuniform float uSpan;\n${E_SYM_UNIFORMS}`,
   coordInit: `  vec2 xm = uOrigin + uv * uSpan;\n  vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);\n  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }`,
   parentVelBlock: `  vec2 pUv = zWrapDomainUv(rawUv, uDomainType);\n  vec2 parentVel = textureLod(uParentVel, pUv, 0.0).xy;`,
-  cascadeBody: `      float freq = 14.0 / max(1e-4, uSpan);\n      vec2 cn = zSymCurlNoise(xm, freq, uTime, 0.004 * uSpan, 0.025 * uSpan, uInv, uE1, uE2, uDomCenter, uSymCount, uSymM, uSymT, uSymA, uDomainType, uRosette);`,
-  postMask: `  if (uDomainType == 1) vel *= zFriezeMask(rawUv.y);\n  else if (uDomainType == 2 && uRosette.x > 0.0) vel *= zRosetteFlow(rawUv, uRosette);`,
-  extraDyeUniforms: E_DYE_EXTRA_UNIFORMS,
-  anchorUniforms: E_DYE_ANCHOR_UNIFORMS,
+  cascadeBody: FINE_EDDIES_GLSL,
+  postMask: EDGE_FLOW_GLSL,
+  dyeUniforms: `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\nuniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\n`,
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: `    vec2 xm = uOrigin + uv * uSpan;\n    vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);\n    if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }\n    vec4 parentCol = sampleParentDyeCrisp(uParentDye, zWrapDomainUv(rawUv, uDomainType), uParentRes, uDomainType, uParentCrisp);`,
     smoothTex,
@@ -252,6 +255,15 @@ uniform vec2 uOrigin;
 uniform float uSpan;
 ` + E_SYM_UNIFORMS.replace('uniform vec4 uSymA[12];\n', '');
 
+// The place of a texel in the cell (uvDom), in the lines of a splat's main(); beyond a strip or a rosette there is `bare`.
+const splatPlaceGLSL = (bare) => `
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 uv = (vec2(ij) + 0.5) / vec2(uSize);
+  vec2 xm = uOrigin + uv * uSpan;
+  vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);
+  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = ${bare}; return; }
+  vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);`;
+
 const splatESymLoopGLSL = (extraSym, bodyLine) => `
     for (int k = 0; k < 12; k++) {
       if (k >= uSymCount) break;
@@ -274,13 +286,7 @@ uniform vec4 uSplatUVR[16];
 uniform vec2 uSplatVel[16];
 out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + `
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 uv = (vec2(ij) + 0.5) / vec2(uSize);
-  vec2 xm = uOrigin + uv * uSpan;
-  vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);
-  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
+void main() {${splatPlaceGLSL('vec4(0.0, 0.0, 0.0, 1.0)')}
   vec2 vel = texelFetch(uTarget, ij, 0).xy;
   float minR = 1.15 * (uSpan / float(uSize.x));
   for (int i = 0; i < 16; i++) {
@@ -289,8 +295,7 @@ void main() {
     float rEff = max(sr.z, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff);` +
     splatESymLoopGLSL(' vec4 A = uSymA[k];', 'if (arg < 14.0) vel += exp(-arg) * vec2(A.x * sv.x + A.y * sv.y, A.z * sv.x + A.w * sv.y);') + `
   }
-  if (uDomainType == 1) vel *= zFriezeMask(rawUv.y);
-  else if (uDomainType == 2 && uRosette.x > 0.0) vel *= zRosetteFlow(rawUv, uRosette);
+${EDGE_FLOW_GLSL}
 ` + clampVelGLSL('vel') + `
   o = vec4(vel, 0.0, 1.0);
 }`;
@@ -319,13 +324,7 @@ uniform vec4 uSplatUVR[16];
 uniform vec4 uSplatColH[16];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + E_STREAM_GLSL + `
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 uv = (vec2(ij) + 0.5) / vec2(uSize);
-  vec2 xm = uOrigin + uv * uSpan;
-  vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);
-  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }
-  vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
+void main() {${splatPlaceGLSL('vec4(0.0)')}
   vec4 cur = texelFetch(uTarget, ij, 0);
   float cell = uSpan / float(uSize.x), minR = 0.85 * cell;
   float friezeMask = uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0;

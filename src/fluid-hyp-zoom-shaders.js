@@ -10,7 +10,7 @@ import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL 
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
-  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL,
 } from './fluid-zoom-shaders.js';
 
 const HYP_COMMON_GLSL = `
@@ -194,8 +194,9 @@ uniform int uWallCount;
 uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
 `;
+const WINDOW_UNIFORMS = `${H_WALL_UNIFORMS}uniform ivec2 uRes2;\n${WIN_UNIFORMS_GLSL}`;
 
-export const HYP_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
+const HYP_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
 uniform sampler2D uSelf;
 uniform sampler2D uParent;
 ${H_WALL_UNIFORMS}uniform ivec2 uRes2;
@@ -203,10 +204,7 @@ uniform ivec2 uPrevRes2;
 uniform int uForceInit;
 uniform int uIsVel;
 uniform float uParentRes;
-uniform int uWinMode;
-uniform vec2 uWinCenter;
-uniform vec2 uWinHalf;
-uniform int uPrevWinMode;
+${WIN_UNIFORMS_GLSL}uniform int uPrevWinMode;
 uniform vec2 uPrevWinCenter;
 uniform vec2 uPrevWinHalf;
 uniform mat3 uShiftM;
@@ -275,7 +273,6 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
   o = sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp);
 }`;
 
-const H_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\n`;
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
 // piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL).
 // The film's layer and the mark are pictures of the piece: both are brought into the window's own frame first, as the
@@ -299,17 +296,17 @@ void main() {
   if (uFlip > 0.5) m.x = 1.0 - m.x;
   o = turnOver(ink, max(textureLod(uLayer, uv, 0.0), vec4(0.0)), m.x, m.y, uGain);
 }`;
-export const {
+const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,
   gradSub: HYP_ZOOM_GRAD_SUB_FS, advectVel: HYP_ZOOM_ADVECT_VEL_FS, advectDye: HYP_ZOOM_ADVECT_DYE_FS, macCormackDye: HYP_ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
   commonGlsl: HYP_COMMON_GLSL, extraVorticityGlsl: WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL, lamFn: 'lamHUv', winUniforms: true, sizeUniform: 'ivec2 uRes2', damped: true,
-  extraVorticityUniforms: `uniform sampler2D uParentVel;\n${H_WALL_UNIFORMS}uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\nuniform float uMNowDet;\nuniform vec2 uDomCenter;\nuniform vec2 uDomHalf;\n`,
+  extraVorticityUniforms: `uniform sampler2D uParentVel;\n${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uMNowDet;\nuniform vec2 uDomCenter;\nuniform vec2 uDomHalf;\n`,
   coordInit: '  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);',
   parentVelBlock: `  vec3 pDom = uMNow * fromWin(wNow, uWinMode);\n  vec3 q; mat3 Mfold; float detFold, minD;\n  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, needCascade, q, Mfold, detFold, minD);\n  vec2 zIn = toDisc(q), pUv = zToDomUv(zIn, uDomCenter, uDomHalf);\n  mat3 Mtot = Mfold * uMNow; float detTot = detFold * uMNowDet;\n  vec2 parentVel = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, textureLod(uParentVel, pUv, 0.0).xy);`,
   lazyNeighbors: true,
   cascadeBody: `      float span = max(0.02, max(uWinHalf.x, uWinHalf.y));\n      float freq = clamp(14.0 / span, 16.0, 240.0);\n      vec2 cn = hSymCurlFastW(wNow, uWinMode, Mtot, detTot, minD, freq, uTime, 0.004 * span, 0.04, uWallCount);`,
-  anchorUniforms: H_DYE_ANCHOR_UNIFORMS,
+  dyeUniforms: 'uniform float uDyeLock;\nuniform float uAnchorRate;\n',
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: '    vec4 parentCol = texture(uParentDye, uv);',
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, min(vec2(0.085), 0.0028 / max(vec2(0.02), uWinHalf)))', edgeWidth: '0.025', edgeMix: '0.25',
@@ -335,23 +332,23 @@ export const HYP_ZOOM_SHADERS = Object.freeze({
   HYP_ZOOM_MACCORMACK_DYE_FS,
 });
 
+// Where a texel of the window lies on its chart (wNow), in the lines of a main(); and the longer side of such a texel there.
+const TEXEL_ON_CHART_GLSL = `
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 resF = vec2(max(ivec2(1), uRes2));
+  vec2 uv = (vec2(ij) + 0.5) / resF;
+  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);`;
+const TEXEL_SIDE = 'max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y)';
+
 export const HYP_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
-${H_WALL_UNIFORMS}uniform ivec2 uRes2;
-uniform int uWinMode;
-uniform vec2 uWinCenter;
-uniform vec2 uWinHalf;
-uniform float uMNowDet;
+${WINDOW_UNIFORMS}uniform float uMNowDet;
 uniform int uSplatCount;
 uniform vec3 uSplatQ[48];
 uniform vec3 uSplatVR[48];
 out vec4 o;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 resF = vec2(max(ivec2(1), uRes2));
-  vec2 uv = (vec2(ij) + 0.5) / resF;
-  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+void main() {${TEXEL_ON_CHART_GLSL}
   vec2 vel = texelFetch(uTarget, ij, 0).xy;
   if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) {
     o = vec4(vel, 0.0, 1.0);
@@ -364,7 +361,7 @@ void main() {
   float minD;
   foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, Mfold, detFold, minD);
   vec2 zIn = toDisc(q);
-  float minR = 1.15 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(wNow, uWinMode);
+  float minR = 1.15 * ${TEXEL_SIDE} * lamWin(wNow, uWinMode);
   vec2 vDomAdd = vec2(0.0);
   for (int i = 0; i < 48; i++) {
     if (i >= uSplatCount) break;
@@ -405,7 +402,7 @@ float hStreamWide(vec2 resF) {
     ? vec2(uWinCenter.x, max(uWinCenter.y * 0.65, uWinCenter.y - uWinHalf.y))
     : abs(uWinCenter) + uWinHalf;
   if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);
-  return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);
+  return ${TEXEL_SIDE} * lamWin(corner, uWinMode);
 }
 vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2, out vec2 backUv) {
   // (by the flow at the middle of the way, as the dye's own trace goes; backUv: the same way in the window's square)
@@ -423,11 +420,7 @@ vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float 
 
 export const HYP_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
-${H_WALL_UNIFORMS}uniform ivec2 uRes2;
-uniform int uWinMode;
-uniform vec2 uWinCenter;
-uniform vec2 uWinHalf;
-uniform int uCopyCount;
+${WINDOW_UNIFORMS}uniform int uCopyCount;
 uniform int uPktCount;
 uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
@@ -435,17 +428,13 @@ uniform vec4 uPktColor[12];
 uniform vec2 uPktRange[12];
 ${STREAM_INK_UNIFORMS}out vec4 o;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  vec2 resF = vec2(max(ivec2(1), uRes2));
-  vec2 uv = (vec2(ij) + 0.5) / resF;
-  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
+void main() {${TEXEL_ON_CHART_GLSL}
   vec4 cur = uAddOnly != 0 ? vec4(0.0) : texelFetch(uTarget, ij, 0);
   if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = cur; return; }
   vec3 q; mat3 home; float dummyDet, dummyD;
   foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, dummyDet, dummyD);
   float lam = lamWin(wNow, uWinMode);
-  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
   mat3 homeWin = home * uMNow;
   vec2 backUv;
   vec3 back = hStreamBack(homeWin, q, wNow, uv, lam, back2, backUv);
@@ -473,10 +462,7 @@ export const HYP_ZOOM_SPLAT_SHADERS = Object.freeze({
 // rectangular (uRes2) grids and local Cayley UHP (uWinMode == 1) / Poincare disc (uWinMode == 0) frames.
 const HYP_ZOOM_INK_VS = GLSL_HDR + INK_BLOCK_GLSL + `
 uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
-${H_WALL_UNIFORMS}uniform int uWinMode;
-uniform vec2 uWinCenter;
-uniform vec2 uWinHalf;
-uniform float uInkLate;
+${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uInkLate;
 flat out mat3 vHome;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
 // (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
@@ -519,7 +505,7 @@ void main() {
   foldHypDomain(uMNow * pMid, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, true, q, home, flip, inside);
   vHome = home * uMNow;
   bool overWall = inside <= sqrt(circle * (circle + 2.0)) * 1.02 + 1e-4;
-  if (!overWall) nameNearP(q, circle, 0.85 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * maxLam);
+  if (!overWall) nameNearP(q, circle, 0.85 * ${TEXEL_SIDE} * maxLam);
   vList = tileList;
   vAll = overWall || tileCount > 16 ? 1 : 0;
   if (!overWall && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -529,11 +515,7 @@ void main() {
 }`;
 
 const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
-${H_WALL_UNIFORMS}uniform ivec2 uRes2;
-uniform int uWinMode;
-uniform vec2 uWinCenter;
-uniform vec2 uWinHalf;
-${STREAM_INK_UNIFORMS}flat in mat3 vHome;
+${WINDOW_UNIFORMS}${STREAM_INK_UNIFORMS}flat in mat3 vHome;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {
   vec2 resF = vec2(max(ivec2(1), uRes2));
@@ -552,7 +534,7 @@ void main() {
     q.z = sqrt(1.0 + dot(q.xy, q.xy));
   }
   float lam = lamWin(wNow, uWinMode);
-  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
   vec2 backUv;
   vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2, backUv);` + inkLoopGLSL({
   hyperbolic: true,
