@@ -65,7 +65,8 @@ import { playApart } from './lib/page-twin/thread.mjs';
 import { ADDRESSES } from './lib/page-twin/walks.mjs';
 import { TOURS } from './lib/page-twin/tours.mjs';
 import { SAMPLE } from './lib/page-twin/sample.mjs';
-import { checkRules, compareLogs, momentOf } from './lib/page-twin/compare.mjs';
+import { OPENING, checkRules, compareLogs, momentOf } from './lib/page-twin/compare.mjs';
+import { compareWritten } from './lib/page-twin/written.mjs';
 import { coverageText, modulesOf } from './lib/page-twin/coverage.mjs';
 
 const SELF = fileURLToPath(import.meta.url), REPO = path.resolve(path.dirname(SELF), '..');
@@ -200,20 +201,34 @@ async function playBoth(walk, files, o, through, { where = false, writeOut = {} 
 
 // ---------------------------------------------------------------------------------------------- telling
 
-const CLIP = 400, ROUND = 150;
+const CLIP = 400, ROUND = 150, WRITTEN_SHOWN = 12, MOVED_SHOWN = 30;
 const clip = (l) => (l.length > CLIP ? `${l.slice(0, CLIP)} … (${l.length} characters)` : l);
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const seconds = (ms) => `${Math.round(ms / 1000)} s`;
 const ERROR = /^(?:ERROR|REJECTED|console\.error)/;
 
-function tellRow({ walk, a, b, verdict: { apart, orders } }) {
+function tellRow({ walk, a, b, verdict: { same, apart, orders } }) {
   const [n, m] = [a.lines.length, b.lines.length], frames = a.lines.filter((l) => l.startsWith('== frame ')).length;
   const what = apart ? `PARTS in ${apart.part}, at line ${apart.a + 1} of ${n} and ${apart.b + 1} of ${m}`
-    : orders.length ? `the same lines, but ${orders.map((x) => x.part).join(' and ')} in ANOTHER ORDER` : 'the same';
+    : same ? 'the same' : `the same lines, but ${orders.map((x) => x.part).join(' and ')} in ANOTHER ORDER`;
   console.log(`  ${walk.id}: ${what}, ${n} lines, ${frames} frames, ${seconds(a.ms + b.ms)}`);
   // (two pages that throw alike are the same, and only this says so)
   const [x, y] = [a, b].map((r) => r.lines.filter((l) => ERROR.test(l)));
   if (x.length || y.length) console.log(`      errors in the page: ${x.length} and ${y.length}, the first: ${clip(x[0] || y[0])}`);
+}
+/** What of the two pages is written and never run, held against each other: whether it is the same. */
+function sameWritten(files, o) {
+  const [a, b] = [files.a, files.b].map(({ file }) => withoutName(fs.readFileSync(file, 'utf8')));
+  const { same, lines, gone, come, turned, passed } = compareWritten(a, b, o.rules);
+  const other = turned ? 'the same lines, but in ANOTHER ORDER' : `PART: ${count(gone.length, 'line')} gone, ${come.length} come`;
+  console.log(`  the HTML and the style sheet: ${same ? 'the same' : other}, ${lines} lines`);
+  for (const [name, n] of passed) console.log(`      let pass: ${name}: ${count(n, 'line')}`);
+  if (turned) console.log(`      the first that stands elsewhere: ${clip(turned)}`);
+  for (const [sign, list] of [['-', gone], ['+', come]]) {
+    for (const l of list.slice(0, WRITTEN_SHOWN)) console.log(`    ${sign} ${clip(l)}`);
+    if (list.length > WRITTEN_SHOWN) console.log(`    ${sign} … and ${list.length - WRITTEN_SHOWN} more`);
+  }
+  return same;
 }
 /** What the verdicts alone hide, over all the walks: what was let pass and how often; how much each page asks. */
 function tellPassed(rows) {
@@ -222,7 +237,13 @@ function tellPassed(rows) {
     const [walks, lines] = passed.get(name) ?? [0, 0];
     passed.set(name, [walks + 1, lines + n]);
   }
-  for (const [name, [walks, lines]] of passed) console.log(`  let pass: ${name}: ${count(lines, 'line')} in ${count(walks, 'walk')}`);
+  for (const [name, [walks, lines]] of passed) {
+    console.log(`  let pass: ${name}: ${count(lines, 'line')} in ${count(walks, 'walk')}`);
+    if (name !== OPENING) continue;
+    const moved = [...new Set(rows.flatMap((r) => r.moved))];       // (what stands elsewhere is for whoever let it pass to look at)
+    for (const l of moved.slice(0, MOVED_SHOWN)) console.log(`      ${clip(l)}`);
+    if (moved.length > MOVED_SHOWN) console.log(`      … and ${moved.length - MOVED_SHOWN} more lines`);
+  }
   if (sum(0) !== sum(1)) console.log(`  the pages asked their document and their card ${sum(0)} and ${sum(1)} times (not judged)`);
 }
 /** The page's functions that stood behind a line, the innermost first. */
@@ -270,6 +291,7 @@ async function against(files, o) {
     return 0;
   }
   console.log(`${files.a.name}\nagainst ${files.b.name}: ${count(walks.length, 'walk')}, ${o.jobs} at once`);
+  const written = sameWritten(files, o);
   let lines = 0;
   await inTurn(walks, o.jobs, async (walk) => {
     const r = await playBoth(walk, files, o, through);
@@ -278,8 +300,9 @@ async function against(files, o) {
     return r;
   }, (r) => {
     tellRow(r);
-    const { apart, same, passed } = r.verdict;
-    rows.push({ passed, asked: [r.a.looked.length, r.b.looked.length] });
+    const { apart, same, orders, passed } = r.verdict;
+    const moved = orders.flatMap((x) => x.moved.map((at) => r.a.lines[at]));
+    rows.push({ passed, moved, asked: [r.a.looked.length, r.b.looked.length] });
     const frameOf = (side, at) => { const { visit, frame } = momentOf(side.lines, at); return [visit, frame]; };
     const writeOut = apart ? { a: frameOf(r.a, apart.a), b: frameOf(r.b, apart.b) } : {};
     if (!same) differ.push({ walk: r.walk, apart: !!apart, writeOut });
@@ -299,8 +322,9 @@ async function against(files, o) {
   console.log([
     `${walks.length - differ.length} of ${walks.length} the same`, ...(parted ? [`${parted} part`] : []),
     ...(orders ? [`${orders} open in another order (--opening-any-order lets that pass)`] : []),
+    ...(written ? [] : ['the HTML or the style sheet is another']),
   ].join(', ') + `; ${lines} lines, ${seconds(Date.now() - from)}`);
-  return differ.length ? 1 : 0;
+  return differ.length || !written ? 1 : 0;
 }
 
 /** What no walk ran, file by file. */

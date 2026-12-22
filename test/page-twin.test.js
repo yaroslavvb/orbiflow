@@ -18,6 +18,7 @@ import { TOURS } from '../tools/lib/page-twin/tours.mjs';
 import { SAMPLE } from '../tools/lib/page-twin/sample.mjs';
 import { ACTS } from '../tools/lib/page-twin/hand.mjs';
 import { OPENING, checkRules, compareLogs, momentOf } from '../tools/lib/page-twin/compare.mjs';
+import { compareWritten, linesOfPage } from '../tools/lib/page-twin/written.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** A tool of the repository run by itself (a test's own runner would take it for a test). */
@@ -303,13 +304,18 @@ test('two logs: listeners on different things may change places; on one thing, f
   const [listen, one, two, other] = ['listen window blur false', 'observe ResizeObserver #a', 'observe ResizeObserver #b', 'observe IntersectionObserver #a'];
   assert.deepEqual([...compareLogs([one, two, listen, other], [listen, one, other, two]).passed], [[LISTENERS, 4]]);
   assert.equal(compareLogs([one, two, listen, other], [two, one, listen, other]).same, false);
+  // in an opening that may stand in any order those of one thing may not either
+  const opening = ['== the page opens at x', 'class #a add on', 'listen #a click {}', 'media (hover)', 'listen #a click {passive:true}', '== frame 0'];
+  const turned = (...order) => compareLogs(opening, order.map((i) => opening[i]), { openingAnyOrder: true });
+  assert.equal(turned(0, 2, 3, 1, 4, 5).same, true);
+  assert.deepEqual([turned(0, 1, 4, 3, 2, 5).same, turned(0, 1, 4, 3, 2, 5).apart], [false, { part: 'the opening', a: 2, b: 2 }]);
 });
 
 test('two logs: an opening with its lines in another order is told as that, and the rest is held all the same', () => {
   const turned = changed([3, LOG[4]], [4, LOG[3]]);
   assert.deepEqual(verdict(turned), { same: false, apart: null, orders: [{ part: 'the opening', moved: [4] }], passed: {} });
   parts(turned.with(17, 'class #b add off'), 'the second visit', 17);
-  isSame(turned, { [OPENING]: 1 }, { openingAnyOrder: true });
+  assert.deepEqual(verdict(turned, { openingAnyOrder: true }), { same: true, apart: null, orders: [{ part: 'the opening', moved: [4] }], passed: { [OPENING]: 1 } });
   parts(changed([7, LOG[8]], [8, LOG[7]]), 'the walk', 7, 'a walk never passes so', { openingAnyOrder: true });
   parts(LOG.slice(0, -1), 'the second visit', 18, 'one log goes on where the other ends');
   parts(LOG.slice(0, 14), 'the opening of the second visit', 14, 'or is not opened again');
@@ -331,6 +337,21 @@ test('two logs: a change\'s own rules say what may differ or be left out, each w
   assert.equal(compareLogs(LOG, turned).apart.part, 'the opening');
   assert.throws(() => checkRules([{ name: 'x', same() {} }], 'here'), /a why/);
   assert.throws(() => checkRules(undefined, 'here'), /no list of rules/);
+});
+
+test('what is written and never run: the HTML by its tags, the style sheet by its declarations, each with all it stands in', () => {
+  const css = `:root { --gap: 4px; }\n/* why */ .a, .b { color: red; background: url("data:a;b") }\n@media (max-width: 9px) { .a { color: blue !important } }`;
+  assert.deepEqual(linesOfPage(`<style>${css}</style><p id="x"><b>word</b></p><script>let a = '<i>';</script>`), [
+    '<style>', '<p id="x">', '<b>word</b>', '</p>', '<script>', ':root { --gap: 4px', '.a, .b { color: red', '.a, .b { background: url("data:a;b")',
+    '@media (max-width: 9px) .a { color: blue !important',
+  ]);
+  const is = (other, o) => { const { same, gone, come, turned, passed } = compareWritten(page('', { css }), other, o); return [same, gone, come, turned, ...passed.values()]; };
+  assert.deepEqual(is(page('', { css })), [true, [], [], '']);
+  assert.deepEqual(is(page('let another = 1;', { css: css.replace('/* why */', '\n\n') })), [true, [], [], ''], 'a script and a comment are nothing of it');
+  assert.deepEqual(is(page('', { css: css.replace(' !important', '') })), [false, ['@media (max-width: 9px) .a { color: blue !important'], ['@media (max-width: 9px) .a { color: blue'], '']);
+  assert.deepEqual(is(page('', { css, body: '<i title="new"></i>' })), [false, [], ['<i title="new">', '</i>'], '']);
+  assert.deepEqual(is(page('', { css: css.replace('color: red; background: url("data:a;b")', 'background: url("data:a;b"); color: red') })), [false, [], [], '.a, .b { color: red']);
+  assert.deepEqual(is(page('', { css: css.replace(':root { --gap: 4px; }', '') }), [{ name: 'no gap', why: 'a test', drop: (l) => l.includes('--gap') }]), [true, [], [], '', 1]);
 });
 
 // ---------------------------------------------------------------------------------------------- the command
@@ -365,6 +386,12 @@ test('the command: two small pages that part at one number are told so, with the
   r = run('page-twin.mjs', ...two, '--rules', at('rules.mjs'));
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /let pass: a lower stroke: \d+ lines in 1 walk\n/);
+  // (one word of the HTML another: no walk comes to it, and it is told)
+  fs.writeFileSync(at('c.html'), page(script(7)).replace('<title>small', '<title>little'));
+  r = run('page-twin.mjs', '--a', at('a.html'), '--b', at('c.html'), '--filter', '02 laptop');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /the HTML and the style sheet: PART: 1 line gone, 1 come, \d+ lines\n {4}- <title>small<\/title>\n {4}\+ <title>little<\/title>\n/);
+  assert.match(r.stdout, /\n0 of 1 the same, 1 part, the HTML or the style sheet is another; /);
   r = run('page-twin.mjs', '--a', at('a.html'), '--b', at('a.html'));
   assert.equal(r.status, 0);
   assert.match(r.stdout, /one page, byte for byte/);

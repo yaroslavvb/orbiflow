@@ -10,10 +10,14 @@
 //                      order is the order the listeners are called in, and observers of one kind are told in the order they
 //                      were set: there it must hold.
 //
+// (Two listeners alike, on one thing, for one kind of event, are two lines alike: that they changed places is told by what they
+// do when it comes, not by their lines.)
+//
 // Nothing else passes. What a change means to do otherwise is said by whoever makes it, in a file of rules (`--rules`:
 // `checkRules` says what stands in one), and stays with that change. The first lines of a visit are the page building itself
-// in one run of its script: when they are the same lines in another order, that is told as what it is, and the rest is held
-// against each other all the same (`--opening-any-order` lets it pass).
+// in one run of its script: when they are the same lines in another order, that is told as what it is, with the lines that
+// moved, and the rest is held against each other all the same (`--opening-any-order` lets it pass). What must hold there too:
+// the order of the listeners of one thing, and the document that comes of it (play.mjs, sayDocument).
 import { FRAME, OPENS } from './play.mjs';
 
 const LISTS = 'the flags or the knobs in another order', LISTENERS = 'listeners and observers of different things in another order';
@@ -44,18 +48,26 @@ function listeningFrom(lines, at) {
   while (end < lines.length && LISTENS.test(lines[end])) end++;
   return end - at;
 }
-/** The same listeners on the same things: a thing's own, of one kind of event, in the same order; those of one kind of observer too. */
-function sameListeners(a, b) {
+/**
+ * The first listener or observer among the lines `a` that is not in `b`, or stands in another order there among those of its own
+ * thing and kind of event (or of its own kind of observer): its place, or -1 where every one has its like (by a rule of the
+ * change's own too).
+ */
+function listenerApart(a, b, rules = []) {
   const byThing = (lines) => {
     const all = new Map();
-    for (const l of lines) {
-      const [, thing, observer] = LISTENS.exec(l), key = thing ?? observer;
-      all.set(key, `${all.get(key) ?? ''}${l}\n`);
-    }
+    lines.forEach((l, at) => {
+      const [, thing, observer] = LISTENS.exec(l) ?? [], key = thing ?? observer;
+      if (key) all.set(key, [...(all.get(key) ?? []), at]);
+    });
     return all;
   };
-  const x = byThing(a), y = byThing(b);
-  return x.size === y.size && [...x].every(([key, lines]) => y.get(key) === lines);
+  const y = byThing(b), apart = [...byThing(a)].flatMap(([key, places]) => {
+    const theirs = y.get(key) ?? [], isAlike = (l, m) => l === m || (m !== undefined && rules.some((r) => r.same?.(l, m)));
+    const i = places.findIndex((at, k) => !isAlike(a[at], b[theirs[k]]));
+    return i >= 0 ? [places[i]] : theirs.length > places.length ? [places.at(-1)] : [];
+  });
+  return apart.length ? Math.min(...apart) : -1;
 }
 
 /** Where two lists of lines part: an index, or -1. `passed` counts what was let pass, by the rule's name. */
@@ -67,7 +79,7 @@ function whereApart(a, b, rules, passed) {
     const rule = rules.find((r) => r.same?.(a[i], b[i]));
     if (rule) { let_(rule.name); continue; }
     const n = listeningFrom(a, i);
-    if (!n || n !== listeningFrom(b, i) || !sameListeners(a.slice(i, i + n), b.slice(i, i + n))) return i;
+    if (!n || n !== listeningFrom(b, i) || listenerApart(a.slice(i, i + n), b.slice(i, i + n)) >= 0) return i;
     let_(LISTENERS, n);
     i += n - 1;
   }
@@ -138,7 +150,7 @@ function without(lines, rules, passed) {
 /**
  * Two logs → { same, apart, orders, passed }.
  *   apart    where they part and nothing explains it: { part, a, b } with the two lines' places; null where they do not
- *   orders   openings with the same lines in another order: [{ part, moved: [places in a] }]
+ *   orders   openings with the same lines in another order: [{ part, moved: [places in a] }]; told also where that is let pass
  *   passed   what was let pass: a Map of names and how many lines
  */
 export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = false } = {}) {
@@ -154,13 +166,15 @@ export function compareLogs(linesA, linesB, { rules = [], openingAnyOrder = fals
     // (an opening is looked at with its lists of flags in order: what is left moved is what the page does at another time)
     const [m, n] = [x, y].map((lines) => lines.map((l) => listsInOrder(l) ?? l));
     if (!p.isOpening || !sameBag(m, n, rules)) { apart = { part: p.name, a: p.from + at, b: q.from + at }; break; }
-    const moved = movedLines(m, n);
+    const listener = listenerApart(m, n, rules);
+    if (listener >= 0) { apart = { part: p.name, a: p.from + listener, b: q.from + at }; break; }
+    const moved = movedLines(m, n).map((i) => p.from + i);
+    orders.push({ part: p.name, moved });
     if (openingAnyOrder) passed.set(OPENING, (passed.get(OPENING) || 0) + moved.length);
-    else orders.push({ part: p.name, moved: moved.map((i) => p.from + i) });
   }
   if (apart) Object.assign(apart, { a: placeA(apart.a), b: placeB(apart.b) });
   for (const o of orders) o.moved = o.moved.map(placeA);
-  return { same: !apart && !orders.length, apart, orders, passed };
+  return { same: !apart && (openingAnyOrder || !orders.length), apart, orders, passed };
 }
 
 /**

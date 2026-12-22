@@ -15,18 +15,24 @@ const READ = /^(?:display|visibility|pointer-events|--.*)$/;
 /** The next question reads the page's style sheet anew (a new page). */
 export function forgetSheet() { sheet = null; styles.clear(); shows.clear(); keptFor = -1; }
 
+/** The blocks of a style sheet without comments, one after another: what stands before each brace, and what in it. */
+export function blocksOf(css) {
+  const out = [];
+  for (let at = 0; ;) {
+    const open = css.indexOf('{', at);
+    if (open < 0) return out;
+    let depth = 1, end = open + 1;
+    for (; depth && end < css.length; end++) depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
+    out.push({ head: css.slice(Math.max(at, css.lastIndexOf(';', open) + 1), open).trim(), body: css.slice(open + 1, end - 1) });
+    at = end;
+  }
+}
 function readSheet() {
   const css = world.document.getElementsByTagName('style').map((el) => el.textContent).join('\n').replace(/\/\*[^]*?\*\//g, '');
   sheet = new Map();
   let order = 0;
   const read = (part, conditions) => {
-    for (let at = 0; ;) {
-      const open = part.indexOf('{', at);
-      if (open < 0) return;
-      let depth = 1, end = open + 1;
-      for (; depth && end < part.length; end++) depth += part[end] === '{' ? 1 : part[end] === '}' ? -1 : 0;
-      const head = part.slice(Math.max(at, part.lastIndexOf(';', open) + 1), open).trim(), body = part.slice(open + 1, end - 1);
-      at = end;
+    for (const { head, body } of blocksOf(part)) {
       if (head.startsWith('@media')) read(body, [...conditions, head.slice(6).trim()]);
       else if (/^@(?:layer|container|supports(?! not))/.test(head)) read(body, conditions);
       else if (head && head[0] !== '@') rule(head, declarations(body).filter(([name]) => READ.test(name)), conditions);
