@@ -12,7 +12,7 @@ import { buildTiling3D, mapTiling3D, copyPlace, placePoint } from './vendor/fold
 import { journeyLayout, journeyStops, stateOf } from './vendor/folding/journey.js';
 import { classColor, hexToRgb, CREASE_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
 import {
-  clamp01, smooth, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
+  clamp01, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
   EYE_PACE, pushBaseEdges, eyeWayOut, eyeWayFrom, evalEyeFrame, handleLeadSets,
   toKleinPt, fromKleinPt,
 } from './unfold-handle.js';
@@ -20,7 +20,7 @@ import { ballReach, bendOnHorn, hornOf, leadPlan, leastTurn, plateLift, HORN_LOG
 import { inNeedle, inPlane, overPlane, paperOf as paperUnder, turnAbout, TAU } from './unfold-cell.js';
 import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';
 import { apply as applyH, inv as invH, boost as boostH } from './vendor/folding/hyperbolic/h2.js';
-import { add, addScaled, cross, dot, scale } from './vendor/zipper/geo/vec.js';
+import { add, addScaled, cross, dot, scale, smooth } from './vendor/zipper/geo/vec.js';
 import { HOME_EYE, homeAxes } from './round-plate.js';
 import { axesOf, qconj, qmul, qpow, rollQ, viewOf } from './turn.js';
 import { fadeCol } from './gl3-mesh.js';

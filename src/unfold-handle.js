@@ -17,7 +17,7 @@ import { ballReach, bendOnHorn, tubeLine, HORN_LOG, HORN_MOUTH } from './unfold-
 import { inNeedle, onBell } from './unfold-cell.js';
 import { cupOf } from './rim.js';
 import { HORN_LEN, endHalf } from './open-end.js';
-import { sub, addScaled, dot, cross, norm, len, lerp } from './vendor/zipper/geo/vec.js';
+import { sub, addScaled, dot, cross, norm, len, lerp, smooth, smoother } from './vendor/zipper/geo/vec.js';
 
 const PI = Math.PI;
 export const clamp01 = (v) => { const x = Number(v); return x > 0 ? (x < 1 ? x : 1) : 0; };
@@ -29,8 +29,6 @@ export function toKleinInPlace(arr) {
     arr[i] = x * k; arr[i + 1] = y * k; arr[i + 2] = z * k;
   }
 }
-export const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-const smoother = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (10 + x * (6 * x - 15)));
 const wrap = (a) => { let x = a % (2 * PI); if (x > PI) x -= 2 * PI; else if (x <= -PI) x += 2 * PI; return x; };
 
 export const HANDLE = Object.freeze({

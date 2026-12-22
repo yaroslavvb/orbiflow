@@ -16,8 +16,8 @@ import {
   placeOnFigure, sheetIsSolid, crossShown, leadLook, leadSecondsFor, frameFor, frameOverPattern, eyeFor, wordsAt, lineScale, stopOf, nextTarget, segmentSeconds, AT_STOP,
 } from './unfold.js';
 import { crossLines } from './unfold-cross.js';
-import { smooth } from './unfold-handle.js';
 import { openCanvasBounds } from './open-space.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 import { CHART_NAMES, normChart } from './chart.js';
 
 const GATHER = 3.2, KALEIDO_GATHER = 1.5, REPLAY_GATHER = 7;

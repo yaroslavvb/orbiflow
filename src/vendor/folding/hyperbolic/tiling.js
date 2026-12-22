@@ -27,6 +27,7 @@ import { apply, mul, onSheet, toDisc, toKlein, rotationAbout, translationAlong, 
 import { embed, mul4, rotLine, liftAt } from './h3.js';
 import { PointIndex } from './kaleido.js';
 import { buildMesh } from './mesh.js';
+import { smooth } from '../../zipper/geo/vec.js';
 
 /**
  * What is shown: copies whose middle is within `rim` of the disc's radius, at most `copies` of them.
@@ -69,8 +70,7 @@ export const OUTLINE = Object.freeze([0.015, 0.045]), OUTLINE_MAX = 2200;
 export const OUTLINE_FAINT = 0.3, OUTLINE_STRAIGHT = 0.02, OUTLINE_ALL = 40000;
 
 const LIFT_RAMP = 0.20;
-const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-const liftArc = (s) => (s <= 0 || s >= 1 ? 0 : s < LIFT_RAMP ? ease(s / LIFT_RAMP) : s > 1 - LIFT_RAMP ? ease((1 - s) / LIFT_RAMP) : 1);
+const liftArc = (s) => (s <= 0 || s >= 1 ? 0 : s < LIFT_RAMP ? smooth(s / LIFT_RAMP) : s > 1 - LIFT_RAMP ? smooth((1 - s) / LIFT_RAMP) : 1);
 const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
 const domeAt = (px, py, cusped) => { const r2 = px * px + py * py; return cusped ? Math.max(0, 1 - r2) : Math.max(0.2, 1 - 0.75 * r2); };
 
@@ -207,7 +207,7 @@ export function buildPlan(O, D, limits = {}) {
     // Keep the final phase's stagger <= 0.44 so every copy in the last layer moves at its midpoint.
     // On small-tile phase 0 (tileScale < 0.45), ease stagger down so the opening camera zoom-out stays smooth.
     let stagger = M <= 1 ? 0 : isLast ? 0.44 : M === 2 ? 0.50 : ph.layer === 1 ? (M >= 6 ? 0.62 : 0.54) : 0.72;
-    if (pIdx === 0 && !isLast && tileScale < 0.45) stagger *= ease(Math.max(0, (tileScale - 0.28) / 0.17));
+    if (pIdx === 0 && !isLast && tileScale < 0.45) stagger *= smooth(Math.max(0, (tileScale - 0.28) / 0.17));
     const ordered = ph.copies.slice().sort((ia, ib) => {
       const ca = copies[ia], cb = copies[ib];
       const da = toDisc(ca.centre), db = toDisc(cb.centre);
@@ -664,7 +664,7 @@ export function mapTiling(T, u) {
     let code = 2, s = 1;                                      // copyState, without its object
     if (k > 0) {
       if (tau <= c.t0) { code = 0; s = 0; }
-      else if (tau < c.t1) { s = ease((tau - c.t0) / (c.t1 - c.t0)); if (s > START_S) code = 1; else { code = 0; s = 0; } }
+      else if (tau < c.t1) { s = smooth((tau - c.t0) / (c.t1 - c.t0)); if (s > START_S) code = 1; else { code = 0; s = 0; } }
     }
     sOf[k] = s;
     if (code) shown++;

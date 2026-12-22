@@ -3,7 +3,8 @@
 // the 3D spiky ball, unfolds via hinge folding, and replicates out to
 // the saved Pattern camera. Pure: no DOM, no WebGL.
 import { buildUnfold, mapUnfold, placeOnFigure } from './unfold.js';
-import { clamp01, smooth } from './unfold-handle.js';
+import { clamp01 } from './unfold-handle.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 import { featuresOf, piecesOf } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { modelOf, AREA } from './flat.js';

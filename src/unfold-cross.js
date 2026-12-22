@@ -27,6 +27,7 @@
 
 import { createSelfCross, warmSelfCross } from './self-cross.js';
 import { sheetIsSolid, PAGE_MIRROR, CROSS_LINE } from './unfold.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 
 /**
  * How far the sheet has moved from the figure (leadLook's shape) when the found line takes over from the figure's seam:
@@ -41,7 +42,6 @@ export const SEAM_UNTIL = 0.002, SEAM_GONE = 0.03;
  * (self-cross.js, warmSelfCross).
  */
 const WARM = 8;
-const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 /** Is this scene's line looked for on the sheet itself? A sheet that passes through itself whose fold gives no line of its own. */
 export const crossIsFound = (scene) => !!scene && !!scene.M && !sheetIsSolid(scene) && !(scene.fold && typeof scene.fold.doubleLine === 'function');

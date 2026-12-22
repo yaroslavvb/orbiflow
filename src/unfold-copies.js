@@ -23,7 +23,8 @@
 
 import { TIMING, START_S, phaseCaption } from './vendor/folding/hyperbolic/tiling.js';
 import { CREASE_COLOR, hexToRgb } from './vendor/folding/palette.js';
-import { clamp01, smooth, UNFOLD_WIDTHS, CREASE_GONE, seamColour, pushBaseEdges } from './unfold-handle.js';
+import { clamp01, UNFOLD_WIDTHS, CREASE_GONE, seamColour, pushBaseEdges } from './unfold-handle.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 
 export const COPY_RGB = hexToRgb('#8a8a93');
 const CREASE_RGB = hexToRgb(CREASE_COLOR);

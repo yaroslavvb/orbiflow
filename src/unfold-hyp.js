@@ -12,9 +12,10 @@ import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { form, apply } from './vendor/folding/hyperbolic/h2.js';
 import {
   listOrders, lettersOf, handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
-  clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
+  clamp01, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
   EYE_STEPS, bakeDiscSize, poseLines, eachRun, settle, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 import { COPY_RGB, pushCopyLines } from './unfold-copies.js';
 import { mouthCorners, ontoRims } from './unfold-cell.js';
 import { HORN_MOUTH } from './unfold-lead.js';

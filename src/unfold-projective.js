@@ -7,7 +7,7 @@
 import { crosscapPoint, CROSSCAP_ANGLE_POWER, cross, safeNorm } from './gl3-mesh.js';
 import { defaultSphere } from './sphere.js';
 import { ballReach } from './unfold-lead.js';
-import { smooth } from './unfold-handle.js';
+import { smooth } from './vendor/zipper/geo/vec.js';
 
 const PI = Math.PI, HALF = PI / 2;
 export const MERIDIAN_CUT = 0.34;
