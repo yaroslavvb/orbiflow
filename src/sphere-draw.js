@@ -14,9 +14,9 @@ import {
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
-import { clamp01, calmMotion, edgeInk, fillBand, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, featureCount, collarPlaces, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
 import { apply3, norm3, transpose3 } from './gl-math.js';
-import { filterMarksForOmit } from './gen-omit.js';
+import { sphereSceneWithout } from './gen-omit.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
 // test/gl-math.test.js still imports the name, to hold that it is apply3; this line goes with that import)
@@ -33,6 +33,15 @@ const K0_PEIRCE = Math.SQRT1_2;
 const chartMirrorInk = (dark, fluid) => (fluid ? mirrorInk(dark, true) : dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)');
 const _projTmp = [0, 0, 0];
 const _peircePq = [0, 0];
+
+/** The copies of each of the n features in a scene of the sphere. */
+export function conesByFeature(sc, n) {
+  const byF = Array.from({ length: n }, () => []);
+  for (const c of (sc && sc.cones) || []) if (c.f >= 0 && c.f < n) byF[c.f].push(c);
+  return byF;
+}
+/** How the sphere is turned in a draw. */
+const viewOf = (o) => o.sphereView || (o.scene && o.scene.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /**
  * Collect candidates, select/track one copy per feature with hysteresis and smooth fade handoff,
@@ -203,6 +212,13 @@ export function sampleArcS2(q, tVec, angHalf, N = 10) {
   return pts;
 }
 
+/** A band's half width in the Kagome weave of the flat charts (radians). */
+const wovenHalf = (b) => (b.half || 0.03) * 1.15;
+/** How far each way along the band on top (radians) a crossing is painted again: past the bands under it and their gaps, and `pad` more. */
+const patchReach = (bands, near, bUnder, sinCross, pad) => (near
+  ? Math.min(0.32, Math.max(0.065, Math.max(...near.map((bi) => wovenHalf(bands[bi]))) * 3.1 + pad))
+  : Math.min(0.34, Math.max(0.055, (wovenHalf(bUnder) * 3.0 + pad) / sinCross)));
+
 /**
  * Resolve spherical Kagome crossings (including multi-way vertices) into over-crossing patches.
  * `acceptQ(q)` returns truthy if `q` is visible in the current chart; `onPatch(band, q, tVec, near, bUnder, sinCross)` emits the patch.
@@ -246,6 +262,9 @@ export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemisphe
   }
 }
 
+/** Can the marks be gathered into paths by their strength, one for each step of the fade? */
+const hasCurvedPaths = () => typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+
 export function paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha, colors }) {
   if (fadePaths && hasFade) {
     ctx.fillStyle = ink;
@@ -267,6 +286,14 @@ export function paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBa
   }
 }
 
+/** Where the step a → b of the sphere crosses the height zCut: on that circle, whose radius is rXY. */
+function cutAtZ(a, b, zCut, rXY) {
+  const t = (zCut - a[2]) / (b[2] - a[2]);
+  const ix = a[0] + t * (b[0] - a[0]), iy = a[1] + t * (b[1] - a[1]);
+  const l = Math.hypot(ix, iy) || 1;
+  return [(ix / l) * rXY, (iy / l) * rXY, zCut];
+}
+
 /**
  * Clip an S^2 polyline (in view space) against `pz >= zCut`, returning contiguous runs.
  */
@@ -283,12 +310,6 @@ export function clipS2Runs(w, closed, zCut = 0) {
   let cur = null;
   const total = closed ? m : m - 1;
   const rXY = Math.sqrt(Math.max(0, 1 - zCut * zCut));
-  const cutPt = (a, b) => {
-    const t = (zCut - a[2]) / (b[2] - a[2]);
-    const ix = a[0] + t * (b[0] - a[0]), iy = a[1] + t * (b[1] - a[1]);
-    const l = Math.hypot(ix, iy) || 1;
-    return [(ix / l) * rXY, (iy / l) * rXY, zCut];
-  };
   for (let i = 0; i < total; i++) {
     const a = w[i], b = w[(i + 1) % m];
     const inA = a[2] >= zCut, inB = b[2] >= zCut;
@@ -300,9 +321,9 @@ export function clipS2Runs(w, closed, zCut = 0) {
       if (!cur) cur = [a];
       cur.push(b);
     } else if (!inA && inB) {
-      cur = [cutPt(a, b), b];
+      cur = [cutAtZ(a, b, zCut, rXY), b];
     } else {
-      const p1 = cutPt(a, b);
+      const p1 = cutAtZ(a, b, zCut, rXY);
       if (!cur) cur = [a];
       cur.push(p1);
       runs.push({ pts: cur, closed: false });
@@ -358,6 +379,13 @@ function ensureScratch(n) {
     rbRx = new Float64Array(cap); rbRy = new Float64Array(cap);
     scX = new Float64Array(cap); scY = new Float64Array(cap); scH = new Float64Array(cap);
   }
+}
+
+/** The straight outline through the first n points of the scratch (scX, scY). */
+function traceScratch(path, n) {
+  path.moveTo(scX[0], scY[0]);
+  for (let i = 1; i < n; i++) path.lineTo(scX[i], scY[i]);
+  path.closePath();
 }
 
 /**
@@ -482,10 +510,7 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
         if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
       }
       path.closePath();
-      for (let i = 0; i < m; i++) {
-        if (i === 0) path.moveTo(scX[i], scY[i]); else path.lineTo(scX[i], scY[i]);
-      }
-      path.closePath();
+      traceScratch(path, m);
       if (stats) stats.plain++;
       return true;
     }
@@ -493,10 +518,7 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
       roundOutline(path, scX, scY, m);
       if (stats) stats.round++;
     } else {
-      for (let i = 0; i < m; i++) {
-        if (i === 0) path.moveTo(scX[i], scY[i]); else path.lineTo(scX[i], scY[i]);
-      }
-      path.closePath();
+      traceScratch(path, m);
       if (stats) stats.plain++;
     }
     return true;
@@ -505,12 +527,6 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
   // Partially clipped against z >= zCut: Sutherland-Hodgman with smooth CCW boundary arcs along r = rVis
   const clipped = [];
   const rXY = Math.sqrt(Math.max(0, 1 - zCut * zCut));
-  const cutPt = (a, b) => {
-    const t = (zCut - a[2]) / (b[2] - a[2]);
-    const ix = a[0] + t * (b[0] - a[0]), iy = a[1] + t * (b[1] - a[1]);
-    const l = Math.hypot(ix, iy) || 1;
-    return [(ix / l) * rXY, (iy / l) * rXY, zCut];
-  };
   let prevExit = null;
   let firstEntry = null;
   const pushBoundaryArc = (fromP, toP) => {
@@ -530,11 +546,11 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
     const inA = a[2] >= zCut, inB = b[2] >= zCut;
     if (inA) clipped.push(a);
     if (inA && !inB) {
-      const ex = cutPt(a, b);
+      const ex = cutAtZ(a, b, zCut, rXY);
       clipped.push(ex);
       prevExit = ex;
     } else if (!inA && inB) {
-      const en = cutPt(a, b);
+      const en = cutAtZ(a, b, zCut, rXY);
       if (prevExit) {
         pushBoundaryArc(prevExit, en);
         prevExit = null;
@@ -659,11 +675,20 @@ function drawStereoRibbonRuns(runs, G, rib, minW, maxW, edgePath, bodyPath, hiPa
   return drew;
 }
 
-const isFlipT3 = (T) => !!(T && (
+/** Is the copy whose frame is T a mirror image? */
+export const isFlipT3 = (T) => !!(T && (
   T[0] * (T[4] * T[8] - T[5] * T[7])
   - T[1] * (T[3] * T[8] - T[5] * T[6])
   + T[2] * (T[3] * T[7] - T[4] * T[6])
 ) < 0);
+
+/** Of the paths that gather the commas' figures by colour, this figure's: its own colour's, or, of a figure's dark edge, that colour's darkened. */
+function figurePath(byCol, colors, fig, edge) {
+  const col = edgeOf(colors[fig.colorIdx % Math.max(1, colors.length)] || '#0072B2', fig.edge, edge);
+  let path = byCol.get(col);
+  if (!path) byCol.set(col, (path = new Path2D()));
+  return path;
+}
 
 function getSphereBucket(buckets, hex) {
   let b = buckets.get(hex);
@@ -693,10 +718,9 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
   const isDiscClip = G.chartId === 3 || G.chartId === 4;
   const zCut = G.chartId === 3 ? -0.02 : (G.chartId === 4 ? -0.992 : G.zCut);
   const scS = o.scene;
-  const viewS = o.sphereView || (scS && scS.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const nS = o.colors.length && o.names ? o.names.length : o.collar.length;
-  const byFS = Array.from({ length: nS }, () => []);
-  for (const c of (scS && scS.cones) || []) if (c.f >= 0 && c.f < nS) byFS[c.f].push(c);
+  const viewS = viewOf(o);
+  const nS = featureCount(o);
+  const byFS = conesByFeature(scS, nS);
   const selCS = (o.sel && o.sel.cones) || new Set();
   const RIB_S = o.ribbon || 0.075;
 
@@ -725,7 +749,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
         const b = bands[bi], runs = clipStereoRuns(b.pts, viewS, true, zCut);
         if (!runs.length) continue;
         const haloP = bi > 0 ? new Path2D() : null, edgeP = new Path2D(), bodyP = new Path2D();
-        drawStereoRibbonRuns(runs, G, (b.half || 0.03) * 1.15, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP, 2.3);
+        drawStereoRibbonRuns(runs, G, wovenHalf(b), 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP, 2.3);
         if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
         fillBand(ctx, edgeP, bodyP, b.color, edge);
       }
@@ -740,11 +764,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
         },
       }, (band, q, tVec, near, bUnder, sinCross) => {
         projectSphereCompat(G, q, _projTmp);
-        const kq = _projTmp[2];
-        const angHalf = near
-          ? Math.min(0.32, Math.max(0.065, Math.max(...near.map((bi) => (bands[bi].half || 0.03) * 1.15)) * 3.1 + 4 / Math.max(20, kq)))
-          : Math.min(0.34, Math.max(0.055, (((bUnder.half || 0.03) * 1.15) * 3.0 + 4 / Math.max(20, kq)) / sinCross));
-        const half = (band.half || 0.03) * 1.15;
+        const angHalf = patchReach(bands, near, bUnder, sinCross, 4 / Math.max(20, _projTmp[2])), half = wovenHalf(band);
         const paintStrip = (scaleAng, layer, color) => {
           const runs = clipStereoRuns(sampleArcS2(q, tVec, angHalf * scaleAng, 10), null, false, zCut);
           if (!runs.length) return;
@@ -772,10 +792,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
   if (!isFluid && o.sphereCommas && o.sphereCommas.polys && o.sphereCommas.polys.length) {
     const byCol = new Map();
     for (const p of o.sphereCommas.polys) {
-      const col = edgeOf(o.colors[p.colorIdx % Math.max(1, o.colors.length)] || '#0072B2', p.edge, edge);
-      let path = byCol.get(col);
-      if (!path) byCol.set(col, (path = new Path2D()));
-      traceStereoFill(path, p.pts, viewS, !!p.flip, 0, G, roundOutline, true, commaStats, zCut);
+      traceStereoFill(figurePath(byCol, o.colors, p, edge), p.pts, viewS, !!p.flip, 0, G, roundOutline, true, commaStats, zCut);
     }
     for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
   }
@@ -786,7 +803,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
       const got = o.collar[f];
       if (!got) continue;
       const strands = got.strands ? got : [got];
-      const at = scS && scS.rims && scS.rims.length ? byFS[f].concat(scS.rims.filter((r) => r.f === f)) : byFS[f];
+      const at = collarPlaces(scS, byFS, f);
       if (!at.length) continue;
       const col = o.colors[f] || '#0072B2';
       const flipCol = got.flipColor || null;
@@ -826,7 +843,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
 
   // 4. Spherical mirror arcs & antipodal glides
   const markScS = o.markScene || ((!marksOff && scS && o.omitGen && o.omitGen.omit)
-    ? { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) }
+    ? sphereSceneWithout(scS, o.omitGen.omit, o.omitGen.fromMat)
     : scS);
   let stroked = false;
   const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid), lineW = isFluid ? 1.1 : 1.25;
@@ -851,7 +868,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
   // 5. Spherical cone & corner marks (full visible sphere!)
   const ordsS = o.orders || null, ringBadgesS = [];
   const kRefS = markRefScale('S', G);
-  const useFadeBuckets = typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+  const useFadeBuckets = hasCurvedPaths();
   const fadePathsS = useFadeBuckets ? [new Path2D(), new Path2D(), new Path2D()] : null;
   const hasFadeS = [false, false, false];
   if (!useFadeBuckets) ctx.beginPath();
@@ -947,9 +964,8 @@ function precomputeLifted(pts, M, closed, wantFill, flip = false, half = 0) {
 
 function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
   const scS = o.scene;
-  const nS = o.colors.length && o.names ? o.names.length : o.collar.length;
-  const byFS = Array.from({ length: nS }, () => []);
-  for (const c of (scS && scS.cones) || []) if (c.f >= 0 && c.f < nS) byFS[c.f].push(c);
+  const nS = featureCount(o);
+  const byFS = conesByFeature(scS, nS);
 
   // 1. Weave & Kagome
   const weaveBands = [];
@@ -963,9 +979,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
     }
     if (o.woven) {
       forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, { bothHemispheres: true }, (band, q, tVec, near, bUnder, sinCross) => {
-        const angHalf = near
-          ? Math.min(0.32, Math.max(0.065, Math.max(...near.map((bi) => (bands[bi].half || 0.03) * 1.15)) * 3.1 + 0.03))
-          : Math.min(0.34, Math.max(0.055, (((bUnder.half || 0.03) * 1.15) * 3.0 + 0.03) / sinCross));
+        const angHalf = patchReach(bands, near, bUnder, sinCross, 0.03);
         const lH = precomputeLifted(sampleArcS2(q, tVec, angHalf, 10), null, false, false);
         const lE = precomputeLifted(sampleArcS2(q, tVec, angHalf * 1.05, 10), null, false, false);
         const lB = precomputeLifted(sampleArcS2(q, tVec, angHalf * 1.10, 10), null, false, false);
@@ -990,7 +1004,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
       const got = o.collar[f];
       if (!got) continue;
       const strands = got.strands ? got : [got];
-      const at = scS && scS.rims && scS.rims.length ? byFS[f].concat(scS.rims.filter((r) => r.f === f)) : byFS[f];
+      const at = collarPlaces(scS, byFS, f);
       if (!at.length) continue;
       const items = [];
       for (const poly of strands) {
@@ -1013,7 +1027,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
 
   // 4. Mirrors & Glides
   const markScS = (!marksOff && scS && (o.markScene || (o.omitGen && o.omitGen.omit)))
-    ? (o.markScene || { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) })
+    ? (o.markScene || sphereSceneWithout(scS, o.omitGen.omit, o.omitGen.fromMat))
     : scS;
   const mirrors = [], glides = [];
   if (!marksOff && markScS) {
@@ -1129,9 +1143,7 @@ function stampPeirceFill(path, lifted, tiles, G, roundOutline, wantRound = false
       roundOutline(path, scX, scY, n);
       if (stats) stats.round++;
     } else {
-      path.moveTo(scX[0], scY[0]);
-      for (let i = 1; i < n; i++) path.lineTo(scX[i], scY[i]);
-      path.closePath();
+      traceScratch(path, n);
       if (stats) stats.plain++;
     }
     drew = true;
@@ -1152,9 +1164,8 @@ function strokePeirceLines(ctx, lines, tiles, G, width, ink) {
 function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
   const { ground, edge, ink, dark, isFluid, marksOff, roundOutline, commaStats, markStats } = helpers;
   const { W, H, cx, cy, S, ox, oy } = G;
-  const scS = o.scene;
-  const viewS = o.sphereView || (scS && scS.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const nS = o.colors.length && o.names ? o.names.length : o.collar.length;
+  const viewS = viewOf(o);
+  const nS = featureCount(o);
   const selCS = (o.sel && o.sel.cones) || new Set();
 
   if (isFluid && o.fluidOverlaySkip) return;
@@ -1188,7 +1199,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
     const wMax = Math.max(10, Math.min(14, 0.035 * Math.min(W, H)));
     if (o.woven) {
       for (const { band, bi, lifted } of C.weaveBands) {
-        const half = (band.half || 0.03) * 1.15;
+        const half = wovenHalf(band);
         const haloP = bi > 0 ? new Path2D() : null;
         const edgeP = new Path2D(), bodyP = new Path2D();
         stampPeirceRibbon(lifted, tiles, G, half, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP);
@@ -1196,7 +1207,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
         fillBand(ctx, edgeP, bodyP, band.color, edge);
       }
       for (const { band, lH, lE, lB } of C.kagomePatches) {
-        const half = (band.half || 0.03) * 1.15;
+        const half = wovenHalf(band);
         const haloP = new Path2D(), edgeP = new Path2D(), bodyP = new Path2D();
         stampPeirceRibbon(lH, tiles, G, half, 1.0, wMax, null, null, null, 0.36, 0, haloP);
         stampPeirceRibbon(lE, tiles, G, half, 1.0, wMax, edgeP, null, null, 0.36, 0);
@@ -1217,10 +1228,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
   if (!isFluid && C.commas.length) {
     const byCol = new Map();
     for (const item of C.commas) {
-      const col = edgeOf(o.colors[item.colorIdx % Math.max(1, o.colors.length)] || '#0072B2', item.edge, edge);
-      let path = byCol.get(col);
-      if (!path) byCol.set(col, (path = new Path2D()));
-      stampPeirceFill(path, item.lifted, tiles, G, roundOutline, true, commaStats);
+      stampPeirceFill(figurePath(byCol, o.colors, item, edge), item.lifted, tiles, G, roundOutline, true, commaStats);
     }
     for (const [col, path] of byCol) { ctx.fillStyle = col; ctx.fill(path); }
   }
@@ -1259,7 +1267,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
   const paintPeirceCones = (targetCtx, coneTiles, tG, pad, doDraw, doStats, colors, alpha) => {
     const badges = [];
     const kRefP = markRefScale('S', G);
-    const useFade = doDraw && targetCtx === ctx && typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+    const useFade = doDraw && targetCtx === ctx && hasCurvedPaths();
     const fadePathsP = useFade ? [new Path2D(), new Path2D(), new Path2D()] : null;
     const hasFadeP = [false, false, false];
     if (doDraw && !useFade) targetCtx.beginPath();

@@ -245,6 +245,9 @@ export function createGenOmit(kind, grp, M) {
   };
 }
 
+/** A scene of the sphere without the marks of `omit` (filterMarksForOmit). */
+export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...filterMarksForOmit(omit, fromMat, { cones: sc.cones, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors }) });
+
 /**
  * Filter scene mark arrays (`cones`, `lines`, `segs`, `glides`, `mirrors`) by omitting items belonging to `omit`.
  * `fromMat`: 3x3 matrix transforming scene coordinates into `omit`'s base domain frame (or null if already in base frame).

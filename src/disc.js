@@ -34,9 +34,9 @@ import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, pla
 import { flag } from './flags.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
-import { createDiscPaint2D, computeMarkStatsFromArgs, BAND_MIN, strokeRim } from './disc-paint-2d.js';
+import { createDiscPaint2D, computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim } from './disc-paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
-import { filterMarksForOmit } from './gen-omit.js';
+import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { tcNoteStep } from './tc-kernel.js';
 
@@ -906,11 +906,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     forgetDomain();
     clearTags();
     const scS = o.scene, viewS = o.sphereView || (scS && scS.view) || [1, 0, 0, 0, 1, 0, 0, 0, 1];
-    const nS = o.colors.length && o.names ? o.names.length : o.collar.length;
+    const nS = featureCount(o);
     const omitS = !marksOff && o.omitGen && o.omitGen.omit ? o.omitGen : null;
-    const sphereMarksSc = (scObj, fromMat) => (!scObj || !omitS
-      ? scObj
-      : { ...scObj, ...filterMarksForOmit(omitS.omit, fromMat, { cones: scObj.cones, segs: scObj.segs, glides: scObj.glides, mirrors: scObj.mirrors }) });
+    const sphereMarksSc = (scObj, fromMat) => (!scObj || !omitS ? scObj : sphereSceneWithout(scObj, omitS.omit, fromMat));
     const setSphereShown = (ref) => {
       drew.shownRef = { off: marksOff, cones: marksOff ? null : ref && ref.cones, lines: null, segs: marksOff ? null : ref && ref.segs, glides: marksOff ? null : ref && ref.glides, ideal: null };
       drew.pendingMarkStats = null;

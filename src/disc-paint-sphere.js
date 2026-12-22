@@ -2,13 +2,13 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, conesByFeature, isFlipT3, strokeSphereDashes } from './sphere-draw.js';
 import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, edgeInk, outlinesFirst, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { roundOutline, edgeInk, outlinesFirst, collarPlaces, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
-import { filterMarksForOmit } from './gen-omit.js';
+import { sphereSceneWithout } from './gen-omit.js';
 
 const TAU = 2 * Math.PI;
 const rpxBaseOf = (W, H, Rpx, zoom) => {
@@ -346,8 +346,7 @@ export function createSpherePainter(labelTracker) {
    */
   function paintSphereGlobe(ctx, { o, scS, viewS, nS, W = 0, H = 0, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats, markStats }) {
     const minDim = Math.max(1, Math.min(W > 0 ? W : 2 * cx, H > 0 ? H : 2 * cy));
-    const byFS = Array.from({ length: nS }, () => []);
-    for (const c of (scS && scS.cones) || []) if (c.f >= 0 && c.f < nS) byFS[c.f].push(c);
+    const byFS = conesByFeature(scS, nS);
     const selCS = (o.sel && o.sel.cones) || new Set();
     const RIB_S = o.ribbon || 0.075;
     // Trace a 3D unit-sphere polyline onto path, clipping segments accurately at the limb z = 0
@@ -504,16 +503,12 @@ export function createSpherePainter(labelTracker) {
         const got = o.collar[f];
         if (!got) continue;
         const strands = got.strands ? got : [got];
-        const at = scS && scS.rims && scS.rims.length ? byFS[f].concat(scS.rims.filter((r) => r.f === f)) : byFS[f];
+        const at = collarPlaces(scS, byFS, f);
         if (!at.length) continue;
         const col = o.colors[f] || '#0072B2';
         const flipCol = got.flipColor || null;
         const hasStrandCols = strands.some((s) => s && (s.color || s.flipColor));
-        const detFlip = (flipCol || hasStrandCols) ? at.map((c) => !!(c.T && (
-          c.T[0] * (c.T[4] * c.T[8] - c.T[5] * c.T[7])
-          - c.T[1] * (c.T[3] * c.T[8] - c.T[5] * c.T[6])
-          + c.T[2] * (c.T[3] * c.T[7] - c.T[4] * c.T[6])
-        ) < 0)) : null;
+        const detFlip = (flipCol || hasStrandCols) ? at.map((c) => isFlipT3(c.T)) : null;
         const buckets = new Map();
         const getBucket = (hex) => {
           let b = buckets.get(hex);
@@ -577,7 +572,7 @@ export function createSpherePainter(labelTracker) {
 
     // 4. Spherical mirror arcs & antipodal glides
     const markScS = (!marksOff && scS && o.omitGen && o.omitGen.omit)
-      ? { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) }
+      ? sphereSceneWithout(scS, o.omitGen.omit, o.omitGen.fromMat)
       : scS;
     const stroked = !marksOff && !!markScS && strokeGlobeLines(ctx, markScS, null, o, { W, H, cx, cy, Rpx, dark, isFluid });
 
