@@ -72,47 +72,18 @@ export function createNearestDataTex(gl, width, height, data) {
   return tex;
 }
 
-/** Shared progressive shader compile/link, FBO allocation, blit, and disposal runtime. */
-export function createZoomRuntime(gl, {
-  label,
-  coreFsList,
-  getSplatFsList,
-  simRes,
-  dyeRes,
-  velFmt,
-  dyeFmt,
-  scalarFmt,
-  emptyVao = null,
-  perf = null,
-  staggered = false,
-  splatBudget = 2,
-  queueSplatEarly = false,
-  requireReadyForSplat = true,
-  onAssignCore,
-  onAssignSplat,
-  onSplatReady,
-  onAllocateExtraFbos = null,
-}) {
-  const ownsVao = !emptyVao;
-  const vao = emptyVao || gl.createVertexArray();
-  let perfHooks = perf || null;
-  const parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
-  const hasParallelCompile = !!(parallelExt && typeof parallelExt.COMPLETION_STATUS_KHR === 'number');
+/** The card's extension by which a program is made beside the frames and says when it is done, or null. */
+export function parallelCompileOf(gl) {
+  const ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
+  return ext && typeof ext.COMPLETION_STATUS_KHR === 'number' ? ext : null;
+}
 
-  // (a program is the source of its fragments, or the sources of both: fluid-gl-ink.js)
-  const startBatch = (fsList) => fsList.map((src) => stageProgramSpec(gl, [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed` }]));
-  const linkCompiledItem = (item) => finalizeStagedProgram(gl, item);
-
-  let pendingBatch = staggered ? [] : startBatch(coreFsList);
-  let compiledQueued = staggered ? 0 : coreFsList.length;
-  const compiledCore = new Array(coreFsList.length);
-  let linkedCoreCount = 0;
-  let fboWarmStep = 0;
-  let ready = false;
-  let failed = false;
-  let allPrograms = [];
-  let pendingSplatBatch = null;
-  let splatFailed = false;
+/**
+ * A window's pictures: its flow, ink, pressure, curl and divergence, a scratch picture of the ink, and what the geometry has
+ * besides (onAllocateExtraFbos: { fbos, textures }). makeNext makes the next of them, and says whether all stand.
+ */
+function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, onAllocateExtraFbos = null }) {
+  let made = 0;
   let vel = null;
   let dye = null;
   let pressure = null;
@@ -124,18 +95,17 @@ export function createZoomRuntime(gl, {
   let curSimW = simRes;
   let curSimH = simRes;
   let extraResources = { fbos: [], textures: [] };
-  let lastFbo = null;
 
-  function allocateNextFboStep() {
-    if (fboWarmStep === 0) { vel = createRectDoubleFbo(gl, curSimW, curSimH, velFmt); fboWarmStep = 1; return false; }
-    if (fboWarmStep === 1) { dye = createRectDoubleFbo(gl, curDyeW, curDyeH, dyeFmt); fboWarmStep = 2; return false; }
-    if (fboWarmStep === 2) { pressure = createRectDoubleFbo(gl, curSimW, curSimH, scalarFmt); fboWarmStep = 3; return false; }
-    if (fboWarmStep === 3) {
+  function makeNext() {
+    if (made === 0) { vel = createRectDoubleFbo(gl, curSimW, curSimH, velFmt); made = 1; return false; }
+    if (made === 1) { dye = createRectDoubleFbo(gl, curDyeW, curDyeH, dyeFmt); made = 2; return false; }
+    if (made === 2) { pressure = createRectDoubleFbo(gl, curSimW, curSimH, scalarFmt); made = 3; return false; }
+    if (made === 3) {
       curlFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
       divFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
       dyeTmpFbo = createRectFbo(gl, curDyeW, curDyeH, dyeFmt);
       if (onAllocateExtraFbos) extraResources = onAllocateExtraFbos() || { fbos: [], textures: [] };
-      fboWarmStep = 4;
+      made = 4;
       return true;
     }
     return true;
@@ -210,9 +180,57 @@ export function createZoomRuntime(gl, {
       if (curlFbo) curlFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
       if (divFbo) divFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
     }
-    lastFbo = null;
     return true;
   }
+
+  return {
+    makeNext, resizeGrid, releaseSpareDye,
+    getDyeRes: () => Math.max(curDyeW, curDyeH),
+    getDyeSize: () => [curDyeW, curDyeH],
+    getSimSize: () => [curSimW, curSimH],
+    getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
+    dispose() {
+      releaseSpareDye();
+      deleteDoubleFbo(gl, vel);
+      deleteDoubleFbo(gl, dye);
+      deleteDoubleFbo(gl, pressure);
+      deleteFbo(gl, curlFbo);
+      deleteFbo(gl, divFbo);
+      deleteFbo(gl, dyeTmpFbo);
+      for (const f of (extraResources.fbos || [])) deleteFbo(gl, f);
+      for (const t of (extraResources.textures || [])) { if (t) gl.deleteTexture(t); }
+      extraResources = { fbos: [], textures: [] };
+      vel = dye = pressure = curlFbo = divFbo = dyeTmpFbo = null;
+    },
+  };
+}
+
+/**
+ * A window's programs: the core ones (coreFsList; onAssignCore takes them when all are linked), and after them the splats'
+ * (getSplatFsList, onAssignSplat, onSplatReady). Where the card can they are made beside the frames and linked as they are
+ * done; `staggered`: begun a few at a time too (warmStep). The window is ready when the core ones are linked and its
+ * pictures stand (makeNextTarget).
+ */
+function createZoomPrograms(gl, {
+  label, coreFsList, getSplatFsList, staggered = false, splatBudget = 2, queueSplatEarly = false, requireReadyForSplat = true,
+  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget,
+}) {
+  const parallelExt = parallelCompileOf(gl);
+  const hasParallelCompile = !!parallelExt;
+
+  // (a program is the source of its fragments, or the sources of both: fluid-gl-ink.js)
+  const startBatch = (fsList) => fsList.map((src) => stageProgramSpec(gl, [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed` }]));
+  const linkCompiledItem = (item) => finalizeStagedProgram(gl, item);
+
+  let pendingBatch = staggered ? [] : startBatch(coreFsList);
+  let compiledQueued = staggered ? 0 : coreFsList.length;
+  const compiledCore = new Array(coreFsList.length);
+  let linkedCoreCount = 0;
+  let ready = false;
+  let failed = false;
+  let allPrograms = [];
+  let pendingSplatBatch = null;
+  let splatFailed = false;
 
   function cleanupCorePending() {
     if (pendingBatch) {
@@ -253,9 +271,9 @@ export function createZoomRuntime(gl, {
         if (stepped && linkLimit === 1) return false;
       }
       if (stepped) {
-        if (!allocateNextFboStep()) return false;
+        if (!makeNextTarget()) return false;
       } else {
-        while (!allocateNextFboStep()) { /* allocate all */ }
+        while (!makeNextTarget()) { /* allocate all */ }
       }
       pendingBatch = null;
       ready = true;
@@ -349,19 +367,41 @@ export function createZoomRuntime(gl, {
   if (!hasParallelCompile && !staggered) finalizeBatch(false);
 
   return {
-    vao,
-    hasParallelCompile,
+    hasParallelCompile, startBatch, linkCompiledItem, pollReady, warmStep, ensureSplatProgs,
     isReady: () => ready,
+    splatFailed: () => splatFailed || failed,
+    dispose(extraPrograms) {
+      cleanupCorePending();
+      if (pendingSplatBatch) { cleanupStagedPrograms(gl, pendingSplatBatch); pendingSplatBatch = null; }
+      for (const p of allPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
+      allPrograms = [];
+      for (const p of extraPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
+      ready = false;
+    },
+  };
+}
+
+/** What a window stands on: its programs, its pictures, and a pass into one of them (blit). `spec`: what the two above ask. */
+export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec }) {
+  const ownsVao = !emptyVao;
+  const vao = emptyVao || gl.createVertexArray();
+  let perfHooks = perf || null;
+  let lastFbo = null;
+  const targets = createZoomTargets(gl, spec);
+  const programs = createZoomPrograms(gl, { ...spec, makeNextTarget: targets.makeNext });
+  const { hasParallelCompile, startBatch, linkCompiledItem, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed } = programs;
+  const { getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye } = targets;
+  return {
+    vao, hasParallelCompile, startBatch, linkCompiledItem, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed,
+    getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye,
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
     setLastFbo(f) { lastFbo = f; },
-    getDyeRes: () => Math.max(curDyeW, curDyeH),
-    getDyeSize: () => [curDyeW, curDyeH],
-    getSimSize: () => [curSimW, curSimH],
-    resizeGrid, releaseSpareDye,
-    getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
-    startBatch,
-    linkCompiledItem,
+    resizeGrid(dyeW, dyeH, simW, simH, keepMs) {
+      const resized = targets.resizeGrid(dyeW, dyeH, simW, simH, keepMs);
+      if (resized) lastFbo = null;
+      return resized;
+    },
     setPassState() { setPassStateGl(gl, vao); },
     blit(fbo, w, h = w) {
       drawFullscreen(gl, fbo, w, h, perfHooks);
@@ -375,29 +415,10 @@ export function createZoomRuntime(gl, {
     clearFbo: (fbo, w, h = w) => clearFbo(gl, fbo, w, h),
     bindTex: (texOrFbo, unit) => bindTex(gl, texOrFbo, unit),
     setUniform2i: (loc, x, y) => setUniform2i(gl, loc, x, y),
-    pollReady,
-    warmStep,
-    ensureSplatProgs,
-    splatFailed: () => splatFailed || failed,
     dispose(extraPrograms = []) {
-      cleanupCorePending();
-      if (pendingSplatBatch) { cleanupStagedPrograms(gl, pendingSplatBatch); pendingSplatBatch = null; }
-      for (const p of allPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
-      allPrograms = [];
-      for (const p of extraPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
-      releaseSpareDye();
-      deleteDoubleFbo(gl, vel);
-      deleteDoubleFbo(gl, dye);
-      deleteDoubleFbo(gl, pressure);
-      deleteFbo(gl, curlFbo);
-      deleteFbo(gl, divFbo);
-      deleteFbo(gl, dyeTmpFbo);
-      for (const f of (extraResources.fbos || [])) deleteFbo(gl, f);
-      for (const t of (extraResources.textures || [])) { if (t) gl.deleteTexture(t); }
-      extraResources = { fbos: [], textures: [] };
-      vel = dye = pressure = curlFbo = divFbo = dyeTmpFbo = null;
+      programs.dispose(extraPrograms);
+      targets.dispose();
       if (ownsVao && vao && typeof gl.deleteVertexArray === 'function') gl.deleteVertexArray(vao);
-      ready = false;
       lastFbo = null;
     },
   };
@@ -409,8 +430,8 @@ export function createZoomRuntime(gl, {
  * deleted with the runtime's own.
  */
 function createLateProgram(gl, rt, fs) {
-  const ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
-  const beside = !!(rt.hasParallelCompile && ext && typeof ext.COMPLETION_STATUS_KHR === 'number');
+  const ext = parallelCompileOf(gl);
+  const beside = rt.hasParallelCompile && !!ext;
   let prog = null, pending = null, failed = false;
   return {
     get() {

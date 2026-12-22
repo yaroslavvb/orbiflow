@@ -20,7 +20,7 @@ import {
   createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, lockFactorNow, smoothCurlScale,
 } from './fluid-zoom-core.js';
 import {
-  createSquareFbo, createNearestDataTex, createZoomRuntime, setUniform1fIf, createZoomFilm,
+  createSquareFbo, createNearestDataTex, createZoomRuntime, setUniform1fIf, createZoomFilm, parallelCompileOf,
 } from './fluid-zoom-runtime.js';
 import {
   assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
@@ -123,7 +123,7 @@ export function createFluidHypZoomGL(
   };
   let pendingBlitItem = null;
   let lazySplatTmpFbo = null;
-  const parallelBlitExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
+  const parallelBlitExt = parallelCompileOf(gl);
   let cachedWalls = [], cachedWallCount = 0, cachedInradiusCosh = 1.0, cachedDomCenter = [0, 0], cachedDomHalf = [0.96, 0.96];
   let stillFrames = 0, deepRest1024 = false, anchorDirty = true, anchorTick = 0;
   // (what the window's levers in syncWindow are handed, made once: hypZoomBase's answers, kept, and the frame's facts,
@@ -164,7 +164,7 @@ export function createFluidHypZoomGL(
     if (splatBlitP && splatTmpFbo) return true;
     try {
       if (!splatBlitP) {
-        if (rt.hasParallelCompile && parallelBlitExt && typeof parallelBlitExt.COMPLETION_STATUS_KHR === 'number') {
+        if (rt.hasParallelCompile && parallelBlitExt) {
           if (!pendingBlitItem) {
             pendingBlitItem = rt.startBatch([SPLAT_BLIT_FS])[0] || null;
             return false;
