@@ -22,7 +22,7 @@ import {
   movingScale,
   softFlowPlan,
 } from './fluid-quality.js';
-import { so21StepToPSU, genLog, psuMaxTravel, eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
+import { so21StepToPSU, genLog, eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { resolveBlurPlan, TAP_PITCH_PX, fillPlaneTapMats } from './chain-gl-geom.js';
 import { softEnd, exposureWeights, radialTravelPx, zoomPivotHolds } from './exposure.js';
@@ -839,7 +839,7 @@ function bindLinMipUniforms(gl, u, linMipObj, dyeRes, unit) {
 }
 
 const bloomFastS = { tierR: 0, mAlphaR: 0, childActive: false, shut: false, wPx: 0, hPx: 0 };
-function isFastBloom(ctx, frame, childActive = false) {
+function isFastBloom(frame, childActive) {
   const s = bloomFastS;
   s.tierR = frame.tierR; s.mAlphaR = frame.mAlphaR; s.childActive = childActive; s.shut = frame.shut; s.wPx = frame.wPx; s.hPx = frame.hPx;
   return plan.bloomFast(frame.devNow, s);
@@ -1238,7 +1238,7 @@ export function renderSphericalBranch(ctx, frame) {
     useBilinear, tierR, zooming, shut, nTaps, shutOpen, turnVal, shutFilter,
     bloomLevels, mAlphaR,
   } = frame;
-  const { prevRenderInfo, pendingTransitions } = ctx;
+  const { prevRenderInfo } = ctx;
   const currentDomain = ctx.currentDomain;
   const renderCount = ctx.renderCount;
   const activeMovingTouch = ctx.activeMovingTouch;
@@ -1446,7 +1446,7 @@ export function renderSphericalBranch(ctx, frame) {
   if (ok && bloomActive) {
     bp.endAndComposite({
       dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(ctx, frame, sphereChildOn),
+      fast: isFastBloom(frame, sphereChildOn),
       ...(shockTexS ? { sceneTex: shockTexS } : null),
     });
     ctx.lastSceneTex = shockTexS || bp.sceneTex();
@@ -1553,8 +1553,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   } = frame;
   const gl = ctx.gl;
   const currentDomain = ctx.currentDomain;
-  const { prevRenderInfo, pendingTransitions } = ctx;
-  const renderCount = ctx.renderCount;
+  const { prevRenderInfo } = ctx;
   const activeMovingTouch = ctx.activeMovingTouch;
   const simTime = ctx.simTime;
   const DYE_RES = ctx.DYE_RES;
@@ -2249,9 +2248,7 @@ const hypChildEnterS = {
 const hypChildEnterOut = { syncEnterPptH: 0, syncExitPptH: 0, wantHypEnter: false, wantHypStay: false };
 function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   const { W, H, chart, uhpAngle, zoom, G, curDpr, tierR, zooming, shut } = frame;
-  const { pendingTransitions } = ctx;
   const currentDomain = ctx.currentDomain;
-  const renderCount = ctx.renderCount;
   const activeMovingTouch = ctx.activeMovingTouch;
   const DYE_RES = ctx.DYE_RES;
   const simTime = ctx.simTime;
@@ -2314,7 +2311,7 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       if (m > maxCoord) maxCoord = m;
     }
     const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-    hypPlan = { C, Cinv, wantHalfR, vCenter, discPxScale: 2 * G.S * vCenter };
+    hypPlan = { C, Cinv, wantHalfR, vCenter };
   }
   let wantHalfR = hypPlan.wantHalfR;
   const parentGridH = computeViewportPptGrid(currentDomain, chart, {
@@ -2426,7 +2423,7 @@ export function uhpPeriodPx(domain, M, G, before = null) {
 }
 
 function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts, isUhp, hasCusps) {
-  const { W, H, wPx, hPx, cx, cy, Rpx, curDpr, G, shut, cuspCadenceR } = frame;
+  const { W, H, wPx, hPx, cx, cy, Rpx, G, shut, cuspCadenceR } = frame;
   const gl = ctx.gl;
   const uvCache = ctx.uvCache;
   const staticUvKey = uvCache.key;
@@ -2976,7 +2973,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
 }
 
 export function finishTwoDRender(ctx, frame, out) {
-  const { wPx, hPx, dark, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels, mAlphaR, tierR } = frame;
+  const { wPx, hPx, dark, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels, mAlphaR } = frame;
   const gl = ctx.gl;
 
   let shockTex = null;
@@ -2996,7 +2993,7 @@ export function finishTwoDRender(ctx, frame, out) {
   if (out.bloomActive && out.bloomPassRef) {
     out.bloomPassRef.endAndComposite({
       dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
-      fast: isFastBloom(ctx, frame, out.fidelityChildActive),
+      fast: isFastBloom(frame, out.fidelityChildActive),
       ...(shockTex ? { sceneTex: shockTex } : null),
     });
     ctx.setVp(0, 0);

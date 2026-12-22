@@ -145,7 +145,7 @@ export function hypToLocalUhp(p) {
   return [p[0] / d, 1 / d];
 }
 
-function localUhpWindow(g, crop, x, y, center, W, H) {
+function localUhpWindow(g, crop, x, y, center) {
   const vx = x - g.cx;
   const vy = -(y - g.cy);
   if (!(vx * vx + vy * vy > 1e-6)) return null;
@@ -208,9 +208,9 @@ function discWindow(g, W, H) {
   if (g.deep) {
     // In deep mode, local coordinates are already O(1) normalized UHP (modes 1,3,4) or conformal disc (mode 2).
     if (g.deep.mode === 2) {
-      return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.5, vCenter: 1, discPxScale: 2 * g.deep.scalePx, visible: true };
+      return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.5, vCenter: 1, visible: true };
     }
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.92, vCenter: 1, discPxScale: 2 * g.deep.vRefPx, visible: false };
+    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.92, vCenter: 1, visible: false };
   }
   const crop = visibleDisc(g, W, H);
   const klein = g.chartId === 2, radial = g.chartId === RADIAL_ID;
@@ -226,7 +226,7 @@ function discWindow(g, W, H) {
   // A vanishing sliver can require subtracting two enormous, nearly
   // equal float32 coordinates in the shader. Leave it to the parent.
   if (!center || center.p[2] > 64) {
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: .92, vCenter: 1, discPxScale: scale, visible: false };
+    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: .92, vCenter: 1, visible: false };
   }
   const k = Math.min(kMost, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
   const centered = Math.max(.015, toDiscR(k));
@@ -240,7 +240,7 @@ function discWindow(g, W, H) {
       halfY = Math.max(.015, toDiscR(ky));
     }
     return {
-      C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1, discPxScale: scale,
+      C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1,
       ...(winZoomed ? { winMode: 0, winCenter: [0, 0], winHalf: [halfX, halfY], feather: HYP_RIM_FEATHER } : null),
     };
   }
@@ -271,16 +271,16 @@ function discWindow(g, W, H) {
   const wantHalfR = Math.min(cap, Math.max(centered, extent / .78));
   // Near the rim (center.p[2] > 1.85), switch the child solver to a local Cayley UHP chart
   // so texel density stays uniform top-to-bottom instead of magnifying the interior 3x-6x.
-  const uhpWin = center.p[2] > 1.85 ? localUhpWindow(g, crop, x, y, center, W, H) : null;
+  const uhpWin = center.p[2] > 1.85 ? localUhpWindow(g, crop, x, y, center) : null;
   if (uhpWin) {
-    return { C: uhpWin.C, Cinv: uhpWin.Cinv, wantHalfR, vCenter: 1, discPxScale, winMode: 1, winCenter: uhpWin.winCenter, winHalf: uhpWin.winHalf, feather: uhpWin.feather };
+    return { C: uhpWin.C, Cinv: uhpWin.Cinv, wantHalfR, vCenter: 1, winMode: 1, winCenter: uhpWin.winCenter, winHalf: uhpWin.winHalf, feather: uhpWin.feather };
   }
   if (g.zoom >= 1.25 && extX > 0 && extY > 0) {
     const hx = Math.min(cap, Math.max(0.015, extX / HYP_WIN_OPAQUE));
     const hy = Math.min(cap, Math.max(0.015, extY / HYP_WIN_OPAQUE));
-    return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, discPxScale, winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER };
+    return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER };
   }
-  return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, discPxScale };
+  return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
 }
 
 /**
@@ -306,8 +306,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
       if (extent < .22) {
         const vCenter = c / g.S;
         const C = hypMul(hypRot(-g.uhpAngle), hypTy(Math.log(vCenter)));
-        return { C, Cinv: hypInv(C), wantHalfR: Math.max(.015, extent),
-          vCenter, discPxScale: 2*c, fullViewport: true };
+        return { C, Cinv: hypInv(C), wantHalfR: Math.max(.015, extent), vCenter, fullViewport: true };
       }
     }
     const vBot = Math.max(0.04, (g.y0 - H) / Math.max(10, g.S));
@@ -354,7 +353,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
       if (m > maxCoord) maxCoord = m;
     }
     const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.03)));
-    return { C, Cinv, wantHalfR, vCenter, discPxScale: 2 * g.S * vCenter };
+    return { C, Cinv, wantHalfR, vCenter };
   }
 
   if (g.chartId === BAND_ID && !g.deep) {
@@ -366,7 +365,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
     const hx = Math.max(0.015, Math.min(0.92, (g.upright ? up : along) / HYP_WIN_OPAQUE));
     const hy = Math.max(0.015, Math.min(0.92, (g.upright ? along : up) / HYP_WIN_OPAQUE));
     return {
-      C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1, discPxScale: 2 * g.S,
+      C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1,
       winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER,
     };
   }
@@ -410,7 +409,7 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     e1[2], e2[2], L[2],
   ];
 
-  let wantHalfR = 0.35;
+  let wantHalfR;
   if (g.chartId === 0) {
     const ux = Math.min(0.95, (0.52 * W) / Math.max(10, g.Rpx));
     const uy = Math.min(0.95, (0.52 * H) / Math.max(10, g.Rpx));
@@ -497,8 +496,7 @@ export function sampleUhpFold(G, M, walls, wallCount, inradiusCosh, maxSteps, pe
 }
 
 function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
-  let qPic = null;
-  let screenPxPerHyp = 0;
+  let qPic, screenPxPerHyp;
   if (G.deep) {
     const unp = unprojectHyp(G, sx, sy);
     if (!unp) return null;

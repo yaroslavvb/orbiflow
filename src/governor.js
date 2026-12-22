@@ -156,7 +156,7 @@ export function createGovernor(opts = {}) {
   const tierCeilingIn = { gpuSkipRate: 0, C, gpuInfo: null, isFluid: true };
 
   let baselineSynced = true;
-  let prevFrames = 0, prevShown = 0, prevSkips = 0, prevInTimeSkips = 0, prevGpuShownSkips = 0, prevClockSkips = 0;
+  let prevFrames = 0, prevShown = 0, prevSkips = 0, prevGpuShownSkips = 0, prevClockSkips = 0;
   let prevBy = '', lastSampleAt = -Infinity, graceUntil = -Infinity, suppressUntil = -Infinity;
 
   const hardWorkloads = new Map();
@@ -192,9 +192,9 @@ export function createGovernor(opts = {}) {
     if (unsync) { baselineSynced = false; lastSampleAt = -Infinity; }
   }
 
-  function saveBaseline(frames, shown, skips, inTime, gpuShown, clockSkips, by, ts) {
+  function saveBaseline(frames, shown, skips, gpuShown, clockSkips, by, ts) {
     prevFrames = frames; prevShown = shown; prevSkips = skips;
-    prevInTimeSkips = inTime; prevGpuShownSkips = gpuShown; prevClockSkips = clockSkips;
+    prevGpuShownSkips = gpuShown; prevClockSkips = clockSkips;
     prevBy = by; lastSampleAt = ts;
   }
 
@@ -226,7 +226,7 @@ export function createGovernor(opts = {}) {
     levelLeversIn.tier = targetTier;
     levelLeversIn.baseIters = resolveBaseIters();
     const preset = levelLevers(devView, levelLeversIn);
-    let defs = null;
+    let defs;
     try { defs = knobsApi.knobDefs(); } catch { defs = null; }
     const patch = {};
     for (const [name, val] of Object.entries(preset)) {
@@ -346,22 +346,21 @@ export function createGovernor(opts = {}) {
     const curFrames = st.frames | 0;
     const curShown = st.shown | 0;
     const curSkips = st.skips | 0;
-    const curInTime = st.inTimeSkips | 0;
-    const curGpuShown = Number.isFinite(st.gpuShownSkips) ? (st.gpuShownSkips | 0) : curInTime;
+    const curGpuShown = Number.isFinite(st.gpuShownSkips) ? (st.gpuShownSkips | 0) : (st.inTimeSkips | 0);
     const curClockSkips = Number.isFinite(st.clockSkips)
       ? (st.clockSkips | 0)
       : (st.causes && Number.isFinite(st.causes.clock) ? (st.causes.clock | 0) : 0);
     const curBy = typeof st.by === 'string' ? st.by : '';
 
     if (!baselineSynced) {
-      saveBaseline(curFrames, curShown, curSkips, curInTime, curGpuShown, curClockSkips, curBy, ts);
+      saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
       baselineSynced = true;
       return false;
     }
 
     // Handle syncMon.reset() cleanly without negative deltas.
     if (curFrames < prevFrames || curSkips < prevSkips || curShown < prevShown || curClockSkips < prevClockSkips) {
-      saveBaseline(curFrames, curShown, curSkips, curInTime, curGpuShown, curClockSkips, curBy, ts);
+      saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
       resetRingState();
       return false;
     }
@@ -377,7 +376,7 @@ export function createGovernor(opts = {}) {
     const dGpuShownSkips = curGpuShown > prevGpuShownSkips ? curGpuShown - prevGpuShownSkips : 0;
     const dClockSkips = curClockSkips > prevClockSkips ? curClockSkips - prevClockSkips : 0;
 
-    saveBaseline(curFrames, curShown, curSkips, curInTime, curGpuShown, curClockSkips, curBy, ts);
+    saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
     if (dFrames <= 0 && dShown <= 0) return false;
 
     skipEvidenceIn.curBy = curBy;

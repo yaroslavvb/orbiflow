@@ -803,8 +803,8 @@ export function createFluidLoop(deps) {
   function echoBrushSplats(splats, stroke) {
     if (!(isJetsOn() || isClocksOverlay()) || !fluidDomain || !fluidDomain.tc) return;
     const tc = fluidDomain.tc;
-    let plan = null;
-    try { plan = strokeEchoes(fluidDomain, splats, echoNow()); } catch (e) { plan = null; }
+    let plan;
+    try { plan = strokeEchoes(fluidDomain, splats, echoNow()); } catch { plan = null; }
     if (!plan) return;
     const was = strokeRound.cycle;
     strokeRound.add(splats, plan, jetClock, strokePeriod(tc), stroke, (rgb, perm) => tcRecolour(tc.n, rgb, perm));
@@ -912,7 +912,7 @@ export function createFluidLoop(deps) {
 
     const tSlack0 = readRealNow();
     perf.startSpan(spanDomainSlack);
-    let more = false, closed = false;
+    let more, closed = false;
     try {
       for (;;) {
         const commits = slackCommits;
@@ -1302,7 +1302,7 @@ export function createFluidLoop(deps) {
     const deepNowS = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
     const effRadiusNow = deepNowS ? (deepNowS.mode === 2 ? Math.max(1, deepNowS.scalePx) : Math.max(1, deepNowS.vRefPx)) : radiusNow;
     const chartScale = deepNowS ? 1.0 : (pic.kind === 'H' && (chartKind === 'klein' || isRadialChart(chartKind)) ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0);
-    let px = 0;
+    let px;
     if (pic.kind === 'E' && chartKind === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
       const rk = Ge && Ge.ringKappa > 0 ? Ge.ringKappa : (8 / Math.PI);
@@ -1900,7 +1900,7 @@ export function createFluidLoop(deps) {
       const hasXY = Array.isArray(localXY) && Number.isFinite(localXY[0]) && Number.isFinite(localXY[1]);
       const near = hasXY && typeof deps.getClocksView === 'function' ? deps.getClocksView()?.nearestAt?.(localXY[0], localXY[1]) : null;
       if (near && Array.isArray(near.rgb)) {
-        paintHue.set(pointerId, { dark: false, hue: nextPaintHue, ink: near.rgb, picked: true, clockVi: near.vi, clockColour: near.colour });
+        paintHue.set(pointerId, { dark: false, hue: nextPaintHue, ink: near.rgb });
         paintLast = near.rgb;
         pickSeen = near.rgb;
         pickInk = near.rgb;
@@ -2152,7 +2152,7 @@ export function createFluidLoop(deps) {
       const disc = deps.getDisc ? deps.getDisc() : null, pt = disc ? disc.toPoint(x, y) : null;
       if (!pt || !pt.p || !m || !d) return null;
       const pic = picToDomMatrix(m, d);
-      let q = null;
+      let q;
       if (d.kind === 'H') q = apply(pic.M, pt.p);
       else if (d.kind === 'E') q = apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
       else { const V = pic.view, p = pt.p; q = [V[0] * p[0] + V[3] * p[1] + V[6] * p[2], V[1] * p[0] + V[4] * p[1] + V[7] * p[2], V[2] * p[0] + V[5] * p[1] + V[8] * p[2]]; }
@@ -2225,7 +2225,7 @@ export function createFluidLoop(deps) {
   const readShutLog = () => ({ ...fluidShutLog });
 
   return {
-    gl: fluidGL, isFluidPrint, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
+    gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !fluidDomain || wavesGL.isProgramReady(fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || seedRemaining > 0 || solveLeft > 0 || brushPending ||
@@ -2243,7 +2243,7 @@ export function createFluidLoop(deps) {
     getNeedsRender: () => fluidNeedsRender, setNeedsRender: (v) => { fluidNeedsRender = !!v; },
     markDirty() { fluidOverlayDirty = true; fluidNeedsRender = true; },
     invalidateSize: () => fluidGL.invalidateSize(), captureOldPicToDom, ensureDomain: ensureFluidDomain,
-    feedJets, stepAndRender, stepForShot, seedBurst: seedFluidBurst, burst: fluidBurst,
+    feedJets, stepAndRender, stepForShot, burst: fluidBurst,
     resetOnLoad, applyOnLoad, applyOnPrintChange, syncUI: syncFluidUI, onPaintStart, onPaintMove, onPaintEnd,
     stats: engineStats, state: fluidState,
     getFidelityMetrics: () => glCall('getFidelityMetrics'),
