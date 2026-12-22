@@ -21,7 +21,8 @@
 //   T.hull, T.hullAt             the points a copy is framed by, and room for them where a copy stands
 //   T.seed                       where the points of a copy that is not out yet wait
 
-import { TIMING, START_S, phaseCaption } from './vendor/folding/hyperbolic/tiling.js';
+import { TIMING, phaseCaption } from './vendor/folding/hyperbolic/tiling.js';
+import { START_S } from './vendor/folding/tiling3d.js';
 import { CREASE_COLOR, hexToRgb } from './vendor/folding/palette.js';
 import { clamp01, UNFOLD_WIDTHS, CREASE_GONE, seamColour, pushBaseEdges } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';

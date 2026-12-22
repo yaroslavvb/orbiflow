@@ -74,7 +74,7 @@ export function neckProfile(R, e, m = 64) {
   for (let i = 1; i <= m; i++) if (G[i] > G[i - 1]) G[i] = G[i - 1];
   const rim = G[m], foot = G[0];
   return {
-    rim, foot, rimRadius: Rd[m],
+    rim, foot,
     at(g) {
       if (!(g < foot)) return R;
       if (g <= rim) return Rd[m];

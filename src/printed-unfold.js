@@ -13,8 +13,7 @@ import { handleWorld } from './unfold-handle-cell.js';
 import { tileMesh } from './unfold-handle-mesh.js';
 import { flatFit } from './euclid-rosette.js';
 import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
-
-const ease = v => { const t = Math.max(0, Math.min(1, v)); return t*t*(3-2*t); };
+import { smooth as ease } from './vendor/zipper/geo/vec.js';
 
 // A rotation and a boost along the image of the origin. Interpolating
 // entries of a Lorentz matrix directly would distort the entire disc.

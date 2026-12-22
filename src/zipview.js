@@ -20,7 +20,8 @@ import { holdOf, zipAt, thumbOf, phaseAt, partAt } from './ziprail.js';
 import { wheelSlide, railTrack } from './wheel-slide.js';
 import { fade, placeGuestMarks } from './guesthelp.js';
 import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
-import { stampOf } from './release.js';
+import { stampOf, trimTrail } from './release.js';
+import { wheelUnit } from './wheel-kind.js';
 import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
 import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
@@ -245,7 +246,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       }
       const t = performance.now();
       dragTrail.push({ x: p.x, y: p.y, t, s: stampOf(ev) });
-      while (dragTrail.length > 2 && t - dragTrail[0].t > 120) dragTrail.shift();
+      trimTrail(dragTrail, t, 120);
       turner.turn(dx * SPIN_TURN, dy * SPIN_TURN, t);
     } else dragMoved = 99;                                   // (a pinch: render3d zooms, and the turn is kept, which turning.js's level() would otherwise strip of its roll)
     showTurn();
@@ -274,8 +275,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (wheelModHeld(ev, 'alt') || wheelModHeld(ev, 'meta') || zipZHeld) {
       ev.preventDefault();
       ev.stopPropagation();
-      const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1;
-      const dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
+      const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
       if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))));
       return;
     }

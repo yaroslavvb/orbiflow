@@ -284,7 +284,7 @@ export function buildMesh(O, D, opts = {}) {
     for (const h of halves) { poly = cutKlein(poly, h, 1e-11); if (poly.length < 3) break; }
     if (poly.length < 3 || area2(poly) < 1e-10) continue;
     const id = pieces.length;
-    pieces.push({ index: id, cell: c, M: c.M, Minv: inv(c.M), flip: c.flip, normals, halves, poly, parent: -1, depth: -1, hinge: null, hingeSide: -1, area2: area2(poly) });
+    pieces.push({ index: id, cell: c, M: c.M, Minv: inv(c.M), flip: c.flip, normals, halves, poly, parent: -1, depth: -1, hinge: null, area2: area2(poly) });
     byMid.set(index.add(c.mid), id);
   }
   const pieceAt = (mid) => { const i = index.find(mid); return i >= 0 && byMid.has(i) ? byMid.get(i) : -1; };

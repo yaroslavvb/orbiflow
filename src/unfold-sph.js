@@ -35,6 +35,9 @@ import { EYE_STEPS, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from '.
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 // (3 x 3 matrices, flat and row-major: the product and the determinant are the same sums whatever the geometry)
 import { mul as mul3, det as det3 } from './hyp.js';
+import { ident as ident3, apply as app3 } from './vendor/folding/hyperbolic/h2.js';
+import { rideOver } from './vendor/folding/tiling3d.js';
+import { dot, cross, norm as unit, lerp } from './vendor/zipper/geo/vec.js';
 
 /**
  * orderMost: the highest order of a point. plump: the pillow's height in inradii of T (fold.js PLUMP). seconds: the
@@ -44,24 +47,15 @@ import { mul as mul3, det as det3 } from './hyp.js';
  * ball, however small the tile is on the globe). hullStep: the longest chord between the points a copy is framed by.
  * room, sigmaMost, headMost: the comma lies within `room` inradii of T's middle, its head no larger than `sigmaMost`
  * inradii, nor than headMost (radians). over: how high a copy that turns rides over the paper, in tile sizes
- * (tiling.js OVER). domeComma: how far from its middle half the sphere has its comma (radians): the page shows that
+ * (tiling3d.js OVER). domeComma: how far from its middle half the sphere has its comma (radians): the page shows that
  * tile as a dome from the side, its middle on top and out of sight.
  */
-export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyStep: 0.09, edgeStep: 0.035, lineShare: 1 / 80, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, overStep: 0.22, domeComma: 0.95 });
+export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyStep: 0.09, edgeStep: 0.035, lineShare: 1 / 80, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, domeComma: 0.95 });
 
 // ---- vectors and turns -----------------------------------------------------------------------------------------------
 const PI = Math.PI, EPS = 1e-10;
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const angle = (a, b) => { const c = cross(a, b); return Math.atan2(Math.hypot(c[0], c[1], c[2]), dot(a, b)); };
-const mix = (a, b, t) => unit([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
-const ident3 = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
-function app3(A, p, out = [0, 0, 0]) {
-  const x = p[0], y = p[1], z = p[2];
-  out[0] = A[0] * x + A[1] * y + A[2] * z; out[1] = A[3] * x + A[4] * y + A[5] * z; out[2] = A[6] * x + A[7] * y + A[8] * z;
-  return out;
-}
+const mix = (a, b, t) => unit(lerp(a, b, t));
 const tr3 = (A) => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
 /** The reflection in the great circle with the unit normal n. */
 const refl3 = (n) => [1 - 2 * n[0] * n[0], -2 * n[0] * n[1], -2 * n[0] * n[2], -2 * n[1] * n[0], 1 - 2 * n[1] * n[1], -2 * n[1] * n[2], -2 * n[2] * n[0], -2 * n[2] * n[1], 1 - 2 * n[2] * n[2]];
@@ -717,7 +711,7 @@ function placer(W, c, s) {
   }
   const P = plan.copies[c.parent].M, mo = plan.pairs[c.pair].motion;
   if (mo.kind === 'rotation') {
-    const R = mul3(P, rot3(mo.axis, s * mo.angle)), bump = Math.sin(PI * s), k = 1 + SPH.over * Math.sqrt(W.area) * (1 + SPH.overStep * (c.index % 5)) * Math.sqrt(bump > 0 ? bump : 0);
+    const R = mul3(P, rot3(mo.axis, s * mo.angle)), k = 1 + rideOver(SPH.over * Math.sqrt(W.area), c.index, s);
     for (let i = 0; i < 9; i++) A[i] = R[i] * k;
     return (x, y, z, out, o) => { out[o] = A[0] * x + A[1] * y + A[2] * z; out[o + 1] = A[3] * x + A[4] * y + A[5] * z; out[o + 2] = A[6] * x + A[7] * y + A[8] * z - 1; };
   }

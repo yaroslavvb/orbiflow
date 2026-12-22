@@ -27,6 +27,7 @@ import { apply, mul, onSheet, toDisc, toKlein, rotationAbout, translationAlong, 
 import { embed, mul4, rotLine, liftAt } from './h3.js';
 import { PointIndex } from './kaleido.js';
 import { buildMesh } from './mesh.js';
+import { OVER, START_S, rideOver } from '../tiling3d.js';
 import { smooth } from '../../zipper/geo/vec.js';
 
 /**
@@ -50,11 +51,6 @@ export const NEEDLE = 0.035;
  * and all of them together take at most `later` s.
  */
 export const TIMING = Object.freeze({ first: 0.85, next: 0.9, decay: 0.82, min: 0.3, later: 5.4 });
-/** How high a copy that turns or slides over the paper is lifted while it moves, in tile sizes (sqrt of the area). */
-export const OVER = 0.014;
-const OVER_STEP = 0.22;
-/** A copy is in the picture once its motion has come this far (it lies on its parent before). */
-export const START_S = 1e-4;
 /** The outlines of the copies: drawn for every edge whose disc span exceeds OUTLINE[0], full from OUTLINE[1]; at most OUTLINE_MAX edges (always including first-layer copies). */
 export const OUTLINE = Object.freeze([0.015, 0.045]), OUTLINE_MAX = 2200;
 /**
@@ -296,10 +292,7 @@ export function placement(plan, c, s, out = new Array(16)) {
   // Copies with pseudo-3D lift (`c.lift > 0`) stay flat in H^2 during placement and get their z arc in mapTiling
   // so overlapping copies remain in disjoint z planes across the entire Poincaré disc.
   let lift = 0;
-  if (!(c.lift > 0) && c.lift !== 0) {
-    const bump = Math.sin(Math.PI * s), size = Math.sqrt(D.area);
-    lift = (plan.over > 0 ? plan.over : OVER * size) * (1 + OVER_STEP * (c.index % 5)) * Math.sqrt(bump > 0 ? bump : 0);
-  }
+  if (!(c.lift > 0) && c.lift !== 0) lift = rideOver(plan.over > 0 ? plan.over : OVER * Math.sqrt(D.area), c.index, s);
   const m = motionAt(D, c.edge, s, lift);
   return mul4(embed(parent.g), m, out);
 }
@@ -414,7 +407,7 @@ function makeLevel(D, M, grow) {
       X[3 * v] = y[0]; X[3 * v + 1] = y[1]; X[3 * v + 2] = y[2]; uv[2 * v] = q[0]; uv[2 * v + 1] = q[1];
     }
   }
-  return { density: M.density, mesh: M, nv, mt: tri.length / 3, tri, X, uv, X0, seg, ns, lmax, delta, copies: 0, outline: D.cusped ? ends : null, chordV: D.cusped ? chordV : null, rim: null, need: null };
+  return { density: M.density, mesh: M, nv, mt: tri.length / 3, tri, X, uv, X0, seg, ns, delta, copies: 0, outline: D.cusped ? ends : null, chordV: D.cusped ? chordV : null, rim: null, need: null };
 }
 
 /** (A tile that reaches the rim.) The vertices of a level's outline that lie on the tile's edges, and the way out of the tile at each. */
@@ -514,7 +507,7 @@ function makeRim(D, inner, first, tri, uv) {
  *                    tile's meshes are not mesh.js's own
  *   opts.densities, opts.tolerance, opts.vertices     the ladder, the tolerance and the most vertices (the constants)
  * -> T = { plan, levels: [the tile's own mesh, then the ladder], level: Uint8Array (a copy's mesh), off: Uint32Array
- *          (its first vertex), toff: Uint32Array (its first triangle),
+ *          (its first vertex),
  *          n, m, pos, tri, uv, outlines: [{ copy, edge, kind, cls, X, out, shown, moving, under, alpha, first }],
  *          frame, shown, u, tolerance }
  */
@@ -643,7 +636,7 @@ export function buildTiling(O, D, plan, opts = {}) {
   if (opts.tileDisc) discs[0] = [opts.tileDisc[0], opts.tileDisc[1], opts.tileDisc[2]];
   // (whole: every edge of every copy is an outline, out to the rim; capped: the plan had more edges than are drawn, so a
   // missing one is a cut of the budget and no fault: unfold-outline-check.js)
-  return { O, D, plan, levels: all, level, off, toff, n, m, pos, tri, uv, fade, outlines, whole, capped, state, discs, rimPoints, sOf: new Float32Array(K), frame: null, shown: 0, u: -1,
+  return { O, D, plan, levels: all, level, off, n, m, pos, tri, uv, fade, outlines, whole, capped, state, discs, rimPoints, sOf: new Float32Array(K), frame: null, shown: 0, u: -1,
     size: Math.sqrt(D.area), tolerance: tol, rims, turned };
 }
 

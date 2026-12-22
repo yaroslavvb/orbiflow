@@ -36,6 +36,7 @@ import { makeModel, parseSignature, piecesOf, cutsOf } from './model.js';
 import { pose as poseOf } from './figure.js';
 import { clamp01, PRINT_SIZE, mendPoint, settle, initHypScene } from './unfold-scene.js';
 import { eyeWayOut, eyeWayFrom, evalEyeFrame } from './unfold-eye-way.js';
+import { OVER, rideOver } from './vendor/folding/tiling3d.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { build } from './figure-layout.js';
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
@@ -46,13 +47,12 @@ import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption
  * that way not less than the first nor more than the second (the figure's own measure: a tube's girth is 3.5).
  * fade: how far the sheet pales at a rim that runs on, into the gray the page's figures pale into; fadeFrom: where
  * that begins, as a share of the way to the rim (gl3.js: its own figures pale by 0.72, over the last 0.34 of the
- * way). over, overStep: how high a copy that turns or
- * slides rides over the paper, in tile sizes (tiling3d.js OVER). nearEnd: where a strip's near end stands, in half
+ * way). nearEnd: where a strip's near end stands, in half
  * lengths (gl3-mesh.js, emitTube). swell: how far a strip swells toward the eye at its middle (the same place).
  */
 export const OPEN = Object.freeze({
   seconds: Object.freeze({ cone: 5, tube: 5, pillow: 6, fan: 5, band: 6.5 }),
-  reach: Object.freeze([3, 6, 1.25]), fade: 0.72, fadeFrom: 0.66, over: 0.014, overStep: 0.22, nearEnd: 0.85, swell: 0.16,
+  reach: Object.freeze([3, 6, 1.25]), fade: 0.72, fadeFrom: 0.66, nearEnd: 0.85, swell: 0.16,
 });
 
 const PI = Math.PI, TAU = 2 * PI;
@@ -656,8 +656,7 @@ export function openPlan(W) {
 /** Where a copy stands at s of its way (0 on its parent, 1 at rest): a function that puts the tile's point (x, y) into out. */
 function placer(W, plan, c, s) {
   if (c.index === 0 || s >= 1) { const g = c.g; return (x, y, out, o) => { out[o] = g.a * x + g.b * y + g.tx; out[o + 1] = g.c * x + g.d * y + g.ty; out[o + 2] = 0; }; }
-  const h = plan.copies[c.parent].g, pr = plan.pairs[c.pair], bump = Math.sin(PI * s);
-  const lift = OPEN.over * W.size * (1 + OPEN.overStep * (c.index % 5)) * Math.sqrt(bump > 0 ? bump : 0);
+  const h = plan.copies[c.parent].g, pr = plan.pairs[c.pair], lift = rideOver(OVER * W.size, c.index, s);
   return (x, y, out, o) => {
     moveAt(pr.motion, s, x, y, lift, pr.dip, out, o);
     const X = out[o], Y = out[o + 1];

@@ -42,14 +42,16 @@ import { copyState } from './replicate.js';
  */
 const LIMITS = Object.freeze({ copies: 64, reach: 4.4, near: 2.1 });
 /** How high a copy that turns or slides over the paper is lifted while it moves, in tile sizes (sqrt of the area). */
-const OVER = 0.014;
+export const OVER = 0.014;
 /** Copies that move at once are lifted to slightly different heights (this share more per step, 5 steps): no two coplanar. */
 const OVER_STEP = 0.22;
+/** How high the copy number `index` is over the paper at s of its way, a turn or a slide: up from it and down again, `over` at the most and its own share more. */
+export const rideOver = (over, index, s) => { const bump = Math.sin(Math.PI * s); return over * (1 + OVER_STEP * (index % 5)) * Math.sqrt(bump > 0 ? bump : 0); };
 /**
  * A copy is in the picture once its motion has come this far (eased s; about 2 % of its time): before that it lies on
  * its parent to within a hair, and a second sheet on the same spot only makes the nearly opaque paper denser there.
  */
-const START_S = 1e-4;
+export const START_S = 1e-4;
 /** A copy's outline is drawn with every LINE_STEP-th boundary sample of the tile (and each edge's last). */
 const LINE_STEP = 3;
 /** The mesh of a copy: mesh.js densities for a tile that stays flat (a kaleidoscope cell's N; the roll groups' grid). */
@@ -104,8 +106,7 @@ export function copyPlace({ plan, size, dips }, c, tau) {
     return { A: st.A, kind: 'under', s: st.s, lift: 0, axis: { px: ax.p[0], py: ax.p[1], nx, ny, dip: m.kind === 'glide' ? dips.get(m) : -1 } };
   }
   // a turn or a slide: over the paper, each copy at its own small height (two that cross are never coplanar)
-  const bump = Math.sin(Math.PI * st.s);
-  return { A: st.A, kind: 'over', s: st.s, lift: OVER * size * (1 + OVER_STEP * (c.index % 5)) * Math.sqrt(bump > 0 ? bump : 0), axis: null };
+  return { A: st.A, kind: 'over', s: st.s, lift: rideOver(OVER * size, c.index, st.s), axis: null };
 }
 
 /** The point of space where the placement pl puts the tile point (x, y). */

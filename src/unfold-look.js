@@ -7,6 +7,7 @@ import { hexToRgb, CREASE_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE
 import { clamp01, UNFOLD_WIDTHS, pushBaseEdges } from './unfold-scene.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 import { fadeCol } from './gl3-mesh.js';
+import { mix3 } from './gl-math.js';
 
 /** When a tile's creases fade, by its fold: the cross-cap's from its flap half closed to the half pillow. */
 const CREASE_FADE = { hinge: [0.45, 1], crosscap: [0.5 * CREASE.hingeEnd, CREASE.halfEnd] };
@@ -47,7 +48,6 @@ export function crossShown(lines) {
 }
 export const PAGE_SEAMS = Object.freeze(['#CC79A7', '#332288', '#994F00', '#56B4E9', '#BB5566', '#5D3A9B', '#117733', '#6699CC'].map((h) => Object.freeze(hexToRgb(h))));
 export const PRINT_TONE = 0.87;
-const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 export function pageLook(theme, dark = false) {
   const two = (c) => [[c[0], c[1], c[2]], [c[0] * PRINT_TONE, c[1] * PRINT_TONE, c[2] * PRINT_TONE]];
   const seams = dark ? PAGE_SEAMS.map((c) => mix3(c, [1, 1, 1], 0.22)) : PAGE_SEAMS;

@@ -28,9 +28,8 @@
 //   play(target?)           animate from the current t to target (default: whatever the button would do). No jump:
 //                           eased start and stop, and a stalled frame (hidden tab) advances at most 0.1 s of motion.
 //   stop()                  pause where it is.            isPlaying() -> boolean.          toggle() = button press.
-//   Round 3 additions: getThumb() -> the thumb's position p (0..1 along the track, what the slider shows);
-//   opts.minZonePx (default 10) and opts.trackPx (the track's usable width in px, for hosts without layout; in a
-//   page it is measured from the [data-scrub] box, and followed with a ResizeObserver).
+//   Round 3 additions: opts.minZonePx (default 10) and opts.trackPx (the track's usable width in px, for hosts without
+//   layout; in a page it is measured from the [data-scrub] box, and followed with a ResizeObserver).
 //
 // The soft detent. The thumb position p (0..1 along the track) is NOT t. Far from every stop t = p. Within a zone of
 // half-width w around a stop s (w = 3.5 % of the track, but never under 10 px, so a finger on a phone can feel it),
@@ -549,12 +548,10 @@ export function createTimeline(opts = {}) {
       sync();
     },
     get: () => t,
-    getThumb: () => p,
     play,
     stop,
     toggle,
     isPlaying: () => playing,
-    getStops: () => stops.map((s) => ({ ...s })),
     destroy() {
       halt();
       endSettle(false);
