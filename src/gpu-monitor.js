@@ -14,16 +14,23 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
   let head = 0, count = 0, fenceSeq = 0, pollSeq = 0, generation = 0, lastInFlight = 0, lastQueueMs = 0, queueMsMax = 0;
   let oldestFenceSeq = 0;
 
-  const canSync = (g = gl) => !!(g && typeof g.fenceSync === 'function' && typeof g.clientWaitSync === 'function' && typeof g.SYNC_GPU_COMMANDS_COMPLETE === 'number');
-  const deleteSyncSafe = (g, sync) => { if (g && sync && typeof g.deleteSync === 'function') try { g.deleteSync(sync); } catch { /* ignore */ } };
+  const canSync = () => !!(gl && typeof gl.fenceSync === 'function' && typeof gl.clientWaitSync === 'function' && typeof gl.SYNC_GPU_COMMANDS_COMPLETE === 'number');
+  const deleteSyncSafe = (sync) => { if (gl && sync && typeof gl.deleteSync === 'function') try { gl.deleteSync(sync); } catch { /* ignore */ } };
 
   function clearSlots(deleteSyncs) {
     for (let i = 0; i < cap; i++) {
-      if (deleteSyncs && ring[i].sync) deleteSyncSafe(gl, ring[i].sync);
+      if (deleteSyncs) deleteSyncSafe(ring[i].sync);
       ring[i].sync = null;
       ring[i].submittedAt = 0;
     }
     head = 0; count = 0; oldestFenceSeq = 0; lastInFlight = 0; lastQueueMs = 0; queueMsMax = 0;
+  }
+
+  function retireOldest() {
+    const slot = ring[head];
+    deleteSyncSafe(slot.sync);
+    slot.sync = null; slot.submittedAt = 0;
+    head = (head + 1) % cap; count -= 1;
   }
 
   function poll(tNow = now()) {
@@ -36,9 +43,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
       try { st = gl.clientWaitSync(slot.sync, 0, 0); } catch { st = gl.WAIT_FAILED; }
       const retired = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED;
       if (!retired && (tNow - slot.submittedAt) <= staleMs) break;
-      deleteSyncSafe(gl, slot.sync);
-      slot.sync = null; slot.submittedAt = 0;
-      head = (head + 1) % cap; count -= 1;
+      retireOldest();
     }
     lastInFlight = count;
     // Capture the identity with the age. The subsequent push can evict
@@ -56,12 +61,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     try { sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); } catch { sync = null; }
     if (!sync) return false;
     try { if (typeof gl.flush === 'function') gl.flush(); } catch { /* ignore */ }
-    if (count >= cap) {
-      const oldest = ring[head];
-      deleteSyncSafe(gl, oldest.sync);
-      oldest.sync = null; oldest.submittedAt = 0;
-      head = (head + 1) % cap; count -= 1;
-    }
+    if (count >= cap) retireOldest();
     const idx = (head + count) % cap;
     ring[idx].sync = sync; ring[idx].submittedAt = tNow;
     count += 1; fenceSeq += 1;
@@ -99,9 +99,9 @@ export function createGpuFrameMonitor(targetGl, {
   const queries = new Array(qSize).fill(null), queryInFlight = new Array(qSize).fill(false);
   const queryIssuedFrame = new Int32Array(qSize), queryIssuedAt = new Float64Array(qSize);
   const queryWallStart = new Float64Array(qSize);
-  const queryIssuedGen = new Int32Array(qSize), queryIssuedId = new Int32Array(qSize);
+  const queryIssuedId = new Int32Array(qSize);
   const queryIssuedSource = new Array(qSize).fill('');
-  let queryWriteIdx = 0, queryActive = false, activeQuerySlot = -1;
+  let queryWriteIdx = 0, activeQuerySlot = -1;      // (the slot of the query that runs, -1 where none does)
 
   const msRing = new Float64Array(hSize), msSort = new Float64Array(hSize);
   const sampleLog = [];
@@ -186,7 +186,7 @@ export function createGpuFrameMonitor(targetGl, {
   }
 
   function initTimer(g) {
-    gl = g || null; queryActive = false; queryWriteIdx = 0;
+    gl = g || null; queryWriteIdx = 0;
     queries.fill(null); queryInFlight.fill(false);
     installHooks(gl);
     timerExt = (gl && typeof gl.getExtension === 'function') ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
@@ -207,8 +207,7 @@ export function createGpuFrameMonitor(targetGl, {
   function poll(tNow = now()) {
     if (!gl || !timerExt || !gl.QUERY_RESULT_AVAILABLE || !gl.QUERY_RESULT) return false;
     if (typeof timerExt.GPU_DISJOINT_EXT === 'number' && gl.getParameter(timerExt.GPU_DISJOINT_EXT)) {
-      const dropped = countInFlightQueries();
-      if (dropped > 0) missingResultCount += dropped;
+      missingResultCount += countInFlightQueries();
       disjointCount += 1;
       queryInFlight.fill(false);
       return false;
@@ -216,10 +215,6 @@ export function createGpuFrameMonitor(targetGl, {
     let updated = false;
     for (let i = 0; i < qSize; i++) {
       if (!queryInFlight[i] || !queries[i]) continue;
-      if (queryIssuedGen[i] !== generation) {
-        queryInFlight[i] = false;
-        continue;
-      }
       let avail;
       try { avail = !!gl.getQueryParameter(queries[i], gl.QUERY_RESULT_AVAILABLE); } catch { avail = false; }
       if (!avail) {
@@ -235,41 +230,34 @@ export function createGpuFrameMonitor(targetGl, {
       let ns;
       try { ns = gl.getQueryParameter(queries[i], gl.QUERY_RESULT); } catch { ns = -1; }
       queryInFlight[i] = false;
-      if (Number.isFinite(ns) && ns >= 0) {
-        const ms = ns * 1e-6;
-        if (ms <= 5000) {
-          // Use a single wall clock around the actual calls. A supplied
-          // frame time can be from an earlier refresh. Leave 1 ms for clock
-          // rounding. Keep raw GPU timings, even those that cannot be a
-          // duration for this draw (e.g. a 30 ms result returned in 16 ms).
-          const wallMs = now() - queryWallStart[i];
-          const overWall = wallMs >= 0 && ms > wallMs + 1;
-          // Results arrive out of order, including within a single poll
-          // when the ring wraps. Keep every reading for episode statistics.
-          // Only the most recent draw can replace the live reading.
-          const sourceFrame = queryIssuedFrame[i], sampleSource = queryIssuedSource[i] || source;
-          if (sourceFrame > lastSampleFrame) {
-            lastGpuMs = ms;
-            lastSampleFrame = sourceFrame;
-            lastSampleSource = sampleSource;
-            lastSampleIssuedAt = queryIssuedAt[i];
-            lastSampleOverWall = overWall;
-            lastSampleQueryId = queryIssuedId[i];
-          }
-          sampleLog.push({
-            seq: ++gpuSampleSeq, queryId: queryIssuedId[i], sourceFrame,
-            issuedAt: queryIssuedAt[i], completedAt: tNow, source: sampleSource, generation, ms, overWall,
-          });
-          if (sampleLog.length > hSize) sampleLog.shift();
-          msRing[msHead] = ms; msHead = (msHead + 1) % hSize;
-          if (msCount < hSize) msCount += 1;
-          updated = true;
-        } else {
-          missingResultCount += 1;
-        }
-      } else {
-        missingResultCount += 1;
+      const ms = Number.isFinite(ns) && ns >= 0 ? ns * 1e-6 : Infinity;
+      if (ms > 5000) { missingResultCount += 1; continue; }
+      // Use a single wall clock around the actual calls. A supplied
+      // frame time can be from an earlier refresh. Leave 1 ms for clock
+      // rounding. Keep raw GPU timings, even those that cannot be a
+      // duration for this draw (e.g. a 30 ms result returned in 16 ms).
+      const wallMs = now() - queryWallStart[i];
+      const overWall = wallMs >= 0 && ms > wallMs + 1;
+      // Results arrive out of order, including within a single poll
+      // when the ring wraps. Keep every reading for episode statistics.
+      // Only the most recent draw can replace the live reading.
+      const sourceFrame = queryIssuedFrame[i], sampleSource = queryIssuedSource[i] || source;
+      if (sourceFrame > lastSampleFrame) {
+        lastGpuMs = ms;
+        lastSampleFrame = sourceFrame;
+        lastSampleSource = sampleSource;
+        lastSampleIssuedAt = queryIssuedAt[i];
+        lastSampleOverWall = overWall;
+        lastSampleQueryId = queryIssuedId[i];
       }
+      sampleLog.push({
+        seq: ++gpuSampleSeq, queryId: queryIssuedId[i], sourceFrame,
+        issuedAt: queryIssuedAt[i], completedAt: tNow, source: sampleSource, generation, ms, overWall,
+      });
+      if (sampleLog.length > hSize) sampleLog.shift();
+      msRing[msHead] = ms; msHead = (msHead + 1) % hSize;
+      if (msCount < hSize) msCount += 1;
+      updated = true;
     }
     if (updated && msCount > 0) {
       let mx = 0;
@@ -323,31 +311,27 @@ export function createGpuFrameMonitor(targetGl, {
   }
 
   function startQuery(tNow = now()) {
-    if (!gl || !timerExt || queryActive || queryInFlight[queryWriteIdx] || !queries[queryWriteIdx]) return false;
+    if (!gl || !timerExt || activeQuerySlot >= 0 || queryInFlight[queryWriteIdx] || !queries[queryWriteIdx]) return false;
     const meta = typeof getMeta === 'function' ? getMeta() : null;
     try {
       queryWallStart[queryWriteIdx] = now();
       gl.beginQuery(timerExt.TIME_ELAPSED_EXT, queries[queryWriteIdx]);
-      queryActive = true;
       activeQuerySlot = queryWriteIdx;
       queryIssuedFrame[activeQuerySlot] = frameSeq;
       queryIssuedAt[activeQuerySlot] = tNow;
-      queryIssuedGen[activeQuerySlot] = generation;
       queryIssuedId[activeQuerySlot] = ++queryIssueSeq;
       queryIssuedSource[activeQuerySlot] = meta?.source || source;
       return true;
-    } catch { queryActive = false; activeQuerySlot = -1; return false; }
+    } catch { activeQuerySlot = -1; return false; }
   }
 
   function finishQuery() {
-    if (!gl || !timerExt || !queryActive) return;
+    if (!gl || !timerExt || activeQuerySlot < 0) return;
     try {
       gl.endQuery(timerExt.TIME_ELAPSED_EXT);
-      const slot = activeQuerySlot >= 0 ? activeQuerySlot : queryWriteIdx;
-      queryInFlight[slot] = true;
-      queryWriteIdx = (slot + 1) % qSize;
+      queryInFlight[activeQuerySlot] = true;
+      queryWriteIdx = (activeQuerySlot + 1) % qSize;
     } catch { /* ignore */ }
-    queryActive = false;
     activeQuerySlot = -1;
   }
 
@@ -370,11 +354,7 @@ export function createGpuFrameMonitor(targetGl, {
     if (++depth > 1) return false;
     frameDrew = false;
     resetFrameCounters(tNow);
-    if (isMoving) {
-      const sampleNow = (movingQueryTick++ % stride) === 0;
-      if (sampleNow) return startQuery(tNow);
-    }
-    return false;
+    return isMoving && (movingQueryTick++ % stride) === 0 && startQuery(tNow);
   }
 
   function endFrame(drew = true, tNow = now()) {
@@ -399,27 +379,31 @@ export function createGpuFrameMonitor(targetGl, {
     return metricsScratch;
   }
 
-  function onContextLost() {
-    const dropped = countInFlightQueries() + (queryActive ? 1 : 0);
-    if (dropped > 0) missingResultCount += dropped;
+  /** The frame that is being measured is given up, and so are the queries still out. */
+  function dropFrame() {
     generation += 1;
-    depth = 0; frameDrew = false; frameCountersActive = false; queryActive = false; activeQuerySlot = -1;
-    timerExt = null; gpuBoundFbo = null;
-    queries.fill(null); queryInFlight.fill(false);
+    depth = 0; frameDrew = false; frameCountersActive = false; activeQuerySlot = -1;
+    queryInFlight.fill(false);
     frameInFlight = 0; frameQueueMs = 0;
+  }
+
+  function onContextLost() {
+    missingResultCount += countInFlightQueries() + (activeQuerySlot >= 0 ? 1 : 0);
+    dropFrame();
+    timerExt = null; gpuBoundFbo = null;
+    queries.fill(null);
     fence.onContextLost(); gl = null;
     syncScratch(false);
   }
 
   function reset() {
-    generation += 1; frameSeq = 0;
-    depth = 0; frameDrew = false; frameCountersActive = false; queryActive = false; activeQuerySlot = -1; movingQueryTick = 0;
-    queryInFlight.fill(false); sampleLog.length = 0;
+    dropFrame();
+    frameSeq = 0; movingQueryTick = 0; sampleLog.length = 0;
     msCount = 0; msHead = 0; lastGpuMs = 0; lastGpuMsP95 = 0; lastGpuMsMax = 0; gpuSampleSeq = 0;
     lastSampleFrame = 0; lastSampleSource = ''; lastSampleIssuedAt = 0;
     lastSampleQueryId = 0; lastSampleOverWall = false;
     missingResultCount = 0; disjointCount = 0; timedOutResultCount = 0;
-    frameInFlight = 0; frameQueueMs = 0; frameFboPasses = 0; frameDrawCalls = 0; frameCompiles = 0; frameFboAllocs = 0;
+    frameFboPasses = 0; frameDrawCalls = 0; frameCompiles = 0; frameFboAllocs = 0;
     fence.reset(); syncScratch(false);
   }
 
