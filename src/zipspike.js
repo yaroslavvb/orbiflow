@@ -12,6 +12,7 @@
 //   roomFor(cones)                how much room a ball with those spikes needs in its frame
 //   addSpike(scene, opts)         the spike as a part of a zipper Scene (vendor/zipper/geo/scene.js)
 
+import { smooth } from './vendor/zipper/geo/vec.js';
 import { spikeOf } from './figure-sizes.js';
 
 /** A spike is drawn in this many sectors round its axis, and this many rings from its tip to its foot. */
@@ -148,7 +149,7 @@ export function addSpike(scene, { c, R, order, k = 1, dir, grow = () => 1, tint 
     return { d, e1, e2: [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]] };
   };
   const ringAt = (i) => {                                   // the ring's place on its way: t 0 the tip .. 1 the foot's circle, and beyond
-    const t = i <= m ? i / m : 1 + FOOT_OVER, tt = Math.min(1, t), u = Math.max(0, Math.min(1, (tt - 0.5) * 2)), sink = u * u * (3 - 2 * u);
+    const t = i <= m ? i / m : 1 + FOOT_OVER, tt = Math.min(1, t), sink = smooth((tt - 0.5) * 2);
     return { th: dims.th0 * t, up: spikeProfile(tt, dims.cusp), sink: (i <= m ? FOOT_IN * sink : 2 * FOOT_IN) };
   };
   const rings = [];

@@ -56,7 +56,6 @@ export const OPEN = Object.freeze({
 });
 
 const PI = Math.PI, TAU = 2 * PI;
-const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---- motions of the plane ---------------------------------------------------------------------------------------------
 // An isometry is { a, b, c, d, tx, ty }: (x, y) -> (a x + b y + tx, c x + d y + ty), as geom.js writes it.
@@ -289,7 +288,7 @@ function pillowWorld(tb) {
   const w = tb.waistR, Hh = tb.halfH, at0 = tb.seamAt, half0 = tb.seamHalf, reach = tb.earReach;
   const ears = (tb.cones || []).filter((ic) => ic.corner).map((ic) => ({ c: ic.corner, d: [ic.tip[0] - ic.corner[0], ic.tip[1] - ic.corner[1], ic.tip[2] - ic.corner[2]], f: ic.f }));
   const closed = (s, ph) => {
-    const nose = Math.sqrt(Math.max(0, Math.min(1, s * 6))), wide = 0.28 * nose + 0.72 * Math.pow(smooth01(0, 1, s), 0.65), zs = half0 + (1 - half0) * nose;
+    const nose = Math.sqrt(Math.max(0, Math.min(1, s * 6))), wide = 0.28 * nose + 0.72 * Math.pow(smooth(s), 0.65), zs = half0 + (1 - half0) * nose;
     const q = [Hh * (at0 - (1 + at0) * s), 0.42 * wide * Math.sin(ph), w * zs * Math.cos(ph)];
     for (const e of ears) {
       const d = Math.hypot(q[0] - e.c[0], q[1] - e.c[1], q[2] - e.c[2]);

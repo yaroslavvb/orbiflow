@@ -4,7 +4,8 @@
 import { AREA } from './euclidean.js';
 import { cosc, sinc } from './vendor/folding/folds/roll.js';
 import { refl, trans } from './vendor/folding/geom.js';
-import { copyState, ease, replicationPlan } from './vendor/folding/replicate.js';
+import { copyState, replicationPlan } from './vendor/folding/replicate.js';
+import { smoother as ease } from './vendor/zipper/geo/vec.js';
 
 const COLUMNS = 160, ROWS = 12, LANDED = 0.8;
 

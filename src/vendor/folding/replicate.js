@@ -30,6 +30,7 @@
 
 import { compose, classify, det, rot, trans } from './geom.js';
 import { symmetryElements } from './groups.js';
+import { smoother } from '../zipper/geo/vec.js';
 
 const TAU = 2 * Math.PI;
 
@@ -49,9 +50,6 @@ function edgeKey(e) {
   return [seam ? 1 : 0, seam ? e.cls : -1, a - TAU * Math.floor(a / TAU)];
 }
 const cmpKeys = (p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
-
-/** The motion's easing: at rest at both ends, no step in speed anywhere (smootherstep). */
-export const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
 
 /** The angle in words (|θ| only): a side pairing turns by a whole turn's half, third, quarter or sixth. */
 const angleText = (theta) => ({ 2: 'π', 3: '2π/3', 4: 'π/2', 6: 'π/3' })[Math.round(TAU / Math.abs(theta))];
@@ -227,7 +225,7 @@ function kindText(e) {
 export function copyState(plan, c, tau) {
   if (tau < c.t0) return null;
   if (!(tau < c.t1)) return { moving: false, s: 1, A: c.g };
-  const s = ease((tau - c.t0) / (c.t1 - c.t0));
+  const s = smoother((tau - c.t0) / (c.t1 - c.t0));             // (at rest at both ends, no step in speed anywhere)
   return { moving: true, s, A: compose(plan.copies[c.parent].g, c.motion.at(s)) };
 }
 

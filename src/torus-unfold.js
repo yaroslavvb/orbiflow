@@ -5,8 +5,9 @@
 import { SHAPES, TORUS_R, TORUS_r } from './surface-shapes.js';
 import { meshOf } from './surface-mesh.js';
 import { axesOf, fromAxes, qconj, qmul, qpow } from './turn.js';
+import { REP_TIMING } from './vendor/folding/replicate.js';
+import { smoother as slide } from './vendor/zipper/geo/vec.js';
 import { flatFit } from './euclid-rosette.js';
-import { REP_TIMING, ease as slide } from './vendor/folding/replicate.js';
 import { lerp, smooth } from './gl-math.js';
 
 const TAU = Math.PI * 2;

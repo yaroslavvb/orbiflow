@@ -5,14 +5,14 @@
 import { buildUnfold, mapUnfold } from './unfold.js';
 import { placeOnFigure } from './unfold-figure.js';
 import { clamp01 } from './unfold-scene.js';
-import { smooth } from './vendor/zipper/geo/vec.js';
+import { smooth, smoother } from './vendor/zipper/geo/vec.js';
 import { featuresOf, piecesOf } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { modelOf, AREA } from './flat.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
 import { axesOf, viewOf } from './turn.js';
-import { replicationPlan, copyState, ease } from './vendor/folding/replicate.js';
+import { replicationPlan, copyState } from './vendor/folding/replicate.js';
 
 const MORPH_T = 0.68;
 const LANDED = 0.8;
@@ -330,7 +330,7 @@ export function createPillow(model) {
 
   function camera(tile) {
     if (tile >= 1) return view;
-    const u = ease(tile / LANDED), v = ease((tile - LANDED) / (1 - LANDED));
+    const u = smoother(tile / LANDED), v = smoother((tile - LANDED) / (1 - LANDED));
     const scale = fit * Math.pow(spread / fit, u) * Math.pow(1 / spread, v);
     const ang = ang0 + dAng * v;
     const ca = scale * Math.cos(ang), sa = scale * Math.sin(ang);

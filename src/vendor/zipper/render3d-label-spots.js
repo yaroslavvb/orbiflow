@@ -20,6 +20,8 @@
 // flicker or hop to and fro while the view turns or the shape moves. The renderer forgets the old spot (chooses
 // afresh, at once) when the label is new or comes back into view, when its marker jumped by more than 12 % of the
 // canvas, when the view turned by more than 20° at once, or after a pause of 250 ms.
+import { smooth } from './geo/vec.js';
+
 const LABEL_GAP = 3;               // css px between a marker's rim and its label's box
 const LABEL_PAD = 2;               // the label's halo: a line this close to the text box counts as covering it
 const LABEL_CLEAR = 6;             // ... and its weight falls to 0 over this many px more
@@ -124,7 +126,7 @@ export function chooseLabelSpots(items, nItems, segs, nSegs, marks, nMarks, W, H
     // away from the centre of the frame
     let ox = it.x - cx, oy = it.y - cy;
     const ol = Math.sqrt(ox * ox + oy * oy);
-    const u = fade > 0 ? Math.min(1, ol / fade) : 1, f = u * u * (3 - 2 * u);
+    const f = fade > 0 ? smooth(ol / fade) : 1;
     if (ol > 0) { ox /= ol; oy /= ol; }
     // The spot it has is scored first: every term of a score is >= 0, so when that score is below the hysteresis
     // margin no other spot can beat it by the margin, and the label stays without scoring the other seven.

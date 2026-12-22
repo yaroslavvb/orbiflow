@@ -2,6 +2,7 @@
 // what it does of itself after a hand: the spin that runs out, the zoom on its spring, the glide home, the frame that eases.
 
 import { openCanvasBounds } from '../../open-space.js';
+import { smooth } from './geo/vec.js';
 import {
   DEFAULT_AZ, DEFAULT_EL, ZL_MIN, ZL_MAX, SPIN_TAU, qMul, qAxisAngle, qNormalize, qSlerp, viewFromAzEl, cameraMatrices, softLimit,
 } from './render3d-camera.js';
@@ -91,7 +92,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   function glideOn(dt) {
     const g = cam.glide;
     g.t = Math.min(1, g.t + dt / RESET_DUR);
-    const u = g.t * g.t * (3 - 2 * g.t);
+    const u = smooth(g.t);
     qSlerp(g.q0, g.q1, u, cam.q);
     cam.zl = cam.zlRaw = g.z0 + (g.z1 - g.z0) * u; cam.zlVel = 0;
     if (g.t >= 1) cam.glide = null;

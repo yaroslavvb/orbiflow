@@ -1,6 +1,7 @@
 // render3d-labels.js — the markers' labels over the 3D pane (render3d.js): the elements of the page, put each at the spot
 // that render3d-label-spots.js chose for it.
 
+import { smooth } from './geo/vec.js';
 import { DEG } from './render3d-camera.js';
 import { projectSegments } from './render3d-lines.js';
 import { LABEL_MARGIN, labelBox, makeLabelScratch, chooseLabelSpots } from './render3d-label-spots.js';
@@ -52,8 +53,7 @@ export function createLabels(pane, { schedule, project }) {
     if (el._gt < 0) return el._ang;
     const u = (now - el._gt) / (1000 * LABEL_GLIDE);
     if (u >= 1) { el._gt = -1; el._ang = el._g1; return el._ang; }
-    const s = u <= 0 ? 0 : u * u * (3 - 2 * u);
-    return el._g0 + (el._g1 - el._g0) * s;
+    return el._g0 + (el._g1 - el._g0) * smooth(u);
   }
   /**
    * The labels of the markers in view, into lab.items, and where every marker stands on the screen, into lab.marks; the
