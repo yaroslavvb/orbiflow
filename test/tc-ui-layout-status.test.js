@@ -63,13 +63,15 @@ test('n-1214-161110: watchBar + barMoved notify all floating cards under the bar
   stopB();
   assert.equal(resized.length, 0);
 
-  // Wiring check: showPad calls barMoved(), and both #tc-pop and #path-pop use watchBar
+  // Wiring check: showPad calls barMoved(), and both #tc-pop and #path-pop use watchBar (#path-pop by the frame it
+  // shares with the other cards of the bar, pop-card.js)
   const ui = uiSrc();
   const tc = tcSrc();
   const pp = read('src/pop-card.js');
   assert.match(ui, /const showPad = \(on\) => \{[^}]*pad\.hidden = !on;\s*barMoved\(\);\s*\};/);
   assert.ok(tc.includes('watchBar(pop.ownerDocument, stand)'));
   assert.ok(pp.includes('watchBar(pop.ownerDocument, place)'));
+  assert.match(read('src/path-pop.js'), /createPopFrame\(\{ pop, key: deps\.key, place,/);
 });
 
 test('n-1213-140445 & n-1213-144642: status bar omits (page) and holds script size steady across zoom/grade/ghost changes', (t) => {

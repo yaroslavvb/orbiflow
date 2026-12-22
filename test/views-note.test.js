@@ -54,7 +54,7 @@ test('the selector has the views\' names and no description, on any kind of surf
   assert.deepEqual([...note.matchAll(/ (?:aria-label|title|aria-describedby)="([^"]+)"/g)].map((m) => m[1]), ['The view in front']);
   const store = /<span class="chart-cycle chart-store"[^>]*>/.exec(tpl)[0];
   assert.ok(!/aria-label|title=/.test(store), 'the store of the drawings is out of sight, and says nothing');
-  for (const [rel, text] of [['page.js', pageSrc()], ...['page-views.js', 'page.css', 'page.template.html'].map((f) => [f, read(f)])]) assert.ok(!/views-says|views-now-says|\b(?:VIEW|CHART)_SAYS\b/.test(text), rel);
+  for (const [rel, text] of [['page.js', pageSrc()], ...['page-views.js', 'views-stand.js', 'page.css', 'page.template.html'].map((f) => [f, read(f)])]) assert.ok(!/views-says|views-now-says|\b(?:VIEW|CHART)_SAYS\b/.test(text), rel);
 });
 
 // (found on Sat 12 Dec 2026: "3D Globe" and "Peirce Quincuncial" stood in one list's place and "Flat plane" in another's)
