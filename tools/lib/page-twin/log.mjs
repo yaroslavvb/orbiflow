@@ -39,12 +39,13 @@ export function text(v) {
   return v.nodeType ? nameOf(v) : v.hash_ ? `${v.constructor.name} ${hex(v.hash_())}` : json(v);
 }
 
-/** JSON that keeps what JSON drops: -0, NaN and the infinities by name; a function is ƒ. */
+const isMapOrSet = (v) => /^(?:Map|Set)$/.test(v?.[Symbol.toStringTag]);
+/** JSON that keeps what JSON drops: -0, NaN and the infinities by name; a Map and a Set as lists; a function is ƒ. */
 export function json(v) {
   try {
     return JSON.stringify(v, (_key, x) => {
       if (typeof x === 'number') return Number.isFinite(x) && !Object.is(x, -0) ? x : `(${Object.is(x, -0) ? '-0' : x})`;
-      return typeof x === 'function' ? 'ƒ' : x;
+      return typeof x === 'function' ? 'ƒ' : isMapOrSet(x) ? [...x] : x;
     }) ?? 'undefined';
   } catch (e) { return `(no JSON: ${e.message})`; }
 }
@@ -94,19 +95,25 @@ export function hashText(h, s) {
   for (let i = 0; i < s.length; i++) h = mix(h, s.charCodeAt(i));
   return mix(h, s.length);
 }
-/** A typed array, every byte of it. */
+/** A typed array, every byte of it, wherever in its buffer it begins (but a NaN is one NaN: its other bits are the compiler's). */
 function hashView(h, view) {
-  h = mix(hashText(h, view[Symbol.toStringTag] || 'DataView'), view.byteLength);
-  const whole = view.byteOffset % 4 === 0 ? view.byteLength >> 2 : 0;
-  const words = whole ? new Uint32Array(view.buffer, view.byteOffset, whole) : [];
-  for (let i = 0; i < whole; i++) h = mix(h, words[i]);
-  const rest = new Uint8Array(view.buffer, view.byteOffset + whole * 4, view.byteLength - whole * 4);
+  const kind = view[Symbol.toStringTag] || 'DataView', { byteOffset: from, byteLength: size } = view;
+  h = mix(hashText(h, kind), size);
+  if (kind === 'Float64Array') { for (let i = 0; i < view.length; i++) h = hashNumber(h, view[i]); return h; }
+  const isEven = from % 4 === 0, isFloat = kind === 'Float32Array';
+  const buffer = isEven ? view.buffer : view.buffer.slice(from, from + size), at = isEven ? from : 0, whole = size >> 2;
+  const words = new Uint32Array(buffer, at, whole), rest = new Uint8Array(buffer, at + whole * 4, size - whole * 4);
+  for (let i = 0; i < whole; i++) h = mix(h, isFloat && (words[i] & 0x7fffffff) > 0x7f800000 ? 0x7fc00000 : words[i]);
   for (let i = 0; i < rest.length; i++) h = mix(h, rest[i]);
   return h;
 }
 const met = new WeakMap();
 let lastMet = 0;
-/** Any value handed to a canvas or a card. An object of the stand-in's own says by hash_() what stands for it. */
+/**
+ * Any value handed to a canvas, a card or a worker: what is in it, not which one it is (the page gives a matrix as six numbers in
+ * an object of its own). A thing of the stand-in's says by hash_() what stands for it; an element is itself, by the order in which
+ * they were met.
+ */
 export function hashValue(h, v) {
   switch (typeof v) {
     case 'number': return hashNumber(h, v);
@@ -124,9 +131,13 @@ export function hashValue(h, v) {
     for (let i = 0; i < v.length; i++) h = hashValue(h, v[i]);
     return h;
   }
-  if (ArrayBuffer.isView(v.data)) return hashView(hashNumber(hashNumber(h, v.width), v.height), v.data);
-  if (!met.has(v)) met.set(v, ++lastMet);
-  return mix(h, met.get(v));
+  if (v[Symbol.toStringTag] === 'ArrayBuffer') return hashView(h, new Uint8Array(v));
+  if (v.nodeType) {
+    if (!met.has(v)) met.set(v, ++lastMet);
+    return mix(h, met.get(v));
+  }
+  for (const [k, x] of isMapOrSet(v) ? v.entries() : Object.entries(v)) h = hashValue(hashValue(h, k), x);
+  return mix(h, 17);
 }
 export function countObjectsAfresh() { lastMet = 0; }
 export const hex = (h) => h.toString(16).padStart(8, '0');
@@ -145,5 +156,5 @@ export function word(v) {
     return `${kind}[${shown}${isLong ? `… ${n}] ${hashed(v)}` : ']'}`;
   }
   if (typeof v.hash_ === 'function') return `${v.nodeType ? nameOf(v) : v.constructor?.name || 'thing'} ${hex(v.hash_())}`;
-  return `${v.constructor?.name || 'thing'} ${hashed(v)}`;
+  return v.nodeType ? nameOf(v) : `{${Object.entries(v).map(([k, x]) => `${k}: ${word(x)}`).join(', ')}}`;
 }

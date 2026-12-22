@@ -2,11 +2,12 @@
 // of the page's clock; the ports of a message channel; and an abort signal.
 import vm from 'node:vm';
 import { world } from './world.mjs';
-import { say, text } from './log.mjs';
+import { SEED, hashValue, hex, say, text } from './log.mjs';
 import { ErrorEvent, Event, EventTarget, MessageEvent, giveHandlers, tell } from './events.mjs';
 import { RANK, later, putTask } from './clock.mjs';
 import { ImageData } from './canvas2d.mjs';
 import { OffscreenCanvas } from './canvas.mjs';
+import { newRealm } from './realm.mjs';
 
 let blobs = new Map();
 export function forgetBlobs() { blobs = new Map(); }
@@ -27,13 +28,6 @@ export const URL_OF_BLOB = {
   revokeObjectURL() {},
 };
 
-/** A realm with the language's globals and these names. */
-export function newRealm(names) {
-  const realm = vm.createContext(vm.constants.DONT_CONTEXTIFY);
-  const kept = { writable: true, configurable: true, enumerable: true };
-  for (const [name, value] of Object.entries(names)) Object.defineProperty(realm, name, { value, ...kept });
-  return realm;
-}
 /** A copy of a message made in the realm that takes it, so that its arrays are that realm's (an `instanceof` holds there). */
 const COPIER = `(function copy(v, met = new Map()) {
   if (typeof v === 'function' || typeof v === 'symbol') throw new Error('a message cannot hold ' + String(v).slice(0, 60));
@@ -87,7 +81,11 @@ export class Worker extends EventTarget {
   }
   answer_(message) {
     const data = copyInto(world.window, message);
-    putTask(() => { if (!this.ended_) { say('the worker answers'); tell(this, new MessageEvent('message', { data })); } }, RANK.worker);
+    putTask(() => {
+      if (this.ended_) return;
+      say(`the worker answers ${hex(hashValue(SEED, data))}`);
+      tell(this, new MessageEvent('message', { data }));
+    }, RANK.worker);
   }
   postMessage(message) {
     say(`the worker is asked ${text(message)}`);

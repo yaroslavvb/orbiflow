@@ -88,7 +88,7 @@ test('a page against itself is one log: its numbers, its clock, its promises, it
     const c = document.getElementById('c2').getContext('2d');
     localStorage.setItem('visits', 1 + Number(localStorage.getItem('visits')));
     console.log('visit', localStorage.getItem('visits'), Math.random(), new Date().toISOString(), crypto.randomUUID());
-    const times = 'onmessage = (e) => postMessage(Float32Array.of(e.data[0] * Math.random()));';
+    const times = 'onmessage = (e) => postMessage(Float32Array.of(e.data[0] * Math.random(), Date.now() % 1e6));';
     const w = new Worker(URL.createObjectURL(new Blob([times])));
     w.onmessage = (e) => { console.log('worker', e.data instanceof Float32Array, e.data.length); c.fillRect(0, 0, e.data[0] > 0, 1); };
     w.postMessage(new Float32Array([3]));
@@ -103,7 +103,8 @@ test('a page against itself is one log: its numbers, its clock, its promises, it
   const [first, second] = [await logOf(script, { steps }), await logOf(script, { steps })], has = (re) => first.some((l) => re.test(l));
   assert.deepEqual(second, first);
   assert.ok(has(/^console\.log visit 1 /) && has(/^console\.log visit 2 /), 'the second visit finds what the first one kept');
-  assert.ok(has(/^console\.log worker true 1/), 'a worker\'s array is one of the page\'s own kind');
+  assert.ok(has(/^console\.log worker true 2$/), 'a worker\'s array is one of the page\'s own kind');
+  assert.ok(has(/^the worker answers [0-9a-f]{8}$/), 'and what it answers is in the line: its numbers and its clock are no other each time');
   assert.ok(has(/^console\.log size 1405$/), 'the window made smaller is told');
   assert.ok(has(/^paint #c2 \d+ [0-9a-f]{8}$/));
   await inFolder(async (at) => {
@@ -133,6 +134,15 @@ test('what a canvas is told: every bit of it is in the line, and a copy taken be
   await differ('one letter of a shader', 'shade(1.5);', 'shade(1.6);');
   await differ('a path by how it was made', 'path.lineTo(1, 1); c.fill(path);', 'path.lineTo(1, 2); c.fill(path);');
   await differ('a copy after the stroke, and before it', 'c.fillRect(0, 0, 9, 9); copy();', 'copy(); c.fillRect(0, 0, 9, 9);');
+  // (what is in an object, not which one it is: a path laid at another place, and the same bytes from elsewhere in a buffer)
+  const laid = (e) => `path.addPath(new Path2D(), { a: 1, b: 0, c: 0, d: 1, e: ${e}, f: 0 }); c.fill(path);`;
+  await same('a matrix of one\'s own, made twice', laid(4), `const m = { a: 0 }; ${laid(4)}`);
+  await differ('a number of such a matrix', laid(4), laid(5));
+  const some = (from) => `const b = new Uint8Array(12); b.set([1, 2, 3, 4, 5], ${from}); g.bufferData(g.ARRAY_BUFFER, b.subarray(${from}, ${from + 5}), g.STATIC_DRAW);`;
+  await same('five bytes at one place of a buffer or another', some(0), some(3));
+  const minus = 'new Uint32Array(big.buffer)[7] = 0xffc00000;';
+  await same('a NaN and a NaN with other bits', 'big[7] = NaN; fill();', `${minus} fill();`);
+  await differ('the bytes of a whole buffer', 'g.bufferData(g.ARRAY_BUFFER, new Uint8Array([1, 2]).buffer, g.STATIC_DRAW);', 'g.bufferData(g.ARRAY_BUFFER, new Uint8Array([1, 3]).buffer, g.STATIC_DRAW);');
   await same('a question to the card changes nothing', 'shade(1);', 'g.getParameter(g.VIEWPORT); shade(1);');
 });
 

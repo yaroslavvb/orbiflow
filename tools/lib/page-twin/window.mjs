@@ -20,10 +20,9 @@ import { ImageBitmap, OffscreenCanvas } from './canvas.mjs';
 import { forgetPaints, sayPaints } from './tally.mjs';
 import { EventSource, WebSocket, XMLHttpRequest, fetch, sendBeacon } from './network.mjs';
 import {
-  AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs, newRealm,
+  AbortController, AbortSignal, Blob, MessageChannel, MessagePort, URL_OF_BLOB, Worker, forgetBlobs,
 } from './workers.mjs';
-
-const EPOCH = 1797800000000;         // the day it is, to the page, when its clock stands at 0: 20 Dec 2026
+import { EPOCH, newRealm, seeded } from './realm.mjs';
 
 class Document extends withChildren(Node) {
   get nodeType() { return 9; }
@@ -133,17 +132,6 @@ function addressOf(url) {
   return { location, history };
 }
 
-/** Numbers that look drawn, the same for every run (mulberry32). */
-function seeded(seed) {
-  let s = seed;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const CONSOLE = 'log info warn error debug table group groupEnd groupCollapsed time timeEnd trace dir count'.split(' ');
 const wordsOf = (list) => list.map((x) => (x?.stack ? x.message : text(x))).join(' ');
 const consoleOf = () => ({
@@ -214,28 +202,17 @@ const AT_REST = {
   pageYOffset: 0, screenX: 0, screenY: 0, screenLeft: 0, screenTop: 0,
 };
 
-/** A clock that hands out the page's time, in the page's realm (a Date of its own, so that `instanceof` holds). */
-const DATE = `(now) => {
-  const Real = Date;
-  globalThis.Date = class Date extends Real {
-    constructor(...a) { if (a.length) super(...a); else super(now()); }
-    static now() { return now(); }
-  };
-}`;
-
 /** The window itself: a realm with every name of the browser's in it, which is its own `window` and hears events. */
 function newWindow(place, storage) {
-  const { screen } = world, drawn = seeded(0x9e3779b9), { location, history } = addressOf(place.url);
+  const { screen } = world, drawn = seeded(), { location, history } = addressOf(place.url);
   const realm = newRealm({
     ...CLASSES, ...SAID, ...AT_REST, ...later, scheduler, fetch, atob, btoa, matchMedia, getComputedStyle, location, history,
     origin: location.origin, navigator: navigatorOf(place), performance: performanceOf(), crypto: cryptoOf(drawn), console: consoleOf(),
     localStorage: storage.local, sessionStorage: storage.session, screen: screenOf(screen), devicePixelRatio: screen.dpr,
     postMessage(data) { putTask(() => tell(realm, new MessageEvent('message', { data, origin: location.origin, source: realm }))); },
     visualViewport: Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0 }),
-  });
+  }, drawn);
   world.window = realm;
-  vm.runInContext(DATE, realm)(() => EPOCH + Math.floor(world.now));
-  realm.Math.random = drawn;
   Object.setPrototypeOf(realm, Window.prototype);
   // (a page calls these without saying whose they are)
   for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent']) realm[name] = EventTarget.prototype[name].bind(realm);
