@@ -30,6 +30,11 @@ export function planShockForFrame(ctx, frame, ppt) {
   });
 }
 
+/** What a frame of the plane or of the hyperbolic plane is painted into: the scene of its first filter, or null, the canvas. */
+export function sceneFboOf(out) {
+  return out.shockActive ? out.shockPassRef.sceneFbo().fbo : (out.bloomActive ? out.bloomPassRef.sceneFbo().fbo : null);
+}
+
 export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt = 1) {
   const { wPx, hPx, bloomLevels } = frame;
   const gl = ctx.gl;

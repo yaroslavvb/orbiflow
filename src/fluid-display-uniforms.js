@@ -108,6 +108,17 @@ export function bindCuspDisplay(ctx, u, hasCusps, show = true) {
   }
 }
 
+/** The zoom window of a flat surface, or none (`on`: it is shown), for a program that lays it over the parent's ink. */
+export function bindFlatChild(ctx, u, on) {
+  const { gl, zoomGL } = ctx;
+  if (u.uChildRect != null) {
+    const childOn = on && zoomGL && zoomGL.isActive(), rc = childOn ? zoomGL.rect() : null;
+    if (u.uChildDye != null) gl.uniform1i(u.uChildDye, childOn ? zoomGL.shownTex().attach(1) : 0);
+    gl.uniform4f(u.uChildRect, childOn ? rc.originX : 0, childOn ? rc.originY : 0, childOn ? rc.invSpan : 0, childOn ? zoomGL.blendWeight() : 0);
+    if (u.uChildDyeRes != null) gl.uniform1f(u.uChildDyeRes, childOn ? zoomGL.dyeRes : 0);
+  }
+}
+
 export function bindEuclidChartUniforms(ctx, frame, u) {
   if (!u) return;
   const gl = ctx.gl;

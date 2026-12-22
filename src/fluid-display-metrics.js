@@ -3,6 +3,11 @@
 
 import { regionPpt } from './fluid-quality.js';
 
+/** `n` more passes of this frame, for the meter. */
+export function countPasses(ctx, n) {
+  if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', n);
+}
+
 export function setFidelityOut(out, grid, parentGrid, childActive, childSpan, W, H) {
   out.fidelityRegionPpt = regionPpt(grid.samples, W, H);
   out.fidelityChildActive = childActive;
