@@ -108,13 +108,12 @@ export function createPageFidelity(deps) {
       fidelity.sampleMetrics(picture, exposurePx);
       if (fidelity.grade() !== grade) tell.grade();
     },
-    /** A step of the picture, to be graded as the eye sees it on this screen. */
-    ghost(step) {
-      step.screenHz = syncMon.clockHz() || 60;
-      step.dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-      step.isPhone = !!getFluidInitStats()?.isPhone;
-      step.edges = printEdges(page.print.kind);
-      const found = fidelity.sampleGhosting(step);
+    /** A step of the picture, to be graded as the eye sees it on this screen: how far and how fast it went, and what of it was exposed. */
+    ghost(step, exposed) {
+      const found = fidelity.sampleGhosting({
+        ...step, screenHz: syncMon.clockHz() || 60, dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, isPhone: !!getFluidInitStats()?.isPhone,
+        ...exposed, edges: printEdges(page.print.kind),
+      });
       if (!found?.counted) return;
       markMetaDirty();
       schedulePaintLatency(found.ghostFrames === 1);
@@ -150,7 +149,7 @@ export function createPageFidelity(deps) {
   const { governor, holdTier, syncLateGlDevice, sampleGovernor, getLastGlRendererSeen } = createPageGovernor({
     page, meter, c3El, getFluid, getChainGl, getPaneBridge, getStage, getFluidInitStats, onTierInvalidate, getSkipLog,
   });
-  const waves = createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow });
+  const waves = createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow, getSkipLog });
   const activeGpuMetrics = createGpuReport({
     c2El, c3El, guests, getDisc, getFluid, getStage, getClocksView, getFrameDrawCount, isShown2, isShown3, fluidy,
   });

@@ -78,10 +78,10 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
   /** The rhythm of a drag, a wheel or a coast: a frame whose step jerks or stalls between its neighbours. */
   function sampleDrag(f) {
     const { t, dtMs, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
-    const moving = !!(fstate.didMove || zoomActiveGlobal), popsBefore = fidelity.pops();
+    const moving = !!(fstate.didMove || zoomActiveGlobal), wheelKind = disc.wheelKind?.() || '', popsBefore = fidelity.pops();
     const dragCadRes = fidelity.sampleDragCadence({
       drew: !!(activeDraw && shown2Now),
-      holding: holdingNow, moving, wheeling: wheelActiveNow, wheelKind: disc.wheelKind?.() || '',
+      holding: holdingNow, moving, wheeling: wheelActiveNow, wheelKind,
       playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
       sliding: slidingNow, zooming: zoomActiveGlobal,
       stepPx: stepPxCombined, turnPx,

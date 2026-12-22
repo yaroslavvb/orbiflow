@@ -148,9 +148,8 @@ export function createSurfaceGhosts({ c3El, meter, tell, guests, getStage, isSho
       : Math.max(4, Math.min(250, now - from.t));
     const { stepPx, zoomPx } = compute3dGhostStep(from, eye);
     if (!(stepPx > 0.1)) return;
-    tell.ghost({
-      stepPx, zoomPx, t: now, dtMs, drawHz: syncMon.drawHz() || 60, unblurredMarks: false,
-      ...ghostExposureFields(eye, stepPx), missingGather: eye.missingGather,
+    tell.ghost({ stepPx, zoomPx, t: now, dtMs, drawHz: syncMon.drawHz() || 60 }, {
+      unblurredMarks: false, ...ghostExposureFields(eye, stepPx), missingGather: eye.missingGather,
       spanPx: Math.min(eye.w > 0 ? eye.w : 800, eye.h > 0 ? eye.h : 600),
     });
   }

@@ -55,10 +55,11 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
   }
 
   return {
-    getUiState: uiState, getView: view, getFramePhase: framePhase,
+    getUiState: uiState,
     getBuildId: () => windowSays('__ORBIFLOW_BUILD__'),
     getBuildTs: () => windowSays('__ORBIFLOW_BUILD_TS__') || String(globalThis.__ORBIFLOW_BUILD_TS__ || ''),
     getBuildMark: () => windowSays('__ORBIFLOW_BUILD_MARK__'),
     getAddressHash: () => { const last = page.layout.addrLast; return last ? '#' + last : typeof location !== 'undefined' ? (location.hash || '') : ''; },
+    getView: view, getFramePhase: framePhase,
   };
 }

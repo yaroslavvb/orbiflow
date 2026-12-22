@@ -32,11 +32,12 @@ export function startPageTelemetry(deps, host, given) {
     if (!fluidy() && !getDisc()?.isGlActive?.()) meter.triggerImmediateProbe();
   }
 
+  const { getFramePhase, ...says } = createPageReport(deps, host, given);
+  // (the meters' tape numbers these in the order they stand in: tools/meter-tape.mjs)
   const log = createSkipLogger({
     ...sceneMeters.own,
-    ...createPageReport(deps, host, given),
-    app, defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT, search, hash,
     getVisiblePanes: () => made.viewportWatch?.visiblePanes?.(isShown2(), isShown3()) ?? 'unknown',
+    app, defaultEndpoint: DEFAULT_TELEMETRY_ENDPOINT, search, hash,
     getSync: () => meter.syncStats(), getSyncCursor: () => syncMon.cursor(),
     getSyncWindowMax: (since, opts) => syncMon.windowMax(since, opts),
     getPresentation: syncMon.getPresentation, resetPresentation: syncMon.resetPresentation,
@@ -55,13 +56,13 @@ export function startPageTelemetry(deps, host, given) {
     resetFidelityWindow() { fidelity.resetReportWindow(); made.viewportWatch?.check(); },
     getGhostWindowMax: (since, opts) => fidelity.ghostWindowMax(since, opts),
     getGovernor: () => governor.snapshot() || null, getMarkFace: () => meter.meterFace().text,
-    getDeviceClass: () => governor.snapshot()?.gpuClass || '', getGpuRenderer: () => governor.snapshot()?.renderer || '',
     getSkipMeter: meter.getSkipMeter, resetSkipMeterWindow: meter.resetSkipMeterWindow,
     getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: () => getFluid()?.stats?.() || null,
     getFluidMotion: () => fluidMotion(getFluid()),
     getZoom: () => page.view.patZoom, getWheelKind: () => getDisc()?.wheelKind?.() || '',
     getPlaySummary: () => getPlayCtrl()?.playSummary?.() || null, getPaintState: () => getFluid()?.painted?.() || null,
-    getGpuMetrics: activeGpuMetrics, getSurfaceStats: surfaceQuality.getStats,
+    ...says,
+    getDeviceClass: () => governor.snapshot()?.gpuClass || '', getGpuMetrics: activeGpuMetrics, getSurfaceStats: surfaceQuality.getStats,
     onTabReturn,
     onNoopClick(detail) {
       fidelity.recordAnomaly('noop-click', {
@@ -69,6 +70,7 @@ export function startPageTelemetry(deps, host, given) {
         severity: 'low', source: page.print.kind,
       });
     },
+    getFramePhase, getGpuRenderer: () => governor.snapshot()?.renderer || '',
   });
   made.skipLog = log;
   made.idleSleep = createPageSleep(deps, host, given);

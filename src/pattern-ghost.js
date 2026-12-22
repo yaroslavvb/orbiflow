@@ -72,11 +72,10 @@ export function createPatternGhost({
     // ran. Never reuse the previous moving frame's ghost measurement.
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;
     const marks = marksOf(f, bInfo);
-    tell.ghost({
-      stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs),
-      blurActive: shutter.active, blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter, blurSteps: shutter.steps,
-      tentTravel: motion?.flowTaps?.tentTravel, prevTravel: motion?.flowTaps?.prevTravel,
-      generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
+    tell.ghost({ stepPx, zoomPx: camMotion.zoomPx, t, dtMs, drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMs) }, {
+      blurActive: shutter.active, generatorDraw: marks.drew, unblurredMarks: marks.sharp, ...(marks.sharp ? { ghostSource: 'generators' } : {}),
+      blurTaps: shutter.taps, blurPasses: shutter.passes, blurJitter: shutter.jitter,
+      tentTravel: motion?.flowTaps?.tentTravel, prevTravel: motion?.flowTaps?.prevTravel, blurSteps: shutter.steps,
       // (the picture's shorter side: what the eye has to follow a point across)
       spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
     });

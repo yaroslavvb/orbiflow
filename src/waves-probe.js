@@ -11,7 +11,7 @@ export function readWavesGl(fluid) {
   return { wGl, wStats, wBlur: typeof wGl?.blurInfo === 'function' ? wGl.blurInfo() : wStats };
 }
 
-export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow }) {
+export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHiddenNow, getSkipLog }) {
   const { inTurn, fidelity, looker } = meter;
 
   /** Their resolution: by the scale that their renderer draws at, or by the size of its picture on the canvas. */
@@ -29,7 +29,7 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
   let lastFrame = -1, lastAt = -1e9, own = null;
   /** Their canvas is looked at in the frame that drew it, now and then, and oftener while the picture moves. */
   function look(f) {
-    const { t, fstate, slidingNow } = f;
+    const { t, fstate, slidingNow } = f, drsScale = fidelity.drsScale() || 1, ppt = fidelity.ppt() || 1;
     if (isPageHiddenNow() || !isShown2() || typeof document === 'undefined' || !c2El || c2El.width < 32 || c2El.height < 32) return;
     const { wGl, wStats, wBlur } = readWavesGl(f.fluid);
     if (!(wGl?.frames > 0) || wGl.frames === lastFrame) return;
@@ -41,16 +41,15 @@ export function createWavesProbe({ page, meter, tell, c2El, isShown2, isPageHidd
     const view = {
       source: kind, renderPath: 'waves-gl', moving,
       blurActive: !!(fstate.fluidShutNow || f.blurNow || wBlur?.blurActive || wStats?.blurActive),
-      drsScale: fidelity.drsScale() || 1, ppt: fidelity.ppt() || 1,
-      discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
+      drsScale, ppt, discMask: f.discMask, isHyperbolicDisc: f.isHyperbolicDisc, isUhPlane: f.isUhPlane, isCircularOrRosette: f.isCircularOrRosette,
       stepPx: f.stepPx, zooming: f.fidZoomingNow, sliding: slidingNow, t, flipY: false,
     };
     const take = (pixels) => here(() => {
       if (isPageHiddenNow() || !isShown2() || page.print.kind !== kind) return;
       const pops = fidelity.pops(), grade = fidelity.grade();
       fidelity.sampleCanvasPixels(pixels, 32, 32, view);
-      if (fidelity.pops() > pops) tell.pop();
-      else if (fidelity.grade() !== grade) tell.grade();
+      if (fidelity.pops() !== pops || fidelity.grade() !== grade) tell.grade();
+      if (fidelity.pops() > pops) getSkipLog()?.onPopsChanged();
     });
     // Look at waves-gl in this very frame: the compositor's swap clears its preserveDrawingBuffer:false backbuffer.
     // (with no ground under it: where a piece of the picture is missing the meter finds black, and on the dark page's ground it would not)
