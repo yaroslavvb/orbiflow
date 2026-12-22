@@ -12,7 +12,12 @@ export function forgetObservers() { ofBoxes = new Set(); queries = []; watchers.
 
 /** One who watches boxes: `seen` is what of a box it goes by, `entry` what it is told of one. */
 class BoxObserver {
-  constructor(fn) { this.fn_ = fn; this.watched_ = new Map(); ofBoxes.add(this); }
+  constructor(fn, o) {
+    if (o) say(`make ${this.constructor.name} ${text(o)}`);
+    this.fn_ = fn;
+    this.watched_ = new Map();
+    ofBoxes.add(this);
+  }
   observe(el, o) { say(`observe ${this.constructor.name} ${nameOf(el)}${o ? ` ${text(o)}` : ''}`); this.watched_.set(el, null); }
   unobserve(el) { say(`unobserve ${this.constructor.name} ${nameOf(el)}`); this.watched_.delete(el); }
   disconnect() { say(`disconnect ${this.constructor.name}`); this.watched_.clear(); }

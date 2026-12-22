@@ -1,7 +1,7 @@
 // elements.mjs — the elements of the document, each with what the page uses of it: attributes, classes, styles and data-,
 // what is written into it, where it stands, and the few kinds that do more (an input, a canvas, a dialog, a template).
 import { world } from './world.mjs';
-import { looked, nameOf, say, text } from './log.mjs';
+import { hex, looked, nameOf, say, text } from './log.mjs';
 import { Event, HANDLED, PointerEvent, ToggleEvent, giveHandlers, tell } from './events.mjs';
 import { putTask } from './clock.mjs';
 import { fits, matches, readSelector } from './selectors.mjs';
@@ -361,8 +361,13 @@ export class HTMLCanvasElement extends HTMLElement {
     this.context_?.sized_();
   }
   getContext(kind, o) { say(`context ${nameOf(this)} ${kind} ${o ? text(o) : ''}`); return contextOf(this, kind, o); }
-  toDataURL() { return 'data:image/png;base64,'; }
-  toBlob(fn) { putTask(() => fn(new world.window.Blob(['png']))); }
+  /** Its picture, as an address or a file: what it was told until now stands for it. */
+  toDataURL(...how) { say(`toDataURL ${nameOf(this)} ${how.map(text).join(' ')}`); return `data:image/png;base64,${hex(this.hash_())}`; }
+  toBlob(fn, ...how) {
+    say(`toBlob ${nameOf(this)} ${how.map(text).join(' ')}`);
+    const picture = `png ${hex(this.hash_())}`;
+    putTask(() => fn(new world.window.Blob([picture])));
+  }
   /** What a canvas is as another's picture: its size, and all it was ever told. */
   hash_() { return this.context_ ? this.context_.tally_.hash_() : 0; }
 }

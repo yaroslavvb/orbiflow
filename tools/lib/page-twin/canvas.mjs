@@ -1,5 +1,5 @@
 // canvas.mjs — the context a canvas gives, one for its life; and the canvas that stands in no document.
-import { say, text } from './log.mjs';
+import { hex, say, text } from './log.mjs';
 import { EventTarget } from './events.mjs';
 import { CanvasRenderingContext2D } from './canvas2d.mjs';
 import { WebGL2RenderingContext } from './card.mjs';
@@ -32,6 +32,6 @@ export class OffscreenCanvas extends EventTarget {
   set height(v) { this.size_.height = v; this.context_?.sized_(); }
   getContext(kind, options) { say(`context offscreen ${kind} ${options ? text(options) : ''}`); return contextOf(this, kind, options); }
   transferToImageBitmap() { return new ImageBitmap(this); }
-  convertToBlob() { return Promise.resolve(new world.window.Blob(['png'])); }
+  convertToBlob() { return Promise.resolve(new world.window.Blob([`png ${hex(this.hash_())}`])); }
   hash_() { return this.context_ ? this.context_.tally_.hash_() : 0; }
 }

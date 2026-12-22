@@ -1,7 +1,7 @@
 // nodes.mjs — the tree of the document: what holds what, and how it is changed. Every change a script asks for is a line of
 // the log; every change at all goes to the mutation observers (observers.mjs) and turns world.version.
 import { world } from './world.mjs';
-import { looked, nameOf, say, text } from './log.mjs';
+import { looked, nameOf, numberElement, say, text } from './log.mjs';
 import { EventTarget } from './events.mjs';
 import { fits, readSelector, within } from './selectors.mjs';
 
@@ -78,9 +78,14 @@ export class Node extends EventTarget {
     this.put_(node, old);
     return this.take_(old);
   }
-  cloneNode(deep) {
+  clone_(deep) {
     const copy = this.copy_();
-    if (deep) for (const child of this.childNodes) copy.put_(child.cloneNode(true));
+    if (deep) for (const child of this.childNodes) copy.put_(child.clone_(true));
+    return copy;
+  }
+  cloneNode(deep = false) {
+    const copy = this.clone_(deep);
+    say(`clone ${text(this)}${deep ? ' and all in it' : ''}${copy.nodeType === 1 ? ` as ${numberElement(copy)}` : ''}`);
     return copy;
   }
   get textContent() { return this.childNodes.map((c) => (c.nodeType === 8 ? '' : c.textContent)).join(''); }
@@ -92,18 +97,20 @@ Object.assign(Node, {
 });
 
 export class Text extends Node {
-  constructor(data = '') { super(); this.data = String(data); }
+  constructor(data = '') { super(); this.data_ = String(data); }
   get nodeType() { return 3; }
   get nodeName() { return '#text'; }
-  get textContent() { return this.data; }
-  set textContent(v) { this.nodeValue = v; }
-  get nodeValue() { return this.data; }
-  set nodeValue(v) {
+  get textContent() { return this.data_; }
+  set textContent(v) { this.data = v; }
+  get nodeValue() { return this.data_; }
+  set nodeValue(v) { this.data = v; }
+  get data() { return this.data_; }
+  set data(v) {
     say(`set ${nameOf(this.parentNode)} text = ${text(String(v))}`);
-    this.data = String(v);
+    this.data_ = String(v);
     changed({ type: 'characterData', target: this });
   }
-  copy_() { return new this.constructor(this.data); }
+  copy_() { return new this.constructor(this.data_); }
   remove() { if (this.parentNode) this.parentNode.take_(this); }
 }
 export class Comment extends Text {

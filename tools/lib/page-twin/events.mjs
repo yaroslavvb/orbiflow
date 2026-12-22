@@ -1,7 +1,7 @@
 // events.mjs — events and what listens for them: the way down to the target and up again, as the DOM has it; and an error
 // that a listener, a timer or a frame lets out, told to the window and written into the log.
 import { world } from './world.mjs';
-import { SCRIPT, log, nameOf, say, text } from './log.mjs';
+import { SCRIPT, json, log, nameOf, say, text } from './log.mjs';
 
 const STOPPED = 1, STOPPED_NOW = 2;        // an event's stopped_: no other target hears it; no other listener does
 
@@ -82,6 +82,7 @@ const optionsOf = (o) => {
   return `{${given.join(',')}${o.signal ? ',signal' : ''}}`;
 };
 const captures = (o) => (o && typeof o === 'object' ? !!o.capture : !!o);
+const isObject = (v) => typeof v === 'object' && v !== null;
 
 /** The listeners of a target, in the order they came: [{ type, fn, capture, once, passive, on }]. */
 function listenersOf(target) {
@@ -104,13 +105,15 @@ export class EventTarget {
     if (i >= 0) list.splice(i, 1);
   }
   dispatchEvent(ev) {
-    if (!ev.isTrusted) say(`dispatch ${nameOf(this)} ${ev.type}`);
+    if (!ev.isTrusted) say(`dispatch ${nameOf(this)} ${ev.type}${isObject(ev.detail) ? ` ${json(ev.detail)}` : ''}`);
     const path = wayUp(this);
     Object.assign(ev, { target: this, path_: path, stopped_: 0 });
     for (let i = path.length - 1; i >= 0; i--) hear(path[i], ev, true);                       // down to the target
     for (let i = 0; i < (ev.bubbles ? path.length : 1); i++) hear(path[i], ev, false);        // and up again
     ev.currentTarget = null;
     ev.eventPhase = 0;
+    // (whether the browser may go on with what it does by itself, a scroll, a zoom, a menu: seen by nothing else here)
+    if (ev.defaultPrevented) say(`held back ${nameOf(this)} ${ev.type}`);
     return !ev.defaultPrevented;
   }
 }

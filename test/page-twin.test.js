@@ -168,6 +168,24 @@ test('events go down to their target and up again; a listener may stop them, be 
   ]);
 });
 
+test('what shows on no canvas is a line all the same: an event held back, a clone, a message to nobody, words, the document as it stands', async () => {
+  const body = '<p id="a" class="x">word<b>in</b></p><input id="in" value="1">', steps = [{ act: 'wheel', x: 0.5, y: 0.5, dx: 0, dy: 1 }];
+  const lines = (script) => logOf(`const a = document.getElementById('a'), field = document.getElementById('in');\n${script}`, { steps }, { body });
+  const told = await lines(`addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+    a.append(a.lastElementChild.cloneNode(true)); a.firstChild.data = 'other'; dispatchEvent(new CustomEvent('done', { detail: { why: 1 } }));`);
+  for (const l of ['held back #c2 wheel', 'clone b(#a>0) and all in it as b~1', 'append #a b~1', 'set #a text = other', 'dispatch window done {"why":1}']) {
+    assert.ok(told.includes(l), `the log has: ${l}`);
+  }
+  // (each of these changes the document: the part of it that has another hash is the one it changed)
+  const stands = async (script) => (await lines(script)).filter((l) => /^stands #(?:a|in) /.test(l)).slice(0, 2);
+  const now = await stands('');
+  assert.match(now.join(), /^stands #a [0-9a-f]{8},stands #in [0-9a-f]{8}$/);
+  for (const [at, other] of [[0, 'a.className = "y"'], [0, 'a.append("!")'], [1, 'field.value = 2'], [0, 'a.lastElementChild.remove()'], [1, 'field.title = "x"']]) {
+    assert.deepEqual((await stands(other)).map((l, i) => l === now[i]), [at !== 0, at !== 1], other);
+  }
+  assert.deepEqual(await stands('a.title = "t"; a.lang = "en"'), await stands('a.lang = "en"; a.title = "t"'), 'the order two attributes were given in is nobody\'s');
+});
+
 test('the document: selectors, HTML in and out, what the style sheet hides, and what a press does by itself', async () => {
   const body = `<ul id="list" class="a b"><li class="x">1</li><li data-n="2" hidden>2</li><li class="x y"><b>3</b> &amp; more</li></ul>
     <details id="more"><summary>open</summary><p id="in">in it</p></details><label id="word">w<input type="checkbox" id="box"></label>
@@ -372,6 +390,7 @@ test('this tree\'s page: against itself the same; with one number changed, told,
   ]);
   for (const r of [a, b, c]) assert.equal(r.fell, undefined);
   assert.deepEqual(a.lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn))/.test(l)), [], 'the page runs without an error');
+  assert.deepEqual(a.lines.filter((l) => /^says \S+ threw /.test(l)), [], 'it has an answer to every question (play.mjs, ALWAYS and AT_MARKS)');
   assert.deepEqual(compareLogs(a.lines, b.lines), { same: true, apart: null, orders: [], passed: new Map() });
   assert.deepEqual(b.looked, a.looked);
   const { apart } = compareLogs(a.lines, c.lines);

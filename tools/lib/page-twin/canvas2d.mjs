@@ -59,6 +59,7 @@ const FRESH = {
   lineDashOffset: 0, shadowBlur: 0,
   shadowColor: 'rgba(0, 0, 0, 0)', shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none', imageSmoothingEnabled: true,
   imageSmoothingQuality: 'low', direction: 'ltr', fontKerning: 'auto', letterSpacing: '0px', wordSpacing: '0px',
+  fontStretch: 'normal', fontVariantCaps: 'normal', textRendering: 'auto', lang: 'inherit',
 };
 const widthOf = (c) => (/[ilj.,:;'|!]/.test(c) ? 0.28 : /[mwMW∞]/.test(c) ? 0.84 : 0.55);
 

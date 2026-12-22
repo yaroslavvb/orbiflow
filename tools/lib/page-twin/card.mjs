@@ -166,10 +166,9 @@ const ANSWERS = {
 export class WebGL2RenderingContext {
   constructor(canvas, options) {
     this.canvas = canvas;
-    this.drawingBufferColorSpace = this.unpackColorSpace = 'srgb';
     const inner = {
       options_: options, tally_: new Tally(canvas), made_: {}, viewport_: [0, 0, canvas.width, canvas.height], target_: null,
-      program_: null, query_: null,
+      program_: null, query_: null, spaces_: {},
     };
     for (const [name, value] of Object.entries(inner)) Object.defineProperty(this, name, { value, writable: true });
   }
@@ -187,6 +186,12 @@ for (const name of WEBGL2_METHODS) {
     // (what the stand-in cannot do is a line of the log: the page may catch the error, and go on without what it was making)
     try { return answer?.apply(this, args); } catch (e) { say(`ERROR (the card's ${name}) ${e.message}`); throw e; }
   };
+}
+for (const name of ['drawingBufferColorSpace', 'unpackColorSpace']) {
+  Object.defineProperty(WebGL2RenderingContext.prototype, name, {
+    get() { return this.spaces_[name] ?? 'srgb'; },
+    set(v) { this.tally_.call(name, [v]); this.spaces_[name] = v; },
+  });
 }
 for (const [name, value] of Object.entries(GL)) {
   Object.defineProperty(WebGL2RenderingContext, name, { value, enumerable: true });

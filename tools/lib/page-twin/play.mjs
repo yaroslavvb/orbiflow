@@ -4,7 +4,7 @@
 import { DEVICES } from '../devices.mjs';
 import { CLASSES, classOf } from '../golden.mjs';
 import { world } from './world.mjs';
-import { json, log, say } from './log.mjs';
+import { SEED, hashText, hex, json, log, say, text } from './log.mjs';
 import { frame, openPage } from './window.mjs';
 import { ACTS, emptyHand } from './hand.mjs';
 import { randomWalk } from './walks.mjs';
@@ -45,7 +45,7 @@ const ALWAYS = {
   paintView: (o) => o.paintView(), motion: (o) => o.motion.get(), gone: (o) => o.gone(), trip: (o) => o.trip(), home: (o) => o.home(),
   aim: (o) => o.aim(), band: (o) => o.band(), path: (o) => o.path.get(), play: (o) => o.play(), pane: (o) => o.pane(),
 };
-/** And at each mark of the walk: what is larger, or changes seldom. */
+/** And at each mark of the walk, every so many frames and at the end: what is larger, or changes seldom. */
 const AT_MARKS = {
   fidelity: (o) => o.fidelity.get(), sync: (o) => o.sync.get(), latency: (o) => o.latency.get(), loop: (o) => o.loop.stats(),
   views: (o) => o.views(), viewCard: (o) => o.viewCard.state(), centreCard: (o) => o.centre.state(), pathCard: (o) => o.path.state(),
@@ -53,8 +53,11 @@ const AT_MARKS = {
   clocks: (o) => o.clocks(), draw: (o) => o.draw(), tc: (o) => o.tc(), flags: (o) => o.flags.get(), knobs: (o) => o.knobs.get(),
   names: (o) => o.names(), marks: (o) => o.marks(), figures: (o) => o.figures(), layout: (o) => o.layout(), collar: (o) => o.collar(),
   proto: (o) => o.proto, weave: (o) => o.weave(), idle: (o) => o.idleSleep.get(),
+  worker: (o) => o.geoWorker(), domain: (o) => o.domainGL(),
   episodes: (o) => o.skipLog.summary(), sending: (o) => o.skipLog.getTransportState(), lastEpisode: (o) => o.skipLog.list().at(-1),
 };
+/** Asked once, when the walk is over: to answer it the page looks what its card is, and it is to do that in its own time. */
+const tierOf = () => world.window.orbiflow.perf.tier();
 let said = new Map();
 function ask(name, question) {
   let answer;
@@ -70,12 +73,40 @@ function askPage(all) {
   try { state = o.state(); } catch (e) { state = { threw: e?.message }; }
   for (const [name, value] of Object.entries(state)) ask(`state.${name}`, () => value);
   for (const [name, question] of Object.entries(all ? { ...ALWAYS, ...AT_MARKS } : ALWAYS)) ask(name, () => question(o));
+  if (all) sayDocument();
+}
+
+/**
+ * The document as it stands, so that no change of it is silent: for each element with an id a line with a hash of it, where that
+ * is another than before: its attributes (by their names: the order they were given in is nobody's), its words, what a field
+ * holds, and all in it down to the next with an id. In a frame that is written out each stands above its line.
+ */
+function sayDocument() {
+  const parts = new Map([['the page', []]]);
+  const go = (node, into) => {
+    const { localName, attrs_: attributes } = node;
+    if (node.nodeType !== 1) { if (node.nodeType === 3 && node.data.trim()) into.push(text(node.data)); return; }
+    const name = attributes.has('id') && `#${attributes.get('id')}`, isPart = name && !parts.has(name), own = isPart ? [] : into;
+    if (isPart) { into.push(name); parts.set(name, own); }
+    const given = [...attributes].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => ` ${k}="${text(v)}"`).join('');
+    own.push(`<${localName}${given}>${localName === 'input' ? ` holds "${node.value}"${node.checked ? ' checked' : ''}` : ''}`);
+    if (!/^(?:script|style)$/.test(localName)) for (const child of node.childNodes) go(child, own);
+    own.push('</>');
+  };
+  go(world.document.documentElement, parts.get('the page'));
+  for (const [name, lines] of parts) {
+    const hash = hex(lines.reduce(hashText, SEED));
+    if (said.get(name) === hash) continue;
+    said.set(name, hash);
+    if (written.on) for (const l of lines) say(`  ${l}`);
+    say(`stands ${name} ${hash}`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------- a walk
 
 export const OPENS = '== the page opens at ', FRAME = '== frame ';
-const SECOND_VISIT_FRAMES = 24;
+const SECOND_VISIT_FRAMES = 24, ALL_EVERY = 40;
 
 /**
  * Play a walk: { html, walk, seed, things } → its log. `where`: keep the page's functions beside each line; `writeOut`: the
@@ -89,9 +120,11 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
   const next = async (act, ms) => {
     written.on = isWritten(n + 1);
     await frame(act, ms);
-    askPage(false);
-    say(`${FRAME}${++n}`);
+    askPage(++n > 0 && n % ALL_EVERY === 0);
+    say(`${FRAME}${n}`);
   };
+  // (between two frames: what is said there belongs to the next one)
+  const askAll = () => { written.on = isWritten(n + 1); askPage(true); };
   const open = async (address, kept) => {
     const url = `${place.url.replace(/[?#].*$/, '')}${address}`;
     visit++;
@@ -104,15 +137,17 @@ export async function play({ html, walk, seed, things, where = false, writeOut =
     emptyHand();
     await frame();
     await next();
-    askPage(true);
+    askAll();
     return opened;
   };
   const { kept } = await open(walk.address);
   for (const step of steps) {
-    if (step.act === 'mark') { askPage(true); say(`-- ${step.words}`); continue; }
+    if (step.act === 'mark') { askAll(); say(`-- ${step.words}`); continue; }
     if (step.act !== 'rest') say(`> ${JSON.stringify(step)}`);
     await next(() => ACTS[step.act](step), step.ms);
   }
+  askAll();
+  ask('tier', tierOf);
   // the second visit, at the address the first one ended at
   let address = walk.address.split('#')[0];
   try { address += `#${String(world.window.orbiflow.state().address).replace(/^[^#]*#/, '')}`; } catch { /* it never came up */ }
