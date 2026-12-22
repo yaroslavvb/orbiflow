@@ -218,12 +218,7 @@ export function createClockMesh() {
     rgba.set(old);
   };
   const vertex = (x, y, c) => {
-    if (used === xy.length) {
-      const old = rgba;
-      xy = new Float32Array(2 * xy.length);
-      rgba = new Uint32Array(xy.buffer);
-      rgba.set(old);
-    }
+    if (used === xy.length) ensure(3);
     xy[used++] = x; xy[used++] = y; rgba[used++] = c;
   };
   const begin = (x, y, c) => {
@@ -237,7 +232,8 @@ export function createClockMesh() {
   // returns subdivision steps [1..32] so chord error stays <= 0.25 CSS px on screen.
   // Below 120 px, SCROLLS[1]/[2] chord sagitta is already <= 0.21 px so the linear path is visually exact.
   const SMOOTH_MIN_PX = 120, VIEW_PAD = 64;
-  function cubicSteps(x0, y0, x1, y1, x2, y2, x3, y3, frac, viewW, viewH) {
+  let viewW = 0, viewH = 0;   // the pane, in CSS pixels, of the picture being built (0: not known)
+  function cubicSteps(x0, y0, x1, y1, x2, y2, x3, y3, frac) {
     const ux = 3 * x1 - 2 * x0 - x3, uy = 3 * y1 - 2 * y0 - y3;
     const vx = 3 * x2 - x0 - 2 * x3, vy = 3 * y2 - y0 - 2 * y3;
     const err2 = Math.max(ux * ux + uy * uy, vx * vx + vy * vy);
@@ -271,7 +267,15 @@ export function createClockMesh() {
     (isStart ? begin : vertex)(x - ty * d, y + tx * d, c);
     vertex(x + ty * d, y - tx * d, c);
   }
-  function band(p, n, tip, lo, hi, c, back, smooth = false, viewW = 0, viewH = 0, ka = 0, kb = -1) {
+  // One span of a smooth outline, from i to j (h comes before it, k after), cut as fine as its size asks.
+  function strokeSpan(p, h, i, j, k, half, c, open) {
+    const x0 = p[2 * i], y0 = p[2 * i + 1], x3 = p[2 * j], y3 = p[2 * j + 1];
+    const x1 = x0 + (x3 - p[2 * h]) / 6, y1 = y0 + (y3 - p[2 * h + 1]) / 6;
+    const x2 = x3 - (p[2 * k] - x0) / 6, y2 = y3 - (p[2 * k + 1] - y0) / 6;
+    const steps = cubicSteps(x0, y0, x1, y1, x2, y2, x3, y3, 1);
+    for (let s = open ? 1 : 0; s <= steps; ++s) emitStrokeSample(x0, y0, x1, y1, x2, y2, x3, y3, s / steps, half, c, s === 0);
+  }
+  function band(p, n, tip, lo, hi, c, back, smooth = false, ka = 0, kb = -1) {
     if (!(hi > lo)) return;
     if (!smooth) {
       // Fast whole-integer rung path (100% of Scrolls fills and empty bands, zero Math.floor/t checks, one capacity ensure)
@@ -336,8 +340,8 @@ export function createClockMesh() {
       const rx2 = rx3 - (p[2 * kR] - rx0) / 6, ry2 = ry3 - (p[2 * kR + 1] - ry0) / 6;
       const frac = tB - tA;
       const steps = Math.max(
-        cubicSteps(lx0, ly0, lx1, ly1, lx2, ly2, lx3, ly3, frac, viewW, viewH),
-        cubicSteps(rx0, ry0, rx1, ry1, rx2, ry2, rx3, ry3, frac, viewW, viewH)
+        cubicSteps(lx0, ly0, lx1, ly1, lx2, ly2, lx3, ly3, frac),
+        cubicSteps(rx0, ry0, rx1, ry1, rx2, ry2, rx3, ry3, frac)
       );
       for (let s = start ? 0 : 1; s <= steps; ++s) {
         const t = s === 0 ? tA : s === steps ? tB : tA + (frac * s) / steps;
@@ -359,7 +363,7 @@ export function createClockMesh() {
   }
   // A centred stroke in CSS pixels. Join the sides at each sample with
   // the normal of its tangent. No stroke goes around the hidden limb.
-  function edge(p, n, back, half, c, smooth = false, viewW = 0, viewH = 0) {
+  function edge(p, n, back, half, c, smooth = false) {
     if (!smooth) {
       if (!back) {
         ensure(6 * (n + 2));
@@ -397,31 +401,28 @@ export function createClockMesh() {
       const prev0 = j ? j - 1 : n - 1, after0 = next + 1 === n ? 0 : next + 1;
       const h = back && (back[prev0] || back[j]) ? j : prev0;
       const k = back && (back[after0] || back[next]) ? next : after0;
-      const x0 = p[2 * j], y0 = p[2 * j + 1], x3 = p[2 * next], y3 = p[2 * next + 1];
-      const x1 = x0 + (x3 - p[2 * h]) / 6, y1 = y0 + (y3 - p[2 * h + 1]) / 6;
-      const x2 = x3 - (p[2 * k] - x0) / 6, y2 = y3 - (p[2 * k + 1] - y0) / 6;
-      const steps = cubicSteps(x0, y0, x1, y1, x2, y2, x3, y3, 1, viewW, viewH);
-      if (!open) { emitStrokeSample(x0, y0, x1, y1, x2, y2, x3, y3, 0, half, c, true); open = true; }
-      for (let s = 1; s <= steps; ++s) emitStrokeSample(x0, y0, x1, y1, x2, y2, x3, y3, s / steps, half, c, false);
+      strokeSpan(p, h, j, next, k, half, c, open);
+      open = true;
     }
   }
-  const sL = [0, 0, 0], sR = [0, 0, 0], sA = [0, 0, 0], sB = [0, 0, 0], sC = [0, 0, 0], sD = [0, 0, 0];
+  const sA = [0, 0, 0], sB = [0, 0, 0], sC = [0, 0, 0], sD = [0, 0, 0];
   const clipA = Array.from({ length: 6 }, () => [0, 0, 0]);
   const clipB = Array.from({ length: 8 }, () => [0, 0, 0]);
   const clipTri = [null, null, null];
+  // The points of a stroke still to be drawn. Flushing strokes them (one point alone draws nothing) and leaves none.
   const chainX = [], chainY = [];
-  function flushChain(xs, ys, len, closed, half, c) {
-    if (len < 2) return;
-    const end = closed ? len : len - 1;
+  function flushChain(closed, half, c) {
+    const len = chainX.length, end = len < 2 ? -1 : closed ? len : len - 1;
     for (let k = 0; k <= end; ++k) {
       const idx = k === len ? 0 : k;
       const prev = closed ? (idx ? idx - 1 : len - 1) : (idx ? idx - 1 : 0);
       const next = closed ? (idx + 1 === len ? 0 : idx + 1) : (idx + 1 < len ? idx + 1 : len - 1);
-      const dx = xs[next] - xs[prev], dy = ys[next] - ys[prev];
-      const d = half / (Math.sqrt(dx * dx + dy * dy) || 1), x = xs[idx], y = ys[idx];
+      const dx = chainX[next] - chainX[prev], dy = chainY[next] - chainY[prev];
+      const d = half / (Math.sqrt(dx * dx + dy * dy) || 1), x = chainX[idx], y = chainY[idx];
       (k ? vertex : begin)(x - dy * d, y + dx * d, c);
       vertex(x + dy * d, y - dx * d, c);
     }
+    chainX.length = 0; chainY.length = 0;
   }
   function strokeSeg(ax, ay, bx, by, half, c) {
     const dx = bx - ax, dy = by - ay, d = half / (Math.sqrt(dx * dx + dy * dy) || 1);
@@ -434,10 +435,6 @@ export function createClockMesh() {
   function wrapIdx(i, n) {
     const r = i % n;
     return r < 0 ? r + n : r;
-  }
-  function normVec(o, x, y, z) {
-    const l = Math.sqrt(x * x + y * y + z * z) || 1;
-    o[0] = x / l; o[1] = y / l; o[2] = z / l;
   }
   // Reusable per-scroll S^2 lattice buffers (SC5): each integer rung × column sample on a globe
   // scroll is computed once per build() and shared across adjacent columns and both empty/fill stages.
@@ -564,59 +561,35 @@ export function createClockMesh() {
     }
   }
   function edge3D(p3, n, half, c, limb, px) {
-    const cx = limb.cx, cy = limb.cy, R = limb.R;
+    const cx = limb.cx, cy = limb.cy, R = limb.R, subEdge = px > 60;
     let startI = -1;
     for (let i = 0; i < n; ++i) { if (p3[3 * i + 2] < 0) { startI = i; break; } }
-    const allFront = startI < 0;
-    if (allFront) startI = 0;
-    const subEdge = px > 60;
-    chainX.length = 0; chainY.length = 0;
-    const pushPt = (vx, vy, vz) => { chainX.push(cx + R * vx); chainY.push(cy - R * vy); };
-    const pushSeg = (ax, ay, az, bx, by, bz) => {
-      if (az < 0 && bz < 0) {
-        if (chainX.length >= 2) flushChain(chainX, chainY, chainX.length, false, half, c);
-        chainX.length = 0; chainY.length = 0;
-        return;
-      }
-      if (az < 0) {
-        const s = az / (az - bz);
-        const mx = ax + s * (bx - ax), my = ay + s * (by - ay), l = Math.sqrt(mx * mx + my * my) || 1;
-        chainX.length = 0; chainY.length = 0;
-        pushPt(mx / l, my / l, 0);
-        pushPt(bx, by, bz);
-      } else if (bz < 0) {
-        if (!chainX.length) pushPt(ax, ay, az);
-        const s = az / (az - bz);
-        const mx = ax + s * (bx - ax), my = ay + s * (by - ay), l = Math.sqrt(mx * mx + my * my) || 1;
-        pushPt(mx / l, my / l, 0);
-        flushChain(chainX, chainY, chainX.length, false, half, c);
-        chainX.length = 0; chainY.length = 0;
-      } else {
-        if (!chainX.length) pushPt(ax, ay, az);
-        if (!allFront || chainX.length < n * 2) pushPt(bx, by, bz);
-      }
-    };
-    if (allFront && subEdge) {
+    const pushPt = (vx, vy) => { chainX.push(cx + R * vx); chainY.push(cy - R * vy); };
+    if (startI < 0) {   // (all of it in front)
       for (let i = 0; i < n; ++i) {
-        const j = i + 1 === n ? 0 : i + 1;
-        const ax = p3[3 * i], ay = p3[3 * i + 1], az = p3[3 * i + 2];
+        const ax = p3[3 * i], ay = p3[3 * i + 1];
+        pushPt(ax, ay);
+        if (!subEdge) continue;
+        const j = i + 1 === n ? 0 : i + 1, az = p3[3 * i + 2];
         const bx = p3[3 * j], by = p3[3 * j + 1], bz = p3[3 * j + 2];
-        pushPt(ax, ay, az);
         if (ax * bx + ay * by + az * bz < 0.9985) {
           const mx = ax + bx, my = ay + by, mz = az + bz, ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
-          pushPt(mx / ml, my / ml, mz / ml);
+          pushPt(mx / ml, my / ml);
         }
       }
-      flushChain(chainX, chainY, chainX.length, true, half, c);
-      chainX.length = 0; chainY.length = 0;
+      flushChain(true, half, c);
       return;
     }
-    if (allFront) {
-      for (let i = 0; i < n; ++i) pushPt(p3[3 * i], p3[3 * i + 1], p3[3 * i + 2]);
-      flushChain(chainX, chainY, chainX.length, true, half, c);
-      chainX.length = 0; chainY.length = 0;
-      return;
-    }
+    const pushSeg = (ax, ay, az, bx, by, bz) => {
+      if (az < 0 && bz < 0) { flushChain(false, half, c); return; }
+      if (az < 0) { chainX.length = 0; chainY.length = 0; } else if (!chainX.length) pushPt(ax, ay);
+      if (az < 0 || bz < 0) {   // (it crosses the limb)
+        const s = az / (az - bz);
+        const mx = ax + s * (bx - ax), my = ay + s * (by - ay), l = Math.sqrt(mx * mx + my * my) || 1;
+        pushPt(mx / l, my / l);
+      }
+      if (bz < 0) flushChain(false, half, c); else pushPt(bx, by);
+    };
     for (let step = 0; step < n; ++step) {
       const i = (startI + step) % n, j = i + 1 === n ? 0 : i + 1;
       const ax = p3[3 * i], ay = p3[3 * i + 1], az = p3[3 * i + 2];
@@ -630,28 +603,20 @@ export function createClockMesh() {
         pushSeg(ax, ay, az, bx, by, bz);
       }
     }
-    if (chainX.length >= 2) flushChain(chainX, chainY, chainX.length, false, half, c);
-    chainX.length = 0; chainY.length = 0;
+    flushChain(false, half, c);
   }
-  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false, viewW = 0, viewH = 0) {
-    const at = (i) => ((i % n) + n) % n;
+  function edgeRuns(p, n, tip, last, runs, back, half, c, smooth = false) {
     if (!smooth) {
       for (let r = 0; r < runs.length; r += 2) {
         const ka = runs[r], kb = runs[r + 1];
         for (let side = 0; side < 2; ++side) {
-          chainX.length = 0; chainY.length = 0;
           for (let k = ka; k < kb; ++k) {
-            const i = at(side ? tip - k - 1 : tip + k), j = at(i + 1);
-            if (back && back[i] && back[j]) {
-              if (chainX.length >= 2) flushChain(chainX, chainY, chainX.length, false, half, c);
-              chainX.length = 0; chainY.length = 0;
-              continue;
-            }
+            const i = wrapIdx(side ? tip - k - 1 : tip + k, n), j = wrapIdx(i + 1, n);
+            if (back && back[i] && back[j]) { flushChain(false, half, c); continue; }
             if (!chainX.length) { chainX.push(p[2 * i]); chainY.push(p[2 * i + 1]); }
             chainX.push(p[2 * j]); chainY.push(p[2 * j + 1]);
           }
-          if (chainX.length >= 2) flushChain(chainX, chainY, chainX.length, false, half, c);
-          chainX.length = 0; chainY.length = 0;
+          flushChain(false, half, c);
         }
       }
       return;
@@ -661,17 +626,13 @@ export function createClockMesh() {
       for (let side = 0; side < 2; ++side) {
         let open = false;
         for (let k = ka; k < kb; ++k) {
-          const i = at(side ? tip - k : tip + k), j = at(side ? tip - k - 1 : tip + k + 1);
+          const i = wrapIdx(side ? tip - k : tip + k, n), j = wrapIdx(side ? tip - k - 1 : tip + k + 1, n);
           if (back && back[i] && back[j]) { open = false; continue; }
-          const h0 = at(side ? i + 1 : i - 1), k0 = at(side ? j - 1 : j + 1);
+          const h0 = wrapIdx(side ? i + 1 : i - 1, n), k0 = wrapIdx(side ? j - 1 : j + 1, n);
           const h = (k === ka && ka > 0) || (back && (back[h0] || back[i])) ? i : h0;
           const kn = (k + 1 === kb && kb < last) || (back && (back[k0] || back[j])) ? j : k0;
-          const x0 = p[2 * i], y0 = p[2 * i + 1], x3 = p[2 * j], y3 = p[2 * j + 1];
-          const x1 = x0 + (x3 - p[2 * h]) / 6, y1 = y0 + (y3 - p[2 * h + 1]) / 6;
-          const x2 = x3 - (p[2 * kn] - x0) / 6, y2 = y3 - (p[2 * kn + 1] - y0) / 6;
-          const steps = cubicSteps(x0, y0, x1, y1, x2, y2, x3, y3, 1, viewW, viewH);
-          if (!open) { emitStrokeSample(x0, y0, x1, y1, x2, y2, x3, y3, 0, half, c, true); open = true; }
-          for (let s = 1; s <= steps; ++s) emitStrokeSample(x0, y0, x1, y1, x2, y2, x3, y3, s / steps, half, c, false);
+          strokeSpan(p, h, i, j, kn, half, c, open);
+          open = true;
         }
       }
     }
@@ -710,7 +671,7 @@ export function createClockMesh() {
     const pass = opts?.pass || 'all';
     const emptyFirst = !!opts?.emptyFirst;
     const skipCoveredEmpty = !!opts?.skipCoveredEmpty;
-    const viewW = opts?.viewW || 0, viewH = opts?.viewH || 0;
+    viewW = opts?.viewW || 0; viewH = opts?.viewH || 0;
     const stages = emptyFirst ? ['empty', 'rest'] : [pass];
     const tint = (a) => dark ? pack(255, 255, 255, a) : pack(20, 30, 45, a);
     const emptyA = dark ? 0.10 : 0.09, lineA = dark ? 0.42 : 0.50, line0 = tint(lineA), ground = opts?.emptyColor;
@@ -807,18 +768,18 @@ export function createClockMesh() {
           }
           const runs = it.runs, smooth = !it.flat && (it.px || 0) >= SMOOTH_MIN_PX;
           if (runs && (runs.length !== 2 || runs[0] !== 0 || runs[1] !== last)) {
-            if (needEmpty) for (let r0 = 0; r0 < runs.length; r0 += 2) band(pts, M.n, M.tip, runs[r0], runs[r0 + 1], empty, it.back, smooth, viewW, viewH, runs[r0], runs[r0 + 1]);
+            if (needEmpty) for (let r0 = 0; r0 < runs.length; r0 += 2) band(pts, M.n, M.tip, runs[r0], runs[r0 + 1], empty, it.back, smooth, runs[r0], runs[r0 + 1]);
             if (doRest && hasFill) {
               const emitRuns = (rLo, rHi, col) => {
                 for (let r0 = 0; r0 < runs.length; r0 += 2) {
                   const lo = Math.max(rLo, runs[r0]), hi = Math.min(rHi, runs[r0 + 1]);
-                  if (hi > lo) band(pts, M.n, M.tip, lo, hi, col, it.back, smooth, viewW, viewH, runs[r0], runs[r0 + 1]);
+                  if (hi > lo) band(pts, M.n, M.tip, lo, hi, col, it.back, smooth, runs[r0], runs[r0 + 1]);
                 }
               };
               if (slices) for (let si = 0; si < slices.length; si++) emitRuns(slices[si].r0, slices[si].r1, sliceColor(si));
               for (let sr = 0; sr < solids.length; sr++) emitRuns(solids[sr][0], solids[sr][1], fill);
             }
-            if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, last, runs, it.back, half, line, smooth, viewW, viewH);
+            if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, last, runs, it.back, half, line, smooth);
           } else {
             if (needEmpty) {
               // A filling or draining clock covers whole rungs from one end.
@@ -826,13 +787,13 @@ export function createClockMesh() {
               const trim = skipCoveredEmpty && body === 1 && !it.back && !it.limb && solidRange;
               const lo = trim && solidRange[0] === 0 ? Math.floor(solidRange[1]) : 0;
               const hi = trim && solidRange[1] === last ? Math.ceil(solidRange[0]) : last;
-              band(pts, M.n, M.tip, lo, hi, empty, it.back, smooth, viewW, viewH);
+              band(pts, M.n, M.tip, lo, hi, empty, it.back, smooth);
             }
             if (doRest && hasFill) {
-              if (slices) for (let si = 0; si < slices.length; si++) band(pts, M.n, M.tip, slices[si].r0, slices[si].r1, sliceColor(si), it.back, smooth, viewW, viewH);
-              for (let sr = 0; sr < solids.length; sr++) band(pts, M.n, M.tip, solids[sr][0], solids[sr][1], fill, it.back, smooth, viewW, viewH);
+              if (slices) for (let si = 0; si < slices.length; si++) band(pts, M.n, M.tip, slices[si].r0, slices[si].r1, sliceColor(si), it.back, smooth);
+              for (let sr = 0; sr < solids.length; sr++) band(pts, M.n, M.tip, solids[sr][0], solids[sr][1], fill, it.back, smooth);
             }
-            if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line, smooth, viewW, viewH);
+            if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line, smooth);
           }
         }
         if (doRest && !opts?.separateDots) {
