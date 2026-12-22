@@ -104,6 +104,7 @@ export const canUnfoldHandle = (key) => typeof key === 'string' && key.charCodeA
 
 // ---- the cell and the tile ---------------------------------------------------------------------------------------------
 const MIRROR_Y = Object.freeze(reflection([1, 0, 0]));       // the reflection in the y axis: the hinge's
+const flipX = (p) => [-p[0], p[1], p[2]];                    // (and a point's image by it)
 
 export const isMouth = (sd) => sd.type === 'cuff' || sd.type === 'cross';
 const isOpen = (sd) => sd.type === 'open';
@@ -168,27 +169,11 @@ function pairCuts(edges, Wv) {
   }
 }
 
-function makeWorld(key, parts) {
-  const g = parts.handles | 0, c = parts.cross || 0, cones = parts.cones || [], nc = cones.length, f = parts.funnels || 0, mirrors = parts.mirrors || [];
-  const legacy = g >= 1 && !mirrors.length && cones.every(Number.isFinite), rim = rimSides(parts, legacy);
-  if (!rim) return null;
-  const { sides, mirrorAxes } = rim, k = sides.length, poly = tangentialPolygon(sides.map((s) => s.start)), rho = poly.inradius, N = poly.normals;
-  const idealCell = sides.map((s) => s.start === Infinity), hasIdeal = idealCell.some(Boolean);
-  const xiCell = N.map((n, i) => (idealCell[i] ? rimPoint(N[(i + k - 1) % k], n) : null));
-  const V = N.map((n, i) => (idealCell[i] ? towardRim([0, 0, 1], xiCell[i], TIP_DEPTH) : meet(N[(i + k - 1) % k], n)));
-  const VK = V.map((v) => toKlein(v));
-  const ch = Math.cosh(rho), sh = Math.sinh(rho);
-  // where each side touches the circle: its direction from the middle, and the point
-  const psi = N.map((n) => Math.atan2(-n[1], -n[0])), touch = psi.map((a) => [sh * Math.cos(a), sh * Math.sin(a), ch]);
-  const hinge = g < 1 ? bestHinge(sides, idealCell) : legacy && !c && !f ? nc + 1 : 1;
-  if (hinge < 0) return null;
-  // the tile's frame: the hinge on the y axis, where it touches the circle at the origin, the cell to its left
-  const A = mul(tx(-rho), rotation(-psi[hinge])), Rc = rotation(-psi[hinge]);
-  const VA = V.map((v) => apply(A, v)), NA = N.map((n) => apply(A, n)), flipX = (p) => [-p[0], p[1], p[2]];
-  const xiA = xiCell.map((x) => { if (!x) return null; const p = apply(A, x); return [p[0] / p[2], p[1] / p[2], 1]; });
-  const cell = { k, sides, normals: N, verts: V, VK, rho, psi, touch, hinge, depth: 0, ideal: idealCell, hasIdeal, xi: xiCell };
-  const at = (i) => ((hinge + i) % k + k) % k;
-  // ---- the mouths, funnels & mirrors ----
+/**
+ * The cell's openings: the mouths of its handles and cross-caps, its funnels' waists and its mirrors' rims, each where it lies in the
+ * cell and, by Rc, in the picture of the closed ball; and how deep a strip along each of them reaches into the cell.
+ */
+function openingsOf({ k, sides, normals: N, verts: V, rho }, Rc, mirrors, mirrorAxes) {
   const mouths = [], funnels = [], mirrorList = [], lenOf = (s) => dist(V[s], V[(s + 1) % k]);
   for (let s = 0; s < k; s++) {
     if (isOpen(sides[s])) {
@@ -217,8 +202,14 @@ function makeWorld(key, parts) {
   const depth = HANDLE.depth * Math.min(...mouths.map((m) => m.len));
   const fDepth = funnels.length ? Math.min(0.35 * rho, 0.35 * Math.min(...funnels.map((fn) => Math.min(lenOf((fn.side + k - 1) % k), lenOf((fn.side + 1) % k))))) : 0;
   const mDepth = mirrorList.length ? Math.min(0.35 * rho, 0.35 * Math.min(...mirrorList.map((mr) => Math.min(lenOf((mr.firstSide + k - 1) % k), lenOf((mr.lastSide + 1) % k))))) : 0;
-  cell.depth = depth;
-  // ---- the tile: the cell's corners off the hinge (and unmerged hinge corners), and their mirror images ----
+  return { mouths, funnels, mirrorList, depth, fDepth, mDepth };
+}
+/**
+ * The tile's corners: the cell's off the hinge (and those of the hinge that no side runs on over), then their mirror images. VA, xiA: the
+ * cell's in the tile's frame. -> { spec, straight: the sides at both ends of the hinge run on over it }
+ */
+function tileCorners({ k, sides, hinge, ideal: idealCell }, VA, xiA) {
+  const at = (i) => ((hinge + i) % k + k) % k;
   const mergePrev = canMerge(sides[at(k - 1)], sides[hinge].start);
   const mergeNext = canMerge(sides[at(1)], sides[at(1)].start);
   // (i: the cell's corner, counted from the hinge; side: the cell's side that leaves it; over: the corner's mirror image)
@@ -232,8 +223,13 @@ function makeWorld(key, parts) {
   if (!mergePrev) corner(0, k - 1, false, true, false);
   for (let i = k - 1; i >= 3; i--) corner(i, i - 1, true, true, false);
   corner(2, 1, true, !mergeNext, mergeNext);
-
-  const ne = spec.length, Wv = spec.map((q) => (q.ideal ? towardRim([0, 0, 1], q.xi, TIP_DEPTH) : q.v));
+  return { spec, straight: mergePrev && mergeNext };
+}
+/**
+ * The tile's edges, one for each of its corners (spec), with the element that has the copy across it (g); and the handles' sides (units). A, NA:
+ * the tile's frame, and the cell's normals in it; g, f, nm: how many handles, funnels and mirrors there are.
+ */
+function tileEdges({ k, sides, touch }, spec, A, NA, { g, f, nm }) {
   const RS = NA.map((n) => reflection(n));
   // the axis of each handle: the line through the middle of the circle and the middle of the stretch under it
   const axis = [], unitOf = [];
@@ -248,7 +244,7 @@ function makeWorld(key, parts) {
   const conj = (m) => mul(MIRROR_Y, mul(m, MIRROR_Y));
   // the colour of a cut, one for each closed curve the surface is cut along: the first handle's cuff 0, the rim 1,
   // then each handle's cuff and the stretch under it, then each cross-cap.
-  const hueOf = (s) => (sides[s].type === 'outer' ? (g ? 1 : 0) : sides[s].type === 'cross' ? (g ? g + sides[s].unit - f - mirrors.length : 1 + sides[s].unit - f - mirrors.length) : sides[s].unit === 0 ? 0 : 2 * sides[s].unit + (sides[s].type === 'cuff' ? 0 : 1));
+  const hueOf = (s) => (sides[s].type === 'outer' ? (g ? 1 : 0) : sides[s].type === 'cross' ? (g ? g + sides[s].unit - f - nm : 1 + sides[s].unit - f - nm) : sides[s].unit === 0 ? 0 : 2 * sides[s].unit + (sides[s].type === 'cuff' ? 0 : 1));
   const pairOf = (s) => {                                       // the copy across the cell's own side s
     const sd = sides[s];
     if (sd.type === 'mirror') return RS[s];
@@ -257,7 +253,7 @@ function makeWorld(key, parts) {
     return mul(RS[s], axis[sd.unit]);
   };
   const edges = [];
-  for (let e = 0; e < ne; e++) {
+  for (let e = 0; e < spec.length; e++) {
     const { side: s, mirrored, merged } = spec[e];
     const sd = sides[s], isOp = isOpen(sd), isMir = isMirror(sd), isCross = sd.type === 'cross';
     const gm = isOp ? null : mirrored ? conj(pairOf(s)) : pairOf(s);
@@ -269,9 +265,46 @@ function makeWorld(key, parts) {
       side: s, mirrored, merged, type: sd.type, unit: sd.unit, ...(isMir ? { mirror: sd.mirror } : {}),
     });
   }
+  return { edges, units: unitOf };
+}
+/** The puff of the closed ball over a point of the cell: 0 on the rim's outer and inner stretches, open at mouths, mirrors, and funnel waists. */
+function puffOver({ k, sides, normals: N, verts: V }) {
+  const seams = [];
+  for (let s = 0; s < k; s++) if (!isMouth(sides[s]) && !isOpen(sides[s]) && !isMirror(sides[s])) seams.push({ n: N[s], far: Math.max(...V.map((v) => Math.asinh(Math.max(0, form(v, N[s]))))) });
+  return (u) => {
+    let h = 1;
+    for (const s of seams) { const d = Math.asinh(form(u, s.n)); if (!(d > 0)) return 0; h *= Math.sqrt(d / s.far); }
+    return h;
+  };
+}
+
+function makeWorld(key, parts) {
+  const g = parts.handles | 0, c = parts.cross || 0, cones = parts.cones || [], nc = cones.length, f = parts.funnels || 0, mirrors = parts.mirrors || [];
+  const legacy = g >= 1 && !mirrors.length && cones.every(Number.isFinite), rim = rimSides(parts, legacy);
+  if (!rim) return null;
+  const { sides, mirrorAxes } = rim, k = sides.length, poly = tangentialPolygon(sides.map((s) => s.start)), rho = poly.inradius, N = poly.normals;
+  const idealCell = sides.map((s) => s.start === Infinity), hasIdeal = idealCell.some(Boolean);
+  const xiCell = N.map((n, i) => (idealCell[i] ? rimPoint(N[(i + k - 1) % k], n) : null));
+  const V = N.map((n, i) => (idealCell[i] ? towardRim([0, 0, 1], xiCell[i], TIP_DEPTH) : meet(N[(i + k - 1) % k], n)));
+  const VK = V.map((v) => toKlein(v));
+  const ch = Math.cosh(rho), sh = Math.sinh(rho);
+  // where each side touches the circle: its direction from the middle, and the point
+  const psi = N.map((n) => Math.atan2(-n[1], -n[0])), touch = psi.map((a) => [sh * Math.cos(a), sh * Math.sin(a), ch]);
+  const hinge = g < 1 ? bestHinge(sides, idealCell) : legacy && !c && !f ? nc + 1 : 1;
+  if (hinge < 0) return null;
+  // the tile's frame: the hinge on the y axis, where it touches the circle at the origin, the cell to its left
+  const A = mul(tx(-rho), rotation(-psi[hinge])), Rc = rotation(-psi[hinge]);
+  const VA = V.map((v) => apply(A, v)), NA = N.map((n) => apply(A, n));
+  const xiA = xiCell.map((x) => { if (!x) return null; const p = apply(A, x); return [p[0] / p[2], p[1] / p[2], 1]; });
+  const cell = { k, sides, normals: N, verts: V, VK, rho, psi, touch, hinge, depth: 0, ideal: idealCell, hasIdeal, xi: xiCell };
+  const { mouths, funnels, mirrorList, depth, fDepth, mDepth } = openingsOf(cell, Rc, mirrors, mirrorAxes);
+  cell.depth = depth;
+  const { spec, straight } = tileCorners(cell, VA, xiA);
+  const ne = spec.length, Wv = spec.map((q) => (q.ideal ? towardRim([0, 0, 1], q.xi, TIP_DEPTH) : q.v));
+  const { edges, units } = tileEdges(cell, spec, A, NA, { g, f, nm: mirrors.length });
   pairCuts(edges, Wv);
   const idealD = spec.map((q) => q.ideal), xiD = spec.map((q) => q.xi), cuspedD = idealD.some(Boolean);
-  const angles = (!cuspedD && mergePrev && mergeNext)
+  const angles = (!cuspedD && straight)
     ? Wv.map((w, i) => angleAt(Wv[(i + ne - 1) % ne], w, Wv[(i + 1) % ne]))
     : Wv.map((_, i) => (idealD[i] ? 0 : Math.acos(Math.max(-1, Math.min(1, -form(edges[(i + ne - 1) % ne].normal, edges[i].normal))))));
   const centre = [0, 0, 1];
@@ -283,16 +316,9 @@ function makeWorld(key, parts) {
     ...(cuspedD ? { cusped: true, ideal: idealD, xi: xiD, body } : {}),
     contains(p, eps = 1e-9) { for (const e of edges) if (form(p, e.normal) < -eps) return false; return true; },
   };
-  // ---- the puff: 0 on the rim's outer/inner stretches, open at mouths, mirrors, and funnel waists ----
-  const seams = [];
-  for (let s = 0; s < k; s++) if (!isMouth(sides[s]) && !isOpen(sides[s]) && !isMirror(sides[s])) seams.push({ n: N[s], far: Math.max(...V.map((v) => Math.asinh(Math.max(0, form(v, N[s]))))) });
-  const profile = (u) => {
-    let h = 1;
-    for (const s of seams) { const d = Math.asinh(form(u, s.n)); if (!(d > 0)) return 0; h *= Math.sqrt(d / s.far); }
-    return h;
-  };
+  const profile = puffOver(cell);
   const crosses = mouths.filter((m) => m.type === 'cross');
-  const W = { key, parts, cell, sides, mouths, crosses, funnels, mirrors: mirrorList, units: unitOf, depth, fDepth, mDepth, rho, A, Rc, VA, NA, D, O, profile, H: 0, height: null, shape: shapeOf(g, c, cones, f, mirrors.length) };
+  const W = { key, parts, cell, sides, mouths, crosses, funnels, mirrors: mirrorList, units, depth, fDepth, mDepth, rho, A, Rc, VA, NA, D, O, profile, H: 0, height: null, shape: shapeOf(g, c, cones, f, mirrors.length) };
   // the puff's top is the ball's: `plump` inradii over the paper (a coarse fan's points find the profile's own top)
   const F = fan(W, 18);
   let top = 0;

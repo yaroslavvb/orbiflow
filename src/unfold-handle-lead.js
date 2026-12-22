@@ -145,6 +145,144 @@ function azimuthWarp(anchors) {
   };
 }
 
+/** How many times as wide as it is high the closed fold is: taken up by so much, it is a round ball. 0 where there is nothing to measure. */
+function puffToRound(recs) {
+  let maxXY = 0, maxZ = 0;
+  for (let i = 0; i < recs.length; i++) {
+    const r = recs[i];
+    if (r.c < 0 && !(r.fFar > 0)) {
+      const xy = Math.hypot(r.X, r.Y);
+      if (xy > maxXY) maxXY = xy;
+      if (Math.abs(r.Z) > maxZ) maxZ = Math.abs(r.Z);
+    }
+  }
+  return maxXY > 1e-6 && maxZ > 1e-6 ? maxXY / maxZ : 0;
+}
+/**
+ * The fold's axes on the figure, by its place: ax, ay, az, and azPlane square to the first two; inWorld(x, y): where the
+ * world has a point of the sheet, given in the Poincaré disc; worldAz(d): how far round a direction of the world is.
+ */
+function axesInWorld(scene, place) {
+  const isKlein = scene.hyp.chart === 'klein', inWorld = (x, y) => place.toWorld(isKlein ? toKleinPt(x, y, 0) : [x, y, 0]);
+  const o0 = place.toWorld([0, 0, 0]);
+  const ax = norm(sub(place.toWorld([1, 0, 0]), o0));
+  const ay = norm(sub(place.toWorld([0, 1, 0]), o0));
+  const az = norm(sub(place.toWorld([0, 0, 1]), o0));
+  return { inWorld, ax, ay, az, azPlane: norm(cross(ax, ay)), worldAz: (d) => Math.atan2(dot(d, ay), dot(d, ax)) };
+}
+const foldAz = (x, y) => Math.atan2(y, x);
+
+// The pairings. Each reads `on` ({ W, ball, anchors, and what axesInWorld gives }) and adds to on.anchors what it finds of
+// the equator: { src: how far round the fold has a thing, dst: how far round the figure has it }.
+/** Every handle on the figure's tube whose middle is nearest its own, its two mouths (a, b) on the tube's two ports; the mouths' starts go into `starts`. -> whether each has one */
+function handlesOnTubes({ W, ball, inWorld, worldAz, anchors }, tubes, starts) {
+  const tubeAt = nearestFree(tubes, (tb) => tb && tb.path && !(tb.path.length < 3) && tb.rho > 0, (tb) => tb.path[tb.path.length >> 1]);
+  for (let u = 0; u < W.units.length; u++) {
+    const tb = tubeAt(inWorld(W.units[u].apex[0], W.units[u].apex[1]));
+    const Ma = W.mouths.find((m) => m.unit === u && m.role === 'a');
+    const Mb = W.mouths.find((m) => m.unit === u && m.role === 'b');
+    if (!tb || !Ma || !Mb || !tb.a || !tb.b) return false;
+    const wa = inWorld(Ma.c0x[0], Ma.c0y[0]), wb = inWorld(Mb.c0x[0], Mb.c0y[0]);
+    const swap = (dist3(wa, tb.b.rimC) + dist3(wb, tb.a.rimC)) < (dist3(wa, tb.a.rimC) + dist3(wb, tb.b.rimC));
+    anchors.push({ src: foldAz(Ma.c0x[0], Ma.c0y[0]), dst: worldAz((swap ? tb.b : tb.a).dir) });
+    anchors.push({ src: foldAz(Mb.c0x[0], Mb.c0y[0]), dst: worldAz((swap ? tb.a : tb.b).dir) });
+    const half = tubeHalves(tb, ball.c);
+    if (!half) return false;
+    starts[Ma.index] = half(!swap);
+    starts[Mb.index] = half(swap);
+  }
+  return true;
+}
+/** Every cross-cap's mouth on the figure's cross-cap nearest to it; its start goes into `starts`. -> the figure's, in the mouths' order, or null where one has none */
+function crossesOnCaps({ W, ball, inWorld, worldAz, anchors }, caps, starts) {
+  const paired = [], capAt = nearestFree(caps, (e) => e && e.dir && Number.isFinite(e.thB + e.H + e.k), (e) => addScaled(ball.c, e.dir, ball.R));
+  for (const M of W.crosses) {
+    const e = capAt(inWorld(M.p1x[NF], M.p1y[NF]));
+    if (!e) return null;
+    paired.push(e);
+    const atCap = crosscapPoint(ball, e), fr = e.front || [0, 1, 0];
+    const e1 = norm(addScaled(fr, e.dir, -dot(fr, e.dir))), e2 = norm(cross(e.dir, e1));
+    const qi = toDisc(apply(W.Rc, M.Pin)), qo = toDisc(apply(W.Rc, M.Pout));
+    const sE2 = dot(sub(inWorld(qo[0], qo[1]), inWorld(qi[0], qi[1])), e2) >= 0 ? 1 : -1;
+    starts[M.index] = (uFrac, sig, piece) => atCap(clamp01(1 - uFrac), sE2 * (piece ? PI * sig - PI / 2 : -PI / 2 - PI * sig), [0, 0, 0]);
+    anchors.push({ src: foldAz(M.c0x[NF], M.c0y[NF]), dst: worldAz(e.dir) });
+  }
+  return paired;
+}
+/**
+ * Every funnel's waist, or every mirror's boundary (parts), on the figure's end of its sort nearest to it, the two sides of its
+ * rim anchored. -> start(part, e, round) of each: e the end, round(tau, piece, h, w) the point of it h up its axis and w out,
+ * the share tau of the half turn on. Null where one has none.
+ */
+function rimsOnEnds({ ball, inWorld, worldAz, az, azPlane, anchors }, parts, ends, start) {
+  const endAt = nearestFree(ends, (e) => e && e.dir && Number.isFinite(e.rimH + e.rimR + e.thB), (e) => e.rimC || addScaled(ball.c, e.dir, e.rimH)), out = [];
+  for (const part of parts) {
+    const e = endAt(inWorld(part.midDisc[0], part.midDisc[1]));
+    if (!e) return null;
+    const ey = norm(cross(azPlane, e.dir)), azE = worldAz(e.dir), rimAng = Math.atan2(e.rimR, e.rimH);
+    anchors.push({ src: part.azA, dst: azE - rimAng });
+    anchors.push({ src: part.azB, dst: azE + rimAng });
+    out.push(start(part, e, (tau, piece, h, w) => {
+      const cs = -Math.cos(PI * tau), sn = Math.sin(PI * tau) * (piece ? 1 : -1);
+      return [
+        ball.c[0] + e.dir[0] * h + w * (cs * ey[0] + sn * az[0]),
+        ball.c[1] + e.dir[1] * h + w * (cs * ey[1] + sn * az[1]),
+        ball.c[2] + e.dir[2] * h + w * (cs * ey[2] + sn * az[2]),
+      ];
+    }));
+  }
+  return out;
+}
+/** The cone points on the figure's spikes that they are, by the place's match. -> the horns of the cusps among them (unfold-lead.js, bendOnHorn) */
+function conesOnSpikes({ W, worldAz, az, azPlane, anchors }, cones, match, spikes) {
+  const seen = new Set(), horns = [];
+  for (const c of cones) {
+    if (c.onMirror || seen.has(c.cls)) continue;
+    seen.add(c.cls);
+    const f = match && match.get(c.cls);
+    const sp = spikes.find((e) => e.f === f);
+    if (!sp || !sp.dir) continue;
+    anchors.push({ src: foldAz(c.rec.X, c.rec.Y), dst: worldAz(sp.dir) });
+    const si = c.ideal && sp.cusp ? W.sides.findIndex((s) => s.cone === c.cls) : -1;
+    if (si < 0) continue;
+    const n1 = apply(W.Rc, W.cell.normals[(si + W.cell.k - 1) % W.cell.k]), n2 = apply(W.Rc, W.cell.normals[si]);
+    const mouth = HORN_MOUTH * (form([0, 0, 1], n1) + form([0, 0, 1], n2));
+    if (mouth > 1e-12) horns.push({ n1, n2, mouth, th0: sp.th0, A: sp.dir, B: norm(cross(azPlane, sp.dir)), C: az });
+  }
+  return horns;
+}
+
+/**
+ * What the first leg moves: each list of points the page moves (arr, as the closed fold has it, which is where it ends: to), with
+ * where its points start (from), startOf(rec) in the world. A cross-cap's line starts along the seam of the figure's cap (caps).
+ * Null where a start is no number.
+ */
+function startSets(scene, place, startOf, ball, caps) {
+  const tmp = [0, 0, 0];
+  let ok = true;
+  const pair = (arr, at) => {
+    const to = Float32Array.from(arr), from = new Float32Array(arr.length);
+    for (let i = 0; 3 * i < arr.length; i++) {
+      place.toFold(at(i), tmp);
+      if (!Number.isFinite(tmp[0] + tmp[1] + tmp[2])) ok = false;
+      from[3 * i] = tmp[0]; from[3 * i + 1] = tmp[1]; from[3 * i + 2] = tmp[2];
+    }
+    return { arr, from, to };
+  };
+  const ofRecs = (arr, list) => pair(arr, (i) => startOf(list[i]));
+  const sets = [ofRecs(scene.pos, scene.hyp.handle.recs)];
+  for (const e of scene.edges) sets.push(ofRecs(e.out, e.recs));
+  for (const c of scene.creases) sets.push(ofRecs(c.out, c.recs));
+  for (const c of scene.cones) sets.push(ofRecs(c.p, [c.rec]));
+  caps.forEach((e, j) => {
+    const a = scene.axis && scene.axis[j];
+    if (!a) return;
+    const m = a.length / 3, d0 = ball.R + e.H - e.k, d1 = ball.R + e.H + e.k;
+    sets.push(pair(a, (i) => addScaled(ball.c, e.dir, d0 + ((d1 - d0) * i) / (m - 1))));
+  });
+  return ok ? sets : null;
+}
+
 /**
  * First-leg 3D morph start sets for handle surfaces (o2..ooooooo, including ooo, and handle + cross-cap surfaces
  * such as ox, oxx, o2x): maps every vertex, seam sample, crease sample, cone point, and cross-cap seam from the
@@ -158,178 +296,51 @@ export function handleLeadSets(scene, place, pose) {
   const funnelEnds = ends.filter((e) => e.kind === 'mirror' && e.flare && e.bell && Array.isArray(e.bell.rings) && e.bell.rings.length >= 2);
   const mirrorEnds = ends.filter((e) => (e.kind === 'mirror' && !e.flare) || e.kind === 'crown');
   if (ball.shape || tubes.length !== W.units.length || crossEnds.length !== W.crosses.length || funnelEnds.length !== W.funnels.length || mirrorEnds.length !== W.mirrors.length || !(ball.R > 0)) return null;
-  const reachEnds = ends.filter((e) => e.kind !== 'cross').map((e) => (e.kind === 'crown' ? { ...e, kind: 'neck' } : e));
-  const reach = ballReach({ R: ball.R, ends: reachEnds }, HORN_LOG);
-  if (!reach) return null;
-  // where the world has a point of the sheet, given in the Poincaré disc
-  const isKlein = scene.hyp.chart === 'klein', inWorld = (x, y) => place.toWorld(isKlein ? toKleinPt(x, y, 0) : [x, y, 0]);
+  const reach = ballReach({ R: ball.R, ends: ends.filter((e) => e.kind !== 'cross').map((e) => (e.kind === 'crown' ? { ...e, kind: 'neck' } : e)) }, HORN_LOG);
+  const zScale = reach ? puffToRound(recs) : 0;
+  if (!zScale) return null;
 
-  // Fold-space closed ball aspect ratio (rescale z puff up to a round unit sphere centered on ball.c).
-  let maxXY = 0, maxZ = 0;
-  for (let i = 0; i < recs.length; i++) {
-    const r = recs[i];
-    if (r.c < 0 && !(r.fFar > 0)) {
-      const xy = Math.hypot(r.X, r.Y);
-      if (xy > maxXY) maxXY = xy;
-      if (Math.abs(r.Z) > maxZ) maxZ = Math.abs(r.Z);
-    }
-  }
-  if (!(maxXY > 1e-6) || !(maxZ > 1e-6)) return null;
-  const zScale = maxXY / maxZ;
-  const o0 = place.toWorld([0, 0, 0]);
-  const ax = norm(sub(place.toWorld([1, 0, 0]), o0));
-  const ay = norm(sub(place.toWorld([0, 1, 0]), o0));
-  const az = norm(sub(place.toWorld([0, 0, 1]), o0));
-  const azPlane = norm(cross(ax, ay));
+  const on = { W, ball, ...axesInWorld(scene, place), anchors: [] }, { ax, ay, az } = on, mouthStart = new Array(W.mouths.length);
+  if (!handlesOnTubes(on, tubes, mouthStart)) return null;
+  const caps = crossesOnCaps(on, crossEnds, mouthStart);
+  const funnelStart = caps && rimsOnEnds(on, W.funnels, funnelEnds, (F, e, round) => (tau, far, piece) => {
+    const bell = onBell(e.bell.rings, clamp01(far));
+    return round(tau, piece, e.rimH + e.rimR * bell.A, e.rimR * bell.B);
+  });
+  const mirrorStart = funnelStart && rimsOnEnds(on, W.mirrors, mirrorEnds, (M, e, round) => (
+    e.kind === 'crown' ? crownStart(W, M, ball, e, az) : (rec, p) => lerp(p, round(rec.mTau, rec.piece, e.rimH, e.rimR), rec.mBlend)));
+  if (!mirrorStart) return null;
+  const horns = conesOnSpikes(on, scene.cones, place.match, ends.filter((e) => e.kind === 'spike'));
+  const warpAz = azimuthWarp(on.anchors);
+
   const onAxes = (x, y, z) => [
     x * ax[0] + y * ay[0] + z * az[0],
     x * ax[1] + y * ay[1] + z * az[1],
     x * ax[2] + y * ay[2] + z * az[2],
   ];
-
-  // Bijectively pair each Unfold handle unit to its nearest figure tube midpoint, and its two mouths (a, b) with the
-  // tube's two ports, recording equator azimuthal anchors.
-  const azAnchors = [];
-  const foldAz = (x, y) => Math.atan2(y, x);
-  const worldAz = (d) => Math.atan2(dot(d, ay), dot(d, ax));
-  const mouthEval = new Array(W.mouths.length);
-  const tubeAt = nearestFree(tubes, (tb) => tb && tb.path && !(tb.path.length < 3) && tb.rho > 0, (tb) => tb.path[tb.path.length >> 1]);
-  for (let u = 0; u < W.units.length; u++) {
-    const tb = tubeAt(inWorld(W.units[u].apex[0], W.units[u].apex[1]));
-    const Ma = W.mouths.find((m) => m.unit === u && m.role === 'a');
-    const Mb = W.mouths.find((m) => m.unit === u && m.role === 'b');
-    if (!tb || !Ma || !Mb || !tb.a || !tb.b) return null;
-    const wa = inWorld(Ma.c0x[0], Ma.c0y[0]), wb = inWorld(Mb.c0x[0], Mb.c0y[0]);
-    const swap = (dist3(wa, tb.b.rimC) + dist3(wb, tb.a.rimC)) < (dist3(wa, tb.a.rimC) + dist3(wb, tb.b.rimC));
-    azAnchors.push({ src: foldAz(Ma.c0x[0], Ma.c0y[0]), dst: worldAz((swap ? tb.b : tb.a).dir) });
-    azAnchors.push({ src: foldAz(Mb.c0x[0], Mb.c0y[0]), dst: worldAz((swap ? tb.a : tb.b).dir) });
-    const half = tubeHalves(tb, ball.c);
-    if (!half) return null;
-    mouthEval[Ma.index] = half(!swap);
-    mouthEval[Mb.index] = half(swap);
-  }
-
-  // Bijectively pair each cross-cap mouth to its nearest figure cross-cap end.
-  const pairedCross = [];
-  const crossAt = nearestFree(crossEnds, (e) => e && e.dir && Number.isFinite(e.thB + e.H + e.k), (e) => addScaled(ball.c, e.dir, ball.R));
-  for (const M of W.crosses) {
-    const e = crossAt(inWorld(M.p1x[NF], M.p1y[NF]));
-    if (!e) return null;
-    pairedCross.push(e);
-    const atCap = crosscapPoint(ball, e), fr = e.front || [0, 1, 0];
-    const e1 = norm(addScaled(fr, e.dir, -dot(fr, e.dir))), e2 = norm(cross(e.dir, e1));
-    const qi = toDisc(apply(W.Rc, M.Pin)), qo = toDisc(apply(W.Rc, M.Pout));
-    const sE2 = dot(sub(inWorld(qo[0], qo[1]), inWorld(qi[0], qi[1])), e2) >= 0 ? 1 : -1;
-    mouthEval[M.index] = (uFrac, sig, piece) => atCap(clamp01(1 - uFrac), sE2 * (piece ? PI * sig - PI / 2 : -PI / 2 - PI * sig), [0, 0, 0]);
-    azAnchors.push({ src: foldAz(M.c0x[NF], M.c0y[NF]), dst: worldAz(e.dir) });
-  }
-
-  // Bijectively pair each funnel waist and each mirror boundary to its nearest figure end of the same sort: the end `e`,
-  // the two sides of its rim anchored, and `round`, a point of it h up its axis and w out, the share tau of the half turn on.
-  const rimSound = (e) => e && e.dir && Number.isFinite(e.rimH + e.rimR + e.thB);
-  const rimMiddle = (e) => e.rimC || addScaled(ball.c, e.dir, e.rimH);
-  const funnelAt = nearestFree(funnelEnds, rimSound, rimMiddle), mirrorAt = nearestFree(mirrorEnds, rimSound, rimMiddle);
-  const rimOf = (nearest, part) => {
-    const e = nearest(inWorld(part.midDisc[0], part.midDisc[1]));
-    if (!e) return null;
-    const ey = norm(cross(azPlane, e.dir)), azE = worldAz(e.dir), rimAng = Math.atan2(e.rimR, e.rimH);
-    azAnchors.push({ src: part.azA, dst: azE - rimAng });
-    azAnchors.push({ src: part.azB, dst: azE + rimAng });
-    return {
-      e,
-      round: (tau, piece, h, w) => {
-        const cs = -Math.cos(PI * tau), sn = Math.sin(PI * tau) * (piece ? 1 : -1);
-        return [
-          ball.c[0] + e.dir[0] * h + w * (cs * ey[0] + sn * az[0]),
-          ball.c[1] + e.dir[1] * h + w * (cs * ey[1] + sn * az[1]),
-          ball.c[2] + e.dir[2] * h + w * (cs * ey[2] + sn * az[2]),
-        ];
-      },
-    };
-  };
-  const funnelEval = [], mirrorEval = [];
-  for (const F of W.funnels) {
-    const rim = rimOf(funnelAt, F);
-    if (!rim) return null;
-    const { e, round } = rim;
-    funnelEval.push((tau, far, piece) => {
-      const bell = onBell(e.bell.rings, clamp01(far));
-      return round(tau, piece, e.rimH + e.rimR * bell.A, e.rimR * bell.B);
-    });
-  }
-  for (const M of W.mirrors) {
-    const rim = rimOf(mirrorAt, M);
-    if (!rim) return null;
-    const { e, round } = rim;
-    mirrorEval.push(e.kind === 'crown' ? crownStart(W, M, ball, e, az) : (rec, p) => lerp(p, round(rec.mTau, rec.piece, e.rimH, e.rimR), rec.mBlend));
-  }
-
-  // Add cone -> spike azimuthal anchors, collect cusp horn definitions, and build piecewise-linear azimuthal warp.
-  const spikes = ends.filter((e) => e.kind === 'spike');
-  const seenCones = new Set();
-  const cuspHorns = [];
-  for (const c of scene.cones) {
-    if (c.onMirror || seenCones.has(c.cls)) continue;
-    seenCones.add(c.cls);
-    const f = place.match && place.match.get(c.cls);
-    const sp = spikes.find((e) => e.f === f);
-    if (!sp || !sp.dir) continue;
-    azAnchors.push({ src: foldAz(c.rec.X, c.rec.Y), dst: worldAz(sp.dir) });
-    const si = c.ideal && sp.cusp ? W.sides.findIndex((s) => s.cone === c.cls) : -1;
-    if (si < 0) continue;
-    const n1 = apply(W.Rc, W.cell.normals[(si + W.cell.k - 1) % W.cell.k]), n2 = apply(W.Rc, W.cell.normals[si]);
-    const mouth = HORN_MOUTH * (form([0, 0, 1], n1) + form([0, 0, 1], n2));
-    if (mouth > 1e-12) cuspHorns.push({ n1, n2, mouth, th0: sp.th0, A: sp.dir, B: norm(cross(azPlane, sp.dir)), C: az });
-  }
-  const warpAz = azimuthWarp(azAnchors);
-
-  const fNeck = HANDLE.round0;
-  const startOf = (rec) => {
+  /** Where a point of the closed fold starts, in the world: on the ball as far round as the things beside it are, or in the handle, the cap, the bell or the rim it belongs to. */
+  const fNeck = HANDLE.round0, startOf = (rec) => {
     const rEq = Math.hypot(rec.X, rec.Y), z = rec.Z * zScale;
     let dBall;
     if (warpAz && rEq > 1e-9) {
       const l = Math.hypot(rEq, z) || 1, azW = warpAz(Math.atan2(rec.Y, rec.X));
       dBall = onAxes((rEq / l) * Math.cos(azW), (rEq / l) * Math.sin(azW), z / l);
     } else dBall = norm(onAxes(rec.X, rec.Y, z));
-    if (cuspHorns.length) {
+    if (horns.length) {
       const at = { Q: [rec.q0, rec.q1, rec.q2], f: 1 };
-      for (const H of cuspHorns) bendOnHorn(dBall, H, inNeedle(H, at), rec.piece ? 1 : -1);
+      for (const H of horns) bendOnHorn(dBall, H, inNeedle(H, at), rec.piece ? 1 : -1);
     }
     const p = addScaled(ball.c, dBall, reach(dBall));
     if (rec.fIdx >= 0) {
-      const evalBell = funnelEval[rec.fIdx];
-      if (rec.fFar > 0) return evalBell(rec.fTau, rec.fFar, rec.piece);
-      if (rec.fBlend > 0) return lerp(p, evalBell(rec.fTau, 0, rec.piece), rec.fBlend);
+      const onFunnel = funnelStart[rec.fIdx];
+      if (rec.fFar > 0) return onFunnel(rec.fTau, rec.fFar, rec.piece);
+      if (rec.fBlend > 0) return lerp(p, onFunnel(rec.fTau, 0, rec.piece), rec.fBlend);
     }
-    if (rec.mIdx >= 0 && rec.mBlend > 0) return mirrorEval[rec.mIdx](rec, p);
+    if (rec.mIdx >= 0 && rec.mBlend > 0) return mirrorStart[rec.mIdx](rec, p);
     if (rec.c < 0 || !(rec.f > 0)) return p;
-    const evalTube = mouthEval[rec.c];
-    if (rec.f < fNeck) return lerp(p, evalTube(0, rec.sig, rec.piece), smooth(rec.f / fNeck));
-    return evalTube((rec.f - fNeck) / (1 - fNeck), rec.sig, rec.piece);
+    const onTube = mouthStart[rec.c];
+    if (rec.f < fNeck) return lerp(p, onTube(0, rec.sig, rec.piece), smooth(rec.f / fNeck));
+    return onTube((rec.f - fNeck) / (1 - fNeck), rec.sig, rec.piece);
   };
-
-  // each list of points the page moves, `arr` as the closed fold has it, with where its i-th point starts (`at`, in the world)
-  const tmp = [0, 0, 0];
-  let ok = true;
-  const pair = (arr, at) => {
-    const to = Float32Array.from(arr), from = new Float32Array(arr.length);
-    for (let i = 0; 3 * i < arr.length; i++) {
-      place.toFold(at(i), tmp);
-      if (!Number.isFinite(tmp[0] + tmp[1] + tmp[2])) ok = false;
-      from[3 * i] = tmp[0]; from[3 * i + 1] = tmp[1]; from[3 * i + 2] = tmp[2];
-    }
-    return { arr, from, to };
-  };
-  const ofRecs = (arr, list) => pair(arr, (i) => startOf(list[i]));
-  const sets = [ofRecs(scene.pos, recs)];
-  for (const e of scene.edges) sets.push(ofRecs(e.out, e.recs));
-  for (const c of scene.creases) sets.push(ofRecs(c.out, c.recs));
-  for (const c of scene.cones) sets.push(ofRecs(c.p, [c.rec]));
-  pairedCross.forEach((e, j) => {
-    const a = scene.axis && scene.axis[j];
-    if (!a) return;
-    const m = a.length / 3, d0 = ball.R + e.H - e.k, d1 = ball.R + e.H + e.k;
-    sets.push(pair(a, (i) => addScaled(ball.c, e.dir, d0 + ((d1 - d0) * i) / (m - 1))));
-  });
-  return ok ? sets : null;
+  return startSets(scene, place, startOf, ball, caps);
 }

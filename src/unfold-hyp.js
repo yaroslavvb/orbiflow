@@ -282,7 +282,7 @@ export function mapUnfoldHyp(scene, t) {
 export function tilingOfHyp(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
-  const { O, D, mesh, flat } = scene.hyp, chart = scene.hyp.chart === 'klein' ? 'klein' : 'disc';
+  const { O, D, mesh, flat } = scene.hyp, viewChart = drawnIn(scene), chart = viewChart === 'klein' ? 'klein' : 'disc';
   const limits = scene.hyp.limits || {};
   const plan = buildPlan(O, D, { ...limits, chart });
   // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
