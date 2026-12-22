@@ -125,10 +125,11 @@ export function anchors({ legend, doubled }, pieces, base, faces) {
   const poses = placements(pieces, base.piece, base.map);
   return legend.flatMap((group, fi) =>
     group.map((name, i) => {
-      const { kind, order } = endNamed(pieces, name),
+      const { kind, order, cut } = endNamed(pieces, name),
         end = endNamed(pieces, name.replace(/p$/, 'm'));
       const frame = fold(mul(poses.get(end.piece), direction(end)), faces);
-      return { fi, kind, order, sub: kind === 'corner' && !doubled ? i : undefined, frame };
+      const sub = kind === 'corner' && !doubled ? i : undefined;
+      return { fi, kind, order, length: cut?.length, sub, frame };
     }),
   );
 }

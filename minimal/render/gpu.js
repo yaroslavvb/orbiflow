@@ -1,5 +1,6 @@
 // An owner of programs, textures and buffers, which releases them together.
-// The display has one and so does the memory of a pattern.
+// The display has one and so does the memory of a pattern. A field can go
+// earlier, when another takes its place.
 const triangle = `#version 300 es
 out vec2 uv;
 void main() {
@@ -14,8 +15,9 @@ in vec2 uv;
 out vec4 result;
 `;
 
+const options = { alpha: false, antialias: false, powerPreference: 'high-performance' };
 export function gpu(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
+  const gl = canvas.getContext('webgl2', options);
   if (!gl?.getExtension('EXT_color_buffer_float'))
     throw Error('WebGL 2 with floating point targets is required.');
   const T = gl.TEXTURE_2D,
@@ -50,9 +52,8 @@ export function gpu(canvas) {
     const buffer = own('Framebuffer');
     gl.bindFramebuffer(F, buffer);
     gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
-    if (gl.checkFramebufferStatus(F) !== gl.FRAMEBUFFER_COMPLETE)
-      throw Error('Cannot allocate ' + size + '² simulation field.');
-    return { texture, buffer, size };
+    const release = () => (gl.deleteFramebuffer(buffer), gl.deleteTexture(texture));
+    return { texture, buffer, size, release };
   }
   function filter(field) {
     gl.bindTexture(T, field.texture);

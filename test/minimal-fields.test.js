@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../minimal/catalog.js';
 import { surface } from '../minimal/surface.js';
-import { kernel } from '../minimal/geometry.js';
+import { apply, kernel, rebase } from '../minimal/geometry.js';
 import pebbles from '../minimal/prints/pebbles.js';
 import quotient from '../minimal/prints/quotient.js';
 
@@ -39,4 +39,22 @@ test('Pebbles represents the single cusp of *23i by a unit direction', () => {
   }
   assert.equal(radii.length, 1);
   assert.ok(Math.abs(radii[0] - 1) < 1e-8);
+});
+
+// The fluid reads across a wall at the home of each texel. A home outside the
+// page answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
+test('the page of a surface holds its whole cell, funnels and lunes included', () => {
+  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
+    const scene = kernel(surface(sig)), { G, low, span } = scene;
+    const homes = Array.from({ length: 900 }, (_, i) => {
+      const u = (i + .5) / 900, far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(.99 * Math.sqrt(u)) };
+      const { matrix } = rebase(scene, null, { matrix: G.lift(G.polar(far[G.kind], 2.399963 * i)) });
+      return scene.project(apply(matrix, G.origin));
+    });
+    const outside = homes.filter(z => Math.hypot(...z) < 1.985 || G.kind !== 'H')
+      .filter(z => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
+    // A sphere without walls has no far side here.
+    if (sig === '1') assert.ok(outside.length < 150);
+    else assert.equal(outside.length, 0, sig);
+  }
 });

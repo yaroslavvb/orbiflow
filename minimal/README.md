@@ -46,7 +46,7 @@ A few objects carry everything between the modules.
 | --- | --- | --- |
 | `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators and places, and the shader code that folds a point into the cell | [surface.js](surface.js), then `kernel` in [geometry.js](geometry.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, the inverse `matrix` that folds a point back and `what` kind of motion it is | [cell.js](surface/cell.js) |
-| feature | A cone, corner, mirror, crosscap, handle or funnel. Its matrix `frame` stands at its point, and `home` is the same matrix folded into the cell | A table for each geometry, below |
+| feature | A cone, corner, mirror, crosscap, handle or funnel. Its matrix `frame` stands at its point, and `home` is the same matrix folded into the cell. One that lies on a cut has its `length` | A table for each geometry, below |
 | generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` it crosses | [presentation.js](solver/presentation.js) |
 | place | A labeled point or cut that the camera can go to | [names.js](names.js) |
 | `tc` | A Time + Color assignment, by generator for the link and by wall for the shader | [symmetry.js](symmetry.js) |
@@ -66,7 +66,7 @@ Points are columns, matrices are row-major and a line is the covector that vanis
 | Projections | [charts.js](charts.js) |
 | How the hand moves the picture | [input.js](input.js), with the [contact tracker](input/contacts.js) and the [wheel](input/wheel.js). Pan, turn and zoom share one shutter path. |
 | What to paint | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
-| How much motion and work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) |
+| How much motion and work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) and, for the grids of Jets, [fluid.js](prints/fluid.js) |
 | Controls | [shell.js](ui/shell.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
 | How a panel is written and kept up to date | [elements.js](ui/elements.js), [controls.js](ui/controls.js) |
 | Links | [view.js](view.js) |
@@ -137,9 +137,11 @@ A tile crossing changes orientation, color and the clock. The CPU reduces the ca
 
 **Color and time.** Each generator acts on up to eight inks and on a clock with up to twelve divisions. **Any permutation** lets a mirror exchange two colors while keeping a third fixed. A reversal also changes how delays compose. The [offsets](solver/offsets.js) solve linear equations from the vertex cycles, modulo each prime power in the clock. [Permutations](solver/permutations.js) do not commute, so a bounded search repairs them. An impossible choice leaves the last valid view and link intact and explains the problem in the sheet. A search that reaches its limit reports that no solution was found. It does not prove impossibility.
 
-**Inks.** [The palette](palette.js) defines the two-tone inks and their order for each palette size. Clocks blends the two tones. A symmetry that only shifts time keeps the ink of each feature. Each nozzle starts with its feature’s ink and, near a mirror, prefers a color that the mirror keeps. In the default ∗642, two inks are present in each cell. A crossing of the third mirror swaps both inks and shifts the clock by half a period. Pebbles uses the color of each feature, and Quotient a light and a deep tone of one hue for each piece between cuts.
+**Inks.** [The palette](palette.js) defines the two-tone inks and their order for each palette size. Clocks blends the two tones. A symmetry that only shifts time keeps the ink of each feature. Each nozzle starts with its feature’s ink and, beside a mirror, prefers one that the mirror keeps. In the default ∗642, two inks are present in each cell. A crossing of the third mirror swaps both inks and shifts the clock by half a period. Pebbles uses the color of each feature, and Quotient a light and a deep tone of one hue for each piece between cuts.
 
-**Jets.** [jets.js](prints/jets.js) places the nozzles and [fluid.js](prints/fluid.js) moves what they emit. Time phases and reversals occupy separate pages of the simulation texture, and all inks share one velocity field. A lookup stores where each texel across a wall really lives and how its velocity turns. Each step injects ribbon ink, stirs, removes the divergence of the velocity and carries the dye. The camera samples that field at every zoom. Time reversals drive the nozzles backwards. Dissipating dye cannot retrace its entire history. Minimal keeps its own nozzle placement and finite grid, so plume shapes and fine detail can differ from the full viewer.
+**Jets.** Every feature has jets. [nozzles.js](prints/nozzles.js) places them, [jets.js](prints/jets.js) says what they emit and [fluid.js](prints/fluid.js) moves it. Their places, sizes, speeds and rhythm follow the full viewer. A jet starts beside its cone, corner, mirror or funnel and blows away from it. At a corner it runs along a mirror and makes one plume with its image, unless crossing that mirror would change the time or every ink. A round takes 4.6 to 6.3 seconds. It begins with a white flash, goes on in bands of two tones and ends with black ink, which cuts the next shape out of the last one. With time offsets every round takes the six seconds of the clock.
+
+Ink covers ink. The texture stores an amount beside the color, so an old plume fades to black and keeps its hue. Time phases, reversals and the inks of a color symmetry have pages of their own in the texture, and all inks share one velocity field. A lookup stores where each texel across a wall really lives and how its velocity turns. Each step moves the flow in two halves. A half pushes it, stirs it, removes its divergence and carries it. Then the step lays the ink and carries that. Small differences grow in a fluid, so the flow of each page is pulled toward that of the next page one tick of the clock ago. The sheet of ink grows with the zoom, up to 2048 texels on a side, or 1280 on a touch screen. Time reversals drive the nozzles backwards. Dissipating ink cannot retrace its entire history. The sparks of the full viewer, its own fluid inside a cusp, its second grid under a deep zoom and its brighter rim are left out.
 
 **Links.** A link records the view and settings, with the complete pose in `camera`. The viewer also reads the `v` orientation, `z` and `pan` of a link from the full app. Fluid history, the full app’s deep zoom and extra Peirce offsets are outside this format. A link whose assignment does not match the generators of its surface shows a warning and stays in the address bar until you choose new settings. Open **Time + Color** to select a replacement.
 
@@ -163,7 +165,7 @@ export default {
 }
 ```
 
-`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene, tc)` for constant uniforms, as numbers or flat lists. A pattern with a memory can implement `create(gpu, scene, run, tc)` returning `advance(frame)` for the textures of each frame. GPU resources belong to the renderer. A static pattern omits `animated`.
+`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene, tc)` for constant uniforms, as numbers or flat lists. A pattern with a memory can implement `create(gpu, scene, run, tc)` returning `advance(frame)`, which gives the textures of each frame and may add a `grid` to its record. There `frame.scale` is the number of backing pixels to a unit of length in the middle of the chart. GPU resources belong to the renderer. A static pattern omits `animated`.
 
 **Add a projection.** A chart maps coordinates in view radii, positive y upward, into model space. Add an entry to `charts` in [charts.js](charts.js) and a glyph with the same id to `symbols` in [icons.js](ui/icons.js). This flat chart doubles the apparent size.
 
@@ -180,27 +182,29 @@ Use `H`, `E` or `S`. For a bounded chart supply matching `edge(z)` and `edgeGLSL
 
 **Change the shutter.** [shutter.js](shutter.js) accepts a function from sample index and count to a fraction of elapsed exposure. For more weight near the present try `shutter((i,n) => Math.sqrt((i+.5)/n))` in [camera.js](camera.js). Marks and patterns share every pose. A stationary camera costs one sample. After 90 moving exposures the shutter can halve the number of samples if more than five pictures were lost, or double it when none were lost. The requested duration stays fixed.
 
-## Choosing an implementation for each step
+## Choosing an implementation for each stage
 
-[compute.js](compute.js) calls `run(stage, input, standard)`. Each step has one built-in implementation. The app uses `compute()` with no overrides. Changing the shutter sample count leaves the display resolution and physics alone.
+The app calls `run(stage, input, standard)` from [compute.js](compute.js) at every stage. Each has one built-in implementation. The app uses `compute()` with no overrides. Changing the shutter sample count leaves the display resolution and physics alone.
 
 | Stage | When it runs | What an implementation returns or writes |
 | --- | --- | --- |
-| `grid` | When Jets allocates the atlas | Square texture widths `simRes` and `dyeRes`, each a multiple of its atlas side |
-| `force` | Each fluid step | Write velocity impulses into `forced` and dye into `painted` |
-| `stir` | Each fluid step | Write the stirred field into `velocity` |
-| `pressure` | Each fluid step | Return the pressure and corrected velocity textures in that order |
-| `advect` | Each fluid step | Transport `flow` and `painted` into `velocity` and `dye` |
-| `shutter` | Each picture | Sample count from 1 to 24, reduced to one at rest |
+| `grid` | When Jets starts | Width of the flow texture, a multiple of `side`, its pages in a row |
+| `sheet` | Each picture of Jets | Width of the ink texture, a multiple of its own `side`. The input also gives the width of the `present` one, 0 at first, and the length of a cell in `pixels` |
+| `force` | Each half of a fluid step | Write the velocity, with the push of the jets, into `forced` |
+| `stir` | Each half of a fluid step | Write the stirred field into `velocity` |
+| `pressure` | Each half of a fluid step | Return the pressure and corrected velocity textures in that order |
+| `advect` | Each half of a fluid step | Transport `flow` into `velocity` |
+| `ink` | Each fluid step | Write the ink, with what the jets lay, into `painted` and transport it into `dye` |
+| `shutter` | Each picture | Sample count from 1 to 24, or to 12 on a touch screen, reduced to one at rest |
 | `display` | Each picture | Backing pixels per CSS pixel |
 
-The fluid passes share a `write(target, expression, inputs)` helper. Preserve the output textures and never sample from the texture being written. An alternative can replace a pass or reuse the standard implementation with different parameters.
+The fluid passes share a `write(target, expression, inputs)` helper. Give it the `dt` of the input, which is half a step for the flow. Preserve the output textures and never sample from the texture being written. An alternative can replace a pass or reuse the standard implementation with different parameters.
 
-For example, in [main.js](main.js) replace `const run = compute()` with this experiment to choose the number of Jacobi sweeps using an estimated allowance per step. The numbers are illustrative. The browser does not measure GPU FLOPs.
+For example, in [main.js](main.js) replace `const run = compute()` with this experiment to choose the number of Jacobi sweeps using an estimated allowance for each half of a step. The numbers are illustrative. The browser does not measure GPU FLOPs.
 
 ```js
 const run = compute({
-  available: stage => stage === 'pressure' ? 4_000_000 : Infinity,
+  available: stage => stage === 'pressure' ? 8_000_000 : Infinity,
   alternatives: {
     pressure: [20, 12, 8].map(iterations => ({
       flops: ({ velocity }) => 10 * iterations * velocity.size ** 2,
@@ -210,15 +214,15 @@ const run = compute({
 })
 ```
 
-The first estimate that fits wins. With a 160-pixel grid the example selects 12 sweeps, where the standard has 14. If none fits, the working default still runs. The allowance is a selection hint, so include a low-cost option that always fits if you need a strict fallback. The functions can read a fresh allowance every step. When a pass swaps two textures, return them in the documented order even after an odd number of sweeps.
+The first estimate that fits wins. The flow of the landing pattern is 226 texels wide, and there the example selects 12 sweeps, where the standard has 9 in each half of a step. A plain `*642` has 160 texels and gets 20. If none fits, the working default still runs. The allowance is a selection hint, so include a low-cost option that always fits if you need a strict fallback. The functions can read a fresh allowance every time. When a pass swaps two textures, return them in the documented order even after an odd number of sweeps.
 
 ## What one frame records
 
 [frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the poses, sample count, clock and marks from that record and attaches the actual drawing buffer and fluid texture dimensions. [telemetry.js](telemetry.js) adds timing and lost pictures. The status bar and the next shutter decision read that same record.
 
-Inspect `minimal.frame()` in the console. `exposure.samples` equals the number of poses in `views`. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes` for the entire atlas. `minimal.episodes()` shows recent completed episodes.
+Inspect `minimal.frame()` in the console. `exposure.samples` equals the number of poses in `views`. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink. `minimal.episodes()` shows recent completed episodes.
 
-The meter estimates timing from browser callbacks. The collector receives an episode summary with the last buffer size and maximum sample count, never pose arrays or textures. A grid change starts a new episode. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.
+The meter estimates timing from browser callbacks. The collector receives an episode summary with the last buffer size and maximum sample count, never pose arrays or textures. A change of the flow’s grid starts a new episode, a change of the ink’s sheet does not. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.
 
 ## Run and check
 

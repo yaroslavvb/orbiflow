@@ -17,9 +17,10 @@ import { catalog } from '../minimal/catalog.js';
 import { dot, kernel } from '../minimal/geometry.js';
 import { surface } from '../minimal/surface.js';
 import { solve } from '../minimal/symmetry.js';
-import { featureSlots, jetPalette } from '../minimal/palette.js';
+import { jetPalette } from '../minimal/palette.js';
 import clocks from '../minimal/prints/clocks.js';
-import jets, { nozzles } from '../minimal/prints/jets.js';
+import jets from '../minimal/prints/jets.js';
+import { nozzles } from '../minimal/prints/nozzles.js';
 import pebbles from '../minimal/prints/pebbles.js';
 import quotient from '../minimal/prints/quotient.js';
 
@@ -27,20 +28,30 @@ test('Jets use feature ink for plain, identity and timing-only assignments', () 
   const scene = kernel(surface('*642'));
   for (const token of ['', 'c3.0.0.0', 't2.0.0.1']) {
     const tc = solve(scene,token);
-    const { planes, slots, inkA, inkB } = jetPalette(scene,tc,nozzles(scene,tc),.15*scene.inradius);
+    const { planes, slots, inkA, inkB } = jetPalette(scene,tc,nozzles(scene,tc));
     assert.equal(planes,1);
     assert.deepEqual(inkA,JET_INKS.flatMap(ink=>ink.a));
     assert.deepEqual(inkB,JET_INKS.flatMap(ink=>ink.b));
     assert.ok(new Set(slots).size>=3);
   }
-  assert.deepEqual(featureSlots([{ fi:2 },{ fi:2,sub:1 },{ fi:2 },{ fi:7 }],4,8),[2,2,3,7]);
+});
+
+test('Each feature has an ink in the order of the symbol, wherever the polygon starts', () => {
+  for (const sig of catalog) {
+    const { features } = surface(sig);
+    assert.ok(features.every(({ fi },i)=>!i || features[i-1].fi<=fi),sig);
+  }
+  const features = [{},{},{},{}], tc = { n:1,walls:[] };
+  const slots = jets => jetPalette({ features },tc,jets.map(([i,own=0])=>({ feature:features[i],own }))).slots;
+  assert.deepEqual(slots([[3],[3],[1],[1]]),[3,3,1,1]);
+  assert.deepEqual(slots([[1,0],[1,1],[1,2]]),[1,2,3]);
 });
 
 test('Jets and Clocks use Orbiflow’s palette order for every colour count', () => {
   const scene = kernel(surface('o'));
   for (let n=2; n<=8; ++n) {
     const tc = solve(scene,{ n,col:[1,0] });
-    const { planes, inkA, inkB } = jetPalette(scene,tc,nozzles(scene,tc),.15*scene.inradius);
+    const { planes, inkA, inkB } = jetPalette(scene,tc,nozzles(scene,tc));
     const { clockInks } = clocks.setup(scene,tc);
     assert.equal(planes,n);
     for (let i=0; i<n; ++i) {
@@ -56,8 +67,8 @@ test('Symmetry permutes independent jet colours within a cell, including with de
   for (const token of ['c2.0.0.1','c2.0.0.1_t2.0.0.1']) {
     const scene = kernel(surface('*642')), tc = solve(scene,token);
     const jets = nozzles(scene,tc);
-    const { slots } = jetPalette(scene,tc,jets,.15*scene.inradius);
-    assert.deepEqual(slots,featureSlots(scene.features,jets.length,2));
+    const { slots } = jetPalette(scene,tc,jets);
+    assert.deepEqual(slots,jets.map(({ feature })=>scene.features.indexOf(feature)%2));
     assert.deepEqual(new Set(slots),new Set([0,1]));
   }
 });
@@ -65,15 +76,32 @@ test('Symmetry permutes independent jet colours within a cell, including with de
 test('A corner jet uses the fixed ink of the neighbouring mirror', () => {
   const scene = kernel(surface('*642'));
   const tc = { n:3,walls:scene.walls.map(()=>({ perm:[1,0,2] })) };
-  const { slots } = jetPalette(scene,tc,[[0,0]],Infinity);
-  assert.deepEqual(slots,[2]);
+  const jets = nozzles(scene,tc);
+  assert.ok(jets.every(({ beside })=>scene.walls[beside].what.type==='mirror'));
+  assert.deepEqual(jetPalette(scene,tc,jets).slots,[2,2,2]);
+});
+
+test('A jet beside a mirror takes an ink that the mirror keeps, wherever there is one', () => {
+  for (const [sig,token] of [['**','p3.021.021.012'],['*x','p3.102.012'],['22*','p3.012.021.012'],
+    ['2*','p3.012.021'],['*','p3.210'],['*642','p3.021.012.012']]) {
+    const scene = kernel(surface(sig)), tc = solve(scene,token);
+    const jets = nozzles(scene,tc), { slots } = jetPalette(scene,tc,jets);
+    jets.forEach(({ beside },i)=>{
+      const perm = tc.walls[beside]?.perm;
+      if (perm?.some((v,ink)=>v===ink)) assert.equal(perm[slots[i]],slots[i],sig);
+    });
+  }
+  const strip = kernel(surface('**')), tc = solve(strip,'p3.021.102.012');
+  const { slots } = jetPalette(strip,tc,nozzles(strip,tc));
+  assert.deepEqual([...slots].sort(),[0,2]);
 });
 
 test('Permuting three dyes changes the dye atlas without duplicating velocity', () => {
   const scene = kernel(surface('**'));
-  const gpu = { field:size=>({ size }), pass:()=>()=>{}, filter(){} };
+  const gpu = { field:size=>({ size,release(){} }), pass:()=>()=>{}, filter(){} };
   const run = (_,input,standard)=>standard(input);
-  const grid = token => jets.create(gpu,scene,run,solve(scene,token)).grid;
+  const grid = token => jets.create(gpu,scene,run,solve(scene,token))
+    .advance({ delta:0,view:{},scale:100 }).grid;
   const plain = grid('t6.0.0.1');
   const color = grid('p3.021.102.012_t6.0.0.1');
   assert.equal(color.simRes,plain.simRes);

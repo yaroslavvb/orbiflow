@@ -34,8 +34,9 @@ function deviceInfo(env) {
   };
 }
 
-// An episode keeps to one symbol, projection, pattern and simulation grid.
-const subject = ({ view, gpu }) => [view.sig, view.chart, view.print, gpu.simRes, gpu.dyeRes].join();
+// An episode keeps to one symbol, projection, pattern and grid of the flow.
+// The sheet of ink follows the zoom, so it does not end one.
+const subject = ({ view, gpu }) => [view.sig, view.chart, view.print, gpu.simRes].join();
 
 export function telemetry(buildId, { enabled = true, env = globalThis, transport } = {}) {
   const dest = destination(env, enabled, transport);

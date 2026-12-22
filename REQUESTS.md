@@ -25440,3 +25440,62 @@ The main path is 38,700 characters; the detail is in 23 folds, 64,900 characters
 **Not tried.** His devices (the iPads, the Pixels, the M5's own Safari), touch and the pencil, a screen reader, Firefox.
 
 **Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/), on the laptop.
+
+## Mon 21 Dec 2026 · typed · The Jets of Minimal Slow made to look like those of the full app · Hub #505
+
+*"After refactor is done, work on stylistic differences. For instance, Orbiflow Minimal looks quite different from https://yaroslavvb.github.io/orbiflow/#k=*642 . I like the rendering of this one. You can skip the sparks, but I want a similar level of sharpness, similar timing and colors. Track down the differences and then implement them in the minimal-slow."*
+
+**Class and result.** The Jets of Minimal Slow: every symbol, with and without colors and times, at every zoom, on each of his screens. `*642` is his example. They now draw the same flowers at the same moments as the full app. The viewer went from 6,976 lines to 7,219. The other three patterns are as they were, but for a cleaner edge of the disc.
+
+**What the difference was.** Almost all of it lay in the ink, hardly any in the display.
+
+| | The full app, and Minimal now | Minimal before |
+| --- | --- | --- |
+| Where the jets stand | One beside every cone, corner, mirror, handle and funnel, blowing away from it. At a corner it makes one plume with its mirror image | One on the way to each corner, aimed back at the middle, where they collided |
+| Timing | Every jet has a round of its own, 4.6 to 6.3 s: a white flash, bands of two tones, then black ink for almost half of it | Pulses every 2 s, the whole picture again every 6 |
+| Ink | A full spot that covers what was there. It has an amount, so it fades without changing its color, and black is an ink too | Thin ribbons, no black ink, a shine along every edge |
+| Flow | Half the swirl, more smoothing, and two halves of a step for the thinnest streams | Curly, with ragged edges |
+| Sharpness | A texel to a pixel, and a finer sheet of ink under a zoom | 640 texels at any zoom |
+
+**How near it comes.** The full app and both versions of Minimal ran on one clock over 13 surfaces, three of them with colors or times. The distance from the full app, where 0 is the same and 1 counts as another look, and in brackets that of a second run of the full app itself:
+
+| | Before | Now | |
+| --- | ---: | ---: | --- |
+| Light | 2.05 | .72 | (.31) |
+| Color | 1.72 | .43 | (.18) |
+| Sharpness | 1.39 | .67 | (.40) |
+| Timing | 2.09 | .62 | (.70) |
+
+On `*642` the ink itself follows that of the full app with a correlation of .94 over 14 seconds (.01 before), on `*632` .89, on `*237` .85, on `3333` .72. Where the flow is chaotic, as on `2222`, the plumes start alike and then go their own way.
+
+**Mended on the way, since the look hung on it.**
+
+- The Jets of `iff`, `iif`, `of`, `oof`, `2f*` and `fff` went black or gray within seconds, those of `ooooooo` stood still, and `33`, `22` and `2x` were cut by a straight line. The texture ended before the cell did. Now it holds the whole cell, and all 126 symbols run for 15 s at a steady speed.
+- With a time offset, a copy shows what its neighbor showed a tick ago. That held only roughly: the ink of the two correlated .3 on `632` with six times and .75 on `*532` with two. Now it is .86 to 1 over the six assignments measured.
+- A jet pushes and lays exactly the same on both sides of every wall (84,000 points on the walls of the catalog, 787,000 under 917 random assignments).
+- At 60 pictures a second the fluid takes one step in each. A browser rounds its times, and before, some pictures had no step and the next had two.
+- A paused link opens at once instead of computing 1.2 s in one picture, and a zoom while paused keeps its sharpness.
+- On a Mac with two graphics cards the page asks for the faster one, as the full app does.
+
+**What still differs.**
+
+- No sparks and no specks, by his word.
+- Small copies near the rim are darker. The full app brightens half-faded ink where copies get small, so its light changes with the zoom, and on 17 Dec he said *"when I scroll, I see it changing intensity"*.
+- Under a coloring the inks belong to the jets, never to a whole cell, as he asked for Minimal on 20 Dec (n-1220-152755-1). The full app gives a cell one ink.
+- Plumes on the sphere have smoother edges. Cusps are emptier, for the full app runs a second fluid inside each. Past a zoom of about 6 a phone or tablet shows softer edges.
+
+**How it was checked.** 70 tests, eight of them new, and the four browser probes. Every symbol of the catalog and eight typed ones in Chromium for 6 s, for errors and dark pictures, and for 15 s with the fastest texel of the flow read each second. Nine links in the Mac's own WebKit at the sizes of an iPad and a laptop. Five readers tried to break it (symmetry, devices, behavior, likeness, elegance) and five more tried to refute what they had found. Of 47 findings 46 held, and four of those are left as they are: the wallpapers and the cusps named here, two nozzles that overlap on `*22n` with n above 20, and a further saving of work for phones that would have cost some 25 lines.
+
+- 0. The class was every surface: 126 symbols, about 300 typed ones, and random colorings and times, not `*642`.
+- 1, 2, 3, 6. The controls, the hand and the shutter are untouched.
+- 4. The sheet of ink follows the size of a cell on the screen, with a margin, so it does not flicker at a threshold.
+- 7. The light of a fixed part of the surface stays within a few percent from zoom .7 to 2.8.
+- 8. A picture takes 26 passes instead of 24, and more ink where a cell is large on the screen. On the mini's M4 `*642` costs 1.5 ms at a phone's size, as before, the landing picture 2.5 instead of 2.1, and `*642` at zoom 4 on a laptop 8.0 instead of 2.6.
+- 10. An episode of the telemetry no longer ends when the ink changes its sheet, which would have sent a row for every zoom.
+- 11. His example was the measure.
+
+**His to decide.** Wallpapers open up to 2.9 times closer than in the full app (`*632`: 253 CSS pixels to a unit of length, against 88). At equal scale they look alike. The rule of the full app would take two lines in `minimal/camera.js`. Left as it was, because he did not ask about the scale.
+
+**Not tried.** His devices, Safari itself, Firefox, and any real phone's or tablet's speed.
+
+**Waiting for his look** · [*642](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&print=jets) beside [the full app's](https://yaroslavvb.github.io/orbiflow/#k=*642) · [the landing picture](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [how the Jets work](minimal/README.md#what-one-sample-means).

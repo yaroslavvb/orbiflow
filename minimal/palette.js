@@ -1,5 +1,3 @@
-import { apply, range } from './math.js';
-
 export const COLORS = (
   '#0072B2 #D55E00 #009E73 #882E72 #E69F00 #56B4E9 #CC79A7 #8C6D1F ' +
   '#332288 #117733 #44AA99 #BB5566 #999933 #6699CC #994F00 #5D3A9B'
@@ -24,42 +22,22 @@ const JET_INKS = [
 const sequences = ['0', '01', '012', '0642', '03642', '036142', '0361472', '03614725'];
 export const palette = (n) => Array.from(sequences[n - 1], (i) => JET_INKS[i]);
 
-// The ordinary palette follows feature order, even when the polygon starts
-// at a different corner. Extra nozzles use the next unused ink.
-export function featureSlots(features, count, size) {
-  const used = new Set(),
-    first = new Map();
-  return range(count).map((i) => {
-    const { fi = i, sub, kind } = features[i] ?? {};
-    // On a crown, sub numbers different corners of the same feature.
-    if (sub && kind !== 'corner' && first.has(fi)) return first.get(fi);
-    let slot = fi % size;
-    while (used.has(slot) && used.size < size) slot = (slot + 1) % size;
-    used.add(slot);
-    if (!first.has(fi)) first.set(fi, slot);
-    return slot;
-  });
-}
+// Whether a wall moves some ink. An identity assignment, or a timing alone,
+// keeps them all.
+export const recolors = ({ perm }) => perm.some((v, i) => v !== i);
 
-export function jetPalette({ G, world, walls, features }, tc, jets, radius) {
-  // An identity assignment (including a timing alone) keeps feature colors.
-  const colored = tc.walls.some((w) => w.color || w.perm?.some((v, i) => v !== i));
-  const inks = colored ? palette(tc.n) : JET_INKS;
-  const slots = featureSlots(features, jets.length, inks.length);
-  // A symmetry permutes the feature inks. It never assigns a single ink
-  // to a whole cell. Prefer an invariant ink for a plume beside a mirror.
-  const mirrors = walls.filter((w) => w.what.type === 'mirror');
-  jets.forEach(([x, y], i) => {
-    const f = 1 / (1 + (G.sgn * (x * x + y * y)) / 4);
-    const p = apply(world, [x * f, y * f, 2 * f - 1]);
-    const distance = ({ matrix }) => G.dist(p, apply(matrix, p)) / 2;
-    const [near] = mirrors.toSorted((a, b) => distance(a) - distance(b));
-    const perm = tc.walls[walls.indexOf(near)]?.perm;
-    if (!perm || perm[slots[i]] === slots[i]) return;
-    const { kind, order } = features[i] ?? {};
-    const beside = kind === 'mirror' || (kind === 'corner' && isFinite(order)) || distance(near) < 2 * radius;
-    const kept = perm.findIndex((v, k) => v === k);
-    if (beside && kept >= 0) slots[i] = kept;
+// The features take the inks in turn, in the order of the symbol. A symmetry
+// permutes these inks and never assigns a single one to a whole cell.
+export function jetPalette({ features }, tc, jets) {
+  const colored = tc.walls.some(recolors),
+    inks = colored ? palette(tc.n) : JET_INKS;
+  const slots = jets.map(({ feature, own, beside }) => {
+    const slot = (features.indexOf(feature) + own) % inks.length,
+      perm = colored && tc.walls[beside]?.perm;
+    // A plume beside a mirror prefers an ink that the mirror keeps.
+    if (!perm || perm[slot] === slot) return slot;
+    const kept = perm.findIndex((v, i) => v === i);
+    return kept < 0 ? slot : kept;
   });
   return {
     planes: colored ? tc.n : 1,

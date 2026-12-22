@@ -115,7 +115,7 @@ test('the solver fills only free entries and checks every fixed offset', () => {
   const token = 'c2.0.0.1_t2.0.0.1';
   const tc = solve(s, token);
   assert.equal(tc.token, token);
-  assert.deepEqual(tc.walls[s.generators[2].wall], { color: 1, time: 1, reverse: 0 });
+  assert.deepEqual(tc.walls[s.generators[2].wall], { perm: [1, 0], time: 1, reverse: 0 });
   for (const sig of ['*237', '*532']) {
     const scene = surface(sig);
     const solved = solve(scene, { n: 2, col: [1, null, null], m: 12, time: [6, null, null] });

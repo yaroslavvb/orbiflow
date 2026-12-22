@@ -29,11 +29,10 @@ const picture = `
   uniform vec4 copies[${maxSamples}];
   vec3 shade(vec2 xy, int i) {
     vec2 z = (xy-lens[i].xy)*vec2(1.,-1.)/lens[i].z;
+    vec3 q = projectScreen(z), dx = dFdx(q), dy = dFdy(q);
     float rim = boundary(z)*lens[i].z;
     if (rim < 0.) return vec3(0.);
     Sample s;
-    vec3 q = projectScreen(z);
-    vec3 dx = dFdx(q), dy = dFdy(q);
     float step2 = dot(dx.xy,dx.xy)+dot(dy.xy,dy.xy)+curvature*(dx.z*dx.z+dy.z*dy.z);
     s.pixel = sqrt(max(1e-12,step2*.5))/cellScale;
     s.tile = camera[i]*q;
@@ -44,7 +43,7 @@ const picture = `
     s.uv = grid(project(s.p));
     s.ink = copy.x; s.clock = copy.yz; s.parity = copy.w;
     s.phase = fract((copy.z*time + PERIOD*copy.y)/PERIOD);
-    return mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
+    return min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
   }
   void main() {
     vec2 xy = vec2(uv.x,1.-uv.y)*size;
@@ -91,8 +90,8 @@ export function renderer(canvas, run) {
   function draw(frame) {
     const { views, size, time, exposure, layers } = frame;
     const { display, simulation } = current;
-    const textures = simulation?.advance(frame);
     const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
+    const { grid, ...textures } = simulation?.advance({ ...frame, scale: dpr * frame.scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
@@ -109,7 +108,7 @@ export function renderer(canvas, run) {
       copies: views.flatMap((v) => v.copy),
     });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
-    frame.gpu = { ...simulation?.grid, renderW, renderH };
+    frame.gpu = { ...grid, renderW, renderH };
   }
   return { configure, draw };
 }

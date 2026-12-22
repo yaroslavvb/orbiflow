@@ -97,16 +97,13 @@ export function solve(scene, input = '') {
 
   const standard = basis.standard.map(act);
   const tc = { set, n, m, ...columnsOf(standard) };
-  const walls = group.wallWords.map(action(tc, standard)).map(({ p, t, r }) => ({
-    color: p[0],
-    time: t,
-    reverse: r,
-    ...(tc.generic && { perm: p }),
-  }));
+  const walls = group.wallWords
+    .map(action(tc, standard))
+    .map(({ p, t, r }) => ({ perm: p, time: t, reverse: r }));
   return {
     ...tc,
     token: encode({ ...tc, ...columnsOf(images) }),
     walls,
-    shifts: wallActions(scene, walls, n, m),
+    shifts: wallActions(scene, { ...tc, walls }),
   };
 }

@@ -18,7 +18,8 @@ function tube({ sig, cuts: [{ length }] }) {
   const map = H.lift(H.polar(sig === 'ff' ? 0 : -0.27, TAU / 4));
   const piece = { id: 0, ends: [], center: H.origin };
   piece[1] = ways[sig].map((step) => ({ piece, hand: 1, map: step }));
-  const features = marks[sig].map((kind, i) => ({ kind, frame: i ? mul(map, rotation(TAU / 2)) : map }));
+  const back = mul(map, rotation(TAU / 2)),
+    features = marks[sig].map((kind, i) => ({ kind, length, frame: i ? back : map }));
   return { pieces: [piece], base: { piece, hand: 1, map }, features };
 }
 

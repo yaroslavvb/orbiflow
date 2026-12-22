@@ -135,7 +135,11 @@ export function camera(canvas, state, changed) {
       move = null;
     }
     const views = film.expose(pose, now, state.shutter, count).map((p) => view(p));
-    return { views, step, size: [width, height], uniforms: state.chartParameter?.uniforms };
+    // The pixels to a unit of length in the middle of the chart.
+    const { projection, chartParameter: parameter, scene } = state,
+      [middle, beside] = [0, 1e-3].map((x) => projection.toModel([x, 0], parameter?.value));
+    const scale = (1e-3 * view().radius) / scene.G.dist(middle, beside);
+    return { views, step, scale, size: [width, height], uniforms: parameter?.uniforms };
   }
   return {
     view,

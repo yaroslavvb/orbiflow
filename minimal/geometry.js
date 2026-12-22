@@ -1,4 +1,4 @@
-import { apply, dot, mul } from './math.js';
+import { TAU, apply, azimuth, dot, mul, range } from './math.js';
 import { PERIOD } from './clock.js';
 export * from './math.js';
 
@@ -16,9 +16,9 @@ const measures = {
 // Zero means identity in both encodings, including the initial camera.
 const pack = (perm) => perm.reduce((bits, v, i) => bits | (v << (3 * i)), 0);
 export const colorAt = (bits, i) => (bits ? (bits >> (3 * i)) & 7 : i);
-export const wallActions = (scene, walls, n, m) =>
-  walls.map(({ color, perm, time, reverse }, i) => [
-    perm ? pack(perm) : color / n,
+export const wallActions = (scene, { walls, generic, n, m }) =>
+  walls.map(({ perm, time, reverse }, i) => [
+    generic ? pack(perm) : perm[0] / n,
     -time / m,
     reverse ? -1 : 1,
     scene.walls[i].what.flip ? -1 : 1,
@@ -64,22 +64,33 @@ export function rebase({ G, walls }, tc, pose) {
 }
 
 export function kernel(surface) {
-  const { G, vertices, walls, inradius, local, world } = surface;
+  const { G, center, vertices, walls, inradius, local, world } = surface;
   const { radius, gap, edge } = measures[G.kind];
   function project(p) {
     const [x, y, z] = apply(local, p),
       f = 2 / Math.max(1e-6, 1 + z);
     return [f * x, f * y];
   }
-  // A texture covers the corners of the cell with a margin of six percent,
-  // or a square about the center when there are too few corners to span it.
-  const corners = vertices.map(project);
+  // The page of a texture holds the whole cell, with a margin of six percent.
+  // Look out from the center in many directions, and at every corner, for the
+  // nearest wall or the rim. Only the far side of a bare sphere is left out.
+  const rim = { H: 1.95, E: Infinity, S: 4.5 }[G.kind];
+  function outlook(angle) {
+    const ahead = apply(world, [Math.cos(angle), Math.sin(angle), 0]);
+    const reach = walls.map(({ normal }) => {
+      const depth = -dot(normal, center),
+        slope = dot(normal, ahead),
+        root = Math.sqrt(slope * slope + G.sgn * depth * depth);
+      return slope + root > 0 ? (2 * depth) / (slope + root) : Infinity;
+    });
+    const r = Math.min(rim, ...reach);
+    return [r * Math.cos(angle), r * Math.sin(angle)];
+  }
+  const corners = vertices.map((v) => azimuth(apply(local, v)));
+  const outline = [...range(64).map((i) => (i * TAU) / 64), ...corners].map(outlook);
   const bounds = [0, 1].map((i) => {
-    const a = corners.map((v) => v[i]),
-      [least, most] = [Math.min(...a), Math.max(...a)];
-    return most - least > inradius
-      ? [Math.min(-inradius, least), Math.max(inradius, most)]
-      : [-2.8 * inradius, 2.8 * inradius];
+    const a = outline.map((p) => p[i]);
+    return [Math.min(...a), Math.max(...a)];
   });
   const span = bounds.map(([a, b]) => (b - a) * 1.12);
   const low = bounds.map(([a, b], i) => (b + a - span[i]) / 2);

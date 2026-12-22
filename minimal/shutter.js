@@ -1,3 +1,4 @@
+import { touch } from './compute.js';
 import { clamp, range } from './math.js';
 
 // The curve chooses instants, not the content of an exposure. Another one
@@ -25,9 +26,8 @@ export function shutter(curve = (i, count) => (i + 0.5) / count) {
 
 // Only moving exposures adapt. Neither the shutter duration nor a live
 // fluid grid changes when the timing account sees missing pictures.
-export const maxSamples = 24;
-export function sampling(compact) {
-  const limit = compact ? 12 : maxSamples;
+export const maxSamples = touch ? 12 : 24;
+export function sampling(limit = maxSamples) {
   let count = limit,
     frames = 0,
     losses = 0;
