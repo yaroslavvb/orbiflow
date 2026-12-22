@@ -12,6 +12,9 @@ import { modelOfEuclid } from './euclidean.js';
 import { sphereDeltaOmega } from './sphere-gl.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 
+/** A vector of the pattern's lattice as the pane shows it: turned by the view V, in the scale of the plane. */
+const onPane = (V, scE, lv) => [scE * (V[0] * lv[0] + V[1] * lv[1]), scE * (V[3] * lv[0] + V[4] * lv[1])];
+
 export function createPageMotion({ page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc }) {
   function snapshotCamera() {
     const m = page.view.m;
@@ -79,9 +82,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
       }
       const V = m.st.view, scE = disc.scaleE;
       const [lv1, lv2] = planeSublatticeVectors(m, fm, page.print.kind);
-      const v1 = lv1 ? [scE * (V[0] * lv1[0] + V[1] * lv1[1]), scE * (V[3] * lv1[0] + V[4] * lv1[1])] : null;
-      const v2 = (lv1 && lv2) ? [scE * (V[0] * lv2[0] + V[1] * lv2[1]), scE * (V[3] * lv2[0] + V[4] * lv2[1])] : null;
-      const lattice = (fm.rosette || !v1) ? null : buildPlaneLattice(v1, v2);
+      const lattice = (fm.rosette || !lv1) ? null : buildPlaneLattice(onPane(V, scE, lv1), lv2 ? onPane(V, scE, lv2) : null);
       return { kind: 'E', X, omega, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, lattice, tent: true };
     }
     return null;

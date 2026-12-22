@@ -5,9 +5,9 @@
 import { perf } from './perf.js';
 import { pose, capOf, mix, retarget } from './figure.js';
 import { keyOf } from './tree.js';
+import { cross3, dot3, norm3 } from './gl-math.js';
 
 const NOOP_GPU = () => {};
-const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 
 export function createPageDraw3({
   page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
@@ -45,10 +45,9 @@ export function createPageDraw3({
     const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
     if (!p) return null;
     const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
-    let n = cr(a, b);
-    if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cr(a, cap.u);
-    const nl = Math.hypot(n[0], n[1], n[2]) || 1;
-    return { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
+    let n = cross3(a, b);
+    if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cross3(a, cap.u);
+    return { piece: p.id, a, b, n: norm3(n), total: Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
   }
 
   function draw3(now, pace = null) {

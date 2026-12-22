@@ -13,6 +13,7 @@ import { encode, COLORS } from './model.js';
 import { scene } from './pattern.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf } from './flat-weave.js';
+import { funnelled } from './tree.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, KAGOME } from './weaving.js';
 
 const GROW_MS = 320, SEARCH_CHEAP = 8, WEAVE_NARROW = 0.032, LOOSE_SEEN = 0.25;
@@ -204,8 +205,7 @@ export function createPageWeave({ page, getDisc, getTimes, ensureGeoFresh, woven
   /** The surface's weave: the one in hand, or that one carried to where the surface's sliders stand now, or a new one. */
   function weaveInHand(m, key) {
     if (wv.W && wv.at === key) return wv.W;
-    const hasFunnel = m.kind === 'H' && ((m.st.F || 0) > 0 || (m.st.halfFunnels || 0) > 0);
-    let W = weave(m, wv.W, hasFunnel ? { ...WEAVE, CUT: 2.35, FADE0: 1.55 } : WEAVE);
+    let W = weave(m, wv.W, m.kind === 'H' && funnelled(m.st) ? { ...WEAVE, CUT: 2.35, FADE0: 1.55 } : WEAVE);
     if (W.fresh) {
       wv.memo = new Map(); wv.born = new Map(); wv.loose = false;
       const needLoose = m.kind === 'H' && !m.st.elementary && (!(W.lmin > 0) || (m.st.pants && m.st.pants.length === 1 && W.classes.length <= 1));

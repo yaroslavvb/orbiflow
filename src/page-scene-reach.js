@@ -10,7 +10,7 @@ import { cutsOf } from './model.js';
 import { straightRim, chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
-import { areaOfState } from './tree.js';
+import { areaOfState, funnelled } from './tree.js';
 
 /** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
 const frameReaches = new WeakMap();
@@ -95,7 +95,7 @@ export function createPageSceneReach({
   /** Has a flow the picture to itself, no marks and nothing chosen over it, on a surface with no open end, frieze or rosette? Its scene goes less far. */
   function flowAlone(m) {
     return !marksOn() && !page.choice.sel.length && page.choice.active === null && !page.choice.pv
-      && !(m.kind === 'H' && (m.st.elementary || (m.st.F || 0) > 0 || (m.st.halfFunnels || 0) > 0))
+      && !(m.kind === 'H' && (m.st.elementary || funnelled(m.st)))
       && !(m.kind === 'E' && m.euclid && m.st && (m.st.frieze || m.st.rosette));
   }
 

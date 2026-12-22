@@ -4,6 +4,7 @@
 import { isRadialChart } from './radial-chart.js';
 import { perf } from './perf.js';
 import { cutsOf } from './model.js';
+import { funnelled } from './tree.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
 
@@ -19,9 +20,7 @@ export function createPageBareFluid({
     const m = page.view.m;
     if (!m || m.kind === 'B') return true;
     if (m.kind === 'H') {
-      if (m.st.elementary || (m.st.F || 0) > 0 || (m.st.halfFunnels || 0) > 0) return true;
-      if (cutsOf(m).some((c) => c.arc !== undefined)) return true;
-      return false;
+      return !!m.st.elementary || funnelled(m.st) || cutsOf(m).some((c) => c.arc !== undefined);
     }
     // On flat surfaces the band tint, mirror lines and glides all belong to the
     // marks layer. With it hidden there is no camera-dependent overlay to rebuild.
