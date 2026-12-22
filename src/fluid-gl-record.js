@@ -36,7 +36,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     canvas: null,                                        // (its own, under the page's)
     detected, devHead,
     // The device under the class the engine goes by: a caller's (opts.gpuClass), or the card's once there is one. A frame
-    // may name a class of its own (renderFrame.devNow). `devGl`, the device under the class read from the card, is what
+    // may name a class of its own (frame.devNow). `devGl`, the device under the class read from the card, is what
     // the GL context's and the sphere solver's levers are handed (fluid-gl.js).
     dev: deviceView(devHead, fluidPlan.classBeforeGl(devHead, { opts })),
     classGiven: !!(opts && opts.gpuClass),

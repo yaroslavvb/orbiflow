@@ -84,6 +84,8 @@ function createRing({ gl, createFbo, forgotten }) {
   function forget() { newest = -1; count = 0; stays = true; lastStayed = -1e9; forgotten(); }
   function letGo() { inkPool.clear(); velPool.clear(); inkBank = []; velBank = []; ink = []; vel = []; key = ''; }
   const covered = () => (count > 1 ? times[newest] - times[(newest - count + 1 + 2 * slots) % slots] : 0);
+  /** How many of a list's pictures there are, counted with no list made for it: the page asks in every step of a film. */
+  function made(list) { let n = 0; for (const f of list) if (f) n++; return n; }
 
   /** A place in the ring, made when its first picture is kept. */
   function place(ctx, i, isE) {
@@ -156,7 +158,7 @@ function createRing({ gl, createFbo, forgotten }) {
 
     drop() { for (const pool of [inkPool, velPool]) for (const list of pool.values()) free(list); letGo(); forget(); },
     lost() { letGo(); inkRes = velRes = 0; forget(); },
-    bytes: () => 4 * inkRes * inkRes * ink.filter(Boolean).length + 4 * velRes * velRes * vel.filter(Boolean).length,
+    bytes: () => 4 * inkRes * inkRes * made(ink) + 4 * velRes * velRes * made(vel),
     stats: () => ({ covered: covered(), full: covered() >= need, need: Number.isFinite(need) ? need : 0, kept: count, slots, inkRes, velRes, shots }),
   };
 }
@@ -358,7 +360,8 @@ export function createTurnGL({ gl, program, createFbo }) {
     problem = '';
     // (the mark and the tables are baked once the film has run a while: under a slider the piece is another at every
     // step, the film starts again with each, and nothing is baked for a piece that is gone the next moment)
-    if (!ring.hasRun()) { baked = false; return true; }
+    baked = false;
+    if (!ring.hasRun()) return true;
     baked = ensureMask(ctx, turn, domain, isE, pk) && (isE || ensureTables(ctx, turn, domain, pk));
     // (the programs are there, so what is missing is a picture the card would not give: it will not give it later)
     return baked || noRoom();

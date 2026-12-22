@@ -264,12 +264,12 @@ export function createHoldGL({ gl, program, createFbo }) {
         }
         setTablePiece(gl, set, ctx, box, walls);
         gl.uniform1i(set.uRes, SIM);
-        bakes++;
       }
       setTableMotion(gl, set, G, mat3);
       ctx.blit(tables[i].fbo, SIM, SIM);
       tableKeys[i] = key;
     }
+    if (set) bakes++;
     return true;
   }
 
