@@ -13,23 +13,27 @@ export function assignZoomCoreProgs(progs, compiled) {
   ] = compiled;
 }
 
-/** Shared post-shiftInit uniform bindings (curlScale, parentCrisp, velBox, cascadeAmp). */
+/**
+ * What the pass that fills a window anew is told alike in the three windows: how sharp it reads the piece's ink
+ * (parentCrisp); at one scale, over how wide a box it takes the mean of the piece's flow (velBoxPx texels of a picture
+ * parentWidth wide); and at two, how strong the fine eddies are that it adds (none where the filling is `plain`).
+ */
 export function bindZoomShiftExtras(gl, u, st, {
-  isVel, multiscale, velBoxPx = 0, parentWidth = 0, velBoxScale = 1, parentCrisp = undefined,
-  simRes, plain = false, curlScale, cascadeCurlScale = 1, simTime = 0,
+  isVel, velBoxPx, parentWidth, velBoxScale = 1, parentCrisp, simRes, plain, curlScale, cascadeCurlScale, simTime,
 }) {
   setUniform1fIf(gl, u.uCurlScale, curlScale);
-  if (parentCrisp !== undefined) setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
+  setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
   if (u.uVelBox !== undefined && u.uVelBox !== null) {
-    gl.uniform1f(u.uVelBox, (isVel && !multiscale && velBoxPx > 0 && parentWidth > 0) ? (velBoxScale * velBoxPx) / parentWidth : 0);
+    gl.uniform1f(u.uVelBox, (isVel && !st.multiscale && velBoxPx > 0 && parentWidth > 0) ? (velBoxScale * velBoxPx) / parentWidth : 0);
   }
   if (u.uCascadeAmp !== undefined && u.uCascadeAmp !== null) {
     const vt = resolveViscosityTuning({ velFade: st.curBaseVelFade, curl: st.curBaseCurl, viscosity: st.curViscosity, simRes });
-    gl.uniform1f(u.uCascadeAmp, (plain || !multiscale) ? 0 : vt.cascadeScale * cascadeCurlScale);
+    gl.uniform1f(u.uCascadeAmp, (plain || !st.multiscale) ? 0 : vt.cascadeScale * cascadeCurlScale);
   }
   setUniform1fIf(gl, u.uTime, simTime);
 }
 
+/** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. */
 export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, runVel, runDye) {
   const { vel, pressure } = rt.getFbos();
   rt.setPassState();
@@ -41,11 +45,13 @@ export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, run
   st.needsStepAfterShift = true;
 }
 
-/** Shared step preamble: update tuning, advance blend/fade-out, and compute dissipation & iteration count. */
+/**
+ * The numbers of a step: the tuning it is given is kept, the window's coming in or fading goes one step on, and what is left of
+ * flow and ink after it, and how often the pressure is asked, are worked out. null where the window has faded out.
+ */
 export function prepareZoomStep(st, {
-  dt = 1 / 60, clampDt = true, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0, viscosity,
-  simRes, blendTau, detailTau = 0.45, targetThreshold = 0.001, maxPressureIters, pressureIters,
-  fadeTargetCut = 0, fadeAlphaCut = 0.005, fadeInclusive = false, skipAdvanceIfZeroDt = false,
+  dt, clampDt, velFade, dyeFade, curlStrength, viscosity, simRes, blendTau, targetThreshold, maxPressureIters, pressureIters,
+  fadeTargetCut = 0, fadeAlphaCut, fadeInclusive, skipAdvanceIfZeroDt = false,
 }) {
   st.needsStepAfterShift = false;
   if (Number.isFinite(viscosity)) st.curViscosity = Math.max(0, Math.min(1, viscosity));
@@ -55,7 +61,7 @@ export function prepareZoomStep(st, {
   const safeDt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
   const stepDt = clampDt ? safeDt : dt;
   if (!skipAdvanceIfZeroDt || safeDt > 0) {
-    advanceBlend(st, stepDt, blendTau, detailTau, targetThreshold);
+    advanceBlend(st, stepDt, blendTau, targetThreshold);
     const faded = fadeInclusive ? st.blendAlpha <= fadeAlphaCut : st.blendAlpha < fadeAlphaCut;
     if (st.targetBlend <= fadeTargetCut && faded) return null;
   }
@@ -71,124 +77,142 @@ export function prepareZoomStep(st, {
   };
 }
 
-/** Shared Navier-Stokes PDE step runner for E^2, H^2, and S^2 zoom solvers. */
-export function runZoomPdeStep({
-  gl, rt, progs, simRes, dyeRes, simW = simRes, simH = simRes, dyeW = dyeRes, dyeH = dyeRes, iters, dt, velDissip, dyeDissip, curlScale, vt,
-  velLock, dyeLock, anchorRate, simTime, dyeAdvect, multiscale, useOneScaleVel, onOneScaleVel, projectedVel = null,
-  bindExtent, bindAdvectVelExtent, bindVorticityExtra, bindPressureSize, onBeforeDyeAnchor,
-  bindDyeAdvectExtra, bindDyeMacCormackExtra, dyeOnly = false, seepRate = 0, seepCap = 0,
-}) {
-  const { vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo } = rt.getFbos();
-  const invSimX = 1 / simW;
-  const invSimY = 1 / simH;
-  const invDyeX = 1 / dyeW;
-  const invDyeY = 1 / dyeH;
-  const { curlP, vorticityP, divP, pressureP, gradSubP, advectVelP, advectDyeP, macCormackDyeP } = progs;
+/**
+ * A step of a window, pass by pass: its flow (at one scale the piece's own, which onOneScaleVel lays in), then its ink. The
+ * window makes `s` anew for each step:
+ *   gl, rt, progs                    the card, the window's runtime and its programs
+ *   simW, simH, dyeW, dyeH           the grids of its flow and of its ink
+ *   dt, iters, vt, velDissip, dyeDissip, curlScale, simTime    the step (prepareZoomStep)
+ *   velLock, dyeLock, anchorRate     how firmly the window is held to the piece
+ *   seepRate, seepCap                how its bare ground soaks up thin ink
+ *   multiscale, useOneScaleVel, onOneScaleVel    whose flow it is
+ *   dyeAdvect, dyeOnly, projectedVel    how the ink is carried ('semilag' or 'maccormack'), whether nothing but the ink is
+ *                                    stepped, and by which flow (null: the window's own)
+ *   onBeforeDyeAnchor                what is made between the flow and the ink, where something is
+ *   bindExtent, bindVorticityExtra, bindPressureSize, bindDyeAdvectExtra, bindDyeMacCormackExtra
+ *                                    what the geometry gives a program besides: the window's extent, the piece's pictures, a
+ *                                    grid's size
+ */
+export function runZoomPdeStep(s) {
+  if (!s.dyeOnly) {
+    if (!s.multiscale && s.useOneScaleVel) s.onOneScaleVel();
+    else runFlowPasses(s);
+  }
+  if (s.onBeforeDyeAnchor) s.onBeforeDyeAnchor();
+  runInkPasses(s);
+}
 
-  if (!dyeOnly) {
-    if (!multiscale && useOneScaleVel) {
-      onOneScaleVel();
-    } else {
-      gl.useProgram(curlP.prog);
-      gl.uniform1i(curlP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(curlP.u.uTexelSize, invSimX, invSimY);
-      bindExtent(curlP.u);
-      rt.blit(curlFbo.fbo, simW, simH);
+function beginFlowPass(gl, p, vel, texelX, texelY) {
+  gl.useProgram(p.prog);
+  gl.uniform1i(p.u.uVelocity, vel.read.attach(0));
+  gl.uniform2f(p.u.uTexelSize, texelX, texelY);
+}
 
-      gl.useProgram(vorticityP.prog);
-      gl.uniform1i(vorticityP.u.uVelocity, vel.read.attach(0));
-      gl.uniform1i(vorticityP.u.uCurl, curlFbo.attach(1));
-      gl.uniform1i(vorticityP.u.uDye, dye.read.attach(2));
-      gl.uniform2f(vorticityP.u.uTexelSize, invSimX, invSimY);
-      gl.uniform2f(vorticityP.u.uDyeTexelSize, invDyeX, invDyeY);
-      gl.uniform1f(vorticityP.u.uDt, dt);
-      gl.uniform1f(vorticityP.u.uCurlStrength, vt.curl * curlScale);
-      gl.uniform1f(vorticityP.u.uCascadeAmp, vt.cascadeScale * curlScale);
-      setUniform1fIf(gl, vorticityP.u.uVelSmooth, vt.velSmooth);
-      setUniform1fIf(gl, vorticityP.u.uVelLock, velLock);
-      gl.uniform1f(vorticityP.u.uTime, simTime);
-      bindVorticityExtra(vorticityP.u);
-      rt.blit(vel.write.fbo, simW, simH);
-      vel.swap();
+/** The window's own flow, one step on: its curl, the vortices, the pressure that keeps it from gathering, and the flow by itself. */
+function runFlowPasses(s) {
+  const { gl, rt, simW, simH, dt, vt, curlScale } = s;
+  const { curlP, vorticityP, divP, pressureP, gradSubP, advectVelP } = s.progs;
+  const { vel, dye, pressure, curlFbo, divFbo } = rt.getFbos();
+  const texelX = 1 / simW, texelY = 1 / simH;
 
-      gl.useProgram(divP.prog);
-      gl.uniform1i(divP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(divP.u.uTexelSize, invSimX, invSimY);
-      bindExtent(divP.u);
-      rt.blit(divFbo.fbo, simW, simH);
+  beginFlowPass(gl, curlP, vel, texelX, texelY);
+  s.bindExtent(curlP.u);
+  rt.blit(curlFbo.fbo, simW, simH);
 
-      gl.useProgram(pressureP.prog);
-      gl.uniform1i(pressureP.u.uDivergence, divFbo.attach(1));
-      gl.uniform2f(pressureP.u.uTexelSize, invSimX, invSimY);
-      bindPressureSize(pressureP.u, simW, simH);
-      for (let i = 0; i < iters; i++) {
-        gl.uniform1i(pressureP.u.uPressure, pressure.read.attach(0));
-        gl.uniform1f(pressureP.u.uWarmScale, i === 0 ? 0.8 : 1.0);
-        rt.blit(pressure.write.fbo, simW, simH);
-        pressure.swap();
-      }
+  gl.useProgram(vorticityP.prog);
+  gl.uniform1i(vorticityP.u.uVelocity, vel.read.attach(0));
+  gl.uniform1i(vorticityP.u.uCurl, curlFbo.attach(1));
+  gl.uniform1i(vorticityP.u.uDye, dye.read.attach(2));
+  gl.uniform2f(vorticityP.u.uTexelSize, texelX, texelY);
+  gl.uniform2f(vorticityP.u.uDyeTexelSize, 1 / s.dyeW, 1 / s.dyeH);
+  gl.uniform1f(vorticityP.u.uDt, dt);
+  gl.uniform1f(vorticityP.u.uCurlStrength, vt.curl * curlScale);
+  gl.uniform1f(vorticityP.u.uCascadeAmp, vt.cascadeScale * curlScale);
+  setUniform1fIf(gl, vorticityP.u.uVelSmooth, vt.velSmooth);
+  setUniform1fIf(gl, vorticityP.u.uVelLock, s.velLock);
+  gl.uniform1f(vorticityP.u.uTime, s.simTime);
+  s.bindVorticityExtra(vorticityP.u);
+  rt.blit(vel.write.fbo, simW, simH);
+  vel.swap();
 
-      gl.useProgram(gradSubP.prog);
-      gl.uniform1i(gradSubP.u.uPressure, pressure.read.attach(0));
-      gl.uniform1i(gradSubP.u.uVelocity, vel.read.attach(1));
-      gl.uniform2f(gradSubP.u.uTexelSize, invSimX, invSimY);
-      bindExtent(gradSubP.u);
-      rt.blit(vel.write.fbo, simW, simH);
-      vel.swap();
+  beginFlowPass(gl, divP, vel, texelX, texelY);
+  s.bindExtent(divP.u);
+  rt.blit(divFbo.fbo, simW, simH);
 
-      gl.useProgram(advectVelP.prog);
-      gl.uniform1i(advectVelP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(advectVelP.u.uTexelSize, invSimX, invSimY);
-      gl.uniform1f(advectVelP.u.uDt, dt);
-      bindAdvectVelExtent(advectVelP.u);
-      gl.uniform1f(advectVelP.u.uDissip, velDissip);
-      rt.blit(vel.write.fbo, simW, simH);
-      vel.swap();
-    }
+  gl.useProgram(pressureP.prog);
+  gl.uniform1i(pressureP.u.uDivergence, divFbo.attach(1));
+  gl.uniform2f(pressureP.u.uTexelSize, texelX, texelY);
+  s.bindPressureSize(pressureP.u, simW, simH);
+  for (let i = 0; i < s.iters; i++) {
+    gl.uniform1i(pressureP.u.uPressure, pressure.read.attach(0));
+    gl.uniform1f(pressureP.u.uWarmScale, i === 0 ? 0.8 : 1.0);
+    rt.blit(pressure.write.fbo, simW, simH);
+    pressure.swap();
   }
 
-  if (onBeforeDyeAnchor) onBeforeDyeAnchor();
+  gl.useProgram(gradSubP.prog);
+  gl.uniform1i(gradSubP.u.uPressure, pressure.read.attach(0));
+  gl.uniform1i(gradSubP.u.uVelocity, vel.read.attach(1));
+  gl.uniform2f(gradSubP.u.uTexelSize, texelX, texelY);
+  s.bindExtent(gradSubP.u);
+  rt.blit(vel.write.fbo, simW, simH);
+  vel.swap();
 
-  const dyeVelocity = projectedVel || vel.read;
-  const effDyeAdvect = dyeOnly ? 'semilag' : dyeAdvect;
-  const dyeDt = dyeOnly ? 0.0 : dt;
+  beginFlowPass(gl, advectVelP, vel, texelX, texelY);
+  gl.uniform1f(advectVelP.u.uDt, dt);
+  s.bindExtent(advectVelP.u);
+  gl.uniform1f(advectVelP.u.uDissip, s.velDissip);
+  rt.blit(vel.write.fbo, simW, simH);
+  vel.swap();
+}
+
+/** A pass that carries the ink begins: `by` which flow, how long, and how much of it is left; `hat`: the ink carried once, for the second pass. */
+function beginInkPass(s, p, by, dye, hat, dt, dissip) {
+  const { gl } = s, { u } = p;
+  gl.useProgram(p.prog);
+  gl.uniform1i(u.uVelocity, by.attach(0));
+  gl.uniform1i(u.uDye, dye.read.attach(1));
+  if (hat) gl.uniform1i(u.uDyeHat, hat.attach(2));
+  gl.uniform2f(u.uTexelSize, 1 / s.dyeW, 1 / s.dyeH);
+  gl.uniform1f(u.uDt, dt);
+  s.bindExtent(u);
+  gl.uniform1f(u.uDissip, dissip);
+}
+
+/** How the ink is held to the piece's as it is laid (`rate` null: a pass that holds nothing is told no rate), and how its bare ground soaks. */
+function bindInkHold(gl, u, lock, rate, soak, soakCap) {
+  setUniform1fIf(gl, u.uDyeLock, lock);
+  if (rate !== null) setUniform1fIf(gl, u.uAnchorRate, rate);
+  setUniform1fIf(gl, u.uSeepRate, soak);
+  setUniform1fIf(gl, u.uSeepCap, soak > 0 ? soakCap : 0);
+}
+
+/** The ink, carried back along the flow in one pass, or by MacCormack in two: there by the first, and mended by the way on in the second. */
+function runInkPasses(s) {
+  const { gl, rt, dyeW, dyeH, dt, dyeOnly, seepRate, seepCap } = s;
+  const { advectDyeP, macCormackDyeP } = s.progs;
+  const { vel, dye, dyeTmpFbo } = rt.getFbos();
+  const by = s.projectedVel || vel.read;
   const soak = seepRate > 0 && seepCap > 0 ? 1 - Math.pow(1 - seepRate, dt * 60) : 0;
-  const bindSoak = (u) => { setUniform1fIf(gl, u.uSeepRate, soak); setUniform1fIf(gl, u.uSeepCap, soak > 0 ? seepCap : 0); };
-  const runAdvectDye = (dyeDtArg, dissipArg, anchorInt, lockArg, rateArg, extraFn, targetFbo, swapDye) => {
-    gl.useProgram(advectDyeP.prog);
-    gl.uniform1i(advectDyeP.u.uVelocity, dyeVelocity.attach(0));
-    gl.uniform1i(advectDyeP.u.uDye, dye.read.attach(1));
-    gl.uniform2f(advectDyeP.u.uTexelSize, invDyeX, invDyeY);
-    gl.uniform1f(advectDyeP.u.uDt, dyeDtArg);
-    bindAdvectVelExtent(advectDyeP.u);
-    gl.uniform1f(advectDyeP.u.uDissip, dissipArg);
-    gl.uniform1i(advectDyeP.u.uAnchorParent, anchorInt);
-    setUniform1fIf(gl, advectDyeP.u.uDyeLock, lockArg);
-    if (rateArg !== null) setUniform1fIf(gl, advectDyeP.u.uAnchorRate, rateArg);
-    bindSoak(advectDyeP.u);
-    extraFn(advectDyeP.u, !!anchorInt);
-    rt.blit(targetFbo, dyeW, dyeH);
-    if (swapDye) dye.swap();
-  };
 
-  if (effDyeAdvect === 'semilag') {
-    runAdvectDye(dyeDt, dyeDissip, dyeOnly ? 0 : 1, dyeLock, anchorRate, bindDyeAdvectExtra, dye.write.fbo, true);
-  } else {
-    runAdvectDye(dt, 1.0, 0, 0, null, bindDyeAdvectExtra, dyeTmpFbo.fbo, false);
-
-    gl.useProgram(macCormackDyeP.prog);
-    gl.uniform1i(macCormackDyeP.u.uVelocity, dyeVelocity.attach(0));
-    gl.uniform1i(macCormackDyeP.u.uDye, dye.read.attach(1));
-    gl.uniform1i(macCormackDyeP.u.uDyeHat, dyeTmpFbo.attach(2));
-    gl.uniform2f(macCormackDyeP.u.uTexelSize, invDyeX, invDyeY);
-    gl.uniform1f(macCormackDyeP.u.uDt, dt);
-    bindAdvectVelExtent(macCormackDyeP.u);
-    gl.uniform1f(macCormackDyeP.u.uDissip, dyeDissip);
-    setUniform1fIf(gl, macCormackDyeP.u.uDyeLock, dyeLock);
-    setUniform1fIf(gl, macCormackDyeP.u.uAnchorRate, anchorRate);
-    bindSoak(macCormackDyeP.u);
-    bindDyeMacCormackExtra(macCormackDyeP.u);
+  if (dyeOnly || s.dyeAdvect === 'semilag') {
+    beginInkPass(s, advectDyeP, by, dye, null, dyeOnly ? 0.0 : dt, s.dyeDissip);
+    gl.uniform1i(advectDyeP.u.uAnchorParent, dyeOnly ? 0 : 1);
+    bindInkHold(gl, advectDyeP.u, s.dyeLock, s.anchorRate, soak, seepCap);
+    s.bindDyeAdvectExtra(advectDyeP.u, !dyeOnly);
     rt.blit(dye.write.fbo, dyeW, dyeH);
     dye.swap();
+    return;
   }
+  beginInkPass(s, advectDyeP, by, dye, null, dt, 1.0);
+  gl.uniform1i(advectDyeP.u.uAnchorParent, 0);
+  bindInkHold(gl, advectDyeP.u, 0, null, soak, seepCap);
+  s.bindDyeAdvectExtra(advectDyeP.u, false);
+  rt.blit(dyeTmpFbo.fbo, dyeW, dyeH);
+
+  beginInkPass(s, macCormackDyeP, by, dye, dyeTmpFbo, dt, s.dyeDissip);
+  bindInkHold(gl, macCormackDyeP.u, s.dyeLock, s.anchorRate, soak, seepCap);
+  s.bindDyeMacCormackExtra(macCormackDyeP.u);
+  rt.blit(dye.write.fbo, dyeW, dyeH);
+  dye.swap();
 }

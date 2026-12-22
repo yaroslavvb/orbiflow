@@ -15,9 +15,10 @@ function quintic01(t) {
   return p * p * p * (p * (p * 6 - 15) + 10);
 }
 
-function detailWeightNow(detailTimer, detailTau = 0.45) {
-  return quintic01(detailTimer / detailTau);
-}
+/** How long a window's own fine detail takes to come in, seconds: the same in the three windows. */
+export const DETAIL_TAU_S = 0.45;
+
+const detailWeightNow = (detailTimer) => quintic01(detailTimer / DETAIL_TAU_S);
 
 /**
  * A zoom child's shutter fade one frame on (the hyperbolic child's in fluid-gl-render.js bindHypChildDisplay, the
@@ -31,36 +32,36 @@ export function stepShutFade(cur, target) {
   return cur + (target - cur) * kFade;
 }
 
-export function lockFactorNow(detailTimer, detailTau = 0.45) {
-  const dw = detailWeightNow(detailTimer, detailTau);
+export function lockFactorNow(detailTimer) {
+  const dw = detailWeightNow(detailTimer);
   if (dw >= 0.25) return 0;
   const s = dw / 0.25;
   return 1 - s * s * (3 - 2 * s);
 }
 
-export function smoothCurlScale(blendAlpha, detailTimer = null, detailTau = 0.45) {
+export function smoothCurlScale(blendAlpha, detailTimer = null) {
   const b = Math.max(0, Math.min(1, blendAlpha));
   const sb = b * b * (3 - 2 * b);
-  return detailTimer === null ? sb : sb * (0.2 + 0.8 * detailWeightNow(detailTimer, detailTau));
+  return detailTimer === null ? sb : sb * (0.2 + 0.8 * detailWeightNow(detailTimer));
 }
 
-export function advanceBlend(state, dt, tau, detailTau = 0.45, targetThreshold = 0.001) {
+export function advanceBlend(state, dt, tau, targetThreshold) {
   if (!(dt > 0)) return;
   state.stateAge = Math.min(10, state.stateAge + dt);
   const k = 1 - Math.exp(-dt / tau);
   state.blendAlpha = Math.max(0, Math.min(1, state.blendAlpha + (state.targetBlend - state.blendAlpha) * k));
   if (state.targetBlend > targetThreshold) {
-    state.detailTimer = Math.min(detailTau, state.detailTimer + dt);
+    state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
   } else {
     state.detailTimer = Math.max(0, state.detailTimer - dt);
   }
 }
 
 /** Exponential blend ramp + detail-timer update during active syncWindow frame. */
-export function advanceEnterRamp(state, dt, tau, detailTau = 0.45) {
+export function advanceEnterRamp(state, dt, tau) {
   const k = dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
   state.blendAlpha = state.blendAlpha + (1 - state.blendAlpha) * k;
-  state.detailTimer = Math.min(detailTau, state.detailTimer + dt);
+  state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
 }
 
 /**
@@ -139,12 +140,12 @@ export function evaluateSyncGate(state, {
   sameDomainKey,
   dt,
   tau,
-  minDwellS = 0.45,
+  minDwellS,
   exitCooldownS = 0,
-  targetThreshold = 0.5,
-  fadeCutoff = 0.002,
-  fadeCompareInclusive = true,
-  clearValidOnFadeOut = true,
+  targetThreshold,
+  fadeCutoff,
+  fadeCompareInclusive,
+  clearValidOnFadeOut,
 }) {
   const wasActive = sameOrFamily && state.active;
   const reenterDwell = Math.max(minDwellS, exitCooldownS);
@@ -201,7 +202,7 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 /**
  * Shared zoom solver state, tuning, query getters, and invalidation shell.
  */
-export function createZoomState({ simRes, dyeRes, minDwellS, detailTau = 0.45, activeCutoff = 0.002 }) {
+export function createZoomState({ simRes, dyeRes, minDwellS, activeCutoff }) {
   const st = {
     valid: false,
     active: false,
@@ -249,7 +250,7 @@ export function createZoomState({ simRes, dyeRes, minDwellS, detailTau = 0.45, a
       isActive: () => rt.isReady() && st.active && st.valid && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
       blendWeight: () => (rt.isReady() && st.active && st.valid ? st.blendAlpha : 0),
-      detailWeight: () => (rt.isReady() && st.active && st.valid ? detailWeightNow(st.detailTimer, detailTau) : 0),
+      detailWeight: () => (rt.isReady() && st.active && st.valid ? detailWeightNow(st.detailTimer) : 0),
       dyeTex: () => { const d = rt.getFbos().dye; return d ? d.read : null; },
       lastWrittenFbo: rt.getLastFbo,
       setPerf: rt.setPerf,

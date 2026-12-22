@@ -6,7 +6,7 @@ import { flatZoomBase } from './plan-fluid-parts.js';
 import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate } from './stream-ink.js';
 import {
-  createZoomState, encodeSplatGain, evaluateSyncGate, lockFactorNow, smoothCurlScale, advanceBlend,
+  DETAIL_TAU_S, createZoomState, encodeSplatGain, evaluateSyncGate, lockFactorNow, smoothCurlScale, advanceBlend,
 } from './fluid-zoom-core.js';
 import { createZoomRuntime, createZoomFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
 import {
@@ -41,7 +41,6 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   const dev = devGiven || deviceView({ isPhone });
   const { SIM_RES, DYE_RES, DYE_PER_SIM, PRESSURE_ITERS } = flatZoomBase(dev, { dyeRes }, {});
   const BLEND_TAU = 0.28;
-  const DETAIL_TAU = 0.45;
   const MIN_DWELL_S = 0.55;
 
   const progs = {};
@@ -65,7 +64,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   splats.setRuntime(rt);
   const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
-  const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.005 });
+  const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   let originX = 0;
   let originY = 0;
   let span = 0;
@@ -164,7 +163,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     const pw = (parentTex && (parentTex.w || parentTex.width || parentTex.size)) || 0;
     const cs = smoothCurlScale(st.blendAlpha);
     bindZoomShiftExtras(gl, p.u, st, {
-      isVel, multiscale: st.multiscale, velBoxPx: ONE_SCALE.velBox, parentWidth: pw, parentCrisp: parentCrispNow(),
+      isVel, velBoxPx: ONE_SCALE.velBox, parentWidth: pw, parentCrisp: parentCrispNow(),
       simRes: SIM_RES, plain, curlScale: cs, cascadeCurlScale: cs, simTime,
     });
     bindSymUniforms(p.u);
@@ -311,9 +310,9 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       const fullShift = needReinit || Math.abs(shiftSimX) >= SIM_RES || Math.abs(shiftSimY) >= SIM_RES;
 
       if (!sameDomain) { loadDomainSyms(domain); st.blendAlpha = 0; st.detailTimer = 0; st.stateAge = 0; }
-      else { if (!wasActive || st.targetBlend <= 0.001) st.stateAge = 0; if (st.multiscale && octaveChanged) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU * 0.25); }
+      else { if (!wasActive || st.targetBlend <= 0.001) st.stateAge = 0; if (st.multiscale && octaveChanged) st.detailTimer = Math.min(st.detailTimer, DETAIL_TAU_S * 0.25); }
       st.targetBlend = nextBlend;
-      advanceBlend(st, dt, BLEND_TAU, DETAIL_TAU, 0.001);
+      advanceBlend(st, dt, BLEND_TAU, 0.001);
 
       st.domainKey = domain.key; originX = snapped.originX; originY = snapped.originY; span = snapped.span; st.active = true;
       if (!sameDomain) st.pendingTransition = { kind: 'init', prevSpan: wasValid ? prevSpanVal : 0, newSpan: span, abrupt: false };
@@ -340,28 +339,27 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       if (!rt.isReady() || !st.active || !st.valid || !(span > 0) || suppressedByMotion) return false;
       const ps = prepareZoomStep(st, {
         dt, clampDt: false, velFade, dyeFade, curlStrength, viscosity,
-        simRes: SIM_RES, blendTau: BLEND_TAU, detailTau: DETAIL_TAU, targetThreshold: 0.001,
+        simRes: SIM_RES, blendTau: BLEND_TAU, targetThreshold: 0.001,
         maxPressureIters: PRESSURE_ITERS, pressureIters, fadeAlphaCut: 0.005, fadeInclusive: false,
       });
       if (!ps) { st.blendAlpha = 0; st.active = false; return false; }
       gl.bindVertexArray(rt.vao);
       const { iters, vt, velDissip, dyeDissip } = ps;
       const invSpan = 1 / span;
-      const lockFrac = lockFactorNow(st.detailTimer, DETAIL_TAU);
+      const lockFrac = lockFactorNow(st.detailTimer);
       const anchorRate = anchorRateNow();
       const parentCrisp = parentCrispNow();
       const { vel } = rt.getFbos();
 
       sinceInk += dt;
       runZoomPdeStep({
-        gl, rt, progs, simRes: SIM_RES, dyeRes: DYE_RES, iters, dt, velDissip, dyeDissip,
+        gl, rt, progs, simW: SIM_RES, simH: SIM_RES, dyeW: DYE_RES, dyeH: DYE_RES, iters, dt, velDissip, dyeDissip,
         curlScale: smoothCurlScale(st.blendAlpha), vt,
         velLock: Math.min(0.85, (3.4 + 14.0 * lockFrac) * dt),
         dyeLock: Math.min(0.78, (anchorRate + 12.0 * lockFrac) * dt),
         anchorRate, seepRate: st.seepRate, seepCap: st.seepCap, simTime, dyeAdvect, multiscale: st.multiscale, useOneScaleVel: true,
         onOneScaleVel: () => runShiftInit(vel, parentVelTex, SIM_RES, 0, 0, true, true, parentDyeRes, simTime, null, true),
-        bindExtent: () => {},
-        bindAdvectVelExtent: (u) => { gl.uniform1f(u.uInvSpan, invSpan); },
+        bindExtent: (u) => setUniform1fIf(gl, u.uInvSpan, invSpan),
         bindVorticityExtra: (u) => {
           gl.uniform1i(u.uParentVel, parentVelTex.attach(3));
           gl.uniform2f(u.uOrigin, originX, originY);
