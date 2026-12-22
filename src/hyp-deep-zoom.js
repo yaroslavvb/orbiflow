@@ -268,6 +268,25 @@ export function deepCornerRadius(d, W, H) {
   return d && d.mode === 2 ? Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d))) : Infinity;
 }
 
+/** The plane's side of the horizon in a window W x H, as a closed path: by the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
+export function layDeepSide(ctx, d, W, H) {
+  const { nx, ny, h0Px, kap } = d, span = Math.hypot(W, H) + 8;
+  const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
+  const tx0 = ny, ty0 = -nx; // tangent along rim
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const s = -span + (2 * span * i) / steps;
+    const eps = kap > 0 && d.mode !== 4 && Math.abs(kap * s) < 0.99
+      ? (kap * s * s) / (1 + Math.sqrt(1 - kap * kap * s * s))
+      : 0;
+    const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
+  ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
+  ctx.closePath();
+}
+
 /** Screen angle (radians, y-down) of the tangent (v0, v1, v2) at local hyperboloid point p. */
 export function deepMarkAngle(d, v0, v1, v2, p) {
   if (d.mode === 2) {

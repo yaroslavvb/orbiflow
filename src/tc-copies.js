@@ -142,7 +142,7 @@ export function figureOf(kind, p0, M, shapes) {
 }
 
 /** A line of the plane by its unit normal, one of the two ways to say it. */
-function flatLine(at, dir) {
+export function flatLine(at, dir) {
   const l = Math.hypot(dir[0], dir[1]) || 1;
   return canonE(-dir[1] / l, dir[0] / l, (-dir[1] * at[0] + dir[0] * at[1]) / l);
 }
@@ -186,12 +186,13 @@ function commonStep(list, tol) {
 }
 
 /**
- * On the plane, every copy of the line within `reach` of the point `o`: [{ n, c, gap }…], gap the distance to the
- * next parallel one that the surface's slides give (0: they give none).
+ * The families of parallel lines that the surface makes of a line of the plane, each once: [{ n, c, gap, C }…], gap the
+ * distance to the next parallel one that the surface's slides give (0: they give none), c in [0, gap), C the motion that
+ * carries the line there.
  */
-export function flatCopies(grp, line, o, reach, lineDir = null) {
-  const scale = grp.scale || 1, tol = 1e-6 * scale, slides = grp.els.filter(isSlide), out = [], seen = new Set();
-  for (const C of grp.els) {
+export function lineFamilies(grp, line) {
+  const scale = grp.scale || 1, tol = 1e-6 * scale, els = grp.els || [], slides = els.filter(isSlide), out = [], seen = new Set();
+  for (const C of els) {
     const n0 = line.n, at = [n0[0] * line.c, n0[1] * line.c, 1], p = apply3(C, at), d = [-n0[1], n0[0]];
     const l = flatLine(p, [C[0] * d[0] + C[1] * d[1], C[3] * d[0] + C[4] * d[1]]);
     const gap = commonStep(slides.map((T) => l.n[0] * T[2] + l.n[1] * T[5]), tol);
@@ -200,11 +201,20 @@ export function flatCopies(grp, line, o, reach, lineDir = null) {
     const key = lineKey('E', { n: l.n, c }, scale);
     if (seen.has(key)) continue;
     seen.add(key);
+    out.push({ n: l.n, c, gap, C });
+  }
+  return out;
+}
+
+/** On the plane, every copy of the line within `reach` of the point `o`: [{ n, c, gap }…], gap as lineFamilies has it. */
+export function flatCopies(grp, line, o, reach, lineDir = null) {
+  const out = [];
+  for (const { n, c, gap, C } of lineFamilies(grp, line)) {
     const dir = lineDir ? [apply3(C, lineDir[0]), apply3(C, lineDir[1])] : null;
-    const mid = l.n[0] * o[0] + l.n[1] * o[1];
-    if (!(gap > 0)) { if (Math.abs(c - mid) <= reach) out.push({ n: l.n, c, gap: 0, ...(dir ? { dir } : null) }); continue; }
+    const mid = n[0] * o[0] + n[1] * o[1];
+    if (!(gap > 0)) { if (Math.abs(c - mid) <= reach) out.push({ n, c, gap: 0, ...(dir ? { dir } : null) }); continue; }
     const k0 = Math.ceil((mid - reach - c) / gap), k1 = Math.floor((mid + reach - c) / gap);
-    for (let k = k0; k <= k1 && out.length < 2000; k++) out.push({ n: l.n, c: c + k * gap, gap, ...(dir ? { dir } : null) });
+    for (let k = k0; k <= k1 && out.length < 2000; k++) out.push({ n, c: c + k * gap, gap, ...(dir ? { dir } : null) });
   }
   return out;
 }

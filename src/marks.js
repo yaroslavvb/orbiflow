@@ -810,7 +810,7 @@ function arrowSizeAt(opts, k, periodPx, x, y) {
   return size >= 1.1 ? size : 0;
 }
 /** Of `count` arrows, every how many-th is tried: a power of two, so that no more than `most` are. */
-const arrowStep = (count, most) => (count > most ? 1 << Math.ceil(Math.log2(count / most)) : 1);
+export const arrowStep = (count, most) => (count > most ? 1 << Math.ceil(Math.log2(count / most)) : 1);
 
 /** Surface coordinates for the dashes and arrows. The scene moves each origin along with its own line. */
 export function getHypLineAnchors(sc, model) {

@@ -16,7 +16,9 @@ import { mdot as mink } from './hyp.js';
 import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, squareTo, onH, fixOf, toMiddleH } from './tc-group.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
-import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
+import { homeSteps, slideOf } from './gen-names.js';
+import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
+import { layDeepSide } from './hyp-deep-zoom.js';
 import { nowMs } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
@@ -75,22 +77,7 @@ function applyOverlayClip(ctx, clip) {
   } else if (clip.type === 'rect') {
     ctx.rect(clip.x, clip.y, clip.w, clip.h);
   } else if (clip.type === 'deep') {
-    const { nx, ny, h0Px, kap } = clip.deep;
-    const span = Math.hypot(clip.W, clip.H) + 8;
-    const hcx = 0.5 * clip.W + nx * h0Px, hcy = 0.5 * clip.H + ny * h0Px;
-    const tx0 = ny, ty0 = -nx;
-    const steps = 24;
-    for (let i = 0; i <= steps; i++) {
-      const s = -span + (2 * span * i) / steps;
-      const eps = kap > 0 && clip.deep.mode !== 4 && Math.abs(kap * s) < 0.99
-        ? (kap * s * s) / (1 + Math.sqrt(1 - kap * kap * s * s))
-        : 0;
-      const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
-    ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
-    ctx.closePath();
+    layDeepSide(ctx, clip.deep, clip.W, clip.H);
   }
   ctx.clip();
   return true;
@@ -444,13 +431,8 @@ export function createTcOverlay(deps) {
   /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view. */
   function homeMotion(kind, d, grp, P, m) {
     if (kind === 'E') {
-      const V = m.st.view, det = V[0] * V[4] - V[1] * V[3];
-      if (!(Math.abs(det) > 1e-12) || !d.inv || d.rosette) return null;
-      // (the middle of the picture, in the plane's own coordinates)
-      const cx = (-V[4] * V[2] + V[1] * V[5]) / det, cy = (V[3] * V[2] - V[0] * V[5]) / det;
-      const dx = cx - grp.p0[0], dy = cy - grp.p0[1];
-      const i = Math.round(d.inv[0] * dx + d.inv[1] * dy), j = d.frieze ? 0 : Math.round(d.inv[2] * dx + d.inv[3] * dy);
-      return [1, 0, i * d.e1[0] + j * d.e2[0], 0, 1, i * d.e1[1] + j * d.e2[1], 0, 0, 1];
+      const steps = homeSteps(m, d, grp.p0);
+      return steps && slideOf(d, steps);
     }
     if (kind === 'S') {
       const V = P.view, c = [V[6], V[7], V[8]];           // (the point of the sphere in the middle of the globe)
@@ -632,17 +614,15 @@ export function createTcOverlay(deps) {
         u = [dx0 / l0, dy0 / l0];
         sMid = (mp.mid[0] - c0[0]) * u[0] + (mp.mid[1] - c0[1]) * u[1]; span = reachE * 1.4;
       } else {
-        const hG = geomOf(disc, 'hypGeom');
-        const baseHyp = hG ? (hG.chartId === 1 || hG.chartId === 4 ? (hG.SBase || hG.S || 200) : hG.chartId === 2 ? (hG.RpxBase || hG.Rpx || 200) : hG.chartId === 5 ? (((hG.RpxBase || hG.Rpx || 200) * (hG.originScale || 0)) / Math.max(1e-9, hG.Rpx || 1) || 200) : 0.5 * (hG.RpxBase || hG.Rpx || 200)) : 200;
-        period = hypArrowSpec(baseHyp, 0, spacingPx).periodH;
+        period = hypArrowSpec(hypBasePx(geomOf(disc, 'hypGeom')), 0, spacingPx).periodH;
         const q0 = onH(dir[0]), q1 = onH(dir[1]), foot = footH(l, q0);
         c0 = foot.c0; u = foot.d;
         sgn = mink(q1, u) < mink(q0, u) ? -1 : 1;
         sMid = Math.asinh(mink(mp.mid, u)); span = mp.reach + 1.5;
       }
       const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
-      const stepK = k1 - k0 + 1 > 96 ? (1 << Math.ceil(Math.log2((k1 - k0 + 1) / 96))) : 1;
-      for (let k = stepK > 1 ? Math.ceil(k0 / stepK) * stepK : k0; k <= k1; k += stepK) {
+      const stepK = arrowStep(k1 - k0 + 1, 96);
+      for (let k = Math.ceil(k0 / stepK) * stepK; k <= k1; k += stepK) {
         const s = k * period, q = lineAt(kind, c0, u, s), p = at(q);
         if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
         // (which way the line goes there, by two points beside it: on the plane they are measured from q)

@@ -2,7 +2,7 @@
 // so that highlighting a generator in yellow replaces its base mark instead of drawing both in the same position.
 
 import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
-import { walkOf, flatCopies } from './tc-copies.js';
+import { walkOf, flatLine, lineFamilies, flatCopies } from './tc-copies.js';
 import { isPort } from './marks.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
@@ -15,12 +15,6 @@ const normHLine = (n0, n1, n2) => {
   const l = 1 / Math.sqrt(Math.max(1e-300, n0 * n0 + n1 * n1 - n2 * n2));
   return [n0 * l, n1 * l, n2 * l];
 };
-
-function flatLineOf(at, dir) {
-  const l = Math.hypot(dir[0], dir[1]) || 1;
-  const x = -dir[1] / l, y = dir[0] / l, c = (-dir[1] * at[0] + dir[0] * at[1]) / l;
-  return x < -1e-7 || (Math.abs(x) <= 1e-7 && y < 0) ? { n: [-x, -y], c: -c } : { n: [x, y], c };
-}
 
 /** The copies of x that at most `steps` of the piece's own motions bring it to: x, and each other once. move(g, y): what g makes of a copy. */
 function copiesNear(x, faces, steps, move, same) {
@@ -68,7 +62,7 @@ export function createGenOmit(kind, grp, M) {
   let line = null;
   if (lineKind) {
     if (what.type === 'roto') line = centre;
-    else if (kind === 'E') line = flatLineOf(what.axis.at, what.axis.dir);
+    else if (kind === 'E') line = flatLine(what.axis.at, what.axis.dir);
     else line = what.axis.slice();
   }
 
@@ -101,28 +95,8 @@ export function createGenOmit(kind, grp, M) {
       }
     } else if (kind === 'E') {
       const all = flatCopies(grp, line, grp.p0, 0);
-      // Extract unique parallel families directly from grp.els when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
-      const src = all.length ? all : (() => {
-        const out = [], seen = new Set(), slides = (grp.els || []).filter((T) => Math.abs(T[0] - 1) < 1e-9 && Math.abs(T[1]) < 1e-9 && Math.abs(T[4] - 1) < 1e-9 && Math.hypot(T[2], T[5]) > 1e-9);
-        const tol = 1e-6 * (grp.scale || 1);
-        for (const C of grp.els || []) {
-          const n0 = line.n, at = [n0[0] * line.c, n0[1] * line.c, 1], p = apply3(C, at), d = [-n0[1], n0[0]];
-          const l = flatLineOf(p, [C[0] * d[0] + C[1] * d[1], C[3] * d[0] + C[4] * d[1]]);
-          let gap = 0;
-          for (const T of slides) {
-            let a = Math.abs(l.n[0] * T[2] + l.n[1] * T[5]), b = gap;
-            while (a > tol) { const r = b - a * Math.round(b / a); b = a; a = Math.abs(r); }
-            gap = b;
-          }
-          let c = l.c;
-          if (gap > 0) { c -= gap * Math.floor(c / gap); if (gap - c < tol) c = 0; }
-          const k = `${Math.round(l.n[0] * 7291)},${Math.round(l.n[1] * 7291)}|${Math.round(c / (1.3717e-4 * (grp.scale || 1)))}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          out.push({ n: l.n, c, gap });
-        }
-        return out;
-      })();
+      // Take the unique parallel families themselves when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
+      const src = all.length ? all : lineFamilies(grp, line);
       flatFamilies = [];
       const seenF = new Set();
       for (const f of src) {

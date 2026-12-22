@@ -20,6 +20,7 @@ import {
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
 } from './marks.js';
+import { layDeepSide } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
@@ -2099,24 +2100,7 @@ export function createDiscPaint2D() {
         if (G.deep.mode === 2) {
           ctx.rect(0, 0, W, H);
         } else {
-          // Clip cleanly against the local horizon line/arc without passing huge Rpx to ctx.arc.
-          const { nx, ny, h0Px, kap } = G.deep;
-          const span = Math.hypot(W, H) + 8;
-          const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
-          const tx0 = ny, ty0 = -nx; // tangent along rim
-          const steps = 24;
-          for (let i = 0; i <= steps; i++) {
-            const s = -span + (2 * span * i) / steps;
-            const eps = kap > 0 && G.deep.mode !== 4 && Math.abs(kap * s) < 0.99
-              ? (kap * s * s) / (1 + Math.sqrt(1 - kap * kap * s * s))
-              : 0;
-            const px = hcx + tx0 * s - nx * eps;
-            const py = hcy + ty0 * s - ny * eps;
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
-          ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
-          ctx.closePath();
+          layDeepSide(ctx, G.deep, W, H);
         }
       } else if (isUhp) ctx.rect(0, 0, W, G.y0);
       else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); }

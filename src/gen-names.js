@@ -206,15 +206,20 @@ function taggedPoints(m, sc, feats, byCut) {
   return out;
 }
 
-/** The symmetry (one that costs nothing) that brings the flat surface's own piece nearest the middle of the view: tc-over.js, homeMotion. */
-function homeE(m, d, p0) {
+/**
+ * How many steps along the two slides of a flat surface's domain (d.e1, d.e2) bring its own piece, whose point is p0,
+ * nearest the middle of the view; null where it has none (a rosette). A symmetry, and one that costs nothing.
+ */
+export function homeSteps(m, d, p0) {
   const V = m.st.view, det = V[0] * V[4] - V[1] * V[3];
   if (!(Math.abs(det) > 1e-12) || !d.inv || d.rosette) return null;
+  // (the middle of the picture, in the plane's own coordinates)
   const cx = (-V[4] * V[2] + V[1] * V[5]) / det, cy = (V[3] * V[2] - V[0] * V[5]) / det;
   const dx = cx - p0[0], dy = cy - p0[1];
-  const i = Math.round(d.inv[0] * dx + d.inv[1] * dy), j = d.frieze ? 0 : Math.round(d.inv[2] * dx + d.inv[3] * dy);
-  return i || j ? [1, 0, i * d.e1[0] + j * d.e2[0], 0, 1, i * d.e1[1] + j * d.e2[1], 0, 0, 1] : null;
+  return [Math.round(d.inv[0] * dx + d.inv[1] * dy), d.frieze ? 0 : Math.round(d.inv[2] * dx + d.inv[3] * dy)];
 }
+/** That many steps, as a motion of the plane. */
+export const slideOf = (d, [i, j]) => [1, 0, i * d.e1[0] + j * d.e2[0], 0, 1, i * d.e1[1] + j * d.e2[1], 0, 0, 1];
 
 /**
  * The namer of a surface's generators. `m`: the model; `base`: the surface's own piece, in whose frame the generators
@@ -237,7 +242,7 @@ export function createGenNamer(m, base, p0 = null) {
     toPic = (G) => mul3(Mi, mul3(G, M));
     oPic = apply3(Mi, o);
   } else if (kind === 'E') {
-    const Vi = P.Vi, V = invIso('E', Vi), h = homeE(m, base, o), hi = h ? invIso('E', h) : null;
+    const Vi = P.Vi, V = invIso('E', Vi), steps = homeSteps(m, base, o), h = steps && (steps[0] || steps[1]) ? slideOf(base, steps) : null, hi = h ? invIso('E', h) : null;
     toPic = (G) => { const Gh = h ? mul3(h, mul3(G, hi)) : G; return mul3(V, mul3(Gh, Vi)); };
     oPic = apply3(V, h ? apply3(h, o) : o);
   } else {
