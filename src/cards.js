@@ -1,8 +1,8 @@
 // cards.js — Lookup, person/field indexing, and cross-linking for the ⓘ info card data (`cards-data.js`).
 
 import { CARDS, PEOPLE } from './cards-data.js';
-import { parseSignature, classifySignature } from './signature.js';
-import { keyOfSig, nameOf, partingOf } from './describe.js';
+import { parseSignature, classifySignature, orderText } from './signature.js';
+import { keyOfSig, list, nameOf, partingOf, turnText, word } from './describe.js';
 import { LOOKS, BOARDS } from './famous.js';
 import { kindOf } from './kinds.js';
 
@@ -35,10 +35,7 @@ export const FIELDS = {
   music: 'Music', nature: 'Nature', everyday: 'Everyday things',
 };
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'];
-const word = (n) => (Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const list = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 
 // ------------------------------------------------------------------------------------------- which card a surface has
 let byKey = null;
@@ -133,9 +130,6 @@ export function factsOf(sig) {
   return { what: nameOf(sig), geometry, numbers, order: (cl.kind === 'S' || rosette) && Number.isInteger(cl.groupOrder) ? cl.groupOrder : null, flat: cl.kind === 'E', frieze: cl.kind === 'E' && cl.subtype === 'frieze', rosette };
 }
 
-const TURN = { 2: 'a half turn', 3: 'a third of a turn', 4: 'a quarter turn', 5: 'a fifth of a turn', 6: 'a sixth of a turn', 7: 'a seventh of a turn', 8: 'an eighth of a turn', 9: 'a ninth of a turn' };
-const turnOf = (n) => TURN[n] || `1/${n} of a turn`;
-const symOf = (p) => (p === Infinity ? '∞' : p >= 10 ? `(${p})` : String(p));
 /**
  * How a signature is read, symbol by symbol: [{ sym, text }], in the order the page writes it (handles, the points
  * the pattern turns about, open ends, mirrors with their corners, crosscaps). Like symbols are told once: 333 is
@@ -148,8 +142,8 @@ export function readingOf(sig) {
   try { const cl = classifySignature(sig); frieze = cl.kind === 'E' && cl.subtype === 'frieze'; rosette = cl.kind === 'E' && cl.subtype === 'rosette'; } catch { frieze = false; rosette = false; }
   if (rosette) {
     const n = orders.length ? orders[0] : mirrors.length && mirrors[0].length ? mirrors[0][0] : 1;
-    if (!mirrors.length && n >= 2) out.push({ sym: symOf(n), text: `A cone point: the pattern turns about it by ${turnOf(n)}.` });
-    else if (mirrors.length && n >= 2) out.push({ sym: '∗' + symOf(n), text: `A mirror with one corner, where ${word(n)} mirror lines cross.` });
+    if (!mirrors.length && n >= 2) out.push({ sym: orderText(n), text: `A cone point: the pattern turns about it by ${turnText(n)}.` });
+    else if (mirrors.length && n >= 2) out.push({ sym: '∗' + orderText(n), text: `A mirror with one corner, where ${word(n)} mirror lines cross.` });
     else if (mirrors.length) out.push({ sym: '∗', text: 'A mirror: the pattern is reflected in it, and the surface ends there.' });
     out.push({ sym: '•', text: out.length ? 'The dot: this point is kept and nothing repeats. The pattern is a rosette, and the surface runs out for ever.' : 'A dot alone: the whole plane, with no turn, no mirror and no repeat.' });
     return out;
@@ -159,13 +153,13 @@ export function readingOf(sig) {
   const seen = [];
   for (const p of orders) if (!seen.includes(p)) seen.push(p);
   for (const p of seen) {
-    const n = orders.filter((q) => q === p).length, sym = symOf(p).repeat(n);
+    const n = orders.filter((q) => q === p).length, sym = orderText(p).repeat(n);
     if (p === Infinity) {
       out.push({ sym, text: frieze
         ? (n === 1 ? 'The repeat along the strip, read as a turn about a point infinitely far off.' : `The repeat along the strip, read as a turn about a point infinitely far off: ${word(n)} such points, one on each side.`)
         : (n === 1 ? 'A cusp: a cone point drawn out to infinity, where the turn has no angle left.' : `${cap(word(n))} cusps: cone points drawn out to infinity, where the turn has no angle left.`) });
     } else {
-      out.push({ sym, text: n === 1 ? `A cone point: the pattern turns about it by ${turnOf(p)}.` : `${cap(word(n))} cone points: the pattern turns about each by ${turnOf(p)}.` });
+      out.push({ sym, text: n === 1 ? `A cone point: the pattern turns about it by ${turnText(p)}.` : `${cap(word(n))} cone points: the pattern turns about each by ${turnText(p)}.` });
     }
   }
   if (F) out.push({ sym: 'f'.repeat(F), text: F === 1 ? 'An open funnel: an end that flares out for ever.' : `${cap(word(F))} open funnels: ends that flare out for ever.` });
@@ -179,7 +173,7 @@ export function readingOf(sig) {
     if (inf === n) text = `A mirror with ${corners} at infinity, where its lines run side by side and never meet.`;
     else if (alike) text = inf ? `A mirror with ${corners}: at ${word(fin.length)} of them ${fin[0]} mirror lines cross, and ${inf === 1 ? 'one is' : word(inf) + ' are'} at infinity, where the lines never meet.` : `A mirror with ${corners}: at each, ${fin[0]} mirror lines cross.`;
     else text = `A mirror with ${corners}, where ${list(fin.map(String))} mirror lines cross${inf ? `, and ${inf === 1 ? 'one' : word(inf)} at infinity, where the lines never meet` : ''}.`;
-    out.push({ sym: '∗' + c.map(symOf).join(''), text });
+    out.push({ sym: '∗' + c.map(orderText).join(''), text });
   }
   if (hf) out.push({ sym: '|'.repeat(Math.min(hf, 3)), text: `${cap(word(hf))} gap${hf === 1 ? '' : 's'} in the mirror, each an end that flares out for ever.` });
   if (X) out.push({ sym: '×'.repeat(X), text: X === 1 ? 'A crosscap: a way round the surface that brings the pattern back as its mirror image.' : `${cap(word(X))} crosscaps: ways round the surface that bring the pattern back as its mirror image.` });

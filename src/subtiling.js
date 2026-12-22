@@ -34,6 +34,7 @@ import {
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
 import { famousOf, famousInfo } from './famous-shapes.js';
+import { orderText } from './signature.js';
 import { QUOTIENT_PALETTE } from './quotient-palette.js';
 
 export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE, SUB_EDGE_RIB, SUB_EDGE_WMAX };
@@ -97,12 +98,12 @@ function rigidPieces(tri, Ci) {
 }
 /** The mirror group a rigid surface is made of, by its sign, and how many of its triangles one triangle of the surface holds. */
 function rigidGroup(orders) {
-  const s = (n) => (n === Infinity ? '∞' : n >= 10 ? `(${n})` : String(n)), [a, b, c] = orders;
-  if (a === b && b === c) return { sign: `∗23${s(2 * a)}`, pieces: 6 };
+  const [a, b, c] = orders;
+  if (a === b && b === c) return { sign: `∗23${orderText(2 * a)}`, pieces: 6 };
   const apex = a === b ? 2 : b === c ? 0 : a === c ? 1 : -1;
-  if (apex < 0) return { sign: '∗' + [...orders].sort((p, q) => p - q).map(s).join(''), pieces: 1 };
+  if (apex < 0) return { sign: '∗' + [...orders].sort((p, q) => p - q).map(orderText).join(''), pieces: 1 };
   const p = orders[(apex + 1) % 3], r = orders[apex];
-  return { sign: `∗2${s(p)}${s(2 * r)}`, pieces: 2 };
+  return { sign: `∗2${orderText(p)}${orderText(2 * r)}`, pieces: 2 };
 }
 
 // ---- the fan: a hexagon cut from its middle to its corners and to the middles of its sides

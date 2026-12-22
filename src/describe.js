@@ -7,10 +7,11 @@ const WORDS = [
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
   'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four',
 ];
-const word = (n) => (Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
+/** a number in words, as far as twenty-four */
+export const word = (n) => (Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : String(n));
 const ord = (p) => (p === Infinity ? '∞' : String(p));
 /** a, b and c */
-const list = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+export const list = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** a mirror, two mirrors; an open funnel */
 const some = (n, one) => (n === 1 ? (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : word(n) + ' ' + one + 's');
 /** the arc; each of the two arcs */
@@ -18,7 +19,7 @@ const eachOf = (n, one) => (n === 1 ? 'the ' + one : `each of the ${word(n)} ${o
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const TURNS = { 2: 'a half turn', 3: 'a third of a turn', 4: 'a quarter turn', 5: 'a fifth of a turn', 6: 'a sixth of a turn', 7: 'a seventh of a turn', 8: 'an eighth of a turn', 9: 'a ninth of a turn' };
 /** a fifth of a turn; 1/12 of a turn */
-const turnText = (n) => TURNS[n] || `1/${n} of a turn`;
+export const turnText = (n) => TURNS[n] || `1/${n} of a turn`;
 
 /** What a signature holds, counted. */
 function partsOf(sig) {
