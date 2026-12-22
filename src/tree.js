@@ -883,7 +883,7 @@ function bandWindow(xHalf, slack, maxDen, coreZ) {
 function normalizeUhpFrustum(raw, geo) {
   if (!raw || !flag('uhp.frustumPrune')) return null;
   if (raw.band) return bandWindow(raw.xHalf, raw.slack, raw.maxDen, raw.coreZ || 0);
-  let cosA = 1, sinA = 0, xMin = -Infinity, xMax = Infinity, maxDen = Infinity, sh = 0, coreZ = 0;
+  let cosA = 1, sinA = 0, xMin = -Infinity, xMax = Infinity, maxDen, sh, coreZ = 0;
   if (Array.isArray(raw)) {
     xMin = Number.isFinite(raw[0]) ? raw[0] : -Infinity;
     xMax = Number.isFinite(raw[1]) ? raw[1] : Infinity;

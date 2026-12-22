@@ -246,12 +246,6 @@ export function horoFoot(q, X) { const Q = -mdot(q, X), k = 1 / Q, b = (1 - k * 
 export function horoFootTo(X, Y) { const k = -1 / mdot(X, Y); return [X[0] / 2 + k * Y[0], X[1] / 2 + k * Y[1], X[2] / 2 + k * Y[2]]; }
 /** The point of the line n nearest to the horocycle of X (the foot on n of the perpendicular from X's ideal point). */
 export function horoNearOn(n, X) { const s = mdot(X, n), k = 1 / Math.abs(s); return [(X[0] - s * n[0]) * k, (X[1] - s * n[1]) * k, (X[2] - s * n[2]) * k]; }
-/**
- * A point of the plane that tells the horocycle of X from every other (X -> that point is one to one, and near
- * horocycles give near points): for lists that must hold each horocycle once. (Not the horocycle's point nearest
- * the origin: two horocycles that touch at the origin share that one.)
- */
-export const horoMark = (X) => unitPt([X[0], X[1], X[2] + 1]);
 /** The frame at the point a of X's horocycle that heads along the horocycle with the horoball on its right. */
 export function horoFrame(a, X) { return frameAt(a, mcross(a, X)); }
 /**

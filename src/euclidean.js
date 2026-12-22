@@ -447,7 +447,7 @@ function layRigid(key) {
 /** A frieze: the strip of period L between the two open lines y = ±L/2. */
 function layFrieze(key, L) {
   const h = 0.5 * L;
-  let pointSites = [], bandSites = [], mirrorLines = [], glideLines = [], transLines = [], center = [0, 0];
+  let bandSites, pointSites = [], mirrorLines = [], glideLines = [], transLines = [], center = [0, 0];
   const openLines = [{ x: 0, y: h, tx: 1, ty: 0, side: 1 }, { x: 0, y: -h, tx: 1, ty: 0, side: -1 }];
   // the feature `top` on the upper open line and `bottom` on the lower one
   const openPair = (top, bottom = top, x = 0, xBottom = x) => [
