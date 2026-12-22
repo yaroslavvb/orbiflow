@@ -1,21 +1,21 @@
-// governor.js — adaptive reduced-quality tier governor for low-tier mobile GPUs and sustained GPU drops.
-// Zero per-frame allocations in `sample()` (500 ms throttled sampling, preallocated 6-bucket ring).
+// governor.js — adaptive reduced-quality tier governor for low-tier mobile GPUs and sustained GPU drops: which level of
+// quality the page draws at, 0 (`full`), 1 or 2, and when it changes. The device it goes by is governor-device.js, the last
+// three seconds of the skip meter are governor-window.js, and what it decides by device and by level is its plan,
+// src/plan-governor.js. Zero per-frame allocations in `sample()` (500 ms throttled sampling, preallocated 6-bucket ring).
 
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { readLocationPart } from './perf.js';
 import { setKnob, setKnobs, knobDefs } from './knobs.js';
-import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, deviceView } from './device-profile.js';
+import { createGovernorDevice } from './governor-device.js';
+import { createSkipWindow } from './governor-window.js';
 import {
-  tierPreset, levelLevers, reasons, baseIters, learnedTier, releaseReason, skipEvidence, windowTrigger, stepDownRate,
-  tierCeiling, motionCeiling, anticipatedTier,
+  levelLevers, reasons, baseIters, learnedTier, releaseReason, skipEvidence, windowTrigger, stepDownRate, tierCeiling, motionCeiling,
+  anticipatedTier,
 } from './plan-governor.js';
 
-// What device this is, and the class of its graphics card, are said in device-profile.js since Sun 13 Dec 2026: the
-// detection and the classification that stood here, word for word. They keep the names this module gave them.
-export { detectGovernorDevice, readGlRenderer, classifyGpu };
-// The governor's decisions by device and by level are its plan's, src/plan-governor.js, word for word (lane Q of the
-// levers' wave). tierPreset moved there whole and keeps the name this module gave it.
-export { tierPreset };
+// (the detection, the classification and the preset keep the names this module gave them)
+export { detectGovernorDevice, readGlRenderer, classifyGpu } from './device-profile.js';
+export { tierPreset } from './plan-governor.js';
 
 defineFlag('perf.governor', true, {
   desc: 'Adaptive reduced-quality tier governor for low-tier mobile GPUs and sustained GPU drops',
@@ -45,449 +45,265 @@ export const GOVERNOR_CONSTANTS = Object.freeze({
   THRASH_GUARD_WINDOW_MS: 6500,
 });
 
-// (what a lever of the plan that reads nothing of s is handed)
+// (what a lever of the plan that reads nothing but the device is handed)
 const NO_FACTS = Object.freeze({});
 
 const defaultNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
+/** The level a word asks for, { mode, tier }, `auto` among them; null where it says none. */
+function levelOf(word) {
+  const s = String(word).trim().toLowerCase();
+  if (s === 'auto') return { mode: 'auto', tier: null };
+  return s === '0' || s === '1' || s === '2' ? { mode: 'manual', tier: Number(s) } : null;
+}
+
 /** Parse `?tier=auto|0|1|2` from `search` and `hash` (hash overrides search, matching flags.js/knobs.js). */
 export function parseTierConfig(search = readLocationPart('search'), hash = readLocationPart('hash')) {
-  const out = { mode: 'auto', tier: null, explicit: false };
-  const applyRaw = (raw) => {
-    if (raw == null) return;
-    const s = String(raw).trim().toLowerCase();
-    if (s === 'auto') {
-      out.mode = 'auto'; out.tier = null; out.explicit = true;
-    } else if (s === '0' || s === '1' || s === '2') {
-      out.mode = 'manual'; out.tier = Number(s); out.explicit = true;
-    }
-  };
+  let out = { mode: 'auto', tier: null, explicit: false };
   for (const [raw, prefix] of [[search, /^\?/], [hash, /^#/]]) {
-    const str = String(raw || '').replace(prefix, '');
-    if (str) for (const v of new URLSearchParams(str).getAll('tier')) applyRaw(v);
+    for (const v of new URLSearchParams(String(raw || '').replace(prefix, '')).getAll('tier')) {
+      const asked = levelOf(v);
+      if (asked) out = { ...asked, explicit: true };
+    }
   }
   return out;
 }
 
-function parseLiveTierArg(next) {
-  if (next === 0 || next === 1 || next === 2) return { ok: true, mode: 'manual', tier: next };
-  if (typeof next === 'string') {
-    const s = next.trim().toLowerCase();
-    if (s === 'auto') return { ok: true, mode: 'auto', tier: null };
-    if (s === '0' || s === '1' || s === '2') return { ok: true, mode: 'manual', tier: Number(s) };
+/** What sets the knobs of a level (levelLevers) on this device: with `opts.knobs`, or the page's own knobs. */
+function createTierKnobs(opts, device) {
+  const api = {
+    setKnob: typeof opts.knobs?.setKnob === 'function' ? opts.knobs.setKnob : setKnob,
+    setKnobs: typeof opts.knobs?.setKnobs === 'function' ? opts.knobs.setKnobs : setKnobs,
+    knobDefs: typeof opts.knobs?.knobDefs === 'function' ? opts.knobs.knobDefs : knobDefs,
+  };
+  const defsNow = () => { try { return api.knobDefs(); } catch { return null; } };
+
+  // The base of the pressure solver's turns: the caller's, else the knob's own, else the plan's.
+  function basePressureIters() {
+    if (Number.isFinite(opts.baseIters) && opts.baseIters > 0) return opts.baseIters;
+    const def = defsNow()?.['fluid.pressureIters']?.def;
+    return Number.isFinite(def) ? def : baseIters(device.view, NO_FACTS);
   }
-  return { ok: false };
+
+  return function setKnobsOf(tier) {
+    const preset = levelLevers(device.view, { tier, baseIters: basePressureIters() });
+    const defs = defsNow();
+    if (defs && !Object.prototype.hasOwnProperty.call(defs, 'fluid.cuspCadence')) delete preset['fluid.cuspCadence'];
+    try {
+      api.setKnobs(preset);
+    } catch {
+      for (const [name, val] of Object.entries(preset)) {
+        try { api.setKnob(name, val); } catch { /* ignore unknown knob */ }
+      }
+    }
+  };
 }
 
 /** Create the adaptive reduced-quality tier governor instance. */
 export function createGovernor(opts = {}) {
   const C = GOVERNOR_CONSTANTS;
   const nowFn = typeof opts.now === 'function' ? opts.now : defaultNow;
-  const getGl = typeof opts.getGl === 'function' ? opts.getGl : null;
+  const timeOf = (t) => (Number.isFinite(t) ? t : nowFn());
   const onTierChange = typeof opts.onTierChange === 'function' ? opts.onTierChange : null;
-  const knobsApi = {
-    setKnob: typeof opts.knobs?.setKnob === 'function' ? opts.knobs.setKnob : setKnob,
-    setKnobs: typeof opts.knobs?.setKnobs === 'function' ? opts.knobs.setKnobs : setKnobs,
-    knobDefs: typeof opts.knobs?.knobDefs === 'function' ? opts.knobs.knobDefs : knobDefs,
-  };
+  const device = createGovernorDevice(opts);
+  const setKnobsOf = createTierKnobs(opts, device);
+  const win = createSkipWindow(C), { look } = win;
 
-  const detected = (opts.isPhone === undefined || opts.isTouch === undefined)
-    ? detectGovernorDevice()
-    : { isPhone: !!opts.isPhone, isTouch: !!opts.isTouch, maxTextureSize: 0, highResTablet: false };
-  const isPhone = opts.isPhone !== undefined ? !!opts.isPhone : detected.isPhone;
-  const isTouch = opts.isTouch !== undefined ? (!!opts.isTouch || isPhone) : (detected.isTouch || isPhone);
-  let maxTextureSize = Number.isFinite(opts.maxTextureSize) ? Number(opts.maxTextureSize) : (detected.maxTextureSize || 0);
-  let highResTablet = opts.highResTablet !== undefined ? !!opts.highResTablet : !!detected.highResTablet;
-  let touchActive = false;
-  const effectiveIsTouch = () => isTouch || touchActive;
-  const deviceCtx = () => ({ isPhone, isTouch: effectiveIsTouch(), maxTextureSize, highResTablet });
-
-  const resolveBaseIters = () => {
-    if (Number.isFinite(opts.baseIters) && opts.baseIters > 0) return opts.baseIters;
-    try {
-      const def = knobsApi.knobDefs()?.['fluid.pressureIters']?.def;
-      if (Number.isFinite(def)) return def;
-    } catch { /* fallback */ }
-    return baseIters(devView, NO_FACTS);
-  };
-
-  let renderer = typeof opts.renderer === 'string' ? opts.renderer.trim() : '';
-  let glProbed = typeof opts.renderer === 'string' || !getGl;
-  const probeGlContext = () => {
-    const gl = getGl();
-    if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return false;
-    renderer = readGlRenderer(gl);
-    if (!maxTextureSize) maxTextureSize = readMaxTexSize(gl);
-    glProbed = true;
-    return true;
-  };
-  if (!glProbed) probeGlContext();
-
-  let gpuInfo = classifyGpu(renderer, deviceCtx());
-  // The device as the levers of src/plan-governor.js are handed it (src/device-profile.js deviceView): the two flags
-  // as this governor holds them, a touch that lasts included, under the class it goes by now. Made again wherever one
-  // of those is set (the profile, the touch), so that no lever's call makes one.
-  const viewNow = () => deviceView(deviceCtx(), gpuInfo.gpuClass);
-  let devView = viewNow();
-  const urlCfg = parseTierConfig(
-    opts.search !== undefined ? opts.search : readLocationPart('search'),
-    opts.hash !== undefined ? opts.hash : readLocationPart('hash'),
-  );
-
-  let tier = 0, mode = 'auto', reason = 'init', transitions = 0, dropCount = 0;
-  let latched = false, cooldownUntil = 0, recentGpuSkipPct = 0;
-
-  // Preallocated 6-bucket sliding window (zero per-frame allocations)
-  const CAP = C.WINDOW_BUCKETS;
-  const bFrames = new Int32Array(CAP);
-  const bDenom = new Int32Array(CAP);
-  const bSkips = new Int32Array(CAP);
-  const bGpuSkips = new Int32Array(CAP);
-  const bClockSkips = new Int32Array(CAP);
-  let ringHead = 0, ringCount = 0, calmFrames = 0;
-  // (what the levers of a sample are handed, and what one gives: records kept here and filled at each sample)
-  const skipEvidenceIn = { curBy: '', dShown: 0, dFrames: 0, dClockSkips: 0, dGpuShownSkips: 0, dSkips: 0 };
-  const skipEvidenceOut = {
-    byShown: false, byHandover: false, touchNow: false, isDesktopIgpu: false, allowClock: false,
-    bucketDenom: 0, bucketClockSkips: 0, bucketGpuSkips: 0,
-  };
-  const windowTriggerIn = { byShown: false, touchNow: false, isDesktopIgpu: false, byHandover: false, winClockSkips: 0 };
-  const stepDownRateIn = { byShown: false, C, isDesktopIgpu: false };
-  const tierCeilingIn = { gpuSkipRate: 0, C, gpuInfo: null, isFluid: true };
-
-  let baselineSynced = true;
-  let prevFrames = 0, prevShown = 0, prevSkips = 0, prevGpuShownSkips = 0, prevClockSkips = 0;
-  let prevBy = '', lastSampleAt = -Infinity, graceUntil = -Infinity, suppressUntil = -Infinity;
-
+  // The level, how it came to be, and what the governor's own steps down have cost: two of them latch it.
+  let tier = 0, mode = 'auto', reason = 'init', transitions = 0;
+  let dropCount = 0, latched = false, cooldownUntil = 0;
+  // No look before these: a second after a switch, and a while across a zoom's or a chart's transition.
+  let graceUntil = -Infinity, suppressUntil = -Infinity;
+  // The view in motion (`curWorkloadKey`), the levels that hard ones were left at, and the motions that flipped the level.
   const hardWorkloads = new Map();
-  let curWorkloadKey = '';
-  let lastMotionAt = -Infinity, suppressLearnedUntil = -Infinity;
+  let curWorkloadKey = '', lastMotionAt = -Infinity, suppressLearnedUntil = -Infinity;
   let motionFlipWindowStart = -Infinity, motionFlipCount = 0;
-  const recentAutoTransitions = [];
   let anticipatedDuringMotion = false, motionOnlyDrop = false;
+  // When the governor moved the level of its own accord, lately: two such moves are enough (THRASH_GUARD_WINDOW_MS).
+  const recentAutoTransitions = [];
+
+  /** The level stands where it is: somebody holds it, the card's class locks it, or the governor is off. */
+  const isHeld = () => mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true;
 
   function pruneAutoTransitions(ts) {
     const cutoff = ts - C.THRASH_GUARD_WINDOW_MS;
-    while (recentAutoTransitions.length > 0 && recentAutoTransitions[0] < cutoff) {
-      recentAutoTransitions.shift();
-    }
+    while (recentAutoTransitions.length > 0 && recentAutoTransitions[0] < cutoff) recentAutoTransitions.shift();
     return recentAutoTransitions.length;
   }
 
-  function noteAutoTransition(ts) {
-    if (!Number.isFinite(ts)) return;
-    pruneAutoTransitions(ts);
-    recentAutoTransitions.push(ts);
-  }
+  // ---- the level
 
-  function clearRing() {
-    ringHead = 0; ringCount = 0;
-    bFrames.fill(0); bDenom.fill(0); bSkips.fill(0); bGpuSkips.fill(0); bClockSkips.fill(0);
-  }
-
-  function resetRingState({ resetPct = false, unsync = false } = {}) {
-    clearRing();
-    calmFrames = 0;
-    if (resetPct) recentGpuSkipPct = 0;
-    if (unsync) { baselineSynced = false; lastSampleAt = -Infinity; }
-  }
-
-  function saveBaseline(frames, shown, skips, gpuShown, clockSkips, by, ts) {
-    prevFrames = frames; prevShown = shown; prevSkips = skips;
-    prevGpuShownSkips = gpuShown; prevClockSkips = clockSkips;
-    prevBy = by; lastSampleAt = ts;
-  }
-
-  // (what learnedTier is handed: a record kept here and filled before each call)
-  const learnedTierIn = { tier: 0, gpuInfo: null };
-
-  function recordWorkloadTier() {
-    if (!curWorkloadKey) return;
-    const prevLearned = hardWorkloads.get(curWorkloadKey) || 0;
-    learnedTierIn.tier = tier;
-    learnedTierIn.gpuInfo = gpuInfo;
-    const nextLearned = learnedTier(devView, learnedTierIn);
-    if (nextLearned > prevLearned) hardWorkloads.set(curWorkloadKey, nextLearned);
-  }
-
-  function bumpMotionFlip(ts, countOnExpire) {
-    if (motionFlipWindowStart <= -Infinity || ts - motionFlipWindowStart > 30000) {
-      motionFlipWindowStart = ts;
-      motionFlipCount = countOnExpire;
-    } else {
-      motionFlipCount += 1;
-    }
-  }
-
-  // (what levelLevers is handed: a record kept here and filled before each call)
-  const levelLeversIn = { tier: 0, baseIters: 0 };
-
-  function applyKnobsForTier(targetTier) {
-    levelLeversIn.tier = targetTier;
-    levelLeversIn.baseIters = resolveBaseIters();
-    const preset = levelLevers(devView, levelLeversIn);
-    let defs;
-    try { defs = knobsApi.knobDefs(); } catch { defs = null; }
-    const patch = {};
-    for (const [name, val] of Object.entries(preset)) {
-      if (name === 'fluid.cuspCadence' && defs && !Object.prototype.hasOwnProperty.call(defs, name)) continue;
-      patch[name] = val;
-    }
-    try {
-      knobsApi.setKnobs(patch);
-    } catch {
-      for (const [name, val] of Object.entries(patch)) {
-        try { knobsApi.setKnob(name, val); } catch { /* ignore unknown knob */ }
-      }
-    }
-  }
-
-  // (what reasons is handed: a record kept here and filled before each call)
-  const reasonsIn = { autoReason: null };
-
-  function resolveAutoState(autoReason = null) {
-    if (flag('perf.governor') !== true) return { tier: 0, mode: 'locked', reason: 'flag-disabled' };
-    reasonsIn.autoReason = autoReason;
+  /** What the page is told of it. */
+  function snapshot() {
+    maybeProbeGl();
+    const { gpuInfo } = device;
     return {
-      tier: gpuInfo.startTier,
-      mode: gpuInfo.locked ? 'locked' : 'auto',
-      reason: reasons(devView, reasonsIn).reason,
+      tier, mode, gpuClass: gpuInfo.gpuClass, renderer: device.renderer, reason,
+      floorTier: gpuInfo.floorTier, maxTier: gpuInfo.maxTier, recentGpuSkipPct: win.skipPct,
+      transitions, latched, learnedMotionTier: learnedHere(), motionAnticipated: anticipatedDuringMotion,
+      touchActive: device.touchActive, isTouch: device.isTouch(),
     };
   }
 
-  if (urlCfg.mode === 'manual' && urlCfg.tier !== null) {
-    tier = urlCfg.tier; mode = 'manual'; reason = 'url-tier';
-    applyKnobsForTier(tier);
-  } else {
-    ({ tier, mode, reason } = resolveAutoState());
-    if (tier !== 0 || urlCfg.explicit) applyKnobsForTier(tier);
-  }
-
-  function maybeProbeGl() {
-    if (glProbed || !getGl || !probeGlContext()) return false;
-    const nextInfo = classifyGpu(renderer, deviceCtx());
-    const changedClass = nextInfo.gpuClass !== gpuInfo.gpuClass || nextInfo.maxTier !== gpuInfo.maxTier;
-    gpuInfo = nextInfo;
-    devView = viewNow();
-    if (changedClass && mode !== 'manual' && transitions === 0) {
-      const prevTier = tier;
-      ({ tier, mode, reason } = resolveAutoState());
-      if (tier !== prevTier) {
-        applyKnobsForTier(tier);
-        onTierChange?.(snapshot());
-      }
-    }
+  // The level is another one: its knobs are set, and the page is told.
+  function showTier() {
+    setKnobsOf(tier);
+    onTierChange?.(snapshot());
     return true;
   }
 
-  function snapshot() {
-    maybeProbeGl();
-    const learnedMotionTier = curWorkloadKey && hardWorkloads.has(curWorkloadKey) ? hardWorkloads.get(curWorkloadKey) : 0;
-    return {
-      tier, mode, gpuClass: gpuInfo.gpuClass, renderer, reason,
-      floorTier: gpuInfo.floorTier, maxTier: gpuInfo.maxTier, recentGpuSkipPct,
-      transitions, latched, learnedMotionTier, motionAnticipated: anticipatedDuringMotion,
-      touchActive, isTouch: effectiveIsTouch(),
-    };
+  // The governor's own move of the level, by what it saw or learned: counted, timed, and with a window begun again.
+  function moveTo(next, why, ts) {
+    tier = next; reason = why; transitions++;
+    pruneAutoTransitions(ts);
+    recentAutoTransitions.push(ts);
+    win.reset();
+    return showTier();
+  }
+
+  // The level the device starts at (`autoReason`: why it is asked for again).
+  function startTier(autoReason = null) {
+    if (flag('perf.governor') !== true) {
+      tier = 0; mode = 'locked'; reason = 'flag-disabled';
+      return;
+    }
+    const { gpuInfo } = device;
+    tier = gpuInfo.startTier;
+    mode = gpuInfo.locked ? 'locked' : 'auto';
+    reason = reasons(device.view, { autoReason }).reason;
+  }
+
+  // The level somebody asked for, or let go (`prevTier`: the one before): its knobs are set in any case.
+  function settleTier(prevTier) {
+    if (tier === prevTier) { setKnobsOf(tier); return; }
+    transitions++;
+    showTier();
+  }
+
+  // Asks a context for the card's name, until one answers. If nothing has moved the level yet, it starts where the class does.
+  function maybeProbeGl() {
+    if (!device.probe() || !device.take(device.classify()) || mode === 'manual' || transitions !== 0) return;
+    const prevTier = tier;
+    startTier();
+    if (tier !== prevTier) showTier();
   }
 
   function setTier(next) {
     maybeProbeGl();
-    const parsed = parseLiveTierArg(next);
-    if (!parsed.ok) return snapshot();
+    const asked = typeof next === 'number' || typeof next === 'string' ? levelOf(next) : null;
+    if (!asked) return snapshot();
 
     const prevTier = tier;
-    resetRingState({ resetPct: true });
+    win.reset({ resetPct: true });
     motionOnlyDrop = false;
-
-    if (parsed.mode === 'manual') {
-      mode = 'manual'; tier = parsed.tier; reason = 'manual';
+    if (asked.mode === 'manual') {
+      ({ tier, mode } = asked);
+      reason = 'manual';
     } else {
       dropCount = 0; latched = false; cooldownUntil = 0; suppressUntil = -Infinity;
       hardWorkloads.clear(); suppressLearnedUntil = -Infinity;
       motionFlipWindowStart = -Infinity; motionFlipCount = 0; anticipatedDuringMotion = false;
       recentAutoTransitions.length = 0;
-      const autoReason = releaseReason(devView, NO_FACTS);
-      ({ tier, mode, reason } = resolveAutoState(autoReason));
+      startTier(releaseReason(device.view, NO_FACTS));
     }
-    applyKnobsForTier(tier);
-    if (tier !== prevTier) {
-      transitions++;
-      onTierChange?.(snapshot());
-    }
+    settleTier(prevTier);
     return snapshot();
   }
 
-  function resetWindow(t = nowFn()) {
-    const ts = Number.isFinite(t) ? t : nowFn();
-    resetRingState({ resetPct: true, unsync: true });
-    graceUntil = Math.max(graceUntil, ts + C.GRACE_MS);
+  // ---- a look at the meter
+
+  function resetWindow(t) {
+    win.reset({ resetPct: true, unsync: true });
+    graceUntil = Math.max(graceUntil, timeOf(t) + C.GRACE_MS);
   }
 
   /** Suppress motion/skip downgrades for `ms` (default 1500 ms) across zoom/orbifold/chart transitions. */
-  function suppressMotionAdaptation(ms = C.TRANSITION_SUPPRESS_MS, t = nowFn()) {
-    const ts = Number.isFinite(t) ? t : nowFn();
-    const dur = Number.isFinite(ms) && ms > 0 ? ms : 0;
-    suppressUntil = Math.max(suppressUntil, ts + dur);
-    resetRingState({ resetPct: true, unsync: true });
+  function suppressMotionAdaptation(ms = C.TRANSITION_SUPPRESS_MS, t) {
+    suppressUntil = Math.max(suppressUntil, timeOf(t) + (Number.isFinite(ms) && ms > 0 ? ms : 0));
+    win.reset({ resetPct: true, unsync: true });
   }
 
+  /** One look at the skip meter, at most every half second. Gives whether it moved the level. */
   function sample(t, syncMon, { isFluid = true } = {}) {
-    if (!glProbed) maybeProbeGl();
-    if (mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true || !syncMon) return false;
-
-    const ts = Number.isFinite(t) ? t : nowFn();
-    if (ts < graceUntil || ts < suppressUntil) return false;
-    if (baselineSynced && lastSampleAt > -Infinity && ts - lastSampleAt < C.SAMPLE_INTERVAL_MS) return false;
-
+    maybeProbeGl();
+    if (isHeld() || !syncMon) return false;
+    const ts = timeOf(t);
+    if (ts < graceUntil || ts < suppressUntil || win.isEarly(ts)) return false;
     const st = typeof syncMon.stats === 'function' ? syncMon.stats() : syncMon;
-    if (!st) return false;
+    if (!st || !win.read(st, ts)) return false;
 
-    const curFrames = st.frames | 0;
-    const curShown = st.shown | 0;
-    const curSkips = st.skips | 0;
-    const curGpuShown = Number.isFinite(st.gpuShownSkips) ? (st.gpuShownSkips | 0) : (st.inTimeSkips | 0);
-    const curClockSkips = Number.isFinite(st.clockSkips)
-      ? (st.clockSkips | 0)
-      : (st.causes && Number.isFinite(st.causes.clock) ? (st.causes.clock | 0) : 0);
-    const curBy = typeof st.by === 'string' ? st.by : '';
-
-    if (!baselineSynced) {
-      saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
-      baselineSynced = true;
-      return false;
-    }
-
-    // Handle syncMon.reset() cleanly without negative deltas.
-    if (curFrames < prevFrames || curSkips < prevSkips || curShown < prevShown || curClockSkips < prevClockSkips) {
-      saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
-      resetRingState();
-      return false;
-    }
-
-    if ((prevBy && curBy && curBy !== prevBy) || (lastSampleAt > -Infinity && ts - lastSampleAt > C.STALE_GAP_MS)) {
-      clearRing();
-    }
-
-    const dFrames = curFrames - prevFrames;
-    const dShown = curShown - prevShown;
-    const dSkips = curSkips - prevSkips;
-    // vsync.js can decrement gpuShownSkips by 1 when a late/heavy witness merges into an existing skip.
-    const dGpuShownSkips = curGpuShown > prevGpuShownSkips ? curGpuShown - prevGpuShownSkips : 0;
-    const dClockSkips = curClockSkips > prevClockSkips ? curClockSkips - prevClockSkips : 0;
-
-    saveBaseline(curFrames, curShown, curSkips, curGpuShown, curClockSkips, curBy, ts);
-    if (dFrames <= 0 && dShown <= 0) return false;
-
-    skipEvidenceIn.curBy = curBy;
-    skipEvidenceIn.dShown = dShown;
-    skipEvidenceIn.dFrames = dFrames;
-    skipEvidenceIn.dClockSkips = dClockSkips;
-    skipEvidenceIn.dGpuShownSkips = dGpuShownSkips;
-    skipEvidenceIn.dSkips = dSkips;
-    const {
-      byShown, byHandover, touchNow, isDesktopIgpu, allowClock, bucketDenom, bucketClockSkips, bucketGpuSkips,
-    } = skipEvidence(devView, skipEvidenceIn, skipEvidenceOut);
-
-    bFrames[ringHead] = dFrames;
-    bDenom[ringHead] = bucketDenom;
-    bSkips[ringHead] = dSkips;
-    bGpuSkips[ringHead] = bucketGpuSkips;
-    bClockSkips[ringHead] = bucketClockSkips;
-    ringHead = (ringHead + 1) % CAP;
-    if (ringCount < CAP) ringCount++;
-
-    let winFrames = 0, winDenom = 0, winGpuSkips = 0, winClockSkips = 0;
-    for (let i = 0; i < ringCount; i++) {
-      winFrames += bFrames[i];
-      winDenom += bDenom[i];
-      winGpuSkips += bGpuSkips[i];
-      winClockSkips += bClockSkips[i];
-    }
-
-    windowTriggerIn.byShown = byShown;
-    windowTriggerIn.touchNow = touchNow;
-    windowTriggerIn.isDesktopIgpu = isDesktopIgpu;
-    windowTriggerIn.byHandover = byHandover;
-    windowTriggerIn.winClockSkips = winClockSkips;
-    const canTrigger = windowTrigger(devView, windowTriggerIn);
-    const gpuSkipRate = canTrigger && winDenom > 0 ? winGpuSkips / winDenom : 0;
-    const clockSkipRate = allowClock && winDenom > 0 ? winClockSkips / winDenom : 0;
-    recentGpuSkipPct = Math.round(Math.max(gpuSkipRate, clockSkipRate) * 10000) / 100;
-
-    stepDownRateIn.byShown = byShown;
-    stepDownRateIn.isDesktopIgpu = isDesktopIgpu;
-    const stepDownThresh = stepDownRate(devView, stepDownRateIn);
-    tierCeilingIn.gpuSkipRate = gpuSkipRate;
-    tierCeilingIn.gpuInfo = gpuInfo;
-    tierCeilingIn.isFluid = isFluid;
-    const effMaxTier = tierCeiling(devView, tierCeilingIn);
-    const minWindowSkips = winFrames < C.MIN_WINDOW_FRAMES ? C.WARMUP_MIN_GPU_SKIPS : C.MIN_WINDOW_GPU_SKIPS;
-    const gpuTriggered = winGpuSkips >= minWindowSkips && gpuSkipRate >= stepDownThresh;
-    const clockTriggered = allowClock && winClockSkips >= minWindowSkips && clockSkipRate >= C.STEP_DOWN_CLOCK_RATE;
-
-    // Fast Step-Down (includes early warmup tripwire at 20-59 frames / >= 3 skips)
-    if (canTrigger && tier < effMaxTier && winFrames >= C.WARMUP_MIN_FRAMES && (gpuTriggered || clockTriggered)) {
-      const nextTier = tier + 1;
-      const extreme = nextTier > gpuInfo.maxTier;
-      tier = nextTier;
-      motionOnlyDrop = false;
-      transitions++;
-      dropCount = extreme ? Math.max(dropCount + 1, C.LATCH_DROPS) : (dropCount + 1);
-      cooldownUntil = ts + (dropCount >= C.LATCH_DROPS ? C.COOLDOWN_DROP2_MS : C.COOLDOWN_DROP1_MS);
-      if (dropCount >= C.LATCH_DROPS) latched = true;
-      reason = extreme ? 'gpu-skips-extreme' : (byShown ? 'gpu-skips' : (clockTriggered && !gpuTriggered ? 'clock-skips' : 'handover-skips'));
-      recordWorkloadTier();
-      noteAutoTransition(ts);
-      resetRingState();
-      applyKnobsForTier(tier);
-      onTierChange?.(snapshot());
-      return true;
-    }
-
-    // Track continuous calm motion for Slow Step-Up
-    if (tier > gpuInfo.floorTier) {
-      calmFrames = gpuSkipRate < C.STEP_UP_MAX_RATE ? calmFrames + dFrames : 0;
-      if (!latched && ts >= cooldownUntil && calmFrames >= C.STEP_UP_CALM_FRAMES && gpuSkipRate < C.STEP_UP_MAX_RATE && pruneAutoTransitions(ts) < 2) {
-        tier -= 1;
-        transitions++;
-        reason = 'calm-recovery';
-        suppressLearnedUntil = Math.max(suppressLearnedUntil, ts + 8000);
-        if (tier <= gpuInfo.floorTier && curWorkloadKey) hardWorkloads.delete(curWorkloadKey);
-        noteAutoTransition(ts);
-        resetRingState();
-        applyKnobsForTier(tier);
-        onTierChange?.(snapshot());
-        return true;
-      }
-    } else {
-      calmFrames = 0;
-    }
-    return false;
+    skipEvidence(device.view, look, look);
+    win.add();
+    look.gpuInfo = device.gpuInfo;
+    look.isFluid = isFluid;
+    const why = reasonToStepDown();
+    return why ? stepDown(why, ts) : stepUpIfCalm(ts);
   }
 
-  const unsubFlags = onFlagsChange((changed) => {
-    if (!changed || !Object.prototype.hasOwnProperty.call(changed, 'perf.governor') || mode === 'manual') return;
-    const prevTier = tier;
-    resetRingState({ resetPct: true });
+  // Why the window's late frames step the level down: '' where they do not. (The share of them is told by the snapshot.)
+  function reasonToStepDown() {
+    const canTrigger = windowTrigger(device.view, look);
+    look.gpuSkipRate = canTrigger && look.winDenom > 0 ? look.winGpuSkips / look.winDenom : 0;
+    const clockSkipRate = look.allowClock && look.winDenom > 0 ? look.winClockSkips / look.winDenom : 0;
+    win.skipPct = Math.round(Math.max(look.gpuSkipRate, clockSkipRate) * 10000) / 100;
+
+    // (an early warmup tripwire: at 20-59 frames three late ones are enough)
+    if (!canTrigger || look.winFrames < C.WARMUP_MIN_FRAMES || tier >= tierCeiling(device.view, look)) return '';
+    const minSkips = look.winFrames < C.MIN_WINDOW_FRAMES ? C.WARMUP_MIN_GPU_SKIPS : C.MIN_WINDOW_GPU_SKIPS;
+    const byGpu = look.winGpuSkips >= minSkips && look.gpuSkipRate >= stepDownRate(device.view, look);
+    const byClock = look.allowClock && look.winClockSkips >= minSkips && clockSkipRate >= C.STEP_DOWN_CLOCK_RATE;
+    if (!byGpu && !byClock) return '';
+    if (tier + 1 > device.gpuInfo.maxTier) return 'gpu-skips-extreme';
+    return look.byShown ? 'gpu-skips' : (byGpu ? 'handover-skips' : 'clock-skips');
+  }
+
+  function stepDown(why, ts) {
     motionOnlyDrop = false;
-    ({ tier, mode, reason } = resolveAutoState());
-    applyKnobsForTier(tier);
-    if (tier !== prevTier) {
-      transitions++;
-      onTierChange?.(snapshot());
-    }
-  });
+    dropCount = why === 'gpu-skips-extreme' ? Math.max(dropCount + 1, C.LATCH_DROPS) : dropCount + 1;
+    if (dropCount >= C.LATCH_DROPS) latched = true;
+    cooldownUntil = ts + (dropCount >= C.LATCH_DROPS ? C.COOLDOWN_DROP2_MS : C.COOLDOWN_DROP1_MS);
+    learnTier(tier + 1);
+    return moveTo(tier + 1, why, ts);
+  }
 
-  // (what the levers of a motion are handed: a record kept here and filled at each motion)
-  const motionCeilingIn = { ctx: null, gpuInfo: null };
-  const anticipatedTierIn = { hardHint: false, maxTierNow: 0, ctx: null, learned: 0 };
-  const anticipatedTierOut = { predicted: 0, wantTier: 0 };
+  // The slow step up: after 900 frames of calm motion, unless two drops latched the level or it flips to and fro.
+  function stepUpIfCalm(ts) {
+    const { floorTier } = device.gpuInfo;
+    const calm = tier > floorTier && look.gpuSkipRate < C.STEP_UP_MAX_RATE;
+    win.calmFrames = calm ? win.calmFrames + look.dFrames : 0;
+    if (!calm || latched || ts < cooldownUntil || win.calmFrames < C.STEP_UP_CALM_FRAMES || pruneAutoTransitions(ts) >= 2) return false;
+    suppressLearnedUntil = Math.max(suppressLearnedUntil, ts + 8000);
+    if (tier - 1 <= floorTier) hardWorkloads.delete(curWorkloadKey);
+    return moveTo(tier - 1, 'calm-recovery', ts);
+  }
 
-  /** Inform the governor of active motion; proactively engages learned/predicted tier on mobile_mid/desktop_igpu. */
-  function noteMotion(t = nowFn(), ctx = {}) {
-    if (!glProbed) maybeProbeGl();
-    const ts = Number.isFinite(t) ? t : nowFn();
+  // ---- motion and rest
+
+  // The level the view in motion was left at when it was hard: 0 where nothing was learned of it.
+  const learnedHere = () => hardWorkloads.get(curWorkloadKey) || 0;
+  function learnTier(at) {
+    if (!curWorkloadKey) return;
+    const next = learnedTier(device.view, { tier: at, gpuInfo: device.gpuInfo });
+    if (next > learnedHere()) hardWorkloads.set(curWorkloadKey, next);
+  }
+
+  // The level's flips by motion and rest are counted over half a minute.
+  function noteFlipWindow(ts) {
+    if (motionFlipWindowStart > -Infinity && ts - motionFlipWindowStart <= 30000) return;
+    motionFlipWindowStart = ts;
+    motionFlipCount = 0;
+  }
+
+  // (what the levers of a motion are handed, and what the last one gives: a record kept here and filled at each motion)
+  const motion = { ctx: null, gpuInfo: null, hardHint: false, maxTierNow: 0, learned: 0, predicted: 0, wantTier: 0 };
+
+  /**
+   * Inform the governor of active motion: a hard one is given the level learned of its view, or predicted for it, ahead of any
+   * late frame (on a phone, a touch device or an integrated card: src/plan-governor.js, anticipatedTier).
+   */
+  function noteMotion(t, ctx = {}) {
+    maybeProbeGl();
+    const ts = timeOf(t);
     lastMotionAt = ts;
     if (typeof ctx?.workloadKey === 'string' && ctx.workloadKey !== curWorkloadKey) {
       curWorkloadKey = ctx.workloadKey;
@@ -495,62 +311,41 @@ export function createGovernor(opts = {}) {
       motionFlipCount = 0;
       suppressLearnedUntil = -Infinity;
     }
-    if (mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true || ts < suppressUntil) return false;
+    if (isHeld() || ts < suppressUntil) return false;
 
-    const hardHint = !!ctx?.hardMotion;
-    if (ts < suppressLearnedUntil && !hardHint) return false;
-    if (motionFlipWindowStart <= -Infinity || ts - motionFlipWindowStart > 30000) {
-      motionFlipWindowStart = ts;
-      motionFlipCount = 0;
-    }
+    motion.hardHint = !!ctx?.hardMotion;
+    if (ts < suppressLearnedUntil && !motion.hardHint) return false;
+    noteFlipWindow(ts);
 
-    motionCeilingIn.ctx = ctx;
-    motionCeilingIn.gpuInfo = gpuInfo;
-    const maxTierNow = motionCeiling(devView, motionCeilingIn);
-    const learned = curWorkloadKey && hardWorkloads.has(curWorkloadKey) ? hardWorkloads.get(curWorkloadKey) : 0;
-    anticipatedTierIn.hardHint = hardHint;
-    anticipatedTierIn.maxTierNow = maxTierNow;
-    anticipatedTierIn.ctx = ctx;
-    anticipatedTierIn.learned = learned;
-    const { predicted, wantTier } = anticipatedTier(devView, anticipatedTierIn, anticipatedTierOut);
-    if (wantTier > tier) {
-      if (tier === gpuInfo.floorTier && dropCount === 0) motionOnlyDrop = true;
-      tier = wantTier;
-      anticipatedDuringMotion = true;
-      transitions++;
-      motionFlipCount++;
-      noteAutoTransition(ts);
-      reason = learned >= predicted && learned > 0 ? 'motion-learned' : 'motion-anticipate';
-      resetRingState();
-      applyKnobsForTier(tier);
-      onTierChange?.(snapshot());
-      return true;
-    }
-    return false;
+    motion.ctx = ctx;
+    motion.gpuInfo = device.gpuInfo;
+    motion.maxTierNow = motionCeiling(device.view, motion);
+    motion.learned = learnedHere();
+    const { learned, predicted, wantTier } = anticipatedTier(device.view, motion, motion);
+    if (!(wantTier > tier)) return false;
+    if (tier === device.gpuInfo.floorTier && dropCount === 0) motionOnlyDrop = true;
+    anticipatedDuringMotion = true;
+    motionFlipCount++;
+    return moveTo(wantTier, learned >= predicted && learned > 0 ? 'motion-learned' : 'motion-anticipate', ts);
   }
 
   /** Restore `floorTier` after `REST_RECOVER_MS` (4000 ms, or 12000 ms after repeated flips) of rest. */
-  function noteRest(t = nowFn(), { force = false } = {}) {
-    if (!glProbed) maybeProbeGl();
-    if (mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true || tier <= gpuInfo.floorTier) return false;
-    const ts = Number.isFinite(t) ? t : nowFn();
-    if (!force && (latched || (!motionOnlyDrop && ts < cooldownUntil))) return false;
-    if (!force && pruneAutoTransitions(ts) >= 2) return false;
-    const reqRestMs = motionFlipCount >= 2 ? Math.max(C.REST_RECOVER_MS, 12000) : C.REST_RECOVER_MS;
-    if (!force && lastMotionAt > -Infinity && ts - lastMotionAt < reqRestMs) return false;
-
-    recordWorkloadTier();
-    tier = gpuInfo.floorTier;
+  function noteRest(t, { force = false } = {}) {
+    maybeProbeGl();
+    if (isHeld() || tier <= device.gpuInfo.floorTier) return false;
+    const ts = timeOf(t);
+    if (!force) {
+      if (latched || (!motionOnlyDrop && ts < cooldownUntil)) return false;
+      if (pruneAutoTransitions(ts) >= 2) return false;
+      const reqRestMs = motionFlipCount >= 2 ? Math.max(C.REST_RECOVER_MS, 12000) : C.REST_RECOVER_MS;
+      if (lastMotionAt > -Infinity && ts - lastMotionAt < reqRestMs) return false;
+    }
+    learnTier(tier);
     anticipatedDuringMotion = false;
     motionOnlyDrop = false;
-    transitions++;
-    bumpMotionFlip(ts, 1);
-    noteAutoTransition(ts);
-    reason = 'rest-recovery';
-    resetRingState();
-    applyKnobsForTier(tier);
-    onTierChange?.(snapshot());
-    return true;
+    noteFlipWindow(ts);
+    motionFlipCount++;
+    return moveTo(device.gpuInfo.floorTier, 'rest-recovery', ts);
   }
 
   /** Clear transient 2-drop latch/cooldown and return to floorTier when switching prints or orbifolds. */
@@ -558,64 +353,71 @@ export function createGovernor(opts = {}) {
     dropCount = 0; latched = false; cooldownUntil = 0;
     anticipatedDuringMotion = false; motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
-    resetRingState({ resetPct: true });
-    if (mode !== 'auto' || flag('perf.governor') !== true || tier <= gpuInfo.floorTier) return false;
-    tier = gpuInfo.floorTier;
+    win.reset({ resetPct: true });
+    if (isHeld() || tier <= device.gpuInfo.floorTier) return false;
+    tier = device.gpuInfo.floorTier;
     transitions++;
     reason = 'switch-reset';
-    applyKnobsForTier(tier);
-    onTierChange?.(snapshot());
-    return true;
+    return showTier();
   }
 
-  function applyClassTransition(nextInfo, nextReason) {
-    const changedClass = nextInfo.gpuClass !== gpuInfo.gpuClass || nextInfo.maxTier !== gpuInfo.maxTier;
+  // ---- another class of device
+
+  // The device goes by this profile now, and the level starts where its class does (`why`: the reason to tell).
+  function applyClass(info, why) {
     const prevTier = tier, prevMode = mode;
-    gpuInfo = nextInfo;
-    devView = viewNow();
+    const changedClass = device.take(info);
     if (!changedClass || mode === 'manual' || flag('perf.governor') !== true) return { changedClass, changedState: false };
-    ({ tier, mode, reason } = resolveAutoState(nextReason));
+    startTier(why);
     anticipatedDuringMotion = false;
     motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
-    resetRingState();
+    win.reset();
     if (tier !== prevTier) {
       transitions++;
-      applyKnobsForTier(tier);
+      setKnobsOf(tier);
     }
     const changedState = tier !== prevTier || mode !== prevMode;
-    if (onTierChange && changedState) onTierChange(snapshot());
+    if (changedState) onTierChange?.(snapshot());
     return { changedClass, changedState };
   }
 
   /** Re-classify GPU once WebGL initializes (or renderer changes) and update auto tier/knobs. */
   function reclassify(nextRenderer, patch = null) {
-    let nextStr = typeof nextRenderer === 'string' ? nextRenderer.trim() : '';
-    if (!nextStr && nextRenderer && typeof nextRenderer === 'object') {
-      nextStr = readGlRenderer(nextRenderer);
-      if (!maxTextureSize) maxTextureSize = readMaxTexSize(nextRenderer);
-    }
-    if (patch && Number.isFinite(patch.maxTextureSize) && patch.maxTextureSize > 0) maxTextureSize = patch.maxTextureSize;
-    if (patch && patch.highResTablet !== undefined) highResTablet = !!patch.highResTablet;
-    if (!nextStr) return false;
-    renderer = nextStr;
-    glProbed = true;
-    const prevClass = gpuInfo.gpuClass;
-    const nextInfo = classifyGpu(renderer, deviceCtx());
-    const { changedClass } = applyClassTransition(nextInfo, nextInfo.gpuClass !== prevClass ? 'reclassify' : null);
-    return (mode === 'manual' || flag('perf.governor') !== true) ? changedClass : (changedClass ? true : false);
+    if (!device.nameCard(nextRenderer, patch)) return false;
+    const info = device.classify();
+    return applyClass(info, info.gpuClass !== device.gpuInfo.gpuClass ? 'reclassify' : null).changedClass;
   }
 
   /** Inform the governor when physical touch drag/pinch is active (`true`) or ended (`false`). */
   function noteTouchActive(active) {
-    const nextTouch = !!active;
-    if (nextTouch === touchActive) return false;
-    touchActive = nextTouch;
-    devView = viewNow();
-    if (!glProbed) maybeProbeGl();
-    const { changedState } = applyClassTransition(classifyGpu(renderer, deviceCtx()), nextTouch ? 'touch-active' : null);
-    return changedState;
+    if (!device.touch(!!active)) return false;
+    maybeProbeGl();
+    return applyClass(device.classify(), active ? 'touch-active' : null).changedState;
   }
+
+  // ---- as it is made: the level of the address, or the one its class starts at
+
+  const asked = parseTierConfig(
+    opts.search !== undefined ? opts.search : readLocationPart('search'),
+    opts.hash !== undefined ? opts.hash : readLocationPart('hash'),
+  );
+  if (asked.mode === 'manual') {
+    ({ tier, mode } = asked);
+    reason = 'url-tier';
+  } else {
+    startTier();
+  }
+  if (tier !== 0 || asked.explicit) setKnobsOf(tier);
+
+  const unsubFlags = onFlagsChange((changed) => {
+    if (!changed || !Object.prototype.hasOwnProperty.call(changed, 'perf.governor') || mode === 'manual') return;
+    const prevTier = tier;
+    win.reset({ resetPct: true });
+    motionOnlyDrop = false;
+    startTier();
+    settleTier(prevTier);
+  });
 
   return {
     snapshot, reclassify, setTier, sample, noteMotion, noteRest, noteTouchActive,
