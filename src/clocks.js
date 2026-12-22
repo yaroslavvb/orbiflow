@@ -30,7 +30,7 @@ import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { scrollSpine } from './motifs.js';
-import { lightIn, lightOut, srgbChanToLin as toLin } from './gl-math.js';
+import { lightIn, lightOut, smooth, srgbChanToLin as toLin } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 export const CLOCK_PERIOD = TC_PERIOD;
@@ -692,7 +692,7 @@ export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = f
   // balance is straight, and a piece's walls are straight: it stays inside.)
   const share = got / here;
   if (share <= 0.5) return { q: p0.slice(), room: here };
-  const t = Math.min(1, (share - 0.5) / 0.5), lam = t * t * (3 - 2 * t);
+  const lam = smooth((share - 0.5) / 0.5);
   if (lam >= 1) return { q, room: got };
   const y = fix(outFrom(kind, p0, fr, lam * du, lam * dv));
   return { q: y, room: room(y) };

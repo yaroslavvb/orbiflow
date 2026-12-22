@@ -18,6 +18,7 @@ import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
 import { nowMs } from './browser.js';
+import { smoothstep } from './gl-math.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
@@ -170,8 +171,8 @@ function sampleSphereWallPts(w) {
 export const TURN_MARK_PX = 9.5;
 /** Its copies: a line's width and a mark's radius (px; the generator's own line is 3 px), and how strong they are beside it. */
 export const COPY_LINE_PX = 1.5, COPY_MARK_PX = 5.6, COPY_ALPHA = 0.62;
-/** From 0 at `a` to 1 at `b`, smoothly: copies too small to tell apart are not drawn, and none comes or goes at once. */
-const ramp = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How strong a copy `px` wide is drawn: not at all up to `a` px, whole from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
+const copyAlpha = (px, a, b) => COPY_ALPHA * smoothstep(a, b, px);
 
 /** The point a part `t` of the shortest way from a to b. */
 function between(kind, a, b, t) {
@@ -750,7 +751,7 @@ export function createTcOverlay(deps) {
     if (set.walls.length) {
       const c = copiesFor(grp, mp, disc, W, H), sets = [], arrowSets = [];
       const add = (t, px, what, oriented = false) => {
-        const alpha = t && t.long > 0 ? COPY_ALPHA * ramp(px, 4, 13) : 0;
+        const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {
           sets.push({ rows: t.rows, alpha });
           if (oriented) arrowSets.push({ rows: t.rows, alpha });
@@ -781,7 +782,7 @@ export function createTcOverlay(deps) {
             add(t, (kind === 'E' ? l.gap || 1e9 : set.step) * t.size, 'lines', wantArrows && !!dir && !useAnchored);
             if (useAnchored) {
               const px = (kind === 'E' ? l.gap || 1e9 : set.step) * t.size;
-              const alpha = t.long > 0 ? COPY_ALPHA * ramp(px, 4, 13) : 0;
+              const alpha = t.long > 0 ? copyAlpha(px, 4, 13) : 0;
               if (alpha > 0.02) anchoredCopyArrows.push({ list: anchoredLineArrows(l, dir, 92), alpha });
             }
           }
@@ -799,7 +800,7 @@ export function createTcOverlay(deps) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
         if (!s && !peirceG) continue;
         const px = peirceG ? peirceG.S * set.step * 0.7 : (q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9);
-        const alpha = COPY_ALPHA * ramp(px, crowd, 1.8 * crowd);
+        const alpha = copyAlpha(px, crowd, 1.8 * crowd);
         if (!(alpha > 0.02)) continue;
         const rad = refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px);
         const ms = marksAt(k.centre, k.near, rad, alpha);

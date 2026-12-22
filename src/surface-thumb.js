@@ -5,7 +5,8 @@
 // and with the same light (gl3.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once.
 
 import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R } from './surface-mesh.js';
-import { RAIL, smooth01 as smooth } from './gl3-mesh.js';
+import { RAIL } from './gl3-mesh.js';
+import { smoothstep } from './gl-math.js';
 import { SEAM } from './gl3-model.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -30,7 +31,7 @@ export function thumbOf(shape, size, inks, over = 3) {
     let nx = nrm[o], ny = nrm[o + 1], nz = nrm[o + 2];
     const facing = nx * e[0] + ny * e[1] + nz * e[2];
     if (facing < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    const wrap = 0.5 + 0.5 * (nx * L[0] + ny * L[1] + nz * L[2]), dim = mix(1, 0.7, 1 - smooth(0, 0.42, Math.abs(facing)));
+    const wrap = 0.5 + 0.5 * (nx * L[0] + ny * L[1] + nz * L[2]), dim = mix(1, 0.7, 1 - smoothstep(0, 0.42, Math.abs(facing)));
     I[i] = (0.6 + 0.46 * wrap) * dim;
     S[i] = Math.pow(Math.max(0, nx * H[0] + ny * H[1] + nz * H[2]), 48) * 0.16 * dim;
   }

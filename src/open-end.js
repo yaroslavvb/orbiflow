@@ -9,9 +9,9 @@
 // One law for every such end (a plate's, figure.js; a cup's on a ball, gl3.js; a tube's rim, gl3-mesh.js).
 
 import { tangential } from './tree.js';
+import { smooth, smoothstep } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /** A plate's end: its mouth opens MOUTH_AT times as far out as its corner stands, MOUTH_HALF to each side of its
  *  axis, and it runs on for HORN_LEN. */
@@ -28,7 +28,7 @@ export const endHalf = (t) => HORN_GAP + (1 - HORN_GAP) * Math.exp(-HORN_FALL * 
 /** How thick the mirrors are there (1: as on the plate). */
 export const endThin = (t) => 1 - (1 - HORN_HAIR) * Math.pow(t, 0.8);
 /** How much of it is left to see there: all of it as far as HORN_FADE, nothing at the end. */
-export const endLeft = (t) => { const f = clamp((t - HORN_FADE) / (1 - HORN_FADE), 0, 1); return 1 - f * f * (3 - 2 * f); };
+export const endLeft = (t) => 1 - smoothstep(HORN_FADE, 1, t);
 
 /** An open cusp horn (a cone point of order ∞ with no mirror, on a ball or a plate): it leaves its foot smoothly,
  *  narrows asymptotically to CUSP_GAP of its foot's radius (never closing to a cap or needle point), takes its
@@ -37,9 +37,9 @@ export const CUSP_GAP = 0.24, CUSP_FALL = 2.6, CUSP_FADE = 0.42;
 /** Half-width of a cusp horn relative to its foot radius at progress `s` in [0, 1] (and smoothly flared for s < 0). */
 export const cuspHalf = (s) => CUSP_GAP + (1 - CUSP_GAP) * Math.exp(-CUSP_FALL * s);
 /** Feature colour blend (0 = figure teal/sand, 1 = feature colour) along a cusp horn. */
-export const cuspTint = (s) => { const f = clamp((s - 0.16) / 0.28, 0, 1); return f * f * (3 - 2 * f); };
+export const cuspTint = (s) => smooth((s - 0.16) / 0.28);
 /** Opacity along a cusp horn: solid up to CUSP_FADE, then fading smoothly to 0 at s = 1. */
-export const cuspLeft = (s) => { const f = clamp((s - CUSP_FADE) / (1 - CUSP_FADE), 0, 1); return 1 - f * f * (3 - 2 * f); };
+export const cuspLeft = (s) => 1 - smoothstep(CUSP_FADE, 1, s);
 /** How fast each mirror of a plate's end comes in at the mouth: its slope to the axis. The plate's edges arrive with
  *  this slope (figure.js), so that a mirror runs on into its side of the end with no bend. */
 export const HORN_SLOPE = (HORN_FALL * (1 - HORN_GAP) * MOUTH_HALF) / HORN_LEN;

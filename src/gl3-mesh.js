@@ -4,7 +4,7 @@
 import { roundPoint } from './round-plate.js';
 import { CUSP_FADE, END_COLS, HORN_LEN, cuspHalf, cuspLeft, cuspTint, plateSheet } from './open-end.js';
 import { bandPoint, bandRim, columnsFor, cornerFeats, cornerSpots, cupOf, endRows, skirtOf, tubePlace, tubeRims } from './rim.js';
-import { dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
+import { dot3 as dot, cross3 as cross, norm3 as norm, smoothstep } from './gl-math.js';
 
 export { MOBIUS_TILT, MOBIUS_FLARE } from './rim.js';
 // (gl3.js, sphere-gl.js and unfold-projective.js take these three from here, by these names)
@@ -34,7 +34,6 @@ export const chosen = (deco, key) => !!(deco.selected && deco.selected.has(key))
 /** What a rim that runs on pales into: a gray near the ground's, by day and by night. (Unfold's sheet pales into the same: unfold.js.) */
 export const fadeCol = (th) => (th && th.ink && th.ink[0] + th.ink[1] + th.ink[2] > 1.5 ? [0.16, 0.19, 0.23] : [0.91, 0.93, 0.94]);
 const fade4 = (th) => [...fadeCol(th), 1];
-export const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const CROSSCAP_ANGLE_POWER = 0.72;
 const crossProfile = (th) => 1 - 2 * Math.pow(Math.abs(Math.sin(th)), 3.2);
@@ -369,7 +368,7 @@ export function emitCrosscap(G, p, e, deco, th, beads, sel, coarseMesh = false) 
   for (let i = 0; i < rings; i++) {
     const t = i <= M ? i / M : 1 + over / Math.max(0.05, thB);
     const tn = Math.max(0.03, Math.min(1, t));
-    const rScale = 1 + (foot - 1) * smooth01(0.5, 1, Math.min(1, t));
+    const rScale = 1 + (foot - 1) * smoothstep(0.5, 1, Math.min(1, t));
     for (let j = 0; j < N; j++) {
       const thA = (TAU2 * j) / N, pt = posAt(t, thA);
       if (rScale !== 1) {
@@ -728,7 +727,7 @@ function emitBand(G, p, { put: off }, deco, th, beads) {
   emitSurfaceGrid(G, pts, false, (_, j) => {
     if (bell) return bell;
     const s = Math.abs((2 * j) / (NV - 1) - 1);
-    const rgb = isMirror ? th.front : mix3(th.front, fCol, smooth01(0.64, 1.0, s) * 0.68);
+    const rgb = isMirror ? th.front : mix3(th.front, fCol, smoothstep(0.64, 1.0, s) * 0.68);
     return [rgb[0], rgb[1], rgb[2], 1];
   }, () => 1, 3, (i, j) => bandN(us[i], sAt(us[i], j)));
   if (isMirror) {
@@ -807,7 +806,7 @@ function emitPillow(G, p, { put: off }, deco, th) {
     const s = sOf(j);
     // Plump rounded closed pillow nose on left (s=0) smoothly opening into cylinder on right (s=1)
     const nose = Math.sqrt(Math.max(0, Math.min(1, s * 6)));
-    const open = 0.28 * nose + 0.72 * Math.pow(smooth01(0, 1, s), 0.65);
+    const open = 0.28 * nose + 0.72 * Math.pow(smoothstep(0, 1, s), 0.65);
     const zScale = PILLOW_SEAM_HALF + (1 - PILLOW_SEAM_HALF) * nose;
     const q = [tb.halfH * (PILLOW_SEAM_AT - (1 + PILLOW_SEAM_AT) * s), 0.42 * open * sn[i], tb.waistR * zScale * cs[i]];
     for (const e of ears) {

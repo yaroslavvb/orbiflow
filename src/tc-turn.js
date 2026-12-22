@@ -15,7 +15,7 @@
 // where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
 // and less of it.
 
-import { apply3, invIso, mul3 } from './gl-math.js';
+import { apply3, invIso, mul3, smooth } from './gl-math.js';
 import { mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
@@ -295,8 +295,7 @@ export function turnShare(dist, zone, back) {
 /** How much of the other side's ink a place still shows, by its distance to the seam and the reach: 1 at the seam, 0 from the reach on. */
 export function turnVis(dist, reach) {
   if (!(reach > 0)) return 0;
-  const x = Math.max(0, Math.min(1, dist / reach));
-  return 1 - x * x * (3 - 2 * x);
+  return 1 - smooth(dist / reach);
 }
 
 /**

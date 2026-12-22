@@ -4,7 +4,7 @@
 import { projectEuclidInto } from './euclid-chart.js';
 import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
-import { lightOut } from './gl-math.js';
+import { lightOut, smooth } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -750,10 +750,7 @@ const ARROW_GAP = 32;
 /** Smooth scale factor in [0, 1] for arrow k when its spacing shrinks below ARROW_GAP. */
 function arrowCrowdFade(k, periodPx) {
   const eff = periodPx * Math.pow(2, Math.min(20, dyadicLevel(k)));
-  if (eff >= ARROW_GAP * 1.25) return 1;
-  if (eff <= ARROW_GAP * 0.75) return 0;
-  const t = (eff - ARROW_GAP * 0.75) / (0.5 * ARROW_GAP);
-  return t * t * (3 - 2 * t);
+  return smooth((eff - ARROW_GAP * 0.75) / (0.5 * ARROW_GAP));
 }
 /** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to draw. */
 function arrowSizeAt(opts, k, periodPx, x, y) {

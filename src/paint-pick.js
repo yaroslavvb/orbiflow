@@ -1,5 +1,7 @@
 // paint-pick.js — Sample the ink colour under a stroke start (pre-bloom) and map between ink and shaded screen colour.
 
+import { smoothstep } from './gl-math.js';
+
 export const PICK = Object.freeze({
   box: 7,       // px of the drawing: the side of the square that is read
   least: 0.5,   // the share of the square that must be picture (not the page beyond the picture's rim) for a colour to be taken
@@ -27,14 +29,13 @@ export function squareColor(bytes, P = PICK) {
   return ch.map((v) => { v.sort((x, y) => x - y); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; });
 }
 
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // (the picture's shading of an ink that lies full: fluid-shaders-display.js and fluid-sphere-shaders.js, `litInk` on a
 //  dark ground and `jewel` on a light one. test/paint-pick.test.js reads those lines, so a change there is told here.)
 export const SHADE = Object.freeze({ lift: 0.18, from: 0.15, to: 0.75, power: 1.18, jewel: 0.9 });
 
 /** What the picture shows of an ink that lies full, on a dark ground or a light one (its highlights and its glow left out). */
 export function shownAs(ink, dark, S = SHADE) {
-  if (dark) { const g = 1 + S.lift * smooth(S.from, S.to, luma(ink)); return ink.map((v) => Math.min(1, v * g)); }
+  if (dark) { const g = 1 + S.lift * smoothstep(S.from, S.to, luma(ink)); return ink.map((v) => Math.min(1, v * g)); }
   return ink.map((v) => S.jewel * Math.pow(Math.max(0, v), S.power));
 }
 
@@ -42,7 +43,7 @@ export function shownAs(ink, dark, S = SHADE) {
 export function inkFor(seen, dark, S = SHADE) {
   if (!dark) return seen.map((v) => Math.min(1, Math.pow(Math.max(0, v) / S.jewel, 1 / S.power)));
   let ink = seen.map((v) => Math.max(0, Math.min(1, v)));
-  for (let i = 0; i < 6; i++) { const g = 1 + S.lift * smooth(S.from, S.to, luma(ink)); ink = seen.map((v) => Math.max(0, Math.min(1, v / g))); }
+  for (let i = 0; i < 6; i++) { const g = 1 + S.lift * smoothstep(S.from, S.to, luma(ink)); ink = seen.map((v) => Math.max(0, Math.min(1, v / g))); }
   return ink;
 }
 
@@ -59,7 +60,7 @@ export const isDim = (ink, P = PICK) => luma(ink) <= P.dim;
 export const SPARK = Object.freeze({ white: 0.72, none: 0.2, full: 0.85, deep: 0.75 });
 
 /** How much of a wheel stroke's whitening the flecks of a stroke of this ink get on a dark ground: 0 to 1. */
-export const sparkShare = (ink, K = SPARK) => smooth(K.none, K.full, Math.max(ink[0], ink[1], ink[2]));
+export const sparkShare = (ink, K = SPARK) => smoothstep(K.none, K.full, Math.max(ink[0], ink[1], ink[2]));
 
 /** The colour of the sparks of a stroke whose ink was taken from the picture. */
 export function sparkTint(ink, dark, K = SPARK) {

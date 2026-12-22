@@ -13,7 +13,8 @@
 //   fig.balls, fig.beads                    what the balls' shader is told of each ball, and the beads: { c, r, col }
 //   fig.grids, fig.cutBands                 the sheets that hide what stands behind them (shadeOf), and the chosen necks' first rows (cut-band-jagged.js)
 
-import { dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver, smooth01 } from './gl3-mesh.js';
+import { dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver } from './gl3-mesh.js';
+import { smoothstep } from './gl-math.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { emitModel } from './gl3-model.js';
 import { emitPrintedHull } from './gl3-printed.js';
@@ -40,7 +41,7 @@ function hornRings(R, th0, h, coarseMesh = false) {
   const solid = coarseMesh ? _hornSolidCoarse : _hornSolid, faint = coarseMesh ? _hornFaintCoarse : _hornFaint;
   const foot = ballFootScale(coarseMesh), over = ballFootOver(coarseMesh), rFoot = R * Math.sin(th0);
   const atS = (s) => {
-    const seat = 1 + (foot - 1) * smooth01(0.5, 0, s);
+    const seat = 1 + (foot - 1) * smoothstep(0.5, 0, s);
     const rad = R * seat + h * Math.pow(Math.max(0, s), 1.5);
     const rPerp = seat * rFoot * cuspHalf(s);
     const th = Math.asin(Math.min(0.99, rPerp / rad));
@@ -65,7 +66,7 @@ function spikeRings(R, th0, h, coarseMesh = false) {
   const foot = ballFootScale(coarseMesh), over = ballFootOver(coarseMesh);
   for (let i = 0; i <= m + 1; i++) {
     const t = i <= m ? i / m : 1 + over / th0, tt = Math.min(1, t), th = th0 * t, z = h * Math.pow(1 - tt, 1.5);
-    const rad = R * (1 + (foot - 1) * smooth01(0.5, 1, tt)) + z;
+    const rad = R * (1 + (foot - 1) * smoothstep(0.5, 1, tt)) + z;
     const dz = i <= m ? -1.5 * h * Math.sqrt(Math.max(0, 1 - tt)) : 0;
     const dA = dz * Math.cos(th) - rad * Math.sin(th) * th0, dB = dz * Math.sin(th) + rad * Math.cos(th) * th0, l = Math.hypot(dA, dB) || 1;
     const rg = buf[i];

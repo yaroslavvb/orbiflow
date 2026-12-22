@@ -9,6 +9,7 @@ import {
   ribOf, fine, softenLoop, clipHalfPlane, buildCommaPoly, finishCollar, cleanConwayStr, copySigFields,
 } from './sphere.js';
 import { gcd } from './tc-group.js';
+import { smooth } from './gl-math.js';
 
 export { AREA };
 export const EUCLID_WALLPAPERS = [
@@ -1386,7 +1387,6 @@ export function weaveEuclid(st, opts = {}) {
 export function linesWeaveEuclid(st, W, R = 4) {
   const V = st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c;
   const ox = (b * V[5] - d * V[2]) / dt, oy = (c * V[2] - a * V[5]) / dt;
-  const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
   const out = [];
 
   W.classes.forEach((_, i) => {

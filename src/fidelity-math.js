@@ -8,6 +8,7 @@ import { bandMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
+import { smooth } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
@@ -209,8 +210,7 @@ export function computePerceptualGhosting({
   const velDegPerSec = velPxPerSec / ppd;
   const stepArcmin = (step / ppd) * 60;
   const copies = step >= 1.5 ? clampVal(55 / safeDt, 1, 6) : 1;
-  const t = clampVal((step - 1.5) / 7.5, 0, 1);
-  const sepVis = t * t * (3 - 2 * t);
+  const sepVis = smooth((step - 1.5) / 7.5);
   const effTaps = Number.isFinite(blurTaps) ? Math.max(0, blurTaps) : 0;
   const effPasses = Number.isFinite(blurPasses) ? Math.max(0, Math.round(blurPasses)) : 0;
   const effSteps = Number.isFinite(blurSteps) && blurSteps > 0 ? clampVal(blurSteps, blurBox ? 0 : 0.05, 3) : 1;

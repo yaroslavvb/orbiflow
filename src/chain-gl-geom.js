@@ -2,7 +2,7 @@
 // and comma/ribbon polygon tessellation helpers for chain-gl.
 
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
-import { srgbChanToLin, parseHexRgb } from './gl-math.js';
+import { srgbChanToLin, parseHexRgb, smooth } from './gl-math.js';
 import { softEnd } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
@@ -1160,8 +1160,7 @@ export const tier0BlurCapOf = (wPx, hPx) => {
 
 export function blurOnsetRamp(travelPx, minPx = 1.5, spanPx = 1.75) {
   if (!(travelPx >= minPx)) return 0;
-  const r = Math.min(1, Math.max(0, (travelPx - minPx) / spanPx));
-  return r * r * (3 - 2 * r);
+  return smooth((travelPx - minPx) / spanPx);
 }
 
 /**

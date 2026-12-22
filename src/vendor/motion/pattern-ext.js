@@ -46,7 +46,7 @@ import {
   parabolicJumpDisc, maxCuspDepthDisc,
 } from './ideal.js';
 import { createMotionPacer, parseMotionConfig, genLog, genIsZero, psuMaxTravel } from './motion-60hz.js';
-import { mix3 } from '../../gl-math.js';
+import { mix3, smoothstep } from '../../gl-math.js';
 import { sizeCanvas } from '../../gl-utils.js';
 import { calmMotion } from '../../browser.js';
 
@@ -138,7 +138,6 @@ const hypLerp = (G, a, b, u) => {
   return G.norm([wa * a[0] + wb * b[0], wa * a[1] + wb * b[1], wa * a[2] + wb * b[2]]);
 };
 
-const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** Add the mark of a point of the given order to `path`: a lens for order 2, else a triangle, a square, ..., r px large about (x, y), turned by `ang`. */
 function stampMark(path, order, x, y, r, ang) {

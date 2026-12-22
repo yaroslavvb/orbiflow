@@ -7,13 +7,10 @@ import { meshOf } from './surface-mesh.js';
 import { axesOf, fromAxes, qconj, qmul, qpow } from './turn.js';
 import { flatFit } from './euclidean.js';
 import { REP_TIMING, ease as slide } from './vendor/folding/replicate.js';
+import { smooth } from './gl-math.js';
 
 const TAU = Math.PI * 2;
 const mix = (x, y, a) => x + (y - x) * a;
-function ease(v) {
-  const t = Math.min(1, Math.max(0, v));
-  return t*t*(3 - 2*t);
-}
 
 // The sides of this particular tile are two pairs of translations. Follow
 // The Folding's first two side pairings, then its breadth-first waves. Once
@@ -83,8 +80,8 @@ export function rollFrame({ t, tile, cell, zoom, cellScale }, cam, width, height
   const face = fromAxes([0, sign*y, -x], [0, -sign*x, -y], [-sign, 0, 0]);
   const { start, scale } = closedFrame();
   const end = qmul(qconj(cam.q), face);
-  const open = ease(2*(1-t)), flat = ease(1-2*t);
-  const turn = qmul(qpow(qmul(end, qconj(start)), ease(1-t)), start);
+  const open = smooth(2*(1-t)), flat = smooth(1-2*t);
+  const turn = qmul(qpow(qmul(end, qconj(start)), smooth(1-t)), start);
   const {r, u, e} = axesOf(qconj(turn));
 
   // Back away to keep the growing tube in frame. Then fit the parallelogram,
@@ -98,13 +95,13 @@ export function rollFrame({ t, tile, cell, zoom, cellScale }, cam, width, height
   const final = flatFit(width, height, {cellScale}) * zoom;
   // Make room for neighbours even when Pattern opens at a high zoom.
   // Move the eye back to its saved scale after the first waves have landed.
-  const px = fit * Math.pow(1/3, ease(tile/0.6)) * Math.pow(3*final/fit, ease((tile-0.6)/0.4));
+  const px = fit * Math.pow(1/3, smooth(tile/0.6)) * Math.pow(3*final/fit, smooth((tile-0.6)/0.4));
   const world = px * 2*cam.dist/(height*cam.P[5]);
   const [a,b,c,d] = cell.inverse;
   // The flat mesh and each sliding tile are one period. When all copies
   // land, continue the same lattice to cover the inverse-projected corners.
   const copies = span => tile < LANDED ? 1 :
-    SIDE + Math.max(0, span/px + 1 - SIDE)*ease((tile-LANDED)/(1-LANDED));
+    SIDE + Math.max(0, span/px + 1 - SIDE)*smooth((tile-LANDED)/(1-LANDED));
   const extraX = Math.abs(fw / width - 1) * width * 0.5;
   return {
     axes: [...r, ...u, ...e],
@@ -165,7 +162,7 @@ export function setRollUniforms(gl, uniforms, journey, camera, width, height, op
   gl.uniform4f(uniforms.uRoll, f.bend, f.curl, f.major, f.minor);
   if (journey.t === 0 && journey.tile > 0) {
     const { n } = tileCopies(journey.tile < LANDED ? journey.tile : 0, poses);
-    const shiftX = (camera && camera.P ? -camera.P[8] : 0) * (1 - ease((journey.tile - LANDED) / (1 - LANDED)));
+    const shiftX = (camera && camera.P ? -camera.P[8] : 0) * (1 - smooth((journey.tile - LANDED) / (1 - LANDED)));
     gl.uniform4f(uniforms.uTiles, 1, f.across, f.along, shiftX);
     gl.uniform4fv(uniforms.uTileAxes, f.tileAxes);
     gl.uniform3fv(uniforms.uTilePose, poses, 0, 3*n);

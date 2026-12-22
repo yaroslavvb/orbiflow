@@ -40,6 +40,7 @@ import { modelOf } from './flat.js';
 import { weaveEuclid, linesWeaveEuclid } from './euclidean.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
+import { smooth } from './gl-math.js';
 import { nowMs } from './browser.js';
 
 /** A class is shown while it is shorter than CUT times the shortest; its band is full up to FADE0 times; classes up to MARGIN more are followed. */
@@ -551,7 +552,6 @@ function survey(geo, kit, L, o) {
 // ---------------------------------------------------------------------------------------------------------------
 // W
 
-export const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /**
  * The band of class k: half its width as a distance on the surface (W0 while the class is shorter than FADE0 * lmin,
  * narrowing smoothly to 0 at CUT * lmin), and t in [0, 1]: where its length stands between lmin and CUT * lmin, for

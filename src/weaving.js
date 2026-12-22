@@ -17,7 +17,8 @@
 // No DOM here and no drawing.
 
 import { mdot, mcross, mul, apply } from './hyp.js';
-import { kitOf, smooth } from './weave.js';
+import { kitOf } from './weave.js';
+import { smooth } from './gl-math.js';
 import { gcd } from './tc-group.js';
 
 /** The colours of the ways of dividing the features, in order (10 Tol hues so 5-point spheres never wrap); and that of a band that divides nothing. */

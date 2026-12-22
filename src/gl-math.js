@@ -55,6 +55,11 @@ export function parseHexRgb(hex) {
 /** Feature `f`'s colour, where the colours begin again after the last. */
 export const colorAt = (colors, f) => colors[f % Math.max(1, colors.length)] || '#0072B2';
 
+/** 0 up to u = 0, 1 from u = 1 on, and smoothly from the one to the other between them. */
+export const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+/** The same from `a` to `b`, as GLSL has it. */
+export const smoothstep = (a, b, x) => smooth((x - a) / (b - a));
+
 /** Multiply two row-major 3x3 matrices `A * B` into `out` and return `out`. */
 export function mul3(A, B, out = new Array(9)) {
   const a0 = A[0], a1 = A[1], a2 = A[2], a3 = A[3], a4 = A[4], a5 = A[5], a6 = A[6], a7 = A[7], a8 = A[8];
