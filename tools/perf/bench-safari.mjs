@@ -29,13 +29,13 @@ import { TRACES, TRACE_BY_ID, resolveTraces } from './traces.mjs';
 import { assertIosDeviceReady } from './bench-ios.mjs';
 import { maskIdentifier, scrubText } from './privacy.mjs';
 import { extractBuildInfo } from './soj-schema.mjs';
+import { sourceAt } from '../lib/serve.mjs';
 
 export const DEFAULT_SAFARI_SESSION_TIMEOUT_MS = 15000;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '../..');
 const DEFAULT_HTML = path.join(PKG_ROOT, 'docs/index.html');
-const PERF_SRC = path.join(PKG_ROOT, 'src/perf.js');
 
 function detectLanIp() {
   const ifaces = os.networkInterfaces();
@@ -383,7 +383,6 @@ function startSafariHtmlServer(htmlPath, { stepped, bindHost = '127.0.0.1' }) {
   }
   const baseDir = path.dirname(absHtml);
   const rawHtml = fs.readFileSync(absHtml, 'utf8');
-  const perfBuf = fs.existsSync(PERF_SRC) ? fs.readFileSync(PERF_SRC) : null;
   const initJs = buildSafariInitScript({ stepped });
 
   const injectTag = '<script src="/__safari_init.js"></script>\n';
@@ -411,9 +410,10 @@ function startSafariHtmlServer(htmlPath, { stepped, bindHost = '127.0.0.1' }) {
       res.end(initJs);
       return;
     }
-    if (pathname === '/__perf.js' && perfBuf) {
+    const source = sourceAt(pathname);
+    if (source) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', ...coiHeaders });
-      res.end(perfBuf);
+      res.end(source);
       return;
     }
     if (pathname === '/' || pathname === '/index.html') {
@@ -689,7 +689,7 @@ const [cfg, done] = arguments;
     let playTraceFn = window.orbiflow.perf && window.orbiflow.perf.playTrace;
     let createDriversFn = window.orbiflow.perf && window.orbiflow.perf.createDomTraceDrivers;
     if (typeof playTraceFn !== 'function' || typeof createDriversFn !== 'function') {
-      const mod = await import('/__perf.js');
+      const mod = await import('/__src/perf.js');
       playTraceFn = mod.playTrace;
       createDriversFn = mod.createDomTraceDrivers;
     }
@@ -827,7 +827,7 @@ const [cfg, done] = arguments;
     let playTraceFn = window.orbiflow.perf && window.orbiflow.perf.playTrace;
     let createDriversFn = window.orbiflow.perf && window.orbiflow.perf.createDomTraceDrivers;
     if (typeof playTraceFn !== 'function' || typeof createDriversFn !== 'function') {
-      const mod = await import('/__perf.js');
+      const mod = await import('/__src/perf.js');
       playTraceFn = mod.playTrace;
       createDriversFn = mod.createDomTraceDrivers;
     }

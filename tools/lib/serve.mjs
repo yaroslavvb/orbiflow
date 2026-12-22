@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const HTML = 'text/html; charset=utf-8';
 const MIME = {
@@ -15,6 +16,13 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
 };
+
+const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
+/** A file of the page's own source, for a page that a tool drives: `/__src/perf.js` is src/perf.js, and what it imports is found the same way. Its bytes, or null for any other address. */
+export function sourceAt(pathname) {
+  const name = pathname.startsWith('/__src/') ? pathname.slice('/__src/'.length) : '', file = path.join(SRC, name);
+  return name.endsWith('.js') && file.startsWith(SRC + path.sep) && fs.existsSync(file) ? fs.readFileSync(file) : null;
+}
 
 /** A server on 127.0.0.1, at a port the system gives, that `answer(req, res)` answers. Resolves once it listens:
  *  { server, port, origin: 'http://127.0.0.1:<port>' }. */

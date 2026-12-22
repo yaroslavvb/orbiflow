@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import {
   STEPPED_METRIC_VERSION,
   STEPPED_MEASUREMENT_MODE,
   installSteppedClock,
   summarizeSteppedRun,
+  startHtmlServer,
 } from '../tools/perf/stepped-cost.mjs';
 import { createFrameEndClock } from '../src/vsync.js';
 import { createPerf } from '../src/perf.js';
@@ -938,4 +942,21 @@ test('T1 invariants: 13 ms 60 Hz spacing guard, 24-frame release hysteresis, and
     assert.equal(draws, 1);
     assert.equal(ahead.isFrameHandoverPending(), false);
   });
+});
+
+test('the page under the tool gets the trace player of src/perf.js with all that it imports, and nothing that is no source of the page', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stepped-cost-')), html = path.join(dir, 'page.html'); fs.writeFileSync(html, '<!doctype html>');
+  const srv = await startHtmlServer(html), at = (file) => fetch(`http://127.0.0.1:${srv.port}${file}`);
+  try {
+    const seen = new Set(), todo = ['/__src/perf.js'];
+    while (todo.length) {
+      const file = todo.pop(); if (seen.has(file)) continue; seen.add(file);
+      const answer = await at(file), text = await answer.text();
+      assert.equal(answer.status, 200, `${file} is asked for by the player`);
+      assert.match(answer.headers.get('content-type'), /javascript/);
+      for (const m of text.matchAll(/^(?:import|export)\b[^;]*? from '(\.[^']+)';/gm)) todo.push(new URL(m[1], `http://x${file}`).pathname);
+    }
+    assert.match(await (await at('/__src/perf.js')).text(), /export function playTrace\b/);
+    for (const none of ['/__src/', '/__src/none.js', '/__src/page.css', '/__src/%2e%2e/package.json', '/__src/..%2ftools/build.mjs']) assert.equal((await at(none)).status, 404, none);
+  } finally { await srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

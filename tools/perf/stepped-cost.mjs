@@ -25,6 +25,7 @@ import { decodePng, comparePngBuffers } from '../lib/png.mjs';
 import { scrubText } from './privacy.mjs';
 import { extractBuildInfo } from './soj-schema.mjs';
 import { pick as pickDevices } from '../lib/devices.mjs';
+import { sourceAt } from '../lib/serve.mjs';
 
 export const STEPPED_METRIC_VERSION = 'stepped-v2';
 export const STEPPED_MEASUREMENT_MODE = 'stepped-owned-v2';
@@ -34,7 +35,6 @@ export const DEFAULT_DEADLINE_MS = 5000;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '../..');
 const DEFAULT_HTML = path.join(PKG_ROOT, 'docs/index.html');
-const PERF_SRC = path.join(PKG_ROOT, 'src/perf.js');
 
 const MIME_BY_EXT = {
   '.html': 'text/html; charset=utf-8',
@@ -46,7 +46,7 @@ const MIME_BY_EXT = {
   '.svg': 'image/svg+xml',
 };
 
-/** Start an ephemeral-port static server serving `htmlPath` at /index.html and src/perf.js at /__perf.js. */
+/** Start an ephemeral-port static server serving `htmlPath` at /index.html and the page's own source at /__src/ (src/perf.js has the trace player). */
 export function startHtmlServer(htmlPath, port = 0) {
   const absHtml = path.resolve(htmlPath);
   if (!fs.existsSync(absHtml)) {
@@ -54,7 +54,6 @@ export function startHtmlServer(htmlPath, port = 0) {
   }
   const baseDir = path.dirname(absHtml);
   const htmlBuf = fs.readFileSync(absHtml);
-  const perfBuf = fs.existsSync(PERF_SRC) ? fs.readFileSync(PERF_SRC) : null;
 
   const server = http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
@@ -62,9 +61,10 @@ export function startHtmlServer(htmlPath, port = 0) {
       res.writeHead(204).end();
       return;
     }
-    if (pathname === '/__perf.js' && perfBuf) {
+    const source = sourceAt(pathname);
+    if (source) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(perfBuf);
+      res.end(source);
       return;
     }
     if (pathname === '/' || pathname === '/index.html') {
@@ -1678,7 +1678,7 @@ export async function runSteppedCost(opts = {}) {
 
           await page.goto(url, { waitUntil: 'load' });
 
-          // Settle the page on its virtual clock and load the shared playTrace player from /__perf.js.
+          // Settle the page on its virtual clock and load the shared playTrace player of src/perf.js.
           const initInfo = await page.evaluate(async ({ nWarmup, traceSpec, rateMode }) => {
             const W = window.__w;
             // Boot the page first for a few frames so window.orbiflow is ready before optional rate change.
@@ -1692,7 +1692,7 @@ export async function runSteppedCost(opts = {}) {
             if (!(window.orbiflow && window.orbiflow.state)) {
               return { ok: false, err: 'window.orbiflow.state missing after warmup' };
             }
-            const mod = await import('/__perf.js');
+            const mod = await import('/__src/perf.js');
             const drv = mod.createDomTraceDrivers(document);
             window.__tracePlayer = mod.playTrace(traceSpec, drv);
 
