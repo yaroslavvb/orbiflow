@@ -101,6 +101,7 @@ export function createViewsUI(deps) {
     if (viewsFor !== sig) {
       viewsFor = sig;
       fillViews(viewsRowsEl, v, (id) => viewRow(v, id));
+      viewsNote.dataset.many = rows.length > 4 ? '1' : '';   // (page.css: the rows of a phone on its side, and two columns: views-stand.js)
       stand.formAnew();                                      // (another surface's views: a list of another length)
     }
     viewsHeadEl.textContent = viewsHead(rows.length);

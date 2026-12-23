@@ -8,8 +8,8 @@ import { CHART } from '../helpers/chart.mjs';
 // views, at every screen of his, in what is seen and in what a reader of the screen is told)
 section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the view selector like Poincaré disk upper half-plane. I just need the, labels, like Poincaré disk. Drop the description") and 14:20 ("I just need the name. I don\'t need the description"): on every kind of surface, at each of his screens, the selector has the views\' names and no other word, by sight and for a reader of the screen', async () => {
   const err0 = errors.length;
-  const { sphereChartsFor, SPHERE_CHART_NAMES } = await import(path.join(here, '..', 'src', 'sphere-chart.js')), { euclidChartsFor, euclidChartName } = await import(path.join(here, '..', 'src', 'euclid-chart.js'));
-  const flat = (sub) => euclidChartsFor(sub).map((id) => euclidChartName(id, sub)), ball = (sub) => sphereChartsFor(sub).map((id) => SPHERE_CHART_NAMES[id]);
+  const { sphereChartsListed, SPHERE_CHART_NAMES } = await import(path.join(here, '..', 'src', 'sphere-chart.js')), { euclidChartsFor, euclidChartName } = await import(path.join(here, '..', 'src', 'euclid-chart.js'));
+  const flat = (sub) => euclidChartsFor(sub).map((id) => euclidChartName(id, sub)), ball = (sub) => sphereChartsListed(sub).map((id) => SPHERE_CHART_NAMES[id]);
   const KINDS = [['3333', 'the hyperbolic plane', CHART.CHARTS_OFFERED.map((id) => CHART.CHART_NAMES[id])], ['532', 'the sphere', ball('noncentro')], ['*532', 'a sphere whose group turns it inside out', ball('centro')], ['333', 'a wallpaper', flat('wallpaper')], ['22i', 'a frieze', flat('frieze')], ['5.', 'a rosette', flat('rosette')]];
   /** What is seen of the selector: each word painted in its list and on its key, and each tooltip; and the rows, how tall, and one under another. */
   const seen = (pg) => pg.evaluate(() => {
@@ -25,7 +25,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
       return out;
     };
     const rows = [...note.querySelectorAll('.views-row')].map((b) => b.getBoundingClientRect());
-    return { open: window.orbiflow.views().open, list: wordsOf(note), key: wordsOf(key), tips: [key, ...note.querySelectorAll('*')].map((e) => e.getAttribute('title')).filter(Boolean), low: Math.min(...rows.map((r) => r.height)), under: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5), in: rows.every((r) => r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5) };
+    return { open: window.orbiflow.views().open, list: wordsOf(note), key: wordsOf(key), tips: [key, ...note.querySelectorAll('*')].map((e) => e.getAttribute('title')).filter(Boolean), low: Math.min(...rows.map((r) => r.height)), under: rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5 || (rows.length > 4 && i === 3 && note.dataset.cols === '2' && Math.abs(r.top - rows[0].top) < 1 && r.left >= rows[0].right)), in: rows.every((r) => r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5) };
   });
   const bad = [], told = new Set(); let n = 0;
   for (const device of pickDevices('all')) {
@@ -46,7 +46,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
       for (let y = null, same = 0, i = 0; i < 60 && same < 4; i++) { const now = await P.evaluate(() => window.scrollY); same = now === y ? same + 1 : 0; y = now; await waitFrames(P, 1); }   // (the page goes up under the list where the screen is short)
       const s = await seen(P), now = await P.evaluate(() => window.orbiflow.views().rows.findIndex((r) => r.on));
       const key = await heard('#views-key'), list = await heard('#views-note');
-      const head = `${['No', 'One', 'Two', 'Three', 'Four'][names.length]} views of the pattern`;
+      const head = `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][names.length]} views of the pattern`;
       // (the group by how many views there are, the choices by "The view in front", each choice by its name, and no word else)
       const part = (role) => list.filter((x) => x.role === role).map((x) => x.name).join('|'), told1 = [...new Set(list.map((x) => x.name).filter(Boolean))].sort().join('|');
       n++; for (const x of [...key, ...list]) told.add(x.name);
@@ -65,7 +65,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
     }
     await xc.close();
   }
-  ok(bad.length === 0 && n === KINDS.length * pickDevices('all').length && n === 54, 'in the hyperbolic plane, on the sphere (its two kinds), a wallpaper, a frieze and a rosette, at each of his five screens and in Spacesheep\'s frame: the views stand one under another, each row a finger\'s height and whole in the window, and what is to be read there is the views\' names and nothing else; the key has the name of the view in front; and a reader of the screen is told those names, how many there are and that one is in front, with no description of any',
+  ok(bad.length === 0 && n === KINDS.length * pickDevices('all').length && n === 54, 'in the hyperbolic plane, on the sphere (its two kinds), a wallpaper, a frieze and a rosette, at each of his five screens and in Spacesheep\'s frame: the views stand one under another (the ball\'s five, since Mercator\'s strip is among them, in two columns where his Pixel 10 in that frame has no room for one), each row a finger\'s height and whole in the window, and what is to be read there is the views\' names and nothing else; the key has the name of the view in front; and a reader of the screen is told those names, how many there are and that one is in front, with no description of any',
     bad.length ? `${bad.length} of ${n} wrong: ${bad.slice(0, 4).join('; ')}` : `(${n} lists; all that is told: ${[...told].join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);

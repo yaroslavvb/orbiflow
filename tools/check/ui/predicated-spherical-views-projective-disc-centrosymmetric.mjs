@@ -102,7 +102,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
           names: v.rows.map((r) => r.name),
           chart: window.orbiflow.state().chart,
           btnChart: b ? b.dataset.chart : '',
-          shownIcon: vis.map((el) => [...el.classList].find((c) => /^ic-(disc|uhp|klein|globe|stereo|peirce|projdisc|lambert)$/.test(c))).filter(Boolean).join(' '),
+          shownIcon: vis.map((el) => [...el.classList].find((c) => /^ic-(disc|uhp|klein|globe|stereo|peirce|lee|mercator|projdisc|lambert)$/.test(c))).filter(Boolean).join(' '),
         };
       });
     };
@@ -111,39 +111,39 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
       await pick(P, sig);
       await rest(P);
       const v = await readViews(P);
-      if (v.family !== 'S_centro' || v.ids.join(',') !== 'globe,stereo,peirce,projdisc' || v.names[3] !== 'Projective disc') {
-        centroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]:${v.names[3]}`);
+      if (v.family !== 'S_centro' || v.ids.join(',') !== 'globe,stereo,peirce,mercator,projdisc' || v.names[4] !== 'Projective disc') {
+        centroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]:${v.names[4]}`);
       }
     }
-    ok(centroBad.length === 0, 'all centrosymmetric spherical orbifolds (x, 3x, 2*, *222, 2*3, 3*2, *432, *532) have [globe, stereo, peirce, projdisc] with Projective disc', centroBad.join('; '));
+    ok(centroBad.length === 0, 'all centrosymmetric spherical orbifolds (x, 3x, 2*, *222, 2*3, 3*2, *432, *532) have [globe, stereo, peirce, mercator, projdisc] with Projective disc', centroBad.join('; '));
 
     const nonCentroBad = [];
     for (const sig of NONCENTRO_SIGS) {
       await pick(P, sig);
       await rest(P);
       const v = await readViews(P);
-      if (v.family !== 'S_noncentro' || v.ids.join(',') !== 'globe,stereo,peirce,lambert' || v.names[3] !== 'Equal-area disc') {
-        nonCentroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]:${v.names[3]}`);
+      if (v.family !== 'S_noncentro' || v.ids.join(',') !== 'globe,stereo,peirce,mercator,lambert' || v.names[4] !== 'Equal-area disc') {
+        nonCentroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]:${v.names[4]}`);
       }
     }
-    ok(nonCentroBad.length === 0, 'all non-centrosymmetric spherical orbifolds (1, *, 22, 33, *33, 2x, *223, 2*2, 332, *332, 432, 532) have [globe, stereo, peirce, lambert] with Equal-area disc', nonCentroBad.join('; '));
+    ok(nonCentroBad.length === 0, 'all non-centrosymmetric spherical orbifolds (1, *, 22, 33, *33, 2x, *223, 2*2, 332, *332, 432, 532) have [globe, stereo, peirce, mercator, lambert] with Equal-area disc', nonCentroBad.join('; '));
 
-    // Cycle all 4 views on x (centro) and 532 (non-centro)
+    // Cycle all the views of the list on x (centro) and 532 (non-centro): five since Tue 22 Dec 2026, Mercator's strip among them
     for (const [sig, wantCycle] of [
-      ['x', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'projdisc:ic-projdisc']],
-      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'lambert:ic-lambert']],
+      ['x', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'projdisc:ic-projdisc']],
+      ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'lambert:ic-lambert']],
     ]) {
       await pick(P, sig);
       await rest(P);
       const got = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < wantCycle.length; i++) {
         const v = await readViews(P);
         got.push(`${v.chart}:${v.shownIcon}`);
         await P.evaluate(() => window.orbiflow.nextView());
         await rest(P);
       }
       const back = await readViews(P);
-      ok(got.join(' ') === wantCycle.join(' ') && back.chart === 'globe' && back.shownIcon === 'ic-globe', `${sig} cycles cleanly through all 4 views and back to globe`, `(${got.join(' -> ')} -> ${back.chart})`);
+      ok(got.join(' ') === wantCycle.join(' ') && back.chart === 'globe' && back.shownIcon === 'ic-globe', `${sig} cycles cleanly through all its views and back to globe`, `(${got.join(' -> ')} -> ${back.chart})`);
     }
     await ctx.close();
   }
@@ -179,7 +179,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
     await rest(SW);
     const s2 = await state(SW);
     ok(s0.chart === 'projdisc' && s1.chart === 'lambert' && /chart=lambert/.test(s1.address) && s2.chart === 'projdisc' && /chart=projdisc/.test(s2.address),
-      'interactive surface switching x (projdisc) -> 532 (lambert) -> *432 (projdisc) swaps the 4th view cleanly',
+      'interactive surface switching x (projdisc) -> 532 (lambert) -> *432 (projdisc) swaps the last view cleanly',
       `(${s0.chart} -> ${s1.chart} -> ${s2.chart})`);
 
     const stickyBad = [];
@@ -277,11 +277,11 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
     await ctx.close();
   }
 
-  // 5. Mobile viewports (390x844 and 320x720) view selector displays all 4 rows cleanly without clipping or horizontal overflow
+  // 5. Mobile viewports (390x844 and 320x720) view selector displays all its rows cleanly without clipping or horizontal overflow
   for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 720 }]) {
-    for (const [sig, wantIds, wantName4] of [
-      ['x', 'globe,stereo,peirce,projdisc', 'Projective disc'],
-      ['532', 'globe,stereo,peirce,lambert', 'Equal-area disc'],
+    for (const [sig, wantIds, wantLast] of [
+      ['x', 'globe,stereo,peirce,mercator,projdisc', 'Projective disc'],
+      ['532', 'globe,stereo,peirce,mercator,lambert', 'Equal-area disc'],
     ]) {
       const { ctx, page: M } = await openBare({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, `k=${sig}&print=chain`);
       await rest(M);
@@ -315,12 +315,12 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         };
       });
-      const allFit = layout.rows.length === 4
+      const allFit = layout.rows.length === 5
         && layout.rows.map((r) => r.id).join(',') === wantIds
-        && layout.rows[3].name === wantName4
+        && layout.rows[4].name === wantLast
         && layout.rows.every((r) => r.w > 0 && r.h > 0 && r.inVp && r.inNote && r.nameVisible)
         && layout.noteInVp && layout.noteUnclipped && layout.overflow <= 0;
-      ok(allFit, `mobile ${vp.width}x${vp.height} (${sig}) view selector shows all 4 rows without clipping or horizontal overflow`,
+      ok(allFit, `mobile ${vp.width}x${vp.height} (${sig}) view selector shows all its rows without clipping or horizontal overflow`,
         `(rows=${layout.rows.map((r) => r.id).join(',')}, overflow=${layout.overflow}, noteUnclipped=${layout.noteUnclipped})`);
       await ctx.close();
     }

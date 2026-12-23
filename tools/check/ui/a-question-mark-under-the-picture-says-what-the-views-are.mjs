@@ -218,8 +218,8 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
     ['22i', 'frieze', ['plane', 'ring'], ['Flat strip', 'Conformal ring'], 'Two'],
     ['5.', 'rosette', ['plane', 'riemann'], ['Flat plane', 'Riemann sphere'], 'Two'],
     ['2345', 'H', ['disc', 'log', 'band'], ['Poincaré disc', 'Log-radial disc', 'Band'], 'Three'],
-    ['235', 'S_noncentro', ['globe', 'stereo', 'peirce', 'lambert'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Equal-area disc'], 'Four'],
-    ['*235', 'S_centro', ['globe', 'stereo', 'peirce', 'projdisc'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Projective disc'], 'Four'],
+    ['235', 'S_noncentro', ['globe', 'stereo', 'peirce', 'mercator', 'lambert'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Mercator', 'Equal-area disc'], 'Five'],
+    ['*235', 'S_centro', ['globe', 'stereo', 'peirce', 'mercator', 'projdisc'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Mercator', 'Projective disc'], 'Five'],
   ]) {
     const { ctx, page: P } = await openBare(LAPTOP, 'k=' + sig);
     await rest(P);
