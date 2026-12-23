@@ -31,30 +31,23 @@ const wrapPi = (a) => {
 // Pair vertices within 1e-4 so the closed ball shares smooth normals
 // and leaves zero hairline cracks along cut edges.
 function closedSeams(pos) {
-  const n = pos.length / 3;
-  const cell = 1e-3, inv = 1 / cell;
-  const buckets = new Map();
-  const seams = [];
+  const n = pos.length / 3, near = 2e-4, buckets = new Map(), seams = [];
+  // (the points by their cell, a thousandth wide: of the cells about a point's own, those that a pair can reach into)
+  const cellOf = (v) => Math.round(v * 1e3), keyOf = (gx, gy, gz) => (gx * 4096 + gy) * 4096 + gz;
   for (let i = 0; i < n; i++) {
     const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
-    const gx = Math.round(x * inv), gy = Math.round(y * inv), gz = Math.round(z * inv);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const list = buckets.get(`${gx + dx},${gy + dy},${gz + dz}`);
-          if (!list) continue;
-          for (let k = 0; k < list.length; k++) {
-            const j = list[k];
+    for (let gx = cellOf(x - near); gx <= cellOf(x + near); gx++) {
+      for (let gy = cellOf(y - near); gy <= cellOf(y + near); gy++) {
+        for (let gz = cellOf(z - near); gz <= cellOf(z + near); gz++) {
+          for (const j of buckets.get(keyOf(gx, gy, gz)) || []) {
             const ux = pos[3 * j] - x, uy = pos[3 * j + 1] - y, uz = pos[3 * j + 2] - z;
             if (ux * ux + uy * uy + uz * uz < 1e-8) seams.push([j, i]);
           }
         }
       }
     }
-    const key = `${gx},${gy},${gz}`;
-    let list = buckets.get(key);
-    if (!list) buckets.set(key, (list = []));
-    list.push(i);
+    const key = keyOf(cellOf(x), cellOf(y), cellOf(z)), list = buckets.get(key);
+    if (list) list.push(i); else buckets.set(key, [i]);
   }
   return seams;
 }
@@ -138,18 +131,15 @@ function buildFlatPolygon(domain, patMat) {
   return { uv, tri };
 }
 
-/**
- * Build the printed unfolding mesh, tiling copies, and camera for 632, 442, 333, or 2222. near(V, motions, middle, stand): the copy of
- * the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own.
- */
-export function createPillow(model, near = (V) => V) {
-  const key = model.euclid ? model.st.key : '2222';
-  const view = model.st.view;
+const bodies = new Map();
+/** The closed ball, the pillow and the flat tile of one of the four, in the picture's own frame. No slider changes them, and they are made once. */
+function bodyOf(key, model) {
+  if (bodies.has(key)) return bodies.get(key);
   const figView = key === '2222'
     ? { orders: [2, 2, 2, 2], pieces: [{ ends: [0, 1, 2, 3].map((f) => ({ f })) }], cuts: [] }
     : { orders: model.st.orders.slice(), pieces: piecesOf(model), cuts: [] };
   const figPose = pose(build(figView), figView);
-  const scene = buildUnfold(key);
+  const scene = buildUnfold(key, { bare: true });
   const place = placeOnFigure(scene, { pose: figPose, feats: featuresOf(model) });
   const { M } = scene;
   // The sheet stands the other way about in depth: the middle of the tile is the back of the closed pillow, its flaps meet at the front and open toward the
@@ -205,6 +195,20 @@ export function createPillow(model, near = (V) => V) {
   }
   const seams = closedSeams(ballPos);
   snapSeams(ballPos, seams);
+  const rawMidX = 0.5 * (fx0 + fx1), rawMidY = 0.5 * (fy0 + fy1);
+  const rawScale = FLAT_FIT / Math.max(0.5 * (fx1 - fx0), 0.5 * (fy1 - fy0));
+  const body = { scene, tri, n, toLocal, ballPos, pillowPos, flatUnfoldPos, seams, rawMidX, rawMidY, rawScale, turn: place.turn };
+  bodies.set(key, body);
+  return body;
+}
+
+/**
+ * Build the printed unfolding mesh, tiling copies, and camera for 632, 442, 333, or 2222. near(V, motions, middle, stand): the copy of
+ * the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own.
+ */
+export function createPillow(model, near = (V) => V) {
+  const key = model.euclid ? model.st.key : '2222', view = model.st.view;
+  const { scene, tri, n, toLocal, ballPos, pillowPos, flatUnfoldPos, seams, rawMidX, rawMidY, rawScale, turn: ang0 } = bodyOf(key, model), { M } = scene;
 
   // Pattern transform M_pat (Folding xy -> Pattern xy).
   const fm = key === '2222' ? modelOf(model.st) : modelOfEuclid(model.st);
@@ -220,7 +224,6 @@ export function createPillow(model, near = (V) => V) {
   const patInv = [patMat[3] / detPat, -patMat[1] / detPat, -patMat[2] / detPat, patMat[0] / detPat];
 
   const uv = new Float32Array(n * 2);
-  const ang0 = place.turn;
   const c0 = Math.cos(ang0), s0 = Math.sin(ang0);
   let rx0 = Infinity, rx1 = -Infinity, ry0 = Infinity, ry1 = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -239,8 +242,6 @@ export function createPillow(model, near = (V) => V) {
   const a0 = fit * c0, b0 = -fit * s0, c0m = fit * s0, d0m = fit * c0;
   const tx0 = -(a0 * uvC[0] + b0 * uvC[1]), ty0 = -(c0m * uvC[0] + d0m * uvC[1]);
 
-  const rawMidX = 0.5 * (fx0 + fx1), rawMidY = 0.5 * (fy0 + fy1);
-  const rawScale = FLAT_FIT / Math.max(0.5 * (fx1 - fx0), 0.5 * (fy1 - fy0));
   const flatPos = new Float32Array(n * 3);
   const deltaXY = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
