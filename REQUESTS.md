@@ -26327,6 +26327,32 @@ By principle:
 
 **Waiting for his look** · in Chrome on the M5, with Play on for some minutes: [∗642 along a mirror](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&dir=mirror.0&play=1), [∗iii along a mirror that runs up a cusp](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*iii&print=clocks&dir=mirror.0&play=1&rate=8) and [ooooooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooooooo&print=clocks&play=1).
 
+## Wed 23 Dec 2026, 11:12, typed · n-1223-111200 · Orbiflow Mini: noise in wide cells, and how generators show · Hub #542
+
+*"there are some bugs in how generators are showing, [his view of ooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooo&print=clocks&chart=disc&marks=1&camera=0.9740369435_-0.0007383866_0.0006691628_3.2291508326_1.3859358259_3.3687138812_-0.1032280585_1.0487698816_0.3325271367_3.0721443865_1.4215260736_3.5297036008_0_0_1_1), noisy parts on the top"* With a picture of loose pixels in the upper part of the disc.
+
+**Class.** The noise: every surface, print and chart where a pixel lies far from the middle of its cell. The generators: every kind of them on every surface, beside the full version.
+
+**Two faults.**
+
+1. **The noise.** The picture is folded into one cell in floats of seven digits, by 3×3 matrices. In a wide cell their entries run to thousands, and the rounding came to many pixels. It showed on 31 of the 124 surfaces of the catalog, in every print, most of all where `o` or `i` stand in the name. In his view 19 of a thousand pixels were off.
+2. **The lines.** The full version draws a slide and a glide by its axis. Mini drew the walls of its cell there, which are kinked and end in the middle of nowhere. This is the next release, and the rest of this entry is about the first.
+
+**Built.** What folds now is a frame that stands at the pixel, as four numbers that a matrix would hold products of, so a float reaches twice as far. All numbers are seen from halfway between the eye and the middle of the cell ([`fold.js`](mini/fold.js), `halfway` in [`render.js`](mini/render.js)). There is one fold where there were two.
+
+**What else got better by it.** The rim of the soft disc had a band of noise. The Jets looked up their neighbors across a wall up to 0.75 of a texel off in wide cells, and now 0.002. A picture of `ooo` at rest takes the card 5.4 ms where it took 10.1, and one of `∗642` 3.9 where it took 5.2 (Clocks, 1572×934 at two pixels a point, on the mini).
+
+**How it was checked.**
+
+- A view and the same view after half a turn of the camera are one picture, turned. On the live page up to 4.4 of a thousand pixels were not, on the new one none, on 11 surfaces. The probe of the view does it on three, and fails on the page of before.
+- The fold in emulated floats beside doubles, on the whole catalog and 33 typed names, at six places in three charts and at two instants of an exposure. Two surfaces have pixels that are off by more than half a pixel, `ff` one in a thousand by 0.7. As far up a cusp or out in a funnel as a hand can go, 17 surfaces have some, by two pixels at most.
+- 648 views of 18 other surfaces in every chart, and 756 with turned, mirrored and zoomed cameras, are the same as before.
+- 115 unit tests of Mini, and its probes of the view, the input, the Jets, the exposure and backwards time, in Chrome on the mini.
+
+**Not tried.** His iPad, his phones and Safari itself.
+
+**Waiting for his look** · in Chrome on the M5: [his view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooo&print=clocks&chart=disc&marks=1&camera=0.9740369435_-0.0007383866_0.0006691628_3.2291508326_1.3859358259_3.3687138812_-0.1032280585_1.0487698816_0.3325271367_3.0721443865_1.4215260736_3.5297036008_0_0_1_1) and [oooo in the Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=oooo&print=jets).
+
 ## Wed 23 Dec 2026, 09:26, typed · n-1223-092600-2 · Orbiflow Mini: the interface of the full version · Hub #541
 
 *"Also, match the interface, like the group catalog selector, to the full version."* The rest of this message is the next entry.

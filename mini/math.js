@@ -106,6 +106,21 @@ function space(kind, k, sine, cosine) {
       return G.reflect(n, G.form(n, n));
     },
 
+    // A motion in four numbers, two complex ones a and b. In the conformal disc it takes
+    // w = (x + iy) / (1 + z) to (a w + b) / (a̅ − k b̅ w), or the mirror image of w for one that
+    // turns the space over. A matrix holds products of these numbers, and in the floats of a
+    // shader they reach twice as far.
+    spinor(m) {
+      const [a, b, x, c, d, y, , , z] = mul(m, flip(1, G.hand(m)));
+      const beyond = z < 0; // on the far half of a sphere a could vanish, and b cannot
+      const square = beyond ? [d - a, -b - c] : [a + d, c - b];
+      const size = Math.hypot(...square);
+      const half = azimuth(square) / 2;
+      const [u, v] = times(Math.sqrt(size / 2), [Math.cos(half), Math.sin(half)]);
+      const other = [(x * u + y * v) / size, (y * u - x * v) / size];
+      return beyond ? [...other, u, v] : [u, v, ...other];
+    },
+
     // Move the north pole to p without adding any rotation there.
     lift([x, y, z]) {
       if (k > 0 && z < -0.9999999) {

@@ -1,19 +1,19 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **8,491 lines in 85 files** on 23 December 2026, about 1,120 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 168,000 characters.
+The whole viewer has **8,519 lines in 85 files** on 23 December 2026, about 1,120 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 169,000 characters.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
-| A symbol, its cell and its group: `surface`, `catalog` | 18 | 1,795 |
-| Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 374 |
+| A symbol, its cell and its group: `surface`, `catalog` | 18 | 1,790 |
+| Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 408 |
 | Time + Color: `time-color` | 5 | 273 |
 | Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 11 | 1,270 |
-| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,142 |
-| Renderer: `render` | 5 | 440 |
+| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,143 |
+| Renderer: `render` | 5 | 438 |
 | Account of the skips, and the report: `meter` | 5 | 453 |
 | State, links and start: `main`, `viewer`, `page.html` | 6 | 412 |
 | Controls and styles: `ui` | 18 | 2,332 |
-| **Viewer** | **85** | **8,491** |
+| **Viewer** | **85** | **8,519** |
 
 The build script adds 51 lines and `test/` about 2,900. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
@@ -41,5 +41,6 @@ The build script adds 51 lines and `test/` about 2,900. Package metadata, docume
 | 23 Dec 2026 | 8,108 | 75,503 | The faults that the refactor had found. Play takes its line again at every wall, a cell is measured before it opens, and the cards go along with the hand |
 | 23 Dec 2026 | 8,199 | 76,269 | No copies stand apart in a fast scroll. The blur follows the real way of every point, in up to six passes of three places, and Play knows its course from the path itself |
 | 23 Dec 2026 | 8,491 | 78,944 | The interface of the full app. Its catalog, with bags, trays and signs that the browser puts into rows, its two cards and its three menus. Everything under the toolbar is one panel |
+| 23 Dec 2026 | 8,519 | 79,605 | No noise in wide cells. A shader folds a frame that stands at the pixel, as four numbers and not as a matrix, once where it folded in two ways, and faster |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

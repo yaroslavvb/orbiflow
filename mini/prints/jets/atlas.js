@@ -36,11 +36,12 @@ const seams = `
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
     if (curvature < 0. && dot(z,z) > 3.8) { result = vec4(0.); return; }
-    Way way = here; float edge; int wall;
-    vec2 hit = project(fold(lift(z),way,wall,edge));
-    vec4 copy = act(vec4(0.,clockAt(uv),1.),way.copy);
     // The derivative of stereographic projection in the x direction.
-    vec3 v = local*way.map*world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
+    vec3 p = lift(z), dx = world*(vec3(1.,0.,0.)-curvature*z.x*vec3(.5*z,1.)*conformal(z));
+    vec4 frame = stand(p), way = here; float edge; int wall;
+    vec2 hit = project(fold(frame,way,wall,edge));
+    vec4 copy = act(vec4(0.,clockAt(uv),1.),way);
+    vec3 v = local*along(frame,within(p,dx)*vec2(1.,way.w));
     vec2 t = normalize(v.xy-.5*hit*v.z), off = abs(toPage(hit)-.5);
     // A home off the page, or one that rounding has lost, counts as none.
     if (!(max(off.x,off.y) < .5 && dot(t,t) < 2.)) { result = vec4(0.); return; }

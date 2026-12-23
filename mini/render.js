@@ -1,8 +1,7 @@
 // One record becomes one picture on the canvas. Run the simulation, draw the instants
 // of the exposure and smear the gaps between them.
 import { chartGLSL } from './charts.js';
-import { foldGLSL } from './fold.js';
-import { apply, mul, transpose } from './math.js';
+import { apply, compose, mul, transpose } from './math.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
@@ -22,51 +21,50 @@ const lensGLSL = `
 const sampleGLSL = `
   uniform float dpr;
   struct Sample {
-    vec3 seen, p;      // the point as the first camera sees it, and folded into the cell
+    vec3 p;            // the point, folded into the cell
     vec2 xy, uv;       // p in the tangent plane at the center, p on the page of a texture
     vec2 clock;        // the delay of this copy in periods, and the direction of its time
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
     float pixel, edge; // footprint and distance to a wall, in cell inradii
     int wall;          // the nearest wall
-    mat3 transform;    // from seen to p
+    vec3 right, up;    // the steps from p for a CSS pixel of the screen
   };
   const vec3 paper = vec3(19.,19.,23.) / 255.;`;
 
 // Everything visible at one instant, including marks and the chart edge.
 // The picture is the mean light of the instants in one exposure. An instant
 // has a camera and a lens, the copy the camera stands in, a share of the light
-// and a time. From one to the next a point hardly moves in the cell, so each
-// folds on from the way that the last one took. Rounding grows along a way, so
-// a far point folds from the start.
+// and a time.
 //
-// The cameras and the walls are given as the first camera sees them, the newest, and
-// eye takes that view back to the cell. Far out in a long cell the numbers would
-// otherwise run to thousands. A float of the card has seven digits, too few to tell on
-// which side of a wall near the eye a pixel lies.
+// A float has seven digits, too few for a point far out. So what folds is the frame that
+// stands at the pixel. From one instant to the next a point hardly moves in the cell, and
+// folds on from there. One that has gone far starts anew, before its rounding grows.
 const pictureGLSL = `
   uniform int count;
-  uniform mat3 eye, camera[${maxInstants}], seenInward[MAX_WALLS];
-  uniform vec3 seenWalls[MAX_WALLS];
+  uniform mat3 base; // what the numbers of the walls and the cameras are seen from
+  uniform vec4 camera[${maxInstants}], copies[${maxInstants}];
   uniform vec3 lens[${maxInstants}];
-  uniform vec4 copies[${maxInstants}];
   uniform vec2 instants[${maxInstants}];
   uniform int more; // another pass follows, and takes light
-  ${foldGLSL('foldSeen', 'seenWalls', 'seenInward')}
-  Way way = here;
+  vec4 frame, way, last = vec4(0.);
   vec3 shade(int i) {
     vec2 z = through(lens[i]);
-    vec3 q = toModel(z), dx = dFdx(q), dy = dFdy(q);
+    vec3 q = toModel(z);
+    vec2 right = within(q,dFdx(q)), up = within(q,dFdy(q));
     float rim = chartEdge(z)*lens[i].z;
     if (rim < 0.) return vec3(0.);
+    vec4 start = after(camera[i],copies[i].w,stand(q)), gone = after(undo(last),1.,start);
+    float far = dot(gone,gone);
+    if (far > .5 && far < 3.) frame = after(frame,way.w,gone);
+    else { frame = start; way = here; }
+    last = start;
     Sample s;
-    float step2 = dot(dx.xy,dx.xy)+dot(dy.xy,dy.xy)+curvature*(dx.z*dx.z+dy.z*dy.z);
-    s.pixel = sqrt(max(1e-12,step2*.5))/inradius;
-    s.seen = camera[i]*q;
-    if (s.seen.z > 20.) way = here;
-    s.p = eye*foldSeen(s.seen,way,s.wall,s.edge);
-    s.transform = eye*way.map;
-    vec4 copy = act(copies[i],way.copy);
+    s.p = base*fold(frame,way,s.wall,s.edge);
+    vec4 copy = act(copies[i],way);
+    s.right = base*along(frame,dpr*right*vec2(1.,copy.w));
+    s.up = base*along(frame,dpr*up*vec2(1.,copy.w));
+    s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.edge = edgeDistance(s.edge)/inradius;
     s.xy = tangent(local*s.p);
     s.uv = toPage(project(s.p));
@@ -81,15 +79,17 @@ const pictureGLSL = `
     result = more == 1 ? light : develop(light.rgb);
   }`;
 
-// Those cameras and walls, worked out in doubles.
-function seen({ G, walls }, views) {
-  const eye = views[0].matrix;
-  const back = G.inverse(eye);
+// The walls and the cameras as seen from halfway between the middle of the cell and the
+// eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
+function halfway({ G, walls, center }, views) {
+  const eye = apply(views[0].matrix, G.origin);
+  const base = G.lift(G.mix(center, eye, 0.5));
+  const back = G.inverse(base);
   return {
-    eye,
-    camera: views.map((v) => mul(back, v.matrix)),
-    seenWalls: walls.flatMap((w) => apply(transpose(eye), w.normal)),
-    seenInward: walls.map((w) => mul(back, mul(w.inward, eye))),
+    base,
+    camera: views.flatMap((v) => G.spinor(mul(back, v.matrix))),
+    walls: walls.flatMap((w) => apply(transpose(base), w.normal)),
+    inward: walls.flatMap((w) => G.spinor(compose(back, w.inward, base))),
   };
 }
 
@@ -161,7 +161,7 @@ export function renderer(canvas, run) {
       dpr,
       count: views.length,
       more: steps.length ? 1 : 0,
-      ...seen(scene, views),
+      ...halfway(scene, views),
       lens: views.flatMap((v) => [...v.center, v.radius]),
       copies: views.flatMap((v) => v.copy),
       instants: views.flatMap((v) => [v.light, time - v.ago * delta]),

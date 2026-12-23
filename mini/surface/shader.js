@@ -57,7 +57,8 @@ export function shaderOf(scene) {
     const int MAX_WALLS = ${Math.max(walls.length, 3)};
     uniform int wallCount;
     uniform vec3 walls[MAX_WALLS];
-    uniform mat3 local, world, inward[MAX_WALLS];
+    uniform vec4 inward[MAX_WALLS], shifts[MAX_WALLS]; // what each does to a frame and to a copy
+    uniform mat3 local, world;
     uniform float inradius;
     uniform vec2 low, span;
 
@@ -85,13 +86,7 @@ export function shaderOf(scene) {
     }
     vec2 fromPage(vec2 uv) { return low + uv*span; }
     vec2 toPage(vec2 z) { return (z-low)/span; }
-
-    // The way of a point is the motion that folds it into the cell, and the copy
-    // that stands where it came from. A fold goes on from the way it is given.
-    uniform vec4 shifts[MAX_WALLS]; // what each wall does to a copy
-    struct Way { mat3 map; vec4 copy; };
-    const Way here = Way(mat3(1.),vec4(0.,0.,1.,1.));
-    ${foldGLSL('fold', 'walls', 'inward')}`;
+    ${foldGLSL}`;
   const uniforms = (tc) => ({
     local,
     world,
@@ -101,7 +96,7 @@ export function shaderOf(scene) {
     paletteSize: tc.n,
     wallCount: walls.length,
     walls: walls.flatMap((w) => w.normal),
-    inward: walls.map((w) => w.inward),
+    inward: walls.flatMap((w) => G.spinor(w.inward)),
     shifts: tc.shifts.flat(),
   });
   return { glsl, project, low, span, uniforms };

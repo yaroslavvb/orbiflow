@@ -14,9 +14,12 @@ import {
   dot,
   flip,
   horo,
+  minus,
   mul,
   rotation,
   spaces,
+  sum,
+  times,
 } from '../math.js';
 import { describeIso } from '../motions.js';
 import { surface } from '../surface.js';
@@ -59,6 +62,28 @@ test('a motion is known by what it leaves in place', () => {
   close([S.dist(p, S.mix(p, q, 0.5)), S.dist(q, S.mix(p, q, 0.5))], [TAU / 4, TAU / 4]);
 });
 
+test('the four numbers of a motion move a point as its matrix does', () => {
+  const product = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
+  const bar = ([a, b]) => [a, -b];
+  const disc = ([x, y, z]) => [x / (1 + z), y / (1 + z)];
+  for (const G of Object.values(spaces)) {
+    const p = G.polar(0.8, 1);
+    const turnedOver = mul(G.slide(0.9, 1), flip(1, -1));
+    // Half a turn round a place on the equator takes the pole of a sphere to the far one.
+    const beyond = G.kind === 'S' ? [2, 3, 3.1].map((r) => G.rotate(G.polar(TAU / 4, 1), r)) : [];
+    const across = G.kind === 'S' ? [G.slide(TAU / 2, 1), G.rotate([0, 1, 0], TAU / 2)] : [];
+    for (const M of [I3, G.slide(1.3, 2), G.rotate(G.polar(1, 2), 4), turnedOver, ...beyond, ...across]) {
+      const m = G.spinor(M);
+      const [a, b] = [m.slice(0, 2), m.slice(2)];
+      const w = G.hand(M) < 0 ? bar(disc(p)) : disc(p);
+      const above = sum(product(a, w), b);
+      const below = minus(bar(a), times(G.curvature, product(bar(b), w)));
+      close(product(disc(apply(M, p)), below), above, G.kind);
+      close(dot([...a, 0], [...a, 0]) + G.curvature * dot([...b, 0], [...b, 0]), 1, G.kind);
+    }
+  }
+});
+
 test('a point comes home from all round a corner of the highest order', () => {
   const scene = surface('*2.3.99');
   const { G, places, walls } = scene;
@@ -81,9 +106,10 @@ test('the camera crosses a wall as the shader does, with its shift, its delay an
     const tc = assign(scene, token);
     const { inward, shifts, walls } = scene.uniforms(tc);
     const copy = [0.17, -0.23, -1, 1];
-    for (const [i, M] of inward.entries()) {
+    for (const [i, { inward: M }] of scene.walls.entries()) {
       const neighbor = mul(G.inverse(M), world);
       assert.ok(dot(walls.slice(3 * i, 3 * i + 3), apply(neighbor, G.origin)) > 0, sig);
+      close(inward.slice(4 * i, 4 * i + 4), G.spinor(M), sig);
       const [shift, delay, way, hand] = shifts.slice(4 * i, 4 * i + 4);
       // A wall that is a generator does what the assignment says of it.
       const [letter, ...rest] = scene.group.wallWords[i];

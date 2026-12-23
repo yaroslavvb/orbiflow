@@ -149,7 +149,7 @@ mini.link();
 
 ## What one sample means
 
-A pixel is a point of the screen, of the chart in view radii, of the model and at last of the cell. The fold crosses the most violated wall again and again, and each crossing acts on the inks, the clock and the hand of the copy. The camera folds itself home in the same order, in doubles. How much a pixel covers is measured before the fold, so a seam between two cells does not widen the blur. The shader folds by the walls as the camera sees them, which keeps rounding small however far the camera stands from the middle of a long cell.
+A pixel is a point of the screen, of the chart in view radii, of the model and at last of the cell. The fold crosses the most violated wall again and again, and each crossing acts on the inks, the clock and the hand of the copy. The camera folds itself home in the same order, in doubles. How much a pixel covers is measured before the fold, so a seam between two cells does not widen the blur. A shader has seven digits, and a matrix that leads far out spends them all. So what the shader folds is a frame that stands at the pixel, as four numbers that a matrix would hold products of. They are seen from halfway between the eye and the middle of the cell. That keeps rounding under a pixel in the widest cells and up a cusp.
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
@@ -167,7 +167,7 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 
 In Chrome a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
 
-**Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture fail some fifteen units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
+**Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture begin to fail some nine units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
 
 ## What the meter counts
 

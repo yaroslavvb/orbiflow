@@ -20,6 +20,7 @@ export const act = (copy, w) => [
   copy[3] * w[3],
 ];
 export const copyGLSL = `
+  const vec4 here = vec4(0.,0.,1.,1.);
   vec4 act(vec4 copy, vec4 w) { return vec4(copy.x+w.x,copy.y*w.z+w.y,copy.zw*w.zw); }
   // The remainder of a whole number. It is taken half way to the next one, for
   // some cards give mod(-21.,7.) as 7.

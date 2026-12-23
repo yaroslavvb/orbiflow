@@ -3,7 +3,10 @@
 //   node test/mini-view.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { bags, catalog } from '../mini/catalog.js';
+import { homeOf } from '../mini/fold.js';
+import { compose, mul, rotation } from '../mini/math.js';
 import { prints } from '../mini/prints.js';
+import { surface } from '../mini/surface.js';
 import { probe } from './mini-probe.mjs';
 
 await probe(async (open) => {
@@ -197,6 +200,43 @@ await probe(async (open) => {
   });
   assert.ok(marked > 0.005 && marked < 0.06, 'the marks change ' + marked);
   await page.evaluate(() => mini.change({ marks: false }));
+  // Half a turn of the camera turns the picture and changes no pixel of it. So the fold keeps
+  // its digits, in wide cells and far from the eye too.
+  const halfTurn = rotation(Math.PI);
+  for (const [k, print, out, angle] of [
+    ['oooo', 'quotient', 2.2, 2],
+    ['ooooooo', 'clocks', 2.5, 0.4],
+    ['*iii', 'pebbles', 3, 1],
+  ]) {
+    const scene = surface(k);
+    const there = homeOf(scene, compose(scene.world, scene.G.slide(out, angle)));
+    const links = [there, mul(there, halfTurn)].map(
+      (matrix) => `#k=${k}&print=${print}&paused=1&camera=${[1, 0, 0, ...matrix, 0, 0, 1, 1].join('_')}`,
+    );
+    const grains = await page.evaluate(async (links) => {
+      const gl = document.querySelector('canvas').getContext('webgl2');
+      const w = gl.drawingBufferWidth,
+        h = gl.drawingBufferHeight,
+        shots = [];
+      for (const link of links) {
+        location.hash = link;
+        await new Promise((resolve) => addEventListener('hashchange', resolve, { once: true }));
+        for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame);
+        const pixels = new Uint32Array(w * h);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+        shots.push(pixels);
+      }
+      const green = (v) => (v >> 8) & 255;
+      const [still, turned] = shots;
+      // Not at the rim, where a cell is smaller than a pixel.
+      const { center, radius } = mini.frame().views[0];
+      const inside = (i) =>
+        Math.hypot(((i % w) + 0.5) / (w / innerWidth) - center[0], i / w / (h / innerHeight) - center[1]) <
+        0.97 * radius;
+      return still.filter((v, i) => Math.abs(green(v) - green(turned.at(-1 - i))) > 40 && inside(i)).length;
+    }, links);
+    assert.ok(grains < 20, `${k}: ${grains} pixels of ${print} do not turn with it`);
+  }
   // On the real clock every picture goes one equal step. None is drawn inside
   // a frame, and the browser and the graphics card answer for each.
   await page.evaluate(() =>

@@ -15,9 +15,10 @@ export default {
     const centers = walls.flatMap(({ what }) =>
       what.type === 'turn' ? [...what.center, what.order] : [0, 0, 0, 0],
     );
-    return { numbers, centers };
+    return { numbers, centers, lines: walls.flatMap((w) => w.normal) };
   },
   glsl: `
+    uniform vec3 lines[MAX_WALLS];
     uniform float numbers[MAX_WALLS];
     uniform vec4 centers[MAX_WALLS]; // of a turn, with its order
     uniform int show, highlight; // 1 to show them all, the number of the one lit or 0
@@ -30,25 +31,22 @@ export default {
     }
     vec3 mark(Sample s, vec3 color) {
       if (show == 0 && highlight == 0) return color;
-      // Differentiate before folding, so neighbors on opposite sides of a seam
-      // agree on the width and the place of a mark in CSS pixels.
-      vec3 dx = dpr * s.transform * dFdx(s.seen), dy = dpr * s.transform * dFdy(s.seen);
       float room = 1. / max(1e-5, s.pixel * dpr), strength = 0.;
       vec3 ink = vec3(0.);
       for (int i = 0; i < wallCount; i++) {
-        vec3 normal = walls[i];
+        vec3 normal = lines[i];
         vec4 center = centers[i];
         bool turn = center.w > 0., lit = highlight > 0 && numbers[i] == float(highlight);
         // The two walls at the center of a turn share its mark.
         if ((turn && i != s.wall) || (!lit && (show == 0 || numbers[i] == 0.))) continue;
-        vec2 slope = vec2(dot(normal, dx), dot(normal, dy));
+        vec2 slope = vec2(dot(normal, s.right), dot(normal, s.up));
         float steep = max(1e-8, length(slope)), d = abs(dot(normal, s.p)) / steep - (lit ? 1.3 : .65);
         if (turn) {
           // Resolve the offset from the center along the wall and across it. The
           // wall goes away from the center. On a sphere a turn has two of them.
           if (curvature > 0.) center.xyz *= sign(dot(s.p, center.xyz));
-          vec3 delta = s.p - center.xyz, n = cross(dx, dy);
-          vec2 q = vec2(dot(delta, cross(dy, n)), dot(delta, cross(n, dx))) / max(1e-25, dot(n, n));
+          vec3 delta = s.p - center.xyz, n = cross(s.right, s.up);
+          vec2 q = vec2(dot(delta, cross(s.up, n)), dot(delta, cross(n, s.right))) / max(1e-25, dot(n, n));
           q = vec2(abs(q.x*slope.y - q.y*slope.x), dot(q, slope)) / steep;
           d = outside(q, center.w, min(lit ? 8.5 : 5.6, .35*room));
         }
