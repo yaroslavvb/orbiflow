@@ -78,7 +78,9 @@ export function createSceneHelper(deps) {
   // (marksAlone: over the folding painter's half-plane only the marks are drawn from the scene, page-draw2-plane.js, so only
   // the copies large enough to have one are walked, as for the Jets. Such a scene answers nothing else. 'ahead': they are
   // walked while nothing moves, so that the first frame of a drag finds them, and nothing that stands is touched.)
-  function buildSceneForCurrent(preRaw = null, sliding = false, moving = false, allowOnlyLines = false, marksAlone = false) {
+  // (whole: with all that stands in it, for whoever asks it of a place: a frame of a print that is laid by tiles alone
+  // has the tiles and no more, page-scene-reach.js, tilesAlone)
+  function buildSceneForCurrent(preRaw = null, sliding = false, moving = false, allowOnlyLines = false, marksAlone = false, whole = false) {
     ensureGeoFresh();
     const m = page.view.m;
     const moves = page.view.moves;
@@ -88,7 +90,7 @@ export function createSceneHelper(deps) {
       return { raw: sc, frames: [], euclidCommas: null, onlyLines: false };
     }
     const walk = walkOf({
-      m, preRaw, sliding, moving, allowOnlyLines, marksAlone,
+      m, preRaw, sliding, moving, allowOnlyLines, marksAlone, whole,
       disc: getDisc(), fluid: getFluid(), lodGov: getLodGov(), governor: getGovernor(), paneOn: isPaneOn(), inLodStill: isInLodStill(),
     });
     if (walk.empty) {
@@ -96,7 +98,7 @@ export function createSceneHelper(deps) {
       setSceneState(raw, true, true, moves, encode(m));
       return { raw, frames: [], euclidCommas: null, onlyLines: true };
     }
-    const raw = preRaw || scene(m, walk.rBase, walk);
+    const raw = preRaw || scene(m, walk.rBase, walk.tilesAlone ? { ...walk, onlyLines: true } : walk);
     if (marksAlone === 'ahead') return null;
     if (walk.onlyLines) {
       setSceneState({ ...raw, cones: [], funnels: [], rims: [], ideal: [] }, true, true, moves, encode(m));
@@ -111,7 +113,7 @@ export function createSceneHelper(deps) {
       ensureCommas();
       if (page.print.corner.length !== corners.length) layCorners(corners);
     }
-    setSceneState(sc, !!marksAlone, false, moves, encode(m));
+    setSceneState(sc, !!marksAlone, walk.tilesAlone, moves, encode(m));
     return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase };
   }
 
@@ -119,7 +121,7 @@ export function createSceneHelper(deps) {
   function ensureScene() {
     if (!page.view.m) return null;
     if (!page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m)) return page.pane.sc;
-    buildSceneForCurrent(null, false, false, false);
+    buildSceneForCurrent(null, false, false, false, false, true);
     return page.pane.sc;
   }
   /** Which weave the surface takes: the Kagome where its bands cross, else the plain one. */

@@ -12,6 +12,7 @@ import { createPresentationWindow } from './presentation-window.js';
 import { createClockRate } from './clock-rate.js';
 import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
+import { createCardPace } from './card-pace.js';
 
 const BREAK_MS = 1000;
 const FREEZE_MAX_MS = 10000;
@@ -219,7 +220,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const windowCheckpoints = new Map();      // (each of this generation: a reset empties it)
   // the account, and what of it is written down: the log's entries of lost time too small for a run, the entry of the
   // newest loss, the lost time of the page that waits for the browser's word, and where the account's stretch began
-  const acc = createSkipAccount({ ring }), wait = new Float64Array(ring);
+  const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
   let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, stretchFrom = 0, unasked = false;
   let handT = 0, beatA = 0, beatB = 0, stillBeat = 0, pacedBeat = 0;
   // (the refresh that the frame of time `t` is for. The account goes by it, and the clock's rate: a frame that WebKit began
@@ -667,6 +668,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const fresh = !follows || unasked, refresh = fresh ? t : refreshOf(t), lostMs = fresh ? 0 : acc.frame(serial, refresh);
     unasked = false;
     if (fresh) { acc.start(serial, refreshOf(t)); stretchFrom = serial; }
+    place[i] = refresh;
     if (freezeGap > 0) recordFreezeStall(t, freezeGap, 'freeze-stall');
     if (follows) {
       n++;
@@ -886,6 +888,23 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     return commitGpuSkip(oldestAgeMs, gpuBehind(inFlight, oldestAgeMs));
   }
 
+  // How soon the card is through with each picture, where a painter has fences and nothing better (card-pace.js). In WebKit
+  // alone: it was tried there, and Chrome holds its own frames back for a card that is behind, so its clock tells. It is
+  // the account's alone too: the governor goes by the runs it went by before, and draws nothing otherwise for this.
+  /** The picture drawn last has gone to the card as the `seq`th of the painter `source`. */
+  function cardGiven(source, seq, now) {
+    if (!byBeginning || serial < 0 || !inStreak || trusted()) card.reset();
+    else card.given(source, seq, serial, place[serial % ring], now, acc.lostAt(serial));
+  }
+  /** By `now` the card was through with that painter's pictures up to the `seq`th. True where time was lost by it. */
+  function cardThrough(source, seq, now) {
+    let lost = false;
+    for (const { s, ms, lag, before } of card.through(source, seq, now, { step: acc.step(), lostAt: acc.lostAt })) {
+      if (lose('gpu', s, ms, { why: `the GPU was through with it ${lag.toFixed(0)} ms after its frame, and with the one before ${before.toFixed(0)} ms after` })) lost = true;
+    }
+    return lost;
+  }
+
   function commitCadenceSkip(s, at, slots, info, span = info.clockMs || info.gapMs || 0) {      // (`span`: the same time by the refreshes)
     if (s < 0 || s === lastCadenceSkipFrame) return false;
     lastCadenceSkipFrame = s;
@@ -1092,6 +1111,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     latencies.clear(); answers.clear(); answerWorst = 0;
     lastShown = -1e9; lastHanded = -1e9;
     streakFrom = Math.max(0, serial);
+    card.reset();
   }
 
   /** The page went out of sight, or came back: what was not drawn meanwhile nobody missed. The account begins a new stretch. */
@@ -1245,7 +1265,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    noteGpuOverrun, noteGpuQueue, noteDragFrame, screen, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWaits: card.waits, noteDragFrame, screen, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),

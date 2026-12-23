@@ -548,7 +548,7 @@ export function createFluidLoop(deps) {
     stats: engineStats, state: fluidState,
     getFidelityMetrics: () => glCall('getFidelityMetrics'),
     getStepClock: step.clock,
-    getGpuMetrics: () => glCall('getGpuMetrics'),
+    getGpuMetrics: () => glCall('getGpuMetrics'), getWavesMetrics: () => (typeof wavesGL.getGpuMetrics === 'function' ? wavesGL.getGpuMetrics() : null),
     resetGpuMonitor: () => glCall('resetGpuMonitor', undefined),
     getSceneTex: () => glCall('getSceneTex'),
     getTcDye: () => glCall('getTcDye'),

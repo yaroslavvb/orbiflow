@@ -300,7 +300,11 @@ const NO_REPROJECT = done({
  */
 export function* planReproject(v, phase, painter, r) {
   const sharpAnchor = r.anchor;
+  // (what is laid tile by tile is drawn in every picture. It is a few draws since Tue 22 Dec 2026, chain-gl-sheets.js. Until
+  // then one picture in three was drawn on a touch screen, 7.7 million corners of it on ∗842, and two were the last one
+  // moved: the card was late with every third. "It's quite slow, but it's still showing up as 60 fps", Sat 19 Dec, his iPad)
   const mayReproject =
+    v.print !== 'quotient' && v.print !== 'pants' &&
     !painter.useDomainGLNow &&
     v.kind === 'H' &&
     (v.chartKind === 'disc' || v.chartKind === 'klein') &&

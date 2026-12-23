@@ -91,7 +91,17 @@ export function createPageSceneReach({
         lineR = riemannLineRadius(Ge);
       }
     }
-    return { empty: false, rBase, onlyLines, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
+    return { empty: false, rBase, onlyLines, tilesAlone: !preRaw && !want.whole && !want.marksAlone && tilesAlone(m), dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
+  }
+
+  /**
+   * Is the print laid tile by tile (the Quotient, the Pants: `byTile`), with no mark of the group shown, nothing chosen and
+   * no name to put up? Then the tiles are all that a frame wants, and the open ends' tints: on ∗237 at the laptop's size what
+   * stands in its sixteen thousand tiles took longer to tell than the tiles themselves.
+   */
+  function tilesAlone(m) {
+    const collar = page.pane.collar;
+    return m.kind === 'H' && !!(collar && collar.byTile) && !marksOn() && !page.layout.decomposing && !page.choice.sel.length && page.choice.active === null && !page.choice.pv && !page.hand.probe;
   }
 
   /** Has a flow the picture to itself, no marks and nothing chosen over it, on a surface with no open end, frieze or rosette? Its scene goes less far. */

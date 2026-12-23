@@ -213,6 +213,7 @@ function cullReachOf(got, poly, entry, open, isEuclid) {
 export function drawRibbonsLayer(ctx, frame) {
   const { collar, n, byF, collarByF = null, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, gRgb, dark, selC, litBands = selC, hiCol } = frame;
   if (!collar || !collar.length) return;
+  if (collar.byTile && ctx.sheets && ctx.sheets.draw(ctx, frame)) return;
   const tileMode = !!(collarByF && collar.byTile);
   const activeByF = tileMode ? collarByF : byF;
   const activeRimByF = tileMode ? null : rimByF;

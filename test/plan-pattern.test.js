@@ -807,7 +807,10 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   ));
   const sharpAnchor = getSharpAnchor();
   note('painter', isWallpaper, !!domProbeOpts, domainGLSupported, isDomainGLCrisp, ringsAtRest, ticksAtRest, allowFiguredRest, symPainted, onePainter, zoomStretchedDom, cellTooLarge, strandsOnly, steadyVoronoi, useDomainGLNow, useDomainGLNow ? 'folding' : 'strands'); // ~
+  // (since Tue 22 Dec 2026 every picture of what is laid tile by tile is drawn: "it's quite slow, but it's still showing up as
+  // 60 fps", Sat 19 Dec, ∗842 in the Quotient on his iPad, where one in three was and two were the last one moved)
   if (
+    print.kind !== 'quotient' && print.kind !== 'pants' &&
     !useDomainGLNow &&
     m.kind === 'H' &&
     (chartKind === 'disc' || chartKind === 'klein') &&
@@ -2013,8 +2016,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '1226945acfd3cd39ca5e89a13ca234d0fbfaa123', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 590); assert.equal(sha1(copy('legacy')), 'd2803b151ab1cd7cb6ab698a07fbc29eb3451486', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '4a81100b64e969f3c0d24c54a84dc4715a23c474', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 593); assert.equal(sha1(copy('legacy')), '3f1ac5e17ecc09b86d091d3afd5174d236a2eba8', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

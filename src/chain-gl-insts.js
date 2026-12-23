@@ -40,7 +40,9 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
 
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
-  if (!isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID && sceneR > 2.5 && !open) {
+  // (a window deep in a zoom holds no end of the scene, which is walked as far as the window sees. By the disc's own measure
+  // every place of it lay beyond the end, and all the pieces were faded away: bare ground under the lines from a zoom of 16 on)
+  if (!isEuclid && !G.deep && G.chartId !== UHP_ID && G.chartId !== BAND_ID && sceneR > 2.5 && !open) {
     gl.uniform2f(uFadeZ, Math.cosh(sceneR - 0.65), Math.cosh(sceneR - 0.03));
   } else {
     gl.uniform2f(uFadeZ, 0.0, 0.0);

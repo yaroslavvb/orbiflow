@@ -699,7 +699,7 @@ function hypLerp3(a, b, t) {
 
 /** How far out from the rim, in hyperbolic length, the point stands that names the way out there. */
 const OUT_STEP = 0.005;
-function hypOutwardPt(p, prev, next, sign) {
+export function hypOutwardPt(p, prev, next, sign) {
   // Exact Minkowski tangent-plane outward normal at p along boundary prev -> p -> next.
   // sign = +1 when perimeter is CCW in y-up (right-hand normal points outward).
   const dir = (a, b) => {

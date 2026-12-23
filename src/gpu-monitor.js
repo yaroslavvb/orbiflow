@@ -33,18 +33,14 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     head = (head + 1) % cap; count -= 1;
   }
 
+  /** A look between two frames: the number of the last fence that the card is through with. What poll tells is left as it was. */
+  function look(tNow = now()) { if (canSync()) retireDone(tNow); return fenceSeq - count; }
+
   function poll(tNow = now()) {
     pollSeq += 1;
     oldestFenceSeq = 0;
     if (!canSync()) { lastInFlight = 0; lastQueueMs = 0; return { inFlight: 0, queueMs: 0 }; }
-    while (count > 0) {
-      const slot = ring[head];
-      let st;
-      try { st = gl.clientWaitSync(slot.sync, 0, 0); } catch { st = gl.WAIT_FAILED; }
-      const retired = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED;
-      if (!retired && (tNow - slot.submittedAt) <= staleMs) break;
-      retireOldest();
-    }
+    retireDone(tNow);
     lastInFlight = count;
     // Capture the identity with the age. The subsequent push can evict
     // this fence before the page reads the sample. Only pushes that
@@ -53,6 +49,17 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     lastQueueMs = count > 0 ? Math.max(0, tNow - ring[head].submittedAt) : 0;
     if (lastQueueMs > queueMsMax) queueMsMax = lastQueueMs;
     return { inFlight: lastInFlight, queueMs: lastQueueMs };
+  }
+
+  function retireDone(tNow) {
+    while (count > 0) {
+      const slot = ring[head];
+      let st;
+      try { st = gl.clientWaitSync(slot.sync, 0, 0); } catch { st = gl.WAIT_FAILED; }
+      const retired = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED;
+      if (!retired && (tNow - slot.submittedAt) <= staleMs) break;
+      retireOldest();
+    }
   }
 
   function push(tNow = now()) {
@@ -78,7 +85,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
   }
 
   return {
-    poll, push, reset, onContextLost, reinit,
+    poll, look, push, reset, onContextLost, reinit,
     stats: () => ({ inFlight: lastInFlight, queueMs: lastQueueMs, queueMsMax, lifetimeQueueMsMax: queueMsMax, fenceSeq, oldestFenceSeq, pollSeq, generation }),
   };
 }
@@ -102,7 +109,7 @@ export function finishGl(gl) {
  *  (createGpuFenceTracker), and, for the painter to fill in, what its last picture asked of the card. */
 export function fenceMetrics(source, fence, gpuFrameSeq) {
   const fst = fence.stats();
-  return {
+  return withLook({
     source,
     gpuGeneration: fst.generation,
     gpuFrameSeq,
@@ -118,8 +125,10 @@ export function fenceMetrics(source, fence, gpuFrameSeq) {
     shutTaps: 0,
     renderW: 0, renderH: 0,
     timerSupported: false,
-  };
+  }, fence);
 }
+/** The painter's numbers, with the way to look at its fences between two frames (page-meter.js, lookAtCard) where no report copies it. */
+const withLook = (metrics, fence) => Object.defineProperty(metrics, '_lookAtFences', { value: fence.look, enumerable: false });
 
 /** Re-entrant WebGL2 frame GPU timer, GL call counter, and fence-queue monitor. */
 export function createGpuFrameMonitor(targetGl, {
@@ -173,6 +182,7 @@ export function createGpuFrameMonitor(targetGl, {
     return out;
   }
   Object.defineProperty(metricsScratch, '_readSamplesSince', { value: readSamplesSince, enumerable: false, configurable: true });
+  withLook(metricsScratch, fence);
 
   const hookSink = {
     onBindFbo: (fb) => { gpuBoundFbo = fb || null; },

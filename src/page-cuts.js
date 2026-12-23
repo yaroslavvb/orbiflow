@@ -139,9 +139,10 @@ export function createPageCuts({ page, ask, parts }) {
   }
 
   /** What the slide of the cut `id` began from, for the probe that asks afterwards whether anything in sight moved. */
+  // (a frame of a print that is laid by tiles alone keeps no cone points, page-scene-reach.js, tilesAlone: they are asked for)
   function sightBefore(id) {
     const was = id !== null && page.view.m.kind === 'H' && page.hand.probedSlideId !== id ? encode(page.view.m) : '';
-    if (was && page.pane.scStale) parts.scene.ensureScene();
+    if (was && (page.pane.scStale || page.pane.scOnlyLines)) parts.scene.ensureScene();
     return { was, before: was && page.pane.sc ? inSight(page.pane.sc.cones) : null };
   }
   /** The slider has been still for a while: the picture is made up whole. */

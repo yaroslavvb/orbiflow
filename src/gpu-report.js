@@ -14,11 +14,11 @@ export function createGpuReport({
     renderW: el?.width || 0, renderH: el?.height || 0,
   });
 
-  /** The Waves': their renderer's own count, or what it says of its last frame. */
-  function ofWaves({ wGl, wStats }) {
-    const own = typeof wGl?.getGpuMetrics === 'function' ? wGl.getGpuMetrics() : null;
+  /** The Waves': their renderer's own count (`counted`, or what `wGl` gives), or what it says of its last frame. */
+  function ofWaves({ wGl, wStats }, counted) {
+    const own = counted || (typeof wGl?.getGpuMetrics === 'function' ? wGl.getGpuMetrics() : null);
     const renderW = own?.renderW || wGl?.w || c2El?.width || 0, renderH = own?.renderH || wGl?.h || c2El?.height || 0;
-    if (own) return { ...own, renderW, renderH };
+    if (own) return Object.assign(own, { renderW, renderH });      // (made anew at each question; a copy would lose the way to its fences, gpu-monitor.js)
     return {
       source: 'waves-gl', gpuMs: null, fboPasses: count(wStats?.fboPasses),
       drawCalls: (wGl?.frames > 0 || getFrameDrawCount() > 0) ? 1 : 0,
@@ -33,7 +33,7 @@ export function createGpuReport({
   function ofFlow() {
     const fluid = getFluid();
     if (!fluidy() || !fluid?.hasDomain?.() || !fluid.isActive?.()) return null;
-    return fluid.isWaves?.() ? ofWaves(readWavesGl(fluid)) : fluid.getGpuMetrics?.();
+    return fluid.isWaves?.() ? ofWaves(readWavesGl(fluid), fluid.getWavesMetrics?.()) : fluid.getGpuMetrics?.();
   }
 
   /** The Surface's: its stage's, or its guest's. Beside a pattern (`alone` false) only a stage that counts. */
