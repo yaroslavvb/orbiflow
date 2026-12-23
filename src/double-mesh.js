@@ -8,6 +8,7 @@ import { openingSheet } from './handle-domain.js';
 import { DOUBLE } from './double-domain.js';
 import { clamp01, frameOf } from './unfold-scene.js';
 import { apply, inv } from './hyp.js';
+import { whole } from './in-steps.js';
 import { smooth } from './vendor/zipper/geo/vec.js';
 
 // A cut has independent vertices for the two sides, with different UVs.
@@ -115,14 +116,18 @@ function onOpening(sheet, own) {
 }
 
 /**
- * The sheet of a family (handle-domain.js) and how it folds, made once: none of it depends on the Lengths and the Twists, which
+ * The sheet of a family (handle-domain.js) and how it folds, made once, in steps: none of it depends on the Lengths and the Twists, which
  * change only where the pattern lies on the sheet (its uv). The body wears the pattern at the Lengths the surface opens with.
  */
-function foldOf(family) {
+export function* foldOf(family) {
   const { key } = family;
   if (folds.has(key)) return folds.get(key);
+  yield;
   const W = handleWorld(key), own = openingSheet(family), shape = handleShape(W.units.length), F = inv(own.mouth), band = (U) => apply(F, own.place(U));
-  const sheet = onOpening(handleSheet(W, ACROSS, ALONG, evenEnds(W, ACROSS, shape, band)), own), body = laySheet(sheet, shape, band), { n } = sheet;
+  const cut = handleSheet(W, ACROSS, ALONG, evenEnds(W, ACROSS, shape, band));
+  yield;
+  const sheet = onOpening(cut, own), body = laySheet(sheet, shape, band), { n } = sheet;
+  yield;
   const fold = foldPoints(W, sheet.U, sheet.piece), raw = new Float32Array(3 * n), size = frameOf(fold(1, raw), n, 1).radius;
   let frame = null;
   function fillAt(t) {
@@ -147,7 +152,7 @@ function foldOf(family) {
 
 /** Reusable handle-fold mesh of a family (oo, ooo), in the domain's own pattern. */
 export function createHandleFoldMesh(family, domain) {
-  const { sheet, ...fold } = foldOf(family);
+  const { sheet, ...fold } = whole(foldOf(family));
   return createFoldedSurfaceMesh({ ...fold, pos: new Float32Array(3 * sheet.n), uv: domain.uv(sheet), tri: sheet.tri });
 }
 

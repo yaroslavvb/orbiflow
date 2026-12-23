@@ -33,6 +33,7 @@ import { flatMap, roundMap } from './skin-rigid.js';
 import { geometry, isGeoStale } from './tree.js';
 import { I3, dist, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { det3, transpose3 } from './gl-math.js';
+import { keep, whole } from './in-steps.js';
 
 const keys = new WeakMap();
 /** The key of a surface's unfolding, by its geometry; null where it has none. */
@@ -49,14 +50,7 @@ export function unfoldKeyOf(m) {
 export const PAINTED = Object.freeze({ H: 'painted', E: 'painted-flat', S: 'painted-round' });
 export const isPainted = (id) => id === PAINTED.H || id === PAINTED.E || id === PAINTED.S;
 
-const KEPT = 6;
 const sheets = new Map();                                                    // by the unfolding's key: the sheet as it lies on the figure, or null
-/** Keep the newest few of a map. */
-function keep(map, key, value) {
-  map.set(key, value);
-  if (map.size > KEPT) map.delete(map.keys().next().value);
-  return value;
-}
 
 /** Lines end to end, as few as they make: [{ points, closed }]. */
 function joined(lines) {
@@ -81,14 +75,19 @@ function joined(lines) {
  * it does not lie on it. rails: its mirrors' rims; seams: the lines it passes through itself along (a cross-cap's). featOf(cls): the end of the
  * surface ({ f } or { k }) that the class cls of the sheet's marked points stands on.
  */
-function sheetOf(model) {
+function* sheetOf(model) {
   const key = unfoldKeyOf(model);
   if (!key) return null;
   if (sheets.has(key)) return sheets.get(key);
   let sheet = null;
+  yield;
   try {
     const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = featuresOf(m), P = pose(build(view), view);
-    const scene = buildUnfold(key, { bare: true }), place = scene && placeOnFigure(scene, { pose: P, feats });
+    yield;
+    const scene = buildUnfold(key, { bare: true });
+    yield;
+    const place = scene && placeOnFigure(scene, { pose: P, feats });
+    yield;
     if (place && (place.sets || place.exact)) {
       mapLead(scene, place, 0);
       const at = place.match || new Map(), p = [0, 0, 0], q = [0, 0, 0];
@@ -144,7 +143,7 @@ const LONGEST = 0.2;
  * a vector, into the pattern's home frame; `tile`: where each point is on Unfold's own flat tile. Null where there is no such map.
  */
 const placed = {
-  H(model, sheet, key) {
+  * H(model, sheet, key) {
     if (!sheet.scene.hyp || !sheet.scene.hyp.mesh) return null;
     const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = foundKeyOf(model, key);
     const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
@@ -159,9 +158,12 @@ const placed = {
     if (!mesh) {
       const by = first(), cutting = createSheet(sheet.scene, sheet.pos);
       cutting.cut(by.lines);
+      yield;
       const P = cutting.refine(by.place, LONGEST), cut = cutting.done();
+      yield;
       mesh = keep(meshes, cuts, { ...cut, ...lit(cut, sheet.centre, false) });
       if (shapeKeyOf(from, key) === shapeKeyOf(m, key)) told = P;
+      yield;
     }
     const n = mesh.piece.length, P = new Float64Array(3 * n), u = [0, 0, 0], p = [0, 0, 0];
     P.set(told);
@@ -171,6 +173,7 @@ const placed = {
       for (let k = 0; k < 3; k++) P[3 * i + k] = p[k];
     }
     if (!P.every(Number.isFinite)) return null;
+    yield;
     const W = toOrigin(middleOf(P)), uv = new Float32Array(2 * n);
     let far = 1;
     for (let i = 0; i < n; i++) {
@@ -180,7 +183,7 @@ const placed = {
     }
     return { mesh: { pos: mesh.pos, norm: mesh.norm, uv, tri: mesh.tri, tile: mesh.tile, fade: mesh.fade }, home: inv(W), from: W, reach: Math.acosh(far), wide: Math.sqrt((far - 1) / (far + 1)), sheet };
   },
-  E(model, sheet, key) {
+  * E(model, sheet, key) {
     // (a slider of Length stretches the print on the figure: the way it lies is the one the surface opens with)
     const f = (cls) => (sheet.featOf(cls) || {}).f;
     if (!folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, f));
@@ -193,7 +196,7 @@ const placed = {
     for (let i = 0; i < uv.length; i += 2) { uv[i] -= mx; uv[i + 1] -= my; wide = Math.max(wide, Math.hypot(uv[i], uv[i + 1])); }
     return { mesh: { pos, norm, uv, tri, tile }, home: [1, 0, mx, 0, 1, my, 0, 0, 1], from: [1, 0, -mx, 0, 1, -my, 0, 0, 1], wide, sheet };
   },
-  S(model, sheet, key) {
+  * S(model, sheet, key) {
     const R = roundMap(model, sheet.scene, (cls) => (sheet.featOf(cls) || {}).f), X = sheet.scene.hyp.W && sheet.scene.hyp.W.mesh.X;
     if (!R || !X) return null;
     // (the tile's middle stands at the pole of its own frame, and of the flat picture)
@@ -230,14 +233,14 @@ function wayRound({ mesh: { uv, tri }, home }) {
   return sum * det3(home) > 0 ? 'up' : 'down';
 }
 
-function placesOf(model) {
+export function* placesOf(model) {
   const key = unfoldKeyOf(model);
   if (!key || (model.kind === 'H' && model.st.elementary)) return null;
   const at = shapeKeyOf(model, key);
   if (worn.has(at)) return worn.get(at);
-  const sheet = sheetOf(model);
+  const sheet = yield* sheetOf(model);
   let out = null;
-  try { out = sheet && placed[model.kind](model, sheet, key); } catch { out = null; }
+  try { out = sheet && (yield* placed[model.kind](model, sheet, key)); } catch { out = null; }
   if (out) out.front = wayRound(out);
   found.set(foundKeyOf(model, key), !!out);
   return keep(worn, at, out);
@@ -255,7 +258,7 @@ export function wearsPrint(model) {
   if (found.has(at)) return found.get(at) ? id : '';
   if (model.kind === 'H') {
     if (!homes.has(key)) homes.set(key, foundKeyOf(makeModel(sigOf(model)), key));
-    if (homes.get(key) !== at) return placesOf(model) ? id : '';
+    if (homes.get(key) !== at) return whole(placesOf(model)) ? id : '';
     if (model.st.X && (model.st.orders.length || model.st.H || model.st.B)) return '';
   }
   return id;
@@ -290,7 +293,7 @@ export function wornUnderScissors(model) {
  *   view     carries it to where the print's texture has it: the page's picture; on a flat surface the texture is one repeat of it (cell)
  */
 export function wornShape(model, cell = null) {
-  const p = placesOf(model);
+  const p = whole(placesOf(model));
   if (!p) return null;
   const V = model.st.view, kappa = model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1;
   let view = mul(V, p.home);

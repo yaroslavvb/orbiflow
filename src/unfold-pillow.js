@@ -5,6 +5,7 @@
 import { buildUnfold, mapUnfold } from './unfold.js';
 import { placeOnFigure } from './unfold-figure.js';
 import { clamp01 } from './unfold-scene.js';
+import { whole } from './in-steps.js';
 import { smooth, smoother } from './vendor/zipper/geo/vec.js';
 import { featuresOf, piecesOf } from './model.js';
 import { modelOfEuclid } from './euclid-model.js';
@@ -131,16 +132,20 @@ function buildFlatPolygon(domain, patMat) {
   return { uv, tri };
 }
 
-const bodies = new Map();
-/** The closed ball, the pillow and the flat tile of one of the four, in the picture's own frame. No slider changes them, and they are made once. */
-function bodyOf(key, model) {
+const bodies = new Map(), pillowKey = (model) => (model.euclid ? model.st.key : '2222');
+/** The closed ball, the pillow and the flat tile of one of the four, in the picture's own frame. No slider changes them, and they are made once, in steps. */
+export function* pillowBody(model) {
+  const key = pillowKey(model);
   if (bodies.has(key)) return bodies.get(key);
+  yield;
   const figView = key === '2222'
     ? { orders: [2, 2, 2, 2], pieces: [{ ends: [0, 1, 2, 3].map((f) => ({ f })) }], cuts: [] }
     : { orders: model.st.orders.slice(), pieces: piecesOf(model), cuts: [] };
   const figPose = pose(build(figView), figView);
   const scene = buildUnfold(key, { bare: true });
+  yield;
   const place = placeOnFigure(scene, { pose: figPose, feats: featuresOf(model) });
+  yield;
   const { M } = scene;
   // The sheet stands the other way about in depth: the middle of the tile is the back of the closed pillow, its flaps meet at the front and open toward the
   // eye, and the tile is seen from within, as a hyperbolic pillow's always was. His note of Sun 20 Dec 2026, 20:16, at 2222: "make sure the things unfold
@@ -207,8 +212,8 @@ function bodyOf(key, model) {
  * the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own.
  */
 export function createPillow(model, near = (V) => V) {
-  const key = model.euclid ? model.st.key : '2222', view = model.st.view;
-  const { scene, tri, n, toLocal, ballPos, pillowPos, flatUnfoldPos, seams, rawMidX, rawMidY, rawScale, turn: ang0 } = bodyOf(key, model), { M } = scene;
+  const key = pillowKey(model), view = model.st.view;
+  const { scene, tri, n, toLocal, ballPos, pillowPos, flatUnfoldPos, seams, rawMidX, rawMidY, rawScale, turn: ang0 } = whole(pillowBody(model)), { M } = scene;
 
   // Pattern transform M_pat (Folding xy -> Pattern xy).
   const fm = key === '2222' ? modelOf(model.st) : modelOfEuclid(model.st);

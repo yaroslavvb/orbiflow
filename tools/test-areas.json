@@ -332,6 +332,7 @@
     "src/hyp-pillow-domain.js": "unfold",
     "src/hyp.js": "model",
     "src/idle-sleep.js": "motion",
+    "src/in-steps.js": "unfold",
     "src/jet-anchors-hyp.js": "fluid",
     "src/jet-anchors.js": "fluid",
     "src/jet-bands.js": "meters",
