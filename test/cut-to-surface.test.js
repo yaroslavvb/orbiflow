@@ -158,7 +158,8 @@ test('Cut-to-Surface Unfold gather, lead morph, and tiling stay finite without f
 test('printedShape, doubleDomain, printedUnfold, chartGeom, and Surface mesh invariants hold across multi-pants orbifolds', () => {
   for (const sig of ['2222222222222', '2222222222', '222222', '22222', '333333', '3333', 'oo', 'oii', '532']) {
     const m = makeModel(sig);
-    const want = sig === 'oo' ? 'double' : (sig === 'oii' || sig === '532') ? '' : 'hyp-pillow';
+    // (oii and 532 have no drawing for the print alone: there the page's own figure wears it, since his notes of Tue 22 Dec 2026, 12:23 and 12:55)
+    const want = { oo: 'double', oii: 'painted', 532: 'painted-round' }[sig] ?? 'hyp-pillow';
     assert.equal(printedShape(m), want, sig);
     if (sig === 'oo') {
       const dom = doubleDomain(m);

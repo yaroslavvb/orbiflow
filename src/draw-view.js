@@ -432,17 +432,18 @@ export function createDrawView(deps) {
   // 2026; before that neither print's own motion was in any count.
   let ownMotion = false;
   const endOwnMotion = () => { if (ownMotion) { ownMotion = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
+  const drawSeen = () => (deps.asSeen ? deps.asSeen(draw) : draw());            // (as the page's own loop draws the pattern: page-loop.js, asSeen)
   const tick = (t) => {
     raf = 0;
     if (!on) { endOwnMotion(); return; }
     if (synced) { synced = false; ownMotion = false; }      // (the pane drew this frame, and the page counted it)
     else if (baked > 0) {
-      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (nowMs() - baked > 4 * BAKED_MOST) draw(); }
+      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (nowMs() - baked > 4 * BAKED_MOST) drawSeen(); }
     } else if (held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
       // (the things move by themselves while the pattern stands: in the frames that are pictures by the page's own
       // pacer, as the Clocks do, and by no count of its own)
       if (!deps.pictureDue || deps.pictureDue(t)) {
-        if (draw()) { ownMotion = true; if (typeof deps.onFrame === 'function') deps.onFrame(t); }
+        if (drawSeen()) { ownMotion = true; if (typeof deps.onFrame === 'function') deps.onFrame(t); }
         else endOwnMotion();
       }
     } else endOwnMotion();

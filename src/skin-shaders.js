@@ -36,6 +36,7 @@ ${SRGB_GLSL}
 vec3 skP, skX, skY;
 vec2 skFx, skFy;
 float skTone, skEdge, skThin, skInk, skOpen;
+bool skBehind = false;                // the surface is seen from its other side: each piece has the tone of its mirror image, as in the pattern
 vec4 skT(int x, int y) { return uSkinTable[${WIDE}*y + x]; }
 /** The vector of a place of the picture: Poincare's disc, the plane, the sphere from its pole. */
 vec3 skinLift(vec2 p) {
@@ -94,7 +95,7 @@ void skFold(int n) {
 vec3 skOver(vec3 c, float ch, float sh, float way) { return vec3(way*(c.x*ch + c.z*sh), -c.y, c.x*sh + c.z*ch); }
 vec3 skOut(vec3 c, vec3 H, vec3 N, vec3 Q) { return (H*c.x - N*c.y - Q*c.z) * vec3(1., 1., -1.); }
 int skWalk() {
-  int y = uSkinAt.x, back = uSkinAt.z & 1, flip = uSkinAt.y, r = 2 + y;
+  int y = uSkinAt.x, back = uSkinAt.z & 1, flip = uSkinAt.y ^ int(skBehind), r = 2 + y;
   for (int i = 0; i < ${STEPS}; i++) {
     r = 2 + y;
     float far = 1e-6; int k = -1;
@@ -152,7 +153,7 @@ int skWalk() {
 }
 #endif
 int skPlane(vec3 q, vec3 qx, vec3 qy) {
-  if (uSkinAt.y == 1) skTone = -skTone;
+  if ((uSkinAt.y == 1) != skBehind) skTone = -skTone;
   vec4 c = skT(4, 1);
   int hue = 0;
   if (uSkinK == 0.) {
@@ -179,7 +180,7 @@ int skPlane(vec3 q, vec3 qx, vec3 qy) {
 void skTube() {
   vec4 t = skT(9, 1);
   float c = t.x/t.y, along = asinh(skP.x/sqrt(1. + skP.y*skP.y)), j = floor((along + .5*t.x)/c), a = j*c - .5*t.x;
-  if (((int(abs(j) + .5) & 1) == 1) != (skP.y < 0.) != (uSkinAt.y == 1)) skTone = -skTone;
+  if (((int(abs(j) + .5) & 1) == 1) != (skP.y < 0.) != (uSkinAt.y == 1) != skBehind) skTone = -skTone;
   for (int e = 0; e < 2; e++) { vec3 n = vec3(cosh(a + float(e)*c), 0., -sinh(a + float(e)*c)); float s = dot(n, skP); skMeet(n, s); skDraw(n, s, ${LOOK.edge}); }
   vec3 waist = vec3(0., 1., 0.);
   skMeet(waist, skP.y); skDraw(waist, skP.y, ${LOOK.cut});
@@ -215,7 +216,7 @@ vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
 #ifndef SKIN_FOLD_ALONE
   if (uSkin == ${SKIN.walk}) {
     hue = skWalk();
-    if (uSkinAt.w > 0) { skP = q*uSkinGroup; skX = qx*uSkinGroup; skY = qy*uSkinGroup; if ((uSkinAt.z & 2) != 0) skTone = -skTone; skFold(uSkinAt.w); }
+    if (uSkinAt.w > 0) { skP = q*uSkinGroup; skX = qx*uSkinGroup; skY = qy*uSkinGroup; if (((uSkinAt.z & 2) != 0) != skBehind) skTone = -skTone; skFold(uSkinAt.w); }
   } else if (uSkin == ${SKIN.tube}) skTube();
   else if (uSkin == ${SKIN.cells}) hue = skCells();
   else

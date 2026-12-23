@@ -15,6 +15,8 @@
 //   - A choice holds for its surface while the page is open, and the address says it (`sv`).
 //   - The figure is what the scissors cut, what Unfold opens and what Zip it up makes: while any of them is up the
 //     figure is in front, and the key stands aside (page.css). The drawing comes back after.
+//   - The figure itself wears the print where it can (skin-sheet.js), which is no drawing of its own: the same figure in the same
+//     place, painted or, with the print Plain, as it always was. So it has no tile, and brings no key where there was none.
 // The page asks drawing() as it draws the Surface (page-draw3.js, draw3), and load() as it takes up a surface.
 
 import { sigOf } from './model.js';
@@ -22,7 +24,8 @@ import { SHAPES } from './surface-shapes.js';
 import { printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
-import { modelPose } from './gl3-model.js';
+import { modelPose, posedAs } from './gl3-model.js';
+import { isPainted, wornShape } from './skin-sheet.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
@@ -33,10 +36,10 @@ import { request } from './loop.js';
 const KEY_PX = 26, TILE_PX = 64;
 
 export function createSurfaceViews(deps) {
-  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
+  const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, worked = () => false, bare = () => false, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
   const poses = new Map();
-  let open = false, shown = '', selected = '', keyFor = '', boardFor = '', work = 0;
+  let open = false, shown = '', shownCoat = '', selected = '', keyFor = '', boardFor = '', work = 0;
 
   const sigNow = () => { const m = getModel(); return m ? sigOf(m) : null; };
   const list = () => {
@@ -55,6 +58,18 @@ export function createSurfaceViews(deps) {
     return id && list().some((d) => d.id === id) ? id : '';
   }
   const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
+  /** The page's own figure as a printed shape: its id, whether the print is on it now or not; '' where it has none, and while the scissors or Zip it up are at work on it. */
+  const coat = () => { const id = worked() ? '' : printedShape(getModel()); return isPainted(id) ? id : ''; };
+  /** ... and only while the print is on it. Unfold's sheet lies on the figure, whatever drawing it was opened from. */
+  const coated = () => (bare() ? '' : coat());
+  let paintedPose = null;
+  /** The figure painted, where it stands: the same middle and the same frame. (named: the bare figure in it, which the marks of its cone points and corners stand by: gl3.js, paint) */
+  function poseOfCoat(id) {
+    const s = wornShape(getModel());
+    if (!s) return null;
+    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
+    return paintedPose.pose;
+  }
   const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey });
 
   /** What is still to be drawn or worked out is done a piece at a time, after the press has been answered. */
@@ -166,16 +181,16 @@ export function createSurfaceViews(deps) {
    * same thing grown.
    */
   function drawing() {
-    const only = figureOnly(), id = only ? '' : now(), anew = id !== shown;
+    const only = figureOnly(), id = only ? '' : now(), painted = id ? '' : coated(), anew = id !== shown;
     // (the key stands aside while the figure is worked on, and takes its board with it: it does not come back open)
     if (only && open) close(false);
     // (another thing in front than at the last picture, whoever asked: a tile, the scissors, Zip it up closing. The
     // page is told before it is drawn, so that its meter of pops does not take the change for a fault)
-    if (anew) swapped();
-    shown = id;
+    if (anew || painted !== shownCoat) swapped();
+    shown = id; shownCoat = painted;
     syncKey();
     if (open) syncBoard();
-    return { pose: id ? poseOf(id) : null, anew };
+    return { pose: id ? poseOf(id) : painted ? poseOfCoat(painted) : null, anew };
   }
 
   if (key && board) {
@@ -219,15 +234,15 @@ export function createSurfaceViews(deps) {
 
   // Only set and load change the selection. Avoid reading the signature
   // on every telemetry sample. Cut and the guests keep the choice in sv=.
-  const front = () => (figureOnly() ? '' : selected) || 'figure';
+  const front = () => (figureOnly() ? '' : selected) || coat() || 'figure';
   function addressId(tab) {
     const id = now(), printedId = printedShape(getModel());
-    if (!printedId) return id;
+    if (!printedId || isPainted(printedId)) return id;
     // The default printed shape need not lengthen a Pattern link. Other choices (including figure) stay explicit.
     if (id !== printedId) return id || 'figure';
     return tab === 'surface' ? id : '';
   }
-  return { now, front, addressId, set, load, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  return { now, front, coated, addressId, set, load, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */
@@ -235,10 +250,15 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   const { meters, guests } = parts, print = page.print;
   // (with the scissors on, the painted drawing stays only where it is the picture in front: beside a pattern in front
   // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
-  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted;
+  // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
+  // points to tap, and so stands bare)
+  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !isPainted(printedShape(page.view.m)) && !print.unpainted;
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
+    worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow(),
+    bare: () => print.unpainted,
     redraw: () => { parts.print.syncTorus(); meters.markViewSwitch(); page.pane.dirty3 = true; request(); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
     swapped: () => {

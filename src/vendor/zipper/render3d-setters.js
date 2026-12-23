@@ -104,8 +104,10 @@ export function createSetters(pane, { invalidate }) {
     if (s.print !== undefined) {
       // pattern.js printUniforms(print): a shape print, { mode: 3, A(4), I(4), O(3), tex } (see the top of render3d.js
       // and shapePrint); anything else (null, mode 0, a malformed print) is no print
+      // (or a picture of the paper, { mode: 4, tex: a texture of this pane's own context, box: (x, y, 1 / width, 1 / height) on the paper, sides: 2 where the other side's stands beside it }: skin-bake.js)
       const P = s.print;
-      if (P && P.mode === 3) {
+      if (P && P.mode === 4 && P.tex && P.box) style.print = { picture: P.tex, I: P.box, sides: P.sides || 1 };
+      else if (P && P.mode === 3) {
         const sp = shapePrint(P);
         if (typeof sp === 'string') warnOnce('render3d.setStyle: a shape print (mode 3) is left out: ' + sp);
         style.print = typeof sp === 'string' ? null : sp;

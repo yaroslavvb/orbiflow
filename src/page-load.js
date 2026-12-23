@@ -22,6 +22,7 @@ import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
+import { isPainted } from './skin-sheet.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
@@ -153,24 +154,25 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     wv.W = null; wv.at = null; wv.memo = new Map(); wv.born = new Map(); wv.loose = false; wv.last = null;
   }
 
-  /** The print: an address's, else the Quotient on a shape that is in front, else the one he wants, where it can be had. */
+  /** The print: an address's, else the one he chose, where it can be had; and with none chosen the Quotient on a shape that is in front, the page's own in the Pattern. */
   function takePrint(look) {
     const m = page.view.m, n = page.view.feats.length;
     print.scrollFrame = look?.scrollFrame || null;
     print.theta = look ? look.theta : new Array(n).fill(0);
     print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
+    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: the page's own figure is bare, page-surface-views.js)
     const targetTab = look ? look.tab : (page.layout.tabForBad && m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
     if (look && look.named) {
       print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
       page.choice.printWant = entryOf(look.print);
       page.choice.printExplicit = true;
-    } else if (targetTab === 'surface' && printedShape(m) && !print.unpainted && !noPrintOn(m, SURFACE_PRINT)) {
-      // 3D view defaults newly opened surfaces to Quotient without mutating sticky 2D printWant (n-1220-112153).
-      page.choice.printExplicit = false;
+    } else if (targetTab === 'surface' && printedShape(m) && !(cutting && isPainted(printedShape(m))) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(m, SURFACE_PRINT)) {
+      // The 3D view's own print, the Quotient, where he has chosen none (n-1220-112153; the print he wants in the 2D view, printWant, stays).
+      // One that he chose goes on to the next surface: "When I switch to a different surface, I want it to keep the same pattern as the
+      // last one" (his note of Tue 22 Dec 2026, 12:55, n-1222-125530; until then every new surface was in the Quotient again).
       print.kind = SURFACE_PRINT;
     } else {
-      const fnOpen = look ? look.dec : page.layout.decomposing;
-      const want = (!page.choice.printExplicit && fnOpen && canUseFnPrint(m)) ? FN_PRINT : page.choice.printWant;
+      const want = (!page.choice.printExplicit && cutting && canUseFnPrint(m)) ? FN_PRINT : page.choice.printWant;
       print.kind = noPrintOn(m, want) ? defaultPrintOf(m) : isFrieze(m) && poorOnFrieze(want) ? FIGURE_PRINT : want;
     }
     parts.figures.sizeFigures(look);

@@ -7,7 +7,7 @@ section('his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec 2026, 20:43: on the 
   for (const [sig, want] of [['*23i', 1], ['*2ii', 2], ['*iii', 3], ['*i', 1], ['3*i', 1]]) {
     for (const scheme of sig === '*23i' ? ['light', 'dark'] : ['light']) {
       // (the page opens dark on a light device too: the light look is asked for by its name)
-      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface&theme=' + scheme, true, true);
+      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=' + scheme, true, true);
       await rest(R);
       const r = await R.evaluate(() => {
         const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
@@ -52,7 +52,7 @@ section('his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec 2026, 20:43: on the 
   const cuspCases = [['iii', 3, 'ball'], ['3i', 1, 'ball'], ['23i', 1, 'ball'], ['222i', 1, 'ball'], ['oi', 1, 'ball'], ['oii', 2, 'ball'], ['fii', 2, 'ball'], ['i*2', 1, 'plate'], ['i*i', 1, 'plate']];
   for (const [sig, want, kind] of cuspCases) {
     for (const scheme of sig === 'iii' ? ['dark', 'light'] : ['dark']) {
-      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface&theme=' + scheme, true, true);
+      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=' + scheme, true, true);
       await rest(R);
       const r = await R.evaluate((kind) => {
         const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');

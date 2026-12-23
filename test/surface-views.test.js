@@ -234,21 +234,31 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
 
 test('the chooser: what is in front, a choice kept for its surface, the figure while it is worked on, and the page told of every swap', () => {
   // (no key and no board here: what they show is held in a browser. What is asked of the page is held here)
-  let m = makeModel(parseSignature('x')), only = false;
+  // (the figure itself wears the print where it can, 'painted-…': his notes of Tue 22 Dec 2026, 12:23 and 12:55. It has no tile, is no
+  //  choice and is not said in an address. The scissors and Zip it up work on the page's own; under Unfold's sheet it stays as it is)
+  let m = makeModel(parseSignature('x')), only = false, worked = false, bare = false;
   const said = [], took = () => said.splice(0).join(' ');
   const sv = createSurfaceViews({
-    key: null, board: null, stage: { theme: {} }, getModel: () => m, figureOnly: () => only, isDark: () => false,
+    key: null, board: null, stage: { theme: {} }, getModel: () => m, figureOnly: () => only, worked: () => worked, bare: () => bare, isDark: () => false,
     redraw: () => said.push('redraw'), changed: () => said.push('changed'), swapped: () => said.push('swapped'), record: (op, d) => said.push(`${op}:${d.to}`),
   });
   sv.load(null);
   assert.equal(sv.now(), '');
-  assert.deepEqual(sv.drawing(), { pose: null, anew: false });
+  assert.deepEqual([sv.front(), sv.coated(), sv.addressId('surface')], ['painted-round', 'painted-round', '']);
+  let d = sv.drawing();
+  assert.deepEqual([d.pose.model, d.anew, took()], ['painted-round', false, 'swapped'], 'the figure, painted: the same thing in the same place, so the eye is not set anew');
+  d = sv.drawing();
+  assert.deepEqual([d.pose.model, d.anew, took()], ['painted-round', false, ''], 'the next picture is the same one');
+  // the print taken off it: the page's own figure, and still the one that would wear it
+  bare = true;
+  assert.deepEqual([sv.drawing(), sv.front(), sv.coated(), took()], [{ pose: null, anew: false }, 'painted-round', '', 'swapped']);
+  assert.equal(sv.drawing().pose, null);
   assert.equal(took(), '', 'the figure, as before: nothing is said');
   // a tile: the drawing is in front at the next picture, the address is written, and the page hears of the swap once
   assert.equal(sv.set('boy'), true);
   assert.equal(took(), 'redraw changed surface-view:boy');
   assert.equal(sv.front(), 'boy');
-  let d = sv.drawing();
+  d = sv.drawing();
   assert.deepEqual([d.pose.model, d.pose.pieces[0].shape, d.anew], ['boy', 'model', true]);
   assert.equal(took(), 'swapped');
   d = sv.drawing();
@@ -260,10 +270,13 @@ test('the chooser: what is in front, a choice kept for its surface, the figure w
   assert.equal(sv.set('nothing'), false);
   assert.deepEqual([sv.now(), took()], ['boy', '']);
   // while the figure is worked on (the scissors, Unfold, Zip it up) it is in front; the choice stays, and comes back
-  only = true;
+  only = worked = true;
   assert.deepEqual([sv.drawing(), sv.now(), took()], [{ pose: null, anew: true }, 'boy', 'swapped']);
   assert.equal(sv.front(), 'figure');
   assert.deepEqual([sv.drawing().anew, took()], [false, '']);
+  // ... and wears the print under the sheet that Unfold lays on it, whatever drawing that was opened from
+  worked = bare = false;
+  assert.deepEqual([sv.front(), sv.coated(), sv.drawing().pose.model, took()], ['painted-round', 'painted-round', 'painted-round', 'swapped']);
   only = false;
   d = sv.drawing();
   assert.deepEqual([d.pose.model, d.anew, took()], ['boy', true, 'swapped']);
@@ -289,13 +302,16 @@ test('the chooser: what is in front, a choice kept for its surface, the figure w
   took();
   assert.equal(sv.set('roman'), true);
   assert.equal(sv.set('figure'), true);
-  assert.deepEqual([sv.now(), sv.front(), took()], ['', 'figure', 'redraw changed surface-view:roman redraw changed surface-view:figure']);
-  // a surface with features on it has the figure alone
+  assert.deepEqual([sv.now(), sv.front(), took()], ['', 'painted-round', 'redraw changed surface-view:roman redraw changed surface-view:figure']);
+  // a surface with features on it has the figure alone, and one that never opens into a tile wears nothing
+  m = makeModel(parseSignature('2*i'));
+  sv.load(null);
+  assert.deepEqual([sv.front(), sv.coated(), sv.drawing().pose], ['figure', '', null]);
   m = makeModel(parseSignature('*632'));
   sv.load('boy');
   assert.equal(sv.now(), '');
   assert.equal(sv.set('boy'), false);
-  assert.equal(sv.drawing().pose, null);
+  assert.deepEqual([sv.front(), sv.drawing().pose.model], ['painted-flat', 'painted-flat']);
 });
 
 test('the key and its board: on the Surface once, with no words of their own; a drawing has a name and no description', () => {
@@ -470,7 +486,7 @@ test('all listed and historical shapes produce finite non-degenerate meshes and 
   m = makeModel(parseSignature('*432'));
   sv.load(null);
   assert.equal(sv.now(), '', '*432 keeps its own choice independently of *532');
-  assert.equal(sv.drawing().pose, null);
+  assert.equal(sv.drawing().pose.model, 'painted-round', 'the page\'s own figure, in the print');
   m = makeModel(parseSignature('*532'));
   sv.load(null);
   assert.equal(sv.now(), 'dodecahedron', 'returning to *532 restores dodecahedron');

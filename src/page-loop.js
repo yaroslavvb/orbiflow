@@ -67,6 +67,7 @@ export function createPageLoop(deps) {
     panePush,
     touch,
     getTimes,
+    onPaint,
     page,
   } = deps;
 
@@ -101,7 +102,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); } });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -333,14 +334,22 @@ export function createPageLoop(deps) {
     }
   }
 
+  /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
+  const asSeen = (draw) => torusPrint.through(draw, standing);
+  function standing(draw) {
+    const { motion, didMove, zoomChanged, preScene } = fstate;
+    fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;
+    try { return camAcc.stood(draw); } finally { Object.assign(fstate, { motion, didMove, zoomChanged, preScene }); }
+  }
+
   const paintingTorus = () => page.print.torusMode === 'paint';
   loop.registerStage('input.step', stepInput, { order: 10, perfSpan: false });
   loop.registerStage('pane.sync', syncPane, { order: 20, perfSpan: false });
   loop.registerStage('surface.render', (ctx) => {
     if (!paintingTorus()) renderSurface(ctx);
   }, { order: 30, perfSpan: false });
-  loop.registerStage('fluid.step', stepFluid, { order: 40, perfSpan: false });
-  loop.registerStage('pattern.render', renderPattern, { order: 50, perfSpan: false });
+  loop.registerStage('fluid.step', (ctx) => asSeen(() => stepFluid(ctx)), { order: 40, perfSpan: false });
+  loop.registerStage('pattern.render', () => asSeen(renderPattern), { order: 50, perfSpan: false });
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   loop.registerStage('surface.torus', (ctx) => {
@@ -350,7 +359,7 @@ export function createPageLoop(deps) {
   }, { order: 55, perfSpan: false });
 
   return {
-    torusPrint, camAcc,
+    torusPrint, camAcc, asSeen,
     beforePan: () => camAcc.beforePan(snapshotCamera()),
     protoStats,
     lodGov,
@@ -358,8 +367,8 @@ export function createPageLoop(deps) {
     isFluidBare,
     isBareFluidRimCurrent,
     fluidHasStructuralOverlay,
-    draw2,
-    shot,
+    draw2: (...how) => asSeen(() => draw2(...how)), draw2In: draw2,
+    shot: (...how) => asSeen(() => shot(...how)),
     invalidateBareFluidRimKey,
     invalidateMarkUnits,
     invalidateSphereCaches,

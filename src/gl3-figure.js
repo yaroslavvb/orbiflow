@@ -13,11 +13,12 @@
 //   fig.balls, fig.beads                    what the balls' shader is told of each ball, and the beads: { c, r, col }
 //   fig.grids, fig.cutBands                 the sheets that hide what stands behind them (shadeOf), and the chosen necks' first rows (cut-band-jagged.js)
 
-import { mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver } from './gl3-mesh.js';
+import { mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, BELL_IN, ballFootScale, ballFootOver, extrudeCurve, RAIL } from './gl3-mesh.js';
 import { sub3 as sub, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smoothstep } from './gl-math.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
-import { emitModel } from './gl3-model.js';
+import { emitModel, SEAM } from './gl3-model.js';
 import { emitPrintedHull } from './gl3-printed.js';
+import { leftAt } from './rim.js';
 
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
@@ -100,7 +101,7 @@ function neckRings(R, e, coarseMesh = false) {
 }
 
 export function createFigureMesh() {
-  let pverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0, faintOn = false;
+  let pverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0, linesFrom = -1, faintOn = false;
   const faint = [], faintEnds = [], grids = [], balls = [], beads = [], cutBands = [], ballDrawPool = [];
   const triPush = (a, b, c) => { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
   const room = (nv, ni) => {
@@ -316,7 +317,7 @@ export function createFigureMesh() {
 
   function clear() {
     pverts ??= new Float32Array(12 * 4096); pidx ??= new Uint32Array(6 * 4096);
-    pn = 0; pi = 0; faintOn = false;
+    pn = 0; pi = 0; linesFrom = -1; faintOn = false;
     faint.length = faintEnds.length = grids.length = balls.length = beads.length = cutBands.length = 0;
   }
 
@@ -325,7 +326,14 @@ export function createFigureMesh() {
       if (p.shape === 'plate') emitPlate(G, p, deco, th, beads);
       else if (p.shape === 'tube') emitTube(G, p, deco, th, beads);
       else if (p.shape !== 'model') emitBall(p, deco, th, coarse);
-      else if (printed && printed.id === p.model) emitPrintedHull(G, printed);
+      else if (printed && printed.id === p.model) {
+        emitPrintedHull(G, printed);
+        // (the red lines of the page's own figure, painted: a mirror's rim, and where a cross-cap passes through itself. The print is drawn by a program of its own, these by the figure's)
+        linesFrom = pi;
+        const red = mirrorCol(th);
+        for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
+        for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
+      }
       else emitModel(G, p, deco, th, beads);
     }
     const tubes = pose.tubes || [];
@@ -336,6 +344,6 @@ export function createFigureMesh() {
 
   return {
     clear, lay, faintEnds, grids, balls, beads, cutBands,
-    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; },
+    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; },
   };
 }

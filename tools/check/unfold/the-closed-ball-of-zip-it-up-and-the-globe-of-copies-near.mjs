@@ -7,7 +7,7 @@ import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 // transitions for all examples" is meant for a surface that he has cut with the scissors as well.)
 section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphere, I see the unevenness, so I need a better rendering of the sphere there"): the closed ball of Zip it up and the globe of copies near the end of Unfold are even and whole, whichever way they are turned; and a surface cut with the scissors comes together before it unfolds, with no fade of two shapes', async () => {
   const err0 = errors.length, safari = pickDevices('ipad-safari')[0];
-  const { ctx: xc, page: P } = await open({ ...contextOf(safari), hasTouch: false, colorScheme: 'dark' }, 'k=532&print=jets&tab=surface&zip=4', true, true);
+  const { ctx: xc, page: P } = await open({ ...contextOf(safari), hasTouch: false, colorScheme: 'dark' }, 'k=532&print=jets&tab=surface&coat=plane&zip=4', true, true);
   const up = async (hash) => { await P.evaluate((h) => { window.__figure = window.orbiflow.stage.pose; window.location.hash = h; }, '#' + hash); await waitFrames(P, 3); await rest(P); await waitFrames(P, 3); };
   await P.evaluate(() => {
     const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
@@ -18,7 +18,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
   // before, its light came from flat triangles: the highlight was cut off along the edges of the mesh, and they turned with it.
   const uneven = [], said = [], PLACES = 12000;
   for (const sig of ['532', '432', '2222', '23i']) {
-    await up(`k=${sig}&print=jets&tab=surface&zip=9`);
+    await up(`k=${sig}&print=jets&tab=surface&coat=plane&zip=9`);
     await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && z.pos === z.steps && !z.busy; }, null, { timeout: 30000 });
     await P.waitForTimeout(300);
     const b = await P.locator('#zipc').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
@@ -60,7 +60,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
   // with points of its own along their common edge: hundreds of specks in dashed lines, which came and went as it turned.)
   const specks = [], seen = [];
   for (const [sig, unf] of [['532', 0.973], ['532', 1], ['432', 0.973], ['332', 1], ['3*2', 1]]) {
-    await up(`k=${encodeURIComponent(sig)}&print=jets&tab=surface&unf=${unf}`);
+    await up(`k=${encodeURIComponent(sig)}&print=jets&tab=surface&coat=plane&unf=${unf}`);
     await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && u.tile > 0; }, null, { timeout: 30000 });
     const n = await P.evaluate(async () => {
       const O = window.orbiflow, home = O.stage.view; let all = 0, sheet = 0;
@@ -101,7 +101,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
     return { name, lead: s.lead, secs: s.leadSeconds, gather: s.gatherSeconds || 0, pieces, most, least, both, bad: z.nonFinite, alone: z.page === 0 && z.guest === 1 };
   }, name);
   const judge = (r, parted) => { legs.push(`${r.name} ${r.gather.toFixed(1)} s`); if (!(r.lead !== 'fade' && Math.abs(r.secs - 2.4) < 1e-9 && r.gather > 0.4 && r.pieces === parted && r.both > 0 && r.least > 0.88 && r.most < 0.3 && r.bad === 0 && r.alone)) cut.push(`${r.name}: ${r.lead}, gathered in ${r.gather} s from ${r.pieces} pieces; where both are in sight they share ${(100 * r.least).toFixed(0)} % (${r.both} steps), and ${(100 * r.most).toFixed(0)} % of the outline changes at a step${r.alone ? '' : '; the sheet is not alone at the end'}`); };
-  await up('k=3333&print=jets&tab=surface');
+  await up('k=3333&print=jets&tab=surface&coat=plane');
   await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3);
   await P.click('.feat[data-key="f0"]'); await P.click('.feat[data-key="f1"]'); await P.click('#cut'); await P.waitForTimeout(300); await rest(P);
   const two = await P.evaluate(() => ({ pieces: window.orbiflow.stage.pose.pieces.length, cuts: window.orbiflow.state().cuts.map((c) => [c.len, c.tw].join()).join(' ') }));
@@ -111,7 +111,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
   const back = await P.evaluate(() => ({ pieces: window.orbiflow.stage.pose.pieces.length, cuts: window.orbiflow.state().cuts.map((c) => [c.len, c.tw].join()).join(' ') }));
   if (!(two.pieces === 2 && back.pieces === 2 && back.cuts === two.cuts)) cut.push(`shut, 3333 stands in ${back.pieces} pieces (${two.pieces} before), its cuts ${back.cuts} (${two.cuts})`);
   for (const [name, hash, parted, rejoin] of [['twisted', 'k=3333&p=01a.a23&c=2.63392_0.3_1', 2], ['twisted and joined', 'k=3333&p=01a.a23&c=2.63392_0.3_1', 1, true], ['22222 in three', 'k=22222&p=01a.23b.ab4&c=2.12255_0_1/2.12255_0_2', 3], ['222f cut', 'k=222f', 2, 'cut']]) {
-    await up(hash + '&print=jets&tab=surface');
+    await up(hash + '&print=jets&tab=surface&coat=plane');
     if (rejoin === true) { await P.evaluate(() => window.orbiflow.join(window.orbiflow.state().cuts[0].id)); await P.waitForTimeout(300); await rest(P); }
     if (rejoin === 'cut') { await P.evaluate(() => window.orbiflow.setDecompose(true)); await waitFrames(P, 3); await P.click('.feat[data-key="f0"]'); await P.click('.feat[data-key="f1"]'); await P.click('#cut'); await P.waitForTimeout(300); await rest(P); }
     await P.evaluate(() => window.orbiflow.unfold.open(0)); await P.waitForFunction(() => window.orbiflow.unfold.state().drawn, null, { timeout: 30000 });

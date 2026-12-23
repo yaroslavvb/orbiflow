@@ -18,7 +18,7 @@ section('his note of Mon 14 Dec 2026, 13:12 (n-1214-131207): spinning a 3D surfa
       if (!queued) finish({ completed: false });
     });
   });
-  const HASH_3333 = 'k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=0_2.7682030894_0.6110204499_-2.37970828&eye=2.532_0.748_1_-2.614&tab=surface';
+  const HASH_3333 = 'k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=0_2.7682030894_0.6110204499_-2.37970828&eye=2.532_0.748_1_-2.614&tab=surface&coat=plane';
 
   // 1. Exact reported 3333 view across speeds (0.25..1.00 rad), axes (az, el, diag), dark & light themes,
   //    plus 32-frame ground-truth accuracy check at dAz = 0.65.
@@ -90,12 +90,12 @@ section('his note of Mon 14 Dec 2026, 13:12 (n-1214-131207): spinning a 3D surfa
   // 2. Principle 0 sweep across distinct 3D surface families (cone bowls, handles, mirrors, open funnels, spherical, Euclidean)
   //    Tilt the view (el=0.65, roll=1.2) so the upper outline swings across the screen during fast spins (not pinned on the Y-axis).
   const FAMILIES = [
-    ['234567', 'k=234567&p=01a.a2b.b3c.c45&c=3.53323_-0.258_1/4.73155_0_0/4.29601_0_0&eye=0.4_0.65_1_1.2&tab=surface'],
-    ['o**', 'k=o**&eye=0.4_0.65_1_1.2&tab=surface'],
-    ['222i', 'k=222i&p=01a.a23&c=1.76275_0_0&eye=0.4_0.65_1_1.2&tab=surface'],
-    ['*iii', 'k=*iii&eye=0.4_0.65_1_1.2&tab=surface'],
-    ['2222', 'k=2222&eye=0.4_0.65_1_1.2&tab=surface'],
-    ['532', 'k=532&eye=0.4_0.65_1_1.2&tab=surface'],
+    ['234567', 'k=234567&p=01a.a2b.b3c.c45&c=3.53323_-0.258_1/4.73155_0_0/4.29601_0_0&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
+    ['o**', 'k=o**&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
+    ['222i', 'k=222i&p=01a.a23&c=1.76275_0_0&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
+    ['*iii', 'k=*iii&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
+    ['2222', 'k=2222&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
+    ['532', 'k=532&eye=0.4_0.65_1_1.2&tab=surface&coat=plane'],
   ];
   const famResults = [];
   {

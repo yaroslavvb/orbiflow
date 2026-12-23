@@ -42,7 +42,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   });
   // (an entry is put up as an address that is typed puts it up, with no reload: the key of its unfolding says which it is)
   const putUp = async (P, sig, o = '', shape = 'k=' + encodeURIComponent(sig)) => {
-    await P.evaluate((h) => { window.location.hash = h; }, '#' + shape + '&tab=surface&unf=0&print=shapes' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '') + o); await waitFrames(P, 2);
+    await P.evaluate((h) => { window.location.hash = h; }, '#' + shape + '&tab=surface&coat=plane&unf=0&print=shapes' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '') + o); await waitFrames(P, 2);
     const key = await P.waitForFunction((want) => { const s = window.orbiflow.state(); return !s.moving && s.sig === want ? { unfold: s.unfold || '' } : null; }, MODEL.sigText(MODEL.makeModel(MODEL.parseSignature(sig))), { timeout: 12000 }).then((h) => h.jsonValue(), () => null);
     if (!key) return 'the page did not put it up';
     if (!key.unfold) return '';
@@ -78,7 +78,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   // funnels, a plate with a cone point or a cusp and a corner at infinity, a plate of mirrors with such a corner
   // (the unit tests have more of them: test/unfold-starts.test.js)
   const TYPED = ['44', '3*', '22*2', '22*2i', '2i*i', '*2*2', '*i*', '*2i*', '*|*|*|*', '3*i', '2*ii', '2*2i', 'i*i', '*2ii', '*iiii', '*222i'];
-  const { ctx: xc, page: P } = await open({ ...contextOf(pickDevices('ipad-chrome')[0]), deviceScaleFactor: 1 }, 'k=22&tab=surface&unf=0&print=shapes', true, true);
+  const { ctx: xc, page: P } = await open({ ...contextOf(pickDevices('ipad-chrome')[0]), deviceScaleFactor: 1 }, 'k=22&tab=surface&coat=plane&unf=0&print=shapes', true, true);
   await reader(P);
   const bad = [], said = { none: 0, exact: 0 }, least = [];
   const entries = [...new Set([...FAM.entries.map((e) => e.ascii), ...TYPED])];
@@ -158,7 +158,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   // -- and the kinds that were mended that day at the size of the phone he spoke from and at the laptop's, by day
   const sizes = [], sizeSaid = [];
   for (const device of pickDevices('pixel-10,laptop')) {
-    const { ctx: yc, page: Q } = await open({ ...contextOf(device, { colorScheme: 'light' }), deviceScaleFactor: 1 }, 'k=22&tab=surface&unf=0&print=shapes&theme=light', true, true);
+    const { ctx: yc, page: Q } = await open({ ...contextOf(device, { colorScheme: 'light' }), deviceScaleFactor: 1 }, 'k=22&tab=surface&coat=plane&unf=0&print=shapes&theme=light', true, true);
     await reader(Q);
     let n = 0;
     for (const sig of ['22', '33', '2*', 'xx', '22*i', '333*i', '*|*|*', '*22*', '*iii', '*23i', '3*i', '2*ii', '*642']) {

@@ -741,6 +741,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
       printPass ??= createPrintPass(gl, printProgram(), TORUS_UNIT);
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
+      if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
+        gl.useProgram(patch.p); common(patch);
+        gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
+        gl.bindVertexArray(pvao);
+        // (a mirror fades where its corner is at infinity: a line has how much of it is left for its alpha)
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom);
+        gl.disable(gl.BLEND);
+        gl.bindVertexArray(null);
+      }
       return;
     }
     // the balls
@@ -930,7 +940,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.markInfo = names.info;
   S.expose = (to, from = null) => { S.view = to; probe = from; S.render(performance.now()); };
   /** The corners of the figure's mirrors (for the checks): the order of each, its colour, where it stands, and how large its bead is. */
-  S.cornersAt = () => names.corners(S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
+  S.cornersAt = () => names.corners(S.pose.named || S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
   S.viewBetween = (a, b, s) => {
     const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
     return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s) };
@@ -1152,7 +1162,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
       names.look(cam, rectW, rectH, start ? start.VP : null);
-      names.place(S.pose, S.deco, radius, shade, moving || smeared);
+      names.place(S.pose.named || S.pose, S.deco, radius, shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);

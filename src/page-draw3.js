@@ -66,7 +66,8 @@ export function createPageDraw3({
       stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: page.hand.twisting, selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!page.figure.guestFrame }, { defer: true });
       // (other: another drawing of the whole surface is in front, in place of the figure: page-surface-views.js)
       const guestFrame = page.figure.guestFrame, other = getDrawing ? getDrawing() : null;
-      if (other && other.pose) { stage.setPose(other.pose, null, { defer: true }); stage.frame(other.pose.centre, other.pose.radius, draw3First || other.anew, { defer: true }); }
+      if (other && other.pose) stage.setPose(other.pose, null, { defer: true });
+      if (other && other.pose && !guestFrame) stage.frame(other.pose.centre, other.pose.radius, draw3First || other.anew, { defer: true });
       else if (guestFrame) stage.frame(guestFrame.c, guestFrame.r, true, { defer: true, cut: true });
       else stage.frame(P.centre, P.radius, draw3First || !!(other && other.anew), { defer: true });
       draw3First = false;

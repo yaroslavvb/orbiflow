@@ -104,7 +104,7 @@ test('plain surfaces survive a saved link without changing the selected print or
     const look = lookOf('tab=surface&print=jets&coat=plane&unf=0.5&sv='+id, m, {
       prints: ['jets'], flatChartOf: () => 'plane', eye0: {}, defaultTabOf: () => 'pattern',
     });
-    assert.equal(look.unpainted, ['o','oo','**','ooo','3333'].includes(sig), sig);
+    assert.equal(look.unpainted, true, sig);
     assert.equal(look.sv, id);
     assert.equal(look.print, 'jets');
     assert.equal(look.unf, 0.5);

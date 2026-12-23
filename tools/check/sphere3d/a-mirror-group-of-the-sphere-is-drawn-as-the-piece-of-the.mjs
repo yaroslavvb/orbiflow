@@ -9,11 +9,12 @@ import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 section('his note of Sat 5 Dec 2026, 16:25: a mirror group of the sphere is drawn as the piece of the sphere it is', async () => {
   const err0 = errors.length;
   const desk = { viewport: { width: 1100, height: 800 }, colorScheme: 'dark' }, phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
-  const surface = async (pg) => { await pg.click('#tab-surface'); await pg.waitForFunction(() => window.orbiflow.state().main === 'surface' && !!window.orbiflow.stage.pose, null, { timeout: 15000 }).catch(() => null); await rest(pg); await waitFrames(pg, 4); };
+  // (the figure itself, with no print on it: since Tue 22 Dec 2026 it wears one, the Quotient, unless it is Plain)
+  const surface = async (pg) => { await pg.click('#tab-surface'); await pg.waitForFunction(() => window.orbiflow.state().main === 'surface' && !!window.orbiflow.stage.pose, null, { timeout: 15000 }).catch(() => null); await pg.evaluate(() => window.orbiflow.setPrint('plane')); await rest(pg); await waitFrames(pg, 4); };
   const type = async (pg, text, sig) => {
     await pg.fill('#custom-in', text); await pg.press('#custom-in', 'Enter');
     await pg.waitForFunction((sig) => window.orbiflow.state().sig === sig && !window.orbiflow.state().moving, sig, { timeout: 15000 }).catch(() => null);
-    await rest(pg); await waitFrames(pg, 4);
+    await pg.evaluate(() => window.orbiflow.setPrint('plane')); await rest(pg); await waitFrames(pg, 4);
   };
   // (the figure as the stage holds it: its one piece, and where the eye sees its corners)
   const plate = (pg) => pg.evaluate(() => {

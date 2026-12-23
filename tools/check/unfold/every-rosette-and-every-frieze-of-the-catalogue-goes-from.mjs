@@ -3,7 +3,7 @@ import { here, section, errors, ok, waitFrames, baseFor, open, rest } from '../h
 import { gvCorner, gvNoUnfold } from '../helpers/gv-corner.mjs';
 
 section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to the missing categories"): every rosette and every frieze of the catalogue goes from its own figure, which the sheet stands on exactly, to its tile and its copies; a surface with several mirrors unfolds too', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=5.&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=5.&tab=surface&coat=plane', true, true);
   const err0 = errors.length;
   const us = () => P.evaluate(() => window.orbiflow.unfold.state());
   // The surfaces are the catalogue's own (famous-data.js): a rosette or a frieze added there is looked at here.
@@ -47,7 +47,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
     }, shot);
   };
   for (const sig of LIST) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 3);
@@ -134,7 +134,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   ok(slow.length === 0, 'a step of the journey (the sheet mapped, or its copies, and handed to the renderer) takes under 6 ms on this machine, on every one of them', slow.length ? slow.join('; ') : `(ms a step, and at most: ${slowSaid.join(', ')})`);
 
   // -- the rim that runs on thins away: the sheet's ink falls off toward it, and no line is drawn along it
-  await P.goto(baseFor() + '#k=' + encodeURIComponent('*5.') + '&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=' + encodeURIComponent('*5.') + '&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }); await waitFrames(P, 3);
   const rim = await (async () => {
     const shot = (await P.locator('#unfc').screenshot()).toString('base64');
@@ -153,7 +153,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
 
   // -- the key itself, on the page as it ships: one press takes a rosette all the way to its pattern; Escape shuts the view
   await xc.close();
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=5.&tab=surface', true, true, false, { shipped: true }));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=5.&tab=surface&coat=plane', true, true, false, { shipped: true }));
   await rest(P);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
@@ -167,7 +167,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   await xc.close();
 
   // -- a phone: a frieze's row is in the box, above the strip
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=ii&tab=surface&unf=1', true, true));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'k=ii&tab=surface&coat=plane&unf=1', true, true));
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }); await waitFrames(P, 3);
   const ph = await inkOf(), pu = await us(), pc = await gvCorner(P);
   ok(pu.shown === 3 && pu.copies === 3 && ph.n > 1500 && ph.w > 0.5 * pu.box[0] * 2 && ph.w <= pu.box[0] * 2 && ph.x0 > 0 && ph.x1 < pu.box[0] * 2 - 1 && !!pc.unf && pc.unf.hit && pc.unf.w >= 36, 'on a phone the three tiles of ∞∞ lie in a row across the box, more than half of its width and none of it cut off, and the key is there to be pressed', `(ink ${ph.w}×${ph.h} px of a box ${pu.box[0] * 2} wide; ${pu.shown} of ${pu.copies} copies)`);
@@ -198,10 +198,10 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
     } catch { return false; }
   };
   // -- several mirrors: the pair of pants with a mirror round each leg, ∗∗∗, and ∗22∗
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=***&tab=surface', true, true));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=***&tab=surface&coat=plane', true, true));
   const sev = [], sevSaid = [];
   for (const [sig, key, shape] of [['***', 'h:***', 'pair of pants'], ['*22*', 'h:*2.2*', 'sleeve']]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { sev.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 3);
@@ -222,7 +222,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   const funnelled = FAM.entries.map((e) => e.ascii).filter((a) => /[f|]/.test(a) && !/[ox]/.test(a));
   const fun = [], funSaid = [], flat = [];
   for (const sig of funnelled) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }).catch(() => null);
     const st = await P.evaluate(() => ({ key: window.orbiflow.state().unfold, why: window.orbiflow.state().unfoldWhy }));
     if (!st.key) { if (st.why === 'All funnel: no tile to unfold') flat.push(sig); else fun.push(`${sig}: no key, "${st.why}"`); continue; }
@@ -283,7 +283,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
     // with 91.9 to 95.2 % shared and nothing of the sheet beyond the plate. With the fade this replaces: 50 to 71 %
     // shared, and 27 to 47 % of the plate bare or 37 % of the sheet beyond it.)
     const plate = want === 'cone-plate', least = plate ? 0.88 : 0.95, bareMost = plate ? 0.11 : 0.03, beyondMost = plate ? 0.01 : 0.03;
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=0'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=0'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }).catch(() => null);
     const key = await P.evaluate(() => window.orbiflow.state().unfold);
     if (!key) continue;                                                       // (all funnel, 22f: no unfolding, and a gray key)
@@ -317,7 +317,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   ok(plateLegs.length === 0 && plateSaid.length >= 6 && ['2*32', '3*4', '4*3'].every((s) => plates.includes(s)), `no plate with a cone point begins with a fade of two shapes: each of the catalogue's (2∗32, 3∗4 and 4∗3 by the page's own figure) and typed ones whose plate's corners are corners of both leaves (2∗33, 2∗222, 2∗2222) begins with a motion of 2.4 s, and the sheet comes up on the plate itself: with the plate out of sight under it, the sheet inks over 88 % of what the two ink between them, under 1 % of it beyond the plate, and what it leaves bare is the outer half of the plate's thick rim, under 11 % of the plate; no bad point on the leg, the page's figure whole at its start and the sheet alone at its end`, plateLegs.length ? plateLegs.join('; ') : `(shared: ${plateSaid.join(', ')})`);
   // (the collar beyond a waist pales, and the pattern leaves the funnel's place empty: on fff, at the tile, the sheet's
   // colour up the middle of a collar falls off from the waist to the collar's rim)
-  await P.goto(baseFor() + '#k=fff&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=fff&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }); await waitFrames(P, 3);
   const collar = await (async () => {
     const shot = (await P.locator('#unfc').screenshot()).toString('base64');
@@ -351,7 +351,7 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   // strip; where there is not, the key itself. An address opens the view on neither.
   const gray = [], graySaid = [];
   for (const [sig, why] of [['.', 'No symmetry to unfold'], ['1', 'No symmetry to unfold'], ['ff', 'All funnel: no tile to unfold'], ['22f', 'All funnel: no tile to unfold'], ['23', 'No pattern to unfold into'], ['o*234', 'No unfolding yet'], ['2345678', 'No unfolding yet']]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=0.5'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=0.5'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
     const q = await gvCorner(P), st = await P.evaluate(() => ({ why: window.orbiflow.state().unfoldWhy, title: document.getElementById('unf-open').title, hidden: document.getElementById('unf-open').hidden }));
     const never = why !== 'No unfolding yet';

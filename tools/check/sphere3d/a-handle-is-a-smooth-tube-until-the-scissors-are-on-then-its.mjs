@@ -2,7 +2,7 @@ import { base, section, browser, ok, waitFrames, open, rest } from '../harness.m
 
 // ---- a handle's cuffs only with the scissors (his note of Sat 5 Dec 2026, 00:02)
 section('his note of Sat 5 Dec 2026, 00:02: a handle is a smooth tube until the scissors are on; then its cuffs come smoothly, and go again', async () => {
-  const { ctx, page: R } = await open({ viewport: { width: 1100, height: 800 } }, 'k=o33&tab=surface', true, true);
+  const { ctx, page: R } = await open({ viewport: { width: 1100, height: 800 } }, 'k=o33&tab=surface&coat=plane', true, true);
   await rest(R);
   // (what is drawn within 7 px of the handle's waist: the darkest of it and the least like the sheet, how much of it is
   //  in the rims' ink, and how much is bare. The ink is the page's, light on the dark page that he has and dark on the
@@ -62,11 +62,11 @@ section('his note of Sat 5 Dec 2026, 00:02: a handle is a smooth tube until the 
   ok(quiet.asked && quiet.kept && rests, 'and a turn that was asked for with nothing to draw, after the last frame of a motion, is kept too; the loop then comes to rest by itself', `(asked: ${quiet.asked}, kept: ${quiet.kept}, at rest: ${rests})`);
   await ctx.close();
   // an address with the scissors on opens with the cuffs out, at once; and where motion is not wanted they come at once
-  const { ctx: c2, page: D } = await open({ viewport: { width: 1100, height: 800 } }, 'k=o33&tab=surface&dec=1&theme=light', true, true);
+  const { ctx: c2, page: D } = await open({ viewport: { width: 1100, height: 800 } }, 'k=o33&tab=surface&coat=plane&dec=1&theme=light', true, true);
   await rest(D);
   const at1 = await D.evaluate(() => window.orbiflow.stage.cuff()), lit = await waist(D);
   await c2.close();
-  const { ctx: c3, page: Q } = await open({ viewport: { width: 1100, height: 800 }, reducedMotion: 'reduce' }, 'k=o33&tab=surface', true, true);
+  const { ctx: c3, page: Q } = await open({ viewport: { width: 1100, height: 800 }, reducedMotion: 'reduce' }, 'k=o33&tab=surface&coat=plane', true, true);
   await rest(Q);
   await Q.click('#dec');
   const calm = await Q.evaluate(() => window.orbiflow.stage.cuff());
@@ -77,7 +77,7 @@ section('his note of Sat 5 Dec 2026, 00:02: a handle is a smooth tube until the 
   // the page never came to rest)
   {
     const said = [];
-    for (const [hash, on0] of [['k=o33&tab=surface&print=chain', false], ['k=3333&p=01a.a23&c=2.63392_0_1&tab=surface&print=chain', true]]) {
+    for (const [hash, on0] of [['k=o33&tab=surface&coat=plane&print=chain', false], ['k=3333&p=01a.a23&c=2.63392_0_1&tab=surface&coat=plane&print=chain', true]]) {
       const nctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
       await nctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : g.call(this, kind, ...a); }; });
       const N = await nctx.newPage(), threw = [];

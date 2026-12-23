@@ -1,25 +1,28 @@
 import { isStandardTriple } from './triple-domain.js';
 import { hypPillowDomain } from './hyp-pillow-domain.js';
+import { PAINTED, wearsPrint } from './skin-sheet.js';
 
 const PILLOW_KEYS = new Set(['2222', '333', '442', '632']);
 
-export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 'hyp-pillow';
+export const isDiscShape = (id) => id === 'double' || id === 'triple' || id === 'hyp-pillow' || id === PAINTED.H;
 
 // Live drawings with cuts of their own. A different pants decomposition
 // can join two waist mouths on different pants. Keep Figure in that case.
+// PAINTED: the page's own figure, painted (skin-sheet.js), on every surface with no drawing of its own here.
 export function printedShape(m) {
   if (m?.kind === 'E') {
     const k = m.euclid ? m.st.key : '2222';
-    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : PILLOW_KEYS.has(k) ? 'pillow' : '';
+    return k === 'o' ? 'torus' : k === '**' ? 'cylinder' : PILLOW_KEYS.has(k) ? 'pillow' : wearsPrint(m);
   }
+  if (m?.kind === 'S') return wearsPrint(m);
   if (m?.kind !== 'H' || !m.st) return '';
   if (m.st.H === 2 && m.st.pants?.length === 2) {
     const [a, b] = m.st.pants;
-    return a[0].c === a[1].c && b[1].c === b[2].c && a[2].c === b[0].c ? 'double' : '';
+    if (a[0].c === a[1].c && b[1].c === b[2].c && a[2].c === b[0].c) return 'double';
   }
   if (isStandardTriple(m)) return 'triple';
   if (hypPillowDomain(m)) return 'hyp-pillow';
-  return '';
+  return wearsPrint(m);
 }
 
 export const movingShapes = {

@@ -224,7 +224,7 @@ section('3D view defaults newly opened printed shapes to Quotient while keeping 
   }
   ok(bad.length === 0, '3D surface URLs without print= default to quotient across o, **, 333, 3333, oo, ooo', bad.join(' | '));
 
-  // Explicit URL override & manual menu switch & switching to a new 3D surface resets to quotient
+  // Explicit URL override, a manual switch in the menu, and what the next surface has
   const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), 'k=oo&tab=surface&sv=double');
   try {
     await rest(page);
@@ -241,13 +241,14 @@ section('3D view defaults newly opened printed shapes to Quotient while keeping 
     await rest(page);
     st = await state(page);
     ok(st.print === 'jets' && st.surfacePrint === 'jets', 'manual print switch overrides quotient default on the same surface', st.address);
-    // Opening a new surface while in 3D view resets the new 3D surface to quotient
+    // ... and stays with the next surface: "When I switch to a different surface, I want it to keep the same pattern as the last one"
+    // (his note of Tue 22 Dec 2026, 12:55, n-1222-125530. Until then a new surface was in the Quotient again)
     await page.fill('#custom-in', '3333');
     await page.press('#custom-in', 'Enter');
     await page.waitForFunction(() => window.orbiflow?.state?.().sig === '3333' && !window.orbiflow.state().moving);
     await rest(page);
     const next3d = await state(page);
-    ok(next3d.print === 'quotient' && next3d.surfacePrint === 'quotient', 'opening a new surface in 3D view defaults it to quotient even after manual switch on previous surface', next3d.address);
+    ok(next3d.print === 'jets' && next3d.surfacePrint === 'jets', 'a new surface opened in the 3D view keeps the print he chose on the one before', next3d.address);
   } finally { await ctx.close(); }
 
   const { ctx: ctx2, page: page2 } = await openBare(contextOf(pick('laptop')[0]), 'k=oo&tab=surface&sv=double&print=jets');

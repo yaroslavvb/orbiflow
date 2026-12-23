@@ -452,6 +452,7 @@ export function createClocksView(deps) {
   // picture when the motion ends, and the scrolls come back with it. Should it not, they come back by themselves.)
   let syncedAt = -Infinity, lastDrawAt = -Infinity, idleAnimating = false;      // (when the scrolls were drawn last: shown, below)
   const endIdleAnim = () => { if (idleAnimating) { idleAnimating = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
+  const drawSeen = () => (deps.asSeen ? deps.asSeen(draw) : draw());            // (as the page's own loop draws the pattern: page-loop.js, asSeen)
   const tick = (t) => {
     raf = 0;
     if (!on) { endIdleAnim(); return; }
@@ -463,13 +464,13 @@ export function createClocksView(deps) {
     else if (baked > 0) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
-      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (!stale && nowMs() - baked > 4 * BAKED_MOST) draw(); }
+      if (nowMs() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (!stale && nowMs() - baked > 4 * BAKED_MOST) drawSeen(); }
     } else if (!stale && !still && held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
       // The colour has its own animation loop while the pattern stands still. It draws in the frames
       // that are pictures by the page's pacer. Never gate sync(), an explicit seek, or recovery of the
       // sharp picture above.
       if (!deps.pictureDue || deps.pictureDue(t)) {
-        draw();
+        drawSeen();
         idleAnimating = true;
         if (typeof deps.onFrame === 'function') deps.onFrame(t);
       }

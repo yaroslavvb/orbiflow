@@ -61,7 +61,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     onIdle: () => parts.meters.endStreak('pattern'),
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: parts.theme.isDark,
+    dark: parts.theme.isDark, asSeen: (draw) => parts.loop.asSeen(draw),
   };
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
   const ownFrame = (view) => (t) => {

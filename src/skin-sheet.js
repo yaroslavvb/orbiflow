@@ -1,0 +1,267 @@
+// skin-sheet.js — the page's own figure of a surface as one sheet that wears the print. Pure: no DOM, no WebGL.
+//
+// His notes of Tue 22 Dec 2026: 12:23, at o*333, "in the 3D view, the pattern selector is not there. So maybe add the pattern
+// selector when feasible"; 12:55, at o2223, "when I'm switching to shape view it doesn't carry over my fan pattern. When visualizing
+// surfaces, I want to be able to switch between surfaces and keep the pattern."
+//
+// Unfold opens a surface from a sheet that lies on the page's figure point for point (unfold-figure.js, mapLead at 0). That sheet,
+// closed, is the figure: here it is taken as it lies there, once for each surface and in the shape the surface has at home, and every
+// point of it is told its place in the pattern (skin-map.js). A slider of Length or Twist moves the places and not the figure.
+// The sheet's triangles are cut along the lines where the map has a crease, the cuts between the pairs of pants, and finer where it
+// draws them out (skin-cut.js).
+//
+// On a flat or a round surface the tile is a piece of the pattern itself, moved and at most stretched (skin-rigid.js).
+//
+//   unfoldKeyOf(model)      the key of its unfolding (unfold.js), or null
+//   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
+//   wornShape(model, cell)  what the printed pass draws (gl3-printed.js), or null
+
+import { openEndsOf } from './rim.js';
+import { buildUnfold, canUnfold } from './unfold.js';
+import { hypUnfoldKey } from './unfold-hyp.js';
+import { sphUnfoldKey } from './unfold-sph.js';
+import { openUnfoldKey } from './unfold-open.js';
+import { placeOnFigure } from './unfold-figure.js';
+import { mapLead } from './unfold-first-leg.js';
+import { closedSeams, computeSeamNormals } from './double-mesh.js';
+import { sigOf, makeModel, piecesOf, cutsOf, featuresOf } from './model.js';
+import { build } from './figure-layout.js';
+import { pose } from './figure.js';
+import { skinMap } from './skin-map.js';
+import { createSheet } from './skin-cut.js';
+import { flatMap, roundMap } from './skin-rigid.js';
+import { geometry, isGeoStale } from './tree.js';
+import { I3, apply, dist, inv, mdot, mul, toOrigin, unitPt } from './hyp.js';
+import { det3, transpose3 } from './gl-math.js';
+
+const keys = new WeakMap();
+/** The key of a surface's unfolding, by its geometry; null where it has none. */
+export function unfoldKeyOf(m) {
+  if (!m || !m.st) return null;
+  if (keys.has(m.st)) return keys.get(m.st);
+  const key = m.kind === 'H' ? hypUnfoldKey(sigOf(m)) : m.kind === 'S' ? sphUnfoldKey(sigOf(m)) : m.kind !== 'E' ? null
+    : !m.euclid ? '2222' : m.st.frieze || m.st.rosette ? openUnfoldKey(sigOf(m)) : m.st.key;
+  keys.set(m.st, key && canUnfold(key) ? key : null);
+  return keys.get(m.st);
+}
+
+/** The page's own figure, painted: its id among the Surface's drawings, by the surface's geometry. */
+export const PAINTED = Object.freeze({ H: 'painted', E: 'painted-flat', S: 'painted-round' });
+export const isPainted = (id) => id === PAINTED.H || id === PAINTED.E || id === PAINTED.S;
+
+const KEPT = 6;
+const sheets = new Map();                                                    // by the unfolding's key: the sheet as it lies on the figure, or null
+/** Keep the newest few of a map. */
+function keep(map, key, value) {
+  map.set(key, value);
+  if (map.size > KEPT) map.delete(map.keys().next().value);
+  return value;
+}
+
+/** Lines end to end, as few as they make: [{ points, closed }]. */
+function joined(lines) {
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-3, left = lines.slice(), out = [];
+  while (left.length) {
+    let run = left.pop();
+    for (let more = true; more;) {
+      more = false;
+      const a = run[0], b = run[run.length - 1];
+      for (let k = 0; k < left.length && !more; k++) {
+        const l = left[k], p = l[0], q = l[l.length - 1], on = near(b, p) ? [...run, ...l.slice(1)] : near(b, q) ? [...run, ...l.slice(0, -1).reverse()] : near(a, q) ? [...l, ...run.slice(1)] : near(a, p) ? [...l.slice(1).reverse(), ...run] : null;
+        if (on) { run = on; left.splice(k, 1); more = true; }
+      }
+    }
+    out.push({ points: run, closed: run.length > 3 && near(run[0], run[run.length - 1]) });
+  }
+  return out;
+}
+
+/**
+ * The sheet of a surface on the page's figure of it at home: { scene, home, pose, pos (in the figure's own world), centre, radius, rails, seams, featOf }; null where
+ * it does not lie on it. rails: its mirrors' rims; seams: the lines it passes through itself along (a cross-cap's). featOf(cls): the end of the
+ * surface ({ f } or { k }) that the class cls of the sheet's marked points stands on.
+ */
+function sheetOf(model) {
+  const key = unfoldKeyOf(model);
+  if (!key) return null;
+  if (sheets.has(key)) return sheets.get(key);
+  let sheet = null;
+  try {
+    const m = makeModel(sigOf(model)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = featuresOf(m), P = pose(build(view), view);
+    const scene = buildUnfold(key, { bare: true }), place = scene && placeOnFigure(scene, { pose: P, feats });
+    if (place && (place.sets || place.exact)) {
+      mapLead(scene, place, 0);
+      const at = place.match || new Map(), p = [0, 0, 0], q = [0, 0, 0];
+      const stand = (arr) => { const out = new Float32Array(arr.length); for (let i = 0; i < arr.length; i += 3) { p[0] = arr[i]; p[1] = arr[i + 1]; p[2] = arr[i + 2]; place.toWorld(p, q); for (let k = 0; k < 3; k++) out[i + k] = q[k]; } return out; };
+      const lineOf = (arr) => { const a = stand(arr); return Array.from({ length: a.length / 3 }, (_, i) => [a[3 * i], a[3 * i + 1], a[3 * i + 2]]); };
+      sheet = {
+        scene, home: m, pose: P, pos: stand(scene.pos.subarray(0, 3 * scene.n)), centre: P.centre, radius: P.radius, ends: openEndsOf(P), featOf: (cls) => (feats[at.get(cls)] || {}).end,
+        rails: joined(scene.edges.filter((e) => e.mirror).map((e) => lineOf(e.out))), seams: (place.pinch || []).map((l) => ({ points: lineOf(l), closed: false })),
+      };
+    }
+  } catch { sheet = null; }
+  return keep(sheets, key, sheet);
+}
+
+/** The middle of the smallest disc of the hyperbolic plane that holds the points, near enough. */
+function middleOf(points) {
+  let c = [0, 0, 1];
+  // (Badoiu and Clarkson: a step toward the farthest point, shorter each time)
+  for (let k = 1; k <= 60; k++) {
+    let far = null, most = -Infinity;
+    for (const p of points) { const d = -mdot(c, p); if (d > most) { most = d; far = p; } }
+    const d = dist(c, far), t = d / (k + 1), a = Math.sinh(d - t), b = Math.sinh(t);
+    if (!(d > 1e-9)) break;
+    c = unitPt([a * c[0] + b * far[0], a * c[1] + b * far[1], a * c[2] + b * far[2]]);
+  }
+  return c;
+}
+
+/** The normals of a closed sheet, and its triangles run round as its geometry has them: outward from the figure on a flat surface, inward on the others (gl3-shaders.js, `front`). */
+function lit({ pos, tri }, c, flat) {
+  // (which way they run: by the volume they enclose about the figure's middle c)
+  let v = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const a = 3 * tri[t], b = 3 * tri[t + 1], d = 3 * tri[t + 2], x = pos[a] - c[0], y = pos[a + 1] - c[1], z = pos[a + 2] - c[2], p = pos[b] - c[0], q = pos[b + 1] - c[1], r = pos[b + 2] - c[2], k = pos[d] - c[0], l = pos[d + 1] - c[1], m = pos[d + 2] - c[2];
+    v += x * (q * m - r * l) - y * (p * m - r * k) + z * (p * l - q * k);
+  }
+  const T = tri.slice();
+  if (v > 0 !== flat) for (let t = 0; t < T.length; t += 3) { const x = T[t + 1]; T[t + 1] = T[t + 2]; T[t + 2] = x; }
+  const norm = new Float32Array(pos.length);
+  computeSeamNormals({ pos, tri: T, norm }, closedSeams(pos));
+  return { pos, norm, tri: T };
+}
+
+const meshes = new Map(), folds = new Map();
+/** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (in the plane's own unit): a line of a print bends with the map, and is drawn by straight pieces as long as the edges. */
+const LONGEST = 0.2;
+/** The mesh of a surface's sheet, kept: on a hyperbolic surface cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. */
+function meshOf(sheet, at, map = null) {
+  if (meshes.has(at)) return meshes.get(at);
+  if (sheet.home.kind !== 'H') return keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
+  const cutting = createSheet(sheet.scene, sheet.pos);
+  cutting.cut(map.lines);
+  cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
+  const cut = cutting.done();
+  return keep(meshes, at, { ...cut, ...lit(cut, sheet.centre, false) });
+}
+
+/**
+ * The places of the sheet's points in the pattern: { mesh: { pos, norm, uv, tri, tile, fade }, home, sheet }; `home` carries a place of the mesh's flat picture (uv), as
+ * a vector, into the pattern's home frame; `tile`: where each point is on Unfold's own flat tile. Null where there is no such map.
+ */
+const placed = {
+  H(model, sheet, key) {
+    if (!sheet.scene.hyp || !sheet.scene.hyp.mesh) return null;
+    const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = foundKeyOf(model, key);
+    const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
+    // (which end goes on which is settled once, for a surface cut as it is at home by its shape there, else by the first shape asked for)
+    const first = () => skinMap(foundKeyOf(sheet.home, key) === cuts ? sheet.home : m, sheet.scene, prefer, folds.get(cuts) || null);
+    if (!folds.has(cuts)) { const f = first(); folds.set(cuts, f && f.fit); }
+    const as = folds.get(cuts), map = as && skinMap(m, sheet.scene, prefer, as);
+    if (!map) return null;
+    const mesh = meshes.get(cuts) || meshOf(sheet, cuts, first()), n = mesh.piece.length, places = mesh.U.map((u, i) => map.place(u, mesh.piece[i])), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
+    if (!places.every((p) => Number.isFinite(p[0] + p[1] + p[2]))) return null;
+    for (let i = 0; i < n; i++) { const p = apply(W, places[i]), k = 1 / (1 + p[2]); uv[2 * i] = p[0] * k; uv[2 * i + 1] = p[1] * k; }
+    let far = 1;
+    for (const p of places) far = Math.max(far, W[6] * p[0] + W[7] * p[1] + W[8] * p[2]);
+    return { mesh: { pos: mesh.pos, norm: mesh.norm, uv, tri: mesh.tri, tile: mesh.tile, fade: mesh.fade }, home: inv(W), from: W, reach: Math.acosh(far), wide: Math.sqrt((far - 1) / (far + 1)), sheet };
+  },
+  E(model, sheet, key) {
+    // (a slider of Length stretches the print on the figure: the way it lies is the one the surface opens with)
+    const f = (cls) => (sheet.featOf(cls) || {}).f;
+    if (!folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, f));
+    const as = folds.get(key), map = as && flatMap(model, sheet.scene, f, as);
+    if (!map) return null;
+    const { xy } = sheet.scene.M, [a, b, x, c, d, y] = map.M, uv = new Float32Array(xy.length), { pos, norm, tri, tile } = meshOf(sheet, key);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, wide = 0;
+    for (let i = 0; i < xy.length; i += 2) { const p = a * xy[i] + b * xy[i + 1] + x, q = c * xy[i] + d * xy[i + 1] + y; uv[i] = p; uv[i + 1] = q; x0 = Math.min(x0, p); x1 = Math.max(x1, p); y0 = Math.min(y0, q); y1 = Math.max(y1, q); }
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (let i = 0; i < uv.length; i += 2) { uv[i] -= mx; uv[i + 1] -= my; wide = Math.max(wide, Math.hypot(uv[i], uv[i + 1])); }
+    return { mesh: { pos, norm, uv, tri, tile }, home: [1, 0, mx, 0, 1, my, 0, 0, 1], from: [1, 0, -mx, 0, 1, -my, 0, 0, 1], wide, sheet };
+  },
+  S(model, sheet, key) {
+    const R = roundMap(model, sheet.scene, (cls) => (sheet.featOf(cls) || {}).f), X = sheet.scene.hyp.W && sheet.scene.hyp.W.mesh.X;
+    if (!R || !X) return null;
+    // (the tile's middle stands at the pole of its own frame, and of the flat picture)
+    const uv = new Float32Array(2 * sheet.scene.n), { pos, norm, tri, tile } = meshOf(sheet, key);
+    let wide = 0;
+    for (let i = 0; i < sheet.scene.n; i++) { const k = 1 / (1 + X[3 * i + 2]); uv[2 * i] = X[3 * i] * k; uv[2 * i + 1] = X[3 * i + 1] * k; wide = Math.max(wide, Math.hypot(uv[2 * i], uv[2 * i + 1])); }
+    return { mesh: { pos, norm, uv, tri, tile }, home: R, from: transpose3(R), wide, sheet };
+  },
+};
+
+const cutsKeyOf = (st) => st.pants.map((p) => p.map((e) => { const c = e.c === undefined ? null : st.cuts[e.c]; return [e.f, e.k, !c ? '' : c.o !== undefined ? 'o' + e.c : c.mir !== undefined || c.cross !== undefined || c.crown !== undefined ? 'c' + e.c : 'c'].join('.'); }).join()).join(';');
+const said = new WeakMap();
+/** Everything of the model that its places in the pattern depend on, in a word; kept with the state, which is asked for it many times a frame. */
+function shapeKeyOf(m, key) {
+  const { st } = m, had = said.get(st);
+  if (m.kind === 'S') return key;
+  if (m.kind === 'E') return `${key}|${st.len}|${st.tw || 0}`;
+  if (had && had.key === key && had.ver === st._cutsVer && had.root === st.root) return had.at;
+  const at = `${key}|${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.k, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
+  said.set(st, { key, ver: st._cutsVer, root: st.root, at });
+  return at;
+}
+const worn = new Map(), homes = new Map(), found = new Map();
+/** What `found` remembers a surface by: its key, and on a hyperbolic one how it is cut. */
+const foundKeyOf = (m, key) => (m.kind === 'H' ? key + '|' + cutsKeyOf(m.st) : key);
+
+/** Which way round the sheet's triangles run where they lie in the pattern: 'up', as the pattern is seen, so that their front shows the pattern and their back its mirror image; or 'down', the other way about. */
+function wayRound({ mesh: { uv, tri }, home }) {
+  let sum = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const a = 2 * tri[t], b = 2 * tri[t + 1], c = 2 * tri[t + 2];
+    sum += (uv[b] - uv[a]) * (uv[c + 1] - uv[a + 1]) - (uv[b + 1] - uv[a + 1]) * (uv[c] - uv[a]);
+  }
+  return sum * det3(home) > 0 ? 'up' : 'down';
+}
+
+function placesOf(model) {
+  const key = unfoldKeyOf(model);
+  if (!key || (model.kind === 'H' && model.st.elementary)) return null;
+  const at = shapeKeyOf(model, key);
+  if (worn.has(at)) return worn.get(at);
+  const sheet = sheetOf(model);
+  let out = null;
+  try { out = sheet && placed[model.kind](model, sheet, key); } catch { out = null; }
+  if (out) out.front = wayRound(out);
+  found.set(foundKeyOf(model, key), !!out);
+  return keep(worn, at, out);
+}
+
+/**
+ * Does the page's figure of this surface wear the print? Asked of every surface as it is taken up, in whatever view, and so answered without the
+ * sheet where that can be: with the cuts a surface has at home it does. What does not: a strip and a rosette, which run on without end; and
+ * a cross-cap among other ends of a hyperbolic surface, whose tile is no cell and its mirror images. With cuts made by hand the sheet is asked.
+ */
+export function wearsPrint(model) {
+  const key = model && model.st && !model.st.elementary && PAINTED[model.kind] && !model.st.frieze && !model.st.rosette ? unfoldKeyOf(model) : null;
+  if (!key) return '';
+  const at = foundKeyOf(model, key), id = PAINTED[model.kind];
+  if (found.has(at)) return found.get(at) ? id : '';
+  if (model.kind === 'H') {
+    if (!homes.has(key)) homes.set(key, foundKeyOf(makeModel(sigOf(model)), key));
+    if (homes.get(key) !== at) return placesOf(model) ? id : '';
+    if (model.st.X && (model.st.orders.length || model.st.H || model.st.B)) return '';
+  }
+  return id;
+}
+
+/**
+ * The figure as the printed pass has its shapes (printed-unfold.js): one closed mesh, standing in the figure's own world.
+ *   kappa    1, 0 or −1: the geometry its places are told in
+ *   home     carries a place, as a vector, into the pattern's home frame (the page's world with the view taken off); `from` the other way
+ *   front    'up' or 'down': does the front of its triangles show the pattern as it is seen, or its mirror image (wayRound)
+ *   wide     how far the farthest place is from the middle of the mesh's flat picture; `reach` the same on the hyperbolic plane
+ *   ends     what of it runs on for ever, and fades (rim.js, openEndsOf)
+ *   view     carries it to where the print's texture has it: the page's picture; on a flat surface the texture is one repeat of it (cell)
+ */
+export function wornShape(model, cell = null) {
+  const p = placesOf(model);
+  if (!p) return null;
+  const V = model.st.view, kappa = model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1;
+  let view = mul(V, p.home);
+  if (!kappa) { const [a, b, c, d] = cell?.inverse ?? [1, 0, 0, 1]; view = mul([a, -c, 0.5, b, -d, 0.5, 0, 0, 1], view); }
+  return { id: PAINTED[model.kind], kappa, front: p.front, mesh: { at: () => p.mesh }, view, camera: () => I3, home: p.home, from: p.from, reach: p.reach, wide: p.wide, start: [0, 0, 0, 1], sheet: p.sheet, centre: p.sheet.centre, radius: p.sheet.radius, rails: p.sheet.rails, seams: p.sheet.seams, ends: p.sheet.ends };
+}

@@ -27,8 +27,13 @@ const _p = [0, 0, 0], _n = [0, 0, 0];
 export function modelPose(id) {
   const shape = SHAPES[id];
   if (!shape && !movingShapes[id]) return null;
-  const mesh = shape ? meshOf(shape) : { centre: [0, 0, 0], radius: 1 }, piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [] };
-  return { pieces: [piece], byId: { 0: piece }, centre: mesh.centre, radius: mesh.radius * ROOM, tubes: [], model: id };
+  const mesh = shape ? meshOf(shape) : { centre: [0, 0, 0], radius: 1 };
+  return posedAs(id, mesh.centre, mesh.radius * ROOM);
+}
+/** A pose of one piece that is the drawing `id`, framed by a ball. */
+export function posedAs(id, centre, radius) {
+  const piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [] };
+  return { pieces: [piece], byId: { 0: piece }, centre, radius, tubes: [], model: id };
 }
 
 /** The point of a drawing's mesh that begins at o in its lists, laid into the stage's. */

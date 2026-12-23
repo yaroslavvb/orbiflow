@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, baseFor, open, rest } from '../harness
 import { gvCorner } from '../helpers/gv-corner.mjs';
 
 section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperbolic surfaces ... get some of the hyperbolic surfaces in the mix"): a hyperbolic pillow, kaleidoscope or pouch goes from its own figure to its pattern in the Poincaré disc with no jump', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=237&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=237&tab=surface&coat=plane', true, true);
   const err0 = errors.length;
   const us = () => P.evaluate(() => window.orbiflow.unfold.state());
   // [the signature, its key, how the first leg goes]: a ball with spikes becomes the pillow by a motion, a plate of
@@ -14,7 +14,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   let worstJump = 0;
   for (const [sig, key, want] of CASES) {
     // (sv=figure: a pillow opens in the print it wears since his note of Tue 22 Dec 2026, 12:28; this is the plain sheet)
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (want === 'morph' ? '&sv=figure' : '')); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1' + (want === 'morph' ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -71,7 +71,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   ok(notes.length === 0, 'the question mark\'s note speaks of a sheet of the hyperbolic plane and of the Poincaré disc, and nowhere of a flat surface', notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern; a flat surface's note is as it was
-  await P.goto(baseFor() + '#k=2223&tab=surface&sv=figure'); await P.reload();
+  await P.goto(baseFor() + '#k=2223&tab=surface&coat=plane&sv=figure'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
@@ -85,7 +85,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   ok(c0.key === 'h:2.2.2.3' && !!c0.unf && c0.unf.hit && c0.shut && toTile && t1.plays >= 1 && t1.nonFinite === 0 && toPattern && t2.shown === t2.copies && /(^|&)unf=1(&|$)/.test(addr) && !t3.open,
     'on 2223 the key is in the Surface\'s corner; pressed, the pillow unfolds by itself to its flat tile; the key on once more, and its copies make the pattern to the rim, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies; ${addr}; open after Escape: ${t3.open})`);
-  await P.goto(baseFor() + '#k=2222&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=2222&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
   const flat = await P.evaluate(() => ({ geo: document.getElementById('unfview').dataset.geo, note: [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim()) }));
   ok(flat.geo === 'e' && flat.note.length === 2 && /^A sheet of paper/.test(flat.note[0]) && !flat.note.some((t) => /hyperbolic|Poincaré/.test(t)),
@@ -131,7 +131,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   // Sweep compacts (3333, *642), handles (oo), cusps (23i), and funnels (f*2) in Klein Unfold at the pattern
   const kBad = [];
   for (const [sig, extra] of [['3333', ''], ['*642', ''], ['oo', '&sv=figure'], ['23i', ''], ['f*2', '']]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + extra + '&chart=klein&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + extra + '&chart=klein&tab=surface&coat=plane&unf=1'); await P.reload();
     const okUp = await P.waitForFunction(() => window.orbiflow?.unfold?.state()?.open && window.orbiflow.unfold.state().drawn, null, { timeout: 25000 }).then(() => true, () => false);
     if (!okUp) { kBad.push(`${sig}: failed to open`); continue; }
     await waitFrames(P, 2);

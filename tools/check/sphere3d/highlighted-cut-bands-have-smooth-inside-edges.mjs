@@ -13,7 +13,7 @@ section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut ban
     return !!(s && s.sig && !s.moving && !s.settling && window.orbiflow?.stage?.pose);
   }, null, { timeout: 15000 });
 
-  const HASH_MAIN = 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&print=chain&marks=0&v=0_0.3863447319_0.5149846874_1.746038839&eye=-0.288_0.341_1_0.108&s=aA&tab=surface';
+  const HASH_MAIN = 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&print=chain&marks=0&v=0_0.3863447319_0.5149846874_1.746038839&eye=-0.288_0.341_1_0.108&s=aA&tab=surface&coat=plane';
   const HASH_ZOOM = HASH_MAIN.replace('eye=-0.288_0.341_1_0.108', 'eye=-0.288_0.341_2.5_0.108');
 
   // 1. Exact reported o** view (1x, 2.5x, coarse slider LOD) in both dark & light themes,
@@ -146,14 +146,14 @@ section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut ban
 
   // 2. Principle 0 sweep across all ball-end kinds and cut-highlighted 3D surfaces.
   const SWEEP = [
-    ['o** mirror', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&tab=surface', 'mirror'],
-    ['o port', 'k=o&p=aA.bc&c=2.4_0_1_o0&tab=surface', 'port'],
-    ['oo port', 'k=oo&p=aAd.dbc.eEf&c=2_0_1_o0/2.4_0_2_o1&tab=surface', 'port'],
-    ['oxx crosscap', 'k=oxx&tab=surface', 'cross'],
-    ['3333 spike', 'k=3333&tab=surface', 'spike'],
-    ['222i cusp', 'k=222i&tab=surface', 'spike'],
-    ['222f funnel', 'k=222f&tab=surface', 'mirror'],
-    ['234567 cut', 'k=234567&p=01a.a2b.b3c.c45&c=2.4_0_1/2.4_0_2/2.4_0_3&tab=surface', 'cut'],
+    ['o** mirror', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&tab=surface&coat=plane', 'mirror'],
+    ['o port', 'k=o&p=aA.bc&c=2.4_0_1_o0&tab=surface&coat=plane', 'port'],
+    ['oo port', 'k=oo&p=aAd.dbc.eEf&c=2_0_1_o0/2.4_0_2_o1&tab=surface&coat=plane', 'port'],
+    ['oxx crosscap', 'k=oxx&tab=surface&coat=plane', 'cross'],
+    ['3333 spike', 'k=3333&tab=surface&coat=plane', 'spike'],
+    ['222i cusp', 'k=222i&tab=surface&coat=plane', 'spike'],
+    ['222f funnel', 'k=222f&tab=surface&coat=plane', 'mirror'],
+    ['234567 cut', 'k=234567&p=01a.a2b.b3c.c45&c=2.4_0_1/2.4_0_2/2.4_0_3&tab=surface&coat=plane', 'cut'],
   ];
   const sweepOut = [];
   {

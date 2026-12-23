@@ -129,9 +129,10 @@ export function createPasses(pane, { fast }) {
     gl.uniform3fv(u.uFill, MOTIF_FILL_3D);
     gl.uniform1f(u.uOpacity, style.opacity);
     // the print (pr, toCard); a shape print whose texture this GPU cannot hold is no print
-    gl.uniform1i(u.uPat, sdfTex ? 3 : 0);
+    gl.uniform1i(u.uPat, !sdfTex ? 0 : pr.picture ? 4 : 3);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sdfTex || pane.G.blankTex); gl.uniform1i(u.uPatT, 0);
-    if (pr) {
+    if (pr && pr.picture) { gl.uniform4fv(u.uPatI, pr.I); gl.uniform3f(u.uPatO, pr.sides, 0, 0); }
+    else if (pr) {
       gl.uniform4fv(u.uPatI, pr.I); gl.uniform3fv(u.uPatO, pr.O);
       gl.uniform3fv(u.uPatF0, style.printFront[0]); gl.uniform3fv(u.uPatF1, style.printFront[1]);
       gl.uniform3fv(u.uPatB0, style.printBack[0]); gl.uniform3fv(u.uPatB1, style.printBack[1]);
@@ -209,8 +210,8 @@ export function createPasses(pane, { fast }) {
     if (markState.dirty) { if (markState.count) upload(gl.ARRAY_BUFFER, G.marks.buf, markState.data, markState.count * MARKER_STRIDE); markState.dirty = false; }
     // The print: only on a surface that brought its paper coordinates. A shape print's texture goes to the GPU here,
     // when it is another one than last time; it is let go once the style holds no shape print any more.
-    const pr = m && surf.uv ? style.print : null, sdfTex = pr ? printTexture(pr.tex) : null;
-    if (G.patTex && !style.print) dropPrintTexture();
+    const pr = m && surf.uv ? style.print : null, sdfTex = pr ? pr.picture || printTexture(pr.tex) : null;
+    if (G.patTex && !(style.print && style.print.tex)) dropPrintTexture();
     fr.m = m; fr.solid = solid; fr.pr = pr; fr.sdfTex = sdfTex; fr.materialBound = false;
     return sortMs;
   }

@@ -9,6 +9,7 @@ import { TRIPLE, tripleDomain, createTripleCopies, createTripleMesh, triplePairs
 import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh, hypPillowFlat, hypPillowSteps } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
 import { createPillow } from './unfold-pillow.js';
+import { isPainted, wornShape } from './skin-sheet.js';
 import { flatFit } from './euclid-rosette.js';
 import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
@@ -167,6 +168,7 @@ function discUnfold(id, model) {
 
 export function printedUnfold(model, cell) {
   const id = printedShape(model);
+  if (isPainted(id)) return wornShape(model, cell);
   if (DISC[id]) return discUnfold(id, model);
   if (id !== 'cylinder' && id !== 'pillow') return null;
   const [a,b,c,d] = cell.inverse;
