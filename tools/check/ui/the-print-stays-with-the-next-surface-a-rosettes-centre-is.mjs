@@ -86,7 +86,7 @@ section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the n
         if (sig === '2222') await type(P, sig, sig);
         const s = await up(P), m = await menu();
         if (s.sig !== sig || s.print !== id || !named(s.address, id) || m.checked !== id
-          || m.ids !== [...menuIdsOn(true), id].join() || m.labels !== [...menuLabelsOn(true, sig === '3333'), name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
+          || m.ids !== [...menuIdsOn(true), id].join() || m.labels !== [...menuLabelsOn(true), name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
       }
       await pickPrint(P, 'pebbles');
       const s = await up(P), m = await menu();

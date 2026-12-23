@@ -71,7 +71,7 @@ const charts = (names) => [
 const prints = (names) => [
   mark('prints'), ...names.flatMap((name) => [...run(`o.setPrint(${quoted(name)})`, 6), ...drag(0.05, -0.04, 3)]),
   ...run('o.setMarks(false)', 4), ...run('o.setMarks(true)', 4), ...key('g'), ...key('g'),
-  ...click('#print-pick', 0, 5), ...click('#print-menu button', 2, 5), ...key('Escape'),
+  ...click('#print-pick', 0, 5), ...click('#print-menu button', 3, 5), ...key('Escape'),
 ];
 const FIRST_CUT = '(o.state().cuts[0] && (o.state().cuts[0].id ?? o.state().cuts[0]))';
 /** `press`: the key that cuts, #cut, or #cut2 for the pair that can be cut two ways. */
@@ -186,13 +186,13 @@ const drawing = (type = 'mouse') => [
   ...click('#draw-btn', 0, 5), ...drag(0.1, 0.1, 6, type), ...click('#draw-btn', 0, 5),
 ];
 const flow = () => [
-  mark('flow'), ...run('o.setPrint("jets")', 10), ...run('o.fluid.viscosity(0.4)', 4), ...click('#print-pick', 0, 5),
+  mark('flow'), ...run('o.setPrint("jets")', 10), ...run('o.fluid.viscosity(0.4)', 4), ...hold('#print-pick'),
   ...range('#visc-range', [0.2, 0.6]), ...range('#wells-range', [0.4, 0.8]), ...click('#jet-style-toggle', 0, 4),
   ...['curl', 'speed', 'kick', 'trail'].flatMap((name) => range(`#jet-${name}`, [0.3, 0.7])),
   ...click('#jet-fresh', 0, 4), ...click('#jet-style-kick', 0, 6), ...click('#jet-style-reset', 0, 6),
   ...key('Escape', 4), ...run('o.setJetsLook("ink")', 6), ...run('return o.jetStyle({ curl: 0.3 })', 4),
   ...run('return o.jetWells(4)', 6), ...run('o.setPrint("waves")', 10), ...run('return o.waveInks("own")', 6),
-  ...run('return o.waveInks("kind")', 6), ...run('o.setPrint("pants")', 8), ...click('#print-pick', 0, 5),
+  ...run('return o.waveInks("kind")', 6), ...run('o.setPrint("pants")', 8), ...hold('#print-pick'),
   ...range('#cut-range', [0.4, 0.9]), ...key('Escape', 4), ...run('return o.pantsCut()', 2),
   ...run('o.flags.set({ "layout.bleed": false })', 6), ...run('o.flags.reset()', 6),
   ...run('o.knobs.set({ "gl3.meshLod": "low" })', 6),

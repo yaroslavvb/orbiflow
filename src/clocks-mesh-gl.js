@@ -1,7 +1,7 @@
 // Draw the same projected ladders as clocks-view straight into the shutter's
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
-import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, clockMixRgb } from './clocks.js';
+import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
 import { linkProgram } from './gl-utils.js';
 
 const contexts = new WeakMap();
@@ -91,7 +91,7 @@ function makeRenderer(gl) {
       if (!dots || !dots.length) continue;
       const { ink, part } = classes[v];
       const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
-      const baseA = 0.25 + 0.75 * part;
+      const baseA = clockStrength(part);
       for (let i = 0; i < dots.length; i += 4, j += 7) {
         // rows[j+1] and rows[j+3] stay zero (a scale and translation).
         rows[j] = rows[j + 4] = dots[i + 2];
@@ -134,21 +134,12 @@ function makeRenderer(gl) {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const repeat = layout.instances && layout.drawn > 0;
     const count = repeat ? classes.length : 1;
-    const a = pr.dark ? 0.10 : 0.09, tr = pr.dark ? 255 : 20, tg = pr.dark ? 255 : 30, tb = pr.dark ? 255 : 45;
-    // Pre-blend empty ground over bg at alpha=1 so overlapping Peirce branch-point cells
-    // overwrite once in a single draw call without stacking alpha.
-    const emptyColor = pack(
-      Math.round(bg[0] * (1 - a) + tr * a),
-      Math.round(bg[1] * (1 - a) + tg * a),
-      Math.round(bg[2] * (1 - a) + tb * a),
-      1
-    );
     // Instance all dot classes in one draw whenever total dots exceed the batch threshold (SC6),
     // and skip empty-band geometry completely covered by opaque full Scrolls (SC7).
     let totalDots = 0;
     if (!repeat) for (let v = 0; v < classes.length; ++v) totalDots += layout.dotList[v] ? layout.dotList[v].length : 0;
     const separateDots = !repeat && totalDots >= 4 * CLOCK_DOT_BATCH;
-    const opts = { emptyFirst: true, emptyColor, separateDots, skipCoveredEmpty: true, viewW: repeat ? 0 : pr.W, viewH: repeat ? 0 : pr.H, rimBg: bg, rimPad: 1.0 };
+    const opts = { emptyFirst: true, still: pr.still, separateDots, skipCoveredEmpty: true, viewW: repeat ? 0 : pr.W, viewH: repeat ? 0 : pr.H, rimBg: bg, rimPad: 1.0 };
     for (let i = 0; i < count; ++i) {
       if (repeat && !layout.instances[i].length) continue;
       const bytes = mesh.build(layout, classes, pr.dark, repeat ? i : -1, opts);
@@ -674,16 +665,12 @@ export function createClockMesh() {
     viewW = opts?.viewW || 0; viewH = opts?.viewH || 0;
     const stages = emptyFirst ? ['empty', 'rest'] : [pass];
     const tint = (a) => dark ? pack(255, 255, 255, a) : pack(20, 30, 45, a);
-    const emptyA = dark ? 0.10 : 0.09, lineA = dark ? 0.42 : 0.50, line0 = tint(lineA), ground = opts?.emptyColor;
-    // (the empty scroll's tint: laid over what is there, or, where the ground is given, that tint on the ground, whole)
-    const emptyOf = (k) => (ground === undefined ? tint(emptyA * k) : k < 1 ? ((ground & 0xffffff) | (Math.round(255 * k) << 24)) >>> 0 : ground);
-    const empty0 = emptyOf(1);
-    const emptyRgb = emptyRgbOf(opts?.rimBg || null, dark);
+    const lineA = dark ? 0.42 : 0.50, line0 = tint(lineA), ground = opts?.rimBg || null;
     globeMeta.length = 0;
     for (const stage of stages) {
       const doEmpty = stage !== 'rest', doRest = stage !== 'empty';
       if (doEmpty && phase < 0 && layout.rimRing && cls.length) {
-        const rgb = clockRimColor(cls, dark, opts?.rimBg || null, layout.rimCover);
+        const rgb = clockRimColor(cls, dark, ground, layout.rimCover);
         if (rgb) emitRimRing(layout.rimRing, rgb, opts?.rimPad || 0);
       }
       let gIdx = 0;
@@ -691,7 +678,10 @@ export function createClockMesh() {
         if (phase >= 0 && phase !== v) continue;
         const { part, span, ink, sweep } = cls[v];
         const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
-        const fill0 = pack(r, g, b, 1);
+        const fill0 = pack(r, g, b, 1), emptyRgb = emptyRgbOf(ink, ground, dark), [er, eg, eb] = emptyRgb.map((x) => Math.round(255 * x));
+        // (the empty band: the scroll's ink laid thin over what is there; or, where the ground is given, that on the ground,
+        // whole, so that the cells round Peirce's branch points, which overlap, are not twice as strong there)
+        const emptyOf = (k) => (ground ? pack(er, eg, eb, k) : pack(r, g, b, CLOCK_FAINT * k)), empty0 = emptyOf(1);
         const sliceMix = sweep ? sweep[0].slices.map((sl) => {
           const mc = clockMixRgb(emptyRgb, ink, sl.a);
           return [Math.round(255 * mc[0]), Math.round(255 * mc[1]), Math.round(255 * mc[2])];
@@ -707,8 +697,8 @@ export function createClockMesh() {
           const empty = body < 1 ? emptyOf(body) : empty0, fill = body < 1 ? pack(r, g, b, body) : fill0;
           const line = drawn < 1 ? tint(lineA * drawn) : line0, half = 0.375 + 0.125 * drawn;
           const sliceColor = (si) => { const mc = sliceMix[si]; return pack(mc[0], mc[1], mc[2], body); };
-          // SC7: when opaque fill covers the full ladder [0, last], the empty band underneath is wholly occluded.
-          const needEmpty = doEmpty && !(skipCoveredEmpty && body === 1 && solidRange && solidRange[0] <= 0 && solidRange[1] >= last);
+          // SC7: when opaque fill covers the full ladder [0, last], the empty band underneath is wholly occluded; and a scroll of the still print has none.
+          const needEmpty = doEmpty && !opts?.still && !(skipCoveredEmpty && body === 1 && solidRange && solidRange[0] <= 0 && solidRange[1] >= last);
           if (it.cells) {
             const cs = it.cells;
             if (needEmpty) {
@@ -799,7 +789,7 @@ export function createClockMesh() {
         if (doRest && !opts?.separateDots) {
           const dots = layout.dotList[v];
           for (let j = 0; j < dots.length; j += 4) {
-            const c = pack(r, g, b, (0.25 + 0.75 * part) * dots[j+3]);
+            const c = pack(r, g, b, clockStrength(part) * dots[j+3]);
             for (let i = 0; i <= 8; ++i) {
               const x = dots[j] + disk[i][0] * dots[j+2], y = disk[i][1] * dots[j+2];
               (i ? vertex : begin)(x, dots[j+1] + y, c);

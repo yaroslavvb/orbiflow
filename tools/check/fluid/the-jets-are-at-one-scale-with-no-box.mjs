@@ -1,4 +1,4 @@
-import { section, errors, ok, waitFrames, settled, open } from '../harness.mjs';
+import { section, errors, ok, waitFrames, settled, open, openPrints } from '../harness.mjs';
 
 // ---- his note of Tue 8 Dec 2026, typed with the page open: "I want to redo how turbulence is simulated to make it more
 // visually pleasing. Currently it's multiscale, I want to move, get a checkbox next "viscosity setting" that's enabled
@@ -26,7 +26,7 @@ section('his note of Tue 8 Dec 2026 ("when I uncheck the checkbox it uses a sing
 
   const { ctx, page: D } = await open(desk, JETS, true, true);
   await settled(D);
-  await D.click('#print-pick'); await waitFrames(D, 3);
+  await openPrints(D, true); await waitFrames(D, 3);
   const a = await look(D);
   ok(a.open && !a.box && a.multi === false && a.api === false && a.engine === false && silent(a),
     'the list of prints of the Jets has no Multiscale box; the Jets are at one scale, the fluid says so, and the address says nothing of it',

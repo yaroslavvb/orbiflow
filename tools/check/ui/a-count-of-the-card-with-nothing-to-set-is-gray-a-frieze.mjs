@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { here, section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { here, section, errors, ok, waitFrames, openBare, openPrints, rest } from '../harness.mjs';
 
 // His voice notes of Fri 11 Dec 2026, 11:36:14, 11:41:54, 11:42:32 and 11:47:37, spoken while the notes before them
 // were being built: four more about the interface. (A fifth, of 12:09, has the section after this one.)
@@ -15,7 +15,7 @@ section('his notes of Fri 11 Dec 2026, 11:36 to 11:47 ("in the Time and Color se
   ok(v0.visc === 0.75 && v0.range === '0.75' && v0.out === '0.75' && !/(^|&)visc=/.test(v0.address),
     'the Jets open at a viscosity of 0.75, half as much again as the 0.5 they opened at; the slider and its number stand there, and the address says nothing of it',
     `(viscosity ${v0.visc}; the slider at ${v0.range}, "${v0.out}"; ${v0.address})`);
-  await P.click('#print-pick'); await waitFrames(P, 3);
+  await openPrints(P, true); await waitFrames(P, 3);
   const ico = await P.evaluate(() => {
     const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { w: r.width, h: r.height, seen: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' }; };
     const tc = document.getElementById('print-tc'), vl = document.querySelector('.print-visc-lab'), vw = vl.querySelector('.jsr');

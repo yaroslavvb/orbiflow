@@ -1,4 +1,4 @@
-import { section, errors, ok, waitFrames, open, rest, inked } from '../harness.mjs';
+import { section, errors, ok, waitFrames, open, openPrints, rest, inked } from '../harness.mjs';
 
 // ---- his note of Sat 5 Dec 2026, 16:22: "I need better support for, um, rectangular layouts ... maybe there is a way
 // to move, uh, the controls to the side so that the surface visualization maximizes the area. Right now, things don't
@@ -39,7 +39,7 @@ section('his note of Sat 5 Dec 2026, 16:22: a touch screen on its side has the p
   const toSurface = async (pg) => { await pg.tap('#tab-surface'); await pg.waitForFunction(() => window.orbiflow.state().main === 'surface', null, { timeout: 8000 }).catch(() => null); await rest(pg); };
   const toPattern = async (pg) => { await pg.tap('#tab-pattern'); await pg.waitForFunction(() => window.orbiflow.state().main === 'pattern', null, { timeout: 8000 }).catch(() => null); await rest(pg); };
   const scissorsOn = async (pg) => { await pg.tap('#dec'); await pg.waitForFunction(() => window.orbiflow.state().dec === true, null, { timeout: 8000 }).catch(() => null); await rest(pg); await waitFrames(pg, 3); };
-  const listUp = async (pg) => { await pg.tap('#print-pick'); await pg.waitForFunction(() => !document.getElementById('print-menu').hidden, null, { timeout: 8000 }).catch(() => null); await waitFrames(pg, 2); };
+  const listUp = async (pg) => { await openPrints(pg, true); await pg.waitForFunction(() => !document.getElementById('print-menu').hidden, null, { timeout: 8000 }).catch(() => null); await waitFrames(pg, 2); };
   const choose = async (pg, k) => { await pg.tap(`#print-menu .print-opt[data-print="${k}"]`); await pg.waitForFunction((k) => window.orbiflow.state().print === k, k, { timeout: 8000 }).catch(() => null); await rest(pg); };
   const tab = { viewport: { width: 1194, height: 760 }, hasTouch: true, colorScheme: 'dark' };
   const phone = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' });

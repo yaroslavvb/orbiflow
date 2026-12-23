@@ -72,7 +72,7 @@ export function createPlayController(deps) {
   const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
-  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused } = createPlayKeys({ deps, isOn });
+  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn });
   const { stopPlay, flushPendingStop } = createPlayStop({ deps, state, view, meters, syncGo });
   const { getPath, setPath } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop });
   const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
@@ -149,6 +149,7 @@ export function createPlayController(deps) {
   // automatic restarts also use goOn, but have no hand on the control.
   function toggleByHand() {
     const was = isOn();                                                       // (on, and waiting for the pattern to be in sight, too)
+    if (was && deps.wokenByPress?.()) return;                                 // (the press woke the page, and Play goes on by that: play-keys.js)
     goOn();
     if (was !== isOn()) deps.getSkipLog()?.recordPlayControl?.();
   }
@@ -158,7 +159,7 @@ export function createPlayController(deps) {
   // without starting plane Play.
   function pausePattern() {
     if (state.play) {
-      if (!canPlay()) return;
+      if (!canPlay() || deps.wokenByPress?.()) return;
       if (state.play.kind === 'go') toggleByHand();
       else {
         stopPlay();
@@ -250,7 +251,7 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => state.play,
-    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause,
+    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause, restAsleep,
     clearPlay: () => { state.pendingStop = null; state.play = null; state.held = null; state.lastStoppedLine = null; },
     isOn,
     isWaiting: () => !!state.held,

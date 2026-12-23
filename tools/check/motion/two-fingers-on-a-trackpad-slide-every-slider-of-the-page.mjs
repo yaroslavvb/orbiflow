@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { section, errors, ok, waitFrames, openBare, openPrints, rest } from '../harness.mjs';
 
 section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slider should support the two-fingered left and right ... I shouldn\'t need to click the button"): two fingers on a trackpad slide every slider of the page, with no press first', async () => {
   const err0 = errors.length, desk = contextOf(pickDevices('laptop')[0]);
@@ -14,13 +14,13 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     ['Unfold, over a key of its strip', 'k=442&tab=surface&unf=0.5', null, 'unf-range', '#unf-next', '#unf-scrub'],
     ['Unfold, a hyperbolic surface', 'k=*2223&tab=surface&unf=0.5', null, 'unf-range', '#unf-scrub', '#unf-scrub'],
     ['Zip it up', 'k=x&tab=surface&zip=0.5', null, 'zip-range', '#zip-scrub', '#zip-scrub'],
-    ['the viscosity', 'k=3333&print=jets', '#print-pick', 'visc-range', '#visc-range', '#visc-range'],
+    ['the viscosity', 'k=3333&print=jets', 'prints', 'visc-range', '#visc-range', '#visc-range'],
     ['Play\'s pace', 'k=442&print=chain', 'pace', 'path-rate', '#path-rate', '#path-rate'],
   ];
   for (const [what, hash, opens, id, over, way] of list) {
     const { ctx, page: P } = await openBare(desk, hash);
     await rest(P);
-    if (opens === 'pace') await P.click('#go2', { button: 'right' }); else if (opens) await P.click(opens);
+    if (opens === 'pace') await P.click('#go2', { button: 'right' }); else if (opens === 'prints') await openPrints(P, true); else if (opens) await P.click(opens);
     if (id === 'unf-range') await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && !u.playing; }, null, { timeout: 60000 }).catch(() => null);
     if (id === 'zip-range') await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && !z.busy; }, null, { timeout: 60000 }).catch(() => null);
     await waitFrames(P, 4);
@@ -48,7 +48,7 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
   {
     const { ctx, page: P } = await openBare(desk, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&dec=0');
     await rest(P);
-    await P.click('#print-pick');
+    await openPrints(P, true);
     const read = () => P.evaluate(() => {
       const r = document.getElementById('wells-range');
       return {

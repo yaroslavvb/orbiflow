@@ -6,8 +6,10 @@
 // unfold, which can select between the zip proof and the unfolding, and it will reuse the play bar."
 //
 // What is on the page:
-//   the key      one, at the Surface's lower right. It shows the guest that is up, and a press shuts it; with none up
-//                it shows the guest a press brings.
+//   the key      one. With none up it stands at the top of the Surface, in the middle, and says which guest a press
+//                brings, "Unfold!" or "Zip it up!": his notes of Sun 20 Dec 2026, 11:25, and Mon 21 Dec, 12:19, "so that
+//                people know to click it". (It was a small key at the lower right from Mon 7 Dec, 10:46.) With one up it
+//                is the last key but one, or the last, of that guest's strip, shows the guest, and a press shuts it.
 //   the switch   the other guest, if available. The Zip switch precedes the key and the Unfold switch follows
 //                it in the DOM. Showing just one keeps the icons and tab order fixed while the highlight moves.
 //
@@ -99,6 +101,9 @@ export function createGuestKinds({ key = null, swaps = {}, can = () => false, wh
       const says = SAYS[k.key.kind];
       attr(key, 'title', v.open ? 'Close ' + says.name : k.key.why || says.title);
       attr(key, 'aria-label', k.key.why ? says.name + ': ' + lower(k.key.why) : says.label);
+      // (the word on it, which page.css shows over the figure alone: an invitation, or where the key is gray a name)
+      const word = says.name + (k.key.why ? '' : '!');
+      if (key.dataset.says !== word) key.dataset.says = word;
     }
     for (const from of GUEST_KINDS) {
       const el = swaps[from];

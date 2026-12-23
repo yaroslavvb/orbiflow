@@ -140,6 +140,35 @@ test('createIdleSleepController sleeps after 5 min even while focused, and wakes
   assert.equal(timers.pendingCount(), 0);
 });
 
+test('the press that wakes the page is told from the next one (n-1220-200335): by a pointer, a finger, a key, and a click into a window that lay behind another', () => {
+  const win = makeFakeTarget(), doc = makeFakeTarget(), timers = makeFakeTimers();
+  doc.hidden = false;
+  doc.hasFocus = () => true;
+  const ctrl = createIdleSleepController({ timeoutMs: 300_000, win, doc, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, now: timers.now });
+  const sleep = () => { timers.advanceBy(300_000); assert.equal(ctrl.isSleeping(), true); };
+  win.emit('pointerdown');
+  assert.equal(ctrl.wokenByPress(), false, 'awake');
+  for (const [name, events] of [['a mouse', ['pointerdown']], ['a finger', ['pointerdown', 'touchstart']], ['a key', ['keydown']]]) {
+    sleep();
+    for (const type of events) win.emit(type);
+    assert.deepEqual([ctrl.isSleeping(), ctrl.wokenByPress()], [false, true], name);
+    timers.advanceBy(5); win.emit(events[0]);
+    assert.equal(ctrl.wokenByPress(), false, `${name}: the next press, however soon`);
+  }
+  // the window's focus wakes the page a moment before the click that brought it reaches the page
+  sleep();
+  win.emit('focus'); timers.advanceBy(40); win.emit('pointerdown');
+  assert.equal(ctrl.wokenByPress(), true);
+  sleep();
+  win.emit('focus'); timers.advanceBy(2000); win.emit('pointerdown');
+  assert.equal(ctrl.wokenByPress(), false, 'a press two seconds after the window came back is a press');
+  // a wheel wakes the page and presses nothing
+  sleep();
+  win.emit('wheel'); win.emit('pointerdown');
+  assert.equal(ctrl.wokenByPress(), false);
+  ctrl.close();
+});
+
 test('createUnfocusedIdleController sleeps after timeout while unfocused, preserves remaining time across blur, and wakes on focus/visibility/input', () => {
   const win = makeFakeTarget();
   const doc = makeFakeTarget();

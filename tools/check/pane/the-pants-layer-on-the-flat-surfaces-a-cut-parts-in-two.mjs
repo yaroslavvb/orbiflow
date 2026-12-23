@@ -1,4 +1,4 @@
-import { section, errors, ok, waitFrames, open, openBare, rest, settled, state, snap, diff, setRange } from '../harness.mjs';
+import { section, errors, ok, waitFrames, open, openBare, openPrints, rest, settled, state, snap, diff, setRange } from '../harness.mjs';
 
 // His note, typed Sat 19 Dec 2026 on the layer's first evening: "why don't I have this view showing up for *2222?
 // Pairs of pants should apply here no?" The layer had been listed on the hyperbolic surfaces alone. The flat surfaces
@@ -52,7 +52,7 @@ section('his note of Sat 19 Dec 2026 ("why don\'t I have this view showing up fo
   ok(k0.rows >= 0 && k0.rows < 0.08 && k0.cols > 0.9, 'the two pairs of pants are bands along the surface\'s own arc: a row of the picture holds one of them, a column both', `(${pct(k0.rows)} of the rows and ${pct(k0.cols)} of the columns hold both)`);
   await snap(P, 'own');
 
-  await P.click('#print-pick'); await waitFrames(P, 6);
+  await openPrints(P, true); await waitFrames(P, 6);
   const l0 = await list(P);
   ok(l0.ids.split(',').indexOf('pants') === l0.ids.split(',').indexOf('quotient') + 1 && l0.seen.split(',').includes('pants') && l0.ticked === 'pants' && l0.row && !l0.off && l0.value === '0' && l0.max === '1' && l0.out === '1/2' && /cut 1 of 2/.test(l0.said),
     'in its list the Pants stand after Quotient, ticked, and under the list their slider is at the first of two stops', `(${l0.seen}; ${l0.out}; "${l0.said}")`);
@@ -138,7 +138,7 @@ section('his note of Sat 19 Dec 2026 ("why don\'t I have this view showing up fo
   for (const hash of ['k=632&print=pants', 'k=*632&print=pants', 'k=22*&print=pants', 'k=o&print=pants', 'k=**&print=pants']) {
     const { ctx: cx, page: N } = await openBare(desk, hash);
     await rest(N); await waitFrames(N, 4);
-    await N.click('#print-pick'); await waitFrames(N, 6);
+    await openPrints(N, true); await waitFrames(N, 6);
     const st = await state(N), ls = await list(N);
     none.push({ hash, print: st.print, pants: st.pants, listed: ls.seen.split(',').includes('pants'), row: ls.row });
     await cx.close();

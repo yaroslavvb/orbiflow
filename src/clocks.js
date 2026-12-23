@@ -245,21 +245,32 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
   return { cx, cy, Rpx, rStart, stops };
 }
 
-/** The stage's ground `bg` (0..255), or the theme's own where none is known; and the ink an empty scroll is drawn with, 0..1. */
+/** The stage's ground `bg` (0..255), or the theme's own where none is known; and the ink of a scroll's outline, 0..1. */
 const groundOf = (bg, dark) => (bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]));
 const TINT_DARK = [1, 1, 1], TINT_LIGHT = [20 / 255, 30 / 255, 45 / 255];
+/**
+ * How strong a scroll's colour is where its band is empty: the copy's own ink, laid this thin on the ground; where the
+ * band is full it is that ink whole. His note of Tue 22 Dec 2026, 11:56: "maybe the clocks should have less of a
+ * contrast. So, right now it's going from bright blue to faded black; maybe have them similar, closer in intensity to
+ * each other." (Until then the empty part was one gray under every colour, a tenth of white on the dark ground: L* 18
+ * against the azure's 68, and by day 93. Now it is 42, and by day 81, in the scroll's own hue: the two ends stand half as
+ * far apart. At 0.4 the empty part still read as a shadow; at 0.6 the front of a scroll of 20 px was hard to find.)
+ */
+export const CLOCK_FAINT = 0.55;
+/** How strong a scroll is in the mean that is full for the part `part` of its band: the strength of a dot, and of the rim. */
+export const clockStrength = (part) => CLOCK_FAINT + (1 - CLOCK_FAINT) * part;
 
 /**
  * Target sRGB [r, g, b] (0..255) for the merged hyperbolic rim continuum at full merge weight w = 1: optical
- * linear-light average of the classes' active scrolls/dots and empty outlines over the stage ground.
+ * linear-light average of the classes' scrolls and dots, and of the empty ones' outlines, over the stage ground.
  */
 export function clockRimColor(cls, dark, bg, cover) {
   if (!cls || !cls.length) return null;
-  const g = groundOf(bg, dark), tint = dark ? TINT_DARK : TINT_LIGHT, emptyTint = dark ? 0.28 : 0.36, out = [0, 0, 0];
+  const g = groundOf(bg, dark), tint = dark ? TINT_DARK : TINT_LIGHT, outline = dark ? 0.18 : 0.27, out = [0, 0, 0];
   for (let v = 0; v < cls.length; v++) {
     const { ink, part } = cls[v];
-    const wInk = 0.25 + 0.75 * part;
-    const wTint = emptyTint * (1 - part);
+    const wInk = clockStrength(part);
+    const wTint = outline * (1 - part);
     const wBg = Math.max(0, 1 - wInk - wTint);
     for (let c = 0; c < 3; c++) out[c] += toLin(wInk * ink[c] + wTint * tint[c] + wBg * (g[c] / 255));
   }
@@ -276,13 +287,13 @@ export function fillSpan(ph) {
 /** How much of the band is full at the part `ph` of the period: 0 at the turn of the period, 1 half way. */
 export const fillShare = (ph) => { const [a, b] = fillSpan(ph); return b - a; };
 
-/** Normalized sRGB [r, g, b] (0..1) of an empty scroll laid over the stage ground `bg` (0..255). */
-export function emptyRgbOf(bg, dark) {
-  const g = groundOf(bg, dark), a = dark ? 0.10 : 0.09, tint = dark ? TINT_DARK : TINT_LIGHT;
+/** Normalized sRGB [r, g, b] (0..1) of the empty part of a scroll of the colour `ink` on the stage ground `bg` (0..255). */
+export function emptyRgbOf(ink, bg, dark) {
+  const g = groundOf(bg, dark), a = CLOCK_FAINT;
   return [
-    (g[0] / 255) * (1 - a) + tint[0] * a,
-    (g[1] / 255) * (1 - a) + tint[1] * a,
-    (g[2] / 255) * (1 - a) + tint[2] * a,
+    (g[0] / 255) * (1 - a) + ink[0] * a,
+    (g[1] / 255) * (1 - a) + ink[1] * a,
+    (g[2] / 255) * (1 - a) + ink[2] * a,
   ];
 }
 

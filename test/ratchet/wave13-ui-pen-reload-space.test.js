@@ -63,13 +63,15 @@ async function openView(deviceId, hash, theme = 'dark') {
   return { ctx, page, errors };
 }
 
+// (in the long list, where both stand: a press opens the short one since his note of Tue 22 Dec 2026, 11:56, "just jets,
+// clocks, weave, and fan", and there the Clocks are a line of their own)
 test('n-1216-093511: Scrolls+Clocks form one unified segmented card in #print-menu across Pixel 10, iPad, Laptop in dark & light', { skip: !chromeBin }, async () => {
   const hash = 'k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1';
   for (const deviceId of ['pixel-10', 'ipad-chrome', 'laptop']) {
     for (const theme of ['dark', 'light']) {
       const { ctx, page, errors } = await openView(deviceId, hash, theme);
       try {
-        await page.click('#print-pick');
+        await page.click('#print-pick', { button: 'right' });
         await page.waitForFunction(() => !document.getElementById('print-menu').hidden);
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         const info = await page.evaluate(() => {

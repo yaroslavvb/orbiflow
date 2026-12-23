@@ -1,4 +1,4 @@
-import { section, ok, openBare, rest, state, waitFrames } from '../harness.mjs';
+import { section, ok, openBare, openPrints, rest, state, waitFrames } from '../harness.mjs';
 import { menuIdsOn } from '../helpers/print-menu.mjs';
 import { contextOf, pick } from '../../lib/devices.mjs';
 
@@ -29,8 +29,9 @@ section('o inherits Layers on its torus and Plane leaves the flat print intact',
   const { ctx, page } = await openBare(contextOf(pick('pixel-10')[0]), 'k=o&print=weave&e=1.6_0.32&z=2.5&chart=riemann');
   try {
     const tap = async (sel) => { await page.tap(sel); await waitFrames(page, 5); };
+    // (the long list: the prints beyond the four and Plain are in it)
     const menu = async () => {
-      await tap('#print-pick');
+      await openPrints(page, true); await waitFrames(page, 5);
       return page.evaluate(() => [...document.querySelectorAll('.print-opt')].filter(b => b.offsetWidth)
         .map(b => b.dataset.print + (b.getAttribute('aria-checked') === 'true' ? '*' : '')));
     };
@@ -111,7 +112,7 @@ section('Plain replaces Plane across all printed Shapes, devices, themes, and pl
         await waitFrames(page, 4);
       };
       const readMenu = async () => {
-        await press('#print-pick');
+        await openPrints(page, true); await waitFrames(page, 4);
         return page.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')]
           .filter((b) => !b.hidden && b.offsetWidth > 0)
           .map((b) => ({ id: b.dataset.print, name: (b.querySelector('.print-name')?.textContent || '').trim(), checked: b.getAttribute('aria-checked') === 'true' })));

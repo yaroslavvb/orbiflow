@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLOCK_DOT, CLOCK_WHOLE, SCROLLS, fillRungs, fillShare } from '../src/clocks.js';
+import { CLOCK_DOT, CLOCK_WHOLE, SCROLLS, emptyRgbOf, fillRungs, fillShare } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 
-const emptyColor = 0xff222222;
+const ground = [19, 19, 23];
 const paint = (phase, ink) => ({
   ink, part: fillShare(phase), span: SCROLLS.map(m => fillRungs(phase, m)),
 });
@@ -16,7 +16,7 @@ function compare(items, classes) {
   const blank = () => items.map(() => []);
   const layout = { items, flats: blank(), slid: blank(), dotList: blank() };
   const build = skipCoveredEmpty => mesh.build(layout, classes, true, -1,
-    { emptyFirst: true, emptyColor, skipCoveredEmpty }).slice();
+    { emptyFirst: true, rimBg: ground, skipCoveredEmpty }).slice();
   return [build(false), build(true)];
 }
 
@@ -40,6 +40,8 @@ function triangles(words) {
 test('only triangles with an identical opaque fill disappear under the two moving fronts', () => {
   // Two colours half a period apart, as in the time-offset Clocks view.
   const classes = [paint(0.213, [1, 0, 0]), paint(0.713, [0, 1, 0])];
+  // (the empty part of each is its own colour, thin on the ground)
+  const thin = new Set(classes.map(({ ink }) => { const [r, g, b] = emptyRgbOf(ink, ground, true).map(x => Math.round(255 * x)); return (r | (g << 8) | (b << 16) | (255 << 24)) >>> 0; }));
   for (const [lod, m] of SCROLLS.entries()) {
     for (const px of [CLOCK_WHOLE, 6000]) {
       const last = m.rl.length - 1;
@@ -51,7 +53,7 @@ test('only triangles with an identical opaque fill disappear under the two movin
       const opaque = new Set(all.filter(t => t.color === 0xff0000ff || t.color === 0xff00ff00).map(t => t.shape));
       // The fractional rung has different geometry on the two passes.
       // Removing even one uncovered triangle there would leave a hole.
-      const expected = all.filter(t => t.color !== emptyColor || !opaque.has(t.shape));
+      const expected = all.filter(t => !thin.has(t.color) || !opaque.has(t.shape));
       assert.deepEqual(triangles(trimmed), expected, label);
     }
   }

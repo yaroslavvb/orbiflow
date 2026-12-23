@@ -1,5 +1,6 @@
 import { section, errors, ok, waitFrames, open, rest, pick } from '../harness.mjs';
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
+import { gvCorner } from '../helpers/gv-corner.mjs';
 
 // His notes of Mon 14 Dec 2026, 10:00:04 and 15:12:58, read on the page as shipped (the other sections open the page
 // with Zip it up's key kept to one step a press, `opt=zip.through:0`; this one passes `shipped`).
@@ -15,14 +16,14 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
     const box = (id) => { const e = el(id); if (!e || e.hidden || !e.checkVisibility({ visibilityProperty: true })) return null; const r = e.getBoundingClientRect(); return r.width > 2 ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null; };
     const gray = (id) => { const e = el(id); return e ? { none: e.dataset.none || '0', off: e.getAttribute('aria-disabled') || 'false', why: e.dataset.why || '', title: e.title, label: e.getAttribute('aria-label') || '' } : null; };
     const k = el('unf-open'), seen = (sel) => { const e = k.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none'; };
-    const s = window.orbiflow.state(), u = window.orbiflow.unfold.state(), z = window.orbiflow.zip.state(), st = el('stage3').getBoundingClientRect(), kr = k.getBoundingClientRect();
+    const s = window.orbiflow.state(), u = window.orbiflow.unfold.state(), z = window.orbiflow.zip.state();
     // Read the visible pictures in tab order. Tracking the opener alone missed the two icons trading places.
     const slots = [...document.querySelectorAll('.guest-keys button')].filter((b) => box(b.id)).map((b) => ({
       ...box(b.id), icon: [...b.querySelectorAll('svg')].find((svg) => svg.getBoundingClientRect().width)?.getAttribute('class'),
       pressed: b.getAttribute('aria-pressed'), highlight: getComputedStyle(b).backgroundImage,
     }));
     return { slots, key: box('unf-open'), kind: k.dataset.kind, pressed: k.getAttribute('aria-pressed'), pics: [seen('.ic-unf') ? 'unf' : '', seen('.ic-zip') ? 'zip' : ''].filter(Boolean).join('+'), keyG: gray('unf-open'),
-      corner: [Math.round(st.right - kr.right), Math.round(st.bottom - kr.bottom)], usw: box('unf-kind'), zsw: box('zip-kind'), uswG: gray('unf-kind'), zswG: gray('zip-kind'),
+      usw: box('unf-kind'), zsw: box('zip-kind'), uswG: gray('unf-kind'), zswG: gray('zip-kind'),
       focus: document.activeElement ? document.activeElement.id : '', old: ['zip-open', 'zip-back', 'zip-help', 'zip-pop', 'zip-more'].filter((id) => el(id)),
       guest: s.guest, addr: s.address, sig: s.sig,
       u: { open: !!u.open, playing: !!u.playing, holding: !!u.holding, j: u.j || 0 },
@@ -49,10 +50,10 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
   let { ctx: xc, page: P } = await open(desk, 'k=o33&tab=surface', true, true, false, { shipped: true });
   await rest(P);
   await P.waitForFunction(() => { const b = document.getElementById('unf-open'); return !!b && !b.hidden; });
-  const a0 = await keys(P);
-  ok(!!a0.key && a0.kind === 'unf' && a0.pics === 'unf' && a0.pressed === 'false' && a0.keyG.none === '0' && a0.old.length === 0 && !a0.usw && !a0.zsw && a0.guest.kind === 'unf' && a0.guest.open === '' && a0.guest.can.unf && a0.guest.can.zip && !gkIn(a0.addr) && a0.corner[0] >= 0 && a0.corner[0] < 24 && a0.corner[1] >= 0 && a0.corner[1] < 60,
-    'o33 can be unfolded and zipped, and its Surface has one key for both, at the lower right: it shows Unfold\'s picture alone, and the key of Zip it up that stood at the lower left is not on the page',
-    `(the key at ${at(a0.key)}, ${a0.corner[0]} and ${a0.corner[1]} px from the Surface's right and lower edges; it shows ${a0.pics || 'nothing'}; left over: ${a0.old.join(', ') || 'nothing'}; ${a0.addr})`);
+  const a0 = await keys(P), at0 = (await gvCorner(P)).unf;
+  ok(!!a0.key && a0.kind === 'unf' && a0.pics === 'unf' && a0.pressed === 'false' && a0.keyG.none === '0' && a0.old.length === 0 && !a0.usw && !a0.zsw && a0.guest.kind === 'unf' && a0.guest.open === '' && a0.guest.can.unf && a0.guest.can.zip && !gkIn(a0.addr) && at0.hit && at0.top >= 0 && at0.top < 24 && Math.abs(at0.mid) <= 1.5,
+    'o33 can be unfolded and zipped, and its Surface has one key for both, at the top, in the middle (his note of Mon 21 Dec 2026, 12:19; at the lower right before): it shows Unfold\'s picture alone, and the key of Zip it up that stood at the lower left is not on the page',
+    `(the key at ${at(a0.key)}, ${Math.round(at0.top)} px from the Surface's top and ${Math.round(at0.mid)} from its middle; it shows ${a0.pics || 'nothing'}; left over: ${a0.old.join(', ') || 'nothing'}; ${a0.addr})`);
   await P.click('#unf-open');
   const up1 = await unfUp(P);
   const played = await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && (u.playing || u.holding); }, null, { timeout: 20000 }).then(() => true, () => false);

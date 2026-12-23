@@ -252,7 +252,9 @@ export const state = (page) => page.evaluate(() => window.orbiflow.state());
  * the entry shows whichever of the two the surface takes. A check that wants one of the two by its name asks for it
  * as an address does; `pickWeave` presses the entry, as a reader does.
  */
-// (the list of prints, opened. Whether it is open its key says: on a phone the list is a drawer since Sat 12 Dec 2026, and is
+// (the list of prints, opened: by a press the short one, the four prints he uses most and the one in front; `all`, by the right
+// button, as by a hold, every print and the settings under them, a print's sliders among them (his notes of Sun 20 Dec 2026,
+// 11:41, and Tue 22 Dec, 11:56). Whether it is open its key says: on a phone the list is a drawer since Sat 12 Dec 2026, and is
 // in sight for a sixth of a second while it slides shut. A press meant for a row of it then found no row)
 export const openPrints = async (page, all = false) => {
   if (all) {

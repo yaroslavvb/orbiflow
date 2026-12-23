@@ -131,22 +131,27 @@ html.no-topline .fps-row { display: none; }
 .win-bar .btn-icon[aria-expanded="true"], .win-bar .btn-icon[aria-expanded="true"]:hover { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .win-bar #info-btn[aria-expanded="true"], .win-bar #info-btn[aria-expanded="true"]:hover { color: var(--muted); background: transparent; box-shadow: none; }
 
-/* Print popover menu */
-/* Less-used prints sit behind a long press on #print-pick (his note of Sun 20 Dec 2026, 11:41); the active print always stays shown. */
-.print-menu:not([data-all="1"]) .print-opt[data-more="1"][aria-checked="false"] { display: none; }
+/* Print popover menu. It has two forms (page-print-menu.js): a press opens the short one, and a hold, a right click or an
+   arrow key the long one, data-all, with every print and the settings under them. */
+.print-opt[data-away="1"] { display: none; }
 .print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(524px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu > * { flex-shrink: 0; }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .print-pair { display: flex; align-items: stretch; gap: 0; flex: none; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
-.print-pair > .print-opt { border-radius: 0; }
-.print-pair > [data-print="scrolls"] { flex: 1 1 auto; min-width: 0; width: auto; }
-.print-pair > [data-print="clocks"] { flex: 0 0 auto; width: auto; padding: 6px 10px; gap: 5px; box-shadow: none; color: var(--muted); }
-.print-pair > [data-print="scrolls"]:not([hidden]) + [data-print="clocks"] { border-left: 1px solid var(--hairline); }
-@media (hover: hover) { .print-pair > [data-print="clocks"]:hover { color: var(--ink); } }
-.print-pair > [data-print="clocks"][aria-checked="true"] { color: var(--ink); box-shadow: none; }
+:where(.print-menu[data-all="1"]) .print-pair > .print-opt { border-radius: 0; }
+:where(.print-menu[data-all="1"]) .print-pair > [data-print="scrolls"] { flex: 1 1 auto; min-width: 0; width: auto; }
+:where(.print-menu[data-all="1"]) .print-pair > [data-print="clocks"] { flex: 0 0 auto; width: auto; padding: 6px 10px; gap: 5px; box-shadow: none; color: var(--muted); }
+:where(.print-menu[data-all="1"]) .print-pair > [data-print="scrolls"]:not([hidden]) + [data-print="clocks"] { border-left: 1px solid var(--hairline); }
+@media (hover: hover) { :where(.print-menu[data-all="1"]) .print-pair > [data-print="clocks"]:hover { color: var(--ink); } }
+:where(.print-menu[data-all="1"]) .print-pair > [data-print="clocks"][aria-checked="true"] { color: var(--ink); box-shadow: none; }
 .print-anim-ico { flex: none; width: 12px; height: 12px; display: inline-grid; place-items: center; color: inherit; }
 .print-pair > [data-print="clocks"][aria-checked="true"] .print-anim-ico { color: var(--accent); }
-.print-pair > .print-opt[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
+:where(.print-menu[data-all="1"]) .print-pair > .print-opt[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
+/* (in the short list the Clocks are a line like the others, with a tick for a sign that they are on. Where the lines stand
+   two to a row, and the print in front makes five of the four, the first has a row to itself) */
+.print-menu:not([data-all="1"]) .print-pair { display: contents; }
+.print-menu[data-all="1"] [data-print="clocks"] > .print-chk, .print-menu:not([data-all="1"]) .print-anim-ico { display: none; }
+.print-menu:not([data-all="1"]):has(.print-opt[data-more="1"][data-away="0"]) .print-opt[data-print="jets"] { grid-column: 1 / -1; }
 @media (pointer: coarse) { .print-opt { min-height: 40px; font-size: 15.5px; } .print-menu { gap: 0; } }
 @media (hover: hover) { .print-opt:hover { background: var(--card); } }
 .print-opt:active { background: var(--card); }
@@ -155,6 +160,7 @@ html.no-topline .fps-row { display: none; }
 .print-chk { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; color: var(--accent); }
 .print-opt[aria-checked="true"] .print-chk::before { content: "\2713"; font-size: 13px; font-weight: 700; line-height: 1; }
 .print-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.print-rows { grid-column: 1 / -1; display: flex; flex-direction: column; gap: inherit; min-width: 0; }
 .print-visc { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 4px; padding: 4px 10px 2px; border-top: 1px solid var(--hairline); }
 /* (a drawing stands for the word Viscosity: his note of Fri 11 Dec 2026, 11:42, "Replace the time plus color and
    viscosity words with appropriate icons in the jets selector". The word is there for a reader of the screen, .jsr,
@@ -165,7 +171,7 @@ html.no-topline .fps-row { display: none; }
 .print-visc input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 999px; }
 .print-visc-out { flex: none; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
 @media (pointer: coarse) { .print-visc { min-height: 44px; } .print-visc input[type="range"] { height: 44px; } .print-visc-lab { font-size: 14px; } .print-visc-out { font-size: 13.5px; } }
-.jet-style { grid-column: 1 / -1; flex: none; min-width: 0; border-top: 1px solid var(--hairline); font-size: 13px; }
+.jet-style { flex: none; min-width: 0; border-top: 1px solid var(--hairline); font-size: 13px; }
 .jet-style button { padding: 0 10px; min-height: 34px; font-weight: 550; color: var(--ink); background: transparent; border: none; border-radius: 7px; cursor: pointer; }
 #jet-style-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; font-size: 14px; }
 #jet-style-toggle svg { color: var(--muted); }
@@ -273,17 +279,15 @@ html.no-topline .fps-row { display: none; }
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .print-menu .print-opt[data-print="jets"], .print-menu .print-opt[data-print="chain"] { grid-column: span 3; }
   .print-menu .print-opt[data-print="weave"], .print-menu .print-opt[data-print="pebbles"] { grid-column: span 3; }
-  .print-menu:not([data-all="1"]) .print-opt[data-print="jets"] { grid-column: 1 / -1; }
-  .print-menu:not([data-all="1"]) .print-opt[data-print="quotient"] { grid-column: span 3; }
-  .print-menu:not([data-all="1"]) .print-opt[data-more="1"][aria-checked="true"] { grid-column: span 3; }
+  .print-menu:not([data-all="1"]) .print-opt { grid-column: span 3; }
   /* (Quotient, Pants and Draw share the next line, so the list is no taller for the Pants. Where a surface has no
      pairs of pants and the Pants are not listed, the other two share it as they did.) */
   .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="quotient"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
   .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
-  .print-menu .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
-  .print-menu .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
-  @media (max-width: 359px) { .print-menu .print-opt { grid-column: span 3; } .print-menu .print-pair > .print-opt { grid-column: auto; } }
-  .print-menu .print-visc { grid-column: 1 / -1; margin-top: 0; padding: 2px 2px 0; border-top-color: var(--hairline); }
+  .print-menu[data-all="1"] .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
+  .print-menu[data-all="1"] .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
+  @media (max-width: 359px) { .print-menu .print-opt { grid-column: span 3; } }
+  .print-menu .print-visc { margin-top: 0; padding: 2px 2px 0; border-top-color: var(--hairline); }
   .print-menu .print-visc + .print-visc { border-top-color: transparent; padding-top: 0; }
   .print-menu .print-visc input[type="range"] { min-width: 48px; }
   html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
@@ -370,8 +374,7 @@ html.no-topline .fps-row { display: none; }
   html:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: 6px; right: 6px; min-width: 0; max-width: calc(100% - 12px); display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
   html:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-opt { padding: 6px 8px; gap: 6px; }
   html:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair > [data-print="clocks"] { padding: 6px 8px; gap: 4px; }
-  html:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair,
-  html:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-visc { grid-column: 1 / -1; }
+  html:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair { grid-column: 1 / -1; }
   html:not(.toy) .app .win-foot .views-note { --views-flip: none; top: calc(100% + 6px); bottom: auto; left: auto; right: 6px; width: min(224px, calc(100% - 12px)); max-height: calc(100vh - 190px - var(--host-foot, 0px)); }
   @supports (height: 100dvh) { html:not(.toy) .app .win-foot .views-note { max-height: calc(100dvh - 190px - var(--host-foot, 0px)); } }
   @media (max-height: 560px) {
@@ -379,8 +382,7 @@ html.no-topline .fps-row { display: none; }
     @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: calc(100dvh - 16px - var(--host-foot, 0px)); } }
     @media (max-height: 440px) and (pointer: coarse) {
       html:not(.toy) .app .win-foot .print-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; max-width: 320px; }
-      html:not(.toy) .app .win-foot .print-menu .print-pair,
-      html:not(.toy) .app .win-foot .print-menu .print-visc { grid-column: 1 / -1; }
+      html:not(.toy) .app .win-foot .print-menu .print-pair { grid-column: 1 / -1; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
@@ -627,18 +629,26 @@ html.toy .draw-bar { flex: none; }
   .stage { height: clamp(300px, 52vh, 460px); }
 }
 
-/* One key when closed. When open, the other view appears on its own side of the pressed key
-   (page-guest-kinds.js). Zip stays left and Unfold right, including in keyboard order. */
+/* The one key of Unfold and Zip it up (page-guest-kinds.js). Closed, it stands at the top of the Surface, in the middle over
+   the figure, and says its word: his notes of Sun 20 Dec 2026, 11:25, "there should be a prominent button ... which invites
+   people to unfold the shape", and Mon 21 Dec, 12:19, on the iPad, "the Unfold button should be at the very top, center, and
+   the top should say something like 'Unfold!', exclamation mark, so that people know to click it". Open, it is a key of the
+   view's strip at the foot, on the right, and the other view appears on its own side of it: Zip stays left and Unfold right,
+   including in keyboard order. */
 .guest-keys { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; gap: 8px; pointer-events: auto; }
 .guest-keys > button { position: relative; width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: var(--ground); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .guest-keys > button { background: color-mix(in srgb, var(--ground) 84%, transparent); } }
 .guest-keys svg { display: block; width: 20px; height: 20px; color: var(--accent); }
 .btn-unf[data-kind="zip"] > .ic-unf, .btn-unf:not([data-kind="zip"]) > .ic-zip { display: none; }
-.guest-keys > .btn-unf[data-kind="unf"][aria-pressed="false"]:not([data-none="1"]) { width: auto; height: 38px; padding: 0 13px; gap: 7px; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--ground); box-shadow: inset 0 0 0 1.5px var(--accent), 0 4px 14px rgba(0,0,0,0.22); }
-.guest-keys > .btn-unf[data-kind="unf"][aria-pressed="false"]:not([data-none="1"])::before { content: "Unfold?"; order: 2; }
+.stage > .guest-keys { left: 0; right: 0; top: 8px; bottom: auto; justify-content: center; pointer-events: none; }
+.stage > .guest-keys > .btn-unf { width: auto; height: 42px; padding: 0 19px 0 16px; gap: 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 680; box-shadow: 0 4px 16px rgba(0,0,0,0.26); pointer-events: auto; }
+.stage > .guest-keys > .btn-unf::before { content: attr(data-says); order: 2; }
+.stage > .guest-keys > .btn-unf > svg { color: inherit; }
+.stage > .guest-keys > .btn-unf[data-none="1"] { background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); }
 .guest-keys > button::after { content: ""; position: absolute; inset: -6px -4px; }
 .guest-keys :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) { .guest-keys > button:hover { box-shadow: inset 0 0 0 1.5px var(--faint); } }
+@media (hover: hover) { .stage > .guest-keys > .btn-unf:not([data-none="1"]):hover { filter: brightness(1.08); } }
 .work[data-dec="1"] .guest-keys { display: none; }
 .guest:has(.btn-unf:not([hidden])) .jbar { right: 52px; }
 .guest:has(.jkind:not([hidden])) .jbar { right: 94px; }
@@ -1469,7 +1479,10 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > canvas, html.bleed:not(.toy) .app .slot-main > .stage > .guest canvas { border-radius: 0; }
   /* (what stands on the picture: clear of the card at the top, and of a tablet's own bar at the foot) */
   html.bleed:not(.toy):not(.full) .app .work[data-dec="0"] .slot-main .btn-icon.on-stage:not(.draw-toggle):not(.anim-pause) { right: calc(var(--side-w) + 8px); top: calc(var(--crest) + 2px); }
-  html.bleed:not(.toy) .app .slot-main > .stage .guest-keys, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .guest-keys, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
+  /* (in the middle of what the card leaves of the picture, where the figure stands: open-space.js) */
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys { right: var(--side-w); top: calc(8px + env(safe-area-inset-top, 0px)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys > .btn-unf { height: 48px; padding: 0 23px 0 19px; font-size: 18px; }
   html.bleed:not(.toy) .app .slot-main > .stage > .stage-tools { right: 8px; bottom: calc(8px + var(--lift)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-sv { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: calc(100% - var(--side-w, 0px) - 24px); }
@@ -1497,8 +1510,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: auto; right: -8px; width: calc(100% + 16px); min-width: 0; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-opt { padding: 6px 8px; gap: 6px; }
   html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair > [data-print="clocks"] { padding: 6px 8px; gap: 4px; }
-  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair,
-  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-visc { grid-column: 1 / -1; }
+  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-pair { grid-column: 1 / -1; }
   html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .print-menu, html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .views-note, html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .print-menu[data-compact="1"] { top: 0; right: calc(100% + 16px); }
   html.bleed:not(.toy) .app .work > .win > .bench { margin: 8px 0 0; padding-top: 0; border-top: 0; }
   /* (the scissors: the features and what to do next, the other picture, the cuts' cards, and under them what the page

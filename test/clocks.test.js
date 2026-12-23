@@ -838,9 +838,10 @@ test('createClockMesh two-pass split separates empty scroll cells from fill/edge
   };
   const cls = [{ part: 1, span: SCROLLS.map(() => [0, 0.5]), ink: [0.2, 0.6, 1.0] }];
   const full = mesh.build(layout, cls, true).slice();
-  const emptyCol = (255 << 24) | (40 << 16) | (35 << 8) | 30;
-  const emptyFirst = mesh.build(layout, cls, true, -1, { emptyFirst: true, emptyColor: emptyCol }).slice();
-  const emptyWords = mesh.build(layout, cls, true, -1, { pass: 'empty', emptyColor: emptyCol }).slice();
+  // (on a known ground the empty part is the copy's own ink laid thin on it, whole: two cells that overlap are no stronger there)
+  const rimBg = [19, 19, 23], [r, g, b] = emptyRgbOf(cls[0].ink, rimBg, true).map((x) => Math.round(255 * x)), emptyCol = (255 << 24) | (b << 16) | (g << 8) | r;
+  const emptyFirst = mesh.build(layout, cls, true, -1, { emptyFirst: true, rimBg }).slice();
+  const emptyWords = mesh.build(layout, cls, true, -1, { pass: 'empty', rimBg }).slice();
   const restWords = mesh.build(layout, cls, true, -1, { pass: 'rest' }).slice();
   assert.ok(full.length > 0 && emptyWords.length > 0 && restWords.length > 0);
   // Empty pass has 2 quads (4 + 2 join + 4 = 10 vertices * 3 uint32 = 30 uint32 words), all stamped with opaque emptyCol.
@@ -1234,15 +1235,15 @@ test('distant BFS walls pair as exact inverses and Poincare-disc dedup avoids ph
 
 test('fillSweep, sweepRungs, emptyRgbOf, and clockMixRgb integrate linear-light trailing exposure across phase sweeps and crossings (n-1217-114632)', () => {
   // 1) Linear-light mix stays physically brighter at alpha=0.5 than sRGB midpoint on dark ground, and matches endpoints
-  const darkEmpty = emptyRgbOf([19, 19, 23], true);
-  const lightEmpty = emptyRgbOf([255, 255, 255], false);
-  assert.ok(darkEmpty[0] > 0.05 && darkEmpty[0] < 0.25, `dark empty base ${darkEmpty}`);
-  assert.ok(lightEmpty[0] > 0.85 && lightEmpty[2] > 0.9, `light empty base ${lightEmpty}`);
   const ink = [0.95, 0.25, 0.15];
+  const darkEmpty = emptyRgbOf(ink, [19, 19, 23], true);
+  const lightEmpty = emptyRgbOf(ink, [255, 255, 255], false);
+  assert.ok([19 / 255, 19 / 255, 23 / 255].every((x, c) => Math.min(x, ink[c]) < darkEmpty[c] && darkEmpty[c] < Math.max(x, ink[c])), `dark empty base ${darkEmpty}: between the ground and the ink`);
+  assert.ok(lightEmpty.every((x, c) => ink[c] < x && x < 1), `light empty base ${lightEmpty}: between the ground and the ink`);
   const m0 = clockMixRgb(darkEmpty, ink, 0), m1 = clockMixRgb(darkEmpty, ink, 1), mid = clockMixRgb(darkEmpty, ink, 0.5);
   assert.ok(Math.abs(m0[0] - darkEmpty[0]) < 1e-6 && Math.abs(m1[0] - ink[0]) < 1e-6);
   const srgbMidR = 0.5 * (darkEmpty[0] + ink[0]);
-  assert.ok(mid[0] > srgbMidR + 0.05, `linear-light midpoint ${mid[0].toFixed(3)} exceeds sRGB midpoint ${srgbMidR.toFixed(3)}`);
+  assert.ok(mid[0] > srgbMidR + 0.02, `linear-light midpoint ${mid[0].toFixed(3)} exceeds sRGB midpoint ${srgbMidR.toFixed(3)}`);
 
   // 2) Zero deltaPhi produces empty slices and matches fillSpan/fillRungs
   const sw0 = fillSweep(0.3, 0);

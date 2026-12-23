@@ -1,4 +1,4 @@
-import { section, errors, ok, waitFrames, openBare, rest, state, snap, diff } from '../harness.mjs';
+import { section, errors, ok, waitFrames, openBare, openPrints, rest, state, snap, diff } from '../harness.mjs';
 
 // His typed ask of Sat 19 Dec 2026: "Add the pairs of pants view from Klein's surface, and also add extra control
 // (similar to how jets have a control) to let me choose between different pairs of pants". Asked which control, he
@@ -36,7 +36,7 @@ section('his ask of Sat 19 Dec 2026 ("Add the pairs of pants view from Klein\'s 
     `(${JSON.stringify(s0.pants)}; the four colours have ${h0.map((x) => Math.round(100 * x) + ' %').join(', ')} of the picture; ${s0.address})`);
   await snap(P, 'own');
 
-  await P.click('#print-pick'); await waitFrames(P, 6);
+  await openPrints(P, true); await waitFrames(P, 6);
   const l0 = await list(P);
   ok(l0.ids.split(',').indexOf('pants') === l0.ids.split(',').indexOf('quotient') + 1 && l0.seen.split(',').includes('pants') && l0.ticked === 'pants' && l0.row && !l0.off && l0.icon && l0.word === 'Cut' && l0.value === '0' && l0.max === '4' && l0.stops === 5 && l0.out === '1/5' && /cut 1 of 5/.test(l0.said),
     'in the list the Pants stand after Quotient, ticked; under the list their slider, "Cut", an icon with its word for a reader of the screen, at the first of five stops',
@@ -88,7 +88,7 @@ section('his ask of Sat 19 Dec 2026 ("Add the pairs of pants view from Klein\'s 
   // one pair of pants: the Pants, and no slider (nothing to press that does nothing)
   const { ctx: c3, page: T } = await openBare(desk, 'k=237&print=pants');
   await rest(T); await waitFrames(T, 6);
-  await T.click('#print-pick'); await waitFrames(T, 6);
+  await openPrints(T, true); await waitFrames(T, 6);
   const t0 = await state(T), tl = await list(T);
   ok(t0.print === 'pants' && t0.pants.cuts.join() === 'own' && t0.pants.pants === 1 && tl.ticked === 'pants' && !tl.row && tl.off, '237 is one pair of pants: the Pants show it, and there is no slider', `(${JSON.stringify(t0.pants)}; the slider's line ${tl.row ? 'in sight' : 'not in sight'})`);
   await c3.close();
@@ -98,7 +98,7 @@ section('his ask of Sat 19 Dec 2026 ("Add the pairs of pants view from Klein\'s 
   for (const hash of ['k=632&print=pants', 'k=*642&print=pants', 'k=*532&print=pants']) {
     const { ctx: cx, page: N } = await openBare(desk, hash);
     await rest(N); await waitFrames(N, 4);
-    await N.click('#print-pick'); await waitFrames(N, 6);
+    await openPrints(N, true); await waitFrames(N, 6);
     const st = await state(N), ls = await list(N);
     none.push({ hash, print: st.print, pants: st.pants, listed: ls.seen.split(',').includes('pants'), row: ls.row });
     await cx.close();

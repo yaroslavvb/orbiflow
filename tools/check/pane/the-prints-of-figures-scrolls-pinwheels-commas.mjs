@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS, fanned } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS } from '../helpers/print-menu.mjs';
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import {
   section, errors, emit, ok, waitFrames, stripAsThen, open, state, pickPrint, checkedPrint, rest, snap, diff, inked,
@@ -163,7 +163,7 @@ section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
     await pickPrint(P, 'drops'); await P.waitForFunction(() => window.orbiflow.state().print === 'drops'); await rest(P);
     const b = await state(P), bTick = await checkedPrint(P);
     const names = await P.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => !x.hidden).map((x) => x.dataset.print + '=' + x.querySelector('.print-name').textContent).join(' '));
-    ok(a.print === 'commas' && a.pane && aTick === 'drops' && /&print=commas(&|$)/.test(a.address) && b.print === 'drops' && !b.pane && bTick === 'drops' && /&print=drops(&|$)/.test(b.address) && names === MENU_IDS.map((id, i) => id + '=' + fanned(MENU_LABELS)[i]).join(' ') + ' pinwheels=Pinwheels drops=Commas',
+    ok(a.print === 'commas' && a.pane && aTick === 'drops' && /&print=commas(&|$)/.test(a.address) && b.print === 'drops' && !b.pane && bTick === 'drops' && /&print=drops(&|$)/.test(b.address) && names === MENU_IDS.map((id, i) => id + '=' + MENU_LABELS[i]).join(' ') + ' pinwheels=Pinwheels drops=Commas',
       'an address that names the old commas (print=commas) still shows them, in the pane, and ticks the list\'s Commas; Commas picked from the list is the comma with an edge, drawn by the page, and the address then says print=drops (the list still includes Pinwheels above Commas)',
       `(${a.address.slice(0, 60)}: pane ${a.pane}, ticked ${aTick}; then ${b.print}, pane ${b.pane}; ${names})`);
   }

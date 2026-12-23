@@ -1,5 +1,11 @@
 // page-print-menu.js — the list of prints and its key: what stands in the list, how it opens and goes, and its arrow
 // keys. What a print has of its own to set, at the foot of the list, is print-settings.js.
+//
+// The list has two forms. A press on its key opens the short one: the Jets, the Clocks, the Weave and the Quotient, and
+// the print in front where that is another. A hold, the right button or an arrow key opens the long one, with every
+// print and the settings under them. His notes: Sun 20 Dec 2026, 11:41, "hide the less-used patterns behind the long
+// press"; Tue 22 Dec, 11:56, "the extra JETS controls should only appear on long press. … just jets, clocks, weave,
+// and fan". Which lines are the long list's alone is written on them (data-more, page.template.html).
 
 import { afterTap, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet } from './pop-card.js';
@@ -20,25 +26,25 @@ export function nameOfPrint(k) {
   return LINK_PRINT_LABELS.get(k) ?? (k === 'plane' || k === 'plain' ? 'Plain' : k === 'ripples' ? 'Still ripples' : k[0].toUpperCase() + k.slice(1));
 }
 
-/**
- * The lines of the list, one to a print. menu: the list; foot: its first row of settings, over which a new line goes;
- * quotientName(model): what the layer Quotient is on that surface.
- */
-function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
-  const all = () => (menu ? [...menu.querySelectorAll('.print-opt')] : []);
+/** The lines of the list, one to a print. menu: the list; foot: the settings under them, over which a new line goes. */
+function createPrintLines({ menu, foot }) {
+  const all = () => (menu ? [...menu.querySelectorAll('.print-opt')] : []), shown = () => all().filter((b) => !b.hidden && b.dataset.away !== '1');
   function add(entry) {
     if (!menu || all().some((b) => b.dataset.print === entry)) return;
     const b = document.createElement('button');
     b.className = 'print-opt'; b.type = 'button'; b.setAttribute('role', 'menuitemradio');
-    b.dataset.print = entry; b.setAttribute('aria-checked', 'false');
+    b.dataset.print = entry; b.dataset.more = '1'; b.setAttribute('aria-checked', 'false');
     const chk = document.createElement('span'); chk.className = 'print-chk'; chk.setAttribute('aria-hidden', 'true');
     const nm = document.createElement('span'); nm.className = 'print-name'; nm.textContent = nameOfPrint(entry);
     b.append(chk, nm);
     if (foot && foot.parentElement === menu) menu.insertBefore(b, foot);
     else menu.appendChild(b);
   }
-  /** What the surface `m` has to choose from, `selected` ticked. layer: the print that its Shape wears, or ''. */
-  function show(m, selected, layer) {
+  /**
+   * What the surface `m` has to choose from, `selected` ticked. layer: the print that its Shape wears, or ''; whole: the
+   * long list. A line is `hidden` where the surface has no picture for its print, and away where the short list leaves it out.
+   */
+  function show(m, selected, layer, whole) {
     for (const b of all()) {
       const kind = b.dataset.print;
       // A saved link still identifies its current print. Leave no extra choice
@@ -49,9 +55,7 @@ function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
       }
       b.setAttribute('aria-checked', String(kind === selected));
       b.hidden = noPrintOn(m, kind);
-      // (the Quotient's line is named for what the layer is on this surface: "Fan" where its pieces are copies of
-      // one another under no group. His pick of Sun 20 Dec 2026: "The fan stays for the rest, under its own name".)
-      if (kind === 'quotient') { const nm = b.querySelector('.print-name'), want = (m && quotientName(m)) || 'Quotient'; if (nm && nm.textContent !== want) nm.textContent = want; }
+      b.dataset.away = !whole && b.dataset.more === '1' && kind !== selected ? '1' : '0';
     }
     if (menu) {
       for (const pair of menu.querySelectorAll('.print-pair')) {
@@ -59,14 +63,14 @@ function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
       }
     }
   }
-  return { all, add, show };
+  return { all, shown, add, show };
 }
 
 export function createPrintMenuUI(deps) {
   const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint } = deps;
-  const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printViscEl = $('print-visc');
-  const lines = createPrintLines({ menu: printMenuEl, foot: printViscEl, quotientName: deps.quotientName });
-  let printMenuOpen = false, printTuning = null;
+  const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printRowsEl = $('print-rows'), printViscEl = $('print-visc');
+  const lines = createPrintLines({ menu: printMenuEl, foot: printRowsEl });
+  let printMenuOpen = false, whole = false, printTuning = null;
   // (on a phone the list is a drawer of the page, under the bar, as the views' list is)
   const printDrawer = printMenuEl ? createDrawer(printMenuEl) : null;
 
@@ -121,18 +125,30 @@ export function createPrintMenuUI(deps) {
     if (isBad) closePrintMenu(false);
     const layer = page.print.surfacePrint;
     if (layer) lines.add('plane');
-    lines.show(m, layer === 'plane' ? 'plane' : entryOf(page.print.kind), layer);
+    showForm();
     for (const r of rows) r.sync();
     syncTimeColorKey();
   }
+  /** The lines and the settings that the list has in its form of now. */
+  function showForm() {
+    const layer = page.print.surfacePrint;
+    lines.show(page.view.m, layer === 'plane' ? 'plane' : entryOf(page.print.kind), layer, whole);
+    if (printMenuEl) { if (whole) printMenuEl.dataset.all = '1'; else delete printMenuEl.dataset.all; }
+    if (printRowsEl) printRowsEl.hidden = !whole;
+  }
   const applyPrint = createApplyPrint({ ...deps, listed, syncPrintUI });
 
-  function openPrintMenu(focusItem = false) {
+  /** Opens the list, the long one where `all`; one that is open takes that form. */
+  function openPrintMenu(focusItem = false, all = false) {
+    if (!printMenuEl) return;
+    const wasOpen = printMenuOpen, begun = wasOpen && printDrawer.inPage() ? printMenuEl.getBoundingClientRect().height : printDrawer.onWay();
     closeViewsNote(false);
     listed(page.print.kind);
+    whole = all;
     syncPrintUI();
+    // (a rosette with no piece for the fluid has the Scrolls and Draw: its short list would be the print in front alone)
+    if (!whole && lines.shown().length < 2) { whole = true; showForm(); }
     printMenuOpen = true;
-    const begun = printDrawer.onWay();
     printMenuEl.hidden = false;
     // Clamp an upward-opening list at the top edge and a downward-opening one at the bottom edge (2 columns when tight,
     // so the entries at the foot are never clipped).
@@ -140,9 +156,9 @@ export function createPrintMenuUI(deps) {
     placePrintMenu();
     if (printDrawer.inPage()) printDrawer.open(begun);
     printPickBtn.setAttribute('aria-expanded', 'true');
-    getSkipLog()?.recordEvent('print-menu', { to: 'open' });
+    if (!wasOpen) getSkipLog()?.recordEvent('print-menu', { to: 'open' });
     if (focusItem) {
-      const opts = lines.all();
+      const opts = lines.shown();
       focusQuiet(opts.find((b) => b.getAttribute('aria-checked') === 'true') || opts[0]);
     }
   }
@@ -159,7 +175,7 @@ export function createPrintMenuUI(deps) {
 
   /** The keys of the open list: up and down through its lines and the rows under them, Tab from the lines to the rows. */
   function onListKey(ev) {
-    const opts = lines.all().filter((o) => !o.hidden), stops = [...opts, ...rows.flatMap((r) => r.stops())];
+    const opts = lines.shown(), stops = whole ? [...opts, ...rows.flatMap((r) => r.stops())] : opts;
     const i = stops.indexOf(document.activeElement);
     const toStop = (el) => { ev.preventDefault(); setPrintTuning(false); el.focus(); };
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePrintMenu(true); }
@@ -172,7 +188,7 @@ export function createPrintMenuUI(deps) {
     else if (ev.key === 'ArrowUp' && stops.length) toStop(stops[(i - 1 + stops.length) % stops.length]);
     else if (ev.target.type === 'range') return;
     else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && document.activeElement instanceof Element && document.activeElement.closest('.print-pair')) {
-      const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => !o.hidden);
+      const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => opts.includes(o));
       const j = pair.indexOf(document.activeElement);
       if (j >= 0 && pair.length > 1) toStop(pair[(j + (ev.key === 'ArrowRight' ? 1 : -1) + pair.length) % pair.length]);
     }
@@ -188,7 +204,7 @@ export function createPrintMenuUI(deps) {
     printPickBtn.addEventListener('keydown', (ev) => {
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
-        if (!printMenuOpen) openPrintMenu(true);
+        if (!printMenuOpen) openPrintMenu(true, true);
       }
     });
     printMenuEl.addEventListener('click', (ev) => {
@@ -223,6 +239,7 @@ export function createPrintMenuUI(deps) {
     syncTimeColorKey,
     listed,
     syncPrintUI,
+    openPrintMenu,
     closePrintMenu,
     applyPrint,
     isPrintMenuOpen: () => printMenuOpen,
@@ -232,33 +249,13 @@ export function createPrintMenuUI(deps) {
 }
 
 /**
- * A press on the print key opens the prints of the core, a hold or a right click all of them (his note of Sun 20 Dec
- * 2026, 11:41). Every other card is put away before the list comes: this hears the key in the capture phase, ahead of
- * the list's own listeners above.
+ * What the key of the prints does besides: a hold or a right click opens the long list, and every other card is put away
+ * before the list comes. This hears the key in the capture phase, ahead of the list's own listeners above.
  */
-export function installPrintKey({ parts, dom: { $ } }) {
-  const pk = $('print-pick'), pm = $('print-menu');
-  if (!pk) return;
-  let holdOpen = false;
-  pk.addEventListener('click', () => {
-    if (pm && !holdOpen) delete pm.dataset.all;
-    parts.popups.closePopups('print');
-  }, true);
-  pk.addEventListener('keydown', (ev) => {
-    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-      if (pm && !holdOpen) delete pm.dataset.all;
-      parts.popups.closePopups('print');
-    }
-  }, true);
-  holdOpens(pk, {
-    can: () => !pk.disabled,
-    open: () => {
-      if (!pm) return;
-      holdOpen = true;
-      pm.dataset.all = '1';
-      parts.popups.closePopups('print');
-      if (!parts.printMenu.isPrintMenuOpen()) pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-      holdOpen = false;
-    },
-  });
+export function installPrintKey({ parts: { popups, printMenu }, dom: { $ } }) {
+  const key = $('print-pick'), makeWay = () => popups.closePopups('print');
+  if (!key) return;
+  key.addEventListener('click', makeWay, true);
+  key.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') makeWay(); }, true);
+  holdOpens(key, { can: () => !key.disabled, open: () => { makeWay(); printMenu.openPrintMenu(true, true); } });
 }

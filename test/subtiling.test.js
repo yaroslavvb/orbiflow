@@ -1,4 +1,4 @@
-// subtiling.test.js — the Quotient layer and the Fan (src/subtiling.js, src/kaleido.js, src/hyp-pieces.js).
+// subtiling.test.js — the Quotient layer, a bigger group's pieces and the fan (src/subtiling.js, src/kaleido.js, src/hyp-pieces.js).
 //
 // His two checks (Sun 20 Dec 2026, the last of the six steps he picked): "no ground showing through a fill, and a
 // mirrored still equals itself"; and his two changes to the steps: "use hues for different pants", "mirror can give
@@ -11,7 +11,7 @@ import { planPainter, settle } from '../src/plan-pattern.js';
 import { makeModel, featuresOf, setLen, setTw } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf, CELL_PRINTS } from '../src/prints.js';
-import { subtilingOf, subtilingInfo, subtilingName, QUOTIENT_PALETTE } from '../src/subtiling.js';
+import { subtilingOf, subtilingInfo, QUOTIENT_PALETTE } from '../src/subtiling.js';
 import { wholeOf, areaOf } from '../src/hyp-pieces.js';
 import { PANTS_INK } from '../src/pants-look.js';
 import { FAMOUS } from '../src/famous-data.js';
@@ -167,35 +167,41 @@ test('a tube is made of half-strips: two mirrors across the waist and the one al
   }
 });
 
-test('the fan elsewhere, under its own name: the flags of every hexagon (24 to a pair of pants with three cuffs), and no group', () => {
+test('the fan elsewhere, under the layer\'s one name: the flags of every hexagon (24 to a pair of pants with three cuffs), and no group', () => {
   // (a point for an end is one corner of the hexagon where a cuff is two: four flags fewer in each hexagon)
   for (const [sig, n, pants] of [['oo', 48, 2], ['ooo', 96, 4], ['oooo', 144, 6], ['3333', 32, 2], ['2345', 32, 2], ['o3', 20, 1], ['*2345', 16, 2]]) {
     const m = makeModel(sig), info = subtilingInfo(m);
-    assert.deepEqual([info.name, info.quotient, info.exact], ['Fan', '', false], sig);
+    assert.deepEqual([info.name, info.quotient, info.exact], ['Quotient', '', false], sig);
     assert.equal(info.tilesPerDomain, n, `${sig}: ${info.label}`);
     assert.equal(m.st.pants.length, pants, sig);
-    assert.equal(info.label, `Fan: ${n} pieces, the flags of ${pants === 1 ? 'the pair of pants' : `${pants} pairs of pants`}`, sig);
+    assert.equal(info.label, `Quotient: ${n} pieces, the flags of ${pants === 1 ? 'the pair of pants' : `${pants} pairs of pants`}`, sig);
   }
   // a pair of pants with two points of order 2 is squeezed onto its waist: it has no area, and no flags
   const m = makeModel('22222'), info = subtilingInfo(m), out = subtilingOf(m);
-  assert.equal(info.label, 'Fan: 20 pieces, the flags of the one pair of pants that has area, of 3');
+  assert.equal(info.label, 'Quotient: 20 pieces, the flags of the one pair of pants that has area, of 3');
   assert.deepEqual(out.map((e, y) => [m.geo.hex[y].flat, fillsOf(e).length > 0]).sort().join(' '), 'false,true true,false true,false');
-  assert.equal(subtilingInfo(makeModel('2223')).label, 'Fan: 16 pieces, the flags of the one pair of pants that has area, of 2');
+  assert.equal(subtilingInfo(makeModel('2223')).label, 'Quotient: 16 pieces, the flags of the one pair of pants that has area, of 2');
 });
 
-test('the name alone says what the whole says, on every surface of the catalogue; a rosette and a bad one have none', () => {
+// (His word, Tue 22 Dec 2026, 12:14: "rename the fan to Quotient." The list had named the layer Fan where its pieces are
+// the flags of the hexagons, since Sun 20 Dec, and the state with it. Which of the two it is, is said by the group.)
+test('one name on every surface of the catalogue, Quotient, and no word of a Fan; a rosette and a bad one have no layer', () => {
   assert.ok(CATALOGUE.length >= 140 && HYPERBOLIC.length >= 81, `${CATALOGUE.length} surfaces, ${HYPERBOLIC.length} hyperbolic`);
-  const names = { Quotient: 0, Fan: 0 };
+  const kinds = { pieces: 0, fan: 0 };
   for (const sig of [...CATALOGUE, ...ROUND, ...TUBES]) {
-    const m = makeModel(sig), info = subtilingInfo(m), name = subtilingName(m);
-    assert.equal(name, info ? info.name : null, sig);
-    if (name) names[name]++;
+    const m = makeModel(sig), info = subtilingInfo(m);
     if (m.kind === 'B' || (m.kind === 'E' && m.st.rosette)) { assert.equal(info, null, sig); assert.deepEqual(subtilingOf(m), [], sig); continue; }
     assert.ok(info && info.tilesPerDomain > 0 && typeof info.label === 'string', `${sig}: ${JSON.stringify(info)}`);
-    assert.equal(info.name === 'Fan', m.kind === 'H' && !info.exact, `${sig}: the fan is hyperbolic, and nothing else there is inexact`);
+    assert.equal(info.name, 'Quotient', sig);
+    assert.match(info.label, /^Quotient\b/, sig);
+    assert.doesNotMatch(info.label, /\bfan\b/i, sig);
+    const fan = /the flags of/.test(info.label);
+    kinds[fan ? 'fan' : 'pieces']++;
+    assert.equal(fan, m.kind === 'H' && !info.exact, `${sig}: the fan is hyperbolic, and nothing else there is inexact`);
+    if (fan) assert.equal(info.quotient, '', `${sig}: the fan is no group's`);
   }
-  assert.ok(names.Quotient > 40 && names.Fan > 40, JSON.stringify(names));
-  for (const sig of ['5.', '*5.', '23']) { const m = makeModel(sig); assert.equal(subtilingName(m), null, sig); assert.equal(subtilingInfo(m), null, sig); assert.deepEqual(subtilingOf(m), [], sig); }
+  assert.ok(kinds.pieces > 40 && kinds.fan > 40, JSON.stringify(kinds));
+  for (const sig of ['5.', '*5.', '23']) { const m = makeModel(sig); assert.equal(subtilingInfo(m), null, sig); assert.deepEqual(subtilingOf(m), [], sig); }
 });
 
 // ---- no ground showing through a fill
@@ -447,20 +453,13 @@ test('one painter draws the layer at rest, in motion and under a slider, on the 
   }
 });
 
-test('the list names the layer\'s line for the surface: "Fan" where it is the fan, "Quotient" elsewhere, and the address keeps its one word', async () => {
-  const { createPrintMenuUI } = await import('../src/page-print-menu.js');
-  assert.equal(typeof createPrintMenuUI, 'function');
+test('the layer\'s line in the list is Quotient, and no surface renames it', () => {
   const ui = uiSrc(), page = pageSrc();
-  assert.match(ui, /quotientName = \(\) => 'Quotient'/, 'the list takes the name from the page, and says Quotient where it is given none');
-  assert.match(ui, /if \(kind === 'quotient'\) \{ const nm = b\.querySelector\('\.print-name'\), want = \(m && quotientName\(m\)\) \|\| 'Quotient'; if \(nm && nm\.textContent !== want\) nm\.textContent = want; \}/, 'at every surface the line is named anew');
-  assert.match(page, /quotientName: \(model\) => subtilingName\(model\) \|\| 'Quotient'/, 'the page hands the list subtilingName');
-  assert.match(read('src/page.template.html'), /data-print="quotient"[^>]*><span class="print-chk" aria-hidden="true"><\/span><span class="print-name">Quotient<\/span>/, 'the page opens with the line named Quotient: its opening surface, ∗642, is a triangle of its own');
-  assert.equal(subtilingName(makeModel('*642')), 'Quotient');
-  // (the name is of the line alone: the print is `quotient` in the page's state and in its address on every surface)
-  assert.doesNotMatch(page, /print=fan|'fan'/);
+  assert.match(read('src/page.template.html'), /data-print="quotient"[^>]*><span class="print-chk" aria-hidden="true"><\/span><span class="print-name">Quotient<\/span>/);
+  for (const [name, text] of [['the list', ui], ['the page', page]]) assert.doesNotMatch(text, /quotientName|subtilingName|'Fan'|print=fan|'fan'/, name);
 });
 
-test('every non-cut line in the Quotient and Fan layers uses look edge so no seam disappears into the deep fill', () => {
+test('every non-cut line in the Quotient layer uses look edge so no seam disappears into the deep fill', () => {
   // His note of Sat 19 Dec 2026, 18:13 (n-1219-181300): "Some of the edges are missing ... not true that always three
   // edges have highlighting." seamLine used look: 'plain' with raw `deep`, disappearing on deep fills (∗23∞, 23∞, ∞∞∞, 22f).
   const allSigs = [...new Set([...HYPERBOLIC, ...FLAT, ...ROUND, ...TUBES])];

@@ -76,7 +76,7 @@ section('his note of Mon 14 Dec 2026, 08:03, on o\'s Clocks in the projective di
         return { pts, G: p.euclidGeom, V: Array.from(f.model().st.view), inks: f.clocks().classes, t: f.clocks().t };
       }, z);
       const back = TG.invIso('E', v.V), ground = day ? [255, 255, 255] : [19, 19, 23];
-      const empty = ground.map((c, i) => c + (day ? 23 / 255 : 26 / 255) * ((day ? [20, 30, 45] : [255, 255, 255])[i] - c));
+      const emptyOf = (ink) => ground.map((c, i) => c + CL.CLOCK_FAINT * (ink[i] - c));
       const off = []; let n = 0;
       for (const [x, y, ...c] of v.pts) {
         const at = EC.unprojectEuclid(v.G, x, y); if (!at || !at.p) continue;
@@ -88,7 +88,7 @@ section('his note of Mon 14 Dec 2026, 08:03, on o\'s Clocks in the projective di
         const hair = Math.max(1.8, 0.004 * px);
         if (q && Math.abs(q.d) * px < hair) continue;
         if (law.inside && ((f0 > 0 && Math.abs(s - f0) * CL.SCROLL.total * px < hair) || (f1 < 1 && Math.abs(s - f1) * CL.SCROLL.total * px < hair))) continue;
-        const want = !law.inside ? ground : law.full || print === 'scrolls' ? v.inks[law.vi].ink : empty; n++;
+        const want = !law.inside ? ground : law.full || print === 'scrolls' ? v.inks[law.vi].ink : emptyOf(v.inks[law.vi].ink); n++;
         if (Math.max(...want.map((w, i) => Math.abs(w - byte(c[i])))) > 6) off.push(`${x.toFixed(1)} ${y.toFixed(1)}: ${c.map(byte).join(' ')} for ${want.map(Math.round).join(' ')}`);
       }
       asked.push(n);

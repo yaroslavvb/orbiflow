@@ -3,6 +3,8 @@
 
 export const DEFAULT_IDLE_SLEEP_MS = 5 * 60 * 1000;
 export const DEFAULT_UNFOCUSED_IDLE_MS = DEFAULT_IDLE_SLEEP_MS;
+/** A press this soon after the window's focus woke the page is one press with it: a click into a window that lay behind another. */
+const SAME_PRESS_MS = 350;
 
 function extractParamRaw(str, keyLower) {
   if (!str) return null;
@@ -73,6 +75,8 @@ export function createIdleSleepController(opts = {}) {
   let timer = null;
   let sleepCount = 0;
   let wakeCount = 0;
+  let cameBackAt = -Infinity;                             // (when the window's focus last woke the page)
+  let pressWoke = false;                                  // (the press that is down, or was last, is the one that woke the page)
   let lastMoveResetAt = -Infinity;
   let closed = false;
   const cleanups = [];
@@ -122,6 +126,7 @@ export function createIdleSleepController(opts = {}) {
     wakeCount += 1;
     clearTimer();
     const tNow = now();
+    cameBackAt = reason === 'focus' || reason === 'visibility' ? tNow : -Infinity;
     lastActivityAt = tNow;
     focused = hasDocFocus();
     unfocusedSince = focused ? null : tNow;
@@ -170,6 +175,7 @@ export function createIdleSleepController(opts = {}) {
 
   function handleActiveInput(reason) {
     if (closed) return;
+    if (reason === 'pointerdown' || reason === 'keydown') pressWoke = sleeping || now() - cameBackAt < SAME_PRESS_MS;
     if (sleeping) {
       wake(reason);
       return;
@@ -223,6 +229,8 @@ export function createIdleSleepController(opts = {}) {
 
   return {
     isSleeping: () => sleeping,
+    /** The press that a key hears now is the one that woke the page: what it asks of a motion that only slept is done already. */
+    wokenByPress: () => pressWoke,
     isFocused: () => focused,
     pauseNow,
     wake,

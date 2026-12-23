@@ -17,7 +17,7 @@
 //
 //   famousAt(model)                 -> the shape of FAMOUS_SHAPES the model stands at, or null
 //   famousOf(model, hue, palette)   -> the layer there: { out (by tile, front and back apart: .byTile, .byPar), fills,
-//                                      name: 'Quotient', info }, or null where the model stands at none
+//                                      info }, or null where the model stands at none
 //   famousInfo(model)               -> { name, label, quotient, tilesPerDomain, exact, shape } there, or null
 
 import { decode } from './model.js';
@@ -235,7 +235,7 @@ function buildAt(sh, lay, hue, palette) {
     out[k] = Object.assign([...strands, ...lines], { strands: true, reach: far });
   }
   out.byTile = true; out.byPar = P;
-  return { out, fills, area, fit, name: 'Quotient', group: { sign: sh.sign }, info: infoOf(sh, st) };
+  return { out, fills, area, fit, group: { sign: sh.sign }, info: infoOf(sh, st) };
 }
 function infoOf(sh, st) {
   const n = Math.round((4 * Math.PI * ((st.H || 0) - 1)) / triangleOf(...sh.group).area);

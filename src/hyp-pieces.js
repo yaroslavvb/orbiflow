@@ -1,6 +1,6 @@
 // hyp-pieces.js — convex pieces of the hyperbolic plane, and the strands the painters take of them.
 //
-// The layers that fill the picture tile by tile (the Pants, pants-print.js; the Quotient and the Fan, subtiling.js)
+// The layers that fill the picture tile by tile (the Pants, pants-print.js; the Quotient, subtiling.js)
 // are made of the same things: a hexagon of a pair of pants as convex pieces (its polygon, and the horn beyond the
 // chord of every cusp), a piece cut by a line or by another piece, a filled piece as a strand whose points the
 // painters' smooth curve keeps straight, and a line. They are here, once.

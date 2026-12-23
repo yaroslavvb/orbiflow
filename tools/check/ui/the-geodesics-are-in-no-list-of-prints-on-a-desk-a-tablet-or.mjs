@@ -1,5 +1,5 @@
-import { MENU_LABELS, fanned } from '../helpers/print-menu.mjs';
-import { section, errors, ok, waitFrames, openBare, rest, inked } from '../harness.mjs';
+import { MENU_LABELS } from '../helpers/print-menu.mjs';
+import { section, errors, ok, waitFrames, openBare, openPrints, rest, inked } from '../harness.mjs';
 
 // His voice note of Fri 11 Dec 2026, 12:09:09, spoken on his iPad with 23∞ up. The page's own record has him in the
 // list of prints from 12:09:02 to 12:09:24: the Ripples, the Clocks, the Geodesics, then Scrolls and Voronoi.
@@ -8,8 +8,7 @@ import { section, errors, ok, waitFrames, openBare, rest, inked } from '../harne
 // more: an address that names it opens the surface's own print, as one that names any print the page does not know.
 section('his note of Fri 11 Dec 2026, 12:09 ("I can get rid of the geodesics. Geodesics looks kind of weird.") and his word that afternoon, "remove geodesics": the Geodesics are in no list of prints, on a desk, a tablet or a phone; the page does not know them, and an address that names them opens the surface\'s own print', async () => {
   const err0 = errors.length;
-  // (2345 and 3333, the surfaces asked here, are cut into the fan: the Quotient's line is named Fan on them)
-  const WANT = fanned(MENU_LABELS).join('|');
+  const WANT = MENU_LABELS.join('|');
   const listOf = (pg) => pg.evaluate(() => {
     const m = document.getElementById('print-menu'), o = [...m.querySelectorAll('.print-opt')], up = o.filter((b) => !b.hidden);
     return { all: o.map((b) => b.dataset.print).join(), names: up.map((b) => b.querySelector('.print-name').textContent.trim()).join('|'), ticked: (o.find((b) => b.getAttribute('aria-checked') === 'true') || { dataset: {} }).dataset.print || '',
@@ -25,7 +24,8 @@ section('his note of Fri 11 Dec 2026, 12:09 ("I can get rid of the geodesics. Ge
   for (const [name, ctxOpts, touch] of sizes) {
     const { ctx, page: P } = await openBare(ctxOpts, 'k=2345&print=jets');
     await rest(P);
-    if (touch) await P.tap('#print-pick'); else await P.click('#print-pick');
+    await openPrints(P, true);                                              // (the long list, and on a phone it slides open)
+    if (touch) await P.waitForTimeout(300);
     await waitFrames(P, 6);
     seen.push({ name, ...(await listOf(P)) });
     await ctx.close();
@@ -39,7 +39,7 @@ section('his note of Fri 11 Dec 2026, 12:09 ("I can get rid of the geodesics. Ge
   const { ctx, page: A } = await openBare({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=3333&print=geodesics');
   await rest(A);
   await A.waitForFunction(() => window.orbiflow.fluid().ready && !!window.orbiflow.jets(), null, { timeout: 20000 }).catch(() => null);
-  await A.click('#print-pick'); await waitFrames(A, 4);
+  await openPrints(A, true); await waitFrames(A, 4);
   const a = await listOf(A), lit = await inked(A, 'c2');
   ok(a.print === 'jets' && /(^|&)print=jets(&|$)/.test(a.address) && !/geodesics/.test(a.address) && a.names === WANT && a.ticked === 'jets' && a.shown && lit > 6,
     'an address of before that names the Geodesics opens the surface\'s own print, the Jets on 3333, lit; the address names the Jets, and the list is the same seven',

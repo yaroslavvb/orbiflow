@@ -29,6 +29,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     getPaneState: () => ({ paneOn: parts.pane.on, paneB: parts.pane.B, setPaneB: (v) => { parts.pane.B = v; } }),
     resetGone: () => { page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; parts.camera.clocksCamAnew(); }, resetHome: () => { page.view.home = ORIGIN.slice(); },
     getSkipLog: () => parts.meters.getSkipLog(), getGoBtn: () => $('go2'), getAnimPauseBtn: () => $('anim-pause'),
+    wokenByPress: () => !!parts.meters.getIdleSleepCtrl()?.wokenByPress(),
     isAnimatedPrint: () => hasPattern() && (print.kind === 'clocks' || print.kind === 'draw' || (fluidy() && parts.fluid.hasDomain() && parts.fluid.isActive())),
     onPrintPause: (on, time) => {
       parts.copies.clocksView.pause(on, time);

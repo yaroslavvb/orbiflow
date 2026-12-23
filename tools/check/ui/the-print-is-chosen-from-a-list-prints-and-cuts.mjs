@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS, fanned } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, shortIdsWith } from '../helpers/print-menu.mjs';
 import {
   section, ok, waitFrames, settled, open, state, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
@@ -10,12 +10,12 @@ section('the print is chosen from a list: prints and cuts', async () => {
   const kinds = ls.prints || [];
   const names = await L.locator('#print-menu .print-opt .print-name').allTextContents(), values = await L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].map((x) => x.dataset.print));
   ok(ls.print === 'chain' && (await checkedPrint(L)) === 'chain' && names[values.indexOf('chain')] === 'Voronoi' && kinds[0] === 'chain' && kinds.includes('commas') && names.includes('Weave') && ['weave', 'pebbles', 'rings', 'ripples', 'drops', 'waves'].every((k) => kinds.includes(k)), 'the head of the picture names its print, "Voronoi", and the icon opens a menu; the page can still draw rings and ripples', `(${names.join(', ')})`);
-  ok(values.join() === MENU_IDS.join() && ls.listed.join() === values.join() && names.join() === fanned(MENU_LABELS).join() && (await L.getAttribute('#print-pick', 'aria-label')),
+  ok(values.join() === MENU_IDS.join() && ls.listed.join() === values.join() && names.join() === MENU_LABELS.join() && (await L.getAttribute('#print-pick', 'aria-label')),
     'the seven default prints are in order, with the same menu in page state and a label for screen readers', `(${values.join(', ')})`);
   {
     // (his word, Tue 22 Dec 2026: "When I do a long press on the pattern menu: it first shows the large pattern, and then
     // it collapses to a small one. ... I want the long press to give me the expanded view.")
-    const lines = () => L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => x.offsetParent !== null).length);
+    const lines = () => L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => x.offsetParent !== null).map((x) => x.dataset.print).join());
     const b = await L.locator('#print-pick').boundingBox();
     await L.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await L.mouse.down(); await L.waitForTimeout(900);
     const held = await lines();
@@ -25,7 +25,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
     await L.click('#print-pick');
     const short = await lines();
     await L.keyboard.press('Escape');
-    ok(held > short && left === held, 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list', `(held ${held}, let go ${left}, pressed ${short})`);
+    ok(held === MENU_IDS.join() && left === held && short === shortIdsWith('chain').join(), 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list, with Voronoi, the print in front, in it', `(held ${held}; let go ${left}; pressed ${short})`);
   }
   let allDrawn = true, why = '';
   const glUsed = {};
@@ -75,9 +75,9 @@ section('the print is chosen from a list: prints and cuts', async () => {
     // (the Pants are the one print a Cut is meant to change: they show the surface's own cut, pants-print.js, and open
     // without the group's marks)
     if (k === 'pants') ok((await state(L)).cuts.length === 1 && moved > 0.05 && twisted > 0.004, 'pants: a Cut is seen in them (they show the cut the surface stands in), and a Twist moves them', `(after the Cut ${(moved * 100).toFixed(1)} % of the pixels differ; after the Twist ${(twisted * 100).toFixed(1)} %)`);
-    // (and so is the Quotient's line where it is the Fan, as on 2345: each pair of pants has its hue and the cut
+    // (and so is the Quotient where its pieces are the fan, as on 2345: each pair of pants has its hue and the cut
     // between two is in ink, since his word of Sun 20 Dec 2026, "use hues for different pants")
-    else if (k === 'quotient') ok((await state(L)).cuts.length === 1 && moved > 0.05 && twisted > 0.004, 'quotient, the Fan on 2345: a Cut is seen in it (a hue for each pair of pants of the cut the surface stands in, the cut in ink), and a Twist moves it', `(after the Cut ${(moved * 100).toFixed(1)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
+    else if (k === 'quotient') ok((await state(L)).cuts.length === 1 && moved > 0.05 && twisted > 0.004, 'quotient, the fan on 2345: a Cut is seen in it (a hue for each pair of pants of the cut the surface stands in, the cut in ink), and a Twist moves it', `(after the Cut ${(moved * 100).toFixed(1)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
     else ok((await state(L)).cuts.length === 1 && moved < 0.003 && marked > 0.001 && twisted > 0.004, `${k}: a Cut does not move it, a Twist does, and a feature that is chosen is marked in it`, `(after the Cut ${(moved * 100).toFixed(3)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
     if (k === 'draw') await L.evaluate(() => window.orbiflow.draw(null));
   }

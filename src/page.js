@@ -14,7 +14,6 @@ import { getFlags, onFlagsChange } from './flags.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
 import { COLORS } from './model.js';
 import { setSceneDefer } from './pattern.js';
-import { subtilingName } from './subtiling.js';
 import { figured, takesTc } from './print-kinds.js';
 import { parseHexRgb } from './gl-math.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
@@ -232,7 +231,6 @@ page.layout.urlDebug = parseToplineParam('', location.hash);
   const { sizeFigures } = parts.figures, { evalKagomeStatus, wovenKind } = parts.scene, { paneBuild } = parts.pane, { say } = parts.words, { address, touch } = parts.url;
   parts.printMenu = createPrintMenuUI({
     $, fluidy, marksDefault, marksOn,
-    quotientName: (model) => subtilingName(model) || 'Quotient',
     getFluid: () => parts.fluid, getGovernor: () => parts.meters.governor, getFidelity: () => parts.meters.fidelity, getPageFidelity: () => parts.meters, getSkipLog: () => parts.meters.getSkipLog(),
     getPlayCtrl: () => parts.play, closeViewsNote, hostFoot: () => parts.chrome.hostFoot(),
     sizeFigures, evalKagomeStatus, wovenKind, paneBuild, say, address, touch, request,

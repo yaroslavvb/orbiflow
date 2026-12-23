@@ -83,6 +83,7 @@ function page({ unf = true, zip = true, why = '' } = {}) {
 test('a press brings the guest, a second press shuts it: the one key toggles', () => {
   const { key, st, kinds } = page();
   assert.equal(key.hidden, false); assert.equal(key.dataset.kind, 'unf'); assert.equal(key.getAttribute('aria-pressed'), 'false');
+  assert.equal(key.dataset.says, 'Unfold!', 'the word on the key invites (his note of Mon 21 Dec 2026, 12:19)');
   assert.deepEqual(kinds.press(), { ok: true, why: '' });
   assert.equal(st.up, 'unf'); assert.equal(key.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(kinds.press(), { ok: true, why: '' });
@@ -109,11 +110,12 @@ test('the switch changes the guest, and that is his choice from there on: throug
   kinds.press();
   assert.ok(swaps.unf.hidden && swaps.zip.hidden);
   assert.equal(st.up, ''); assert.equal(key.dataset.kind, 'zip', 'shut, the key shows what he chose');
+  assert.equal(key.dataset.says, 'Zip it up!', 'and says it in the same manner');
   kinds.press();
   assert.equal(st.up, 'zip', 'and brings it');
   // another surface: a kaleidoscope, with nothing to zip. The key brings Unfold there, and his choice stays
   kinds.press(); st.can = { unf: true, zip: false }; kinds.sync();
-  assert.equal(key.dataset.kind, 'unf'); assert.equal(kinds.kind(), 'zip');
+  assert.equal(key.dataset.kind, 'unf'); assert.equal(kinds.kind(), 'zip'); assert.equal(key.dataset.says, 'Unfold!');
   // and the surface after it has both again
   st.can = { unf: true, zip: true }; kinds.sync();
   assert.equal(key.dataset.kind, 'zip');
@@ -131,11 +133,13 @@ test('a gray key says why and opens nothing; a switch that is not there does not
   const { key, swaps, st, kinds } = page({ unf: false, zip: false, why: NOT_YET });
   assert.equal(key.hidden, false); assert.equal(key.dataset.none, '1'); assert.equal(key.getAttribute('aria-disabled'), 'true');
   assert.equal(key.getAttribute('title'), NOT_YET); assert.equal(key.getAttribute('aria-label'), 'Unfold: no unfolding yet');
+  assert.equal(key.dataset.says, 'Unfold', 'a gray key has its name and invites nobody');
   assert.deepEqual(kinds.press(), { ok: false, why: NOT_YET });
   assert.equal(st.up, '');
   // Zip it up alone: the key brings it, and on its strip the key to Unfold is gray with the same words
   st.can = { unf: false, zip: true }; kinds.sync();
   assert.equal(key.dataset.none, '0'); assert.equal(key.dataset.kind, 'zip'); assert.equal(key.getAttribute('aria-disabled'), 'false');
+  assert.equal(key.dataset.says, 'Zip it up!');
   assert.match(key.getAttribute('aria-label'), /^Zip it up: /);
   kinds.press();
   assert.equal(st.up, 'zip'); assert.equal(swaps.zip.hidden, false); assert.equal(swaps.zip.dataset.none, '1'); assert.equal(swaps.zip.getAttribute('title'), NOT_YET);
