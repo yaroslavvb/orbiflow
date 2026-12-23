@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
-import { parseSignature } from '../signature.js';
+import { parseSignature } from '../surface/signature.js';
 import { surface } from '../surface.js';
 import { I3, matDiff, mul } from '../math.js';
-import { inBasis, solve } from '../symmetry.js';
-import { fill, rowsOf } from '../solver/offsets.js';
-import { repair } from '../solver/permutations.js';
+import { inBasis, solve } from '../time-color.js';
+import { fill, rowsOf } from '../time-color/offsets.js';
+import { repair } from '../time-color/permutations.js';
 
 // Compute the number of free shifts directly from Conway notation,
 // independently of the polygon, side pairings and elimination order.

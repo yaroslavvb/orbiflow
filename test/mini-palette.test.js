@@ -14,13 +14,13 @@ import { flatPantsAt } from '../src/pants-flat.js';
 import { pantsColouring } from '../src/hyp-pieces.js';
 import { locate } from '../src/tile-locate.js';
 import { catalog } from '../mini/catalog.js';
-import { dot, kernel } from '../mini/geometry.js';
+import { dot, kernel } from '../mini/fold.js';
 import { surface } from '../mini/surface.js';
-import { solve } from '../mini/symmetry.js';
+import { solve } from '../mini/time-color.js';
 import { jetPalette } from '../mini/palette.js';
 import clocks from '../mini/prints/clocks.js';
 import jets from '../mini/prints/jets.js';
-import { nozzles } from '../mini/prints/nozzles.js';
+import { nozzles } from '../mini/prints/jets/nozzles.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 

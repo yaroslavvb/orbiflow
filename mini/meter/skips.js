@@ -9,7 +9,7 @@
 // is as many lost refreshes as one picture stands for, and it counts as soon
 // as the first of them is lost. The rate is what is left of the last second.
 // Two numbers from one account cannot disagree.
-import { total } from './math.js';
+import { total } from '../math.js';
 
 const grace = 3; // the first steps of a motion are in neither number
 const tolerance = 0.32; // of a picture's time, by which the browser may have it late

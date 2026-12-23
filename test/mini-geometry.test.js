@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply3, gapOf, invIso } from '../src/tc-group.js';
-import { apply, det, dot, horo, I3, kernel, matDiff, mul, rebase } from '../mini/geometry.js';
+import { apply, det, dot, horo, I3, kernel, matDiff, mul, rebase } from '../mini/fold.js';
 import { scrollLayoutDomain } from '../src/fluid-domain.js';
 import { decode } from '../src/model.js';
 import { tcGens, tcGroup } from '../src/tc-kernel.js';
 import { catalog } from '../mini/catalog.js';
 import { surface } from '../mini/surface.js';
-import { solve } from '../mini/symmetry.js';
+import { solve } from '../mini/time-color.js';
 
 const close = (a,b) => Math.abs(a-b) < 1e-8*(1+Math.abs(b));
 const same = (a,b) => a.every((v,i) => close(v,b[i]));

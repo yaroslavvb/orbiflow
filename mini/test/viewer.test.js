@@ -4,8 +4,8 @@ import { bundle } from '../build.mjs';
 import { catalog, famous } from '../catalog.js';
 import { surface } from '../surface.js';
 import { cross, dot, apply } from '../math.js';
-import { decode, encode, update } from '../view.js';
-import { prints } from '../patterns.js';
+import { decode, encode, update } from '../viewer/state.js';
+import { prints } from '../prints.js';
 import { charts } from '../charts.js';
 
 test('the entire viewer is local, self-contained and within the line budget', async () => {

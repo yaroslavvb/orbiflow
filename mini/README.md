@@ -42,42 +42,42 @@ flowchart LR
   smear --> meter[Skips and episodes]
 ```
 
-Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](view.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. At every picture the camera then takes one step, and the page prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working. Only a solve runs on to its end.
+Start in [main.js](main.js). Every link and every choice hands a patch to `update` in [view.js](viewer/state.js), which builds a candidate. The viewer adopts it only after the surface, the constraints and the shader have all worked, so a mistake never disturbs the picture on the screen. Centre, Zoom and Turn skip this step and go straight to the camera. At every picture the camera then takes one step, and the page prepares a frame, advances the field and draws. A pause freezes the pattern clock while the camera keeps working. Only a solve runs on to its end.
 
 A few objects carry everything between the modules.
 
 | Object | What it holds | Made in |
 | --- | --- | --- |
-| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators and places, and the shader code that folds a point into the cell | [surface.js](surface.js), then `kernel` in [geometry.js](geometry.js) |
+| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators and places, and the shader code that folds a point into the cell | [surface.js](surface.js), then `kernel` in [geometry.js](fold.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, the inverse `matrix` that folds a point back and `what` kind of motion it is | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, handle or funnel. Its matrix `frame` stands at its point, and `home` is the same matrix folded into the cell. One that lies on a cut has its `length` | A table for each geometry, below |
-| generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` it crosses | [presentation.js](solver/presentation.js) |
+| generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` it crosses | [presentation.js](surface/presentation.js) |
 | place | A labeled point or cut that the camera can go to | [names.js](names.js) |
-| `tc` | A Time + Color assignment, by generator for the link and by wall for the shader | [symmetry.js](symmetry.js) |
-| `state` | Everything a link can say, each choice by its id and as the object which that id stands for | [view.js](view.js) |
+| `tc` | A Time + Color assignment, by generator for the link and by wall for the shader | [symmetry.js](time-color.js) |
+| `state` | Everything a link can say, each choice by its id and as the object which that id stands for | [view.js](viewer/state.js) |
 | pose | Where the viewer stands. A `matrix` into the tile, the `copy` of the pattern there, `zoom` and `pan`, and the `course`, which keeps its place on the selected path | [camera.js](camera.js) |
-| `frame` | One picture, from the instants of its exposure to its timing | [frame.js](frame.js) |
+| `frame` | One picture, from the instants of its exposure to its timing | [frame.js](viewer/picture.js) |
 
 Points are columns, matrices are row-major and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
 
 | To change | Start here |
 | --- | --- |
-| Symbols and their cells | [signature.js](signature.js), then the table for its geometry, [sphere.js](surface/sphere.js), [wallpaper.js](surface/wallpaper.js) or [plan.js](surface/pants/plan.js) |
-| Metrics, isometries and folding | [math.js](math.js) for the three spaces, [motions.js](motions.js) to recognize an isometry, [geometry.js](geometry.js) for the fold on the CPU and in GLSL |
-| Generators, relations and labels | [presentation.js](solver/presentation.js), [basis.js](solver/basis.js), [names.js](names.js) |
-| Color and time constraints | [symmetry.js](symmetry.js), [solver/](solver/), [its sheet](ui/solver.js) |
-| Where to look and what to follow | [camera.js](camera.js), [paths.js](paths.js), [clock.js](clock.js) |
+| Symbols and their cells | [signature.js](surface/signature.js), then the table for its geometry, [sphere.js](surface/sphere.js), [wallpaper.js](surface/wallpaper.js) or [plan.js](surface/hyperbolic/plan.js) |
+| Metrics, isometries and folding | [math.js](math.js) for the three spaces, [motions.js](motions.js) to recognize an isometry, [geometry.js](fold.js) for the fold on the CPU and in GLSL |
+| Generators, relations and labels | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
+| Color and time constraints | [symmetry.js](time-color.js), [solver/](solver/), [its sheet](ui/time-color.js) |
+| Where to look and what to follow | [camera.js](camera.js), [paths.js](surface/paths.js), [clock.js](clock.js) |
 | Projections | [charts.js](charts.js) |
 | How the hand moves the picture | [input.js](input.js), with the [contact tracker](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) both read. Pan, turn and zoom share one path. |
 | What to paint | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the second pass |
-| How much work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) and, for the grids of Jets, [fluid.js](prints/fluid.js) |
-| Controls | [shell.js](ui/shell.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
+| How much work a picture takes | [shutter.js](shutter.js), [compute.js](compute.js) and, for the grids of Jets, [fluid.js](prints/jets/fluid.js) |
+| Controls | [shell.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [cards.js](ui/cards.js) for what stands in the cards, [style.css](ui/style.css) |
 | How a panel is written and kept up to date | [elements.js](ui/elements.js), [controls.js](ui/controls.js) |
-| Links | [view.js](view.js) |
-| Instruments | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](screen.js) for the screen, [skips.js](skips.js) for the account, [telemetry.js](telemetry.js), [delivery.js](delivery.js) |
+| Links | [view.js](viewer/state.js) |
+| Instruments | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js), [delivery.js](meter/delivery.js) |
 
-`charts/`, `input/`, `render/` and `surface/` hold the private parts of the module they are named after, and `surface/pants/` those of `surface/hyperbolic.js`. [patterns.js](patterns.js) lists the patterns in `prints/`. `solver/` is shared by `surface.js`, `symmetry.js` and the Time + Color sheet.
+`charts/`, `input/`, `render/` and `surface/` hold the private parts of the module they are named after, and `surface/pants/` those of `surface/hyperbolic.js`. [patterns.js](prints.js) lists the patterns in `prints/`. `solver/` is shared by `surface.js`, `symmetry.js` and the Time + Color sheet.
 
 The scope is spherical surfaces, Euclidean wallpaper groups and hyperbolic surfaces. [catalog.js](catalog.js) lists 126 symbols, and the search field accepts others through the same pipeline. Rosettes and the seven frieze groups are left out. Hyperbolic cusps such as `*iii` stay available here.
 
@@ -100,7 +100,7 @@ flowchart TD
   solver --> output[Wall table for the camera and shaders]
 ```
 
-[sphere.js](surface/sphere.js) and [wallpaper.js](surface/wallpaper.js) are tables with a row for each group or family of groups. A row gives some motions that generate the group, an observer off every axis, the named points and the opening view. [cell.js](surface/cell.js) finds the sides from these motions. [hyperbolic.js](surface/hyperbolic.js) glues pairs of pants and gives the sides directly. Each wall separates the observer from a neighboring image. [geometry.js](geometry.js) gives the camera and the shaders the same crossing order, limit and signed shifts. Their tolerances differ because shader floats have less precision.
+[sphere.js](surface/sphere.js) and [wallpaper.js](surface/wallpaper.js) are tables with a row for each group or family of groups. A row gives some motions that generate the group, an observer off every axis, the named points and the opening view. [cell.js](surface/cell.js) finds the sides from these motions. [hyperbolic.js](surface/hyperbolic.js) glues pairs of pants and gives the sides directly. Each wall separates the observer from a neighboring image. [geometry.js](fold.js) gives the camera and the shaders the same crossing order, limit and signed shifts. Their tolerances differ because shader floats have less precision.
 
 Four keys describe a surface. A symbol alone selects a default decomposition.
 
@@ -121,7 +121,7 @@ mini.link()
 
 A patch with only parameters keeps the others, the path and the generator assignment, then validates them on the new geometry. A changed generating set can require a new `tc` in the same patch. An invalid edit throws before replacing the previous view. Values are kept to five decimals. Treat pairing identifiers as text. In `2222`, `12.30` names the four cones in two pairs.
 
-A cut editor would submit these same patches from a sheet in [shell.js](ui/shell.js), with the draft kept local until Apply. The current interface has no cut drawing or unfolding.
+A cut editor would submit these same patches from a sheet in [shell.js](ui.js), with the draft kept local until Apply. The current interface has no cut drawing or unfolding.
 
 ### What one sample means
 
@@ -140,11 +140,11 @@ flowchart LR
 
 A tile crossing changes orientation, color and the clock. The CPU reduces the camera to a nearby tile. The shader reduces each pixel by the same wall actions. The footprint of a pixel is measured before the fold, so a seam between two texture addresses does not inflate the blur.
 
-**Color and time.** Each generator acts on up to eight inks and on a clock with up to twelve divisions. **Any permutation** lets a mirror exchange two colors while keeping a third fixed. A reversal also changes how delays compose. The [offsets](solver/offsets.js) solve linear equations from the vertex cycles, modulo each prime power in the clock. [Permutations](solver/permutations.js) do not commute, so a bounded search repairs them. An impossible choice leaves the last valid view and link intact and explains the problem in the sheet. A search that reaches its limit reports that no solution was found. It does not prove impossibility.
+**Color and time.** Each generator acts on up to eight inks and on a clock with up to twelve divisions. **Any permutation** lets a mirror exchange two colors while keeping a third fixed. A reversal also changes how delays compose. The [offsets](time-color/offsets.js) solve linear equations from the vertex cycles, modulo each prime power in the clock. [Permutations](time-color/permutations.js) do not commute, so a bounded search repairs them. An impossible choice leaves the last valid view and link intact and explains the problem in the sheet. A search that reaches its limit reports that no solution was found. It does not prove impossibility.
 
 **Inks.** [The palette](palette.js) defines the two-tone inks and their order for each palette size. Clocks blends the two tones. A symmetry that only shifts time keeps the ink of each feature. Each nozzle starts with its feature’s ink and, beside a mirror, prefers one that the mirror keeps. In the default ∗642, two inks are present in each cell. A crossing of the third mirror swaps both inks and shifts the clock by half a period. Pebbles uses the color of each feature, and Quotient a light and a deep tone of one hue for each piece between cuts.
 
-**Jets.** Every feature has jets. [nozzles.js](prints/nozzles.js) places them, [jets.js](prints/jets.js) says what they emit, [fluid.js](prints/fluid.js) moves it and [stencils.js](prints/stencils.js) says what each texel does. Their places, sizes, speeds and rhythm follow the full viewer. A jet starts beside its cone, corner, mirror or funnel and blows away from it. At a corner it runs along a mirror and makes one plume with its image, unless crossing that mirror would change the time or every ink. A round takes 4.6 to 6.3 seconds. It begins with a white flash, goes on in bands of two tones and ends with black ink, which cuts the next shape out of the last one. With a symmetry in time every round takes the six seconds of the clock.
+**Jets.** Every feature has jets. [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says what they emit, [fluid.js](prints/jets/fluid.js) moves it and [stencils.js](prints/jets/stencils.js) says what each texel does. Their places, sizes, speeds and rhythm follow the full viewer. A jet starts beside its cone, corner, mirror or funnel and blows away from it. At a corner it runs along a mirror and makes one plume with its image, unless crossing that mirror would change the time or every ink. A round takes 4.6 to 6.3 seconds. It begins with a white flash, goes on in bands of two tones and ends with black ink, which cuts the next shape out of the last one. With a symmetry in time every round takes the six seconds of the clock.
 
 Ink covers ink. The texture stores an amount beside the color, so an old plume fades to black and keeps its hue. Time phases, reversals and the inks of a color symmetry have pages of their own in the texture, and all inks share one velocity field. A lookup stores where each texel across a wall really lives and how its velocity turns. Each step moves the flow in two halves. A half pushes it, stirs it, removes its divergence and carries it. Then the step lays the ink and carries that. Small differences grow in a fluid, so the flow of each page is pulled toward that of the next page one tick of the clock ago. The sheet of ink grows with the zoom, up to 2048 texels on a side, or 1280 on a touch screen. The sparks of the full viewer, its own fluid inside a cusp, its second grid under a deep zoom and its brighter rim are left out.
 
@@ -173,17 +173,17 @@ In Chrome each picture is drawn right after the browser has taken the last one. 
 
 ### What the meter counts
 
-`60 fps* · 0 skips` comes from one account in [skips.js](skips.js). While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. So 59 fps means one skip in that second. A longer stop counts for a second at most, and building or solving another picture for nothing.
+`60 fps* · 0 skips` comes from one account in [skips.js](meter/skips.js). While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. So 59 fps means one skip in that second. A longer stop counts for a second at most, and building or solving another picture for nothing.
 
 The browser can call the page evenly and still show a picture late. So three witnesses say when each picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides, and a delay that two of them saw counts once. [stopwatch.js](render/stopwatch.js) asks the card with a timer query, or with a fence where the browser has no timer, as in Safari. It never waits for an answer, so a picture is judged two or three pictures later. The first four pictures of a motion count for nothing.
 
-The star marks what a page cannot know. A screen can still leave out a picture that came in time. A Mac with two screens does so in spells, about one in six seconds over some minutes and up to one a second in the worst of them. A small program on the same Mac can tell, and [screen.js](screen.js) listens to it. [Start it](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) and open the viewer once with `#sync=screen`. Then the star goes, and the line counts the skips of the screen too. Without the program nothing is asked or sent. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
+The star marks what a page cannot know. A screen can still leave out a picture that came in time. A Mac with two screens does so in spells, about one in six seconds over some minutes and up to one a second in the worst of them. A small program on the same Mac can tell, and [screen.js](meter/screen.js) listens to it. [Start it](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) and open the viewer once with `#sync=screen`. Then the star goes, and the line counts the skips of the screen too. Without the program nothing is asked or sent. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
 
 ## Three small experiments
 
 `npm test` pins the lists of patterns and projections, so a new one belongs in [viewer.test.js](test/viewer.test.js) too.
 
-**Add a pattern.** Create a module in [prints/](prints/), import it in [patterns.js](patterns.js) and add it to the `prints` array. The layer list and the links read that array.
+**Add a pattern.** Create a module in [prints/](prints/), import it in [patterns.js](prints.js) and add it to the `prints` array. The layer list and the links read that array.
 
 ```js
 export default {
@@ -250,7 +250,7 @@ The first estimate that fits wins. The flow of the landing pattern is 226 texels
 
 ## What one frame records
 
-[frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the instants, the clock and the marks from that record and attaches the drawing buffer, the grids of the fluid and the work of the graphics card. [skips.js](skips.js) adds how long the picture before stood, what was lost and why. The status bar, the next choice of instants and the episodes read that same record.
+[frame.js](viewer/picture.js) turns the camera path and selected field into one record. [render.js](render.js) reads the instants, the clock and the marks from that record and attaches the drawing buffer, the grids of the fluid and the work of the graphics card. [skips.js](meter/skips.js) adds how long the picture before stood, what was lost and why. The status bar, the next choice of instants and the episodes read that same record.
 
 Inspect `mini.frame()` in the console. `step` is how many pixels the picture went, and `exposure` has the length of its blur in `pixels` and its number of `samples`, which equals the number of `views`. `work.ms`, the time on the graphics card, and `taken.ms`, how late in its frame the browser had the picture, come two or three pictures later, so keep the record and look again. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes`, the widths of the whole atlas of the flow and of the ink, and `solved`. `watched` says whether the screen has a word too. `mini.episodes()` shows recent completed episodes.
 

@@ -1,5 +1,5 @@
 import { mod, range } from '../math.js';
-import { evaluator } from './words.js';
+import { evaluator } from '../words.js';
 
 // A generator permutes n inks and moves a clock of m ticks,
 // (ink, tick) → (p[ink], t ± tick). With r = 1 the clock runs backwards

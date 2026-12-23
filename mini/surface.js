@@ -1,10 +1,10 @@
 // Compile a Conway signature, with its optional parameters, into one cell of
 // the tiling, the walls around it and the group they generate.
-import { rebase } from './geometry.js';
+import { rebase } from './fold.js';
 import { spaces, total } from './math.js';
 import { placesOf } from './names.js';
-import { parseSignature } from './signature.js';
-import { presentation } from './solver/presentation.js';
+import { parseSignature } from './surface/signature.js';
+import { presentation } from './surface/presentation.js';
 import { cell, observerAt, orbit } from './surface/cell.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { sphere } from './surface/sphere.js';

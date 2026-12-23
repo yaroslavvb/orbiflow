@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../mini/catalog.js';
 import { surface } from '../mini/surface.js';
-import { apply, kernel, rebase } from '../mini/geometry.js';
+import { apply, kernel, rebase } from '../mini/fold.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 

@@ -1,12 +1,12 @@
 // Hyperbolic surfaces are glued from pairs of pants. The cuts between them
 // have the Fenchel–Nielsen lengths and twists of the link, or usual ones.
 import { flip, mul, rotation, TAU } from '../math.js';
-import { planFor } from './pants/plan.js';
-import { assemble } from './pants/pieces.js';
-import { H, slide } from './pants/plane.js';
-import { basepoint, dirichlet, loops } from './pants/group.js';
-import { anchors, views } from './pants/frames.js';
-import { cutsOf } from './pants/cuts.js';
+import { planFor } from './hyperbolic/plan.js';
+import { assemble } from './hyperbolic/pieces.js';
+import { H, slide } from './hyperbolic/plane.js';
+import { basepoint, dirichlet, loops } from './hyperbolic/group.js';
+import { anchors, views } from './hyperbolic/frames.js';
+import { cutsOf } from './hyperbolic/cuts.js';
 
 // The three open tubes have no pair of pants. Treat a tube as one piece,
 // glued to itself by motions along its axis. With a single funnel stand off

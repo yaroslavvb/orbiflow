@@ -1,6 +1,6 @@
-import { PERIOD } from '../clock.js';
-import { touch } from '../compute.js';
-import { clamp, gcd, mod, range } from '../math.js';
+import { PERIOD } from '../../clock.js';
+import { touch } from '../../compute.js';
+import { clamp, gcd, mod, range } from '../../math.js';
 import { atlas, evaluate, seams, stencils } from './stencils.js';
 
 // An incompressible fluid on the orbifold. Its source is GLSL with a function

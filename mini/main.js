@@ -1,16 +1,16 @@
 import { ahead, handover, pacing } from './timing.js';
-import { account } from './skips.js';
-import { witness } from './screen.js';
+import { account } from './meter/skips.js';
+import { witness } from './meter/screen.js';
 import { input } from './input.js';
-import { decode, encode, update } from './view.js';
+import { decode, encode, update } from './viewer/state.js';
 import { camera } from './camera.js';
 import { renderer } from './render.js';
-import { shell } from './ui/shell.js';
+import { shell } from './ui.js';
 import { compute } from './compute.js';
 import { sampling } from './shutter.js';
-import { frame } from './frame.js';
-import { telemetry } from './telemetry.js';
-import { prints } from './patterns.js';
+import { frame } from './viewer/picture.js';
+import { telemetry } from './meter/telemetry.js';
+import { prints } from './prints.js';
 
 const canvas = document.querySelector('canvas');
 const state = {};

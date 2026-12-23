@@ -2,7 +2,7 @@
 // bar and the shutter read the same pictures. Whatever nobody measured is left
 // out, for a zero would read as a good result.
 import { destination, token } from './delivery.js';
-import { total } from './math.js';
+import { total } from '../math.js';
 
 const systems = { iOS: /iPhone/, Android: /Android/, macOS: /Mac/, Windows: /Windows/, Linux: /Linux/ };
 const browsers = { Edge: /Edg/, Firefox: /Firefox|FxiOS/, Chrome: /Chrome|CriOS/, Safari: /Safari/ };

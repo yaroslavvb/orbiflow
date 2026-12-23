@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { account } from '../mini/skips.js';
-import { telemetry } from '../mini/telemetry.js';
-import { transport as createTelemetryTransport } from '../mini/delivery.js';
+import { account } from '../mini/meter/skips.js';
+import { telemetry } from '../mini/meter/telemetry.js';
+import { transport as createTelemetryTransport } from '../mini/meter/delivery.js';
 import { SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY } from '../src/skip-log-format.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compute } from '../mini/compute.js';
-import { frame } from '../mini/frame.js';
+import { frame } from '../mini/viewer/picture.js';
 import { sampling } from '../mini/shutter.js';
-import { prints } from '../mini/patterns.js';
+import { prints } from '../mini/prints.js';
 import { charts } from '../mini/charts.js';
 import { mod, range } from '../mini/math.js';
-import { decode, update } from '../mini/view.js';
+import { decode, update } from '../mini/viewer/state.js';
 
 test('each registered view and pattern supplies one exposure to its visible layers', () => {
   const example = { H:'*642', E:'**', S:'*532' };

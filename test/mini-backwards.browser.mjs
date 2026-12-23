@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
-import { apply, dot, inv } from '../mini/geometry.js';
+import { apply, dot, inv } from '../mini/fold.js';
 import { range } from '../mini/math.js';
-import { prints } from '../mini/patterns.js';
-import { decode, update } from '../mini/view.js';
+import { prints } from '../mini/prints.js';
+import { decode, update } from '../mini/viewer/state.js';
 import { clock } from './mini-clock.mjs';
 
 const views = [

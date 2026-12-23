@@ -1,9 +1,9 @@
 // Every feature of a surface carries jets. A jet starts beside its feature and
 // blows away from it, so a corner wears a flower and a cone a pinwheel.
-import { rebase } from '../geometry.js';
-import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../math.js';
-import { fixes } from '../names.js';
-import { recolors } from '../palette.js';
+import { rebase } from '../../fold.js';
+import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../../math.js';
+import { fixes } from '../../names.js';
+import { recolors } from '../../palette.js';
 
 // The jets for a given radius of the nozzles.
 function layout({ G, kind, cost, walls, features }, tc, radius) {

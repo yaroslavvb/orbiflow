@@ -1,5 +1,5 @@
 import { chartShader } from './charts.js';
-import { folding } from './geometry.js';
+import { folding } from './fold.js';
 import { apply, mul, transpose } from './math.js';
 import { gpu } from './render/gpu.js';
 import signs from './render/marks.js';

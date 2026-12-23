@@ -5,13 +5,13 @@ import { DEVICES } from '../tools/lib/devices.mjs';
 import { input } from '../mini/input.js';
 import { camera } from '../mini/camera.js';
 import { charts, chartShader } from '../mini/charts.js';
-import { apply, dot, kernel, mul } from '../mini/geometry.js';
-import { copiesOf, nozzles } from '../mini/prints/nozzles.js';
+import { apply, dot, kernel, mul } from '../mini/fold.js';
+import { copiesOf, nozzles } from '../mini/prints/jets/nozzles.js';
 import { shutter } from '../mini/shutter.js';
 import { catalog } from '../mini/catalog.js';
 import { surface } from '../mini/surface.js';
-import { solve } from '../mini/symmetry.js';
-import { decode, encode, update } from '../mini/view.js';
+import { solve } from '../mini/time-color.js';
+import { decode, encode, update } from '../mini/viewer/state.js';
 
 const fields = [{ id:'jets' }];
 const load = hash => update({},decode(hash),fields);

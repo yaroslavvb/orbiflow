@@ -1,11 +1,11 @@
-import { catalog, famous } from '../catalog.js';
-import { fullLink } from '../view.js';
-import { paceCard, placeList, viewCard } from './cards.js';
-import { each, el, refresh } from './elements.js';
-import { icon } from './icons.js';
-import { hold, panels } from './panels.js';
-import { solver } from './solver.js';
-import './style.css';
+import { catalog, famous } from './catalog.js';
+import { fullLink } from './viewer/state.js';
+import { paceCard, placeList, viewCard } from './ui/cards.js';
+import { each, el, refresh } from './ui/elements.js';
+import { icon } from './ui/icons.js';
+import { hold, panels } from './ui/panels.js';
+import { solver } from './ui/time-color.js';
+import './ui/style.css';
 
 const curvatures = { H: 'Hyperbolic', E: 'Euclidean', S: 'Spherical' };
 const books = { E: ['Wallpaper', 'bricks'], S: ['Spherical', 'globe'], H: ['Hyperbolic', 'disc'] };

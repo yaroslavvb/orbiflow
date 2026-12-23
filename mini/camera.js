@@ -1,6 +1,6 @@
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
-import { rebase } from './geometry.js';
+import { rebase } from './fold.js';
 import { I3, ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, sum } from './math.js';
 import { shutter } from './shutter.js';
 

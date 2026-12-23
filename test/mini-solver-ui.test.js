@@ -4,9 +4,9 @@ import { catalog } from '../mini/catalog.js';
 import { dot, near } from '../mini/math.js';
 import marks from '../mini/render/marks.js';
 import { surface } from '../mini/surface.js';
-import { inBasis, solve } from '../mini/symmetry.js';
-import { apply, colorAt, compose, kernel, rebase } from '../mini/geometry.js';
-import { decode, encode, update } from '../mini/view.js';
+import { inBasis, solve } from '../mini/time-color.js';
+import { apply, colorAt, compose, kernel, rebase } from '../mini/fold.js';
+import { decode, encode, update } from '../mini/viewer/state.js';
 import { valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcImages } from '../src/tc-store.js';
 

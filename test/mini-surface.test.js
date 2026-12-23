@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { apply3, dot3, invIso } from '../src/tc-group.js';
 import { catalog } from '../mini/catalog.js';
 import { surface } from '../mini/surface.js';
-import { solve } from '../mini/symmetry.js';
-import { det, I3, kernel, mul } from '../mini/geometry.js';
-import { paths } from '../mini/paths.js';
+import { solve } from '../mini/time-color.js';
+import { det, I3, kernel, mul } from '../mini/fold.js';
+import { paths } from '../mini/surface/paths.js';
 import { TC_PERIOD } from '../src/tc-store.js';
 import { FRIEZE_INFO, WALLPAPER_INFO, parseSignature } from '../src/signature.js';
 

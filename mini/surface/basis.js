@@ -3,7 +3,7 @@
 // and every relation can be read in either set of coordinates.
 import { I3, matDiff, mul } from '../math.js';
 import { describeIso } from '../motions.js';
-import { evaluator, letterName, reverse, substitute } from './words.js';
+import { evaluator, letterName, reverse, substitute } from '../words.js';
 
 const isometries = (G, gens) =>
   evaluator(

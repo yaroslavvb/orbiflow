@@ -1,12 +1,12 @@
 // A link, and the view that it describes. The view holds every choice by its
 // id, beside the object which that id stands for on the current surface.
-import { charts, tune, zoomRange } from './charts.js';
-import { roundRate } from './clock.js';
-import { colorAt, kernel } from './geometry.js';
-import { range } from './math.js';
-import { bearing, paths } from './paths.js';
-import { surface } from './surface.js';
-import { solve } from './symmetry.js';
+import { charts, tune, zoomRange } from '../charts.js';
+import { roundRate } from '../clock.js';
+import { colorAt, kernel } from '../fold.js';
+import { range } from '../math.js';
+import { bearing, paths } from '../surface/paths.js';
+import { surface } from '../surface.js';
+import { solve } from '../time-color.js';
 
 // A link names a surface, or opens the landing pattern. A setting that it
 // leaves out has its usual value.

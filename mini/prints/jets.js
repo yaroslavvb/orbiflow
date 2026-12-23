@@ -1,7 +1,7 @@
 import { jetPalette } from '../palette.js';
-import { fluid } from './fluid.js';
-import { copiesOf, nozzles } from './nozzles.js';
-import { atlas } from './stencils.js';
+import { fluid } from './jets/fluid.js';
+import { copiesOf, nozzles } from './jets/nozzles.js';
+import { atlas } from './jets/stencils.js';
 
 // A jet mixes the two tones of its ink with white. A single atlas page
 // holds the mixture. With a page for each ink, the display mixes them.

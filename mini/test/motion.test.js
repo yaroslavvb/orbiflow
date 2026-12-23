@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pacing } from '../timing.js';
-import { account } from '../skips.js';
-import { witness } from '../screen.js';
+import { account } from '../meter/skips.js';
+import { witness } from '../meter/screen.js';
 import { stopwatch } from '../render/stopwatch.js';
 import { sampling } from '../shutter.js';
 import { contacts } from '../input/contacts.js';

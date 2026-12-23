@@ -1,9 +1,9 @@
 // A Time + Color assignment. Each generator acts on a palette and a clock.
 // The link keeps the chosen generating set, the renderer the standard one.
-import { wallActions } from './geometry.js';
+import { wallActions } from './fold.js';
 import { range } from './math.js';
-import { action, columnsOf, imagesOf, verify } from './solver/actions.js';
-import { fill, rowsOf } from './solver/offsets.js';
+import { action, columnsOf, imagesOf, verify } from './time-color/actions.js';
+import { fill, rowsOf } from './time-color/offsets.js';
 
 // A link spells an assignment in parts. In g1_p4.1032.0213.2310_t2.r1.1.0 the
 // second generating set permutes four inks and shifts a clock of two ticks,

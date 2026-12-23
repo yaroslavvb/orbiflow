@@ -1,7 +1,7 @@
 // Run with node test/mini-view.browser.mjs --probe after building Orbiflow Mini.
 import assert from 'node:assert/strict';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
-import { prints } from '../mini/patterns.js';
+import { prints } from '../mini/prints.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 async function probe() {

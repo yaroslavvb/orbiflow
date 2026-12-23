@@ -1,7 +1,7 @@
-import { PERIOD } from './clock.js';
-import { TAU, apply, azimuth, compose, dot, horo, inv, mul, rotation, sum, times } from './math.js';
-import { describeIso } from './motions.js';
-import { fixes, numbered, pointOf } from './names.js';
+import { PERIOD } from '../clock.js';
+import { TAU, apply, azimuth, compose, dot, horo, inv, mul, rotation, sum, times } from '../math.js';
+import { describeIso } from '../motions.js';
+import { fixes, numbered, pointOf } from '../names.js';
 
 // A dial angle is measured in the viewer's frame, after any pan or turn.
 export const bearing = ({ G, scale }, degrees) => ({

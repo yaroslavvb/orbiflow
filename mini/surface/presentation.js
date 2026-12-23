@@ -3,7 +3,7 @@
 // away the letters which are products of simpler motions.
 import { TAU, apply, clamp, matDiff, minus } from '../math.js';
 import { smallerBasis } from './basis.js';
-import { letterName, reverse, substitute } from './words.js';
+import { letterName, reverse, substitute } from '../words.js';
 
 // The same preference order is used for names and links in every geometry.
 // A mirror sorts before a turn, a higher order before a lower one, and a

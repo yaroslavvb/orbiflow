@@ -10,9 +10,9 @@ import { camera } from '../mini/camera.js';
 import { catalog } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { input } from '../mini/input.js';
-import { inv, mul, rotation } from '../mini/geometry.js';
-import { parseSignature } from '../mini/signature.js';
-import { decode, encode, update } from '../mini/view.js';
+import { inv, mul, rotation } from '../mini/fold.js';
+import { parseSignature } from '../mini/surface/signature.js';
+import { decode, encode, update } from '../mini/viewer/state.js';
 
 const change = (state,patch) => update(state,patch,[{id:'jets'}]);
 const load = hash => change({},decode(hash));

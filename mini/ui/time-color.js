@@ -4,10 +4,10 @@
 import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
-import { imagesOf } from '../solver/actions.js';
-import { canShift, nearest, openOffsets, redivide, rowsOf } from '../solver/offsets.js';
-import { choicesFor, cycles, repair } from '../solver/permutations.js';
-import { inBasis } from '../symmetry.js';
+import { imagesOf } from '../time-color/actions.js';
+import { canShift, nearest, openOffsets, redivide, rowsOf } from '../time-color/offsets.js';
+import { choicesFor, cycles, repair } from '../time-color/permutations.js';
+import { inBasis } from '../time-color.js';
 import { el, neighbor } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
