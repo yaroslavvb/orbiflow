@@ -25660,16 +25660,16 @@ How far a reversed copy is from the mirrored film of its neighbor, in levels of 
 
 | View | Before | Now | The full app |
 | --- | ---: | ---: | ---: |
-| `*442` `t2.0.0.r0` | 42.5 | .3 | 2.6 |
-| the same with two inks | 44.4 | .9 | 4.4 |
-| `*642` `t2.0.0.r1` | 44.5 | 1.3 | 7.9 |
-| `*642` `c2.0.0.1_t2.r0.0.1` | 39.0 | .8 | 4.2 |
-| `*632` `g1_c2.0.0_t2.r0.0` | 47.9 | .5 | 3.2 |
-| `**` `t2.0.r0.0` | 58.8 | .4 | 3.7 |
-| `*2222` with two inks | 59.9 | 1.6 | 8.9 |
-| `o` `t2.0.r0` | 49.5 | .4 | 3.5 |
+| `*442` `t2.0.0.r0` | 42.5 | .2 | 2.6 |
+| the same with two inks | 44.4 | .8 | 4.4 |
+| `*642` `t2.0.0.r1` | 44.5 | 1.2 | 7.9 |
+| `*642` `c2.0.0.1_t2.r0.0.1` | 39.0 | .6 | 4.2 |
+| `*632` `g1_c2.0.0_t2.r0.0` | 47.9 | .4 | 3.2 |
+| `**` `t2.0.r0.0` | 58.8 | .2 | 3.7 |
+| `*2222` with two inks | 59.9 | 1.4 | 8.9 |
+| `o` `t2.0.r0` | 49.5 | .2 | 3.5 |
 
-Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slides, where the copies are small and hard to read. The best fit falls exactly on the moment that the symmetry asks for, everywhere.
+Over the 110 surfaces where it can be measured the middle is .9, nine in ten are within 3.8, and the worst is 10.0, on `o**`, where the copies are small and hard to read. On the other four, `*`, `x`, `22` and `ooooooo`, too little of two copies is in sight. The best fit falls exactly on the moment that the symmetry asks for, everywhere.
 
 **What was wrong.** The solver, the walls, the clock of each copy and the Clocks print were right, tried on 126 surfaces against brute force. Only the fluid was not. That was the full app's first design too, on 19 Dec, and he turned it down within minutes.
 
