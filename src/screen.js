@@ -7,6 +7,16 @@ const BEAT_MS = 2000;                                     // (no beat for this l
 
 const LOOPBACK = 'http://127.0.0.1:';                     // (this computer, and the only address the page ever makes)
 /**
+ * Whether a visit listens when its address says nothing of the screen. `kept` is what this browser was last told:
+ * '1' to listen, '0' not to. Told nothing, his own Macs listen (his word, 23 Dec 2026), in Chrome: the helper runs on
+ * a Mac, and Safari does not let a secure page reach it.
+ */
+export function screenByDefault({ kept = null, owner = false, ua = '', touch = 0 } = {}) {
+  if (kept !== null) return kept === '1';
+  return owner && /Macintosh/.test(ua) && /Chrome\//.test(ua) && !(touch > 1);
+}
+
+/**
  * A helper's address on this computer, from a port number or from http://127.0.0.1:PORT (or localhost). Anything
  * else is refused: the page asks no other machine.
  */

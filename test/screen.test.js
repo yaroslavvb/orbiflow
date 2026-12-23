@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createScreenLink, pickDisplay, createClockMap, screenUrlOf, SCREEN_URL } from '../src/screen.js';
+import { createScreenLink, pickDisplay, createClockMap, screenUrlOf, screenByDefault, SCREEN_URL } from '../src/screen.js';
 
 const DELL = { id: 2, name: 'DELL U3219Q', x: 0, y: 0, w: 3008, h: 1692, hz: 60, main: true, builtin: false, of: 2, watching: true };
 const LAPTOP = { id: 1, name: 'Built-in Retina Display', x: 618, y: 1692, w: 1728, h: 1117, hz: 60, main: false, builtin: true, of: 2, watching: true };
@@ -246,4 +246,15 @@ test('only fresh witnesses on the current display count, including unplug, wake 
   held(2);
   assert.equal(heard.length, 3);
   link.set(false);
+});
+
+test('his Macs listen without being asked, in Chrome, until told not to', () => {
+  const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/159.0 Safari/537.36';
+  assert.equal(screenByDefault({ owner: true, ua }), true);
+  assert.equal(screenByDefault({ owner: false, ua }), false);
+  assert.equal(screenByDefault({ kept: '0', owner: true, ua }), false);
+  assert.equal(screenByDefault({ kept: '1', owner: false, ua }), true);
+  assert.equal(screenByDefault({ owner: true, ua: 'Macintosh Version/27.0 Safari/605.1.15' }), false);
+  assert.equal(screenByDefault({ owner: true, ua: 'Linux; Android 16 Chrome/159.0' }), false);
+  assert.equal(screenByDefault({ owner: true, ua, touch: 5 }), false);
 });

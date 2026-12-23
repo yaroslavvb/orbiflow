@@ -26443,3 +26443,15 @@ to three questions: should a cut-open 2222 unfold toward the front (his note of 
 - **A fault met on the way, on the page before as well:** a tap on a cross-cap took a length of its shape for a mirror corner, so on `××××` the second tap undid the first and no cut could be chosen on the figure.
 
 **Left.** `32×`, `∗2×`, `2××` and their like have no tile to wear and stay bare. A surface that is whole until he takes the scissors (o2223) is bare under them, as before. The balls of the sphere (532, 332) and the painted figures open as they did; which side their flaps come from was not measured. **Not tried.** His devices, Safari; 77 of 360 browser sections ran, on Linux with WebGL drawn in software: none fails that main passes; the five nearest ran again on the M5's own graphics, 87 checks of 87. Stills at the size of the Pixel 10 and of his laptop, in the dark theme; none at the iPad's size, none in the light theme. **Waiting for his look** · the Pixel 10: [his 2222](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&print=quotient&marks=0&eye=1.206_0.385_1_1.087&sv=pillow&tab=surface&unf=0.3); [××××, to cut](https://yaroslavvb.github.io/orbiflow/#k=xxxx&tab=surface); [∗3333](https://yaroslavvb.github.io/orbiflow/#k=*3333&tab=surface).
+
+## Wed 23 Dec 2026, typed · The screen's own count is on by default on his Macs · Hub #543
+
+His words, typed to a session: *"I added a change to orbiflow mini, somethign like change something like sync_gpu=1 parameter, that text that drops, can you make that the default for all of my devices, also impliment it in main orbiflow"*. Read as `#sync=screen`, the one word of the address that takes the star off the top line.
+
+**The class:** a setting he turned on by the address should be on for him without it.
+
+**Built.** In Orbiflow and Orbiflow Mini a visit listens to the helper of `tools/frame-truth` without being asked when the browser is one of his (`OWNER_DEVICE_IDS`), on a Mac, in Chrome. `#sync=noscreen` stops it and is now kept as "off" in both (Mini kept nothing of it before). Phones and iPads have no helper, and Safari cannot reach one. Mini has its own copy of the ids, held to the full app's by a test.
+
+By principle: 0, both apps, and Mac, iPad, phone and Safari in the unit cases. 10, the meter gains the screen's skips on his Macs.
+
+**Not tried.** His own browsers: Chrome asks once for each site before a page may reach the helper, and the Spacesheep space's frame may not be allowed to ask. A Mac whose browser id is not in the list. **Waiting for his look** · Chrome on the M5, with the helper running: [Orbiflow](https://yaroslavvb.github.io/orbiflow/) and [Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), where the line should read `60 fps` with no star.

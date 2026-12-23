@@ -9,7 +9,7 @@ import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
-import { createScreenLink } from './screen.js';
+import { createScreenLink, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
@@ -515,15 +515,17 @@ export function createPageMeter(deps) {
   /** Listen to the helper, or stop; `keep` writes it down for this browser's next visit (never for a helper at an address of its own: the checks'). */
   function setScreenWatch(on, { keep = true, url = null } = {}) {
     const ok = screenLink.set(on, url);
-    if (ok && keep && !url) { try { if (on) localStorage.setItem(SCREEN_KEY, '1'); else localStorage.removeItem(SCREEN_KEY); } catch { /* a page that may keep nothing still listens */ } }
+    if (ok && keep && !url) { try { localStorage.setItem(SCREEN_KEY, on ? '1' : '0'); } catch { /* a page that may keep nothing still listens */ } }
     return ok;
   }
 
   function initScreenWatch() {
-    let kept = false;
-    try { kept = localStorage.getItem(SCREEN_KEY) === '1' || localStorage.getItem('fn-sync-screen') === '1'; } catch { /* nothing kept */ }
-    if (syncCfg.screen !== null) setScreenWatch(syncCfg.screen);
-    else if (kept) setScreenWatch(true, { keep: false });
+    let kept = null;
+    try { kept = localStorage.getItem(SCREEN_KEY) ?? localStorage.getItem('fn-sync-screen'); } catch { /* nothing kept */ }
+    if (syncCfg.screen !== null) return setScreenWatch(syncCfg.screen);
+    const nav = globalThis.navigator || {};
+    const by = { kept, owner: OWNER_DEVICE_ID_SET.has(visitor.deviceId), ua: nav.userAgent, touch: nav.maxTouchPoints };
+    if (screenByDefault(by)) setScreenWatch(true, { keep: false });
   }
 
   /** What the page was doing in the frame just drawn, for a frame that took long (vsync.js keeps it with the frame). */

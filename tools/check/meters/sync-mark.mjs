@@ -486,7 +486,7 @@ section('sync mark', async () => {
   }
 
   if (fake) {
-    // the address: sync=screen asks (and is kept for the browser's next visit), sync=noscreen forgets. The helper's
+    // the address: sync=screen asks (and is kept for the browser's next visit), sync=noscreen stops it. The helper's
     // usual address is asked then, where nothing may be listening: the page says so and goes on.
     const { ctx: ac, page: A } = await open({ viewport: { width: 1280, height: 800 } }, HIS + '&sync=screen', true, true);
     await rest(A);
@@ -498,7 +498,7 @@ section('sync mark', async () => {
     await A.evaluate(() => { location.hash = location.hash.replace(/&?sync=[a-z]+/, '') + '&sync=noscreen'; });
     await A.waitForTimeout(400);
     const a2 = await A.evaluate(() => ({ ...window.orbiflow.sync.get(), kept: localStorage.getItem('orbiflow-sync-screen') }));
-    ok(a2.screen.asked === false && a2.screen.state === 'off' && a2.kept === null, 'sync=noscreen forgets it', `(${a2.screen.state}, asked ${a2.screen.asked}, kept ${a2.kept})`);
+    ok(a2.screen.asked === false && a2.screen.state === 'off' && a2.kept === '0', 'sync=noscreen stops it, and that is kept', `(${a2.screen.state}, asked ${a2.screen.asked}, kept ${a2.kept})`);
     await ac.close();
     // a helper that goes away: no ring, the count stays, and the page asks again by itself, less and less often
     const { ctx: gc, page: Gp } = await open({ viewport: { width: 1280, height: 800 } }, HIS, true, true);

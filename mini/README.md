@@ -173,7 +173,7 @@ In Chrome a picture is drawn right after the browser has taken the last one, so 
 
 `60 fps* · 0 skips` comes from one account. While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. Three witnesses say when a picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides.
 
-The star marks what a page cannot know. A screen can still leave out a picture that came in time, above all on a Mac with two of them. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can tell. Start it and open the viewer once with `#sync=screen`, and the star goes. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
+The star marks what a page cannot know. A screen can still leave out a picture that came in time, above all on a Mac with two of them. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can tell. Start it, and the star goes: your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
 
 Only the two published pages report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
 

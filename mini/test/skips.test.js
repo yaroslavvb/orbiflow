@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compute } from '../compute.js';
 import { total } from '../math.js';
-import { witness } from '../meter/screen.js';
+import { OWNER_DEVICE_IDS } from '../../src/skip-log-format.js';
+import { own, witness } from '../meter/screen.js';
 import { account } from '../meter/skips.js';
 import { stopwatch } from '../render/stopwatch.js';
 import { sampling } from '../shutter.js';
@@ -396,4 +397,31 @@ test('the page listens to the screen that it is on, once it may', async () => {
   const before = sources.length;
   await screen.listen();
   assert.equal(sources.length, before + 1);
+});
+
+test('his Macs listen untold, and sync=noscreen is kept', async () => {
+  const opened = [];
+  class EventSource {
+    constructor(address) {
+      opened.push(address);
+    }
+    close() {}
+  }
+  const userAgent = 'Macintosh AppleWebKit Chrome/159.0';
+  const kept = new Map([['fn.skipLog.deviceId', own[0]]]);
+  const localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  async function visit(more = '') {
+    const permissions = { query: async () => ({ state: 'granted' }) };
+    const location = { href: 'https://example.org/#k=642' + more };
+    const env = { location, localStorage, EventSource, document: {}, performance };
+    witness(() => {}, { ...env, navigator: { userAgent, permissions } });
+    await new Promise(setImmediate);
+    return opened.splice(0).length;
+  }
+  assert.equal(await visit(), 1);
+  assert.equal(await visit('&sync=noscreen'), 0);
+  assert.equal(await visit(), 0);
+  assert.equal(await visit('&sync=screen'), 1);
+  assert.equal(await visit(), 1);
+  assert.deepEqual(own, OWNER_DEVICE_IDS);
 });
