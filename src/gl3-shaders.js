@@ -3,6 +3,7 @@
 
 import { MAXE } from './gl3-figure.js';
 import { PRINTED_FRAGMENT } from './gl3-printed.js';
+import { SKIN_GLSL } from './skin-shaders.js';
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
 import { ROLL_VERTEX } from './torus-unfold.js';
 import { GLSL_HEAD } from './gl-utils.js';
@@ -94,11 +95,20 @@ vec4 torusInk(vec2 uv) {
 ${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr: '0.2' })}
   return mix(resCol, linearInk, smoothstep(0.9, 1.35, footprint));
 }`;
-export const patchFragment = printed => `${GLSL_HEAD}in vec3 vN; in vec3 vWorld; in vec4 vCol; in vec2 vT; out vec4 o;
+// (skinned: the torus wears a print that is a rule, skin-shaders.js. A program of its own, made when it first does: the
+// figure's own is made as the page opens)
+const TORUS_SKIN = `
+#define SKIN_FOLD_ALONE
+${SKIN_GLSL}
+vec4 torusSkin(vec2 uv) {
+  vec3 q = skinAt(uv);
+  return skinInk(q, dFdx(q), dFdy(q));
+}`;
+export const patchFragment = (printed, skinned = false) => `${GLSL_HEAD}in vec3 vN; in vec3 vWorld; in vec4 vCol; in vec2 vT; out vec4 o;
 uniform highp sampler2D uTorus;
 uniform vec4 uRoll;
-${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}
 ${FS_COMMON}
+${printed ? PRINTED_FRAGMENT : TORUS_FRAGMENT}${skinned ? TORUS_SKIN : ''}
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
@@ -112,7 +122,7 @@ void main() {
   if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
-    vec4 tile = ${printed ? 'texture(uTorus, sampleAt(vCol.rg))' : 'torusInk(vCol.rg)'};
+    vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
     bool front = ${printed ? '(uCopies || uSheet) ? uFrame.z < 0.5 : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
     base = mix(front ? uFront : uBack, tile.rgb, tile.a);
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
@@ -122,7 +132,7 @@ void main() {
     float edge = pow(1.0 - clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0), 2.5);
     float dark = 1.0 - smoothstep(0.07, 0.45, max(base.r, max(base.g, base.b)));
     lit += vec3(0.65, 0.83, 1.0) * tile.a * dark * (0.055 * max(dot(n, uLight), 0.0) + 0.21 * edge);
-    o = vec4(mix(lit, base, 1.0 - uRoll.y), 1.0);
+    o = vec4(mix(lit, base, 1.0 - uRoll.y), 1.0)${printed ? '*printed' : ''};
     return;
   }
   else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }

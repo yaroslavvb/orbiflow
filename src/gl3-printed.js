@@ -4,9 +4,13 @@
 // exposure and material (gl3.js).
 import { axesOf, qconj, qpow, qmul, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
-import { mul as product } from './hyp.js';
+import { I3, inv, mul as product } from './hyp.js';
+import { inv3, smooth } from './gl-math.js';
 import { printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
+import { chartGeom, viewRadius } from './chart.js';
+import { SKIN_GLSL } from './skin-shaders.js';
+import { liftOf, skinParts, skinStart } from './skin-print.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 // Turn the band so the jet near its seam is visible from the start.
@@ -61,13 +65,17 @@ export const PRINTED_VERTEX = `
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
 layout(location=2) in vec2 aUV;
+layout(location=3) in vec3 aPlace;
 uniform mat4 uVP;
-uniform mat3 uAxes, uPlace, uSource;
+uniform mat3 uAxes, uPlace, uSource, uNearest;
 uniform vec4 uFrame;
 uniform float uShiftX;
 uniform bool uSheet, uCopies;
 uniform float uDepth;
 out vec3 vN; out vec3 vWorld; out vec4 vCol; out vec2 vT;
+// The place in the flat picture; and as a vector, for a print that is a rule (skin-shaders.js): once for how it changes from
+// pixel to pixel, and once taken inside the triangle, where a pixel on its edge has its middle outside.
+out vec2 vPic; out vec3 vPlace; centroid out vec3 vInside;
 
 // Transforms arrive in row-major order. Homogeneous coordinates avoid
 // division by 1-r² near the rim of the Poincaré disc.
@@ -81,17 +89,27 @@ void main() {
   vT = vec2(0., 6.);
   vN = vec3(0.,0.,1.);
   vWorld = vec3(0.);
+  vPlace = vInside = vec3(0.,0.,1.);
   if (uSheet) {
     vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
     gl_Position = vec4(p,0.,1.);
-    vCol = vec4((p - vec2(uShiftX, 0.))/uFrame.xy,0.,1.);
+    vPic = (p - vec2(uShiftX, 0.))/uFrame.xy;
+    vCol = vec4(vPic,0.,1.);
     return;
   }
-  vCol = vec4(project(aUV, uSource), 0., 1.);
+  // Where the print is read, a picture of it: where the place lies in it; and where the copy of it does that stands nearest the
+  // picture's middle (printed-near.js), which comes as a vector, in the frame of the hexagon it lies in.
+  vec3 near = aPlace*uNearest;
+  vCol = vec4(project(aUV, uSource), near.xy/(near.z + 1.));
   if (uCopies) {
-    gl_Position = vec4(project(aUV, uPlace)*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
+    vPic = project(aUV, uPlace);
+    gl_Position = vec4(vPic*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
     return;
   }
+  // (a triangle's inside is a mix of its corners' vectors: a line of the pattern stays straight in it. A mix of their places
+  // in the disc would bend it)
+  vPic = aUV;
+  vPlace = vInside = aPlace;
   vWorld = uAxes*aPos;
   vN = uAxes*aNrm;
   vec4 p = uVP*vec4(vWorld,1.);
@@ -102,7 +120,7 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies;
 uniform mat3 uSource;
-uniform float uDiscReach;
+uniform float uDiscReach, uLens, uNear;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
   if (uSheet) {
@@ -121,8 +139,56 @@ vec2 sampleAt(vec2 p) {
       p *= min(1.0, re) / rp;
     }
   }
-  return vec2(0.5) + vec2(0.47,-0.47)*p;
+  return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
+}
+${SKIN_GLSL}
+in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
+// How the place changes over a pixel, on the smooth surface that the triangles stand for. By its own tilt a triangle at a
+// crease that is seen nearly edge on has a line of the pattern broad where its neighbours have it thin, and shows a tick
+// along its side. The next pixel's ray is followed to the plane across the smooth normal, and back into the triangle's own.
+void smoothStep(inout vec3 qx, inout vec3 qy) {
+  vec3 n = normalize(vN), v = normalize(vWorld - uEye), a = dFdx(vWorld), b = dFdy(vWorld);
+  float c = dot(n, v), aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), d = aa*bb - ab*ab;
+  if (!(d > 1e-9*aa*bb)) return;
+  c = (c < 0. ? -1. : 1.)*max(abs(c), .25);
+  vec3 s = a - v*(dot(n, a)/c), t = b - v*(dot(n, b)/c);
+  vec2 k = vec2(dot(a, s), dot(b, s)), m = vec2(dot(a, t), dot(b, t));
+  k = vec2(bb*k.x - ab*k.y, aa*k.y - ab*k.x)/d; m = vec2(bb*m.x - ab*m.y, aa*m.y - ab*m.x)/d;
+  vec3 x = qx, y = qy;
+  qx = k.x*x + k.y*y; qy = m.x*x + m.y*y;
+}
+float printed = 1.;                     // how much of the pixel the print covers: less where a sheet ends
+// The print as a rule. Once the mesh lies flat, a place is read off where it stands in the picture and not off its corners,
+// so the sheet, its copies and the Pattern's own canvas after them show one picture.
+vec4 skinTile() {
+  bool flatly = uSheet || uCopies || uFrame.w == 1., disc = uSheet && uSkinK > 0.;
+  float r = length(vPic), pixel = max(1e-6, length(vec2(dFdx(r), dFdy(r))));
+  if (disc && r > 1. + 3.*pixel) discard;
+  vec3 there = flatly || uFrame.w > 0. ? skinAt(disc ? vPic*min(1., .9999/max(r, 1e-6)) : vPic) : vPlace;
+  vec3 q = skinSheet(flatly ? there : mix(vPlace, there, uFrame.w)), qx = dFdx(q), qy = dFdy(q);
+  if (flatly) {
+    vec4 c = skinInk(q, qx, qy);
+    if (disc) { c = skinRim(c.rgb, r, pixel); printed = c.a; c.a = 1.; }
+    return c;
+  }
+  smoothStep(qx, qy);
+  return skinInk(skinSheet(mix(vInside, there, uFrame.w)), qx, qy);
+}
+// The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
+// wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
+// other while it opens, where nobody sees it.
+vec4 printTile() {
+  if (uSkin > 0) return skinTile();
+  vec4 there = texture(uTorus, sampleAt(vCol.rg));
+  return uNear > 0. ? mix(there, texture(uTorus, sampleAt(vCol.ba)), uNear) : there;
 }`;
+
+/** The middle of a flat picture's corners, as a vector. */
+function middleOf(kappa, uv) {
+  const c = [0, 0, 0];
+  for (let i = 0; i < uv.length; i += 2) liftOf(kappa, uv[i], uv[i + 1]).forEach((v, k) => { c[k] += 2 * v / uv.length; });
+  return c;
+}
 
 export function createPrintPass(gl, program, unit) {
   const { p, u } = program;
@@ -162,18 +228,63 @@ export function createPrintPass(gl, program, unit) {
       gl.drawElements(gl.TRIANGLES, last.tri.length, gl.UNSIGNED_SHORT, 0);
     },
   };
-  return function draw(frame, c, w, h, common, openW = w) {
+  // A mesh in parts, its triangles sorted by part, and each part's places told in the frame of the hexagon it lies in: for a
+  // rule (skin-print.js, skinParts), or for a picture that is read off the nearest copies (printed-near.js). It stays on the
+  // card while it is the same one. `tell`: what the program is told of a part before it is drawn.
+  const parted = { made: null, tri: gl.createBuffer(), places: gl.createBuffer() };
+  function drawParts(made, corners, tell) {
+    const wide = made.tri.BYTES_PER_ELEMENT;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, parted.tri);
+    gl.bindBuffer(gl.ARRAY_BUFFER, parted.places);
+    if (parted.made !== made) {
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, made.tri, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, made.places, gl.STATIC_DRAW);
+      parted.made = made;
+    }
+    gl.enableVertexAttribArray(3);
+    made.parts.forEach((it, k) => {
+      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * (it.part ?? k) * corners);
+      tell(it);
+      gl.drawElements(gl.TRIANGLES, it.count, wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, it.first * wide);
+    });
+    gl.disableVertexAttribArray(3);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
+  }
+  /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
+  const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
+  function dress(m, shape, rule) {
+    if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
+    return dressed.made;
+  }
+  /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
+  function landing(shape, rule, i) {
+    if (landed.shape !== shape || landed.rule !== rule) Object.assign(landed, { shape, rule, starts: [] });
+    return landed.starts[i] ??= skinStart(rule, product(shape.home ?? I3, shape.copies.at(i, 1)), middleOf(rule.kappa, shape.flat.uv));
+  }
+  // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
+  // pixel; and how much nearer than at home the eye is, for the most that a line may be wide
+  return function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1 } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0;
     const f = printFrame(frame, w, h, openW);
     gl.useProgram(p); common(program);
+    // (the most that a line may be wide is the Pattern's own at the end: there it grows with the zoom, and on a wallpaper
+    // shrinks with it too. The flat tile before has the page's plain widths)
+    const e = smooth((tile - 0.8)/0.2), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
+    const worn = wear?.on, undo = f.disc ? inv : inv3;
+    wear?.look(u, px, most);
     gl.uniform1i(u.uTorus, unit);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
     gl.uniform4f(u.uFrame, f.x, f.y, +f.disc, f.face);
     if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.reach || 0);
+    if (u.uLens) gl.uniform1f(u.uLens, frame.cell?.lens || 1);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     put(u.uSource, f.read);
     if (f.full) {
+      if (worn) {
+        wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
+        if (f.disc) wear.rim(u, viewRadius(chartGeom('disc', w, h, 0, frame.zoom, openW)), px, e);
+      }
       gl.bindVertexArray(null);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
@@ -184,7 +295,13 @@ export function createPrintPass(gl, program, unit) {
     if (!copy) {
       const { r, u: up, e } = printAxes(f, c.q);
       put(u.uAxes, [...r,...up,...e]);
-      motion.draw();
+      const corners = m.uv.length / 2;
+      if (worn) drawParts(dress(m, shape, wear.rule), corners, ({ start }) => wear.from(u, start));
+      else if (frame.near) {
+        gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));
+        drawParts(frame.near, corners, ({ at }) => put(u.uNearest, product(frame.view, at)));
+        gl.uniform1f(u.uNear, 0);
+      } else motion.draw();
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;
@@ -196,8 +313,11 @@ export function createPrintPass(gl, program, unit) {
     for (let i = 0; i < copies.count; ++i) {
       const placement = copies.at(i, f.disc ? tile/0.8 : tile);
       if (!placement) continue;
-      put(u.uPlace, product(f.camera, placement));
+      const place = product(f.camera, placement);
+      put(u.uPlace, place);
       put(u.uSource, product(f.read, copies.at(i, 1)));
+      // (a copy on its way shows the ink of the place it will land on)
+      if (worn) { const { M, at, R } = landing(shape, wear.rule, i); wear.from(u, { M: product(M, undo(place)), at, R }); }
       gl.uniform1f(u.uDepth, i/copies.count);
       gl.drawElements(gl.TRIANGLES, m.tri.length, gl.UNSIGNED_SHORT, 0);
     }

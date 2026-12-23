@@ -1,0 +1,48 @@
+// plan-surface.js — the plan of the Surface: how large, by the graphics card, the pictures are that it is made from before
+// the one on the screen.
+//
+//   momentSize(gpuClass, w, h, cw, ch)   a figure that turns is drawn at several moments of the shutter's time, each in a
+//                                        picture of its own, and those are added up and laid over the canvas (blur3.js):
+//                                        how many pixels that picture has, [across, down]
+//   coatPixels(gpuClass, webkit)         a print that is a picture, and no rule (skin-print.js), is painted off the screen by
+//                                        the Pattern's own painters, on a square stage, and the figure reads it there
+//                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
+//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
+//
+// His note of Tue 22 Dec 2026, 12:04, at the laptop: "I'm looking at OOO, and when I'm rotating, the surface gets pixelated
+// a little bit, and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could
+// be improved on my laptop." A moment was drawn 800 px across at the most, whatever the screen. That was a pixel to a CSS
+// pixel when the picture was 798 wide; on his laptop it is 1582 and 1705 wide, with two device pixels to each, so in a
+// turn four screen pixels stood in one (LESSONS.md, section 2: a cap in pixels is a rule about one size of picture).
+// A card of the first class has the pixel to a CSS pixel back. (Finer costs in full and shows little: on an M4 the fastest turn
+// of oo, six moments, took 7 ms of the card at 800 px, 14 at a pixel to a CSS pixel, 20 at one and a quarter and 47 at the
+// screen's own. His laptop's card has three to four times the cores.) Where frames come late for it the picture goes back to 800 before
+// any moment is taken away, and it does in a turn so fast that a moment's own way is longer than its smear has taps for (blur3.js, the
+// guard and tooSwift).
+//
+// The card's class is the governor's (device-profile.js). A class with no line of its own has the line `any`, which is what
+// all of them had. This file imports nothing, and touches no canvas, no GL, no DOM and no clock.
+
+/** A moment's picture: how many pixels it has to a CSS pixel at the most, and how many, px, on its longer side at the most. */
+const MOMENT = Object.freeze({
+  desktop_high: Object.freeze([1, 1920]),
+  any: Object.freeze([1, 800]),
+});
+
+/**
+ * The stage off the screen is 580 CSS px on every device but a phone (page.css, .slot-small), and had two device pixels to
+ * each, where the figure on his laptop shows a unit of the plane three times as large as the stage does ("it's actually quite
+ * blurry and pixelated", 12:02 the same day). On a card of the first class it has the most now that its texture takes: fewer
+ * than the Pattern's own picture on the laptop, which that card draws when the Pattern is in front. The picture is the
+ * same, for its lines go by CSS pixels, and finer. (Not in WebKit, and so on no iPad: there a canvas goes to a texture by way
+ * of the machine's memory, in every frame that the print moves, and one such copy was measured at 6 to 8 ms of the main
+ * thread: AGENTS.md, "Safari / WebKit".)
+ */
+const COAT = Object.freeze({ desktop_high: 2048 });
+export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
+
+/** The picture of one of several moments, [across, down] in px, for a canvas of w by h px that is cw by ch CSS px: never finer than the canvas. */
+export function momentSize(gpuClass, w, h, cw = w, ch = h) {
+  const [fine, side] = MOMENT[gpuClass] || MOMENT.any, s = Math.min(fine, side / Math.max(1, cw, ch));
+  return [Math.max(2, Math.min(w, Math.round(cw * s))), Math.max(2, Math.min(h, Math.round(ch * s)))];
+}

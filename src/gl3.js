@@ -10,6 +10,9 @@
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now (null for the unpainted surface)
+//   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
+//                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
+//   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
@@ -20,9 +23,9 @@
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { calmMotion, density } from './browser.js';
+import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
-import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
+import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
 import { perf as defaultPerf } from './perf.js';
@@ -38,11 +41,13 @@ import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, finalizeStagedProgram, sizeCanvas, stageProgramSpec } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
+import { createSkinWear } from './skin-shaders.js';
+import { skinStart } from './skin-print.js';
 import { pickFeature } from './gl3-pick.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
@@ -192,7 +197,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = () => {};
+  S.setTorusTile = S.setSkin = () => {};
+  S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
@@ -202,7 +208,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0, compileJob = null;
-  let ball = null, patch = null, bead = null, progsReady = !asyncCompile;
+  let ball = null, patch = null, bead = null, skinPatch = null, wear = null, progsReady = !asyncCompile;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -211,6 +217,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let blur = null, aliasProbe = null;
   const compile = (vs, fs) => {
     const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
+    return { p: prog, u };
+  };
+  // The program that wears a print (gl3-printed.js) is a large one: the first time a machine sees it, it takes a quarter of a
+  // second to make. Where the page has its programs made beside its own work, this one is begun with the rest, and is asked for
+  // when a print is first worn.
+  const PRINT_PROGRAM = () => [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)];
+  let begun = null;
+  const printProgram = () => {
+    if (!begun) return compile(...PRINT_PROGRAM());
+    const { prog, u } = finalizeStagedProgram(gl, begun);
+    begun = null;
     return { p: prog, u };
   };
   const NOOP_GPU = () => {};
@@ -255,7 +272,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
     prevPverts = new Float32Array(3 * 4096);
     uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
-    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile });
+    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile, card: stage3GpuClass });
     aliasProbe = createSurfaceAliasProbe(gl);
     if (!asyncCompile) {
       try {
@@ -312,6 +329,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           compileJob = null;
         },
       });
+      if (!contextLost()) begun = stageProgramSpec(gl, [...PRINT_PROGRAM(), { label: 'gl3' }]);
     }
     return true;
   };
@@ -345,13 +363,27 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     request();
   };
-  let tileWidth = 0, tileHeight = 0, fluidInk = false;
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
+    tileSide = source ? source.width : 0;
     fluidInk = fluidTile(source);
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
+  /** The class of the graphics card (device-profile.js), for one who chooses the size of a picture it is handed (plan-surface.js). */
+  S.card = () => { ensureGl(); return stage3GpuClass; };
+  let skinWorld = null;
+  S.setSkin = (rule, world = null) => {
+    if (!wear && !rule) return;
+    wear ??= createSkinWear(gl);
+    if (wear.rule === rule && String(skinWorld) === String(world)) return;
+    wear.set(rule); skinWorld = world;
+    tileDirty = true;
+    request();
+  };
+  /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom) });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -387,7 +419,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = false;
     if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
-      const dpr = density();
+      const dpr = screenDensity();
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       sizeCanvas(canvas, w, h);
       rectW = rect.width; rectH = rect.height;
@@ -458,6 +490,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // meshes have different derivatives from the closed torus.
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
+  /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
+  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+    ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
     const m = cam.VP, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
@@ -581,6 +616,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
   let lastSteps = 0, lastSamples = 0;
+  let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
   /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
   function travel(a, b) {
@@ -702,8 +738,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
     printMotion = null;
     if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
-      printPass ??= createPrintPass(gl, compile(GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)), TORUS_UNIT);
-      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW);
+      printPass ??= createPrintPass(gl, printProgram(), TORUS_UNIT);
+      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
       return;
     }
     // the balls
@@ -724,12 +760,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     // the ends (cached VBO)
     if (fig.pi > 0) {
-      gl.useProgram(patch.p); common(patch);
+      const skinned = wear?.on && S.pose.model === 'torus', skin = skinned ? (skinPatch ??= compile(VS_PATCH, patchFragment(false, true))) : patch;
+      gl.useProgram(skin.p); common(skin);
       if (first) {
-        gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
-        gl.uniform1i(patch.u.uFluidTile, fluidInk);
+        gl.uniform1i(skin.u.uTorus, TORUS_UNIT);
+        gl.uniform1i(skin.u.uFluidTile, fluidInk);
+        if (skinned) { const { px, near } = wearing(small); wear.look(skin.u, px, near); wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1])); }
       }
-      const copies = setRollUniforms(gl, patch.u, torusUnfold?.shape ? null : torusUnfold, c, rectW, rectH, openW);
+      const copies = setRollUniforms(gl, skin.u, torusUnfold?.shape ? null : torusUnfold, c, rectW, rectH, openW);
       gl.bindVertexArray(pvao);
       if (copies) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, copies);
       else gl.drawElements(gl.TRIANGLES, fig.piSolid, gl.UNSIGNED_INT, 0);
@@ -868,10 +906,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /**
    * What the shutter did at the latest frame: was it smeared (blurActive), how far anything went (travel, canvas px),
    * in how many moments and taps, and were the moments drawn small (small; size: how small). most, fine: what the
-   * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas).
+   * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas; large: are the moments
+   * drawn as large as the card is given).
    */
   S.blurInfo = () => ({ ok: blur ? blur.ok : S.ok, many: blur ? blur.many : false, blurActive: smeared, screenFixed: screenFixed(), travel: lastFar, moments: lastK, taps: lastTaps,
-    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
+    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, large: guard.large, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
   // Call just after drawing. Only a camera turn with four or more
   // moments can leave the repeated outline this probe can identify.
   S.probeAlias = (t, done, dark = false) => {
@@ -1028,6 +1067,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const step = STEP * Math.max(1, w / Math.max(1, rectW));
       K = !posed && blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1;
       small = coarse = !posed && blur.small && (K >= 2 || !guard.fine || (coarse && far >= 0.6 * step));
+      swift = tooSwift(swift ? 1.25 * far : far, K, blur.widest, w);
+      blur.pick(guard.large && !swift);
       taps = gatherTapCount(taps, far, K, small, blur.mw, w);
     } else coarse = false;
     shut.start = start; shut.far = far; shut.K = K; shut.taps = taps; shut.small = small; shut.posed = posed; shut.steps = steps; shut.warming = warming; shut.w = w; shut.h = h;
@@ -1103,7 +1144,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gpuFence.push();
     gpuFrameSeq += 1;
     smeared = !!start;
-    if (smeared && pace) before = { K, small };
+    if (smeared && pace) before = { K, small, large: small && blur.large };
     keepFrame(at, shut);
     const tLabel0 = performance.now();
     S.times.drawMs = tLabel0 - tDraw0;

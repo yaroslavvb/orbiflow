@@ -16,5 +16,10 @@ export const coarsePointer = () => typeof window !== 'undefined' && typeof windo
 export const touchScreen = () => coarsePointer()
   || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
 
-/** The page's canvases have this many pixels to a css pixel: the screen's own, two at most. */
-export const density = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+/** The screen's own pixels to a css pixel, two at most. */
+export const screenDensity = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+let coat = 0;
+/** The Pattern's canvases are to have so many, where that is more: while they are painted off the screen and the Surface wears them, larger than they are (torus-print.js). 0: as the screen has it. */
+export const setCoatDensity = (k) => { coat = k; };
+/** The Pattern's canvases have this many pixels to a css pixel. */
+export const density = () => Math.max(coat, screenDensity());

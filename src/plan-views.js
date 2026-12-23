@@ -36,5 +36,7 @@ export const RADIAL_PAINTER = Object.freeze({
   pants: 'strands',
 });
 
+/** The painter that draws this print in a radial view: '' for a name the table does not hold. */
+export const radialPainter = (print) => (radialViewDraws(print) ? RADIAL_PAINTER[print] : '');
 /** Does a radial view draw this print? (A name the table does not hold, or no name at all: no.) */
 export const radialViewDraws = (print) => typeof print === 'string' && Object.prototype.hasOwnProperty.call(RADIAL_PAINTER, print);

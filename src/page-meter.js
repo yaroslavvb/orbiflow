@@ -2,7 +2,7 @@
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
 import { loop, later } from './loop.js';
-import { isTypingTarget, nowMs, density } from './browser.js';
+import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
 import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
@@ -582,7 +582,7 @@ export function createPageMeter(deps) {
 
   function sizeLatencyCanvas() {
     if (!fpsCanvas || !fpsCtx) return;
-    const dpr = density();
+    const dpr = screenDensity();
     const nextW = Math.max(120, Math.min(FPS_W, Math.round(fpsCanvas.clientWidth || FPS_W)));       // (as wide as the line it stands in lets it be)
     if (nextW !== fpsW) meterMinPx = 11;
     fpsW = nextW;

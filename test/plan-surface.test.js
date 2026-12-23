@@ -1,0 +1,39 @@
+// The plan of the Surface (src/plan-surface.js): how large the pictures are that it is made from. His note of Tue 22 Dec
+// 2026, 12:04, at the laptop: "when I'm rotating, the surface gets pixelated a little bit … Maybe the quality could be
+// improved on my laptop." What is held: on his laptop a moment has a pixel to a CSS pixel; on every other device it is as
+// it was, to the pixel; and no picture is finer than the canvas it goes to.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { coatPixels, momentSize } from '../src/plan-surface.js';
+import { GPU_CLASSES } from '../src/device-profile.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
+
+/** A moment's size as every card had it until then (blur3.js, SMALL = 800). */
+const was = (w, h, cw, ch) => { const s = Math.min(1, 800 / Math.max(1, cw, ch)); return [Math.max(2, Math.min(w, Math.round(cw * s))), Math.max(2, Math.min(h, Math.round(ch * s)))]; };
+
+test('on the laptop a moment of a turn has a pixel to a CSS pixel, whatever the window', () => {
+  for (const [cw, ch] of [[1582, 885], [1705, 1082], [1100, 700]]) assert.deepEqual(momentSize('desktop_high', 2 * cw, 2 * ch, cw, ch), [cw, ch]);
+  // (a screen wider than 1920 CSS px: that is the most, and the picture keeps its shape)
+  assert.deepEqual(momentSize('desktop_high', 5120, 2880, 2560, 1440), [1920, 1080]);
+});
+
+test('on every other card it is as it was, and never finer than the canvas', () => {
+  for (const gpu of [...GPU_CLASSES, 'another', undefined, null, '']) {
+    for (const [cw, ch, dpr] of [[1582, 885, 2], [1376, 1032, 2], [430, 932, 3], [900, 500, 1], [800, 800, 1], [350, 350, 2], [2, 2, 1]]) {
+      const w = Math.round(cw * dpr), h = Math.round(ch * dpr), got = momentSize(gpu, w, h, cw, ch);
+      if (gpu !== 'desktop_high') assert.deepEqual(got, was(w, h, cw, ch), `${gpu} ${cw} by ${ch}`);
+      assert.ok(got[0] <= w && got[1] <= h && got[0] >= was(w, h, cw, ch)[0], `${gpu} ${cw} by ${ch}`);
+      // (a canvas with half a pixel to a CSS pixel)
+      if (cw < 8) continue;
+      const half = momentSize(gpu, cw >> 1, ch >> 1, cw, ch);
+      assert.ok(half[0] <= cw >> 1 && half[1] <= ch >> 1);
+    }
+  }
+});
+
+test('the stage off the screen has the most pixels its texture takes on the laptop, and as many as it had on the rest and in WebKit', () => {
+  assert.deepEqual(GPU_CLASSES.map((c) => [c, coatPixels(c), coatPixels(c, true)]), [['desktop_high', 2048, 0], ['desktop_igpu', 0, 0], ['mobile_low', 0, 0], ['tablet_high', 0, 0], ['mobile_mid', 0, 0]]);
+  assert.equal(coatPixels(undefined), 0);
+  // (no more than a picture that the device draws anyway: its own screen's Pattern)
+  for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
+});

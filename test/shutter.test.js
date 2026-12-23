@@ -2,7 +2,7 @@
 // plus exact group-motion shutter transport (src/fluid-domain.js & src/fluid-loop.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBlur3, createGuard, MOST } from '../src/blur3.js';
+import { createBlur3, createGuard, tooSwift, MAX_TAPS, MOST } from '../src/blur3.js';
 import { makeModel, parseSignature, shift, pan, settle } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, picToDomBefore, picToDomBeforeExact, foldPoint } from '../src/fluid-domain.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
@@ -42,6 +42,73 @@ test('the guard: nothing is taken away while frames come on time, or late only n
   // (one late frame in fifteen, for a long while: the machine was busy, the card is not too slow)
   for (let i = 0; i < 1500; i++) { G.heed({ K: MOST, small: true }, i % 15 === 0); G.heed({ K: 1, small: false }, i % 15 === 7); }
   assert.equal(G.most, MOST); assert.equal(G.fine, true);
+});
+
+test('a moment drawn small has two pictures to be drawn in on a card of the first class, and goes from the one to the other with nothing made anew', () => {
+  let made = 0;
+  const gl = new Proxy({ FRAMEBUFFER_COMPLETE: 7 }, { get: (t, key) => {
+    if (key in t) return t[key];
+    if (key === 'createTexture' || key === 'createRenderbuffer') return () => ({ n: ++made });
+    if (key === 'checkFramebufferStatus') return () => 7;
+    if (key === 'getParameter') return () => 4;
+    return /^[A-Z0-9_]+$/.test(String(key)) ? String(key) : () => ({});
+  } });
+  const compile = () => ({ p: {}, u: {} }), B = createBlur3(gl, compile, { card: 'desktop_high' });
+  B.size(3164, 1770, 1582, 885);
+  const all = made;
+  assert.deepEqual([B.mw, B.mh, B.large, B.widest, B.many, B.perMoment], [1582, 885, true, 1582, true, true]);
+  B.pick(false);
+  assert.deepEqual([B.mw, B.mh, B.large, B.many, B.perMoment], [800, 448, false, true, true]);
+  B.pick(true);
+  assert.deepEqual([B.mw, B.large, made], [1582, true, all]);
+  // (any other card has the one)
+  const C = createBlur3(gl, compile, { card: 'tablet_high' });
+  C.size(2752, 1788, 1376, 894);
+  assert.deepEqual([C.mw, C.large, C.widest], [800, false, 800]);
+  C.pick(true);
+  assert.deepEqual([C.mw, C.large], [800, false]);
+});
+
+test('a turn too fast for the larger picture is drawn in the smaller: a tap to a pixel of a moment\'s own way, and no more taps than there are', () => {
+  const w = 3164, most = (srcW) => { let far = 1; while (!tooSwift(far, MOST, srcW, w)) far++; return far - 1; };
+  assert.equal(most(1582), Math.floor(MAX_TAPS / 1.25 * MOST * 2), 'at a pixel to a CSS pixel: 307 px of the canvas in one exposure');
+  assert.ok(tooSwift(367, 6, 1582, w) && !tooSwift(126, 6, 1582, w) && !tooSwift(23, 3, 1582, w));
+  assert.ok(tooSwift(80, 1, 1582, w), 'with one moment left its way is all of the turn');
+});
+
+// (his note of Tue 22 Dec 2026, 12:04: "when I'm rotating, the surface gets pixelated a little bit … Maybe the quality could be
+// improved on my laptop": on a card of the first class a moment is drawn larger than every card had it, plan-surface.js)
+test('the guard: a moment drawn large is drawn as small as it was before any moment is taken away, and is given back last', () => {
+  const G = createGuard(), small = { K: MOST, small: true }, large = { ...small, large: true };
+  assert.equal(G.large, true);
+  for (let i = 0; i < 4; i++) G.heed(large, true);
+  assert.equal(G.large, true, 'four late frames are no card that cannot keep up');
+  G.heed(large, true);
+  assert.deepEqual([G.large, G.most, G.fine], [false, MOST, true], 'the fifth: the picture goes back to what it was, and no moment is lost');
+  for (let i = 0; i < 5; i++) G.heed(small, true);
+  assert.deepEqual([G.large, G.most], [false, MOST - 1], 'late as small as that: now a moment goes');
+  for (let i = 0; i < 300; i++) G.heed({ ...small, K: MOST - 1 }, false);
+  assert.deepEqual([G.large, G.most], [false, MOST], 'on time for a while: the moment is back, and the picture not yet');
+  let n = 0;
+  while (!G.large && n < 2000) { G.heed(small, false); n++; }
+  assert.ok(G.large && n >= 299 && n <= 301, `the large picture is tried again after as long a while (${n} frames)`);
+  // (the try fails: the next one is twice as far off)
+  for (let i = 0; i < 5; i++) G.heed(large, true);
+  assert.equal(G.large, false);
+  n = 0;
+  while (!G.large && n < 5000) { G.heed(small, false); n++; }
+  assert.ok(n >= 599 && n <= 601, `${n} frames`);
+  G.heed(large, true); G.reset();
+  assert.deepEqual([G.large, G.most], [true, MOST], 'another size of the canvas gives all of it back');
+});
+
+test('the guard: frames that are late whatever is drawn take neither the moments nor the large picture for good', () => {
+  const G = createGuard(), most = MOST;
+  // (a page held to half its rate: every frame comes two after the one before, whatever is drawn)
+  let away = false;
+  for (let i = 0; i < 400 && !away; i++) { G.heed({ K: G.most, small: true, large: G.large }, true, 2); away = G.away > 0; }
+  assert.ok(away, 'it looks away');
+  assert.deepEqual([G.large, G.most, G.fine], [true, most, true], 'and gives back what it took');
 });
 
 test('the guard: a card that cannot keep up loses a moment at a time, down to one, and never the frame', () => {
