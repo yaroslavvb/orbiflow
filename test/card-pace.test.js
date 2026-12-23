@@ -1,0 +1,245 @@
+// card-pace.test.js — the top line tells of a card that is through with its pictures unevenly (src/card-pace.js, and how
+// src/vsync.js counts by it and src/page-meter.js looks).
+//
+// His case (Sat 19 Dec 2026, 20:08, Chrome on the iPad, *842 in the Quotient under his finger): "it's quite slow, but it's
+// still showing up as 60 fps, which is obviously false." The episode of it has 264 frames, each handed over in time, 246 of
+// 248 pictures drawn 16.7 ms after the one before on a clock of 120 Hz, a fence still out when the next picture was begun
+// (12 ms old), and one skip. Of the pictures one in three was drawn anew, 7.7 million corners of it, and two were the last moved.
+//
+// The browser and the card are played here: a clock of beats, a script that draws in the beat it is let, a card that takes its
+// pictures one after another, and a screen that shows at each of its refreshes the last picture that is through.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSyncMonitor } from '../src/vsync.js';
+import { createCardPace } from '../src/card-pace.js';
+import { createPageMeter } from '../src/page-meter.js';
+import { createGpuFenceTracker, fenceMetrics, createGpuFrameMonitor } from '../src/gpu-monitor.js';
+import { createGpuReport } from '../src/gpu-report.js';
+import { loop } from '../src/loop.js';
+
+const PAINTER = 'chain-gl';
+/**
+ * `seconds` of motion on a clock of `hz`, sixty pictures a second. The i-th picture takes script(i) ms of the main thread and
+ * card(i) ms of the card. `hold`: the browser holds a frame back until the card is through with all but the last picture,
+ * as WebKit does. `looks`: the page looks at the fences. Says what the line reads, and what the screen left out.
+ */
+function play({ hz = 120, seconds = 4, script = () => 4, card, hold = true, looks = true, trust = false, late = true } = {}) {
+  const T = 1000 / hz, every = Math.round(hz / 60), m = createSyncMonitor({ targetHz: 60, late, trust, maxClockHz: 120 });
+  const pics = [], beats = Math.round(seconds * hz);
+  let free = 0, busy = 0, told = 0, timers = [];
+  const done = (now) => { let k = 0; while (k < pics.length && pics[k].through <= now) k++; return k; };
+  const look = (now) => { if (looks && m.cardWaits()) { m.cardThrough(PAINTER, done(now), now); if (m.cardWaits() > 1) timers.push(now + 2.3); } };
+  const upTo = (now) => { for (timers.sort((a, b) => a - b); timers.length && timers[0] < now; timers.sort((a, b) => a - b)) { const at = Math.max(timers.shift(), busy); if (at < now) look(at); } };
+  for (let b = 0; b < beats; b++) {
+    // (tried in this Mac's WebKit, 22 Dec 2026: on his iPad too a fence was still out when the next picture was begun)
+    const grid = 1000 + b * T, held = hold && pics.length > 1 ? pics[pics.length - 2].through : 0, t = Math.max(grid, held);
+    if (t >= grid + T) continue;                                               // (a beat that never came: the frame before it took its place)
+    upTo(t);
+    look(t + 0.2);
+    m.clock(t);
+    if (pics.length) m.handed(t, 0.6, 0.2);
+    if (trust) for (; told < done(t); told++) m.presented(pics[told].s, 1000 + Math.ceil((pics[told].through - 1000) / T) * T);
+    if (b % every) continue;
+    const s = m.frame('pattern', t, hz, every), i = pics.length, sent = t + 0.6 + script(i), through = Math.max(free, sent) + card(i);
+    free = through; busy = sent;
+    pics.push({ s, beat: b, sent, through });
+    if (looks) m.cardGiven(PAINTER, pics.length, sent);
+    m.ended(s, sent);
+  }
+  // the screen: at every refresh the last picture that is through. Nobody knows at which moment between two frames it takes
+  // it, so it is asked at every one: the least and the most that it left out, and the middle of all
+  const from = pics[Math.min(10, pics.length - 1)].through, screens = Array.from({ length: 12 }, (_, k) => {
+    let shown = -1, stood = 0, lost = 0;
+    for (let at = 1000 + (k * T) / 12; at < pics[pics.length - 1].through; at += T) {
+      const now = done(at) - 1;
+      if (now !== shown) { if (at > from) lost += Math.max(0, stood - every); shown = now; stood = 1; } else stood++;
+    }
+    return lost / every;
+  }), screen = screens.reduce((x, y) => x + y, 0) / screens.length;
+  const st = m.stats();
+  return { m, fps: m.fpsLine(), skips: st.skips, lost: st.lostPictures, screen, screens, hitches: st.hitches, runs: st.skipRuns, by: st.causeCounts, last: m.lastEvent(), pictures: pics.length };
+}
+/** One picture drawn anew and two that are the last one moved, by turns (plan-pattern.js). */
+const threes = (heavy, light) => (i) => (i % 3 === 0 ? heavy : light);
+
+test('his case: one picture in three takes the card longer, every frame is on time, and the line says fewer than sixty', () => {
+  for (const [heavy, light] of [[13, 4], [16, 5], [19, 3], [22, 5], [26, 4]]) {
+    const now = play({ card: threes(heavy, light) }), before = play({ card: threes(heavy, light), looks: false }), name = `${heavy} and ${light} ms`;
+    // as it was: sixty, and nothing skipped
+    assert.equal(before.fps, 60, name);
+    assert.equal(before.skips, 0, name);
+    assert.ok(now.screen > 35, `${name}: the screen left out ${now.screen} pictures in four seconds`);
+    assert.ok(now.fps <= 52 && now.fps >= 40, `${name}: the line reads ${now.fps}`);
+    // never more than the screen can have lost, and half of what it lost at the least
+    assert.ok(now.lost <= Math.max(...now.screens) + 2 && now.lost >= 0.5 * now.screen, `${name}: ${now.lost} counted, ${now.screen} lost`);
+    assert.ok(now.hitches >= 60 && now.by.gpu >= 0.9 * now.skips, `${name}: ${now.hitches} hitches, ${JSON.stringify(now.by)}`);
+    assert.match(now.last.cause, /^the GPU was through with it \d+ ms after its frame, and with the one before \d+ ms after/);
+    // (the levels of quality go by the runs: they are what they were)
+    assert.equal(now.runs, before.runs);
+  }
+  // (two loads that differ by less than three quarters of a refresh: the screen may lose one and may not, and nothing is said)
+  assert.equal(play({ card: threes(9, 4) }).skips, 0);
+});
+
+test('a card that takes as long with every picture only delays them: sixty, and no skip', () => {
+  for (const hz of [60, 120]) for (const ms of [2, 6, 9, 12, 14, 16]) {
+    const got = play({ hz, card: () => ms });
+    assert.equal(got.fps, 60, `${ms} ms at ${hz} Hz: ${got.fps}`);
+    assert.equal(got.lost, 0, `${ms} ms at ${hz} Hz: ${got.lost} lost`);
+  }
+});
+
+test('a card and a script that waver by a few ms lose nothing, wherever the end of their work lies between two refreshes', () => {
+  let v = 9;
+  const roll = (span) => () => { v = (v * 1103515245 + 12345) % 2147483648; return span * (v / 2147483648 - 0.5); };
+  for (const hz of [60, 120]) for (let ms = 3; ms <= 12.5; ms += 0.5) {
+    const a = roll(1.6), b = roll(1.6), got = play({ hz, card: () => ms + a(), script: () => 3 + b() });
+    assert.equal(got.lost, 0, `${ms} ms at ${hz} Hz: ${got.lost} lost`);
+  }
+});
+
+test('one slow picture among even ones is one lost time, and a card that is ever fuller is told of as it falls behind', () => {
+  const once = play({ card: (i) => (i === 120 ? 30 : 5) });
+  assert.ok(once.lost >= 1 && once.lost <= 2, `${once.lost}`);
+  // (each picture a little longer than the one before: no two of them differ by much, and by the end they are two refreshes later)
+  const grows = play({ card: (i) => 3 + Math.max(0, Math.min(1, (i - 60) / 120)) * 12 });
+  assert.ok(grows.lost >= 0.5 && grows.lost <= grows.screen + 1, `${grows.lost} counted, ${grows.screen} lost`);
+});
+
+test('a page that the browser holds back is counted by its clock, and not once more by its card', () => {
+  for (const [heavy, light] of [[45, 4], [60, 4], [38, 12]]) {
+    const got = play({ card: threes(heavy, light) });
+    assert.ok(got.lost <= got.screen * 1.15 + 2, `${heavy} and ${light} ms: ${got.lost} counted, ${got.screen} lost on the screen`);
+    assert.ok(got.lost >= 0.5 * got.screen, `${heavy} and ${light} ms: ${got.lost} counted, ${got.screen} lost on the screen`);
+  }
+  // a card too slow for sixty with every picture: the frames come as it is done with them, and the lag stays
+  for (const ms of [18, 20, 24, 30]) {
+    const full = play({ card: () => ms });
+    assert.ok(Math.abs(full.lost - full.screen) <= 1 + 0.15 * full.screen, `${ms} ms: ${full.lost} counted, ${full.screen} lost on the screen`);
+  }
+});
+
+test('Chrome holds a page back for a card that is behind, and its clock tells: the fences are WebKit\'s to ask', () => {
+  const got = play({ card: threes(22, 5), late: false });
+  assert.deepEqual([got.fps, got.skips, got.m.cardWaits()], [60, 0, 0]);
+});
+
+test('where the browser says when a picture was shown, that is the count, and the card is not looked at', () => {
+  const got = play({ card: threes(22, 5), trust: true });
+  assert.equal(got.m.cardWaits(), 0);
+  assert.ok(got.skips > 20 && !got.by.gpu, `${got.skips} skips, ${JSON.stringify(got.by)}`);
+});
+
+test('the pace by itself: a lag that is known only between two looks counts for what it grew by at the least', () => {
+  const p = createCardPace(), rule = { step: 8.33, lostAt: () => 0 }, at = (s) => 1000 + 16.67 * s;
+  const give = (s, sent, source = 'a', seq = s + 1) => p.given(source, seq, s, at(s), at(s) + sent), seen = (s, after, source = 'a') => p.through(source, s + 1, at(s) + after, rule);
+  assert.equal(p.waits(), 0);
+  give(0, 4); assert.equal(p.waits(), 1);
+  assert.deepEqual(seen(0, 8.5), []); assert.equal(p.waits(), 0);
+  // open at the first look, through at the next one: it may have grown by a refresh, and by nothing. Nothing is counted, and the looks come closer
+  give(1, 4); p.through('a', 1, at(1) + 8.5, rule);
+  assert.deepEqual(seen(1, 16.9), []);
+  give(2, 4); assert.equal(p.waits(), 2);
+  assert.deepEqual(seen(2, 8.5), []);
+  // open for so long that it must have grown
+  give(3, 4); p.through('a', 3, at(3) + 20, rule);
+  const [lost] = seen(3, 25);
+  assert.equal(lost.s, 3); assert.ok(Math.abs(lost.ms - 8.33) < 0.01, `${lost.ms}`);
+  assert.deepEqual([Math.round(lost.lag), Math.round(lost.before)], [25, 9]);
+  // a picture of another painter's, a rest, and a painter that begins again know nothing of the one before
+  give(4, 40, 'b', 1); assert.deepEqual(p.through('b', 1, at(4) + 60, rule), []);
+  give(9, 40, 'b', 2); assert.deepEqual(p.through('b', 2, at(9) + 90, rule), []);
+  give(10, 40, 'b', 1); assert.deepEqual(p.through('b', 1, at(10) + 190, rule), []);
+  // the last picture of a motion was not looked at any more: what the next look says, two seconds on, is no lag
+  give(20, 4, 'c', 1); p.through('c', 1, at(20) + 8, rule); give(21, 4, 'c', 2);
+  assert.deepEqual(p.through('c', 2, at(21) + 2000, rule), []);
+  give(142, 4, 'c', 3); assert.deepEqual(p.through('c', 3, at(142) + 8, rule), []);
+  // a frame that drew nothing new gives nothing
+  give(143, 4, 'c', 3); assert.equal(p.waits(), 0);
+});
+
+// ---- the page's own wiring: a painter with fences and no timer
+
+/** A context whose card is through with a fence at the time the test gives it. */
+function fencesOf(clock) {
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, WAIT_FAILED: 2, ALREADY_SIGNALED: 3, TIMEOUT_EXPIRED: 4, asked: 0, takes: 5, free: 0,
+    fenceSync() { gl.free = Math.max(gl.free, clock.now) + gl.takes; return { at: gl.free }; }, deleteSync() {},
+    clientWaitSync(s) { gl.asked++; return s.at <= clock.now ? gl.ALREADY_SIGNALED : gl.TIMEOUT_EXPIRED; },
+  };
+  return gl;
+}
+
+test('the page looks at its painter\'s fences in every frame, and between them only while that says too little', (t) => {
+  const clock = { now: 1000 }, timers = [];
+  let onClock = null;
+  t.mock.method(performance, 'now', () => clock.now);
+  t.mock.method(loop, 'later', () => {});
+  t.mock.method(loop, 'configure', (o) => { onClock = o.onClockEvent; });
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => { timers.push({ fn, ms }); return timers.length; });
+  Object.defineProperty(globalThis.navigator, 'vendor', { value: 'Apple Computer, Inc.', configurable: true });
+  t.after(() => { delete globalThis.navigator.vendor; });
+  for (const painter of ['its own fences', 'the frame monitor']) {
+    const meter = createPageMeter({ rootEl: { classList: { toggle() {}, add() {} } }, getPrint: () => ({ kind: 'quotient' }), getMotionPacer: () => null, getFrameDrawCount: () => 0, getSkipLog: () => null });
+    const sync = meter.syncMon, gl = fencesOf(clock);
+    sync.setTargetHz(60);
+    const mon = painter === 'its own fences' ? null : createGpuFrameMonitor(gl, { now: () => clock.now, installGlHooks: false }), fence = mon ? null : createGpuFenceTracker(gl, { now: () => clock.now });
+    let n = 0, asked = 0;
+    const run = (frames, heavy, light) => {
+      for (let i = 0; i < frames; i++) for (let b = 0; b < 2; b++) {
+        const beat = 1000 + 1000 * (painter.length) + (2 * n + b) * (1000 / 120);
+        // (what was asked for between the frames comes due before the next one)
+        for (const q of timers.splice(0)) if (q.ms <= 2) { clock.now = Math.min(beat - 0.1, clock.now + q.ms); q.fn(); }
+        clock.now = beat + 0.2;
+        onClock(beat, 0);
+        if (n) sync.handed(beat, 0.5);
+        if (b) { n++; continue; }
+        gl.takes = n % 3 ? light : heavy;
+        if (mon) mon.beginFrame(true); else fence.poll();
+        meter.recordFrame('pattern', beat, { hz: 120, div: 2 });
+        clock.now = beat + 4;
+        meter.noteGpuMetrics(mon ? mon.endFrame(true) : (fence.push(), fenceMetrics('clocks', fence, n + 1)), beat);
+      }
+    };
+    run(90, 5, 5);
+    assert.equal(sync.skips(), 0, `${painter}: an even card`);
+    asked = gl.asked;
+    run(60, 5, 5);
+    assert.ok(gl.asked - asked <= 60 * 3, `${painter}: ${gl.asked - asked} questions in 60 pictures`);
+    run(90, 24, 4);
+    assert.ok(sync.skips() >= 6, `${painter}: ${sync.skips()} skips`);
+    assert.ok(sync.stats().causeCounts.gpu >= 6, painter);
+    assert.ok(sync.fpsLine() <= 54, `${painter}: ${sync.fpsLine()}`);
+    // a report copies the painter's numbers, and not the way to its fences
+    const told = mon ? mon.getMetrics() : fenceMetrics('clocks', fence, 1);
+    assert.equal(typeof told._lookAtFences, 'function');
+    assert.ok(!Object.keys(told).includes('_lookAtFences') && !JSON.stringify(told).includes('_look'));
+    timers.length = 0;
+  }
+});
+
+test('a look between two frames leaves what the frame\'s own question told as it was', () => {
+  const clock = { now: 0 }, gl = fencesOf(clock), f = createGpuFenceTracker(gl, { now: () => clock.now });
+  assert.equal(f.look(), 0);
+  gl.takes = 10;
+  f.push(); clock.now = 4; f.push();
+  assert.deepEqual(f.poll(), { inFlight: 2, queueMs: 4 });
+  const was = f.stats();
+  clock.now = 12;
+  assert.equal(f.look(), 1);
+  assert.deepEqual(f.stats(), was);
+  clock.now = 30;
+  assert.equal(f.look(), 2);
+  assert.deepEqual(f.poll(), { inFlight: 0, queueMs: 0 });
+  // (a context without fences has no picture to wait for)
+  assert.equal(createGpuFenceTracker({}).look(), 0);
+});
+
+test('the numbers of the painter in sight come with the way to its fences, the Ripples\' too', () => {
+  const clock = { now: 0 }, f = createGpuFenceTracker(fencesOf(clock), { now: () => clock.now }), own = () => fenceMetrics('waves-gl', f, 1);
+  const pane = { c2El: { width: 1376, height: 894 }, c3El: null, guests: { canvas: () => ({}), view: () => null }, getStage: () => null, getFrameDrawCount: () => 1, isShown3: () => false, isShown2: () => true };
+  const waves = createGpuReport({ ...pane, fluidy: () => true, getDisc: () => ({}), getClocksView: () => null, getFluid: () => ({ hasDomain: () => true, isActive: () => true, isWaves: () => true, getWavesMetrics: own, apiSlice: () => ({ waves: () => ({ gl: { w: 1376, h: 894, frames: 3 } }) }) }) })();
+  const flat = createGpuReport({ ...pane, fluidy: () => false, getFluid: () => null, getClocksView: () => null, getDisc: () => ({ getGpuMetrics: own }) })();
+  for (const m of [waves, flat]) { assert.equal(m.source, 'waves-gl'); assert.equal(typeof m._lookAtFences, 'function', JSON.stringify(m)); }
+  assert.equal(waves.renderW, 1376);
+});

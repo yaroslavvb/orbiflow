@@ -333,8 +333,25 @@ export function createPageMeter(deps) {
       if (pending && pending.seq !== seq) { pending.seq = seq; pending.counted = false; }
       if (syncMon.noteGpuQueue(now, gm.gpuInFlight, gm.gpuQueueMs, Math.max(16.67, budgetMs), pending)) added = true;
     }
+    giveToCard(gm, now);
     if (added) syncChanged();
     return added;
+  }
+
+  // WebKit tells neither the card's time nor when a picture was shown: there the painter's fences are looked at in every
+  // frame while the card is not through with a picture, and between the frames while that says too little
+  // (card-pace.js: "it's still showing up as 60 fps, which is obviously false", Sat 19 Dec 2026).
+  let lookAtFences = null, cardTimer = 0;
+  function giveToCard(gm, now) {
+    if (gm.timerSupported !== false || !gm._lookAtFences || !(gm.gpuFenceSeq > 0) || syncSerialT !== now) return;
+    lookAtFences = gm._lookAtFences;
+    syncMon.cardGiven(lookAtFences, gm.gpuFenceSeq, performance.now());
+  }
+  function lookAtCard() {
+    if (!syncMon.cardWaits()) return;
+    const at = performance.now();
+    if (syncMon.cardThrough(lookAtFences, lookAtFences(at), at)) syncChanged();
+    if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2);
   }
 
   const pollGapMs = (idle) => (idle ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS);
@@ -551,7 +568,7 @@ export function createPageMeter(deps) {
       if (t > syncSerialT && late >= 0) noteFrameStage(syncSerial, t + late, HANDED);
       if (syncMon.handed(t, late, rafLagMs)) syncChanged();
     },
-    onClockEvent: (t, restedMs) => { if (syncMon.clock(t, restedMs)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
+    onClockEvent: (t, restedMs) => { lookAtCard(); if (syncMon.clock(t, restedMs)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
     onFrameEnd: (n, at, drawT, start, end) => {
       if (syncMon.ended(n, at, frameNote, drawT, start, end)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;

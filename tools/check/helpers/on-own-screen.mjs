@@ -2,11 +2,12 @@ import { contextOf } from '../../lib/devices.mjs';
 import { browser, errors, baseFor } from '../harness.mjs';
 import { ownScreen } from './own-screen.mjs';
 
-export async function onOwnScreen(device, hash, { hz, shipped = false, rate = '', vendor = '' }) {
+export async function onOwnScreen(device, hash, { hz, shipped = false, rate = '', vendor = '', first = null }) {
   const ctx = await browser.newContext(contextOf(device));
   await ctx.addInitScript(ownScreen);
   // (the engine's maker, where the page asks for it: a profile at the iPad's size is Chromium by its name)
   if (vendor) await ctx.addInitScript((v) => { Object.defineProperty(Navigator.prototype, 'vendor', { get: () => v, configurable: true }); }, vendor);
+  if (first) await ctx.addInitScript(first);      // (more of the browser's own that the check plays)
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));

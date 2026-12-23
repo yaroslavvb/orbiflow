@@ -45,6 +45,7 @@
     "src/build-watch.js": "ui",
     "src/camera-accumulator.js": "motion",
     "src/canvas-probe.js": "meters",
+    "src/card-pace.js": "meters",
     "src/cards-data.js": "ui",
     "src/cards.js": "ui",
     "src/carve.js": "unfold",
