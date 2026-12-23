@@ -41,11 +41,12 @@ test('its print is drawn beside the others', async (t) => {
   display.draw(picture(state));
 });
 
-test('its chart says its map three times', () => {
+test('its chart says its map four times', () => {
   const { edge, edgeGLSL } = charts.find((c) => c.id === 'plane');
   const chart = Function('infinite', 'return ' + near)({ edge, edgeGLSL });
   close(chart.fromModel(chart.toModel([0.4, -0.2])), [0.4, -0.2]);
   assert.match(chartGLSL(chart), /toModel\(vec2 z\) \{ return vec3\(\.5\*z,1\.\); \}/);
+  assert.match(chartGLSL(chart), /fromModel\(vec3 p, vec2 z, vec3 q\) \{ return 2\.\*p\.xy; \}/);
 });
 
 test('its shutter gives more light near the present', () => {

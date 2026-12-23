@@ -66,7 +66,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read |
-| How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the second pass |
+| How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says what they lay, [fluid.js](prints/jets/fluid.js) moves it, [film.js](prints/jets/film.js) lets time run backwards and [atlas.js](prints/jets/atlas.js) keeps the pages |
 | Links | [link.js](viewer/link.js) |
@@ -113,10 +113,11 @@ export default {
   toModel: ([x, y]) => [x / 2, y / 2, 1],
   fromModel: ([x, y]) => [2 * x, 2 * y],
   glsl: 'return vec3(.5*z,1.);',
+  backGLSL: 'return 2.*p.xy;',
 }
 ```
 
-The camera uses `toModel` to keep a finger on its point and `fromModel` to measure how far a picture goes. The shader uses `glsl` for every pixel. No test compares the two, so drag a new chart and see that it stays under the finger. The head of [charts.js](charts.js) lists what else a chart can say.
+The camera uses `toModel` to keep a finger on its point and `fromModel` to measure how far a picture goes. The shaders use `glsl` for every pixel, and `backGLSL` to blur it along its way. No unit test compares them, so drag a new chart and see that it stays under the finger, and give it a line in `test/mini-exposure.browser.mjs`. The head of [charts.js](charts.js) lists what else a chart can say.
 
 ## To try another way
 
@@ -156,11 +157,12 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 ## How a picture moves
 
-A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows four rules of the full app.
+A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows five rules of the full app.
 
 - **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets. The camera and the pattern go on by one equal step.
 - **An exposure is one step long.** It covers the way since the picture before, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
-- **Two passes close the gaps.** The first draws up to six instants exactly and adds their light. The second spreads that over the gap between two of them, along the way that each point goes.
+- **Nothing stands between two copies.** The first pass draws up to five instants exactly and adds their light. Each pass after it takes the mean of three places along the way that a point goes, back and forth in the chart, three times as far apart as in the pass before. Up to six of them leave no two places more than two pixels apart, in a scroll of 400 pixels a picture too.
+- **A scroll goes as far as it is long**, however close the rim is. A finger holds its point instead.
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
 In Chrome a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.

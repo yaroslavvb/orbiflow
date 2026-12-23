@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { contacts } from '../input/contacts.js';
 import { trail } from '../input/trail.js';
-import { apply, total } from '../math.js';
+import { apply, mul, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
 import { close, dice, example, load, screens, stand, tick } from './kit.js';
@@ -33,6 +33,25 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     send('gestureend');
     step(45);
     close(eye.pose().zoom, 2 * zoomed.zoom);
+  }
+});
+
+test('a scroll twice as long goes twice as far, in every chart', () => {
+  for (const { id, kind, pans } of charts) {
+    if (pans) continue;
+    // How far one scroll of so many pixels takes the middle of the view. The course is
+    // that of the hand alone, over all walls.
+    function way(deltaX, deltaY) {
+      const state = load(`#k=${example[kind]}&chart=${id}&paused=1`);
+      const { eye, step, send } = stand(state);
+      const { G } = state.scene;
+      const before = eye.pose().course;
+      send('wheel', { deltaX, deltaY });
+      step(8);
+      return G.dist(G.origin, apply(mul(G.inverse(before), eye.pose().course), G.origin));
+    }
+    close(way(162, 2) / way(40.5, 0.5), 4, id, 0.02);
+    close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);
   }
 });
 

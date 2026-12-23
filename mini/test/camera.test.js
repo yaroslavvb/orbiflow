@@ -107,8 +107,11 @@ test('an exposure is one step long, behind the picture, with soft ends on a long
   // A step of two 72nds of the height goes on over the whole step before.
   lens.record({ at: (t) => ({ x: 10 + 24 * t }), pixels: 24 });
   lens.record({ at: (t) => ({ x: 34 + 24 * t }), pixels: 24 });
+  // Its light rises from nothing at one end, and falls back to it at the other.
   shot = at();
-  assert.deepEqual([shot.x, shot.light, shot.pixels], [[52, 40, 28, 16], [0.25, 0.75, 0.75, 0.25], 48]);
+  close(shot.x, [48.4, 38.8, 29.2, 19.6]);
+  close(shot.light, [0.4, 0.8, 0.8, 0.4]);
+  assert.deepEqual([shot.pixels, shot.gap.fades], [48, true]);
   // It never reaches further back than the picture came, nor by more than its
   // own step when that brakes.
   for (const [before, now] of [
@@ -204,31 +207,31 @@ test('the way sets the number of instants, and a tight graphics card lowers it f
   const taps = sampling(compute());
   const count = taps.choose;
   assert.deepEqual(
-    [0.4, 6, 10, 30, 200].map((p) => count(p)),
-    [1, 1, 2, 5, 6],
+    [0.4, 6, 10, 24, 200].map((p) => count(p)),
+    [1, 1, 2, 4, 5],
   );
-  assert.deepEqual([count(14, 6), count(0, 4)], [6, 4]);
+  assert.deepEqual([count(14, 5), count(0, 4)], [5, 4]);
   assert.deepEqual(
     [1000, 0, NaN].map((n) => sampling(() => n).choose(10)),
-    [6, 1, 2],
+    [5, 1, 2],
   );
   const beat = { dt: 1 / 60 };
   const drawn = (instants, ms, cause) =>
     taps.observe({ exposure: { instants }, work: { ms, done: ms }, cause, beat });
   drawn(1, 40, 'gpu');
-  drawn(6, 14);
-  assert.equal(count(200), 6);
+  drawn(5, 14);
+  assert.equal(count(200), 5);
   // Two answers for pictures that were already on their way count as one.
-  drawn(6, 16);
-  drawn(6, 16);
-  assert.equal(count(200), 4);
-  // Four took so long that five would not fit.
-  for (let i = 0; i < 999; i++) drawn(4, 12);
-  assert.equal(count(200), 4);
-  for (let i = 0; i < 120; i++) drawn(4, 9);
-  assert.equal(count(200), 6);
+  drawn(5, 16);
+  drawn(5, 16);
+  assert.equal(count(200), 3);
+  // Three took so long that four would not fit.
+  for (let i = 0; i < 999; i++) drawn(3, 12);
+  assert.equal(count(200), 3);
+  for (let i = 0; i < 120; i++) drawn(3, 9);
+  assert.equal(count(200), 5);
   // Without a timer only a skip tells, whatever it is put down to.
-  drawn(6, undefined, 'clock');
+  drawn(5, undefined, 'clock');
   drawn(4, undefined, 'handover');
   drawn(3, undefined, 'clock');
   assert.equal(count(200), 3);

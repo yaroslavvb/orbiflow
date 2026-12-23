@@ -15,10 +15,11 @@ function openingOf(scene, v) {
 }
 
 // What takes one view to another. The point q of the model that the lens shows now
-// was back·q when the move began, seen through the old lens.
+// was back·q when the move began, seen through the old lens. As much later it is forth·q.
 function changeOf(G, from, to) {
   const lens = ({ center, radius }) => [...center, radius];
-  return { lens: lens(to), old: lens(from), back: mul(G.inverse(from.matrix), to.matrix) };
+  const back = mul(G.inverse(from.matrix), to.matrix);
+  return { lens: lens(to), old: lens(from), back, forth: G.inverse(back) };
 }
 // How many pixels that takes the picture along, at one of the fastest points of
 // the part of the screen that the chart covers. The very fastest may lie on a
@@ -186,12 +187,14 @@ export function camera(canvas, state, changed) {
       move = null;
     } else blur.record(instants && { at: () => pose, pixels: 0, instants });
     const { poses, pixels, gap } = blur.expose(pose, state.shutter / 100, Math.min(...size), choose);
+    // The last part of the way from one instant to the next.
+    const over = (part) => motion((t) => gap.at(1 + part * (t - 1)));
     // How long a thousandth of the radius is in the middle of the chart.
     const near = scene.G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
     return {
       views: poses.map(view),
       step,
-      smear: step && gap ? { ...motion(gap.at), pixels: gap.pixels } : null,
+      smear: step && gap ? { ...gap, over } : null,
       exposure: { instants: poses.length, pixels },
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,

@@ -28,6 +28,33 @@ test('every shader has a value for each uniform that it reads, and none that is 
     for (const print of prints) if (!print.create) show(`#k=${sig}&print=${print.id}`, false);
 });
 
+test('no two places on the way of a point are more than two pixels apart, however fast it goes', () => {
+  const { canvas, drawn } = screen();
+  const display = renderer(canvas, compute());
+  const state = load('#k=*642&print=clocks');
+  display.configure(state);
+  const moving = picture(state);
+  const { over } = moving.smear;
+  // One pass draws the instants, a gap of so many pixels apart. On this screen a CSS
+  // pixel has two.
+  function passes(pixels, fades) {
+    const parts = [];
+    const before = drawn();
+    display.draw({ ...moving, smear: { pixels, fades, over: (part) => (parts.push(part), over(part)) } });
+    assert.equal(drawn() - before, 1 + parts.length);
+    if (parts.length) assert.ok(2 * pixels * parts[0] <= 2 && parts.at(-1) === (fades ? 1 / 2 : 1 / 3));
+    return parts.length;
+  }
+  assert.deepEqual(
+    [1, 2, 6, 60, 400].map((pixels) => passes(pixels, true)),
+    [0, 1, 2, 5, 6],
+  );
+  assert.deepEqual(
+    [1, 3, 9].map((pixels) => passes(pixels, false)),
+    [0, 1, 2],
+  );
+});
+
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
   const display = renderer(canvas, compute());

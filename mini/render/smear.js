@@ -1,29 +1,28 @@
-// The second pass of a moving picture. The first one has drawn a few instants
-// of its exposure, a gap apart. Smear their light over one gap, along the way
-// that each point goes, so nothing is left to see between them.
+// Another pass over a moving picture. The first one has drawn a few instants of its
+// exposure, a gap apart. Spread the light of every point over its way through the gap, so
+// that nothing is left to see between them. A point goes with the motion of the model, so
+// it follows the arcs of the chart, faster here and slower there.
+//
+// One pass takes the mean of three places on the way. The next takes that of three such
+// means, three times as far apart, and so on.
 export default `
   uniform sampler2D light;
-  uniform vec3 lens, old; // center and radius of the view, now and a gap ago
-  uniform mat3 back;      // from the model now to the model a gap ago
-  uniform int taps;
-  uniform float pixels;   // the length of the gap
+  uniform vec3 lens, old;   // center and radius of the view, now and a step ago
+  uniform mat3 back, forth; // from the model now to the model a step ago, and a step on
+  uniform float share;      // the light of either other place, beside that of this one
+  uniform int more;         // yet another pass follows
+  // There is no light from out of sight. Past the edge of the screen it is that of the edge.
+  vec4 lightAt(vec2 here, vec3 point, mat3 step, vec3 then) {
+    vec2 z = fromModel(step*point,here,point);
+    vec2 spot = (then.xy+z*vec2(1.,-1.)*then.z)/size;
+    float seen = chartEdge(z) > 0. ? share : 0.;
+    return seen*vec4(texture(light,vec2(spot.x,1.-spot.y)).rgb,1.);
+  }
   void main() {
-    vec2 z = through(lens);
-    vec3 q = toModel(z), dx = dFdx(q), dy = dFdy(q), d = back*q-q;
-    // Near a rim their squares would overflow.
-    float far = max(1.,q.z);
-    dx /= far; dy /= far; d /= far;
-    // The step on the screen with d = a dx + b dy, and that of the lens.
-    float xx = dot(dx,dx), xy = dot(dx,dy), yy = dot(dy,dy);
-    vec2 way = vec2(yy*dot(dx,d)-xy*dot(dy,d),xx*dot(dy,d)-xy*dot(dx,d))/(xx*yy-xy*xy);
-    // The rim itself stands still, and past it there is nothing.
-    float rim = chartEdge(z)*lens.z;
-    way = rim > 0. ? way*smoothstep(.5,3.,rim) : vec2(0.);
-    way = way/vec2(textureSize(light,0)) + ((old.xy-lens.xy)*vec2(1.,-1.)+(old.z-lens.z)*z)/size;
-    // Some points go further than others. A much longer way comes from a seam
-    // of the chart, where the derivatives mean nothing.
-    way *= min(1.,3.*pixels/max(1e-6,length(way*size)));
-    vec3 sum = vec3(0.);
-    for (int i = 0; i < taps; i++) sum += texture(light,uv+way*((float(i)+.5)/float(taps)-.5)).rgb;
-    result = develop(sum/float(taps));
+    vec2 here = through(lens);
+    vec3 point = toModel(here), still = texture(light,uv).rgb;
+    vec4 sum = vec4(still,1.)+lightAt(here,point,back,old)+lightAt(here,point,forth,2.*lens-old);
+    // The rim itself stands still.
+    vec3 mean = mix(still,sum.rgb/sum.a,smoothstep(.5,3.,chartEdge(here)*lens.z));
+    result = more == 1 ? vec4(mean,1.) : develop(mean);
   }`;

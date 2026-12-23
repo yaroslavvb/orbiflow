@@ -154,9 +154,9 @@ test('a stop counts for what it cost, up to one second', () => {
     }
 });
 
-test('a graphics card that cannot carry six instants settles on fewer, and stops losing pictures', () => {
+test('a graphics card that cannot carry five instants settles on fewer, and stops losing pictures', () => {
   for (const setup of [{ hz: 120 }, { hz: 60 }, { hz: 60, safari: true }])
-    for (const card of [(_, n) => 4 + 2.2 * n, (_, n) => 3 + 3.5 * n]) {
+    for (const card of [(_, n) => 4 + 2.7 * n, (_, n) => 3 + 3.5 * n]) {
       const sampler = sampling(compute());
       const { judged } = show({ ...setup, card, sampler });
       const late = judged.slice(judged.length / 2);
@@ -165,11 +165,11 @@ test('a graphics card that cannot carry six instants settles on fewer, and stops
       assert.ok(counts.filter((n, i) => i && n !== counts[i - 1]).length <= 3);
       assert.ok(lostIn(late) <= 2);
     }
-  // One with room for all six goes back to them soon after a slow picture.
+  // One with room for all five goes back to them soon after a slow picture.
   const sampler = sampling(compute());
   const { judged } = show({ hz: 120, card: (n, count) => (n % 600 === 400 ? 40 : 2) + 0.8 * count, sampler });
   const counts = judged.map(({ exposure }) => exposure.instants);
-  assert.ok(Math.min(...counts) < 6 && counts.filter((n) => n < 6).length < 0.2 * counts.length);
+  assert.ok(Math.min(...counts) < 5 && counts.filter((n) => n < 5).length < 0.2 * counts.length);
 });
 
 test('every clock gives the same time to every picture, and a slow page is not a slow screen', () => {

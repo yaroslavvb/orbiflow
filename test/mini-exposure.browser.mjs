@@ -1,6 +1,7 @@
-// Compare a moving picture of still ink with 48 sharp views along the way that
-// it should have been exposed over: the last step, and for a long step the one
-// before it too. A shutter that stays open for longer fails here.
+// Compare a moving picture of still ink with sharp views along the way that it should
+// have been exposed over: the last step, and for a long step the one before it too. A
+// shutter that stays open for longer fails here, and so do copies that stand apart in a
+// fast scroll. That goes as far as 440 px from one picture to the next.
 //   node test/mini-exposure.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { probe } from './mini-probe.mjs';
@@ -50,9 +51,10 @@ function measure(steps) {
     const long = Math.max(346, Math.min(1080, innerHeight, innerWidth)) / 72,
       soft = Math.max(0, Math.min(1, frame.step / long - 1));
     const light = new Float32Array(still.length);
+    const sharpViews = Math.max(48, Math.ceil(frame.exposure.pixels / 4));
     let all = 0;
-    for (let i = 0; i < 48; i++) {
-      const x = ((i + 0.5) / 48) * (1 + soft),
+    for (let i = 0; i < sharpViews; i++) {
+      const x = ((i + 0.5) / sharpViews) * (1 + soft),
         share = Math.min(1, x / soft, (1 + soft - x) / soft);
       go(x < 1 ? [dx, dx, dx, (1 - x) * dx] : [dx, dx, (2 - x) * dx]);
       draw(3);
@@ -83,14 +85,24 @@ function measure(steps) {
   });
 }
 
+// Fast scrolls in every chart, and slow ones where a blur is easy to see.
 const views = [
-  ['k=*642&marks=1', [3, 10, 30]],
+  ['k=*642&marks=1', [3, 10, 30, 100, 300]],
   ['k=332', [3, 10, 30]],
-  ['k=2222&print=pebbles', [3, 10, 30]],
-  ['k=332&chart=stereo&print=quotient', [10]],
+  ['k=2222&print=pebbles', [3, 10, 30, 200]],
+  ['k=*642&print=clocks', [200]],
+  ['k=3333&print=quotient&chart=log', [200]],
+  ['k=*642&print=pebbles&chart=klein', [200]],
+  ['k=*642&print=quotient&chart=band', [100]],
+  ['k=*642&print=quotient&chart=uhp', [100]],
+  ['k=*642&print=quotient&chart=equi', [100]],
+  ['k=*642&print=quotient&chart=area', [100]],
+  ['k=332&print=quotient&chart=stereo', [10, 60]],
+  ['k=532&print=pebbles&chart=globe', [100]],
+  ['k=532&print=quotient&chart=peirce', [100]],
   // Far tiles at a rim, and a chart that grows very fast there.
   ['k=*642&print=pebbles', [30], 2],
-  ['k=*642&chart=soft&pull=4&print=quotient', [2], 2],
+  ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],
 ];
 await probe(async (open) => {
   const all = [];

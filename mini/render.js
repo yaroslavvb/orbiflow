@@ -147,23 +147,36 @@ export function renderer(canvas, run) {
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    // A second pass closes the gaps. It reads the light a pixel and a half apart, or
-    // further where a gap is very long.
-    const taps = Math.min(40, Math.ceil(((smear?.pixels ?? 0) * dpr) / 1.5));
-    const light = taps > 1 ? display.offscreen(width, height) : null;
-    current.pass(light, {
+    // More passes close the gaps, from short steps to long ones, until no two places are
+    // more than two pixels apart. The light of two instants can differ. Then let one fade
+    // into the other, a gap away, or else let it end where the next begins.
+    const steps = [];
+    let part = smear?.fades ? 1 / 2 : 1 / 3;
+    for (let apart = 1; apart * smear?.pixels * dpr > 2; part /= 3) steps.unshift((apart = part));
+    const sheets = steps.length ? display.offscreen(width, height) : [];
+    current.pass(sheets[0] ?? null, {
       ...uniforms,
       ...picture.uniforms,
       size,
       dpr,
       count: views.length,
-      more: light ? 1 : 0,
+      more: steps.length ? 1 : 0,
       ...seen(scene, views),
       lens: views.flatMap((v) => [...v.center, v.radius]),
       copies: views.flatMap((v) => v.copy),
       instants: views.flatMap((v) => [v.light, time - v.ago * delta]),
     });
-    if (light) current.smear(null, { ...picture.uniforms, ...smear, light, size, taps });
+    steps.forEach((part, i) => {
+      const last = i === steps.length - 1;
+      current.smear(last ? null : sheets[(i + 1) % 2], {
+        ...picture.uniforms,
+        ...smear.over(part),
+        size,
+        light: sheets[i % 2],
+        share: last && smear.fades ? 0.5 : 1,
+        more: last ? 0 : 1,
+      });
+    });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = display.gl;
     return { solved, gpu: { ...grid, renderW, renderH } };
   }

@@ -3,6 +3,7 @@
 // driver lists them, and refuses a value that does not fit, a texture that is read
 // while it is drawn into, and more textures than a card may have.
 import assert from 'node:assert/strict';
+import { maxInstants } from '../shutter.js';
 import { pictureOf } from '../viewer/picture.js';
 import { stand } from './kit.js';
 
@@ -51,6 +52,7 @@ export function screen() {
   const live = {};
   const bound = [];
   let made = 0;
+  let drawn = 0;
   let program, target, unit;
   function fill({ name, type, size }, value) {
     const each = lengths[type] ?? 1;
@@ -79,6 +81,7 @@ export function screen() {
     uniform1i: (at, n) => (at.unit = n),
     uniformMatrix3fv: (at, _, value) => fill(at, value),
     drawArrays() {
+      drawn++;
       const samplers = program.uniforms.filter((u) => u.type === 'SAMPLER_2D');
       assert.ok(samplers.length <= 16, 'a card may have no more than 16 textures for a shader');
       for (const { name, unit } of samplers)
@@ -99,14 +102,14 @@ export function screen() {
     get: (all, name) => all[name] ?? (/^[A-Z\d_]+$/.test(name) ? name : () => ({})),
   });
   canvas.getContext = () => gl;
-  return { canvas, made: () => made, live: () => ({ ...live }) };
+  return { canvas, made: () => made, live: () => ({ ...live }), drawn: () => drawn };
 }
 
 // The view of a link, at rest or on its way, as a picture that is ready to draw.
 export function picture(state, moving = true) {
   Object.assign(state, { playing: moving, rate: 16, marks: true, preview: 0 });
   const { eye } = stand(state);
-  const shot = eye.expose(500, 1 / 60, (_, least = 1) => (moving ? 6 : least), {
+  const shot = eye.expose(500, 1 / 60, (_, least = 1) => (moving ? maxInstants : least), {
     instants: state.print.instants,
   });
   return pictureOf(state, shot, { delta: 1 / 60, time: 1, zoom: 1, hash: '' });

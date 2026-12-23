@@ -3,7 +3,9 @@
 //   kind       the geometry that it shows, S, E or H
 //   toModel    the map, and glsl, the same as the body of a function of z in a shader
 //   fromModel  the way back, or null for a point out of sight, to tell how far a
-//              picture goes
+//              picture goes, and backGLSL, the same as the body of a function of p in a
+//              shader, or a place outside the edge. It can start from z, which is not
+//              far away and shows q
 //   edge       the distance to its rim, negative outside, and edgeGLSL, the same
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b
@@ -15,7 +17,7 @@
 //   zoom       limits of its own, inside zoomRange
 //   setting    a number of its own, whose name is its key in a link. See tune below
 // A surface opens in the first chart of its geometry.
-import { fromSphere, peirceGLSL, toSphere } from './charts/peirce.js';
+import { fromSphere, peirceBackGLSL, peirceGLSL, toSphere } from './charts/peirce.js';
 import { clamp, compose, horo, mix, mul, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without limits of its own.
@@ -27,7 +29,7 @@ const discEdge = { edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { edge: () => 1, edgeGLSL: '1.' };
 
 // A radial chart has a law for the distance d shown at radius r, given by d(r) and
-// r(d), and by a formula for d in GLSL.
+// r(d), and by the formulas for d and for r in GLSL.
 const law = ([distance, radius]) => ({
   toModel(p) {
     const d = distance(Math.min(0.99997, length(p)));
@@ -35,7 +37,7 @@ const law = ([distance, radius]) => ({
   },
   fromModel: ([x, y]) => along([x, y], radius(Math.asinh(Math.hypot(x, y)))),
 });
-const disc = (id, name, formula, more) => ({
+const disc = (id, name, [formula, back], more) => ({
   id,
   name,
   kind: 'H',
@@ -44,21 +46,28 @@ const disc = (id, name, formula, more) => ({
   glsl: `float r = min(length(z),.99997);
     float d = ${formula};
     return vec3(z*sinh(d)/max(length(z),1e-7),cosh(d));`,
+  backGLSL: `float d = asinh(length(p.xy));
+    return p.xy*(${back})/max(1e-7,length(p.xy));`,
 });
 
 // Some laws have a number a of their own, that a slider sets and a link keeps. The
 // shader reads it with a scale that depends on it.
-function adjustable(id, name, [distance, radius, formula], { scale = () => 1, rim = () => 1, ...setting }) {
+function adjustable(
+  id,
+  name,
+  [distance, radius, ...formulas],
+  { scale = () => 1, rim = () => 1, ...setting },
+) {
   const at = (a) => ({
     ...law([(r) => distance(r, a), (d) => radius(d, a)]),
     inset: 1 - 0.999 * rim(a),
     uniforms: { setting: [a, scale(a)] },
   });
-  return disc(id, name, formula, { setting, at, ...at(setting.start), zoom: [0.35, 8], centered: true });
+  return disc(id, name, formulas, { setting, at, ...at(setting.start), zoom: [0.35, 8], centered: true });
 }
 // The rim shows the distance a, the reach, and r = f(d)/f(a) inside it.
-const reach = (id, name, [f, inverse, formula], options) =>
-  adjustable(id, name, [(r, a) => inverse(r * f(a)), (d, a) => f(d) / f(a), formula], {
+const reach = (id, name, [f, inverse, ...formulas], options) =>
+  adjustable(id, name, [(r, a) => inverse(r * f(a)), (d, a) => f(d) / f(a), ...formulas], {
     name: 'Reach',
     min: 2,
     fit: (ball) => 2.5 * ball,
@@ -88,8 +97,13 @@ const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, 
 const up = (d) => [1, 0, 0, 0, Math.cosh(d), Math.sinh(d), 0, Math.sinh(d), Math.cosh(d)];
 
 export const charts = [
-  disc('disc', 'Poincaré disc', '2.*atanh(r)', law([(r) => 2 * Math.atanh(r), (d) => Math.tanh(d / 2)])),
-  disc('klein', 'Klein disc', 'atanh(r)', law([Math.atanh, Math.tanh])),
+  disc(
+    'disc',
+    'Poincaré disc',
+    ['2.*atanh(r)', 'tanh(.5*d)'],
+    law([(r) => 2 * Math.atanh(r), (d) => Math.tanh(d / 2)]),
+  ),
+  disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law([Math.atanh, Math.tanh])),
   {
     id: 'band',
     name: 'Band',
@@ -106,6 +120,7 @@ export const charts = [
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;
       return vec3(sinh(a.x),sin(a.y),cosh(a.x))/max(.0001,cos(a.y));`,
+    backGLSL: 'return vec2(asinh(p.x/length(vec2(1.,p.y))),atan(p.y))*2./PI;',
     // Horizontal position is distance along the central geodesic. Move to
     // the matching foot, change height there, then move back along the band.
     slide([x, y], [u, v]) {
@@ -123,12 +138,15 @@ export const charts = [
       };
     },
   },
-  reach('equi', 'Equidistant disc', [(d) => d, (r) => r, 'r*setting.x'], { max: 9, start: 6 }),
-  reach('log', 'Log-radial disc', [Math.log1p, Math.expm1, 'exp(r/setting.y)-1.'], { max: 12, start: 8 }),
+  reach('equi', 'Equidistant disc', [(d) => d, (r) => r, 'r*setting.x', 'd*setting.y'], { max: 9, start: 6 }),
+  reach('log', 'Log-radial disc', [Math.log1p, Math.expm1, 'exp(r/setting.y)-1.', 'log(1.+d)*setting.y'], {
+    max: 12,
+    start: 8,
+  }),
   reach(
     'area',
     'Equal-area disc',
-    [(d) => Math.sinh(d / 2), (r) => 2 * Math.asinh(r), '2.*asinh(r/setting.y)'],
+    [(d) => Math.sinh(d / 2), (r) => 2 * Math.asinh(r), '2.*asinh(r/setting.y)', 'sinh(.5*d)*setting.y'],
     { max: 8, start: 5, fit: (ball) => Math.acosh(1 + 12 * (Math.cosh(ball) - 1)) },
   ),
   // A pull of 1 is the Poincaré disc, and ½ would be the Klein disc. The rim
@@ -137,7 +155,12 @@ export const charts = [
   adjustable(
     'soft',
     'Soft disc',
-    [(r, a) => 2 * a * Math.atanh(r), (d, a) => Math.tanh(d / (2 * a)), '2.*setting.x*atanh(r)'],
+    [
+      (r, a) => 2 * a * Math.atanh(r),
+      (d, a) => Math.tanh(d / (2 * a)),
+      '2.*setting.x*atanh(r)',
+      'tanh(.5*d/setting.x)',
+    ],
     {
       name: 'Pull',
       min: 1,
@@ -162,6 +185,7 @@ export const charts = [
     fromModel: ([x, y, t]) => [x / (t - y), 1 / (t - y) - 1],
     glsl: `float v = max(.0001,z.y+1.), q = (z.x*z.x+v*v+1.)/(2.*v);
       return vec3(z.x/v,q-1./v,q);`,
+    backGLSL: 'return vec2(p.x,1.)/(p.z-p.y)-vec2(0.,1.);',
     // Affine maps of the complex coordinate, z → scale z + shift, fix the
     // point at infinity. Build the inverse so the camera follows the finger.
     slide:
@@ -180,6 +204,7 @@ export const charts = [
     toModel: (z) => [...z, 1],
     fromModel: (p) => p.slice(0, 2),
     glsl: 'return vec3(z,1.);',
+    backGLSL: 'return p.xy;',
   },
   {
     id: 'globe',
@@ -189,6 +214,7 @@ export const charts = [
     toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
     fromModel: (p) => (p[2] >= 0 ? p.slice(0, 2) : null),
     glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
+    backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
   },
   {
     id: 'peirce',
@@ -199,6 +225,7 @@ export const charts = [
     toModel: toSphere,
     fromModel: fromSphere,
     glsl: peirceGLSL,
+    backGLSL: peirceBackGLSL,
   },
   {
     id: 'stereo',
@@ -211,10 +238,12 @@ export const charts = [
     },
     fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
     glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
+    backGLSL: 'return p.xy/(1.+p.z);',
   },
 ];
 
-export const chartGLSL = ({ edgeGLSL, glsl }) => `
+export const chartGLSL = ({ edgeGLSL, glsl, backGLSL }) => `
   uniform vec2 setting; // the number of the chart, and the scale of its law there
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
-  vec3 toModel(vec2 z) { ${glsl} }`;
+  vec3 toModel(vec2 z) { ${glsl} }
+  vec2 fromModel(vec3 p, vec2 z, vec3 q) { ${backGLSL} }`;

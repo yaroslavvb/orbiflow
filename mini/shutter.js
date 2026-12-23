@@ -27,7 +27,7 @@ export function shutter(curve = trapezoid) {
   }
   // The instants of an exposure, from now back: their poses, how many steps ago
   // they are and their light. The shutter can be open for a part of the time. A
-  // gap is the path from one instant to the next.
+  // gap is the path from one instant to the next, and tells whether the light fades there.
   function expose(pose, open, side, choose) {
     if (!last || !open) return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0 };
     const { at, pixels, instants } = last;
@@ -36,12 +36,16 @@ export function shutter(curve = trapezoid) {
     const soft = clamp(pixels / long - 1, 0, alike);
     const steps = open * (1 + soft);
     const count = choose(steps * pixels, soft ? maxInstants : instants);
-    const part = steps / count;
+    // The light of a soft exposure rises from nothing and falls back to it, evenly from
+    // one instant to the next. With an odd number of them one stands at the top. One that
+    // is hardly soft has the same light all the way.
+    const fades = soft > 0.25;
+    const part = steps / (fades ? count + 1 : count);
     const poses = range(count).map((i) => {
-      const ago = (i + 0.5) * part;
+      const ago = (i + (fades ? 1 : 0.5)) * part;
       return { ...(ago < 1 ? at(1 - ago) : before.at(2 - ago)), light: curve(ago / open, soft), ago };
     });
-    const gap = { at: (t) => at(1 - part * (1 - t)), pixels: part * pixels };
+    const gap = { at: (t) => at(1 - part * (1 - t)), pixels: part * pixels, fades };
     return { poses, pixels: steps * pixels, gap };
   }
   return { clear, record, expose };
@@ -51,7 +55,7 @@ export function shutter(curve = trapezoid) {
 // end or a moving pattern needs. When the graphics card comes close to its
 // limit fewer stand further apart, and the exposure keeps its length. More are tried
 // again when they should fit, and later each time that they do not.
-export const maxInstants = 6;
+export const maxInstants = 5;
 export function sampling(run) {
   let most = maxInstants;
   let climb = 1 / 30;
@@ -68,7 +72,7 @@ export function sampling(run) {
       const room = 850 * beat.dt; // 85% of the time of a picture, in ms
       if (instants < 2 || instants > most) return;
       if (work.done ? cause === 'gpu' || work.ms > room : cause) {
-        // What three would not have saved says nothing about six.
+        // What three would not have saved says nothing about five.
         if (most > 3 && !(work.ms * 3 > room * instants)) climb = Math.max(climb / 2, 1 / 3600);
         most = Math.max(3, 0.7 * instants);
       } else if (!(work.ms * (1 + 1 / instants) > room)) most = Math.min(maxInstants, most + climb);
