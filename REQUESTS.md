@@ -25820,3 +25820,28 @@ By principle:
 **Not tried.** His devices, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
 
 **Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) · [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/) · [both on Spacesheep](https://spacesheep.dev/@yaroslavvb/tenet).
+
+## Tue 22 Dec 2026, 11:54 and 12:08, spoken · n-1222-115428, n-1222-120825 · Orbiflow Mini: a name starts as it is typed, and a click on the top line resets it · Hub #535, #536
+
+> Feedback for OrbiFlow minimal. I want to start, I don't need to press the enter. I want to actually reuse the UI from the original OrbiFlow app as much as possible. For instance, the 632, I can do 632 and it already starts simulating. It doesn't wait for the press.
+
+> Feedback for OrbiFlow Minimal. clicking on the status bar should reset it.
+
+**Telemetry**, both on macOS 26 · Chrome 159 · M5 Max, build `302d7b89`, GitHub Pages. At 11:54 episode 38017, `632` · jets · plane, 0 skips in 2089 frames (`node tools/repro-episode.mjs 38017`). At 12:08 episode 38121, `*642` · jets · disc, 1 skip in 2287 frames (`node tools/repro-episode.mjs 38121`).
+
+**Class and result.** What the name field and the top line do under a hand, taken from the full app.
+
+- **The name.** A surface starts at the key that completes its name. Until then the picture stays and the field has no tint. What is wrong with a name is told at Enter or after a rest of one second, so that no message flashes between two keys. Enter only leaves the field, and so does a press elsewhere. Nothing starts anew. A press on the field selects the name, so that a new one takes its place, and Backspace edits it from its end, as he asked of the full app on 12 December.
+- **The top line.** A click resets the skips, the rate and the mark, and begins an episode of its own in the telemetry. The keyboard stays with the picture. The line is taller for a finger and looks the same to the pixel.
+- The mark is now orange for as long as a skip holds the rate down, which is one second and was one and a half.
+
+**How it was checked.** The view probe types `632` with no Enter, edits it, waits for the message and clicks the line. It fails on the build of before. A unit test holds the reset, and six faults put into it on purpose are all caught. In headless Chrome with a mouse at the size of his laptop and with a finger at that of his Pixel 10, each key by itself.
+
+- 1. Every way that Mini writes a sign works while typing: `s` and `*`, `i` and `∞`, `x` and `×`.
+- 5. The address follows every surface that starts.
+
+**Left.** The full app's pad of signs on a touch screen is not here.
+
+**Not tried.** His devices and Safari itself.
+
+**Waiting for his look** · in Chrome on the M5: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), 632 typed into the name field, then a click on the top line.

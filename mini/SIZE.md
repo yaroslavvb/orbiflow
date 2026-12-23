@@ -1,6 +1,6 @@
 # The size of Orbiflow Mini
 
-The standalone viewer has **8,136 lines in 66 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 160,000 characters.
+The standalone viewer has **8,186 lines in 66 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 160,000 characters.
 
 | Responsibility | Files | Lines |
 | --- | ---: | ---: |
@@ -8,11 +8,11 @@ The standalone viewer has **8,136 lines in 66 files**. Every runtime input is un
 | Names, relations and Time + Color | 9 | 1,037 |
 | Camera, paths, projections, shutter and input | 10 | 1,030 |
 | Four patterns, inks, marks and renderer | 14 | 1,488 |
-| Controls, styles, page, state and startup | 10 | 2,215 |
-| Frame record, timing, skips, compute selection and telemetry | 7 | 515 |
-| **Viewer** | **66** | **8,136** |
+| Controls, styles, page, state and startup | 10 | 2,258 |
+| Frame record, timing, skips, compute selection and telemetry | 7 | 522 |
+| **Viewer** | **66** | **8,186** |
 
-The build script adds 52 lines and the three standalone test files add 647. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
+The build script adds 52 lines and the three standalone test files add 661. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
 
 Run `npm run build` for the current count. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -31,5 +31,6 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 22 Dec 2026 | 7,964 | 75,679 | Its new name, and the film told in fewer words |
 | 22 Dec 2026 | 8,086 | 76,611 | The book of famous surfaces and the generators of the full app |
 | 22 Dec 2026 | 8,136 | 77,190 | What eight readers found in the time that runs backwards. Nozzles that stand still in the film, jets that meet their image at a mirror that turns time, and an atlas with no empty rows |
+| 22 Dec 2026 | 8,186 | 77,411 | A name starts its surface as it is typed, and a click on the top line counts from zero |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

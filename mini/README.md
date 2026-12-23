@@ -6,7 +6,7 @@ Orbiflow Mini is a playground for simple code. The [full Orbiflow](https://yaros
 
 This directory is a complete 2D viewer. You can move it to an empty folder, run `npm ci && npm test && npm run build` there and open `dist/index.html` offline. The only build dependency is esbuild. The application runs on browser APIs and WebGL 2.
 
-Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book of famous ones. Try `oo`, `∗∞∞∞∞`, `o` and `*532`. The View menu follows the geometry.
+Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol, and its picture starts at the last key, or open the book of famous ones. Try `oo`, `∗∞∞∞∞`, `o` and `*532`. The View menu follows the geometry.
 
 Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch again to catch the picture. You can put a finger down before lifting the Pencil and continue from there. A two-finger slide pans, a pinch zooms and a twist turns. Scroll with a trackpad to pan or use a mouse wheel to zoom. Shift + wheel turns. **Space** pauses the pattern while you move the camera. **G** shows the generators, a turn by the mark of its order and the others by the line of their wall.
 
@@ -177,7 +177,7 @@ In Chrome each picture is drawn right after the browser has taken the last one. 
 
 The browser can call the page evenly and still show a picture late. So three witnesses say when each picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides, and a delay that two of them saw counts once. [stopwatch.js](render/stopwatch.js) asks the card with a timer query, or with a fence where the browser has no timer, as in Safari. It never waits for an answer, so a picture is judged two or three pictures later. The first four pictures of a motion count for nothing.
 
-The star marks what a page cannot know. A screen can still leave out a picture that came in time. A Mac with two screens does so in spells, about one in six seconds over some minutes and up to one a second in the worst of them. A small program on the same Mac can tell, and [screen.js](screen.js) listens to it. [Start it](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) and open the viewer once with `#sync=screen`. Then the star goes, and the line counts the skips of the screen too. Without the program nothing is asked or sent. Rest the pointer on the line to see what the last picture took.
+The star marks what a page cannot know. A screen can still leave out a picture that came in time. A Mac with two screens does so in spells, about one in six seconds over some minutes and up to one a second in the worst of them. A small program on the same Mac can tell, and [screen.js](screen.js) listens to it. [Start it](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) and open the viewer once with `#sync=screen`. Then the star goes, and the line counts the skips of the screen too. Without the program nothing is asked or sent. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
 
 ## Three small experiments
 

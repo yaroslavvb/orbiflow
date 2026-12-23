@@ -15,7 +15,7 @@ const price = (cost) => '$' + cost.toFixed(2);
 // The toolbar and what opens from it. Keys, shortcuts and links all read and
 // change the same viewer state.
 export function shell(viewer) {
-  const { state, eye, change, reset } = viewer;
+  const { state, eye, change, reset, recount } = viewer;
   const flip = (name) => change({ [name]: !state[name] });
 
   const notice = el('div#notice', { role: 'alert', hidden: true });
@@ -25,10 +25,17 @@ export function shell(viewer) {
   }
   const { sheet, card, show, menu, behind } = panels(viewer, () => error(''));
 
-  const meter = el('div#fps-meter.muted', { onpointerenter: () => (meter.title = explain()) });
+  const meter = el('button#fps-meter.muted', {
+    onpointerenter: explain,
+    onfocus: explain,
+    onmousedown: (event) => event.preventDefault(), // the keyboard stays with the picture
+    onclick: recount,
+  });
+  let offered;
   const field = el('input#custom-in.grow', {
     ariaLabel: 'Orbifold signature',
-    title: 'Type a signature and press Enter',
+    title: 'Cones 2–99 or i, mirrors s or *, handles o, crosscaps x, funnels f',
+    placeholder: '23i, s642, oo',
     enterKeyHint: 'go',
     autocapitalize: 'none',
     autocomplete: 'off',
@@ -37,10 +44,21 @@ export function shell(viewer) {
     live() {
       if (document.activeElement !== field) field.value = state.scene.sig;
     },
+    // The name that stands there is selected, to make way for a new one. Backspace
+    // edits it all the same.
     onfocus() {
       show();
       field.select();
+      offered = true;
     },
+    onpointerdown: () => (offered = false),
+    onmouseup: (event) => offered && event.preventDefault(), // Safari would let it go
+    onkeydown({ key }) {
+      if (offered && key === 'Backspace') field.setSelectionRange(40, 40);
+      offered = false;
+    },
+    oninput: typed,
+    onblur: settle,
   });
   const cost = el(
     'span#sig-cost.muted',
@@ -98,7 +116,7 @@ export function shell(viewer) {
   });
   const bar = el(
     'div.bar.row',
-    el('form.signature.row.grow', { onsubmit: enter }, field, cost, book),
+    el('form.signature.row.grow', { onsubmit: enter, noValidate: true }, field, cost, book),
     go,
     home,
     el('button#full-btn', icon('full'), {
@@ -238,13 +256,34 @@ export function shell(viewer) {
     return [heading, el('dl', ...rows.flatMap(([term, text]) => [el('dt', term), el('dd.muted', text)]))];
   }
 
+  // A name starts its surface at the key that completes it. Until then it may be
+  // on the way to a longer one, so only Enter or a rest of the hand tells what is
+  // wrong with it.
+  let doubt;
+  const complain = () => error(field.validationMessage);
+  function fault(message) {
+    clearTimeout(doubt);
+    field.setCustomValidity(message);
+    if (message) doubt = setTimeout(complain, 1000);
+  }
+  function typed() {
+    try {
+      change({ sig: field.value.trim() });
+      fault('');
+    } catch ({ message }) {
+      fault(message);
+    }
+  }
   function settle() {
+    fault('');
+    error('');
     field.value = state.scene.sig;
     field.blur();
   }
   function enter(event) {
     event.preventDefault();
-    if (apply({ sig: field.value.trim() })) settle();
+    if (field.validity.valid) settle();
+    else complain();
   }
   function full(on) {
     show();
@@ -255,10 +294,7 @@ export function shell(viewer) {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
       if (dock.hidden) full(false);
-      else {
-        settle();
-        error('');
-      }
+      else settle();
       return event.preventDefault();
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
@@ -277,18 +313,14 @@ export function shell(viewer) {
   }
 
   // Every picture that the account has judged, two or three after it was drawn.
-  // The mark turns orange for a moment at each skip. The star is for what a page
-  // cannot know, unless it hears from the screen.
-  let latest,
-    own = 0, // skips of the screen
-    lastSkip = -Infinity;
+  // The mark is orange while a skip holds the rate down. The star is for what a
+  // page cannot know, unless it hears from the screen.
+  let latest;
   function report(picture) {
-    const { now, fps, skips, lost, cause, begun, watched } = (latest = picture);
-    if (lost) lastSkip = now;
-    if (cause === 'screen') own += begun;
+    const { beat, fps, skips, watched } = (latest = picture);
     const rate = fps == null ? 'Idle' : fps + (watched ? ' fps' : ' fps*');
     const text = `${rate} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`;
-    const mood = fps == null ? 'idle' : now - lastSkip < 1500 ? 'slow' : 'ok';
+    const mood = fps == null ? 'idle' : fps < beat.drawHz ? 'slow' : 'ok';
     if (meter.textContent !== text) meter.textContent = text;
     if (meter.dataset.state !== mood) meter.dataset.state = mood;
   }
@@ -303,16 +335,17 @@ export function shell(viewer) {
     solve.hidden = part === 1;
   }
   function explain() {
-    if (!latest) return '';
-    const { beat, taken, work, exposure, watched } = latest,
+    if (!latest) return;
+    const { beat, taken, work, exposure, watched, unseen } = latest,
       ms = (x) => (x ? x.toFixed(1) : '?') + ' ms';
-    return [
+    meter.title = [
       `One skip is one picture left out, and the rate is ${beat.drawHz} less those of the last second.`,
       `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
       `${ms(taken.ms)} into a frame and has a blur of ${exposure.pixels.toFixed(1)} px.`,
       watched
-        ? `The screen is watched too, and left out ${own} that came in time.`
+        ? `The screen is watched too, and left out ${unseen} that came in time.`
         : '* The screen can still leave out one that came in time, above all on a Mac with two of them.',
+      'Click to reset.',
     ].join(' ');
   }
   document.body.append(dock, pause, exit, solve, card);

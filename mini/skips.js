@@ -26,6 +26,7 @@ export function account(ahead, book) {
     still = 0,
     age = 0,
     skips = 0,
+    unseen = 0, // those that only the screen could tell
     room = 0, // what the newest skip still takes before another begins
     opened = 0;
 
@@ -73,11 +74,12 @@ export function account(ahead, book) {
     const begun = Math.max(0, Math.ceil(lost - room - 1e-6)); // skips
     if (begun) opened = now;
     skips += begun;
+    if (cause === 'screen') unseen += begun;
     room += begun - lost;
     gaps = [...gaps, { now, lost }].filter((gap) => gap.lost && now - gap.now < 1000);
     const left = beat.drawHz - total(gaps.map((gap) => gap.lost)),
       fps = before ? Math.max(0, Math.floor(left + 0.02)) : null;
-    book(Object.assign(frame, { ms, ticks, lost, cause, begun, skips, fps }));
+    book(Object.assign(frame, { ms, ticks, lost, cause, begun, skips, unseen, fps }));
   }
 
   // Judge the pictures in turn, each once the card has answered for it.
@@ -102,6 +104,11 @@ export function account(ahead, book) {
     settle(true);
     before = null;
   }
+  // Count from zero again.
+  function clear() {
+    gaps = [];
+    skips = unseen = room = 0;
+  }
   const missed = (at, refreshes) => told.push({ at, refreshes });
-  return { picture, handed, missed, rest };
+  return { picture, handed, missed, rest, clear };
 }

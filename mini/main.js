@@ -112,7 +112,7 @@ function preview(generator) {
 }
 
 complaint = open();
-const ui = shell({ state, eye, hand, change, reset, follow, preview });
+const ui = shell({ state, eye, hand, change, reset, follow, preview, recount });
 show();
 window.addEventListener('hashchange', () => {
   complaint = open();
@@ -124,6 +124,11 @@ function leave(reason) {
   save();
   meter.rest();
   monitor.close(reason);
+}
+// Count the skips from zero, in an episode of its own.
+function recount() {
+  leave('reset');
+  meter.clear();
 }
 window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {

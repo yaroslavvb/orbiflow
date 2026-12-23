@@ -38,8 +38,21 @@ async function probe() {
       assert.match(await page.innerText('#notice'),/full Orbiflow/);
       assert.equal(await page.evaluate(()=>mini.link()),before);
     }
-    await field.fill('*642');
+    // A name starts its surface at its last key. Backspace edits the name that
+    // stands there, and what is wrong with it is told after a rest.
+    const notice = page.locator('#notice');
+    await field.press('Escape');
+    await field.click();
+    await page.keyboard.type('632');
+    await page.waitForFunction(()=>mini.frame().view.sig==='632');
     await field.press('Enter');
+    await field.click();
+    await field.press('Backspace');
+    assert.deepEqual([await field.inputValue(),await notice.isHidden()],['63',true]);
+    await notice.waitFor();
+    await field.blur();
+    assert.deepEqual([await field.inputValue(),await notice.isHidden()],['632',true]);
+    await field.fill('s642');
     await page.waitForFunction(()=>mini.frame().view.sig==='*642');
     // The book opens at the geometry of the surface. Its key, held, shows them all.
     await page.click('#famous-key');
@@ -77,6 +90,12 @@ async function probe() {
     assert.match(await page.innerText('#fps-meter'),/^\d+ fps\* · \d+ skips?$/);
     await page.hover('#fps-meter');
     assert.match(await page.getAttribute('#fps-meter','title'),/ms into a frame and has a blur of \d+\.\d px/);
+    // A click on the line begins its count and an episode anew.
+    const skips = () => page.evaluate(()=>+document.querySelector('#fps-meter').textContent.match(/(\d+) skip/)[1]);
+    const counted = await skips();
+    await page.click('#fps-meter');
+    await page.waitForFunction(()=>mini.episodes().at(-1)?.reason==='reset');
+    assert.ok(await skips()<=counted);
     await page.click('#go2');
     await page.mouse.move(viewport.width/2,viewport.height/2);
     await page.mouse.wheel(0,-120);
@@ -184,7 +203,7 @@ async function probe() {
     await page.click('#marks');
     assert.notEqual(new URL(page.url()).hash,old);
     assert.deepEqual(errors,[]);
-    console.log('Mini viewer OK. Cusp dye, the book, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
+    console.log('Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
   } finally { await browser.close(); }
 }
 

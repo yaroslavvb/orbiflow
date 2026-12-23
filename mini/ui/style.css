@@ -197,15 +197,16 @@ svg {
   padding-top: 5px;
 }
 #fps-meter {
-  height: 16px;
+  padding: 5px 6px 5px 3px;
+  margin-block: -5px;
+  gap: 7px;
   font:
     11px/16px ui-monospace,
     Menlo,
     monospace;
   &:not(:empty)::before {
     content: '';
-    display: inline-block;
-    margin: 0 7px 1px 3px;
+    margin-bottom: 3px;
     width: 6px;
     height: 6px;
     background: #5dd494;
@@ -278,6 +279,10 @@ small {
   border-radius: 8px;
   background: var(--wash);
   box-shadow: var(--ring);
+  /* The name is no surface yet. */
+  &:invalid {
+    background: none;
+  }
   &:focus-within {
     box-shadow: inset 0 0 0 2px var(--ink);
     #sig-cost {
