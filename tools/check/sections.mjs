@@ -123,6 +123,7 @@ export const FILES = [
   'ui/a-pull-down-puts-the-book-and-the-info-sheet-away-an-open.mjs',
   'ui/the-views-are-chosen-with-the-question-mark-under-the.mjs',
   'unfold/unfolds-key-at-the-lower-right-its-strips-keys-at-the-left.mjs',
+  'unfold/a-key-at-the-top-of-the-surface-in-the-middle-says-unfold.mjs',
   'motion/a-mouses-wheel-zooms-two-fingers-turn-a-friezes-ring-by.mjs',
   'ui/in-the-catalog-a-step-to-the-next-kind-is-one-push-the-two.mjs',
   'ui/the-pages-own-arrows-slide-the-picture-out-and-the-next-in-a.mjs',

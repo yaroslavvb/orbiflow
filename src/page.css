@@ -627,18 +627,26 @@ html.toy .draw-bar { flex: none; }
   .stage { height: clamp(300px, 52vh, 460px); }
 }
 
-/* One key when closed. When open, the other view appears on its own side of the pressed key
-   (page-guest-kinds.js). Zip stays left and Unfold right, including in keyboard order. */
+/* The one key of Unfold and Zip it up (page-guest-kinds.js). Closed, it stands at the top of the Surface, in the middle over
+   the figure, and says its word: his notes of Sun 20 Dec 2026, 11:25, "there should be a prominent button ... which invites
+   people to unfold the shape", and Mon 21 Dec, 12:19, on the iPad, "the Unfold button should be at the very top, center, and
+   the top should say something like 'Unfold!', exclamation mark, so that people know to click it". Open, it is a key of the
+   view's strip at the foot, on the right, and the other view appears on its own side of it: Zip stays left and Unfold right,
+   including in keyboard order. */
 .guest-keys { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; gap: 8px; pointer-events: auto; }
 .guest-keys > button { position: relative; width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: var(--ground); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @supports (background: color-mix(in srgb, red 50%, blue)) { .guest-keys > button { background: color-mix(in srgb, var(--ground) 84%, transparent); } }
 .guest-keys svg { display: block; width: 20px; height: 20px; color: var(--accent); }
 .btn-unf[data-kind="zip"] > .ic-unf, .btn-unf:not([data-kind="zip"]) > .ic-zip { display: none; }
-.guest-keys > .btn-unf[data-kind="unf"][aria-pressed="false"]:not([data-none="1"]) { width: auto; height: 38px; padding: 0 13px; gap: 7px; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--ground); box-shadow: inset 0 0 0 1.5px var(--accent), 0 4px 14px rgba(0,0,0,0.22); }
-.guest-keys > .btn-unf[data-kind="unf"][aria-pressed="false"]:not([data-none="1"])::before { content: "Unfold?"; order: 2; }
+.stage > .guest-keys { left: 0; right: 0; top: 8px; bottom: auto; justify-content: center; pointer-events: none; }
+.stage > .guest-keys > .btn-unf { width: auto; height: 42px; padding: 0 19px 0 16px; gap: 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 680; box-shadow: 0 4px 16px rgba(0,0,0,0.26); pointer-events: auto; }
+.stage > .guest-keys > .btn-unf::before { content: attr(data-says); order: 2; }
+.stage > .guest-keys > .btn-unf > svg { color: inherit; }
+.stage > .guest-keys > .btn-unf[data-none="1"] { background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); }
 .guest-keys > button::after { content: ""; position: absolute; inset: -6px -4px; }
 .guest-keys :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) { .guest-keys > button:hover { box-shadow: inset 0 0 0 1.5px var(--faint); } }
+@media (hover: hover) { .stage > .guest-keys > .btn-unf:not([data-none="1"]):hover { filter: brightness(1.08); } }
 .work[data-dec="1"] .guest-keys { display: none; }
 .guest:has(.btn-unf:not([hidden])) .jbar { right: 52px; }
 .guest:has(.jkind:not([hidden])) .jbar { right: 94px; }
@@ -1469,7 +1477,10 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > canvas, html.bleed:not(.toy) .app .slot-main > .stage > .guest canvas { border-radius: 0; }
   /* (what stands on the picture: clear of the card at the top, and of a tablet's own bar at the foot) */
   html.bleed:not(.toy):not(.full) .app .work[data-dec="0"] .slot-main .btn-icon.on-stage:not(.draw-toggle):not(.anim-pause) { right: calc(var(--side-w) + 8px); top: calc(var(--crest) + 2px); }
-  html.bleed:not(.toy) .app .slot-main > .stage .guest-keys, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .guest-keys, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
+  /* (in the middle of what the card leaves of the picture, where the figure stands: open-space.js) */
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys { right: var(--side-w); top: calc(8px + env(safe-area-inset-top, 0px)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest-keys > .btn-unf { height: 48px; padding: 0 23px 0 19px; font-size: 18px; }
   html.bleed:not(.toy) .app .slot-main > .stage > .stage-tools { right: 8px; bottom: calc(8px + var(--lift)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-sv { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .sv-board { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(50px + env(safe-area-inset-top, 0px)); max-width: calc(100% - var(--side-w, 0px) - 24px); }
