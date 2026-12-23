@@ -278,6 +278,44 @@ export function fillZLim(hc, zmax, shmax, scale = 1, out = null) {
   return arr;
 }
 
+const _armSeen = new TileSet(512);
+/** For each hexagon that runs out to a cusp: the cusps' ideal points, how deep in them its outline is cut off, and the lines of its seams, all as seen from its centre. */
+function armsOf(geo) {
+  if (geo._arms === undefined) {
+    const of = geo.hex.map((H, y) => H.end.flatMap((e, i) => (e.kind === 'cusp' ? [{ i, X: apply(geo.Ci[y], e.X), cut: -(e.ta[0] * e.X[0] + e.ta[1] * e.X[1] - e.ta[2] * e.X[2]), w: H.w.map((n) => apply(geo.Ci[y], n)) }] : [])));
+    geo._arms = of.some((l) => l.length) ? of : null;
+  }
+  return geo._arms;
+}
+/**
+ * The tiles that show by a cusp's arm alone. A walk measures a tile by its outline, which is cut off inside a cusp's horoball
+ * (pants.js, hexagon), and past the cut the arms of all the tiles round the cusp stand side by side: an arm may pass the middle
+ * of the picture while its tile's outline lies twice as far out. Those within R of the middle that are not among `tiles`, from
+ * one to the next across the seams that run to the cusp. (23∞'s Quotient had two black holes beside a cusp that a hand had
+ * brought near: in Poincaré's disc a pixel or two at the rim, in the equal-area one a fifth of the radius. Until 22 Dec 2026)
+ */
+export function cuspArms(geo, tiles, R) {
+  const arms = geo.hex && geo.hex.length ? armsOf(geo) : null, out = [];
+  if (!arms) return out;
+  const shR = Math.sinh(R), at = (t) => t.Mc || mul(t.M || t.Ma, geo.C[t.y]), seen = _armSeen, has = (y, par, a) => !seen.addXYZ(y, par, a[2], a[5], a[8], TileSet.slack(a[8]));
+  seen.clear();
+  for (const t of tiles) if (arms[t.y].length) has(t.y, t.par, at(t));
+  for (const t of tiles) for (const { i, X, cut, w } of arms[t.y]) for (const first of [(i + 1) % 3, (i + 2) % 3]) {
+    let a = at(t), par = t.par, seam = first;
+    const up = (v) => a[6] * v[0] + a[7] * v[1] + a[8] * v[2];
+    for (let n = 0; n < 4096; n++) {
+      // (the seam's line comes within R, and where it does lies past the cut: the tile on its other side shows there)
+      const s = up(w[seam]);
+      if (!(Math.abs(s) <= shR && up(X) < cut * Math.sqrt(1 + s * s))) break;
+      a = mul(a, geo.nb[t.y][par].find((r) => r.via.seam === seam).Mc); par = 1 - par;
+      if (has(t.y, par, a)) break;
+      out.push({ y: t.y, par, Mc: a, M: mul(a, geo.Ci[t.y]) });
+      seam = seam === (i + 1) % 3 ? (i + 2) % 3 : (i + 1) % 3;
+    }
+  }
+  return out;
+}
+
 /** The heights a picture that moves lets in, from its front (rFront) round to its back, rSpan nearer, in 33 steps: made once for a cull and kept on it (zLut, their cosh; shLut, their sinh). */
 export function cullByDirection(dirCull, rFront, rSpan) {
   if (!dirCull.zLut) {

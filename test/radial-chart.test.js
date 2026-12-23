@@ -23,7 +23,8 @@ import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { featuresOf, fence, makeModel, parseSignature, shift } from '../src/model.js';
 import { rims, scene } from '../src/pattern.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
-import { dist, mul, rot, tx } from '../src/hyp.js';
+import { apply, dist, inv, mul, rot, tx } from '../src/hyp.js';
+import { inside } from '../src/pants.js';
 import { areaOfState } from '../src/tree.js';
 import { psuApplyDisc } from '../src/vendor/psu.js';
 import { genExp } from '../src/vendor/motion/motion-60hz.js';
@@ -394,6 +395,30 @@ test('n-1222-125955: every copy of a band that comes into a radial view is in it
   }
   resetRadialParams();
   assert.ok(copies > 1500, `${copies} copies looked for`);
+});
+
+test('n-1222-125955: a print laid tile by tile has a tile at every place of the view, beside a cusp that a hand has brought near as well', () => {
+  // (a walk measures a tile by an outline cut off inside the cusp's horoball, and left out those whose arm alone shows: 23∞'s
+  //  Quotient had two black holes by a cusp, a tenth of the log-radial view and a sixth of the equal-area one. Found while the
+  //  radial views were looked over for his note of Tue 22 Dec 2026; as old as the views, and in Poincaré's disc by its rim)
+  let looked = 0;
+  for (const sig of ['23i', '*23i', 'iii', '2ii', '26i', 'o2', '3333']) for (const chart of ['disc', 'log', 'equi', 'area']) for (const [along, turned] of [[0, 0], [1.6, 2.2], [2.2, 4.1]]) {
+    const m = makeModel(parseSignature(sig)); resetRadialParams(); startRadialParams(areaOfState(m.st)); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); }
+    const G = chartGeom(chart, 1572, 934), no = () => false, collar = Object.assign([], { byTile: true });
+    const page = { view: { m, chartKind: chart }, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+    const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 1572, height: 934 }) };
+    const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: no, figured: no, marksOn: no, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
+    for (const cache of [false, true]) {
+      const tiles = scene(m, walk.rBase, { ...walk, cache }).tiles.map((t) => [t.y, inv(t.Mc)]), rim = chart === 'disc' ? 3.4 : radialSeen(G); let bare = 0, n = 0;
+      for (let i = 0; i < 240; i++) {
+        const r = 0.995 * Math.sqrt((i + 0.5) / 240), th = i * 2.399963, u = unproject(G, G.cx + G.Rpx * r * Math.cos(th), G.cy + G.Rpx * r * Math.sin(th)); if (!u || u.p[2] > Math.cosh(rim)) continue;
+        n++; looked++; if (!tiles.some(([y, M]) => inside(m.geo.hex[y], apply(m.geo.C[y], apply(M, u.p)), 1e-6))) bare++;
+      }
+      assert.equal(bare, 0, `${sig} ${chart}, ${along} along, ${cache ? 'the walk that is kept' : 'a walk of its own'}: ${bare} of ${n} places in no tile`);
+    }
+  }
+  resetRadialParams();
+  assert.ok(looked > 20000, `${looked} places looked at`);
 });
 
 test('n-1222-125955: a handle\'s axis is drawn in a radial view where a tile is 40 px wide, and gone where it is 20: on a large surface hundreds of them lay over the print at the rim', () => {

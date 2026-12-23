@@ -709,9 +709,10 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   the painter that draws it; `test/plan-views.test.js` names the six and why.
 - (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
   and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
-- **A cusp's arms.** Where a hand has brought a cusp near the middle, 23∞'s Quotient in the equal-area disc has two black
-  holes beside it: a tile with a cusp is measured by its outline cut off inside the horoball (`src/pants.js`,
-  `CUSP_TRIM`), and the copies whose arms alone come into the picture are not walked.
+- **A cusp's arms on the band.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
+  `CUSP_TRIM`), so the tiles whose arm alone comes into the picture were not walked, and a print laid by tiles had black
+  holes beside a cusp that a hand had brought near. The radial views, Poincaré's disc and Klein's have them since Tue 22 Dec
+  2026 (`src/tile-walk.js`, `cuspArms`); the band and the half-plane, whose walk goes by the window's box, were not looked at.
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.

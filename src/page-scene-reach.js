@@ -26,6 +26,8 @@ const TILE_PX = 4, STRETCH_PX = 4.8;
 const RADIAL_MOST = 9.6;
 /** How many tiles, about, are walked in a radial view for the cells that reach into it from past its rim. */
 const PAST_RIM = 2000;
+/** How far out the arms of the tiles round a cusp are looked for in Poincaré's disc and in Klein's: past it one is a hair at the rim, and there are thousands. */
+const ARMS_TO = 3.6;
 
 /** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
 const frameReaches = new WeakMap();
@@ -141,7 +143,9 @@ export function createPageSceneReach({
       }
     }
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, onlyLines, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
+    // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
+    const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
   }
 
   /** Has a flow the picture to itself, no marks and nothing chosen over it, on a surface with no open end, frieze or rosette? Its scene goes less far. */

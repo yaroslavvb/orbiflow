@@ -17,7 +17,7 @@
 
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
@@ -1455,6 +1455,9 @@ export function scene(model, R, opts = null) {
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
   }
+  // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
+  const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
+  if (more && more.length) out.tiles = out.tiles.concat(more);
   if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
   return out;
 }
