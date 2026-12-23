@@ -185,6 +185,18 @@ export function stageProgramSpec(gl, [vsSrc, fsSrc, uboOpts = false]) {
   return { prog, vs, fs, usesWallUbo, usesSplatUbo, label };
 }
 
+/** Begin a list of them side by side. Where one of them cannot be begun, those that were are let go, and the error goes on. */
+export function stageProgramSpecs(gl, specs) {
+  const staged = [];
+  try {
+    for (const spec of specs) staged.push(stageProgramSpec(gl, spec));
+  } catch (err) {
+    cleanupStagedPrograms(gl, staged);
+    throw err;
+  }
+  return staged;
+}
+
 /** The program's block of that name, if it has one, reads the buffer at `slot`. */
 export function bindUbo(gl, prog, name, slot) {
   if (typeof gl.getUniformBlockIndex !== 'function' || typeof gl.uniformBlockBinding !== 'function') return;
@@ -318,9 +330,8 @@ export function cleanupStagedPrograms(gl, staged) {
  * so drivers with parallel shader compile can process all shaders concurrently.
  */
 export function compileProgramBatch(gl, specs) {
-  const staged = [], out = [];
+  const staged = stageProgramSpecs(gl, specs), out = [];
   try {
-    for (const spec of specs) staged.push(stageProgramSpec(gl, spec));
     for (let s = 0; s < staged.length; s++) out.push(finalizeStagedProgram(gl, staged[s]));
   } catch (err) {
     cleanupStagedPrograms(gl, staged);

@@ -128,7 +128,7 @@ export function addGlides(w, weaveNow) {
   addLines(w, 'glide', 'glide', w.meta.glides.map((x) => w.named(x.M)), (label, own) => (own ? `Slide along the crosscap ${label}` : 'Slide along a glide axis'));
 }
 
-/** The group's own glides; where it names none, one for all of them on a hyperbolic surface, one for each heading on the plane. */
+/** The group's own glides; where it names none, one for all of them on a hyperbolic surface, one for each heading on the plane (`t`: on the surface itself, for the list stands while the picture is turned). */
 function glidesOf({ m, grp, sc, isFrieze }, weaveNow) {
   const own = ofType(grp, 'glide').map((g) => ({ M: g.M })), axes = sc.glides || [];
   if (m.kind === 'H') {
@@ -139,7 +139,7 @@ function glidesOf({ m, grp, sc, isFrieze }, weaveNow) {
   }
   if (isFrieze) return axes.length > 0 ? [{ M: own.length ? own[0].M : null, t: [1, 0] }] : [];
   if (own.length) return own;
-  const seen = new Set(), out = [];
+  const seen = new Set(), out = [], V = m.st.view;
   for (const g of axes) {
     if (!g.t) continue;
     let [ux, uy] = unitDir(g.t);
@@ -147,7 +147,7 @@ function glidesOf({ m, grp, sc, isFrieze }, weaveNow) {
     const key = `${Math.round(ux * 100)}:${Math.round(uy * 100)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ M: null, t: [ux, uy] });
+    out.push({ M: null, t: [V[0] * ux + V[3] * uy, V[1] * ux + V[4] * uy] });
   }
   return out;
 }

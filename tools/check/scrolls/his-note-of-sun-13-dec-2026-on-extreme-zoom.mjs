@@ -1,7 +1,7 @@
 import { section, errors, ok } from '../harness.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
-section('his note of Sun 13 Dec 2026, 08:58, on extreme zoom in 3333 Clocks/Scrolls (n-1213-085815): scrolls never vanish at extreme zoom across charts, and WebGL motion renders smooth Bézier curves matching 2D rest', async () => {
+section('his note of Sun 13 Dec 2026, 08:58, on extreme zoom in 3333 Clocks/Scrolls (n-1213-085815): scrolls never vanish at extreme zoom across charts, and a moving picture has the smooth Bézier curves it has at rest', async () => {
   const err0 = errors.length;
 
   // -- 1) His exact iPad view (3333 Scrolls UHP z=19.26) stays drawn at rest AND during drag, with smooth curves
@@ -34,38 +34,46 @@ section('his note of Sun 13 Dec 2026, 08:58, on extreme zoom in 3333 Clocks/Scro
         if (c.mesh) meshSeen = true;
         if (c.ms > maxMs) maxMs = c.ms;
       }
-      // Grab moving frame right before pointerup and check the blue scroll edge is smooth (no sharp straight-chord kinks)
-      const g = window.__ink.grab(2);
-      // Find sub-pixel transition y(x) across columns where the blue scroll edge crosses
-      const ys = [];
-      for (let x = Math.floor(g.w * 0.15); x < Math.floor(g.w * 0.85); x += 4) {
-        let edgeY = -1, prevV = 0;
-        for (let y = 10; y < g.h - 10; y++) {
-          const j = 3 * (y * g.w + x), v = g.o[j + 2] - g.o[j];
-          if (v > 0.15) {
-            const f = v > prevV ? (0.15 - prevV) / (v - prevV) : 0;
-            edgeY = y - 1 + Math.max(0, Math.min(1, f));
-            break;
+      // Grab moving frame right before pointerup and check the blue scroll edge is smooth (no sharp straight-chord kinks). The same
+      // edge once the hand holds the picture still tells how much of a kink is the curve's own bend there. (A px of light either way is
+      // 0.01 to it; a straight chord for the curve, 0.08 and more.)
+      const edgeNow = () => {
+        const g = window.__ink.grab(2);
+        // Find sub-pixel transition y(x) across columns where the blue scroll edge crosses
+        const ys = [];
+        for (let x = Math.floor(g.w * 0.15); x < Math.floor(g.w * 0.85); x += 4) {
+          let edgeY = -1, prevV = 0;
+          for (let y = 10; y < g.h - 10; y++) {
+            const j = 3 * (y * g.w + x), v = g.o[j + 2] - g.o[j];
+            if (v > 0.15) {
+              const f = v > prevV ? (0.15 - prevV) / (v - prevV) : 0;
+              edgeY = y - 1 + Math.max(0, Math.min(1, f));
+              break;
+            }
+            prevV = v;
           }
-          prevV = v;
+          if (edgeY > 20 && edgeY < g.h - 20) ys.push([x, edgeY]);
         }
-        if (edgeY > 20 && edgeY < g.h - 20) ys.push([x, edgeY]);
-      }
-      // Measure max slope kink |d2 - d1| over 40 px spans along the visible silhouette
-      let maxSpike = 0;
-      for (let i = 10; i + 10 < ys.length; i++) {
-        const d1 = (ys[i][1] - ys[i - 10][1]) / (ys[i][0] - ys[i - 10][0]);
-        const d2 = (ys[i + 10][1] - ys[i][1]) / (ys[i + 10][0] - ys[i][0]);
-        maxSpike = Math.max(maxSpike, Math.abs(d2 - d1));
-      }
+        // Measure max slope kink |d2 - d1| over 40 px spans along the visible silhouette
+        let maxSpike = 0;
+        for (let i = 10; i + 10 < ys.length; i++) {
+          const d1 = (ys[i][1] - ys[i - 10][1]) / (ys[i][0] - ys[i - 10][0]);
+          const d2 = (ys[i + 10][1] - ys[i][1]) / (ys[i + 10][0] - ys[i][0]);
+          maxSpike = Math.max(maxSpike, Math.abs(d2 - d1));
+        }
+        return { edgePts: ys.length, maxSpike: +maxSpike.toFixed(4) };
+      };
+      const moving = edgeNow();
+      await S.frames(40);
+      const held = edgeNow();
       cv.dispatchEvent(new PointerEvent('pointerup', { clientX: x0 + 180, clientY: y0 + 80, pointerId: 1, bubbles: true }));
       await S.frames(6);
-      return { minDrawn, meshSeen, maxMs: +maxMs.toFixed(2), edgePts: ys.length, maxSpike: +maxSpike.toFixed(4), restDrawn: f.clocks().drawn };
+      return { minDrawn, meshSeen, maxMs: +maxMs.toFixed(2), ...moving, heldPts: held.edgePts, heldSpike: held.maxSpike, restDrawn: f.clocks().drawn };
     });
     await ctx.close();
-    ok(drag.minDrawn >= 1 && drag.restDrawn >= 1 && drag.edgePts > 40 && drag.maxSpike < 0.05,
-      'extreme-zoom drag keeps scrolls drawn on WebGL mesh with smooth curvature (no polygonal breaks)',
-      `minDrawn=${drag.minDrawn} restDrawn=${drag.restDrawn} mesh=${drag.meshSeen} edgePts=${drag.edgePts} maxSpike=${drag.maxSpike} maxMs=${drag.maxMs}ms`);
+    ok(drag.minDrawn >= 1 && drag.restDrawn >= 1 && drag.edgePts > 40 && drag.heldPts > 40 && drag.maxSpike < drag.heldSpike + 0.02 && drag.heldSpike < 0.05,
+      'extreme-zoom drag keeps scrolls drawn with the smooth curve they have at rest (no polygonal breaks)',
+      `minDrawn=${drag.minDrawn} restDrawn=${drag.restDrawn} mesh=${drag.meshSeen} edgePts=${drag.edgePts} maxSpike=${drag.maxSpike}, held still ${drag.heldSpike} maxMs=${drag.maxMs}ms`);
   }
 
   // -- 2) Sweep extreme zooms across hyperbolic, Euclidean and spherical charts in Clocks and Scrolls

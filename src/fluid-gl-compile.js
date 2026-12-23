@@ -4,7 +4,7 @@
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch } from './gl-utils.js';
+import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch } from './gl-utils.js';
 import {
   BAKE_FOLD_LUT_FS, REMAP_FS, SPLAT_VEL_FS, SPLAT_DYE_FS, BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS,
   SYNC_VEL_FS, SYNC_DYE_FS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, CLEAR_PRESSURE_FS,
@@ -308,7 +308,7 @@ export function installPrograms(ctx) {
     }
     // (the first picture waits for its own programs alone: the other geometry's, and the one that carries the ink
     // over when a shape is changed, are begun when it has been drawn)
-    const { now, later } = coreFor(kindHint), staged = now.map((it) => stage(it.key));
+    const { now, later } = coreFor(kindHint), staged = stageProgramSpecs(ctx.gl, now.map((it) => SPECS[it.key]));
     try {
       for (let i = 0; i < staged.length; i++) {
         const { key } = now[i];

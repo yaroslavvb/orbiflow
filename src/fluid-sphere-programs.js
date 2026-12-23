@@ -2,7 +2,7 @@
 // opens with are made in one batch, and what no frame may need is linked when it is first asked for.
 
 import {
-  QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, compileProgramWithUniforms, deletePrograms,
+  QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, compileProgramWithUniforms, deletePrograms,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
@@ -95,7 +95,7 @@ export function createSpherePrograms(gl, { formats, parallelExt, asyncCompile, o
         },
       });
     } else if (parallelExt) {
-      const wait = [0, 2, 11, 13, 14], staged = specs.map((spec) => stageProgramSpec(gl, spec));
+      const wait = [0, 2, 11, 13, 14], staged = stageProgramSpecs(gl, specs);
       take(staged.map((st, i) => (wait.includes(i) ? null : finalizeStagedProgram(gl, st))));
       const places = { 0: simSets[simW].bakeFold, 2: simSets[simW].syncVel, 11: dyeSets[dyeW].macCormackDye, 13: bakeDye[bakeDyeW], 14: bakeSimAlone[bakeSimW] };
       for (const i of wait) if (staged[i]) later.set(places[i], staged[i]);

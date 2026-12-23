@@ -221,7 +221,7 @@ function jetPacket(j, ji) {
   // nozzle, between the two (zStreamInk of stream-ink.js): a ramp of colour laid whole at every step is a stair.
   // (Not asked on the sphere, whose window lays the soft spot.)
   let colorWas = null;
-  if (kind !== 'S') { readBeat(j, now.t - step, false); colorWas = shade(ink); }
+  if (kind !== 'S') { readBeat(j, now.t - step, j.tback); colorWas = shade(ink); }
   readBeat(j, now.t, j.tback);
   const color = shade(ink), { fl } = beat, darkMix = now.dark * beat.dark;
   const wave = now.flashing ? 0.58 + 1.05 * fl + 0.18 * beat.dark : 0.78 + 0.22 * Math.sin(beat.push);

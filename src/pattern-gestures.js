@@ -314,7 +314,7 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const {
-    onBand, onRing, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
@@ -481,6 +481,8 @@ export function attachPatternGestures(
     const fast = (run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.zr) : Math.hypot(run.vx, run.vy)) : 0) > CATCH_SPEED || panLeft * originScale > CATCH_LEFT || softLeft > CATCH_LEFT;
     const ends = (!!run || softPos.active) && !wheeling;
     if (busy) {
+      // (one finger more on a picture that another is still dragging: first the picture comes to where that one has it)
+      if (pts.size > 0) { flush(); flushSoftDrag(); flushSoftPos(); }
       run = null;
       clearPan();
       resetSoftDrag();
@@ -709,7 +711,10 @@ export function attachPatternGestures(
     onMotion();
     return true;
   };
+  // (only the main button's: a right click asks for what stands under it, page-places.js, installRightClick; on a Mac the
+  // main button with Control is one)
   const tap = (ev) => {
+    if (ev.pointerType === 'mouse' && (ev.button > 0 || ev.ctrlKey)) return;
     const [x, y] = local(ev), at = D.toPoint(x, y) || (D.toRimPoint && D.toRimPoint(x, y));
     if (at) onTap(at.p, 1 / scaleAt(at.p));
   };
@@ -1112,7 +1117,7 @@ export function attachPatternGestures(
       const G = geom();
       wayGoes(dx, dy, when);
       const { deep } = G;
-      px = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : deep.mode === 3 ? Math.sqrt(Math.max(1, deep.vRefPx)) : Math.max(1, deep.vRefPx))
+      px = deep ? deepPx(deep)
         : straightRim(D.chart) ? G.S
         : D.chart === 'klein' ? G.Rpx
         : isRadialChart(D.chart) ? G.originScale
@@ -1429,8 +1434,8 @@ export function attachPatternGestures(
     const ax = isPair ? NaN : run.lastX;
     const ay = isPair ? NaN : run.lastY;
     if (D.kind === 'H') {
-      const G = geom();
-      let sx = (run.vx * far) / G.originScale, sy = (-run.vy * far) / G.originScale;
+      const G = geom(), unit = G.deep ? deepPx(G.deep) : G.originScale;
+      let sx = (run.vx * far) / unit, sy = (-run.vy * far) / unit;
       const sd = Math.hypot(sx, sy);
       if (sd > 12) { sx *= 12 / sd; sy *= 12 / sd; }
       const freshReset = !!run.anew;
@@ -1509,10 +1514,10 @@ export function attachPatternGestures(
   };
   const applyTwinSlice = (dx, dy, turn, dLogZ, px0, py0, pmx, pmy) => {
     if (!dx && !dy && !turn && !dLogZ) return false;
-    if (onBand() && (dx || dy)) {
+    if (onBand() && !deepNow() && (dx || dy)) {
       wayEnds();
       onPan(bandAt(px0, py0), bandAt(px0 + dx, py0 + dy), true, true);
-    } else if (D.kind !== 'B' && (dx || dy)) { wayEnds(); slideBy(dx, dy); }
+    } else if (D.kind !== 'B' && (dx || dy)) { wayEnds(); slideBy(dx, dy, px0, py0); }
     const py = D.lockY ? getCy() : pmy;
     if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
     if (D.kind !== 'B' && !D.lockY && turn) {

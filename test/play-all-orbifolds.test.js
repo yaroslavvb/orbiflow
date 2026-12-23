@@ -55,7 +55,7 @@ function makeDeps(modelRef, { chartKind = 'disc', sphereChart = 'globe', uhpAngl
   };
 }
 
-test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1e-7, and returns in < 2 ms', () => {
+test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1e-7, and is handed out with no search', () => {
   assert.ok(Object.keys(PLAY_CACHE).length >= 120, 'PLAY_CACHE must cover all geometric famous orbifolds');
 
   for (const entry of FAMOUS.entries) {
@@ -74,19 +74,16 @@ test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1
     for (const ch of charts) {
       const ang = m.kind === 'H' ? defaultUhpAngle(m) : 0;
       const ref = { m, chartKind: ch, sphereChart: ch, uhpAngle: ang };
-      const ctrl = createPlayController(makeDeps(ref));
-
-      const t0 = performance.now();
-      const got = ctrl.goLine();
-      let dt = performance.now() - t0;
-      if (dt >= 5) {
-        // Guard against single-call OS preemption during parallel `node --test`; a real cache miss stays slow.
-        const t1 = performance.now();
-        ctrl.goLine();
-        dt = Math.min(dt, performance.now() - t1);
-      }
-      assert.ok(dt < 5, `${sig} (${ch}) cached goLine() took ${dt.toFixed(2)} ms`);
+      const deps = makeDeps(ref);
+      let searched = 0;
+      for (const name of ['getWeave', 'looseWeave']) { const ask = deps[name]; deps[name] = (...a) => { searched++; return ask(...a); }; }
+      const got = createPlayController(deps).goLine();
+      // (from the list, and not looked for anew: the geodesics are not asked for, and the numbers are the list's own, which are
+      //  rounded. Until 22 Dec 2026 a limit of 5 ms by the wall clock stood here, and a busy machine broke it. Peirce's square has a line of its own)
+      assert.equal(searched, 0, `${sig} (${ch}) asks for no geodesics`);
       assert.ok(got && got.len > 0, `${sig} (${ch}) expected valid Play line`);
+      const listed = m.kind === 'H' ? cachedEntry[ch] : m.kind === 'S' ? cachedEntry.globe : cachedEntry.plane;
+      if (ch !== 'peirce') assert.equal(got.len, listed.len, `${sig} (${ch}) is the list's own`);
 
       const fresh = computeGoLineFor(makeModel(parsed), ch, ang);
       assert.ok(fresh && fresh.len > 0, `${sig} (${ch}) uncached baseline valid`);

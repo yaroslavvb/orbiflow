@@ -413,8 +413,6 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
 - One drawer for both lists of the phone: `src/views-stand.js` has its own beside `createDrawer` in `src/float-place.js`.
 - The sheet's collar pales to gray where its funnel is a bell in its own colour (`FUNNEL_FADE`, `src/unfold-hyp.js`), so
   the colour changes at the start of `fff`, `f∗` and `∗|∗|∗`.
-- `2∗|∗`, `3∗|∗`, `22∗|∗` throw in `conePoint` (`src/tree.js`); `f∗|∗` is made without its funnel; `o∗|∗|∗` is drawn
-  as a plate with no handle.
 
 - The press that opens Unfold: since the finer sheets it takes 15 to 80 ms more (`22×` 85 to 152 ms, `22∗∞` 124 to 203, on the
   mini under load). Done when it is measured on the Pixel and is no longer than before.
@@ -943,6 +941,9 @@ Done when each is mended, or taken off with a word on why it may stay. The first
 
 ## Done
 
+- **A name with half-funnels beside anything else is told what stands alone here** (item 23, 22 Dec): `3∗|∗`, `22∗|∗`, which threw in
+  `conePoint`, and `f∗|∗`, `o∗|∗|∗`, which were drawn as another surface, are refused with a sentence and two names that open
+  (`src/signature.js`, `test/half-funnels.test.js`). To build them is not asked for.
 - **The daily page says where the count of skips changed** (item 21, 14 Dec). From `8d8a255` one run of
   late frames can cost several pictures. On his iPad the same motion could read 2.5 to 4 times higher.
   The trend table gives the parallel run rate from `skipRuns`, comparisons keep the units separate and

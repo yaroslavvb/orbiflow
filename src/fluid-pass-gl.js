@@ -1,7 +1,7 @@
 // fluid-pass-gl.js — what the passes over a finished picture (fluid-bloom-gl.js, fluid-shock-gl.js) have in common: their programs, which the
 // card makes side by side while the pictures go on without them, and the vertex array they draw with.
 
-import { stageProgramSpec, finalizeReadyBatch, cleanupStagedPrograms, deletePrograms } from './gl-utils.js';
+import { stageProgramSpecs, finalizeReadyBatch, cleanupStagedPrograms, deletePrograms } from './gl-utils.js';
 
 /**
  * The programs of a pass, begun at once (none with `off`). `poll()` takes them when all are made, and says whether they
@@ -13,7 +13,7 @@ export function createPassPrograms(gl, specs, { off = false } = {}) {
   const ext = said && typeof said.COMPLETION_STATUS_KHR === 'number' ? said : null;
   let pending = null, programs = null, failed = off;
   try {
-    if (!failed) pending = specs.map((spec) => stageProgramSpec(gl, spec));
+    if (!failed) pending = stageProgramSpecs(gl, specs);
   } catch {
     failed = true;
   }

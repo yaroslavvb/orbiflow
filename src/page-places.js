@@ -23,7 +23,7 @@ import { isoTargetOf } from './play-way-matrix.js';
 import { aimedStep } from './page-views.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
-export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
+export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stage2 } }) {
   const { disc, pane: { pane }, fluid } = parts;
   const { hasPattern, onBand, activeEuclidChart } = ask;
   const { uhpAngleFor, aim, aimNow, aimedDisc } = parts.aim;
@@ -297,20 +297,21 @@ export function createPagePlaces({ page, ask, parts, dom: { still, p2El } }) {
     else if (placeLit) { placeLit = false; parts.timeColor.tcOverlay.hide(); }
   }
 
-  /** A right click on a feature centres on it (n-1219-125855); over empty ground the browser's own menu opens. */
+  /**
+   * A right click on a feature of the picture brings it to the middle, as one on its row in the lists does (n-1219-125855), and
+   * Reload keeps it. The picture has no menu of the browser's (page-ui-input.js, handsOnPane): over empty ground nothing
+   * happens. A finger's hold is no right click: the picture is held so.
+   */
   function installRightClick() {
-    if (!p2El) return;
-    p2El.addEventListener('contextmenu', (ev) => {
-      if (!hasPattern() || parts.copies.painting()) return;
-      const r = disc.rect();
-      const p = disc.toPoint(ev.clientX - r.left, ev.clientY - r.top);
-      if (!p) return;
-      const hit = parts.pick.hitAt(p, disc.unitAt(p));
-      if (!hit) return;
-      const pt = specialPointsOf(page.view.m).find((x) => (hit.k !== undefined && x.k === hit.k) || (hit.f !== undefined && x.f === hit.f) || (hit.cut !== undefined && x.cut === hit.cut)) || null;
-      if (!pt) return;
-      ev.preventDefault();
-      placeChosen(pt);
+    stage2.addEventListener('contextmenu', (ev) => {
+      if ((ev.target !== $('c2') && ev.target !== p2El && ev.target !== stage2) || ev.pointerType === 'touch' || !hasPattern() || parts.copies.painting()) return;
+      const r = disc.rect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+      const at = disc.toPoint(x, y) || (disc.toRimPoint && disc.toRimPoint(x, y)), unit = at ? disc.unitAt(at.p) : 0, pt = at && parts.pick.placeAt(at.p, unit);
+      // (a mirror between two corners is no place of the list: it is known as the way of Play's that runs along it)
+      if (!pt) { const R = at && parts.pick.mirrorAt(at.p, unit); if (R) centreOnWayId(parts.play.mirrorWay(R)); return; }
+      page.choice.centreAt = pt.id;
+      centreOn(pt);
+      parts.url.touch();
     });
   }
 

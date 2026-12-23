@@ -9,6 +9,7 @@ import {
   hypDashBucket, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashBucket, euclidDashSpec, euclidArrowSpec, euclidLineCoord,
   getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements,
 } from '../src/marks.js';
+import { lineRecords } from './_line-records.js';
 
 function normLineKey(cInt, n) {
   const invLen = 1 / Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
@@ -309,4 +310,40 @@ test('euclidLineArrowPlacements and euclidCurveArrowPlacements pin arrows to Euc
     const list = euclidCurveArrowPlacements(Ge, 1280, 800, m.st.view, g1, -6, 6, spec, { size: 6.2 });
     assert.ok(Array.isArray(list), `${chart} returns arrow placements array`);
   }
+});
+
+// The change that painted the dashes on the surface (10103086, Wed 16 Dec 2026) painted them so in the picture at rest alone: what
+// it wrote for the card was dropped on the way (the slots held zeros), and until Tue 22 Dec a picture that moved dashed its lines
+// along the screen, 7 px on and 5 off, from the place where a line entered the picture. His note of that Wednesday, 10:24: "The
+// dashes should look like they're painted on the surface. They shouldn't be moving."
+test('the card is handed the dashes that the picture at rest has, for every dashed line, in each chart and at any zoom', () => {
+  for (const sig of ['xxx', '2*32', '*2223', 'xx', '22x', '4*2']) for (const chart of (sig === 'xx' || sig === '22x' || sig === '4*2' ? ['plane'] : ['disc', 'uhp', 'klein', 'band'])) { let held = 0; for (const zoom of [1, 2.6]) {
+    const name = `${sig} ${chart} ${zoom}`, flat = chart === 'plane', { G, scaleE, records, rest } = lineRecords(sig, chart, { zoom });
+    const dashed = records.filter((r) => r[12] > 0);
+    assert.ok(dashed.length > 0 && dashed.every((r) => r[24] === 1 && r[17] > 0 && r[16] > r[17]), `${name}: every dashed line has its dashes on the surface`);
+    for (const l of rest) {
+      if (!l.dashes.some((d) => d.every(([x, y]) => x > 0 && y > 0 && x < 1000 && y < 700))) continue;
+      const { periodH: per, dashH: dash } = l.spec, nn = flat ? 1 : Math.sqrt(mdot(l.n, l.n)), n = flat ? null : l.n.map((x) => x / nn);
+      // (the line's own record: the same unit normal, turned by a quarter for the band, or the same straight line of the plane)
+      const mine = dashed.find((r) => (flat
+        ? Math.abs((l.dashes[0][0][0] - r[4]) * (r[7] - r[5]) - (l.dashes[0][0][1] - r[5]) * (r[6] - r[4])) < 1e-2 * Math.hypot(r[6] - r[4], r[7] - r[5])
+        : (chart === 'band' ? [r[1], -r[0], r[2]] : [r[0], r[1], r[2]]).every((x, i) => Math.abs(x - n[i]) < 1e-5 * (1 + Math.abs(n[i])))));
+      assert.ok(mine, `${name}: a line drawn at rest is drawn in motion`);
+      assert.ok(Math.abs(mine[16] - per) < 1e-6 * per && Math.abs(mine[17] - dash) < 1e-6 * per, `${name}: a dash and its gap are as long`);
+      // (where a place of the picture lies along the line, as the shader counts it: LINE_FS, sSurf and its shift)
+      const along = ([x, y]) => {
+        if (flat) { const dx = mine[6] - mine[4], dy = mine[7] - mine[5]; return mine[18] + ((x - mine[4]) * dx + (y - mine[5]) * dy) / Math.hypot(dx, dy) / scaleE; }
+        const q = unproject(G, x, y);
+        return q && q.p ? Math.asinh((n[1] * q.p[0] - n[0] * q.p[1]) / Math.hypot(n[0], n[1])) + mine[18] : NaN;
+      };
+      const u = (p) => { const s = along(p); return s - per * Math.round(s / per); };
+      for (const d of l.dashes) {
+        const a = u(d[0]), b = u(d[d.length - 1]);
+        // (whole ones, inside the picture: a dash is cut where its line leaves it)
+        if (!Number.isFinite(a + b) || Math.abs(Math.abs(b - a) - dash) > 1e-3 * per) continue;
+        assert.ok(Math.abs(Math.min(a, b) + 0.5 * dash) < 0.02 * per && Math.abs(Math.max(a, b) - 0.5 * dash) < 0.02 * per, `${name}: a dash begins and ends ${a.toFixed(4)} and ${b.toFixed(4)} from the middle of one, wanted ${(0.5 * dash).toFixed(4)}`);
+        held++;
+      }
+    }
+  } assert.ok(held >= 20, `${sig} ${chart}: ${held} whole dashes are held to`); }
 });

@@ -784,8 +784,7 @@ out vec4 vDash;
 out vec4 vTip0;
 out vec4 vTip1;
 out vec2 vTipLeast;
-out vec4 vArcInfo;
-out vec2 vArcDir;
+out vec4 vEndDir;
 ${NDC_GLSL}${BAND_LINE_GLSL}${RADIAL_LINE_GLSL}
 // (where along the line a place of the picture lies, as bandAt counts it)
 float bandU(vec3 v, vec2 css) {
@@ -799,11 +798,26 @@ vec2 obbQuad(vec2 A, vec2 B, float padPx) {
   vec2 n = vec2(-t.y, t.x);
   return mix(A, B, 0.5 * aCorner.x + 0.5) + t * (aCorner.x * padPx) + n * (aCorner.y * padPx);
 }
-vec2 arcStripPos(vec2 ctrPx, float rPx, float padPx, float a0, float dAng) {
-  float halfStep = 0.5 * abs(dAng) / 8.0;
-  float ang = mix(a0, a0 + dAng, 0.5 * aCorner.x + 0.5);
-  float rUse = aCorner.y > 0.0 ? ((rPx + padPx) / max(0.2, cos(halfStep))) : max(0.0, rPx - padPx);
-  return ctrPx + vec2(rUse * cos(ang), -rUse * sin(ang));
+// An arc of radius rPx as a strip of eight steps, from the angle d0 to d1 along it. The angles are counted from a place A of
+// the arc, where outA is the way out of its circle and way the way along it, in px of the picture (y down). (Not from the
+// centre: of a line close by the middle it is millions of px away, where a number of the card has steps of a px or two.)
+vec2 arcStrip(vec2 A, vec2 outA, vec2 way, float rPx, float padPx, float d0, float d1) {
+  float d = mix(d0, d1, 0.5 * aCorner.x + 0.5), h = 0.0625 * (d1 - d0), s = sin(0.5 * d), q = sin(0.5 * h);
+  float over = aCorner.y > 0.0 ? (padPx + 2.0 * rPx * q * q) / max(0.2, cos(h)) : -min(padPx, rPx);
+  return A + rPx * (sin(d) * way - 2.0 * s * s * outA) + over * (cos(d) * outA + sin(d) * way);
+}
+// The stretch of it from A to B, with a little over at both ends.
+vec2 arcStretch(vec2 A, vec2 ab, vec2 outA, vec2 way, float rPx, float padPx) {
+  float over = min(0.5, padPx / max(1.0, rPx));
+  return arcStrip(A, outA, way, rPx, padPx, -over, 2.0 * asin(min(1.0, 0.5 * length(ab) / rPx)) + over);
+}
+// The way along an arc from its end A, and from its end B, each toward the other end, in px of the picture (y down): a pixel
+// that lies behind either is beyond the stretch. (Told so, and not by the angle at the centre, whose cosine is 1 to the last
+// bit where a line passes close by the middle and its centre is a hundred thousand px away: a quarter of the line's own
+// pixels were left out there.)
+vec4 arcEndDirs(vec2 uA, vec2 uB, vec2 ab) {
+  vec2 tA = vec2(-uA.y, -uA.x), tB = vec2(-uB.y, -uB.x);
+  return vec4(dot(tA, ab) < 0.0 ? -tA : tA, dot(tB, ab) > 0.0 ? -tB : tB);
 }
 void arcSpanMeta(vec2 pA, vec2 pB, vec2 C, out vec2 uA, out vec2 uB, out vec2 uM, out float th, out float sumL) {
   uA = normalize(pA - C);
@@ -826,13 +840,14 @@ void arcSpanBbox(vec2 pA, vec2 pB, vec2 C, float Rc, vec2 uM, float th, float su
 }
 void main() {
   float padPx = aP0.w + 1.0 / uDpr;
-  vec2 uv = vec2(0.0), pos = vec2(0.0), arcDir = vec2(0.0);
-  vec4 arcInfo = vec4(0.0);
+  vec2 uv = vec2(0.0), pos = vec2(0.0), ab = aEndA.zw - aEndA.xy, way = ab / max(1e-5, length(ab));
+  vec4 endDir = vec4(way, -way);
 
   if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && aP0.z > 0.0) {
       if (uArcStrip > 0.5 && aP0.z > padPx + 2.0) {
-        pos = arcStripPos(aP0.xy, aP0.z, padPx, aEndA.x, aEndA.y);
+        vec2 outA = vec2(cos(aEndA.x), -sin(aEndA.x));
+        pos = arcStrip(aP0.xy + aP0.z * outA, outA, vec2(outA.y, -outA.x), aP0.z, padPx, 0.0, aEndA.y);
       } else {
         vec2 lo = max(vec2(0.0), aP0.xy - vec2(aP0.z + padPx));
         vec2 hi = max(lo, min(uSize, aP0.xy + vec2(aP0.z + padPx)));
@@ -841,6 +856,8 @@ void main() {
     } else {
       pos = obbQuad(aEndA.xy, aEndA.zw, padPx);
     }
+    // (Klein's disc: where along the line a pixel lies is told by its place in the disc)
+    if (uChart == 2) uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
   } else if (uChart == 4) {
     vec3 n = vec3(aP0.y, -aP0.x, aP0.z);
     float h = length(n.xy);
@@ -868,30 +885,26 @@ void main() {
       float Rc = 1.0 / abs(a), cxPx = uCenter.x + uUhp.y * C.x, rPx = uUhp.y * Rc;
       if (aDash.z < 0.5) {
         if (uArcStrip > 0.5 && rPx > padPx + 2.0) {
-          float ang0 = acos(clamp(((-padPx - uCenter.x) / uUhp.y - C.x) / Rc, -1.0, 1.0));
-          float ang1 = acos(clamp(((uSize.x + padPx - uCenter.x) / uUhp.y - C.x) / Rc, -1.0, 1.0));
-          float angExt = min(0.25, padPx / max(1.0, rPx));
-          float a0 = max(0.0, min(ang0, ang1) - angExt);
-          float a1 = min(3.14159265, max(ang0, ang1) + angExt);
-          pos = arcStripPos(vec2(cxPx, uUhp.x), rPx, padPx, a0, a1 - a0);
+          // (a whole line, from the nearer of its two feet to where it leaves the picture's width)
+          float side = abs(aEndA.x - 0.5 * uSize.x) < abs(aEndA.z - 0.5 * uSize.x) ? 1.0 : -1.0;
+          vec2 edges = (vec2(-padPx, uSize.x + padPx) - uCenter.x) / uUhp.y * abs(a) - aP0.x * sign(a);
+          vec2 angs = acos(clamp(side * edges, -1.0, 1.0));
+          float over = min(0.25, padPx / max(1.0, rPx));
+          pos = arcStrip(side > 0.0 ? aEndA.xy : aEndA.zw, vec2(side, 0.0), vec2(0.0, -1.0), rPx, padPx,
+            max(0.0, min(angs.x, angs.y) - over), min(3.14159265, max(angs.x, angs.y) + over));
         } else {
           vec2 lo = max(vec2(0.0), vec2(cxPx - rPx - padPx, uUhp.x - rPx - padPx));
           vec2 hi = max(lo, min(uSize, vec2(cxPx + rPx + padPx, uUhp.x + padPx)));
           pos = mix(lo, hi, 0.5 * aCorner + 0.5);
         }
-        arcInfo = vec4(C, -1.0, 1.0);
-        arcDir = vec2(0.0, 1.0);
       } else {
         vec2 pA = vec2(aEndA.x - uCenter.x, uUhp.x - aEndA.y) / uUhp.y;
         vec2 pB = vec2(aEndA.z - uCenter.x, uUhp.x - aEndA.w) / uUhp.y;
         vec2 uA, uB, uM; float th, sumL;
         arcSpanMeta(pA, pB, C, uA, uB, uM, th, sumL);
+        endDir = arcEndDirs(uA, uB, ab);
         if (uArcStrip > 0.5 && rPx > padPx + 2.0 && sumL > 1e-4) {
-          float angA = atan(uA.y, uA.x), dAng = atan(uB.y, uB.x) - angA;
-          if (dAng > 3.14159265) dAng -= 6.2831853;
-          else if (dAng < -3.14159265) dAng += 6.2831853;
-          float angExt = min(0.5, padPx / max(1.0, rPx)) * (dAng >= 0.0 ? 1.0 : -1.0);
-          pos = arcStripPos(vec2(cxPx, uUhp.x), rPx, padPx, angA - angExt, dAng + 2.0 * angExt);
+          pos = arcStretch(aEndA.xy, ab, vec2(uA.x, -uA.y), endDir.xy, rPx, padPx);
         } else {
           vec2 lo, hi;
           arcSpanBbox(pA, pB, C, Rc, uM, th, sumL, lo, hi);
@@ -899,8 +912,6 @@ void main() {
           vec2 hiPx = max(loPx, min(uSize, vec2(uCenter.x + uUhp.y * hi.x + padPx, uUhp.x - uUhp.y * lo.y + padPx)));
           pos = mix(loPx, hiPx, 0.5 * aCorner + 0.5);
         }
-        arcInfo = vec4(C, th, 1.0);
-        arcDir = uM;
       }
     } else {
       pos = obbQuad(aEndA.xy, aEndA.zw, padPx + 4.0);
@@ -914,12 +925,9 @@ void main() {
       vec2 pB = vec2(aEndA.z - uCenter.x, uCenter.y - aEndA.w) / uRpx;
       vec2 uA, uB, uM; float th, sumL;
       arcSpanMeta(pA, pB, C, uA, uB, uM, th, sumL);
+      endDir = arcEndDirs(uA, uB, ab);
       if (uArcStrip > 0.5 && rPx > padPx + 2.0 && sumL > 1e-4) {
-        float angA = atan(uA.y, uA.x), dAng = atan(uB.y, uB.x) - angA;
-        if (dAng > 3.14159265) dAng -= 6.2831853;
-        else if (dAng < -3.14159265) dAng += 6.2831853;
-        float angExt = min(0.5, padPx / max(1.0, rPx)) * (dAng >= 0.0 ? 1.0 : -1.0);
-        pos = arcStripPos(vec2(uCenter.x + uRpx * C.x, uCenter.y - uRpx * C.y), rPx, padPx, angA - angExt, dAng + 2.0 * angExt);
+        pos = arcStretch(aEndA.xy, ab, vec2(uA.x, -uA.y), endDir.xy, rPx, padPx);
         uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
       } else {
         vec2 lo, hi;
@@ -930,8 +938,6 @@ void main() {
         uv = mix(lo, hi, 0.5 * aCorner + 0.5);
         pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
       }
-      arcInfo = vec4(C, th, 1.0);
-      arcDir = uM;
     } else {
       pos = obbQuad(aEndA.xy, aEndA.zw, padPx + 0.5);
       uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
@@ -940,7 +946,7 @@ void main() {
 
   vUv = uv; vCssPos = pos; vP0 = aP0; vEndA = aEndA; vColor = aColor;
   vDash = aDash; vTip0 = aTip0; vTip1 = aTip1; vTipLeast = aTipLeast;
-  vArcInfo = arcInfo; vArcDir = arcDir;
+  vEndDir = endDir;
   gl_Position = toNdc(pos, uSize);
 }`;
 
@@ -953,8 +959,7 @@ in vec4 vDash;
 in vec4 vTip0;
 in vec4 vTip1;
 in vec2 vTipLeast;
-in vec4 vArcInfo;
-in vec2 vArcDir;
+in vec4 vEndDir;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
 ${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
@@ -962,7 +967,9 @@ void main() {
   float rimCov = vDash.w < 0.5 ? 1.0 : chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
 
-  float dPerp, sPx = 0.0, sMul = 1.0, sSurf = 0.0, kPx = 0.0;
+  // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
+  // lines of a frieze's ring alone are dashed along the screen, by sPx)
+  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && vP0.z > 0.0) {
@@ -1011,16 +1018,8 @@ void main() {
       kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y));
       if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
     } else if (vDash.z > 0.5) {
-      if (vArcInfo.w > 0.5) {
-        if (dot(normalize(vUv - vArcInfo.xy), vArcDir) < vArcInfo.z) {
-          dPerp = min(length(vCssPos - vEndA.xy), length(vCssPos - vEndA.zw));
-        }
-      } else {
-        vec2 pa = vCssPos - vEndA.xy, ba = vEndA.zw - vEndA.xy;
-        if (dot(pa, ba) < 0.0 || dot(vCssPos - vEndA.zw, -ba) < 0.0) {
-          dPerp = min(length(pa), length(vCssPos - vEndA.zw));
-        }
-      }
+      vec2 pa = vCssPos - vEndA.xy, pb = vCssPos - vEndA.zw;
+      if (dot(pa, vEndDir.xy) < 0.0 || dot(pb, vEndDir.zw) < 0.0) dPerp = min(length(pa), length(pb));
     }
     if (surfDash && uChart != 5) {
       if (uChart == 4) {
@@ -1041,20 +1040,6 @@ void main() {
         sSurf = asinh(2.0 * (vP0.y * uv.x - vP0.x * uv.y) / (w * max(1e-5, 1.0 - r2)));
         kPx = 0.5 * uRpx * max(1e-5, 1.0 - r2);
       }
-    } else if (vDash.x > 0.0 && !surfDash) {
-      if (uChart == 4) {
-        // (a dash is as long as the plane's unit is there: the dashes go with the pattern, and close up at the rim with it)
-        vec2 z = ${bandXY('vCssPos')}, nh = normalize(vP0.xy);
-        sMul = cos(z.y);
-        sPx = uUhp.y * asinh((-nh.x * sinh(z.x) - nh.y * sin(z.y)) / max(1e-5, sMul));
-      } else if (vArcInfo.w > 0.5) {
-        float Rc = uChart == 1 ? 1.0 / abs(vP0.z - vP0.y) : 1.0 / abs(vP0.z);
-        vec2 uP = normalize(vUv - vArcInfo.xy);
-        sPx = Rc * scalePx * atan(vArcDir.x * uP.y - vArcDir.y * uP.x, dot(vArcDir, uP));
-      } else {
-        vec2 ba = vEndA.zw - vEndA.xy;
-        sPx = dot(vCssPos - vEndA.xy, ba / max(1e-5, length(ba)));
-      }
     }
   }
 
@@ -1063,14 +1048,14 @@ void main() {
     float per = vTip0.x, dash = vTip0.y;
     float sShifted = uChart == 3 ? sSurf : (sSurf + vTip0.z);
     float u = mod(sShifted + 0.5 * per, per) - 0.5 * per;
-    float dAlongPx = kPx * max(0.0, abs(u) - 0.5 * dash);
-    float dDash = length(vec2(dAlongPx, dPerp)) - vP0.w;
-    float covDash = clamp(0.5 - dDash * uDpr, 0.0, 1.0);
-    float covSolid = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0) * (dash / per);
-    cov = mix(covSolid, covDash, smoothstep(0.9, 2.2, kPx * per));
+    // (cut square at both ends, as the painter of a picture at rest cuts them; where they are too fine to tell apart, the line
+    // is whole and paler by their share of it)
+    float across = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0);
+    float along = clamp(0.5 - kPx * (abs(u) - 0.5 * dash) * uDpr, 0.0, 1.0);
+    cov = across * mix(dash / per, along, smoothstep(1.9, 2.5, kPx * per));
   } else {
     float d = vDash.x > 0.0
-      ? (length(vec2(sMul * max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
+      ? (length(vec2(max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
       : (dPerp - vP0.w);
     cov = clamp(0.5 - d * uDpr, 0.0, 1.0);
   }

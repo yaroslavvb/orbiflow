@@ -88,7 +88,11 @@ export function createZoomRow({ row, zoomIn, out, ticks, zoom, zoomBy }) {
     if (Math.abs(d) > 1e-6) zoomBy(d);
   }
 
-  zoomIn.addEventListener('input', () => { zoomTo(zoomOfSlider(zoomIn.value)); out.textContent = zoomText(asked !== null ? asked : zoom().z); });
+  zoomIn.addEventListener('input', () => {
+    if (!zoom()) return;                                                     // (a surface with no picture: its row is not shown)
+    zoomTo(zoomOfSlider(zoomIn.value));
+    out.textContent = zoomText(asked !== null ? asked : zoom().z);
+  });
   ticks.addEventListener('click', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.path-detent') : null;
     if (!b || b.hidden) return;

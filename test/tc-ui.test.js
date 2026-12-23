@@ -339,3 +339,40 @@ test('tcKeyOff avoids tcGenSets and caches across rebuilt base domains of the sa
   assert.equal(tcKeyOff(mStillOnly, bStillOnly, { still: false }), '');
   assert.equal(tcKeyOff(mStillOnly, bStillOnly, { still: true }), 'No offsets here');
 });
+
+test('the card names a generator by the feature it belongs to now: a slider that puts another mirror in its place writes the card again', async (t) => {
+  // (it went by the generators' kinds alone. On ∗3232 four mirrors stay four mirrors all along the slider, and from a length of some 2.3
+  //  on the second row is another one of them; and a card written while the piece was a step behind said Mirror 1, Mirror 2 …)
+  const { createTcDialog } = await import('../src/tc-ui.js'), { setLen, cutsOf } = await import('../src/model.js'), { createGenNamer, namesOf } = await import('../src/gen-names.js');
+  const el = () => ({
+    style: {}, dataset: {}, innerHTML: '', hidden: true, scrollTop: 0, children: [], classList: { contains: () => false }, setAttribute() {}, getAttribute: () => null, addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200 }), focus() {},
+  });
+  const styles = () => ({ maxHeight: 'none', paddingBottom: '0', getPropertyValue: () => '' });
+  const win = { addEventListener() {}, removeEventListener() {}, innerWidth: 1400, innerHeight: 900, getComputedStyle: styles };
+  const doc = { addEventListener() {}, removeEventListener() {}, activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: el(), body: el(), defaultView: win };
+  for (const [k, v] of Object.entries({ window: win, document: doc, getComputedStyle: styles })) { const was = Object.getOwnPropertyDescriptor(globalThis, k); globalThis[k] = v; t.after(() => { if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k]; }); }
+  tcClear();
+  const m = makeModel('*3232'), pop = el(); pop.ownerDocument = doc;
+  let base = baseFluidDomain(m);
+  const named = (b) => namesOf(createGenNamer(m, b, tcGroup(b).p0), tcGenSets(b)[0]).map((n) => n.label);
+  const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false });
+  try {
+    card.open('color');
+    const first = named(base), wrote = pop.innerHTML;
+    assert.deepEqual(card.state().gens.map((g) => g.label), first);
+    card.sync();
+    assert.equal(pop.innerHTML, wrote, 'nothing has changed: the card is left as it is');
+    setLen(m, cutsOf(m)[0].id, 2.6);
+    // (the piece of a step before, as while the slider runs, and then its own)
+    for (const own of [false, true]) {
+      if (own) base = baseFluidDomain(m); else base = { ...base };
+      card.sync();
+      const now = card.state().gens.map((g) => g.label);
+      if (own) assert.deepEqual(now, named(base));
+      for (const name of now) assert.ok(pop.innerHTML.includes(name), `${name} stands in the card`);
+    }
+    assert.notDeepEqual(card.state().gens.map((g) => g.label), first, 'the four are not in the order they were in');
+    assert.ok(!pop.innerHTML.includes('Mirror 1'), 'and none is without its name');
+  } finally { card.close(); }
+});

@@ -484,7 +484,7 @@ export function createDiscPaint2D() {
     const lay = (path, slow, l, half) => {
       if (!hyp) { slow.push(band(l, half)); return; }
       if (isKlein) { traceKleinBand(path, l.n, half); return; }
-      if (layHypLune(path, l, half)) return;
+      if (!isBand && layHypLune(path, l, half)) return;
       if (isUhp) {
         const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = Math.sinh(half);
         const vTop = (G.y0 + 8) / G.S, N = 14;
@@ -736,7 +736,7 @@ export function createDiscPaint2D() {
       for (const poly of strands) {
         const m = poly ? poly.length : 0, open = !!(poly && poly.open);
         if (m < (got.strands && open ? 2 : 3)) continue;
-        const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail', map = tierMap(tiers.base, look);
+        const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail';
         // (a fine ribbon, the chainmail's: where it is under half a pixel wide it is listed at its own width, and drawn fainter for it below)
         const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
         let X2 = X2Buf, Y2 = Y2Buf, K2 = K2Buf;
@@ -811,6 +811,7 @@ export function createDiscPaint2D() {
             if (!open && look !== 'fill') d.lineTo(X2[0], Y2[0]);                // (not closePath: see the plane's, above)
             continue;
           }
+          const map = tierMap(tiers.of(poly, c), look);
           ensureBuf(m);
           let counted = open && poly.h && poly.i0 !== undefined;
           let dm = m, step;

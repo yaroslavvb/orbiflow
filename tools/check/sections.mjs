@@ -72,6 +72,7 @@ export const FILES = [
   'ui/euclidean-and-rosette-3-view-charts.mjs',
   'ui/the-flat-charts-icons-are-drawn-as-the-hyperbolic-ones-are-a.mjs',
   'pane/lines-stay-round-while-the-picture-moves.mjs',
+  'pane/a-line-that-moves-is-the-line-at-rest.mjs',
   'pane/on-the-projective-chart-and-riemanns-sphere-the-domain-prints.mjs',
   'pane/the-commas-drawn-round.mjs',
   'ui/the-famous-ones-desktop-phone-toy-dark.mjs',
@@ -315,5 +316,9 @@ export const FILES = [
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
   'fluid/the-jets-fluid-and-its-film-meet-with-no-cut.mjs',
   'fluid/a-nozzle-that-runs-backwards-does-not-flicker.mjs',
+  'model/every-triangle-name-opens-typed-a-sign-at-a-time.mjs',
+  'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
+  'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
+  'ui/a-deep-zoom-keeps-what-is-under-the-pointer.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

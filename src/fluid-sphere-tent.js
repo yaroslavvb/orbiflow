@@ -3,7 +3,7 @@
 
 import { warmShutterMapSide } from './plan-fluid-sphere.js';
 import {
-  QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createFbo, createLruPool, deleteFbo, deletePrograms,
+  QUAD_VS, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, createFbo, createLruPool, deleteFbo, deletePrograms,
 } from './gl-utils.js';
 import { SPHERE_DISPLAY_VS, TENT_PASS1_FS, TENT_PASS2_FS } from './fluid-sphere-shaders.js';
 
@@ -43,7 +43,7 @@ export function createSphereTent(gl, { dev, fmt, parallelExt, linkMade }) {
     pass1 = pass2 = null;
     return false;
   };
-  const stage = () => TENT_BATCH.map((spec) => stageProgramSpec(gl, spec));
+  const stage = () => stageProgramSpecs(gl, TENT_BATCH);
 
   /** One idle step towards them, linking at most `budget` programs; true once all is there. */
   function warm(budget) {

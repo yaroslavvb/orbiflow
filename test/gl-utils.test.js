@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bindTex2D, bindUniforms, deletePrograms, finalizeReadyBatch, stageProgramSpec } from '../src/gl-utils.js';
+import { bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
 import { createMockGl } from './_gl-mock.js';
 
 function createRecorderGl() {
@@ -153,4 +153,19 @@ test('bindTex2D, finalizeReadyBatch, and deletePrograms work cleanly', () => {
 
   deletePrograms(gl, [null, ready[0], { prog: null }, 'RAW_PROG']);
   assert.equal(events.deletedPrograms, 2);
+});
+
+test('where one program of a list cannot be begun, those that were begun are let go', () => {
+  const spec = ['void main(){}', 'void main(){}'];
+  for (const [name, begin] of [['begun side by side', stageProgramSpecs], ['made at once', compileProgramBatch]]) {
+    const { gl, events } = createMockGl({ parallel: true, completion: true }), make = gl.createProgram;
+    let made = 0;
+    gl.createProgram = () => (++made === 3 ? null : make());
+    assert.throws(() => begin(gl, [spec, spec, spec, spec]), /createProgram/, name);
+    assert.equal(made, 3, `${name}: none is begun after it`);
+    assert.equal(events.deletedPrograms, 2, `${name}: the two before it are deleted`);
+  }
+  const { gl, events } = createMockGl({ parallel: true, completion: true });
+  assert.equal(stageProgramSpecs(gl, [spec, spec]).length, 2);
+  assert.equal(events.deletedPrograms, 0);
 });

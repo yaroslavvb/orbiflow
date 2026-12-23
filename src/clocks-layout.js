@@ -30,6 +30,9 @@ const FULL_RUNS = SCROLLS.map((M) => Object.freeze([0, M.rl.length - 1]));
 
 /** Which of the scroll's outlines a scroll of this reach (css pixels) is drawn with: SCROLLS[1] (72 points along its line) down to SCROLLS[4] (12). */
 const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= CLOCK_WHOLE ? 3 : 4);
+/** The dot that stands for a scroll of this reach: its radius, half the reach and never too small to see, and which of the FADES a dot this strong is drawn in. */
+const dotRadius = (px) => (px > 1.2 ? 0.5 * px : 0.6);
+const dotFade = (strength) => Math.max(0, Math.min(FADES - 1, Math.ceil(FADES * strength) - 1));
 /** Which of the SIZES steps a scroll of this reach is laid in, and the reach that stands for the step. */
 export const sizeOf = (px) => Math.max(0, Math.min(SIZES - 1, Math.floor((SIZES * (px - CLOCK_DOT)) / (CLOCK_EDGED - CLOCK_DOT))));
 export const sizePx = (b) => CLOCK_DOT + ((b + 0.5) * (CLOCK_EDGED - CLOCK_DOT)) / SIZES;
@@ -174,9 +177,9 @@ export function createClocksLayout() {
       if (x > -px && x < W + px && y > -px && y < H + px) dotAt(c.vi, x, y, px, strength);
     }
   }
-  /** A round dot, half the scroll's reach across at least, in one of FADES strengths. */
+  /** The round dot of a scroll of this reach, in one of FADES strengths. */
   function dotAt(vi, sx, sy, px, strength) {
-    const fade = Math.max(0, Math.min(FADES - 1, Math.ceil(FADES * strength) - 1)), r = px > 1.2 ? 0.5 * px : 0.6;
+    const fade = dotFade(strength), r = dotRadius(px);
     if (mesh) laid.dotList[vi].push(sx, sy, r, (fade + 1) / FADES);
     else {
       const row = laid.dots[vi], path = row[fade] || (row[fade] = mk());
@@ -195,7 +198,7 @@ export function createClocksLayout() {
     if (!copies.length) {
       const mat = { a: px, b: 0, c: 0, d: px, e: 0, f: 0 };
       laid.slid[c.vi].push({ lod: px > 240 ? 0 : lodOf(px), px, mat });
-      if (dot > 0) laid.dotList[c.vi].push(0, 0, dotR(px), dot);
+      if (dot > 0) laid.dotList[c.vi].push(0, 0, dotRadius(px), (dotFade(dot) + 1) / FADES);
     }
     copies.push(a, (o4[0] - sx) / px, sx, b, (o4[1] - sy) / px, sy);
     if (audit) audit.add(ci, sx, sy, px);

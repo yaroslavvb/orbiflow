@@ -21,7 +21,7 @@ import { CHARTS } from '../src/chart.js';
 import { EUCLID_WALLPAPERS, flatFit } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { euclidSubtype } from '../src/euclid-chart.js';
-import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
+import { createFluidSphereZoomGL, SPHERE_ZOOM_SHADERS } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
@@ -509,6 +509,67 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
   } finally {
     resetFlags();
     env.restore();
+  }
+});
+
+test('a fluid shown again, or opened on another surface, while its graphics context is lost is made when the context comes back, in half floats and with its buffers', () => {
+  // (until Tue 22 Dec 2026 it was made at once, on the lost context, where every format is refused: 8 bits an ink and no
+  // buffers for the walls and the strokes, for as long as the page stood)
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    const { gl } = env, status = gl.checkFramebufferStatus, buffer = gl.createBuffer, f = createFluidGL(env.overlayCanvas);
+    let lost = false, onLost = 0;
+    gl.checkFramebufferStatus = (...a) => (lost ? 0 : status(...a));
+    gl.createBuffer = (...a) => { if (lost) { onLost++; return null; } return buffer(...a); };
+    f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*2223'))));
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
+    lost = true;
+    env.listeners.get('webglcontextlost')({ preventDefault() {} });
+    f.setVisible(false); f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*237'))));
+    assert.equal(f.isReady(), false, 'nothing is ready on a lost context');
+    assert.equal(onLost, 0, 'and nothing is asked of it');
+    lost = false;
+    env.listeners.get('webglcontextrestored')();
+    assert.equal(f.isReady(), true);
+    assert.equal(f.isActive(), true);
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F', 'the ink and the flow are in half floats again');
+    assert.equal(f.stats().mode, 'H');
+    // (put away while it was lost: not shown when it comes back, and there when it is asked for)
+    lost = true; env.listeners.get('webglcontextlost')({ preventDefault() {} }); f.setVisible(false);
+    lost = false; env.listeners.get('webglcontextrestored')();
+    assert.equal(f.isActive(), false);
+    f.setVisible(true);
+    assert.equal(f.isActive(), true);
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
+  } finally { resetFlags(); env.restore(); }
+});
+
+test('a context that was lost and has come back is handed nothing of the one that went: no program, picture, target or array of before', () => {
+  // (until Tue 22 Dec 2026 the small picture of the ink's light went on with its program and its target of before, which the card
+  // refuses: the pass drew over the canvas, a square of the bare ink beside the disc, and the disc read a picture that was gone)
+  for (const [sig, chart] of [['*2223', 'disc'], ['*2223', 'uhp'], ['oo', 'disc'], ['*23∞', 'disc'], ['*632', 'plane'], ['*442', 'riemann'], ['*532', 'globe']]) {
+    const env = createMockWebGL2Env({ fboFloatComplete: true }), { gl } = env;
+    try {
+      gl.LINEAR_MIPMAP_LINEAR = 0x2703;
+      for (const name of ['generateMipmap', 'scissor']) if (!gl[name]) gl[name] = () => {};
+      let life = 1;
+      const from = new WeakMap(), stale = new Set();
+      for (const what of ['Program', 'Texture', 'Framebuffer', 'VertexArray', 'Buffer']) { const make = gl[`create${what}`]; if (make) gl[`create${what}`] = (...a) => { const o = make(...a) || {}; from.set(o, life); return o; }; }
+      for (const [name, at] of [['useProgram', 0], ['bindTexture', 1], ['bindFramebuffer', 1], ['bindVertexArray', 0], ['bindBuffer', 1], ['bindBufferBase', 2]]) { const use = gl[name]; gl[name] = (...a) => { const o = a[at]; if (o && typeof o === 'object' && from.has(o) && from.get(o) !== life) stale.add(name); return use && use(...a); }; }
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), f = createFluidGL(env.overlayCanvas);
+      f.setVisible(true); f.setDomain(d, { burst: false });
+      const pic = m.kind === 'H' ? picToDomMatrix(m, d) : { kind: m.kind, Vi: [1, 0, 0, 0, 1, 0, 0, 0, 1], view: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+      const play = (n) => { for (let i = 0; i < n; i++) { f.step(1 / 60, { playing: true }); f.render({ W: 700, H: 560, dpr: 2, chart, picToDom: pic, jets: true, playing: true, dark: true, ...(chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 0, -1, 0, 1, 0] } : null) }); } };
+      play(12);
+      assert.deepEqual([...stale], [], `${sig} ${chart}: before the loss`);
+      env.listeners.get('webglcontextlost')({ preventDefault() {} });
+      life = 2; stale.clear();
+      env.listeners.get('webglcontextrestored')();
+      play(12);
+      assert.deepEqual([...stale], [], `${sig} ${chart}: the new context was handed what the old one had`);
+    } finally { resetFlags(); env.restore(); }
   }
 });
 
@@ -3872,6 +3933,36 @@ test('the sphere\'s zoom child over a shuttered parent: the shutter\'s report na
     clearForcedKnobs();
     env.restore();
   }
+});
+
+test('a fast Play over a zoomed ball: the finer window, faded out, is filled no more until it is seen again, and is seen from a fresh filling on', () => {
+  // (the rule is of Sat 12 Dec 2026 (c16db4f1) and never held until Tue 22 Dec: it asked how far the last exposure went after the
+  // frame had forgotten it, and a window that nothing showed was filled anew, ink and flow, at every frame)
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [SPHERE_ZOOM_SHADERS] });
+  try {
+    resetFlags(); clearForcedKnobs();
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' }), draws = (k) => env.events.drawsByTag.get(k) || 0;
+    f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false });
+    let at = 0;
+    const turned = (a) => ({ kind: 'S', view: [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)] });
+    /** A frame of Play in which the ball turns by `by`: how often the window was filled, and whether it was laid over the picture. */
+    const frame = (by) => {
+      const was = at; at += by;
+      const filled = draws('SPHERE_ZOOM_SHIFT_INIT_FS'), laid = draws('SPHERE_ZOOM_COMPOSITE_FS');
+      f.step(1 / 60, { tier: 0, playing: true });
+      f.render({ W: 1280, H: 960, dpr: 2, chart: 'globe', zoom: 4, tier: 0, playing: true, picToDom: turned(at), ...(by ? { before: turned(was), open: 2, taps: 8 } : null) });
+      return { filled: draws('SPHERE_ZOOM_SHIFT_INIT_FS') - filled, laid: draws('SPHERE_ZOOM_COMPOSITE_FS') - laid, way: f.stats().flowTaps?.tentTravel || 0 };
+    };
+    for (let i = 0; i < 60; i++) frame(0);
+    assert.equal(f.stats().sphereZoomActive, true, 'the window stands');
+    const fast = Array.from({ length: 40 }, () => frame(0.03)), late = fast.slice(-15);
+    assert.ok(late.every((r) => r.way > 6.5), `a fast Play (${late[0].way.toFixed(1)} px a frame)`);
+    assert.ok(late.every((r) => r.laid === 0 && r.filled === 0), `nothing shows the window, and nothing fills it (filled ${late.map((r) => r.filled).join(' ')})`);
+    const slow = Array.from({ length: 12 }, () => frame(0.0002)), first = slow.findIndex((r) => r.laid > 0);
+    assert.ok(first >= 0 && first <= 3, `slower again, the window is back within a few frames (${first})`);
+    assert.ok(slow.slice(0, first + 1).some((r) => r.filled > 0), 'and it was filled before it was shown');
+  } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
 });
 
 test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet UHP fullscreen shutter/sim cost', () => {

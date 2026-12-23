@@ -442,7 +442,7 @@ export function createSpherePainter(labelTracker) {
       for (const p of o.sphereCommas.polys) {
         const c3 = apply3(viewS, p.center);
         if (c3[2] < -0.25) continue;
-        const col = o.colors[p.colorIdx % Math.max(1, o.colors.length)] || '#0072B2';
+        const own = o.colors[p.colorIdx % Math.max(1, o.colors.length)] || '#0072B2', col = p.edge ? edgeInk(own, edge) : own;
         let path = byCol.get(col);
         if (!path) byCol.set(col, (path = new Path2D()));
         // (one that faces the eye whole: the curve through its points; one the limb cuts: its straight sides, cut)

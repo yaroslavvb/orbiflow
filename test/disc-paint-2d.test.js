@@ -1,0 +1,87 @@
+// The 2D painter's own pictures of the hyperbolic plane (src/disc-paint-2d.js). In a browser with WebGL2 the graphics card
+// paints these; the page falls back to them without one, so nobody sees a fault here for a long while.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDiscPaint2D } from '../src/disc-paint-2d.js';
+import { createSpherePainter } from '../src/disc-paint-sphere.js';
+import { edgeInk } from '../src/paint-2d.js';
+import { commasSphere } from '../src/sphere.js';
+import { chartGeom, project } from '../src/chart.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { scene } from '../src/pattern.js';
+import { apply, mul, rot, tx, ORIGIN } from '../src/hyp.js';
+import { swapGlobals } from './_dom.js';
+
+const W = 900, H = 600;
+
+/** A canvas that notes each stroke and fill: its colour and its path (the points gone through, and how many arcs). */
+function notingCanvas() {
+  class Path {
+    constructor() { this.pts = []; this.arcs = 0; }
+    moveTo(x, y) { this.pts.push([x, y]); } lineTo(x, y) { this.pts.push([x, y]); }
+    arc() { this.arcs++; } ellipse() { this.arcs++; } quadraticCurveTo(a, b, x, y) { this.pts.push([x, y]); } bezierCurveTo(a, b, c, d, x, y) { this.pts.push([x, y]); }
+    rect() {} closePath() {} addPath(p) { this.pts.push(...p.pts); this.arcs += p.arcs; }
+  }
+  const strokes = [], fills = [], own = new Path();
+  const ctx = new Proxy({ canvas: { width: W, height: H } }, {
+    get: (o, k) => (k in o ? o[k] : k === 'stroke' ? (p = own) => { strokes.push({ ink: o.strokeStyle, path: p }); } : k === 'fill' ? (p = own) => { if (typeof p === 'object') fills.push({ ink: o.fillStyle, path: p }); }
+      : k === 'measureText' ? () => ({ width: 10 }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : () => {}),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+  return { ctx, strokes, fills, Path };
+}
+function frameOf(chart, m, sc, o) {
+  const G = chartGeom(chart, W, H, 0, 1), n = 4, byF = Array.from({ length: n }, () => []);
+  for (const c of sc.cones) if (byF[c.f]) byF[c.f].push(c);
+  return {
+    o: { kind: 'H', model: m, sel: {}, marks: false, colors: ['#111111', '#222222', '#333333', '#444444'], ...o }, G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 1, zoom: 1, chart, uhpAngle: 0,
+    isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isDisc: chart === 'disc', chartScale: G.Rpx, baseS: G.S, baseR: G.Rpx, collarWmax: () => 11, dark: false, ground: '#f3faf8', ink: '#22222a', edge: '#1d1d24',
+    isFluid: false, over: false, marksOff: true, lod: 0, fastLod: false, sc, n, byF, selC: new Set(), RIB: 0.055, conesShown: sc.cones, linesShown: [], segsShown: [], glidesShown: [], sel: {}, funnels: [], markStats: { n: {}, big: {}, dots: 0 },
+  };
+}
+const withPath2D = (Path, run) => { const page = swapGlobals({ Path2D: Path, window: { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) } }); try { return run(); } finally { page.restore(); } };
+
+test('a collar whose strands have colours of their own has every one of them, in every chart: ribbons and plain lines', () => {
+  const m = makeModel(parseSignature('3333')), sc = scene(m, 3), ring = (r, more) => Object.assign(Array.from({ length: 24 }, (_, i) => apply(mul(rot((i * Math.PI) / 12), tx(r)), ORIGIN)), more);
+  for (const chart of ['disc', 'uhp', 'klein', 'band']) {
+    const { ctx, strokes, Path } = notingCanvas();
+    const strands = Object.assign([ring(0.12, { color: '#aa0000', look: 'mail' }), ring(0.2, { color: '#00aa00', look: 'plain' })], { strands: true });
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, frameOf(chart, m, sc, { collar: [strands, null, null, null] })));
+    const pts = (ink) => strokes.filter((s) => s.ink === ink).reduce((k, s) => k + s.path.pts.length, 0);
+    assert.ok(pts('#aa0000') > 20 && pts('#00aa00') > 20, `${chart}: the ribbon has ${pts('#aa0000')} points in its colour, the plain line ${pts('#00aa00')}`);
+  }
+});
+
+test('a weave in the band runs along the strip: each band of it is laid by the strip\'s own curves, and not by the arcs of a disc', () => {
+  const m = makeModel(parseSignature('3333')), sc = scene(m, 3), n = [Math.cosh(0.2), 0, Math.sinh(0.2)], half = 0.05;
+  for (const [chart, arcs] of [['band', false], ['disc', true]]) {
+    const { ctx, fills, Path } = notingCanvas();
+    const fr = frameOf(chart, m, sc, { weave: [{ color: '#c04010', on: false, over: [], lines: [{ n, half, k: 0 }] }] });
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, fr));
+    const body = fills.filter((f) => f.ink === '#c04010');
+    assert.ok(body.length >= 1, `${chart}: the band is filled`);
+    assert.equal(body.some((f) => f.path.arcs > 0), arcs, `${chart}: ${arcs ? 'arcs of the disc' : 'no arcs'}`);
+    if (arcs) continue;
+    // (every point of it stands `half` from the line, as the chart shows that distance)
+    const pts = body.flatMap((f) => f.path.pts), at = (t, s) => { const p0 = [n[2], 0, n[0]].map((x) => x), v = [0, 1, 0]; return project(fr.G, [0, 1, 2].map((i) => (p0[i] * Math.cosh(t) + v[i] * Math.sinh(t)) * Math.cosh(half) + s * n[i] * Math.sinh(half))); };
+    const curve = []; for (let i = -400; i <= 400; i++) for (const s of [-1, 1]) curve.push(at(i / 60, s));
+    const off = Math.max(...pts.filter(([x]) => x > 5 && x < W - 5).map(([x, y]) => Math.min(...curve.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
+    assert.ok(pts.length > 20 && off < 2.5, `band: ${pts.length} points, at most ${off.toFixed(2)} px off the two curves beside the line`);
+  }
+});
+
+test('on the 2D globe each pinwheel and each drop lies on its dark edge, as every other painter lays it; a comma has none', () => {
+  // (by reading, until Tue 22 Dec 2026 the larger figure under each was filled in the figure's own colour)
+  for (const [style, edged] of [['pinwheels', true], ['drops', true], ['commas', false]]) {
+    const m = makeModel(parseSignature('532')), { ctx, fills, Path } = notingCanvas(), colors = ['#0072b2', '#d55e00'], edge = '#1d1d24';
+    const o = { kind: 'S', model: m, scene: { cones: [], rims: [], lines: [], key: 'x' }, sphereView: m.st.view, sphereCommas: commasSphere(m.st, style), colors, orders: [], collar: null, sel: {}, marks: false };
+    withPath2D(Path, () => createSpherePainter(null).paintSphereGlobe(ctx, {
+      o, scS: o.scene, viewS: m.st.view, nS: 3, W: 640, H: 480, cx: 320, cy: 240, Rpx: 200, collarWmax: () => 11, dark: false, ground: '#f3faf8', edge, ink: '#22222a', isFluid: false, marksOff: true,
+      commaStats: { round: 0, plain: 0 }, markStats: { n: {}, big: {}, dots: 0 },
+    }));
+    const at = (ink) => fills.findIndex((f) => f.ink === ink && f.path.pts.length > 0), own = at(colors[0]), dark = at(edgeInk(colors[0], edge));
+    assert.ok(own >= 0, `${style}: the figures are filled in their colour`);
+    assert.equal(dark >= 0, edged, `${style}: ${edged ? 'their edges are there' : 'no edges'}`);
+    if (edged) assert.ok(dark < own, `${style}: the edges under them`);
+  }
+});

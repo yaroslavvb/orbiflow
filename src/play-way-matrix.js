@@ -2,6 +2,7 @@
 // and the list of ways light and centre on.
 //
 //   wayMatrix(id), wayTarget(id), wayPlace(id)   of a way: its generator, where that is in the picture, the place it is named after
+//   mirrorWay(R)                                 the way along the mirror that the reflection R of the picture is in
 //   placeMatrix(id)                              of a place
 //   isoTargetOf(kind, what)                      where an isometry has its middle (tc-group.js, describeIso)
 
@@ -12,7 +13,7 @@ import { FLIP_Y, footOn, ORIGIN, horoFoot, slide, slideOn, turnAbout, unitPt, mu
 import { isCorner } from './model.js';
 import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { mul3, invIso, onH } from './tc-group.js';
+import { describeIso, mul3, invIso, onH } from './tc-group.js';
 import { namesOf, namedPlaces } from './gen-names.js';
 import { genSetsOf, namerOf, seenIso, toDomIso } from './play-iso.js';
 import { cuspNear, horoFeature, itemOf, nearestOf } from './play-way-near.js';
@@ -97,6 +98,22 @@ function horoAt(m, f) {
   // (no cusp, and the way is listed all the same: the surface's point at infinity is a mirror's corner, ∗∞ of ∗23∞)
   if (!at && f === null) at = nearestOf([...(sc.ideal || []).filter((c) => c.tip), ...(sc.tips || [])], (c) => (c.X && c.X.every(Number.isFinite) ? c.X[2] : Infinity));
   return at && at.X ? slideRound(at.X, 1) : null;
+}
+
+/** Does the group of the generators `gens` carry the reflection A to the reflection B? Looked for among A's images whose lines come about as near the middle as B's. */
+function carriesTo(kind, gens, A, B) {
+  const same = (U, V) => U.every((u, i) => Math.abs(u - V[i]) < 1e-4 * (1 + Math.abs(V[i])));
+  const far = (M) => { const { axis } = describeIso(kind, M); return kind === 'H' ? Math.abs(axis[2]) : kind === 'E' ? Math.abs(axis.at[0] * axis.dir[1] - axis.at[1] * axis.dir[0]) : 0; };
+  const steps = [...gens, ...gens.map((g) => invIso(kind, g))].map((g) => [g, invIso(kind, g)]), most = kind === 'H' ? 4 * (1 + far(B)) : 6 + far(B);
+  const seen = new Set(), list = [A];
+  for (let i = 0; i < list.length && i < 3000; i++) {
+    if (same(list[i], B)) return true;
+    for (const [g, gi] of steps) {
+      const M = mul3(g, mul3(list[i], gi)), key = M.map((v) => Math.round(v * 100)).join();
+      if (!seen.has(key) && far(M) <= most) { seen.add(key); list.push(M); }
+    }
+  }
+  return false;
 }
 
 export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
@@ -206,5 +223,19 @@ export function createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays }) {
     return isoTargetOf(m.kind, what);
   }
 
-  return { wayMatrix, placeMatrix, wayPlace, wayTarget };
+  /** The way along the mirror that the reflection R of the picture is in (place-target.js, mirrorUnder), by the name both have: its id, or null. */
+  function mirrorWay(R) {
+    const m = deps.page.view.m, { base, grp } = getTcBase(m), P = R && base ? picToDomMatrix(m, base) : null;
+    if (!P) return null;
+    const its = (buildOrbifoldWays(m, true).list || []).filter((w) => w.name && w.name.kind === 'mirror'), D = toDomIso(m, P, R);
+    if (its.length < 2) return its.length ? its[0].id : null;
+    let ends = null;
+    try { ends = namerOf(m, base, grp).name(D).ends; } catch { /* a mirror the group's own domain cannot tell */ }
+    const same = its.filter((w) => ends && w.name.ends && w.name.ends.length === ends.length && w.name.ends.every((e) => ends.includes(e)));
+    // (two mirrors may run between the same two corners, as on 2*32: then the one that the group carries to this)
+    const way = same.length < 2 ? same[0] : same.find((w) => { const M = wayMatrix(w.id); return M && carriesTo(m.kind, grp.std.map((g) => g.M), M, D); });
+    return way ? way.id : null;
+  }
+
+  return { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay };
 }

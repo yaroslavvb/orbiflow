@@ -88,8 +88,9 @@ export function namedPlaces(m) {
     const title = `${TITLES[feat.kind]} ${feat.name}`;
     if (feat.kind === 'cone' || feat.kind === 'cusp') out.push({ ...base, f: feat.end?.f ?? feat.i, title });
     else if (isCorner(feat)) out.push({ ...base, f: feat.i, k: feat.end?.k, title });
-    else if (feat.kind === 'port') out.push({ ...base, f: feat.i, cut: feat.cut, s: feat.end?.s ?? 0, title });
-    else out.push({ ...base, f: feat.i, cut: feat.cut, title });
+    // (line: the number of its line in the picture. On a flat surface with two mirrors, or a mirror and a crosscap, both have the one cut there is)
+    else if (feat.kind === 'port') out.push({ ...base, f: feat.i, cut: feat.cut, line: feat.end?.c, s: feat.end?.s ?? 0, title });
+    else out.push({ ...base, f: feat.i, cut: feat.cut, line: feat.end?.c, title });
   }
   return out;
 }
