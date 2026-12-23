@@ -4,6 +4,7 @@
 
 import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart } from './chart.js';
 import { isFrieze } from './euclid-chart.js';
+import { sphereChartsFor, sphereSubtype } from './sphere-chart.js';
 import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { installViewPop } from './page-pops.js';
@@ -20,7 +21,9 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       const v = parts.views.viewsNow();
       // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
       //  their order. The list has the radial one in front as its last line; here it stands among the four.)
-      const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])] : v.ids;
+      // (a ball's card has Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
+      const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])]
+        : isKind('S') ? sphereChartsFor(sphereSubtype(page.view.m) || 'noncentro') : v.ids;
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };
     },
     setView: (id) => parts.charts.setChart(id),

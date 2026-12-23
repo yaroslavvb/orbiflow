@@ -134,7 +134,7 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
   {
     const { ctx: xc, page: P } = await openBare(contextOf(pickDevices('pixel-10')[0]), 'k=3333&print=pebbles&marks=0'), bad = [];
     await rest(P);
-    const FAMILIES = [['3333', ['disc', 'uhp', 'klein', 'band']], ['532', ['globe', 'stereo', 'peirce', 'lambert']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
+    const FAMILIES = [['3333', ['disc', 'uhp', 'klein', 'band']], ['532', ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'lambert']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
     const LOOKS = [...(await state(P)).prints.map((print, i) => `k=${['3333', '632', '532'][i % 3]}&print=${print}`), ...FAMILIES.flatMap(([sig, views]) => views.map((v) => `k=${sig}&chart=${v}&print=clocks&rate=4`))];
     for (const look of LOOKS) {
       await P.evaluate((h) => { location.hash = h; }, look + '&marks=0&play=1');

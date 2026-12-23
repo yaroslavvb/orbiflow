@@ -6,7 +6,7 @@
 // made with the build first (play-cache-data.js) and in what was kept since (prewarmPlay makes it while the page rests).
 
 import { isHalfPlane } from './plan-pattern.js';
-import { PEIRCE_PERIOD } from './sphere-chart.js';
+import { sheetOf } from './sphere-chart.js';
 import { frameOfLine, repeatOf, uprightLine, UPRIGHT } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { rot, inv, mul, frameAt, slideOn, ORIGIN } from './hyp.js';
@@ -90,8 +90,8 @@ export function rosetteLap(m) {
   return (2 * Math.PI) / (ro ? ro.n : 1);
 }
 
-/** Peirce's map of the sphere slides on as a sheet, to the left; null where the picture is not that map. */
-const lineOfMap = (m, chart) => (m.kind === 'S' && chart === 'peirce' ? { t: [-1, 0], len: PEIRCE_PERIOD, pan: true } : null);
+/** A map of the sphere that covers the plane (Peirce's, Lee's, Mercator's) slides on as a sheet, to the left, by its own period; null where the picture is no such map. */
+const lineOfMap = (m, chart) => (m.kind === 'S' && sheetOf(chart) ? { t: [-1, 0], len: sheetOf(chart).play, pan: true } : null);
 
 /** In the half-plane: straight up through the middle, where the pattern repeats that way. */
 function lineUp(m, angle) {

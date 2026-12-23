@@ -34,7 +34,7 @@ export function planDrawWalk(f) {
  *   globe   the chart is the ball itself (the shutter is rehearsed for it apart)
  */
 export function planDrawSphereShutter(chart) {
-  if (chart === 'peirce') return PEIRCE;
+  if (chart === 'peirce' || chart === 'lee' || chart === 'mercator') return PEIRCE;
   if (chart === 'globe') return GLOBE;
   if (chart === 'projdisc') return PROJDISC;
   if (chart === 'lambert') return LAMBERT;

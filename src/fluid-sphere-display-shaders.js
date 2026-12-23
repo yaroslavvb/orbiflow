@@ -2,7 +2,7 @@
 // ink, the picture at rest and as an average over a step (DISPLAY_FS), and the shutter of a turning ball in two passes
 // (TENT_PASS1_FS, TENT_PASS2_FS).
 
-import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
+import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, SHEET_AT_GLSL } from './sphere-chart.js';
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 import {
   GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL, DISC_RIM_GLSL,
@@ -59,7 +59,7 @@ const SPHERE_STEREO_PROJ_GLSL = `
 
 export const SPHERE_PEIRCE_PROJ_GLSL = `
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-    pScreen = peirceToS2Fast(baseZ - uPeircePan, uPeirceLut, uUsePeirceLut);`;
+    pScreen = sheetAt(uSphereChart, baseZ - uPeircePan, uPeirceLut, uUsePeirceLut);`;
 
 const SPHERE_PROJDISC_SETUP_GLSL = SPHERE_DISC_RIM_GLSL + `
     pScreen = vec3(2.0 * uvDisk, 1.0 - r2) / (1.0 + r2);
@@ -207,7 +207,7 @@ const MOMENTS_IN_PEIRCE_GLSL = `      float wSum = 0.0, invT = 1.0 / float(taps)
         float u = (float(j) + ph) * invT, wJ = softLight(u), f = u * tentT;
         float gain = uZoomLogDelta != 0.0 ? exp(uZoomLogDelta * f) : 1.0;
         float panF = gainDen != 0.0 ? (gain - 1.0) / gainDen : f;
-        vec3 pSc = peirceToS2Fast(baseZ * gain - mix(uPeircePan, uPeircePanPrev, panF), uPeirceLut, uUsePeirceLut);
+        vec3 pSc = sheetAt(uSphereChart, baseZ * gain - mix(uPeircePan, uPeircePanPrev, panF), uPeirceLut, uUsePeirceLut);
         vec4 d = textureLod(uDyeCube, normalize(mix(uPicToDom * pSc, uPicToDomPrev * pSc, f)), 0.0);
         dye += wJ * d;
         if (lit) light += wJ * sphereInkLight(d, ground);
@@ -236,6 +236,7 @@ uniform float uNoJit;
 out vec4 o;
 ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
+${SHEET_AT_GLSL}
 ${TAP_PHASE_GLSL}
 ${SOFT_LIGHT_GLSL}
 ${CUBE_FACE_DIR_GLSL}
@@ -272,7 +273,7 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
   vec4 dye = vec4(0.0);
   vec3 light = vec3(0.0);
   bool lit = taps > 1 && uLinearLight > 0.5;
-  if (uSphereChart != 2) {
+  if (!onSheet(uSphereChart)) {
     vec3 pScreen = vec3(0.0, 0.0, 1.0);
 ` + sphereChartScreenGLSL() + `
     vec3 pWorld = normalize(uPicToDom * pScreen);
@@ -290,7 +291,7 @@ ${MOMENTS_BY_ARC_GLSL}
     if (taps > 1) {
 ${MOMENTS_IN_PEIRCE_GLSL}
     } else {
-      vec3 pWorld = normalize(uPicToDom * peirceToS2Fast(baseZ - uPeircePan, uPeirceLut, uUsePeirceLut));
+      vec3 pWorld = normalize(uPicToDom * sheetAt(uSphereChart, baseZ - uPeircePan, uPeirceLut, uUsePeirceLut));
       dye = sampleCubeCrisp(pWorld, spherePpt(pWorld));
     }
   }
@@ -365,6 +366,7 @@ uniform float uShaped;
 out vec4 o;
 ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
+${SHEET_AT_GLSL}
 ${SPHERE_SHADE_GLSL}
 ${SPHERE_MOMENT_GLSL}
 void main() {

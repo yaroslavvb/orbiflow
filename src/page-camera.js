@@ -26,7 +26,7 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
-import { straightRim } from './chart-kinds.js';
+import { straightRim, isSheetChart } from './chart-kinds.js';
 
 const ROSETTE_GRIP_PX = 28;
 /** The most a zoom deep in the picture goes in one step, in logarithm: each step's motion stays of the order of 1. */
@@ -82,7 +82,7 @@ export function createPageCamera({ page, ask, parts }) {
 
   function slideSphere(from, to) {
     const st = page.view.m.st, dx = to[0] - from[0], dy = to[1] - from[1];
-    if (activeSphereChart() === 'peirce') { panPeirce(st, dx, dy); disc.setPeircePan(st.peircePan); }
+    if (isSheetChart(activeSphereChart())) { panPeirce(st, dx, dy); disc.setPeircePan(st.peircePan); }
     else pan(page.view.m, from, to);
     noteMove(Math.hypot(dx, dy));
   }
@@ -491,7 +491,7 @@ export function createPageCamera({ page, ask, parts }) {
     const kind = page.view.m.kind, p = disc.toPoint(x, y);
     if (!p) return null;
     if (kind === 'E') return p.z;
-    if (kind === 'S') return activeSphereChart() === 'peirce' ? p.pq : p.p;
+    if (kind === 'S') return isSheetChart(activeSphereChart()) ? p.pq : p.p;
     const b = toBand(p.p);
     return b && Math.abs(b[1]) < 1.5 ? b : null;
   }

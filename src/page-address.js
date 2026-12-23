@@ -14,7 +14,7 @@ import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
-import { mat3ToQuat, quatToMat3, fine } from './sphere.js';
+import { mat3ToQuat, quatToMat3, fine, homeTokenSphere } from './sphere.js';
 import { clamp } from './gl-math.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
@@ -133,8 +133,9 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
 
 /** Where the pattern stands in the view: its place (`home`: where it opens), the ball's turn, and how near it is. */
 function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, deepZoom = null, deepView = null, deepPerm = null, deepBaseUnit = 400 }, home) {
-  const words = [], v = viewToken(m);
-  if (v && !sameView(v, home, m.kind)) words.push('v=' + v);
+  // (a ball opens on Lee's triangle and on Mercator's strip as it stands there, not as the globe opens)
+  const words = [], v = viewToken(m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
+  if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) words.push('ball=' + ball);
   if (deepZoom) return [...words, ...encodeDeepUrlParams(deepZoom, deepView, deepPerm, deepBaseUnit)];

@@ -1,8 +1,8 @@
 // draw-ink.js — the ink of a frame of Draw: a run of points of the piece carried to the screen through a copy, and laid from
 // there as a line, a dot or a wedge, into paths for a canvas or into stretches for the graphics chip (draw-prims-gl.js).
 
-import { peirceOf } from './peirce-table.js';
-import { peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
+import { sheetHand } from './peirce-table.js';
+import { sheetCopies } from './sphere-chart.js';
 import { midPoint } from './draw-geom.js';
 import { createOutline } from './draw-outline.js';
 import { byColour } from './draw-prims-gl.js';
@@ -11,6 +11,7 @@ const TAU = 2 * Math.PI;
 export const THIN_PX = 0.5;             // a stroke thinner than this is drawn this wide, and fainter
 const SUB_PX = 14;                      // a stretch longer than this on the screen is laid as two, where the chart bends
 const FLAT_PX = 0.2;                    // …unless its middle stands no farther than this from its chord's (see refine)
+const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
 
@@ -34,20 +35,27 @@ export function createDrawInk() {
   const grow = () => { const k = 2 * X.length, x = new Float32Array(k), y = new Float32Array(k), s = new Float32Array(k), o = new Uint8Array(k); x.set(X); y.set(Y); s.set(S); o.set(OK); X = x; Y = y; S = s; OK = o; };
   const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
   // (the frame, as begin sets it: what it is drawn from, its carrier, whether that bends a stretch, Peirce's square, how far the drawing reaches)
-  let P = null, C = null, bend = true, peirceG = null, reach = 0;
+  let P = null, C = null, bend = true, peirceG = null, sheet = null, reach = 0;
   // (the picture's width and height where a run's places are the picture's own and a stretch is an arc of half a
   // circle at most, or straight: see refine. 0: not known to be so.)
   let offW = 0, offH = 0;
   let wideNow = 0;                         // (the widest line or ball of the frame being drawn, as a length of the surface)
   const push = (x, y, s, ok) => { if (nRun >= X.length) grow(); X[nRun] = x; Y[nRun] = y; S[nRun] = s; OK[nRun] = ok; nRun++; };
-  /** The point x of the piece as the copy PM shows it, into the run. In Peirce's square: its place in the square's own plane. */
+  /**
+   * The point x of the piece as the copy PM shows it, into the run. On a sheet that covers the plane with the sphere
+   * (Peirce's square, Lee's triangle, Mercator's strip): its place in the sheet's own plane, the nearest of them to the
+   * point before it in the run. So a line that passes from one copy of the ball to the next, or round a knot of the
+   * sheet, goes on where it was. (Each point had its place in the first copy until Tue 22 Dec 2026, and what crossed the
+   * edge of that copy was torn there: of a wheel that stood on it, some spokes and a part of the rim were missing.)
+   */
   function place(PM, x) {
     if (peirceG) {
       // (its place from the Clocks' table of the square, and how large things are there from the chart's own
       // formula: the map itself, an elliptic integral for every point, took a third of a frame's time)
       C.space(PM, x, q3);
-      peirceOf(q3, zb);
-      const k = peirceG.S * peirceConformalScale(q3), ok = zb[0] === zb[0] && zb[1] === zb[1] && k === k ? 1 : 0;
+      if (nRun && OK[nRun - 1]) sheet.near(q3, X[nRun - 1], Y[nRun - 1], zb); else sheet.of(q3, zb);
+      // (an end of Mercator's strip is nowhere on it: a spoke that comes from there begins where the strip has it)
+      const k = peirceG.S * sheet.scaleAt(q3), ok = zb[0] === zb[0] && zb[1] === zb[1] && k === k && !(sheet.end && Math.abs(zb[1]) > END_V) ? 1 : 0;
       push(zb[0], zb[1], ok ? k : 0, ok);
       return ok === 1;
     }
@@ -80,12 +88,12 @@ export function createDrawInk() {
   function refine(PM, kind, a, b, depth) {
     if (depth >= 4) return;
     const i1 = nRun - 1, i0 = i1 - 1;
-    if (!OK[i0] || !OK[i1]) return;
+    if (!OK[i0] || !OK[i1]) { if (!(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
     const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1];
-    // (how long the stretch is on the screen; in Peirce's square the run holds places of the square's own plane.
-    // A stretch the chart tears is long too, and is left as it is: emitLine leaves it out)
+    // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
+    // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    if (!(d > SUB_PX && d < (peirceG ? 0.3 * peirceG.S * PEIRCE_TILE : 4000))) return;
+    if (!(d > SUB_PX && (peirceG || d < 4000))) return;
     if (offW > 0) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
@@ -99,7 +107,8 @@ export function createDrawInk() {
       return;
     }
     refine(PM, kind, a, mid, depth + 1);
-    push(bx, by, bs, 1);
+    // (on a sheet b is told anew from the point it now follows: round a knot the two halves may bring it to another place)
+    if (peirceG) place(PM, b); else push(bx, by, bs, 1);
     refine(PM, kind, mid, b, depth + 1);
   }
   /** A run of points [x, y, z, …] of the piece through the copy PM, every `stride`-th (and the last). */
@@ -156,8 +165,8 @@ export function createDrawInk() {
   /**
    * The run as it stands in X, Y, S, OK into the paths: a line of the width `w` (a length of the surface) in the
    * colour `col`, `alpha` strong (0 to 1). `ax`, `bx`, `ay`, `by`: where a place of the run goes on the screen (x to
-   * ax x + bx for each tile of Peirce's square, unchanged for other charts). `far`: a
-   * stretch longer than this is torn by the chart. `fade`: how much less of the line a small copy shows.
+   * ax x + bx for each copy of the ball on a sheet, unchanged for other charts). `far`: a
+   * stretch longer than this is torn by the chart (on a sheet: it runs off by an end of Mercator's strip). `fade`: how much less of the line a small copy shows.
    *
    * The line is as wide at each point as the chart shows a length there. Ink that hides what is under it is
    * stroked, in widths a step apart: each step is a path of its own, which begins where the one before ended, and
@@ -327,13 +336,13 @@ export function createDrawInk() {
     b.path.moveTo(x + rp, y); b.path.arc(x, y, rp, 0, TAU);
     return 1;
   }
-  /** Draw the run once, or once per visible tile of Peirce's square. */
+  /** Draw the run once, or once for each copy of the ball in sight where the chart is a sheet. */
   function everywhere(pr, f) {
     if (pr.peirce) {
       // (the tiles of the square that show this run, and no others: the list of tiles is made with room to spare, three
       // dozen at a laptop's size, and a run stands in one or two of them. Laid in all of them, 120 copies of three
       // things took 36 ms a frame.)
-      const G = pr.peirce, far = 0.3 * G.S * PEIRCE_TILE;
+      const G = pr.peirce, far = G.S * sheet.far;
       let lox = Infinity, hix = -Infinity, loy = Infinity, hiy = -Infinity, big = 0;
       for (let i = 0; i < nRun; i++) if (OK[i]) {
         if (X[i] < lox) lox = X[i]; if (X[i] > hix) hix = X[i];
@@ -343,8 +352,10 @@ export function createDrawInk() {
       if (!(hix >= lox)) return;
       // (how far beyond its places a line's width or a ball reaches, in pixels)
       const room = 3 + 0.5 * wideNow * big, x0 = G.S * lox - room, x1 = G.S * hix + room, y0 = G.S * loy - room, y1 = G.S * hiy + room;
-      for (const tl of pr.tiles) {
-        const sg = tl.even ? 1 : -1, bx = G.cx + G.S * (tl.m * PEIRCE_TILE + G.ox), by = G.cy - G.S * (tl.n * PEIRCE_TILE + G.oy);
+      // (a line that goes round the ball more than once runs on farther than that room)
+      const most = Math.max(-lox, hix, -loy, hiy);
+      for (const tl of most > sheet.span ? sheetCopies(G, most) : pr.tiles) {
+        const sg = tl.s, bx = G.cx + G.S * (tl.u + G.ox), by = G.cy - G.S * (tl.v + G.oy);
         // (x goes to sg x + bx, y to −sg y + by)
         if (sg > 0 ? (bx + x1 < 0 || bx + x0 > pr.W || by - y0 < 0 || by - y1 > pr.H) : (bx - x0 < 0 || bx - x1 > pr.W || by + y1 < 0 || by + y0 > pr.H)) continue;
         f(sg * G.S, bx, -sg * G.S, by, far);
@@ -356,7 +367,7 @@ export function createDrawInk() {
   }
 
   function begin(pr, wide, far, into) {
-    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
+    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
     offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
     wideNow = wide; reach = far; sink = into; prims = 0; balls = 0;
   }

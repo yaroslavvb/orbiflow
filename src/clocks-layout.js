@@ -6,8 +6,8 @@ import { mulInto } from './hyp.js';
 import { SCROLLS, CLOCK_NODES, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockColour, clockEdge, clockRimRing } from './clocks.js';
 import { samePose, savePose } from './clocks-walk.js';
 import { capAt } from './chart-carrier.js';
-import { peirceVisibleTiles, PEIRCE_TILE } from './sphere-chart.js';
-import { peirceOf } from './peirce-table.js';
+import { sheetCopies } from './sphere-chart.js';
+import { sheetHand } from './peirce-table.js';
 import { smoothAll, smoothRun, flatAll, canonPoints, canonPaths } from './clocks-outline.js';
 import { layPieces, layLimb } from './clocks-pieces.js';
 import { liftInSquare } from './clocks-square.js';
@@ -113,9 +113,9 @@ export function createClocksLayout() {
     };
     canon = canonPaths();
     if (C.uhp) { uhpDownL = 1 - Math.exp(-set.r); uhpUpL = Math.exp(set.r) - 1; uhpXL = Math.sinh(set.r); }
-    tiles = peirce ? peirceVisibleTiles(peirce, 3.2 * (PEIRCE_TILE / 2)) : null;
+    tiles = peirce ? sheetCopies(peirce, sheetHand(peirce.chartId).span) : null;
     // (Peirce's square: the outlines in the square's own plane stay while the sphere is not turned; a drag there slides the tiles)
-    const liftKey = peirce ? T.map((x) => x.toFixed(6)).join(',') : '';
+    const liftKey = peirce ? peirce.chartId + '|' + T.map((x) => x.toFixed(6)).join(',') : '';
     if (peirce && (!lifts || lifts.key !== liftKey || lifts.set !== set)) lifts = { key: liftKey, set, of: new Map() };
     // Cull only wholly hidden caps.
     const behind = capAt(kind, limb, set.r);
@@ -171,9 +171,9 @@ export function createClocksLayout() {
   function dotOnSquare(c, px, strength) {
     const { peirce } = C;
     // (a dot in every tile that shows it: the tiles of one kind are slid copies, those of the other turned half round)
-    peirceOf((C.space(T, c.p, q3), q3), zb);
+    sheetHand(peirce.chartId).of((C.space(T, c.p, q3), q3), zb);
     for (const tl of tiles) {
-      const x = peirce.cx + peirce.S * ((tl.even ? tl.m * PEIRCE_TILE + zb[0] : tl.m * PEIRCE_TILE - zb[0]) + peirce.ox), y = peirce.cy - peirce.S * ((tl.even ? tl.n * PEIRCE_TILE + zb[1] : tl.n * PEIRCE_TILE - zb[1]) + peirce.oy);
+      const x = peirce.cx + peirce.S * (tl.u + tl.s * zb[0] + peirce.ox), y = peirce.cy - peirce.S * (tl.v + tl.s * zb[1] + peirce.oy);
       if (x > -px && x < W + px && y > -px && y < H + px) dotAt(c.vi, x, y, px, strength);
     }
   }
@@ -288,12 +288,12 @@ export function createClocksLayout() {
     const keyL = ci + '|' + lod;
     let LL = lifts.of.get(keyL);
     if (!LL) lifts.of.set(keyL, (LL = liftInSquare(C, P, M, src)));
-    const L = LL.L, far = 0.3 * peirce.S * PEIRCE_TILE;
+    const L = LL.L, far = peirce.S * sheetHand(peirce.chartId).far;
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (let i = 0; i < n; i++) { u0 = Math.min(u0, L[2 * i]); u1 = Math.max(u1, L[2 * i]); v0 = Math.min(v0, L[2 * i + 1]); v1 = Math.max(v1, L[2 * i + 1]); }
     const cellsOn = [];
     for (const tl of tiles) {
-      const mu = tl.m * PEIRCE_TILE, nv = tl.n * PEIRCE_TILE, sg = tl.even ? 1 : -1;
+      const mu = tl.u, nv = tl.v, sg = tl.s;
       const bx = peirce.cx + peirce.S * (mu + peirce.ox), by = peirce.cy - peirce.S * (nv + peirce.oy), kx = peirce.S * sg, ky = -peirce.S * sg;
       // (the cells round the branch points, each where this tile shows it)
       const Cc = LL.cells;

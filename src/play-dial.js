@@ -5,6 +5,7 @@ import { isHalfPlane } from './plan-pattern.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { angOf } from './play-path.js';
 import { goingSlide } from './play-state.js';
+import { sheetOf } from './sphere-chart.js';
 
 // The angles that are always there: eight of them, and four in the half-plane.
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -16,8 +17,10 @@ const CANONICAL_4 = [0, 90, 180, 270];
 /** No line: the angles alone. */
 const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((deg) => ({ deg, angle: deg, line: false })) });
 
+/** These angles and no others, each along a closed line. */
+const ownStops = (degs) => ({ lineTicks: degs.slice(), ticks: degs.slice(), tickPoints: degs.map((deg) => ({ deg, angle: deg, line: true })) });
 /** A strip has its two ways. */
-const stripStops = () => ({ lineTicks: [0, 180], ticks: [0, 180], tickPoints: [{ deg: 0, angle: 0, line: true }, { deg: 180, angle: 180, line: true }] });
+const stripStops = () => ownStops([0, 180]);
 
 /** The directions of closed lines ([{ t }], play-weave.js), and beside them the angles that are always there. */
 function lineStops(dirs, always) {
@@ -37,7 +40,11 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
-    if (m.kind === 'S') return plainStops(CANONICAL_8.slice());
+    if (m.kind === 'S') {
+      // (Mercator's strip has the two ways of a strip, and Lee's triangle one every 30 degrees: sphere-sheet.js)
+      const own = typeof deps.getSphereChart === 'function' && sheetOf(deps.getSphereChart());
+      return own && own.ways ? ownStops(own.ways) : plainStops(CANONICAL_8.slice());
+    }
     if (m.kind === 'H') {
       if (chartKind === 'band') return stripStops();
       return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m), CANONICAL_8);

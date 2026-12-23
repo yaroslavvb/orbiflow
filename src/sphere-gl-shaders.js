@@ -1,7 +1,7 @@
 // sphere-gl-shaders.js — the GLSL of the sphere's pass (sphere-gl.js): the globe at rest and in motion, the charts,
 // and the finer patch of a zoom.
 
-import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
+import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, SHEET_GLSL } from './sphere-chart.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { GLOBE_MAP_RMAX, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from './sphere-shutter.js';
 
@@ -565,7 +565,91 @@ ${chartTaps('', '    ', true)}
   o = vec4(linToSrgb(acc / max(1e-5, wSum)), 1.0);
 }`;
 
+// Lee's triangle (5) and Mercator's strip (6), at rest and through the shutter: the two shaders above for the two sheets
+// of sphere-sheet.js, in programs of their own, compiled once a ball is up (sphere-gl.js, ensureSheetProgs).
+const SPHERE_SHEET_HEAD = `${GLSL_HEAD}uniform samplerCube uCube;
+uniform int uSphereChart;  // 5 = lee, 6 = mercator
+uniform mat3 uViewT;
+uniform vec2 uCenter;
+uniform float uSphereScale;
+uniform vec2 uPeircePan;   // the sheet's slide
+uniform vec2 uCssSize;
+uniform vec2 uDstInv;
+uniform float uDpr;
+out vec4 o;
+${SRGB_GLSL}
+${SPHERE_SAMPLE_GLSL}
+${SHEET_GLSL}`;
+
+const SPHERE_SHEET_REST_FS = `${SPHERE_SHEET_HEAD}
+vec3 sheetPoint(vec2 cssPos) {
+  return uViewT * sheetToS2(uSphereChart, (cssPos - uCenter) / uSphereScale - uPeircePan);
+}
+vec3 sampleSheetAt(vec2 cssPos) { return sampleSphere(sheetPoint(cssPos)); }
+vec4 sampleSheetAt4(vec2 cssPos) { return sampleSphere4(sheetPoint(cssPos)); }
+void main() {
+  vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
+  float px = 1.0 / max(1.0, uDpr);
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = ${rgss4('sampleSheetAt4')};
+    float rimCov = 1.0;
+    ${FLUID_COMPOSITE_GLSL}
+    return;
+  }
+  o = vec4(linToSrgb(${rgss4('sampleSheetAt')}), 1.0);
+}`;
+
+const sheetTaps = (n) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+    if (j >= uTaps) break;
+    float u = (float(j) + ph) * invT;
+    vec3 pRot = rotVec(uOmegaT * u, sheetToS2Fast(uSphereChart, baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut));
+    float w = shutW(u);
+    acc${n} += w * sampleSphere${n}(uViewT * pRot);
+    wSum += w;
+  }`;
+
+const SPHERE_SHEET_BLUR_FS = `${SPHERE_SHEET_HEAD}
+uniform sampler2D uPeirceLut;
+uniform int uUsePeirceLut;
+uniform vec3 uOmegaT;      // omega * T (the turn of the step, radians)
+uniform vec2 uPeirceDelta; // the slide of the step, in the plane's units
+uniform int uTaps;
+uniform float uSoft;       // the soft end of the exposure, in steps (0: the even step), as SPHERE_CHART_BLUR_FS has it
+uniform float uTurn;
+vec3 rotVec(vec3 w, vec3 p) {
+  float th = length(w);
+  if (th <= 1e-6) return p;
+  vec3 k = w / th;
+  float c = cos(th), s = sin(th);
+  return p * c + cross(k, p) * s + k * (dot(k, p) * (1.0 - c));
+}
+float shutW(float u) {
+  return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0;
+}
+void main() {
+  vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
+  vec2 baseZ = (cssPos - uCenter) / uSphereScale;
+  float ph = ${tapNoiseGlsl('uTurn')};
+  float invT = (1.0 + uSoft) / float(uTaps);
+  float wSum = 0.0;
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = vec4(0.0);
+    ${sheetTaps(4)}
+    acc4 /= max(1e-5, wSum);
+    float rimCov = 1.0;
+    ${FLUID_COMPOSITE_GLSL}
+    return;
+  }
+  vec3 acc = vec3(0.0);
+  ${sheetTaps('')}
+  o = vec4(linToSrgb(acc / max(1e-5, wSum)), 1.0);
+}`;
+
 const PROG_OPTS = { label: 'sphere-gl' };
+export const SHEET_SPECS = [
+  [FULLSCREEN_VS, SPHERE_SHEET_REST_FS, PROG_OPTS],
+  [FULLSCREEN_VS, SPHERE_SHEET_BLUR_FS, PROG_OPTS],
+];
 export const GLOBE_SPECS = [
   [GLOBE_MESH_VS, SPHERE_REST_FS, PROG_OPTS],
   [FULLSCREEN_VS, SPHERE_TENT_PASS1_FS, PROG_OPTS],

@@ -3,11 +3,11 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 
 section('the views\' names, written two ways ("3D Globe" and "Peirce Quincuncial", but "Flat plane"; "in the poincaré disc" on the Pattern\'s tab), found on Sat 12 Dec 2026: a capital for the first letter and for a person\'s name and no other, wherever a view is named, in each kind of surface', async () => {
   const err0 = errors.length;
-  const PERSONS = ['Poincaré', 'Klein', 'Riemann', 'Peirce'], low = (w) => PERSONS.includes(w) || /^\d/.test(w) || (w === w.toLowerCase() && !PERSONS.some((p) => p.toLowerCase() === w));
+  const PERSONS = ['Poincaré', 'Klein', 'Riemann', 'Peirce', 'Lee', 'Mercator'], low = (w) => PERSONS.includes(w) || /^\d/.test(w) || (w === w.toLowerCase() && !PERSONS.some((p) => p.toLowerCase() === w));
   const alone = (name) => { const [w, ...rest] = name.split(/[\s-]+/); return !!w && (/^\d/.test(w) || (w[0] === w[0].toUpperCase() && w.slice(1) === w.slice(1).toLowerCase())) && rest.every(low); };
   const inLine = (text) => text.split(/[\s-]+/).every(low);
-  // (a sphere has a fourth view since Sat 12 Dec 2026, by its kind: src/sphere-chart.js, sphereChartsFor)
-  const FAMILIES = [['3333', ['disc', 'log', 'band']], ['532', ['globe', 'stereo', 'peirce', 'lambert']], ['*532', ['globe', 'stereo', 'peirce', 'projdisc']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
+  // (a sphere has a fourth view since Sat 12 Dec 2026, by its kind, and Mercator's strip before it since Tue 22 Dec: src/sphere-chart.js, sphereChartsListed)
+  const FAMILIES = [['3333', ['disc', 'log', 'band']], ['532', ['globe', 'stereo', 'peirce', 'mercator', 'lambert']], ['*532', ['globe', 'stereo', 'peirce', 'mercator', 'projdisc']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
   const rows = [], names = new Set(); let n = 0;
   for (const device of pickDevices('pixel-10,ipad-chrome,laptop')) {
     const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=632&marks=0&print=pebbles');

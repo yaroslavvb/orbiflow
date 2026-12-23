@@ -11,8 +11,8 @@ import {
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
-import { PROJ_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
-import { straightRim } from './chart-kinds.js';
+import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
+import { straightRim, isSheetChart } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
@@ -473,7 +473,7 @@ export function attachPatternGestures(
     const originScale = D.kind === 'H'
       ? geom().originScale
       : D.kind === 'S'
-      ? (D.sphereChart === 'peirce' ? getSphereGeom().S : getSphereGeom().originScale)
+      ? (isSheetChart(D.sphereChart) ? getSphereGeom().S : getSphereGeom().originScale)
       : Ge ? Ge.originScale : D.scaleE;
     const panLeft = Math.hypot(rem[0], rem[1]) + Math.hypot(lead[0], lead[1])
       + Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y);
@@ -1126,7 +1126,7 @@ export function attachPatternGestures(
     } else if (D.kind === 'S') {
       const Gs = getSphereGeom();
       px = spherePx(Gs);
-      if (Gs.chartId !== PEIRCE_ID) vCap = 6;
+      if (!isSheetChart(Gs.chartId)) vCap = 6;
     } else {
       const Ge = getEuclidGeom();
       if (Ge.chartId === PROJ_ID) { px = planePx(Ge); vCap = 12; }
@@ -1209,7 +1209,7 @@ export function attachPatternGestures(
       // Mouse-wheel zoom anchors at the pointer anywhere in the canvas for Euclidean and Hyperbolic charts (including
       // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band,
       // and center-only on curved spheres.
-      const rolls = notched && (D.kind === 'S' && D.sphereChart !== 'peirce');
+      const rolls = notched && (D.kind === 'S' && !isSheetChart(D.sphereChart));
       const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
       const [ax, ay] = notched && onBand()
         ? (geom().upright ? [getCx(), by] : [bx, getCy()])
@@ -1448,9 +1448,12 @@ export function attachPatternGestures(
       const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
       const stepPxX = run.vx * far, stepPxY = run.vy * far;
       run.vx *= k; run.vy *= k;
-      if (!isE && Gs.chartId === PEIRCE_ID) {
+      if (!isE && isSheetChart(Gs.chartId)) {
         const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
         if (sx || sy) onPan([0, 0], [sx, sy], false, false, src);
+        // (Mercator's strip goes up and down only while its middle line is in sight. Where it stands, the run is over that
+        // way: it went on for three seconds over a picture that stood still, and a tap in them only caught it)
+        if (sy && Gs.oy !== undefined && getSphereGeom().oy === Gs.oy) run.vy = 0;
       } else if (stepPxX || stepPxY) {
         stepAnchoredS2(isE, Gs, ax, ay, stepPxX, stepPxY, src);
       }
@@ -1751,7 +1754,7 @@ export function attachPatternGestures(
         way.fresh = false;
         stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel');
       }
-    } else if ((wheelKind === 'S' && wheelChart !== 'peirce') || (wheelKind === 'E' && wheelChart === 'riemann')) {
+    } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && wheelChart === 'riemann')) {
       if (sx || sy) {
         const isE = wheelKind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
         const sc = Gs.originScale || getRpx();

@@ -24,7 +24,7 @@ const offEllipse = (x, y, a, b, rot) => {
 
 test('the page holds each flat chart\'s icon as the tool computes it, in the frame of the hyperbolic ones', () => {
   const icons = chartIcons();
-  assert.deepEqual(Object.keys(icons).sort(), ['band', 'plane', 'proj', 'riemann', 'ring', 'strip']);
+  assert.deepEqual(Object.keys(icons).sort(), ['band', 'lee', 'mercator', 'plane', 'proj', 'riemann', 'ring', 'strip']);
   for (const [name, body] of Object.entries(icons)) {
     assert.ok(template.includes(HEAD(name) + body + '</svg>'), `ic-${name} is not the computed icon`);
     assert.equal(template.split(`ic-${name}"`).length, 2, `ic-${name} stands once`);

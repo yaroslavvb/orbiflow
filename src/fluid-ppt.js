@@ -2,7 +2,7 @@
 // part of the picture in every chart, with the zoom window that lies over it.
 
 import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint } from './chart.js';
-import { sphereChartGeom, sphereScaleAt, peirceToS2 } from './sphere-chart.js';
+import { sphereChartGeom, sphereScaleAt, sheetOf } from './sphere-chart.js';
 import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
@@ -260,30 +260,36 @@ export function sphereDyeCoverage(uvRadius, blend, feather = 0.085) {
 
 // (the picture the samples are laid over, as its caller says it or as it opens: written again at each call)
 const gridOut = { W: 600, H: 600, zoom: 1, dpr: 1, dyeRes: 512, gridN: 5 };
-function gridOf(opts) {
+function gridOf(opts, side = 5) {
   const o = gridOut;
   o.W = Number.isFinite(opts.W) && opts.W > 0 ? opts.W : 600;
   o.H = Number.isFinite(opts.H) && opts.H > 0 ? opts.H : 600;
   o.zoom = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1;
   o.dpr = Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
   o.dyeRes = Math.max(64, Number.isFinite(opts.dyeRes) && opts.dyeRes > 0 ? opts.dyeRes : 512);
-  o.gridN = Math.max(3, Math.min(9, Math.round(opts.gridSize || 5)));
+  o.gridN = Math.max(3, Math.min(9, Math.round(opts.gridSize || side)));
   return o;
 }
 
-// The sphere's: over the globe's face or the picture's plane, by its chart.
+// The sphere's: over the globe's face or the picture's plane, by its chart. (Lee's triangle and Mercator's strip are read at
+// nine places by nine: by a knot of Lee's the ball is spread without bound, and where one of five by five places fell by one
+// the page called the whole picture blurry for it. sphere-sheet.js, `readAt`. A place by a knot counts as ten times the
+// sheet's even scale at the most, which is where Peirce's formula is cut off; and the strip is read no farther than `readTo`:
+// with its poles in it, a phone's picture at rest was 28 to 49 px a texel, and every minute on it a blurry one)
 function spherePptGrid(chart, opts) {
-  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts);
+  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts, (sheetOf(chart) || {}).readAt);
   const samples = [];
   const Gs = sphereChartGeom(chart, W, H, opts.peircePan || null, zoom, opts.fitW || W);
   const texRad = 2.0 / dyeRes;
+  const sheet = sheetOf(Gs.chartId), most = sheet && sheet.readAt ? 10 * sheet.evenScale * Gs.S : Infinity;
+  const mid = Gs.cy - Gs.S * Gs.oy, far = sheet && sheet.readTo ? sheet.readTo * Gs.S : Infinity, top = Math.max(0, mid - far), foot = Math.min(H, mid + far);
   const scChild = opts.sphereChild && opts.sphereChild.active && opts.sphereChild.halfR > 0 && opts.sphereChild.dyeRes > 0
     ? opts.sphereChild
     : null;
   const spacing = opts.dyeFaceRes > 0 ? [] : null;
   const inverse = scChild || spacing ? screenToWorld(opts.view) : null;
   const evalSpherePt = (pScr) => {
-    const scale = sphereScaleAt(Gs, pScr);
+    const scale = Math.min(most, sphereScaleAt(Gs, pScr));
     const parentPpt = texRad * scale * dpr;
     if (!inverse) return parentPpt;
     const pWorld = apply3(inverse, pScr);
@@ -315,7 +321,7 @@ function spherePptGrid(chart, opts) {
     return parentPpt;
   };
 
-  const centerPScr = Gs.chartId === PEIRCE_ID ? peirceToS2(-Gs.ox, -Gs.oy) : [0, 0, 1];
+  const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : [0, 0, 1];
   const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
   const centerSpacing = spacing?.pop();
   for (let iy = 0; iy < gridN; iy++) {
@@ -337,12 +343,12 @@ function spherePptGrid(chart, opts) {
           p = [s * ux, s * uy, 1 - 2 * r2];
         }
       } else {
-        sy = ((iy + 0.5) / gridN) * H; sx = ((ix + 0.5) / gridN) * W;
+        sy = top + ((iy + 0.5) / gridN) * (foot - top); sx = ((ix + 0.5) / gridN) * W;
         if (Gs.chartId === STEREO_ID) {
           const u = (sx - Gs.cx) / Gs.S, v = -(sy - Gs.cy) / Gs.S, r2 = u * u + v * v, inv = 1 / (1 + r2);
           p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
         } else {
-          p = peirceToS2((sx - Gs.cx) / Gs.S - Gs.ox, -(sy - Gs.cy) / Gs.S - Gs.oy);
+          p = sheet.toBall((sx - Gs.cx) / Gs.S - Gs.ox, -(sy - Gs.cy) / Gs.S - Gs.oy);
         }
       }
       samples.push({ sx, sy, ppt: evalSpherePt(p) });

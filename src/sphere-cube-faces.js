@@ -595,7 +595,7 @@ function markAxes(c) {
  * Draw a cone/corner mark at canonical S^2 point `p` with frame `T` onto a cubemap face using
  * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners.
  */
-export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FADE, colors = null) {
+export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FADE, colors = null, dot = false) {
   const p = c.p;
   if (!p) return;
   const F = face.F, R = face.R, D = face.D;
@@ -628,12 +628,12 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = 
     cx,
     cy,
   );
-  if (isRingOrder(ord)) {
+  if (isRingOrder(ord) && !dot) {
     const bCol = (colors && colors[c.f]) ? colors[c.f] : ink;
     markBadge(ctx, ord, 0, 0, UNIT_R, bCol, ground);
   } else {
     ctx.beginPath();
-    if (marked(ord)) markShape(ctx, ord, 0, 0, UNIT_R, 0);
+    if (marked(ord) && !dot) markShape(ctx, ord, 0, 0, UNIT_R, 0);
     else ctx.arc(0, 0, UNIT_R, 0, TAU);
     ctx.fillStyle = ink;
     ctx.globalAlpha = alpha;

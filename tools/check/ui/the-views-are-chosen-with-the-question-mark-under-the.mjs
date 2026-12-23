@@ -16,7 +16,7 @@ section('his note of Mon 7 Dec 2026, 11:29: the views are chosen with the questi
     // (on a desk the row is the card's, over the picture's corner, since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
     ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 'plane,proj,riemann', ['Flat plane', 'Projective disc', 'Riemann sphere'], 170],
     ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', 'disc,log,band', ['Poincaré disc', 'Log-radial disc', 'Band'], 210],
-    ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', 'globe,stereo,peirce,lambert', ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Equal-area disc'], 140],
+    ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', 'globe,stereo,peirce,mercator,lambert', ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Mercator', 'Equal-area disc'], 140],
   ]) {
     const { ctx, page: P } = await open(view, 'k=' + sig + '&print=chain', true, true);
     await rest(P);
@@ -31,7 +31,7 @@ section('his note of Mon 7 Dec 2026, 11:29: the views are chosen with the questi
     if (view.hasTouch) await P.tap(`#views-rows .views-row[data-view="${second}"]`); else await P.click(`#views-rows .views-row[data-view="${second}"]`);
     await rest(P);
     const c = await look(P);
-    ok(b.open && b.rows === ids && b.head === `${['No', 'One', 'Two', 'Three', 'Four'][names.length]} views of the pattern` && b.says.join('|') === names.join('|') && c.chart === second && c.now === second && c.open && c.label === 'View: ' + names[1] && new RegExp('(^|&)chart=' + second + '(&|$)').test(c.address),
+    ok(b.open && b.rows === ids && b.head === `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][names.length]} views of the pattern` && b.says.join('|') === names.join('|') && c.chart === second && c.now === second && c.open && c.label === 'View: ' + names[1] && new RegExp('(^|&)chart=' + second + '(&|$)').test(c.address),
       `${name}: a press opens the views (${ids.replace(/,/g, ', ')}), each a row with its name and no more; a tap on the second puts it in front, and the key's name and the address say so`,
       `("${b.head}": ${b.says.join(', ')}; then "${c.label}")`);
     await ctx.close();

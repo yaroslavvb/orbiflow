@@ -24,6 +24,8 @@ const count = (n, one, a = 'a') => (n > 1 ? `${n} ${one}s` : n === 1 ? `${a} ${o
 const SPHERE_DRAGS = {
   globe: 'drag the globe to rotate',
   peirce: 'drag to pan infinitely',
+  lee: 'drag to pan infinitely',
+  mercator: 'drag to pan infinitely',
   stereo: 'drag to turn stereographically',
   projdisc: 'drag the projective disc to rotate',
   lambert: 'drag the equal-area disc to rotate',

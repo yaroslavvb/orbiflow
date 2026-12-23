@@ -1,6 +1,6 @@
 // open-space.js — open horizontal space beside the floating controls card on wide bleed windows.
 
-import { straightRim } from './chart-kinds.js';
+import { straightRim, isSheetChart } from './chart-kinds.js';
 
 /**
  * Whether a Pattern view draws a bounded/round picture that should center in the open space beside controls
@@ -8,7 +8,7 @@ import { straightRim } from './chart-kinds.js';
  */
 export function isOpenCenteredView({ kind = 'H', chart = 'disc', sphereChart = 'globe', euclidChart = 'plane', euclidSubtype = 'wallpaper', whole = 0, cover = 0 } = {}) {
   if (kind === 'B') return true;
-  if (kind === 'S') return sphereChart !== 'stereo' && sphereChart !== 'peirce';
+  if (kind === 'S') return sphereChart !== 'stereo' && !isSheetChart(sphereChart);
   if (kind === 'E') return euclidChart !== 'plane' || euclidSubtype === 'rosette' || whole > 0 || cover > 0;
   return !straightRim(chart);
 }

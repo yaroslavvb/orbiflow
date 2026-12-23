@@ -1,11 +1,11 @@
 // page-motion.js — what moved in a frame: where the view stood, and the motion that the shutter is opened to.
 //
-//   snapshotCamera()      where the sphere's view, Peirce's pan and Riemann's sphere stand now
+//   snapshotCamera()      where the sphere's view, the slide of its sheet and Riemann's sphere stand now
 //   sphereMoved(m)        have the sphere's view or Peirce's pan gone anywhere since the frame began?
 //   buildFrameMotion(p)   the picture's motion over the frame p, by the way the camera went in it (camera-accumulator.js):
 //                         a turn of the sphere, a generator of the plane's motions; null where nothing moved
 
-import { wrapPeirceDelta } from './sphere-chart.js';
+import { isSheetChart, sheetStep } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
 import { modelOf } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
@@ -21,7 +21,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     const ec = m && m.kind === 'E' ? activeEuclidChart() : '';
     return {
       sphereView: m && m.kind === 'S' && m.st && m.st.view ? m.st.view : null,
-      peircePan: m && m.kind === 'S' && getSphereChart() === 'peirce' && m.st && m.st.peircePan ? m.st.peircePan : null,
+      peircePan: m && m.kind === 'S' && isSheetChart(getSphereChart()) && m.st && m.st.peircePan ? m.st.peircePan : null,
       riemannView: m && m.kind === 'E' && ec === 'riemann' ? page.view.riemannView : null,
     };
   }
@@ -51,9 +51,8 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     if (m.kind === 'S') {
       const omega = fr.prevSphereView && m.st && m.st.view ? sphereDeltaOmega(fr.prevSphereView, m.st.view, p.stepSec) : null;
       let peirceVel = null;
-      if (getSphereChart() === 'peirce' && fr.prevPeircePan && m.st && m.st.peircePan) {
-        const dx = wrapPeirceDelta(m.st.peircePan[0] - fr.prevPeircePan[0]);
-        const dy = wrapPeirceDelta(m.st.peircePan[1] - fr.prevPeircePan[1]);
+      if (isSheetChart(getSphereChart()) && fr.prevPeircePan && m.st && m.st.peircePan) {
+        const [dx, dy] = sheetStep(getSphereChart(), fr.prevPeircePan, m.st.peircePan);
         if (Math.hypot(dx, dy) > 1e-7) peirceVel = [dx / p.stepSec, dy / p.stepSec];
       }
       if (!omega && !peirceVel) return null;

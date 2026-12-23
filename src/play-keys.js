@@ -5,6 +5,8 @@
 // icon at the bottom should also update to reflect that it's been paused." A press on either then brings the motion back:
 // it wakes the page, and what only slept goes on by that.
 
+import { isSheetChart } from './chart-kinds.js';
+
 /** What Play's key says for each thing that it sets going: its name, and the words shown at it. */
 const GO_SAYS = {
   map: ['Let the map slide on', 'Let the map slide on, across the picture'],
@@ -37,7 +39,7 @@ export function createPlayKeys({ deps, isOn }) {
     const b = deps.getGoBtn();
     if (!b) return;
     const m = deps.page.view.m, on = isOn() && !asleep;
-    const what = m && m.kind === 'S' ? (deps.getSphereChart() === 'peirce' ? 'map' : 'globe') : deps.isRosette(m) ? 'rosette' : 'pattern';
+    const what = m && m.kind === 'S' ? (isSheetChart(deps.getSphereChart()) ? 'map' : 'globe') : deps.isRosette(m) ? 'rosette' : 'pattern';
     const [name, title] = on ? STOP_SAYS : GO_SAYS[what];
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.setAttribute('aria-label', name);

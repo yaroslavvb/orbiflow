@@ -320,5 +320,6 @@ export const FILES = [
   'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
   'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
   'ui/a-deep-zoom-keeps-what-is-under-the-pointer.mjs',
+  'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

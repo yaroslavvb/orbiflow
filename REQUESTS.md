@@ -25830,6 +25830,60 @@ By principle:
 
 **Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) · [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/) · [both on Spacesheep](https://spacesheep.dev/@yaroslavvb/tenet).
 
+## Tue 22 Dec 2026: the ball's two maps, laid on the page as it is now (`n-1212-214253`, Hub #82)
+
+His words, four times: Sat 12 Dec, 21:42, on 532 Jets in Peirce's chart on the iPad, *"add a couple of visualization
+types for the ball"*; Mon 14 Dec, 13:34, *"maybe add the near-arcades app projection for the spherical symmetries"*;
+Tue 15 Dec, 14:10, *"I still don't have a mercator view for spherical orbifolds"*; Sat 19 Dec, 22:52, *"For the
+spherical ones, also add some extra ones, like the Mercator projection"*. The first note's entry, with its telemetry, is
+above ("The ball on two more flat maps").
+
+**Class.** A new chart of the ball, in every print, at rest and in motion, with its place in the list, the address,
+the card and the icons; not the one surface or print he spoke from.
+
+**Cause.** The two maps were built on `claude/maps-land2` on the main of Sun 13 Dec and never landed; the page was
+taken apart into parts since (the refactor of 22 Dec), so the branch no longer merged.
+
+**Built.** Laid by hand on the page's new parts, on branch `claude/r22-maps`:
+
+- **Mercator's strip** (`chart=mercator`, number 6): the ball's axis upright, the equator along the middle, the two
+  ends of the axis far above and below; it repeats sideways and slides under the hand. It is in the short list of
+  views of every ball, after Peirce's square (he asked for it by name three times).
+- **Lee's triangle** (`chart=lee`, number 5): the ball on a triangle that tiles the plane, angles kept. It is on the
+  view's card, where the less-used maps stand, and not in the short list; a ball that an address opens in it has it
+  in its list.
+- Each stands the ball by the surface's own axes when it is chosen (a surface with one axis is a frieze on Mercator's
+  strip; 332, 432 and 532 a wallpaper on Lee's), and keeps the view the hand left on the other charts.
+- Every print draws in both: Jets, Chain, Scrolls, Clocks, Weave, Pebbles and Draw; slide, zoom, fling and Play slide
+  the sheet; the moving frame is exposed along the slide as Peirce's is. Play's dial has the ways the sheet repeats in:
+  every 30 degrees on the triangle, left and right on the strip.
+- A mark is as large in motion as at rest, wherever it stands (a sheet's scale is not one size, and the marks jumped at
+  the first and the last frame of every drag). A line of Draw's and a scroll go on over the edge of one copy of the ball
+  into the next, on Peirce's square too, where a wheel on the edge had been torn since Draw came.
+- Under Time + Color a generator that turns the ball about the strip's own axis has no centre on the strip (its poles
+  are nowhere on it): the step it takes along the strip is drawn instead, with an arrow where it goes one way.
+- The first press on any of the three sheets after a load is the graphics card's picture from its first frame; a fling up
+  the strip is over where the strip ends; the list of views stands in two columns where a phone has no room for five rows.
+- The page tells the sharpness of the two maps by where they have a pattern: read with the strip's poles in it, every
+  minute on the strip would have stood in the telemetry as a blurry one (2.2 px a texel on his Pixel 10 where it said 28).
+- The parts of the page that knew Peirce's square by its name now ask "is it a sheet" (`sheetOf`, `isSheetChart`), so
+  a fourth such map is one record in `src/sphere-sheet.js`.
+
+**Checked.** In Chromium, not on his devices. Stills of 532, 432, 332, `*532`, 22, `2x`, `*` and `3*2` in all nine prints in
+both maps, on his laptop's size and a Pixel 10's, dark and light, and the laptop's again under Play at four times the
+pace: 720 stills, and no page error in any. Under a hand: a slide, two fingers, a wheel, a press on a mark; the frames
+beside each other at the start and the end of a motion. New browser sections of their own
+(`tools/check/pane/the-ball-on-lees-triangle-and-mercators-strip.mjs`): the shader's map beside the page's, every print on
+three of his screens, the hand and Play, the marks, the stands and the addresses, Time + Color. Unit files of the ball, the
+charts, the views' list, the fluid on the ball, Draw, the Clocks, Play and the plans.
+
+**Not tried.** His iPad, where he spoke from, and every other device of his; Safari. The Drum and Klein prints of the same
+branch stay paused. The Jets are softer by the strip's ends and round the triangle's knots, as they are by the knots of
+Peirce's square: there one point of the fluid is spread over many of the screen.
+
+**Waiting for his look**, on the iPad: `#k=532&chart=mercator&print=jets` and `#k=532&chart=lee&print=jets`, once the
+branch is on `main` and published.
+
 ## Tue 22 Dec 2026, 11:54 and 12:08, spoken · n-1222-115428, n-1222-120825 · Orbiflow Mini: a name starts as it is typed, and a click on the top line resets it · Hub #535, #536
 
 > Feedback for OrbiFlow minimal. I want to start, I don't need to press the enter. I want to actually reuse the UI from the original OrbiFlow app as much as possible. For instance, the 632, I can do 632 and it already starts simulating. It doesn't wait for the press.

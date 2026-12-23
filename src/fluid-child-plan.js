@@ -3,11 +3,11 @@
 
 import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
-import { sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
+import { sphereChartGeom, sheetOf } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
 import { hypToUhp } from './fluid-hyp-window.js';
-import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
 // radius r the parent spacing falls with (1-r²), whereas the centered
@@ -291,7 +291,8 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom);
   const inverse = screenToWorld(view);
   let Lscr, e1Scr, e2Scr;
-  if (g.chartId === PEIRCE_ID) {
+  const sheet = sheetOf(g.chartId), peirceToS2 = sheet && sheet.toBall;
+  if (sheet) {
     Lscr = peirceToS2(-g.ox, -g.oy);
     const eps = 1e-3;
     const px = peirceToS2(-g.ox + eps, -g.oy);
@@ -334,7 +335,7 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   } else {
     // Use Peirce's pole/bulk conformal scale (1/sqrt(2)) for child-window framing so the child grid
     // covers the full viewport everywhere and never jumps octaves when panning past the 4 branch corners.
-    const sc = g.S * Math.SQRT1_2;
+    const sc = g.S * sheet.evenScale;
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, 2 * sc);
   }
   wantHalfR = Math.max(0.015, Math.min(0.92, wantHalfR));
@@ -342,6 +343,6 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     ? g.Rpx
     : (g.chartId === STEREO_ID
       ? g.S * 0.5
-      : ((g.chartId === PROJDISC_ID || g.chartId === LAMBERT_ID) ? 0.5 * g.Rpx : g.S * peirceConformalScale(Lscr)));
+      : ((g.chartId === PROJDISC_ID || g.chartId === LAMBERT_ID) ? 0.5 * g.Rpx : g.S * sheet.scaleAt(Lscr)));
   return { B, lookDir: L, e1, e2, wantHalfR, originScale, Gs: g };
 }

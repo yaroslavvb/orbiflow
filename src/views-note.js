@@ -4,7 +4,7 @@
 // description", and 14:20, "I just need the name. I don't need the description." The names are the charts' own
 // (CHART_NAMES, SPHERE_CHART_NAMES, euclidChartName): there is no second list of them, and no sentence anywhere.
 
-const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 
 /** The family a surface's views go by: 'H', 'S_centro' / 'S_noncentro', or the flat kind ('wallpaper', 'frieze',
  *  'rosette'); null where the page shows no pattern (a bad orbifold). kind: the model's kind; sub: the subtype, as

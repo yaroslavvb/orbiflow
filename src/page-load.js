@@ -11,6 +11,7 @@ import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { mul, inv, tidy } from './hyp.js';
+import { standSphere } from './sphere.js';
 import { areaOfState } from './tree.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclid-rosette.js';
@@ -59,6 +60,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st), !!look);
     if (look && m.kind === 'H' && isRadialChart(page.view.chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(page.view.chartKind, look.chartParam);
     if (look && m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
+    if (m.kind === 'S') standSphere(m.st, activeChart());
     if (m.kind === 'E') {
       const sub = euclidSubtype(m) || 'wallpaper';
       if (look && look.euclidChart) parts.charts.setActiveEuclidChart(look.euclidChart);

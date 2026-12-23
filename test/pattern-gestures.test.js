@@ -10,6 +10,7 @@ import { scene } from '../src/pattern.js';
 import { tilesWithin } from '../src/tile-walk.js';
 import { lapOf } from '../src/play.js';
 import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
+import { MERC_SLIDE } from '../src/sphere-sheet.js';
 import { rosetteTurn } from '../src/euclid-rosette.js';
 import { createFidelityTracker } from '../src/fidelity.js';
 
@@ -46,6 +47,7 @@ function makeGestureRig(opts = {}) {
     chart: opts.chart || 'disc',
     scaleE: 100,
     lockY: !!opts.lockY,
+    ...(opts.sphereChart ? { sphereChart: opts.sphereChart } : null),
     toPoint: opts.toPoint || ((x, y) => {
       const u = (x - 200) / 100;
       const v = -(y - 200) / 100;
@@ -64,6 +66,7 @@ function makeGestureRig(opts = {}) {
       getCx: () => 200,
       getCy: () => 200,
       geom: () => ({ S: 100, Rpx: 200, cx: 200, y0: 200, originScale: 100 }),
+      ...(opts.sphereGeom ? { sphereGeom: () => opts.sphereGeom(pans) } : null),
       scaleAt: () => 100,
     },
     {
@@ -1002,6 +1005,27 @@ test('spherical Stereographic coasting uses a C2 minimum-jerk tail so the final 
   const prevStep = steps[steps.length - 2];
   assert.ok(lastStep < 0.0005, `final coast step ${lastStep} must glide smoothly to 0 with no abrupt jerk`);
   assert.ok(prevStep - lastStep < 0.0005, `final-frame deceleration ${prevStep - lastStep} must approach 0 smoothly`);
+});
+
+// Mercator's strip of a ball (Tue 22 Dec 2026) is the one sheet that ends: slid up or down it stands where its middle line
+// is about to leave the picture (sphere-sheet.js, MERC_SLIDE). A fling at that end ran on for three seconds and a half over
+// a picture that stood still, and the page called itself moving: a tap then caught the run and did nothing else.
+test('a fling up Mercator\'s strip is over where the strip stands; slantwise it goes on along the strip; Peirce\'s square and Lee\'s triangle have no such end', (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  const held = (y) => Math.max(-MERC_SLIDE, Math.min(MERC_SLIDE, y));
+  // (as the page has it: every slide is held at the end by itself, panPeirce)
+  const geom = (chart, chartId) => (pans) => ({ chart, chartId, S: 100, originScale: 100, Rpx: 200, ox: pans.reduce((x, p) => x + p.to[0] - p.from[0], 0), oy: pans.reduce((y, p) => (chart === 'mercator' ? held : (v) => v)(y + p.to[1] - p.from[1]), 0) });
+  const fling = (chart, chartId, per) => twoFingerHand(t, { kind: 'S', sphereChart: chart, sphereGeom: geom(chart, chartId) }, per, { clock });
+  const up = [[0, -30], [0, -30]], slant = [[12, -30], [12, -30]];
+  const free = fling('lee', 5, up), strip = fling('mercator', 6, up), along = fling('mercator', 6, slant), square = fling('peirce', 2, up);
+  assert.ok(free.ran > 150 && square.ran === free.ran, `a sheet with no end: ${free.ran} frames of Lee's, ${square.ran} of Peirce's`);
+  assert.ok(strip.ran <= 3 && !strip.rig.D.moving() && strip.rig.panEnds === strip.endsAtLift + 1, `the strip at its end: ${strip.ran} frames, and the page is told once`);
+  assert.ok(along.ran > 100 && along.run[0] > 2 && Math.abs(along.run[1]) < 1, `slantwise: ${along.ran} frames, ${along.run.map((v) => v.toFixed(2))} of the plane's units`);
+  const steps = along.rig.pans.slice(along.underHand).map((p) => p.to[0] - p.from[0]);
+  assert.ok(steps.every((x, i) => i === 0 || x <= steps[i - 1] + 1e-12), 'and it slows as any run does, with no jump where it lost its way up');
+  const short = fling('mercator', 6, [[0, 5], [0, 5]]);
+  assert.ok(short.ran > 60 && Math.abs(short.run[1]) > 0.5, `a slower one, in sight of the middle line: ${short.ran} frames, ${short.run[1].toFixed(2)}`);
 });
 
 // His note of Sat 5 Dec 2026, 22:46: "I just tried the two-finger, uh, rotation on the pattern view. It worked, but

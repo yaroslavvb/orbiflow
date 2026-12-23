@@ -5,7 +5,7 @@ import { projectEuclidInto } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut, smooth, wrapPi } from './gl-math.js';
-import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID } from './chart-ids.js';
+import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -53,7 +53,7 @@ export function markRefScale(kind, G, scaleE = 0) {
   if (kind === 'S') {
     if (!G || G.chartId === GLOBE_ID) return G && G.Rpx > 0 ? G.Rpx : 0;
     if (G.chartId === STEREO_ID) return G.S > 0 ? G.S : 0;
-    if (G.chartId === PEIRCE_ID) return G.S > 0 ? 1.25 * G.S : 0;
+    if (G.chartId === PEIRCE_ID || G.chartId === LEE_ID || G.chartId === MERCATOR_ID) return G.S > 0 ? 1.25 * G.S : 0;
     if (G.chartId === PROJDISC_ID) return G.Rpx > 0 ? G.Rpx : 0;
     return G.Rpx > 0 ? 0.5 * G.Rpx : 0;
   }

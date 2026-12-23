@@ -193,17 +193,22 @@ section('spherical charts: 3D globe, stereographic, and Peirce quincuncial', asy
   const stSBack = await state(S);
   ok(hidB && stE2.kind === 'E' && showE2 && stH.kind === 'H' && stH.chart === 'disc' && stSBack.kind === 'S' && stSBack.chart === 'peirce' && /chart=peirce/.test(stSBack.address), 'chart selection is remembered independently per category (H vs S vs E), and the views\' key is disabled on bad orbifolds', `(${stH.chart} / ${stE2.chart} / ${stSBack.address})`);
 
-  // 3rd click: peirce -> projdisc (centrosymmetric *532), 4th click: projdisc -> globe (drops chart= from address)
+  // 3rd click: peirce -> mercator (Tue 22 Dec 2026), 4th: projdisc (centrosymmetric *532), 5th: globe (drops chart= from address)
   await S.evaluate(() => window.orbiflow.nextView());
   await rest(S);
   stS = await state(S);
   iS = await viewsKeyOf(S);
-  ok(stS.chart === 'projdisc' && /&chart=projdisc/.test(stS.address) && iS.chart === 'projdisc' && iS.shown === 'ic-projdisc', 'third press cycles to Projective disc on centrosymmetric *532', `(${stS.address})`);
+  ok(stS.chart === 'mercator' && /&chart=mercator/.test(stS.address) && iS.chart === 'mercator' && iS.shown === 'ic-mercator' && /^View: Mercator$/.test(iS.label), 'third press cycles to Mercator\'s strip', `(${stS.address}; "${iS.label}")`);
   await S.evaluate(() => window.orbiflow.nextView());
   await rest(S);
   stS = await state(S);
   iS = await viewsKeyOf(S);
-  ok(stS.chart === 'globe' && !/chart=/.test(stS.address) && iS.chart === 'globe' && iS.shown === 'ic-globe', 'fourth press returns to 3D Globe and drops chart= from address', `(${stS.address})`);
+  ok(stS.chart === 'projdisc' && /&chart=projdisc/.test(stS.address) && iS.chart === 'projdisc' && iS.shown === 'ic-projdisc', 'fourth press cycles to Projective disc on centrosymmetric *532', `(${stS.address})`);
+  await S.evaluate(() => window.orbiflow.nextView());
+  await rest(S);
+  stS = await state(S);
+  iS = await viewsKeyOf(S);
+  ok(stS.chart === 'globe' && !/chart=/.test(stS.address) && iS.chart === 'globe' && iS.shown === 'ic-globe', 'fifth press returns to 3D Globe and drops chart= from address', `(${stS.address})`);
   await cc.close();
 
   // Direct URL reload for stereo and panned peirce

@@ -6,6 +6,7 @@
 //   plan-fluid.js         the grids' sizes, by device and level
 
 import { TAP_PITCH_PX } from './exposure-spacing.js';
+import { isSheetChart } from './chart-kinds.js';
 
 export { regionPpt, sampleUhpFold, cubeStepCss, sphereDyeCoverage, computeViewportPptGrid } from './fluid-ppt.js';
 export { discDetailRadius, computeHypChildPlan, computeSphereChildPlan } from './fluid-child-plan.js';
@@ -74,7 +75,7 @@ export function computeBrushNormalization(zoom, domain, chart, opts = {}) {
     ? opts.baseRadius
     : (domain && Number.isFinite(domain.splatRadius) && domain.splatRadius > 0 ? domain.splatRadius : 0.12);
   const kind = domain && domain.kind ? domain.kind : 'H';
-  const chartBoost = kind === 'H' ? (chart === 'klein' ? 0.85 : chart === 'uhp' ? 0.92 : 1) : (kind === 'S' && chart === 'peirce' ? 0.9 : 1);
+  const chartBoost = kind === 'H' ? (chart === 'klein' ? 0.85 : chart === 'uhp' ? 0.92 : 1) : (kind === 'S' && isSheetChart(chart) ? 0.9 : 1);
   const scaleFactor = Math.max(0.03, Math.min(2.5, (1 / Math.pow(z, 0.7)) * chartBoost));
   const splatRadius = Math.max(0.006, Math.min(0.45, baseRadius * scaleFactor));
   return {

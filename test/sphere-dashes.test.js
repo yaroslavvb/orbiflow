@@ -10,12 +10,18 @@ import {
   peirceVisibleTiles,
   projectSphereInto,
   unprojectSphere,
+  sheetOf,
+  sheetLift,
+  sheetNear,
+  sheetCopies,
+  onKnot,
 } from '../src/sphere-chart.js';
 import {
   sphereDashBucket,
   sphereDashSpec,
   buildCircleDashArcs,
   sliceLiftedPeirceDashes,
+  stampPeirceDashes,
 } from '../src/sphere-dashes.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 
@@ -179,6 +185,104 @@ test('sliceLiftedPeirceDashes recovers identical canonical S^2 dash endpoints ac
     }
     assert.ok(maxNearest < 1e-4, `${sig} Peirce dash endpoints agree in body space across rotations (maxDist=${maxNearest.toFixed(7)})`);
   }
+});
+
+// The class of his note of Sat 12 Dec 2026, 17:31 ("painted firmly on the sphere") is every chart of the ball. The
+// sheets are three: Peirce's square, Lee's triangle, Mercator's strip. The ball stands squarely in them as often as
+// not, and then a mirror runs through a sheet's knots.
+const SHEET_NAMES = ['peirce', 'lee', 'mercator'];
+const SHEET_VIEWS = [I3.slice(), ROTATIONS[0], ROTATIONS[3], ROTATIONS[4]];
+const cross3t = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot3t = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** How far an angle is from the nearest end of a dash of the spec, radians. */
+const offDashEnd = (th, sp) => {
+  const m = (x) => { const r = ((x % sp.period) + sp.period) % sp.period; return Math.min(r, sp.period - r); };
+  return Math.min(m(th - 0.5 * sp.dash), m(th + 0.5 * sp.dash));
+};
+
+test('on every sheet a dash ends where the ball has the end of a dash: Peirce, Lee, Mercator, the ball turned or square', () => {
+  let ends = 0, lines = 0;
+  for (const name of SHEET_NAMES) {
+    const T = sheetOf(name), near = (from, q) => sheetNear(name, from, q);
+    for (const sig of SPHERE_MIRROR_AND_GLIDE_SIGS) {
+      for (let vi = 0; vi < SHEET_VIEWS.length; vi++) {
+        const st = defaultSphere(sig);
+        st.view = SHEET_VIEWS[vi].slice();
+        const sc = sceneSphere(st);
+        for (const [list, kind] of [[sc.mirrors, 'mirror'], [sc.glides, 'glide']]) {
+          const sp = sphereDashSpec(420, kind);
+          for (let ci = 0; ci < list.length; ci++) {
+            const c = list[ci], l = sheetLift(name, c.pts, true, false), at = `${name} ${sig} view ${vi} ${kind} ${ci}`;
+            assert.ok(l && l.pts.length >= 2, `${at}: carried onto the sheet`);
+            const d = sliceLiftedPeirceDashes(l, c, sp, near);
+            assert.ok(d && d.polylines.length >= sp.count * 0.5, `${at}: ${d ? d.polylines.length : 0} dashes of ${sp.count}`);
+            lines++;
+            const n = cross3t(c.e1, c.e2), first = l.pts[0], last = l.pts[l.pts.length - 1];
+            const cut = (u, v) => l.kind === 'wave' && (Math.hypot(u - first[0], v - first[1]) < 1e-6 || Math.hypot(u - last[0], v - last[1]) < 1e-6);
+            const seen = new Set();
+            for (const poly of d.polylines) {
+              for (let k = 0; k < poly.length; k += 2) assert.ok(Number.isFinite(poly[k] + poly[k + 1]), `${at}: a place of a dash is a number`);
+              for (const k of [0, poly.length - 2]) {
+                const u = poly[k], v = poly[k + 1];
+                if (cut(u, v)) continue;
+                const q = T.toBall(u, v);
+                // (at a knot the sheet is at a stand: a dash that ends within its last digits is not asked where)
+                if (onKnot(name, q, 1e-9)) continue;
+                assert.ok(Math.abs(dot3t(q, n)) < 2e-5, `${at}: the end of a dash is on its line (${dot3t(q, n).toExponential(2)} off)`);
+                const th = Math.atan2(dot3t(q, c.e2), dot3t(q, c.e1));
+                assert.ok(offDashEnd(th, sp) < 2e-5, `${at}: the end of a dash at ${th.toFixed(5)} is ${offDashEnd(th, sp).toExponential(2)} from the ball's`);
+                seen.add(Math.round((th + 2 * Math.PI) / sp.period) % sp.count);
+                ends++;
+              }
+            }
+            assert.ok(seen.size >= sp.count - 2, `${at}: the dashes go all the way round (${seen.size} of ${sp.count})`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(lines > 300 && ends > 30000, `${lines} lines, ${ends} ends of dashes`);
+});
+
+test('a sheet stamps its dashes at every copy of the ball in sight, each on its line: the copies as sheetCopies gives them', () => {
+  class Rows { constructor() { this.rows = []; } moveTo(x, y) { this.rows.push([[x, y]]); } lineTo(x, y) { this.rows[this.rows.length - 1].push([x, y]); } }
+  for (const name of SHEET_NAMES) {
+    const T = sheetOf(name), near = (from, q) => sheetNear(name, from, q);
+    for (const sig of ['*532', '*222', '3*2', 'x']) {
+      for (const [vi, pan, zoom] of [[0, [0, 0], 1], [1, [0.37, -0.21], 1], [2, [-1.3, 0.4], 2.2]]) {
+        const st = defaultSphere(sig);
+        st.view = SHEET_VIEWS[vi].slice();
+        const sc = sceneSphere(st), G = sphereChartGeom(name, 900, 700, pan, zoom), tiles = sheetCopies(G, T.span);
+        const c = (sc.mirrors[0] || sc.glides[0]), sp = sphereDashSpec(G.RpxBase, sc.mirrors[0] ? 'mirror' : 'glide');
+        const d = sliceLiftedPeirceDashes(sheetLift(name, c.pts, true, false), c, sp, near), path = new Rows();
+        const at = `${name} ${sig} view ${vi}`;
+        assert.ok(tiles.length > 0 && tiles.every((t) => Number.isFinite(t.u + t.v) && (t.s === 1 || t.s === -1)), `${at}: copies in sight`);
+        assert.ok(stampPeirceDashes(path, d, tiles, G, null), `${at}: dashes stamped`);
+        const n = cross3t(c.e1, c.e2);
+        let inSight = 0;
+        for (const row of path.rows) {
+          assert.ok(row.length >= 2, `${at}: a dash is a line`);
+          for (const [x, y] of row) {
+            assert.ok(Number.isFinite(x + y), `${at}: a place of the picture`);
+            if (x < 0 || x > G.W || y < 0 || y > G.H) continue;
+            const got = unprojectSphere(G, x, y);
+            if (!got || !got.p || onKnot(name, got.p, 1e-7)) continue;
+            assert.ok(Math.abs(dot3t(got.p, n)) < 1e-4, `${at}: a dash at ${x.toFixed(1)}, ${y.toFixed(1)} of the picture is ${dot3t(got.p, n).toExponential(2)} off its line`);
+            inSight++;
+          }
+        }
+        assert.ok(inSight > 8, `${at}: ${inSight} places of dashes in sight`);
+      }
+    }
+  }
+  // (Peirce's own copies, { m, n, even }, are read as before)
+  const G = sphereChartGeom('peirce', 900, 700, [0.2, 0.1], 1), st = defaultSphere('*532'), sc = sceneSphere(st), c = sc.mirrors[0];
+  const d = sliceLiftedPeirceDashes(peirceLiftCurve(c.pts, true, false), c, sphereDashSpec(G.RpxBase, 'mirror'));
+  const a = new Rows(), b = new Rows();
+  stampPeirceDashes(a, d, peirceVisibleTiles(G), G, null);
+  stampPeirceDashes(b, d, sheetCopies(G, 2.4 * 1.854074677301371918), G, null);
+  assert.ok(a.rows.length > 0);
+  assert.deepEqual(a.rows, b.rows);
 });
 
 test('2D sphere painters stroke body-fixed dashes with empty setLineDash across all 5 charts and all spherical prints', () => {

@@ -36,7 +36,7 @@ const [file = path.join(here, '..', 'docs', 'index.html'), outDir = path.join(os
 const STEP_FAST = 26, STEP_SLOW = 2.5;
 
 // The charts each kind of surface has (the page's own lists: chart.js, sphere-chart.js, euclid-chart.js).
-const CHARTS = { H: ['disc', 'uhp', 'klein', 'band'], S: ['globe', 'stereo', 'peirce'], wallpaper: euclidChartsFor('wallpaper'), frieze: euclidChartsFor('frieze'), rosette: euclidChartsFor('rosette') };
+const CHARTS = { H: ['disc', 'uhp', 'klein', 'band'], S: ['globe', 'stereo', 'peirce', 'lee', 'mercator'], wallpaper: euclidChartsFor('wallpaper'), frieze: euclidChartsFor('frieze'), rosette: euclidChartsFor('rosette') };
 // Where the Clocks go through a shutter: the pane's own for a picture drawn in two dimensions (disc.js: the hyperbolic
 // charts, the flat plane, a frieze's ring), and theirs on the sphere (clocks-shutter-gl.js: the globe and the
 // stereographic chart as the sphere turns; Peirce's square, whose drag turns the sphere, has none).

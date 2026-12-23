@@ -11,7 +11,7 @@ section('Euclidean & Rosette charts', async () => {
     return {
       shownBtn: !document.getElementById('views-key').disabled,
       chart: b.dataset.chart,
-      shown: vis.map((el) => [...el.classList].find((c) => /^ic-(disc|uhp|klein|globe|stereo|peirce|projdisc|lambert|plane|strip|proj|riemann|ring)$/.test(c))).join(' '),
+      shown: vis.map((el) => [...el.classList].find((c) => /^ic-(disc|uhp|klein|globe|stereo|peirce|lee|mercator|projdisc|lambert|plane|strip|proj|riemann|ring)$/.test(c))).join(' '),
       nShown: vis.length,
     };
   });

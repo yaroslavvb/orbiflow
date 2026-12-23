@@ -7,8 +7,8 @@ import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { combine3, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
-import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { flatSphereDisc } from './chart-kinds.js';
+import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -97,9 +97,9 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   /** The geometry of a chart that bends the plane (proj, riemann, the ring); null in the plain one, and off the plane. */
   const bentGeom = () => (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null);
   const ringMid = (Ge) => Ge.ringMid || 0.54 * getRpx();
-  /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (in its square chart: anywhere). */
+  /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (on a sheet of it: anywhere). */
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
-  const spherePx = (Gs) => (Gs.chartId === PEIRCE_ID ? Gs.S : Gs.originScale || getRpx());
+  const spherePx = (Gs) => (isSheetChart(Gs.chartId) ? Gs.S : Gs.originScale || getRpx());
 
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const BAND_EDGE = 1.5;
@@ -111,7 +111,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     if (onBand()) return bandAt(x, y);
     if (D.kind === 'S') {
       if (D.sphereChart === 'stereo' || D.sphereChart === 'projdisc' || D.sphereChart === 'lambert') return at.p;
-      if (D.sphereChart === 'peirce') return at.pq || at.z;
+      if (isSheetChart(D.sphereChart)) return at.pq || at.z;
     }
     const Ge = bentGeom();
     if (Ge) {

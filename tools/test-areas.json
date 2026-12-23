@@ -556,6 +556,7 @@
     "src/sphere-gl-shaders.js": "sphere3d",
     "src/sphere-gl.js": "sphere3d",
     "src/sphere-marks.js": "sphere3d",
+    "src/sphere-sheet.js": "sphere3d",
     "src/sphere-shutter.js": "sphere3d",
     "src/sphere.js": "sphere3d",
     "src/stream-ink.js": "fluid",

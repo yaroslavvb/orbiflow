@@ -5,7 +5,7 @@ import { half } from './vendor/sym/domains.js';
 import { analyse, tiles as symTiles } from './vendor/sym/orbifold.js';
 import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { rot as rotZ } from './hyp.js';
-import { wrapPeircePan } from './sphere-chart.js';
+import { wrapSheetPan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
 import { dot3, cross3, norm3, quatOfRows, rodrigues, clamp, combine3 } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
@@ -690,18 +690,89 @@ export function stepSphere(st, wx, wy, wz = 0, rotation = null) {
   return st;
 }
 
-/** Pan the infinite doubly-periodic Peirce Quincuncial plane by (dx, dy) in Peirce Z-units (wrapped mod 4K). */
+/** Slide the sheet the ball is laid out on by (dx, dy) of its own units, by whole periods least: Peirce's square, or the one the ball stands on (standSphere). */
 export function panPeirce(st, dx, dy) {
   if (!st || !Number.isFinite(dx + dy)) return st;
   const cur = st.peircePan || [0, 0];
-  st.peircePan = wrapPeircePan(cur[0] + dx, cur[1] + dy);
+  st.peircePan = wrapSheetPan(st.stand, cur[0] + dx, cur[1] + dy);
   return st;
 }
 
+/**
+ * How a ball is laid out. Every chart but two shows it as the globe holds it (`ball`). Lee's triangle and Mercator's
+ * strip are made from the surface's own axes, so that its symmetries are the sheet's: each has a stand of its own.
+ */
+export const standOf = (chart) => (chart === 'lee' || chart === 'mercator' ? chart : 'ball');
+
+const rowsView = (x, y, z) => fixSO3([...x, ...y, ...z]);
+const toSheet = (a, front) => { const z = norm3([0, 1, 2].map((i) => front[i] - dot3(front, a) * a[i])); return rowsView(cross3(a, z), a, z); };
+
+/**
+ * Where the ball of a surface stands when a chart of that stand opens.
+ *   ball      as the globe: one of its axes tilted toward the eye.
+ *   mercator  its axis of the highest order upright, and a point of its equator in the middle: the strip is then a
+ *             frieze, the turns about the axis are its slides, and its pattern comes n times round. The seven kinds of
+ *             sphere with one axis (nn, ∗nn, n∗, n×, 22n, ∗22n, 2∗n) give the seven friezes.
+ *   lee       as many of its turns as can be are the tetrahedron's own, so that they are symmetries of the plane too:
+ *             four points of order 3 of 332, 432, 532 and their kin stand on the sheet's knots, and the sheet is a
+ *             wallpaper of the kind 632. A surface with one axis has it in the middle of an edge, in front; on an odd
+ *             order that 3 divides it in the middle of a face.
+ */
+function homeViewSphere(st, stand) {
+  const data = getGroupData(st.spec), V = data.defaultView;
+  if (stand === 'ball') return V.slice();
+  const sites = data.pointSites.filter((s) => s.order > 1), right = V.slice(0, 3), up = V.slice(3, 6), front = V.slice(6, 9);
+  const polar = !data.domain, n = st.spec.n || 1;
+  if (stand === 'mercator') {
+    let a = [0, 0, 1], order = 0;
+    if (!polar) for (const s of sites) if (s.order > order || (s.order === order && dot3(s.p, up) > dot3(a, up) + 1e-9)) { a = s.p; order = s.order; }
+    let f = polar ? [1, 0, 0] : front, off = 0.9;
+    if (!polar) for (const s of sites) {
+      const d = Math.abs(dot3(s.p, a));
+      if (d < off - 1e-6 || (d < off + 1e-6 && (s.order > order || dot3(s.p, front) > dot3(f, front) + 1e-9))) { f = s.p; off = d; order = s.order; }
+    }
+    return toSheet(a, f);
+  }
+  const R23 = Math.sqrt(2 / 3), R13 = Math.sqrt(1 / 3), R12 = Math.SQRT1_2;
+  if (!polar) {
+    let best = null, most = -Infinity;
+    const threes = sites.filter((s) => s.order === 3 && s.f === sites.find((q) => q.order === 3).f);
+    for (const a of threes) for (const b of threes) {
+      if (Math.abs(dot3(a.p, b.p) + 1 / 3) > 1e-6) continue;
+      const z = norm3([0, 1, 2].map((i) => -a.p[i] - b.p[i])), y = norm3([0, 1, 2].map((i) => a.p[i] - b.p[i]));
+      const like = dot3(z, front) + dot3(y, up);
+      if (like > most + 1e-9) { most = like; best = rowsView(cross3(y, z), y, z); }
+    }
+    if (best) return best;
+  }
+  // (where the surface's axis and its first equatorial direction go on the sheet's ball)
+  const [axis, first] = n === 1 ? [[0, 1, 0], [0, 0, 1]]
+    : n % 2 && n % 3 === 0 ? [[0, R23, R13], [1.5 * R13, -0.5 * R13, 0.5 * R23]]
+      : [[0, 0, 1], st.spec.family === '22n' ? [R12, R12, 0] : [1, 0, 0]];
+  const third = cross3(axis, first);
+  return fixSO3([0, 1, 2].flatMap((i) => [first[i], third[i], axis[i]]));
+}
+
+/**
+ * Stand the ball for a chart: as it stood there when that stand was left, or as it opens there. Between charts of one
+ * stand nothing changes. `anew`: as it opens, whatever was there.
+ */
+export function standSphere(st, chart, anew = false) {
+  const to = standOf(chart), from = st.stand || 'ball';
+  if (to === from && !anew) return false;
+  if (!anew) (st.stands || (st.stands = {}))[from] = { view: st.view, pan: st.peircePan };
+  const was = anew || !st.stands ? null : st.stands[to];
+  st.stand = to;
+  st.view = was ? was.view.slice() : homeViewSphere(st, to);
+  st.peircePan = was ? was.pan.slice() : [0, 0];
+  return true;
+}
+
+/** The view a bare address of this stand opens with, for the page's own address (page-address.js). */
+export const homeTokenSphere = (st) => viewTokenSphere({ view: homeViewSphere(st, st.stand || 'ball'), peircePan: [0, 0] });
+
 export function recentreSphere(st) {
-  const data = getGroupData(st.spec);
-  st.view = data.defaultView.slice();
-  st.peircePan = [0, 0];
+  standSphere(st, st.stand || 'ball', true);
   return st;
 }
 
@@ -1043,6 +1114,6 @@ export function applyViewSphere(st, token) {
   const M = quatToMat3(parts);
   if (!M) return false;
   st.view = M;
-  st.peircePan = parts.length === 6 ? wrapPeircePan(parts[4], parts[5]) : [0, 0];
+  st.peircePan = parts.length === 6 ? wrapSheetPan(st.stand, parts[4], parts[5]) : [0, 0];
   return true;
 }

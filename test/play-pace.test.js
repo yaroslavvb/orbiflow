@@ -7,7 +7,7 @@ import { playState } from './support/play-state.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { chartGeom, CHARTS, defaultUhpAngle, project } from '../src/chart.js';
-import { sphereSubtype, sphereChartsFor, sphereChartGeom, projectSphere } from '../src/sphere-chart.js';
+import { sphereSubtype, sphereChartsFor, sphereChartGeom, projectSphere, isSheetChart } from '../src/sphere-chart.js';
 import { projectSphereCompat } from '../src/sphere-draw.js';
 import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { flatFit, rosetteWhole, ROSETTE_WHOLE, ROSETTE_VIEW } from '../src/euclid-rosette.js';
@@ -140,7 +140,7 @@ function makePaceRig(sig, chart, { W = 1705, H = 1026, zoom = 1, fluidy = false 
       return Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) / dt;
     }
     if (m.kind === 'S') {
-      if (chart === 'peirce') return v * G_S.S;
+      if (isSheetChart(chart)) return v * G_S.S;   // (Peirce's square, Lee's triangle, Mercator's strip: the sheet slides)
       const axis = (line && line.axis) || [0, -1, 0];
       const R = rodrigues(axis[0] * by, axis[1] * by, axis[2] * by);
       const proj = (p) => (G_S.chartId === 3 || G_S.chartId === 4 ? projectSphereCompat(G_S, p, [0, 0, 0]) : projectSphere(G_S, p));
@@ -212,7 +212,7 @@ test('n-1214-204449 catalogue sweep: starting Play pace at x1 matches 2222 scree
 });
 
 test('n-1214-204449: Play pace holds constant screen CSS px/s across zoom levels, print switches, and rate multiples', () => {
-  for (const [sig, chart] of [['442', 'plane'], ['*632', 'plane'], ['3333', 'disc'], ['3333', 'klein'], ['532', 'globe'], ['532', 'peirce'], ['22i', 'ring'], ['5.', 'plane'], ['5.', 'riemann']]) {
+  for (const [sig, chart] of [['442', 'plane'], ['*632', 'plane'], ['3333', 'disc'], ['3333', 'klein'], ['532', 'globe'], ['532', 'peirce'], ['532', 'lee'], ['532', 'mercator'], ['22i', 'ring'], ['5.', 'plane'], ['5.', 'riemann']]) {
     const rig = makePaceRig(sig, chart, { W: 443, H: 715, zoom: 1, fluidy: false });
     const v1 = rig.ctrl.goSpeed(rig.ctrl.goLine());
     rig.ctrl.goOn(true);

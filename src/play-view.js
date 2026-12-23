@@ -4,7 +4,7 @@
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
 //   euclidChart()               which chart a flat surface is on
-//   onBall(), onMap()           a flat surface on Riemann's sphere; a round one on Peirce's map
+//   onBall(), onMap()           a flat surface on Riemann's sphere; a round one on a map that covers the plane (a sheet)
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
@@ -19,7 +19,8 @@ import { inv } from './hyp.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
-import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID, PEIRCE_ID } from './chart-ids.js';
+import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
+import { isSheetChart } from './chart-kinds.js';
 
 const round9 = (v) => {
   const r = Math.round(v * 1e9) / 1e9;
@@ -60,7 +61,7 @@ function timesMiddle(G, line) {
 
 function pxRound(pv, line) {
   const Gs = pv.sphereGeom;
-  if (Gs && Gs.chartId === PEIRCE_ID) return orNone(line && !line.pan ? Gs.originScale : Gs.S);
+  if (Gs && isSheetChart(Gs.chartId)) return orNone(line && !line.pan ? Gs.originScale : Gs.S);
   return orNone(Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale);
 }
 
@@ -76,7 +77,7 @@ export function createPlayView({ deps, state }) {
 
   const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
   const onBall = () => euclidChart() === 'riemann';
-  const onMap = () => typeof deps.getSphereChart === 'function' && deps.getSphereChart() === 'peirce';
+  const onMap = () => typeof deps.getSphereChart === 'function' && isSheetChart(deps.getSphereChart());
 
   const riemannViewOf = () => {
     const disc = deps.getDisc();

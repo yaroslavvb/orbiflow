@@ -26,6 +26,12 @@
 //              through the opposite pole too, the point at infinity.
 //   ring       a frieze's strip wrapped into its ring: two circles, and the eight cells' borders between them.
 //   strip      the same cells in a row: a frieze's flat strip.
+//
+// And two maps of the ball, beside Peirce's square (his note of Sat 12 Dec 2026, 21:42):
+//
+//   lee        the triangle that holds the whole ball, and the four faces of the tetrahedron it is folded from.
+//   mercator   the ball unrolled: a square of its net, a meridian in the middle, and the parallels of 0 and 49 degrees
+//              between its edges at 79: the same step of the map is less and less of the ball toward the poles.
 
 export const ICON = {
   box: 20, mid: 10, rim: 7.6,
@@ -36,6 +42,8 @@ export const ICON = {
   ringInner: 3.6, ringCells: 8,    // EUCLID_RING_COPIES
   stripTop: 7.6, stripBottom: 12.4, stripRungs: [5.2, 10, 14.8],
   bandTop: 3.2, bandFoot: 16.8, bandHalf: 1.4,   // the strip's edges, and half of how far its lower two corners are apart, in its own unit
+  leeTop: 3.2, leeSide: 15.2,
+  mercHalf: 7.2, mercParallel: 3.02,
 };
 
 const f = (v) => String(+v.toFixed(2));
@@ -105,6 +113,18 @@ export function strip() {
   return path(`M${f(lo)} ${f(t)}h${f(w)}M${f(lo)} ${f(b)}h${f(w)}${stripRungs.map((x) => `M${f(x)} ${f(t)}v${f(b - t)}`).join('')}`);
 }
 
+/** Lee's triangle with its four faces: the middles of its sides are the corners of the one in the middle. */
+export function leeTriangle() {
+  const { leeTop: y0, leeSide: a } = ICON, h = (a * Math.sqrt(3)) / 2;
+  return path(`M10 ${f(y0)} ${f(10 + a / 2)} ${f(y0 + h)}h${f(-a)}zM${f(10 - a / 4)} ${f(y0 + h / 2)}h${f(a / 2)}L10 ${f(y0 + h)}z`);
+}
+
+/** Mercator's net: the square, the equator, a parallel on either side of it and the meridian in the middle. */
+export function mercatorNet() {
+  const { mercHalf: r, mercParallel: p } = ICON, lo = 10 - r, w = 2 * r;
+  return path(`M${f(lo)} ${f(lo)}h${f(w)}v${f(w)}h${f(-w)}zM${[10 - p, 10, 10 + p].map((y) => `${f(lo)} ${f(y)}h${f(w)}`).join('M')}M10 ${f(lo)}v${f(w)}`);
+}
+
 /** Each icon's svg body, by the class it has in the page (`ic-plane`, ...). */
 export function chartIcons() {
   const lo = ICON.mid - ICON.rim, wide = 2 * ICON.rim;
@@ -115,6 +135,8 @@ export function chartIcons() {
     proj: circle(ICON.rim) + path(projTriangle().d),
     riemann: circle(ICON.rim) + path(ball().d),
     ring: circle(ICON.rim) + circle(ICON.ringInner) + path(wheel().d),
+    lee: leeTriangle(),
+    mercator: mercatorNet(),
   };
 }
 

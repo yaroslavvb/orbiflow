@@ -4,7 +4,7 @@ import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
-import { sphereChartGeom, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
+import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
 import { smooth, turnAngle } from './gl-math.js';
@@ -619,8 +619,8 @@ export function computeCameraFidelityMotion({
   } else if (kind === 'S') {
     const Gs = sphereChartGeom(chart, safeW, safeH, peircePan, safeZoom, fitW);
     let panDx = 0, panDy = 0, rotPx = 0;
-    if (chart === 'peirce' && peircePan && prevPeircePan) {
-      const dux = wrapPeirceDelta(peircePan[0] - prevPeircePan[0]), duy = wrapPeirceDelta(peircePan[1] - prevPeircePan[1]);
+    if (isSheetChart(chart) && peircePan && prevPeircePan) {
+      const [dux, duy] = sheetStep(chart, prevPeircePan, peircePan);
       panDx = dux * Gs.S; panDy = -duy * Gs.S;
     }
     if (sphereView && prevSphereView) {
@@ -629,7 +629,7 @@ export function computeCameraFidelityMotion({
         ? (Gs.S / Math.max(0.25, 1 + step.pz))
         : Gs.chartId === PROJDISC_ID
           ? (Gs.Rpx / Math.max(0.25, 1 + step.pz))
-          : (Gs.chartId === PEIRCE_ID || Gs.chartId === LAMBERT_ID)
+          : (Gs.chartId === LAMBERT_ID || isSheetChart(chart))
             ? Gs.originScale
             : Gs.Rpx;
       dx = panDx + step.px * s; dy = panDy - step.py * s; rotRad = step.rotRad; rotPx = step.ang * effRpx;

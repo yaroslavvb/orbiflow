@@ -380,6 +380,23 @@ test('n-1214-221932: pathWays() and pathTicks() adapt to the current chart/view'
   assert.ok(s.ctrl.pathWays().some((w) => w.id === 'spin'));
   s.setChart('peirce');
   assert.ok(!s.ctrl.pathWays().some((w) => w.id === 'spin'), 'Peirce omits in-plane Spin in favor of pan directions');
+  // (the ball's two other sheets, Tue 22 Dec 2026: a strip has its two ways, as a frieze has, and no way up it that would go
+  // sideways; Lee's triangles have twelve that come round)
+  assert.deepEqual(s.ctrl.pathTicks(), [0, 45, 90, 135, 180, 225, 270, 315]);
+  s.setChart('mercator');
+  assert.deepEqual(s.ctrl.pathTicks(), [0, 180]);
+  assert.ok(!s.ctrl.pathWays().some((w) => w.id === 'spin'));
+  s.setChart('lee');
+  assert.deepEqual(s.ctrl.pathTicks(), [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
+  for (const chart of ['peirce', 'lee', 'mercator']) {
+    s.setChart(chart);
+    for (const deg of s.ctrl.pathTicks()) {
+      s.ctrl.setPath({ dir: deg });
+      const { activeDir } = s.ctrl.pathDial();
+      assert.ok(Math.abs(((activeDir - deg + 540) % 360) - 180) < 1e-6, `${chart}: at ${deg} degrees Play goes to ${activeDir}`);
+    }
+    s.ctrl.setPath({ dir: null });
+  }
 });
 
 test('page-address round-trip preserves named dir= trajectories across URL serialization', () => {

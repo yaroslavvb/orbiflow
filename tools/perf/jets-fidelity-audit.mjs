@@ -48,9 +48,9 @@ function sphereSubtypeCompat(model) {
 
 function sphereChartsForCompat(subtype) {
   if (typeof SphereChart.sphereChartsFor === 'function') return SphereChart.sphereChartsFor(subtype);
-  if (subtype === 'centro') return ['globe', 'stereo', 'peirce', 'projdisc'];
-  if (subtype === 'noncentro') return ['globe', 'stereo', 'peirce', 'lambert'];
-  return ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
+  if (subtype === 'centro') return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'projdisc'];
+  if (subtype === 'noncentro') return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'lambert'];
+  return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'projdisc', 'lambert'];
 }
 
 /**
@@ -144,6 +144,8 @@ export function computeCenterPpt(domain, chart, {
       radPhysPx = 0.5 * (0.44 * minDim * z) * dpr;
     } else if (chart === 'peirce') {
       radPhysPx = 0.78 * (0.36 * minDim * z) * dpr;
+    } else if (chart === 'lee' || chart === 'mercator') {
+      radPhysPx = SphereChart.sphereChartGeom(chart, minDim, minDim, null, z).S * dpr;
     } else if (chart === 'projdisc' || chart === 'lambert') {
       radPhysPx = 0.5 * Rpx * z * dpr;
     } else {

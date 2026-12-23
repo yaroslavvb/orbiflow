@@ -183,7 +183,7 @@ test('computeViewportPptGrid covers all H, S, and E charts and detects upper-vie
   assert.ok(uhpRes.worstPpt > uhpRes.centerPpt * 1.5, `UHP upper viewport y should magnify worstPpt (${uhpRes.worstPpt.toFixed(2)} vs ${uhpRes.centerPpt.toFixed(2)})`);
 
   const sDom = { kind: 'S' };
-  for (const chart of ['globe', 'stereo', 'peirce']) {
+  for (const chart of ['globe', 'stereo', 'peirce', 'lee', 'mercator']) {
     const res = computeViewportPptGrid(sDom, chart, { W: 640, H: 640, dyeRes: 512 });
     assert.ok(Number.isFinite(res.centerPpt) && res.centerPpt > 0, `${chart} centerPpt finite > 0`);
     assert.ok(Number.isFinite(res.worstPpt) && res.worstPpt >= res.centerPpt - 1e-9, `${chart} worstPpt >= centerPpt`);
