@@ -59,16 +59,18 @@ export function peirceNear(p, pu, pv, out) {
  *   knotAt(k, out)        the knot's own place
  *   fine                  how much finer than its size a piece by a knot is cut; end: the knots are ends, with no place
  *   scaleAt, span         the sheet's own (sphere-chart.js)
- *   far                   a stretch longer than this on the sheet goes from one copy to another, and is not drawn
+ *   far                   a stretch longer than this on the sheet is no part of a figure, and is not drawn (one that runs off
+ *                         by an end of Mercator's strip). A scroll's own pieces are up to 0.92 long there, on ×, and
+ *                         0.51 on Lee's triangle: at 0.5 the scrolls by the ends of the strip came without their middles
  */
-const HANDS = new Map();
+const HANDS = new Map(), FAR = 0.3 * PEIRCE_TILE;
 export function sheetHand(chartId) {
   let h = HANDS.get(chartId);
   if (h) return h;
   const T = sheetOf(chartId), K = T.knots;
   if (chartId === PEIRCE_ID) {
     h = {
-      of: peirceOf, near: peirceNear, fine: 2.2, end: false, scaleAt: T.scaleAt, span: T.span, far: 0.3 * PEIRCE_TILE,
+      of: peirceOf, near: peirceNear, fine: 2.2, end: false, scaleAt: T.scaleAt, span: T.span, far: FAR,
       toKnot: (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2)),
       knot: (x, y) => { const bx = Math.abs(x) > Math.abs(y); return [bx ? Math.sign(x) : 0, bx ? 0 : Math.sign(y), 0]; },
       knotAt: s2ToPeirce,
@@ -78,7 +80,7 @@ export function sheetHand(chartId) {
     const from = [0, 0], of = T.quick || T.fromBall;
     // (round an end of the strip a piece goes by in a wide bend, where by a knot it has half a turn: cut finer there)
     h = {
-      of, fine: T.half ? 2.2 : 6, end: !T.half, scaleAt: T.scaleAt, span: T.span, far: 0.5,
+      of, fine: T.half ? 2.2 : 9, end: !T.half, scaleAt: T.scaleAt, span: T.span, far: FAR,
       near: (p, pu, pv, out) => { from[0] = pu; from[1] = pv; const Z = sheetNear(chartId, from, p, true); out[0] = Z[0]; out[1] = Z[1]; },
       toKnot: (x, y, z) => Math.sqrt(Math.max(0, 2 * (1 - nearest(x, y, z)[1]))),
       knot: (x, y, z) => nearest(x, y, z)[0],

@@ -13,6 +13,13 @@ import {
 } from '../src/sphere-chart.js';
 import { standSphere, standOf, homeTokenSphere, panPeirce, recentreSphere } from '../src/sphere.js';
 import { makeModel, decode, viewToken, recentre } from '../src/model.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
+import { tcGroup } from '../src/tc-kernel.js';
+import { apply3, mul3 } from '../src/tc-group.js';
+import { buildClocks, SCROLLS } from '../src/clocks.js';
+import { liftInSquare } from '../src/clocks-square.js';
+import { sheetHand } from '../src/peirce-table.js';
+import { createDrawInk } from '../src/draw-ink.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 let seed = 20261213;
@@ -254,4 +261,51 @@ test('where a sheet shows a point: the copy nearest the picture\'s middle wherev
   const G = sphereChartGeom('mercator', 1200, 800, [0, 0], 1);
   assert.equal(sheetScreen(G, [0, 1, 0]), null); assert.equal(sheetScreen(G, [0, -1, 0]), null);
   assert.ok(projectSphere(G, [0, 1, 0]).every(Number.isFinite));
+});
+
+// ---- the prints that carry an outline onto a sheet point by point: the Scrolls, the Clocks, and what he draws
+const PRINTED = ['532', '*532', '432', '332', '3*2', '22', '33', '*22', '2*', '3*', '2x', 'x', '*', '1', '222', '223', '2*2'];
+/** The copies of the surface's piece as a chart of the ball has them: the motion of each, from the piece to the picture. */
+const copiesOn = (sig, chart) => { const m = makeModel(sig); standSphere(m.st, chart); return baseFluidDomain(m).group.map((g) => mul3(m.st.view, g.M || g)); };
+const carried = (chart) => ({ peirce: { chartId: SPHERE_CHART_IDS[chart] }, rigid: false, space: (P, x, o) => { const q = apply3(P, x), l = Math.hypot(...q); o[0] = q[0] / l; o[1] = q[1] / l; o[2] = q[2] / l; } });
+
+test('a scroll is whole on every sheet: no piece of its band is left out for being long, by the ends of Mercator\'s strip as by a knot', () => {
+  // (the second reading of Tue 22 Dec 2026: at 0.5 of the sheet's units the scrolls nearest the poles of 432, 3*2, 2*, x and eight
+  // more came without their middles, and every still of 532 was whole)
+  for (const chart of SHEETS) for (const sig of PRINTED) {
+    const set = buildClocks(tcGroup(baseFluidDomain(makeModel(sig))), null, null, false), M = SCROLLS[3], src = set.bodies[3], n = src.length, far = sheetHand(SPHERE_CHART_IDS[chart]).far;
+    for (const P of copiesOn(sig, chart)) {
+      const { L, near } = liftInSquare(carried(chart), P, M, src), at = (i) => ((i % n) + n) % n;
+      for (let k = 0; k + 1 < M.rl.length; k++) {
+        if (near[k] === 1) continue;   // (round a knot, and by an end of the strip, a piece is laid in cells)
+        const c = [M.tip + k, M.tip + k + 1, M.tip - k - 1, M.tip - k].map(at);
+        for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], d = Math.abs(L[2 * a] - L[2 * b]) + Math.abs(L[2 * a + 1] - L[2 * b + 1]); assert.ok(d < far, `${sig} on ${chart}: a side of ${d.toFixed(2)} is torn at ${far.toFixed(2)}`); }
+      }
+    }
+  }
+});
+
+test('a line he drew goes on over the edge of a copy of the ball and round a knot: a wheel is whole wherever it stands on a sheet', () => {
+  const ink = createDrawInk(), row = (list) => Float64Array.from(list.flat());
+  for (const chart of SHEETS) {
+    const G = sphereChartGeom(chart, 1705, 1082, [0, 0], 1);
+    let laid = 0, torn = 0, long = 0;
+    for (const sig of PRINTED) for (const q of [[0.36, 0.48, 0.8], [0.8, -0.36, 0.48]]) {
+      const u = [0.8, -0.6, 0], a = [u[0] - q[0] * (u[0] * q[0] + u[1] * q[1]), u[1] - q[1] * (u[0] * q[0] + u[1] * q[1]), -q[2] * (u[0] * q[0] + u[1] * q[1])], l = Math.hypot(...a), e = a.map((x) => x / l), f = [q[1] * e[2] - q[2] * e[1], q[2] * e[0] - q[0] * e[2], q[0] * e[1] - q[1] * e[0]];
+      const on = (r, t) => q.map((x, i) => Math.cos(r) * x + Math.sin(r) * (Math.cos(t) * e[i] + Math.sin(t) * f[i]));
+      const rim = row(Array.from({ length: 40 }, (_, i) => on(0.2, (2 * Math.PI * i) / 40))), spokes = [0, 1, 2, 3, 4].map((i) => row([q, on(0.2, (2 * Math.PI * i) / 5)]));
+      for (const PM of copiesOn(sig, chart)) for (const [pts, closed] of [[rim, true], ...spokes.map((s) => [s, false])]) {
+        const caps = [], sink = { group: () => ({ cap: (x0, y0, x1, y1) => { caps.push([x0, y0, x1, y1]); }, line() {}, tri() {} }), flush() {} };
+        ink.begin({ C: carried(chart), kind: 'S', peirce: G, tiles: [{ s: 1, u: 0, v: 0, even: true }], W: 1e6, H: 1e6, arcs: false }, 0.02, 0.3, sink);
+        ink.line(PM, 300, pts, 0.01, '#fff', 1, 1, closed, 1);
+        laid++;
+        // (all of one line, in one copy: each stretch begins where the one before it ended)
+        for (let i = 1; i < caps.length; i++) if (Math.hypot(caps[i][0] - caps[i - 1][2], caps[i][1] - caps[i - 1][3]) > 1e-3) torn++;
+        if (caps.length < (closed ? 40 : 1)) torn++;
+        // (and none of them leaps: a stretch of the ball is no longer on the sheet than the sheet's scale has it)
+        for (const c of caps) { const p = unprojectSphere(G, c[0], c[1]).p, r = unprojectSphere(G, c[2], c[3]).p, px = G.S * Math.max(sheetOf(chart).scaleAt(p, 1e-4), sheetOf(chart).scaleAt(r, 1e-4)); if (Math.hypot(c[2] - c[0], c[3] - c[1]) > 40 + 6 * px * gap(p, r)) long++; }
+      }
+    }
+    assert.ok(laid > 2000 && torn === 0 && long === 0, `${chart}: of ${laid} lines ${torn} are torn, and ${long} stretches leap`);
+  }
 });
