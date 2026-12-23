@@ -3,6 +3,7 @@
 
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
 import { projectInto, projectIdeal, funnelView, bandLineScale, radialLineEnd } from './chart.js';
+import { radialAcross } from './radial-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { parseCssColor } from './chain-gl-geom.js';
@@ -166,6 +167,18 @@ function radialRunPx(G, n0, n1, n2, run, p, q) {
   return [p[0], p[1], q[0], q[1]];
 }
 
+/**
+ * How much of a handle's axis is shown in a radial view, 0 to 1, by where it comes nearest the middle. Far out such a line is a
+ * hairpin from the rim, and a large surface has hundreds: on oooooo they lay over the print's last fifth as one veil. So one is
+ * there where a tile is 40 px wide, and gone where it is 20. (At 0.15 before the frame's sceneR a tile is 4 px wide:
+ * page-scene-reach.js, radialReach. The marks over a print with a canvas of its own have no such end, and are all there.)
+ */
+export function axisSeen(G, sceneR, n) {
+  if (!(sceneR > 0)) return 1;
+  const t = Math.max(0, Math.min(1, radialAcross(G.rk, G.ra, Math.asinh(Math.abs(n[2]))) / radialAcross(G.rk, G.ra, sceneR - 0.15) / 5 - 1));
+  return t * t * (3 - 2 * t);
+}
+
 /** The whole lines of the hyperbolic plane, with their arrows and the funnels' cuffs'. */
 function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const { W, H, G, isUhp, isBand, isKlein, isRadial, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
@@ -255,16 +268,19 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   };
   if (lines && lines.length) {
     const selList = [];
+    const { sceneR } = frame, fadedTo = (k) => [transCol[0], transCol[1], transCol[2], transCol[3] * k];
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i], sel = !!((l.mirror || l.cross || l.trans) && selK && selK.has(l.c));
+      const l = lines[i], sel = !!((l.mirror || l.cross || l.trans) && selK && selK.has(l.c)), seen = isRadial && l.trans && !sel ? axisSeen(G, sceneR, l.n) : 1;
+      if (seen < 0.02) continue;
+      const axisCol = seen < 1 ? fadedTo(seen) : transCol;
       if (sel) selList.push(l);
       else if (l.mirror) emitHypLine(l.n, halfWidth, mirrorCol, 0, 0);
       else if (l.cross) emitDashed(l, false, halfWidth, crossColH, 7);
-      else if (l.trans) emitHypLine(l.n, halfWidth, transCol, 0, 0);
+      else if (l.trans) emitHypLine(l.n, halfWidth, axisCol, 0, 0);
       else if (l.arc) emitDashed(l, true, 0.525, arcColH, 3);
       if (l.mirror) continue;
       if (l.cross) pushHypArrows(l, l.n, l.orient || 1, 6.0, sel ? hiCol : crossColH);
-      else if (l.trans) pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : transCol);
+      else if (l.trans) pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : axisCol);
     }
     for (let i = 0; i < selList.length; i++) {
       emitHypLine(selList[i].n, 3.0, hiCol, 0, 0);

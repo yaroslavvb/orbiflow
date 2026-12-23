@@ -18,6 +18,7 @@ import {
 } from '../src/chart.js';
 import { RADIAL_ID } from '../src/chart-ids.js';
 import { discMaxTravelPx } from '../src/chain-gl-geom.js';
+import { axisSeen } from '../src/chain-gl-lines.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { featuresOf, fence, makeModel, parseSignature, shift } from '../src/model.js';
 import { rims, scene } from '../src/pattern.js';
@@ -393,6 +394,21 @@ test('n-1222-125955: every copy of a band that comes into a radial view is in it
   }
   resetRadialParams();
   assert.ok(copies > 1500, `${copies} copies looked for`);
+});
+
+test('n-1222-125955: a handle\'s axis is drawn in a radial view where a tile is 40 px wide, and gone where it is 20: on a large surface hundreds of them lay over the print at the rim', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H), end = Math.min(9, 0.9 * radialSeen(G)), wide = (rho) => (4 * radialAcross(k, a, rho)) / radialAcross(k, a, end);   // (px, where a tile is 4 px wide at `end`)
+    let last = 1;
+    for (let rho = 0; rho < end; rho += 0.05) {
+      const n = [Math.cosh(rho), 0, Math.sinh(rho)], seen = axisSeen(G, end + 0.15, n), w = wide(rho);
+      assert.ok(seen >= 0 && seen <= last + 1e-12, `${chart}: an axis ${rho.toFixed(2)} from the middle is seen no more than a nearer one`); last = seen;
+      if (w > 40.01) assert.equal(seen, 1, `${chart}: whole where a tile is ${w.toFixed(1)} px wide`);
+      if (w < 19.99) assert.equal(seen, 0, `${chart}: gone where it is ${w.toFixed(1)}`);
+      assert.equal(axisSeen(G, 0, n), 1, `${chart}: and there wherever it is, where the picture has no end`);
+    }
+    assert.equal(axisSeen(G, end + 0.15, [Math.cosh(0.6), 0, -Math.sinh(0.6)]), axisSeen(G, end + 0.15, [Math.cosh(0.6), 0, Math.sinh(0.6)]), `${chart}: alike on either side of the middle`);
+  });
 });
 
 test('n-1222-125955: how far a motion takes the picture in a frame is told in a radial view by its own profile', () => {
