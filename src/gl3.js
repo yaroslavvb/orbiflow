@@ -363,10 +363,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     request();
   };
-  let tileWidth = 0, tileHeight = 0, fluidInk = false;
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
+    tileSide = source ? source.width : 0;
     fluidInk = fluidTile(source);
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
@@ -489,6 +490,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // meshes have different derivatives from the closed torus.
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
     (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
+  /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
+  S.printSampling = () => (cam && tileSide > 0 && !wear?.on && foldedPrint(torusUnfold) && torusUnfold.shape.id === S.pose?.model && fig.pn > 0
+    ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null);
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
     const m = cam.VP, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];

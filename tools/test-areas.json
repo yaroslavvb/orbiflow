@@ -143,6 +143,7 @@
     "src/fidelity-ghosts.js": "meters",
     "src/fidelity-gl.js": "fluid",
     "src/fidelity-math.js": "fluid",
+    "src/fidelity-printed.js": "meters",
     "src/fidelity-torus.js": "meters",
     "src/fidelity.js": "meters",
     "src/figure-cut.js": "sphere3d",

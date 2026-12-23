@@ -2,6 +2,7 @@
 // its canvas.
 
 import { createTorusMeter } from './fidelity-torus.js';
+import { createPrintMeter } from './fidelity-printed.js';
 import { engineDraws } from './print-kinds.js';
 
 export function createSurfaceQuality({
@@ -45,13 +46,14 @@ export function createSurfaceQuality({
       ? { ...stats, ...handleSample.sample } : stats || null;
   }
 
-  const torusMeter = createTorusMeter();
-  /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus. */
+  const torusMeter = createTorusMeter(), printMeter = createPrintMeter();
+  /** Its resolution: one texel to a pixel, but where a printed flow is stretched over the torus, or any picture over another printed figure. */
   function sample({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
     const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
     const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
-    const detail = tile && torusMeter(tile, canvasW, canvasH);
+    const worn = !printedFluid && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.();
+    const detail = (tile && torusMeter(tile, canvasW, canvasH)) || (worn && printMeter(worn, canvasW, canvasH));
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
     // The hidden Pattern canvas supplies the solver's grid sizes. The
     // visible Surface supplies the display size and texel magnification.
