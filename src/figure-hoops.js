@@ -29,8 +29,10 @@ const WIDE = [140 * DEG, 165 * DEG];
 const LEAN = 52 * DEG;
 /** The least room between a hoop and the ball, and between two hoops, clear of both tubes. */
 const ROOM = 0.13;
-/** How much further out than that a hoop stands where it turns in to its own end: no bend is then tighter than 1.25 of the tube's radius. */
+/** How much further out than that a hoop stands where it turns in to its own end: no bend is then tighter than 1.35 of the tube's radius. */
 const STANDS = 0.5;
+/** It goes so far straight out of its rim, over the line of the cut there, and how firmly it keeps to that way after. */
+const LEAD = 0.07, SETS_OUT = 1.6;
 
 /** Do the ends of two handles alternate round the ring? (places: each end's place in the order round it) */
 const alternate = ([a, b], [c, d]) => { const lo = Math.min(a, b), hi = Math.max(a, b); return (c > lo && c < hi) !== (d > lo && d < hi); };
@@ -47,7 +49,7 @@ function evenly(pts, n) {
   }
   return out;
 }
-/** The smooth curve through the points K that sets out along `u` and comes in against `v` (both unit): a cubic spline, by the lengths of its chords. */
+/** The smooth curve through the points K that sets out along `u` and comes in against `v` (the longer each, the longer it keeps to that way): a cubic spline, by the lengths of its chords. */
 function throughAll(K, u, v, each = 24) {
   const n = K.length - 1, h = K.slice(1).map((p, i) => length(V.sub(p, K[i]))), D = [u], sub = [0], out = [];
   // its slope at every point: each from its two neighbours' (three lines of a table at a time), the first and the last given
@@ -66,14 +68,16 @@ function throughAll(K, u, v, each = 24) {
 }
 /**
  * A hoop from the port a to the port b round the ball at c: out along a's own way, over the direction m, in along b's. far(s):
- * its middle line's distance from the ball's middle at the share s of the way round. 49 points, evenly far apart, as tubePath's.
+ * its middle line's distance from the ball's middle at the share s of the way round. Evenly far apart, and twice as many as an arch
+ * has (tubePath), for a hoop is as much longer: with an arch's 49 the corners of the line stood out along the tube's edge.
  */
-function hoop(a, b, c, m, far, steps = 48) {
+function hoop(a, b, c, m, far, steps = 96) {
   const u = a.dir, v = b.dir, at = (t) => {
     const d = V.add(V.add(V.scale(u, (1 - t) * (1 - t)), V.scale(m, 2 * t * (1 - t))), V.scale(v, t * t));
     return V.scale(V.norm(d), far(t));
   };
-  const line = throughAll([V.sub(a.rimC, c), ...[0.2, 0.35, 0.5, 0.65, 0.8].map(at), V.sub(b.rimC, c)], u, v);
+  const from = V.sub(a.rimC, c), to = V.sub(b.rimC, c), knots = [V.add(from, V.scale(u, LEAD)), ...[0.2, 0.35, 0.5, 0.65, 0.8].map(at), V.add(to, V.scale(v, LEAD))];
+  const line = [from, ...throughAll(knots, V.scale(u, SETS_OUT), V.scale(v, SETS_OUT)), to];
   const out = evenly(line, steps).map((p) => V.add(c, p));
   out[0] = a.rimC.slice(); out[steps] = b.rimC.slice();
   return out;
@@ -128,7 +132,14 @@ function hoopsOf(rec, handles) {
  * are on the two (at 1).
  */
 export function layHandles(tubes, byId, pinch) {
-  const between = (P, Q, w) => (w <= 0 ? P : w >= 1 ? Q : P.map((p, i) => V.add(V.scale(p, 1 - w), V.scale(Q[i], w))));
+  // (the same line with the middle of each of its steps, for an arch beside a hoop)
+  const twice = (P) => P.flatMap((p, i) => (i ? [V.scale(V.add(P[i - 1], p), 0.5), p] : [p]));
+  const between = (P, Q, w) => {
+    if (w <= 0) return P;
+    if (w >= 1) return Q;
+    const A = P.length < Q.length ? twice(P) : P, B = Q.length < P.length ? twice(Q) : Q;
+    return A.map((p, i) => V.add(V.scale(p, 1 - w), V.scale(B[i], w)));
+  };
   const on = (rec, list) => {
     const hoops = list.length ? hoopsOf(rec, list) : new Map();
     return (t) => { const h = hoops.get(t.c); return h && h.share >= 1 ? h.path : h ? between(tubePath(t.a, t.b), h.path, h.share) : tubePath(t.a, t.b); };

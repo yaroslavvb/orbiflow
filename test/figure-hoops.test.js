@@ -7,6 +7,7 @@ import { build, mix, retarget } from '../src/figure-layout.js';
 import { planCut, planJoin } from '../src/figure-cut.js';
 import { pose } from '../src/figure.js';
 import { tubePath } from '../src/figure-tube.js';
+import { createFigureMesh } from '../src/gl3-figure.js';
 import { cutsOf, decode, doCut, doJoin, makeModel, piecesOf } from '../src/model.js';
 import { keyOf } from '../src/tree.js';
 import { rng } from './support.js';
@@ -17,7 +18,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** For each handle: how far its tube is clear of every ball and of every other handle's tube, away from its own two rims. */
 function clear(P) {
   return P.tubes.map((t) => {
-    const path = t.path.slice(6, -6);
+    const rim = (t.path.length - 1) / 8, path = t.path.slice(rim, -rim);
     let ball = Infinity, tube = Infinity;
     for (const p of P.pieces) if (!p.shape || p.shape === 'ball') for (const q of path) ball = Math.min(ball, dist(q, p.c) - p.R - t.rho);
     for (const u of P.tubes) if (u !== t && u.a.piece === u.b.piece) for (const a of path) for (const b of u.path) tube = Math.min(tube, dist(a, b) - t.rho - u.rho);
@@ -31,16 +32,34 @@ test('the three handles of Klein’s surface go round the ball, clear of it and 
   assert.equal(P.tubes.length, 3);
   for (const h of clear(P)) assert.ok(h.ball > 0.1 && h.tube > 0.1, JSON.stringify(h));
   for (const t of P.tubes) {
-    // out of the one rim and into the other (the way of the first of its 48 steps: it bends at once), and nowhere so sharp a bend that the tube's inner wall folds
+    // out of the one rim and into the other (the way of the first of its steps: it bends soon), and nowhere so sharp a bend that the tube's inner wall folds
     const { path, a, b, rho } = t, n = path.length - 1, way = (p, q) => { const l = dist(p, q); return p.map((v, i) => (q[i] - v) / l); };
-    assert.equal(n, 48);
-    assert.ok(dist(path[0], a.rimC) < 1e-9 && dist(path[n], b.rimC) < 1e-9);
-    assert.ok(way(path[0], path[1]).reduce((s, v, i) => s + v * a.dir[i], 0) > 0.96 && way(path[n], path[n - 1]).reduce((s, v, i) => s + v * b.dir[i], 0) > 0.96);
-    for (let i = 1; i < n; i++) { const u = way(path[i - 1], path[i]), w = way(path[i], path[i + 1]), turn = Math.acos(Math.min(1, u.reduce((s, v, k) => s + v * w[k], 0))); assert.ok(dist(path[i], path[i + 1]) / Math.max(1e-9, turn) > 1.2 * rho, `c${t.c}: a bend of radius ${dist(path[i], path[i + 1]) / turn} at ${i}`); }
+      assert.ok(dist(path[0], a.rimC) < 1e-9 && dist(path[n], b.rimC) < 1e-9);
+    // (the line's own corners do not show on the tube: under 12 degrees each, where 49 points made it up to 28)
+    for (let i = 1; i < n; i++) assert.ok(way(path[i - 1], path[i]).reduce((s, v, k) => s + v * way(path[i], path[i + 1])[k], 0) > Math.cos(12 * Math.PI / 180), `c${t.c}: a corner at ${i}`);
+    assert.ok(way(path[0], path[1]).reduce((s, v, i) => s + v * a.dir[i], 0) > 0.9999 && way(path[n], path[n - 1]).reduce((s, v, i) => s + v * b.dir[i], 0) > 0.9999);
+    for (let i = 1; i < n; i++) { const u = way(path[i - 1], path[i]), w = way(path[i], path[i + 1]), turn = Math.acos(Math.min(1, u.reduce((s, v, k) => s + v * w[k], 0))); assert.ok(dist(path[i], path[i + 1]) / Math.max(1e-9, turn) > 1.3 * rho, `c${t.c}: a bend of radius ${dist(path[i], path[i + 1]) / turn} at ${i}`); }
   }
   // a third of a turn round the line of sight takes one onto the next
   const [t0] = P.tubes, at = (path, q) => Math.min(...path.map((p) => dist(p, q)));
   for (const a of [2 * Math.PI / 3, -2 * Math.PI / 3]) assert.ok(P.tubes.some((u) => u !== t0 && t0.path.every((p) => at(u.path, turned(p, a)) < 0.12)));
+});
+
+test('at both of its ends a handle’s mesh meets the neck’s corner on corner, so that the line of the cut has a clean edge', () => {
+  for (const hash of [KLEIN, '#k=ooo', '#k=oo']) {
+    const m = decode(hash), P = pose(build(viewOf(m)), viewOf(m)), fig = createFigureMesh(), SECT = 48, RINGS = 49;
+    fig.clear();
+    fig.lay(P, {}, { ink: [1, 1, 1], hi: [1, 1, 0] }, { cuff: 1, coarse: false, printed: null, tubeLines: [] });
+    P.tubes.forEach((t, k) => [t.a, t.b].forEach((port, side) => {
+      const first = fig.pn - (2 * (P.tubes.length - k) - side) * RINGS * SECT, [x, y, z] = port.dir, dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+      // (the neck's first corner stands so round its way out: gl3-mesh.js, revolve)
+      const raw = Math.abs(z) < 0.9 ? [y, -x, 0] : [0, z, -y], e1 = raw.map((v) => v / Math.hypot(...raw)), e2 = [y * e1[2] - z * e1[1], z * e1[0] - x * e1[2], x * e1[1] - y * e1[0]];
+      for (let j = 0; j < SECT; j++) {
+        const q = [0, 1, 2].map((i) => fig.pverts[12 * (first + j) + i] - port.rimC[i]), s = Math.atan2(dot(q, e2), dot(q, e1)) * SECT / (2 * Math.PI);
+        assert.ok(Math.abs(Math.hypot(...q) - t.rho) < 1e-3 && Math.abs(s - Math.round(s)) < 1e-3, `${hash} c${t.c}, end ${side}: ${s}`);
+      }
+    }));
+  }
 });
 
 test('a handle whose ends stand side by side keeps the arch it had', () => {
@@ -71,7 +90,7 @@ test('cut and joined every which way, no handle runs through its ball or through
       // as the scissors leave it, and as an address that says nothing of the layout opens it
       for (const layout of [L, build(viewOf(m))]) {
         const P = pose(layout, viewOf(m));
-        for (const t of P.tubes) if (t.a.piece === t.b.piece && dist(t.path[24], tubePath(t.a, t.b)[24]) > 0.01) hoops++;
+        for (const t of P.tubes) if (t.a.piece === t.b.piece && dist(t.path[(t.path.length - 1) / 2], tubePath(t.a, t.b)[24]) > 0.01) hoops++;
         for (const h of clear({ ...P, tubes: P.tubes.filter((t) => t.a.piece === t.b.piece) })) assert.ok(h.ball > -0.06 && h.tube > -0.06, `${sig} run ${run} step ${step}: ${JSON.stringify(h)}`);
       }
     }
@@ -80,7 +99,7 @@ test('cut and joined every which way, no handle runs through its ball or through
 });
 
 test('no handle jumps while a ball with hoops is cut in two, or joined again', () => {
-  const far = (P, Q) => Math.max(...P.tubes.map((t) => Math.max(...t.path.map((p, i) => dist(p, Q.tubes.find((u) => u.c === t.c).path[i])))));
+  const far = (P, Q) => Math.max(...P.tubes.map((t) => Math.max(...[...Array(49).keys()].map((k) => { const at = (path) => path[(k * (path.length - 1)) / 48]; return dist(at(t.path), at(Q.tubes.find((u) => u.c === t.c).path)); }))));
   for (const [i, j] of [[0, 1], [0, 2], [1, 3]]) {
     const m = decode(KLEIN), L0 = build(viewOf(m)), ends = piecesOf(m)[0].ends;
     let was = pose(L0, viewOf(m));
