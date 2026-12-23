@@ -758,14 +758,20 @@ test('n-1222-125955: a moving picture is painted as the still one is, thing for 
       }));
       return log;
     };
-    const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 }, what = `${chart}, ${dark ? 'dark' : 'light'}`;
+    const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 };
     drawn(null); drawn(motion);                                // (the first of each makes what is made once)
-    const still = drawn(null), moving = drawn(motion), laid = moving.findIndex((d) => d.into === 'light');
-    assert.ok(still.length >= 3 && still.every((d) => d.into === 'the screen'), `${what}: the still picture is painted on the screen`);
-    assert.equal(laid, still.length, `${what}: as many things are painted in motion before the picture is laid as light`);
-    assert.ok(moving.slice(0, laid).every((d) => d.into === 'as shown'), `${what}: and into a target that keeps them as the screen does`);
-    assert.deepEqual(moving.slice(0, laid).map((d) => d.given), still.map((d) => d.given), `${what}: by the same numbers`);
-    assert.equal(moving.at(-1).into, 'the screen', `${what}: and its exposure on the screen`);
+    const still = drawn(null);
+    // (at every tier of the quality: in the larger pixels of a lower one it was darker, and a step of the quality a step of the light)
+    for (const tier of [0, 1, 2]) {
+      const what = `${chart}, ${dark ? 'dark' : 'light'}, tier ${tier}`, moving = drawn(motion, tier), laid = moving.findIndex((d) => d.into === 'light');
+      assert.ok(still.length >= 3 && still.every((d) => d.into === 'the screen'), `${what}: the still picture is painted on the screen`);
+      assert.equal(laid, still.length, `${what}: as many things are painted in motion before the picture is laid as light`);
+      assert.ok(moving.slice(0, laid).every((d) => d.into === 'as shown'), `${what}: and into a target that keeps them as the screen does`);
+      assert.deepEqual(moving.slice(0, laid).map((d) => d.given), still.map((d) => d.given), `${what}: by the same numbers`);
+      const step = moving[laid].given.find(([name]) => name === 'uStep');
+      assert.ok(tier ? step && step[1] > 1 && step[1] <= 2 && Math.abs(step[1] - step[2]) < 0.01 : !step, `${what}: its light is drawn together into the pixels of the tier (${step})`);
+      assert.equal(moving.at(-1).into, 'the screen', `${what}: and its exposure on the screen`);
+    }
   }
 });
 
