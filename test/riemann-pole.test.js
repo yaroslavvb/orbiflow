@@ -64,6 +64,44 @@ test('two separate flat centers or one known finite patch qualify, late pixels c
   assert.ok(riemannPoleGap(meter.snapshot()));
 });
 
+// His note of Tue 22 Dec 2026, 12:10, the Quotient of ∗632: "there's a big hole in there". The page had looked six times in the
+// minute he spoke of (radius 20, inner 0, outer 12) and counted none, for the hole was wider than all that it looked at.
+test('a hole wider than the look is found by a wider one, and an even haze round infinity is none', () => {
+  const R = 410, G = { ...g, W: 1200, H: 900, cx: 600, cy: 450, Rpx: R };
+  const look = (picture) => {
+    const meter = createRiemannPoleMeter(), radii = [];
+    for (let i = 0; i < 6; i++) meter.frame({ t: 600 * i, geom: () => G, canvas: { width: 1200, height: 900, parentElement: { querySelector: () => null } }, looker: { look(paint, receive) {
+      const px = new Uint8ClampedArray(4096);
+      paint({ clearRect() {}, drawImage(src, x, y, w) {
+        radii.push(w / 8);
+        for (let j = 0; j < 1024; j++) px.set([...picture(x + (j % 32 + 0.5) * w / 32, y + ((j >> 5) + 0.5) * w / 32), 255], 4 * j);
+      } });
+      receive(px);
+    } } });
+    return { ...meter.snapshot(), radii };
+  };
+  const at = (x, y) => Math.hypot(x - 600, y - 450);
+  // (light and deep pieces on the dark ground, on the light one; and figures with much paper between them)
+  const pieces = (x, y) => ((Math.floor(x / 9) + Math.floor(y / 9)) % 2 ? [70, 135, 190] : [35, 85, 125]);
+  const pale = (x, y) => ((Math.floor(x / 9) + Math.floor(y / 9)) % 2 ? [150, 200, 235] : [90, 150, 200]);
+  const figures = (x, y) => ((x + 4000) % 47 < 13 && (y + 4000) % 47 < 13 ? [200, 90, 40] : [2, 3, 3]);
+  for (const [name, print, paper] of [['dark', pieces, [2, 3, 3]], ['light', pale, [250, 251, 250]], ['figures', figures, [2, 3, 3]]]) {
+    for (const reach of [0.27, 0.45]) {
+      const seen = look((x, y) => (at(x, y) < reach * R ? paper : print(x, y)));
+      assert.ok(seen.holes >= 2 && riemannPoleGap(seen), `${name}: a hole of ${reach} of the ball: ${JSON.stringify(seen)}`);
+      assert.deepEqual(readRiemannPole(seen).radius > 20, true);
+    }
+  }
+  // the same prints with their own mean there, from where they can no longer be told apart. (Of the figures' light a
+  // fourteenth is left in it: dark, and still more than the stored values round it come to; and thin lines on a light paper
+  // have a mean lighter than those. `near`: from close by infinity)
+  for (const [name, print, mean] of [['dark', pieces, [55, 113, 161]], ['light', pale, [124, 177, 218]], ['figures', figures, [54, 22, 9]], ['few figures', (x, y) => ((x + 4000) % 47 < 7 && (y + 4000) % 47 < 7 ? [200, 90, 40] : [2, 3, 3]), [27, 11, 6]], ['lines on paper', (x) => ((x + 4000) % 41 < 4 ? [120, 130, 140] : [250, 251, 250]), [240, 242, 242]]]) for (const near of [0.27, 0.06]) {
+    const seen = look((x, y) => (at(x, y) < near * R ? mean : print(x, y)));
+    assert.equal(seen.holes, 0, `${name} from ${near}: ${JSON.stringify(seen)}`);
+    assert.ok(seen.probes >= 2);
+  }
+});
+
 test('validate actual visible Pattern readings, keep unknown distinct from a clean observation and replay', () => {
   const full = { ...view, frames: 0, diagnostics: { visiblePanes: 'both', riemannPole: value } };
   assert.deepEqual(recordedRiemannPole(full), value);

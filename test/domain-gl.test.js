@@ -397,7 +397,8 @@ test('Riemann Weave repeats a canonical cell, including the pillow and its separ
     for (const print of ['weave', 'kagome']) {
       const woven = print === 'kagome';
       for (const chart of euclidChartsFor(subtype)) {
-        const name = [sig, print, chart].join(' '), want = chart === 'riemann' && (!woven || sig === '2222');
+        // (and on the projective disc, whose rim is infinity, since Tue 22 Dec 2026: n-1222-121046)
+        const name = [sig, print, chart].join(' '), want = chart !== 'plane' && (!woven || sig === '2222');
         const view = { kind: 'E', chart, euclidChart: chart, euclid: model.euclid, print, woven: true, hasFolding: true, domainGL: true, zoom: 1 };
         const opts = { kind: 'E', model, print, chart, woven, W: viewport.width, H: viewport.height, dpr,
           zoom: 1, scaleE: 140, marks: false, weave: [{ lines: [] }] };

@@ -156,6 +156,8 @@
     "src/figure-tube.js": "sphere3d",
     "src/figure.js": "sphere3d",
     "src/flags.js": "ui",
+    "src/flat-law.js": "pane",
+    "src/flat-marks.js": "pane",
     "src/flat-weave.js": "pane",
     "src/flat.js": "model",
     "src/float-place.js": "pane",

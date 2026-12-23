@@ -10,7 +10,11 @@
 //                   and with the wallpaper Weave atlas on Riemann's sphere (n-1213-094926) and the Quotient's and the
 //                   Pants' painter (one condition of strandsOnly, 1b17372c to c1575114), and with the radius toward which
 //                   the painters let their picture go (built.rFade, n-1222-125955: in a radial view it is no more the
-//                   radius of the walk, built.rBase).
+//                   radius of the walk, built.rBase). And since his note of Tue 22 Dec 2026, 12:10 (n-1222-121046, "the
+//                   Riemann sphere doesn't go all the way to infinity"), with the folding painter for all of a flat
+//                   surface's whole plane, Riemann's sphere and the projective disc: a slider's way, those two prints and
+//                   the disc's Weave (askFolding, strandsOnly), and the marks over a fluid's canvas, which then want no
+//                   scene (marksFolded).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -109,7 +113,7 @@ const GROUPS = {
   sphere: ['useSphereGL', 'skipViewScene', 'painter', 'scene', 'commas', 'weave', 'kagome', 'named'],
   sphereRest: ['restS'],
   phase: ['movingOverlay', 'rest'],
-  painter: ['isWallpaper', 'askFolding', 'domainGLSupported', 'isDomainGLCrisp', 'ringsAtRest', 'ticksAtRest', 'allowFiguredRest', 'symPainted', 'onePainter', 'zoomStretchedDom', 'cellTooLarge', 'strandsOnly', 'steadyVoronoi', 'useDomainGLNow', 'painter'],
+  painter: ['isWallpaper', 'askFolding', 'domainGLSupported', 'isDomainGLCrisp', 'ringsAtRest', 'ticksAtRest', 'allowFiguredRest', 'symPainted', 'onePainter', 'zoomStretchedDom', 'cellTooLarge', 'strandsOnly', 'steadyVoronoi', 'useDomainGLNow', 'painter', 'marksFolded'],
   reproject: ['pureRot', 'fastDragAlt', 'zoomAlt', 'slowOrTouchReproj', 'reproject', 'why', 'painter'],
   lines: ['useOnlyLines'],
   scene: ['needMarkUnitsNow', 'marksOverUhp', 'needSceneForMore', 'needOverlayScene', 'marksAlone', 'skippedSceneForDomain', 'simpleMovingScrolls', 'carryNames', 'scene', 'overlay', 'useOnlyLines'],
@@ -737,10 +741,9 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     !inLodStill &&
     !fluidOn &&
     !paneBridge.on &&
-    (!woven() || (isWallpaper && activeEuclidChart() === 'riemann' && (print.kind === 'weave' || (print.kind === 'kagome' && !m.euclid)))) &&
+    (!woven() || (isWallpaper && activeEuclidChart() !== 'plane' && (print.kind === 'weave' || (print.kind === 'kagome' && !m.euclid)))) &&
     !probe &&
-    !sliding &&
-    !pendingSlide &&
+    ((!sliding && !pendingSlide) || (isWallpaper && activeEuclidChart() !== 'plane')) &&
     (m.kind === 'H' || (isWallpaper && !(activeEuclidChart() === 'plane' && patZoom < 0.6)))
   ) ? {
     kind: m.kind,
@@ -749,6 +752,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     domain: fluid.domain ? fluid.domain() : null,
     marks: marksOn(),
     fluid: fluidOn,
+    print: print.kind,
     over: paneBridge.on,
     sel: { cones: new Set(), cuts: new Set() },
     preview: null,
@@ -791,7 +795,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && m.kind === 'H' && !symPainted && disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts));
   const manyFigures = () => { const area = figured(print.kind) && chartNow !== 'uhp' ? areaOfState(m.st) : 0; return area > 0 && area < 1; };
-  const strandsOnly = cellTooLarge || ((m.kind === 'H' || m.kind === 'E') && (print.kind === 'quotient' || print.kind === 'pants')) || (decomposing && (m.kind === 'E'
+  const strandsOnly = cellTooLarge || ((m.kind === 'H' || (m.kind === 'E' && !(isWallpaper && activeEuclidChart() !== 'plane'))) && (print.kind === 'quotient' || print.kind === 'pants')) || (decomposing && (m.kind === 'E'
     ? isWallpaper && activeEuclidChart() === 'plane'
     : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures()));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at
@@ -807,8 +811,9 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     || (allowFiguredRest && isDomainGLCrisp)
     || (m.kind === 'E' && activeEuclidChart() !== 'plane')
   ));
+  const marksFolded = !!(isWallpaper && activeEuclidChart() !== 'plane' && fluidOn && marksOn() && flag('domain.gl') && disc.canUseDomainGL && !inLodStill && !paneBridge.on);
   const sharpAnchor = getSharpAnchor();
-  note('painter', isWallpaper, !!domProbeOpts, domainGLSupported, isDomainGLCrisp, ringsAtRest, ticksAtRest, allowFiguredRest, symPainted, onePainter, zoomStretchedDom, cellTooLarge, strandsOnly, steadyVoronoi, useDomainGLNow, useDomainGLNow ? 'folding' : 'strands'); // ~
+  note('painter', isWallpaper, !!domProbeOpts, domainGLSupported, isDomainGLCrisp, ringsAtRest, ticksAtRest, allowFiguredRest, symPainted, onePainter, zoomStretchedDom, cellTooLarge, strandsOnly, steadyVoronoi, useDomainGLNow, useDomainGLNow ? 'folding' : 'strands', marksFolded); // ~
   // (since Tue 22 Dec 2026 every picture of what is laid tile by tile is drawn: "it's quite slow, but it's still showing up as
   // 60 fps", Sat 19 Dec, ∗842 in the Quotient on his iPad, where one in three was and two were the last one moved)
   if (
@@ -906,7 +911,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   const needSceneForMore = !!(decomposing || cones.size > 0 || cuts.size > 0 || active !== null || (sel.length === 2 && pv) || disc.fading() || ringsAtRest || ticksAtRest);
   const needOverlayScene = marksOverUhp || needSceneForMore || (useDomainGLNow && woven() && !m.euclid);
   const marksAlone = useDomainGLNow && marksOverUhp && !needSceneForMore && !preRaw && !rest;
-  const skippedSceneForDomain = useDomainGLNow && !needOverlayScene && (!rest || !needMarkUnitsNow || (encKey === markUnitsFor && !!markUnitsCached));
+  const skippedSceneForDomain = (useDomainGLNow && !needOverlayScene && (!rest || !needMarkUnitsNow || (encKey === markUnitsFor && !!markUnitsCached))) || (marksFolded && !needSceneForMore);
   // Clocks walks its own tiles. An unmarked view needs no second walk
   // while its only labels are settled points already moved by disc.carry.
   // Rebuild at rest to pick new labels, and before any hit test.
@@ -1029,7 +1034,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     exposeGenerators: fluidy() && marksOn() && fstate.fluidShutNow,
     captureSharp,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-    useDomainGL: useDomainGLNow,
+    useDomainGL: useDomainGLNow, sliding,
   };
   perf.startSpan(spanDiscDraw);
   try {
@@ -1349,7 +1354,7 @@ function drawPlane(f) {
   const look = lookOf(f, t1);
   const { view, phase } = look;
   const painter = painterOf(f, look);
-  note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter); // ~
+  note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter, painter.marksFolded); // ~
   if (showAgain(f, look, painter, t1)) return;
   last.reproj = false;
   const linesPlan = ask(planLines(view, phase), answers);
@@ -1410,6 +1415,7 @@ function painterOf({ m, feats, riemannView, base, collars }, { chartNow, view, p
       domain: fluid.domain ? fluid.domain() : null,
       marks: marksOn(),
       fluid: base.fluidOn,
+      print: view.print,
       over: paneBridge.on,
       sel: { cones: new Set(), cuts: new Set() },
       preview: null,
@@ -1577,7 +1583,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
     captureSharp: drawPlan.captureSharp,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-    useDomainGL: drawPlan.useDomainGL,
+    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding,
   };
 }
 
@@ -2018,8 +2024,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), 'fb7a43202736210b16270bc4ee8e80aab1c16655', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and rFade, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 593); assert.equal(sha1(copy('legacy')), '6dc0c8235d4198e8b2ec4c529db6dcdf897ab9c4', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and rFade, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '798661f7c429537ea3854146eaa40ff2bd2971cd', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, and the whole plane by one painter, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 594); assert.equal(sha1(copy('legacy')), '50ed1ccba56b790989d1dcc363c876e96e5f4a96', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, and the whole plane by one painter, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

@@ -531,6 +531,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const { gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
     const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
+    gl.uniform1f(u.uShade, opts.shade && !dstFbo ? 1.0 : 0.0);      // (by the pass that comes to the screen, once)
     const X = motion.X || {}, om = echart.id === RIEMANN_ID ? motion.omega : null;
     const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
     const R = echart.riemannView || ID3;
@@ -1463,6 +1464,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         srcLinear: passSrcLinear,
         dstLinear: opts.dstLinear ? 1 : 0,
         srcTransparent: opts.srcTransparent ? 1 : 0,
+        shade: !!opts.shade,
         dpr,
         reprojPsu: opts.reprojPsu || null,
         srcRect: opts.srcRect || null,
@@ -1789,6 +1791,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       active = want;
       glCanvas.style.visibility = want ? '' : 'hidden';
     },
+    /** The program of the flat charts' shutter, made before a frame asks for it. */
+    prepareChartShutter: () => ensureReady() && !!ensureEChartProg(),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
     invalidateSharpAnchor: clearAnchor,
     captureRingAnchor,
@@ -1928,7 +1932,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     hasPixelProbePending,
     markDefaultFboDrawn,
     /** A frame that went to this canvas with no shutter, drawn by another pass (domain-gl.js): rest, to the soft end. */
-    noteSharpFrame: noteRest,
+    noteSharpFrame: resetBlurMeta,
+    /** … or exposed in the pass that drew it (the marks alone): one pass, whose moments lie as close as one likes. */
+    noteExposedFrame: () => { resetBlurMeta(); setBlurMetaFromInfo(null, 1, FLOW_MAX_TAPS); },
     clearDefaultFboDrawn,
     redraw() {
       if (!active || !inited || !ready || lost) return;

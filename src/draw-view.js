@@ -468,6 +468,8 @@ export function createDrawView(deps) {
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
     shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
+    /** On Riemann's sphere and the projective disc a drawing has no shutter yet: it stands sharp while it moves. */
+    sharpOnBall: true,
     /** The length of that shutter's exposure, in steps of the picture: 1 the even step, up to 2 with its soft end. */
     shutterSteps: () => (on && own && baked > 0 ? ownSteps : 0),
     /** The print onto the pane's own canvas g, for the pane to take through its shutter with the rest of the moving picture. */

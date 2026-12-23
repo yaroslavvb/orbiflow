@@ -70,23 +70,29 @@ export function planPane(v) {
  * A flat surface in a chart other than the plane: its rows, once D.draw has shown its scene. A step: questions are
  * asked where the old lines asked them, and none where they did not.
  *   folding   the folding pass draws it, its overlay on #c2 (the row 'folding')
+ *   marks     it draws the group's marks alone, over a print that has a canvas of its own under this one (a fluid's, the
+ *             Clocks', Draw's): on the two charts that show the whole plane (the row 'folding' too)
  *   ring      the ring turns 1.5 px and more under chain-gl's shutter: the print's own mesh where `mesh` (the row
  *             'mesh'), then the picture made on the pool (the row '2d-blur'); ringTravel, how far
  *   last      the row that draws when none of those did: 'pool' (the picture made for the shutter, as it is, where a
  *             print is under the pane) or 'flat-2d'
- * Facts (v): isFluid, over, hasAnyWeaveE, hasAnyCollarE, useDomainGL (as the page hands it), euclidChart, underPaint
+ * Facts (v): isFluid, over, hasAnyWeaveE, hasAnyCollarE, useDomainGL (as the page hands it), euclidChart, wallpaper (its
+ * pattern has a lattice), marksShown (the group's marks are to be drawn over a fluid's canvas), underPaint
  * (a print under the pane, the Clocks), underMesh (it paints its own mesh), motion (the page's), chainReady, marksOff,
  * chosen, preview, hasNames. Questions: collarGL (chain-gl can draw the collar's strands: a walk of the collar),
  * folding.pass (the pane makes its folding pass, the first time it is asked), folding.asks (the pass can be asked and
  * can render), ringOuter (the ring's outer radius on the screen, px).
  */
 export function* planFlat(v) {
-  let folding = false;
+  let folding = false, marks = false;
   // the folding pass (src/disc.js:798-800 at BASE)
-  const foldWeave = v.euclidChart === 'riemann' && v.useDomainGL === true;
+  const foldWeave = v.euclidChart !== 'ring' && v.useDomainGL === true;
   if (!v.isFluid && !v.over && (!v.hasAnyWeaveE || foldWeave) && (!v.hasAnyCollarE || (yield 'collarGL')) && v.useDomainGL !== false) {
     yield 'folding.pass';
     folding = !!(yield 'folding.asks');
+  } else if (v.isFluid && !v.over && v.marksShown && v.wallpaper && v.euclidChart !== 'ring') {
+    yield 'folding.pass';
+    marks = !!(yield 'folding.asks');
   }
   // (underPaint: a print on a canvas of its own under this one, the Clocks, goes through the ring's blur with the marks)
   const ringCanBlur = !!(v.euclidChart === 'ring' && (!v.isFluid || v.underPaint) && !v.over && v.motion && v.motion.open > 0 && v.chainReady);
@@ -96,7 +102,7 @@ export function* planFlat(v) {
   // a print's own mesh, with no mark, choice, preview or name to lay over it (:750); the pool's picture where a print is
   // under the pane and the shutter could not take it (:771)
   const mesh = ring && !!(v.underPaint && v.underMesh && v.marksOff && !v.chosen && !v.preview && !v.hasNames);
-  return done({ folding, ring, ringTravel, mesh, last: ring && v.underPaint ? 'pool' : 'flat-2d' });
+  return done({ folding, marks, ring, ringTravel, mesh, last: ring && v.underPaint ? 'pool' : 'flat-2d' });
 }
 planFlat.asks = done(['collarGL', 'folding.pass', 'folding.asks', 'ringOuter']);
 

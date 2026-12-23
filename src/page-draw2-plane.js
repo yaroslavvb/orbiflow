@@ -135,6 +135,7 @@ export function createPageDraw2Plane(deps, {
         domain: fluid.domain ? fluid.domain() : null,
         marks: marksOn(),
         fluid: base.fluidOn,
+        print: view.print,
         over: paneBridge.on,
         sel: { cones: new Set(), cuts: new Set() },
         preview: null,
@@ -306,7 +307,7 @@ export function createPageDraw2Plane(deps, {
       exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
       captureSharp: drawPlan.captureSharp,
       model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-      useDomainGL: drawPlan.useDomainGL,
+      useDomainGL: drawPlan.useDomainGL, sliding: base.sliding,
     };
   }
 

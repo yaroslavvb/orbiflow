@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 
@@ -1623,7 +1623,8 @@ void main() {
 // moments past the edge, and the second no longer filled between the first's: an outline stood in copies a first-pass
 // pitch apart, a comb, at his view of 442 on Riemann's sphere at zoom 5 and x16.) The disc's own edge keeps the sharp
 // picture's coverage: the moments are averaged as colours of what they cover and laid back with the pixel's own (uDpr:
-// device px of the target to a CSS px).
+// device px of the target to a CSS px). And the ball's shade stands on the ball, while what moves goes by under it: the
+// pass that comes to the screen lays it on the exposed picture (uShade), as the resting picture has it.
 export const FLOW_ECHART_FS = `${FLOW_COMMON_HEAD}uniform vec4 uRect;
 uniform vec4 uEGen;
 uniform vec4 uOmega;
@@ -1635,6 +1636,7 @@ uniform vec4 uLatMode;
 uniform float uTapPhase;
 uniform float uDpr;
 uniform float uSrcTransparent;
+uniform float uShade;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}
 // 2: on the screen; 1: on the sphere's front and inside the disc, off the screen; 0: behind the sphere or past the disc
@@ -1710,6 +1712,6 @@ void main() {
     o = encodeOut(lin * cov);
     return;
   }
-  if (acc.a <= 1e-5) { o = encodeOut(sampleLin(uv0)); return; }
-  o = encodeOut(vec4(acc.rgb / acc.a * cov, cov));
+  o = encodeOut(acc.a <= 1e-5 ? sampleLin(uv0) : vec4(acc.rgb / acc.a * cov, cov));
+  if (uShade > 0.5) { vec3 pScreen = p; o.rgb *= ${GLOBE_SHADE_GLSL}; }
 }`;

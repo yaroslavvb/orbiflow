@@ -305,6 +305,7 @@ export const FILES = [
   'pane/the-quotient-real-copies-of-a-bigger-group-the-fan-under-its-own.mjs',
   'pane/what-is-laid-tile-by-tile-is-cheap-to-move.mjs',
   'meters/the-line-tells-of-a-card-that-is-behind-where-the-browser-does-not.mjs',
+  'pane/every-print-goes-on-to-infinity-on-riemanns-sphere.mjs',
   'ui/time-reversal-in-time-color.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
