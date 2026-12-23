@@ -1,3 +1,4 @@
+import { CLOCK_FAINT } from '../../../src/clocks.js';
 import { menuIdsOn } from '../helpers/print-menu.mjs';
 import { section, ok, waitFrames, settled, open, openPrints } from '../harness.mjs';
 
@@ -5,11 +6,13 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   const desk = { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' };
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
   const R = (v) => Math.round(100 * v) / 100;
-  const clk = (pg) => pg.evaluate(() => {
+  // (a scroll is its copy's ink, whole where it is full and this thin, of 255, where it is empty: his note of Tue 22 Dec 2026, 11:56)
+  const THIN = Math.round(255 * CLOCK_FAINT);
+  const clk = (pg) => pg.evaluate((thin) => {
     const c = window.orbiflow.clocks(), t = window.orbiflow.tc(), s = window.orbiflow.state(), cv = document.getElementById('clocks'), fl = document.querySelector('#stage2 canvas.fluid-gl');
     const shown = (e) => { if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
     let ink = 0, body = 0;
-    if (cv && cv.width) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 16) { if (d[i] > 215) ink++; else if (d[i] > 8 && d[i] < 70) body++; } }
+    if (cv && cv.width) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 16) { if (d[i] > 215) ink++; else if (Math.abs(d[i] - thin) <= 4) body++; } }
     return {
       print: s.print, address: s.address, on: c.on, copies: c.copies || 0, drawn: c.drawn || 0, dots: c.dots || 0, ms: c.ms || 0, t: c.t, period: c.period, index: c.index || 1, n: c.n, m: c.m, problem: c.problem || '',
       classes: (c.classes || []).map((k) => ({ c: k.colour, ph: k.phase })), canvas: shown(cv), fluid: shown(fl), ink, body,
@@ -17,12 +20,12 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
       key: shown(document.getElementById('print-tc')), listed: [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => b.dataset.print + ':' + b.querySelector('.print-name').textContent.trim()),
       mid: (c.at || []).slice().sort((a, b) => Math.hypot(a.x - cv.clientWidth / 2, a.y - cv.clientHeight / 2) - Math.hypot(b.x - cv.clientWidth / 2, b.y - cv.clientHeight / 2))[0] || null,
     };
-  });
+  }, THIN);
   const press = async (pg, sel, n = 6) => { await pg.click(sel); await waitFrames(pg, n); };
   // THE LAW, read off the screen: the scrolls' canvas at the time t, carried by the generator whose row the pointer is
   // on (the page's own map of the canvas, fn.tcCarry), against the canvas a part τ of the period earlier, its inks
   // moved on as the generator moves the colours. `plain`: the same with no time and no colours, which must differ.
-  const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach }) => {
+  const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach, thin }) => {
     const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W, g2 = cv.getContext('2d');
     const st0 = window.orbiflow.clocks(), card = window.orbiflow.tc().card, row = card.gens[gen], n = card.n, m = card.m, T = st0.period;
     const pts = [];
@@ -34,14 +37,14 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
     const cat1 = (d, x, y) => {
       if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
       const i = 4 * (y * cv.width + x), a = d[i + 3];
-      // (an empty scroll is white at a tenth, which is 26 or 27; anything between is an outline, the soft edge of a
-      // shape, or a dot: not judged)
+      // (the full part of a scroll, or its empty part, each in the copy's colour; anything between the two strengths is an
+      // outline, the soft edge of a shape, or a dot: not judged)
       if (a === 0) return 'bg';
-      if (a >= 22 && a <= 31) return 'body';
-      if (a < 250) return null;
+      const part = a >= 250 ? 'ink' : Math.abs(a - thin) <= 4 ? 'thin' : null;
+      if (!part) return null;
       let best = null, bd = 1e9;
       for (const k of inks) { const dd = Math.abs(d[i] - k.rgb[0]) + Math.abs(d[i + 1] - k.rgb[1]) + Math.abs(d[i + 2] - k.rgb[2]); if (dd < bd) { bd = dd; best = k.c; } }
-      return bd < 60 ? 'ink' + best : null;
+      return bd < 60 ? part + best : null;
     };
     // (a place is judged where the pixel and the four beside it say the same: a place carried by a generator falls
     // between pixels, and at the edge of a shape the nearest pixel may be the other side's)
@@ -51,7 +54,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
       return cat1(d, x - 1, y) === c && cat1(d, x + 1, y) === c && cat1(d, x, y - 1) === c && cat1(d, x, y + 1) === c ? c : null;
     };
     const t = 1.9, time = row.time || 0, col = card.generic ? 0 : (row.col || 0), now = grab(t), then = grab(t - (time * T) / m + T);
-    const move = (c) => (c.startsWith('ink') ? 'ink' + ((Number(c.slice(3)) + col) % Math.max(1, n)) : c);
+    const move = (c) => c.replace(/\d+$/, (k) => (Number(k) + col) % Math.max(1, n));
     let looked = 0, differ = 0, plain = 0, full = 0;
     for (let k = 0; k < pts.length; k++) {
       if (!to[k]) continue;
@@ -64,7 +67,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
     }
     window.orbiflow.clocks(null);
     return { looked, differ, plain, full, time, m, col, n, what: row.what };
-  }, { gen, reach });
+  }, { gen, reach, thin: THIN });
   const lawSaid = (l) => (l ? `${l.what} at ${l.time}/${l.m} of the period, colours +${l.col}: ${l.looked} places on scrolls, ${l.differ} differ (${l.plain} with no time and no colours), ${l.full} full` : 'no map');
   const lawHolds = (l, costs = true) => !!l && l.looked >= 150 && l.full >= 20 && l.differ <= 0.03 * l.looked && (!costs || l.plain >= 0.2 * l.looked);
 

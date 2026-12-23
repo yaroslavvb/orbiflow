@@ -178,6 +178,13 @@ export function createClocksView(deps) {
     }
     finishPaint(pr, cls, t, tLay, paintScrolls(g, pr, cls, expo, groundRgb(dark), layers));
   }
+  /** The picture on a shutter's canvas, on which nothing is yet, and under it the ground that shows behind the canvas here: clocks-paint.js, createClocksPaint. */
+  function paintOnGround(g, pr) {
+    paint(g, pr, false);
+    g.globalCompositeOperation = 'destination-over';
+    layGround(g, groundBehind(pr.dark), pr);
+    g.globalCompositeOperation = 'source-over';
+  }
   function finishPaint(pr, cls, t, tLay, kept) {
     const { kind, laid } = pr, { walked, pops, popLast, lost } = walk;
     lastCls = cls;
@@ -301,8 +308,8 @@ export function createClocksView(deps) {
     srcCv = sized(srcCv, canvas.width, canvas.height);
     const g = srcCv.getContext('2d'), dpr = canvas.width / Math.max(1, pr.W);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!layGround(g, groundBehind(pr.dark), pr)) g.clearRect(0, 0, pr.W, pr.H);
-    paint(g, pr, false);
+    g.clearRect(0, 0, pr.W, pr.H);
+    paintOnGround(g, pr);
     if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
@@ -476,8 +483,7 @@ export function createClocksView(deps) {
       // (the pane's shutter is made for a picture with no see-through parts: an empty scroll's faint tint came out
       // of it a third as strong. So the picture goes in on the ground that shows behind this canvas, and is the
       // same picture to the last pixel as the one that stands here while nothing moves.)
-      layGround(g, groundBehind(pr.dark), pr);
-      paint(g, pr, false);
+      paintOnGround(g, pr);
       g.restore();
       clear(pr, true);
       lentToPane();

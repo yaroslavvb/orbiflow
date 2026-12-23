@@ -25,7 +25,7 @@
 // In motion the picture is exposed over the way it came since the one before, as light, and a fast one fades at both ends
 // of that way (src/exposure.js has the rule, momentsOf below how it is cut into moments).
 
-import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan } from './clocks.js';
+import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan, CLOCK_FAINT } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, bindTex2D, setTexParams, setAnisotropy, attachTex2D, sizeCanvas } from './gl-utils.js';
@@ -201,8 +201,8 @@ export function cellAt(cell, x) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The colours are laid one over another as the canvas of the other charts lays them, as stored values: the empty scroll's
-// tint on the ground, the full part's ink, the outline over both (clocks-paint.js). What goes by a pixel in a moment
+// The colours are laid one over another as the canvas of the other charts lays them, as stored values: the scroll's ink thin
+// on the ground where it is empty and whole where it is full, the outline over both (clocks-paint.js). What goes by a pixel in a moment
 // is averaged as light: as stored values a smear is darker than what is smeared, and the picture would lose light when it
 // begins to move, and again wherever its way grows long enough for one moment less or more.
 const SCROLLS_GLSL = `
@@ -211,8 +211,8 @@ uniform highp usampler2D uGrid;
 uniform vec2 uO, uA, uB;          // the cell: its corner and its sides
 uniform float uN;                 // the grid's places a side
 uniform float uTotal;             // the band's length, in reaches
-uniform vec3 uGround, uTint, uGroundL, uEmptyL;      // (the two with an L: the ground and the empty scroll on it, as light)
-uniform float uEmpty, uLineA, uDPhi;
+uniform vec3 uGround, uTint, uGroundL;      // (uTint: the outline's ink; uGroundL: the ground as light)
+uniform float uEmpty, uLineA, uDPhi;        // (uEmpty: how strong a scroll's ink is where it is empty)
 float halfSweep(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float isFill, float fa, float fb) {
   float fm = 0.5 * (fa + fb), df = (fb - fa) * uTotal;
   float bandDist = isFill > 0.5 ? (fm - ty) * uTotal : (ty - fm) * uTotal;
@@ -292,8 +292,8 @@ vec3 scrollsAt(vec2 f, vec2 gx, vec2 gy, vec2 slid, float edge, float wide, floa
     if (abs(hi) < 0.3) { vec4 f = texelFetch(uKind, ivec2(3, v), 0); hi = dot(f.xy - p, f.zw) / max(1e-6, length(vec2(dot(f.zw, ux), dot(f.zw, uy))) + abs(dot(f.zw, us))); } else hi *= 1e3;
     full = clamp(clamp(lo + 0.5, 0.0, 1.0) + clamp(hi + 0.5, 0.0, 1.0) - 1.0, 0.0, 1.0);
   }
-  vec3 c = mix(mix(uGround, uTint, uEmpty * body), k0.rgb, full * body);
-  light = mix(light, mix(uEmptyL, k1.yzw, full), body);
+  vec3 empty = mix(uGround, k0.rgb, uEmpty), c = mix(uGround, mix(empty, k0.rgb, full), body);
+  light = mix(light, mix(lightIn(empty), k1.yzw, full), body);
   // (a line narrower than it is blurred is as much fainter)
   float most = min(1.0, 2.0 * half_ / px), line = wide > 0.0 ? clamp((half_ + 0.5 * px - abs(t.x)) / px, 0.0, most) + clamp((half_ + 0.5 * px - far) / px, 0.0, most) : 0.0;
   go = 1.0 - still / px;
@@ -440,7 +440,7 @@ export function createBallPainter(under) {
   let fence = null, frameSeq = 0, lastPasses = 1, kBuf = null, cellKindBuf = null, cellKindLen = 0, wasPhBuf = null, wasPhLen = 0;
   const Rbuf = new Float32Array(27), VsBuf = new Float32Array(12), TsBuf = new Float32Array(6), pRawBuf = new Float64Array(6);
   const lightBuf = new Float32Array(TAPS), atBuf = new Float32Array(TAPS + 1), backBuf = new Float32Array(TAPS + 1), rimBuf = new Float32Array(TAPS + 1);
-  const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3), emptyLBuf = new Float32Array(3);
+  const tintBuf = new Float32Array(3), groundLBuf = new Float32Array(3);
   const turnAxisBuf = new Float64Array(4), nowCutDefault = { at: [0, 0], light: [1] }, way = { turn: null, spin: 0, dx: 0, dy: 0, far: 0 };
   const stats = { frames: 0, cells: 0, cellDraws: 0, programs: 0, moments: 0, scale: 1 };
   function init() {
@@ -517,14 +517,12 @@ export function createBallPainter(under) {
     gl.uniform1f(at.uN, cell.n); gl.uniform1f(at.uTotal, SCROLL.total);
     const gr = o.ground[0] / 255, gg = o.ground[1] / 255, gb = o.ground[2] / 255;
     gl.uniform3f(at.uGround, gr, gg, gb);
-    // (the strengths as a canvas keeps them, in 255ths: the same tint to the last bit as in the other charts)
-    const empty = (o.dark ? 26 : 23) / 255;
     const t0 = o.dark ? 1 : 20 / 255, t1 = o.dark ? 1 : 30 / 255, t2 = o.dark ? 1 : 45 / 255;
     tintBuf[0] = t0; tintBuf[1] = t1; tintBuf[2] = t2;
     groundLBuf[0] = lightIn(gr); groundLBuf[1] = lightIn(gg); groundLBuf[2] = lightIn(gb);
-    emptyLBuf[0] = lightIn(gr + empty * (t0 - gr)); emptyLBuf[1] = lightIn(gg + empty * (t1 - gg)); emptyLBuf[2] = lightIn(gb + empty * (t2 - gb));
-    gl.uniform3fv(at.uTint, tintBuf); gl.uniform3fv(at.uGroundL, groundLBuf); gl.uniform3fv(at.uEmptyL, emptyLBuf);
-    gl.uniform1f(at.uEmpty, empty); gl.uniform1f(at.uLineA, (o.dark ? 107 : 128) / 255); gl.uniform1f(at.uSrgb, srgb ? 1 : 0);
+    gl.uniform3fv(at.uTint, tintBuf); gl.uniform3fv(at.uGroundL, groundLBuf);
+    // (the strengths as a canvas keeps them, in 255ths: the same colours to the last bit as in the other charts)
+    gl.uniform1f(at.uEmpty, Math.round(255 * CLOCK_FAINT) / 255); gl.uniform1f(at.uLineA, (o.dark ? 107 : 128) / 255); gl.uniform1f(at.uSrgb, srgb ? 1 : 0);
   }
   const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } was = null; wasPhLen = 0; taps = steps = 0; };
   /** The smaller picture of a fast stroke. */

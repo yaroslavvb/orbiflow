@@ -51,7 +51,7 @@ section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Cl
           for (let i = 0; i < 9000; i++) { const u = (i * 0.7548776662466927) % 1, a = 2 * Math.PI * ((i * 0.5698402909980532) % 1), q = p.Rpx * (i % 2 || seen < 0.995 ? Math.sqrt(u) * seen : 0.917 + 0.078 * u), x = Math.floor(2 * (p.cx + dx + q * Math.cos(a))), y = Math.floor(2 * (p.cy + dy + q * Math.sin(a))); if (x > 1 && y > 1 && x < g.w - 2 && y < g.h - 2) { const j = 3 * (y * g.w + x); pts.push([(x + 0.5) / 2 - dx, (y + 0.5) / 2 - dy, g.o[j], g.o[j + 1], g.o[j + 2]]); } }
           return { pts, G: p.euclidGeom, V: Array.from(f.model().st.view), inks: f.clocks().classes, t: f.clocks().t };
         }, z);
-        const back = TG.invIso('E', v.V), ground = day ? [255, 255, 255] : [19, 19, 23], empty = ground.map((c, i) => c + (day ? 0.09 : 0.1) * ((day ? [20, 30, 45] : [255, 255, 255])[i] - c)), off = []; let n = 0, limb = 0;
+        const back = TG.invIso('E', v.V), ground = day ? [255, 255, 255] : [19, 19, 23], emptyOf = (ink) => ground.map((c, i) => c + CL.CLOCK_FAINT * (ink[i] - c)), off = []; let n = 0, limb = 0;
         for (const [x, y, ...c] of v.pts) {
           const at = EC.unprojectEuclid(v.G, x, y); if (!at || !at.p) continue;
           const p = TG.apply3(back, at.p), ux = (x - v.G.cx) / v.G.Rpx, uy = (y - v.G.cy) / v.G.Rpx, pz = Math.sqrt(Math.max(0, 1 - ux * ux - uy * uy)), px = ((set.r * EC.projectEuclid(v.G, at.p)[2]) / (0.82 + 0.18 * pz)) * pz;   // (a reach there, css px, across the way the limb foreshortens)
@@ -60,7 +60,7 @@ section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Cl
           const hair = Math.max(1.6, 0.002 * px);                                       // (the scroll is baked to 1/500 of its reach)
           if (q && Math.abs(q.d) * px < hair) continue;                                 // (on an edge, within the outline)
           if (law.inside && ((f0 > 0 && Math.abs(s - f0) * CL.SCROLL.total * px < hair) || (f1 < 1 && Math.abs(s - f1) * CL.SCROLL.total * px < hair))) continue;
-          const want = !law.inside ? ground : law.full || print === 'scrolls' ? v.inks[law.vi].ink : empty; n++; if (pz < 0.4) limb++;
+          const want = !law.inside ? ground : law.full || print === 'scrolls' ? v.inks[law.vi].ink : emptyOf(v.inks[law.vi].ink); n++; if (pz < 0.4) limb++;
           if (Math.max(...want.map((w, i) => Math.abs(w - byte(c[i])))) > 6) off.push(`${x} ${y}: ${c.map(byte).join(' ')} for ${want.map(Math.round).join(' ')}`);
         }
         asked.push({ n, limb }); if (n < 400 || off.length) wrong.push(`${k.slice(2)} ${print} zoom ${z}: ${off.length} of ${n} (${off.slice(0, 2).join('; ')})`);
@@ -68,7 +68,7 @@ section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Cl
       await ctx.close();
     }
     TS.tcClear();
-    ok(wrong.length === 0 && asked.reduce((a, b) => a + b.limb, 0) > 4000, 'every pixel is what the law says of the point of the plane under it: the ground, an empty scroll, or a full one in its copy\'s ink, by the limb as in the middle', wrong.length ? wrong.join('; ') : `(${asked.reduce((a, b) => a + b.n, 0)} pixels in ${asked.length} views, ${asked.reduce((a, b) => a + b.limb, 0)} of them where the ball turns away)`);
+    ok(wrong.length === 0 && asked.reduce((a, b) => a + b.limb, 0) > 4000, 'every pixel is what the law says of the point of the plane under it: the ground, or its copy\'s ink, whole where the scroll is full and thin where it is empty, by the limb as in the middle', wrong.length ? wrong.join('; ') : `(${asked.reduce((a, b) => a + b.n, 0)} pixels in ${asked.length} views, ${asked.reduce((a, b) => a + b.limb, 0)} of them where the ball turns away)`);
   }
 
   // -- the far point: the scrolls that are too small to see leave one tint, their true mean
@@ -85,9 +85,9 @@ section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Cl
       return out;
     });
     await ctx.close();
-    // (by the law: of each kind of copy as much of the cell as its scrolls cover, the full part in its ink, the rest the tint)
+    // (by the law: of each kind of copy as much of the cell as its scrolls cover, the full part in its ink, the rest in that ink, thin)
     const areaOf = (poly) => Math.abs(poly.reduce((a, p, i) => { const q = poly[(i + 1) % poly.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2, part = (areaOf(CL.SCROLL.poly) * set.r * set.r * cell.copies) / Math.abs(cell.a[0] * cell.b[1] - cell.a[1] * cell.b[0]), lin = (c) => (c <= 10.31 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4), byte = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-    const mean = [0, 1, 2].map((c) => far[0].inks.reduce((a, k) => { const share = areaOf(CL.fillPoly(k.phase)) / areaOf(CL.SCROLL.poly), g = [19, 19, 23][c]; return a + (lin(g) * (1 - part) + part * (share * lin(k.ink[c]) + (1 - share) * lin(g + 0.1 * (255 - g)))) / far[0].inks.length; }, 0));
+    const mean = [0, 1, 2].map((c) => far[0].inks.reduce((a, k) => { const share = areaOf(CL.fillPoly(k.phase)) / areaOf(CL.SCROLL.poly), g = [19, 19, 23][c]; return a + (lin(g) * (1 - part) + part * (share * lin(k.ink[c]) + (1 - share) * lin(g + CL.CLOCK_FAINT * (k.ink[c] - g)))) / far[0].inks.length; }, 0));
     const spread = (g) => Math.max(...g.hi.map((v, c) => byte(v) - byte(g.lo[c])));
     ok(far.every((g) => spread(g) <= 6 && g.mean.every((v, c) => Math.abs(v - mean[c]) < 0.04 * mean[c])), 'at the far point stands one even tint, the true mean of the scrolls that are too small to see', `(${far.map((g) => `zoom ${g.z}: ${g.mean.map((v) => (100 * v).toFixed(1)).join(' ')}%, ${spread(g).toFixed(0)} of 255 from the darkest to the lightest`).join('; ')}; the mean by the law ${mean.map((v) => (100 * v).toFixed(1)).join(' ')}%)`);
   }

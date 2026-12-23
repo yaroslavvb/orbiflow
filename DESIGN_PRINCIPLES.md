@@ -928,7 +928,10 @@ stands and say so.
   fundamental domains … it's clear that the whole fundamental domain color is changing … for the clocks
   animation, the flip is less obvious"*, and *"on the mirror B, it changed the colors of both sides … change
   colors as little as possible"*. Tinted pieces, or the whole scroll in its colour? And was "both sides" the
-  chessboard that a colouring of `∗442` is, or inks that changed? (`REQUESTS.md`, the entry of 18:22.)
+  chessboard that a colouring of `∗442` is, or inks that changed? (`REQUESTS.md`, the entry of 18:22.) Since his
+  note of 22 Dec 11:56 (*"closer in intensity to each other"*) a scroll's empty part is its copy's own ink, thin,
+  and no longer one gray for all: the whole scroll is in its colour at every time. Whether the piece round it is to
+  be tinted too is still his to say.
 - **A turn generator's mark: its own direction, or the catalogue's screw.** 11 Dec 15:37 and 18:26: *"the
   crystallographic symbol which shows the direction of rotation because I'm doing everything cyclically"*. Built:
   the tails point the way the generator turns, whatever its offsets. His catalogue of polar groups draws n with m

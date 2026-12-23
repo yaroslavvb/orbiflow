@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCROLLS, fillPoly, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, clockBody, clockEdge, clockRimRing, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
+import { SCROLLS, fillPoly, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb, clockBody, clockEdge, clockRimRing, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 
 const paint = (phase, ink = [0.2, 0.4, 0.6]) => ({
   ink, part: fillShare(phase), span: SCROLLS.map(m => fillRungs(phase, m)),
 });
+// The empty part is the copy's own ink, thin (his note of Tue 22 Dec 2026, 11:56): the ink above, over whatever is there;
+// and where the ground is given, that on the ground, whole.
+const THIN = 0x33669900 + Math.round(255 * CLOCK_FAINT);
+const hexOf = (rgb) => (((Math.round(255 * rgb[0]) << 24) | (Math.round(255 * rgb[1]) << 16) | (Math.round(255 * rgb[2]) << 8) | 0xff) >>> 0);
+const GROUND = [19, 19, 23], ON_GROUND = hexOf(emptyRgbOf([0.2, 0.4, 0.6], GROUND, true));
 const layout = (items = [], dots = []) => ({ items: [items], flats: [[]], slid: [[]], dotList: [dots] });
 const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 
@@ -48,7 +53,7 @@ test('each scroll resolution follows both moving fill fronts and the full outlin
       const v = vertices(mesh.build(scene, [paint(phase)], true));
       const tris = triangles(v);
       const area = rgba => tris.reduce((a, t) => a + (t.rgba === rgba ? t.area : 0), 0);
-      near(area(0xffffff1a), polygonArea(m.poly), 1e-6);
+      near(area(THIN), polygonArea(m.poly), 1e-6);
       const poly = fillPoly(phase, m);
       near(area(0x336699ff), polygonArea(poly), 1e-6);
       const ink = v.filter(p => p.rgba === 0x336699ff);
@@ -90,13 +95,13 @@ test('a scroll\'s body and its outline come and go with its size, by no step', (
     const step = f(px * 1.01) - f(px);
     assert.ok(step >= 0 && step < 0.034, `${f.name} at ${px.toFixed(2)} px: a hundredth of zoom moves it by ${step.toFixed(3)}`);
   }
-  // (the mesh draws a scroll that is not all there yet in that strength, tint and colour alike; a globe's outline goes with its body)
+  // (the mesh draws a scroll that is not all there yet in that strength, its empty part and its full part alike; a globe's outline goes with its body)
   const mesh = createClockMesh(), lod = 4, m = SCROLLS[lod], pts = Float32Array.from(m.poly.flat().map((x) => 5 * x));
   const inks = (px, limb) => new Set(triangles(vertices(mesh.build(layout([{ lod, px, pts, limb }]), [paint(0.5)], true))).map((t) => t.rgba & 255));
   const shown = (set) => [...set].sort((x, y) => x - y), strong = (...list) => list.map((x) => Math.round(255 * x)).sort((x, y) => x - y);
-  assert.deepEqual(shown(inks(4.65)), strong(0.10 * clockBody(4.65), clockBody(4.65)));
-  assert.deepEqual(shown(inks(5.5)), strong(0.10 * clockBody(5.5), 0.42 * clockEdge(5.5), clockBody(5.5)));
-  assert.deepEqual(shown(inks(5.1, { cx: 0, cy: 0, R: 50 })), strong(0.10 * clockBody(5.1), 0.42 * clockBody(5.1), clockBody(5.1)));
+  assert.deepEqual(shown(inks(4.65)), strong(CLOCK_FAINT * clockBody(4.65), clockBody(4.65)));
+  assert.deepEqual(shown(inks(5.5)), strong(CLOCK_FAINT * clockBody(5.5), 0.42 * clockEdge(5.5), clockBody(5.5)));
+  assert.deepEqual(shown(inks(5.1, { cx: 0, cy: 0, R: 50 })), strong(CLOCK_FAINT * clockBody(5.1), 0.42 * clockBody(5.1), clockBody(5.1)));
 });
 
 test('outlines stay centred at every CSS size and stop at the hidden limb', () => {
@@ -104,7 +109,7 @@ test('outlines stay centred at every CSS size and stop at the hidden limb', () =
   const pts = Float32Array.from(SCROLLS[lod].poly.flat().map(x => x * 10));
   function edge(px, dark, back) {
     const tris = triangles(vertices(mesh.build(layout([{ lod, pts, px, back }]), [paint(0)], dark)));
-    return tris.filter(t => t.rgba !== (dark ? 0xffffff1a : 0x141e2d17));
+    return tris.filter(t => t.rgba !== THIN);
   }
   const strength = (px, most) => Math.round(255 * most * clockEdge(px)), wide = (px) => 0.75 + 0.25 * clockEdge(px);
   for (const [px, dark, rgba, width] of [[6, true, 0xffffff00 + strength(6, 0.42), wide(6)], [7.99, false, 0x141e2d00 + strength(7.99, 0.5), wide(7.99)],
@@ -124,7 +129,7 @@ test('outlines stay centred at every CSS size and stop at the hidden limb', () =
   assert.equal(edge(10, true, back).length, 2 * (n - 4));
 });
 
-test('neither the tint nor a moving fill bridges the hidden part of a globe scroll', () => {
+test('neither the empty part nor a moving fill bridges the hidden part of a globe scroll', () => {
   const mesh = createClockMesh(), lod = 4, m = SCROLLS[lod], last = m.rl.length - 1;
   const back = new Uint8Array(m.n), pts = new Float32Array(2 * m.n);
   // Rungs 4 through 9 lie entirely behind the globe. The endpoints project
@@ -143,13 +148,13 @@ test('neither the tint nor a moving fill bridges the hidden part of a globe scro
   const part = (m.rl[6] + m.rl[7]) / (2 * m.total); // front halfway between hidden rungs
   for (const phase of [part / 2, 0.5, (1 + part) / 2]) {
     const tris = triangles(vertices(mesh.build(scene, [paint(phase)], true)));
-    for (const rgba of [0xffffff1a, 0x336699ff]) {
+    for (const rgba of [THIN, 0x336699ff]) {
       const pieces = tris.filter(t => t.rgba === rgba);
       const left = pieces.filter(t => Math.max(t.a.x, t.b.x, t.c.x) <= lo);
       const right = pieces.filter(t => Math.min(t.a.x, t.b.x, t.c.x) >= hi);
       assert.equal(left.length + right.length, pieces.length, 'no chord across hidden rungs');
-      assert.equal(left.length > 0, rgba === 0xffffff1a || phase <= 0.5);
-      assert.equal(right.length > 0, rgba === 0xffffff1a || phase >= 0.5);
+      assert.equal(left.length > 0, rgba === THIN || phase <= 0.5);
+      assert.equal(right.length > 0, rgba === THIN || phase >= 0.5);
     }
   }
 });
@@ -159,7 +164,7 @@ test('dots carry the class colour, current fill and distance fade with their own
     dotList: [[10, 17, 1.5, 1/6, 30, 23, 2, 1], [55, 29, 0.75, 1]] };
   const v = vertices(createClockMesh().build(scene, [paint(0.25), paint(0.5, [1, 0, 0])], true));
   const tris = triangles(v);
-  for (const [x, y, r, rgba] of [[10, 17, 1.5, 0x3366991b], [30, 23, 2, 0x3366999f], [55, 29, 0.75, 0xff0000ff]]) {
+  for (const [x, y, r, rgba] of [[10, 17, 1.5, 0x33669900 + Math.round(255 * clockStrength(0.5) / 6)], [30, 23, 2, 0x33669900 + Math.round(255 * clockStrength(0.5))], [55, 29, 0.75, 0xff0000ff]]) {
     const dot = v.filter(p => p.rgba === rgba);
     assert.ok(dot.length);
     for (const p of dot) near(Math.hypot(p.x - x, p.y - y), r);
@@ -202,7 +207,7 @@ test('spherical 3D clipping handles rear-pole enclosure and curved caps without 
   const scene = layout([{ lod, px: 165, pts, pts3, back, limb: { cx, cy, R } }]);
   const tris = triangles(vertices(mesh.build(scene, [paint(0.6)], true)));
   const fillTris = tris.filter(t => t.rgba === 0x336699ff);
-  const emptyTris = tris.filter(t => t.rgba === 0xffffff1a);
+  const emptyTris = tris.filter(t => t.rgba === THIN);
   assert.ok(emptyTris.length > 0 && fillTris.length > 0);
   // No triangle may escape the globe disk or bridge across the inner empty hole around (cx, cy).
   for (const t of tris) {
@@ -210,7 +215,7 @@ test('spherical 3D clipping handles rear-pole enclosure and curved caps without 
       const dist = Math.hypot(v.x - cx, v.y - cy);
       assert.ok(dist <= R + 1.5, `clipped vertex stays inside limb: ${dist}`);
     }
-    if (t.rgba === 0xffffff1a || t.rgba === 0x336699ff) {
+    if (t.rgba === THIN || t.rgba === 0x336699ff) {
       const mx = (t.a.x + t.b.x + t.c.x) / 3, my = (t.a.y + t.b.y + t.c.y) / 3;
       assert.ok(Math.hypot(mx - cx, my - cy) > 10, 'no chord across the centre');
     }
@@ -229,7 +234,7 @@ test('multi-run items and Peirce branch cells emit only active stretches and spa
     { lod, px: 20, pts, runs },
     { lod, px: 20, cells },
   ]), [paint(0.5)], true)));
-  assert.ok(tris.some(t => t.rgba === 0xffffff1a));
+  assert.ok(tris.some(t => t.rgba === THIN));
   assert.ok(tris.some(t => t.rgba === 0x336699ff));
   assert.ok(tris.some(t => t.rgba === 0xffffff6b));
 });
@@ -247,25 +252,31 @@ test('SC7 skipCoveredEmpty omits occluded empty bands on opaque full scrolls whi
     { lod, px: 120, pts3, limb: { cx: 200, cy: 200, R: 120 } },
   ]);
   const fullCls = [paint(0.5)], partialCls = [paint(0.25)];
-  const optsBase = { emptyFirst: true, emptyColor: 0xff222222 };
-  const optsSkip = { emptyFirst: true, emptyColor: 0xff222222, skipCoveredEmpty: true };
+  const optsBase = { emptyFirst: true, rimBg: GROUND };
+  const optsSkip = { emptyFirst: true, rimBg: GROUND, skipCoveredEmpty: true };
 
   const baseFull = mesh.build(fullScene, fullCls, true, -1, optsBase).slice();
   const skipFull = mesh.build(fullScene, fullCls, true, -1, optsSkip).slice();
   assert.ok(skipFull.byteLength < baseFull.byteLength * 0.7, `skipCoveredEmpty cuts full-scroll mesh (${skipFull.byteLength} vs ${baseFull.byteLength})`);
   const skipTris = triangles(vertices(skipFull));
-  assert.equal(skipTris.filter(t => t.rgba === 0x222222ff).length, 0, 'no redundant empty triangles on opaque full scrolls');
+  assert.equal(skipTris.filter(t => t.rgba === ON_GROUND).length, 0, 'no redundant empty triangles on opaque full scrolls');
   assert.ok(skipTris.filter(t => t.rgba === 0x336699ff).length > 0, 'full fill triangles stay intact');
 
   // A partial phase keeps the uncovered band and the ground under its fractional front.
   const skipPartial = mesh.build(fullScene, partialCls, true, -1, optsSkip).slice();
   assert.ok(skipPartial.byteLength < mesh.build(fullScene, partialCls, true, -1, optsBase).byteLength, 'partial phase omits covered rungs');
-  assert.ok(triangles(vertices(skipPartial)).some(t => t.rgba === 0x222222ff), 'uncovered band remains');
+  assert.ok(triangles(vertices(skipPartial)).some(t => t.rgba === ON_GROUND), 'uncovered band remains');
 
   // Sub-CLOCK_WHOLE fading scroll (body < 1) still keeps empty band even at full phase
   const fadeScene = layout([{ lod, px: 4.5, pts }]);
   const fadeSkip = mesh.build(fadeScene, fullCls, true, -1, optsSkip).slice();
   assert.equal(fadeSkip.byteLength, mesh.build(fadeScene, fullCls, true, -1, optsBase).byteLength, 'fading scroll keeps empty band');
+
+  // The still print (Scrolls) is full from end to end and has no empty part, at any size
+  for (const [what, scene] of [['large', fullScene], ['fading', fadeScene]]) {
+    const inks = new Set(triangles(vertices(mesh.build(scene, fullCls, true, -1, { ...optsSkip, still: true }))).map((t) => t.rgba >>> 8));
+    assert.ok(inks.has(0x336699) && !inks.has(ON_GROUND >>> 8), `Scrolls, ${what}: no empty part`);
+  }
 });
 
 test('SC6 drawClockMesh instances multi-class dots in one draw when total dots reach CLOCK_DOT_BATCH', async () => {
@@ -391,11 +402,10 @@ test('cls[v].sweep emits linear-light slices + solids across partial, crossing, 
   const m = SCROLLS[1];
   const pts = Float32Array.from(m.poly.flatMap(([x, y]) => [400 + CLOCK_EDGED * x, 400 - CLOCK_EDGED * y]));
   const ink = [0.8, 0.2, 0.4];
-  const packRgb = (rgb) => (((Math.round(255 * rgb[0]) << 24) | (Math.round(255 * rgb[1]) << 16) | (Math.round(255 * rgb[2]) << 8) | 0xff) >>> 0);
-  const fillRgba = packRgb(ink);
+  const fillRgba = hexOf(ink);
 
   for (const [dark, rimBg] of [[true, [19, 19, 23]], [false, [255, 255, 255]]]) {
-    const emptyRgb = emptyRgbOf(rimBg, dark);
+    const emptyRgb = emptyRgbOf(ink, rimBg, dark);
     for (const [ph, dPhi, soft] of [[0.25, 0.03, 0], [0.51, 0.04, 0.5], [0.75, 0.03, 0.4], [0.02, 0.05, 0]]) {
       const sw = fillSweep(ph, dPhi, soft, 8);
       const cls = [{
@@ -406,12 +416,12 @@ test('cls[v].sweep emits linear-light slices + solids across partial, crossing, 
       }];
       const scene = layout([{ lod: 1, px: CLOCK_EDGED, pts }]);
       const tris = triangles(vertices(mesh.build(scene, cls, dark, -1, { skipCoveredEmpty: true, rimBg })));
-      const emptyHex = dark ? 0xffffff1a : 0x141e2d17;
+      const emptyHex = hexOf(emptyRgb);
       const lineHex = dark ? 0xffffff6b : 0x141e2d80;
       assert.ok(tris.some((t) => t.rgba === emptyHex), `partial sweep keeps empty band (${dark}, ph=${ph})`);
       assert.ok(tris.some((t) => t.rgba === lineHex), `outline emitted (${dark}, ph=${ph})`);
       if (sw.solids.length > 0) assert.ok(tris.some((t) => t.rgba === fillRgba), `solid triangles emitted (${dark}, ph=${ph})`);
-      const expectedSliceRgbas = new Set(sw.slices.map((sl) => packRgb(clockMixRgb(emptyRgb, ink, sl.a))));
+      const expectedSliceRgbas = new Set(sw.slices.map((sl) => hexOf(clockMixRgb(emptyRgb, ink, sl.a))));
       const emittedSliceTris = tris.filter((t) => expectedSliceRgbas.has(t.rgba));
       assert.ok(emittedSliceTris.length > 0, `linear-light slice triangles emitted (${dark}, ph=${ph})`);
 
