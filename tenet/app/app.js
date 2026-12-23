@@ -5,7 +5,7 @@ import { createStage } from '../stage/stage.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { brief, choiceRow, deck, rail } from '../stage/controls.js';
 import { CHOICES, FIRST, INKS, INK_IDS, PRESETS, T, fresh, jet, real, toLink } from '../stage/model.js';
-import { keep, read, shape, shapeOf, take, touched } from './mine.js';
+import { giveWay, join, keep, read, shape, shapeOf, take } from './mine.js';
 import { JETS_MOST } from '../view/painter.js';
 
 const HOME = 'https://yaroslavvb.github.io/orbiflow/tenet/play/'; // where a link goes that is copied inside another site's frame
@@ -49,18 +49,15 @@ const chosen = (s, from) => {
 /** Jets that were kept: the link that shows them, the one they began as, the choices that were his, when he left them, and which page has them on show, if one has. */
 const record = (one) => (known(one?.link) && known(one.start) ? { link: one.link, start: one.start, his: one.his ? among(one.his) : chosen(read(one.link), one.start), left: +one.left || 0, page: one.page } : null);
 const me = String(Math.random()).slice(2); // this page
-let mine = [];
-/** A link comes over these. What he has not touched the browser's Back has. */
-const giveWay = (one) => { if (one && touched(one)) mine = keep(mine, { ...one, left: Date.now() }); };
-let start = '', first = '', written = '', marked = '';
+let mine = [], start = '', first = '', written = '', marked = '';
 /** What a link says is shown from here on. */
 function begin(link, as = link) { ({ mine, start } = take(mine, { link, start: as })); first = shapeOf(start); }
 /** Where the jets of this address began and which choices were his, as the browser's own history has it: that outlives a page which the system has thrown away. */
 const origin = () => { const { start: as, his: its } = history.state ?? {}; return known(as) ? { start: as, his: its && among(its) } : null; };
-const waiting = (entry) => [entry.mine ?? []].flat().map(record).filter(Boolean).reverse(); // the first version kept one
-for (const one of waiting(kept)) mine = keep(mine, one);
+/** Another page of the app has been at work, now or before this one. */
+function gather(entry, shows = record(entry)) { mine = join(mine, { page: entry.page, mine: [entry.mine ?? []].flat().map(record).filter(Boolean), shows }, me); } // the first version kept one
 const state = read(location.hash.length > 1 ? location.hash : kept.link ?? ''), left = record(kept), same = toLink(state) === left?.link; // as he left it
-if (!same) giveWay(left);
+gather(kept, same ? null : left);
 const past = origin() ?? (same ? left : null);
 begin(toLink(state), past?.start);
 let his = past?.his ?? (same ? left.his : chosen(state, start));
@@ -79,12 +76,6 @@ room.append(stage.el);
 let due = 0, address = location.hash; // as this page knows it
 let stored = '', seen = null; // the entry as this page would have it, and as the store had it when this page last looked
 const entry = () => JSON.stringify({ link: toLink(state), start, his, mine, panel, page: me });
-/** Another page of the app has been at work. What it had put aside waits here too, and so does what it has on show, as it shows it now. */
-function gather(other) {
-  mine = mine.filter((one) => !one.page || one.page !== other.page);
-  for (const one of waiting(other)) if (one.page !== me) mine = keep(mine, one);
-  giveWay(record(other));
-}
 const note = () => { due ||= setTimeout(write, 350); }; // a browser refuses more than some three a second
 function write() {
   clearTimeout(due); due = 0;
@@ -105,7 +96,7 @@ function write() {
 }
 function open(link) {
   const next = read(link), past = origin();
-  giveWay(onShow()); begin(toLink(next), past?.start); his = past?.his ?? chosen(next, start);
+  mine = giveWay(mine, onShow()); begin(toLink(next), past?.start); his = past?.his ?? chosen(next, start);
   stage.set({ block: false, cut: 0, at: null, ...next }, { keepTime: false });
   if (next.at != null || (calm.matches && !stage.playing)) { stage.pause(); stage.seek(next.at ?? stage.now); } else stage.play();
   write();

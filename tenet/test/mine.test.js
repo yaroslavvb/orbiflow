@@ -1,7 +1,7 @@
 // what waits under 'My jets' in the app
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keep, read, shapeOf, take, touched } from '../app/mine.js';
+import { join, keep, read, shapeOf, take, touched } from '../app/mine.js';
 import { CHOICES, PRESETS, fresh, toLink } from '../stage/model.js';
 
 let clock = 0;
@@ -72,4 +72,39 @@ test('whatever leaves the picture waits, whole and once, until more than eight d
     }
   }
   assert.ok(full > 100, `more than eight, ${full} times`);
+});
+
+test('what another page has on show waits once, as it shows it now; and what was put aside stays, though another page shows the same and goes on with it', () => {
+  const star = plain('star'), his = one(turned(star), star), shows = (link, page = '7') => ({ page, mine: [], shows: { ...one(link, star), page } });
+  let mine = []; for (const link of [his.link, stirred(his.link), turned(his.link, 1)]) mine = join(mine, shows(link), '1');
+  assert.deepEqual(all(mine), [turned(his.link, 1)]); assert.equal(mine[0].page, '7');
+  mine = join(join([his], shows(his.link), '1'), shows(turned(his.link, 1)), '1'); assert.deepEqual(all(mine), [turned(his.link, 1), his.link]);
+  assert.deepEqual(all(join(mine, { page: '7', mine: [{ ...one(FRIEND), page: '1' }], shows: null }, '1')), [his.link], 'what it has seen here is not news');
+  assert.deepEqual(join([], shows(FRIEND), '1').length, 1); assert.deepEqual(join([], { page: '7', mine: [], shows: one(FRIEND) }, '1'), [], 'what he has not touched there does not wait here');
+});
+
+test('three pages of the app lose nothing of each other, unless more than eight wait: thousands of presses at random', () => {
+  let seed = 5, pages = 0; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, pick = (list) => list[Math.floor(rnd() * list.length)], ids = Object.keys(PRESETS);
+  let full = 0, looks = 0, most = 0; // how many waited at the fullest moment of an act
+  for (let walk = 0; walk < 80; walk++) {
+    let store = null, aside = new Set(); // what some page has put aside, and none has taken out since
+    const show = (p, link, start = link) => { const now = take(p.mine, { link, start }); p.mine = now.mine; p.here = { link, start: now.start, his: {} }; aside.delete(shapeOf(link)); };
+    const load = (link) => { const p = { id: String(++pages), mine: [], seen: store }; if (store) p.mine = join([], { ...store, shows: link ? store.shows : null }, p.id); most = Math.max(most, p.mine.length); show(p, link ?? store?.shows.link ?? plain('star'), link ? undefined : store?.shows.start); return p; };
+    const put = (p, behind) => { const x = { ...p.here, left: ++clock }; p.mine = keep(p.mine, x, behind); most = Math.max(most, p.mine.length); if (p.mine.some((y) => shapeOf(y.link) === shapeOf(x.link))) aside.add(shapeOf(x.link)); };
+    const write = (p) => { if (store && p.seen !== store) p.mine = join(p.mine, store, p.id); most = Math.max(most, p.mine.length); store = p.seen = { page: p.id, mine: p.mine, shows: { ...p.here, page: p.id } }; };
+    const open = [load(), load(), load()]; for (const p of open) write(p);
+    for (let act = 0; act < 60; act++) {
+      const n = Math.floor(rnd() * 3), p = open[n], what = rnd(); most = 0;
+      if (what < 0.2) { put(p); show(p, plain(pick(ids))); }
+      else if (what < 0.32) p.here = { ...p.here, link: stirred(p.here.link) };
+      else if (what < 0.62) p.here = { ...p.here, link: turned(p.here.link, Math.floor(rnd() * read(p.here.link).jets.length)) };
+      else if (what < 0.68) { if (touched(p.here)) put(p); show(p, pick([FRIEND, p.here.link, open[(n + 1) % 3].here.link])); }
+      else if (what < 0.74) open[n] = load(pick([undefined, plain('pair'), p.here.link]));
+      else if (p.mine.length) { const [x] = p.mine, from = p.here; show(p, x.link, x.start); const to = p.here; p.here = from; put(p, true); p.here = to; }
+      write(open[n]);
+      const there = new Set(store.mine.map((x) => shapeOf(x.link))); assert.equal(there.size, store.mine.length, 'nothing is there twice'); assert.ok(there.size <= 8);
+      for (const x of aside) { looks++; if (there.has(x)) continue; full++; aside.delete(x); assert.equal(most, 8, `${x} is gone, though no more than ${most} waited`); }
+    }
+  }
+  assert.ok(looks > 5000 && full > 50, `${looks} looks, more than eight ${full} times`);
 });

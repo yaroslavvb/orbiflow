@@ -25830,10 +25830,10 @@ It answers two earlier notes as well: fluid running backward in some parts of th
 
 **How it was checked.** The solver was tuned on Modal, in 17 sweeps of random films (his word that afternoon). Browsers ran on the mini until it crashed at 20:34 under those of several sessions, my readers' among them. From then on they ran on the M5 and on Modal (his word, about 22:05).
 
-- `node --test tenet/test/*.test.js`: 90 tests of the engine, the links, the queue of films, the pace, the frames, the particles, the pictures, of what waits under "My jets", and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
+- `node --test tenet/test/*.test.js`: 92 tests of the engine, the links, the queue of films, the pace, the frames, the particles, the pictures, of what waits under "My jets", and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
 - `node tenet/app/try.mjs`: 762 checks of the app at eleven screens, his among them, on the sources and again on the built page.
 - `node tenet/tutorial/try.mjs`: 323 checks of the tutorial at three: each film played, paused and moved, every choice pressed, its jets turned, its link followed.
-- Thousands of presses at random on a pretended page, with no browser: the film on show is always that of the jets on show. With one page of the app open nothing that he made is lost, stirs included, until more than eight wait. With two or three open at once one of the last six was missing in 25 of 56,424 looks: more than eight had been waiting, or he had gone on with it in the other page.
+- Thousands of presses at random on a pretended page, with no browser: the film on show is always that of the jets on show. With one page of the app open nothing that he made is lost, stirs included, until more than eight wait. With two or three open at once nothing that he put aside is lost either, until more than eight wait. One of the last six that he changed was missing in 34 of 56,412 looks: more than eight had been waiting, or he had gone on with it in another page.
 - Both pages by eye at his sizes, dark and light, and in Apple's WebKit at the iPad's size and a phone's.
 
 By principle:
