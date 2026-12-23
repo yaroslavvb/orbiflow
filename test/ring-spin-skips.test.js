@@ -159,6 +159,7 @@ function makeTrackingWebGL2(canvas) {
       recordedPasses.push({ prog: currentProg, uniforms: { ...passUniforms } });
     },
     drawArraysInstanced: () => { drawInstancedCalls++; },
+    drawElementsInstanced: () => {},
     uniform1i: (loc, v) => { if (loc && loc.name) passUniforms[loc.name] = v; },
     uniform1f: (loc, v) => { if (loc && loc.name) passUniforms[loc.name] = v; },
     uniform1fv: (loc, v) => { if (loc && loc.name) passUniforms[loc.name] = Array.from(v); },

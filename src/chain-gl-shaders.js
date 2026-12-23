@@ -7,7 +7,7 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './
 
 export const FLOW_MAX_TAPS = 44;
 
-const CHART_RIM_UNIFORMS = `uniform vec2 uSize;
+export const CHART_RIM_UNIFORMS = `uniform vec2 uSize;
 uniform vec2 uCenter;
 uniform float uRpx;
 uniform float uDpr;
@@ -66,7 +66,7 @@ vec2 bandStrip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float u1, 
   return P + m * (sd * (padPx + 1.2 * sag) / max(0.35, dot(t, a))) + t * (over * padPx);
 }`;
 
-const CHART_RIM_COV_GLSL = `
+export const CHART_RIM_COV_GLSL = `
 float chartRimCov(vec2 cssPos) {
   if (uChart == 3) return 1.0;
   if (uDeepAxis.z > 0.5) return clamp(0.5 - deepDistRimAt(cssPos, uSize) * uDpr, 0.0, 1.0);
@@ -79,12 +79,12 @@ float chartRimCov(vec2 cssPos) {
     : clamp(0.5 - (length(cssPos - uCenter) - uRpx) * uDpr, 0.0, 1.0);
 }`;
 
-const NDC_GLSL = `
+export const NDC_GLSL = `
 vec4 toNdc(vec2 pos, vec2 size) {
   return vec4((2.0 * pos.x) / size.x - 1.0, 1.0 - (2.0 * pos.y) / size.y, 0.0, 1.0);
 }`;
 
-const PROJ_GLSL = RADIAL_GLSL + `
+export const PROJ_GLSL = RADIAL_GLSL + `
 vec2 proj(vec3 p, out float k) {
   if (uChart == 3) {
     k = uRpx;
@@ -133,7 +133,7 @@ uniform float uThin;
 uniform vec2 uFadeZ;
 `;
 
-const RIBBON_WIDTH_GLSL = `
+export const RIBBON_WIDTH_GLSL = `
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
   float w0 = uRib2 * kWidth;
   float w = clamp(w0, uThin > 2.5 ? 0.8 : 0.5, uWmax);

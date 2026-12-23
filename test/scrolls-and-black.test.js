@@ -378,6 +378,7 @@ test('createChainGL getBlurTarget ignores scroll velocity (no fastSwipe tier fli
     useProgram: () => {},
     drawArrays: () => {},
     drawArraysInstanced: () => {},
+    drawElementsInstanced: () => {},
     uniform1i: () => {}, uniform1f: () => {}, uniform2f: () => {}, uniform3f: () => {}, uniform4f: () => {},
     uniform4fv: () => {},
   };

@@ -808,23 +808,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const sc = o.scene, n = o.colors.length && o.names ? o.names.length : o.collar.length, selC = (o.sel && o.sel.cones) || new Set(), selK = (o.sel && o.sel.cuts) || new Set();
     const byF = Array.from({ length: n }, () => []);
     for (const c of sc.cones) byF[c.f].push(c);
-    let collarByF = null;
-    if (o.collar && o.collar.byTile && sc.tiles && o.model && o.model.geo && o.model.geo.C) {
-      collarByF = Array.from({ length: o.collar.length }, () => []);
-      const C = o.model.geo.C;
-      // (byPar: the print has an entry for a pair of pants' front tiles and another, that many further on, for its
-      // back tiles: the Pants layer, whose ready-made cuts lie otherwise in the two. pants-print.js)
-      const back = o.collar.byPar | 0;
-      for (let i = 0; i < sc.tiles.length; i++) {
-        const t = sc.tiles[i];
-        if (!t || t.y < 0 || !C[t.y]) continue;
-        const k = back && t.par ? t.y + back : t.y;
-        if (k >= collarByF.length) continue;
-        const T = t.Mc || (t.M ? mul(t.M, C[t.y]) : (t.Ma ? mul(t.Ma, C[t.y]) : null));
-        if (!T) continue;
-        collarByF[k].push({ f: k, T, p: [T[2], T[5], T[8]] });
-      }
-    }
     // (what of the scene is drawn as marks: all of it; or, with the marks off, what the scissors have chosen)
     const lit = o.mark || null, chosen = marksOff && (selC.size > 0 || selK.size > 0 || !!(lit && lit.size));
     let conesShown = !marksOff ? sc.cones : chosen ? sc.cones.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE;
@@ -848,13 +831,33 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const idealShown = !marksOff ? sc.ideal || null : chosen && sc.ideal ? sc.ideal.filter((c) => selC.has(c.f)) : null;
     drew.shownRef = { off: marksOff, cones: conesShown, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown };
     const RIB = o.ribbon || 0.075;
-    f.underPaint = underPaint; f.over = over; f.sc = sc; f.n = n; f.selC = selC; f.selK = selK; f.byF = byF; f.collarByF = collarByF;
+    f.underPaint = underPaint; f.over = over; f.sc = sc; f.n = n; f.selC = selC; f.selK = selK; f.byF = byF;
     f.chosen = chosen; f.conesShown = conesShown; f.linesShown = linesShown; f.segsShown = segsShown;
     f.glidesShown = glidesShown; f.idealShown = idealShown; f.RIB = RIB;
 
     if (plan.world === 'projected') return drawProjected(o, f);
     return drawPlane(o, f);
   };
+
+  /**
+   * Where each entry of a print that is laid tile by tile stands (the Quotient, the Pants: collar.byTile), for a painter
+   * that takes a print's copies entry by entry: the copies of each, or null where the print is laid by features.
+   * (byPar: the print has an entry for a pair of pants' front tiles and another, that many further on, for its back
+   * tiles: the Pants layer, whose ready-made cuts lie otherwise in the two. pants-print.js)
+   */
+  function copiesByTile(o, sc) {
+    const C = o.collar && o.collar.byTile && sc.tiles && o.model && o.model.geo ? o.model.geo.C : null;
+    if (!C) return null;
+    const out = Array.from({ length: o.collar.length }, () => []), back = o.collar.byPar | 0;
+    for (const t of sc.tiles) {
+      if (!t || t.y < 0 || !C[t.y]) continue;
+      const k = back && t.par ? t.y + back : t.y;
+      if (k >= out.length) continue;
+      const T = t.Mc || (t.M ? mul(t.M, C[t.y]) : (t.Ma ? mul(t.Ma, C[t.y]) : null));
+      if (T) out[k].push({ f: k, T, p: [T[2], T[5], T[8]] });
+    }
+    return out;
+  }
 
   /**
    * A world's walk (src/plan-pane.js): the rows the plan tries in turn, the first that draws ending it, and the plan's
@@ -1367,7 +1370,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (plan.glRows) {
       const commonGLOpts = {
         W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, deep: o.kind === 'H' ? deepState : null, kind: o.kind, ground, edge, dark, ribbon: RIB,
-        byF, collarByF: f.collarByF, rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
+        byF, collarByF: chainGL.laysTiles?.(o.collar) ? null : copiesByTile(o, sc), rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
@@ -1582,7 +1585,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
       baseS: G.SBase || G.S, baseR: G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
-      sc, n, byF, collarByF: f.collarByF, selC, selK, RIB,
+      sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
       usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, hasRingOrder,

@@ -198,7 +198,7 @@ test('WebGL2 drawRibbonsLayer paints 3*3 flipped pebbles with the exact same dis
         fillColors.push([+r.toFixed(4), +g.toFixed(4), +b.toFixed(4), a]);
       }
     },
-    drawArraysInstanced() {},
+    drawArraysInstanced() {}, drawElementsInstanced() {},
   };
 
   const ctx = {

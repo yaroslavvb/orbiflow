@@ -115,6 +115,7 @@ function makeGlStub(canvas = null) {
     drawArrays: () => {},
     drawElements: () => {},
     drawArraysInstanced: () => {},
+    drawElementsInstanced: () => {},
     isContextLost: () => false,
     _counts: () => ({ progs, vaos, bufs, texs, fbos }),
   };

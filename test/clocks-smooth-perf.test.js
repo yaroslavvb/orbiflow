@@ -182,6 +182,7 @@ function makeWebGL2Mock(extra = {}) {
     uniformMatrix3fv: () => {},
     drawArrays: (_mode, _first, count) => { draws.push({ fbo: boundFbo, scissorOn, scissor: lastScissor, count }); },
     drawArraysInstanced: (_mode, _first, count, instances) => { draws.push({ fbo: boundFbo, scissorOn, count, instances }); },
+    drawElementsInstanced: () => {},
     blitFramebuffer: () => {},
     fenceSync: () => ({}),
     deleteSync: () => {},

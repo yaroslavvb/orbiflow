@@ -141,6 +141,14 @@ export function wholeOf(H) {
 
 // ---- strands
 
+// What a strand was made of, beside the points the painters' curve needs: a line's two ends, a filled piece's sides. The
+// sheet of a tile (tile-sheet.js) lays a piece by them, as finely as a copy is large, where the strand's points are as
+// many for a copy of one pixel as for one of five hundred. Kept beside the strand and not on it: a strand can go to a
+// worker, and a function cannot.
+const MADE_OF = new WeakMap();
+/** [a, b] of a line, the sides of a filled piece (curveFill's), or undefined for a strand not made here. */
+export const madeOf = (strand) => MADE_OF.get(strand);
+
 /** Sample a hyperbolic geodesic segment from `a` to `b` into `steps + 1` unit hyperboloid points. */
 export function sampleHypSeg(a, b, steps = 4) {
   const ch = -mdot(a, b);
@@ -189,6 +197,7 @@ export function hypLineStrand(a, b, { look = 'edge', rib = EDGE_RIB, wmax = EDGE
     h: d / segs,
   };
   if (color) obj.color = color;
+  MADE_OF.set(pts, [a, b]);
   return Object.assign(pts, obj);
 }
 
@@ -226,7 +235,8 @@ export function laySide(pts, at, { lens, segs, step }, i) {
 
 /**
  * A filled piece, its sides any curves: sides[i] = { len, at(t) }, with at(0) the corner it starts at and at(1) the
- * corner the next side starts at (`from`, where given, is that first corner as it stands).
+ * corner the next side starts at (`from`, where given, is that first corner as it stands; `straight`: the side is a
+ * line of the plane).
  *
  * The painters lay a smooth curve through a strand's points (smooth.js: Catmull-Rom, every step taken as equally
  * long), so a side's points are not laid evenly: towards each corner they close in by a quarter at a time, down to a
@@ -252,6 +262,7 @@ export function curveFill(sides, color, flipColor = color) {
   }
   if (pts.length < 3) return null;
   for (const p of pts) if (p[2] > maxZ) maxZ = p[2];
+  MADE_OF.set(pts, sides);
   return Object.assign(pts, { open: false, look: 'fill', color, flipColor, reach: Math.acosh(Math.max(1, maxZ)), h: top });
 }
 
@@ -262,7 +273,7 @@ export function fillStrand(verts, color, flipColor = color) {
   return curveFill(verts.map((p, i) => {
     const q = verts[(i + 1) % n], d = dist(p, q), sh = Math.sinh(d);
     return {
-      len: d, from: p, point: !(sh > 0) || !Number.isFinite(sh),
+      len: d, from: p, straight: true, point: !(sh > 0) || !Number.isFinite(sh),
       at: (u) => { const w0 = Math.sinh((1 - u) * d) / sh, w1 = Math.sinh(u * d) / sh; return [w0 * p[0] + w1 * q[0], w0 * p[1] + w1 * q[1], w0 * p[2] + w1 * q[2]]; },
     };
   }), color, flipColor);
