@@ -493,6 +493,7 @@ uniform mat3 uRiemannT;
 uniform sampler2D uFarTex;     // the same cell once more, small, and edge to edge in the lattice's own two steps
 uniform float uFar;            // 1: there is one
 uniform float uOver;           // 1: the picture is laid over another canvas, and has no ground
+uniform float uShade;          // 1: the ball's shade is laid here; 0: by the shutter, on what it has exposed (FLOW_ECHART_FS)
 out vec4 o;
 ` + SRGB_GLSL + RIEMANN_GLSL + LINES_GLSL + FLAT_LAW_GLSL + FLAT_MARKS_GLSL + `
 void main() {
@@ -590,9 +591,9 @@ void main() {
     c.rgb = mix(gCol, c.rgb, edgeFade);
   }
   ${CONVERT_BAKE_SRGB_GLSL}
-  // (the shade is laid on the values as the screen has them, at rest and in a picture that goes on to the shutter, which holds
-  // light: until Tue 22 Dec 2026 the ball's dark side grew lighter by a tenth as it began to move)
-  if (globeShade != 1.0) {
+  // (the shade is laid on the values as the screen has them, in a target that holds light too: until Tue 22 Dec 2026 the ball's
+  // dark side grew lighter by a tenth as it began to move)
+  if (uShade > 0.5 && globeShade != 1.0) {
     c.rgb = uDstLinear > 0.5 ? srgbToLin(clamp(linToSrgb(c.rgb) * globeShade, 0.0, 1.0)) : clamp(c.rgb * globeShade, 0.0, 1.0);
   }
   o = vec4(c.rgb * rimCov, rimCov);

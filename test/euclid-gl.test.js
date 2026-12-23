@@ -312,6 +312,22 @@ test('createDomainGLPass renders wallpapers on proj and riemann, sets uRiemannT 
   pass.destroy();
 });
 
+// (the ball stands in its light and the pattern goes by under it: a frame that is exposed gets its shade once, after the
+// exposure. Until Tue 22 Dec 2026 the shade was in the picture that the shutter averages, and went with the pattern)
+test('the shade of Riemann\'s sphere is laid once: by the painter on a picture that stands, by the shutter on one that moves, and by the painter again where the card has no such shutter', () => {
+  resetFlags();
+  const m = makeModel(parseSignature('*632')), motion = { open: 1, gate: 0, X: { k: 0, br: 1, bi: 0 } }, ask = { kind: 'E', model: m, W: 800, H: 800, dpr: 2, scaleE: 140 };
+  for (const has of [true, false, undefined]) {
+    const gl = createTrackingGL(), handed = [], chainGL = { isReady: () => true, renderToFbo: () => true, setVisible: () => {}, applyBlurToFbo: (tex, fbo, w, h, o) => { handed.push(o); return { blurred: true }; }, ...(has === undefined ? null : { prepareChartShutter: () => has }) };
+    const pass = createDomainGLPass(gl, { id: 99 }, chainGL), shades = (more) => { handed.length = 0; assert.ok(pass.render({ ...ask, ...more }).rendered); return [gl._lastUniform('uShade')[0], handed.length ? !!handed[0].shade : null]; };
+    assert.deepEqual(shades({ chart: 'riemann' }), [1, null], 'at rest');
+    assert.deepEqual(shades({ chart: 'riemann', motion }), has ? [0, true] : [1, false], `in motion, the shutter's program ${has}`);
+    assert.deepEqual(shades({ chart: 'riemann', motion, print: 'quotient' }), has ? [0, true] : [1, false], 'a print that has a law');
+    assert.deepEqual(shades({ chart: 'riemann', motion, fluid: true, marksAlone: true }), [1, false], 'the marks alone have none');
+    pass.destroy();
+  }
+});
+
 test('createFluidGL binds Euclidean chart uniforms across all charts', () => {
   resetFlags();
   const gl = createTrackingGL();

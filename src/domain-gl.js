@@ -659,6 +659,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.uniform1f(u.uMarkArrow, marks.arrow);
     }
     gl.uniform1f(u.uOver, p.over ? 1 : 0);
+    gl.uniform1f(u.uShade, p.shadeLater ? 0 : 1);
     gl.uniform1f(u.uFar, far ? 1 : 0);
     // (a sampler with nothing of its own to read looks at the atlas, which is bound)
     gl.uniform1i(u.uFarTex, far ? 1 : 0);
@@ -830,6 +831,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       fitCanvas(wPx, hPx);
     }
 
+    // (the ball's shade stands still while the pattern goes by under it: the shutter lays it, where the card has made that program)
+    const shadeLater = !!(useBlur && echart && !alone && chainGL.prepareChartShutter && chainGL.prepareChartShutter());
+
     const fboDpr = dpr * (targetW / wPx);
     const invPxScaleX = W / targetW;
     const invPxScaleY = H / targetH;
@@ -860,7 +864,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         submitDomainEPass(whole ? printCell(opts, domain) : domain, entry, {
           cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, stereoR: Ge.stereoR,
           Rpx: Ge.Rpx, fboDpr, riemannView: Ge.riemannView, W, H, invPxScaleX, invPxScaleY,
-          Vi, dstLinear, groundLin, groundSrgb, over: alone, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
+          Vi, dstLinear, groundLin, groundSrgb, over: alone, shadeLater, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
           marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin }),
         });
         if (!targetFbo) psoWarmedE = true;
@@ -906,6 +910,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         echart,
         srcFlipY: 0,
         srcTransparent: alone,
+        shade: shadeLater,
         srcLinear: sharpSlot.sharpSrgb ? 1 : 0,
         srcW: sharpSlot.w,
         srcH: sharpSlot.h,
