@@ -1864,6 +1864,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     markDefaultFboDrawn,
     /** A frame that went to this canvas with no shutter, drawn by another pass (domain-gl.js): rest, to the soft end. */
     noteSharpFrame: resetBlurMeta,
+    /** … or exposed in the pass that drew it (the marks alone): one pass, whose moments lie as close as one likes. */
+    noteExposedFrame: () => { resetBlurMeta(); setBlurMetaFromInfo(null, 1, FLOW_MAX_TAPS); },
     clearDefaultFboDrawn,
     redraw() {
       if (!active || !inited || !ready || lost) return;

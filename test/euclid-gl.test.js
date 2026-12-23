@@ -323,9 +323,31 @@ test('the shade of Riemann\'s sphere is laid once: by the painter on a picture t
     assert.deepEqual(shades({ chart: 'riemann' }), [1, null], 'at rest');
     assert.deepEqual(shades({ chart: 'riemann', motion }), has ? [0, true] : [1, false], `in motion, the shutter's program ${has}`);
     assert.deepEqual(shades({ chart: 'riemann', motion, print: 'quotient' }), has ? [0, true] : [1, false], 'a print that has a law');
-    assert.deepEqual(shades({ chart: 'riemann', motion, fluid: true, marksAlone: true }), [1, false], 'the marks alone have none');
+    assert.deepEqual(shades({ chart: 'riemann', motion, fluid: true, marksAlone: true }), [1, null], 'the marks alone have none, and go through no shutter');
     pass.destroy();
   }
+});
+
+// (a shutter of their own read the whole screen some twenty times for a few thin lines: 15 ms of the mini's card a frame over the Clocks)
+test('the marks over another canvas are exposed in the pass that draws them: over the time that every shutter of the frame is open, the ball\'s turn, the plane\'s slide and the zoom; and a picture that stands is not', () => {
+  resetFlags();
+  const m = makeModel(parseSignature('*632')), gl = createTrackingGL(), noted = [];
+  const chainGL = { isReady: () => true, renderToFbo: () => true, setVisible: () => {}, applyBlurToFbo: () => assert.fail('no shutter of their own'), getBlurTarget: () => assert.fail('and no picture for one'), noteSharpFrame: () => noted.push('sharp'), noteExposedFrame: () => noted.push('exposed') };
+  const pass = createDomainGLPass(gl, { id: 99 }, chainGL), ask = { kind: 'E', model: m, W: 800, H: 800, dpr: 2, scaleE: 140, fluid: true, marksAlone: true };
+  const near = (got, want, what) => want.forEach((v, i) => assert.ok(Math.abs(got[i] - v) < 1e-9, `${what}: ${got} for ${want}`));
+  const still = pass.render({ ...ask, chart: 'riemann' });
+  assert.deepEqual([still.rendered, still.blurActive, gl._lastUniform('uOpen')[0]], [true, false, 0]);
+  // (a shutter open two frames covers the step the frame made, 1/60 s, as exposureSpan has it)
+  const motion = { open: 2 / 60, step: 1 / 60, X: { k: 0.3, br: 6, bi: -3 }, omega: { wx: 0, wy: 3, wz: 4, radPerSec: 5 }, zoomLog: 0.02 };
+  const ball = pass.render({ ...ask, chart: 'riemann', motion });
+  assert.deepEqual([ball.blurActive, ball.blurPasses, gl._lastUniform('uOpen')[0]], [true, 1, 1]);
+  near(gl._lastUniform('uTurn'), [0, 0.6, 0.8, 5 / 60], 'the ball\'s turn');
+  near(gl._lastUniform('uSlide'), [0.6 / 60, 6 / 60, -3 / 60, 0.02], 'the plane\'s');
+  const disc = pass.render({ ...ask, chart: 'proj', motion });
+  assert.equal(disc.blurActive, true);
+  near(gl._lastUniform('uTurn'), [0, 0, 1, 0], 'the projective disc has no ball to turn');
+  assert.deepEqual(noted, ['sharp', 'sharp', 'exposed', 'sharp', 'exposed']);
+  pass.destroy();
 });
 
 test('createFluidGL binds Euclidean chart uniforms across all charts', () => {

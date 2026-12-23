@@ -401,6 +401,12 @@ vec3 lawAt(vec2 w, vec2 dx, vec2 dy, vec2 px) {
  * the cell beyond (uMarkPen), so it is as strong round infinity as anywhere; dashes are painted on the plane. A
  * point's mark and an arrow are as large on the plane everywhere, so they grow small with their copies, and are gone
  * before they are a pixel. The shapes are the other painter's (chain-gl-shaders.js, CONE_FS).
+ *
+ * `way`: how far the pixel's place goes over the plane while the shutter is open (exposedFrom, below), nothing where it is shut or
+ * where the shutter comes after. A line's share of the pixel is then its share of that stretch, a wider box and as exact; a
+ * dash is the one that lies there as its line goes by; and a point's mark is as strong as the stretch lies in it (sweptBy),
+ * a disc of its size from where it goes as far as it is large. So the marks over another canvas are exposed in the pass
+ * that draws them, where a shutter of their own would read the whole screen some twenty times.
  */
 const FLAT_MARKS_GLSL = `
 uniform int uMarkN;           // how many families of lines, and how many points one cell of the lattice has; both 0: no marks
@@ -430,39 +436,57 @@ float markOff(vec2 p, float n, float r) {
   return length(p) * cos(b) - r * (n < 3.5 ? 1.25 : 1.08) * cos(3.14159265359 / n);
 }
 vec4 inkOver(vec4 under, vec4 ink, float cover) { float a = ink.a * cover; return vec4(ink.rgb * a, a) + under * (1.0 - a); }
-vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px) {
+// The part of a stretch (way, gone long, and a pixel, one, longer) with v in its middle that lies in the disc of the radius r about nothing.
+float sweptBy(vec2 v, vec2 way, float gone, float one, float r) {
+  vec2 e = way / max(1e-9, gone);
+  float at = dot(v, e), off = e.x * v.y - e.y * v.x, reach = 0.5 * (gone + one), chord = sqrt(max(0.0, r * r - off * off));
+  return max(0.0, min(at + reach, chord) - max(at - reach, -chord)) / (gone + one);
+}
+vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px, vec2 way) {
   vec4 c = vec4(0.0);
+  float gone = length(way);
   // (k: how many CSS px the plane's unit has here, as large as the picture's own area says; aa: and how many pixels)
   float side = sqrt(px.x * px.y), k = inversesqrt(max(1e-12, abs(dx.x * dy.y - dx.y * dy.x))), aa = k / side, crowd = smoothstep(24.0, 40.0, uMarkPen.w * k);
   for (int i = 0; i < ${MARK_FAMS}; i++) {
     if (i >= uMarkN) break;
-    vec4 fam = uMarkFam[i], way = uMarkWay[i];
-    float t = dot(fam.xy, w) + fam.z, dense = length(fam.xy), css = length(vec2(dot(fam.xy, dx), dot(fam.xy, dy)));
-    float wide = min(uMarkPen.x * dense, uMarkPen.y * css), g = max(1e-7, css * side);
+    vec4 fam = uMarkFam[i], lie = uMarkWay[i];
+    float dt = dot(fam.xy, way), t = dot(fam.xy, w) + fam.z + 0.5 * dt, dense = length(fam.xy), css = length(vec2(dot(fam.xy, dx), dot(fam.xy, dy)));
+    float wide = min(uMarkPen.x * dense, uMarkPen.y * css), here = css * side, g = max(1e-7, length(vec2(here, dt)));
     // (most pixels lie on no line)
-    if (way.w < 0.5 && abs(t - floor(t + 0.5)) >= 0.5 * (wide + g)) continue;
-    float ink = lawInk(t, wide, g), along = dot(way.xy, w);
-    if (way.z > 0.5) ink *= lawInk(along / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(vec2(dot(way.xy, dx), dot(way.xy, dy))) * side / uMarkPen.z));
+    if (lie.w < 0.5 && abs(t - floor(t + 0.5)) >= 0.5 * (wide + g)) continue;
+    float ink = lawInk(t, wide, g), da = dot(lie.xy, way), along = dot(lie.xy, w) + 0.5 * da;
+    if (lie.z > 0.5) {
+      // (part: of the open time the line is over the pixel; when: and at which moment, from the middle)
+      float part = min(1.0, (wide + here) / max(1e-9, abs(dt))), when = part < 1.0 ? (1.0 - part) * clamp((floor(t + 0.5) - t) / dt, -0.5, 0.5) : 0.0;
+      ink *= lawInk((along + when * da) / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(vec2(length(vec2(dot(lie.xy, dx), dot(lie.xy, dy))) * side, part * da)) / uMarkPen.z));
+    }
     vec4 col = uMarkInk[int(fam.w + 0.5)];
     c = inkOver(c, col, ink);
-    if (way.w > 0.5 && crowd > 0.0) {
+    if (lie.w > 0.5 && crowd > 0.0) {
       vec2 at = vec2(along - uMarkPen.w * floor(along / uMarkPen.w + 0.5), (t - floor(t + 0.5)) / dense);
-      c = inkOver(c, col, clamp(0.5 - markOff(at, -1.0, uMarkArrow * crowd) * aa, 0.0, 1.0));
+      float r = uMarkArrow * crowd, cover = clamp(0.5 - markOff(at, -1.0, r) * aa, 0.0, 1.0), swept = smoothstep(0.5, 1.5, gone / r);
+      if (swept > 0.0) cover = mix(cover, sweptBy(at, vec2(da, dt / dense), gone, 1.0 / aa, 0.38 * r), swept);
+      c = inkOver(c, col, cover);
     }
   }
+  vec2 far = vec2(dot(uInvLat.xy, way), dot(uInvLat.zw, way));
   for (int i = 0; i < ${MARK_POINTS}; i++) {
     if (i >= uMarkP) break;
     vec4 pt = uMarkPt[i];
     float raw = pt.w * k, r = max(pt.w, 0.55 / k), seen = clamp((raw - 0.25) / 0.8, 0.0, 1.0);
     if (seen <= 0.0) continue;
-    vec2 d = lat - pt.xy;
+    vec2 d = lat + 0.5 * far - pt.xy;
     d -= floor(d + 0.5);
-    vec2 v = d.x * uE1 + d.y * uE2, to = uMarkTo[i];
-    if (dot(v, v) > 4.0 * r * r + 16.0 / (k * k)) continue;
-    float off = markOff(vec2(dot(v, to), to.x * v.y - to.y * v.x), raw < 1.6 ? 0.0 : pt.z, r) * aa;
+    vec2 v = d.x * uE1 + d.y * uE2, to = uMarkTo[i], near = v + way * clamp(-dot(v, way) / max(1e-12, gone * gone), -0.5, 0.5);
+    if (dot(near, near) > 4.0 * r * r + 16.0 / (k * k)) continue;
     seen *= raw >= 1.05 ? 1.0 : 0.4 + 0.6 * seen;
-    if (uMarkInk[4].a > 0.0) c = inkOver(c, uMarkInk[4], seen * clamp(0.5 - off + 0.5 * min(1.4, max(0.35, 0.38 * raw)) * aa / k, 0.0, 1.0));
-    c = inkOver(c, uMarkInk[3], seen * clamp(0.5 - off, 0.0, 1.0));
+    float n = raw < 1.6 ? 0.0 : pt.z, off = markOff(vec2(dot(v, to), to.x * v.y - to.y * v.x), n, r) * aa, line = 0.5 * min(1.4, max(0.35, 0.38 * raw)) / k, swept = smoothstep(0.5, 1.5, gone / r);
+    vec2 cover = clamp(0.5 - off + vec2(line * aa, 0.0), 0.0, 1.0);
+    // (a disc that covers as much as the mark's own shape does)
+    float disc = r * (n < 1.5 ? 1.0 : n < 2.5 ? 0.71 : n < 3.5 ? 0.8 : n < 4.5 ? 0.86 : 0.98);
+    if (swept > 0.0) cover = mix(cover, vec2(sweptBy(v, way, gone, 1.0 / aa, disc + line), sweptBy(v, way, gone, 1.0 / aa, disc)), swept);
+    if (uMarkInk[4].a > 0.0) c = inkOver(c, uMarkInk[4], seen * cover.x);
+    c = inkOver(c, uMarkInk[3], seen * cover.y);
   }
   return c;
 }
@@ -494,8 +518,26 @@ uniform sampler2D uFarTex;     // the same cell once more, small, and edge to ed
 uniform float uFar;            // 1: there is one
 uniform float uOver;           // 1: the picture is laid over another canvas, and has no ground
 uniform float uShade;          // 1: the ball's shade is laid here; 0: by the shutter, on what it has exposed (FLOW_ECHART_FS)
+uniform float uOpen;           // 1: the shutter is open in this pass (the marks alone), and over that time
+uniform vec4 uTurn;            // the ball turns: about this way, by this angle
+uniform vec4 uSlide;           // and the plane: it turns by x, slides by yz, and the picture grows by the power w of e
 out vec4 o;
 ` + SRGB_GLSL + RIEMANN_GLSL + LINES_GLSL + FLAT_LAW_GLSL + FLAT_MARKS_GLSL + `
+// The place of the plane that stood at the point u of the ball or the disc as the shutter opened (e-chart-motion.js, chartTapPoint).
+vec2 exposedFrom(vec2 u) {
+  u *= exp(uSlide.w);
+  float r2 = dot(u, u);
+  if (r2 > 0.9994) { u *= inversesqrt(r2) * sqrt(0.9994); r2 = 0.9994; }
+  vec3 p = vec3(u, sqrt(1.0 - r2));
+  vec2 wp = uEuclidParam.x * u / p.z;
+  if (uEuclidChart == 2) {
+    p = p * cos(uTurn.w) + cross(uTurn.xyz, p) * sin(uTurn.w) + uTurn.xyz * (dot(uTurn.xyz, p) * (1.0 - cos(uTurn.w)));
+    vec3 q = uRiemannT * p;
+    wp = uEuclidParam.x * q.xy / riemannDenom(q);
+  }
+  float th = uSlide.x, c = cos(th), s = sin(th), A = abs(th) > 1e-4 ? s / th : 1.0 - th * th / 6.0, B = abs(th) > 1e-4 ? (1.0 - c) / th : 0.5 * th;
+  return vec2(c * wp.x - s * wp.y, s * wp.x + c * wp.y) + vec2(uSlide.y * A - uSlide.z * B, uSlide.y * B + uSlide.z * A);
+}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float rimCov = 1.0;
@@ -577,7 +619,9 @@ void main() {
     c.a = 1.0;
   }
   if (uMarkN + uMarkP > 0) {
-    vec4 ink = marksAt(w, lat, dx, dy, uInvPxScale);
+    vec2 way = vec2(0.0);
+    if (uOpen > 0.5) { vec2 was = exposedFrom(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / max(1e-4, uRpx)); way = vec2(dot(uVi0.xy, was), dot(uVi1.xy, was)) + vec2(uVi0.z, uVi1.z) - w; }
+    vec4 ink = marksAt(w, lat, dx, dy, uInvPxScale, way);
     if (uBakeLinear < 0.5 && ink.a > 0.0) ink.rgb = linToSrgb(ink.rgb / ink.a) * ink.a;
     c = ink + c * (1.0 - ink.a);
   }

@@ -12,7 +12,7 @@ import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-cha
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
-import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
+import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
@@ -53,6 +53,17 @@ defineFlag('domain.gl.bakeSize', 2048, { type: 'number', min: 256, max: 2048, de
 /** The side of the cell's small picture, by which the pattern goes on to the plane's infinity (bakeFar). */
 const FAR_SIZE = 256;
 const NO_GROUND = [0, 0, 0];
+/**
+ * What the flat shader is told of a frame's exposure, where it exposes by itself (exposedFrom): the ball's turn over the open time, its
+ * axis and its angle; and the plane's own turn, its slide and the zoom's logarithm. As chain-gl's shutter reads a motion
+ * (runEChartBlurPass, runPlannedBlur). null where nothing is open.
+ */
+function exposureOf(motion, onBall) {
+  const T = exposureSpan(motion);
+  if (!(T > 0)) return null;
+  const X = motion.X || {}, om = onBall ? motion.omega : null, rate = om && om.radPerSec > 0 ? om.radPerSec : 0, part = motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
+  return { turn: rate ? [om.wx / rate, om.wy / rate, om.wz / rate, rate * T] : [0, 0, 1, 0], slide: [2 * (X.k || 0) * T, (X.br || 0) * T, (X.bi || 0) * T, Number.isFinite(motion.zoomLog) ? motion.zoomLog * part : 0] };
+}
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
 
@@ -660,6 +671,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     }
     gl.uniform1f(u.uOver, p.over ? 1 : 0);
     gl.uniform1f(u.uShade, p.shadeLater ? 0 : 1);
+    gl.uniform1f(u.uOpen, p.opened ? 1 : 0);
+    if (p.opened) { gl.uniform4f(u.uTurn, ...p.opened.turn); gl.uniform4f(u.uSlide, ...p.opened.slide); }
     gl.uniform1f(u.uFar, far ? 1 : 0);
     // (a sampler with nothing of its own to read looks at the atlas, which is bound)
     gl.uniform1i(u.uFarTex, far ? 1 : 0);
@@ -815,7 +828,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     let sharpSlot = null;
     let drsScale = 1;
 
-    if (useBlur) {
+    // (the marks alone take their exposure in the pass that draws them, and go straight to the screen)
+    const opened = alone && echart && motion && motion.open > 0 ? exposureOf(motion, echart.id === RIEMANN_ID) : null;
+    if (useBlur && !alone) {
       if (typeof chainGL.getBlurTarget === 'function') {
         sharpSlot = chainGL.getBlurTarget(wPx, hPx, opts.drsTier || 0, dpr, travel);
       }
@@ -864,7 +879,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         submitDomainEPass(whole ? printCell(opts, domain) : domain, entry, {
           cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, stereoR: Ge.stereoR,
           Rpx: Ge.Rpx, fboDpr, riemannView: Ge.riemannView, W, H, invPxScaleX, invPxScaleY,
-          Vi, dstLinear, groundLin, groundSrgb, over: alone, shadeLater, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
+          Vi, dstLinear, groundLin, groundSrgb, over: alone, shadeLater, opened, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
           marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin }),
         });
         if (!targetFbo) psoWarmedE = true;
@@ -909,7 +924,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         motion: blurMotion,
         echart,
         srcFlipY: 0,
-        srcTransparent: alone,
         shade: shadeLater,
         srcLinear: sharpSlot.sharpSrgb ? 1 : 0,
         srcW: sharpSlot.w,
@@ -949,6 +963,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       }
     } else {
       noteSharp();
+      if (useBlur && opened) {
+        if (chainGL && chainGL.noteExposedFrame) chainGL.noteExposedFrame();
+        blurActive = true; blurPasses = 1; blurSteps = 1;
+      }
     }
     } finally {
       if (chainGL && typeof chainGL.endGpuFrame === 'function') chainGL.endGpuFrame();
