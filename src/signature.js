@@ -724,8 +724,10 @@ export function parseSignature(text) {
 
   // Validate half-funnels: must have exact cost > 2 and >= 3 boundary pieces/cones
   if (halfFunnels > 0) {
-    const pieces = halfFunnels + totalCorners + 2 * orders.length + 2 * cross + 4 * handles + 2 * funnels + 2 * (mirrors.length - 1);
-    if (cn <= 2n * cd || pieces < 3) {
+    // (the page's surface with half-funnels is a polygon of mirrors and half waists, tree.js: with a cone point beside it nothing
+    //  could be built, and a handle, a crosscap, a funnel or a second mirror was left out without a word)
+    if (orders.length || handles || cross || funnels || mirrors.length > 1) return { error: 'a mirror with half-funnels (|) stands alone on this page: try *|*|* or *3|*' };
+    if (cn <= 2n * cd || halfFunnels + totalCorners < 3) {
       return { error: `${sigTextOf(draft)} has too few half-funnels or corners (cost must exceed $2): try *|*|* or *3|*` };
     }
   }

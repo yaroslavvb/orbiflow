@@ -12,6 +12,7 @@ import { scene, rims } from '../src/pattern.js';
 import { printOf, CELL_PRINTS, rippleStep } from '../src/prints.js';
 import { sizesFor, polysFor, framesOf, retie } from '../src/commas.js';
 import { rng } from './support.js';
+import { parseSignature, makeModel } from '../src/model.js';
 
 const FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 const modelOf = (st) => ({ kind: 'H', st, geo: geometry(st) });
@@ -224,4 +225,14 @@ test('elementary hyperbolic 2-funnel cylinders: ff, f*, f× deck groups, funnelA
     assert.ok(sz.length >= 1 && pl.length >= 1 && fr.length >= 1);
     assert.ok(Array.isArray(retie(m, m, [0])));
   }
+});
+
+test('a bar beside anything but its own mirror is refused in words, and what has a mirror alone opens', () => {
+  // (3*|* threw as it was built, and was answered "Cannot read properties of undefined"; o*|*|* was drawn as *|*|*, with no handle)
+  for (const s of ['3*|*', '2*|*2', '22*|*', '3*|*|*', 'i*|*|*', '3**|*', 'f*|*', 'o*|*|*', 'x*|*|*', '**|*', '*2|*|**']) {
+    const r = parseSignature(s);
+    assert.match(r.error || `read as ${JSON.stringify(r)}`, /stands alone on this page/, s);
+  }
+  for (const s of ['*|*|*', '*3|*', '*2|*2|*2', '*|*2|*3', '*|*|*|*']) assert.equal(makeModel(s).st.mirrorDouble, 'half-funnel', s);
+  assert.match(parseSignature('*|*').error, /too few/);
 });

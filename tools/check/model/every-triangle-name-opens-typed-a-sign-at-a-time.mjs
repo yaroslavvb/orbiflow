@@ -35,6 +35,10 @@ section('opening 777, 999 and the other names of cone points (Hub #507): each is
       said.push(text);
     }
     ok(said.join(' ') === '9 99 999', 'typing 9, 99, 999 opens each of the three', `(${said.join(' ')})`);
+    // (and a name that the page cannot open is refused in its own words: 3∗|∗ was answered "Cannot read properties of undefined")
+    await P.fill('#custom-in', '3*|*'); await waitFrames(P, 2);
+    const why = await P.evaluate(() => ({ text: document.getElementById('custom-pop').textContent, shown: !document.getElementById('custom-pop').hidden, k: window.orbiflow.state().address.split('&')[0] }));
+    ok(why.shown && /half-funnels/.test(why.text) && why.k === 'k=999', '3∗|∗ is refused in words, and 999 stays', `("${why.text}")`);
     await ctx.close();
   }
 
