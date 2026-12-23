@@ -147,6 +147,7 @@
     "src/fidelity.js": "meters",
     "src/figure-cut.js": "sphere3d",
     "src/figure-homes.js": "sphere3d",
+    "src/figure-hoops.js": "sphere3d",
     "src/figure-layout.js": "sphere3d",
     "src/figure-plate.js": "sphere3d",
     "src/figure-pop.js": "scrolls",
