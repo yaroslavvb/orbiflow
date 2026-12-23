@@ -26294,6 +26294,7 @@ His answer to the report on the refactor (the entry of Tue 22 Dec, 15:50, Hub #5
 
 - **Play keeps to its line.** After some hundred seconds along a mirror or a handle it left it for good. It repeated one step, and in the hyperbolic plane two lines that differ in the last digit run apart. Now it takes its line again from the group at every wall ([`course.js`](mini/camera/course.js)).
 - **Play neither races nor breaks.** After eight long drags one way it went 600 px a picture, and after eighteen the picture was gone until R. It still followed the copy of its path from which he had started. Now it goes over to a copy near the view that leads the same way, and slows down where all are far, as in a funnel. 24 surfaces of the catalog also opened too fast, ooooooo at 17 times the pace it has now. The other 102 open as before.
+- **On typed names too** (the same morning, `fd7e16e9`). A sweep over random names found what the catalog had not shown: mirrors of long polygons, as `*99999`, still left their line after some 20 seconds, and with Play and a hand 10 of 464 names could break the picture. Now 144 mirrors of 48 polygons keep to the walls for six minutes and no picture of 313 names breaks. In cells that reach further than about eight units from their middle a mirror can still leave its line, because a double has no more digits there.
 - **No blank picture up a cusp.** Along 14 mirrors, as those of `*iii`, the view ran up the cusp, and at 8 times the pace the picture was gone in two seconds. Play turns back there. By hand it took 16 to 19 long drags one way on 24 surfaces. The hand now stops six units beyond the corners of a cell.
 - **Names open, or say why not.** A corner at infinity beside a handle, a cone or a second crown did not open, as in `o69*i`. That was one in thirty of the names tried. A few very large ones opened with a wrong cell and said nothing. A cell is measured now, by the area that its name costs, and what is too large or too far out says so. `if` says that there is no such tube.
 - **G, R and Space work after a click on a button.** The mouse used to leave the keyboard on the button.
@@ -26325,3 +26326,35 @@ By principle:
 **Not tried.** His iPad, his phones and Safari itself.
 
 **Waiting for his look** · in Chrome on the M5, with Play on for some minutes: [∗642 along a mirror](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&dir=mirror.0&play=1), [∗iii along a mirror that runs up a cusp](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*iii&print=clocks&dir=mirror.0&play=1&rate=8) and [ooooooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooooooo&print=clocks&play=1).
+
+## Wed 23 Dec 2026, 09:26, typed · n-1223-092600-1 · Orbiflow Mini: no ghosts in a fast scroll · Hub #541
+
+<!-- orbiflow-report jerk 2026-12-23T09:26:00-08:00 39235 0e0bfacc -->
+> When I'm scrolling fast using my trackpad, I'm seeing ghosting.
+
+*"Double-check that motion blur implementation is correct for jets. When I'm scrolling fast using my trackpad, I'm seeing ghosting. After that, do a pass for the other kinds. Also, match the interface, like the group catalog selector, to the full version."* The interface is the next entry.
+
+**Telemetry.** Episode 39235 (M5 Max · Chrome · `0e0bfacc`, ∗642 in Jets on the disc, 1572 × 934 at 2): 654 moving pictures of a trackpad scroll, up to 439 px from one to the next, with a blur of up to 811 px made of six instants. The page reported a complete blur. Its probe had never gone past 30 px a picture.
+
+**Class.** Every print and every chart, scrolled, turned, zoomed and under Play, at the speeds that his hand reaches.
+
+**Cause.** A picture draws a few instants of its exposure, and a second pass closed the gaps between them. At his speed a gap was 135 px long, and the pass smeared each point along a straight line of one length. In a chart of the hyperbolic plane or the sphere a point goes along an arc, faster here and slower there. So the smears did not meet, and dark gaps stood between six copies. Besides, a scroll moved the plane by the rule of a finger, which leaps near the rim: 430 px went 4.6 units, and 445 px went 1.1.
+
+**Built.**
+
+- **The blur follows the real way of every point** ([`smear.js`](mini/render/smear.js)). Each pass takes the mean of three places on that way, back and forth, and the next pass that of three such means, three times as far apart. Up to six passes leave no two places more than two pixels apart. The full app does the same with two or three passes of more places.
+- **Five instants in place of six**, where the light of the exposure bends, each fading into the next.
+- **A scroll twice as long goes twice as far**, as in the full app.
+
+**The other kinds.** Clocks, Pebbles and Quotient had the same fault, for the pass is one for all. 81 cases, each beside the same picture made of 63 exact instants: the error is lower in every one. Some at 200 px a picture, in pixels of a thousand that are more than 16 levels off: Jets 18.9 before and 0.3 now, Clocks 9.9 and 0.1, Pebbles 18.7 and 1.0, Quotient 7.6 and 0. The worst is Jets on the stereographic sphere, 44 and 29, where most of the picture comes in from past the edge of the screen.
+
+**How it was checked.** The probe of the exposure goes through all twelve charts at 100 to 300 px a picture, and the page of before fails it. The other five probes, and Safari's engine on the M5. 113 unit tests.
+
+By principle:
+
+- 0 and 1. Four prints, twelve charts, four hands.
+- 3. One shutter: the length of the exposure and its light are as they were.
+- 8. At the size of his laptop a picture of such a scroll takes 3.2 ms of the graphics card where it took 3.6, and a slow one 1.1 as before. In Peirce's chart it takes more, 5.1 where it took 3.5.
+- 10. The report said that the blur was complete, because nothing measured it. Now the probe does, at his speeds.
+
+**Not tried.** His own trackpad, his iPad, his phones and Safari itself. **Waiting for his look** · in Chrome on the M5, scrolled as fast as he likes: [∗642 in Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1), [Clocks](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=clocks), [Pebbles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=pebbles) and [Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient).
