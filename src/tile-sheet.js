@@ -162,12 +162,25 @@ function pieceOf(sides, ink, flip) {
   }
   const n = P.length;
   if (n < 3) return null;
+  if (clockwise(P)) return pieceOf(turnedRound(sides), ink, flip);
   // (convex: the triangles from one corner to every side it is not on)
   const T = [];
   for (let i = 1; i + 1 < n; i++) T.push(0, i, i + 1);
   evenIn(T, P);
   return { P, rim, T, ink, flip };
 }
+
+/** Does the outline run clockwise, seen from above? On Klein's disc, where the plane's lines are straight. */
+function clockwise(P) {
+  let area = 0;
+  for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; area += (p[0] * q[1] - q[0] * p[1]) / (p[2] * q[2]); }
+  return area < 0;
+}
+/**
+ * The same outline the other way round. The Pants' cross cuts lay mirror images of their tiles, and those pieces come clockwise.
+ * Evened as it came, such a piece had triangles that lay over its neighbours, and its soft edge lay within it.
+ */
+const turnedRound = (sides) => sides.map((s) => ({ ...s, from: s.at(1), at: (t) => s.at(1 - t) })).reverse();
 
 /** Is d under the plane through a, b and c, which run anticlockwise seen from above, by more than rounding? */
 function under(a, b, c, d) {

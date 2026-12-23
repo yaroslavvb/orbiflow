@@ -19,9 +19,12 @@ const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_
 /** One of every kind of surface these layers are laid on: triangles, mirrors, handles, crosscaps, cusps, open ends, a mirror with corners, the famous shapes. */
 const QUOTIENTS = ['*842', '*237', '444', '3333', 'oo', 'oooo', 'ooooooo', '*2223', '4*3', 'xxx', '22f', 'fff', '23i', 'iii', 'oiii'];
 const PANTS = ['237', 'ooo', '3333', 'fff', '23i', '*2223'];
+/** Cuts that bring mirror images of tiles, whose pieces come clockwise. */
+const CROSS = ['ooo', '3333', '22ii', 'off'];
 
 const layers = [...QUOTIENTS.map((sig) => [`the Quotient of ${sig}`, () => subtilingOf(makeModel(sig))]), ['the Quotient at Klein\'s shape', () => subtilingOf(decode(KLEIN))],
-  ...PANTS.map((sig) => [`the Pants of ${sig}`, () => pantsOf(makeModel(sig), 'own')])];
+  ...PANTS.map((sig) => [`the Pants of ${sig}`, () => pantsOf(makeModel(sig), 'own')]),
+  ...CROSS.map((sig) => [`the Pants of ${sig}, cut across`, () => pantsOf(makeModel(sig), 'cross')])];
 const sheets = new Map(layers.map(([name, make]) => { const entries = make(); return [name, { entries, sheets: Array.from(entries, (e) => (e && e.length ? sheetOf(e) : null)) }]; }));
 const each = (f) => { for (const [name, { sheets: list }] of sheets) list.forEach((s, k) => { if (s) f(s, `${name}, entry ${k}`); }); };
 
@@ -70,6 +73,17 @@ test('the triangles of a piece are the piece, at every fineness', () => {
         for (const e of p.rim) assert.ok(l === 0 || e.len * (e.t1 - e.t0) <= (s.longest / 2 ** l) * (1 + 1e-6), `${name}, level ${l}: a chord of ${e.len * (e.t1 - e.t0)}`);
       }
     }
+  });
+});
+
+test('a piece that comes clockwise is laid as any other: its triangles all run one way, and cover it once', () => {
+  const at = (p) => [p[0] / p[2], p[1] / p[2]];                     // (Klein's disc: a side is straight there)
+  let come = 0;
+  for (const { entries } of sheets.values()) for (const e of entries) for (const q of e || []) if (q.look === 'fill' && q.reduce((sum, p, i) => sum + turned([[0, 0], at(p), at(q[(i + 1) % q.length])]), 0) < 0) come++;
+  assert.ok(come > 20, `${come} pieces come clockwise: the rule is asked where it bites`);
+  each((s, name) => {
+    levelMesh(s, 0);
+    for (const p of s.pieces) if (s.straight) for (let k = 0; k < p.T.length; k += 3) assert.ok(turned([at(p.P[p.T[k]]), at(p.P[p.T[k + 1]]), at(p.P[p.T[k + 2]])]) > -1e-12, `${name}: a triangle lies turned`);
   });
 });
 
