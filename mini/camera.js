@@ -1,9 +1,10 @@
 // Where the viewer stands, and the way that the view came since the last picture.
+import { courseOf, headingOf } from './camera/course.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { I3, ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, sum } from './math.js';
+import { ORIGIN, apply, bearingOf, clamp, minus, mix, mul, sum } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -11,16 +12,6 @@ import { shutter } from './shutter.js';
 function openingOf(scene, v) {
   const frame = (v && scene.savedView(v.numbers, v.turned)) || scene.opening;
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
-}
-
-// The selected path as the viewer sees it. A bearing is fixed to the view,
-// any other path to the tiling. Carry over only what its motion changes, or
-// the rounding that many drags leave in the course would add to every step.
-function headingOf({ path, scene }, course) {
-  if (path.bearing != null) return path.motion;
-  const back = scene.G.inverse(course);
-  const change = (seconds) => minus(path.motion(seconds), I3);
-  return (seconds) => sum(I3, compose(back, change(seconds), course));
 }
 
 // What takes one view to another. The point q of the model that the lens shows now
@@ -52,13 +43,24 @@ function travel({ lens: [cx, cy, radius], old, back }, { edge, toModel, fromMode
   return ways.sort((a, b) => a - b)[Math.floor(0.8 * ways.length)] ?? 0;
 }
 
+// Up a cusp or out in a funnel a step can take the view further and further from its
+// cell. Tell when it gets there, past so many units beyond the corners.
+function sinks({ G, center, reach }, from, to, units) {
+  const depth = (M) => G.dist(center, apply(M, ORIGIN)) - reach;
+  return depth(to) > Math.max(units, depth(from));
+}
+// The hand has to stop before the numbers of a picture fail, after some fifteen units.
+// Play turns back where there is little left to see.
+const fence = { hand: 6, play: 2 };
+
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Zoom and pan belong to the lens.
-// The course is the same view measured from the selected path. Neither a wall
-// crossing nor a step along that path changes it, only the hand and a bearing do.
+// The course is the same view measured from the copy of the path that Play follows,
+// and the way is −1 while Play goes back along it.
 export function camera(canvas, state, changed) {
   const blur = shutter();
   let pose;
+  let followed; // the path of that course, or null once the view has gone elsewhere
   let move;
   let size;
   let unit;
@@ -93,9 +95,11 @@ export function camera(canvas, state, changed) {
       copy: identity.with(3, scene.G.hand(matrix)),
       zoom: zoom ?? fit,
       pan: pan ?? [0, 0],
+      way: 1,
       ...saved,
     };
     pose.course = pose.matrix;
+    followed = null;
     resize();
     fitZoom();
     changed('reset');
@@ -110,6 +114,7 @@ export function camera(canvas, state, changed) {
     const at = (t) => step(before(t), t);
     const end = at(1);
     if (![...end.matrix, ...end.pan].every(Number.isFinite)) return;
+    if (sinks(state.scene, start.matrix, end.matrix, fence.hand)) return;
     move = { action, ...move, at, end };
   }
   function transform(at, action) {
@@ -139,9 +144,16 @@ export function camera(canvas, state, changed) {
     };
     edit(magnify, 'zoom');
   }
+  // The way along the path from here. Look for its copy again when a wall or the hand
+  // came between.
+  function heading() {
+    if (followed !== state.path) pose.course = courseOf(state, pose);
+    followed = state.path;
+    return headingOf(state, pose.course);
+  }
   // Where the path leads from the middle of the view, or null if it only turns there.
   function bearing() {
-    const [x, y] = apply(headingOf(state, pose.course)(0.001), ORIGIN);
+    const [x, y] = apply(heading()(0.001 * pose.way), ORIGIN);
     return Math.hypot(x, y) < 1e-8 ? null : bearingOf([x, y]);
   }
 
@@ -152,9 +164,9 @@ export function camera(canvas, state, changed) {
     const { scene, chart } = state;
     if (move) lastInput = now;
     else if (state.playing && !navigating && now - lastInput > 100) {
-      const along = headingOf(state, pose.course);
-      const seconds = dt * exactRate(state.rate);
-      const at = (t) => along(t * seconds);
+      const along = heading();
+      const at = (t) => along(t * dt * exactRate(state.rate) * pose.way);
+      if (sinks(scene, pose.matrix, mul(pose.matrix, at(1)), fence.play)) pose.way *= -1;
       if (state.path.bearing != null) transform(at, 'play');
       else edit((p, t) => ({ ...p, matrix: mul(p.matrix, at(t)) }), 'play');
     }
@@ -163,6 +175,7 @@ export function camera(canvas, state, changed) {
     if (move) {
       blur.record({ at: move.at, pixels: step, instants });
       pose = fold(scene, state.tc, move.end);
+      if (move.action !== 'play' || pose.copy !== move.end.copy) followed = null;
       changed(move.action);
       move = null;
     } else blur.record(instants && { at: () => pose, pixels: 0, instants });

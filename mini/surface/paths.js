@@ -52,8 +52,10 @@ export function pathsOf(scene) {
     } else {
       const id = type === 'slide' && sig.includes('o') ? 'handle' : type;
       const name = id[0].toUpperCase() + id.slice(1) + ' ' + g.name;
+      // Go twice the length of a mirror. One that runs up a cusp has none. Go along it
+      // as fast as along a bearing.
       const { from, to } = walls[g.wall];
-      const span = from && to ? G.dist(from, to) : radius;
+      const span = from?.ideal || to?.ideal ? 2 * radius : from && to ? G.dist(from, to) : radius;
       add(id, name, axisFrame(scene, g), G.slide, length ?? 2 * Math.min(span, 4 * radius), i);
     }
   });

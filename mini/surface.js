@@ -26,6 +26,7 @@ export function surface(text) {
   // Features are numbered, and also seen from the cell.
   const features = rest.features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) }));
   const distances = cell.walls.length ? cell.walls.map((w) => w.distance) : [1];
+  const corners = cell.vertices.filter((v) => !v.ideal).map((v) => cell.G.dist(cell.center, v));
   const scene = {
     ...rest,
     ...cell,
@@ -34,6 +35,7 @@ export function surface(text) {
     cost,
     inradius: Math.min(...distances), // to the nearest wall
     radius: total(distances) / distances.length, // to the walls, on average
+    reach: Math.max(0, ...corners), // to the farthest corner that is not at infinity
     features,
     generators,
     group,
