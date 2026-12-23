@@ -286,11 +286,13 @@ export function evenWithin(ring) {
   const X = ring.map((r) => r[0]), Y = ring.map((r) => r[1]), A = ring.map((r) => r[2]), C = ring.map((r) => r[3]), n = X.length;
   /** tan of half the angle two places are seen under (below 0 where the ring bows in and is seen from behind) */
   const seen = (ax, ay, ra, bx, by, rb) => (ra * rb - ax * bx - ay * by) / (ax * by - ay * bx || 1e-300);
+  // (asked by every point of the sheet, of every place of the ring: Math.hypot is ten times a square root's work, for a last digit)
+  const far = (x, y) => Math.sqrt(x * x + y * y);
   return (P, out) => {
     const x = P[0] / P[2], y = P[1] / P[2], lx = X[n - 1] - x, ly = Y[n - 1] - y;
-    let tx = X[0] - x, ty = Y[0] - y, rt = Math.hypot(tx, ty), was = seen(lx, ly, Math.hypot(lx, ly), tx, ty, rt), W = 0, a = 0, b = 0;
+    let tx = X[0] - x, ty = Y[0] - y, rt = far(tx, ty), was = seen(lx, ly, far(lx, ly), tx, ty, rt), W = 0, a = 0, b = 0;
     for (let i = 0; i < n; i++) {
-      const j = i + 1 < n ? i + 1 : 0, nx = X[j] - x, ny = Y[j] - y, rn = Math.hypot(nx, ny), now = seen(tx, ty, rt, nx, ny, rn), w = (was + now) / Math.max(1e-300, rt);
+      const j = i + 1 < n ? i + 1 : 0, nx = X[j] - x, ny = Y[j] - y, rn = far(nx, ny), now = seen(tx, ty, rt, nx, ny, rn), w = (was + now) / Math.max(1e-300, rt);
       W += w; a += w * A[i]; b += w * C[i];
       tx = nx; ty = ny; rt = rn; was = now;
     }
