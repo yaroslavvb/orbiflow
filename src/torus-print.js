@@ -13,6 +13,8 @@ import { radialParam } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
 import { density } from './browser.js';
 import { engineDraws } from './print-kinds.js';
+import { skinPrint } from './skin-print.js';
+import { inv3, mul3 } from './gl-math.js';
 
 // True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
 // so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
@@ -57,20 +59,39 @@ function periodCell(model, print) {
   const k = model.euclid ? model.st.key : '2222';
   const key = `${k}|${print}|${a[0]},${a[1]}|${b[0]},${b[1]}|${V[0]},${V[1]},${V[2]},${V[3]},${V[4]},${V[5]}|${model.st.len ?? ''}|${model.st.tw ?? ''}`;
   // Inverse basis, for un-shearing the flat parallelogram into a UV tile.
-  return { basis: [ax, ay, bx, by], inverse: [by/det, -ay/det, -bx/det, ax/det], span, key };
+  // home: from the tile's UV to the model's own plane, for a print that is a rule (skin-print.js).
+  return { basis: [ax, ay, bx, by], inverse: [by/det, -ay/det, -bx/det, ax/det], span, key,
+    home: mul3(inv3(V), [ax, bx, -(ax+bx)/2, -ay, -by, (ay+by)/2, 0, 0, 1]) };
 }
 
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
 export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange }) {
-  let tile, ctx, shape = null, cell = null, shapeView = null, journey = null, zoom = 1;
+  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, journey = null, zoom = 1, rule = null;
+  /** The Quotient and the Pants are worn as a rule (skin-print.js), which the stage asks for each of its own pixels: nothing is
+   *  drawn off the screen for them. The rule is the one of now: the theme, the Pants' cut and the sliders each make another. */
+  function dress() {
+    const print = page.print;
+    rule = cell && print.torusMode && print.torusMode !== 'plane' ? skinPrint(page.view.m, print.kind, { cut: print.cut, dark: isDark() }) : null;
+    stage.setSkin?.(rule, cell?.home ?? null);
+    return !!rule;
+  }
   function updateRoll() {
     const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale };
     stage.setTorusUnfold?.(shape ? { ...frame, shape } : journey && cell ? frame : null);
   }
   function unfold(frame) {
     journey = frame;
+    if (frame && rule) standShape();
+    updateRoll();
+  }
+  /** The shape as the pattern stands now: its way ends at the pattern's own view, and a print that is a rule is told in the frame of the pair of pants the view stands on. */
+  function standShape() {
+    const model = page.view.m;
+    if (!shape || !cell?.disc || model.st.view === shapeView) return;
+    if (!rule || journey || model.st.root !== shapeRoot) shape = printedUnfold(model, cell);
+    shapeView = model.st.view; shapeRoot = model.st.root;
     updateRoll();
   }
   function reset(mode, patZoom) {
@@ -78,13 +99,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model);
     const printKind = page.print.kind;
     const discShape = isDiscShape(id);
-    const ra = (id === 'double' || id === 'triple') && radialViewDraws(printKind) ? radialParam('equi') : 0;
+    const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() });
+    const ra = !ruled && (id === 'double' || id === 'triple') && radialViewDraws(printKind) ? radialParam('equi') : 0;
     const useEqui = ra > 0 && fitsEqui(model, ra);
     cell = discShape ? (useEqui ? { disc: true, reach: ra } : { disc: true }) : id ? periodCell(model, printKind) : null;
     shape = cell ? printedUnfold(model, cell) : null;
-    shapeView = model.st?.view;
+    shapeView = model.st?.view; shapeRoot = model.st?.root;
     updateRoll();
-    if (!cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; return; }
+    if (dress() || !cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; }
+    if (!cell || mode !== 'paint') return;
     disc.setChart(useEqui ? 'equi' : cell.disc ? 'disc' : 'plane', 0);
     // The off-screen stage is square. Leave a gutter on every side.
     disc.setZoom(cell.disc ? 1 : 4.7 / (cell.span * disc.cellScale));
@@ -100,20 +123,17 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const next = periodCell(page.view.m, page.print.kind);
     return next && next.key !== cell.key;
   }
-  function paint() {
-    if (!cell || page.print.torusMode !== 'paint') return;
+  /** The print is put on the surface: as the rule it is, or as the picture the Pattern has just drawn (drawn). */
+  function paint(drawn = true) {
+    if (!cell || page.print.torusMode !== 'paint' || !(rule || drawn)) return;
     if (stale()) {
       reset(page.print.torusMode, zoom);
       onCellChange?.();
       return;
     }
     // A slide of the pattern moves the disc under the coat: read it from where it stands now, in this same frame.
-    const model = page.view.m;
-    if (cell.disc && model.st.view !== shapeView) {
-      shape = printedUnfold(model, cell);
-      shapeView = model.st.view;
-      updateRoll();
-    }
+    standShape();
+    if (rule && dress()) return;
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
     if (fluidCell()) {
@@ -168,5 +188,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (!cell || page.print.torusMode !== 'paint') return '';
     return cell.disc ? (cell.reach !== undefined ? 'equi' : 'disc') : 'plane';
   }
-  return { reset, paint, unfold, chart, get fluidCell() { return fluidCell(); }, get tiled() { return journey?.tile === 1; } };
+  return {
+    reset, paint, unfold, chart,
+    get fluidCell() { return fluidCell(); },
+    get tiled() { return journey?.tile === 1; },
+    /** The print is worn as a rule: the Pattern need not be drawn for it. */
+    get ruled() { return !!rule && page.print.torusMode === 'paint'; },
+  };
 }

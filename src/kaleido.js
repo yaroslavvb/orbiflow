@@ -129,7 +129,7 @@ function flatSpec(model) {
     const mo = pillowOf(st), s = st.tw * mo.L, f = st.pair[0];
     return {
       key: '2222', feats: 4, base: flatBase('2222', null), A: [mo.L / 2, s, 0, mo.h], exact: Math.abs(mo.L / 2 - mo.h) < 1e-9 && Math.abs(s) < 1e-9,
-      anchor: f, band: null, copies: latticeCopies([[0, 0]], [2, 0], [0, 2]), home: [0, 0], local: (p) => p, flipped: false, reach: 3.2, domain: AREA,
+      anchor: f, band: null, copies: latticeCopies([[0, 0]], [2, 0], [0, 2]), home: [0, 0], local: (p) => p, flipped: false, reach: 3.2, domain: AREA, v1: [2, 0], v2: [0, 2],
     };
   }
   if (st.rosette) return null;
@@ -151,7 +151,7 @@ function flatSpec(model) {
     const sites = d.pointSites.filter((s) => s.f === fPoint), s0 = sites[0], F = frame2(cur.pointSites.find((s) => s.f === fPoint));
     return {
       key, feats: d.features.length, base, A, exact, anchor: fPoint, band: null, copies: latticeCopies(sites.map((s) => [s.x, s.y]), d.v1, v2), home: [s0.x, s0.y],
-      local: (p) => toFrame2(F, p), flipped: !!s0.flip, reach, domain,
+      local: (p) => toFrame2(F, p), flipped: !!s0.flip, reach, domain, v1: d.v1, v2,
     };
   }
   // no point to stand on: a mirror, a glide line or an open end, and the half of its strip on its own side
@@ -161,7 +161,7 @@ function flatSpec(model) {
   return {
     key, feats: d.features.length, base, A, exact, anchor: fBand, copies: null, home: [b0.x, b0.y],
     band: (p) => { const q = toFrame2(F0, p); return Math.abs(q[0]) <= b0.span / 2 + TOL && q[1] >= -TOL && q[1] <= BAND_REACH[key] + TOL; },
-    local: (p) => toFrame2(F, p), flipped: !!b0.flip, reach, domain,
+    local: (p) => toFrame2(F, p), flipped: !!b0.flip, reach, domain, v1: d.v1, v2,
   };
 }
 /** The points and their images by the lattice near the first of them. */
@@ -346,6 +346,16 @@ const PALETTE0 = [['#4A89B8', '#1F5580'], ['#44A08C', '#1D6B5B']];
 /** The layer's strands on a flat or a round model, an entry for each feature; null where there is none to lay. */
 export function kaleidoOf(model, palette = PALETTE0) {
   return built(model, palette);
+}
+/**
+ * The bigger group as numbers, for one who folds a point home and lays no piece (skin-print.js): its piece, in the model's
+ * own frame at the shape it opens in; and on a flat model which sides of the piece are mirrors, the stretch A from there
+ * to the shape it stands in, and two translations of the surface there (a frieze has one). null where there is none.
+ */
+export function kaleidoGroup(model) {
+  if (model.kind === 'S') return { tri: roundBase(model.st.spec, sceneSphere({ ...model.st, view: I3 })).tri };
+  const spec = model.kind === 'E' ? flatSpec(model) : null;
+  return spec && { poly: spec.base.poly, mirrors: spec.base.mirrors, A: spec.A, v1: spec.v1, v2: spec.v2 };
 }
 /** What the layer is on a flat or a round model, for the page's state and its list; null where there is none. */
 export function kaleidoInfo(model) {

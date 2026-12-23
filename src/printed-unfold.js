@@ -47,7 +47,8 @@ export function printedUnfold(model, cell) {
     if (!domain) return null;
     const view = inv(domain.camera), mesh = disc.meshOf(domain);
     let copies, flat = disc.book ? null : mesh.at(0);
-    return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
+    // (home: from the disc of the mesh's uv to the model's home frame, for a print that is a rule: skin-print.js)
+    return { id, mesh, view, home: inv(domain.view), camera: tile => discView(view, ease((tile - 0.8)/0.2)),
       get copies() { return copies ??= disc.copiesOf(model, domain); },
       get flat() {
         if (!flat) {
@@ -63,13 +64,13 @@ export function printedUnfold(model, cell) {
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
   const view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], model.st.view);
-  if (id === 'pillow') return { id, ...createPillow(model), view };
+  if (id === 'pillow') return { id, ...createPillow(model), view, home: I3 };
   const cylinder = createCylinder(model);
   // Once flat, every strip copy is affine. Four corners suffice even
   // during the projected half-turn about a mirror.
   const { uv } = cylinder.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
   const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...cylinder, view, flat };
+  return { id, ...cylinder, view, flat, home: I3 };
 }
 
 // Read each copy where it will land, including its colour and time phase.

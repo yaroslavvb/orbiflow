@@ -40,7 +40,7 @@ import { QUOTIENT_PALETTE } from './quotient-palette.js';
 export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE, SUB_EDGE_RIB, SUB_EDGE_WMAX };
 
 /** A seam, the side a hexagon shares with its own mirror image. */
-const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
+export const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
 
 const thinLine = (a, b, color) => hypLineStrand(a, b, { color, segs: segsOf(a, b) });
 // Use look: 'edge' so every painter mixes seam lines with edge ink (like thinLine and kaleido.js);
@@ -60,7 +60,7 @@ const endThing = (e) => (e.kind === 'cusp' ? e.X : e.kind === 'cone' ? e.P : nul
  * corner)? Then its hexagon is a triangle, the surface has no slider, and it is made of whole triangles of a mirror
  * group: { H, things, orders }. null otherwise.
  */
-function rigidTriangle(st, geo) {
+export function rigidTriangle(st, geo) {
   if (!st || !geo || st.elementary || !st.pants || st.pants.length !== 1) return null;
   const H = geo.hex[0];
   if (!H || H.flat) return null;
@@ -109,7 +109,7 @@ const unit2 = (v) => { const r = Math.hypot(v[0], v[1]) || 1; return [v[0] / r, 
  * plane: one line runs to it, in place of the three to its chord's two ends and its middle (pants.js cuts a hexagon
  * off at a chord there, to measure it; the fan runs on into the horn).
  */
-function fanRays(H, Ci) {
+export function fanRays(H, Ci) {
   const n = H.verts.length, V = H.verts.map((v) => apply(Ci, v)), rays = [];
   for (let k = 0; k < n; k++) {
     const side = H.sides.find((s) => s.from === k);
@@ -222,7 +222,7 @@ function tubeEntry(len, cells, [light, deep], waist) {
   return entryOf([...fills, ...lines].filter(Boolean));
 }
 /** How many half-strips one turn of a tube's waist holds on one side, and one copy of the tube in all. */
-const TUBE = { ff: { cells: 2, perCopy: 4 }, 'f*': { cells: 2, perCopy: 2 }, fx: { cells: 4, perCopy: 4 } };
+export const TUBE = { ff: { cells: 2, perCopy: 4 }, 'f*': { cells: 2, perCopy: 2 }, fx: { cells: 4, perCopy: 4 } };
 
 /** The layer on a bare tube, by feature: both funnels of ff (the painters lay the second turned half round), the one line of f∗ and of f×. */
 function subtilingTube(model) {

@@ -315,6 +315,8 @@ export function createPageLoop(deps) {
 
   function renderPattern() {
     if (!page.view.m) return;
+    // (the Surface wears the print as a rule, and no small pane has the pattern in sight beside it: torus-print.js)
+    if (torusPrint.ruled && !page.layout.decomposing) { page.pane.dirty2 = false; page.pane.scStale = true; return; }
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
       renderOverFluid();
     } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {
@@ -343,7 +345,7 @@ export function createPageLoop(deps) {
   // A camera-only turn can reuse the tile already uploaded.
   loop.registerStage('surface.torus', (ctx) => {
     if (!page.view.m || !paintingTorus()) return;
-    if (fstate.drewPattern2) torusPrint.paint();
+    torusPrint.paint(fstate.drewPattern2);
     renderSurface(ctx);
   }, { order: 55, perfSpan: false });
 

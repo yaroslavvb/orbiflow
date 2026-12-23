@@ -162,6 +162,15 @@ function memoOf(model) {
   return model._famous;
 }
 
+/**
+ * The group's own triangle where a model stands at a shape, for one who folds a point into it (skin-print.js): the
+ * triangle (triangleOf), its frame F, and the pair of pants in whose hexagon's coordinates F is. null at no shape.
+ */
+export function famousPlace(model) {
+  const memo = memoOf(model);
+  return memo && memo.at ? { tri: memo.at.lay.tri, F: memo.at.shape.F, root: memo.at.shape.root } : null;
+}
+
 // ---- the layer at a shape
 
 /**
