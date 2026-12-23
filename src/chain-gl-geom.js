@@ -8,7 +8,8 @@ import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
-import { KLEIN_ID } from './chart-ids.js';
+import { radialR, radialRho } from './radial-chart.js';
+import { KLEIN_ID, RADIAL_ID } from './chart-ids.js';
 
 // ---- the exposure of a moving frame
 // The contract (Sat 12 Dec 2026). A frame whose pose came from the pose of the frame drawn before it by a step shows
@@ -441,8 +442,11 @@ export function uhpMaxTravelPx(G, gW, gH, X, open) {
 }
 
 /**
- * Max screen travel (in CSS pixels) across the visible portion of the Disc or Klein chart over `open`.
+ * Max screen travel (in CSS pixels) across the visible portion of the disc, of Klein's chart or of a radial view over `open`.
  * Clips probe points to `[0, gW] x [0, gH]` so deep zoom (`Rpx >> W`) never measures off-screen rotation travel.
+ * (A radial view, radial-chart.js, by its own profile, as far as its rim: until Tue 22 Dec 2026 its way was read as the
+ * disc's, which is 0.6 of it in the middle of o2's log-radial view: the moments of its exposure stood 1.6 times as far apart
+ * as their count was made for.)
  */
 export function discMaxTravelPx(G, gW, gH, X, open) {
   if (!G || !(G.Rpx > 0) || !X || !(open > 0)) return 0;
@@ -455,7 +459,7 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
   const ay0 = Math.max(-0.96, qy0), ay1 = Math.min(0.96, qy1);
   if (ax0 > ax1 || ay0 > ay1) return 0;
   const g = genExp4(X, open);
-  const isKlein = G.chartId === KLEIN_ID;
+  const isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID;
   let best = 0;
   const probe = (qx, qy) => {
     const r2 = qx * qx + qy * qy;
@@ -463,6 +467,9 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
     let u = qx, v = qy;
     if (isKlein && r2 > 0) {
       const s = 1 / (1 + Math.sqrt(Math.max(1e-6, 1 - r2)));
+      u *= s; v *= s;
+    } else if (isRadial && r2 > 0) {
+      const r = Math.sqrt(r2), s = Math.tanh(radialRho(G.rk, G.ra, r) / 2) / r;
       u *= s; v *= s;
     }
     const nr = g[0] * u - g[1] * v + g[2], ni = g[0] * v + g[1] * u + g[3];
@@ -473,6 +480,9 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
     let x2 = u2, y2 = v2;
     if (isKlein) {
       const k2 = 2 / (1 + u2 * u2 + v2 * v2);
+      x2 *= k2; y2 *= k2;
+    } else if (isRadial) {
+      const w = Math.hypot(u2, v2), k2 = w > 1e-9 ? Math.min(1, radialR(G.rk, G.ra, 2 * Math.atanh(Math.min(w, 1 - 1e-12)))) / w : 0;
       x2 *= k2; y2 *= k2;
     }
     const dist = Math.hypot(x2 - qx, y2 - qy) * G.Rpx;

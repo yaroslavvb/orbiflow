@@ -17,9 +17,12 @@ import {
   cornerRadius, viewRadius, sightOf, funnelView, radialCurve, radialLineSeen, radialScaleAtPx, radialSeen,
 } from '../src/chart.js';
 import { RADIAL_ID } from '../src/chart-ids.js';
+import { discMaxTravelPx } from '../src/chain-gl-geom.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { areaOfState } from '../src/tree.js';
+import { psuApplyDisc } from '../src/vendor/psu.js';
+import { genExp } from '../src/vendor/motion/motion-60hz.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 const W = 1000, H = 800;
@@ -360,6 +363,26 @@ test('n-1222-125955: a radial view\'s copies are walked as far at rest as under 
   // his own view: o2 in the log-radial disc on his laptop. (The walk ended at 2.55 and the copies went out from 1.9 on, 0.87 of the radius)
   const m = makeModel(parseSignature('o2')); startRadialParams(areaOfState(m.st)); const G = chartGeom('log', 1572, 934), rim = radialSeen(G); resetRadialParams();
   assert.ok(Math.abs(rim - 2.4) < 0.01, `o2's log-radial view ends at ${rim}`);
+});
+
+test('n-1222-125955: how far a motion takes the picture in a frame is told in a radial view by its own profile', () => {
+  // (the moments of a moving frame's exposure are counted by it, chain-gl.js, blurPlanFor. Until Tue 22 Dec 2026 a radial view
+  //  was measured as Poincaré's disc: 0.6 of the way in the middle of o2's log-radial view)
+  each((chart, k, a) => {
+    for (const [kk, br, bi] of [[0, 0.8, 0], [0, 0.3, -2.2], [0.9, 0, 0], [0.4, -1, 0.6]]) for (const zoom of [1, 3]) {
+      const G = chartGeom(chart, W, H, 0, zoom), X = { k: kk, br, bi }, open = 1 / 60, went = genExp(X, open);
+      let most = 0;
+      for (let y = 4; y < H; y += 12) for (let x = 4; x < W; x += 12) {
+        const u = unproject(G, x, y); if (!u || Math.hypot(x - G.cx, y - G.cy) > 0.96 * G.Rpx) continue;
+        // (a point of the picture, and where the motion takes it: to the rim and no farther)
+        const e = psuApplyDisc(went, [u.p[0] / (1 + u.p[2]), u.p[1] / (1 + u.p[2])]), c = 2 / (1 - e[0] * e[0] - e[1] * e[1]), s = project(G, [c * e[0], c * e[1], c - 1]);
+        const far = Math.hypot(s[0] - G.cx, s[1] - G.cy), in1 = far > G.Rpx ? G.Rpx / far : 1;
+        most = Math.max(most, Math.hypot(G.cx + in1 * (s[0] - G.cx) - x, G.cy + in1 * (s[1] - G.cy) - y));
+      }
+      const told = discMaxTravelPx(G, W, H, X, open);
+      assert.ok(told > 0.85 * most && told < 1.15 * most, `${chart} at zoom ${zoom}, a motion ${JSON.stringify(X)}: ${told.toFixed(2)} px told, ${most.toFixed(2)} px gone`);
+    }
+  });
 });
 
 test('projectInto writes into the array it is handed and allocates nothing of its own', () => {

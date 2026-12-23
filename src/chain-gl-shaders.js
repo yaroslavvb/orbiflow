@@ -1211,8 +1211,16 @@ vec2 roundToW(vec2 q, float r2) {
   if (uChart == 5) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
   return q / (1.0 + sqrt(max(0.0, 1.0 - r2)));
 }
+// (a radial view's rim is a circle of the plane, and what moves comes in across it: a moment that stands past the rim, where
+//  the picture has nothing, is taken at the rim, a pixel and a half inside. Left where it stood it was dark, and the rim was
+//  dark on the side a fast slide came from, as far in as the slide went in a frame. To Tue 22 Dec 2026)
 vec2 roundFromW(vec2 w) {
-  if (uChart == 5) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
+  if (uChart == 5) {
+    float d = max(1e-7, 1.0 - dot(w, w));
+    vec2 k = radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d);
+    float held = 1.0 - 1.5 * uCssSize.y / (float(textureSize(uSrc, 0).y) * uRect.z), r = length(k);
+    return r > held ? k * (held / r) : k;
+  }
   return (2.0 * w) / (1.0 + dot(w, w));
 }
 vec2 uhpMobApply(vec4 m, vec2 z) {

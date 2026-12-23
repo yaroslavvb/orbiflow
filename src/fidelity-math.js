@@ -3,7 +3,7 @@
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject } from './chart.js';
-import { bandMaxTravelPx } from './chain-gl-geom.js';
+import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { apply } from './hyp.js';
@@ -11,7 +11,7 @@ import { smooth, turnAngle } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
-import { UHP_ID, BAND_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { UHP_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
 
 export const QUAD_VS = `#version 300 es
@@ -563,7 +563,7 @@ export function computeCameraFidelityMotion({
       if (G.chartId === UHP_ID) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
       const out = projectInto(G, apply(S, p0), [0, 0, 0]);
       if (Number.isFinite(out[0]) && Number.isFinite(out[1])) { dx = out[0] - G.cx; dy = out[1] - G.cy; }
-      const Xv = genLog(frameAccH, safeDt), hypTravelPx = G.chartId === BAND_ID ? bandMaxTravelPx(G, safeW, safeH, Xv, safeDt) : psuMaxTravel(Xv, safeDt) * effRpx;
+      const Xv = genLog(frameAccH, safeDt), hypTravelPx = G.chartId === BAND_ID ? bandMaxTravelPx(G, safeW, safeH, Xv, safeDt) : G.chartId === RADIAL_ID ? discMaxTravelPx(G, safeW, safeH, Xv, safeDt) : psuMaxTravel(Xv, safeDt) * effRpx;
       if (G.chartId === UHP_ID) {
         const eps = Math.max(0.5, 0.01 * G.S), ux = unproject(G, G.cx + eps, G.cy);
         if (ux?.p && Number.isFinite(out[0]) && Number.isFinite(out[1])) {
