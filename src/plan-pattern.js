@@ -259,12 +259,16 @@ export function* planPainter(v, phase) {
   // it at rest and in motion where no mark is shown, with the bands as wide as the other painter has them (domain-gl.js,
   // bakeField). With the marks shown it draws the motion, the marks over it (marksOverUhp), and the other one the rest:
   // that one takes four times as long for a frame of a drag there.
+  // The band rests with the painter it moves with, the marks shown or not. From its first day, Wed 16 Dec 2026, to Tue
+  // 22 Dec it rested with the other one where they were shown: ∗642's Rings lost 11 of L* across the strip in the frame
+  // in which a slide began and its Ripples gained 10, the marks' key (G) did the same to them, and two walks were made of
+  // the plane, one for each painter.
   const steadyVoronoi = v.print === 'chain' && (v.kind === 'H' || v.chart === 'plane');
   const useDomainGLNow = domainGLSupported && !strandsOnly && !onePainter && (symPainted || (steadyVoronoi
-    ? ((isDomainGLCrisp && !(v.chart === 'band' && v.marks)) || (straightRim(v.chart) && (!v.marks || !rest || movingOverlay)))
+    ? (isDomainGLCrisp || v.chart === 'band' || (isHalfPlane(v.chart) && (!v.marks || !rest || movingOverlay)))
     : (!rest && !zoomStretchedDom)
     || (movingOverlay && !zoomStretchedDom)
-    || (allowFiguredRest && isDomainGLCrisp && !(v.chart === 'band' && v.marks))
+    || (allowFiguredRest && isDomainGLCrisp)
     || (v.kind === 'E' && v.euclidChart !== 'plane')
   ));
   return done({
