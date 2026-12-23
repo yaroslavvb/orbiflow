@@ -8,6 +8,7 @@ import { VIEW_ZOOM_DETENTS, VIEW_CARD_LEAST, zoomOfSlider, sliderOfZoom, zoomTex
 import { holdOpens } from '../src/page-pops.js';
 import { PATH } from '../src/play-path.js';
 import { cardSpot } from '../src/float-place.js';
+import { createZoomRow } from '../src/view-pop-rows.js';
 
 test('the zoom\'s slider goes by doublings: as far from 1 to 2 as from 4 to 8, and back to the zoom it came from', () => {
   for (const z of [0.35, 0.5, 1, 1.37, 2, 4, 8, 16]) assert.ok(Math.abs(zoomOfSlider(sliderOfZoom(z)) - z) < 1e-9, String(z));
@@ -208,4 +209,25 @@ test('a line of a list is held as a key is: the hold answers with the line the p
   on('pointerdown', 'gray'); t.mock.timers.tick(PATH.hold + 1); on('pointerup', 'gray');
   on('pointerdown', undefined); t.mock.timers.tick(PATH.hold + 1); on('pointerup', undefined);
   assert.deepEqual(got, ['klein']);
+});
+
+test('the zoom\'s row on a surface with no picture (the bad orbifold 23) is not shown, and its slider zooms nothing', () => {
+  const part = (more) => ({ heard: {}, style: { setProperty() {} }, addEventListener(type, fn) { this.heard[type] = fn; }, setAttribute() {}, children: [], hidden: false, value: '0', min: '0', max: '0', ...more });
+  let zs = { z: 2, min: 0.35, max: 8 };
+  const by = [], card = () => { const p = { row: part(), zoomIn: part(), out: part({ textContent: '' }), ticks: part() }; return { ...p, it: createZoomRow({ ...p, zoom: () => zs, zoomBy: (d) => by.push(d) }) }; };
+  const { row, zoomIn, out, it } = card();
+  it.sync();
+  assert.equal(row.hidden, false);
+  assert.equal(out.textContent, '2');
+  zoomIn.value = String(sliderOfZoom(4)); zoomIn.heard.input();
+  assert.ok(by.length === 1 && Math.abs(by[0] - Math.log(2)) < 1e-9, `the slider zooms by ${by}`);
+  zs = null;
+  it.sync();
+  assert.equal(row.hidden, true);
+  assert.doesNotThrow(() => zoomIn.heard.input());
+  // (and on a page opened on such a surface, where the slider was never asked for anything: until Tue 22 Dec 2026 this threw)
+  const fresh = card();
+  fresh.it.sync();
+  assert.doesNotThrow(() => fresh.zoomIn.heard.input());
+  assert.equal(by.length, 1, 'and nothing is asked for where there is nothing to zoom');
 });
