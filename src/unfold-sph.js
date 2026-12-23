@@ -184,7 +184,8 @@ export function sphUnfoldKey(sig) {
   const key = 's:' + orders.join('.') + (mirrors.length ? '*' + mirrors[0].join('.') : sig.cross ? 'x' : '');
   return defOf(key) ? key : null;
 }
-export const canUnfoldSph = (key) => typeof key === 'string' && key.charCodeAt(0) === 115 && key.charCodeAt(1) === 58 && !!defOf(key) && !!sphWorld(key);
+/** (every key with a definition has its world, sphWorld, which is not made to say so: all 648 of them were tried on Wed 23 Dec 2026) */
+export const canUnfoldSph = (key) => typeof key === 'string' && key.charCodeAt(0) === 115 && key.charCodeAt(1) === 58 && !!defOf(key);
 
 // ---- polygons of the sphere ------------------------------------------------------------------------------------------
 // A convex polygon: its corners in order, counter-clockwise seen from outside, each { p, tag }: tag is of the edge
