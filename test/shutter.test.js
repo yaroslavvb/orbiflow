@@ -44,6 +44,41 @@ test('the guard: nothing is taken away while frames come on time, or late only n
   assert.equal(G.most, MOST); assert.equal(G.fine, true);
 });
 
+// (his note of Tue 22 Dec 2026, 12:04: "when I'm rotating, the surface gets pixelated a little bit … Maybe the quality could be
+// improved on my laptop": on a card of the first class a moment is drawn larger than every card had it, plan-surface.js)
+test('the guard: a moment drawn large is drawn as small as it was before any moment is taken away, and is given back last', () => {
+  const G = createGuard(), small = { K: MOST, small: true }, large = { ...small, large: true };
+  assert.equal(G.large, true);
+  for (let i = 0; i < 4; i++) G.heed(large, true);
+  assert.equal(G.large, true, 'four late frames are no card that cannot keep up');
+  G.heed(large, true);
+  assert.deepEqual([G.large, G.most, G.fine], [false, MOST, true], 'the fifth: the picture goes back to what it was, and no moment is lost');
+  for (let i = 0; i < 5; i++) G.heed(small, true);
+  assert.deepEqual([G.large, G.most], [false, MOST - 1], 'late as small as that: now a moment goes');
+  for (let i = 0; i < 300; i++) G.heed({ ...small, K: MOST - 1 }, false);
+  assert.deepEqual([G.large, G.most], [false, MOST], 'on time for a while: the moment is back, and the picture not yet');
+  let n = 0;
+  while (!G.large && n < 2000) { G.heed(small, false); n++; }
+  assert.ok(G.large && n >= 299 && n <= 301, `the large picture is tried again after as long a while (${n} frames)`);
+  // (the try fails: the next one is twice as far off)
+  for (let i = 0; i < 5; i++) G.heed(large, true);
+  assert.equal(G.large, false);
+  n = 0;
+  while (!G.large && n < 5000) { G.heed(small, false); n++; }
+  assert.ok(n >= 599 && n <= 601, `${n} frames`);
+  G.heed(large, true); G.reset();
+  assert.deepEqual([G.large, G.most], [true, MOST], 'another size of the canvas gives all of it back');
+});
+
+test('the guard: frames that are late whatever is drawn take neither the moments nor the large picture for good', () => {
+  const G = createGuard(), most = MOST;
+  // (a page held to half its rate: every frame comes two after the one before, whatever is drawn)
+  let away = false;
+  for (let i = 0; i < 400 && !away; i++) { G.heed({ K: G.most, small: true, large: G.large }, true, 2); away = G.away > 0; }
+  assert.ok(away, 'it looks away');
+  assert.deepEqual([G.large, G.most, G.fine], [true, most, true], 'and gives back what it took');
+});
+
 test('the guard: a card that cannot keep up loses a moment at a time, down to one, and never the frame', () => {
   const G = createGuard();
   // (a card on which every moment costs: six of them take three frames of the grid, one takes a frame and a third.

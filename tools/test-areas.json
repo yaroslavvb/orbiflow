@@ -455,6 +455,7 @@
     "src/plan-governor.js": "quality",
     "src/plan-pane.js": "pane",
     "src/plan-pattern.js": "pane",
+    "src/plan-surface.js": "sphere3d",
     "src/plan-views.js": "ui",
     "src/play-avoid.js": "motion",
     "src/play-blend.js": "motion",

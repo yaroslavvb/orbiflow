@@ -1,13 +1,13 @@
 // blur3.js — 3D figure motion-blur shutter (K-moment accumulation + hull motion gather).
-// Draws K camera moments through the exposure (at full size for K=1, or small <= 800 px CSS-res FBOs
-// for K>=2), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
+// Draws K camera moments through the exposure (at full size for K=1, or in small FBOs for K>=2, whose size
+// is the card's: plan-surface.js), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
 import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL, bindTex2D, setTexParams } from './gl-utils.js';
+import { momentSize } from './plan-surface.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
 export const MOST = 6;  // max moments per exposure
 export const MAX_TAPS = 32; // max gather taps per exposure
-const SMALL = 800;      // longest side of offscreen multi-moment FBOs, px
 
 /** How many half-steps cover one K-th moment's hull without chord sagitta leaving its silhouette outside waySmall. */
 export function momentHullParts(K, angleRad) {
@@ -100,6 +100,9 @@ void main() {
  *                                       the grid after it (1 on time; 2 where none is given for a late one)
  * When `late` of the last `watch` such frames came late (five of sixty: more than one in twelve), less is drawn from
  * then on:
+ *   G.large   is the picture that a moment is drawn in as large as the card is given (plan-surface.js; the frame before says
+ *             of itself that it was: large)? No, once those frames have come late: then as small as every card had it, and
+ *             only when that is late too is any moment taken away
  *   G.most    the most moments for one exposure: one fewer than the late frames had, down to 1
  *   G.fine    is a slow turn's one moment drawn as fine as the canvas? (no, once those frames have come late)
  * A frame late now and then (the machine was busy) changes nothing. What was taken away is tried again, a step at
@@ -121,10 +124,10 @@ void main() {
  */
 const SAME = 0.8;
 export function createGuard(watch = 60, late = 5, calm = 300) {
-  const G = { cap: MOST, most: MOST, fine: true, away: 0 };
-  const ring = { fine: [], small: [] }, good = { fine: 0, small: 0 }, wait = { fine: calm, small: calm };
-  // tried: the level the last try went up to (so many moments; the fine drawing), until it has held or failed
-  const tried = { fine: false, small: 0 };
+  const G = { cap: MOST, most: MOST, fine: true, large: true, away: 0 };
+  const ring = { fine: [], small: [] }, good = { fine: 0, small: 0, large: 0 }, wait = { fine: calm, small: calm, large: calm };
+  // tried: the level the last try went up to (so many moments; the fine drawing; the large picture), until it has held or failed
+  const tried = { fine: false, small: 0, large: false };
   // fall: what was allowed when less was first drawn, and how far apart the frames came then; over when the frames
   // are on time again. onTime: frames on time in a row. lookAgain: for how long the guard looks away the next time.
   let fall = null, onTime = 0, lookAgain = calm;
@@ -144,14 +147,18 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
         // (the cheapest frame there is comes late too. No nearer to its time than the frames were with everything
         // drawn? Then the moments are not what makes them late: all of it back, and look away for a while)
         if (fall && mean >= SAME * fall.mean) {
-          G.most = fall.most; G.fine = fall.fine;
+          G.most = fall.most; G.fine = fall.fine; G.large = fall.large;
           resetGuardState(true);
           G.away = lookAgain; lookAgain = Math.min(2 * lookAgain, 64 * calm);
         } else r.length = 0;
         return;
       }
-      if (!fall) fall = { most: G.most, fine: G.fine, mean };
-      if (was.small) {
+      if (!fall) fall = { most: G.most, fine: G.fine, large: G.large, mean };
+      if (was.small && was.large && G.large) {
+        if (tried.large) wait.large = Math.min(2 * wait.large, 64 * calm);
+        tried.large = false;
+        G.large = false;
+      } else if (was.small) {
         const at = Math.min(G.most, Math.max(...lateOnes.map((e) => e.k)));
         if (tried.small && at >= tried.small) wait.small = Math.min(2 * wait.small, 64 * calm);
         tried.small = 0;
@@ -161,7 +168,7 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
         tried.fine = false;
         G.fine = false;
       }
-      r.length = 0; good[kind] = 0;
+      r.length = 0; good[kind] = good.large = 0;
       return;
     }
     if (isLate) return;
@@ -177,27 +184,31 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
       if (G.most < G.cap) { G.most++; tried.small = G.most; r.length = 0; }
       else { tried.small = 0; wait.small = calm; }                         // (all of it is back and has held)
     }
+    // (and the large picture last of all, once every moment is back)
+    if (!G.large && G.most >= G.cap && ++good.large >= wait.large) { G.large = tried.large = true; good.large = 0; r.length = 0; }
+    else if (tried.large && was.large && ++good.large >= wait.large) { tried.large = false; wait.large = calm; good.large = 0; }
     if (!G.fine && was.K === 1 && ++good.fine >= wait.fine) { G.fine = true; tried.fine = true; good.fine = 0; ring.fine.length = 0; }
   };
   const resetGuardState = (keepAway = false) => {
-    ring.fine.length = ring.small.length = 0; good.fine = good.small = 0;
-    wait.fine = wait.small = calm; tried.fine = false; tried.small = 0;
+    ring.fine.length = ring.small.length = 0; good.fine = good.small = good.large = 0;
+    wait.fine = wait.small = wait.large = calm; tried.fine = tried.large = false; tried.small = 0;
     fall = null; onTime = 0;
     if (!keepAway) { G.away = 0; lookAgain = calm; }
   };
   G.reset = (n = G.cap) => {
-    G.cap = G.most = Math.max(1, Math.min(MOST, Math.round(n))); G.fine = true;
+    G.cap = G.most = Math.max(1, Math.min(MOST, Math.round(n))); G.fine = G.large = true;
     resetGuardState(false);
   };
   return G;
 }
 
 /**
- * const B = createBlur3(gl, compile);      compile(vs, fs) -> { p, u } (gl3.js)
+ * const B = createBlur3(gl, compile, { card });      compile(vs, fs) -> { p, u } (gl3.js); card: the graphics card's class
  *   B.ok                    false where it cannot be made (the figure is then drawn sharp, as before)
  *   B.small                 can a moment be drawn small? B.many: and several of them added up?
- *   B.size(w, h, cw, ch)    the canvas is w by h px (cw by ch CSS px): what is needed for that is made now, not at
- *                           the first swipe
+ *   B.size(w, h, cw, ch, large)   the canvas is w by h px (cw by ch CSS px): what is needed for that is made now, not at
+ *                           the first swipe. large (true where it is left out): is a moment's picture to be as large as
+ *                           the card is given, or as small as every card has it; B.large: and is it the larger one
  *   one moment, as fine as the canvas:   the caller draws the frame to the canvas, then B.take()
  *   moments drawn small:                 for each of the K: B.begin(), the caller draws the frame, B.end(k, K)
  *   B.hull(cam, VPs)        the small drawing of the ways is begun (cam: the eye now, VPs: the eye when the shutter
@@ -215,7 +226,7 @@ export function createBlur3(gl, compile, opts = {}) {
   const perfHooks = opts && opts.perf ? opts.perf : null;
   const count = (name) => { if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount(name, 1); };
   const deferPrograms = !!(opts && opts.deferPrograms);
-  const B = { ok: false, small: false, many: false, perMoment: false, prog: null, w: 0, h: 0, mw: 0, mh: 0 };
+  const B = { ok: false, small: false, many: false, perMoment: false, large: false, prog: null, w: 0, h: 0, mw: 0, mh: 0 };
   let gather = null, adder = null, present = null;
   let progsAttached = false, capsInited = false, syncFailed = false;
   let fine = false, samples = 0, tri = null;
@@ -257,7 +268,7 @@ export function createBlur3(gl, compile, opts = {}) {
       if (B.w > 0 && B.h > 0) {
         const w = B.w, h = B.h, cw = cw0, ch = ch0;
         B.w = 0; B.h = 0;
-        B.size(w, h, cw, ch);
+        B.size(w, h, cw, ch, large0);
       }
       return true;
     } catch (e) {
@@ -265,7 +276,7 @@ export function createBlur3(gl, compile, opts = {}) {
       return false;
     }
   };
-  let textures = [], buffers = [], frames = [], cw0 = 0, ch0 = 0, sw = 0, sh = 0;
+  let textures = [], buffers = [], frames = [], cw0 = 0, ch0 = 0, large0 = true, sw = 0, sh = 0;
   let shot = null, way = null, wayFbo = null, waySmall = null, waySmallFbo = null, msFbo = null, little = null, littleFbo = null, sum = null, sumFbo = null;
   const frameOk = {};       // can this card draw into the frame of that name? Asked of each once
   const tex = (w, h, filter, format = gl.RGBA8) => {
@@ -286,20 +297,20 @@ export function createBlur3(gl, compile, opts = {}) {
     if (frameOk[name] === undefined) frameOk[name] = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     return frameOk[name] ? f : null;
   };
-  B.size = (w, h, cw = w, ch = h) => {
+  B.size = (w, h, cw = w, ch = h, large = true) => {
     cw = Math.round(cw); ch = Math.round(ch);
     if (!progsAttached && !deferPrograms) ensureSyncInit();
-    if (!progsAttached) { B.w = w; B.h = h; cw0 = cw; ch0 = ch; B.ok = false; return; }
-    if (w === B.w && h === B.h && cw === cw0 && ch === ch0) return;
+    if (!progsAttached) { B.w = w; B.h = h; cw0 = cw; ch0 = ch; large0 = large; B.ok = false; return; }
+    if (w === B.w && h === B.h && cw === cw0 && ch === ch0 && large === large0) return;
     for (const t of textures) gl.deleteTexture(t);
     for (const f of frames) gl.deleteFramebuffer(f);
     for (const r of buffers) gl.deleteRenderbuffer(r);
     textures = []; frames = []; buffers = [];
-    B.w = w; B.h = h; cw0 = cw; ch0 = ch;
+    B.w = w; B.h = h; cw0 = cw; ch0 = ch; large0 = large;
     sw = Math.max(1, Math.ceil(w / 2)); sh = Math.max(1, Math.ceil(h / 2));
-    // (a moment drawn small: a CSS pixel to a pixel, SMALL px at the most, and never finer than the canvas)
-    const s = Math.min(1, SMALL / Math.max(1, cw, ch));
-    B.mw = Math.max(2, Math.min(w, Math.round(cw * s))); B.mh = Math.max(2, Math.min(h, Math.round(ch * s)));
+    const least = momentSize('', w, h, cw, ch);
+    [B.mw, B.mh] = large ? momentSize(opts?.card, w, h, cw, ch) : least;
+    B.large = B.mw > least[0];
     shot = tex(w, h, gl.LINEAR); way = tex(sw, sh, gl.NEAREST);
     wayFbo = frame('way', sw, sh, way, true);
     B.ok = !!wayFbo;

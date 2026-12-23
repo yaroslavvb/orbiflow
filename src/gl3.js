@@ -259,7 +259,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
     prevPverts = new Float32Array(3 * 4096);
     uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
-    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile });
+    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile, card: stage3GpuClass });
     aliasProbe = createSurfaceAliasProbe(gl);
     if (!asyncCompile) {
       try {
@@ -885,10 +885,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /**
    * What the shutter did at the latest frame: was it smeared (blurActive), how far anything went (travel, canvas px),
    * in how many moments and taps, and were the moments drawn small (small; size: how small). most, fine: what the
-   * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas).
+   * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas; large: are the moments
+   * drawn as large as the card is given).
    */
   S.blurInfo = () => ({ ok: blur ? blur.ok : S.ok, many: blur ? blur.many : false, blurActive: smeared, screenFixed: screenFixed(), travel: lastFar, moments: lastK, taps: lastTaps,
-    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
+    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, large: guard.large, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
   // Call just after drawing. Only a camera turn with four or more
   // moments can leave the repeated outline this probe can identify.
   S.probeAlias = (t, done, dark = false) => {
@@ -1018,7 +1019,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const poseChangedBlur = !!(hadMesh && ref && topoMatches && ref.shape !== shape);
     const canStartBlur = !!(probe || (cfg.shutter > 0 && ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)));
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
-      blur.size(w, h, rectW, rectH);
+      blur.size(w, h, rectW, rectH, guard.large);
     }
     let start = null, taps = 12, far = 0, K = 1, small = false, posed = false, steps = 1;
     const warming = warm && !probe && !hadMesh && !isThumb && blur.ok;
@@ -1120,7 +1121,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gpuFence.push();
     gpuFrameSeq += 1;
     smeared = !!start;
-    if (smeared && pace) before = { K, small };
+    if (smeared && pace) before = { K, small, large: small && blur.large };
     keepFrame(at, shut);
     const tLabel0 = performance.now();
     S.times.drawMs = tLabel0 - tDraw0;
@@ -1525,7 +1526,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.warm = () => {
     if (!ensureGl()) return false;
     ensureSize();
-    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH);
+    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH, guard.large);
     return true;
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
