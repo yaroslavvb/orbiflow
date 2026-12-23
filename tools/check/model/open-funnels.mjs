@@ -1,5 +1,5 @@
 import {
-  section, errors, ok, waitFrames, settled, open, state, pickPrint, rest, pick, snap, diff, inked, setRange,
+  section, errors, ok, waitFrames, settled, open, state, pickPrint, rest, pick, snap, diff, inked, setRange, addressBar,
 } from '../harness.mjs';
 
 section('open funnels', async () => {
@@ -73,7 +73,7 @@ section('open funnels', async () => {
     for (let i = 0; i < 3; i++) await dragInto(60, 1.4);
     const at1 = await place(), moved = await F.evaluate((v0) => { const v = window.orbiflow.model().st.view; let d = 0; for (let k = 0; k < 9; k++) d = Math.max(d, Math.abs(v[k] - v0[k])); return d; }, v0);
     ok(at1.finite && at1.depth <= 1.5 + 1e-6 && at1.depth > 1.2 && moved > 0.2, 'dragged aslant there, it slides on along the cuff and goes no deeper', `(${at1.depth.toFixed(4)} deep)`);
-    const hash = await F.evaluate(() => location.hash);
+    const hash = await addressBar(F);
     const { ctx: rc, page: Rp } = await open({ viewport: { width: 1280, height: 900 } }, hash.slice(1), true);
     const back = await Rp.evaluate(() => { const sc = window.orbiflow.scene(); let d = 0; for (const l of sc.funnels || []) if (l.n[2] > 0) d = Math.max(d, Math.asinh(l.n[2])); return { depth: d, sig: window.orbiflow.state().sig, hash: location.hash }; });
     ok(/[&#]v=/.test(hash) && back.sig === '23f' && Math.abs(back.depth - at1.depth) < 1e-4, 'the address keeps the place: opened afresh, the picture stands as deep in the funnel', `(${back.depth.toFixed(4)} against ${at1.depth.toFixed(4)})`);

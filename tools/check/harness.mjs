@@ -325,6 +325,11 @@ export const scissors = async (page, how = 'click') => {
 };
 // (at rest: nothing moves, and the names, which come up a little after the pattern stops, stand)
 export const rest = async (page) => { await page.waitForFunction(() => { const s = window.orbiflow.state(); return !s.moving && !s.settling; }, null, { timeout: 15000 }); await waitFrames(page, 2); };
+/** The address in the bar, once the page has written it: a quarter of a second after the picture came to rest (page-url.js). */
+export const addressBar = async (page) => {
+  await page.waitForFunction(() => decodeURIComponent(location.hash.slice(1)) === window.orbiflow.state().address, null, { timeout: 5000 }).catch(() => {});
+  return page.evaluate(() => location.hash);
+};
 // (a surface put up as a visitor does since Fri 4 Dec 2026, when the row of presets left the page: typed into the
 // field, which is then left, so that the keys pressed next reach the page and not the field)
 export const pick = async (page, sig) => { await page.fill('#custom-in', sig); await page.evaluate(() => document.getElementById('custom-in').blur()); };
