@@ -149,14 +149,14 @@ test('as many kinds of copy as an assignment can have are folded, each with its 
  * `tc`: an assignment on the surface; `bare`: a piece with no group to stand a scroll by.
  */
 function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false } = {}) {
-  const calls = { draws: 0, sent: 0 }, made = [], W = 900, H = 600;
+  const calls = { draws: 0, sent: 0 }, made = [], lost = new Set(), W = 900, H = 600;
   let view = null;
   t.after(() => view.setOn(false));
   const cardIn = (canvas) => new Proxy({
-    canvas, isContextLost: () => false, getExtension: () => null, getShaderParameter: () => true, ACTIVE_UNIFORMS: 0x8b86, getProgramParameter: (_p, what) => (what === 0x8b86 ? 0 : builds), getProgramInfoLog: () => 'no', getUniformLocation: (_p, name) => ({ name }), getUniformBlockIndex: () => 0,
+    canvas, isContextLost: () => lost.has(canvas), getExtension: () => null, getShaderParameter: () => true, ACTIVE_UNIFORMS: 0x8b86, getProgramParameter: (_p, what) => (what === 0x8b86 ? 0 : builds), getProgramInfoLog: () => 'no', getUniformLocation: (_p, name) => ({ name }), getUniformBlockIndex: () => 0,
     drawArrays() { calls.draws++; }, drawArraysInstanced() { calls.draws++; calls.old = true; }, bufferData(_t, d) { calls.sent += d?.byteLength || 0; }, checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1,
   }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/.test(k) ? 7 : (o[k] = () => ({}))) });
-  const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', setAttribute() {}, addEventListener() {} }, gl = cardIn(cv), d2 = new Proxy({}, { get: () => () => {}, set: () => true }); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
+  const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', heard: {}, setAttribute() {}, addEventListener(type, f, o) { (this.heard[type] ||= []).push({ f, once: !!o?.once }); } }, gl = cardIn(cv), d2 = new Proxy({}, { get: () => () => {}, set: () => true }); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
   const globals = { document: { createElement: () => { const cv = canvasOf(); made.push(cv); return cv; } }, window: { devicePixelRatio: 1 }, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }), requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
   for (const [k, v] of Object.entries(globals)) { const was = globalThis[k]; globalThis[k] = v; t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; }); }
   const S = clocksOf(sig, { tc }), { m, base } = S, plan = S.set.on ? { tc: S.set.tc } : null, G = chartGeom(chart, W, H);
@@ -166,7 +166,9 @@ function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false }
   const asked = [], pops = [];
   view = createClocksView({ canvas: under, getModel: () => m, getBase: () => base, getPlan: () => plan, getDisc: () => disc, rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece, redraw: () => asked.push(1), pop: (d) => pops.push(d) });
   view.setOn(true);
-  return { view, calls, pane, made, asked, pops, hand, W, H, sync: (more) => view.sync({ kind: 'H', chart, marks: true, rest: true, orders: [2, 3, 8], ...more }) };
+  /** The context of the canvas `cv` is taken, or given back. */
+  const hear = (cv, type) => { if (type === 'webglcontextlost') lost.add(cv); else lost.delete(cv); const all = cv.heard[type] || []; cv.heard[type] = all.filter((x) => !x.once); for (const x of all) x.f({ preventDefault() {} }); };
+  return { view, calls, pane, made, asked, pops, hand, hear, W, H, sync: (more) => view.sync({ kind: 'H', chart, marks: true, rest: true, orders: [2, 3, 8], ...more }) };
 }
 /** Until the program is there, or cannot be: it is made off the page's thread, and the scroll is baked in slices. */
 const settled = async () => { await shaderCompile.whenIdle(); for (let i = 0; i < 40; i++) await new Promise((r) => { setTimeout(r, 1); }); };
@@ -226,6 +228,27 @@ test('a program that comes while a hand is down waits for the hand: nothing chan
   P.hand.down = true; P.calls.old = false;
   assert.ok(P.view.paintMesh(P.pane.gl, {}, 900, 600));
   assert.equal(P.calls.old, false, 'for the next hand too');
+});
+
+// (an iPad takes the contexts of a page that was put away. The Scrolls draw nothing by themselves: the picture would have been empty until a hand came, and
+// the mirrors, which the pane had left to this painter, would be nobody's)
+for (const whose of ['its own', 'the pane\'s']) test(`a context that is lost, ${whose}, asks the page for its picture anew, by the older painter, and has it again when it is back`, async (t) => {
+  const P = pageOf(t, '*238');
+  P.sync(); await settled(); P.sync();
+  assert.equal(P.view.foldsMirrors(), true);
+  const cv = whose === 'its own' ? P.made.find((c) => /clocks-fold/.test(c.className)) : P.pane;
+  let was = P.asked.length;
+  P.hear(cv, 'webglcontextlost');
+  assert.ok(P.asked.length > was, 'asked anew');
+  assert.equal(P.view.foldsMirrors(), false, 'the pane has the mirrors');
+  P.sync();
+  assert.equal(P.made.find((c) => /clocks-fold/.test(c.className)).hidden, true);
+  assert.equal(!!P.view.state().fold, false);
+  was = P.asked.length;
+  P.hear(cv, 'webglcontextrestored');
+  P.sync(); await settled();
+  assert.ok(P.asked.length > was, 'and when its program is there once more');
+  assert.equal(P.view.foldsMirrors(), true);
 });
 
 test('a card that cannot make the program keeps the older painter, and the pane its mirrors', async (t) => {

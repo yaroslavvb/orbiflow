@@ -282,14 +282,15 @@ const contexts = new WeakMap();
 /**
  * The painter of one of the page's WebGL2 contexts, or null while its program is being made, or where that context cannot have it. It is
  * begun as it is first asked for, off the page's own thread where the card's driver can (shader-compile.js); until it is there the scrolls are
- * laid as they were before. `told()` is called once it is there.
+ * laid as they were before. `told()` is called once it is there, and when the context is lost with it: what stood by it is to be drawn by the others.
  */
 export function foldPainter(gl, told = null) {
   if (!gl || !gl.createVertexArray || (gl.isContextLost && gl.isContextLost())) return null;
   let at = contexts.get(gl);
   if (!at) {
-    contexts.set(gl, (at = { painter: null, waiting: new Set() }));
-    gl.canvas?.addEventListener?.('webglcontextlost', () => contexts.delete(gl), { once: true });
+    contexts.set(gl, (at = { painter: null, waiting: new Set(), users: new Set() }));
+    const { users } = at;
+    gl.canvas?.addEventListener?.('webglcontextlost', () => { contexts.delete(gl); for (const f of users) f(); }, { once: true });
     const gone = () => contexts.get(gl) !== at || (gl.isContextLost && gl.isContextLost());
     shaderCompile.compileBatchAsync(gl, [[QUAD_VS, FOLD_FS, { wall: true, label: 'clocks-fold-gl' }]], {
       label: 'Compiling pattern shaders', priority: 1, isCancelled: gone,
@@ -310,7 +311,7 @@ export function foldPainter(gl, told = null) {
       },
     });
   }
-  if (!at.painter && told) at.waiting.add(told);
+  if (told) { at.users.add(told); if (!at.painter) at.waiting.add(told); }
   return at.painter;
 }
 const INK_DARK = [1, 1, 1], INK_LIGHT = [20 / 255, 30 / 255, 45 / 255];
@@ -455,6 +456,8 @@ export function createFoldStage(under, redraw = null, lines = false) {
     under.parentElement.insertBefore(cv, under.nextSibling);
     fence = createGpuFenceTracker(g);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; if (fence) fence.onContextLost(); });
+    // (an iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
+    cv.addEventListener('webglcontextrestored', () => { gl = g; dead = false; fence.reinit(g); if (redraw) redraw(); });
     gl = g; dead = false;
     return true;
   }
