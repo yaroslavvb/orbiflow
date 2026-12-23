@@ -85,8 +85,19 @@ const SHUT_MS = 220;
 const RN = { fovY: FOV_Y, margin: FIT_MARGIN, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX };
 const hexRgb = (h) => { const v = String(h || '').replace('#', ''), n = parseInt(v, 16); return v.length === 6 && Number.isFinite(n) ? [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] : null; };
 const css = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
-/** The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what. */
-const DRAWINGS = { o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' };
+/**
+ * The flat and hyperbolic surfaces that the stage itself unrolls where its print is drawn on it (host.torus), and each as what: { fold, shape,
+ * seconds }. His note of Tue 22 Dec 2026, 12:28: "I have the unfolding for the single torus and OO, but for the O it keeps the pattern while
+ * unfolding, whereas for the triple O the pattern is not being used". Three handles open in their print since, and so do the hyperbolic
+ * pillows (237, 3333, 2223 …), whose key is their cone points.
+ */
+const FLAT_PILLOW = { fold: 'pillow', shape: 'pillow', seconds: 6 };
+const DRAWINGS = {
+  o: { fold: 'torus', shape: 'torus', seconds: 6 }, 'h:oo': { fold: 'double', shape: 'double torus', seconds: 8 }, 'h:ooo': { fold: 'triple', shape: 'triple torus', seconds: 8 },
+  '**': { fold: 'cylinder', shape: 'cylinder', seconds: 6 }, '632': FLAT_PILLOW, '442': FLAT_PILLOW, '333': FLAT_PILLOW, '2222': FLAT_PILLOW,
+};
+const HYP_PILLOW = { fold: 'hyp-pillow', shape: 'pillow', seconds: 6 };
+const drawingOf = (key) => DRAWINGS[key] || (/^h:\d+(\.\d+){2,}$/.test(key) ? HYP_PILLOW : null);
 const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.focus({ preventScroll: true }); } catch {} };
 
 /**
@@ -612,9 +623,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     open(key, { at = null, from = null } = {}) {
       const asked = performance.now();
       const chart = hypChartOf();
-      const drawing = DRAWINGS[key], printed = drawing && !!host.torus?.();
-      const next = printed ? { printed, drawing, group: { shape: drawing === 'double' ? 'double torus' : drawing, fold: drawing },
-        duration: key === 'h:oo' ? 8 : 6, cones: [], edges: [] }
+      const drawing = drawingOf(key), printed = !!drawing && !!host.torus?.();
+      const next = printed ? { printed, drawing: drawing.fold, group: drawing, duration: drawing.seconds, cones: [], edges: [] }
         : scene && !scene.printed && id === key && (scene.hyp?.chart || 'disc') === chart ? scene : buildUnfold(key, { chart });
       if (!next) return false;
       ensure(printed);
@@ -689,7 +699,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     setChart(nextChart) {
       if (!open || !scene) return false;
       const chart = normChart(nextChart);
-      const wantPrinted = !!(DRAWINGS[id] && host.torus?.());
+      const wantPrinted = !!(drawingOf(id) && host.torus?.());
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
       if (!isHypChartScene(scene)) return false;
       if (chartShown() === chart) {

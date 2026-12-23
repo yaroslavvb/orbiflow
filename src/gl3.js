@@ -340,7 +340,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     (torusUnfold.t === 0 || torusUnfold.tile > 0);
   S.setTorusUnfold = (journey) => {
     if (!journey && !torusUnfold) return;
-    if (foldedPrint(journey) !== foldedPrint(torusUnfold)) meshDirty = true;
+    // (a slide of the pattern moves the print on the same mesh)
+    if (foldedPrint(journey)?.mesh !== foldedPrint(torusUnfold)?.mesh) meshDirty = true;
     torusUnfold = journey;
     tileDirty = true;
     request();

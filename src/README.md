@@ -80,7 +80,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | The fluid: Jets, Fluid | `fluid-*.js`, `jets.js`, `jet-*.js`, `stream-ink.js`, `ink-palette.js`, `slider-pace.js` | the next section |
 | "Time + Color" | `tc-*.js`, `gen-*.js`, `color-sym.js`, `stroke-round.js` | `tc-store.js`, `tc-group.js`, `tc-kernel.js`; its card is `tc-ui.js` |
 | The Surface in 3D | `figure.js` and `figure-*.js`, `gl3*.js`, `surface-*.js`, `printed-shapes.js`, `torus-print.js`, `rim.js`, `blur3.js` | `figure.js` (what stands where), `gl3.js` (draws it) |
-| Unfold and Zip it up | `unfold*.js`, `double-*.js`, `triple-domain.js`, `hyp-pillow-domain.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/` | `unfoldview.js`, `zipview.js` |
+| Unfold and Zip it up | `unfold*.js`, `zip*.js`, `vendor/folding/`, `vendor/zipper/`; the surfaces that open in their print (`printed-unfold.js`): `handle-*.js`, `double-*.js`, `triple-domain.js` with two and three holes, `hyp-pillow-domain.js` | `unfoldview.js`, `zipview.js` |
 | Motion | `loop.js`, `ahead.js`, `frame-clock.js`, `rhythm.js`, `vendor/motion/`, `pattern-gestures.js`, `hand-chart.js`, `wheel-*.js`, `release.js`, `slide.js` | `loop.js` |
 | Play | `play-*.js` | `play-controller.js` |
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
@@ -90,6 +90,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
+`handle-shape-data.js` (the closed surfaces with two and three holes: `tools/handle-shape.mjs`),
 `play-cache-data.js` and `geo-worker-data.js` (from `geo-worker.js` and all it imports).
 
 ### The fluid

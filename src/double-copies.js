@@ -1,5 +1,6 @@
-// The tiling of the unfolded double torus, in doubleDomain's hidden disc.
-// h:oo supplies the cuts and their order. Pattern supplies the actual metric.
+// double-copies.js — the tiling of an unfolded surface with handles, in its domain's own disc (handle-domain.js): which motions carry
+// the tile onto its neighbours, and the copies they make. Unfold's tile supplies the cuts and their order. Pattern supplies the
+// actual metric.
 import { I3, inv, matDiff, mul, mulAll } from './hyp.js';
 import { glue } from './pants.js';
 import { coshGap } from './tile-walk.js';
@@ -15,18 +16,22 @@ function isReliableHandleMove(g) {
   return g[8] >= 1 && g[8] <= MAX_HEIGHT && matDiff(mul(g, inv(g)), I3) < 1e-3;
 }
 
-/** Shared BFS handle-copy builder & phase interpolator (double-copies.js and triple-domain.js). */
-export function buildHandleCopies(model, domain, buildPairs, maxCopies = MAX_COPIES) {
-  const { frames } = domain, { geo } = model;
+/** The sides of the open tile by pairs: { key, step, motion }, the step across a side, there and back, a key for each closed curve. */
+export function pairsOf(each) {
   const pairs = [];
-  const add = (key, g) => {
+  each((key, g) => {
     if (!isReliableHandleMove(g)) return;
     for (const step of [g, inv(g)]) {
       const motion = classify(step);
       if (motion.kind === 'translation' && motion.length > 0) pairs.push({ key, step, motion });
     }
-  };
-  buildPairs(add);
+  });
+  return pairs;
+}
+
+/** Shared BFS handle-copy builder & phase interpolator (double-copies.js and triple-domain.js). */
+export function buildHandleCopies(model, domain, pairs, maxCopies = MAX_COPIES) {
+  const { frames } = domain, { geo } = model;
   const pieces = frames.flatMap((row, i) => row.map((F) => ({ H: geo.hc[i], C: mul(F, geo.C[i]) })));
   const seen = new TileSet(), pending = [];
   const copies = [{ g: I3, depth: 0 }];
@@ -52,6 +57,8 @@ export function buildHandleCopies(model, domain, buildPairs, maxCopies = MAX_COP
     copies.push(copy);
     expand(copy);
   }
+  // (how near the middle a tile that is not among them comes: up to there they cover the disc)
+  const beyond = pending.reduce((m, c) => Math.min(m, c.gap), REACH);
   // Grow by rings after choosing the copies. A parent is always at rest
   // before its children start, including when the slider runs backwards.
   copies.sort((a, b) => a.depth - b.depth);
@@ -68,14 +75,15 @@ export function buildHandleCopies(model, domain, buildPairs, maxCopies = MAX_COP
     const { base, dir, normal, length } = pairs[c.pair].motion;
     return mul(c.parent.g, translationAlong(base, dir, normal, s * length));
   }
-  return { count: copies.length, at };
+  /** How far from the middle the copies at rest cover the disc when the share t of them is made (hyperbolic). */
+  const cover = (t) => Math.acosh(copies.reduce((m, c) => (c.index && c.t1 > t * T ? Math.min(m, c.gap) : m), beyond));
+  return { count: copies.length, at, cover };
 }
 
-/** at(i, t) returns a row-major Lorentz matrix or null until the copy
- * leaves its parent. Resting transforms are shared and read-only. */
-export function createDoubleCopies(model, domain) {
+/** How the sides of oo's open tile are paired. */
+export function doublePairs(model, domain) {
   const { frames } = domain, { st, geo } = model;
-  return buildHandleCopies(model, domain, (add) => {
+  return pairsOf((add) => {
     // The first mouth of pants i is end i, glued to end i+1. Front and
     // back run in opposite directions along the same cuff.
     const cuff = (i, piece) => {
@@ -90,5 +98,9 @@ export function createDoubleCopies(model, domain) {
     seam('inner', 1, 0);
     cuff(1, 0); cuff(1, 1);
     seam('outer', 0, 0); seam('outer', 0, 1);
-  }, MAX_COPIES);
+  });
 }
+
+/** at(i, t) returns a row-major Lorentz matrix or null until the copy
+ * leaves its parent. Resting transforms are shared and read-only. */
+export const createDoubleCopies = (model, domain, pairs = doublePairs(model, domain)) => buildHandleCopies(model, domain, pairs, MAX_COPIES);
