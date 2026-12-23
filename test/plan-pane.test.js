@@ -364,9 +364,11 @@ test('the plane\'s mesh: planPlane against the old condition, over a seeded walk
     };
     const o = { kind: c.kind, names: c.names, orders: c.orders, mark: c.mark, underMesh: c.underMesh ? () => true : null, preview: c.preview, motion: c.motion };
     const conesShown = Array.from({ length: c.cones }, () => ({})), selC = new Set(c.selC ? [0] : []), selK = new Set(c.selK ? [0] : []);
+    // (an open funnel no longer keeps such a print off the card since Tue 22 Dec 2026: his note of Mon 14 Dec, 16:45, of `of` in the Clocks on
+    // the iPad, "scrolling in Chrome, and it's quite laggy", Hub #533. Its cuff is a line among the marks: chain-gl-lines.js)
     const old = legacy.planeMeshOld({
       o, conesShown, selC, selK, marksOff: c.marksOff, chosen: c.chosen, tags: { list: Array.from({ length: c.tags }) }, showRungs: c.showRungs,
-      underPaint: c.underPaint ? () => {} : null, over: c.over, funnels: c.funnels, chainGL: c.chainGL, isRingOrder,
+      underPaint: c.underPaint ? () => {} : null, over: c.over, funnels: null, chainGL: c.chainGL, isRingOrder,
     });
     // (the facts as drawPlane makes them: hasRingOrder and hasSelOverlay are its lines, moved there word for word)
     const v = {

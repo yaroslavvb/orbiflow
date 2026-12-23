@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, waitFrames, settled, open, errors, inkTo } from '../harness.mjs';
+import { scrollsSeen } from '../helpers/scrolls-seen.mjs';
 
 // His ask, typed Sat 19 Dec 2026: "To my color and time controls, also support generic space-time crystal. It's not
 // only that I have offsets, but I also can do negation of time (as described in https://arxiv.org/abs/1703.03388).
@@ -45,13 +46,13 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   // `plain`: both sides at the same moment. (The moment is taken 0.23 of a period after the generator's part, where
   // a scroll is half full: a scroll read backwards from there is half full from its other end.)
   const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach }) => {
-    const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W, g2 = cv.getContext('2d');
+    const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W;
     const st0 = window.orbiflow.clocks(), cardNow = window.orbiflow.tc().card, row = cardNow.gens[gen], m = cardNow.m, T = st0.period;
     const pts = [];
     for (let y = 12; y < H - 12; y += 6) for (let x = 12; x < W - 12; x += 6) pts.push([x + 0.5, y + 0.5]);
     const to = window.orbiflow.tcCarry(pts, reach);
     if (!to) return null;
-    const grab = (t) => { window.orbiflow.clocks(((t % T) + T) % T); return g2.getImageData(0, 0, cv.width, cv.height).data; };
+    const grab = (t) => { window.orbiflow.clocks(((t % T) + T) % T); return window.__scrollsSeen(); };
     const cat1 = (d, x, y) => {
       if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
       const a = d[4 * (y * cv.width + x) + 3];
@@ -81,7 +82,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   }, { gen, reach });
   const lawSaid = (l) => (l ? `${l.what}, ${l.back ? 'time turned round, ' : ''}${l.time}/${l.m} of the period: ${l.looked} places on scrolls, ${l.differ} differ (${l.fwd} read forwards, ${l.plain} at the same moment), ${l.full} full` : 'no map');
   const lawHolds = (l) => !!l && l.looked >= 150 && l.full >= 20 && l.differ <= 0.03 * l.looked;
-  const lawAt = async (pg, gen, reach) => { await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 6); return lawOnScreen(pg, gen, reach); };
+  const lawAt = async (pg, gen, reach) => { await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 6); await pg.evaluate(scrollsSeen); return lawOnScreen(pg, gen, reach); };
 
   // ---- ∗642: every mirror can turn time round alone. The card's Time tab has a switch on each and a row of all eight ways
   const { ctx, page: D } = await open(desk, 'k=*642&print=clocks', true, true);

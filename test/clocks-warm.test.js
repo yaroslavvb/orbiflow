@@ -15,6 +15,8 @@ import { pick } from '../tools/lib/devices.mjs';
 import { softEnd } from '../src/exposure.js';
 import { pageSrc } from './support/page-src.js';
 
+/** The painter of a hyperbolic surface at every pixel (clocks-fold-gl.js) is not built by these cards: what they are asked for is the older one's work. */
+const folds = (p) => !!p?.of?.some((src) => src.includes('uSeeds'));
 function graphics() {
   const canvas = Object.assign(new EventTarget(), { setAttribute() {}, remove() {}, getContext: () => gl });
   const calls = { links: 0, sizes: [], draws: 0, uploads: 0 };
@@ -24,8 +26,8 @@ function graphics() {
     canvas, calls, uniforms, FRAMEBUFFER_COMPLETE: 1, FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3,
     createProgram: () => ({}), createShader: () => ({}), createBuffer: () => ({}),
     createTexture: () => ({}), createVertexArray: () => ({}), createRenderbuffer: () => ({}), createFramebuffer: () => ({}),
-    shaderSource() {}, compileShader() {}, attachShader() {}, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
-    linkProgram() { calls.links++; }, getProgramParameter: () => true, getUniformLocation: (_p, name) => name,
+    shaderSource(sh, src) { sh.src = src; }, compileShader() {}, attachShader(p, sh) { (p.of ||= []).push(sh.src); }, bindAttribLocation() {}, deleteShader() {}, deleteProgram() {},
+    linkProgram(p) { if (!folds(p)) calls.links++; }, getProgramParameter: (p) => !folds(p), getUniformLocation: (_p, name) => name,
     bindBuffer() {}, bufferData() {}, bindVertexArray() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
     vertexAttribDivisor() {}, bindRenderbuffer() {}, bindFramebuffer(_, target) { dst = target; }, framebufferRenderbuffer() {},
     checkFramebufferStatus: () => 1, framebufferTexture2D() {}, bindTexture() {}, texParameteri() {},
@@ -72,7 +74,7 @@ function setup(t, sig, chart, profile = 'ipad-safari', assignment = null) {
     roundRect() {},
     fillText() {},
   };
-  const canvas = { getContext: () => ctx, parentElement: { insertBefore: c => lenses.push(c) } };
+  const canvas = { getContext: () => ctx, parentElement: { insertBefore: c => { if (!/clocks-fold/.test(c.className)) lenses.push(c); } } };
   const globals = {
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, getComputedStyle: () => ({ backgroundColor: 'rgb(23, 34, 32)' }),
     window: { devicePixelRatio: dpr },

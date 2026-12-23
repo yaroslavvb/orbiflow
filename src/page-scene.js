@@ -113,6 +113,7 @@ export function createSceneHelper(deps) {
       ensureCommas();
       if (page.print.corner.length !== corners.length) layCorners(corners);
     }
+    sc.mirrorsUnder = !!walk.mirrorsUnder;
     setSceneState(sc, !!marksAlone, walk.tilesAlone, moves, encode(m));
     return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase, rFade: walk.rFade };
   }

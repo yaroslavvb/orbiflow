@@ -136,7 +136,9 @@ export function* planPlane(v) {
   // The fluid picture has its own shutter. Its generators alone can use
   // the mesh target, cleared to transparent instead of painting a print.
   const marksOnly = v.isFluid && v.exposeGenerators && !v.marksOff && !v.underPaint && !v.underMesh;
-  const mesh = !!(((v.underPaint && v.underMesh) || marksOnly) && canMeshMarks && !v.over && !v.funnels && !v.preview && v.motionOpen && v.chainReady);
+  // (an open funnel's cuff goes over such a print as a line among the marks. Until Tue 22 Dec 2026 a surface with a funnel took the
+  // long way here, by a canvas painted and uploaded at every frame: his note of Mon 14 Dec, 16:45, of `of` on the iPad, "it's quite laggy")
+  const mesh = !!(((v.underPaint && v.underMesh) || marksOnly) && canMeshMarks && !v.over && (!v.funnels || v.underPaint) && !v.preview && v.motionOpen && v.chainReady);
   return done({ glRows, folding, mesh });
 }
 planPlane.asks = done(['folding.pass', 'collarGL', 'folding.ready']);

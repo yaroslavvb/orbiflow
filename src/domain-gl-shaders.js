@@ -26,6 +26,92 @@ const CONVERT_BAKE_SRGB_GLSL = `if (uBakeLinear > 0.5 && uDstLinear < 0.5) {
     c.rgb = srgbToLin(c.rgb);
   }`;
 
+/**
+ * The point of the plane (on the hyperboloid) under a place of the picture, css px with y down, and how far it goes for a css px
+ * to the right (dqDx) and for one down (dqDy), in every chart that keeps a rule of its own: 0 the disc, 1 the half-plane, 2
+ * Klein's, 4 the band. It asks for the uniforms of DEEP_H_UNIFORMS_GLSL and uSize. The Clocks' painter reads it too (clocks-fold-gl.js).
+ */
+export const SCREEN_TO_Q_GLSL = `void screenToQPicWithDeriv(
+  vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx,
+  out vec3 qPic, out vec3 dqDx, out vec3 dqDy
+) {
+  if (uDeepAxis.z > 0.5) {
+    float h = 0.25;
+    qPic = deepScreenToQPic(pos, uSize);
+    dqDx = (deepScreenToQPic(pos + vec2(h, 0.0), uSize) - deepScreenToQPic(pos - vec2(h, 0.0), uSize)) * (0.5 / h);
+    dqDy = (deepScreenToQPic(pos + vec2(0.0, h), uSize) - deepScreenToQPic(pos - vec2(0.0, h), uSize)) * (0.5 / h);
+    return;
+  }
+  if (chart == 1) {
+    float S = max(1e-4, uhpParam.y);
+    float invS = 1.0 / S;
+    float u = (pos.x - center.x) * invS;
+    float v = max(1e-4, (uhpParam.x - pos.y) * invS);
+    float invV = 1.0 / v;
+    float invV2 = invV * invV;
+    float u2 = u * u;
+    float v2 = v * v;
+    float r2 = u2 + v2;
+    float rx = u * invV;
+    float ry = 0.5 * (r2 - 1.0) * invV;
+    float pz = 0.5 * (r2 + 1.0) * invV;
+    float drxDu = invV;
+    float dryDu = u * invV;
+    float dpzDu = dryDu;
+    float drxDv = -u * invV2;
+    float dryDv = 0.5 * (v2 - u2 + 1.0) * invV2;
+    float dpzDv = 0.5 * (v2 - u2 - 1.0) * invV2;
+    float c = uhpParam.z, s = uhpParam.w;
+    qPic = vec3(c * rx + s * ry, -s * rx + c * ry, pz);
+    vec3 dqDu = vec3(c * drxDu + s * dryDu, -s * drxDu + c * dryDu, dpzDu);
+    vec3 dqDv = vec3(c * drxDv + s * dryDv, -s * drxDv + c * dryDv, dpzDv);
+    dqDx = dqDu * invS;
+    dqDy = -dqDv * invS;
+    return;
+  }
+  if (chart == 4) {
+    // (the band: x along its middle line, y = atan(sinh d) across; the place is (sinh x, sin y, cosh x) / cos y)
+    float invS = 1.0 / max(1e-4, uhpParam.y);
+    bool upright = uSize.y > uSize.x;
+    float x = (upright ? (center.y - pos.y) : (pos.x - center.x)) * invS;
+    float y = clamp((upright ? (center.x - pos.x) : (center.y - pos.y)) * invS, -1.5698, 1.5698);
+    float ic = 1.0 / cos(y), t = sin(y) * ic, ex = exp(x), sx = 0.5 * (ex - 1.0 / ex), cx = 0.5 * (ex + 1.0 / ex);
+    qPic = vec3(sx * ic, t, cx * ic);
+    vec3 dqDal = vec3(cx * ic, 0.0, sx * ic) * invS;
+    vec3 dqDac = vec3(sx * t, ic, cx * t) * (ic * invS);
+    dqDx = upright ? -dqDac : dqDal;
+    dqDy = upright ? -dqDal : -dqDac;
+    return;
+  }
+  float invR = 1.0 / max(1e-4, rpx);
+  if (chart == 2) {
+    vec2 k = vec2((pos.x - center.x) * invR, -(pos.y - center.y) * invR);
+    float r2 = dot(k, k);
+    if (r2 >= 0.9992) {
+      k *= inversesqrt(r2) * sqrt(0.9992);
+      r2 = 0.9992;
+    }
+    float pz = inversesqrt(max(1e-5, 1.0 - r2));
+    float pz3 = pz * pz * pz;
+    qPic = vec3(k * pz, pz);
+    dqDx = (pz3 * invR) * vec3(1.0 - k.y * k.y, k.x * k.y, k.x);
+    dqDy = -(pz3 * invR) * vec3(k.x * k.y, 1.0 - k.x * k.x, k.y);
+    return;
+  }
+  vec2 z = vec2((pos.x - center.x) * invR, -(pos.y - center.y) * invR);
+  float r2 = dot(z, z);
+  if (r2 >= 0.9992) {
+    z *= inversesqrt(r2) * sqrt(0.9992);
+    r2 = 0.9992;
+  }
+  float s = 1.0 / max(1e-5, 1.0 - r2);
+  qPic = vec3(2.0 * z.x * s, 2.0 * z.y * s, (1.0 + r2) * s);
+  float f = 2.0 * s * s * invR;
+  dqDx = f * vec3(1.0 + z.x * z.x - z.y * z.y, 2.0 * z.x * z.y, 2.0 * z.x);
+  dqDy = -f * vec3(2.0 * z.x * z.y, 1.0 - z.x * z.x + z.y * z.y, 2.0 * z.y);
+}
+`;
+
 export const DOMAIN_H_FS = `${GLSL_HEAD}` + WALL_UBO_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `
 uniform sampler2D uBakeTex;
 uniform int uChart;        // 0: Disc, 1: UHP, 2: Klein, 4: Band
@@ -120,86 +206,7 @@ vec4 bandsAt(vec2 uv, float k, float kb, vec3 qPic, vec2 dzDx, vec2 dzDy) {
   }
   return c;
 }
-void screenToQPicWithDeriv(
-  vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx,
-  out vec3 qPic, out vec3 dqDx, out vec3 dqDy
-) {
-  if (uDeepAxis.z > 0.5) {
-    float h = 0.25;
-    qPic = deepScreenToQPic(pos, uSize);
-    dqDx = (deepScreenToQPic(pos + vec2(h, 0.0), uSize) - deepScreenToQPic(pos - vec2(h, 0.0), uSize)) * (0.5 / h);
-    dqDy = (deepScreenToQPic(pos + vec2(0.0, h), uSize) - deepScreenToQPic(pos - vec2(0.0, h), uSize)) * (0.5 / h);
-    return;
-  }
-  if (chart == 1) {
-    float S = max(1e-4, uhpParam.y);
-    float invS = 1.0 / S;
-    float u = (pos.x - center.x) * invS;
-    float v = max(1e-4, (uhpParam.x - pos.y) * invS);
-    float invV = 1.0 / v;
-    float invV2 = invV * invV;
-    float u2 = u * u;
-    float v2 = v * v;
-    float r2 = u2 + v2;
-    float rx = u * invV;
-    float ry = 0.5 * (r2 - 1.0) * invV;
-    float pz = 0.5 * (r2 + 1.0) * invV;
-    float drxDu = invV;
-    float dryDu = u * invV;
-    float dpzDu = dryDu;
-    float drxDv = -u * invV2;
-    float dryDv = 0.5 * (v2 - u2 + 1.0) * invV2;
-    float dpzDv = 0.5 * (v2 - u2 - 1.0) * invV2;
-    float c = uhpParam.z, s = uhpParam.w;
-    qPic = vec3(c * rx + s * ry, -s * rx + c * ry, pz);
-    vec3 dqDu = vec3(c * drxDu + s * dryDu, -s * drxDu + c * dryDu, dpzDu);
-    vec3 dqDv = vec3(c * drxDv + s * dryDv, -s * drxDv + c * dryDv, dpzDv);
-    dqDx = dqDu * invS;
-    dqDy = -dqDv * invS;
-    return;
-  }
-  if (chart == 4) {
-    // (the band: x along its middle line, y = atan(sinh d) across; the place is (sinh x, sin y, cosh x) / cos y)
-    float invS = 1.0 / max(1e-4, uhpParam.y);
-    bool upright = uSize.y > uSize.x;
-    float x = (upright ? (center.y - pos.y) : (pos.x - center.x)) * invS;
-    float y = clamp((upright ? (center.x - pos.x) : (center.y - pos.y)) * invS, -1.5698, 1.5698);
-    float ic = 1.0 / cos(y), t = sin(y) * ic, ex = exp(x), sx = 0.5 * (ex - 1.0 / ex), cx = 0.5 * (ex + 1.0 / ex);
-    qPic = vec3(sx * ic, t, cx * ic);
-    vec3 dqDal = vec3(cx * ic, 0.0, sx * ic) * invS;
-    vec3 dqDac = vec3(sx * t, ic, cx * t) * (ic * invS);
-    dqDx = upright ? -dqDac : dqDal;
-    dqDy = upright ? -dqDal : -dqDac;
-    return;
-  }
-  float invR = 1.0 / max(1e-4, rpx);
-  if (chart == 2) {
-    vec2 k = vec2((pos.x - center.x) * invR, -(pos.y - center.y) * invR);
-    float r2 = dot(k, k);
-    if (r2 >= 0.9992) {
-      k *= inversesqrt(r2) * sqrt(0.9992);
-      r2 = 0.9992;
-    }
-    float pz = inversesqrt(max(1e-5, 1.0 - r2));
-    float pz3 = pz * pz * pz;
-    qPic = vec3(k * pz, pz);
-    dqDx = (pz3 * invR) * vec3(1.0 - k.y * k.y, k.x * k.y, k.x);
-    dqDy = -(pz3 * invR) * vec3(k.x * k.y, 1.0 - k.x * k.x, k.y);
-    return;
-  }
-  vec2 z = vec2((pos.x - center.x) * invR, -(pos.y - center.y) * invR);
-  float r2 = dot(z, z);
-  if (r2 >= 0.9992) {
-    z *= inversesqrt(r2) * sqrt(0.9992);
-    r2 = 0.9992;
-  }
-  float s = 1.0 / max(1e-5, 1.0 - r2);
-  qPic = vec3(2.0 * z.x * s, 2.0 * z.y * s, (1.0 + r2) * s);
-  float f = 2.0 * s * s * invR;
-  dqDx = f * vec3(1.0 + z.x * z.x - z.y * z.y, 2.0 * z.x * z.y, 2.0 * z.x);
-  dqDy = -f * vec3(2.0 * z.x * z.y, 1.0 - z.x * z.x + z.y * z.y, 2.0 * z.y);
-}
-${worstWallGLSL('worstWall', 'wallCount')}
+${SCREEN_TO_Q_GLSL}${worstWallGLSL('worstWall', 'wallCount')}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;

@@ -1313,6 +1313,10 @@ vec2 bandFromW(vec2 w, float zs) {
   vec2 z = vec2(0.5 * log(max(1e-20, dot(w, w))), atan(-w.x, w.y)) * (zs * uUhp.y);
   return uRect.xy + (uCssSize.y > uCssSize.x ? vec2(-z.y, z.x) : z);
 }
+/** The place on the band, css px, of the pass's moment j. */
+vec2 bandAt(int j, vec2 w, float ph, float invN) {
+  return bandFromW(uhpMobApply(uTapsMat[j], w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
+}
 vec2 discToChartCss(vec2 w) {
   if (uChart == 4) {
     float m = dot(w, w);
@@ -1346,6 +1350,28 @@ void main() {
       bool plain = uJit.x <= 0.5 && abs(uZoomSpan.x) + abs(uZoomSpan.y) <= 1e-6;
       vec4 acc = vec4(0.0);
       float wSum = 0.0;
+      if (uJit.x <= 0.5 && uTaps > 7) {
+        // (a place's way through the pass is smooth: five of its moments by the strip's own map, and the others on the
+        // curve of the fourth degree through those five, a tenth of a pixel off it at a step of 400 css px. A logarithm
+        // and an arc tangent for every moment took two thirds of the card's time for a frame of the band: his note of
+        // Sat 19 Dec 2026, 14:42, of 3333 on the iPad, "scrolling in the band mode is extremely slow")
+        int l4 = uTaps - 1, l1 = l4 / 4, l2 = l4 / 2, l3 = (3 * l4) / 4;
+        float s1 = float(l1), s2 = float(l2), s3 = float(l3), s4 = float(l4);
+        vec2 p0 = bandAt(0, w, ph, invN), p1 = bandAt(l1, w, ph, invN), p2 = bandAt(l2, w, ph, invN), p3 = bandAt(l3, w, ph, invN), p4 = bandAt(l4, w, ph, invN);
+        vec2 a = (p1 - p0) / s1, b = (p2 - p1) / (s2 - s1), c = (p3 - p2) / (s3 - s2), d = (p4 - p3) / (s4 - s3);
+        vec2 ab = (b - a) / s2, bc = (c - b) / (s3 - s1), cd = (d - c) / (s4 - s2), abc = (bc - ab) / s3, bcd = (cd - bc) / (s4 - s1), abcd = (bcd - abc) / s4;
+        for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+          if (j >= uTaps) break;
+          float s = float(j);
+          vec2 posj = p0 + s * (a + (s - s1) * (ab + (s - s2) * (abc + (s - s3) * abcd)));
+          if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
+            acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+            wSum += 1.0;
+          }
+        }
+        o = wSum > 0.0 ? encodeOut(acc / wSum) : encodeOut(sampleLin(uv0));
+        return;
+      }
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         // (a slide along the strip, the sheet's own: every place goes as far, and needs no logarithm)

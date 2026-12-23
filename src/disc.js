@@ -823,6 +823,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // understand what this dashed line means. Does it need to be there? It's not a generator". They stay in this
     // list for the tint beyond the band, which goes with the marks.)
     let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => selK.has(l.c));
+    if (linesShown && sc.mirrorsUnder) linesShown = linesShown.filter((l) => !l.mirror);                 // (they are in the print's own picture: clocks-fold-gl.js)
     let segsShown = marksOff ? null : sc.segs || null, glidesShown = marksOff ? null : sc.glides || null;
     if (!marksOff && o.omitGen && o.omitGen.omit) {
       const filtered = filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, {
@@ -1419,6 +1420,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       forgetDomain();
     }
     if (plan.mesh) {
+      f.funnels = funnels;
       usedGL = P.get('mesh').draw(o, f);
     }
     const glInfo = usedGL ? (drew.domainInfo || (chainGL && chainGL.blurInfo ? chainGL.blurInfo() : null)) : null;
@@ -1495,7 +1497,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, lod, sceneR: o.sceneR || 0,
+      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ paintMesh: o.underMesh, marks: marksOpts, W, H, dpr, cx, cy, Rpx,
       scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion });

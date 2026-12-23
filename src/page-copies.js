@@ -6,6 +6,7 @@
 //
 //   clocksSync()   the view of the print that is up is on, and the other off
 //   painting()     a hand is painting, with Draw or in the fluid
+//   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
 
 import { request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
@@ -25,6 +26,7 @@ import { createDrawUi } from './draw-ui.js';
 function layRound(disc, view, between = () => {}) {
   const paneDraw = disc.draw, paneBlur = disc.blurInfo, panePath = disc.renderPath, under = (g) => view.paintInto(g);
   disc.draw = (o) => {
+    if (view.beforePane) view.beforePane(o);
     if (o && view.isOn()) {
       o.underPaint = under;
       o.underMesh = view.paintMesh;
@@ -131,5 +133,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   });
   layRound(disc, drawView);
 
-  return { clocksView, drawView, drawUi, painting, clocksSync };
+  /**
+   * Are the mirrors' lines this print's own to draw, with its copies (clocks-fold-gl.js)? On a hyperbolic surface, with the marks on
+   * and none of them chosen or left out. The scene is then of the other marks alone (page-scene-reach.js), and says so to the pane.
+   */
+  const mirrorsUnder = () => usesScrollLayout(print.kind) && !page.choice.sel.length && page.choice.active === null && !page.choice.pv
+    && !parts.pane.on && !parts.timeColor.tcOverlay?.omitFilter?.() && (print.kind === 'draw' ? drawView : clocksView).foldsMirrors();
+
+  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder };
 }

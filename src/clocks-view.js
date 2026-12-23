@@ -20,10 +20,14 @@
 //            chart puts it, cut off at a limb and laid in every tile. No scroll is left out because one of its
 //            points is not shown.
 //
+// A hyperbolic surface, whose copies crowd without end, is worked out at every pixel in place of all this (clocks-fold-gl.js), at rest
+// and in motion, and its mirrors with it; where its deep camera is on, or the card cannot, its scrolls are laid whole as above.
+//
 // The parts: which copies a picture shows (clocks-walk.js), where each scroll stands on the screen (clocks-layout.js), the
 // canvas painted from that (clocks-paint.js) or the mesh (clocks-mesh-gl.js), how far the fronts go in an exposure
-// (clocks-exposure.js), the sphere's shutter (clocks-shutter-gl.js), a ball for the flat surfaces (clocks-ball-gl.js), and the
-// scroll nearest to the pointer (clocks-nearest.js). Here: what there is to draw, a frame by each of its ways, and the loop.
+// (clocks-exposure.js), the sphere's shutter (clocks-shutter-gl.js), a ball for the flat surfaces (clocks-ball-gl.js), the
+// hyperbolic picture by its pixels (clocks-fold-gl.js), and the scroll nearest to the pointer (clocks-nearest.js). Here: what
+// there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
 import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
@@ -43,6 +47,7 @@ import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { createBallPainter } from './clocks-ball-gl.js';
+import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './clocks-fold-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
@@ -54,6 +59,7 @@ import { flatSphereDisc } from './chart-kinds.js';
  * unfolded), foldedToPiece(model, base) (the same, folded: where no assignment is on), dark(), pop(detail) (a copy
  * came or went at once: the page's meter of pops), redraw() (ask the pane for a picture) }.
  *   setOn(on, still)   Scrolls stays full and only redraws with the pane. Clocks runs its own timer.
+ *   foldsMirrors()     the surface that is up is worked out at every pixel, and the mirrors' lines can be this view's to draw
  *   sync()        the pane drew in this frame: draw again now, so that marks and scrolls are one picture
  *   paintInto(g)  the pane asks for the scrolls on a canvas of its own, to pass them through the picture's shutter
  *                 with everything else that moves (disc.js): the canvas here stays empty until the pane draws again
@@ -62,7 +68,7 @@ import { flatSphereDisc } from './chart-kinds.js';
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }), foldsMirrors: () => false };
   none.painter = ({ setOn }) => clocksPainter(none, { setOn });   // (a row of the pane's painters: clocksPainter, at the end of this file)
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
@@ -80,6 +86,10 @@ export function createClocksView(deps) {
   let ownSteps = 1, shutTravelPx = 0, shutAt = -Infinity, shutSharpOk = false;
   // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own: clocks-ball-gl.js)
   const ball = createBallPainter(canvas);
+  // (and the one of a hyperbolic surface at every pixel: clocks-fold-gl.js. `folded`: the last frame was its, here or in the pane's
+  // shutter, and no copy was walked to for it; `mirrorsHere`: the pane has left the mirrors' lines to it)
+  const redrawn = () => { if (on && deps.redraw) deps.redraw(); }, fold = createFoldStage(canvas, redrawn);
+  let folded = false, mirrorsHere = false;
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
   const fronts = createFrontExposure();
   function holdAt(t) {
@@ -95,6 +105,18 @@ export function createClocksView(deps) {
     return fronts.of(W, H, maxPx, deps.shutterFrames ? deps.shutterFrames() : 2, set ? set.period : 0);
   }
 
+  /** The scrolls of the surface that is up, into `set`, made anew where it or its assignment has changed: what is wrong with them, or ''. */
+  function standOn(m, base) {
+    const grp = tcGroup(base);
+    if (!grp) return 'no generators';
+    // (the Scrolls take the assignment's colours as the Clocks do: his note of Sat 12 Dec 2026, 22:00. Its times they
+    // leave alone: paint, below)
+    const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
+    if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
+      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
+    }
+    return set ? '' : 'no room';
+  }
   /** What there is to draw: { m, disc, F (frames) } with `set` made for it; or null, and `last.problem` says why. */
   function scene({ W, H }) {
     const m = deps.getModel(), disc = deps.getDisc();
@@ -103,16 +125,9 @@ export function createClocksView(deps) {
     if (isGeoStale(m)) { last.problem = 'stale geo'; return null; }
     const base = deps.getBase();
     if (!base || base.kind !== m.kind) return null;
-    const grp = tcGroup(base);
-    if (!grp) { last.problem = 'no generators'; return null; }
-    // (the Scrolls take the assignment's colours as the Clocks do: his note of Sat 12 Dec 2026, 22:00. Its times they
-    // leave alone: paint, below)
-    const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
-    if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
-      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
-    }
-    if (!set) { last.problem = 'no room'; return null; }
-    const F = pieceFrames(deps, m, base, tc);
+    last.problem = standOn(m, base);
+    if (last.problem) return null;
+    const F = pieceFrames(deps, m, base, set.on ? set.tc : null);
     const closed = m.kind === 'H' && !base.hasFunnel && !(base.allCusps && base.allCusps.length > 0) && !(m.st && (m.st.cusps > 0 || m.st.halfCusps > 0));
     return F ? { m, disc, F, closed } : null;
   }
@@ -192,6 +207,9 @@ export function createClocksView(deps) {
   // paintInto. Canvas remains the fallback for other charts and contexts.
   function meshOnto(size, gl, dst, w, h, flip) {
     if (!on || !gl.createVertexArray) return false;
+    const byPixel = foldNow(size);
+    if (byPixel && drawFold(gl, dst, w, h, byPixel.pic)) { noteFold(byPixel, true); return true; }
+    folded = false;
     const pr = prepare(size, true);
     if (!pr) return false;
     const bg = groundRgb(pr.dark);
@@ -206,7 +224,7 @@ export function createClocksView(deps) {
   }
   /** The scrolls stand in the pane's own picture now, and on no canvas here. */
   function lentToPane() {
-    shutter.hide(); ball.hide();
+    shutter.hide(); ball.hide(); fold.hide();
     baked = nowMs(); bakedNow = true; own = false; ownSharp = false;
   }
   /** The canvas here, at the picture's size, and empty. */
@@ -238,15 +256,53 @@ export function createClocksView(deps) {
     return true;
   }
 
+  /** The picture of a hyperbolic surface at every pixel (clocks-fold-gl.js, foldPicture), with what `last` says of it; or null where it is laid. */
+  function foldNow(size) {
+    const t1 = nowMs();
+    if (!on || !fold.takes(deps)) return null;
+    const at = scene(size), G = at && typeof at.disc.hypGeom === 'function' ? at.disc.hypGeom() : null;
+    if (!G || !canFold(set, G)) return null;
+    const t = still ? CLOCK_PERIOD / 2 : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
+    const expo = clocksExposure(size.W, size.H, most), cls = kindsAt(set, still, t, false, expo);
+    const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere });
+    return pic && { pic, cls, t, t1 };
+  }
+  /** The frame that was drawn from it is the last one. `lent`: into the pane's own shutter. */
+  function noteFold({ cls, t, t1 }, lent = false) {
+    lastCls = cls; folded = true; walk.unseen();
+    last = { ...last, mesh: lent, ball: false, fold: true, ms: nowMs() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false, parts: [0, 0, nowMs() - t1] };
+  }
+  /** One frame of a hyperbolic surface on its own canvas. true if it was drawn there. */
+  function drawOnFold(size) {
+    const now = foldNow(size);
+    if (!now || !fold.draw(now.pic, density())) return false;
+    noteFold(now);
+    return true;
+  }
+
+  /** Whether this view can draw the mirrors' lines of the surface that is up with its scrolls: the page asks it before it walks the marks' scene (page-copies.js, mirrorsUnder). */
+  const foldsMirrors = () => on && fold.takes(deps) && !standOn(deps.getModel(), deps.getBase()) && canFold(set, deps.getDisc().hypGeom());
+  /**
+   * The picture walked and laid after all, for whoever asks how many copies it shows and where they stand (state, nearestAt): where it
+   * is worked out at every pixel nobody did. Nothing of it is drawn, and the meters are not told of it.
+   */
+  function askedWalk(size) {
+    const keep = [last, lastCls, folded];
+    rehearsing = true;
+    try { return prepare(size, true); } finally { rehearsing = false; [last, lastCls, folded] = keep; }
+  }
+
   /** One frame on the canvas here. */
   function draw() {
     if (isGeoStale(deps.getModel?.())) { last = { ...last, problem: 'stale geo' }; return; }
     lastDrawAt = clock();
-    const size = paneSize(), had = ball.isShown(), onBall = drawBall(size);
-    if (!onBall) { ball.hide(); clear(size); } else if (!had) { clear(size); walk.copies = []; walk.forget(); layout.forget(); }          // (nothing stands under the ball's canvas)
+    const size = paneSize(), had = ball.isShown() || fold.isShown(), onBall = drawBall(size), byPixel = onBall || drawOnFold(size);
+    if (!onBall) ball.hide();
+    if (onBall || !byPixel) fold.hide();
+    if (!byPixel) { clear(size); folded = false; } else if (!had) { clear(size); if (onBall) { walk.copies = []; walk.forget(); layout.forget(); } }          // (nothing stands under those canvases)
     baked = 0; own = false; ownSharp = false;
     shutter.hide();
-    const pr = onBall ? null : prepare(size);
+    const pr = byPixel ? null : prepare(size);
     if (pr) paint(ctx, pr, true);
   }
 
@@ -289,7 +345,7 @@ export function createClocksView(deps) {
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
     const size = paneSize();
-    clear(size, true); ball.hide();
+    clear(size, true); ball.hide(); fold.hide();
     const opts = exposeSphere({ W: size.W, H: size.H, mode: plan.mode, geom: null, axis, angle, slide, taps: 0, soft: 0 }, G, motion, travel, stepBefore);
     // The globe has its own shutter. At phone sizes, resolving another
     // multisampled buffer cost more than the upload on the Pixel. The
@@ -316,7 +372,7 @@ export function createClocksView(deps) {
   function sphereSharpGL() {
     if (canvas.width * canvas.height < 1_000_000) return false;
     const size = paneSize();
-    clear(size, true); ball.hide();
+    clear(size, true); ball.hide(); fold.hide();
     if (!shutter.present({ W: size.W, H: size.H, src: canvas, paintMesh })) return false;
     lastDrawAt = clock(); baked = 0; own = false; ownSharp = true; ownMarks = false; ownTaps = 0; ownSteps = 0;
     return true;
@@ -333,15 +389,15 @@ export function createClocksView(deps) {
   let warmTimer = 0, rehearsed = {};
   /** The mesh of the picture as it stands, onto a picture nobody sees. What stands on the canvases, and its layout, stay. */
   function rehearse(gl, dst, w, h) {
-    const keep = [last, lastCls];
+    const keep = [last, lastCls, folded];
     rehearsing = true;
-    try { return layout.apart(() => meshOnto(paneSize(), gl, dst, w, h, false)); } finally { rehearsing = false; [last, lastCls] = keep; }
+    try { return layout.apart(() => meshOnto(paneSize(), gl, dst, w, h, false)); } finally { rehearsing = false; [last, lastCls, folded] = keep; }
   }
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
   }
   function warmAtRest(o) {
-    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots)) return;
+    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots && !folded)) return;
     const disc = deps.getDisc(), chain = disc?.getChainGL?.();
     if (!chain?.isReady()) return;
     const sphere = o.kind === 'S';
@@ -350,7 +406,7 @@ export function createClocksView(deps) {
     const hasRungs = !!(o.marks && o.kind === 'H' && o.scene?.rungs?.length);
     const marksOverlay = o.marks && (o.chart === 'ring' ? hasRingOrd : (o.kind !== 'H' || o.orders?.some(isRingOrder)));
     if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane' && o.chart !== 'ring') || o.over || marksOverlay || hasRungs || o.preview ||
-        (o.kind !== 'H' && o.names?.some(Boolean)) || o.sel?.cones?.size || o.sel?.cuts?.size || o.mark?.size || o.scene?.funnels?.length)) return;
+        (o.kind !== 'H' && o.names?.some(Boolean)) || o.sel?.cones?.size || o.sel?.cuts?.size || o.mark?.size || (o.scene?.funnels?.length && !folded))) return;
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
@@ -369,6 +425,10 @@ export function createClocksView(deps) {
         if (!step) groundBehind(isDark());
         if (sphere) {
           if (!shutter.warm(width, height, step > 0, !mesh && disc.sphereChart === 'globe', size.W, size.H) && !step) return;
+        } else if (folded) {
+          // (its program in the pane's own context is made in the background: when it is there the pane draws anew, and comes here again)
+          if (!step) chain.prepareMeshTarget(width, height, null);
+          else if (!foldPainter(chain.peekGL?.(), redrawn)) return;
         } else {
           const warmDots = last.dots >= CLOCK_DOT_BATCH;
           chain.prepareMeshTarget(width, height, step ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
@@ -423,8 +483,8 @@ export function createClocksView(deps) {
     if (figures) figures.reset();
     still = staticFill;
     canvas.hidden = !on;
-    baked = 0; bakedNow = false; own = false; ownSharp = false;
-    shutter.hide(); ball.hide();
+    baked = 0; bakedNow = false; own = false; ownSharp = false; folded = false;
+    shutter.hide(); ball.hide(); fold.hide();
     if (on) {
       syncedAt = -Infinity;
       lastDrawAt = -Infinity;
@@ -439,6 +499,9 @@ export function createClocksView(deps) {
   }
   return {
     setOn, paintMesh, isOn: () => on,
+    foldsMirrors,
+    /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
     /** The pane has drawn (`o`: what it was asked to draw): the scrolls for that same frame. */
     sync: (o) => {
       if (!on) return;
@@ -460,7 +523,7 @@ export function createClocksView(deps) {
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : on && ball.isShown() ? ball.taps() : 0),
     shutterPasses: () => (ball.isShown() ? 1 : shutter.passes()),
-    getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
+    getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : on && fold.isShown() ? fold.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /** The length of that shutter's exposure, in steps of the picture: 1 the even step, up to 2 with its soft end. */
     shutterSteps: () => (on && own && baked > 0 ? ownSteps : on && ball.isShown() ? ball.steps() : 0),
@@ -470,7 +533,17 @@ export function createClocksView(deps) {
      */
     paintInto: (g) => {
       if (!on) return false;
-      const pr = prepare();
+      const size = paneSize(), byPixel = foldNow(size);
+      if (byPixel && fold.draw(byPixel.pic, density(), false)) {
+        layGround(g, groundBehind(isDark()), size);
+        g.drawImage(fold.canvas(), 0, 0, size.W, size.H);
+        noteFold(byPixel);
+        clear(size, true);
+        lentToPane();
+        return true;
+      }
+      folded = false;
+      const pr = prepare(size);
       if (!pr) return false;
       g.save();
       // (the pane's shutter is made for a picture with no see-through parts: an empty scroll's faint tint came out
@@ -501,7 +574,8 @@ export function createClocksView(deps) {
      * canvas), px (the scroll's reach there), vi }.
      */
     state: (most = 400) => {
-      const { laid } = layout, { copies, copyView } = walk;
+      const asked = on && folded ? askedWalk(paneSize()) : null, { laid } = layout, { copies, copyView } = walk;
+      if (asked) last = { ...last, copies: asked.copies, drawn: asked.laid.drawn, dots: asked.laid.dotted };
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
       const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ...(k.back ? { back: true } : null), ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
       return {
@@ -519,7 +593,8 @@ export function createClocksView(deps) {
       if (!at || !set) return null;
       const { m, disc, F } = at;
       const onBall = m.kind === 'E' && (disc.euclidChart === 'riemann' || disc.euclidChart === 'proj') && typeof disc.euclidGeom === 'function';
-      if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
+      if (!onBall && folded) askedWalk(size);
+      else if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
       const C = carrier(disc, set.kind);
       if (!C) return null;
       const look = { set, C, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H) };

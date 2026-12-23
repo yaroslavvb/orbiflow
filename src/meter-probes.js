@@ -188,7 +188,9 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     const wavesEl = isWavesNow ? within(host, 'canvas.waves-gl') : null;
     // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Ripples')
     const clocksHost = !wavesEl && usesScrollLayout(source) ? host : null;
-    const clocksEl = within(clocksHost, 'canvas.clocks:not(.clocks-gl):not([hidden])');
+    // (a hyperbolic surface's, at every pixel, stands on one of its own over that one, which is empty: clocks-fold-gl.js; and so do the mirrors over a drawing)
+    const clocksEl = within(clocksHost, 'canvas.clocks-fold:not([hidden])') || within(clocksHost, 'canvas.clocks:not(.clocks-gl):not([hidden])');
+    const linesEl = within(clocksHost, 'canvas.clocks-lines:not([hidden])');
     // The spherical shutter or WebGL ball owns the whole pane (alpha:false). Neither the
     // cleared Clocks canvas nor its CSS backdrop contributes pixels below it.
     const shutter = within(clocksHost, 'canvas.clocks-gl:not([hidden])');
@@ -205,6 +207,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
         if (ground) { rimGround = ground; g.fillStyle = ground; g.fillRect(0, 0, 32, 32); }
       }
       drawLayer(g, baseEl);
+      if (linesEl && baseEl === clocksEl) drawLayer(g, linesEl);
       if (isOver()) drawLayer(g, c2El);
     };
     const meta = { source, isHyperbolicDisc: isHypDisc, flipY: false, ...ctx2d }, here = inTurn();

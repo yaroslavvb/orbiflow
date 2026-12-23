@@ -1645,7 +1645,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         collar: NONE, byF: marks.byF, rims: NONE, colors: marks.colors,
         selC: marks.selC, selK: marks.selK, n: marks.n,
         cones: marks.cones, mark: marks.mark, ink: marks.ink, mirrorInk: marks.mirrorInk,
-        funnels: null, orders: marks.orders, frames: marks.frames, markUnit: marks.markUnit,
+        funnels: marks.funnels || null, orders: marks.orders, frames: marks.frames, markUnit: marks.markUnit,
         lines: marks.lines, segs: marks.segs, glides: marks.glides, ideal: marks.ideal,
         weave: null, woven: false, gap: 0.5, levelGap: 0, commas: null,
         scaleE, zoom, scene: marks.scene || null, model: marks.model || null, view: marks.view || null, lod: marks.lod || 0,

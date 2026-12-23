@@ -68,3 +68,22 @@ test('and in the flat plane: a mirror of a mesh print\'s marks is sampled for th
   assert.ok(seen[0].drawn && seen[0].line && seen[0].line.kind === 'mirror', 'the plane\'s mirror is drawn and sampled');
   assert.deepEqual(tape.refusals, []);
 });
+
+test('an open funnel\'s cuff is a line among them: a surface with a funnel is painted by the card as the others are, and its cuff stays', () => {
+  // (his note of Mon 14 Dec 2026, 16:45, of `of` in the Clocks on the iPad, "it's quite laggy", Hub #533: until Tue 22 Dec such a surface
+  // was painted on a canvas and the canvas sent up at every frame. plan-pane.js, planPlane)
+  const W = 900, H = 700, motion = { kind: 'H', X: { k: 0.05, br: 0.4, bi: 0.2 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 };
+  const linesOf = (funnels) => ['disc', 'klein', 'uhp', 'band'].map((chart) => {
+    const { chain, tape } = chainOnTape(), seen = [];
+    const marks = {
+      ground: '#000000', edge: '#0c1211', dark: true, ribbon: 0.075, byF: [[]], colors: ['#11aa66'], selC: new Set(), selK: new Set(), n: 1,
+      cones: [], mark: null, ink: '#e8e8ee', mirrorInk: null, orders: null, frames: null, markUnit: null, lines: [], segs: [], glides: [], ideal: [], funnels, lod: 0, sceneR: 0,
+      onGeneratorDraw: (drawn) => seen.push(drawn),
+    };
+    assert.equal(chain.blurCanvas2D({ paintMesh: () => true, marks, W, H, dpr: 2, kind: 'H', chart, uhpAngle: 0, zoom: 1, motion }), true, chart);
+    assert.deepEqual(tape.refusals, []);
+    return seen[0];
+  });
+  assert.deepEqual(linesOf(null), [false, false, false, false], 'with no funnel nothing is drawn');
+  assert.deepEqual(linesOf([{ f: 0, c: 0, orient: 1, n: [Math.cosh(0.4), 0, Math.sinh(0.4)] }]), [true, true, true, true]);
+});

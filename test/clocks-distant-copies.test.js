@@ -86,6 +86,17 @@ test('a fast step brings dots up from below the previous disc cutoff without a c
   }
 });
 
+// His note of Sat 19 Dec 2026, 13:05, ∗238 on the band ("significant skips when I'm rotating in the band view", Hub #532): the page counted 47 copies that came
+// at once, all of 3.6 to 6.5 px and from below the cut of the walk before, which was forgiven at a round rim alone. The painter that walks draws the
+// band still where the camera is deep, or the card cannot draw it at every pixel (clocks-fold-gl.js).
+test('and so does the band, whose two rims are as long as the picture, and the half-plane', () => {
+  const his = 'k=*238&p=k0-k1-k2&c=&v=0_-1.8045517746_0.7895243802_-1.294108693';
+  for (const law of ['', 'g1_c2.0.1_t2.1.1']) for (const chart of ['band', 'uhp']) for (const angle of [0, Math.PI / 3, Math.PI / 2, Math.PI]) {
+    try { checkWalk(his, { device: 'laptop', chart, angle, steps: 6, distance: 0.45, law }); }
+    finally { tcClear(); }
+  }
+});
+
 test('a capped disc refreshes as soon as a small pan spends the size margin', () => {
   const hash = 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&v=1_1.0889610794_0.2619244696_-2.4075768014';
   for (const angle of [Math.PI / 3, Math.PI]) {

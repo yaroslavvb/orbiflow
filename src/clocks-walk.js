@@ -69,6 +69,7 @@ function horizonCorners(disc, W, H) {
  *   walked           the last walk: its picture's size and chart, and where its middle was, as a point of the piece's frame
  *   leastPx(pic)     the least size drawn, px
  *   forget()         the next picture is looked at anew, wherever it stands
+ *   unseen()         the picture has been drawn since without a walk (clocks-fold-gl.js): the last one is no word of what was shown
  *   pops, popLast, lost   how many copies came or went at once, the last such change, and how many audits could not lay
  *                    two walks over one another
  */
@@ -78,7 +79,7 @@ export function createClocksWalk(deps) {
   // (of that picture: where its middle is and how large its disc, whether the pane said so itself (paintView), and the word
   // for its size and chart that a walk which is to serve it must have been made under)
   const mid = { x: 0, y: 0, rpx: 0, ofPane: false, stand: '' };
-  const walk = { walked: null, copies: [], copyView: null, pops: 0, popLast: null, lost: 0, follow, leastPx, forget: () => { pose = null; } };
+  const walk = { walked: null, copies: [], copyView: null, pops: 0, popLast: null, lost: 0, follow, leastPx, forget: () => { pose = null; }, unseen: () => { if (walk.walked) walk.walked.unseen = true; } };
 
   // The walk is kept while the picture moves a little (the copies it found are a margin wider than the picture, and
   // smaller than what is drawn), and made again when the picture has moved by REWALK_PX, or has another size, zoom or
@@ -200,7 +201,7 @@ export function createClocksWalk(deps) {
     const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
     // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
     // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
-    walk.walked = { stand: mid.stand, W, H, set, ref, ringTx: T[2], list, chartKey: pic.chartKey, zoom: pic.zoom, midX: mid.x, midY: mid.y, rpx: mid.rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
+    walk.walked = { stand: mid.stand, W, H, set, ref, ringTx: T[2], list, chartKey: pic.chartKey, zoom: pic.zoom, midX: mid.x, midY: mid.y, rpx: mid.rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0, unseen: pic.rehearsing };
     if (kind === 'H' && straightRim(disc.chart)) walk.walked.corners = was?.stand === mid.stand && was.corners ? was.corners : horizonCorners(disc, W, H);
     auditWalk(was, pic, cam);
   }
@@ -271,7 +272,7 @@ export function createClocksWalk(deps) {
    */
   function auditWalk(was, pic, cam) {
     const { walked } = walk, { kind, C, T } = pic, { stand, W, H, chartKey, list } = walked;
-    if (!was || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
+    if (!was || was.unseen || pic.rehearsing || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
     const here = kind === 'H' ? mul3(mul3(invIso('H', T), cam.M), was.toPic) : null, there = here ? invIso('H', here) : null;
     const sameFrame = !here || (
       Math.abs(here[0] - 1) < 1e-6 && Math.abs(here[4] - 1) < 1e-6 && Math.abs(here[8] - 1) < 1e-6
@@ -293,7 +294,14 @@ export function createClocksWalk(deps) {
     const least = Math.max(walked.cut, was.cut || 0);
     // clockCopies.has() tests coordinates. At large z a small hyperbolic
     // distance can span many coordinate cells, so test distance too.
-    const oldCut = kind === 'H' && C.rim && was.stand === stand && walk.copyView ? Math.max(LEAST_PX, was.cut) : 0;
+    // (at the straight rims of the band and the half-plane as at a round one, since his note of Sat 19 Dec 2026, 13:05, of ∗238 on the band. Those two go
+    // on past the picture's sides too, and a copy that stood wholly outside it in that pose was not shown either)
+    const sides = kind === 'H' && straightRim(pic.disc.chart), oldCut = kind === 'H' && (C.rim || sides) && was.stand === stand && walk.copyView ? Math.max(LEAST_PX, was.cut) : 0;
+    const unseenThen = (q) => {
+      if (C.put(walk.copyView, q, w3) !== 1) return false;
+      const px = set.r * w3[2], off = 1.5 * px;
+      return px <= oldCut || (sides && (w3[0] < -off || w3[0] > W + off || w3[1] < -off || w3[1] > H + off));
+    };
     const accountedFor = (lst, q, node) => {
       if (sameFrame && node && lst.hasNode && lst.hasNode(node)) return true;
       if (lst.has(q)) return true;
@@ -302,7 +310,7 @@ export function createClocksWalk(deps) {
       // drawing cutoff. Test a candidate gain in the last displayed
       // pose (a walk can span several frames) before the linear search.
       // Even a perfect match there would not have drawn this copy.
-      if (lst === was.list && oldCut && C.put(walk.copyView, q, w3) === 1 && set.r * w3[2] <= oldCut) return true;
+      if (lst === was.list && oldCut && unseenThen(q)) return true;
       const lim = 0.02 * Math.max(1, q[2]);
       for (let i = 0; i < lst.length; i++) {
         const p = lst[i].p, dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];

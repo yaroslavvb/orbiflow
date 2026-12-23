@@ -51,6 +51,7 @@ import { createDrawTiles } from './draw-tiles.js';
 import { createDrawPole } from './draw-pole.js';
 import { createDrawChip } from './draw-chip.js';
 import { drawBeside } from './draw-beside.js';
+import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
 import { RIEMANN_ID } from './chart-ids.js';
 import { nowMs, density } from './browser.js';
 
@@ -62,7 +63,7 @@ export function createDrawView(deps) {
   const none = {
     setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, paintMesh: () => false, setMesh: () => 'off', beside: () => null, isOn: () => false, shuttered: () => 0, shutterPasses: () => 0,
     shutterSteps: () => 0, exposedMarks: () => false, ground: () => '', state: () => ({ on: false }), frame: () => null, setLive() {}, touch() {}, time: () => 0,
-    setTiles: () => 'off',
+    setTiles: () => 'off', foldsMirrors: () => false,
   };
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, forgetGround, reqTick, cancelTick } = printStage(deps, canvas);
@@ -89,6 +90,10 @@ export function createDrawView(deps) {
   let shutTravelPx = 0, shutAt = -Infinity;
   let stillCv = null, stillKey = '', shownKey = '';
   const shutter = createClocksShutter(canvas);
+  // (a hyperbolic surface's mirrors lie over the drawing as lines worked out at every pixel, on a canvas of their own at rest: the pane has
+  // no end of them to walk then. clocks-fold-gl.js. `mirrorsHere`: the pane has left them to this view)
+  const lines = createFoldStage(canvas, () => { if (on && deps.redraw) deps.redraw(); }, true);
+  let mirrorsHere = false, linesKey = '';
   let srcCv = null, synced = false, prevT = null;
   // (for the checks: the moving frames the chip laid and the ones the canvas did)
   let chipFrames = 0, canvasFrames = 0;
@@ -271,8 +276,9 @@ export function createDrawView(deps) {
     // the picture on the screen that nothing was drawn and that it had no time.)
     const { last, lastMesh, lastTiles } = state;
     try {
-      const pr = prepare();
-      return pr ? meshFrame(gl, dst, w, h, false, pr, time(), 0) : false;
+      const pr = prepare(), laid = !!pr && meshFrame(gl, dst, w, h, false, pr, time(), 0);
+      if (laid) drawFold(gl, dst, w, h, linesOf(pr));
+      return laid;
     } finally { state.last = last; state.lastMesh = lastMesh; state.lastTiles = lastTiles; }
   }
   function warmAtRest() {
@@ -297,6 +303,15 @@ export function createDrawView(deps) {
     }, 300);
   }
 
+  /** The mirrors' lines of this picture, for that painter; null where they are the pane's. */
+  const linesOf = (pr) => (mirrorsHere && pr.kind === 'H' ? foldLines({ set: state.set, G: deps.getDisc().hypGeom(), T: pr.toPieceM, W: pr.W, H: pr.H, dark: pr.dark }) : null);
+  /** … on their canvas over the drawing that stands. */
+  function layLines(pr) {
+    const over = pr && linesOf(pr), key = over ? [copiesKey, pr.dark ? 1 : 0, density()].join('|') : '';
+    if (!over) lines.hide();
+    else if (key !== linesKey || !lines.isShown()) lines.draw(over, density());
+    linesKey = key;
+  }
   function clear({ W, H }, forShutter = false) {
     const dpr = density();
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); shownKey = ''; }
@@ -338,6 +353,7 @@ export function createDrawView(deps) {
     shutter.hide();
     const shown = state.last;
     const pr = prepare(size);
+    layLines(pr);
     if (!pr) { clear(size); return false; }
     const t = time(), dt = frameSpan(t), going = moves(pr);
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, tiles.hideKey(), state.tilesWant, tiles.gl.counts().made].join('|');
@@ -440,7 +456,7 @@ export function createDrawView(deps) {
     on = want;
     canvas.hidden = !on;
     baked = 0; bakedNow = false; own = false; shownKey = ''; stillKey = '';
-    shutter.hide();
+    shutter.hide(); lines.hide();
     if (on) {
       copiesKey = ''; prevT = null;
       if (!t0) t0 = clock();
@@ -450,6 +466,9 @@ export function createDrawView(deps) {
 
   return {
     setOn, isOn: () => on, time,
+    /** Whether the mirrors' lines of the surface that is up can be this view's to draw, and whether they are in the picture the pane is about to draw (as the Clocks': clocks-view.js). */
+    foldsMirrors: () => on && lines.takes(deps) && !!ground() && canFold(state.set, deps.getDisc().hypGeom()),
+    beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
     /** The pane has drawn: this print for that same frame. */
     sync: (o) => {
       if (!on) return;
@@ -479,12 +498,13 @@ export function createDrawView(deps) {
       if (!pr) return false;
       g.save();
       layGround(g, groundBehind(pr.dark), pr);
-      const t = time(), dt = frameSpan(t);
+      const t = time(), dt = frameSpan(t), over = linesOf(pr);
       pole.paintInto(g, pr, t, dt);
       paintFrame(g, pr, t, dt);
+      if (over && lines.draw(over, density(), false)) g.drawImage(lines.canvas(), 0, 0, pr.W, pr.H);
       g.restore();
       clear(pr, true);
-      shutter.hide();
+      shutter.hide(); lines.hide();
       baked = nowMs(); bakedNow = true; own = false; canvasFrames++;
       return true;
     },
@@ -499,8 +519,9 @@ export function createDrawView(deps) {
       // (where the chip is not asked, the canvas takes this same frame and reads the frame's span itself)
       const t = time(), before = prevT;
       if (!meshFrame(gl, dst, w, h, flip, pr, t, frameSpan(t))) { prevT = before; return false; }
+      drawFold(gl, dst, w, h, linesOf(pr));
       clear(pr, true);
-      shutter.hide();
+      shutter.hide(); lines.hide();
       baked = nowMs(); bakedNow = true; own = false; chipFrames++;
       return true;
     },

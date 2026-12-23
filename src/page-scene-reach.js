@@ -11,8 +11,9 @@ import { cutsOf } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
-import { areaOfState, funnelled } from './tree.js';
+import { areaOfState, cusped, funnelled } from './tree.js';
 import { straightRim } from './chart-kinds.js';
+import { usesScrollLayout } from './print-kinds.js';
 
 /**
  * How many px wide, across the radius, a tile is where a radial view leaves off drawing them, and where it leaves off the
@@ -42,7 +43,7 @@ export function frameReach(got) {
 }
 
 export function createPageSceneReach({
-  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats,
+  page, getDisc, both, fluidy, strandy, figured, marksOn, isFrieze, activeEuclidChart, fluidHasStructuralOverlay, getProtoStats, printHasMirrors,
 }) {
   /**
    * How far out the list of what is printed goes. A rim stands off its feature, so a feature out of sight still
@@ -127,10 +128,17 @@ export function createPageSceneReach({
       // (in a radial view what lies past 4.6 is not a pixel at the rim: it is a part of the picture)
       rBase = rBase <= 4.6 ? rBase : 4.6 + 0.65 * Math.tanh((rBase - 4.6) / 0.65);
     }
+    // (the Clocks and the Scrolls have the mirrors' lines in their own picture, page-copies.js, mirrorsUnder: the scene is of the
+    // other marks then, and ends where those are too small to see. His note of Sat 19 Dec 2026, 13:05, of *238 on the band: 48 000
+    // tiles and 129 000 stretches of mirror were walked at every frame that turned)
+    const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill;
+    want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
+    // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
+    want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
     const dirCull = dirCullOf(want, rBase);
     const uhpCull = uhpCullOf(want);
     if (onlyLines && !fluidHasStructuralOverlay()) return { empty: true };
-    const skipSegs = !marksOn();
+    const skipSegs = !marksOn() || want.mirrorsUnder;
     const scaleCull = scaleCullOf(want, uhpCull, radial);
     let coneR = null, lineR = radial ? radial.to : null;
     if (m.kind === 'E') {
@@ -145,7 +153,7 @@ export function createPageSceneReach({
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
     // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms)
     const byTile = m.kind === 'H' && !uhpCull && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), arms = byTile ? (radial ? radial.to : Math.min(rBase, ARMS_TO)) : 0;
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !want.marksAlone && tilesAlone(m), dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, arms, onlyLines, tilesAlone: !preRaw && !want.whole && !want.marksAlone && tilesAlone(m), dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR, mirrorsUnder: want.mirrorsUnder };
   }
 
   /**
@@ -155,12 +163,14 @@ export function createPageSceneReach({
    */
   function tilesAlone(m) {
     const collar = page.pane.collar;
-    return m.kind === 'H' && !!(collar && collar.byTile) && !marksOn() && !page.layout.decomposing && !page.choice.sel.length && page.choice.active === null && !page.choice.pv && !page.hand.probe;
+    return m.kind === 'H' && !!(collar && collar.byTile) && !marksOn() && !page.layout.decomposing && !anyChosen() && !page.hand.probe;
   }
 
+  /** Is a mark or a line of the surface chosen, or looked at before it is? It is shown with the marks off too. */
+  const anyChosen = () => page.choice.sel.length > 0 || page.choice.active !== null || !!page.choice.pv;
   /** Has a flow the picture to itself, no marks and nothing chosen over it, on a surface with no open end, frieze or rosette? Its scene goes less far. */
   function flowAlone(m) {
-    return !marksOn() && !page.choice.sel.length && page.choice.active === null && !page.choice.pv
+    return !marksOn() && !anyChosen()
       && !(m.kind === 'H' && (m.st.elementary || funnelled(m.st)))
       && !(m.kind === 'E' && m.euclid && m.st && (m.st.frieze || m.st.rosette));
   }
@@ -177,7 +187,7 @@ export function createPageSceneReach({
   }
 
   /** The half-plane and the band go on past the picture on every side: the copies out of its box are left out. */
-  function uhpCullOf({ m, disc, preRaw, moving, marksAlone, paneOn, inLodStill }) {
+  function uhpCullOf({ m, disc, preRaw, moving, marksAlone, paneOn, inLodStill, few }) {
     const chartKind = page.view.chartKind;
     if (!(m.kind === 'H' && !preRaw && !paneOn && straightRim(chartKind) && !inLodStill)) return null;
     const box = disc.rect();
@@ -186,7 +196,7 @@ export function createPageSceneReach({
     const collar = page.pane.collar;
     let maxReach = 0, fromFrame = 0;
     if (!marksAlone && strandy() && collar) for (let i = 0; i < collar.length; i++) if (collar[i]) { if (collar[i].reach > maxReach) maxReach = collar[i].reach; fromFrame = Math.max(fromFrame, frameReach(collar[i])); }
-    const marksOnly = !!marksAlone || (fluidy() && !strandy());
+    const marksOnly = !!marksAlone || few || (fluidy() && !strandy());
     const reach = maxReach > 0 ? maxReach : marksOnly ? 0.12 : 1.6;
     const er = Math.exp(reach + (marksOnly ? 0.15 : 0.6));
     return {
@@ -202,7 +212,7 @@ export function createPageSceneReach({
   }
 
   /** In the other views the copies too small to see are left out, by the pixels a thing of size 1 has where they lie. */
-  function scaleCullOf({ m, disc, preRaw, moving, paneOn, inLodStill }, uhpCull, radial) {
+  function scaleCullOf({ m, disc, preRaw, moving, paneOn, inLodStill, few, mirrorsUnder }, uhpCull, radial) {
     const wanted = m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill;
     const box = wanted ? disc.rect() : null;
     const Rpx = disc.Rpx ? disc.Rpx() : (box ? 0.5 * Math.min(box.width, box.height) : 0);
@@ -213,6 +223,8 @@ export function createPageSceneReach({
       const kMin = TILE_PX / radial.size;
       return { Rpx, kMin, segKMin: STRETCH_PX / radial.size, zOf: (k) => Math.cosh(radial.outTo(k) + (k > kMin ? 0 : radial.reach)) };
     }
+    // (with the mirrors left out, a mirror's polygon has its corners' marks alone, and they go out where a unit has 11 px)
+    if (few && (!mirrorsUnder || (m.st.mirrorDouble && !cusped(m.st)))) return { Rpx, kMin: 8, segKMin: 8 };
     return { Rpx, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 };
   }
 

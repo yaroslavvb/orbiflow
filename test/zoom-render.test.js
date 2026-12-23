@@ -643,7 +643,7 @@ test('222× UHP Clocks carries the same visible labels as the full walk, even on
   const scene = createSceneHelper({
     page: {
       view: { m: model, moves: 0, feats, featAt: new Map(feats.map((f) => [f.key, f])), chartKind: 'uhp', uhpAngle: angle, patZoom: 1 },
-      pane: { collar: [] }, print: { kind: 'clocks' },
+      pane: { collar: [] }, print: { kind: 'clocks' }, choice: { sel: [], active: null, pv: null },
     },
     ensureGeoFresh: noop, getDisc: () => control,
     getFluid: noop, getLodGov: () => ({ jsEma: 0, lod: 0 }),
