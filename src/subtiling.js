@@ -1,10 +1,10 @@
-// subtiling.js — the "Quotient" layer, and the "Fan" where a surface has no quotient to draw.
+// subtiling.js — the "Quotient" layer.
 //
 // His ask, Sun 20 Dec 2026, of the six steps picked on the page "A pattern for famous orbifolds: your choices":
 // "Implement fixes for quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade".
 // What the layer draws since:
 //
-//   A REAL QUOTIENT wherever the surface is made of whole copies of a bigger group's piece (`name: 'Quotient'`):
+//   A BIGGER GROUP'S PIECES wherever the surface is made of whole copies of one (`quotient`: the group's sign):
 //     a rigid surface of the hyperbolic plane, one pair of pants with three points for ends (237, ∗237, 23∞, 4∗3):
 //       the triangle itself, cut along its own lines of symmetry and no others: none where its three corners differ
 //       (∗237 is its own triangles), one where two are alike, three where all are;
@@ -12,9 +12,12 @@
 //     a surface standing at a famous shape (Klein's, Bolza's …): the triangles of its group there (famous-shapes.js);
 //     a tube (ff, f×, f∗) and a pair of pants squeezed onto its waist (22f): the half-strips between the mirror
 //       along the waist and the mirrors across it, drawn as far from the waist as the tube's other prints reach.
-//   THE FAN elsewhere (`name: 'Fan'`): each pair of pants' two hexagons cut from the middle to the corners and to the
+//   THE FAN elsewhere (`quotient: ''`): each pair of pants' two hexagons cut from the middle to the corners and to the
 //     middles of the sides. It is the fill of the first Quotient layer (Sat 19 Dec 2026); its pieces are the flags
-//     of the hexagons, and copies of one another under no group, so it has a name of its own.
+//     of the hexagons, and copies of one another under no group.
+//
+// The layer has one name on every surface, Quotient. From 20 Dec the list called the second kind "Fan"; his word, Tue
+// 22 Dec 2026, 12:14: "rename the fan to Quotient." Which of the two it is the page's state says (subtilingInfo).
 //
 // In both: a HUE for each pair of pants (no two that share a cut alike), LIGHT AND DEEP for a piece and its mirror
 // image, on a surface with a mirror too (his word: "mirror can give different shade"); the CUTS between the pairs of
@@ -24,7 +27,6 @@
 //   subtilingOf(model, starts)  -> the layer's strands: by tile (hyperbolic: an entry for each pair of pants, with
 //                                  .byTile), by feature (flat, round, a bare tube)
 //   subtilingInfo(model)        -> { name, label, quotient, tilesPerDomain, exact } for the page's state
-//   subtilingName(model)        -> 'Quotient' | 'Fan': the name of the layer's line in the list, on this surface
 
 import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf, offAxis } from './hyp.js';
 import { stripHeight } from './collars-h.js';
@@ -33,7 +35,7 @@ import {
   EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX,
 } from './hyp-pieces.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
-import { famousOf, famousInfo } from './famous-shapes.js';
+import { famousOf } from './famous-shapes.js';
 import { orderText } from './signature.js';
 import { QUOTIENT_PALETTE } from './quotient-palette.js';
 
@@ -179,7 +181,7 @@ function builtHyperbolic(model) {
     if (made.fills) filled++;
   }
   const group = tri ? rigidGroup(tri.orders) : null;
-  return keep({ out, fills, strips, filled, name: tri || strips ? 'Quotient' : 'Fan', group });
+  return keep({ out, fills, strips, filled, group });
 }
 
 // ---- a tube (ff, f×, f∗), and a pair of pants squeezed onto its waist (22f): half-strips along the waist
@@ -288,26 +290,9 @@ export function subtilingOf(model) {
 }
 
 /**
- * 'Quotient' or 'Fan': what the layer is on this surface, for the name its line has in the list. It builds nothing
- * (the list asks at every surface, whatever is drawn), and says what subtilingInfo says. null where the layer draws
- * nothing.
- */
-export function subtilingName(model) {
-  if (!model || model.kind === 'B') return null;
-  if (model.kind === 'E' || model.kind === 'S') return model.kind === 'E' && model.euclid && model.st && model.st.rosette ? null : 'Quotient';
-  const { st, geo } = model;
-  if (!st || !geo) return null;
-  if (st.elementary) return TUBE[st.elementary] ? 'Quotient' : null;
-  if (famousInfo(model) || rigidTriangle(st, geo)) return 'Quotient';
-  // (a pair of pants squeezed onto its waist, where it is the whole surface: 22f, squeezedStrips)
-  if (st.pants.length === 1 && geo.hex[0] && geo.hex[0].flat) return 'Quotient';
-  return 'Fan';
-}
-
-/**
- * What the layer is on this surface, for the page's state (`window.orbiflow.state().subtiling`) and its list:
- *   name            'Fan' where the pieces are the flags of the hexagons, 'Quotient' everywhere else
- *   label           one line that says which, and of what
+ * What the layer is on this surface, for the page's state (`window.orbiflow.state().subtiling`):
+ *   name            'Quotient', the layer's name on every surface
+ *   label           one line that says what its pieces are here
  *   quotient        the bigger group by its sign (∗237); '' for the fan, and for a tube's mirrors, whose group the
  *                   page has no sign for
  *   tilesPerDomain  how many pieces one copy of the surface holds
@@ -336,5 +321,5 @@ export function subtilingInfo(model) {
   if (made.group) return { name: 'Quotient', label: `Quotient: ${perCopy} ${perCopy === 1 ? 'triangle' : 'triangles'} of ${made.group.sign}`, quotient: made.group.sign, tilesPerDomain: perCopy, exact: true };
   // (a pair of pants with two points of order 2 has no area, and no flags: 22222 has three pairs of pants and one with area)
   const P = st.pants.length, of = made.filled === P ? (P === 1 ? 'the pair of pants' : `${P} pairs of pants`) : `the ${made.filled === 1 ? 'one pair of pants that has' : `${made.filled} pairs of pants that have`} area, of ${P}`;
-  return { name: 'Fan', label: `Fan: ${perCopy} pieces, the flags of ${of}`, quotient: '', tilesPerDomain: perCopy, exact: false };
+  return { name: 'Quotient', label: `Quotient: ${perCopy} pieces, the flags of ${of}`, quotient: '', tilesPerDomain: perCopy, exact: false };
 }

@@ -20,11 +20,8 @@ export function nameOfPrint(k) {
   return LINK_PRINT_LABELS.get(k) ?? (k === 'plane' || k === 'plain' ? 'Plain' : k === 'ripples' ? 'Still ripples' : k[0].toUpperCase() + k.slice(1));
 }
 
-/**
- * The lines of the list, one to a print. menu: the list; foot: its first row of settings, over which a new line goes;
- * quotientName(model): what the layer Quotient is on that surface.
- */
-function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
+/** The lines of the list, one to a print. menu: the list; foot: its first row of settings, over which a new line goes. */
+function createPrintLines({ menu, foot }) {
   const all = () => (menu ? [...menu.querySelectorAll('.print-opt')] : []);
   function add(entry) {
     if (!menu || all().some((b) => b.dataset.print === entry)) return;
@@ -49,9 +46,6 @@ function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
       }
       b.setAttribute('aria-checked', String(kind === selected));
       b.hidden = noPrintOn(m, kind);
-      // (the Quotient's line is named for what the layer is on this surface: "Fan" where its pieces are copies of
-      // one another under no group. His pick of Sun 20 Dec 2026: "The fan stays for the rest, under its own name".)
-      if (kind === 'quotient') { const nm = b.querySelector('.print-name'), want = (m && quotientName(m)) || 'Quotient'; if (nm && nm.textContent !== want) nm.textContent = want; }
     }
     if (menu) {
       for (const pair of menu.querySelectorAll('.print-pair')) {
@@ -65,7 +59,7 @@ function createPrintLines({ menu, foot, quotientName = () => 'Quotient' }) {
 export function createPrintMenuUI(deps) {
   const { $, page, closeViewsNote, hostFoot, getSkipLog, onSetPrint } = deps;
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu'), printViscEl = $('print-visc');
-  const lines = createPrintLines({ menu: printMenuEl, foot: printViscEl, quotientName: deps.quotientName });
+  const lines = createPrintLines({ menu: printMenuEl, foot: printViscEl });
   let printMenuOpen = false, printTuning = null;
   // (on a phone the list is a drawer of the page, under the bar, as the views' list is)
   const printDrawer = printMenuEl ? createDrawer(printMenuEl) : null;

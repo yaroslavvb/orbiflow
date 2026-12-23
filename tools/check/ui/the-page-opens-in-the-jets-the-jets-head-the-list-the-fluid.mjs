@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS, menuIdsOn, fanned } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, menuIdsOn } from '../helpers/print-menu.mjs';
 import {
   base, section, browser, errors, ok, waitFrames, aboutRest, openBare, open, state, pickPrint, rest, inked,
 } from '../harness.mjs';
@@ -24,8 +24,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
   };
   // (the Geodesics stood at its foot from Wed 9 Dec 2026, his note of Tue 8 Dec, 22:40, "add it to the list of patterns",
   //  to Fri 11 Dec, his note of 12:09, "I can get rid of the geodesics")
-  // (FAN_NAMES: the list on a surface that is cut into the fan, 3333 and 2345 here: the Quotient's line is named Fan)
-  const LIST = MENU_IDS.join(' '), NAMES = MENU_LABELS.join(', '), FAN_NAMES = fanned(MENU_LABELS).join(', ');
+  const LIST = MENU_IDS.join(' '), NAMES = MENU_LABELS.join(', ');
   // (a surface without pairs of pants to show hides the Pants: the page's own opening surface, a round one, a frieze.
   // BARE is the list as listOf says it there, the hidden line marked; SEEN the lines in sight)
   const BARE = MENU_IDS.map((id) => (id === 'pants' ? 'pants:no' : id)).join(' '), SEEN = menuIdsOn(false).join(' ');
@@ -118,7 +117,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     await G.evaluate(() => window.orbiflow.setPrint('fluid'));
     await G.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'fluid' && fl.ready && fl.active; }, null, { timeout: 20000 }).catch(() => null);
     const gs = await state(G), gl = await listOf(G);
-    ok(s.print === 'fluid' && /&print=fluid$/.test(s.address) && l.values === LIST + ' fluid' && l.names === FAN_NAMES + ', Fluid' && l.ticked === 'fluid' && pencil && j && l2.ticked === 'jets' && l2.values === LIST + ' fluid' && gs.print === 'fluid' && gl.values === BARE + ' fluid' && gl.ticked === 'fluid', 'the Fluid has left the list, and the page can still show it: an address that names it opens it, with the pencil, and the list then has its name at the foot (as with Rings and Ripples); the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked})`);
+    ok(s.print === 'fluid' && /&print=fluid$/.test(s.address) && l.values === LIST + ' fluid' && l.names === NAMES + ', Fluid' && l.ticked === 'fluid' && pencil && j && l2.ticked === 'jets' && l2.values === LIST + ' fluid' && gs.print === 'fluid' && gl.values === BARE + ' fluid' && gl.ticked === 'fluid', 'the Fluid has left the list, and the page can still show it: an address that names it opens it, with the pencil, and the list then has its name at the foot (as with Rings and Ripples); the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked})`);
     await fc.close(); await gc.close();
   }
 
@@ -131,7 +130,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const s = await state(Wp), l = await listOf(Wp), ink = await inked(Wp, 'c2');
     await pickPrint(Wp, 'jets'); const j = await jetsUp(Wp);
     const l2 = await listOf(Wp);
-    ok(s.print === 'pinwheels' && /&print=pinwheels(&|$)/.test(s.address) && !s.pane && ink > 6 && l.values === LIST + ' pinwheels' && l.names === FAN_NAMES + ', Pinwheels' && l.ticked === 'pinwheels' && j && l2.ticked === 'jets' && l2.values === LIST + ' pinwheels',
+    ok(s.print === 'pinwheels' && /&print=pinwheels(&|$)/.test(s.address) && !s.pane && ink > 6 && l.values === LIST + ' pinwheels' && l.names === NAMES + ', Pinwheels' && l.ticked === 'pinwheels' && j && l2.ticked === 'jets' && l2.values === LIST + ' pinwheels',
       'the Pinwheels have left the list, and the page can still show them: a page opened on an address that names them (print=pinwheels) draws them itself, and its list then has their name at the foot, ticked; the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked}; ${ink} colours)`);
     await wc.close();
   }

@@ -4,10 +4,12 @@ import { section, errors, ok, waitFrames, open, openBare, rest, settled, state, 
 // "Implement fixes for quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade",
 // and his word while it was made: "Some of these look quite bad, so make sure the ones which have holes in them. I
 // think the whole quotient can basically be redone." The layer was redone (src/subtiling.js, src/kaleido.js): real
-// copies of a bigger group wherever there is one, the fan elsewhere under its own name, and his two checks: "no
-// ground showing through a fill, and a mirrored still equals itself". Here they are asked of the pixels; of the
-// strands, on every surface of the catalogue, in test/subtiling.test.js.
-section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues for different pants … mirror can give different shade"; "make sure the ones which have holes in them"): the Quotient draws whole copies of a bigger group\'s piece wherever there is one, and the fan elsewhere under its own name in the list; no ground shows through a fill, on the hyperbolic plane, the flat one or the sphere; a mirrored still equals itself, the two shades changing places; each pair of pants has its hue, and the cuts are in ink', async () => {
+// copies of a bigger group wherever there is one, the fan elsewhere, and his two checks: "no ground showing through a
+// fill, and a mirrored still equals itself". Here they are asked of the pixels; of the strands, on every surface of the
+// catalogue, in test/subtiling.test.js. (The fan's line in the list was named Fan until his note of Tue 22 Dec 2026,
+// 12:14: "rename the fan to Quotient." The layer is Quotient on every surface since, and its state's label says what
+// the pieces are there.)
+section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues for different pants … mirror can give different shade"; "make sure the ones which have holes in them"): the Quotient draws whole copies of a bigger group\'s piece wherever there is one, and the fan elsewhere, under one name in the list; no ground shows through a fill, on the hyperbolic plane, the flat one or the sphere; a mirrored still equals itself, the two shades changing places; each pair of pants has its hue, and the cuts are in ink', async () => {
   const err0 = errors.length;
   const desk = { viewport: { width: 1280, height: 800 }, colorScheme: 'light' };
   /**
@@ -134,15 +136,16 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
   // ---- no ground through a fill: rigid surfaces, the fan, a cusp, flat ones, round ones
   {
     const rows = [], bad = [];
-    for (const [sig, name, group] of [['237', 'Quotient', '∗237'], ['*237', 'Quotient', '∗237'], ['23i', 'Quotient', '∗23∞'], ['444', 'Quotient', '∗238'], ['3333', 'Fan', ''], ['oooo', 'Fan', ''], ['2345', 'Fan', ''], ['oii', 'Fan', ''],
-      ['*632', 'Quotient', '∗632'], ['333', 'Quotient', '∗632'], ['442', 'Quotient', '∗442'], ['2222', 'Quotient', '∗442'], ['*2222', 'Quotient', '∗442'], ['o', 'Quotient', '∗442'], ['xx', 'Quotient', '∗442'],
-      ['532', 'Quotient', '∗532'], ['*432', 'Quotient', '∗432'], ['332', 'Quotient', '∗432'], ['22', 'Quotient', '∗222'], ['222', 'Quotient', '∗432'], ['1', 'Quotient', '∗432']]) {
+    // (group: '' where it is the fan, whose pieces are the flags of the hexagons and no group's)
+    for (const [sig, group] of [['237', '∗237'], ['*237', '∗237'], ['23i', '∗23∞'], ['444', '∗238'], ['3333', ''], ['oooo', ''], ['2345', ''], ['oii', ''],
+      ['*632', '∗632'], ['333', '∗632'], ['442', '∗442'], ['2222', '∗442'], ['*2222', '∗442'], ['o', '∗442'], ['xx', '∗442'],
+      ['532', '∗532'], ['*432', '∗432'], ['332', '∗432'], ['22', '∗222'], ['222', '∗432'], ['1', '∗432']]) {
       const s = await go(P, sig), k = await look(P), nm = await lineName(P);
-      const fine = s.subtiling && s.subtiling.name === name && s.subtiling.quotient === group && nm === name && k.ground < 0.004 && k.fills > 0.6 && k.hues.every((x) => x.light > 0.2 * (x.light + x.deep) && x.deep > 0.2 * (x.light + x.deep));
+      const fine = s.subtiling && s.subtiling.name === 'Quotient' && s.subtiling.quotient === group && /the flags of/.test(s.subtiling.label) === !group && nm === 'Quotient' && k.ground < 0.004 && k.fills > 0.6 && k.hues.every((x) => x.light > 0.2 * (x.light + x.deep) && x.deep > 0.2 * (x.light + x.deep));
       rows.push(`${sig}: ${said(s)}, ground ${pct(k.ground)}`);
       if (!fine) bad.push(`${sig}: ${said(s)}, the line "${nm}", fills ${pct(k.fills)}, ground ${pct(k.ground)}`);
     }
-    ok(!bad.length, 'no ground through a fill: on rigid surfaces (237, ∗237, 23∞, 444), on the fan (3333, oooo, 2345, a handle with two cusps), on flat surfaces and on round ones the picture is fills and the lines between them, each hue in its light and its deep; the list\'s line is named Quotient where the surface is made of a bigger group\'s pieces, and Fan where it is the fan',
+    ok(!bad.length, 'no ground through a fill: on rigid surfaces (237, ∗237, 23∞, 444), on the fan (3333, oooo, 2345, a handle with two cusps), on flat surfaces and on round ones the picture is fills and the lines between them, each hue in its light and its deep; the list\'s line is named Quotient on all of them ("rename the fan to Quotient"), and the state\'s label says what the pieces are',
       bad.length ? bad.join(' | ') : `(${rows.join('; ')})`);
   }
 
@@ -240,7 +243,7 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
     // page wrote for Bolza's surface, with its lengths to five places, opens the triangles again)
     const off = await at(BOLZA.replace('c=3.057141838962', 'c=3.2'), 'oo'), offName = await lineName(P), offLook = await look(P);
     const back = await at(written.oo.replace(/&print=quotient.*$/, ''), 'oo');
-    ok(!bad.length && off.subtiling && off.subtiling.name === 'Fan' && offName === 'Fan' && offLook.ground < 0.004 && back.subtiling && back.subtiling.quotient === '∗238' && /c=3\.05714_0_1_o0\/3\.05714_0_2_o1\/4\.8969_0_0/.test(written.oo),
+    ok(!bad.length && off.subtiling && !off.subtiling.quotient && !off.subtiling.exact && offName === 'Quotient' && offLook.ground < 0.004 && back.subtiling && back.subtiling.quotient === '∗238' && /c=3\.05714_0_1_o0\/3\.05714_0_2_o1\/4\.8969_0_0/.test(written.oo),
       'at a famous shape the surface is made of a mirror group\'s own triangles ("Famous shapes become places a surface can go to"): oo at Bolza\'s surface shows 96 triangles of ∗238 and ooo at Klein\'s 336 of ∗237, in the hues of their pairs of pants with the cuts in ink, no ground, and each still its own image in a line of the triangles with the shades changed; with one Length a little longer it is the fan again, and the address the page writes for the shape opens the triangles again',
       bad.length ? bad.join(' | ') : `(${rows.join('; ')}; off the shape: ${said(off)}, the line "${offName}", ground ${pct(offLook.ground)}; the page wrote ${written.oo}, which opens ${said(back)})`);
   }
@@ -262,7 +265,7 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
     await cutRound(S, 0, 1);
     await slide(S, 0, 0.75);
     const s3 = await state(S), k3 = await look(S), n3 = await lineName(S);
-    ok(s1.subtiling && s1.subtiling.name === 'Fan' && k1.ground < 0.004 && k1.hues.length === 2 && s2.subtiling && s2.subtiling.exact && s3.subtiling && s3.subtiling.name === 'Quotient' && !s3.subtiling.exact && /stretched/.test(s3.subtiling.label) && s3.subtiling.tilesPerDomain === s2.subtiling.tilesPerDomain && n3 === 'Quotient' && k3.ground < 0.004 && k3.hues.length === 2,
+    ok(s1.subtiling && !s1.subtiling.quotient && !s1.subtiling.exact && k1.ground < 0.004 && k1.hues.length === 2 && s2.subtiling && s2.subtiling.exact && s3.subtiling && s3.subtiling.name === 'Quotient' && !s3.subtiling.exact && /stretched/.test(s3.subtiling.label) && s3.subtiling.tilesPerDomain === s2.subtiling.tilesPerDomain && n3 === 'Quotient' && k3.ground < 0.004 && k3.hues.length === 2,
       'under a slider no ground comes through: the fan of 2345 with a longer and a twisted cut; and 2222 at another Length keeps its sixteen triangles, carried along with the surface, which the page\'s state then calls stretched and no longer a group\'s',
       `(2345, its cut at ${s1.cuts[0] ? s1.cuts[0].len + ', twisted ' + s1.cuts[0].tw : 'no cut'}: ${said(s1)}, ${k1.hues.length} hues, ground ${pct(k1.ground)}; 2222 as it opens: ${said(s2)}; at the Length ${s3.cuts[0] ? s3.cuts[0].len : '?'}: ${s3.subtiling ? s3.subtiling.label : 'nothing'}, the line "${n3}", ${k3.hues.length} hues, ground ${pct(k3.ground)})`);
     await sc.close();
@@ -278,8 +281,8 @@ section('his pick of Sun 20 Dec 2026 ("Implement fixes for quotient … use hues
     const f1 = await look(F), fn1 = await lineName(F);
     await go(F, '237', '&chart=klein');
     const f2 = await look(F, 0.9), fs2 = await state(F);
-    ok(f0.ground < 0.004 && f0.fills > 0.85 && fn0 === 'Quotient' && f1.ground < 0.004 && f1.hues.length === 2 && fn1 === 'Fan' && fs2.chart === 'klein' && f2.ground < 0.004 && f2.fills > 0.6,
-      'on a phone the same: 632 with no ground under the name Quotient, 3333 the fan in two hues under the name Fan; and in Klein\'s disc, where the triangles of 237 have straight sides, no ground either',
+    ok(f0.ground < 0.004 && f0.fills > 0.85 && fn0 === 'Quotient' && f1.ground < 0.004 && f1.hues.length === 2 && fn1 === 'Quotient' && fs2.chart === 'klein' && f2.ground < 0.004 && f2.fills > 0.6,
+      'on a phone the same: 632 with no ground, 3333 the fan in two hues, both under the name Quotient; and in Klein\'s disc, where the triangles of 237 have straight sides, no ground either',
       `(632: fills ${pct(f0.fills)}, ground ${pct(f0.ground)}, "${fn0}"; 3333: ${f1.hues.length} hues, ground ${pct(f1.ground)}, "${fn1}"; 237 in ${fs2.chart}: fills ${pct(f2.fills)}, ground ${pct(f2.ground)})`);
     await pc.close();
   }

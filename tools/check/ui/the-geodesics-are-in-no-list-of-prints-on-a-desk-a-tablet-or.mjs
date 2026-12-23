@@ -1,4 +1,4 @@
-import { MENU_LABELS, fanned } from '../helpers/print-menu.mjs';
+import { MENU_LABELS } from '../helpers/print-menu.mjs';
 import { section, errors, ok, waitFrames, openBare, rest, inked } from '../harness.mjs';
 
 // His voice note of Fri 11 Dec 2026, 12:09:09, spoken on his iPad with 23∞ up. The page's own record has him in the
@@ -8,8 +8,7 @@ import { section, errors, ok, waitFrames, openBare, rest, inked } from '../harne
 // more: an address that names it opens the surface's own print, as one that names any print the page does not know.
 section('his note of Fri 11 Dec 2026, 12:09 ("I can get rid of the geodesics. Geodesics looks kind of weird.") and his word that afternoon, "remove geodesics": the Geodesics are in no list of prints, on a desk, a tablet or a phone; the page does not know them, and an address that names them opens the surface\'s own print', async () => {
   const err0 = errors.length;
-  // (2345 and 3333, the surfaces asked here, are cut into the fan: the Quotient's line is named Fan on them)
-  const WANT = fanned(MENU_LABELS).join('|');
+  const WANT = MENU_LABELS.join('|');
   const listOf = (pg) => pg.evaluate(() => {
     const m = document.getElementById('print-menu'), o = [...m.querySelectorAll('.print-opt')], up = o.filter((b) => !b.hidden);
     return { all: o.map((b) => b.dataset.print).join(), names: up.map((b) => b.querySelector('.print-name').textContent.trim()).join('|'), ticked: (o.find((b) => b.getAttribute('aria-checked') === 'true') || { dataset: {} }).dataset.print || '',

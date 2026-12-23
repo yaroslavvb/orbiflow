@@ -11,7 +11,7 @@ import { decode, setLen, setTw, encode } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { geometry, cloneState } from '../src/tree.js';
 import { tilesWithin } from '../src/tile-walk.js';
-import { subtilingOf, subtilingInfo, subtilingName, QUOTIENT_PALETTE } from '../src/subtiling.js';
+import { subtilingOf, subtilingInfo, QUOTIENT_PALETTE } from '../src/subtiling.js';
 import { FAMOUS_SHAPES, SHAPE_FITS, famousAt, famousInfo, triangleOf, fold, miss } from '../src/famous-shapes.js';
 import { areaOf } from '../src/hyp-pieces.js';
 import { PANTS_INK } from '../src/pants-look.js';
@@ -95,7 +95,6 @@ test('the Quotient at a shape: the group\'s triangles, by tile, front and back a
     const m = decode(sh.address), want = WANT[sh.id], info = subtilingInfo(m), out = subtilingOf(m), P = m.st.pants.length;
     assert.deepEqual([info.name, info.quotient, info.tilesPerDomain, info.exact], ['Quotient', want.sign, want.n, true], sh.id);
     assert.equal(info.label, `Quotient: ${want.n} triangles of ${want.sign}, at ${sh.name}`);
-    assert.equal(subtilingName(m), 'Quotient');
     assert.deepEqual(famousInfo(m), info);
     assert.ok(out.byTile && out.byPar === P && out.length === 2 * P, `${sh.id}: an entry for the front tiles of each pair of pants and one for its back tiles`);
     let area = 0;
@@ -152,7 +151,7 @@ test('near a shape and away from it: the address as the page writes it still sta
     const id = Number(Object.keys(m.st.cuts)[0]);
     setLen(m, id, m.st.cuts[id].len * 1.01);
     assert.equal(famousAt(m), null, `${sh.id}: a Length a hundredth longer is no longer the shape`);
-    assert.deepEqual([subtilingInfo(m).name, subtilingName(m), !!subtilingOf(m).byPar], ['Fan', 'Fan', false]);
+    assert.deepEqual([subtilingInfo(m).quotient, subtilingInfo(m).exact, !!subtilingOf(m).byPar], ['', false, false]);
     setLen(m, id, decode(sh.address).st.cuts[id].len);
     assert.equal(famousAt(m), sh, `${sh.id}: and back at its Length it is the shape again`);
     setTw(m, id, (m.st.cuts[id].tw || 0) + 0.02);

@@ -805,8 +805,8 @@ stands and say so.
   on the page "A pattern for famous orbifolds: your choices", and while it was made: *"Some of these look quite bad,
   so make sure the ones which have holes in them. I think the whole quotient can basically be redone."* Built
   (`REQUESTS.md`, the entry of that day, Hub #452): real copies of a bigger group wherever there is one, the fan
-  elsewhere under the name Fan, a hue for each pair of pants, light and deep for a piece and its mirror image, no
-  ground through a fill. Still his to say:
+  elsewhere, a hue for each pair of pants, light and deep for a piece and its mirror image, no ground through a fill.
+  (e), the word Fan, he has settled since: it stands under "Settled by a later note". Still his to say:
   (a) **A lit piece in each copy.** The fourth of the six steps was "One lit piece per copy". It was the page's
   other answer to Choice 2, which he answered with the hues, so it was not built. It can go on top of the hues (one
   piece of every copy of the surface a shade brighter, so that the copies can be counted): only on his word.
@@ -823,8 +823,6 @@ stands and say so.
   (d) **How far a tube's half-strips are drawn.** A half-strip of `ff`, `f∗`, `f×` or `22f` runs to the end of the
   plane. It is drawn 0.28 to 0.65 from the waist, as far as the tube's other prints reach, with no line where it
   stops; a frieze's is drawn one unit. Drawn to the end, the whole picture of a tube would be fills.
-  (e) **The word Fan.** It is this page's word for the pieces a hexagon is cut into from its middle; he has not
-  used it. The list shows it on every hyperbolic surface that is no rigid triangle and no tube.
   (f) **The door to a famous shape.** The fifth step was "Famous shapes become places a surface can go to". Two
   were found and are places now: Bolza's surface, where `oo` is 96 triangles of `∗238`, and Klein's, where `ooo` is
   336 of `∗237` (`src/famous-shapes.js`). The page opens each by its address and the Quotient draws the triangles
@@ -1118,6 +1116,12 @@ Settled by a later note, and kept here because the earlier one is still in the r
   and viscosity words with appropriate icons"*) a line with three clock faces, which he approved; 12 Dec 21:31: *"it
   should show up, as another button. maybe show up to the left of the layer and use a single icon"*. It is a key of
   its own, left of the key of the prints, with one clock face, and the line in the list is gone.
+- The Quotient's name where its pieces are the fan. 20 Dec, among the six steps he picked: *"The fan stays for the rest,
+  under its own name"*; so from that day the list's line read Fan on every hyperbolic surface that is no rigid triangle
+  and no tube, this page's word for the pieces a hexagon is cut into from its middle. 22 Dec 12:14: *"rename the fan to
+  Quotient."* The layer is Quotient on every surface, in the list and in the page's state, whose label says what the
+  pieces are there: "Quotient: 32 pieces, the flags of 2 pairs of pants" on `3333`, "Quotient: 2 triangles of ∗237" on
+  `237`.
 - Geodesics: 10 Dec 14:14 wants it in every picker (*"make parity between different places"*); 11 Dec 12:09: *"I
   can get rid of the geodesics."* It left the list then, and the page that afternoon, at his word, typed:
   *"remove geodesics"*.
