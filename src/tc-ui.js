@@ -106,7 +106,10 @@ export function createTcDialog(deps) {
     if (noTime) tab = 'color';
     view = look();
     const v = view, a = v.a, info = tcInfo(), told = info.sig === v.sig ? [info.problem, info.index] : 0, draft = edit.draftFor(v), pinned = lit.pinned();
-    const key = JSON.stringify([v.sig, tab, noTime, a, v.n, v.m, draft, v.off, !!v.wait, v.set, v.sets.map((s) => s.map((g) => g.what.type + (g.what.order || '') + wordText(g.word)).join(',')), told, pinned, whyNot]);
+    // (the generators by their names too: those are read off the picture as it stands, and a card written between a slide and the
+    //  piece that goes with it said Mirror 1, Mirror 2, Mirror 3, and went on saying so)
+    const gens = v.sets.map((s, j) => s.map((g, i) => [g.what.type, g.what.order, wordText(g.word), v.setNames[j][i].label]));
+    const key = JSON.stringify([v.sig, tab, noTime, a, v.n, v.m, draft, v.off, !!v.wait, v.set, gens, told, pinned, whyNot]);
     if (!force && key === lastKey) return;
     lastKey = key;
     const dis = !!v.off || !!v.wait, keep = keyboardIn(pop);
