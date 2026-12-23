@@ -207,3 +207,26 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
   assert.equal(moved, 1);
   assert.equal(D.renderPath(), ROWS.reproject.path);
 });
+
+// (Until Tue 22 Dec 2026 the two rows that hand a finished picture to chain-gl's shutter did not say that the picture stood in the deep
+// camera, past 16 times. That camera has no shutter; it was exposed along the plain disc's way instead, and under a hand a deep picture
+// of the Clocks was smeared across the way it went.)
+test('past 16 times both rows that ask the shutter for a finished picture hand it the deep camera; it refuses, and the picture is painted sharp', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), asked = [];
+  Object.assign(chain, { isReady: () => true, setVisible() {}, prepare2DTargets() {}, blurInfo: () => ({ blurActive: false }) });
+  chain.blurCanvas2D = (a) => { asked.push([a.paintMesh ? 'mesh' : '2d-blur', a.deep ?? null]); return !a.deep; };
+  D.kind = 'H'; D.setChart('disc', 0);
+  const deep = { chartId: 0, mode: 1, nx: 0, ny: 1, h0Px: 500, kap: 1e-4, logZ: Math.log(20), vRefPx: 400, logScalePx: 6, scalePx: 400 };
+  const draw = () => {
+    asked.length = 0;
+    D.draw({ kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [], scene: { cones: [], lines: [], segs: [], glides: [], rims: [] }, useDomainGL: false,
+      fluid: true, underPaint() {}, underMesh: () => true, motion: { kind: 'H', X: { k: 0, br: 2, bi: 0 }, open: 1 / 60, frameT: 1 / 60, passes: 2, taps: 12 } });
+    return D.renderPath();
+  };
+  assert.equal(draw(), ROWS.mesh.path);
+  assert.deepEqual(asked, [['mesh', null]]);
+  D.setDeep(deep);
+  const path = draw();
+  assert.deepEqual(asked, [['mesh', deep], ['2d-blur', deep]]);
+  assert.notEqual(path, ROWS['2d-blur'].path);
+});

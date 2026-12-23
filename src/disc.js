@@ -1477,7 +1477,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ paintMesh: o.underMesh, marks: marksOpts, W, H, dpr, cx, cy, Rpx,
-      scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion });
+      scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
     return usedGL;
   }
@@ -1628,7 +1628,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function blurPlane(o, f) {
     const { drsTier, chart, uhpAngle, patScale, p2d } = f;
-    const blurred2D = chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion, patScale });
+    const blurred2D = chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion, patScale });
     if (blurred2D && (!o.exposeGenerators || chainGL.blurInfo()?.blurActive)) {
       p2d.marksExposed = true;
       drew.renderPath = ROWS['2d-blur'].path;
