@@ -51,11 +51,12 @@ export function createHypWalls(gl, maxFoldSteps) {
 /**
  * The small picture of a large window's splats, 512 by 512, and the pass that blends it up into the window's ink. The picture
  * is made with the window (make) where that is large from the start, and else, like the program, when it is first asked for
- * (ready, false while the card is still making the program). At one scale the step lays the piece's flow on it, finer.
+ * (ready: false while the card is still making the program, and for good once it has refused it). At one scale the step lays
+ * the piece's flow on it, finer.
  */
 export function createCoarseSplat(gl, dyeFmt) {
   let rt = null, beside = null;
-  let blitP = null, pendingBlit = null;
+  let blitP = null, pendingBlit = null, refused = false;
   let fbo = null, lateFbo = null;   // (lateFbo: the same picture, where the runtime does not know of it and will not delete it)
   return {
     setRuntime(r) { rt = r; beside = parallelCompileOf(gl); },
@@ -65,6 +66,7 @@ export function createCoarseSplat(gl, dyeFmt) {
 
     ready() {
       if (blitP && fbo) return true;
+      if (refused) return false;
       try {
         if (!blitP) {
           if (rt.hasParallelCompile && beside) {
@@ -83,6 +85,7 @@ export function createCoarseSplat(gl, dyeFmt) {
         return !!(blitP && fbo);
       } catch {
         if (pendingBlit) { cleanupStagedPrograms(gl, [pendingBlit]); pendingBlit = null; }
+        refused = true;
         return false;
       }
     },

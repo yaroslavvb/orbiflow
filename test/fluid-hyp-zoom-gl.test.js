@@ -28,6 +28,7 @@ import {
   findBestHypShift,
   createFluidHypZoomGL,
 } from '../src/fluid-hyp-zoom-gl.js';
+import { createCoarseSplat } from '../src/fluid-hyp-zoom-parts.js';
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { inkOverGLSL, fluidDarkMode } from '../src/fluid-shaders-common.js';
 import { createMockGl, checkBalanced as _checkBalanced } from './_gl-mock.js';
@@ -1086,4 +1087,17 @@ test('createFluidHypZoomGL supports rectangular grids and seamless disc <-> loca
   assert.ok(hz.leastInk() > 0 && Number.isFinite(hz.leastInk()));
   hz.dispose();
   resetFlags();
+});
+
+test('a card that refuses the pass of the coarse splats is asked for it once, and the fine splats go on without it', () => {
+  // (until Tue 22 Dec 2026 its program was begun again at every chunk of splats after the refusal)
+  for (const parallel of [true, false]) {
+    const { gl } = createMockGl({ ext: 'parallel', parallel }), coarse = createCoarseSplat(gl, { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR });
+    let begun = 0;
+    gl.getProgramParameter = () => true;
+    coarse.setRuntime({ hasParallelCompile: parallel, startBatch: () => { begun++; return [{ prog: {}, vs: {}, fs: {} }]; }, linkCompiledItem: () => { throw new Error('refused'); } });
+    for (let i = 0; i < 6; i++) assert.equal(coarse.ready(), false);
+    assert.equal(begun, 1, parallel ? 'made beside the frames' : 'made at once');
+    assert.equal(coarse.drop(), null);
+  }
 });

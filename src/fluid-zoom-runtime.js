@@ -4,7 +4,7 @@
 
 import {
   QUAD_VS,
-  stageProgramSpec,
+  stageProgramSpecs,
   finalizeStagedProgram,
   cleanupStagedPrograms,
   createFbo as glCreateFbo,
@@ -213,7 +213,7 @@ function createZoomPrograms(gl, {
   const hasParallelCompile = !!parallelExt;
 
   // (a program is the source of its fragments, or the sources of both: fluid-gl-ink.js)
-  const startBatch = (fsList) => fsList.map((src) => stageProgramSpec(gl, [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed` }]));
+  const startBatch = (fsList) => stageProgramSpecs(gl, fsList.map((src) => [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed` }]));
   const linkCompiledItem = (item) => finalizeStagedProgram(gl, item);
 
   let pendingBatch = staggered ? [] : startBatch(coreFsList);

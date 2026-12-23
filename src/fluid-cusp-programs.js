@@ -2,7 +2,7 @@
 // are made when a slider's remap or an unfused pass first asks for them.
 
 import {
-  QUAD_VS, compileProgramWithUniforms, compileProgramBatch, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deletePrograms,
+  QUAD_VS, compileProgramWithUniforms, compileProgramBatch, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, deletePrograms,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
@@ -60,7 +60,7 @@ export function createCuspPrograms(gl, { asyncCompile, onCompiled }) {
     });
   } else if (parallelExt) {
     // Stage active cusp programs in one driver batch and leave the other three, so switching to cusped surfaces never blocks.
-    for (const [name, fs, wall] of ACTIVE) staged.push({ name, st: stageProgramSpec(gl, [QUAD_VS, fs, wall]) });
+    stageProgramSpecs(gl, ACTIVE.map(([, fs, wall]) => [QUAD_VS, fs, wall])).forEach((st, i) => staged.push({ name: ACTIVE[i][0], st }));
   } else {
     const names = Object.keys(LATER);
     const compiled = compileProgramBatch(gl, [...ACTIVE.map(([, fs, wall]) => [QUAD_VS, fs, wall]), ...names.map((name) => [QUAD_VS, LATER[name], false])]);

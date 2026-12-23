@@ -2,7 +2,7 @@
 // once the driver has linked them: a frame never waits for one, and is drawn the plain way until then.
 
 import { DISPLAY_VS } from './fluid-shaders-display.js';
-import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+import { stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
 
 /**
  * A full-screen program for each fragment shader of `sources`, made once for each key (a display's program, or a context) and
@@ -22,7 +22,7 @@ export function createLatePrograms(sources, make = (programs) => programs[0]) {
       try {
         if (!item.stages) {
           item.linked = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
-          item.stages = sources.map((fs) => stageProgramSpec(gl, [DISPLAY_VS, fs, false]));
+          item.stages = stageProgramSpecs(gl, sources.map((fs) => [DISPLAY_VS, fs, false]));
           if (!now) return null;
         }
         // (a driver that cannot say whether they are linked is not asked: finishing them waits for it)
