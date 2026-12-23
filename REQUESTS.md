@@ -26281,3 +26281,47 @@ ooo and the hyperbolic pillows keep their print from the closed shape through th
 - **A line close by the middle** no longer breaks into dots while the picture moves; the Clocks follow the hand on a small picture zoomed far out; and thirteen smaller ones.
 
 **Left.** On a frieze's ring, the projective disc and Riemann's sphere the dashes still go along the screen. fs-39 to fs-42, on that page. **Not tried.** His devices, Safari, two fingers on glass past a zoom of 16. **Waiting for his look** · the laptop: [∗2223, dragged slowly](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&marks=1); [237, a right click beside a cone point](https://yaroslavvb.github.io/orbiflow/#k=237&print=chain&marks=1); [∗642, a wheel at the rim to past 16 times](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
+
+## Wed 23 Dec 2026, 07:58, typed · Orbiflow Mini: the faults that its refactor had found are mended · Hub #540
+
+> yes, feel free to fix all the bugs you find
+
+His answer to the report on the refactor (the entry of Tue 22 Dec, 15:50, Hub #531). It had named the worst fault, Play that races and breaks, and listed the others in `QUEUE.md`, item 38.
+
+**Class.** Every fault of that list with all its siblings: every path of every surface under Play, every name that can be typed, every key and every card.
+
+**Built.** What he can meet:
+
+- **Play keeps to its line.** After some hundred seconds along a mirror or a handle it left it for good. It repeated one step, and in the hyperbolic plane two lines that differ in the last digit run apart. Now it takes its line again from the group at every wall ([`course.js`](mini/camera/course.js)).
+- **Play neither races nor breaks.** After eight long drags one way it went 600 px a picture, and after eighteen the picture was gone until R. It still followed the copy of its path from which he had started. Now it goes over to a copy near the view that leads the same way, and slows down where all are far, as in a funnel. 24 surfaces of the catalog also opened too fast, ooooooo at 17 times the pace it has now. The other 102 open as before.
+- **No blank picture up a cusp.** Along 14 mirrors, as those of `*iii`, the view ran up the cusp, and at 8 times the pace the picture was gone in two seconds. Play turns back there. By hand it took 16 to 19 long drags one way on 24 surfaces. The hand now stops six units beyond the corners of a cell.
+- **Names open, or say why not.** A corner at infinity beside a handle, a cone or a second crown did not open, as in `o69*i`. That was one in thirty of the names tried. A few very large ones opened with a wrong cell and said nothing. A cell is measured now, by the area that its name costs, and what is too large or too far out says so. `if` says that there is no such tube.
+- **G, R and Space work after a click on a button.** The mouse used to leave the keyboard on the button.
+- **Open cards go along.** Zoom and Turn follow the wheel, a pinch and R. The Direction dial shows where the path goes once the view stands on it, where it used to show the direction from before.
+- **From Peirce to the globe** the middle of the screen stays in the middle. After a long drag the picture could be off the screen.
+- **The Jets stay even for days.** After some twelve hours a shader had too few digits left for the seconds.
+
+Smaller: the arrows choose a tab in the book as in Time + Color. Corners of several mirrors light up one by one. A link to the full app has the place on a sphere seen in a mirror. A pace from the console keeps to its limits. A report says the address once. One orange for warnings, one narrow width, one spelling of color.
+
+**What stays, and why**: `QUEUE.md`, "Done", item 38. The one with a cause in the full app went to item 41.
+
+**How it was checked.**
+
+- All 546 paths of the hyperbolic and flat surfaces under Play for six minutes of travel, from on the line and from beside it: none leaves it, and none goes more than three units beyond the corners.
+- 60 long drags in seven ways on every hyperbolic surface, alone and with Play: no broken number.
+- 56,143 names, short and long: none has a wrong cell, and 368 say that they are too large or too far out. On the version before, 47 of 34,457 had a wrong cell and 1,326 failed.
+- 108 unit tests of Mini, nine of them new. Eight of the nine fail on the version before, and the ninth keeps what was right there.
+- 43 visits in a simulated browser beside the version before: nothing else changed.
+- Real browsers on the M5. The six probes pass, and the view probe has a new part for the keyboard and the cards, which fails on the version before. The controls at 107 steps differ only where they should. In the Mac's own WebKit all is the same but the rhythm of the Jets.
+
+By principle:
+
+- 0 and 1. The lists were the viewer's own: every surface, every path, every chart, every card.
+- 6. G, R, Space and the arrows do what they say wherever the focus is.
+- 7. The table of what the viewer says of 140 surfaces changed in 11 lines, all of them mirrors that run up a cusp and now go at the pace of a bearing.
+- 8. A step of Play takes 0.03 ms of the page's time, as before, and 0.15 ms at a wall.
+- 10. A report has the same numbers under the same names.
+
+**Not tried.** His iPad, his phones and Safari itself.
+
+**Waiting for his look** · in Chrome on the M5, with Play on for some minutes: [∗642 along a mirror](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&dir=mirror.0&play=1), [∗iii along a mirror that runs up a cusp](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*iii&print=clocks&dir=mirror.0&play=1&rate=8) and [ooooooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooooooo&print=clocks&play=1).

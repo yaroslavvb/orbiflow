@@ -48,7 +48,7 @@ These objects go from module to module.
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
 | `state` | Every choice as the thing itself: a print, a chart, a path or a place | [state.js](viewer/state.js) |
-| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`, and the `course`, its place on the path that Play follows | [camera.js](camera.js) |
+| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`. For Play the `course`, its place on the path, and the `way` along it. For the Turn dial how far a hand has `turned` it | [camera.js](camera.js) |
 | picture | The record of one picture. The head of its module lists who writes which field, and `mini.frame()` in the console gives the last one | [picture.js](viewer/picture.js) |
 
 Points are columns, matrices are row-major, and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
@@ -64,7 +64,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | The fold into the cell | [fold.js](fold.js) for the camera and the shaders, [shader.js](surface/shader.js) for the rest of what a shader knows of a surface |
 | Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
-| Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js) |
+| Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the second pass |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
@@ -164,6 +164,8 @@ A screen shows a moving pattern as a row of copies, unless each picture is blurr
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
 In Chrome a picture is drawn right after the browser has taken the last one, so the graphics card has until the frame after the next for it.
+
+**Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture fail some fifteen units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
 
 ## What the meter counts
 
