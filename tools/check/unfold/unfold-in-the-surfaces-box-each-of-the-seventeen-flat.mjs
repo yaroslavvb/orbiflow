@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, baseFor, open, rest } from '../harness
 import { gvCorner, gvNoUnfold } from '../helpers/gv-corner.mjs';
 
 section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes from its own figure to its pattern with no jump, and a surface that cannot be unfolded has a gray key', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=o&tab=surface&sv=figure', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=o&tab=surface&coat=plane&sv=figure', true, true);
   const err0 = errors.length;
   const us = (pg = P) => pg.evaluate(() => window.orbiflow.unfold.state());
   // (how the first leg goes: a motion where the page's figure is a ball with spikes, a plate laid corner on corner
@@ -19,7 +19,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   let worstJump = 0;
   for (const sig of ['o', '2222', '**', 'xx', '*x', '22x', '22*', '*2222', '2*22', '333', '442', '632', '3*3', '4*2', '*333', '*442', '*632']) {
     // The ball with a handle is o's explicit figure. The live donut has its own journey.
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '')); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).then(() => true, () => false);
     if (!up) { const v = await P.evaluate(() => ({ u: window.orbiflow && window.orbiflow.unfold ? window.orbiflow.unfold.state() : null, s: window.orbiflow && window.orbiflow.state ? { sig: window.orbiflow.state().sig, key: window.orbiflow.state().unfold, main: window.orbiflow.state().main, address: window.orbiflow.state().address } : null, hash: location.hash })); bad.push(`${sig} did not open: ${JSON.stringify(v).slice(0, 420)}`); continue; }
     await waitFrames(P, 2);
@@ -167,7 +167,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   // o∞, o∗ and of stood here until n-1214-131309/n-1214-215025 unfolded handles with cusps, mirrors and funnels)
   { const WANT_GONE = new Set(['1', 'ff']);
   for (const sig of ['1', 'o*234', '2345678', 'ff']) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=0.5'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=0.5'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
     const q = await gvCorner(P);
     // (his note of Fri 11 Dec 2026, 20:38, on •: "clicking the folding button says no symmetry to unfold. In such cases, you can just hide the folding button": a surface that can never be unfolded has no key; one whose unfolding is not made yet has it gray)
@@ -177,15 +177,15 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   ok(none.length === 0, 'the bare sphere and a surface that is all funnel can never be unfolded: no Unfold there, on the key or as a switch; a surface with asymmetric mirror corners or 7 cone points (o∗234, 2345678) has no unfolding yet: Unfold is gray there and says so (the last key of the zipper\'s strip, where the one key brings Zip it up); an address cannot open the view on any of them', `(${none.length ? 'wrong: ' + none.join(' ') : '1 and ff no Unfold; o∗234 and 2345678 a gray one'})`);
   // an address read while a view is open: nothing of the page's own goes into the bar until all of it is read (the
   // browser takes each write as it comes: a reload between two of them opens whatever the first one said)
-  await P.goto(baseFor() + '#k=' + encodeURIComponent('*2222') + '&tab=surface&unf=1'); await P.reload();
+  await P.goto(baseFor() + '#k=' + encodeURIComponent('*2222') + '&tab=surface&coat=plane&unf=1'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }); await rest(P);
   const wrote = await P.evaluate(async () => {
     const log = [], rs = history.replaceState;
     history.replaceState = function (a, b, u) { log.push(String(u)); return rs.apply(this, arguments); };
     const hop = async (h) => { log.length = 0; location.hash = h; await new Promise((r) => setTimeout(r, 450)); return log.slice(); };
-    const a = await hop('k=2*22&tab=surface&unf=1'), aOpen = window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().id === '2*22';
-    const b = await hop('k=2*22&tab=surface&zip=0'), bOpen = window.orbiflow.zip.state().open && !window.orbiflow.unfold.state().open;
-    const c = await hop('k=333&tab=surface&unf=0.5'), cOpen = window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().id === '333' && !window.orbiflow.zip.state().open;
+    const a = await hop('k=2*22&tab=surface&coat=plane&unf=1'), aOpen = window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().id === '2*22';
+    const b = await hop('k=2*22&tab=surface&coat=plane&zip=0'), bOpen = window.orbiflow.zip.state().open && !window.orbiflow.unfold.state().open;
+    const c = await hop('k=333&tab=surface&coat=plane&unf=0.5'), cOpen = window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().id === '333' && !window.orbiflow.zip.state().open;
     history.replaceState = rs;
     return { a, b, c, aOpen, bOpen, cOpen };
   });
@@ -194,7 +194,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   await xc.close();
 
   // reduced motion: nothing moves by itself, a press goes there at once, and it shuts at once
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface&sv=figure', true, true));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface&coat=plane&sv=figure', true, true));
   await rest(P);
   await P.click('#unf-open'); await P.waitForFunction(() => window.orbiflow.unfold.state().open); await P.waitForTimeout(900);
   let u = await us();

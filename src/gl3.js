@@ -723,7 +723,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(patch.p); common(patch);
         gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
         gl.bindVertexArray(pvao);
+        // (a mirror fades where its corner is at infinity: a line has how much of it is left for its alpha)
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom);
+        gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
       }
       return;

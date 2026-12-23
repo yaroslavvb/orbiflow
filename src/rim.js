@@ -4,9 +4,9 @@
 // A corner one can reach is a tooth of the rim, with a point. At a corner at infinity the rim comes up on both sides of
 // the corner's axis to the mouth of an open end (open-end.js), which stands on it and runs on: the two never meet.
 
-import { END_COLS, MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
+import { CUSP_FADE, END_COLS, HORN_FADE, MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
 import { HOME_EYE } from './round-plate.js';
-import { cross3 as cross, norm3 as unit } from './gl-math.js';
+import { cross3 as cross, dot3 as dot, norm3 as unit, scale3 as scale, smoothstep, sub3 as sub } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -238,4 +238,35 @@ export function cornerFeats(spots, port) {
     return x && (x.order === undefined || x.order === q.order) ? take(x) : null;
   });
   return out.map((x, i) => x || (spots[i].e ? null : take(list.find((y) => y.order === spots[i].order && !taken.has(y)) || null)));
+}
+
+/**
+ * Every end of a figure that runs on for ever and fades, a cusp's horn or a corner at infinity: { at, way, pow, from }. A point p is the part
+ * ((p − at) · way) ^ (1 / pow) of the way out, and from the part `from` on there is less of it to see, down to nothing at the end. For a figure that is
+ * drawn as one sheet and not piece by piece (skin-sheet.js): `leftAt` says how much is left at a point, and gl3-printed.js the same on the card.
+ */
+export function openEndsOf(pose) {
+  const out = [], end = (at, tip, pow, from) => { const v = sub(tip, at), l = dot(v, v); if (l > 1e-9) out.push({ at, way: scale(v, 1 / l), pow, from }); };
+  for (const p of pose.pieces) {
+    for (const e of p.ends || []) {
+      if (e.cusp) end(add(p.c, e.dir, p.R), add(p.c, e.dir, p.R + e.h), 1.5, CUSP_FADE);
+      else if (e.kind === 'crown' && e.corners.includes(Infinity)) { const cup = cupOf(p, e), up = HORN_LEN / Math.hypot(1, cup.lean); cup.rim.far.forEach((far, i) => { if (far) end(cup.past(i, 0, 0), cup.past(i, up, 0), 1, HORN_FADE); }); }
+    }
+    const on = ([u, v]) => [p.c[0] - u, p.c[1], p.c[2] + v];
+    for (const hn of (p.plate && p.plate.horns) || []) end(on(hn.mouth), on(hn.tip), 1, HORN_FADE);
+    if (p.shape === 'tube' && p.tube) {
+      const tb = p.tube, { put } = tubePlace(p);
+      for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i), to = (z) => put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * z]); if (far) end(to(foot + rim.high), to(foot + rim.high + HORN_LEN), 1, HORN_FADE); });
+    }
+  }
+  return out;
+}
+/** How much is left to see of the point p: 1 all of it, 0 nothing. (An end's own points stand within 0.4 of its length from its axis) */
+export function leftAt(ends, p) {
+  let left = 1;
+  for (const { at, way, pow, from } of ends) {
+    const v = sub(p, at), t = dot(v, way), ww = dot(way, way);
+    if (t > 0 && dot(v, v) - (t * t) / ww < 0.16 / ww) left = Math.min(left, 1 - smoothstep(from, 1, Math.pow(t, 1 / pow)));
+  }
+  return left;
 }

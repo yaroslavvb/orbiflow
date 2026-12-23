@@ -81,7 +81,7 @@ export function createSkinBake(gl, { gone = () => {}, back = () => {} } = {}) {
       const n = uv.length / 2, pos = new Float32Array(3 * n), norm = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) { pos[3 * i] = (tile[2 * i] - cx) / half; pos[3 * i + 1] = (tile[2 * i + 1] - cy) / half; norm[3 * i + 2] = 1; }
       const lying = { pos, norm, uv, tri };
-      return { ...shape, mesh: { at: () => lying } };
+      return { ...shape, ends: null, mesh: { at: () => lying } };
     });
     flat = { of: mesh.uv, tile, box: new Float32Array([cx - 0.5 / by, cy - 0.5 / by, by, by]), shapes };
     return flat;

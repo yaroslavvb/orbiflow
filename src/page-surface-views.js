@@ -250,7 +250,9 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   const { meters, guests } = parts, print = page.print;
   // (with the scissors on, the painted drawing stays only where it is the picture in front: beside a pattern in front
   // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
-  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted;
+  // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
+  // points to tap, and so stands bare)
+  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !isPainted(printedShape(page.view.m)) && !print.unpainted;
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow() || !!(guests.unfNow() && !guests.unfNow().onTorus()),

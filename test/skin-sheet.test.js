@@ -14,6 +14,7 @@ import { frontOf } from '../src/skin-map.js';
 import { conePoint } from '../src/tree.js';
 import { apply, inv } from '../src/hyp.js';
 import { inv3 } from '../src/gl-math.js';
+import { leftAt } from '../src/rim.js';
 import { skirtOf } from '../src/skin-bake.js';
 
 // What has no such sheet: the bare sphere and what has no unfolding; the strips and the rosettes, which run on without end; and a
@@ -133,5 +134,18 @@ test('the two sides of a sheet are told apart by the way it lies in the pattern,
       const a = 0, b = far((i) => Math.hypot(at(i)[0] - at(a)[0], at(i)[1] - at(a)[1])), c = far((i) => Math.abs((at(b)[0] - at(a)[0]) * (at(i)[1] - at(a)[1]) - (at(b)[1] - at(a)[1]) * (at(i)[0] - at(a)[0]))), T = inv3([...at(a), ...at(b), ...at(c)]), M = [0, 1].map((k) => [0, 1, 2].map((j) => [a, b, c].reduce((t, i, r) => t + T[3 * j + r] * mesh.uv[2 * i + k], 0)));
       for (let i = 0; i < n; i++) for (const k of [0, 1]) assert.ok(Math.abs(M[k][0] * tile[2 * i] + M[k][1] * tile[2 * i + 1] + M[k][2] - uv[2 * i + k]) < 2e-3, s + ': the skirt is the plane beyond the tile');
     }
+  }
+});
+
+test('an end that runs on for ever fades on the painted figure as on the bare one: whole at its foot, nothing at its tip, and no other point of the figure is paler', () => {
+  for (const [sig, many] of [['23i', 1], ['iii', 3], ['*23i', 1], ['*iii', 3], ['o*i', 1], ['*i*', 1], ['oii', 2], ['o2223', 0], ['*237', 0]]) {
+    const { ends, mesh, centre } = wornShape(makeModel(parseSignature(sig))), { pos } = mesh.at(1);
+    assert.equal(ends.length, many, sig);
+    const place = ({ at, way }, t) => { const l = way.reduce((s, x) => s + x * x, 0); return at.map((x, k) => x + (way[k] / l) * t); };
+    for (const e of ends) { assert.ok(leftAt(ends, place(e, 0.02)) === 1 && leftAt(ends, place(e, 1)) < 1e-9, sig); assert.ok(leftAt(ends, place(e, 0.8)) < 0.6, sig); }
+    let pale = 0, tips = 0;
+    for (let i = 0; i < pos.length; i += 3) { const l = leftAt(ends, [pos[i], pos[i + 1], pos[i + 2]]); if (l < 1) pale++; if (l < 0.02) tips++; }
+    assert.ok(many ? pale > 0 && tips > 0 && pale < pos.length / 6 : pale === 0, `${sig}: ${pale} of ${pos.length / 3} points pale, ${tips} at the end`);
+    assert.ok(leftAt(ends, centre) === 1, sig);
   }
 });

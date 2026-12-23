@@ -112,7 +112,10 @@ void main() {
   gl_Position = mix(p, vec4(aPos.xy*uFrame.xy + vec2(uShiftX, 0.), 0., 1.), uFrame.w);
 }`;
 
+/** The most ends that fade on one figure, for which the card has room; any more stand solid. */
+const ENDS = 16;
 export const PRINTED_FRAGMENT = `
+#define ENDS ${ENDS}
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies;
 uniform mat3 uSource;
@@ -142,6 +145,20 @@ in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
 uniform int uBehind;
+// The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
+// none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it.
+uniform int uEnds, uEndPart;
+uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
+float endLeft(vec3 p) {
+  if (uEndPart == 0) return 1.;
+  float left = 1.;
+  for (int i = 0; i < uEnds; i++) {
+    vec3 v = p - uEndAt[i].xyz; float t = dot(v, uEndWay[i].xyz), l = 1./dot(uEndWay[i].xyz, uEndWay[i].xyz);
+    if (t > 0. && dot(v, v) - t*t*l < 0.16*l) left = min(left, 1. - smoothstep(uEndAt[i].w, 1., pow(t, uEndWay[i].w)));
+  }
+  if ((left < 1.) != (uEndPart == 2) || left < 0.004) discard;
+  return left;
+}
 // How the place changes over a pixel, on the smooth surface that the triangles stand for. By its own tilt a triangle at a
 // crease that is seen nearly edge on has a line of the pattern broad where its neighbours have it thin, and shows a tick
 // along its side. The next pixel's ray is followed to the plane across the smooth normal, and back into the triangle's own.
@@ -280,7 +297,21 @@ export function createPrintPass(gl, program, unit) {
     if (!copy) {
       const { r, u: up, e } = printAxes(f, c.q);
       put(u.uAxes, [...r,...up,...e]);
-      if (worn) drawDressed(m, shape, wear); else motion.draw();
+      const all = () => { if (worn) drawDressed(m, shape, wear); else motion.draw(); }, ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [];
+      gl.uniform1i(u.uEndPart, ends.length ? 1 : 0);
+      if (ends.length) {
+        gl.uniform1i(u.uEnds, ends.length);
+        gl.uniform4fv(u.uEndAt, ends.flatMap((x) => [...x.at, x.from])); gl.uniform4fv(u.uEndWay, ends.flatMap((x) => [...x.way, 1/x.pow]));
+      }
+      all();
+      if (ends.length) {
+        // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's)
+        gl.uniform1i(u.uEndPart, 2);
+        gl.depthFunc(gl.LEQUAL);
+        gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
+        gl.depthFunc(gl.LESS);
+      }
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;

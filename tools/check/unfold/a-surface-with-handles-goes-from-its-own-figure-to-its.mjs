@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, baseFor, open } from '../harness.mjs';
 import { gvCorner } from '../helpers/gv-corner.mjs';
 
 section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The Twist of O," can you also add more unfolding visualizations to groups with O symmetry? Groups with handles ... I want to have ability to click unfold and visualize the unfolding for them"): a surface with handles goes from its own figure to its pattern: the handles are cut and drawn back, the ball opens like a book', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=o2&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=o2&tab=surface&coat=plane', true, true);
   const err0 = errors.length;
   const us = () => P.evaluate(() => window.orbiflow.unfold.state());
   // [the signature, its key, its handles, its cone points]
@@ -45,7 +45,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     }, shot);
   };
   for (const [sig, key, g, k] of CASES) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (sig === 'oo' ? '&sv=figure' : '')); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1' + (sig === 'oo' ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -105,7 +105,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   ok(notes.length === 0, 'the question mark\'s note says what the key does here: each handle is a tube, the key cuts it round its middle and draws the halves back, then opens the ball like a book into the Poincaré disc', notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern
-  await P.goto(baseFor() + '#k=oo&tab=surface&sv=figure'); await P.reload();
+  await P.goto(baseFor() + '#k=oo&tab=surface&coat=plane&sv=figure'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
@@ -120,7 +120,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     'on oo the key is in the Surface\'s corner; pressed, the surface unfolds by itself to its flat tile; the key on once more, and its copies make the pattern, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}, ${t1.foldSeconds} s of fold; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies in ${t2.tileSeconds} s; ${addr}; open after Escape: ${t3.open})`);
   // -- a pillow's note is as it was
-  await P.goto(baseFor() + '#k=3333&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=3333&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
   const pillow = await P.evaluate(() => ({ fold: document.getElementById('unfview').dataset.fold, note: [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim()) }));
   ok(pillow.fold === 'hinge' && pillow.note.length === 2 && /^A hyperbolic sheet, folded shut/.test(pillow.note[0]) && !pillow.note.some((t) => /handle/.test(t)),
@@ -128,7 +128,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   // -- handles with funnels (of, off, 2of): unfold from the page's figure to its pattern in the Poincaré disc, plus of's reported view
   const fBad = [], fSaid = [];
   for (const [sig, key, g, f, k] of [['of', 'h:of', 1, 1, 0], ['off', 'h:off', 1, 2, 0], ['2of', 'h:o2f', 1, 1, 1]]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { fBad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -152,7 +152,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     if (!pass) fBad.push(`${sig}: key ${a.id}, ${a.shown}/${a.copies}, edges ${a.edges}, share ${atPat.share.toFixed(2)}, bad ${rf.worstBad}`);
     fSaid.push(`${sig} (${a.edges} sides, ${a.copies} copies)`);
   }
-  await P.goto(baseFor() + '#k=of&p=aAb&c=2_0_1_o0/2.4_0_2_m0&chart=uhp&print=scrolls&marks=0&v=0_1.5707963268_0.4425222438_-3.1415926536&eye=-0.354_0.198_1_-0.942&tab=surface');
+  await P.goto(baseFor() + '#k=of&p=aAb&c=2_0_1_o0/2.4_0_2_m0&chart=uhp&print=scrolls&marks=0&v=0_1.5707963268_0.4425222438_-3.1415926536&eye=-0.354_0.198_1_-0.942&tab=surface&coat=plane');
   await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 });
   await waitFrames(P, 2);
@@ -170,7 +170,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     fBad.length ? fBad.join('; ') : `(${fSaid.join('; ')}; repro of: tile=${rToTile}, pat=${rToPat} ${rt2.shown}/${rt2.copies})`);
 
   // -- staggered handle unfolding (n-1214-160818): oooo's reported view and handle peers stagger copies across phases
-  await P.goto(baseFor() + '#k=oooo&p=aAe.bBf.cCg.dDh.efi.igh&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/2_0_4_o3/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&print=pebbles&marks=0&v=1_-0.0347617146_1.3338215903_0.6720003808&eye=-0.11_-0.145_1_0.991&tab=surface&unf=0.571');
+  await P.goto(baseFor() + '#k=oooo&p=aAe.bBf.cCg.dDh.efi.igh&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/2_0_4_o3/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0/3.6_0_0&print=pebbles&marks=0&v=1_-0.0347617146_1.3338215903_0.6720003808&eye=-0.11_-0.145_1_0.991&tab=surface&coat=plane&unf=0.571');
   await P.reload();
   const upOooo = await P.waitForFunction(() => window.orbiflow?.unfold?.state()?.open && window.orbiflow?.unfold?.state()?.drawn, null, { timeout: 30000 }).then(() => true, () => false);
   await waitFrames(P, 2);
@@ -190,7 +190,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
       ['ox', '', [0.80]],
       ['of', '', [0.80]],
     ]) {
-      await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + extra + '&print=pebbles&marks=0&tab=surface&unf=' + js[0]);
+      await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + extra + '&print=pebbles&marks=0&tab=surface&coat=plane&unf=' + js[0]);
       await P.reload();
       const up = await P.waitForFunction(() => window.orbiflow?.unfold?.state()?.open && window.orbiflow?.unfold?.state()?.drawn, null, { timeout: 30000 }).then(() => true, () => false);
       if (!up) { stagBad.push(`${sig}: did not open`); continue; }
@@ -213,14 +213,14 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   // -- handles with mirrors/cusps (n-1214-131309 o∗∗) & weird hyperbolic cross-caps (n-1214-215025 ∞f∗×) in disc & Klein
   const wBad = [], wSaid = [];
   for (const [label, hash, wantKey] of [
-    ['o** reported', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&print=jets&eye=-0.288_0.341_1_0.108&tab=surface', 'h:o**'],
-    ['o** klein', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&print=jets&eye=-0.288_0.341_1_0.108&tab=surface&chart=klein', 'h:o**'],
-    ['o*', 'k=o*&tab=surface', 'h:o*'],
-    ['oii', 'k=oii&tab=surface', 'h:oi.i'],
-    ['if*x reported', 'k=if*x&p=0ad.dbc&c=2.4_0_1_m0/2.4_0_2_m1/2.4_0_3_x0/3.6_0_0&print=jets&eye=-0.106_-0.076_1&tab=surface&dec=0', 'h:i*fx'],
-    ['if*x klein', 'k=if*x&p=0ad.dbc&c=2.4_0_1_m0/2.4_0_2_m1/2.4_0_3_x0/3.6_0_0&print=jets&eye=-0.106_-0.076_1&tab=surface&dec=0&chart=klein', 'h:i*fx'],
-    ['2*x', 'k=2*x&tab=surface', 'h:2*x'],
-    ['xxx', 'k=xxx&tab=surface', 'h:xxx'],
+    ['o** reported', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&print=jets&eye=-0.288_0.341_1_0.108&tab=surface&coat=plane', 'h:o**'],
+    ['o** klein', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&print=jets&eye=-0.288_0.341_1_0.108&tab=surface&coat=plane&chart=klein', 'h:o**'],
+    ['o*', 'k=o*&tab=surface&coat=plane', 'h:o*'],
+    ['oii', 'k=oii&tab=surface&coat=plane', 'h:oi.i'],
+    ['if*x reported', 'k=if*x&p=0ad.dbc&c=2.4_0_1_m0/2.4_0_2_m1/2.4_0_3_x0/3.6_0_0&print=jets&eye=-0.106_-0.076_1&tab=surface&coat=plane&dec=0', 'h:i*fx'],
+    ['if*x klein', 'k=if*x&p=0ad.dbc&c=2.4_0_1_m0/2.4_0_2_m1/2.4_0_3_x0/3.6_0_0&print=jets&eye=-0.106_-0.076_1&tab=surface&coat=plane&dec=0&chart=klein', 'h:i*fx'],
+    ['2*x', 'k=2*x&tab=surface&coat=plane', 'h:2*x'],
+    ['xxx', 'k=xxx&tab=surface&coat=plane', 'h:xxx'],
   ]) {
     await P.goto(baseFor() + '#' + hash + '&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow?.unfold?.state()?.open && window.orbiflow?.unfold?.state()?.drawn, null, { timeout: 30000 }).then(() => true, () => false);

@@ -1,6 +1,6 @@
 import { section, errors, ok, openBare, rest, waitFrames, pickPrint, checkedPrint } from '../harness.mjs';
 import { pick, contextOf } from '../../lib/devices.mjs';
-import { sewnPlaces } from '../helpers/sewn-places.mjs';
+import { endPlaces, sewnPlaces } from '../helpers/sewn-places.mjs';
 
 // His notes of Tue 22 Dec 2026. 12:23, of o*333: "I'm looking at the O*333 orbifold, and I don't see the pattern, uh, selector in the 3D view." 12:55,
 // of o2223: "When I switch to a different surface, I want it to keep the same pattern as the last one. Right now it's jumping, it's showing 02223 and it's
@@ -83,6 +83,15 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
       ok(!kept.length, `${print}, chosen on o2223, is put on the surfaces typed after it: *632, 532, oo, o*333, 3333, *237`, kept.join(' | '));
       await pickPrint(page, 'quotient'); await page.waitForFunction(() => window.orbiflow.state().print === 'quotient'); await rest(page);
     }
+
+    // (the scissors cut the page's own figure: it stands bare for them, with its names, and a tap on a cone point chooses it; put away, it wears a print again: the Pebbles of the cut, which stay for a look, his note of Mon 14 Dec, 10:03)
+    await type(page, 'o2223');
+    await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page); await waitFrames(page, 6);
+    const cut = await up(page), under = await figure(page), pieces = await page.evaluate(() => window.orbiflow.stage.pose.pieces.reduce((n, p) => n + (p.ends || []).length, 0));
+    await page.evaluate(() => window.orbiflow.setDecompose(false)); await rest(page); await waitFrames(page, 6);
+    const whole = await up(page), dressed = await figure(page);
+    ok(!cut.torus && pieces >= 4 && blue(under) < 0.05 && whole.torus === 'paint' && apart(under, dressed) > 0.3, 'under the scissors the figure is the page\'s own, bare, with its ends to tap; with them put away it wears a print again', `(${pieces} ends, ${pct(blue(under))} blue; then ${whole.print}, ${pct(apart(under, dressed))} another colour)`);
+    await page.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(page);
 
     // (Plain is the page's own figure as it always was; and the print is on it again when it is chosen)
     await type(page, 'o2223');
@@ -170,6 +179,22 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
       return { n: pairs.length, lit, apart, reach };
     }, sewnPlaces(sig, 3000));
     ok(r.lit > 10 && r.apart <= 0.04 * r.n, `${sig}: the Jets on the figure go on over the seams of its sheet`, `(of ${r.n} places on a seam ${r.lit} are lit and ${r.apart} differ from the other side; the disc's reach ${r.reach})`);
+    await ctx.close();
+  }
+  // -- his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec, 20:43, hold for the painted figure too: an end at infinity fades out, no hair and no tongue cut off square
+  for (const [sig, many] of [['*23i', 1], ['*iii', 3], ['23i', 1], ['oii', 2], ['o*i', 1], ['*i*', 1]]) {
+    const { ctx, page } = await openBare({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 2 }, `k=${sig}&tab=surface`);
+    await rest(page); await waitFrames(page, 4);
+    const ends = await page.evaluate((ways) => {
+      const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
+      o.width = c.width; o.height = c.height; S.expose({ ...S.view });
+      g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0);
+      const k = c.width / c.getBoundingClientRect().width, ground = g.getImageData(2, 2, 1, 1).data;
+      // (the strongest ink about the axis there, the two mirrors of a corner among it, as a distance in colour from the ground)
+      const ink = (w) => { const q = S.project(w), n = 10, d = g.getImageData(Math.round(q.x * k) - n, Math.round(q.y * k) - n, 2 * n + 1, 2 * n + 1).data; let far = 0; for (let i = 0; i < d.length; i += 4) far = Math.max(far, Math.abs(d[i] - ground[0]) + Math.abs(d[i + 1] - ground[1]) + Math.abs(d[i + 2] - ground[2])); return far; };
+      return ways.map((way) => way.map(ink));
+    }, endPlaces(sig, [0.2, 0.75, 1.08]));
+    ok(ends.length === many && ends.every(([mid, late, past]) => mid > 80 && late < 0.75 * mid && past < 24), `${sig}: ${many === 1 ? 'its end' : `each of its ${many} ends`} at infinity fades out on the painted figure`, `(ink a fifth of the way out, three quarters and past the end: ${ends.map((e) => e.join(', ')).join('; ')})`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no console errors', errors.slice(err0, err0 + 3).join(' | '));

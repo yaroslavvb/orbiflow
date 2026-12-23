@@ -16,6 +16,7 @@
 //   wearsPrint(model)       is there such a sheet for it: the drawing's id, one for each geometry (PAINTED), or '' (asked often, and mostly answered without the sheet)
 //   wornShape(model, cell)  what the printed pass draws (gl3-printed.js), or null
 
+import { openEndsOf } from './rim.js';
 import { buildUnfold, canUnfold } from './unfold.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
@@ -94,7 +95,7 @@ function sheetOf(model) {
       const stand = (arr) => { const out = new Float32Array(arr.length); for (let i = 0; i < arr.length; i += 3) { p[0] = arr[i]; p[1] = arr[i + 1]; p[2] = arr[i + 2]; place.toWorld(p, q); for (let k = 0; k < 3; k++) out[i + k] = q[k]; } return out; };
       const lineOf = (arr) => { const a = stand(arr); return Array.from({ length: a.length / 3 }, (_, i) => [a[3 * i], a[3 * i + 1], a[3 * i + 2]]); };
       sheet = {
-        scene, home: m, pose: P, pos: stand(scene.pos.subarray(0, 3 * scene.n)), centre: P.centre, radius: P.radius, featOf: (cls) => (feats[at.get(cls)] || {}).end,
+        scene, home: m, pose: P, pos: stand(scene.pos.subarray(0, 3 * scene.n)), centre: P.centre, radius: P.radius, ends: openEndsOf(P), featOf: (cls) => (feats[at.get(cls)] || {}).end,
         rails: joined(scene.edges.filter((e) => e.mirror).map((e) => lineOf(e.out))), seams: (place.pinch || []).map((l) => ({ points: lineOf(l), closed: false })),
       };
     }
@@ -253,6 +254,7 @@ export function wearsPrint(model) {
  *   home     carries a place, as a vector, into the pattern's home frame (the page's world with the view taken off); `from` the other way
  *   front    'up' or 'down': does the front of its triangles show the pattern as it is seen, or its mirror image (wayRound)
  *   wide     how far the farthest place is from the middle of the mesh's flat picture; `reach` the same on the hyperbolic plane
+ *   ends     what of it runs on for ever, and fades (rim.js, openEndsOf)
  *   view     carries it to where the print's texture has it: the page's picture; on a flat surface the texture is one repeat of it (cell)
  */
 export function wornShape(model, cell = null) {
@@ -261,5 +263,5 @@ export function wornShape(model, cell = null) {
   const V = model.st.view, kappa = model.kind === 'H' ? 1 : model.kind === 'E' ? 0 : -1;
   let view = mul(V, p.home);
   if (!kappa) { const [a, b, c, d] = cell ? cell.inverse : [1, 0, 0, 1]; view = mul([a, -c, 0.5, b, -d, 0.5, 0, 0, 1], view); }
-  return { id: PAINTED[model.kind], kappa, front: p.front, mesh: { at: () => p.mesh }, view, camera: () => I3, home: p.home, from: p.from, reach: p.reach, wide: p.wide, start: [0, 0, 0, 1], sheet: p.sheet, centre: p.sheet.centre, radius: p.sheet.radius, rails: p.sheet.rails, seams: p.sheet.seams };
+  return { id: PAINTED[model.kind], kappa, front: p.front, mesh: { at: () => p.mesh }, view, camera: () => I3, home: p.home, from: p.from, reach: p.reach, wide: p.wide, start: [0, 0, 0, 1], sheet: p.sheet, centre: p.sheet.centre, radius: p.sheet.radius, rails: p.sheet.rails, seams: p.sheet.seams, ends: p.sheet.ends };
 }

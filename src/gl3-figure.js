@@ -18,6 +18,7 @@ import { sub3 as sub, dot3 as dot, cross3 as cross, norm3 as norm, mix3, smooths
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { emitModel, SEAM } from './gl3-model.js';
 import { emitPrintedHull } from './gl3-printed.js';
+import { leftAt } from './rim.js';
 
 /** The most ends a ball can have (the balls' shader has room for as many). */
 export const MAXE = 48;
@@ -325,7 +326,7 @@ export function createFigureMesh() {
         // (the red lines of the page's own figure, painted: a mirror's rim, and where a cross-cap passes through itself. The print is drawn by a program of its own, these by the figure's)
         linesFrom = pi;
         const red = mirrorCol(th);
-        for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8);
+        for (const l of printed.rails || []) extrudeCurve(G, l.points, l.closed, RAIL, red, 8, printed.ends?.length ? l.points.map((p) => leftAt(printed.ends, p)) : null);
         for (const l of printed.seams || []) extrudeCurve(G, l.points, l.closed, SEAM, red, 8);
       }
       else emitModel(G, p, deco, th, beads);
