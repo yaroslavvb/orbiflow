@@ -148,7 +148,7 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
  * of it: how far along it the picture begins and ends to show it, counted from its point nearest the middle (LINE_VS and
  * LINE_FS draw it from the one to the other: no circle and no chord, but its own points). null where none of it is seen.
  */
-function radialRun(G, n0, n1, n2, a = null, b = null) {
+function radialRun(G, n0, n1, a = null, b = null) {
   const h = Math.hypot(n0, n1), far = radialLineEnd(G), C = Math.cosh(far) / Math.max(1e-9, h);
   if (!(C > 1)) return null;
   const T = Math.acosh(C);
@@ -214,7 +214,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       return;
     }
     if (isRadial) {
-      const run = radialRun(G, n0, n1, n2);
+      const run = radialRun(G, n0, n1);
       if (run) pushLineInst(n0, n1, n2, halfW, run[0], run[1], 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
       return;
     }
@@ -351,7 +351,7 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     }
     if (isBand) { const t = n0; n0 = -n1; n1 = t; }
     if (isRadial) {
-      const run = radialRun(G, n0, n1, n2, a, b);
+      const run = radialRun(G, n0, n1, a, b);
       if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tip0, tip1);
       continue;
     }

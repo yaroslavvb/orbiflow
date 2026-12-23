@@ -42,7 +42,7 @@ export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
-  const radial = G.chartId === RADIAL_ID;
+  const radial = !isEuclid && G.chartId === RADIAL_ID;
   if (!isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID && (radial ? sceneR > 1 : sceneR > 2.5) && !open) {
     gl.uniform2f(uFadeZ, Math.cosh(sceneR - (radial ? 0.35 : 0.65)), Math.cosh(sceneR - 0.03));
   } else {
