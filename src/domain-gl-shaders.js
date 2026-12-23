@@ -432,8 +432,10 @@ void main() {
     c.rgb = mix(gCol, c.rgb, edgeFade);
   }
   ${CONVERT_BAKE_SRGB_GLSL}
+  // (the shade is laid on the values as the screen has them, at rest and in a picture that goes on to the shutter, which holds
+  // light: until Tue 22 Dec 2026 the ball's dark side grew lighter by a tenth as it began to move)
   if (globeShade != 1.0) {
-    c.rgb = clamp(c.rgb * globeShade, 0.0, 1.0);
+    c.rgb = uDstLinear > 0.5 ? srgbToLin(clamp(linToSrgb(c.rgb) * globeShade, 0.0, 1.0)) : clamp(c.rgb * globeShade, 0.0, 1.0);
   }
   o = vec4(c.rgb * rimCov, rimCov);
 }`;
