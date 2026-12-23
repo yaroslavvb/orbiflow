@@ -153,6 +153,14 @@ test('the arrow keys walk what is in sight: the four of the short list; the line
   p.tab(); assert.equal(doc.activeElement.id, 'visc-range', 'and Tab goes from the lines to the settings');
 });
 
+test('right and left go between the Scrolls and the Clocks where both are in sight, and from the Clocks of the short list to no line that is not there', () => {
+  const p = page('3333', 'clocks'), right = () => { p.menu.tell('keydown', { key: 'ArrowRight', target: doc.activeElement }); return doc.activeElement.dataset.print; };
+  p.press(); assert.equal(doc.activeElement.dataset.print, 'clocks');
+  assert.equal(right(), 'clocks', 'the Scrolls are away in the short list');
+  p.press(); p.arrow();
+  assert.deepEqual([right(), right()], ['scrolls', 'clocks'], 'the long one has the two side by side');
+});
+
 test('every print can be reached: what the page can draw and the list has no line for comes by its address, and is a line while it is in front', () => {
   const inList = new Set(LINES.map(([id]) => id));
   for (const kind of PRINTS.filter((k) => !inList.has(k) && k !== 'kagome' && k !== 'commas')) {

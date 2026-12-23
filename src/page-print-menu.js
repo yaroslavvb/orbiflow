@@ -188,7 +188,7 @@ export function createPrintMenuUI(deps) {
     else if (ev.key === 'ArrowUp' && stops.length) toStop(stops[(i - 1 + stops.length) % stops.length]);
     else if (ev.target.type === 'range') return;
     else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && document.activeElement instanceof Element && document.activeElement.closest('.print-pair')) {
-      const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => !o.hidden);
+      const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => opts.includes(o));
       const j = pair.indexOf(document.activeElement);
       if (j >= 0 && pair.length > 1) toStop(pair[(j + (ev.key === 'ArrowRight' ? 1 : -1) + pair.length) % pair.length]);
     }
