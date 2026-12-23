@@ -5,7 +5,8 @@ import { perf } from './perf.js';
 import { createStage3 } from './gl3.js';
 
 /** An end as the engine names it, from anything that carries one (a tap's hit, a piece's end). */
-const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
+// (a cross-cap's own k is a length of its shape, figure.js, and no mirror corner: two of them tapped on ×××× were one corner to the page until Wed 23 Dec 2026, and no cut came of it)
+const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined && e.kind !== 'cross' ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
 
 export function createPageStage({ page, parts, dom: { $ } }) {
   return createStage3($('c3'), $('labels3'), {

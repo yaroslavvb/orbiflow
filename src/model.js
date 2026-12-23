@@ -263,6 +263,8 @@ const byFeature = (a, b) => {
   return parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10) || (a.endsWith('-') ? -1 : b.endsWith('-') ? 1 : 0);
 };
 
+/** Is this one of cutsOf a cut that was made: not a handle's waist, a mirror or a crown's neck, which are there from the start? */
+export const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
 export function cutsOf(m) {
   const rev = m._rev || 0;
   if (m._cutsCache && m._cutsRev === rev && m._cutsSt === m.st) return m._cutsCache;

@@ -257,7 +257,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
     if (look) parts.guests.guestKinds.load(look.gk); else parts.guests.guestKinds.sync();
     parts.surfaceViews.load(look ? look.sv : null);
-    print.unpainted = !!look?.unpainted;
+    // (Plain goes on to the next surface as a print does: his yes of Wed 23 Dec 2026. It is let go where the Pattern comes to the front: page-layout.js, setMain)
+    print.unpainted = look ? !!look.unpainted : print.unpainted;
     restWeave();
 
     // the print

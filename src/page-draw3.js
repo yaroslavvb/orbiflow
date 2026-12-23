@@ -12,7 +12,7 @@ import { cross3, dot3, norm3 } from './gl-math.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed = () => {}, pageFidelity, fstate,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
@@ -35,6 +35,7 @@ export function createPageDraw3({
         page.figure.L = nextL;
         page.figure.now3 = nextL;
         touch();
+        landed();
       }
     }
     page.pane.dirty3 = true;

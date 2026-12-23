@@ -287,7 +287,9 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
     assert.ok(shape.flat.tri instanceof Uint16Array, hash + ' flat.tri must be Uint16Array for UNSIGNED_SHORT');
     assert.ok(signedVol(m1.pos, m1.tri) > 0.5, hash + ' outward ball volume');
     const m0 = shape.mesh.at(0);
-    assert.ok(signedAreaXY(m0.pos, m0.tri, 3) > 0.2, hash + ' CCW flat sheet');
+    // (the flaps open toward the eye, so the open sheet is seen from within: its triangles run the other way in the picture, and still outward on the closed ball)
+    assert.ok(signedAreaXY(m0.pos, m0.tri, 3) < -0.2, hash + ' the flat sheet shows its inside');
+    assert.equal(shape.within, true, hash);
     assert.ok(signedAreaXY(shape.flat.uv, shape.flat.tri, 2) > 0, hash + ' CCW flat tile');
     const cam0 = shape.camera(0);
     for (let i = 0; i < m0.uv.length / 2; i++) {
@@ -307,6 +309,19 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
     for (let r = 0.3; r <= 2.6; r += 0.46) for (let a = 0; a < 6.28; a += 0.21) {
       const [sx, sy] = [r * Math.cos(a), r * Math.sin(a)];
       assert.ok(eyes.some((E) => inside(...apply2(E, sx, sy))), `${hash}: nothing at ${sx},${sy} at tile=0.8`);
+    }
+  }
+});
+
+test('every pillow opens toward the eye: while it is half open the flaps stand nearer than the middle of its tile (his yes of Wed 23 Dec 2026)', () => {
+  for (const sig of ['2222', '333', '442', '632', '3333', '237', '22222', '2223', '642', '433', '222222']) {
+    const { mesh } = printedUnfold(decode(`#k=${sig}`), { inverse: [0.5, 0, 0, -0.5] }), n = mesh.at(1).uv.length / 2, { uv } = mesh.at(1);
+    let cx = 0, cy = 0;
+    for (let i = 0; i < n; i++) { cx += uv[2 * i] / n; cy += uv[2 * i + 1] / n; }
+    const out = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.hypot(uv[2 * a] - cx, uv[2 * a + 1] - cy) - Math.hypot(uv[2 * b] - cx, uv[2 * b + 1] - cy)), k = Math.floor(n / 4);
+    for (const t of [0.15, 0.35]) {
+      const { pos } = mesh.at(t), depth = (l) => l.reduce((s, i) => s + pos[3 * i + 2], 0) / l.length, by = depth(out.slice(-k)) - depth(out.slice(0, k));
+      assert.ok(by > 0.01, `${sig} at ${t}: the flaps stand ${by.toFixed(3)} nearer`);
     }
   }
 });

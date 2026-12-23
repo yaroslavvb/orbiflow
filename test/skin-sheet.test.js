@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import { CATALOGUE } from './_unfold-start-helpers.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, moveView } from './_skin-helpers.js';
 import { apartOn, areaOfPlaces, sewnPairs, vectorOf } from './_skin-helpers.js';
-import { PAINTED, isPainted, wearsPrint, wornShape } from '../src/skin-sheet.js';
+import { PAINTED, isPainted, wearsPrint, wornShape, wornUnderScissors } from '../src/skin-sheet.js';
 import { printedShape } from '../src/printed-shapes.js';
 import { frontOf } from '../src/skin-map.js';
 import { conePoint } from '../src/tree.js';
+import { doCut, doJoin } from '../src/model.js';
 import { apply, inv } from '../src/hyp.js';
 import { inv3 } from '../src/gl-math.js';
 import { leftAt } from '../src/rim.js';
@@ -148,4 +149,14 @@ test('an end that runs on for ever fades on the painted figure as on the bare on
     assert.ok(many ? pale > 0 && tips > 0 && pale < pos.length / 6 : pale === 0, `${sig}: ${pale} of ${pos.length / 3} points pale, ${tips} at the end`);
     assert.ok(leftAt(ends, centre) === 1, sig);
   }
+});
+
+test('under the scissors the painted figure keeps its print where the surface opens with them, and only with the cuts it has at home', () => {
+  for (const s of ['xx', '2*22', '22x', '*2222', 'xxx', 'xxxx', '*3333', '2*33', '*22222', '*4242']) assert.equal(wornUnderScissors(model(s)), true, s);
+  // (whole until he takes the scissors, or with nothing to wear)
+  for (const s of ['o2223', '3333', '532', '*632', 'oooo', '32x', '*x2', '2xx']) assert.equal(wornUnderScissors(model(s)), false, s);
+  const m = model('xxxx'), { id } = doCut(m, { c: 1 }, { c: 2 });
+  assert.equal(wornUnderScissors(m), false, 'cut another way it is bare');
+  doJoin(m, id);
+  assert.equal(wornUnderScissors(m), true, 'and healed it wears its print again');
 });

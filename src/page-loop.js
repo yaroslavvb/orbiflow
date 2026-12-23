@@ -66,6 +66,7 @@ export function createPageLoop(deps) {
     stepPlay,
     panePush,
     touch,
+    landed,
     getTimes,
     onPaint,
     page,
@@ -74,7 +75,7 @@ export function createPageLoop(deps) {
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
   const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
-    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, pageFidelity, fstate,
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed, pageFidelity, fstate,
   });
   const camAcc = createCameraAccumulator();
   const { stepFluid } = createPageFluidStep({

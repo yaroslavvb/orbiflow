@@ -119,7 +119,10 @@ export function createPageCuts({ page, ask, parts }) {
     if (!page.figure.phases.length) return;
     standFrom(page.figure.phases[page.figure.phases.length - 1].to);
     page.figure.phases = []; page.figure.phaseAt = 0;
+    wear();
   }
+  /** The figure wears its print under the scissors, or has a cut to show: page-surface-views.js, figureKeeps. */
+  const wear = () => parts.print.syncTorus(false, false);
   function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
   function choose(item) {
     flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
@@ -135,6 +138,7 @@ export function createPageCuts({ page, ask, parts }) {
       const tok = endTokens(page.view.m);
       sl.recordEvent('cut-select', { cutId: item ? tok.of(item) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
     }
+    wear();
     fluid.setOverlayDirty(true); redraw();
   }
 
@@ -207,6 +211,7 @@ export function createPageCuts({ page, ask, parts }) {
   function letGo() { finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true; }
   function finishTopologyEdit() {
     page.view.bandIs = undefined;
+    wear();
     parts.cards.buildCards(); parts.words.say(''); parts.words.say(); pane.paneBuild(false); parts.url.address(); parts.layout.redrawAll();
   }
   function cutNow() {

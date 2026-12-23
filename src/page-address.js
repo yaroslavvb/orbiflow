@@ -7,7 +7,7 @@
 
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { printedShape } from './printed-shapes.js';
-import { cutsOf, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
+import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf } from './chart.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
@@ -30,7 +30,6 @@ export const centreAtToken = (id) => (typeof id === 'string' && /^[fkc]\d{1,3}[-
 /** The id an address's `at=` names, or null. */
 export const centreAtOf = (word) => (typeof word === 'string' && /^[fkc]\d{1,3}[pm]?$/.test(word) ? word.replace(/p$/, '+').replace(/m$/, '-') : null);
 
-const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
 /**
  * Is Decompose pressed on a page opened at an address that does not say? Where there is something of it to show: a
  * cut that was made (not a handle's waist, a mirror or a crown's neck, which are there from the start), or a feature

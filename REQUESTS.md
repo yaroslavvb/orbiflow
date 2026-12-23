@@ -26214,7 +26214,7 @@ What wears nothing: the bare sphere, strips and rosettes, what is all funnel, an
 
 **How it was checked.** 0, every surface of the catalogue: points that are sewn into one are one point of the surface, and at most 0.3 % of a sheet is turned over. 1, the list on 36 surfaces, on the laptop and the Pixel 10. 7, Length and Twist move the print in small steps. The Jets', the Scrolls' and the Clocks' ink agrees over the seams.
 
-**Left.** On a ball or a flat cone the Weave's strands keep the Pattern's three colours, so a strand can meet itself in another colour at a cone point. A surface that opens with the scissors on is bare from a link, and Plain is not kept for the next surface: both are under "His to decide". **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [o∗333](https://yaroslavvb.github.io/orbiflow/#k=o*333&tab=surface), [o2223](https://yaroslavvb.github.io/orbiflow/#k=o2223&tab=surface); then type another surface.
+**Left.** On a ball or a flat cone the Weave's strands keep the Pattern's three colours, so a strand can meet itself in another colour at a cone point. A surface that opens with the scissors on was bare from a link, and Plain was not kept for the next surface: both answered on Wed 23 Dec, below. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [o∗333](https://yaroslavvb.github.io/orbiflow/#k=o*333&tab=surface), [o2223](https://yaroslavvb.github.io/orbiflow/#k=o2223&tab=surface); then type another surface.
 
 ## Tue 22 Dec 2026, 12:02 and 12:04, spoken · n-1222-120255, n-1222-120402, n-1222-120451 · The Quotient on a surface is as sharp as the screen, and a turn as fine · Hub #519, #520, #521
 
@@ -26262,7 +26262,7 @@ ooo and the hyperbolic pillows keep their print from the closed shape through th
 
 **Built** in `5513e795`, before either note was read: both were spoken at build c461b43. His own two addresses, on main as it was (cda8c41d) and on 5513e79, Chromium on the M5. 22222 in the Quotient lost its print at the first step of Unfold and ended on other colours; it keeps the pairs' colours at 0.009, 0.3, 0.5, 0.7, 0.95 and 1. ooo had pinched holes and a smeared far end at each handle; the three holes are round, the tubes even, the lines sharp.
 
-**Left.** A surface that opens with the scissors on is bare from a link ("His to decide"). **Not tried.** The Pixel 10 and the M5 he spoke from as he uses them, Safari; the 36 skips of the first note's minutes were not measured again. **Waiting for his look** · the Pixel 10: [22222](https://yaroslavvb.github.io/orbiflow/#k=22222&p=01a.a2b.b34&c=2.12255_0_0/2.12255_0_0&print=quotient&marks=0&eye=-0.612_0.288_1_-0.767&sv=hyp-pillow&tab=surface), then Unfold; the M5: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&marks=0&eye=-0.231_0.511_1_0.057&sv=triple&tab=surface).
+**Left.** A surface that opens with the scissors on was bare from a link (answered on Wed 23 Dec, below). **Not tried.** The Pixel 10 and the M5 he spoke from as he uses them, Safari; the 36 skips of the first note's minutes were not measured again. **Waiting for his look** · the Pixel 10: [22222](https://yaroslavvb.github.io/orbiflow/#k=22222&p=01a.a2b.b34&c=2.12255_0_0/2.12255_0_0&print=quotient&marks=0&eye=-0.612_0.288_1_-0.767&sv=hyp-pillow&tab=surface), then Unfold; the M5: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&marks=0&eye=-0.231_0.511_1_0.057&sv=triple&tab=surface).
 
 ## Tue 22 Dec 2026 · The faults met while the code was simplified · Hub #507
 
@@ -26426,3 +26426,20 @@ By principle:
 - 10. The report said that the blur was complete, because nothing measured it. Now the probe does, at his speeds.
 
 **Not tried.** His own trackpad, his iPad, his phones and Safari itself. **Waiting for his look** · in Chrome on the M5, scrolled as fast as he likes: [∗642 in Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1), [Clocks](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=clocks), [Pebbles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=pebbles) and [Quotient](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=quotient).
+
+## Wed 23 Dec 2026, about 07:46, typed · n-1220-201640 · 2222 opens toward the front, the scissors keep the print, Plain is kept · Hub #539
+
+> answer is yes for all
+
+to three questions: should a cut-open 2222 unfold toward the front (his note of Sun 20 Dec, 20:16: *"when I have a cut, like in the 2222, make sure the things unfold from the front so it's easier to see this way"*); should the surfaces that open with the scissors on wear their print too; should Plain carry over to the next surface.
+
+**Class.** Every pillow, flat and hyperbolic. Every surface that opens with the scissors on and has a tile. Every way to the next surface but an address, which says for itself.
+
+**Built.**
+
+- **2222, 333, 442 and 632 open toward him.** The flaps part at the front; they lay behind the tile before. The hyperbolic pillows opened so already. No turn is added. The closed pillow therefore wears the print's mirror image, seen only in the Jets and the Clocks: my reading of his yes, and told to him.
+- **Ten kinds of surface wear their print under the scissors**: `××`, `2∗22`, `22×`, `∗2222`, `×××`, `××××`, `∗3333`, `2∗33`, `∗22222`, `∗4242`. The names stay and a tap on the figure chooses. With two ends chosen the figure is bare, so that the loop of the cut is seen; so it is while cut another way; healed, it wears the print again.
+- **Plain goes on to the next surface**, past one that wears nothing too.
+- **A fault met on the way, on the page before as well:** a tap on a cross-cap took a length of its shape for a mirror corner, so on `××××` the second tap undid the first and no cut could be chosen on the figure.
+
+**Left.** `32×`, `∗2×`, `2××` and their like have no tile to wear and stay bare. A surface that is whole until he takes the scissors (o2223) is bare under them, as before. The balls of the sphere (532, 332) and the painted figures open as they did; which side their flaps come from was not measured. **Not tried.** His devices, Safari; 77 of 360 browser sections ran, on Linux with WebGL drawn in software: none fails that main passes; the five nearest ran again on the M5's own graphics, 87 checks of 87. Stills at the size of the Pixel 10 and of his laptop, in the dark theme; none at the iPad's size, none in the light theme. **Waiting for his look** · the Pixel 10: [his 2222](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&print=quotient&marks=0&eye=1.206_0.385_1_1.087&sv=pillow&tab=surface&unf=0.3); [××××, to cut](https://yaroslavvb.github.io/orbiflow/#k=xxxx&tab=surface); [∗3333](https://yaroslavvb.github.io/orbiflow/#k=*3333&tab=surface).

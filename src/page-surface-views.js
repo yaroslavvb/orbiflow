@@ -25,7 +25,7 @@ import { printedShape, movingShapes } from './printed-shapes.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
-import { isPainted, wornShape } from './skin-sheet.js';
+import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
@@ -252,7 +252,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // nothing paints it, so the small pane has the figure and its cuffs. His note of Tue 22 Dec 2026)
   // (a drawing keeps its print under the scissors: his note of Sat 19 Dec 2026, 15:17. The page's own figure is what they cut: it comes apart there, with its names and its
   // points to tap, and so stands bare)
-  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !isPainted(printedShape(page.view.m)) && !print.unpainted;
+  // (and on a surface that opens with the scissors on the figure keeps it as well, till there is something of a cut to show on it: the loop about two chosen
+  // ends, or the figure on its way apart or together. His yes of Wed 23 Dec 2026)
+  const figureKeeps = () => page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m);
+  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps());
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow() || !!(guests.unfNow() && !guests.unfNow().onTorus()),

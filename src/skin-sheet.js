@@ -24,7 +24,7 @@ import { openUnfoldKey } from './unfold-open.js';
 import { placeOnFigure } from './unfold-figure.js';
 import { mapLead } from './unfold-first-leg.js';
 import { closedSeams, computeSeamNormals } from './double-mesh.js';
-import { sigOf, makeModel, piecesOf, cutsOf, featuresOf } from './model.js';
+import { sigOf, makeModel, piecesOf, cutsOf, madeCut, featuresOf } from './model.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
 import { skinMap } from './skin-map.js';
@@ -246,6 +246,25 @@ export function wearsPrint(model) {
     if (model.st.X && (model.st.orders.length || model.st.H || model.st.B)) return '';
   }
   return id;
+}
+
+/** A surface's pieces and cuts, by their ends alone and not by any Length or Twist. */
+const cutsWord = (m) => JSON.stringify([piecesOf(m).map((p) => [p.shape || '', p.ends.map((e) => [e.f, e.k, e.c, e.s])]), cutsOf(m).map((c) => [c.id, c.sides])]);
+const underScissors = new WeakMap(), homeWords = new Map();
+/**
+ * Does the painted figure keep its print under the scissors? Where the surface opens with them on, with the cuts it has at home: his yes of Wed 23 Dec 2026 to
+ * "should surfaces that open with the scissors on also wear their print?". The figure is whole there, and stands as the sheet does, so its names and its points
+ * to tap stand where they are. Once it is cut another way it comes apart, and a surface that is whole until he takes the scissors shows its cuffs: both are bare.
+ */
+export function wornUnderScissors(model) {
+  if (!wearsPrint(model)) return false;
+  const { st } = model, rev = model._rev || 0, had = underScissors.get(st);
+  if (had && had.rev === rev) return had.yes;
+  const sig = sigOf(model), key = model.kind + JSON.stringify(sig);
+  if (!homeWords.has(key)) { const home = makeModel(sig); homeWords.set(key, cutsOf(home).some(madeCut) ? cutsWord(home) : ''); }
+  const word = homeWords.get(key), yes = !!word && word === cutsWord(model);
+  underScissors.set(st, { rev, yes });
+  return yes;
 }
 
 /**

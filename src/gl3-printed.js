@@ -159,6 +159,8 @@ in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
 uniform int uBehind;
+// Is the open tile seen from within the closed figure? Then its ground is the figure's inside, on the copies too (a flat pillow: unfold-pillow.js).
+uniform bool uWithin;
 // The page's own figure has ends that run on for ever and fade: a cusp's horn, a corner at infinity (rim.js, openEndsOf; leftAt is this). uEndPart: 0 there is
 // none; 1 only what has not begun to fade; 2 only what has, which is drawn after the rest and over it.
 uniform int uEnds, uEndPart;
@@ -305,6 +307,7 @@ export function createPrintPass(gl, program, unit) {
     const e = smooth((tile - 0.8)/0.2), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
     const worn = wear?.on, undo = f.disc ? inv : inv3;
     wear?.look(u, px, most);
+    if (u.uWithin) gl.uniform1i(u.uWithin, +!!shape.within);
     if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? { up: 1, down: 3 }[shape.front] ?? 0);
     gl.uniform1i(u.uTorus, unit);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);

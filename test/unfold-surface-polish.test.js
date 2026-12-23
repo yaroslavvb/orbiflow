@@ -33,7 +33,7 @@ test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/ba
   const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3-shaders.js'), 'utf8');
   assert.match(PRINTED_FRAGMENT, /\buCopies\b/);
   assert.match(gl3Src, /const TORUS_FRAGMENT = `[\s\S]*?\buniform vec4 uTiles;/);
-  assert.match(gl3Src, /bool front = \$\{printed \? '\(uCopies \|\| uSheet\) \? uFrame\.z < 0\.5 : \(uFrame\.z > 0\.5 \? !gl_FrontFacing : gl_FrontFacing\)' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
+  assert.match(gl3Src, /bool front = \$\{printed \? '\(uCopies \|\| uSheet\) \? uFrame\.z < 0\.5 && !uWithin : \(uFrame\.z > 0\.5 \? !gl_FrontFacing : gl_FrontFacing\)' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
   assert.match(gl3Src, /base = mix\(front \? uFront : uBack, tile\.rgb, tile\.a\);/);
 });
 

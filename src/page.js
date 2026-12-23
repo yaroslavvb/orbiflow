@@ -220,6 +220,7 @@ parts.places = createPagePlaces(all);
     hint, movedInSight, flushSlide, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
     onPaint: () => parts.guests.unfNow()?.wearAnew(),
+    landed: () => parts.print.syncTorus(false, false),              // (a cut's figure has come to rest: it may wear its print again)
     page,
   });
 }

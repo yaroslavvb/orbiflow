@@ -152,7 +152,12 @@ export function createPillow(model, near = (V) => V) {
   const scene = buildUnfold(key);
   const place = placeOnFigure(scene, { pose: figPose, feats: featuresOf(model) });
   const { M } = scene;
-  const tri = M.tri instanceof Uint16Array ? M.tri : new Uint16Array(M.tri);
+  // The sheet stands the other way about in depth: the middle of the tile is the back of the closed pillow, its flaps meet at the front and open toward the
+  // eye, and the tile is seen from within, as a hyperbolic pillow's always was. His note of Sun 20 Dec 2026, 20:16, at 2222: "make sure the things unfold
+  // from the front so it's easier to see this way", and his yes of Wed 23 Dec. The tile lies in the picture as it did, with no turn more; what it costs is that
+  // the closed pillow wears the print's mirror image. (depth, below; and the triangles run the other way, so that their front stays the outside.)
+  const tri = Uint16Array.from(M.tri);
+  for (let i = 0; i < tri.length; i += 3) { const b = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = b; }
   const n = M.xy.length / 2;
 
   // Map Folding coordinates -> world with fz negated so outside normals face out (gl_FrontFacing).
@@ -179,7 +184,7 @@ export function createPillow(model, near = (V) => V) {
     const dx = w[0] - cxW, dy = w[1], dz = w[2] - czW;
     out[idx] = dot3(dx, dy, dz, R0) / ballR;
     out[idx + 1] = dot3(dx, dy, dz, U0) / ballR;
-    out[idx + 2] = dot3(dx, dy, dz, E0) / ballR;
+    out[idx + 2] = -dot3(dx, dy, dz, E0) / ballR;
   };
 
   const ballPos = new Float32Array(n * 3);
@@ -190,7 +195,7 @@ export function createPillow(model, near = (V) => V) {
     const k = 3 * i;
     ballPos[k] = dot3(worldFrom[k] - cxW, worldFrom[k + 1], worldFrom[k + 2] - czW, R0) / ballR;
     ballPos[k + 1] = dot3(worldFrom[k] - cxW, worldFrom[k + 1], worldFrom[k + 2] - czW, U0) / ballR;
-    ballPos[k + 2] = dot3(worldFrom[k] - cxW, worldFrom[k + 1], worldFrom[k + 2] - czW, E0) / ballR;
+    ballPos[k + 2] = -dot3(worldFrom[k] - cxW, worldFrom[k + 1], worldFrom[k + 2] - czW, E0) / ballR;
     toLocal(rawTo[k], rawTo[k + 1], rawTo[k + 2], pillowPos, k);
     toLocal(M.xy[2 * i], M.xy[2 * i + 1], 0, flatUnfoldPos, k);
     if (flatUnfoldPos[k] < fx0) fx0 = flatUnfoldPos[k];
@@ -331,5 +336,5 @@ export function createPillow(model, near = (V) => V) {
       c, d, v * ty1 - (c * uvC[0] + d * uvC[1]), 0, 0, 1];
   }
 
-  return { mesh, copies, flat, camera, start: START, view: own, turn };
+  return { mesh, copies, flat, camera, start: START, view: own, turn, within: true };
 }
