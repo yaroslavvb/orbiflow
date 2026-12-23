@@ -652,8 +652,14 @@ measure and a way to mend it:
 - **Thin-line prints lose light in motion on the sphere's flat charts** (sphere-gl's shutter): the Commas, the
   Drops and the Pinwheels 9 to 11 parts in a hundred on Lambert's disc, 17 to 28 on Peirce's square and 13 to 21
   on the stereographic view; Ripples, Rings, Weave and Kagome 3 to 5 on Lambert.
-- **On the band two painters take turns**: chain-gl at rest and domain-gl in motion. The Rings lose 16 parts in a
-  hundred of their light when the hand moves, the Ripples gain 9.
+- **The band's last mirrors.** (The band had two painters, chain-gl at rest and domain-gl in motion, where the marks are
+  shown: ∗642's Rings lost 10 of L* across the strip in the frame in which a slide began, its Ripples gained as much. Since
+  Tue 22 Dec 2026 the folding one draws both: `REQUESTS.md`, n-1222-125955.) What is left: over its moving picture the marks
+  come from a shorter walk of their own (`src/pattern.js`, `marksOnly`) and the last mirrors at the two edges from the
+  painter itself, so the last twentieth of the strip loses 2 to 3 of L* as a slide begins. The half-plane, off the list of
+  views since Thu 17 Dec, still has the two painters: ∗642's Rings +5 of L* over the whole picture, its Ripples +8.
+- **The Jets' marks at the rim of Poincaré's disc**: with the marks shown the last twentieth of ∗642's radius loses 3.5 of
+  L* in the frame in which the exposure ends (the 2D canvas draws them at rest, chain-gl in motion). Seen Tue 22 Dec 2026.
 - **Kagome through the pool** loses 5 (disc), 8 (band) and 4 (Klein): a moving picture painted on a canvas is
   painted at 1.1 px to the CSS px (`PAT_PX_PER_CSS_MIN`, `src/disc.js`) for a screen of 2.
 - **The Clocks and the Scrolls gain light in motion**: 6 and 4 parts in a hundred on `∗642`'s disc, 4 on its band,
@@ -701,22 +707,22 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   the Ripples (`screenToQPic` and the unit per px in `src/waves-gl.js`); the Weave and Kagome last (closed forms in
   the shader and arcs and ellipses in the 2D painter). A print that gains its pass gets its line in the table, with
   the painter that draws it; `test/plan-views.test.js` names the six and why.
-- **Under the strands painter's prints** the GL marks that are shapes of the disc and of Klein's disc are left out in
-  a radial view (`LINE_VS`, `FUNNEL_*`, `CUSP_FILL_*` in `src/chain-gl-layers.js`): the lines go to the 2D painter,
-  a cusp's horodisc is not filled, a funnel's tint is faint. Each needs its shape through the view's inverse map.
-  The 2D lines also run a little past the picture's faded edge: they want the same fade.
-- **The marks through the shutter** (principle 3): in a radial view the lines stay with the 2D painter, sharp over a
-  print that its motion blurs. The marks' moving pass (`exposeGenerators`, and chain-gl's `LINE_VS`) needs a line
-  through its points, as `radialCurve` gives them.
+- (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
+  and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
+- **A cusp's arms.** Where a hand has brought a cusp near the middle, 23∞'s Quotient in the equal-area disc has two black
+  holes beside it: a tile with a cusp is measured by its outline cut off inside the horoball (`src/pants.js`,
+  `CUSP_TRIM`), and the copies whose arms alone come into the picture are not walked.
 - **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
   golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
   (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
 - **The ink far out**: a pixel there spans many times more of the plane across the radius than along it, and the ink
   is read at one level of detail between the two. An anisotropic read (EXT_texture_filter_anisotropic with the
   gradients the chart knows) would keep it sharp along the radius.
-- **The ring at the rim** of the log-radial and the soft disc on a surface of large tiles: the walk ends where a tile
-  is under 3 px wide, a tenth of the radius short of the rim. A haze there, as Poincaré's disc has at its rim, or a
-  reach held to where the walk ends.
+- **The ring at the rim** of the soft disc, 5 to 14 parts in a hundred of the radius, and of the largest surfaces
+  (`oooooo`, `ooooooo`) in the other three, 3 to 9: the copies are let go where a tile is under 4 px wide, at rest and in
+  motion alike (`src/page-scene-reach.js`, `radialReach`). A haze of the print's mean colour there, as Poincaré's disc
+  has at its rim, laid after the exposure, would be the true picture. (The ring that 47 of the 88 listed surfaces had for
+  no reason but the fade before the walk's end went on Tue 22 Dec 2026.)
 - **The scene's reach** is held to 9, and by the tile's width. A surface with large tiles and a reach past 9 would
   want its lines farther; the slider ends at 9 for the equidistant disc, 12 for the log-radial.
 - **The band's and the half-plane's hand** hold a point under the finger; a radial view's hand holds the middle. A

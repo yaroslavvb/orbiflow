@@ -1,0 +1,69 @@
+import { section, errors, ok } from '../harness.mjs';
+import { ringLight } from '../helpers/ring-light.mjs';
+import { standAt } from '../helpers/stand-at.mjs';
+import { stepped } from '../helpers/stepped.mjs';
+
+// ---- his note of Tue 22 Dec 2026, 12:59, on his laptop. Three things made it, and each is asked for here:
+//   the painter   a still picture is mixed as the screen keeps its values, a moving one was mixed as light, so whatever fades
+//                 into the black ground was lighter as long as the picture moved: his rim by 9 of L*;
+//   the walk      a radial view's copies ended at its rim and went out over the last of the way to it, a dark ring a tenth of
+//                 the radius wide at o2; and a moving picture's ended sooner than a resting one's: the soft disc's ring grew
+//                 by a third under a hand;
+//   two painters  the band rested with the one and moved with the other where the marks are shown.
+// The rings of the picture are read in every frame of one motion, from rest to rest (helpers/ring-light.mjs). Swept: the four
+// radial views, the band and the disc; handles, cone points, mirrors, a cusp, funnels, a crosscap; a wheel, a pinch and Play;
+// the marks shown and hidden; dark and light; his laptop's size, the iPad's and the phone's.
+const HIS = 'k=o2&p=aA0&c=2_0_1_o0&chart=log&print=quotient&v=0_-2.0117836928_0.4090209463_-2.5214606141&eye=3.127_0.084_1_-2.399';
+section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m seeing pops happening when I scroll, so I think it switches between the regular view and the approximate view, and there\'s something about approximation that changes the intensity"): in the radial views, on the band and on the disc no ring of the picture gets lighter or darker in the frame in which a motion begins or ends', async () => {
+  const err0 = errors.length, seams = [], said = [], sharp = [], n1 = (x) => x.toFixed(1), n2 = (x) => x.toFixed(2);
+  const slide = 'slide', pinch = 'pinch', play = 'play';
+  for (const [device, theme, views] of [
+    ['laptop', 'dark', [
+      [HIS, slide], [HIS, pinch], [HIS, play], ['k=*642&chart=soft&print=quotient&marks=0', slide], ['k=3333&chart=equi&print=chain&marks=1', slide], ['k=23i&chart=area&print=quotient&marks=1', slide],
+      ['k=fff&chart=log&print=quotient&marks=1', slide], ['k=o×&chart=equi&print=drops&marks=1', slide], ['k=*642&chart=band&print=rings&marks=1', slide], ['k=*642&chart=band&print=ripples&marks=1', slide], ['k=3333&chart=disc&print=quotient&marks=1', slide],
+    ]],
+    ['laptop', 'light', [[HIS, slide], ['k=*642&chart=band&print=ripples&marks=1', slide]]],
+    ['ipad-chrome', 'dark', [['k=*642&chart=soft&print=quotient&marks=1', slide]]],
+    ['pixel-10', 'dark', [['k=o2&chart=log&print=quotient&marks=0', slide]]],
+  ]) {
+    const address = (hash) => `${hash}&dec=0&theme=${theme}`; let at = address(views[0][0]);
+    const { ctx, page } = await stepped(at, device);
+    await page.evaluate(ringLight);
+    for (const [hash, hand] of views) {
+      const to = address(hash); if (to !== at) { await standAt(page, to); at = to; } else await page.evaluate(() => window.__step.frames(60));
+      const r = await page.evaluate(async (hand) => {
+        const O = window.orbiflow, K = window.__rings;
+        const seam = await K.seam(hand === 'play' ? (i) => { if (i === 0) O.goOn(true); if (i === 20) O.goOn(false); return i < 20; } : hand === 'pinch' ? (i) => { K.wheel(0, i < 5 ? -3 : 3, true); return i < 9; } : (i) => { K.wheel(1.8, 2.4); return i < 5; });
+        const s = O.state(); return { ...seam, is: `${s.sig} ${s.chart} ${s.print}${s.marksOn ? ', marks' : ''}` };
+      }, hand);
+      // (on the band the last of the mirrors at its two edges are the folding painter's own while the picture moves: a ring of 5 parts in a hundred, 3 of L*)
+      const band = / band /.test(r.is), worst = [r.on, r.off, r.turn].reduce((a, b) => (b.ring > a.ring ? b : a)), all = Math.max(Math.abs(r.on.all), Math.abs(r.off.all), Math.abs(r.turn.all));
+      const line = `${r.is}, ${hand}${device === 'laptop' ? '' : ` at the size of ${device}`}${theme === 'light' ? ', light' : ''}: ${n1(worst.ring)} at ${n2(worst.at)} of the radius (a frame of the motion ${n1(r.usual)}), the whole ${n2(all)}, by ${r.paths.join(' and ')}`;
+      said.push(line);
+      if (!(r.blurred >= 4 && r.paths.length === 1 && worst.ring < r.usual + (band ? 3.5 : 1.2) && all < (band ? 0.45 : 0.12))) seams.push(line);
+      if (r.sharp) sharp.push(line);
+    }
+    await ctx.close();
+  }
+  ok(seams.length === 0 && said.length === 15, 'the frame in which a motion begins and the one in which it ends change no ring of the picture by more than a frame of the motion does and 1.2 of CIELAB (at the band\'s edges 3.5), nor its whole light by 0.12 of L* (the band 0.45); and one painter draws all of it', seams.length ? seams.join('; ') : `(${said.join('; ')})`);
+  ok(sharp.length === 0, 'and the marks go through the shutter with the print: none lies sharp on a picture that is blurred', sharp.join('; '));
+
+  // -- the rim: as light as the rest at rest, and under a fast slide, on the side that comes in as well
+  {
+    const { ctx, page } = await stepped(`${HIS}&theme=dark&dec=0`, 'laptop'); await page.evaluate(ringLight);
+    const g = await page.evaluate(async () => {
+      const K = window.__rings, S = window.__step, D = window.orbiflow.disc, was = D.draw; let last = null; D.draw = function (o) { last = o; return was.call(this, o); };
+      const rest = K.read(), out = { rest: { rim: rest.rings[19][0], in: rest.rings.slice(10, 18).reduce((s, x) => s + x[0], 0) / 8 }, fast: [] };
+      for (const pace of [12, 60]) {
+        for (let i = 0; i < 14; i++) await S.frame(() => K.wheel(0, pace));
+        const a = K.read(), blur = K.told().blur; was.call(D, { ...last, motion: null }); const b = K.read();   // (the same place, painted as a resting picture)
+        out.fast.push({ pace, blur, moving: a.rings[19][0], still: b.rings[19][0] }); await S.frames(60);
+      }
+      return out;
+    });
+    await ctx.close();
+    ok(Math.abs(g.rest.rim - g.rest.in) < 3, 'his view at rest: the last twentieth of the radius is as light as the picture inside it (it was 20 of 45)', `(L* ${n1(g.rest.rim)} at the rim, ${n1(g.rest.in)} inside)`);
+    ok(g.fast.every((x) => x.blur && Math.abs(x.moving - x.still) < 2), 'and at 12 and 60 px a frame the rim is as light as the same place at rest', `(${g.fast.map((x) => `${x.pace} px: ${n1(x.moving)} moving, ${n1(x.still)} at rest`).join('; ')})`);
+  }
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 40);
