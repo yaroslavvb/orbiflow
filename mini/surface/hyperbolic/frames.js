@@ -139,16 +139,14 @@ function frameOf({ piece, kind, axis, middle, vertices: [p] }) {
 }
 
 // Place the features in the cell. Both ports of a handle are seen from the first.
-// In a larger surface `along` numbers the corners of one mirror.
-export function featuresOf({ features, doubled }, pieces, base, faces) {
+export function featuresOf({ features }, pieces, base, faces) {
   const poses = placements(base.piece, base.map);
   return features.flatMap((group, number) =>
-    group.map(({ name }, i) => {
+    group.map(({ name }) => {
       const { kind, order, cut } = endNamed(pieces, name);
       const end = endNamed(pieces, name.replace(/p$/, 'm'));
       const frame = descend(mul(poses.get(end.piece), frameOf(end)), faces);
-      const along = kind === 'corner' && !doubled ? i : undefined;
-      return { number, kind, order, length: cut?.length, along, frame };
+      return { number, kind, order, length: cut?.length, frame };
     }),
   );
 }

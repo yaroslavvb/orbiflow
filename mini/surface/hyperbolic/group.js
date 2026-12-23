@@ -116,7 +116,7 @@ export function descend(matrix, faces) {
     if (lowest >= matrix[8] * (1 - 1e-9)) return regular(matrix);
     matrix = product(inverse(faces[heights.indexOf(lowest)]), matrix);
   }
-  throw Error('Could not locate this view in the hyperbolic cell.');
+  throw Error('This is too far out for Orbiflow Mini.');
 }
 
 // Close the sides under pairwise products. A long original loop can
@@ -135,5 +135,5 @@ export function dirichlet(group) {
       return faces.sort((a, b) => a[8] - b[8] || Math.atan2(a[5], a[2]) - Math.atan2(b[5], b[2]));
     sides = next;
   }
-  throw Error('Could not construct a finite set of hyperbolic cell sides.');
+  throw Error('This surface is too large for Orbiflow Mini.');
 }

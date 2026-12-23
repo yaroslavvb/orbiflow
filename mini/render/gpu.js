@@ -25,12 +25,16 @@ export function gpu(canvas) {
     throw Error('WebGL 2 with floating point targets is required.');
   const T = gl.TEXTURE_2D;
   const F = gl.FRAMEBUFFER;
-  const releases = [];
+  const owned = new Map(); // each object with its type
   function own(type, ...args) {
     const object = gl['create' + type](...args);
     if (!object) throw Error('GPU allocation failed for ' + type);
-    releases.push(() => gl['delete' + type](object));
+    owned.set(object, type);
     return object;
+  }
+  function free(object) {
+    gl['delete' + owned.get(object)](object);
+    owned.delete(object);
   }
   // A field has half floats unless it asks for something else. Not every device
   // can filter full ones.
@@ -46,7 +50,7 @@ export function gpu(canvas) {
     gl.texStorage2D(T, mipmaps ? Math.floor(Math.log2(width)) + 1 : 1, gl[format], width, height);
     gl.bindFramebuffer(F, buffer);
     gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
-    const release = () => (gl.deleteFramebuffer(buffer), gl.deleteTexture(texture));
+    const release = () => [buffer, texture].forEach(free);
     return { width, height, texture, buffer, release };
   }
   // The picture between two passes. It keeps light, in the eight bits of a
@@ -111,7 +115,7 @@ export function gpu(canvas) {
     };
   }
   function dispose() {
-    while (releases.length) releases.pop()();
+    [...owned.keys()].reverse().forEach(free);
   }
   return { gl, pass, field, offscreen, mipmap, dispose };
 }

@@ -2,8 +2,8 @@
 // it, the group they generate, and all that the camera, the prints and the controls
 // need to know of it.
 import { homeOf } from './fold.js';
-import { spaces, total } from './math.js';
-import { cellOf } from './surface/cell.js';
+import { TAU, spaces, total } from './math.js';
+import { areaOf, cellOf } from './surface/cell.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { pathsOf } from './surface/paths.js';
 import { placesOf } from './surface/places.js';
@@ -22,6 +22,10 @@ export function surface(text) {
   const { sig, kind, cost } = signature;
   const { center, steps, faces, ...rest } = compilers[kind](signature);
   const cell = cellOf(spaces[kind], { center, steps, faces });
+  // Far out from the middle of a very large cell the numbers fail, and its area shows it.
+  const closed = kind === 'H' && cell.walls.every((w) => w.to);
+  if (closed && Math.abs(areaOf(cell) / (TAU * (cost - 2)) - 1) > 1e-3)
+    throw Error('This surface is too large for Orbiflow Mini.');
   const { generators, group } = presentation(cell, signature);
   // Features are numbered, and also seen from the cell.
   const features = rest.features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) }));

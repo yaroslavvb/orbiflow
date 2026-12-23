@@ -2,8 +2,8 @@
 // path or a place, out of the lists that the surface offers. A patch names them by
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts, tune } from '../charts.js';
-import { PERIOD } from '../clock.js';
-import { TAU } from '../math.js';
+import { PERIOD, roundRate } from '../clock.js';
+import { TAU, clamp } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -46,6 +46,8 @@ export function update(old, patch) {
   const fresh = sig != null && offers(surface(sig));
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
+  next.rate = roundRate(next.rate);
+  next.shutter = clamp(+next.shutter, 0, 100);
   next.path = pathOf(next);
   next.place = find(next.scene.places, next.placeId);
   next.chart = find(next.charts, chart) ?? (fresh && !patch.chart && next.charts[0]);

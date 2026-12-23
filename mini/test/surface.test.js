@@ -105,9 +105,25 @@ test('a view that is saved for the full app comes back as it was', () => {
       const pose = compose(...place);
       const v = viewOf(pose);
       if (v) close(homeOf(scene, savedView(v.numbers, v.turned)), homeOf(scene, pose), `${sig} ${i}`, 1e-5);
-      else assert.ok(G.hand(pose) < 0 && (G.curvature > 0 || scene.walls.every((w) => !w.what.flip)), sig);
+      else assert.ok(G.hand(pose) < 0 && scene.walls.every((w) => !w.what.flip), sig);
     }
   }
+});
+
+test('names open with a cell of the right size or say what is wrong with them', () => {
+  // A corner at infinity beside another boundary, and corners of three boundaries.
+  for (const sig of ['o69*i', '*2i*2ii', 'i*9*9i', 'i2i2744oi', 'o*4i576', '*2*3*4']) {
+    const { places, walls, group } = surface(sig);
+    assert.ok(walls.length > 5 && group.basis.relations.length > 5, sig);
+    assert.equal(new Set(places.map((p) => p.id)).size, places.length, sig);
+  }
+  for (const [sig, words] of [
+    ['if', /from a cusp to a funnel/],
+    ['fi', /from a cusp to a funnel/],
+    ['*26ii*99755', /too large/],
+    ['*3i494*38728', /too far out/],
+  ])
+    assert.throws(() => surface(sig), words, sig);
 });
 
 // The fluid reads across a wall at the home of each texel. A home outside the page

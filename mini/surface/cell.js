@@ -1,6 +1,21 @@
 // Find the cell, every point that is nearer to the center than to any of its images.
 import { describeIso } from '../motions.js';
-import { I3, TAU, apply, azimuth, cross, mul, minus, near, spaces, sum, transpose, unit } from '../math.js';
+import {
+  I3,
+  TAU,
+  apply,
+  azimuth,
+  clamp,
+  cross,
+  minus,
+  mul,
+  near,
+  spaces,
+  sum,
+  total,
+  transpose,
+  unit,
+} from '../math.js';
 
 // A feature of the surface is seen from a frame at its point.
 export const marker = (G) => (kind, point, order) => ({ kind, order, frame: G.lift(point) });
@@ -70,6 +85,14 @@ function corner(G, a, b) {
   const radius = Math.hypot(p[0], p[1]) / p[2];
   if (!(p[2] > 0 && radius < rim + 8e-7)) return;
   return radius < rim - 1e-10 ? G.norm(p) : Object.assign(G.polar(8, azimuth(p)), { ideal: true });
+}
+
+// The angles of a closed cell in the hyperbolic plane tell its area.
+export function areaOf({ G, walls }) {
+  const angle = ({ normal, to }, next) =>
+    to.ideal ? 0 : Math.PI - Math.acos(clamp(G.form(normal, next.normal), -1, 1));
+  const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
+  return Math.PI * (walls.length - 2) - total(ring.map((a, i) => angle(a, ring[(i + 1) % ring.length])));
 }
 
 // The cell of a center in the space G, with the frame that stands there, as

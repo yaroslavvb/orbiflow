@@ -105,10 +105,8 @@ function savedView(numbers) {
   return I3.map((c, i) => c + 2 * (square[i] - w * skew[i]));
 }
 // Every row is four times the quaternion of a turn by one of its own entries.
-// Take one that is not small. A reflected camera has none.
-function viewOf(m) {
-  if (S.hand(m) < 0) return;
-  const [a, b, c, d, e, f, g, h, i] = m;
+// Take one that is not small.
+function viewOf([a, b, c, d, e, f, g, h, i]) {
   const rows = [
     [1 + a - e - i, b + d, c + g, h - f],
     [b + d, 1 + e - a - i, f + h, c - g],
@@ -121,5 +119,10 @@ function viewOf(m) {
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  return { opening: lateral, ...family(...orders, ...corners), savedView, viewOf };
+  const found = family(...orders, ...corners);
+  // The full app never stands on a sphere behind a mirror, and both sides of one have
+  // the same view.
+  const mirror = found.steps.find((M) => S.hand(M) < 0);
+  const seen = (m) => (S.hand(m) > 0 ? viewOf(m) : mirror && viewOf(mul(mirror, m)));
+  return { opening: lateral, ...found, savedView, viewOf: seen };
 }

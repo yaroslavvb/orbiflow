@@ -39,7 +39,7 @@ export function assign(scene, input = '') {
   if (a?.constructor !== Object) throw Error('Invalid Time + Color assignment.');
   const { n = 1, m = 1, set = 0 } = a;
   const { group } = scene;
-  if (!integer(n, 1, 8) || !integer(m, 1, 12)) throw Error('Choose 1–8 colours and 1–12 time divisions.');
+  if (!integer(n, 1, 8) || !integer(m, 1, 12)) throw Error('Choose 1–8 colors and 1–12 time divisions.');
   const basis = set === 0 ? group.basis : group.sets.find((_, i) => i === set);
   const k = basis?.gens.length;
   if (!basis || (!k && (n > 1 || m > 1))) throw Error('This generator set is unavailable.');
@@ -50,7 +50,7 @@ export function assign(scene, input = '') {
     );
   const rev = column(a.rev, k, 2, 'direction');
   if (m === 1 && rev.some(Boolean)) throw Error('Reversing time needs at least two time divisions.');
-  const col = column(a.col, k, n, 'colour', rowsOf(basis));
+  const col = column(a.col, k, n, 'color', rowsOf(basis));
   const time = column(a.time, k, m, 'time', rowsOf(basis, rev));
   const act = action({ n, m, col, time, rev });
   verify(basis, act);

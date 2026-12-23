@@ -50,6 +50,7 @@ export function parseSignature(text) {
     2 * handles + cross + funnels + mirrors + halfFunnels / 2 + defect(orders) + defect(corners) / 2;
   const kind = !funnels && Math.abs(cost - 2) < 1e-10 ? 'E' : cost < 2 ? 'S' : 'H';
   if (kind !== 'H' && (halfFunnels || funnels)) throw Error('Funnels require a hyperbolic surface.');
+  if (sig === 'if') throw Error('A tube from a cusp to a funnel is not available.');
   // Without funnels exactly 24 symbols cost two, the seventeen wallpaper groups and,
   // with an infinite order among them, the seven friezes.
   const points = [...orders, ...corners];

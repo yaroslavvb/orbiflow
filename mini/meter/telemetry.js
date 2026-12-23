@@ -35,7 +35,8 @@ function spread(values, parts) {
 // drops any other without a word. They stand in collector/src/stats-ingest.js.
 function summary(pictures) {
   const [first, last] = [pictures[0], pictures.at(-1)];
-  const { view, beat } = last;
+  const { beat } = last;
+  const { hash, ...view } = last.view;
   const count = (test) => pictures.filter(test).length;
   const of = (read, parts) => spread(pictures.map(read), parts);
   const lost = pictures.filter((p) => p.lost);
@@ -49,7 +50,7 @@ function summary(pictures) {
   for (const p of lost) causes[p.cause] = (causes[p.cause] ?? 0) + p.begun;
   return {
     ...view,
-    urlHash: view.hash,
+    urlHash: hash,
     startUrlHash: first.view.hash,
     frames: pictures.length,
     skips: total(pictures.map((p) => p.begun)),

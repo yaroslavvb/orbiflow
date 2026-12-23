@@ -143,6 +143,6 @@
 #tc-note {
   overflow-wrap: anywhere;
   &.warn {
-    color: #f08a4b;
+    color: var(--warn);
   }
 }

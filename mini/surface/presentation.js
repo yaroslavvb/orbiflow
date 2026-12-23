@@ -37,7 +37,7 @@ function sidesOf(walls, center, corners) {
     const error = (b) => matDiff(a.inward, b.outward);
     const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
     if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs)))
-      throw Error('The edge pairings do not close.');
+      throw Error('This surface is too large for Orbiflow Mini.');
     a.mate = b;
     b.mate = a;
     const [p, q] = [a, b].map((side) => apply(side.outward, center));
@@ -65,11 +65,11 @@ function relationsOf(G, sides, named) {
   // after reflection). No products of distant matrices are needed.
   const ring = sides.toSorted((a, b) => a.azimuth - b.azimuth);
   const around = (side, dir) => ring.at((ring.indexOf(side) + dir) % ring.length);
-  // Ideal corners and open ends have no angle and no finite circuit.
   const angle = (a, b) => Math.acos(clamp(-G.form(a.normal, b.normal), -1, 1));
   const visited = new Set();
   for (const start of ring) {
-    if (visited.has(start) || angle(start, around(start, 1)) < 1e-5) continue;
+    // Ideal corners and open ends have no angle and no finite circuit.
+    if (visited.has(start) || !start.to || start.to.ideal) continue;
     const word = [];
     let side = start;
     let dir = 1;
@@ -85,7 +85,7 @@ function relationsOf(G, sides, named) {
     // One circuit about a cone visits a sector of angle 2π/n.
     const n = Math.round(TAU / sector);
     if (!(n <= 1024 && Math.abs(n * sector - TAU) < 1e-3))
-      throw Error('The side pairings do not form a closed vertex cycle.');
+      throw Error('This surface is too large for Orbiflow Mini.');
     relations.push(repeat(word, n));
   }
   return relations;

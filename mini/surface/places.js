@@ -21,8 +21,8 @@ const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funne
 const orderText = (n) => (n === Infinity ? '∞' : n);
 const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅₆₇₈₉'[digit]);
 
-// Corners are k0, k1, … along a mirror, cones and cusps f0, f1, … and cuts c1, c2, …
-// whose two ends share a number.
+// Corners are k0, k1, … along one mirror after another, cones and cusps f0, f1, … and
+// cuts c1, c2, … whose two ends share a number.
 export function placesOf(scene) {
   const { G, sig, generators } = scene;
   // The two ports of a torus are the same marked point seen from
@@ -33,8 +33,8 @@ export function placesOf(scene) {
       : scene.features;
   let corners = 0;
   let cuts = 0;
-  function mark({ kind, number, along, order }) {
-    if (kind === 'corner') return ['k' + (along ?? corners++), '∗' + orderText(order)];
+  function mark({ kind, number, order }) {
+    if (kind === 'corner') return ['k' + corners++, '∗' + orderText(order)];
     if (kind === 'cone') return ['f' + number, 'PQRSTUVWXYZ'[number % 11] + orderText(order)];
     const end = { port: '-', round: '+' }[kind] ?? (sig === 'ff' ? '-+'[number] : '');
     if (end !== '+') cuts++;

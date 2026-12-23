@@ -9,8 +9,7 @@ import { planFor } from './hyperbolic/plan.js';
 import { H, slide } from './hyperbolic/plane.js';
 
 // An open tube has no pair of pants. Treat it as one piece, glued to itself by motions
-// along its axis. With a single funnel stand off the axis to avoid fixed points. A
-// fourth tube, `if`, ends in a cusp. It is missing here and fails.
+// along its axis. With a single funnel stand off the axis to avoid fixed points.
 function tube(sig) {
   const mirror = flip(1, -1);
   const length = 2.4;

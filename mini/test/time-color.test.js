@@ -106,12 +106,12 @@ test('what a link or a patch cannot say is refused, with a reason', () => {
   const torus = surface('o');
   for (const [request, reason] of [
     ['t2.1', /different generator list/],
-    ['c2.0.3', /Invalid colour at generator 2/],
+    ['c2.0.3', /Invalid color at generator 2/],
     ['p3.021.102', /full Orbiflow viewer/],
     ['c2.0.x', /Invalid Time \+ Color link/],
-    [{ n: 9 }, /1–8 colours/],
+    [{ n: 9 }, /1–8 colors/],
     [{ n: 2, col: '11' }, /one per generator/],
-    [{ n: 2, col: Array(2) }, /Invalid colour/],
+    [{ n: 2, col: Array(2) }, /Invalid color/],
     [{ m: 2, time: [0, 2] }, /Invalid time/],
     [{ rev: [1, 0] }, /at least two time divisions/],
     [{ n: 2, set: 7 }, /generator set is unavailable/],

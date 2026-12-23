@@ -8,7 +8,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   box-shadow: 0 10px 32px #0005;
-  @media (max-width: 350px) {
+  @media (max-width: 355px) {
     padding-inline: 8px;
   }
   h2 {
@@ -88,7 +88,7 @@
 .options {
   flex-wrap: wrap;
   button {
-    @media (max-width: 350px) {
+    @media (max-width: 355px) {
       padding-inline: 4px;
     }
   }
@@ -122,7 +122,7 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  @media (max-width: 350px) {
+  @media (max-width: 355px) {
     gap: 8px;
   }
   .caption {
