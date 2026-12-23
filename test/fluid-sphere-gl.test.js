@@ -674,6 +674,19 @@ test('PEIRCE_LUT_GLSL, createPeirceLut caching/lazy Peirce init, and 512x512 FP1
     setFlags({ 'peirce.lut': true });
   }
 
+  // Lee's triangle has a table of its own, and Mercator's strip needs none. What reads the flow after the picture (the shock
+  // filter, fluid-display-sphere.js) is handed the table of the sheet in front: on Lee's it was Peirce's, once that square
+  // had been looked at (Tue 22 Dec 2026)
+  const show = (chart) => { assert.equal(solver.render({ wPx: 400, hPx: 400, W: 400, H: 400, cx: 200, cy: 200, Rpx: 150, chart, picToDom: picToDomMatrix(m1, d1) }), true); return solver.peirceLutTex(); };
+  const square = show('peirce');
+  assert.equal(solver.usePeirceLut(), 1);
+  const triangle = show('lee');
+  assert.equal(texAllocations.length, 2);
+  assert.ok(square && triangle && triangle !== square && solver.usePeirceLut() === 1);
+  assert.equal(show('mercator'), null);
+  assert.equal(solver.usePeirceLut(), 0);
+  assert.equal(show('peirce'), square);
+
   // sphere-gl.js also wires uUsePeirceLut and reuses cached LUT cleanly
   const pass = createSphereCubemapPass(gl, null);
   assert.ok(pass);

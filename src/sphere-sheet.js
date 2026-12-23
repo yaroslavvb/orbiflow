@@ -279,6 +279,8 @@ export const LEE = {
   // (how far the first copy's own points lie from the middle, and how far a line that sets out in it may go on)
   reach: 3.6,
   span: 10.5,
+  /** At how many places by as many the sharpness of its picture is read (fluid-ppt.js). */
+  readAt: 9,
   /** Half turns about the knots are nothing to the ball: Z -> half - Z, and the periods after it. */
   half: [FACE, 0],
   at: (i, j) => [(i + 0.5 * j) * LEE_SIDE, j * ROW],
@@ -289,6 +291,8 @@ export const LEE = {
   /** A slide that way (deg, its unit vector): { t, len }, len the way to the next copy standing alike, 0 where there is
    *  none. The triangles' lattice is the hexagonal one: a side along every 60 degrees, sqrt(3) sides between those. */
   lap: (deg, ux, uy) => ({ t: [ux, uy], len: deg % 60 === 0 ? LEE_SIDE : deg % 30 === 0 ? SQ3 * LEE_SIDE : 0 }),
+  /** The ways a slide of it closes, in degrees: what the dial of Play's card stops at (play-dial.js). */
+  ways: Array.from({ length: 12 }, (_, i) => 30 * i),
 };
 
 export const MERCATOR = {
@@ -302,6 +306,7 @@ export const MERCATOR = {
   evenScale: 1,
   reach: 3.3,
   span: 9.7,
+  readAt: 9,
   half: null,
   at: (i) => [i * TAU, 0],
   near: (x) => [Math.round(x / TAU), 0],
@@ -309,6 +314,7 @@ export const MERCATOR = {
   play: TAU,
   /** The strip has one heading and its reverse, as a frieze has: whichever of the two the angle leans to. */
   lap: (deg, ux) => ({ t: [ux >= 0 ? 1 : -1, 0], len: TAU }),
+  ways: [0, 180],
 };
 
 // ---------------------------------------------------------------------------------------------------------------

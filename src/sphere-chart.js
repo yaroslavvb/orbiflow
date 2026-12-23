@@ -446,30 +446,6 @@ export function sheetLift(chart, pts, closed = true, wantFill = false) {
   return { pts: strip, s2: ball, kind: 'strip', evenOnly: true, period: whole };
 }
 
-/** A row of points of the ball as the sheet in front shows it, at every copy in sight: rows of [x, y], px of the picture. L: what sheetLift made of them. */
-export function sheetRows(G, pts, L = sheetLift(G.chartId, pts, false, false)) {
-  const T = sheetOf(G.chartId), out = [];
-  if (!L) return out;
-  for (const t of sheetCopies(G, T.span)) {
-    const row = L.pts.map(([u, v]) => [G.cx + G.S * (t.s * u + t.u + G.ox), G.cy - G.S * (t.s * v + t.v + G.oy)]), xs = row.map((q) => q[0]), ys = row.map((q) => q[1]);
-    if (Math.max(...xs) > 0 && Math.min(...xs) < 2 * G.cx && Math.max(...ys) > 0 && Math.min(...ys) < 2 * G.cy) out.push(row);
-  }
-  return out;
-}
-
-/** Every place of the picture where the sheet in front shows a point of the ball, px, the nearest to its middle first. */
-export function sheetSpots(G, p, pad = 20) {
-  const T = sheetOf(G.chartId), knot = onKnot(G.chartId, p, 1e-5), out = [];
-  if (knot && !T.half) return out;
-  const Z = T.fromBall(p, [0, 0]), far = (q) => Math.hypot(q[0] - G.cx, q[1] - G.cy);
-  for (const t of sheetCopies(G, T.reach)) {
-    if (knot && !t.even) continue;
-    const x = G.cx + G.S * (t.s * Z[0] + t.u + G.ox), y = G.cy - G.S * (t.s * Z[1] + t.v + G.oy);
-    if (x > -pad && x < 2 * G.cx + pad && y > -pad && y < 2 * G.cy + pad) out.push([x, y]);
-  }
-  return out.sort((a, b) => far(a) - far(b));
-}
-
 /**
  * How large the two new sheets stand at zoom 1, in px to a unit: the whole ball is in sight on every screen, and no
  * smaller for it than it must be. Lee's triangle is as tall as 95 % of the picture's lesser side (what its corners

@@ -374,7 +374,9 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   return {
     render,
     lastBlurStats: () => lastBlurStats,
-    peirceLut: () => peirceLut,
+    /** The table of the sheet that the last frame showed, Peirce's or Lee's; null for a chart that reads none. (The shock filter
+     *  reads the flow through it, after the picture: fluid-display-sphere.js.) */
+    sheetLut: () => f.lut,
     destroy() { if (peirceLut) { peirceLut.dispose(); peirceLut = null; } if (leeLut) { leeLut.dispose(); leeLut = null; } },
   };
 }

@@ -260,20 +260,22 @@ export function sphereDyeCoverage(uvRadius, blend, feather = 0.085) {
 
 // (the picture the samples are laid over, as its caller says it or as it opens: written again at each call)
 const gridOut = { W: 600, H: 600, zoom: 1, dpr: 1, dyeRes: 512, gridN: 5 };
-function gridOf(opts) {
+function gridOf(opts, side = 5) {
   const o = gridOut;
   o.W = Number.isFinite(opts.W) && opts.W > 0 ? opts.W : 600;
   o.H = Number.isFinite(opts.H) && opts.H > 0 ? opts.H : 600;
   o.zoom = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1;
   o.dpr = Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
   o.dyeRes = Math.max(64, Number.isFinite(opts.dyeRes) && opts.dyeRes > 0 ? opts.dyeRes : 512);
-  o.gridN = Math.max(3, Math.min(9, Math.round(opts.gridSize || 5)));
+  o.gridN = Math.max(3, Math.min(9, Math.round(opts.gridSize || side)));
   return o;
 }
 
-// The sphere's: over the globe's face or the picture's plane, by its chart.
+// The sphere's: over the globe's face or the picture's plane, by its chart. (Lee's triangle and Mercator's strip are read at
+// nine places by nine: by a knot of Lee's the ball is spread without bound, and where one of five by five places fell by one
+// the page called the whole picture blurry for it. sphere-sheet.js, `readAt`)
 function spherePptGrid(chart, opts) {
-  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts);
+  const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts, (sheetOf(chart) || {}).readAt);
   const samples = [];
   const Gs = sphereChartGeom(chart, W, H, opts.peircePan || null, zoom, opts.fitW || W);
   const texRad = 2.0 / dyeRes;

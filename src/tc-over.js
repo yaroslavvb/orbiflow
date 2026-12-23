@@ -729,7 +729,7 @@ export function createTcOverlay(deps) {
       for (const k of list) { ctx.globalAlpha = k.alpha; core(k); ctx.fill(); for (const q of k.tails) { tail(q); ctx.fill(); } }
       ctx.globalAlpha = 1;
     };
-    const dot = (x, r, alpha = 1) => { const c = at(x); if (!c) return; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(c[0], c[1], r + 2, 0, TAU); ctx.fillStyle = ink.halo; ctx.fill(); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, TAU); ctx.fillStyle = ink.image; ctx.fill(); ctx.globalAlpha = 1; };
+    const dot = (x, r, alpha = 1) => dotAt(at(x), r, alpha), dotAt = (c, r, alpha = 1) => { if (!c) return; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(c[0], c[1], r + 2, 0, TAU); ctx.fillStyle = ink.halo; ctx.fill(); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, TAU); ctx.fillStyle = ink.image; ctx.fill(); ctx.globalAlpha = 1; };
 
     // -- the copies, under the generator itself
     const set = walkOf(grp), tally = { lines: 0, marks: 0, ways: 0, horos: 0 };
@@ -834,6 +834,17 @@ export function createTcOverlay(deps) {
     }
     const ownMarks = fig.centre ? marksAt(fig.centre, fig.near, TURN_MARK_PX, 1) : [];
     if (ownMarks.length) marks(ownMarks, 4.5);
+    else if (fig.centre && peirceG && !peirceSheet.half && onKnot(peirceG.chartId, mp.toPic(fig.centre), 5e-5)) {
+      // (a turn about the axis of Mercator's strip: its centre is nowhere on the strip, which slides by it. The step it
+      // takes is shown, as of a slide of the plane, from the piece's point to its copy; a half turn goes neither way)
+      const t = stampPeirceOverlayCurve(shapes.path.map(mp.toPic), false, peirceG, peirceTiles, W, H);
+      own(t);
+      if (t) {
+        const ends = t.rows.flatMap((r) => [r[0], r[r.length - 1]]);
+        if (n >= 3) arrowheads([{ rows: t.rows, alpha: 1 }], 10, 3.0, { spacing: 160, minLen: 12, edgeMargin: 22 }, ends);
+        for (const c of ends) dotAt(c, 4.5);
+      }
+    }
     const mark = ownMarks[0] || null;
     last = { at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, sense: mark.sense, tails: mark.tails.length, x: mark.x, y: mark.y } : null };
     } finally {
