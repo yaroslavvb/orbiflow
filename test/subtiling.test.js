@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { planPainter, settle } from '../src/plan-pattern.js';
 import { makeModel, featuresOf, setLen, setTw } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { printOf, CELL_PRINTS } from '../src/prints.js';
@@ -432,10 +433,18 @@ test('the layer is built once for a shape, and anew when a slider moves', () => 
 
 const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 
-test('one painter draws the layer at rest and in motion, on the flat surfaces as on the hyperbolic ones', () => {
+test('one painter draws the layer at rest, in motion and under a slider, on the flat surfaces as on the hyperbolic ones', () => {
   // (its lines are held to a pixel or two on the screen, which the folding painter draws as wide as they are in the
-  // cell's own picture: a motion would begin and end with the lines changing)
-  assert.match(read('src/plan-pattern.js'), /const strandsOnly = cellTooLarge \|\| \(\(v\.kind === 'H' \|\| v\.kind === 'E'\) && \(v\.print === 'quotient' \|\| v\.print === 'pants'\)\)/);
+  // cell's own picture: a motion would begin and end with the lines changing. Where the whole of a flat surface's plane
+  // is in the picture, to infinity, that painter draws the layer from no such picture but from its law, flat-law.js, and
+  // always: his note of Tue 22 Dec 2026, 12:10, on ∗632 on Riemann's sphere)
+  const view = { st: { cuts: {} }, chartKind: 'disc', zoom: 1, hasFolding: true, domainGL: true, marks: true }, said = { folding: true, crisp: true, coarse: false, ringOrders: false, cellArea: 4 };
+  for (const print of ['quotient', 'pants']) for (const [kind, chart, want] of [['H', 'disc', 'strands'], ['H', 'klein', 'strands'], ['H', 'uhp', 'strands'], ['E', 'plane', 'strands'], ['E', 'proj', 'folding'], ['E', 'riemann', 'folding']]) {
+    for (const rest of [true, false]) for (const sliding of [false, true]) for (const decomposing of [false, true]) for (const crisp of [true, false]) {
+      const p = settle(planPainter({ ...view, kind, chart, euclidChart: kind === 'E' ? chart : 'plane', print, sliding, decomposing }, { rest, movingOverlay: !rest }), { ...said, crisp });
+      assert.equal(p.painter, want, `${print} on ${kind} in ${chart}, rest ${rest}, a slider ${sliding}, the scissors ${decomposing}`);
+    }
+  }
 });
 
 test('the list names the layer\'s line for the surface: "Fan" where it is the fan, "Quotient" elsewhere, and the address keeps its one word', async () => {

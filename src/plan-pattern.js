@@ -200,6 +200,14 @@ function* manyFigures(v) {
 export function* planPainter(v, phase) {
   const { rest, movingOverlay } = phase;
   const isWallpaper = v.kind === 'E' && !v.frieze && !v.rosette;
+  // (the two charts that show the whole of a flat surface's plane, to infinity. The folding painter draws every print there, a
+  // slider's way too: a list of copies ends somewhere, and a hole came round infinity as a slider moved. The prints of
+  // whole pieces side by side it has as a law, flat-law.js: which piece a pixel lies in is worked out there and then. And
+  // over a print that has a canvas of its own, a fluid's or the Clocks', it draws the group's marks, flat-marks.js:
+  // marksFolded)
+  const wholePlane = isWallpaper && v.euclidChart !== 'plane';
+  const fills = (v.kind === 'H' || v.kind === 'E') && (v.print === 'quotient' || v.print === 'pants'), lawDrawn = fills && wholePlane;
+  const marksFolded = !!(wholePlane && v.fluidOn && v.marks && v.domainGL && v.hasFolding && !v.inLodStill && !v.pane);
   // may the folding painter be asked at all (draw2 makes what it is asked about, and asks, only then)
   const askFolding = (
     v.domainGL &&
@@ -207,10 +215,9 @@ export function* planPainter(v, phase) {
     !v.inLodStill &&
     !v.fluidOn &&
     !v.pane &&
-    (!v.woven || (isWallpaper && v.euclidChart === 'riemann' && (v.print === 'weave' || (v.print === 'kagome' && !v.euclid)))) &&
+    (!v.woven || (wholePlane && (v.print === 'weave' || (v.print === 'kagome' && !v.euclid)))) &&
     !v.probe &&
-    !v.sliding &&
-    !v.pendingSlide &&
+    ((!v.sliding && !v.pendingSlide) || wholePlane) &&
     (v.kind === 'H' || (isWallpaper && !(v.euclidChart === 'plane' && v.zoom < 0.6)))
   );
   const domainGLSupported = !!(askFolding && (yield 'folding'));
@@ -247,11 +254,12 @@ export function* planPainter(v, phase) {
   // And except where the cell is so large that its picture is coarse at the cell's ends (domain-bake.js, farTexels): the
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && v.kind === 'H' && !symPainted && (yield 'coarse'));
-  // (the Pants on a flat surface too: its cut is a line held to a few pixels on the screen, which the folding painter
+  // (the Pants in the flat plane too: its cut is a line held to a few pixels on the screen, which the folding painter
   // draws as wide as it is in the cell's own picture: a motion would begin and end with the lines changing. And the
   // Quotient there, since Sun 20 Dec 2026: its pieces are whole triangles of a bigger group given to one feature's
-  // copies, with such lines between them, and a cut in ink on 2222, ∗2222 and 2∗22)
-  const strandsOnly = cellTooLarge || ((v.kind === 'H' || v.kind === 'E') && (v.print === 'quotient' || v.print === 'pants')) || (v.decomposing && (v.kind === 'E'
+  // copies, with such lines between them, and a cut in ink on 2222, ∗2222 and 2∗22. Where the whole plane is in the
+  // picture the folding painter has no cell's picture of them, and draws them always: lawDrawn)
+  const strandsOnly = cellTooLarge || (fills && !lawDrawn) || (v.decomposing && (v.kind === 'E'
     ? isWallpaper && v.euclidChart === 'plane'
     : v.kind === 'H' && !symPainted && !!v.st.cuts && Object.keys(v.st.cuts).length > 0 && !(yield* manyFigures(v))));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at
@@ -283,6 +291,7 @@ export function* planPainter(v, phase) {
     strandsOnly,
     steadyVoronoi,
     useDomainGLNow,
+    marksFolded,
   });
 }
 planPainter.asks = done(['folding', 'crisp', 'ringOrders', 'coarse', 'cellArea']);
@@ -385,7 +394,9 @@ export function* planScene(v, phase, painter, lines, c) {
   // separates. Keep the cones for its live selection and the 2D fallback.
   const needOverlayScene = marksOverUhp || needSceneForMore || (useDomainGLNow && v.woven && !v.euclid);
   const marksAlone = useDomainGLNow && marksOverUhp && !needSceneForMore && !v.preRaw && !rest;
-  const skippedSceneForDomain = useDomainGLNow && !needOverlayScene && (!rest || !needMarkUnitsNow || (v.encKey === c.markUnitsFor && !!c.markUnits));
+  // (the marks over a fluid's canvas need no copies either: the painter has them for one cell, flat-marks.js)
+  const skippedSceneForDomain = (useDomainGLNow && !needOverlayScene && (!rest || !needMarkUnitsNow || (v.encKey === c.markUnitsFor && !!c.markUnits)))
+    || (painter.marksFolded && !needSceneForMore);
   // Clocks walks its own tiles. An unmarked view needs no second walk
   // while its only labels are settled points already moved by disc.carry.
   // Rebuild at rest to pick new labels, and before any hit test.

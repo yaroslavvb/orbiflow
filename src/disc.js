@@ -132,13 +132,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return euclidUploadTex;
   }
   let lastDrawFluidNoMarks = false;
+  let marksOver = null;                                  // (what the group's marks were drawn by, where chain-gl's canvas has them alone, over a print's own canvas: foldingProjected. The page's meters do not take it for the picture, D.isGlActive)
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
-  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; };
+  const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; };
   /** ... or it did: they are kept, chain-gl's sharp anchor is dropped, and its canvas, which the pass draws on, is shown. */
   const keepDomain = (domOpts, domRes) => {
     drew.renderPath = ROWS.folding.path;
     drew.domainOpts = domOpts;
     drew.domainInfo = domRes;
+    marksOver = null;
     if (chainGL && chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
     if (chainGL && chainGL.setVisible) chainGL.setVisible(true);
   };
@@ -183,6 +185,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     model: o.model || null,
     theta: o.theta || null,
     marks: o.marks !== false,
+    sliding: !!o.sliding,
     over: !!o.over,
     fluid: !!o.fluid,
     sel: o.sel || null,
@@ -701,7 +704,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane's plan is told of a frame (src/plan-pane.js planPane): plain facts, filled by each draw. */
   const view = {
     kind: '', euclidChart: '', isFluid: false, sphereCanonScene: false, chainReady: false, rendersSphere: false,
-    over: false, hasAnyWeaveE: false, hasAnyCollarE: false, useDomainGL: undefined, underPaint: false, underMesh: false,
+    over: false, hasAnyWeaveE: false, hasAnyCollarE: false, useDomainGL: undefined, wallpaper: false, marksShown: false, underPaint: false, underMesh: false,
     motion: null, marksOff: false, chosen: false, preview: false, hasNames: false,
     hasAnyWeave: false, hasAnyCommas: false, commasGl: false, hasAnyCollar: false, tags: 0, hasRingOrder: false,
     showRungs: false, hasSelOverlay: false, funnels: false, motionOpen: false, woven: undefined, weaveGl: false,
@@ -1058,9 +1061,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.Ge = Ge; f.viewE = viewE;
     view.over = over; view.hasAnyWeaveE = hasAnyWeaveE; view.hasAnyCollarE = hasAnyCollarE; view.useDomainGL = o.useDomainGL;
     view.underPaint = !!underPaint; view.underMesh = !!o.underMesh; view.motion = o.motion; view.marksOff = marksOff;
+    view.wallpaper = D.euclidSubtype === 'wallpaper'; view.marksShown = !marksOff && !o.fluidOverlaySkip;
     view.chosen = f.chosen; view.preview = !!o.preview; view.hasNames = hasNames(o);
     const plan = ask(planFlat(view), questions);
-    if (plan.folding && P.get('folding').draw(o, f)) return;
+    f.marksAlone = plan.marks;
+    if ((plan.folding || plan.marks) && P.get('folding').draw(o, f)) return;
     forgetDomain();
     drew.renderPath = ROWS['flat-2d'].path;
     const emptyRingOverlay = c2RimKey === 'ring-empty';
@@ -1176,12 +1181,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function foldingProjected(o, f) {
     const { lod, drsTier, dark, ground, ink, edge, marksOff, over, sc, n, selC, selK, byF, chosen } = f;
-    const { conesShown, linesShown, segsShown, glidesShown, RIB, euclidBaseOpts } = f;
+    const { conesShown, linesShown, segsShown, glidesShown, RIB, euclidBaseOpts, marksAlone } = f;
     let drewProjGL = false;
+    // (over a fluid the marks go through a shutter where the ink's own ran, o.exposeGenerators; the Clocks, whose picture
+    // is exposed in every motion, say nothing of it)
+    const motion = marksAlone && (o.captureSharp || (o.exposeGenerators === false && !f.underPaint)) ? null : o.motion || null;
     const domProbe = buildDomOpts(o, {
       W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: 'E', ground, edge, dark, ribbon: RIB,
-      byF, rims: sc.rims, colors: o.colors, selC, selK, n,
-      motion: o.motion || null, cones: conesShown, mark: null, ink, mirrorInk: o.mirrorInk || null,
+      byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone,
+      motion, cones: conesShown, mark: null, ink, mirrorInk: o.mirrorInk || null,
       funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       gap: o.gap || 0.5, levelGap: o.levelGap || 0,
@@ -1194,7 +1202,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const domRes = domainGLPass.render(domProbe);
       if (domRes && domRes.rendered) {
         drewProjGL = true;
-        keepDomain(domProbe, domRes);
+        // (the marks alone lie over the picture and are none: what the page is told of the frame's painter and of its
+        // shutter is what it was told while they were painted on #c2, and through chain-gl's shutter in motion)
+        if (marksAlone) {
+          forgetDomain();
+          marksOver = domProbe;
+          drew.renderPath = ROWS[domRes.blurActive ? '2d-blur' : '2d'].path;
+          o.onGeneratorDraw?.(true, !!domRes.blurActive, null);
+        } else keepDomain(domProbe, domRes);
         const glCones = !!domRes.drewCones;
         const glLines = !!(domRes.drewLines || domRes.drewOverlay);
         const glSegs = !!(domRes.drewSegs || domRes.drewOverlay);
@@ -1216,7 +1231,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         }
         drew.patScale = 1.0;
         openBase();
-        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: false, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, glDrewLines: glLines, glDrewSegs: glSegs });
+        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, glDrewLines: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
         return drewProjGL;
       }
     }
@@ -1750,8 +1765,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const res = domainGLPass.render({ ...drew.domainOpts, motion: null, lod: 0, drsTier: 0 });
       if (res && res.rendered) { drew.domainInfo = res; drew.renderPath = ROWS.folding.path; return; }
     }
+    if (marksOver) { domainGLPass.render({ ...marksOver, motion: null }); return; }
     if (chainGL) chainGL.redraw();
   };
+  /** Whether the group's marks stand on the WebGL canvas, over a print that has a canvas of its own: they are drawn again before that canvas is read, as a picture on it is. */
+  D.marksOver = () => !!marksOver;
   D.chainGL = () => !!((chainGL && chainGL.isActive()) || (drew.domainInfo && drew.domainInfo.rendered));
   D.hasChainGL = () => !!(chainGL && chainGL.isReady());
   D.canReprojectGL = () => !!(drew.usedRimOnly && chainGL && chainGL.hasSharpAnchor && chainGL.hasSharpAnchor());
@@ -1796,7 +1814,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.clearGlFrameDrawn = () => { if (chainGL && typeof chainGL.clearDefaultFboDrawn === 'function') chainGL.clearDefaultFboDrawn(); };
   D.pollGlProbe = () => (chainGL && typeof chainGL.pollPixelProbe === 'function' ? chainGL.pollPixelProbe() : null);
   D.hasGlProbePending = () => !!(chainGL && typeof chainGL.hasPixelProbePending === 'function' && chainGL.hasPixelProbePending());
-  D.isGlActive = () => !!(chainGL && typeof chainGL.isReady === 'function' && chainGL.isReady() && typeof chainGL.isActive === 'function' && chainGL.isActive());
+  D.isGlActive = () => !!(chainGL && !marksOver && typeof chainGL.isReady === 'function' && chainGL.isReady() && typeof chainGL.isActive === 'function' && chainGL.isActive());
   D.getGpuMetrics = () => (D.isGlActive() && typeof chainGL.getGpuMetrics === 'function' ? chainGL.getGpuMetrics() : null);
   D.Rpx = () => { ensureSize(); return Rpx; };
   D.cx = () => { ensureSize(); return cx; };

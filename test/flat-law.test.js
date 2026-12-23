@@ -9,6 +9,7 @@ import { EUCLID_WALLPAPERS } from '../src/euclid-rosette.js';
 import { flatLawOf, LAW_MOST } from '../src/flat-law.js';
 import { hasPantsFlat, pantsCutNamesFlat } from '../src/pants-flat.js';
 import { packLaw, homeVi } from '../src/domain-cell.js';
+import { canRenderDomainGL, wholePlane, lawOf, printCell } from '../src/domain-bake.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { lawAt, piecesOf } from './support/flat-law-reference.js';
 
@@ -89,4 +90,25 @@ test('the shader is told the same: its families, their widths and inks; and a pi
     const p = [6 * (rnd() - 0.5), 6 * (rnd() - 0.5)], at = (V) => lawAt(law, V[0] * p[0] + V[1] * p[1] + V[2], V[3] * p[0] + V[4] * p[1] + V[5]);
     if (at(home).off > 1e-3) assert.equal(at(home).color, at(Vi).color);
   }
+});
+
+test('where the whole plane is in the picture the painter of one piece takes the prints of fills, the marks alone, and stones that have colours by turns; in the plane chart it takes none of them', () => {
+  const chainGL = { isReady: () => true, renderToFbo: () => true }, m = makeModel('*632'), o = makeModel('o'), stones = [{ color: '#268bd2', strands: [], cosetColors: ['#268bd2', '#d33682', '#859900', '#b58900'] }];
+  const takes = (model, chart, more) => canRenderDomainGL({ kind: 'E', model, chart, ...more }, { chainGL, checkFlags: false });
+  for (const chart of ['riemann', 'proj', 'plane']) {
+    const whole = chart !== 'plane';
+    assert.equal(wholePlane({ kind: 'E', chart }), whole, chart);
+    assert.equal(!!lawOf({ kind: 'E', model: m, chart, print: 'quotient' }), whole, `${chart}: a law`);
+    assert.equal(takes(m, chart, { print: 'quotient', collar: [{ color: '#268bd2', strands: [], cosetColors: ['#268bd2', '#1e4a66'] }] }), whole, `${chart}: the Quotient`);
+    assert.equal(takes(m, chart, { fluid: true, marksAlone: true }), whole, `${chart}: the marks alone, over a fluid's canvas`);
+    assert.equal(takes(m, chart, { fluid: true }), false, `${chart}: a fluid's picture is not this painter's`);
+    assert.equal(takes(o, chart, { print: 'pebbles', collar: stones }), whole, `${chart}: a torus' four colours`);
+  }
+  assert.equal(wholePlane({ kind: 'S', chart: 'globe' }), false);
+  // (four colours stand two by two: the cell that they repeat by is twice as long both ways, and is made once)
+  const d = buildFluidDomain(o), twice = printCell({ collar: stones }, d);
+  assert.deepEqual([twice.e1, twice.e2, twice.inv], [d.e1.map((v) => 2 * v), d.e2.map((v) => 2 * v), d.inv.map((v) => v / 2)]);
+  assert.notEqual(twice.key, d.key);
+  assert.equal(printCell({ collar: stones }, d), twice);
+  assert.equal(printCell({ collar: [{ color: '#268bd2', strands: [] }] }, d), d, 'one colour to a feature: the lattice\'s own cell');
 });

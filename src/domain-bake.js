@@ -6,6 +6,8 @@ import { featuresOf } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
+import { roundRim } from './chart-kinds.js';
+import { flatLawOf } from './flat-law.js';
 
 export const DOMAIN_CACHE_SLOTS = 8;
 
@@ -211,18 +213,39 @@ export function packDomainWalls(domain, outBuf = null) {
   return { buf, wallCount: count, inradiusCosh };
 }
 
-export function riemannWeave(opts) {
-  if (opts.kind !== 'E' || opts.chart !== 'riemann' || !opts.model || euclidSubtype(opts.model) !== 'wallpaper') return false;
+/**
+ * The cell that a print repeats by: the lattice's own; or, where its copies have colours by turns (the Pebbles of a torus:
+ * four colours, two by two), twice as long along both steps. Made once for a piece.
+ */
+export function printCell(opts, domain) {
+  if (!Array.isArray(opts.collar) || !opts.collar.some((c) => c && c.cosetColors)) return domain;
+  if (!domain.byFours) domain.byFours = { ...domain, key: domain.key + '|x4', e1: domain.e1.map((v) => 2 * v), e2: domain.e2.map((v) => 2 * v), inv: domain.inv.map((v) => v / 2) };
+  return domain.byFours;
+}
+
+/** Does the picture show the whole of a flat surface's plane, to infinity: is its chart one that ends at a circle, Riemann's sphere or the projective disc? */
+export const wholePlane = (opts) => !!opts && opts.kind === 'E' && roundRim('E', opts.chart);
+
+/** Is the picture a weave that the atlas has: the Weave of a wallpaper, and the pillow's Kagome, where the whole plane is in the picture? */
+export function atlasWoven(opts) {
+  if (!wholePlane(opts) || !opts.model || euclidSubtype(opts.model) !== 'wallpaper') return false;
   const print = opts.printKind || opts.print;
   return opts.woven ? print === 'kagome' && !opts.model.euclid : print === 'weave';
 }
+
+/**
+ * The print's law, where the folding painter draws it from that and from no atlas (flat-law.js): the Quotient and the Pants
+ * where the picture shows the whole plane. In the plane chart the other painter draws them, piece by piece, as sharp at any
+ * zoom, and there is no infinity in that picture. null for every other print.
+ */
+export const lawOf = (opts) => (wholePlane(opts) ? flatLawOf(opts.model, opts.printKind || opts.print, opts.collar && opts.collar.cut) : null);
 
 function patternFingerprint(opts) {
   if (!opts) return '';
   const parts = [];
   if (opts.printKind) parts.push('p:' + opts.printKind);
   if (opts.woven) parts.push('w:1');
-  if (riemannWeave(opts)) parts.push(opts.weave?.some(g => g.on) ? 'weave:lit' : 'weave');
+  if (atlasWoven(opts)) parts.push(opts.weave?.some(g => g.on) ? 'weave:lit' : 'weave');
   if (opts.gap !== undefined) parts.push('g:' + Number(opts.gap).toFixed(4));
   if (opts.levelGap) parts.push('lg:' + Number(opts.levelGap).toFixed(4));
   if (opts.ribbon) parts.push('r:' + Number(opts.ribbon).toFixed(4));
@@ -307,7 +330,7 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
  */
 export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = null, checkFlags = true } = {}) {
   if (checkFlags && !flag('domain.gl')) return false;
-  if (!opts || opts.fluid || opts.over) return false;
+  if (!opts || (opts.fluid && !opts.marksAlone) || opts.over) return false;
   if (opts.kind === 'B') return false;
   if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) return false;
   if (chainGL && typeof chainGL.isReady === 'function' && !chainGL.isReady()) return false;
@@ -316,7 +339,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
     return !!(opts.sphereCanonScene && chainGL && typeof chainGL.renderSphere === 'function');
   }
 
-  if (opts.weave && opts.weave.length && !riemannWeave(opts)) {
+  if (opts.weave && opts.weave.length && !atlasWoven(opts) && !opts.marksAlone) {
     return false;
   }
 
@@ -344,7 +367,12 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
     if (ec !== 'plane' && ec !== 'proj' && ec !== 'riemann' && ec !== 'disc') return false;
     if (!Array.isArray(dom.e1) || !Array.isArray(dom.e2) || !Array.isArray(dom.inv)) return false;
     if (!opts.model) return false;
-    if (hasCollarPred((x) => !!(x.cosetColors || x.color))) return false;
+    // (the marks alone, over a print that has a canvas of its own: they are in no atlas, and on these charts alone)
+    if (opts.marksAlone) return wholePlane(opts);
+    if (lawOf(opts)) return true;
+    // (stones that have colours by turns, tagBandPebbleColors and the torus' in prints.js, lie in the cell as the others do,
+    // printCell. In the plane chart the other painter draws them, at rest and in motion)
+    if (!wholePlane(opts) && hasCollarPred((x) => !!(x.cosetColors || x.color))) return false;
     return true;
   }
 

@@ -1859,7 +1859,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     hasPixelProbePending,
     markDefaultFboDrawn,
     /** A frame that went to this canvas with no shutter, drawn by another pass (domain-gl.js): rest, to the soft end. */
-    noteSharpFrame: noteRest,
+    noteSharpFrame: resetBlurMeta,
     clearDefaultFboDrawn,
     redraw() {
       if (!active || !inited || !ready || lost) return;

@@ -19,8 +19,9 @@ import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
-import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL } from './domain-bake.js';
-import { straightId, flatCell, discCell, atlasStretch, bandLaw, mirrorOf, packBands, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { DOMAIN_CACHE_SLOTS, DomainBakeCache, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, wholePlane, printCell, lawOf } from './domain-bake.js';
+import { straightId, flatCell, homeVi, discCell, atlasStretch, bandLaw, mirrorOf, packBands, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
 
@@ -49,6 +50,9 @@ defineFlag('domain.gl.aniso', true, { desc: 'Use EXT_texture_filter_anisotropic 
 defineFlag('domain.gl.bands', true, { desc: 'Voronoi\'s bands from a field of distances: in the half-plane\'s moving picture, and on the disc and Klein\'s chart as a zoom comes to where the other painter takes over; and in the moving half-plane the pieces\' faint outlines and the Pebbles\' rims' });
 defineFlag('domain.gl.bakeSize', 2048, { type: 'number', min: 256, max: 2048, desc: 'Canonical fundamental-domain atlas resolution (px)' });
 
+/** The side of the cell's small picture, by which the pattern goes on to the plane's infinity (bakeFar). */
+const FAR_SIZE = 256;
+const NO_GROUND = [0, 0, 0];
 /** How far from a line its field is written, the plane's unit: the widest half of one, and a pixel, where the unit has nine. */
 const LINE_REACH = 0.14;
 
@@ -88,6 +92,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   const mat3Buf = new Float32Array(9);
   const domainMemo = new Map(); // shapeKey -> domain (bounded 16 entries)
   let fallbackSlot = null;
+  let bare = null;               // (what stands for an atlas where a frame reads none: a print that has a law, the marks alone)
+  let slid = null;               // (the picture of one piece while a slider makes a new surface at every step: one, laid over again)
   let floatFbo = null, fieldFbo = null;   // (whether the card draws into RGBA16F, asked once; the target of bakeField)
 
   let totalCompiles = 0;
@@ -104,6 +110,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!entry) return;
     try {
       if (entry.fields) for (const t of entry.fields) gl.deleteTexture(t);
+      if (entry.far) gl.deleteTexture(entry.far);
       if (entry.lines) { gl.deleteTexture(entry.lines.way); gl.deleteTexture(entry.lines.ink); }
       if (entry.tex) gl.deleteTexture(entry.tex);
       if (entry.fbo) gl.deleteFramebuffer(entry.fbo);
@@ -133,6 +140,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       srgbFboCap = null;
       floatFbo = null;
       fieldFbo = null;
+      bare = null;
+      slid = null;
       if (asyncCompile) {
         ready = false;
         progH = null;
@@ -367,6 +376,48 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     }
   }
 
+  /** An atlas of one point, which nothing reads. */
+  const bareEntry = () => bare || (bare = { tex: createColorTex(gl, 1, 1, true), size: 1, isSrgb: true, bakeZoom: 1, bakeScaleE: 1 });
+
+  /**
+   * What a frame is drawn from: the print's picture of one piece, made now where it is not kept. A print that has a law
+   * (flat-law.js) and the marks alone have none. On the two charts that show a flat surface's whole plane the marks are not
+   * in it either: the shader draws them (flat-marks.js), and there the picture has the cell once more, for infinity.
+   */
+  function entryFor(opts, domain, bakeSize, law) {
+    if (law || opts.marksAlone) return { entry: bareEntry(), cacheHit: true };
+    if (!wholePlane(opts)) return getOrBakeEntry(opts, domain, bakeSize);
+    const cell = printCell(opts, domain), baked = getOrBakeEntry({ ...opts, marks: false }, cell, bakeSize);
+    if (baked && !(baked.entry.far && baked.cacheHit)) baked.entry.far = bakeFar(baked.entry, cell);
+    return baked;
+  }
+
+  /**
+   * The cell of a flat pattern as a small picture that goes on over its own edges, its sides the lattice's two steps, with
+   * all its smaller pictures: the last of them, one point, is the mean of the cell. That is what stands at infinity. The
+   * atlas itself is a square with the cell in it and a margin round that, and its own last point is the mean of the square:
+   * until Tue 22 Dec 2026 a disc of another tone stood round infinity on Riemann's sphere, a fifth too bright under the Voronoi of
+   * ∗632 and two thirds under the Pinwheels of 2222. Read from the atlas by the flat shader itself.
+   */
+  function bakeFar(entry, domain) {
+    const tex = entry.far || createTex2D(gl, FAR_SIZE, FAR_SIZE, entry.isSrgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR);
+    if (!fieldFbo) { fieldFbo = gl.createFramebuffer(); totalFboAllocs += 1; }
+    attachTex2D(gl, fieldFbo, tex);
+    beginDomainDrawState(fieldFbo, FAR_SIZE, FAR_SIZE, true, entry.tex);
+    gl.bindVertexArray(emptyVao);
+    submitDomainEPass(domain, entry, {
+      cx: 0, cy: 1, scaleE: 1, chartId: PLANE_ID, projR: 0, stereoR: 0, Rpx: 1, fboDpr: 1, riemannView: I3, W: 1, H: 1, invPxScaleX: 1 / FAR_SIZE, invPxScaleY: 1 / FAR_SIZE,
+      Vi: [domain.e1[0], domain.e2[0], 0, domain.e1[1], domain.e2[1], 0], dstLinear: entry.isSrgb ? 1 : 0, groundLin: NO_GROUND, groundSrgb: NO_GROUND, noFar: true,
+    });
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    applyAnisoParam(tex, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return tex;
+  }
+
   function getOrBakeEntry(opts, domain, bakeSize) {
     let bakeInputOpts = (domain.kind === 'H' && opts && straightRim(opts.chart) && opts.marks !== false)
       ? { ...opts, marks: false }
@@ -386,14 +437,15 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = mayField && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '');
-    const hit = cache.get(key);
+    const hit = bakeInputOpts.sliding && slid && slid.key === key ? slid : cache.get(key);
     if (hit) {
       applyAnisoParam(hit.tex, hit, isTouch);
       return { entry: hit, cacheHit: true };
     }
     if (!chainGL || typeof chainGL.renderToFbo !== 'function') return null;
 
-    const entry = createBakeTarget(bakeSize);
+    if (bakeInputOpts.sliding && !slid) slid = createBakeTarget(bakeSize);
+    const entry = bakeInputOpts.sliding ? slid : createBakeTarget(bakeSize);
     entry.bakeZoom = bakeZoom;
 
     let bakeOpts = domain.kind === 'E' ? flatCell(bakeInputOpts, domain, bakeSize, entry.isSrgb) : discCell(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
@@ -411,6 +463,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const ok = chainGL.renderToFbo(entry.fbo, bakeSize, bakeSize, bakeOpts);
     if (!ok) {
       deleteBakeEntry(entry);
+      if (entry === slid) slid = null;
       return null;
     }
 
@@ -419,6 +472,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     applyAnisoParam(entry.tex, entry, isTouch);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
+    if (entry === slid) { slid.key = key; return { entry, cacheHit: false }; }
     cache.put(key, entry);
     if (isTouch && bakeSize >= 2048) {
       while (cache.size > 4) {
@@ -446,6 +500,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       return atlasStretch(midRpx(G), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
     }
     if (opts.kind === 'E') {
+      if (lawOf(opts)) return true;
       const dom = resolveDomain(opts);
       if (!dom) return false;
       const { bakeScaleE } = computeEuclidBakeMetrics(dom, bakeSize);
@@ -583,7 +638,33 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1f(u.uDstLinear, p.dstLinear);
     gl.uniform3f(u.uGroundLin, p.groundLin[0], p.groundLin[1], p.groundLin[2]);
     gl.uniform3f(u.uGroundSrgb, p.groundSrgb[0], p.groundSrgb[1], p.groundSrgb[2]);
+    const law = p.law || null, marks = p.marks || null, far = p.noFar ? null : entry.far || null;
+    gl.uniform1i(u.uLawN, law ? law.n : 0);
+    if (law) {
+      gl.uniform4fv(u.uLawFam, law.fam);
+      gl.uniform4fv(u.uLawLine, law.line);
+      gl.uniform3f(u.uLawShear, law.shear[0], law.shear[1], law.shear[2]);
+      gl.uniform3fv(u.uLawTone, law.tone);
+      gl.uniform3fv(u.uLawInk, law.ink);
+    }
+    gl.uniform1i(u.uMarkN, marks ? marks.lines : 0);
+    gl.uniform1i(u.uMarkP, marks ? marks.points : 0);
+    if (marks) {
+      gl.uniform4fv(u.uMarkFam, marks.fam);
+      gl.uniform4fv(u.uMarkWay, marks.way);
+      gl.uniform4fv(u.uMarkPt, marks.pt);
+      gl.uniform2fv(u.uMarkTo, marks.to);
+      gl.uniform4fv(u.uMarkInk, marks.inks);
+      gl.uniform4f(u.uMarkPen, marks.pen[0], marks.pen[1], marks.pen[2], marks.pen[3]);
+      gl.uniform1f(u.uMarkArrow, marks.arrow);
+    }
+    gl.uniform1f(u.uOver, p.over ? 1 : 0);
+    gl.uniform1f(u.uFar, far ? 1 : 0);
+    // (a sampler with nothing of its own to read looks at the atlas, which is bound)
+    gl.uniform1i(u.uFarTex, far ? 1 : 0);
+    if (far) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, far); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (far) { gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   }
 
   /**
@@ -692,7 +773,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const domain = resolveDomain(opts);
     if (!canRenderDomainGL(opts, { gl, chainGL, domain })) return fail('cannot-render');
 
-    const picToDom = resolvePicToDom(opts, domain);
+    const picToDom = resolvePicToDom(opts, domain), alone = !!opts.marksAlone;
     if (!picToDom) return fail('no-pic-to-dom');
 
     const { W, H } = opts;
@@ -721,8 +802,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const blurMotion = useBlur ? rampedMotion(motion, blurRamp) : motion;
     const effTravel = travel * blurRamp;
 
-    const bakeSize = resolvedBakeSize(opts);
-    const baked = getOrBakeEntry(opts, domain, bakeSize);
+    const bakeSize = resolvedBakeSize(opts), law = domain.kind === 'E' && !alone ? lawOf(opts) : null, whole = wholePlane(opts);
+    const baked = entryFor(opts, domain, bakeSize, law), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
     if (!baked) return fail('bake-failed');
     const { entry, cacheHit } = baked;
 
@@ -770,16 +851,17 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.bindVertexArray(emptyVao);
 
       if (domain.kind === 'E') {
-        const Vi = picToDom.Vi;
+        const Vi = picToDom.Vi && (whole ? homeVi(picToDom.Vi, domain) : picToDom.Vi);
         if (!Vi) {
           gl.bindVertexArray(null);
           gl.bindTexture(gl.TEXTURE_2D, null);
           return fail('missing-vi');
         }
-        submitDomainEPass(domain, entry, {
+        submitDomainEPass(whole ? printCell(opts, domain) : domain, entry, {
           cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, stereoR: Ge.stereoR,
           Rpx: Ge.Rpx, fboDpr, riemannView: Ge.riemannView, W, H, invPxScaleX, invPxScaleY,
-          Vi, dstLinear, groundLin, groundSrgb,
+          Vi, dstLinear, groundLin, groundSrgb, over: alone, law: law && packLaw(law, { zoom: Ge.zoom, edge: opts.edge }),
+          marks: marks && packMarks(marks, Ge, { cssScale: resolveEuclidTargetScale(opts) || scaleE, over: alone, dark: !!opts.dark, mirrorInk: opts.mirrorInk, ink: opts.ink, groundSrgb, groundLin }),
         });
         if (!targetFbo) psoWarmedE = true;
       } else {
@@ -823,6 +905,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         motion: blurMotion,
         echart,
         srcFlipY: 0,
+        srcTransparent: alone,
         srcLinear: sharpSlot.sharpSrgb ? 1 : 0,
         srcW: sharpSlot.w,
         srcH: sharpSlot.h,
@@ -945,7 +1028,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const domain = resolveDomain(opts);
     if (!canRenderDomainGL(opts, { gl, chainGL, domain })) return false;
     const bakeSize = resolvedBakeSize(opts);
-    const baked = getOrBakeEntry(opts, domain, bakeSize);
+    const baked = entryFor(opts, domain, bakeSize, domain.kind === 'E' ? lawOf(opts) : null);
     if (!baked || !baked.entry) return false;
     const emptyVao = chainGL && typeof chainGL.getEmptyVao === 'function' ? chainGL.getEmptyVao() : null;
     warmScreenPso(domain, baked.entry, emptyVao);
@@ -972,6 +1055,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         if (progE && progE.prog) gl.deleteProgram(progE.prog);
         if (wallUbo) gl.deleteBuffer(wallUbo);
         if (fieldFbo) gl.deleteFramebuffer(fieldFbo);
+        if (bare) gl.deleteTexture(bare.tex);
+        deleteBakeEntry(slid);
         deleteFallbackSlot();
       } catch {
         // ignore

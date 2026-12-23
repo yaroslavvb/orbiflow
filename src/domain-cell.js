@@ -11,7 +11,7 @@ import { atlasWeave } from './flat-weave.js';
 import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
 import { rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
-import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, riemannWeave, litBandsOf } from './domain-bake.js';
+import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
 import { BAND_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
@@ -43,7 +43,7 @@ export function flatCell(opts, domain, bakeSize, isSrgb) {
   // (W, scaleE and dpr: the picture at zoom 1 in CSS pixels, and how many of the atlas's stand for one)
   const cssScale = resolveEuclidTargetScale(opts) || bakeScaleE, bakeDpr = bakeScaleE / cssScale, canonW = bakeSize / bakeDpr;
   const cell = cellOpts(opts, featuresOf(opts.model), [], canonW, bakeDpr, isSrgb), { marksOff } = cell;
-  const weave = riemannWeave(opts) ? atlasWeave(canonModel, raw, canonR, cell.colors, opts.woven, opts.weave?.some(g => g.on)) : null;
+  const weave = atlasWoven(opts) ? atlasWeave(canonModel, raw, canonR, cell.colors, opts.woven, opts.weave?.some(g => g.on)) : null;
   const marks = marksOff ? { cones: [], lines: [], segs: [], glides: [] } : { cones: raw.cones, lines: raw.lines, segs: raw.segs, glides: raw.glides };
   const omit = !marksOff && opts.omitGen && opts.omitGen.omit;
   return {

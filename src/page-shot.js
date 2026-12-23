@@ -34,7 +34,7 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
       if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
       last.blurred = false;
       last.reproj = false;
-    } else if (!paneBridge.on && !fluidy()) { disc.redrawGL(); }
+    } else if (!paneBridge.on && (!fluidy() || disc.marksOver())) { disc.redrawGL(); }
     lodGov.justRestored = false;
     fstate.drewNonFluid2 = false;
   }
