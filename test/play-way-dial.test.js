@@ -189,6 +189,26 @@ test('n-1206-184125 / n-1214-153525: *2233 in disc, klein, and uhp plays straigh
   }
 });
 
+test('a glide of a flat surface is followed where it runs now, however the picture was turned since the list of ways was made', () => {
+  // (until Tue 22 Dec 2026 the list kept the heading of the day it was made: turned by more than 26 degrees, Play along the
+  // glide of 22* or of 4*2 went along the page's own line, 40 degrees on: at −140 where the glide ran at 130, and lit nothing)
+  const between = (a, b) => { const d = Math.abs(a - b) % 180; return Math.min(d, 180 - d); };
+  for (const [sig, dirs] of [['22*', ['glide']], ['4*2', ['glide.0', 'glide.1']], ['22x', ['glide']], ['*x', ['glide']]]) for (const deg of [0, 20, 40, 75, 90, 137, 180, -60]) for (const dir of dirs) {
+    const rig = makeRig(sig, { euclidChart: 'plane' }), name = `${sig}, ${dir}, turned by ${deg} degrees`;
+    assert.ok(rig.ctrl.pathWays().some((w) => w.id === dir), `${sig} offers ${dir}`);
+    const was = rig.ctrl.wayMatrix(dir);
+    const heading = () => { rig.ctrl.setPath({ rate: 1, dir }, true); assert.equal(rig.ctrl.goOn(true), true, name); const d = rig.ctrl.playSummary().dirDeg; rig.ctrl.stopPlay(); return d; };
+    const before = heading();
+    const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), V = rig.m.st.view;                 // (as a hand turns the plane: page-camera.js, turnFlat)
+    rig.m.st.view = [c * V[0] - s * V[3], c * V[1] - s * V[4], c * V[2] - s * V[5], s * V[0] + c * V[3], s * V[1] + c * V[4], s * V[2] + c * V[5], 0, 0, 1];
+    const after = heading();
+    assert.ok(between(after, before + deg) < 0.01, `${name}: Play heads ${after.toFixed(1)}, the glide runs at ${(before + deg).toFixed(1)}`);
+    const now = rig.ctrl.wayMatrix(dir);
+    assert.ok(was && now, `${name}: its generator is known, to be lit`);
+    assert.ok(now[0] * now[4] - now[1] * now[3] < 0, `${name}: and it is a glide`);
+  }
+});
+
 test('n-1214-161411 / n-1214-221857: 23∞ horocycle glides along infinity endlessly at constant cusp depth across disc, klein, uhp', () => {
   for (const ch of ['disc', 'klein', 'uhp']) {
     const rig = makeRig('23i', { chartKind: ch });

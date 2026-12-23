@@ -156,11 +156,12 @@ export function createWayPicks({ deps, view, weaves, getTcBase }) {
 
   /**
    * The axis of the glide nearest the middle: { n, len } on a hyperbolic surface, the line's normal and how far the glide
-   * goes; { t, p, step } on a flat one, of those along the way's own heading (item.t) where it has one.
+   * goes; { t, p, step } on a flat one, of those along the way's own heading (item.t, on the surface) where it has one.
    */
   function glideNear(m, item) {
     if (m.kind === 'E') {
-      const g = nearestOf(scene(m, 4, { cache: false }).glides, (x) => (!x.t || (item?.t && Math.abs(x.t[0] * item.t[0] + x.t[1] * item.t[1]) < 0.9) ? Infinity : offMiddle(x)));
+      const V = m.st.view, t = item?.t && [V[0] * item.t[0] + V[1] * item.t[1], V[3] * item.t[0] + V[4] * item.t[1]];
+      const g = nearestOf(scene(m, 4, { cache: false }).glides, (x) => (!x.t || (t && Math.abs(x.t[0] * t[0] + x.t[1] * t[1]) < 0.9) ? Infinity : offMiddle(x)));
       return g && { t: unitDir(g.t), p: g.p, step: g.step };
     }
     const W = m.kind === 'H' && !m.st.elementary ? weaves.weaveNow(m) : null;
