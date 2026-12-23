@@ -153,11 +153,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   // tile (skin-bake.js): the sheet and every copy of the tile are in it, in place of the paper's two tones and its motif.
   let bake = null, worn = null;
   function wearNow() {
-    const w = scene && !scene.printed && R && R.gl && host.wear ? host.wear() : null;
+    const w = !open ? undefined : scene && !scene.printed && R && R.gl && host.wear ? host.wear(id) : null;
+    if (w === undefined) return worn;                                         // (shut, or another surface's by now: the sheet goes in the print it has)
     if (!w) { worn = null; return null; }
     if (worn && worn.key === w.key && worn.scene === scene) return worn;
     const { w: cssW, h: cssH } = boxOf(), look = lookNow(), size = coarsePointer() || w.picture ? 1024 : 2048;
-    bake ??= createSkinBake(R.gl);
+    bake ??= createSkinBake(R.gl, { gone: () => { worn = null; paperKey = printKey = ''; R.setStyle({ print: null }); }, back: () => { if (open) draw(); } });
     try { worn = { key: w.key, scene, ...bake.lay({ ...w, front: look.outside[0], back: look.inside[0] }, size, size / Math.max(240, 0.8 * Math.min(cssW, cssH))) }; }
     catch (e) { worn = null; if (typeof console !== 'undefined') console.error('Unfold: the print of ' + id, e); }
     return worn;
@@ -688,7 +689,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,
     /** The figure's print has changed, or moved: the sheet takes it up. */
-    wearAnew() { if (open && scene && !scene.printed && host.wear && (worn || host.wear())) draw(); },
+    wearAnew() { if (open && scene && !scene.printed && host.wear && (worn || host.wear(id))) draw(); },
     /** Where the scrubber stands, 0 .. 1 (0 the page's figure, 1 the pattern). */
     pos: () => (timeline ? timeline.get() : 0),
     /** Is a play under way (the address waits for it to rest)? */

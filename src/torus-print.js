@@ -140,7 +140,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     shapeView = model.st?.view; shapeRoot = model.st?.root;
     if (seenFrom && !own) { seenFrom = null; page.pane.scStale = true; }
     updateRoll();
-    if (dress() || !cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; }
+    // (a rule, or none: no picture is to come that would say so)
+    if (dress() || !cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; onPaint(); }
     if (!cell || mode !== 'paint') return;
     disc.setChart(chart(), 0);
     // The off-screen stage is square. Leave a gutter on every side.
@@ -169,7 +170,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // A slide of the pattern moves the disc under the coat: read it from where it stands now, in this same frame.
     standShape();
     if (shape && shown !== shapeNow()) updateRoll();
-    if (rule && dress()) return;
+    const had = rule?.key;
+    if (rule && dress()) { if (rule.key !== had) onPaint(); return; }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
     if (fluidCell()) {

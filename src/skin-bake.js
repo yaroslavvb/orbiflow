@@ -6,7 +6,7 @@
 // All others open in Unfold's renderer, whose paper took two colours and one motif. A point of the sheet is a point of the flat tile
 // and, by the painted figure, a place of the pattern: the program that paints the figure draws it here once more, lying flat.
 //
-//   const bake = createSkinBake(gl)
+//   const bake = createSkinBake(gl, { gone, back })    gone: the context was lost, and every picture with it; back: it has come again, and a picture can be laid anew
 //   bake.lay({ shape, rule, picture, cell, front, back }, size, px)  -> { tex, box, sides }   the picture, and where it lies on the tile:
 //                     a point p of the tile is at (p − box.xy) box.zw of it. rule: the print as a rule (skin-print.js), or null and `picture`
 //                     the canvas the Pattern has drawn; front, back: the figure's own colours, where a print ends; px: pixels of it to a CSS pixel.
@@ -50,9 +50,10 @@ export function skirtOf({ tile, uv, tri }, far) {
   return { tile: Float32Array.from(at), uv: Float32Array.from(places), tri: places.length > 131070 ? Uint32Array.from(out) : Uint16Array.from(out) };
 }
 
-export function createSkinBake(gl) {
+export function createSkinBake(gl, { gone = () => {}, back = () => {} } = {}) {
   let made = null, flat = null;
-  gl.canvas.addEventListener?.('webglcontextlost', () => { made = null; });
+  gl.canvas.addEventListener?.('webglcontextlost', () => { made = null; gone(); });
+  gl.canvas.addEventListener?.('webglcontextrestored', () => back());
 
   function make(size, sides) {
     if (made && made.size === size && made.sides === sides) return made;
@@ -88,10 +89,10 @@ export function createSkinBake(gl) {
 
   return {
     lay({ shape, rule = null, picture = null, cell = null, front, back }, size = 2048, px = 1) {
-      // (what the renderer has set, taken before anything of it is touched and put back after)
-      const on = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.SCISSOR_TEST].map((k) => [k, gl.isEnabled(k)]), box = gl.getParameter(gl.VIEWPORT), clear = gl.getParameter(gl.COLOR_CLEAR_VALUE), bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+      // (between two of its pictures the renderer has its canvas bound, blending and depth on, and sets the rest at the head of each: render3d-passes.js,
+      // drawScene. So it is left so below, and nothing of it is asked for here. A question to the card waits for all it has in hand: with the Jets on *632, 14 ms of a frame of 16)
       const sides = rule ? 2 : 1, lying = layFlat(shape), { tex, fbo, passes, wear, tile } = make(size, sides);
-      for (const [k] of on) gl.disable(k);
+      for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.SCISSOR_TEST]) gl.disable(k);
       gl.colorMask(true, true, true, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -107,8 +108,8 @@ export function createSkinBake(gl) {
         lying.shapes.forEach((s, k) => passes[k]({ shape: s, t: 0, tile: 0, cell, zoom: 1, cellScale: 1 }, { q: [0, 0, 0, 1] }, size, size, common, size, { wear, px, near: 1, behind: (side > 0) === (shape.front === 'up') ? 2 : 0 }));
       }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindVertexArray(null); gl.useProgram(null); gl.bindFramebuffer(gl.FRAMEBUFFER, bound); gl.viewport(...box); gl.clearColor(...clear);
-      for (const [k, was] of on) if (was) gl.enable(k);
+      gl.bindVertexArray(null); gl.useProgram(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
       return { tex, box: lying.box, sides };
     },
   };

@@ -2478,8 +2478,8 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
     shown2, isDecomposing, fluidy, strandy, woven, figured, styleOf, marksOn, carvedSide, hint, movedInSight, getTimes, isFeat, schedulePlayWarm: deps.schedulePlayWarm,
   }));
   const own = {
-    fstate: pageLoop.fstate, lodGov: pageLoop.lodGov, draw2: pageLoop.draw2,
-    reset() { pageLoop.setInLodStill(X.inLodStill); pageLoop.invalidateMarkUnits(); pageLoop.invalidateSphereCaches(); pageLoop.draw2.warmedKey = ''; },
+    fstate: pageLoop.fstate, lodGov: pageLoop.lodGov, draw2: pageLoop.draw2In,
+    reset() { pageLoop.setInLodStill(X.inLodStill); pageLoop.invalidateMarkUnits(); pageLoop.invalidateSphereCaches(); pageLoop.draw2In.warmedKey = ''; },
   };
   const models = SURFACES.map((s) => decode(s)).flatMap((m) => (m.kind === 'H' && !m.st.elementary ? [m, { ...m, st: { ...m.st, colorSym: { basis: 1 } } }] : [m]));
   for (const m of models) assert.ok(!m._tiler, 'a model fresh from its address has no list of tiles yet');

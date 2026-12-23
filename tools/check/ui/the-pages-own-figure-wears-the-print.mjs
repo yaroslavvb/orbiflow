@@ -116,5 +116,34 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
     ok(tones[1] - tones[0] > 25, 'and the tiles of *237 are light and deep in turn, as the Pattern has them: a mirror image is the sheet\'s other side', `(blue ${tones.join(' and ')} of 255)`);
     await ctx.close();
   }
+  // -- what happens to the sheet while it is open: another print, Plain, a lost WebGL context; and what a print that moves asks of the card
+  {
+    const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), 'k=o2223&tab=surface');
+    await rest(page);
+    await page.click('#unf-open'); await page.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 });
+    await page.evaluate(() => window.orbiflow.unfold.to(0.7)); await waitFrames(page, 4);
+    const put = async (print) => { await page.evaluate((p) => window.orbiflow.setPrint(p), print); await rest(page); await waitFrames(page, 6); return sheet(page); };
+    const quotient = blue(await sheet(page)), plain = await put('plane'), again = blue(await put('quotient'));
+    ok(quotient > 0.4 && blue(plain) < 0.05 && again > 0.4, 'with the sheet open, Plain takes the print off it and the Quotient puts it on again, at once', `(blue ${pct(quotient)}, ${pct(blue(plain))}, ${pct(again)})`);
+    await page.evaluate(async () => {
+      const x = document.getElementById('unfc').getContext('webgl2').getExtension('WEBGL_lose_context'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      x.loseContext(); await wait(300); x.restoreContext(); await wait(600);
+    });
+    await waitFrames(page, 6);
+    const back = blue(await sheet(page));
+    ok(Math.abs(back - quotient) < 0.05, 'a WebGL context that is lost and comes back brings the print back on the sheet', `(blue ${pct(quotient)} before, ${pct(back)} after)`);
+    // (a question to the card waits for all it has in hand: 14 ms of every frame with the Jets on *632, until the bake asked none. The renderer's own timer asks two a picture, of what is ready)
+    await put('jets'); await page.waitForTimeout(800);
+    const asked = await page.evaluate(async () => {
+      const gl = document.getElementById('unfc').getContext('webgl2'), P = WebGL2RenderingContext.prototype, was = P.getParameter, before = window.orbiflow.unfold.state().draws;
+      let n = 0;
+      P.getParameter = function (k) { if (this === gl && [gl.VIEWPORT, gl.COLOR_CLEAR_VALUE, gl.FRAMEBUFFER_BINDING].includes(k)) n++; return was.call(this, k); };
+      await new Promise((r) => setTimeout(r, 1200));
+      P.getParameter = was;
+      return { n, drawn: window.orbiflow.unfold.state().draws - before };
+    });
+    ok(asked.drawn > 3 && asked.n === 0, 'the Jets move on the open sheet, and the graphics card is not asked what it was set to', `(${asked.drawn} pictures, ${asked.n} questions)`);
+    await ctx.close();
+  }
   ok(errors.length === err0, 'no console errors', errors.slice(err0, err0 + 3).join(' | '));
 }, 24);

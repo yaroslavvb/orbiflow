@@ -367,7 +367,7 @@ export function createPageLoop(deps) {
     isFluidBare,
     isBareFluidRimCurrent,
     fluidHasStructuralOverlay,
-    draw2: (...how) => asSeen(() => draw2(...how)),
+    draw2: (...how) => asSeen(() => draw2(...how)), draw2In: draw2,
     shot: (...how) => asSeen(() => shot(...how)),
     invalidateBareFluidRimKey,
     invalidateMarkUnits,

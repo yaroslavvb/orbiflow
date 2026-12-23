@@ -137,7 +137,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             parts.loop.torusPrint.unfold(journey);
             parts.print.syncTorus();
           },
-          wear: () => (coat() ? parts.loop.torusPrint.worn() : null),
+          // (undefined: the page has gone on to another surface, and the sheet is still the last one's)
+          wear: (key) => (key !== unfoldKey() ? undefined : coat() ? parts.loop.torusPrint.worn() : null),
           figure: () => ({ pose: coat()?.sheet.pose ?? (page.figure.now3 ? pose(page.figure.now3, viewOf()) : null), feats: page.view.feats }),
           // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)
           gather: () => (page.view.m && page.figure.L && !coat() ? gatherOf(page.view.m, page.figure.L) : null),
