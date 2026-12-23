@@ -444,8 +444,11 @@ function jetsOf(sig, tx = '') {
 test('a jet\'s packet says it is a stream and what colour its ink had a step before; a well\'s says neither, nor does a jet\'s on the sphere', () => {
   tcSetRetryMs(0);
   try {
-    for (const [sig, tx, kind] of [['*238', '', 'H'], ['*238', 't6.3.0.0', 'H'], ['*642', '', 'H'], ['*632', '', 'E'], ['*632', 'c2.0.1.0_t2.1.0.1', 'E'], ['632', 't6.1.2', 'E'], ['*532', '', 'S'], ['532', '', 'S'], ['*432', '', 'S'], ['23i', '', 'H'], ['22f', '', 'H']]) {
+    for (const [sig, tx, kind] of [['*238', '', 'H'], ['*238', 't6.3.0.0', 'H'], ['*642', '', 'H'], ['*632', '', 'E'], ['*632', 'c2.0.1.0_t2.1.0.1', 'E'], ['632', 't6.1.2', 'E'], ['*532', '', 'S'], ['532', '', 'S'], ['*432', '', 'S'], ['23i', '', 'H'], ['22f', '', 'H'],
+      // (with time turned round, where some jets run their round backwards: until Tue 22 Dec 2026 theirs was read by the clock that runs on)
+      ['*442', 't4.r1.0.r2', 'E'], ['*333', 't2.r0.r0.r0', 'E'], ['2222', 't2.r0.r1.0', 'E'], ['*642', 't2.r0.r0.r0', 'H']]) {
       const name = `${sig} ${tx}`.trim();
+      if (tx.includes('r')) assert.ok(jetsOf(sig, tx).set.jets.some((j) => j.tback), `${name}: some run backwards`);
       const { set } = jetsOf(sig, tx), before = jetsOf(sig, tx).set, nj = set.jets.length;
       assert.equal(set.kind, kind, name);
       assert.ok(nj > 0, name);
