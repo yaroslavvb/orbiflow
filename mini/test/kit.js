@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { camera } from '../camera.js';
 import { compute } from '../compute.js';
 import { input } from '../input.js';
+import { compose, inv } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
 import { decode } from '../viewer/link.js';
@@ -24,6 +25,9 @@ export const load = (hash) => update({}, decode(hash));
 export const same = (a, b, error = 1e-8) =>
   [a].flat().every((x, i) => Math.abs(x - [b].flat()[i]) <= error * (1 + Math.abs(x)));
 export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `${label} ${a} ≠ ${b}`);
+
+// What a path does to the points of the cell.
+export const along = ({ frame, motion }, seconds) => compose(frame, motion(seconds), inv(frame));
 
 // Numbers at random that are the same in every run.
 export function dice(seed) {

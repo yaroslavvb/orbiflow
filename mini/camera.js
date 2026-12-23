@@ -1,5 +1,5 @@
 // Where the viewer stands, and the way that the view came since the last picture.
-import { courseOf, headingOf } from './camera/course.js';
+import { courseOf, depthOf, fence, headingOf } from './camera/course.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
@@ -43,25 +43,15 @@ function travel({ lens: [cx, cy, radius], old, back }, { edge, toModel, fromMode
   return ways.sort((a, b) => a - b)[Math.floor(0.8 * ways.length)] ?? 0;
 }
 
-// Up a cusp or out in a funnel a step can take the view further and further from its
-// cell. Tell when it gets there, past so many units beyond the corners.
-function sinks({ G, center, reach }, from, to, units) {
-  const depth = (M) => G.dist(center, apply(M, ORIGIN)) - reach;
-  return depth(to) > Math.max(units, depth(from));
-}
-// The hand has to stop before the numbers of a picture fail, after some fifteen units.
-// Play turns back where there is little left to see.
-const fence = { hand: 6, play: 2 };
-
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Zoom and pan belong to the lens.
-// The course is the same view measured from the copy of the path that Play follows,
-// and the way is −1 while Play goes back along it. A hand has turned the view so many
-// radians counterclockwise since it started.
+// The course is the view from the copy of the path that Play follows, and the way is −1
+// while Play goes back along it. A hand has turned the view so many radians
+// counterclockwise since it started.
 export function camera(canvas, state, changed) {
   const blur = shutter();
   let pose;
-  let followed; // the path of that course, or null once the view has gone elsewhere
+  let followed; // the path of that course, or null once a hand has moved the view
   let move;
   let size;
   let unit;
@@ -110,7 +100,7 @@ export function camera(canvas, state, changed) {
       turned: 0,
       ...saved,
     };
-    pose.course = pose.matrix;
+    pose.course = mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
     followed = null;
     resize();
     refit();
@@ -119,15 +109,18 @@ export function camera(canvas, state, changed) {
 
   // A move is how the pose goes from one picture to the next, as t runs from 0 to 1.
   // A pinch can pan, zoom and twist at once. Each edit adds its part at the same t, so
-  // that one exposure shows all three as one motion.
-  function edit(step, action) {
+  // that one exposure shows all three as one motion. Tell whether the view can go there.
+  // The hand has to stop six units up a cusp, before the numbers of a picture fail.
+  function edit(step, action, furthest = 6) {
+    const { scene, tc } = state;
     const start = pose;
     const before = move?.at ?? (() => start);
     const at = (t) => step(before(t), t);
-    const end = at(1);
-    if (![...end.matrix, ...end.pan].every(Number.isFinite)) return;
-    if (sinks(state.scene, start.matrix, end.matrix, fence.hand)) return;
+    const end = fold(scene, tc, at(1));
+    if (![...end.matrix, ...end.pan].every(Number.isFinite)) return false;
+    if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, start.matrix))) return false;
     move = { action, ...move, at, end };
+    return true;
   }
   function transform(at, action) {
     const carry = (p, t) => {
@@ -157,8 +150,7 @@ export function camera(canvas, state, changed) {
     };
     edit(magnify, 'zoom');
   }
-  // The way along the path from here. Look for its copy again when a wall or the hand
-  // came between.
+  // The way along the path from here. After the hand it may be that of another copy.
   function heading() {
     if (followed !== state.path) pose.course = courseOf(state, pose);
     followed = state.path;
@@ -178,17 +170,18 @@ export function camera(canvas, state, changed) {
     if (move) lastInput = now;
     else if (state.playing && !navigating && now - lastInput > 100) {
       const along = heading();
-      const at = (t) => along(t * dt * exactRate(state.rate) * pose.way);
-      if (sinks(scene, pose.matrix, mul(pose.matrix, at(1)), fence.play)) pose.way *= -1;
-      if (state.path.bearing != null) transform(at, 'play');
-      else edit((p, t) => ({ ...p, matrix: mul(p.matrix, at(t)) }), 'play');
+      const seconds = dt * exactRate(state.rate) * pose.way;
+      const go = (p, t) => ({ ...p, matrix: mul(p.matrix, along(t * seconds)) });
+      if (!edit(go, 'play', fence)) pose.way *= -1;
     }
     const motion = (at) => changeOf(scene.G, view(at(0)), view(at(1)));
     const step = move ? travel(motion(move.at), chart, size) : 0;
     if (move) {
       blur.record({ at: move.at, pixels: step, instants });
-      pose = fold(scene, state.tc, move.end);
-      if (move.action !== 'play' || pose.copy !== move.end.copy) followed = null;
+      const crossed = move.end.copy !== pose.copy;
+      pose = move.end;
+      if (move.action !== 'play') followed = null;
+      else if (crossed) pose.course = courseOf(state, pose, Infinity);
       changed(move.action);
       move = null;
     } else blur.record(instants && { at: () => pose, pixels: 0, instants });

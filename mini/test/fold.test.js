@@ -2,7 +2,7 @@
 // way into the cell.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fold } from '../fold.js';
+import { fold, homeOf } from '../fold.js';
 import {
   I3,
   ORIGIN,
@@ -57,6 +57,16 @@ test('a motion is known by what it leaves in place', () => {
   // Halfway between two opposite points of a sphere is a quarter turn from both.
   const [p, q] = [S.polar(0.7, 1), S.polar(0.7 + Math.PI, 1)];
   close([S.dist(p, S.mix(p, q, 0.5)), S.dist(q, S.mix(p, q, 0.5))], [TAU / 4, TAU / 4]);
+});
+
+test('a point comes home from all round a corner of the highest order', () => {
+  const scene = surface('*2.3.99');
+  const { G, places, walls } = scene;
+  const { frame } = places.find((p) => p.order === 99);
+  for (let i = 0; i < 720; i++) {
+    const p = apply(homeOf(scene, mul(frame, G.slide(0.1, (i * TAU) / 720))), G.origin);
+    assert.ok(Math.max(...walls.map((w) => dot(w.normal, p))) < 1e-6, i / 2 + '°');
+  }
 });
 
 test('the camera crosses a wall as the shader does, with its shift, its delay and both signs', () => {

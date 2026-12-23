@@ -7,7 +7,7 @@ import { PERIOD } from '../clock.js';
 import { I3, apply, det, dot, mul } from '../math.js';
 import { motionTitle, namesOf, placeName } from '../names.js';
 import { surface } from '../surface.js';
-import { close, same } from './kit.js';
+import { along, close, same } from './kit.js';
 
 test('each generator has a path that runs through it once in a period', () => {
   for (const sig of catalog) {
@@ -16,12 +16,14 @@ test('each generator has a path that runs through it once in a period', () => {
     for (const [i, { name, what, matrix }] of generators.entries()) {
       const path = paths.find((p) => p.generator === i);
       assert.ok(path, sig + ' ' + name);
-      if (!what.flip) close(path.motion(PERIOD), matrix, sig + ' ' + name, 1e-6);
+      if (!what.flip) close(along(path, PERIOD), matrix, sig + ' ' + name, 1e-6);
       if (what.type !== 'mirror') continue;
-      const q = apply(path.motion(0.5), path.center);
+      const q = apply(along(path, 0.5), path.center);
       assert.ok(!same(q, path.center, 1e-6) && same(apply(matrix, q), q, 1e-6), sig);
     }
-    for (const { id, frame, center, motion } of paths) {
+    for (const path of paths) {
+      const { id, frame, center } = path;
+      const motion = (seconds) => along(path, seconds);
       const label = sig + ' ' + id;
       close([det(frame), ...apply(frame, G.origin)], [1, ...center], label, 1e-6);
       assert.ok(same(motion(0), I3, 1e-6) && !same(motion(0.5), I3, 1e-6), label);

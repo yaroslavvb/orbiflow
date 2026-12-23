@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
-import { apply, inv, mul, range, rotation } from '../math.js';
+import { apply, compose, inv, mul, range, rotation } from '../math.js';
 import { sampling, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, stand } from './kit.js';
@@ -36,12 +36,20 @@ test('the globe opens where the endless squares of Peirce were left', () => {
     const p = apply(matrix, chart.toModel([-x / zoom, y / zoom]));
     return apply(homeOf(scene, scene.G.lift(p)), scene.G.origin);
   }
-  const { chart } = state;
+  const { chart, scene } = state;
   const before = middle();
+  const { pan } = eye.pose();
+  eye.refit(chart);
+  assert.deepEqual(eye.pose().pan, pan, 'the same chart keeps its pan');
   Object.assign(state, update(state, { chart: 'globe' }));
   eye.refit(chart);
   assert.deepEqual(eye.pose().pan, [0, 0]);
   close(middle(), before);
+  // Play goes on along a copy of its path.
+  const { matrix, course } = eye.pose();
+  const { G, world } = scene;
+  const copy = compose(state.path.frame, course, G.inverse(matrix), world);
+  close(homeOf(scene, copy), world, 'a motion of the group', 1e-6);
 });
 
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {

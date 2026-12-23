@@ -11,6 +11,7 @@ import { I3, ORIGIN, apply, azimuth, matDiff } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { surface } from '../surface.js';
 import { letterName } from '../words.js';
+import { along } from './kit.js';
 
 // Funnels alone, high orders, cells that reach far, are thin or have walls that all but
 // miss each other, and pieces that two half-turns squeeze flat.
@@ -53,7 +54,7 @@ function describe(sig) {
     'smaller set': smaller ? motions(smaller.gens) : [],
     places: places.map((p) => [p.id, p.label, nameOf(p)].filter(Boolean).join(' ')),
     // How much a second of the path changes a view tells its axis and its pace.
-    paths: paths.map((p) => [p.id, nameOf(p), short(matDiff(p.motion(1), I3))].filter(Boolean).join(' ')),
+    paths: paths.map((p) => [p.id, nameOf(p), short(matDiff(along(p, 1), I3))].filter(Boolean).join(' ')),
   };
   const told = Object.entries(parts).filter(([, list]) => list.length);
   return [sig, ...told.map(([name, list]) => name + ': ' + list.join(', '))].join(' | ');

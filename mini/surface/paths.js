@@ -1,6 +1,6 @@
 // The ways that Play can follow on a surface. Each turns, slides or runs along a
-// horocycle in a frame of its own. The same frame recenters the camera, even after
-// the user pans.
+// horocycle in a frame of its own, and its motion is told there. The same frame recenters
+// the camera, even after the user pans.
 import { PERIOD } from '../clock.js';
 import { TAU, apply, azimuth, compose, dot, horo, inv, rotation, sum, times } from '../math.js';
 import { describeIso, fixes } from '../motions.js';
@@ -21,8 +21,7 @@ export function pathsOf(scene) {
   const list = [];
   // A path goes so far in one period of the clock.
   function add(id, name, frame, step, distance, generator, place) {
-    const back = inv(frame);
-    const motion = (seconds) => compose(frame, step((distance * seconds) / PERIOD), back);
+    const motion = (seconds) => step((distance * seconds) / PERIOD);
     list.push({ id, name, frame, center: apply(frame, G.origin), motion, generator, place });
   }
 

@@ -3,9 +3,10 @@
 import { act } from './copies.js';
 import { apply, dot, mul } from './math.js';
 
-// Each fold crosses the most violated wall, breaking ties by index.
-// Float shaders need a wider tolerance at a mirror than doubles do.
-const limits = { steps: 96, cpu: 1e-7, gpu: 1e-6 };
+// Each fold crosses the most violated wall, breaking ties by index. Round a corner of
+// order 99 that can take 99 of them. Float shaders need a wider tolerance at a mirror than
+// doubles do.
+const limits = { steps: 100, cpu: 1e-7, gpu: 1e-6 };
 
 // Bring a pose home, or rather one point of its frame.
 export function fold({ G, walls }, tc, pose, point = G.origin) {

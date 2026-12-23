@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
+import { PERIOD } from '../clock.js';
+import { mod } from '../math.js';
 import { prints } from '../prints.js';
 import { viewer } from '../viewer.js';
 import { decode, encode, fullLink } from '../viewer/link.js';
@@ -154,6 +156,22 @@ test('an address that cannot be opened stays until something else is chosen', ()
   assert.equal(location.hash, app.link());
   // A symbol that is none leads to the landing.
   assert.match(open('#k=23').complaint, /constant-curvature.*Showing \*642/);
+});
+
+test('the clock of the pattern goes round without a jump, and the globe finds the middle of Peirce', () => {
+  const { app, step } = open('#k=*532&print=clocks&chart=peirce');
+  let { time } = step(10);
+  for (let i = 0; i < 1000; i++) {
+    const next = step(10).time;
+    assert.ok(next < PERIOD);
+    close(mod(next - time, PERIOD), 1 / 60);
+    ({ time } = { time: next });
+  }
+  app.eye.shift(4000, 300, 'drag');
+  step(10);
+  assert.notDeepEqual(app.eye.pose().pan, [0, 0]);
+  app.change({ chart: 'globe' });
+  assert.deepEqual(app.eye.pose().pan, [0, 0]);
 });
 
 test('the address follows a hand once the view is at rest', () => {

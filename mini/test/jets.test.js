@@ -161,6 +161,9 @@ test('the rhythms of the jets go on unbroken for days, in the digits of a shader
     const long = day * 86400 + 4321.5;
     assert.equal(young(12.5), 12.5);
     assert.ok(young(long) < 2 * AGE * PERIOD);
+    assert.ok(young(long) >= AGE * PERIOD || long < AGE * PERIOD, 'the jets wake only once');
+    const periods = (long - young(long)) / PERIOD;
+    assert.ok(Math.abs(periods - Math.round(periods)) < 1e-6, 'the clock comes round with them');
     // The lengths that jets.js asks for, in seconds.
     for (const length of [4.6, 5.03, 6.32, 7.9, 11.22, 20.5, 1.1]) {
       const rounds = (seconds) => (seconds / PERIOD) * (Math.round((PERIOD / length) * AGE) / AGE);
