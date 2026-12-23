@@ -21,7 +21,7 @@ import { CHARTS } from '../src/chart.js';
 import { EUCLID_WALLPAPERS, flatFit } from '../src/euclid-rosette.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { euclidSubtype } from '../src/euclid-chart.js';
-import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
+import { createFluidSphereZoomGL, SPHERE_ZOOM_SHADERS } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
@@ -3872,6 +3872,36 @@ test('the sphere\'s zoom child over a shuttered parent: the shutter\'s report na
     clearForcedKnobs();
     env.restore();
   }
+});
+
+test('a fast Play over a zoomed ball: the finer window, faded out, is filled no more until it is seen again, and is seen from a fresh filling on', () => {
+  // (the rule is of Sat 12 Dec 2026 (c16db4f1) and never held until Tue 22 Dec: it asked how far the last exposure went after the
+  // frame had forgotten it, and a window that nothing showed was filled anew, ink and flow, at every frame)
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [SPHERE_ZOOM_SHADERS] });
+  try {
+    resetFlags(); clearForcedKnobs();
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' }), draws = (k) => env.events.drawsByTag.get(k) || 0;
+    f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false });
+    let at = 0;
+    const turned = (a) => ({ kind: 'S', view: [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)] });
+    /** A frame of Play in which the ball turns by `by`: how often the window was filled, and whether it was laid over the picture. */
+    const frame = (by) => {
+      const was = at; at += by;
+      const filled = draws('SPHERE_ZOOM_SHIFT_INIT_FS'), laid = draws('SPHERE_ZOOM_COMPOSITE_FS');
+      f.step(1 / 60, { tier: 0, playing: true });
+      f.render({ W: 1280, H: 960, dpr: 2, chart: 'globe', zoom: 4, tier: 0, playing: true, picToDom: turned(at), ...(by ? { before: turned(was), open: 2, taps: 8 } : null) });
+      return { filled: draws('SPHERE_ZOOM_SHIFT_INIT_FS') - filled, laid: draws('SPHERE_ZOOM_COMPOSITE_FS') - laid, way: f.stats().flowTaps?.tentTravel || 0 };
+    };
+    for (let i = 0; i < 60; i++) frame(0);
+    assert.equal(f.stats().sphereZoomActive, true, 'the window stands');
+    const fast = Array.from({ length: 40 }, () => frame(0.03)), late = fast.slice(-15);
+    assert.ok(late.every((r) => r.way > 6.5), `a fast Play (${late[0].way.toFixed(1)} px a frame)`);
+    assert.ok(late.every((r) => r.laid === 0 && r.filled === 0), `nothing shows the window, and nothing fills it (filled ${late.map((r) => r.filled).join(' ')})`);
+    const slow = Array.from({ length: 12 }, () => frame(0.0002)), first = slow.findIndex((r) => r.laid > 0);
+    assert.ok(first >= 0 && first <= 3, `slower again, the window is back within a few frames (${first})`);
+    assert.ok(slow.slice(0, first + 1).some((r) => r.filled > 0), 'and it was filled before it was shown');
+  } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
 });
 
 test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet UHP fullscreen shutter/sim cost', () => {

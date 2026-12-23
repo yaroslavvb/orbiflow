@@ -34,7 +34,7 @@ const sphereParentUnderChildOut = { sphereParentTier: 0, sphereParentFilter: 0 }
 
 /** How much of the zoom window `z` is seen, its shutter's fade counted. */
 const shownWeight = (z) => (typeof z.effectiveBlendWeight === 'function' ? z.effectiveBlendWeight() : z.blendWeight());
-/** How far the picture went over the last exposure that was measured, in pixels; 0 for a frame that is not exposed. */
+/** How far the picture went over this frame's exposure, in pixels, once the ball is painted; 0 for a frame that is not exposed. */
 const shutTravelPx = (ctx, shut) => ((shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0);
 
 // The zoom window's step in this frame. Gives whether it is shown.
@@ -60,8 +60,8 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
   }
   if (!sStep) return false;
   const isFade = sStep === 'fade';
-  const prevBlurTravel = shutTravelPx(ctx, shut);
-  const playShutSuppress = !isFade && !!(frame.playing && !frame.painting && prevBlurTravel > 6.5 && typeof sStep.isShutFaded === 'function' && sStep.isShutFaded());
+  // (a fast Play has faded the window out: what nothing shows is not filled anew at every frame, as the ball turns under it)
+  const playShutSuppress = !isFade && !!(shut && frame.playing && !frame.painting && ctx.prevTravelPx > 6.5 && typeof sStep.isShutFaded === 'function' && sStep.isShutFaded());
   const sSuppress = (!isFade && !activePlayOrPaint && (
     frame.nTaps >= 8 || frame.mAlphaR >= 0.85
     || !!(typeof sStep.isSuppressed === 'function' && sStep.isSuppressed() && (frame.nTaps >= 6 || frame.mAlphaR > 0.45))

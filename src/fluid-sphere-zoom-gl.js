@@ -425,7 +425,8 @@ export function createFluidSphereZoomGL(
       dark = false, jets = false, picToDom = null, simTime = 0, filter = 0, open = 0,
       motionAlpha = -1, nTaps = -1, activePlay = false, travelPx = 0, dyeOnly = false,
     } = {}) {
-      const seen = stands() && curHalfR > 0 && st.blendAlpha > 0.002;
+      // (held under a fast Play it still stands where it lay when it faded out, with that moment's ink: it shows from its next filling on)
+      const seen = stands() && curHalfR > 0 && st.blendAlpha > 0.002 && !(activePlay && suppressedByMotion);
       const weight = seen ? shutterStep(motionAlpha, nTaps, travelPx, activePlay, open) : 0;
       if (!weight) { lastEffBlend = 0; return false; }
 

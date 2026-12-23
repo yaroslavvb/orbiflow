@@ -250,6 +250,7 @@ export function installFrame(ctx) {
     ctx.rendersSinceDomain++;
     if (frame.shut) ctx.shutCount++;
     ctx.lastShut = frame.shut ? { taps: frame.nTaps, open: frame.shutOpen } : null;
+    ctx.prevTravelPx = ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel) ? ctx.lastFlowTaps.tentTravel : 0;
     ctx.lastFlowTaps = null;
   }
 
