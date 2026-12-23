@@ -980,7 +980,8 @@ export function createDiscPaint2D() {
         putMark(fadePaths[bi], c, rr, px, py);
         hasFade[bi] = true;
       }
-      for (let bi = 0; bi < 3; bi++) if (hasFade[bi]) fillFadedMarks(ctx, fadePaths[bi], MARK_FADE_MULTS[bi], ink, dark, isFluid);
+      // (where the mirrors lie under the marks, in the print's own picture, a line round a mark would part it from them: clocks-fold-gl.js)
+      for (let bi = 0; bi < 3; bi++) if (hasFade[bi]) fillFadedMarks(ctx, fadePaths[bi], MARK_FADE_MULTS[bi], ink, dark, isFluid, isFluid && !p.sc?.mirrorsUnder);
       ctx.globalAlpha = 1;
       for (const b of ringBadges) {
         if (b.alpha < 0.99) ctx.globalAlpha = b.alpha;

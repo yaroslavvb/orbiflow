@@ -1,4 +1,5 @@
 import { menuIdsOn } from '../helpers/print-menu.mjs';
+import { scrollsSeen } from '../helpers/scrolls-seen.mjs';
 import { section, ok, waitFrames, settled, open } from '../harness.mjs';
 
 section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which has an animation component ... much simpler animation ... like the bucket slowly filling up, and then emptying from the other side ... add another layer that\'s there specifically to illustrate animation symmetry"): the Clocks print, a scroll in every copy of the surface\'s piece, which has an assignment\'s law exactly', async () => {
@@ -9,7 +10,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
     const c = window.orbiflow.clocks(), t = window.orbiflow.tc(), s = window.orbiflow.state(), cv = document.getElementById('clocks'), fl = document.querySelector('#stage2 canvas.fluid-gl');
     const shown = (e) => { if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
     let ink = 0, body = 0;
-    if (cv && cv.width) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 16) { if (d[i] > 215) ink++; else if (d[i] > 8 && d[i] < 70) body++; } }
+    if (cv && cv.width) { const d = window.__scrollsSeen(); for (let i = 3; i < d.length; i += 16) { if (d[i] > 215) ink++; else if (d[i] > 8 && d[i] < 70) body++; } }
     return {
       print: s.print, address: s.address, on: c.on, copies: c.copies || 0, drawn: c.drawn || 0, dots: c.dots || 0, ms: c.ms || 0, t: c.t, period: c.period, index: c.index || 1, n: c.n, m: c.m, problem: c.problem || '',
       classes: (c.classes || []).map((k) => ({ c: k.colour, ph: k.phase })), canvas: shown(cv), fluid: shown(fl), ink, body,
@@ -23,14 +24,14 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   // on (the page's own map of the canvas, fn.tcCarry), against the canvas a part τ of the period earlier, its inks
   // moved on as the generator moves the colours. `plain`: the same with no time and no colours, which must differ.
   const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach }) => {
-    const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W, g2 = cv.getContext('2d');
+    const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W;
     const st0 = window.orbiflow.clocks(), card = window.orbiflow.tc().card, row = card.gens[gen], n = card.n, m = card.m, T = st0.period;
     const pts = [];
     for (let y = 12; y < H - 12; y += 5) for (let x = 12; x < W - 12; x += 5) pts.push([x + 0.5, y + 0.5]);
     const to = window.orbiflow.tcCarry(pts, reach);
     if (!to) return null;
     const inks = st0.classes.map((k) => ({ c: k.colour, rgb: k.ink }));
-    const grab = (t) => { window.orbiflow.clocks(t); return g2.getImageData(0, 0, cv.width, cv.height).data; };
+    const grab = (t) => { window.orbiflow.clocks(t); return window.__scrollsSeen(); };
     const cat1 = (d, x, y) => {
       if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
       const i = 4 * (y * cv.width + x), a = d[i + 3];
@@ -70,6 +71,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
 
   // -- the list: the Clocks under the Jets; chosen, the page draws scrolls and no fluid
   const { ctx, page: D } = await open(desk, 'k=*632&print=jets', true, true);
+  await D.evaluate(scrollsSeen);
   await settled(D);
   await press(D, '#print-pick', 3);
   const a0 = await clk(D);
@@ -137,6 +139,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   // -- the hyperbolic plane and the sphere
   {
     const { ctx: c2, page: H } = await open(desk, 'k=3333&print=clocks&tc=t3.1.0.0', true, true);
+    await H.evaluate(scrollsSeen);
     await settled(H);
     await H.waitForFunction(() => window.orbiflow.clocks().index === 3 && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);
     const h = await clk(H);
@@ -149,6 +152,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
       `(${h.copies} copies: ${h.drawn} scrolls and ${h.dots} dots, ${R(h.ms)} ms a frame; ${lawSaid(lawH)})`);
     await c2.close();
     const { ctx: c3, page: S } = await open(desk, 'k=*532&print=clocks&tc=c2.1.1.1', true, true);
+    await S.evaluate(scrollsSeen);
     await settled(S);
     await S.waitForFunction(() => window.orbiflow.clocks().index === 2 && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);
     const sp = await clk(S);
@@ -164,6 +168,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   // -- a surface with a cusp: the Clocks take an offset, and the Jets take it over from them
   {
     const { ctx: c4, page: K } = await open(desk, 'k=23i&print=clocks', true, true);
+    await K.evaluate(scrollsSeen);
     await settled(K);
     await K.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(K, 8);
     const k0 = await clk(K);
@@ -185,12 +190,14 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   // -- a frieze's ring shows each scroll once; a phone; and a slider, under which the kinds stay
   {
     const { ctx: c5, page: F } = await open(desk, 'k=22i&print=clocks', true, true);
+    await F.evaluate(scrollsSeen);
     await settled(F);
     await F.waitForFunction(() => window.orbiflow.clocks().on && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);
     const f = await clk(F);
     ok(f.on && f.drawn > 4 && f.copies < 200 && f.ms < 25, 'a frieze (22∞), whose chart winds the plane round a ring: each scroll is drawn once, inside the frieze\'s strip', `(${f.copies} copies, ${f.drawn} drawn, ${R(f.ms)} ms a frame)`);
     await c5.close();
     const { ctx: c6, page: P } = await open(phone, 'k=2223&print=clocks&tc=c2.0.1.0_t2.0.0.1', true, true);
+    await P.evaluate(scrollsSeen);
     await settled(P);
     await P.waitForFunction(() => window.orbiflow.clocks().index === 4 && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);
     const p1 = await clk(P);

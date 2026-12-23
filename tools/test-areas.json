@@ -66,6 +66,7 @@
     "src/clock-rate.js": "meters",
     "src/clocks-ball-gl.js": "scrolls",
     "src/clocks-exposure.js": "scrolls",
+    "src/clocks-fold-gl.js": "scrolls",
     "src/clocks-layout.js": "scrolls",
     "src/clocks-mesh-gl.js": "scrolls",
     "src/clocks-nearest.js": "scrolls",

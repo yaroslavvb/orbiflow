@@ -835,6 +835,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // understand what this dashed line means. Does it need to be there? It's not a generator". They stay in this
     // list for the tint beyond the band, which goes with the marks.)
     let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => selK.has(l.c));
+    if (linesShown && sc.mirrorsUnder) linesShown = linesShown.filter((l) => !l.mirror);                 // (they are in the print's own picture: clocks-fold-gl.js)
     let segsShown = marksOff ? null : sc.segs || null, glidesShown = marksOff ? null : sc.glides || null;
     if (!marksOff && o.omitGen && o.omitGen.omit) {
       const filtered = filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, {

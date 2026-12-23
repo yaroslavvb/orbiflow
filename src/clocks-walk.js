@@ -69,6 +69,7 @@ function horizonCorners(disc, W, H) {
  *   walked           the last walk: its picture's size and chart, and where its middle was, as a point of the piece's frame
  *   leastPx(pic)     the least size drawn, px
  *   forget()         the next picture is looked at anew, wherever it stands
+ *   unseen()         the picture has been drawn since without a walk (clocks-fold-gl.js): the last one is no word of what was shown
  *   pops, popLast, lost   how many copies came or went at once, the last such change, and how many audits could not lay
  *                    two walks over one another
  */
@@ -78,7 +79,7 @@ export function createClocksWalk(deps) {
   // (of that picture: where its middle is and how large its disc, whether the pane said so itself (paintView), and the word
   // for its size and chart that a walk which is to serve it must have been made under)
   const mid = { x: 0, y: 0, rpx: 0, ofPane: false, stand: '' };
-  const walk = { walked: null, copies: [], copyView: null, pops: 0, popLast: null, lost: 0, follow, leastPx, forget: () => { pose = null; } };
+  const walk = { walked: null, copies: [], copyView: null, pops: 0, popLast: null, lost: 0, follow, leastPx, forget: () => { pose = null; }, unseen: () => { if (walk.walked) walk.walked.unseen = true; } };
 
   // The walk is kept while the picture moves a little (the copies it found are a margin wider than the picture, and
   // smaller than what is drawn), and made again when the picture has moved by REWALK_PX, or has another size, zoom or
@@ -200,7 +201,7 @@ export function createClocksWalk(deps) {
     const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
     // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
     // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
-    walk.walked = { stand: mid.stand, W, H, set, ref, ringTx: T[2], list, chartKey: pic.chartKey, zoom: pic.zoom, midX: mid.x, midY: mid.y, rpx: mid.rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
+    walk.walked = { stand: mid.stand, W, H, set, ref, ringTx: T[2], list, chartKey: pic.chartKey, zoom: pic.zoom, midX: mid.x, midY: mid.y, rpx: mid.rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0, unseen: pic.rehearsing };
     if (kind === 'H' && straightRim(disc.chart)) walk.walked.corners = was?.stand === mid.stand && was.corners ? was.corners : horizonCorners(disc, W, H);
     auditWalk(was, pic, cam);
   }
@@ -271,7 +272,7 @@ export function createClocksWalk(deps) {
    */
   function auditWalk(was, pic, cam) {
     const { walked } = walk, { kind, C, T } = pic, { stand, W, H, chartKey, list } = walked;
-    if (!was || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
+    if (!was || was.unseen || pic.rehearsing || was.set !== set || was.chartKey !== chartKey || was.W !== W || was.H !== H || kind === 'S' || C.ring || (kind === 'H' && !(cam && cam.serial === was.serial))) return;
     const here = kind === 'H' ? mul3(mul3(invIso('H', T), cam.M), was.toPic) : null, there = here ? invIso('H', here) : null;
     const sameFrame = !here || (
       Math.abs(here[0] - 1) < 1e-6 && Math.abs(here[4] - 1) < 1e-6 && Math.abs(here[8] - 1) < 1e-6

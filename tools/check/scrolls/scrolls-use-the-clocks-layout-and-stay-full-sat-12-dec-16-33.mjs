@@ -23,6 +23,9 @@ section('Scrolls use the Clocks layout and stay full (Sat 12 Dec, 16:33)', async
           await p.waitForFunction(c => window.orbiflow.state().chart === c && window.orbiflow.state().print === 'clocks', chart);
         }
         await rest(p);
+        // (since Tue 22 Dec 2026 a hyperbolic surface's scrolls are worked out at every pixel, by a program made behind the page's back:
+        // its pixels and the older painter's, which draws until it is there, round a dot by the rim differently)
+        await p.evaluate(() => window.orbiflow.waitShaders()); await waitFrames(p, 3);
         const full = await p.evaluate(() => {
           const a = window.orbiflow;
           return a.clocks(a.clocks().period / 2);

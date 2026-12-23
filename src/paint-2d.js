@@ -214,9 +214,9 @@ export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 
 /** A step along a strand: `want` points, brought down to 8, 4, 2 or 1. */
 export const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
 
-/** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them, finer the fainter. */
-export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid) {
-  if (isFluid) {
+/** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them (`rim`), finer the fainter. */
+export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid, rim = isFluid) {
+  if (rim) {
     ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
     ctx.strokeStyle = markRimInk(dark);
     ctx.globalAlpha = mult;

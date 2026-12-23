@@ -249,8 +249,9 @@ function drawConesLayer(ctx, frame) {
   if (!cones || !cones.length) return true;
   const { _p3 } = ctx;
 
-  const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks));
-  const outline = fluid && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
+  // (`rim`: the line round a mark, as disc-paint-2d.js, paintCones, has it)
+  const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks)), rim = fluid && !frame.scene?.mirrorsUnder;
+  const outline = rim && toColor4Over(inkOf(MARK_RIM, frame.dark), sharpLinear, gRgb, gCol);
   const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], markFill(fluid)], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
@@ -285,7 +286,7 @@ function drawConesLayer(ctx, frame) {
     const [nn, ang] = shapeOf(c, rad);
     const fill = faded(coneMarkCol, rRes.alpha);
     // Canvas strokes under the fill on fluid. Keep both in one instanced draw.
-    if (fluid) {
+    if (rim) {
       const outCol = faded(outline, rRes.alpha);
       const outSw = Math.min(1.4, Math.max(0.35, rad * 0.38));
       writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, outSw, ZERO4, outCol, nn, ang);

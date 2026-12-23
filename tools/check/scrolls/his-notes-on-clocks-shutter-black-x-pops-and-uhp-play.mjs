@@ -108,15 +108,17 @@ section('his notes on Clocks shutter black level (*532, n-1212-194952), × Clock
       const aligned = rewalks - (fid.unalignedChecks - start.unalignedChecks);
       const visible = fid.visibleCopyChecks - start.visibleCopyChecks;
       return {
-        meshFrames, rewalks, aligned, visible, avgCopies: Math.round(copiesSum / 90),
+        meshFrames, rewalks, aligned, visible, avgCopies: Math.round(copiesSum / 90), fold: !!cl.fold,
         copyPops: cl.pops, lost: cl.lost, fidPops: fid.pops,
       };
     });
     await ctx.close();
-    ok(res.visible > 0 && res.visible <= res.aligned,
-      '3333 UHP Scrolls Play x16 compares visible figures on aligned rewalks',
-      `visible=${res.visible} aligned=${res.aligned}`);
-    ok(res.meshFrames >= 85 && res.rewalks >= 5 && res.rewalks <= 24 && res.copyPops === 0 && res.lost === 0 && res.fidPops === 0,
+    // (since his notes of Sat 19 Dec 2026, 13:05 and 14:42, Hub #532, the copies are worked out at every pixel and none is walked to:
+    // there is no walk to lay over the one before it. A card that cannot do so walks them still)
+    ok(res.fold ? res.rewalks === 0 : res.visible > 0 && res.visible <= res.aligned,
+      '3333 UHP Scrolls Play x16 compares visible figures on aligned rewalks, where it walks',
+      `at every pixel=${res.fold} visible=${res.visible} aligned=${res.aligned}`);
+    ok(res.meshFrames >= 85 && (res.fold || (res.rewalks >= 5 && res.rewalks <= 24)) && res.copyPops === 0 && res.lost === 0 && res.fidPops === 0,
       '3333 UHP Scrolls Play x16 stays on WebGL mesh with reduced rewalks, 0 copy pops, 0 lost audits and 0 false Play pops (n-1213-085638)',
       `mesh=${res.meshFrames}/90 rewalks=${res.rewalks}/90 copies=${res.avgCopies} copyPops=${res.copyPops} lost=${res.lost} fidPops=${res.fidPops}`);
   }

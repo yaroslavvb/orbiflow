@@ -91,18 +91,20 @@ export function momentsOf(far, open = 1, soft = 0, most = TAPS) {
   return { at, light };
 }
 
-let baked = null;
+let baked = null, baking = null;
 /**
  * [d, s, a, b] for each place: how far outside the edge (inside: less than 0); the part of the band's length it lies at;
  * and (a, b), the way across the band: as long as the band is wide from its middle line to its edge, and at twice the
  * angle. (On the two sides of the middle line the ways out are opposite, and half way between two such places of the bake
  * there would be none. Twice their angles are the same.)
+ * `rows`: only so many rows of it now, and null until it is whole: all of it is 40 ms of a page that may be moving (bakeSlices).
  */
-export function bakeScroll(n = BAKE_N) {
+export function bakeScroll(n = BAKE_N, rows = n) {
   if (baked && baked.n === n) return baked;
-  const M = SCROLLS[0], sp = M.spine, K = M.K, h0 = M.half[0], px = new Float32Array(4 * n * n), step = 6;
+  if (!baking || baking.n !== n) baking = { n, px: new Float32Array(4 * n * n), y: 0 };
+  const M = SCROLLS[0], sp = M.spine, K = M.K, h0 = M.half[0], { px, y: from } = baking, step = 6, to = Math.min(n, from + rows);
   const d0 = unitWay(sp[0], sp[1]), d1 = unitWay(sp[K - 2], sp[K - 1]);
-  for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
+  for (let y = from, o = 4 * n * from; y < to; y++) for (let x = 0; x < n; x++, o += 4) {
     const X = BAKE_HALF * ((2 * (x + 0.5)) / n - 1), Y = BAKE_HALF * ((2 * (y + 0.5)) / n - 1);
     // (the nearest of every sixth point of the middle line, then the nearest place on the line about it)
     let near = 0, bd = Infinity;
@@ -121,8 +123,13 @@ export function bakeScroll(n = BAKE_N) {
     const half = M.half[seg] + part * (M.half[seg + 1] - M.half[seg]), l = best > 1e-9 ? half / (best * best) : 0, ex = X - qx, ey = Y - qy;
     px[o] = best - half; px[o + 1] = lam / M.total; px[o + 2] = (ex * ex - ey * ey) * l; px[o + 3] = 2 * ex * ey * l;
   }
+  baking.y = to;
+  if (to < n) return null;
+  baking = null;
   return (baked = { n, px, total: M.total });
 }
+/** The bake in steps of a few ms, for shader-compile.js, runSlicedAsync. */
+export const bakeSlices = () => Array.from({ length: BAKE_N / 16 }, () => () => { bakeScroll(BAKE_N, 16); });
 /** The baked scroll at a place of its frame: how far outside its edge (between the four places about it). */
 export function edgeAt(x, y, B = bakeScroll()) {
   const n = B.n, u = Math.max(0, Math.min(n - 1.001, (0.5 * n * (x / BAKE_HALF + 1)) - 0.5)), v = Math.max(0, Math.min(n - 1.001, (0.5 * n * (y / BAKE_HALF + 1)) - 0.5));
@@ -138,6 +145,35 @@ export function frontAt(s, M = SCROLLS[0]) {
   const sp = M.spine, K = M.K, at = ((s * M.total - M.half[0]) / M.long) * (K - 1), i = Math.max(0, Math.min(K - 2, Math.floor(at))), a = sp[i], b = sp[i + 1];
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = at - i;
   return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+}
+
+/** The baked scroll and its middle line, into two textures of a card's context. */
+export function fillScrollTextures(g, scroll, spine) {
+  const B = bakeScroll();
+  g.bindTexture(g.TEXTURE_2D, scroll); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, B.n, B.n, 0, g.RGBA, g.FLOAT, B.px);
+  const spinePx = new Float32Array(4 * SPINE_N);
+  for (let i = 0; i < SPINE_N; i++) spinePx.set(frontAt(i / (SPINE_N - 1)), 4 * i);
+  g.bindTexture(g.TEXTURE_2D, spine); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, SPINE_N, 1, 0, g.RGBA, g.FLOAT, spinePx);
+}
+
+/**
+ * What each kind of copy shows now, for the card: five fours to a kind, a row of the texture uKind. Its ink and the part of the band
+ * it is full from; the part it is full to and its ink as light; the front at either end (frontAt); its part of the period and
+ * whether its round runs backwards. `kinds`: kindsAt (clocks-paint.js); `still`: the Scrolls, full from end to end; `into`: the array to fill, or none.
+ */
+export function packKinds(kinds, still, into = null) {
+  const N = kinds.length, k = into && into.length === 20 * N ? into : new Float32Array(20 * N);
+  for (let v = 0; v < N; v++) {
+    const c = kinds[v], [f0, f1] = still ? [0, 1] : fillSpan(c.ph), none = !(f1 - f0 > 1e-6);
+    const q0 = frontAt(f0), q1 = frontAt(f1), b = 20 * v;
+    k[b] = c.ink[0]; k[b + 1] = c.ink[1]; k[b + 2] = c.ink[2]; k[b + 3] = f0 > 0 ? f0 : -1;
+    k[b + 4] = none ? -2 : f1 < 1 ? f1 : 2;
+    k[b + 5] = lightIn(c.ink[0]); k[b + 6] = lightIn(c.ink[1]); k[b + 7] = lightIn(c.ink[2]);
+    k[b + 8] = q0[0]; k[b + 9] = q0[1]; k[b + 10] = q0[2]; k[b + 11] = q0[3];
+    k[b + 12] = q1[0]; k[b + 13] = q1[1]; k[b + 14] = q1[2]; k[b + 15] = q1[3];
+    k[b + 16] = still ? 0.5 : c.ph; k[b + 17] = !still && c.back ? 1 : 0; k[b + 18] = 0; k[b + 19] = 0;
+  }
+  return k;
 }
 
 /**
@@ -205,14 +241,17 @@ export function cellAt(cell, x) {
 // tint on the ground, the full part's ink, the outline over both (clocks-paint.js). What goes by a pixel in a moment
 // is averaged as light: as stored values a smear is darker than what is smeared, and the picture would lose light when it
 // begins to move, and again wherever its way grows long enough for one moment less or more.
-const SCROLLS_GLSL = `
-uniform sampler2D uScroll, uPose, uKind, uSpine;
-uniform highp usampler2D uGrid;
-uniform vec2 uO, uA, uB;          // the cell: its corner and its sides
-uniform float uN;                 // the grid's places a side
-uniform float uTotal;             // the band's length, in reaches
-uniform vec3 uGround, uTint, uGroundL, uEmptyL;      // (the two with an L: the ground and the empty scroll on it, as light)
-uniform float uEmpty, uLineA, uDPhi;
+/**
+ * How full a scroll is at a place of its own frame, for this painter and for the one of the hyperbolic plane (clocks-fold-gl.js).
+ *   uKind    what each kind of copy shows now, a row of it (packKinds)
+ *   uSpine   the scroll's middle line and its direction, by the part of the band's length (frontAt)
+ *   uTotal   the band's length, in reaches; uDPhi: the part of the period that goes by in the exposure
+ * scrollFull(p, ux, uy, us, s, v, uA, uB): p the place; ux and uy how far a pixel goes there to the right and up, us how far the
+ * picture goes by in this moment; s the part of the band's length the place lies at; v the kind; from uA to uB, steps back from now.
+ */
+export const SCROLL_FULL_GLSL = `
+uniform sampler2D uKind, uSpine;
+uniform float uTotal, uDPhi;
 float halfSweep(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float isFill, float fa, float fb) {
   float fm = 0.5 * (fa + fb), df = (fb - fa) * uTotal;
   float bandDist = isFill > 0.5 ? (fm - ty) * uTotal : (ty - fm) * uTotal;
@@ -246,6 +285,28 @@ float frontFull(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float phNow, float 
   return w1 * halfSweep(p - 0.5 * w2 * us, ux, uy, w1 * us, ty, fill1, f1a, up)
        + w2 * halfSweep(p + 0.5 * w1 * us, ux, uy, w2 * us, ty, fill2, 1.0 - up, f2b);
 }
+float scrollFull(vec2 p, vec2 ux, vec2 uy, vec2 us, float s, int v, float uA_step, float uB_step) {
+  if (uDPhi > 1e-7 && uA_step > uB_step) {
+    // (the copy's part of the period, and whether its round runs backwards)
+    vec4 k4 = texelFetch(uKind, ivec2(4, v), 0);
+    return frontFull(p, ux, uy, us, s, k4.x, uA_step, uB_step, k4.y > 0.5 ? -uDPhi : uDPhi);
+  }
+  float s0 = texelFetch(uKind, ivec2(0, v), 0).w, s1 = texelFetch(uKind, ivec2(1, v), 0).x;
+  if (s1 <= s0) return 0.0;
+  // (each front is a straight cut across the band: near it, how far from that cut; farther off, how far along the band)
+  float lo = (s - s0) * uTotal, hi = (s1 - s) * uTotal;
+  if (abs(lo) < 0.3) { vec4 f = texelFetch(uKind, ivec2(2, v), 0); lo = dot(p - f.xy, f.zw) / max(1e-6, length(vec2(dot(f.zw, ux), dot(f.zw, uy))) + abs(dot(f.zw, us))); } else lo *= 1e3;
+  if (abs(hi) < 0.3) { vec4 f = texelFetch(uKind, ivec2(3, v), 0); hi = dot(f.xy - p, f.zw) / max(1e-6, length(vec2(dot(f.zw, ux), dot(f.zw, uy))) + abs(dot(f.zw, us))); } else hi *= 1e3;
+  return clamp(clamp(lo + 0.5, 0.0, 1.0) + clamp(hi + 0.5, 0.0, 1.0) - 1.0, 0.0, 1.0);
+}
+`;
+const SCROLLS_GLSL = `${SCROLL_FULL_GLSL}
+uniform sampler2D uScroll, uPose;
+uniform highp usampler2D uGrid;
+uniform vec2 uO, uA, uB;          // the cell: its corner and its sides
+uniform float uN;                 // the grid's places a side
+uniform vec3 uGround, uTint, uGroundL, uEmptyL;      // (the two with an L: the ground and the empty scroll on it, as light)
+uniform float uEmpty, uLineA;
 /**
  * The picture at the place f of the cell (0 to 1 each way). gx, gy: how far a pixel goes there, as vectors of the plane;
  * slid: how far the plane goes by in this moment; edge, wide: how strong and how wide (device px) the outline is.
@@ -280,18 +341,7 @@ vec3 scrollsAt(vec2 f, vec2 gx, vec2 gy, vec2 slid, float edge, float wide, floa
   int v = int(r0.w + 0.5);
   vec4 k0 = texelFetch(uKind, ivec2(0, v), 0);
   vec4 k1 = texelFetch(uKind, ivec2(1, v), 0);
-  float s1 = k1.x, full = 0.0;
-  if (uDPhi > 1e-7 && uA_step > uB_step) {
-    // (the copy's part of the period, and whether its round runs backwards)
-    vec4 k4 = texelFetch(uKind, ivec2(4, v), 0);
-    full = frontFull(p, ux, uy, us, t.y, k4.x, uA_step, uB_step, k4.y > 0.5 ? -uDPhi : uDPhi);
-  } else if (s1 > k0.w) {
-    // (each front is a straight cut across the band: near it, how far from that cut; farther off, how far along the band)
-    float lo = (t.y - k0.w) * uTotal, hi = (s1 - t.y) * uTotal;
-    if (abs(lo) < 0.3) { vec4 f = texelFetch(uKind, ivec2(2, v), 0); lo = dot(p - f.xy, f.zw) / max(1e-6, length(vec2(dot(f.zw, ux), dot(f.zw, uy))) + abs(dot(f.zw, us))); } else lo *= 1e3;
-    if (abs(hi) < 0.3) { vec4 f = texelFetch(uKind, ivec2(3, v), 0); hi = dot(f.xy - p, f.zw) / max(1e-6, length(vec2(dot(f.zw, ux), dot(f.zw, uy))) + abs(dot(f.zw, us))); } else hi *= 1e3;
-    full = clamp(clamp(lo + 0.5, 0.0, 1.0) + clamp(hi + 0.5, 0.0, 1.0) - 1.0, 0.0, 1.0);
-  }
+  float full = scrollFull(p, ux, uy, us, t.y, v, uA_step, uB_step);
   vec3 c = mix(mix(uGround, uTint, uEmpty * body), k0.rgb, full * body);
   light = mix(light, mix(uEmptyL, k1.yzw, full), body);
   // (a line narrower than it is blurred is as much fainter)
@@ -466,11 +516,7 @@ export function createBallPainter(under) {
     if (!P.cell || !P.ball) return false;
     const tex = (min, mag, wrap) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); setTexParams(g, g.TEXTURE_2D, min, mag, wrap); return t; };
     T = { vao: g.createVertexArray(), fbo: g.createFramebuffer(), scroll: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), spine: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), pose: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), kind: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), grid: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), cell: null, small: null, smallFbo: g.createFramebuffer(), smallW: 0, smallH: 0, tex };
-    const B = bakeScroll();
-    g.bindTexture(g.TEXTURE_2D, T.scroll); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, B.n, B.n, 0, g.RGBA, g.FLOAT, B.px);
-    const spinePx = new Float32Array(4 * SPINE_N);
-    for (let i = 0; i < SPINE_N; i++) spinePx.set(frontAt(i / (SPINE_N - 1)), 4 * i);
-    g.bindTexture(g.TEXTURE_2D, T.spine); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, SPINE_N, 1, 0, g.RGBA, g.FLOAT, spinePx);
+    fillScrollTextures(g, T.scroll, T.spine);
     under.parentElement.insertBefore(cv, under.nextSibling);
     fence = createGpuFenceTracker(g);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; cellStamp = null; was = null; if (fence) fence.onContextLost(); });
@@ -577,23 +623,6 @@ export function createBallPainter(under) {
         ? (o.shutter >= 1 ? (o.at - was.at) / 1000 : Math.min((o.at - was.at) / 1000, o.shutter / 60))
         : 0;
   }
-  /** What each kind of copy shows now: its ink, between which two parts of the band it is full, and the cuts there. */
-  function packKinds(o) {
-    const N = o.kinds.length;
-    if (!kBuf || kBuf.length !== 20 * N) kBuf = new Float32Array(20 * N);
-    const k = kBuf;
-    for (let v = 0; v < N; v++) {
-      const c = o.kinds[v], [f0, f1] = o.still ? [0, 1] : fillSpan(c.ph), none = !(f1 - f0 > 1e-6);
-      const q0 = frontAt(f0), q1 = frontAt(f1), b = 20 * v;
-      k[b] = c.ink[0]; k[b + 1] = c.ink[1]; k[b + 2] = c.ink[2]; k[b + 3] = f0 > 0 ? f0 : -1;
-      k[b + 4] = none ? -2 : f1 < 1 ? f1 : 2;
-      k[b + 5] = lightIn(c.ink[0]); k[b + 6] = lightIn(c.ink[1]); k[b + 7] = lightIn(c.ink[2]);
-      k[b + 8] = q0[0]; k[b + 9] = q0[1]; k[b + 10] = q0[2]; k[b + 11] = q0[3];
-      k[b + 12] = q1[0]; k[b + 13] = q1[1]; k[b + 14] = q1[2]; k[b + 15] = q1[3];
-      k[b + 16] = o.still ? 0.5 : c.ph; k[b + 17] = !o.still && c.back ? 1 : 0; k[b + 18] = 0; k[b + 19] = 0;
-    }
-    return k;
-  }
   /** The cell at this moment and its halves down to one point, on unit 4. true where it had to be drawn: the cell's picture is kept while the
    *  kinds, theme and ground are unchanged (every frame of still Scrolls, and paused Clocks). */
   function drawCell(o, k, dPhi, backA) {
@@ -688,7 +717,7 @@ export function createBallPainter(under) {
       activeFront = true;
     }
     const cellDPhi = !far && activeFront ? dPhi : 0, cellBackA = cellDPhi > 0 ? openPhi * (1 + soft) : 0;
-    const newCell = drawCell(o, packKinds(o), cellDPhi, cellBackA);
+    const newCell = drawCell(o, (kBuf = packKinds(o.kinds, o.still, kBuf)), cellDPhi, cellBackA);
     // (where it begins, its middle and its end; a picture that stands has all three here)
     const n = cut.light.length, from = far ? cut.at[0] : 0, to = far ? cut.at[n] : 0;
     placeBall(now, from, to);

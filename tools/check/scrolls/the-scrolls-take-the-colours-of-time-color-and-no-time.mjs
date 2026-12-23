@@ -9,6 +9,7 @@ section('his note of Sat 12 Dec 2026, 22:00 ("the scrolls view should have the c
   for (const [sig, chart] of [['442', ''], ['*632', ''], ['332', 'lambert'], ['*532', ''], ['3333', ''], ['*23i', ''], ['*3.', ''], ['*8.', ''], ['ii', ''], ['2*i', 'ring']]) {
     const { ctx, page: P } = await openBare(desk, `k=${sig}&print=scrolls&marks=0${chart ? '&chart=' + chart : ''}`);
     await rest(P);
+    await P.evaluate(() => window.orbiflow.waitShaders()); await waitFrames(P, 3);      // (a hyperbolic surface's own painter is there by then: clocks-fold-gl.js)
     const say = () => P.evaluate(() => { const c = window.orbiflow.clocks(), t = window.orbiflow.tc(), s = window.orbiflow.state(); return { print: s.print, drawn: c.drawn, at: c.at.map((q) => [q.x, q.y, q.px]), inks: new Set(c.classes.map((k) => k.colour)).size, full: c.classes.every((k) => k.phase === 0.5), text: t.text, problem: t.info.problem || '', tabs: [...document.querySelectorAll('#tc-pop [role="tab"]')].map((b) => b.textContent.trim()).join(' '), name: document.getElementById('print-tc').getAttribute('aria-label'), link: (s.address.match(/tc=([^&]*)/) || [])[1] || '' }; });
     const a = await say();
     await P.click('#print-tc'); await waitFrames(P, 6);
