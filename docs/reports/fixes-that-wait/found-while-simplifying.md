@@ -6,8 +6,8 @@ on the way. All of them stood on main `9b665006`, from before that work. Each "W
 in the file it stands in since that work. The ones he would notice first stand in front; a fault keeps its number.
 
 **On Tue 22 Dec 2026 most of them were mended.** Such an entry opens with **Mended**, the commit and what was found on the way, and the rest of it stands as it was
-written. What still stands: fs-5 and section 11, which want his word; fs-9; fs-15, fs-18, fs-20, fs-21, fs-23, fs-25 to fs-27 and fs-29, which nobody has taken up; and two
-that were met while the others were mended, fs-39 and fs-40. fs-12 had nothing to gain and fs-28 is right as it is.
+written. What still stands: fs-5 and section 11, which want his word; fs-9; fs-15, fs-18, fs-20, fs-21, fs-23, fs-25 to fs-27 and fs-29, which nobody has taken up; and four
+that were met while the others were mended, fs-39 to fs-42. fs-12 had nothing to gain and fs-28 is right as it is.
 
 **How they were found, and what was not tried.** By twins (the old code beside the new one over the same input), by reading,
 and by a scripted hand on the built page in headless Chromium. On the night after, a last reader tried each of them again on
@@ -72,7 +72,7 @@ a copy with the change in it, run once and thrown away. Nothing ran on his iPads
   were gone back to wherever the pointer, a hand or Play had taken the picture since. The steps are exact now and nothing is kept: no jump in the disc and in the band, the place under the pointer stays to 0.01 px in every chart, also where
   one camera takes over from the other (the rest of the picture moves there by 0.1 to 2.4 px; Klein's disc: fs-39), and straight in and out again the picture is where it was, to 0.01 px, in the band to 0.3.
 - **And a hand** in that picture, by the rim, `727d129a`: two fingers on a trackpad moved `*642` at 27 times by 120 px for 9, the other way, and on Klein's disc and in the band by thousands, a coast after a flick as much; a drag in the band ran 1500 px from the finger in 90, and in
-  the half-plane the picture stood still. Every hand is the way of one place over the screen now, in all four charts.
+  the half-plane the picture stood still. Every hand is the way of one place over the screen now, in all four charts. The Clocks and the Scrolls were smeared there besides, under a hand: they were exposed along the plain disc's way (`14e9ef36`).
 - **Stands:** since `43d294f6` (Fri 18 Dec), which made the zoom of the hyperbolic plane endless.
 - **Where:** `leaveDeep`, src/page-charts.js, a step of `setChart`: it hands `exitDeepToChart` (src/hyp-deep-zoom.js) the deep camera with its
   zoom held at 16 and its lengths as they were.
@@ -170,7 +170,7 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
   `updateCuspVisibility` (src/fluid-gl-cusps.js; the call is in `keepStaticUv`, src/fluid-display-hyp-uv.js) asks `frame.activeMovingTouch ? 9 : 15` for the side of its grid of probes. The frame's record has never had
   that field (it has `movingTouch`; the engine's flag is `ctx.activeMovingTouch`), so the answer is 15 at every frame, since before 11 Dec. The probes are the
   script's, on surfaces with cusps. **Change:** ask `ctx.activeMovingTouch`; the coarser grid may lose a small cusp at the rim for a frame, so look at one.
-- **fs-13** (**mended** Tue 22 Dec, `285b2073`. The window's own step was held already; what went on was its filling, two a frame, 1.1 million texels on a laptop or a tablet and 0.3 million on a phone. None now while it is out of sight, and one before it is seen again. The time was not measured on a card)**: a fast Play on the sphere never lets go of the finer window of a zoom.** `syncSphereWindow` (src/fluid-display-sphere.js) goes by the way of the last exposure
+- **fs-13** (**mended** Tue 22 Dec, `285b2073`. The window's own step was held already; what went on was its filling, two a frame, 1.1 million texels on a laptop or a tablet and 0.3 million on a phone. None now while it is out of sight, and one before it is seen again. On the mini's card a frame makes 35 draws where it made 37, and its time, some 6 ms, is the same within the noise)**: a fast Play on the sphere never lets go of the finer window of a zoom.** `syncSphereWindow` (src/fluid-display-sphere.js) goes by the way of the last exposure
   (`ctx.lastFlowTaps`), and the frame has set that to null before it asks (`countFrame`, src/fluid-gl-frame.js). So the rule `playShutSuppress` of `c16db4f1` (Sat 12 Dec), for an exposure over 6.5 px long, has
   never held. The window's share in the picture does fade; what the rule was to spare is the work on a window that nothing shows. **Change:** read the way before it is
   cleared; measure what the window costs under Play.
@@ -243,6 +243,11 @@ By reading, and by the walks of the new code beside the old; nobody has seen the
   inner camera of Klein's disc wants two scales, one towards the rim and one along it, in src/hyp-deep-zoom.js and in the shaders' copy of it (`DEEP_H_FUNCS_GLSL`). **Effort:** M. Klein's disc stands under "more" in the list of views.
 - **fs-40, by reading: another chart chosen after a zoom about the pointer opens on the old chart's own middle**, not on what stood in the middle of the picture, as long as the zoom is under 16 (`setChart`, src/page-charts.js: `disc.setViewOffset(0, 0)`).
   Past 16 times it opens on what stood there, since fs-3. **Change:** the same for the picture's offset, by `deepMiddle`'s way. **Changes the picture:** yes, at each change of chart after such a zoom, so he should have asked for it. **Effort:** S.
+- **fs-41: `print=commas` in the disc stands beside its own lines on a wide window** (the second reading, Tue 22 Dec): its ink is laid in the middle of the whole window, its cells and lines in the middle of what the card leaves free. On clean main too, at his
+  laptop's and iPad's sizes, since the charts moved beside the controls (`c2901263`, Wed 16 Dec). **Where:** the pane's own canvas goes by `cx: W / 2` (src/vendor/motion/pattern-ext.js), the page's by `fitWidth` (src/disc.js). The Commas left the list of prints, so only an address
+  opens them. **Change:** hand the pane the middle that the disc has, its offset of a zoom about the pointer with it. **Effort:** S to M.
+- **fs-42: without WebGL2 the Pinwheels of `332` and `532` paint the whole globe in their colour** (the second reading, Tue 22 Dec), on clean main too: a figure cut by the limb is closed the long way round it (`traceS2` with `addLimbArc`, src/disc-paint-sphere.js), it seems. fs-10's
+  dark edge shows there as a dark figure on a coloured ball. **Effort:** S. A browser without WebGL2 only.
 
 ## 11. One question, two answers
 
