@@ -307,6 +307,9 @@ export const MERCATOR = {
   reach: 3.3,
   span: 9.7,
   readAt: 9,
+  /** ... and how far up and down: 80 degrees of latitude. Past them the poles only grow, and on an upright phone they are
+   *  half of the picture. */
+  readTo: 2.44,
   half: null,
   at: (i) => [i * TAU, 0],
   near: (x) => [Math.round(x / TAU), 0],

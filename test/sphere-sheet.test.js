@@ -20,6 +20,7 @@ import { buildClocks, SCROLLS } from '../src/clocks.js';
 import { liftInSquare } from '../src/clocks-square.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { createDrawInk } from '../src/draw-ink.js';
+import { computeViewportPptGrid } from '../src/fluid-ppt.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 let seed = 20261213;
@@ -307,5 +308,24 @@ test('a line he drew goes on over the edge of a copy of the ball and round a kno
       }
     }
     assert.ok(laid > 2000 && torn === 0 && long === 0, `${chart}: of ${laid} lines ${torn} are torn, and ${long} stretches leap`);
+  }
+});
+
+// (Tue 22 Dec 2026: on an upright phone half of the strip's picture is its two poles, which are one texel of the ball spread
+// over hundreds of px. Read with the rest they made the Jets on it 28 to 49 px a texel, and the page's telemetry, and the daily
+// page made from it, would have had every minute on the strip as a blurry one)
+// (Peirce's square is the measure where a knot of its stands in the middle: at five places by five, what it reads elsewhere goes
+// from 1.4 to 3 with the place where one of the twenty-five falls)
+test('the page tells the sharpness of the two maps by where they have a pattern: at every screen of his no worse than Peirce\'s square by a knot, to a tenth', () => {
+  const read = (chart, d, pan = [0, 0], zoom = 1) => computeViewportPptGrid({ kind: 'S' }, chart, { W: d.viewport.width, H: d.viewport.height, zoom, dpr: d.dpr, dyeRes: 1024, dyeFaceRes: 512, peircePan: pan, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
+  for (const d of DEVICES) for (const zoom of [1, 1.3]) {
+    const knot = (chart) => read(chart, d, [-sheetOf(chart).half[0] / 2, 0], zoom), square = knot('peirce'), lee = knot('lee');
+    for (const [name, m] of [['Mercator', read('mercator', d, [0, 0], zoom)], ['Lee', read('lee', d, [0, 0], zoom)], ['a knot of Lee', lee]]) {
+      assert.ok(m.worstPpt <= 1.1 * square.worstPpt && m.dyeFootprintCssPx <= 1.1 * square.dyeFootprintCssPx, `${name}, ${d.id} at ${zoom}: ${m.worstPpt.toFixed(1)} px a texel, ${square.worstPpt.toFixed(1)} by a knot of Peirce's`);
+    }
+    assert.ok(lee.centerPpt > 5 * read('lee', d, [0, 0], zoom).centerPpt, `${d.id} at ${zoom}: a knot in the middle is told as one`);
+    // the strip slid up to its end: its places are on the picture, and within 80 degrees
+    const up = read('mercator', d, [0, 2.2], zoom), G = sphereChartGeom('mercator', d.viewport.width, d.viewport.height, [0, 2.2], zoom);
+    assert.ok(up.samples.length === 81 && up.samples.every((q) => q.sy >= 0 && q.sy <= d.viewport.height && Math.abs(Math.asin(unprojectSphere(G, q.sx, q.sy).p[1])) < 80.2 * Math.PI / 180), `${d.id} at ${zoom}, slid up: read where there is a pattern`);
   }
 });

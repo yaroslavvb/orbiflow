@@ -273,19 +273,23 @@ function gridOf(opts, side = 5) {
 
 // The sphere's: over the globe's face or the picture's plane, by its chart. (Lee's triangle and Mercator's strip are read at
 // nine places by nine: by a knot of Lee's the ball is spread without bound, and where one of five by five places fell by one
-// the page called the whole picture blurry for it. sphere-sheet.js, `readAt`)
+// the page called the whole picture blurry for it. sphere-sheet.js, `readAt`. A place by a knot counts as ten times the
+// sheet's even scale at the most, which is where Peirce's formula is cut off; and the strip is read no farther than `readTo`:
+// with its poles in it, a phone's picture at rest was 28 to 49 px a texel, and every minute on it a blurry one)
 function spherePptGrid(chart, opts) {
   const { W, H, zoom, dpr, dyeRes, gridN } = gridOf(opts, (sheetOf(chart) || {}).readAt);
   const samples = [];
   const Gs = sphereChartGeom(chart, W, H, opts.peircePan || null, zoom, opts.fitW || W);
   const texRad = 2.0 / dyeRes;
+  const sheet = sheetOf(Gs.chartId), most = sheet && sheet.readAt ? 10 * sheet.evenScale * Gs.S : Infinity;
+  const mid = Gs.cy - Gs.S * Gs.oy, far = sheet && sheet.readTo ? sheet.readTo * Gs.S : Infinity, top = Math.max(0, mid - far), foot = Math.min(H, mid + far);
   const scChild = opts.sphereChild && opts.sphereChild.active && opts.sphereChild.halfR > 0 && opts.sphereChild.dyeRes > 0
     ? opts.sphereChild
     : null;
   const spacing = opts.dyeFaceRes > 0 ? [] : null;
   const inverse = scChild || spacing ? screenToWorld(opts.view) : null;
   const evalSpherePt = (pScr) => {
-    const scale = sphereScaleAt(Gs, pScr);
+    const scale = Math.min(most, sphereScaleAt(Gs, pScr));
     const parentPpt = texRad * scale * dpr;
     if (!inverse) return parentPpt;
     const pWorld = apply3(inverse, pScr);
@@ -317,7 +321,6 @@ function spherePptGrid(chart, opts) {
     return parentPpt;
   };
 
-  const sheet = sheetOf(Gs.chartId);
   const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : [0, 0, 1];
   const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
   const centerSpacing = spacing?.pop();
@@ -340,7 +343,7 @@ function spherePptGrid(chart, opts) {
           p = [s * ux, s * uy, 1 - 2 * r2];
         }
       } else {
-        sy = ((iy + 0.5) / gridN) * H; sx = ((ix + 0.5) / gridN) * W;
+        sy = top + ((iy + 0.5) / gridN) * (foot - top); sx = ((ix + 0.5) / gridN) * W;
         if (Gs.chartId === STEREO_ID) {
           const u = (sx - Gs.cx) / Gs.S, v = -(sy - Gs.cy) / Gs.S, r2 = u * u + v * v, inv = 1 / (1 + r2);
           p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
