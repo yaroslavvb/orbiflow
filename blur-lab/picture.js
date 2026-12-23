@@ -1,28 +1,31 @@
 // From the ink to the screen: the fluid, one sharp picture of it as light, and a shutter over that picture.
 //
 // A shutter reads the sharp picture along the way that the pattern came. A point that stood at this pixel a while ago
-// has gone on since, and is now somewhere else in the same picture. So one drawing serves every moment.
+// has gone on since, and is now somewhere else in the same picture. So one drawing serves every moment. It is wider than
+// the window by as far as these ways lead out of it.
 //
 // Each side is exposed onto its part of a board when it gets a picture. The board goes to the screen at every refresh,
 // with the dots on it, which are never blurred.
 import { compute } from '../mini/compute.js';
 import jets from '../mini/prints/jets.js';
 import { gpu } from '../mini/render/gpu.js';
-import { joined, wayOf } from './flow.js';
+import { bleedOf } from './aim.js';
+import { wayOf } from './flow.js';
 import { momentsFor } from './shutter.js';
 
 const most = 16; // taps in a pass. A long smear takes two passes, and has up to 256 moments.
 const spots = 7; // dots to look at
+const widest = 2.5; // the sharp picture is not more than this times the window
 
 // The lens is in CSS pixels, y down. In the conformal picture it has its center at the origin, and there the plane
-// has half the usual scale. A spot is a place in a texture.
+// has half the usual scale. A spot is a place in a texture, which goes beyond the window by its bleed.
 const lensGLSL = `
-  uniform vec2 size;
+  uniform vec2 size, bleed;
   uniform vec3 lens;
   uniform float dpr;
   const float HALF = curvature < 0. ? 1. : .5;
-  vec2 through(vec2 spot) { return (vec2(spot.x,1.-spot.y)*size-lens.xy)*vec2(1.,-1.)/lens.z*HALF; }
-  vec2 onto(vec2 w) { vec2 at = (lens.xy+w*vec2(1.,-1.)*lens.z/HALF)/size; return vec2(at.x,1.-at.y); }
+  vec2 pixelAt(vec2 spot) { return vec2(spot.x,1.-spot.y)*(size+2.*bleed)-bleed-lens.xy; }
+  vec2 through(vec2 spot) { return pixelAt(spot)*vec2(1.,-1.)/lens.z*HALF; }
   // The view stands in one copy of the cell.
   uniform vec4 camera, copy;
   vec4 stood(vec2 w) { return after(camera,copy.w,vec4(1.,0.,w)/sqrt(max(1e-6,1.+curvature*dot(w,w)))); }`;
@@ -79,8 +82,8 @@ const shutterGLSL = `
   uniform float stretch, soft;     // how long the smear is in steps, and how much of a step its ends fade
   uniform float centre;            // where it begins, as a part of its length
   uniform float gap, layer, slack;
-  uniform int taps, inner, last, alike;
-  uniform vec4 home;               // from the cell to the view
+  uniform int taps, last, cut;
+  uniform vec2 around;             // the bleed of the pictures
 
   vec2 to(int i, vec2 w) {
     vec2 low = times(way[2*i+1].xy,w)+way[2*i+1].zw;
@@ -99,68 +102,44 @@ const shutterGLSL = `
     x -= 2.;
     return far*vec4(1.,x,x*x,x*x*x);
   }
-  vec3 still;
-  vec3 smear(sampler2D picture, float from, float open, int n) {
-    float skip = open/float(n), fade = max(1e-6,open*soft/(1.+soft));
+  vec3 smear(float from, float open, vec3 still) {
+    float skip = open/float(taps), fade = max(1e-6,open*soft/(1.+soft));
     vec4 sum = vec4(0.);
     vec2 before = place(from-.5*skip);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < taps; i++) {
       float t = (float(i)+.5)*skip, share = min(1.,min(t,open-t)/fade);
       vec2 spot = place(from+t);
-      if (alike == 0) {
-        // What comes in from beyond the window is not in the picture, and the rest has to do. A tap that comes near the
-        // edge counts less and less, or its neighbors would show as a comb there.
+      if (cut == 1) {
+        // Some ways go beyond all that is drawn, and there the rest has to do. A tap that comes near the edge counts
+        // less and less, or its neighbors would show as a comb there.
         vec2 left = min(spot,1.-spot)/max(abs(spot-before),1e-5);
         share *= clamp(min(left.x,left.y),0.,1.);
       }
-      sum += share*vec4(textureLod(picture,spot,0.).rgb,1.);
+      sum += share*vec4(textureLod(light,spot,0.).rgb,1.);
       before = spot;
     }
     return sum.a > 1e-3 ? sum.rgb/sum.a : still;
   }
-  bool inside(vec2 spot) { vec2 edge = .75/(size*dpr); return spot == clamp(spot,edge,1.-edge); }
   // From the conformal picture to places in a texture.
   mat4x2 onto(mat4x2 m) {
-    vec2 scale = lens.z/HALF/size;
-    return mat4x2(onto(m[0]),m[1]*scale,m[2]*scale,m[3]*scale);
+    vec2 all = size+2.*around, scale = lens.z/HALF/all, at = (lens.xy+around)/all;
+    m = mat4x2(m[0]*scale,m[1]*scale,m[2]*scale,m[3]*scale);
+    m[0] += vec2(at.x,1.-at.y);
+    return m;
   }
 
   void main() {
-    if (beyond(vec2(uv.x,1.-uv.y)*size-lens.xy,slack)) discard;
+    if (beyond(pixelAt(uv),slack)) discard;
     vec2 w = through(uv);
     near = cubic(0,w);
     far = cubic(4,w);
     // The way over one step, in pixels, says how long this place is exposed.
     float pace = 2.*length(near[1]+near[3])*lens.z/HALF;
     float open = stretch*max(0.,1.-gap/max(pace,1e-3)), reach = open*pace*dpr, from = centre*open;
-    vec2 middle = place(from+.5*open);
-    mat4x2 one = near, two = far;
     near = onto(near);
     far = onto(far);
-    still = textureLod(sharp,onto(middle),0.).rgb;
-    vec3 mean = still;
-    if (reach > .2) {
-      if (alike == 0 || inside(onto(middle)) && inside(place(from)) && inside(place(from+open))) mean = smear(light,from,open,taps);
-      else {
-        // A way that leaves the screen has a twin in the copy of the cell round the middle of the view, and
-        // the whole of it is read there. What the first pass did there goes another way, so do that here too.
-        vec4 fresh = here, twin = stood(middle);
-        float edge;
-        fold(twin,fresh,edge);
-        twin = after(home,copy.w,twin);
-        twin /= length(twin.xy);
-        vec2 turn = times(twin.xy,twin.xy), flip = vec2(1.,fresh.w < 0. ? -1. : 1.);
-        for (int i = 0; i < 4; i++) {
-          vec2 shift = i > 0 ? vec2(0.) : middle, more = i > 0 ? vec2(0.) : times(twin.zw,twin.xy);
-          near[i] = times(turn,(one[i]-shift)*flip)+more;
-          far[i] = times(turn,(two[i]-shift)*flip)+more;
-        }
-        near = onto(near);
-        far = onto(far);
-        mean = smear(sharp,from,open,taps*inner);
-      }
-      mean = mix(still,mean,smoothstep(.2,1.2,reach));
-    }
+    vec3 still = textureLod(sharp,place(from+.5*open),0.).rgb, mean = still;
+    if (reach > .2) mean = mix(still,smear(from,open,still),smoothstep(.2,1.2,reach));
     mean = mix(mean,still,layer);
     result = last == 1 ? inked(mean) : vec4(mean,1.);
   }`;
@@ -231,6 +210,8 @@ export function painter(canvas) {
   let shown; // the surface, its fluid and the passes made for it
   let ink;
   let sheets = {};
+  let bleed = [0, 0]; // how far the sharp picture goes beyond the window, in device pixels
+  let cut = false; // whether some ways go further than that
 
   /** Take up a surface. Its fluid starts anew. */
   function show(scene, tc) {
@@ -240,8 +221,6 @@ export function painter(canvas) {
       const looking = scene.glsl + lensGLSL;
       const next = {
         ...{ scene, memory, passes },
-        // On the plane any copy of the cell can stand for another, unless they differ in color or time.
-        alike: !scene.G.curvature && tc.n * tc.m === 1,
         fluid: jets.create(memory, scene, run, tc),
         sharp: passes.pass(looking + sharpGLSL.replace('PRINT', jets.glsl), constants),
         shutter: passes.pass(looking + shutterGLSL, constants),
@@ -262,61 +241,76 @@ export function painter(canvas) {
     if (canvas.width === width && canvas.height === height) return;
     [canvas.width, canvas.height] = [width, height];
     for (const field of Object.values(sheets)) field.release();
-    sheets = {};
+    [sheets, bleed] = [{}, [0, 0]];
   }
   const sheet = (name, format = 'SRGB8_ALPHA8') => (sheets[name] ??= view.field(canvas.width, canvas.height, { format }));
+  const wide = (name) => (sheets[name] ??= view.field(canvas.width + 2 * bleed[0], canvas.height + 2 * bleed[1], { format: 'SRGB8_ALPHA8' }));
 
   /** Let the ink go on for so many seconds. */
   function flow(delta, { lens, dpr }) {
     ink = shown.fluid.advance({ delta, view: { paused: false }, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
   }
   const looking = ({ size, dpr, lens, pose }) => ({ size, dpr, lens, camera: shown.scene.G.spinor(pose.matrix), copy: pose.copy });
+  const inPixels = (size) => [(bleed[0] * size[0]) / canvas.width, (bleed[1] * size[1]) / canvas.height];
 
-  /** Draw the sharp picture of a view. */
-  function sharp(look, lines) {
+  /** Draw the sharp picture of a view, and as much around it as these shutters will read. */
+  function sharp(look, lines, shutters) {
     const { grid, solved, ...held } = ink;
-    shown.sharp(sheet('sharp'), { ...held, ...looking(look), lines: +lines });
+    const full = [canvas.width, canvas.height];
+    const wants = shutters.map((how) => bleedOf(how, look));
+    let need = full.map((n, i) => (n / look.size[i]) * Math.max(...wants.map((want) => want[i])));
+    const isLarge = (bleed) => bleed.reduce((area, n, i) => area * (1 + (2 * n) / full[i]), 1) > widest;
+    cut = isLarge(need);
+    while (isLarge(need)) need = need.map((n) => 0.95 * n);
+    if (need.some((n, i) => n > bleed[i])) {
+      // It gets no smaller again if it need not, for a hand is now fast and now slow.
+      const both = need.map((n, i) => Math.max(n, bleed[i]));
+      bleed = (isLarge(both) ? need : both).map((n) => 64 * Math.ceil(n / 64));
+      for (const name of ['sharp', 'spread']) {
+        sheets[name]?.release();
+        delete sheets[name];
+      }
+    }
+    // Only what is needed is drawn, unless it is too little.
+    need = cut ? bleed : need.map(Math.ceil);
+    gl.scissor(bleed[0] - need[0], bleed[1] - need[1], full[0] + 2 * need[0], full[1] + 2 * need[1]);
+    within(() => shown.sharp(wide('sharp'), { ...held, ...looking(look), bleed: inPixels(look.size), lines: +lines }));
+  }
+  function within(draw) {
+    gl.enable(gl.SCISSOR_TEST);
+    draw();
+    gl.disable(gl.SCISSOR_TEST);
   }
 
-  // Where a place is now that stood here at each of eight moments, past an eye. `lead` is how many steps before now the
-  // eye was here: none, or half a step after it in a picture made ahead.
-  const thirds = [0, 1 / 3, 2 / 3, 1];
-  function moments({ own, now, before }, round, lead = 0) {
-    const back = wayOf(own, lead);
-    const steps = round
-      ? [-1, 0].map((from) => thirds.map((t) => joined(back, wayOf(now, from + t))))
-      : [thirds.map((t) => wayOf(now, t)), thirds.map((t) => joined(wayOf(now), wayOf(before, t)))];
-    return steps.flat(2);
-  }
+  // The ways to eight moments, four over one step and four over the next.
+  const eight = (came, first) => [0, 1].flatMap((step) => [0, 1, 2, 3].flatMap((i) => came(first + step + i / 3)));
 
   /** Expose it onto the board, or into light for a retina. `how` is a shutter as aim.js sets it. */
   function expose(look, how, { seam, light }) {
-    const { ahead, length, soft, gap, layer, crisp, reach, whole, eye } = how;
-    const { G } = shown.scene;
+    const { ahead, stretch, soft, gap, layer, crisp, reach, whole, eye } = how;
     const taps = Math.min(most, how.moments);
     const inner = Math.min(most, Math.ceil(how.moments / taps));
-    const stretch = length * (1 + soft);
-    const values = {
-      ...looking(look),
-      ...{ gap, seam, inner, sharp: sheet('sharp'), home: G.spinor(G.inverse(look.pose.matrix)) },
-      alike: +shown.alike,
-    };
+    const around = inPixels(look.size);
+    const values = { ...looking(look), gap, seam, around, cut: +cut, sharp: wide('sharp') };
     // The first pass spreads the light of each place over the gap between two taps of the second.
     if (inner > 1)
-      shown.shutter(sheet('spread'), {
-        ...{ ...values, light: values.sharp, taps: inner, inner: 1, last: 0, layer: 0, slack: reach + whole / 2 + 2 },
-        ...{ way: moments(how, true), first: -1, centre: -0.5, stretch: stretch / taps, soft: 0 },
-      });
+      within(() =>
+        shown.shutter(wide('spread'), {
+          ...{ ...values, light: values.sharp, bleed: around, taps: inner, last: 0, layer: 0, slack: reach + whole / 2 + 2 },
+          ...{ way: eight((t) => wayOf(how.now, t), -1), first: -1, centre: -0.5, stretch: stretch / taps, soft: 0 },
+        }),
+      );
     const place = light ? sheet('shown') : sheet('board', 'RGBA8');
     const edge = crisp ? Math.hypot(...eye) + 2 : 0;
     shown.shutter(crisp ? sheet('smeared', 'RGBA16F') : place, {
-      ...{ ...values, light: inner > 1 ? sheet('spread') : values.sharp, taps, layer, slack: edge, last: +(!light && !crisp) },
-      ...{ way: moments(how, ahead, -0.5), first: ahead ? -1 : 0, centre: ahead ? -0.5 : 0, stretch, soft },
+      ...{ ...values, light: inner > 1 ? wide('spread') : values.sharp, bleed: [0, 0], taps, layer, slack: edge },
+      ...{ way: eight(how.came, ahead ? -1 : 0), first: ahead ? -1 : 0, centre: how.centre, stretch, soft },
+      last: +(!light && !crisp),
     });
     if (!crisp) return;
     const [x, y] = [eye[0] / look.size[0] / 2, eye[1] / look.size[1] / 2];
     // A smeared picture needs fewer moments than a sharp one.
-    const n = Math.min(64, momentsFor(length < 1 || layer || gap ? edge : edge / 4));
+    const n = Math.min(64, momentsFor(stretch < 1 || layer || gap ? edge : edge / 4));
     crispen(place, { light: sheets.smeared, way: [-x, y, x, -y], taps: n, crisp, seam, size: look.size, lens: look.lens, last: +!light });
   }
   /** Put the board on the screen, with dots at [x, y, strength]. */

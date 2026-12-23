@@ -2,7 +2,7 @@
 // The pictures of every shutter against the right ones: the mean of hundreds of sharp pictures, each of the pattern at
 // its own moment. It needs a graphics card, so it is run by hand after a change of picture.js, aim.js or flow.js.
 //
-//   node blur-lab/check/frames.mjs          the errors, and what fails
+//   node blur-lab/check/frames.mjs          the errors, and what fails. With --all every motion from every place
 //   node blur-lab/check/frames.mjs --cost   what each shutter costs the card here
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,9 +36,15 @@ const cases = {
     { kind: 'spin', px: 25, blur: 1, follow: 1 },
   ],
 };
+// The camera stands another way in each browser. The cell round the middle fits in the window from the first place alone.
+const views = {
+  '*632': [{}, { turn: 0.31, go: [130, 60] }, { zoom: 2.5, turn: -0.8, go: [-90, 200] }],
+  '*642': [{}, { zoom: 3, turn: 0.4, go: [60, -20] }],
+};
 // Of 255. The disc is allowed more, because a dot is drawn anew at another size wherever it comes to be, and a smear
-// reads all of its way from one drawing. More moments do not make that less.
-const allowed = { '*632': [1, 5.5], '*642': [1.6, 8] };
+// reads all of its way from one drawing. More moments do not make that less. By hand the first pass goes by the newest
+// step alone, and here the one before it was much slower.
+const allowed = { '*632': [1, 5.5], '*642': [1.6, 8], hand: [2, 11] };
 const costs = [
   { px: 25, blur: 0, sharp: true },
   { px: 25, blur: 0 },
@@ -59,31 +65,34 @@ const args = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu
 const named = (it) => Object.entries(it).map(([key, value]) => key + ' ' + value).join(', ');
 let bad = 0;
 /** A browser of its own for a surface, which gives a part of the work to another core. */
-async function run(sig, size, work) {
+async function run(sig, size, work, seen) {
   const browser = await chromium.launch({ headless: true, executablePath: resolveChromeBin(), args });
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('ERROR', e.message, bad++));
   await page.goto(origin);
   await page.waitForFunction(() => window.check);
-  await page.evaluate(([sig, size]) => check.open(sig, size, 2), [sig, size]);
+  await page.evaluate(([sig, size, seen]) => check.open(sig, size, 2, seen), [sig, size, seen]);
   await work(page);
   await browser.close();
 }
 const inside = [900, 560, 240, 180]; // beside the middle, where everything moves
-const edge = [1560, 940, 200, 180]; // in a corner of the window, where a way comes in from outside
+const corners = [[0, 0], [1600, 0], [0, 1100], [1600, 1100]].map((at) => [...at, 200, 180]); // where ways lead out of it
 
-async function compare(sig, list) {
-  await run(sig, [900, 640], async (page) => {
-    for (const it of list)
-      for (const crop of sig === '*632' && !it.follow && !it.crisp ? [inside, edge] : [inside]) {
+async function compare(sig, seen, list) {
+  const work = async (page) => {
+    for (const [i, it] of list.entries())
+      // (What an eye that follows sees beside the window is not on the canvas to be read.)
+      for (const crop of it.follow || it.crisp ? [inside] : [inside, corners[i % 4]]) {
         const count = Math.round(Math.max(100, Math.min(400, 2 * it.px * (it.blur + 1))));
         const { rms, most, moments, reach } = await page.evaluate(([it, crop, n]) => check.compare(it, crop, n), [it, crop, count]);
-        const fails = !(rms < allowed[sig][0] && most < allowed[sig][1]);
+        const [mean, top] = allowed[it.hand ? 'hand' : sig];
+        const fails = !(rms < mean && most < top);
         bad += fails;
-        const where = crop === edge ? 'corner' : 'inside';
-        console.log(`${fails ? '✗' : ' '} ${sig} ${where} ${named(it).padEnd(44)} rms ${rms.toFixed(2)}, 99 in 100 under ${most.toFixed(1)} (${moments} moments over ${reach.toFixed(0)} px)`);
+        const where = `${sig} ${seen.zoom ? '×' + seen.zoom : seen.turn ? 'turned' : ''}`.padEnd(12) + (crop === inside ? 'inside' : 'corner');
+        console.log(`${fails ? '✗' : ' '} ${where} ${named(it).padEnd(44)} rms ${rms.toFixed(2)}, 99 in 100 under ${most.toFixed(1)} (${moments} moments over ${reach.toFixed(0)} px)`);
       }
-  });
+  };
+  await run(sig, [900, 640], work, seen);
 }
 if (process.argv.includes('--cost')) {
   for (const sig of Object.keys(cases))
@@ -94,9 +103,10 @@ if (process.argv.includes('--cost')) {
       }
     });
 } else {
-  const [flat, disc] = Object.values(cases);
-  const part = (i) => flat.filter((_, j) => j % 3 === i);
-  await Promise.all([compare('*632', part(0)), compare('*632', part(1)), compare('*632', part(2)), compare('*642', disc)]);
+  // On the plane a view takes every third of the motions, or all of them with --all. The disc has few of them.
+  const every = process.argv.includes('--all') ? 1 : 3;
+  const part = (sig, i) => (sig === '*642' ? cases[sig] : cases[sig].filter((_, j) => j % every === i % every));
+  await Promise.all(Object.entries(views).flatMap(([sig, all]) => all.map((seen, i) => compare(sig, seen, part(sig, i)))));
   console.log(bad ? bad + ' wrong' : 'All as they should be.');
 }
 server.close();

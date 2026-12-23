@@ -213,8 +213,9 @@ export function stage(canvas, state, { tell, foot, curves }) {
     });
     const work = watch.time(() => {
       paint.flow(filling === head ? 2 : flows ? gone / hz : 0, look);
-      if (due.length) paint.sharp(seen(), state.lines);
-      for (const side of due) paint.expose(seen(), aimed(side, leads, held), { seam: seam(side) });
+      const shutters = due.map((side) => aimed(side, leads, held));
+      if (due.length) paint.sharp(seen(), state.lines, shutters);
+      due.forEach((side, i) => paint.expose(seen(), shutters[i], { seam: seam(side) }));
       paint.present(look, dots(leads || !state.playing ? 0 : 0.5));
     });
     stale = false;
@@ -251,7 +252,10 @@ export function stage(canvas, state, { tell, foot, curves }) {
   }
 
   function book(picture) {
-    if (room.observe(picture)) fit();
+    if (room.observe(picture, picture.beat.drawHz)) {
+      fit();
+      meter.clear(); // what came late at another size says nothing about this one
+    }
     const { skips, fps, work, now } = picture;
     tell({ report: { hz, best: best(hz, now), skips, fps, ms: work.ms, scale: room.scale() } });
   }

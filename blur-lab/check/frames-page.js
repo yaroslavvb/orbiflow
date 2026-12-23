@@ -13,16 +13,19 @@ const { gl } = paint;
 const paths = motion(1);
 let look, k;
 
-function open(sig, size, dpr) {
+/** A surface, seen from its opening after a turn in half turns and a slide in pixels. */
+function open(sig, size, dpr, { zoom = 1, turn = 0, go = [0, 0] } = {}) {
   const scene = surface(sig);
   const tc = assign(scene, '');
   paint.show(scene, tc);
   k = scene.G.curvature;
   const rim = 0.47 * Math.min(...size);
-  const radius = k ? rim : rim / (scene.radius * 3.4);
+  const radius = (k ? rim : rim / (scene.radius * 3.4)) * zoom;
   look = { k, size, dpr, rim, lens: [size[0] / 2, size[1] / 2, radius], unit: radius / (k ? 1 : 0.5) };
   paint.resize(size, dpr);
   paths.stand(scene, tc, scene.opening);
+  paths.go(exp(k, [(turn * Math.PI) / 2, 0, 0]));
+  paths.go(exp(k, [0, ...go.map((x) => x / look.unit)]));
   for (let i = 0; i < 240; i++) paint.flow(1 / 60, look);
 }
 
@@ -56,7 +59,7 @@ function compare({ kind = 'slide', px, before, angle = 20, dot = 'moves', hand =
   const sum = new Float64Array(3 * W * H);
   const frozen = aim({ ...plain, blur: 0 }, { now: [0, 0, 0], dot: at }, look);
   function add(t, share) {
-    paint.sharp(view(paths.seen(ago(t))), false);
+    paint.sharp(view(paths.seen(ago(t))), false, [frozen]);
     paint.expose(view(paths.seen(ago(t))), frozen, { seam });
     const got = read([x - rim, y - rim, W, H]);
     // The eye is `off` device pixels from where it is in the middle of the smear.
@@ -81,7 +84,7 @@ function compare({ kind = 'slide', px, before, angle = 20, dot = 'moves', hand =
   let right = sum;
   if (crisp) right = crispened(sum, W, H, eye.map((x) => x * look.dpr), crisp);
 
-  paint.sharp(view(), false);
+  paint.sharp(view(), false, [how]);
   paint.expose(view(), how, { seam });
   const got = read(crop);
   const errors = [];
@@ -133,7 +136,7 @@ function cost({ kind = 'slide', px, sharp = false, ...shutter }) {
     done();
     const began = performance.now();
     for (let i = 0; i < 4; i++) {
-      if (sharp) paint.sharp(view(), false);
+      if (sharp) paint.sharp(view(), false, [how]);
       paint.expose(view(), how, { seam });
     }
     paint.present(look, []);

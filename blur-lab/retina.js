@@ -23,8 +23,9 @@ export function* retina(paint, { sides, hz, look, second, dot, moves, seen, aime
     const way = (steps) => (moves ? back(steps).map((x, i) => (x - dot[i]) * unit * (i ? -1 : 1)) : [0, 0]);
     for (let i = n - 1; i >= 0; i--) {
       const then = { ...look, pose: seen(exp(k, now, -i)) };
-      paint.sharp(then, lines);
-      paint.expose(then, aimed(shutter, { now, dot: moves ? back(i) : dot, moves, curve, ahead: true }), { seam: [0, 0, 0, 0], light: true });
+      const how = aimed(shutter, { now, dot: moves ? back(i) : dot, moves, curve, ahead: true });
+      paint.sharp(then, lines, [how]);
+      paint.expose(then, how, { seam: [0, 0, 0, 0], light: true });
       paint.add(look, way(i), way(i - 1), 1 / n, seam);
       yield;
     }

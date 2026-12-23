@@ -194,6 +194,9 @@ b {
   color: var(--muted);
   font-size: 13px;
 }
+#meter:empty {
+  display: none;
+}
 nav {
   --row: 44px;
   position: fixed;

@@ -53,11 +53,11 @@ The page measures how often the browser calls it and says so at the top. It make
 - **Chrome on an iPad** gives 120 only to a page of its own that was loaded in a special way ([unlock.js](unlock.js)), and never inside Spacesheep's frame.
 - **Chrome on Android** gives every second refresh, but all of them while a finger moves.
 
-If the graphics card cannot keep up, the lab lowers its resolution once and says "85% size". Press the counter at the top to start again at the full size.
+If the graphics card cannot keep up, as with a window that fills a 6K screen, the lab lowers its resolution in up to three steps and says so ("70% size"). Press the counter at the top to start again at the full size.
 
 ## How a frame is made
 
-The Jets, the surfaces and the timing are those of [Orbiflow Mini](../mini/README.md). The lab adds the shutter. A steady motion is a flow, so [flow.js](flow.js) knows exactly where every place was at any moment, also seen from an eye that goes along. The card draws one sharp frame. For each pixel the shutter in [picture.js](picture.js) walks the way the pattern came through that one frame and takes the mean, up to 256 moments in two passes. In a steady motion a frame is made for the middle of the time that it will stand, so A and B lie on top of each other at any two rates.
+The Jets, the surfaces and the timing are those of [Orbiflow Mini](../mini/README.md). The lab adds the shutter. A steady motion is a flow, so [flow.js](flow.js) knows exactly where every place was at any moment, also seen from an eye that goes along. The card draws one sharp frame, larger than the window by as far as the blur reaches past its edges. For each pixel the shutter in [picture.js](picture.js) walks the way the pattern came through that one frame and takes the mean, up to 256 moments in two passes. In a steady motion a frame is made for the middle of the time that it will stand, so A and B lie on top of each other at any two rates.
 
 | File | What it does |
 | --- | --- |
