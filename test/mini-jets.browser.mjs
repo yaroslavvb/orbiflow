@@ -7,7 +7,7 @@ import { surface } from '../mini/surface.js';
 import { solve } from '../mini/time-color.js';
 import { clock } from './mini-clock.mjs';
 
-const hash = '#k=*642&p=k0-k1-k2&c=&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1';
+const hash = '#k=*642&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1';
 
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.

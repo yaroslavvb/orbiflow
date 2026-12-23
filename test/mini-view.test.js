@@ -21,23 +21,11 @@ const eyeFor = (state, {width,height}=DEVICES[0].viewport) => {
   return eye;
 };
 
-test('cut editor patches, camera and solved assignments round-trip through the same link', () => {
-  const initial = load('#k=3333&p=02a.a13&c=2.8_0_0&chart=band&play=1&paused=1');
-  const next = update(initial,{c:'2.8_0.1_0'},fields);
-  assert.equal(next.scene.spec.p,'02a.a13');
-  assert.equal(next.scene.spec.c,'2.8_0.1_0');
-  assert.equal(next.playing,true);
-  assert.equal(next.paused,true);
-  assert.notDeepEqual(next.scene.walls,initial.scene.walls);
-  assert.throws(()=>update(next,{c:'2.8_10_0'},fields));
-  assert.equal(next.scene.spec.c,'2.8_0.1_0');
-  const before = load('#k=**&e=2&tc=t6.0.0.1&shutter=35&marks=1');
-  const changed = update(before,{e:'3'},fields);
-  const pose = eyeFor(changed).pose();
-  const link = encode(changed,pose);
+test('camera and solved assignments round-trip through the same link', () => {
+  const strip = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
+  const link = encode(strip,eyeFor(strip).pose());
   assert.equal(encode(load(link),decode(link).pose),link);
-  assert.equal(load(link).tc.token,before.tc.token);
-  assert.deepEqual(load(link).scene.spec,{sig:'**',e:'3'});
+  assert.equal(load(link).tc.token,strip.tc.token);
   assert.throws(()=>load('#k=o&chart=band'));
 });
 

@@ -2,8 +2,8 @@ import {decode} from '../src/model.js';
 import {scrollLayoutDomain} from '../src/fluid-domain.js';
 
 // Reference answers in the integration suite only. No shared scene object.
-function reference({spec:{sig,...params}}){
-  return decode(new URLSearchParams({k:sig,...params}));
+function reference({sig}){
+  return decode(new URLSearchParams({k:sig}));
 }
 import test from 'node:test';
 import assert from 'node:assert/strict';

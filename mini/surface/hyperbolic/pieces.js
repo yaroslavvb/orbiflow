@@ -3,7 +3,6 @@
 // outside the disc is replaced by its polar line, the geodesic cuff.
 // Work in the hyperboloid throughout, with line normals pointing out.
 import { apply, compose, cross, flip, horo, mul, ORIGIN, sum, times, transpose } from '../../math.js';
-import { check } from './plan.js';
 import { H, inverse, slide } from './plane.js';
 
 const opposite = (v) => times(-1, v);
@@ -70,10 +69,8 @@ function corner(e, incoming, outgoing) {
 // Two half-turns squeeze a flat piece onto a segment. A twin closes a
 // collar with the reflection of its neck. The core lies outside all collars.
 function piece(triple, id) {
-  const marks = triple.map(measure);
-  if (marks.every((e) => e.order) && marks.reduce((s, e) => s + 1 / e.order, 0) >= 1 - 1e-12)
-    throw Error('Invalid cone angles for a hyperbolic triangle.');
-  const seams = normals(marks);
+  const marks = triple.map(measure),
+    seams = normals(marks);
   const ends = marks.map((e, i) => corner(e, seams[(i + 1) % 3], seams[(i + 2) % 3]));
   const vertices = ends.flatMap((e) => e.vertices);
   const twin = ends[1].side === 't';
@@ -156,11 +153,7 @@ function spread(start, value, across) {
 }
 
 // One lift of each piece.
-export function placements(pieces, start, map) {
-  const lifts = spread(start, map, (m, end) => mul(m, end.bridge));
-  check(lifts.size === pieces.length, 'Some pieces are disconnected.');
-  return lifts;
-}
+export const placements = (start, map) => spread(start, map, (m, end) => mul(m, end.bridge));
 
 // The first piece from which every other is reached in the fewest steps.
 export function innermost(pieces) {

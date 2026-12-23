@@ -19,14 +19,14 @@ Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch agai
 
 Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [radial projections](charts.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.
 
-**Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. In the Time tab the triangle beside a generator says which way time runs in the copy that it leads to, and a press [turns it round](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=t2.0.0.r0&print=jets) where the group allows that. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
+**Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. In the Time tab the triangle beside a generator says which way time runs in the copy that it leads to, and a press [turns it round](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&tc=t2.0.0.r0&print=jets) where the group allows that. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*2223&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
 
 ## The path from a symbol to a pixel
 
 ```mermaid
 flowchart LR
   link[Link or controls] --> view[Candidate view]
-  view --> surface[Signature + parameters]
+  view --> surface[Signature]
   surface --> cell[Cell, walls, features]
   cell --> solver[Generators and relations]
   solver --> field[Pattern]
@@ -102,26 +102,15 @@ flowchart TD
 
 [sphere.js](surface/sphere.js) and [wallpaper.js](surface/wallpaper.js) are tables with a row for each group or family of groups. A row gives some motions that generate the group, an observer off every axis, the named points and the opening view. [cell.js](surface/cell.js) finds the sides from these motions. [hyperbolic.js](surface/hyperbolic.js) glues pairs of pants and gives the sides directly. Each wall separates the observer from a neighboring image. [geometry.js](fold.js) gives the camera and the shaders the same crossing order, limit and signed shifts. Their tolerances differ because shader floats have less precision.
 
-Four keys describe a surface. A symbol alone selects a default decomposition.
-
-| Key | Meaning | Example |
-| --- | --- | --- |
-| `sig` (URL `k`) | Conway orbifold signature | `3333` |
-| `p` | Pairing and decomposition | `01a.a23` or `02a.a13` |
-| `c` | The length, twist, number and tag of each hyperbolic cut | `2.8_0.1_0` or `1.31696_0_1_a0` |
-| `e` | Flat metric, specific to the surface | `2` on `**`, `1.7_0.18` on `o` |
-
-[Open a parameterized 3333](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets) or [a flat strip](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=**&e=2&print=jets&tc=t6.0.0.1). From the viewer console, try
+A Conway signature describes a surface, `sig` in a patch and `k` in a link. Each has one usual shape. From the viewer console, try
 
 ```js
-mini.change({ sig: '3333', p: '02a.a13', c: '2.8_0_0' })
-mini.change({ c: '2.8_0.1_0' })
+mini.change({ sig: '3333', print: 'quotient' })
+mini.change({ chart: 'log' })
 mini.link()
 ```
 
-A patch with only parameters keeps the others, the path and the generator assignment, then validates them on the new geometry. A changed generating set can require a new `tc` in the same patch. An invalid edit throws before replacing the previous view. Values are kept to five decimals. Treat pairing identifiers as text. In `2222`, `12.30` names the four cones in two pairs.
-
-A cut editor would submit these same patches from a sheet in [shell.js](ui.js), with the draft kept local until Apply. The current interface has no cut drawing or unfolding.
+An invalid edit throws before replacing the previous view.
 
 ### What one sample means
 
@@ -268,4 +257,4 @@ npm run build
 
 Open `dist/index.html` directly, or serve `dist` with a static file server. For deployment, `node build.mjs --out=public/index.html --build=revision` sets the output path and identifies the revision in visit summaries. The default revision is `standalone`. An import from outside this directory fails the build.
 
-[The independent tests](test/) check source isolation, catalog geometry and round trips, cut edits, presentations and constraints. They also run the clock, the skip meter and the hand against a simulated screen that knows which pictures it missed.
+[The independent tests](test/) check source isolation, catalog geometry and round trips, presentations and constraints. They also run the clock, the skip meter and the hand against a simulated screen that knows which pictures it missed.

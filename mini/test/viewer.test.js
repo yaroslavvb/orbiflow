@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bundle } from '../build.mjs';
 import { catalog, famous } from '../catalog.js';
 import { surface } from '../surface.js';
-import { cross, dot, apply } from '../math.js';
+import { dot, apply } from '../math.js';
 import { decode, encode, update } from '../viewer/state.js';
 import { prints } from '../prints.js';
 import { charts } from '../charts.js';
@@ -36,7 +36,7 @@ test('every menu surface can be encoded, revisited, and used with all four patte
     const { scene } = state;
     const address = encode(state);
     const restored = update({}, decode(address), prints);
-    assert.deepEqual(restored.scene.spec, scene.spec, sig);
+    assert.deepEqual(restored.scene.walls, scene.walls, sig);
     for (const { matrix, normal } of scene.walls) {
       assert.ok(dot(normal, scene.center) < 0, sig);
       assert.ok(apply(matrix, scene.center).every(Number.isFinite), sig);
@@ -55,28 +55,13 @@ test('every menu surface can be encoded, revisited, and used with all four patte
   }
 });
 
-test('flat lattice reduction and thin twisted cells preserve area', () => {
-  for (const L of [0.15, 1, 2, 8, 20, 50])
-    for (const twist of [0, 0.79, -0.39, 0.5, 0.995]) {
-      for (const spec of [
-        { sig: 'o', e: L + '_' + twist },
-        { sig: '2222', e: '01.32_' + L + '_' + twist + '_1' },
-      ]) {
-        const { vertices: v } = surface(spec);
-        const area = v.reduce((a, p, i) => a + 0.5 * cross(p, v[(i + 1) % v.length])[2], 0);
-        assert.ok(Math.abs(area - 2) < 1e-5, spec.e);
-      }
-    }
-});
-
-test('invalid changes leave a valid parameterized view intact', () => {
-  const s = update({}, decode('#k=3333&p=02a.a13&c=2.8_0.1_0&chart=log&marks=1&paused=1'), prints);
+test('invalid changes leave a valid view intact', () => {
+  const s = update({}, decode('#k=3333&chart=log&marks=1&paused=1'), prints);
   const address = encode(s);
-  for (const patch of [{ c: '2.8_42_0' }, { print: 'unknown' }, { chart: 'plane' }, { tc: 'garbled' }]) {
+  for (const patch of [{ sig: '3a3' }, { print: 'unknown' }, { chart: 'plane' }, { tc: 'garbled' }]) {
     assert.throws(() => update(s, patch, prints));
     assert.equal(encode(s), address);
   }
-  assert.equal(update(s, { c: '2.8_0.2_0' }, prints).scene.spec.c, '2.8_0.2_0');
   assert.deepEqual(
     update({}, decode('#k=o'), prints).places.map((p) => p.label),
     ['o⁻', 'o⁺'],

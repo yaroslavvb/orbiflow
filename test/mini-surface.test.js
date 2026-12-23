@@ -41,7 +41,7 @@ test('each catalog entry supplies a coherent piece, inward maps and named genera
   for (const sig of catalog) {
     const s = surface(sig);
     kinds.add(s.kind);
-    assert.equal(s.spec.sig, sig);
+    assert.equal(s.sig, sig);
     assert.ok(s.inradius > 0 && Number.isFinite(s.scale), sig);
     assert.ok(s.vertices.flat().every(Number.isFinite), sig);
     assert.equal(solve(s).walls.length, s.walls.length);
@@ -89,25 +89,6 @@ test('typed notation goes through the parser, including groups outside the menu'
   assert.equal(surface('2,3,11').sig, '2.3.11');
   assert.equal(surface('○').sig, 'o');
   for (const sig of ['', 'invalid', '23', '*238c']) assert.throws(() => surface(sig));
-});
-
-test('length, twist and flat metric change the walls and survive the address', () => {
-  for (const spec of [
-    { sig: '3333', p: '01a.a23', c: '2.63392_0_0' },
-    { sig: '3333', p: '02a.a13', c: '2.8_0.1_0' },
-    { sig: '**', e: '2' }, { sig: '**', e: '3' }, { sig: 'o', e: '1.7_0.18' },
-    { sig: '2222', e: '12.30_2.5_0_1' },
-  ]) {
-    const s = surface(spec);
-    assert.deepEqual(s.spec, spec);
-    assert.deepEqual(surface(s.spec).walls, s.walls);
-    const original = surface(spec.sig);
-    if (original.spec.c !== spec.c || original.spec.e !== spec.e) assert.notDeepEqual(original.walls, s.walls);
-  }
-  for (const spec of [
-    { sig: '3333', p: '012' }, { sig: '3333', c: '2_9_0' }, { sig: '**', e: 'bad' },
-    { sig: '**', e: ['2'] }, { sig: '*532', e: '2' }, { sig: 'o', p: '012' },
-  ]) assert.throws(() => surface(spec), /Invalid|construct/);
 });
 
 test('the solver fills only free entries and checks every fixed offset', () => {

@@ -1,5 +1,5 @@
-// Compile a Conway signature, with its optional parameters, into one cell of
-// the tiling, the walls around it and the group they generate.
+// Compile a Conway signature into one cell of the tiling, the walls around it and
+// the group they generate.
 import { rebase } from './fold.js';
 import { spaces, total } from './math.js';
 import { placesOf } from './names.js';
@@ -14,11 +14,10 @@ import { wallpaper } from './surface/wallpaper.js';
 // saved views. It gives either the outward side pairings of a cell or some
 // steps that generate the group.
 const compilers = { S: sphere, E: wallpaper, H: hyperbolic };
-export function surface(source) {
-  const input = typeof source === 'string' ? { sig: source } : source;
-  const signature = parseSignature(input?.sig),
+export function surface(text) {
+  const signature = parseSignature(text),
     { sig, kind, cost } = signature;
-  const { center, steps, parameters, ...tile } = compilers[kind](signature, input);
+  const { center, steps, ...tile } = compilers[kind](signature);
   const observer = observerAt(spaces[kind], center);
   const { faces = orbit(observer, steps) } = tile,
     { walls, vertices } = cell(observer, faces);
@@ -35,7 +34,6 @@ export function surface(source) {
     kind,
     sig,
     cost,
-    spec: { sig, ...parameters },
     faces,
     walls,
     vertices,

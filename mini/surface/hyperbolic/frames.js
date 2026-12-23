@@ -57,7 +57,7 @@ function funnelCamera(home, center, central) {
 
 function defaultCamera(plan, pieces, home) {
   const { orders, corners, polygon, funnels, halfFunnels, central } = plan;
-  const poses = placements(pieces, home, I3);
+  const poses = placements(home, I3);
   const list = polygon ? corners : orders;
   function point(i, ideal = polygon) {
     const end = endNamed(pieces, (polygon ? 'k' : 'f') + i);
@@ -88,7 +88,7 @@ function defaultCamera(plan, pieces, home) {
 
 export function views(plan, pieces, base, faces) {
   const at = (piece, pose) => {
-    const local = placements(pieces, piece, I3).get(base.piece);
+    const local = placements(piece, I3).get(base.piece);
     return fold(compose(base.map, inverse(local), pose), faces);
   };
   let home = pieces[plan.root];
@@ -110,7 +110,7 @@ export function views(plan, pieces, base, faces) {
   // viewer reads the same words.
   function viewOf(pose) {
     const words = pieces.map((piece, index) => {
-      const local = placements(pieces, piece, I3).get(base.piece);
+      const local = placements(piece, I3).get(base.piece);
       const seen = inverse(compose(local, inverse(base.map), pose)),
         turned = H.hand(seen) < 0;
       if (turned && !(plan.rims.length + plan.cross > 0)) return;
@@ -140,9 +140,9 @@ function direction({ piece, kind, axis, middle, vertices: [p] }) {
 // seen from the first. In a larger surface sub numbers the corners along one
 // mirror.
 export function anchors({ legend, doubled }, pieces, base, faces) {
-  const poses = placements(pieces, base.piece, base.map);
+  const poses = placements(base.piece, base.map);
   return legend.flatMap((group, fi) =>
-    group.map((name, i) => {
+    group.map(({ name }, i) => {
       const { kind, order, cut } = endNamed(pieces, name),
         end = endNamed(pieces, name.replace(/p$/, 'm'));
       const frame = fold(mul(poses.get(end.piece), direction(end)), faces);

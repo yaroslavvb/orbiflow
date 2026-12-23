@@ -39,13 +39,10 @@ function readCamera(text) {
 export function decode(hash, search = '') {
   // The page's own query may set the shutter for a link that does not.
   const link = { ...usual, shutter: read(search).shutter ?? usual.shutter, ...read(hash) };
-  const { k, tc, p, c, e, v, chart, dir, shutter, z } = link;
+  const { k, tc, v, chart, dir, shutter, z } = link;
   const pan = numbers(link.pan);
   return {
     ...(k == null ? landing : { sig: k, tc }),
-    p,
-    c,
-    e,
     print: link.print || 'jets',
     chart,
     tuned: {},
@@ -65,11 +62,9 @@ export function decode(hash, search = '') {
 
 export function encode(state, pose) {
   const { scene, print, chart, tuned, tc, dir, playing, paused, marks, rate, shutter } = state;
-  const { sig, ...parameters } = scene.spec;
   const camera = pose && [pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy];
   const link = {
-    k: sig,
-    ...parameters,
+    k: scene.sig,
     print,
     chart,
     [settingOf(chart)]: tuned?.[chart] && +tuned[chart].toFixed(2),
@@ -91,6 +86,8 @@ const fullOnly = ['camera', 'shutter'];
 export function fullLink(state, pose, base) {
   const link = new URLSearchParams(encode(state, pose).slice(1));
   for (const key of fullOnly) link.delete(key);
+  // On an exact square the full viewer lists the two slides of o the other way round.
+  if (state.scene.sig === 'o') link.set('e', '1.41421_0');
   const v = pose && state.scene.viewOf?.(pose.matrix);
   if (v) {
     link.set('v', v);
@@ -130,15 +127,11 @@ function validInk({ generic, n }, ink) {
   return Number.isInteger(ink) && ink >= 0 && inks.sort().every((x, i) => x === i);
 }
 
-// Construct a candidate first. Failed signatures, cuts or constraints leave
-// the last good state, solver and link untouched.
+// Construct a candidate first. Failed signatures or constraints leave the last
+// good state, solver and link untouched.
 export function update(old, patch, prints) {
-  // A patch with only parameters keeps the others. Recheck the assignment and
-  // the path on the new surface.
-  if (patch.sig == null && ['p', 'c', 'e'].some((k) => k in patch))
-    patch = { ...old.scene.spec, tc: old.tc.token, dir: old.dir, ...patch };
-  const { sig, p, c, e, pose, zoom, pan, v, tc, chartParam, ...settings } = patch;
-  const fresh = sig != null && offers(kernel(surface({ sig, p, c, e })), prints);
+  const { sig, pose, zoom, pan, v, tc, chartParam, ...settings } = patch;
+  const fresh = sig != null && offers(kernel(surface(sig)), prints);
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
   next.path = pathOf(next);

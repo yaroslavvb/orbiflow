@@ -70,8 +70,6 @@ export default {
     // Only the surface compiler needs to know how the cut plan was built.
     const { flatHalf = 0, cuts: trace } = scene;
     const { homeHue = 0, cuts = [] } = trace?.() ?? {};
-    if (cuts.length > 2 * Math.max(3, scene.walls.length))
-      throw Error('Too many Quotient cuts for one cell.');
     return {
       fanAxes: local.slice(0, 6),
       fanRays: rays.length ? rays : [0, 0, 0],

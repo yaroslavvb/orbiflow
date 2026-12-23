@@ -125,8 +125,7 @@ function largest([a, b, c, d, e, f, g, h, i]) {
   return v;
 }
 
-export function sphere({ sig, type, orders, mirrors }, { p, c, e }) {
-  if (p != null || c != null || e != null) throw Error('Invalid parameters for ' + sig);
+export function sphere({ sig, type, orders, mirrors }) {
   const family = families[sig] ?? families[type];
   return { opening: lateral, ...family(...orders, ...mirrors.flat()), savedView, viewOf };
 }

@@ -151,13 +151,6 @@ async function probe() {
       return chip.left >= strip.left-1 && chip.right <= strip.right+1;
     })));
     await page.keyboard.press('Escape');
-    await page.evaluate(()=>{
-      mini.change({sig:'3333', p:'02a.a13',c:'2.8_0_0'});
-      mini.change({c:'2.8_0.1_0'});
-    });
-    await page.reload();
-    await page.waitForFunction(()=>window.mini?.frame()?.view.sig==='3333');
-    assert.match(await page.evaluate(()=>mini.link()),/p=02a.a13&c=2.8_0.1_0/);
     assert.equal(await page.innerText('body > output'),'');
     // The generators are thin out to the rim. With them only a few pixels differ.
     const marked = await page.evaluate(async ()=>{
@@ -203,7 +196,7 @@ async function probe() {
     await page.click('#marks');
     assert.notEqual(new URL(page.url()).hash,old);
     assert.deepEqual(errors,[]);
-    console.log('Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
+    console.log('Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints and solver.');
   } finally { await browser.close(); }
 }
 

@@ -39,10 +39,10 @@ test('original camera links and initial frames use the surface’s picture coord
   const {width,height} = DEVICES[0].viewport;
   const flatAndSpherical = catalog.filter(sig=>parseSignature(sig).kind!=='H');
   for (const hash of [
-    ...flatAndSpherical.map(sig=>'#k='+sig), '#k=*2222&e=2',
+    ...flatAndSpherical.map(sig=>'#k='+sig),
     '#k=*642&chart=log', '#k=oo', '#k=3333&p=01a.a23&c=2.63392_0_0&chart=log&v=1_-.25_1.14_1.49',
     '#k=23x&p=01a&c=2.4_0_1_x0&v=0_1.6312854294_0.3283567691_1.783246655_f',
-    '#k=o&v=.25_-.5_.8', '#k=**&e=2&v=-1.680952_0.1167876_0',
+    '#k=o&v=.25_-.5_.8', '#k=**&v=-1.680952_0.1167876_0',
     '#k=*532&v=0_0_0_1', '#k=*532&v=0_.6_0_.8',
   ]) {
     const state = load(hash);

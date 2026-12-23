@@ -1,5 +1,5 @@
-// Hyperbolic surfaces are glued from pairs of pants. The cuts between them
-// have the Fenchel–Nielsen lengths and twists of the link, or usual ones.
+// Hyperbolic surfaces are glued from pairs of pants. Every signature has its
+// usual cuts between them.
 import { flip, mul, rotation, TAU } from '../math.js';
 import { planFor } from './hyperbolic/plan.js';
 import { assemble } from './hyperbolic/pieces.js';
@@ -11,8 +11,9 @@ import { cutsOf } from './hyperbolic/cuts.js';
 // The three open tubes have no pair of pants. Treat a tube as one piece,
 // glued to itself by motions along its axis. With a single funnel stand off
 // the axis to avoid fixed points.
-function tube({ sig, cuts: [{ length }] }) {
-  const mirror = flip(1, -1);
+function tube({ sig }) {
+  const mirror = flip(1, -1),
+    length = 2.4;
   const ways = { ff: [slide(length)], fx: [mul(slide(length / 2), mirror)], 'f*': [slide(length), mirror] };
   const marks = { ff: ['funnel', 'funnel'], fx: ['cross'], 'f*': ['mirror'] };
   const map = H.lift(H.polar(sig === 'ff' ? 0 : -0.27, TAU / 4));
@@ -23,13 +24,12 @@ function tube({ sig, cuts: [{ length }] }) {
   return { pieces: [piece], base: { piece, hand: 1, map }, features };
 }
 
-export function hyperbolic(signature, input) {
-  const plan = planFor(signature, input);
+export function hyperbolic(signature) {
+  const plan = planFor(signature);
   const given = plan.tube ? tube(plan) : { pieces: assemble(plan) };
   const { pieces, base = basepoint(pieces) } = given;
   const faces = dirichlet(loops(base, plan.doubled));
   return {
-    parameters: plan.parameters,
     center: H.origin,
     faces,
     features: given.features ?? anchors(plan, pieces, base, faces),
