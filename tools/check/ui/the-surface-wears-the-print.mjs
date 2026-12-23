@@ -132,3 +132,13 @@ section('unfolded to the end, the Quotient on its sheet is the picture that the 
   }
   ok(!bad.length, 'the last of the sheet and the first of the Pattern differ in no more than a hair along the lines', `(${said.join('; ')})`);
 }, 20);
+
+section('a print that the companion pane draws lies on the surface with the lines round it, in one picture', async () => {
+  // (that pane knows the whole of Poincaré's disc alone: a stage that comes nearer for the other prints tore its commas, found on the second reading)
+  const { ctx, page } = await openBare(laptop(), 'k=3333&print=commas&tab=surface');
+  try {
+    const zoomOf = async (print) => { await page.evaluate((p) => { window.orbiflow.setPrint(p); }, print); await rest(page); await waitFrames(page, 6); return page.evaluate(() => [window.orbiflow.disc.zoom, document.querySelector('#stage2').dataset.pane === '1']); };
+    const commas = await zoomOf('commas'), voronoi = await zoomOf('chain'), again = await zoomOf('commas');
+    ok(commas[1] && again[1] && commas[0] === 1 && again[0] === 1 && voronoi[0] > 1, 'the stage is the whole disc for the commas, and near for the Voronoi between them', `(zoom ${commas[0]}, ${voronoi[0]?.toFixed?.(2)}, ${again[0]})`);
+  } finally { await ctx.close(); }
+}, 6);

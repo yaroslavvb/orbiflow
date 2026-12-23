@@ -65,7 +65,7 @@ function stand(hash, kind, { dec = false, theme = true } = {}) {
   const disc = { cellScale: 1, setChart: (c) => { told.chart = c; }, setZoom: (z) => { told.zoom = z; }, invalidateSize: () => { told.resized++; } };
   const stage = { setTorusUnfold: (f) => told.frames.push(f), setSkin: (r) => { told.rule = r; }, setTorusTile: (t) => { told.tile = t; }, card: () => 'desktop_high' };
   const stage2 = { querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 580, height: 580 }) };
-  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => theme, onCellChange: () => { told.redraws++; } });
+  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => theme, paneDraws: () => !!told.pane, onCellChange: () => { told.redraws++; } });
   print.reset('paint', 1);
   return { print, told, page, m, frame: () => told.frames.at(-1) };
 }
@@ -163,6 +163,19 @@ test('slid while it stood closed, the figure opens onto the pattern as it stands
     const opened = frame().shape;
     print.paint(true); print.unfold({ t: 0.4, tile: 0 });
     assert.equal(frame().shape, opened, `${hash} ${kind}: and is not made again while nothing moves`);
+  }
+});
+
+test('where the companion pane draws the print, the stage is the whole disc that it draws, whichever comes first', () => {
+  for (const hash of [HIS_OO, 'k=3333']) {
+    const s = stand(hash, 'commas');
+    assert.ok(s.told.zoom > 1);
+    s.told.pane = true; s.print.paint(true); s.print.paint(true);
+    assert.deepEqual([s.told.chart, s.told.zoom, s.frame().cell.reach, s.frame().cell.lens], ['disc', 1, 0, 1], hash);
+    s.page.layout.decomposing = true; s.print.paint(true);
+    assert.equal(s.told.chart, 'disc', `${hash}: with the scissors on too`);
+    s.page.layout.decomposing = false; s.told.pane = false; s.print.paint(true);
+    assert.ok(s.told.zoom > 1, `${hash}: and near again without it`);
   }
 });
 

@@ -79,7 +79,7 @@ const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, journey = null, zoom = 1, rule = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -168,6 +168,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    *                  drawn in Poincaré's: page-ask.js, renderChart. Until Tue 22 Dec 2026 the figure read it there as the
    *                  equidistant one all the same, and the Jets on oo broke along its seams)
    *   unread         a print that is a rule needs no picture
+   *   whole          the companion pane draws the print (page-pane.js: the figures of an address with print=commas), which knows
+   *                  the whole of Poincaré's disc alone, and not how the stage stands
    *   among copies   once the sheet lies among its copies it is seen as the Pattern has it: the whole of Poincaré's disc
    *   close          else only the figure reads it, and it comes as near as the farthest place read lets it (while the
    *                  figure opens it goes over from the nearest copies to the places as they lie: gl3-printed.js, printTile).
@@ -176,7 +178,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   function lay(anew = false) {
     const model = page.view.m, A = radialPainter(page.print.kind) === 'strands' ? radialParam('equi') : 0;
-    const way = page.layout.decomposing ? 'pane' : rule ? 'unread' : journey?.tile > 0 ? 'among copies' : 'close';
+    const way = paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : journey?.tile > 0 ? 'among copies' : 'close';
     const far = way !== 'close' ? 0 : near && !(journey?.t < 1) ? near.reach + slid(model.st.view, askedAt) : reachOf(shape.mesh.at(1), mul(model.st.view, shape.home));
     if (!anew && laid && laid.way === way && laid.A === A && far <= laid.far && (way !== 'close' || far > laid.far - 3 * slackOf(far))) return false;
     laid = { way, A, far: far + slackOf(far), chart: 'disc', zoom: 1, reach: 0, lens: 1 };
