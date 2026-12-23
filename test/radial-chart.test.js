@@ -346,7 +346,7 @@ test('n-1222-125955: a radial view\'s copies are walked as far at rest as under 
     for (const chart of RADIAL_CHARTS) for (const zoom of [1, 3]) for (const [print, reach] of [['chain', 1.1], ['drops', 0.9], ['quotient', 0]]) {
       const Gz = chartGeom(chart, width, height, 0, zoom), rim = Math.min(radialSeen(Gz), cornerRadius(Gz)), what = `${sig} ${chart} ${print} at zoom ${zoom} on ${width} by ${height}`;
       const collar = Object.assign([{ reach }], { byTile: print === 'quotient' });
-      const page = { view: { m, chartKind: chart }, print: { kind: print, size: [0.6], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const page = { view: { m, chartKind: chart }, print: { kind: print, size: [0.6], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
       const disc = { Rpx: () => Gz.Rpx, cornerAt: () => cornerRadius(Gz), radius: () => viewRadius(Gz), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width, height }) };
       const no = () => false, R = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => print === 'chain', figured: (p) => p === 'drops', marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null });
       const walk = (more) => R.walkOf({ m, disc, preRaw: null, sliding: false, moving: false, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false }, ...more });
@@ -384,7 +384,7 @@ test('n-1222-125955: every copy of a band that comes into a radial view is in it
     const list = (sc) => [...sc.cones, ...sc.rows.map((r) => ({ f: of.get('c' + r.c + (r.s === 0 ? '-' : r.s === 1 ? '+' : '')), T: r.F })), ...sc.cusps.map((r) => ({ f: r.f, T: r.F }))].filter((c) => c.T && band[c.f] && band[c.f].length);
     for (const [along, turned] of [[0, 0], [0.7, 0.4], [-1.1, 1.3]]) {
       const there = () => { const m = model(); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); } return m; }, m = there();
-      const page = { view: { m, chartKind: chart }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const page = { view: { m, chartKind: chart }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
       const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => true, figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
       const rim = Math.min(radialSeen(G), walk.rFade - 0.35), zr = Math.cosh(rim), got = scene(m, walk.rBase, { ...walk, cache: false }), have = list(got);
       const whole = scene(there(), Math.min(9.3, rim + reach + 0.15), { cache: false }), want = list(whole).filter((c) => band[c.f].some((q) => c.T[6] * q[0] + c.T[7] * q[1] + c.T[8] * q[2] <= zr));
@@ -405,7 +405,7 @@ test('n-1222-125955: a print laid tile by tile has a tile at every place of the 
   for (const sig of ['23i', '*23i', 'iii', '2ii', '26i', 'o2', '3333']) for (const chart of ['disc', 'log', 'equi', 'area']) for (const [along, turned] of [[0, 0], [1.6, 2.2], [2.2, 4.1]]) {
     const m = makeModel(parseSignature(sig)); resetRadialParams(); startRadialParams(areaOfState(m.st)); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); }
     const G = chartGeom(chart, 1572, 934), no = () => false, collar = Object.assign([], { byTile: true });
-    const page = { view: { m, chartKind: chart }, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+    const page = { view: { m, chartKind: chart }, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
     const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 1572, height: 934 }) };
     const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: no, figured: no, marksOn: no, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
     for (const cache of [false, true]) {

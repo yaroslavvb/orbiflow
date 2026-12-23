@@ -29,7 +29,8 @@ function sampleOf(m, size, how, turn = 0, px = 800) {
 test('his oo as it was: a texel over some ten pixels, where the page counted one; as it is now, a third of that', () => {
   const m = decode(HIS_OO), shape = printedUnfold(m, { disc: true }), read = createPrintMeter();
   const was = read(sampleOf(m, 1160, { cell: { disc: true, reach: 4.4 } }), 3164, 1770);
-  assert.ok(was.ppt > 7 && was.ppt < 16 && was.worstPpt > 20, JSON.stringify(was));
+  // (at the copy of the tile that lies nearest the middle, onto which oo opens since the same day; at the tile's own the worst was over 20)
+  assert.ok(was.ppt > 7 && was.ppt < 16 && was.worstPpt > 14, JSON.stringify(was));
   const near = nearCopies(m, skinPrint(m, 'quotient'), shape.mesh.at(1), shape.home), lens = 1 / Math.tanh((near.reach + 0.3) / 2);
   const now = read(sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens } }), 3164, 1770);
   assert.ok(now.ppt < was.ppt / 2.4 && now.worstPpt < was.worstPpt / 2.4, JSON.stringify({ was, now }));
