@@ -184,6 +184,17 @@ test('the copy the picture ends on is one of the pattern’s own, near its middl
   }
 });
 
+test('one surface after another has a shape of its own, and a slide of the pattern keeps the one there is', () => {
+  const shapes = ['237', '334', '2223', '2224', '3333', '2223'].map((sig) => { const m = makeModel(sig), s = printedUnfold(m, { disc: true }); return { m, s, uv: Array.from(s.mesh.at(1).uv), copies: s.copies.count }; });
+  for (let i = 1; i < shapes.length; i++) assert.notDeepEqual(shapes[i].uv, shapes[i - 1].uv);
+  assert.deepEqual(shapes[5].uv, shapes[2].uv);
+  assert.equal(new Set(shapes.slice(0, 5).map((x) => x.uv.join())).size, 5);
+  const { m, s } = shapes[5];
+  m.st.view = mul(tx(0.4), m.st.view); refresh(m);
+  const next = printedUnfold(m, { disc: true });
+  assert.ok(next.mesh === s.mesh && next.copies === s.copies && matDiff(next.view, s.view) > 0.1);
+});
+
 test('a coloring that tells the copies apart keeps the figure on its own tile', () => {
   const m = leftAt('oo', VIEWS[4]), near = printedUnfold(m, { disc: true });
   assert.ok(near.alike());

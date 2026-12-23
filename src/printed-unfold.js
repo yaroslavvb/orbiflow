@@ -106,7 +106,8 @@ const homeOf = (domain) => inv(domain.view);
 /** What a surface's shape makes of itself, its mesh and its copies, is kept while the shape stands: a slide of the pattern moves only the eye. */
 let kept = { key: '', made: null };
 function discOf(id, model, domain) {
-  const key = id + '|' + shapeKey(model.st);
+  // (shapeKey says how it is cut, and not of what orders its cone points are: 237 and 334 are cut alike)
+  const key = [id, model.st.orders, shapeKey(model.st)].join('|');
   if (kept.key === key) return kept.made;
   const { mesh, steps, flat, copies } = DISC[id].make(model, domain);
   let tile = null, tiles = null, { stand } = DISC[id];
