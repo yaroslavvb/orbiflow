@@ -31,7 +31,7 @@ import { skinMap } from './skin-map.js';
 import { createSheet } from './skin-cut.js';
 import { flatMap, roundMap } from './skin-rigid.js';
 import { geometry, isGeoStale } from './tree.js';
-import { I3, apply, dist, inv, mdot, mul, toOrigin, unitPt } from './hyp.js';
+import { I3, dist, inv, mul, toOrigin, unitPt } from './hyp.js';
 import { det3, transpose3 } from './gl-math.js';
 
 const keys = new WeakMap();
@@ -103,16 +103,17 @@ function sheetOf(model) {
   return keep(sheets, key, sheet);
 }
 
-/** The middle of the smallest disc of the hyperbolic plane that holds the points, near enough. */
-function middleOf(points) {
+/** The middle of the smallest disc of the hyperbolic plane that holds the points P (three numbers to each), near enough. */
+function middleOf(P) {
   let c = [0, 0, 1];
   // (Badoiu and Clarkson: a step toward the farthest point, shorter each time)
   for (let k = 1; k <= 60; k++) {
-    let far = null, most = -Infinity;
-    for (const p of points) { const d = -mdot(c, p); if (d > most) { most = d; far = p; } }
-    const d = dist(c, far), t = d / (k + 1), a = Math.sinh(d - t), b = Math.sinh(t);
+    const [x, y, z] = c;
+    let at = 0, most = -Infinity;
+    for (let i = 0; i < P.length; i += 3) { const d = -(x * P[i] + y * P[i + 1] - z * P[i + 2]); if (d > most) { most = d; at = i; } }
+    const far = P.subarray(at, at + 3), d = dist(c, far), t = d / (k + 1), a = Math.sinh(d - t), b = Math.sinh(t);
     if (!(d > 1e-9)) break;
-    c = unitPt([a * c[0] + b * far[0], a * c[1] + b * far[1], a * c[2] + b * far[2]]);
+    c = unitPt([a * x + b * far[0], a * y + b * far[1], a * z + b * far[2]]);
   }
   return c;
 }
@@ -141,7 +142,7 @@ function meshOf(sheet, at, map = null) {
   if (sheet.home.kind !== 'H') return keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
   const cutting = createSheet(sheet.scene, sheet.pos);
   cutting.cut(map.lines);
-  cutting.refine((u, leaf) => map.place(u, leaf), dist, LONGEST);
+  cutting.refine(map.place, LONGEST);
   const cut = cutting.done();
   return keep(meshes, at, { ...cut, ...lit(cut, sheet.centre, false) });
 }
@@ -160,11 +161,20 @@ const placed = {
     if (!folds.has(cuts)) { const f = first(); folds.set(cuts, f && f.fit); }
     const as = folds.get(cuts), map = as && skinMap(m, sheet.scene, prefer, as);
     if (!map) return null;
-    const mesh = meshes.get(cuts) || meshOf(sheet, cuts, first()), n = mesh.piece.length, places = mesh.U.map((u, i) => map.place(u, mesh.piece[i])), W = toOrigin(middleOf(places)), uv = new Float32Array(2 * n);
-    if (!places.every((p) => Number.isFinite(p[0] + p[1] + p[2]))) return null;
-    for (let i = 0; i < n; i++) { const p = apply(W, places[i]), k = 1 / (1 + p[2]); uv[2 * i] = p[0] * k; uv[2 * i + 1] = p[1] * k; }
+    const mesh = meshes.get(cuts) || meshOf(sheet, cuts, first()), n = mesh.piece.length, P = new Float64Array(3 * n), u = [0, 0, 0], p = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) u[k] = mesh.U[3 * i + k];
+      map.place(u, mesh.piece[i], p);
+      if (!Number.isFinite(p[0] + p[1] + p[2])) return null;
+      for (let k = 0; k < 3; k++) P[3 * i + k] = p[k];
+    }
+    const W = toOrigin(middleOf(P)), uv = new Float32Array(2 * n);
     let far = 1;
-    for (const p of places) far = Math.max(far, W[6] * p[0] + W[7] * p[1] + W[8] * p[2]);
+    for (let i = 0; i < n; i++) {
+      const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2], out = W[6] * x + W[7] * y + W[8] * z, k = 1 / (1 + out);
+      uv[2 * i] = (W[0] * x + W[1] * y + W[2] * z) * k; uv[2 * i + 1] = (W[3] * x + W[4] * y + W[5] * z) * k;
+      far = Math.max(far, out);
+    }
     return { mesh: { pos: mesh.pos, norm: mesh.norm, uv, tri: mesh.tri, tile: mesh.tile, fade: mesh.fade }, home: inv(W), from: W, reach: Math.acosh(far), wide: Math.sqrt((far - 1) / (far + 1)), sheet };
   },
   E(model, sheet, key) {
