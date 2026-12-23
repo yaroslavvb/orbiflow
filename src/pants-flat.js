@@ -34,6 +34,8 @@
 //   pantsOfFlat(m, cut)       the layer's strands: [entry for each feature], with .cut
 //   pantsInfoFlat(m, cut)     { cut, cuts, pants, pieces }
 //   flatCells(m, cut)         the same as plain numbers, for the tests: every feature's rectangle
+//   pantsLawFlat(m, cut)      the same picture as families of whole lines (flat-law.js), for the painter that asks each
+//                             pixel which piece it lies in
 
 import { AREA, modelOf } from './flat.js';
 import { PANTS_PALETTE, PANTS_INK, CUT_LINE, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
@@ -109,6 +111,60 @@ export function flatPantsAt(m, x) {
   if (plate) return { piece: Y < b / 2 ? 0 : 1, off: Math.abs(Y - b / 2) };
   const d = Math.abs(Y / b - 0.5);
   return { piece: d < 0.25 ? 1 : 0, off: Math.abs(d - 0.25) * b };
+}
+
+/**
+ * The cut between the surface's own two pairs of pants as a family of lines (flat-law.js): they lie where kx x + ky y + c is a
+ * whole number, and flatPantsAt's piece is the parity of the whole part of it. null where the surface has none.
+ */
+export function flatCutLines(m) {
+  if (isPillow(m)) { const mo = modelOf(m.st); return { k: [0, 1 / mo.h], c: 0.5 - mo.pts[m.st.pair[0]][1] / mo.h }; }
+  return isPlate(m) ? plateCut(m, false) : null;
+}
+/** ... and of the arc that a stop of the slider names, on a surface with mirrors. */
+function plateCut(m, across) {
+  const a = m.st.len, plate = m.st.key === '*2222', b = ((plate ? 1 : 2) * AREA) / a, k = (plate ? 1 : 2) / (across ? a : b);
+  return { k: across ? [k, 0] : [0, k], c: 0.5 };
+}
+
+/**
+ * The layer as a law (flat-law.js): the same picture as cellEntry's strands, said by whole lines.
+ * With mirrors: the cut's lines, a hue to each side; the mirrors, thin; and on 2∗22 the lines that part the cone point's
+ * piece into its front and its back, half-way between the mirrors. The corners' piece has one tone, so its two are alike.
+ * The pillow: the cut's lines; the lines along the cut through the cone points, half-way between them, over which front
+ * and back change places as they do over the cut; and the lines across it through the cone points. These stand a Twist
+ * further on from one row to the next, so they are whole lines within a row alone: `shear` says where.
+ */
+export function pantsLawFlat(m, cut = 'own') {
+  if (!hasPantsFlat(m)) return null;
+  const names = pantsCutNamesFlat(m), name = names.includes(cut) ? cut : 'own', tone = (k, c) => ({ k, c, flips: 'tone', line: null });
+  const bold = { rib: CUT_LINE.rib, wmax: CUT_LINE.wmax, look: CUT_LINE.look, inks: [PANTS_INK] };
+  if (!isPillow(m)) {
+    const a = m.st.len, plate = m.st.key === '*2222', b = ((plate ? 1 : 2) * AREA) / a, mirror = (k) => ({ k, c: 0, flips: null, line: 'thin' });
+    const fams = [{ ...plateCut(m, name === 'across'), flips: 'hue', line: 'cut' }, mirror([1 / a, 0]), mirror([0, 1 / b])];
+    // (the quarters that are front go by the way along the cut and the way across it: under the arc across, a quarter turn on)
+    if (!plate) fams.push(tone([1 / a, 0], 0.5), tone([0, 1 / b], name === 'across' ? 0.5 : 1.5));
+    return {
+      fams, shear: null, tones: [[PANTS_PALETTE[0][0], PANTS_PALETTE[0][0]], plate ? [PANTS_PALETTE[1][0], PANTS_PALETTE[1][0]] : PANTS_PALETTE[1].slice()],
+      lines: { thin: { rib: MIRROR_RIB, wmax: MIRROR_WMAX, look: 'edge', inks: [PANTS_INK] }, cut: bold },
+    };
+  }
+  const st = m.st, mo = modelOf(st), cells = flatCells(m, name), { e, n, he, hn } = cells[st.pair[0]];
+  const u = (x) => (e[0] * x[0] + e[1] * x[1]) / (2 * he), v = (x) => (n[0] * x[0] + n[1] * x[1]) / (2 * hn);
+  // (`up`: the slide of the lattice that goes two rows on. The first cone point of the first row, and of the second: the
+  // one whose front lies in the quarters (+, +) and (-, -), and the one whose back does)
+  const up = name === 'linked' ? [-mo.v1[0], -mo.v1[1]] : mo.v2, home = cells[st.pair[0]].c, next = cells.find((c) => c.piece === 1 && c.front < 0).c;
+  const v0 = v(home) - 0.5, step = u(up), r1 = Math.floor(v(next) - v0);
+  return {
+    fams: [
+      { k: [n[0] / (2 * hn), n[1] / (2 * hn)], c: -v0, flips: 'hue', line: 'cut' },
+      tone([n[0] / hn, n[1] / hn], 1 - 2 * v0),
+      { ...tone([e[0] / (2 * he), e[1] / (2 * he)], 0), sheared: true },
+    ],
+    // (in the second row front and back stand the other way round: a step of one line more)
+    shear: { off: [u(home), u(next) - Math.floor(r1 / 2) * step + 1], step },
+    tones: PANTS_PALETTE.slice(0, 2).map((t) => t.slice()), lines: { thin: null, cut: bold },
+  };
 }
 
 // ---- strands (the flat painters': points [x, y, 1])

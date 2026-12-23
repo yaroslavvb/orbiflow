@@ -8,12 +8,15 @@ import { scene } from './pattern.js';
 import { framesOf } from './commas.js';
 import { sceneByFeature, mirrorCorners, ordersWith } from './scene-by-feature.js';
 import { atlasWeave } from './flat-weave.js';
-import { rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
+import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
 import { rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 import { FAR_TEXELS, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, riemannWeave, litBandsOf } from './domain-bake.js';
 import { BAND_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
+import { LAW_MOST } from './flat-law.js';
+import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
+import { MARK_MAX, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markFill, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
 
 /** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
 export const straightId = (id) => id === UHP_ID || id === BAND_ID;
@@ -120,6 +123,50 @@ export function packBands(bands, linear) {
   const law = new Float32Array(2 * BAND_MOST), ink = new Float32Array(6 * BAND_MOST), light = (c) => (linear ? rgbToLin(c) : c);
   bands.forEach((b, i) => { law.set([b.rib, b.wmax], 2 * i); ink.set(light(b.ink), 6 * i); ink.set(light(b.edge), 6 * i + 3); });
   return { n: bands.length, law, ink, least: Math.min(...bands.map((b) => b.rib)) };
+}
+
+/**
+ * The same place of a flat pattern near the lattice's middle: Vi (the picture's plane to the model's) without the whole steps
+ * of the lattice that it holds, so that a picture slid far away has as many digits left for the pattern as one at home.
+ */
+export function homeVi(Vi, { inv, e1, e2 }) {
+  const i = Math.round(inv[0] * Vi[2] + inv[1] * Vi[5]), j = Math.round(inv[2] * Vi[2] + inv[3] * Vi[5]);
+  return i || j ? [Vi[0], Vi[1], Vi[2] - i * e1[0] - j * e2[0], Vi[3], Vi[4], Vi[5] - i * e1[1] - j * e2[1]] : Vi;
+}
+
+/** A law as the shader takes it (domain-gl-shaders.js, FLAT_LAW_GLSL). zoom: the widest a line is goes with it, and not under what it is at 1, as in every other picture of these prints. */
+export function packLaw(law, { zoom = 1, edge = null } = {}) {
+  const fam = new Float32Array(4 * LAW_MOST), line = new Float32Array(4 * LAW_MOST), tone = new Float32Array(12), ink = new Float32Array(9), most = Math.max(1, zoom), edgeRgb = safeHexRgb(edge, [0.07, 0.09, 0.09]);
+  law.fams.forEach((f, i) => {
+    const look = f.line ? law.lines[f.line] : null;
+    fam.set([f.k[0], f.k[1], f.c, f.flips === 'hue' ? 2 : f.flips === 'tone' ? 1 : 0], 4 * i);
+    line.set([look ? 2 * look.rib * Math.hypot(f.k[0], f.k[1]) : 0, look ? look.wmax * most : 0, !look ? 0 : f.line === 'cut' ? 2 : 1, f.sheared ? 1 : 0], 4 * i);
+  });
+  law.tones.forEach((pair, h) => pair.forEach((hex, k) => tone.set(rgbToLin(safeHexRgb(hex, [0.5, 0.5, 0.5])), 3 * (2 * h + k))));
+  const inkOf = (look, h) => { const rgb = safeHexRgb(look.inks[Math.min(h, look.inks.length - 1)], [0, 0, 0]); return rgbToLin(look.look === 'edge' ? rimRgb(rgb, edgeRgb) : rgb); };
+  if (law.lines.thin) { ink.set(inkOf(law.lines.thin, 0), 0); ink.set(inkOf(law.lines.thin, 1), 3); }
+  if (law.lines.cut) ink.set(inkOf(law.lines.cut, 0), 6);
+  return { n: law.fams.length, fam, line, tone, ink, shear: law.shear ? [law.shear.off[0], law.shear.off[1], law.shear.step] : [0, 0, 0] };
+}
+
+/** Over another canvas: how large the copies are, against the plane's at zoom 1, where a line begins to thin with them. */
+const THIN_FROM = 0.5;
+
+/**
+ * The marks as the shader takes them (FLAT_MARKS_GLSL). G: the chart; cssScale: how many CSS px the plane's unit has in the
+ * plane chart at zoom 1, by which a line has its share of the cell far out, as in the atlas of the plane; over: they lie
+ * over another canvas (a fluid's, the Clocks'), in the inks and the finer pen that marks have there, and keep their size
+ * under a zoom, where in the prints drawn here a zoom is a magnifying glass (chain-gl-layers.js, pen). There a line keeps
+ * its width until the copies are half as large as in the plane (THIN_FROM): so fine a one would soon be lost.
+ */
+export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin }) {
+  const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(20);
+  const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE)), pen = mirrorPen(over), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
+  marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); });
+  marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (MARK_MAX * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
+  const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, markFill(over)], over ? parseCssColor(markRimInk(dark)) : [0, 0, 0, 0]];
+  all.forEach((c, i) => inks.set(over ? [...rgbToLin(c), c[3]] : rgbaOverGroundToLin(c, groundSrgb, groundLin), 4 * i));
+  return { lines: marks.lines.length, points: marks.points.length, fam, way, pt, to, inks, pen: [pen / (cssScale * (over ? THIN_FROM : 1)), pen * mag, euclidDashSpec(cssScale).periodE, euclidArrowSpec(cssScale, 85).periodE], arrow: (6.2 * mag) / kRef };
 }
 
 /**

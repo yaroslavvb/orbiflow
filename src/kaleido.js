@@ -33,6 +33,8 @@
 //   kaleidoOf(model, palette)  -> [entry for each feature] (strands, as the flat and the round painters take a print),
 //                                 or null where there is none (a rosette; a model that is neither flat nor round)
 //   kaleidoInfo(model)         -> { name: 'Quotient', label, quotient, tilesPerDomain, exact }, or null
+//   kaleidoLaw(model, palette) -> the same layer on a flat surface as families of whole lines (flat-law.js), for the painter
+//                                 that asks each pixel which piece it lies in; null on a frieze and on a round surface
 
 import { AREA, modelOf as pillowOf } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
@@ -40,7 +42,7 @@ import { defaultEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
 import { CUT_LINE } from './pants-look.js';
 import { newStretch, EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX } from './hyp-pieces.js';
-import { hasPantsFlat, flatPantsAt, flatFill } from './pants-flat.js';
+import { hasPantsFlat, flatPantsAt, flatCutLines, flatFill } from './pants-flat.js';
 import { add3, combine3, cross3, det3, dot3, norm3 } from './gl-math.js';
 
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -219,6 +221,57 @@ function flatLayer(model, palette) {
       : `Quotient as it opened, stretched: ${perCopy} triangles of ${spec.base.sign} carried along, no longer alike`,
   };
   return out;
+}
+
+/**
+ * The mirrors of the group whose piece `poly` is, every side a mirror of it, as families of parallel lines: { n: a unit
+ * normal, c0: where along it one of the lines stands, d: how far from one to the next }. A mirror's image in a mirror is a
+ * mirror, so the three sides give them all; and two next to each other make a slide of twice the way between them, so
+ * they stand at equal steps.
+ */
+function mirrorLines(poly) {
+  const P0 = poly[0], reach = 4 * poly.reduce((m, p) => Math.max(m, Math.hypot(p[0] - P0[0], p[1] - P0[1])), 0);
+  const lineOf = (nx, ny, c) => { const s = ny > TOL || (Math.abs(ny) <= TOL && nx > 0) ? 1 : -1; return { nx: s * nx, ny: s * ny, c: s * c }; };
+  const sides = poly.map((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / L, ny = (b[0] - a[0]) / L; return lineOf(nx, ny, nx * a[0] + ny * a[1]); });
+  const key = (l) => [l.nx, l.ny, l.c].map((v) => Math.round(v * 1e5)).join(':'), seen = new Set(sides.map(key)), all = sides.slice();
+  for (let i = 0; i < all.length && all.length < 400; i++) for (const s of sides) {
+    const l = all[i], k = 2 * (l.nx * s.nx + l.ny * s.ny), m = lineOf(l.nx - k * s.nx, l.ny - k * s.ny, l.c - k * s.c), id = key(m);
+    if (seen.has(id) || Math.abs(m.c - m.nx * P0[0] - m.ny * P0[1]) > reach) continue;
+    seen.add(id); all.push(m);
+  }
+  const byWay = new Map();
+  for (const l of all) { const id = `${Math.round(l.nx * 1e5)}:${Math.round(l.ny * 1e5)}`; if (!byWay.has(id)) byWay.set(id, []); byWay.get(id).push(l); }
+  return [...byWay.values()].map((fam) => {
+    const cs = fam.map((l) => l.c).sort((a, b) => a - b);
+    let d = Infinity;
+    for (let i = 1; i < cs.length; i++) d = Math.min(d, cs[i] - cs[i - 1]);
+    return { n: [fam[0].nx, fam[0].ny], c0: cs[0], d };
+  });
+}
+
+/**
+ * The layer on a flat surface with a lattice as a law (flat-law.js): the mirrors of the bigger group, a piece and its image
+ * in one of them light and deep; and where a cut parts the surface in two, the cut's lines, a hue to each side. The same
+ * picture as flatLayer's pieces, carried along by the same stretch. null on a frieze, and where there is no layer.
+ */
+export function kaleidoLaw(model, palette) {
+  const spec = flatSpec(model);
+  if (!spec || spec.base.mirrors.some((on) => !on)) return null;
+  const { A } = spec, det = A[0] * A[3] - A[1] * A[2], at = centre2(spec.base.poly);
+  let odd = 0;
+  const fams = mirrorLines(spec.base.poly).map(({ n, c0, d }) => {
+    odd += Math.floor((n[0] * at[0] + n[1] * at[1] - c0) / d);
+    // (n . p = c with p the place at the opening shape and A p where it stands now)
+    return { k: [(n[0] * A[3] - n[1] * A[2]) / det / d, (n[1] * A[0] - n[0] * A[1]) / det / d], c: -c0 / d, flips: 'tone', line: 'thin' };
+  });
+  if (odd % 2) fams[0].c += 1;                               // (the first piece is a light one: flatPieces, odd: 0)
+  const cut = hasPantsFlat(model) ? flatCutLines(model) : null;
+  if (cut) fams.push({ ...cut, flips: 'hue', line: 'cut' });
+  const hues = cut ? [palette[0], palette[1 % palette.length]] : [palette[0]];
+  return {
+    fams, shear: null, tones: hues.map(([light, deep]) => [light, deep]),
+    lines: { thin: { rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, look: 'edge', inks: hues.map(([, deep]) => deep) }, cut: cut ? { rib: CUT_LINE.rib, wmax: CUT_LINE.wmax, look: CUT_LINE.look, inks: [CUT_LINE.color] } : null },
+  };
 }
 
 // =====================================================================================================================
