@@ -16,7 +16,8 @@
 // A card of the first class has the pixel to a CSS pixel back. (Finer costs in full and shows little: on an M4 the fastest turn
 // of oo, six moments, took 7 ms of the card at 800 px, 14 at a pixel to a CSS pixel, 20 at one and a quarter and 47 at the
 // screen's own. His laptop's card has three to four times the cores.) Where frames come late for it the picture goes back to 800 before
-// any moment is taken away (blur3.js, the guard).
+// any moment is taken away, and it does in a turn so fast that a moment's own way is longer than its smear has taps for (blur3.js, the
+// guard and tooSwift).
 //
 // The card's class is the governor's (device-profile.js). A class with no line of its own has the line `any`, which is what
 // all of them had. This file imports nothing, and touches no canvas, no GL, no DOM and no clock.

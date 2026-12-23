@@ -24,7 +24,7 @@ import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
 import { calmMotion, density } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
-import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
+import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
 import { perf as defaultPerf } from './perf.js';
@@ -596,6 +596,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
   let smeared = false, warm = true, probe = null, draws = 0, smears = 0, lastFar = 0, lastTaps = 0, lastK = 0, lastSmall = false;
   let lastSteps = 0, lastSamples = 0;
+  let swift = false;            // is the turn too fast for the larger picture of a moment (blur3.js, tooSwift)
   let coarse = false, before = null;   // (coarse: is the turn drawn small now; before: how the frame before this one was smeared, if it was, and came by the clock)
   /** The furthest that anything on the sphere the figure is framed by goes on the screen between two eyes (canvas px). */
   function travel(a, b) {
@@ -1019,7 +1020,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const poseChangedBlur = !!(hadMesh && ref && topoMatches && ref.shape !== shape);
     const canStartBlur = !!(probe || (cfg.shutter > 0 && ref && ref.w === w && ref.h === h && ((ref.shape === shape && camMoved) || poseChangedBlur)));
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
-      blur.size(w, h, rectW, rectH, guard.large);
+      blur.size(w, h, rectW, rectH);
     }
     let start = null, taps = 12, far = 0, K = 1, small = false, posed = false, steps = 1;
     const warming = warm && !probe && !hadMesh && !isThumb && blur.ok;
@@ -1046,6 +1047,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const step = STEP * Math.max(1, w / Math.max(1, rectW));
       K = !posed && blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1;
       small = coarse = !posed && blur.small && (K >= 2 || !guard.fine || (coarse && far >= 0.6 * step));
+      swift = tooSwift(swift ? 1.25 * far : far, K, blur.widest, w);
+      blur.pick(guard.large && !swift);
       taps = gatherTapCount(taps, far, K, small, blur.mw, w);
     } else coarse = false;
     shut.start = start; shut.far = far; shut.K = K; shut.taps = taps; shut.small = small; shut.posed = posed; shut.steps = steps; shut.warming = warming; shut.w = w; shut.h = h;
@@ -1526,7 +1529,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.warm = () => {
     if (!ensureGl()) return false;
     ensureSize();
-    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH, guard.large);
+    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH);
     return true;
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
