@@ -1446,6 +1446,9 @@ export function attachPatternGestures(
       if (!isE && isSheetChart(Gs.chartId)) {
         const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
         if (sx || sy) onPan([0, 0], [sx, sy], false, false, src);
+        // (Mercator's strip goes up and down only while its middle line is in sight. Where it stands, the run is over that
+        // way: it went on for three seconds over a picture that stood still, and a tap in them only caught it)
+        if (sy && Gs.oy !== undefined && getSphereGeom().oy === Gs.oy) run.vy = 0;
       } else if (stepPxX || stepPxY) {
         stepAnchoredS2(isE, Gs, ax, ay, stepPxX, stepPxY, src);
       }

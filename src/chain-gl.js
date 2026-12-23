@@ -56,7 +56,12 @@ const lowTierNow = () => (knob('chain.blurTaps') || 12) < 12;
 export function createChainGL(overlayCanvas, opts = {}) {
   if (typeof document === 'undefined' || !overlayCanvas) return null;
   const asyncCompile = !!(opts && opts.asyncCompile);
-  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
+  const tellReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
+  // A picture is warmed once, at its first rest (page-draw2.js), and that may come before the programs. What was asked of
+  // a ball then is done as they come, this painter's own and after them the globe's. It was lost: the first press on
+  // Peirce's square, or on another of the ball's sheets, showed the canvas's picture, of wider bands, until its programs came.
+  let warmAsked = null;
+  const onShadersReady = () => { if (warmAsked) warmSpherePass(warmAsked); if (tellReady) tellReady(); };
   let compileJob = null;
   let warmJob = null;
   const cancelAsyncJobs = () => {
@@ -760,7 +765,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
               warmJob = null;
               if (lost || !gl) return;
               ready = true;
-              if (onShadersReady) onShadersReady();
+              onShadersReady();
             },
             onCancel() {
               warmJob = null;
@@ -976,6 +981,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function ensureSpherePass() {
     if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
     return spherePass;
+  }
+
+  function warmSpherePass(args = {}) {
+    warmAsked = args.onBall ? args : null;
+    if (!flag('sphere.gl') || !ensureReady() || !ready || lost) return false;
+    if (!ensureSpherePass() || !spherePass.warmPipelines) return false;
+    const done = spherePass.warmPipelines({ ...args, lowTier: lowTierNow() });
+    if (done) warmAsked = null;
+    return done;
   }
 
   let listenersBound = false;
@@ -1847,11 +1861,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),
     warmSphereMarks: (args) => (ensureReady() && spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
-    warmSpherePass(args = {}) {
-      if (!flag('sphere.gl') || !ensureReady() || !ready || lost) return false;
-      if (!ensureSpherePass() || !spherePass.warmPipelines) return false;
-      return spherePass.warmPipelines({ ...args, lowTier: lowTierNow() });
-    },
+    warmSpherePass,
     /** The small targets the page reads its own picture by, made at rest and not in the first moving frame (1.6 ms). */
     warmPixelProbe: () => (ensureReady() ? ensurePixelProbe() : false),
     kickPixelProbe,

@@ -680,6 +680,35 @@ test('late shader warm-up preserves the chart targets prepared for motion, inclu
   }
 });
 
+// A ball that is on the screen while the programs are still being made (Tue 22 Dec 2026): its picture comes to rest 180 ms
+// after the load, the page asks once for what the ball's other views need, and on a slow start that was before any program
+// was there. Nobody asked again: the first press on Peirce's square, Lee's triangle or Mercator's strip showed a frame or
+// more of the canvas's own picture, with bands of other widths, in one load of three (clean main too).
+test('what a ball asks to have warmed before the programs are there is warmed when they come; a flat picture\'s is not', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  const linked = async (asks) => {
+    const { canvas, overlayCanvas } = makeChainMock(), gl = canvas.getContext('webgl2');
+    const page = swapGlobals({ document: { createElement: () => canvas } });
+    try {
+      let n = 0, told = 0;
+      const link = gl.linkProgram; gl.linkProgram = (...a) => { n++; return link.apply(gl, a); };
+      const chain = createChainGL(overlayCanvas, { asyncCompile: true, onReady: () => { told++; } });
+      chain.prepare2DTargets(900, 700, 900, 700, 1);                       // (the canvas is made, and its programs begun)
+      const early = asks.map((onBall) => chain.warmSpherePass({ W: 900, H: 700, dpr: 1, onBall }));
+      for (let i = 0; i < 8; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+      const before = n, again = chain.warmSpherePass({ W: 900, H: 700, dpr: 1, onBall: true });
+      for (let i = 0; i < 8; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+      return { early, before, more: n - before, again, told };
+    } finally { page.restore(); }
+  };
+  const ball = await linked([true]), flat = await linked([false]), left = await linked([true, false]);
+  assert.deepEqual([ball.early, flat.early], [[false], [false]], 'both came too early');
+  assert.ok(ball.again === true && ball.more === 0, `everything a ball's views need was there: ${ball.more} programs were still to make`);
+  assert.ok(ball.told >= 3, `the page is told of each batch: ${ball.told}`);
+  assert.ok(flat.more >= 8, `a flat picture makes none of them by itself: ${flat.more} were still to make`);
+  assert.equal(left.more, flat.more, 'and a ball that was left before they came makes none either');
+});
+
 test('moving fluid generators reach the shutter without a canvas upload and empty passes clear the target', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { pick } = await import('../tools/lib/devices.mjs');

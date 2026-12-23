@@ -8,12 +8,11 @@ import { scene, ribOf } from './pattern.js';
 import { weave } from './weave.js';
 import { commasSphere } from './commas.js';
 import { I3 } from './hyp.js';
-import { sceneSphere } from './sphere.js';
+import { sceneSphere, standOf } from './sphere.js';
 import { ordersOf } from './scene-by-feature.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
 import { density } from './browser.js';
-import { isSheetChart } from './chart-kinds.js';
 
 const NOOP_GPU = () => {};
 
@@ -146,8 +145,8 @@ export function createPageDraw2Sphere(deps, {
   function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
     const box = disc.rect();
     const dpr = density();
-    // (a sheet's marks have the size of the place they stand at: sphere-gl.js, sheetInk)
-    const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join() + '|' + Math.round(20 * Math.log(patZoom)) : '';
+    // (on Lee's triangle and on Mercator's strip a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
+    const stands = standOf(sphereChart) === 'ball' ? '' : '|' + drawOpts.sphereView.map((x) => x.toFixed(2)).join() + '|' + Math.round(20 * Math.log(patZoom));
     // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
     const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}${stands}`;
     if (!firstRestOf(warmKey)) return;
