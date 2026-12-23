@@ -55,7 +55,7 @@ uniform sampler2D uScroll;
 uniform vec4 uGround;            // the ground, and 1 where it is laid under the picture; 0 where what is there is to be seen between
 uniform vec4 uFaint;             // an empty scroll: its ink, and how strong it is laid on the ground
 uniform vec3 uTint;              // the ink of the outlines
-uniform float uLineA, uPart[24];               // the outline's strength; how full each kind is, over the exposure
+uniform float uLineA;            // the outline's strength
 uniform vec2 uBack;              // the exposure's beginning and end, in steps back from now
 uniform vec4 uMirror;            // the mirrors' ink and its strength; 0 where the pane draws them, or nobody
 uniform float uMirrorHalf;       // half their width, css px
@@ -158,7 +158,7 @@ void main() {
     if (body < 1.0) {
       // (a round dot in the scroll's place, half its reach across at least; what is left of it as the scroll comes)
       float r = size > 1.2 ? 0.5 * size : 0.6, there = clamp(0.5 + (r - apart(mine, its, s2 / (1.0 + sqrt(1.0 + s2)))) * uDpr, 0.0, 1.0) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
-      if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * (0.25 + 0.75 * uPart[kind]));
+      if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * (0.25 + 0.75 * texelFetch(uKind, ivec2(4, kind), 0).z));
     }
   }
   if (uMirror.a > 0.0) {
@@ -189,8 +189,8 @@ void main() {
 /** Whether a piece with these walls can be folded in a picture with the chart geometry `G` (chart.js): a chart that is told below, and no deep camera, whose places a card's numbers cannot tell apart. */
 export const canFoldPiece = ({ kind, walls }, G) => !!(kind === 'H' && walls && walls.length && walls.length <= MAX_FLUID_WALLS && G && !G.deep
   && (G.chartId === DISC_ID || G.chartId === UHP_ID || G.chartId === KLEIN_ID || G.chartId === BAND_ID));
-/** … and the scrolls of this set (clocks.js, buildClocks) with it. */
-export const canFold = (set, G) => !!(set && set.r > 0 && set.N <= 24 && canFoldPiece(set, G));
+/** … and the scrolls of this set (clocks.js, buildClocks) with it; a kind of copy is a byte in the table, and the most there can be are 192 (tc-kernel.js, CLOCK_MAX_INDEX). */
+export const canFold = (set, G) => !!(set && set.r > 0 && set.N < 256 && canFoldPiece(set, G));
 
 /** What the scale of a chart goes by, as a vector of the picture's model: its product with a place says how many px a unit has there (unitBy). */
 export const sizeVector = (G) => (G.chartId === BAND_ID ? [0, 1, 0] : G.chartId === UHP_ID ? [G.sinA, G.cosA, 1] : [0, 0, 1]);
@@ -321,8 +321,7 @@ function createFoldPainter(gl, P) {
   fillScrollTextures(gl, scroll, spine);
   gl.bindTexture(gl.TEXTURE_2D, null);
   let told = null, kBuf = null;
-  const part = new Float32Array(24), ring = new Float32Array(2 * RING_STOPS);
-  const sizes = new Map();
+  const ring = new Float32Array(2 * RING_STOPS), sizes = new Map();
   /** A table of numbers into the texture `t`, w by h; made anew only where it has another size. */
   function table(t, w, h, data, how = gl.RGBA32F, form = gl.RGBA, type = gl.FLOAT) {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, type === gl.FLOAT ? 4 : 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -365,9 +364,7 @@ function createFoldPainter(gl, P) {
     const tint = dark ? INK_DARK : INK_LIGHT;
     gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform4f(u.uFaint, tint[0], tint[1], tint[2], (dark ? 26 : 23) / 255);
     gl.uniform3fv(u.uTint, tint); gl.uniform1f(u.uLineA, (dark ? 107 : 128) / 255);
-    for (let v = 0; v < cls.length; v++) part[v] = cls[v].part;
-    gl.uniform1fv(u.uPart, part); gl.uniform1f(u.uTotal, SCROLL.total);
-    gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi); gl.uniform2f(u.uBack, still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft, 0);
+    gl.uniform1f(u.uTotal, SCROLL.total); gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi); gl.uniform2f(u.uBack, still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft, 0);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
     gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); gl.uniform1f(u.uMirrorHalf, 0.5 * mirrorPen(true));
     gl.uniform1f(u.uAllLines, F.allLines); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));

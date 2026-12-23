@@ -6,15 +6,16 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { baseFluidDomain, picToPieceRaw, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
-import { tcGroup, tcLocate } from '../src/tc-kernel.js';
+import { CLOCK_MAX_INDEX, tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { apply3, invIso } from '../src/tc-group.js';
-import { clocksOn, clockCopies, inScroll } from '../src/clocks.js';
+import { CLOCK_PERIOD, clocksOn, clockCopies, inScroll } from '../src/clocks.js';
 import { scrollToPiece } from '../src/scroll-frame.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { kindsAt } from '../src/clocks-paint.js';
 import { carrier } from '../src/chart-carrier.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { canFold, canFoldPiece, foldAt, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
+import { packKinds } from '../src/clocks-ball-gl.js';
 import { SCREEN_TO_Q_GLSL } from '../src/domain-gl-shaders.js';
 import { mdot } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
@@ -40,7 +41,8 @@ function clocksOf(sig, { tc = '', chart = 'band', size = SIZES[0] } = {}) {
 }
 const pictureOf = ({ set, F, G }, more = {}) => foldPicture({ set, G, T: F.toPieceM, W: G.W, H: G.H, dark: true, bg: [19, 19, 23], still: false, cls: kindsAt(set, false, 1.7), expo: NO_EXPO, closed: true, mirrors: true, ...more });
 
-const CASES = [['*238', 'g1_c2.0.1_t2.1.1'], ['3333', ''], ['3333', 't3.1.0.0'], ['*237', 't2.1.1.1'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['of', ''], ['oo', ''], ['23i', ''], ['*23i', ''], ['4*3', ''], ['22f', '']];
+const MANY = 'c6.0.1.0_t8.0.0.1';                           // (on o∗, which has mirrors too: 48 kinds of copy)
+const CASES = [['*238', 'g1_c2.0.1_t2.1.1'], ['3333', ''], ['3333', 't3.1.0.0'], ['*237', 't2.1.1.1'], ['*642', 'c2.0.0.1_t2.0.0.1'], ['of', ''], ['oo', ''], ['23i', ''], ['*23i', ''], ['4*3', ''], ['22f', ''], ['o*', MANY]];
 
 test('a pixel is folded into the copy that the walk finds it in: the same place of the piece, the same kind', () => {
   let n = 0, inside = 0, walls = 0, worst = 0, kinds = new Set();
@@ -124,12 +126,29 @@ test('what is folded: every surface of the hyperbolic plane in its four charts, 
   assert.equal(canFold(S.set, S.G), true);
   assert.equal(canFold(S.set, { ...S.G, deep: {} }), false);
   assert.equal(canFold(S.set, { ...S.G, chartId: 5 }), false);
-  assert.equal(canFold({ ...S.set, N: 25 }, S.G), false);
+});
+
+test('as many kinds of copy as an assignment can have are folded, each with its own fill', () => {
+  const S = clocksOf('o*', { tc: MANY });
+  assert.equal(S.set.N, 48);
+  assert.equal(canFold(S.set, S.G), true);
+  // (a kind is a byte in the painter's table)
+  assert.ok(CLOCK_MAX_INDEX < 256);
+  assert.equal(canFold({ ...S.set, N: CLOCK_MAX_INDEX }, S.G), true);
+  assert.equal(foldOf(S.set).times.length, 48 * 48);
+  // (what the dots are lit by, of every kind: the part of the scroll that is full, in the row of that kind)
+  const cls = kindsAt(S.set, false, 0.3 * CLOCK_PERIOD), rows = packKinds(cls, false);
+  assert.equal(rows.length, 20 * 48);
+  assert.ok(new Set(cls.map((c) => c.part.toFixed(3))).size > 5);
+  cls.forEach((c, v) => assert.ok(Math.abs(rows[20 * v + 18] - c.part) < 1e-6, `kind ${v}`));
 });
 
 // ---- the view (src/clocks-view.js) on a card
-/** A card that takes whatever it is asked, and counts what it draws and is sent; and a page with a surface on it. `builds`: it can make the program. */
-function pageOf(t, sig, { chart = 'band', builds = true } = {}) {
+/**
+ * A card that takes whatever it is asked, and counts what it draws and is sent; and a page with a surface on it. `builds`: it can make the program;
+ * `tc`: an assignment on the surface; `bare`: a piece with no group to stand a scroll by.
+ */
+function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false } = {}) {
   const calls = { draws: 0, sent: 0 }, made = [], W = 900, H = 600;
   let view = null;
   t.after(() => view.setOn(false));
@@ -140,10 +159,12 @@ function pageOf(t, sig, { chart = 'band', builds = true } = {}) {
   const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', setAttribute() {}, addEventListener() {} }, gl = cardIn(cv), d2 = new Proxy({}, { get: () => () => {}, set: () => true }); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
   const globals = { document: { createElement: () => { const cv = canvasOf(); made.push(cv); return cv; } }, window: { devicePixelRatio: 1 }, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }), requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
   for (const [k, v] of Object.entries(globals)) { const was = globalThis[k]; globalThis[k] = v; t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; }); }
-  const m = makeModel(sig), base = baseFluidDomain(m), G = chartGeom(chart, W, H), pane = canvasOf(), under = Object.assign(canvasOf(), { parentElement: { insertBefore() {} } });
+  const S = clocksOf(sig, { tc }), { m, base } = S, plan = S.set.on ? { tc: S.set.tc } : null, G = chartGeom(chart, W, H);
+  if (bare) Object.defineProperty(base, '_tcGroup', { value: { ...tcGroup(base), faces: [] } });
+  const pane = canvasOf(), under = Object.assign(canvasOf(), { parentElement: { insertBefore() {} } });
   const hand = { down: false }, disc = { canvas: { width: W, height: H }, chart, rect: () => ({ width: W, height: H }), moving: () => false, holding: () => false, hasHand: () => hand.down, hypGeom: () => G, toScreen: (p) => project(G, p), toPoint: (x, y) => unproject(G, x, y), getChainGL: () => ({ peekGL: () => pane.gl, isReady: () => true, prepareMeshTarget() {} }) };
   const asked = [], pops = [];
-  view = createClocksView({ canvas: under, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece, redraw: () => asked.push(1), pop: (d) => pops.push(d) });
+  view = createClocksView({ canvas: under, getModel: () => m, getBase: () => base, getPlan: () => plan, getDisc: () => disc, rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece, redraw: () => asked.push(1), pop: (d) => pops.push(d) });
   view.setOn(true);
   return { view, calls, pane, made, asked, pops, hand, W, H, sync: (more) => view.sync({ kind: 'H', chart, marks: true, rest: true, orders: [2, 3, 8], ...more }) };
 }
@@ -171,6 +192,24 @@ test('on the page the picture is one draw of the card, at rest and into the pane
   assert.ok(said.copies > 1000 && said.drawn > 50 && said.dots > 100 && said.at.length === 400, JSON.stringify([said.copies, said.drawn, said.dots, said.at.length]));
   assert.deepEqual(P.pops, []);
   assert.ok(P.view.nearestAt(450, 300));
+});
+
+// (whether the mirrors go with the scrolls is asked of the very scrolls that will be drawn: the two answers are one)
+test('with 48 kinds of copy the scrolls are folded, and the mirrors with them', async (t) => {
+  const P = pageOf(t, 'o*', { tc: MANY });
+  P.sync(); await settled();
+  assert.equal(P.view.foldsMirrors(), true);
+  P.sync();
+  const { fold, index } = P.view.state();
+  assert.deepEqual([fold, index], [true, 48]);
+});
+test('where there is no scroll to draw, the pane has the mirrors from the first picture on', async (t) => {
+  const P = pageOf(t, '*238', { bare: true });
+  P.sync(); await settled();
+  assert.equal(P.view.foldsMirrors(), false);
+  P.sync();
+  assert.equal(P.view.state().problem, 'no room');
+  assert.equal(P.view.foldsMirrors(), false);
 });
 
 test('a program that comes while a hand is down waits for the hand: nothing changes in its picture but by it', async (t) => {

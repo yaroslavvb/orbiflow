@@ -105,6 +105,18 @@ export function createClocksView(deps) {
     return fronts.of(W, H, maxPx, deps.shutterFrames ? deps.shutterFrames() : 2, set ? set.period : 0);
   }
 
+  /** The scrolls of the surface that is up, into `set`, made anew where it or its assignment has changed: what is wrong with them, or ''. */
+  function standOn(m, base) {
+    const grp = tcGroup(base);
+    if (!grp) return 'no generators';
+    // (the Scrolls take the assignment's colours as the Clocks do: his note of Sat 12 Dec 2026, 22:00. Its times they
+    // leave alone: paint, below)
+    const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
+    if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
+      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
+    }
+    return set ? '' : 'no room';
+  }
   /** What there is to draw: { m, disc, F (frames) } with `set` made for it; or null, and `last.problem` says why. */
   function scene({ W, H }) {
     const m = deps.getModel(), disc = deps.getDisc();
@@ -113,16 +125,9 @@ export function createClocksView(deps) {
     if (isGeoStale(m)) { last.problem = 'stale geo'; return null; }
     const base = deps.getBase();
     if (!base || base.kind !== m.kind) return null;
-    const grp = tcGroup(base);
-    if (!grp) { last.problem = 'no generators'; return null; }
-    // (the Scrolls take the assignment's colours as the Clocks do: his note of Sat 12 Dec 2026, 22:00. Its times they
-    // leave alone: paint, below)
-    const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
-    if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
-      set = clocksOn(base, grp, tc); setFor = base; walk.forget(); layout.forget(); fronts.reset();
-    }
-    if (!set) { last.problem = 'no room'; return null; }
-    const F = pieceFrames(deps, m, base, tc);
+    last.problem = standOn(m, base);
+    if (last.problem) return null;
+    const F = pieceFrames(deps, m, base, set.on ? set.tc : null);
     const closed = m.kind === 'H' && !base.hasFunnel && !(base.allCusps && base.allCusps.length > 0) && !(m.st && (m.st.cusps > 0 || m.st.halfCusps > 0));
     return F ? { m, disc, F, closed } : null;
   }
@@ -276,7 +281,7 @@ export function createClocksView(deps) {
   }
 
   /** Whether this view can draw the mirrors' lines of the surface that is up with its scrolls: the page asks it before it walks the marks' scene (page-copies.js, mirrorsUnder). */
-  const foldsMirrors = () => on && last.problem !== 'no room' && fold.takes(deps);
+  const foldsMirrors = () => on && fold.takes(deps) && !standOn(deps.getModel(), deps.getBase()) && canFold(set, deps.getDisc().hypGeom());
   /**
    * The picture walked and laid after all, for whoever asks how many copies it shows and where they stand (state, nearestAt): where it
    * is worked out at every pixel nobody did. Nothing of it is drawn, and the meters are not told of it.

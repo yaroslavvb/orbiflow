@@ -171,7 +171,7 @@ export function packKinds(kinds, still, into = null) {
     k[b + 5] = lightIn(c.ink[0]); k[b + 6] = lightIn(c.ink[1]); k[b + 7] = lightIn(c.ink[2]);
     k[b + 8] = q0[0]; k[b + 9] = q0[1]; k[b + 10] = q0[2]; k[b + 11] = q0[3];
     k[b + 12] = q1[0]; k[b + 13] = q1[1]; k[b + 14] = q1[2]; k[b + 15] = q1[3];
-    k[b + 16] = still ? 0.5 : c.ph; k[b + 17] = !still && c.back ? 1 : 0; k[b + 18] = 0; k[b + 19] = 0;
+    k[b + 16] = still ? 0.5 : c.ph; k[b + 17] = !still && c.back ? 1 : 0; k[b + 18] = c.part || 0; k[b + 19] = 0;
   }
   return k;
 }

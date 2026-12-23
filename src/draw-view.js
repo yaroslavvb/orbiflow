@@ -51,7 +51,7 @@ import { createDrawTiles } from './draw-tiles.js';
 import { createDrawPole } from './draw-pole.js';
 import { createDrawChip } from './draw-chip.js';
 import { drawBeside } from './draw-beside.js';
-import { createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
+import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
 import { RIEMANN_ID } from './chart-ids.js';
 import { nowMs, density } from './browser.js';
 
@@ -467,7 +467,7 @@ export function createDrawView(deps) {
   return {
     setOn, isOn: () => on, time,
     /** Whether the mirrors' lines of the surface that is up can be this view's to draw, and whether they are in the picture the pane is about to draw (as the Clocks': clocks-view.js). */
-    foldsMirrors: () => on && !!state.set && lines.takes(deps),
+    foldsMirrors: () => on && lines.takes(deps) && !!ground() && canFold(state.set, deps.getDisc().hypGeom()),
     beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder; },
     /** The pane has drawn: this print for that same frame. */
     sync: (o) => {
