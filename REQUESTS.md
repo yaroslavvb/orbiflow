@@ -25919,3 +25919,48 @@ By principle:
 **Not tried.** His devices and Safari itself. The 3D tab was looked at in stills alone.
 
 **Waiting for his look** · on the laptop and the iPad: [∗642](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=c2.0.0.1_t2.r0.0.1) · [∗632](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&tc=g1_c2.0.0_t2.r0.0) · [∗442](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2), at the nozzles whose ink runs back into them.
+
+## Tue 22 Dec 2026, 15:50 and 18:30, typed · Orbiflow Mini written for its reader, and two features fewer · Hub #531
+
+*"Take Orbiflow Mini and refactor it for maximum beauty and maintainability."* · *"Also, maybe in order to make it more beautiful and compact, some features could be dropped. Give me some choices for what I could drop in order to reduce the complexity of the app."* · and after a list of ten, each with what it costs and what goes with it: *"Okay, drop the cut editor custom twists, and also drop the "Any permutation" of the colors"*
+
+**Class and result.** Every file of [`mini/`](mini/README.md) and every test of it. The viewer is the same, in a better order. What went at his word took out 447 of its 8,177 lines. The better order gave back 207, of which 139 are comments, so there are 7,937 now ([`SIZE.md`](mini/SIZE.md)).
+
+**What went, at his word.**
+
+- **Cuts, twists and flat metrics of one's own**, the `p`, `c` and `e` of a link or of a patch. Every symbol has its one usual shape now. An old link that carries them opens that shape. The flat metric went along because the item of the list that he took named the three together. One commit ([`3a46b9c6`](https://github.com/yaroslavvb/orbiflow/commit/3a46b9c6)) holds all that went with the three, should one of them come back. The files have changed since, so it has to be put in by hand.
+- **"Any permutation" of the colors** ([`f685e92c`](https://github.com/yaroslavvb/orbiflow/commit/f685e92c)). A symmetry shifts the inks round. An old link with a permutation opens its surface and says that the full app has them. Where a surface has no shift to offer, as 532 and 237, the Time + Color key hides.
+
+**What is in better order.**
+
+- **One rule for folders.** What stands in `X/` belongs to `X.js`, and nothing else imports it. A test keeps the rule, and another that no two modules need each other.
+- **One way to change the view.** The keys, the hand, the address and the console all go through [`viewer.js`](mini/viewer.js). [`main.js`](mini/main.js) joins the parts in 79 lines, and is where to start reading.
+- **The things themselves in the state**, a print, a chart, a path or a place, and no longer their ids with a search at every use.
+- **One name for one thing.** Chart was also projection, an instant of an exposure was a sample, and Time + Color was solver, symmetry and assignment.
+- **Parts that can be read alone.** The longest function had 337 lines and has 140. The toolbar, the sheets, the cards and the status line are modules of their own, each with its part of the style sheet. So are the nozzles, the fluid, the film and the pages of Jets.
+- **Tests beside what they test**, in [`mini/test/`](mini/test/), without a browser and with nothing from outside. [`catalog.txt`](mini/test/catalog.txt) has a line for each of 140 surfaces with all that the viewer says of it, so that a change of any of it is a difference to read. Of 131 small faults put into the code one at a time, the tests catch 128. One of the other three changes nothing that can be seen, and two move a limit that no surface or picture of the tests comes near.
+- **A guide that runs.** [The README](mini/README.md) says where each thing is, how to add a print, a chart, a setting or a symbol, and which test complains when a step is missing. Its examples are run as they stand there.
+
+**What one can notice**, besides what went: under a mouse the chosen tab of Time + Color keeps its color, and the close key of the book lights up like the others. In the console `mini.frame()` says `exposure.instants` and `uniforms`, and a patch says `placeId`.
+
+**How it was checked.** Against the version of before with the same two features taken out of it.
+
+- Every number that the geometry gives to the camera and to a shader: the same to the last bit on the 126 surfaces of the catalog, 289 variants and 499 solved assignments, and within 6.2e-10 on typed and random symbols.
+- 174 shaders of 28 scenes, compiled and run at 9,648 points: the same bits.
+- 43 visits in a simulated browser, with a mouse, fingers, a wheel, the keyboard, a slow graphics card and random hands: 3,719,441 lines of draws, uniforms, texts, links and reports, all the same.
+- 99 unit tests of Mini, and those that set it beside the full app and the collector.
+- Real browsers on the M5, at the sizes of his laptop, his iPad and his Pixel 10. The six probes pass. Old and new page side by side, 309 steps through the controls: every screenshot of the interface the same to the pixel. Clocks, Pebbles and Quotient the same to the pixel in all twelve charts.
+- Jets differ on the graphics card of Chrome, by 1 to 4 levels of 255 after half a second, and by more with time. The card's compiler rounds a rewritten shader in its own way, and a fluid makes much of a last digit. With Chrome's software renderer, which rounds strictly, all 69 pictures of Jets are the same to the bit, the two whose time runs backwards among them. In the Mac's own WebKit 18 of 21 views are the same to the pixel, and three are off by 3 levels at a few edges.
+
+By principle:
+
+- 0 and 1. The lists were the viewer's own: every surface of the catalog, every print, every chart, a mouse, a finger, a pen and the keyboard.
+- 5. An old link opens what it opened, but for the keys that went.
+- 8. A picture costs the same: at the size of his laptop on the M5, drawn back to back, 0.7 to 2.6 ms in six views, old and new within 0.4 %.
+- 10. A report has the same numbers under the same names.
+
+**Found on the way, and left as it was**: `QUEUE.md`, item 38. The first one can be met: on a hyperbolic surface with Play on, eight long drags one way make Play race, and eighteen break the picture until R.
+
+**Not tried.** His iPad, his phones and Safari itself.
+
+**Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), which should look as it did, and [its guide](https://github.com/yaroslavvb/orbiflow/blob/main/mini/README.md).

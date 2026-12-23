@@ -842,6 +842,54 @@ where a wall stands on a surface with no mirror, among it), the half plane's lar
 forwards or he has said they need not be, and the sphere and the friezes either have their film or keep their
 sentence at his word.
 
+### 38. Orbiflow Mini: the faults that its refactor found and left
+
+The refactor of [`mini/`](mini/README.md) kept the viewer as it was (`REQUESTS.md`, Tue 22 Dec 2026, 15:50), so what
+its readers and its proofs came upon was written down and not mended. All of it is older than the refactor, and none
+of it is from a note of his. The first group can be met by using the page:
+
+- **Play races and then breaks after many drags one way**, on a hyperbolic surface. Play steers by the view measured
+  from its path (`course` in `mini/camera.js`). That matrix grows with every drag, and nothing brings it home. With a
+  simulated hand on `*642`, each drag some 210 px long on his laptop, Play goes 600 px a picture after eight of them,
+  and after eighteen the shader gets numbers that are none. A bearing, such as `dir=30`, does neither. R mends the view.
+- **Some names outside the catalog do not open.** `if` and `fi` say "Cannot read properties of undefined". `*2i*2ii`
+  says "The side pairings do not form a closed vertex cycle": a walk round the corners starts at one that lies at
+  infinity, and it could skip those. `*3i494*38728` says "Could not locate this view in the hyperbolic cell".
+- **Corners of three boundaries share an id.** On `*2*3*4` the three are all `k0`, so the Centre card lights them
+  together and goes to the first. Nearly every name with three mirrors, or with two and something else, has this, and
+  none of the catalog.
+- **Some round names list their generators otherwise than the full app**, so a link with Time + Color means something
+  else there. Of 368 names tried outside the catalog it is fifteen, all on the sphere, such as `*88` and `2.2.10`. In the
+  catalog only `oooo` and `ooooooo` differ, and they refuse such a link and say why.
+- **Quotient misses symmetries of 11 of the 110 hyperbolic surfaces**, because their usual cuts are rounded to five
+  decimals. Exact cuts would draw these otherwise than now.
+- **G, R and Space do nothing while a key of the toolbar has the focus**, as it has in Chrome from a click on it until
+  the picture is pressed.
+- **The Peirce chart keeps every drag as a pan**, without an end. Another chart takes the same pan, and the picture
+  is off the screen until R.
+- **An open card does not follow the wheel or R.** The Zoom slider of View and the Direction dial of Play stay as they
+  were until something else changes, and the Turn dial keeps its angle after R.
+- **After about twelve hours the Jets move in uneven steps.** The shader counts seconds in 32 bits, which leaves a
+  quarter of a step.
+- **The film of the backwards fluid**, from the last judge of its review (Hub #531.8), neither seen on the screen:
+  where every mirror turns time, `behind` in `mini/prints/jets/film.js` makes the forward flow jump by 6 % of its speed
+  at each shot in place of 3 %, and on clocks of 4, 7 and 12 ticks the first turns of the film show faintly for up to
+  three seconds after the solve.
+
+The second group is small, and for whoever works there next:
+
+- **The keyboard has two ways in the tabs.** The arrows choose in Time + Color, and only move the focus in the book.
+- **Words and colors come in two kinds.** "colours" and "Color", "Centre" and "Center", the oranges `#ffb086` and
+  `#f08a4b`, and the narrow layout at 350 px in one style sheet and 355 px in the other. "Invalid colour at generator
+  2." and "The side pairings …" are for a programmer and not for him.
+- **A patch from the console is not checked for its pace**: `mini.change({ rate: 99 })` is taken.
+- **On a sphere seen in a mirror the link to the full app leaves out the place**, and it opens at its own.
+- **A report says the address twice**, as `hash` and as `urlHash`. The collector drops the first.
+- **`gpu()` keeps a release for every field that it has made**, also for those that are gone. They are few.
+- **`npm test` in the root counts the probes and the helpers of `mini/test/` as tests that pass.**
+
+Done when each is mended, or taken off with a word on why it may stay. The first two come first.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
