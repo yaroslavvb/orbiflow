@@ -31,7 +31,7 @@
 //
 // Between two kept pictures the ink is carried along the film's own flow from each of them (two short steps each), and
 // the two are faded into one another: a plain fade of pictures a sixth of a second apart would show every thread of
-// ink twice.
+// ink twice. At a nozzle, where ink comes out on the spot, they are faded as they stand (fluid-turn-shaders.js, film).
 //
 // Until Sun 20 Dec 2026 the film's ink was laid into the fluid's own in the copies that run backwards. The flow then
 // carried it across the walls into the copies that run forwards, where it was filmed again, turned and recoloured

@@ -160,7 +160,8 @@ void main() {
 
 /**
  * The layer: the film's ink at every place of the grid, each kept picture carried along the film's flow to the
- * film's time, carried over by ρ and its inks turned. It is a picture of its own; nothing of it goes into the fluid.
+ * film's time (at a nozzle as it stands: film), carried over by ρ and its inks turned. It is a picture of its own;
+ * nothing of it goes into the fluid.
  */
 const TURN_LAYER_FS = GLSL_HDR + `
 uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
@@ -182,9 +183,13 @@ vec2 gridFlow(vec2 x, vec2 v) {
     : v / (2.0 * uDomHalf * lamH(clamp(x, 0.0, 1.0), uDomCenter, uDomHalf));
 }
 vec2 flowAt(sampler2D a, sampler2D b, vec2 x, float k) { return mix(texture(a, x).xy, texture(b, x).xy, k); }
+float apart(vec4 a, vec4 b) { vec4 d = a - b; float s = dot(d, d); return s * s; }
 // The film at the place x and a time between the pictures A and B: t = (how far from A to B, seconds since A, seconds
 // to B). The ink now at x stood, at A's time, where the flow of the time between brings it from; and will stand, at
 // B's, where it carries it to. Two short steps each way (the midpoint rule).
+// But ink comes out of a nozzle on the spot, and not from behind it. There the two pictures are far apart once they are
+// carried and alike as they stand, so there they are shown as they stand, or the nozzle fades between any two of them.
+// A thin thread that goes by between the two is on neither as it stands: more ink in the carried ones speaks for them.
 vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t) {
   float ka = 0.5 * t.x, kb = 0.5 + 0.5 * t.x;
   vec2 fa = texture(va, x).xy, fb = texture(vb, x).xy;
@@ -192,7 +197,10 @@ vec4 film(sampler2D ia, sampler2D ib, sampler2D va, sampler2D vb, vec2 x, vec3 t
   vec2 xa = x - t.y * gridFlow(xm, flowAt(va, vb, xm, ka));
   vec2 xn = x + 0.5 * t.z * gridFlow(x, mix(fa, fb, kb));
   vec2 xb = x + t.z * gridFlow(xn, flowAt(va, vb, xn, kb));
-  return mix(dec(texture(ia, xa)), dec(texture(ib, xb)), clamp(t.x, 0.0, 1.0));
+  vec4 a = dec(texture(ia, xa)), b = dec(texture(ib, xb)), a0 = dec(texture(ia, x)), b0 = dec(texture(ib, x));
+  float k = clamp(t.x, 0.0, 1.0), moved = apart(a, b);
+  float still = moved / (moved + apart(a0, b0) + 0.03 * apart(max(a + b, a0 + b0), a0 + b0) + 1e-4);
+  return mix(mix(a, b, k), mix(a0, b0, k), still);
 }
 // (jets.js, tcRecolour: the ink takes the turn of the colour it is nearest to in hue; how light and how strong it is stay)
 vec3 recolour(vec3 c) {

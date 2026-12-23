@@ -20,7 +20,7 @@ import { mdot as mink } from './hyp.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
-/** How many pictures of the fluid are kept in a period. Between two of them the ink is carried along the film's own flow. */
+/** How many pictures of the fluid are kept in a period. Between two of them the ink is carried along the film's own flow, except at a nozzle. */
 export const TURN_SHOTS = 36;
 /** How much lag the film takes to change over where its time comes round (seconds of the film). */
 export const TURN_FADE = 0.4;

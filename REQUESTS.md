@@ -25683,7 +25683,7 @@ Over the 110 surfaces where it can be measured the middle is .9, nine in ten are
 
 **What the readers found.** The first version went live at 13:25. Eight agents then tried to break it, each from a side of its own. What held is in the build of that evening.
 
-- The nozzle of every reversed copy faded and came back six times a second. The two pictures of the film that are mixed there were carried by the flow, but ink comes out of a nozzle on the spot. They now stand where they disagree once they are carried. The beat of the strongest thousandth of the picture fell from 26 levels to 5 on `*442` and from 26 to 3 on `*642`, about what the other copies have. The full app has this beat too ([QUEUE.md](QUEUE.md), item 37).
+- The nozzle of every reversed copy faded and came back six times a second. The two pictures of the film that are mixed there were carried by the flow, but ink comes out of a nozzle on the spot. They now stand where they disagree once they are carried. The beat of the strongest thousandth of the picture fell from 26 levels to 5 on `*442` and from 26 to 3 on `*642`, about what the other copies have. The full app had this beat too, until the same evening (the entry of Hub #538).
 - On `*632` a salmon star with a dark X stood where four jets meet. The jets of a reversed copy now swallow the ink that reaches them, and behind a mirror that turns time the fluid itself goes as the film does, as in the full app.
 - The fluid braked at the start of every period, because the repeated film still held its start from rest.
 - Half of the atlas was empty where a view has two pages. `**` now takes 288 MB on the laptop, not 399, and 95 on a phone, not 136. A picture takes about a fifth less time.
@@ -25868,3 +25868,54 @@ https://en.wikipedia.org/wiki/Klein_quartic . Decide on the sliders to use and m
 - **Checked.** Headless Chrome for Testing on the Intel: the symmetry group found on the page has order 168; frames at
   turns round the circle; tap, drag, sliders and Reset; 390 px wide.
 - **Not tried.** His devices, Safari, and the 3D view inside Spacesheep's frame (its screenshotter has no WebGL).
+
+## Tue 22 Dec 2026 · typed · The nozzles of the Jets that run backwards do not flicker · Hub #538
+
+*"yes, bring the fix into the main app"*
+
+His answer to a question that the backwards time of Orbiflow Mini had left (the entry of Hub #509): under a time reversal the nozzles of the copies that run backwards flickered in the full app as well, so should Mini's cure come here?
+
+**Class and result.** Every surface whose Jets can run backwards: mirrors, turns, slides and glides of the plane, mirrors, handles and cusps of the hyperbolic plane, with every offset and coloring, in every chart, at every zoom and on his three kinds of screen. Their nozzles stand still now.
+
+**What was wrong.** A copy that runs backwards shows a film that keeps a picture of the fluid every sixth of a second. Between two of them, both were carried along the flow to the film's moment. But ink comes out of a nozzle on the spot. So one picture left the nozzle empty and the other put a ghost of it behind the nozzle, six times a second.
+
+**What was built.** A few lines of one shader, `film` in `src/fluid-turn-shaders.js`. Where the two pictures disagree once they are carried and agree as they stand, they are shown as they stand. It takes no pass and no memory.
+
+How far the light swings in the rhythm of the film's pictures, in levels of 255 to each side, over a whole period (what the strongest thousandth of the places reaches):
+
+| View | Backwards, before | Backwards, now | Forwards, now |
+| --- | ---: | ---: | ---: |
+| `∗642` `c2.0.0.1_t2.r0.0.1`, laptop | 43.3 | 3.4 | 2.8 |
+| `∗442` `t4.r1.0.r2`, laptop | 27.6 | 2.9 | 3.9 |
+| `2222` `t2.r0.r1.0`, laptop | 17.8 | 7.7 | 7.4 |
+| `o` `t2.r0.r1`, laptop | 15.0 | 6.3 | 5.3 |
+| `××` `t2.r0.r1`, laptop | 15.8 | 5.1 | 4.5 |
+| `o2` `t2.r0`, laptop | 12.9 | 8.0 | 7.1 |
+| `23∞` `t2.0.r0`, laptop | 29.1 | 9.7 | 10.7 |
+| `∗632` `g1_c2.0.0_t2.r0.0`, iPad | 26.8 | 3.7 | 4.1 |
+| `∗442` `t4.r1.0.r2`, zoomed 3 times, iPad | 35.0 | 2.9 | 3.2 |
+| `∗642` `t4.r1.0.r2`, Pixel 10 | 38.5 | 4.6 | 3.4 |
+| the same, zoomed 4 times | 45.1 | 5.6 | 3.5 |
+
+The copies that run forwards flickered a little too, up to 19 levels beside a wall, where the film shows under their own ink. That is gone as well.
+
+**How it was checked.** All in headless Chrome on the mini, at the sizes of his screens.
+
+- A new browser section steps the stopped Jets through a period in ten views and fails if anything beats in the film's rhythm in copies that run backwards that does not in the others. The build of before fails it in all ten.
+- Against what the partner copy really showed, step by step over a period, on nine surfaces: nearer on eight, the same on `o2`. The film used to be right at each of its pictures and wrong between them. Now it is as good at every step.
+- Five readers and a judge tried to break it: 72 views on 47 surfaces in eleven charts, 2 to 12 divisions of the clock, colorings and stretched shapes, none worse than before; the running print at 25 to 120 pictures a second and at uneven ones, under a pan, a zoom, Play at ×4, a pencil and for nine periods; and this Mac's own WebKit at the iPad's size (24.8 before, 5.2 now on `∗632`).
+- The whole unit suite, the 73 browser sections of the fluid and the smoke, and 32 stills at his screens, dark and light. What fails there fails on clean main as well: 25 unit tests in the same words, and among the reversal's own sections one, for a film on an iPad that is a hair over 72 MB.
+- They changed one thing. Mini's rule has a guard for a thin thread of ink that goes by between two pictures. On the coarse film of a phone it also held back the cure (10.2 where it is 4.6 now), and without it threads broke into beads. It counts on one side now: only more ink in the carried pictures speaks for them.
+
+By principle:
+
+- 0. The class is the film itself, so the zoom's windows and every chart have it with no line of their own.
+- 7. Where no copy runs backwards the shader is not run, and nothing of the picture changes.
+- 8. The film's pass takes between .05 and .3 ms more of the mini's graphics card at the laptop's and the iPad's size, by how busy the card is: two hundredths of a frame at most. At the phone's size it is .02 ms.
+- 10. No meter of the page sees such a flicker on his devices (`QUEUE.md`, item 24). The new section reads it from the picture.
+
+**Left.** Where a puff begins or ends between two pictures of the film, its nozzle has a dim cap for up to an eighth of a second, once, as before but shorter. With the flow at its fastest and no viscosity, small dark chips stand where two inks slide past each other.
+
+**Not tried.** His devices and Safari itself. The 3D tab was looked at in stills alone.
+
+**Waiting for his look** · on the laptop and the iPad: [∗642](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=c2.0.0.1_t2.r0.0.1) · [∗632](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&tc=g1_c2.0.0_t2.r0.0) · [∗442](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2), at the nozzles whose ink runs back into them.
