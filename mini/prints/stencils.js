@@ -120,7 +120,7 @@ export const stencils = `
   // sum. So what one has to show now, the other showed at some moment before,
   // and its page of the film still has it. Carry the shots before and after that
   // moment to it, for a plain mixture would show each thread of ink twice.
-  uniform sampler2D inkBefore, inkAfter, flowBefore, flowAfter, depth, nozzles;
+  uniform sampler2D inkBefore, inkAfter, flowBefore, flowAfter, depth;
   uniform vec2 gaps; // from that moment to the two shots, in seconds
   uniform float sum, share, shown; // how much of the later shot that moment has
   vec2 partner(vec2 p, int ink) {
@@ -132,24 +132,21 @@ export const stencils = `
   vec2 drift(vec2 p, float x, float seconds) {
     return mix(drift(flowBefore,p,seconds),drift(flowAfter,p,seconds),x);
   }
-  // How deep a place lies in a nozzle.
-  float nozzle(vec2 p) { return textureLod(nozzles,flowUV(p),0.).r; }
-  // Where the ink at p is in the shot at that end, and the nozzles on the way.
-  vec3 trace(vec2 p, float end, float gap) {
+  // What the shot at that end has of the ink at p.
+  vec4 shot(sampler2D ink, vec2 p, float end, float gap) {
     vec2 at = floor(p*side), to = p+drift(p+.5*drift(p,share,gap),.5*(share+end),gap);
-    to = (at+clamp(to*side-at,.002,.998))/side;
-    float met = 0.;
-    for (float i = .25; i <= 1.; i += .25) met = max(met,nozzle(mix(p,to,i)));
-    return vec3(to,met);
+    return textureLod(ink,(at+clamp(to*side-at,.002,.998))/side,0.);
   }
-  // A nozzle on one of the two ways has laid ink there since, or will. Then only
-  // the shot at the end of the other way is right. In a nozzle the film stands.
+  float apart(vec4 a, vec4 b) { return pow(dot(a-b,a-b),2.); }
+  // Ink comes out of a nozzle and not from behind it. There the two shots are far
+  // apart once they are carried, and alike as they stand. So let them stand.
   vec4 filmAt(vec2 p) {
     p = partner(p,inkAt(p));
-    vec3 from = trace(p,0.,gaps.x), to = trace(p,1.,gaps.y);
-    float stands = smoothstep(.4,.9,nozzle(p)), one = smoothstep(.05,.4,abs(from.z-to.z));
-    vec4 before = textureLod(inkBefore,mix(from.xy,p,stands),0.), after = textureLod(inkAfter,mix(to.xy,p,stands),0.);
-    return mix(before,after,mix(share,step(to.z,from.z),one*(1.-stands)));
+    vec4 before = shot(inkBefore,p,0.,gaps.x), after = shot(inkAfter,p,1.,gaps.y);
+    vec4 was = textureLod(inkBefore,p,0.), will = textureLod(inkAfter,p,0.);
+    float moved = apart(before,after),
+      still = moved/(moved+apart(was,will)+.03*apart(before+after,was+will)+1e-4);
+    return mix(mix(before,was,still),mix(after,will,still),share);
   }
   // Behind a mirror that turns time the fluid itself goes as the film does,
   // backwards. So a jet that blows at it meets its own image and goes on, and

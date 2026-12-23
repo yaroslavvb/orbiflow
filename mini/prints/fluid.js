@@ -188,7 +188,6 @@ export function fluid(gpu, scene, run, tc, source) {
     return depth;
   }
   const depth = turned && depths(),
-    nozzles = turned && flowField(),
     mirrored = turned && scene.walls.every(({ what }, i) => what.type === 'mirror' || !tc.walls[i].reverse);
   // The moment on film that goes with now, which can lie between two steps. The
   // clocks of two copies fix their sum up to whole ticks, so take the latest that
@@ -202,7 +201,6 @@ export function fluid(gpu, scene, run, tc, source) {
     const [before, after] = [shot(i), shot(i + 1)],
       gaps = [i, i + 1].map((n) => (stepOf(n) - then) * dt);
     return {
-      seconds: then * dt,
       sum: mod(sum / period, 1),
       // Until the film is full it would flash. It fades in after that.
       shown: clamp((4 * steps) / period - 4, 0, 1),
@@ -218,11 +216,7 @@ export function fluid(gpu, scene, run, tc, source) {
   // there, and leave one more stripe in every period.
   function show() {
     const picture = turned ? ink.painted : ink.dye;
-    if (turned) {
-      const film = moment();
-      write(nozzles, 'inject(p,vec4(0.),true).a', { ...film, dt: 3 * dt });
-      write(picture, 'expose(p)', { ...film, dye: ink.dye, depth, nozzles });
-    }
+    if (turned) write(picture, 'expose(p)', { ...moment(), dye: ink.dye, depth });
     gpu.filter(picture);
     return picture;
   }

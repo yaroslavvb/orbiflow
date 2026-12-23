@@ -173,7 +173,7 @@ test('where time turns round, now and the moment on film add up to a turn of the
         taken.set(out,now);
         // The flow of a shot is pulled toward the one that was taken a tick ago.
         if (input.pull) assert.ok(Math.abs(now-taken.get(input.past)-720/input.phases)<1,hash);
-        if (input.nozzles) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
+        if (input.dye && input.gaps) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
         if (input.phases) jets.push(input.phases);
         if (input.pull!=null) pulls.push(input.pull);
       },

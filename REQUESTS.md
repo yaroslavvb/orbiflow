@@ -25683,7 +25683,7 @@ Over the 110 surfaces where it can be measured the middle is .9, nine in ten are
 
 **What the readers found.** The first version went live at 13:25. Eight agents then tried to break it, each from a side of its own. What held is in the build of that evening.
 
-- The nozzle of every reversed copy faded and came back six times a second. Of the two pictures of the film that are mixed there, one is from before the nozzle laid its ink. The film now knows where its nozzles are and lets them stand. The beat of the strongest thousandth of the picture fell from 26 levels to 5 on `*442` and from 26 to 3 on `*642`, about what the other copies have. The full app has this beat too ([QUEUE.md](QUEUE.md), item 37).
+- The nozzle of every reversed copy faded and came back six times a second. The two pictures of the film that are mixed there were carried by the flow, but ink comes out of a nozzle on the spot. They now stand where they disagree once they are carried. The beat of the strongest thousandth of the picture fell from 26 levels to 5 on `*442` and from 26 to 3 on `*642`, about what the other copies have. The full app has this beat too ([QUEUE.md](QUEUE.md), item 37).
 - On `*632` a salmon star with a dark X stood where four jets meet. The jets of a reversed copy now swallow the ink that reaches them, and behind a mirror that turns time the fluid itself goes as the film does, as in the full app.
 - The fluid braked at the start of every period, because the repeated film still held its start from rest.
 - Half of the atlas was empty where a view has two pages. `**` now takes 288 MB on the laptop, not 399, and 95 on a phone, not 136. A picture takes about a fifth less time.

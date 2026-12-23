@@ -815,9 +815,8 @@ over it and never laid into it, and the two change over by degrees at a wall (`R
   a ghost of it behind the nozzle. In headless Chrome at the laptop's size the light there beats by 8.95 levels of 255
   on ∗442 `t2.0.0.r0`, and by 1.51 in the copies that run forwards. The strongest thousandth of the whole picture beats by
   26 on ∗442, 23 on ∗642, 32 on ∗∗ and 9 on o. He has not spoken of it. Orbiflow Mini had the same until Tue 22 Dec 2026.
-  There one small pass says where the nozzles stand at that moment, the film stands still in them, and of two pictures
-  the one that is wrong beside a nozzle is left out (`nozzles` in `mini/prints/fluid.js`, `filmAt` in
-  `mini/prints/stencils.js`). Not tried in the full app.
+  There the two pictures are mixed as they stand wherever they disagree once they are carried, which is at the nozzles
+  (`filmAt` in `mini/prints/stencils.js`, no pass of its own). Not tried in the full app.
 - **His devices.** Every number is headless Chrome on the mini or the M5 at his screens' sizes. The laptop's own
   screen, the iPads, the phones and Safari were not tried; this Mac's WebKit made the film and was not measured.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
