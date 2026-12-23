@@ -780,6 +780,8 @@ void main() {
     } else {
       pos = obbQuad(aEndA.xy, aEndA.zw, padPx);
     }
+    // (Klein's disc: where along the line a pixel lies is told by its place in the disc)
+    if (uChart == 2) uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
   } else if (uChart == 4) {
     vec3 n = vec3(aP0.y, -aP0.x, aP0.z);
     float h = length(n.xy);
@@ -894,7 +896,9 @@ void main() {
   float rimCov = vDash.w < 0.5 ? 1.0 : chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
 
-  float dPerp, sPx = 0.0, sMul = 1.0, sSurf = 0.0, kPx = 0.0;
+  // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
+  // lines of a frieze's ring alone are dashed along the screen, by sPx)
+  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   if (uChart == 2 || uChart == 3) {
     if (uChart == 3 && vP0.z > 0.0) {
@@ -965,20 +969,6 @@ void main() {
         sSurf = asinh(2.0 * (vP0.y * uv.x - vP0.x * uv.y) / (w * max(1e-5, 1.0 - r2)));
         kPx = 0.5 * uRpx * max(1e-5, 1.0 - r2);
       }
-    } else if (vDash.x > 0.0) {
-      if (uChart == 4) {
-        // (a dash is as long as the plane's unit is there: the dashes go with the pattern, and close up at the rim with it)
-        vec2 z = ${bandXY('vCssPos')}, nh = normalize(vP0.xy);
-        sMul = cos(z.y);
-        sPx = uUhp.y * asinh((-nh.x * sinh(z.x) - nh.y * sin(z.y)) / max(1e-5, sMul));
-      } else if (vArcInfo.w > 0.5) {
-        float Rc = uChart == 1 ? 1.0 / abs(vP0.z - vP0.y) : 1.0 / abs(vP0.z);
-        vec2 uP = normalize(vUv - vArcInfo.xy);
-        sPx = Rc * scalePx * atan(vArcDir.x * uP.y - vArcDir.y * uP.x, dot(vArcDir, uP));
-      } else {
-        vec2 ba = vEndA.zw - vEndA.xy;
-        sPx = dot(vCssPos - vEndA.xy, ba / max(1e-5, length(ba)));
-      }
     }
   }
 
@@ -987,14 +977,14 @@ void main() {
     float per = vTip0.x, dash = vTip0.y;
     float sShifted = uChart == 3 ? sSurf : (sSurf + vTip0.z);
     float u = mod(sShifted + 0.5 * per, per) - 0.5 * per;
-    float dAlongPx = kPx * max(0.0, abs(u) - 0.5 * dash);
-    float dDash = length(vec2(dAlongPx, dPerp)) - vP0.w;
-    float covDash = clamp(0.5 - dDash * uDpr, 0.0, 1.0);
-    float covSolid = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0) * (dash / per);
-    cov = mix(covSolid, covDash, smoothstep(0.9, 2.2, kPx * per));
+    // (cut square at both ends, as the painter of a picture at rest cuts them; where they are too fine to tell apart, the line
+    // is whole and paler by their share of it)
+    float across = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0);
+    float along = clamp(0.5 - kPx * (abs(u) - 0.5 * dash) * uDpr, 0.0, 1.0);
+    cov = across * mix(dash / per, along, smoothstep(1.9, 2.5, kPx * per));
   } else {
     float d = vDash.x > 0.0
-      ? (length(vec2(sMul * max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
+      ? (length(vec2(max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
       : (dPerp - vP0.w);
     cov = clamp(0.5 - d * uDpr, 0.0, 1.0);
   }

@@ -70,6 +70,7 @@ export const FILES = [
   'ui/euclidean-and-rosette-3-view-charts.mjs',
   'ui/the-flat-charts-icons-are-drawn-as-the-hyperbolic-ones-are-a.mjs',
   'pane/lines-stay-round-while-the-picture-moves.mjs',
+  'pane/a-line-that-moves-is-the-line-at-rest.mjs',
   'pane/on-the-projective-chart-and-riemanns-sphere-the-domain-prints.mjs',
   'pane/the-commas-drawn-round.mjs',
   'ui/the-famous-ones-desktop-phone-toy-dark.mjs',

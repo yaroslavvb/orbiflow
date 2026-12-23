@@ -10,6 +10,7 @@ import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
 import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
+/** The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. */
 function writeLineTip(buf, o, rOff, lOff, tip) {
   if (tip && tip.r1 > 0) {
     const r0sq = tip.r0 * tip.r0, r1sq = tip.r1 * tip.r1;
@@ -20,6 +21,16 @@ function writeLineTip(buf, o, rOff, lOff, tip) {
     buf[o + rOff] = 0; buf[o + rOff + 1] = 0; buf[o + rOff + 2] = 0; buf[o + rOff + 3] = 0;
     buf[o + lOff] = 1;
   }
+}
+
+/**
+ * The dashes of a line that is dashed on its surface, in the slot where a crown's line has its first tip: { x: their
+ * period and y: their length, in the plane's units; z: their phase; w: css px to the unit, on the flat plane }. A dashed
+ * line has no tips (chain-gl-shaders.js, `surfDash`).
+ */
+function writeLineDash(buf, o, dash) {
+  buf[o + 16] = dash.x; buf[o + 17] = dash.y; buf[o + 18] = dash.z; buf[o + 19] = dash.w;
+  buf[o + 24] = 1;
 }
 
 /** Arrowheads where `placed` puts them on a line, each of the size it was given there. */
@@ -321,6 +332,8 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   let lineCount = 0;
   let hasRingCircles = false;
+  // (tip0, tip1: how the line fades at its two ends. Of a dashed line tip0 is its dashes, as the surface has them; without them
+  // the dashes are dashOn and dashOff px along the screen)
   const pushLineInst = (n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, isSeg, clipRim, tip0 = null, tip1 = null) => {
     ctx.ensureLineCap(lineCount + 1);
     const b = ctx.lineBuf, o = lineCount * LINE_FLOATS;
@@ -328,7 +341,7 @@ export function drawLinesAndIdealLayer(ctx, frame) {
     b[o + 4] = ax; b[o + 5] = ay; b[o + 6] = bx; b[o + 7] = by;
     b[o + 8] = col[0]; b[o + 9] = col[1]; b[o + 10] = col[2]; b[o + 11] = col[3];
     b[o + 12] = dashOn; b[o + 13] = dashOff; b[o + 14] = isSeg; b[o + 15] = clipRim;
-    writeLineTip(b, o, 16, 24, tip0);
+    if (dashOn > 0 && tip0) writeLineDash(b, o, tip0); else writeLineTip(b, o, 16, 24, tip0);
     writeLineTip(b, o, 20, 25, tip1);
     if ((frame.fluidMarks || (isEuclidRing && isFluidMarks)) && !frame.generatorLine && (col === mirrorCol || col === transCol)) {
       frame.generatorLine = generatorLineSample(col === mirrorCol ? 'mirror' : 'translation', col,
