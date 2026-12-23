@@ -1190,8 +1190,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { conesShown, linesShown, segsShown, glidesShown, RIB, euclidBaseOpts, marksAlone } = f;
     let drewProjGL = false;
     // (over a fluid the marks go through a shutter where the ink's own ran, o.exposeGenerators; the Clocks, whose picture
-    // is exposed in every motion, say nothing of it)
-    const motion = marksAlone && (o.captureSharp || (o.exposeGenerators === false && !f.underPaint)) ? null : o.motion || null;
+    // is exposed in every motion, say nothing of it. Over a drawing that stands sharp, o.underSharp, they stand sharp)
+    const motion = marksAlone && (o.captureSharp || o.underSharp || (o.exposeGenerators === false && !f.underPaint)) ? null : o.motion || null;
     const domProbe = buildDomOpts(o, {
       W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: 'E', ground, edge, dark, ribbon: RIB,
       byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone,

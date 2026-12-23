@@ -59,6 +59,22 @@ section('his note of Tue 22 Dec 2026, 12:10, at ∗632 ("the Riemann sphere does
     ok(bad.length === 0, 'the mirrors of ∗632 over the Clocks: their light goes out to infinity without a ring of it and without a hole, and goes with them', bad.length ? bad.join('; ') : `(${all.join('; ')} of what they add on the whole)`);
   }
 
+  // -- and they are exposed where the print under them is, and sharp where it is sharp: Draw has no shutter on these two charts
+  {
+    const bad = [], tell = [];
+    for (const chart of ['riemann', 'proj']) for (const [print, open] of [['clocks', true], ['draw', false]]) {
+      await to(page, `k=*632&chart=${chart}&print=${print}&dec=0&marks=1`);
+      const r = await page.evaluate(async () => {
+        const S = window.__step, D = window.orbiflow.disc, c = document.getElementById('c2'), b = c.getBoundingClientRect(); let blurred = 0;
+        for (let i = 0; i < 12; i++) { await S.frame(() => c.dispatchEvent(new WheelEvent('wheel', { deltaX: 12, deltaY: 16, deltaMode: 0, clientX: b.left + b.width * 0.4, clientY: b.top + b.height * 0.5, bubbles: true, cancelable: true }))); if (i > 3 && D.blurInfo().blurActive) blurred++; }
+        const over = D.marksOver(); await S.frames(40); return { blurred, over };
+      });
+      tell.push(`${print}, ${chart}: ${r.blurred} of 8 frames exposed`);
+      if (!r.over || r.blurred !== (open ? 8 : 0)) bad.push(tell.at(-1) + (r.over ? '' : ', and no marks lay over it'));
+    }
+    ok(bad.length === 0, 'the marks over a moving print are exposed where the print is, over the Clocks, and stand sharp where it does, over Draw', (bad.length ? bad : tell).join('; '));
+  }
+
   // -- a slider in the hand: a new surface at every step, and the picture is as full
   {
     const bad = [], seen = [];
