@@ -4,14 +4,11 @@
 import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
-import { imagesOf } from '../time-color/actions.js';
-import { canShift, nearest, openOffsets, redivide, rowsOf } from '../time-color/offsets.js';
-import { choicesFor, cycles, repair } from '../time-color/permutations.js';
+import { canShift, nearest, openOffsets, redivide, rowsOf, sizesOf } from '../time-color/offsets.js';
 import { inBasis } from '../time-color.js';
 import { el, neighbor } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
-const digits = (text) => Array.from(text, Number);
 const symbols = (names) => names.map((name) => featureIcon(name.icon));
 const listed = (names) => names.map((name) => name.label).join(', ');
 function fail(message) {
@@ -39,9 +36,9 @@ const halves = {
     entry: 'col',
     entryLabel: ' color shift',
     show: (v, n) => [ink(v, n), v ? '+' + v : '0'],
-    touched: (a) => a.generic || a.col.some(Boolean),
+    touched: (a) => a.col.some(Boolean),
     clear: 'Clear coloring',
-    none: 'No cyclic offsets for this palette',
+    none: 'No offsets for this palette',
   },
   time: {
     title: 'Time',
@@ -73,52 +70,13 @@ function chips(act, label, values, current, look, gen) {
 }
 const remark = (text) => (text ? { title: text, 'data-none': text } : {});
 
-// Page a long list rather than adding tens of thousands of chips to the
-// sheet. It opens on the page of the permutation in force, which is always
-// listed: a motion of order d permutes the inks with order dividing d.
-function permutations(gen, n, current, name, i) {
-  const options = choicesFor(n, gen),
-    size = 72,
-    pages = Math.ceil(options.length / size);
-  const group = el('div.tc-perms.row');
-  function look(value) {
-    const moved = cycles(digits(value));
-    const text = moved.map((c) => '(' + c.map((x) => x + 1).join(' ') + ')').join(' ');
-    const dots = moved.flatMap((c) => ['(', ...c.map((x) => ink(x, n)), ')']);
-    return [{ label: name + ' ' + (text || 'identity') }, ...(text ? dots : ['e'])];
-  }
-  function open(page) {
-    const values = options.slice(page * size, (page + 1) * size).map((p) => p.join(''));
-    const strip = chips('perm', 'Permutation of ' + name, values, current, look, i);
-    strip.classList.add('tc-strip');
-    group.replaceChildren(strip);
-    if (pages < 2) return;
-    if (!values.includes(current)) strip.firstChild.tabIndex = 0;
-    const leaf = (mark, ariaLabel, step) =>
-      el('button.tc-key', mark, {
-        ariaLabel,
-        onclick() {
-          open((page + step + pages) % pages);
-          group.querySelector('[role=radio]').focus();
-        },
-      });
-    strip.before(leaf('‹', 'Previous permutations', -1));
-    strip.after(leaf('›', 'Next permutations', 1));
-  }
-  open(Math.floor(options.findIndex((p) => p.join('') === current) / size));
-  return group;
-}
-
 export function solver({ state, change, preview, follow }, close) {
   const { sets } = state.scene.group;
   const names = sets.map((s) => namesOf(state.scene, s.gens));
-  // The sizes in which some generator can shift. A half starts in the first
-  // of them. Where the inks have none, only permutations are left.
-  const open = range(13).filter((n) => n > 1 && canShift(rowsOf(sets[0]), sets[0].gens.length, n));
-  const cyclic = open[0] <= 8;
-  const first = { color: cyclic ? open[0] : 2, time: open[0] ?? 2 };
-  let tab = 'color',
-    generic = !!state.tc.generic || !cyclic;
+  // A half starts in the first size that shows something.
+  const open = sizesOf(sets[0]),
+    first = { color: open[0] <= 8 ? open[0] : 2, time: open[0] };
+  let tab = 'color';
 
   const tabs = el('div.tc-tabs', { role: 'tablist', ariaLabel: 'Color or time' });
   const panel = el('div#tc-panel', { role: 'tabpanel' });
@@ -137,9 +95,8 @@ export function solver({ state, change, preview, follow }, close) {
   }
 
   // The assignment in the chosen basis, and the half on show: the size its
-  // next edit gives it, its equations, and the permutations when the inks are
-  // not simply shifted.
-  let a, basis, half, timed, size, rows, perms;
+  // next edit gives it and its equations.
+  let a, basis, half, timed, size, rows;
   function read() {
     const { tc } = state;
     basis = sets[tc.set];
@@ -148,7 +105,6 @@ export function solver({ state, change, preview, follow }, close) {
     timed = tab === 'time';
     size = a[half.size] > 1 ? a[half.size] : first[tab];
     rows = rowsOf(basis, timed ? a.rev : []);
-    perms = generic && !timed && imagesOf({ ...a, n: size }).map((image) => image.p);
   }
 
   const row = (label, act, ...rest) =>
@@ -156,7 +112,7 @@ export function solver({ state, change, preview, follow }, close) {
   function sizes() {
     const offered = timed ? [2, 3, 4, 5, 6, 8, 12, size, ...open] : [2, 3, 4, 5, 6, 7, 8];
     const values = range(13).filter((v) => offered.includes(v));
-    const closed = (v) => !perms && !canShift(rows, basis.gens.length, v);
+    const closed = (v) => !canShift(rows, basis.gens.length, v);
     return row(half.sizeLabel, half.size, values, size, (v) => [v, remark(closed(v) && half.none)]);
   }
   const bases = () =>
@@ -164,12 +120,6 @@ export function solver({ state, change, preview, follow }, close) {
       { label: listed(names[i]) },
       ...symbols(names[i]),
     ]);
-  const any = () =>
-    el(
-      'label.tc-any.row',
-      el('input#tc-generic', { type: 'checkbox', checked: generic, disabled: !cyclic, 'data-act': 'any' }),
-      'Any permutation',
-    );
   // A generator lights up its wall and leads to its axis. Then come its
   // reversal and its entry.
   function generator({ what, word }, i) {
@@ -202,16 +152,10 @@ export function solver({ state, change, preview, follow }, close) {
       );
       line.append(key);
     }
-    if (perms) line.append(permutations(basis.gens[i], size, perms[i].join(''), name.label, i));
-    else {
-      const valid = openOffsets(rows, basis.gens.length, size, i);
-      const values = valid.length === 1 && size <= 3 ? range(size) : valid;
-      const look = (v) => [
-        ...half.show(v, size),
-        remark(!valid.includes(v) && 'No solution for this offset'),
-      ];
-      line.append(chips(half.entry, name.label + half.entryLabel, values, a[half.entry][i], look, i));
-    }
+    const valid = openOffsets(rows, basis.gens.length, size, i);
+    const values = valid.length === 1 && size <= 3 ? range(size) : valid;
+    const look = (v) => [...half.show(v, size), remark(!valid.includes(v) && 'No solution for this offset')];
+    line.append(chips(half.entry, name.label + half.entryLabel, values, a[half.entry][i], look, i));
     return line;
   }
 
@@ -228,20 +172,9 @@ export function solver({ state, change, preview, follow }, close) {
       });
     tabs.replaceChildren(...Object.entries(halves).map(key));
     panel.setAttribute('aria-labelledby', 'tc-tab-' + tab);
-    const lines = [sizes(), sets.length > 1 ? bases() : [], basis.gens.map(generator), timed ? [] : any()];
-    panel.replaceChildren(...lines.flat());
+    panel.replaceChildren(sizes(), ...(sets.length > 1 ? [bases()] : []), ...basis.gens.map(generator));
     clear.title = half.clear;
-    clear.disabled = !half.touched(a) && a[half.size] === 1 && !(perms && cyclic);
-    // The sheet may still be detached here. Reveal the saved choice in each
-    // horizontal row without scrolling the sheet away from its tabs.
-    queueMicrotask(() => {
-      for (const chip of panel.querySelectorAll('.tc-strip [aria-checked=true]')) {
-        const strip = chip.parentElement;
-        const x = chip.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-        if (x < 0 || x + chip.offsetWidth > strip.clientWidth)
-          strip.scrollLeft += x + (chip.offsetWidth - strip.clientWidth) / 2;
-      }
-    });
+    clear.disabled = !half.touched(a) && a[half.size] === 1;
   }
 
   // What had to move along with the last edit.
@@ -253,7 +186,6 @@ export function solver({ state, change, preview, follow }, close) {
     if (after.some((v, j) => j !== i && v !== before[j])) linked = `Linked ${what} updated.`;
     return after;
   }
-  const inks = (part) => ({ set: a.set, m: a.m, time: a.time, rev: a.rev, ...part });
   const offset = (value, i) => ({
     ...a,
     [half.size]: size,
@@ -264,15 +196,9 @@ export function solver({ state, change, preview, follow }, close) {
     tab(value) {
       tab = value;
     },
-    any() {
-      if (state.tc.generic) fail('Clear the permutations before switching to shifts.');
-      generic = !generic;
-    },
     none() {
       const zero = a.time.map(() => 0);
-      if (timed) return { ...a, m: 1, time: zero, rev: zero };
-      generic = !cyclic;
-      return inks({ n: 1, col: zero });
+      return timed ? { ...a, m: 1, time: zero, rev: zero } : { ...a, n: 1, col: zero };
     },
     set: (value) => inBasis(state.tc, sets[value].gens, +value),
     m: (value) => ({
@@ -280,23 +206,12 @@ export function solver({ state, change, preview, follow }, close) {
       m: +value,
       time: redivide(a.time, a.m, +value) ?? fail('No solution with these delays. Clear Time first.'),
     }),
-    n(value) {
-      const n = +value;
-      if (!perms) return { ...a, n, col: redivide(a.col, a.n, n) ?? a.col };
-      if (perms.some((p) => p.some((c, i) => i >= n && c !== i)))
-        fail('Clear the permutations before removing a used color.');
-      return inks({ n, generic, perms: perms.map((p) => range(n).map((i) => p[i] ?? i)) });
-    },
+    n: (value) => ({ ...a, n: +value, col: redivide(a.col, a.n, +value) ?? a.col }),
     col: offset,
     time: offset,
     dir(_, i) {
       const rev = relink('reversals', rowsOf(basis), a.rev, 2, i, 1 - a.rev[i]);
       return { ...a, m: size, rev, time: relink('delays', rowsOf(basis, rev), a.time, size) };
-    },
-    perm(value, i) {
-      const fit = repair(basis, perms, i, digits(value)) ?? fail('No solution found for this permutation.');
-      if (fit.moved) linked = 'Linked permutations updated.';
-      return inks({ n: size, generic, perms: fit.perms });
     },
   };
 
@@ -314,7 +229,6 @@ export function solver({ state, change, preview, follow }, close) {
       if (tc) change({ tc });
       say(none ?? linked);
     } catch (error) {
-      event.preventDefault();
       return say(error.message, true);
     }
     render();
@@ -324,7 +238,6 @@ export function solver({ state, change, preview, follow }, close) {
       ({ dataset: d }) => d.act === act && d.gen === gen && d.val === val,
     );
     next?.focus({ preventScroll: true });
-    if (next?.closest('.tc-strip')) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function walk(event) {
     const next = neighbor(event);

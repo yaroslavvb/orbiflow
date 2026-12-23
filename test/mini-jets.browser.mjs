@@ -59,7 +59,7 @@ function lit(seconds) {
 if (process.argv.includes('--probe')) {
   const scene = kernel(surface('*642')), params = new URLSearchParams(hash.slice(1));
   const tc = solve(scene,params.get('tc'));
-  const { from,to } = scene.walls[tc.walls.findIndex(w=>w.perm[0] && w.time)];
+  const { from,to } = scene.walls[tc.walls.findIndex(w=>w.shift && w.time)];
   const camera = inv(params.get('camera').split('_').slice(3,12).map(Number));
   const uv = scene.project(scene.G.mix(from,to,.5)).map((v,i)=>(v-scene.low[i])/scene.span[i]);
   const points = Array.from({length:400},(_,i)=>apply(camera,scene.G.mix(from,to,(i+.5)/400)));

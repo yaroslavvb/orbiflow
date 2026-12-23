@@ -1,4 +1,5 @@
 import { catalog, famous } from './catalog.js';
+import { sizesOf } from './time-color/offsets.js';
 import { fullLink } from './viewer/state.js';
 import { paceCard, placeList, viewCard } from './ui/cards.js';
 import { each, el, refresh } from './ui/elements.js';
@@ -134,7 +135,7 @@ export function shell(viewer) {
     menu('print-pick', icon('layers'), 'Layers', layers),
     views,
     menu('print-tc', icon('time'), 'Time + Color', (_, close) => [solver(viewer, close)], {
-      hidden: () => !state.scene.generators.length || !state.field.animated,
+      hidden: () => !state.field.animated || !sizesOf(state.scene.group.basis).length,
     }),
     menu('info-btn', icon('info'), 'About this view', help),
   );

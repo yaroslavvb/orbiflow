@@ -13,7 +13,7 @@ export default {
   glsl: `
     uniform vec3 clockInks[8];
     vec3 paint(Sample s) {
-      vec3 ink = clockInks[colorIndex(s.ink,0)];
+      vec3 ink = clockInks[shifted(0,s.ink)];
       vec2 p = s.xy * vec2(1.4, -1.4) + vec2(.183, .136);
       float pixel = max(1e-5, 1.4 * s.pixel);
 

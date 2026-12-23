@@ -39,8 +39,7 @@ export const seams = `
     // So is a home that lies off the page or that rounding has lost.
     if (!(max(off.x,off.y) < .5 && dot(t,t) < 2.)) { result = vec4(0.); return; }
     // Which home ink flows into this slot on the far side of the wall?
-    int slot = 0;
-    for (int i = 0; i < planes; i++) if (colorIndex(copy.x,i)==inkAt(uv)) slot = i;
+    int slot = planes==1 ? 0 : shifted(inkAt(uv),-copy.x);
     result = vec4(address(grid(hit),copy.yz,slot),t*(copy.w<0.?2.:1.));
   }`;
 

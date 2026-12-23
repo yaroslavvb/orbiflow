@@ -2,8 +2,7 @@
 // id, beside the object which that id stands for on the current surface.
 import { charts, tune, zoomRange } from '../charts.js';
 import { roundRate } from '../clock.js';
-import { colorAt, kernel } from '../fold.js';
-import { range } from '../math.js';
+import { kernel } from '../fold.js';
 import { bearing, paths } from '../surface/paths.js';
 import { surface } from '../surface.js';
 import { solve } from '../time-color.js';
@@ -21,7 +20,7 @@ const find = (list, id) => list.find((item) => item.id === id);
 // The reach or pull of a chart has a key of its own name.
 const settingOf = (chart) => find(charts, chart)?.parameter?.name.toLowerCase();
 
-// Zoom, pan and matrix, then the copy: an ink, a delay and two signs.
+// Zoom, pan and matrix, then the copy: a shift of the inks, a delay and two signs.
 function readCamera(text) {
   const [zoom, x, y, ...rest] = numbers(text);
   const matrix = rest.slice(0, 9),
@@ -30,7 +29,7 @@ function readCamera(text) {
   const valid =
     within(zoom, zoomRange) &&
     [x, y, ...matrix, delay].every((v) => Math.abs(v) <= 1e4) &&
-    Math.abs(ink) < 2 ** 24 &&
+    Math.abs(ink) < 1 &&
     signs.length === 2 &&
     signs.every((v) => Math.abs(v) === 1);
   return valid ? { zoom, pan: [x, y], matrix, copy } : undefined;
@@ -118,14 +117,7 @@ function pathOf({ scene, paths, dir }) {
 }
 
 // What an assignment does at each wall, whichever generators describe it.
-const effect = ({ n, m, generic, shifts }) => String([n, m, generic, shifts]);
-
-// A saved ink is a shift in turns or a packed permutation of the palette.
-function validInk({ generic, n }, ink) {
-  if (!generic) return Math.abs(ink) < 1;
-  const inks = range(n).map((i) => colorAt(ink, i));
-  return Number.isInteger(ink) && ink >= 0 && inks.sort().every((x, i) => x === i);
-}
+const effect = ({ n, m, shifts }) => String([n, m, shifts]);
 
 // Construct a candidate first. Failed signatures or constraints leave the last
 // good state, solver and link untouched.
@@ -150,6 +142,5 @@ export function update(old, patch, prints) {
   // Another generating set can say the same at every wall. The camera and the
   // fluid start again with a new list of shifts, so keep the old one.
   if (!fresh && effect(next.tc) === effect(old.tc)) next.tc.shifts = old.tc.shifts;
-  if (pose && !validInk(next.tc, pose.copy[0])) throw Error('Invalid camera color assignment.');
   return next;
 }

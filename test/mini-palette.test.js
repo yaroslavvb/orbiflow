@@ -73,37 +73,14 @@ test('Symmetry permutes independent jet colours within a cell, including with de
   }
 });
 
-test('A corner jet uses the fixed ink of the neighbouring mirror', () => {
-  const scene = kernel(surface('*642'));
-  const tc = { n:3,walls:scene.walls.map(()=>({ perm:[1,0,2] })) };
-  const jets = nozzles(scene,tc);
-  assert.ok(jets.every(({ beside })=>scene.walls[beside].what.type==='mirror'));
-  assert.deepEqual(jetPalette(scene,tc,jets).slots,[2,2,2]);
-});
-
-test('A jet beside a mirror takes an ink that the mirror keeps, wherever there is one', () => {
-  for (const [sig,token] of [['**','p3.021.021.012'],['*x','p3.102.012'],['22*','p3.012.021.012'],
-    ['2*','p3.012.021'],['*','p3.210'],['*642','p3.021.012.012']]) {
-    const scene = kernel(surface(sig)), tc = solve(scene,token);
-    const jets = nozzles(scene,tc), { slots } = jetPalette(scene,tc,jets);
-    jets.forEach(({ beside },i)=>{
-      const perm = tc.walls[beside]?.perm;
-      if (perm?.some((v,ink)=>v===ink)) assert.equal(perm[slots[i]],slots[i],sig);
-    });
-  }
-  const strip = kernel(surface('**')), tc = solve(strip,'p3.021.102.012');
-  const { slots } = jetPalette(strip,tc,nozzles(strip,tc));
-  assert.deepEqual([...slots].sort(),[0,2]);
-});
-
-test('Permuting three dyes changes the dye atlas without duplicating velocity', () => {
+test('Shifting three dyes changes the dye atlas without duplicating velocity', () => {
   const scene = kernel(surface('**'));
   const gpu = { field:size=>({ size,release(){} }), pass:()=>()=>{}, filter(){} };
   const run = (_,input,standard)=>standard(input);
   const grid = token => jets.create(gpu,scene,run,solve(scene,token))
     .advance({ delta:0,view:{},scale:100 }).grid;
   const plain = grid('t6.0.0.1');
-  const color = grid('p3.021.102.012_t6.0.0.1');
+  const color = grid('c3.0.0.1_t6.0.0.1');
   assert.equal(color.simRes,plain.simRes);
   assert.ok(color.dyeRes>plain.dyeRes);
   assert.ok(color.dyeRes<=1280);

@@ -11,38 +11,23 @@ const measures = {
   H: { radius: 'asinh(r)', edge: 'asinh(d)', gap: 'acosh(max(1., a.z*b.z-dot(a.xy,b.xy)))' },
 };
 
-// A cyclic shift is measured in turns. An arbitrary permutation occupies
-// at most 8 three-bit entries, exactly representable in a highp float.
-// Zero means identity in both encodings, including the initial camera.
-const pack = (perm) => perm.reduce((bits, v, i) => bits | (v << (3 * i)), 0);
-export const colorAt = (bits, i) => (bits ? (bits >> (3 * i)) & 7 : i);
-export const wallActions = (scene, { walls, generic, n, m }) =>
-  walls.map(({ perm, time, reverse }, i) => [
-    generic ? pack(perm) : perm[0] / n,
+// A shift of the inks is measured in turns, one of the clock in periods.
+export const wallActions = (scene, { walls, n, m }) =>
+  walls.map(({ shift, time, reverse }, i) => [
+    shift / n,
     (reverse ? time : -time) / m,
     reverse ? -1 : 1,
     scene.walls[i].what.flip ? -1 : 1,
   ]);
 
-// Walking through A then B shows A(B(ink)). The clock transforms in
-// the opposite direction, from the viewer's time to the tile's time.
 const colorActions = `
-  uniform int paletteSize, noncyclic;
+  uniform int paletteSize;
   // The remainder of a whole number. It is taken half way to the next one, for
   // some cards give mod(-21.,7.) as 7.
   float wrap(float x, float n) { return floor(mod(x+.5,n)); }
-  int colorIndex(float code, int base) {
-    if (noncyclic == 1) return code == 0. ? base : (int(code) >> (3*base)) & 7;
+  int shifted(int ink, float shift) {
     float n = float(paletteSize);
-    return int(wrap(float(base)+code*n,n));
-  }
-  float crossColor(float outer, float inner) {
-    if (noncyclic == 0) return outer+inner;
-    if (outer == 0.) return inner;
-    int code = 0;
-    for (int i = 0; i < paletteSize; i++)
-      code |= colorIndex(outer,colorIndex(inner,i)) << (3*i);
-    return float(code);
+    return int(wrap(float(ink)+shift*n,n));
   }`;
 
 // Each fold crosses the most violated wall, breaking ties by index.
@@ -78,10 +63,7 @@ export function rebase({ G, walls }, tc, pose) {
     matrix = mul(walls[wall].matrix, matrix);
     if (tc) {
       const [color, time, sign, hand] = tc.shifts[wall];
-      const combined = tc.generic
-        ? pack(tc.walls[wall].perm.map((i) => colorAt(copy[0], i)))
-        : (copy[0] + color) % 1;
-      copy = [combined, (sign * copy[1] + time) % 1, sign * copy[2], hand * copy[3]];
+      copy = [(copy[0] + color) % 1, (sign * copy[1] + time) % 1, sign * copy[2], hand * copy[3]];
     }
   }
   return { ...pose, matrix: G.fix(matrix), copy };
@@ -147,9 +129,10 @@ export function kernel(surface) {
     vec2 grid(vec2 z) { return (z-low)/span; }
 
     // What a wall does to the ink, the clock and the hand of a copy, or to
-    // what the walls before it have done.
+    // what the walls before it have done. The clock goes from the viewer's time
+    // to the tile's time.
     uniform vec4 shifts[MAX_WALLS];
-    vec4 act(vec4 copy, vec4 w) { return vec4(crossColor(copy.x,w.x),copy.y*w.z+w.y,copy.zw*w.zw); }
+    vec4 act(vec4 copy, vec4 w) { return vec4(copy.x+w.x,copy.y*w.z+w.y,copy.zw*w.zw); }
 
     // A way leads from the tile of a point into the cell, and word is what the
     // walls on it do. Fold on from the end of the way so far.
@@ -163,7 +146,6 @@ export function kernel(surface) {
     low,
     span,
     paletteSize: tc.n,
-    noncyclic: tc.generic ? 1 : 0,
     wallCount: walls.length,
     walls: walls.flatMap((w) => w.normal),
     crossWall: walls.map((w) => w.matrix),

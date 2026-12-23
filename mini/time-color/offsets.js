@@ -10,7 +10,7 @@ export function rowsOf({ gens, relations }, rev = []) {
   const columns = gens.map((_, i) =>
     action(
       clock,
-      gens.map((_, j) => ({ p: [0], t: Number(i === j), r: rev[j] ?? 0 })),
+      gens.map((_, j) => ({ c: 0, t: Number(i === j), r: rev[j] ?? 0 })),
     ),
   );
   return relations.map((word) => columns.map((act) => act(word).t)).filter((row) => row.some(Boolean));
@@ -65,6 +65,12 @@ export const openOffsets = (rows, k, m, i) => range(m).filter((v) => fill(rows, 
 // Any nontrivial subgroup of Z/m contains an element of prime order.
 export const canShift = (rows, k, m) =>
   primePowers(m).some(([p]) => range(k).some((i) => fill(rows, pinned(k, i, m / p), m)));
+
+// The sizes of a palette or a clock in which some generator can shift.
+export function sizesOf(basis) {
+  const rows = rowsOf(basis);
+  return range(13).filter((n) => n > 1 && canShift(rows, basis.gens.length, n));
+}
 
 // The selected chip is fixed. Keep each other choice when compatible,
 // starting with nonzero settings to avoid losing deliberate edits.

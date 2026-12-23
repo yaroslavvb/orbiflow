@@ -60,7 +60,7 @@ const injection = (jets, copies) => `
       vec3 color = mix(vec3(1.-tone,tone,0.),vec3(0.,0.,1.),.6*light*light)*(1.-dark);
       // On the pages of the other inks it lays black, to cover them too.
       if (planes == 1) color = tones(slots[id])*color;
-      else if (colorIndex(action.x,slots[id]) != inkAt(p)) color = vec3(0.);
+      else if (shifted(slots[id],action.x) != inkAt(p)) color = vec3(0.);
       float size = jet.x*(.34+.66*live)*(.8+.45*light+.28*dark);
       // A flat spot with a clean edge. A light is laid slowly.
       float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(d2/(1.7*size*size),2.));
@@ -112,7 +112,7 @@ export default {
       vec4 sharp = vec4(0.), soft = vec4(0.);
       for (int i = 0; i < planes; i++) {
         vec2 p = address(s.uv,s.clock,i);
-        mat4 pigment = planes==1 ? mat4(1.) : mat4(tones(colorIndex(s.ink,i)));
+        mat4 pigment = planes==1 ? mat4(1.) : mat4(tones(shifted(i,s.ink)));
         sharp = vec4(sharp.rgb,0.) + pigment*textureLod(dye,p,lod);
         soft = vec4(soft.rgb,0.) + pigment*textureLod(dye,p,lod+2.);
       }

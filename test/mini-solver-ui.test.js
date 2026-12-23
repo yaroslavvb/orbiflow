@@ -1,35 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../mini/catalog.js';
-import { dot, near } from '../mini/math.js';
+import { dot, mod, near } from '../mini/math.js';
 import marks from '../mini/render/marks.js';
 import { surface } from '../mini/surface.js';
 import { inBasis, solve } from '../mini/time-color.js';
-import { apply, colorAt, compose, kernel, rebase } from '../mini/fold.js';
+import { sizesOf } from '../mini/time-color/offsets.js';
+import { apply, compose, kernel, rebase } from '../mini/fold.js';
 import { decode, encode, update } from '../mini/viewer/state.js';
 import { valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcImages } from '../src/tc-store.js';
 
-test('a permutation fixing ink zero survives the URL, wall assignment and GPU packing on all three geometries', () => {
-  for (const sig of ['*532', '*442', '*237']) {
-    const scene = surface(sig), token = 'p3.021.021.021_t4.r1.r1.r1';
-    const solved = solve(scene, token);
-    assert.equal(solved.token, token);
-    assert.equal(solved.generic, true);
-    assert.deepEqual(solved.rev, [1, 1, 1]);
-    assert.ok(solved.walls.some(w => w.perm[1] === 2));
-    solved.walls.forEach((w, i) => {
-      assert.deepEqual([0, 1, 2].map(c => colorAt(solved.shifts[i][0], c)), w.perm);
-    });
-    assert.deepEqual(solve(scene, solved.token).walls, solved.walls);
-  }
-});
-
-test('noncommuting mirrors keep their order across a rebase, a saved camera and the next boundary', () => {
+test('mirrors that turn time round keep their order across a rebase, a saved camera and the next boundary', () => {
   for (const [sig, token] of [
-    ['*33', 'p8.02134567.10234567_t3.r1.r2'],
-    ['**', 'p3.021.102.012_t6.0.0.1'],
-    ['*iii', 'p3.021.102.012_t3.r1.r2.0'],
+    ['*33', 'c2.1.1_t3.r1.r2'],
+    ['**', 'c4.2.0.1_t6.r0.r1.3'],
+    ['*iii', 'c2.1.0.1_t3.r1.r2.0'],
   ]) {
     const scene = kernel(surface(sig)), tc = solve(scene, token);
     const { G, center, world, generators } = scene;
@@ -37,7 +23,7 @@ test('noncommuting mirrors keep their order across a rebase, a saved camera and 
     const home = { zoom: 1, pan: [0, 0], copy: [0, 0, 1, 1] };
     const chart = { S: 'globe', E: 'plane', H: 'disc' }[scene.kind];
     const check = ({ copy: [code, offset, sign] }, expected) => {
-      assert.deepEqual(expected.p.map((_, i) => colorAt(Math.fround(code), i)), expected.p, sig);
+      assert.equal(mod(Math.round(code * tc.n), tc.n), expected.p[0], sig);
       assert.equal(sign, valDir(expected), sig);
       const delta = offset - valTime(expected, tc.m, 0);
       assert.ok(Math.abs(delta - Math.round(delta)) < 1e-8, sig);
@@ -45,11 +31,11 @@ test('noncommuting mirrors keep their order across a rebase, a saved camera and 
     for (const [i, j] of [[0, 1], [1, 0]]) {
       const A = generators[i].matrix, B = generators[j].matrix;
       const product = valMul(images[i], images[j], tc.m);
-      assert.notDeepEqual(product.p, valMul(images[j], images[i], tc.m).p);
+      assert.notDeepEqual(product, valMul(images[j], images[i], tc.m));
       check(rebase(scene, tc, { ...home, matrix: compose(A, B, world) }), product);
 
       // Stop in A, reload, then cross B. Exactly on the mirror the camera
-      // stays in A. Just beyond it the palette is A(B(ink)), once only.
+      // stays in A. Just beyond it the clock is A(B(time)), once only.
       const first = rebase(scene, tc, { ...home, matrix: compose(A, world) });
       const saved = decode(encode({ scene, tc, print: 'jets', chart }, first)).pose;
       check(saved, images[i]);
@@ -64,7 +50,7 @@ test('noncommuting mirrors keep their order across a rebase, a saved camera and 
 });
 
 test('changing the basis preserves every color, time offset and reversal', () => {
-  const scene = surface('*2223'), token = 'g1_p4.1032.0213.2310_t2.1.1.0';
+  const scene = surface('*2223'), token = 'g1_c2.0.1.1_t2.1.1.0';
   const tc = solve(scene, token);
   assert.equal(tc.token, token);
   const standard = solve(scene, inBasis(tc, scene.generators, 0));
@@ -78,13 +64,9 @@ test('changing the basis preserves every color, time offset and reversal', () =>
   assert.equal(solve(scene, reduced).token, token);
 });
 
-test('a missing, conflicting or impossible permutation never falls back to shifts', () => {
-  const scene = surface('o'), swap = [0, 2, 1];
-  for (const perms of [[], [swap], [swap, null], [swap, [0, 0, 1]], [swap, [1, 0, 2]], [swap, Array(3)]]) {
-    assert.throws(() => solve(scene, { n: 3, generic: true, perms }), /permutation|No solution/);
-  }
-  assert.throws(() => solve(scene, { n: 3, generic: true, perms: [swap, swap], col: [1, 0] }), /either/);
-  assert.equal(solve(scene, { n: 3, generic: true, perms: [swap, swap] }).token, 'p3.021.021');
+test('the key of Time + Color has something to offer wherever it shows', () => {
+  const bare = catalog.filter(sig => !sizesOf(surface(sig).group.basis).length);
+  assert.deepEqual(bare,['532','1','237']);
 });
 
 test('a wall has the number of its generator on the picture, and so has a copy of it', () => {

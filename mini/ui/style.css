@@ -775,9 +775,6 @@ dd {
 [data-act='set'] {
   gap: 2px;
 }
-[data-act='perm'] {
-  gap: 3px;
-}
 [data-none] {
   opacity: 0.45;
 }
@@ -793,12 +790,11 @@ dd {
   border-radius: 50%;
   box-shadow: 0 0 0 1px #0004;
 }
-/* A few chips stand beside their generator. More go below it, and a very long
-   row scrolls. */
+/* A few chips stand beside their generator. More go below it. */
 .tc-gen .tc-chips {
   justify-content: flex-end;
 }
-.tc-gen:has(.tc-strip, [role='radio']:nth-child(4)) {
+.tc-gen:has([role='radio']:nth-child(4)) {
   flex-wrap: wrap;
   .tc-chips {
     flex-basis: 100%;
@@ -815,29 +811,6 @@ dd {
       justify-content: flex-end;
     }
   }
-}
-.tc-strip {
-  flex-wrap: nowrap;
-  padding: 2px 1px 4px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-}
-.tc-perms {
-  flex: 1 1 100%;
-  gap: 3px;
-  min-width: 0;
-}
-.tc-any {
-  min-height: 36px;
-  margin-top: 6px;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-#tc-generic {
-  width: 16px;
-  height: 16px;
-  margin: 0;
 }
 .tc-foot {
   min-height: 34px;

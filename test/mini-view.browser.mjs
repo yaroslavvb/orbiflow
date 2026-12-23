@@ -132,24 +132,15 @@ async function probe() {
     await page.click('[data-act=time][data-gen="2"][data-val="1"]');
     assert.match(await page.evaluate(()=>mini.link()),/t2.0.0.1/);
     await page.click('#tc-tab-color');
-    await page.check('#tc-generic');
-    await page.click('[data-act=n][data-val="3"]');
-    await page.click('[data-act=perm][data-gen="0"][data-val="021"]');
-    assert.match(await page.evaluate(()=>mini.link()),/p3\.021.*_t2.0.0.1/);
+    await page.click('[data-act=n][data-val="4"]');
+    await page.click('[data-act=col][data-gen="0"][data-val="2"]');
+    assert.match(await page.evaluate(()=>mini.link()),/c4\.2.*_t2.0.0.1/);
     await page.reload();
     await page.waitForFunction(()=>window.mini?.frame()?.id>8);
-    assert.match(await page.evaluate(()=>mini.link()),/p3\.021.*_t2.0.0.1/);
+    assert.match(await page.evaluate(()=>mini.link()),/c4\.2.*_t2.0.0.1/);
+    await page.evaluate(()=>mini.change({sig:'*2223',tc:'g1_c2.0.1.1_t2.1.1.0'}));
     await page.click('#print-tc');
-    assert.equal(await page.locator('#tc-generic').isChecked(),true);
-    await page.keyboard.press('Escape');
-    await page.evaluate(()=>mini.change({sig:'*2223',tc:'g1_p4.1032.0213.2310_t2.1.1.0'}));
-    await page.click('#print-tc');
-    const selected = page.locator('[data-act=perm][aria-checked=true]');
-    assert.equal(await selected.count(),3);
-    assert.ok(await selected.evaluateAll(buttons=>buttons.every(b=>{
-      const chip = b.getBoundingClientRect(), strip = b.parentElement.getBoundingClientRect();
-      return chip.left >= strip.left-1 && chip.right <= strip.right+1;
-    })));
+    assert.equal(await page.locator('[data-act=col][aria-checked=true]').count(),3);
     await page.keyboard.press('Escape');
     assert.equal(await page.innerText('body > output'),'');
     // The generators are thin out to the rim. With them only a few pixels differ.

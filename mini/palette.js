@@ -22,27 +22,16 @@ const JET_INKS = [
 const sequences = ['0', '01', '012', '0642', '03642', '036142', '0361472', '03614725'];
 export const palette = (n) => Array.from(sequences[n - 1], (i) => JET_INKS[i]);
 
-// Whether a wall moves some ink. An identity assignment, or a timing alone,
-// keeps them all.
-export const recolors = ({ perm }) => perm.some((v, i) => v !== i);
-
 // The features take the inks in turn, in the order of the symbol. A symmetry
-// permutes these inks and never assigns a single one to a whole cell.
+// shifts these inks and never assigns a single one to a whole cell. An identity
+// assignment, or a timing alone, keeps them all.
 export function jetPalette({ features }, tc, jets) {
-  const colored = tc.walls.some(recolors),
+  const colored = tc.walls.some((w) => w.shift),
     inks = colored ? palette(tc.n) : JET_INKS;
-  const slots = jets.map(({ feature, own, beside }) => {
-    const slot = (features.indexOf(feature) + own) % inks.length,
-      perm = colored && tc.walls[beside]?.perm;
-    // A plume beside a mirror prefers an ink that the mirror keeps.
-    if (!perm || perm[slot] === slot) return slot;
-    const kept = perm.findIndex((v, i) => v === i);
-    return kept < 0 ? slot : kept;
-  });
   return {
     planes: colored ? tc.n : 1,
     inkA: inks.flatMap((ink) => ink.deep),
     inkB: inks.flatMap((ink) => ink.light),
-    slots,
+    slots: jets.map(({ feature, own }) => (features.indexOf(feature) + own) % inks.length),
   };
 }

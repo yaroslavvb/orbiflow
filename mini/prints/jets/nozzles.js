@@ -2,8 +2,9 @@
 // blows away from it, so a corner wears a flower and a cone a pinwheel.
 import { rebase } from '../../fold.js';
 import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../../math.js';
-import { fixes } from '../../names.js';
-import { recolors } from '../../palette.js';
+
+// Whether a wall moves the inks or the clock.
+const moves = ({ shift, time, reverse }) => shift || time || reverse;
 
 // The jets for a given radius of the nozzles.
 function layout({ G, kind, cost, walls, features }, tc, radius) {
@@ -32,7 +33,7 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
     return [jet(home, turn, apart(r, wedge), 0.9, { radius: r, sway: 0.4, wander: 0.25 })];
   }
   // Run along a mirror, so that a jet and its image are one plume. A mirror
-  // that moves the clock or every ink would split it. Between two of those
+  // that moves the clock or the inks would split it. Between two of those
   // keep to the middle. On a sphere the four petals of a right angle would
   // close into two, so spread them.
   function corner({ home, order }) {
@@ -42,8 +43,7 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
     const [a, b] = ['from', 'to'].map((end) =>
       walls.findIndex((w) => w.what.type === 'mirror' && w[end] && G.dist(w[end], point) < 1e-3),
     );
-    const splits = ({ time, reverse, perm }) => time || reverse || perm.every((v, ink) => v !== ink);
-    const beside = [a, b].find((wall) => !splits(tc.walls[wall])),
+    const beside = [a, b].find((wall) => !moves(tc.walls[wall])),
       alone = beside == null;
     // The cell lies to the left of the first mirror and to the right of the
     // second. Look along one from its normal, for it may never end.
@@ -52,7 +52,7 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
     const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.25,
       sway = Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    return [jet(mirror, share * wedge, out, alone ? 0 : 0.2, { radius: r, sway, beside })];
+    return [jet(mirror, share * wedge, out, alone ? 0 : 0.2, { radius: r, sway })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(mul(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
@@ -63,14 +63,10 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
   // On a sphere the frame of a line looks to its pole, and the line is an
   // equator. Elsewhere it is as long as its cut.
   function line({ home, kind: type, length = TAU }) {
-    const line = kind === 'S' ? mul(home, rotation(left)) : home,
-      point = apply(home, G.origin);
-    const beside = walls.findIndex((w) => w.what.type === 'mirror' && fixes(w, point));
+    const line = kind === 'S' ? mul(home, rotation(left)) : home;
     if (features.length > 1)
-      return [jet(line, left, 1.3 * radius, 0, { sway: type === 'mirror' ? 0.75 : 0.55, beside })];
-    return [0, 1, 2].map((own) =>
-      jet(along(line, (own * length) / 3), left, 1.6 * radius, 0.55, { own, beside }),
-    );
+      return [jet(line, left, 1.3 * radius, 0, { sway: type === 'mirror' ? 0.75 : 0.55 })];
+    return [0, 1, 2].map((own) => jet(along(line, (own * length) / 3), left, 1.6 * radius, 0.55, { own }));
   }
   const port = ({ home, length }) => [jet(along(home, 0.14 * length), left, 0.75, 0.35)];
   const round = ({ home, length }) => [jet(along(home, 0.2 * length), right, 0.64, 0.42)];
@@ -125,7 +121,7 @@ export function nozzles(scene, tc) {
   const still = jets.filter(({ feature: { order, home } }) => {
     const depth = (wall) => Math.abs(dot(wall.normal, apply(home, G.origin)));
     const here = tc.walls.filter((_, i) => depth(walls[i]) < 1e-6);
-    return isFinite(order) && !here.some((w) => w.time || w.reverse || recolors(w));
+    return isFinite(order) && !here.some(moves);
   });
   const lights = still.map((jet) => ({ ...jet, frame: jet.feature.home, radius: 1.1 * radius, push: 0 }));
   return [...jets, ...lights];

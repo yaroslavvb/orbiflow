@@ -96,7 +96,7 @@ test('the solver fills only free entries and checks every fixed offset', () => {
   const token = 'c2.0.0.1_t2.0.0.1';
   const tc = solve(s, token);
   assert.equal(tc.token, token);
-  assert.deepEqual(tc.walls[s.generators[2].wall], { perm: [1, 0], time: 1, reverse: 0 });
+  assert.deepEqual(tc.walls[s.generators[2].wall], { shift: 1, time: 1, reverse: 0 });
   for (const sig of ['*237', '*532']) {
     const scene = surface(sig);
     const solved = solve(scene, { n: 2, col: [1, null, null], m: 12, time: [6, null, null] });
@@ -110,7 +110,7 @@ test('opposite walls undo shifts, and time reversal changes the relation', () =>
   const strip = solve(surface('**'), 't6.0.0.1');
   assert.deepEqual(strip.walls.map(w => w.time).sort(), [0, 0, 1, 5]);
   const torus = surface('o');
-  assert.equal(solve(torus, 'p3.120.201_t4.r2.2').token, 'c3.1.2_t4.r2.2');
+  assert.equal(solve(torus, 'c3.1.2_t4.r2.2').token, 'c3.1.2_t4.r2.2');
   assert.equal(solve(torus, 'c3.0.0_t4.0.0').token, 'c3.0.0_t4.0.0');
   assert.throws(() => solve(torus, 't4.r2.1'), /No solution/);
   const quad = surface('*2223');
@@ -119,7 +119,7 @@ test('opposite walls undo shifts, and time reversal changes the relation', () =>
   assert.ok(reduced.time.includes(1));
   assert.deepEqual(solve(quad, reduced.token).walls, reduced.walls);
   for (const request of ['t2.1', 'c2.0.3', 'p3.021.102', { n: 2, col: '11' }, { m: 2, time: [0, 2] },
-    { n: 2, perms: [[1, 0], [1, 0]] }, { rev: 1 }, { n: 2, col: Array(2) }]) {
+    [], { rev: 1 }, { n: 2, col: Array(2) }]) {
     assert.throws(() => solve(torus, request));
   }
 });

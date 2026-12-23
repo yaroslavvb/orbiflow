@@ -6,7 +6,6 @@ import { surface } from '../surface.js';
 import { I3, matDiff, mul } from '../math.js';
 import { inBasis, solve } from '../time-color.js';
 import { fill, rowsOf } from '../time-color/offsets.js';
-import { repair } from '../time-color/permutations.js';
 
 // Compute the number of free shifts directly from Conway notation,
 // independently of the polygon, side pairings and elimination order.
@@ -79,10 +78,11 @@ test('signed modular equations honor pins, including noninvertible coefficients'
   assert.throws(() => solve(torus, 't8.r3.1'), /No solution/);
 });
 
-test('saved reduced assignments preserve the order of noncommuting colors and the clock', () => {
+test('saved reduced assignments preserve the colors and the order of a clock that turns round', () => {
   for (const [sig, token] of [
-    ['*632', 'g1_p6.103254.120453_t2.1.0'],
-    ['*2223', 'g1_p4.1032.0213.2310_t2.1.1.0'],
+    ['*632', 'g1_c2.1.0_t2.1.0'],
+    ['*632', 'g1_c4.2.0_t6.r3.1'],
+    ['*2223', 'g1_c2.0.1.1_t2.1.1.0'],
     ['*532', 'g1_t2.r1.0'],
   ]) {
     const s = surface(sig),
@@ -91,14 +91,4 @@ test('saved reduced assignments preserve the order of noncommuting colors and th
     assert.deepEqual(small.walls, standard.walls, sig);
     assert.equal(solve(s, inBasis(standard, s.group.sets[1].gens, 1)).token, token);
   }
-});
-
-test('permutation edits preserve the selected chip when another mirror must follow', () => {
-  const s = surface('*237'),
-    swap = [0, 2, 1];
-  const pins = s.generators.map(() => [0, 1, 2]);
-  const { perms, moved } = repair(s.group.basis, pins, 0, swap);
-  assert.ok(moved);
-  assert.deepEqual(perms[0], swap);
-  assert.doesNotThrow(() => solve(s, { n: 3, generic: true, perms }));
 });

@@ -155,9 +155,8 @@ test('a plume along a mirror has its image beside it, and a split one keeps its 
   const blowing = tc => nozzles(s,tc).filter(j=>j.push);
   const plain = solve(s);
   for (const jet of blowing(plain)) assert.ok(gap(plain,jet)<4);
-  const timed = { ...plain,walls:s.walls.map(()=>({ perm:[0],time:1 })) };
+  const timed = { ...plain,walls:s.walls.map(()=>({ shift:0,time:1 })) };
   for (const jet of blowing(timed)) {
-    assert.equal(jet.beside,undefined);
     // Six radii, or a little less where a thin nozzle was widened.
     assert.ok(gap(plain,jet)>5.4 && gap(plain,jet)<6.1);
   }
