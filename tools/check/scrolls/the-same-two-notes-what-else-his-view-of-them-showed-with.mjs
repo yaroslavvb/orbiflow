@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { section, errors, ok, waitFrames, openBare, rest, addressBar } from '../harness.mjs';
 import { still } from '../helpers/still.mjs';
 import { stillsApart } from '../helpers/stills-apart.mjs';
 
@@ -33,7 +33,7 @@ section('the same two notes, what else his view of them showed: with the far poi
       await rest(P);
       const adr = (pg) => pg.evaluate(() => window.orbiflow.state().address), a0 = await adr(P), b = await P.locator('#stage2').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
       await P.mouse.move(x, y - 90); await P.mouse.down(); for (let i = 1; i <= 10; i++) await P.mouse.move(x + 6 * i, y - 90 + 15 * i); await P.waitForTimeout(180); await P.mouse.up(); await rest(P);
-      const a1 = await adr(P), bar = await P.evaluate(() => location.hash);
+      const a1 = await adr(P), bar = await addressBar(P);
       await still(P, 'a');
       const shown = await P.evaluate(() => Array.from(window.__stills.a)); await ctx.close();
       const o = await openBare(flat, a1.replace(/^.*#/, '')); await rest(o.page);
