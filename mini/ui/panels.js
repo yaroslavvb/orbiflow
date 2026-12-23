@@ -91,9 +91,10 @@ export function panels({ state, preview }, clearNotice) {
   const toggle = (panel, keyboard) => (open === panel ? shut() : show(panel, keyboard));
   // Leaving from the inside hands the focus back to the key.
   function leave() {
-    const { key } = open;
+    const { root, key } = open;
+    const inside = root.contains(document.activeElement);
     shut();
-    key.focus({ preventScroll: true });
+    if (inside) key.focus({ preventScroll: true });
   }
 
   // A key that opens a sheet when it is pressed.
@@ -144,8 +145,10 @@ export function panels({ state, preview }, clearNotice) {
     if (event.defaultPrevented) return;
     const next = neighbor(event);
     if (open && event.key === 'Escape') leave();
-    else if (next) next.focus();
-    else return;
+    else if (next) {
+      next.focus();
+      if (next.role === 'tab') next.click();
+    } else return;
     event.preventDefault();
   });
   // A sheet is about one surface. It shuts when another comes or its key is hidden.

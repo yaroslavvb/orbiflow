@@ -2,6 +2,7 @@
 // the uniforms that they read. push(p,v) gives the flow after the push of the jets,
 // and lay(p,ink) the ink after what they lay. One uniform, planes, is the number of
 // pages of ink for each clock, one for all inks or one each.
+import { young } from '../../clock.js';
 import { clamp } from '../../math.js';
 import { atlas, most, touch } from './atlas.js';
 import { dt, filmGLSL, filmOf, solve } from './film.js';
@@ -133,7 +134,7 @@ export function fluid(gpu, scene, run, tc, source) {
   let steps = 0;
   function step() {
     steps++;
-    const fields = { scene, write, velocity, forced, scalar, ...ink, seconds: steps * dt, dt };
+    const fields = { scene, write, velocity, forced, scalar, ...ink, seconds: young(steps * dt), dt };
     const half = { ...fields, dt: dt / 2, film: turned && film.behind(steps) };
     // A narrow stream leaves its nozzle in less than a step. Move the flow
     // in two halves, and the ink once with what they lead to.

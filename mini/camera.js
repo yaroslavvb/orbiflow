@@ -56,7 +56,8 @@ const fence = { hand: 6, play: 2 };
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Zoom and pan belong to the lens.
 // The course is the same view measured from the copy of the path that Play follows,
-// and the way is −1 while Play goes back along it.
+// and the way is −1 while Play goes back along it. A hand has turned the view so many
+// radians counterclockwise since it started.
 export function camera(canvas, state, changed) {
   const blur = shutter();
   let pose;
@@ -76,11 +77,21 @@ export function camera(canvas, state, changed) {
     unit = Math.max(10, 0.47 * Math.min(...size));
     blur.clear();
   }
-  function fitZoom() {
+  // Another chart keeps the same point in the middle. The last one may have panned far
+  // away, where it repeats and this one has nothing.
+  function refit(last) {
     move = null;
+    const { G } = state.scene;
+    const [x, y] = pose.pan;
+    const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
+    if (last?.pans && !state.chart.pans) {
+      const M = G.frame(at(0), at(1e-4));
+      pose = { ...pose, matrix: mul(pose.matrix, M), course: mul(pose.course, M), pan: [0, 0] };
+      pose = fold(state.scene, state.tc, pose);
+      followed = null;
+    }
+    // With a nearer zoom limit a panned disc could end up entirely off-screen.
     const zoom = zoomFor(pose.zoom);
-    // When a chart has a nearer zoom limit, keep the same point in the
-    // middle. Otherwise a panned disc could end up entirely off-screen.
     if (zoom !== pose.zoom) pose = { ...pose, zoom, pan: pose.pan.map((x) => (x * zoom) / pose.zoom) };
     blur.clear();
   }
@@ -96,12 +107,13 @@ export function camera(canvas, state, changed) {
       zoom: zoom ?? fit,
       pan: pan ?? [0, 0],
       way: 1,
+      turned: 0,
       ...saved,
     };
     pose.course = pose.matrix;
     followed = null;
     resize();
-    fitZoom();
+    refit();
     changed('reset');
   }
 
@@ -126,6 +138,7 @@ export function camera(canvas, state, changed) {
   }
   function turn(point, angle) {
     transform((t) => state.scene.G.rotate(point, t * angle), 'turn');
+    edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
     const slide = (p, t) => ({ ...p, pan: [p.pan[0] + (t * dx) / unit, p.pan[1] + (t * dy) / unit] });
@@ -191,5 +204,6 @@ export function camera(canvas, state, changed) {
       size,
     };
   }
-  return { view, bearing, reset, fitZoom, resize, transform, shift, turn, zoom, expose, pose: () => pose };
+  const doing = { transform, shift, turn, zoom, expose };
+  return { ...doing, view, bearing, reset, refit, resize, zoomFor, pose: () => pose };
 }

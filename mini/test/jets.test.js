@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
+import { AGE, PERIOD, young } from '../clock.js';
 import { compute } from '../compute.js';
 import { apply, dot, mod, range, total } from '../math.js';
 import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
@@ -152,6 +153,20 @@ test('every picture gets one step of the fluid, and a paused launch runs for a w
     // Another screen still runs the fluid at the same speed.
     const slower = range(720).map(() => picture(1 / 72));
     assert.ok(Math.max(...slower) === 1 && Math.abs(total(slower) - 600) <= 1);
+  }
+});
+
+test('the rhythms of the jets go on unbroken for days, in the digits of a shader', () => {
+  for (const day of [0, 1, 30]) {
+    const long = day * 86400 + 4321.5;
+    assert.equal(young(12.5), 12.5);
+    assert.ok(young(long) < 2 * AGE * PERIOD);
+    // The lengths that jets.js asks for, in seconds.
+    for (const length of [4.6, 5.03, 6.32, 7.9, 11.22, 20.5, 1.1]) {
+      const rounds = (seconds) => (seconds / PERIOD) * (Math.round((PERIOD / length) * AGE) / AGE);
+      const apart = rounds(long) - rounds(young(long));
+      assert.ok(Math.abs(apart - Math.round(apart)) < 1e-6, `${length} s after ${day} days`);
+    }
   }
 });
 

@@ -87,6 +87,15 @@ test('only real visits on the two published pages can send', () => {
   assert.equal(log.wire.length, 0);
 });
 
+test('a report says each thing once', () => {
+  const log = visit(github);
+  for (let i = 0; i < 30; i++) log.record(record(i, 1000 + i * tick));
+  log.close('test');
+  const [episode] = log.episodes();
+  const said = Object.values(episode).filter((value) => value === episode.urlHash);
+  assert.equal(said.length, 2, 'the address at the start and at the end');
+});
+
 test('grid changes seal the old episode and report actual sizes and maximum instants', () => {
   const log = visit(github);
   log.record(record(1, 0));

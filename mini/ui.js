@@ -119,6 +119,12 @@ export function ui(viewer, recount) {
     dock.hidden = pause.hidden = on;
     exit.hidden = !on;
   }
+  // The keyboard stays with the picture, whichever key the mouse presses.
+  document.addEventListener('mousedown', (event) => {
+    if (!event.target.closest('button')) return;
+    event.preventDefault();
+    document.activeElement?.blur();
+  });
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
@@ -127,10 +133,12 @@ export function ui(viewer, recount) {
       return event.preventDefault();
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-    if (event.target.closest?.('button, input')) return;
+    // A letter may be part of a symbol, and Space presses the button that has the focus.
+    const focus = event.target.closest?.('button, input');
+    if (focus?.id === 'symbol') return;
     if (event.code === 'KeyG') flip('marks');
     if (event.code === 'KeyR') reset();
-    if (event.code === 'Space') {
+    if (event.code === 'Space' && !focus) {
       event.preventDefault();
       flip('paused');
     }
@@ -140,5 +148,9 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  return { sync, error, report, solving };
+  // An open card shows where the hand has taken the view.
+  function follow() {
+    if (!card.hidden) refresh(card);
+  }
+  return { sync, error, report, solving, follow };
 }

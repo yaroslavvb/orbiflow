@@ -1,6 +1,7 @@
 // What is on the screen, and the only ways to change it. The controls, the hand, the
 // address and the console all come through here.
 import { camera } from './camera.js';
+import { PERIOD } from './clock.js';
 import { input } from './input.js';
 import { decode, encode, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
@@ -44,7 +45,7 @@ export function viewer(canvas, display, { rebuilt, changed }) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
       const { matrix, zoom, pan } = eye.pose();
       eye.reset({ frame: matrix, zoom, pan });
-    } else if (refit) eye.fitZoom();
+    } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     happened(Object.keys(patch)[0]);
   }
@@ -101,7 +102,7 @@ export function viewer(canvas, display, { rebuilt, changed }) {
   let time = 0;
   function step(now, beat, choose) {
     const delta = state.paused ? 0 : beat.dt;
-    time += delta;
+    time = (time + delta) % PERIOD; // every copy has come round by then
     const navigating = hand.step(beat.at, beat.dt);
     const instants = delta && state.print.instants;
     const shot = eye.expose(beat.at, beat.dt, choose, { navigating, instants });

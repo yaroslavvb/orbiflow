@@ -20,7 +20,6 @@ export function status(recount) {
   const line = el('button#meter.muted', {
     onpointerenter: tell,
     onfocus: tell,
-    onmousedown: (event) => event.preventDefault(), // the keyboard stays with the picture
     onclick: recount,
   });
   const progress = el('progress', { value: 1 });

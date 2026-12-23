@@ -212,8 +212,9 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     } catch (error) {
       return say(error.message, true);
     }
+    const focused = chip === document.activeElement;
     render();
-    if (chip.isConnected) return;
+    if (chip.isConnected || !focused) return;
     // The chip was made again. Its successor takes the focus.
     const next = [...root.querySelectorAll('[data-act]')].find(
       ({ dataset: d }) => d.act === act && d.gen === gen && d.val === val,
@@ -224,6 +225,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const next = neighbor(event);
     if (!next) return;
     event.preventDefault();
+    next.focus();
     next.click();
   }
   render();

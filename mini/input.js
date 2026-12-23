@@ -62,6 +62,12 @@ export function input(canvas, state, eye, reset) {
       touch.stop();
       scroll.stop();
     },
+    // The view once the short glides of the zoom and the turn have ended.
+    goal() {
+      const { zoom, turned } = eye.view();
+      const left = scroll.left();
+      return { zoom: eye.zoomFor(zoom * Math.exp(left.zoom)), turned: turned - left.turn };
+    },
     turnBy: scroll.turnBy,
     zoomTo: (z) => scroll.zoomBy(Math.log(z / eye.view().zoom)),
   };

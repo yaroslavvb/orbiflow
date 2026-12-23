@@ -3,6 +3,12 @@
 import { clamp } from './math.js';
 
 export const PERIOD = 6;
+// The jets have rhythms of their own. All of them come round after so many periods, an
+// age. A shader counts in seven digits, too few for a day of seconds. So let the clock go
+// back an age whenever it has two behind it. In the first one the jets wake.
+export const AGE = 300;
+const age = AGE * PERIOD;
+export const young = (seconds) => (seconds < age ? seconds : age + (seconds % age));
 
 // Links keep two decimals of a pace, negative when it plays backwards. A
 // third is then restored exactly, to stay in step with the other paces.

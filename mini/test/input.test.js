@@ -36,6 +36,26 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
   }
 });
 
+test('a card knows where a glide will end, and a new start forgets the turns', () => {
+  const state = load('#k=*642&paused=1');
+  const { eye, hand, step, send } = stand(state);
+  send('wheel', { deltaY: -240 });
+  send('wheel', { deltaY: 260, shiftKey: true });
+  hand.turnBy(0.25);
+  const { zoom, turned } = hand.goal();
+  assert.ok(zoom > 1.2 && Math.abs(turned) > 0.5);
+  step(3);
+  assert.ok(eye.view().zoom < zoom);
+  close([hand.goal().zoom, hand.goal().turned], [zoom, turned]);
+  step(200);
+  close([eye.view().zoom, eye.view().turned], [zoom, turned]);
+  hand.zoomTo(1e6);
+  assert.equal(hand.goal().zoom, 128);
+  hand.stop();
+  eye.reset();
+  assert.deepEqual(hand.goal(), { zoom: 1, turned: 0 });
+});
+
 test('a point stays under the finger that drags it, in every chart', () => {
   const { width, height } = screens[0];
   for (const { id, kind } of charts) {

@@ -87,9 +87,9 @@ export function screen() {
   };
   for (const kind of ['Texture', 'Framebuffer', 'Shader', 'Program']) {
     known['create' + kind] = () => (made++, (live[kind] = (live[kind] ?? 0) + 1), {});
-    // To delete a thing twice is no fault, and does nothing.
     known['delete' + kind] = (object) => {
-      if (!object.deleted) live[kind]--;
+      assert.ok(!object.deleted, 'deleted twice: ' + kind);
+      live[kind]--;
       object.deleted = true;
     };
   }

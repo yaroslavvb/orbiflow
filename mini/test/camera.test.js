@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
+import { homeOf } from '../fold.js';
 import { apply, inv, mul, range, rotation } from '../math.js';
 import { sampling, shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
@@ -16,11 +17,31 @@ test('a chart change keeps the camera and reverse playback counts positive trave
   eye.reset({ zoom: 2, pan: [0.2, -0.1] });
   const before = eye.pose();
   Object.assign(state, update(state, { chart: 'log', rate: -0.33, playing: true }));
-  eye.fitZoom();
+  eye.refit();
   assert.deepEqual(eye.pose(), before);
   const back = eye.expose(200, 0.03, () => 6).step;
   state.rate = 0.33;
   assert.ok(back > 0.5 && Math.abs(eye.expose(230, 0.03, () => 6).step - back) < 0.05);
+});
+
+test('the globe opens where the endless squares of Peirce were left', () => {
+  const state = load('#k=*532&chart=peirce&paused=1');
+  const { eye } = stand(state);
+  eye.reset({ zoom: 0.5, pan: [7.3, -11.6] });
+  // The point in the middle of the screen, in the cell.
+  function middle() {
+    const { matrix, zoom, pan } = eye.pose();
+    const [x, y] = pan;
+    const { chart, scene } = state;
+    const p = apply(matrix, chart.toModel([-x / zoom, y / zoom]));
+    return apply(homeOf(scene, scene.G.lift(p)), scene.G.origin);
+  }
+  const { chart } = state;
+  const before = middle();
+  Object.assign(state, update(state, { chart: 'globe' }));
+  eye.refit(chart);
+  assert.deepEqual(eye.pose().pan, [0, 0]);
+  close(middle(), before);
 });
 
 test('dial bearings move in screen coordinates after a turn on each geometry', () => {

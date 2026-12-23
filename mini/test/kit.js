@@ -54,7 +54,7 @@ export function stand(state, { width, height } = screens[0]) {
     Object.defineProperty(event, 'timeStamp', { value: now });
     canvas.dispatchEvent(event);
   }
-  return { eye, step, send };
+  return { eye, hand, step, send };
 }
 
 // The Jets of a link on a card that draws nothing. It tells of every pass by its

@@ -133,23 +133,18 @@ export function placeList({ state, preview }, choose, home) {
 const zoomStops = [0.5, 1, 2, 4, 8];
 const zoomText = (z) => (z === 0.5 ? '½' : String(+z.toPrecision(2)));
 const zoomScale = { name: 'Zoom', step: 0.01, detent: 0, stops: zoomStops.map(Math.log2), near: 0.072 };
-function zoomRows({ state, eye, hand }) {
+function zoomRows({ state, hand }) {
   const least = () => state.chart.least ?? 0.35;
-  // The camera is the source of truth for the zoom. After a press the slider
-  // shows where the short animation will end, until the next change.
-  let target;
   function zoomTo(z) {
-    target = z;
-    refresh(row);
-    target = null;
     hand.zoomTo(z);
+    refresh(row);
   }
   function read() {
-    const z = target ?? eye.view().zoom;
-    const value = Math.log2(z);
+    const { zoom } = hand.goal();
+    const value = +Math.log2(zoom).toFixed(6);
     const min = Math.min(Math.log2(least()), Math.floor(value));
     const max = Math.max(3, Math.ceil(value));
-    return { ...zoomScale, min, max, value, text: zoomText(z) };
+    return { ...zoomScale, min, max, value, text: zoomText(zoom) };
   }
   const row = slider('zoom', read, (x) => zoomTo(2 ** x));
   const stops = zoomStops.map((z) =>
@@ -177,19 +172,10 @@ function shutterRow({ state, change }) {
   const read = () => ({ name: 'Shutter', min: 0, max: 100, value: state.shutter, text: state.shutter + '%' });
   return slider('shutter', read, (shutter) => change({ shutter }));
 }
-// Turns add up until the chart changes.
-function turnDial({ state, hand }) {
-  let chart;
-  let turned = 0;
-  function read() {
-    if (chart !== state.chart.id) turned = 0;
-    chart = state.chart.id;
-    return { angle: turned, ticks: [0, 90, 180, 270] };
-  }
-  function turn(angle, step) {
-    turned = angle;
-    hand.turnBy((step * Math.PI) / 180);
-  }
+// All turns add up, by whatever hand, until the view starts again.
+function turnDial({ hand }) {
+  const read = () => ({ angle: (hand.goal().turned * 180) / Math.PI, ticks: [0, 90, 180, 270] });
+  const turn = (_, step) => hand.turnBy((step * Math.PI) / 180);
   return dial('turn', 'Turn', read, turn, true);
 }
 function chartList({ state, change }) {

@@ -109,5 +109,5 @@ export function wheel(canvas, emit, touch, midpoint) {
   canvas.addEventListener('wheel', scroll, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
     canvas.addEventListener(type, native, { passive: false });
-  return { step, stop, zoomBy, turnBy };
+  return { step, stop, zoomBy, turnBy, left: () => left };
 }

@@ -200,7 +200,75 @@ await probe(async (open) => {
   assert.match(await page.innerText('#notice'), /generator list/);
   await page.click('#marks');
   assert.notEqual(new URL(page.url()).hash, old);
+  // On a desktop. The keyboard stays with the picture whichever key the mouse presses.
+  const desk = await open('#k=*642&print=clocks', { running: true });
+  desk.setDefaultTimeout(10000);
+  await desk.waitForFunction(() => mini.frame()?.id > 10);
+  const view = () => desk.evaluate(() => mini.frame().view);
+  const has = (test, value) => desk.waitForFunction(test, value);
+  const center = [desk.viewportSize().width / 2, desk.viewportSize().height / 2];
+  await desk.click('#layers');
+  await desk.click('#layers');
+  assert.equal(await desk.evaluate(() => document.activeElement.tagName), 'BODY');
+  await desk.keyboard.press('g');
+  await has(() => /marks=1/.test(mini.link()));
+  await desk.keyboard.press('Space');
+  await has(() => mini.frame().view.paused);
+  await desk.keyboard.press('Space');
+  // With the keyboard on a key a letter is still a shortcut, and Space presses the key.
+  await desk.focus('#marks');
+  await desk.keyboard.press('g');
+  await has(() => !/marks=1/.test(mini.link()));
+  await desk.keyboard.press('Space');
+  await has(() => /marks=1/.test(mini.link()) && !mini.frame().view.paused);
+  // Arrows choose the tabs of the book, and of Time + Color.
+  await desk.focus('#book');
+  await desk.keyboard.press('Enter');
+  await desk.focus('.book [aria-selected=true]');
+  await desk.keyboard.press('ArrowRight');
+  assert.equal(await desk.locator('.book [aria-selected=true]:focus').count(), 1);
+  assert.notEqual(await desk.getAttribute('.book [aria-selected=true]', 'title'), 'Hyperbolic');
+  await desk.keyboard.press('Escape');
+  assert.equal(await desk.evaluate(() => document.activeElement.id), 'book');
+  await desk.click('#tc');
+  await desk.focus('#tc-tab-color');
+  await desk.keyboard.press('ArrowRight');
+  assert.equal(await desk.locator('#tc-tab-time[aria-selected=true]:focus').count(), 1);
+  await desk.keyboard.press('Escape');
+  // An open card goes along with the wheel, and with R.
+  await desk.click('#view', { button: 'right' });
+  const card = async () => [
+    await desk.innerText('#view-card label:has(#zoom) output'),
+    await desk.getAttribute('#turn', 'aria-valuenow'),
+  ];
+  assert.deepEqual(await card(), ['1', '0']);
+  await desk.mouse.move(...center);
+  await desk.mouse.wheel(0, -120);
+  await has(() => document.querySelector('#zoom').valueAsNumber > 0.2);
+  await desk.keyboard.down('Shift');
+  await desk.mouse.wheel(0, 100);
+  await desk.keyboard.up('Shift');
+  await has(() => +document.querySelector('#turn').ariaValueNow > 180);
+  await desk.waitForTimeout(500);
+  const [zoomed] = await card();
+  assert.ok(+zoomed > 1.1 && Math.abs(zoomed - (await view()).zoom) < 0.06);
+  await desk.keyboard.press('r');
+  await has(() => document.querySelector('#turn').ariaValueNow === '0');
+  assert.deepEqual(await card(), ['1', '0']);
+  // From the endless squares of Peirce to the globe, wherever the hand has gone.
+  await desk.evaluate(() => mini.change({ sig: '*532', chart: 'peirce', print: 'quotient' }));
+  await desk.mouse.move(...center);
+  for (let i = 0; i < 4; i++) {
+    await desk.mouse.move(300, 300);
+    await desk.mouse.down();
+    await desk.mouse.move(1300, 800, { steps: 6 });
+    await desk.mouse.up();
+  }
+  await has(() => Math.hypot(...mini.frame().views[0].pan) > 3);
+  await desk.evaluate(() => mini.change({ chart: 'globe' }));
+  await desk.waitForTimeout(200);
+  assert.deepEqual(await desk.evaluate(() => mini.frame().views[0].center), center);
   console.log(
-    'Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints and solver.',
+    'Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints, solver, keyboard and cards.',
   );
 });

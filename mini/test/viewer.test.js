@@ -48,6 +48,8 @@ test('a camera and an assignment go round through the same link, and a usual val
   // What is out of range is not taken.
   const { rate, shutter, zoom, pan, pose } = decode('#k=o&rate=99&shutter=101&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([rate, shutter, zoom, pan, pose], [16, 100, undefined, undefined, undefined]);
+  const patched = update(load(''), { rate: -99, shutter: 101 });
+  assert.deepEqual([patched.rate, patched.shutter], [-16, 100]);
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {

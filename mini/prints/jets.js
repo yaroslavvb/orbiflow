@@ -1,4 +1,5 @@
 // Jets of ink from every feature of the surface, in a fluid that carries them away.
+import { AGE } from '../clock.js';
 import { INKS, palette } from '../palette.js';
 import { atlasGLSL } from './jets/atlas.js';
 import { fluid } from './jets/fluid.js';
@@ -34,11 +35,11 @@ const jetsGLSL = (jets, copies) => `
   }
   // The clock of a copy in periods, on a page with this clock.
   float timeOf(vec4 copy, vec2 clock) { return copy.z*(clock.y*seconds/PERIOD + clock.x) + copy.y; }
-  // The rounds of so many seconds in a time given in periods. With a symmetry
-  // in time a whole number of them fills the period.
+  // The rounds of so many seconds in a time given in periods. With a symmetry in
+  // time a whole number of them fills the period, or else an age.
   float rounds(float time, float length) {
     float n = PERIOD/length;
-    return time*(phases>1. ? max(1.,round(n)) : n);
+    return time*(phases>1. ? max(1.,round(n)) : round(n*${AGE}.)/${AGE}.);
   }
   // Where a jet is in its round. Inks take turns on a common clock, or the
   // whole picture would beat from one to the other.
