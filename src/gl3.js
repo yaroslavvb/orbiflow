@@ -704,6 +704,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
       printPass ??= createPrintPass(gl, compile(GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)), TORUS_UNIT);
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW);
+      if (!printMotion && foldedPrint(torusUnfold) && fig.linesFrom >= 0 && fig.piSolid > fig.linesFrom) {
+        gl.useProgram(patch.p); common(patch);
+        gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
+        gl.bindVertexArray(pvao);
+        gl.drawElements(gl.TRIANGLES, fig.piSolid - fig.linesFrom, gl.UNSIGNED_INT, 4 * fig.linesFrom);
+        gl.bindVertexArray(null);
+      }
       return;
     }
     // the balls

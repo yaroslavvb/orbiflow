@@ -9,6 +9,7 @@ import { tripleDomain, createTripleCopies, createTripleMesh } from './triple-dom
 import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
 import { createPillow } from './unfold-pillow.js';
+import { isPainted, wornShape } from './skin-sheet.js';
 import { handleWorld } from './unfold-handle-cell.js';
 import { tileMesh } from './unfold-handle-mesh.js';
 import { flatFit } from './euclid-rosette.js';
@@ -40,6 +41,7 @@ const DISC = {
 
 export function printedUnfold(model, cell) {
   const id = printedShape(model), disc = DISC[id];
+  if (isPainted(id)) return wornShape(model, cell);
   if (disc) {
     const domain = disc.domainOf(model);
     if (!domain) return null;

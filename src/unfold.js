@@ -61,20 +61,21 @@ function coneClasses(group, cones) {
  * in The Folding (its first preset), the mesh, the fold, the print, and the points of every line and mark with the
  * piece each belongs to. null for a surface that is not one of the seventeen.
  */
-export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = {}) {
+export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc', bare = false } = {}) {
   if (!canUnfold(id)) return null;
   if (canUnfoldHyp(id)) {
     // (a hyperbolic surface: unfold-hyp.js makes the scene; it is left closed, as the view opens on it)
-    const sc = buildUnfoldHyp(id, { chart });
+    const sc = buildUnfoldHyp(id, { chart, bare });
     if (!sc) return null;
     mapUnfold(sc, 1);
+    if (bare) return sc;
     sc.seenTop = seenTop(sc);
     return sc;
   }
   const group = BY_ID[id], domain = buildDomain(group);
   const fold = createFold(group, domain, buildMesh(group, domain, foldMeshOptions(group)));
   const M = fold.mesh, n = M.n;                     // (draw from the fold's mesh: a fold may hand back a finer one)
-  const size = domain.size, print = printFor(group, pattern);
+  const size = domain.size, print = bare ? null : printFor(group, pattern);
 
   // the seams' colours, as the plane of The Folding gives them to a tile it sees for the first time: the classes of
   // glued edges in their order take the palette's colours in theirs
@@ -114,7 +115,7 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   };
   // (it is left closed, as the view opens on it)
   mapUnfold(scene, 1);
-  scene.seenTop = seenTop(scene);
+  if (!bare) scene.seenTop = seenTop(scene);
   return scene;
 }
 

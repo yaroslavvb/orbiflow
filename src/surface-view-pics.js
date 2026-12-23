@@ -3,6 +3,7 @@
 
 import { SHAPES } from './surface-shapes.js';
 import { movingShapes, drawMovingShape } from './printed-shapes.js';
+import { isPainted } from './skin-sheet.js';
 import { surfaceOf } from './surface-views.js';
 import { thumbOf } from './surface-thumb.js';
 import { mirrorCol } from './gl3-mesh.js';
@@ -62,6 +63,16 @@ function drawFigure(g, px, surface, inks) {
   }
 }
 
+/** The print on that figure: every other wedge of a fan on the ball, darker. */
+function drawPaint(g, px, ink) {
+  const x = px / 2, y = px * 0.58, R = px * 0.3, n = 6;
+  g.save();
+  g.beginPath(); g.arc(x, y, R, 0, 2 * Math.PI); g.clip();
+  g.fillStyle = hex(ink, 0.45);
+  for (let k = 0; k < n; k++) { const a = 0.3 + (2 * Math.PI * k) / n; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R * 1.1, a, a + Math.PI / n); g.fill(); }
+  g.restore();
+}
+
 /** stage: its theme's inks are the pictures'; sigNow(): the signature on the page; surfaceKey(): its surface's key. */
 export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
   const pics = new Map();
@@ -75,7 +86,7 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
     scratch.width = px; scratch.height = px;
     const g = scratch.getContext('2d');
     if (!g) return null;
-    if (!id) { const s = surfaceOf(sigNow()); if (s) drawFigure(g, px, s, inks()); }
+    if (!id || isPainted(id)) { const s = surfaceOf(sigNow()); if (s) { drawFigure(g, px, s, inks()); if (id) drawPaint(g, px, inks().front); } }
     else if (movingShapes[id]) drawMovingShape(g, id, px, inks().front);
     else { const shape = SHAPES[id]; if (!shape) return null; g.putImageData(new ImageData(thumbOf(shape, px, inks()), px, px), 0, 0); }
     return scratch.toDataURL('image/png');
@@ -86,7 +97,7 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
    * and no image tag: the page is one file that loads nothing, and its build refuses the tag, tools/build.mjs.)
    */
   function paint(el, id, css) {
-    const px = Math.round(css * ratio()), at = `${id}|${px}|${isDark() ? 'd' : 'l'}|${id ? '' : surfaceKey()}`;
+    const px = Math.round(css * ratio()), at = `${id}|${px}|${isDark() ? 'd' : 'l'}|${id && !isPainted(id) ? '' : surfaceKey()}`;
     if (el.dataset.pic === at) return;
     if (!pics.has(at)) { const url = draw(id, px); if (!url) return; pics.set(at, url); }
     el.style.backgroundImage = `url("${pics.get(at)}")`;

@@ -174,7 +174,7 @@ export function hypUnfoldKey(sig) {
 export const canUnfoldHyp = (key) => typeof key === 'string' && ((key.charCodeAt(0) === 104 && key.charCodeAt(1) === 58 && (!!defOf(key) || canUnfoldHandle(key) || canUnfoldCrosscapHyp(key) || canUnfoldCrosscapMix(key))) || canUnfoldSph(key) || canUnfoldOpen(key));
 
 // ---- the scene -------------------------------------------------------------------------------------------------------
-export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
+export function buildUnfoldHyp(key, { chart = 'disc', bare = false } = {}) {
   if (canUnfoldSph(key)) return buildUnfoldSph(key);
   if (canUnfoldOpen(key)) return buildUnfoldOpen(key);
   const viewChart = normChart(chart);
@@ -187,7 +187,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
     if (isAltHypChart(viewChart)) sc.hyp.chartParam = chartParamFor(viewChart);
     return initHypScene(sc, mapUnfoldHyp);
   };
-  if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart }));
+  if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart, bakePrint: !bare, fine: bare ? 2.5 : 1 }));
   if (canUnfoldCrosscapMix(key)) return finish(buildUnfoldCrosscapMix(key, { chart: hypChart }));
   if (canUnfoldCrosscapHyp(key)) return finish(buildUnfoldCrosscapHyp(key), 'disc');
   const def = canUnfoldHyp(key) ? defOf(key) : null;
@@ -240,7 +240,7 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
   let print;
   try {
     // (a tile with collars: its print's square holds them too)
-    print = bakePrint(O, D, { size: bakeDiscSize(D), hold: mesh.fade ? mesh.uv : null });
+    print = bare ? null : bakePrint(O, D, { size: bakeDiscSize(D), hold: mesh.fade ? mesh.uv : null });
   } catch { print = null; }
   const scene = {
     id: key,

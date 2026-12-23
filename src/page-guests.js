@@ -22,6 +22,7 @@ import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
+import { isPainted } from './skin-sheet.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 
 export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El, decBtn } }) {
@@ -128,7 +129,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         host: {
           chart: () => page.view.chartKind,
           inspectSeams: parts.meters.inspectUnfoldSeams,
-          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m) && (print.unpainted ? 'plane' : print.kind),
+          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m) && !isPainted(printedShape(page.view.m)) && (print.unpainted ? 'plane' : print.kind),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);

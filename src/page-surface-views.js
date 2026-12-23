@@ -20,6 +20,7 @@
 import { sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
 import { printedShape, movingShapes } from './printed-shapes.js';
+import { isPainted, wornShape } from './skin-sheet.js';
 import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose } from './gl3-model.js';
@@ -35,7 +36,7 @@ const KEY_PX = 26, TILE_PX = 64;
 export function createSurfaceViews(deps) {
   const { key, board, stage, getModel, figureOnly, isDark, redraw, changed, swapped = () => {}, record = () => {}, closeOthers = () => {} } = deps;
   const chosen = new Map();                 // the drawing chosen for each surface (its key: surface-views.js); none: the figure
-  const poses = new Map();
+  const poses = new Map(), wornPoses = new WeakMap();
   let open = false, shown = '', selected = '', keyFor = '', boardFor = '', work = 0;
 
   const sigNow = () => { const m = getModel(); return m ? sigOf(m) : null; };
@@ -54,7 +55,12 @@ export function createSurfaceViews(deps) {
     const id = chosen.get(surfaceKey()) ?? printedShape(getModel());
     return id && list().some((d) => d.id === id) ? id : '';
   }
-  const poseOf = (id) => { if (!poses.has(id)) poses.set(id, modelPose(id)); return poses.get(id); };
+  const poseOf = (id) => {
+    // (the page's own figure, painted: each surface's its own, and framed as the figure is)
+    if (isPainted(id)) { const s = wornShape(getModel()); if (!s) return null; if (!wornPoses.has(s.sheet)) wornPoses.set(s.sheet, { ...modelPose(id), radius: s.radius }); return wornPoses.get(s.sheet); }
+    if (!poses.has(id)) poses.set(id, modelPose(id));
+    return poses.get(id);
+  };
   const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey });
 
   /** What is still to be drawn or worked out is done a piece at a time, after the press has been answered. */

@@ -21,7 +21,8 @@ export function closedSeams(pos) {
   return seams;
 }
 
-function computeSeamNormals({ pos, tri, norm }, seams) {
+/** The normals of a closed sheet, its two sides of a cut lit as one. */
+export function computeSeamNormals({ pos, tri, norm }, seams) {
   norm.fill(0);
   for (let j = 0; j < tri.length; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
