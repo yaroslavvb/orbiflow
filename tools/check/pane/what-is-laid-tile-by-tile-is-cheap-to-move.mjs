@@ -104,6 +104,24 @@ section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the 
     })]);
     await ctx.close();
   }
+  // a slider that moves something in sight, no mark shown and the scissors off: the target on its cut's card is not lit (it is where
+  // nothing in sight has moved: a frame of these prints has the tiles alone, and what stood in them before is asked for)
+  const target = [];
+  for (const [name, hash] of [['oooo', 'k=oooo&print=quotient&marks=0'], ['o22', 'k=o22&print=quotient&marks=0'], ['2222f in the Pants', 'k=2222f&print=pants&marks=0'], ['oooo in the Voronoi print', 'k=oooo&print=chain&marks=0']]) {
+    const { ctx, page } = await stepped(hash, 'laptop');
+    target.push([name, ...await page.evaluate(async () => {
+      const S = window.__step;
+      await S.frames(60);
+      const el = document.querySelector('#cards .card input[type=range]');
+      if (!el) return [-1, false];
+      const was = window.orbiflow.state().address;
+      for (let i = 1; i < 6; i++) { el.value = String(+el.value + 0.04 * (el.max - el.min)); el.dispatchEvent(new Event('input', { bubbles: true })); await S.frame(); }
+      await S.frames(30);
+      return [document.querySelectorAll('#cards .card .show[data-far="1"]').length, window.orbiflow.state().address !== was];
+    })]);
+    await ctx.close();
+  }
+  ok(target.every(([, lit, moved]) => !lit && moved), 'a slider of a cut that is in sight lights no target on its card, with no mark shown and the scissors off', `(${target.map(([name, lit, moved]) => `${name}: ${lit} lit${moved ? '' : ', the slider moved nothing'}`).join('; ')})`);
   ok(deep.every(([, bare, zoom]) => bare < 0.02 && zoom > 16), 'zoomed in past 16 the picture is pieces with lines between them, and no bare ground', `(${deep.map(([name, bare, zoom]) => `${name}: ${(100 * bare).toFixed(1)} % ground at ${Math.round(zoom)}`).join('; ')})`);
   ok(!bad.length, `a moving frame of what is laid tile by tile: a few draws, a few million corners, nothing made on the card, the places of the tiles sent and no more, and every picture of the drag drawn anew (${VIEWS.length} views: his three; the most tiles; a cusp in the half-plane; the band; an open end; the Pants)`, bad.length ? bad.join(' | ') : `(${rows.join('; ')})`);
   ok(!left.length, 'the picture a hand leaves is the picture it had: from the moment it stops no cell of 8 px changes its colour by more than 4 in CIELAB, where 2 is just seen', left.length ? left.join(' | ') : `(the most that a cell changed: ${stops.join('; ')})`);
