@@ -28,6 +28,8 @@ import {
   CLOCK_DOT, CLOCK_WHOLE, clockBody, clockRimCover, clockRimRing, clockRimColor,
 } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
+import { createClocksLayout } from '../src/clocks-layout.js';
+import { carrier } from '../src/chart-carrier.js';
 import { attachFastStepUpPacer } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { planCanvas, settle } from '../src/plan-pattern.js';
@@ -588,6 +590,31 @@ test('moving Clocks use the cached pane size and report the last drawn positions
   view.sync();
   assert.equal(view.state().baked, false);
   assert.equal(clears, sharp + 2, 'the sharp layer is prepared again when the pane releases it');
+});
+
+// From Mon 14 to Tue 22 Dec 2026 the layout for the mesh asked for a dot's size by a name that no file had, and threw at each
+// step of a drag: on a small picture zoomed far out the Clocks stood still under the hand.
+test('on the plane, where a scroll is too small to be whole, the mesh of a moving picture has the dots of the picture at rest', () => {
+  for (const sig of ['*632', '*442', '333', '2222']) {
+    const { set } = lay(sig), W = 300, H = 300, copies = clockCopies(set, () => true, null, 60), places = (L) => L.dots.flat().length;
+    for (const px of [4.3, 5, 5.9]) {
+      const sc = px / set.r, disc = { euclidChart: 'plane', toScreen: (p) => [W / 2 + sc * p[0], H / 2 - sc * p[1]] };
+      const pic = (mesh) => ({ set, C: carrier(disc, 'E'), T: [1, 0, 0, 0, 1, 0, 0, 0, 1], W, H, kind: 'E', chart: '', mesh, closed: false, chartKey: 'plane', zoom: 1 });
+      const still = createClocksLayout(), moving = createClocksLayout(), drawn = [];
+      globalThis.Path2D = class { moveTo() {} arc(x, y, r) { drawn.push([x, y, r]); } addPath() {} lineTo() {} closePath() {} bezierCurveTo() {} };
+      try { still.lay(pic(false), copies, 0.5, null); moving.lay(pic(true), copies, 0.5, null); } finally { delete globalThis.Path2D; }
+      assert.ok(places(still.laid) > 0 && drawn.length > 4, `${sig} at ${px}: at rest each small scroll has its dot under it`);
+      const { instances, dotList, slid } = moving.laid;
+      for (let v = 0; v < set.N; v++) {
+        const poses = instances[v];
+        if (!poses.length) continue;
+        assert.ok(slid[v].length === 1 && dotList[v].length === 4, `${sig} at ${px}: one scroll and one dot, laid once for all the copies of a kind`);
+        const [x, y, r, strength] = dotList[v];
+        assert.ok(x === 0 && y === 0 && Math.abs(r - 0.5 * px) < 1e-9 && still.laid.dots[v][Math.round(16 * strength) - 1], 'as large and as strong as at rest');
+        for (let i = 0; i < poses.length; i += 6) assert.ok(drawn.some((d) => Math.abs(d[0] - poses[i + 2]) < 1e-9 && Math.abs(d[1] - poses[i + 5]) < 1e-9 && Math.abs(d[2] - r) < 1e-9), 'and where it stands at rest');
+      }
+    }
+  }
 });
 
 test('a retained neighbourhood follows the camera, keeps the phase, and leaves prior walk membership intact', () => {
