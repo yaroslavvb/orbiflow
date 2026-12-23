@@ -49,7 +49,11 @@ section(`${BAND_NOTE}: every print is drawn on the band, at rest, while the pict
     for (const print of prints) {
       const r = await page.evaluate(async (print) => {
         const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|waves|draw/.test(print), LIN = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-        const put = async (chart) => { if (fn.state().chart !== chart) fn.setChart(chart); fn.setPrint(print); await S.breathe(); await S.frames(flows ? 150 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); } return K.grab(); };
+        const put = async (chart) => { if (fn.state().chart !== chart) fn.setChart(chart); fn.setPrint(print); await S.breathe(); await S.frames(flows ? 150 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
+          // (the Clocks and the Scrolls are drawn by the older painter until the program of the one at every pixel is made, behind the page's back and by
+          //  the real clock; the two differ by a rim, and change places when no hand is at the picture: a visit's first seconds, not this check's matter)
+          if (/scrolls|clocks/.test(print)) for (let i = 0; i < 300 && !fn.clocks().fold; i++) { await S.breathe(); await S.frames(2); }
+          return K.grab(); };
         const g = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map((v) => LIN(Number(v) / 255));
         // (the share of some rows that is not the page's own ground; and how much the light goes up and down along them, from one cell of 4 px to the next)
         const inked = (A, y0, y1) => { let n = 0, all = 0; for (let y = y0; y < y1; y++) for (let x = 0; x < A.w; x += 2) { const i = 3 * (y * A.w + x); all++; if (Math.abs(A.o[i] - g[0]) + Math.abs(A.o[i + 1] - g[1]) + Math.abs(A.o[i + 2] - g[2]) > 0.004) n++; } return n / all; };

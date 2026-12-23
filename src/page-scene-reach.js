@@ -133,7 +133,7 @@ export function createPageSceneReach({
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
     const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill;
     want.mirrorsUnder = usual && marksOn() && !!(printHasMirrors && printHasMirrors());
-    // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies, but the open ends' tints)
+    // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
     const dirCull = dirCullOf(want, rBase);
     const uhpCull = uhpCullOf(want);
@@ -199,18 +199,15 @@ export function createPageSceneReach({
     const marksOnly = !!marksAlone || few || (fluidy() && !strandy());
     const reach = maxReach > 0 ? maxReach : marksOnly ? 0.12 : 1.6;
     const er = Math.exp(reach + (marksOnly ? 0.15 : 0.6));
-    // (an open end's tint is a part of the picture as small as it is: left out under 8 px while the band slides, it came back 12 frames after
-    //  the hand had stopped, 3 % of white in a cell at of's edge. Such a surface is listed on to the rim)
-    const least = few && funnelled(m.st) ? 1.2 : 0;
     return {
       band,
       cosA: band ? 1 : G.cosA,
       sinA: band ? 0 : G.sinA,
-      maxDen: Math.max(10, (G.S * er) / (least || (marksOnly ? 8.0 : (moving ? 2.5 : 1.0)))),
+      maxDen: Math.max(10, (G.S * er) / (marksOnly ? 8.0 : (moving ? 2.5 : 1.0))),
       uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
       // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
       reach: Math.max(reach, fromFrame),
-      marksOnly, least, apart: !!marksAlone,
+      marksOnly, apart: !!marksAlone,
     };
   }
 
@@ -227,7 +224,7 @@ export function createPageSceneReach({
       return { Rpx, kMin, segKMin: STRETCH_PX / radial.size, zOf: (k) => Math.cosh(radial.outTo(k) + (k > kMin ? 0 : radial.reach)) };
     }
     // (with the mirrors left out, a mirror's polygon has its corners' marks alone, and they go out where a unit has 11 px)
-    if (few && (!mirrorsUnder || (m.st.mirrorDouble && !cusped(m.st)))) return { Rpx, kMin: funnelled(m.st) ? 1.2 : 8, segKMin: 8 };
+    if (few && (!mirrorsUnder || (m.st.mirrorDouble && !cusped(m.st)))) return { Rpx, kMin: 8, segKMin: 8 };
     return { Rpx, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 };
   }
 
