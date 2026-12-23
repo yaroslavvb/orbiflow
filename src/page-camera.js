@@ -249,6 +249,7 @@ export function createPageCamera({ page, ask, parts }) {
     page.hand.probedSlideId = null;
     if (kind === 'S') return slideSphere(from, to);
     if (kind === 'E') return slideFlat(from, to);
+    if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
     if (page.view.chartKind === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
     if (page.view.chartKind === 'band') return slideBand(from, to, batch, sample);
     return slideDisc(from, to, batch, anew, sample, anchor);

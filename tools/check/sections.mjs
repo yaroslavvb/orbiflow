@@ -310,5 +310,6 @@ export const FILES = [
   'model/every-triangle-name-opens-typed-a-sign-at-a-time.mjs',
   'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
   'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
+  'ui/a-deep-zoom-keeps-what-is-under-the-pointer.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

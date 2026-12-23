@@ -1,18 +1,19 @@
 // Past 16 times a hyperbolic picture has a camera of its own (src/hyp-deep-zoom.js), one by the rim and another far inside. Here the
-// page's own camera (src/page-camera.js) goes through it with a surface and a disc: what stands under the pointer stays under it,
-// whatever was done before.
+// page's own camera (src/page-camera.js) and hand (src/hand-chart.js) go through it with a surface and a disc: what stands under the
+// pointer stays under it, whatever was done before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
+import { createHandChart } from '../src/hand-chart.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { makeModel } from '../src/model.js';
 import { scene } from '../src/pattern.js';
-import { ORIGIN, dist } from '../src/hyp.js';
+import { ORIGIN, apply, dist } from '../src/hyp.js';
 import { swapGlobals, fakeCanvas } from './_dom.js';
 
 const noop = () => {}, quiet = () => new Proxy({}, { get: () => noop });
 
-/** A surface in a chart on a canvas of W by H px, with the page's camera. */
+/** A surface in a chart on a canvas of W by H px, with the page's camera and a hand on it. `carried(p)`: where the point p of the picture went since the last `mark()`. */
 function picture(sig, chart, W, H) {
   const m = makeModel(sig), box = () => ({ left: 0, top: 0, width: W, height: H });
   const canvas = () => fakeCanvas({ ctx2d: quiet, width: W, height: H, getBoundingClientRect: box });
@@ -20,19 +21,23 @@ function picture(sig, chart, W, H) {
     document: { createElement: canvas }, window: { devicePixelRatio: 1, addEventListener: noop, matchMedia: () => ({ matches: false }) },
     requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
   });
-  const disc = createDisc(canvas()), none = new Proxy({}, { get: () => noop });
+  const disc = createDisc(canvas()), none = new Proxy({}, { get: () => noop }), steps = [];
   disc.kind = 'H'; disc.setChart(chart, 0);
   const view = { m, chartKind: chart, patZoom: 1, patLogZoom: 0, uhpAngle: 0, home: ORIGIN.slice(), gone: [1, 0, 0, 0, 1, 0, 0, 0, 1], trip: 0, moves: 0, movedAt: 0, bandDepth: 0 };
   const camera = createPageCamera({
     page: { view, hand: { inTick: false, glide: null }, choice: { pv: null }, pane: {} },
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
-      disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: noop }, charts: { bandNow: () => view.bandDepth },
+      disc, fluid: none, url: none, cuts: none, play: { getPlay: () => null, ride: (S) => steps.push(S) }, charts: { bandNow: () => view.bandDepth },
       pane: { pane: none, settleAll: noop, panePush: noop }, meters: { governor: none }, loop: { camAcc: none, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop },
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },
   });
-  return { m, disc, view, camera, z: () => Math.exp(view.patLogZoom), mode: () => (disc.deep() ? disc.deep().mode : 0), end: () => page.restore() };
+  const hand = createHandChart(disc, { getRect: disc.rect, getRpx: disc.Rpx, getCx: disc.cx, getCy: disc.cy, geom: disc.hypGeom }, (a, b, more, anew) => camera.movePattern(a, b, more, anew));
+  return {
+    m, disc, view, camera, hand, z: () => Math.exp(view.patLogZoom), mode: () => (disc.deep() ? disc.deep().mode : 0),
+    mark: () => { steps.length = 0; }, carried: (p) => steps.reduce((q, S) => apply(S, q), p), end: () => page.restore(),
+  };
 }
 
 /** What the surface has at (x, y): how far its three nearest corners or cone points are, and how long a px is there. Null outside the plane. */
@@ -91,4 +96,39 @@ test('in and straight back out the picture is where it was, from a million times
       for (let k = 0; k < 3; k++) assert.ok(Math.abs(was.far[k] - now.far[k]) < (chart === 'band' ? 0.4 : 0.02) * now.px, `${chart} from e^${far.toFixed(0)}: ${((now.far[k] - was.far[k]) / now.px).toFixed(2)} px off`);
     } finally { pic.end(); }
   }
+});
+
+test('past 16 times every hand holds the place it took: a finger, a swipe on a trackpad, a coast and two fingers, in all four charts and by the rim as far inside', () => {
+  const [W, H] = [760, 620];
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const z of [27, 700]) {
+    const pic = picture('*642', chart, W, H);
+    try {
+      for (let i = 0; i < 80 && pic.z() < z; i++) pic.camera.zoomPattern(1.2, W / 2, H / 2, Math.log(1.2));
+      assert.ok(pic.mode(), `${chart} at ${pic.z().toFixed(0)} times: the deep camera`);
+      for (const [x, y, dx, dy] of [[230, 340, 90, 0], [230, 340, 0, 90], [500, 200, -60, 60]]) {
+        const unit = pic.hand.deepPx(pic.disc.deep()), at = () => pic.disc.toPoint(x, y), hands = {
+          finger: () => { let last = pic.hand.coordAt(at(), x, y); for (let i = 1; i <= 10; i++) { const px = x + dx * i / 10, py = y + dy * i / 10, now = pic.hand.coordAt(pic.disc.toPoint(px, py), px, py); pic.camera.movePattern(last, now); last = now; } },
+          swipe: () => { for (let i = 0; i < 10; i++) pic.hand.stepAnchoredHyp(chart, x + dx * i / 10, y + dy * i / 10, dx / 10 / unit, -dy / 10 / unit, true, true, 'wheel'); },
+          'two fingers': () => { for (let i = 0; i < 10; i++) pic.hand.slideBy(dx / 10, dy / 10, x + dx * i / 10, y + dy * i / 10); },
+        };
+        for (const [name, go] of Object.entries(hands)) {
+          const p = at().p;
+          pic.view.home = ORIGIN.slice(); pic.mark(); go();
+          const s = pic.disc.toScreen(pic.carried(p));
+          assert.ok(s && Math.hypot(s[0] - x - dx, s[1] - y - dy) < 0.5, `${chart} at ${pic.z().toFixed(0)} times, camera ${pic.mode()}, ${name}, ${dx},${dy}: the place went ${s ? `${(s[0] - x).toFixed(0)},${(s[1] - y).toFixed(0)}` : 'out of the picture'}`);
+        }
+      }
+    } finally { pic.end(); }
+  }
+  // zoomed in at the rim, with the pointer beyond it: two fingers take the picture along as they do inside
+  const pic = picture('*642', 'disc', W, H);
+  try {
+    const [rx, ry] = [W / 2, H / 2 + pic.disc.Rpx()];
+    for (let i = 0; i < 80 && pic.z() < 1e4; i++) pic.camera.zoomPattern(1.4, rx, ry, Math.log(1.4));
+    assert.ok(!pic.disc.toPoint(rx, ry + 9) && pic.disc.toPoint(rx, ry - 60), 'the rim is in the picture');
+    const y = ry - 0.25 * H, p = pic.disc.toPoint(rx, y).p, unit = pic.hand.deepPx(pic.disc.deep());
+    pic.mark(); pic.hand.stepAnchoredHyp('disc', rx + 3, ry + 9, -20 / unit, -14 / unit, true, true, 'wheel');
+    const s = pic.disc.toScreen(pic.carried(p));
+    assert.ok(Math.hypot(s[0] - rx + 20, s[1] - y - 14) < 4, `beyond the rim: a place inside went ${(s[0] - rx).toFixed(1)},${(s[1] - y).toFixed(1)}`);
+  } finally { pic.end(); }
 });

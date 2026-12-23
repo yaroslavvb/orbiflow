@@ -59,6 +59,19 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
   // the last place short of them.
   const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && D.chart === 'band';
+  // THE DEEP CAMERA (hyp-deep-zoom.js). Past 16 times a chart is held by the places of that camera, whichever chart it is, and
+  // every step of a hand is the way of one of them over the screen: the camera's own unit is as long as the picture says only
+  // where the camera stands, which by the rim is far below the middle of the picture.
+  const deepNow = () => (D.kind === 'H' && D.deep ? D.deep() : null);
+  /** Px of the screen for one unit of a swipe or a coast there: as much as either may ask for is counted in it. */
+  const deepPx = (deep) => Math.max(1, deep.mode === 2 ? deep.scalePx : deep.vRefPx);
+  /** The place at (x, y) goes by (dx, dy) px of the screen; or, where that is beyond the rim or all but on it, the one a quarter of the picture inside. False where a fence stops it. */
+  const slideDeep = (x, y, dx, dy, more, source) => {
+    const { W, H, deep } = geom(), inside = deep.h0Px - (x - W / 2) * deep.nx - (y - H / 2) * deep.ny, least = Math.max(4, 2 * Math.hypot(dx, dy));
+    if (deep.mode !== 2 && inside < least) { const by = Math.max(least, 0.25 * Math.min(W, H)) - inside; x -= by * deep.nx; y -= by * deep.ny; }
+    const from = D.toPoint(x, y), to = D.toPoint(x + dx, y + dy);
+    return !from || !to || onPan(from.z, to.z, more, true, source) !== false;
+  };
   const onRing = () => D.kind === 'E' && D.euclidChart === 'ring';
   // THE RADIAL VIEWS (radial-chart.js). Far from the middle such a picture is pressed thin across its radius: a point
   // held there and carried a finger's width sideways would go many of the plane's units, and the whole picture would
@@ -93,6 +106,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   const coordAt = (at, x, y) => {
     if (!at) return null;
+    if (deepNow()) return at.z;
     if (onHalfPlane()) { const G = geom(); return [(x - G.cx) / G.S, (G.y0 - y) / G.S]; }
     if (onBand()) return bandAt(x, y);
     if (D.kind === 'S') {
@@ -148,11 +162,12 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const distCoord = (a, b) => {
     if (!a || !b) return 0;
     if (a.length === 3 || b.length === 3) return Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
-    if (onHalfPlane()) {
+    const plain = !deepNow();
+    if (plain && onHalfPlane()) {
       const v0 = Math.max(1e-6, a[1]), v1 = Math.max(1e-6, b[1]);
       return Math.hypot((b[0] - a[0]) / v0, Math.log(v1 / v0));
     }
-    if (onBand()) {
+    if (plain && onBand()) {
       const c = Math.max(0.07, Math.min(Math.cos(a[1]), Math.cos(b[1])));
       return Math.hypot(b[0] - a[0], b[1] - a[1]) / c;
     }
@@ -176,7 +191,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       }
       return [x / l, y / l, z / l];
     }
-    if (onHalfPlane() && a[1] > 1e-9 && b[1] > 1e-9) {
+    if (onHalfPlane() && !deepNow() && a[1] > 1e-9 && b[1] > 1e-9) {
       return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] * Math.pow(b[1] / a[1], f)];
     }
     return [a[0] + (b[0] - a[0]) * f, D.lockY ? a[1] : a[1] + (b[1] - a[1]) * f];
@@ -204,6 +219,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     const cy = Number.isFinite(G.cy) ? G.cy : getCy();
     // (a radial view has no anchor: its every step is the middle's)
     const hasAnchor = Number.isFinite(ax) && Number.isFinite(ay) && !isRadialChart(chart);
+    if (G.deep) { const k = deepPx(G.deep); return slideDeep(hasAnchor ? ax : G.W / 2, hasAnchor ? ay : G.H / 2, k * sx, -k * sy, false, source); }
     if (chart === 'uhp') {
       if (hasAnchor) {
         const y0 = Number.isFinite(G.y0) ? G.y0 : cy;
@@ -318,9 +334,10 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
   /**
    * The picture goes by (dx, dy) px of the screen, at once: as a swipe's step does (the middle of the picture goes as
-   * far as the fingers went), without the swipe's filter. Each is a plain slide of the middle along its own line.
+   * far as the fingers went), without the swipe's filter. Each is a plain slide of the middle along its own line; or, in the
+   * deep camera, of the place (x, y) between the fingers.
    */
-  const slideBy = (dx, dy) => {
+  const slideBy = (dx, dy, x = NaN, y = NaN) => {
     if (D.lockY) dy = 0;
     if (!dx && !dy) return;
     if (D.kind === 'B') return;
@@ -335,6 +352,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       return;
     }
     const G = geom();
+    if (G.deep) { const at = Number.isFinite(x + y); slideDeep(at ? x : G.W / 2, at ? y : G.H / 2, dx, dy, true); return; }
     if (onHalfPlane()) { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
     if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
     const k = isRadialChart(D.chart) ? 1 / G.originScale : (D.chart === 'klein' ? 1 : 2) / G.Rpx;
@@ -346,7 +364,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   return {
-    onBand, onRing, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };
