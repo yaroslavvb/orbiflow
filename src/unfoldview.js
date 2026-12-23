@@ -15,6 +15,7 @@ import { buildUnfold, mapUnfold, mapTiling, tilingLines, layoutOf, stateWithLead
 import { mapLead, leadLook, leadSecondsFor } from './unfold-first-leg.js';
 import { unfoldLines, unfoldPoints, paperOf, pageLook, sheetIsSolid, crossShown, lineScale } from './unfold-look.js';
 import { placeOnFigure } from './unfold-figure.js';
+import { createSkinBake } from './skin-bake.js';
 import { frameFor, frameOverPattern, eyeFor } from './unfold-eye.js';
 import { crossLines } from './unfold-cross.js';
 import { openCanvasBounds } from './open-space.js';
@@ -148,8 +149,22 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   }
 
   // ---- the picture --------------------------------------------------------------------------------------------
+  // The print that the figure wears in the Surface (host.wear, the page's own figure painted: skin-sheet.js), laid out on this sheet's flat
+  // tile (skin-bake.js): the sheet and every copy of the tile are in it, in place of the paper's two tones and its motif.
+  let bake = null, worn = null;
+  function wearNow() {
+    const w = scene && !scene.printed && R && R.gl && host.wear ? host.wear() : null;
+    if (!w) { worn = null; return null; }
+    if (worn && worn.key === w.key && worn.scene === scene) return worn;
+    const { w: cssW, h: cssH } = boxOf(), look = lookNow(), size = coarsePointer() || w.picture ? 1024 : 2048;
+    bake ??= createSkinBake(R.gl);
+    try { worn = { key: w.key, scene, ...bake.lay({ ...w, front: look.outside[0], back: look.inside[0] }, size, size / Math.max(240, 0.8 * Math.min(cssW, cssH))) }; }
+    catch (e) { worn = null; if (typeof console !== 'undefined') console.error('Unfold: the print of ' + id, e); }
+    return worn;
+  }
   function setPaper(t, look, tone) {
-    const p = paperOf(scene, t, look, tone);
+    const p = paperOf(scene, t, look, tone), w = wearNow();
+    if (w) { p.key += '|worn|' + w.key; p.printKey = 'worn|' + w.key; p.style = { ...p.style, print: { mode: 4, tex: w.tex, box: w.box, sides: w.sides } }; }
     if (p.key === paperKey) return;
     paperKey = p.key;
     if (p.printKey !== printKey) { printKey = p.printKey; R.setStyle({ ...p.style, background: null }); }
@@ -672,6 +687,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     },
     isOpen: () => open,
     onTorus: () => open && !!scene?.printed,
+    /** The figure's print has changed, or moved: the sheet takes it up. */
+    wearAnew() { if (open && scene && !scene.printed && host.wear && (worn || host.wear())) draw(); },
     /** Where the scrubber stands, 0 .. 1 (0 the page's figure, 1 the pattern). */
     pos: () => (timeline ? timeline.get() : 0),
     /** Is a play under way (the address waits for it to rest)? */

@@ -22,7 +22,7 @@ import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
 import { printedShape } from './printed-shapes.js';
-import { isPainted } from './skin-sheet.js';
+import { wornShape } from './skin-sheet.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 
 export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El, decBtn } }) {
@@ -112,10 +112,12 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   }
   /** The words of unfoldWhy for a surface that can never be unfolded: there the key is hidden. */
   const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to unfold', 'No pattern to unfold into']);
+  /** The page's own figure as it wears the print (skin-sheet.js): Unfold's sheet lies on it, and opens in its print. null where it wears none. */
+  const coat = () => (parts.surfaceViews.coated() ? wornShape(page.view.m) : null);
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;
-    if (printedShape(page.view.m) && parts.surfaceViews.now() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+    if (printedShape(page.view.m) && parts.surfaceViews.front() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       parts.print.setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
     parts.popups.closePopups();
@@ -129,15 +131,16 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         host: {
           chart: () => page.view.chartKind,
           inspectSeams: parts.meters.inspectUnfoldSeams,
-          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m) && !isPainted(printedShape(page.view.m)) && (print.unpainted ? 'plane' : print.kind),
+          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && parts.surfaceViews.now() && parts.surfaceViews.now() === printedShape(page.view.m) && (print.unpainted ? 'plane' : print.kind),
           exposure: () => stage.blurInfo?.(),
           unroll: (journey) => {
             parts.loop.torusPrint.unfold(journey);
             parts.print.syncTorus();
           },
-          figure: () => ({ pose: page.figure.now3 ? pose(page.figure.now3, viewOf()) : null, feats: page.view.feats }),
+          wear: () => (coat() ? parts.loop.torusPrint.worn() : null),
+          figure: () => ({ pose: coat()?.sheet.pose ?? (page.figure.now3 ? pose(page.figure.now3, viewOf()) : null), feats: page.view.feats }),
           // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)
-          gather: () => (page.view.m && page.figure.L ? gatherOf(page.view.m, page.figure.L) : null),
+          gather: () => (page.view.m && page.figure.L && !coat() ? gatherOf(page.view.m, page.figure.L) : null),
           figureAt: (g) => { if (g === page.figure.guestFigure) return; page.figure.guestFigure = g; page.pane.dirty3 = true; request(); },
           camera: () => (stage.camera ? stage.camera() : null),
           stageBusy: () => {

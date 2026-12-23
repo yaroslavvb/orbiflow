@@ -108,10 +108,10 @@ in float vFade;
 uniform vec3 uFront, uBack, uGhost, uFill;
 uniform float uOpacity;
 // the print (pattern.js): 0 none; 3 a shape print: the signed distance to its outlines, one lattice cell of it in a
-// texture
+// texture; 4 a picture of the paper itself (skin-bake.js), and beside it that of its other side, where that is another
 uniform int uPat;
-uniform vec4 uPatI;                       // mode 3: the rows of the inverse of the lattice's basis (e1, e2)
-uniform vec3 uPatO;                       // mode 3: the origin, the range
+uniform vec4 uPatI;                       // mode 3: the rows of the inverse of the lattice's basis (e1, e2); 4: the picture's corner on the paper, and pictures to a unit
+uniform vec3 uPatO;                       // mode 3: the origin, the range; 4: how many pictures stand side by side
 uniform highp sampler2D uPatT;            // mode 3: R8, repeating; v -> sd = (255 v - 128) / 127 * range, < 0 in the dark tone
 uniform vec3 uPatF0, uPatF1, uPatB0, uPatB1;   // light and dark, front and back
 uniform float uGhostMix;
@@ -162,7 +162,12 @@ void main() {
   // tint = ghost + 2 fill (see the top of the file): bit 0 the star's secondary tiles, bit 1 the comma's fill
   float tq = floor(vTint + 0.5);
   vec3 base = gl_FrontFacing ? uFront : uBack;
-  if (uPat > 0) { float pt = printTone(); base = gl_FrontFacing ? mix(uPatF0, uPatF1, pt) : mix(uPatB0, uPatB1, pt); }
+  if (uPat == 4) {
+    vec2 at = (vUV - uPatI.xy) * uPatI.zw;
+    vec4 pic = texture(uPatT, uPatO.x > 1.5 ? vec2(0.5 * at.x + (gl_FrontFacing ? 0.0 : 0.5), at.y) : at);
+    if (pic.a > 0.02) base = pic.rgb / pic.a;                                    // (a small copy takes in what lies about the tile in the picture: nothing)
+  }
+  else if (uPat > 0) { float pt = printTone(); base = gl_FrontFacing ? mix(uPatF0, uPatF1, pt) : mix(uPatB0, uPatB1, pt); }
   if (tq > 3.5) { int pi = clamp(int(tq) - 4, 0, 15); base = gl_FrontFacing ? uPalF[pi] : uPalB[pi]; }   // the palette (the lab)
   else {
     base = mix(base, uGhost, mod(tq, 2.0) * uGhostMix);

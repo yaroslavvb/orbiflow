@@ -96,7 +96,7 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const page = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   const bag = bagLiteralOf(page);
   assert.ok(bag && bag.startsWith('{') && bag.endsWith('}'), 'an object literal');
-  for (const key of ['getTimes: () => times', 'getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
+  for (const key of ['getTimes: () => times', 'getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null)', 'getSphereChart: () => renderSphereChart()', 'flushSlide']) {
     assert.ok(bag.includes(key), `the bag holds ${key}`);
   }
   // a scanner that counts brackets in a string, a template, a comment or a regular expression closes too soon
@@ -148,7 +148,7 @@ test('a tree taped twice is one tape, byte for byte, in every run; and every kin
   has(/^paneBridge\.on → (true|false)$/, 'a value read off a part');
   has(/^set dirty2 ← false$/, 'a write of a field');
   has(/^set probe ← null$/, 'the probe let go');
-  has(/^page\.activeSphereChart\(\) → /, 'a key that asks a function of the page (getSphereChart)');
+  has(/^page\.renderSphereChart\(\) → /, 'a key that asks a function of the page (getSphereChart)');
   has(/^disc\.moving\(\) → (true|false)$/, 'a question to the pane');
   has(/^disc\.draw\(@\d+\{.*motion:/, 'a draw with its arguments');
   has(/^disc\.reprojectGL\(/, 'the last picture moved');

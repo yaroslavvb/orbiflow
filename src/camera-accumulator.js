@@ -72,6 +72,12 @@ export function createCameraAccumulator() {
       pendingSlideDelta = 0;
       return started;
     },
+    /** Draw as if the camera had stood still in this frame: a picture that is seen from a place of its own, whatever the view does (torus-print.js, through). */
+    stood(draw) {
+      const was = { ...frame };
+      resetSlot(frame);
+      try { return draw(); } finally { Object.assign(frame, was); }
+    },
     resetFidelity(snap = null) {
       resetSlot(fid, snap);
     },

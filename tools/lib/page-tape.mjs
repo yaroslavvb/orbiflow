@@ -1022,14 +1022,15 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
   };
   const chart = () => cfg.chart;
   const flatChart = () => m.kind === 'E' ? cfg.chart : 'plane';
+  const ballChart = () => m.kind === 'S' ? cfg.chart : 'globe';
   const shown2 = () => !!cfg.shown2, marksOn = () => !!cfg.marks;
   self.fns = {
     // The tape exercises the ordinary pattern, with no painted surface.
     // In that mode page.js forwards the active chart, marks and zoom.
     paintingTorus: () => false, patternNeeded: shown2,
-    renderChart: chart, renderFlatChart: flatChart, renderMarks: marksOn,
+    renderChart: chart, renderFlatChart: flatChart, renderSphereChart: ballChart, renderMarks: marksOn,
     renderZoom: () => W.patZoom,
-    activeSphereChart: () => (m.kind === 'S' ? cfg.chart : 'globe'),
+    activeSphereChart: ballChart,
     ensureGeoFresh: () => {}, ensureLayoutFresh: () => {}, ensureCommas: () => {}, layCorners: () => {},
     figureTheta: () => feats.map(() => 0), viewOf: () => view,
     activeChart: chart, activeEuclidChart: flatChart,

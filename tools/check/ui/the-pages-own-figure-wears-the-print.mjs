@@ -1,0 +1,120 @@
+import { section, errors, ok, openBare, rest, waitFrames, pickPrint, checkedPrint } from '../harness.mjs';
+import { pick, contextOf } from '../../lib/devices.mjs';
+
+// His notes of Tue 22 Dec 2026. 12:23, of o*333: "I'm looking at the O*333 orbifold, and I don't see the pattern, uh, selector in the 3D view." 12:55,
+// of o2223: "When I switch to a different surface, I want it to keep the same pattern as the last one. Right now it's jumping, it's showing 02223 and it's
+// showing just the plane, so it should … show the fan as the default". 12:28, of ooo: "for the O it keeps the pattern while unfolding, whereas for the
+// triple O the pattern is not being used".
+// The class: every surface that opens into a tile. Seven had a drawing for the print; on all the others the Surface showed the page's own bare figure, with no
+// list of prints. That figure wears the print now (src/skin-sheet.js), and Unfold's sheet, which lies on it, keeps it.
+const SWEEP = ['o*333', 'o2223', 'o2', 'o23', 'oooo', 'oo2', 'o*', 'of', 'oii', 'o**', 'xxx', '2*22', '*237', '23i', '*2222', '3*3', '**2', '22*', '4*2', '22x', 'xx', '*x', '*632', '333', '3*2', '532', '*532', '*', 'x', '2x', 'oo', 'ooo', 'o', '**', '2222', '3333'];
+/** What never opens into a tile wears nothing, and has no list there. */
+const BARE = ['22f', '2*i'];
+
+/** What stands in the Surface: the print, whether the figure wears it, the list and the address. */
+const up = (page) => page.evaluate(() => {
+  const s = window.orbiflow.state(), k = document.getElementById('print-pick'), q = k.getBoundingClientRect(), sv = document.getElementById('sv-key');
+  const at = q.width > 20 ? document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) : null;
+  return { sig: s.sig, print: s.print, main: s.main, torus: document.querySelector('[data-torus]')?.dataset.torus || '', list: !!at && (at === k || k.contains(at)), address: s.address, drawings: !sv.hidden && sv.getClientRects().length > 0 };
+});
+/** The figure's own pixels, as the stage draws it now: a list of colours, all of them where the figure is. */
+const figure = (page) => page.evaluate(() => {
+  window.orbiflow.stage.render(performance.now());
+  const t = document.createElement('canvas'), n = 160; t.width = t.height = n;
+  const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(document.getElementById('c3'), 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data, px = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2]]);
+  return px;
+});
+/** The sheet's, as they stand on the screen (its canvas keeps nothing between two pictures): what is not the ground, which is the colour of the box's corner. */
+async function sheet(page) {
+  const png = (await (await page.$('#unfc')).screenshot({ scale: 'css' })).toString('base64');
+  return page.evaluate(async (src) => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + src; await im.decode();
+    const t = document.createElement('canvas'), n = 200; t.width = t.height = n;
+    const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data, px = [];
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 40) px.push([d[i], d[i + 1], d[i + 2]]);
+    return px;
+  }, png);
+}
+const apart = (a, b) => { const n = Math.min(a.length, b.length); let far = 0; for (let i = 0; i < n; i++) if (Math.abs(a[i][0] - b[i][0]) + Math.abs(a[i][1] - b[i][1]) + Math.abs(a[i][2] - b[i][2]) > 40) far++; return n ? far / n : 0; };
+const hueOf = ([r, g, b]) => { const M = Math.max(r, g, b), m = Math.min(r, g, b), c = M - m; return c < 14 ? -1 : 60 * (M === r ? ((g - b) / c + 6) % 6 : M === g ? (b - r) / c + 2 : (r - g) / c + 4); };
+/** The share of blue among them: the Quotient's first pair of tones, on every surface with one pair of pants or none (src/quotient-palette.js). The bare figure is green and sand. */
+const blue = (px) => px.filter((p) => { const h = hueOf(p); return h > 196 && h < 216; }).length / Math.max(1, px.length);
+const pct = (v) => (100 * v).toFixed(0) + ' %';
+
+section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface that opens into a tile wears the print in the Surface, with the list of prints; the print stays from one to the next, and while the figure unfolds', async () => {
+  const err0 = errors.length;
+  const type = async (page, sig) => { await page.fill('#custom-in', sig); await page.press('#custom-in', 'Enter'); await rest(page); await waitFrames(page, 4); };
+
+  // -- 12:23 and 12:55: the list on every surface, and the print that was up
+  for (const [id, scheme] of [['laptop', 'dark'], ['pixel-10', 'light']]) {
+    const { ctx, page } = await openBare(contextOf(pick(id)[0], { colorScheme: scheme }), 'k=o*333&tab=surface');
+    await rest(page); await waitFrames(page, 4);
+    const first = await up(page);
+    ok(first.print === 'quotient' && first.torus === 'paint' && first.list && (await checkedPrint(page)) === 'quotient' && !first.drawings && !/&sv=/.test(first.address),
+      `${id}: o*333 opens in the Surface wearing the Quotient, with the list of prints at hand; it is the page's own figure, so there is no key for other drawings and the address names none`, `(${first.address})`);
+    const wrong = [];
+    for (const sig of SWEEP) {
+      await type(page, sig);
+      const s = await up(page), px = await figure(page);
+      if (s.main !== 'surface' || s.print !== 'quotient' || s.torus !== 'paint' || !s.list || px.length < 1500 || !(sig === 'ooo' || sig === 'oooo' ? blue(px) > 0.1 : blue(px) > 0.3)) wrong.push(`${sig}: ${s.print}, ${s.torus || 'bare'}, the list ${s.list ? 'at hand' : 'missing'}, ${pct(blue(px))} blue of ${px.length}`);
+    }
+    ok(!wrong.length, `${id}: the ${SWEEP.length} surfaces of the sweep, one after another, wear the Quotient, and each has the list`, wrong.join(' | '));
+    const bare = [];
+    for (const sig of BARE) { await type(page, sig); const s = await up(page), px = await figure(page); if (s.torus || blue(px) > 0.1) bare.push(`${sig}: ${s.torus}, ${pct(blue(px))} blue`); }
+    ok(!bare.length, `${id}: a strip, and what is all funnel, have no tile and keep the page's own colours`, bare.join(' | '));
+    if (id !== 'laptop') { await ctx.close(); continue; }
+
+    // (a print of his choice, moving or not, is the next surface's too, and is seen on it)
+    for (const print of ['clocks', 'scrolls', 'weave']) {
+      await type(page, 'o2223');
+      const plain = await figure(page);
+      await pickPrint(page, print); await page.waitForFunction((p) => ['weave', 'kagome'].includes(p) ? ['weave', 'kagome'].includes(window.orbiflow.state().print) : window.orbiflow.state().print === p, print); await rest(page); await waitFrames(page, 6);
+      const kept = [], alike = (p) => p === print || (print === 'weave' && p === 'kagome');
+      if (!(apart(plain, await figure(page)) > 0.3)) kept.push('o2223: the figure did not change');
+      for (const sig of ['*632', '532', 'oo', 'o*333', '3333', '*237']) {
+        await type(page, sig);
+        const s = await up(page);
+        if (!alike(s.print) || s.torus !== 'paint' || !s.list) kept.push(`${sig}: ${s.print}, ${s.torus || 'bare'}`);
+      }
+      ok(!kept.length, `${print}, chosen on o2223, is put on the surfaces typed after it: *632, 532, oo, o*333, 3333, *237`, kept.join(' | '));
+      await pickPrint(page, 'quotient'); await page.waitForFunction(() => window.orbiflow.state().print === 'quotient'); await rest(page);
+    }
+
+    // (Plain is the page's own figure as it always was; and the print is on it again when it is chosen)
+    await type(page, 'o2223');
+    const worn = await figure(page);
+    await page.evaluate(() => window.orbiflow.setPrint('plane')); await rest(page); await waitFrames(page, 4);
+    const off = await figure(page), offAt = await up(page);
+    await pickPrint(page, 'quotient'); await rest(page); await waitFrames(page, 4);
+    const on = await figure(page);
+    ok(blue(worn) > 0.3 && blue(off) < 0.05 && offAt.torus === 'plane' && /&coat=plane/.test(offAt.address) && Math.abs(off.length - worn.length) < 0.02 * worn.length && apart(worn, on) < 0.02,
+      'Plain takes the print off: the same figure in the same place in the page\'s own colours, and the address says so; the Quotient puts it on again', `(blue ${pct(blue(worn))}, ${pct(blue(off))}, ${pct(blue(on))}; ${worn.length} and ${off.length} px)`);
+    await ctx.close();
+  }
+
+  // -- 12:28: the print stays on the sheet while it opens, and on every copy of the tile
+  {
+    const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), 'k=o2223&tab=surface');
+    await rest(page);
+    const lost = [], tones = [];
+    for (const sig of ['o2223', 'o*333', 'o2', '*237', '532', '4*2', 'xx', 'oii']) {
+      await type(page, sig);
+      if (!(await page.evaluate(() => { const u = window.orbiflow.state().unfold; return !!u; }))) { lost.push(sig + ': no unfolding'); continue; }
+      await page.click('#unf-open'); await page.waitForFunction(() => window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
+      for (const pos of [0.02, 0.35, 0.7, 1]) {
+        await page.evaluate((p) => window.orbiflow.unfold.to(p), pos); await waitFrames(page, 4);
+        const px = await sheet(page);
+        if (!(blue(px) > 0.25 && px.length > 1500)) lost.push(`${sig} at ${pos}: ${pct(blue(px))} blue of ${px.length}`);
+        if (pos === 1 && sig === '*237') { const l = px.filter((p) => { const h = hueOf(p); return h > 196 && h < 216; }).map((p) => p[2]).sort((a, b) => a - b); tones.push(l[Math.floor(0.2 * l.length)], l[Math.floor(0.8 * l.length)]); }
+      }
+      await page.evaluate(() => window.orbiflow.unfold.close()); await page.waitForFunction(() => !window.orbiflow.unfold.state().open, null, { timeout: 20000 }).catch(() => null); await rest(page);
+    }
+    ok(!lost.length, 'the Quotient stays on the sheet from the figure to the pattern: a handle with cone points or a mirror, a cap, a ball, a ring, a bottle, a cusp', lost.join(' | '));
+    ok(tones[1] - tones[0] > 25, 'and the tiles of *237 are light and deep in turn, as the Pattern has them: a mirror image is the sheet\'s other side', `(blue ${tones.join(' and ')} of 255)`);
+    await ctx.close();
+  }
+  ok(errors.length === err0, 'no console errors', errors.slice(err0, err0 + 3).join(' | '));
+}, 24);

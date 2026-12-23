@@ -116,7 +116,7 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies;
 uniform mat3 uSource;
-uniform float uDiscReach;
+uniform float uDiscReach, uLens;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
   if (uSheet) {
@@ -135,10 +135,13 @@ vec2 sampleAt(vec2 p) {
       p *= min(1.0, re) / rp;
     }
   }
-  return vec2(0.5) + vec2(0.47,-0.47)*p;
+  return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
 }
 ${SKIN_GLSL}
 in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
+// The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
+// mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
+uniform int uBehind;
 // How the place changes over a pixel, on the smooth surface that the triangles stand for. By its own tilt a triangle at a
 // crease that is seen nearly edge on has a line of the pattern broad where its neighbours have it thin, and shows a tick
 // along its side. The next pixel's ray is followed to the plane across the smooth normal, and back into the triangle's own.
@@ -156,6 +159,7 @@ void smoothStep(inout vec3 qx, inout vec3 qy) {
 // The print as a rule. Once the mesh lies flat, a place is read off where it stands in the picture and not off its corners,
 // so the sheet, its copies and the Pattern's own canvas after them show one picture.
 vec4 skinTile() {
+  skBehind = (uBehind > 1) != ((uBehind & 1) == 1 && !gl_FrontFacing);
   if (uSheet && uSkinK > 0. && dot(vPic, vPic) >= 1.) discard;
   bool flatly = uSheet || uCopies || uFrame.w == 1.;
   vec3 there = flatly || uFrame.w > 0. ? skinAt(vPic) : vPlace;
@@ -201,6 +205,8 @@ export function createPrintPass(gl, program, unit) {
     last = m; time = t;
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
+  // (a mesh of more than 65535 points has indices of 32 bits)
+  const triangles = (tri) => gl.drawElements(gl.TRIANGLES, tri.length, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   // The VAO already has positions and normals at the hull shader's slots.
   // Keep both camera endpoints alive until the segment has been submitted.
   const slot = () => ({ VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) });
@@ -208,7 +214,7 @@ export function createPrintPass(gl, program, unit) {
     frame: null, from: slot(), to: slot(),
     draw() {
       gl.bindVertexArray(vao);
-      gl.drawElements(gl.TRIANGLES, last.tri.length, gl.UNSIGNED_SHORT, 0);
+      triangles(last.tri);
     },
   };
   // A mesh dressed for a rule (skin-print.js, skinParts): its triangles by the hexagon they lie in, each part's places told
@@ -243,8 +249,8 @@ export function createPrintPass(gl, program, unit) {
     return landed.starts[i] ??= skinStart(rule, product(shape.home ?? I3, shape.copies.at(i, 1)), middleOf(rule.kappa, shape.flat.uv));
   }
   // wear, px, near: the rule that the print is, where it is one (skin-shaders.js); the pixels of this picture to a CSS
-  // pixel; and how much nearer than at home the eye is, for the most that a line may be wide
-  return function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1 } = {}) {
+  // pixel; and how much nearer than at home the eye is, for the most that a line may be wide. behind: how a painted figure's sides are seen (uBehind), where not as it stands
+  return function draw(frame, c, w, h, common, openW = w, { wear = null, px = 1, near = 1, behind = null } = {}) {
     const { shape, t, tile } = frame, copy = tile > 0;
     const f = printFrame(frame, w, h, openW);
     gl.useProgram(p); common(program);
@@ -253,11 +259,13 @@ export function createPrintPass(gl, program, unit) {
     const e = smooth((tile - 0.8)/0.2), most = (near + (1 - near)*f.face)**(1 - e) * (f.disc ? Math.max(1, frame.zoom) : frame.zoom)**e;
     const worn = wear?.on, undo = f.disc ? inv : inv3;
     wear?.look(u, px, most);
+    if (u.uBehind) gl.uniform1i(u.uBehind, behind ?? { up: 1, down: 3 }[shape.front] ?? 0);
     gl.uniform1i(u.uTorus, unit);
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
     gl.uniform4f(u.uFrame, f.x, f.y, +f.disc, f.face);
     if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.reach || 0);
+    if (u.uLens) gl.uniform1f(u.uLens, frame.cell?.lens || 1);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     put(u.uSource, f.read);
     if (f.full) {

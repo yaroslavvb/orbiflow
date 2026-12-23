@@ -88,7 +88,7 @@ const all = { page, ask, parts, dom };
 
 const { $, still, rootEl, p2El, stage2, activeTouchPtrs } = dom;
 const print = page.print;
-const { fluidy, strandy, woven, styleOf, marksDefault, marksOn, activeSphereChart, activeEuclidChart, renderChart, renderFlatChart, renderMarks } = ask;
+const { fluidy, strandy, woven, styleOf, marksDefault, marksOn, activeSphereChart, activeEuclidChart, renderChart, renderFlatChart, renderSphereChart, renderMarks } = ask;
 
 // ------------------------------------------------------------------- the clock, the address and the engines
 
@@ -211,7 +211,7 @@ parts.places = createPagePlaces(all);
   parts.loop = createPageLoop({
     stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
     RGB, still, spans, finishChainGl,
-    getSphereChart: () => activeSphereChart(), getPatZoom: renderZoom,
+    getSphereChart: () => renderSphereChart(), getPatZoom: renderZoom,
     getDrawing: () => surfaceViews.drawing(),
     getActiveTouchPtrs: () => activeTouchPtrs,
     getOmitGen: () => (parts.timeColor.tcOverlay && parts.timeColor.tcOverlay.omitFilter ? parts.timeColor.tcOverlay.omitFilter() : null),
@@ -220,6 +220,7 @@ parts.places = createPagePlaces(all);
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
     hint, movedInSight, flushSlide, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
+    onPaint: () => parts.guests.unfNow()?.wearAnew(),
     page,
   });
 }

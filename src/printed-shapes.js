@@ -31,9 +31,6 @@ export const movingShapes = {
   cylinder: 'Cylinder',
   pillow: 'Pillow',
   'hyp-pillow': 'Pillow',
-  [PAINTED.H]: 'Painted',
-  [PAINTED.E]: 'Painted',
-  [PAINTED.S]: 'Painted',
 };
 
 // A small side view of two or three holes, a cylinder and its open rim, or a pillow.

@@ -13,6 +13,8 @@ import { printedShape } from '../src/printed-shapes.js';
 import { frontOf } from '../src/skin-map.js';
 import { conePoint } from '../src/tree.js';
 import { apply, inv } from '../src/hyp.js';
+import { inv3 } from '../src/gl-math.js';
+import { skirtOf } from '../src/skin-bake.js';
 
 // What has no such sheet: the bare sphere and what has no unfolding; the strips and the rosettes, which run on without end; and a
 // cross-cap among cone points of the hyperbolic plane, whose tile is no cell and its mirror images.
@@ -108,6 +110,28 @@ test('a cone point of the figure wears the cone point of its own name', () => {
       const P = apply(inv(m.st.view), conePoint(m.geo, end.f));
       const d = apartOn(m, shape, best, P);
       assert.ok(d < 0.05, `${s}: the mark of f${end.f} stands ${d.toFixed(3)} from its cone point`);
+    }
+  }
+});
+
+test('the two sides of a sheet are told apart by the way it lies in the pattern, and its print goes on past the rim of the tile as the pattern does', () => {
+  for (const s of ['*237', '237', 'o2223', '*632', '632', 'xx', '*532', '532', 'x']) {
+    const shape = wornShape(model(s)), { up, down } = areaOfPlaces(shape);
+    assert.equal(shape.front, up > down ? 'up' : 'down', s);
+    const mesh = shape.mesh.at(1), { tile, uv, tri } = skirtOf(mesh, 0.05), n = uv.length / 2;
+    let size = 0;
+    for (const v of mesh.tile) size = Math.max(size, Math.abs(v));
+    assert.ok(n > 20 && tri.length === (n / 4) * 6 && tri.every((i) => i < n), s);
+    // (four points to a side: each of its ends, and the same a step out)
+    for (let i = 0; i < n; i += 2) {
+      assert.ok(Math.abs(Math.hypot(tile[2 * i + 2] - tile[2 * i], tile[2 * i + 3] - tile[2 * i + 1]) - 0.05) < 1e-5, s + ': the skirt is as wide everywhere');
+      assert.ok(Number.isFinite(uv[2 * i + 2] + uv[2 * i + 3]) && Math.hypot(uv[2 * i + 2] - uv[2 * i], uv[2 * i + 3] - uv[2 * i + 1]) > 1e-6, s + ': and the print goes on in it');
+    }
+    // (on a flat surface the tile is the pattern moved: one motion has the skirt's places too)
+    if (shape.kappa === 0) {
+      const at = (i) => [mesh.tile[2 * i], mesh.tile[2 * i + 1], 1], all = Array.from({ length: mesh.tile.length / 2 }, (_, i) => i), far = (f) => all.reduce((x, i) => (f(i) > f(x) ? i : x));
+      const a = 0, b = far((i) => Math.hypot(at(i)[0] - at(a)[0], at(i)[1] - at(a)[1])), c = far((i) => Math.abs((at(b)[0] - at(a)[0]) * (at(i)[1] - at(a)[1]) - (at(b)[1] - at(a)[1]) * (at(i)[0] - at(a)[0]))), T = inv3([...at(a), ...at(b), ...at(c)]), M = [0, 1].map((k) => [0, 1, 2].map((j) => [a, b, c].reduce((t, i, r) => t + T[3 * j + r] * mesh.uv[2 * i + k], 0)));
+      for (let i = 0; i < n; i++) for (const k of [0, 1]) assert.ok(Math.abs(M[k][0] * tile[2 * i] + M[k][1] * tile[2 * i + 1] + M[k][2] - uv[2 * i + k]) < 2e-3, s + ': the skirt is the plane beyond the tile');
     }
   }
 });
