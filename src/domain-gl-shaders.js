@@ -373,18 +373,17 @@ uniform vec3 uLawShear;       // that place: in the even rows, in the odd ones, 
 uniform vec3 uLawTone[4];     // light and deep, of the one pair of pants and of the other, in linear light
 uniform vec3 uLawInk[3];      // the thin lines over the one and over the other, and the cut's
 vec3 lawAt(vec2 w, vec2 dx, vec2 dy, vec2 px) {
-  float light = 1.0, first = 1.0, bare = 1.0, cut = 0.0, row = 0.0;
+  float light = 1.0, first = 1.0, bare = 1.0, cut = 0.0, row = 0.0, side = sqrt(px.x * px.y);
   for (int i = 0; i < ${LAW_MOST}; i++) {
     if (i >= uLawN) break;
     vec4 fam = uLawFam[i], line = uLawLine[i];
     float t = dot(fam.xy, w) + fam.z;
     if (line.w > 0.5) t -= (mod(row, 2.0) < 0.5 ? uLawShear.x : uLawShear.y) + floor(0.5 * row) * uLawShear.z;
-    vec2 css = vec2(dot(fam.xy, dx), dot(fam.xy, dy));
-    float g = max(1e-7, length(css * px));
+    float css = length(vec2(dot(fam.xy, dx), dot(fam.xy, dy))), g = max(1e-7, css * side);
     if (fam.w > 1.5) { row = floor(t); first = lawSide(t, g); }
     else if (fam.w > 0.5) light *= lawSide(t, g);
     if (line.z > 0.5) {
-      float ink = lawInk(t, min(line.x, line.y * length(css)), g);
+      float ink = lawInk(t, min(line.x, line.y * css), g);
       if (line.z > 1.5) cut = max(cut, ink); else bare *= 1.0 - ink;
     }
   }
@@ -434,14 +433,16 @@ vec4 inkOver(vec4 under, vec4 ink, float cover) { float a = ink.a * cover; retur
 vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px) {
   vec4 c = vec4(0.0);
   // (k: how many CSS px the plane's unit has here, as large as the picture's own area says; aa: and how many pixels)
-  float k = inversesqrt(max(1e-12, abs(dx.x * dy.y - dx.y * dy.x))), aa = k / sqrt(px.x * px.y), crowd = smoothstep(24.0, 40.0, uMarkPen.w * k);
+  float side = sqrt(px.x * px.y), k = inversesqrt(max(1e-12, abs(dx.x * dy.y - dx.y * dy.x))), aa = k / side, crowd = smoothstep(24.0, 40.0, uMarkPen.w * k);
   for (int i = 0; i < ${MARK_FAMS}; i++) {
     if (i >= uMarkN) break;
     vec4 fam = uMarkFam[i], way = uMarkWay[i];
-    float t = dot(fam.xy, w) + fam.z, dense = length(fam.xy), along = dot(way.xy, w);
-    vec2 css = vec2(dot(fam.xy, dx), dot(fam.xy, dy)), on = vec2(dot(way.xy, dx), dot(way.xy, dy)) * px;
-    float ink = lawInk(t, min(uMarkPen.x * dense, uMarkPen.y * length(css)), max(1e-7, length(css * px)));
-    if (way.z > 0.5) ink *= lawInk(along / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(on) / uMarkPen.z));
+    float t = dot(fam.xy, w) + fam.z, dense = length(fam.xy), css = length(vec2(dot(fam.xy, dx), dot(fam.xy, dy)));
+    float wide = min(uMarkPen.x * dense, uMarkPen.y * css), g = max(1e-7, css * side);
+    // (most pixels lie on no line)
+    if (way.w < 0.5 && abs(t - floor(t + 0.5)) >= 0.5 * (wide + g)) continue;
+    float ink = lawInk(t, wide, g), along = dot(way.xy, w);
+    if (way.z > 0.5) ink *= lawInk(along / uMarkPen.z - ${(7 / 24).toFixed(6)}, ${(7 / 12).toFixed(6)}, max(1e-7, length(vec2(dot(way.xy, dx), dot(way.xy, dy))) * side / uMarkPen.z));
     vec4 col = uMarkInk[int(fam.w + 0.5)];
     c = inkOver(c, col, ink);
     if (way.w > 0.5 && crowd > 0.0) {

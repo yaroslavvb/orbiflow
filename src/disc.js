@@ -43,7 +43,7 @@ import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { tcNoteStep } from './tc-kernel.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
+import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 
@@ -1740,6 +1740,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
       chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);
     }
+    // (the shutter of Riemann's sphere and the projective disc is a program of its own: made now, and not in the first turn)
+    if (D.kind === 'E' && roundRim('E', D.euclidChart)) chainGL.prepareChartShutter?.();
     return true;
   };
   D.warmSphereMarks = (o) => {

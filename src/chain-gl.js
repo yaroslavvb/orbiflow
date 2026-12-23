@@ -1721,6 +1721,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
       active = want;
       glCanvas.style.visibility = want ? '' : 'hidden';
     },
+    /** The program of the flat charts' shutter, made before a frame asks for it. */
+    prepareChartShutter: () => ensureReady() && !!ensureEChartProg(),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
     invalidateSharpAnchor: clearAnchor,
     captureRingAnchor,
