@@ -546,6 +546,33 @@ test('a fluid shown again, or opened on another surface, while its graphics cont
   } finally { resetFlags(); env.restore(); }
 });
 
+test('a context that was lost and has come back is handed nothing of the one that went: no program, picture, target or array of before', () => {
+  // (until Tue 22 Dec 2026 the small picture of the ink's light went on with its program and its target of before, which the card
+  // refuses: the pass drew over the canvas, a square of the bare ink beside the disc, and the disc read a picture that was gone)
+  for (const [sig, chart] of [['*2223', 'disc'], ['*2223', 'uhp'], ['oo', 'disc'], ['*23∞', 'disc'], ['*632', 'plane'], ['*442', 'riemann'], ['*532', 'globe']]) {
+    const env = createMockWebGL2Env({ fboFloatComplete: true }), { gl } = env;
+    try {
+      gl.LINEAR_MIPMAP_LINEAR = 0x2703;
+      for (const name of ['generateMipmap', 'scissor']) if (!gl[name]) gl[name] = () => {};
+      let life = 1;
+      const from = new WeakMap(), stale = new Set();
+      for (const what of ['Program', 'Texture', 'Framebuffer', 'VertexArray', 'Buffer']) { const make = gl[`create${what}`]; if (make) gl[`create${what}`] = (...a) => { const o = make(...a) || {}; from.set(o, life); return o; }; }
+      for (const [name, at] of [['useProgram', 0], ['bindTexture', 1], ['bindFramebuffer', 1], ['bindVertexArray', 0], ['bindBuffer', 1], ['bindBufferBase', 2]]) { const use = gl[name]; gl[name] = (...a) => { const o = a[at]; if (o && typeof o === 'object' && from.has(o) && from.get(o) !== life) stale.add(name); return use && use(...a); }; }
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), f = createFluidGL(env.overlayCanvas);
+      f.setVisible(true); f.setDomain(d, { burst: false });
+      const pic = m.kind === 'H' ? picToDomMatrix(m, d) : { kind: m.kind, Vi: [1, 0, 0, 0, 1, 0, 0, 0, 1], view: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+      const play = (n) => { for (let i = 0; i < n; i++) { f.step(1 / 60, { playing: true }); f.render({ W: 700, H: 560, dpr: 2, chart, picToDom: pic, jets: true, playing: true, dark: true, ...(chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 0, -1, 0, 1, 0] } : null) }); } };
+      play(12);
+      assert.deepEqual([...stale], [], `${sig} ${chart}: before the loss`);
+      env.listeners.get('webglcontextlost')({ preventDefault() {} });
+      life = 2; stale.clear();
+      env.listeners.get('webglcontextrestored')();
+      play(12);
+      assert.deepEqual([...stale], [], `${sig} ${chart}: the new context was handed what the old one had`);
+    } finally { resetFlags(); env.restore(); }
+  }
+});
+
 test('falls back cleanly to RGBA8 when float FBO probing fails', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: false });
   try {

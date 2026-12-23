@@ -71,7 +71,9 @@ function linMipTarget(ctx, linMip, wrapMode) {
 export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, hPx) {
   const gl = ctx.gl;
   if (!gl || !srcObj?.tex || !gl.LINEAR_MIPMAP_LINEAR || typeof gl.generateMipmap !== 'function') return null;
-  const linMip = linMips.get(gl, gl, true);
+  // (kept by the vertex array, which is made anew with each life of the context. A context that was lost and comes back is the same
+  //  object, and its programs and pictures of before are no use to it: the pass drew this small picture over the canvas)
+  const life = ctx.emptyVao || gl, linMip = linMips.get(gl, life, true);
   if (!linMip) return null;
   const { prog, u } = linMip;
   let target;
@@ -91,7 +93,7 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     setMipFilter(gl, target, true);
   } catch {
-    linMips.drop(gl);
+    linMips.drop(life);
     target = null;
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
