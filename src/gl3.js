@@ -12,6 +12,7 @@
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
+//   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
@@ -22,7 +23,7 @@
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { calmMotion, density } from './browser.js';
+import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
@@ -197,6 +198,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
   S.setTorusTile = S.setSkin = () => {};
+  S.card = () => '';
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
@@ -368,6 +370,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     fluidInk = fluidTile(source);
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
+  /** The class of the graphics card (device-profile.js), for one who chooses the size of a picture it is handed (plan-surface.js). */
+  S.card = () => { ensureGl(); return stage3GpuClass; };
   let skinWorld = null;
   S.setSkin = (rule, world = null) => {
     if (!wear && !rule) return;
@@ -414,7 +418,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = false;
     if (sizeDirty || Math.abs(rect.width - rectW) > 0.25 || Math.abs(rect.height - rectH) > 0.25) {
-      const dpr = density();
+      const dpr = screenDensity();
       const w = Math.max(2, Math.round(rect.width * dpr)), h = Math.max(2, Math.round(rect.height * dpr));
       sizeCanvas(canvas, w, h);
       rectW = rect.width; rectH = rect.height;

@@ -4,9 +4,10 @@
 //   momentSize(gpuClass, w, h, cw, ch)   a figure that turns is drawn at several moments of the shutter's time, each in a
 //                                        picture of its own, and those are added up and laid over the canvas (blur3.js):
 //                                        how many pixels that picture has, [across, down]
-//   stageSide(gpuClass)                  a print that is a picture, and no rule (skin-print.js), is painted off the screen by
+//   coatPixels(gpuClass, webkit)         a print that is a picture, and no rule (skin-print.js), is painted off the screen by
 //                                        the Pattern's own painters, on a square stage, and the figure reads it there
-//                                        (torus-print.js): the stage's side, CSS px
+//                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
+//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
 //
 // His note of Tue 22 Dec 2026, 12:04, at the laptop: "I'm looking at OOO, and when I'm rotating, the surface gets pixelated
 // a little bit, and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could
@@ -29,13 +30,16 @@ const MOMENT = Object.freeze({
 });
 
 /**
- * The stage off the screen. It was 580 CSS px on every device, and the figure on the laptop shows a unit of the plane three
- * times as large as the stage did ("it's actually quite blurry and pixelated", 12:02 the same day). On a card of the first
- * class it is as large now as the Pattern's own picture on the laptop, which that card draws anyway when the Pattern is in
- * front, and in device pixels it fills the largest texture it is copied to (2048).
+ * The stage off the screen is 580 CSS px on every device but a phone (page.css, .slot-small), and had two device pixels to
+ * each, where the figure on his laptop shows a unit of the plane three times as large as the stage does ("it's actually quite
+ * blurry and pixelated", 12:02 the same day). On a card of the first class it has the most now that its texture takes: fewer
+ * than the Pattern's own picture on the laptop, which that card draws when the Pattern is in front. The picture is the
+ * same, for its lines go by CSS pixels, and finer. (Not in WebKit, and so on no iPad: there a canvas goes to a texture by way
+ * of the machine's memory, in every frame that the print moves, and one such copy was measured at 6 to 8 ms of the main
+ * thread: AGENTS.md, "Safari / WebKit".)
  */
-const STAGE = Object.freeze({ desktop_high: 1024, tablet_high: 768, any: 580 });
-export const stageSide = (gpuClass) => STAGE[gpuClass] || STAGE.any;
+const COAT = Object.freeze({ desktop_high: 2048 });
+export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
 
 /** The picture of one of several moments, [across, down] in px, for a canvas of w by h px that is cw by ch CSS px: never finer than the canvas. */
 export function momentSize(gpuClass, w, h, cw = w, ch = h) {

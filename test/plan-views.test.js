@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { RADIAL_PAINTER, radialViewDraws } from '../src/plan-views.js';
+import { RADIAL_PAINTER, radialPainter, radialViewDraws } from '../src/plan-views.js';
 import { PRINTS } from '../src/print-kinds.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { pageSrc } from './support/page-src.js';
@@ -54,6 +54,7 @@ test('every print the page offers is on one side: drawn, or not drawn with its r
 test('a name that is no print, a name of every record, and no name at all: not drawn', () => {
   for (const x of ['', 'jets~', 'Jets', ' jets', 'toString', 'constructor', 'hasOwnProperty', '__proto__', 'equi', undefined, null, 0, 1, true, {}, [], ['jets']]) assert.equal(radialViewDraws(x), false, String(x));
   assert.equal(radialViewDraws('jets'), true);
+  for (const x of [...PRINTS, 'toString', '__proto__', '', undefined, null, {}]) assert.equal(radialPainter(x), DRAWN[typeof x === 'string' && Object.hasOwn(DRAWN, x) ? x : ''] || '', `the painter of ${String(x)}`);
 });
 
 test('each painter the table names has the radial projection: the fluid\'s display pass and the strands painter\'s shaders', async () => {

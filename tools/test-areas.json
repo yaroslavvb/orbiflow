@@ -500,6 +500,7 @@
     "src/print-menu-place.js": "ui",
     "src/print-on.js": "ui",
     "src/print-settings.js": "ui",
+    "src/printed-near.js": "sphere3d",
     "src/printed-shapes.js": "sphere3d",
     "src/printed-unfold.js": "unfold",
     "src/print-kinds.js": "ui",

@@ -67,7 +67,7 @@ layout(location=1) in vec3 aNrm;
 layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aPlace;
 uniform mat4 uVP;
-uniform mat3 uAxes, uPlace, uSource;
+uniform mat3 uAxes, uPlace, uSource, uNearest;
 uniform vec4 uFrame;
 uniform float uShiftX;
 uniform bool uSheet, uCopies;
@@ -97,7 +97,10 @@ void main() {
     vCol = vec4(vPic,0.,1.);
     return;
   }
-  vCol = vec4(project(aUV, uSource), 0., 1.);
+  // Where the print is read, a picture of it: where the place lies in it; and where the copy of it does that stands nearest the
+  // picture's middle (printed-near.js), which comes as a vector, in the frame of the hexagon it lies in.
+  vec3 near = aPlace*uNearest;
+  vCol = vec4(project(aUV, uSource), near.xy/(near.z + 1.));
   if (uCopies) {
     vPic = project(aUV, uPlace);
     gl_Position = vec4(vPic*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
@@ -117,7 +120,7 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies;
 uniform mat3 uSource;
-uniform float uDiscReach;
+uniform float uDiscReach, uLens, uNear;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
   if (uSheet) {
@@ -136,7 +139,7 @@ vec2 sampleAt(vec2 p) {
       p *= min(1.0, re) / rp;
     }
   }
-  return vec2(0.5) + vec2(0.47,-0.47)*p;
+  return vec2(0.5) + vec2(0.47,-0.47)*uLens*p;
 }
 ${SKIN_GLSL}
 in vec2 vPic; in vec3 vPlace; centroid in vec3 vInside;
@@ -171,7 +174,14 @@ vec4 skinTile() {
   smoothStep(qx, qy);
   return skinInk(skinSheet(mix(vInside, there, uFrame.w)), qx, qy);
 }
-vec4 printTile() { return uSkin > 0 ? skinTile() : texture(uTorus, sampleAt(vCol.rg)); }`;
+// The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
+// wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
+// other while it opens, where nobody sees it.
+vec4 printTile() {
+  if (uSkin > 0) return skinTile();
+  vec4 there = texture(uTorus, sampleAt(vCol.rg));
+  return uNear > 0. ? mix(there, texture(uTorus, sampleAt(vCol.ba)), uNear) : there;
+}`;
 
 /** The middle of a flat picture's corners, as a vector. */
 function middleOf(kappa, uv) {
@@ -267,6 +277,7 @@ export function createPrintPass(gl, program, unit) {
     gl.uniform4f(u.uFrame, f.x, f.y, +f.disc, f.face);
     if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.reach || 0);
+    if (u.uLens) gl.uniform1f(u.uLens, frame.cell?.lens || 1);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     put(u.uSource, f.read);
     if (f.full) {
@@ -287,9 +298,9 @@ export function createPrintPass(gl, program, unit) {
       const corners = m.uv.length / 2;
       if (worn) drawParts(dress(m, shape, wear.rule), corners, ({ start }) => wear.from(u, start));
       else if (frame.near) {
-        gl.uniform1i(u.uNear, 1);
-        drawParts(frame.near, corners, ({ at }) => put(u.uSource, product(frame.view, at)));
-        gl.uniform1i(u.uNear, 0);
+        gl.uniform1f(u.uNear, smooth((t - 0.35)/0.4));
+        drawParts(frame.near, corners, ({ at }) => put(u.uNearest, product(frame.view, at)));
+        gl.uniform1f(u.uNear, 0);
       } else motion.draw();
       if (t > 0 && t < 1) {
         motion.frame = f;

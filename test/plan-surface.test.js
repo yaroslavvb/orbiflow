@@ -4,7 +4,7 @@
 // it was, to the pixel; and no picture is finer than the canvas it goes to.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { momentSize, stageSide } from '../src/plan-surface.js';
+import { coatPixels, momentSize } from '../src/plan-surface.js';
 import { GPU_CLASSES } from '../src/device-profile.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -31,10 +31,9 @@ test('on every other card it is as it was, and never finer than the canvas', () 
   }
 });
 
-test('the stage off the screen is as large as the Pattern on the laptop, less on a tablet, and as it was on the rest', () => {
-  assert.deepEqual(GPU_CLASSES.map((c) => [c, stageSide(c)]), [['desktop_high', 1024], ['desktop_igpu', 580], ['mobile_low', 580], ['tablet_high', 768], ['mobile_mid', 580]]);
-  assert.equal(stageSide(undefined), 580);
-  // (no larger, in CSS px, than a picture that the device draws anyway: its own screen's Pattern)
-  const classOf = (d) => (!d.touch ? 'desktop_high' : d.viewport.width < 600 ? 'mobile_mid' : 'tablet_high');
-  for (const d of DEVICES) assert.ok(stageSide(classOf(d)) <= Math.max(d.viewport.width, d.viewport.height), d.id);
+test('the stage off the screen has the most pixels its texture takes on the laptop, and as many as it had on the rest and in WebKit', () => {
+  assert.deepEqual(GPU_CLASSES.map((c) => [c, coatPixels(c), coatPixels(c, true)]), [['desktop_high', 2048, 0], ['desktop_igpu', 0, 0], ['mobile_low', 0, 0], ['tablet_high', 0, 0], ['mobile_mid', 0, 0]]);
+  assert.equal(coatPixels(undefined), 0);
+  // (no more than a picture that the device draws anyway: its own screen's Pattern)
+  for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
 });
