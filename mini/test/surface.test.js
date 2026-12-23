@@ -1,7 +1,7 @@
 // surface.js, its folder and catalog.js. From a symbol to a cell and its group.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, famous } from '../catalog.js';
+import { bags, catalog, tabs } from '../catalog.js';
 import { homeOf } from '../fold.js';
 import {
   I3,
@@ -18,6 +18,7 @@ import {
   rotation,
   total,
 } from '../math.js';
+import { typeset } from '../names.js';
 import { surface } from '../surface.js';
 import { close } from './kit.js';
 
@@ -40,13 +41,29 @@ test('each catalog entry supplies a coherent cell, inward maps and named generat
   assert.deepEqual([...kinds].sort(), ['E', 'H', 'S']);
 });
 
-test('the famous surfaces are in the catalog, each in the book of its geometry', () => {
-  const symbols = (kind) => famous[kind].flatMap(([, , lines]) => lines.match(/[^ /-]+/g));
-  for (const kind of ['E', 'S', 'H'])
-    for (const sig of symbols(kind)) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
+test('the tabs show famous surfaces of one geometry each, and a bag shows eight of its own', () => {
+  const symbols = ({ trays }) => trays.flatMap(({ lines }) => lines.match(/[^ /-]+/g));
+  for (const [i, kind] of ['E', 'S', 'H'].entries())
+    for (const sig of symbols(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
   const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
-  assert.deepEqual(symbols('E').sort(), wallpapers.sort());
+  assert.deepEqual(symbols(tabs[0]).sort(), wallpapers.sort());
   assert.equal(wallpapers.length, 17);
+  for (const bag of bags) {
+    const few = bag.few.split(' ');
+    assert.deepEqual([few.length, bag.families.length], [8, 8], bag.name);
+    for (const sig of few) assert.ok(symbols(bag).includes(sig), sig);
+  }
+  // The first line of a tray says how many columns it has.
+  for (const { lines } of [...bags, ...tabs].flatMap(({ trays }) => trays)) {
+    const [columns, ...others] = lines.split('/').map((line) => line.split(' ').length);
+    assert.ok(others.length < 2 && others.every((n) => n <= columns), lines);
+  }
+});
+
+test('a symbol is set in type as the parser reads it', () => {
+  const samples = { '*23i': '∗23∞', '22x': '22×', o: '○', oo: 'oo', '2.3.30': '2,3,30', '*_*_*': '∗|∗|∗' };
+  for (const [sig, text] of Object.entries(samples)) assert.equal(typeset(sig), text);
+  for (const sig of catalog) assert.equal(surface(typeset(sig)).sig, sig);
 });
 
 test('typed notation goes through the parser, including groups outside the menu', () => {

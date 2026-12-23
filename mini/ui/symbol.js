@@ -1,6 +1,7 @@
 // The field for an orbifold symbol. A symbol opens its surface as soon as the last
 // letter is typed. Until then it may be on the way to a longer one, so only Enter or a
 // rest of the hand tells what is wrong with it.
+import { typeset } from '../names.js';
 import { el } from './elements.js';
 
 export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
@@ -16,7 +17,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
     spellcheck: false,
     maxLength: 40,
     live() {
-      if (document.activeElement !== field) field.value = state.scene.sig;
+      if (document.activeElement !== field) field.value = typeset(state.scene.sig);
     },
     // Select the symbol that stands there, to make room for a new one. Backspace edits
     // it all the same.
@@ -52,7 +53,7 @@ export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
   function settle() {
     fault('');
     error('');
-    field.value = state.scene.sig;
+    field.value = typeset(state.scene.sig);
     field.blur();
   }
   function onsubmit(event) {

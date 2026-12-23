@@ -1,0 +1,191 @@
+/* The catalog. Whatever is colored has the hue of its kind, at the few lightnesses that
+   the full app gives it. */
+.book {
+  --glow: radial-gradient(120% 62% at top, hsl(var(--hue) 95% 58% / 0.24), transparent 72%);
+  width: min(100%, 700px);
+  height: min(760px, 100dvh - 28px);
+  max-width: none;
+  max-height: none;
+  margin: auto auto 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  outline: 0;
+  background: var(--glow), linear-gradient(#1e1e26, #131318);
+  box-shadow:
+    inset 0 0 0 1px #ffffff1a,
+    0 18px 60px #0000008c;
+  color: var(--ink);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  @media (min-width: 700px) and (min-height: 560px) {
+    height: min(452px, 100dvh - 64px);
+    margin: auto;
+    padding: 0;
+    border-radius: 28px;
+  }
+  &:has(.bags) {
+    --glow:
+      radial-gradient(90% 55% at 12% 0, hsl(212 95% 60% / 0.16), transparent 70%),
+      radial-gradient(90% 55% at 88% 0, hsl(312 95% 60% / 0.16), transparent 70%);
+  }
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  &::backdrop {
+    background: #0c0c106b;
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    place-items: center;
+    height: 48px;
+    padding: 0 8px;
+    button {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      color: var(--ink);
+    }
+    > button svg {
+      stroke-width: 2.3;
+    }
+    .row {
+      gap: 14px;
+    }
+  }
+  button[role='tab'] {
+    background: hsl(var(--hue) 42% 50% / 0.16);
+    box-shadow: inset 0 0 0 1.5px hsl(var(--hue) 60% 55% / 0.42);
+    color: hsl(var(--hue) 90% 88%);
+    &[aria-selected='true'] {
+      scale: 1.09;
+    }
+  }
+  .board {
+    flex: 1;
+    display: block;
+    padding: 7px 9px 11px;
+    align-content: safe center;
+    text-align: center;
+    text-wrap: balance;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .bags {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 45%), 1fr));
+    grid-auto-rows: minmax(118px, 168px);
+    gap: 12px;
+    padding: 12px 14px 16px;
+  }
+
+  :is(.tray, .bag) {
+    --light: 22%;
+    position: relative;
+    display: grid;
+    gap: 6px;
+    padding: 9px;
+    border-radius: 22px;
+    background: linear-gradient(
+      155deg,
+      hsl(var(--hue) 42% var(--light)),
+      hsl(calc(var(--hue) + 20) 42% calc(var(--light) - 9%))
+    );
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--hue) 55% 32%),
+      inset 0 1.5px 0 #ffffff1a,
+      0 4px 0 hsl(var(--hue) 50% 8%),
+      0 14px 22px -12px hsl(var(--hue) 70% 30% / 0.55);
+    button {
+      color: hsl(var(--hue) 90% 88%);
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+  }
+  .tray {
+    display: inline-grid;
+    margin: 5px;
+    vertical-align: bottom;
+    grid-template-columns: repeat(var(--columns), var(--side));
+    grid-auto-rows: var(--side);
+    button {
+      border-radius: calc(var(--side) * 0.3);
+      background: linear-gradient(160deg, hsl(var(--hue) 38% 32%), hsl(calc(var(--hue) + 16) 38% 22%));
+      box-shadow:
+        inset 0 0 0 1px hsl(var(--hue) 55% 41%),
+        inset 0 1.5px 0 #ffffff1a,
+        0 3px 0 hsl(var(--hue) 48% 9%);
+      font-size: calc(var(--side) * min(0.36, 1.25 / var(--width)));
+    }
+    /* The sign of a tray stands on its upper edge. */
+    .sign {
+      position: absolute;
+      inset: -18px auto auto calc(50% - 19px);
+    }
+    &:has(.sign) {
+      margin-top: 23px;
+      padding-top: 28px;
+    }
+  }
+  .bag {
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    container-type: inline-size;
+    &.here {
+      --light: 32%;
+    }
+    button {
+      border-radius: 10px;
+      background: hsl(var(--hue) 34% 30%);
+      box-shadow:
+        inset 0 0 0 1px hsl(var(--hue) 60% 50% / 0.22),
+        0 2px 0 hsl(var(--hue) 50% 8%);
+      font-size: calc(min(8.8cqi, 15px) * clamp(0.8, 4.5 / var(--width), 1));
+    }
+    .sign {
+      --size: 46px;
+      place-self: center;
+    }
+  }
+  /* What is lit: a sign, the tab in front and the surface on the page. */
+  :is(span.sign, button.sign, button[aria-pressed='true'], button[aria-selected='true']) {
+    background: linear-gradient(145deg, hsl(var(--hue) 84% 75%), hsl(calc(var(--hue) + 14) 84% 62%));
+    box-shadow: 0 2.5px 0 hsl(var(--hue) 84% 36%);
+    color: hsl(var(--hue) 70% 7%);
+  }
+  :is(span, button).sign {
+    display: grid;
+    place-items: center;
+    width: var(--size, 38px);
+    height: var(--size, 38px);
+    border-radius: 50%;
+  }
+  button:enabled:hover {
+    @media (hover: hover) {
+      translate: 0 -2px;
+    }
+  }
+  button:enabled:active {
+    translate: 0 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open],
+    :is(.tray, .bag) {
+      animation: enter 0.3s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+    }
+    button {
+      transition: translate 0.12s;
+    }
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+}

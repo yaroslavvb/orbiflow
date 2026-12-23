@@ -2,6 +2,7 @@
 // and what an address brings back.
 //   node test/mini-view.browser.mjs [page.html]
 import assert from 'node:assert/strict';
+import { bags, catalog } from '../mini/catalog.js';
 import { prints } from '../mini/prints.js';
 import { probe } from './mini-probe.mjs';
 
@@ -53,16 +54,49 @@ await probe(async (open) => {
   assert.deepEqual([await field.inputValue(), await notice.isHidden()], ['632', true]);
   await field.fill('s642');
   await page.waitForFunction(() => mini.frame().view.sig === '*642');
-  // The book opens at the geometry of the surface. Its key, held, shows them all.
+  assert.equal(await field.inputValue(), 's642');
+  await field.press('Enter');
+  assert.equal(await field.inputValue(), '∗642');
+  // The book opens at the wallpapers, as in the full app, and a tab leads to the surface.
+  const isOpen = () => page.evaluate(() => document.querySelector('.book').open);
   await page.click('#book');
+  assert.equal(await page.getAttribute('.book [aria-selected=true]', 'title'), 'Wallpaper');
+  assert.equal(await page.locator('.tray [data-sig]').count(), 17);
+  await page.click('.book [title="Hyperbolic"]');
   assert.equal(await page.innerText('.book [aria-pressed=true]'), '∗642');
   await page.click('.book [title="Spherical"]');
   await page.click('.book [data-sig="532"]');
   await page.waitForFunction(() => mini.frame().view.sig === '532');
-  assert.equal(await page.locator('.book').count(), 0);
+  assert.equal(await isOpen(), false);
+  // Its key, held, opens the bags, and stays open when the hand lifts. The sign of a bag
+  // leads to all that it holds, and nothing there is cut off.
   await page.click('#book', { delay: 620 });
-  assert.equal(await page.locator('.catalog [data-sig]').count(), 126);
-  await page.click('.catalog [data-sig="*642"]');
+  assert.equal(await page.locator('.bag button:not(.sign)').count(), 8 * bags.length);
+  const shown = [];
+  for (const { name } of bags) {
+    await page.click(`.bag [title="${name}"]`);
+    shown.push(
+      ...(await page.locator('.tray [data-sig]').evaluateAll((keys) => keys.map((k) => k.dataset.sig))),
+    );
+    const room = await page.evaluate(() => {
+      const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.querySelector('.board');
+      return [scrollHeight - clientHeight, scrollWidth - clientWidth];
+    });
+    assert.deepEqual(room, [0, 0], name);
+    await page.click('.book [title="All kinds"]');
+  }
+  assert.deepEqual(shown, catalog);
+  await page.click('.bag [title="Wallpaper"]');
+  await page.click('.book [title="The next kind"]');
+  assert.ok(await page.isVisible('.tray [data-sig="*642"]'));
+  await page.click('.book [title="The kind before"]');
+  await page.click('.book [title="The kind before"]');
+  assert.ok(await page.isDisabled('.book [title="The kind before"]'));
+  // A press beside the sheet shuts it.
+  await page.mouse.click(width / 2, 8);
+  assert.equal(await isOpen(), false);
+  await page.click('#book', { button: 'right' });
+  await page.click('.bag [data-sig="*642"]');
   await page.waitForFunction(() => mini.frame().view.sig === '*642');
   await page.click('#pause');
   await page.click('#marks');
@@ -71,7 +105,7 @@ await probe(async (open) => {
   await page.locator('.place').first().click();
   await page.click('#play', { delay: 620 });
   await page.click('#play-card [data-way="mirror.1"]');
-  await page.click('#play-card [data-rate="8"]');
+  await page.click('#play-card [title="Pace 8"]');
   assert.match(await page.evaluate(() => mini.link()), /dir=mirror.1.*rate=8/);
   assert.equal(await page.getAttribute('#play', 'aria-pressed'), 'false');
   await page.keyboard.press('Escape');
@@ -224,10 +258,12 @@ await probe(async (open) => {
   // Arrows choose the tabs of the book, and of Time + Color.
   await desk.focus('#book');
   await desk.keyboard.press('Enter');
-  await desk.focus('.book [aria-selected=true]');
-  await desk.keyboard.press('ArrowRight');
   assert.equal(await desk.locator('.book [aria-selected=true]:focus').count(), 1);
-  assert.notEqual(await desk.getAttribute('.book [aria-selected=true]', 'title'), 'Hyperbolic');
+  await desk.keyboard.press('ArrowRight');
+  assert.equal(await desk.locator('.book [title="Spherical"][aria-selected=true]:focus').count(), 1);
+  // No letter reaches the picture while the book is open.
+  await desk.keyboard.press('g');
+  assert.match(await desk.evaluate(() => mini.link()), /marks=1/);
   await desk.keyboard.press('Escape');
   assert.equal(await desk.evaluate(() => document.activeElement.id), 'book');
   await desk.click('#tc');
@@ -238,7 +274,7 @@ await probe(async (open) => {
   // An open card goes along with the wheel, and with R.
   await desk.click('#view', { button: 'right' });
   const card = async () => [
-    await desk.innerText('#view-card label:has(#zoom) output'),
+    await desk.innerText('#view-card .line:has(#zoom) output'),
     await desk.getAttribute('#turn', 'aria-valuenow'),
   ];
   assert.deepEqual(await card(), ['1', '0']);
@@ -255,6 +291,22 @@ await probe(async (open) => {
   await desk.keyboard.press('r');
   await has(() => document.querySelector('#turn').ariaValueNow === '0');
   assert.deepEqual(await card(), ['1', '0']);
+  // It stays while a hand drags the picture, and a tap there puts it away.
+  await desk.mouse.move(...center);
+  await desk.mouse.down();
+  await desk.mouse.move(center[0] + 60, center[1], { steps: 4 });
+  await desk.mouse.up();
+  assert.ok(await desk.isVisible('#view-card'));
+  await desk.mouse.click(...center);
+  assert.ok(await desk.isHidden('#sheet'));
+  // The menu has the first three charts and the one in front, the card has them all.
+  await desk.evaluate(() => mini.change({ chart: 'klein' }));
+  await desk.click('#view');
+  assert.deepEqual(
+    await desk.locator('[data-chart]').evaluateAll((keys) => keys.map((k) => k.dataset.chart)),
+    ['disc', 'log', 'band', 'klein'],
+  );
+  await desk.click('[data-chart="disc"]');
   // From the endless squares of Peirce to the globe, wherever the hand has gone.
   await desk.evaluate(() => mini.change({ sig: '*532', chart: 'peirce', print: 'quotient' }));
   await desk.mouse.move(...center);

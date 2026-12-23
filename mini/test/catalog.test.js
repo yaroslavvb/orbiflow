@@ -15,8 +15,8 @@ import { along } from './kit.js';
 
 // Funnels alone, high orders, cells that reach far, are thin or have walls that all but
 // miss each other, and pieces that two half-turns squeeze flat.
-const typed =
-  'f* fx ffx *2_*3 99.99 *2.3.99 oo* 8542**97 99925fx 6826xx (23)xxx *56*9999 2*77777777 22*44'.split(' ');
+const typed = `344 *732 f* fx ffx *2_*3 99.99 *2.3.99 oo* 8542**97 99925fx 6826xx (23)xxx *56*9999
+  2*77777777 22*44`.split(/\s+/);
 
 const file = new URL('catalog.txt', import.meta.url);
 const short = (x) => String(+x.toFixed(4));

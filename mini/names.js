@@ -1,7 +1,11 @@
-// What places and motions are called. The camera's destinations and the chips of
-// Time + Color share their names. Match motions and places by incidence, never by
+// What surfaces, places and motions are called. The camera's destinations and the chips
+// of Time + Color share their names. Match motions and places by incidence, never by
 // their position in a menu.
 import { keeps } from './motions.js';
+
+// A symbol as it is set. The field reads it back.
+const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
+export const typeset = (sig) => (sig === 'o' ? '○' : sig.replace(/[*xi._]/g, (letter) => signs[letter]));
 
 // A title is in the words of the full app. That of a turn starts with its order.
 const motions = {
@@ -24,7 +28,7 @@ export function numbered(items, key, rename) {
 // A name is a run of colored words and an icon in the same colors.
 const named = (parts, icon) => ({ label: parts.map((p) => p.text).join(''), parts, icon });
 const word = ({ label, color }) => ({ text: label, color });
-const shapes = { corner: 'corner', cone: 'mark', cross: 'glide', mirror: 'mirror' };
+const shapes = { corner: 'mark', cone: 'mark', cross: 'glide', mirror: 'mirror' };
 export function placeName(place) {
   const { kind, order, color } = place;
   const shape = order === Infinity ? 'ideal' : (shapes[kind] ?? 'slide');

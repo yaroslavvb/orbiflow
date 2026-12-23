@@ -1,6 +1,7 @@
 // The two controls of the cards, a slider and a dial.
-import { bearingOf, clamp, mod } from '../math.js';
+import { bearingOf, clamp, mod, range } from '../math.js';
 import { el } from './elements.js';
+import { draw } from './icons.js';
 
 // Angles are shown in whole degrees from east.
 export const degrees = (angle) => mod(Math.round(angle), 360);
@@ -24,14 +25,16 @@ function notches(move) {
   };
 }
 
-// A row with a name, a range and its value. read() describes it, or gives
-// nothing when it does not apply. A dragged thumb catches on a stop that is
-// near, but an arrow or a notch always takes one step.
-export function slider(id, read, update) {
+// A row with a name, a range and its value, and under it a key for each of its stops, a
+// value and its text. read() describes the row, or gives nothing when it does not apply.
+// A dragged thumb catches on a stop that is near or on its own value, if it has one, but an
+// arrow or a notch always takes one step.
+export function slider(id, read, update, stops = []) {
+  let scale;
   let dragging = false;
   const settle = () => (dragging = false);
-  const caption = el('span.caption.muted');
-  const output = el('output');
+  const name = el('span.muted');
+  const output = el('output.muted');
   const input = el('input', {
     id,
     type: 'range',
@@ -41,10 +44,9 @@ export function slider(id, read, update) {
     onblur: settle,
     onkeydown: settle,
     oninput() {
-      const { stops = [], near } = read();
       const x = input.valueAsNumber;
-      const stop = dragging ? stops.find((s) => Math.abs(s - x) < near) : undefined;
-      update(stop ?? x);
+      const catches = dragging ? [...stops.map(([at]) => at), scale.own] : [];
+      update(catches.find((at) => Math.abs(at - x) < scale.near + 1e-6) ?? x);
     },
   });
   function step(n) {
@@ -53,40 +55,64 @@ export function slider(id, read, update) {
     if (input.value !== before) update(input.valueAsNumber);
   }
   function live() {
-    const range = read();
-    row.hidden = !range;
-    if (!range) return;
-    const { name, text, min, max, step = 1, value, title = '', detent } = range;
-    caption.textContent = input.ariaLabel = name;
+    scale = read();
+    row.hidden = !scale;
+    if (!scale) return;
+    const { text, min, max, value, title = '' } = scale;
+    name.textContent = input.ariaLabel = scale.name;
     output.value = input.ariaValueText = text;
     // The ends have to be in place before the value.
-    Object.assign(input, { title, min, max, step, value });
-    if (detent == null) return;
-    input.className = 'detent';
-    input.style.setProperty('--detent', (100 * (detent - min)) / (max - min) + '%');
+    Object.assign(input, { title, min, max, step: scale.step, value });
   }
-  const row = el('label.slider', { onwheel: notches(step), live }, caption, input, output);
+  const keys = stops.map(([at, text]) =>
+    el('button.stop', text, {
+      label: () => `${scale.name} ${text}`,
+      hidden: () => at < scale.min,
+      style: () => `--at:${(at - scale.min) / (scale.max - scale.min)}`,
+      ariaPressed: () => Math.abs(at - scale.value) < 0.005,
+      onclick: () => update(at),
+    }),
+  );
+  const row = el('div.line.slider', { onwheel: notches(step), live }, name, input, output);
+  if (stops.length) row.append(el('div.stops.keys', ...keys));
   return row;
 }
 
-// One circular control, to pick a bearing or, when relative, to turn by the
-// angle the pointer sweeps. read() gives the angle to show, or null, and the
-// ticks on the rim. move() gets the new angle and the step that led there.
-export function dial(id, title, read, move, relative = false) {
-  const hand = el('span.dial-hand');
-  const output = el('output.muted');
+// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, small
+// arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The
+// wheel has the marks of a clock and a knob that begins at the top.
+const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
+const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
+const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
+export function compass({ angle, inherited, ticks }) {
+  const aimed = inherited || angle == null ? undefined : degrees(angle);
+  const dots = ticks.map((tick) => {
+    const [color, r] = tick === aimed ? ['var(--accent)', 4.6] : ['inherit', 2.4];
+    const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
+    return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
+  });
+  const look = inherited ? 'stroke="currentColor" stroke-dasharray="1 6"' : 'stroke="var(--accent)"';
+  const arrow = angle == null ? 'M0-22A22 22 0 1 0 19 11M23.5 3.5 19 11 12 8' : 'M-22 0H26M17-6l9 6-9 6';
+  return rim + dots.join('') + turned(angle ?? 0, `<path stroke-width="3" ${look} d="${arrow}"/>`);
+}
+export function wheel({ angle }) {
+  const marks = range(12).map((i) => turned(30 * i, `<path d="M${i % 3 ? 35 : 32} 0H38"/>`));
+  const knob = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${spot(6.5)}</g>`;
+  return rim + marks.join('') + turned(angle + 90, knob);
+}
+
+// One circular control, to pick a bearing or, when relative, to turn by the angle that the
+// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks of a
+// bearing. move() gets the new angle and the step that led there.
+export function dial(id, title, face, read, move, relative = false) {
   let value, drag;
   function live() {
-    const { angle, inherited = false, ticks } = read();
-    // Keep sub-degree turns during a drag. Only the caption rounds.
-    value = mod(angle ?? 0, 360);
-    hand.hidden = angle == null;
-    ring.style.setProperty('--angle', -value + 'deg');
-    ring.classList.toggle('inherited', inherited);
+    const shown = read();
+    // Keep sub-degree turns during a drag. Only what is said of it rounds.
+    value = mod(shown.angle ?? 0, 360);
     ring.ariaValueNow = degrees(value);
-    ring.ariaValueText = output.value = angle == null ? '—' : degrees(value) + '°';
-    const rim = ticks.map((tick) => el('i.dial-tick', { style: `transform:rotate(${-tick}deg)` }));
-    ring.replaceChildren(hand, ...rim);
+    ring.ariaValueText = shown.angle == null ? 'None' : degrees(value) + '°';
+    ring.replaceChildren(draw(face(shown), 112, 112));
   }
   function nudge(step) {
     if (!step) return;
@@ -150,5 +176,5 @@ export function dial(id, title, read, move, relative = false) {
   // The card can shut under the finger, which then lifts somewhere else.
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
     document.addEventListener(end, release);
-  return el('div.dial-box', ring, output);
+  return ring;
 }

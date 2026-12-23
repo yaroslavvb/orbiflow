@@ -6,7 +6,7 @@ import { gcd, range } from '../math.js';
 import { motionTitle, namesOf } from '../names.js';
 import { palette } from '../palette.js';
 import { editors, inBasis, openSizes } from '../time-color.js';
-import { el, neighbor } from './elements.js';
+import { el, lit, neighbor } from './elements.js';
 import { featureIcon, icon, nameTag } from './icons.js';
 
 // The part v / m of a period, in lowest terms.
@@ -143,13 +143,9 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const title = motionTitle(what);
     const index = word.length === 1 ? word[0] - 1 : -1;
     const path = state.scene.paths.find((p) => p.generator === index);
-    // A finger leaves the focus behind, and would leave the light on too.
-    const light = () => preview(index);
-    const dim = () => preview(-1);
-    const reach = ({ target }) => target.matches(':focus-visible') && light();
     return el(
       'div.tc-gen.row',
-      { onpointerenter: light, onfocusin: reach, onpointerleave: dim, onfocusout: dim },
+      lit((on) => preview(on ? index : -1)),
       path
         ? el('button.tc-name', nameTag(name), { title: path.name, onclick: () => follow(path.id) })
         : el('span', nameTag(name), { title }),

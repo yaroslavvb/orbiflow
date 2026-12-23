@@ -26327,12 +26327,54 @@ By principle:
 
 **Waiting for his look** · in Chrome on the M5, with Play on for some minutes: [∗642 along a mirror](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&dir=mirror.0&play=1), [∗iii along a mirror that runs up a cusp](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*iii&print=clocks&dir=mirror.0&play=1&rate=8) and [ooooooo](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooooooo&print=clocks&play=1).
 
+## Wed 23 Dec 2026, 09:26, typed · n-1223-092600-2 · Orbiflow Mini: the interface of the full version · Hub #541
+
+*"Also, match the interface, like the group catalog selector, to the full version."* The rest of this message is the next entry.
+
+**Class.** Every control of Mini beside its like in the full version: the toolbar, the catalog, the three menus, the two cards, Time + Color and the marks of places and motions, on the laptop, the iPad and the phone.
+
+**Built.**
+
+- **The catalog** ([`book.js`](mini/ui/book.js)). A press opens the sheet over the dimmed page with its three tabs. A long press opens the bags, and the sign of a bag leads to its trays, with a step to the bag before and the next. The same groups stand in the same trays, in the same hues, with the same signs and the same size of keys. A test compares the lists.
+- **The cards of Play and of the view.** Sliders with their marks below, the dial with its dots and its arrow, bent for a turn, the wheel with its knob, and Home beside the places. On a phone the card of the view has three short rows.
+- **The menus.** The prints, the first three charts and the one in front, and the places right under the key that was held.
+- **Small things.** The symbol is set with ∗ and ∞. The cost stays while one types. A corner has the same filled mark as a cone. A tap beside a card shuts it, and a drag of the picture leaves it open.
+
+**What stays different, and why.**
+
+- The line of the fps, the count of lines and the link to the full version are Mini's own. So is the key for the marks of the generators, which has an icon of its own now. It had that of the full version's Pattern tab.
+- The bags have no rosettes, no friezes and no ∗238c, for Mini does not draw them.
+- The upper half-plane is always in the card. The full version shows it only while it is in front.
+- The dial takes every direction. That of the full version takes the ones of closed lines.
+- No swipe leads from bag to bag, and ⓘ tells the gestures and not the story of a group.
+- On a phone the toolbar stays at the top and the picture fills the screen.
+- A disc stands in the middle of the window, and in the full version in the middle of the room beside the toolbar. To match that would move the picture, so it is his to decide (`DESIGN_PRINCIPLES.md`).
+
+**What went**, since the full version has none of it: the Reverse key (the dial aims the other way, and a link can still say `rate=-1`) and the Shutter slider (a link can still say `shutter=0`).
+
+**How it was checked.**
+
+- Pictures of both versions side by side at the sizes of the laptop, the iPad and the Pixel 10. On the laptop and the iPad the trays stand in the same rows but in one bag, the funnels.
+- The probe of the view goes through the whole catalog, the bags one by one, and through the cards. Beside it, 38 trials with a finger that holds a key, with the keyboard alone, with the window resized while the catalog is open, and in a window 360 px high.
+- The catalog and the cards in Safari's engine on the mini.
+- 114 unit tests of Mini, and those that compare it with the full version.
+
+By principle:
+
+- 1. Every surface of the catalog, every chart and every print.
+- 2. The same press, long press and tap do the same thing in both versions.
+- 6. A step with no bag behind it is gray. The keyboard reaches every key and comes back to where it was.
+- 7. The table of what the viewer says of 140 surfaces has the same lines, in the order of the bags. Nothing of the picture changed.
+- 9. Names and signs. The one sentence is behind the ? of Play, as in the full version.
+
+**Not tried.** His iPad, his phones and Safari itself. **Waiting for his look** · in Chrome on the M5 and on his phone: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), a press and a long press on the book, on Play, on Centre and on View.
+
 ## Wed 23 Dec 2026, 09:26, typed · n-1223-092600-1 · Orbiflow Mini: no ghosts in a fast scroll · Hub #541
 
 <!-- orbiflow-report jerk 2026-12-23T09:26:00-08:00 39235 0e0bfacc -->
 > When I'm scrolling fast using my trackpad, I'm seeing ghosting.
 
-*"Double-check that motion blur implementation is correct for jets. When I'm scrolling fast using my trackpad, I'm seeing ghosting. After that, do a pass for the other kinds. Also, match the interface, like the group catalog selector, to the full version."* The interface is the next entry.
+*"Double-check that motion blur implementation is correct for jets. When I'm scrolling fast using my trackpad, I'm seeing ghosting. After that, do a pass for the other kinds. Also, match the interface, like the group catalog selector, to the full version."* The interface is the entry before.
 
 **Telemetry.** Episode 39235 (M5 Max · Chrome · `0e0bfacc`, ∗642 in Jets on the disc, 1572 × 934 at 2): 654 moving pictures of a trackpad scroll, up to 439 px from one to the next, with a blur of up to 811 px made of six instants. The page reported a complete blur. Its probe had never gone past 30 px a picture.
 

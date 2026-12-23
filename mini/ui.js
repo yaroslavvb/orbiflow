@@ -2,7 +2,9 @@
 // read and change the same state of the viewer.
 import './ui/base.css';
 import './ui/toolbar.css';
+import { bags, tabs } from './catalog.js';
 import { openSizes } from './time-color.js';
+import { book } from './ui/book.js';
 import { placeList, playCard, viewCard } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
@@ -21,7 +23,7 @@ export function ui(viewer, recount) {
     notice.textContent = text;
     notice.hidden = !text;
   }
-  const { sheet, card, show, dismiss, menu, behind } = panels(viewer, () => error(''));
+  const { sheet, show, dismiss, menu, behind } = panels(viewer, () => error(''));
   // A choice shuts its sheet unless it fails.
   function choose(patch, then = dismiss) {
     try {
@@ -31,7 +33,8 @@ export function ui(viewer, recount) {
       error(message);
     }
   }
-  const { book, whole, prints, charts, help } = sheets(viewer, choose, () => show(settings));
+  const catalog = book(viewer, choose, dismiss);
+  const { prints, charts, help } = sheets(viewer, choose, () => show(settings));
   const { line, solve, report, solving } = status(recount);
 
   // The link is made when it is used, so that it opens the view as it is.
@@ -50,8 +53,10 @@ export function ui(viewer, recount) {
   const cost = el('span#cost.muted', { title: 'Conway cost', hidden: () => state.scene.sig.length > 6 }, () =>
     price(state.scene.cost),
   );
-  const bookKey = menu('book', icon('book'), 'Famous orbifolds', book, {
-    title: 'Famous orbifolds · Hold for the whole catalog',
+  const bookKey = el('button#book', icon('book'), {
+    label: 'Famous orbifolds · Hold for the whole catalog',
+    ariaHasPopup: 'dialog',
+    onclick: () => catalog.open(tabs[0]),
   });
   const { form, settle } = symbolForm(viewer, { dismiss, error }, cost, bookKey);
   const play = el('button#play', () => icon(state.playing ? 'stop' : 'go'), {
@@ -79,21 +84,23 @@ export function ui(viewer, recount) {
   const view = menu('view', () => icon(state.chart.id), 'View', charts, {
     title: 'View · Hold for settings',
   });
-  const time = menu('tc', icon('time'), 'Time + Color', (_, close) => [timeColorSheet(viewer, close)], {
+  const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
     hidden: () => !state.print.animated || !openSizes(state.scene.group.basis).length,
   });
   const about = menu('about', icon('info'), 'About this view', help);
 
   // What a key keeps behind it.
-  const catalog = { root: sheet, id: 'sheet', key: bookKey, title: 'Orbifold catalog', fill: whole };
-  hold(bookKey, (keyboard) => show(catalog, keyboard));
-  behind(play, 'play-card', 'Pace and direction', playCard(viewer));
+  hold(bookKey, () => catalog.open(bags));
+  const pace = playCard(viewer);
+  behind(play, 'Pace and direction', (close) => [close, ...pace]);
   const places = placeList(viewer, (id) => {
     dismiss();
     lookAt(id);
   });
-  behind(centre, 'centre-card', 'Centre', places, () => state.scene.places.length);
-  const settings = behind(view, 'view-card', 'View settings', viewCard(viewer));
+  const some = () => state.scene.places.length;
+  behind(centre, 'Centre', () => [places], some);
+  const options = viewCard(viewer);
+  const settings = behind(view, 'View settings', (close) => [close, options]);
 
   const toolbar = el(
     'header#toolbar',
@@ -112,7 +119,7 @@ export function ui(viewer, recount) {
     hidden: true,
     onclick: () => pictureOnly(false),
   });
-  document.body.append(dock, pause, exit, solve, card);
+  document.body.append(dock, pause, exit, solve, catalog.dialog);
 
   function pictureOnly(on) {
     dismiss();
@@ -126,7 +133,7 @@ export function ui(viewer, recount) {
     document.activeElement?.blur();
   });
   window.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || catalog.dialog.open) return;
     if (event.key === 'Escape') {
       if (dock.hidden) pictureOnly(false);
       else settle();
@@ -150,7 +157,7 @@ export function ui(viewer, recount) {
   }
   // An open card shows where the hand has taken the view.
   function follow() {
-    if (!card.hidden) refresh(card);
+    if (!sheet.hidden) refresh(sheet);
   }
   return { sync, error, report, solving, follow };
 }

@@ -800,6 +800,11 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **Orbiflow Mini: where its picture stands.** Typed, Wed 23 Dec 2026, 09:26: *"Also, match the interface, like the
+  group catalog selector, to the full version."* The controls match since that day (`REQUESTS.md`, Hub #541). In a wide
+  window the full version also puts a disc or a globe in the middle of the room beside the toolbar, where Mini has it
+  in the middle of the window. That would move the picture and not a control, so it stays as it was: it moves over
+  only on his word.
 - **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
   quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade"*, of six steps picked
   on the page "A pattern for famous orbifolds: your choices", and while it was made: *"Some of these look quite bad,

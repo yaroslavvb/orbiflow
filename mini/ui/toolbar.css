@@ -1,20 +1,12 @@
-/* The toolbar and its sheet at the right, a card over them, and one key that
-   stays at the bottom. */
+/* The toolbar and its sheet at the right, and one key that stays at the bottom. */
 #dock,
-.card,
 .floating {
   position: fixed;
   right: var(--right);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-#dock,
-.card {
-  width: 354px;
-  max-width: calc(100vw - var(--right) - max(8px, env(safe-area-inset-left)));
-}
 #dock > *,
-.card,
 .floating {
   padding: 8px;
   background: var(--ground);
@@ -33,6 +25,8 @@
 #dock {
   --top: max(8px, env(safe-area-inset-top));
   top: var(--top);
+  width: 354px;
+  max-width: calc(100vw - var(--right) - max(8px, env(safe-area-inset-left)));
   max-height: calc(100dvh - var(--top) - var(--bottom) - var(--key) - 8px);
   display: flex;
   flex-direction: column;
@@ -135,16 +129,29 @@ small {
 }
 .tools {
   margin-top: 6px;
-  gap: 4px;
+  gap: 6px;
 }
-.bar button,
-.tools button,
-button.floating {
+.bar button {
   width: var(--key);
   height: var(--key);
 }
 .tools button {
+  width: calc(var(--key) - 4px);
   height: calc(var(--key) - 4px);
+}
+button.floating {
+  width: 32px;
+  height: 32px;
+  @media (pointer: coarse) {
+    width: 36px;
+    height: 36px;
+  }
+}
+#exit {
+  inset: 10px 10px auto auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
 .bar > button,
 .floating {
@@ -165,12 +172,11 @@ button.floating {
   /* What is typed is no symbol yet. */
   &:invalid {
     background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   &:focus-within {
-    box-shadow: inset 0 0 0 2px var(--ink);
-    #cost {
-      display: none;
-    }
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 #symbol {
@@ -201,18 +207,4 @@ button.floating {
   color: var(--warn);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-
-/* What a sheet and a card begin with. */
-h2 {
-  justify-content: space-between;
-  margin: 0 0 4px;
-  padding: 0 0 4px 8px;
-  border-bottom: 1px solid var(--line);
-  font-size: 16px;
-  font-weight: 600;
-}
-#close {
-  width: 36px;
-  height: 34px;
 }

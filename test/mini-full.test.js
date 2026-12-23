@@ -7,6 +7,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/fluid-domain.js';
+import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
+import { LOOKS } from '../src/famous-signs.js';
+import { peekOf, traysOf } from '../src/famous-trays.js';
 import { pantsColouring } from '../src/hyp-pieces.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
 import { decode as readModel } from '../src/model.js';
@@ -22,7 +25,7 @@ import { TC_PERIOD, tcImages } from '../src/tc-store.js';
 import { locate } from '../src/tile-locate.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
-import { catalog } from '../mini/catalog.js';
+import { bags, catalog, tabs } from '../mini/catalog.js';
 import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { fold } from '../mini/fold.js';
@@ -59,6 +62,54 @@ test('the two apps have the same screens, period and symbols', () => {
   for (const { key, sig } of Object.values(FRIEZE_INFO))
     for (const text of [key, sig]) assert.throws(() => surface(text), /Friezes/);
   for (const sig of Object.keys(WALLPAPER_INFO)) assert.equal(surface(sig).kind, 'E', sig);
+});
+
+// The full app has a rosette, a frieze and a colored triangle group more. What it says of
+// the others stands here in Mini's symbols, a dash where a place stays free.
+test('the catalog has the bags, the trays and the tabs of the full app', () => {
+  function read(text) {
+    try {
+      return { text: surface(text).sig };
+    } catch ({ message }) {
+      return { error: message };
+    }
+  }
+  const { cats, entries } = famousTree(read);
+  const symbol = (entry) => (entry?.live ? entry.text : '-');
+  // Leave out the colored one, and the places at the end of a line.
+  const linesOf = ({ lines }) =>
+    lines.map((line) =>
+      line
+        .filter((entry) => entry?.id !== 'star-238c')
+        .map(symbol)
+        .join(' ')
+        .replace(/( -)+$/, ''),
+    );
+  const mine = ({ lines }) => lines.split('/').map((line) => line.replace(/( -)+$/, ''));
+  const kinds = cats.filter(({ id }) => id !== 'rosettes' && id !== 'friezes');
+  assert.equal(kinds.length, bags.length);
+  for (const kind of kinds) {
+    const { hue } = LOOKS[kind.id];
+    const bag = bags.find((b) => b.hue === hue);
+    const few = peekOf(kind);
+    assert.equal(few.map(({ entry }) => symbol(entry)).join(' '), bag.few);
+    assert.equal(few.map(({ k }) => Math.min(3, k)).join(''), bag.families);
+    assert.deepEqual(
+      bag.trays.map(mine),
+      traysOf(kind).map((tray) =>
+        tray.id === 'octagons' ? [linesOf(tray)[0], '238 248 288'] : linesOf(tray),
+      ),
+    );
+  }
+  for (const [i, tab] of CATALOG_TABS.entries()) {
+    const trays = quickTrays(tab, entries);
+    assert.equal(tab.hue, tabs[i].hue);
+    assert.deepEqual(tabs[i].trays.map(mine), trays.map(linesOf));
+    assert.deepEqual(
+      tabs[i].trays.map((tray) => tray.hue),
+      trays.map((tray) => tray.hue),
+    );
+  }
 });
 
 test('a link of the full app opens at the same place, and Full leads back to it', () => {

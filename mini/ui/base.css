@@ -14,7 +14,7 @@
   --warn: #ffb086;
   --ring: inset 0 0 0 1.5px var(--accent);
   --key: 42px;
-  --target: 34px;
+  --target: 32px;
   --chip: 30px;
   --right: max(8px, env(safe-area-inset-right));
   --bottom: max(12px, env(safe-area-inset-bottom));
@@ -22,7 +22,7 @@
   accent-color: var(--accent);
   @media (pointer: coarse) {
     --key: 46px;
-    --target: 44px;
+    --target: 40px;
     --chip: 36px;
   }
 }
@@ -128,7 +128,7 @@ svg {
 .name-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }

@@ -16,7 +16,7 @@
 //   least      the start of its zoom slider, if a smaller zoom shows no more
 //   zoom       limits of its own, inside zoomRange
 //   setting    a number of its own, whose name is its key in a link. See tune below
-// A surface opens in the first chart of its geometry.
+// A surface opens in the first chart of its geometry, and the first three are in the menu.
 import { fromSphere, peirceBackGLSL, peirceGLSL, toSphere } from './charts/peirce.js';
 import { clamp, compose, horo, mix, mul, times, transpose } from './math.js';
 
@@ -103,7 +103,10 @@ export const charts = [
     ['2.*atanh(r)', 'tanh(.5*d)'],
     law([(r) => 2 * Math.atanh(r), (d) => Math.tanh(d / 2)]),
   ),
-  disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law([Math.atanh, Math.tanh])),
+  reach('log', 'Log-radial disc', [Math.log1p, Math.expm1, 'exp(r/setting.y)-1.', 'log(1.+d)*setting.y'], {
+    max: 12,
+    start: 8,
+  }),
   {
     id: 'band',
     name: 'Band',
@@ -138,11 +141,8 @@ export const charts = [
       };
     },
   },
+  disc('klein', 'Klein disc', ['atanh(r)', 'tanh(d)'], law([Math.atanh, Math.tanh])),
   reach('equi', 'Equidistant disc', [(d) => d, (r) => r, 'r*setting.x', 'd*setting.y'], { max: 9, start: 6 }),
-  reach('log', 'Log-radial disc', [Math.log1p, Math.expm1, 'exp(r/setting.y)-1.', 'log(1.+d)*setting.y'], {
-    max: 12,
-    start: 8,
-  }),
   reach(
     'area',
     'Equal-area disc',
@@ -208,24 +208,13 @@ export const charts = [
   },
   {
     id: 'globe',
-    name: 'Globe',
+    name: '3D globe',
     kind: 'S',
     ...discEdge,
     toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
     fromModel: (p) => (p[2] >= 0 ? p.slice(0, 2) : null),
     glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
     backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
-  },
-  {
-    id: 'peirce',
-    name: 'Peirce quincuncial',
-    kind: 'S',
-    pans: true,
-    ...infinite,
-    toModel: toSphere,
-    fromModel: fromSphere,
-    glsl: peirceGLSL,
-    backGLSL: peirceBackGLSL,
   },
   {
     id: 'stereo',
@@ -239,6 +228,17 @@ export const charts = [
     fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
     glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
     backGLSL: 'return p.xy/(1.+p.z);',
+  },
+  {
+    id: 'peirce',
+    name: 'Peirce quincuncial',
+    kind: 'S',
+    pans: true,
+    ...infinite,
+    toModel: toSphere,
+    fromModel: fromSphere,
+    glsl: peirceGLSL,
+    backGLSL: peirceBackGLSL,
   },
 ];
 

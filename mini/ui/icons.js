@@ -4,34 +4,35 @@ import { TAU, range } from '../math.js';
 import { el } from './elements.js';
 
 const line = (d) => `<path d="${d}"/>`;
-const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
+export const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
 const flat = (d) => `<path fill="currentColor" stroke="none" d="${d}"/>`;
 const circle = (r, y = 10) => `<circle cx="10" cy="${y}" r="${r}"/>`;
 const dot = (x, y, r, color = 'currentColor') =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="none"/>`;
-const draw = (body, size = 20) =>
+export const draw = (body, size = 20, grid = 20, pen = 1.6) =>
   document
     .createRange()
     .createContextualFragment(
-      `<svg aria-hidden="true" viewBox="0 0 20 20" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body[0] === '<' ? body : line(body)}</svg>`,
+      `<svg aria-hidden="true" viewBox="0 0 ${grid} ${grid}" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${pen}" stroke-linecap="round" stroke-linejoin="round">${body[0] === '<' ? body : line(body)}</svg>`,
     );
 
 const rim = circle(7.6);
 const arrow = 'M16 7A7 7 0 1 0 16 13M16 2V7H11';
 const bodies = {
   book: 'M10 5.6C8.4 4.5 6.4 4 3.4 4.1v10.6c3-.1 5 .4 6.6 1.5 1.6-1.1 3.6-1.6 6.6-1.5V4.1c-3-.1-5 .4-6.6 1.5zM10 5.6v10.6',
-  bricks:
-    '<rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.2"/>' +
-    line('M2.8 7.6h14.4M2.8 12.4h14.4M10 2.8v4.8M6.4 7.6v4.8M13.6 7.6v4.8M10 12.4v4.8'),
   go: 'M7.4 10h9M12.8 6.2 16.6 10l-3.8 3.8M3.6 6.2h4.6M2 10h2.6M3.6 13.8h4.6',
   center: circle(5.2) + dot(10, 10, 1) + line('M10 1.8v3.2M10 15v3.2M1.8 10h3.2M15 10h3.2'),
   full: 'M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4',
   exit: 'M3.5 7.5h4v-4M12.5 3.5v4h4M16.5 12.5h-4v4M7.5 16.5v-4h-4',
-  marks: 'M10 5 6.5 3 3 5v4l3.5 2L10 9zM10 5l3.5-2L17 5v4l-3.5 2L10 9M6.5 11v4l3.5 2 3.5-2v-4',
+  marks: line('M10 4.6 3.9 15.4h12.2z') + dot(10, 4.6, 2.4) + dot(3.9, 15.4, 2.4) + dot(16.1, 15.4, 2.4),
   play: solid('M6.5 4.25v11.5L15.75 10z'),
   stop: solid('M5 5h10v10H5z'),
   pause: solid('M5.75 4.5h2.5v11h-2.5zM11.75 4.5h2.5v11h-2.5z'),
   close: 'M5 5l10 10M15 5 5 15',
+  up: 'M5 12.5l5-5 5 5',
+  down: 'M5 7.5l5 5 5-5',
+  left: 'M12.5 5l-5 5 5 5',
+  right: 'M7.5 5l5 5-5 5',
   layers: 'M10 2.8l7.2 3.7L10 10.2 2.8 6.5zM2.8 10l7.2 3.7 7.2-3.7M2.8 13.5l7.2 3.7 7.2-3.7',
   time:
     '<g stroke-width="2.2"><path stroke="#26abfb" d="M12.07 2.79A7.5 7.5 0 0 1 17.28 11.81"/><path stroke="#fd8223" d="M15.21 15.40A7.5 7.5 0 0 1 4.79 15.40"/><path stroke="#46cd7c" d="M2.72 11.81A7.5 7.5 0 0 1 7.93 2.79"/></g>' +
@@ -60,7 +61,9 @@ const bodies = {
 };
 export const icon = (name, size) => draw(bodies[name], size);
 
+// The mark of a turn, a polygon or for a half-turn a lens.
 function polygon(order) {
+  if (order === 2) return 'M2 10Q10 3.8 18 10Q10 16.2 2 10z';
   const n = Math.min(order, 10);
   // With a corner at the top or, of an even number, a side.
   const corners = range(n).map((i) => {
@@ -74,14 +77,20 @@ function polygon(order) {
 // two of them.
 export function featureIcon({ shape, order, colors: [first = 'currentColor', second = first] }) {
   const body = {
-    mirror: `<g stroke-width="2.6">${line('M10 3V10')}<g stroke="${second}">${line('M10 10V17')}</g></g>`,
-    ideal: '<circle cx="10" cy="10" r="7" stroke-dasharray="3 3"/>',
-    corner: line('M3 16L10 4L17 16M6 11Q10 9 14 11'),
-    mark: `<path fill="${first}" d="${order === 2 ? 'M3 10Q10 4.5 17 10Q10 15.5 3 10z' : polygon(order)}"/>`,
-    slide: line('M2 10H18M12 4L18 10L12 16'),
-    glide: line('M2 7H13L9 3M18 13H7L11 17'),
+    mirror: `<g stroke-width="2.7">${line('M10 2.2V10')}<g stroke="${second}">${line('M10 10v7.8')}</g></g>`,
+    ideal: '<circle cx="10" cy="10" r="5.3" stroke-dasharray="2.5 2.2"/>' + dot(10, 10, 1.8),
+    mark: flat(polygon(order)),
+    slide: line('M2.2 10h15M12.5 5.6l4.7 4.4-4.7 4.4'),
+    glide:
+      '<path stroke-dasharray="2.7 2.4" d="M2 10h12.5"/>' +
+      line('M12.7 6.2 17 10l-4.3 3.8') +
+      dot(5.5, 5.5, 1.5) +
+      dot(10.7, 14.5, 1.5),
   };
-  return draw(`<g stroke="${first}" stroke-width="1.9">${body[shape] ?? line(arrow)}</g>`, 18);
+  return draw(
+    `<g color="${first}" stroke="${first}" stroke-width="1.9">${body[shape] ?? line(arrow)}</g>`,
+    16,
+  );
 }
 
 // The words of a name, in the colors of the features they come from, after its icon.

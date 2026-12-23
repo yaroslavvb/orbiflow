@@ -13,7 +13,7 @@ npm run build     # dist/index.html, to open from the disk
 npm run format    # Prettier, as the code is written
 ```
 
-`node build.mjs --out=<file> --build=<commit>` builds a page that names its revision in what it reports. Use Node 22 or newer. The page needs a browser from 2023 or later, such as Chrome 111, Safari 16.4 or Firefox 115.
+`node build.mjs --out=<file> --build=<commit>` builds a page that names its revision in what it reports. Use Node 22 or newer. The page needs a browser from 2023 or later, such as Chrome 111, Safari 16.4 or Firefox 121.
 
 ## From a symbol to a pixel
 
@@ -70,7 +70,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | What is painted | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says what they lay, [fluid.js](prints/jets/fluid.js) moves it, [film.js](prints/jets/film.js) lets time run backwards and [atlas.js](prints/jets/atlas.js) keeps the pages |
 | Links | [link.js](viewer/link.js) |
-| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [elements.js](ui/elements.js) for how it is written |
+| Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
 | What is measured and reported | [stopwatch.js](render/stopwatch.js) for the graphics card, [screen.js](meter/screen.js) for the screen, [skips.js](meter/skips.js) for the account, [telemetry.js](meter/telemetry.js) and [delivery.js](meter/delivery.js) for the report |
 
 ## To add one
@@ -78,9 +78,9 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` asks for a value of each uniform, in every chart and on every surface of the catalog |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
+| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its geometry. The first three are in the menu and all are in the card | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
-| A symbol | [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
+| A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
 | A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js), a line in `help` | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 

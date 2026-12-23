@@ -51,6 +51,14 @@ export function each(read, make) {
   };
 }
 
+// Listeners that show something under a mouse or the keyboard focus, never under a touch.
+export const lit = (show) => ({
+  onpointerenter: ({ pointerType, buttons }) => pointerType !== 'touch' && !buttons && show(true),
+  onpointerleave: () => show(false),
+  onfocusin: ({ target }) => target.matches(':focus-visible') && show(true),
+  onfocusout: () => show(false),
+});
+
 // The key an arrow leads to from this one. A group of keys has no ends.
 const groups = '.keys, [role=radiogroup], [role=tablist]';
 const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
