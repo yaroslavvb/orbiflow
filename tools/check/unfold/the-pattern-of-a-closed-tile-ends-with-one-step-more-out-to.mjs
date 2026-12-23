@@ -38,9 +38,9 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
   // fills. Of 360 places, before the end: ∗642 147 and now 68, ∗237 152 and 37, 2223 209 and 112, 2∗32 145 and 74, 222222
   // 209 and 193 (the floor was 60). After the end none, as before: that is what the check is for.
   const BARE_BEFORE = 20;
-  const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&print=jets&marks=0', true, true);
+  const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&coat=plane&print=jets&marks=0', true, true);
   for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*237', ''], ['2223', ''], ['2*32', ''], ['222222', '']]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light' + extra); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light' + extra); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
     await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
     await P.evaluate(() => window.orbiflow.unfold.open(0));
@@ -62,7 +62,7 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
   // closed-core cusped hyperbolic tiles (24∞ and peers) fill the disc completely round at the endpoint too (n-1214-221333)
   const cuspRows = [], cuspSaid = [];
   for (const sig of ['24i', '23i', '33i', '*23i', '222i', 'iii']) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light&marks=0'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&theme=light&marks=0'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
     await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
     await P.evaluate(() => window.orbiflow.unfold.open(0));
@@ -82,7 +82,7 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
   // a tile with handles, and one that reaches the rim: their patterns end as they did (no such step, no such words)
   const none = [];
   for (const sig of ['oo', '23i']) {
-    await P.goto(baseFor() + '#k=' + sig + '&tab=surface&theme=light'); await P.reload();
+    await P.goto(baseFor() + '#k=' + sig + '&tab=surface&coat=plane&theme=light'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
     await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));
     await P.evaluate(() => window.orbiflow.unfold.open(0));

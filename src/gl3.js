@@ -917,7 +917,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.markInfo = names.info;
   S.expose = (to, from = null) => { S.view = to; probe = from; S.render(performance.now()); };
   /** The corners of the figure's mirrors (for the checks): the order of each, its colour, where it stands, and how large its bead is. */
-  S.cornersAt = () => names.corners(S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
+  S.cornersAt = () => names.corners(S.pose.named || S.pose, S.deco).flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
   S.viewBetween = (a, b, s) => {
     const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
     return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s) };
@@ -1137,7 +1137,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (perfHooks) perfHooks.startSpan(spanLabels);
     try {
       names.look(cam, rectW, rectH, start ? start.VP : null);
-      names.place(S.pose, S.deco, radius, shade, moving || smeared);
+      names.place(S.pose.named || S.pose, S.deco, radius, shade, moving || smeared);
       S.times.labelMs = performance.now() - tLabel0;
     } finally {
       if (perfHooks) perfHooks.endSpan(spanLabels, NOOP_GPU);

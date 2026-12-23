@@ -63,11 +63,11 @@ export function createSurfaceViews(deps) {
   /** ... and only while the print is on it. Unfold's sheet lies on the figure, whatever drawing it was opened from. */
   const coated = () => (bare() ? '' : coat());
   let paintedPose = null;
-  /** The figure painted, where it stands: the same middle and the same frame. */
+  /** The figure painted, where it stands: the same middle and the same frame. (named: the bare figure in it, which the marks of its cone points and corners stand by: gl3.js, paint) */
   function poseOfCoat(id) {
     const s = wornShape(getModel());
     if (!s) return null;
-    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: posedAs(id, s.centre, s.radius) };
+    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: s.sheet.pose } };
     return paintedPose.pose;
   }
   const { paint } = createSurfacePics({ stage, isDark, sigNow, surfaceKey });

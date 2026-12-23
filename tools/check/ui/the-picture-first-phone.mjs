@@ -124,9 +124,12 @@ section('the picture first: phone', async () => {
   //  has a play, reload, and full screen. I think I should still have the same, three buttons")
   ok(g.main === 'surface' && g.hint === '' && g.r3, 'the tab Surface puts the figure there, with the same round arrow in the row over it, where the pattern has its own; no line on it says how to turn it (his note of Sat 5 Dec 2026, 23:23), and none speaks of tapping', `("${g.hint}")`);
   {
+    // (the cone points are found on the bare figure: since Tue 22 Dec 2026 it wears a print, and is one sheet)
+    await P.evaluate(() => window.orbiflow.setPrint('plane')); await rest(P);
     const sp = await spikeAt(P, 0);
     if (sp) { await P.touchscreen.tap(sp[0], sp[1]); await waitFrames(P, 2); }
     ok(sp && (await state(P)).sel.length === 0 && !(await state(P)).dec, 'and a tap on a feature of the figure chooses nothing either');
+    await P.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(P);
     await P.tap('#dec'); await P.waitForFunction(() => window.orbiflow.state().dec === true); await waitFrames(P, 2);
     const says = () => P.evaluate(() => ({ figure: document.getElementById('hint3').innerText.trim(), line: document.getElementById('sub3').innerText.trim() }));
     const asks = await says();

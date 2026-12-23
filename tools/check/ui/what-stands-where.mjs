@@ -13,7 +13,7 @@ section('his notes of the evening of Thu 3 Dec 2026: what stands where', async (
     const b0 = await bar(P), p0 = await seen(P, '#print-pick');
     await P.tap('#tab-surface'); await rest(P);
     const b1 = await bar(P), p1 = await seen(P, '#print-pick'), z1 = await seen(P, '#unf-open');
-    ok(p0 && b0 === 'tabs print-pick views-key info-btn' && !p1 && b1 === 'tabs dec info-btn', 'a phone: the list of prints is in the bar while the pattern is the picture, and gone from it while the Surface is; the scissors are in it while the Surface is the picture, and gone from it while the pattern is', `(${b0} / ${b1})`);
+    ok(p0 && b0 === 'tabs print-pick views-key info-btn' && p1 && b1 === 'tabs print-pick dec info-btn', 'a phone: the list of prints is in the bar while the pattern is the picture, and while the Surface is (his note of Tue 22 Dec 2026, 12:23: "I don\'t see the pattern selector in the 3D view"); the scissors are in it while the Surface is the picture, and gone from it while the pattern is', `(${b0} / ${b1})`);
     await P.tap('#dec'); await rest(P);
     const z2 = await seen(P, '#unf-open'), d2 = (await state(P)).dec;
     await P.tap('#dec'); await rest(P);
@@ -26,10 +26,12 @@ section('his notes of the evening of Thu 3 Dec 2026: what stands where', async (
   { // (a desk: with the scissors on both pictures are on the screen, the pattern beside the Surface)
     const { ctx: dc, page: D } = await open({ viewport: { width: 1280, height: 900 } }, 'k=o33&tab=surface', true, true);
     await rest(D);
-    const p0 = await seen(D, '#print-pick'), z0 = await seen(D, '#unf-open'), small0 = await D.evaluate(() => getComputedStyle(document.querySelector('.slot-small')).visibility);
+    // (under the painted figure the small pane is there to be painted from, and is not seen: opacity 0, page.css)
+    const small = (pg) => pg.evaluate(() => { const cs = getComputedStyle(document.querySelector('.slot-small')); return cs.opacity === '0' ? 'hidden' : cs.visibility; });
+    const p0 = await seen(D, '#print-pick'), z0 = await seen(D, '#unf-open'), small0 = await small(D);
     await D.click('#dec'); await rest(D);
-    const p1 = await seen(D, '#print-pick'), z1 = await seen(D, '#unf-open'), small1 = await D.evaluate(() => getComputedStyle(document.querySelector('.slot-small')).visibility);
-    ok(!p0 && z0 && small0 === 'hidden' && p1 && !z1 && small1 === 'visible', 'a window 1280 px wide with the Surface as the picture: no list of prints, and the key of Unfold and Zip it up on the figure. With the scissors on the pattern is on the screen beside it, so its list of prints is in the bar, and that key is gone');
+    const p1 = await seen(D, '#print-pick'), z1 = await seen(D, '#unf-open'), small1 = await small(D);
+    ok(p0 && z0 && small0 === 'hidden' && p1 && !z1 && small1 === 'visible', 'a window 1280 px wide with the Surface as the picture: the list of prints (his note of Tue 22 Dec 2026, 12:23), and the key of Unfold and Zip it up on the figure. With the scissors on the pattern is on the screen beside it, the list stays in the bar, and that key is gone');
     await dc.close();
   }
   { const { ctx: ic, page: I } = await open({ viewport: { width: 1280, height: 900 } }, 'k=237&info=1', true, true);

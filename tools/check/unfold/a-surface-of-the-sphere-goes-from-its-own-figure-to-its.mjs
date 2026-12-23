@@ -3,7 +3,7 @@ import { here, section, errors, ok, waitFrames, baseFor, open, rest } from '../h
 import { gvCorner, gvNoUnfold } from '../helpers/gv-corner.mjs';
 
 section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality for some other shapes in the catalog"): a surface of the sphere goes from its own figure to its pattern on a globe with no jump: a ball with spikes, a kaleidoscope\'s piece of the sphere, a plate with a cone point', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=532&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=532&tab=surface&coat=plane', true, true);
   const err0 = errors.length;
   const us = () => P.evaluate(() => window.orbiflow.unfold.state());
   // [the signature, its key, how the first leg goes, how many tiles cover the globe]. A ball with three spikes becomes
@@ -54,7 +54,7 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
     }, shot);
   };
   for (const [sig, key, want, order] of CASES) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 3);
@@ -138,7 +138,7 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   ok(notes.length === 0, 'the question mark\'s note speaks of a sheet of the sphere, matching arrows on a cross-cap, or a piece of it with a mirror along its edge (half the sphere has one side and no corner: no polygon), and of a globe, and nowhere of a flat surface, the hyperbolic plane or the Poincaré disc', notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern; Escape shuts the view
-  await P.goto(baseFor() + '#k=532&tab=surface'); await P.reload();
+  await P.goto(baseFor() + '#k=532&tab=surface&coat=plane'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
@@ -155,7 +155,7 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
     'on 532 the key is in the Surface\'s corner; pressed, the pillow unfolds by itself to its tile on the globe, and a screen reader is told so (no "flat tile"); the key on once more, and its sixty copies cover the globe, and the address says so; Escape shuts the view',
     `("${words.cap}" "${words.rail}"; key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies; ${addr}; open after Escape: ${t3.open})`);
   // The press that used to do nothing. Keep his Peirce chart, Clocks and turned eye.
-  await P.goto(baseFor() + '#k=x&chart=peirce&print=clocks&tab=surface&eye=0.911_-0.206_1_0.686'); await P.reload();
+  await P.goto(baseFor() + '#k=x&chart=peirce&print=clocks&tab=surface&coat=plane&eye=0.911_-0.206_1_0.686'); await P.reload();
   await P.waitForFunction(() => window.orbiflow?.state && !window.orbiflow.state().moving);
   await P.click('#unf-open');
   await P.waitForFunction(() => window.orbiflow.unfold.state().playing);
@@ -164,7 +164,7 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   ok(x.id === 's:x' && x.open && x.lead === 'projective' && x.copies === 2 && /chart=peirce/.test(xAddr) && /print=clocks/.test(xAddr) && /eye=0.911_/.test(xAddr) && !(await us()).open,
     'on × a press starts the projective unfolding and Escape returns to the turned Surface with Peirce and Clocks', xAddr);
   // The bare sphere has no symmetry to unfold. A link must leave the view shut.
-  await P.goto(baseFor() + '#k=1&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=1&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const q = await gvCorner(P), why = await P.evaluate(() => window.orbiflow.state().unfoldWhy);
   ok(why === 'No symmetry to unfold' && gvNoUnfold(q, why, true) && q.key === null && q.shut && !(await us()).open, 'the bare sphere has no Unfold, on the key or as a switch, and an address cannot open its unfolding', `${why} (the key: ${q.unf ? q.kind : 'none'})`);

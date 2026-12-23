@@ -84,6 +84,10 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
       await pickPrint(page, 'quotient'); await page.waitForFunction(() => window.orbiflow.state().print === 'quotient'); await rest(page);
     }
 
+    // (a cone point and a corner in sight have the sign of their order beside them on the painted figure too, as on the bare one, print by print)
+    const signs = () => page.evaluate(() => [...document.querySelectorAll('#labels3 .fig-label')].filter((e) => e.style.visibility !== 'hidden' && e.querySelector('svg') && e.getClientRects().length).length), few = [];
+    for (const sig of ['o2223', '*532', '532', '2*22', '*23i']) { await type(page, sig); const on = await signs(); await page.evaluate(() => window.orbiflow.setPrint('plane')); await rest(page); await waitFrames(page, 4); const off = await signs(); await page.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(page); if (!(off > 0 && on === off)) few.push(`${sig}: ${on} painted, ${off} bare`); }
+    ok(!few.length, 'the signs of the orders stand by the cone points and the corners of the painted figure, as many as of the bare one', few.join(' | '));
     // (the scissors cut the page's own figure: it stands bare for them, with its names, and a tap on a cone point chooses it; put away, it wears a print again: the Pebbles of the cut, which stay for a look, his note of Mon 14 Dec, 10:03)
     await type(page, 'o2223');
     await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page); await waitFrames(page, 6);

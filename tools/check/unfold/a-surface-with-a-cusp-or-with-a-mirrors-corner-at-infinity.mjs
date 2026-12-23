@@ -2,7 +2,7 @@ import { section, errors, ok, waitFrames, baseFor, open } from '../harness.mjs';
 import { gvCorner, gvNoUnfold } from '../helpers/gv-corner.mjs';
 
 section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces with infinities like 23i"): a surface with a cusp, or with a mirror\'s corner at infinity, goes from its own figure to its pattern, its needle to the rim of the disc', async () => {
-  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=23i&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 } }, 'k=23i&tab=surface&coat=plane', true, true);
   const err0 = errors.length;
   const us = () => P.evaluate(() => window.orbiflow.unfold.state());
   // [the signature, its key, how the first leg goes, has it a cusp (a motion round it) or only a mirror's corner at infinity]
@@ -26,7 +26,7 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
     }, shot);
   };
   for (const [sig, key, want, cusp] of CASES) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 40000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -78,7 +78,7 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
   const cat = await P.evaluate(() => window.orbiflow.famous.tree().entries.map((e) => e.ascii).filter((a) => typeof a === 'string' && a.includes('i')));
   const swept = [], off = [], wrong = [];
   for (const sig of [...new Set(cat)]) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=1'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }).catch(() => null);
     const st = await P.evaluate(() => ({ kind: window.orbiflow.state().kind, key: window.orbiflow.state().unfold }));
     const frieze = st.kind === 'E', due = frieze || st.kind === 'H';
@@ -93,7 +93,7 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
     `(${wrong.length ? 'not: ' + wrong.join('; ') : `${swept.length} unfold: ${swept.join(', ')}; no key: ${off.join(' ')}`})`);
 
   // -- the key itself on 23∞: pressed, the pillow unfolds by itself to its tile; once more, to its pattern; Escape shuts the view
-  await P.goto(baseFor() + '#k=23i&tab=surface'); await P.reload();
+  await P.goto(baseFor() + '#k=23i&tab=surface&coat=plane'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
@@ -108,13 +108,13 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
     'on 23∞ the key is in the Surface\'s corner; pressed, the pillow unfolds by itself to its flat tile, whose needle runs to the rim; the key on once more, and its copies make the pattern, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies; ${addr}; open after Escape: ${t3.open})`);
   // -- a compact surface's note has no word of infinity; a handle or a funnel beside the cusp has no key
-  await P.goto(baseFor() + '#k=237&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=237&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
   const plain = await P.evaluate(() => ({ far: document.getElementById('unfview').dataset.far, note: [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim()) }));
   const none = [];
   { const WANT_GONE = new Set();
   for (const sig of ['o*23i', 'o**23i']) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=0.5'); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&coat=plane&unf=0.5'); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
     const q = await gvCorner(P);
     // (his note of Fri 11 Dec 2026, 20:38, on •: "clicking the folding button says no symmetry to unfold. In such cases, you can just hide the folding button": a surface that can never be unfolded has no key; one whose unfolding is not made yet has it gray)

@@ -88,11 +88,11 @@ section('on the shape every corner of a mirror that one sees has the sign of its
     }
   };
   {
-    const { ctx: xc, page: P } = await open({ ...contextOf(ipad), colorScheme: 'dark' }, 'k=532&tab=surface&print=commas', true, true);
+    const { ctx: xc, page: P } = await open({ ...contextOf(ipad), colorScheme: 'dark' }, 'k=532&tab=surface&coat=plane&print=commas', true, true);
     const bad = [], tally = { seen: 0, hid: 0, half: 0, far: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
     let done = 0;
     for (const sig of [...LIST, '*iii', '*iiii', '*iiiii', '*i*i', '*ix', '3*i', '2*ii', '*i|*', '*2|*i|*']) {
-      await toFigure(P, sig);
+      await toFigure(P, sig, '&coat=plane');
       if (LIST.includes(sig)) { for (const [eye, x] of Object.entries(await read(P, EYES))) judge(sig, eye, x, bad, tally); done++; }
       await names(P, sig, wrong, named);
     }
@@ -105,13 +105,13 @@ section('on the shape every corner of a mirror that one sees has the sign of its
     // the names of the ones whose ends run out at its edge)
     const bad = [], said = [], tally = { seen: 0, hid: 0, half: 0, far: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
     for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
-      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas&theme=' + colorScheme, true, true);
+      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&coat=plane&print=commas&theme=' + colorScheme, true, true);
       if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
       for (const sig of ['*642', '*532', '*22', '3*3', '33*23', '*23*4', '*23x', '*5.', '*22i', 'f*23', '*23i']) {
-        await toFigure(P, sig);
+        await toFigure(P, sig, '&coat=plane');
         judge(sig, `${device.name}, ${colorScheme}`, (await read(P, { home: null })).home, bad, tally);
       }
-      if (device.id === 'pixel-10' && colorScheme === 'dark') for (const sig of ['*iiii', '*iiiiii', '*2i2i', '*i*i', '*23*i', '*i|*|*', '*22i2i', '*2223']) { await toFigure(P, sig); await names(P, sig, wrong, named); }
+      if (device.id === 'pixel-10' && colorScheme === 'dark') for (const sig of ['*iiii', '*iiiiii', '*2i2i', '*i*i', '*23*i', '*i|*|*', '*22i2i', '*2223']) { await toFigure(P, sig, '&coat=plane'); await names(P, sig, wrong, named); }
       await xc.close();
     }
     ok(wrong.length === 0 && named.names >= 25, 'at the phone\'s size too each name is whole in the box, the one past an end that runs out at its upper edge among them', wrong.length ? `${wrong.length} wrong: ${wrong.slice(0, 6).join('; ')}` : `(${named.names} names)`);
