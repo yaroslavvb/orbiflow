@@ -306,5 +306,6 @@ export const FILES = [
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
   'fluid/the-jets-fluid-and-its-film-meet-with-no-cut.mjs',
+  'pane/the-ball-on-lees-triangle-and-mercators-strip.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
