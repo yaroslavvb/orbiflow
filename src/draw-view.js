@@ -39,7 +39,7 @@ import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
 import { carrier } from './chart-carrier.js';
 import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
-import { peirceVisibleTiles, PEIRCE_TILE } from './sphere-chart.js';
+import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { fixPoint, dist } from './draw-geom.js';
 import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
@@ -251,7 +251,7 @@ export function createDrawView(deps) {
     measure(items, rev);
     walk(gr, C, W, H);
     const { peirce } = C, N = set.N || 1, loop = !!(tc && tc.m > 1);
-    const seen = poleSeen(gr, items), square = peirce ? peirceVisibleTiles(peirce, 3.2 * (PEIRCE_TILE / 2)) : null;
+    const seen = poleSeen(gr, items), square = peirce ? sheetCopies(peirce, sheetOf(peirce.chartId).span) : null;
     state.last.copies = copies.length; state.last.ms = nowMs() - t1;
     // (`arcs`: every chart of the hyperbolic plane here shows a stretch as an arc of half a circle at most, the disc
     // and the half-plane, or straight, Klein's: what refine() goes by for a stretch that is off the picture or flat)

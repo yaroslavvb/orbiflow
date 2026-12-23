@@ -246,6 +246,9 @@ html.no-topline .fps-row { display: none; }
 @media (min-width: 600px) and (max-height: 560px) {
   .views-note { --views-flip: down; left: auto; right: 6px; top: calc(100% + 6px); bottom: auto; width: min(224px, calc(100% - 12px)); padding: 5px; }
   .views-note[data-drop="up"] { top: auto; bottom: calc(100% + 6px); }
+  /* (a phone on its side has room under its keys for six rows of 40 px, and for five and a half of 44) */
+  .views-note[data-many="1"] .views-rows { gap: 1px; }
+  .views-note[data-many="1"] .views-row { min-height: 40px; padding-top: 3px; padding-bottom: 3px; }
 }
 @media (max-width: 599px) {
   /* (on a phone the list is a drawer of the page, or on the compact page it lies over what is under the bar; where the
@@ -255,6 +258,15 @@ html.no-topline .fps-row { display: none; }
   .views-note[data-drop="up"] { top: auto; bottom: calc(100% + 6px); }
   .views-note:not([data-form="list"]) { padding: 8px 10px; }
   .views-note:not([data-form="list"]) .views-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 0; }
+  /* (six views in two columns of three, down the one and then down the other, where one column has no room:
+     page-views.js. The row in front is told by its ground and its drawing's rim, as it is in one column) */
+  .views-note[data-cols="2"] .views-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 4px; }
+  .views-note[data-cols="2"] .views-row { padding: 5px 6px; gap: 8px; }
+  .views-note[data-cols="2"] .views-name { font-size: 14px; }
+  .views-note[data-cols="2"] .views-chk { display: none; }
+  /* (and where two have none: six drawings in a row leave a narrow phone no room beside them for a name, and it stands
+     under them, whichever it is) */
+  @media (max-width: 430px) { .views-note[data-many="1"]:not([data-form="list"]) .views-in { grid-template-columns: minmax(0, 1fr); row-gap: 5px; } }
   .views-note:not([data-form="list"]) .views-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .views-note:not([data-form="list"]) .views-rows { flex-direction: row; gap: 6px; }
   .views-note:not([data-form="list"]) .views-row { position: relative; width: 44px; height: 44px; min-height: 44px; padding: 0; align-items: center; justify-content: center; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); }
@@ -466,7 +478,7 @@ html.no-topline .fps-row { display: none; }
 .ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on { visibility: hidden; }
 .chart-store { display: none !important; }
 .chart-cycle .ic-chart { display: none; }
-.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="equi"] .ic-equi, .chart-cycle[data-chart="log"] .ic-log, .chart-cycle[data-chart="area"] .ic-area, .chart-cycle[data-chart="soft"] .ic-soft, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
+.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="equi"] .ic-equi, .chart-cycle[data-chart="log"] .ic-log, .chart-cycle[data-chart="area"] .ic-area, .chart-cycle[data-chart="soft"] .ic-soft, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="lee"] .ic-lee, .chart-cycle[data-chart="mercator"] .ic-mercator, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-plane { display: none; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-strip { display: block; }
 .ctrl-bar:not([data-kind="H"]):not([data-kind="S"]):not([data-kind="E"]) .chart-cycle { display: none; }

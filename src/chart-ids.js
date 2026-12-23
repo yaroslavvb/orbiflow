@@ -9,4 +9,4 @@ export const RADIAL_ID = 5;
 /** The flat plane's. */
 export const PLANE_ID = 0, PROJ_ID = 1, RIEMANN_ID = 2, RING_ID = 3;
 /** The sphere's. */
-export const GLOBE_ID = 0, STEREO_ID = 1, PEIRCE_ID = 2, PROJDISC_ID = 3, LAMBERT_ID = 4;
+export const GLOBE_ID = 0, STEREO_ID = 1, PEIRCE_ID = 2, PROJDISC_ID = 3, LAMBERT_ID = 4, LEE_ID = 5, MERCATOR_ID = 6;

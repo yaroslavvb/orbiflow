@@ -3,7 +3,7 @@
 // in chart.js, sphere-chart.js and euclid-chart.js.
 
 import { deepProjectInto } from './hyp-deep-zoom.js';
-import { projectSphereInto } from './sphere-chart.js';
+import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
@@ -120,7 +120,7 @@ export function carrier(disc, kind) {
         put: (P, x, out) => { at(P, x); out[2] = R; out[3] = t[2]; if (t[2] < 0) return hide(out, cx, cy, R, t[0], t[1]); out[0] = cx + R * t[0]; out[1] = cy - R * t[1]; return 1; },
       };
     }
-    if (chart === 'peirce') {
+    if (isSheetChart(chart)) {
       return { ...base, pieces: true, peirce: G, put: (P, x, out) => { at(P, x); projectSphereInto(G, t, out); out[3] = 1; return fine(out) ? 1 : 0; } };
     }
     if (chart === 'projdisc') {

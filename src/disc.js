@@ -15,7 +15,7 @@
 
 import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
-import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
+import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND, ringOuterPx } from './euclid-rosette.js';
 import { createEuclidDrawer } from './euclid-draw.js';
@@ -544,14 +544,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * Where a point of the picture is drawn, in css pixels of the canvas: [x, y]. Null where the chart does not show
    * it (the far side of a globe). The other way round from toPoint. (tc-over.js draws a generator over the picture.)
    */
-  D.toScreen = (p) => {
+  D.toScreen = (p, near = null) => {
     ensureSize();
     if (D.kind === 'B' || !p) return null;
     let out;
     if (D.kind === 'H') out = project(geom(), p);
     else if (D.kind === 'S') {
       if ((D.sphereChart === 'globe' || D.sphereChart === 'projdisc') && p[2] < 0) return null;
-      out = projectSphere(sphereGeom(), p);
+      const Gs = sphereGeom();
+      // (a sheet shows the ball over and over: the copy nearest to the middle of the picture, or to `near`. It was the
+      // one of the square the page opens on, wherever a hand had slid the sheet since)
+      if (isSheetChart(Gs.chartId)) { out = sheetScreen(Gs, p, near); if (!out) return null; } else out = projectSphere(Gs, p);
     }
     else if (D.kind === 'E' && D.euclidChart !== 'plane') out = projectEuclid(D.euclidGeom(), p);
     else out = [cx + p[0] * D.scaleE, cy - p[1] * D.scaleE];
@@ -1733,7 +1736,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { dark, ground, ink, edge } = themePalette(o);
     return !!chainGL.warmSphereMarks({
       o: { ...o, ground, edge, ink, mirrorInk: o.mirrorInk || mirrorInk(dark, false) },
-      canonScene: o.sphereCanonScene,
+      canonScene: o.sphereCanonScene, viewS: o.sphereView || (o.scene && o.scene.view) || null,
       W, H, dpr, Rpx, RpxBase,
       sphereChart: D.sphereChart,
       peircePan: o.peircePan || D.peircePan,

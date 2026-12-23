@@ -7,6 +7,7 @@ import { SCREEN_TO_QPIC_GLSL } from './fluid-shaders-display.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, SPHERE_PEIRCE_PROJ_GLSL, sphereChartScreenGLSL } from './fluid-sphere-shaders.js';
+import { SHEET_AT_GLSL } from './sphere-chart.js';
 
 /** How the three directions end: the flow at the pixel (vScr, in pixels) as a direction, and how fast it is (spd, where it is). */
 const DIRECTION_GLSL = `
@@ -168,7 +169,7 @@ uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform mat3 uPicToDom;
 out vec4 o;
-` + PEIRCE_GLSL + PEIRCE_LUT_GLSL + `
+` + PEIRCE_GLSL + PEIRCE_LUT_GLSL + SHEET_AT_GLSL + `
 bool screenToS2Vel(vec2 pos, out vec3 pScreen) {
   pScreen = vec3(0.0, 0.0, 1.0);
   if (uSphereChart == 0 || uSphereChart == 3 || uSphereChart == 4) {

@@ -6,7 +6,7 @@
 import { QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
-import { PEIRCE_GLSL } from './sphere-chart.js';
+import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
 import { sphereChartScreenGLSL } from './fluid-sphere-display-shaders.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-cube.js';
 import { ZOOM_SPLAT_INK_GLSL } from './stream-ink.js';
@@ -302,7 +302,7 @@ uniform float uChildDyeRes;
 uniform int uFilter;
 uniform float uSimTime;
 out vec4 o;
-` + PEIRCE_GLSL + SHADE_FLUID_GLSL + sampleWindowInkGLSL(
+` + PEIRCE_GLSL + SHEET_GLSL + SHADE_FLUID_GLSL + sampleWindowInkGLSL(
   'sampleSphereChildCrisp', 'float mag, float ppt, float simTime',
   'res > 512.5 ? mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt)) : mix(0.0, 0.28, smoothstep(1.2, 2.5, ppt))', fineEddiesGLSL('res'),
 ) + `void main() {
@@ -315,7 +315,7 @@ out vec4 o;
   vec3 pScreen;
 ` + sphereChartScreenGLSL(`
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-    pScreen = peirceToS2(baseZ - uPeircePan);`) + `
+    pScreen = uSphereChart >= 5 ? sheetToS2(uSphereChart, baseZ - uPeircePan) : peirceToS2(baseZ - uPeircePan);`) + `
   vec3 pWorld = normalize(uPicToDom * pScreen);
   vec3 qLocal = uBInv * pWorld;
   if (qLocal.z <= -0.5) discard;

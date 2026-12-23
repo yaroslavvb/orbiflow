@@ -5,7 +5,7 @@
 //   horoUp(angle, sense)             the half-plane's horocycles about its own point at infinity: level on the screen
 
 import { isHalfPlane } from './plan-pattern.js';
-import { PEIRCE_PERIOD, PEIRCE_TILE } from './sphere-chart.js';
+import { sheetOf } from './sphere-chart.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
 import { pickDir } from './play-path.js';
 import { reversed, inSenseOf, lineAt, flowAt } from './play-keep.js';
@@ -64,7 +64,7 @@ export function createWayAngle({ deps, view, weaves, picks }) {
 
   function onSphere(deg, ux, uy) {
     if (!view.onMap()) return { axis: [-uy, ux, 0], len: 2 * Math.PI };
-    return { t: [ux, uy], len: deg % 90 === 0 ? PEIRCE_PERIOD : deg % 45 === 0 ? PEIRCE_TILE * Math.SQRT2 : 0, pan: true };
+    return { ...sheetOf(deps.getSphereChart()).lap(deg, ux, uy), pan: true };
   }
 
   function onPlane(m, deg, ux, uy, baseLine) {

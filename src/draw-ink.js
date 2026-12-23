@@ -1,8 +1,7 @@
 // draw-ink.js — the ink of a frame of Draw: a run of points of the piece carried to the screen through a copy, and laid from
 // there as a line, a dot or a wedge, into paths for a canvas or into stretches for the graphics chip (draw-prims-gl.js).
 
-import { peirceOf } from './peirce-table.js';
-import { peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
+import { sheetHand } from './peirce-table.js';
 import { midPoint } from './draw-geom.js';
 import { createOutline } from './draw-outline.js';
 import { byColour } from './draw-prims-gl.js';
@@ -34,7 +33,7 @@ export function createDrawInk() {
   const grow = () => { const k = 2 * X.length, x = new Float32Array(k), y = new Float32Array(k), s = new Float32Array(k), o = new Uint8Array(k); x.set(X); y.set(Y); s.set(S); o.set(OK); X = x; Y = y; S = s; OK = o; };
   const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
   // (the frame, as begin sets it: what it is drawn from, its carrier, whether that bends a stretch, Peirce's square, how far the drawing reaches)
-  let P = null, C = null, bend = true, peirceG = null, reach = 0;
+  let P = null, C = null, bend = true, peirceG = null, sheet = null, reach = 0;
   // (the picture's width and height where a run's places are the picture's own and a stretch is an arc of half a
   // circle at most, or straight: see refine. 0: not known to be so.)
   let offW = 0, offH = 0;
@@ -46,8 +45,8 @@ export function createDrawInk() {
       // (its place from the Clocks' table of the square, and how large things are there from the chart's own
       // formula: the map itself, an elliptic integral for every point, took a third of a frame's time)
       C.space(PM, x, q3);
-      peirceOf(q3, zb);
-      const k = peirceG.S * peirceConformalScale(q3), ok = zb[0] === zb[0] && zb[1] === zb[1] && k === k ? 1 : 0;
+      sheet.of(q3, zb);
+      const k = peirceG.S * sheet.scaleAt(q3), ok = zb[0] === zb[0] && zb[1] === zb[1] && k === k ? 1 : 0;
       push(zb[0], zb[1], ok ? k : 0, ok);
       return ok === 1;
     }
@@ -85,7 +84,7 @@ export function createDrawInk() {
     // (how long the stretch is on the screen; in Peirce's square the run holds places of the square's own plane.
     // A stretch the chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
-    if (!(d > SUB_PX && d < (peirceG ? 0.3 * peirceG.S * PEIRCE_TILE : 4000))) return;
+    if (!(d > SUB_PX && d < (peirceG ? peirceG.S * sheet.far : 4000))) return;
     if (offW > 0) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
@@ -333,7 +332,7 @@ export function createDrawInk() {
       // (the tiles of the square that show this run, and no others: the list of tiles is made with room to spare, three
       // dozen at a laptop's size, and a run stands in one or two of them. Laid in all of them, 120 copies of three
       // things took 36 ms a frame.)
-      const G = pr.peirce, far = 0.3 * G.S * PEIRCE_TILE;
+      const G = pr.peirce, far = G.S * sheetHand(G.chartId).far;
       let lox = Infinity, hix = -Infinity, loy = Infinity, hiy = -Infinity, big = 0;
       for (let i = 0; i < nRun; i++) if (OK[i]) {
         if (X[i] < lox) lox = X[i]; if (X[i] > hix) hix = X[i];
@@ -344,7 +343,7 @@ export function createDrawInk() {
       // (how far beyond its places a line's width or a ball reaches, in pixels)
       const room = 3 + 0.5 * wideNow * big, x0 = G.S * lox - room, x1 = G.S * hix + room, y0 = G.S * loy - room, y1 = G.S * hiy + room;
       for (const tl of pr.tiles) {
-        const sg = tl.even ? 1 : -1, bx = G.cx + G.S * (tl.m * PEIRCE_TILE + G.ox), by = G.cy - G.S * (tl.n * PEIRCE_TILE + G.oy);
+        const sg = tl.s, bx = G.cx + G.S * (tl.u + G.ox), by = G.cy - G.S * (tl.v + G.oy);
         // (x goes to sg x + bx, y to −sg y + by)
         if (sg > 0 ? (bx + x1 < 0 || bx + x0 > pr.W || by - y0 < 0 || by - y1 > pr.H) : (bx - x0 < 0 || bx - x1 > pr.W || by + y1 < 0 || by + y0 > pr.H)) continue;
         f(sg * G.S, bx, -sg * G.S, by, far);
@@ -356,7 +355,7 @@ export function createDrawInk() {
   }
 
   function begin(pr, wide, far, into) {
-    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
+    P = pr; C = pr.C; bend = !C.rigid; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
     offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
     wideNow = wide; reach = far; sink = into; prims = 0; balls = 0;
   }

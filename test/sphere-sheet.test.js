@@ -1,0 +1,257 @@
+// The two flat maps of the ball of his note of Sat 12 Dec 2026, 21:42 ("I kind of like the Pierce Quincuncial. Maybe add
+// a couple of other flat visualizations which, lay out the three-dimensional ball onto a sphere, onto a plane"): Lee's
+// triangle and Mercator's strip (src/sphere-sheet.js), and what the page asks of every sheet that covers the plane with
+// the ball, Peirce's square among them (src/sphere-chart.js, sheetOf).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LEE, MERCATOR, LEE_IN, LEE_SIDE, MERC_SLIDE, leeToS2, s2ToLee, s2ToLeeQuick, leeScale, mercToS2, s2ToMerc, mercScale,
+} from '../src/sphere-sheet.js';
+import {
+  SPHERE_CHARTS, SPHERE_CHART_IDS, SPHERE_CHART_NAMES, sheetOf, isSheetChart, sheetCopies, sheetNear, sheetStep, sheetLift, sheetScreen, onKnot,
+  wrapSheetPan, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, peirceVisibleTiles, peirceLiftCurve, PEIRCE_TILE, PEIRCE_PERIOD, PEIRCE_K,
+} from '../src/sphere-chart.js';
+import { standSphere, standOf, homeTokenSphere, panPeirce, recentreSphere } from '../src/sphere.js';
+import { makeModel, decode, viewToken, recentre } from '../src/model.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
+
+let seed = 20261213;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const onBall = () => { const z = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; };
+const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0));
+const SHEETS = SPHERE_CHARTS.filter(isSheetChart);
+// (a point of the plane: on Mercator's strip as far up and down as a screen shows)
+const onPlane = (T) => [(rnd() - 0.5) * 40, (rnd() - 0.5) * (T === MERCATOR ? 10 : 40)];
+
+test('the sheets are Peirce\'s square, Lee\'s triangle and Mercator\'s strip, each with a number, a name and the whole of what a painter asks', () => {
+  assert.deepEqual(SHEETS, ['peirce', 'lee', 'mercator']);
+  for (const c of SHEETS) {
+    const T = sheetOf(c);
+    assert.equal(sheetOf(SPHERE_CHART_IDS[c]), T, `${c}: by its number too`);
+    assert.equal(T.name, c);
+    assert.ok(SPHERE_CHART_NAMES[c].length > 3);
+    for (const f of ['toBall', 'fromBall', 'scaleAt', 'at', 'near', 'wrap']) assert.equal(typeof T[f], 'function', `${c}.${f}`);
+    for (const f of ['evenScale', 'reach', 'span', 'play']) assert.ok(T[f] > 0, `${c}.${f}`);
+  }
+  for (const c of ['globe', 'stereo', 'projdisc', 'lambert']) assert.equal(sheetOf(c), null, c);
+});
+
+test('round trip, plane to ball to plane and ball to plane to ball, to 1e-9, on the first copy and forty units away', () => {
+  for (const c of ['lee', 'mercator']) {
+    const T = sheetOf(c);
+    let worst = 0;
+    for (let i = 0; i < 4000; i++) {
+      const Z = onPlane(T), p = T.toBall(...Z), N = sheetNear(c, Z, p);
+      worst = Math.max(worst, Math.hypot(N[0] - Z[0], N[1] - Z[1]) / (T === MERCATOR ? Math.cosh(Z[1]) : 1));
+      const q = onBall(), back = T.toBall(...T.fromBall(q, [0, 0]));
+      worst = Math.max(worst, gap(q, back));
+      assert.ok(Math.abs(Math.hypot(...p) - 1) < 1e-12);
+    }
+    assert.ok(worst < 1e-9, `${c}: ${worst}`);
+  }
+});
+
+test('conformal, and turned as the ball is: the two ways of the plane go off at a right angle and at one length, which is what the scale says', () => {
+  const h = 1e-5;
+  for (const [c, scale] of [['lee', leeScale], ['mercator', mercScale]]) {
+    const T = sheetOf(c);
+    for (let i = 0; i < 2000; i++) {
+      const [u, v] = onPlane(T), p = T.toBall(u, v);
+      const d = (a, b) => a.map((x, k) => (x - b[k]) / (2 * h)), X = d(T.toBall(u + h, v), T.toBall(u - h, v)), Y = d(T.toBall(u, v + h), T.toBall(u, v - h));
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], E = dot(X, X), F = dot(X, Y), G = dot(Y, Y), s = scale(p, 1e-12);
+      assert.ok(Math.abs(E - G) < 1e-7 && Math.abs(F) < 1e-7, `${c} at ${u}, ${v}: ${E}, ${F}, ${G}`);
+      assert.ok(Math.abs(E * s * s - 1) < 1e-4, `${c}: the scale ${s} against ${1 / Math.sqrt(E)}`);
+      const turn = dot([X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]], p);
+      assert.ok(turn > 0, `${c}: not turned over`);
+    }
+  }
+});
+
+test('Lee\'s triangle: the ball in one triangle that stands in the middle, its corners one point, the point in front half way up', () => {
+  const p = (u, v) => leeToS2(u, v), same = (a, b) => assert.ok(gap(a, b) < 1e-12, `${a} against ${b}`);
+  same(p(0, 0), [0, 0, 1]);
+  const corners = [[0, 1.5 * LEE_IN], [LEE_SIDE / 2, -1.5 * LEE_IN], [-LEE_SIDE / 2, -1.5 * LEE_IN]].map((z) => p(...z));
+  same(corners[0], corners[1]); same(corners[0], corners[2]);
+  assert.ok(Math.abs(LEE_SIDE * Math.sqrt(3) / 2 - 3 * LEE_IN) < 1e-12, 'equilateral');
+  for (let i = 0; i < 4000; i++) {
+    const [u, v] = s2ToLee(onBall());
+    assert.ok(v >= -1.5 * LEE_IN - 1e-9 && (v - 1.5 * LEE_IN) * 0.5 + Math.abs(u) * Math.sqrt(3) / 2 <= 1e-9, `(${u}, ${v}) is outside the triangle`);
+  }
+  // (the four knots are the corners of a regular tetrahedron)
+  for (const a of LEE.knots) for (const b of LEE.knots) if (a !== b) assert.ok(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + 1 / 3) < 1e-12);
+});
+
+test('the plane\'s own turns and slides that are nothing to the ball: the periods of each sheet, and on Lee\'s a half turn about every knot', () => {
+  for (const c of SHEETS) {
+    const T = sheetOf(c);
+    for (let k = 0; k < 400; k++) {
+      const [u, v] = onPlane(T), p = T.toBall(u, v), i = Math.round((rnd() - 0.5) * 6), j = Math.round((rnd() - 0.5) * 6), [x, y] = T.at(i, j);
+      assert.ok(gap(p, T.toBall(u + x, v + y)) < 1e-9, `${c}: period ${i}, ${j}`);
+      if (T.half) assert.ok(gap(p, T.toBall(T.half[0] - u + x, T.half[1] - v + y)) < 1e-9, `${c}: half turn ${i}, ${j}`);
+      assert.deepEqual(T.near(x + 0.1, y - 0.1).map((n) => n + 0), [i, c === 'mercator' ? 0 : j].map((n) => n + 0), `${c}: the nearest period`);
+      // (a slide is brought back by a period, and the way between two slides never goes round by one)
+      const w = wrapSheetPan(c, u, v);
+      if (c !== 'mercator') assert.ok(gap(T.toBall(0.2 - w[0], 0.1 - w[1]), T.toBall(0.2 - u, 0.1 - v)) < 1e-9, `${c}: the same slide`);
+      const s = sheetStep(c, w, wrapSheetPan(c, w[0] + 0.3, w[1] - (c === 'mercator' ? 0 : 0.2)));
+      assert.ok(Math.abs(s[0] - 0.3) < 1e-9 && Math.abs(s[1] + (c === 'mercator' ? 0 : 0.2)) < 1e-9, `${c}: a step of 0.3, -0.2 reads ${s}`);
+    }
+    assert.ok(gap(T.toBall(0.4, 0.3), T.toBall(0.4 + T.play, 0.3)) < 1e-9, `${c}: Play comes round after one period`);
+  }
+});
+
+test('no point of the plane and none of the ball gives a number that is none: at the knots, at the poles, far away', () => {
+  for (const c of SHEETS) {
+    const T = sheetOf(c);
+    for (const k of T.knots) {
+      for (const e of [0, 1e-12, 1e-7, 1e-3]) {
+        const q = [k[0] + e, k[1] - e, k[2] + 0.5 * e], l = Math.hypot(...q), p = q.map((x) => x / l), Z = T.fromBall(p, [0, 0]);
+        assert.ok(Z.every(Number.isFinite) && Number.isFinite(T.scaleAt(p)) && T.scaleAt(p) > 1, `${c}: ${Z}`);
+        assert.ok(gap(T.toBall(...Z), p) < 2e-6, `${c}: back at a knot`);
+      }
+      assert.ok(onKnot(c, k)); assert.ok(!onKnot(c, T.toBall(0.3, 0.2)));
+    }
+    for (const Z of [[1e6, 1e6], [-1e6, 3], [0, 1e9], [0, -1e9], [5, 700]]) assert.ok(T.toBall(...Z).every(Number.isFinite), `${c}: ${Z}`);
+  }
+  assert.deepEqual(s2ToMerc([0, 1, 0]).map(Math.sign), [0, 1]); assert.deepEqual(s2ToMerc([0, -1, 0]).map(Math.sign), [0, -1]);
+});
+
+test('Lee\'s table, for a ball that turns: within 1e-4 of a unit of the map itself, a hundredth of a pixel on every screen', () => {
+  let worst = 0;
+  for (let i = 0; i < 30000; i++) { const p = onBall(), a = s2ToLee(p, [0, 0]), b = s2ToLeeQuick(p, [0, 0]); worst = Math.max(worst, Math.hypot(a[0] - b[0], a[1] - b[1])); }
+  assert.ok(worst < 1e-4, String(worst));
+});
+
+test('the copies of a sheet in sight: none is missed where the sheet is slid, zoomed out or on a tall window, and Peirce\'s are its tiles', () => {
+  for (const c of SHEETS) {
+    for (const [W, H] of [[1376, 894], [421, 421], [300, 700]]) for (const z of [0.5, 1, 3]) for (let k = 0; k < 4; k++) {
+      const T = sheetOf(c), G = sphereChartGeom(c, W, H, T.wrap(...onPlane(T)), z), copies = sheetCopies(G, T.reach);
+      for (let i = 0; i < 40; i++) {
+        const x = rnd() * W, y = rnd() * H, at = unprojectSphere(G, x, y);
+        if (c === 'mercator' && Math.abs(at.z[1]) > 13) continue;
+        const Z = T.fromBall(at.p, [0, 0]);
+        assert.ok(copies.some((t) => Math.hypot(t.s * Z[0] + t.u - at.z[0], t.s * Z[1] + t.v - at.z[1]) < 1e-5), `${c} ${W}x${H} zoom ${z}: no copy at ${at.z}`);
+      }
+    }
+  }
+  const G = sphereChartGeom('peirce', 900, 700, [0.4, -1.1], 1), A = peirceVisibleTiles(G, PEIRCE_K), B = sheetCopies(G, PEIRCE_K);
+  assert.deepEqual(B, A.map((t) => ({ s: t.even ? 1 : -1, u: t.m * PEIRCE_TILE, v: t.n * PEIRCE_TILE, even: t.even })));
+});
+
+test('a line of the ball goes onto a sheet without a break, and comes back: shut, after two laps round a knot, or a period away', () => {
+  const circle = (a, th, n = 96) => {
+    const u = Math.abs(a[2]) < 0.9 ? [-a[1], a[0], 0] : [0, a[2], -a[1]], l = Math.hypot(...u), e = u.map((x) => x / l), f = [a[1] * e[2] - a[2] * e[1], a[2] * e[0] - a[0] * e[2], a[0] * e[1] - a[1] * e[0]];
+    return Array.from({ length: n }, (_, k) => { const t = 2 * Math.PI * k / n, c = Math.cos(th), s = Math.sin(th); return a.map((x, i) => c * x + s * (Math.cos(t) * e[i] + Math.sin(t) * f[i])); });
+  };
+  for (const c of ['lee', 'mercator']) {
+    const T = sheetOf(c), seen = new Set();
+    for (let k = 0; k < 160; k++) {
+      const a = onBall(), th = 0.15 + 1.4 * rnd(), pts = circle(a, th), inside = T.knots.filter((q) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2] > Math.cos(th));
+      if (T.knots.some((q) => Math.abs(Math.acos(Math.max(-1, Math.min(1, a[0] * q[0] + a[1] * q[1] + a[2] * q[2]))) - th) < 0.03)) continue;
+      const L = sheetLift(c, pts, true, false), n = inside.length;
+      const want = c === 'mercator' ? (n === 1 ? 'wave' : 'closed') : n % 2 ? 'closed' : n === 2 ? 'wave' : 'closed';
+      assert.equal(L.kind, want, `${c}: round ${n} knots`);
+      assert.equal(L.evenOnly, c === 'lee' && n % 2 === 1, `${c}: round ${n}`);
+      seen.add(`${c}${n}`);
+      for (let i = 0; i < L.pts.length; i++) {
+        assert.ok(gap(T.toBall(...L.pts[i]), L.s2[i]) < 1e-9, 'each point where the map has it');
+        if (i) assert.ok(Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]) < 0.35, `${c}: a break of the line`);
+      }
+      if (L.kind === 'wave') { const [x, y] = L.period; assert.ok(Math.hypot(L.pts.at(-1)[0] - L.pts[0][0] - x, L.pts.at(-1)[1] - L.pts[0][1] - y) < 1e-6 && Math.hypot(x, y) > 3); }
+    }
+    assert.ok(seen.size >= (c === 'lee' ? 3 : 2), [...seen].join());
+  }
+  // (Peirce's is the one it was)
+  const pts = circle([0.2, 0.3, 0.93].map((x) => x / Math.hypot(0.2, 0.3, 0.93)), 0.7);
+  assert.deepEqual(sheetLift('peirce', pts, true, false), peirceLiftCurve(pts, true, false));
+});
+
+// ---- the first view, at each of his screens
+
+test('the whole ball is in sight as each sheet opens, at every one of his screens, and stands in the middle', () => {
+  for (const d of DEVICES) {
+    // (a wide window is all picture; an upright phone's picture is a square of the window's width less its margins)
+    const W = d.viewport.width < 600 ? d.viewport.width - 22 : d.viewport.width, H = d.viewport.width < 600 ? W : d.viewport.height;
+    for (const c of SHEETS) {
+      const T = sheetOf(c), G = sphereChartGeom(c, W, H, [0, 0], 1), copies = sheetCopies(G, T.span);
+      let seen = 0, n = 0;
+      for (let i = 0; i < 1500; i++) {
+        const p = onBall();
+        // (Mercator's poles are out at infinity: what a first view holds of it ends at 80 degrees)
+        if (c === 'mercator' && Math.abs(p[1]) > Math.sin(80 * Math.PI / 180)) continue;
+        const Z = T.fromBall(p, [0, 0]);
+        n++;
+        if (copies.some((t) => Math.abs(G.S * (t.s * Z[0] + t.u)) <= W / 2 && Math.abs(G.S * (t.s * Z[1] + t.v)) <= H / 2)) seen++;
+      }
+      assert.equal(seen, n, `${d.id}, ${c}: ${n - seen} of ${n} points are out of sight`);
+      // (and its features no smaller than nine tenths of Peirce's, which he likes)
+      if (c !== 'peirce') assert.ok(G.S >= 0.9 * sphereScaleAt(sphereChartGeom('peirce', W, H, [0, 0], 1), [0, 0, 1]), `${d.id}, ${c}: ${G.S}`);
+      const mid = unprojectSphere(G, W / 2, H / 2);
+      assert.ok(gap(mid.p, [0, 0, 1]) < 1e-12, `${c}: the point in front is in the middle`);
+    }
+  }
+});
+
+const mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]));
+const turned = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+const go = (M, p) => [0, 1, 2].map((i) => M[3 * i] * p[0] + M[3 * i + 1] * p[1] + M[3 * i + 2] * p[2]);
+/** How many of the surface's motions, seen as it stands, carry a sheet's knots to its knots. */
+const kept = (m, knots) => m.st.group.filter((g) => { const M = mul(mul(m.st.view, g.M), turned(m.st.view)); return knots.every((k) => knots.some((q) => gap(go(M, k), q) < 1e-6)); });
+
+test('each surface stands on a sheet by its own axes: every sphere with one axis is a frieze on Mercator\'s strip, and 332, 432, 532 and their kin a wallpaper 632 on Lee\'s triangle', () => {
+  const AXIAL = ['1', '*', 'x', '22', '33', '44', '55', '*22', '*33', '*55', '3*', '4*', '3x', '4x', '222', '223', '224', '225', '*222', '*223', '*225', '2*2', '2*3', '2*5'];
+  for (const sig of AXIAL) { const m = makeModel(sig); standSphere(m.st, 'mercator'); assert.equal(kept(m, MERCATOR.knots).length, m.st.group.length, `${sig}: all its motions are the strip's`); }
+  for (const [sig, n] of [['332', 12], ['*332', 24], ['3*2', 12], ['432', 12], ['*432', 24], ['532', 12], ['*532', 12]]) {
+    const m = makeModel(sig);
+    standSphere(m.st, 'lee');
+    const k = kept(m, LEE.knots);
+    assert.equal(k.filter((g) => !g.flip).length, 12, `${sig}: the tetrahedron's twelve turns`); assert.equal(k.length, n, sig);
+    // (and on the strip the turns about its axis of the highest order)
+    standSphere(m.st, 'mercator');
+    assert.ok(kept(m, MERCATOR.knots).filter((g) => !g.flip).length >= Math.max(...m.st.orders, ...m.st.mirrors.flat(), 0), sig);
+  }
+  // (a surface with one axis has as many of them as there can be: a half of it, a third, or its twofold turns)
+  for (const [sig, n] of [['22', 2], ['33', 3], ['222', 4], ['223', 3], ['224', 4], ['*33', 6], ['2*2', 8], ['*222', 4]]) { const m = makeModel(sig); standSphere(m.st, 'lee'); assert.equal(kept(m, LEE.knots).length, n, sig); }
+});
+
+test('a chart\'s stand is its own: what a hand did on one sheet is there when it comes back, and the globe is as it was left', () => {
+  const m = makeModel('532'), st = m.st, globe = st.view.slice();
+  assert.deepEqual(['globe', 'stereo', 'peirce', 'lambert', 'projdisc'].map(standOf), Array(5).fill('ball'));
+  standSphere(st, 'peirce'); panPeirce(st, 0.7, -0.3);
+  standSphere(st, 'lee'); panPeirce(st, 1.1, 0.4);
+  const lee = { view: st.view.slice(), pan: st.peircePan.slice() };
+  standSphere(st, 'mercator'); panPeirce(st, -2, 9);
+  assert.equal(st.peircePan[1], MERC_SLIDE, 'the strip is held where its middle line is in sight');
+  standSphere(st, 'lee'); assert.deepEqual({ view: st.view, pan: st.peircePan }, lee);
+  standSphere(st, 'stereo'); assert.deepEqual(st.view, globe); assert.deepEqual(st.peircePan.map((x) => +x.toFixed(9)), [0.7, -0.3]);
+  standSphere(st, 'mercator'); recentre(m); assert.deepEqual(st.peircePan, [0, 0]); assert.equal(viewToken(m), homeTokenSphere(st));
+  // (the hand slides a sheet by whole periods least, whichever it is)
+  for (const c of SHEETS) { standSphere(st, c); st.peircePan = [0, 0]; for (let i = 0; i < 100; i++) panPeirce(st, 1.3, 0); assert.ok(Math.abs(st.peircePan[0]) <= sheetOf(c).play / 2 + 1e-9, c); }
+});
+
+test('an address keeps the sheet\'s stand: the view it names is read there, and one that names none opens as the sheet does', () => {
+  for (const c of ['lee', 'mercator']) {
+    const m = decode(`k=532&chart=${c}`);
+    assert.equal(m.st.stand, c); assert.equal(viewToken(m), homeTokenSphere(m.st));
+    panPeirce(m.st, 0.8, c === 'lee' ? 2.9 : -1.2);
+    const back = decode(`k=532&chart=${c}&v=${viewToken(m)}`);
+    assert.ok(back.st.view.every((x, i) => Math.abs(x - m.st.view[i]) < 1e-6) && Math.hypot(back.st.peircePan[0] - m.st.peircePan[0], back.st.peircePan[1] - m.st.peircePan[1]) < 1e-6, `${c}: ${back.st.peircePan} against ${m.st.peircePan}`);
+    recentreSphere(back.st); assert.equal(viewToken(back), homeTokenSphere(back.st));
+  }
+  assert.deepEqual(decode('k=532&chart=peirce').st.view, makeModel('532').st.view);
+});
+
+test('where a sheet shows a point: the copy nearest the picture\'s middle wherever the sheet is slid, and no place for an end of the strip', () => {
+  for (const c of SHEETS) {
+    const T = sheetOf(c), G = sphereChartGeom(c, 1200, 800, T.wrap(2.6, 1.7), 1);
+    for (let i = 0; i < 300; i++) {
+      const p = onBall(), s = sheetScreen(G, p);
+      if (c === 'mercator' && Math.abs(p[1]) > 0.999) continue;
+      assert.ok(gap(unprojectSphere(G, s[0], s[1]).p, p) < 1e-7);
+      const others = sheetCopies(G, T.span).map((t) => { const Z = T.fromBall(p, [0, 0]); return Math.hypot(G.S * (t.s * Z[0] + t.u + G.ox), G.S * (t.s * Z[1] + t.v + G.oy)); });
+      assert.ok(Math.hypot(s[0] - 600, s[1] - 400) <= Math.min(...others) + 1e-6, c);
+    }
+  }
+  const G = sphereChartGeom('mercator', 1200, 800, [0, 0], 1);
+  assert.equal(sheetScreen(G, [0, 1, 0]), null); assert.equal(sheetScreen(G, [0, -1, 0]), null);
+  assert.ok(projectSphere(G, [0, 1, 0]).every(Number.isFinite));
+});

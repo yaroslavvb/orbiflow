@@ -1,6 +1,7 @@
 // peirce-table.js — Peirce's map of the sphere onto the plane of the square, read from a table (sphere-chart.js has the map).
 
-import { s2ToPeirce, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
+import { s2ToPeirce, sheetOf, sheetNear, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
+import { PEIRCE_ID } from './chart-ids.js';
 
 // Peirce's map of the sphere, from a table. The map itself (sphere-chart.js, s2ToPeirce) is an elliptic integral
 // worked out anew for every point, a fortieth of a millisecond each: an outline of three hundred points is eight
@@ -46,4 +47,44 @@ export function peirceNear(p, pu, pv, out) {
     const d = (u - pu) * (u - pu) + (v - pv) * (v - pv);
     if (d < bd) { bd = d; out[0] = u; out[1] = v; }
   }
+}
+
+/**
+ * A sheet that covers the plane with the sphere (Peirce's square, Lee's triangle, Mercator's strip: sphere-chart.js,
+ * sheetOf), as the Clocks and the Draw print ask for it, by the chart's number:
+ *   of(p, out)            where a point of the sphere is on it
+ *   near(p, pu, pv, out)  the nearest of the point's places to another place
+ *   toKnot(x, y, z)       how near a point is to a knot, where the sheet has a full turn of the sphere in half a turn,
+ *                         or at an end of Mercator's strip nowhere (a chord); knot(x, y, z): that knot
+ *   knotAt(k, out)        the knot's own place
+ *   fine                  how much finer than its size a piece by a knot is cut; end: the knots are ends, with no place
+ *   scaleAt, span         the sheet's own (sphere-chart.js)
+ *   far                   a stretch longer than this on the sheet goes from one copy to another, and is not drawn
+ */
+const HANDS = new Map();
+export function sheetHand(chartId) {
+  let h = HANDS.get(chartId);
+  if (h) return h;
+  const T = sheetOf(chartId), K = T.knots;
+  if (chartId === PEIRCE_ID) {
+    h = {
+      of: peirceOf, near: peirceNear, fine: 2.2, end: false, scaleAt: T.scaleAt, span: T.span, far: 0.3 * PEIRCE_TILE,
+      toKnot: (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2)),
+      knot: (x, y) => { const bx = Math.abs(x) > Math.abs(y); return [bx ? Math.sign(x) : 0, bx ? 0 : Math.sign(y), 0]; },
+      knotAt: s2ToPeirce,
+    };
+  } else {
+    const nearest = (x, y, z) => { let best = K[0], most = -2; for (const k of K) { const d = x * k[0] + y * k[1] + z * k[2]; if (d > most) { most = d; best = k; } } return [best, most]; };
+    const from = [0, 0], of = T.quick || T.fromBall;
+    // (round an end of the strip a piece goes by in a wide bend, where by a knot it has half a turn: cut finer there)
+    h = {
+      of, fine: T.half ? 2.2 : 6, end: !T.half, scaleAt: T.scaleAt, span: T.span, far: 0.5,
+      near: (p, pu, pv, out) => { from[0] = pu; from[1] = pv; const Z = sheetNear(chartId, from, p, true); out[0] = Z[0]; out[1] = Z[1]; },
+      toKnot: (x, y, z) => Math.sqrt(Math.max(0, 2 * (1 - nearest(x, y, z)[1]))),
+      knot: (x, y, z) => nearest(x, y, z)[0],
+      knotAt: of,
+    };
+  }
+  HANDS.set(chartId, h);
+  return h;
 }

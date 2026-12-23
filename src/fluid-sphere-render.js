@@ -1,13 +1,13 @@
 // fluid-sphere-render.js — the ball's fluid on the screen, in each of the sphere's charts: still, or exposed along the way it
 // turned since the frame before (two passes through a small sheet, or one pass of several moments).
 
-import { sphereChartGeom, createPeirceLut, wrapPeirceDelta } from './sphere-chart.js';
+import { sphereChartGeom, createPeirceLut, createSheetLut, isSheetChart, sheetStep } from './sphere-chart.js';
 import { dyeFaceRes, shutterMoments, shutterMapSide, directMoments, peirceTaps } from './plan-fluid-sphere.js';
 import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID } from './chart-ids.js';
 
 function expSO3(ux, uy, uz, ang) {
   const c = Math.cos(ang);
@@ -69,6 +69,11 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   let lastBlurStats = null;
 
   let peirceLut = null, peirceLutTried = false;
+  let leeLut = null, leeLutTried = false;
+  function ensureLeeLut() {
+    if (!leeLutTried) { leeLutTried = true; leeLut = createSheetLut(gl, LEE_ID, vao); }
+    return leeLut;
+  }
   function ensurePeirceLut() {
     if (!peirceLutTried) {
       peirceLutTried = true;
@@ -106,7 +111,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     renderFacts.wPx = wPx;
     const wantDyeRes = dyeFaceRes(dev, renderFacts);
     if (wantDyeRes !== ball.dyeRes) setDyeRes(wantDyeRes);
-    f.lut = Gs.chartId === PEIRCE_ID ? ensurePeirceLut() : null;
+    f.lut = Gs.chartId === PEIRCE_ID ? ensurePeirceLut() : Gs.chartId === LEE_ID ? ensureLeeLut() : null;
     f.outFbo = targetFbo && targetFbo.fbo ? targetFbo.fbo : null;
     f.dpr = wPx / W;
     f.meshR = (f.Rpx + 3.0 / f.dpr) / 0.9659258262890683;
@@ -170,9 +175,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     const spScale = Gs.chartId === GLOBE_ID ? Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
     way.travelPx = th * spScale * tentT + radialPx;
     way.panPx = 0;
-    if (Gs.chartId === PEIRCE_ID) {
-      const bp = before.peircePan || [Gs.ox, Gs.oy];
-      const dux = wrapPeirceDelta(bp[0] - Gs.ox), duy = wrapPeirceDelta(bp[1] - Gs.oy);
+    if (isSheetChart(Gs.chartId)) {
+      const [dux, duy] = sheetStep(Gs.chartId, [Gs.ox, Gs.oy], before.peircePan || [Gs.ox, Gs.oy]);
       way.panPx = Math.hypot(dux, duy) * Gs.S * tentT;
     }
     // (the step by the scale in the middle of the view, as the other prints' shutter on the sphere measures it)
@@ -187,7 +191,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
    */
   function planTent() {
     const { chartId } = f.Gs;
-    const canTent = !way.radial && (chartId === GLOBE_ID || chartId === STEREO_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID || (chartId === PEIRCE_ID && way.panPx < 0.25));
+    const canTent = !way.radial && (chartId === GLOBE_ID || chartId === STEREO_ID || chartId === PROJDISC_ID || chartId === LAMBERT_ID || (isSheetChart(chartId) && way.panPx < 0.25));
     renderFacts.canTentChart = canTent;
     renderFacts.travelPx = way.travelPx;
     renderFacts.tier = f.tier;
@@ -207,7 +211,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     const { th, sLen } = way, ux = way.x / sLen, uy = way.y / sLen, uz = way.z / sLen, chartId = f.Gs.chartId, globe = chartId === GLOBE_ID;
     const reachT = f.tentT * (1 + plan.soft);
     const rMax = globe ? globeSheetRadius(th * reachT)
-      : chartId === PROJDISC_ID ? 1.35 : (chartId === PEIRCE_ID || chartId === LAMBERT_ID ? 2.5 : 2.0);
+      : chartId === PROJDISC_ID ? 1.35 : (isSheetChart(chartId) || chartId === LAMBERT_ID ? 2.5 : 2.0);
     // A moving frame's moments are averaged in linear light, each coloured first. On the dark ground the averaged dye
     // kept 77 to 85 % of the light at Play x16 and this keeps 99 to 104 % (the pixel measure of Sat 12 Dec 2026). On
     // the light ground too since Sun 13 Dec: against the mean of 72 sharp pictures of the Jets, weighed by the
@@ -268,8 +272,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function readOnePass() {
     // (the soft end where Peirce's chart slides or any spherical chart zooms; the plan's taps are handed the way over
     //  the whole exposure where they were handed the slide's, and the slide's beside it)
-    const { nTaps } = f, { chartId } = f.Gs, stepPx = chartId === PEIRCE_ID ? way.travelPx + way.panPx : way.travelPx;
-    one.soft = (chartId === PEIRCE_ID || way.radial) && stepPx > 0.35 ? way.soft : 0;
+    const { nTaps } = f, { chartId } = f.Gs, stepPx = isSheetChart(chartId) ? way.travelPx + way.panPx : way.travelPx;
+    one.soft = (isSheetChart(chartId) || way.radial) && stepPx > 0.35 ? way.soft : 0;
     const reachPx = stepPx * (1 + one.soft);
     renderFacts.peirceTravelPx = reachPx;
     renderFacts.peirceStepPx = stepPx;
@@ -279,7 +283,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     peirceTaps(dev, renderFacts, peirceOut);
     one.taps = peirceOut.dispTaps;
     one.noJit = peirceOut.dispNoJit;
-    if (way.radial && chartId !== PEIRCE_ID && reachPx > 0.35) {
+    if (way.radial && !isSheetChart(chartId) && reachPx > 0.35) {
       const cap = dev.isPhone ? 24 : 64;
       const countedPx = (dev.isPhone || dev.isTouch) && reachPx >= 1.5 * stepPx ? stepPx : reachPx;
       one.taps = Math.max(nTaps, Math.min(cap, Math.ceil(countedPx / TAP_PITCH_PX)));
@@ -316,8 +320,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
       // (the view's own rows: it is the way from the ball to the picture, and this is asked the way back, by columns)
       mat3Scratch.set(before.view);
       gl.uniformMatrix3fv(u.uPicToDomPrev, false, mat3Scratch);
-      const bp = before.peircePan || [Gs.ox, Gs.oy];
-      const dux = wrapPeirceDelta(bp[0] - Gs.ox), duy = wrapPeirceDelta(bp[1] - Gs.oy);
+      const [dux, duy] = sheetStep(Gs.chartId, [Gs.ox, Gs.oy], before.peircePan || [Gs.ox, Gs.oy]);
       gl.uniform2f(u.uPeircePanPrev, Gs.ox + dux, Gs.oy + duy);
     } else {
       gl.uniform2f(u.uPeircePanPrev, Gs.ox, Gs.oy);
@@ -372,6 +375,6 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     render,
     lastBlurStats: () => lastBlurStats,
     peirceLut: () => peirceLut,
-    destroy() { if (peirceLut) { peirceLut.dispose(); peirceLut = null; } },
+    destroy() { if (peirceLut) { peirceLut.dispose(); peirceLut = null; } if (leeLut) { leeLut.dispose(); leeLut = null; } },
   };
 }

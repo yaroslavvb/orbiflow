@@ -15,6 +15,7 @@ import { chartOf, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js'
 import { safeLinearZoom, exitDeepToChart } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
+import { standSphere } from './sphere.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { apply, mul, rot, tidy, turnOf, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
@@ -155,7 +156,8 @@ export function createPageCharts({ page, ask, parts }) {
   function takeSphereChart(chart) {
     page.view.sphereChart = chart;
     disc.setChart(chart);
-    if (isKind('S')) disc.setPeircePan(page.view.m.st.peircePan);
+    // (Lee's triangle and Mercator's strip have the ball stand by its own axes; the others have it as the hand left it)
+    if (isKind('S')) { standSphere(page.view.m.st, chart); disc.setPeircePan(page.view.m.st.peircePan); }
   }
   function takeEuclidChart(chart) {
     const sub = flatSubtype();

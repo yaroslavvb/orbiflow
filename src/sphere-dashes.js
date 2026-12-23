@@ -300,12 +300,12 @@ export function traceSphereProjectedDashes(path, circles, G, zCut, spec, project
   return drew;
 }
 
-/** Where the step a → b of a lifted great circle (e1, e2) stands at the share t of it, at the angle `ang` of the circle: at an end of it, that end. */
-function liftedAt(a, b, t, ang, e1, e2) {
+/** Where the step a → b of a lifted great circle (e1, e2) stands at the share t of it, at the angle `ang` of the circle: at an end of it, that end. `near`: the sheet's rule for the next point. */
+function liftedAt(a, b, t, ang, e1, e2, near) {
   if (t <= 1e-6) return a;
   if (t >= 1 - 1e-6) return b;
   const c = Math.cos(ang), s = Math.sin(ang);
-  return peirceLiftNext([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], norm3([
+  return near([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], norm3([
     c * e1[0] + s * e2[0],
     c * e1[1] + s * e2[1],
     c * e1[2] + s * e2[2],
@@ -315,8 +315,10 @@ function liftedAt(a, b, t, ang, e1, e2) {
 /**
  * Slice a Peirce-lifted great circle into exact S^2-angle dash polylines in Peirce (u, v) coordinates.
  * Works identically regardless of which branch-point start vertex `peirceLiftCurve` picked.
+ * `near(from, q)`: the copy of the ball's point q nearest to a place of the sheet. Peirce's own by default; with
+ * sheetNear of Lee's triangle or of Mercator's strip, and a line that sheetLift carried onto it, the same cut for them.
  */
-export function sliceLiftedPeirceDashes(lifted, circle, spec) {
+export function sliceLiftedPeirceDashes(lifted, circle, spec, near = peirceLiftNext) {
   if (!lifted || !lifted.pts || lifted.pts.length < 2 || !lifted.s2 || !spec) return null;
   const frame = circleFrame(circle, null);
   if (!frame) return null;
@@ -380,8 +382,8 @@ export function sliceLiftedPeirceDashes(lifted, circle, spec) {
       tB = Math.max(0, Math.min(1, tB));
       if (tB - tA <= 1e-7) continue;
 
-      const z0 = liftedAt(pts[i], pts[j], tA, thA + tA * dTh, e1, e2);
-      const z1 = liftedAt(pts[i], pts[j], tB, thA + tB * dTh, e1, e2);
+      const z0 = liftedAt(pts[i], pts[j], tA, thA + tA * dTh, e1, e2, near);
+      const z1 = liftedAt(pts[i], pts[j], tB, thA + tB * dTh, e1, e2, near);
       if (cur && curEndedAtVertex && tA <= 1e-6) {
         cur.push(z1[0], z1[1]);
       } else {
@@ -417,7 +419,8 @@ export function sliceLiftedPeirceDashes(lifted, circle, spec) {
 }
 
 /**
- * Stamp sliced Peirce dashes across visible tiles onto `path`.
+ * Stamp sliced Peirce dashes across visible tiles onto `path`. A tile is a copy of the ball as sheetCopies gives it,
+ * { s, u, v, even } (what is at Z of the first copy is at s Z + [u, v] of this one), or Peirce's own { m, n, even }.
  */
 export function stampPeirceDashes(path, dashed, tiles, G, tileBBoxVisibleFn) {
   if (!dashed || !dashed.polylines || !dashed.polylines.length) return false;
@@ -428,9 +431,9 @@ export function stampPeirceDashes(path, dashed, tiles, G, tileBBoxVisibleFn) {
     const tile = tiles[ti];
     if (evenOnly && !tile.even) continue;
     if (tileBBoxVisibleFn && !tileBBoxVisibleFn(bbox, tile, G, 16)) continue;
-    const mu = tile.m * PEIRCE_TILE;
-    const nv = tile.n * PEIRCE_TILE;
-    const s = tile.even ? 1 : -1;
+    const mu = tile.u !== undefined ? tile.u : tile.m * PEIRCE_TILE;
+    const nv = tile.v !== undefined ? tile.v : tile.n * PEIRCE_TILE;
+    const s = tile.s !== undefined ? tile.s : tile.even ? 1 : -1;
     const tx = cx + S * (mu + ox);
     const ty = cy - S * (nv + oy);
     const sS = s * S;

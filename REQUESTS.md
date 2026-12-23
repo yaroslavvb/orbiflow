@@ -25809,3 +25809,44 @@ By principle:
 **Not tried.** His devices, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
 
 **Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) · [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/) · [both on Spacesheep](https://spacesheep.dev/@yaroslavvb/tenet).
+
+## Tue 22 Dec 2026: the ball's two maps, laid on the page as it is now (`n-1212-214253`, Hub #82)
+
+His words, four times: Sat 12 Dec, 21:42, on 532 Jets in Peirce's chart on the iPad, *"add a couple of visualization
+types for the ball"*; Mon 14 Dec, 13:34, *"maybe add the near-arcades app projection for the spherical symmetries"*;
+Tue 15 Dec, 14:10, *"I still don't have a mercator view for spherical orbifolds"*; Sat 19 Dec, 22:52, *"For the
+spherical ones, also add some extra ones, like the Mercator projection"*. The first note's entry, with its telemetry, is
+above ("The ball on two more flat maps").
+
+**Class.** A new chart of the ball, in every print, at rest and in motion, with its place in the list, the address,
+the card and the icons; not the one surface or print he spoke from.
+
+**Cause.** The two maps were built on `claude/maps-land2` on the main of Sun 13 Dec and never landed; the page was
+taken apart into parts since (the refactor of 22 Dec), so the branch no longer merged.
+
+**Built.** Laid by hand on the page's new parts, on branch `claude/r22-maps`:
+
+- **Mercator's strip** (`chart=mercator`, number 6): the ball's axis upright, the equator along the middle, the two
+  ends of the axis far above and below; it repeats sideways and slides under the hand. It is in the short list of
+  views of every ball, after Peirce's square (he asked for it by name three times).
+- **Lee's triangle** (`chart=lee`, number 5): the ball on a triangle that tiles the plane, angles kept. It is on the
+  view's card, where the less-used maps stand, and not in the short list; a ball that an address opens in it has it
+  in its list.
+- Each stands the ball by the surface's own axes when it is chosen (a surface with one axis is a frieze on Mercator's
+  strip; 332, 432 and 532 a wallpaper on Lee's), and keeps the view the hand left on the other charts.
+- Every print draws in both: Jets, Chain, Scrolls, Clocks, Weave, Pebbles and Draw; slide, zoom, fling and Play slide
+  the sheet; the moving frame is exposed along the slide as Peirce's is.
+- The parts of the page that knew Peirce's square by its name now ask "is it a sheet" (`sheetOf`, `isSheetChart`), so
+  a fourth such map is one record in `src/sphere-sheet.js`.
+
+**Checked.** Stills, in Chromium at his laptop's size and a Pixel 10's, not on his devices: 532 in every print in
+both maps; 432, 332, `*532`, 22, `2x`, `*` and `3*2` in both maps in Chain; no page error in any. Unit files of the
+ball, the charts, the views' list, the fluid on the ball and the plans.
+
+**Not tried.** His iPad, where he spoke from, and every other device of his; Safari. The light theme (the still tool's
+light theme did not take). The Drum and Klein prints of the same branch stay paused. A mark keeps the ball's size, so
+it is larger towards the ends of Mercator's strip and by the knots of Lee's triangle, and a dash is longer there: the
+old branch's own sizing of marks on a sheet was not brought over.
+
+**Waiting for his look**, on the iPad: `#k=532&chart=mercator&print=jets` and `#k=532&chart=lee&print=jets`, once the
+branch is on `main` and published.

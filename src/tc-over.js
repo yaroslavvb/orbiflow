@@ -25,13 +25,14 @@ import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
 import { riemannLineRadius } from './euclid-chart.js';
-import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
+import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
 /** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */
 const geomOf = (disc, name) => (typeof disc[name] === 'function' ? disc[name]() : null);
-const peirceGeomOf = (kind, disc) => (kind === 'S' && disc.sphereChart === 'peirce' ? geomOf(disc, 'sphereGeom') : null);
+/** The chart's geometry where the ball is laid out on a sheet that covers the plane (Peirce's, Lee's, Mercator's: sphere-chart.js, sheetOf), or null. */
+const peirceGeomOf = (kind, disc) => (kind === 'S' && isSheetChart(disc.sphereChart) ? geomOf(disc, 'sphereGeom') : null);
 
 /**
  * Active chart clip region for the Time + Color generator overlay canvas, in CSS px.
@@ -85,12 +86,13 @@ function applyOverlayClip(ctx, clip) {
 }
 
 /**
- * Sample a spherical great circle or mirror wall arc into S^2 points, lift continuously
- * with `peirceLiftCurve`, and stamp across all visible Peirce tiles.
+ * Sample a spherical great circle or mirror wall arc into S^2 points, lift continuously onto the sheet in front
+ * (`sheetLift`: Peirce's square, Lee's triangle, Mercator's strip), and stamp across all the copies of the ball in
+ * sight (`tiles`: sheetCopies).
  */
 export function stampPeirceOverlayCurve(ptsS2, closed, peirceG, tiles, W, H, pad = 40) {
   if (!ptsS2 || ptsS2.length < 2 || !peirceG || !tiles || !tiles.length) return null;
-  const lifted = peirceLiftCurve(ptsS2, closed, false);
+  const lifted = sheetLift(peirceG.chartId, ptsS2, closed, false);
   if (!lifted || lifted.pts.length < 2) return null;
   const lpts = lifted.pts, nPts = lpts.length;
   let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
@@ -111,7 +113,8 @@ export function stampPeirceOverlayCurve(ptsS2, closed, peirceG, tiles, W, H, pad
   for (let ti = 0; ti < tiles.length; ti++) {
     const tile = tiles[ti];
     if (lifted.evenOnly && !tile.even) continue;
-    const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, sgn = tile.even ? 1 : -1;
+    // (a copy of the ball as sheetCopies gives it, { s, u, v, even }, or Peirce's own { m, n, even })
+    const mu = tile.u !== undefined ? tile.u : tile.m * PEIRCE_TILE, nv = tile.v !== undefined ? tile.v : tile.n * PEIRCE_TILE, sgn = tile.s !== undefined ? tile.s : tile.even ? 1 : -1;
     const x0 = cx + S * (mu + (sgn > 0 ? uMin : -uMax) + ox);
     const x1 = cx + S * (mu + (sgn > 0 ? uMax : -uMin) + ox);
     const y0 = cy - S * (nv + (sgn > 0 ? vMax : -vMin) + oy);
@@ -586,7 +589,7 @@ export function createTcOverlay(deps) {
     const at = mp.at, ink = deps.ink ? deps.ink() : { home: '#ffffff', image: '#ffd640', halo: 'rgba(0,0,0,0.6)' };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]);
     const peirceG = peirceGeomOf(kind, disc);
-    const peirceTiles = peirceG ? peirceVisibleTiles(peirceG, 2.4 * PEIRCE_K) : null;
+    const peirceSheet = peirceG ? sheetOf(peirceG.chartId) : null, peirceTiles = peirceG ? sheetCopies(peirceG, 2 * peirceSheet.reach) : null;
     const trace = (curve) => (curve ? traceCurve(curve, at, W, H) : null);
     const reachE = mp.globe ? mp.lineReach : mp.reach;
     const lineOf = (l, dir = null) => {
@@ -688,11 +691,13 @@ export function createTcOverlay(deps) {
     const marksAt = (centre, near, R, alpha = 1) => {
       if (peirceG) {
         const p = mp.toPic(centre);
-        const Z = s2ToPeirce(p, [0, 0]);
-        const onBranch = (p[1] * p[1] + p[2] * p[2]) * (p[0] * p[0] + p[2] * p[2]) < 1e-4;
+        // (a knot of the sheet has two copies of the ball on it; an end of Mercator's strip is nowhere on it)
+        const onBranch = onKnot(peirceG.chartId, p, 5e-5);
+        if (onBranch && !peirceSheet.half) return [];
+        const Z = peirceSheet.fromBall(p, [0, 0]);
         let sense = 0;
         if (near && n >= 3) {
-          const za = peirceLiftNext(Z, mp.toPic(near[0])), zb = peirceLiftNext(Z, mp.toPic(near[1]));
+          const za = sheetNear(peirceG.chartId, Z, mp.toPic(near[0])), zb = sheetNear(peirceG.chartId, Z, mp.toPic(near[1]));
           const z = (za[0] - Z[0]) * (-(zb[1] - Z[1])) - (-(za[1] - Z[1])) * (zb[0] - Z[0]);
           sense = z < 0 ? 1 : z > 0 ? -1 : 0;
         }
@@ -700,7 +705,7 @@ export function createTcOverlay(deps) {
         for (let ti = 0; ti < peirceTiles.length; ti++) {
           const tile = peirceTiles[ti];
           if (onBranch && !tile.even) continue;
-          const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, sgn = tile.even ? 1 : -1;
+          const mu = tile.u, nv = tile.v, sgn = tile.s;
           const sx = peirceG.cx + peirceG.S * (mu + sgn * Z[0] + peirceG.ox);
           const sy = peirceG.cy - peirceG.S * (nv + sgn * Z[1] + peirceG.oy);
           if (!(sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20)) continue;

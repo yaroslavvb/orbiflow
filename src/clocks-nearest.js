@@ -8,8 +8,8 @@ import { clockInk } from './ink-palette.js';
 import { clockCopies, clockColour, CLOCK_DOT } from './clocks.js';
 import { LEAST_PX } from './clocks-walk.js';
 import { capAt } from './chart-carrier.js';
-import { peirceVisibleTiles, PEIRCE_TILE } from './sphere-chart.js';
-import { peirceOf, peirceNear } from './peirce-table.js';
+import { sheetCopies } from './sphere-chart.js';
+import { sheetHand } from './peirce-table.js';
 import { polyDist } from './clocks-outline.js';
 
 const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], pm = new Float64Array(9);
@@ -70,15 +70,15 @@ function consider({ set, C, T, side }, list, lx, ly, best) {
 /** The same in Peirce's square, where a scroll stands in every tile. */
 function considerOnSquare({ set, C, T, side }, list, lx, ly, best) {
   const src = set.bodies[3], vn = src.length, pts = new Float32Array(2 * vn);
-  const Prc = C.peirce, tiles = peirceVisibleTiles(Prc, 3.2 * (PEIRCE_TILE / 2));
+  const Prc = C.peirce, hand = sheetHand(Prc.chartId), peirceOf = hand.of, peirceNear = hand.near, tiles = sheetCopies(Prc, hand.span);
   for (let ci = 0; ci < list.length; ci++) {
     const c = list[ci];
     peirceOf((C.space(T, c.p, q3), q3), zb);
     const u0 = zb[0], v0 = zb[1];
     for (let ti = 0; ti < tiles.length; ti++) {
       const tl = tiles[ti];
-      const uc = tl.even ? tl.m * PEIRCE_TILE + u0 : tl.m * PEIRCE_TILE - u0;
-      const vc = tl.even ? tl.n * PEIRCE_TILE + v0 : tl.n * PEIRCE_TILE - v0;
+      const uc = tl.u + tl.s * u0;
+      const vc = tl.v + tl.s * v0;
       const sx = Prc.cx + Prc.S * (uc + Prc.ox), sy = Prc.cy - Prc.S * (vc + Prc.oy);
       const dc = Math.hypot(lx - sx, ly - sy);
       const bound = Math.max(4, 3.5 * set.r * Prc.S);

@@ -5,6 +5,7 @@ import { apply, fromDisc, inv } from './hyp.js';
 import { unproject } from './chart.js';
 import { transpose3 } from './gl-math.js';
 import { liftToS2 } from './sphere.js';
+import { isSheetChart } from './chart-kinds.js';
 
 function hyperbolicPoint(g, p, halfPlane) {
   if (halfPlane) return unproject(g, g.cx + p[0] * g.S, g.y0 - p[1] * g.S)?.p;
@@ -47,7 +48,7 @@ const round = x => Math.round(x * 100) / 100 || 0;
 // tubes, translated maps of a sphere, and constrained flat cameras.
 export function panCameraKind(m, disc) {
   if (m?.kind === 'H' && m.geo && !m.st.elementary) return 'H';
-  if (m?.kind === 'S' && disc.sphereChart !== 'peirce') return 'S';
+  if (m?.kind === 'S' && !isSheetChart(disc.sphereChart)) return 'S';
   if (m?.kind === 'E' && disc.euclidChart === 'plane' && !m.st.rosette && !m.st.frieze) return 'E';
   return null;
 }

@@ -19,7 +19,7 @@
 //   createWavesGL(overlayCanvas) -> { canvas, isActive(), setVisible(on), render(args), redraw(), stats() }
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
 
-import { PEIRCE_GLSL } from './sphere-chart.js';
+import { PEIRCE_GLSL, SHEET_GLSL, sheetStep } from './sphere-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
@@ -398,7 +398,7 @@ uniform int uSphereChart;
 uniform float uSphereScale;
 uniform vec2 uPeircePan;
 uniform mat3 uPicToDom;
-` + PEIRCE_GLSL + ringsOf(
+` + PEIRCE_GLSL + SHEET_GLSL + ringsOf(
     '0.5 * dot(x - A.xyz, x - A.xyz)',
     '2.0 * asin(min(1.0, sqrt(max(0.0, 0.5 * h))))',
     'dot(x, C.xyz)',
@@ -437,6 +437,11 @@ ${LIMB_GLSL}    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) 
     float r2 = dot(uv, uv);
     pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
     upp = 2.0 / (uSphereScale * uDpr * (1.0 + r2));
+  } else if (uSphereChart >= 5) {
+    // (Lee's triangle and Mercator's strip: sphere-sheet.js)
+    vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+    pScreen = sheetToS2(uSphereChart, baseZ - uPeircePan);
+    upp = sheetReach(uSphereChart, pScreen) / (uSphereScale * uDpr);
   } else {
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     pScreen = peirceToS2(baseZ - uPeircePan);
@@ -602,7 +607,9 @@ uniform float uSphereScale;
 uniform vec2 uPeircePan;
 uniform vec2 uPrevPeircePan;
 uniform mat3 uPrevFromNow;
-` + PEIRCE_GLSL,
+` + PEIRCE_GLSL + SHEET_GLSL + `
+vec3 sheetAt(vec2 Z) { return uSphereChart >= 5 ? sheetToS2(uSphereChart, Z) : peirceToS2(Z); }
+`,
   setup: `  vec3 pScreen;
   vec2 baseZ = vec2(0.0);
   if (uSphereChart == 0) {
@@ -617,7 +624,7 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
 ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
   } else {
     baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-    pScreen = peirceToS2(baseZ - uPeircePan);
+    pScreen = sheetAt(baseZ - uPeircePan);
   }
   vec3 pPrev = normalize(uPrevFromNow * pScreen);`,
   at: `    vec3 ps = normalize(mix(pScreen, pPrev, tau));`,
@@ -641,8 +648,8 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
     } else {
       // Invert small 1-frame rotation + peircePan shift near baseZ
       float eps = 0.002;
-      vec3 dpx = peirceToS2(baseZ - uPeircePan + vec2(eps, 0.0)) - pScreen;
-      vec3 dpy = peirceToS2(baseZ - uPeircePan + vec2(0.0, eps)) - pScreen;
+      vec3 dpx = sheetAt(baseZ - uPeircePan + vec2(eps, 0.0)) - pScreen;
+      vec3 dpy = sheetAt(baseZ - uPeircePan + vec2(0.0, eps)) - pScreen;
       vec3 dp = ps - pScreen;
       float a00 = dot(dpx, dpx), a01 = dot(dpx, dpy), a11 = dot(dpy, dpy);
       float det = a00 * a11 - a01 * a01;
@@ -1051,13 +1058,14 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     }
     const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
     setSphereUniforms(bu, Gs);
-    const prevPan = bef.peircePan || [Gs.ox, Gs.oy];
-    // (the step itself here too: the square's slide carried on by as much again, and the turn before -> now)
-    gl.uniform2f(bu.uPrevPeircePan, 2 * Gs.ox - prevPan[0], 2 * Gs.oy - prevPan[1]);
+    // (the step itself here too: the sheet's slide carried on by as much again, and the turn before -> now. The slide
+    // is brought back by whole periods, and the frame in which that happened is told from it by the nearest one)
+    const slid = sheetStep(Gs.chartId, bef.peircePan || [Gs.ox, Gs.oy], [Gs.ox, Gs.oy]);
+    gl.uniform2f(bu.uPrevPeircePan, Gs.ox + slid[0], Gs.oy + slid[1]);
     // mat = Vb * V^T so GLSL mat * pScreen computes V * Vb^T * pScreen: where what stood at pScreen a frame ago stands now
     mul3(Vb, toColMajor3(V, scratchA), mat);
     gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
-    const panPx = Math.hypot(Gs.ox - prevPan[0], Gs.oy - prevPan[1]) * Gs.S;
+    const panPx = Math.hypot(slid[0], slid[1]) * Gs.S;
     return Math.max(turnAngle(V, Vb) * (Gs.chartId === GLOBE_ID ? Gs.Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S)), panPx);
   }
 

@@ -23,7 +23,7 @@ import {
 import { defaultEuclid, featuresEuclid, cutsEuclid, piecesEuclid, setLengthEuclid, setTwistEuclid, rangeEuclid, panEuclid, fenceEuclid, recentreEuclid, encodeEuclid, decodeEuclid, viewTokenEuclid, applyViewEuclid, num } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
-  panSphere, recentreSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
+  panSphere, recentreSphere, standSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
 } from './sphere.js';
 import { defaultBad, featuresBad, piecesBad, badDiagram } from './bad.js';
 
@@ -756,6 +756,8 @@ export function decode(text) {
       if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
       recentre(m);
     }
+    // (two of the ball's charts have a stand of their own: the view an address gives is told from there)
+    if (m.kind === 'S') standSphere(m.st, (q.get('chart') || '').trim().toLowerCase());
     if (v) applyView(m, v);
     return m;
   } catch { return null; }

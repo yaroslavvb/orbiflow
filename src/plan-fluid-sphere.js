@@ -207,7 +207,7 @@ export function dyeFaceRes(dev, s) {
       // (not of BASE: `G >= 2` left the sphere with no symmetry, 1, on the small cube: soft on the globe and blurry on
       //  Lambert's disc in the laptop's window, Sat 19 Dec 2026. A desk gives it the large cube as it gives every group.)
       const anyGroup = hiDesk ? G >= 1 : G >= 2;
-      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && Gs.chartId < 5 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
   return wantDyeRes;
 }
 
@@ -276,7 +276,7 @@ export function peirceTaps(dev, s, out) {
   const { isPhone, isTouch } = dev;
   const { Gs, peirceTravelPx, nTaps, peirceStepPx } = s;
   let { dispTaps, dispNoJit } = s;
-        if (Gs.chartId === 2 && peirceTravelPx > 0.35) {
+        if ((Gs.chartId === 2 || Gs.chartId >= 5) && peirceTravelPx > 0.35) {
           const cap = isPhone ? 24 : 64;
           dispTaps = Math.max(nTaps, Math.min(cap, Math.ceil(peirceTravelPx / 1.35)));
     // (not of BASE: a touch screen's count)

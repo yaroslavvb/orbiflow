@@ -2,7 +2,7 @@
 // part of the picture in every chart, with the zoom window that lies over it.
 
 import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint } from './chart.js';
-import { sphereChartGeom, sphereScaleAt, peirceToS2 } from './sphere-chart.js';
+import { sphereChartGeom, sphereScaleAt, sheetOf } from './sphere-chart.js';
 import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
@@ -315,7 +315,8 @@ function spherePptGrid(chart, opts) {
     return parentPpt;
   };
 
-  const centerPScr = Gs.chartId === PEIRCE_ID ? peirceToS2(-Gs.ox, -Gs.oy) : [0, 0, 1];
+  const sheet = sheetOf(Gs.chartId);
+  const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : [0, 0, 1];
   const centerPpt = Math.max(texRad * 10 * dpr, evalSpherePt(centerPScr));
   const centerSpacing = spacing?.pop();
   for (let iy = 0; iy < gridN; iy++) {
@@ -342,7 +343,7 @@ function spherePptGrid(chart, opts) {
           const u = (sx - Gs.cx) / Gs.S, v = -(sy - Gs.cy) / Gs.S, r2 = u * u + v * v, inv = 1 / (1 + r2);
           p = [2 * u * inv, 2 * v * inv, (1 - r2) * inv];
         } else {
-          p = peirceToS2((sx - Gs.cx) / Gs.S - Gs.ox, -(sy - Gs.cy) / Gs.S - Gs.oy);
+          p = sheet.toBall((sx - Gs.cx) / Gs.S - Gs.ox, -(sy - Gs.cy) / Gs.S - Gs.oy);
         }
       }
       samples.push({ sx, sy, ppt: evalSpherePt(p) });

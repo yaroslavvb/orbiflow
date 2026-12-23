@@ -28,7 +28,7 @@ import { modelOfEuclid } from '../src/euclid-model.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint, brushTargetPx, viewSplatRadius } from '../src/fluid-domain.js';
 import { CHARTS, bandPoint, chartGeom, defaultUhpAngle } from '../src/chart.js';
 import * as SphereChart from '../src/sphere-chart.js';
-const { sphereChartGeom, peirceToS2, unprojectSphere } = SphereChart;
+const { sphereChartGeom, peirceToS2, sheetOf, unprojectSphere } = SphereChart;
 import { EUCLID_CHARTS, euclidChartsFor, euclidChartGeom, euclidSubtype, defaultRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
 import { snapZoomWindow } from '../src/fluid-zoom-gl.js';
 import { snapHypSpan } from '../src/fluid-hyp-zoom-gl.js';
@@ -64,7 +64,7 @@ export const AUDIT_ZOOMS = Object.freeze([1, 4]);
 
 export const ALL_AUDIT_CHARTS = Object.freeze([
   ...CHARTS,
-  'globe', 'stereo', 'peirce', 'projdisc', 'lambert',
+  'globe', 'stereo', 'peirce', 'lee', 'mercator', 'projdisc', 'lambert',
   ...EUCLID_CHARTS,
 ]);
 
@@ -85,9 +85,9 @@ function sphereSubtypeCompat(model) {
 
 function sphereChartsForCompat(subtype) {
   if (typeof SphereChart.sphereChartsFor === 'function') return SphereChart.sphereChartsFor(subtype);
-  if (subtype === 'centro') return ['globe', 'stereo', 'peirce', 'projdisc'];
-  if (subtype === 'noncentro') return ['globe', 'stereo', 'peirce', 'lambert'];
-  return ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
+  if (subtype === 'centro') return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'projdisc'];
+  if (subtype === 'noncentro') return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'lambert'];
+  return ['globe', 'stereo', 'peirce', 'lee', 'mercator', 'projdisc', 'lambert'];
 }
 
 function sphereChartGeomCompat(chart, W, H, peircePan = null, zoom = 1) {
@@ -266,7 +266,7 @@ function screenToWorldS(Gs, V, x, y) {
   } else {
     const ux = (x - Gs.cx) / Gs.S - Gs.ox;
     const vy = -(y - Gs.cy) / Gs.S - Gs.oy;
-    pScreen = peirceToS2(ux, vy);
+    pScreen = sheetOf(Gs.chartId).toBall(ux, vy);
   }
   const wx = V[0] * pScreen[0] + V[1] * pScreen[1] + V[2] * pScreen[2];
   const wy = V[3] * pScreen[0] + V[4] * pScreen[1] + V[5] * pScreen[2];

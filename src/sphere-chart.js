@@ -1,11 +1,13 @@
-// sphere-chart.js — Spherical chart projections: 3D Globe (orthographic), Stereographic, Peirce Quincuncial,
-// Projective disc (centrosymmetric orbifolds), and Equal-area disc (Lambert azimuthal, non-centrosymmetric orbifolds).
+// sphere-chart.js — Spherical chart projections: 3D Globe (orthographic), Stereographic, Peirce Quincuncial, Lee's
+// triangle and Mercator's strip (sphere-sheet.js), Projective disc (centrosymmetric orbifolds), and Equal-area disc
+// (Lambert azimuthal, non-centrosymmetric orbifolds).
 // Coordinates:
 
 import { defineFlag, flag } from './flags.js';
 import { QUAD_VS, linkProgram } from './gl-utils.js';
 import { chartMeant, chartNamed } from './chart-common.js';
-import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
+import { LEE, MERCATOR, LEE_SIDE, LEE_GLSL, MERC_GLSL, SHEET_REACH_GLSL, MERC_END } from './sphere-sheet.js';
 
 defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic lookup table for inverse Peirce Quincuncial projection' });
 //   View-space unit vectors p = [x, y, z] on S^2 have +z toward the viewer, +x right, +y up.
@@ -23,10 +25,22 @@ defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic looku
 //                   (u, v) = (x, y) / (1 + z), inverse p = (2u, 2v, 1 - r^2) / (1 + r^2); antipodal equator gluing for -I orbifolds.
 //   - lambert  (4): Lambert azimuthal equal-area projection of S^2 onto closed unit disc |u| <= 1 of radius Rpx,
 //                   (u, v) = (x, y) / sqrt(2(1 + z)), inverse p = (2 sqrt(1 - r^2) u, 2 sqrt(1 - r^2) v, 1 - 2 r^2).
+//   - lee      (5): Lee's conformal triangle, the ball on a tetrahedron's faces: sphere-sheet.js.
+//   - mercator (6): Mercator's strip, the ball unrolled from its upright axis: sphere-sheet.js.
 
-export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc'];
-export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'lambert'];
-export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
+// The charts a ball has, by its kind, in the order of the view's card: those of the short list, then Lee's.
+export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'projdisc', 'lee'];
+export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'lambert', 'lee'];
+export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator'];
+/**
+ * The charts of a ball that the short list under the views' key does not offer, and the view's card does (view-pop.js),
+ * as the hyperbolic plane has CHARTS_MORE (chart.js). Mercator's strip is in the short list: he asked for it by its name
+ * three times (Sun 13 Dec 2026, typed, "Implement mercator strip view for spherical"; Tue 15 Dec, 14:10, "I still don't
+ * have a mercator view for spherical orbifolds"; Sat 19 Dec, 22:52, "like the Mercator projection"). Lee's triangle is
+ * one of the "couple of other flat visualizations" of his note of Sat 12 Dec, 21:42, never asked for by a name: it
+ * stands where the less used views stand, and in the short list while it is the one in front.
+ */
+export const SPHERE_CHARTS_MORE = ['lee'];
 
 export const SPHERE_CHART_IDS = {
   globe: GLOBE_ID,
@@ -34,6 +48,8 @@ export const SPHERE_CHART_IDS = {
   peirce: PEIRCE_ID,
   projdisc: PROJDISC_ID,
   lambert: LAMBERT_ID,
+  lee: LEE_ID,
+  mercator: MERCATOR_ID,
 };
 
 // (a view's name has a capital for its first letter and for a person's name, and no other: in chart.js and
@@ -44,6 +60,8 @@ export const SPHERE_CHART_NAMES = {
   peirce: 'Peirce quincuncial',
   projdisc: 'Projective disc',
   lambert: 'Equal-area disc',
+  lee: 'Lee tetrahedral',
+  mercator: 'Mercator',
 };
 
 // Complete elliptic integral K(1/sqrt(2)) = Gamma(1/4)^2 / (4 * sqrt(pi))
@@ -100,6 +118,9 @@ export function sphereChartsFor(subtype) {
   if (subtype === 'noncentro') return SPHERE_NONCENTRO_CHARTS;
   return SPHERE_CHARTS;
 }
+
+/** The short list for a ball whose chart in front is `now`: its charts but the card's own, and the one in front where it is one of those. */
+export const sphereChartsListed = (subtype, now = '') => sphereChartsFor(subtype).filter((c) => c === now || !SPHERE_CHARTS_MORE.includes(c));
 
 
 export function normSphereChart(chart, subtype = null) {
@@ -262,6 +283,201 @@ export function peirceConformalScale(p, minFactor = 1e-4) {
   return 1 / (SQRT2 * Math.pow(prod, 0.25));
 }
 
+const PEIRCE = {
+  name: 'peirce',
+  id: PEIRCE_ID,
+  toBall: peirceToS2,
+  fromBall: s2ToPeirce,
+  scaleAt: peirceConformalScale,
+  knots: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]],
+  evenScale: Math.SQRT1_2,
+  reach: 1.2 * PEIRCE_K,
+  span: 3.2 * PEIRCE_K,
+  half: [PEIRCE_TILE, 0],
+  at: (i, j) => [(i + j) * PEIRCE_TILE, (i - j) * PEIRCE_TILE],
+  near: (x, y) => {
+    const a = x / PEIRCE_TILE, b = y / PEIRCE_TILE, i = Math.round(0.5 * (a + b)), j = Math.round(0.5 * (a - b));
+    return [i, j];
+  },
+  wrap: (x, y) => wrapPeircePan(x, y),
+  play: PEIRCE_PERIOD,
+  /** A slide that way (deg, its unit vector): { t, len }, len the way to the next copy standing alike, 0 where there is none. */
+  lap: (deg, ux, uy) => ({ t: [ux, uy], len: deg % 90 === 0 ? PEIRCE_PERIOD : deg % 45 === 0 ? PEIRCE_TILE * Math.SQRT2 : 0 }),
+};
+
+/**
+ * The maps that cover the plane with the ball over and over: Peirce's square, Lee's triangle, Mercator's strip. A hand
+ * slides the sheet, Play slides it on, and nothing of the picture changes its shape under either. By a chart's number
+ * or its name; null for the others.
+ */
+const SHEETS = { [PEIRCE_ID]: PEIRCE, [LEE_ID]: LEE, [MERCATOR_ID]: MERCATOR, peirce: PEIRCE, lee: LEE, mercator: MERCATOR };
+export const sheetOf = (chart) => SHEETS[chart] || null;
+export const isSheetChart = (chart) => !!SHEETS[chart];
+
+/** A slide of the sheet, brought back by whole periods (Mercator's is held besides where its middle line is in sight). */
+export const wrapSheetPan = (chart, x, y) => {
+  const T = sheetOf(chart) || PEIRCE;
+  return T.wrap(Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0);
+};
+
+/** The way from one slide to another, by whichever whole period is nearest: [du, dv]. */
+export function sheetStep(chart, from, to) {
+  const x = to[0] - from[0], y = to[1] - from[1], T = sheetOf(chart);
+  if (!T) return [x, y];
+  if (T === PEIRCE) {
+    return [x > PEIRCE_TILE ? x - PEIRCE_PERIOD : x < -PEIRCE_TILE ? x + PEIRCE_PERIOD : x, y > PEIRCE_TILE ? y - PEIRCE_PERIOD : y < -PEIRCE_TILE ? y + PEIRCE_PERIOD : y];
+  }
+  const [i, j] = T.near(x, y), t = T.at(i, j);
+  return [x - t[0], y - t[1]];
+}
+
+/** Is this point of the ball one of the sheet's knots, where two copies of it fall on each other? (An end of Mercator's
+ *  strip is nowhere on it.) */
+export const onKnot = (chart, p, near = 1e-7) => {
+  const T = sheetOf(chart);
+  return !!T && T.knots.some((k) => 1 - (p[0] * k[0] + p[1] * k[1] + p[2] * k[2]) < near);
+};
+
+/**
+ * The copies of the ball in sight: what is at Z of the first one is at s Z + [u, v] of each. pad: how far, in the
+ * plane's units, a thing of the first copy may stand out of it.
+ */
+export function sheetCopies(G, pad) {
+  const T = sheetOf(G.chartId), out = [];
+  if (!T) return out;
+  if (T === PEIRCE) {
+    for (const t of peirceVisibleTiles(G, pad)) out.push({ s: t.even ? 1 : -1, u: t.m * PEIRCE_TILE, v: t.n * PEIRCE_TILE, even: t.even });
+    return out;
+  }
+  const W = G.cx / G.S, H = G.cy / G.S, u0 = -W - G.ox - pad, u1 = W - G.ox + pad, v0 = -H - G.oy - pad, v1 = H - G.oy + pad;
+  if (T === MERCATOR) {
+    for (let i = Math.floor(u0 / T.play); i <= Math.ceil(u1 / T.play); i++) out.push({ s: 1, u: i * T.play, v: 0, even: true });
+    return out;
+  }
+  const up = T.at(0, 1);
+  for (let j = Math.floor(v0 / up[1]); j <= Math.ceil(v1 / up[1]); j++) {
+    for (let i = Math.floor((u0 - j * up[0]) / LEE_SIDE); i <= Math.ceil((u1 - j * up[0]) / LEE_SIDE); i++) {
+      const [x, y] = T.at(i, j);
+      if (x >= u0 && x <= u1 && y >= v0 && y <= v1) out.push({ s: 1, u: x, v: y, even: true });
+      if (x + T.half[0] >= u0 && x + T.half[0] <= u1 && y >= v0 && y <= v1) out.push({ s: -1, u: x + T.half[0], v: y, even: false });
+    }
+  }
+  return out;
+}
+
+/** The copy of the point q of the ball that is nearest to a place of the sheet: [u, v]. `quick`: by the sheet's table. */
+export function sheetNear(chart, from, q, quick = false) {
+  const T = sheetOf(chart), Z = (quick && T.quick || T.fromBall)(q, [0, 0]);
+  if (T === PEIRCE) return peirceLiftNext(from, q);
+  const t = T.at(...T.near(from[0] - Z[0], from[1] - Z[1])), a = [Z[0] + t[0], Z[1] + t[1]];
+  if (!T.half) return a;
+  const x = T.half[0] - Z[0], y = T.half[1] - Z[1], h = T.at(...T.near(from[0] - x, from[1] - y)), b = [x + h[0], y + h[1]];
+  const da = (a[0] - from[0]) ** 2 + (a[1] - from[1]) ** 2, db = (b[0] - from[0]) ** 2 + (b[1] - from[1]) ** 2;
+  return db < da ? b : a;
+}
+
+/**
+ * Where a sheet in front shows a point of the ball, px of the picture: [x, y] of the copy nearest to the picture's
+ * middle (to `near`, where one is given). Null at an end of Mercator's strip, which is nowhere.
+ */
+export function sheetScreen(G, p, near = null) {
+  if (!sheetOf(G.chartId).half && onKnot(G.chartId, p)) return null;
+  const x = near ? near[0] : G.cx, y = near ? near[1] : G.cy;
+  const Z = sheetNear(G.chartId, [(x - G.cx) / G.S - G.ox, (G.cy - y) / G.S - G.oy], p);
+  return [G.cx + G.S * (Z[0] + G.ox), G.cy - G.S * (Z[1] + G.oy)];
+}
+
+/**
+ * A line or an outline of the ball, carried onto the sheet without a break: what peirceLiftCurve says of it, for each
+ * sheet. `wave`: it comes back a period away (round two knots, or round Mercator's axis). `evenOnly`: round one knot it
+ * closes after two laps, which are both the copies that the knot makes of it.
+ */
+export function sheetLift(chart, pts, closed = true, wantFill = false) {
+  const T = sheetOf(chart), n = pts ? pts.length : 0;
+  if (!T || n < 2) return null;
+  if (T === PEIRCE) return peirceLiftCurve(pts, closed, wantFill);
+  const away = (p) => { let d = 2; for (const k of T.knots) d = Math.min(d, 1 - (p[0] * k[0] + p[1] * k[1] + p[2] * k[2])); return d; };
+  let start = 0;
+  if (closed) { let most = -1; for (let i = 0; i < n; i++) { const d = away(pts[i]); if (d > most + 1e-9) { most = d; start = i; } } }
+  const Z0 = T.fromBall(pts[start], [0, 0]), outZ = [Z0], outP = [pts[start]];
+  const go = (pa, Za, pb, depth) => {
+    const Zb = sheetNear(chart, Za, pb), du = Zb[0] - Za[0], dv = Zb[1] - Za[1], close = Math.min(away(pa), away(pb)) < 0.06;
+    if (depth < (close ? 7 : 4) && (du * du + dv * dv > (close ? 0.0036 : 0.0144) || pa[0] * pb[0] + pa[1] * pb[1] + pa[2] * pb[2] < 0.96)) {
+      const x = pa[0] + pb[0], y = pa[1] + pb[1], z = pa[2] + pb[2], l = Math.hypot(x, y, z);
+      if (l > 1e-9) { const pm = [x / l, y / l, z / l]; return go(pm, go(pa, Za, pm, depth + 1), pb, depth + 1); }
+    }
+    outZ.push(Zb); outP.push(pb);
+    return Zb;
+  };
+  let at = pts[start], Z = Z0;
+  for (let i = 1, m = closed ? n : n - 1; i <= m; i++) { const next = pts[(start + i) % n]; Z = go(at, Z, next, 0); at = next; }
+  if (!closed) return { pts: outZ, s2: outP, kind: 'open', evenOnly: false, period: null };
+  const whole = T.at(...T.near(Z[0] - Z0[0], Z[1] - Z0[1])), miss = Math.hypot(Z[0] - Z0[0] - whole[0], Z[1] - Z0[1] - whole[1]);
+  if (T.half) {
+    const x = Z[0] + Z0[0] - T.half[0], y = Z[1] + Z0[1] - T.half[1], h = T.at(...T.near(x, y));
+    if (Math.hypot(x - h[0], y - h[1]) < Math.min(miss, 0.2)) {
+      const c = [h[0] + T.half[0], h[1] + T.half[1]];
+      for (let i = 1, L = outZ.length - 1; i < L; i++) { outZ.push([c[0] - outZ[i][0], c[1] - outZ[i][1]]); outP.push(outP[i]); }
+      return { pts: outZ, s2: outP, kind: 'closed', evenOnly: true, period: null };
+    }
+  }
+  if (whole[0] === 0 && whole[1] === 0) { outZ.pop(); outP.pop(); return { pts: outZ, s2: outP, kind: 'closed', evenOnly: false, period: null }; }
+  if (!wantFill) return { pts: outZ, s2: outP, kind: 'wave', evenOnly: false, period: whole };
+  // (an outline round two knots, with its inside on the left: the strip from it to the other half of the same inside,
+  //  which a half turn lays along it; on Mercator's strip, all of the strip on that side, out to the end)
+  if (!T.half) {
+    const end = whole[0] > 0 ? MERC_END : -MERC_END, last = outZ[outZ.length - 1];
+    outZ.push([last[0], end], [outZ[0][0], end]); outP.push([0, Math.sign(end), 0], [0, Math.sign(end), 0]);
+    return { pts: outZ, s2: outP, kind: 'strip', evenOnly: false, period: whole };
+  }
+  let mu = 0, mv = 0;
+  for (const q of outZ) { mu += q[0] / outZ.length; mv += q[1] / outZ.length; }
+  let pair = null, least = Infinity;
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const near = T.at(...T.near(2 * mu - T.half[0], 2 * mv - T.half[1])), t = T.at(i, j), c = [near[0] + t[0] + T.half[0], near[1] + t[1] + T.half[1]];
+    const across = whole[0] * (c[1] - 2 * mv) - whole[1] * (c[0] - 2 * mu);
+    if (across > 1e-3 && across < least - 1e-6) { least = across; pair = c; }
+  }
+  if (!pair) return { pts: outZ, s2: outP, kind: 'closed', evenOnly: false, period: null };
+  const last = outZ[outZ.length - 1], l2 = whole[0] * whole[0] + whole[1] * whole[1];
+  const k = Math.round(((last[0] - pair[0] + outZ[0][0]) * whole[0] + (last[1] - pair[1] + outZ[0][1]) * whole[1]) / l2);
+  const c = [pair[0] + k * whole[0], pair[1] + k * whole[1]], strip = outZ.slice(), ball = outP.slice();
+  for (let i = 0; i < outZ.length; i++) { strip.push([c[0] - outZ[i][0], c[1] - outZ[i][1]]); ball.push(outP[i]); }
+  return { pts: strip, s2: ball, kind: 'strip', evenOnly: true, period: whole };
+}
+
+/** A row of points of the ball as the sheet in front shows it, at every copy in sight: rows of [x, y], px of the picture. L: what sheetLift made of them. */
+export function sheetRows(G, pts, L = sheetLift(G.chartId, pts, false, false)) {
+  const T = sheetOf(G.chartId), out = [];
+  if (!L) return out;
+  for (const t of sheetCopies(G, T.span)) {
+    const row = L.pts.map(([u, v]) => [G.cx + G.S * (t.s * u + t.u + G.ox), G.cy - G.S * (t.s * v + t.v + G.oy)]), xs = row.map((q) => q[0]), ys = row.map((q) => q[1]);
+    if (Math.max(...xs) > 0 && Math.min(...xs) < 2 * G.cx && Math.max(...ys) > 0 && Math.min(...ys) < 2 * G.cy) out.push(row);
+  }
+  return out;
+}
+
+/** Every place of the picture where the sheet in front shows a point of the ball, px, the nearest to its middle first. */
+export function sheetSpots(G, p, pad = 20) {
+  const T = sheetOf(G.chartId), knot = onKnot(G.chartId, p, 1e-5), out = [];
+  if (knot && !T.half) return out;
+  const Z = T.fromBall(p, [0, 0]), far = (q) => Math.hypot(q[0] - G.cx, q[1] - G.cy);
+  for (const t of sheetCopies(G, T.reach)) {
+    if (knot && !t.even) continue;
+    const x = G.cx + G.S * (t.s * Z[0] + t.u + G.ox), y = G.cy - G.S * (t.s * Z[1] + t.v + G.oy);
+    if (x > -pad && x < 2 * G.cx + pad && y > -pad && y < 2 * G.cy + pad) out.push([x, y]);
+  }
+  return out.sort((a, b) => far(a) - far(b));
+}
+
+/**
+ * How large the two new sheets stand at zoom 1, in px to a unit: the whole ball is in sight on every screen, and no
+ * smaller for it than it must be. Lee's triangle is as tall as 95 % of the picture's lesser side (what its corners
+ * lose on an upright phone is in sight in the next triangle). Mercator's strip has a whole turn across 94 % of the
+ * picture, and on a wide one no less than the latitudes of 80 degrees up and down: past those its poles only grow.
+ */
+const openSheet = (chartId, W, H) => (chartId === LEE_ID ? (0.952 * Math.min(W, H)) / LEE.at(0, 1)[1] : Math.min((0.94 * W) / MERCATOR.play, H / 5));
+
 /**
  * Screen geometry and projection parameters for a spherical chart on a W x H CSS-pixel canvas.
  */
@@ -296,6 +512,9 @@ export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = 
     originScale = Rpx * 0.5;
     rVis = 1;
     zCut = -0.995;
+  } else if (chartId === LEE_ID || chartId === MERCATOR_ID) {
+    S = Math.max(6, openSheet(chartId, W, H) * z);
+    originScale = S;
   } else {
     S = Rpx;
     originScale = Rpx;
@@ -321,6 +540,7 @@ export function sphereScaleAt(G, p) {
   if (G.chartId === LAMBERT_ID) {
     return G.Rpx * 0.5;
   }
+  if (G.chartId === LEE_ID || G.chartId === MERCATOR_ID) return G.S * sheetOf(G.chartId).scaleAt(p);
   return G.Rpx;
 }
 
@@ -336,6 +556,14 @@ export function projectSphereInto(G, p, out) {
     out[0] = G.cx + G.S * (_pqBuf[0] + G.ox);
     out[1] = G.cy - G.S * (_pqBuf[1] + G.oy);
     out[2] = G.S * peirceConformalScale(p);
+    return out;
+  }
+  if (G.chartId === LEE_ID || G.chartId === MERCATOR_ID) {
+    const T = sheetOf(G.chartId);
+    T.fromBall(p, _pqBuf);
+    out[0] = G.cx + G.S * (_pqBuf[0] + G.ox);
+    out[1] = G.cy - G.S * (_pqBuf[1] + G.oy);
+    out[2] = G.S * T.scaleAt(p);
     return out;
   }
   let k = G.Rpx, unit = k;                                                      // (k lays the place out, unit is the scale told of it)
@@ -362,6 +590,10 @@ export function unprojectSphere(G, x, y) {
     const p = peirceToS2(ux - G.ox, vy - G.oy);
     return { z: [ux - G.ox, vy - G.oy], pq: [ux, vy], p };
   }
+  if (G.chartId === LEE_ID || G.chartId === MERCATOR_ID) {
+    const ux = (x - G.cx) / G.S, vy = -(y - G.cy) / G.S;
+    return { z: [ux - G.ox, vy - G.oy], pq: [ux, vy], p: sheetOf(G.chartId).toBall(ux - G.ox, vy - G.oy) };
+  }
   const whole = G.chartId === STEREO_ID, unit = whole ? G.S : G.Rpx;                    // (the stereographic plane has no rim)
   const u = (x - G.cx) / unit;
   const v = -(y - G.cy) / unit;
@@ -387,6 +619,12 @@ export function markAngleSphere(G, T, p) {
   if (G.chartId === STEREO_ID || G.chartId === PROJDISC_ID || G.chartId === LAMBERT_ID) {
     const w = G.chartId === LAMBERT_ID ? 2 * (1 + p[2]) : 1 + p[2];
     return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
+  }
+  if (G.chartId === LEE_ID || G.chartId === MERCATOR_ID) {
+    const T = sheetOf(G.chartId), e = 1e-4, x = p[0] + e * v0, y = p[1] + e * v1, z = p[2] + e * v2, l = Math.hypot(x, y, z) || 1;
+    const Z = T.fromBall(p, [0, 0]), N = sheetNear(G.chartId, Z, [x / l, y / l, z / l]);
+    const du = N[0] - Z[0], dv = N[1] - Z[1];
+    return du * du + dv * dv > 1e-20 ? Math.atan2(-dv, du) : 0;
   }
   if (G.chartId === PEIRCE_ID) {
     // Exact finite-difference conformal pushforward in Peirce Z-plane (smooth everywhere away from branch points)
@@ -674,13 +912,55 @@ void main() {
   o = vec4(p, scale);
 }`;
 
-const peirceLutCache = new WeakMap();
+// Lee's triangle has a table of its own, over one cell of its lattice: [0, 1] along the side, [0, 1] up a row.
+const LEE_LUT_FS = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 o;
+${LEE_GLSL}
+void main() {
+  vec2 ab = gl_FragCoord.xy * ${(1 / PEIRCE_LUT_SIZE).toFixed(10)};
+  o = vec4(leeToS2(vec2((ab.x + 0.5 * ab.y) * ${LEE_SIDE.toFixed(8)}, ab.y * ${(LEE_SIDE * Math.sqrt(3) / 2).toFixed(8)})), 1.0);
+}`;
+
+/** The two new sheets in a shader: a point of the plane of chart 5 (Lee's) or 6 (Mercator's) on the ball, and how far a
+ *  unit of the plane reaches there. `Fast` reads Lee's from its table, and works it out beside a knot, where the table's
+ *  straight steps are too coarse: for the many moments of a moving frame. */
+export const SHEET_GLSL = LEE_GLSL + MERC_GLSL + SHEET_REACH_GLSL + `
+vec3 sheetToS2(int chart, vec2 Z) { return chart == 5 ? leeToS2(Z) : mercToS2(Z); }
+float sheetReach(int chart, vec3 p) { return chart == 5 ? leeReach(p) : mercReach(p); }
+vec3 sheetToS2Fast(int chart, vec2 Z, sampler2D lut, int useLut) {
+  if (chart != 5) return mercToS2(Z);
+  if (useLut == 0) return leeToS2(Z);
+  vec2 ab = vec2(0.0, Z.y * ${(2 / (Math.sqrt(3) * LEE_SIDE)).toFixed(10)});
+  ab.x = Z.x * ${(1 / LEE_SIDE).toFixed(10)} - 0.5 * ab.y;
+  vec2 k = fract(2.0 * ab + vec2(0.0, 0.5)) - 0.5;
+  if (k.x * k.x + k.x * k.y + k.y * k.y < 0.0004) return leeToS2(Z);
+  return normalize(textureLod(lut, ab, 0.0).xyz);
+}
+`;
+
+/** A point of any sheet's plane on the ball, in a shader that has PEIRCE_GLSL, PEIRCE_LUT_GLSL and SHEET_GLSL before it:
+ *  Peirce's square (2), Lee's triangle (5) or Mercator's strip (6). `onSheet`: whether a chart is one of the three. */
+export const SHEET_AT_GLSL = SHEET_GLSL + `
+bool onSheet(int chart) { return chart == 2 || chart >= 5; }
+vec3 sheetAt(int chart, vec2 Z, sampler2D lut, int useLut) {
+  return chart == 2 ? peirceToS2Fast(Z, lut, useLut) : sheetToS2Fast(chart, Z, lut, useLut);
+}
+`;
+
+const peirceLutCache = new WeakMap(), leeLutCache = new WeakMap();
+
+/** The table a sheet's shader reads: Peirce's or Lee's, as createPeirceLut gives it; null for a sheet that needs none. */
+export const createSheetLut = (gl, chartId, emptyVao = null) => (
+  chartId === PEIRCE_ID ? createPeirceLut(gl, emptyVao) : chartId === LEE_ID ? createPeirceLut(gl, emptyVao, leeLutCache, LEE_LUT_FS) : null
+);
 
 /**
  * Bake and cache a 512x512 RGBA16F periodic GL_REPEAT lookup texture for inverse Peirce Quincuncial projection
  * once per WebGL2 context. Returns `{ tex, useLut: () => 0 | 1, dispose }` or `null` if float RT is unsupported.
  */
-export function createPeirceLut(gl, emptyVao = null) {
+export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, lutFs = PEIRCE_LUT_FS) {
   if (!gl) return null;
 
   const makeHandle = (entry) => {
@@ -694,7 +974,7 @@ export function createPeirceLut(gl, emptyVao = null) {
         disposed = true;
         entry.refs--;
         if (entry.refs <= 0) {
-          if (peirceLutCache.get(gl) === entry) peirceLutCache.delete(gl);
+          if (lutCache.get(gl) === entry) lutCache.delete(gl);
           gl.deleteTexture(entry.tex);
           gl.deleteProgram(entry.prog);
         }
@@ -702,7 +982,7 @@ export function createPeirceLut(gl, emptyVao = null) {
     };
   };
 
-  const cached = peirceLutCache.get(gl);
+  const cached = lutCache.get(gl);
   if (cached) return makeHandle(cached);
 
   const hasExtFn = typeof gl.getExtension === 'function';
@@ -750,7 +1030,7 @@ export function createPeirceLut(gl, emptyVao = null) {
 
   let prog = null;
   try {
-    prog = linkProgram(gl, PEIRCE_LUT_VS, PEIRCE_LUT_FS, 'peirce LUT');
+    prog = linkProgram(gl, PEIRCE_LUT_VS, lutFs, 'peirce LUT');
 
     gl.viewport(0, 0, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE);
     gl.disable(gl.SCISSOR_TEST);
@@ -783,6 +1063,6 @@ export function createPeirceLut(gl, emptyVao = null) {
   // drawn with, and of one that is gone it got GL_INVALID_VALUE, a dozen times over, which the page's meter then told as a fault of
   // the picture, `gl-error`; Sun 13 Dec 2026)
   const entry = { tex, prog, refs: 0 };
-  peirceLutCache.set(gl, entry);
+  lutCache.set(gl, entry);
   return makeHandle(entry);
 }

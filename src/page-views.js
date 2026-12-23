@@ -3,7 +3,7 @@
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
-import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
+import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsListed, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { afterTap, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
@@ -20,14 +20,17 @@ export const SPHERE_CHART_NEXT = {
   peirce: 'Peirce quincuncial map',
   projdisc: 'projective disc',
   lambert: 'equal-area disc',
+  lee: 'Lee tetrahedral map',
+  mercator: 'Mercator map',
 };
 /** The chart the key steps to from `kind`: the next one in CHARTS_OFFERED (disc -> log -> band -> disc; from uhp/klein/unknown, disc). */
 export const nextChart = (kind) => {
   const at = CHARTS_OFFERED.indexOf(kind);
   return CHARTS_OFFERED[(at + 1) % CHARTS_OFFERED.length];
 };
+/** The chart the key steps to on a ball: the next one of its short list (from Lee's triangle, which the card alone offers, the globe). */
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
-  const list = sphereChartsFor(subtype);
+  const list = sphereChartsListed(subtype);
   const cur = normSphereChart(kind, subtype);
   return list[(list.indexOf(cur) + 1) % list.length];
 };
@@ -51,7 +54,7 @@ export function createViewsUI(deps) {
     if (!m || m.kind === 'B') return { family: null, ids: [], now: '', nameOf: () => '' };
     if (m.kind === 'S') {
       const sub = sphereSubtype(m) || 'noncentro';
-      return { family: viewFamily('S', sub), ids: sphereChartsFor(sub), now: deps.getSphereChart(), nameOf: (id) => SPHERE_CHART_NAMES[id] };
+      return { family: viewFamily('S', sub), ids: sphereChartsListed(sub, deps.getSphereChart()), now: deps.getSphereChart(), nameOf: (id) => SPHERE_CHART_NAMES[id] };
     }
     if (m.kind === 'E') { const sub = euclidSubtype(m) || 'wallpaper'; return { family: viewFamily('E', sub), ids: euclidChartsFor(sub), now: deps.activeEuclidChart(), nameOf: (id) => euclidChartName(id, sub) }; }
     if (deps.isUnfoldOpen()) return { family: 'H_unf', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };

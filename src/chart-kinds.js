@@ -4,6 +4,10 @@
 
 import { isRadialChart } from './radial-chart.js';
 
+/** Is it one of the ball's sheets, the maps that cover the plane with the ball over and over and that a hand slides:
+ *  Peirce's square, Lee's triangle, Mercator's strip? (By its name or its number; sphere-chart.js has what each is.) */
+export { isSheetChart } from './sphere-chart.js';
+
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 /** Is it one of the two charts that lay the sphere out flat in a disc, the projective one and Lambert's? */

@@ -1,8 +1,9 @@
-// sphere-draw.js — 2D canvas renderers for Stereographic and Peirce Quincuncial spherical charts.
+// sphere-draw.js — 2D canvas renderers for the Stereographic chart of the sphere and for its sheets: Peirce's
+// Quincuncial square, and Lee's triangle and Mercator's strip beside it (sphere-chart.js, sheetOf), which one renderer draws.
 // Handles every print (Voronoi chainmail, Pebbles, Rings, Ripples, Commas, Weave, Kagome, Fluid/Jets overlay),
 // mirrors, antipodal glides, crystallographic marks, ring badges, and feature pills.
 
-import { PEIRCE_K, PEIRCE_TILE, PEIRCE_PERIOD, s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles, projectSphereInto, markAngleSphere } from './sphere-chart.js';
+import { PEIRCE_TILE, PEIRCE_PERIOD, sheetOf, sheetCopies, sheetLift, sheetNear, onKnot, projectSphereInto, markAngleSphere } from './sphere-chart.js';
 import {
   markShape, marked, isRingOrder, markBadge,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
@@ -15,7 +16,7 @@ import { drawNamePill, createCopyLabelChooser } from './copy-labels.js';
 import { apply3, det3, norm3, transpose3, clamp01 } from './gl-math.js';
 import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
-import { STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { flatSphereDisc } from './chart-kinds.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
@@ -28,7 +29,6 @@ export { apply3 as xform3 };
 export const edgeOf = (col, isEdge, edge) => (isEdge ? edgeInk(col, edge) : col);
 
 const TAU = 2 * Math.PI;
-const K0_PEIRCE = Math.SQRT1_2;
 /** The mirrors' ink on the globe's flat charts: heavier than the globe's own (mirrorInk) where no fluid runs. */
 const chartMirrorInk = (dark, fluid) => (fluid ? mirrorInk(dark, true) : dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)');
 const _projTmp = [0, 0, 0];
@@ -88,9 +88,9 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
         candsByF[f].push({ px, py, score: p[2] * (0.2 + 0.8 * viewHealth), health: Math.min(zHealth, viewHealth), obj });
       }
     }
-  } else if (chart === 'peirce') {
+  } else if (sheetOf(chart)) {
     maxMatchPx = Math.max(84, 0.25 * Math.min(W, H));
-    const tiles = markTiles || peirceVisibleTiles(G, 1.2 * PEIRCE_K);
+    const sheet = sheetOf(chart), tiles = markTiles || sheetCopies(G, sheet.reach);
     const list = peirceCones || cones || [];
     for (let ci = 0; ci < list.length; ci++) {
       const c = list[ci];
@@ -100,14 +100,15 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
       if (u0 === undefined || v0 === undefined) {
         if (!c.p) continue;
         const p = useViewOnRef ? apply3(viewS, c.p) : c.p;
-        s2ToPeirce(p, _peircePq);
+        if (!sheet.half && onKnot(chart, p, 1e-5)) continue;   // (an end of Mercator's strip is nowhere on it)
+        sheet.fromBall(p, _peircePq);
         u0 = _peircePq[0]; v0 = _peircePq[1];
         obj = useViewOnRef ? c.p : apply3(invV, c.p);
       }
       for (let ti = 0; ti < tiles.length; ti++) {
-        const tile = tiles[ti], s = tile.even ? 1 : -1;
-        const px = G.cx + G.S * (tile.m * PEIRCE_TILE + s * u0 + G.ox);
-        const py = G.cy - G.S * (tile.n * PEIRCE_TILE + s * v0 + G.oy);
+        const tile = tiles[ti], s = tile.s;
+        const px = G.cx + G.S * (tile.u + s * u0 + G.ox);
+        const py = G.cy - G.S * (tile.v + s * v0 + G.oy);
         if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
         const pillY = py - 14;
         labelTracker?.candidate(f, px, pillY);
@@ -906,6 +907,8 @@ function drawStereo(ctx, p) {
 
 // ===============================================================================================================
 // 2. PEIRCE QUINCUNCIAL RENDERER (WITH VIEW-KEYED LIFTED VECTOR CACHE FOR 0 ms INFINITE PANNING!)
+//    It draws each of the sheets: a tile is a copy of the ball as sheetCopies gives it, { s, u, v, even }, and what is
+//    at Z of the first copy is at s Z + [u, v] of that one.
 // ===============================================================================================================
 
 function bboxOf(pts) {
@@ -920,9 +923,9 @@ function bboxOf(pts) {
 
 function tileBBoxVisible(bb, tile, G, padPx = 44) {
   const { cx, cy, S, W, H, ox, oy } = G;
-  const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE;
+  const mu = tile.u, nv = tile.v;
   let uMin, uMax, vMin, vMax;
-  if (tile.even) {
+  if (tile.s > 0) {
     uMin = mu + bb[0]; uMax = mu + bb[1];
     vMin = nv + bb[2]; vMax = nv + bb[3];
   } else {
@@ -934,24 +937,24 @@ function tileBBoxVisible(bb, tile, G, padPx = 44) {
   return xMax >= -padPx && xMin <= W + padPx && yMax >= -padPx && yMin <= H + padPx;
 }
 
-function precomputeLifted(pts, M, closed, wantFill, flip = false, half = 0) {
+function precomputeLifted(sheet, pts, M, closed, wantFill, flip = false, half = 0) {
   if (!pts || pts.length < 2) return null;
   let w = new Array(pts.length);
   for (let i = 0; i < pts.length; i++) w[i] = M ? apply3(M, pts[i]) : pts[i];
   if (wantFill && ((half > 0) !== !!flip)) w = w.slice().reverse();
-  const lifted = peirceLiftCurve(w, closed, wantFill);
+  const lifted = sheetLift(sheet.name, w, closed, wantFill);
   if (!lifted || lifted.pts.length < 2) return null;
   const L = lifted.pts.length;
   const us = new Float64Array(L), vs = new Float64Array(L), ks = new Float64Array(L);
   for (let i = 0; i < L; i++) {
     us[i] = lifted.pts[i][0];
     vs[i] = lifted.pts[i][1];
-    ks[i] = peirceConformalScale(lifted.s2[i]);
+    ks[i] = sheet.scaleAt(lifted.s2[i]);
   }
-  return { us, vs, ks, n: L, kind: lifted.kind, evenOnly: lifted.evenOnly, bbox: bboxOf(lifted.pts) };
+  return { us, vs, ks, k0: sheet.evenScale, n: L, kind: lifted.kind, evenOnly: lifted.evenOnly, bbox: bboxOf(lifted.pts) };
 }
 
-function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
+function buildPeirceCache(sheet, o, viewS, isFluid, marksOff, rpxBase = 200) {
   const scS = o.scene;
   const nS = featureCount(o);
   const byFS = conesByFeature(scS, nS);
@@ -963,15 +966,15 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
     const bands = o.sphereWeave.bands;
     for (let bi = 0; bi < bands.length; bi++) {
       const b = bands[bi];
-      const lifted = precomputeLifted(b.pts, viewS, true, false);
+      const lifted = precomputeLifted(sheet, b.pts, viewS, true, false);
       if (lifted) weaveBands.push({ band: b, bi, lifted });
     }
     if (o.woven) {
       forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, { bothHemispheres: true }, (band, q, tVec, near, bUnder, sinCross) => {
         const angHalf = patchReach(bands, near, bUnder, sinCross, 0.03);
-        const lH = precomputeLifted(sampleArcS2(q, tVec, angHalf, 10), null, false, false);
-        const lE = precomputeLifted(sampleArcS2(q, tVec, angHalf * 1.05, 10), null, false, false);
-        const lB = precomputeLifted(sampleArcS2(q, tVec, angHalf * 1.10, 10), null, false, false);
+        const lH = precomputeLifted(sheet, sampleArcS2(q, tVec, angHalf, 10), null, false, false);
+        const lE = precomputeLifted(sheet, sampleArcS2(q, tVec, angHalf * 1.05, 10), null, false, false);
+        const lB = precomputeLifted(sheet, sampleArcS2(q, tVec, angHalf * 1.10, 10), null, false, false);
         if (lH && lE && lB) kagomePatches.push({ band, lH, lE, lB });
       });
     }
@@ -981,7 +984,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
   const commas = [];
   if (!isFluid && o.sphereCommas && o.sphereCommas.polys && o.sphereCommas.polys.length) {
     for (const p of o.sphereCommas.polys) {
-      const lifted = precomputeLifted(p.pts, viewS, true, true, !!p.flip, 0);
+      const lifted = precomputeLifted(sheet, p.pts, viewS, true, true, !!p.flip, 0);
       if (lifted) commas.push({ colorIdx: p.colorIdx, lifted, edge: !!p.edge });
     }
   }
@@ -1006,7 +1009,7 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
         const isClosed = wantFill || !open || (poly.length > 2 && Math.hypot(poly[0][0] - poly[poly.length - 1][0], poly[0][1] - poly[poly.length - 1][1], poly[0][2] - poly[poly.length - 1][2]) < 1e-4);
         const srcPoly = isClosed && !wantFill && open ? poly.slice(0, poly.length - 1) : poly;
         for (const c of at) {
-          const lifted = precomputeLifted(srcPoly, c.T, isClosed, wantFill, !!c.flip, half);
+          const lifted = precomputeLifted(sheet, srcPoly, c.T, isClosed, wantFill, !!c.flip, half);
           if (lifted) items.push({ look, rib, wmax, lifted, strandCol: poly.color || null, strandFlipCol: poly.flipColor || got.flipColor || null, flipped: isFlipT3(c.T) });
         }
       }
@@ -1022,19 +1025,21 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
   if (!marksOff && markScS) {
     const mSpec = sphereDashSpec(rpxBase, 'mirror');
     const gSpec = sphereDashSpec(rpxBase, 'glide');
+    // (the dashes are cut on the ball, on every sheet: sphere-dashes.js takes the sheet's own rule for the next point)
+    const near = (from, q) => sheetNear(sheet.name, from, q);
     if (markScS.mirrors && markScS.mirrors.length) {
       for (const mObj of markScS.mirrors) {
         if (mObj && mObj.pts && mObj.pts.length >= 2) {
-          const l = peirceLiftCurve(mObj.pts, true, false);
-          const d = l && sliceLiftedPeirceDashes(l, mObj, mSpec);
+          const l = sheetLift(sheet.name, mObj.pts, true, false);
+          const d = l && sliceLiftedPeirceDashes(l, mObj, mSpec, near);
           if (d) mirrors.push(d);
         }
       }
     } else if (markScS.segs && markScS.segs.length) {
       for (const seg of markScS.segs) {
         if (Array.isArray(seg) && seg.length >= 2) {
-          const l = peirceLiftCurve(refineS2(seg, null, false, 0.992), false, false);
-          const d = l && sliceLiftedPeirceDashes(l, { pts: seg }, mSpec);
+          const l = sheetLift(sheet.name, refineS2(seg, null, false, 0.992), false, false);
+          const d = l && sliceLiftedPeirceDashes(l, { pts: seg }, mSpec, near);
           if (d) mirrors.push(d);
         }
       }
@@ -1043,8 +1048,8 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
       for (const g of markScS.glides) {
         const pts = g && g.pts ? g.pts : g;
         if (Array.isArray(pts) && pts.length >= 2) {
-          const l = peirceLiftCurve(pts, true, false);
-          const d = l && sliceLiftedPeirceDashes(l, g, gSpec);
+          const l = sheetLift(sheet.name, pts, true, false);
+          const d = l && sliceLiftedPeirceDashes(l, g, gSpec, near);
           if (d) glides.push(d);
         }
       }
@@ -1052,16 +1057,18 @@ function buildPeirceCache(o, viewS, isFluid, marksOff, rpxBase = 200) {
   }
 
   // 5. Cones & Corner Marks
-  const dummyG = { chartId: PEIRCE_ID };
+  const dummyG = { chartId: sheet.id };
   const cones = [];
   const keepConeSet = !marksOff && markScS && markScS !== scS ? new Set(markScS.cones || []) : null;
   const invV = transpose3(viewS);
   if (scS && scS.cones) {
     for (const c of scS.cones) {
       if (!c.p) continue;
-      const Z = s2ToPeirce(c.p, [0, 0]);
-      const kScale = peirceConformalScale(c.p);
-      const onBranch = (c.p[1] * c.p[1] + c.p[2] * c.p[2]) * (c.p[0] * c.p[0] + c.p[2] * c.p[2]) < 1e-4;
+      // (a knot of the sheet has two copies of the ball on it; an end of Mercator's strip is nowhere on it)
+      const onBranch = onKnot(sheet.name, c.p, 5e-5);
+      if (onBranch && !sheet.half) continue;
+      const Z = sheet.fromBall(c.p, [0, 0]);
+      const kScale = sheet.scaleAt(c.p);
       const ang = !marksOff ? markAngleSphere(dummyG, c.T, c.p) : 0;
       cones.push({ f: c.f, order: c.order || 0, corner: !!c.corner, u: Z[0], v: Z[1], obj: apply3(invV, c.p), kScale, ang, onBranch, omitMark: keepConeSet ? !keepConeSet.has(c) : false });
     }
@@ -1079,9 +1086,9 @@ function peirceViewKey(o, viewS, isFluid, marksOff, rBucket = 0) {
 
 /** The sphere's curves lifted into the chart: lifted again when the view, the print or a collar changed, never by a pan. */
 function peirceLifts(cache, { G, o, viewS, isFluid, marksOff }) {
-  const vk = peirceViewKey(o, viewS, isFluid, marksOff, sphereDashBucket(G.RpxBase));
+  const sheet = sheetOf(G.chartId), vk = sheet.name + '|' + peirceViewKey(o, viewS, isFluid, marksOff, sphereDashBucket(G.RpxBase));
   if (cache.key !== vk || cache.collar !== o.collar || cache.commas !== o.sphereCommas || cache.weave !== o.sphereWeave) {
-    cache.data = buildPeirceCache(o, viewS, isFluid, marksOff, G.RpxBase);
+    cache.data = buildPeirceCache(sheet, o, viewS, isFluid, marksOff, G.RpxBase);
     cache.key = vk;
     cache.collar = o.collar;
     cache.commas = o.sphereCommas;
@@ -1092,8 +1099,8 @@ function peirceLifts(cache, { G, o, viewS, isFluid, marksOff }) {
 
 function fillPeirceTileCoords(us, vs, n, tile, G) {
   const { cx, cy, S, ox, oy } = G;
-  const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE;
-  const s = tile.even ? 1 : -1;
+  const mu = tile.u, nv = tile.v;
+  const s = tile.s;
   for (let i = 0; i < n; i++) {
     scX[i] = cx + S * (mu + s * us[i] + ox);
     scY[i] = cy - S * (nv + s * vs[i] + oy);
@@ -1102,7 +1109,7 @@ function fillPeirceTileCoords(us, vs, n, tile, G) {
 
 function stampPeirceRibbon(lifted, tiles, G, rib, minW, maxW, edgePath, bodyPath, hiPath, edgeRatio = 0.34, hiPad = 0, haloPath = null) {
   const { S } = G;
-  const { us, vs, ks, n, kind, evenOnly, bbox } = lifted;
+  const { us, vs, ks, k0, n, kind, evenOnly, bbox } = lifted;
   const isClosed = kind === 'closed', cyclic = kind === 'wave';
   let drew = false;
   ensureScratch(n);
@@ -1110,7 +1117,7 @@ function stampPeirceRibbon(lifted, tiles, G, rib, minW, maxW, edgePath, bodyPath
     const tile = tiles[ti];
     if ((evenOnly && !tile.even) || !tileBBoxVisible(bbox, tile, G, maxW + 24)) continue;
     fillPeirceTileCoords(us, vs, n, tile, G);
-    for (let i = 0; i < n; i++) scH[i] = Math.max(minW, Math.min(maxW, rib * S * softConformalScale(ks[i], K0_PEIRCE, 2.05)));
+    for (let i = 0; i < n; i++) scH[i] = Math.max(minW, Math.min(maxW, rib * S * softConformalScale(ks[i], k0, 2.05)));
     if (haloPath) {
       const haTmp = new Float64Array(n);
       for (let i = 0; i < n; i++) haTmp[i] = scH[i] + Math.max(0.7, scH[i] * edgeRatio) + Math.max(1.1, scH[i] * 0.65);
@@ -1245,7 +1252,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones,
   if (ctx && !fadePaths) ctx.beginPath();
   let hasDots = false;
   for (let ti = 0; ti < tiles.length; ti++) {
-    const tile = tiles[ti], mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, s = tile.even ? 1 : -1;
+    const tile = tiles[ti], mu = tile.u, nv = tile.v, s = tile.s;
     for (let ci = 0; ci < cones.length; ci++) {
       const c = cones[ci];
       if (c.omitMark || (c.onBranch && !tile.even)) continue;
@@ -1255,7 +1262,7 @@ function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones,
       const rRes = chartMarkSize(S * c.kScale, kRef);
       if (!(rRes.alpha > 0)) continue;
       const r = rRes.r;
-      const ang = tile.even ? c.ang : c.ang + Math.PI;
+      const ang = s > 0 ? c.ang : c.ang + Math.PI;
       if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
         if (ctx) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang), alpha: rRes.alpha });
         if (own) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
@@ -1280,12 +1287,13 @@ function paintPeirceCones(ctx, { G, o, ground, ink, isFluid, markStats }, cones,
 
 /**
  * The mirrors, the glides and the marks over this chart's fluid: painted once on a canvas of one period, which is then
- * laid over the window, so that a pan paints none of them again. False where a period is too small or too large to keep.
+ * laid over the window, so that a pan paints none of them again. False where a period is too small or too large to keep,
+ * and on the sheets whose period is no square of the screen (Lee's, Mercator's): there they are stamped anew.
  */
 function layPeirceOverlay(ctx, p, C, cache) {
   const { G, o, ground, ink, dark } = p, { W, H, cx, cy, S, ox, oy } = G;
   const periodPx = PEIRCE_PERIOD * S;
-  if (typeof document === 'undefined' || !(periodPx >= 32 && periodPx <= 2400)) return false;
+  if (sheetOf(G.chartId).name !== 'peirce' || typeof document === 'undefined' || !(periodPx >= 32 && periodPx <= 2400)) return false;
   const rawDpr = density();
   const tileDpr = Math.min(rawDpr, 1536 / periodPx);
   const tW = Math.max(16, Math.round(periodPx * tileDpr));
@@ -1305,7 +1313,7 @@ function layPeirceOverlay(ctx, p, C, cache) {
     octx.lineCap = 'round';
     const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
     const pTiles = [];
-    for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ m, n, even: ((m + n) & 1) === 0 });
+    for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ s: ((m + n) & 1) === 0 ? 1 : -1, u: m * PEIRCE_TILE, v: n * PEIRCE_TILE, even: ((m + n) & 1) === 0 });
     strokePeirceLines(octx, C.mirrors, pTiles, tileG, 1.15, o.mirrorInk || chartMirrorInk(dark, true));
     strokePeirceLines(octx, C.glides, pTiles, tileG, 1.1, glideInk(dark, true));
     paintPeirceCones(octx, p, C.cones, pTiles, tileG);
@@ -1321,12 +1329,12 @@ function layPeirceOverlay(ctx, p, C, cache) {
   return true;
 }
 
-/** Peirce's quincuncial chart, whose square repeats over the whole window. */
+/** Peirce's quincuncial chart, whose square repeats over the whole window; and Lee's triangle and Mercator's strip, which repeat as it does. */
 function drawPeirce(ctx, p, cache) {
   const { G, o, ground, ink, dark, isFluid, marksOff, viewS, nS, selCS } = p;
   const { W, H, cx, cy, Rpx } = G;
   const C = peirceLifts(cache, p);
-  const tiles = peirceVisibleTiles(G, 3.2 * PEIRCE_K), markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
+  const sheet = sheetOf(G.chartId), tiles = sheetCopies(G, sheet.span), markTiles = sheetCopies(G, sheet.reach);
   openChart(ctx, G, false, isFluid ? null : ground);
   if (!isFluid) {
     paintPeirceWeave(ctx, p, C, tiles);
@@ -1346,7 +1354,7 @@ function drawPeirce(ctx, p, cache) {
   o.onGeneratorDraw?.(seen, !!o.marksExposed);
   // Feature name pills (smooth copy tracking & handoff across visible tiles)
   paintSphereNamePills(ctx, p.labelChooser, p.labelTracker, {
-    chart: 'peirce', G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, peirceCones: C.cones, markTiles,
+    chart: sheet.name, G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, peirceCones: C.cones, markTiles,
   });
   ctx.restore();
 }
@@ -1366,7 +1374,7 @@ export function createSphereDrawer(labelTracker, sharedChooser = null) {
       scS: o.scene, viewS: viewOf(o), nS: featureCount(o), selCS: (o.sel && o.sel.cones) || new Set(),
       isDisc, zCut: chartId === PROJDISC_ID ? -0.02 : (chartId === LAMBERT_ID ? -0.992 : G.zCut),
     };
-    if (chartId === PEIRCE_ID) drawPeirce(ctx, p, peirceCache);
+    if (sheetOf(chartId)) drawPeirce(ctx, p, peirceCache);
     else if (chartId === STEREO_ID || isDisc) drawStereo(ctx, p);
   };
 }
