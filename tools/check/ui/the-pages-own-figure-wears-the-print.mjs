@@ -1,5 +1,6 @@
 import { section, errors, ok, openBare, rest, waitFrames, pickPrint, checkedPrint } from '../harness.mjs';
 import { pick, contextOf } from '../../lib/devices.mjs';
+import { sewnPlaces } from '../helpers/sewn-places.mjs';
 
 // His notes of Tue 22 Dec 2026. 12:23, of o*333: "I'm looking at the O*333 orbifold, and I don't see the pattern, uh, selector in the 3D view." 12:55,
 // of o2223: "When I switch to a different surface, I want it to keep the same pattern as the last one. Right now it's jumping, it's showing 02223 and it's
@@ -143,6 +144,32 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
       return { n, drawn: window.orbiflow.unfold.state().draws - before };
     });
     ok(asked.drawn > 3 && asked.n === 0, 'the Jets move on the open sheet, and the graphics card is not asked what it was set to', `(${asked.drawn} pictures, ${asked.n} questions)`);
+    await ctx.close();
+  }
+  // -- the Jets go on over the seams: the picture the figure wears has one ink at the two places of the sheet that are one point of the surface
+  // (it is laid out in the equidistant disc on these two, and the fluid was drawn in Poincaré's until then: 61 of 242 places differed on of)
+  for (const sig of ['of', 'o2223']) {
+    const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), `k=${sig}&print=jets&tab=surface`);
+    await page.addInitScript(() => {
+      const P = WebGL2RenderingContext.prototype, names = new WeakMap(), { getUniformLocation, uniform1f, texSubImage2D } = P, seen = (window.__worn = {});
+      P.getUniformLocation = function (p, n) { const l = getUniformLocation.call(this, p, n); if (l) names.set(l, n); return l; };
+      P.uniform1f = function (l, v) { if (this.canvas.id === 'c3' && l) seen[names.get(l)] = v; return uniform1f.call(this, l, v); };
+      P.texSubImage2D = function (...a) { if (this.canvas.id === 'c3' && a[6] instanceof HTMLCanvasElement) seen.tile = a[6]; return texSubImage2D.apply(this, a); };
+    });
+    await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__worn && window.__worn.tile, null, { timeout: 60000 });
+    await page.waitForTimeout(12000);                                          // (till the streams have come to the seams)
+    const r = await page.evaluate((pairs) => {
+      const { tile, uDiscReach: reach, uLens: lens } = window.__worn, { width: w, height: h } = tile, d = tile.getContext('2d').getImageData(0, 0, w, h).data;
+      // (as the figure's program reads it: gl3-printed.js, sampleAt)
+      const ink = ([x, y]) => {
+        const p = Math.hypot(x, y), k = reach > 0 && p > 1e-6 ? Math.min(1, (2 * Math.atanh(Math.min(p, 0.999999))) / reach) / p : 1, i = 4 * (Math.floor((0.5 - 0.47 * lens * k * y) * h) * w + Math.floor((0.5 + 0.47 * lens * k * x) * w));
+        return [d[i], d[i + 1], d[i + 2]];
+      };
+      let lit = 0, apart = 0;
+      for (const [a, b] of pairs) { const p = ink(a), q = ink(b); if (Math.max(...p, ...q) > 60) lit++; if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 90) apart++; }
+      return { n: pairs.length, lit, apart, reach };
+    }, sewnPlaces(sig, 3000));
+    ok(r.lit > 10 && r.apart <= 0.04 * r.n, `${sig}: the Jets on the figure go on over the seams of its sheet`, `(of ${r.n} places on a seam ${r.lit} are lit and ${r.apart} differ from the other side; the disc's reach ${r.reach})`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no console errors', errors.slice(err0, err0 + 3).join(' | '));
