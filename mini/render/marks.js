@@ -1,62 +1,78 @@
-// The generators on the picture, as in the full app. A turn wears the mark of
-// its order at its center, a lens, a triangle, a square and so on. Any other
-// motion is the line of its wall.
+// The generators on the picture, as in the full app. A cone and a corner wear the mark of
+// their order, a lens, a triangle, a square and so on, and a cusp is a dot on the rim. A
+// mirror is a line. So is the axis of a slide, with darts, and that of a glide, in dashes.
+const flat = (list) =>
+  list.flatMap(({ along, across, number, order, every }) => [...along, number, ...across, order ?? every]);
+
 export default {
-  uniforms({ walls, generators, group }) {
-    // A wall has the number of its generator, also where it is a copy of one, as
-    // in the word b a b⁻¹. Other mirrors and turns show too, with −1. The rest is 0.
-    const undoes = (a, b) => a === -b || (a === b && generators[Math.abs(a) - 1].what.order === 2);
-    const core = (word) => (word.length > 2 && undoes(word[0], word.at(-1)) ? core(word.slice(1, -1)) : word);
-    const numbers = walls.map(({ what }, i) => {
-      const [letter, ...rest] = core(group.wallWords[i]);
-      if (!rest.length) return Math.abs(letter);
-      return ['mirror', 'turn'].includes(what.type) ? -1 : 0;
-    });
-    const centers = walls.flatMap(({ what }) =>
-      what.type === 'turn' ? [...what.center, what.order] : [0, 0, 0, 0],
-    );
-    return { numbers, centers, lines: walls.flatMap((w) => w.normal) };
-  },
-  glsl: `
-    uniform vec3 lines[MAX_WALLS];
-    uniform float numbers[MAX_WALLS];
-    uniform vec4 centers[MAX_WALLS]; // of a turn, with its order
+  uniforms: ({ marks: { points, lines, cusps } }) => ({
+    points: flat(points),
+    lines: flat(lines),
+    cusps: cusps.flat(),
+  }),
+  glsl: ({ radius, marks: { points, lines, cusps } }) => `
+    uniform vec4 points[${2 * points.length || 1}], lines[${2 * lines.length || 1}];
+    uniform vec3 cusps[${cusps.length || 1}];
     uniform int show, highlight; // 1 to show them all, the number of the one lit or 0
 
-    // How far q lies outside the mark of a turn, with a corner on the x axis.
+    // How far q lies outside the mark of a turn, with a corner on the x axis, in CSS pixels
+    // like all that follows.
     float outside(vec2 q, float order, float size) {
       if (order == 2.) return length(vec2(q.x,abs(q.y)+1.05*size)) - 1.45*size;
       float wedge = PI/order, a = abs(mod(atan(q.y,q.x)+wedge,2.*wedge)-wedge);
       return length(q)*cos(wedge-a) - size*cos(wedge);
     }
+    // And outside the upper half of a dart that flies along the x axis.
+    float dart(vec2 q, float size) {
+      return max(.39*(q.x-.58*size)+.92*q.y,-.86*(q.x+.2*size)-.51*q.y);
+    }
+    float cover(float d) { return 1. - smoothstep(-.55,.55,d*dpr); }
+    float isLit(float number) { return highlight > 0 && abs(number) == float(highlight) ? 1. : 0.; }
+    // The strongest mark is seen. The one that is lit has an ink of its own and glows at a
+    // distance d. It is alone with the others off, and one with a minus only shows when lit.
+    void lay(inout vec4 top, float number, vec4 ink, float band, float d, float seen) {
+      ink.a *= number < 0. || show == 0 ? 0. : band;
+      if (isLit(number) > 0.) ink = vec4(1.,.84,.25,max(band,.4*exp(-.065*d*d)));
+      if (ink.a*seen > top.a) top = vec4(ink.rgb,ink.a*seen);
+    }
     vec3 mark(Sample s, vec3 color) {
       if (show == 0 && highlight == 0) return color;
-      float room = 1. / max(1e-5, s.pixel * dpr), strength = 0.;
-      vec3 ink = vec3(0.);
-      for (int i = 0; i < wallCount; i++) {
-        vec3 normal = lines[i];
-        vec4 center = centers[i];
-        bool turn = center.w > 0., lit = highlight > 0 && numbers[i] == float(highlight);
-        // The two walls at the center of a turn share its mark.
-        if ((turn && i != s.wall) || (!lit && (show == 0 || numbers[i] == 0.))) continue;
-        vec2 slope = vec2(dot(normal, s.right), dot(normal, s.up));
-        float steep = max(1e-8, length(slope)), d = abs(dot(normal, s.p)) / steep - (lit ? 1.3 : .65);
-        if (turn) {
-          // Resolve the offset from the center along the wall and across it. The
-          // wall goes away from the center. On a sphere a turn has two of them.
-          if (curvature > 0.) center.xyz *= sign(dot(s.p, center.xyz));
-          vec3 delta = s.p - center.xyz, n = cross(s.right, s.up);
-          vec2 q = vec2(dot(delta, cross(s.up, n)), dot(delta, cross(n, s.right))) / max(1e-25, dot(n, n));
-          q = vec2(abs(q.x*slope.y - q.y*slope.x), dot(q, slope)) / steep;
-          d = outside(q, center.w, min(lit ? 8.5 : 5.6, .35*room));
+      // How large a cell looks. Up a cusp it gets narrow. What is too small has no marks.
+      float pixel = s.pixel*inradius*dpr, room = ${radius.toFixed(4)}/pixel;
+      for (int i = 0; i < ${cusps.length}; i++) room = min(room,-dot(vec3(cusps[i].xy,-1.),s.p)/pixel);
+      float seen = smoothstep(2.,12.,room);
+      vec4 top = vec4(0.);
+      for (int i = 0; i < ${lines.length}; i++) {
+        vec4 along = lines[2*i], across = lines[2*i+1], ink = vec4(.82,.87,.91,.54);
+        vec2 slope = vec2(dot(across.xyz,s.right),dot(across.xyz,s.up));
+        float off = abs(dot(across.xyz,s.p))/max(1e-8,length(slope)), every = abs(across.w);
+        float lit = isLit(along.w), band = cover(off-.65*(1.+lit));
+        if (every > 0.) {
+          // How far it is along the line from the next dart. Seven dashes go from one to another.
+          float t = dot(along.xyz,s.p);
+          t = curvature<0. ? asinh(t) : curvature>0. ? atan(t,dot(cross(along.xyz,across.xyz),s.p)) : t;
+          float gap = every/pixel, ahead = fract(t/every+.5)-.5;
+          if (across.w < 0.) band *= cover((abs(fract(7.*ahead+.5)-.5)-.29)*gap/7.);
+          band = max(band,cover(dart(vec2(ahead*gap,off),min(6.5+3.*lit,.3*gap))));
+          ink = across.w < 0. ? vec4(.91,.78,.55,.68) : vec4(.58,.89,.88,.68);
         }
-        float band = 1. - smoothstep(-.55, .55, d * dpr);
-        band = lit ? max(band, .4 * exp(-.065 * d * d)) : turn ? .8 * band : .54 * band;
-        if (band <= strength) continue;
-        strength = band;
-        ink = lit ? vec3(1.,.84,.25) : turn || shifts[i].w < 0. ? vec3(.82,.87,.91) : vec3(.58,.89,.88);
+        lay(top,along.w,ink,band,off,seen);
       }
-      return mix(color, ink, strength * smoothstep(1., 7., room));
+      for (int i = 0; i < ${points.length}; i++) {
+        vec4 along = points[2*i], across = points[2*i+1];
+        vec2 q = vec2(dot(along.xyz,s.p),dot(across.xyz,s.p))/pixel;
+        float lit = isLit(along.w), d = outside(q,across.w,min(5.6+3.*lit,.18*room));
+        lay(top,along.w,vec4(.82,.87,.91,.8),cover(d),d,seen);
+      }
+      for (int i = 0; i < ${cusps.length}; i++) {
+        // The covector of the cusp as the model of the chart has it, and its place on the rim.
+        vec3 tip = vec3(cusps[i].xy,-1.)*s.view;
+        vec2 rim = fromModel(vec3(tip.xy/-tip.z,1.)*1e18,s.spot.xy,s.p);
+        float lit = isLit(cusps[i].z), size = min(4.5+3.*lit,9./-tip.z);
+        float d = distance(rim,s.spot.xy)*s.spot.z-size;
+        lay(top,cusps[i].z,vec4(.91,.91,.93,1.),cover(d),d,smoothstep(0.,3.,size));
+      }
+      return mix(color, top.rgb, top.a);
     }
   `,
 };

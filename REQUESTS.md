@@ -26336,22 +26336,32 @@ By principle:
 **Two faults.**
 
 1. **The noise.** The picture is folded into one cell in floats of seven digits, by 3×3 matrices. In a wide cell their entries run to thousands, and the rounding came to many pixels. It showed on 31 of the 124 surfaces of the catalog, in every print, most of all where `o` or `i` stand in the name. In his view 19 of a thousand pixels were off.
-2. **The lines.** The full version draws a slide and a glide by its axis. Mini drew the walls of its cell there, which are kinked and end in the middle of nowhere. This is the next release, and the rest of this entry is about the first.
+2. **The lines.** The full version draws a slide and a glide by its axis. Mini drew the walls of its cell there, which are kinked and end in the middle of nowhere. A corner of two mirrors had no mark, a cusp and a funnel nothing at all, and on `3∗4`, `4∗3` and `∗22∗` the marks faded away, for the middle of the cell stands close to a wall there.
 
-**Built.** What folds now is a frame that stands at the pixel, as four numbers that a matrix would hold products of, so a float reaches twice as far. All numbers are seen from halfway between the eye and the middle of the cell ([`fold.js`](mini/fold.js), `halfway` in [`render.js`](mini/render.js)). There is one fold where there were two.
+**Built, in two releases.**
 
-**What else got better by it.** The rim of the soft disc had a band of noise. The Jets looked up their neighbors across a wall up to 0.75 of a texel off in wide cells, and now 0.002. A picture of `ooo` at rest takes the card 5.4 ms where it took 10.1, and one of `∗642` 3.9 where it took 5.2 (Clocks, 1572×934 at two pixels a point, on the mini).
+- **The fold** (56e9b9d6). What folds now is a frame that stands at the pixel, as four numbers that a matrix would hold products of, so a float reaches twice as far. All numbers are seen from halfway between the eye and the middle of the cell ([`fold.js`](mini/fold.js), `halfway` in [`render.js`](mini/render.js)). There is one fold where there were two.
+- **The generators, as in the full version.** A slide is a whole line in teal with darts, a glide a warm one in dashes, also round a sphere. The waist of a funnel is a line, a cusp a dot on the rim, and a corner has the mark of its order. Up a cusp all of them fade before they run together. The pointer over a name in Play or in Time + Color lights its axis. [`surface/marks.js`](mini/surface/marks.js) finds them once for each surface, [`render/marks.js`](mini/render/marks.js) draws them.
+
+**What stays different.** The sets of generators are Mini's own: `22×` has one glide where the full version draws two families, and `∗∗` shows its slide halfway between the mirrors. A cusp has no curved arrow. A cusp shows only where the rim is infinitely far, not in the log, equidistant and equal-area charts. The mirrors of a globe are whole lines, not dashes.
+
+**What else got better by it.** The rim of the soft disc had a band of noise. The Jets looked up their neighbors across a wall up to 0.75 of a texel off in wide cells, and now 0.002. A picture of `ooo` at rest takes the card 5.4 ms where it took 10.1, with the generators 9.2 where it took more than 15, and one of `∗642` 3.9 where it took 5.2 (Clocks, 1572×934 at two pixels a point, on the mini).
 
 **How it was checked.**
 
-- A view and the same view after half a turn of the camera are one picture, turned. On the live page up to 4.4 of a thousand pixels were not, on the new one none, on 11 surfaces. The probe of the view does it on three, and fails on the page of before.
+- A view and the same view after half a turn of the camera are one picture, turned. On the page of before up to 4.4 of a thousand pixels were not, on the new one none, on 11 surfaces, also with the generators on. The probe of the view does it on three, and fails on the page of before.
 - The fold in emulated floats beside doubles, on the whole catalog and 33 typed names, at six places in three charts and at two instants of an exposure. Two surfaces have pixels that are off by more than half a pixel, `ff` one in a thousand by 0.7. As far up a cusp or out in a funnel as a hand can go, 17 surfaces have some, by two pixels at most.
-- 648 views of 18 other surfaces in every chart, and 756 with turned, mirrored and zoomed cameras, are the same as before.
-- 115 unit tests of Mini, and its probes of the view, the input, the Jets, the exposure and backwards time, in Chrome on the mini.
+- 648 views of 18 other surfaces in every chart, and 756 with turned, mirrored and zoomed cameras, are the same as before the new fold.
+- The generators of 24 surfaces beside pictures of the full version, and seven of them lit. All 124 surfaces and nine typed names in every chart, 805 views, with the generators and without: no part of a picture where loose pixels appear.
+- A test asks on every surface that each generator has a mark that its motion keeps, and that an axis runs through the picture without a gap.
+- Eight views in the Mac's own WebKit at the size of his iPad: they compile and look the same. It is not the iPad's graphics card.
+- The unit tests of Mini, and its probes of the view, the input, the Jets, the exposure and backwards time, in Chrome on the mini. (The message of 56e9b9d6 also names the probe of the shutter. That one looks at the teaching example and says nothing about this.)
+
+By principle: 0 and 1, every surface of the catalog in every chart; the others are not touched.
 
 **Not tried.** His iPad, his phones and Safari itself.
 
-**Waiting for his look** · in Chrome on the M5: [his view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooo&print=clocks&chart=disc&marks=1&camera=0.9740369435_-0.0007383866_0.0006691628_3.2291508326_1.3859358259_3.3687138812_-0.1032280585_1.0487698816_0.3325271367_3.0721443865_1.4215260736_3.5297036008_0_0_1_1) and [oooo in the Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=oooo&print=jets).
+**Waiting for his look** · in Chrome on the M5: [his view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=ooo&print=clocks&chart=disc&marks=1&camera=0.9740369435_-0.0007383866_0.0006691628_3.2291508326_1.3859358259_3.3687138812_-0.1032280585_1.0487698816_0.3325271367_3.0721443865_1.4215260736_3.5297036008_0_0_1_1), [xxx with its glides](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=xxx&print=clocks&marks=1), [23∞ with its cusps](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=23i&print=clocks&marks=1) and [oooo in the Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=oooo&print=jets&marks=1).
 
 ## Wed 23 Dec 2026, 09:26, typed · n-1223-092600-2 · Orbiflow Mini: the interface of the full version · Hub #541
 

@@ -9,7 +9,7 @@ import { pointOf } from './places.js';
 
 // Stand on the axis where it is nearest to the center of the cell, and look along it.
 // Every parallel to the axis of a flat slide is another axis.
-function axisFrame({ G, center }, { matrix, what: { type, axis, flip } }) {
+export function axisFrame({ G, center }, { matrix, what: { type, axis, flip } }) {
   if (type === 'mirror') return G.frame(G.mix(center, apply(matrix, center), 0.5), center, -TAU / 4);
   const across = times(-dot(axis, center), G.dual(axis));
   const foot = G.curvature || flip ? G.norm(sum(center, across)) : center;

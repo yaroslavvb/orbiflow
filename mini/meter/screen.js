@@ -8,11 +8,10 @@ const address = 'http://127.0.0.1:8949/events';
 const key = 'orbiflow-sync-screen'; // '1' to listen, '0' not to; the full app's too
 
 // His own browsers, as the full app knows them. On a Mac they listen untold.
-export const own = [
-  'dev_ff916c28cd724398', 'dev_7c9b44cc6ffa46e5', 'dev_a3c42aea241b4650', 'dev_9a4067f647c343ed',
-  'dev_917677e46a194b1f', 'dev_4979a2998dd14bc6', 'dev_237a763591744822', 'dev_15a5141c7c6a4848',
-  'dev_1918daf1024f403c', 'dev_7b892b797c7b4252', 'dev_b798d284fb4a43ce', 'dev_9552f207cb6c4875',
-];
+export const own = `
+  dev_ff916c28cd724398 dev_7c9b44cc6ffa46e5 dev_a3c42aea241b4650 dev_9a4067f647c343ed
+  dev_917677e46a194b1f dev_4979a2998dd14bc6 dev_237a763591744822 dev_15a5141c7c6a4848
+  dev_1918daf1024f403c dev_7b892b797c7b4252 dev_b798d284fb4a43ce dev_9552f207cb6c4875`.match(/\w+/g);
 
 // What the address or an earlier visit said, or else whether this is his Mac.
 // Safari does not let a secure page reach the program.

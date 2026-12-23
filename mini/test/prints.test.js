@@ -4,11 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
-import { apply, dot, near } from '../math.js';
+import { PERIOD } from '../clock.js';
+import { homeOf } from '../fold.js';
+import { apply, compose, dot, mul, near } from '../math.js';
+import { describeIso } from '../motions.js';
 import { prints } from '../prints.js';
 import pebbles from '../prints/pebbles.js';
 import quotient from '../prints/quotient.js';
-import marks from '../render/marks.js';
 import { surface } from '../surface.js';
 import { pictureOf } from '../viewer/picture.js';
 import { update } from '../viewer/state.js';
@@ -68,26 +70,68 @@ test('Pebbles represents the single cusp of *23i by a unit direction', () => {
   assert.ok(Math.abs(radii[0] - 1) < 1e-8);
 });
 
-test('a wall has the number of its generator on the picture, and so has a copy of it', () => {
-  const signs = (sig) => marks.uniforms(surface(sig)).numbers;
-  // In 4*2 the turn takes one mirror to the other. In 632 the half turn is a product.
-  assert.deepEqual(signs('4*2').toSorted(), [1, 1, 2, 2]);
-  assert.deepEqual(new Set(signs('632')), new Set([1, 2, -1]));
-  // One motion of 2222 is a product of three turns, and two walls are slides.
-  assert.deepEqual(signs('2222').toSorted(), [-1, 0, 0, 1, 2, 3]);
+test('every generator has its number on the picture, at a point, a line or a cusp that it keeps', () => {
+  const numbers = (list) => list.map((mark) => mark.number).toSorted();
+  // In 4*2 the turn takes one mirror to the other. In 632 the half turn is a product, and in
+  // 2222 one of the turns.
+  const { points, lines } = surface('4*2').marks;
+  assert.deepEqual(
+    [numbers(points), numbers(lines)],
+    [
+      [0, 2],
+      [1, 1],
+    ],
+  );
+  assert.deepEqual(new Set(numbers(surface('632').marks.points)), new Set([0, 1, 2]));
+  assert.ok(numbers(surface('2222').marks.points).join().endsWith('1,2,3'));
   for (const sig of catalog) {
+    const { G, generators, walls, vertices, marks } = surface(sig);
+    const { points, lines, cusps } = marks;
+    const own = (list, i) => list.filter((mark) => Math.abs(mark.number) === i + 1);
+    generators.forEach(({ matrix, what }, i) => {
+      const keptCusps = cusps.filter(([x, y, number]) => {
+        const [u, v, w] = apply(matrix, [x, y, 1]);
+        return number === i + 1 && near([u / w, v / w], [x, y]);
+      });
+      const keptPoints = own(points, i).filter(
+        (p) => p.order === what.order && near(apply(matrix, p.at).map(Math.abs), p.at.map(Math.abs)),
+      );
+      const keptLines = own(lines, i).filter((l) => (l.every === 0) === (what.type === 'mirror'));
+      const kept = { turn: keptPoints, limit: keptCusps }[what.type] ?? keptLines;
+      assert.ok(kept.length, `${sig} ${what.type}`);
+    });
+    // Each mirror of the cell is a line, and each meeting of two is a corner.
+    for (const { what, normal, to } of walls) {
+      if (what.type !== 'mirror') continue;
+      assert.ok(
+        lines.some((l) => near(l.across, normal) && !l.every),
+        sig,
+      );
+      const next = walls.find((w) => to && w.from === to);
+      if (next?.what.type !== 'mirror' || to.ideal) continue;
+      const corner = points.find((p) => near(p.at, to));
+      const turn = compose(G.reflect(normal), G.reflect(next.normal));
+      assert.equal(corner.order, describeIso(G, turn).order, sig);
+    }
+    assert.equal(cusps.length, vertices.filter((v) => v.ideal).length, sig);
+  }
+});
+
+test('the axis of a slide or a glide runs through the picture without a gap', () => {
+  // The waist of 33ff cuts a corner of its cell, so it runs through it twice.
+  for (const sig of [...catalog, '33ff']) {
     const scene = surface(sig);
-    const { numbers, centers } = marks.uniforms(scene);
-    scene.walls.forEach(({ what, normal, outward }, i) => {
-      const [x, y, z, order] = centers.slice(4 * i, 4 * i + 4);
-      const generator = scene.generators[numbers[i] - 1];
-      if (generator)
-        assert.deepEqual([generator.what.type, generator.what.order], [what.type, what.order], sig);
-      assert.equal(order > 0, what.type === 'turn', sig);
-      if (!order) return assert.ok(what.type !== 'mirror' || numbers[i], sig);
-      // The turn has its mark on its wall, at the point that it keeps.
-      const point = [x, y, z];
-      assert.ok(Math.abs(dot(normal, point)) < 1e-5 && near(apply(outward, point), point), sig);
+    scene.paths.forEach(({ generator, frame, motion }) => {
+      const { type, flip } = scene.generators[generator]?.what ?? {};
+      if (!['slide', 'glide'].includes(type) || (scene.kind === 'E' && !flip)) return;
+      const lines = scene.marks.lines.filter((l) => Math.abs(l.number) === generator + 1);
+      for (let i = 0; i < 100; i++) {
+        const p = apply(homeOf(scene, mul(frame, motion((i * PERIOD) / 100))), scene.G.origin);
+        assert.ok(
+          lines.some((l) => Math.abs(dot(l.across, p)) < 1e-5),
+          sig,
+        );
+      }
     });
   }
 });

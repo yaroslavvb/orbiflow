@@ -41,7 +41,7 @@ These objects go from module to module.
 
 | Object | What it holds | Made in |
 | --- | --- | --- |
-| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places and paths, and the shader code that folds a point into the cell | [surface.js](surface.js) |
+| `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths and marks, and the shader code that folds a point into the cell | [surface.js](surface.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, port or funnel. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
 | generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
@@ -67,7 +67,8 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), and [course.js](camera/course.js) for the way that Play goes |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js) and the [trail](input/trail.js) that both read |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
-| What is painted | [prints/](prints/), [palette.js](palette.js), [marks.js](render/marks.js), [render.js](render.js) |
+| What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
+| The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | Jets | [nozzles.js](prints/jets/nozzles.js) places them, [jets.js](prints/jets.js) says what they lay, [fluid.js](prints/jets/fluid.js) moves it, [film.js](prints/jets/film.js) lets time run backwards and [atlas.js](prints/jets/atlas.js) keeps the pages |
 | Links | [link.js](viewer/link.js) |
 | Controls | [ui.js](ui.js) for the toolbar, [panels.js](ui/panels.js) for what opens and shuts under it, [sheets.js](ui/sheets.js), [cards.js](ui/cards.js) and [time-color.js](ui/time-color.js) for what stands there, [book.js](ui/book.js) for the catalog, [elements.js](ui/elements.js) for how it is written |
@@ -150,6 +151,8 @@ mini.link();
 ## What one sample means
 
 A pixel is a point of the screen, of the chart in view radii, of the model and at last of the cell. The fold crosses the most violated wall again and again, and each crossing acts on the inks, the clock and the hand of the copy. The camera folds itself home in the same order, in doubles. How much a pixel covers is measured before the fold, so a seam between two cells does not widen the blur. A shader has seven digits, and a matrix that leads far out spends them all. So what the shader folds is a frame that stands at the pixel, as four numbers that a matrix would hold products of. They are seen from halfway between the eye and the middle of the cell. That keeps rounding under a pixel in the widest cells and up a cusp.
+
+**The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So all of them are as thin at any zoom.
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 

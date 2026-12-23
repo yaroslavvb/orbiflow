@@ -123,7 +123,9 @@ export const charts = [
     fromModel: ([x, y]) => [Math.asinh(x / Math.hypot(1, y)) / quarter, Math.atan(y) / quarter],
     glsl: `vec2 a = z*PI*.5;
       return vec3(sinh(a.x),sin(a.y),cosh(a.x))/max(.0001,cos(a.y));`,
-    backGLSL: 'return vec2(asinh(p.x/length(vec2(1.,p.y))),atan(p.y))*2./PI;',
+    // A card can lose the asinh of a large negative number.
+    backGLSL: `float x = p.x/length(vec2(1.,p.y));
+      return vec2(sign(x)*asinh(abs(x)),atan(p.y))*2./PI;`,
     // Horizontal position is distance along the central geodesic. Move to
     // the matching foot, change height there, then move back along the band.
     slide([x, y], [u, v]) {

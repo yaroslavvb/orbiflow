@@ -16,7 +16,7 @@ const lensGLSL = `
   vec2 through(vec3 lens) { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }
   vec4 develop(vec3 light) { return vec4(colorOf(light),1.); }`;
 
-// What a print or a mark may know about one point of the picture. It gets the point
+// What a print or a mark may know about one point of the picture. A print gets the point
 // in the cell, never its place on the screen.
 const sampleGLSL = `
   uniform float dpr;
@@ -27,8 +27,11 @@ const sampleGLSL = `
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
     float pixel, edge; // footprint and distance to a wall, in cell inradii
-    int wall;          // the nearest wall
-    vec3 right, up;    // the steps from p for a CSS pixel of the screen
+    // For the marks: the steps from p for a CSS pixel of the screen, the motion that takes
+    // the model of the chart to the cell, and the place in the chart with the radius of the view.
+    vec3 right, up;
+    mat3 view;
+    vec3 spot;
   };
   const vec3 paper = vec3(19.,19.,23.) / 255.;`;
 
@@ -60,10 +63,13 @@ const pictureGLSL = `
     else { frame = start; way = here; }
     last = start;
     Sample s;
-    s.p = base*fold(frame,way,s.wall,s.edge);
+    fold(frame,way,s.edge);
     vec4 copy = act(copies[i],way);
-    s.right = base*along(frame,dpr*right*vec2(1.,copy.w));
-    s.up = base*along(frame,dpr*up*vec2(1.,copy.w));
+    mat3 there = base*matrixOf(frame,copy.w);
+    s.p = there[2];
+    s.right = there*vec3(dpr*right,0.); s.up = there*vec3(dpr*up,0.);
+    s.view = there*matrixOf(undo(stand(q)),1.);
+    s.spot = vec3(z,lens[i].z);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.edge = edgeDistance(s.edge)/inradius;
     s.xy = tangent(local*s.p);
@@ -113,7 +119,7 @@ export function renderer(canvas, run) {
         display,
         memory,
         simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
-        pass: display.pass([...looking, sampleGLSL, print.glsl, marks.glsl, pictureGLSL].join('\n'), {
+        pass: display.pass([...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL].join('\n'), {
           ...scene.uniforms(tc),
           ...print.uniforms?.(scene, tc),
           ...marks.uniforms(scene),

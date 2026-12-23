@@ -5,6 +5,7 @@ import { homeOf } from './fold.js';
 import { TAU, spaces, total } from './math.js';
 import { areaOf, cellOf } from './surface/cell.js';
 import { hyperbolic } from './surface/hyperbolic.js';
+import { marksOf } from './surface/marks.js';
 import { pathsOf } from './surface/paths.js';
 import { placesOf } from './surface/places.js';
 import { presentation } from './surface/presentation.js';
@@ -45,5 +46,6 @@ export function surface(text) {
     group,
   };
   const places = placesOf(scene);
-  return { ...scene, ...shaderOf(scene), places, paths: pathsOf({ ...scene, places }) };
+  const paths = pathsOf({ ...scene, places });
+  return { ...scene, ...shaderOf(scene), places, paths, marks: marksOf(scene) };
 }

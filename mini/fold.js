@@ -38,16 +38,17 @@ export const foldGLSL = `
     float above(vec3 p) { return max(1e-12,p.z<0. ? dot(p.xy,p.xy)/(1.-p.z) : 1.+p.z); }
     vec4 stand(vec3 p) { return vec4(above(p),0.,p.xy)/sqrt(2.*above(p)); }
     vec2 within(vec3 p, vec3 d) { return d.xy-p.xy*d.z/above(p); }
-    // The way back, to the place of a frame and to a direction there.
+    // Where a frame stands, and its matrix. That has the place in the last column.
     vec3 placeOf(vec4 m) { return vec3(2.*times(m.xy,m.zw),dot(m.xy,m.xy)-curvature*dot(m.zw,m.zw)); }
-    vec3 along(vec4 m, vec2 d) {
-      vec2 a = times(m.xy,d), b = times(m.zw,bar(d));
-      return vec3(times(m.xy,a)-curvature*times(m.zw,b),-2.*curvature*dot(a,m.zw));
+    mat3 matrixOf(vec4 m, float hand) {
+      vec2 a = times(m.xy,m.xy), b = curvature*times(m.zw,m.zw), c = -2.*curvature*times(bar(m.xy),m.zw);
+      return mat3(a-b,c.x,hand*vec3(-a.y-b.y,a.x+b.x,c.y),placeOf(m));
     }
-    vec3 fold(inout vec4 frame, inout vec4 copy, out int wall, out float edge) {
+    vec3 fold(inout vec4 frame, inout vec4 copy, out float edge) {
       vec3 p = placeOf(frame);
       for (int step = 0; step < ${limits.steps}; step++) {
-        edge = 1e5; wall = -1;
+        int wall = 0;
+        edge = 1e5;
         for (int i = 0; i < wallCount; i++) {
           float d = -dot(walls[i],p);
           if (d < edge) { edge = d; wall = i; }
