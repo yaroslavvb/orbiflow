@@ -2,7 +2,7 @@
 //
 // It opens the app in a headless browser at his screens (tools/lib/devices.mjs), with fingers where he has fingers: it
 // presses each kind of thing, drags and aims jets, zooms, adds and removes, changes every choice, copies the link, opens
-// it in a new page and compares the two. It ends in under a minute and says what failed. TIMES=1 says how long each part took,
+// it in a new page and compares the two. On a calm machine it ends in half a minute, and it says what failed. TIMES=1 says how long each part took,
 // and --page docs/tenet/play/index.html tries the page that was built.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,8 +30,12 @@ function inPage() {
   const inside = (b, c, by = 0.6) => b.x >= c.x - by && b.y >= c.y - by && b.x + b.w <= c.x + c.w + by && b.y + b.h <= c.y + c.h + by;
   const wrote = [], was = history.replaceState;
   history.replaceState = function (...x) { wrote.push(performance.now()); return was.apply(this, x); };
+  // the solver's answers can be made to say that it did less well than it did: Try.answer is laid over them
+  window.Worker = class extends Worker {
+    set onmessage(f) { super.onmessage = (e) => { Object.assign(e.data.film, window.Try.answer); f(e); }; }
+  };
   window.Try = {
-    wrote, box,
+    wrote, box, answer: null,
     /** The middle of a control by its name, brought into sight; and what lies over it, if something does. */
     at(label, within = '#app') {
       const e = targets().find((x) => x.closest(within) && name(x) === label);
@@ -72,6 +76,10 @@ function inPage() {
         say([e, ...e.querySelectorAll('.chip')].every(fits), `${n}: its name does not fit`);
         for (const o of all) if (o !== e && !!o.closest('.choices') === mine && e.compareDocumentPosition(o) & 4) say(shared(b, box(o)) < 1, `${n} lies on ${name(o)}`);
       }
+      for (const row of document.querySelectorAll('.choice')) { // the words over its chips stand side by side
+        const words = [...row.children].filter(seen);
+        for (const [i, e] of words.entries()) for (const o of words.slice(0, i)) say(shared(box(e), box(o)) < 0.6, `“${e.textContent}” lies on “${o.textContent}”`);
+      }
       if (tenet.zoom === 1 && !tenet.state.block) for (const e of document.querySelectorAll('.cup')) say(inside(box(e), room), 'a jet is cut off');
       const card = document.querySelector('.jetcard');
       if (seen(card)) {
@@ -94,36 +102,30 @@ function inPage() {
 function drawSmall() {
   for (const side of ['width', 'height']) {
     const own = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side);
-    Object.defineProperty(HTMLCanvasElement.prototype, side, { ...own, set(v) { own.set.call(this, /ink|gas/.test(this.className) ? Math.ceil(v / 4) : v); } });
+    Object.defineProperty(HTMLCanvasElement.prototype, side, { ...own, set(v) { own.set.call(this, this.className === 'ink' ? Math.ceil(v / 4) : v); } });
   }
 }
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-const STAND_IN = `export function makeGas(canvas) {
-  const x = canvas.getContext('2d'); let progress = 0;
-  return {
-    load: async () => { for (progress = 0; progress < 1; progress += 0.05) await new Promise((done) => setTimeout(done, 30)); },
-    draw: () => { x.fillStyle = '#063'; x.fillRect(0, 0, canvas.width / 2, canvas.height / 2); return progress < 1; },
-    poke() {}, free() {}, get progress() { return progress; },
-  };
-}`;
+/** What a page shows, but for the names that it gives its own jets and stirs. */
+const bare = ({ jets, stirs, medium, wrap, cue, meet, dir, playing, at }) =>
+  JSON.stringify([...[jets, stirs].map((list) => list.map(({ id, ...one }) => one)), medium, wrap, cue, meet, dir, playing, at]);
 
 // ---- a page at a device's size, and the hand on it
-async function openAt(browser, device, url, { context = null, more = {}, gas = '' } = {}) {
+async function openAt(browser, device, url, { context = null, more = {} } = {}) {
   const { touch } = device, scale = stills ? device.dpr : 1;
   const permissions = ['clipboard-read', 'clipboard-write'];
   context ??= await browser.newContext({ ...contextOf(device), deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, permissions, ...more });
   const page = await context.newPage(), cdp = touch ? await context.newCDPSession(page) : null;
-  page.setDefaultTimeout(4000); page.setDefaultNavigationTimeout(12000);
+  page.setDefaultTimeout(20000); page.setDefaultNavigationTimeout(40000); // on a busy machine a page is slow, and not wrong
   const ok = (what, good, detail = '') => {
     said++;
     if (!good) failed.push(`${device.id}: ${what}${detail === '' ? '' : ` (${typeof detail === 'string' ? detail : JSON.stringify(detail)})`}`);
     return good;
   };
   page.on('pageerror', (e) => ok('no error', false, e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/gas-gl/.test(m.location().url)) ok('no error', false, m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error') ok('no error', false, m.text()); });
   await page.addInitScript(inPage);
   if (!stills) await page.addInitScript(drawSmall);
-  if (gas) await page.route('**/gas-gl.js', (r) => r.fulfill({ contentType: 'text/javascript', body: gas }));
   await page.goto(url);
   const send = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const me = {
@@ -131,8 +133,29 @@ async function openAt(browser, device, url, { context = null, more = {}, gas = '
     ask: (f, arg) => page.evaluate(f, arg), wait: (ms) => page.waitForTimeout(ms), key: (k) => page.keyboard.press(k),
     state: () => page.evaluate(() => ({ ...structuredClone(tenet.state), now: tenet.now, playing: tenet.playing, selected: tenet.selected, zoom: tenet.zoom })),
     link: async () => toLink(await me.state()),
+    /** Another address is typed over this one. */
+    go: (hash) => me.ask((h) => new Promise((done) => { addEventListener('hashchange', () => done(), { once: true }); location.hash = h; }), hash),
     /** Until the film of what stands there is drawn. */
-    ready: async () => { await page.waitForFunction(() => window.tenet?.film && !tenet.solving, null, { polling: 30, timeout: 9000 }); },
+    ready: async () => { await page.waitForFunction(() => window.tenet?.film && !tenet.solving, null, { polling: 30, timeout: 40000 }); },
+    /** The film on show, and the word that stands beside the fluid's name. The table is summed up by a number, bit for bit. */
+    film: () => me.ask(() => {
+      const { blur, settled, setup, table } = tenet.film, word = document.querySelector('.unsettled');
+      return { blur, settled, slices: setup.K, word: word.hidden ? '' : word.textContent, bits: new Uint32Array(table.buffer).reduce((sum, v) => (Math.imul(sum, 31) + v) | 0, table.length) };
+    }),
+    /** Open this page's own address in a new page: everything has to be the same there. */
+    twin: async () => {
+      const link = await me.link(), other = await openAt(me.browser, device, `${url}#${link}`); await other.ready();
+      const a = bare(await me.state()), b = bare(await other.state());
+      ok('the link opens the same thing in a new page', await other.link() === link && a === b, `${a} and ${b}`);
+      const [f, g] = await Promise.all([me.film(), other.film()]);
+      ok('with the same film, to the last bit', JSON.stringify(f) === JSON.stringify(g), [f, g]);
+      for (const one of [me, other]) await one.choices(!me.phone);
+      await me.wait(300);
+      const [p, q] = await Promise.all([me, other].map((one) => one.ask(() => { tenet.select(null); return Try.picture(); })));
+      const apart = mean(p.map((v, i) => Math.abs(v - q[i])));
+      ok('and the same picture', apart < 0.5 && mean(q) > 1, apart); if (process.env.TIMES) console.log(`${device.id}, the two pictures: ${apart} apart`);
+      return other;
+    },
     down: (x, y) => (touch ? send('touchStart', [x, y]) : page.mouse.move(x, y).then(() => page.mouse.down())),
     move: (x, y) => (touch ? send('touchMove', [x, y]) : page.mouse.move(x, y)),
     up: () => (touch ? send('touchEnd') : page.mouse.up()),
@@ -246,6 +269,20 @@ const WALK = {
     await me.layout('with a jet chosen and zoomed in'); me.ok('the card steps aside for a jet that slides under it', await spot() !== stood);
     await me.page.mouse.wheel(0, 900); await me.wait(200); await me.layout('and zoomed out');
   },
+  async 'a drag is followed'(me) {
+    await me.ready(); const { badge: [x, y], unit } = await me.jet(3);
+    await me.ask(() => { tenet.pause(); tenet.seek(2); Try.films = []; tenet.on((kind) => { if (kind === 'film') Try.films.push([tenet.film.setup.K, Math.round(performance.now())]); }); });
+    await me.down(x, y);
+    let films = [];
+    for (let i = 1, t = Date.now(); films.length < 6 && Date.now() - t < 20000; i++) { // the hand never rests, and never comes back to where it was
+      await me.move(x + 0.15 * unit * Math.sin(i / 9), y - 0.1 * unit * (1.3 - Math.cos(i / 9)));
+      if (i % 5 === 0) films = await me.ask(() => Try.films.slice());
+    }
+    await me.up(); await me.ready(); const { slices } = await me.film();
+    me.ok('while a jet is dragged films keep coming, in drafts', films.length >= 6 && films.every(([k]) => k < slices), { films, slices });
+    if (process.env.TIMES) console.log(`${me.device.id}, films while a jet is dragged, in ms: ${films.map(([, t]) => t - films[0][1])}`);
+    await (await me.twin()).context.close();
+  },
   async 'the card'(me) {
     if (!(await me.state()).selected) await me.tapJet(1);
     const id = (await me.state()).selected, mine = async () => (await me.state()).jets.find((j) => j.id === id), press = (name) => me.press(name, '.jetcard');
@@ -289,10 +326,12 @@ const WALK = {
     for (const [id, { name, jets, wrap }] of Object.entries(PRESETS)) {
       const b = await me.press(name), s = await me.state();
       me.ok(`${id} is taken`, s.preset === id && b.on && s.jets.length === jets().length && s.wrap === wrap, s.preset);
+      await me.ready(); const film = await me.film();
+      me.ok(`${id} has one flow in water`, s.medium === 'water' && film.settled && film.blur === 0 && !film.word, film);
     }
-    await me.press('Relay'); await me.ready(); // two jets are soon solved
+    await me.press('Pair'); await me.ready(); // two jets are soon solved
     const every = (key) => [key, Object.keys(CHOICES[key].of)];
-    const all = [['medium', ['honey', 'ideal']], every('wrap'), ['medium', ['water']], every('wrap'), every('feel'), every('cue'), every('meet')];
+    const all = [['medium', ['honey', 'ideal']], every('wrap'), ['medium', ['water']], every('wrap'), every('cue'), every('meet')];
     for (const [key, values] of all) {
       const { name, of } = CHOICES[key], row = `[aria-label="${name}"]`;
       for (const value of values) { // he does not wait for the film of the last one either
@@ -307,6 +346,16 @@ const WALK = {
     const s = await me.state(); await me.press('Star'); const t = await me.state();
     me.ok('another arrangement leaves his choices as they are', Object.keys(CHOICES).every((k) => t[k] === s[k]));
   },
+  async 'one flow is not always found'(me) {
+    await me.press('Pair');
+    for (const [answer, word] of [[{ blur: 0.2 }, 'Approximate'], [{ blur: 0.3, settled: false }, 'Unsolved']]) {
+      await me.ready(); await me.ask((a) => { Try.answer = a; tenet.stir(0.1, 0.1, a.blur * 10); }, answer); await me.ready();
+      me.ok(`“${word}” is said when it is so`, (await me.film()).word === word, await me.film());
+      await me.layout(`with “${word}”`); await me.shoot(word.toLowerCase().replace(' ', '-'));
+      await me.ask(() => { Try.answer = null; }); await me.press('Calm'); await me.ready();
+      me.ok('and goes when it is not', !(await me.film()).word, await me.film());
+    }
+  },
   async 'the block of time'(me) {
     const b = await me.steady('the block of time is opened', () => me.press('Block of time')); me.ok('the block of time is on', b.on && (await me.state()).block);
     const cut = await me.ask(() => Try.at('Where the cut lies'));
@@ -318,23 +367,14 @@ const WALK = {
   },
   async 'the link'(me) {
     const { ok, press, state } = me;
-    for (const name of ['Mirror moment', 'Honey', 'Arrows', 'Add', 'There and back']) await press(name);
+    for (const name of ['Mirror', 'Honey', 'Arrows', CHOICES.meet.of.cancel, 'There and back']) await press(name);
     await me.choices(!me.phone); await me.tapJet(0); await press('Rose', '.jetcard');
     await me.ask(() => tenet.stir(0.3, -0.2, 2.2)); await press('Play backward'); await me.wait(150);
     await me.ask(() => { tenet.pause(); tenet.seek(2.5); }); await me.ready(); await me.choices(true);
     await me.steady('the link is copied', () => press('Copy link')); await me.wait(60);
     const link = await me.link(), copied = await me.ask(() => navigator.clipboard.readText());
     ok('Copy link gives this page’s address with everything in it', copied === `${me.url}#${link}`, copied);
-    const other = await openAt(me.browser, me.device, copied); await other.ready(); await other.wait(250);
-    // all, to the last bit, but the names that a page gives its jets and stirs
-    const bare = ({ jets, stirs, medium, feel, wrap, cue, meet, dir, playing, at }) => JSON.stringify([...[jets, stirs].map((list) => list.map(({ id, ...one }) => one)), medium, feel, wrap, cue, meet, dir, playing, at]);
-    const a = bare(await state()), b = bare(await other.state());
-    ok('the link opens the same thing in a new page', await other.link() === link && a === b, `${a} and ${b}`);
-    for (const one of [me, other]) await one.choices(!me.phone);
-    await me.wait(300);
-    const [p, q] = await Promise.all([me, other].map((one) => one.ask(() => { tenet.select(null); return Try.picture(); })));
-    const apart = mean(p.map((v, i) => Math.abs(v - q[i])));
-    ok('and the same picture', apart < 1.5 && mean(q) > 1, apart); await other.shoot('link');
+    const other = await me.twin(); await other.shoot('link');
     ok('the address is kept', (await other.ask(() => location.hash)) === `#${link}`);
     await other.context.close(); await me.wait(400);
     const back = await openAt(me.browser, me.device, me.url, { context: me.context }); await back.ready();
@@ -377,12 +417,12 @@ const WALK = {
     await me.down(x, y); for (let i = 0; i < 40; i += 2) { await me.move(x - i, y + i / 2); await me.wait(30); } await me.up(); await me.wait(400);
     const s = (Date.now() - at) / 1000, wrote = await me.ask(() => Try.wrote.length);
     me.ok('the address follows, a few times a second at most', wrote >= 1 && wrote / s < 3.5 && await me.ask(() => location.hash) !== was, { wrote, s });
-    await me.ask(() => { location.hash = '#p=relay&medium=honey&t=3'; }); await me.wait(60); await me.ready(); const r = await me.state();
-    const good = r.preset === 'relay' && r.medium === 'honey' && !r.playing && Math.abs(r.now - 3) < 0.01 && !r.block && !r.stirs.length;
+    await me.go('#p=pair&medium=honey&t=3'); await me.ready(); const r = await me.state();
+    const good = r.preset === 'pair' && r.medium === 'honey' && !r.playing && Math.abs(r.now - 3) < 0.01 && !r.block && !r.stirs.length;
     me.ok('another address is opened at once', good, { preset: r.preset, now: r.now });
   },
   async 'a hand in the middle of something'(me) {
-    const { ok } = me; await me.choices(true); await me.press('Relay'); await me.choices(!me.phone); await me.ready(); await me.ask(() => { tenet.set({ wrap: 'loop' }); tenet.play(); });
+    const { ok } = me; await me.choices(true); await me.press('Pair'); await me.choices(!me.phone); await me.ready(); await me.ask(() => { tenet.set({ wrap: 'loop' }); tenet.play(); });
     const bar = await me.ask(() => Try.box(document.querySelector('.deckbar')));
     await me.down(bar.x + bar.w / 2, bar.y + bar.h / 2); await me.wait(50); const a = await me.state(); await me.wait(120); const b = await me.state(); await me.up(); await me.wait(120); const c = await me.state();
     ok('a hand on the bar holds the film, and then it goes on', !a.playing && a.now === b.now && c.playing && c.now !== b.now, [a.now, b.now, c.now]);
@@ -394,43 +434,9 @@ const WALK = {
       await me.fingers([x - 48, y], [x - 120, y + 60]); await me.wait(60); await me.ready(); // both are still down
       ok('a second finger ends the drag, and the film is a whole one again', draft < whole && await me.ask(() => tenet.film.table.length) === whole, { draft, whole }); await me.up();
     }
-    await me.ask(() => { location.hash = '#j='; }); await me.wait(60); await me.ready(); const none = await me.state();
-    await me.choices(true); await me.press('Add a jet'); await me.ready(); ok('a picture without jets is one too, and takes a jet', !none.jets.length && (await me.state()).jets.length === 1);
+    await me.go('#j='); await me.ready(); const none = await me.state();
+    await me.choices(true); await me.press('Add a jet'); await me.ready(); const one = await me.state(); ok('a picture without jets is one too, and takes a jet', !none.jets.length && one.jets.length === 1, [none.jets.length, one.jets.length]);
     await me.choices(!me.phone);
-  },
-  async 'the gas'(me) {
-    if (built) return; // there it is no file of its own, which another could stand in for
-    const { ok } = me, fluid = '[aria-label="Fluid"]';
-    await me.choices(true); await me.press('Ideal'); await me.page.route('**/gas-gl.js', (r) => r.abort());
-    for (const time of ['first', 'second']) {
-      await me.ask((row) => { document.querySelector(`${row} .whynot`).textContent = ''; }, fluid);
-      await me.press('Gas', fluid); await me.wait(150);
-      const s = await me.state(), { off } = await me.ask(() => Try.at('Gas')), good = s.medium === 'ideal' && off && await me.note(fluid) === 'Gas does not run here';
-      ok(`where the gas does not run it is grey and says so, and the fluid is again what it was, at the ${time} press`, good, { medium: s.medium, off });
-    }
-    // a stand-in for the gas, which is ready after a while
-    const it = await openAt(me.browser, me.device, `${me.url}#p=relay&stir=0,0,1,2&block=0.2&t=1`, { gas: STAND_IN }); await it.ready(); await it.choices(true);
-    await it.press('Gas', fluid);
-    const far = await it.page.waitForFunction(() => {
-      const e = document.querySelector('.progress'), x = +e.style.transform.slice(7, -1);
-      return !e.hidden && x > 0.1 && x;
-    }).then((x) => x.jsonValue(), () => 0);
-    ok('a line shows how far the gas is', far > 0 && far < 1, far); await it.shoot('gas-comes');
-    await it.ready(); const s = await it.state();
-    const seen = () => it.ask(() => ['.progress', '.stir', '.nowline'].map((e) => !!document.querySelector(e)?.getClientRects().length).join());
-    ok('the line goes, and the block of time and the stirs with it', await seen() === 'false,false,false' && s.medium === 'gas' && !(await it.has('Calm')), await seen());
-    const refused = [['Each other', '[aria-label="They feel"]', why(s, 'feel', 'both')], ['Loop', '[aria-label="Time"]', why(s, 'wrap', 'loop')],
-      ['Arrows', '[aria-label="Ink"]', why(s, 'cue', 'arrows')], ['Block of time', '.row:has(.where)', 'Gas is run, not filmed']];
-    for (const [name, row, no] of refused) {
-      const b = await it.steady(`${name} is refused`, () => it.press(name));
-      ok(`${name} is grey with the gas, and says why`, b.off && !b.on && await it.note(row) === no, await it.note(row));
-    }
-    await it.layout('with the gas'); await it.shoot('gas');
-    await it.choices(!it.phone); await it.tapJet(1); await it.ready();
-    const chosen = (await it.state()).selected, r = await it.ask(() => Try.box(tenet.el)); await it.tap(r.x + r.w / 2, r.y + r.h / 2);
-    ok('a press beside a jet lets go of it in the gas too', chosen && !(await it.state()).selected && !(await it.has('Remove'))); await it.choices(true);
-    await it.press('Water'); await it.ready(); ok('and water is water again, with the stirs and the block of time', (await it.state()).medium === 'water' && await it.has('Calm') && await seen() === 'false,false,true', await seen());
-    await it.context.close();
   },
   async 'the keys'(me) { if (!me.touch) await keys(me); },
 };
@@ -493,25 +499,27 @@ async function look(browser, device, url) {
   });
   await me.context.close();
 }
-/** Six jets in a knot: the solver goes round and round. */
-const KNOT = '#j=-0.08,-0.2,37,f,vermilion,0.76,2;-0.15,0.34,73,b,azure,0.88,2;0.08,0.3,300,f,amber,0.42,4;-0.17,0,76,b,violet,0.64,3;-0.08,0.2,205,f,emerald,0.07,4;0.24,0.11,219,b,rose,0.42,2&medium=ideal&wrap=take';
+/** Few jets close together, for which one flow is hard to find. The engine may learn to: then others are wanted here. */
+const KNOTS = ['j=-0.07,-0.26,152,f,vermilion,0.11,3,0.9,1.4;-0.11,0.04,213,b,azure,0.9,3,0.9,1.4&wrap=take',
+  'j=0.09,-0.22,308,f,vermilion,0.11,3,0.9,1.4;-0.21,-0.14,32,b,azure,0.69,2,0.9,1.4;0.11,-0.28,22,f,amber,0,1,0.9,1.4&medium=ideal&wrap=take',
+  'j=0.2,0.07,191,f,vermilion,0.87,3,0.9,1.4;-0.18,0.21,75,b,azure,0.19,3,0.9,1.4;-0.19,-0.05,11,f,amber,0.07,3,0.9,1.4&medium=ideal&wrap=take'];
 const BROKEN = ['#p=constructor', '#p=nothing', '#nonsense', '#j=1,2;;x,y,z,f', '#%E0%A4%A', '#p=star&medium=glue&t=never'];
 async function broken(browser, url) {
   const me = await openAt(browser, deviceOf('laptop-frame'), `${url}#p=constructor`);
   await me.step('broken links', async () => {
     await me.ready();
     for (const link of BROKEN) { // the first at the start, the others typed over another address
-      for (const to of link === BROKEN[0] ? [] : ['#p=relay&medium=honey&t=1', link]) { await me.ask((l) => { location.hash = l; }, to); await me.wait(40); }
+      for (const to of link === BROKEN[0] ? [] : ['#p=pair&medium=honey&t=1', link]) await me.go(to);
       const s = await me.state();
       me.ok(`a broken link opens the first arrangement (${link})`, s.preset === 'star' && s.medium === 'water' && s.playing, s.preset);
     }
   });
-  await me.step('not settled', async () => {
-    await me.page.goto(url + KNOT); await me.ready();
-    const a = await me.ask(() => [tenet.film.settled, Try.box(document.querySelector('.unsettled')).w > 0]);
-    me.ok('“Not settled” is said when it is so', a[0] !== a[1], a);
-    await me.layout('with the mark'); await me.press('Nothing'); await me.ready();
-    const b = await me.ask(() => [tenet.film.settled, document.querySelector('.unsettled').hidden]); me.ok('and goes when it is not', b[0] && b[1], b);
+  await me.step('softened', async () => {
+    let film = {};
+    for (const link of KNOTS) if (!film.blur) { await me.go(link); await me.ready(); film = await me.film(); }
+    me.ok('where no one flow is found the app says “Approximate”', film.settled && film.blur > 0 && film.word === 'Approximate', film);
+    await me.press('Cross'); await me.ready(); film = await me.film();
+    me.ok('and no more where it is', film.blur === 0 && film.settled && !film.word, film);
   });
   await me.context.close();
 }
@@ -519,26 +527,31 @@ async function cannotDraw(browser, url) {
   const context = await browser.newContext(), page = await context.newPage();
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await page.goto(url); said++;
-  const text = await page.textContent('.cannot', { timeout: 4000 }).catch(() => '');
+  const text = await page.textContent('.cannot', { timeout: 20000 }).catch(() => '');
   if (!text) failed.push('where nothing can be drawn it does not say so');
   await context.close();
 }
 /** In a frame of another site. Spacesheep's viewer takes an address from it only when it is made of these characters. */
 async function inFrame(browser, url) {
   const outer = await servePage(`<!doctype html><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style>
-    <iframe allow="clipboard-write" src="${url}#p=relay"></iframe>
+    <iframe allow="clipboard-write" src="${url}#p=pair"></iframe>
     <script>onmessage = ({ data: { type, hash } }) => {
       if (type === 'ss-hash' && /^#[A-Za-z0-9_.=%&/-]*$/.test(hash)) history.replaceState(null, '', hash);
     };</script>`);
   const me = await openAt(browser, deviceOf('laptop-frame'), outer.origin, { more: { permissions: [] } });
   await me.step('in a frame', async () => {
     const frame = me.page.frames()[1], copied = () => frame.evaluate(() => window.copied);
-    await frame.waitForFunction(() => window.tenet?.film && !tenet.solving, null, { timeout: 9000 });
+    await frame.waitForFunction(() => window.tenet?.film && !tenet.solving, null, { timeout: 40000 });
     await frame.evaluate(() => tenet.flip(tenet.state.jets[0].id)); await me.wait(600);
     const link = toLink(await frame.evaluate(() => structuredClone(tenet.state)));
     me.ok('in a frame the outer address follows', decodeURIComponent(new URL(me.page.url()).hash) === `#${link}`, me.page.url());
     await frame.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; }); await frame.click('text=Copy link');
     me.ok('in a frame the link goes to the page of its own', await copied() === `https://yaroslavvb.github.io/orbiflow/tenet/play/#${link}`, await copied());
+    const feet = await frame.evaluate(() => { // the line that Spacesheep adds
+      const line = document.createElement('div'); line.style.cssText = 'position: sticky; bottom: 0; height: 50px'; document.body.append(line);
+      return [document.querySelector('.dock').getBoundingClientRect().bottom, line.getBoundingClientRect().top, line.getBoundingClientRect().bottom, innerHeight].map(Math.round);
+    });
+    me.ok('and a line that the viewer adds stands under the deck', feet[0] === feet[1] && feet[2] === feet[3], feet);
   });
   await me.context.close(); outer.server.close();
 }

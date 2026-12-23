@@ -1,7 +1,6 @@
 /* stage.css — the picture and the jets on it. */
 .stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.stage > canvas[hidden] { display: none; }
 .stage > .jets { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .stage .jets.away { display: none; }
 .stage .jet { cursor: grab; outline: none; -webkit-tap-highlight-color: transparent; }

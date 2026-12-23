@@ -3,7 +3,7 @@
 import { createStage } from '../stage/stage.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { choiceRow, deck } from '../stage/controls.js';
-import { CHOICES, FIRST, INKS, INK_IDS, PRESETS, T, fresh, fromLink, jet, real, toLink, why } from '../stage/model.js';
+import { CHOICES, FIRST, INKS, INK_IDS, PRESETS, T, fresh, fromLink, jet, real, toLink } from '../stage/model.js';
 import { JETS_MOST } from '../view/painter.js';
 
 const HOME = 'https://yaroslavvb.github.io/orbiflow/tenet/play/'; // where a link goes that is copied inside another site's frame
@@ -43,41 +43,19 @@ const chosen = (s) => {
   return Object.fromEntries(Object.keys(CHOICES).filter((k) => s[k] !== own[k]).map((k) => [k, s[k]]));
 };
 const state = read(location.hash.length > 1 ? location.hash : kept.link ?? '');
-let start = '', first = '', his = {}, written = '', fluid = state.medium === 'gas' ? FIRST.medium : state.medium;
+let start = '', first = '', his = {}, written = '';
 const begin = (link) => { start = link; first = shape(read(link)); };
 begin(toLink(state) === kept.link ? kept.start ?? kept.link : toLink(state));
 his = chosen(state);
 
 const app = document.getElementById('app'), room = app.appendChild(make('div', 'room'));
 const stage = (() => {
-  try { return createStage({ state, makeWorker, makeGas, edit: 'all', stirs: true, playing: !calm.matches }); } catch (e) { // a browser that cannot draw it says so
+  try { return createStage({ state, makeWorker, edit: 'all', stirs: true, playing: !calm.matches }); } catch (e) { // a browser that cannot draw it says so
     room.append(make('p', 'cannot', {}, e.message));
     throw e;
   }
 })();
 room.append(stage.el);
-
-/** The lattice gas comes when it is first asked for. Until it is there the stage holds this in its place, which has not caught
- *  up. A film of it takes seconds to make ready, so while a jet is dragged the old one stays. */
-let noGas = false;
-function makeGas(canvas) {
-  let gas = null, of = null, wish = 0, made = 0;
-  const coming = import('../gas/gas-gl.js').then((m) => { gas = m.makeGas(canvas); });
-  return {
-    async load(o) {
-      const mine = ++wish;
-      try {
-        await coming; await letGo;
-        if (mine === wish) { made = mine; of = o.jets; await gas.load(o); }
-      } catch (e) { console.warn(e); noGas = true; show(); }
-    },
-    // the jets its film has, in the inks they have now
-    draw: (o) => (of ? gas.draw({ ...o, jets: of.map((j) => o.jets.find(({ id }) => id === j.id) ?? j) }) : true),
-    poke: (x, y) => gas?.poke(x, y),
-    free: () => gas?.free(),
-    get progress() { return gas && made === wish ? gas.progress : 0; },
-  };
-}
 
 // ---- the address
 let due = 0;
@@ -120,35 +98,31 @@ function newJet() {
   const ink = INK_IDS.reduce((best, one) => (many('ink', one) < many('ink', best) ? one : best));
   return jet(x, y, a + 180, many('time', 1) > many('time', -1) ? -1 : 1, ink);
 }
-/** A reason, for a moment, where the choices give theirs. */
-const say = (row, text) => {
-  const e = row.querySelector('.whynot');
-  e.textContent = text; clearTimeout(e.quiet); e.quiet = setTimeout(() => { e.textContent = ''; }, 2600);
-};
-const reason = () => make('span', 'whynot', { role: 'status' });
 
+const full = make('span', 'whynot', { role: 'status' }); // a reason, for a moment, where the choices give theirs
+const refuse = () => { full.textContent = 'Twelve at most'; clearTimeout(full.quiet); full.quiet = setTimeout(() => { full.textContent = ''; }, 2600); };
 const presets = Object.entries(PRESETS).map(([id, { name }]) => button('chip', () => arrange(id), { 'data-preset': id }, name));
-const more = button('chip act', () => (state.jets.length < JETS_MOST ? addJet() : say(jetsRow, 'Twelve at most')), { 'aria-label': 'Add a jet' }, icon(PLUS), 'Jet');
+const more = button('chip act', () => (state.jets.length < JETS_MOST ? addJet() : refuse()), { 'aria-label': 'Add a jet' }, icon(PLUS), 'Jet');
 const again = button('chip act', () => { const s = read(start); stage.set({ jets: s.jets, stirs: s.stirs, preset: s.preset }); }, {}, icon(AGAIN), 'Start again');
 const still = button('chip act', () => stage.calm(), {}, icon(WAVE), 'Calm');
 const jetsRow = make('div', 'choice', { role: 'group', 'aria-label': 'Jets' }, make('span', 'choicename', { 'aria-hidden': 'true' }, 'Jets'),
-  make('div', 'chips', {}, ...presets, make('div', 'acts', {}, more, again, still)), reason());
+  make('div', 'chips', {}, ...presets, make('div', 'acts', {}, more, again, still)), full);
 const rows = Object.fromEntries(Object.keys(CHOICES).map((key) => {
   const row = choiceRow(stage, key);
   row.addEventListener('click', () => { his[key] = state[key]; });
   return [key, row];
 }));
-// ▶ and ◀ drawn, as everywhere else here: a tablet may show the characters as coloured pictures
-for (const chip of Object.values(rows).flatMap((row) => [...row.querySelectorAll('.chip')])) {
-  const name = chip.textContent, [, before, mark, after] = /^(.*?)\s*([▶◀])\uFE0E?\s*(.*)$/.exec(name) ?? [];
-  if (mark) { chip.setAttribute('aria-label', name); chip.replaceChildren(before, icon(...WAYS[mark === '▶' ? 0 : 1].slice(2)), after); }
+// ◀ is drawn, as everywhere else here: a tablet may show the character as a coloured picture
+for (const chip of rows.cue.querySelectorAll('.chip')) {
+  const name = chip.textContent;
+  if (name.endsWith(' ◀')) { chip.setAttribute('aria-label', name); chip.replaceChildren(name.slice(0, -2), icon(...WAYS[1].slice(2))); }
 }
-const unsettled = rows.feel.appendChild(make('span', 'unsettled', { hidden: '' }, 'Not settled'));
-const noBlock = () => why(state, 'block', true), block = button('chip', () => (noBlock() ? say(blockRow, noBlock()) : stage.set({ block: !state.block })), {}, 'Block of time');
+const unsettled = rows.medium.appendChild(make('span', 'unsettled', { hidden: '' }));
+const block = button('chip', () => stage.set({ block: !state.block }), {}, 'Block of time');
 const cut = make('input', 'deckbar slide', { type: 'range', min: -1, max: 1, step: 0.01, 'aria-label': 'Where the cut lies' }), where = icon('');
 cut.oninput = () => stage.set({ cut: +cut.value });
 where.classList.add('where'); // the stage, small, and the cut across it
-const blockRow = make('div', 'row', {}, block, where, cut, reason());
+const blockRow = make('div', 'row', {}, block, where, cut);
 const copied = make('span', '', {}, 'Copy link'), copy = button('chip act', copyLink, {}, icon(LINK), copied);
 const foot = make('div', 'row foot', {}, copy, make('a', 'chip act', { href: '../' }, icon(BOOK), 'Tutorial'));
 const choices = make('section', 'choices', { id: 'choices', 'aria-label': 'Choices' }, jetsRow, ...Object.values(rows), blockRow, foot);
@@ -191,11 +165,11 @@ const rounds = button('chip rounds', () => edit({ rounds: mine().rounds % ROUNDS
 const bin = button('deckkey bin', () => stage.remove(stage.selected), { 'aria-label': 'Remove', title: 'Remove' }, icon(BIN));
 const card = make('div', 'jetcard', { role: 'group', 'aria-label': 'Jet', hidden: '' }, make('div', 'row', {}, way.el, bin), make('div', 'row', {}, ink.el, rounds));
 room.append(card);
-let pressed = false, letGo = null, release = null, at = null, view = '';
+let pressed = false, at = null, view = '';
 
 function showJet() {
   const j = mine();
-  card.hidden = !j || !!real(state, 'block') || (sheet && !wide.matches);
+  card.hidden = !j || !!state.block || (sheet && !wide.matches);
   if (card.hidden) return;
   way.show(j.time); ink.show(j.ink);
   rounds.textContent = j.rounds === 1 ? '1 round' : `${j.rounds} rounds`;
@@ -216,17 +190,16 @@ function place(may = 0) {
   card.style.transform = `translate(${Math.round(spots[at][0])}px,${Math.round(spots[at][1])}px)`;
 }
 // while a jet is dragged the card is out of the way; it comes back when the hand lets go
-stage.el.addEventListener('pointerdown', (e) => { if (e.button > 0 || pressed) return; pressed = true; letGo = new Promise((go) => { release = go; }); }, true);
+stage.el.addEventListener('pointerdown', (e) => { if (e.button > 0 || pressed) return; pressed = true; }, true);
 for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, () => {
   if (!pressed) return;
-  pressed = false; release(); card.classList.remove('aside'); showJet();
+  pressed = false; card.classList.remove('aside'); showJet();
 });
 
 // ---- the deck, and the button that opens the choices
 let panel = kept.panel ?? innerWidth >= 900, sheet = false;
-const line = make('div', 'progress', { hidden: '' });
 const toggle = button('deckkey more', () => openChoices(!isOpen()), { 'aria-label': 'Choices', title: 'Choices', 'aria-controls': 'choices' }, icon(SLIDERS));
-const dock = make('div', 'dock', {}, line, deck(stage), toggle);
+const dock = make('div', 'dock', {}, deck(stage), toggle);
 app.append(dock, choices);
 const isOpen = () => (wide.matches ? panel : sheet);
 function layOut() {
@@ -261,16 +234,12 @@ choices.addEventListener('touchmove', (e) => { if (pull !== null && e.touches[0]
 
 // ---- what the stage tells
 function show() {
-  const gas = state.medium === 'gas';
-  if (noGas) rows.medium.querySelector('.chips').lastChild.setAttribute('aria-disabled', true);
-  if (gas && noGas) { stage.set({ medium: fluid }); return say(rows.medium, 'Gas does not run here'); } // the fluid is again what it was
-  if (!gas) fluid = state.medium;
   const same = shape(state) === first, id = same ? read(start).preset : state.preset;
   for (const b of presets) b.setAttribute('aria-pressed', b.dataset.preset === id);
   more.setAttribute('aria-disabled', state.jets.length >= JETS_MOST);
-  again.hidden = same; still.hidden = gas || !state.stirs.length; // the gas knows nothing of the stirs
-  const y = state.cut ?? 0, on = !!real(state, 'block');
-  block.setAttribute('aria-pressed', on); block.setAttribute('aria-disabled', !!noBlock()); block.title = noBlock();
+  again.hidden = same; still.hidden = !state.stirs.length;
+  const y = state.cut ?? 0, on = !!state.block;
+  block.setAttribute('aria-pressed', on);
   cut.hidden = !on; cut.value = y; cut.style.setProperty('--at', `${50 + 50 * y}%`);
   where.toggleAttribute('hidden', !on); where.firstChild.setAttribute('d', `M4 4h16v16H4zM4 ${12 - 8 * y}h16`);
 }
@@ -279,10 +248,8 @@ stage.on((kind) => {
   if (kind === 'state') { show(); if (pressed) card.classList.add('aside'); else showJet(); }
   if (kind === 'select' && !pressed) showJet();
   if (kind === 'time' && !card.hidden && !pressed && view !== (view = `${stage.zoom},${stage.toPx(0, 0)}`)) place(99); // it was zoomed by a wheel
-  if ((kind === 'film' || kind === 'state') && !pressed && !stage.solving) unsettled.hidden = state.medium === 'gas' || stage.film?.settled !== false;
-  if (state.medium === 'gas' || !line.hidden) {
-    line.hidden = state.medium !== 'gas' || !stage.solving;
-    line.style.transform = `scaleX(${stage.gas?.progress ?? 0})`;
+  if ((kind === 'film' || kind === 'state') && !pressed && !stage.solving && stage.film) { // no film with one flow was found, or none at all
+    unsettled.hidden = stage.film.settled && !stage.film.blur; unsettled.textContent = stage.film.settled ? 'Approximate' : 'Unsolved';
   }
 });
 show(); write();

@@ -3,12 +3,12 @@
 // The app has one stage and lets everything be changed on it. The tutorial has one too, and carries it from figure to
 // figure. A stage owns its state; whoever shows controls beside it calls set() and listens.
 import { createPainter } from '../view/painter.js';
-import { LIP, outAndBack } from '../engine/vortex.js';
+import { LIP } from '../engine/vortex.js';
 import { createPace } from './pace.js';
 import { createSolver } from './solver.js';
 import { CHOICES, INKS, STIRS_MOST, T, filmChoice, filmKey, moment, real, settle, stir } from './model.js';
 
-const NS = 'http://www.w3.org/2000/svg', CUE = { colour: 0, arrows: 1, comets: 2, hollow: 3, redblue: 4 }, MEET = { add: 0, blend: 1, cancel: 2, flash: 3 };
+const NS = 'http://www.w3.org/2000/svg', CUE = { colour: 0, arrows: 1, comets: 2, hollow: 3, redblue: 4 }, MEET = { hands: 0, cancel: 1 };
 const SHOTS = 12;       // pictures averaged when nothing moves
 const CUP = 0.2, AIR = 0.08; // the depth of a jet's cup, and what is left free round it, in the plane
 const HOLD = 0.7;       // seconds a take stands on its last picture before it starts again
@@ -24,11 +24,9 @@ const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(N
  *   makeWorker () => Worker that runs worker.js
  *   edit       'all': move, aim and flip the jets, zoom and pan; 'flip': only flip them; false: nothing
  *   stirs      whether a tap on the fluid stirs it at that moment of the film
- *   makeGas    canvas => the lattice gas's view, for the medium `gas`: { load({ jets, T, half, home }), a promise; draw({ now, view, jets,
- *              cue, meet, dim }), true while it has not caught up with `now`; poke(x, y); free() }
  *   playing    whether it starts playing
  */
-export function createStage({ state, makeWorker, edit = 'all', stirs = false, makeGas = null, playing = true }) {
+export function createStage({ state, makeWorker, edit = 'all', stirs = false, playing = true }) {
   const el = document.createElement('div'), canvas = document.createElement('canvas'), layer = svg('svg', { class: 'jets' });
   const clockLine = svg('line', { class: 'nowline' }), clockText = svg('text', { class: 'nowtext' }), over = svg('svg', { class: 'over' }, clockLine, clockText);
   el.className = 'stage'; canvas.className = 'ink'; canvas.setAttribute('role', 'img');
@@ -39,12 +37,12 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
   let shown = null, coming = null, later = null; // the film on show, the one being made ready, the newest that waits
   let hand = -1e9;                                // when a hand last moved something
   let size = [1, 1, 1], half = [1, 1], cam = { x: 0, y: 0, zoom: 1 }, now = 0, back = 1, hold = 0, dim = 1;
-  let raf = 0, before = 0, shot = 0, dirty = true, baked = [0, 0], poured = [0, 0], held = null, selected = null, gas = null, gasCanvas = null, gasKey = '', gasBusy = false, gasMade = false, dead = false;
+  let raf = 0, before = 0, shot = 0, dirty = true, baked = [0, 0], held = null, selected = null, dead = false;
   if (state.at != null) { now = moment(state.at); playing = false; } // a film left standing is found standing
   const tell = (kind) => { if (kind === 'state' || kind === 'film') label(); for (const f of listeners) f(kind, api); };
   /** What the picture shows, for whoever does not see it. */
-  function label() { for (const c of [canvas, gasCanvas]) c?.setAttribute('aria-label', api.describe()); }
-  const block = () => real(state, 'block');
+  function label() { canvas.setAttribute('aria-label', api.describe()); }
+  const block = () => !!state.block;
 
   // ---- the view: the unit square always fits, and so does every jet
   const view = () => [cam.x, cam.y, half[0] / cam.zoom, half[1] / cam.zoom];
@@ -56,15 +54,14 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
     const dpr = Math.min(2, Math.max(devicePixelRatio || 1, Math.sqrt(4e6 / (w * h))));
     size = [w, h, dpr];
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    if (gasCanvas) { gasCanvas.width = canvas.width; gasCanvas.height = canvas.height; }
     half = a > 1 ? [a, 1] : [1, 1 / a];
     // from the mouth to the back of the cup, and a little air
-    const need = Math.max(1, ...state.jets.flatMap((j) => [0, CUP].map((b) => Math.max((Math.abs(j.x - b * Math.cos(j.angle)) + AIR) / half[0], (Math.abs(j.y - b * Math.sin(j.angle)) + AIR) / half[1]))));
+    const need = Math.ceil(1e3 * Math.max(1, ...state.jets.flatMap((j) => [0, CUP].map((b) => Math.max((Math.abs(j.x - b * Math.cos(j.angle)) + AIR) / half[0], (Math.abs(j.y - b * Math.sin(j.angle)) + AIR) / half[1]))))) / 1e3; // rounded, so that the link shows the very same view
     half = half.map((v) => v * need);
     pace.fit(canvas.width * canvas.height);
     if (shown && outgrown(baked)) show(later ?? coming ?? shown, true);
     place(); wake();
-    if (shown || gas) draw(); // at once: a canvas is emptied by its new size, and the browser is about to show it
+    if (shown) draw(); // at once: a canvas is emptied by its new size, and the browser is about to show it
   }
   /** The flow is kept a little past the picture, so a small change of shape (a phone's address bar) needs no new one. */
   const outgrown = (was) => half.some((v, i) => v > was[i] + 0.1 || v < 0.6 * was[i]);
@@ -74,24 +71,23 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
   // ---- the film
   let wish = '', took = 0; // milliseconds that a whole film took last
   async function refilm(draft) {
-    if (state.medium === 'gas') { wake(); return; }
     const key = filmKey(state), name = key + (draft ? ' draft' : '');
     wish = key;
     const last = later ?? coming ?? shown;
     if (last?.key === key && (draft || !last.draft)) return;
-    const jets = state.jets.map((j) => ({ ...j })), home = !!state.home;
+    const jets = state.jets.map((j) => ({ ...j }));
     let film = films.get(key) ?? (draft ? films.get(name) : null);
     if (!film) {
-      if (!draft && (took > 400 || (!shown && jets.length > 6))) refilm(true); // one that takes long is seen in a draft first
+      if (!draft && (took > 400 || !shown)) refilm(true); // the first one, and one that takes long, is seen in a draft first
       tell('solving');
-      film = await solver.film(jets, filmChoice(state, draft));
+      film = await solver.film(jets, { ...filmChoice(state, draft), quick: draft, near: draft && atWork() });
       if (!film || dead) return;
       took = film.ms * (draft ? 2 : 1);
       films.set(name, film);
       if (films.size > 10) films.delete(films.keys().next().value);
     }
     if (!draft && wish !== key) return;
-    show({ film, jets, key, draft, home });
+    show({ film, jets, key, draft });
   }
   /** Put a film on show. It is made ready behind the one on show, a little at every picture, so that none comes late. */
   function show(one, atOnce = !shown) {
@@ -115,8 +111,8 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
     shown = coming; coming = null; shot = 0; dirty = true; tell('film');
     if (later) { const one = later; later = null; show(one); }
   }
-  /** A film's jets as the painter wants them. Ink that is to come home does not fade. */
-  const ink = ({ jets, home }) => ({ jets: jets.map((j) => ({ ...(home ? outAndBack(j, T) : j), ...INKS[find(j.id)?.ink ?? j.ink] })), ...(home ? { life: T + 1, fade: 1e3 } : {}) });
+  /** A film's jets as the painter wants them. */
+  const ink = ({ jets }) => ({ jets: jets.map((j) => ({ ...j, ...INKS[find(j.id)?.ink ?? j.ink] })) });
 
   // ---- the jets
   const marks = new Map();
@@ -140,20 +136,20 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
       m.cup.setAttribute('d', `M${at(0, -h)} L${at(-d * 0.4, -h)} C${at(-d * 1.15, -h)} ${at(-d * 1.15, h)} ${at(-d * 0.4, h)} L${at(0, h)}`);
       m.cup.style.stroke = `rgb(${ink.light.map((v) => Math.round(255 * v)).join()})`;
       const [bx, by] = at(-d * 0.46).split(','), big = clamp(h / 13, 0.75, 1.6);
-      m.badge.setAttribute('d', ICON[wayOf(j)]); m.badge.setAttribute('transform', `translate(${bx},${by}) scale(${big.toFixed(2)})`);
+      m.badge.setAttribute('d', ICON[j.time]); m.badge.setAttribute('transform', `translate(${bx},${by}) scale(${big.toFixed(2)})`);
       m.hit.setAttribute('cx', bx); m.hit.setAttribute('cy', by); m.hit.setAttribute('r', Math.max(24, d * 0.85).toFixed(1));
       const [ax, ay] = at(Math.max(d * 1.5, 46)).split(',');
       m.aim.setAttribute('cx', ax); m.aim.setAttribute('cy', ay); m.aim.setAttribute('r', 8);
       const [sx, sy] = at(6).split(','); m.stem.setAttribute('x1', sx); m.stem.setAttribute('y1', sy); m.stem.setAttribute('x2', ax); m.stem.setAttribute('y2', ay);
       m.g.classList.toggle('chosen', selected === j.id);
-      m.g.setAttribute('aria-label', `${ink.name} jet, runs ${WAY_NAME[wayOf(j)]}`);
+      m.g.setAttribute('aria-label', `${ink.name} jet, runs ${WAY_NAME[j.time]}`);
     }
     for (const [id, m] of marks) if (!live.has(id)) { m.g.remove(); marks.delete(id); }
   }
   // the stirs: a curl where a hand turns the fluid, bright at its moment; a tap takes it away
   const curls = new Map();
   function placeStirs() {
-    const all = state.medium === 'gas' ? [] : state.stirs; // the gas knows nothing of them
+    const all = state.stirs;
     for (const one of all) {
       let g = curls.get(one.id);
       if (!g) {
@@ -181,14 +177,13 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
   const find = (id) => state.jets.find((j) => j.id === id);
   function select(id) { if (selected === id) return; selected = find(id) ? id : null; place(); tell('select'); }
   function changed(draft) { state.preset = ''; state.jets.forEach(settle); place(); refilm(draft); tell('state'); }
-  const wayOf = (j) => (state.home ? 1 : j.time); // a fluid sent home has no ink that runs backward
   /** A jet stays in the picture whole, from its mouth to the back of its cup and from lip to lip. */
   function keep(j) {
     const c = Math.cos(j.angle), s = Math.sin(j.angle), air = (across) => Math.max(AIR, LIP * Math.abs(across) + 0.02);
     j.x = clamp(j.x, Math.max(0, CUP * c) + air(s) - half[0], Math.min(0, CUP * c) - air(s) + half[0]);
     j.y = clamp(j.y, Math.max(0, CUP * s) + air(c) - half[1], Math.min(0, CUP * s) - air(c) + half[1]);
   }
-  function flip(id) { const j = find(id); if (!j || state.home) return; j.time = j.time === 1 ? -1 : j.time === -1 ? 0 : 1; changed(false); }
+  function flip(id) { const j = find(id); if (!j) return; j.time = j.time === 1 ? -1 : j.time === -1 ? 0 : 1; changed(false); }
   function key(e, id) {
     const j = find(id), step = e.shiftKey ? 0.02 : 0.06, turn = e.shiftKey ? 0.03 : 0.12;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
@@ -251,7 +246,6 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
     if (was.moved) return;
     if (was.curl && stirs) api.unstir(was.curl);
     else if (selected) select(null);
-    else if (stirs && state.medium === 'gas') { gas?.poke?.(...toPlane(...was.at)); wake(); }
     else if (stirs) api.stir(...toPlane(...was.at));
     else tell('tap');
   }
@@ -302,39 +296,15 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
     tell('time');
   }
   function draw() {
-    const isGas = state.medium === 'gas';
-    canvas.hidden = isGas;
-    if (gasCanvas) gasCanvas.hidden = !isGas;
-    if (isGas) { shot = drawGas() ? 0 : SHOTS; return; }
     if (!shown) return;
     const [, , w] = view(), cut = block(), size = fineness(), moving = moves();
     // when still, the ink is drawn at full size and averaged over a few pictures, each a fraction of a pixel aside
     painter.draw({
-      ...ink(shown), now, view: view(), cue: CUE[real(state, 'cue')], meet: MEET[state.meet], dim: cut ? 1 : dim, scale: size, shot: moving ? 0 : shot,
+      ...ink(shown), now, view: view(), cue: CUE[state.cue], meet: MEET[state.meet], dim: cut ? 1 : dim, scale: size, shot: moving ? 0 : shot,
       cut: cut ? [-half[0], state.cut ?? 0, half[0], state.cut ?? 0] : null, glow: 0.35 * Math.min(1, w),
     });
     shot = moving ? 0 : shot + 1;
   }
-  function drawGas() {
-    if (!makeGas) return false;
-    if (!gasCanvas) {
-      gasCanvas = document.createElement('canvas'); gasCanvas.className = 'gas'; gasCanvas.setAttribute('role', 'img'); canvas.after(gasCanvas);
-      gasCanvas.width = canvas.width; gasCanvas.height = canvas.height;
-      try { gas = makeGas(gasCanvas); } catch (e) { console.warn(e); } // a chip that gives no second canvas: the picture stays empty
-    }
-    if (!gas) return false;
-    if (outgrown(poured)) poured = [...half];
-    const jets = state.jets.map((j) => ({ ...j, ...INKS[j.ink] })), key = filmKey(state) + poured;
-    if (key !== gasKey) {
-      gasKey = key; gasBusy = true; gasMade = false; tell('solving');
-      Promise.resolve(gas.load({ jets, T, half: [...poured], home: !!state.home })).then(() => { if (!dead && key === gasKey) { gasMade = true; wake(); } },
-        (e) => { console.warn(e); if (key === gasKey) { gasBusy = false; tell('film'); } });
-    }
-    const behind = gas.draw({ now, view: view(), jets, cue: real(state, 'cue'), meet: state.meet, dim });
-    if (gasMade && !behind) { gasBusy = gasMade = false; tell('film'); } // it has come up from the dark and stands at its moment
-    return behind;
-  }
-
   const watch = new ResizeObserver(fit);
   watch.observe(el);
   // a browser may take the graphics chip away (a phone does, from a page left in the background) and give it back empty
@@ -344,9 +314,9 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
   const api = {
     el, state, T,
     get now() { return now; }, get playing() { return playing; }, get film() { return shown?.film ?? null; }, get selected() { return selected; },
-    get solving() { return state.medium === 'gas' ? gasBusy : solver.busy || !!coming; }, get zoom() { return cam.zoom; }, get pace() { return pace; }, get gas() { return gas; },
+    get solving() { return solver.busy || !!coming; }, get zoom() { return cam.zoom; }, get pace() { return pace; },
     on(f) { listeners.add(f); return () => listeners.delete(f); },
-    /** Change choices (medium, feel, wrap, cue, meet, dir, block, cut) or everything (a whole new state). What is not named stays. */
+    /** Change choices (medium, wrap, cue, meet, dir, block, cut) or everything (a whole new state). What is not named stays. */
     set(patch, { keepTime = true } = {}) {
       const whole = !!patch.jets, chosen = selected;
       if (!whole && 'cut' in patch) hand = performance.now(); // the cut is dragged through the plane
@@ -372,12 +342,12 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, ma
     /** A copy of the picture as it stands, for a figure that the stage has left. */
     poster() {
       draw();
-      const from = state.medium === 'gas' && gasCanvas ? gasCanvas : canvas, copy = document.createElement('canvas');
-      copy.width = from.width; copy.height = from.height; copy.getContext('2d').drawImage(from, 0, 0);
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width; copy.height = canvas.height; copy.getContext('2d').drawImage(canvas, 0, 0);
       return copy;
     },
-    describe() { const n = (w) => state.jets.filter((j) => wayOf(j) === w).length; return `${CHOICES.medium.of[state.medium]}. Jets that run forward: ${n(1)}, backward: ${n(-1)}${n(0) ? `, both ways: ${n(0)}` : ''}`; },
-    stop() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); solver.stop(); gas?.free?.(); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); el.remove(); },
+    describe() { const n = (w) => state.jets.filter((j) => j.time === w).length; return `${CHOICES.medium.of[state.medium]}. Jets that run forward: ${n(1)}, backward: ${n(-1)}${n(0) ? `, both ways: ${n(0)}` : ''}`; },
+    stop() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); solver.stop(); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); el.remove(); },
   };
   refilm(false);
   return api;

@@ -1,8 +1,8 @@
-/* figures.css — the figures of the tutorial (figures.js). The colours of the page are page.css's; the four fluids have
-   one each, the same in all charts, told apart by every eye on both grounds (checked with the dataviz validator, all
-   pairs). The stage is black in both themes. */
-:root { --honey: #bd7a0e; --water: #1a7fe8; --ideal: #7a22bf; --gas: #0a6b3c; }
-@media (prefers-color-scheme: dark) { :root { --honey: #cf9105; --water: #589efb; --ideal: #a843d4; --gas: #0a8048; } }
+/* figures.css — the figures of the tutorial (figures.js). The colours of the page are page.css's; three
+   more tell the lines of a chart apart, for every eye and on both grounds (checked with the dataviz validator, all pairs). The stage
+   is black in both themes. */
+:root { --one: #1a7fe8; --two: #bd7a0e; --three: #7a22bf; }
+@media (prefers-color-scheme: dark) { :root { --one: #589efb; --two: #cf9105; --three: #a843d4; } }
 
 .fig { container-type: inline-size; margin: 20px 0 30px; }
 .fig[data-fig="hero"] { margin-inline: calc((100% - min(1360px, 100vw - 32px)) / 2); }
@@ -16,12 +16,6 @@
 .fig[data-fig="hero"] .fig-frame { aspect-ratio: auto; height: clamp(380px, 62vh, 660px); }
 .fig:has(.strip) .fig-frame { max-height: 58vh; } /* the picture and its strip on one screen */
 .fig[data-fig="stir"] .fig-frame { cursor: crosshair; }
-/* how far the gas has been made ready: a line inside the picture, for its edge is lost on a white page */
-.fig-frame::after {
-  content: ''; position: absolute; inset: 14px 16px auto; height: 2px; border-radius: 1px; pointer-events: none;
-  background: linear-gradient(#fff, #fff) left / calc(100% * var(--ready, 0)) 100% no-repeat, rgba(255, 255, 255, 0.2);
-  opacity: calc(1000 * var(--ready, 0));
-}
 .fig-lens { position: absolute; }
 .fig-lens > .stage { position: absolute; inset: 0; }
 .fig-lens > .stage:not(.still) { opacity: 0; }
@@ -31,7 +25,6 @@
   position: absolute; inset: 0 auto 0 50%; width: auto; max-width: none; height: 100%; transform: translateX(-50%);
 }
 .fig .stage .aim, .fig .stage .stem { display: none; }
-.fixed .jet { pointer-events: none; }
 
 /* under it: the deck and the link, then the choices */
 .fig-under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 8px; }
@@ -44,7 +37,6 @@
 .fig-body { display: grid; gap: 12px 18px; }
 .fig[data-fig="block"] .fig-frame { max-height: none; }
 .fig[data-fig="block"] .fig-body { grid-template-columns: 1fr 1fr; gap: 8px; }
-.fig[data-fig="home"] .fig-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; }
 .fig-block { position: relative; overflow: hidden; border-radius: 14px; background: #000; cursor: ns-resize; }
 .fig-block img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .fig-block .gone { opacity: 0; }
@@ -72,7 +64,7 @@
 .strip .who.b { color: var(--b); font-size: 15px; }
 
 /* recipes */
-.recipes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 14px; }
+.recipes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 14px; }
 .recipe { display: grid; align-content: start; gap: 1px; color: var(--ink); text-decoration: none; }
 .recipe img { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 7px; border-radius: 12px; background: #000; }
 .recipe b { font-weight: 650; line-height: 1.3; }
@@ -90,7 +82,6 @@
 @container (max-width: 560px) {
   .fig-frame { aspect-ratio: var(--tall); }
   .fig[data-fig="hero"] .fig-frame { aspect-ratio: 1; height: auto; }
-  .fig[data-fig="home"] .fig-body { grid-template-columns: minmax(0, 1fr); }
   .fig-under { gap: 8px 14px; }
   .fig-under .fig-open { order: 1; margin-left: auto; }
   .choicelaw ~ .whynot { order: 1; }
@@ -100,7 +91,6 @@
   .strip:not(.one) > * { grid-row: var(--c); grid-column: var(--r); }
   .strip:not(.one) .when { align-self: center; padding-right: 6px; }
   .strip:not(.one) .who { text-align: center; padding: 0; }
-  .strip.one img { aspect-ratio: 0.6; object-fit: cover; }
 }
 
 /* charts */

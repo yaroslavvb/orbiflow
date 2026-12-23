@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tenet: jets that run both ways in time</title>
-<meta name="description" content="How to make a Tenet-style animation of coloured jets, some running forward in time and some backward: seven design choices, live, with the one to take, and an app to try them in.">
+<meta name="description" content="Coloured jets in one fluid, some running forward in time and some backward: what the two kinds may do to each other, how to model it, seven choices with the one to take, live, and an app to try them in.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d63b3a' d='M13 5v14l9-7z'/%3E%3Cpath fill='%23257de0' d='M11 5v14l-9-7z'/%3E%3C/svg%3E">
 <script>
   // Inside Spacesheep the tutorial and the app share one address, so one that holds an arrangement is meant for the app.
-  if (/^#[pj]=/.test(location.hash)) location.replace('play/' + location.hash);
-  else if (parent !== window) parent.postMessage({ type: 'ss-hash', hash: location.hash || '#' }, '*');
+  const toApp = () => { if (/^#[pj]=/.test(location.hash)) location.replace('play/' + location.hash); };
+  toApp(); addEventListener('hashchange', toApp);
+  if (parent !== window) parent.postMessage({ type: 'ss-hash', hash: location.hash || '#' }, '*');
 </script>
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="../stage/stage.css">
 <link rel="stylesheet" href="../stage/controls.css">
 <link rel="stylesheet" href="figures.css">
+<link rel="stylesheet" href="particles.css">
 </head>
 <body>
 <main>
@@ -22,15 +24,15 @@
 <p class="masthead"><a href="https://yaroslavvb.github.io/orbiflow/">Orbiflow</a> · Tenet</p>
 <h1>Jets that run both ways in time</h1>
 <p class="lede">
-  Some of these jets run forward in time (<b class="f">▶&#xFE0E;</b>) and some backward (<b class="b">◀&#xFE0E;</b>). They share one
-  fluid and push on each other. <b>Press a jet to turn its time round.</b>
+  Some of these jets run forward in time (<b class="f">▶&#xFE0E;</b>) and some backward (<b class="b">◀&#xFE0E;</b>), in one fluid. One rule holds: <b>no two things can be in one
+  place.</b> So they push each other aside and catch each other's ink. Press a jet to turn its time round.
 </p>
 
 <figure class="fig" data-fig="hero"></figure>
 
 <p>
-  Seven choices decide what such an animation looks like. This page shows them, says what each costs, and names the one I
-  would take. In the app you mix them: move jets, aim them, stir the fluid.
+  First: what “backward” means for a fluid, what the two kinds may do to each other, and which ways there are to model it. Then the
+  choices of look. For each I name the one I would take. In the app you mix them: move jets, aim them, stir the fluid.
 </p>
 <p class="go"><a class="button" href="play/">Open the app</a></p>
 
@@ -38,165 +40,178 @@
 <table class="menu stack">
   <thead><tr><th>Choice</th><th>Options</th><th>I would take</th></tr></thead>
   <tbody>
-    <tr><td><a href="#arrow">1. Who carries the arrow?</a></td><td>each jet · each room · a wall that turns you · from the middle</td><td><b>each jet</b></td></tr>
-    <tr><td><a href="#fluid">2. What is the fluid?</a></td><td>honey · water · ideal · gas</td><td><b>water</b>, for its look; <b>gas</b> when it must be exact</td></tr>
-    <tr><td><a href="#feel">3. Do the two kinds feel each other?</a></td><td>nothing · a little · each other · one leads</td><td><b>each other</b></td></tr>
+    <tr><td><a href="#model">1. How do you model it?</a></td><td>bouncing balls · wandering dots · one fluid · oil and water</td><td><b>one fluid</b></td></tr>
+    <tr><td><a href="#fluid">2. What is the fluid?</a></td><td>honey · water · ideal</td><td><b>water</b></td></tr>
+    <tr><td><a href="#meet">3. How do the two kinds meet?</a></td><td>across · side by side · in a ring · in one mouth</td><td><b>in a ring</b> to look at, <b>across</b> to explain</td></tr>
     <tr><td><a href="#time">4. What shape is time?</a></td><td>take · there and back · loop</td><td><b>loop</b> to look at, <b>take</b> to tell a story</td></tr>
     <tr><td><a href="#ink">5. How does the ink show its direction?</a></td><td>plain · arrows · comets · hollow · red and blue</td><td><b>plain</b>, with narrow jets</td></tr>
-    <tr><td><a href="#ink">6. What happens where they meet?</a></td><td>blend · add · cancel · flash</td><td><b>blend</b></td></tr>
-    <tr><td><a href="#pairs">7. What pairs the two kinds?</a></td><td>nothing · a mirror · a turn · the same place</td><td><b>a mirror</b></td></tr>
+    <tr><td><a href="#ink">6. What happens where they meet?</a></td><td>handover · annihilation</td><td><b>handover</b></td></tr>
+    <tr><td><a href="#pairs">7. What pairs the two kinds?</a></td><td>nothing · a mirror · a turn · the same place</td><td><b>a turn</b></td></tr>
   </tbody>
 </table>
 </div>
 
 
-<h2 id="catch">First: a backward jet catches</h2>
-<p>
-  A forward jet blows. Its puff leaves cap first, rolls up and fades. A backward jet does exactly the same in a time of
-  its own that runs the other way, so in the film faint ink gathers, unrolls and flies into the mouth, stem first. The
-  scientist in <i>Tenet</i> puts it in one line: “You're not shooting the bullet, you're catching it.” <a class="ref" href="#s-script">[1]</a>
-</p>
-<figure class="fig" data-fig="catch">
-  <figcaption>The same jet twice, once each way, and both at five moments.</figcaption>
+<h2 id="backward">What is it that runs backward?</h2>
+<figure class="fig" data-fig="particles">
+  <figcaption>No two dots ever overlap. The curves say how evenly each colour is spread: its entropy.</figcaption>
 </figure>
 <p>
-  It is not a pump that sucks. Suction draws fluid from every side, even with no friction at all <a class="ref" href="#s-jenkins">[2]</a>.
-  A narrow stream that closes into a mouth is the one thing a forward fluid never does. The eye is quick to notice: 0.3 s
-  of a splash that closes was enough for every viewer in one study <a class="ref" href="#s-hanyu">[3]</a>. So keep the jets narrow.
+  Not the law. Every dot here does the same: it drifts about, and it makes way. The red dots were told where to <b>start</b>, the blue ones where to
+  <b>end</b>. That is the whole difference. So red spreads, as things do, and blue gathers, and its entropy falls. Play the film backward and
+  the two change roles.
+</p>
+<p>
+  Look closely: a dot begins to make way a little before the other one arrives. It has to. Where two arrows of time share a room, a meeting is felt on both sides of it.
+</p>
+<p>How does a backward thing differ from a forward one?</p>
+<div class="scroll">
+<table class="stack">
+  <thead><tr><th>It keeps</th><th>It turns round</th><th>It changes the sign of</th></tr></thead>
+  <tbody>
+    <tr><td data-l="it keeps">its place, its mass, pressure, and gravity: it still falls down</td><td data-l="it turns round">its speed and its spin</td><td data-l="it changes the sign of">friction, which speeds it up; spreading, which gathers it; and cause, which comes after its effect</td></tr>
+  </tbody>
+</table>
+</div>
+
+
+<h2 id="touch">What may the two kinds do to each other?</h2>
+<p><b>Push, and nothing else.</b></p>
+<ul class="more">
+  <li><b>Mix?</b> Mixing has an arrow. What one kind calls mixing, the other calls un-mixing. So neither may seep into the other.</li>
+  <li><b>Rub?</b> Friction between them would have to slow each in its own time. In the film the two forces then point the same way, and they should be equal and opposite.</li>
+  <li><b>Push?</b> A push has no arrow. It looks the same played either way.</li>
+</ul>
+<p>
+  So “no two in one place” is more than a rule of style. It is the simplest contact that suits both.
 </p>
 
 
-<h2 id="arrow"><span class="n">1</span> Who carries the arrow?</h2>
-<div class="cards four">
-  <div class="card take">
-    <svg viewBox="0 0 120 84" role="img" aria-label="Lines of ink in space and time: some climb, some descend, side by side"><g class="axis"><path d="M8 78H114M8 78V6"/></g><g class="fl"><path d="M26 72C30 50 42 40 46 12"/><path d="M84 72C82 52 70 36 68 12"/></g><g class="bl"><path d="M50 12C54 34 62 52 60 72"/><path d="M100 12C98 36 92 50 94 72"/></g><path class="fh" d="M42 17L46.6 7.5 49.6 17.6zM64.4 17.6L67.4 7.5 72 16.8z"/><path class="bh" d="M55.6 66.4L60 76.5 63.8 66.6zM89.8 66.4L94.2 76.5 98 66.6z"/></svg>
-    <h3>Each jet</h3><p>Any jet runs either way, beside any other. The two kinds can meet anywhere. This page and the app do this.</p>
-  </div>
-  <div class="card">
-    <svg viewBox="0 0 120 84" role="img" aria-label="A wall in the middle: left of it all lines climb, right of it all descend"><g class="axis"><path d="M8 78H114M8 78V6"/><path class="wall" d="M61 78V8"/></g><g class="fl"><path d="M24 72C26 50 34 34 36 12"/><path d="M42 72C46 54 50 34 50 12"/></g><g class="bl"><path d="M98 12C96 34 88 50 86 72"/><path d="M80 12C76 34 72 54 72 72"/></g><path class="fh" d="M32 17L36.6 7.5 39.8 17.6zM46 17.4L50.2 7.5 54 17.4z"/><path class="bh" d="M82.2 66.6L85.6 76.5 90 67zM68 66.6L71.8 76.5 76 66.6z"/></svg>
-    <h3>Each room</h3><p>Behind a wall, time runs the other way. Calm, and it repeats across a symmetric pattern: Orbiflow's Jets do this now.</p>
-  </div>
-  <div class="card">
-    <svg viewBox="0 0 120 84" role="img" aria-label="A line climbs to a wall, turns over it and descends on the other side"><g class="axis"><path d="M8 78H114M8 78V6"/><path class="wall" d="M61 78V8"/></g><g class="fl"><path d="M22 72C32 50 42 30 60 26"/></g><g class="bl"><path d="M62 26C80 30 90 50 100 72"/></g><path class="fh" d="M50.6 24.6L61 25.6 52.6 32z"/><path class="bh" d="M94.6 68L102 76.5 102.4 65.4z"/></svg>
-    <h3>A wall that turns you</h3><p>Ink goes in, and comes out behind the wall running backward. In the film the two seem to meet and vanish: the turnstile.</p>
-  </div>
-  <div class="card">
-    <svg viewBox="0 0 120 84" role="img" aria-label="From a line in the middle of time, lines climb above it and descend below it"><g class="axis"><path d="M8 78H114M8 78V6"/><path class="wall" d="M8 42H114"/></g><g class="fl"><path d="M44 42C42 32 36 22 30 12"/><path d="M76 42C78 32 86 22 92 12"/></g><g class="bl"><path d="M44 42C42 52 36 62 30 72"/><path d="M76 42C78 52 86 62 92 72"/></g><path class="fh" d="M28.6 18.6L27.6 7.6 36 14.6zM86 14.6L94.4 7.6 93.4 18.6z"/><path class="bh" d="M28.6 65.4L27.6 76.4 36 69.4zM86 69.4L94.4 76.4 93.4 65.4z"/></svg>
-    <h3>From the middle</h3><p>One tidy moment, and disorder grows from it both ways. Physicists have built toy universes like this <a class="ref" href="#s-barbour">[4]</a>.</p>
-  </div>
+<h2 id="model"><span class="n">1</span> How do you model it?</h2>
+<div class="scroll">
+<table class="stack">
+  <thead><tr><th></th><th>No two in one place</th><th>Falling entropy</th><th>Swirls</th><th>Is there a film?</th></tr></thead>
+  <tbody>
+    <tr><th>Bouncing balls</th><td data-l="no two in one place">they collide</td><td data-l="falling entropy">to the letter</td><td data-l="swirls">none</td><td data-l="is there a film">seldom one that can be found: each bounce makes an error several times larger</td></tr>
+    <tr><th>Wandering dots, as above</th><td data-l="no two in one place">they make way</td><td data-l="falling entropy">to the letter</td><td data-l="swirls">none. It looks like dust</td><td data-l="is there a film">yes, and it is quickly found</td></tr>
+    <tr class="take"><th>One fluid, as in the jets</th><td data-l="no two in one place">no two drops ever are</td><td data-l="falling entropy">in the ink that gathers, and in the friction</td><td data-l="swirls">all of them</td><td data-l="is there a film">always, but it can be hard to find</td></tr>
+    <tr><th>Oil and water</th><td data-l="no two in one place">a border parts them</td><td data-l="falling entropy">in the ink that gathers, and in the friction</td><td data-l="swirls">some</td><td data-l="is there a film">I found no answer. The border has to be solved for too</td></tr>
+  </tbody>
+</table>
 </div>
-<p class="note">Space runs across and time upward. <b class="f">Red</b> climbs, <b class="b">blue</b> descends. The first box can stage two of the others: put the two kinds on two sides, or start both in the middle.</p>
+<p>
+  I would take <b>one fluid</b>. It cannot be squeezed, so its drops slide round each other and never into each other: the rule holds by itself. At every
+  point there is one velocity, and all the ink there moves with it. One question is left: a drop that comes out of a forward mouth and ends in a backward one is
+  <a href="#ink">claimed by both</a>.
+</p>
+
+
+<h2 id="catch">A backward jet catches</h2>
+<figure class="fig" data-fig="catch">
+  <figcaption>One jet of each kind, live and at five moments.</figcaption>
+</figure>
+<p>
+  The orange jet blows. Its puff leaves cap first, rolls up and fades. The blue jet does exactly the same in a time of its own that runs the other
+  way, so in the film faint ink gathers, unrolls and flies into the mouth, stem first. On the way the two wind round each other, and neither comes out as it would have alone. The scientist in <i>Tenet</i> puts it in one line: “You're not
+  shooting the bullet, you're catching it.” <a class="ref" href="#s-script">[1]</a>
+</p>
+<p>
+  It is not a pump that sucks. Suction draws fluid from every side, even with no friction at all <a class="ref" href="#s-jenkins">[2]</a>. A narrow stream that closes into a mouth
+  is the one thing a forward fluid never does. The eye is quick to notice: 0.3 s of a splash that closes was enough for every viewer in one study
+  <a class="ref" href="#s-hanyu">[3]</a>. So keep the jets narrow.
+</p>
 
 
 <h2 id="fluid"><span class="n">2</span> What is the fluid?</h2>
 <figure class="fig" data-fig="medium">
-  <figcaption>The same four jets in four fluids.</figcaption>
+  <figcaption>The same four jets in three fluids.</figcaption>
 </figure>
 <div class="scroll">
 <table class="stack">
-  <thead><tr><th></th><th>Its law</th><th>What it forgets</th><th>Can it be run backward?</th><th>How it looks</th></tr></thead>
+  <thead><tr><th></th><th>Its law</th><th>What it forgets</th><th>How it looks</th></tr></thead>
   <tbody>
-    <tr><th>Honey</th><td data-l="law"><b>Stokes.</b> No inertia: the flow follows the push at once</td><td data-l="forgets">nothing</td><td data-l="backward?">yes: push the other way</td><td data-l="looks">smooth ribbons; still when nobody pushes</td></tr>
-    <tr><th>Water</th><td data-l="law"><b>Navier–Stokes</b>, in two dimensions, with a little drag</td><td data-l="forgets">speed and detail</td><td data-l="backward?">no. A backward jet has to be solved for</td><td data-l="looks">mushrooms that soften</td></tr>
-    <tr><th>Ideal</th><td data-l="law"><b>Euler.</b> No friction</td><td data-l="forgets">nothing, but small errors grow</td><td data-l="backward?">yes, for a few seconds</td><td data-l="looks">tight spirals that never calm down</td></tr>
-    <tr><th>Gas</th><td data-l="law"><b>A lattice gas.</b> Particles hop and collide on a hexagonal grid</td><td data-l="forgets">nothing, to the last bit</td><td data-l="backward?">yes, exactly</td><td data-l="looks">soft clouds; zoom in to see the particles</td></tr>
+    <tr><th>Honey</th><td data-l="law"><b>Stokes.</b> No inertia: the flow follows the push at once</td><td data-l="forgets">nothing</td><td data-l="looks">smooth ribbons; still when nobody pushes</td></tr>
+    <tr><th>Water</th><td data-l="law"><b>Navier–Stokes</b>, in two dimensions, with a drag</td><td data-l="forgets">speed and detail</td><td data-l="looks">mushrooms that wind round each other and soften</td></tr>
+    <tr><th>Ideal</th><td data-l="law"><b>Euler.</b> No friction</td><td data-l="forgets">nothing, but small errors grow</td><td data-l="looks">slow spirals that never calm down</td></tr>
   </tbody>
 </table>
 </div>
-<details>
-  <summary>Five more you could choose</summary>
-  <ul class="more">
-    <li><b>A film.</b> Run any fluid forward, record it, play it backward. Everything can be shown and nothing can be felt.</li>
-    <li><b>Waves.</b> The nonlinear Schrödinger equation runs backward when you conjugate the field, and one jolt sends a weaker copy of a ripple home while the ripple itself carries on <a class="ref" href="#s-bacot">[5]</a>. It looks like ripples, not ink.</li>
-    <li><b>A superfluid.</b> Ideal, with every vortex the same size. Crisp points that dance.</li>
-    <li><b>Lattice Boltzmann.</b> One dial goes from thick to frictionless. At its end each collision is a mirror reflection, so a second one undoes it <a class="ref" href="#s-brownlee">[6]</a>, but such a run easily blows up.</li>
-    <li><b>Two-way diffusion.</b> No flow at all: forward ink blurs and backward ink sharpens. It has the firmest theory: Schrödinger showed in 1931 that the likeliest way for ink to gather is the exact reverse of the way it spreads <a class="ref" href="#s-schrodinger">[7]</a>.</li>
-  </ul>
-</details>
-
-
-<h2 id="home">What does “reversible” mean?</h2>
 <p>
-  Blow for a second, and at 3 s turn every motion round. Honey, the ideal fluid and the gas come home. Water does not:
-  friction goes on taking, whichever way the water runs.
-</p>
-<figure class="fig" data-fig="home">
-  <figcaption>All jets here run forward. At 3 s the fluid is sent back.</figcaption>
-</figure>
-<p>
-  The word hides three claims. <b>The law</b> has no arrow: true of honey, ideal and gas. <b>The step</b> of the program can
-  be undone: true of few solvers <a class="ref" href="#s-mullen">[8]</a>. <b>Every bit</b> comes back: true here of the gas alone. So a
-  backward jet in water cannot be run. It has to be found: say where it ends, and solve.
+  <b>And a lattice gas?</b> Its particles hop and collide on a grid, no two of them in one place, and every step can be undone to the last bit <a class="ref" href="#s-gas">[4]</a>. But
+  one wrong bit gives another film. So two such gases with opposite arrows cannot be brought closer to each other step by step: the film would have
+  to be guessed whole. I found nobody who has done it.
 </p>
 
 
-<h2 id="feel"><span class="n">3</span> Do the two kinds feel each other?</h2>
-<figure class="fig" data-fig="feel">
-  <figcaption>Watch the orange puff as it passes the blue one.</figcaption>
-</figure>
+<h2 id="meet"><span class="n">3</span> How do the two kinds meet?</h2>
+<figure class="fig" data-fig="meet"></figure>
 <p>
-  With <b>nothing</b>, two films lie on top of each other. With <b>each other</b>, neither can be made first: the forward
-  fluid is pushed by the backward one, whose past is the forward one's future. When <b>one leads</b>, only the other
-  reacts. <b>A little</b> follows the film's effects team, who let the ordinary world push back at about 70 to 30 <a class="ref" href="#s-jackson">[9]</a>.
+  <b>Across</b>, each turns the other's stream. <b>Side by side</b>, they roll round each other. <b>In a ring</b>, each is caught by its
+  neighbours, and catches theirs. <b>In one mouth</b>, a jet that blows and catches at once holds its own puff: it comes out, stops, and goes back in.
 </p>
+
+
+<h2 id="law">One flow for both</h2>
 <div class="law">
-  <math display="block"><mtable columnalign="right left"><mtr><mtd><msub><mi>p</mi><mi>t</mi></msub><mo>+</mo><mi>U</mi><mo>·</mo><mo>∇</mo><mi>p</mi></mtd><mtd><mo>=</mo><mo>+</mo><mi>ν</mi><mi mathvariant="normal">Δ</mi><mi>p</mi><mo>−</mo><mi>λ</mi><mi>p</mi><mo>+</mo><mtext>jets</mtext></mtd></mtr><mtr><mtd><msub><mi>q</mi><mi>t</mi></msub><mo>+</mo><mi>V</mi><mo>·</mo><mo>∇</mo><mi>q</mi></mtd><mtd><mo>=</mo><mo>−</mo><mi>ν</mi><mi mathvariant="normal">Δ</mi><mi>q</mi><mo>+</mo><mi>λ</mi><mi>q</mi><mo>+</mo><mtext>jets</mtext></mtd></mtr></mtable></math>
+  <math display="block"><mtable columnalign="right left"><mtr><mtd><msub><mi>p</mi><mi>t</mi></msub><mo>+</mo><mi>U</mi><mo>·</mo><mo>∇</mo><mi>p</mi></mtd><mtd><mo>=</mo><mo>+</mo><mi>ν</mi><mi mathvariant="normal">Δ</mi><mi>p</mi><mo>−</mo><mi>λ</mi><mi>p</mi><mo>+</mo><mtext>jets</mtext></mtd></mtr><mtr><mtd><msub><mi>q</mi><mi>t</mi></msub><mo>+</mo><mi>U</mi><mo>·</mo><mo>∇</mo><mi>q</mi></mtd><mtd><mo>=</mo><mo>−</mo><mi>ν</mi><mi mathvariant="normal">Δ</mi><mi>q</mi><mo>+</mo><mi>λ</mi><mi>q</mi><mo>+</mo><mtext>jets</mtext></mtd></mtr></mtable></math>
   <p>
-    <i>p</i> is the forward vorticity, known at the start of the film, and <i>q</i> the backward one, known at its end.
-    <i>U</i> is <i>p</i>'s own flow plus what it feels of <i>q</i>'s, and <i>V</i> the other way round. A film played backward
-    turns every speed round and leaves every push as it was, so only the friction changes sign.
+    <i>p</i> is the forward vorticity, known at the start of the film, and <i>q</i> the backward one, known at its end. <i>U</i> is the flow of both
+    together. A film played backward turns every speed round and leaves every push as it was, so only the friction changes sign.
   </p>
 </div>
 <p>
-  <b>So is there a physical answer?</b> Yes. Take the friction away (<i>ν</i> = <i>λ</i> = 0), let each feel the other in full and
-  unblurred, and the two lines are one law. An ordinary ideal fluid, pushed by the same jets and started from just the right motion,
-  then plays the whole film, and only the ends tell a backward jet from a forward one. No such start would come about by chance.
-  In water no start will quite do: something has to undo the friction all the way.
+  Neither can be made first. The forward fluid is pushed by the backward one, whose past is the forward one's future.
 </p>
-
-
-<h2 id="stir">Which way does cause run?</h2>
 <p>
-  Stir the fluid at one moment. The forward ink is another picture <b>after</b> it. The backward ink is another picture
-  <b>before</b> it, as if it had known.
-</p>
-<figure class="fig" data-fig="stir">
-  <figcaption>Press the fluid to stir it. In the strip the stir comes at 3 s.</figcaption>
-</figure>
-<p>
-  Schulman used this test in 1999 on two clouds of points with opposite arrows of time that touch. Both arrows survive a
-  weak contact; a strong one leaves them “clearly compromised”. Others object that opposite arrows are “logically possible” and
-  no more <a class="ref" href="#s-schulman">[10]</a>. <span data-say="stir">Here
-  each feels the other in full, and still a stir moves the forward fluid 45 times as far after it as before it.</span>
+  <b>So is there a physical answer?</b> There is always at least one film that agrees with itself. The jets set a limit to every speed, so a march can only
+  give films from a bounded set, and then some film comes out as it went in: a theorem of Schauder's. Take the friction away (<i>ν</i> = <i>λ</i> = 0) and the two lines are one law. An ordinary ideal fluid, pushed by the same jets and started from just the right
+  motion, plays the whole film, and only the ends tell a backward jet from a forward one. No such start would come about by chance. In water no start
+  will quite do: something has to undo the friction all the way.
 </p>
 
 
-<h2 id="solve">How the film is solved</h2>
+<h2 id="solve">How the film is found</h2>
 <ol class="steps">
   <li>March the forward jets from the start to the end, through the last film of the backward ones.</li>
-  <li>March the backward jets from the end to the start, through the last film of the forward ones.</li>
+  <li>March the backward jets from the end to the start, through the new film of the forward ones.</li>
   <li>Mix the new films with the last few guesses, and go again until nothing moves.</li>
 </ol>
 <figure class="fig" data-fig="settle">
   <figcaption>How much the film still changes, sweep by sweep.</figcaption>
 </figure>
 <p>
-  Smoothing makes this dependable: each kind feels the other through a flow blurred over about two jet widths.
-  <span data-say="odds">Of 120 films, from 40 random arrangements of two to six jets, all settled this way, and one in six with a sharp flow.</span>
-  The mixing is for films whose two sides are tied tightly, such as the Mirror moment. Left alone, they
-  answer each other for ever. Anderson's method looks for the blend of past guesses whose errors cancel best.
+  Without the third step the two sides mostly answer each other for ever. <span data-say="odds">Of 120 films, from 40 random arrangements of two to six jets, plain repetition settles 27.
+  With the mixing 111 are found with one flow.</span> It is Anderson's method: it looks for the blend of past guesses whose errors cancel best. For the other nine each kind has to feel the
+  other a little blurred, and the app then says “Approximate”. All films on this page have one sharp flow.
 </p>
 <pre><code>let films = [alone(forward), alone(backward)]
-for (let sweep = 0; sweep &lt; 24; sweep++) {
-  const next = [march(forward, films[1]),
-                march(backward, films[0])]
+for (let sweep = 0; sweep &lt; 60; sweep++) {
+  const next = [march(forward, films[1])]
+  next.push(march(backward, next[0]))
   if (far(next, films) &lt; 0.001) break
   films = mix(guesses, next)   // Anderson
 }</code></pre>
 <p>
-  <b>Then keep the flow and not the ink.</b> The flow is smooth, so a small stack of slices holds it. Each pixel walks
-  along it, into the past for forward ink and into the future for backward ink, until it comes to a mouth. No picture
-  of ink is ever stored, so both kinds stay sharp at any zoom.
+  <b>Nothing is run backward,</b> and that is the point of solving from both ends. To run a flow back you need a law without friction, a program whose steps can be undone,
+  which few solvers have <a class="ref" href="#s-mullen">[5]</a>, and ever more bits: <span data-say="bits">in 6 s about 4 more for every number in the ideal fluid, and 8 in water for its friction alone.</span> Here each kind is only ever marched in its own time.
+</p>
+<p>
+  <b>Then keep the flow and not the ink.</b> The flow is smooth, so a small stack of slices holds it. Each pixel walks along it, into the past for
+  forward ink and into the future for backward ink, until it comes to a mouth. No picture of ink is ever stored, so both kinds stay sharp at any zoom.
+</p>
+
+
+<h2 id="stir">Which way does cause run?</h2>
+<p>
+  Stir the fluid at one moment. The forward ink changes <b>after</b> it. The backward ink changes <b>before</b> it, as if it had known.
+</p>
+<figure class="fig" data-fig="stir">
+  <figcaption>Press the fluid to stir it. In the strip the stir comes at 3 s.</figcaption>
+</figure>
+<p>
+  Schulman used this test in 1999 on two clouds of points with opposite arrows of time that touch. Both arrows survive a weak contact; a strong one leaves
+  them “clearly compromised”. Others object that opposite arrows are “logically possible” and no more <a class="ref" href="#s-schulman">[6]</a>.
+  <span data-say="stir">Here each kind turns the other aside, so both feel the stir a little on its other side too. In the Pair it moves the forward ink 8 times as far after it as before it, and the backward ink the other way round.</span>
 </p>
 
 
@@ -205,9 +220,10 @@ for (let sweep = 0; sweep &lt; 24; sweep++) {
   <figcaption>Left, the picture, cut along a line. Right, that line through the whole film: space across, time upward.</figcaption>
 </figure>
 <p>
-  A <b>take</b> has two ends. It opens with all the backward ink already out and closes with all the forward ink out.
-  <b>There and back</b> makes a palindrome of it, with no seam, in any fluid. A <b>loop</b> joins the ends. Water can do that
-  because it forgets. An ideal fluid keeps every puff, so each one blown would have to be caught.
+  The two inks are linked like a chain, and at no height do they share a place. A <b>take</b> has two ends. It opens with all the
+  backward ink already out and closes with all the forward ink out. <b>There and back</b> makes a
+  palindrome of it, with no seam, in any fluid. A <b>loop</b> joins the ends. Water can do that because it forgets. An ideal fluid keeps every puff, so each one
+  blown would have to be caught.
 </p>
 
 
@@ -216,58 +232,31 @@ for (let sweep = 0; sweep &lt; 24; sweep++) {
   <figcaption>The marks are painted on the ink itself, so they ride it, stretch with it and stay sharp.</figcaption>
 </figure>
 <p>
-  People take a film to run forward. In one study they missed 39% of reversed clips and only 9% of normal ones <a class="ref" href="#s-hanyu">[3]</a>.
-  So the backward ink needs a cue. <b>Shape</b> does most of it: a cap that leads, or a stem that leads. A <b>comet</b> flies bright
-  end first when it runs forward and dark end first when it runs backward. <b>Red and blue</b> are the film's own code. They
-  leave no doubt, and take the jets' colours away.
+  People take a film to run forward. In one study they missed 39% of reversed clips and only 9% of normal ones <a class="ref" href="#s-hanyu">[3]</a>. So the backward ink needs a
+  cue. <b>Shape</b> does most of it: a cap that leads, or a stem that leads. A <b>comet</b> flies bright end first when it runs forward and dark end first when it runs
+  backward. <b>Red and blue</b> are the film's own code. They leave no doubt, and take the jets' colours away.
 </p>
 <p>
-  Where the two kinds meet, <b>blend</b> shows both, <b>add</b> makes light of them, and <b>cancel</b> lets them put each other
-  out, as matter and antimatter would.
+  A drop that leaves a forward mouth and ends in a backward one is claimed by both, and there is room for one ink only. With <b>handover</b> it changes hands half-way: until then it is nearer in time to the mouth it left, and after that
+  to the one it is bound for. A line of light shows where. With <b>annihilation</b>, which is what the film threatens those who touch their other self with, neither gets it <a class="ref" href="#s-script">[1]</a>.
 </p>
 
 
 <h2 id="pairs"><span class="n">7</span> What pairs the two kinds?</h2>
 <figure class="fig" data-fig="mirror">
-  <figcaption>The green jet blows and catches at once. Its strip reads the same from both ends.</figcaption>
+  <figcaption>The green jet blows and catches at once. Seen in a mirror, the strip reads the same from both ends.</figcaption>
 </figure>
 <p>
-  Give every backward jet a forward partner and the whole film gains a symmetry that turns time round. <b>The same place</b>
-  (◀&#xFE0E;▶&#xFE0E;): that part of the picture looks the same played either way. <b>A mirror</b>: orange and blue swap sides. <b>A turn</b>: the
-  Star and the Wheel have both kinds. Turned by two places they are the same film a little later, and seen in a mirror
-  they are the same film played backward.
+  Give every backward jet a forward partner and the whole film gains a symmetry that turns time round. <b>A turn</b>: turned by one place, the Wheel is the same
+  film played backward. <b>A mirror</b>: here orange and blue swap sides. <b>The same place</b> (◀&#xFE0E;▶&#xFE0E;): that part of the picture looks the same played either way.
 </p>
 <p>
-  This is also where the freeze comes from. Where a jet runs both ways, each flow at the middle of the film is the other one
-  reversed, so together they cancel and the fluid stands still. <span data-say="freeze">The ink itself glides on, for each kind
-  feels the other one blurred.</span> A mirror only stops the flow along its line, and half a turn stops nothing.
+  It can also make time stand still. Where every jet runs both ways, the forward flow at the middle of the film is the backward one reversed. Together they
+  cancel, and for a moment everything stands still.
 </p>
 
 
-<h2 id="bits">How many bits does it take to come back?</h2>
-<figure class="fig" data-fig="bits">
-  <figcaption>What 6 s cost, in extra bits for each number.</figcaption>
-</figure>
-<p>
-  More for every second you go back, and how many depends on the fluid. Friction charges all detail alike. Spreading charges
-  more the finer the detail, without limit. An ideal fluid loses nothing, but it magnifies
-  <span data-say="bits">every error, about 40 times in 6 s.</span> The gas needs no extra bits at all: each step only shuffles the bits it has, so it can be undone.
-</p>
-<p>
-  Neural networks use both ways out <a class="ref" href="#s-revnet">[11]</a>. <b>Save what friction takes:</b> the training of one has
-  been run backward exactly, at 0.03 bits a step for each number. <b>Or lose nothing:</b> split the state in two, and let each half
-  change the other in turn.
-</p>
-<figure class="fig" data-fig="poke">
-  <figcaption>The blue gas runs backward, exactly, with nothing recorded.</figcaption>
-</figure>
-<p>
-  Left alone, all of its ink goes home. <span data-say="gas">Take one particle out at 3 s, and at the end 99.9% of the lattice is
-  wrong and as much ink is out as when you took it.</span>
-</p>
-
-
-<h2 id="recipes">Eight to start from</h2>
+<h2 id="recipes">Six to start from</h2>
 <figure class="fig" data-fig="recipes">
   <figcaption>Each opens in the app.</figcaption>
 </figure>
@@ -275,9 +264,9 @@ for (let sweep = 0; sweep &lt; 24; sweep++) {
 
 <h2 id="orbiflow">What this could bring to Orbiflow</h2>
 <div class="cards three">
+  <div class="card"><h3>Two fluids that push each other</h3><p>Today the backward copies are a film, in rooms of their own, and only the seam reacts. Here both kinds share one flow, solved in a fraction of a second.</p></div>
+  <div class="card"><h3>Jets whose arrow follows the symmetry</h3><p>In a group with elements that turn time round, half of the jets blow and half catch. The Wheel is a small example; the same solve would do for a pattern on a surface.</p></div>
   <div class="card"><h3>Backward copies as sharp as forward ones</h3><p>The Jets keep pictures of the ink and play them backward, so those copies are soft under a zoom. Keeping the flow instead makes both kinds equally sharp.</p></div>
-  <div class="card"><h3>Jets whose arrow follows the symmetry</h3><p>In a group with elements that turn time round, half of the jets blow and half catch. The Star and the Wheel are small examples; the same solve would do for a pattern on a surface.</p></div>
-  <div class="card"><h3>Two fluids that feel each other</h3><p>Today the backward copies are a film, and only the seam reacts. Here both kinds are solved together, in a fraction of a second.</p></div>
 </div>
 <p>
   The law and the seam of today's Jets are in
@@ -287,31 +276,25 @@ for (let sweep = 0; sweep &lt; 24; sweep++) {
 
 <h2 id="limits">What is not settled</h2>
 <ul>
-  <li>The fluid is two-dimensional, and water and ideal are made of vortex blobs, not a grid. <span data-say="compare">Beside a grid solver
-    that starts from the same puff, theirs goes half as far again in 3 s and stays rounder, for blobs do not stretch.</span></li>
-  <li>The two kinds feel a smoothed flow. With a sharp one, the two sides mostly fail to agree on a film.</li>
-  <li>A long film can have several answers. Of two equal vortices, let one be known at the start and the other at the end: a short film can
-    join them in one way, a longer one in three, then five. The solver shows the one it comes to first.</li>
-  <li>The two gases do not feel each other. A lattice gas with data at both ends is an open puzzle: one wrong bit is a wrong film.</li>
-  <li>As far as I could find, nobody has published two fluids with opposite arrows that push on each other. The nearest are a game of sand grains <a class="ref" href="#s-sand">[12]</a>, a page that draws five scenes of the film in lines <a class="ref" href="#s-murat">[13]</a>,
-    and the mathematics of steering a flow: the flow runs forward, and a second field, which says where a push would help, runs backward along it <a class="ref" href="#s-casas">[14]</a>.
-    That field is a measure of sensitivity, as in back-propagation, and not a fluid.</li>
+  <li><b>One flow is not always found.</b> There is a film, but the search can miss it. <span data-say="more">Of the random arrangements, 71 of the 72 films with two to four jets have one, and 40 of the 48 with five or six.</span></li>
+  <li><b>There can be several films.</b> Looked for in five ways, four of the seven ready arrangements gave a second one. Of two equal vortices, let one be known at the start and the other at the end: a short film can join them in one way, a longer
+    one in three, then five. The solver shows the one it comes to first. While a jet is dragged it goes on from the last film, so on letting go the film can change.</li>
+  <li><b>The fluid is two-dimensional,</b> and water and ideal are made of vortex blobs, not a grid. <span data-say="compare">Beside a grid solver that starts from the same puff,
+    theirs goes a quarter farther in 3 s and stays rounder, for blobs do not stretch.</span></li>
+  <li><b>The nearest others.</b> As far as I could find, nobody has published two fluids with opposite arrows that push on each other. There are a game of sand grains <a class="ref" href="#s-sand">[7]</a>, a page
+    that draws five scenes of the film in lines <a class="ref" href="#s-murat">[8]</a>, and the mathematics of steering a flow: the flow runs forward, and a second field, which says where a push would help, runs backward along
+    it <a class="ref" href="#s-casas">[9]</a>. That field is a measure of sensitivity, as in back-propagation, and not a fluid.</li>
 </ul>
 
 
 <h2 id="sources">Sources</h2>
 <ol class="sources">
-  <li id="s-script">Christopher Nolan, <a href="https://assets.scriptslug.com/live/pdf/scripts/tenet-2020.pdf"><i>Tenet</i></a>, screenplay, 2020: p. 14 (the bullet), pp. 82, 119 and 120 (red and blue).</li>
+  <li id="s-script">Christopher Nolan, <a href="https://assets.scriptslug.com/live/pdf/scripts/tenet-2020.pdf"><i>Tenet</i></a>, screenplay, 2020: p. 14 (the bullet), p. 93 (annihilation), pp. 82, 119 and 120 (red and blue).</li>
   <li id="s-jenkins">Alejandro Jenkins, <a href="https://arxiv.org/abs/1301.3915">Irreversibility in an ideal fluid</a>, 2014.</li>
   <li id="s-hanyu">Nao Hanyu, Kei Watanabe, Shigeru Kitazawa, <a href="https://doi.org/10.1098/rsos.230036">Ready to detect a reversal of time's arrow</a>, 2023.</li>
-  <li id="s-barbour">Julian Barbour, Tim Koslowski, Flavio Mercati, <a href="https://arxiv.org/abs/1409.0917">Identification of a gravitational arrow of time</a>, 2014.</li>
-  <li id="s-bacot">Vincent Bacot and others, <a href="https://arxiv.org/abs/1510.01277">Time reversal and holography with spacetime transformations</a>, 2016. For the conjugation: Amin Chabchoub, Mathias Fink, <a href="https://arxiv.org/abs/1311.2990">Time-reversal generation of rogue waves</a>, 2014.</li>
-  <li id="s-brownlee">Robert Brownlee, Alexander Gorban, Jeremy Levesley, <a href="https://arxiv.org/abs/cond-mat/0611444">Stability and stabilisation of the lattice Boltzmann method</a>, 2007.</li>
-  <li id="s-schrodinger">Erwin Schrödinger, <a href="https://arxiv.org/abs/2105.12617">On the reversal of the laws of nature</a>, 1931, translated 2021.</li>
+  <li id="s-gas">Norman Margolus, Tommaso Toffoli, Gérard Vichniac, <a href="https://doi.org/10.1103/PhysRevLett.56.1694">Cellular-automata supercomputers for fluid-dynamics modeling</a>, 1986.</li>
   <li id="s-mullen">Patrick Mullen and others, <a href="https://doi.org/10.1145/1531326.1531344">Energy-preserving integrators for fluid animation</a>, 2009. The test itself: Matthieu Duponcheel and others, <a href="https://doi.org/10.1016/j.jcp.2008.06.020">Time-reversibility of the Euler equations as a benchmark</a>, 2008.</li>
-  <li id="s-jackson">Andrew Jackson, visual effects supervisor of <i>Tenet</i>, <a href="https://www.digitaltrends.com/movies/tenet-visual-effects-interview-vfx-andrew-jackson/">interviewed by Rick Marshall</a>, 2021.</li>
   <li id="s-schulman">Lawrence Schulman, <a href="https://arxiv.org/abs/cond-mat/9911101">Opposite thermodynamic arrows of time</a>, 1999, and <a href="https://arxiv.org/abs/cond-mat/0102014">Resolution of causal paradoxes</a>, 2001: for a weak contact a film exists; a pair of weights on a spring shows that it need not. Against it: Giulio Casati, Boris Chirikov, Oleg Zhirov, <a href="https://doi.org/10.1103/PhysRevLett.85.896">How many “arrows of time” do we really need?</a>, 2000, and H. Dieter Zeh, <a href="https://arxiv.org/abs/physics/0306083">Remarks on the compatibility of opposite arrows of time</a>, 2003.</li>
-  <li id="s-revnet">Aidan Gomez and others, <a href="https://arxiv.org/abs/1707.04585">The reversible residual network</a>, 2017. Saving the bits: Dougal Maclaurin, David Duvenaud, Ryan Adams, <a href="https://arxiv.org/abs/1502.03492">Gradient-based hyperparameter optimization through reversible learning</a>, 2015. The exact gas: Norman Margolus, Tommaso Toffoli, Gérard Vichniac, <a href="https://doi.org/10.1103/PhysRevLett.56.1694">Cellular-automata supercomputers for fluid-dynamics modeling</a>, 1986.</li>
   <li id="s-sand"><a href="https://ewornotloc.itch.io/time-travel-sand-lab">Time Travel Sand Lab</a>, 2025.</li>
   <li id="s-murat">Murat, <a href="https://tenet.murat.works/">TENET, in lines</a>.</li>
   <li id="s-casas">Eduardo Casas, Karl Kunisch, <a href="https://arxiv.org/abs/2007.03991">Optimal control of the 2D evolutionary Navier–Stokes equations with measure valued controls</a>, 2020: equations 1.1 and 3.3.</li>

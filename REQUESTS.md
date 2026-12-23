@@ -25777,45 +25777,54 @@ Over the 110 surfaces where it can be measured the middle is .9, nine in ten are
 
 **Waiting for his look** · on the iPad and the laptop: [632 with its generators](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=clocks&marks=1), then the book in the name field.
 
-## Tue 22 Dec 2026 · typed · Tenet: jets that run forward and backward in time, a tutorial of the choices and an app · Hub #511
+## Tue 22 Dec 2026 · typed · Tenet: jets that run forward and backward in time in one fluid, a tutorial of the choices and an app · Hub #511
 
 *"Attached recording gives a context of what I'm trying to accomplish, so make a subdirectory called Tenet, and help me experiment with idea of combining forward-flowing time and backward-flowing time. The idea is that I have some jets, and jets have a color. Also, they may be running forward in time or backward in time. Create a tutorial giving me different choices: different design choices I can do. Inviscid Euler, Navier-Stokes, lattice gas, etc, create a tutorial on creating a Tenet-style animation and rich design choices. Give me a little interactive app which lets me play around with directions of the jets, forward and backward in time, once to see what it looks like."*
 
-**Class and result.** A new experiment in a folder of its own, [`tenet/`](tenet/README.md). It makes two pages: [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) of seven design choices, each live and with the one I would take, and [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/). Orbiflow's own page is untouched.
+A first version went out at 15:44. In it the two kinds felt each other only a little, or not at all. His answer, the same afternoon:
 
-It answers two earlier notes as well: fluid running backward in some parts of the picture *"and a way to solve for it"* (typed 19 Dec, 22:57), and *"some regions to be time-symmetric, where they look the same when I play them either forward or backward"* (n-1220-120202). The Jets of the full app play a film of one forward fluid backwards. Here both kinds are in one fluid and push on each other.
+*"By the way, I only want examples where the forward and backward fluid interact, so narrow it down to only the interacting kinds. Otherwise, it just looks like two layers superimposed on each other, and it's not interesting."*
 
-**What he can do in the app.** Turn any jet forward ▶, backward ◀ or both ways ◀▶, by a tap. Move it, aim it, change its ink, add up to twelve. Stir the fluid. Choose the fluid (honey, water, ideal, gas), how much the two kinds feel each other, the shape of time (a take, there and back, a loop), what the ink shows and what happens where the two kinds meet. See the whole film as a block of time. All of it is in the address.
+*"Tell me more about the trade-offs. So, the core principle is that I want forward and backward time, and they cannot occupy the same space. So they're interacting in that way. But I'm not sure what other physical properties to transfer and how to model it. Like, one way to model it is, maybe there's some particles flowing forward through time and particles backward through time, and entropy runs backwards. For some of the [p]articles, so is that a way of viewing it? So tell me more about the trade-offs of how to view this kind of thing."*
+
+**Class and result.** A new experiment in a folder of its own, [`tenet/`](tenet/README.md), with two pages: [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) and [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/). Orbiflow's own page is untouched. His two answers are read as rules for all of it and not for the examples he had seen:
+
+- **Only what interacts.** The lattice gas, the choices "Nothing", "A little" and "one leads", the fluid sent home and every arrangement in which the two kinds only pass each other are gone.
+- **No two in one place.** All jets now share one flow: at every point one velocity, and all the ink there moves with it. A drop that comes out of a forward mouth and ends in a backward one is claimed by both. It belongs to the one that is nearer in time, so no place ever shows two inks.
+
+It answers two earlier notes as well: fluid running backward in some parts of the picture *"and a way to solve for it"* (typed 19 Dec, 22:57), and *"some regions to be time-symmetric, where they look the same when I play them either forward or backward"* (n-1220-120202). A jet can blow and catch at once (◀▶), and looks the same either way.
 
 **What was found.**
 
-- **Is there a physical solution?** Yes, in a fluid without friction: an ordinary ideal fluid, started from just the right motion, plays the whole film. In water no start will quite do.
-- **It is solved, not recorded.** Each kind is marched through its own time beside the last film of the other until nothing changes, in five or six sweeps as a rule. All 120 films from 40 random arrangements settle, because the two feel each other through a flow blurred over two jet widths. With a sharp flow one in six does.
-- **What does reversible mean?** Honey and the gas come home exactly, the ideal fluid to a five-hundredth of a jet's width, water not at all.
-- **Do the bits keep growing?** Yes when a flow is run back: 5 bits in 6 s in the ideal fluid, 4 to 17 in water. No in the gas, whose steps only shuffle bits.
-- **The flow is kept and not the ink.** Each pixel walks along the flow to the mouth its ink came from, so both kinds are sharp at any zoom. The Jets of the full app could do the same for their backward copies.
+- **Is that a way of viewing it?** Yes. Every particle obeys the same law, and the only difference is the end of the film at which it is tidy. The tutorial opens with a picture of it: a ▶ of red discs dissolves while a ◀ of blue ones assembles right through it, no two ever overlap, and the entropy of one colour rises while that of the other falls.
+- **What else carries over?** A backward thing keeps its place, mass, pressure and weight, turns its speed and spin round, and changes the sign of friction, of spreading and of cause. The two kinds may push each other and nothing else. Mixing has an arrow, and so has rubbing; a push has none.
+- **Which model?** Bouncing balls, wandering dots, one fluid, or oil and water: the tutorial has the table. I would take one fluid. Its drops can never be in one place, and it swirls.
+- **Is there a physical solution?** There is always at least one film that agrees with itself. In a fluid without friction it is an ordinary flow, started from just the right motion.
+- **It can be found.** Of 120 films from 40 random arrangements 111 have one flow. For the other nine each kind feels the other through a flow blurred over one or one and a half jet widths, and the app says "Approximate". Every film of the tutorial and every ready arrangement in water has one flow. Without the mixing of guesses only 27 of the 120 would settle.
+- **Do the bits keep growing?** Only when a flow is run back. Here nothing is: each kind is marched in its own time.
 
-**How it was checked.** All on the mini.
+**How it was checked.** All on the mini, but for the tuning of the solver, for which a few sweeps of 1,200 films ran on Modal (his word that afternoon).
 
-- `node --test tenet/test/*.test.js`: 45 tests of the engine, the links, the gas, the pace, and of the numbers in the tutorial's sentences. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
-- `node tenet/app/try.mjs`: 555 checks of the app at eleven screens, his among them, and 510 of the built page.
-- `node tenet/gas/check-gl.mjs`: the gas on the graphics chip is the gas on the processor, bit for bit, in 40 looks.
-- Both built pages by eye at his sizes, dark and light, and in this Mac's own WebKit at the iPad's size.
+- `node --test tenet/test/*.test.js`: 54 tests of the engine, the links, the pace, the particles, and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
+- `node tenet/app/try.mjs`: 525 checks of the app at eleven screens, his among them, on the sources and again on the built page.
+- Both built pages by eye at his sizes, dark and light, alone and in the size of Spacesheep's frame, and in this Mac's own WebKit at the iPad's size.
 
 By principle:
 
-- 0. The class was every arrangement, not the ready ones: 40 at random in three settings each, links with odd values, and jets anywhere.
-- 1. Every fluid with every shape of time and every coupling that is offered, over the six ready arrangements.
+- 0. The class was every film the app can make, not the examples: every ready arrangement was set beside the same jets with each kind alone, and what each kind blows is carried a fifth of a jet's width to a whole one off the way it takes alone, in the mean (`moved` in `tenet/lab/numbers.json`).
+- 1. Every fluid with every shape of time, over the seven ready arrangements.
 - 2. A mouse, a finger, two fingers, the wheel and the keys do on the stage what they do in Orbiflow. A press outside and Escape close what is open.
 - 4. Sizes of marks and targets are in pixels of the screen. The first view holds every jet.
-- 5. Every choice is in the address and is kept for the next visit. Another arrangement leaves the choices as they are.
+- 5. Every choice is in the address and is kept for the next visit. An address opens the very same film in the same browser.
 - 6. A choice that does not apply is gray and says why in a few words.
-- 7. A new film is made ready behind the one on show. The ink grows sharper in steps too small to see. An address opens the very same film, to the last bit.
-- 8. In headless Chrome at the sizes of his laptop, his iPad and his Pixel 10, two seconds of play drop no picture, and two seconds of dragging a jet drop 0 to 4 of 120. The ink is timed on each chip and is only as coarse as that chip needs.
+- 7. A new film is made ready behind the one on show. The ink grows sharper in steps too small to see.
+- 8. In headless Chrome at the sizes of his laptop, his iPad and his Pixel 10, on a busy mini: none of 621 pictures late while it plays, 2 of 362 while a jet is dragged.
 - 9. Names and icons on every control. The words are in the tutorial.
 - 10. The page reports nothing to the telemetry: it is an experiment of its own, and the meters were not wired.
 
-**His to decide.** Which of the choices should go into Orbiflow, if any. The tutorial names three that could: backward copies as sharp as the forward ones, jets whose arrow follows the symmetry, and two fluids that feel each other.
+**His to decide.** Which of it should go into Orbiflow, if any. The tutorial names three things: two fluids that push each other, jets whose arrow follows the symmetry, and backward copies as sharp as the forward ones.
+
+**Known, left.** In the ideal fluid the Star, the Cross and the Pair hold little ink and turn each other little. While a jet is dragged the film is less exact, and on letting go it is looked for anew and can change. Four of the seven ready arrangements have a second film, and another browser may come to that one. Hair-thin threads look like beads while the ink is coarse. On a small screen with the panel open, the card of a jet can lie over the jet.
 
 **Not tried.** His devices, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
 

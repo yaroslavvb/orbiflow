@@ -66,7 +66,7 @@ export function outside(html, scripts, styles, pictures = []) {
 function stamp() {
   const how = { cwd: ROOT, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }, stdio: ['ignore', 'pipe', 'ignore'] };
   const git = (...a) => { try { return execFileSync('git', a, how).trim(); } catch { return ''; } };
-  return `${git('rev-parse', '--short=7', 'HEAD') || 'dev'}${git('status', '--porcelain', '--', 'tenet') ? '@dirty' : ''}, ${new Date().toISOString().slice(0, 10)}`;
+  return `${git('rev-parse', '--short=7', 'HEAD') || 'dev'}${git('status', '--porcelain', '--', 'tenet') ? '@dirty' : ''}, ${new Date().toLocaleDateString('sv')}`;
 }
 
 /** Build every page of `from` into `out`. Nothing is written unless all of them are sound. */

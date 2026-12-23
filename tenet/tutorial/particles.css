@@ -1,0 +1,10 @@
+/* particles.css — the box of discs and its two curves (particles.js). The colours are page.css's, the chart's manner is figures.css's. */
+.grains-box {
+  position: relative; width: 100%; aspect-ratio: 2 / 1.15; overflow: hidden; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.grains-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.grains-chart { margin-top: 14px; min-height: 132px; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.grains-f { stroke: var(--f); } .grains-b { stroke: var(--b); }
+.grains-dot-f { fill: var(--f); } .grains-dot-b { fill: var(--b); }
+.chart .grains-says-f { fill: var(--f); } .chart .grains-says-b { fill: var(--b); }

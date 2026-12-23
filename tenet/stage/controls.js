@@ -6,14 +6,13 @@ const make = (tag, name, attrs = {}, ...kids) => { const e = document.createElem
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${d}"/>`; return s; };
 const FORTH = 'M7 4.5v15l12.5-7.5z', BACK = 'M17 4.5v15L4.5 12z', PAUSE = 'M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z';
 
-/** A row of chips for one choice. A value this fluid cannot have is grey, and says why when it is pressed.
- *  @param {object} o  { only: the values to offer; name: whether the row shows its name } */
-export function choiceRow(source, key, { only = Object.keys(CHOICES[key].of), name = true } = {}) {
-  const { name: title, of, law } = CHOICES[key], chips = make('div', 'chips'), said = law ? [make('span', 'choicelaw')] : [], note = make('span', 'whynot', { role: 'status' });
-  const row = make('div', 'choice', { role: 'group', 'aria-label': title }, ...(name ? [make('span', 'choicename', { 'aria-hidden': 'true' }, title)] : []), chips, ...said, note);
+/** A row of chips for one choice. A value this fluid cannot have is grey, and says why when it is pressed. */
+export function choiceRow(source, key) {
+  const { name, of, law } = CHOICES[key], chips = make('div', 'chips'), said = make('span', 'choicelaw'), note = make('span', 'whynot', { role: 'status' });
+  const row = make('div', 'choice', { role: 'group', 'aria-label': name }, make('span', 'choicename', { 'aria-hidden': 'true' }, name), chips, ...(law ? [said] : []), note);
   let quiet = 0;
-  const all = only.map((value) => {
-    const b = make('button', 'chip', { type: 'button' }, of[value]);
+  const all = Object.entries(of).map(([value, text]) => {
+    const b = make('button', 'chip', { type: 'button' }, text);
     b.onclick = () => {
       const no = why(source.state, key, value);
       note.textContent = no; clearTimeout(quiet);
@@ -22,7 +21,11 @@ export function choiceRow(source, key, { only = Object.keys(CHOICES[key].of), na
     chips.append(b);
     return [value, b];
   });
-  const show = () => { const now = real(source.state, key); if (law) said[0].textContent = law[now]; for (const [value, b] of all) { const no = why(source.state, key, value); b.setAttribute('aria-pressed', value === now); b.setAttribute('aria-disabled', !!no); b.title = no; } };
+  const show = () => {
+    const now = real(source.state, key);
+    if (law) said.textContent = law[now];
+    for (const [value, b] of all) { const no = why(source.state, key, value); b.setAttribute('aria-pressed', value === now); b.setAttribute('aria-disabled', !!no); b.title = no; }
+  };
   source.on((kind) => { if (kind === 'state') show(); });
   show();
   return row;

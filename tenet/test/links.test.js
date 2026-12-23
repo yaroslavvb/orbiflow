@@ -21,6 +21,7 @@ function trip(state) {
   assert.equal(toLink(back), link);
   return back;
 }
+const IDS = Object.keys(PRESETS);
 const random = (seed) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 
 test('every preset goes through a link unchanged, by its name alone', () => {
@@ -39,7 +40,7 @@ test('every value of every choice goes through, on a preset and on jets of his o
 test('jets that were moved, aimed, flipped, added and taken away go through', () => {
   const rnd = random(5), whole = (n) => Math.floor(n * rnd());
   for (let k = 0; k < 60; k++) {
-    const s = fresh(Object.keys(PRESETS)[k % 6]);
+    const s = fresh(IDS[k % IDS.length]);
     s.preset = '';
     s.jets = Array.from({ length: 1 + (k % 12) }, () => jet(3 * rnd() - 1.5, 3 * rnd() - 1.5, whole(721) - 360, whole(3) - 1, INK_IDS[whole(INK_IDS.length)],
       { phase: rnd(), rounds: 1 + whole(6), blow: 0.1 + rnd(), speed: 0.2 + 1.8 * rnd() }));
@@ -61,14 +62,14 @@ test('a picture that he emptied stays empty', () => {
 test('stirs, the block of time, the moment and the way it plays go through', () => {
   const rnd = random(9);
   for (let k = 0; k < 40; k++) {
-    const s = fresh(Object.keys(PRESETS)[k % 6]);
+    const s = fresh(IDS[k % IDS.length]);
     s.stirs = Array.from({ length: k % (STIRS_MOST + 1) }, () => stir(2 * rnd() - 1, 2 * rnd() - 1, T * rnd(), rnd() < 0.5 ? 2 : -2));
     if (k % 2) Object.assign(s, { block: true, cut: 2 * rnd() - 1 });
     if (k % 3) s.at = T * rnd();
     if (k % 5 === 0) s.dir = -1;
     assert.equal(filmKey(trip(s)), filmKey(s));
   }
-  for (const s of [fresh('relay', { block: true, cut: 0 }), fresh('relay', { at: 0 }), fresh('relay', { at: T })]) trip(s);
+  for (const s of [fresh('pair', { block: true, cut: 0 }), fresh('pair', { at: 0 }), fresh('pair', { at: T })]) trip(s);
 });
 
 // ---- rubbish
@@ -89,9 +90,9 @@ function sound(state, text) {
   if (state.block) among(state.cut, -3, 3);
   one(state.dir, [1, -1]); assert.equal(toLink(fromLink(toLink(state))), toLink(state), say);
 }
-/** Has it a film with nothing but numbers in it? */
+/** Has it a film with nothing but numbers in it? After one sweep, which is enough to see it. */
 function films(state) {
-  const film = solve(state.jets, { ...filmChoice(state), slices: 24, sweeps: 1 });
+  const film = solve(state.jets, { ...filmChoice(state), slices: 24, tol: Infinity });
   return film.table.every(Number.isFinite) && [[0, 0], [0.4, -0.3]].every(([x, y]) => [0, 12, 24].every((m) => flowAt(film, m, x, y).flat().every(Number.isFinite)));
 }
 
@@ -109,6 +110,10 @@ test('nor do the names that every object has', () => {
   for (const name of ['toString', 'constructor', 'valueOf', '__proto__', 'hasOwnProperty']) {
     for (const t of [`p=${name}`, ...Object.keys(CHOICES).map((key) => `${key}=${name}`), `j=0,0,0,${name},azure`, `j=0,0,0,f,${name}`]) sound(fromLink(t), t);
   }
+});
+test('nor a link of the first version: what is no longer there is left out', () => {
+  for (const t of ['p=relay&feel=none&home=1', 'p=crossfire&medium=gas&meet=flash', 'p=star&feel=some&wrap=bounce&meet=add', 'j=-0.4,0,0,f,azure&feel=forward&medium=gas']) sound(fromLink(t), t);
+  assert.equal(fromLink('p=relay').preset, 'star'); assert.equal(fromLink('p=star&wrap=bounce&feel=some').wrap, 'bounce');
 });
 test('nor a stir a very long way off', () => {
   for (const t of ['stir=1e40,0,300,20', 'stir=1e45,0,300,20', 'stir=0,-1e99,300']) { sound(fromLink(t), t); assert.ok(films(fromLink(t)), t); }

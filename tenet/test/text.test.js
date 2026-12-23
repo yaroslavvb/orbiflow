@@ -12,36 +12,43 @@ const said = (name) => {
 };
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, and the text says ${b}`);
 
-test('how many arrangements settle', () => {
-  const runs = [n.odds.water.take, n.odds.water.loop, n.odds.ideal.take], sum = (how) => runs.reduce((v, run) => v + run[how].settled, 0), all = runs.length * n.odds.of;
-  const [, films, arrangements] = said('odds').match(/^Of (\d+) films, from (\d+) random arrangements/);
-  assert.deepEqual([all, n.odds.of], [+films, +arrangements]);
-  assert.equal(sum('mixed'), all, 'all of them settle');
-  near(sum('sharp') / all, 1 / 6, 0.03, 'one in six with a sharp flow');
+test('how many arrangements have one flow', () => {
+  const runs = [n.odds.water.take, n.odds.water.loop, n.odds.ideal.take], { plain } = n.odds, [, films, arrangements, repeated, one] = said('odds').match(/^Of (\d+) films, from (\d+) random arrangements of two to six jets, plain repetition settles (\d+)\. With the mixing (\d+) are found with one flow/);
+  assert.deepEqual([runs.length * n.odds.of, n.odds.of, [plain.water.take, plain.water.loop, plain.ideal.take].reduce((sum, run) => sum + run.settled, 0), runs.reduce((sum, run) => sum + run.one, 0)], [+films, +arrangements, +repeated, +one]);
+  assert.equal(runs.reduce((sum, run) => sum + run.none, 0), 0, 'the others are all found with a blur');
+  assert.match(html, /For the other nine each kind/);
+  assert.equal(films - one, 9);
+  const few = (jets) => [1, 2].map((k) => runs.flatMap((run) => run.byJets).filter(([of]) => jets.includes(of)).reduce((sum, row) => sum + row[k], 0));
+  const [, a, b, c, d] = said('more').match(/^Of the random arrangements, (\d+) of the (\d+) films with two to four jets have one, and (\d+) of the (\d+) with five or six/);
+  assert.deepEqual([...few([2, 3, 4]), ...few([5, 6])], [a, b, c, d].map(Number));
 });
-test('how far a stir reaches back', () => {
-  const { before, after } = n.stir.both.forward, [, times] = said('stir').match(/(\d+) times as far after it as before it/);
-  near(after / before, +times, 4, 'how much farther after the stir');
+test('the line of the chart that is said never to settle does not', () => {
+  const [, id] = read('../tutorial/charts.js').match(/UNMIXED = '(\w+)'/), enough = 0.001;
+  assert.ok(n.settle[id].plain.every((v) => v > 100 * enough), `${id}, unmixed, stays far above the dashed line`);
+  for (const k of ['star', 'pair', 'mill']) assert.ok(n.settle[k].mixed.some((v) => v < enough), `${k}, mixed, settles`);
 });
-test('how fast an error grows in the ideal fluid', () => {
-  const [, times, seconds] = said('bits').match(/about (\d+) times in (\d+) s/), { median } = n.nudge.every.ideal;
-  near(median[n.nudge.about.seconds.indexOf(+seconds)], +times, 5, 'growth of an error');
+test('how far a stir reaches to its other side', () => {
+  const [, times] = said('stir').match(/(\d+) times as far after it as before it/);
+  for (const kind of ['forward', 'backward']) near(n.stir[kind].times, +times, 0.6, `how much farther on its own side, ${kind}`);
 });
-test('what one particle does to the way home of the gas', () => {
-  const { at, alone, taken } = n.poke, [, seconds, percent] = said('gas').match(/^Take one particle out at (\d) s, and at the end ([\d.]+)% of the lattice is wrong/);
-  assert.equal(at, +seconds);
-  assert.deepEqual(alone, { wrong: 0, out: 0 }, 'left alone, every node and all of the ink is as it was');
-  for (const part of taken.wrong) near(100 * part, +percent, 0.1, 'how much of the lattice is wrong');
-  for (const part of taken.out) near(part, 1, 0.1, 'how much ink is still out');
+test('what it costs in bits to run a flow back', () => {
+  const [, seconds, ideal, water] = said('bits').match(/in (\d+) s about (\d+) more for every number in the ideal fluid, and (\d+) in water/), bits = (cause) => n.bits.find((b) => b.cause.startsWith(cause)).bits;
+  assert.equal(n.nudge.about.seconds.at(-1), +seconds);
+  near(bits('Ideal'), +ideal, 0.6, 'the ideal fluid'); near(bits('Water: friction'), +water, 0.6, 'the friction of water');
 });
 test('how the blobs differ from a grid', () => {
   const { blobs, grid } = n.compare.one.went;
-  assert.match(said('compare'), /half as far again in 3 s/);
+  assert.match(said('compare'), /a quarter farther in 3 s/);
   assert.equal(n.compare.about.seconds, 3);
-  near(blobs / grid, 1.5, 0.08, 'how much farther');
+  near(blobs / grid, 1.25, 0.06, 'how much farther');
 });
-test('the ink does not stop when the fluid does', () => {
-  assert.match(said('freeze'), /glides on/);
-  assert.equal(n.freeze.smooth.whole.half, 0);
-  assert.ok(n.freeze.smooth.ink.half > 0.5 * n.freeze.smooth.ink.mean);
+test('how often there is a second film', () => {
+  assert.match(html, /Looked for in five ways, four of the seven ready arrangements gave a second one/);
+  const all = Object.values(n.several);
+  assert.deepEqual([all.length, all.filter(({ films }) => films > 1).length], [7, 4]);
+  assert.ok(all.every(({ which }) => Object.keys(which).length === 5));
+});
+test('where every jet runs both ways the fluid stands still at the middle of the film', () => {
+  assert.match(html, /for a moment everything stands still/);
+  assert.ok(n.still.alone.half < 1e-6 && n.still.alone.mean > 0.01);
 });

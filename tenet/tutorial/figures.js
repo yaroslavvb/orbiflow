@@ -9,10 +9,10 @@ import { createStage } from '../stage/stage.js';
 import { choiceRow, deck } from '../stage/controls.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { T, real, toLink } from '../stage/model.js';
-import { makeGas } from '../gas/gas-gl.js';
-import { FILMS, STRIPS, stripFile } from './films.js';
+import { FILMS, MEETINGS, STRIPS, stripFile } from './films.js';
 import { RECIPES } from './recipes.js';
-import { bitsChart, homeChart, settleChart } from './charts.js';
+import { settleChart } from './charts.js';
+import { particles } from './particles.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function make(tag, name, attrs = {}, ...kids) {
@@ -32,7 +32,7 @@ const first = (id, alt) => make('picture', '', {},
   picture(id, alt, id === 'hero' ? { loading: 'eager' } : {}));
 
 // ---- the stage, and whose it is
-const BLANK = { home: false, block: false, cut: undefined, at: undefined, dir: 1, stirs: [] };
+const BLANK = { block: false, cut: undefined, at: undefined, dir: 1, stirs: [] };
 const figs = [];
 let stage = null, broken = false; // broken: there is no WebGL 2 here, and the made pictures stay
 let holder = null, here = false;  // the figure that has the stage, and whether its own film is on it yet
@@ -58,7 +58,7 @@ function lend(fig) {
 
 function build(state) {
   try {
-    stage = createStage({ state, makeWorker, makeGas, edit: 'flip', playing: false });
+    stage = createStage({ state, makeWorker, edit: 'flip', playing: false });
   } catch {
     broken = true; holder = null;
     document.documentElement.classList.add('no-stage');
@@ -74,20 +74,12 @@ function build(state) {
 
 /** What the stage tells goes to the figure that has it. It is shown when that figure's film is on it. */
 function heard(kind) {
-  if (kind === 'state' || kind === 'film') label();
   if (kind === 'time' && performance.now() > asked && !stage.solving) {
     if (!here) { here = true; stage.el.classList.add('here'); if (holder.wants) stage.play(); }
     if (waits && waits.after-- <= 0) { const { act } = waits; waits = null; act(); }
   }
-  // the gas takes a few seconds to be made ready: a thin line says how far it is
-  holder.frame.style.setProperty('--ready', stage.solving && stage.state.medium === 'gas' ? stage.gas?.progress ?? 0 : 0);
   holder.tell(kind);
 }
-/** Jets that cannot be turned round are no buttons. */
-function label() {
-  if (holder.fixed) for (const g of stage.el.querySelectorAll('.jet')) { g.removeAttribute('tabindex'); g.setAttribute('role', 'img'); }
-}
-
 // ---- which figure is most in view
 let timer = 0, next = null;
 const later = () => { timer ||= setTimeout(look, 120); };
@@ -115,14 +107,14 @@ function live(el, id) {
   const film = FILMS[id], { shape, trim: [top, bottom, side] = [0, 0, 0] } = film, listeners = new Set();
   let own = film.state(), time = film.at;
   const still = make('div', 'stage still', {}, first(id, film.alt)), lens = make('div', 'fig-lens', {}, still);
-  const frame = make('div', `fig-frame${film.fixed ? ' fixed' : ''}`, {}, lens);
+  const frame = make('div', 'fig-frame', {}, lens);
   // the stage is larger than its frame by what is trimmed
   const high = 1 - top - bottom, wide = 1 - 2 * side, per = (v) => `${(-100 * v).toFixed(3)}%`;
   lens.style.inset = `${per(top / high)} ${per(side / wide)} ${per(bottom / high)}`;
   frame.style.setProperty('--wide', (shape[0] * wide) / high); frame.style.setProperty('--tall', (shape[1] * wide) / high);
 
   const fig = {
-    id, el, frame, lens, fixed: film.fixed, wants: !calm,
+    id, el, frame, lens, wants: !calm,
     get state() { return holder === fig ? stage.state : own; },
     get now() { return holder === fig && here ? stage.now : time; },
     get playing() { return holder === fig && fig.wants; },
@@ -149,7 +141,7 @@ function live(el, id) {
   };
 
   // a press on a jet is the stage's own; anywhere else it plays and pauses, or stirs
-  const onJet = (e) => holder === fig && !film.fixed && e.target.closest('.jet');
+  const onJet = (e) => holder === fig && e.target.closest('.jet');
   let from = [0, 0];
   frame.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; if (!onJet(e)) e.stopPropagation(); }, true);
   frame.addEventListener('click', (e) => {
@@ -158,7 +150,7 @@ function live(el, id) {
     const box = lens.getBoundingClientRect(), at = [e.clientX - box.left, e.clientY - box.top];
     lend(fig);
     if (!stage) return;
-    const jet = away && !film.fixed && stage.state.jets.find((j) => { // on the still picture the jets are only drawn
+    const jet = away && stage.state.jets.find((j) => { // on the still picture the jets are only drawn
       const [x, y] = stage.toPx(j.x - 0.09 * Math.cos(j.angle), j.y - 0.09 * Math.sin(j.angle));
       return Math.hypot(x - at[0], y - at[1]) < 26;
     });
@@ -174,7 +166,7 @@ function live(el, id) {
   figs.push(fig);
   const rows = (film.rows ?? []).map((key) => choiceRow(fig, key));
   for (const chip of rows.flatMap((row) => [...row.querySelectorAll('.chip')])) chip.textContent = plain(chip.textContent);
-  fig.under = make('div', 'fig-under', {}, deck(fig), ...(film.fixed ? [] : [link]), ...rows); // the app cannot send a fluid home
+  fig.under = make('div', 'fig-under', {}, deck(fig), link, ...rows);
   fig.body = make('div', 'fig-body', {}, frame);
   fig.chip = (name, act) => {
     const b = make('button', 'chip', { type: 'button' }, name);
@@ -202,6 +194,17 @@ function strip(id) {
 // ---- what is particular to a figure
 const EXTRA = {
   catch: (fig) => fig.el.append(strip('catch')),
+  /** The same choice as in the app, but of the jets: how the two kinds stand to each other. */
+  meet(fig) {
+    const chips = Object.entries(MEETINGS).map(([id, [name, jets]]) => {
+      const b = make('button', 'chip', { type: 'button' }, name);
+      b.onclick = () => { show(id); fig.set({ jets: jets(), stirs: [], preset: '' }); if (!calm) fig.play(); };
+      return [id, b];
+    });
+    const show = (id) => { for (const [one, b] of chips) b.setAttribute('aria-pressed', one === id); };
+    show('across');
+    fig.under.append(make('div', 'choice', { role: 'group', 'aria-label': 'How they meet' }, make('span', 'choicename', { 'aria-hidden': 'true' }, 'They meet'), make('div', 'chips', {}, ...chips.map(([, b]) => b))));
+  },
   mirror: (fig) => fig.el.append(strip('mirror')),
   stir(fig) {
     const quiet = fig.chip('Calm', () => fig.set({ stirs: [] })), show = () => { quiet.hidden = !fig.state.stirs.length; };
@@ -212,8 +215,8 @@ const EXTRA = {
   /** The line through the picture, and beside it that line through the whole film. */
   block(fig) {
     const text = make('span'), clock = make('i', 'clock', {}, text);
-    const take = picture('block-take', 'The take: blue and violet below, orange, yellow and pink above');
-    const loop = picture('block-loop', 'The loop: every column repeats, and the top joins the bottom');
+    const take = picture('block-take', 'The take: orange and blue ink wound into each other, twice');
+    const loop = picture('block-loop', 'The loop: orange and blue ink linked like a chain, twice');
     const box = make('div', 'fig-block', { 'aria-label': 'The whole film: space across, time upward' }, take, loop, clock);
     fig.frame.append(make('i', 'cut')); fig.body.append(box);
     const show = () => {
@@ -228,26 +231,11 @@ const EXTRA = {
     box.onclick = seek; box.onpointermove = (e) => { if (e.pointerType === 'mouse' && e.buttons & 1) seek(e); };
     fig.on(show); show();
   },
-  home(fig) {
-    const chart = homeChart(), show = () => chart.show(fig.now, fig.state.medium);
-    fig.body.append(chart.el); fig.on(show); show();
-  },
-  /** One wrong particle needs a second or two to spoil the rest. So a film that is still right and near its end goes back
-   *  first, and the gas follows it in a few pictures. A film that begins again is right again. */
-  poke(fig) {
-    let wrong = false, last = fig.now;
-    fig.on(() => { if (Math.abs(fig.now - last) > T / 2) wrong = false; last = fig.now; });
-    fig.chip('Take one particle out', () => {
-      const late = !wrong && fig.now > 3.8;
-      if (late) fig.seek(1.2);
-      fig.play(); fig.when(() => { stage.gas.poke(0, 0); wrong = true; }, late ? 12 : 0);
-    });
-  },
 };
 
 const recipe = ({ id, name, of, link }) =>
   make('a', 'recipe', { href: `play/#${link}` }, picture(`recipe-${id}`), make('b', '', {}, name), make('span', '', {}, plain(of)));
-const ONLY = { settle: settleChart, bits: bitsChart, recipes: () => make('div', 'recipes', {}, ...RECIPES.map(recipe)) };
+const ONLY = { settle: settleChart, particles: () => { const p = particles(); return make('div', '', {}, p.el, make('div', 'fig-under', {}, deck(p))); }, recipes: () => make('div', 'recipes', {}, ...RECIPES.map(recipe)) };
 
 for (const el of document.querySelectorAll('figure[data-fig]')) {
   const id = el.dataset.fig, caption = el.querySelector('figcaption');

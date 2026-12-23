@@ -18,12 +18,12 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)), OUT = fileURLToPath(
 
 // ---- what there is to make
 /** The stage's width on a wide page, and the picture's own width. */
-const WIDE = { hero: [792, 1200], block: [546, 960], home: [560, 1040] }, OTHER = [948, 1200];
+const WIDE = { hero: [792, 1200], block: [546, 960] }, OTHER = [948, 1200];
 const WHOLE = [0, 0, 1, 1];
 /** A picture: the state and the moment, the stage's size on the page, the part of it that is kept (left, top, wide, high,
  *  as fractions), and the picture's own width and quality. */
 const job = (name, state, at, [w, h], cut, px, q = 0.8) =>
-  ({ name, state: { home: false, block: false, stirs: [], ...state }, at, w: Math.round(w), h: Math.round(h), cut, px, q });
+  ({ name, state: { block: false, stirs: [], ...state }, at, w: Math.round(w), h: Math.round(h), cut, px, q });
 function jobs() {
   const all = [];
   for (const [id, { state, at, shape }] of Object.entries(FILMS)) {
@@ -38,8 +38,7 @@ function jobs() {
     rows.forEach(([, , make], r) => at.forEach((t, c) => all.push(job(stripFile(id, r, c), make(), t, [420, 420 / shape], cut, px))));
   }
   for (const { id, link, at } of RECIPES) all.push(job(`recipe-${id}`, fromLink(link), at, [420, 420], WHOLE, 480));
-  // the gas takes a few seconds for each of its pictures: they come first, while the other pages do the rest
-  return all.sort((a, b) => (b.state.medium === 'gas') - (a.state.medium === 'gas'));
+  return all;
 }
 
 // ---- the page that holds a stage
@@ -55,9 +54,8 @@ body { margin: 0; background: #000; }
 import { createStage } from './stage/stage.js';
 import { makeWorker } from './stage/make-worker.js';
 import { fresh } from './stage/model.js';
-import { makeGas } from './gas/gas-gl.js';
 const box = document.getElementById('box'), next = () => new Promise(requestAnimationFrame);
-const stage = createStage({ state: fresh('relay'), makeWorker, makeGas: (canvas) => makeGas(canvas, { fine: 224 }), edit: false, playing: false }); // the gas at its finest, however busy the chip is
+const stage = createStage({ state: fresh('pair'), makeWorker, edit: false, playing: false });
 box.append(stage.el);
 window.show = async ({ state, at, w, h }) => {
   Object.assign(box.style, { width: w + 'px', height: h + 'px' });
@@ -70,7 +68,7 @@ window.show = async ({ state, at, w, h }) => {
   const off = stage.on(() => { quiet = 0; });
   for (const t0 = performance.now(); quiet < 5 && performance.now() - t0 < 25000;) { await next(); quiet = stage.solving ? 0 : quiet + 1; }
   off();
-  return { late: quiet < 5, unsettled: state.medium !== 'gas' && !stage.film.settled };
+  return { late: quiet < 5, blurred: !stage.film.settled || !!stage.film.blur };
 };
 window.webp = async (png, px, q) => {
   const from = await createImageBitmap(await (await fetch(png)).blob());
@@ -92,8 +90,8 @@ const server = http.createServer(({ url }, answer) => {
 
 /** Make one picture on a page and write it. Gives its size in bytes. */
 async function take(page, one) {
-  const { name, w, h, cut: [x, y, wide, high], px, q } = one, { late, unsettled } = await page.evaluate((j) => window.show(j), one);
-  if (late || unsettled) console.error(`${name}: ${late ? 'not drawn in time' : 'the film did not settle'}`);
+  const { name, w, h, cut: [x, y, wide, high], px, q } = one, { late, blurred } = await page.evaluate((j) => window.show(j), one);
+  if (late || blurred) console.error(`${name}: ${late ? 'not drawn in time' : 'no film with one flow was found'}`);
   const png = await page.screenshot({ clip: { x: x * w, y: y * h, width: wide * w, height: high * h } });
   const webp = await page.evaluate(([a, b, c]) => window.webp(a, b, c), [`data:image/png;base64,${png.toString('base64')}`, px, q]);
   fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(webp, 'base64'));

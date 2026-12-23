@@ -18,31 +18,21 @@ export const INK_IDS = Object.keys(INKS);
 
 /** Every choice of the app, each with its short name, and for a fluid the name of its law. The order is the order on the page. */
 export const CHOICES = {
-  medium: { name: 'Fluid', of: { honey: 'Honey', water: 'Water', ideal: 'Ideal', gas: 'Gas' }, law: { honey: 'Stokes', water: 'Navier–Stokes', ideal: 'Euler', gas: 'Lattice gas' } },
-  feel: { name: 'They feel', of: { none: 'Nothing', some: 'A little', both: 'Each other', forward: '▶ leads', backward: '◀ leads' } },
+  medium: { name: 'Fluid', of: { honey: 'Honey', water: 'Water', ideal: 'Ideal' }, law: { honey: 'Stokes', water: 'Navier–Stokes', ideal: 'Euler' } },
   wrap: { name: 'Time', of: { take: 'Take', bounce: 'There and back', loop: 'Loop' } },
   cue: { name: 'Ink', of: { colour: 'Plain', arrows: 'Arrows', comets: 'Comets', hollow: 'Hollow ◀', redblue: 'Red and blue' } },
-  meet: { name: 'Where they meet', of: { blend: 'Blend', add: 'Add', cancel: 'Cancel', flash: 'Flash' } },
+  meet: { name: 'Where they meet', of: { hands: 'Handover', cancel: 'Annihilation' } },
 };
-/** How much [forward ink feels backward, backward ink feels forward]. 'A little' is the film's own mix of 70 and 30. */
-export const FEEL = { none: [0, 0], some: [0.3, 0.3], both: [1, 1], forward: [0, 1], backward: [1, 0] };
 export const STIRS_MOST = 6;
 
 /** Why a value of a choice cannot be had in this state, in a few words; '' when it can. The buttons, the keys and the
  *  link all ask here. */
 export function why(state, key, value) {
-  if (key === 'wrap' && value === 'loop' && state.medium === 'ideal') return 'An ideal fluid forgets nothing';
-  if (key === 'wrap' && value === 'loop' && state.medium === 'gas') return 'The gas forgets nothing';
-  if (key === 'feel' && value !== 'none' && state.medium === 'gas') return 'Two gases, one for each direction';
-  if (key === 'cue' && state.medium === 'gas' && !['colour', 'redblue'].includes(value)) return 'Gas has no strokes to draw on';
-  if (key === 'block' && value && state.medium === 'gas') return 'Gas is run, not filmed'; // there is no whole film of it to cut
-  return '';
+  return key === 'wrap' && value === 'loop' && state.medium === 'ideal' ? 'An ideal fluid forgets nothing' : '';
 }
 /** The value a choice really has now: his own, or the nearest one this fluid allows. His own is kept for later. */
 export function real(state, key) {
-  const value = state[key];
-  if (!why(state, key, value)) return value;
-  return { wrap: 'bounce', feel: 'none', cue: 'colour', block: false }[key];
+  return why(state, key, state[key]) ? 'bounce' : state[key];
 }
 
 let last = 0;
@@ -50,36 +40,37 @@ let last = 0;
 export const stir = (x, y, at, turn = 2) => ({ id: ++last, x: to(x, 4), y: to(y, 4), at: moment(at), turn: to(turn, 1) });
 export const jet = (x, y, degrees, time, ink, more = {}) => ({ id: ++last, x, y, angle: (degrees * Math.PI) / 180, time, ink, phase: 0.1, rounds: 2, blow: 0.9, speed: 1, ...more });
 
-/** Jets evenly round a circle, forward and backward in turn, each turned `aside` degrees from the middle. Their moments
- *  are chosen so that the film has two symmetries: turned by two places it is the same film a little later, and seen in
- *  a mirror it is the same film played backwards. */
-function round(n, aside) {
-  const inks = ['vermilion', 'azure', 'amber', 'violet', 'emerald', 'cyan', 'rose', 'lime'];
+/** Jets evenly round a circle, the first `start` degrees from the right, forward and backward in turn, each turned `aside` degrees
+ *  from the middle. Their phases come in turn from the list. */
+export function ring(n, r, aside, { start = 90, ways = [1, -1], phases = [0], inks = RING, ...more } = {}) {
   return Array.from({ length: n }, (_, i) => {
-    const a = (360 * i) / n + 180 / n, way = i % 2 ? -1 : 1, x = 0.9 * Math.cos((a * Math.PI) / 180), y = 0.9 * Math.sin((a * Math.PI) / 180);
-    return jet(x, y, a + 180 - way * aside, way, inks[i], { phase: way > 0 ? i / n : ((n + 1 - i) % n) / n });
+    const degrees = start + (360 * i) / n, a = (degrees * Math.PI) / 180;
+    return jet(r * Math.cos(a), r * Math.sin(a), degrees + 180 + aside, ways[i % ways.length], inks[i % inks.length], { phase: phases[i % phases.length], ...more });
   });
 }
+const RING = ['vermilion', 'azure', 'amber', 'violet', 'emerald', 'cyan', 'rose', 'lime'];
+/** The moments of six jets, forward and backward in turn, for which the film has two symmetries: turned by two places it is the same film
+ *  a little later, and, where all aim at the middle, seen in a mirror it is the same film played backwards. */
+const IN_TURN = [0, 0, 1 / 3, 2 / 3, 2 / 3, 1 / 3];
 
-/** Ready arrangements. The plane's unit is half the stage, x to the right and y up. */
+/** Ready arrangements, in all of which the two kinds turn each other aside. The plane's unit is half the stage, x to the right and y up. */
 export const PRESETS = {
-  star: { name: 'Star', medium: 'water', wrap: 'loop', jets: () => round(6, 0) },
-  wheel: { name: 'Wheel', medium: 'water', wrap: 'loop', jets: () => round(8, 38) },
-  rain: { name: 'Rain', medium: 'water', wrap: 'loop', jets: () => [-0.6, 0, 0.6].flatMap((x, i) => [
-    jet(x, 0.85, -90, 1, ['vermilion', 'amber', 'rose'][i], { phase: i / 3 }), jet(x, -0.85, 90, -1, ['azure', 'violet', 'cyan'][i], { phase: i / 3 })]) },
-  relay: { name: 'Relay', medium: 'water', wrap: 'take', jets: () => [jet(-0.8, 0, 0, 1, 'vermilion'), jet(0.8, 0, 180, -1, 'azure')] },
-  crossfire: { name: 'Crossfire', medium: 'water', wrap: 'take', jets: () => [
-    jet(-0.8, 0.14, 0, 1, 'vermilion'), jet(-0.8, -0.14, 0, -1, 'azure', { phase: 0.3 }),
-    jet(0.8, 0.14, 180, -1, 'violet', { phase: 0.5 }), jet(0.8, -0.14, 180, 1, 'amber', { phase: 0.6 })] },
-  mirror: { name: 'Mirror moment', medium: 'water', wrap: 'take', jets: () => [
+  star: { name: 'Star', medium: 'water', wrap: 'loop', jets: () => ring(6, 0.9, 0, { start: 30, phases: IN_TURN }) },
+  galaxy: { name: 'Galaxy', medium: 'water', wrap: 'loop', jets: () => ring(6, 0.5, 50, { start: 30, phases: IN_TURN }) },
+  wheel: { name: 'Wheel', medium: 'water', wrap: 'loop', jets: () => ring(8, 0.75, 45, { start: 22.5 }) },
+  cross: { name: 'Cross', medium: 'water', wrap: 'loop', jets: () => ring(4, 0.85, 0, { phases: [0, 0.5], blow: 1.3 }) },
+  pair: { name: 'Pair', medium: 'water', wrap: 'take', jets: () => [jet(-0.375, -0.4, 60, 1, 'vermilion', { phase: 0 }), jet(0.375, -0.4, 120, -1, 'azure', { phase: 0 })] },
+  mill: { name: 'Mill', medium: 'water', wrap: 'loop', jets: () => [
+    jet(-0.6, 0.1, 0, 1, 'vermilion', { phase: 0 }), jet(-0.6, -0.1, 0, -1, 'azure', { phase: 0 }), jet(0.6, -0.1, 180, 1, 'amber', { phase: 0 }), jet(0.6, 0.1, 180, -1, 'violet', { phase: 0 })] },
+  mirror: { name: 'Mirror', medium: 'water', wrap: 'take', jets: () => [
     jet(-0.75, 0.3, 0, 1, 'vermilion'), jet(0, -0.7, 90, 0, 'emerald'), jet(0.75, 0.3, 180, -1, 'azure')] },
 };
 
-export const FIRST = { preset: 'star', medium: 'water', feel: 'both', wrap: 'loop', cue: 'colour', meet: 'blend', dir: 1 };
+export const FIRST = { preset: 'star', medium: 'water', wrap: 'loop', cue: 'colour', meet: 'hands', dir: 1 };
 export const fresh = (id = FIRST.preset, more = {}) => { const p = PRESETS[id]; return { ...FIRST, preset: id, medium: p.medium, wrap: p.wrap, jets: p.jets(), stirs: (p.stirs ?? (() => []))(), ...more }; };
 
 /** What the solver needs to know. Two states with the same key have the same film. */
-export const filmChoice = (state, draft) => ({ medium: state.medium, T, loop: real(state, 'wrap') === 'loop', feel: FEEL[real(state, 'feel')], stirs: state.stirs.map(({ x, y, at, turn }) => ({ x, y, at, turn })), slices: draft ? 96 : 192, ...(draft ? { sweeps: 12 } : {}), ...(state.home ? { home: true } : {}) });
+export const filmChoice = (state, draft) => ({ medium: state.medium, T, loop: real(state, 'wrap') === 'loop', stirs: state.stirs.map(({ x, y, at, turn }) => ({ x, y, at, turn })), slices: draft ? 96 : 192 });
 export const filmKey = (state) => JSON.stringify([filmChoice(state), state.jets.map((j) => [j.x, j.y, j.angle, j.time, j.phase, j.rounds, j.blow, j.speed])]);
 
 // ---- the link

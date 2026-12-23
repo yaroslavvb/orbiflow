@@ -42,7 +42,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.95rem; line-height:
 th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
 thead th { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
 tbody th { font-weight: 700; white-space: nowrap; }
-.menu td:first-child { min-width: 13em; } .menu td:nth-child(2) { color: var(--ink-2); min-width: 14em; }
+tr.take { background: var(--take-soft); } .menu td:first-child { min-width: 13em; } .menu td:nth-child(2) { color: var(--ink-2); min-width: 14em; }
 .cards { display: grid; gap: 14px; margin: 18px 0; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .card { padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1.5px solid transparent; }
 .card.take { border-color: var(--take); }
@@ -64,7 +64,7 @@ figure { margin: 18px 0 22px; } figcaption { margin-top: 10px; max-width: 700px;
 .sources li:target { background: var(--take-soft); border-radius: 6px; }
 @media (max-width: 640px) {
   .stack thead { display: none; } .stack, .stack tbody, .stack tr, .stack td, .stack th { display: block; }
-  .stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); } .stack td, .stack tbody th { padding: 1px 0; border: 0; }
+  .stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); } .stack tr.take { margin: 0 -10px; padding: 12px 10px; border-radius: 10px; } .stack td, .stack tbody th { padding: 1px 0; border: 0; }
   .stack td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }
   .menu td:nth-child(2) { font-size: 0.9rem; }
 }

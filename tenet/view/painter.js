@@ -15,41 +15,49 @@
 // for each eighth of a second, that say coarsely and generously where there is ink and how old it is. All that is done once
 // for a film. INK walks at every picture, but only where its map says so and only that far. SMALL and FINISH add a glow and
 // show it.
-//
-// Where a fluid is sent back, the ink is drawn out thin and has to come together again, and that magnifies the small error
-// of every hop. So such a film is walked slice by slice.
 import { beat, rounds } from '../engine/vortex.js';
 
 const VS = `#version 300 es
 out vec2 uv;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(2.*p-1., 0., 1.); }`;
 
-// Four slices of the film: the flow that carries the forward ink in rg, the backward ink's in ba.
+// Between the points of a grid the chip draws straight lines, and ink that has flown along those for seconds has a ripple at its edge,
+// one wave to a cell. So the hops read the flow through a cubic spline, which has no corners. A spline smooths a little: where the
+// flow bends by its Laplacian L it is off by L h²/6, for cells of size h. That is taken off here beforehand.
+//
+// Four slices of the film: the flow that carries the forward ink in rg, the backward ink's in ba. The two are one where nothing is blurred.
 const BAKE = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 uv; layout(location=0) out vec4 a; layout(location=1) out vec4 b; layout(location=2) out vec4 c; layout(location=3) out vec4 d;
-uniform sampler2D blobs; uniform int first; uniform vec2 feel, reach; uniform float soft;
-float curl(float r2, float w) { float s = r2*w; return s < 1e-3 ? w*(1.-.5*s) : (1.-exp(-s))/r2; }
+uniform sampler2D blobs; uniform int first; uniform vec2 reach; uniform float blur;
+float ease; // two thirds of a cell of the grid; the Laplacian of a blob's flow is −4 w² exp(−r² w) times its turn
+float curl(float r2, float w) { float s = r2*w, e = exp(-s); return (s < 1e-3 ? w*(1.-.5*s) : (1.-e)/r2) + ease*w*w*e; }
 vec4 slice(int row) {
-  vec2 x = (2.*uv - 1.)*reach, p = vec2(0.), q = p, pf = p, qf = p;
+  vec2 x = (2.*uv - 1.)*reach, p = vec2(0.), q = p;
   vec3 head = texelFetch(blobs, ivec2(0,row), 0).xyz; int ahead = int(head.x), all = int(head.y), hands = int(head.z);
-  vec2 hand = vec2(0.);
   for (int i = 0; i < all + hands; i++) {
     vec4 b = texelFetch(blobs, ivec2(i+1,row), 0);
     vec2 d = x - b.xy, v = b.z*vec2(-d.y, d.x); float r2 = dot(d,d);
-    if (i >= all) { hand += v*curl(r2, b.w); continue; }                    // a stir turns both kinds alike
-    vec2 own = v*curl(r2, b.w), felt = v*curl(r2, 1./(1./b.w + soft*soft));
-    if (i < ahead) { p += own; pf += felt; } else { q += own; qf += felt; }
+    vec2 own = v*curl(r2, b.w), felt = blur > 0. ? v*curl(r2, 1./(1./b.w + blur*blur)) : own;
+    p += i < ahead || i >= all ? own : felt; q += i < ahead ? felt : own;   // a stir, one of the last, turns both kinds alike
   }
-  return vec4(p + feel.x*qf + hand, q + feel.y*pf + hand)/6.28318530718;
+  return vec4(p, q)/6.28318530718;
 }
-void main() { int most = textureSize(blobs, 0).y - 1; a = slice(first); b = slice(min(first + 1, most)); c = slice(min(first + 2, most)); d = slice(min(first + 3, most)); }`;
+void main() { int most = textureSize(blobs, 0).y - 1; vec2 h = 2.*reach*fwidth(uv); ease = h.x*h.y/1.5; a = slice(first); b = slice(min(first + 1, most)); c = slice(min(first + 2, most)); d = slice(min(first + 3, most)); }`;
 
-const FLOW = `
+const STRAIGHT = 'vec4 look(vec2 x, float z) { return texture(film, vec3(.5 + .5*x/reach, z)); }';
+// a cubic spline from four looks that the chip blends (Sigg and Hadwiger, 2005)
+const SPLINE = `vec4 look(vec2 y, float z) {
+  vec2 n = vec2(textureSize(film, 0).xy), x = (.5 + .5*y/reach)*n - .5, i = floor(x), f = x - i, g = 1. - f;
+  vec2 a = g*g*g/6., b = (4. - 6.*f*f + 3.*f*f*f)/6., d = f*f*f/6., c = 1. - a - b - d, u = a + b, v = c + d, p = (i - .5 + b/u)/n, q = (i + 1.5 + d/v)/n;
+  return u.y*(u.x*texture(film, vec3(p, z)) + v.x*texture(film, vec3(q.x, p.y, z))) + v.y*(u.x*texture(film, vec3(p.x, q.y, z)) + v.x*texture(film, vec3(q, z)));
+}`;
+const flowing = (look) => `
 uniform highp sampler3D film; uniform vec2 reach; uniform float slices, room; uniform bool loop; // the texture has room for more slices than a draft fills
+${look}
 vec2 flow(vec2 x, float m, float dir) { // m counts slices of the film
   m = loop ? mod(m, slices - 1.) : clamp(m, 0., slices - 1.);
-  vec4 f = texture(film, vec3(.5 + .5*x/reach, (m + .5)/room));
+  vec4 f = look(x, (m + .5)/room);
   return dir > 0. ? f.rg : f.ba;
 }
 vec2 stride(vec2 x, float m, float dir, float go, float dt) { // a step of go slices into the ink's own past
@@ -62,7 +70,7 @@ vec2 stride(vec2 x, float m, float dir, float go, float dt) { // a step of go sl
 const HOP = `#version 300 es
 precision highp float;
 in vec2 uv; layout(location=0) out vec4 a; layout(location=1) out vec4 b; layout(location=2) out vec4 c; layout(location=3) out vec4 d;
-${FLOW}
+${flowing(SPLINE)}
 uniform float first, hop, dt;
 vec2 walk(vec2 x, float at, float dir) {
   float end = at - dir*hop;
@@ -86,8 +94,8 @@ const RIM = '.05';
 // Points of a net stand closer at both ends of a round, at the lips, and in the middle of a jet, which parts round the cap:
 // there the ink is drawn out most.
 const LEAN = 'float lean(float z) { return .5 - .5*cos(3.14159265*z); } float across(float z) { return sign(z)*lean(abs(z)); }';
-/** The net on the ink of one round: points from lip to lip, and points in time. */
-const ACROSS = 32;
+/** The net on the ink of one round: so many points from lip to lip, and as many in time: a jet drawn out to threads needs both. */
+const ACROSS = 64;
 /** The size of a cell of the maps, in the plane, and how many maps stand side by side in one picture. */
 const MAP_CELL = 0.02, MAPS = 7, MARK_RIM = '.012';
 /** Seconds that a mark can tell of; ink never lives longer. */
@@ -97,7 +105,7 @@ const SPAN = '8.';
 const NET = `#version 300 es
 precision highp float; precision highp sampler2D;
 layout(location=0) out vec2 next; layout(location=1) out vec2 net;
-${FLOW}
+${flowing(STRAIGHT)}
 uniform sampler2D before, born; uniform float k, leap, dt, along;
 ${LEAN}
 void main() {
@@ -132,7 +140,7 @@ void main() {
   if (loop) since = mod(since + about, span) - about + image*span; // ink may outlive the beginning of the next round
   old = box = slab = sides = vec4(0.); gl_Position = vec4(2., 2., 0., 1.); gl_PointSize = 1.;
   if (since + about < first || since - about - last > life) return;
-  // where its points are a little before, now and a little after: all three times lie in two steps of the net, so five looks do
+  // where its points are a little before, now and a little after: all three times lie in two steps of the net, or all but, so five looks do
   int deep = textureSize(net, 0).z - 2, low = clamp(int(floor((since - about)/leap)), 0, deep); vec2 c[3*P*P];
   for (int q = 0; q < P*P; q++) {
     ivec2 e = min(at + ivec2(q%P, q/P), most); vec2 p[5];
@@ -141,7 +149,7 @@ void main() {
     if (low >= deep) p[3] = 2.*p[2] - p[1];
     if (low + 1 >= deep) p[4] = 2.*p[3] - p[2];
     for (int t = 0; t < 3; t++) {
-      float k = (since + float(t - 1)*about)/leap; int n = clamp(int(floor(k)), 0, deep);
+      float k = (since + float(t - 1)*about)/leap; int n = clamp(int(floor(k)), low, low + 1);
       float f = clamp(k - float(n), 0., 1.); n -= low; c[t*P*P + q] = curve(p[n], p[n + 1], p[n + 2], p[n + 3], f);
     }
   }
@@ -173,14 +181,14 @@ void main() { c = .25*(texture(ink, uv + px) + texture(ink, uv - px) + texture(i
 const INK = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec2 uv; out vec4 colour;
-${FLOW}
+${flowing(STRAIGHT)}
 uniform sampler2DArray hops; uniform highp usampler2D busy;
 uniform sampler2D marks; uniform bool masked; uniform ivec3 atlas; uniform float pitch; // a map's size, how many stand side by side, slices of flow from one to the next
 uniform vec4 view;                    // the middle of the picture and half its width and height, in the plane
 uniform vec4 cut; uniform bool block; // a line through the plane: then the picture is that line, with time upward
 uniform vec2 jitter;
 uniform float now, dt, hop, life, fade, mouth, bands;
-uniform int count, meet, cue; uniform bool careful, exact; // a fluid sent back at the half, and one that comes home whole
+uniform int count, meet, cue;
 uniform vec4 jets[${JETS_MOST}];      // place, heading
 uniform vec4 looks[${JETS_MOST}];     // which way in time (1, -1, 0), seconds between rounds, seconds before the first, seconds a round blows
 uniform vec4 more[${JETS_MOST}];      // rounds in the film
@@ -211,6 +219,7 @@ vec4 paint(int j, float s, float x, float dir, float old) {
   if (cue == 3 && dir < 0.) { float e = smoothstep(.5, .8, r) + smoothstep(.1, .04, x) + smoothstep(blow-.12, blow-.06, x); c *= .12 + 1.1*min(1., e); }
   return vec4(c, 1.)*full;
 }
+float age, there; // seconds between the ink that was found and its mouth, and how much of the place it fills: old ink is dim, but it is there
 vec4 ink(vec2 x, float m, float dir, vec2 mark) {
   float young = (1. - mark.x)*${SPAN} - .06, old = mark.y*${SPAN} + .06; // the marks say how old the ink about here is
   float layer = dir > 0. ? floor(m/hop + 1e-4) : ceil(m/hop - 1e-4), go = abs(m - layer*hop);
@@ -220,15 +229,13 @@ vec4 ink(vec2 x, float m, float dir, vec2 mark) {
   for (int i = 0; i < most; i++) {
     if (go > 1e-3) {
       if (!loop && (layer < 0. || layer > last)) break;
-      float age = abs(start - m)*dt;
-      if (age > old) break;
+      float past = abs(start - m)*dt;
+      if (past > old) break;
       // the jets of this kind that blow in this hop; none need be asked about while the ink is still too young
-      uint blows = age + go*dt > young ? texelFetch(busy, ivec2(int(loop ? mod(layer, last) : layer), dir > 0. ? 0 : 1), 0).r : 0u;
-      vec2 end = p;
-      if (careful) { float n = max(1., ceil(go - 1e-2)); for (float k = 0.; k < n; k++) end += stride(end, m - dir*go*k/n, dir, go/n, dt); }
-      else end += i == 0 ? stride(p, m, dir, go, dt) : dir > 0.
+      uint blows = past + go*dt > young ? texelFetch(busy, ivec2(int(loop ? mod(layer, last) : layer), dir > 0. ? 0 : 1), 0).r : 0u;
+      vec2 end = p + (i == 0 ? stride(p, m, dir, go, dt) : dir > 0.
         ? texture(hops, vec3(.5 + .5*p/reach, loop ? mod(layer + 1., last) : layer + 1.)).rg
-        : texture(hops, vec3(.5 + .5*p/reach, loop ? mod(layer - 1., last) : layer - 1.)).ba;
+        : texture(hops, vec3(.5 + .5*p/reach, loop ? mod(layer - 1., last) : layer - 1.)).ba);
       bool known = false; vec2 u, v;
       for (int j = 0; blows >> j != 0u; j++) if ((blows >> j & 1u) != 0u) { // did the hop come through this mouth?
         vec2 way = jets[j].zw, side = vec2(-way.y, way.x), e = p - jets[j].xy, f = end - jets[j].xy; float a = dot(e, way), b = dot(f, way), z = a/(a - b);
@@ -240,15 +247,16 @@ vec4 ink(vec2 x, float m, float dir, vec2 mark) {
         for (int i = 0; i < 3; i++) z = clamp(z - (k.x + z*(k.y + z*(k.z + z*k.w)))/min(k.y + z*(2.*k.z + 3.*z*k.w), -1e-4), 0., 1.);
         float s = dot(e + z*(u + z*(q + z*r)), side)/mouth;
         if (abs(s) >= 1.) continue;
-        // what is sent back is gone once it has come through its mouth again; what missed the mouth is not
-        if (careful && start + m - dir*go*z > slices - 1. && (exact || dot(x - jets[j].xy, way) < 0.)) continue;
         float tc = m - dir*go*z, own = dir > 0. ? tc*dt : (slices - 1. - tc)*dt, x = since(j, loop ? own + 8.*(slices - 1.)*dt : own);
         if (x < 0.) continue;
         float a1 = abs(start - tc)*dt;
-        sum += (1. - sum.a)*exp(-a1/fade)*smoothstep(life, life - .8, a1)*paint(j, s, x, dir, a1);
+        vec4 found = paint(j, s, x, dir, a1);
+        if (found.a > .02) age = min(age, a1);
+        found *= (1. - there)*smoothstep(life, life - .8, a1);
+        sum += exp(-a1/fade)*found; there += found.a;
       }
       p = end;
-      if (sum.a > .985) break;
+      if (there > .985) break;
     }
     m = layer*hop; layer -= dir; go = hop;
   }
@@ -264,12 +272,15 @@ void main() {
   vec2 at = 2.*(uv + jitter) - 1., x = view.xy + at*view.zw; float m = now/dt;
   if (block) { x = mix(cut.xy, cut.zw, .5 + .5*at.x); m = (.5 + .5*at.y)*(slices - 1.); }
   vec4 w = masked ? marked(x, m) : vec4(1.);
-  vec4 a = w.x > 0. ? ink(x, m, 1., w.xy) : vec4(0.), b = w.z > 0. ? ink(x, m, -1., w.zw) : vec4(0.);
-  // where the two kinds of ink meet: they add, share the place, put each other out, or flash
-  float k = meet == 0 ? 0. : meet == 1 ? .5 : 1.;
-  vec3 c = a.rgb*(1. - k*b.a) + b.rgb*(1. - k*a.a);
-  if (meet == 3) c += 1.5*pow(a.a*b.a, .8)*vec3(1.,.96,.88);
-  colour = vec4(c, max(a.a, b.a));
+  age = 1e3; there = 0.; vec4 a = w.x > 0. ? ink(x, m, 1., w.xy) : vec4(0.); float since = age, fills = there;
+  age = 1e3; there = 0.; vec4 b = w.z > 0. ? ink(x, m, -1., w.zw) : vec4(0.); float until = age;
+  // No two things are in one place. What came out of one mouth and will go into another is claimed by both kinds: it belongs to the
+  // one that is nearer in time, so it changes hands half-way, and a line of light shows where. Or else the two put each other out.
+  // The line is as wide everywhere, for the slope of the difference says how many dots away it is; where the ink is drawn out so thin
+  // that a dot holds many moments there is none.
+  float late = until - since, slope = length(vec2(dFdx(late), dFdy(late))), off = late/clamp(slope, 1e-5, .1), mine = meet == 1 ? 0. : clamp(.5 + off, 0., 1.), its = meet == 1 ? 0. : 1. - mine;
+  colour = a*(1. - there*(1. - mine)) + b*(1. - fills*(1. - its));
+  if (meet == 0) colour.rgb += fills*there*exp(-.5*off*off)*smoothstep(.1, .03, slope)*vec3(1.,.96,.88);
 }`;
 
 // Moving ink is one look a pixel, often of a coarser picture, so its edges have stairs. They are smoothed along the edge and
@@ -327,17 +338,17 @@ function program(gl, fs, vs = VS) {
  * @param {HTMLCanvasElement} canvas
  * @param {object} o  { cell: the size of a cell of the flow's slices, in the plane; hopCell: of the hops' }
  */
-export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
+export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('This page needs WebGL 2.');
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This page needs a graphics chip that can draw into half floats.');
   // the nets are carried in full floats; a chip that cannot draw those walks everywhere, and is slower
-  const nets = !!gl.getExtension('EXT_color_buffer_float');
+  const nets = !!gl.getExtension('EXT_color_buffer_float'), most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const bake = program(gl, BAKE), leap = program(gl, HOP), ink = program(gl, INK), small = program(gl, SMALL), even = program(gl, EVEN), finish = program(gl, FINISH), cast = nets && program(gl, NET), mark = nets && program(gl, MARK, MARK_VS);
   const vao = gl.createVertexArray(), into = gl.createFramebuffer(), four = gl.createFramebuffer();
   const table = gl.createTexture(), wet = gl.createTexture(), evened = gl.createTexture(), glowing = gl.createTexture(), ping = [gl.createTexture(), gl.createTexture()];
   /** What one film needs on the chip. There are two: one is drawn from while the next film is made ready in the other. */
-  const reel = () => ({ film: null, reach: [1.25, 1.25], hop: 4, layers: 0, volume: null, hops: null, shape: '', room: 0, hopRoom: 0, busy: gl.createTexture(), born: gl.createTexture(), net: null, netShape: '', netKey: '', marks: gl.createTexture(), atlas: [0, 0], atlasShape: '' });
+  const reel = () => ({ film: null, reach: [1.25, 1.25], hop: 4, layers: 0, volume: null, hops: null, shape: '', room: 0, hopRoom: 0, busy: gl.createTexture(), born: gl.createTexture(), net: null, netShape: '', netKey: '', charted: false, marks: gl.createTexture(), atlas: [0, 0], atlasShape: '' });
   let front = reel(), back = reel(), making = null, over = 0, dry = '', pinged = '';
 
   const bind = (unit, kind, texture) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, texture); };
@@ -375,13 +386,13 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
     bind(0, gl.TEXTURE_2D, table); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, wide, K1, 0, gl.RGBA, gl.FLOAT, rows); filter(gl.TEXTURE_2D, gl.NEAREST);
     for (let m = 0; m < K1; m += 4) {
       const at = begin(bake, four, w, h);
-      bind(0, gl.TEXTURE_2D, table); gl.uniform1i(at.blobs, 0); gl.uniform2f(at.feel, ...film.feel); gl.uniform2f(at.reach, ...reach); gl.uniform1f(at.soft, film.setup.soft); gl.uniform1i(at.first, m);
+      bind(0, gl.TEXTURE_2D, table); gl.uniform1i(at.blobs, 0); gl.uniform2f(at.reach, ...reach); gl.uniform1f(at.blur, film.blur); gl.uniform1i(at.first, m);
       hang(r.volume, m, K1); full(); yield w * h * wide / 6e6;
     }
     for (let l = 0; l < layers; l += 4) {
       const at = begin(leap, four, hw, hh);
       onFilm(at, r); gl.uniform1f(at.hop, hop); gl.uniform1f(at.first, l * hop);
-      hang(r.hops, l, layers); full(); yield 0.06;
+      hang(r.hops, l, layers); full(); yield 0.12;
     }
     if (how?.jets) yield* weave(r, how);
   }
@@ -405,12 +416,13 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
     });
     bind(4, gl.TEXTURE_2D, r.busy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, r.layers, 2, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, live); filter(gl.TEXTURE_2D, gl.NEAREST);
     r.netKey = netKeyOf({ jets, life, mouth });
-    if (nets) yield* chart(r, all, { life, long, H });
+    r.charted = nets && all.length * ACROSS <= most;
+    if (r.charted) yield* chart(r, all, { life, long, H });
   }
 
   /** The nets on the ink of all the film's rounds, and then the maps. */
   function* chart(r, all, { life, long, H }) {
-    const { T, K, loop } = r.film.setup, many = all.length, along = many > 24 ? 96 : 128, high = many * ACROSS, step = 2 * r.hop, steps = Math.ceil((Math.min(life, T) + long) / (step * T / K)) + 2;
+    const { T, K, loop } = r.film.setup, many = all.length, along = many > 24 ? 49 : 64, high = many * ACROSS, steps = Math.ceil((Math.min(life, T) + long) / H) + 2; // a longer step would miss a stir, or a turn round a fast eddy
     if (many) {
       bind(5, gl.TEXTURE_2D, r.born); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2, many, 0, gl.RGBA, gl.FLOAT, new Float32Array(all.flat())); filter(gl.TEXTURE_2D, gl.NEAREST);
       if (r.netShape !== [along, high, steps].join()) {
@@ -425,7 +437,7 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
     for (let k = 0; many && k <= steps; k++) { // each pass makes step k and files step k - 1
       const at = begin(cast, four, along, high);
       onFilm(at, r); bind(5, gl.TEXTURE_2D, r.born); bind(7, gl.TEXTURE_2D, ping[1 - (k % 2)]);
-      gl.uniform1i(at.born, 5); gl.uniform1i(at.before, 7); gl.uniform1f(at.leap, step); gl.uniform1f(at.along, along); gl.uniform1f(at.k, k);
+      gl.uniform1i(at.born, 5); gl.uniform1i(at.before, 7); gl.uniform1f(at.leap, r.hop); gl.uniform1f(at.along, along); gl.uniform1f(at.k, k);
       for (const i of [2, 3]) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, null, 0, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ping[k % 2], 0);
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, k ? r.net : null, 0, Math.max(0, k - 1));
@@ -445,7 +457,7 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
       gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.SCISSOR_TEST);
       bind(5, gl.TEXTURE_2D, r.born); bind(6, gl.TEXTURE_2D_ARRAY, r.net);
       gl.uniform1i(at.net, 6); gl.uniform1i(at.born, 5); gl.uniform2f(at.reach, ...r.reach); gl.uniform2f(at.cell, 2 * r.reach[0] / mw, 2 * r.reach[1] / mh); gl.uniform1i(at.loop, loop ? 1 : 0);
-      gl.uniform1f(at.about, H / 2 + 0.002); gl.uniform1f(at.span, T); gl.uniform1f(at.leap, step * T / K); gl.uniform1f(at.life, life); gl.uniform1f(at.along, along);
+      gl.uniform1f(at.about, H / 2 + 0.002); gl.uniform1f(at.span, T); gl.uniform1f(at.leap, H); gl.uniform1f(at.life, life); gl.uniform1f(at.along, along);
       for (let i = k; i < Math.min(k + 4, r.layers); i++) {
         const box = [(i % MAPS) * mw, Math.floor(i / MAPS) * mh, mw, mh];
         gl.viewport(...box); gl.scissor(...box); gl.uniform2f(at.corner, box[0], box[1]); gl.uniform1f(at.now, i * H);
@@ -480,7 +492,7 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
     draw({ now, view, jets, life = 5, fade = 5, meet = 1, cue = 0, mouth = MOUTH, bands = 0.26, glow = 0.35, scale = 1, shot = 0, cut = null, dim = 1, ground = [0, 0, 0], masked = true }) {
       const w = Math.max(8, Math.round(canvas.width * scale)), h = Math.max(8, Math.round(canvas.height * scale)), [sw, sh] = [w, h].map((v) => (v + 3) >> 2), r = front;
       if (r.netKey !== netKeyOf({ jets, life, mouth })) for (const _ of weave(r, { jets, life, mouth }));
-      masked = masked && nets;
+      masked = masked && r.charted;
       if (dry !== `${w},${h}`) {
         dry = `${w},${h}`; shot = 0;
         for (const t of [evened, wet]) { bind(3, gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); filter(gl.TEXTURE_2D, gl.LINEAR); }
@@ -498,7 +510,7 @@ export function createPainter(canvas, { cell = 0.024, hopCell = 0.015 } = {}) {
       const [jx, jy] = shot ? [(shot * 0.7548776662) % 1 - 0.5, (shot * 0.5698402910) % 1 - 0.5] : [0, 0];
       gl.uniform2f(at.jitter, jx / w, jy / h);
       gl.uniform1f(at.now, now); gl.uniform1f(at.hop, r.hop); gl.uniform1f(at.life, life); gl.uniform1f(at.fade, fade); gl.uniform1f(at.mouth, mouth); gl.uniform1f(at.bands, bands);
-      gl.uniform1i(at.careful, r.film.home ? 1 : 0); gl.uniform1i(at.exact, r.film.setup.nu || r.film.setup.drag ? 0 : 1); gl.uniform1i(at.count, jets.length); gl.uniform1i(at.meet, meet); gl.uniform1i(at.cue, cue);
+      gl.uniform1i(at.count, jets.length); gl.uniform1i(at.meet, meet); gl.uniform1i(at.cue, cue);
       if (jets.length) {
         gl.uniform4fv(at.jets, flat((j) => [j.x, j.y, Math.cos(j.angle), Math.sin(j.angle)]));
         gl.uniform4fv(at.looks, flat((j) => { const { each, first, blow } = beat(j, r.film.setup); return [j.time, each, first, blow]; }));
