@@ -266,6 +266,7 @@ export const FILES = [
   'ui/the-small-pane-beside-a-painted-surface.mjs',
   'ui/torus-print.mjs',
   'unfold/live-donut.mjs',
+  'unfold/holes-and-pillows-open-in-their-print.mjs',
   'ui/highlighted-generator-replaces-its-mark.mjs',
   'ui/visible-panes.mjs',
   'unfold/zip-cone-points.mjs',

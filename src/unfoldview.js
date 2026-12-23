@@ -635,8 +635,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (scene?.printed && !printed) host.unroll(null);
       scene = next; id = key; back = from;
       layScene();
-      els.root.dataset.fold = scene.group.fold;
-      els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : 'e';         // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
+      els.root.dataset.fold = scene.printed && /^h:o/.test(key) ? 'handle' : scene.group.fold;
+      els.root.dataset.geo = scene.hyp ? scene.hyp.geo || 'h' : key.startsWith('h:') ? 'h' : 'e';   // (the note's words: a flat surface, a hyperbolic one, or one of the sphere)
       els.root.dataset.far = scene.cones.some((c) => c.ideal) ? '1' : '0';   // (and a paragraph more where the surface has a point at infinity)
       els.root.dataset.open = scene.hyp && (scene.hyp.open || scene.hyp.funnels) ? '1' : '0';   // (or runs on without end: a rosette, a frieze, a funnel)
       tellPlace();

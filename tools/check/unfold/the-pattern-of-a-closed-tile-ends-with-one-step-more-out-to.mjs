@@ -38,8 +38,10 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
   // fills. Of 360 places, before the end: ∗642 147 and now 68, ∗237 152 and 37, 2223 209 and 112, 2∗32 145 and 74, 222222
   // 209 and 193 (the floor was 60). After the end none, as before: that is what the check is for.
   const BARE_BEFORE = 20;
+  // (sv=figure: the pillows open in the print they wear since his note of Tue 22 Dec 2026, 12:28, and end in another way:
+  // holes-and-pillows-open-in-their-print.mjs; this is the plain sheet)
   const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&print=jets&marks=0', true, true);
-  for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*237', ''], ['2223', ''], ['2*32', ''], ['222222', '']]) {
+  for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*237', ''], ['2223', '&sv=figure'], ['2*32', ''], ['222222', '&sv=figure']]) {
     await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light' + extra); await P.reload();
     await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
     await rest(P); await P.evaluate(() => window.orbiflow.theme('light'));

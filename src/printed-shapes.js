@@ -49,7 +49,8 @@ export function drawMovingShape(g, id, px, ink) {
     }
     g.fill();
   } else if (id === 'triple') {
-    for (const [x, y] of [[0.5, 0.30], [0.28, 0.67], [0.72, 0.67]]) {
+    // (one hole below two, as the figure stands)
+    for (const [x, y] of [[0.5, 0.70], [0.28, 0.33], [0.72, 0.33]]) {
       g.moveTo(x + 0.21, y);
       g.ellipse(x, y, 0.21, 0.21, 0, 0, 2*Math.PI);
       g.moveTo(x + 0.075, y);

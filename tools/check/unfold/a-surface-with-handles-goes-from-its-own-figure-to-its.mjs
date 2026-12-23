@@ -45,7 +45,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     }, shot);
   };
   for (const [sig, key, g, k] of CASES) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (sig === 'oo' ? '&sv=figure' : '')); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (sig === 'oo' || sig === 'ooo' ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -120,7 +120,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     'on oo the key is in the Surface\'s corner; pressed, the surface unfolds by itself to its flat tile; the key on once more, and its copies make the pattern, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}, ${t1.foldSeconds} s of fold; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies in ${t2.tileSeconds} s; ${addr}; open after Escape: ${t3.open})`);
   // -- a pillow's note is as it was
-  await P.goto(baseFor() + '#k=3333&tab=surface&unf=0.5'); await P.reload();
+  await P.goto(baseFor() + '#k=3333&tab=surface&unf=0.5&sv=figure'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
   const pillow = await P.evaluate(() => ({ fold: document.getElementById('unfview').dataset.fold, note: [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim()) }));
   ok(pillow.fold === 'hinge' && pillow.note.length === 2 && /^A hyperbolic sheet, folded shut/.test(pillow.note[0]) && !pillow.note.some((t) => /handle/.test(t)),
@@ -184,7 +184,7 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
     stagSaid.push(`oooo@0.571 ${s0.shown}/${s0.copies}`);
     for (const [sig, extra, js] of [
       ['oooo', '', [0.75, 0.80, 0.86]],
-      ['ooo', '', [0.65, 0.80]],
+      ['ooo', '&sv=figure', [0.65, 0.80]],
       ['oo', '&sv=figure', [0.65, 0.80]],
       ['ooooooo', '', [0.65, 0.80]],
       ['ox', '', [0.80]],

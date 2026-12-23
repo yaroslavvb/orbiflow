@@ -8,7 +8,7 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   const desk = { viewport: { width: 1100, height: 800 }, colorScheme: 'dark' };
 
   // ---- Unfold: one press, a rest at the tile, the pattern; a press on the way stops it
-  let { ctx: xc, page: P } = await open(desk, 'k=2222&tab=surface', true, true, false, { shipped: true });
+  let { ctx: xc, page: P } = await open(desk, 'k=2222&tab=surface&sv=figure', true, true, false, { shipped: true });
   const us = () => P.evaluate(() => { const u = window.orbiflow.unfold.state(); return { open: u.open, j: u.j, stop: u.stop, playing: u.playing, holding: u.holding, resting: u.resting, through: u.through, next: u.next, plays: u.plays, shown: u.shown, copies: u.copies }; });
   await P.waitForFunction(() => !!document.getElementById('unf-open') && !document.getElementById('unf-open').hidden);
   const t0 = Date.now();
@@ -43,7 +43,7 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   ok(!m1.playing && !m1.holding && m1.j > 0.05 && m1.j < 0.49 && Math.abs(m2.j - m1.j) < 1e-9, 'a press while the surface is unfolding stops it where it is, and nothing goes on behind it', `(stopped at ${m1.j.toFixed(3)} of the way; ${m2.j.toFixed(3)} a second later)`);
   await xc.close();
   // the same under a finger, on a phone, on a surface of the hyperbolic plane: one tap
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' }, 'k=237&tab=surface', true, true, false, { shipped: true }));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' }, 'k=237&tab=surface&sv=figure', true, true, false, { shipped: true }));
   await rest(P);
   await P.tap('#unf-open');
   const hRest = await P.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.resting && u.stop === 'tile'; }, null, { timeout: 40000 }).then(() => true, () => false);
