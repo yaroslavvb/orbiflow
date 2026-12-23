@@ -481,6 +481,8 @@ export function attachPatternGestures(
     const fast = (run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.zr) : Math.hypot(run.vx, run.vy)) : 0) > CATCH_SPEED || panLeft * originScale > CATCH_LEFT || softLeft > CATCH_LEFT;
     const ends = (!!run || softPos.active) && !wheeling;
     if (busy) {
+      // (one finger more on a picture that another is still dragging: first the picture comes to where that one has it)
+      if (pts.size > 0) { flush(); flushSoftDrag(); flushSoftPos(); }
       run = null;
       clearPan();
       resetSoftDrag();

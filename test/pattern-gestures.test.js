@@ -1451,6 +1451,34 @@ test('the pair\'s speed is read from whole frames: the second finger\'s move may
   assert.ok(runTurns(last).length > 20 && Math.abs(last.spun - spinRad(0.1 / 76, reachOf(160, 200))) < 1e-9, `the last move after a pause: ${last.spun}, due ${spinRad(0.1 / 76, reachOf(160, 200))}`);
 });
 
+test('a second finger takes hold of the picture where the first one has it: nothing of the first one\'s smoothing is lost', (t) => {
+  // (until Tue 22 Dec 2026 what the smoothing had still to play was dropped: 32 of 192 px at 16 px a frame, and the picture stayed so far behind the hand)
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  for (const pointerType of ['touch', 'pen']) for (const [px, frames] of [[16, 12], [40, 6], [4, 30], [16, 1]]) for (const lockY of [false, true]) {
+    const name = `${pointerType}, ${frames} frames of ${px} px${lockY ? ', a frieze' : ''}`, { canvas, D, pans } = makeGestureRig({ kind: 'E', lockY });
+    const ev = (type, pointerId, x, y, by = pointerType) => canvas.emit(type, { type, pointerId, pointerType: by, clientX: x, clientY: y, timeStamp: clock.now, target: canvas });
+    const gone = () => pans.reduce((s, p) => [s[0] + 100 * (p.to[0] - p.from[0]), s[1] - 100 * (p.to[1] - p.from[1])], [0, 0]);
+    const down = lockY ? 0 : 0.5;
+    let x = 100, y = 180;
+    ev('pointerdown', 1, x, y);
+    for (let i = 0; i < frames; i++) { clock.now += 16; x += px; y += down * px; ev('pointermove', 1, x, y); D.step(clock.now, 16); }
+    ev('pointerdown', 2, x + 80, y);
+    const at = gone();
+    assert.ok(Math.abs(at[0] - frames * px) < 1e-6 && Math.abs(at[1] - down * frames * px) < 1e-6, `${name}: the picture has gone (${at.map((v) => v.toFixed(2))}), the finger (${frames * px}, ${down * frames * px})`);
+  }
+  // (and a finger that comes down on a picture still settling after a flick stops it: nothing is played out under it)
+  const { canvas, D, pans } = makeGestureRig({ kind: 'E' });
+  const ev = (type, pointerId, x) => canvas.emit(type, { type, pointerId, pointerType: 'touch', clientX: x, clientY: 200, timeStamp: clock.now, target: canvas });
+  ev('pointerdown', 1, 100);
+  for (let i = 1; i <= 8; i++) { clock.now += 16; ev('pointermove', 1, 100 + 20 * i); D.step(clock.now, 16); }
+  ev('pointerup', 1, 260);
+  for (let i = 0; i < 3; i++) { clock.now += 16; D.step(clock.now, 16); }
+  const n = pans.length;
+  ev('pointerdown', 2, 150);
+  assert.equal(pans.length, n, 'a new finger alone catches the picture where it is');
+});
+
 test('held-drag touch smoothing eliminates 0/20/0/20 cadence oscillation while keeping mouse drag 1:1 and snapping on lift', (t) => {
   const clock = { now: 1000 };
   t.mock.method(globalThis.performance, 'now', () => clock.now);
