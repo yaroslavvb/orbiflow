@@ -25,7 +25,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   /** How near a line. */
   const lineReachOf = (unit) => Math.max(0.1, 7 * unit);
   function placeAt(p, unit) {
-    const { m } = page.view;
+    const m = page.view.m;
     if (!p || !m || m.kind === 'B') return null;
     parts.scene.ensureScene();
     return placeUnder(m, specialPointsOf(m), page.pane.sc, p, reachOf(unit), lineReachOf(unit));
