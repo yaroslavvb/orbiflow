@@ -28,6 +28,10 @@ section('his note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc ("I\'m
   ]) {
     const address = (hash) => `${hash}&dec=0&theme=${theme}`; let at = address(views[0][0]);
     const { ctx, page } = await stepped(at, device);
+    // (a build that the card has not met yet makes its programs in the background, and the canvas painter draws until they are there:
+    //  that is the page opening, and no motion's end)
+    for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
+    await page.evaluate(() => window.__step.frames(20));
     await page.evaluate(ringLight);
     for (const [hash, hand] of views) {
       const to = address(hash); if (to !== at) { await standAt(page, to); at = to; } else await page.evaluate(() => window.__step.frames(60));
