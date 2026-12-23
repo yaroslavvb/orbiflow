@@ -978,6 +978,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       drewSegs: marksBaked,
       drewIdeal: domain.kind === 'H' && marksBaked,
       drewOverlay: marksBaked,
+      marks,                                             // (the group's marks as flat-marks.js says them, where the shader drew them; or null)
       drsScale,
       pxPerCss: fboDpr,
     };

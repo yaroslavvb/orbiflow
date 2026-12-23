@@ -620,9 +620,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /**
    * What of the group's marks the last picture was handed to draw (for the checks; WebGL2 and the 2D path draw from
    * the same lists): { off: the marks' key is off, cones: points with a mark, mirrors, crosses: lines of crosscaps,
-   * segs: a crown's stretches of mirror, glides, ideal: dots of points at infinity }.
+   * segs: a crown's stretches of mirror, glides, ideal: dots of points at infinity }. Where a flat surface's whole plane is in the
+   * picture, those of one cell of its lattice, a family of parallel lines as one (flat-marks.js): there the painter lists no more.
    */
   D.marksShown = () => {
+    const cell = drew.shownRef && drew.shownRef.cell;
+    if (cell) {
+      const of = (kind) => cell.lines.filter((l) => l.kind === kind).length, mirrors = of('mirror'), trans = of('slide');
+      return { off: false, cones: cell.points.length, lines: mirrors + trans, mirrors, crosses: 0, arcs: 0, trans, open: 0, segs: 0, glides: of('glide'), ideal: 0 };
+    }
     const r = drew.shownRef, len = (a) => (a ? a.length : 0), count = (a, key) => { let k = 0; if (a) for (const l of a) if (l[key]) k++; return k; };
     return r ? { off: r.off, cones: len(r.cones), lines: len(r.lines), mirrors: count(r.lines, 'mirror'), crosses: count(r.lines, 'cross'), arcs: count(r.lines, 'arc'), trans: count(r.lines, 'trans'), open: count(r.lines, 'open'), segs: len(r.segs), glides: len(r.glides), ideal: len(r.ideal) } : null;
   };
@@ -1210,6 +1216,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           drew.renderPath = ROWS[domRes.blurActive ? '2d-blur' : '2d'].path;
           o.onGeneratorDraw?.(true, !!domRes.blurActive, null);
         } else keepDomain(domProbe, domRes);
+        if (domRes.marks) drew.shownRef = { off: false, cell: domRes.marks };
         const glCones = !!domRes.drewCones;
         const glLines = !!(domRes.drewLines || domRes.drewOverlay);
         const glSegs = !!(domRes.drewSegs || domRes.drewOverlay);
