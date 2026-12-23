@@ -535,6 +535,8 @@
     "src/sig-pad-ui.js": "ui",
     "src/sig-pad.js": "ui",
     "src/signature.js": "model",
+    "src/skin-print.js": "sphere3d",
+    "src/skin-shaders.js": "sphere3d",
     "src/skip-account.js": "meters",
     "src/skip-log-capture.js": "meters",
     "src/skip-log-format.js": "meters",

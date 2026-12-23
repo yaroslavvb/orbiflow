@@ -10,6 +10,8 @@
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now (null for the unpainted surface)
+//   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
+//                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //
 // A ball is one unit sphere mesh, moved and scaled; where an end stands on it the fragments are dropped (a clean
@@ -43,6 +45,8 @@ import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js'
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
+import { createSkinWear } from './skin-shaders.js';
+import { skinStart } from './skin-print.js';
 import { pickFeature } from './gl3-pick.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
@@ -192,7 +196,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.getGpuMetrics = () => null;
   S.resetGpuMonitor = () => {};
   S.setTheme = (t) => { Object.assign(S.theme, t); };
-  S.setTorusTile = () => {};
+  S.setTorusTile = S.setSkin = () => {};
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
@@ -202,7 +206,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0, compileJob = null;
-  let ball = null, patch = null, bead = null, progsReady = !asyncCompile;
+  let ball = null, patch = null, bead = null, skinPatch = null, wear = null, progsReady = !asyncCompile;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -352,6 +356,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     fluidInk = fluidTile(source);
     if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
   };
+  let skinWorld = null;
+  S.setSkin = (rule, world = null) => {
+    if (!wear && !rule) return;
+    wear ??= createSkinWear(gl);
+    if (wear.rule === rule && String(skinWorld) === String(world)) return;
+    wear.set(rule); skinWorld = world;
+    tileDirty = true;
+    request();
+  };
+  /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
+  const wearing = (small) => ({ wear, px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom) });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -703,7 +718,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     printMotion = null;
     if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
       printPass ??= createPrintPass(gl, compile(GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)), TORUS_UNIT);
-      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW);
+      printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
       return;
     }
     // the balls
@@ -724,12 +739,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     // the ends (cached VBO)
     if (fig.pi > 0) {
-      gl.useProgram(patch.p); common(patch);
+      const skinned = wear?.on && S.pose.model === 'torus', skin = skinned ? (skinPatch ??= compile(VS_PATCH, patchFragment(false, true))) : patch;
+      gl.useProgram(skin.p); common(skin);
       if (first) {
-        gl.uniform1i(patch.u.uTorus, TORUS_UNIT);
-        gl.uniform1i(patch.u.uFluidTile, fluidInk);
+        gl.uniform1i(skin.u.uTorus, TORUS_UNIT);
+        gl.uniform1i(skin.u.uFluidTile, fluidInk);
+        if (skinned) { const { px, near } = wearing(small); wear.look(skin.u, px, near); wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1])); }
       }
-      const copies = setRollUniforms(gl, patch.u, torusUnfold?.shape ? null : torusUnfold, c, rectW, rectH, openW);
+      const copies = setRollUniforms(gl, skin.u, torusUnfold?.shape ? null : torusUnfold, c, rectW, rectH, openW);
       gl.bindVertexArray(pvao);
       if (copies) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, copies);
       else gl.drawElements(gl.TRIANGLES, fig.piSolid, gl.UNSIGNED_INT, 0);
