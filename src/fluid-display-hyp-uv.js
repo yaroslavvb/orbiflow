@@ -129,7 +129,7 @@ export function keepStaticUv(ctx, frame, F) {
   const sameKey = standsStill(ctx, frame, M);
 
   if (hasCusps && (!sameKey || !cuspState.visValid)) {
-    updateCuspVisibility(cuspState, currentDomain, G, cx, cy, Rpx, W, H, M, ctx.inradiusCosh, ctx.MAX_FOLD_STEPS, frame.activeMovingTouch ? 9 : 15);
+    updateCuspVisibility(cuspState, currentDomain, G, cx, cy, Rpx, W, H, M, ctx.inradiusCosh, ctx.MAX_FOLD_STEPS);
   }
   const cuspCount = hasCusps ? ctx.cuspGL.count() : 0;
   const showCusps = hasCusps && cuspCadenceR !== 'off' && (cuspCadenceR !== 'zoom' || anyCuspZoomed(cuspState, cuspCount));
