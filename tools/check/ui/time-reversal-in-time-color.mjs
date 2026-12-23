@@ -1,3 +1,4 @@
+import { CLOCK_FAINT } from '../../../src/clocks.js';
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, waitFrames, settled, open, errors, inkTo } from '../harness.mjs';
 import { scrollsSeen } from '../helpers/scrolls-seen.mjs';
@@ -45,7 +46,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   // time's direction, and that part less t where it turns time round. `fwd`: read as if it kept time's direction;
   // `plain`: both sides at the same moment. (The moment is taken 0.23 of a period after the generator's part, where
   // a scroll is half full: a scroll read backwards from there is half full from its other end.)
-  const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach }) => {
+  const lawOnScreen = (pg, gen, reach) => pg.evaluate(({ gen, reach, thin }) => {
     const cv = document.getElementById('clocks'), W = cv.clientWidth, H = cv.clientHeight, dpr = cv.width / W;
     const st0 = window.orbiflow.clocks(), cardNow = window.orbiflow.tc().card, row = cardNow.gens[gen], m = cardNow.m, T = st0.period;
     const pts = [];
@@ -56,8 +57,8 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     const cat1 = (d, x, y) => {
       if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
       const a = d[4 * (y * cv.width + x) + 3];
-      // (nothing; an empty scroll, white at a tenth; a full one. Anything between is an outline or a soft edge: not judged)
-      return a === 0 ? 'bg' : a >= 22 && a <= 31 ? 'body' : a >= 250 ? 'ink' : null;
+      // (nothing; an empty scroll, its copy's ink at CLOCK_FAINT; a full one. Anything between is an outline or a soft edge: not judged)
+      return a === 0 ? 'bg' : Math.abs(a - thin) <= 4 ? 'body' : a >= 250 ? 'ink' : null;
     };
     const cat = (d, q) => {
       const x = Math.round(q[0] * dpr), y = Math.round(q[1] * dpr), c = cat1(d, x, y);
@@ -79,7 +80,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     }
     window.orbiflow.clocks(null);
     return { looked, differ, fwd, plain, full, time: row.time || 0, m, back, what: row.what };
-  }, { gen, reach });
+  }, { gen, reach, thin: Math.round(255 * CLOCK_FAINT) });
   const lawSaid = (l) => (l ? `${l.what}, ${l.back ? 'time turned round, ' : ''}${l.time}/${l.m} of the period: ${l.looked} places on scrolls, ${l.differ} differ (${l.fwd} read forwards, ${l.plain} at the same moment), ${l.full} full` : 'no map');
   const lawHolds = (l) => !!l && l.looked >= 150 && l.full >= 20 && l.differ <= 0.03 * l.looked;
   const lawAt = async (pg, gen, reach) => { await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 6); await pg.evaluate(scrollsSeen); return lawOnScreen(pg, gen, reach); };

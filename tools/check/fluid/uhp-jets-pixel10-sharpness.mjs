@@ -54,9 +54,7 @@ section('his notes of Sat 6 Dec (n-1206-201950) and Mon 14 Dec 2026 (n-1214-2059
 
   // Verify ep 25806 *642 UHP Play on PowerVR D-Series keeps <= 1.40 ppt (sharp) and 1536 child resolution
   {
-    const { ctx, page } = await stepped('k=*642&p=k0-k1-k2&c=&chart=uhp&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_0.761907471_2.0632390126_1.8951462919&dir=mirror&play=1', 'pixel-10-frame', {
-      card: 'PowerVR D-Series DXT-48-1536',
-    });
+    const { ctx, page } = await stepped('k=*642&p=k0-k1-k2&c=&chart=uhp&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_0.761907471_2.0632390126_1.8951462919&dir=mirror&play=1', 'pixel-10-frame');
     const pvr = await page.evaluate(() => {
       const f = window.orbiflow.fluid();
       const fid = window.orbiflow.fidelity.get();

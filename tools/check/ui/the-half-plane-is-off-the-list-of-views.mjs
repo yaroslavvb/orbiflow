@@ -102,12 +102,12 @@ section('his note of Thu 17 Dec 2026, 16:34: the half-plane is off the list of v
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=632&marks=0&print=pebbles');
     await rest(P).catch(() => {});
     const got = [];
-    for (const [sig, count] of [['532', 4], ['*532', 4], ['333', 3], ['22i', 2], ['5.', 2]]) {
+    for (const [sig, count] of [['532', 5], ['*532', 5], ['333', 3], ['22i', 2], ['5.', 2]]) {
       await put(P, sig);
       const l = await listOf(P, false);
       got.push(`${sig} ${l.ids.length}${l.ids.length === count ? '' : ' (was ' + count + ')'}`);
     }
-    ok(got.every((g) => !/was/.test(g)), 'the round and the flat surfaces keep their views: four on a sphere, three on a wallpaper, two on a frieze and on a rosette', `(${got.join(', ')})`);
+    ok(got.every((g) => !/was/.test(g)), 'the round and the flat surfaces keep their views: five on a sphere, Mercator's strip with them since Tue 22 Dec 2026, three on a wallpaper, two on a frieze and on a rosette', `(${got.join(', ')})`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no error on the page', errors.slice(err0, err0 + 3).join(' | '));

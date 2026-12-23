@@ -16,7 +16,7 @@
 
 import { apply3, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
-import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, SCROLL, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
+import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, CLOCK_FAINT, SCROLL, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
 import { BAKE_HALF, SCROLL_FULL_GLSL, bakeSlices, edgeAt, fillScrollTextures, packKinds } from './clocks-ball-gl.js';
 import { unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
@@ -53,7 +53,7 @@ uniform vec3 uAt, uAlong, uAcross;             // the scroll's place in the piec
 uniform float uReach, uGrow;     // its reach; and how much larger than a pixel's own the scale at its scroll's place may be
 uniform sampler2D uScroll;
 uniform vec4 uGround;            // the ground, and 1 where it is laid under the picture; 0 where what is there is to be seen between
-uniform vec4 uFaint;             // an empty scroll: its ink, and how strong it is laid on the ground
+uniform float uFaint;            // how strong a scroll's own ink is laid on the ground where it is empty (clocks.js, CLOCK_FAINT)
 uniform vec3 uTint;              // the ink of the outlines
 uniform float uLineA;            // the outline's strength
 uniform vec2 uBack;              // the exposure's beginning and end, in steps back from now
@@ -146,10 +146,10 @@ void main() {
         float in_ = clamp(0.5 - t.x / one, 0.0, 1.0) - clamp(0.5 - far / one, 0.0, 1.0);
         if (in_ > 0.0) {
           float full = scrollFull(p, ux, uy, vec2(0.0), t.y, kind, uBack.x, uBack.y);
-          vec4 ink = texelFetch(uKind, ivec2(0, kind), 0), faint = uFaint;
+          vec3 ink = texelFetch(uKind, ivec2(0, kind), 0).rgb;
           // (what a front goes by in the exposure is averaged as light, as everything that moves is)
-          if (full <= 0.0) lay(c, faint.rgb, faint.a * in_ * body);
-          else lay(c, full >= 1.0 ? ink.rgb : lightOut(mix(lightIn(mix(uGround.rgb, faint.rgb, faint.a)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
+          if (full <= 0.0) lay(c, ink, uFaint * in_ * body);
+          else lay(c, full >= 1.0 ? ink : lightOut(mix(lightIn(mix(uGround.rgb, ink, uFaint)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
         }
         float most = min(1.0, wide), line = clamp((half_ + 0.5 * one - abs(t.x)) / one, 0.0, most) + clamp((half_ + 0.5 * one - far) / one, 0.0, most);
         lay(c, uTint, uLineA * edge * min(1.0, line));
@@ -158,7 +158,7 @@ void main() {
     if (body < 1.0) {
       // (a round dot in the scroll's place, half its reach across at least; what is left of it as the scroll comes)
       float r = size > 1.2 ? 0.5 * size : 0.6, there = clamp(0.5 + (r - apart(mine, its, s2 / (1.0 + sqrt(1.0 + s2)))) * uDpr, 0.0, 1.0) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
-      if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * (0.25 + 0.75 * texelFetch(uKind, ivec2(4, kind), 0).z));
+      if (there > 0.0) lay(c, texelFetch(uKind, ivec2(0, kind), 0).rgb, there * mix(uFaint, 1.0, texelFetch(uKind, ivec2(4, kind), 0).z));
     }
   }
   if (uMirror.a > 0.0) {
@@ -363,7 +363,7 @@ function createFoldPainter(gl, P) {
     gl.uniform1f(u.uReach, over ? 0 : set.r); gl.uniform1f(u.uGrow, Math.exp((G.chartId === KLEIN_ID ? 1.5 : 1) * set.r));
     // (the inks as clocks-paint.js has them, and their strengths as a canvas keeps them, in 255ths)
     const tint = dark ? INK_DARK : INK_LIGHT;
-    gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform4f(u.uFaint, tint[0], tint[1], tint[2], (dark ? 26 : 23) / 255);
+    gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform1f(u.uFaint, Math.round(255 * CLOCK_FAINT) / 255);
     gl.uniform3fv(u.uTint, tint); gl.uniform1f(u.uLineA, (dark ? 107 : 128) / 255);
     gl.uniform1f(u.uTotal, SCROLL.total); gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi); gl.uniform2f(u.uBack, still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft, 0);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;

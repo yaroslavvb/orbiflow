@@ -49,7 +49,7 @@ section('opening 777, 999 and the other names of cone points (Hub #507): each is
     const { O } = buildUnfoldHyp('h:2.3.7').hyp, B = boost(O.K.verts[O.features.findIndex((f) => f.order === 7)]);
     const ring = Array.from({ length: 720 }, (_, i) => { const a = (i * Math.PI) / 360; return toDisc(apply(B, [Math.sinh(0.25) * Math.cos(a), Math.sinh(0.25) * Math.sin(a), Math.cosh(0.25)])); });
     const { ctx, page: P } = await openBare({ ...contextOf(pickDevices('laptop')[0]), colorScheme: 'light' }, 'k=237&print=jets&theme=light');
-    await P.goto(baseFor() + '#k=237&print=commas&tab=surface&theme=light&unf=1'); await P.reload();
+    await P.goto(baseFor() + '#k=237&print=commas&tab=surface&theme=light&unf=1&sv=figure'); await P.reload();
     const there = await P.waitForFunction(() => { const u = window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state(); return !!u && u.open && u.drawn && u.stop === 'pattern'; }, null, { timeout: 60000 }).then(() => true, () => false);
     await waitFrames(P, 3);
     const at = await P.evaluate((ring) => ring.map((q) => window.orbiflow.unfold.probe([q[0], q[1], 0]).screen), ring);

@@ -77,6 +77,7 @@ export function createIdleSleepController(opts = {}) {
   let wakeCount = 0;
   let cameBackAt = -Infinity;                             // (when the window's focus last woke the page)
   let pressWoke = false;                                  // (the press that is down, or was last, is the one that woke the page)
+  let upAt = null;                                        // (when that press was let go: its click comes right after)
   let lastMoveResetAt = -Infinity;
   let closed = false;
   const cleanups = [];
@@ -175,7 +176,7 @@ export function createIdleSleepController(opts = {}) {
 
   function handleActiveInput(reason) {
     if (closed) return;
-    if (reason === 'pointerdown' || reason === 'keydown') pressWoke = sleeping || now() - cameBackAt < SAME_PRESS_MS;
+    if (reason === 'pointerdown' || reason === 'keydown') { pressWoke = sleeping || now() - cameBackAt < SAME_PRESS_MS; upAt = null; }
     if (sleeping) {
       wake(reason);
       return;
@@ -213,6 +214,7 @@ export function createIdleSleepController(opts = {}) {
   bind(win, 'keydown', () => handleActiveInput('keydown'), passiveCap);
   bind(win, 'touchstart', () => handleActiveInput('touchstart'), passiveCap);
   bind(win, 'input', () => handleActiveInput('input'), passiveCap);
+  for (const type of ['pointerup', 'pointercancel', 'keyup']) bind(win, type, () => { upAt = now(); }, passiveCap);
   bind(win, 'pointermove', handlePointerMove, passiveCap);
 
   if (timeoutMs > 0) arm();
@@ -229,8 +231,11 @@ export function createIdleSleepController(opts = {}) {
 
   return {
     isSleeping: () => sleeping,
-    /** The press that a key hears now is the one that woke the page: what it asks of a motion that only slept is done already. */
-    wokenByPress: () => pressWoke,
+    /**
+     * The press that a key hears now is the one that woke the page: what it asks of a motion that only slept is done already.
+     * (A click with no press of its own, a screen reader's, is none of it: the press that woke the page is over soon after it is let go.)
+     */
+    wokenByPress: () => pressWoke && (upAt === null || now() - upAt < SAME_PRESS_MS),
     isFocused: () => focused,
     pauseNow,
     wake,

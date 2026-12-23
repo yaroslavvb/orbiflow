@@ -65,7 +65,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
     await rest(P);
     const wrong = [], rows = [];
     for (const [hash, short, pants] of [['k=3333&print=quotient', SHORT_IDS, true], ['k=237&print=quotient', SHORT_IDS, true], ['k=*642&print=weave', SHORT_IDS, false], ['k=532&print=clocks', SHORT_IDS, false], ['k=*632&print=jets', SHORT_IDS, false], ['k=22i&print=jets', SHORT_IDS, false], ['k=2222&print=draw', shortIdsWith('draw'), true],
-      ['k=5.&print=jets', ['jets', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'draw'], null], ['k=oo&tab=surface', SHORT_IDS, true], ['k=oo&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
+      ['k=5.&print=jets', ['jets', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'draw'], null], ['k=oo&print=quotient&tab=surface', SHORT_IDS, true], ['k=oo&print=quotient&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
       await P.evaluate((h) => { location.hash = h; }, hash);
       await P.waitForFunction((h) => { const s = window.orbiflow.state(), q = new URLSearchParams(h); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*').replace(/•/g, '.') === q.get('k') && !s.moving && s.main === (q.get('tab') || 'pattern'); }, hash, { timeout: 15000 }).catch(() => null);
       await rest(P);

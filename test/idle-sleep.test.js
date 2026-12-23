@@ -155,6 +155,13 @@ test('the press that wakes the page is told from the next one (n-1220-200335): b
     timers.advanceBy(5); win.emit(events[0]);
     assert.equal(ctrl.wokenByPress(), false, `${name}: the next press, however soon`);
   }
+  // the press is over soon after it is let go: a click that comes with none of its own (a screen reader's) is not that press
+  for (const [down, up] of [['pointerdown', 'pointerup'], ['pointerdown', 'pointercancel'], ['keydown', 'keyup']]) {
+    sleep();
+    win.emit(down); timers.advanceBy(3000); assert.equal(ctrl.wokenByPress(), true, `${down}, held`);
+    win.emit(up); timers.advanceBy(5); assert.equal(ctrl.wokenByPress(), true, `${up}, and its click`);
+    timers.advanceBy(1000); assert.equal(ctrl.wokenByPress(), false, `a second after ${up}`);
+  }
   // the window's focus wakes the page a moment before the click that brought it reaches the page
   sleep();
   win.emit('focus'); timers.advanceBy(40); win.emit('pointerdown');
