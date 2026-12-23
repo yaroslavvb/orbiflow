@@ -8,6 +8,7 @@ import { I3, inv, mul as product } from './hyp.js';
 import { inv3, smooth } from './gl-math.js';
 import { printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
+import { chartGeom, viewRadius } from './chart.js';
 import { SKIN_GLSL } from './skin-shaders.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 
@@ -153,14 +154,20 @@ void smoothStep(inout vec3 qx, inout vec3 qy) {
   vec3 x = qx, y = qy;
   qx = k.x*x + k.y*y; qy = m.x*x + m.y*y;
 }
+float printed = 1.;                     // how much of the pixel the print covers: less where a sheet ends
 // The print as a rule. Once the mesh lies flat, a place is read off where it stands in the picture and not off its corners,
 // so the sheet, its copies and the Pattern's own canvas after them show one picture.
 vec4 skinTile() {
-  if (uSheet && uSkinK > 0. && dot(vPic, vPic) >= 1.) discard;
-  bool flatly = uSheet || uCopies || uFrame.w == 1.;
-  vec3 there = flatly || uFrame.w > 0. ? skinAt(vPic) : vPlace;
+  bool flatly = uSheet || uCopies || uFrame.w == 1., disc = uSheet && uSkinK > 0.;
+  float r = length(vPic), pixel = max(1e-6, length(vec2(dFdx(r), dFdy(r))));
+  if (disc && r > 1. + 3.*pixel) discard;
+  vec3 there = flatly || uFrame.w > 0. ? skinAt(disc ? vPic*min(1., .9999/max(r, 1e-6)) : vPic) : vPlace;
   vec3 q = skinSheet(flatly ? there : mix(vPlace, there, uFrame.w)), qx = dFdx(q), qy = dFdy(q);
-  if (flatly) return skinInk(q, qx, qy);
+  if (flatly) {
+    vec4 c = skinInk(q, qx, qy);
+    if (disc) { c = skinRim(c.rgb, r, pixel); printed = c.a; c.a = 1.; }
+    return c;
+  }
   smoothStep(qx, qy);
   return skinInk(skinSheet(mix(vInside, there, uFrame.w)), qx, qy);
 }
@@ -211,31 +218,33 @@ export function createPrintPass(gl, program, unit) {
       gl.drawElements(gl.TRIANGLES, last.tri.length, gl.UNSIGNED_SHORT, 0);
     },
   };
-  // A mesh dressed for a rule (skin-print.js, skinParts): its triangles by the hexagon they lie in, each part's places told
-  // there. Kept while mesh and rule stand. And where the way of each flat copy begins.
-  const dressed = { m: null, uv: null, rule: null, parts: [], tri: gl.createBuffer(), places: gl.createBuffer() }, landed = { shape: null, rule: null, starts: [] };
-  function dress(m, shape, rule) {
-    if (dressed.uv === m.uv && dressed.rule === rule) return;
-    const { tri, places, parts } = skinParts(rule, m, shape.home);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dressed.tri);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, dressed.places);
-    gl.bufferData(gl.ARRAY_BUFFER, places, gl.STATIC_DRAW);
-    Object.assign(dressed, { uv: m.uv, rule, parts });
-  }
-  function drawDressed(m, shape, wear) {
-    const wide = m.tri.BYTES_PER_ELEMENT;
-    dress(m, shape, wear.rule);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dressed.tri);
-    gl.bindBuffer(gl.ARRAY_BUFFER, dressed.places);
+  // A mesh in parts, its triangles sorted by part, and each part's places told in the frame of the hexagon it lies in: for a
+  // rule (skin-print.js, skinParts), or for a picture that is read off the nearest copies (printed-near.js). It stays on the
+  // card while it is the same one. `tell`: what the program is told of a part before it is drawn.
+  const parted = { made: null, tri: gl.createBuffer(), places: gl.createBuffer() };
+  function drawParts(made, corners, tell) {
+    const wide = made.tri.BYTES_PER_ELEMENT;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, parted.tri);
+    gl.bindBuffer(gl.ARRAY_BUFFER, parted.places);
+    if (parted.made !== made) {
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, made.tri, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, made.places, gl.STATIC_DRAW);
+      parted.made = made;
+    }
     gl.enableVertexAttribArray(3);
-    dressed.parts.forEach(({ first, count, start }, k) => {
-      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * k * (m.uv.length / 2));
-      wear.from(u, start);
-      gl.drawElements(gl.TRIANGLES, count, wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * wide);
+    made.parts.forEach((it, k) => {
+      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 12 * (it.part ?? k) * corners);
+      tell(it);
+      gl.drawElements(gl.TRIANGLES, it.count, wide === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, it.first * wide);
     });
     gl.disableVertexAttribArray(3);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[3]);
+  }
+  /** The mesh dressed for a rule, as long as mesh and rule stand. And (landed) where the way of each flat copy begins. */
+  const dressed = { uv: null, rule: null, made: null }, landed = { shape: null, rule: null, starts: [] };
+  function dress(m, shape, rule) {
+    if (dressed.uv !== m.uv || dressed.rule !== rule) Object.assign(dressed, { uv: m.uv, rule, made: skinParts(rule, m, shape.home) });
+    return dressed.made;
   }
   /** Where the way of the places of copy i begins, told in the flat mesh's own picture: the same for as long as rule and shape stand, wherever the copy is on its way. */
   function landing(shape, rule, i) {
@@ -261,7 +270,10 @@ export function createPrintPass(gl, program, unit) {
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     put(u.uSource, f.read);
     if (f.full) {
-      if (worn) wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
+      if (worn) {
+        wear.from(u, skinStart(wear.rule, product(shape.home ?? I3, undo(f.camera))));
+        if (f.disc) wear.rim(u, viewRadius(chartGeom('disc', w, h, 0, frame.zoom, openW)), px, e);
+      }
       gl.bindVertexArray(null);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
@@ -272,7 +284,13 @@ export function createPrintPass(gl, program, unit) {
     if (!copy) {
       const { r, u: up, e } = printAxes(f, c.q);
       put(u.uAxes, [...r,...up,...e]);
-      if (worn) drawDressed(m, shape, wear); else motion.draw();
+      const corners = m.uv.length / 2;
+      if (worn) drawParts(dress(m, shape, wear.rule), corners, ({ start }) => wear.from(u, start));
+      else if (frame.near) {
+        gl.uniform1i(u.uNear, 1);
+        drawParts(frame.near, corners, ({ at }) => put(u.uSource, product(frame.view, at)));
+        gl.uniform1i(u.uNear, 0);
+      } else motion.draw();
       if (t > 0 && t < 1) {
         motion.frame = f;
         return motion;

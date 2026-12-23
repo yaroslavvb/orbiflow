@@ -20,10 +20,10 @@ import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { apply, inv, det, mul, rot, tx, dist } from '../src/hyp.js';
 import { inv3, det3, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 import { rimRgb } from '../src/chain-gl-geom.js';
-import { themeOf } from '../src/marks.js';
+import { rimInk, themeOf } from '../src/marks.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { torusCell } from '../src/torus-print.js';
-import { SKIN, WIDE, skinPrint, skinInk, skinParts, skinStart, liftOf } from '../src/skin-print.js';
+import { AT, ROWS, SKIN, WIDE, skinPrint, skinInk, skinParts, skinStart, liftOf } from '../src/skin-print.js';
 
 // ---- the painters, in small: which strands lie over a point of the picture
 
@@ -325,4 +325,25 @@ test('the torus: from the tile\'s two coordinates to the plane, wherever the pat
     assert.ok(Math.hypot(back[0] - home[0], back[1] - home[1]) < 1e-9, `${back} for ${home}`);
     assert.equal(hex(skinInk(rule, back)), hex(skinInk(rule, home)));
   }
+});
+
+test('the table of every rule fits the block of uniforms that every card has, on the largest surface the page takes too', () => {
+  assert.throws(() => makeModel('2'.repeat(25)), /24 features at most/);
+  assert.equal(4 * 4 * WIDE * ROWS, 16384);
+  for (const sig of ['2'.repeat(24), 'o'.repeat(12), 'x'.repeat(24), '*'.repeat(24), 'f'.repeat(24), 'oo', 'ooo', '3333', '*642', '632', '532', 'ff', '*2222']) for (const kind of ['quotient', 'pants']) {
+    const r = skinPrint(makeModel(sig), kind);
+    if (sig.length > 20) assert.ok(r && r.rows === 24, `${sig} ${kind}: ${r && r.rows} rows`);
+    if (r) assert.ok(r.rows <= ROWS && r.width === WIDE && r.table.length === 4 * WIDE * r.rows, sig);
+  }
+});
+
+test('a rule knows the ground and the line of the Pattern\'s disc in each theme, and how far its pieces go from their middle', () => {
+  const at = (r, x, y) => Array.from(r.table.slice(4 * (WIDE * y + x), 4 * (WIDE * y + x) + 3)), lin = (h) => rgbToLin(parseHexRgb(h));
+  for (const dark of [true, false]) {
+    const r = skinPrint(makeModel('oo'), 'quotient', { dark });
+    at(r, AT.ground, 1).forEach((v, k) => assert.ok(Math.abs(v - lin(themeOf(dark).ground)[k]) < 1e-6));
+    at(r, AT.rim, 1).forEach((v, k) => assert.ok(Math.abs(v - lin(rimInk(dark))[k]) < 1e-6));
+  }
+  // (as far as the layer that the painters draw: page-scene-reach.js goes by the same number)
+  for (const sig of ['oo', 'ooo', '3333', '222222']) { const m = makeModel(sig); assert.ok(Math.abs(skinPrint(m, 'quotient').reach - Math.max(...subtilingOf(m).map((e) => (e && e.reach) || 0))) < 0.02, sig); }
 });

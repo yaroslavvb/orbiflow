@@ -1,7 +1,8 @@
 // skin-shaders.js — the Quotient and the Pants on the card: the rule of skin-print.js asked for every pixel of the Surface
 // (SKIN_GLSL, whose skinInk is that file's skinInk step for step, by the same names), and what the card is told of it
-// (createSkinWear): the rule's table as a small texture of floats, and a handful of numbers. Which rule is on is one of
-// those numbers, so there is one program for all of them.
+// (createSkinWear): the rule's table as a block of uniforms, and a handful of numbers. Which rule is on is one of those
+// numbers, so there is one program for all of them. (A pixel reads some forty entries of the table: as uniforms, and not from a
+// texture of floats, a turn's six moments take a millisecond of fifteen less on an M4.)
 //
 //   const wear = createSkinWear(gl)
 //   wear.set(rule | null)             the rule that is worn (skinPrint); null: none, and the program reads the picture
@@ -9,18 +10,17 @@
 //   wear.look(u, px, wide)            the program in use is told the rule; px, pixels of the picture being drawn to a CSS
 //                                     pixel; wide, how many times its most a line may be wide
 //   wear.from(u, start)               and where the way of the places drawn next begins (skinStart)
+//   wear.rim(u, sight, px, now)       the rim of the disc that a flat sheet ends at, as the Pattern draws it for a picture
+//                                     seen out to `sight` (now: how much of it there is, 0 to 1)
 //
 // tools/check/ui/the-surface-wears-the-print.mjs reads the shader's pixels against skinInk.
 
-import { SRGB_GLSL, setTexParams } from './gl-utils.js';
+import { SRGB_GLSL, createGlBuffer } from './gl-utils.js';
 import { so21ToPSU } from './vendor/psu.js';
-import { AT, BY, END, LOOK, SKIN, STEPS, WIDE } from './skin-print.js';
-
-/** The table's own unit: the shutter has 0 and 1, the picture 2 (gl3-torus-tile.js). */
-const SKIN_UNIT = 3;
+import { AT, BY, END, LOOK, ROWS, SKIN, STEPS, WIDE } from './skin-print.js';
 
 export const SKIN_GLSL = `
-uniform highp sampler2D uSkinTable;
+layout(std140) uniform SkinTable { highp vec4 uSkinTable[${WIDE * ROWS}]; };
 uniform int uSkin;                    // the rule (skin-print.js, SKIN); 0: none
 uniform float uSkinK;                 // the geometry: 1, 0, -1
 uniform mat3 uSkinFrom, uSkinGroup;   // from the vectors of a picture to the frame the way begins in; from there to the group's triangle
@@ -28,13 +28,14 @@ uniform vec4 uSkinDisc;               // the first of the two again, on the hype
 uniform bool uSkinOver;               // ... that turns it over first
 uniform ivec4 uSkinAt;                // the pair of pants there, whether it is turned over, whether it is the back (+ 2: an odd count of mirrors), mirrors to fold by
 uniform vec2 uSkinPx;                 // pixels to a CSS pixel; how many times its most a line may be wide
+uniform vec4 uSkinRim;                // the disc's rim: from where to where the pieces go into the ground (cosh of the way from the middle), half the line, px, and how much of it there is
 ${SRGB_GLSL}
 // The place, how it changes from pixel to pixel (x, y), and that on a flat surface as it stands; light or deep; how much of
 // the pixel the three inks cover, and the print itself.
 vec3 skP, skX, skY;
 vec2 skFx, skFy;
 float skTone, skEdge, skThin, skInk, skOpen;
-vec4 skT(int x, int y) { return texelFetch(uSkinTable, ivec2(x, y), 0); }
+vec4 skT(int x, int y) { return uSkinTable[${WIDE}*y + x]; }
 /** The vector of a place of the picture: Poincare's disc, the plane, the sphere from its pole. */
 vec3 skinLift(vec2 p) {
   if (uSkinK == 0.) return vec3(p, 1.);
@@ -220,35 +221,35 @@ vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
   c = mix(c, skT(${AT.mirrorInk}, 0).rgb, skThin);
   c = mix(c, skT(${AT.ink}, 0).rgb, skInk);
   return vec4(linToSrgb(c), max(skOpen, max(skEdge, max(skThin, skInk))));
+}
+/** The colour c of a place r from the middle of Poincare's disc, whose rim is at 1, where a pixel is so large: with the ground coming through toward the rim and the line round it, and nothing beyond. */
+vec4 skinRim(vec3 c, float r, float pixel) {
+  float d = (r - 1.)/pixel, line = uSkinRim.w*clamp(uSkinRim.z - abs(d) + .5, 0., 1.);
+  c = mix(c, linToSrgb(skT(${AT.ground}, 1).rgb), uSkinRim.w*smoothstep(uSkinRim.x, uSkinRim.y, (1. + r*r)/max(1e-6, 1. - r*r)));
+  return vec4(mix(c, linToSrgb(skT(${AT.rim}, 1).rgb), line), max(clamp(.5 - d, 0., 1.), line));
 }`;
 
 export function createSkinWear(gl) {
-  let rule = null, tex = null, laid = null;
-  gl.canvas?.addEventListener?.('webglcontextlost', () => { tex = laid = null; });
-  /** The table on its unit: made anew where another rule is worn. */
+  let rule = null, block = null, laid = null;
+  gl.canvas?.addEventListener?.('webglcontextlost', () => { block = laid = null; });
+  /** The table where the program reads it, written anew where another rule is worn. (With none worn the program reads no entry, but a program that has a block and finds no buffer there does not draw.) */
   function lay() {
-    gl.activeTexture(gl.TEXTURE0 + SKIN_UNIT);
-    if (!tex) {
-      tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
-    } else gl.bindTexture(gl.TEXTURE_2D, tex);
-    if (laid !== rule) {
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, WIDE, rule.rows, 0, gl.RGBA, gl.FLOAT, rule.table);
+    block ??= createGlBuffer(gl, gl.UNIFORM_BUFFER, 16 * WIDE * ROWS, gl.DYNAMIC_DRAW);
+    if (rule && laid !== rule) {
+      gl.bindBuffer(gl.UNIFORM_BUFFER, block);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, rule.table);
       laid = rule;
     }
-    gl.activeTexture(gl.TEXTURE0);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, block);
   }
   return {
     get on() { return !!rule; },
     get rule() { return rule; },
     set(next) { rule = next || null; },
     look(u, px = 1, wide = 1) {
-      gl.uniform1i(u.uSkinTable, SKIN_UNIT);
       gl.uniform1i(u.uSkin, rule ? rule.rule : 0);
-      if (!rule) return;
       lay();
+      if (!rule) return;
       gl.uniform1f(u.uSkinK, rule.kappa);
       gl.uniform2f(u.uSkinPx, px, wide);
     },
@@ -260,6 +261,11 @@ export function createSkinWear(gl) {
       const [a, b, c, d, over] = start.disc ??= so21ToPSU(start.M);
       gl.uniform4f(u.uSkinDisc, a, b, c, d);
       gl.uniform1i(u.uSkinOver, over ? 1 : 0);
+    },
+    // (as chain-gl-insts.js, setFadeZUniform, and paint-2d.js, strokeRim, have them)
+    rim(u, sight, px, now) {
+      const far = Math.min(7.4, sight + Math.max(0, rule.reach - 0.65));
+      gl.uniform4f(u.uSkinRim, Math.cosh(far - 0.65), Math.cosh(far - 0.03), 0.65 * px, now);
     },
   };
 }

@@ -32,8 +32,8 @@
 // the plane's unit, and so many CSS pixels at most. Where pieces are smaller than a pixel their light is averaged.
 //
 //   skinPrint(model, kind, { cut, dark })  -> the rule as plain numbers, or null where the layer has none. `key` changes
-//                                             with anything of it; `table` goes to the card as one small texture, WIDE
-//                                             texels to a row
+//                                             with anything of it; `table` goes to the card as a block of uniforms,
+//                                             WIDE entries of four numbers to a row
 //   skinInk(rule, place, look, start)      -> [r, g, b, a], as the page keeps colours: what the shader answers, step for
 //                                             step (skin-shaders.js). look: { dx, dy } how the place changes over one pixel
 //                                             along the screen and up it, `px` pixels to a CSS pixel, `wide` how many times
@@ -58,12 +58,12 @@ import { stripHeight } from './collars-h.js';
 import { modelOf as pillowOf, AREA } from './flat.js';
 import { modelOfEuclid } from './euclid-model.js';
 import { rimRgb } from './chain-gl-geom.js';
-import { themeOf } from './marks.js';
+import { rimInk, themeOf } from './marks.js';
 
 /** The rules by their numbers, as the shader has them. */
 export const SKIN = Object.freeze({ walk: 1, fold: 2, tube: 3, cells: 4 });
-/** How many texels a row of the table has. */
-export const WIDE = 32;
+/** How many entries, of four numbers each, a row of the table has; and how many rows the card holds: a block of uniforms is 16 KB at the least, everywhere. That is thirty pairs of pants, and the page's largest surface has 22. */
+export const WIDE = 32, ROWS = 32;
 /** How many steps a point may take to its hexagon, or into the bigger group's piece. */
 export const STEPS = 48;
 /** What tells light from deep in a hexagon: the mirrors on the way and its own rays or lines; its front from its back; the bigger group's fold. */
@@ -73,8 +73,8 @@ export const END = Object.freeze({ none: 0, cut: 1, mirror: 2, cross: 3, open: 4
 /** The looks of a line, and where the first row has them: half its width on the surface, its width on the screen at most, and its ink (0 the piece's own dark edge, 1 the cuts' ink, 2 a mirror's). */
 export const LOOK = Object.freeze({ none: 0, edge: 1, seam: 2, mirror: 3, cut: 4 });
 const LOOKS = [[EDGE_RIB, EDGE_WMAX, 0, 0], [BOUND_RIB, BOUND_WMAX, 0, 0], [MIRROR_RIB, MIRROR_WMAX, 2, 0], [CUT_RIB, CUT_WMAX, 1, 0]];
-/** Where the first row has the inks that are nobody's own, and the looks. */
-export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27 });
+/** Where the first row has the inks that are nobody's own, and the looks; and the second the ground of the Pattern's picture and the line round its disc. */
+export const AT = Object.freeze({ ink: 24, mean: 25, mirrorInk: 26, looks: 27, ground: 14, rim: 15 });
 
 // ---- the table
 
@@ -97,11 +97,13 @@ function putInks(t, palette, dark, used) {
   t.put(AT.mean, 0, [...mean, 1]);
   t.put(AT.mirrorInk, 0, [...rgbToLin(rimRgb(parseHexRgb(PANTS_INK), edge)), 1]);
   LOOKS.forEach((look, k) => t.put(AT.looks + 1 + k, 0, look));
+  t.put(AT.ground, 1, [...rgbToLin(parseHexRgb(themeOf(dark).ground)), 1]);
+  t.put(AT.rim, 1, [...rgbToLin(parseHexRgb(rimInk(dark))), 1]);
 }
 // pre: from the home frame to the frame the rule begins in (the root hexagon's; the shape a flat surface opened in); at: the
 // pair of pants there, whether the view turns the pattern over, and how many mirrors the group has at a famous shape, into
-// whose triangle pre2 leads from home.
-const ruleOf = (kind, rule, kappa, { exact, rows }, more = {}) => ({ kind, rule, kappa, exact, table: Float32Array.from(exact), rows, width: WIDE, pre: I3, pre2: I3, at: [0, 0, 0], ...more });
+// whose triangle pre2 leads from home. reach: how far a pair of pants goes from its middle.
+const ruleOf = (kind, rule, kappa, { exact, rows }, more = {}) => ({ kind, rule, kappa, exact, table: Float32Array.from(exact), rows, width: WIDE, pre: I3, pre2: I3, at: [0, 0, 0], reach: 0, ...more });
 
 // ---- walk: a hyperbolic surface with pairs of pants
 
@@ -130,6 +132,8 @@ function putHexagons(t, geo, { hue, by, seam, lines, strip }) {
     inner.rays.forEach((n, k) => put(14 + k, [...n, 0]));
   });
 }
+/** How far the hexagons go from their middles. */
+const reachOf = (geo) => Math.acosh(Math.max(1, ...geo.hex.flatMap((H, y) => (H.flat ? [] : H.verts.map((v) => apply(geo.Ci[y], v)[2])))));
 /** A line through a hexagon's middle by its direction there (in the coordinates Ci has the middle at the origin of): positive to the left of it. */
 const rayAcross = (Ci, [x, y]) => [Ci[3] * x - Ci[0] * y, Ci[4] * x - Ci[1] * y, Ci[5] * x - Ci[2] * y];
 const NO_LINES = () => ({ rays: [], full: false });
@@ -152,7 +156,7 @@ function quotientWalk(model, dark) {
   const t = newTable(2 + P);
   putInks(t, QUOTIENT_PALETTE, dark, [...new Set(hue.filter((_, y) => !geo.hex[y].flat || strip))]);
   putHexagons(t, geo, { hue, by: () => (famous ? BY.fold : BY.flips), seam: famous || strip ? LOOK.edge : LOOK.seam, lines, strip });
-  const more = { at: [st.root, det(st.view) < 0 ? 1 : 0, famous ? 3 : 0] };
+  const more = { at: [st.root, det(st.view) < 0 ? 1 : 0, famous ? 3 : 0], reach: reachOf(geo) };
   if (famous) {
     famous.tri.normals.forEach((n, k) => t.put(k, 1, [...J(n), LOOK.edge]));
     more.pre2 = mul(inv(famous.F), mul(inv(geo.M[famous.root]), st.view));
@@ -167,7 +171,7 @@ function pantsWalk(model, cut, dark) {
   putInks(t, PANTS_PALETTE, dark, [...new Set(hue)]);
   // (a front and a back in two tones, but where the back is the front in a mirror of the surface: pants-print.js, toned)
   putHexagons(t, geo, { hue, by: (y) => (!st.mirrorDouble && !inCollar(st.pants[y]) ? BY.side : -1), seam: st.mirrorDouble === 'poly' ? LOOK.mirror : LOOK.none, lines: NO_LINES, strip: 0 });
-  return ruleOf('pants', SKIN.walk, 1, t, { at: [st.root, 0, 0], pre: made ? mul(inv(st.view), own.view) : I3 });
+  return ruleOf('pants', SKIN.walk, 1, t, { at: [st.root, 0, 0], reach: reachOf(geo), pre: made ? mul(inv(st.view), own.view) : I3 });
 }
 
 // ---- fold: a flat surface or a round one
@@ -197,7 +201,7 @@ function flatFold(model, dark) {
   t.put(13, 1, g.A);                                                   // (and from there to the plane as it stands: a line is so wide on that)
   return ruleOf('quotient', SKIN.fold, 0, t, { pre: [d * k, -b * k, 0, -c * k, a * k, 0, 0, 0, 1], at: [0, flips(model), 0] });
 }
-/** Two translations v, w and their inverse, from the texel x of the second row on: with these a far place is brought near before it is folded. (A frieze has one.) */
+/** Two translations v, w and their inverse, from the entry x of the second row on: with these a far place is brought near before it is folded. (A frieze has one.) */
 function putLattice(t, x, v, w) {
   if (!w) { const q = v[0] * v[0] + v[1] * v[1]; t.put(x, 1, [v[0] / q, v[1] / q, 0, 0]); t.put(x + 1, 1, [v[0], v[1], 0, 0]); return; }
   const k = 1 / (v[0] * w[1] - v[1] * w[0]);
