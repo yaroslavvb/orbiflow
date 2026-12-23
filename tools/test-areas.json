@@ -670,6 +670,7 @@
   "noPage": [
     "**/*.md",
     "docs/**",
+    "mini/**",
     "tenet/**",
     "test/**",
     "collector/**",
