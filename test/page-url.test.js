@@ -146,6 +146,18 @@ test('the telemetry is told the address of what is on the screen, written or not
   assert.equal(url.addressNow(), page.layout.addrLast);
 }));
 
+test('the telemetry\'s question does not have a slider\'s figure made before its time', () => pageAt(({ page, url, written, go, change }) => {
+  change(); url.touch();
+  page.figure.layoutStale = true;
+  const last = page.layout.addrLast;
+  assert.equal(url.addressNow(), last);
+  assert.equal(written.length, 0);
+  page.figure.layoutStale = false;
+  assert.notEqual(url.addressNow(), last);
+  go(600);
+  assert.equal(url.addressNow(), page.layout.addrLast);
+}));
+
 test('the page\'s script takes its own element out of the document before it does anything else', () => {
   const page = fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
   assert.match(page, /<script>document\.currentScript\?\.remove\(\);\/\*__INLINE_JS__\*\/<\/script>/);

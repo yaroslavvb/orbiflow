@@ -78,7 +78,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function flush() { if (page.view.m) write(); }
   const waits = () => addrTimer !== 0;
   function addressNow() {
-    if (waits()) { try { return fullAddress(); } catch { /* then the one last written */ } }
+    // (a slider in motion leaves the figure's layout for later, page-cuts.js: it is not made for this)
+    if (waits() && !page.figure.layoutStale) { try { return fullAddress(); } catch { /* then the one last written */ } }
     return page.layout.addrLast;
   }
   function write() {
