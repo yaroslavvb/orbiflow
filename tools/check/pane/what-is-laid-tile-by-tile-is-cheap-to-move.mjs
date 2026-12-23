@@ -60,9 +60,11 @@ section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the 
     // (its tiles' places alone are sent: 36 bytes each)
     if (!(got.draws > 3 && got.draws <= mostDraws && got.corners <= mostCorners && got.made === 0 && got.sent < 1 && got.by.length === 1 && got.by[0] === 'chain-gl' && got.many === 14)) bad.push(said);
     // the hand stops, stays and lets go: nothing in the picture changes by itself from there on
-    const stop = await page.evaluate(() => window.__drive.stop());
+    const stop = await page.evaluate(async () => { const s = await window.__drive.stop(), { o } = window.__ink.grab(); let lit = 0; for (let i = 0; i < o.length; i += 300) if (o[i] + o[i + 1] + o[i + 2] > 0.1) lit++; return { ...s, lit: lit / (o.length / 300) }; });
     stops.push(`${name}: ${stop.eye.max.toFixed(1)}`);
-    if (!(stop.eye.max <= 4)) left.push(`${name}: a cell changed by ${stop.eye.max.toFixed(1)} of 255, ${stop.cells} by more than 4`);
+    // (and the picture was there to be read)
+    if (!(stop.lit > 0.2)) left.push(`${name}: ${(100 * stop.lit).toFixed(0)} % of the pane has a picture`);
+    if (!(stop.eye.max <= 4)) left.push(`${name}: the colour of a cell changed by ${stop.eye.max.toFixed(1)} in CIELAB, of ${stop.cells} by more than 4`);
     if (hash === KLEIN) {
       await page.evaluate(async (h) => { location.hash = h; await window.__step.breathe(); await window.__step.frames(60); }, KLEIN);
       // The lines between the pieces: a row or a column crosses from one large piece to the next, its other shade, and between
@@ -88,8 +90,23 @@ section('his notes of 19 and 22 Dec 2026 ("I\'m looking at Klein Quartic in the 
     }
     await ctx.close();
   }
+  // zoomed in past 16 (the deep camera): the picture is pieces and lines there too. (Until then the pieces were taken for lying
+  // beyond the scene's end, and it was bare ground with the lines on it)
+  const deep = [];
+  for (const [name, hash] of [['Klein\'s shape at 40', `${KLEIN}&z=40`], ['∗842 at 40', 'k=*842&print=quotient&marks=0&z=40'], ['23∞ at 30', 'k=23i&print=quotient&marks=0&z=30&v=0_1.2_0.3_0.4'], ['oooo in Klein\'s chart at 24', 'k=oooo&print=quotient&chart=klein&marks=0&z=24']]) {
+    const { ctx, page } = await stepped(hash, 'ipad-chrome');
+    deep.push([name, ...await page.evaluate(() => {
+      // (a shot lays the pane's canvases on white; and the dark theme's own ground)
+      const d = window.orbiflow.shot().data;
+      let n = 0, bare = 0;
+      for (let i = 0; i < d.length; i += 4 * 97) { n++; if ([[255, 255, 255], [19, 19, 23]].some((g) => Math.abs(d[i] - g[0]) + Math.abs(d[i + 1] - g[1]) + Math.abs(d[i + 2] - g[2]) < 14)) bare++; }
+      return [bare / n, window.orbiflow.state().zoom];
+    })]);
+    await ctx.close();
+  }
+  ok(deep.every(([, bare, zoom]) => bare < 0.02 && zoom > 16), 'zoomed in past 16 the picture is pieces with lines between them, and no bare ground', `(${deep.map(([name, bare, zoom]) => `${name}: ${(100 * bare).toFixed(1)} % ground at ${Math.round(zoom)}`).join('; ')})`);
   ok(!bad.length, `a moving frame of what is laid tile by tile: a few draws, a few million corners, nothing made on the card, the places of the tiles sent and no more, and every picture of the drag drawn anew (${VIEWS.length} views: his three; the most tiles; a cusp in the half-plane; the band; an open end; the Pants)`, bad.length ? bad.join(' | ') : `(${rows.join('; ')})`);
-  ok(!left.length, 'the picture a hand leaves is the picture it had: from the moment it stops no cell changes by more than 4 levels of 255', left.length ? left.join(' | ') : `(the most that a cell changed: ${stops.join('; ')})`);
+  ok(!left.length, 'the picture a hand leaves is the picture it had: from the moment it stops no cell of 8 px changes its colour by more than 4 in CIELAB, where 2 is just seen', left.length ? left.join(' | ') : `(the most that a cell changed: ${stops.join('; ')})`);
   ok(klein && klein.crossed > 300 && klein.bare === 0, 'at Klein\'s shape a line runs between every two pieces of one pair of pants: where a row or a column goes from one large piece to the next there is something darker than both between them', klein ? `(${klein.crossed} crossings, ${klein.bare} of them with no line)` : '');
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);

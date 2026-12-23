@@ -24,13 +24,14 @@ const slide = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, M
 
 /** A context that draws nothing and counts, and the painter's own things as chain-gl.js hands them over. */
 function card() {
-  const gl = createProxyMockGl(), did = { made: 0, meshes: 0, places: [], draws: [] }, u = new Proxy({}, { get: (_t, k) => k });
+  const gl = createProxyMockGl(), did = { made: 0, places: [], draws: [], fade: null }, u = new Proxy({}, { get: (_t, k) => k });
   let bound = null, prog = null;
   Object.assign(gl, {
     createBuffer: () => { did.made++; return { made: did.made }; },
     bindBuffer: (what, b) => { if (what === gl.ARRAY_BUFFER) bound = b; },
     bufferSubData: (_w, _o, v) => { if (bound === ctx.sheetInstVbo) did.places.push(v.length / 9); },
     useProgram: (p) => { prog = p; },
+    uniform2f: (u, x, y) => { if (u === 'uFadeZ') did.fade = [x, y]; },
     drawElementsInstanced: (_m, many, _t, from, n) => did.draws.push({ prog, many, from, n }),
   });
   const ctx = {
@@ -136,6 +137,16 @@ test('zoomed in past 16 a copy is as fine as it is large there, a tile that runs
       }
     }
   }
+});
+
+test('the pieces fade toward the end of a walked scene, and not in a window deep in a zoom: until 22 Dec 2026 it was bare ground there, with the lines on it', () => {
+  const m = makeModel('*842'), collar = subtilingOf(m), W = 1212, H = 1082, { deep, T_enter } = enterDeepFromChart(chartGeom('disc', W, H), W, H, Math.log(40)), sheets = createTileSheets(), { ctx, did } = card();
+  const f = frameOf(m, collar, { V: mul(T_enter, slide(1.1)) });
+  sheets.draw(ctx, { ...f, sceneR: 6 });
+  assert.ok(did.fade[1] > did.fade[0] && did.fade[0] > 100, `${did.fade}`);
+  did.fade = null;
+  sheets.draw(ctx, { ...f, sceneR: 6, G: chartGeom('disc', W, H, 0, 40, W, 0, 0, deep) });
+  assert.deepEqual(did.fade, [0, 0]);
 });
 
 test('a layer that is not laid by tiles, one with a strand that is no part of a sheet, the plane, and a card without the programs are left to the painter there was', () => {
