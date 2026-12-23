@@ -17,6 +17,10 @@ import {
   cornerRadius, viewRadius, sightOf, funnelView, radialCurve, radialLineSeen, radialScaleAtPx, radialSeen,
 } from '../src/chart.js';
 import { RADIAL_ID } from '../src/chart-ids.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { areaOfState } from '../src/tree.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 const W = 1000, H = 800;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
@@ -319,6 +323,43 @@ test('how far the picture goes: its corner, its scene, a band\'s sight, a cusp a
     assert.ok(out[2] > 30 && out[0] === 0 && out[1] === 1, chart + ': a funnel whose cuff is near is shown, with its levels');
     if (radialEnds(k)) { funnelView(G, [Math.cosh(a + 1), 0, -Math.sinh(a + 1)], G.Rpx, out); assert.deepEqual([out[0], out[2]], [1, 0], chart + ': one beyond the rim is not'); }
   });
+});
+
+// His note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc: "I'm seeing pops happening when I scroll, so I think it
+// switches between the regular view and the approximate view, and there's something about approximation that changes the
+// intensity." One of the three causes was the walk of the copies (page-scene-reach.js): it ended at the view's rim, so that
+// the painters let the copies go over the last 0.65 inside it (chain-gl-insts.js, setFadeZUniform), and a moving picture's
+// ended where a tile is 5 px wide, a resting one's where it is 3.
+test('n-1222-125955: a radial view\'s copies are walked as far at rest as under a hand, out to its rim and as much further as a cell reaches; and none is let go in the picture while its tile is wider than 5 px', () => {
+  const TILE = 3, SIGS = ['*642', '*2223', '23i', '3333', 'o2', 'oo', 'oooooo', 'of', 'fff', 'ff', '22f', '2*33', 'o×'];
+  let whole = 0, cut = 0;
+  for (const { viewport: { width, height } } of DEVICES) for (const sig of SIGS) {
+    const m = makeModel(parseSignature(sig)), area = areaOfState(m.st); resetRadialParams(); startRadialParams(area);
+    for (const chart of RADIAL_CHARTS) for (const zoom of [1, 3]) for (const [print, reach] of [['chain', 1.1], ['drops', 0.9], ['quotient', 0]]) {
+      const Gz = chartGeom(chart, width, height, 0, zoom), rim = Math.min(radialSeen(Gz), cornerRadius(Gz)), what = `${sig} ${chart} ${print} at zoom ${zoom} on ${width} by ${height}`;
+      const collar = Object.assign([{ reach }], { byTile: print === 'quotient' });
+      const page = { view: { m, chartKind: chart }, print: { kind: print, size: [0.6], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const disc = { Rpx: () => Gz.Rpx, cornerAt: () => cornerRadius(Gz), radius: () => viewRadius(Gz), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width, height }) };
+      const no = () => false, R = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => print === 'chain', figured: (p) => p === 'drops', marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null });
+      const walk = (more) => R.walkOf({ m, disc, preRaw: null, sliding: false, moving: false, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false }, ...more });
+      const rest = walk({}), hand = walk({ moving: true, lodGov: { jsEma: 9, lod: 1, hasDir: true, ux: 1, uy: 0 }, governor: { tier: 2 } }), slider = walk({ moving: true, sliding: true, lodGov: { jsEma: 9, lod: 1, hasDir: false }, governor: { tier: 2 } });
+      const told = (w) => [w.rBase, w.rFade, w.scaleCull.kMin, w.scaleCull.segKMin, w.scaleCull.zOf(w.scaleCull.kMin), w.dirCull];
+      assert.deepEqual(told(hand), told(rest), `${what}: a hand's walk is the walk at rest`);
+      assert.deepEqual(told(slider), told(rest), `${what}: and a slider's`);
+      assert.equal(rest.rBase, R.sceneRadius(), `${what}: the list of what is printed goes as far`);
+      // (how wide a tile is across the radius, by its own size: the check's own reading of the rule)
+      const wide = (rho) => Gz.Rpx * radialAcross(Gz.rk, Gz.ra, rho) * Math.sqrt(Math.max(0.05, area || 400)), goes = rest.rFade - 0.65;   // (ff and 22f have no area: their copies stand in a row, as far as it goes)
+      assert.ok(goes >= rim - 1e-6 || wide(goes) < 5.01, `${what}: the copies are let go from ${goes.toFixed(2)} on, where a tile is ${wide(goes).toFixed(1)} px wide, and the picture goes to ${rim.toFixed(2)}`);
+      const need = rim + Math.max(print === 'drops' ? 0.83 * 0.6 : 0, reach);
+      assert.ok(rest.rBase >= need || wide(rest.rBase - 0.15) < TILE + 0.01 || rest.rBase > 9.7, `${what}: the walk goes to ${rest.rBase.toFixed(2)}, a cell that shows may be listed ${need.toFixed(2)} out`);
+      if (goes >= rim) whole++; else cut++;
+    }
+  }
+  resetRadialParams();
+  assert.ok(whole > 200 && cut > 200, `both kinds were met: ${whole} views whole to their rim, ${cut} that end where a tile gives out`);
+  // his own view: o2 in the log-radial disc on his laptop. (The walk ended at 2.55 and the copies went out from 1.9 on, 0.87 of the radius)
+  const m = makeModel(parseSignature('o2')); startRadialParams(areaOfState(m.st)); const G = chartGeom('log', 1572, 934), rim = radialSeen(G); resetRadialParams();
+  assert.ok(Math.abs(rim - 2.4) < 0.01, `o2's log-radial view ends at ${rim}`);
 });
 
 test('projectInto writes into the array it is handed and allocates nothing of its own', () => {

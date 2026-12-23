@@ -298,7 +298,7 @@ export function createPageDraw2Plane(deps, {
       rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
       motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
       lod: drawPlan.lod,
-      drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rBase || 0,
+      drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rFade || 0,
       ...(omitGen ? { omitGen } : null),
       onGeneratorDraw: fluidyPrint && marksOn() ? onGeneratorDraw : null,
       // Only a moving print whose own camera shutter ran needs a second,
@@ -333,7 +333,7 @@ export function createPageDraw2Plane(deps, {
     const sc = page.pane.sc;
     recordConesTiming(sc, t1);
     if (redraw.makeMarkUnits) makeMarkUnits(f, look.extraCorners, sc);
-    disc.draw({ ...drawOpts, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rBase || 0, useDomainGL: redraw.useDomainGL });
+    disc.draw({ ...drawOpts, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rFade || 0, useDomainGL: redraw.useDomainGL });
     return { sc, seedTags: redraw.seedTags };
   }
 
