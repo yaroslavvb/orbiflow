@@ -648,7 +648,7 @@ export function buildUnfoldSph(key, { bare = false } = {}) {
     hyp: { geo: 's', round: true, globe: { centre: [0, 0, -1], radius: 1, mid: [0, 0, 1], verts: K.verts.filter((v, i) => K.orders[i] >= 2) }, W, flat: null, map: mapUnfoldSph, own: { tilingOf: tilingOfSph, mapTiling: mapTilingSph, tilingLines: tilingLinesSph, wordsAt: wordsAtSph, frameOverPattern: frameOverPatternSph } },
   };
   if (def.cross) { scene.hyp.placeOn = placeProjective; scene.seenTop = 1; }
-  return initHypScene(scene, mapUnfoldSph);
+  return bare ? scene : initHypScene(scene, mapUnfoldSph);
 }
 
 /** The scene at t (1 the surface, 0 the flat tile): what unfold-hyp.js's mapUnfoldHyp fills. */

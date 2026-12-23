@@ -134,18 +134,10 @@ function lit({ pos, tri }, c, flat) {
 }
 
 const meshes = new Map(), folds = new Map();
+/** The mesh of a flat or a round surface's sheet, kept. */
+const meshOf = (sheet, at) => meshes.get(at) || keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (in the plane's own unit): a line of a print bends with the map, and is drawn by straight pieces as long as the edges. */
 const LONGEST = 0.2;
-/** The mesh of a surface's sheet, kept: on a hyperbolic surface cut by its map as the surface is first met (`map`), and the same at every Length and Twist after. */
-function meshOf(sheet, at, map = null) {
-  if (meshes.has(at)) return meshes.get(at);
-  if (sheet.home.kind !== 'H') return keep(meshes, at, { tile: sheet.scene.M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(sheet.scene.M.tri) : Uint16Array.from(sheet.scene.M.tri) }, sheet.centre, sheet.home.kind === 'E') });
-  const cutting = createSheet(sheet.scene, sheet.pos);
-  cutting.cut(map.lines);
-  cutting.refine(map.place, LONGEST);
-  const cut = cutting.done();
-  return keep(meshes, at, { ...cut, ...lit(cut, sheet.centre, false) });
-}
 
 /**
  * The places of the sheet's points in the pattern: { mesh: { pos, norm, uv, tri, tile, fade }, home, sheet }; `home` carries a place of the mesh's flat picture (uv), as
@@ -157,17 +149,28 @@ const placed = {
     const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model, cuts = foundKeyOf(model, key);
     const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && a.f !== undefined && f.f === a.f ? 1 : 0; };
     // (which end goes on which is settled once, for a surface cut as it is at home by its shape there, else by the first shape asked for)
-    const first = () => skinMap(foundKeyOf(sheet.home, key) === cuts ? sheet.home : m, sheet.scene, prefer, folds.get(cuts) || null);
+    const from = foundKeyOf(sheet.home, key) === cuts ? sheet.home : m, first = () => skinMap(from, sheet.scene, prefer, folds.get(cuts) || null);
     if (!folds.has(cuts)) { const f = first(); folds.set(cuts, f && f.fit); }
     const as = folds.get(cuts), map = as && skinMap(m, sheet.scene, prefer, as);
     if (!map) return null;
-    const mesh = meshes.get(cuts) || meshOf(sheet, cuts, first()), n = mesh.piece.length, P = new Float64Array(3 * n), u = [0, 0, 0], p = [0, 0, 0];
-    for (let i = 0; i < n; i++) {
+    // The mesh, kept: cut by the surface's map as it is first met, and the same at every Length and Twist after. That map has told where most of the
+    // points go by the time it is cut; where the surface has that shape now, only the rest are asked for.
+    let mesh = meshes.get(cuts), told = [];
+    if (!mesh) {
+      const by = first(), cutting = createSheet(sheet.scene, sheet.pos);
+      cutting.cut(by.lines);
+      const P = cutting.refine(by.place, LONGEST), cut = cutting.done();
+      mesh = keep(meshes, cuts, { ...cut, ...lit(cut, sheet.centre, false) });
+      if (shapeKeyOf(from, key) === shapeKeyOf(m, key)) told = P;
+    }
+    const n = mesh.piece.length, P = new Float64Array(3 * n), u = [0, 0, 0], p = [0, 0, 0];
+    P.set(told);
+    for (let i = told.length / 3; i < n; i++) {
       for (let k = 0; k < 3; k++) u[k] = mesh.U[3 * i + k];
       map.place(u, mesh.piece[i], p);
-      if (!Number.isFinite(p[0] + p[1] + p[2])) return null;
       for (let k = 0; k < 3; k++) P[3 * i + k] = p[k];
     }
+    if (!P.every(Number.isFinite)) return null;
     const W = toOrigin(middleOf(P)), uv = new Float32Array(2 * n);
     let far = 1;
     for (let i = 0; i < n; i++) {

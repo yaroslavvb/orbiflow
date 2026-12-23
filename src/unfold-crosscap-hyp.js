@@ -348,7 +348,7 @@ export function buildUnfoldCrosscapHyp(key, { bare = false } = {}) {
       meshOf: W.meshOf,
     },
   };
-  return initHypScene(scene, mapUnfoldCrosscapHyp);
+  return bare ? scene : initHypScene(scene, mapUnfoldCrosscapHyp);
 }
 
 export function mapUnfoldCrosscapHyp(scene, t) {

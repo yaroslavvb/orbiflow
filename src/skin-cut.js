@@ -81,7 +81,10 @@ export function createSheet(scene, pos) {
         });
       }
     },
-    /** Halve every edge that the map draws out to more than `limit`, in the plane's own unit; twice over at the most. place(u, leaf, out): the map (skin-map.js). */
+    /**
+     * Halve every edge that the map draws out to more than `limit`, in the plane's own unit; twice over at the most. place(u, leaf, out): the map (skin-map.js).
+     * -> where it has put the sheet's points so far, three numbers to each: all of them but the last round's.
+     */
     refine(place, limit) {
       const u = [0, 0, 0], p = [0, 0, 0], q = [0, 0, 0];
       // (how long an edge is, its chord says without a logarithm; where that is as good as at the limit, the length itself is asked)
@@ -111,6 +114,7 @@ export function createSheet(scene, pos) {
           else split(c, a, b, ca, ab, add);
         });
       }
+      return P.subarray(0, 3 * had);
     },
     /** The sheet as it is now: { U, piece, pos, tile (each point in the tile's flat picture), tri, fade }. */
     done() {

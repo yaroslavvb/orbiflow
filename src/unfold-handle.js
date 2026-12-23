@@ -198,7 +198,7 @@ export function buildUnfoldBook(key, opts = {}) {
   return W ? buildBookScene(W, key, opts) : null;
 }
 
-function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } = {}) {
+function buildBookScene(W, key, { bare = false, chart = 'disc', fine = 1 } = {}) {
   const hypChart = chart === 'klein' ? 'klein' : 'disc';
   const xyOf = (x, y) => { if (hypChart !== 'klein') return [x, y]; const k = 2 / (1 + x * x + y * y); return [x * k, y * k]; };
   const { D, O, cell } = W, k = cell.k;
@@ -237,7 +237,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } =
   let corner = W.parts.cones.length;
   W.sides.forEach((s, i) => { if (s.cornerOrder) mark(i, s.cornerOrder, corner++, true); });
   let print = null;
-  if (bakePrint) {
+  if (!bare) {
     try { print = bakePrintOf(W, bakeDiscSize(D), mesh.fade ? mesh.uv : null); } catch { print = null; }
   }
   const c = W.crosses.length;
@@ -272,7 +272,7 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } =
       meshOf: (density) => tileMesh(W, Math.max(1, Math.round(density)), Math.max(4, 2 * Math.round(density))),
     },
   };
-  return initHypScene(scene, mapUnfoldHandle);
+  return bare ? scene : initHypScene(scene, mapUnfoldHandle);
 }
 
 function doubleLines(W, state, axes) {
