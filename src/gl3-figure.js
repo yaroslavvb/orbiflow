@@ -226,9 +226,14 @@ export function createFigureMesh() {
     }
     let nn = t.a.front;
     for (let i = 0; i < n; i++) { const d = dot(nn, T[i]); nn = norm([nn[0] - T[i][0] * d, nn[1] - T[i][1] * d, nn[2] - T[i][2] * d]); N.push(nn); }
-    const t0 = T[0], n0 = N[0], b0 = cross(t0, n0);
-    const e1 = Math.abs(t0[2]) < 0.9 ? norm([t0[1], -t0[0], 0]) : norm([0, t0[2], -t0[1]]);
-    const phi0 = Math.atan2(dot(e1, b0), dot(e1, n0));
+    /** The turn from the frame at the point i of the path to the sectors of the neck there, whose mesh the tube's first ring lies on. */
+    const turnAt = (i) => {
+      const [x, y, z] = T[i], e1 = Math.abs(z) < 0.9 ? norm([y, -x, 0]) : norm([0, z, -y]);
+      return Math.atan2(dot(e1, cross(T[i], N[i])), dot(e1, N[i]));
+    };
+    // (an arch lies in a plane, and brings its frame to the far neck as the near one has it; a hoop does not, and the line of the
+    // cut stood in scallops there: the half on that side is turned by what is left, less than a sector)
+    const phi0 = turnAt(0), sector = (2 * Math.PI) / SECT, off = turnAt(n - 1) - phi0, left = off - sector * Math.round(off / sector);
     const at = (sArc) => {
       if (sArc <= 0) {
         const tg = T[0], nv = N[0], bv = cross(tg, nv);
@@ -248,11 +253,11 @@ export function createFigureMesh() {
       nv = norm([nv[0] - tg[0] * d, nv[1] - tg[1] * d, nv[2] - tg[2] * d]);
       return { c, tg, nv, bv: cross(tg, nv) };
     };
-    const half = (from, to, key, piece) => {
+    const half = (from, to, key, piece, phi) => {
       // rings from the port (s = from) to the waist's rim (s = to); t = 0 at the rim, where the ink is
       const K = HALF_K, sel = chosen(deco, key), col = sel ? th.hi : th.ink, line = [];
       const { cs: csTab, sn: snTab } = sectorTable(SECT);
-      const cp = Math.cos(phi0), sp = Math.sin(phi0);
+      const cp = Math.cos(phi), sp = Math.sin(phi);
       const c0 = col[0], c1 = col[1], c2 = col[2];
       room((K + 1) * SECT, K * SECT * 6);
       const base = pn;
@@ -278,7 +283,7 @@ export function createFigureMesh() {
       tubeLines.push({ key, line, rho, piece });
       return sel;
     };
-    const mid = total / 2, selA = half(-TUCK, mid - GAPH, t.a.key, t.a.piece), selB = half(total + TUCK, mid + GAPH, t.b.key, t.b.piece);
+    const mid = total / 2, selA = half(-TUCK, mid - GAPH, t.a.key, t.a.piece, phi0), selB = half(total + TUCK, mid + GAPH, t.b.key, t.b.piece, Math.abs(left) < 1e-6 ? phi0 : phi0 + left);
     const ra = at(mid - GAPH), rb = at(mid + GAPH), ang = -2 * Math.PI * t.tw, ca = Math.cos(ang), sa = Math.sin(ang);
     // The handle's Twist: one thin line along the tube, from end to end, that goes round the tube by the twist on its
     // way, so it lies a little aslant, as the cut does on the torus of The twist of o; straight at Twist 0. It is there

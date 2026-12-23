@@ -45,7 +45,7 @@ test('the closed strip has a smooth seam, two circular rims and the actual ratio
 test('the sheet keeps its world coordinates through the bend and meets the first flat camera', () => {
   for (const { m } of strips()) for (const suffix of ['', '_f']) {
     applyViewEuclid(m.st, '35_-72_1.9' + suffix);
-    const { mesh, camera } = createCylinder(m), first = camera(0);
+    const { mesh, camera, turn } = createCylinder(m), first = camera(0);
     const ink = mesh.at(1).uv.slice();
     for (const t of [1, 0.65, 0.25, 1e-10, 0, 0.5]) {
       const { pos, uv, norm, tri } = mesh.at(t);
@@ -55,8 +55,9 @@ test('the sheet keeps its world coordinates through the bend and meets the first
         close(Math.hypot(norm[j], norm[j + 1], norm[j + 2]), 1);
         if (t > 1e-10) continue;
         const [x, y] = apply(first, [uv[k], uv[k + 1], 1]);
-        assert.ok(Math.max(Math.abs(x), Math.abs(y)) <= 0.820001);
-        close(pos[j], x); close(pos[j + 1], y); close(pos[j + 2], 0);
+        assert.ok(Math.hypot(x, y) <= 1.000001 && Math.max(Math.abs(pos[j]), Math.abs(pos[j + 1])) <= 0.820001);
+        // (the sheet is turned in the picture as the strip will lie in the pattern: printed-unfold.js)
+        close(Math.cos(turn) * pos[j] - Math.sin(turn) * pos[j + 1], x); close(Math.sin(turn) * pos[j] + Math.cos(turn) * pos[j + 1], y); close(pos[j + 2], 0);
         close(norm[j + 2], 1);
       }
       for (let j = 0; j < tri.length; j += 3) {
@@ -111,7 +112,7 @@ test('copies open from the mirrors, slide by one period and cover each grid cell
   }
 });
 
-test('saved pans and turns wait for the full plane, including reflected views', () => {
+test('a saved pan waits for the full plane, and the strip lies turned as saved from the first, including reflected views', () => {
   assert.equal(createCylinder(makeModel('o')), null);
   for (const { m, L, h } of strips()) for (const suffix of ['', '_f']) {
     applyViewEuclid(m.st, '35_-72_1.9' + suffix);
@@ -121,6 +122,7 @@ test('saved pans and turns wait for the full plane, including reflected views', 
       assert.ok(det(g) * det(view) > 0);
       close(g[0] * g[1] + g[3] * g[4], 0);
       close(Math.hypot(g[0], g[3]), Math.hypot(g[1], g[4]));
+      close(Math.atan2(g[3], g[0]), Math.atan2(view[3], view[0]));
       if (t <= 0.8) {
         const [x, y] = apply(g, [L / 2, h / 2, 1]);
         close(x, 0); close(y, 0);

@@ -138,8 +138,11 @@ function buildFlatPolygon(domain, patMat) {
   return { uv, tri };
 }
 
-/** Build the printed unfolding mesh, tiling copies, and camera for 632, 442, 333, or 2222. */
-export function createPillow(model) {
+/**
+ * Build the printed unfolding mesh, tiling copies, and camera for 632, 442, 333, or 2222. near(V, motions, middle, stand): the copy of
+ * the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own.
+ */
+export function createPillow(model, near = (V) => V) {
   const key = model.euclid ? model.st.key : '2222';
   const view = model.st.view;
   const figView = key === '2222'
@@ -254,18 +257,8 @@ export function createPillow(model) {
   }
   const seedX = 0.5 * (foldX0 + foldX1), seedY = 0.5 * (foldY0 + foldY1);
   const foldHalf = Math.max(0.5 * (foldX1 - foldX0), 0.5 * (foldY1 - foldY0));
-  // Bound the Folding-space preimage of [-3, 3]^2 in spread screen coordinates.
-  let hwFold = 0, hhFold = 0;
-  for (const sx of [-3, 3]) {
-    for (const sy of [-3, 3]) {
-      const px = (c0 * sx + s0 * sy) / spread;
-      const py = (-s0 * sx + c0 * sy) / spread;
-      const fx = patInv[0] * px + patInv[1] * py;
-      const fy = patInv[2] * px + patInv[3] * py;
-      hwFold = Math.max(hwFold, Math.abs(fx));
-      hhFold = Math.max(hhFold, Math.abs(fy));
-    }
-  }
+  // Bound the Folding-space preimage of the disc of radius 3.6 in spread screen coordinates: the window, at whatever angle the tile lies.
+  const hwFold = 3.6 / spread * Math.hypot(patInv[0], patInv[1]), hhFold = 3.6 / spread * Math.hypot(patInv[2], patInv[3]);
   const plan = replicationPlan(scene.group, scene.domain, {
     seedA: [seedX, seedY],
     reach: foldHalf * 2.5,
@@ -321,23 +314,22 @@ export function createPillow(model) {
     },
   };
 
-  const det1 = view[0] * view[4] - view[1] * view[3];
-  const flip = det1 < 0 ? -1 : 1;
-  const angle1 = Math.atan2(view[3], view[0]);
-  const dAng = wrapPi(angle1 - ang0);
-  const tx1 = view[0] * uvC[0] + view[1] * uvC[1] + view[2];
-  const ty1 = view[3] * uvC[0] + view[4] * uvC[1] + view[5];
+  // The tile opens turned as it will lie in the pattern, at the copy of itself that `near` finds (printed-unfold.js).
+  const own = near(view, rest, uvC, ang0);
+  const flip = own[0] * own[4] - own[1] * own[3] < 0 ? -1 : 1;
+  const turn = wrapPi(Math.atan2(own[3], own[0]) - ang0), ang = ang0 + turn;
+  const tx1 = own[0] * uvC[0] + own[1] * uvC[1] + own[2];
+  const ty1 = own[3] * uvC[0] + own[4] * uvC[1] + own[5];
 
   function camera(tile) {
-    if (tile >= 1) return view;
+    if (tile >= 1) return own;
     const u = smoother(tile / LANDED), v = smoother((tile - LANDED) / (1 - LANDED));
     const scale = fit * Math.pow(spread / fit, u) * Math.pow(1 / spread, v);
-    const ang = ang0 + dAng * v;
     const ca = scale * Math.cos(ang), sa = scale * Math.sin(ang);
     const a = ca, b = -flip * sa, c = sa, d = flip * ca;
     return [a, b, v * tx1 - (a * uvC[0] + b * uvC[1]),
       c, d, v * ty1 - (c * uvC[0] + d * uvC[1]), 0, 0, 1];
   }
 
-  return { mesh, copies, flat, camera, start: START };
+  return { mesh, copies, flat, camera, start: START, view: own, turn };
 }

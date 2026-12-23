@@ -271,6 +271,7 @@ export const FILES = [
   'ui/torus-print.mjs',
   'ui/the-surface-wears-the-print.mjs',
   'unfold/live-donut.mjs',
+  'unfold/holes-and-pillows-open-in-their-print.mjs',
   'ui/highlighted-generator-replaces-its-mark.mjs',
   'ui/visible-panes.mjs',
   'unfold/zip-cone-points.mjs',

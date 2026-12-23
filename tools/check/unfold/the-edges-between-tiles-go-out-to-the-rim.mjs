@@ -40,13 +40,15 @@ section('his note of Fri 18 Dec 2026, 13:32, on 732 unfolded ("I want the edges 
       return { dips, seen };
     }, [shot.toString('base64'), pts]);
   };
+  // (sv=figure: since his note of Tue 22 Dec 2026, 12:28, a pillow whose closed surface wears its print opens in that print, which has no edges
+  // of tiles; the sheet with its edges is the plain figure's)
   // [the surface, what else its address says, how far out its edges must go (a funnel's copies end at its own limit
   // points; in Klein's chart the same copies stand nearer the rim)]
-  const cases = [['732', '', 0.97], ['*732', '', 0.97], ['2223', '', 0.97], ['3*4', '', 0.97], ['o2', '', 0.97], ['23f', '', 0.9], ['732', '&chart=klein', 0.99]];
+  const cases = [['732', '&sv=figure', 0.97], ['*732', '', 0.97], ['2223', '&sv=figure', 0.97], ['3*4', '', 0.97], ['o2', '', 0.97], ['23f', '', 0.9], ['732', '&chart=klein', 0.99]];
   const bad = [], said = [], eye = [], eyeSaid = [];
   for (const id of ['ipad-chrome', 'laptop', 'pixel-10']) {
     const dev = pickDevices(id)[0];
-    const { ctx, page: P } = await open({ ...contextOf(dev), colorScheme: 'light' }, 'k=732&tab=surface&theme=light&unf=1', true, true);
+    const { ctx, page: P } = await open({ ...contextOf(dev), colorScheme: 'light' }, 'k=732&tab=surface&theme=light&unf=1&sv=figure', true, true);
     for (const [sig, extra, reach] of cases) {
       const name = `${sig}${extra} on the ${id}`;
       if (!(await at(P, `k=${encodeURIComponent(sig)}&tab=surface&theme=light&unf=1${extra}`))) { bad.push(`${name}: the pattern did not come`); continue; }
@@ -62,7 +64,7 @@ section('his note of Fri 18 Dec 2026, 13:32, on 732 unfolded ("I want the edges 
     }
     // by the picture, on his surface: at 0.955 of the radius the edges cross the circle (they ended near 0.88: there were
     // 46, 28 and 22 such places of 720 on these three screens, and are 134, 100 and 155)
-    if (await at(P, 'k=732&tab=surface&theme=light&unf=1')) {
+    if (await at(P, 'k=732&tab=surface&theme=light&unf=1&sv=figure')) {
       const d = await dipsOn(P, 0.955);
       eyeSaid.push(`${id} ${d.dips} of ${d.seen}`);
       if (!(d.seen >= 700 && d.dips >= 80)) eye.push(`732 on the ${id}: ${d.dips} of ${d.seen} places at 0.955 of the radius show a line across`);

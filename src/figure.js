@@ -16,6 +16,7 @@ import { GAP, TAU, DEG, PILLOW_SEAM_AT, PILLOW_SEAM_HALF, EAR_DIR, EAR_LEN, EAR_
 import { V, I3, ang, span, childFrame } from './figure-homes.js';
 import { plateToWorld, buildPlatePose } from './figure-plate.js';
 import { lensAt, _arch, fillTubeArch, tubePath } from './figure-tube.js';
+import { layHandles } from './figure-hoops.js';
 
 // (the frame: how many points stand for a ring a blob goes round under a Twist, and how far the ring bulges out between two of them, as a part of its width)
 const RING = 12, RING_SAG = 1 - Math.cos(Math.PI / RING);
@@ -236,9 +237,10 @@ export function poseFrameInput(L, view) {
     if (a.s !== 0) continue;
     const b = ports.find((q) => q.s === 1 && q.c === a.c);
     if (!b) continue;
-    const path = tubePath(a, b);
-    tubes.push({ c: a.c, a, b, rho: a.rimR, tw: cm[a.c] ? cm[a.c].tw : 0, path });
+    tubes.push({ c: a.c, a, b, rho: a.rimR, tw: cm[a.c] ? cm[a.c].tw : 0, path: null });
   }
+  // (a handle whose ends do not stand side by side on their ball goes round it: figure-hoops.js)
+  layHandles(tubes, byId, allCuts.find(isPinching));
   // What must stay in view: every ball, plate, tube, and all that stands out of one. Each is a blob [where, how far
   // round it, the piece it stands on].
   const blobs = [];

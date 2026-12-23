@@ -98,15 +98,17 @@ test('ooo tripleDomain glues all 4 hexagons across waists and hinge seam at defa
   }
 });
 
+// The mesh is a sheet of its own since Tue 22 Dec 2026 (handle-sheet.js; his note of 12:04, "a more aesthetically pleasing
+// shape"), cut evenly over the closed surface, where it was Unfold's fold mesh of 9716 points and 18648 triangles.
 test('ooo createTripleMesh and createTripleCopies produce finite closed geometry with UVs inside the disc', () => {
   const m = makeModel('ooo');
   const d = tripleDomain(m);
   const meshCtrl = createTripleMesh(d);
-  const sc = buildUnfoldHandle('h:ooo', { bakePrint: false });
   const closed = meshCtrl.at(1);
-  assert.equal(closed.pos.length, 3 * sc.n);
-  assert.equal(closed.norm.length, 3 * sc.n);
-  assert.equal(closed.uv.length, 2 * sc.n);
+  const n = closed.pos.length / 3;
+  assert.ok(n > 12000 && n < 16000, `n=${n}`);
+  assert.equal(closed.norm.length, 3 * n);
+  assert.equal(closed.uv.length, 2 * n);
   assert.ok(closed.tri instanceof Uint16Array);
   for (let i = 0; i < closed.pos.length; i++) assert.ok(Number.isFinite(closed.pos[i]), 'pos finite');
   for (let i = 0; i < closed.norm.length; i++) assert.ok(Number.isFinite(closed.norm[i]), 'norm finite');
@@ -123,7 +125,7 @@ test('ooo createTripleMesh and createTripleCopies produce finite closed geometry
     if (area > 0) posTri++; else if (area < 0) negTri++;
   }
   assert.ok(maxR < 0.999, `maxR=${maxR}`);
-  assert.equal(posTri, 18648, `posTri=${posTri}`);
+  assert.equal(posTri, closed.tri.length / 3, `posTri=${posTri}`);
   assert.equal(negTri, 0, `negTri=${negTri}`);
 
   const flat = meshCtrl.at(0);
@@ -172,8 +174,9 @@ test('all 17 finite-cone hyperbolic pillows match exactly and produce valid clos
       if (r > maxR) maxR = r;
     }
     assert.ok(maxR < 0.90, `${sig} maxR=${maxR}`);
-    const copies = createHypPillowCopies();
-    assert.equal(copies.count, 1);
+    // (a pillow opens in its print since his note of Tue 22 Dec 2026, 12:28: there was one copy here, a stand-in)
+    const copies = createHypPillowCopies(d);
+    assert.ok(copies.count > 40 && copies.count <= 3001, `${sig} copies ${copies.count}`);
   }
   for (const excluded of ['*642', 'o**', '*632', 'o2', 'x', '23i', '222i']) {
     assert.notEqual(printedShape(makeModel(excluded)), 'hyp-pillow', excluded);

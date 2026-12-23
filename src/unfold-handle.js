@@ -25,7 +25,7 @@ function recOf(W, u, piece) {
   const rec = {
     x0: piece ? -x[0] : x[0], x1: x[1], x2: x[2], q0: q[0], q1: q[1], q2: q[2], piece, h,
     X: q[0] * ch * kk, Y: q[1] * ch * kk, Z: (piece ? sh : -sh) * kk,           // on the closed ball
-    c: -1, f: 0, sig: 0, dt: 0, dn: 0, dz: 0, rx: 0, ry: 0, ra: 0,
+    c: -1, f: 0, sig: 0, cosS: 1, sinS: 0, dt: 0, dn: 0, dz: 0, rx: 0, ry: 0, ra: 0,
     fIdx: -1, fFar: 0, fBlend: 0, fTau: 0,
     mIdx: -1, mBlend: 0, mTau: 0,
   };
@@ -36,6 +36,7 @@ function recOf(W, u, piece) {
     const d = Math.asinh(Math.max(0, sd)), f = 1 - Math.sqrt(d / W.depth), at = stripAt(W, M, d, { x: 0, y: 0, al: 0, v: 0 });
     const ca = Math.cos(at.al), sa = Math.sin(at.al), ex = rec.X - at.x, ey = rec.Y - at.y;
     rec.c = M.index; rec.f = f; rec.sig = clamp01(dist(M.Pin, footOn(M.n, u)) / M.len);
+    rec.cosS = Math.cos(PI * rec.sig); rec.sinS = Math.sin(PI * rec.sig);                       // (where round the tube it lies)
     rec.dt = ex * ca + ey * sa; rec.dn = M.sN * (-ex * sa + ey * ca); rec.dz = rec.Z;
     // (what the table's straight steps leave of the strip's own line: given back as the handle goes in)
     const s = f * NF, i = Math.min(NF - 1, Math.floor(s)), w = s - i;
@@ -102,21 +103,21 @@ function put(W, rec, st, out, o) {
     // (the section's own heading: the strip's at the mouth, the middle line's from where the tube is round)
     const rise = smooth(rec.f / HANDLE.round0), a0 = M.a0[i] + w * (M.a0[i + 1] - M.a0[i]) + rec.ra;
     const a = a0 + rise * (M.al[i] + w * (M.al[i + 1] - M.al[i]) + (1 - e) * rec.ra - a0), ca = Math.cos(a), sa = Math.sin(a);
-    const s = smooth(e / HANDLE.open) * rise, ang = PI * rec.sig;
+    const s = smooth(e / HANDLE.open) * rise, { cosS, sinS } = rec;
     if (M.type === 'cross') {
       const pinch = smooth((e - 0.15) / 0.85);
       const uCap = rec.f > HANDLE.round0 ? (rec.f - HANDLE.round0) / (1 - HANDLE.round0) : 0, tCap = 1 - uCap;
-      const prof = 1 - 2 * Math.pow(Math.abs(Math.sin(ang)), 3.2);
+      const prof = 1 - 2 * Math.pow(Math.abs(sinS), 3.2);
       const { thB, R_cap, H_cap, k_cap } = M.cross;
       const phi = thB * Math.pow(tCap, 0.72), g = Math.pow(Math.max(0, 1 - tCap * tCap), 1.45);
       const puff = Math.sin(PI * tCap) * 0.24 * M.r * (0.5 + 0.5 * prof);
       const rad = (1 - pinch) * M.r + pinch * (R_cap * Math.sin(phi) + puff);
       const axial = pinch * (R_cap * (Math.cos(phi) - Math.cos(thB)) + g * (H_cap + k_cap * prof));
-      const at = (1 - s) * rec.dt + s * axial, an = (1 - s) * rec.dn - s * rad * Math.cos(ang), az = (1 - s) * rec.dz + s * (rec.piece ? 1 : -1) * rad * Math.sin(ang);
+      const at = (1 - s) * rec.dt + s * axial, an = (1 - s) * rec.dn - s * rad * cosS, az = (1 - s) * rec.dz + s * (rec.piece ? 1 : -1) * rad * sinS;
       out[o] = cx + at * ca - M.sN * an * sa; out[o + 1] = cy + at * sa + M.sN * an * ca; out[o + 2] = az;
       return;
     }
-    const at = (1 - s) * rec.dt, an = (1 - s) * rec.dn - s * (M.r * Math.cos(ang) + M.inward), az = (1 - s) * rec.dz + s * (rec.piece ? 1 : -1) * M.r * Math.sin(ang);
+    const at = (1 - s) * rec.dt, an = (1 - s) * rec.dn - s * (M.r * cosS + M.inward), az = (1 - s) * rec.dz + s * (rec.piece ? 1 : -1) * M.r * sinS;
     out[o] = cx + at * ca - M.sN * an * sa; out[o + 1] = cy + at * sa + M.sN * an * ca; out[o + 2] = az;
     return;
   }
@@ -125,6 +126,19 @@ function put(W, rec, st, out, o) {
   const X = m[0] * a + m[1] * b + m[2] * c + m[3] * d, Y = m[4] * a + m[5] * b + m[6] * c + m[7] * d;
   const Z = m[8] * a + m[9] * b + m[10] * c + m[11] * d, Wd = m[12] * a + m[13] * b + m[14] * c + m[15] * d, kk = 1 / (1 + Wd);
   out[o] = X * kk; out[o + 1] = Y * kk; out[o + 2] = Z * kk;
+}
+
+/**
+ * The fold of any points of the sheet: U their places in the cell's own frame, piece the leaf each is on. -> (t, out), which
+ * puts them into out where they are at t. (A drawing with a mesh of its own folds by it: double-mesh.js.)
+ */
+export function foldPoints(W, U, piece) {
+  const recs = Array.from(piece, (p, v) => recOf(W, [U[3 * v], U[3 * v + 1], U[3 * v + 2]], p)), st = newState();
+  return (t, out) => {
+    stateAt(W, t, st);
+    for (let v = 0; v < recs.length; v++) put(W, recs[v], st, out, 3 * v);
+    return out;
+  };
 }
 
 // ---- the print -------------------------------------------------------------------------------------------------------

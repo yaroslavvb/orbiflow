@@ -78,9 +78,12 @@ function stripCopies(L, h, cols, rows) {
   return { count: rest.length, at };
 }
 
-export function createCylinder(model) {
+/** near(V, motions, middle, stand): the copy of the tile in the pattern's view V to open onto (printed-unfold.js, nearestFlat); without it the tile's own. */
+export function createCylinder(model, near = (V) => V) {
   if (model?.st?.key !== '**') return null;
-  const { len: L, view } = model.st, h = AREA / L;
+  const L = model.st.len, h = AREA / L, move = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
+  // (its group's motions that turn nothing over: along the strip, and by two mirrors across it)
+  const view = near(model.st.view, [1, 8, 64, 512].flatMap((n) => [move(n * L, 0), move(-n * L, 0), move(0, 2 * n * h), move(0, -2 * n * h)]), [L / 2, h / 2], 0);
   const flip = view[0] * view[4] < view[1] * view[3] ? -1 : 1;
   const fit = Math.min(1.64 / Math.max(L, h), 2 / Math.hypot(L, h));
   // Keep roughly the same number of copies across the length slider.
@@ -93,14 +96,14 @@ export function createCylinder(model) {
   const cy = view[3] * L / 2 + view[4] * h / 2 + view[5];
   function camera(tile) {
     if (tile >= 1) return view;
-    // Pan only once the shader covers the whole plane. A saved camera
-    // can be any number of periods away from the original strip.
+    // Pan only once the shader covers the whole plane. The strip is already
+    // turned as it will lie there: the figure makes that turn as it opens.
     const u = ease(tile / LANDED), v = ease((tile - LANDED) / (1 - LANDED));
     const scale = fit * (spread / fit) ** u * (1 / spread) ** v;
-    const a = scale * Math.cos(angle * v), c = scale * Math.sin(angle * v);
+    const a = scale * Math.cos(angle), c = scale * Math.sin(angle);
     const b = -flip * c, d = flip * a;
     return [a, b, v * cx - (a * L + b * h) / 2,
       c, d, v * cy - (c * L + d * h) / 2, 0, 0, 1];
   }
-  return { mesh: stripMesh(L, h, fit, flip), copies: stripCopies(L, h, cols, rows), camera };
+  return { mesh: stripMesh(L, h, fit, flip), copies: stripCopies(L, h, cols, rows), camera, view, turn: angle };
 }

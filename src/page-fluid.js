@@ -27,7 +27,9 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     onTurnSolve: () => { parts.meters.governor.suppressMotionAdaptation(1500); parts.meters.fidelity.suppress(1500); },
     getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),
     isPrintPaused: () => parts.play.isPrintPaused(),
-    getChartKind: renderChart,
+    // (while the Surface wears the print: the chart its texture is laid out in, which the shape reads it by. The fluid was drawn in
+    // Poincaré's disc whatever that was, and the Jets of oo and ooo stood twice too large on the surface, cut off at every seam)
+    getChartKind: () => parts.loop?.torusPrint?.chart() || renderChart(),
     getUhpAngle: () => page.view.uhpAngle,
     getRiemannView: () => page.view.riemannView,
     getCellScale: () => parts.disc.cellScale,

@@ -2,9 +2,9 @@
 // Static UVs and indices are uploaded only when switching meshes. Tiles
 // use the smaller flat mesh. The original figure pipeline owns the eye,
 // exposure and material (gl3.js).
-import { axesOf, qconj, qpow, qmul, viewOf } from './turn.js';
+import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
-import { I3, inv, mul as product } from './hyp.js';
+import { I3, inv, mul as product, rot } from './hyp.js';
 import { inv3, smooth } from './gl-math.js';
 import { printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
@@ -16,9 +16,15 @@ const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 // Turn the band so the jet near its seam is visible from the start.
 const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 
+/** How the closed figure stands: as its shape says (start); else facing the home eye a little from the side, turned in the picture by its shape's `stand`. */
+const standOf = ({ start, stand = 0 }, disc) => start ?? (disc ? qmul(rollQ(-stand), home) : band);
+
+// It comes to face the eye while it opens, and lies then as its tile will lie in the pattern: turned by f.turn in the picture.
+// (His note of Tue 22 Dec 2026, 12:02: "maybe change the orientation so that you need to do less rotation in the end". The open
+// tile used to make that turn with all of its copies, on their last way to the pattern.)
 function printAxes(f, q) {
-  const start = f.start ?? (f.disc ? home : band);
-  return axesOf(qmul(qpow(qmul(q, qconj(start)), f.align), start));
+  const start = standOf(f, f.disc), facing = qmul(rollQ(-f.turn), q);
+  return axesOf(qmul(qpow(qmul(facing, qconj(start)), f.align), start));
 }
 
 // The motion pass reads local vertices directly from the colour pass.
@@ -33,8 +39,9 @@ export function printedHullCamera(f, c, out) {
     out.r[i] = c.r[0]*v[0] + c.r[1]*v[1] + c.r[2]*v[2];
     out.u[i] = c.u[0]*v[0] + c.u[1]*v[1] + c.u[2]*v[2];
   }
-  M[0] += f.face * f.x;
-  M[5] += f.face * f.y;
+  const c1 = Math.cos(f.turn), s1 = Math.sin(f.turn);
+  M[0] += f.face * f.x * c1; M[4] -= f.face * f.x * s1;
+  M[1] += f.face * f.y * s1; M[5] += f.face * f.y * c1;
   M[12] = k * P[12] + f.face * f.shiftX;
   M[13] = k * P[13];
   M[14] = k * P[14];
@@ -47,7 +54,7 @@ export function printedHullCamera(f, c, out) {
 // At t=1 the vertex shader's axes are constant and its flat mix is zero.
 export function emitPrintedHull(G, shape) {
   const { pos, norm, tri } = shape.mesh.at(1);
-  const { r, u, e } = axesOf(shape.start ?? (isDiscShape(shape.id) ? home : band));
+  const { r, u, e } = axesOf(standOf(shape, isDiscShape(shape.id)));
   const p = [0, 0, 0], n = [0, 0, 0], unused = [0, 0, 0, 0];
   const base = G.pn();
   G.room(pos.length / 3, tri.length);
@@ -102,7 +109,10 @@ void main() {
   vec3 near = aPlace*uNearest;
   vCol = vec4(project(aUV, uSource), near.xy/(near.z + 1.));
   if (uCopies) {
+    // (in the disc a pixel's ink is read off where the pixel lies, as the whole sheet's is: sampleAt. Mixed from the triangle's
+    // corners it was up to 80 px out on a tile with strong Twists, and the pattern's lines were torn along the waists)
     vPic = project(aUV, uPlace);
+    if (uFrame.z != 0.) vCol.xy = vPic;
     gl_Position = vec4(vPic*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
     return;
   }
@@ -113,7 +123,7 @@ void main() {
   vWorld = uAxes*aPos;
   vN = uAxes*aNrm;
   vec4 p = uVP*vec4(vWorld,1.);
-  gl_Position = mix(p, vec4(aPos.xy*uFrame.xy + vec2(uShiftX, 0.), 0., 1.), uFrame.w);
+  gl_Position = mix(p, vec4(project(aPos.xy, uPlace)*uFrame.xy + vec2(uShiftX, 0.), 0., 1.), uFrame.w);
 }`;
 
 export const PRINTED_FRAGMENT = `
@@ -123,7 +133,7 @@ uniform mat3 uSource;
 uniform float uDiscReach, uLens, uNear;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
-  if (uSheet) {
+  if (uSheet || uCopies) {
     float r = dot(p,p);
     if (r > 1.) discard;
     vec3 q = vec3(2.*p,1.+r) * uSource;
@@ -218,6 +228,8 @@ export function createPrintPass(gl, program, unit) {
     last = m; time = t;
   }
   const put = (slot, M) => gl.uniformMatrix3fv(slot, false, M);
+  // (a mesh of more than 65535 points has indices of 32 bits: handle-sheet.js, indicesOf)
+  const triangles = (tri) => gl.drawElements(gl.TRIANGLES, tri.length, tri.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   // The VAO already has positions and normals at the hull shader's slots.
   // Keep both camera endpoints alive until the segment has been submitted.
   const slot = () => ({ VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) });
@@ -225,7 +237,7 @@ export function createPrintPass(gl, program, unit) {
     frame: null, from: slot(), to: slot(),
     draw() {
       gl.bindVertexArray(vao);
-      gl.drawElements(gl.TRIANGLES, last.tri.length, gl.UNSIGNED_SHORT, 0);
+      triangles(last.tri);
     },
   };
   // A mesh in parts, its triangles sorted by part, and each part's places told in the frame of the hexagon it lies in: for a
@@ -290,11 +302,12 @@ export function createPrintPass(gl, program, unit) {
       return;
     }
     gl.bindVertexArray(vao);
-    const m = copy ? shape.flat : shape.mesh.at(t);
-    upload(m, t);
     if (!copy) {
+      const m = shape.mesh.at(t);
+      upload(m, t);
       const { r, u: up, e } = printAxes(f, c.q);
       put(u.uAxes, [...r,...up,...e]);
+      put(u.uPlace, rot(f.turn));
       const corners = m.uv.length / 2;
       if (worn) drawParts(dress(m, shape, wear.rule), corners, ({ start }) => wear.from(u, start));
       else if (frame.near) {
@@ -309,17 +322,27 @@ export function createPrintPass(gl, program, unit) {
       return;
     }
     // Earlier rings stay in front while new tiles move out from under them.
-    const copies = shape.copies;
+    const copies = shape.copies, made = f.disc ? tile/0.8 : tile;
+    // Where all the copies are alike each has the ink of the tile itself, which lies nearest the middle of the print and is the
+    // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
+    const own = shape.alike?.() ? copies.at(0, 1) : null;
+    // (from: where the way of its places begins, told in its own disc, for a print that is a rule)
+    function lay(m, placement, rest, depth, from) {
+      const at = product(f.camera, placement), read = product(f.read, rest);
+      put(u.uPlace, at);
+      put(u.uSource, f.disc ? product(read, inv(at)) : read);
+      if (worn) { const { M, at: begins, R } = from(); wear.from(u, { M: product(M, undo(at)), at: begins, R }); }
+      gl.uniform1f(u.uDepth, depth);
+      triangles(m.tri);
+    }
+    // The pattern itself, behind them all: it comes out from under the last ones to the rim of the disc, where they end.
+    const ground = shape.ground?.(made);
+    if (ground) { upload(ground, tile); lay(ground, I3, I3, 0.9999, () => skinStart(wear.rule, shape.home)); }
+    upload(shape.flat, t);
     for (let i = 0; i < copies.count; ++i) {
-      const placement = copies.at(i, f.disc ? tile/0.8 : tile);
-      if (!placement) continue;
-      const place = product(f.camera, placement);
-      put(u.uPlace, place);
-      put(u.uSource, product(f.read, copies.at(i, 1)));
+      const placement = copies.at(i, made);
       // (a copy on its way shows the ink of the place it will land on)
-      if (worn) { const { M, at, R } = landing(shape, wear.rule, i); wear.from(u, { M: product(M, undo(place)), at, R }); }
-      gl.uniform1f(u.uDepth, i/copies.count);
-      gl.drawElements(gl.TRIANGLES, m.tri.length, gl.UNSIGNED_SHORT, 0);
+      if (placement) lay(shape.flat, placement, own ?? copies.at(i, 1), i/copies.count, () => landing(shape, wear.rule, i));
     }
   };
 }

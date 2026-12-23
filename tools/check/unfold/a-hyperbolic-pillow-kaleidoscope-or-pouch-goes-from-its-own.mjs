@@ -13,7 +13,8 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   const stepMost = 0.12; // the layers have the entire pattern half of the slider
   let worstJump = 0;
   for (const [sig, key, want] of CASES) {
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1'); await P.reload();
+    // (sv=figure: a pillow opens in the print it wears since his note of Tue 22 Dec 2026, 12:28; this is the plain sheet)
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (want === 'morph' ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 30000 }).then(() => true, () => false);
     if (!up) { bad.push(`${sig}: the view did not open`); continue; }
     await waitFrames(P, 2);
@@ -70,7 +71,7 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
   ok(notes.length === 0, 'the question mark\'s note speaks of a sheet of the hyperbolic plane and of the Poincaré disc, and nowhere of a flat surface', notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern; a flat surface's note is as it was
-  await P.goto(baseFor() + '#k=2223&tab=surface'); await P.reload();
+  await P.goto(baseFor() + '#k=2223&tab=surface&sv=figure'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);
   const c0 = await gvCorner(P);
   await P.click('#unf-open');
