@@ -19,7 +19,10 @@ import {
 import { RADIAL_ID } from '../src/chart-ids.js';
 import { discMaxTravelPx } from '../src/chain-gl-geom.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
-import { makeModel, parseSignature } from '../src/model.js';
+import { featuresOf, fence, makeModel, parseSignature, shift } from '../src/model.js';
+import { rims, scene } from '../src/pattern.js';
+import { rimsMapToCollar } from '../src/page-scene.js';
+import { dist, mul, rot, tx } from '../src/hyp.js';
 import { areaOfState } from '../src/tree.js';
 import { psuApplyDisc } from '../src/vendor/psu.js';
 import { genExp } from '../src/vendor/motion/motion-60hz.js';
@@ -334,7 +337,7 @@ test('how far the picture goes: its corner, its scene, a band\'s sight, a cusp a
 // the painters let the copies go over the last 0.65 inside it (chain-gl-insts.js, setFadeZUniform), and a moving picture's
 // ended where a tile is 5 px wide, a resting one's where it is 3.
 test('n-1222-125955: a radial view\'s copies are walked as far at rest as under a hand, out to its rim and as much further as a cell reaches; and none is let go in the picture while its tile is wider than 5 px', () => {
-  const TILE = 3, SIGS = ['*642', '*2223', '23i', '3333', 'o2', 'oo', 'oooooo', 'of', 'fff', 'ff', '22f', '2*33', 'o×'];
+  const TILE = 4, SIGS = ['*642', '*2223', '23i', '3333', 'o2', 'oo', 'oooooo', 'of', 'fff', 'ff', '22f', '2*33', 'o×'];
   let whole = 0, cut = 0;
   for (const { viewport: { width, height } } of DEVICES) for (const sig of SIGS) {
     const m = makeModel(parseSignature(sig)), area = areaOfState(m.st); resetRadialParams(); startRadialParams(area);
@@ -351,10 +354,11 @@ test('n-1222-125955: a radial view\'s copies are walked as far at rest as under 
       assert.deepEqual(told(slider), told(rest), `${what}: and a slider's`);
       assert.equal(rest.rBase, R.sceneRadius(), `${what}: the list of what is printed goes as far`);
       // (how wide a tile is across the radius, by its own size: the check's own reading of the rule)
-      const wide = (rho) => Gz.Rpx * radialAcross(Gz.rk, Gz.ra, rho) * Math.sqrt(Math.max(0.05, area || 400)), goes = rest.rFade - 0.65;   // (ff and 22f have no area: their copies stand in a row, as far as it goes)
+      const wide = (rho) => Gz.Rpx * radialAcross(Gz.rk, Gz.ra, rho) * Math.sqrt(Math.max(0.05, area || 400)), goes = rest.rFade - 0.35;   // (ff and 22f have no area: their copies stand in a row, as far as it goes)
       assert.ok(goes >= rim - 1e-6 || wide(goes) < 5.01, `${what}: the copies are let go from ${goes.toFixed(2)} on, where a tile is ${wide(goes).toFixed(1)} px wide, and the picture goes to ${rim.toFixed(2)}`);
-      const need = rim + Math.max(print === 'drops' ? 0.83 * 0.6 : 0, reach);
-      assert.ok(rest.rBase >= need || wide(rest.rBase - 0.15) < TILE + 0.01 || rest.rBase > 9.7, `${what}: the walk goes to ${rest.rBase.toFixed(2)}, a cell that shows may be listed ${need.toFixed(2)} out`);
+      const end = rest.rFade - 0.15, to = Math.min(rim, end), need = to + Math.max(print === 'drops' ? 0.83 * 0.6 : 0, reach);
+      assert.ok(wide(end) > TILE - 0.01 && (wide(end) < TILE + 0.01 || end > 9.59), `${what}: a tile is told apart at ${TILE} px, and the copies are let go where it is ${wide(end).toFixed(2)}`);
+      assert.ok(rest.rBase >= to - 1e-6 && rest.rBase + rest.beyond >= need - 1e-6, `${what}: the tiles are walked to ${rest.rBase.toFixed(2)} and their marks to ${(rest.rBase + rest.beyond).toFixed(2)}, the picture goes to ${to.toFixed(2)} and a cell that shows in it may be listed ${need.toFixed(2)} out`);
       if (goes >= rim) whole++; else cut++;
     }
   }
@@ -363,6 +367,32 @@ test('n-1222-125955: a radial view\'s copies are walked as far at rest as under 
   // his own view: o2 in the log-radial disc on his laptop. (The walk ended at 2.55 and the copies went out from 1.9 on, 0.87 of the radius)
   const m = makeModel(parseSignature('o2')); startRadialParams(areaOfState(m.st)); const G = chartGeom('log', 1572, 934), rim = radialSeen(G); resetRadialParams();
   assert.ok(Math.abs(rim - 2.4) < 0.01, `o2's log-radial view ends at ${rim}`);
+});
+
+test('n-1222-125955: every copy of a band that comes into a radial view is in its scene, at the opening view and wherever a hand has taken it, and few that do not', () => {
+  // (until Tue 22 Dec 2026 the walk ended at the rim: 3333's bands were gone wherever their cell's middle lay past it. A walk
+  //  as far as the bands reach has them all, and on a large surface ten times the tiles: their marks go so far, the tiles do not)
+  let copies = 0;
+  for (const [sig, chart] of [['o2', 'log'], ['3333', 'equi'], ['3333', 'log'], ['23i', 'area'], ['2*33', 'log'], ['of', 'log'], ['oof', 'log'], ['oiii', 'log'], ['o×', 'equi'], ['2345', 'area']]) {
+    const model = () => makeModel(parseSignature(sig)); resetRadialParams(); startRadialParams(areaOfState(model().st));
+    const G = chartGeom(chart, 1705, 1082), feats = featuresOf(model()), of = new Map(feats.map((f, i) => [f.key, i])), no = () => false;
+    const collar = rimsMapToCollar(rims(model(), Object.fromEntries(feats.map((f) => [f.key, 0]))), feats), reach = Math.max(...collar.map((c) => (c && c.reach) || 0));
+    const band = collar.map((c) => (c ? (c.strands ? c.strands.flat() : [...c]) : []).filter((q) => Array.isArray(q) && q.length === 3));
+    const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 1705, height: 1082 }) };
+    const list = (sc) => [...sc.cones, ...sc.rows.map((r) => ({ f: of.get('c' + r.c + (r.s === 0 ? '-' : r.s === 1 ? '+' : '')), T: r.F })), ...sc.cusps.map((r) => ({ f: r.f, T: r.F }))].filter((c) => c.T && band[c.f] && band[c.f].length);
+    for (const [along, turned] of [[0, 0], [0.7, 0.4], [-1.1, 1.3]]) {
+      const there = () => { const m = model(); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); } return m; }, m = there();
+      const page = { view: { m, chartKind: chart }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => true, figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
+      const rim = Math.min(radialSeen(G), walk.rFade - 0.35), zr = Math.cosh(rim), got = scene(m, walk.rBase, { ...walk, cache: false }), have = list(got);
+      const whole = scene(there(), Math.min(9.3, rim + reach + 0.15), { cache: false }), want = list(whole).filter((c) => band[c.f].some((q) => c.T[6] * q[0] + c.T[7] * q[1] + c.T[8] * q[2] <= zr));
+      const missing = want.filter((c) => !have.some((h) => h.f === c.f && dist([h.T[2], h.T[5], h.T[8]], [c.T[2], c.T[5], c.T[8]]) < 1e-4)); copies += want.length;
+      assert.equal(missing.length, 0, `${sig} ${chart}, ${along} along: ${missing.length} of the ${want.length} copies in sight are not in the scene`);
+      assert.ok(got.tiles.length <= 2600 && got.tiles.length <= whole.tiles.length * 1.05, `${sig} ${chart}: ${got.tiles.length} tiles walked, ${whole.tiles.length} as far as the bands reach`);
+    }
+  }
+  resetRadialParams();
+  assert.ok(copies > 1500, `${copies} copies looked for`);
 });
 
 test('n-1222-125955: how far a motion takes the picture in a frame is told in a radial view by its own profile', () => {

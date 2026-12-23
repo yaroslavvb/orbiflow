@@ -16,12 +16,16 @@ import { straightRim } from './chart-kinds.js';
 
 /**
  * How many px wide, across the radius, a tile is where a radial view leaves off drawing them, and where it leaves off the
- * stretches of a mirror. One number for a picture that rests and one that moves: until Tue 22 Dec 2026 a moving one left
- * off at 5 and 6, so that the soft disc's dark ring was a third wider under a hand, and leapt back when it let go.
+ * stretches of a mirror. One number for a picture that rests and one that moves: until Tue 22 Dec 2026 a resting one left
+ * off at 3 and a moving one at 5, so that the soft disc's dark ring was a third wider under a hand, and leapt back when it
+ * let go. (As many tiles as a moving picture had, and by the shorter way in which they are let go, chain-gl-insts.js, the
+ * ring of a resting one: at 3 px a frame of a drag over oooooo took 13 ms of script on the mini, and 7 before.)
  */
-const TILE_PX = 3, STRETCH_PX = 3.6;
+const TILE_PX = 4, STRETCH_PX = 4.8;
 /** The most a radial view's scene goes out, whatever the screen: past it the numbers of a copy's frame wear thin. */
 const RADIAL_MOST = 9.6;
+/** How many tiles, about, are walked in a radial view for the cells that reach into it from past its rim. */
+const PAST_RIM = 2000;
 
 /** How far the points of a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each. */
 const frameReaches = new WeakMap();
@@ -73,9 +77,12 @@ export function createPageSceneReach({
    *   end    how far out a tile is still TILE_PX wide, by the surface's own size, whether that lies in the picture or not:
    *          the copies are let go toward it, and what is told apart is drawn (a large tile's neighbours to the rim; a small
    *          tile's thousands are not laid over one another into a haze)
-   *   walk   out to the rim, or to the picture's corner where that is nearer, and as much further as a piece of the print
-   *          reaches from the place it is listed by: a cell whose middle is past the rim is seen inside it all the same. (A
-   *          print laid by tiles needs no more than the rim: a tile is listed by its nearest point.) Never past `end`.
+   *   walk   how far out the tiles are walked: to `end`, to the rim or to the picture's corner, whichever is nearest, and as
+   *          much further as a piece of the print reaches from the place it is listed by: a cell whose middle is past the rim
+   *          is seen inside it all the same. (A print laid by tiles needs no more than the rim: a tile is listed by its
+   *          nearest point.) But past there no farther than some two thousand tiles go: a large surface has many times as
+   *          many outside the picture as in it (oof: 2570 and 415, 2.9 ms of a frame and 0.3)
+   *   beyond the marks of those tiles are listed as far as the cells reach, though the tiles are not
    * Until Tue 22 Dec 2026 the walk ended at the rim itself, and the copies went out over the last 0.65 before it: a dark ring
    * a tenth of the radius wide on every surface whose picture ends past 2.4 (o2), and none on ∗642, whose ends at 2.
    */
@@ -93,8 +100,11 @@ export function createPageSceneReach({
     let reach = 0;
     if ((strandy() || figured(print.kind)) && collar && !collar.byTile) for (const p of collar) if (p && p.reach > reach) reach = p.reach;
     if (figured(print.kind)) for (const s of [...print.size, ...print.cornerSize]) reach = Math.max(reach, 0.83 * s);
-    const rim = Math.min(radialSeen(Gr), disc.cornerAt ? disc.cornerAt() : Infinity);
-    return { end, walk: Math.min(rim + reach, end) + 0.15, outTo, size, Rpx };
+    const to = Math.min(radialSeen(Gr) + 0.15, disc.cornerAt ? disc.cornerAt() + 0.15 : Infinity, end), far = to + reach;
+    // (how far so many tiles go: the plane's area so far out over a tile's, and three times as many as that, for a tile counts from its nearest point)
+    const { geo, st } = page.view.m, many = geo && geo.hc ? Math.acosh(1 + (PAST_RIM * Math.max(0.05, areaOfState(st) || 400)) / (12 * Math.PI * geo.hc.length)) : far;
+    const walk = Math.min(far, Math.max(to, many));
+    return { end, to, walk, beyond: far - walk, reach, outTo, size, Rpx };
   }
 
   /** (what stands in `want`: the model, buildSceneForCurrent's arguments by their names, and the page's parts as it found them) */
@@ -120,7 +130,7 @@ export function createPageSceneReach({
     if (onlyLines && !fluidHasStructuralOverlay()) return { empty: true };
     const skipSegs = !marksOn();
     const scaleCull = scaleCullOf(want, uhpCull, radial);
-    let coneR = null, lineR = null;
+    let coneR = null, lineR = radial ? radial.to : null;
     if (m.kind === 'E') {
       const ec = activeEuclidChart();
       if (isFrieze(m) && ec === 'ring') rBase = Math.max(rBase, 9);
@@ -130,8 +140,8 @@ export function createPageSceneReach({
         lineR = riemannLineRadius(Ge);
       }
     }
-    // (rFade: the painters let their picture go over the last 0.65 before it, chain-gl-insts.js, setFadeZUniform)
-    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, onlyLines, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
+    // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
+    return { empty: false, rBase, rFade: radial ? radial.end + 0.15 : rBase, beyond: radial ? radial.beyond : 0, onlyLines, dirCull, uhpCull, scaleCull, skipSegs, coneR, lineR };
   }
 
   /** Has a flow the picture to itself, no marks and nothing chosen over it, on a surface with no open end, frieze or rosette? Its scene goes less far. */
@@ -183,8 +193,12 @@ export function createPageSceneReach({
     const box = wanted ? disc.rect() : null;
     const Rpx = disc.Rpx ? disc.Rpx() : (box ? 0.5 * Math.min(box.width, box.height) : 0);
     if (!(wanted && Rpx > 0)) return null;
-    // (in a radial view it is the scale across the radius that gives out first, and what is told apart is a tile: radialReach)
-    if (radial) return { Rpx, kMin: TILE_PX / radial.size, segKMin: STRETCH_PX / radial.size, zOf: (k) => Math.cosh(radial.outTo(k)) };
+    // (in a radial view it is the scale across the radius that gives out first, and what is told apart is a tile: radialReach.
+    //  The middle of a cell that is told apart may lie farther out by the cell's reach)
+    if (radial) {
+      const kMin = TILE_PX / radial.size;
+      return { Rpx, kMin, segKMin: STRETCH_PX / radial.size, zOf: (k) => Math.cosh(radial.outTo(k) + (k > kMin ? 0 : radial.reach)) };
+    }
     return { Rpx, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 };
   }
 
