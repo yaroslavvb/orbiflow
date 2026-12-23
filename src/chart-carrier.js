@@ -41,6 +41,8 @@ export function carrier(disc, kind) {
     // larger of its two scales, which is k √z at the height z, in Klein's chart)
     const reach = (P, x, r, k) => {
       const far = k * (Math.exp(r) - 1);
+      // (by the rim of the deep camera's Klein the frame is a near one, and its z not the chart's: k √z out of k alone)
+      if (G.deep) return G.deep.mode === 3 ? Math.cbrt((k * k) / G.deep.kap) * (Math.exp(r) - 1) : far;
       return G.chartId === KLEIN_ID ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
     };
     let put;

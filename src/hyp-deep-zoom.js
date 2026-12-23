@@ -199,8 +199,10 @@ export function deepProjectInto(d, W, H, p, out) {
     const invK = kap > 0 ? 1 / kap : 1;
     tx = kx * invK;
     eps = (2 * r2 * invK) / (1 + r2);
-    // Scale estimate (geometric mean of directional scales):
-    scale = Math.max(0, (Math.sqrt(2 * kap) * (v * sqR) * sqR) / Math.max(1e-6, 1 + r2));
+    // (the mean of its two scales, as the plain chart tells it: Rpx / z^1.5. Until Tue 22 Dec 2026 it was some hundreds of times too small
+    // here, and past the zoom of 16 every scroll, dot and mark of Klein's disc was taken for one too small to draw)
+    const w = (2 * vs) / (1 + r2);
+    scale = w * Math.sqrt(w) * invK;
   } else if (d.mode === 4) {
     const Ux = u * vRef, Uy = v * vRef;
     // Inverse of band edge UHP:
@@ -718,7 +720,8 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
     float invK = kap > 1e-12 ? 1.0 / kap : 1.0;
     tx = ((2.0 * us) / (1.0 + r2)) * invK;
     eps = ((2.0 * r2) / (1.0 + r2)) * invK;
-    k = max(0.0, (sqrt(2.0 * kap) * v * vRef) / max(1e-6, 1.0 + r2));
+    float w = (2.0 * vs) / (1.0 + r2);
+    k = w * sqrt(w) * invK;
   } else {
     float halfK = 0.5 * kap;
     float ur = halfK * u * vRef, vr = halfK * v * vRef;

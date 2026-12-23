@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   enterDeepFromChart, exitDeepToChart, stepDeepZoom,
   deepUnproject, deepProjectInto, deepDistRim, deepPixelScale,
-  sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams,
+  sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams, DEEP_H_PROJECT_GLSL,
 } from '../src/hyp-deep-zoom.js';
 import { chartGeom, unproject, projectInto, scaleAt } from '../src/chart.js';
 import { apply, inv, mul, ORIGIN } from '../src/hyp.js';
+import { carrier } from '../src/chart-carrier.js';
+import { frameAt, outFrom } from '../src/clocks.js';
 
 const W = 1200, H = 900;
 
@@ -197,6 +199,45 @@ test('klein (mode 3) and band (mode 4) unproject/project round-trip cleanly', ()
   deepProjectInto(db4, W, H, pb4.p, ob4);
   assert.ok(Math.hypot(ob4[0] - 680, ob4[1] - 420) < 1e-3, `band4 rt: ${ob4[0]},${ob4[1]}`);
   void ORIGIN; void inv;
+});
+
+// (in Klein's disc it was some hundreds of times too small from Fri 18 to Tue 22 Dec 2026: past the zoom of 16 every scroll of the Clocks, every
+// dot and every mark was taken for one too small to draw, and the picture was empty)
+test('a place has the size in the deep camera that its chart gives it, in all four charts, here and by the shader\'s own words', () => {
+  const R = 16 * 0.94 * Math.min(W, H) / 2, was = [0, 0, 0], now = [0, 0, 0], modes = new Set();
+  const words = /else if \(dm == 3\) \{([\s\S]*?)\n  \} else \{/.exec(DEEP_H_PROJECT_GLSL)[1].replace(/\bfloat /g, 'let ');
+  const byShader = new Function('u', 'v', 'vRef', 'kap', `const { sqrt } = Math; let tx, eps, k; ${words} return [tx, eps, k];`);
+  for (const [chart, out] of [['disc', 0], ['disc', R - 300], ['klein', 0], ['klein', 0.6 * R], ['klein', R - 300], ['uhp', 0], ['band', 0]]) {
+    const G = chartGeom(chart, W, H, 0, 16, W, 0, -out), { deep } = enterDeepFromChart(G, W, H, Math.log(16));
+    modes.add(deep.mode);
+    for (const [sx, sy] of [[600, 450], [300, 300], [900, 350], [600, 700], [200, 620]]) {
+      const there = unproject(G, sx, sy), p = deepUnproject(deep, W, H, sx, sy).p;
+      projectInto(G, there.p, was); deepProjectInto(deep, W, H, p, now);
+      assert.ok(Math.abs(now[2] / was[2] - 1) < 1e-6, `${chart}, ${out | 0} px out, at ${sx}, ${sy}: ${now[2]} px to the unit for ${was[2]}`);
+      if (deep.mode === 3) { const v = 1 / (p[2] - p[1]), k = byShader(p[0] * v, v, deep.vRefPx, deep.kap)[2]; assert.ok(Math.abs(k / was[2] - 1) < 1e-6, `the shader: ${k} for ${was[2]}`); }
+    }
+  }
+  assert.deepEqual([...modes].sort(), [1, 3, 4]);
+});
+
+test('a scroll by the rim of Klein\'s disc goes no farther on the screen, in the deep camera too, than it is said to reach', () => {
+  const R = 16 * 0.94 * Math.min(W, H) / 2, one = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], q = [0, 0, 0, 0];
+  let nearly = 0;
+  for (const out of [0, 0.6 * R, 0.9 * R, R - 300]) {
+    const plain = chartGeom('klein', W, H, 0, 16, W, 0, -out), { deep } = enterDeepFromChart(plain, W, H, Math.log(16)), C = carrier({ hypGeom: () => chartGeom('klein', W, H, 0, 16, W, 0, -out, deep) }, 'H');
+    for (const [sx, sy] of [[600, 450], [300, 300], [900, 350], [600, 700]]) for (const r of [0.05, 0.2, 0.6]) {
+      const p = deepUnproject(deep, W, H, sx, sy).p, fr = frameAt('H', p);
+      assert.equal(C.put(one, p, o), 1);
+      const reach = C.reach(one, p, r, o[2]);
+      for (let k = 0; k < 24; k++) {
+        if (C.put(one, outFrom('H', p, fr, r * Math.cos(k * Math.PI / 12), r * Math.sin(k * Math.PI / 12)), q) !== 1) continue;
+        const goes = Math.hypot(q[0] - o[0], q[1] - o[1]);
+        // (towards the middle it grows by more than e^r: only the way out and across is told of here, as in clocks.test.js)
+        if (Math.hypot(q[0] - W / 2, q[1] + out - H / 2) > Math.hypot(o[0] - W / 2, o[1] + out - H / 2) + 1e-6) { assert.ok(goes <= reach * (1 + 1e-6), `${out | 0} px out, reach ${r}: ${goes} px, said ${reach}`); nearly = Math.max(nearly, goes / reach); }
+      }
+    }
+  }
+  assert.ok(nearly > 0.8, `no more than it may: ${nearly}`);
 });
 
 test('URL encodeDeepUrlParams / parseDeepUrlParams round-trip at Z = 10^100', () => {
