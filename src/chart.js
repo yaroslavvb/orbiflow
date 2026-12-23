@@ -670,6 +670,13 @@ export function cornerRadius(G) {
 }
 
 /**
+ * How far from the middle a line is drawn in a radial view: to the rim of a view that ends there, and a little past it, so
+ * that the stroke's end lies under the rim's clip; to where nothing more is told apart in the soft one; and no farther than
+ * the picture's own corner, where a zoom has taken the rim out of it.
+ */
+export const radialLineEnd = (G) => Math.min(radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997), cornerRadius(G) + 0.2);
+
+/**
  * A line of the plane as a radial view draws it, or a curve beside it: the places [x, y] in CSS px, from one end to the
  * other, of the points at the distance `far` from the line with the unit normal n, on the side the normal shows (0: the
  * line), from where the curve comes into the picture to where it leaves it. [] where it stays out. As many places as it
@@ -682,8 +689,6 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
   const ch = Math.cosh(far), sh = Math.sinh(far);
   // (the line's point nearest the middle, c, and its direction there, d: q(t) = (c cosh t + d sinh t) ch + n sh)
   const c0 = (n[2] * n[0]) / h, c1 = (n[2] * n[1]) / h, c2 = h, d0 = -n[1] / h, d1 = n[0] / h;
-  // (as far along it as the picture goes: to the rim of a view that ends there, and a little past it, so that the
-  //  stroke's end lies under the rim's clip; to where nothing more is told apart in the soft one)
   const seen = radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997);
   const C = (Math.cosh(seen) - sh * n[2]) / (ch * c2);
   if (!(C > 1)) return [];

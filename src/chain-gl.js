@@ -115,7 +115,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let poolDpr = 1, blurScales = DRS_TIERS.slice(), sharpScales = DRS_TIERS.slice();
   let bandFieldP = null, bandDotP = null, lineFieldP = null;   // (made when a field is first asked for: renderToFbo, opts.bandField and opts.lineField)
   let groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP;
-  let emptyVao, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, flatVbo, flatVao;
+  let emptyVao, instVbo, loInstVbo, midInstVbo, tinyInstVbo, dotVbo, dotSlot, coneVbo, coneVao, funnelVbo, funnelVao, lineVbo, lineVao, lineStripVbo, lineStripVao, lineLongVao, flatVbo, flatVao;
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [], ringAnchorSlots = [];
@@ -233,7 +233,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl,
     instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
-    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false, leftToCanvas: false },
+    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0 },
     setChartUniforms,
@@ -248,7 +248,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     Object.assign(layerCtx, {
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP, weaveP, commaP, kagomePolyP,
       emptyVao, instVbo, loInstVbo, midInstVbo, tinyInstVbo, coneVbo, coneVao, funnelVbo, funnelVao,
-      lineVbo, lineVao, lineStripVao, flatVbo, flatVao, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao,
+      lineVbo, lineVao, lineStripVao, lineLongVao, flatVbo, flatVao, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao,
       instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     });
   }
@@ -724,6 +724,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     bindInstFloats(lineStripVao, lineStripVbo, lineVbo, 6, LINE_FLOATS * 4);
 
     weaveStripVbo = makeStripVao(WEAVE_SEGS, new Float32Array(WEAVE_VERTS * 2));
+    lineLongVao = gl.createVertexArray();          // (a line on the weave's strip of twice the pieces: a radial view's)
+    bindInstFloats(lineLongVao, weaveStripVbo, lineVbo, 6, LINE_FLOATS * 4);
     weaveInstVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, weaveBuf.byteLength);
     weaveVao = gl.createVertexArray();
     bindInstFloats(weaveVao, weaveStripVbo, weaveInstVbo, 2, WEAVE_FLOATS * 4);
@@ -1285,9 +1287,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     if (asShown) layAsLight(keptSlot);
     lastDrewCones = sceneRes.drewCones; lastDrewLines = sceneRes.drewLines;
-    // (the overlay counts as drawn here, but in a radial view: there the layers leave the lines, the funnels and the
-    //  cusps to the 2D painter, and say so: chain-gl-layers.js renderSceneContent, leftToCanvas)
-    lastDrewSegs = sceneRes.drewSegs; lastDrewIdeal = sceneRes.drewIdeal; lastDrewOverlay = !sceneRes.leftToCanvas;
+    lastDrewSegs = sceneRes.drewSegs; lastDrewIdeal = sceneRes.drewIdeal; lastDrewOverlay = true;
 
     let savedAnchor = false;
     if (useBlur) {
@@ -1645,7 +1645,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         lastDrewLines = !!marksRes.drewLines;
         lastDrewSegs = !!marksRes.drewSegs;
         lastDrewIdeal = !!marksRes.drewIdeal;
-        lastDrewOverlay = !marksRes.leftToCanvas;
+        lastDrewOverlay = true;
         if (marks.onGeneratorDraw) marks.onGeneratorDraw(false, lastBlurActive);
         lastDrsScale = patScale;
         lastPxPerCss = slot.w / Math.max(1, W);
@@ -1679,7 +1679,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     lastDrewLines = marksRes ? !!marksRes.drewLines : (isRingE && !paintMesh);
     lastDrewSegs = marksRes ? !!marksRes.drewSegs : (isRingE && !paintMesh);
     lastDrewIdeal = marksRes ? !!marksRes.drewIdeal : false;
-    lastDrewOverlay = (!!marksRes && !marksRes.leftToCanvas) || (isRingE && !paintMesh);
+    lastDrewOverlay = !!marksRes || (isRingE && !paintMesh);
     if (marks?.onGeneratorDraw && marksRes) marks.onGeneratorDraw(!!marksRes.submitted, lastBlurActive, marksRes.generatorLine);
     lastDrsScale = usedPatScale;
     lastPxPerCss = srcWidthPx / Math.max(1, W);

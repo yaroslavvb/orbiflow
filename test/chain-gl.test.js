@@ -699,7 +699,8 @@ test('moving fluid generators reach the shutter without a canvas upload and empt
   });
   t.after(page.restore);
   const disc = createDisc(overlayCanvas);
-  for (const chart of ['disc', 'klein', 'uhp', 'band', 'plane']) {
+  // (the radial views since Tue 22 Dec 2026: their marks rode sharp over the blurred ink until then)
+  for (const chart of ['disc', 'klein', 'uhp', 'band', ...RADIAL_CHARTS, 'plane']) {
     const flat = chart === 'plane', kind = flat ? 'E' : 'H';
     if (flat) disc.setEuclidSubtype('wallpaper');
     disc.setChart(chart);

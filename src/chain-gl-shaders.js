@@ -27,6 +27,28 @@ vec2 bandW(vec2 css) {
 /** CSS px to a unit of the coordinates uv that lines are told in. */
 float pxOfUv(vec2 uv) { return uChart == 1 ? uUhp.y : uChart == 4 ? uUhp.y / max(1e-12, length(uv)) : uRpx; }`;
 
+/**
+ * The GLSL of a strip along a curve that a chart bends (`chart`At: the place at u), seg pieces long: its corner at f (0 to 1
+ * along it) on the side sd, padPx px beyond the curve and as much again as the pieces' chords lie inside it.
+ */
+const stripAlong = (chart) => `
+vec2 ${chart}Strip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float u1, float seg, float f, float sd, float padPx) {
+  float h = (u1 - u0) / seg, u = mix(u0, u1, f), lo = min(u0, u1), hi = max(u0, u1);
+  vec2 P = ${chart}At(p0, v, n, ch, sh, u), A = ${chart}At(p0, v, n, ch, sh, clamp(u - h, lo, hi)), B = ${chart}At(p0, v, n, ch, sh, clamp(u + h, lo, hi));
+  vec2 ma = ${chart}At(p0, v, n, ch, sh, clamp(u - 0.5 * h, lo, hi)), mb = ${chart}At(p0, v, n, ch, sh, clamp(u + 0.5 * h, lo, hi));
+  float sag = max(distance(ma, 0.5 * (A + P)), distance(mb, 0.5 * (B + P)));
+  vec2 a = P - A, b = B - P;
+  float la = length(a), lb = length(b);
+  a = la > 1e-4 ? a / la : (lb > 1e-4 ? b / lb : vec2(1.0, 0.0));
+  b = lb > 1e-4 ? b / lb : a;
+  vec2 t = a + b;
+  float lt = length(t);
+  t = lt > 1e-3 ? t / lt : a;
+  vec2 m = vec2(-t.y, t.x);
+  float over = f < 0.001 ? -1.0 : f > 0.999 ? 1.0 : 0.0;   // (the strip's two ends reach a little on)
+  return P + m * (sd * (padPx + 1.2 * sag) / max(0.35, dot(t, a))) + t * (over * padPx);
+}`;
+
 // A line of the plane as the band shows it, and the curves beside it: the place at u, which runs from -pi/2 to pi/2 over
 // the whole line. (p0: the line's point nearest the middle, v: the way along it, n: its normal; ch, sh: of the distance
 // beside it.) bandRun: the part of it, as sines of u, that lies in the picture from side to side.
@@ -47,24 +69,16 @@ vec2 bandRun(vec3 p0, vec3 v, float padPx) {
   vec2 r = vec2(max(-1.0, min(a, b)), min(1.0, max(a, b)));
   return r.x < r.y ? r : vec2(2.0, 2.0);
 }
-// A strip along such a curve, seg pieces long: its corner at f (0 to 1 along it) on the side sd, padPx px beyond the
-// curve and as much again as the pieces' chords lie inside it.
-vec2 bandStrip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float u1, float seg, float f, float sd, float padPx) {
-  float h = (u1 - u0) / seg, u = mix(u0, u1, f), lo = min(u0, u1), hi = max(u0, u1);
-  vec2 P = bandAt(p0, v, n, ch, sh, u), A = bandAt(p0, v, n, ch, sh, clamp(u - h, lo, hi)), B = bandAt(p0, v, n, ch, sh, clamp(u + h, lo, hi));
-  vec2 ma = bandAt(p0, v, n, ch, sh, clamp(u - 0.5 * h, lo, hi)), mb = bandAt(p0, v, n, ch, sh, clamp(u + 0.5 * h, lo, hi));
-  float sag = max(distance(ma, 0.5 * (A + P)), distance(mb, 0.5 * (B + P)));
-  vec2 a = P - A, b = B - P;
-  float la = length(a), lb = length(b);
-  a = la > 1e-4 ? a / la : (lb > 1e-4 ? b / lb : vec2(1.0, 0.0));
-  b = lb > 1e-4 ? b / lb : a;
-  vec2 t = a + b;
-  float lt = length(t);
-  t = lt > 1e-3 ? t / lt : a;
-  vec2 m = vec2(-t.y, t.x);
-  float over = f < 0.001 ? -1.0 : f > 0.999 ? 1.0 : 0.0;   // (the strip's two ends reach a little on)
-  return P + m * (sd * (padPx + 1.2 * sag) / max(0.35, dot(t, a))) + t * (over * padPx);
-}`;
+${stripAlong('band')}`;
+
+// The same of a radial view (uChart == 5, radial-chart.js): the place at u, whose sinh is how far along the line it is from
+// the line's point nearest the middle, so that the pieces are short there, where the view bends a line most.
+const RADIAL_LINE_GLSL = `${RADIAL_GLSL}
+vec2 radialAt(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u) {
+  float s = sinh(u);
+  vec2 k = radialFromQ((p0 * cosh(s) + v * sinh(s)) * ch + n * sh);
+  return vec2(uCenter.x + uRpx * k.x, uCenter.y - uRpx * k.y);
+}${stripAlong('radial')}`;
 
 const CHART_RIM_COV_GLSL = `
 float chartRimCov(vec2 cssPos) {
@@ -146,8 +160,23 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
   vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade;
 }`;
 
-const FUNNEL_DIST_GLSL = BAND_W_GLSL + `
+// (in a radial view a unit has one scale along the radius and another across it. radialWay: at the place q the two, in the
+//  rim's radii, and the unit way straight off the line with the normal n, told by its part along the radius and across it.
+//  So many units off the line are so many px as the two scales make of that way.)
+const RADIAL_WAY_GLSL = `
+vec4 radialWay(vec3 q, vec3 n) {
+  float sh = length(q.xy), rho = asinh(sh), ka = radialDr(rho), kb = sh > 1e-5 ? radialR(rho) / sh : ka;
+  vec2 e = sh > 1e-5 ? q.xy / sh : vec2(1.0, 0.0), w = vec2(dot(n.xy, e) * q.z - n.z * sh, n.y * e.x - n.x * e.y);
+  return vec4(ka, kb, w / max(1e-9, length(w)));
+}`;
+// (after RADIAL_GLSL, which HYP_EDGE_FADE_GLSL brings)
+const FUNNEL_DIST_GLSL = BAND_W_GLSL + RADIAL_WAY_GLSL + `
 float funnelDist(vec2 uv, vec3 n, float s) {
+  if (uChart == 5) {
+    vec3 q = radialToQ(uv);
+    vec4 way = radialWay(q, n);
+    return (asinh(n.z * q.z - dot(n.xy, q.xy)) - asinh(s)) / length(way.zw / way.xy);
+  }
   if (uChart == 1 || uChart == 4) {
     float a = n.z - n.y;
     float b = n.z + n.y;
@@ -472,7 +501,7 @@ layout(location=1) in vec4 aNorm;
 layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aMeta;
 layout(location=4) in vec4 aTint;
-${CHART_RIM_UNIFORMS}
+${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
 out vec2 vCssPos;
 out vec4 vNorm;
@@ -516,6 +545,19 @@ void main() {
     }
     pos = mix(lo, hi, 0.5 * aCorner + 0.5);
     uv = vec2(0.0);
+  } else if (uChart == 5) {
+    // (a radial view: the whole round, or, where the middle lies on the pattern's side of the cuff, the box that is turned
+    //  toward the funnel. The cuff comes as near the middle as asinh |n z| and runs out at the angle acos(|n z| / |n xy|)
+    //  to either side of that way: in between it comes no nearer than the lesser of the two, but for a few hundredths)
+    float pad = (3.5 + 1.0 / uDpr) / uRpx, h = length(aNorm.xy);
+    vec2 c = aCorner * (1.0 + pad);
+    if (aNorm.z < 0.0) {
+      float out0 = min(radialR(asinh(-aNorm.z)), -aNorm.z / h) - 0.05 - pad, wide = aNorm.z > -0.05 ? 1.0 : sqrt(max(0.0, 1.0 - aNorm.z * aNorm.z / (h * h))) + 0.05;
+      vec2 u = -aNorm.xy / h, b = vec2(mix(min(1.0, out0), 1.0 + pad, 0.5 * aCorner.x + 0.5), aCorner.y * min(1.0, wide) + aCorner.y * pad);
+      c = u * b.x + vec2(-u.y, u.x) * b.y;
+    }
+    uv = c;
+    pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
   } else {
     float pad = (3.5 + 1.0 / uDpr) / uRpx;
     vec2 lo = vec2(-1.0 - pad), hi = vec2(1.0 + pad);
@@ -553,7 +595,7 @@ in vec4 vCol;
 in vec4 vMeta;
 ${extraIn}${CHART_RIM_UNIFORMS}${extraUniform}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${FUNNEL_DIST_GLSL}${HYP_EDGE_FADE_GLSL}`;
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}`;
 
 export const FUNNEL_FS = `${funnelFsHead('in vec4 vTint;\n', '')}
 void main() {
@@ -600,7 +642,7 @@ void main() {
 export const CUSP_FILL_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aNorm;
 layout(location=4) in vec4 aTint;
-${CHART_RIM_UNIFORMS}
+${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
 out vec2 vCssPos;
 out vec4 vNorm;
@@ -647,6 +689,21 @@ void main() {
     }
     pos = mix(lo, hi, 0.5 * aCorner + 0.5);
     uv = vec2(0.0);
+  } else if (uChart == 5) {
+    // (a radial view: the box turned toward the cusp, from the horodisc's place nearest the middle, ln X_z out, to the rim,
+    //  and as wide as the horodisc is at the widest of eight places on the way)
+    float pad = 2.0 / max(1.0, uRpx * uDpr), near = log(max(1.0, aNorm.z)), far = near + 6.0, wide = 0.0;
+    vec2 c = aCorner * (1.0 + pad);
+    if (aNorm.z > 1.05) {
+      for (int i = 1; i <= 8; i++) {
+        float rho = mix(near, far, float(i * i) / 64.0), cosA = (cosh(rho) - 1.0 / aNorm.z) / sinh(rho);
+        wide = max(wide, min(1.0, radialR(rho)) * sqrt(max(0.0, 1.0 - cosA * cosA)));
+      }
+      vec2 u = normalize(aNorm.xy), b = vec2(mix(min(1.0, radialR(near)) - 0.02 - pad, 1.0 + pad, 0.5 * aCorner.x + 0.5), aCorner.y * (min(1.0, 1.15 * wide + 0.01) + pad));
+      c = u * b.x + vec2(-u.y, u.x) * b.y;
+    }
+    uv = c;
+    pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
   } else {
     float pad = 2.0 / max(1.0, uRpx * uDpr);
     vec2 lo, hi;
@@ -675,13 +732,17 @@ in vec4 vNorm;
 in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
   float sd;
   vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
-  if (uChart == 1 || uChart == 4) {
+  if (uChart == 5) {
+    vec3 q = radialToQ(uv);
+    vec4 way = radialWay(q, vNorm.xyz);
+    sd = -log(max(1e-9, vNorm.z * q.z - dot(vNorm.xy, q.xy))) / length(way.zw / way.xy);
+  } else if (uChart == 1 || uChart == 4) {
     float rx = uChart == 4 ? -vNorm.y : (uUhp.z * vNorm.x - uUhp.w * vNorm.y);
     float ry = uChart == 4 ? vNorm.x : (uUhp.w * vNorm.x + uUhp.z * vNorm.y);
     float a = vNorm.z - ry;
@@ -725,7 +786,7 @@ out vec4 vTip1;
 out vec2 vTipLeast;
 out vec4 vArcInfo;
 out vec2 vArcDir;
-${NDC_GLSL}${BAND_LINE_GLSL}
+${NDC_GLSL}${BAND_LINE_GLSL}${RADIAL_LINE_GLSL}
 // (where along the line a place of the picture lies, as bandAt counts it)
 float bandU(vec3 v, vec2 css) {
   vec2 z = ${bandXY('css')};
@@ -793,6 +854,13 @@ void main() {
     }
     if (run.x > 1.5 || u0 >= u1) pos = vec2(-1e4);
     else pos = bandStrip(p0, v, n, 1.0, 0.0, u0, u1, 8.0, 0.5 * aCorner.x + 0.5, aCorner.y, padPx);
+  } else if (uChart == 5) {
+    // (a radial view: from aEndA.x to aEndA.y along the line, counted from its point nearest the middle)
+    vec3 n = aP0.xyz;
+    float h = length(n.xy);
+    vec3 p0 = vec3(n.z * n.xy / h, h), v = vec3(n.y / h, -n.x / h, 0.0);
+    pos = radialStrip(p0, v, n, 1.0, 0.0, asinh(aEndA.x), asinh(aEndA.y), 16.0, 0.5 * aCorner.x + 0.5, aCorner.y, padPx);
+    uv = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
   } else if (uChart == 1) {
     float a = aP0.z - aP0.y;
     if (abs(a) > 1e-4) {
@@ -889,7 +957,7 @@ in vec4 vArcInfo;
 in vec2 vArcDir;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${FUNNEL_DIST_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
 void main() {
   float rimCov = vDash.w < 0.5 ? 1.0 : chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -934,7 +1002,15 @@ void main() {
     vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
     float scalePx = pxOfUv(uv);
     dPerp = abs(funnelDist(uv, vP0.xyz, 0.0)) * scalePx;
-    if (vDash.z > 0.5) {
+    if (uChart == 5) {
+      // (how far along the line the place is, and the px of a unit there; a stretch ends round, as a pen's stroke does)
+      vec3 q = radialToQ(uv);
+      vec4 way = radialWay(q, vP0.xyz);
+      float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
+      sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
+      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y));
+      if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
+    } else if (vDash.z > 0.5) {
       if (vArcInfo.w > 0.5) {
         if (dot(normalize(vUv - vArcInfo.xy), vArcDir) < vArcInfo.z) {
           dPerp = min(length(vCssPos - vEndA.xy), length(vCssPos - vEndA.zw));
@@ -946,7 +1022,7 @@ void main() {
         }
       }
     }
-    if (surfDash) {
+    if (surfDash && uChart != 5) {
       if (uChart == 4) {
         vec2 zRaw = ${bandXY('vCssPos')};
         vec2 z = vec2(clamp(zRaw.x, -12.0, 12.0), zRaw.y);
@@ -965,7 +1041,7 @@ void main() {
         sSurf = asinh(2.0 * (vP0.y * uv.x - vP0.x * uv.y) / (w * max(1e-5, 1.0 - r2)));
         kPx = 0.5 * uRpx * max(1e-5, 1.0 - r2);
       }
-    } else if (vDash.x > 0.0) {
+    } else if (vDash.x > 0.0 && !surfDash) {
       if (uChart == 4) {
         // (a dash is as long as the plane's unit is there: the dashes go with the pattern, and close up at the rim with it)
         vec2 z = ${bandXY('vCssPos')}, nh = normalize(vP0.xy);
@@ -1106,7 +1182,7 @@ in float vSh;
 ${CHART_RIM_UNIFORMS}uniform vec4 uColor;
 uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${FUNNEL_DIST_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;

@@ -316,11 +316,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   const { gl } = ctx;
   const frame = ctx._frame;
   const isEuclid = params.isEuclid, G = params.G, sharpLinear = params.sharpLinear;
-  // (a radial view, chart 5, radial-chart.js: a line there is neither the disc's arc nor Klein's chord, which is what
-  //  this painter's lines, funnels and cusps' discs are drawn as. They are left to the 2D painter, which draws a line
-  //  through its points; the strands, the fills, the figures and the cone marks go through proj() and are drawn here.)
-  const radialView = !isEuclid && G && G.chartId === RADIAL_ID;
-  const zoom = params.zoom ?? 1, scaleE = params.scaleE ?? 1, drawLines = params.drawLines !== false && !radialView;
+  const zoom = params.zoom ?? 1, scaleE = params.scaleE ?? 1, drawLines = params.drawLines !== false;
 
   const gRgb = parseHexRgb(params.ground), gCol = fluidMarks ? null : toColor3(gRgb, sharpLinear);
   const edgeRgb = parseHexRgb(params.edge);
@@ -347,7 +343,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     isEuclidRing: !!(isEuclid && params.euclidChart === 'ring' && params.euclidGeom),
     euclidGeom: params.euclidGeom || null,
     isFluidMarks: !!params.isFluidMarks,
-    isDisc: !isEuclid && G.chartId === DISC_ID, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID,
+    isDisc: !isEuclid && G.chartId === DISC_ID, isUhp: !isEuclid && G.chartId === UHP_ID, isKlein: !isEuclid && G.chartId === KLEIN_ID, isBand: !isEuclid && G.chartId === BAND_ID, isRadial: !isEuclid && G.chartId === RADIAL_ID,
     // (pen: what a pixel of the picture at zoom 1 is here. A wallpaper's zoom is a magnifying glass: at zoom 2 a band,
     // a mark and a mirror are twice as wide, and at a half, half, as they are in the atlas the other painter lays out,
     // so that nothing changes its size where a zoom goes from one painter to the other. Elsewhere a mark and a mirror
@@ -371,7 +367,6 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
 
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
-  ctx._sceneRes.leftToCanvas = false;                        // (the record is kept between frames: said anew by each)
   if (params.bandField) { drawBandField(ctx, frame, params.bandField); return ctx._sceneRes; }
   if (params.lineField) { drawLineField(ctx, frame, params.lineField); return ctx._sceneRes; }
   drawGroundLayer(ctx, frame);
@@ -387,7 +382,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);
   drawEuclidOpenTintLayer(ctx, frame);
-  const funnelCount = params.noFunnelFill || radialView ? 0 : drawFunnelTintLayer(ctx, frame);
+  const funnelCount = params.noFunnelFill ? 0 : drawFunnelTintLayer(ctx, frame);
   if (outlineFirst) drawRibbonsLayer(ctx, frame);
   drawCommasLayer(ctx, frame);
   drawWeaveLayer(ctx, frame);
@@ -401,9 +396,6 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   res.drewLines = drawLines;
   res.drewSegs = drawLines;
   res.drewIdeal = drawLines && !isEuclid;
-  // (in a radial view the lines, the funnels and the cusps were left to the 2D painter, above: said apart from
-  //  drewLines, which is also false where a caller asked for no lines and the overlay still counts as drawn here)
-  res.leftToCanvas = radialView;
   res.submitted = frame.submitted;
   res.generatorLine = frame.generatorLine;
   return res;

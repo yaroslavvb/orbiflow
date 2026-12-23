@@ -6,7 +6,6 @@ import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
-import { RADIAL_ID } from './chart-ids.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1];
 
@@ -44,7 +43,6 @@ function drawRibbonBatchPass(ctx, frame, { poly, entry, geom, instCount, vbo, by
 function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
   if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
-  if (G && G.chartId === RADIAL_ID) return;                  // (a horodisc is a round disc in Poincare's and in Klein's alone)
   let cuspE = 0;
   for (let fi = 0; fi < fillStrands.length; fi++) {
     const e = fillStrands[fi].poly.cuspE;

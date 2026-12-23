@@ -7,9 +7,10 @@
 //   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;
 //   'strands'   the painter of the still picture lays every vertex out through one projection (chain-gl-shaders.js,
-//               proj), and the 2D canvas draws its lines through the same one (chart.js, radialCurve). In a radial
-//               view the folding painter stands aside for it (disc.js, canUseDomainGL): that one reads a cell's atlas
-//               through the disc's own map.
+//               proj), and the marks' lines, a funnel's tint and a cusp's disc by the view's profile (radialStrip,
+//               radialWay), at rest and through the shutter; without WebGL the 2D canvas draws the lines (chart.js,
+//               radialCurve). In a radial view the folding painter stands aside for it (disc.js, canUseDomainGL):
+//               that one reads a cell's atlas through the disc's own map.
 // The other prints lay their shapes out by the chart in painters of their own (the Scrolls and the Clocks on their
 // layer, Draw's strokes, the Weave, the Kagome and the Ripples in shaders of their own) and have no radial view yet.
 // Under them the page shows a radial view gray in the view's card, takes none from a link, and goes back to
