@@ -35,7 +35,7 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
         return { j: u.j, lead: u.lead, worn: u.print, print: window.orbiflow.state().print, stop: u.stop, tile: u.tile, mode: document.getElementById('work').dataset.torus, drawn: u.open && u.drawn && u.solid && u.nonFinite === 0 };
       });
       const bad = [], seen = {};
-      for (const j of [0, 0.25, 0.5, 0.6, 0.75, 0.9, 0.95, 0.999, 1, 0.75]) {
+      for (const j of [0, 0.25, 0.5, 0.6, 0.75, 0.899, 0.9, 0.95, 0.999, 1, 0.75]) {
         await to(j);
         const s = await read(), back = seen[j];
         if (!(s.drawn && s.j === j && s.lead === lead && s.worn === print && s.print === print && s.mode === (j === 1 ? 'tiled' : 'paint'))) bad.push(s);
@@ -46,6 +46,8 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
       ok(words.length === 2 && words.every((w) => /hyperbolic|Poincaré/.test(w) && !/paper/.test(w)) && /handle/.test(words[1]) === (sig === 'ooo'), `${sig}: what the question mark says of it is of the hyperbolic plane, and of handles where it has some`, JSON.stringify(words));
       ok(!bad.length, `${sig} on ${device}: ${print} stays on the figure through the opening, the tile and its copies`, JSON.stringify(bad));
       ok(apart(seen[0.5], seen[0.9]) > 4 && apart(seen[0.6], seen[0.75]) > 0.5, `${sig} on ${device}: copies of the tile come one after another`, JSON.stringify([apart(seen[0.5], seen[0.9]), apart(seen[0.6], seen[0.75])]));
+      // (at 0.9 the pattern itself takes the picture over from the tile and its copies: a tile that wore another part of it, or lay askew, would jump there)
+      ok(apart(seen[0.899], seen[0.9]) < 3, `${sig} on ${device}: the copies, all landed, are the pattern that takes over from them`, String(apart(seen[0.899], seen[0.9])));
       await page.evaluate(() => window.orbiflow.unfold.close());
       await waitFrames(page, 5);
       await page.click('#tab-pattern');
