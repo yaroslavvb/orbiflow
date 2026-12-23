@@ -69,8 +69,9 @@ export function frameInk() {
     const st = document.getElementById('stage2'), box = st.getBoundingClientRect(), w = Math.round(box.width * k), h = Math.round(box.height * k);
     if (!cv || cv.width !== w || cv.height !== h) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; cx = cv.getContext('2d', { willReadFrequently: true }); }
     cx.globalAlpha = 1; cx.fillStyle = getComputedStyle(document.body).backgroundColor; cx.fillRect(0, 0, w, h);
-    for (const c of st.querySelectorAll('canvas')) {
-      const cs = getComputedStyle(c), r = c.getBoundingClientRect(); if (cs.visibility === 'hidden' || cs.display === 'none' || !c.width || !c.height || r.width < 40) continue;
+    // (in the order that the page lays them in: the marks lie over the Clocks' own canvas, which comes after theirs in the document)
+    for (const { c, cs } of [...st.querySelectorAll('canvas')].map((c, i) => ({ c, i, cs: getComputedStyle(c) })).sort((a, b) => (Number(a.cs.zIndex) || 0) - (Number(b.cs.zIndex) || 0) || a.i - b.i)) {
+      const r = c.getBoundingClientRect(); if (cs.visibility === 'hidden' || cs.display === 'none' || !c.width || !c.height || r.width < 40) continue;
       cx.globalAlpha = Number(cs.opacity) || 0; cx.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k);
     }
     cx.globalAlpha = 1; const d = cx.getImageData(0, 0, w, h).data, o = new Float32Array(3 * w * h);

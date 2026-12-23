@@ -302,6 +302,7 @@ export const FILES = [
   'pane/the-pants-layer-each-pair-of-pants-in-its-own-colour-a-slider.mjs',
   'pane/the-pants-layer-on-the-flat-surfaces-a-cut-parts-in-two.mjs',
   'pane/the-quotient-real-copies-of-a-bigger-group-the-fan-under-its-own.mjs',
+  'pane/every-print-goes-on-to-infinity-on-riemanns-sphere.mjs',
   'ui/time-reversal-in-time-color.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
   'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
