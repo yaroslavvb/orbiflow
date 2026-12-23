@@ -19,6 +19,7 @@ import { SRGB_GLSL, createGlBuffer } from './gl-utils.js';
 import { so21ToPSU } from './vendor/psu.js';
 import { AT, BY, END, LOOK, ROWS, SKIN, STEPS, WIDE } from './skin-print.js';
 
+// (a program that is only ever asked for the fold, the torus o's, defines SKIN_FOLD_ALONE before it, and is made in two thirds of the time)
 export const SKIN_GLSL = `
 layout(std140) uniform SkinTable { highp vec4 uSkinTable[${WIDE * ROWS}]; };
 uniform int uSkin;                    // the rule (skin-print.js, SKIN); 0: none
@@ -88,6 +89,7 @@ void skFold(int n) {
   if (odd == 1) skTone = -skTone;
   for (int j = 0; j < n; j++) { vec4 m = skT(j, 1); float s = dot(m.xyz, skP); skMeet(m.xyz, s); skDraw(m.xyz, s, int(m.w + .5)); }
 }
+#ifndef SKIN_FOLD_ALONE
 // The place told in an end's own frame, slid over the cut, and laid out in the hexagon across.
 vec3 skOver(vec3 c, float ch, float sh, float way) { return vec3(way*(c.x*ch + c.z*sh), -c.y, c.x*sh + c.z*ch); }
 vec3 skOut(vec3 c, vec3 H, vec3 N, vec3 Q) { return (H*c.x - N*c.y - Q*c.z) * vec3(1., 1., -1.); }
@@ -148,6 +150,7 @@ int skWalk() {
   if (rim >= 0) skEnd(skT(3 + rim, r).xyz, past - m.w, m.w > 0. ? ${LOOK.none} : ${LOOK.cut});
   return int(m.x + .5);
 }
+#endif
 int skPlane(vec3 q, vec3 qx, vec3 qy) {
   if (uSkinAt.y == 1) skTone = -skTone;
   vec4 c = skT(4, 1);
@@ -172,6 +175,7 @@ int skPlane(vec3 q, vec3 qx, vec3 qy) {
   }
   return hue;
 }
+#ifndef SKIN_FOLD_ALONE
 void skTube() {
   vec4 t = skT(9, 1);
   float c = t.x/t.y, along = asinh(skP.x/sqrt(1. + skP.y*skP.y)), j = floor((along + .5*t.x)/c), a = j*c - .5*t.x;
@@ -200,6 +204,7 @@ int skCells() {
   skDraw(N, h.y - abs(at.y), ${LOOK.cut});
   return int(c.z + .5);
 }
+#endif
 /** The colour of the place q on the sheet, which changes by qx and qy over a pixel along and up. */
 vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
   skP = q; skX = qx; skY = qy;
@@ -207,12 +212,15 @@ vec4 skinInk(vec3 q, vec3 qx, vec3 qy) {
   if (uSkinK == 0.) { vec4 m = skT(13, 1); skFx = vec2(dot(m.xy, qx.xy), dot(m.zw, qx.xy)); skFy = vec2(dot(m.xy, qy.xy), dot(m.zw, qy.xy)); }
   skTone = 1.; skEdge = skThin = skInk = 0.; skOpen = 1.;
   int hue = 0;
+#ifndef SKIN_FOLD_ALONE
   if (uSkin == ${SKIN.walk}) {
     hue = skWalk();
     if (uSkinAt.w > 0) { skP = q*uSkinGroup; skX = qx*uSkinGroup; skY = qy*uSkinGroup; if ((uSkinAt.z & 2) != 0) skTone = -skTone; skFold(uSkinAt.w); }
-  } else if (uSkin == ${SKIN.fold}) hue = skPlane(q, qx, qy);
-  else if (uSkin == ${SKIN.tube}) skTube();
-  else hue = skCells();
+  } else if (uSkin == ${SKIN.tube}) skTube();
+  else if (uSkin == ${SKIN.cells}) hue = skCells();
+  else
+#endif
+  hue = skPlane(q, qx, qy);
   vec3 c = mix(skT(3*hue + 1, 0).rgb, skT(3*hue, 0).rgb, .5 + .5*skTone);
   // (a pixel that holds whole pairs of pants: all the pieces' light together)
   float step2 = max(dot(qx.xy, qx.xy) - uSkinK*qx.z*qx.z, dot(qy.xy, qy.xy) - uSkinK*qy.z*qy.z);

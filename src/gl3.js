@@ -40,7 +40,7 @@ import { setRollUniforms } from './torus-unfold.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { GLSL_HEAD, compileProgramWithUniforms, createGlBuffer, finalizeStagedProgram, sizeCanvas, stageProgramSpec } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { openCanvasBounds } from './open-space.js';
 import { TORUS_UNIT, fluidTile, createTorusTile } from './gl3-torus-tile.js';
@@ -217,6 +217,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
     return { p: prog, u };
   };
+  // The program that wears a print (gl3-printed.js) is a large one: the first time a machine sees it, it takes a quarter of a
+  // second to make. Where the page has its programs made beside its own work, this one is begun with the rest, and is asked for
+  // when a print is first worn.
+  const PRINT_PROGRAM = () => [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)];
+  let begun = null;
+  const printProgram = () => {
+    if (!begun) return compile(...PRINT_PROGRAM());
+    const { prog, u } = finalizeStagedProgram(gl, begun);
+    begun = null;
+    return { p: prog, u };
+  };
   const NOOP_GPU = () => {};
   const gl3Finish = () => finishGl(gl);
   const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
@@ -316,6 +327,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           compileJob = null;
         },
       });
+      if (!contextLost()) begun = stageProgramSpec(gl, [...PRINT_PROGRAM(), { label: 'gl3' }]);
     }
     return true;
   };
@@ -718,7 +730,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     };
     printMotion = null;
     if (torusUnfold?.shape && torusUnfold.shape.id === S.pose.model) {
-      printPass ??= createPrintPass(gl, compile(GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)), TORUS_UNIT);
+      printPass ??= createPrintPass(gl, printProgram(), TORUS_UNIT);
       printMotion = printPass(torusUnfold, c, rectW, rectH, common, openW, wearing(small));
       return;
     }

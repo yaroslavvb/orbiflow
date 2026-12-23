@@ -97,7 +97,9 @@ ${buildCatmull5TapGLSL({ sample: c => `textureLod(uTorus, ${c}, 0.0)`, sharpExpr
 }`;
 // (skinned: the torus wears a print that is a rule, skin-shaders.js. A program of its own, made when it first does: the
 // figure's own is made as the page opens)
-const TORUS_SKIN = `${SKIN_GLSL}
+const TORUS_SKIN = `
+#define SKIN_FOLD_ALONE
+${SKIN_GLSL}
 vec4 torusSkin(vec2 uv) {
   vec3 q = skinAt(uv);
   return skinInk(q, dFdx(q), dFdy(q));
