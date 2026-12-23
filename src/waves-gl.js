@@ -307,7 +307,7 @@ uniform float uRosette;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
 uniform mat3 uRiemannT;
-` + RIEMANN_GLSL + ringsOf(
+` + RIEMANN_GLSL + SRGB_GLSL + ringsOf(
     'dot(x.xy - A.xy, x.xy - A.xy)',
     'sqrt(h)',
     'dot(x.xy - A.xy, C.xy)',
@@ -376,21 +376,28 @@ ${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) /
   vec3 x = vec3(uv.x * uE1 + uv.y * uE2, 1.0);
   float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, scale * uDpr);
   vec4 ink = rings(x, upp);
+  o = water(ink * far, cov, soft, globe);
   // The procedural print has no mip chain. Only when one pixel spans a
   // substantial part of the lattice, estimate its mean over a period.
   // Fixed strata avoid scintillation as the pole crosses a pixel.
+  // (The mean is one of light, as at the rim of the hyperbolic disc above:
+  // the mean of the strata's inks is a darker water. And eight places of
+  // a cell with many pebbles are far from its mean, so each pixel sets
+  // them off by a step of its own, and a few pixels together have it.)
   if (wallpaperUpp > 0.0) {
     float cells = upp * sqrt(abs(uInv.x * uInv.w - uInv.y * uInv.z));
     if (cells > 0.25) {
-      vec4 mean = vec4(0.0);
+      const vec2 grain = vec2(0.06711056, 0.00583715);
+      vec2 off = fract(52.9829189 * fract(vec2(dot(gl_FragCoord.xy, grain), dot(gl_FragCoord.yx + 47.0, grain))));
+      vec3 mean = vec3(0.0);
       for (int i = 0; i < 8; i++) {
-        vec2 site = (vec2(float(i), float((i * 3) & 7)) + 0.5) / 8.0;
-        mean += rings(vec3(site.x * uE1 + site.y * uE2, 1.0), upp);
+        vec2 site = fract((vec2(float(i), float((i * 3) & 7)) + 0.5) / 8.0 + off);
+        mean += srgbToLin(water(rings(vec3(site.x * uE1 + site.y * uE2, 1.0), upp), 1.0, soft, globe).rgb);
       }
-      ink = mix(ink, mean / 8.0, smoothstep(0.25, 1.0, cells));
+      vec3 here = srgbToLin(clamp(o.rgb / max(1e-4, cov), 0.0, 1.0));
+      o = vec4(linToSrgb(mix(here, mean / 8.0, smoothstep(0.25, 1.0, cells))) * cov, cov);
     }
   }
-  o = water(ink * far, cov, soft, globe);
 }`;
 
 const FS_S = HEAD + `
