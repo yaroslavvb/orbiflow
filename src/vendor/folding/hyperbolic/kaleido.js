@@ -172,6 +172,7 @@ export const CELLS_MOST = 120000;
  *   opts.centre   (normals, verts) -> the point of T to put at the origin (default: the middle of its vertices)
  *   opts.turn     radians: T is turned by this about the origin afterwards
  *   opts.tight    the search for cells keeps to what it needs (see `margin`); without it, to what it always kept to
+ *   opts.steps    the search goes no farther than so many reflections from T (without it, as far as it was asked to)
  * -> K = { k, normals, verts, orders, refl: [the reflection in side i], rho, margin, inradius, area, fold(p),
  *          cellsNear(centre, radius), cellsOver(seed, poly) }
  *      rho      how far a point of T can be from T's middle (the origin): to its farthest corner
@@ -207,7 +208,7 @@ export function makeKaleidoscope(poly, opts = {}) {
   let diam = 0, rho = 0;
   for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) if (!ideal[i] && !ideal[j]) diam = Math.max(diam, dist(verts[i], verts[j]));
   for (let i = 0; i < k; i++) if (!ideal[i]) rho = Math.max(rho, dist([0, 0, 1], verts[i]));
-  const tight = !!opts.tight, margin = tight ? rho : diam;
+  const tight = !!opts.tight, margin = tight ? rho : diam, steps = opts.steps ?? Infinity;
   // the largest disc in T: a few steps of climbing the smallest distance to a side, from the middle
   let best = cusped ? [0, 0, 1] : middle(verts), inr = Math.min(...normals.map((n) => Math.asinh(form(best, n))));
   for (let it = 0, step = 0.25 * (cusped ? Math.max(diam, 1) : diam); it < 60; it++, step *= 0.8) {
@@ -271,6 +272,7 @@ export function makeKaleidoscope(poly, opts = {}) {
     index.add(start.mid); cells.push(start);
     for (let h = 0; h < cells.length; h++) {
       const cell = cells[h];
+      if (cell.word.length >= steps) continue;
       for (let i = 0; i < k; i++) {
         if (open[i]) continue;
         const M = mul(cell.M, refl[i]), m = onSheet(apply(M, mid));

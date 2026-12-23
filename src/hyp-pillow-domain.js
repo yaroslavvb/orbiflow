@@ -10,7 +10,7 @@ import { buildOrbifold, define } from './vendor/folding/hyperbolic/orbifolds.js'
 import { lambertPolygon, tangentialPolygon, trianglePolygon } from './vendor/folding/hyperbolic/kaleido.js';
 import { buildDomain } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
-import { createFold } from './vendor/folding/hyperbolic/fold.js';
+import { createFold, PLUMP } from './vendor/folding/hyperbolic/fold.js';
 import { frameOf } from './unfold-scene.js';
 import { createFoldedSurfaceMesh } from './double-mesh.js';
 
@@ -39,14 +39,25 @@ export function isHypPillow(model) {
   return !!getPillowBase(st.orders);
 }
 
+/** The surface's name, as it is typed: `237`, `2.3.30`. */
+const nameOf = (orders) => orders.join(orders.some((m) => m > 9) ? '.' : '');
+
+/**
+ * The cell whose two sides are the pillow. It has a name of its own: buildOrbifold keeps what it has built by the name,
+ * and Unfold's `237` is another cell, its corners in another order. Under one name Unfold was handed the pillow's, and
+ * the commas that were fitted to its own cell ran into one another.
+ * steps: a pillow's tile is the cell and a piece of each neighbour across a side, and only the copies of the seed two
+ * reflections off cut it (a way to the seed that is mirrored three times is never shorter than one mirrored once). So
+ * the search ends there. As it was, it took in every cell within four times the cell's width: the page asks for the
+ * pillow as soon as a name is typed, and 777, 999 and 43 more of the triangles stopped it for good (Hub #507).
+ */
 function makeDef(orders) {
   const k = orders.length;
-  const id = orders.some((m) => m > 9) ? orders.join('.') : orders.join('');
   const is222n = k === 4 && orders.filter((m) => m === 2).length === 3;
   const polygon = k === 3 ? () => trianglePolygon(...orders)
     : is222n ? () => lambertPolygon(orders.find((x) => x !== 2) ?? 2)
     : () => tangentialPolygon(orders);
-  return define(id, 'pillow', polygon, orders.map(() => 1));
+  return { ...define('pillow ' + nameOf(orders), 'pillow', polygon, orders.map(() => 1)), steps: 2 };
 }
 
 function getPillowBase(orders) {
@@ -63,7 +74,7 @@ function getPillowBase(orders) {
       baseCache.set(key, null);
       return null;
     }
-    const fold = createFold(O, D, mesh);
+    const fold = createFold(O, D, mesh, { plump: PLUMP[nameOf(orders)] });
     const srcCones = O.K.verts.map((P, i) => ({ P, order: O.features[i].order }));
     // Check that the root cell fits comfortably inside the disc and has finite vertices.
     if (srcCones.every((c) => Number.isFinite(c.P[0] + c.P[1] + c.P[2]) && c.P[2] >= 1)) {

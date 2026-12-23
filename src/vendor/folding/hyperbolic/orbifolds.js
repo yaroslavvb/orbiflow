@@ -14,7 +14,8 @@
 //
 // A definition is { id, shape: what the closed sheet is called, polygon(): the cell T, glued: which of its sides are,
 // open: which are a funnel's waist (or none), turn: how far T is turned for the page's view, presets: the one cut a
-// tile is opened on }. buildOrbifold(def) -> O with the kaleidoscope K, placed for the page's view.
+// tile is opened on, steps: how many reflections from T the search for cells goes, where that is known (kaleido.js) }.
+// buildOrbifold(def) -> O with the kaleidoscope K, placed for the page's view.
 // defFor({ cones, corners }) -> the definition of any orbifold that is such a doubled cell: one of ORBIFOLDS where it
 //                               is one of them, else made here (null where it is not such an orbifold)
 //   O.inG(cell)         is the cell's element in G
@@ -239,7 +240,7 @@ export function buildOrbifold(def) {
   // flaps meet point on point; a seed a millionth off would leave edges a millionth long between them)
   const round = Number.isFinite(poly.inradius), opens = glued.map((_, i) => !!(poly.open && poly.open[i]));
   for (let i = 0; i < k; i++) if (opens[i] && glued[i]) throw new Error(`${def.id}: a side is glued or open, not both`);
-  const K = makeKaleidoscope(poly, { turn: def.turn || 0, tight: round, centre: (normals, verts) => incentre(normals) || (round ? [0, 0, 1] : middle(verts)) });
+  const K = makeKaleidoscope(poly, { turn: def.turn || 0, tight: round, steps: def.steps, centre: (normals, verts) => incentre(normals) || (round ? [0, 0, 1] : middle(verts)) });
   // the kaleidoscope's own middle: K.inCentre for a polygon without an incentre
   const features = [];
   for (let i = 0; i < k; i++) {
