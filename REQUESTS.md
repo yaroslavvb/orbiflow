@@ -25677,9 +25677,20 @@ Over the 114 surfaces the middle is 1.0 and the worst 9.3, on `o` with four slid
 
 - The fluid runs forward everywhere, and a film keeps its last period. A reversed copy shows the moment on film that adds up with now to a turn of the clock. The full app needs a partner for each place and a table for each surface. Here one line finds it, because every copy already has a page of its own.
 - At a wall that turns time both sides are exposed twice, as in the full app.
-- A view with a reversal is solved first: two periods in about two seconds on the M5, under the original's bar, "Solving the time reversal…". Then the flow repeats its film, so the picture comes round exactly every six seconds. The full app's comes round to within 4 to 18 levels.
+- A view with a reversal is solved first: a little more than two periods in about two seconds on the M5, under the original's bar, "Solving the time reversal…". Then the flow repeats its film, so the picture comes round exactly every six seconds. The full app's comes round to within 4 to 18 levels.
 - Only clocks that some copy shows have a page. `t2` with one reversed generator simulated two pages that nobody saw.
 - The switch of a generator has the original's triangles, size, colors, ring and words, and is gray where nothing can be reversed. The row "Reversal" is gone, as he had it removed from the full app on 20 Dec (n-1220-090028).
+
+**What the readers found.** The first version went live at 13:25. Eight agents then tried to break it, each from a side of its own. What held is in the build of that evening.
+
+- The nozzle of every reversed copy faded and came back six times a second. Of the two pictures of the film that are mixed there, one is from before the nozzle laid its ink. The film now knows where its nozzles are and lets them stand. The beat of the strongest thousandth of the picture fell from 26 levels to 5 on `*442` and from 26 to 3 on `*642`, about what the other copies have. The full app has this beat too ([QUEUE.md](QUEUE.md), item 37).
+- On `*632` a salmon star with a dark X stood where four jets meet. The jets of a reversed copy now swallow the ink that reaches them, and behind a mirror that turns time the fluid itself goes as the film does, as in the full app.
+- The fluid braked at the start of every period, because the repeated film still held its start from rest.
+- Half of the atlas was empty where a view has two pages. `**` now takes 288 MB on the laptop, not 399, and 95 on a phone, not 136. A picture takes about a fifth less time.
+- With 5, 7 or 11 divisions the film showed a wrong moment now and then.
+- The bar covered an open sheet on phones, the meter kept its old rate through a solve, the reversed copies flashed twice while the film filled, and a switch moved from under the hand that had pressed it.
+
+**What is left.** The reversed copies blink once, faintly, a second after the solve (1.5 to 2.5 times an ordinary step). On stretched strips, such as `**` with `e=5`, plumes end in a straight line at the wall. On the torus `o` both exposures show over most of a cell, so a single jet is hard to follow. A reversed copy is a little softer than its neighbor, more so on a touch screen.
 
 **How it was checked.** A probe reads single points of a cell and of its reversed neighbor through one period, on twelve views of the three geometries. It fails on all twelve in the page of before and passes now. One picture of `*442` with two inks at the size of his window takes 7.5 ms on the M5, where it took 6.8. Without a reversal 208 of 216 views are the same byte for byte. The other eight are `t4` addresses with even offsets only, which now draw what `t2` does. Faults put into the code on purpose are all caught.
 

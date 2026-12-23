@@ -32,11 +32,12 @@ function inkSize({ side, pixels, present }) {
 
 // A step in seconds, and three times in steps: the period of the clock, how
 // long a paused launch runs on, and how long a flow settles before its film is
-// repeated for good.
+// repeated for good. After two periods the first turn of the film would show, so
+// let a solve go on past it.
 const dt = 1 / 60,
   period = 60 * PERIOD,
   launch = 72,
-  solve = 2 * period;
+  solve = 2.2 * period;
 export function fluid(gpu, scene, run, tc, source) {
   const { planes } = source.uniforms;
   // A page for each clock that a copy can have. The offsets of the copies that
@@ -118,11 +119,12 @@ export function fluid(gpu, scene, run, tc, source) {
   const newest = (step) => Math.floor((step * perPeriod) / period),
     stepOf = (i) => Math.ceil((i * period) / perPeriod);
   // At each shot pull the flow toward that of a tick ago. After a solve take that
-  // one as it is, and the picture comes round for good.
+  // one as it is, and the picture comes round for good. First the flow has to
+  // forget its start from rest, or it would halt at that moment of every period.
   function hold() {
     const next = shot(++taken).flow,
       past = shot(taken - perTick).flow,
-      pull = taken <= perTick ? 0 : turned && steps > solve ? 1 : 0.25;
+      pull = taken <= (turned ? 1.5 : 1) * perTick ? 0 : turned && steps > solve ? 1 : 0.25;
     write(work, 'hold(p)', { velocity, past, pull });
     for (const field of [velocity, next]) write(field, 'flow(p)', { velocity: work });
   }
@@ -188,15 +190,15 @@ export function fluid(gpu, scene, run, tc, source) {
   const depth = turned && depths(),
     nozzles = turned && flowField(),
     mirrored = turned && scene.walls.every(({ what }, i) => what.type === 'mirror' || !tc.walls[i].reverse);
-  // The moment on film that goes with now. The clocks of two copies fix their sum
-  // up to whole ticks, so take the latest that lies between two shots. A hair more
-  // keeps rounding from taking the one before.
+  // The moment on film that goes with now, which can lie between two steps. The
+  // clocks of two copies fix their sum up to whole ticks, so take the latest that
+  // lies between two shots. A hair more keeps rounding from taking the one before.
   function moment() {
     const start = (period * first) / tc.m,
       latest = 2 * steps - period / perPeriod,
       sum = start + tick * Math.floor((latest - start) / tick + 1e-9),
-      then = Math.round(sum - steps),
-      i = newest(then);
+      then = sum - steps,
+      i = newest(Math.floor(then + 1e-6));
     const [before, after] = [shot(i), shot(i + 1)],
       gaps = [i, i + 1].map((n) => (stepOf(n) - then) * dt);
     return {

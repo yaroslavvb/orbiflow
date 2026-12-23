@@ -22,7 +22,7 @@ const views = [
 // is solved. The fluid takes one step when it is made, then those of the solve
 // and one in every picture. A page of before 22 Dec 2026 has no solve.
 function read({ pairs, stride }) {
-  const solve = draw(2).solved==null ? 0 : 720, steps = () => 1+solve+mini.frame().id;
+  const solve = draw(2).solved==null ? 0 : 792, steps = () => 1+solve+mini.frame().id;
   for (let left=400;mini.frame().solved<1;left--) if (left) draw(); else return { error:'it is never solved' };
   if (!solve) draw(720);
   while (steps()%stride) draw();

@@ -187,10 +187,10 @@ test('where time turns round, now and the moment on film add up to a turn of the
     const { fluid, looks, pulls, pages, tc:{ m, time, rev } } = watch('#k='+tc);
     let pictures = 0;
     while (draw(fluid).solved<1) assert.ok(pictures++<200);
-    // The film comes in once it is full. A picture that is counted has one step,
-    // and the ones before it belong to the solve.
+    // The film comes in once it is full. A picture that is counted has a step or
+    // two, and those with more belong to the solve.
     assert.deepEqual([looks[40].shown,looks.at(-1).shown],[0,1]);
-    assert.equal(looks.at(-1).now-looks.at(-2).now,1);
+    assert.ok(looks.at(-1).now-looks.at(-2).now<3);
     for (let i=0;i<1500;i++) draw(fluid);
     // The flow repeats the film from then on.
     assert.deepEqual([pulls[0],pulls.at(-1)],[0,1]);
@@ -199,10 +199,10 @@ test('where time turns round, now and the moment on film add up to a turn of the
       // The shots around that moment were taken, on both sides of it.
       const then = at.map((step,i)=>step-60*gaps[i]);
       assert.ok(Math.abs(then[0]-then[1])<1e-6 && gaps[0]<=0 && gaps[1]>0 && at[1]<=now, tc);
-      // It keeps the law, to half a step where a tick is no whole number of them.
+      // It keeps the law, also between two steps.
       const ticks = (now+then[0]-offset)/tick;
-      assert.ok(Math.abs(ticks-Math.round(ticks))*tick<=.5+1e-6, tc);
-      assert.ok(Math.abs(Math.sin(Math.PI*(sum-(now+then[0])/360)))<.01, tc);
+      assert.ok(Math.abs(ticks-Math.round(ticks))*tick<1e-6, tc);
+      assert.ok(Math.abs(Math.sin(Math.PI*(sum-(now+then[0])/360)))<1e-6, tc);
       assert.ok(now-then[0]<=371, tc);
     }
   }
@@ -211,7 +211,7 @@ test('where time turns round, now and the moment on film add up to a turn of the
   let steps = 0;
   for (let i=0;i<300;i++) steps += draw(fluid,true).solved<1;
   assert.ok(steps>80 && steps<200);
-  assert.equal(looks.at(-1).now,721);
+  assert.equal(looks.at(-1).now,793);
   assert.equal(live(),before);
 });
 

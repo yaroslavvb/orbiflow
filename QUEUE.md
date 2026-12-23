@@ -809,6 +809,15 @@ over it and never laid into it, and the two change over by degrees at a wall (`R
   window's ink at the ink's own size: 2.0 ms of a frame's 16 at the laptop's size, in headless Chrome on the mini's
   card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
   the motion's shutter.
+- **The nozzle of every copy that runs backwards fades and comes back six times a second.** Each picture of the film is
+  carried by the flow to the moment between two of them (`film()` in `src/fluid-turn-shaders.js`). But a nozzle lays its
+  ink on the spot, and none comes from behind it. So the earlier picture leaves the nozzle empty, and the later one puts
+  a ghost of it behind the nozzle. In headless Chrome at the laptop's size the light there beats by 8.95 levels of 255
+  on ∗442 `t2.0.0.r0`, and by 1.51 in the copies that run forwards. The strongest thousandth of the whole picture beats by
+  26 on ∗442, 23 on ∗642, 32 on ∗∗ and 9 on o. He has not spoken of it. Orbiflow Mini had the same until Tue 22 Dec 2026.
+  There one small pass says where the nozzles stand at that moment, the film stands still in them, and of two pictures
+  the one that is wrong beside a nozzle is left out (`nozzles` in `mini/prints/fluid.js`, `filmAt` in
+  `mini/prints/stencils.js`). Not tried in the full app.
 - **His devices.** Every number is headless Chrome on the mini or the M5 at his screens' sizes. The laptop's own
   screen, the iPads, the phones and Safari were not tried; this Mac's WebKit made the film and was not measured.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
