@@ -80,7 +80,7 @@ const slid = (V, V0) => Math.acosh(Math.max(1, mul(V, inv(V0))[8]));
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
 export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange }) {
-  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, journey = null, zoom = 1, rule = null;
+  let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, journey = null, zoom = 1, rule = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the disc stands on the stage for the picture that is drawn next.
@@ -130,18 +130,24 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   function unfold(frame) {
     journey = frame;
-    if (frame && rule) standShape();
+    if (frame) standShape();
     updateRoll();
     if (laid && !rule && lay()) onCellChange?.();
   }
-  /** The shape as the pattern stands now: its way ends at the pattern's own view, and a print that is a rule is told in the frame of the pair of pants the view stands on. */
+  /**
+   * The shape as the pattern stands now: its way ends at the pattern's own view, and a print that is a rule is told in the
+   * frame of the pair of pants the view stands on. Closed, a rule and the nearest copies do not go by the view, and a slide
+   * beside the figure (the scissors' small pane, a cut that is brought to the middle) makes no mesh in each of its frames: the
+   * shape is then behind (shapeView, the view it was made at), and is made anew as soon as the figure opens. seen: the view
+   * the figure was last told of.
+   */
   function standShape() {
-    const model = page.view.m;
-    if (!shape || !cell?.disc || model.st.view === shapeView) return;
-    const rooted = model.st.root === shapeRoot;
-    if (!(rule || near) || journey || !rooted) shape = printedUnfold(model, cell);
-    shapeView = model.st.view; shapeRoot = model.st.root;
-    if (!rule && (!rooted || slid(shapeView, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
+    const model = page.view.m, { view, root } = model.st, rooted = root === shapeRoot;
+    if (!shape || !cell?.disc) return;
+    if (view !== shapeView && (journey || !rooted || !(rule || near))) { shape = printedUnfold(model, cell); shapeView = view; shapeRoot = root; }
+    else if (view === seen) return;
+    seen = view;
+    if (!rule && (!rooted || slid(view, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
     updateRoll();
   }
   /** Is the pattern the same in every copy of the surface? (Not where an assignment gives the copies colours and times of their own.) */
@@ -187,7 +193,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model), painted = mode === 'paint';
     cell = isDiscShape(id) ? { disc: true } : id ? periodCell(model, page.print.kind) : null;
     shape = cell ? printedUnfold(model, cell) : null;
-    shapeView = model.st?.view; shapeRoot = model.st?.root;
+    shapeView = seen = model.st?.view; shapeRoot = model.st?.root;
     near = laid = null;
     if (dress() || !cell || !painted) { stage.setTorusTile?.(null); tile = ctx = null; }
     if (cell && painted) {

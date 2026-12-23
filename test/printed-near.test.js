@@ -150,6 +150,22 @@ test('a slide of the pattern moves the places read with it, and other copies are
   assert.notEqual(frame().near, near, 'half a unit: others');
 });
 
+test('slid while it stood closed, the figure opens onto the pattern as it stands now, and not as it stood before', () => {
+  for (const hash of [HIS_OO, HIS_OOO, 'k=3333', 'k=237']) for (const kind of ['quotient', 'pants', 'jets', 'chain']) {
+    const { print, frame, page, m } = stand(hash, kind), next = decode(hash), made = frame().shape;
+    shift(next, tx(0.12));
+    page.view.m = { ...m, st: { ...m.st, view: next.st.view } }; print.paint(true);
+    // (closed, a rule and the nearest copies do not go by the view, and no mesh is made for it)
+    if (kind === 'quotient' || frame().near) assert.equal(frame().shape, made, `${hash} ${kind}: no mesh is made while it is closed`);
+    print.unfold({ t: 0.5, tile: 0 });
+    const ends = printedUnfold(page.view.m, { disc: true }).view;
+    frame().shape.view.forEach((v, i) => assert.ok(Math.abs(v - ends[i]) < 1e-9, `${hash} ${kind}: its way ends at the pattern's own view`));
+    const opened = frame().shape;
+    print.paint(true); print.unfold({ t: 0.4, tile: 0 });
+    assert.equal(frame().shape, opened, `${hash} ${kind}: and is not made again while nothing moves`);
+  }
+});
+
 test('the stage has 2048 pixels while the figure alone reads it, and the screen\'s own else', () => {
   const was = Object.getOwnPropertyDescriptor(globalThis, 'window');
   globalThis.window = { devicePixelRatio: 1 };
