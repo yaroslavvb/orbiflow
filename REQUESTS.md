@@ -26221,6 +26221,18 @@ ooo and the hyperbolic pillows keep their print from the closed shape through th
 
 **Left.** A handle between two balls can still run through one, in layouts that an address opens. With strong Twists the closed ooo has a kink in the pattern beside each waist. At the opening view the Jets on oo and ooo sit mostly on the back, so the figure looks nearly black until it is turned, as oo did before. **Not tried.** His devices, Safari. **Waiting for his look** · the M5: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tab=surface), then Unfold; [Klein's cut](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&tab=surface).
 
+## Tue 22 Dec 2026, 16:37 and 19:25, spoken · n-1222-163746, n-1222-192509 · Two notes on the build before, answered by the same release
+
+> when I click unfold it teleports … make that the default for all surfaces
+
+> I like the pair of pants visualization, but it's stretched at the handle
+
+**Class.** The first is the sweep of n-1222-122849 over the catalogue: a surface that wears the Quotient closed keeps it as it opens. The second is ooo's closed shape again (n-1222-120402).
+
+**Built** in `5513e795`, before either note was read: both were spoken at build c461b43. His own two addresses, on main as it was (cda8c41d) and on 5513e79, Chromium on the M5. 22222 in the Quotient lost its print at the first step of Unfold and ended on other colours; it keeps the pairs' colours at 0.009, 0.3, 0.5, 0.7, 0.95 and 1. ooo had pinched holes and a smeared far end at each handle; the three holes are round, the tubes even, the lines sharp.
+
+**Left.** A surface that opens with the scissors on is bare from a link ("His to decide"). **Not tried.** The Pixel 10 and the M5 he spoke from as he uses them, Safari; the 36 skips of the first note's minutes were not measured again. **Waiting for his look** · the Pixel 10: [22222](https://yaroslavvb.github.io/orbiflow/#k=22222&p=01a.a2b.b34&c=2.12255_0_0/2.12255_0_0&print=quotient&marks=0&eye=-0.612_0.288_1_-0.767&sv=hyp-pillow&tab=surface), then Unfold; the M5: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&marks=0&eye=-0.231_0.511_1_0.057&sv=triple&tab=surface).
+
 ## Tue 22 Dec 2026 · The faults met while the code was simplified · Hub #507
 
 **Class.** What the refactoring of 21 and 22 Dec found wrong and left alone. Two go back to notes of his that had been answered for one painter or one place only. Each fault, what became of it and its commit: [`found-while-simplifying.md`](docs/reports/fixes-that-wait/found-while-simplifying.md).
