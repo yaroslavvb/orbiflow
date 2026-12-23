@@ -9,6 +9,7 @@ import { psuMaxTravel } from '../src/vendor/motion/motion-60hz.js';
 import { softEnd } from '../src/exposure.js';
 import { CHARTS } from '../src/chart.js';
 import { straightRim } from '../src/chart-kinds.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
 
@@ -720,6 +721,50 @@ test('moving fluid generators reach the shutter without a canvas upload and empt
       assert.equal(draw.mock.callCount(), cones.length + lines.length, chart);
       assert.deepEqual(actual, [[!!(cones.length + lines.length), true]], chart);
     }
+  }
+});
+
+// His note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc: "I'm seeing pops happening when I scroll, so I think it
+// switches between the regular view and the approximate view, and there's something about approximation that changes the
+// intensity." The still picture is painted on the screen, which mixes what is half transparent by its stored values; a moving
+// one was painted into a texture that mixes it as light, so that whatever fades into the black ground was lighter as long as
+// the picture moved (the rim of his view by 9 of L*). It is painted by the same numbers now, in a target that keeps them as the
+// screen does, and turned into light as a whole.
+test('n-1222-125955: a moving picture is painted as the still one is, thing for thing and number for number, and only then turned into light for its exposure', (t) => {
+  const { canvas, overlayCanvas } = makeChainMock();
+  const gl = canvas.getContext('webgl2'), W = 900, H = 700;
+  const page = swapGlobals({ document: { createElement: () => canvas }, window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) } });
+  t.after(page.restore);
+  // (what each texture keeps, which one a framebuffer paints into, and each draw with the numbers it was given)
+  const format = new Map(), paints = new Map(); let tex = null, fbo = null, log = [], given = [];
+  const hear = (name, see) => { const was = gl[name]; gl[name] = (...a) => { see(...a); return was.apply(gl, a); }; };
+  hear('bindTexture', (_, x) => { tex = x; }); hear('texImage2D', (_, level, inner) => { if (!level && tex) format.set(tex, inner); });
+  hear('bindFramebuffer', (_, f) => { fbo = f; }); hear('framebufferTexture2D', (_, at, kind, x) => { paints.set(fbo, x); });
+  for (const name of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) hear(name, (at, ...v) => { if (!at || at.name !== 'uOpaqueRim') given.push([at && at.name, ...v.map((x) => +Number(x).toFixed(6))]); });   // (uOpaqueRim: the rim of a moving picture is cut by its exposure)
+  hear('bufferSubData', (_, from, data) => { given.push(['data', from, ...Array.from(data.subarray ? data.subarray(0, 400) : [], (x) => +x.toFixed(5))]); });
+  const into = () => (fbo ? (format.get(paints.get(fbo)) === gl.SRGB8_ALPHA8 ? 'light' : 'as shown') : 'the screen');
+  for (const name of ['drawArrays', 'drawArraysInstanced']) hear(name, () => { log.push({ into: into(), given }); given = []; });
+  const chain = createChainGL(overlayCanvas), row = (x, y, z) => [x, y, z];
+  assert.ok(chain && chain.isReady());
+  for (const chart of ['disc', 'klein', 'uhp', 'band', ...RADIAL_CHARTS, 'plane']) for (const dark of [true, false]) {
+    const flat = chart === 'plane', kind = flat ? 'E' : 'H', at = (x, y) => (flat ? row(x, y, 1) : row(x, y, Math.hypot(x, y, 1)));
+    const lines = flat ? [{ mirror: true, p: [0, 0], t: [1, 0] }] : [{ mirror: true, n: [1, 0, 0] }, { mirror: true, n: [0.2, 1, 0.1] }];
+    const drawn = (motion, drsTier = 0) => {
+      log = []; given = [];
+      assert.ok(chain.render({
+        W, H, dpr: 2, cx: W / 2, cy: H / 2, Rpx: 330, scaleE: 100, kind, chart, dark, ground: dark ? '#000000' : '#fbf8f1', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075, collar: [], byF: [], rims: [],
+        colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [at(0, 0), at(0.4, 0.1), at(-0.3, 0.5)].map((p, i) => ({ f: i % 2, p })), lines, sceneR: 4, motion, drsTier,
+      }));
+      return log;
+    };
+    const motion = { kind, X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, frameT: 1 / 60 }, what = `${chart}, ${dark ? 'dark' : 'light'}`;
+    drawn(null); drawn(motion);                                // (the first of each makes what is made once)
+    const still = drawn(null), moving = drawn(motion), laid = moving.findIndex((d) => d.into === 'light');
+    assert.ok(still.length >= 3 && still.every((d) => d.into === 'the screen'), `${what}: the still picture is painted on the screen`);
+    assert.equal(laid, still.length, `${what}: as many things are painted in motion before the picture is laid as light`);
+    assert.ok(moving.slice(0, laid).every((d) => d.into === 'as shown'), `${what}: and into a target that keeps them as the screen does`);
+    assert.deepEqual(moving.slice(0, laid).map((d) => d.given), still.map((d) => d.given), `${what}: by the same numbers`);
+    assert.equal(moving.at(-1).into, 'the screen', `${what}: and its exposure on the screen`);
   }
 });
 

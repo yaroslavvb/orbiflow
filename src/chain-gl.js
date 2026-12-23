@@ -301,18 +301,37 @@ export function createChainGL(overlayCanvas, opts = {}) {
         ensureChartSlot(sharpDrsSlots, i, Math.round(wPx * sharpScales[i]), Math.round(hPx * sharpScales[i]), false, false, false);
       }
     }
+    if (useSrgbSlot) shownTarget = sizeTarget(shownTarget, chartSlots[0].w, chartSlots[0].h, false);
   }
 
   const tierIdxOf = (drsTier) => (drsTier >= 2 ? 2 : drsTier >= 1 ? 1 : 0);
   const chartSlotAt = (i) => chartSlots[i] || chartSlots[0];
-  const ensureChartTargets = (w, h) => (activeChartSlot = ensureChartSlot(chartSlots, 0, w, h, true, false, isSrgbFboSupported()));
 
-  function beginChartSharp(w, h, slot = null) {
-    const s = slot || ensureChartTargets(w, h);
+  // ONE LIGHT AT REST AND IN MOTION. A picture that goes through the shutter is painted as the resting one is, every layer
+  // mixed over the last by the values as the screen keeps them, and is turned into light only then, for the moments of the
+  // exposure to be added up (exposure.js: "averaged as light"). Until Tue 22 Dec 2026 a moving picture was painted straight
+  // into a target that mixes light. An edge, a thin line, a piece that fades toward the rim is half its ink and half the
+  // ground, and half the light of a blue over black is much lighter than the half of its stored value: the last twentieth
+  // of o2's log-radial disc went from L* 20 to 29 in the frame in which a slide began and back in the one in which it
+  // ended, and at a slow scroll, whose steps are about where the shutter opens, to and fro. His note of that day, 12:59:
+  // "it switches between the regular view and the approximate view, and there's something about approximation that
+  // changes the intensity". (On the black ground of Fri 18 Dec 2026 the two ways of mixing are furthest apart.)
+  //   beginAsShown(s)   the target to paint the slot's picture in: one of its own, that keeps its values as the screen does.
+  //                     false: the card has no picture in light, or no program to make one, and the slot itself is painted
+  //   layAsLight(s)     that picture, as light, in the slot
+  let shownTarget = null;
+  function beginAsShown(s) {
     activeChartSlot = s;
     chartSrcFlipped = false;
+    if (!s.sharpSrgb || !ensureMeshCopyProg()) { clearTarget(gl, s.sharpFbo, s.w, s.h); return false; }
+    // (as large as the first tier; a lower one is painted in its lower left corner, so that a change of tier makes nothing)
+    shownTarget = sizeTarget(shownTarget, Math.max(s.w, chartSlots[0].w), Math.max(s.h, chartSlots[0].h), false);
+    clearTarget(gl, shownTarget.fbo, s.w, s.h);
+    return true;
+  }
+  function layAsLight(s) {
     clearTarget(gl, s.sharpFbo, s.w, s.h);
-    return s;
+    linearizeTex(shownTarget.tex, s.w, s.h, { fbo: s.sharpFbo, tex: s.sharpTex, w: s.w, h: s.h });
   }
 
   function captureRingAnchor(sourceCanvas, key, tx, patScale = 1.0) {
@@ -986,7 +1005,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       e.preventDefault();
       cancelAsyncJobs();
       lost = true; ready = false; active = false;
-      srgbLinSlot = null;
+      srgbLinSlot = shownTarget = null;
       clearAnchor();
       clearRingAnchor();
       resetPixelProbe();
@@ -1232,18 +1251,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
       && (G.chartId === DISC_ID ? !!flowDiscFastP : !!flowChartP)
     );
 
-    let targetW = wPx, targetH = hPx, sharpDrsSlot = null;
-    if (useBlur) {
-      if (!useSlotBlur) {
-        const sz = flowBlur.beginSharpTier(tierIdx);
-        if (sz) { targetW = sz.w; targetH = sz.h; } else flowBlur.beginSharp(wPx, hPx);
-      } else {
-        const s = beginChartSharp(wPx, hPx, chartSlotAt(tierIdx));
-        targetW = s.w; targetH = s.h;
-      }
-    } else if (useCaptureSharp) {
-      const s = beginChartSharp(wPx, hPx, chartSlots[0]);
-      targetW = s.w; targetH = s.h;
+    let targetW = wPx, targetH = hPx, sharpDrsSlot = null, keptSlot = null, asShown = false;
+    if (useBlur && !useSlotBlur) {
+      const sz = flowBlur.beginSharpTier(tierIdx);
+      if (sz) { targetW = sz.w; targetH = sz.h; } else flowBlur.beginSharp(wPx, hPx);
+    } else if (useBlur || useCaptureSharp) {
+      // (the picture is kept in a slot, for the shutter or to be shown again, moved: the anchor of reproject below)
+      keptSlot = useBlur ? chartSlotAt(tierIdx) : chartSlots[0];
+      asShown = beginAsShown(keptSlot);
+      targetW = keptSlot.w; targetH = keptSlot.h;
     } else if (tierIdx > 0 && sharpScales[tierIdx] < 1 && sharpDrsSlots[tierIdx]) {
       sharpDrsSlot = sharpDrsSlots[tierIdx];
       targetW = sharpDrsSlot.w; targetH = sharpDrsSlot.h;
@@ -1256,7 +1272,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     }
 
     const fboDpr = dpr * (targetW / wPx), chartRpx = isEuclid ? scaleE : G.Rpx;
-    const sharpLinear = !!((useSlotBlur || useCaptureSharp) && chartSlotAt(tierIdx)?.sharpSrgb);
+    const sharpLinear = !!(keptSlot && keptSlot.sharpSrgb && !asShown);
     Object.assign(sceneParams, {
       W, H, targetW, targetH, fboDpr, G, isEuclid, sharpLinear,
       ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
@@ -1267,6 +1283,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
     });
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
+    if (asShown) layAsLight(keptSlot);
     lastDrewCones = sceneRes.drewCones; lastDrewLines = sceneRes.drewLines;
     // (the overlay counts as drawn here, but in a radial view: there the layers leave the lines, the funnels and the
     //  cusps to the 2D painter, and say so: chain-gl-layers.js renderSceneContent, leftToCanvas)
@@ -1608,12 +1625,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
       srcWidthPx = wPx;
     } else if (marksOnly) {
       if (!useFastBlur && !useChartBlur) return failBlur2D();
-      const slot = beginChartSharp(wPx, hPx, chartSlotAt(tierIdxOf(drsTier)));
+      const slot = chartSlotAt(tierIdxOf(drsTier)), asShown = beginAsShown(slot);
       usedPatScale = 1.0;
       srcWidthPx = slot.w;
       overlayParams.targetW = slot.w; overlayParams.targetH = slot.h; overlayParams.fboDpr = dpr * (slot.w / wPx);
-      overlayParams.sharpLinear = !!slot.sharpSrgb; overlayParams.sceneR = 0;
+      overlayParams.sharpLinear = slot.sharpSrgb && !asShown; overlayParams.sceneR = 0;
       marksRes = renderSceneContent(layerCtx, overlayParams, true);
+      if (asShown && marksRes.submitted) layAsLight(slot);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       if (!marksRes.submitted) {
         gl.viewport(0, 0, wPx, hPx);
