@@ -17,7 +17,7 @@
 
 import { I3, FLIP_X, mul, apply, det, flipOf, mdot, mcross, dist, neg, tangentToward, frameAt, pointOn, posOf, footOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
+import { cuspArms, tilesNear, tilesAroundPoint, cullByDirection, geoMaxHexR } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { cuspMiddle, twinBorder, seamsMirror } from './tree.js';
 import { TileSet } from './tile-set.js';
@@ -990,11 +990,14 @@ const ofFeature = (list, f, all) => (list && f < list.length ? list[f] : all);
 /**
  * How far out a scene goes: rWalk, the tiles; and as the cosh of a distance zFeatMax a mark, zCuspLim a cusp or a corner at
  * infinity, zSegMax a stretch of mirror, zmax all of it; shmax: the sinh, of a line. dirCull: a picture that moves reaches
- * less far behind it (page-scene-reach.js). scaleCull: the disc's far copies, too small to see, are left out.
+ * less far behind it (page-scene-reach.js). scaleCull: the disc's far copies, too small to see, are left out. beyond: the
+ * marks are taken so much farther out than the tiles (a radial view, page-scene-reach.js, radialReach): the middle of a cell
+ * that shows may lie a good way past the tile it shows in, and the tiles as far as that would be ten times as many. lineR:
+ * a line that comes no nearer than that is in no picture.
  */
 function reachOf(geo, R, opts, hasUhp) {
-  const dirCull = opts && opts.dirCull ? opts.dirCull : null;
-  const rEff = dirCull ? dirCull.rFront : R, zmax = dirCull ? dirCull.zFront : Math.cosh(R);
+  const dirCull = opts && opts.dirCull ? opts.dirCull : null, beyond = opts && opts.beyond > 0 ? opts.beyond : 0;
+  const rEff = dirCull ? dirCull.rFront : R + beyond, zmax = dirCull ? dirCull.zFront : Math.cosh(R + beyond);
   let zLut = null, shLut = null;
   if (dirCull && rEff > dirCull.rBack + 1e-6) ({ zLut, shLut } = cullByDirection(dirCull, rEff, rEff - dirCull.rBack));
   // Conformal disc scale pruning (`k = Rpx / (1 + pz)`): skips sub-pixel tiles/edges/cones in Disc/Klein fallbacks.
@@ -1018,7 +1021,7 @@ function reachOf(geo, R, opts, hasUhp) {
     rWalk = Math.min(R, Math.max(0.25, rScaleMax + 0.15));
     tileScaleZMax = Math.cosh(rWalk + geoMaxHexR(geo) + 0.15);
   }
-  return { dirCull, zLut, shLut, trig: zLut ? new Map() : null, zmax, zFeatMax, zSegMax, zCuspLim: Math.cosh(rFeatEff + 1.1), shmax: Math.sinh(rSegEff), rWalk, tileScaleZMax, rFeatEff, zLims: new Map() };
+  return { dirCull, zLut, shLut, trig: zLut ? new Map() : null, zmax, zFeatMax, zSegMax, zCuspLim: Math.cosh(rFeatEff + 1.1), shmax: Math.sinh(opts && opts.lineR > 0 ? Math.min(opts.lineR, rSegEff) : rSegEff), rWalk, tileScaleZMax, rFeatEff, zLims: new Map() };
 }
 /** The cosh of how far out what reaches `lim` beyond its place is taken (worked out once a scene for each lim). */
 function zReach(reach, lim) {
@@ -1431,7 +1434,7 @@ export function scene(model, R, opts = null) {
   const useCache = !opts || opts.cache !== false;
   if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
     if (useCache) protoStats.frames++;
-    return featureScene(model, R, opts);
+    return featureScene(model, opts && opts.beyond > 0 ? R + opts.beyond : R, opts);
   }
   const { st, geo } = model, onlyLines = !!(opts && opts.onlyLines), skipSegs = !!(opts && opts.skipSegs);
   const win = windowOf(geo, opts), reach = reachOf(geo, R, opts, win.hasUhp);
@@ -1452,6 +1455,9 @@ export function scene(model, R, opts = null) {
     if (onlyLines) freshLines(out, geo, st, tiles, win, reach.shmax);
     else freshMarks(out, geo, st, tiles, win, reach, skipSegs);
   }
+  // (arms: how far out the tiles that show by a cusp's arm alone are wanted, for a print that is laid tile by tile)
+  const more = opts && opts.arms > 0 && out.tiles ? cuspArms(geo, out.tiles, opts.arms) : null;
+  if (more && more.length) out.tiles = out.tiles.concat(more);
   if (out.tiles) _tilesGeoMap.set(out.tiles, geo);
   return out;
 }

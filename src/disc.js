@@ -754,10 +754,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (o.peircePan !== undefined) D.setPeircePan(o.peircePan);
     if (o.uhpAngle !== undefined) D.uhpAngle = Number.isFinite(o.uhpAngle) ? o.uhpAngle : 0;
     if (o.zoom !== undefined) D.setZoom(o.zoom);
-    // (a fluid print's marks have a pass of their own through the shutter while it moves, o.exposeGenerators. Not in a
-    //  radial view, radial-chart.js: that pass draws a line as the disc's arc or Klein's chord, and a radial view's
-    //  line is neither. There the marks stay with the 2D painter, sharp over the moving ink.)
-    if (o.exposeGenerators && o.kind === 'H' && isRadialChart(D.chart)) o = { ...o, exposeGenerators: false };
     ensureSize();
     syncCenter();
     const G = geom();

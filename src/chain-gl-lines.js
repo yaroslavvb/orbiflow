@@ -2,13 +2,14 @@
 // arrows, the sides of a crown, the dots of the cusps.
 
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
-import { projectInto, projectIdeal, funnelView, bandLineScale } from './chart.js';
+import { projectInto, projectIdeal, funnelView, bandLineScale, radialLineEnd } from './chart.js';
+import { radialAcross } from './radial-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
-import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
+import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
 function writeLineTip(buf, o, rOff, lOff, tip) {
   if (tip && tip.r1 > 0) {
@@ -142,9 +143,45 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   }
 }
 
+/**
+ * The hyperbolic plane's line with the unit normal n in a radial view (radial-chart.js), or its stretch from a to b, points
+ * of it: how far along it the picture begins and ends to show it, counted from its point nearest the middle (LINE_VS and
+ * LINE_FS draw it from the one to the other: no circle and no chord, but its own points). null where none of it is seen.
+ */
+function radialRun(G, n0, n1, a = null, b = null) {
+  const h = Math.hypot(n0, n1), far = radialLineEnd(G), C = Math.cosh(far) / Math.max(1e-9, h);
+  if (!(C > 1)) return null;
+  const T = Math.acosh(C);
+  if (!a) return [-T, T];
+  const at = (p) => Math.asinh((n1 * p[0] - n0 * p[1]) / h), sa = at(a), sb = at(b);
+  const lo = Math.max(-T, Math.min(sa, sb)), hi = Math.min(T, Math.max(sa, sb));
+  return hi > lo ? [lo, hi] : null;
+}
+/** Where the run [s0, s1] of that line begins and ends on the screen, CSS px: for the meter's look at one line's ink. */
+function radialRunPx(G, n0, n1, n2, run, p, q) {
+  const h = Math.hypot(n0, n1), at = (s, out) => {
+    const ch = Math.cosh(s), sh = Math.sinh(s);
+    return projectInto(G, [((n2 * n0) * ch + n1 * sh) / h, ((n2 * n1) * ch - n0 * sh) / h, h * ch], out);
+  };
+  at(run[0], p); at(run[1], q);
+  return [p[0], p[1], q[0], q[1]];
+}
+
+/**
+ * How much of a handle's axis is shown in a radial view, 0 to 1, by where it comes nearest the middle. Far out such a line is a
+ * hairpin from the rim, and a large surface has hundreds: on oooooo they lay over the print's last fifth as one veil. So one is
+ * there where a tile is 40 px wide, and gone where it is 20. (At 0.15 before the frame's sceneR a tile is 4 px wide:
+ * page-scene-reach.js, radialReach. The marks over a print with a canvas of its own have no such end, and are all there.)
+ */
+export function axisSeen(G, sceneR, n) {
+  if (!(sceneR > 0)) return 1;
+  const t = Math.max(0, Math.min(1, radialAcross(G.rk, G.ra, Math.asinh(Math.abs(n[2]))) / radialAcross(G.rk, G.ra, sceneR - 0.15) / 5 - 1));
+  return t * t * (3 - 2 * t);
+}
+
 /** The whole lines of the hyperbolic plane, with their arrows and the funnels' cuffs'. */
 function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
-  const { W, H, G, isUhp, isBand, isKlein, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
+  const { W, H, G, isUhp, isBand, isKlein, isRadial, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
   const halfWidth = mirrorPen(frame.fluidMarks) / 2;
   const crossColH = toColor4Over(inkOf(CROSS_H, dark), sharpLinear, gRgb, gCol);
   const arcColH = toColor4Over(inkOf(ARC_H, dark), sharpLinear, gRgb, gCol);
@@ -174,6 +211,11 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
     }
     if (isBand) {
       if (bandLineScale(G, [n0, n1, n2])) pushLineInst(-n1, n0, n2, halfW, 0, 0, 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
+      return;
+    }
+    if (isRadial) {
+      const run = radialRun(G, n0, n1);
+      if (run) pushLineInst(n0, n1, n2, halfW, run[0], run[1], 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
       return;
     }
     if (isKlein) {
@@ -226,16 +268,19 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   };
   if (lines && lines.length) {
     const selList = [];
+    const { sceneR } = frame, fadedTo = (k) => [transCol[0], transCol[1], transCol[2], transCol[3] * k];
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i], sel = !!((l.mirror || l.cross || l.trans) && selK && selK.has(l.c));
+      const l = lines[i], sel = !!((l.mirror || l.cross || l.trans) && selK && selK.has(l.c)), seen = isRadial && l.trans && !sel ? axisSeen(G, sceneR, l.n) : 1;
+      if (seen < 0.02) continue;
+      const axisCol = seen < 1 ? fadedTo(seen) : transCol;
       if (sel) selList.push(l);
       else if (l.mirror) emitHypLine(l.n, halfWidth, mirrorCol, 0, 0);
       else if (l.cross) emitDashed(l, false, halfWidth, crossColH, 7);
-      else if (l.trans) emitHypLine(l.n, halfWidth, transCol, 0, 0);
+      else if (l.trans) emitHypLine(l.n, halfWidth, axisCol, 0, 0);
       else if (l.arc) emitDashed(l, true, 0.525, arcColH, 3);
       if (l.mirror) continue;
       if (l.cross) pushHypArrows(l, l.n, l.orient || 1, 6.0, sel ? hiCol : crossColH);
-      else if (l.trans) pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : transCol);
+      else if (l.trans) pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : axisCol);
     }
     for (let i = 0; i < selList.length; i++) {
       emitHypLine(selList[i].n, 3.0, hiCol, 0, 0);
@@ -257,7 +302,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
 
 /** The mirror of a crown: stretches of line from corner to corner, each fading towards the cusps it runs to (`tips`). */
 function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
-  const { W, H, G, isDisc, isUhp, isBand, chartScale, segs, useCull } = frame;
+  const { W, H, G, isDisc, isUhp, isBand, isRadial, chartScale, segs, useCull } = frame;
   if (!segs || !segs.length) return;
   const { _pA, _pB } = ctx, halfWidth = mirrorPen(frame.fluidMarks) / 2;
   const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, FADE_LEVELS = 8, FADE_SCALE = Math.sqrt(FADE_LO / FADE_HI);
@@ -305,6 +350,11 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
       }
     }
     if (isBand) { const t = n0; n0 = -n1; n1 = t; }
+    if (isRadial) {
+      const run = radialRun(G, n0, n1, a, b);
+      if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tip0, tip1);
+      continue;
+    }
     if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
       if (ay < -20 && by < -20) continue;
       if (ay < -20) { const t = (-20 - by) / (ay - by); ax = bx + t * (ax - bx); ay = -20; }
@@ -316,8 +366,8 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
 
 export function drawLinesAndIdealLayer(ctx, frame) {
   if (!frame.drawLines) return;
-  const { W, H, isEuclid, isEuclidRing, isFluidMarks, isKlein, dark, sharpLinear, gRgb, gCol, mirrorInk, ideal } = frame;
-  const { gl, lineP, lineVbo, lineVao, lineStripVao } = ctx;
+  const { W, H, G, isEuclid, isEuclidRing, isFluidMarks, isKlein, isRadial, dark, sharpLinear, gRgb, gCol, mirrorInk, ideal } = frame;
+  const { gl, lineP, lineVbo, lineVao, lineStripVao, lineLongVao } = ctx;
 
   let lineCount = 0;
   let hasRingCircles = false;
@@ -331,8 +381,9 @@ export function drawLinesAndIdealLayer(ctx, frame) {
     writeLineTip(b, o, 16, 24, tip0);
     writeLineTip(b, o, 20, 25, tip1);
     if ((frame.fluidMarks || (isEuclidRing && isFluidMarks)) && !frame.generatorLine && (col === mirrorCol || col === transCol)) {
+      const ends = isRadial ? radialRunPx(G, n0, n1, n2, [ax, ay], ctx._pA, ctx._pB) : [ax, ay, bx, by];
       frame.generatorLine = generatorLineSample(col === mirrorCol ? 'mirror' : 'translation', col,
-        dark, sharpLinear, W, H, ax, ay, bx, by);
+        dark, sharpLinear, W, H, ...ends);
     }
     lineCount++;
   };
@@ -351,11 +402,12 @@ export function drawLinesAndIdealLayer(ctx, frame) {
 
   if (lineCount || arrowInsts.length) frame.submitted = true;
   if (lineCount > 0) {
+    // (a radial view bends its lines most, and has a strip of twice the pieces)
     const useArcStrip = (!isEuclid && !isKlein) || hasRingCircles;
     uploadSubBuf(gl, lineVbo, ctx.lineBuf, lineCount * LINE_FLOATS);
-    bindChartProgram(ctx, frame, lineP, useArcStrip ? lineStripVao : lineVao);
+    bindChartProgram(ctx, frame, lineP, isRadial ? lineLongVao : useArcStrip ? lineStripVao : lineVao);
     if (lineP.u.uArcStrip) gl.uniform1f(lineP.u.uArcStrip, useArcStrip ? 1.0 : 0.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, useArcStrip ? LINE_STRIP_VERTS : 4, lineCount);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, isRadial ? WEAVE_VERTS : useArcStrip ? LINE_STRIP_VERTS : 4, lineCount);
   }
 
   if (arrowInsts.length > 0) {

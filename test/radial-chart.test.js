@@ -17,6 +17,18 @@ import {
   cornerRadius, viewRadius, sightOf, funnelView, radialCurve, radialLineSeen, radialScaleAtPx, radialSeen,
 } from '../src/chart.js';
 import { RADIAL_ID } from '../src/chart-ids.js';
+import { discMaxTravelPx } from '../src/chain-gl-geom.js';
+import { axisSeen } from '../src/chain-gl-lines.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
+import { featuresOf, fence, makeModel, parseSignature, shift } from '../src/model.js';
+import { rims, scene } from '../src/pattern.js';
+import { rimsMapToCollar } from '../src/page-scene.js';
+import { apply, dist, inv, mul, rot, tx } from '../src/hyp.js';
+import { inside } from '../src/pants.js';
+import { areaOfState } from '../src/tree.js';
+import { psuApplyDisc } from '../src/vendor/psu.js';
+import { genExp } from '../src/vendor/motion/motion-60hz.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 const W = 1000, H = 800;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
@@ -318,6 +330,129 @@ test('how far the picture goes: its corner, its scene, a band\'s sight, a cusp a
     funnelView(G, [Math.cosh(1), 0, -Math.sinh(1)], G.Rpx, out);
     assert.ok(out[2] > 30 && out[0] === 0 && out[1] === 1, chart + ': a funnel whose cuff is near is shown, with its levels');
     if (radialEnds(k)) { funnelView(G, [Math.cosh(a + 1), 0, -Math.sinh(a + 1)], G.Rpx, out); assert.deepEqual([out[0], out[2]], [1, 0], chart + ': one beyond the rim is not'); }
+  });
+});
+
+// His note of Tue 22 Dec 2026, 12:59, at o2 in the log-radial disc: "I'm seeing pops happening when I scroll, so I think it
+// switches between the regular view and the approximate view, and there's something about approximation that changes the
+// intensity." One of the three causes was the walk of the copies (page-scene-reach.js): it ended at the view's rim, so that
+// the painters let the copies go over the last 0.65 inside it (chain-gl-insts.js, setFadeZUniform), and a moving picture's
+// ended where a tile is 5 px wide, a resting one's where it is 3.
+test('n-1222-125955: a radial view\'s copies are walked as far at rest as under a hand, out to its rim and as much further as a cell reaches; and none is let go in the picture while its tile is wider than 5 px', () => {
+  const TILE = 4, SIGS = ['*642', '*2223', '23i', '3333', 'o2', 'oo', 'oooooo', 'of', 'fff', 'ff', '22f', '2*33', 'o×'];
+  let whole = 0, cut = 0;
+  for (const { viewport: { width, height } } of DEVICES) for (const sig of SIGS) {
+    const m = makeModel(parseSignature(sig)), area = areaOfState(m.st); resetRadialParams(); startRadialParams(area);
+    for (const chart of RADIAL_CHARTS) for (const zoom of [1, 3]) for (const [print, reach] of [['chain', 1.1], ['drops', 0.9], ['quotient', 0]]) {
+      const Gz = chartGeom(chart, width, height, 0, zoom), rim = Math.min(radialSeen(Gz), cornerRadius(Gz)), what = `${sig} ${chart} ${print} at zoom ${zoom} on ${width} by ${height}`;
+      const collar = Object.assign([{ reach }], { byTile: print === 'quotient' });
+      const page = { view: { m, chartKind: chart }, print: { kind: print, size: [0.6], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const disc = { Rpx: () => Gz.Rpx, cornerAt: () => cornerRadius(Gz), radius: () => viewRadius(Gz), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width, height }) };
+      const no = () => false, R = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => print === 'chain', figured: (p) => p === 'drops', marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null });
+      const walk = (more) => R.walkOf({ m, disc, preRaw: null, sliding: false, moving: false, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1, lod: 0, hasDir: false }, ...more });
+      const rest = walk({}), hand = walk({ moving: true, lodGov: { jsEma: 9, lod: 1, hasDir: true, ux: 1, uy: 0 }, governor: { tier: 2 } }), slider = walk({ moving: true, sliding: true, lodGov: { jsEma: 9, lod: 1, hasDir: false }, governor: { tier: 2 } });
+      const told = (w) => [w.rBase, w.rFade, w.scaleCull.kMin, w.scaleCull.segKMin, w.scaleCull.zOf(w.scaleCull.kMin), w.dirCull];
+      assert.deepEqual(told(hand), told(rest), `${what}: a hand's walk is the walk at rest`);
+      assert.deepEqual(told(slider), told(rest), `${what}: and a slider's`);
+      assert.equal(rest.rBase, R.sceneRadius(), `${what}: the list of what is printed goes as far`);
+      // (how wide a tile is across the radius, by its own size: the check's own reading of the rule)
+      const wide = (rho) => Gz.Rpx * radialAcross(Gz.rk, Gz.ra, rho) * Math.sqrt(Math.max(0.05, area || 400)), goes = rest.rFade - 0.35;   // (ff and 22f have no area: their copies stand in a row, as far as it goes)
+      assert.ok(goes >= rim - 1e-6 || wide(goes) < 5.01, `${what}: the copies are let go from ${goes.toFixed(2)} on, where a tile is ${wide(goes).toFixed(1)} px wide, and the picture goes to ${rim.toFixed(2)}`);
+      const end = rest.rFade - 0.15, to = Math.min(rim, end), need = to + Math.max(print === 'drops' ? 0.83 * 0.6 : 0, reach);
+      assert.ok(wide(end) > TILE - 0.01 && (wide(end) < TILE + 0.01 || end > 9.59), `${what}: a tile is told apart at ${TILE} px, and the copies are let go where it is ${wide(end).toFixed(2)}`);
+      assert.ok(rest.rBase >= to - 1e-6 && rest.rBase + rest.beyond >= need - 1e-6, `${what}: the tiles are walked to ${rest.rBase.toFixed(2)} and their marks to ${(rest.rBase + rest.beyond).toFixed(2)}, the picture goes to ${to.toFixed(2)} and a cell that shows in it may be listed ${need.toFixed(2)} out`);
+      if (goes >= rim) whole++; else cut++;
+    }
+  }
+  resetRadialParams();
+  assert.ok(whole > 200 && cut > 200, `both kinds were met: ${whole} views whole to their rim, ${cut} that end where a tile gives out`);
+  // his own view: o2 in the log-radial disc on his laptop. (The walk ended at 2.55 and the copies went out from 1.9 on, 0.87 of the radius)
+  const m = makeModel(parseSignature('o2')); startRadialParams(areaOfState(m.st)); const G = chartGeom('log', 1572, 934), rim = radialSeen(G); resetRadialParams();
+  assert.ok(Math.abs(rim - 2.4) < 0.01, `o2's log-radial view ends at ${rim}`);
+});
+
+test('n-1222-125955: every copy of a band that comes into a radial view is in its scene, at the opening view and wherever a hand has taken it, and few that do not', () => {
+  // (until Tue 22 Dec 2026 the walk ended at the rim: 3333's bands were gone wherever their cell's middle lay past it. A walk
+  //  as far as the bands reach has them all, and on a large surface ten times the tiles: their marks go so far, the tiles do not)
+  let copies = 0;
+  for (const [sig, chart] of [['o2', 'log'], ['3333', 'equi'], ['3333', 'log'], ['23i', 'area'], ['2*33', 'log'], ['of', 'log'], ['oof', 'log'], ['oiii', 'log'], ['o×', 'equi'], ['2345', 'area']]) {
+    const model = () => makeModel(parseSignature(sig)); resetRadialParams(); startRadialParams(areaOfState(model().st));
+    const G = chartGeom(chart, 1705, 1082), feats = featuresOf(model()), of = new Map(feats.map((f, i) => [f.key, i])), no = () => false;
+    const collar = rimsMapToCollar(rims(model(), Object.fromEntries(feats.map((f) => [f.key, 0]))), feats), reach = Math.max(...collar.map((c) => (c && c.reach) || 0));
+    const band = collar.map((c) => (c ? (c.strands ? c.strands.flat() : [...c]) : []).filter((q) => Array.isArray(q) && q.length === 3));
+    const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 1705, height: 1082 }) };
+    const list = (sc) => [...sc.cones, ...sc.rows.map((r) => ({ f: of.get('c' + r.c + (r.s === 0 ? '-' : r.s === 1 ? '+' : '')), T: r.F })), ...sc.cusps.map((r) => ({ f: r.f, T: r.F }))].filter((c) => c.T && band[c.f] && band[c.f].length);
+    for (const [along, turned] of [[0, 0], [0.7, 0.4], [-1.1, 1.3]]) {
+      const there = () => { const m = model(); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); } return m; }, m = there();
+      const page = { view: { m, chartKind: chart }, print: { kind: 'chain', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+      const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: () => true, figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
+      const rim = Math.min(radialSeen(G), walk.rFade - 0.35), zr = Math.cosh(rim), got = scene(m, walk.rBase, { ...walk, cache: false }), have = list(got);
+      const whole = scene(there(), Math.min(9.3, rim + reach + 0.15), { cache: false }), want = list(whole).filter((c) => band[c.f].some((q) => c.T[6] * q[0] + c.T[7] * q[1] + c.T[8] * q[2] <= zr));
+      const missing = want.filter((c) => !have.some((h) => h.f === c.f && dist([h.T[2], h.T[5], h.T[8]], [c.T[2], c.T[5], c.T[8]]) < 1e-4)); copies += want.length;
+      assert.equal(missing.length, 0, `${sig} ${chart}, ${along} along: ${missing.length} of the ${want.length} copies in sight are not in the scene`);
+      assert.ok(got.tiles.length <= 2600 && got.tiles.length <= whole.tiles.length * 1.05, `${sig} ${chart}: ${got.tiles.length} tiles walked, ${whole.tiles.length} as far as the bands reach`);
+    }
+  }
+  resetRadialParams();
+  assert.ok(copies > 1500, `${copies} copies looked for`);
+});
+
+test('n-1222-125955: a print laid tile by tile has a tile at every place of the view, beside a cusp that a hand has brought near as well', () => {
+  // (a walk measures a tile by an outline cut off inside the cusp's horoball, and left out those whose arm alone shows: 23∞'s
+  //  Quotient had two black holes by a cusp, a tenth of the log-radial view and a sixth of the equal-area one. Found while the
+  //  radial views were looked over for his note of Tue 22 Dec 2026; as old as the views, and in Poincaré's disc by its rim)
+  let looked = 0;
+  for (const sig of ['23i', '*23i', 'iii', '2ii', '26i', 'o2', '3333']) for (const chart of ['disc', 'log', 'equi', 'area']) for (const [along, turned] of [[0, 0], [1.6, 2.2], [2.2, 4.1]]) {
+    const m = makeModel(parseSignature(sig)); resetRadialParams(); startRadialParams(areaOfState(m.st)); if (along) { shift(m, mul(rot(turned), tx(along))); fence(m); }
+    const G = chartGeom(chart, 1572, 934), no = () => false, collar = Object.assign([], { byTile: true });
+    const page = { view: { m, chartKind: chart }, print: { kind: 'quotient', size: [], cornerSize: [] }, pane: { collar }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' } };
+    const disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => true, hasChainGL: () => true, rect: () => ({ width: 1572, height: 934 }) };
+    const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: no, strandy: no, figured: no, marksOn: no, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null }).walkOf({ m, disc, fluid: { hasDomain: no }, governor: { tier: 0 }, lodGov: { jsEma: 1 } });
+    for (const cache of [false, true]) {
+      const tiles = scene(m, walk.rBase, { ...walk, cache }).tiles.map((t) => [t.y, inv(t.Mc)]), rim = chart === 'disc' ? 3.4 : radialSeen(G); let bare = 0, n = 0;
+      for (let i = 0; i < 240; i++) {
+        const r = 0.995 * Math.sqrt((i + 0.5) / 240), th = i * 2.399963, u = unproject(G, G.cx + G.Rpx * r * Math.cos(th), G.cy + G.Rpx * r * Math.sin(th)); if (!u || u.p[2] > Math.cosh(rim)) continue;
+        n++; looked++; if (!tiles.some(([y, M]) => inside(m.geo.hex[y], apply(m.geo.C[y], apply(M, u.p)), 1e-6))) bare++;
+      }
+      assert.equal(bare, 0, `${sig} ${chart}, ${along} along, ${cache ? 'the walk that is kept' : 'a walk of its own'}: ${bare} of ${n} places in no tile`);
+    }
+  }
+  resetRadialParams();
+  assert.ok(looked > 20000, `${looked} places looked at`);
+});
+
+test('n-1222-125955: a handle\'s axis is drawn in a radial view where a tile is 40 px wide, and gone where it is 20: on a large surface hundreds of them lay over the print at the rim', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H), end = Math.min(9, 0.9 * radialSeen(G)), wide = (rho) => (4 * radialAcross(k, a, rho)) / radialAcross(k, a, end);   // (px, where a tile is 4 px wide at `end`)
+    let last = 1;
+    for (let rho = 0; rho < end; rho += 0.05) {
+      const n = [Math.cosh(rho), 0, Math.sinh(rho)], seen = axisSeen(G, end + 0.15, n), w = wide(rho);
+      assert.ok(seen >= 0 && seen <= last + 1e-12, `${chart}: an axis ${rho.toFixed(2)} from the middle is seen no more than a nearer one`); last = seen;
+      if (w > 40.01) assert.equal(seen, 1, `${chart}: whole where a tile is ${w.toFixed(1)} px wide`);
+      if (w < 19.99) assert.equal(seen, 0, `${chart}: gone where it is ${w.toFixed(1)}`);
+      assert.equal(axisSeen(G, 0, n), 1, `${chart}: and there wherever it is, where the picture has no end`);
+    }
+    assert.equal(axisSeen(G, end + 0.15, [Math.cosh(0.6), 0, -Math.sinh(0.6)]), axisSeen(G, end + 0.15, [Math.cosh(0.6), 0, Math.sinh(0.6)]), `${chart}: alike on either side of the middle`);
+  });
+});
+
+test('n-1222-125955: how far a motion takes the picture in a frame is told in a radial view by its own profile', () => {
+  // (the moments of a moving frame's exposure are counted by it, chain-gl.js, blurPlanFor. Until Tue 22 Dec 2026 a radial view
+  //  was measured as Poincaré's disc: 0.6 of the way in the middle of o2's log-radial view)
+  each((chart, k, a) => {
+    for (const [kk, br, bi] of [[0, 0.8, 0], [0, 0.3, -2.2], [0.9, 0, 0], [0.4, -1, 0.6]]) for (const zoom of [1, 3]) {
+      const G = chartGeom(chart, W, H, 0, zoom), X = { k: kk, br, bi }, open = 1 / 60, went = genExp(X, open);
+      let most = 0;
+      for (let y = 4; y < H; y += 12) for (let x = 4; x < W; x += 12) {
+        const u = unproject(G, x, y); if (!u || Math.hypot(x - G.cx, y - G.cy) > 0.96 * G.Rpx) continue;
+        // (a point of the picture, and where the motion takes it: to the rim and no farther)
+        const e = psuApplyDisc(went, [u.p[0] / (1 + u.p[2]), u.p[1] / (1 + u.p[2])]), c = 2 / (1 - e[0] * e[0] - e[1] * e[1]), s = project(G, [c * e[0], c * e[1], c - 1]);
+        const far = Math.hypot(s[0] - G.cx, s[1] - G.cy), in1 = far > G.Rpx ? G.Rpx / far : 1;
+        most = Math.max(most, Math.hypot(G.cx + in1 * (s[0] - G.cx) - x, G.cy + in1 * (s[1] - G.cy) - y));
+      }
+      const told = discMaxTravelPx(G, W, H, X, open);
+      assert.ok(told > 0.85 * most && told < 1.15 * most, `${chart} at zoom ${zoom}, a motion ${JSON.stringify(X)}: ${told.toFixed(2)} px told, ${most.toFixed(2)} px gone`);
+    }
   });
 });
 

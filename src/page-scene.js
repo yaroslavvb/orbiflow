@@ -114,7 +114,7 @@ export function createSceneHelper(deps) {
       if (page.print.corner.length !== corners.length) layCorners(corners);
     }
     setSceneState(sc, !!marksAlone, walk.tilesAlone, moves, encode(m));
-    return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase };
+    return { raw, frames, euclidCommas, onlyLines: false, rBase: walk.rBase, rFade: walk.rFade };
   }
 
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */

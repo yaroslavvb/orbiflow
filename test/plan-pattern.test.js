@@ -8,7 +8,9 @@
 //   legacy()        is the body of draw2 as it stood on main before the move (791c7f8; the same text at df5c945 and at
 //                   7c72383), plus the generator options from d8944238, without the retired rosette strip's pan,
 //                   and with the wallpaper Weave atlas on Riemann's sphere (n-1213-094926) and the Quotient's and the
-//                   Pants' painter (one condition of strandsOnly, 1b17372c to c1575114).
+//                   Pants' painter (one condition of strandsOnly, 1b17372c to c1575114), and with the radius toward which
+//                   the painters let their picture go (built.rFade, n-1222-125955: in a radial view it is no more the
+//                   radius of the walk, built.rBase).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -305,7 +307,7 @@ const buildSceneForCurrent = (preRaw = null, sliding = false, moving = false, al
   const again = PHASE === 1;          // (after the frame's first draw: the folding painter did not draw, and the other one is given its scene)
   if (again) seen('drawn again, by the other painter');
   CUR_SC = again ? SC2 : SC1;
-  return { raw: CUR_SC, frames: FRAMES, euclidCommas: (again ? X.builtFixed2 : X.builtFixed) ? FIXED : null, onlyLines: again ? X.builtOnlyLines2 : X.builtOnlyLines, rBase: X.rBase };
+  return { raw: CUR_SC, frames: FRAMES, euclidCommas: (again ? X.builtFixed2 : X.builtFixed) ? FIXED : null, onlyLines: again ? X.builtOnlyLines2 : X.builtOnlyLines, rBase: X.rBase, rFade: X.rBase && X.rBase + 0.25 };
 };
 
 // the predicates read once a frame now (their calls are not counted: see the head of this file)
@@ -934,7 +936,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
       frames = built.frames;
       euclidCommas = built.euclidCommas;
       onlyLinesUsed = !!built.onlyLines;
-      sceneR = built.rBase || 0;
+      sceneR = built.rFade || 0;
       if (onlyLinesUsed) scheduleTilerEpochSyncIfNeeded(chartNow);
       else if (!marksAlone) noteTilerSceneBuilt(built.rBase);
       recordConesTiming(getSc(), t1);
@@ -1038,7 +1040,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
       frames = built.frames;
       euclidCommas = built.euclidCommas;
       onlyLinesUsed = !!built.onlyLines;
-      sceneR = built.rBase || 0;
+      sceneR = built.rFade || 0;
       if (!onlyLinesUsed) noteTilerSceneBuilt(built.rBase);
       scNow = getSc();
       recordConesTiming(scNow, t1);
@@ -1567,7 +1569,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
     motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
     lod: drawPlan.lod,
-    drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rBase || 0,
+    drsTier: drawPlan.drsTier, fluid: base.fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: f.patZoom, sceneR: built.rFade || 0,
     ...(omitGen ? { omitGen } : null),
     onGeneratorDraw: fluidyPrint && marksOn() ? onGeneratorDraw : null,
     // Only a moving print whose own camera shutter ran needs a second,
@@ -1600,7 +1602,7 @@ function paintWithScene(f, look, scenePlan, drawPlan, drawOpts, t1) {
   const sc = page.pane.sc;
   recordConesTiming(sc, t1);
   if (redraw.makeMarkUnits) makeMarkUnits(f, look.extraCorners, sc);
-  disc.draw({ ...drawOpts, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rBase || 0, useDomainGL: redraw.useDomainGL });
+  disc.draw({ ...drawOpts, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rFade || 0, useDomainGL: redraw.useDomainGL });
   return { sc, seedTags: redraw.seedTags };
 }
 
@@ -2016,8 +2018,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '4a81100b64e969f3c0d24c54a84dc4715a23c474', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 593); assert.equal(sha1(copy('legacy')), '3f1ac5e17ecc09b86d091d3afd5174d236a2eba8', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), 'fb7a43202736210b16270bc4ee8e80aab1c16655', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and rFade, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 593); assert.equal(sha1(copy('legacy')), '6dc0c8235d4198e8b2ec4c529db6dcdf897ab9c4', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, and rFade, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

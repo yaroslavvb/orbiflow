@@ -9,6 +9,8 @@ import { computeHypSampleAndJacobian } from './support/domain-gl-reference.js';
 import { bandDepthOf, bandLineOf, bandLines, bandPlayLine, heldLevel, layLevel, layPart, levelLineIs, nearerWayUp, standOnBand } from '../src/band-line.js';
 import { cutsOf, featuresOf, fence, makeModel, parseSignature, setLen, setTw, shift } from '../src/model.js';
 import { funnelAt, funnelled } from '../src/tree.js';
+import { planPainter, settle } from '../src/plan-pattern.js';
+import { usesScrollLayout } from '../src/print-kinds.js';
 import { rims, scene, setUhpViewport } from '../src/pattern.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
 import { bandMaxTravelPx, uhpMob4 } from '../src/chain-gl-geom.js';
@@ -183,6 +185,23 @@ test('the band\'s shutter: how far a motion takes the picture in a frame is told
       assert.ok(told <= most * 1.001 && told > 0.9 * most, `${W}×${H}: told ${told} px, goes ${most}`);
     }
   }
+});
+
+// His note of Tue 22 Dec 2026, 12:59 ("it switches between the regular view and the approximate view, and there's something about
+// approximation that changes the intensity"), and QUEUE.md, item 33: with the marks shown the band rested with the one painter and
+// moved with the other, which do not draw one thickness: ∗642's Rings lost 10 of L* as a slide began, its Ripples gained as much.
+test('n-1222-125955: the band rests with the painter it moves with, whatever is printed on it, the marks shown or not', () => {
+  const seen = { folding: 0, strands: 0 };
+  for (const sig of ['*642', '3333', 'o2', '2345', '23i', 'of']) for (const print of ['chain', 'pebbles', 'rings', 'ripples', 'commas', 'drops', 'pinwheels', 'scrolls', 'quotient']) for (const crisp of [true, false]) for (const coarse of [true, false]) {
+    const { st } = makeModel(parseSignature(sig)), figured = ['commas', 'drops', 'pinwheels'].includes(print), by = new Set();
+    for (const marks of [false, true]) for (const phase of [{ rest: true, movingOverlay: false }, { rest: false, movingOverlay: true }, { rest: true, movingOverlay: true }, { rest: false, movingOverlay: false }]) {
+      const v = { kind: 'H', chart: 'band', chartKind: 'band', print, figured, scrollLayout: usesScrollLayout(print), woven: false, marks, st, zoom: 1, hasFolding: true, domainGL: true, commasGlRest: true, decomposing: false };
+      by.add(settle(planPainter(v, phase), { folding: true, crisp, coarse, ringOrders: false, cellArea: 1 }).painter);
+    }
+    assert.equal(by.size, 1, `${sig} ${print}${crisp ? '' : ', the cell\'s picture stretched'}: ${[...by].join(' and ')} take turns`);
+    seen[[...by][0]]++;
+  }
+  assert.ok(seen.folding > 20 && seen.strands > 20, `both painters were met: ${JSON.stringify(seen)}`);
 });
 
 test('the copies that are walked for the band\'s picture have every band, mark and mirror that shows in it, at the opening view and wherever a hand has taken it', () => {

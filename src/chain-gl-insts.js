@@ -7,7 +7,7 @@ import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { rgbaOverGroundToLin, parseCssColor } from './chain-gl-geom.js';
 import { rgbToLin } from './gl-math.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 
@@ -42,8 +42,11 @@ export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
   // (a window deep in a zoom holds no end of the scene, which is walked as far as the window sees. By the disc's own measure
   // every place of it lay beyond the end, and all the pieces were faded away: bare ground under the lines from a zoom of 16 on)
-  if (!isEuclid && !G.deep && G.chartId !== UHP_ID && G.chartId !== BAND_ID && sceneR > 2.5 && !open) {
-    gl.uniform2f(uFadeZ, Math.cosh(sceneR - 0.65), Math.cosh(sceneR - 0.03));
+  // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
+  //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
+  const radial = !isEuclid && G.chartId === RADIAL_ID;
+  if (!isEuclid && !G.deep && G.chartId !== UHP_ID && G.chartId !== BAND_ID && (radial ? sceneR > 1 : sceneR > 2.5) && !open) {
+    gl.uniform2f(uFadeZ, Math.cosh(sceneR - (radial ? 0.35 : 0.65)), Math.cosh(sceneR - 0.03));
   } else {
     gl.uniform2f(uFadeZ, 0.0, 0.0);
   }

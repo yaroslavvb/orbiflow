@@ -113,10 +113,7 @@ export function createDiscPaint2D() {
   // the deeper. A funnel's entry is { c, n, f }: its cuff's line with n towards the pattern, f its feature.
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC } = p;
-    // (in a radial view chain-gl leaves the funnels to this painter, chain-gl-layers.js renderSceneContent: a funnel's
-    //  cuff is neither the disc's circle nor Klein's chord there)
-    const usedGL = p.usedGL && !isRadial;
+    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC, usedGL } = p;
     const funnelArt = new Map();
     if (!funnels) return funnelArt;
     // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
@@ -1014,8 +1011,7 @@ export function createDiscPaint2D() {
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, Rpx, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
-    const usedGL = p.usedGL && !isRadial;                     // (as in paintFunnels)
+    const { o, G, Rpx, dark, isFluid, isDomainGL, selC, funnels, marksOff, over, usedGL } = p;
     if (usedGL) {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
