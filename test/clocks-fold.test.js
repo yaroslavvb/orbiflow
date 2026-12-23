@@ -141,11 +141,11 @@ function pageOf(t, sig, { chart = 'band', builds = true } = {}) {
   const globals = { document: { createElement: () => { const cv = canvasOf(); made.push(cv); return cv; } }, window: { devicePixelRatio: 1 }, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }), requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
   for (const [k, v] of Object.entries(globals)) { const was = globalThis[k]; globalThis[k] = v; t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; }); }
   const m = makeModel(sig), base = baseFluidDomain(m), G = chartGeom(chart, W, H), pane = canvasOf(), under = Object.assign(canvasOf(), { parentElement: { insertBefore() {} } });
-  const disc = { canvas: { width: W, height: H }, chart, rect: () => ({ width: W, height: H }), moving: () => false, holding: () => false, hypGeom: () => G, toScreen: (p) => project(G, p), toPoint: (x, y) => unproject(G, x, y), getChainGL: () => ({ peekGL: () => pane.gl, isReady: () => true, prepareMeshTarget() {} }) };
+  const hand = { down: false }, disc = { canvas: { width: W, height: H }, chart, rect: () => ({ width: W, height: H }), moving: () => false, holding: () => false, hasHand: () => hand.down, hypGeom: () => G, toScreen: (p) => project(G, p), toPoint: (x, y) => unproject(G, x, y), getChainGL: () => ({ peekGL: () => pane.gl, isReady: () => true, prepareMeshTarget() {} }) };
   const asked = [], pops = [];
   view = createClocksView({ canvas: under, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece, redraw: () => asked.push(1), pop: (d) => pops.push(d) });
   view.setOn(true);
-  return { view, calls, pane, made, asked, pops, W, H, sync: (more) => view.sync({ kind: 'H', chart, marks: true, rest: true, orders: [2, 3, 8], ...more }) };
+  return { view, calls, pane, made, asked, pops, hand, W, H, sync: (more) => view.sync({ kind: 'H', chart, marks: true, rest: true, orders: [2, 3, 8], ...more }) };
 }
 /** Until the program is there, or cannot be: it is made off the page's thread, and the scroll is baked in slices. */
 const settled = async () => { await shaderCompile.whenIdle(); for (let i = 0; i < 40; i++) await new Promise((r) => { setTimeout(r, 1); }); };
@@ -156,9 +156,7 @@ test('on the page the picture is one draw of the card, at rest and into the pane
   assert.equal(P.view.foldsMirrors(), false, 'its program is not there yet, and the pane is to draw them');
   await settled();
   assert.ok(P.asked.length > 0, 'the page is asked for its picture anew');
-  assert.equal(P.view.foldsMirrors(), false, '(the pane\'s own context makes one of its own)');
-  await settled();
-  assert.equal(P.view.foldsMirrors(), true);
+  assert.equal(P.view.foldsMirrors(), true, 'in both contexts, its own and the pane\'s');
   P.view.beforePane({ scene: { mirrorsUnder: true } });
   P.calls.draws = P.calls.sent = 0;
   P.sync();
@@ -173,6 +171,22 @@ test('on the page the picture is one draw of the card, at rest and into the pane
   assert.ok(said.copies > 1000 && said.drawn > 50 && said.dots > 100 && said.at.length === 400, JSON.stringify([said.copies, said.drawn, said.dots, said.at.length]));
   assert.deepEqual(P.pops, []);
   assert.ok(P.view.nearestAt(450, 300));
+});
+
+test('a program that comes while a hand is down waits for the hand: nothing changes in its picture but by it', async (t) => {
+  const P = pageOf(t, '*238');
+  P.sync();
+  P.hand.down = true;
+  await settled();
+  assert.equal(P.view.foldsMirrors(), false);
+  assert.ok(P.view.paintMesh(P.pane.gl, {}, 900, 600));
+  assert.equal(!!P.calls.old, true, 'the older painter goes on');
+  P.hand.down = false;
+  P.sync(); P.sync();                                    // (the first is the pane's own last picture of the motion)
+  assert.equal(P.view.state().fold, true, 'and at rest it is changed');
+  P.hand.down = true; P.calls.old = false;
+  assert.ok(P.view.paintMesh(P.pane.gl, {}, 900, 600));
+  assert.equal(P.calls.old, false, 'for the next hand too');
 });
 
 test('a card that cannot make the program keeps the older painter, and the pane its mirrors', async (t) => {

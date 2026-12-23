@@ -253,8 +253,8 @@ export function createClocksView(deps) {
 
   /** The picture of a hyperbolic surface at every pixel (clocks-fold-gl.js, foldPicture), with what `last` says of it; or null where it is laid. */
   function foldNow(size) {
-    const m = deps.getModel(), t1 = nowMs();
-    if (!m || m.kind !== 'H') return null;
+    const t1 = nowMs();
+    if (!on || !fold.takes(deps)) return null;
     const at = scene(size), G = at && typeof at.disc.hypGeom === 'function' ? at.disc.hypGeom() : null;
     if (!G || !canFold(set, G)) return null;
     const t = still ? CLOCK_PERIOD / 2 : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
@@ -275,7 +275,7 @@ export function createClocksView(deps) {
     return true;
   }
 
-  /** Whether this view can draw the mirrors' lines of the surface that is up with its scrolls (createFoldStage, takes). */
+  /** Whether this view can draw the mirrors' lines of the surface that is up with its scrolls: the page asks it before it walks the marks' scene (page-copies.js, mirrorsUnder). */
   const foldsMirrors = () => on && last.problem !== 'no room' && fold.takes(deps);
   /**
    * The picture walked and laid after all, for whoever asks how many copies it shows and where they stand (state, nearestAt): where it

@@ -31,6 +31,7 @@ import { mirrorInk4, mirrorPen } from './marks.js';
 import { mdot } from './hyp.js';
 import { isGeoStale } from './tree.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
+import { handOn } from './play-swipe.js';
 
 /** The least size drawn, css px of reach, and the size from which a dot is at its full strength (clocks-walk.js, clocks-layout.js). */
 export const FOLD_LEAST = 0.5, FOLD_DOT_FULL = 1.7;
@@ -44,7 +45,7 @@ uniform vec2 uCenter, uSize, uInvPxScale;      // css px, y down; the picture's 
 uniform float uRpx, uDpr;
 uniform highp sampler2D uSeeds;  // the picture in cells, uSeedN of them: the way into the piece from the middle of each, and the kind of copy there (seedsOf)
 uniform ivec2 uSeedN;
-uniform int uWallCount, uSteps, uN;
+uniform int uWallCount, uN;
 uniform float uInradiusCosh;
 uniform highp usampler2D uTimes;  // the kind that a kind becomes over a wall (the assignment's table)
 uniform vec3 uSizeBy;            // what the chart's scale at a place goes by, as a vector of the picture's frame (sizeVector)
@@ -110,8 +111,8 @@ void main() {
   int kind = int(m0.w + 0.5);
   bool home = false;
   for (int step = 0; step < ${DOMAIN_MAX_FOLD_STEPS}; step++) {
-    int best = step >= uSteps ? -2 : q.z <= uInradiusCosh ? -1 : worstWall(q);
-    if (best < 0) { home = best == -1; break; }
+    int best = q.z <= uInradiusCosh ? -1 : worstWall(q);
+    if (best < 0) { home = true; break; }
     vec4 g0 = uWallInv0[best];
     mat3 g = mat3(g0.xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
     q.xy = (g * q).xy; q.z = sqrt(1.0 + dot(q.xy, q.xy));
@@ -356,7 +357,7 @@ function createFoldPainter(gl, P) {
     gl.uniform2f(u.uSize, pic.W, pic.H); gl.uniform2f(u.uInvPxScale, pic.W / w, pic.H / h); gl.uniform1f(u.uRpx, G.Rpx); gl.uniform1f(u.uDpr, w / pic.W);
     if (u.uDeepAxis) gl.uniform4f(u.uDeepAxis, 0, 0, 0, 0);
     gl.uniform1i(u.uSeeds, bindTex2D(gl, seeds, 5)); gl.uniform2i(u.uSeedN, nx, ny);
-    gl.uniform1i(u.uWallCount, F.wallCount); gl.uniform1i(u.uSteps, DOMAIN_MAX_FOLD_STEPS); gl.uniform1f(u.uInradiusCosh, F.inradiusCosh);
+    gl.uniform1i(u.uWallCount, F.wallCount); gl.uniform1f(u.uInradiusCosh, F.inradiusCosh);
     gl.uniform1i(u.uN, set.N); gl.uniform3fv(u.uSizeBy, sizeVector(G));
     gl.uniform3fv(u.uAt, set.q); gl.uniform3fv(u.uAlong, set.fr[0]); gl.uniform3fv(u.uAcross, set.fr[1]);
     gl.uniform1f(u.uReach, over ? 0 : set.r); gl.uniform1f(u.uGrow, Math.exp((G.chartId === KLEIN_ID ? 1.5 : 1) * set.r));
@@ -438,14 +439,14 @@ export function drawFold(gl, dst, w, h, pic, backed = !!pic && !pic.over) {
 /**
  * The canvas that the picture stands on: `under`, the print's own; this one is laid right over it and shown only while it has the picture.
  *   draw(pic, dpr, show)   true if the picture was drawn there; `show` false: the canvas stays as it was, hidden or not, for canvas() to be read
- *   takes(deps)            whether the mirrors' lines of the surface that is up can be drawn here and in the pane's shutter too: the page asks it
- *                          before it walks the marks' scene (page-copies.js, mirrorsUnder). `deps`: the view's own (createClocksView)
+ *   takes(deps)            whether the surface that is up is this painter's, here and in the pane's shutter: both have its program by now, and no
+ *                          hand was down when they came to have it. `deps`: the view's own (createClocksView)
  *   hide(), isShown(), canvas(), getGpuMetrics()
  * The stage's own ground is seen between the scrolls, as on the canvas under it. `redraw()`: asks the page for its picture anew, once a
  * program is there that was not when it was asked for. `lines`: the canvas has the mirrors' lines alone (foldLines), over a drawing.
  */
 export function createFoldStage(under, redraw = null, lines = false) {
-  let cv = null, gl = null, dead = false, shown = false, fence = null, frames = 0;
+  let cv = null, gl = null, dead = false, shown = false, up = false, fence = null, frames = 0;
   function init() {
     if (gl || dead) return !!gl;
     dead = true;
@@ -473,9 +474,11 @@ export function createFoldStage(under, redraw = null, lines = false) {
     },
     takes(deps) {
       const m = deps.getModel(), disc = deps.getDisc();
-      if (!m || m.kind !== 'H' || !disc || typeof disc.hypGeom !== 'function' || isGeoStale(m) || !canFoldPiece(deps.getBase() || NO_PIECE, disc.hypGeom())) return false;
-      const pane = init() && foldPainter(gl, redraw) && disc.getChainGL?.()?.peekGL?.();
-      return !!pane && !!foldPainter(pane, redraw);
+      if (!m || m.kind !== 'H' || !disc || typeof disc.hypGeom !== 'function' || isGeoStale(m) || !canFoldPiece(deps.getBase() || NO_PIECE, disc.hypGeom())) return (up = false);
+      // (each of the two contexts makes a program of its own, both begun at once)
+      const pane = disc.getChainGL?.()?.peekGL?.(), here = init() && foldPainter(gl, redraw), there = pane && foldPainter(pane, redraw);
+      // (the older painter is not left while a hand is down, or its swipe plays out: the two differ by the rim, and in a hand's motion nothing changes but by it)
+      return (up = !!here && !!there && (up || !handOn(disc)));
     },
     hide() { if (cv && shown) { cv.hidden = true; shown = false; } },
     isShown: () => shown,

@@ -11,3 +11,12 @@ export function scrollsSeen() {
     return g.getImageData(0, 0, copy.width, copy.height).data;
   };
 }
+
+/**
+ * Until a hyperbolic surface's scrolls are drawn at every pixel: its program is made behind the page's back, and the older painter draws meanwhile,
+ * which rounds a dot by the rim differently. Where a card cannot make it (or on another surface) there is nothing to wait for.
+ */
+export const scrollsSettled = async (page) => {
+  await page.waitForFunction(() => window.orbiflow.state().kind !== 'H' || window.orbiflow.clocks().fold, null, { timeout: 8000 }).catch(() => null);
+  await page.evaluate(() => window.orbiflow.waitShaders());
+};

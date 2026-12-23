@@ -294,7 +294,14 @@ export function createClocksWalk(deps) {
     const least = Math.max(walked.cut, was.cut || 0);
     // clockCopies.has() tests coordinates. At large z a small hyperbolic
     // distance can span many coordinate cells, so test distance too.
-    const oldCut = kind === 'H' && C.rim && was.stand === stand && walk.copyView ? Math.max(LEAST_PX, was.cut) : 0;
+    // (at the straight rims of the band and the half-plane as at a round one, since his note of Sat 19 Dec 2026, 13:05, of ∗238 on the band. Those two go
+    // on past the picture's sides too, and a copy that stood wholly outside it in that pose was not shown either)
+    const sides = kind === 'H' && straightRim(pic.disc.chart), oldCut = kind === 'H' && (C.rim || sides) && was.stand === stand && walk.copyView ? Math.max(LEAST_PX, was.cut) : 0;
+    const unseenThen = (q) => {
+      if (C.put(walk.copyView, q, w3) !== 1) return false;
+      const px = set.r * w3[2], off = 1.5 * px;
+      return px <= oldCut || (sides && (w3[0] < -off || w3[0] > W + off || w3[1] < -off || w3[1] > H + off));
+    };
     const accountedFor = (lst, q, node) => {
       if (sameFrame && node && lst.hasNode && lst.hasNode(node)) return true;
       if (lst.has(q)) return true;
@@ -303,7 +310,7 @@ export function createClocksWalk(deps) {
       // drawing cutoff. Test a candidate gain in the last displayed
       // pose (a walk can span several frames) before the linear search.
       // Even a perfect match there would not have drawn this copy.
-      if (lst === was.list && oldCut && C.put(walk.copyView, q, w3) === 1 && set.r * w3[2] <= oldCut) return true;
+      if (lst === was.list && oldCut && unseenThen(q)) return true;
       const lim = 0.02 * Math.max(1, q[2]);
       for (let i = 0; i < lst.length; i++) {
         const p = lst[i].p, dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
