@@ -805,9 +805,9 @@ dd {
     justify-content: flex-start;
   }
 }
-/* Four have room beside the switch under a mouse and on a phone. All switches
-   then keep to one column, and none jumps from under the hand. */
-@media (pointer: fine), (min-width: 400px) and (max-width: 640px) {
+/* Four have room beside the switch, except on a narrow phone. All switches then
+   keep to one column, and none jumps from under the hand. */
+@media (pointer: fine), (min-width: 400px) {
   #tc-panel:has(.tc-dir + .tc-chips > :nth-child(4):last-child) .tc-gen {
     flex-wrap: nowrap;
     .tc-chips {

@@ -32,6 +32,6 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 22 Dec 2026 | 8,086 | 76,611 | The book of famous surfaces and the generators of the full app |
 | 22 Dec 2026 | 8,136 | 77,190 | What eight readers found in the time that runs backwards. Nozzles that stand still in the film, jets that meet their image at a mirror that turns time, and an atlas with no empty rows |
 | 22 Dec 2026 | 8,186 | 77,411 | A name starts its surface as it is typed, and a click on the top line counts from zero |
-| 22 Dec 2026 | 8,177 | 77,319 | The film without a pass for its nozzles |
+| 22 Dec 2026 | 8,177 | 77,313 | The film without a pass for its nozzles |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.
