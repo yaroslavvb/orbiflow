@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klein’s quartic, turning inside out</title>
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;background:#fff;color:#17181a;font:16px/1.5 system-ui,-apple-system,sans-serif}
+ main{max-width:1080px;margin:0 auto;padding:14px}
+ h1{font-size:clamp(22px,5vw,30px);line-height:1.15;margin:4px 0}
+ p{margin:6px 0 12px;max-width:70ch}
+ .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+ @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+ canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:grab}
+ #gl{max-width:min(100%,78vh);margin:0 auto}
+ .row{display:grid;grid-template-columns:8.5em 1fr 4.2em;align-items:center;gap:8px;min-height:44px}
+ .row output{font-variant-numeric:tabular-nums;text-align:right;color:#55585e}
+ input[type=range]{width:100%;height:44px;accent-color:#1d4ed8;margin:0}
+ button{font:inherit;min-height:44px;padding:0 16px;border:1px solid #c5c8ce;background:#fff;color:#17181a;border-radius:8px;cursor:pointer}
+ button[aria-pressed=true]{background:#17181a;border-color:#17181a;color:#fff}
+ .buttons{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+ small{color:#55585e;display:block;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Klein’s quartic, turning inside out</h1>
+<p>A surface of genus 3 tiled by 56 triangles, seven at each of 24 corners. One turn through a fourth dimension by 180° puts it back on itself with the outside in.</p>
+<div class="grid">
+ <div>
+  <canvas id="gl" role="img" aria-label="Klein's quartic as six twisted tubes along the edges of a tetrahedron, coloured triangles. Drag to rotate."></canvas>
+  <div class="buttons">
+   <button id="play" aria-pressed="true">Pause</button>
+   <button data-go="0">Start</button>
+   <button data-go="180">Inside out</button>
+   <button id="reset">Reset all</button>
+  </div>
+  <div class="row"><label for="turn">Inside out</label><input id="turn" type="range" min="0" max="360" step="0.5" value="0"><output></output></div>
+  <div class="row"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="90" step="1" value="32"><output></output></div>
+  <div class="row"><label for="spin">Spin</label><input id="spin" type="range" min="-60" max="60" step="1" value="12"><output></output></div>
+  <div class="row"><label for="thick">Tube thickness</label><input id="thick" type="range" min="9" max="22" step="0.5" value="14"><output></output></div>
+  <div class="row"><label for="corner">Corner triangles</label><input id="corner" type="range" min="10" max="28" step="0.5" value="17"><output></output></div>
+  <div class="row"><label for="gap">Open the seams</label><input id="gap" type="range" min="0" max="45" step="1" value="0"><output></output></div>
+  <div class="row"><label for="zoom">Zoom</label><input id="zoom" type="range" min="50" max="220" step="1" value="100"><output></output></div>
+ </div>
+ <div>
+  <div class="buttons" role="group" aria-label="Colouring">
+   <button data-mode="0" aria-pressed="true">56 triangles</button>
+   <button data-mode="1" aria-pressed="false">24 heptagons</button>
+  </div>
+  <small id="modeNote"></small>
+  <canvas id="disk" role="img" aria-label="The same surface unrolled in the hyperbolic plane, with matching colours. Tap a tile to find it."></canvas>
+  <small>The same surface unrolled in the hyperbolic plane. <b>Tap a tile</b> in either picture to light up its copies in both.</small>
+  <p style="margin-top:14px"><small><b>Sliders.</b> <i>Inside out</i> is the angle of a rotation of the 3-sphere: at 180° the shape has the same outline, with inner and outer faces traded. The picture is a stereographic projection, so the surface never passes through itself. <i>Speed</i> and <i>Spin</i> are in degrees per second.</small></p>
+  <small>After <a href="https://en.wikipedia.org/wiki/Klein_quartic">Greg Egan’s animation</a> (2005; <a href="https://gregegan.net/SCIENCE/KleinQuartic/KleinQuartic.html">his page</a>). The geometry here is rebuilt from scratch, so the curves differ from his.</small>
+ </div>
+</div>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), PI=Math.PI, D=PI/180;
+const add=(a,b)=>a.map((x,i)=>x+b[i]), mul=(a,s)=>a.map(x=>x*s), dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0);
+const unit=a=>mul(a,1/Math.hypot(...a)), sub=(a,b)=>add(a,mul(b,-1));
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const slerp=(a,b,ang)=>{const q=unit(sub(b,mul(a,dot(a,b))));return add(mul(a,Math.cos(ang)),mul(q,Math.sin(ang)))};
+
+/* ---- combinatorics: 8 corner triangles and 6 square antiprisms twisted by 135° ---- */
+const C=[[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]].map(unit);
+const TAU=135, M=(TAU-45)/90;
+const vid=(c,k,s)=>c*8+k*2+(s>0?0:1);
+const F=[], info=[], edges=[];
+for(let c=0;c<4;c++)for(const s of[1,-1]){const ks=[0,1,2,3].filter(k=>k!==c);F.push(ks.map(k=>vid(c,k,s)));info.push({cap:true,c,s,ks})}
+for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){
+  const u=unit(cross(C[a],C[b]));let[k,l]=[0,1,2,3].filter(x=>x!==a&&x!==b);if(-dot(C[k],u)<0)[k,l]=[l,k];
+  const end=c=>[vid(c,k,1),vid(c,l,1),vid(c,l,-1),vid(c,k,-1)],B=end(a),T=end(b),g=(E,i)=>E[((i%4)+4)%4];
+  const e={a,b,u,k,l,L:Math.acos(dot(C[a],C[b])),along:unit(sub(C[b],mul(C[a],dot(C[a],C[b]))))};edges.push(e);
+  for(let i=0;i<4;i++){const beta=45+90*i;
+    F.push([g(B,i),g(B,i+1),g(T,i+1+M)]);info.push({e,dom:[[beta,0],[beta+90,0],[beta+45,1]]});
+    F.push([g(T,i+M),g(T,i+1+M),g(B,i)]);info.push({e,dom:[[90*i,1],[90*i+90,1],[beta,0]]});}
+}
+
+/* ---- symmetry group, found from the triangles themselves ---- */
+const E=new Map(), key=(v,w)=>v<w?v*64+w:w*64+v;
+F.forEach((f,i)=>f.forEach((v,j)=>{const k=key(v,f[(j+1)%3]);(E.get(k)||E.set(k,[]).get(k)).push(i)}));
+const flags=[], fid=new Map(), fk=(i,v,w)=>(i*64+v)*64+w;
+F.forEach((f,i)=>{for(const v of f)for(const w of f)if(v!==w){fid.set(fk(i,v,w),flags.length);flags.push([i,v,w])}});
+const nb=flags.map(([i,v,w])=>{const x=F[i].find(y=>y!==v&&y!==w),j=E.get(key(v,w)).find(y=>y!==i);
+  return[fid.get(fk(i,w,v)),fid.get(fk(i,v,x)),fid.get(fk(j,v,w))]});
+const parity=Array(flags.length).fill(-1);parity[0]=0;
+for(const q=[0];q.length;){const x=q.pop();for(const y of nb[x])if(parity[y]<0){parity[y]=1-parity[x];q.push(y)}}
+const autos=[];
+for(let t=0;t<flags.length;t++){if(parity[t])continue;const m=Array(flags.length).fill(-1);m[0]=t;let ok=true;
+  for(const q=[0];q.length&&ok;){const x=q.pop();for(let g=0;g<3;g++){const y=nb[x][g],z=nb[m[x]][g];if(m[y]<0){m[y]=z;q.push(y)}else if(m[y]!==z)ok=false}}
+  if(ok)autos.push(m)}
+/* seven sets of 8 triangles: the images of the 8 corner triangles */
+const faceClass=Array(56).fill(-1);let nf=0;
+for(const m of autos){const img=[];for(let i=0;i<8;i++)img.push(flags[m[flags.findIndex(f=>f[0]===i)]][0]);
+  if(img.every(i=>faceClass[i]<0)){img.forEach(i=>faceClass[i]=nf);nf++}}
+/* eight sets of 3 heptagons: the three fixed by each turn of order 7 */
+const vertClass=Array(32).fill(-1);let nv=0;
+const vmap=m=>{const r=[];flags.forEach((f,i)=>r[f[1]]=flags[m[i]][1]);return r};
+for(const m of autos){const p=vmap(m);let x=p,n=1;const id=q=>q.every((v,i)=>v===i);
+  while(!id(x)&&n<9){x=x.map(v=>p[v]);n++}
+  if(n!==7)continue;const fix=[...p.keys()].filter(i=>p[i]===i);
+  if(fix.every(v=>vertClass[v]<0)){fix.forEach(v=>vertClass[v]=nv);nv++}}
+
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const P7=['#ee1c1c','#f5a300','#ffe600','#12d68a','#14a7ee','#1735e6','#ee12dd'].map(hex);
+const P8=[...P7,hex('#8a5a2b')];
+let mode=0, picked=null;
+const baseColor=(face,vert,odd)=>mul(mode?P8[vertClass[vert]]:P7[faceClass[face]],odd?.74:1);
+const lit=(face,vert)=>picked===null||(mode?vert===picked:face===picked);
+
+/* ---- geometry in the 3-sphere (x,y,z,w); w=0 holds the tetrahedron ---- */
+let loops;
+function build(thick,corner){
+  const rho=thick*D, al=corner*D, beta=rho*1.08, am=Math.max(al,Math.asin(Math.sin(rho)/Math.sin(PI/3))*1.04);
+  const at=(c,k,ang,b)=>{const d=slerp(C[c],mul(C[k],-1),ang);return[...mul(d,Math.cos(b)),Math.sin(b)]};
+  const V=(c,k,s)=>at(c,k,al,s*beta);
+  const chord=(p,q,t)=>unit(add(mul(p,1-t),mul(q,t)));
+  const side=(c,k,v)=>at(c,k,al+(am-al)*Math.sin(PI*v),beta*Math.cos(PI*v)); /* v: 0 outer → 1 inner */
+  loops=edges.map(e=>[e.a,e.b].map(c=>{
+    const pts=[],N=48,{k,l}=e;
+    for(let i=0;i<N;i++){const t=i/N;
+      pts.push(chord(V(c,k,1),V(c,l,1),t),side(c,l,t),chord(V(c,l,-1),V(c,k,-1),t),side(c,k,1-t))}
+    const list=pts.map(p=>{const q=p.slice(0,3),x=dot(q,e.u),w=p[3];
+      return{psi:(Math.atan2(w,x)/D+360)%360,t:Math.atan2(dot(q,e.along),dot(q,C[e.a])),r:Math.asin(Math.min(1,Math.hypot(x,w)))}}).sort((a,b)=>a.psi-b.psi);
+    const tab=[];let j=0;
+    for(let i=0;i<=720;i++){const psi=i/2;while(j<list.length&&list[j].psi<psi)j++;
+      const a=list[(j-1+list.length)%list.length],b=list[j%list.length];
+      const span=(b.psi-a.psi+360)%360||360,f=((psi-a.psi+360)%360)/span;
+      tab.push([a.t+(b.t-a.t)*f,a.r+(b.r-a.r)*f])}
+    return tab}));
+  const look=(tab,psi)=>{const x=((psi%360)+360)%360*2,i=Math.floor(x),f=x-i;return[0,1].map(n=>tab[i][n]*(1-f)+tab[i+1][n]*f)};
+  return face=>{const d=info[face];
+    if(d.cap){const p=d.ks.map(k=>V(d.c,k,d.s));
+      return(x,y,z)=>unit(add(add(mul(p[0],x),mul(p[1],y)),mul(p[2],z)))}
+    const e=d.e,n=edges.indexOf(e),[t0,t1]=loops[n];
+    return(x,y,z)=>{const rot=d.dom[0][0]*x+d.dom[1][0]*y+d.dom[2][0]*z,s=d.dom[0][1]*x+d.dom[1][1]*y+d.dom[2][1]*z;
+      const psi=rot+TAU*s,a=look(t0,psi),b=look(t1,psi),h=1-Math.pow(2*s-1,4);
+      const t=a[0]+(b[0]-a[0])*s;let r=a[1]+(b[1]-a[1])*s;r+=(rho-r)*h;
+      const g=add(mul(C[e.a],Math.cos(t)),mul(e.along,Math.sin(t))),c=Math.cos(psi*D)*Math.sin(r);
+      return[...add(mul(g,Math.cos(r)),mul(e.u,c)),Math.sin(psi*D)*Math.sin(r)]}};
+}
+
+/* each triangle is cut into its 6 right triangles (one per flag), then tessellated */
+const N=8, FLAG=[];
+for(const[i,j]of[[0,1],[1,0],[1,2],[2,1],[2,0],[0,2]]){
+  const v=[0,0,0],m=[0,0,0];v[i]=1;m[i]=m[j]=.5;
+  FLAG.push({i,tri:[v,m,[1/3,1/3,1/3]],odd:(j-i+3)%3===1})}
+let mesh;
+function rebuild(){
+  if(!gl)return;
+  const surf=build(+$('#thick').value,+$('#corner').value),gap=$('#gap').value/100;
+  const pos=[],tu=[],tv=[],meta=[];
+  for(let face=0;face<56;face++){const f=surf(face),mid=f(1/3,1/3,1/3);
+    const shrink=p=>gap?unit(add(mul(p,1-gap),mul(mid,gap))):p;
+    const at=b=>shrink(f(...b));
+    for(const fl of FLAG){const vert=F[face][fl.i];
+      const bary=(p,q)=>[0,1,2].map(c=>fl.tri[0][c]*(1-(p+q)/N)+fl.tri[1][c]*p/N+fl.tri[2][c]*q/N);
+      const grid=[];
+      for(let p=0;p<=N;p++){grid[p]=[];for(let q=0;p+q<=N;q++){const b=bary(p,q),x=at(b),h=2e-3;
+        const step=(i,j)=>{const c=b.slice(),s=c[i]<.5?h:-h;c[i]+=s;c[j]-=s;return mul(sub(at(c),x),1/s)};
+        let a=step(0,2),d=step(1,2);
+        grid[p][q]=[x,a,d]}}
+      const push=(p,q)=>{const[x,a,d]=grid[p][q];pos.push(...x);tu.push(...a);tv.push(...d);meta.push(face,vert,fl.odd?1:0)};
+      for(let p=0;p<N;p++)for(let q=0;p+q<N;q++){push(p,q);push(p+1,q);push(p,q+1);
+        if(p+q<N-1){push(p+1,q);push(p+1,q+1);push(p,q+1)}}
+    }}
+  mesh={pos:new Float32Array(pos),tu:new Float32Array(tu),tv:new Float32Array(tv),meta,n:pos.length/4};
+  for(const[name,data]of[['p',mesh.pos],['a',mesh.tu],['b',mesh.tv]]){gl.bindBuffer(gl.ARRAY_BUFFER,buf[name]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)}
+  recolor();
+}
+function recolor(){
+  const col=new Float32Array(mesh.n*3);
+  for(let i=0;i<mesh.n;i++){const[face,vert,odd]=mesh.meta.slice(3*i,3*i+3);let c=baseColor(face,vert,odd);
+    if(!lit(face,vert))c=c.map(x=>.8+x*.14);col.set(c,3*i)}
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.c);gl.bufferData(gl.ARRAY_BUFFER,col,gl.STATIC_DRAW);
+}
+
+/* ---- WebGL ---- */
+const cv=$('#gl'), gl=cv.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});
+const VS=`attribute vec4 p,a,b;attribute vec3 c;uniform mat4 R;uniform mat3 V;uniform float k,s,asp;uniform vec3 o;varying vec3 col,nor,eye;
+void main(){vec4 q=R*p,da=R*a,db=R*b;float w=k-q.w;vec3 P=q.xyz/w;
+vec3 A=da.xyz/w+q.xyz*da.w/(w*w),B=db.xyz/w+q.xyz*db.w/(w*w);
+vec3 v=V*(P-o)*s;nor=V*cross(A,B);col=c;float persp=4.0-v.z;eye=vec3(v.xy,-persp);
+gl_Position=vec4(v.x*4.0/asp,v.y*4.0,-v.z*persp*0.5,persp);}`;
+const FS=`precision mediump float;varying vec3 col,nor,eye;
+void main(){vec3 n=normalize(nor),e=normalize(-eye);if(dot(n,e)<0.0)n=-n;vec3 L=normalize(vec3(-0.4,0.6,0.7));
+float d=max(dot(n,L),0.0),sp=pow(max(dot(n,normalize(L+e)),0.0),40.0);
+gl_FragColor=vec4(col*(0.52+0.58*d)+sp*0.35,1.0);}`;
+const prog=gl&&gl.createProgram();
+if(gl){for(const[type,src]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(prog,sh)}
+gl.linkProgram(prog);gl.useProgram(prog);gl.enable(gl.DEPTH_TEST)}
+else cv.insertAdjacentHTML('beforebegin','<p><b>The 3D view needs WebGL, which this browser does not offer.</b> The flat picture still works.</p>'),cv.style.display='none';
+const buf={},loc={},U=n=>gl.getUniformLocation(prog,n);
+if(gl)for(const n of['p','a','b','c']){buf[n]=gl.createBuffer();loc[n]=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc[n])}
+
+/* Turn by θ in the plane of the mirror normal n and the fourth axis. At 180° that is a mirror of the
+   tetrahedron together with an inversion, which maps the surface onto itself. A second, spatial turn that
+   is zero at 0° and 180° leads the point at infinity through the middle of an opening, far from the tubes. */
+const nrm=unit([1,-1,0,0]), opening=unit([1,-1,1]);
+const axis=unit(cross(opening,nrm.slice(0,3))), lean=Math.acos(dot(opening,nrm.slice(0,3)));
+function rot4(th){const c=Math.cos(th),s=Math.sin(th),al=lean*Math.sin(th),ca=Math.cos(al),sa=Math.sin(al);
+  return[0,1,2,3].map(j=>{let p=[0,0,0,0];p[j]=1;
+    const v=p.slice(0,3),g=add(add(mul(v,ca),mul(cross(axis,v),sa)),mul(axis,dot(axis,v)*(1-ca)));p=[...g,p[3]];
+    const x=dot(p,nrm),r=add(p,mul(nrm,(c-1)*x-s*p[3]));r[3]=s*x+c*p[3];return r}).flat()}
+const mm=(A,B)=>A.map((r,i)=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const rx=a=>[[1,0,0],[0,Math.cos(a),-Math.sin(a)],[0,Math.sin(a),Math.cos(a)]];
+const ry=a=>[[Math.cos(a),0,Math.sin(a)],[0,1,0],[-Math.sin(a),0,Math.cos(a)]];
+/* start looking down a corner axis, that corner at the back */
+const Z=mul(C[0],-1), Y=unit(sub(C[1],mul(Z,dot(C[1],Z)))), X=cross(Y,Z), HOME=[X,Y,Z];
+let view=mm(rx(.12),HOME), dirty=true, frame=null;
+
+function fit(R,k){
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],pts=[];
+  for(let i=0;i<mesh.n;i+=13){const q=[0,1,2,3].map(r=>{let t=0;for(let j=0;j<4;j++)t+=R[4*j+r]*mesh.pos[4*i+j];return t});
+    const p=mul(q.slice(0,3),1/(k-q[3]));pts.push(p);for(let d=0;d<3;d++){lo[d]=Math.min(lo[d],p[d]);hi[d]=Math.max(hi[d],p[d])}}
+  const o=mul(add(lo,hi),.5);let rad=0;for(const p of pts)rad=Math.max(rad,Math.hypot(...sub(p,o)));
+  return{o,rad}}
+function size(c){const d=Math.min(devicePixelRatio||1,2),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;return true}return false}
+function draw(){
+  if(!gl)return;
+  size(cv);const k=1,R=rot4(theta*D),{o,rad}=fit(R,k);
+  const s=.93/rad*$('#zoom').value/100,asp=cv.width/cv.height;
+  frame={R,k,o,s,asp};
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(U('R'),false,R);gl.uniformMatrix3fv(U('V'),false,[0,1,2].flatMap(j=>view.map(r=>r[j])));
+  gl.uniform1f(U('k'),k);gl.uniform1f(U('s'),s);gl.uniform1f(U('asp'),Math.max(asp,1));gl.uniform3fv(U('o'),o);
+  for(const[n,sz]of[['p',4],['a',4],['b',4],['c',3]]){gl.bindBuffer(gl.ARRAY_BUFFER,buf[n]);gl.vertexAttribPointer(loc[n],sz,gl.FLOAT,false,0,0)}
+  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+}
+/* which triangle is under the finger: the frontmost projected one */
+function pick(x,y){
+  const{R,k,o,s,asp}=frame,r=cv.getBoundingClientRect(),nx=(x-r.left)/r.width*2-1,ny=1-(y-r.top)/r.height*2;
+  const scr=i=>{const q=[0,1,2,3].map(a=>{let t=0;for(let j=0;j<4;j++)t+=R[4*j+a]*mesh.pos[4*i+j];return t});
+    const p=mul(sub(mul(q.slice(0,3),1/(k-q[3])),o),s),v=view.map(row=>dot(row,p)),w=4-v[2];return[v[0]*4/Math.max(asp,1)/w,v[1]*4/w,v[2]]};
+  let best=null,z=-1e9;
+  for(let i=0;i<mesh.n;i+=3){const a=scr(i),b=scr(i+1),c=scr(i+2);
+    const det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(!det)continue;
+    const u=((nx-a[0])*(c[1]-a[1])-(c[0]-a[0])*(ny-a[1]))/det,v=((b[0]-a[0])*(ny-a[1])-(nx-a[0])*(b[1]-a[1]))/det;
+    if(u<0||v<0||u+v>1)continue;const d=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);if(d>z){z=d;best=i}}
+  return best===null?null:mode?mesh.meta[3*best+1]:mesh.meta[3*best];
+}
+
+/* ---- the hyperbolic disk: the {3,7} tiling, labelled by walking across edges ---- */
+const dk=$('#disk'), dx=dk.getContext('2d');
+const mob=(a,z)=>{const nr=z[0]-a[0],ni=z[1]-a[1],dr=1-(a[0]*z[0]+a[1]*z[1]),di=-(a[0]*z[1]-a[1]*z[0]),m=dr*dr+di*di;return[(nr*dr+ni*di)/m,(ni*dr-nr*di)/m]};
+const hmid=(a,b)=>{const q=mob(a,b),r=Math.hypot(...q),t=r/(1+Math.sqrt(1-r*r));return mob([-a[0],-a[1]],mul(q,t/r))};
+const geo=(a,b,n=6)=>{const q=mob(a,b),r=Math.hypot(...q),A=Math.atanh(r);return Array.from({length:n},(_,i)=>mob([-a[0],-a[1]],mul(q,Math.tanh(A*i/n)/r)))};
+function reflect(a,b,z){const p=mob(a,z),q=unit(mob(a,b)),d=dot(p,q),r=sub(mul(q,2*d),p);return mob([-a[0],-a[1]],r)}
+const tiles=[];
+{const al=2*PI/7;
+ /* circumradius of the equilateral triangle with angle 2π/7: cosh R = cot(π/3)·cot(α/2) */
+ const ch=1/(Math.tan(PI/3)*Math.tan(al/2)),rr=Math.sqrt((ch-1)/(ch+1));
+ const first={f:0,v:F[0].slice(),z:[0,1,2].map(i=>[rr*Math.cos(PI/2+i*2*PI/3),rr*Math.sin(PI/2+i*2*PI/3)])};
+ const seen=new Set(['0,0']), mid=t=>[0,1].map(d=>(t.z[0][d]+t.z[1][d]+t.z[2][d])/3);
+ tiles.push(first);
+ for(let h=0;h<tiles.length&&tiles.length<520;h++){const t=tiles[h];
+  for(let i=0;i<3;i++){const a=t.z[i],b=t.z[(i+1)%3],va=t.v[i],vb=t.v[(i+1)%3];
+   const f=E.get(key(va,vb)).find(x=>x!==t.f),vc=F[f].find(x=>x!==va&&x!==vb),c=reflect(a,b,t.z[(i+2)%3]);
+   const nt={f,v:[va,vb,vc],z:[a,b,c]},m=mid(nt),id=m.map(x=>Math.round(x*400)).join();
+   if(seen.has(id)||Math.hypot(...m)>.975)continue;seen.add(id);tiles.push(nt)}}}
+for(const t of tiles){const[a,b,c]=t.z,m=[hmid(a,b),hmid(b,c),hmid(c,a)];
+  t.c=hmid(a,m[1]);for(let i=0;i<2;i++)t.c=mul(add(add(t.c,hmid(b,m[2])),hmid(c,m[0])),1/3)}
+let dS=1;
+function drawDisk(){
+  size(dk);const w=dk.width;dS=w/2*.98;
+  dx.setTransform(1,0,0,1,0,0);dx.clearRect(0,0,w,w);dx.setTransform(dS,0,0,-dS,w/2,w/2);
+  const path=(pts,close)=>{dx.beginPath();pts.forEach((p,i)=>i?dx.lineTo(...p):dx.moveTo(...p));if(close)dx.closePath()};
+  const rgb=c=>`rgb(${c.map(x=>Math.round(x*255))})`;
+  for(const t of tiles)for(const fl of FLAG){const vert=t.v[fl.i],j=[0,1,2].find(j=>j!==fl.i&&fl.tri[1][j]),v=t.z[fl.i],m=hmid(v,t.z[j]);
+    let col=baseColor(t.f,vert,fl.odd);if(!lit(t.f,vert))col=col.map(x=>.8+x*.14);
+    path([...geo(v,m),...geo(m,t.c),...geo(t.c,v)],true);dx.fillStyle=dx.strokeStyle=rgb(col);dx.lineWidth=.6/dS;dx.fill();dx.stroke()}
+  dx.strokeStyle='#17181a';
+  for(const t of tiles){
+    if(mode){ /* heptagon sides join the centres of neighbouring triangles */
+      for(let i=0;i<3;i++){dx.lineWidth=1.2/dS;path([...geo(t.c,hmid(t.z[i],t.z[(i+1)%3])),hmid(t.z[i],t.z[(i+1)%3])]);dx.stroke()}
+    }else{dx.lineWidth=1/dS;path([...geo(t.z[0],t.z[1]),...geo(t.z[1],t.z[2]),...geo(t.z[2],t.z[0])],true);dx.stroke()}}
+  dx.lineWidth=1.5/dS;dx.beginPath();dx.arc(0,0,1,0,7);dx.stroke();
+}
+function choose(v){picked=picked===v||v===null?null:v;recolor();drawDisk();dirty=true}
+dk.addEventListener('click',ev=>{const r=dk.getBoundingClientRect(),w=dk.width/r.width;
+  const p=[((ev.clientX-r.left)*w-dk.width/2)/dS,-((ev.clientY-r.top)*w-dk.width/2)/dS];
+  const side=(a,b,q)=>{const x=mob(a,b),y=mob(a,q);return x[0]*y[1]-x[1]*y[0]};
+  const t=tiles.find(t=>{const s=[0,1,2].map(i=>side(t.z[i],t.z[(i+1)%3],p));return s.every(x=>x>0)||s.every(x=>x<0)});
+  if(!t)return choose(null);
+  const d=t.z.map(z=>Math.hypot(...mob(p,z)));choose(mode?t.v[d.indexOf(Math.min(...d))]:t.f)});
+
+/* ---- controls ---- */
+const fmt={turn:v=>Math.round(v)+'°',speed:v=>v+'°/s',spin:v=>v+'°/s',thick:v=>(+v).toFixed(1)+'°',corner:v=>(+v).toFixed(1)+'°',gap:v=>v+'%',zoom:v=>v+'%'};
+const show=id=>{const i=$('#'+id);i.nextElementSibling.textContent=fmt[id](i.value)};
+let theta=0, stale=false, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setPlay(v){playing=v;$('#play').textContent=v?'Pause':'Play';$('#play').setAttribute('aria-pressed',v)}
+for(const id in fmt){show(id);$('#'+id).addEventListener('input',()=>{show(id);dirty=true;
+  if(id==='turn'){theta=+$('#turn').value;setPlay(false)}if(id==='thick'||id==='corner'||id==='gap')stale=true})}
+$('#play').onclick=()=>setPlay(!playing);
+for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>{setPlay(false);$('#turn').value=theta=+b.dataset.go;show('turn');dirty=true};
+const notes=['Seven colours, 8 triangles each. The red eight are the flat corner triangles; the symmetries carry them onto the other six sets.',
+  'The dual tiling: 24 heptagons, one round each corner, in eight colours of 3. A turn of order 7 holds one such trio still.'];
+function setMode(m){mode=m;picked=null;$('#modeNote').textContent=notes[m];
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',+b.dataset.mode===m);
+  if(mesh)recolor();drawDisk();dirty=true}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(+b.dataset.mode);
+$('#reset').onclick=()=>{for(const id in fmt){const i=$('#'+id);i.value=i.defaultValue;show(id)}theta=0;view=mm(rx(.12),HOME);stale=true;setMode(0);setPlay(true)};
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,moved:0}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const ax=(e.clientX-drag.x)*.008,ay=(e.clientY-drag.y)*.008;
+  drag.moved+=Math.abs(ax)+Math.abs(ay);drag.x=e.clientX;drag.y=e.clientY;view=mm(mm(ry(ax),rx(ay)),view);dirty=true});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.moved<.05)choose(pick(e.clientX,e.clientY));drag=null});
+cv.addEventListener('pointercancel',()=>drag=null);
+addEventListener('resize',()=>{drawDisk();dirty=true});
+
+/* #turn=90&mode=1 opens a still view */
+const h=new URLSearchParams(location.hash.slice(1));
+for(const id in fmt)if(h.has(id)){$('#'+id).value=h.get(id);show(id)}
+theta=+$('#turn').value;
+if(h.has('turn'))playing=false;
+setPlay(playing);rebuild();setMode(+h.get('mode')||0);
+let last=null;
+function tick(now){const dt=last===null?0:Math.min(.05,(now-last)/1000);last=now;
+  if(playing&&$('#speed').value>0){theta=(theta+$('#speed').value*dt)%360;$('#turn').value=theta;show('turn');dirty=true}
+  if(!drag&&+$('#spin').value&&playing){view=mm(view,mm([[1,0,0],[0,1,0],[0,0,1]],axisSpin($('#spin').value*D*dt)));dirty=true}
+  if(stale){stale=false;rebuild();dirty=true}
+  if(size(cv))dirty=true;
+  if(dirty){dirty=false;draw()}
+  requestAnimationFrame(tick)}
+/* spin about the start view's vertical, a rotation in the model's own frame */
+function axisSpin(a){const[x,y,z]=Y,c=Math.cos(a),s=Math.sin(a),t=1-c;
+  return[[t*x*x+c,t*x*y-s*z,t*x*z+s*y],[t*x*y+s*z,t*y*y+c,t*y*z-s*x],[t*x*z-s*y,t*y*z+s*x,t*z*z+c]]}
+requestAnimationFrame(tick);
+window.__klein={autos:autos.length,faceSets:nf,vertSets:nv,faceClass,vertClass};
+</script>
+</body>
+</html>

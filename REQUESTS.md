@@ -25845,3 +25845,16 @@ By principle:
 **Not tried.** His devices and Safari itself.
 
 **Waiting for his look** · in Chrome on the M5: [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), 632 typed into the name field, then a click on the top line.
+
+## Tue 22 Dec 2026, typed in a session: Greg Egan's Klein quartic animation, interactive
+
+*"Can you make an interactive visualization on Spacesheep.dev of the animation by Greg Egan in
+https://en.wikipedia.org/wiki/Klein_quartic . Decide on the sliders to use and make this work interactively"*
+
+- **Class.** A page of its own beside the app: no surface, print or chart of Orbiflow's is touched.
+- **Built.** [`docs/reports/klein-quartic-inside-out/`](docs/reports/klein-quartic-inside-out/), published to the private
+  space `@yaroslavvb/klein-s-quartic-turning-inside-out`. The 56 triangles turning inside out, with a linked
+  hyperbolic disk and the 24 heptagons. The geometry is new; the curves are not Egan's.
+- **Checked.** Headless Chrome for Testing on the Intel: the symmetry group found on the page has order 168; frames at
+  turns round the circle; tap, drag, sliders and Reset; 390 px wide.
+- **Not tried.** His devices, Safari, and the 3D view inside Spacesheep's frame (its screenshotter has no WebGL).
