@@ -70,6 +70,19 @@ export function nearestCopy(V, steps, stand = 0) {
   return best;
 }
 
+/** The same in the plane, for a tile whose middle is c. steps: motions of the group that turn nothing over, near ones and far ones. */
+export function nearestFlat(V, steps, [x, y], stand) {
+  const cost = (M) => 0.7 * Math.hypot(M[0] * x + M[1] * y + M[2], M[3] * x + M[4] * y + M[5]) + TURN_COST * Math.abs(wrapPi(Math.atan2(M[3], M[0]) - stand));
+  let near = V, least = cost(V);
+  for (let i = 0; i < 400; i++) {
+    let next = near;
+    for (const s of steps) { const M = mul(near, s), c = cost(M); if (c < least - 1e-6) { least = c; next = M; } }
+    if (next === near) break;
+    near = next;
+  }
+  return near;
+}
+
 function inversePlane([a,b,x,c,d,y]) {
   const r = 1/(a*d-b*c);
   return [d*r, -b*r, (b*y-d*x)*r, -c*r, a*r, (c*x-a*y)*r, 0, 0, 1];
@@ -158,14 +171,14 @@ export function printedUnfold(model, cell) {
   const [a,b,c,d] = cell.inverse;
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
-  const view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], model.st.view);
-  if (id === 'pillow') return { id, ...createPillow(model), view };
-  const cylinder = createCylinder(model);
+  const seen = (shape) => ({ ...shape, view: mul([a,-c,0.5, b,-d,0.5, 0,0,1], shape.view) }), near = alike() ? nearestFlat : undefined;
+  if (id === 'pillow') return { id, ...seen(createPillow(model, near)) };
+  const cylinder = seen(createCylinder(model, near));
   // Once flat, every strip copy is affine. Four corners suffice even
   // during the projected half-turn about a mirror.
   const { uv } = cylinder.mesh.at(0), L = model.st.len, h = uv[uv.length-1];
   const flat = { uv: new Float32Array([0,0, L,0, 0,h, L,h]), tri: new Uint16Array([0,1,2, 2,1,3]) };
-  return { id, ...cylinder, view, flat };
+  return { id, ...cylinder, flat };
 }
 
 // Read each copy where it will land, including its colour and time phase.

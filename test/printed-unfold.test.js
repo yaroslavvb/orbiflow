@@ -15,6 +15,9 @@ import { axesOf, viewOf } from '../src/turn.js';
 import { flatFit } from '../src/euclid-rosette.js';
 import { pick } from '../tools/lib/devices.mjs';
 
+/** The inverse of a motion of the plane (row-major, affine). */
+const inv3 = ([a, b, x, c, d, y]) => { const r = 1 / (a * d - b * c); return [d * r, -b * r, (b * y - d * x) * r, -c * r, a * r, (c * x - a * y) * r, 0, 0, 1]; };
+
 function colourAxes(frame, camera, width, height, openW = width) {
   let axes;
   const gl = new Proxy({
@@ -147,6 +150,26 @@ test('from any view the open tile only slides to its place in the pattern, and f
   }
 });
 
+test('the flat pillows and the cylinder only slide to their place too, and the copy each ends on is one of the pattern’s own', () => {
+  for (const [sig, order] of [['2222', 2], ['333', 3], ['442', 4], ['632', 6], ['**', 1]]) for (const [i, v] of VIEWS.slice(0, 6).entries()) {
+    const m = makeModel(sig);
+    if (v) m.st.view = [Math.cos(v[2]), -Math.sin(v[2]), 3 * v[1] * Math.cos(v[0]), Math.sin(v[2]), Math.cos(v[2]), 3 * v[1] * Math.sin(v[0]), 0, 0, 1];
+    const before = m.st.view.slice(), shape = printedUnfold(m, { inverse: [0.5, 0, 0, -0.5] }), end = shape.camera(1), way = (M) => Math.atan2(M[3], M[0]);
+    assert.deepEqual(m.st.view, before);
+    for (const tile of [0, 0.4, 0.8, 0.85, 0.9, 0.95]) assert.ok(Math.abs(wrapPi(way(shape.camera(tile)) - way(end))) < 1e-9, `${sig} at view ${i}, tile ${tile}: turned on the way`);
+    // the flat sheet of the opening lies as the tile's first camera has it
+    const { pos, uv } = shape.mesh.at(0), sheet = mul(rot(printFrame({ shape, t: 0, tile: 0, zoom: 1, cellScale: 1 }, 800, 600).turn), I3), first = shape.camera(0);
+    for (let k = 0; k < uv.length / 2; k += 37) { const p = apply(sheet, [pos[3 * k], pos[3 * k + 1], 1]), q = apply(first, [uv[2 * k], uv[2 * k + 1], 1]); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-5, sig); }
+    // the copy lies near the middle, and the turn that is left to the opening is what the group's own turns cannot take off, or so much more
+    // as a longer slide would have cost
+    const g = mul(inv3(before), end), a = way(g) * order / (2 * Math.PI);
+    assert.ok(Math.abs(a - Math.round(a)) < 1e-9 && Math.abs(shape.turn) < Math.PI / order + 1.2, `${sig} at view ${i}: ${shape.turn}`);
+    const rest = Array.from({ length: shape.copies.count }, (_, k) => shape.copies.at(k, 1)), middle = (M) => apply(M, [uv.reduce((s, x, k) => s + (k % 2 ? 0 : x), 0) / (uv.length / 2), uv.reduce((s, x, k) => s + (k % 2 ? x : 0), 0) / (uv.length / 2), 1]);
+    assert.ok(rest.some((r) => matDiff(r, g) < 1e-6) || sig === '**' && Math.abs(g[2] / m.st.len - Math.round(g[2] / m.st.len)) < 1e-6, `${sig} at view ${i}: no motion of the group`);
+    assert.ok(Math.hypot(...middle(end).slice(0, 2)) < 2.2, `${sig} at view ${i}: ${middle(end)}`);
+  }
+});
+
 test('the copy the picture ends on is one of the pattern’s own, near its middle', () => {
   for (const sig of ['oo', 'ooo', '3333', '2223', '237']) {
     const root = makeModel(sig), at0 = inv(printedUnfold(root, { disc: true }).home);
@@ -186,7 +209,7 @@ test('the final sheet keeps its scale and orientation on each screen, and return
     assert.ok(Math.abs(f.y*height - 2*zoom*px) < 1e-6);
     if (f.disc) assert.ok(matDiff(f.read,I3) < 1e-8);
     // CSS y points down. The inverse basis also reverses y, so both axes grow here.
-    else assert.deepEqual(apply(f.read,[0.5,0.25,1]),[0.75,0.625,1]);
+    else apply(f.read, [0.5,0.25,1]).forEach((v, i) => assert.ok(Math.abs(v - [0.75,0.625,1][i]) < 1e-9));
   }
 });
 
@@ -243,7 +266,7 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
     }
     return a / 2;
   };
-  const apply2 = (M, x, y) => [M[0]*x + M[1]*y + M[2], M[3]*x + M[4]*y + M[5]];
+  const turned = (a, x, y) => [Math.cos(a)*x - Math.sin(a)*y, Math.sin(a)*x + Math.cos(a)*y], apply2 = (M, x, y) => [M[0]*x + M[1]*y + M[2], M[3]*x + M[4]*y + M[5]];
   for (const hash of ['#k=632&v=0_0_-2.5936195', '#k=442', '#k=333', '#k=2222', '#k=2222&e=01.23_3.4_0.4_0']) {
     const m = decode(hash);
     assert.equal(printedShape(m), 'pillow', hash);
@@ -257,29 +280,22 @@ test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled
     assert.ok(signedAreaXY(shape.flat.uv, shape.flat.tri, 2) > 0, hash + ' CCW flat tile');
     const cam0 = shape.camera(0);
     for (let i = 0; i < m0.uv.length / 2; i++) {
-      const [qx, qy] = apply2(cam0, m0.uv[2*i], m0.uv[2*i+1]);
-      assert.ok(Math.hypot(qx - m0.pos[3*i], qy - m0.pos[3*i+1]) < 1e-5, hash + ' flat alignment');
+      // (the sheet is turned in the picture as the tile will lie in the pattern: printFrame's turn)
+      const [qx, qy] = apply2(cam0, m0.uv[2*i], m0.uv[2*i+1]), [px, py] = turned(shape.turn, m0.pos[3*i], m0.pos[3*i+1]);
+      assert.ok(Math.hypot(qx - px, qy - py) < 1e-5, hash + ' flat alignment');
       assert.ok(Math.abs(m0.pos[3*i+2]) < 1e-6, hash + ' flat z=0');
     }
     // Check continuity across MORPH_T = 0.68
     const a = new Float32Array(shape.mesh.at(0.68).pos);
     const b = shape.mesh.at(0.67999).pos;
     for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-3, hash + ' morph continuity');
-    // Check saved Pattern camera at tile=1
-    assert.deepEqual(shape.camera(1), m.st.view);
-    // Check tile=0.8 coverage of [-2.2, 2.2]^2
-    const cam8 = shape.camera(0.8);
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let c = 0; c < shape.copies.count; c++) {
-      const g = shape.copies.at(c, 0.8);
-      assert.ok(g, hash + ' landed copy ' + c);
-      for (let i = 0; i < shape.flat.uv.length; i += 2) {
-        const [px, py] = apply2(g, shape.flat.uv[i], shape.flat.uv[i+1]);
-        const [sx, sy] = apply2(cam8, px, py);
-        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx);
-        y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
-      }
+    // Check that every place of the window, as wide as any of his, is on a copy that has landed at tile=0.8, however the tile lies
+    const cam8 = shape.camera(0.8), { uv: fu, tri: ft } = shape.flat;
+    const eyes = Array.from({ length: shape.copies.count }, (_, c) => { const g = shape.copies.at(c, 0.8); assert.ok(g, hash + ' landed copy ' + c); return inv3(mul(cam8, g)); });
+    const inside = (x, y) => { for (let i = 0; i < ft.length; i += 3) { const [p, q, r] = [ft[i], ft[i+1], ft[i+2]].map((k) => [fu[2*k], fu[2*k+1]]), side = (u, v) => (v[0]-u[0])*(y-u[1]) - (v[1]-u[1])*(x-u[0]) > -1e-6; if (side(p, q) && side(q, r) && side(r, p)) return true; } return false; };
+    for (let r = 0.3; r <= 2.6; r += 0.46) for (let a = 0; a < 6.28; a += 0.21) {
+      const [sx, sy] = [r * Math.cos(a), r * Math.sin(a)];
+      assert.ok(eyes.some((E) => inside(...apply2(E, sx, sy))), `${hash}: nothing at ${sx},${sy} at tile=0.8`);
     }
-    assert.ok(x0 <= -2.2 && x1 >= 2.2 && y0 <= -2.2 && y1 >= 2.2, `${hash} tile=0.8 bounds [${x0},${x1}]x[${y0},${y1}]`);
   }
 });
