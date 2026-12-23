@@ -368,14 +368,22 @@ test('Fluid Draw 2-finger pinch switches from paint stroke to pinch zoom cleanly
   assert.ok(Math.abs(zooms[0].factor - 1.4) < 1e-6);
 });
 
-test('Safari gesture events support pure pinch, pure twist, a pinch and a twist at once, leap guards, and outside-toPoint fallback', () => {
+/** The page's clock, moved by the steps alone: go(D, t) is a frame of D at the time t (ms). (By the real one a busy machine put a stall between two events, and the hand's smoothing spread them over some frames.) */
+function handClock(t) {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  return (D, at) => { clock.now = 1000 + at; D.step(clock.now, 16); };
+}
+
+test('Safari gesture events support pure pinch, pure twist, a pinch and a twist at once, leap guards, and outside-toPoint fallback', (t) => {
+  const go = handClock(t);
   // Pure pinch activates zoom immediately and smooths to exact target scale
   {
-    const { canvas, D, zooms, turns } = makeGestureRig({ kind: 'E' });
+    const { D, zooms, turns } = makeGestureRig({ kind: 'E' });
     D.gesture({ type: 'gesturestart', clientX: 160, clientY: 170, preventDefault() {} });
     D.gesture({ type: 'gesturechange', clientX: 160, clientY: 170, scale: 1.4, rotation: 0, preventDefault() {} });
     D.gesture({ type: 'gestureend', clientX: 160, clientY: 170, preventDefault() {} });
-    for (let i = 1; i <= 40; i++) D.step(i * 16, 16);
+    for (let i = 1; i <= 40; i++) go(D, i * 16);
     const total = zooms.reduce((p, z) => p * z.factor, 1);
     assert.ok(Math.abs(total - 1.4) < 1e-4, `total=${total}`);
     assert.equal(zooms[0].x, 150);
@@ -388,7 +396,7 @@ test('Safari gesture events support pure pinch, pure twist, a pinch and a twist 
     const { D, zooms, turns } = makeGestureRig({ kind: 'E' });
     D.gesture({ type: 'gesturestart', clientX: 210, clientY: 220, preventDefault() {} });
     D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: 1, rotation: 15, preventDefault() {} });
-    D.step(16, 16);
+    go(D, 16);
     assert.equal(zooms.length, 0);
     assert.equal(turns.length, 1);
     assert.ok(Math.abs(turns[0].angle + (15 * Math.PI) / 180) < 1e-9);
@@ -401,18 +409,18 @@ test('Safari gesture events support pure pinch, pure twist, a pinch and a twist 
     const { D, zooms, turns } = makeGestureRig({ kind: 'E' });
     D.gesture({ type: 'gesturestart', clientX: 210, clientY: 220, preventDefault() {} });
     D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: 1.02, rotation: 2, preventDefault() {} });
-    D.step(16, 16);
+    go(D, 16);
     assert.ok(zooms.length >= 1, 'a pinch of 2 % zooms at once');
     assert.equal(turns.length, 1, 'a twist of 2 degrees turns at once');
     assert.ok(Math.abs(turns[0].angle + (2 * Math.PI) / 180) < 1e-9);
     D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: 1.06, rotation: 5, preventDefault() {} });
-    for (let i = 2; i <= 40; i++) D.step(i * 16, 16);
+    for (let i = 2; i <= 40; i++) go(D, i * 16);
     const total = zooms.reduce((p, z) => p * z.factor, 1);
     assert.ok(Math.abs(total - 1.06) < 1e-4, `the whole pinch is made: ${total}`);
     assert.equal(turns.length, 2);
     assert.ok(Math.abs(turns[1].angle + (3 * Math.PI) / 180) < 1e-9, 'the twist goes on by what it added');
     D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: 1.06, rotation: 8, preventDefault() {} });
-    D.step(700, 16);
+    go(D, 700);
     assert.equal(turns.length, 3);
     assert.ok(Math.abs(turns.reduce((p, t) => p + t.angle, 0) + (8 * Math.PI) / 180) < 1e-9, 'eight degrees in all');
   }
@@ -422,7 +430,7 @@ test('Safari gesture events support pure pinch, pure twist, a pinch and a twist 
     const { D, zooms, turns } = makeGestureRig({ kind: 'E' });
     D.gesture({ type: 'gesturestart', clientX: 210, clientY: 220, preventDefault() {} });
     D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: 2.0, rotation: 45, preventDefault() {} });
-    D.step(16, 16);
+    go(D, 16);
     assert.equal(zooms.length, 0);
     assert.equal(turns.length, 0);
   }
@@ -438,7 +446,7 @@ test('Safari gesture events support pure pinch, pure twist, a pinch and a twist 
     assert.equal(taken, true);
     assert.equal(prevented, true);
     D.gesture({ type: 'gesturechange', clientX: 25, clientY: 35, scale: 1.25, rotation: 20, preventDefault() {} });
-    for (let i = 1; i <= 40; i++) D.step(i * 16, 16);
+    for (let i = 1; i <= 40; i++) go(D, i * 16);
     const total = zooms.reduce((p, z) => p * z.factor, 1);
     assert.ok(Math.abs(total - 1.25) < 1e-4);
     assert.equal(zooms[0].x, 200);
@@ -451,7 +459,8 @@ test('Safari gesture events support pure pinch, pure twist, a pinch and a twist 
 // A pinch and a twist made together come from Safari as two runs that overlap. At a seam (the second run's start, the
 // first one's end) Safari may count its two numbers on from where they stood or begin them again from rest: that part
 // of WebKit is not public. The next number is read against both, and the nearer is what Safari did.
-test('Safari gesture events: a pinch and a twist in two runs that overlap are both followed, and nothing leaps at a seam, whichever way Safari counts across it', () => {
+test('Safari gesture events: a pinch and a twist in two runs that overlap are both followed, and nothing leaps at a seam, whichever way Safari counts across it', (test) => {
+  const go = handClock(test);
   const S = ['gesturestart'], E = ['gestureend'], c = (scale, rotation) => ['gesturechange', scale, rotation];
   for (const [what, events, zoomWant, turnWant] of [
     ['each run with the other\'s number at rest', [S, c(0.95, 0), S, c(1, -5), c(0.9, 0), c(1, -12), c(0.8, 0), E, c(1, -20), E], 0.8, 20],
@@ -462,11 +471,13 @@ test('Safari gesture events: a pinch and a twist in two runs that overlap are bo
   ]) {
     const { D, zooms, turns } = makeGestureRig({ kind: 'E' });
     let t = 0;
-    for (const [type, scale, rotation] of events) {
+    const rests = () => { for (let i = 0; i < 60; i++) go(D, (t += 16)); };
+    for (const [i, [type, scale, rotation]] of events.entries()) {
+      if (i === events.length - 1) rests();                                  // (the hand rests before it lets go: nothing runs on)
       D.gesture({ type, clientX: 210, clientY: 220, scale, rotation, preventDefault() {} });
-      if (type === 'gesturechange') D.step((t += 16), 16);
+      if (type === 'gesturechange') go(D, (t += 16));
     }
-    for (let i = 0; i < 60; i++) D.step((t += 16), 16);
+    rests();
     const zoom = zooms.reduce((p, z) => p * z.factor, 1), turned = turns.reduce((p, a) => p + a.angle, 0) * 180 / Math.PI;
     assert.ok(Math.abs(zoom - zoomWant) < 1e-4, `${what}: zoomed by ${zoom}, ${zoomWant} wanted`);
     assert.ok(Math.abs(turned - turnWant) < 1e-9, `${what}: turned ${turned} degrees, ${turnWant} wanted`);
