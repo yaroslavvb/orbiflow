@@ -249,6 +249,8 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       funnelView(G, fn.n, G.Rpx, funnelSeen);
       if (funnelSeen[0]) continue;
       const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
+      // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
+      if (frame.fluidMarks) emitHypLine(fn.n, 0.625, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, 0);
       const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
       pushHypArrows(fn, fn.n, fn.orient || 1, 6.2, fCol);
     }
