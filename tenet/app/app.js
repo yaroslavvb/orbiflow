@@ -4,12 +4,13 @@ import { wheelSlide } from '../../src/wheel-slide.js';
 import { createStage } from '../stage/stage.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { brief, choiceRow, deck, rail } from '../stage/controls.js';
-import { CHOICES, FIRST, INKS, INK_IDS, PRESETS, T, fresh, fromLink, jet, real, settle, toLink } from '../stage/model.js';
+import { CHOICES, FIRST, INKS, INK_IDS, PRESETS, T, fresh, jet, real, toLink } from '../stage/model.js';
+import { keep, read, shape, shapeOf, take, touched } from './mine.js';
 import { JETS_MOST } from '../view/painter.js';
 
 const HOME = 'https://yaroslavvb.github.io/orbiflow/tenet/play/'; // where a link goes that is copied inside another site's frame
 const KEEP = 'tenet.jets', BEFORE = 'tenet.app'; // the first version wrote over the whole entry, and a page of it may still stand open
-const ROUNDS_MOST = 4, MINE_MOST = 8;
+const ROUNDS_MOST = 4;
 const framed = (() => { try { return parent !== window; } catch { return true; } })();
 const wide = matchMedia('(min-width: 900px), (min-width: 640px) and (min-aspect-ratio: 13/10)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,9 +38,7 @@ const WAYS = [[1, 'Forward', 'M0 0v14l12-7z', '0 0 12 14'], [-1, 'Backward', 'M1
 
 // ---- what to show: the link's, or else what he had last, or else the first arrangement
 const store = () => { try { return JSON.parse(localStorage.getItem(KEEP) ?? localStorage.getItem(BEFORE)) ?? {}; } catch { return {}; } }, kept = store();
-const read = (link) => { try { return fromLink(link); } catch { return fresh(); } };
 const known = (link) => typeof link === 'string' && toLink(read(link)) === link; // not one of the first version, say
-const shape = ({ jets, stirs }) => JSON.stringify([jets.map((j) => settle({ ...j })), stirs].map((list) => list.map(({ id, ...rest }) => rest)));
 /** Of some choices those that there are. */
 const among = (some) => Object.fromEntries(Object.entries(some).filter(([k, v]) => Object.hasOwn(CHOICES, k) && Object.hasOwn(CHOICES[k].of, v)));
 /** The choices that are his: not those that the arrangement brought. Another arrangement leaves them as they are. */
@@ -47,31 +46,25 @@ const chosen = (s, from) => {
   const own = { ...FIRST, ...PRESETS[s.preset || read(from).preset] };
   return Object.fromEntries(Object.keys(CHOICES).filter((k) => s[k] !== own[k]).map((k) => [k, s[k]]));
 };
-/** Jets that were kept: the link that shows them, the one they began as, the choices that were his, and when he left them. */
-const record = (one) => (known(one?.link) && known(one.start) ? { link: one.link, start: one.start, his: one.his ? among(one.his) : chosen(read(one.link), one.start), left: +one.left || 0 } : null);
-/** Under 'My jets': those he had made when others took their place, the last ones first. */
-let mine = [kept.mine ?? []].flat().map(record).filter(Boolean);
-let start = '', first = '', written = '';
-/** What a link says is shown from here on. If it is one of his own it goes on from where it began, and waits no longer. */
-function begin(link, as = mine.find((one) => one.link === link)?.start ?? link) {
-  start = as; first = shape(read(as));
-  if (shape(read(link)) !== first) mine = mine.filter((one) => one.link !== link); // it comes back there when others take its place
-}
-/** Where the jets of this address began, as the browser's own history has it: that outlives a page which the system has thrown away. */
-const origin = () => { const as = history.state?.start; return known(as) ? as : undefined; };
-/** Other jets come in the place of these. Those that he changed go to the others of his, before them or behind, and none is there twice. While
- *  there are no others, so do those that he only stirred and, at a ready arrangement, those that a link brought. What was put aside once stays. */
-function keep(s, from, its, { behind = false, byLink = false, aside = false, when = Date.now() } = {}) {
-  const began = read(from), jets = (x) => shape({ ...x, stirs: [] }), one = { link: toLink(s), start: from, his: { ...its }, left: when };
-  if (!s.jets.length || (!aside && jets(s) === jets(began) && (mine.length || (shape(s) === shape(began) && !byLink)))) return;
-  const others = mine.filter((x) => jets(read(x.link)) !== jets(s));
-  mine = behind ? [...others, one] : [one, ...others];
-  if (mine.length > MINE_MOST) { const oldest = Math.min(...mine.map((x) => x.left)); mine.splice(mine.findLastIndex((x) => x.left === oldest), 1); }
-}
+/** Jets that were kept: the link that shows them, the one they began as, the choices that were his, when he left them, and which page has them on show, if one has. */
+const record = (one) => (known(one?.link) && known(one.start) ? { link: one.link, start: one.start, his: one.his ? among(one.his) : chosen(read(one.link), one.start), left: +one.left || 0, page: one.page } : null);
+const me = String(Math.random()).slice(2); // this page
+let mine = [];
+/** A link comes over these. What he has not touched the browser's Back has. */
+const giveWay = (one) => { if (one && touched(one)) mine = keep(mine, { ...one, left: Date.now() }); };
+let start = '', first = '', written = '', marked = '';
+/** What a link says is shown from here on. */
+function begin(link, as = link) { ({ mine, start } = take(mine, { link, start: as })); first = shapeOf(start); }
+/** Where the jets of this address began and which choices were his, as the browser's own history has it: that outlives a page which the system has thrown away. */
+const origin = () => { const { start: as, his: its } = history.state ?? {}; return known(as) ? { start: as, his: its && among(its) } : null; };
+const waiting = (entry) => [entry.mine ?? []].flat().map(record).filter(Boolean).reverse(); // the first version kept one
+for (const one of waiting(kept)) mine = keep(mine, one);
 const state = read(location.hash.length > 1 ? location.hash : kept.link ?? ''), left = record(kept), same = toLink(state) === left?.link; // as he left it
-begin(toLink(state), same ? left.start : origin());
-let his = same ? left.his : chosen(state, start);
-if (left && !same) keep(read(left.link), left.start, left.his); // a link has come over what he had
+if (!same) giveWay(left);
+const past = origin() ?? (same ? left : null);
+begin(toLink(state), past?.start);
+let his = past?.his ?? (same ? left.his : chosen(state, start));
+const onShow = () => ({ link: toLink(state), start, his: { ...his }, left: Date.now() });
 
 const app = document.getElementById('app'), room = app.appendChild(make('div', 'room'));
 const stage = (() => {
@@ -85,32 +78,34 @@ room.append(stage.el);
 // ---- the address
 let due = 0, address = location.hash; // as this page knows it
 let stored = '', seen = null; // the entry as this page would have it, and as the store had it when this page last looked
-const entry = () => JSON.stringify({ link: toLink(state), start, his, mine, panel });
-/** Another page of the app has been at work: what it had on show, and what it had put aside, joins what waits here, the last ones first. */
-function gather({ mine: others, ...last }) {
-  for (const one of [last, others].flat().map(record).reverse()) if (one) keep(read(one.link), one.start, one.his, { aside: !!one.left, when: one.left || undefined });
+const entry = () => JSON.stringify({ link: toLink(state), start, his, mine, panel, page: me });
+/** Another page of the app has been at work. What it had put aside waits here too, and so does what it has on show, as it shows it now. */
+function gather(other) {
+  mine = mine.filter((one) => !one.page || one.page !== other.page);
+  for (const one of waiting(other)) if (one.page !== me) mine = keep(mine, one);
+  giveWay(record(other));
 }
 const note = () => { due ||= setTimeout(write, 350); }; // a browser refuses more than some three a second
 function write() {
   clearTimeout(due); due = 0;
-  const link = toLink(state);
-  if (link !== written && location.hash === address) { // else a link has just been typed over it, and is about to be opened
-    written = link;
-    try { history.replaceState({ start }, '', '#' + link); } catch { /* a frame may not be allowed to */ }
+  const link = toLink(state), mark = JSON.stringify([link, start, his]);
+  if (mark !== marked && location.hash === address) { // else a link has just been typed over it, and is about to be opened
+    written = link; marked = mark;
+    try { history.replaceState({ start, his }, '', '#' + link); } catch { /* a frame may not be allowed to */ }
     address = location.hash;
     // Spacesheep keeps the outer page's address in step, and takes no commas in it
     if (framed) parent.postMessage({ type: 'ss-hash', hash: '#' + link.replace(/[^\w.=&/-]/g, encodeURIComponent) }, '*');
   }
   try {
     const there = localStorage.getItem(KEEP);
-    if (entry() === stored && (there === seen || !changed())) return; // nothing is new here: what another page has written since stays
+    if (entry() === stored) return; // nothing is new here: what another page has written since stays
     if (stored && there !== seen) { gather(store()); show(); }
     seen = there; const now = entry(); localStorage.setItem(KEEP, now); stored = seen = now;
   } catch { /* nor to keep anything */ }
 }
 function open(link) {
-  const next = read(link);
-  keep(state, start, his); begin(toLink(next), origin()); his = chosen(next, start);
+  const next = read(link), past = origin();
+  giveWay(onShow()); begin(toLink(next), past?.start); his = past?.his ?? chosen(next, start);
   stage.set({ block: false, cut: 0, at: null, ...next }, { keepTime: false });
   if (next.at != null || (calm.matches && !stage.playing)) { stage.pause(); stage.seek(next.at ?? stage.now); } else stage.play();
   write();
@@ -133,21 +128,20 @@ for (const kind of ['visibilitychange', 'pageshow']) addEventListener(kind, look
 const changed = () => shape(state) !== first;
 function arrange(id) {
   const next = fresh(id, { ...his, dir: state.dir });
-  keep(state, start, his, { byLink: !read(start).preset }); begin(toLink(next));
+  mine = keep(mine, onShow()); begin(toLink(next));
   stage.set(next, { keepTime: !stage.playing });
 }
 function reset() {
   const { jets, stirs, preset } = read(start);
-  keep(state, start, his); stage.set({ jets, stirs, preset });
+  mine = keep(mine, onShow()); stage.set({ jets, stirs, preset });
   if (again.hidden) back.focus();
 }
-const shapes = new Map(), shapeOf = (link) => shapes.get(link) ?? shapes.set(link, shape(read(link))).get(link);
-/** Those of his jets that are not on show just now. */
+/** Those that are not on show just now: another page may have put these very jets aside. */
 const elsewhere = () => { const here = shape(state); return mine.filter((one) => shapeOf(one.link) !== here); };
-/** His own jets, one after another when there are more, with the choices that were his then, or that he has made since. */
+/** The first of them comes, with the choices that were his then or that he has made since, and what was on show goes behind them all: so he can compare. */
 function bringBack() {
-  const one = elsewhere()[0], { at, block, cut, ...next } = read(one.link), was = start;
-  mine = [...mine.filter((other) => other !== one), one]; begin(one.link, one.start); keep(state, was, his, { behind: true }); his = one.his;
+  const one = elsewhere()[0], { at, block, cut, ...next } = read(one.link), was = onShow();
+  begin(one.link, one.start); mine = keep(mine, was, true); his = one.his;
   stage.set({ ...next, ...his, dir: state.dir }, { keepTime: !stage.playing });
   if (back.hidden) again.focus();
 }
@@ -172,7 +166,7 @@ const jetsRow = make('div', 'choice', { role: 'group', 'aria-label': 'Jets' }, m
   make('div', 'chips', {}, ...presets, make('div', 'acts', {}, more, again, still, back)), full.el);
 const rows = Object.fromEntries(Object.keys(CHOICES).map((key) => {
   const row = choiceRow(stage, key);
-  row.addEventListener('click', (e) => { if (!e.target.closest('.chip[aria-pressed="true"]')) return; for (const one of [{ his }, ...mine]) one.his[key] = state[key]; note(); });
+  row.addEventListener('click', (e) => { if (!e.target.closest('.chip[aria-pressed="true"]')) return; look(); for (const one of [{ his }, ...mine]) one.his[key] = state[key]; note(); });
   return [key, row];
 }));
 // ◀ is drawn, as everywhere else here: a tablet may show the character as a coloured picture

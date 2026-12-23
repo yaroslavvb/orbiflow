@@ -16,7 +16,7 @@ const NS = 'http://www.w3.org/2000/svg', CUE = { colour: 0, arrows: 1, comets: 2
 const SHOTS = 12;       // pictures averaged when nothing moves
 const CUP = 0.2, AIR = 0.08; // the depth of a jet's cup, and what is left free round it, in the plane
 const HOLD = 0.7;       // seconds a take stands on its last picture before it starts again
-const HOME = { x: 0, y: 0, zoom: 1 }, RING = 22; // the whole picture; how near its ring a hand takes hold of it, in points of the page
+const HOME = { x: 0, y: 0, zoom: 1 }, RING = 22, HELD = 450; // the whole picture; how near its ring a hand takes hold of it, in points of the page; and after how many milliseconds a press on a jet only chooses it
 const ICON = { 1: 'M-4.5,-6.5 L7,0 L-4.5,6.5 Z', '-1': 'M4.5,-6.5 L-7,0 L4.5,6.5 Z', 0: 'M-1.6,-5 L-9.4,0 L-1.6,5 Z M1.6,-5 L9.4,0 L1.6,5 Z' };
 const CURL = 'M6.9,-4 A8,8 0 1 0 6.9,4', CURL_TIP = 'M8.6,1.1 L9.9,5.7 L3.9,2.3 Z';
 export const WAY_NAME = { 1: 'forward', '-1': 'backward', 0: 'both ways' };
@@ -225,7 +225,7 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, pl
     e.preventDefault(); e.stopPropagation();
   }
 
-  // ---- the hand: a tap flips a jet, a drag moves it, its ring aims it; elsewhere a tap stirs, two bring the whole picture back, a drag pans and
+  // ---- the hand: a tap flips a jet, a press that is held only chooses it, a drag moves it, its ring aims it; elsewhere a tap stirs, two bring the whole picture back, a drag pans and
   // two fingers zoom
   const fingers = new Map();
   const local = (e) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
@@ -238,20 +238,22 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, pl
   }
   function down(e) {
     if (e.button > 0 || e.ctrlKey) return; // on a Mac Control makes it the other button, and the menu that opens swallows the release
-    const p = local(e), ran = glide.fast, jet = !ran && grab(p), curl = e.target.closest?.('.stir'); // a press on a picture that runs stops it, and does nothing else
+    const p = local(e), ran = glide.fast, curl = e.target.closest?.('.stir');
+    const told = !e.clientX && !e.clientY && edit && e.target.closest?.('.jet'); // in Chrome a screen reader's press says which jet, and no place
+    const jet = !ran && (told ? { id: +told.dataset.id } : grab(p)); // a press on a picture that runs stops it, and does nothing else
     fingers.set(e.pointerId, p); glide.stop();
     if (held?.id && held.moved) refilm(false); // another finger comes while a jet is dragged
     if (block()) { if (!held?.scrub) { held = { scrub: true, by: e.pointerId }; el.setPointerCapture(e.pointerId); api.seek(T * (1 - p[1] / size[1])); } return; } // up the block is later
     if (fingers.size === 2 && edit === 'all') { held = { pinch: true, ...spread() }; glide.pair(...fingers.values(), e.timeStamp); return; }
     if (fingers.size > 1) return;
-    if (jet) { const j = find(jet.id), [x, y] = toPlane(...p); held = { ...jet, at: p, dx: j.x - x, dy: j.y - y, moved: false }; if (edit === 'all') { el.setPointerCapture(e.pointerId); select(jet.id); } }
+    if (jet) { const j = find(jet.id), [x, y] = toPlane(...p); held = { ...jet, at: p, since: e.timeStamp, dx: j.x - x, dy: j.y - y, moved: false }; if (edit === 'all') { el.setPointerCapture(e.pointerId); select(jet.id); } }
     else held = { at: p, x: cam.x, y: cam.y, moved: false, ran, curl: curl && +curl.dataset.stir };
   }
   const reach = () => Math.hypot(size[0], size[1]) / 2;
   const spread = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], from: { ...cam } }; };
   function move(e) {
     const p = local(e);
-    if (!fingers.has(e.pointerId)) { const { id } = grab(p) ?? {}; for (const [k, m] of marks) m.g.classList.toggle('under', k === id && el.contains(e.target)); return; }
+    if (!fingers.has(e.pointerId)) { const { id } = (e.pointerType === 'mouse' && grab(p)) || {}; for (const [k, m] of marks) m.g.classList.toggle('under', k === id && el.contains(e.target)); return; }
     fingers.set(e.pointerId, p);
     if (!held) return;
     if (held.scrub) { if (held.by === e.pointerId) api.seek(T * (1 - p[1] / size[1])); return; }
@@ -283,7 +285,7 @@ export function createStage({ state, makeWorker, edit = 'all', stirs = false, pl
     if (was.scrub) { wake(); return; }
     if (was.pinch && other) { about = glide.part(e.timeStamp, reach())?.map((v, i) => clamp(v, 0, size[i])) ?? about; held = { at: other, x: cam.x, y: cam.y, moved: true }; return; } // the finger that stays goes on with the picture
     if (was.pinch || e.type === 'pointercancel') { glide.stop(); if (was.id && was.moved) refilm(false); return; }
-    if (was.id) { if (was.moved) refilm(false); else if (!was.aim) flip(was.id); return; }
+    if (was.id) { if (was.moved) refilm(false); else if (!was.aim && !(edit === 'all' && e.timeStamp - was.since > HELD)) flip(was.id); return; }
     if (was.moved) { if (calm.matches) glide.stop(); else glide.letGo(e.timeStamp); run(); return; }
     if (was.ran) return;
     const twice = edit === 'all' && tap && e.timeStamp - tap.t < 350 && Math.hypot(was.at[0] - tap.at[0], was.at[1] - tap.at[1]) < 24;

@@ -253,7 +253,14 @@ const WALK = {
       me.ok('a press turns a jet round and chooses it', s.jets[2].time === time && s.selected === s.jets[2].id && chip?.on, { time: s.jets[2].time, wanted: time });
       await me.layout('with a jet chosen');
     }
-    await me.shoot('jet');
+    await me.shoot('jet'); await me.ask(() => tenet.select(null)); const { badge } = await me.jet(4), { time: was } = (await me.state()).jets[4];
+    await me.down(...badge); await me.wait(600); await me.up(); await me.wait(30); const s = await me.state();
+    me.ok('a press that is held chooses a jet and leaves its time as it is', s.jets[4].time === was && s.selected === s.jets[4].id && await me.has('Remove'), [was, s.jets[4].time, s.selected]);
+    const told = await me.ask(() => { // in Chrome a screen reader's press is a mouse's on the jet itself, at no place
+      const g = document.querySelectorAll('.jet')[3], send = (type) => g.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true })); send('pointerdown'); send('pointerup'); return +g.dataset.id; }), then = await me.state();
+    me.ok('a screen reader’s press turns the jet that it names, and stirs nothing', then.selected === told && then.stirs.length === s.stirs.length && then.jets.every((j, i) => (j.time !== s.jets[i].time) === (j.id === told)), [told, then.selected, then.stirs.length]);
+    const under = await me.ask(() => { const e = document.querySelectorAll('.jet .hit')[3], b = Try.box(e), send = (pointerType) => { e.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 40, pointerType, clientX: b.x + b.w / 2, clientY: b.y + b.h / 2 })); return document.querySelectorAll('.jet.under').length; }; return [send('mouse'), send('touch')]; });
+    me.ok('a jet stands out under a mouse, and not where a finger has gone over it', under.join() === '1,0', under);
     for (const i of [0, 1, 3, 4, 5]) { await me.tapJet(i); await me.layout(`with jet ${i} chosen`); }
   },
   async 'jets are moved and aimed'(me) {
@@ -478,10 +485,10 @@ const WALK = {
     await me.press(again); for (let i = 0; i < 3; i++) await me.ask(() => tenet.flip(tenet.state.jets[1].id)); me.ok('a jet turned three times is as it was', !(await me.has(again)));
     const stirred = async () => { await me.press('Wheel'); await me.ask(() => tenet.stir(0.1, 0.1, 2)); };
     await stirred(); await me.layout('with all that can be done with the jets'); await me.steady('Calm goes, and Reset with it', () => me.press('Calm'));
-    await stirred(); await me.steady('Reset goes, and Calm with it', () => me.press(again)); await me.press('Pair'); await me.press(mine); me.ok('an arrangement that he only stirred does not take their place', await jets() === made);
+    await stirred(); const wheel = await jets(); await me.steady('Reset goes, and Calm with it', () => me.press(again)); await me.press('Pair'); await me.press(mine); me.ok('an arrangement that he only stirred does not take their place', await jets() === made);
     await me.press('Wheel'); await me.ask(() => tenet.edit(tenet.state.jets[0].id, { rounds: 4 })); const second = await jets(); await me.press('Comets'); await me.press('Star'); await me.press('Play backward');
-    const turns = []; for (let i = 0; i < 3; i++) { await me.press(mine); turns.push(await jets()); } const s = await me.state();
-    me.ok('two of his own come in turn', turns.join() === [second, made, second].join()); me.ok('and leave the choices he has made since', s.cue === 'comets' && s.dir === -1, [s.cue, s.dir]);
+    const turns = []; for (let i = 0; i < 4; i++) { await me.press(mine); turns.push(await jets()); } const s = await me.state();
+    me.ok('two of his own come in turn, then the one that he only stirred, and so round', turns.join() === [second, made, wheel, second].join(), turns.map((one) => [second, made, wheel].indexOf(one))); me.ok('and leave the choices he has made since', s.cue === 'comets' && s.dir === -1, [s.cue, s.dir]);
     await me.press('Plain'); await me.press('Play forward'); await me.ask(() => tenet.pause());
     await me.go('#p=mirror'); await me.press(mine); me.ok('a link that is typed over them does not lose them', [made, second].includes(await jets()));
     await me.go('#p=cross&medium=honey&cue=arrows'); await me.press(mine); const t = await me.state(); me.ok('and they do not come back in the look of that link', t.medium === 'water' && t.cue === 'colour', [t.medium, t.cue]);
@@ -496,6 +503,21 @@ const WALK = {
     for (const { link } of RECIPES.slice(1, 4)) await guest.go(`#${link}`); me.ok('links that are opened one after another are not his jets', !(await guest.has(mine)));
     const last = JSON.stringify((await guest.state()).jets.map(({ id, ...j }) => j)); await guest.press('Wheel'); await guest.press(mine);
     me.ok('but one that a ready arrangement took the place of comes back', JSON.stringify((await guest.state()).jets.map(({ id, ...j }) => j)) === last); await guest.context.close();
+    const round = await openAt(me.browser, me.device, me.url); await round.ready(); await round.choices(true); const own = [], seen = async () => { const { jets, stirs } = await round.state(); return JSON.stringify([jets, stirs].map((list) => list.map(({ id, ...one }) => one))); };
+    await round.ask(() => tenet.stir(0.1, 0.1, 2)); own.push(await seen()); for (const name of ['Cross', 'Pair']) { await round.press(name); await round.ask(() => tenet.flip(tenet.state.jets[0].id)); own.unshift(await seen()); }
+    await round.press('Galaxy'); const came = []; for (let i = 0; i < 6; i++) { await round.press(mine); came.push(own.indexOf(await seen())); }
+    me.ok('three of his own come round and round, and so does the one that he only stirred', came.join() === '0,1,2,0,1,2', came);
+    await round.go(`#${RECIPES[0].link}`); const friend = await seen(), over = []; for (let i = 0; i < 5; i++) { await round.press(mine); over.push(await seen()); } me.ok('jets that a link brought come back too when My jets has taken their place', over.includes(friend));
+    for (const name of ['Wheel', 'Galaxy', 'Mill']) { await round.press(name); await round.ask(() => tenet.stir(0.1, 0.1, 2)); } const two = await seen(); await round.press('Cross'); for (let i = 0; i < 9 && await seen() !== two; i++) await round.press(mine);
+    await round.ask(() => tenet.stir(-0.2, 0.1, 2)); const three = await seen(), list = async () => (await round.ask(() => JSON.parse(localStorage.getItem('tenet.jets')).mine)).map((x) => x.link); await round.wait(450);
+    me.ok('one that he goes on stirring does not wait there in its older form', two !== three && (await list()).every((link) => !link.startsWith('p=mill')), await list());
+    await round.press('Mill'); await round.ask(() => tenet.stir(0.3, 0.3, 1)); await round.press(again); const back = []; for (let i = 0; i < 9; i++) { await round.press(mine); back.push(await seen()); } me.ok('and when he begins it anew it is another one', back.includes(three) && own.every((one) => back.includes(one)));
+    const beside = await openAt(me.browser, me.device, `${me.url}#p=pair`, { context: round.context }); await beside.ready(); await beside.choices(true); await round.press('Star'); await round.wait(450); await beside.press('Comets'); await beside.wait(450); const waits = (await list()).length;
+    for (let i = 0; i < 3; i++) { await round.ask((n) => tenet.flip(tenet.state.jets[n].id), i); await round.wait(450); await beside.press(i % 2 ? 'Comets' : 'Arrows'); await beside.wait(450); }
+    me.ok('what another page has on show waits once, as it shows it last', (await list()).length === Math.min(8, waits + 1), [waits, (await list()).length]); await beside.page.close();
+    const newer = await openAt(me.browser, me.device, me.url, { context: round.context }); await newer.ready(); await newer.choices(true); await newer.press('Wheel'); await newer.press('Honey'); await newer.wait(450);
+    await round.page.goto('about:blank'); await newer.page.close(); const visit = await openAt(me.browser, me.device, me.url, { context: round.context }); await visit.ready(); const { preset, medium } = await visit.state();
+    me.ok('an older page that is left behind the newer one does not change what the next visit shows', preset === 'wheel' && medium === 'honey', [preset, medium]); await round.context.close();
   },
   async 'his choices stay his'(me) {
     let context = null; const wraps = [];
@@ -520,7 +542,7 @@ const WALK = {
   },
   async 'the block of time'(me) {
     const b = await me.steady('the block of time is opened', () => me.press('Block of time')); me.ok('the block of time is on', b.on && (await me.state()).block);
-    const cut = await me.ask(() => Try.at('Where the cut lies'));
+    const cut = await me.ask(() => Try.at('Where the cut lies')); await me.wait(150); // the list went to it, and a finger that comes down while it still moves only stops it
     await me.tap(cut.x + 0.25 * cut.w, cut.y); me.ok('its cut is moved', Math.abs((await me.state()).cut - 0.5) < 0.12, (await me.state()).cut);
     if (me.touch && await me.ask(() => { const list = document.querySelector('.choices'); return list.scrollTop > 60; })) { // where the choices scroll under it
       const { cut: was } = await me.state(), { x, y, w } = await me.ask(() => Try.at('Where the cut lies')), top = () => me.ask(() => document.querySelector('.choices').scrollTop), a = await top();
@@ -644,6 +666,14 @@ const WALK = {
     const now = async () => (await me.state()).now, along = (part) => [bar.x + part * bar.w, bar.y + bar.h / 2];
     await me.ask(() => { tenet.pause(); tenet.seek(3); }); await me.down(...along(0.25)); await me.pictures(2); const p = await now(); await me.move(...along(0.5)); await me.move(...along(0.75)); await me.pictures(2); const q = await now(); await me.up();
     ok('one that comes down beside the knob takes the film there, and draws it', Math.abs(p - 0.25 * T) < 0.25 && Math.abs(q - 0.75 * T) < 0.25 && !(await me.state()).playing, [p, q]);
+    await me.ask(() => { Try.glides = setInterval(() => document.querySelector('.choices').dispatchEvent(new Event('scroll')), 16); }); await me.wait(60); await me.tap(...along(0.25)); const r = await now(); await me.ask(() => clearInterval(Try.glides));
+    ok('and so does one that comes down on the bar while the list of choices still glides', Math.abs(r - 0.25 * T) < 0.25, r);
+    const first = await openAt(me.browser, me.device, me.url), round = () => first.ask(() => getComputedStyle(document.querySelector('.deckbar')).outlineStyle), rounds = []; await first.ready();
+    await first.down(...along(0.5)); await first.move(...along(0.6)); rounds.push(await round()); await first.up(); await first.wait(30); rounds.push(await round());
+    await first.ask(() => document.querySelector('.deckbar').dispatchEvent(new FocusEvent('blur'))); rounds.push(await round()); await first.key('Meta'); rounds.push(await round()); // as when another window comes to the front: the bar is still the one that has the focus here
+    await first.ask(() => document.activeElement.blur()); for (let i = 0; i < 60; i++) { await first.key('Tab'); if (await first.ask(() => document.activeElement.className === 'deckbar')) break; } rounds.push(await round()); await first.context.close();
+    ok('a hand that takes the bar first of all brings no frame round it, nor do Cmd and his coming back from another window, and a key that comes to it does', rounds.join() === 'none,none,none,none,solid', rounds);
+    ok('a key of the deck is what is pressed, and not its drawing, which goes when the film turns round', await me.ask(() => [...document.querySelectorAll('.deck .deckkey')].every((e) => { const { x, y, w, h } = Try.box(e); return document.elementFromPoint(x + w / 2, y + h / 2) === e; })));
     await me.ask(() => { tenet.seek(1); tenet.play(); }); await me.wait(400); await me.tap(...along(0.5)); const pause = await me.ask(() => Try.at('Pause')); if (pause) await me.tap(pause.x, pause.y); await me.wait(400);
     ok('Pause that is pressed right after a press on the bar stops the film', !!pause && !(await me.state()).playing); await me.ask(() => tenet.play());
     await me.ready(); const whole = await me.ask(() => tenet.film.table.length), room = await me.ask(() => Try.box(tenet.el)), { badge } = await me.jet(0);

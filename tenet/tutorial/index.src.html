@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tenet: jets that run both ways in time</title>
-<meta name="description" content="Coloured jets in one fluid, some running forward in time and some backward: what the two kinds may do to each other, how to model it, seven choices with the one to take, live, and an app to try them in.">
+<meta name="description" content="Coloured jets in one fluid, some running forward in time and some backward: what the two kinds may do to each other, how to model it, seven choices with the one to take, live, and an app to play with.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d63b3a' d='M13 5v14l9-7z'/%3E%3Cpath fill='%23257de0' d='M11 5v14l-9-7z'/%3E%3C/svg%3E">
 <script>
   // Inside Spacesheep the tutorial and the app share one address, so one that holds an arrangement is meant for the app.
@@ -25,14 +25,14 @@
 <h1>Jets that run both ways in time</h1>
 <p class="lede">
   Some of these jets run forward in time (<b class="f">▶&#xFE0E;</b>) and some backward (<b class="b">◀&#xFE0E;</b>), in one fluid. One rule holds: <b>no two things can be in one
-  place.</b> So they push each other aside and catch each other's ink. Press a jet to change its time.
+  place.</b> So they push each other aside and catch each other's ink. Press a jet to change its time: forward, backward or both (◀&#xFE0E;▶&#xFE0E;).
 </p>
 
 <figure class="fig" data-fig="hero"></figure>
 
 <p>
   First: what “backward” means for a fluid, and what the two kinds may do to each other. Then seven choices, each with the one I would
-  take. In the app you mix them, move the jets and stir the fluid.
+  take. In the app you mix all but the first, move the jets and stir.
 </p>
 <p class="go"><a class="button" href="play/">Open the app</a></p>
 
@@ -41,7 +41,7 @@
   <thead><tr><th>Choice</th><th>Options</th><th>I would take</th></tr></thead>
   <tbody>
     <tr><td><a href="#model">1. How do you model it?</a></td><td>bouncing balls · wandering dots · one fluid · oil and water</td><td data-l="I would take"><b>one fluid</b></td></tr>
-    <tr><td><a href="#fluid">2. What is the fluid?</a></td><td>honey · water · ideal</td><td data-l="I would take"><b>water</b></td></tr>
+    <tr><td><a href="#fluid">2. What is the fluid?</a></td><td>honey (Stokes) · water (Navier–Stokes) · ideal (Euler) · lattice gas (not in the app)</td><td data-l="I would take"><b>water</b></td></tr>
     <tr><td><a href="#meet">3. How do the two kinds meet?</a></td><td>across · side by side · in a ring · in one mouth</td><td data-l="I would take"><b>in a ring</b> to look at, <b>across</b> to explain</td></tr>
     <tr><td><a href="#time">4. What shape is time?</a></td><td>take · there and back · loop</td><td data-l="I would take"><b>loop</b> to look at, <b>take</b> to tell a story</td></tr>
     <tr><td><a href="#ink">5. How does the ink show its direction?</a></td><td>plain · arrows · comets · hollow · red and blue</td><td data-l="I would take"><b>plain</b></td></tr>
@@ -154,6 +154,10 @@
   from both sides, and catches a little of its neighbours' ink. <b>In one mouth</b> (a jet set to Both ways), a jet that blows and catches at once holds its own puff: it comes out, stops, and
   goes back in. That film looks the same played either way.
 </p>
+<p>
+  I would take <b>the ring</b> to look at, for every jet has the other kind on both sides, and <b>across</b> to explain, for there is one meeting to
+  follow.
+</p>
 
 
 <h2 id="law">One flow for both</h2>
@@ -221,19 +225,22 @@ for (let sweep = 0; sweep &lt; 60; sweep++) {
   Schulman used this test in 1999 on two clouds of points with opposite arrows of time. Both arrows survive a weak contact; a strong one leaves
   them “clearly compromised” <a class="ref" href="#s-schulman">[6]</a>.
   <span data-say="stir">Here each kind turns the other aside, so both feel the stir a little on its other side too. A hard stir in the middle moves the forward swirls 8 times as far after it as before it, and the backward ones the other way round. For light
-  stirs elsewhere it is mostly about 4 times, and from 1 to 25.</span>
+  stirs elsewhere it is from 1 to 25 times, for half of them about 4 or more.</span>
 </p>
 
 
 <h2 id="time"><span class="n">4</span> What shape is time?</h2>
 <figure class="fig" data-fig="block">
-  <figcaption>Left, the picture, cut along a line. Right, that line through the whole film: space across, time upward.</figcaption>
+  <figcaption>Left, the picture, cut along a line. Right, that line through the whole film: space across, time upward. In the app: Block of time.</figcaption>
 </figure>
 <p>
   The two inks are linked like a chain, and at no height do they share a place. A <b>take</b> has two ends. It opens with the
   backward ink already out and closes with the forward ink out. <b>There and back</b> has no seam, in any fluid, but on the way back the two
   kinds change roles. A <b>loop</b> joins the ends. Water can do that because it forgets. An ideal fluid keeps every puff, so each one
   blown would have to be caught.
+</p>
+<p>
+  I would take <b>the loop</b> to look at, for it goes on without a break, and <b>the take</b> to tell a story, for a story needs an end.
 </p>
 
 
@@ -246,11 +253,13 @@ for (let sweep = 0; sweep &lt; 60; sweep++) {
   cue. <b>Shape</b> does most of it: a cap that leads, or a stem that leads. An <b>arrow</b> points down its jet: forward ink flies along it, backward ink against it.
   A <b>comet</b> flies bright end first when it runs forward and dark end first when it runs backward. <b>Hollow</b> ink is the backward one.
   <b>Red and blue</b> are <i>Tenet</i>'s own code. They leave no doubt, and take the jets' colours away.
+  I would take <b>plain</b> ink. Its shape says enough once you know it, and every mark costs light.
 </p>
 <p>
   A drop that leaves a forward mouth and ends in a backward one is claimed by both, and there is room for one ink only. With <b>handover</b> it has the ink of the mouth that is
   nearer in time, so it changes hands half-way, and a line of light shows where. With <b>annihilation</b>, which is what <i>Tenet</i> threatens those who touch their other self with, neither gets it, and a gap is left <a class="ref" href="#s-script">[1]</a>.
-  Where few drops are claimed twice the two look alike.
+  Where few drops are claimed twice the two look alike. I would take <b>handover</b>, for annihilation tears its holes just where the two kinds meet, and
+  that is what there is to see.
 </p>
 
 
@@ -261,7 +270,8 @@ for (let sweep = 0; sweep &lt; 60; sweep++) {
 <p>
   Let one turn, or one mirror, carry every forward jet to a backward one and back, and the whole film gains a symmetry that turns time round. <b>A turn</b>: turned by
   one place, the ring is, but for its colours, the same film played backward, and every jet stands between two of the other kind. <b>A mirror</b>: here orange
-  and blue swap sides, and what stands on the mirror has to run both ways.
+  and blue swap sides, and what stands on the mirror has to run both ways. <b>Nothing</b>: the jets stand where you like.
+  I would take <b>the turn</b>, for it comes with the ring of choice 3.
 </p>
 <p>
   <b>The same place</b>: if every jet runs both ways (◀&#xFE0E;▶&#xFE0E;), as in “In one mouth” <a href="#meet">above</a>, the film looks the same played either way. At its middle
@@ -307,7 +317,7 @@ for (let sweep = 0; sweep &lt; 60; sweep++) {
   <li id="s-hanyu">Nao Hanyu, Kei Watanabe, Shigeru Kitazawa, <a href="https://doi.org/10.1098/rsos.230036">Ready to detect a reversal of time's arrow</a>, 2023.</li>
   <li id="s-gas">Norman Margolus, Tommaso Toffoli, Gérard Vichniac, <a href="https://doi.org/10.1103/PhysRevLett.56.1694">Cellular-automata supercomputers for fluid-dynamics modeling</a>, 1986.</li>
   <li id="s-mullen">Patrick Mullen and others, <a href="https://doi.org/10.1145/1531326.1531344">Energy-preserving integrators for fluid animation</a>, 2009. The test itself: Matthieu Duponcheel and others, <a href="https://doi.org/10.1016/j.jcp.2008.06.020">Time-reversibility of the Euler equations as a benchmark</a>, 2008.</li>
-  <li id="s-schulman">Lawrence Schulman, <a href="https://arxiv.org/abs/cond-mat/9911101">Opposite thermodynamic arrows of time</a>, 1999, and <a href="https://arxiv.org/abs/cond-mat/0102014">Resolution of causal paradoxes</a>, 2001: for a weak contact a film exists; a pair of weights on a spring shows that it need not. Against it: Giulio Casati, Boris Chirikov, Oleg Zhirov, <a href="https://doi.org/10.1103/PhysRevLett.85.896">How many “arrows of time” do we really need?</a>, 2000, and H. Dieter Zeh, <a href="https://arxiv.org/abs/physics/0306083">Remarks on the compatibility of opposite arrows of time</a>, 2003.</li>
+  <li id="s-schulman">Lawrence Schulman, <a href="https://arxiv.org/abs/cond-mat/9911101">Opposite thermodynamic arrows of time</a>, 1999, and <a href="https://arxiv.org/abs/cond-mat/0102014">Resolution of causal paradoxes</a>, 2001: for a weak contact a film exists; a pair of weights on a spring shows that it need not. Against it: Giulio Casati, Boris Chirikov, Oleg Zhirov, <a href="https://doi.org/10.1103/PhysRevLett.85.896">How many “arrows of time” do we really need to comprehend statistical laws?</a>, 2000, and H. Dieter Zeh, <a href="https://arxiv.org/abs/physics/0306083">Remarks on the compatibility of opposite arrows of time</a>, 2003.</li>
   <li id="s-sand"><a href="https://ewornotloc.itch.io/time-travel-sand-lab">Time Travel Sand Lab</a>, 2025.</li>
   <li id="s-murat">Murat, <a href="https://tenet.murat.works/">TENET, in lines</a>.</li>
   <li id="s-casas">Eduardo Casas, Karl Kunisch, <a href="https://arxiv.org/abs/2007.03991">Optimal control of the 2D evolutionary Navier–Stokes equations with measure valued controls</a>, 2020: equations 1.1 and 3.3.</li>

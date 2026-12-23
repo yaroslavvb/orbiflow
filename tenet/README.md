@@ -4,8 +4,8 @@ Jets of coloured ink in one fluid. Some run forward in time (▶), some backward
 things can be in one place. So they push each other aside, turn each other round and catch each other's ink. This folder makes
 two pages. Each is one file and asks nobody else for anything; the tutorial's pictures lie beside it.
 
-- [The tutorial](https://yaroslavvb.github.io/orbiflow/tenet/): what "backward" means for a fluid, what the two kinds may do to each other, and seven choices with the one to take, live.
-- [The app](https://yaroslavvb.github.io/orbiflow/tenet/play/): move, aim and turn round the jets, change every choice, stir, copy a link.
+- [The tutorial](https://yaroslavvb.github.io/orbiflow/tenet/): what "backward" means for a fluid, what the two kinds may do to each other, and seven choices, each with the one to take and why, live.
+- [The app](https://yaroslavvb.github.io/orbiflow/tenet/play/): move, aim and turn round the jets, change every choice but the first, stir, copy a link.
 
 ## How it works
 
@@ -30,10 +30,10 @@ mouth and will go into a backward one is claimed by both. It belongs to the one 
 | `stage/beat.js` | which of the browser's frames get a picture: sixty a second, by Orbiflow's own rule (`src/vendor/motion/motion-60hz.js`) |
 | `stage/pace.js` | how finely the ink is drawn, so that every picture comes in time |
 | `stage/solver.js`, `worker.js`, `make-worker.js` | films solved away from the page's own thread |
-| `app/` | the app; `app/try.mjs` tries it as a visitor would |
+| `app/` | the app; `app/mine.js` says what waits under "My jets"; `app/try.mjs` tries it as a visitor would |
 | `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the particles, the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
 | `lab/measure.mjs` | every number the tutorial quotes, kept in `lab/numbers.json`; `lab/spectral.mjs` is the grid solver it compares with |
-| `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
+| `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, what waits under "My jets", the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
 | `build.mjs` | the two pages, each in one file |
 
 ## Try it
@@ -69,8 +69,8 @@ would ask for anything but its own pictures, and says when the numbers came from
 - **A symmetry is kept.** Where a turn or a mirror of the plane swaps the two kinds, so does the film, to a ten-thousandth: the Star, the Wheel, the
   Pair, the Mill and the Mirror.
 - **A stir changes what it causes.** A stirred film is followed up from the calm one. In the Pair one hard stir in the middle moves the forward
-  blobs 8 times as far after it as before it, and the backward ones the other way round; gentle ones elsewhere from 1 to 25 times, the
-  middle one about 4. Where one kind is alone, nothing changes on the other side.
+  blobs 8 times as far after it as before it, and the backward ones the other way round; gentle ones elsewhere from 1 to 25 times,
+  half of them about 4 or more. Where one kind is alone, nothing changes on the other side.
 - **A draft is the same film, where it is sharp.** It has half the slices, and the film that takes its place goes on from it. It is sought for only
   a moment, and one that had to be blurred is no more than a first look: the whole film is sought anew.
   In 3 of 35 (the seven ready arrangements, in every fluid and with each time) it had to be blurred, and the whole film is another.

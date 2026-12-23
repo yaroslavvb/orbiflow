@@ -53,16 +53,26 @@ function holding(source) {
   };
 }
 
+/** A finger or a pencil that comes down on a page or a list that glides stops it, and does nothing else. Chrome on Android tells the page of that
+ *  press all the same. A page that is zoomed in glides in its window first, and only the window hears of it. The times are the events' own: a press
+ *  may wait for a page that is busy. */
+let slid = { at: -Infinity };
+for (const one of [globalThis, globalThis.visualViewport]) one?.addEventListener?.('scroll', (e) => { slid = { at: e.timeStamp, by: e.target.contains ? e.target : document }; }, { capture: true, passive: true });
+export const onlyStops = (e) => ['touch', 'pen'].includes(e.pointerType) && e.timeStamp - slid.at < 100 && slid.by.contains(e.target);
+
 /** What a slider lies in. The hand on it goes by Orbiflow's own rule there: it takes the slider from anywhere along it, where Safari on an iPhone and
  *  an iPad gives a finger the knob alone, it does not make the knob jump, and a second finger does nothing. A page under it scrolls: a finger that
- *  goes up or down from here leaves the slider as it was, and one that goes along it draws it, wherever it goes then. */
-export function rail(bar) {
+ *  goes up or down from here leaves the slider as it was (`undone` hears of it), and one that goes along it draws it, wherever it goes then. */
+export function rail(bar, undone) {
   const el = make('span', 'rail', { 'data-scrub': '' }, bar);
   let hand = null; // which it is, what it found, where it came down, and whether it goes along the slider: that is seen after a few points
   el.addEventListener('pointerdown', (e) => {
-    if (e.button > 0 || e.ctrlKey) e.stopImmediatePropagation(); // the menu that opens swallows the release
-    else if (!hand || e.isPrimary) hand = { by: e.pointerId, found: bar.value, x: e.clientX, y: e.clientY };
+    if (e.button > 0 || e.ctrlKey || onlyStops(e)) e.stopImmediatePropagation(); // the menu that opens swallows the release
+    else if (!hand || e.isPrimary) { hand = { by: e.pointerId, found: bar.value, x: e.clientX, y: e.clientY }; bar.classList.add('byhand'); }
   });
+  const byKeys = () => bar.classList.remove('byhand'); // the frame round it is for the keys that move it, and not for Cmd or Shift, or for a window that is left and comes back
+  bar.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Shift') byKeys(); });
+  bar.addEventListener('blur', () => { if (document.activeElement !== bar) byKeys(); });
   el.addEventListener('pointermove', (e) => {
     if (hand?.by !== e.pointerId || hand.along !== undefined) return;
     const x = Math.abs(e.clientX - hand.x), y = Math.abs(e.clientY - hand.y);
@@ -71,8 +81,11 @@ export function rail(bar) {
   el.addEventListener('touchmove', (e) => { if (hand?.along && e.cancelable) e.preventDefault(); }, { passive: false });
   for (const kind of ['pointerup', 'pointercancel']) el.addEventListener(kind, (e) => {
     if (hand?.by !== e.pointerId) return;
-    if (kind === 'pointercancel' && !hand.along && bar.value !== hand.found) { bar.value = hand.found; bar.dispatchEvent(new Event('input', { bubbles: true })); }
+    const { found, along } = hand;
     hand = null;
+    if (kind === 'pointerup' || along) return;
+    if (bar.value !== found) { bar.value = found; bar.dispatchEvent(new Event('input', { bubbles: true })); }
+    undone?.();
   });
   el.addEventListener('selectstart', (e) => e.preventDefault()); // Safari marks the words beside it otherwise, whatever the style says
   enhanceRange(bar);
@@ -104,7 +117,7 @@ export function scrubOn(el, source, sideways = false) {
  *  fingers. A hand on the bar holds the film. */
 export function deck(source) {
   const back = make('button', 'deckkey', { type: 'button' }), forth = make('button', 'deckkey', { type: 'button' }), time = make('span', 'decktime', { 'aria-hidden': 'true' }); // the bar says it to whoever does not see it
-  const bar = make('input', 'deckbar', { type: 'range', min: 0, max: T, step: 'any', 'aria-label': 'Time in the film' }), along = rail(bar), box = make('div', 'deck', { role: 'group', 'aria-label': 'Film' }, back, forth, along, time);
+  const bar = make('input', 'deckbar', { type: 'range', min: 0, max: T, step: 'any', 'aria-label': 'Time in the film' }), along = rail(bar, () => { if (wished) source.goOn(); }), box = make('div', 'deck', { role: 'group', 'aria-label': 'Film' }, back, forth, along, time);
   const runs = () => (source.playing ? source.way ?? source.state.dir : 0);
   let was = 0, since = -Infinity; // how the film ran before it turned round, stopped or started without these keys, once or twice within a moment, and when it last did
   const press = (dir) => () => {
@@ -116,7 +129,8 @@ export function deck(source) {
   back.onclick = press(-1); forth.onclick = press(1);
   let own = false; // it is the knob that asks: it stays under the hand
   bar.oninput = () => { own = true; source.seek(+bar.value); own = false; };
-  const hand = holding(source); let by = null; // the finger that holds the bar: it still does when another one leaves the page
+  const hand = holding(source); let by = null, wished = false; // the finger that holds the bar: it still does when another one leaves the page; and whether a figure without the stage would have played
+  box.addEventListener('pointerdown', () => { if (by === null) wished = source.wants; }, true);
   along.addEventListener('pointerdown', (e) => { if (by === null || e.isPrimary) { by = e.pointerId; hand.hold(); } });
   for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, (e) => { if (by === null || by === e.pointerId) { by = null; hand.letGo(); } });
   wheelSlide(bar, { over: box, onStart: hand.hold }); bar.addEventListener('change', hand.letGo);

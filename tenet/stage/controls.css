@@ -11,15 +11,15 @@
 .whynot:empty, .unsettled:empty { display: none; }
 .deck { display: flex; align-items: center; gap: 4px; color: var(--c-ink); }
 .deckkey { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.deckkey svg { width: 22px; height: 22px; fill: currentColor; }
+.deckkey svg { width: 22px; height: 22px; fill: currentColor; pointer-events: none; } /* the key is what is pressed: its drawing may change under the hand, and a browser then sends no click */
 .deckkey.on { background: var(--c-chip); }
 .rail { --thumb: 18px; flex: 1; display: flex; min-width: 60px; margin: 0 6px; cursor: pointer; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.deckbar { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; pointer-events: none; } /* its rail takes the hand */
+.deckbar { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; outline: none; pointer-events: none; } /* its rail takes the hand */
 .deckbar::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--c-on) var(--at, 0%), var(--c-line) var(--at, 0%)); }
 .deckbar::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--c-on) var(--at, 0%), var(--c-line) var(--at, 0%)); }
 .deckbar::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--c-on); border: 0; }
 .deckbar::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--c-on); border: 0; }
 .decktime { min-width: 3.2em; font: 600 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: right; color: var(--c-quiet); }
-.chip:focus-visible, .deckkey:focus-visible, .deckbar:focus-visible { outline: 2px solid var(--c-on); outline-offset: 2px; }
+.chip:focus-visible, .deckkey:focus-visible, .deckbar:focus-visible:not(.byhand) { outline: 2px solid var(--c-on); outline-offset: 2px; }
 @media (hover: hover) { .chip:hover, .deckkey:hover { border-color: var(--c-quiet); background: var(--c-chip); } .chip[aria-pressed="true"]:hover { background: var(--c-on); } }
 @media (pointer: coarse) { .chip { min-height: 44px; padding: 0 15px; font-size: 15px; } .deckkey { width: 46px; height: 46px; } .deckbar { height: 46px; } }

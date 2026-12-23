@@ -29,7 +29,7 @@ function inPage() {
     jet(id, i) { const e = $(id, '.stage:not(.still)')?.querySelectorAll('.jet .way')[i]; return e && rect(e); },
     frame: (id) => rect($(id, '.fig-frame')), bar: (id) => rect($(id, '.deckbar')), block: () => rect(document.querySelector('.fig-block')), words: () => rect(document.querySelector('[data-fig="block"] figcaption')),
     row: (id) => JSON.stringify(['.deckbar', '.fig-open'].map((x) => rect($(id, x)))), chart: () => rect(document.querySelector('.grains-chart')),
-    time: (id) => parseFloat($(id, '.decktime').textContent),
+    time: (id) => parseFloat($(id, '.decktime').textContent), round: (id) => getComputedStyle($(id, '.deckbar')).outlineStyle,
     /** Press a choice, wherever on the page it stands. */
     choose(id, name) { [...document.querySelectorAll(`[data-fig="${id}"] .fig-under .chip`)].find((b) => b.textContent.replace(/\uFE0E/g, '') === name).click(); },
     chip(id, name) { const e = [...document.querySelectorAll(`[data-fig="${id}"] .fig-under .chip`)].find((b) => b.textContent === name && b.getClientRects().length); return e && { ...rect(e), on: e.getAttribute('aria-pressed') === 'true' }; },
@@ -94,9 +94,9 @@ async function walk(browser, device, url) {
     // the first key of the deck that is on pauses; what stands is where the app would open it
     await wait((i) => Try.say(i).plays, id); await late(); await ask((i) => document.querySelector(`[data-fig="${i}"] .deckkey.on`).click(), id); const b = await say(id), at = fromLink(b.link).at;
     ok(`${id}: where it is paused the app opens it`, !b.plays && at != null && Math.abs(at - b.time) < 0.051, b);
-    const bar = await ask((i) => Try.bar(i), id); await press({ cx: bar.x + 0.75 * bar.w, cy: bar.cy }); const c = await say(id);
+    const bar = await ask((i) => Try.bar(i), id); await press({ cx: bar.x + 0.75 * bar.w, cy: bar.cy }); const c = await say(id), round = () => ask((i) => Try.round(i), id); ok(`${id}: a hand on its bar brings no frame round it`, await round() === 'none', await round());
     ok(`${id}: its bar moves the film, and the link with it`, !c.plays && Math.abs(c.time - 4.5) < 0.2 && Math.abs(fromLink(c.link).at - c.time) < 0.051, c);
-    if (!device.touch) { await ask((i) => document.querySelector(`[data-fig="${i}"] .deckbar`).focus(), id); await me.page.keyboard.press('ArrowLeft'); const k = await say(id), by = fromLink(c.link).at - fromLink(k.link).at; ok(`${id}: an arrow key on its bar moves the film so that it is seen`, by > 0.04 && by < 0.2 && !k.plays, by); }
+    if (!device.touch) { await ask((i) => document.querySelector(`[data-fig="${i}"] .deckbar`).focus(), id); await me.page.keyboard.press('ArrowLeft'); const k = await say(id), by = fromLink(c.link).at - fromLink(k.link).at; ok(`${id}: an arrow key on its bar moves the film so that it is seen`, by > 0.04 && by < 0.2 && !k.plays, by); ok(`${id}: and then the frame says where the keys go`, await round() === 'solid', await round()); }
     if (fixed) { await press(await jet(id, 0)); const d = await say(id); ok(`${id}: its jets cannot be turned, and a press there plays`, film(d.link) === own && d.plays, d); const box = await ask(() => Try.block()); await press({ cx: box.cx, cy: box.y + 0.75 * box.h }); const e = await say(id); ok(`${id}: a press in the block of time goes to its moment`, e.time >= 1.4 && e.time < 2, e.time); if (!device.touch) { const [f, g, on] = await me.hold(id, box); ok(`${id}: a mouse that is held there holds the film at that moment`, Math.abs(f - 3) < 0.11 && f === g && on, [f, g, on]);
       const { mouse } = me.page; await mouse.move(box.x + 0.3 * box.w, box.cy); await mouse.down(); for (const [a, b] of [[0.7, 0.4], [0.6, -0.1], [0.5, -0.3]]) await mouse.move(box.x + a * box.w, box.y + b * box.h); const far = (await say(id)).time; await mouse.up(); ok(`${id}: a mouse draws the film to its end from beyond the block's edge`, far === 6, far); ok(`${id}: a mouse that is drawn over it, and past its edge, selects nothing`, await ask(() => { const s = getSelection(); return !s.rangeCount || s.isCollapsed; }));
       await late(); await ask(() => document.querySelector('[data-fig="block"] .deckkey.on')?.click()); const g0 = (await say(id)).time, words = await ask(() => Try.words()); await mouse.move(words.cx, words.cy); await mouse.down(); await mouse.move(box.cx, box.cy, { steps: 4 }); await mouse.up(); ok(`${id}: and one that is drawn over it from the words beside it leaves the film where it is`, (await say(id)).time === g0, g0); } await choices(id, rows); return; }
@@ -108,6 +108,8 @@ async function walk(browser, device, url) {
   await me.step('the ways to meet', async () => {
     await visit('meet');
     for (const [name, many] of [['Side by side', 4], ['In a ring', 8], ['In one mouth', 4], ['Across', 2]]) { await press(await ask((n) => Try.chip('meet', n), name)); const { jets, link } = await say('meet'); ok(`${name} is taken`, jets === many && fromLink(link).jets.length === many && (await ask((n) => Try.chip('meet', n), name)).on, jets); }
+    await visit('meet'); await late(); await ask(() => document.querySelector('[data-fig="meet"] .deckkey.on')?.click()); const lit = () => ask(() => Try.chip('meet', 'Across').on), on = [await lit()];
+    for (let i = 0; i < 3; i++) { await press(await jet('meet', 0)); on.push(await lit()); } ok('no way to meet is lit once a jet has been turned, until it is as it was', on.join() === 'true,false,false,true', on);
   });
   await me.step('no flow in one piece', async () => { // one of the jets of this figure turned, and the search ends with a blur
     await visit('medium'); await late(); await ask(() => { document.querySelector('[data-fig="medium"] .deckkey.on')?.click(); });
@@ -135,6 +137,25 @@ async function walk(browser, device, url) {
     const b = await ask(() => Try.bar('catch')); await press({ cx: b.x + 0.25 * b.w, cy: b.cy }); const was = await time(), y = await top(); await finger(0.7, 0, -120); const is = await time(), on = await top() - y;
     ok('a finger that goes up from the bar scrolls the page, and leaves the film where it was', Math.abs(was - 1.5) < 0.2 && is === was && on > 60, [was, is, on]);
     await finger(0.5, 0.25, 24); ok('one that goes along it takes the film there, beside the knob too, and draws it', Math.abs(await time() - 4.5) < 0.2 && Math.abs(await top() - y - on) < 3, [await time(), await top() - y - on]);
+  });
+  if (device.touch) await me.step('a finger that scrolls', async () => {
+    const cdp = await me.context.newCDPSession(me.page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) }), ids = Object.keys(FILMS), high = device.viewport.height, tried = [];
+    for (const [i, id] of ids.slice(0, -1).entries()) { // from the bar of a film while the next one has the stage: the page goes back until that bar is in sight
+      const next = ids[i + 1]; await visit(id); await late(); await ask((k) => { if (!Try.say(k).plays) document.querySelector(`[data-fig="${k}"] .deckkey[aria-label="Play forward"]`)?.click(); }, id); await visit(next);
+      let b = await ask((k) => Try.bar(k), id); for (let k = 0; k < 20 && b.y < 30; k++) { await ask(() => { scrollBy({ top: -40, behavior: 'instant' }); }); await me.page.waitForTimeout(60); b = await ask((n) => Try.bar(n), id); }
+      if (b.y < 30 || b.y > high - 200 || !await ask((k) => Try.here(k), next)) continue;
+      const x = b.x + 0.5 * b.w, from = await ask(() => scrollY); await late(); await send('touchStart', [x, b.cy]); for (let k = 1; k <= 8; k++) { await send('touchMove', [x, b.cy + 16 * k]); await me.page.waitForTimeout(16); } await send('touchEnd'); await me.page.waitForTimeout(400);
+      const went = from - await ask(() => scrollY); await visit(id); const s = await say(id); tried.push(id); ok(`${id}: a scroll that begins on its bar beside the film that plays leaves it running`, went > 40 && s.plays && await me.runs(id), [went, s]);
+    }
+    ok('such a scroll was tried', tried.length > 0, tried); if (process.env.TIMES) console.log(`${device.id}: a scroll from the bar of ${tried.join(', ')}`);
+    await visit('catch'); await late(); await ask(() => document.querySelector('[data-fig="catch"] .deckkey.on')?.click()); const was = await say('catch'), b = await ask(() => Try.bar('catch'));
+    for (const zoomed of [false, true]) {
+      await ask((it) => { Try.glides = setInterval(() => (it ? visualViewport : document).dispatchEvent(new Event('scroll', { bubbles: !it })), 16); }, zoomed); await me.page.waitForTimeout(60); await press(await jet('catch', 0)); await press({ cx: b.x + 0.9 * b.w, cy: b.cy }); const is = await say('catch'); await ask(() => clearInterval(Try.glides)); await me.page.waitForTimeout(200);
+      ok(`one that comes down while the ${zoomed ? 'zoomed ' : ''}page glides only stops it`, is.link === was.link, [was.link, is.link]);
+    }
+    await press(await jet('catch', 0)); const then = await say('catch'); ok('and one that comes down when it has come to rest turns the jet', then.link !== was.link, then.link);
+    await ask(() => { const g = document.querySelector('[data-fig="catch"] .stage:not(.still) .jet'); for (const type of ['pointerdown', 'pointerup', 'click']) g.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true })); }); await me.page.waitForTimeout(40);
+    const told = await say('catch'); ok('and so does a screen reader’s press, which in Chrome names the jet and no place', told.link !== then.link && told.plays === then.plays, [then, told]);
   });
   await me.step('the discs', async () => {
     await ask(() => document.querySelector('[data-fig="particles"] .grains-box').scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(() => Try.time('particles') > 0); ok('the discs play', await me.runs('particles'));

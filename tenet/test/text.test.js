@@ -18,6 +18,19 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
 test('a ▶ jet blows and a ◀ jet catches in every figure when it is first seen: none runs there and back, or half of the time it would be the other way', () => {
   for (const [id, { state }] of Object.entries(FILMS)) { const s = state(); assert.ok(real(s, 'wrap') !== 'bounce' && s.dir === 1, id); }
 });
+test('each of the seven choices says which one I would take, in the table and again, with the reason, where it is discussed', () => {
+  const rows = [...html.matchAll(/<tr><td><a href="#(\w+)">(\d)\. .*?<\/a><\/td><td>(.*?)<\/td><td data-l="I would take">(.*?)<\/td><\/tr>/g)];
+  assert.deepEqual(rows.map(([, , nr]) => +nr), [1, 2, 3, 4, 5, 6, 7]);
+  for (const [, id, nr, options, picks] of rows) {
+    const mine = html.split(`<h2 id="${id}">`)[1].split('<h2')[0].replace(/\s+/g, ' ').split('I would take ').slice(1).map((one) => one.split('</p>')[0]).join(' ');
+    for (const [, name, use] of picks.matchAll(/<b>(.*?)<\/b>([^<,]*)/g)) { // "to look at", say
+      assert.ok(options.replace(/ \([^)]*\)/g, '').split(' · ').includes(name), `${nr}: ${name} is one of the options`);
+      const after = mine.match(new RegExp(`<b>[^<]*\\b${name.split(' ').at(-1)}</b>([^<]*)`))?.[1];
+      assert.ok(after?.startsWith(use), `${nr}: ${name}${use}`);
+      assert.ok(after.slice(use.length).trim().split(' ').length > 5, `${nr}: ${name}, and why`);
+    }
+  }
+});
 test('the numbers were measured with this very engine', () => { assert.equal(n.made.engine, engine(), 'run node tenet/lab/measure.mjs'); });
 test('how many arrangements have one flow', () => {
   const runs = [n.odds.water.take, n.odds.water.loop, n.odds.ideal.take], { plain } = n.odds, [, films, arrangements, repeated, first, one] = said('odds').match(/^Of (\d+) films, from (\d+) random arrangements of two to six jets, plain repetition settles (\d+)\. With the mixing (\d+) settle at the first try, and (\d+) when the search may start again/);
@@ -41,8 +54,8 @@ test('the line of the chart that is said not to settle does not, and the jets th
 test('how far a stir reaches to its other side', () => {
   const [, times] = said('stir').match(/(\d+) times as far after it as before it/);
   for (const kind of ['forward', 'backward']) near(n.stir[kind].times, +times, 0.6, `how much farther on its own side, ${kind}`);
-  const [, mostly, least, most] = said('stir').match(/mostly about (\d+) times, and from (\d+) to (\d+)/);
-  for (const kind of ['forward', 'backward']) { const e = n.stir.elsewhere[kind]; near(e.median, +mostly, 0.6, `elsewhere, ${kind}`); near(e.least, +least, 0.6, 'the least'); near(e.most, +most, 0.6, 'the most'); }
+  const [, least, most, half] = said('stir').match(/from (\d+) to (\d+) times, for half of them about (\d+) or more/);
+  for (const kind of ['forward', 'backward']) { const e = n.stir.elsewhere[kind]; near(e.median, +half, 0.6, `elsewhere, ${kind}`); near(e.least, +least, 0.6, 'the least'); near(e.most, +most, 0.6, 'the most'); }
 });
 test('in which fluid the two kinds turn each other aside the most', () => {
   assert.match(html, /I would take <b>water<\/b>\. As a rule the two kinds turn each other aside the most there/);

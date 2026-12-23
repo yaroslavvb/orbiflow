@@ -6,7 +6,7 @@
 // (posters.mjs), at the moment where its film will go on. A figure has a state and a clock of its own and is a source
 // for the controls beside it (../stage/controls.js), so they work before the stage has come: they call it.
 import { createStage } from '../stage/stage.js';
-import { choiceRow, deck, scrubOn } from '../stage/controls.js';
+import { choiceRow, deck, onlyStops, scrubOn } from '../stage/controls.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { T, real, toLink } from '../stage/model.js';
 import { FILMS, MEETINGS, STRIPS, stripFile } from './films.js';
@@ -147,7 +147,7 @@ function live(el, id) {
   // a press on a jet is the stage's own; anywhere else it plays and pauses, or stirs
   const onJet = (e) => holder === fig && e.target.closest('.jet');
   let from = [0, 0];
-  frame.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; if (!onJet(e)) e.stopPropagation(); }, true);
+  frame.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; if (!onJet(e) || onlyStops(e)) e.stopPropagation(); }, true);
   frame.addEventListener('click', (e) => {
     if (onJet(e) || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) return;
     const away = holder !== fig || !here, curl = e.target.closest('.stage:not(.still) .stir');
@@ -200,11 +200,13 @@ const EXTRA = {
   meet(fig) {
     const chips = Object.entries(MEETINGS).map(([id, [name, jets, preset]]) => {
       const b = make('button', 'chip', { type: 'button' }, name);
-      b.onclick = () => { show(id); fig.set({ jets: jets(), stirs: [], preset }); if (!calm) fig.play(); };
+      b.onclick = () => { now = id; fig.set({ jets: jets(), stirs: [], preset }); if (!calm) fig.play(); };
       return [id, b];
     });
-    const show = (id) => { for (const [one, b] of chips) b.setAttribute('aria-pressed', one === id); };
-    show('across');
+    let now = 'across'; // and none of them once a jet's time has been changed
+    const ways = (jets) => jets.map((j) => j.time).join(), show = () => { for (const [id, b] of chips) b.setAttribute('aria-pressed', id === now && ways(fig.state.jets) === ways(MEETINGS[id][1]())); };
+    fig.on((kind) => { if (kind === 'state') show(); });
+    show();
     fig.under.append(make('div', 'choice', { role: 'group', 'aria-label': 'How they meet' }, make('span', 'choicename', { 'aria-hidden': 'true' }, 'They meet'), make('div', 'chips', {}, ...chips.map(([, b]) => b))));
   },
   mirror: (fig) => fig.el.append(strip('mirror')),

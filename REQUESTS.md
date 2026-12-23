@@ -25818,12 +25818,22 @@ It answers two earlier notes as well: fluid running backward in some parts of th
 - On a clock like that of his iPad the page lost about 3 pictures a second by its own rule for frames. It has Orbiflow's now (`tenet/stage/beat.js`, `tenet/test/beat.test.js`).
 - After a few late pictures in a row a new film came up to six times as slowly, for some ten seconds. Drawn without a graphics chip, the slowest case there is, a film took 26 to 101 seconds to come after a press. It takes 4 to 24 now (the Wheel, the Star and the Cross on a phone, an iPad and a laptop).
 
+**And once more when it was live.** Four new readers went over that version, two others tried to refute what they had found, and three more tried to break the mends. It was all small, and it was mended early on Wed 23 Dec:
+
+- Five of the seven choices had a pick and no reason for it. Each has its reason now. The figure of the ink shows the Cross, whose four puffs lie in each other, so all that the text speaks of is to be seen there.
+- "My jets" lost what he had only stirred, and jets that a link had brought. It has one plain rule now, in a file of its own with its own tests (`tenet/app/mine.js`): what gives way to something else waits there, whole and once, and comes back as he left it, his own jets first. Only a ready arrangement as it comes does not wait, nor do a link's jets when another link follows, for the browser's Back has them.
+- With two pages of the app open, closing the older one changed what the next visit showed.
+- On Android a finger that only stops the gliding page turned a jet, or took a film to another moment.
+- A scroll that began on the bar of one film left it standing when its turn to play came. A bar taken by hand kept a light frame round it. "They meet" stayed lit when he had turned a jet and nothing met any more.
+- In the app a jet could not be chosen without turning it. A press that is held for half a second does it. And in Chrome the press of a screen reader did not turn one.
+- The Hourglass, whose jets lay on each other in threes, is the Lantern. Its jets stand beside each other.
+
 **How it was checked.** The solver was tuned on Modal, in 17 sweeps of random films (his word that afternoon). Browsers ran on the mini until it crashed at 20:34 under those of several sessions, my readers' among them. From then on they ran on the M5 and on Modal (his word, about 22:05).
 
-- `node --test tenet/test/*.test.js`: 83 tests of the engine, the links, the queue of films, the pace, the frames, the particles, the pictures, and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
-- `node tenet/app/try.mjs`: 726 checks of the app at eleven screens, his among them, on the sources and again on the built page.
-- `node tenet/tutorial/try.mjs`: 271 checks of the tutorial at three: each film played, paused and moved, every choice pressed, its jets turned, its link followed.
-- Thousands of presses at random on a pretended page, with no browser: the film on show is always that of the jets on show. With one page of the app open, none of the last six arrangements in which he changed a jet is lost. With two or three open at once one was missing in 26 of 54,449 looks: the oldest of more than eight, or jets that only a link had brought.
+- `node --test tenet/test/*.test.js`: 90 tests of the engine, the links, the queue of films, the pace, the frames, the particles, the pictures, of what waits under "My jets", and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
+- `node tenet/app/try.mjs`: 762 checks of the app at eleven screens, his among them, on the sources and again on the built page.
+- `node tenet/tutorial/try.mjs`: 323 checks of the tutorial at three: each film played, paused and moved, every choice pressed, its jets turned, its link followed.
+- Thousands of presses at random on a pretended page, with no browser: the film on show is always that of the jets on show. With one page of the app open nothing that he made is lost, stirs included, until more than eight wait. With two or three open at once one of the last six was missing in 25 of 56,424 looks: more than eight had been waiting, or he had gone on with it in the other page.
 - Both pages by eye at his sizes, dark and light, and in Apple's WebKit at the iPad's size and a phone's.
 
 By principle:
@@ -25836,16 +25846,16 @@ By principle:
 - 5. Every choice is in the address, with the part he looks at, and is kept for the next visit. Another arrangement leaves the choices he has made as they are. An address opens the very same film in the same browser.
 - 6. A choice that does not apply is gray and says why in a few words. A look that nothing on the screen shows says so.
 - 7. A new film is made ready behind the one on show. When all comes to rest the ink grows sharper in steps too small to see.
-- 8. In headless Chrome on the M5, at the sizes of his laptop, his iPad and his Pixel 10: 0 of 618 pictures late while it plays, 4 of 360 while a jet is dragged.
+- 8. In headless Chrome on the M5, at the sizes of his laptop, his iPad and his Pixel 10: 0 of 618 pictures late while it plays, 1 of 361 while a jet is dragged.
 - 9. Names and icons on every control. The words are in the tutorial.
 - 10. The page reports nothing to the telemetry: it is an experiment of its own, and the meters were not wired.
 
 **His to decide.**
 
 - Which of it should go into Orbiflow, if any. The tutorial names three things: two fluids that push each other, jets whose arrow follows the symmetry, and backward copies as sharp as the forward ones.
-- A press on a jet turns its time round at once. Should the first press in the app only choose it?
+- A press on a jet turns its time round at once. Should the first press in the app only choose it, as one that is held does now?
 
-**Known, left.** In the ideal fluid the Star, the Cross and the Pair hold little ink and turn each other little. While a jet is dragged the film is less exact, and on letting go it is looked for anew and can change. Four of the seven ready arrangements have a second film, and another browser may come to that one. Hair-thin threads look like beads while the ink is coarse. On a small screen with the panel open, the card of a jet can lie over the jet. "My jets" holds eight arrangements, and a ninth takes the place of the oldest. One that he only stirred goes there only when nothing else is kept yet. In Safari on a Mac a mouse's wheel probably slides the picture and does not zoom it: Orbiflow's rule, which Tenet shares, takes it for a trackpad there. That is read from WebKit's source and not seen.
+**Known, left.** In the ideal fluid the Star, the Cross and the Pair hold little ink and turn each other little. While a jet is dragged the film is less exact, and on letting go it is looked for anew and can change. Four of the seven ready arrangements have a second film, and another browser may come to that one. Hair-thin threads look like beads while the ink is coarse. On a small screen with the panel open, the card of a jet can lie over the jet. "My jets" holds eight, and a ninth takes the place of the oldest, first of one whose jets he has not changed. The bin and Calm cannot be undone. In Safari on a Mac a mouse's wheel probably slides the picture and does not zoom it: Orbiflow's rule, which Tenet shares, takes it for a trackpad there. That is read from WebKit's source and not seen.
 
 **Not tried.** His phones and iPads, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
 

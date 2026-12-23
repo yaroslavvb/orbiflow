@@ -38,8 +38,8 @@ export const FILMS = {
     state: () => own(PRESETS.pair.jets().map((j) => ({ ...j, y: -0.35 }))), at: 3, shape: [1, 1], trim: [0, 0, 0.025], rows: ['wrap'], fixed: true,
     alt: 'A forward jet and a backward jet, aimed across each other, and a line through the middle of their puffs' },
   cue: {
-    state: () => fresh('wheel'), at: 1.7, shape: [1.2, 1], rows: ['cue', 'meet'],
-    alt: 'Eight jets round a wheel, forward and backward in turn' },
+    state: () => fresh('cross'), at: 2, shape: [1.2, 1], rows: ['cue', 'meet'],
+    alt: 'Two forward jets above and below, two backward ones left and right. Their four puffs lie in each other in the middle' },
   mirror: {
     state: () => fresh('mirror'), at: 2.4, shape: [1.3, 1.3], trim: [0.12, 0, 0],
     alt: 'A forward jet on the left, a backward one on the right, and below a green one that does both' },
