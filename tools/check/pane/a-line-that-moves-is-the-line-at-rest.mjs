@@ -3,9 +3,12 @@ import { lineRecords } from '../../../test/_line-records.js';
 import { section, browser, ok } from '../harness.mjs';
 
 // The lines of the group as the card draws them while the picture moves, by its own program and with nothing else in the
-// picture. A dashed line had its dashes along the screen, from where it entered the picture, and no check saw it, because every picture that
-// was looked at stood still, where the other painter draws (his note of Wed 16 Dec 2026, 10:24: "The dashes should look like they're
-// painted on the surface. They shouldn't be moving.").
+// picture. Two faults of theirs were never seen by a check, because every picture that was looked at stood still, where the
+// other painter draws:
+//  - a dashed line had its dashes along the screen, from where it entered the picture (his note of Wed 16 Dec 2026, 10:24:
+//    "The dashes should look like they're painted on the surface. They shouldn't be moving.");
+//  - a line of a crown's or a kaleidoscope's mirror that ran close by the middle of the picture (a view centred on a feature,
+//    a pixel later) came out in specks: up to half of it thin, a tenth to a quarter gone.
 const W = 300, H = 210, DPR = 2, COLS = 6;
 
 /** Each of `tiles` in a tile of one picture; for each the ink at its places, over a cut across the line (px of full ink). */
@@ -77,14 +80,33 @@ function dashedTile(sig, chart, zoom) {
   return best && view(G, id, best.rec, [...best.on, ...best.off], { name: `${sig}, ${chart}, zoom ${zoom}`, on: best.on.length });
 }
 
-section("a line of the picture that moves is dashed where the resting picture's dashes are", async () => {
+/** A line of the disc (or of the half-plane) that passes `sh` from the middle, 1.1 px wide, with places along it that it must cover. */
+function nearTile(uhp, t, sh, zoom, whole = false) {
+  const ch = Math.sqrt(1 + sh * sh), n = [Math.cos(t) * ch, Math.sin(t) * ch, sh], p0 = [n[2] * n[0] / ch, n[2] * n[1] / ch, ch], v0 = [n[1] / ch, -n[0] / ch, 0], L = 1.1 / zoom;
+  const at = (s) => [0, 1, 2].map((i) => Math.cosh(s) * p0[i] + Math.sinh(s) * v0[i]);
+  const Rpx = 98 * zoom, S = 75 * zoom, cx = W / 2, cy = H / 2, y0 = uhp ? cy + S : 0;
+  const to = (p) => (uhp ? [cx + S * p[0] / (p[2] - p[1]), y0 - S / (p[2] - p[1])] : [cx + Rpx * p[0] / (1 + p[2]), cy - Rpx * p[1] / (1 + p[2])]);
+  const a = n[2] - n[1], A = whole ? [cx + S * (n[0] / a) + S / Math.abs(a), y0] : to(at(-L)), B = whole ? [cx + S * (n[0] / a) - S / Math.abs(a), y0] : to(at(L)), places = [];
+  for (let i = 1; i < 260; i++) { const s = -L + 2 * L * i / 260, m = to(at(s)); if (inside(m) && Math.hypot(m[0] - A[0], m[1] - A[1]) > 2 && Math.hypot(m[0] - B[0], m[1] - B[1]) > 2) places.push(across(m, to(at(s - 1e-3)), to(at(s + 1e-3)))); }
+  return view({ cx, cy, Rpx, y0, S }, uhp ? 1 : 0, [...n, 0.55, ...A, ...B, 1, 1, 1, 1, 0, 0, whole ? 0 : 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], places,
+    { name: `${uhp ? 'half-plane' : 'disc'}, ${sh || Math.abs(a).toPrecision(2)} from ${uhp ? 'upright' : 'the middle'}, zoom ${zoom}${whole ? ', whole' : ''}`, on: places.length });
+}
+
+section("a line of the picture that moves is the line of the picture at rest: whole however close by the middle it runs, and dashed where the resting picture's dashes are", async () => {
   const dashes = [['xxx', 'disc', 2], ['2*32', 'disc', 4], ['2*32', 'uhp', 2], ['2*32', 'klein', 2], ['2*32', 'band', 2], ['*2223', 'disc', 3], ['xx', 'plane', 1], ['22x', 'plane', 2]].map((c) => dashedTile(...c));
+  const near = [];
+  for (const zoom of [1, 6, 15]) for (const sh of [1.1e-4, 5e-4, 2e-3, 1e-2]) near.push(nearTile(false, 0.4 + 40 * sh + zoom, sh, zoom));
+  for (const zoom of [1, 6]) near.push(nearTile(true, 3e-4, 0, zoom), nearTile(true, -2e-3, 0, zoom, true));
   const page = await browser.newPage();
   let ink;
-  try { await page.goto('about:blank'); ink = await page.evaluate(inPage, { VS: LINE_VS, FS: LINE_FS, tiles: dashes, W, H, DPR, COLS }); } finally { await page.close(); }
+  try { await page.goto('about:blank'); ink = await page.evaluate(inPage, { VS: LINE_VS, FS: LINE_FS, tiles: [...dashes, ...near], W, H, DPR, COLS }); } finally { await page.close(); }
   dashes.forEach((t, i) => {
     const on = ink[i].slice(0, t.on), off = ink[i].slice(t.on), wide = 2 * t.rec[3];
     const lit = on.filter((v) => v > 0.8 * wide).length, dark = off.filter((v) => v < 0.2 * wide).length;
     ok(on.length >= 8 && off.length >= 6 && lit === on.length && dark === off.length, `${t.name}: ink on the resting picture's dashes and none between them`, `(${lit} of ${on.length} dashes, ${dark} of ${off.length} gaps)`);
+  });
+  near.forEach((t, k) => {
+    const v = ink[dashes.length + k], thin = v.filter((x) => x < 0.75 * 1.1).length;
+    ok(v.length > 60 && thin === 0, `${t.name}: the line is whole`, `(thin at ${thin} of ${v.length} places)`);
   });
 }, 4);
