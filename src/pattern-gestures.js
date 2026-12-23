@@ -711,7 +711,10 @@ export function attachPatternGestures(
     onMotion();
     return true;
   };
+  // (only the main button's: a right click asks for what stands under it, page-places.js, installRightClick; on a Mac the
+  // main button with Control is one)
   const tap = (ev) => {
+    if (ev.pointerType === 'mouse' && (ev.button > 0 || ev.ctrlKey)) return;
     const [x, y] = local(ev), at = D.toPoint(x, y) || (D.toRimPoint && D.toRimPoint(x, y));
     if (at) onTap(at.p, 1 / scaleAt(at.p));
   };

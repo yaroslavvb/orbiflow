@@ -81,7 +81,8 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
   assert.match(pageJs, /onCentreGen: \(base, setIdx, genIdx\) => centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnGen\(base, setIdx, genIdx\)/);
   assert.match(pageJs, /function centreOnWayId\(wayId\)/);
-  assert.match(pageJs, /p2El\.addEventListener\('contextmenu'/);
+  // (on the pane, and not on the tiles' canvas alone: test/place-under.test.js has what a right click centres on)
+  assert.match(pageJs, /stage2\.addEventListener\('contextmenu'/);
 });
 
 test('n-1219-153741: hashchange persists topline with keep=true and fullAddress keeps explicit debugParam only', () => {

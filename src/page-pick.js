@@ -2,6 +2,8 @@
 //
 //   hitAt(p, unit)       the end that a tap at p chooses (a feature or a cut), or null; `unit`: a pixel's size there
 //   playable(p, unit)    the centre of a turn, or the cusp, that Play takes up from a press at p, or null
+//   placeAt(p, unit)     the named place of the surface that stands at p, as near as a press that plays has to be, or null
+//   mirrorAt(p, unit)    the mirror whose line runs there, as the reflection in it, or null
 //   orderAt(f)           the order of the feature numbered f, or of the corner past them; 0 where it has none
 
 import { encode } from './model.js';
@@ -10,12 +12,30 @@ import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { marked } from './marks.js';
 import { featuresBy, cornerNo, mirrorCorners, ringOrderOf } from './scene-by-feature.js';
 import { PLAY } from './play-numbers.js';
+import { mirrorUnder, placeUnder } from './place-target.js';
+import { specialPointsOf } from './centre-pop.js';
 
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
 
   const hitAt = (p, unit) => { parts.scene.ensureScene(); const scNow = activeSphereChart(); const h = page.pane.sc ? pick(page.view.m, { ...page.pane.sc, lines: page.pane.sc.lines.filter((l) => l.mirror) }, p, Math.min(1.3, Math.max(0.42, 15 * unit)), Math.max(0.1, 7 * unit), page.view.m.kind === 'S' && scNow !== 'globe' && scNow !== 'projdisc') : null; return h && h.f !== undefined ? (h.f < page.view.feats.length ? page.view.feats[h.f].end : (page.view.feats.find((x) => x.kind === 'crown' && x.corners.includes(h.f - page.view.feats.length)) || {}).end || null) : h; };
 
+  /** How near a mark a press has to be, in the plane's own measure. */
+  const reachOf = (unit) => Math.min(PLAY.REACH_MAX, Math.max(PLAY.REACH_MIN, PLAY.REACH_PX * unit));
+  /** How near a line. */
+  const lineReachOf = (unit) => Math.max(0.1, 7 * unit);
+  function placeAt(p, unit) {
+    const { m } = page.view;
+    if (!p || !m || m.kind === 'B') return null;
+    parts.scene.ensureScene();
+    return placeUnder(m, specialPointsOf(m), page.pane.sc, p, reachOf(unit), lineReachOf(unit));
+  }
+  /** (within 10 px, for mirrors stand close; and where the marks are shown, for their lines are) */
+  function mirrorAt(p, unit) {
+    if (!p || !marksOn()) return null;
+    parts.scene.ensureScene();
+    return mirrorUnder(page.view.m, page.pane.sc, p, 10 * unit);
+  }
   const orderAt = (f) => {
     const nF = page.view.feats.length;
     if (f < nF) { const x = page.view.feats[f]; return x ? ringOrderOf(x) : 0; }
@@ -24,7 +44,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   };
   function playable(p, unit) {
     if (still || !p || !page.view.m || page.layout.decomposing || page.view.m.kind === 'B' || !marksOn()) return null;
-    const hyp = page.view.m.kind === 'H', sph = page.view.m.kind === 'S', reach = Math.min(PLAY.REACH_MAX, Math.max(PLAY.REACH_MIN, PLAY.REACH_PX * unit));
+    const hyp = page.view.m.kind === 'H', sph = page.view.m.kind === 'S', reach = reachOf(unit);
     let conesList = null, idealList = null;
     const sceneFresh = !page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m);
     if (hyp && !page.view.m.st.elementary && !sceneFresh) {
@@ -67,5 +87,5 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     return bestRound || best;
   }
 
-  return { hitAt, orderAt, playable };
+  return { hitAt, orderAt, playable, placeAt, mirrorAt };
 }

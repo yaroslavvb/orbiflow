@@ -16,6 +16,7 @@ import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { describeIso } from '../src/tc-group.js';
 import { createGenNamer, namedPlaces, namesOf, placeIcon } from '../src/gen-names.js';
 import { findSpecialTarget } from '../src/centre-pop.js';
+import { mirrorUnder } from '../src/place-target.js';
 import { scene } from '../src/pattern.js';
 import { FAMOUS } from '../src/famous-data.js';
 
@@ -187,6 +188,31 @@ test('n-1206-184125 / n-1214-153525: *2233 in disc, klein, and uhp plays straigh
     assert.ok(s1 && s1.kind === 'go' && s1.done > 1 && s1.blocked === 0 && (((s1.dirDeg % 360) + 360) % 360 === 270), `${ch}: continuous downward Play (${JSON.stringify({ done: s1.done, blocked: s1.blocked, dirDeg: s1.dirDeg })})`);
     rig.ctrl.stopPlay();
   }
+});
+
+test('the mirror that runs under a point of the picture is known by its way in Play\'s list, on every kind of surface with mirrors', () => {
+  // (for a right click on a mirror of a kaleidoscope, which has no name of its own among the places: page-places.js, installRightClick)
+  let tried = 0;
+  for (const sig of ['*642', '2*32', '3*22', '3*42', '*2223', '*23i', '2f*', '3**', '*3232', '*632', '4*2', '*442', '22*', '**', '*x', '3*3', '2*22', '*2222', '*532', '*432', '3*2', '*22', '*22i']) {
+    const rig = makeRig(sig), { m, ctrl } = rig;
+    if (m.kind === 'H') pan(m, [0, 0], [0.05, 0.03]);
+    const ways = ctrl.pathWays().filter((w) => w.name.kind === 'mirror'), sc = scene(m, m.kind === 'S' ? 2 : 4);
+    assert.ok(ways.length > 0, `${sig} has mirrors to follow`);
+    for (const w of ways) {
+      const at = ctrl.wayTarget(w.id);
+      assert.ok(at, `${sig}: ${w.id} stands somewhere`);
+      const R = mirrorUnder(m, sc, at.p, 0.05), got = R && ctrl.mirrorWay(R);
+      assert.ok(got, `${sig}: a mirror runs where ${w.label} (${w.id}) is`);
+      // (at a corner of odd order a mirror runs on as the next one: to the group the two are one. And two that cross where the point is are both under it)
+      const other = ways.find((q) => q.id === got), odd = (w.label.match(/\d+/g) || []).some((n) => Number(n) % 2);
+      if (got !== w.id && !odd) {
+        const n = (v) => (m.kind === 'H' ? Math.abs(Math.asinh(v)) : Math.abs(v)), M = ctrl.wayTarget(got);
+        assert.ok(M && (m.kind === 'E' ? Math.hypot(M.p[0] - at.p[0], M.p[1] - at.p[1]) : m.kind === 'H' ? Math.acosh(Math.max(1, M.p[2] * at.p[2] - M.p[0] * at.p[0] - M.p[1] * at.p[1])) : n(Math.acos(Math.min(1, Math.abs(M.p[0] * at.p[0] + M.p[1] * at.p[1] + M.p[2] * at.p[2]))))) < 0.05, `${sig}: under ${w.label} (${w.id}) runs ${other ? other.label : got}`);
+      }
+      tried++;
+    }
+  }
+  assert.ok(tried > 40, `${tried} mirrors`);
 });
 
 test('a glide of a flat surface is followed where it runs now, however the picture was turned since the list of ways was made', () => {

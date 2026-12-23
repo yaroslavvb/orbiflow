@@ -308,5 +308,6 @@ export const FILES = [
   'fluid/the-jets-fluid-and-its-film-meet-with-no-cut.mjs',
   'model/every-triangle-name-opens-typed-a-sign-at-a-time.mjs',
   'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
+  'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

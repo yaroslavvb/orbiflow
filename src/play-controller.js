@@ -56,7 +56,7 @@ export function createPlayController(deps) {
   const { getTcBase } = createPlayIso();
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
-  const { wayMatrix, placeMatrix, wayPlace, wayTarget } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
+  const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
   const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
@@ -274,6 +274,7 @@ export function createPlayController(deps) {
     placeMatrix,
     wayPlace,
     wayTarget,
+    mirrorWay,
     pathDial,
     ownDir,
     activeDir,
