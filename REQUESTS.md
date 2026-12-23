@@ -26018,3 +26018,223 @@ By principle:
 **Not tried.** His iPad, his phones and Safari itself.
 
 **Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets), which should look as it did, and [its guide](https://github.com/yaroslavvb/orbiflow/blob/main/mini/README.md).
+
+## Tue 22 Dec 2026, typed: "Look at and process the latest Orbiflow requests, and implement as many as you can"
+
+*"Look at and process the latest Orbiflow requests, and implement as many as you can."*
+
+- **Class.** The board's open requests of 14 to 22 Dec, a lane each: ten lanes in worktrees of their own, each built by one agent, then read whole and mended by a second. The entries
+  below are theirs, one for each thing he asked. Two were taken by another session (Orbiflow Mini's name field and top line, `n-1222-115428` and `n-1222-120825`, above).
+- **Not built, and why.** `n-1218-100234`, the zoom without end on Riemann's sphere: a plan with its numbers is item 39 of [`QUEUE.md`](QUEUE.md). `n-1220-201640`, 2222 "unfold from the front": it has two readings, under
+  "His to decide" in [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md). `n-1219-195809` (433's Jets, turned about a generator, slow on the iPad) and `n-1219-200219` (∗632's Jets) are open, with what was found of their cause in item 40.
+- **How the whole was checked.** The unit suite and the browser suite on the merged tree, each beside clean main by the checks' names; what came of it stands in the commit. In the evening his word, typed: *"do compute heavy stuff with Chrome on lab machines or m5, mini is getting overloaded"*. The mini had gone down at 20:34 with these lanes' browsers on it, so the last runs were on the M5, one job at a time, while nobody was at it.
+- **None of the entries below was tried on a device of his, or in Safari under a hand.**
+
+## Tue 22 Dec 2026, 11:56, spoken · n-1222-115648 · The short list of prints, the settings one hold away, and the Clocks' ink · Hub #517
+
+> feedback for OrbiFlow: the extra JETS controls should only appear on long press. On the regular press, I just have the jets, scrolls. Actually, maybe just jets, clocks, weave, and fan. And maybe the clocks should have less of a contrast. So, right now it's going from bright blue to faded black; maybe have them similar, closer in intensity to each other.
+
+**Telemetry.** M5 Max · Chrome 159 · build `9062209`, 3333 in the Jets and the Clocks on the disc, the list just opened.
+
+**Class.** A list that a press opens holds what he uses every day, and everything else is one hold away: every surface, screen and pointer. For the ink: the two ends of one thing's motion, in every colour, theme and painter.
+
+**Built.** A press opens Jets, Clocks, Weave and Quotient, and the print in front with them if it is another one. The settings (viscosity, wells, Turbulence, the Pants' cut) stand in the long list alone, which a hold, a right click or an arrow key opens. A hold with the short list up makes it
+the long one in place. At 3333 in the Jets a press opened 301 px of list on the laptop and 290 on the Pixel 10: 162 and 97 now. An empty clock is its own colour, laid at 0.55 on the ground, where every empty clock was one gray: in the dark theme the two ends of the azure stood 50.7 steps of lightness apart
+and stand 26.1 apart; by day 24.8 and 13.2. The full part is as it was, so the Scrolls and Draw do not change.
+
+**How it was checked.** 1, both lists on every surface of the book and at his five screens. 6, a surface with fewer than two of the four opens the long list. 7, the Clocks on the ball, the flat charts, the band and the disc: one ink by every painter. The stills at 0.4, 0.5 and 0.6 settled the strength.
+
+**One reading to know of.** "Plain" is no print of the four, so in the Surface it stands in the long list, and in the short one only while it is on.
+
+**Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [3333 in the Clocks](https://yaroslavvb.github.io/orbiflow/#k=3333&print=clocks), the ink and the short list; [3333 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets), a press and then a hold.
+
+## Tue 22 Dec 2026, 12:14, spoken · n-1222-121435 · One name, "Quotient", on every surface · Hub #518
+
+> rename the fan to Quotient.
+
+**Class and result.** One layer has one name wherever it can be read. "Fan" stood on 46 surfaces of the catalogue, every hyperbolic one that is no rigid triangle and no tube. The list, the titles and the state say "Quotient" everywhere; what kind of pieces it has is still told to a reader of the screen by what they are.
+`DESIGN_PRINCIPLES.md`, "The Quotient, redone", item (e), was his to decide and is settled by this note.
+
+**Not tried.** His devices, Safari. **Waiting for his look** · the M5: [3333 in the Quotient](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient), the list open.
+
+## Sun 20 Dec 2026, 11:25, and Mon 21 Dec, 12:19, spoken · n-1220-112554 · "Unfold!" at the very top of the Surface · Hub #529
+
+> when I open the shape view, there should be a prominent button which says "Unfold?" which invites people to unfold the shape
+
+> the Unfold button should be at the very top, center, and the top should say something like "Unfold!", exclamation mark, so that people know to click it.
+
+**Class.** The one way into the views that open over the Surface: Unfold, Zip it up, or neither, on every surface, screen, theme and pointer.
+
+**Built.** While nothing is open one key stands 8 px under the top of the picture, over the middle of the figure, in the page's own colour: "Unfold!" on 145 surfaces of the catalogue, "Zip it up!" on the 11 that have the zipper alone, none on the bare plane. It is 134 by 48 px in a wide window and 121 by 42 on a phone. A press moves nothing; the open view has its keys at the foot, as before.
+
+**Left.** The key lies over the top edge of two tall figures of the 32 looked at (`**`, `oooo`): nothing on the laptop, a seventh of the key on the iPad, half on a phone. **Not tried.** His devices, Safari. **Waiting for his look** · the iPad: [∗642 in the Surface](https://yaroslavvb.github.io/orbiflow/#k=*642&tab=surface).
+
+## Sun 20 Dec 2026, 20:03, spoken · n-1220-200335 · The two keys say it while the page sleeps · Hub #530
+
+> when the animation stops automatically after 5 minutes, the little pause play icon at the bottom should also update to reflect that it's been paused.
+
+**Telemetry.** Episode 36789 (build `ef99be6`, ∗442 in the Jets with a time offset): 0 skips in 245 frames; `node tools/repro-episode.mjs 36789`.
+
+**Class.** A key says what the page does, whoever stopped it: the animation's key and Play's, every print that moves, every way to wake the page.
+
+**Cause and result.** The sleep closed the page's frames and told no key: they showed Pause and Stop while all stood still, and a press woke the page and was then taken for what the key said, so his view came back paused. Asleep, the keys now show "Resume animation" and Play's own sign. One press on either, Space, or the click into the window wakes the page and does nothing more. His own choice stays through the sleep, and the address does not change. The Clocks and Draw go on from the picture that stood.
+
+**Not tried.** His devices, Safari; five minutes were not waited for. **Waiting for his look** · the M5: [his view](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=c2.0.0.1_t2.0.0.r0&v=-10.961004_0.8975163_0); with `&idleSleep=10` at its end the page sleeps after ten seconds.
+
+## Tue 22 Dec 2026, 12:10, spoken · n-1222-121046 · Riemann's sphere: every print goes all the way to infinity · Hub #522
+
+> I need to figure out a rendering for the Riemann sphere. I'm looking at Star 632, and the Riemann sphere doesn't go all the way to infinity; there's a big hole in there. So I think I solved it already with Clocks. So I need to solve it for the regular quotient visualization.
+
+**Telemetry.** Episode 38131 (M5 Max · Chrome 159 · build `7efa092`, ∗632 in the Quotient on Riemann's sphere): 328 lost pictures in 77 frames, 218 ms of script a frame; `node tools/repro-episode.mjs 38131`.
+
+**Class.** Every print on Riemann's sphere and on the projective disc: the seventeen wallpapers, any zoom and turn, at rest, under a hand, Play and a slider, marks on and off.
+
+**Cause.** The Quotient and the Pants were painted piece by piece on a canvas, and a list of pieces ends somewhere: a black hole 270 px across. While a slider moved every print fell to that canvas. The marks over the Jets and the Clocks crowded into a gray ring with a hole in it. And the page's own meter of infinity looked six times at his view and said "no hole", because its ring lay in the hole.
+
+**Built.** The Quotient, the Pants and the marks are worked out at every pixel as a few families of straight lines of the plane, and where a pixel holds many pieces it has their exact mean, in light (`src/flat-law.js`, `src/flat-marks.js`). Nothing is listed, so nothing ends, and a slider makes nothing anew. The light at infinity beside that of the rest of the ball: the Quotient of ∗632 0 before, 1.00 now; all seventeen 0.97 to 1.01; the marks over the Jets 1.59 before, 0.76 now, as without them.
+His drag took 165 to 192 ms of script a frame on the mini, and takes 0.5 to 0.8. The meter sees his case. The ball's shade no longer changes as it begins to turn.
+
+**One change he will see.** The Quotient's ball is lit as every other print's is there, its edge less dark than the canvas gave it.
+
+**Left.** The Kagome weave, which only an address opens there, still has the hole (`QUEUE.md`, 25); a glide's dashes over the Jets lie on the plane now, and shrink toward infinity with it; the Ripples' and Draw's light falls off on the way out; the prints read from an atlas are soft from a zoom of 3. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome:
+[his view](https://yaroslavvb.github.io/orbiflow/#k=*632&chart=riemann&print=quotient&marks=0&v=-236.1934513_28.745212_0&ball=-0.92763_-0.3225387_0.1306853_0.1356194&eye=-0.137_0.022_1_0.617&rate=8), then G, a drag, Play.
+
+## Tue 22 Dec 2026, 12:59, spoken · n-1222-125955 · In a radial view the picture has one light at rest and in motion · Hub #526
+
+> I'm looking at 2o in log radial disk, and right now I'm seeing, yeah, I'm seeing pops happening when I scroll, so I think it switches between the regular view and the approximate view, and there's something about approximation that changes the intensity.
+
+**Telemetry.** Episode 38543 (M5 Max · Chrome 159 · build `7efa092`, o2 in the Quotient, log-radial): 5 pops in 127 frames, each `rim-intensity-pop`; `node tools/repro-episode.mjs 38543`.
+
+**Class.** The picture that rests and the one that moves are one picture: the four radial views, the band and the other charts of the same painter, nine prints, marks on and off, a wheel, a drag, a pinch, Play and a turn, both themes, the three qualities.
+
+**Cause.** His "approximation" is the shutter. At rest half a blue over black is half its stored value on the screen; in motion the painter mixed it as light, which is much lighter, so all that is half transparent toward the rim grew lighter as long as the picture moved. Besides, the tiles were walked less far under a hand than at rest, and the last tenth of the radius was dark in both.
+
+**Built.** A moving picture is painted with the resting one's own numbers and turned into light as a whole for the shutter. The walk is one length, to the rim. In the frame in which his slide begins or ends the worst ring changed by 11.4 in CIELAB (2 is just seen), and changes by 0.0 to 0.2. The last twentieth of the radius had L\* 20 where the ring inside it had 45, and has 44. ∗642's band rests with the painter it moves with (13.1 before, 2.0 now). By a cusp near the middle the Quotient had black holes; it has none.
+
+**New at rest.** No dark ring at the rim; and with the marks shown, a handle's axes and a funnel's tint are in the radial views as they are in Poincaré's disc.
+
+**Left** (`QUEUE.md`, 33 and 35). The soft disc keeps a dark ring, the same at rest and in motion and a little wider at rest than before. With the marks shown a handle's light axes lie along o2's black cuts, as in Poincaré's disc: G hides them. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [his view](https://yaroslavvb.github.io/orbiflow/#k=o2&p=aA0&c=2_0_1_o0&chart=log&print=quotient&v=0_-2.0117836928_0.4090209463_-2.5214606141&eye=3.127_0.084_1_-2.399): scroll slowly and stop, again and again.
+
+## Tue 22 Dec 2026, 14:07, and Sat 19 Dec, 15:15 and 20:08, spoken · n-1222-140753, n-1219-151551 · The Quotient moves at full speed · Hub #527, #528
+
+> I'm looking at Klein Quartic in the quotient view, and it's kind of slow.
+
+> the quotient view looks nice, but it's extremely slow; it's like 29 frames per second on my iPad.
+
+> I made it play in fast motion, and it's very slow.
+
+**Telemetry.** Episode 38695 (M5 Max · Chrome 159 · `c461b43`, Klein's ooo): 96 skips and 11 pops in 151 frames. Episode 32846 (iPad M4 · Chrome 159 · `1b17372`, ooooooo in Klein's chart): 114 skips in 128 frames. The third note was spoken at ∗842.
+
+**Class.** Every layer that is laid tile by tile (the Quotient, the Pants) on every hyperbolic surface and chart, under a drag, a wheel, a zoom, a slider and Play at every speed.
+
+**Cause.** Every piece and every line of a tile was a mesh of 300 to 460 corners of its own, the same on a copy two pixels wide as on one of a thousand, and the pool of meshes held 64: at Klein's shape everything was made and sent to the card again in every frame. Lines were missing besides, 1400 of 8207 there.
+
+**Built.** What a tile holds is one mesh, at levels, and a copy takes the level its size asks for (`src/tile-sheet.js`, `src/chain-gl-sheets.js`). One moving frame on the mini, main and now by turns, script and card in ms: Klein's shape at his address 49 and 80 before, 5.5 and 22 now, nothing made in a frame where 432 meshes were; ∗237 at the laptop's size 23 and 35, now 11 and 15; under Play every picture is drawn, where one in three was and two were the last one moved. The missing lines are there, and the Pants' third cut is as main had it. Deep in a zoom the pieces are there too: from 16 on they had all faded away.
+
+**Not tried.** His iPad, his laptop. **Waiting for his look** · the M5 in Chrome: [Klein's shape](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=quotient&marks=0&v=3_-2.5818493_1.7666896152_1.8944498289); the iPad: [ooooooo](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&chart=klein&print=quotient&marks=0) and [∗842](https://yaroslavvb.github.io/orbiflow/#k=*842&print=quotient&marks=0), dragged and under fast Play.
+
+## Sat 19 Dec 2026, 20:08, spoken · n-1219-200824 · The top line tells of a graphics card that is behind · Hub #534
+
+> I'm scrolling for star 842 in the quotient visualization and it's quite slow, but it's still showing up as 60 fps, which is obviously false.
+
+**Telemetry.** Episode 34205 (iPad M4 · Chrome 159 · `c9d36d2`): 1 skip in 264 frames, 246 of 248 pictures drawn 16.7 ms after the one before; `node tools/repro-episode.mjs 34205`.
+
+**Class** (principle 10, the meter first). Every painter with a card's work of its own, in every browser on the iPad and Safari on a Mac.
+
+**Cause.** The page asked for sixty pictures a second and handed each over in time. One in three was drawn anew and two were the last one moved, so the card was late with one and soon with two. WebKit tells a page neither the card's time nor when a picture was shown. That this lateness is what he saw is a reading of the episode; no page can prove it.
+
+**Built.** The page asks after every picture whether the card is through with it (`src/card-pace.js`). Where that lag grows by three quarters of a refresh from one picture to the next, the picture before stood that much longer, and that is lost time in the one account of the rate and the skips. His case, played to the page on a clock of 120 Hz: the line read 60 with no skip, and reads 51, 42 or 33 as the heavy picture takes 13, 22 or 30 ms. A card that takes as long with every picture still reads 60.
+
+**To hold against his eye.** The line may now read under 60 on the iPad in prints where it always said 60, the Jets above all. **Not tried.** His iPad: the law stands on a played screen. **Waiting for his look** · the iPad in Chrome: [∗842](https://yaroslavvb.github.io/orbiflow/#k=*842&print=quotient&marks=0), and the same number in the Jets.
+
+## Sat 19 Dec 2026, 13:05 and 14:42, and Mon 14 Dec, 16:45, spoken · n-1219-130503, n-1214-164525 · The Clocks on the band, and of on the iPad · Hub #532, #533
+
+> rotating. I see significant skips when I'm rotating in the band view.
+
+> looking at clocks animation on my iPad and scrolling in the band mode is extremely slow.
+
+> I'm looking at the OF, scrolling in Chrome, and it's quite laggy.
+
+**Telemetry.** Episode 32435 (M5 Max · Chrome 159 · `484fd0c`, ∗238 in the Clocks on the band): 10 skips and 47 pops in 293 frames. Episode 17548 (iPad M4 · Chrome 159 · `c6f74fa`, of in the Clocks): 47 skips in 252 frames.
+
+**Class.** The prints that lay their own copies (the Clocks, the Scrolls, Draw) on every hyperbolic surface and chart, marks on and off, under every hand.
+
+**Cause.** On ∗238 the mirrors' lines came from a scene of the whole band, 48,416 tiles and 129,160 stretches walked at every frame, and 2,400 copies were laid out beside it. His 47 pops were copies of some px that came in from under that limit. On of an open funnel kept the picture off the graphics card: a canvas was painted and sent up at every frame.
+
+**Built.** The Clocks and the Scrolls of a hyperbolic surface are worked out at every pixel, and the mirrors with them (`src/clocks-fold-gl.js`): nothing is walked, laid out or sent, and no copy can come or go. A funnel no longer keeps a print off the card. The page's own thread, ms a frame at p50 and p95 on the mini, main and now: his ∗238 26.5 / 46.6 and 5.7 / 14.0; his 3333 at the iPad's size in this Mac's WebKit 10.2 / 18.1 and 3.7 / 6.7; his of there 23.6 / 30.5 and 3.2 / 5.1. Pops under his tap: 41 of 100 frames, none now. The band's two rims were three times as bright while the picture moved, and are one gray.
+
+Klein's disc past a zoom of 16 is no longer empty in either print. When a browser takes the graphics context away, as an iPad does to a page put aside, the painter comes back by itself (tried in Chromium).
+
+**Left.** Draw still walks its own copies; the deep zoom keeps the older painter. **Not tried.** His devices. **Waiting for his look** · the M5: [∗238 on the band](https://yaroslavvb.github.io/orbiflow/#k=*238&p=k0-k1-k2&c=&chart=band&print=clocks&tc=g1_c2.0.1_t2.1.1&v=0_-1.8045517746_0.7895243802_-1.294108693&eye=-0.686_-0.156_0.751_0.676&dir=orbit.8); the iPad: [3333 on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=band&print=clocks) and [of](https://yaroslavvb.github.io/orbiflow/#k=of&print=clocks&marks=0).
+
+## Tue 22 Dec 2026, 12:23 and 12:55, spoken · n-1222-122328, n-1222-125530 · Every surface wears its print in the Surface, and keeps it · Hub #523, #525
+
+> I'm looking at the O*333 orbifold, and I don't see the pattern, uh, selector in the 3D view.
+
+> When I switch to a different surface, I want it to keep the same pattern as the last one. Right now it's jumping, it's showing 02223 and it's showing just the plane, so it should, uh, show the fan as the default.
+
+**Telemetry.** Episodes 38226 (o∗333) and 38471 (o2223), M5 Max · Chrome 159 · build `7efa092`.
+
+**Class.** Every surface that opens into a tile. Seven kinds had a drawing for the print; on all the others the Surface showed a bare figure and no list of prints.
+
+**Built.** The page's own figure wears the print: Unfold's sheet lies on it point for point, and each of its points is told its place in the pattern (`src/skin-sheet.js`, `src/skin-map.js`). It is the same figure in the same place, so it brings no key and no word into the address; Plain takes the print off. Every print of the list can be worn. With no print chosen the Surface opens in the Quotient; one he has chosen stays with the next surface, where every new surface went back to the Quotient.
+Under the scissors the page's bare figure stands, with its ends to tap and its cuffs, as before; its ends at infinity fade out on the painted figure too. In Unfold the print stays on the sheet, changes at once when another is chosen, and the Jets go on moving there.
+What wears nothing: the bare sphere, strips and rosettes, what is all funnel, and a cross-cap among cone points of the hyperbolic plane.
+
+**How it was checked.** 0, every surface of the catalogue: points that are sewn into one are one point of the surface, and at most 0.3 % of a sheet is turned over. 1, the list on 36 surfaces, on the laptop and the Pixel 10. 7, Length and Twist move the print in small steps. The Jets', the Scrolls' and the Clocks' ink agrees over the seams.
+
+**Left.** On a ball or a flat cone the Weave's strands keep the Pattern's three colours, so a strand can meet itself in another colour at a cone point. A surface that opens with the scissors on is bare from a link, and Plain is not kept for the next surface: both are under "His to decide". **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [o∗333](https://yaroslavvb.github.io/orbiflow/#k=o*333&tab=surface), [o2223](https://yaroslavvb.github.io/orbiflow/#k=o2223&tab=surface); then type another surface.
+
+## Tue 22 Dec 2026, 12:02 and 12:04, spoken · n-1222-120255, n-1222-120402, n-1222-120451 · The Quotient on a surface is as sharp as the screen, and a turn as fine · Hub #519, #520, #521
+
+> I'm looking at the surface visualization of OO and it's using the quotient or the fan map? … it's actually quite blurry and pixelated, so I want to be able to change the fan to be much less blurry.
+
+> maybe change the orientation so that you need to do less rotation in the end
+
+> I'm looking at the OOO, the torus with 3 holes: first of all, maybe I need a more aesthetically pleasing shape, and secondly, using the same fan coloring, things are quite pixelated and blurry, so that needs to be improved.
+
+> I'm looking at OOO, and when I'm rotating, the surface gets pixelated a little bit, and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could be improved on my laptop.
+
+**Class.** How many pixels of a print lie under a pixel of the screen, for every print on every surface that wears one, at rest and in a turn; and every surface that opens in its print, for the turn at the end. The shape is the next entry.
+
+**Cause.** The print was a picture: the Pattern painted off the screen on 1160 px for the whole plane, where a unit has ever fewer pixels toward the rim. On oo a texel lay over 15 px, on ooo over 20, and the dark rim of the disc lay on the far ends of the handles, in patches of 77 and 58 px. In a turn the pictures of the shutter were 800 px wide for a canvas of 3164. The page said "sharp" of all of it.
+
+**Built.** The Quotient and the Pants are worked out for every pixel of the screen (`src/skin-print.js`, `src/skin-shaders.js`), so there is no picture to be blurry. A step from light to deep is 3 px where it was 8, and the patches are gone. The other prints are read off the copies that lie nearest the middle, from a larger picture: oo 6 px to a texel, ooo 11. On his laptop a moment of a turn has a pixel to a CSS pixel, 1582 by 885. The page counts all this now (`src/fidelity-printed.js`).
+On the way out the open tile no longer turns at the end: it ends on the copy of the tile that lies nearest, and what is left of the turn is made while the figure opens. At ten views and the opening one of ten surfaces the last fifth turned by up to 180 degrees, and turns by 0.0. The Jets on oo and ooo lay in the wrong places since Sun 20 Dec, and broke at the seams: they go on over them.
+
+**One change he may see.** The Quotient's lines on the pillows and the donut have the Pattern's own width, where the enlarged picture had them about three times as wide.
+
+**Left.** The prints that stay a picture are soft at a handle's far end. The very fastest turns take the smaller picture. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [oo](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=quotient&marks=0&sv=double&tab=surface), then Unfold; [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&marks=0&eye=1.817_-1.222_1_3.136&sv=triple&tab=surface), turned.
+
+## Tue 22 Dec 2026, 12:04 and 12:28, spoken · n-1222-120402, n-1222-122849 · A rounder ooo, and it unfolds in its print · Hub #520, #524
+
+> maybe I need a more aesthetically pleasing shape
+
+> I have the unfolding for the single torus and OO, but for the O it keeps the pattern while unfolding, whereas for the triple O the pattern is not being used
+
+**Class.** The closed shape of every printed surface with handles; the handles of every other cut of them; and every surface that wore its print closed and dropped it when it opened, ooo and the 17 hyperbolic pillows.
+
+**Built.** oo and ooo are smooth round bodies with round holes and even tubes, ooo with one hole below two (`src/handle-shape.js`). No two triangles meet at more than 11 degrees, where creases of 40 stood. The three cuts are smooth curves across the necks. In Klein's cut of ooo the three handles were stubs that ran through the ball and one another: they go round it as three hoops, each over the next (`src/figure-hoops.js`).
+ooo and the hyperbolic pillows keep their print from the closed shape through the tile and its copies to the pattern. The last picture of the way and the Pattern are the same picture, and the pattern itself comes out from under the last copies where it used to stand there at a stroke.
+
+**How it was checked.** 0, 2,068 handles of 20 surfaces cut and joined at random: through a ball 57 before and 8 now, through another handle 96 and 22. 7, the arches of the surfaces as they open are the same to the digit.
+
+**Left.** A handle between two balls can still run through one, in layouts that an address opens. With strong Twists the closed ooo has a kink in the pattern beside each waist. At the opening view the Jets on oo and ooo sit mostly on the back, so the figure looks nearly black until it is turned, as oo did before. **Not tried.** His devices, Safari. **Waiting for his look** · the M5: [ooo](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tab=surface), then Unfold; [Klein's cut](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&tab=surface).
+
+## Tue 22 Dec 2026 · The faults met while the code was simplified · Hub #507
+
+**Class.** What the refactoring of 21 and 22 Dec found wrong and left alone. Two go back to notes of his that had been answered for one painter or one place only. Each fault, what became of it and its commit: [`found-while-simplifying.md`](docs/reports/fixes-that-wait/found-while-simplifying.md).
+
+> The dashes should look like they're painted on the surface. They shouldn't be moving. (Wed 16 Dec, 10:24, n-1216-102420)
+
+> when I right click on a generator, it should center the view on that generator (Sat 19 Dec, 12:58, n-1219-125855)
+
+**Built.**
+
+- **777, 999 and 43 more names** no longer freeze the tab: 867 names with orders to 99 take 275 ms at most.
+- **The dashes of a moving picture** are those of the resting one, and lie on the surface. They had been mended for the painter at rest alone.
+- **A right click on a mark of the picture** brings it to the middle and plays nothing, in every print. It did nothing, or played.
+- **A deep zoom** keeps the place under the pointer, to 0.01 px at every notch in the disc and the band; every hand moves the picture as far as it goes; and another view opens on what stood in the middle.
+- **A line close by the middle** no longer breaks into dots while the picture moves; the Clocks follow the hand on a small picture zoomed far out; and thirteen smaller ones.
+
+**Left.** On a frieze's ring, the projective disc and Riemann's sphere the dashes still go along the screen. fs-39 to fs-42, on that page. **Not tried.** His devices, Safari, two fingers on glass past a zoom of 16. **Waiting for his look** · the laptop: [∗2223, dragged slowly](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&marks=1); [237, a right click beside a cone point](https://yaroslavvb.github.io/orbiflow/#k=237&print=chain&marks=1); [∗642, a wheel at the rim to past 16 times](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).

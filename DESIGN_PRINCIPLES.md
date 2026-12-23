@@ -1153,6 +1153,17 @@ Settled by a later note, and kept here because the earlier one is still in the r
   not built.
 
 <a id="counted"></a>
+- **2222 that opens "from the front".** Spoken, Sun 20 Dec 2026, 20:16, at 2222's pillow half open on the Pixel 10: *"when I have a cut, like in the 2222, make sure the things unfold from the front so it's easier to see this way."*
+  Today the closed pillow's front face is the middle of the tile, and what opens lies behind it and comes round from the back. Two ways, and each costs something. (1) The seam is at the front: the two flaps open toward him, and the back
+  face is the middle of the tile. Then he looks into the pillow as it opens, and for the tile to end as the Pattern the closed figure has to wear the print's mirror image; in the Quotient nobody sees that, and the Jets and the Clocks would run the other way round on it. (2) The
+  pillow turns its seam to the front, opens, and the flat tile turns over on its way to the pattern: the print is right on both, with a half turn more, when two days later he asked oo for *"less rotation in the end"* (22 Dec, 12:02). Nothing is built. Which, is his to say.
+- **At infinity itself, on Riemann's sphere, when the zoom has no end.** He answered on Mon 21 Dec, 12:50, that there one zooms on without end. The nearer to infinity, the smaller the pieces, and at the point itself they get finer faster than the zoom opens them: what is really there is one even tone, at any zoom. The other picture is not
+  the geometry's: the pattern is exchanged, unseen, for a coarser copy of itself each time the zoom has grown by a whole step, so that infinity looks the same at every zoom, as a hyperbolic disc's rim does. Which of the two, is his to say; the plan without it is `QUEUE.md`, item 39.
+- **A surface that opens with the scissors on: bare, or in the Quotient.** Since Tue 22 Dec 2026 every surface that opens into a tile wears its print in the Surface, and with no print chosen that is the Quotient (his note of 12:55, *"it should show the fan as the default"*). Under the scissors the page's bare figure stands, for the cuts are made on it, with the Pebbles in the small pane by an earlier word of his. So `××`, `2∗22`, `∗2222` and others that open with the scissors on are bare from a link. Whether the print should win there is his to say.
+- **Is Plain kept for the next surface?** The same note asks that the print stay from surface to surface, and a chosen print does. Plain is no print but the lack of one, and the next surface comes in the Quotient.
+- **The zoom after a right click on a mark.** The mark comes to the middle at a zoom of 1, as its row in the lists and Reload do. From a picture at 60 times that leaves the zoom. Stay, or go? And should another view, under 16 times too, open on what stood in the middle of the picture (fs-40 of [the faults found](docs/reports/fixes-that-wait/found-while-simplifying.md))?
+- **Where Lee's triangle is offered.** Mercator's strip is in the short list of a ball's views, Lee's triangle on the view's card alone.
+
 ## How this was counted
 
 - The notes are his spoken ones of 2 to 11 Dec 2026: 476 of feedback on his pages, 17 set aside (another page,

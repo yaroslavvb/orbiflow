@@ -472,23 +472,9 @@ is cheapest in WebKit. And those pops are false ones: nothing on a surface that 
 **Done when** both cases count, the false ones do not, the causes have a "not known", and a turn of the Surface on the Pixel 9 loses no
 more pictures with the meter's looks than without them.
 
-### 25. The Weave, the Kagome and the mirror lines go up to infinity on Riemann's sphere
+### 25. The Kagome goes up to infinity on Riemann's sphere
 
-With infinity before the eye the Clocks and the Scrolls go right up to it since Sun 13 Dec 2026 (the entry of Sat 12 Dec,
-21:57, in `REQUESTS.md`); the Chain, the Commas, the Pebbles and the Jets fade there. What is drawn line by line does
-neither: the Weave, the Kagome, and the mirror lines, the dashed lines and the marks over the Clocks and the Scrolls.
-- At the zoom 1 they end in a gray hourglass. Every line runs to infinity with the same width, and the Weave has dark
-  wedges beside it.
-- At the zoom 8 the lines that go across are missing, where the tiles are still some 20 pixels wide.
-
-Why: lines are asked for only within `euclidViewRadius`, about 9.5 units of the plane's middle (`linesOf` in
-`src/page-scene.js`, `linesWeaveEuclid` in `src/euclid-prints.js`, `traceLineInto` in `src/euclid-draw.js`). At the zoom 1 they
-would be needed to about 27 units, and to 76 at the zoom 8. The crossings grow with the square of that, so each pixel has to
-ask for its point of the plane, as it does for the scrolls (`src/clocks-ball-gl.js`) and for the Chain (`src/domain-gl.js`).
-
-**Done when** the light of all of them, in rings round infinity, is even on every wallpaper at the zooms 0.35 to 8, with the
-marks on and off, as the Clocks' section of `tools/check.mjs` asks of the scrolls ("as strong round the far point as
-anywhere"), and a frame of it fits its time on the iPad.
+The Weave, the mirrors' lines, the dashes and the marks go all the way since Tue 22 Dec 2026 (`REQUESTS.md`, Hub #522): each pixel asks for its point of the plane, `src/flat-law.js` and `src/flat-marks.js`. The Kagome, which only an address opens there, still has the hole on every group but 2222. Its light, in rings round infinity, is to be even on every wallpaper at the zooms 0.35 to 8, as the check of the others asks.
 
 ### 26. The first turn after a switch is not warm in two places
 
@@ -894,6 +880,30 @@ The second group is small, and for whoever works there next:
 - **`npm test` in the root counts the probes and the helpers of `mini/test/` as tests that pass.**
 
 Done when each is mended, or taken off with a word on why it may stay. The first two come first.
+
+### 39. The zoom without end on Riemann's sphere
+
+His notes of Fri 18 Dec 2026, 10:02 (*"nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere"*) and Mon 21 Dec, 12:50 (`n-1218-100234`): *"The infinite zoom should be point-dependent, so on the Riemann sphere I should be able to keep zooming in infinitely. But on a flat wallpaper group, it doesn't make sense to zoom beyond a certain point, so establish reasonable limits."* Since Tue 22 Dec every print goes on to infinity there (`flat-law.js`), so the way is open.
+
+What he will see: one can zoom until one piece of the surface fills the picture's height, wherever the pointer is. On the ball that is at a zoom of 1.6 opposite infinity, 52 at 174 px from it, 7,000 at 15 px, and never at infinity itself. In the flat plane every place is alike: about today's end, 8. In order:
+
+1. **The end by the place.** One pure function, the zoom at which a piece at a place is as high as the picture (never under 8), asked with the pointer's place; the four clamps of today (`page-ask.js`, `chart-common.js`, `disc.js`, `page-address.js`) become one. About 80 lines, and it needs no new arithmetic up to a zoom of 1,000, which is every place more than 40 px from infinity.
+2. **Numbers without an end.** Near infinity the painters are told the place under the picture's middle by its inverse, the pattern's phase there worked out in doubles on the CPU, and a pixel's offset alone (the trick of `hyp-deep-zoom.js`, for the flat plane).
+3. **The seven shaders that draw there** take it: the folding painter, the fluid's display and its shutter, the Ripples, the Clocks' ball, Draw's two, the flat shutter.
+4. **The hand and the clock**: the zoom kept as its logarithm, a drag that turns the ball by px over the radius, Play's pace in px of the screen. This has to follow 2 and 3 at once.
+5. **The meters** and a sweep at zooms of 1, 8, 100, 10⁴ and 10⁸.
+
+Part 1 stands by itself. What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide").
+
+### 40. The Jets' work is uneven from frame to frame
+
+Found on Tue 22 Dec 2026 while the top line was taught to see a late card (`src/card-pace.js`): on `*642` at the iPad's size the Jets' work on the graphics card goes by a cycle of four frames, about 9, 16, 10 and 19 ms on the mini with other work on it, 7 to 13 on `3333`. The Ripples and the Quotient are even. A frame of 16 to 19 ms is late on a card that has 16.7. So the two notes that stand open may have one cause: `n-1219-195809` (Sat 19 Dec, 19:58, 433's Jets turned about a generator on the iPad: *"it was really slow"*, 53 skips in 352 frames) and
+`n-1219-200219` (20:02, ∗632's Jets: *"significant hitches"*). To do: name the passes of each of the four frames (`tools/perf/frame-passes.mjs`), spread them, and see that nothing of the picture changes. And while Play turns the picture an iPad takes the shutter's larger budget (17 and 18 moments a pass, where a finger's drag has 3 to 6: `plan-fluid-render.js`, flowPasses).
+
+### 41. Small ones of 22 December
+
+- On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
+- The prints that stay a picture in the Surface are still soft at a handle's far end: 6 px to a texel on oo, 11 on ooo. One small picture for each hexagon, drawn about its own middle, would give a unit there 250 px on oo (now 120) and 170 on ooo (now 21); or a print at a time drawn as a rule, as the Quotient is.
 
 ## Waits on his word
 

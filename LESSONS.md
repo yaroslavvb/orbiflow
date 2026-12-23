@@ -358,6 +358,7 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   1705 by 1082, and the film with it, 512 px or 832. A number or a still that speaks of one of his screens is taken
   at that screen's size.
 - **Say in the first line what was not tried.** Principle 11 has why.
+- A check of a colour names the ground it means: `orbiflow.shot()` lays the pane on white in both themes, and a check that looked for the theme's ground passed on a page that was all ground. It was seen because the check was run on main first.
 
 ## 3. Measuring motion
 
@@ -569,6 +570,8 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   its width and height) at CSS scale, with `orbiflow.jetsTurn().clock` read beside each, gave the clock at 1.000 of
   the wall and the 6 s period on both builds. The first run had not read the clock. Read it beside every still and
   take the lags on it. On his devices the same reading is each episode's `jetMotion`: `clockMs` against `wallMs`.
+- A pool that gives an entry back while the frame that asked for it is not drawn yet fills it anew before the draw: things go missing and nothing throws. Count what a frame makes on the card: a moving frame should make nothing. (The Quotient at Klein's shape lost 1400 of its 8207 lines so, until Tue 22 Dec 2026.)
+- In WebKit frames on time say nothing of the card. A fence asked in every frame does.
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -914,6 +917,8 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   to draw where the new pieces could not be made. Nothing reached it, and had anything, the holes would have been
   back with every check of the new code green. It went; the tests sweep every flat key, frieze and round family for
   pieces instead.
+- A picture mixed as stored values and one mixed as light are two pictures wherever something is half transparent. The one that moves takes the resting one's numbers, and is turned into light as a whole.
+- A picture of one thing for another place's use (the Pattern drawn for the Surface) is drawn from that place's own view, and everything that knows how the view moved has to be told that nothing did: the exposure, the walk, the frames that a print asks for by itself.
 
 ## 6. Beside other sessions
 
@@ -968,6 +973,7 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   2026). Squash the work in progress before the rebase, so each conflict is met once; apply your change again
   on the other session's structure and never the other way round; then run your own unit files before
   anything else, for they held the old structure too.
+- The mini went down on Tue 22 Dec 2026, 20:34, with about five of our headless browsers on it and its memory full: the window system had not answered for 129 s. A queue of three heavy jobs was too many beside other sessions. Its limit is two, and Chrome goes elsewhere (his word that evening): the M5 ran the whole unit suite in 105 s. A browser there can make his screen skip, so one job at a time, and the wide runs while nobody is at it.
 
 ## 7. What stayed in the old repository
 
