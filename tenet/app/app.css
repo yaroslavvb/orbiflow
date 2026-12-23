@@ -26,14 +26,13 @@ body { height: 100dvh; padding-top: var(--ss-top, 0px); display: flex; flex-dire
 .more[aria-expanded="true"] { background: var(--c-chip); }
 
 /* the choices */
-.choices { box-sizing: border-box; display: grid; align-content: start; gap: 12px; padding: 14px; overflow: hidden auto; overscroll-behavior: contain;
-  touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; }
+.choices { box-sizing: border-box; display: grid; align-content: start; gap: 12px; padding: 14px 14px 26px; overflow: hidden auto; overscroll-behavior: contain;
+  touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 #app:not(.open) .choices { display: none; }
 .wide .choices { grid-area: 1 / 2; width: 332px; padding-right: max(14px, env(safe-area-inset-right)); }
 #app:not(.wide) .choices { grid-area: 2 / 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
   max-height: calc(50vh - 56px); max-height: calc(50dvh - 51px - max(5px, env(safe-area-inset-bottom)));
-  padding-bottom: 26px; border-radius: 16px 16px 0 0; background: var(--raised);
-  mask-image: linear-gradient(#000 calc(100% - 26px), transparent); animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  border-radius: 16px 16px 0 0; background: var(--raised); animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes rise { from { transform: translateY(100%); } }
 .choices > :first-child { grid-column: 1 / -1; }
 .choices .choice { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 3px 8px; }
@@ -42,24 +41,27 @@ body { height: 100dvh; padding-top: var(--ss-top, 0px); display: flex; flex-dire
 .choices .choicelaw { font-size: 12px; }
 .whynot, .unsettled { grid-area: 1 / 3; padding-right: 8px; color: var(--c-ink); font: 500 12px/16px system-ui, sans-serif; }
 .whynot { justify-self: end; }
-.whynot:empty { display: none; }
 .choices .chips { grid-area: 2 / 1 / 3 / 4; gap: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; }
-.row .slide { flex: 1; }
 .where { width: 20px; height: 20px; margin-left: 8px; fill: none; stroke: var(--c-quiet); stroke-width: 1.8; stroke-linejoin: round; }
-.acts { display: flex; flex-basis: 100%; }
-@media (min-width: 440px) { #app:not(.wide) .acts { display: contents; } }
-.act svg { width: 15px; height: 15px; margin-left: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* what can be done with the jets has a line of its own, and there each thing has its place, whether it is there now or not */
+.choices > :first-child .chips { container-type: inline-size; }
+.acts { display: flex; flex-basis: 100%; --most: 8px; }
+.choices .acts .chip { padding: 0 clamp(4px, (100cqi - 250px) / 8, var(--most)); } /* the four of them fit into the narrow panel */
+.acts > [hidden] { display: inline-flex !important; visibility: hidden; }
+.acts > :last-child { margin-left: auto; }
+@container (min-width: 840px) { .acts { flex: 1; } }
+.act svg, .whole svg { width: 15px; height: 15px; margin-left: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* a chip here is a name; the chosen one stands on a soft ground */
-.choices .chip, .jetcard .chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+.choices .chip, .jetcard .chip, .whole { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 32px; padding: 0 8px; border: 2px solid transparent; background: none; background-clip: padding-box;
   color: var(--c-ink); font-size: 13.5px; text-decoration: none; white-space: nowrap; }
 .choices .act { justify-content: start; }
 .choices .chip[aria-pressed="true"] { background-color: var(--chosen); color: #fff; }
 .choices .chip[aria-disabled="true"] { opacity: 0.38; }
 [hidden] { display: none !important; }
-.slide { min-width: 0; height: 32px; }
+.slide { height: 32px; }
 .link { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0 12px; user-select: text; -webkit-user-select: text;
   border: 1px solid var(--c-line); border-radius: 10px; background: var(--ground); color: var(--c-ink); font: 16px/1 system-ui, sans-serif; }
 .foot { position: relative; }
@@ -67,6 +69,7 @@ body { height: 100dvh; padding-top: var(--ss-top, 0px); display: flex; flex-dire
 /* the chosen jet's card */
 .jetcard { position: absolute; left: 0; top: 0; z-index: 1; padding: 5px; border-radius: 16px; background: var(--raised); transition: opacity 0.12s; }
 .jetcard.aside { opacity: 0; pointer-events: none; }
+.whole { position: absolute; right: 8px; top: 8px; z-index: 1; border-color: transparent; border-radius: 999px; background-color: var(--raised); font-variant-numeric: tabular-nums; }
 .jetcard .row { flex-wrap: nowrap; justify-content: space-between; }
 .oneof { display: flex; }
 .one { position: relative; display: block; }
@@ -80,7 +83,7 @@ body { height: 100dvh; padding-top: var(--ss-top, 0px); display: flex; flex-dire
 .bin { width: 34px; height: 34px; border-radius: 50%; }
 .bin svg { width: 19px; height: 19px; }
 
-.choices .chip:focus-visible, .jetcard .chip:focus-visible, .one input:focus-visible + span, .dock .deckkey:focus-visible, .bin:focus-visible {
+.choices .chip:focus-visible, .jetcard .chip:focus-visible, .whole:focus-visible, .one input:focus-visible + span, .dock .deckkey:focus-visible, .bin:focus-visible {
   outline: 2px solid var(--c-on); outline-offset: -2px; border-radius: 999px; }
 @media (hover: hover) {
   .choices .chip:hover, .jetcard .chip:hover, .one input:hover + .chip { border-color: transparent; background-color: var(--c-chip); }
@@ -91,9 +94,11 @@ body { height: 100dvh; padding-top: var(--ss-top, 0px); display: flex; flex-dire
 /* for a finger: every target is 44 px high, and what is seen of it is smaller */
 @media (pointer: coarse) {
   .choicename { padding-left: 12px; }
-  .choices .chip, .jetcard .chip { min-height: 44px; border-width: 5px 1px; padding: 0 11px; font-size: 14.5px; }
+  .choices .chip, .jetcard .chip, .whole { min-height: 44px; border-width: 5px 1px; padding: 0 11px; font-size: 14.5px; }
   .choices { gap: 6px; }
   .choices .choice { gap: 0 8px; }
+  .acts { --most: 11px; }
+  @container (min-width: 330px) and (max-width: 440px) { .choices [data-preset] { padding: 0 clamp(5px, (100cqi - 275px) / 14, 11px); } } /* they fit on one line of a phone */
   .slide { height: 44px; }
   .ink { width: 44px; height: 44px; }
   .ink::before { width: 23px; height: 23px; }

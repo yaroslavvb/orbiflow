@@ -20,10 +20,13 @@ function columns(kind, s) {
   return [...count].map(([k, many]) => [+k, many]).sort((a, b) => b[1] - a[1]);
 }
 
-test('no two discs ever overlap, whatever their colour, and none leaves the box', () => {
-  for (const s of steps) assert.ok(nearest(x, M * s) >= 2, `slice ${s}: ${nearest(x, M * s)}`);
-  for (const s of steps.slice(1)) assert.ok(nearest(film.at(((s - 0.5) * T) / S)) > 1.9, `between ${s - 1} and ${s}`);
-  for (let i = 0; i < x.length; i++) assert.ok(Math.abs(x[i]) <= film.half[i & 1] - r + 1e-12);
+test('no two discs ever overlap, whatever their colour, and none leaves the box: also in the pictures between two slices', () => {
+  const p = new Float64Array(M), parts = 9;
+  for (let k = 0; k <= parts * S; k++) {
+    film.at((k * T) / (parts * S), p);
+    assert.ok(nearest(p) >= 2, `at ${k / parts} slices: ${nearest(p)}`);
+    p.forEach((v, i) => assert.ok(Math.abs(v) <= film.half[i & 1] - r, `at ${k / parts} slices: ${v}`));
+  }
 });
 
 test('the forward ones begin as ▶ on the left, the backward ones end as ◀ on the right', () => {

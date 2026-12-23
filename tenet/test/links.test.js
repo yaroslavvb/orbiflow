@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flowAt, solve } from '../engine/vortex.js';
-import { CHOICES, INK_IDS, PRESETS, STIRS_MOST, T, filmChoice, filmKey, fresh, fromLink, jet, real, settle, stir, toLink } from '../stage/model.js';
+import { CHOICES, INK_IDS, PRESETS, STIRS_MOST, T, ZOOM_MOST, filmChoice, filmKey, fresh, fromLink, jet, real, settle, stir, toLink, view } from '../stage/model.js';
 
 /** What a state shows, without the numbers its jets and stirs are called by. */
 const shown = ({ jets, stirs, ...rest }) => ({ ...rest, jets: jets.map(({ id, ...j }) => j), stirs: stirs.map(({ id, ...s }) => s) });
@@ -52,6 +52,10 @@ test('jets that were moved, aimed, flipped, added and taken away go through', ()
   const star = fresh('star', { preset: '' }), was = filmKey(star);
   star.jets[2].time = -1;
   assert.match(toLink(star), /^j=/); assert.notEqual(filmKey(trip(star)), was);
+  // at the side of a very wide window, and turned round ten times
+  const far = fresh('star', { preset: '' });
+  Object.assign(far.jets[0], { x: 3.94, angle: 3701.4 * Math.PI / 180 }); far.jets.forEach(settle);
+  assert.equal(trip(far).jets[0].x, 3.94); assert.equal(filmKey(trip(far)), filmKey(far)); assert.match(toLink(far), /^j=3\.94,[^,]*,3701\.4,/);
 });
 
 test('a picture that he emptied stays empty', () => {
@@ -59,7 +63,7 @@ test('a picture that he emptied stays empty', () => {
   assert.equal(fromLink('#j=rubbish').preset, 'star');
 });
 
-test('stirs, the block of time, the moment and the way it plays go through', () => {
+test('stirs, the block of time, the moment, the way it plays and the part that is looked at go through', () => {
   const rnd = random(9);
   for (let k = 0; k < 40; k++) {
     const s = fresh(IDS[k % IDS.length]);
@@ -67,6 +71,7 @@ test('stirs, the block of time, the moment and the way it plays go through', () 
     if (k % 2) Object.assign(s, { block: true, cut: 2 * rnd() - 1 });
     if (k % 3) s.at = T * rnd();
     if (k % 5 === 0) s.dir = -1;
+    if (k % 4 === 0) s.view = view({ x: 3 * rnd() - 1.5, y: 3 * rnd() - 1.5, zoom: 1.001 + (ZOOM_MOST - 1.001) * rnd() }); // as the stage leaves it
     assert.equal(filmKey(trip(s)), filmKey(s));
   }
   for (const s of [fresh('pair', { block: true, cut: 0 }), fresh('pair', { at: 0 }), fresh('pair', { at: T })]) trip(s);
@@ -83,11 +88,12 @@ function sound(state, text) {
   for (const j of state.jets) {
     assert.ok(Number.isFinite(j.angle), say);
     one(j.time, [1, -1, 0]); one(j.ink, INK_IDS); one(j.rounds, [1, 2, 3, 4, 5, 6]);
-    among(j.x, -3, 3); among(j.y, -3, 3); among(j.phase, 0, 1); among(j.blow, 0.1, 3); among(j.speed, 0.2, 2);
+    among(j.x, -9, 9); among(j.y, -9, 9); among(j.phase, 0, 1); among(j.blow, 0.1, 3); among(j.speed, 0.2, 2);
   }
-  for (const s of state.stirs) { among(s.x, -3, 3); among(s.y, -3, 3); among(s.at, 0, T); among(s.turn, -6, 6); }
+  for (const s of state.stirs) { among(s.x, -9, 9); among(s.y, -9, 9); among(s.at, 0, T); among(s.turn, -6, 6); }
   if (state.at != null) among(state.at, 0, T);
   if (state.block) among(state.cut, -3, 3);
+  if ('view' in state) { among(state.view.zoom, 1.001, ZOOM_MOST); among(state.view.x, -9, 9); among(state.view.y, -9, 9); }
   one(state.dir, [1, -1]); assert.equal(toLink(fromLink(toLink(state))), toLink(state), say);
 }
 /** Has it a film with nothing but numbers in it? After one sweep, which is enough to see it. */
@@ -97,7 +103,7 @@ function films(state) {
 }
 
 test('rubbish in a link does no harm', () => {
-  const rnd = random(21), pick = (a) => a[Math.floor(a.length * rnd())], keys = ['p', 'j', 'medium', 'feel', 'wrap', 'cue', 'meet', 'stir', 'dir', 'block', 't', 'x', ''];
+  const rnd = random(21), pick = (a) => a[Math.floor(a.length * rnd())], keys = ['p', 'j', 'medium', 'feel', 'wrap', 'cue', 'meet', 'stir', 'dir', 'block', 't', 'view', 'x', ''];
   const words = ['star', 'water', 'honey', 'gas', 'ideal', 'loop', 'take', 'both', 'none', 'f', 'b', 't', 'azure', 'NaN', 'Infinity', '-Infinity', 'null', 'undefined', '1e9', '-1e9',
     '0', '-0', '.', '-', '', ' ', '%', '%zz', '%00', '%F0%9F%8C%80', '<b>', '"', '\\', '\n', '77', '-45', '0x1f', '3.7', '1,2', '1e40', '\u0000', '\ud800'];
   const some = (most, make, glue) => Array.from({ length: Math.floor(most) }, make).join(glue);

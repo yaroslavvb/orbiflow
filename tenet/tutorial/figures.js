@@ -6,7 +6,7 @@
 // (posters.mjs), at the moment where its film will go on. A figure has a state and a clock of its own and is a source
 // for the controls beside it (../stage/controls.js), so they work before the stage has come: they call it.
 import { createStage } from '../stage/stage.js';
-import { choiceRow, deck } from '../stage/controls.js';
+import { choiceRow, deck, scrubOn } from '../stage/controls.js';
 import { makeWorker } from '../stage/make-worker.js';
 import { T, real, toLink } from '../stage/model.js';
 import { FILMS, MEETINGS, STRIPS, stripFile } from './films.js';
@@ -36,19 +36,20 @@ const BLANK = { block: false, cut: undefined, at: undefined, dir: 1, stirs: [] }
 const figs = [];
 let stage = null, broken = false; // broken: there is no WebGL 2 here, and the made pictures stay
 let holder = null, here = false;  // the figure that has the stage, and whether its own film is on it yet
-let asked = 0, waits = null;      // from when it may be shown there; what to do then: { act, after } so many pictures more
+let asked = 0, lost = false;      // from when it may be shown there; whether the graphics chip is gone
 
 function lend(fig) {
   if (holder === fig || broken) return;
   const last = holder, state = structuredClone(fig.state), old = stage;
   last?.part();
-  holder = fig; here = false; asked = Infinity; waits = null;
+  holder = fig; here = false; asked = Infinity;
   if (!stage && !build(state)) return;
   fig.lens.append(stage.el);
+  stage.el.inert = fig.fixed;
   if (old) {
     stage.el.classList.remove('here');
     stage.pause();
-    stage.set({ ...BLANK, ...state }, { keepTime: false });
+    stage.set({ ...BLANK, ...state }, { keepTime: false, unseen: true });
   }
   stage.seek(fig.now);
   requestAnimationFrame(() => { asked = performance.now(); });
@@ -67,16 +68,15 @@ function build(state) {
   stage.on(heard);
   // when a phone takes the graphics chip away the picture beneath stands in, until the stage has it back
   const ink = stage.el.querySelector('canvas');
-  ink.addEventListener('webglcontextlost', () => { here = false; asked = Infinity; stage.el.classList.remove('here'); });
-  ink.addEventListener('webglcontextrestored', () => { asked = performance.now(); });
+  ink.addEventListener('webglcontextlost', () => { here = false; lost = true; stage.el.classList.remove('here'); });
+  ink.addEventListener('webglcontextrestored', () => { lost = false; });
   return true;
 }
 
 /** What the stage tells goes to the figure that has it. It is shown when that figure's film is on it. */
 function heard(kind) {
-  if (kind === 'time' && performance.now() > asked && !stage.solving) {
-    if (!here) { here = true; stage.el.classList.add('here'); if (holder.wants) stage.play(); }
-    if (waits && waits.after-- <= 0) { const { act } = waits; waits = null; act(); }
+  if (kind === 'time' && !here && !lost && performance.now() > asked && !stage.solving) {
+    here = true; stage.el.classList.add('here'); watch(); holder.tell('film');
   }
   holder.tell(kind);
 }
@@ -97,7 +97,10 @@ function look() {
   }
   // not lent to every figure that is scrolled past, only to one that is still the best a moment later
   if (best && best !== holder) { if (best === next || !stage) lend(best); else { next = best; later(); } }
-  if (!here) return;
+  if (here) watch();
+}
+/** A film runs only while some of it is in view. */
+function watch() {
   const on = seen(holder).part > 0;
   if (!on && stage.playing) stage.pause(); else if (on && holder.wants && !stage.playing) stage.play();
 }
@@ -114,18 +117,19 @@ function live(el, id) {
   frame.style.setProperty('--wide', (shape[0] * wide) / high); frame.style.setProperty('--tall', (shape[1] * wide) / high);
 
   const fig = {
-    id, el, frame, lens, wants: !calm,
+    id, el, frame, lens, wants: !calm, fixed: !!film.fixed,
     get state() { return holder === fig ? stage.state : own; },
     get now() { return holder === fig && here ? stage.now : time; },
     get playing() { return holder === fig && fig.wants; },
+    get way() { return holder === fig && here ? stage.way : fig.state.dir; },
+    get verdict() { return holder === fig && here ? stage.verdict : null; },
     on(f) { listeners.add(f); return () => listeners.delete(f); },
     tell(kind) { for (const f of listeners) f(kind, fig); },
     set(patch) { if (holder === fig) stage.set(patch); else { Object.assign(own, patch); lend(fig); fig.tell('state'); } },
     play() { fig.wants = true; lend(fig); if (here) stage.play(); fig.tell('play'); },
     pause() { fig.wants = false; if (holder === fig) stage.pause(); fig.tell('play'); },
-    seek(t) { time = t; if (holder === fig) stage.seek(t); else lend(fig); fig.tell('time'); },
-    /** Do something with the film when it is on the stage: now, or after a few more pictures. */
-    when(act, after = 0) { lend(fig); if (here && !stage.solving && !after) act(); else waits = { act, after }; },
+    goOn() { fig.wants = true; if (holder === fig) fig.play(); }, // the hand that held the film lets go: the stage stays where it is by now
+    seek(t) { if (broken) return; time = t; if (holder === fig) stage.seek(t); else { fig.wants = false; lend(fig); } fig.tell('time'); }, // he looks for a moment: it stays there
     /** The stage goes elsewhere: keep the state, the moment and the last picture. */
     part() {
       own = structuredClone(stage.state); delete own.at;
@@ -146,22 +150,20 @@ function live(el, id) {
   frame.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; if (!onJet(e)) e.stopPropagation(); }, true);
   frame.addEventListener('click', (e) => {
     if (onJet(e) || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) return;
-    const away = holder !== fig, curl = e.target.closest('.stage:not(.still) .stir');
+    const away = holder !== fig || !here, curl = e.target.closest('.stage:not(.still) .stir');
     const box = lens.getBoundingClientRect(), at = [e.clientX - box.left, e.clientY - box.top];
     lend(fig);
     if (!stage) return;
-    const jet = away && stage.state.jets.find((j) => { // on the still picture the jets are only drawn
-      const [x, y] = stage.toPx(j.x - 0.09 * Math.cos(j.angle), j.y - 0.09 * Math.sin(j.angle));
-      return Math.hypot(x - at[0], y - at[1]) < 26;
-    });
-    if (jet) stage.flip(jet.id);
+    const far = (j) => { const [x, y] = stage.toPx(j.x - 0.09 * Math.cos(j.angle), j.y - 0.09 * Math.sin(j.angle)); return Math.hypot(x - at[0], y - at[1]); };
+    const jet = away && !fig.fixed && stage.state.jets.reduce((a, b) => (far(b) < far(a) ? b : a)); // on the still picture the jets are only drawn
+    if (jet && far(jet) < 26) stage.flip(jet.id);
     else if (film.stirs) curl ? stage.unstir(+curl.dataset.stir) : stage.stir(...stage.toPlane(...at));
     else if (fig.playing && !away) fig.pause();
     else fig.play();
   });
 
-  const link = make('a', 'fig-open', {}, 'Open in the app'), aim = () => { link.href = `play/#${toLink(fig.state)}`; };
-  fig.on((kind) => { if (kind !== 'time') aim(); });
+  const link = make('a', 'fig-open', {}, 'Open in the app'), aim = () => { link.href = `play/#${toLink({ ...fig.state, at: fig.wants ? undefined : fig.now })}`; };
+  fig.on((kind) => { if (kind !== 'time' || !fig.wants) aim(); }); // where he paused it, the app opens it
   aim();
   figs.push(fig);
   const rows = (film.rows ?? []).map((key) => choiceRow(fig, key));
@@ -196,9 +198,9 @@ const EXTRA = {
   catch: (fig) => fig.el.append(strip('catch')),
   /** The same choice as in the app, but of the jets: how the two kinds stand to each other. */
   meet(fig) {
-    const chips = Object.entries(MEETINGS).map(([id, [name, jets]]) => {
+    const chips = Object.entries(MEETINGS).map(([id, [name, jets, preset]]) => {
       const b = make('button', 'chip', { type: 'button' }, name);
-      b.onclick = () => { show(id); fig.set({ jets: jets(), stirs: [], preset: '' }); if (!calm) fig.play(); };
+      b.onclick = () => { show(id); fig.set({ jets: jets(), stirs: [], preset }); if (!calm) fig.play(); };
       return [id, b];
     });
     const show = (id) => { for (const [one, b] of chips) b.setAttribute('aria-pressed', one === id); };
@@ -220,16 +222,11 @@ const EXTRA = {
     const box = make('div', 'fig-block', { 'aria-label': 'The whole film: space across, time upward' }, take, loop, clock);
     fig.frame.append(make('i', 'cut')); fig.body.append(box);
     const show = () => {
-      if (!(holder === fig && stage.solving)) loop.classList.toggle('gone', real(fig.state, 'wrap') !== 'loop');
+      if (!(holder === fig && (!here || stage.solving))) loop.classList.toggle('gone', real(fig.state, 'wrap') !== 'loop');
       clock.style.bottom = `${(100 * fig.now) / T}%`; clock.classList.toggle('high', fig.now > T - 0.5);
       text.textContent = `${fig.now.toFixed(1)} s`;
     };
-    const seek = (e) => {
-      const { top, height } = box.getBoundingClientRect();
-      fig.seek(Math.min(T, Math.max(0, T * (1 - (e.clientY - top) / height))));
-    };
-    box.onclick = seek; box.onpointermove = (e) => { if (e.pointerType === 'mouse' && e.buttons & 1) seek(e); };
-    fig.on(show); show();
+    scrubOn(box, fig); fig.on(show); show();
   },
 };
 
@@ -247,5 +244,7 @@ for (const el of document.querySelectorAll('figure[data-fig]')) {
     if (caption) el.append(caption);
   }
 }
+// in the frame of another site a way out opens beside it, for many a page will not be shown in a frame
+if (parent !== window) for (const a of document.links) if (a.host !== location.host) a.target = '_blank';
 for (const kind of ['scroll', 'resize', 'load']) addEventListener(kind, later, { passive: true });
 look();

@@ -12,6 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LIP, MEDIA, flowAt, rounds, sliceOf, solve } from '../engine/vortex.js';
 import { PRESETS, T, filmChoice, filmKey, fresh, why } from '../stage/model.js';
+import { filmmaker } from '../stage/solver.js';
 import { checkOnVortex, spectral } from './spectral.mjs';
 
 const OUT = fileURLToPath(new URL('./numbers.json', import.meta.url));
@@ -168,16 +169,45 @@ export function mouths(jets, { K, ...setup }, every = 0.15) {
   }
   return out;
 }
+/** How far the blobs of a draft are from those of the film that takes its place. In a loop a draft lets a blob go half a step sooner or later
+ *  than the film: such faint ones are left out. */
+function under(draft, film) {
+  const all = slices(draft), most = Math.max(...all.map((m) => Math.max(...[...sliceOf(draft, m).blobs].filter((_, i) => i % 4 === 2).map(Math.abs))));
+  return parted(draft, film, all.map((m) => [m, 2 * m]), [1, -1], 0.005 * most);
+}
 const drafts = () => each((s) => {
   const film = solve(s.jets, filmChoice(s)), draft = solve(s.jets, filmChoice(s, true)), { K, loop } = draft.setup, FOR = 2 * K / T; // ink is followed for 2 s
   const ink = mouths(s.jets, draft.setup).map(({ dir, at, m }) => {
     const n = loop ? m + dir * FOR : Math.min(K, Math.max(0, m + dir * FOR)), p = carry(draft, at, m, n), q = carry(film, at, 2 * m, 2 * n);
     return Math.hypot(p[0] - q[0], p[1] - q[1]);
   });
-  // in a loop a draft lets a blob go half a step sooner or later than the film: such faint ones are left out
-  const most = Math.max(...slices(draft).map((m) => Math.max(...[...sliceOf(draft, m).blobs].filter((_, i) => i % 4 === 2).map(Math.abs)))), blobs = parted(draft, film, slices(draft).map((m) => [m, 2 * m]), [1, -1], 0.005 * most);
+  const blobs = under(draft, film);
   return { blobs: { mean: places(blobs.mean, 4), most: places(blobs.most, 4) }, ink: { median: places(median(ink), 4), most: places(Math.max(...ink), 4) } };
 });
+
+// ---- hasty: what the page shows first is a draft that was sought for only a moment. How often had it to be blurred where the whole film is not,
+// and how often is it another film, more than a tenth of a jet's width from the one that takes its place?
+const hasty = () => {
+  const all = READY.flatMap((id) => FLUIDS.map(([medium, wrap]) => fresh(id, { medium, wrap }))).filter((s) => !why(s, 'wrap', s.wrap)).map((s) => {
+    const make = filmmaker(), draft = make(s.jets, { ...filmChoice(s, true), quick: true }), film = make(s.jets, filmChoice(s));
+    return { blurred: draft.blur > film.blur, another: under(draft, film).mean > LIP / 5 };
+  });
+  return { of: all.length, blurred: all.filter((f) => f.blurred).length, another: all.filter((f) => f.another).length };
+};
+
+// ---- fluids: how far the two kinds turn each other's ink aside in each fluid: how far it is, on the mean over the first five seconds of its
+// way, from where it would be without the other kind, in widths of a jet
+const aside = (s) => {
+  const choice = filmChoice(s, true), film = solve(s.jets, choice), { K, loop } = film.setup, gaps = [];
+  const alone = Object.fromEntries([1, -1].map((dir) => [dir, solve(s.jets.filter((j) => j.time !== -dir).map((j) => ({ ...j, time: dir })), choice)]));
+  for (const { dir, at, m } of mouths(s.jets, film.setup)) {
+    for (let p = at, q = at, k = m, left = Math.round(2.5 * K / T); left && (loop || (k + 2 * dir >= 0 && k + 2 * dir <= K)); left--, k += 2 * dir) {
+      p = carry(film, p, k, k + 2 * dir); q = carry(alone[dir], q, k, k + 2 * dir); gaps.push(Math.hypot(p[0] - q[0], p[1] - q[1]));
+    }
+  }
+  return places(mean(gaps) / (2 * LIP), 2);
+};
+const fluids = () => each((s) => Object.fromEntries(Object.keys(MEDIA).map((medium) => [medium, aside({ ...s, medium })])));
 
 // ---- nudge: how fast a small difference grows. One side alone, so that nothing is solved for: it is only marched.
 const NUDGE = 1e-5; // well above the last digit of the film's table
@@ -395,7 +425,7 @@ function speed() {
 export const PARTS = {
   'settle.sweeps': sweeps, 'settle.others': others, 'settle.star': () => curve('star'), 'settle.pair': () => curve('pair'), 'settle.mill': () => curve('mill'),
   'odds.of': () => OF, 'odds.water.take': () => odds('water', false), 'odds.water.loop': () => odds('water', true), 'odds.ideal.take': () => odds('ideal', false), 'odds.plain.water.take': () => plainly('water', false), 'odds.plain.water.loop': () => plainly('water', true), 'odds.plain.ideal.take': () => plainly('ideal', false),
-  moved, area, draft: drafts,
+  moved, area, draft: drafts, hasty, fluids,
   'nudge.about': () => ({ by: NUDGE, of: 20, seconds: [1, 2, 3, 4, 5, 6] }), 'nudge.water': () => grown('water'), 'nudge.ideal': () => grown('ideal'),
   'nudge.every.water': () => grown('water', true), 'nudge.every.ideal': () => grown('ideal', true),
   bits, stir, still, ...Object.fromEntries(READY.map((id) => [`several.${id}`, () => several(fresh(id))])), flip, symmetry,

@@ -93,6 +93,23 @@ test('where making a film ready takes three times as long as it should, a pictur
   }
 });
 
+test('a film comes within seconds on the slowest chip', () => {
+  for (const [fixed, full, dear, most] of [[10, 200, 20, 3.5], [40, 900, 40, 6], [200, 5000, 40, 14]]) { // that is up to twenty, five and one pictures a second
+    const { play } = stage({ fixed, full, dear }); play(60);
+    const seen = play(60, { film: 70 }), each = seen.ms / 1000 / seen.films;
+    assert.ok(each < most, `${each} s for a film at ${full} ms a picture`);
+  }
+});
+
+test('a few late pictures while films come are forgotten a second later', () => {
+  for (const coarse of [false, true]) {
+    const { chip, play } = stage({ coarse, full: 9, dear: 2 }); play(100); const before = play(300, { film: 22, hand: true });
+    let hits = 6; chip.knock = () => hits-- > 0; play(60, { film: 22, hand: true });
+    const then = play(300, { film: 22, hand: true });
+    assert.ok(then.films > 0.75 * before.films, `${before.films} films, and then ${then.films}`); assert.ok(then.late <= 4, `${then.late}`);
+  }
+});
+
 test('after a drag the ink grows fine again by steps too small to see, or at once where nothing moves', () => {
   const { pace, play } = stage({ full: 8 }); play(100); pace.lighten(); assert.ok(pace.fine < pace.scale);
   play(30, { hand: true, film: 15 }); const { least } = play(120); assert.ok(least < 1); assert.equal(pace.fine, pace.scale);

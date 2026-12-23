@@ -70,7 +70,7 @@ export function settleChart() {
   const lines = LINES.map(([id, name, stroke]) => ({ name, stroke: colour(stroke), a: until(all[id].mixed) })), most = Math.max(...lines.map(({ a }) => a.length));
   lines.push({ name: `${LINES.find(([id]) => id === UNMIXED)[1]}, unmixed`, stroke: 'var(--muted)', a: all[UNMIXED].plain.slice(0, most), quiet: true });
   const rows = [['Sweep', ...lines.map(({ name }) => name)], ...Array.from({ length: most }, (_, i) => [i + 1, ...lines.map(({ a }) => (i in a ? say(a[i]) : ''))])];
-  return chart(`Sweeps until the film changes by less than ${ENOUGH}: ${lines.map(({ name, a, quiet }) => `${name} ${quiet ? 'never' : a.length}`).join(', ')}`, rows, (picture, w) => {
+  return chart(`Sweeps until the film changes by less than ${ENOUGH}: ${lines.map(({ name, a, quiet }) => `${name} ${quiet ? `not in ${a.length}` : a.length}`).join(', ')}`, rows, (picture, w) => {
     const L = 36, R = w - 58, top = 24, B = top + clamp(w * 0.34, 170, 250), low = 4; // from 1 down to 10⁻⁴
     const x = (n) => L + ((R - L) * (n - 1)) / (most - 1), y = (v) => top + ((B - top) * clamp(-Math.log10(v), 0, low)) / low;
     for (let d = 0; d <= low; d++) picture.append(line(L, y(10 ** -d), R, y(10 ** -d), d === low ? 'axis' : 'grid'), text(L - 7, y(10 ** -d) + 4, d ? `10⁻${high(d)}` : '1', 'quiet', 'end'));

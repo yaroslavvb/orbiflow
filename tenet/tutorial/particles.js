@@ -12,6 +12,8 @@
 // browser rounds alike: a sine or a power may differ in its last digit, and then so would the film.
 //
 // solveParticles() has no DOM and no clock; particles() is the figure, a source for the deck (../stage/controls.js).
+import { createBeat } from '../stage/beat.js';
+import { scrubOn } from '../stage/controls.js';
 import { T } from '../stage/model.js';
 
 const HALF = [1, 0.575], CELLS = [8, 5], Q = Math.sqrt(3) / 2;
@@ -19,8 +21,9 @@ const HALF = [1, 0.575], CELLS = [8, 5], Q = Math.sqrt(3) / 2;
 const WIND = 0.36, FORGETS = 0.8, RISES = 1;
 /** The last seconds in which the winds part round the place where the other kind is about to stand packed. */
 const PARTS = 1.2;
-/** How near two centres may come, in diameters: a little more than one, for a picture may fall between two slices. */
-const ROOM = 1.06, LEAST = 1.04;
+/** How near two centres may come, in diameters, and a centre to a wall, in radii: a little more than one, for a picture may fall between
+ *  two slices, where the curve through them swings out a little. */
+const ROOM = 1.1, LEAST = 1.08, WALL = 1.2;
 
 const clamp = (v, h) => (v > h ? h : v < -h ? -h : v), smooth = (g) => (g <= 0 ? 0 : g * g * (3 - 2 * g));
 /** Numbers about 0, spread by 1 and nearly normal: eight throws added up (mulberry32). */
@@ -32,7 +35,7 @@ function dice(seed) {
 /** The film of two times `n` discs. `x` holds x and y of the forward ones and then of the backward ones, slice after slice;
  *  `alone` the same for the paths of the winds. `seeds` are the winds of ▶ and of ◀. */
 export function solveParticles({ rows = 12, r = 0.03, slices: S = 120, rounds = 40, seeds = [10, 110] } = {}) {
-  const n = (rows * (rows + 1)) / 2, N = 2 * n, M = 2 * N, dt = T / S, hx = HALF[0] - r, hy = HALF[1] - r, pitch = 2.16 * r;
+  const n = (rows * (rows + 1)) / 2, N = 2 * n, M = 2 * N, dt = T / S, hx = HALF[0] - WALL * r, hy = HALF[1] - WALL * r, pitch = 2.22 * r;
   const tidy = new Float64Array(N), inner = ((rows - 1) * pitch) / (2 * Math.sqrt(3)), mid = -0.84 + inner; // the circle inside the triangle, and its centre
   for (let c = 0, k = 0; c < rows; c++) for (let j = 0; j < rows - c; j++) { tidy[k++] = -0.84 + c * pitch * Q; tidy[k++] = (j - (rows - c - 1) / 2) * pitch; }
 
@@ -152,7 +155,8 @@ export function particles() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, listeners = new Set(), state = { dir: 1 };
   const canvas = make('canvas', '', { role: 'img', 'aria-label': 'Red and blue discs in one box make way for each other: while a red triangle dissolves, a blue one assembles' });
   const box = make('div', 'grains-box', {}, canvas), rule = make('div', 'chart grains-chart'), el = make('div', 'grains', {}, box, rule), pen = canvas.getContext('2d');
-  let film = null, now = calm ? 0.3 * T : 0, wants = !calm, seen = false, raf = 0, before = 0, hold = 0, dim = 1, colours = [], spots = null, chart = null;
+  const beat = createBeat();
+  let film = null, now = calm ? 0.3 * T : 0, wants = !calm, seen = false, raf = 0, hold = 0, dim = 1, colours = [], spots = null, chart = null;
   const tell = (kind) => { for (const f of listeners) f(kind, api); };
   const solved = () => (film ??= solveParticles());
 
@@ -181,7 +185,7 @@ export function particles() {
     const label = `Entropy over the film, as a part of the most it can be: of ▶ from ${say(entropy[0][0])} up to ${say(entropy[0][slices])}, of ◀ from ${say(entropy[1][0])} down to ${say(entropy[1][slices])}`;
     rule.replaceChildren(make('svg', '', { role: 'img', 'aria-label': label, viewBox: `0 0 ${w} ${h}`, height: h },
       words(L, 12, 'name', 'start', 'Entropy ', make('tspan', null, { class: 'quiet plain' }, 'how evenly a colour is spread')), words(R, 12, 'quiet', 'end', '1 = perfectly'),
-      line('grid', L, top, R, top), line('axis', L, low, R, low), hair, curve(0), curve(1), ...dots,
+      line('grid', L, top, R, top), line('axis', L, low, R, low), words(R, low - 5, 'quiet', 'end', '0.5'), hair, curve(0), curve(1), ...dots,
       words(x(0.62), y(0.58), 'name grains-says-f', 'start', '▶\uFE0E starts tidy'), words(x(T - 0.62), y(0.58), 'name grains-says-b', 'end', 'ends tidy ◀\uFE0E')));
     chart = { mark() {
       const f = (now / T) * slices, s = Math.min(slices - 1, f | 0);
@@ -192,31 +196,29 @@ export function particles() {
 
   function tick(t) {
     raf = 0;
-    const gap = before ? t - before : 1000 / 60;
-    if (before && gap < 12.5) { raf = requestAnimationFrame(tick); return; } // sixty pictures a second, on a screen of 120 too
-    before = t;
-    const s = Math.min(gap, 50) / 1000;
+    const s = Math.min(beat.next(t), 50) / 1000;
+    if (!s) { raf = requestAnimationFrame(tick); return; }
     if (hold > 0) { hold -= s; dim = Math.min(1, Math.max(0, hold / FADE)); if (hold <= 0) now = state.dir > 0 ? 0 : T; } else {
       now += s * state.dir; dim = Math.min(1, dim + s / FADE);
       if (now <= 0 || now >= T) { now = now <= 0 ? 0 : T; hold = HOLD; }
     }
     draw(); tell('time'); run();
   }
-  function run() { if (!raf && wants && seen) raf = requestAnimationFrame(tick); else if (!wants || !seen) { cancelAnimationFrame(raf); raf = before = 0; } }
+  function run() { if (!raf && wants && seen) raf = requestAnimationFrame(tick); else if (!wants || !seen) { cancelAnimationFrame(raf); raf = 0; beat.rest(); } }
   const look = () => { hold = 0; dim = 1; if (film) draw(); };
 
   const api = {
     el, state,
     get now() { return now; }, get playing() { return wants; }, get film() { return solved(); },
     set(patch) { Object.assign(state, patch); look(); tell('state'); },
-    play() { wants = true; before = 0; if (now === (state.dir > 0 ? T : 0)) now = T - now; look(); run(); tell('play'); },
+    play() { wants = true; beat.rest(); if (now === (state.dir > 0 ? T : 0)) now = T - now; look(); run(); tell('play'); },
     pause() { wants = false; look(); run(); tell('play'); },
+    goOn() { wants = true; beat.rest(); look(); run(); tell('play'); }, // a hand that held the film lets go: at its end it stands and fades, as when it came there by itself
     seek(t) { now = Math.min(T, Math.max(0, t)); look(); tell('time'); },
     on(f) { listeners.add(f); return () => listeners.delete(f); },
   };
   box.addEventListener('click', () => (wants ? api.pause() : api.play()));
-  const scrub = (e) => { const b = rule.getBoundingClientRect(); api.seek((T * (e.clientX - b.left)) / b.width); };
-  rule.addEventListener('click', scrub); rule.addEventListener('pointermove', (e) => { if (e.buttons & 1) scrub(e); });
+  scrubOn(rule, api, true);
 
   const paint = () => { const css = getComputedStyle(el); colours = [css.getPropertyValue('--f').trim() || '#c22f24', css.getPropertyValue('--b').trim() || '#1f63c4']; };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { paint(); if (film) draw(); });
@@ -230,6 +232,6 @@ export function particles() {
   let near = false;
   new ResizeObserver(fit).observe(el); addEventListener('resize', fit); // the second for a page that is only zoomed
   new IntersectionObserver(([e], self) => { if (e.isIntersecting) { near = true; fit(); self.disconnect(); } }, { rootMargin: '400px' }).observe(el);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(box);
+  new IntersectionObserver((all) => { seen = all.at(-1).isIntersecting; run(); }).observe(el); // the discs, or their curves alone
   return api;
 }

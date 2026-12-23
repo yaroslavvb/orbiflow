@@ -1,7 +1,7 @@
 {
  "made": {
   "engine": "b0977b901d6b",
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "settle": {
   "sweeps": {
@@ -482,6 +482,48 @@
     "median": 0.0017,
     "most": 0.0079
    }
+  }
+ },
+ "hasty": {
+  "of": 35,
+  "blurred": 3,
+  "another": 3
+ },
+ "fluids": {
+  "star": {
+   "ideal": 0.28,
+   "water": 1.1,
+   "honey": 0.77
+  },
+  "galaxy": {
+   "ideal": 1.06,
+   "water": 2.89,
+   "honey": 1.73
+  },
+  "wheel": {
+   "ideal": 1.49,
+   "water": 2.45,
+   "honey": 1.34
+  },
+  "cross": {
+   "ideal": 0.25,
+   "water": 0.85,
+   "honey": 0.74
+  },
+  "pair": {
+   "ideal": 0.31,
+   "water": 2.03,
+   "honey": 0.77
+  },
+  "mill": {
+   "ideal": 1.43,
+   "water": 2.49,
+   "honey": 0.67
+  },
+  "mirror": {
+   "ideal": 0.84,
+   "water": 1.61,
+   "honey": 0.73
   }
  },
  "nudge": {

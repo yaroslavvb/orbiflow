@@ -14,6 +14,7 @@ export function createPace(coarse) {
   let slow = 0, calm = 0, from = null;           // late pictures of late, those in time since, and where the ink began to be made coarser
   let wait = 600, trial = false;                 // how many pictures in time it takes to try finer ink, and whether that is being done
   let ease = coarse ? 0.3 : 1, roof = 1;         // the part of the time left over that the chip bears, and the most of it that is tried
+  let since = 99;                                // pictures in time since the last late one, while a film comes
   const cost = (size) => (timed ? fixed + each * dots * size * size : ROOM);
   const fits = (count) => clamp(Math.sqrt(count / dots), LEAST, 1);
   function refine() { scale = fits(Math.min(limit, Math.max(0, ROOM - fixed) / each)); trial = false; }
@@ -59,12 +60,13 @@ export function createPace(coarse) {
     /** One picture more, `gap` milliseconds after the last. The stage says whether nothing is on show yet (`blank`), whether a film
      *  is being made ready (`coming`), whether a hand is at work, whether it plays, and how fine the ink of this picture is (0
      *  where none is drawn). The answer is the time on the chip that the coming film may take. A late picture halves the part
-     *  of it that is used; that grows back to just under what was too much, and only by and by beyond it. */
+     *  of it that is used; that grows back to just under what was too much, and only by and by beyond it. A row of late pictures
+     *  says that once. Where pictures are very slow the film gets a share of the time that went by, or it would never come. */
     next(gap, { blank, coming, hand, playing, ink }) {
       const isLate = late(gap, blank);
       if (coming) {
-        if (isLate) { if (ease < 0.1) judge(true); roof = Math.max(0.05, ease * 0.85); ease = Math.max(0.03, ease / 2); } else { ease = Math.min(roof, ease * 1.06); roof = Math.min(1, roof * 1.002); }
-        return Math.max(0.4, ease * clamp(0.9 * beat - (ink ? cost(ink) : 0), 3, 12));
+        if (isLate) { if (ease < 0.1) judge(true); if (since > 4) roof = Math.max(0.05, ease * 0.85); ease = Math.max(0.03, ease / 2); since = 0; } else { ease = Math.min(roof, ease * 1.06); roof = Math.min(1, roof * (1 + 5e-6 * (100 + since))); since += 1; }
+        return Math.max(gap > 45 ? Math.min(12, 0.024 * gap) : 0.4, ease * clamp(0.9 * beat - (ink ? cost(ink) : 0), 3, 12));
       }
       if (light < 1) { if (!hand) light = !playing ? 1 : ++rest % 10 ? light : Math.min(1, light * 1.04); } else if (playing) judge(isLate);
       return 0;

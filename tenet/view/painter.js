@@ -86,6 +86,9 @@ export const JETS_MOST = 12;
 const MOUTH = 0.086;
 /** Seconds of film in one hop. */
 const HOP_TIME = 0.125;
+/** How much of the plane has cells as fine as they are meant to be: half its width times half its height. For more they grow, or jets that stand
+ *  far out would fill a phone's memory. */
+const LARGE = 6.5;
 /** Slices and hops that a film may have before its textures must be made anew: drafts and films share one size. */
 const ROOM = 193, HOP_ROOM = 49;
 /** How far a hop may bend from the straight line between its ends. */
@@ -348,7 +351,7 @@ export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
   const vao = gl.createVertexArray(), into = gl.createFramebuffer(), four = gl.createFramebuffer();
   const table = gl.createTexture(), wet = gl.createTexture(), evened = gl.createTexture(), glowing = gl.createTexture(), ping = [gl.createTexture(), gl.createTexture()];
   /** What one film needs on the chip. There are two: one is drawn from while the next film is made ready in the other. */
-  const reel = () => ({ film: null, reach: [1.25, 1.25], hop: 4, layers: 0, volume: null, hops: null, shape: '', room: 0, hopRoom: 0, busy: gl.createTexture(), born: gl.createTexture(), net: null, netShape: '', netKey: '', charted: false, marks: gl.createTexture(), atlas: [0, 0], atlasShape: '' });
+  const reel = () => ({ film: null, reach: [1.25, 1.25], coarser: 1, hop: 4, layers: 0, volume: null, hops: null, shape: '', room: 0, hopRoom: 0, busy: gl.createTexture(), born: gl.createTexture(), net: null, netShape: '', netKey: '', charted: false, marks: gl.createTexture(), atlas: [0, 0], atlasShape: '' });
   let front = reel(), back = reel(), making = null, over = 0, dry = '', pinged = '';
 
   const bind = (unit, kind, texture) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, texture); };
@@ -376,8 +379,8 @@ export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
     const { wide, table: rows, setup: { K, T } } = film, K1 = K + 1, reach = [view[2] + 0.25, view[3] + 0.25];
     let hop = Math.max(1, Math.round(HOP_TIME * K / T));
     while (K % hop) hop--;
-    const layers = K / hop + 1, [w, h, hw, hh] = [cell, hopCell].flatMap((size) => reach.map((v) => Math.round(2 * v / size)));
-    Object.assign(r, { film, reach, hop, layers, netKey: '' });
+    const layers = K / hop + 1, coarser = Math.max(1, Math.sqrt(reach[0] * reach[1] / LARGE)), [w, h, hw, hh] = [cell, hopCell].flatMap((size) => reach.map((v) => Math.round(2 * v / (size * coarser))));
+    Object.assign(r, { film, reach, coarser, hop, layers, netKey: '' });
     if (r.shape !== [w, h, hw, hh].join() || r.room < K1 || r.hopRoom < layers) {
       Object.assign(r, { shape: [w, h, hw, hh].join(), room: Math.max(K1, ROOM), hopRoom: Math.max(layers, HOP_ROOM) }); gl.deleteTexture(r.volume); gl.deleteTexture(r.hops);
       bind(1, gl.TEXTURE_3D, r.volume = gl.createTexture()); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA16F, w, h, r.room); filter(gl.TEXTURE_3D, gl.LINEAR);
@@ -444,7 +447,7 @@ export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, k ? gl.COLOR_ATTACHMENT1 : gl.NONE]);
       full(); yield 0.1;
     }
-    const [mw, mh] = r.atlas = r.reach.map((v) => Math.ceil(2 * v / MAP_CELL)), W = mw * MAPS, Y = mh * Math.ceil(r.layers / MAPS);
+    const [mw, mh] = r.atlas = r.reach.map((v) => Math.ceil(2 * v / (MAP_CELL * r.coarser))), W = mw * MAPS, Y = mh * Math.ceil(r.layers / MAPS);
     if (r.atlasShape !== [W, Y].join()) {
       r.atlasShape = [W, Y].join();
       bind(7, gl.TEXTURE_2D, r.marks); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, Y, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); filter(gl.TEXTURE_2D, gl.NEAREST);
@@ -470,7 +473,6 @@ export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
 
   const one = new Uint8Array(4);
   const painter = {
-    gl,
     /** Wait until the chip has drawn what it was asked for. */
     finish() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); },
     /**
@@ -533,6 +535,14 @@ export function createPainter(canvas, { cell = 0.03, hopCell = 0.01 } = {}) {
       at = begin(finish, null, canvas.width, canvas.height);
       gl.uniform1i(at.ink, 3); gl.uniform1i(at.small, 0); gl.uniform1f(at.glow, glow); gl.uniform1f(at.shots, shot + 1); gl.uniform1f(at.soft, Math.min(1, 2.5 * (canvas.width / w - 1))); gl.uniform1f(at.dim, dim); gl.uniform3f(at.ground, ...ground);
       full();
+    },
+    /** The ink of a picture drawn small and without its glow, as light: four numbers to a dot. */
+    sample(o) {
+      painter.draw({ ...o, scale: 160 / canvas.width, shot: 0 });
+      const [w, h] = dry.split(',').map(Number), light = new Float32Array(4 * w * h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, wet, 0);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, light); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return light;
     },
   };
   return painter;

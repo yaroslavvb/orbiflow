@@ -450,6 +450,10 @@ the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls 
   mini, Sat 19 Dec 2026), and pass alone: `collector/test/dashboard.test.js` (a wait of 30 s runs out), the 3,000-episode test
   of `collector/test/worker.test.js`, and the idle-sleep test of `test/skip-log.test.js`. The first two failed again that night
   with nothing beside the suite but its own workers (a load of 17), where they had passed in the evening's run.
+- **A mouse in Safari on a Mac** (read in WebKit's source Tue 22 Dec 2026 while Tenet was made, not seen). WebKit counts three
+  `wheelDeltaY` to the pixel for a mouse's wheel as for a trackpad (`WebEventFactory.mm`: 40 px to a tick; `WheelEvent.h`: 120 to a
+  tick). So `wheelLooks` (`src/wheel-kind.js`) takes a slow notch, 4 px and 12, for a trackpad's, and the picture slides where it
+  should zoom. Tenet reads the wheel by the same file. Done when a mouse has been tried in Safari itself and a notch zooms there.
 
 ### 24. The page counts what his eye sees in a picture that flickers
 

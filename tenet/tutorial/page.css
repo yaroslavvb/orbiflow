@@ -62,7 +62,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 figure { margin: 18px 0 22px; } figcaption { margin-top: 10px; max-width: 700px; }
 .sources { padding-left: 1.5em; font-size: 0.93rem; color: var(--ink-2); } .sources li { margin: 7px 0; scroll-margin-top: calc(var(--ss-top, 0px) + 14px); }
 .sources li:target { background: var(--take-soft); border-radius: 6px; }
+/* a finger finds a link by its line, not by its letters */
+@media (pointer: coarse) { .menu a { display: inline-block; margin: -10px 0; padding: 10px 0; } .ref { margin: 0 -8px; padding: 14px 8px; } .masthead a { padding: 14px 0; } }
 @media (max-width: 640px) {
+  .scroll { overflow: visible; } /* what is stacked is never too wide */
   .stack thead { display: none; } .stack, .stack tbody, .stack tr, .stack td, .stack th { display: block; }
   .stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); } .stack tr.take { margin: 0 -10px; padding: 12px 10px; border-radius: 10px; } .stack td, .stack tbody th { padding: 1px 0; border: 0; }
   .stack td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }

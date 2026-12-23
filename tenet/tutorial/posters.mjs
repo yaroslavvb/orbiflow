@@ -6,15 +6,15 @@
 //   node tenet/tutorial/posters.mjs              all of them, in about half a minute
 //   node tenet/tutorial/posters.mjs hero strip   only those whose names begin so
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPlaywright, resolveChromeBin } from '../../tools/lib/playwright.mjs';
+import { REPO_ROOT, loadPlaywright, resolveChromeBin } from '../../tools/lib/playwright.mjs';
+import { serveFolder } from '../../tools/lib/serve.mjs';
 import { fromLink } from '../stage/model.js';
 import { FILMS, STRIPS, stripFile } from './films.js';
 import { RECIPES } from './recipes.js';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)), OUT = fileURLToPath(new URL('./posters/', import.meta.url)), PAGES = 4;
+const OUT = fileURLToPath(new URL('./posters/', import.meta.url)), PAGES = 4;
 
 // ---- what there is to make
 /** The stage's width on a wide page, and the picture's own width. */
@@ -80,18 +80,11 @@ window.webp = async (png, px, q) => {
   return btoa(text);
 };
 </script>`;
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
-const server = http.createServer(({ url }, answer) => {
-  const file = path.join(ROOT, path.normalize(new URL(url, 'http://x').pathname)), type = TYPES[path.extname(file)] ?? 'application/octet-stream';
-  if (url === '/') answer.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
-  else if (file.startsWith(ROOT) && fs.existsSync(file)) answer.writeHead(200, { 'content-type': type }).end(fs.readFileSync(file));
-  else answer.writeHead(404).end();
-});
-
-/** Make one picture on a page and write it. Gives its size in bytes. */
+const missed = [];
+/** Make one picture on a page and write it, unless its film did not come or is not one sharp flow: then the old picture stays. Gives its size in bytes. */
 async function take(page, one) {
   const { name, w, h, cut: [x, y, wide, high], px, q } = one, { late, blurred } = await page.evaluate((j) => window.show(j), one);
-  if (late || blurred) console.error(`${name}: ${late ? 'not drawn in time' : 'no film with one flow was found'}`);
+  if (late || blurred) { missed.push(`${name}: ${late ? 'not drawn in time' : 'no film with one flow was found'}`); return 0; }
   const png = await page.screenshot({ clip: { x: x * w, y: y * h, width: wide * w, height: high * h } });
   const webp = await page.evaluate(([a, b, c]) => window.webp(a, b, c), [`data:image/png;base64,${png.toString('base64')}`, px, q]);
   fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(webp, 'base64'));
@@ -102,19 +95,20 @@ async function main(wanted) {
   const t0 = Date.now(), all = jobs(), list = all.filter(({ name }) => !wanted.length || wanted.some((w) => name.startsWith(w))), sizes = [];
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (!all.some(({ name }) => f === `${name}.webp`)) fs.rmSync(path.join(OUT, f)); // of a figure that is gone
-  await new Promise((up) => { server.listen(0, '127.0.0.1', up); });
-  const { chromium } = await loadPlaywright();
-  const browser = await chromium.launch({ executablePath: resolveChromeBin(), headless: true, args: ['--use-angle=metal', '--enable-gpu'] });
+  const { chromium } = await loadPlaywright(), { server, origin } = await serveFolder(REPO_ROOT), url = `${origin}/tenet/one-stage`;
+  const browser = await chromium.launch({ executablePath: resolveChromeBin(), headless: true, args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   await Promise.all(Array.from({ length: Math.min(PAGES, list.length) }, async () => {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 2 })).newPage();
     page.on('pageerror', (e) => console.error(e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { timeout: 20000 });
+    await page.route(url, (r) => r.fulfill({ contentType: 'text/html', body: PAGE }));
+    await page.goto(url, { timeout: 20000 });
     await page.waitForFunction(() => window.webp, null, { timeout: 20000 });
     for (let one; (one = list.shift());) sizes.push([one.name, await take(page, one)]);
   }));
   await browser.close(); server.close();
   const kb = (n) => `${(n / 1024).toFixed(0)} kB`, largest = sizes.sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, b]) => `${n} ${kb(b)}`).join(', ');
   const there = fs.readdirSync(OUT), sum = there.reduce((s, f) => s + fs.statSync(path.join(OUT, f)).size, 0);
-  console.log(`${sizes.length} pictures in ${((Date.now() - t0) / 1000).toFixed(0)} s, the largest ${largest}; the folder holds ${there.length}, ${kb(sum)}`);
+  if (missed.length) { console.log(missed.join('\n')); process.exitCode = 1; }
+  console.log(`${sizes.length - missed.length} pictures in ${((Date.now() - t0) / 1000).toFixed(0)} s, the largest ${largest}; the folder holds ${there.length}, ${kb(sum)}`);
 }
 await main(process.argv.slice(2));

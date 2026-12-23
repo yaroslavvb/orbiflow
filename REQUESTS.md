@@ -25792,41 +25792,62 @@ A first version went out at 15:44. In it the two kinds felt each other only a li
 - **Only what interacts.** The lattice gas, the choices "Nothing", "A little" and "one leads", the fluid sent home and every arrangement in which the two kinds only pass each other are gone.
 - **No two in one place.** All jets now share one flow: at every point one velocity, and all the ink there moves with it. A drop that comes out of a forward mouth and ends in a backward one is claimed by both. It belongs to the one that is nearer in time, so no place ever shows two inks.
 
-It answers two earlier notes as well: fluid running backward in some parts of the picture *"and a way to solve for it"* (typed 19 Dec, 22:57), and *"some regions to be time-symmetric, where they look the same when I play them either forward or backward"* (n-1220-120202). A jet can blow and catch at once (◀▶), and looks the same either way.
+It answers two earlier notes as well: fluid running backward in some parts of the picture *"and a way to solve for it"* (typed 19 Dec, 22:57), and *"some regions to be time-symmetric, where they look the same when I play them either forward or backward"* (n-1220-120202). A jet can blow and catch at once (◀▶). A film in which every jet does looks the same either way ("In one mouth" in the tutorial). Beside other jets such a jet is turned aside, and does so only roughly.
 
 **What was found.**
 
-- **Is that a way of viewing it?** Yes. Every particle obeys the same law, and the only difference is the end of the film at which it is tidy. The tutorial opens with a picture of it: a ▶ of red discs dissolves while a ◀ of blue ones assembles right through it, no two ever overlap, and the entropy of one colour rises while that of the other falls.
+- **Is that a way of viewing it?** Yes. Every particle obeys the same law, and the only difference is the end of the film at which it is tidy. The second picture of the tutorial shows it: a ▶ of red discs dissolves while a ◀ of blue ones assembles right through it, no two ever overlap, and the entropy of one colour rises while that of the other falls.
 - **What else carries over?** A backward thing keeps its place, mass, pressure and weight, turns its speed and spin round, and changes the sign of friction, of spreading and of cause. The two kinds may push each other and nothing else. Mixing has an arrow, and so has rubbing; a push has none.
 - **Which model?** Bouncing balls, wandering dots, one fluid, or oil and water: the tutorial has the table. I would take one fluid. Its drops can never be in one place, and it swirls.
 - **Is there a physical solution?** There is always at least one film that agrees with itself. In a fluid without friction it is an ordinary flow, started from just the right motion.
 - **It can be found.** Of 120 films from 40 random arrangements 111 have one flow. For the other nine each kind feels the other through a flow blurred over one or one and a half jet widths, and the app says "Approximate". Every film of the tutorial and every ready arrangement in water has one flow. Without the mixing of guesses only 27 of the 120 would settle.
 - **Do the bits keep growing?** Only when a flow is run back. Here nothing is: each kind is marched in its own time.
 
-**How it was checked.** All on the mini, but for the tuning of the solver, for which a few sweeps of 1,200 films ran on Modal (his word that afternoon).
+**Read again before he looked.** The first version by his rules went live at 19:52. Then readers who had not written it went through both pages, others tried to refute what they had found, and what was real is mended in the version that went live later that night. The faults he would have met first:
 
-- `node --test tenet/test/*.test.js`: 54 tests of the engine, the links, the pace, the particles, and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
-- `node tenet/app/try.mjs`: 525 checks of the app at eleven screens, his among them, on the sources and again on the built page.
-- Both built pages by eye at his sizes, dark and light, alone and in the size of Spacesheep's frame, and in this Mac's own WebKit at the iPad's size.
+- After a quick change of mind the film on show could be that of jets he no longer saw.
+- What he had made was lost when he chose another arrangement or opened a link. "My jets" brings it back, one thing after another where there are more.
+- The figures of the tutorial that explain a backward jet ran there and back, so half of the time the ▶ jet caught and the ◀ jet blew. A figure pressed before its film had come stood still.
+- A film that went there and back could play against the key he had pressed, and a Take flashed each time it began again.
+- The ink kept its old colour after "Start again", though the jets had theirs back. That button is "Reset" now, for beside a film "Start again" could mean the film.
+- An arrow key held down took a jet away from its ink, Space held down started and stopped the film again and again, and the browser's own shortcuts turned or moved jets.
+- A part he had zoomed in on had no way back but by hand. "2.3×" at the top right shows the whole again, and so does 0.
+- "Annihilation" did nothing to be seen in the ideal fluid, but for the Wheel. Where nothing shows it, it says so now: "Nothing here shows it".
+- Two discs in the picture of the particles overlapped a little. None does now: over the whole film the two nearest centres are 1.02 diameters apart. A finger that scrolled the page over the curves under them threw their film about, and it stood still while only the curves were in view.
+- On an iPad a finger on a film's bar beside its knob only stopped the film. It takes the knob from anywhere along the bar now, as in Orbiflow, and a finger that goes up or down from there scrolls the tutorial.
+- On a clock like that of his iPad the page lost about 3 pictures a second by its own rule for frames. It has Orbiflow's now (`tenet/stage/beat.js`, `tenet/test/beat.test.js`).
+- After a few late pictures in a row a new film came up to six times as slowly, for some ten seconds. Drawn without a graphics chip, the slowest case there is, a film took 26 to 101 seconds to come after a press. It takes 4 to 24 now (the Wheel, the Star and the Cross on a phone, an iPad and a laptop).
+
+**How it was checked.** The solver was tuned on Modal, in 17 sweeps of random films (his word that afternoon). Browsers ran on the mini until it crashed at 20:34 under those of several sessions, my readers' among them. From then on they ran on the M5 and on Modal (his word, about 22:05).
+
+- `node --test tenet/test/*.test.js`: 83 tests of the engine, the links, the queue of films, the pace, the frames, the particles, the pictures, and of the numbers in the tutorial's sentences and its chart. Every one of those numbers is measured by `tenet/lab/measure.mjs`.
+- `node tenet/app/try.mjs`: 726 checks of the app at eleven screens, his among them, on the sources and again on the built page.
+- `node tenet/tutorial/try.mjs`: 271 checks of the tutorial at three: each film played, paused and moved, every choice pressed, its jets turned, its link followed.
+- Thousands of presses at random on a pretended page, with no browser: the film on show is always that of the jets on show. With one page of the app open, none of the last six arrangements in which he changed a jet is lost. With two or three open at once one was missing in 26 of 54,449 looks: the oldest of more than eight, or jets that only a link had brought.
+- Both pages by eye at his sizes, dark and light, and in Apple's WebKit at the iPad's size and a phone's.
 
 By principle:
 
 - 0. The class was every film the app can make, not the examples: every ready arrangement was set beside the same jets with each kind alone, and what each kind blows is carried a fifth of a jet's width to a whole one off the way it takes alone, in the mean (`moved` in `tenet/lab/numbers.json`).
 - 1. Every fluid with every shape of time, over the seven ready arrangements.
-- 2. A mouse, a finger, two fingers, the wheel and the keys do on the stage what they do in Orbiflow. A press outside and Escape close what is open.
-- 4. Sizes of marks and targets are in pixels of the screen. The first view holds every jet.
-- 5. Every choice is in the address and is kept for the next visit. An address opens the very same film in the same browser.
-- 6. A choice that does not apply is gray and says why in a few words.
-- 7. A new film is made ready behind the one on show. The ink grows sharper in steps too small to see.
-- 8. In headless Chrome at the sizes of his laptop, his iPad and his Pixel 10, on a busy mini: none of 621 pictures late while it plays, 2 of 362 while a jet is dragged.
+- 2. The wheel, a pinch, a flick, and two fingers on a trackpad go by Orbiflow's own rules, from its own files; so does a hand on a slider, with one finger or two. Two fingers do not turn the picture. A press beside the jets plays or pauses a figure of the tutorial, and stirs the fluid in the app.
+- 3. Not kept: each picture is one moment of the film, with no exposure. On his laptop the ink goes about 2 points between two pictures (the median of each of the seven arrangements is 1.5 to 2.3), and 11 at the most.
+- 4. The arrow on a jet, its ring and the curl of a stir keep their size on the screen, or nearly, as he zooms in. The cup grows with the ink that comes out of it. What a hand takes hold of in the fluid (a jet, its ring, a stir) is at least 44 points across. The first view holds every jet.
+- 5. Every choice is in the address, with the part he looks at, and is kept for the next visit. Another arrangement leaves the choices he has made as they are. An address opens the very same film in the same browser.
+- 6. A choice that does not apply is gray and says why in a few words. A look that nothing on the screen shows says so.
+- 7. A new film is made ready behind the one on show. When all comes to rest the ink grows sharper in steps too small to see.
+- 8. In headless Chrome on the M5, at the sizes of his laptop, his iPad and his Pixel 10: 0 of 618 pictures late while it plays, 4 of 360 while a jet is dragged.
 - 9. Names and icons on every control. The words are in the tutorial.
 - 10. The page reports nothing to the telemetry: it is an experiment of its own, and the meters were not wired.
 
-**His to decide.** Which of it should go into Orbiflow, if any. The tutorial names three things: two fluids that push each other, jets whose arrow follows the symmetry, and backward copies as sharp as the forward ones.
+**His to decide.**
 
-**Known, left.** In the ideal fluid the Star, the Cross and the Pair hold little ink and turn each other little. While a jet is dragged the film is less exact, and on letting go it is looked for anew and can change. Four of the seven ready arrangements have a second film, and another browser may come to that one. Hair-thin threads look like beads while the ink is coarse. On a small screen with the panel open, the card of a jet can lie over the jet.
+- Which of it should go into Orbiflow, if any. The tutorial names three things: two fluids that push each other, jets whose arrow follows the symmetry, and backward copies as sharp as the forward ones.
+- A press on a jet turns its time round at once. Should the first press in the app only choose it?
 
-**Not tried.** His devices, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
+**Known, left.** In the ideal fluid the Star, the Cross and the Pair hold little ink and turn each other little. While a jet is dragged the film is less exact, and on letting go it is looked for anew and can change. Four of the seven ready arrangements have a second film, and another browser may come to that one. Hair-thin threads look like beads while the ink is coarse. On a small screen with the panel open, the card of a jet can lie over the jet. "My jets" holds eight arrangements, and a ninth takes the place of the oldest. One that he only stirred goes there only when nothing else is kept yet. In Safari on a Mac a mouse's wheel probably slides the picture and does not zoom it: Orbiflow's rule, which Tenet shares, takes it for a trackpad there. That is read from WebKit's source and not seen.
+
+**Not tried.** His phones and iPads, Safari itself and Firefox. No phone or tablet has run it, so its speed there is unknown.
 
 **Waiting for his look** · [the tutorial](https://yaroslavvb.github.io/orbiflow/tenet/) · [the app](https://yaroslavvb.github.io/orbiflow/tenet/play/) · [both on Spacesheep](https://spacesheep.dev/@yaroslavvb/tenet).
 

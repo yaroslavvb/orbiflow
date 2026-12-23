@@ -23,7 +23,7 @@ export const CHOICES = {
   cue: { name: 'Ink', of: { colour: 'Plain', arrows: 'Arrows', comets: 'Comets', hollow: 'Hollow ◀', redblue: 'Red and blue' } },
   meet: { name: 'Where they meet', of: { hands: 'Handover', cancel: 'Annihilation' } },
 };
-export const STIRS_MOST = 6;
+export const STIRS_MOST = 6, ZOOM_MOST = 40;
 
 /** Why a value of a choice cannot be had in this state, in a few words; '' when it can. The buttons, the keys and the
  *  link all ask here. */
@@ -75,12 +75,15 @@ export const filmKey = (state) => JSON.stringify([filmChoice(state), state.jets.
 
 // ---- the link
 
+const FAR = 9; // as far from the middle as a link reaches: a flat window shows more than half as much
 const WAY = { 1: 'f', '-1': 'b', 0: 't' }, BACK = { f: 1, b: -1, t: 0 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), to = (v, places) => +v.toFixed(places) || 0, degrees = (angle) => to((angle * 180) / Math.PI, 1);
 /** The link gives a number to so many places after the point. What a hand has moved is left standing on the same places, for
  *  then the link opens the very same film. */
 export const settle = (j) => Object.assign(j, { x: to(j.x, 4), y: to(j.y, 4), angle: (degrees(j.angle) * Math.PI) / 180, phase: to(j.phase, 4), blow: to(j.blow, 2), speed: to(j.speed, 2) });
 export const moment = (t) => to(clamp(t, 0, T), 3);
+/** The part of the picture that is looked at: its middle, and how many times larger it is than the whole. */
+export const view = ({ x, y, zoom }) => ({ x: to(clamp(x, -FAR, FAR), 5), y: to(clamp(y, -FAR, FAR), 5), zoom: to(clamp(zoom, 1, ZOOM_MOST), 3) });
 /** The state as the part of an address after '#'. Only what differs from a preset's own is written. */
 export function toLink(state) {
   const p = PRESETS[state.preset], own = p && filmKey({ ...state, jets: p.jets(), stirs: [] }) === filmKey({ ...state, stirs: [] }) && p.jets().every((j, i) => j.ink === state.jets[i].ink);
@@ -91,6 +94,7 @@ export function toLink(state) {
   if (state.dir < 0) parts.push('dir=-1');
   if (state.block) parts.push(`block=${to(state.cut ?? 0, 4)}`);
   if (state.at != null) parts.push(`t=${moment(state.at)}`);
+  if (state.view) parts.push(`view=${state.view.x},${state.view.y},${state.view.zoom}`);
   return parts.join('&');
 }
 /** The state a link asks for, on top of the first one. What it cannot read it leaves as it was. */
@@ -102,16 +106,18 @@ export function fromLink(text) {
       const [x, y, a, way, ink, phase, rounds, blow, speed] = one.split(','), n = [x, y, a].map(Number);
       if (n.some((v) => !Number.isFinite(v)) || !known(BACK, way)) continue;
       const or = (v, d) => (v === undefined || !Number.isFinite(+v) ? d : +v);
-      list.push(settle(jet(clamp(n[0], -3, 3), clamp(n[1], -3, 3), clamp(n[2], -3600, 3600), BACK[way], known(INKS, ink) ? ink : INK_IDS[list.length % INK_IDS.length], {
+      list.push(settle(jet(clamp(n[0], -FAR, FAR), clamp(n[1], -FAR, FAR), clamp(n[2], -36000, 36000), BACK[way], known(INKS, ink) ? ink : INK_IDS[list.length % INK_IDS.length], {
         phase: clamp(or(phase, 0.1), 0, 1), rounds: clamp(Math.round(or(rounds, 2)), 1, 6), blow: clamp(or(blow, 0.9), 0.1, 3), speed: clamp(or(speed, 1), 0.2, 2) })));
     }
     if (list.length || q.get('j') === '') { state.jets = list; state.preset = ''; Object.assign(state, { medium: FIRST.medium, wrap: FIRST.wrap }); }
   }
   for (const [key, { of }] of Object.entries(CHOICES)) if (known(of, q.get(key))) state[key] = q.get(key);
-  if (q.get('stir')) state.stirs = q.get('stir').split(';').map((s) => s.split(',').map(Number)).filter((n) => n.length >= 3 && n.every(Number.isFinite)).slice(0, STIRS_MOST).map(([x, y, at, turn = 2]) => stir(clamp(x, -3, 3), clamp(y, -3, 3), at, clamp(turn, -6, 6)));
+  if (q.get('stir')) state.stirs = q.get('stir').split(';').map((s) => s.split(',').map(Number)).filter((n) => n.length >= 3 && n.every(Number.isFinite)).slice(0, STIRS_MOST).map(([x, y, at, turn = 2]) => stir(clamp(x, -FAR, FAR), clamp(y, -FAR, FAR), at, clamp(turn, -6, 6)));
   if (q.get('dir') === '-1') state.dir = -1;
   const said = (k) => (q.has(k) && Number.isFinite(+q.get(k)) ? +q.get(k) : null);
   if (said('block') != null) Object.assign(state, { block: true, cut: to(clamp(said('block'), -3, 3), 4) });
   if (said('t') != null) state.at = moment(said('t'));
+  const [x, y, zoom] = (q.get('view') ?? '').split(',').map(Number);
+  if (zoom >= 1.001 && Number.isFinite(x + y + zoom)) state.view = view({ x, y, zoom });
   return state;
 }
