@@ -97,7 +97,8 @@ export function startTelemetry({ page, ask: { fluidy, marksOn }, parts, dom: { $
     loop,
     cardsEl: $('cards'),
     newBuildBtn: $('new-build'),
-    beforeLeave: () => { parts.cuts.flushSlide(false); parts.url.address(); parts.meters.getSkipLog()?.flush('pagehide'); },
+    beforeLeave: () => { parts.cuts.flushSlide(false); parts.url.flush(); parts.meters.getSkipLog()?.flush('pagehide'); },
+    addressNow: () => parts.url.addressNow(),
     handAt: () => (activeAllPtrs.size > 0 ? performance.now() : page.hand.lastInputAt),
     getCatalogOpenSnap: () => (parts.catalog.famous && parts.catalog.famous.isOpen() && typeof parts.catalog.famous.summary === 'function' ? parts.catalog.famous.summary() : null),
     getUiFlags: () => ({

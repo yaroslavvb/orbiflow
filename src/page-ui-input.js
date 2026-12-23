@@ -26,6 +26,7 @@ export function installPageInputListeners({ page, ask, parts, dom }) {
   const { guestPress } = installBarKeys(all);
   rightPressesOnWays(all);
   addressTyped(all);
+  addressRead(all);
   installKeyboard(all, guestPress);
   changesOfSize(all);
 
@@ -207,6 +208,14 @@ function addressTyped({ page, ask, parts }) {
     if (ch !== ask.activeChart()) parts.charts.setChart(ch, true);
     if (t !== null) url.address();
   });
+}
+
+/** The address is about to be read: the page goes out of sight, the keys go to the browser's bar, or a chord of the browser's begins (reload, copy the address). What waits for the pictures to rest is written first. */
+function addressRead({ parts: { url } }) {
+  const now = () => { if (url.waits()) url.flush(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) now(); });
+  window.addEventListener('blur', now);
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Meta' || ev.key === 'Control' || ev.key === 'F5') now(); }, { capture: true, passive: true });
 }
 
 /** The pictures' places and sizes are read anew when the window, the bar over them or the pattern's own canvas changes. */

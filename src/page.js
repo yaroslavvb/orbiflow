@@ -122,7 +122,7 @@ parts.coi = createIos120HzController({
   inCrossOriginFrame: dom.framed, swUrl: './orbiflow-coi-sw.js',
   restoreKey: 'orbiflow_coi_restore_v1', metaKey: 'orbiflow_coi_meta_v1', autoRelockKey: 'orbiflow_ios_auto_relock_v1',
   scopeHint: 'orbiflow',
-  beforeNavigate: () => { parts.cuts?.flushSlide(false); parts.url.address(); parts.meters?.getSkipLog()?.flush('pagehide'); },
+  beforeNavigate: () => { parts.cuts?.flushSlide(false); parts.url.flush(); parts.meters?.getSkipLog()?.flush('pagehide'); },
   canAutoRelockNow: () => ({ tab: 'play', editingCustomInput: document.activeElement === $('custom-in') }),
   allowAutoRelock: () => parts.pacer.getConfig().rate === 'native',
 });

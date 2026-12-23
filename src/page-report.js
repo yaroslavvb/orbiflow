@@ -9,7 +9,7 @@ const windowSays = (name) => (typeof window !== 'undefined' && window[name] ? St
  * The logger's questions that the page answers, by the logger's own names.
  * `deps`: the page's parts, then the meters' host's own, as page-fidelity.js has them; last, what the page hands with the telemetry.
  */
-export function createPageReport(deps, { meter, governor, paintMode, getFrameResChanged, isAsleep }, { perf, getCatalogOpenSnap, getUiFlags }) {
+export function createPageReport(deps, { meter, governor, paintMode, getFrameResChanged, isAsleep }, { perf, getCatalogOpenSnap, getUiFlags, addressNow = () => deps.page.layout.addrLast }) {
   const { page, isDark, getDisc, getFluid, getStage, getPlayCtrl, getFstate, getTimes, isShown3, fluidy, activeChart } = deps;
 
   function uiState() {
@@ -59,7 +59,7 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
     getBuildId: () => windowSays('__ORBIFLOW_BUILD__'),
     getBuildTs: () => windowSays('__ORBIFLOW_BUILD_TS__') || String(globalThis.__ORBIFLOW_BUILD_TS__ || ''),
     getBuildMark: () => windowSays('__ORBIFLOW_BUILD_MARK__'),
-    getAddressHash: () => { const last = page.layout.addrLast; return last ? '#' + last : typeof location !== 'undefined' ? (location.hash || '') : ''; },
+    getAddressHash: () => { const now = addressNow(); return now ? '#' + now : typeof location !== 'undefined' ? (location.hash || '') : ''; },
     getView: view, getFramePhase: framePhase,
   };
 }

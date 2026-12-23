@@ -1,8 +1,11 @@
 // page-url.js — the page's address, kept to what is on the screen, and a page opened from one. What the words of an
 // address are is page-address.js.
 //
-//   address()               the address is written anew, once the picture rests
-//   touch()                 the same, a moment later: for what may change many times a second
+//   address()               the address is written anew, once the pattern rests: after a choice
+//   touch()                 the same for what a hand changes many times a second: once it has changed no more for REST_MS, and both pictures rest
+//   flush()                 it is written now, whatever moves: the page is about to be left, or its address to be read
+//   waits()                 is there a change that waits to be written?
+//   addressNow()            the address of what is on the screen, written already or waiting to be
 //   fullAddress()           what it would be now
 //   openLook(model, hash)   a surface, as an address has it
 //   noteFresh(v)            a surface has opened with no address: how it stands is what a bare one shows
@@ -46,13 +49,40 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
     });
   }
-  let addrTimer = 0;
+
+  // No address is written while a picture moves, for the motion pays for it. The browser draws its bar anew, and whatever
+  // else follows the page's address reads the page again: an extension of a visitor's may go through the whole document each
+  // time. On his M5 that took 20 to 45 ms, and a turn of the Surface, which was never asked whether it had ended, wrote three
+  // addresses a second: more than a third of the pictures lost there from 12 to 23 Dec 2026 stood on that beat.
+  // (The script's own element, five of the document's megabytes, takes itself out as it starts: page.template.html.)
+  const REST_MS = 250;
+  let addrTimer = 0, touchedAt = -Infinity;
+  const askAgain = (ms) => { clearTimeout(addrTimer); addrTimer = setTimeout(onceStill, ms); };
+  /** How long to wait before asking again whether the pattern rests, ms; 0: it does. */
+  function patternMoves(now) {
+    if (page.figure.phases.length || page.hand.glide) return 300;
+    if (page.hand.pendingSlide || now < page.hand.slideUntil) return Math.max(80, Math.ceil(page.hand.slideUntil - now) + 20);
+    return parts.disc && (parts.disc.hasHand() || parts.disc.moving()) ? REST_MS : 0;
+  }
   function address() {
+    const ms = patternMoves(performance.now());
+    if (ms) askAgain(ms); else write();
+  }
+  function touch() { touchedAt = performance.now(); if (!addrTimer) askAgain(REST_MS); }
+  /** Whatever waits is written here: once the pattern rests, the figure too, and the hand has changed nothing for REST_MS (the pause between two strokes of a scroll is no rest). */
+  function onceStill() {
+    const now = performance.now(), figureTurns = parts.layout.shown3() && parts.stage.wheeling();
+    const ms = Math.max(patternMoves(now), figureTurns ? REST_MS : 0, touchedAt + REST_MS - now);
+    if (ms > 0) askAgain(ms); else write();
+  }
+  function flush() { if (page.view.m) write(); }
+  const waits = () => addrTimer !== 0;
+  function addressNow() {
+    if (waits()) { try { return fullAddress(); } catch { /* then the one last written */ } }
+    return page.layout.addrLast;
+  }
+  function write() {
     clearTimeout(addrTimer); addrTimer = 0;
-    if (page.figure.phases.length || page.hand.glide) { addrTimer = setTimeout(address, 300); return; }
-    const now = performance.now();
-    if (page.hand.pendingSlide || now < page.hand.slideUntil) { addrTimer = setTimeout(address, Math.max(80, Math.ceil(page.hand.slideUntil - now) + 20)); return; }
-    if (parts.disc && (parts.disc.hasHand() || parts.disc.moving())) { addrTimer = setTimeout(address, 250); return; }
     let a;
     try { a = fullAddress(); } catch { return; }
     if (a === page.layout.addrLast) return;
@@ -63,9 +93,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + previous);
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
-  function touch() { if (!addrTimer) addrTimer = setTimeout(address, 350); }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, clampPatZoom, defaultTabOf: parts.layout.defaultTabOf }); }
   function openLook(model, hash) { const look = lookOf(hash, model); parts.load.load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !parts.play.takeUp({})) address(); }
 
-  return { noteFresh, fullAddress, address, touch, openLook };
+  return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
 }

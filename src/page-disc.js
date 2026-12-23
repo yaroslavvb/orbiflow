@@ -2,7 +2,7 @@
 // pattern do to the page.
 //   chainGlOf(disc)   the pattern's WebGL context, for the meters
 
-import { request, later } from './loop.js';
+import { request } from './loop.js';
 import { createDisc } from './disc.js';
 
 export function createPageDisc({ page, parts, dom: { $ } }) {
@@ -32,12 +32,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       parts.fluid.setOverlayDirty(true);
       page.pane.dirty2 = true;
       request();
-      later('pan.address', () => {
-        const now = performance.now();
-        if (parts.disc.hasHand() || parts.disc.moving() || now - page.hand.lastPanAddrAt < 350) { parts.url.touch(); return; }
-        page.hand.lastPanAddrAt = now;
-        parts.url.address();
-      });
+      parts.url.touch();
     },
     onMotion: () => request(),
     onReset: () => parts.places.wayHome(),

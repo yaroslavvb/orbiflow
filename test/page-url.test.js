@@ -1,0 +1,152 @@
+// When the page's address is written (src/page-url.js): never while a hand, a wheel or a run moves a picture, in any
+// pane, and within a third of a second of its rest. An address written in the middle of a motion is paid for by the
+// motion: on his M5 an extension that follows the address read the whole document again at each one, 20 to 45 ms of a
+// scroll's pictures, up to ten times in five seconds (the telemetry of 12 to 23 Dec 2026).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createPageState } from '../src/page-state.js';
+import { createPageUrl } from '../src/page-url.js';
+import { decode, piecesOf, cutsOf } from '../src/model.js';
+
+/** Anything the page may be asked, answered with nothing. */
+const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
+
+/** A page on 246 with its parts silent, a clock of its own, and every address that it writes. */
+function pageAt(run) {
+  let T = 1000, id = 0;
+  const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true };
+  globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
+  globalThis.clearTimeout = (k) => due.delete(k);
+  performance.now = () => T;
+  globalThis.history = { replaceState: (_, __, a) => { written.push({ at: T, hash: a }); } };
+  try {
+    const page = createPageState();
+    page.view.m = decode('k=246');
+    const parts = {
+      cuts: { ensureLayoutFresh() {} }, about: { about: null },
+      layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
+      stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
+      disc: { hasHand: () => says.hand, moving: () => says.disc, deep: () => null, viewOffset: () => [0, 0], RpxBase: () => 300 },
+      meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
+      fluid: { getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
+      printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
+      guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => null },
+      play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
+      places: { keptPlace: () => null }, copies: nothing(),
+    };
+    const viewOf = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
+    const ask = { viewOf, activeSphereChart: () => 'globe', activeEuclidChart: () => 'plane', marksOn: () => true, marksDefault: () => true, clampPatZoom: (z) => z };
+    const url = createPageUrl({ page, ask, parts, dom: { framed: false } });
+    /** The clock goes on by `ms`, a sixtieth of a second at a time, with `each` in every frame. */
+    const go = (ms, each = () => {}) => {
+      for (const end = T + ms; T < end;) {
+        T = Math.min(end, T + 1000 / 60);
+        for (const [k, t] of [...due]) if (t.at <= T) { due.delete(k); t.f(); }
+        each();
+      }
+    };
+    /** Something on the screen changes, as a hand changes it: a step of the zoom. */
+    const change = () => { page.view.patZoom *= 1.001; };
+    url.address();
+    written.length = told.length = 0;
+    return run({ page, url, says, written, told, go, change, waiting: () => due.size });
+  } finally {
+    globalThis.setTimeout = was.setTimeout; globalThis.clearTimeout = was.clearTimeout; performance.now = was.now;
+    if (was.history === undefined) delete globalThis.history; else globalThis.history = was.history;
+  }
+}
+
+test('a turn of the Surface writes no address until the figure rests, and then one', () => pageAt(({ page, url, says, written, told, go, change }) => {
+  const from = page.layout.addrLast;
+  says.wheel = true;
+  go(5000, () => { change(); url.touch(); });
+  assert.equal(written.length, 0, 'five seconds of a turn');
+  go(700);                                                              // (the hand holds still, and the figure is said to move yet)
+  assert.equal(written.length, 0, 'while it runs on');
+  says.wheel = false;
+  go(500);
+  assert.equal(written.length, 1);
+  assert.equal(written[0].hash, '#' + url.fullAddress());
+  assert.deepEqual(told, ['#' + from], 'the telemetry is told once, and what the address was');
+}));
+
+test('with the Surface out of sight nobody asks whether it turns', () => pageAt(({ url, says, written, go, change }) => {
+  says.wheel = true; says.surface = false;
+  change(); url.touch();
+  go(400);
+  assert.equal(written.length, 1);
+}));
+
+test('the pauses between the strokes of a scroll are no rest', () => pageAt(({ url, says, written, go, change }) => {
+  for (let stroke = 0; stroke < 8; stroke++) {
+    says.disc = true;
+    go(420, change);
+    says.disc = false;
+    url.touch();                                                        // (page-disc.js, onPanEnd)
+    go(200);
+  }
+  assert.equal(written.length, 0, 'eight strokes, a fifth of a second apart');
+  go(200);
+  assert.equal(written.length, 1);
+  assert.equal(written[0].hash, '#' + url.fullAddress());
+}));
+
+test('a finger that rests on the pattern holds the address back, as it did', () => pageAt(({ url, says, written, go, change }) => {
+  says.hand = true; change(); url.touch();
+  go(3000);
+  assert.equal(written.length, 0);
+  says.hand = false;
+  go(600);
+  assert.equal(written.length, 1);
+}));
+
+test('a slider under the hand: the address has its value a moment after its last step, held or not', () => pageAt(({ url, written, go, change }) => {
+  go(1500, () => { change(); url.touch(); });
+  assert.equal(written.length, 0);
+  go(350);
+  assert.equal(written.length, 1);
+  assert.equal(written[0].hash, '#' + url.fullAddress());
+}));
+
+test('a choice is written at once where the pattern rests, and once it does where it moves', () => pageAt(({ url, says, written, go, change, waiting }) => {
+  change(); url.address();
+  assert.equal(written.length, 1);
+  assert.equal(waiting(), 0);
+  says.disc = true; change(); url.address();
+  go(1000);
+  assert.equal(written.length, 1);
+  says.disc = false;
+  go(300);
+  assert.equal(written.length, 2);
+  go(5000);
+  assert.equal(written.length, 2, 'and nothing more');
+  assert.equal(waiting(), 0);
+}));
+
+test('left in the middle of a motion, or its address read then: it is written now, and nothing waits after', () => pageAt(({ url, says, written, go, change }) => {
+  says.disc = says.wheel = true; change(); url.touch();
+  assert.equal(url.waits(), true);
+  url.flush();
+  assert.equal(written.length, 1);
+  assert.equal(written[0].hash, '#' + url.fullAddress());
+  assert.equal(url.waits(), false);
+  says.disc = says.wheel = false;
+  go(2000);
+  assert.equal(written.length, 1);
+}));
+
+test('the telemetry is told the address of what is on the screen, written or not yet', () => pageAt(({ page, url, says, go, change }) => {
+  assert.equal(url.addressNow(), page.layout.addrLast);
+  says.wheel = true; change(); url.touch();
+  assert.notEqual(url.addressNow(), page.layout.addrLast);
+  assert.equal(url.addressNow(), url.fullAddress());
+  says.wheel = false; go(600);
+  assert.equal(url.addressNow(), page.layout.addrLast);
+}));
+
+test('the page\'s script takes its own element out of the document before it does anything else', () => {
+  const page = fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
+  assert.match(page, /<script>document\.currentScript\?\.remove\(\);\/\*__INLINE_JS__\*\/<\/script>/);
+});

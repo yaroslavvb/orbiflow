@@ -297,7 +297,9 @@
     <div class="about-body" id="about-body" tabindex="-1"></div>
   </div>
 </dialog>
-<script>/*__INLINE_JS__*/</script>
+<!-- (the script takes its own element out of the document as it starts: it is five megabytes, and what reads a page whole, as an
+     extension of a visitor's may each time the address changes, would read them too: page-url.js) -->
+<script>document.currentScript?.remove();/*__INLINE_JS__*/</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="orbiflow-slide-blur" x="-8%" y="0" width="116%" height="100%" color-interpolation-filters="sRGB"><feGaussianBlur id="orbiflow-slide-blur-g" stdDeviation="0 0"/></filter><filter id="orbiflow-slide-blur-v" x="0" y="-25%" width="100%" height="150%" color-interpolation-filters="sRGB"><feGaussianBlur id="orbiflow-slide-blur-vg" stdDeviation="0 0"/></filter></svg>
 </body>
 </html>

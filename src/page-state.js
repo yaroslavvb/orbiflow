@@ -92,7 +92,6 @@ export function createPageState() {
       twistOff: 0,                          // the timer that lets go of it
       zKeyHeld: false,                      // Z is down: the wheel zooms
       inTick: false,                        // the loop is in its step for the hand and for Play
-      lastPanAddrAt: -Infinity,             // when a pan last wrote the address
       lastWheelAt: -Infinity,
       lastInputAt: 0,
       lastGestureTouch: false,              // the last press was a finger's
