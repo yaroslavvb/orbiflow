@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 
 import { mulSO3, transpSO3, rodriguesSO3, logSO3, sphereDeltaOmega, chooseSphereBlurPlan, directSphereTaps, directSphereRotations, sphereTurnBank, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments, SPHERE_MAX_TAPS, SPHERE_CHART_MAX_TAPS } from '../src/sphere-shutter.js';
 import { traceSphereRibbonOnFace, buildDashedRibbons } from '../src/sphere-cube-faces.js';
-import { createSphereCubemapPass } from '../src/sphere-gl.js';
+import { createSphereCubemapPass, sheetInk } from '../src/sphere-gl.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { collarsSphere, sceneSphere } from '../src/sphere.js';
-import { sphereChartGeom } from '../src/sphere-chart.js';
+import { sphereChartGeom, sheetOf } from '../src/sphere-chart.js';
+import { standSphere } from '../src/sphere.js';
+import { chartMarkSize } from '../src/sphere-marks.js';
+import { markRefScale } from '../src/marks.js';
+import { apply3 } from '../src/gl-math.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 import { exposureSpan } from '../src/chain-gl-geom.js';
 import { softEnd } from '../src/exposure.js';
 import { parseHexRgb, rgbToLin, toColMajor3 } from '../src/gl-math.js';
@@ -667,6 +672,47 @@ test('sphere-gl: a turn\'s marked texture is made at rest, off the frame (warmMa
   bare.frame({ o: { ...PRINT, marks: false } });
   const plain = bare.frame({ o: { ...PRINT, marks: false }, motion: turning });
   assert.deepEqual([plain.info.marksInTex, plain.faces], [false, 0]);
+});
+
+// The marks of Lee's triangle and of Mercator's strip (his note of Sat 12 Dec 2026, 21:42; the maps of Tue 22 Dec). At rest a
+// mark has its size in pixels of the picture; the moving picture reads the marks off the ball, and at one size on the ball a
+// mark near the end of the strip was 13 px in radius for 5, one on its middle line 2 for 4, one on a knot of Lee's 29.
+test('sphere-gl: on Lee\'s triangle and Mercator\'s strip a mark of the moving picture is as large as the one at rest, at each of his screens, and one on a knot is a dot', () => {
+  for (const chart of ['lee', 'mercator']) for (const { viewport: v } of DEVICES) for (const zoom of [0.6, 1, 3]) {
+    const G = sphereChartGeom(chart, v.width, v.height, [0, 0], zoom), T = sheetOf(chart), texel = 2 / 1024;
+    for (const sig of ['532', '*432', '3*2', '222', '22']) {
+      const m = makeModel(parseSignature(sig));
+      standSphere(m.st, chart);
+      const ink = sheetInk(G, m.st.view, texel);
+      for (const c of sceneSphere({ ...m.st, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).cones) {
+        const p = apply3(m.st.view, c.p), at = ink.mark(c), knot = T.knots.some((k) => k[0] * p[0] + k[1] * p[1] + k[2] * p[2] > 1 - 1e-5);
+        if (knot && chart === 'mercator') { assert.equal(at, null, 'an end of the strip is nowhere on it'); continue; }
+        const { r } = chartMarkSize(G.S * T.scaleAt(p), markRefScale('S', G));
+        assert.equal(at.dot, knot);
+        if (knot) assert.ok(at.ang >= 0.6 * texel && at.ang < 2 * texel && at.fade > 0 && at.fade <= 0.78);
+        else assert.ok(Math.abs(at.ang * G.S * T.scaleAt(p) / r - 1) < 1e-6, `${sig} on ${chart} at ${v.width}: ${at.ang * G.S * T.scaleAt(p)} px for ${r}`);
+      }
+    }
+  }
+  for (const chart of ['globe', 'stereo', 'peirce', 'lambert']) assert.equal(sheetInk(sphereChartGeom(chart, 1705, 1082, [0, 0], 1), VIEW, 2 / 1024), null, chart);
+});
+
+test('sphere-gl: a sheet\'s marks are made at rest for the place and the zoom it stands at, and a drag, Play, a pinch and a turn of the ball paint no face again', () => {
+  const slid = { kind: 'S', peirceVel: [1.5, 0], open: 1 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 1 };
+  for (const sphereChart of ['lee', 'mercator']) {
+    const c = cardPass(), S = sphereChart;
+    assert.equal(c.frame({ sphereChart: S }).faces, 6);
+    assert.equal(c.warmMarks({ sphereChart: S }), true);
+    let ms = 1000, painted = 0;
+    for (let i = 0; i < 30; i++) { const f = c.frame({ sphereChart: S, motion: slid, peircePan: [0.025 * i, 0] }, (ms += 16)); painted += f.faces; assert.equal(f.info.marksInTex, true); }
+    for (let i = 0; i < 30; i++) painted += c.frame({ sphereChart: S, motion: slid, zoom: 1.03 ** i }, (ms += 16)).faces;
+    for (let i = 0; i < 30; i++) painted += c.frame({ sphereChart: S, motion: { ...slid, omega: turnOf(0, 0, 3) }, viewS: rodriguesSO3(0.3, -0.2, 0.1 + 0.05 * i) }, (ms += 16)).faces;
+    assert.equal(painted, 0, `${S}: ${painted} faces painted in the hand`);
+    // (it stands elsewhere, larger: its marks are made for that, at rest again)
+    c.frame({ sphereChart: S, zoom: 2.4 }, (ms += 500));
+    c.warmMarks({ sphereChart: S, zoom: 2.4 }, (ms += 20));
+    assert.equal(c.frame({ sphereChart: S, zoom: 2.4, motion: slid }, (ms += 200)).faces, 0);
+  }
 });
 
 test('sphere-gl: deep in a globe the picture comes from a window of its own, cut to the view\'s four corners; the flat charts never take one, and every frame says how fine it is', () => {

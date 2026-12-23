@@ -566,7 +566,7 @@ ${chartTaps('', '    ', true)}
 }`;
 
 // Lee's triangle (5) and Mercator's strip (6), at rest and through the shutter: the two shaders above for the two sheets
-// of sphere-sheet.js, in programs of their own, compiled when one of the two is first in front.
+// of sphere-sheet.js, in programs of their own, compiled once a ball is up (sphere-gl.js, ensureSheetProgs).
 const SPHERE_SHEET_HEAD = `${GLSL_HEAD}uniform samplerCube uCube;
 uniform int uSphereChart;  // 5 = lee, 6 = mercator
 uniform mat3 uViewT;

@@ -1723,7 +1723,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     prepPools(wPx, hPx);
     if (chainGL.warmPixelProbe) chainGL.warmPixelProbe();
     if (chainGL.warmSpherePass) {
-      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw() });
+      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw(), onBall: D.kind === 'S' });
     }
     if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
       chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);

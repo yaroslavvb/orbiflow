@@ -13,8 +13,8 @@
 //      Stereographic & Peirce Quincuncial.
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
 
-import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk } from './marks.js';
-import { createPeirceLut, createSheetLut, isSheetChart, sheetOf, sphereChartGeom } from './sphere-chart.js';
+import { MARK_FADE, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markRefScale } from './marks.js';
+import { createPeirceLut, createSheetLut, isSheetChart, sheetOf, onKnot, sphereChartGeom } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { nowMs } from './browser.js';
@@ -22,7 +22,7 @@ import { shaderCompile } from './shader-compile.js';
 import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
-import { globeMarkRadius, sphereMarkFade } from './sphere-marks.js';
+import { globeMarkRadius, sphereMarkFade, chartMarkSize } from './sphere-marks.js';
 import { featureCount, conesByFeature, collarPlaces } from './paint-2d.js';
 import { plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
 import { sphereMarksWithout } from './gen-omit.js';
@@ -122,6 +122,40 @@ function markPieces(o, canonScene, rDash, rSeg) {
   const cones = [];
   for (const c of scene.cones || []) if (c && c.p) cones.push({ c, ord: o.orders ? o.orders[c.f] : (c.order || 0) });
   return { mirrors, glides: dashed(scene.glides, 'glide'), cones };
+}
+
+/**
+ * How large the marks of Lee's triangle and of Mercator's strip stand on the ball, so that they are as large while the
+ * sheet slides as at rest: so many px, wherever they are. A sheet's scale goes from one to many times as large (the
+ * strip's towards its ends, the triangle's round its knots), and marks of one size on the ball grew and shrank by it at
+ * the first frame of every drag, and back at the last. Told of the picture as a motion begins, and kept through it.
+ *   px(p)     px of the picture to a radian of the ball at its point p
+ *   mark(c)   the radius of the mark c on the ball, how strong it is, and whether it is a dot, as one on a knot is: there
+ *             the sheet shows the ball's whole turn in half of its own, so that a mark of three corners came out as a
+ *             star of six, and one point of the six faces (`texel`) is as wide as the mark: the dot is no smaller than
+ *             that, and paler for it. Null where the sheet has no place for the mark (an end of the strip)
+ *   in(p)     no dash is laid that near a knot
+ * Null for the other charts: Peirce's square keeps its marks as they were.
+ */
+export function sheetInk(G, view, texel) {
+  if (!isSheetChart(G.chartId) || G.chartId === PEIRCE_ID) return null;
+  const T = sheetOf(G.chartId), kRef = markRefScale('S', G), at = (p) => apply3(view, p), px = (p) => Math.max(1, G.S * T.scaleAt(at(p), 1e-5));
+  // (near a knot a place is as far from it on the sheet as the root of the angle: the factor, told a hundredth of a radian away)
+  const a = 0.01, k = T.knots[0], d = norm3(cross3(k, Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const root = T.half ? 2 * Math.sqrt(a) * G.S * T.scaleAt([0, 1, 2].map((i) => Math.cos(a) * k[i] + Math.sin(a) * d[i])) : 0;
+  return {
+    // (by twentieths of the size: a mark is within a twentieth of what it is at rest, and a small zoom has no faces painted anew)
+    key: `${G.chartId}:${Math.round(20 * Math.log(Math.max(1, G.S)))}:${view.map((x) => x.toFixed(3)).join()}`, px,
+    in: (p) => !onKnot(G.chartId, at(p), 8 * texel * texel),
+    mark: (c) => {
+      const p = at(c.p), knot = onKnot(G.chartId, p, 1e-5), fade = sphereMarkFade(true);
+      if (knot && !T.half) return null;
+      const { r } = chartMarkSize(G.S * T.scaleAt(p), kRef);
+      if (!knot) return { ang: r / px(c.p), dot: false, fade };
+      const want = ((0.7 * r) / root) ** 2, ang = Math.max(0.6 * texel, want);
+      return { ang, dot: true, fade: fade * Math.max(0.5, want / ang) };
+    },
+  };
 }
 
 // ---- WebGL2 Spherical Cubemap Pass Factory ----
@@ -365,7 +399,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   // The same for Lee's triangle and Mercator's strip: programs of their own (sphere-gl-shaders.js, SHEET_SPECS), compiled
-  // when one of the two is first in front, and Lee's table.
+  // while a ball first rests, or when one of the two is first in front, and Lee's table.
   let sheetRestP = null, sheetBlurP = null, sheetCompileJob = null, leeLut = null, leeLutTried = false;
   function ensureSheetProgs(cubeTex, chartId, W, H, wPx, hPx, cx, cyUp, scale) {
     if (chartId === LEE_ID && !leeLutTried) { leeLutTried = true; leeLut = createSheetLut(gl, chartId, emptyVao); }
@@ -1217,7 +1251,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     let any = false;
     for (const b of ribbons) {
       if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, halfAng, face)) continue;
-      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, halfAng, face, S, false)) any = true;
+      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, b.half || halfAng, face, S, false)) any = true;
     }
     if (any) { ctx.fillStyle = ink; ctx.fill(path); }
   }
@@ -1225,9 +1259,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   /**
    * Bake the canonical (model-space, view = I3) spherical orbifold scene onto all 6 cubemap faces.
    * Precomputes canonical S^2 geometry ONCE outside the 6-face loop, and caches bare faces so
-   * marked textures composite only marks without re-tessellating the base pattern.
+   * marked textures composite only marks without re-tessellating the base pattern. `sized`: the marks of a sheet that
+   * has them as large as at rest (sheetInk), which stand there as they do over a fluid (sphere-draw.js), or null.
    */
-  function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh) {
+  function bakeCubemap(targetTex, o, canonScene, S, RpxRef, marksInTex, buildMesh, sized = null) {
     const isFluid = !!o.fluidMarks;
     const dark = !!o.dark, ground = groundOf(o), ink = inkOf(o);
     const rRef = Math.max(80, RpxRef || 220);
@@ -1244,7 +1279,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (marksInTex === false), disc.js draws native-DPR marks crisply on #c2.
     const marks = marksInTex && o.marks !== false && canonScene ? markPieces(o, canonScene, rRef, rRef) : null;
     const dashHalf = pxToHalfAng(isFluid ? 1.15 : 1.35, rRef);
-    const markAngRad = coneMarkAng(rRef);
+    const markAngRad = coneMarkAng(rRef), plain = { ang: markAngRad, dot: false, fade: sphereMarkFade(isFluid) }, asFluid = isFluid || !!sized;
+    if (marks && sized) {
+      // (a dash is where the ball has it, and as wide as the sheet draws it at rest)
+      const lay = (list) => list.filter((b) => { const c = [b.cx, b.cy, b.cz]; b.half = Math.max(0.0012, (0.5 * dashPen(true)) / sized.px(c)); return sized.in(c); });
+      marks.mirrors = lay(marks.mirrors); marks.glides = lay(marks.glides);
+    }
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
@@ -1269,10 +1309,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         if (!layers.collarsFirst) paintCollars(ctx, face, S, layers);
       }
       if (marks) {
-        paintDashes(ctx, face, S, marks.mirrors, dashHalf, o.mirrorInk || mirrorInk(dark, isFluid));
-        paintDashes(ctx, face, S, marks.glides, dashHalf, glideInk(dark, isFluid));
+        paintDashes(ctx, face, S, marks.mirrors, dashHalf, sized ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid));
+        paintDashes(ctx, face, S, marks.glides, dashHalf, glideInk(dark, asFluid));
         for (const { c, ord } of marks.cones) {
-          drawFaceMark(ctx, c, ord, markAngRad, ink, ground, face, S, sphereMarkFade(isFluid), isFluid ? o.colors || [] : null);
+          const as = sized ? sized.mark(c) : plain;
+          if (as) drawFaceMark(ctx, c, ord, as.ang, ink, ground, face, S, as.fade, asFluid ? o.colors || [] : null, as.dot);
         }
       }
       gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + fi, 0, isFluid ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
@@ -1292,7 +1333,16 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     };
   }
 
-  function buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex) {
+  // (the sizes of a sheet's marks, as the picture stood when the motion began: held through it, in which a pinch changes them
+  // a little at every frame, and the six faces are not painted again before the next rest)
+  let heldInk = null, markedAt = -1e9;                       // (markedAt: when a moving frame last had its marks in the texture)
+  function inkFor(G, canonScene, viewS, faceSize, began) {
+    const of = `${G.chartId}|${canonScene ? canonScene.key : ''}|${faceSize}`;
+    if (began || !heldInk || heldInk.of !== of) heldInk = { of, sized: sheetInk(G, viewS, 2 / faceSize) };
+    return heldInk.sized;
+  }
+
+  function buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex, sized = null) {
     const selStr = o.sel && o.sel.cones && o.sel.cones.size ? [...o.sel.cones].sort((a, b) => a - b).join(',') : '';
     const colStr = Array.isArray(o.colors) ? o.colors.join(',') : '';
     const collarSig = o.collar ? o.collar.map((c) => {
@@ -1308,7 +1358,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }).join('|') : '';
     const weaveKey = o.sphereWeave ? `w${o.sphereWeave.bands ? o.sphereWeave.bands.length : 0}:${o.woven ? 1 : 0}` : '';
     const commaKey = o.sphereCommas ? `c${o.sphereCommas.count || 0}:${o.sphereCommas.size ? o.sphereCommas.size.toFixed(4) : ''}:${o.sphereCommas.key || ''}` : '';
-    const marksKey = marksInTex ? `${o.fluidMarks ? 'f1' : 'm1'}:${o.mirrorInk || ''}:${Array.isArray(o.orders) ? o.orders.join(',') : ''}:${omitKeyOf(o)}` : 'm0';
+    const marksKey = marksInTex ? `${o.fluidMarks ? 'f1' : 'm1'}:${o.mirrorInk || ''}:${Array.isArray(o.orders) ? o.orders.join(',') : ''}:${omitKeyOf(o)}${sized ? ':' + sized.key : ''}` : 'm0';
     return [
       canonScene ? canonScene.key : '',
       faceSize,
@@ -1416,12 +1466,14 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
     patchMarksR = wantZoomPatch && o.marks !== false ? refBase * zMarkBucket : 0;
     patchMarksBucket = zMarkBucket;
+    const sized = marksInTex && isSheetChart(chartId) ? inkFor(G, canonScene, viewS, faceSize, drawnAt - markedAt > 200) : null;
+    markedAt = marksInTex ? drawnAt : -1e9;
     const key = marksInTex && !wantZoomPatch
-      ? buildBakeKey(o, canonScene, faceSize, rBucket, true) : m0Key;
+      ? buildBakeKey(o, canonScene, faceSize, rBucket, true, sized) : m0Key;
     const { tex: cubeTex, entry: cubeEntry, hit } = acquireCubeTex(key, faceSize, maxCache);
     if (!hit) {
       const isBareKey = !fluidMarks && key === m0Key;
-      Object.assign(cubeEntry, bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch));
+      Object.assign(cubeEntry, bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch, sized));
       cubeEntry.meshArgs = (isBareKey && !wantZoomPatch) ? { o, canonScene, rRef: rBucket } : null;
     }
     // (a cube baked before a patch was wanted has its triangles made now)
@@ -1615,13 +1667,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   function warmMarks({
-    o, canonScene, W, H, dpr, Rpx, RpxBase = 0,
+    o, canonScene, viewS = null, W, H, dpr, Rpx, RpxBase = 0,
     sphereChart = 'globe', peircePan = null, zoom = 1,
     isPhone = false,
   } = {}) {
     if (!o || !canonScene || o.marks === false) return false;
     // Also build the zoom VBO off-frame at rest so zooming past 1.05 * faceSize never triangulates mid-gesture.
-    const refBase = RpxBase > 0 ? RpxBase : sphereChartGeom(sphereChart, W, H, peircePan, zoom).RpxBase;
+    const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom), refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
     ensureEntryZoomMesh(cubeCache.get(m0Key));
     // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in
@@ -1630,13 +1682,14 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       ensureMarksZoomVbo(o, canonScene, patchMarksR, patchMarksBucket);
       return true;
     }
-    const key = buildBakeKey(o, canonScene, faceSize, rBucket, true);
+    const sized = viewS ? sheetInk(G, viewS, 2 / faceSize) : null;
+    const key = buildBakeKey(o, canonScene, faceSize, rBucket, true, sized);
     const acq = acquireCubeTex(key, faceSize, maxCache);
-    if (!acq.hit) Object.assign(acq.entry, bakeCubemap(acq.tex, o, canonScene, faceSize, rBucket, true, false));
+    if (!acq.hit) Object.assign(acq.entry, bakeCubemap(acq.tex, o, canonScene, faceSize, rBucket, true, false, sized));
     return true;
   }
 
-  function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false } = {}) {
+  function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false, onBall = false } = {}) {
     if (!shadersReady || disposed || !restP) return false;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
@@ -1647,6 +1700,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     warmMotionPipelines(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone), cubeTex, W, H, wPx, hPx, cX, cYUp, r, dpr);
     ensurePeirceLut();
     ensureChartProgs(cubeTex, W, H, wPx, hPx, cX, cYUp, 0.5 * r);
+    // (and the two sheets', where a ball is up: until they are there the canvas's painter draws the sheet, with other widths,
+    // and the first press on Mercator's strip showed one picture and then the other)
+    if (onBall) ensureSheetProgs(cubeTex, MERCATOR_ID, W, H, wPx, hPx, cX, cYUp, 0.5 * r);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
@@ -1672,6 +1728,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     shadersReady = false;
     if (compileJob) { compileJob.cancel(); compileJob = null; }
     if (chartCompileJob) { chartCompileJob.cancel(); chartCompileJob = null; }
+    if (sheetCompileJob) { sheetCompileJob.cancel(); sheetCompileJob = null; }
     invalidate();
     if (marksZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(marksZoomVbo); marksZoomVbo = null; }
     if (warmZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(warmZoomVbo); warmZoomVbo = null; }
