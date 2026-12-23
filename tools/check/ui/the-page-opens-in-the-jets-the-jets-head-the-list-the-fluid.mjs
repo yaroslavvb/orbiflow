@@ -1,6 +1,6 @@
 import { MENU_IDS, MENU_LABELS, menuIdsOn } from '../helpers/print-menu.mjs';
 import {
-  base, section, browser, errors, ok, waitFrames, aboutRest, openBare, open, state, pickPrint, rest, inked,
+  base, section, browser, errors, ok, waitFrames, aboutRest, openBare, open, openPrints, state, pickPrint, rest, inked,
 } from '../harness.mjs';
 
 // ---- his note of Sat 5 Dec 2026, 16:31: "Make the jets the default view, so when I open the app, it opens in jets
@@ -41,7 +41,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
 
   // -- the list: the Jets at its head, no Fluid
   {
-    await P.click('#print-pick'); await P.waitForFunction(() => !document.getElementById('print-menu').hidden); await waitFrames(P, 2);
+    await openPrints(P, true); await P.waitForFunction(() => !document.getElementById('print-menu').hidden); await waitFrames(P, 2);
     const g = await P.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.print, y: r.top, h: r.height }; }); return { top: o.map((x) => x.k).join(' '), rising: o.every((x, i) => !i || (x.k === 'clocks' ? Math.abs(x.y - o[i - 1].y) < 1 : x.y > o[i - 1].y)), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.print : '' }; });
     await P.keyboard.press('Escape'); await waitFrames(P, 2);
     ok(l0.values === BARE && l0.names === NAMES && g.top === SEEN && g.rising && g.inside && g.focus === 'jets', 'the list of prints has the Jets at its head, then Voronoi, Scrolls and Clocks on one line, Weave, Pebbles and Draw; the Fluid is not in it, nor the Pinwheels since Sun 6 Dec 2026 ("rearrange it so jets is at the top, and ... get rid of the ... other one")', `(${l0.names}; opened by its key, the one in focus is ${g.focus})`);
@@ -155,7 +155,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const { ctx: pc, page: M } = await open(phone, '', true, true);
     const upM = await jetsUp(M);
     const sm = await state(M);
-    await M.tap('#print-pick'); await M.waitForFunction(() => !document.getElementById('print-menu').hidden); await waitFrames(M, 2);
+    await openPrints(M, true); await M.waitForFunction(() => !document.getElementById('print-menu').hidden); await M.waitForTimeout(260); await waitFrames(M, 2);
     const g = await M.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.print, h: r.height }; }); const seg = document.querySelector('#ctrl-bar .seg'); return { top: o.map((x) => x.k).join(' '), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5, wide: document.documentElement.scrollWidth, vw: innerWidth, row: seg.getBoundingClientRect().height }; });
     await M.tap('#print-menu .print-opt[data-print="chain"]'); await M.waitForFunction(() => window.orbiflow.state().print === 'chain'); await waitFrames(M, 3);
     const sc = await state(M);

@@ -1,5 +1,5 @@
 import { menuIdsOn } from '../helpers/print-menu.mjs';
-import { section, ok, waitFrames, settled, open } from '../harness.mjs';
+import { section, ok, waitFrames, settled, open, openPrints } from '../harness.mjs';
 
 section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which has an animation component ... much simpler animation ... like the bucket slowly filling up, and then emptying from the other side ... add another layer that\'s there specifically to illustrate animation symmetry"): the Clocks print, a scroll in every copy of the surface\'s piece, which has an assignment\'s law exactly', async () => {
   const desk = { viewport: { width: 1280, height: 800 }, colorScheme: 'dark' };
@@ -71,7 +71,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   // -- the list: the Clocks under the Jets; chosen, the page draws scrolls and no fluid
   const { ctx, page: D } = await open(desk, 'k=*632&print=jets', true, true);
   await settled(D);
-  await press(D, '#print-pick', 3);
+  await openPrints(D, true); await waitFrames(D, 3);
   const a0 = await clk(D);
   await press(D, '#print-menu .print-opt[data-print="clocks"]', 8);
   await D.waitForFunction(() => window.orbiflow.clocks().on && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);

@@ -1,5 +1,5 @@
 import { MENU_IDS } from '../helpers/print-menu.mjs';
-import { section, errors, ok, waitFrames, settled, open } from '../harness.mjs';
+import { section, errors, ok, waitFrames, settled, open, openPrints } from '../harness.mjs';
 
 // ---- his note of Mon 7 Dec 2026, 21:30, with ∗6• open in the Jets: "for the star six dot, the default view is too
 // zoomed in. It should really show the whole rosette by default." A rosette's fluid is a round pool about its point,
@@ -67,13 +67,17 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   const finger = async (pg) => { const cdp = await pg.context().newCDPSession(pg); return (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }); };
   const R = (v) => Math.round(v), pc = (v) => Math.round(100 * v);
   const key = async (pg, k) => { await pg.keyboard.press(k); await waitFrames(pg, 2); };
+  // (the line, and what else a print has to set, are in the long list since his note of Tue 22 Dec 2026, 11:56, "the extra
+  // JETS controls should only appear on long press": a hold, a right click or an arrow key. A press is the short list, which
+  // the section of that note asks; and a press on the key of an open list still puts it away)
+  const whole = (pg) => openPrints(pg, true);
 
   // -- a phone: the list stands in the page under the bar, over none of the picture (it opened upward, over the most of
   // it, until Sat 12 Dec 2026; the views' list opened under the bar: the survey of that morning, 5)
   const { ctx, page: P } = await open(phone, JETS, true, true);
   await settled(P);
   const inPlace = async (pg) => { await pg.waitForTimeout(260); let was = -1; for (let i = 0; i < 40; i++) { const y = await pg.evaluate(() => window.scrollY + document.getElementById('print-menu').getBoundingClientRect().height); if (y === was) break; was = y; await pg.waitForTimeout(80); } await waitFrames(pg, 3); };
-  await P.tap('#print-pick'); await inPlace(P);
+  await whole(P); await inPlace(P);
   const a = await look(P);
   ok(a.open && !a.tuning && a.rows.length === MENU_IDS.length && seenRows(a) === MENU_IDS.length && a.line.seen && a.label.trim() === 'Viscosity' && a.out === '0.75' && a.visc === 0.75 && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5
       && a.line.h >= 43.5 && a.range.h >= 43.5 && a.over === 0 && a.menu.y >= a.slot.b && a.atRow === 'list' && a.atPen === 'pencil',
@@ -98,7 +102,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   // (a press on the picture is the picture's, and closes the list; it chooses no print)
   await P.touchscreen.tap(a.slot.x + a.slot.w * 0.3, a.slot.y + a.slot.h * 0.5); await inPlace(P);
   const d = await look(P);
-  await P.tap('#print-pick'); await inPlace(P);
+  await whole(P); await inPlace(P);
   const e = await look(P);
   ok(!d.open && !d.tuning && d.print === 'jets' && d.visc === c.visc && e.open && !e.tuning && seenRows(e) === MENU_IDS.length && e.out === c.out && unmoved(a.line, e.line),
     'a finger on the picture closes the list and chooses no print; opened again it is whole, where it stood, the slider where it was left',
@@ -112,7 +116,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   {
     const { ctx: cw, page: W } = await open(phone, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&dec=0', true, true);
     await settled(W);
-    await W.tap('#print-pick'); await inPlace(W);
+    await whole(W); await inPlace(W);
     const before = await look(W);
     const counts = await W.evaluate(() => [...document.getElementById('wells-stops').options].map(o => Number(o.label)));
     const wells = () => W.evaluate(() => ({
@@ -144,7 +148,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   {
     const { ctx: c2, page: D } = await open(desk, JETS, true, true);
     await settled(D);
-    await D.click('#print-pick'); await waitFrames(D, 3);
+    await whole(D); await waitFrames(D, 3);
     const u = await look(D);
     const x0 = u.range.x + u.range.w / 2, y0 = u.range.y + u.range.h / 2;
     await D.mouse.move(x0, y0); await D.mouse.down(); await waitFrames(D, 2);
@@ -232,7 +236,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   {
     const { ctx: c4, page: T } = await open(side, JETS, true, true);
     await settled(T);
-    await T.tap('#print-pick'); await waitFrames(T, 3);
+    await whole(T); await waitFrames(T, 3);
     const s0 = await look(T);
     const tt = await finger(T), tx = s0.range.x + s0.range.w / 2, ty = s0.range.y + s0.range.h / 2;
     await tt('touchStart', [{ x: tx, y: ty, id: 1 }]); await waitFrames(T, 3);
@@ -244,7 +248,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
       'on a touch screen on its side (1194 by 834) the list lies over a corner of the picture under the keys: a finger on the slider leaves the line alone, where it stood, and moved two tenths of the slider\'s length to the left it gives the Jets between 0.1 and 0.4',
       `(the list over ${pc(s0.over)} in a hundred of the picture; after the finger: alone ${s1.tuning}, ${seenRows(s1)} prints in sight; viscosity ${s2.visc}, "${s2.out}"; ${s2.address})`);
     await T.keyboard.press('Escape');
-    await T.tap('#print-pick'); await waitFrames(T, 3);
+    await whole(T); await waitFrames(T, 3);
     await touchTurbulence(T, 'landscape tablet');
     await c4.close();
   }
@@ -279,7 +283,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     };
     const { ctx: c5, page: L } = await open({ viewport: { width: 1705, height: 1082 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'k=22i&chart=ring&print=jets&visc=1', true, true);
     await settled(L);
-    await L.click('#print-pick'); await waitFrames(L, 3);
+    await whole(L); await waitFrames(L, 3);
     await L.click('#jet-style-toggle'); await waitFrames(L, 3);
     await pairCheck(L, 'laptop 1705x1082 bleed');
     await L.click('#print-menu .print-opt[data-print="clocks"]'); await waitFrames(L, 4);
@@ -290,7 +294,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     // Non-bleed narrow window where #print-menu stays a single-column flex list constrained by max-height
     const { ctx: c6, page: N } = await open({ viewport: { width: 760, height: 480 }, colorScheme: 'dark' }, 'k=22i&chart=ring&print=jets&visc=1', true, true);
     await settled(N);
-    await N.click('#print-pick'); await waitFrames(N, 3);
+    await whole(N); await waitFrames(N, 3);
     await N.click('#jet-style-toggle'); await waitFrames(N, 3);
     await pairCheck(N, 'narrow 760x480 scrolling flex column');
     await c6.close();

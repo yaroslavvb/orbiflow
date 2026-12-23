@@ -73,7 +73,7 @@ test('n-1215-175109: createPrintMenuUI labels the unpainted Shape layer Plain an
   const origDoc = globalThis.document;
   const printPickBtn = makeEl('button', 'print-pick');
   const printMenuEl = makeEl('div', 'print-menu');
-  const printViscEl = makeEl('div', 'print-visc');
+  const printRowsEl = makeEl('div', 'print-rows'), printViscEl = makeEl('div', 'print-visc');
   const viscRangeEl = makeEl('input', 'visc-range');
   const viscOutEl = makeEl('output', 'visc-out');
   const printTcEl = makeEl('button', 'print-tc');
@@ -88,8 +88,9 @@ test('n-1215-175109: createPrintMenuUI labels the unpainted Shape layer Plain an
     b.append(nm);
     printMenuEl.append(b);
   }
-  printMenuEl.append(printViscEl);
-  const els = { 'print-pick': printPickBtn, 'print-menu': printMenuEl, 'print-visc': printViscEl, 'visc-range': viscRangeEl, 'visc-out': viscOutEl, 'print-tc': printTcEl, 'slot-main': slotMain };
+  printRowsEl.append(printViscEl);
+  printMenuEl.append(printRowsEl);
+  const els = { 'print-pick': printPickBtn, 'print-menu': printMenuEl, 'print-rows': printRowsEl, 'print-visc': printViscEl, 'visc-range': viscRangeEl, 'visc-out': viscOutEl, 'print-tc': printTcEl, 'slot-main': slotMain };
   globalThis.document = {
     createElement: (tag) => makeEl(tag),
     addEventListener() {},

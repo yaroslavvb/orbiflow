@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, shortIdsWith } from '../helpers/print-menu.mjs';
 import {
   section, ok, waitFrames, settled, open, state, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
@@ -15,7 +15,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
   {
     // (his word, Tue 22 Dec 2026: "When I do a long press on the pattern menu: it first shows the large pattern, and then
     // it collapses to a small one. ... I want the long press to give me the expanded view.")
-    const lines = () => L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => x.offsetParent !== null).length);
+    const lines = () => L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].filter((x) => x.offsetParent !== null).map((x) => x.dataset.print).join());
     const b = await L.locator('#print-pick').boundingBox();
     await L.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await L.mouse.down(); await L.waitForTimeout(900);
     const held = await lines();
@@ -25,7 +25,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
     await L.click('#print-pick');
     const short = await lines();
     await L.keyboard.press('Escape');
-    ok(held > short && left === held, 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list', `(held ${held}, let go ${left}, pressed ${short})`);
+    ok(held === MENU_IDS.join() && left === held && short === shortIdsWith('chain').join(), 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list, with Voronoi, the print in front, in it', `(held ${held}; let go ${left}; pressed ${short})`);
   }
   let allDrawn = true, why = '';
   const glUsed = {};

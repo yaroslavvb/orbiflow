@@ -73,6 +73,7 @@ export function standHelpers() {
   /** Everything that opens over the page, by the key that opens it; one whose key is not in sight in a pane is another pane's. */
   const OPENS = [
     ['the prints', '#print-pick', (pg, press) => press('#print-pick'), '#print-menu'],
+    ['all the prints, by a hold', '#print-pick', (pg) => hold(pg, '#print-pick'), '#print-menu'],
     ['the views', '#views-key', (pg, press) => press('#views-key'), '#views-note'],
     ['Time + Color', '#print-tc', (pg, press) => press('#print-tc'), '#tc-pop'],
     ['Play\'s card', '#go2', (pg) => hold(pg, '#go2'), '#path-pop'],

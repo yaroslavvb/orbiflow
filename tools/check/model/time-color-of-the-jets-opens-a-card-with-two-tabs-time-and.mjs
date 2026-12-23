@@ -1,6 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { MENU_IDS } from '../helpers/print-menu.mjs';
-import { section, errors, ok, waitFrames, settled, open, openBare, snap, diff } from '../harness.mjs';
+import { menuIdsOn } from '../helpers/print-menu.mjs';
+import { section, errors, ok, waitFrames, settled, open, openBare, openPrints, snap, diff } from '../harness.mjs';
 
 // ---- his ask of Thu 10 Dec 2026: "I want a new selector for Jets called Time ... add a new controlled to select
 // colors for the colorings for their color groups. I want you to replace multiscale checkbox ... by new control which
@@ -45,11 +45,12 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   // -- a desk: the key in the bar, and the card it opens
   const { ctx, page: D } = await open(desk, JETS, true, true);
   await settled(D);
-  await press(D, '#print-pick', 3);
+  await openPrints(D, true); await waitFrames(D, 3);
   const a = await look(D);
-  ok(a.open && a.rows.length === MENU_IDS.length && a.line.seen && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5 && !a.scrolls
+  // (∗632 has no pairs of pants, so no line for the Pants)
+  ok(a.open && a.rows.length === menuIdsOn(false).length && a.line.seen && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5 && !a.scrolls
       && a.key.seen && a.name === 'Time + Color' && Math.abs(a.key.y - a.pick.y) < 0.6 && a.pick.r <= a.views.x + 0.5 && a.views.r <= a.key.x + 0.5 && a.key.x - a.views.r < 12 && a.key.r <= a.info.x + 0.5 && a.info.x - a.key.r < 12,
-    'on a desk (1280 by 800) a key named Time + Color stands in the bar under the Jets, between the views\' key and the ⓘ; the list has all seven prints and the Viscosity line under them, and does not scroll',
+    'on a desk (1280 by 800) a key named Time + Color stands in the bar under the Jets, between the views\' key and the ⓘ; the whole list has all the prints of ∗632 and the Viscosity line under them, and does not scroll',
     `("${a.name}"; the list's key from ${R(a.pick.x)} px, the views' from ${R(a.views.x)}, this one from ${R(a.key.x)} to ${R(a.key.r)}, the ⓘ from ${R(a.info.x)}; the last print to ${R(a.rows.at(-1).b)}, the Viscosity line from ${R(a.line.y)} to ${R(a.line.b)}, the list to ${R(a.menu.b)})`);
   await press(D, '#print-tc', 6);
   const b = await look(D);

@@ -133,6 +133,6 @@ test('print menu groups Scrolls and Clocks inside .print-pair on one line across
   assert.match(html, /<div class="print-pair"[^>]*>\s*<button[^>]*data-print="scrolls"[\s\S]*?<button[^>]*data-print="clocks"[\s\S]*?<\/div>/);
   assert.match(css, /\.print-pair\s*\{\s*display:\s*flex;/);
   assert.match(css, /\.print-menu\s+\.print-pair\s*\{\s*grid-column:\s*1\s*\/\s*-1;/);
-  assert.match(css, /\.print-menu\[data-compact="1"\]\s+\.print-pair,/);
+  assert.match(css, /\.print-menu\[data-compact="1"\]\s+\.print-pair\s*\{\s*grid-column:\s*1\s*\/\s*-1;/);
   assert.match(ui, /closest\('\.print-pair'\)/);
 });

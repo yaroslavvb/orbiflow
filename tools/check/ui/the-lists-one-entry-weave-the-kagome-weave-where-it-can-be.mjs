@@ -1,6 +1,6 @@
 import { MENU_LABELS } from '../helpers/print-menu.mjs';
 import {
-  section, ok, waitFrames, openBare, open, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked, setRange,
+  section, ok, waitFrames, openBare, open, openPrints, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked, setRange,
 } from '../harness.mjs';
 
 // ---- open funnels
@@ -15,8 +15,9 @@ import {
 section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, the Weave elsewhere', async () => {
   const { ctx: mc, page: M } = await open({ viewport: { width: 1280, height: 800 } }, 'k=3333&print=kagome', true, true);
   await rest(M);
+  // (the long list, every print of the surface in it)
   const readList = async () => {
-    if (!(await M.locator('#print-menu').isVisible())) await M.click('#print-pick');
+    if (!(await M.locator('#print-menu').isVisible())) await openPrints(M, true);
     await M.waitForSelector('#print-menu:not([hidden])');
     return M.evaluate(() => {
       const opts = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden);
@@ -112,7 +113,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
   {
     const { ctx: pc, page: P } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, 'k=2345', true, true);
     await rest(P);
-    await P.click('#print-pick'); await P.waitForFunction(() => !document.getElementById('print-menu').hidden); await waitFrames(P, 2);
+    await openPrints(P, true); await P.waitForFunction(() => !document.getElementById('print-menu').hidden); await P.waitForTimeout(260); await waitFrames(P, 2);
     const g = await P.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: b.querySelector('.print-name').textContent, h: r.height, w: r.width }; }); return { names: o.map((x) => x.n).join('|'), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5 }; });
     await P.click('#print-menu .print-opt[data-print="weave"]');
     await P.waitForFunction(() => window.orbiflow.state().print === 'kagome' && !window.orbiflow.state().moving, null, { timeout: 15000 }).catch(() => null);

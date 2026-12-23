@@ -2,7 +2,7 @@
 // - n-1220-120607: "ghosts" instead of "ghost risks" in meter bar & tooltips
 // - n-1220-090028 / n-1220-115225: drop Time + Color reversal list & drag handle
 // - n-1220-112435: log radial disc replaces Klein disc in CHARTS_OFFERED; Klein moves to CHARTS_MORE
-// - n-1220-114121: hide less-used prints behind long press on #print-pick (keep Jets, Quotient, Scrolls, Clocks, Weave)
+// - n-1220-114121, n-1222-115648: hide less-used prints behind long press on #print-pick (keep Jets, Clocks, Weave, Quotient)
 // - n-1220-092739: pure-mirror kaleidoscopes (*642, *237, *532, etc.) have 0 zip steps so Zip switch is absent per Principle 6
 // - n-1220-112554: prominent "Unfold?" button in Shape view when Unfold is available and closed
 import test from 'node:test';
@@ -44,16 +44,17 @@ test('n-1220-112435: log radial disc replaces Klein disc in offered charts and K
   assert.match(pv, /deps\.whyNot/, 'short list grays views not drawn by current print');
 });
 
-test('n-1220-114121: print menu keeps Jets, Quotient, Scrolls, Clocks, Weave and hides the rest behind long press', () => {
-  const tpl = read('page.template.html'), css = read('page.css'), js = uiSrc();
-  for (const id of ['chain', 'pebbles', 'pants', 'draw']) {
+// (Until his note of Tue 22 Dec 2026, 11:56, "just jets, clocks, weave, and fan", the Scrolls were in the short list too, as
+// his note of 20 Dec had it. What a press and a hold open is asked in test/print-list-forms.test.js.)
+test('n-1220-114121, n-1222-115648: print menu keeps Jets, Clocks, Weave, Quotient and hides the rest behind long press', () => {
+  const tpl = read('page.template.html'), js = uiSrc();
+  for (const id of ['chain', 'scrolls', 'pebbles', 'pants', 'draw']) {
     assert.match(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} marked data-more="1"`);
   }
-  for (const id of ['jets', 'scrolls', 'clocks', 'weave', 'quotient']) {
+  for (const id of ['jets', 'clocks', 'weave', 'quotient']) {
     assert.doesNotMatch(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} stays visible on single press`);
   }
-  assert.match(css, /\.print-menu:not\(\[data-all="1"\]\) \.print-opt\[data-more="1"\]\[aria-checked="false"\] \{ display: none; \}/);
-  assert.match(js, /holdOpens\(pk,/);
+  assert.match(js, /holdOpens\(key, \{ can: \(\) => !key\.disabled, open:/);
 });
 
 test('n-1220-092739: pure-mirror kaleidoscopes have 0 Conway zip steps (Zip switch absent per Principle 6)', () => {

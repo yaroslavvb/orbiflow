@@ -85,7 +85,7 @@ test('n-1220-112505: closePopups covers every floating popup/menu and every open
   assert.match(js, /installViewPop\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('view'\)/, 'viewPop closes conflicting dialogs');
   assert.match(js, /onViewsNoteChange:\s*\(open\)\s*=>\s*\{\s*if \(open\) closePopups\('views'\)/, 'viewsNote closes conflicting dialogs');
   assert.match(js, /createSurfaceViews\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('sv'\)/, 'surfaceViews closes conflicting dialogs');
-  assert.match(uiSrc(), /pk\.addEventListener\('click', \(\) => \{[\s\S]*?closePopups\('print'\);[\s\S]*?\}, true\)/, 'print-pick closes conflicting dialogs before opening');
+  assert.match(uiSrc(), /makeWay = \(\) => popups\.closePopups\('print'\);[\s\S]*?key\.addEventListener\('click', makeWay, true\);/, 'print-pick closes conflicting dialogs before opening');
 });
 
 test('n-1220-112505: createPathPop calls onOpen before exposing the dialog', () => {
