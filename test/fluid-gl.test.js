@@ -512,6 +512,40 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
   }
 });
 
+test('a fluid shown again, or opened on another surface, while its graphics context is lost is made when the context comes back, in half floats and with its buffers', () => {
+  // (until Tue 22 Dec 2026 it was made at once, on the lost context, where every format is refused: 8 bits an ink and no
+  // buffers for the walls and the strokes, for as long as the page stood)
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    const { gl } = env, status = gl.checkFramebufferStatus, buffer = gl.createBuffer, f = createFluidGL(env.overlayCanvas);
+    let lost = false, onLost = 0;
+    gl.checkFramebufferStatus = (...a) => (lost ? 0 : status(...a));
+    gl.createBuffer = (...a) => { if (lost) { onLost++; return null; } return buffer(...a); };
+    f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*2223'))));
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
+    lost = true;
+    env.listeners.get('webglcontextlost')({ preventDefault() {} });
+    f.setVisible(false); f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*237'))));
+    assert.equal(f.isReady(), false, 'nothing is ready on a lost context');
+    assert.equal(onLost, 0, 'and nothing is asked of it');
+    lost = false;
+    env.listeners.get('webglcontextrestored')();
+    assert.equal(f.isReady(), true);
+    assert.equal(f.isActive(), true);
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F', 'the ink and the flow are in half floats again');
+    assert.equal(f.stats().mode, 'H');
+    // (put away while it was lost: not shown when it comes back, and there when it is asked for)
+    lost = true; env.listeners.get('webglcontextlost')({ preventDefault() {} }); f.setVisible(false);
+    lost = false; env.listeners.get('webglcontextrestored')();
+    assert.equal(f.isActive(), false);
+    f.setVisible(true);
+    assert.equal(f.isActive(), true);
+    assert.equal(f.stats().format, 'R16F/RG16F/RGBA16F');
+  } finally { resetFlags(); env.restore(); }
+});
+
 test('falls back cleanly to RGBA8 when float FBO probing fails', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: false });
   try {

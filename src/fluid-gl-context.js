@@ -107,8 +107,10 @@ export function installContext(ctx) {
   }
 
   function ensureGL() {
-    if (ctx.ready && !ctx.lost) return true;
-    if (initTried && !ctx.lost) return false;
+    // (on a context that is lost nothing can be made: what is asked for meanwhile is made when it comes back, below)
+    if (ctx.lost) return false;
+    if (ctx.ready) return true;
+    if (initTried) return false;
     initTried = true;
     try {
       return initResources();
