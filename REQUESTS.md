@@ -25852,8 +25852,9 @@ By principle:
 https://en.wikipedia.org/wiki/Klein_quartic . Decide on the sliders to use and make this work interactively"*
 
 - **Class.** A page of its own beside the app: no surface, print or chart of Orbiflow's is touched.
-- **Built.** [`docs/reports/klein-quartic-inside-out/`](docs/reports/klein-quartic-inside-out/), published to the private
-  space `@yaroslavvb/klein-s-quartic-turning-inside-out`. The 56 triangles turning inside out, with a linked
+- **Built.** [`docs/reports/klein-quartic-inside-out/`](docs/reports/klein-quartic-inside-out/), published to the space
+  [`@yaroslavvb/klein-s-quartic-turning-inside-out`](https://spacesheep.dev/@yaroslavvb/klein-s-quartic-turning-inside-out),
+  public since his word that evening: *"Make it publicly accessible."* The 56 triangles turning inside out, with a linked
   hyperbolic disk and the 24 heptagons. The geometry is new; the curves are not Egan's.
 - **Checked.** Headless Chrome for Testing on the Intel: the symmetry group found on the page has order 168; frames at
   turns round the circle; tap, drag, sliders and Reset; 390 px wide.
