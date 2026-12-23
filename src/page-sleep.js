@@ -1,5 +1,6 @@
 // page-sleep.js — The page asleep: with no hand on it for some minutes its loop and its frames stop and the meters let go of what they compared,
-// and the next touch wakes it (idle-sleep.js has the clock, raf-gate.js the frames).
+// and the next touch wakes it (idle-sleep.js has the clock, raf-gate.js the frames). The keys of what moved say that it stands still, and what
+// moved goes on from there (play-keys.js, restAsleep).
 
 import { createIdleSleepController, parseIdleSleepMs } from './idle-sleep.js';
 import { installRafGate } from './raf-gate.js';
@@ -9,7 +10,7 @@ import { parseSyncConfig } from './vsync.js';
  * `deps`: the page's parts, then the meters' host's own, as page-fidelity.js has them; last, what the page hands with the telemetry.
  * @returns idle-sleep.js's controller; closing it also takes the gate off the window's frames
  */
-export function createPageSleep({ rootEl, getDisc, getFluid, getStage }, host, { search, hash, loop, onSleep, onWake }) {
+export function createPageSleep({ rootEl, getDisc, getFluid, getStage, getPlayCtrl }, host, { search, hash, loop, onSleep, onWake }) {
   const { made, meter, governor, sceneMeters, surfaceQuality, endStreak } = host;
   const { syncMon, screenLink, fidelity, clearFidelityReadbackTimer, clearSurfaceProbe } = meter;
   const rafGate = installRafGate(rootEl?.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null));
@@ -21,6 +22,7 @@ export function createPageSleep({ rootEl, getDisc, getFluid, getStage }, host, {
     onSleep: ({ afterMs }) => {
       loop.setPaused(true);
       rafGate.pause();
+      getPlayCtrl()?.restAsleep?.(true);
       surfaceQuality.rest();
       clearFidelityReadbackTimer();
       clearSurfaceProbe();
@@ -46,6 +48,7 @@ export function createPageSleep({ rootEl, getDisc, getFluid, getStage }, host, {
       screenLink.resume();
       made.skipLog.setIdleSleeping(false);
       made.skipLog.recordEvent('idle-wake', { reason });
+      getPlayCtrl()?.restAsleep?.(false);
       rafGate.resume();
       loop.setPaused(false);
       onWake?.();

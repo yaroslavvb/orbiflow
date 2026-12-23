@@ -64,6 +64,7 @@ export const FILES = [
   'pane/the-picture-at-rest-and-in-motion-is-one-picture-with-the.mjs',
   'pane/a-large-cell-is-as-sharp-at-its-ends-as-in-its-middle.mjs',
   'motion/space-pauses-play-then-the-print.mjs',
+  'motion/the-keys-say-that-the-page-sleeps.mjs',
   'motion/what-the-page-plays-2.mjs',
   'ui/hyperbolic-chart-switcher.mjs',
   'ui/spherical-charts-3d-globe-stereographic-and-peirce.mjs',
