@@ -4,7 +4,7 @@
 // exposure and material (gl3.js).
 import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
-import { I3, mul as product, rot } from './hyp.js';
+import { I3, inv, mul as product, rot } from './hyp.js';
 import { printFrame } from './printed-unfold.js';
 import { isDiscShape } from './printed-shapes.js';
 
@@ -96,7 +96,11 @@ void main() {
   }
   vCol = vec4(project(aUV, uSource), 0., 1.);
   if (uCopies) {
-    gl_Position = vec4(project(aUV, uPlace)*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
+    // (in the disc a pixel's ink is read off where the pixel lies, as the whole sheet's is: sampleAt. Mixed from the triangle's
+    // corners it was up to 80 px out on a tile with strong Twists, and the pattern's lines were torn along the waists)
+    vec2 at = project(aUV, uPlace);
+    if (uFrame.z != 0.) vCol.xy = at;
+    gl_Position = vec4(at*uFrame.xy + vec2(uShiftX, 0.), uDepth, 1.);
     return;
   }
   vWorld = uAxes*aPos;
@@ -112,7 +116,7 @@ uniform mat3 uSource;
 uniform float uDiscReach;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
-  if (uSheet) {
+  if (uSheet || uCopies) {
     float r = dot(p,p);
     if (r > 1.) discard;
     vec3 q = vec3(2.*p,1.+r) * uSource;
@@ -206,8 +210,9 @@ export function createPrintPass(gl, program, unit) {
     // sharpest of them. Where a coloring tells them apart each is read where it will land, so that it brings its own colours.
     const own = shape.alike?.() ? copies.at(0, 1) : null;
     function lay(m, placement, rest, depth) {
-      put(u.uPlace, product(f.camera, placement));
-      put(u.uSource, product(f.read, rest));
+      const at = product(f.camera, placement), read = product(f.read, rest);
+      put(u.uPlace, at);
+      put(u.uSource, f.disc ? product(read, inv(at)) : read);
       gl.uniform1f(u.uDepth, depth);
       triangles(m.tri);
     }

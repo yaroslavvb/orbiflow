@@ -24,6 +24,8 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
   // (still: at this view the open tile already lies where the pattern has it, so that its last way is no way at all)
   for (const [sig, lead, device, print, view, still] of [
     ['ooo', 'triple', 'laptop', 'weave', '', false], ['ooo', 'triple', 'pixel-10', 'quotient', '', false],
+    // (strong Twists shear the tile: its copies' ink has to be read pixel by pixel, not mixed from the corners of its triangles)
+    ['ooo', 'triple', 'laptop', 'quotient', '&p=aAd.bBe.cCf.def&c=1.4_0.3_1_o0/3_-0.25_2_o1/2_0.1_3_o2/4.68_0.4_0/2.88_-0.35_0/4.32_0.2_0', false],
     ['3333', 'hyp-pillow', 'laptop', 'weave', '', true], ['2223', 'hyp-pillow', 'pixel-10', 'weave', '', true],
     ['237', 'hyp-pillow', 'laptop', 'weave', '&v=0.2_-0.1_0.7', false],
   ]) {
@@ -47,13 +49,14 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
       ok(!bad.length, `${sig} on ${device}: ${print} stays on the figure through the opening, the tile and its copies`, JSON.stringify(bad));
       ok(apart(seen[0.5], seen[0.9]) > 4 && apart(seen[0.6], seen[0.75]) > 0.5, `${sig} on ${device}: copies of the tile come one after another`, JSON.stringify([apart(seen[0.5], seen[0.9]), apart(seen[0.6], seen[0.75])]));
       // (at 0.9 the pattern itself takes the picture over from the tile and its copies: a tile that wore another part of it, or lay askew, would jump there)
-      ok(apart(seen[0.899], seen[0.9]) < 3, `${sig} on ${device}: the copies, all landed, are the pattern that takes over from them`, String(apart(seen[0.899], seen[0.9])));
+      ok(apart(seen[0.899], seen[0.9]) < 1.2, `${sig} on ${device}: the copies, all landed, are the pattern that takes over from them`, String(apart(seen[0.899], seen[0.9])));
       await page.evaluate(() => window.orbiflow.unfold.close());
       await waitFrames(page, 5);
       await page.click('#tab-pattern');
       await waitFrames(page, 5);
       const pattern = await picture(page), off = [0.9, 0.95, 0.999, 1].map((j) => apart(pattern, seen[j]));
-      ok(off[2] < 5 && off[3] < 1 && (!still || (off[0] < 5 && off[1] < 5)), `${sig} on ${device}: it ends on the pattern itself${still ? ', where its copies already lay' : ''}`, JSON.stringify(off));
+      // (the Quotient's edges are softer in the texture than on the Pattern's own canvas)
+      ok(off[2] < (print === 'quotient' ? 8 : 5) && off[3] < 1 && (!still || (off[0] < 5 && off[1] < 5)), `${sig} on ${device}: it ends on the pattern itself${still ? ', where its copies already lay' : ''}`, JSON.stringify(off));
     } finally { await ctx.close(); }
   }
   ok(errors.length === err0, 'no errors on the way', errors.slice(err0, err0 + 3).join(' | '));
