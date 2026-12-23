@@ -6,7 +6,7 @@ His words of Fri 11 Dec 2026: "in a year, when new models come out, I want to po
 
 This is the public copy. Public: his words as the public page shows them; an ask it shows as a summary alone has "words": null, its summary and the reason ("why"), and an excerpt says so ("shown": "excerpt").
 
-Window: 2026-11-24 to 2026-12-22, up to 2026-12-22T05:48:52-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `932ed0a5d6982d2d6467bf928f718881a3f1c00e`. 1818 asks: 867 prompts and 951 voice notes; 1281 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
+Window: 2026-11-24 to 2026-12-23, up to 2026-12-23T05:48:53-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `f9667de40a750d56c295e8c56857363f7d777fa0`. 1873 asks: 900 prompts and 973 voice notes; 1321 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
 
 ## How to replay it
 
@@ -15,15 +15,15 @@ Window: 2026-11-24 to 2026-12-22, up to 2026-12-22T05:48:52-08:00; animated-grou
 3. A prompt's session has a tier (session.tier): "core" sessions built the app itself, "support" sessions made a tool, a measure or a test page for it, and "roots" sessions worked on the pages it grew out of. The core prompts are the app; take the others where they help it.
 4. A voice note is feedback on the app as it stood when he spoke it, on the device and build named where the page knows them: if your app already does what it asks, move on.
 5. The commits are what an earlier model did with the ask, not the answer: read them to see what was meant, then do it your own way, better where you can.
-6. The app this record ends at is Orbiflow at commit 932ed0a5 (https://github.com/yaroslavvb/orbiflow/tree/932ed0a5d6982d2d6467bf928f718881a3f1c00e) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
+6. The app this record ends at is Orbiflow at commit f9667de4 (https://github.com/yaroslavvb/orbiflow/tree/f9667de40a750d56c295e8c56857363f7d777fa0) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
 
 ## Read first
 
-- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/932ed0a5d6982d2d6467bf928f718881a3f1c00e/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
-- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/932ed0a5d6982d2d6467bf928f718881a3f1c00e/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
+- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/f9667de40a750d56c295e8c56857363f7d777fa0/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
+- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/f9667de40a750d56c295e8c56857363f7d777fa0/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
 - The same principles as first written, in animated-groups-fable, whose page was frozen when Orbiflow took it: https://github.com/yaroslavvb/animated-groups-fable/blob/0d781c4205e9d7ab6c47bc46826fedb4639e76a0/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/animated-groups-fable/blob/main/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as kept now
 
-The final app: Orbiflow at commit `932ed0a5d6982d2d6467bf928f718881a3f1c00e`, https://github.com/yaroslavvb/orbiflow/tree/932ed0a5d6982d2d6467bf928f718881a3f1c00e, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
+The final app: Orbiflow at commit `f9667de40a750d56c295e8c56857363f7d777fa0`, https://github.com/yaroslavvb/orbiflow/tree/f9667de40a750d56c295e8c56857363f7d777fa0, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
 
 ## Fields
 
@@ -523,7 +523,7 @@ Summary: Build an app that takes orbifold notation, lets him choose the carving,
 > Help me experiment by specifying the  Fenchel–Nielsen coordinates in an orbifold. I want an interactive web app which takes the orbifold and orbifold notation and then lets me select how the orbifold is carved up, and then specify parameters. It gives me controls, and I think I have several sliders. For each slider, I select how it's carved out by selecting the corresponding pairs to draw around.
 
 Commits:
-- `29150e81` animated-groups-fable: Add interactive Fenchel-Nielsen orbifold explorer (https://github.com/yaroslavvb/animated-groups-fable/commit/29150e81b64182580737870093325bd4cd31ae6b; transcript, line)
+- `29150e81` animated-groups-fable: Add interactive Fenchel-Nielsen orbifold explorer (https://github.com/yaroslavvb/animated-groups-fable/commit/29150e81b64182580737870093325bd4cd31ae6b; time, busy)
 
 ### 54. 09:28 · prompt · `p-e8fa2e26-1127-0928`
 
@@ -588,7 +588,7 @@ Summary: Add two-finger scroll to pan the Poincaré disc (look, new)
 > add two finger scroll as a way to move around the poincare disk
 
 Commits:
-- `b10ceb3e` animated-groups-fable: Add two-finger scroll and multi-touch pan on Poincare disk (https://github.com/yaroslavvb/animated-groups-fable/commit/b10ceb3eb645b628e7f50542c24aa5aa48b119f3; transcript, line)
+- `b10ceb3e` animated-groups-fable: Add two-finger scroll and multi-touch pan on Poincare disk (https://github.com/yaroslavvb/animated-groups-fable/commit/b10ceb3eb645b628e7f50542c24aa5aa48b119f3; time, busy)
 
 ### 62. 10:28 · prompt · `p-c57c7f21-1127-1028`
 
@@ -631,9 +631,6 @@ Summary: Simplify the explorer: notation field, a random carving to adjust, and 
 
 > Simplify the page significantly. I want minimal layout, just where I allow orbifold notation. And the carving thing: just pick a random carving and let me adjust parameters. Give me an option to pick a different random carving, maybe a button called "Reshuffle".
 
-Commits:
-- `3e2b8aef` animated-groups-fable: Simplify Fenchel-Nielsen explorer with random carvings and Reshuffle button (https://github.com/yaroslavvb/animated-groups-fable/commit/3e2b8aef7558714c5e02c76414a7bb8951478429; transcript, line)
-
 ### 67. 11:32 · prompt · `p-a8b2729d-1127-1132a`
 
 Session: Antigravity, “The first Fenchel-Nielsen Orbifold Explorer (Antigravity), 27 Nov” (`a8b2729d`, roots): https://spacesheep.dev/sessions/antigravity/a8b2729d-10a7-4bdf-89aa-5e4f805d908b
@@ -642,7 +639,8 @@ Summary: Add a dropdown to choose the colouring (look, new)
 > Also add the coloring dropdown that lets me select how to color it.
 
 Commits:
-- `3bb584d1` animated-groups-fable: Add cell coloring dropdown (parity, Z2^2 quotient, carved pieces, none) (https://github.com/yaroslavvb/animated-groups-fable/commit/3bb584d1d40381ef0f3a6d60f67a835daf61cdb6; transcript, line)
+- `3e2b8aef` animated-groups-fable: Simplify Fenchel-Nielsen explorer with random carvings and Reshuffle button (https://github.com/yaroslavvb/animated-groups-fable/commit/3e2b8aef7558714c5e02c76414a7bb8951478429; time, busy)
+- `3bb584d1` animated-groups-fable: Add cell coloring dropdown (parity, Z2^2 quotient, carved pieces, none) (https://github.com/yaroslavvb/animated-groups-fable/commit/3bb584d1d40381ef0f3a6d60f67a835daf61cdb6; time, busy)
 
 ### 68. 11:35 · prompt · `p-c57c7f21-1127-1135`
 
@@ -662,7 +660,7 @@ Summary: Reshuffle should change the decomposition but not the look; add Euclide
 > Reshuffle shouldn't change the look. It should change the decomposition, but let me adjust in different dimensions. It should keep the look the same. Also, add support for Euclidean like 2222, I will use it for testing. It's properly implemented in https://spacesheep.dev/@yaroslavvb/two-features-two-handles#k=2222&m=1320&l=1.186&tw=-0.0596, where I can select between different parameterizations and adjust, and the image stays the same when I switch between parameterizations.
 
 Commits:
-- `d60e9c07` animated-groups-fable: Keep Fenchel-Nielsen Reshuffle stationary and add Euclidean wallpaper orbifolds (https://github.com/yaroslavvb/animated-groups-fable/commit/d60e9c0759d3690d0fbb2ece00abf353af07ba26; transcript, line)
+- `d60e9c07` animated-groups-fable: Keep Fenchel-Nielsen Reshuffle stationary and add Euclidean wallpaper orbifolds (https://github.com/yaroslavvb/animated-groups-fable/commit/d60e9c0759d3690d0fbb2ece00abf353af07ba26; time, busy)
 
 ### 70. 12:12 · prompt · `p-c57c7f21-1127-1212`
 
@@ -770,18 +768,12 @@ Summary: Mark the twist's two sides with two colours of points instead of thick 
 
 > Use a more subtle view of the parameterization. Instead of highlighting thick lines when I hover over the slider, use two different colors to mark special points on two different sides of the twist.
 
-Commits:
-- `8b7b122f` animated-groups-fable: Mark special points by cut side instead of thick lines on hover (https://github.com/yaroslavvb/animated-groups-fable/commit/8b7b122f45991254933aa8ece88427391d09dbef; transcript, line)
-
 ### 82. 14:35 · prompt · `p-a8b2729d-1127-1435`
 
 Session: Antigravity, “The first Fenchel-Nielsen Orbifold Explorer (Antigravity), 27 Nov” (`a8b2729d`, roots): https://spacesheep.dev/sessions/antigravity/a8b2729d-10a7-4bdf-89aa-5e4f805d908b
 Summary: Make a linked PQRS page for four cone points with sliders for all pairings at once (features, new)
 
 > actually specialize this to PQRS page which only supports orbifolds with 4 cone points, and simultaneously give controls for all partitions. Have a separate page, which is linked from this page on spacesheep. I should be able to adjust the twist between two pairs and simultaneously see the sliders adjust for the other choice of pants
-
-Commits:
-- `49f4a665` animated-groups-fable: Add PQRS 4-cone page with simultaneous coupled 3-partition sliders (https://github.com/yaroslavvb/animated-groups-fable/commit/49f4a665793a67ad71421b1cfb7349c610b4434d; transcript, line)
 
 ### 83. 14:36 · prompt · `p-a8b2729d-1127-1436`
 
@@ -791,7 +783,8 @@ Summary: Outline the fundamental domain with a slightly thicker border (look, ne
 > Also, highlight the basic fundamental domain there. In other words, it's the cell which can be repeated infinitely to tile the plane. Highlight it with maybe a slightly thicker border.
 
 Commits:
-- `f7010b6c` animated-groups-fable: Highlight basic fundamental domain cell with thicker border (https://github.com/yaroslavvb/animated-groups-fable/commit/f7010b6c4b2e5202793da65d896ff4bb64284456; transcript, line)
+- `8b7b122f` animated-groups-fable: Mark special points by cut side instead of thick lines on hover (https://github.com/yaroslavvb/animated-groups-fable/commit/8b7b122f45991254933aa8ece88427391d09dbef; time, busy)
+- `49f4a665` animated-groups-fable: Add PQRS 4-cone page with simultaneous coupled 3-partition sliders (https://github.com/yaroslavvb/animated-groups-fable/commit/49f4a665793a67ad71421b1cfb7349c610b4434d; time, busy)
 
 ### 84. 15:05 · prompt · `p-c57c7f21-1127-1505`
 
@@ -808,7 +801,8 @@ Summary: Keep the twisted corners highlighted at all times, even before twisting
 > In the earlier change what I said, um, after we shuffle to highlight the corners which are being twisted, actually keep the highlighting on at all times so when I'm twisting I want to see even before I'm twisting I want to see which, which corners will be affected.
 
 Commits:
-- `9e32e78e` animated-groups-fable: Keep two-color twist corner highlighting always on (https://github.com/yaroslavvb/animated-groups-fable/commit/9e32e78e6f50df15181bd13909c60fbffbd230d8; transcript, line)
+- `f7010b6c` animated-groups-fable: Highlight basic fundamental domain cell with thicker border (https://github.com/yaroslavvb/animated-groups-fable/commit/f7010b6c4b2e5202793da65d896ff4bb64284456; time, busy)
+- `9e32e78e` animated-groups-fable: Keep two-color twist corner highlighting always on (https://github.com/yaroslavvb/animated-groups-fable/commit/9e32e78e6f50df15181bd13909c60fbffbd230d8; time, busy)
 
 ### 86. 15:36 · prompt · `p-c57c7f21-1127-1536`
 
@@ -1065,7 +1059,7 @@ Summary: Make a 120 Hz test page to isolate how TestUFO gets 120 Hz in Chrome (s
 > can you create a test page and deploy on spacesheep and under animated groups fable, which attempts to get 120 Hz. Want to isolate why testufo is able to get it in chrome
 
 Commits:
-- `fce04552` animated-groups-fable: Add 120 Hz Chrome isolation lab page (https://github.com/yaroslavvb/animated-groups-fable/commit/fce0455299e72a79d06b9e96904d644f8efb0da3; transcript, line)
+- `fce04552` animated-groups-fable: Add 120 Hz Chrome isolation lab page (https://github.com/yaroslavvb/animated-groups-fable/commit/fce0455299e72a79d06b9e96904d644f8efb0da3; time, busy)
 
 ### 116. 00:52 · prompt · `p-daba1e59-1129-0052`
 
@@ -11596,6 +11590,14 @@ Summary: Likes the Peirce quincuncial; add a couple more flat maps of the ball (
 
 Commits:
 - `7a4b7503` orbiflow: REQUESTS.md: Mercator's strip, the Drum and six patterns for the Klein disc, built on branches and paused at his word (https://github.com/yaroslavvb/orbiflow/commit/7a4b7503e6c1efbe68762645f4cf67a2fbb7d160; commit-body, message)
+- `56bb89c0` orbiflow: Show the ball on Mercator's strip and Lee's triangle (https://github.com/yaroslavvb/orbiflow/commit/56bb89c0c57c95cae8e273c3809fcb24a3fea726; commit-body, message)
+- `be53c4b8` orbiflow: What he drew and the Scrolls stand whole on every sheet of the ball (https://github.com/yaroslavvb/orbiflow/commit/be53c4b85908c285f55a49b47029ad9af370c4c0; commit-body, message)
+- `d10a50e1` orbiflow: The marks of Lee's triangle and of Mercator's strip are as large in motion as at rest (https://github.com/yaroslavvb/orbiflow/commit/d10a50e13d9cc29f0c424af6164c3a90f63d1f61; commit-body, message)
+- `a2c33cda` orbiflow: A turn about the strip's axis is shown on the strip, Play's dial has the ways of the sheet in front, and the fluid reads that sheet's table (https://github.com/yaroslavvb/orbiflow/commit/a2c33cdaa6027b124e4b3b0337c66dd52291b742; commit-body, message)
+- `af053e86` orbiflow: The ball's five views keep their names on every screen of his, and the checks that list them say five (https://github.com/yaroslavvb/orbiflow/commit/af053e865a77caca7d6b9c28057120cec6605963; commit-body, message)
+- `f24dc991` orbiflow: A ball's other views are the card's picture from the first press, and a fling up Mercator's strip ends where the strip does (https://github.com/yaroslavvb/orbiflow/commit/f24dc9916d9c5f5fe87ce81258beec370a214716; commit-body, message)
+- `637e5c30` orbiflow: The page tells the sharpness of the ball's two maps by where they have a pattern (https://github.com/yaroslavvb/orbiflow/commit/637e5c30f4496510cc1229dce2d3285cdcc48858; commit-body, message)
+- `1458b17a` orbiflow: Browser sections of the ball's two maps: the map, the prints, the hand, the marks, the generator and the first press (https://github.com/yaroslavvb/orbiflow/commit/1458b17ac2e194f542a2aff0e03e0ed5bd30b189; commit-body, message)
 
 ### 1147. 21:44 · voice note · `n-1212-214432`
 
@@ -11858,6 +11860,7 @@ Commits:
 - `59e79ad7` orbiflow: Eliminate per-frame Clocks/Scrolls laying allocations, specialize hyperbolic projection, and tune smooth Bézier threshold (SC8/SC15) (https://github.com/yaroslavvb/orbiflow/commit/59e79ad7897643de888e294f5ed98116a13088c0; commit-body, message)
 - `288a6256` orbiflow: Stamp built Orbiflow release artifacts (59e79ad) (https://github.com/yaroslavvb/orbiflow/commit/288a6256847e7fd02a614676eaf24e90eca7fe56; commit-body, message)
 - `225b6c85` orbiflow: Reuse the active Scrolls projection for the bottom corner seeds (https://github.com/yaroslavvb/orbiflow/commit/225b6c85e80ccf3185ad89798fe9ebbca8d78da4; commit-body, message)
+- `e18c1ab4` orbiflow: Hold the edge of a deep Scroll in motion against the same edge at rest, and not against a number of its own (https://github.com/yaroslavvb/orbiflow/commit/e18c1ab43599d358bd50335634299f6d96e6278b; commit-body, message)
 
 ### 1171. 09:00 · voice note · `n-1213-090000`
 
@@ -15158,6 +15161,10 @@ Summary: Says scrolling the one-holed torus (of) in Chrome is quite laggy (speed
 
 > I'm looking at the OF, scrolling in Chrome, and it's quite laggy. Вот, совсем сейчас.
 
+Commits:
+- `5e60c9fb` orbiflow: An open funnel no longer keeps the Clocks off the graphics card while they move (https://github.com/yaroslavvb/orbiflow/commit/5e60c9fb99dcccbb811b53f69636cbfd683812c7; commit-body, message)
+- `de0c6630` orbiflow: The Clocks and the Scrolls of a hyperbolic surface are worked out at every pixel, and the mirrors with them (https://github.com/yaroslavvb/orbiflow/commit/de0c663067e265a05ec989498182d230319aae5c; commit-body, message)
+
 ### 1378. 16:46 · voice note · `n-1214-164619`
 
 Voice note: read back as not built.
@@ -17063,6 +17070,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 - `5307de45` orbiflow: The faults met while the code was simplified, each tried once more (https://github.com/yaroslavvb/orbiflow/commit/5307de45af5fe0f17b35083af03f1312d8da5742; commit-body, message)
+- `5889b940` orbiflow: Paint the dashes of a moving picture on its surface, as the picture at rest has them (https://github.com/yaroslavvb/orbiflow/commit/5889b940187e461b6fb87e7939693513f8dc0a7b; commit-body, message)
 
 ### 1544. 10:24 · voice note · `n-1216-102453`
 
@@ -17076,6 +17084,7 @@ Commits:
 - `b5d78b18` orbiflow: Blur generator marks with shutter exposure across sphere and 2D/GL charts (https://github.com/yaroslavvb/orbiflow/commit/b5d78b18d1686a275d2d64a0a897e4754732c76b; verdict, read-back)
 - `c40a3366` orbiflow: Preserve transparent marks alpha in FLOW_ECHART_FS and guard ringBadges/bigCones on #c2 (https://github.com/yaroslavvb/orbiflow/commit/c40a3366ca9f9a61c0c31317bc12bf262202585d; verdict, read-back)
 - `5307de45` orbiflow: The faults met while the code was simplified, each tried once more (https://github.com/yaroslavvb/orbiflow/commit/5307de45af5fe0f17b35083af03f1312d8da5742; commit-body, message)
+- `5889b940` orbiflow: Paint the dashes of a moving picture on its surface, as the picture at rest has them (https://github.com/yaroslavvb/orbiflow/commit/5889b940187e461b6fb87e7939693513f8dc0a7b; commit-body, message)
 
 ### 1545. 10:26 · voice note · `n-1216-102607`
 
@@ -18697,6 +18706,8 @@ Commits:
 - `e7fabb2f` orbiflow: Remove duplicate contextmenu listener in src/tc-ui.js (https://github.com/yaroslavvb/orbiflow/commit/e7fabb2ff2bfa758e92e90735c60caec6ba88ca4; commit-body, message)
 - `ef99be6a` orbiflow: Record Wave 3 requests (#479, #487-#497) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ef99be6a7755b3b2aae83d0162eefa590fc320ff; commit-body, message)
 - `f5034a45` orbiflow: Build Orbiflow ef99be6 (Wave 3: #479, #487-#497) (https://github.com/yaroslavvb/orbiflow/commit/f5034a45a18dddec765d31513c4f16500692b008; commit-body, message)
+- `73492286` orbiflow: Bring a mark of the picture to the middle at a right click on it (https://github.com/yaroslavvb/orbiflow/commit/73492286c933bd76ec49627d1d404fb527f1ebc9; commit-body, message)
+- `fe24c7e0` orbiflow: Ask for the model as the page's other files do where a place is looked for under the pointer (https://github.com/yaroslavvb/orbiflow/commit/fe24c7e0b7020715cbec1c84a2f87504a59277c2; commit-body, message)
 
 ### 1706. 12:59 · voice note · `n-1219-125937`
 
@@ -18729,6 +18740,15 @@ Voice note: read back as not built.
 Summary: Significant skips when rotating in the band view (speed, fix)
 
 > rotating. I see significant skips when I'm rotating in the band view.
+
+Commits:
+- `a163b9f3` orbiflow: The band's moving picture follows a curve through five of its moments (https://github.com/yaroslavvb/orbiflow/commit/a163b9f305852cd320a09eaa5be76c2585856f69; commit-body, message)
+- `de0c6630` orbiflow: The Clocks and the Scrolls of a hyperbolic surface are worked out at every pixel, and the mirrors with them (https://github.com/yaroslavvb/orbiflow/commit/de0c663067e265a05ec989498182d230319aae5c; commit-body, message)
+- `591276b3` orbiflow: The Clocks change their painter only when no hand is at the picture, and a copy from under the cut is no pop on the band (https://github.com/yaroslavvb/orbiflow/commit/591276b326ebc3d5d11d4b22c8bd901cbd26d800; commit-body, message)
+- `365b8bed` orbiflow: Clocks with more than 24 kinds of copy are worked out at every pixel too, and the mirrors are asked for by the scrolls that will be drawn (https://github.com/yaroslavvb/orbiflow/commit/365b8bedd242dbc247d52c4a0a11915ffaf17ab2; commit-body, message)
+- `0e5fc0b2` orbiflow: Klein's disc past the zoom of 16 tells the size of a place as its chart does (https://github.com/yaroslavvb/orbiflow/commit/0e5fc0b226c94598bd5778b1577ff500ed5c4c65; commit-body, message)
+- `f0163796` orbiflow: A graphics context that is lost gives the Clocks and their mirrors back to the older painter, and takes them again when it returns (https://github.com/yaroslavvb/orbiflow/commit/f0163796c7e90d3e5a7a3e021bfc86355e47ab90; commit-body, message)
+- `66d0db70` orbiflow: The open ends' tints stay to the rim while a surface in the Scrolls or the Clocks moves (https://github.com/yaroslavvb/orbiflow/commit/66d0db70d1dd6295391e491a5752786c0bef837b; commit-body, message)
 
 ### 1709. 13:07 · prompt · `p-9c378d1c-1219-1307`
 
@@ -18801,6 +18821,13 @@ Summary: On the iPad, scrolling the Clocks on the band is extremely slow (speed,
 
 > I'm looking at clocks animation on my iPad and scrolling in the band mode is extremely slow.
 
+Commits:
+- `a163b9f3` orbiflow: The band's moving picture follows a curve through five of its moments (https://github.com/yaroslavvb/orbiflow/commit/a163b9f305852cd320a09eaa5be76c2585856f69; commit-body, message)
+- `de0c6630` orbiflow: The Clocks and the Scrolls of a hyperbolic surface are worked out at every pixel, and the mirrors with them (https://github.com/yaroslavvb/orbiflow/commit/de0c663067e265a05ec989498182d230319aae5c; commit-body, message)
+- `591276b3` orbiflow: The Clocks change their painter only when no hand is at the picture, and a copy from under the cut is no pop on the band (https://github.com/yaroslavvb/orbiflow/commit/591276b326ebc3d5d11d4b22c8bd901cbd26d800; commit-body, message)
+- `f0163796` orbiflow: A graphics context that is lost gives the Clocks and their mirrors back to the older painter, and takes them again when it returns (https://github.com/yaroslavvb/orbiflow/commit/f0163796c7e90d3e5a7a3e021bfc86355e47ab90; commit-body, message)
+- `66d0db70` orbiflow: The open ends' tints stay to the rim while a surface in the Scrolls or the Clocks moves (https://github.com/yaroslavvb/orbiflow/commit/66d0db70d1dd6295391e491a5752786c0bef837b; commit-body, message)
+
 ### 1716. 15:11 · voice note · `n-1219-151116`
 
 Voice note: read back as not built.
@@ -18854,6 +18881,10 @@ Summary: Quotient looks nice but is extremely slow, about 29 frames a second on 
 
 > the quotient view looks nice, but it's extremely slow; it's like 29 frames per second on my iPad.
 
+Commits:
+- `415bcb98` orbiflow: What a tile of the Quotient, the Fan and the Pants holds is one mesh, as fine as its copy is large (https://github.com/yaroslavvb/orbiflow/commit/415bcb98c1b77882176c9443f69983d3fa7995de; commit-body, message)
+- `c579b876` orbiflow: Every picture of the Quotient, the Fan and the Pants is drawn, and a check counts what a frame of theirs asks of the card (https://github.com/yaroslavvb/orbiflow/commit/c579b8761c6013a528168a7db7c3fc4c249e6bef; commit-body, message)
+
 ### 1721. 15:17 · voice note · `n-1219-151759`
 
 Voice note: read back as not built.
@@ -18865,6 +18896,7 @@ Commits:
 - `33925c10` orbiflow: Support printed Shape view on ooo, 17+ hyperbolic pillows, and live dec=1 slider drags (https://github.com/yaroslavvb/orbiflow/commit/33925c108ff466eab8face4e0e13fa3339c2d126; commit-body, message)
 - `ef99be6a` orbiflow: Record Wave 3 requests (#479, #487-#497) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ef99be6a7755b3b2aae83d0162eefa590fc320ff; commit-body, message)
 - `f5034a45` orbiflow: Build Orbiflow ef99be6 (Wave 3: #479, #487-#497) (https://github.com/yaroslavvb/orbiflow/commit/f5034a45a18dddec765d31513c4f16500692b008; commit-body, message)
+- `c461b435` orbiflow: With the scissors on, the small pane beside a painted surface has its picture (https://github.com/yaroslavvb/orbiflow/commit/c461b435537d542a33fc1ae03d0f52bfb56b89b0; commit-body, message)
 
 ### 1722. 15:22 · voice note · `n-1219-152223`
 
@@ -19125,12 +19157,22 @@ Summary: ∗842's Quotient scrolls slowly while the bar still says 60 fps, which
 
 > I'm scrolling for star 842 in the quotient visualization and it's quite slow, but it's still showing up as 60 fps, which is obviously false.
 
+Commits:
+- `415bcb98` orbiflow: What a tile of the Quotient, the Fan and the Pants holds is one mesh, as fine as its copy is large (https://github.com/yaroslavvb/orbiflow/commit/415bcb98c1b77882176c9443f69983d3fa7995de; commit-body, message)
+- `c579b876` orbiflow: Every picture of the Quotient, the Fan and the Pants is drawn, and a check counts what a frame of theirs asks of the card (https://github.com/yaroslavvb/orbiflow/commit/c579b8761c6013a528168a7db7c3fc4c249e6bef; commit-body, message)
+- `bb71620c` orbiflow: The line at the top tells of a graphics card that is through with its pictures unevenly (https://github.com/yaroslavvb/orbiflow/commit/bb71620c344804aae7dde8077417e36109a55a0e; commit-body, message)
+
 ### 1748. 20:08 · voice note · `n-1219-200852`
 
 Voice note: read back as not built.
 Summary: Under fast Play it is very slow (speed, fix)
 
 > yeah. I made it play in fast motion, and it's very slow.
+
+Commits:
+- `415bcb98` orbiflow: What a tile of the Quotient, the Fan and the Pants holds is one mesh, as fine as its copy is large (https://github.com/yaroslavvb/orbiflow/commit/415bcb98c1b77882176c9443f69983d3fa7995de; commit-body, message)
+- `c579b876` orbiflow: Every picture of the Quotient, the Fan and the Pants is drawn, and a check counts what a frame of theirs asks of the card (https://github.com/yaroslavvb/orbiflow/commit/c579b8761c6013a528168a7db7c3fc4c249e6bef; commit-body, message)
+- `bb71620c` orbiflow: The line at the top tells of a graphics card that is through with its pictures unevenly (https://github.com/yaroslavvb/orbiflow/commit/bb71620c344804aae7dde8077417e36109a55a0e; commit-body, message)
 
 ### 1749. 20:10 · prompt · `p-745a4b97-1219-2010`
 
@@ -19408,6 +19450,7 @@ Commits:
 - `10057548` orbiflow: Build Orbiflow 8399b4a (Wave 1: #462-#470) (https://github.com/yaroslavvb/orbiflow/commit/10057548835a0d69d93f760c44489251a27ff844; commit-body, message)
 - `0f6ee786` orbiflow: Match hoisted tcDialog assignment in test/tc-ui.test.js (https://github.com/yaroslavvb/orbiflow/commit/0f6ee786d1de2f2072b71e32b2d7389d2f30c739; commit-body, message)
 - `fe45a5e5` orbiflow: Wave 2 UI: ghosts wording, lean Time+Color, log-radial view, long-press prints, Unfold? pill (https://github.com/yaroslavvb/orbiflow/commit/fe45a5e5cf62ab6ed5c6701570bcd6b413389a5a; commit-body, message)
+- `fde7a811` orbiflow: The Surface's key stands at the top, in the middle, and says "Unfold!" (https://github.com/yaroslavvb/orbiflow/commit/fde7a811fe714c1fd74d7c53202c2d38aed32677; commit-body, message)
 
 ### 1775. 11:25 · voice note · `n-1220-112554`
 
@@ -19421,6 +19464,7 @@ Commits:
 - `fe45a5e5` orbiflow: Wave 2 UI: ghosts wording, lean Time+Color, log-radial view, long-press prints, Unfold? pill (https://github.com/yaroslavvb/orbiflow/commit/fe45a5e5cf62ab6ed5c6701570bcd6b413389a5a; commit-body, message)
 - `8fac296b` orbiflow: Record Wave 2 requests (#472-#485) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/8fac296bfd4086809b61813c45e5bca2b2834467; commit-body, message)
 - `85e0ecd6` orbiflow: Build Orbiflow 8fac296 (Wave 2: #472-#485) (https://github.com/yaroslavvb/orbiflow/commit/85e0ecd61099bce9fe536ce464a7342eb3c39dbc; commit-body, message)
+- `fde7a811` orbiflow: The Surface's key stands at the top, in the middle, and says "Unfold!" (https://github.com/yaroslavvb/orbiflow/commit/fde7a811fe714c1fd74d7c53202c2d38aed32677; commit-body, message)
 
 ### 1776. 11:26 · voice note · `n-1220-112625`
 
@@ -19468,6 +19512,7 @@ Commits:
 - `fe45a5e5` orbiflow: Wave 2 UI: ghosts wording, lean Time+Color, log-radial view, long-press prints, Unfold? pill (https://github.com/yaroslavvb/orbiflow/commit/fe45a5e5cf62ab6ed5c6701570bcd6b413389a5a; commit-body, message)
 - `8fac296b` orbiflow: Record Wave 2 requests (#472-#485) in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/8fac296bfd4086809b61813c45e5bca2b2834467; commit-body, message)
 - `85e0ecd6` orbiflow: Build Orbiflow 8fac296 (Wave 2: #472-#485) (https://github.com/yaroslavvb/orbiflow/commit/85e0ecd61099bce9fe536ce464a7342eb3c39dbc; commit-body, message)
+- `e0dc6a40` orbiflow: A press opens Jets, Clocks, Weave and Quotient; a hold opens every print and its settings (https://github.com/yaroslavvb/orbiflow/commit/e0dc6a403af3b5ee8320b9a447eba8e7bb7b8038; commit-body, message)
 
 ### 1780. 11:43 · voice note · `n-1220-114343`
 
@@ -19799,6 +19844,10 @@ Voice note: read back as not built.
 Summary: When the animation stops itself after five minutes, the play–pause icon should show it (look, fix)
 
 > when the animation stops automatically after 5 minutes, the little icon—the pause play icon at the bottom—should also update to be to reflect that it's been paused.
+
+Commits:
+- `50375008` orbiflow: While the page sleeps its keys say that all stands still, and one press goes on (https://github.com/yaroslavvb/orbiflow/commit/503750080a514e573bdbb607563b0eb46d5cfb6e; commit-body, message)
+- `469683ac` orbiflow: The Clocks of a hyperbolic surface have the new ink too; a click with no press of its own stops Play after the page slept (https://github.com/yaroslavvb/orbiflow/commit/469683ac4199d18411f1921eba89ca5462b39866; commit-body, message)
 
 ### 1809. 20:14 · prompt · `p-6e7ebbf5-1220-2014`
 
@@ -20343,6 +20392,9 @@ Summary: In Minimal Slow, match the original's motion blur, catalog button and n
 
 Commits:
 - `7b6afdb4` orbiflow: The spoken note that asked first for the sharper motion of Minimal Slow (https://github.com/yaroslavvb/orbiflow/commit/7b6afdb4c2f74d48cd65b44eb9d580c68c70c428; commit-body, message)
+- `76b33aa1` orbiflow: Mini's generators are thin lines again (https://github.com/yaroslavvb/orbiflow/commit/76b33aa14b27635c3a04610ab915c424b487fb96; commit-body, message)
+- `c6cbcd87` orbiflow: Mini has the full app's book of famous surfaces, and its generators (https://github.com/yaroslavvb/orbiflow/commit/c6cbcd87670eebe38c2ecd36337143d57d8c5e0e; commit-body, message)
+- `24a21356` orbiflow: Build Orbiflow Mini a2dc1ecc (https://github.com/yaroslavvb/orbiflow/commit/24a21356a8d4c94fd13ddd73671bcfc60d1b2539; commit-body, message)
 
 ### 1814. 12:18 · prompt · `p-4f07bf61-1221-1218`
 
@@ -20360,6 +20412,9 @@ Commits:
 Summary: Put the Unfold button at the very top, labelled “Unfold!” so people know to click it (look, fix)
 
 > Feedback to RBflow: the "Unfold" button should be at the very top, not top, center, and the top should say something like "Unfold!" so that people know to click it.
+
+Commits:
+- `fde7a811` orbiflow: The Surface's key stands at the top, in the middle, and says "Unfold!" (https://github.com/yaroslavvb/orbiflow/commit/fde7a811fe714c1fd74d7c53202c2d38aed32677; commit-body, message)
 
 ### 1816. 12:50 · voice note · `n-1221-125024`
 
@@ -20392,4 +20447,670 @@ Commits:
 - `302d7b89` orbiflow: Minimal Slow is sharp while it moves, and every step is equal (https://github.com/yaroslavvb/orbiflow/commit/302d7b8974a3db00698d1919fbcf4cb9e63ad766; transcript, push)
 - `70a30b47` orbiflow: Build Orbiflow Minimal Slow 302d7b89 (https://github.com/yaroslavvb/orbiflow/commit/70a30b47f8e0b843409949a0d64c1bf75ade53e9; transcript, command)
 - `7b6afdb4` orbiflow: The spoken note that asked first for the sharper motion of Minimal Slow (https://github.com/yaroslavvb/orbiflow/commit/7b6afdb4c2f74d48cd65b44eb9d580c68c70c428; transcript, command)
+
+## Tue 22 Dec 2026
+
+### 1819. 11:07 · prompt · `p-50e109eb-1222-1107`
+
+Session: Claude Code, “Claude on the Intel: Minimal Slow shorter, 8,141 lines to 6,976, then as sharp as the full app while it moves” (`50e109eb`, core): https://spacesheep.dev/sessions/claude-code/50e109eb-ac6a-5f4e-bea0-924c191073ec
+Summary: Mini's backward time looks wrongly solved: check it, and reuse the full app's backward icons (math, fix)
+
+> Can you double-check that the time flows backwards correctly visually? It doesn't look like the backwards solved properly. Also, can you reuse the icons for backwards from the original Orbiflow app? Also, can you reuse the icons for backwards from the original Orbiflow app?
+
+Commits:
+- `11e756bf` orbiflow: Mini's Jets run backwards where time does, and wear the original's icons (https://github.com/yaroslavvb/orbiflow/commit/11e756bf55ad04e42edf0fb1150a676d203730f3; transcript, command)
+- `2c7e6c5c` orbiflow: Mini's sheet of time keeps still under the hand, and the bar leaves it free (https://github.com/yaroslavvb/orbiflow/commit/2c7e6c5c4113cb206502fbc8f670b425db08bed5; transcript, command)
+
+### 1820. 11:40 · prompt · `p-4ac84eed-1222-1140`
+
+Session: Claude Code, “Claude on the mini: a long press on the pattern menu keeps the full list” (`4ac84eed`, core): https://spacesheep.dev/sessions/claude-code/4ac84eed-8bbc-50fa-989e-e79353d16f8e
+Summary: The pattern menu's long press collapses the full list to the short one; keep it expanded (look, fix)
+
+> When I do a long press on the pattern menu: it first shows the large pattern, and then it collapses to a small one. That's a bug. Fix this bug. I want the long press to give me the expanded view.
+
+Commits:
+- `7efa0921` orbiflow: A hold on a key keeps what it opened when the finger or the button lets go (https://github.com/yaroslavvb/orbiflow/commit/7efa092173037180aa9b56eff279003072ca5fcf; transcript, command)
+- `20656a18` orbiflow: Build Orbiflow 7efa0921 with the long press that keeps the whole list (https://github.com/yaroslavvb/orbiflow/commit/20656a18c153273e016f8e2546b6b592d2c14408; transcript, push)
+
+### 1821. 11:42 · prompt · `p-33d1b84f-1222-1142`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Tenet: a tutorial of choices for jets running forward and backward in time, with an app (share, new)
+
+> […] gives a context of what I'm trying to accomplish, so make a subdirectory called Tenet, and help me experiment with idea of combining forward-flowing time and backward-flowing time. The idea is that I have some jets, and jets have a color. Also, they may be running forward in time or backward in time. Create a tutorial giving me different choices: different design choices I can do. Inviscid Euler, Navier-Stokes, lattice gas, etc, create a tutorial on creating a Tenet-style animation and rich design choices. Give me a little interactive app which lets me play around with directions of the jets, forward and backward in time, once to see what it looks like.
+
+Commits:
+- `c5ea528a` orbiflow: Tenet: jets that run forward and backward in time in one fluid, a tutorial of the choices and an app (https://github.com/yaroslavvb/orbiflow/commit/c5ea528a17e87499f531a64e03bff9e432bbe2ba; transcript, command)
+
+### 1822. 11:46 · prompt · `p-33d1b84f-1222-1146`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Asks for a link to the time reversal tutorial (share, question)
+
+> Can you give me a link to the time reversal tutorial?
+
+### 1823. 11:52 · prompt · `p-50e109eb-1222-1152`
+
+Session: Claude Code, “Claude on the Intel: Minimal Slow shorter, 8,141 lines to 6,976, then as sharp as the full app while it moves” (`50e109eb`, core): https://spacesheep.dev/sessions/claude-code/50e109eb-ac6a-5f4e-bea0-924c191073ec
+Summary: Says the M5 may be used when the mini is busy (eng, steer)
+
+> If Mini is busy, feel free to use the M5.
+
+### 1824. 11:54 · voice note · `n-1222-115428`
+
+Voice note: read back as partly built.
+Summary: Orbiflow Mini starts a surface as its name is typed, no Enter, like the full app (look, new)
+
+> Feedback for RBflow: minimal. I want to start, I don't need to press the enter. I want to reuse the— actually reuse the UI from the original OrbiFlow app as much as possible. For instance, the 632, I can do 632 and it already starts simulating. It doesn't wait for the press.
+
+Commits:
+- `ed32418c` orbiflow: A name starts its surface in Mini as it is typed, and a click on the top line resets it (https://github.com/yaroslavvb/orbiflow/commit/ed32418cf69c5594bd4b4286e336eb3b2f614f8f; commit-body, message)
+- `4a062e84` orbiflow: Build Orbiflow Mini ed32418c (https://github.com/yaroslavvb/orbiflow/commit/4a062e84c90623b42e96053d8441fad288d83826; commit-body, message)
+
+### 1825. 11:56 · voice note · `n-1222-115648`
+
+Voice note: read back as built.
+Summary: Jet controls on a long press; a short press offers Jets, Clocks, Weave, Fan; softer Clocks (look, new)
+
+> Feedback, feedback for OrbiFlow: the extra jet controls should only appear on long-press. On the regular press, I just have the jets scrolls. Actually, maybe just, jets, clocks, weave, and fan. And maybe, the clocks should have less of a contrast. So, right now it's going from bright blue to faded black; maybe have them similar, closer in intensity to each other.
+
+Commits:
+- `e0dc6a40` orbiflow: A press opens Jets, Clocks, Weave and Quotient; a hold opens every print and its settings (https://github.com/yaroslavvb/orbiflow/commit/e0dc6a403af3b5ee8320b9a447eba8e7bb7b8038; commit-body, message)
+- `02df8ef8` orbiflow: The unit test of the list's keyboard knows the two forms of the list (https://github.com/yaroslavvb/orbiflow/commit/02df8ef8c7e195c3c138f1e30e9d0f3bc53479db; commit-body, message)
+- `501c3a64` orbiflow: A clock's empty part is its own colour, thin: the two ends of a scroll stand half as far apart (https://github.com/yaroslavvb/orbiflow/commit/501c3a64675a90d275b478cddfccb93bd8cc3e2c; commit-body, message)
+- `a456f8cd` orbiflow: The arrows right and left keep to the lines that are in sight in the short list of prints (https://github.com/yaroslavvb/orbiflow/commit/a456f8cdfca02afd88f03c5febd6b34b1bfac4e8; commit-body, message)
+- `469683ac` orbiflow: The Clocks of a hyperbolic surface have the new ink too; a click with no press of its own stops Play after the page slept (https://github.com/yaroslavvb/orbiflow/commit/469683ac4199d18411f1921eba89ca5462b39866; commit-body, message)
+
+### 1826. 12:01 · prompt · `p-33d1b84f-1222-1201`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Says PIL may be installed on that machine (eng, steer)
+
+> Feel free to install PIL on that machine.
+
+Commits:
+- `9b5b88a1` orbiflow: Build Tenet c5ea528: the tutorial and the app (https://github.com/yaroslavvb/orbiflow/commit/9b5b88a1ed760f1de751338982bb9d41049f77b9; transcript, command)
+
+### 1827. 12:02 · voice note · `n-1222-120255`
+
+Voice note: read back as built.
+Summary: oo's surface Fan is blurry and pixelated; sharpen it, and orient it to need less turning (look, fix)
+
+> I'm looking at the surface visualization of OO and, it's using the quotient or the fan map? Maybe a re— Yeah, fan, fine. And it's actually quite blurry and pixelated, so, I want to be able to change, change the fan to be much less, much less blurry. And also maybe change the orientation so that you need to do less rotation in the end.
+
+Commits:
+- `f1029118` orbiflow: The Surface asks the Quotient and the Pants for the colour of each of its own pixels (https://github.com/yaroslavvb/orbiflow/commit/f102911883b90c9f906bf87870e5d16ce6046c77; commit-body, message)
+- `bd42568e` orbiflow: The sheet at the end of Unfold has the disc's rim as the Pattern draws it, and the shader is held to its twin pixel for pixel (https://github.com/yaroslavvb/orbiflow/commit/bd42568edf4617363083d1ee189d2f986f429732; commit-body, message)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; commit-body, message)
+- `1a4e7f6b` orbiflow: The print's program is begun beside the page's own work, and the torus has a smaller one (https://github.com/yaroslavvb/orbiflow/commit/1a4e7f6b9204e42323504b2c449c007616ae1bb6; commit-body, message)
+- `44a7d640` orbiflow: The page counts how many pixels a texel covers on a printed figure (https://github.com/yaroslavvb/orbiflow/commit/44a7d640b3a6f409c1074725a2aff360f02031bf; commit-body, message)
+- `570e487a` orbiflow: A print that stays a picture is read off the nearest copies of the surface, from a picture with more pixels (https://github.com/yaroslavvb/orbiflow/commit/570e487a8b0c8836496649e81d11ee4bdf38ae6c; commit-body, message)
+- `72c24409` orbiflow: The flat pillows and the cylinder end without a turn too (https://github.com/yaroslavvb/orbiflow/commit/72c24409f3c533224f695d03b4242fa76a6e940f; commit-body, message)
+- `a5f1b67a` orbiflow: A printed figure opens onto the pattern as it stands now, though the pattern was slid while it stood closed (https://github.com/yaroslavvb/orbiflow/commit/a5f1b67a9fbe40b1970ab1b091c96cb8ce56903f; commit-body, message)
+- `c88424f7` orbiflow: The check of the opening sees the picture handed over from the copies to the pattern (https://github.com/yaroslavvb/orbiflow/commit/c88424f7dc7b315e37f5ac9a92f07396ce65e3f6; commit-body, message)
+- `b359de4c` orbiflow: The stage stands whole under the commas of an old address, which the companion pane draws (https://github.com/yaroslavvb/orbiflow/commit/b359de4ce4b0b7a32507d954db9fb1e3add3b8d2; commit-body, message)
+
+### 1828. 12:04 · voice note · `n-1222-120402`
+
+Voice note: read back as built.
+Summary: ooo, the three-holed torus, needs a nicer shape, and its Fan is pixelated and blurry (look, fix)
+
+> the O-O-O, the torus with 3 holes—well, first of all, maybe I need a more aesthetically pleasing shape, and secondly, using the same fan coloring, things are quite pixelated and blurry, so that needs to be improved.
+
+Commits:
+- `f1029118` orbiflow: The Surface asks the Quotient and the Pants for the colour of each of its own pixels (https://github.com/yaroslavvb/orbiflow/commit/f102911883b90c9f906bf87870e5d16ce6046c77; commit-body, message)
+- `3ad8c0d5` orbiflow: On the laptop a turn of the Surface is drawn as fine as the page, not 800 pixels across (https://github.com/yaroslavvb/orbiflow/commit/3ad8c0d577c8264aee83a3d9d6c6d0d5f43de1ac; commit-body, message)
+- `bd42568e` orbiflow: The sheet at the end of Unfold has the disc's rim as the Pattern draws it, and the shader is held to its twin pixel for pixel (https://github.com/yaroslavvb/orbiflow/commit/bd42568edf4617363083d1ee189d2f986f429732; commit-body, message)
+- `25dadc9a` orbiflow: Handles whose ends stand opposite each other go round the ball as hoops (https://github.com/yaroslavvb/orbiflow/commit/25dadc9a8ca27f75b92e310a4336b2de7ea9cdc5; commit-body, message)
+- `b76ba59c` orbiflow: The Jets on the closed oo and ooo are drawn in the chart the surface reads them by (https://github.com/yaroslavvb/orbiflow/commit/b76ba59cfb0f91f60506216b8513acd7f703d911; commit-body, message)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; commit-body, message)
+- `a9dc74ca` orbiflow: A turn too fast for the larger picture of a moment is drawn in the smaller one, and neither is made anew (https://github.com/yaroslavvb/orbiflow/commit/a9dc74cafe02b5b61f122a2d7bc26887bd8b4edd; commit-body, message)
+- `44a7d640` orbiflow: The page counts how many pixels a texel covers on a printed figure (https://github.com/yaroslavvb/orbiflow/commit/44a7d640b3a6f409c1074725a2aff360f02031bf; commit-body, message)
+- `570e487a` orbiflow: A print that stays a picture is read off the nearest copies of the surface, from a picture with more pixels (https://github.com/yaroslavvb/orbiflow/commit/570e487a8b0c8836496649e81d11ee4bdf38ae6c; commit-body, message)
+- `a5f1b67a` orbiflow: A printed figure opens onto the pattern as it stands now, though the pattern was slid while it stood closed (https://github.com/yaroslavvb/orbiflow/commit/a5f1b67a9fbe40b1970ab1b091c96cb8ce56903f; commit-body, message)
+- `503758ac` orbiflow: The hoops are round tubes, and the line of the cut at their necks has a clean edge (https://github.com/yaroslavvb/orbiflow/commit/503758ac2af03db4d2bdf83a2f91008f88fa058b; commit-body, message)
+
+### 1829. 12:04 · voice note · `n-1222-120451`
+
+Voice note: read back as partly built.
+Summary: Turning ooo shows pixels at its black and white borders on the laptop; raise the quality (look, fix)
+
+> I'm looking at OOO, and when I'm rotating, the surface gets pixelated a little bit. and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could be improved on my laptop.
+
+Commits:
+- `f1029118` orbiflow: The Surface asks the Quotient and the Pants for the colour of each of its own pixels (https://github.com/yaroslavvb/orbiflow/commit/f102911883b90c9f906bf87870e5d16ce6046c77; commit-body, message)
+- `3ad8c0d5` orbiflow: On the laptop a turn of the Surface is drawn as fine as the page, not 800 pixels across (https://github.com/yaroslavvb/orbiflow/commit/3ad8c0d577c8264aee83a3d9d6c6d0d5f43de1ac; commit-body, message)
+- `bd42568e` orbiflow: The sheet at the end of Unfold has the disc's rim as the Pattern draws it, and the shader is held to its twin pixel for pixel (https://github.com/yaroslavvb/orbiflow/commit/bd42568edf4617363083d1ee189d2f986f429732; commit-body, message)
+- `25dadc9a` orbiflow: Handles whose ends stand opposite each other go round the ball as hoops (https://github.com/yaroslavvb/orbiflow/commit/25dadc9a8ca27f75b92e310a4336b2de7ea9cdc5; commit-body, message)
+- `b76ba59c` orbiflow: The Jets on the closed oo and ooo are drawn in the chart the surface reads them by (https://github.com/yaroslavvb/orbiflow/commit/b76ba59cfb0f91f60506216b8513acd7f703d911; commit-body, message)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; commit-body, message)
+- `a9dc74ca` orbiflow: A turn too fast for the larger picture of a moment is drawn in the smaller one, and neither is made anew (https://github.com/yaroslavvb/orbiflow/commit/a9dc74cafe02b5b61f122a2d7bc26887bd8b4edd; commit-body, message)
+- `44a7d640` orbiflow: The page counts how many pixels a texel covers on a printed figure (https://github.com/yaroslavvb/orbiflow/commit/44a7d640b3a6f409c1074725a2aff360f02031bf; commit-body, message)
+- `570e487a` orbiflow: A print that stays a picture is read off the nearest copies of the surface, from a picture with more pixels (https://github.com/yaroslavvb/orbiflow/commit/570e487a8b0c8836496649e81d11ee4bdf38ae6c; commit-body, message)
+- `a5f1b67a` orbiflow: A printed figure opens onto the pattern as it stands now, though the pattern was slid while it stood closed (https://github.com/yaroslavvb/orbiflow/commit/a5f1b67a9fbe40b1970ab1b091c96cb8ce56903f; commit-body, message)
+- `503758ac` orbiflow: The hoops are round tubes, and the line of the cut at their necks has a clean edge (https://github.com/yaroslavvb/orbiflow/commit/503758ac2af03db4d2bdf83a2f91008f88fa058b; commit-body, message)
+
+### 1830. 12:08 · voice note · `n-1222-120825`
+
+Voice note: read back as built.
+Summary: In Orbiflow Mini a click on the status line resets it (look, new)
+
+> Minimal. clicking on the status bar should reset it.
+
+Commits:
+- `ed32418c` orbiflow: A name starts its surface in Mini as it is typed, and a click on the top line resets it (https://github.com/yaroslavvb/orbiflow/commit/ed32418cf69c5594bd4b4286e336eb3b2f614f8f; commit-body, message)
+- `4a062e84` orbiflow: Build Orbiflow Mini ed32418c (https://github.com/yaroslavvb/orbiflow/commit/4a062e84c90623b42e96053d8441fad288d83826; commit-body, message)
+
+### 1831. 12:10 · voice note · `n-1222-121046`
+
+Voice note: read back as built.
+Summary: ∗632's Riemann sphere shows a hole at infinity under the Quotient; fill it, as with Clocks (math, fix)
+
+> I need to figure out a rendering for the Riemann sphere. I'm looking at Star 632, and the Riemann sphere doesn't go all the way to infinity; there's a big hole in there. So I think I had— I solved it already with, with Clocks. So I need to solve it for, for the regular quotient visualization.
+
+Commits:
+- `860ed6b6` orbiflow: The page's own meter sees a hole at infinity that is wider than its look (https://github.com/yaroslavvb/orbiflow/commit/860ed6b67a906643a964b674de29d1f1b2710afd; commit-body, message)
+- `f9d747c9` orbiflow: The ball keeps its shade at its edge when it begins to turn (https://github.com/yaroslavvb/orbiflow/commit/f9d747c953d2d86a5c2a8601b57aa3f00344aa5d; commit-body, message)
+- `4b0961dc` orbiflow: The Quotient, the Pants and the group's marks of a flat surface, said by whole lines (https://github.com/yaroslavvb/orbiflow/commit/4b0961dc16688171305d74bdff01d296f061629f; commit-body, message)
+- `548ef339` orbiflow: The Ripples at infinity have the light of the Ripples round it (https://github.com/yaroslavvb/orbiflow/commit/548ef339ef123e88917c872639cac8ed01710f7c; commit-body, message)
+- `729c2d89` orbiflow: On Riemann's sphere and the projective disc every print goes on to infinity, by one painter (https://github.com/yaroslavvb/orbiflow/commit/729c2d89539223c3cb9ead50d27563ffa47dedbe; commit-body, message)
+- `3d3a5078` orbiflow: The first turn of Riemann's sphere finds its shutter made, and a mark costs the pixels that it touches (https://github.com/yaroslavvb/orbiflow/commit/3d3a50783772276abc984d6ec408f2bbd4a89ae6; commit-body, message)
+- `80430b1c` orbiflow: A check that every print goes on to infinity on Riemann's sphere (https://github.com/yaroslavvb/orbiflow/commit/80430b1c527d2c82fd8544bf137a44141f59012e; commit-body, message)
+- `e7614c9b` orbiflow: The ball's shade stands still while the pattern goes by under it (https://github.com/yaroslavvb/orbiflow/commit/e7614c9b8e21603e3fe67f3d8ff953ab3c2942b8; commit-body, message)
+- `0814d190` orbiflow: The pane says which of the group's marks stand in a picture of the whole plane (https://github.com/yaroslavvb/orbiflow/commit/0814d1903f4cd36662914c8ea37ef04e779511dc; commit-body, message)
+- `1b45f610` orbiflow: The marks over another canvas are exposed in the pass that draws them (https://github.com/yaroslavvb/orbiflow/commit/1b45f6109135352b1e766864aa070a96e7e5d356; commit-body, message)
+- `89f26f98` orbiflow: The marks over a drawing stand sharp on the ball while the drawing does (https://github.com/yaroslavvb/orbiflow/commit/89f26f981e21f7b121252d0c50a8e63a0ccdd9fe; commit-body, message)
+
+### 1832. 12:14 · voice note · `n-1222-121435`
+
+Voice note: read back as built.
+Summary: Rename the Fan print to Quotient (look, new)
+
+> rename the fan to "Quotient."
+
+Commits:
+- `cb6c751a` orbiflow: Orbiflow Mini folds from its camera, and opens the same view in the full app (https://github.com/yaroslavvb/orbiflow/commit/cb6c751a9c3f2a0de9ba9dd0550c7b85a7c21431; commit-body, message)
+- `a309a5ba` orbiflow: Build Orbiflow Mini cb6c751a (https://github.com/yaroslavvb/orbiflow/commit/a309a5ba164ffbadae39ef8ddf1f724ffc98a998; commit-body, message)
+- `e0bb84af` orbiflow: The Quotient has one name on every surface (https://github.com/yaroslavvb/orbiflow/commit/e0bb84af878daf0440e38e0b55e9a1cfb568ad1a; commit-body, message)
+
+### 1833. 12:17 · prompt · `p-50e109eb-1222-1217`
+
+Session: Claude Code, “Claude on the Intel: Minimal Slow shorter, 8,141 lines to 6,976, then as sharp as the full app while it moves” (`50e109eb`, core): https://spacesheep.dev/sessions/claude-code/50e109eb-ac6a-5f4e-bea0-924c191073ec
+Summary: In Mini, 642 skips every few seconds in Chrome, uncounted; report every skip, systemically (speed, fix)
+
+> Also note that there are some skips which are not being registered. IE, https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=642&p=012&c=&print=quotient&chart=disc&dir=orbit.6&play=1&rate=8&camera=1_0_0_-0.0411477736_-1.1619978235_-0.5932386375_1.0034126553_-0.1029417314_-0.1320377097_-0.0923585189_0.6006962143_1.1701991445_0_0_1_1, on my laptop screen, I see that every couple of seconds there is a skip, but it's not reported. I've spent a while iterating. Maybe look at the history of trying to find the skips. Maybe there's a systemic solution, something about late frames, but I want all skips to be correctly reported. Also, this was Chrome-specific. On Safari, I didn't see any skips.
+
+Commits:
+- `36b7f96f` orbiflow: Mini hears from the screen, and counts what a Mac with two of them leaves out (https://github.com/yaroslavvb/orbiflow/commit/36b7f96f2fa42cfd10157e1583c5ebdd1c21d638; transcript, command)
+
+### 1834. 12:21 · prompt · `p-446c668c-1222-1221`
+
+Session: Claude Code, “Claude on the Intel: Mini's noise on o∗333 fixed, the app named Orbiflow Mini, with a link to the full app” (`446c668c`, core): https://spacesheep.dev/sessions/claude-code/446c668c-3dff-5850-b4be-bf90a6b38dca
+Summary: Mini's o∗333 Quotient animation is very noisy; perhaps redo its colouring (look, fix)
+
+> This looks weird. https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=o*333&p=aAb.zyc.cxd.bBd&c=2_0_1_o0%2F2.4_0_2_c0%2F2.4_0_0_a0%2F2.4_0.25_0_a0&print=quotient&chart=disc&rate=4&camera=1_0_0_0.850966962_1.9189706271_-1.8456958141_3.10955707_-38.9141896747_39.0254212432_3.0648800861_-38.948640622_39.0818384451_0_0_1_-1 there is a lot of noise in this animation. Maybe the coloring needs to be redone.
+
+### 1835. 12:22 · prompt · `p-446c668c-1222-1222`
+
+Session: Claude Code, “Claude on the Intel: Mini's noise on o∗333 fixed, the app named Orbiflow Mini, with a link to the full app” (`446c668c`, core): https://spacesheep.dev/sessions/claude-code/446c668c-3dff-5850-b4be-bf90a6b38dca
+Summary: Name the minimal app Orbiflow Mini, with a link that opens the full app (look, new)
+
+> Also, this is the minimal app. Call it Orbiflow Mini, and also give a link to full, which catapults me to the full version.
+
+Commits:
+- `cb6c751a` orbiflow: Orbiflow Mini folds from its camera, and opens the same view in the full app (https://github.com/yaroslavvb/orbiflow/commit/cb6c751a9c3f2a0de9ba9dd0550c7b85a7c21431; transcript, command)
+- `a309a5ba` orbiflow: Build Orbiflow Mini cb6c751a (https://github.com/yaroslavvb/orbiflow/commit/a309a5ba164ffbadae39ef8ddf1f724ffc98a998; transcript, command)
+
+### 1836. 12:23 · voice note · `n-1222-122328`
+
+Voice note: read back as built.
+Summary: The 3D shape view lacks the print selector he wants for o∗333's pants; add it (look, new)
+
+> I'm looking at OSTAR 333, I think I need a— I wanted to do the pair-of-pants visualization, but in the shape view, in the 3D view, the pattern selector is not there. So maybe add the pattern selector when feasible.
+
+Commits:
+- `260ef00c` orbiflow: The page's own figure wears the print, on every surface that opens into a tile (https://github.com/yaroslavvb/orbiflow/commit/260ef00cbfb3be5cb79858e127fc9a56d7f5cfcb; commit-body, message)
+- `2ecaca24` orbiflow: The painted figure keeps his print from surface to surface, wears every print, and unfolds in it (https://github.com/yaroslavvb/orbiflow/commit/2ecaca24e75c208227a2b3306e70cb24c980c1d5; commit-body, message)
+- `9f176368` orbiflow: Unfold's sheet takes up a print chosen while it is open, keeps it through a lost context, and asks the card nothing (https://github.com/yaroslavvb/orbiflow/commit/9f176368c13085a300204ed6a0b54cc7293475c4; commit-body, message)
+- `ccc007af` orbiflow: An end at infinity fades on the painted figure, and the scissors have the page's own figure back (https://github.com/yaroslavvb/orbiflow/commit/ccc007afc65a0bcdbbcf8a54ed73467b2c261b01; commit-body, message)
+- `fbd516ef` orbiflow: The signs of the orders stand by the painted figure's cone points and corners, and the older checks of the bare figure ask for it (https://github.com/yaroslavvb/orbiflow/commit/fbd516efa8c3c7f54fd052cf4e028cdf2b6ae15e; commit-body, message)
+
+### 1837. 12:26 · prompt · `p-a4cb5e8b-1222-1226`
+
+Session: Claude Code, “Claude on the mini: the black surface pane fixed, and handles keep their colour with the scissors on” (`a4cb5e8b`, core): https://spacesheep.dev/sessions/claude-code/a4cb5e8b-7493-5bfb-9c68-0828687cc398
+Summary: Why does o∗333's pants decomposition show two twist handles, not a colour per pants? (math, question)
+
+> I'm confused about https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=o*333&p=aAb.zyc.cxd.bBd&c=2_-0.011_1_o0/2.4_0.163_2_c0/2.4_0_0_a0/2.4_0.25_0_a0&print=quotient&marks=0&v=0_2.4789560763_1.2464642757_-0.5784854681&eye=-0.128_-0.006_1_-0.144&tab=surface&dec=1, pairs of pants decomposition. I thought I was using different colors for different pants. Here, I have two different twist handles. Why do I have the two different twists
+
+### 1838. 12:28 · voice note · `n-1222-122849`
+
+Voice note: read back as built.
+Summary: ooo drops its Quotient pattern as it unfolds, where o and oo keep theirs (features, fix)
+
+> I have the unfolding for singletoes and O(n-O(n)), but for the O(n) it keeps the pattern while unfolding, whereas for the O(n) the pattern is, the pattern is not being used; I was using the quotient pattern.
+
+Commits:
+- `b76ba59c` orbiflow: The Jets on the closed oo and ooo are drawn in the chart the surface reads them by (https://github.com/yaroslavvb/orbiflow/commit/b76ba59cfb0f91f60506216b8513acd7f703d911; commit-body, message)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; commit-body, message)
+- `2ecaca24` orbiflow: The painted figure keeps his print from surface to surface, wears every print, and unfolds in it (https://github.com/yaroslavvb/orbiflow/commit/2ecaca24e75c208227a2b3306e70cb24c980c1d5; commit-body, message)
+- `18075bea` orbiflow: A pillow never wears the shape of the one before it (https://github.com/yaroslavvb/orbiflow/commit/18075bea99af49c564040ea320cccb99c5878f54; commit-body, message)
+- `58fbb64e` orbiflow: The opening of ooo and of the pillows has a check in the browser, and its note speaks of the hyperbolic plane (https://github.com/yaroslavvb/orbiflow/commit/58fbb64ed8af57e4e6a388580f05d5017aca47a7; commit-body, message)
+- `9f176368` orbiflow: Unfold's sheet takes up a print chosen while it is open, keeps it through a lost context, and asks the card nothing (https://github.com/yaroslavvb/orbiflow/commit/9f176368c13085a300204ed6a0b54cc7293475c4; commit-body, message)
+- `c88424f7` orbiflow: The check of the opening sees the picture handed over from the copies to the pattern (https://github.com/yaroslavvb/orbiflow/commit/c88424f7dc7b315e37f5ac9a92f07396ce65e3f6; commit-body, message)
+- `30338bb8` orbiflow: The copies of an unfolding tile show the pattern itself in every pixel (https://github.com/yaroslavvb/orbiflow/commit/30338bb8cdd02cdaef58425c82b3d5ed02b987ed; commit-body, message)
+
+### 1839. 12:40 · voice note · `n-1222-124027`
+
+Summary: Says the Fan seemed missing from a cut on ooo, then withdraws the note (look, steer)
+
+> in the cut view I'm looking at OOO and I'm applying the cut, and the— The fan— oh, the fan is there now. Never mind.
+
+### 1840. 12:43 · prompt · `p-a4cb5e8b-1222-1243`
+
+Session: Claude Code, “Claude on the mini: the black surface pane fixed, and handles keep their colour with the scissors on” (`a4cb5e8b`, core): https://spacesheep.dev/sessions/claude-code/a4cb5e8b-7493-5bfb-9c68-0828687cc398
+Summary: oo's surface view is entirely black in the right pane, with no pattern (look, fix)
+
+> Also, it seems this one is broken -- https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0.139_2_o1/3.6_0.361_3&print=quotient&marks=0&eye=-0.522_-0.74_1_0.449&sv=double&g=bBc-x-900000r00900i00r00zzzi00r00.caA-0-zzzi00r00900000r00900i00r00_a000b000c000&tab=surface . It's not showing the patterns view. The pattern, the surface visualization, is completely black in the right pane.
+
+Commits:
+- `c461b435` orbiflow: With the scissors on, the small pane beside a painted surface has its picture (https://github.com/yaroslavvb/orbiflow/commit/c461b435537d542a33fc1ae03d0f52bfb56b89b0; transcript, command)
+- `29b43b19` orbiflow: Build Orbiflow c461b43 with the small pane drawn beside a painted surface (https://github.com/yaroslavvb/orbiflow/commit/29b43b19f15c280b2790f7cb283741dbe3a6610e; transcript, command)
+
+### 1841. 12:44 · prompt · `p-50e109eb-1222-1244`
+
+Session: Claude Code, “Claude on the Intel: Minimal Slow shorter, 8,141 lines to 6,976, then as sharp as the full app while it moves” (`50e109eb`, core): https://spacesheep.dev/sessions/claude-code/50e109eb-ac6a-5f4e-bea0-924c191073ec
+Summary: Call it Orbiflow Mini everywhere; keep it under 10,000 lines, a playground for simple code (eng, steer)
+
+> After that, refactor to call it OrbiflowMini everywhere. The overarching purpose of Orbiflow Mini is to keep the complexity low and merge features in selectively. Maybe below 10,000 lines. I will mostly use the regular Orbiflow, and Orbiflow Mini will be used as a playground for code simplicity. Periodically, I will merge features from Orbiflow Main into Orbiflow Mini.
+
+Commits:
+- `c6078002` orbiflow: Build Orbiflow Mini 2c7e6c5c (https://github.com/yaroslavvb/orbiflow/commit/c60780024183c0f31f62aae05c29e34ee3542321; transcript, push)
+- `f69140e4` orbiflow: Minimal Slow is Orbiflow Mini everywhere (https://github.com/yaroslavvb/orbiflow/commit/f69140e4428271e9d5822607285104a3a3b631f6; transcript, command)
+- `7b881ef0` orbiflow: Build Orbiflow Mini f69140e4 at its new address (https://github.com/yaroslavvb/orbiflow/commit/7b881ef0aa48f209bb85d677a1ab6a1dbf1c1af7; transcript, command)
+- `670b4fc9` orbiflow: Mini's film in fewer words, and sevenths that hold on Apple's cards (https://github.com/yaroslavvb/orbiflow/commit/670b4fc98cdadf2b9b40d424f34a3a023c35b4d5; transcript, command)
+- `76b33aa1` orbiflow: Mini's generators are thin lines again (https://github.com/yaroslavvb/orbiflow/commit/76b33aa14b27635c3a04610ab915c424b487fb96; transcript, command)
+- `51b4e5d3` orbiflow: Build Orbiflow Mini 76b33aa1 (https://github.com/yaroslavvb/orbiflow/commit/51b4e5d329a82d8e5c2b38fb8eac539a51e99a63; transcript, command)
+- `c6cbcd87` orbiflow: Mini has the full app's book of famous surfaces, and its generators (https://github.com/yaroslavvb/orbiflow/commit/c6cbcd87670eebe38c2ecd36337143d57d8c5e0e; transcript, command)
+- `a2dc1ecc` orbiflow: A solve of Mini comes in quietly and ends with its last picture (https://github.com/yaroslavvb/orbiflow/commit/a2dc1ecc143b84898a081e481209242cab89bfb4; transcript, command)
+- `24a21356` orbiflow: Build Orbiflow Mini a2dc1ecc (https://github.com/yaroslavvb/orbiflow/commit/24a21356a8d4c94fd13ddd73671bcfc60d1b2539; transcript, command)
+- `78eb69b9` orbiflow: Mini's atlas has no empty rows (https://github.com/yaroslavvb/orbiflow/commit/78eb69b9834cebbb15c54aa7e166bf724f6d3602; transcript, command)
+- `554207c2` orbiflow: Mini's film holds its nozzles, and no old ink gathers at a mirror in time (https://github.com/yaroslavvb/orbiflow/commit/554207c2fdcc8fac1f1eebe0ddfe395a41f52cd5; transcript, command)
+- `3d0e82b5` orbiflow: Mini's backward fluid forgets its start from rest (https://github.com/yaroslavvb/orbiflow/commit/3d0e82b5d18fc7e01c98c5b5dbfddb3a9e33741c; transcript, push)
+- `f8d8e9e8` orbiflow: Build Orbiflow Mini 3d0e82b5 (https://github.com/yaroslavvb/orbiflow/commit/f8d8e9e86d41fe69fd6a1d85a57649645533a0b5; transcript, command)
+- `ed32418c` orbiflow: A name starts its surface in Mini as it is typed, and a click on the top line resets it (https://github.com/yaroslavvb/orbiflow/commit/ed32418cf69c5594bd4b4286e336eb3b2f614f8f; transcript, command)
+- `4702a71f` orbiflow: The map of the tests knows Mini's folder (https://github.com/yaroslavvb/orbiflow/commit/4702a71f8a73d853958383283a9c90fcfd1bc3be; transcript, command)
+- `4a062e84` orbiflow: Build Orbiflow Mini ed32418c (https://github.com/yaroslavvb/orbiflow/commit/4a062e84c90623b42e96053d8441fad288d83826; transcript, command)
+- `eb3a2749` orbiflow: The entry of Mini's backwards time has the numbers of the last build (https://github.com/yaroslavvb/orbiflow/commit/eb3a2749d9ae39ce6c879e8c2a182f6fb8dff636; transcript, command)
+- `9e84cf72` orbiflow: Mini's film needs no pass for its nozzles (https://github.com/yaroslavvb/orbiflow/commit/9e84cf72aa28ca7168b552631d8079ae06c8e384; transcript, command)
+- `088d13c1` orbiflow: The switches of Mini's Time tab keep one column on an iPad too (https://github.com/yaroslavvb/orbiflow/commit/088d13c1031e2ed44db280bd1d76e1ef10f1d90a; transcript, command)
+- `7d05d5a9` orbiflow: Build Orbiflow Mini 088d13c1 (https://github.com/yaroslavvb/orbiflow/commit/7d05d5a9be7fc94c3c778af9a0eb47ad4de03960; transcript, push)
+
+### 1842. 12:55 · voice note · `n-1222-125530`
+
+Voice note: read back as partly built.
+Summary: Switching surfaces in the shape view drops the Fan; keep the print, the Quotient by default (look, fix)
+
+> I'm looking at 22230, and when I'm switching to shape view it doesn't carry over my fan pattern over, so I want to be able to— When visualizing surfaces, I want to be able to switch between surfaces and keep the pattern. Oh, I thought— actually, I thought I decided quotient to be the default pattern, so why is it not being used there?
+
+Commits:
+- `260ef00c` orbiflow: The page's own figure wears the print, on every surface that opens into a tile (https://github.com/yaroslavvb/orbiflow/commit/260ef00cbfb3be5cb79858e127fc9a56d7f5cfcb; commit-body, message)
+- `2ecaca24` orbiflow: The painted figure keeps his print from surface to surface, wears every print, and unfolds in it (https://github.com/yaroslavvb/orbiflow/commit/2ecaca24e75c208227a2b3306e70cb24c980c1d5; commit-body, message)
+- `5113a2fa` orbiflow: The Jets a painted figure wears are drawn in the chart the figure reads them by (https://github.com/yaroslavvb/orbiflow/commit/5113a2fa441faeaa7b640a92a5488039c6625b2e; commit-body, message)
+- `ccc007af` orbiflow: An end at infinity fades on the painted figure, and the scissors have the page's own figure back (https://github.com/yaroslavvb/orbiflow/commit/ccc007afc65a0bcdbbcf8a54ed73467b2c261b01; commit-body, message)
+- `fbd516ef` orbiflow: The signs of the orders stand by the painted figure's cone points and corners, and the older checks of the bare figure ask for it (https://github.com/yaroslavvb/orbiflow/commit/fbd516efa8c3c7f54fd052cf4e028cdf2b6ae15e; commit-body, message)
+
+### 1843. 12:57 · voice note · `n-1222-125730`
+
+Summary: Asks about light blue arrows on o2223's Quotient, then sees they are the generators (look, steer)
+
+> I'm looking at 2-2-2-3-0, and when applying the twists—uh, yeah, I want to make sure the quotient view, the pairs-of-pants decomposition— Oh, it's moving. I see. There's some, there's some light blue lines with arrows, which I'm not sure what they represent. Oh, it's the generators. Okay, never mind.
+
+### 1844. 12:59 · voice note · `n-1222-125955`
+
+Voice note: read back as built.
+Summary: o2's Quotient in the log-radial disc pops in intensity as a scroll starts and stops (speed, fix)
+
+> I'm looking at 20 in log radial disk, and right now I'm seeing— There's a— yeah, I'm seeing pops happening when I scroll, so I think it switches between the regular view and the approximate view, and there's something about approximation that changes the intensity.
+
+Commits:
+- `58479aab` orbiflow: A moving picture is painted as the resting one is, and turned into light as a whole (https://github.com/yaroslavvb/orbiflow/commit/58479aab0aa659e793b0b38236cb4172c525c292; commit-body, message)
+- `052d2105` orbiflow: A radial view's copies go to its rim, as far in motion as at rest (https://github.com/yaroslavvb/orbiflow/commit/052d21053d4c167f8164ee52e06cb34012dbf86f; commit-body, message)
+- `e7a184b9` orbiflow: The exposure of a radial view goes by its own profile, and has a picture to the rim (https://github.com/yaroslavvb/orbiflow/commit/e7a184b9c609e36741afd81eece025b889fd7aac; commit-body, message)
+- `279016ab` orbiflow: A radial view's lines, funnels and cusps are drawn with its print, and go through the shutter with it (https://github.com/yaroslavvb/orbiflow/commit/279016ab04a7bba0fe72e58bc7c3f17a83a748de; commit-body, message)
+- `83f7a2ff` orbiflow: The band rests with the painter it moves with, the marks shown or not (https://github.com/yaroslavvb/orbiflow/commit/83f7a2ff5bb3093cfcd98224c2424bc0b1440959; commit-body, message)
+- `3ffd092c` orbiflow: A radial view's walk is as long as a moving picture's was, and as whole as a resting one's (https://github.com/yaroslavvb/orbiflow/commit/3ffd092c5c6d6a98a3f84f6ee29681ba883a7f69; commit-body, message)
+- `49cb29e8` orbiflow: A handle's axis goes out in a radial view where the tiles are small (https://github.com/yaroslavvb/orbiflow/commit/49cb29e84b09794dc3eae6af4d9bb9e697a734c9; commit-body, message)
+- `0671df13` orbiflow: A browser check reads the light of the radial views and of the band ring by ring, from rest to rest (https://github.com/yaroslavvb/orbiflow/commit/0671df133bde5c7bfc882b05ab4543c60a3cb0a3; commit-body, message)
+- `c206e080` orbiflow: A print laid tile by tile has the tiles that show by a cusp's arm alone (https://github.com/yaroslavvb/orbiflow/commit/c206e08000dab625c948ab5391e44ad939d40600; commit-body, message)
+- `5f5d7716` orbiflow: A moving picture is painted at the screen's own pixels at every quality, and its light drawn together (https://github.com/yaroslavvb/orbiflow/commit/5f5d771643f36008bb149d689bb192e6636fd26b; commit-body, message)
+- `dc94762e` orbiflow: Two tidyings of the radial views' lines and fade (https://github.com/yaroslavvb/orbiflow/commit/dc94762ef67074cb7a6756be425f07031d81e10c; commit-body, message)
+- `27591347` orbiflow: The check of the radial views' light waits until the card has the page's programs (https://github.com/yaroslavvb/orbiflow/commit/27591347ddec7695b20742828609cda9a0d35d8f; commit-body, message)
+
+### 1845. 14:03 · prompt · `p-b3cdeff4-1222-1403`
+
+Session: Claude Code, “Claude on the mini: why Klein's quartic draws six spokes and sparse Jets” (`b3cdeff4`, core): https://spacesheep.dev/sessions/claude-code/b3cdeff4-b248-5dca-b817-b3ed20ec4e0b
+Summary: How does Wikipedia's Klein quartic pants picture map to the app's surfaces; which symbol gives it? (math, question)
+
+> look in the "fundamental domain and pants decomposition" of https://en.wikipedia.org/wiki/Klein_quartic, it has this picture https://en.wikipedia.org/wiki/Klein_quartic#/media/File:Kleinpants.png . How does it connect to surfaces I can visualize in my app? Like https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=quotient&marks=0&v=2_2.7557975055_1.0565450886_-2.8646254211, this looks similar but not quite the same. Is there an orbifold symbol I can use to get a similar kind of decomposition?
+
+### 1846. 14:07 · voice note · `n-1222-140753`
+
+Voice note: read back as built.
+Summary: Klein's quartic under the Quotient is slow (speed, fix)
+
+> I'm looking at client Quartiq in the quotient view, and it's kind of slow.
+
+Commits:
+- `415bcb98` orbiflow: What a tile of the Quotient, the Fan and the Pants holds is one mesh, as fine as its copy is large (https://github.com/yaroslavvb/orbiflow/commit/415bcb98c1b77882176c9443f69983d3fa7995de; commit-body, message)
+- `c579b876` orbiflow: Every picture of the Quotient, the Fan and the Pants is drawn, and a check counts what a frame of theirs asks of the card (https://github.com/yaroslavvb/orbiflow/commit/c579b8761c6013a528168a7db7c3fc4c249e6bef; commit-body, message)
+- `c7c01407` orbiflow: Deep in a zoom the pieces of a print stay: they were faded away as if they lay beyond the scene's end (https://github.com/yaroslavvb/orbiflow/commit/c7c01407125307b36a47d10a32e72a336c00de4d; commit-body, message)
+- `50b4a32f` orbiflow: A slider of a cut in sight lights no target while the Quotient or the Pants has no mark shown (https://github.com/yaroslavvb/orbiflow/commit/50b4a32f6c41df1528e4670c4f9a504cee45c4fa; commit-body, message)
+- `910de3bf` orbiflow: The pieces of the Pants' cross cuts are laid as they are: a piece that comes clockwise is turned round first (https://github.com/yaroslavvb/orbiflow/commit/910de3bfffb1f4cf69c4fd47c62bb6ca48c32562; commit-body, message)
+
+### 1847. 14:08 · prompt · `p-b3cdeff4-1222-1408`
+
+Session: Claude Code, “Claude on the mini: why Klein's quartic draws six spokes and sparse Jets” (`b3cdeff4`, core): https://spacesheep.dev/sessions/claude-code/b3cdeff4-b248-5dca-b817-b3ed20ec4e0b
+Summary: Why are the Klein quartic's Jets so sparse? (features, question)
+
+> Looking at the jets view of the Klein quartic, why is it so sparse? https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=jets&v=3_0.2916983296_0.1350244409_2.1221047957
+
+### 1848. 14:09 · prompt · `p-b3cdeff4-1222-1409`
+
+Session: Claude Code, “Claude on the mini: why Klein's quartic draws six spokes and sparse Jets” (`b3cdeff4`, core): https://spacesheep.dev/sessions/claude-code/b3cdeff4-b248-5dca-b817-b3ed20ec4e0b
+Summary: The Klein quartic's surface view shows six spokes, which looks like a bug (math, fix)
+
+> Also, https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=jets&v=3_0.2916983296_0.1350244409_2.1221047957&eye=0.151_0.103_1_-0.015&tab=surface it opened a thing with six spokes, which seems like a bug.
+
+### 1849. 15:41 · prompt · `p-3baf84cf-1222-1541`
+
+Session: Claude Code, “Claude on the mini: his latest requests, the first five hours, until the mini's restart” (`3baf84cf`, core): https://spacesheep.dev/sessions/claude-code/3baf84cf-37a0-5291-8623-008b2e5b5c94
+Summary: Process the latest Orbiflow requests and build as many as possible (eng, steer)
+
+> Look at and process the latest Orbiflow requests, and implement as many as you can.
+
+Commits:
+- `e0bb84af` orbiflow: The Quotient has one name on every surface (https://github.com/yaroslavvb/orbiflow/commit/e0bb84af878daf0440e38e0b55e9a1cfb568ad1a; transcript, command)
+- `a163b9f3` orbiflow: The band's moving picture follows a curve through five of its moments (https://github.com/yaroslavvb/orbiflow/commit/a163b9f305852cd320a09eaa5be76c2585856f69; transcript, command)
+- `13883504` orbiflow: Open 777, 999 and 43 more triangle names, and give Unfold of 237 its commas back (https://github.com/yaroslavvb/orbiflow/commit/1388350481ad77e56cd1536aa5dd1562bfc95774; transcript, command)
+- `e0dc6a40` orbiflow: A press opens Jets, Clocks, Weave and Quotient; a hold opens every print and its settings (https://github.com/yaroslavvb/orbiflow/commit/e0dc6a403af3b5ee8320b9a447eba8e7bb7b8038; transcript, line-subject)
+- `56bb89c0` orbiflow: Show the ball on Mercator's strip and Lee's triangle (https://github.com/yaroslavvb/orbiflow/commit/56bb89c0c57c95cae8e273c3809fcb24a3fea726; transcript, command)
+- `415bcb98` orbiflow: What a tile of the Quotient, the Fan and the Pants holds is one mesh, as fine as its copy is large (https://github.com/yaroslavvb/orbiflow/commit/415bcb98c1b77882176c9443f69983d3fa7995de; transcript, command)
+- `f1029118` orbiflow: The Surface asks the Quotient and the Pants for the colour of each of its own pixels (https://github.com/yaroslavvb/orbiflow/commit/f102911883b90c9f906bf87870e5d16ce6046c77; transcript, command)
+- `260ef00c` orbiflow: The page's own figure wears the print, on every surface that opens into a tile (https://github.com/yaroslavvb/orbiflow/commit/260ef00cbfb3be5cb79858e127fc9a56d7f5cfcb; transcript, line)
+- `6299cb29` orbiflow: Lay the ink of a jet that runs backwards between its own two colours in a zoom's window (https://github.com/yaroslavvb/orbiflow/commit/6299cb29bf841e7810195d8c7902f7a6b6190ca5; transcript, command)
+- `c9d250ec` orbiflow: Answer 3*|* and the other names with half-funnels beside something else with a sentence (https://github.com/yaroslavvb/orbiflow/commit/c9d250ec1523bc8aeaac62d7ff5a48d0bf767f85; transcript, command)
+- `774e99d1` orbiflow: Write the Time + Color card again when a generator's name changes (https://github.com/yaroslavvb/orbiflow/commit/774e99d1dfd43fb3084c44608356d7433a69ef45; transcript, command)
+- `bb7203b0` orbiflow: Take out a question about the cusps' probes that never had an answer (https://github.com/yaroslavvb/orbiflow/commit/bb7203b0f85f4475c9d0c4ede453f3ecd67b0981; transcript, command)
+- `285b2073` orbiflow: Leave the ball's finer window alone while a fast Play has faded it out (https://github.com/yaroslavvb/orbiflow/commit/285b20739faf1747e3392357db4b8f8bb5487f00; transcript, command)
+- `06f47bbe` orbiflow: Ask a graphics card once for a program it refuses, and let go of a list that could not be begun (https://github.com/yaroslavvb/orbiflow/commit/06f47bbe6e3f24bd62d7a3f094c80da305ce758f; transcript, command)
+- `e9c891b8` orbiflow: Make the fluid when its graphics context comes back, and not while it is lost (https://github.com/yaroslavvb/orbiflow/commit/e9c891b88c68b6743fdceba51ac92c40735ea21a; transcript, command)
+- `efc71f4f` orbiflow: Bring the picture to the first finger before a second one takes hold of it (https://github.com/yaroslavvb/orbiflow/commit/efc71f4fd68b8d4ce56bf7686435864e43e50d2a; transcript, command)
+- `ac5e36f7` orbiflow: Play along a flat glide where it runs now, after the picture was turned (https://github.com/yaroslavvb/orbiflow/commit/ac5e36f74df50130197eceb3e7e243db6bdab38d; transcript, command)
+- `2a45f98a` orbiflow: Have four tests say what they mean, and not what the clock says (https://github.com/yaroslavvb/orbiflow/commit/2a45f98adba9a0ec616d9a12a628b4c82cbc5471; transcript, command)
+- `4acdd6c4` orbiflow: Let the view card's zoom slider be where there is no picture to zoom (https://github.com/yaroslavvb/orbiflow/commit/4acdd6c44b40264959eea5cae77a45f7b0777831; transcript, command)
+- `494f5c6f` orbiflow: Mend three pictures of the 2D painter: a collar's colours, the ball's dark edges, a weave in the band (https://github.com/yaroslavvb/orbiflow/commit/494f5c6fed0339e1824f1c557a2f583b46929aa8; transcript, command)
+- `02df8ef8` orbiflow: The unit test of the list's keyboard knows the two forms of the list (https://github.com/yaroslavvb/orbiflow/commit/02df8ef8c7e195c3c138f1e30e9d0f3bc53479db; transcript, line-subject)
+- `860ed6b6` orbiflow: The page's own meter sees a hole at infinity that is wider than its look (https://github.com/yaroslavvb/orbiflow/commit/860ed6b67a906643a964b674de29d1f1b2710afd; transcript, command)
+- `4b0961dc` orbiflow: The Quotient, the Pants and the group's marks of a flat surface, said by whole lines (https://github.com/yaroslavvb/orbiflow/commit/4b0961dc16688171305d74bdff01d296f061629f; transcript, command)
+- `5e60c9fb` orbiflow: An open funnel no longer keeps the Clocks off the graphics card while they move (https://github.com/yaroslavvb/orbiflow/commit/5e60c9fb99dcccbb811b53f69636cbfd683812c7; transcript, command)
+- `398692f9` orbiflow: Let the Clocks go with the hand on a small picture zoomed far out (https://github.com/yaroslavvb/orbiflow/commit/398692f984fd8551a480c9b5b18e27991247c2bc; transcript, command)
+- `85a38d14` orbiflow: Draw the ink's small picture anew when a lost graphics context has come back (https://github.com/yaroslavvb/orbiflow/commit/85a38d14cb9036e530c75b6101086ae9b8293df5; transcript, command)
+- `729c2d89` orbiflow: On Riemann's sphere and the projective disc every print goes on to infinity, by one painter (https://github.com/yaroslavvb/orbiflow/commit/729c2d89539223c3cb9ead50d27563ffa47dedbe; transcript, command)
+- `be53c4b8` orbiflow: What he drew and the Scrolls stand whole on every sheet of the ball (https://github.com/yaroslavvb/orbiflow/commit/be53c4b85908c285f55a49b47029ad9af370c4c0; transcript, command)
+- `d10a50e1` orbiflow: The marks of Lee's triangle and of Mercator's strip are as large in motion as at rest (https://github.com/yaroslavvb/orbiflow/commit/d10a50e13d9cc29f0c424af6164c3a90f63d1f61; transcript, command)
+- `a2c33cda` orbiflow: A turn about the strip's axis is shown on the strip, Play's dial has the ways of the sheet in front, and the fluid reads that sheet's table (https://github.com/yaroslavvb/orbiflow/commit/a2c33cdaa6027b124e4b3b0337c66dd52291b742; transcript, command)
+- `73492286` orbiflow: Bring a mark of the picture to the middle at a right click on it (https://github.com/yaroslavvb/orbiflow/commit/73492286c933bd76ec49627d1d404fb527f1ebc9; transcript, command)
+- `5889b940` orbiflow: Paint the dashes of a moving picture on its surface, as the picture at rest has them (https://github.com/yaroslavvb/orbiflow/commit/5889b940187e461b6fb87e7939693513f8dc0a7b; transcript, command)
+- `fde7a811` orbiflow: The Surface's key stands at the top, in the middle, and says "Unfold!" (https://github.com/yaroslavvb/orbiflow/commit/fde7a811fe714c1fd74d7c53202c2d38aed32677; transcript, line-subject)
+- `de0c6630` orbiflow: The Clocks and the Scrolls of a hyperbolic surface are worked out at every pixel, and the mirrors with them (https://github.com/yaroslavvb/orbiflow/commit/de0c663067e265a05ec989498182d230319aae5c; transcript, command)
+- `501c3a64` orbiflow: A clock's empty part is its own colour, thin: the two ends of a scroll stand half as far apart (https://github.com/yaroslavvb/orbiflow/commit/501c3a64675a90d275b478cddfccb93bd8cc3e2c; transcript, line-subject)
+- `591276b3` orbiflow: The Clocks change their painter only when no hand is at the picture, and a copy from under the cut is no pop on the band (https://github.com/yaroslavvb/orbiflow/commit/591276b326ebc3d5d11d4b22c8bd901cbd26d800; transcript, command)
+- `e7614c9b` orbiflow: The ball's shade stands still while the pattern goes by under it (https://github.com/yaroslavvb/orbiflow/commit/e7614c9b8e21603e3fe67f3d8ff953ab3c2942b8; transcript, command)
+- `0814d190` orbiflow: The pane says which of the group's marks stand in a picture of the whole plane (https://github.com/yaroslavvb/orbiflow/commit/0814d1903f4cd36662914c8ea37ef04e779511dc; transcript, command)
+- `c7c01407` orbiflow: Deep in a zoom the pieces of a print stay: they were faded away as if they lay beyond the scene's end (https://github.com/yaroslavvb/orbiflow/commit/c7c01407125307b36a47d10a32e72a336c00de4d; transcript, command)
+- `bb71620c` orbiflow: The line at the top tells of a graphics card that is through with its pictures unevenly (https://github.com/yaroslavvb/orbiflow/commit/bb71620c344804aae7dde8077417e36109a55a0e; transcript, command)
+- `365b8bed` orbiflow: Clocks with more than 24 kinds of copy are worked out at every pixel too, and the mirrors are asked for by the scrolls that will be drawn (https://github.com/yaroslavvb/orbiflow/commit/365b8bedd242dbc247d52c4a0a11915ffaf17ab2; transcript, command)
+- `4d5ee52b` orbiflow: Keep what is under the pointer there in a deep zoom, and open another chart on what stood in the middle (https://github.com/yaroslavvb/orbiflow/commit/4d5ee52b4d124c704ca0330d7569e0e1db1b4a5a; transcript, command)
+- `b76ba59c` orbiflow: The Jets on the closed oo and ooo are drawn in the chart the surface reads them by (https://github.com/yaroslavvb/orbiflow/commit/b76ba59cfb0f91f60506216b8513acd7f703d911; transcript, command)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; transcript, command)
+- `a9dc74ca` orbiflow: A turn too fast for the larger picture of a moment is drawn in the smaller one, and neither is made anew (https://github.com/yaroslavvb/orbiflow/commit/a9dc74cafe02b5b61f122a2d7bc26887bd8b4edd; transcript, command)
+- `727d129a` orbiflow: Move a deep picture as far as the hand goes, with every hand and in every chart (https://github.com/yaroslavvb/orbiflow/commit/727d129ac9eb9c3b5f5917c3b8059194593e3f5f; transcript, command)
+- `2ecaca24` orbiflow: The painted figure keeps his print from surface to surface, wears every print, and unfolds in it (https://github.com/yaroslavvb/orbiflow/commit/2ecaca24e75c208227a2b3306e70cb24c980c1d5; transcript, command)
+- `2d3e21e0` orbiflow: Say of each fault met while simplifying what became of it (https://github.com/yaroslavvb/orbiflow/commit/2d3e21e0b711b29d7fdec08b5863b68a81e7ed18; transcript, command)
+- `dc94762e` orbiflow: Two tidyings of the radial views' lines and fade (https://github.com/yaroslavvb/orbiflow/commit/dc94762ef67074cb7a6756be425f07031d81e10c; transcript, command)
+- `18075bea` orbiflow: A pillow never wears the shape of the one before it (https://github.com/yaroslavvb/orbiflow/commit/18075bea99af49c564040ea320cccb99c5878f54; transcript, command)
+- `af053e86` orbiflow: The ball's five views keep their names on every screen of his, and the checks that list them say five (https://github.com/yaroslavvb/orbiflow/commit/af053e865a77caca7d6b9c28057120cec6605963; transcript, command)
+- `1b45f610` orbiflow: The marks over another canvas are exposed in the pass that draws them (https://github.com/yaroslavvb/orbiflow/commit/1b45f6109135352b1e766864aa070a96e7e5d356; transcript, command)
+- `4b390f96` orbiflow: The requests of 22 December in the records: what was built, what is left, what is his to say (https://github.com/yaroslavvb/orbiflow/commit/4b390f96c906d9d9e24d0b4a046c728ab6389557; commit-body, message)
+
+### 1850. 15:48 · prompt · `p-33d1b84f-1222-1548`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Keep only Tenet examples where forward and backward fluids interact, not two superimposed layers (share, steer)
+
+> By the way, I only want examples where the forward and backward fluid interact, so narrow it down to only the interacting kinds. Otherwise, it just looks like two layers superimposed on each other, and it's not interesting.
+
+Commits:
+- `10fcbc4a` orbiflow: Tenet: one fluid for both directions of time, and no place with two inks (https://github.com/yaroslavvb/orbiflow/commit/10fcbc4ad0e66d2faf0b7927603f878d1066157f; commit-body, message)
+- `5e9388ce` orbiflow: Build Tenet 10fcbc4: one fluid for both directions of time (https://github.com/yaroslavvb/orbiflow/commit/5e9388ce08c2577a54ae47bb26fb4feaa10660f6; transcript, push)
+- `cf1f2428` orbiflow: Tenet: what he made is kept, and the film on show is always that of his jets (https://github.com/yaroslavvb/orbiflow/commit/cf1f24289592dc257d4a58f608a63494d049a878; transcript, push)
+- `f9667de4` orbiflow: Build Tenet cf1f242: what he made is kept, and the film on show is always that of his jets (https://github.com/yaroslavvb/orbiflow/commit/f9667de40a750d56c295e8c56857363f7d777fa0; transcript, push)
+
+### 1851. 15:54 · prompt · `p-9c814366-1222-1554`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: A test message, to see that the session answers (eng, steer)
+
+> test
+
+### 1852. 15:55 · prompt · `p-9c814366-1222-1555`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Refactor Orbiflow Mini for the most beauty and maintainability (eng, new)
+
+> Take Orbiflow Mini and refactor it for maximum beauty and maintainability.
+
+Commits:
+- `8964fb07` orbiflow: Orbiflow Mini, written for its reader (https://github.com/yaroslavvb/orbiflow/commit/8964fb07a6182e0150a6efa74709730b38e9a266; commit-body, message)
+
+### 1853. 16:01 · prompt · `p-9c814366-1222-1601`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Asks for choices of features Mini could drop, to be simpler and more compact (eng, question)
+
+> Also, maybe in order to make it more beautiful and compact, some features could be dropped. Give me some choices for what I could drop in order to reduce the complexity of the app.
+
+### 1854. 16:37 · voice note · `n-1222-163746`
+
+Voice note: read back as partly built.
+Summary: Keep 22222's Fan through Unfold; make the Fan coloured by pants every surface's default (features, fix)
+
+> Feedback to ArbyFlow: I'm looking at 2-2-2-2-2, and it shows up as a nice print as a fan, but when I click unfold it teleports from the original display to a new version, so I think I want to keep the pattern the same as I unfold, so I kind of like the fan with different pieces colored by pairs of pens, so just make that the default for all surfaces and make sure it works on all surfaces.
+
+Commits:
+- `260ef00c` orbiflow: The page's own figure wears the print, on every surface that opens into a tile (https://github.com/yaroslavvb/orbiflow/commit/260ef00cbfb3be5cb79858e127fc9a56d7f5cfcb; verdict, read-back)
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; verdict, read-back)
+- `2ecaca24` orbiflow: The painted figure keeps his print from surface to surface, wears every print, and unfolds in it (https://github.com/yaroslavvb/orbiflow/commit/2ecaca24e75c208227a2b3306e70cb24c980c1d5; verdict, read-back)
+- `30338bb8` orbiflow: The copies of an unfolding tile show the pattern itself in every pixel (https://github.com/yaroslavvb/orbiflow/commit/30338bb8cdd02cdaef58425c82b3d5ed02b987ed; verdict, read-back)
+- `c6bcd805` orbiflow: Two notes of 22 December, on the unfolding of 22222 and on ooo's handles, are answered by the release (https://github.com/yaroslavvb/orbiflow/commit/c6bcd805840cb01c87a1ea3ceac016a40e53b35b; commit-body, message)
+
+### 1855. 16:51 · prompt · `p-33d1b84f-1222-1651`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Asks about Tenet's trade-offs: forward and backward fluids share no space; what else to model? (math, question)
+
+> Tell me more about the trade-offs. So, the core principle is that I want forward and backward time, and, um, they cannot occupy the same space. So they're interacting in that way. But, uh, I'm not sure what other physical properties to transfer and how to model it. Like, one way to model it is, uh, maybe there's some particles flowing forward through time and particles backward through time, and, uh, entropy runs backwards. For some of the articles, um, so is that a way of viewing it? So tell me more about the trade-offs of how to view this kind of thing.
+
+Commits:
+- `10fcbc4a` orbiflow: Tenet: one fluid for both directions of time, and no place with two inks (https://github.com/yaroslavvb/orbiflow/commit/10fcbc4ad0e66d2faf0b7927603f878d1066157f; transcript, push)
+- `5e9388ce` orbiflow: Build Tenet 10fcbc4: one fluid for both directions of time (https://github.com/yaroslavvb/orbiflow/commit/5e9388ce08c2577a54ae47bb26fb4feaa10660f6; transcript, push)
+- `cf1f2428` orbiflow: Tenet: what he made is kept, and the film on show is always that of his jets (https://github.com/yaroslavvb/orbiflow/commit/cf1f24289592dc257d4a58f608a63494d049a878; transcript, push)
+- `f9667de4` orbiflow: Build Tenet cf1f242: what he made is kept, and the film on show is always that of his jets (https://github.com/yaroslavvb/orbiflow/commit/f9667de40a750d56c295e8c56857363f7d777fa0; transcript, push)
+
+### 1856. 16:55 · voice note · `n-1222-165550`
+
+Voice note: read back as not built.
+Summary: Orbiflow Mini takes the full app's catalog selector, its interface kept as close as possible (look, new)
+
+> Mini: we use the same catalog selector from mainOrbiFlow, and generally try to keep the UI as close as possible.
+
+### 1857. 17:11 · prompt · `p-33d1b84f-1222-1711`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Says heavy computing may run on Modal, with his own key (eng, steer)
+
+> By the way, for compute-intensive stuff, feel free to use Modal. Use my API key (check gyroscope)
+
+### 1858. 17:24 · voice note · `n-1222-172450`
+
+Voice note: read back as partly built.
+Summary: Command-drag turns the view about a centre, snapping to prominent points (look, new)
+
+> add functionality to rotate the view, so maybe a command drag will rotate around a center. and also add snapping—add snapping to snap to prominent points of interest.
+
+### 1859. 17:34 · prompt · `p-9e23180b-1222-1734`
+
+Session: Claude Code, “A page of its own: Klein's quartic turning inside out, after Greg Egan” (`9e23180b`, support): https://spacesheep.dev/sessions/claude-code/9e23180b-acfc-53b6-a97c-b88dd48d4e6b
+Summary: An interactive page of Greg Egan's Klein quartic animation, with sliders of its choosing (share, new)
+
+> Can you make an interactive visualization on Spacesheep.dev of the animation by Greg Egan in https://en.wikipedia.org/wiki/Klein_quartic . Decide on the sliders to use and make this work interactively
+
+Commits:
+- `b095c268` orbiflow: A page of its own: Klein's quartic turning inside out, after Greg Egan (https://github.com/yaroslavvb/orbiflow/commit/b095c2684b4626a91987bc93dd0e76249b186fd6; transcript, command)
+
+### 1860. 17:35 · prompt · `p-9c814366-1222-1735`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Says the M5 may run the expensive jobs (eng, steer)
+
+> Feel free to use the M5 for expensive jobs.
+
+Commits:
+- `d8c7ba00` orbiflow: Every folder of Mini holds the private parts of the module it is named after (https://github.com/yaroslavvb/orbiflow/commit/d8c7ba0074895f802d00fc1c0aeba874da280e66; transcript, command)
+
+### 1861. 17:49 · prompt · `p-9e23180b-1222-1749`
+
+Session: Claude Code, “A page of its own: Klein's quartic turning inside out, after Greg Egan” (`9e23180b`, support): https://spacesheep.dev/sessions/claude-code/9e23180b-acfc-53b6-a97c-b88dd48d4e6b
+Summary: Make the Klein quartic page public (share, steer)
+
+> Make it publicly accessible.
+
+Commits:
+- `cf7ebaa1` orbiflow: The Klein quartic space is public at his word (https://github.com/yaroslavvb/orbiflow/commit/cf7ebaa127711e655e2473e06cc09bc25c87a5d6; transcript, command)
+
+### 1862. 18:25 · prompt · `p-9c814366-1222-1825`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Drop Mini's cut editor, its custom twists and the colours' Any permutation (eng, steer)
+
+> Okay, drop the cut editor custom twists, and also drop the "Any permutation" of the colors
+
+Commits:
+- `3a46b9c6` orbiflow: Mini: a symbol alone describes a surface, without cuts, twists or metrics of its own (https://github.com/yaroslavvb/orbiflow/commit/3a46b9c67c26882ec09b27f441094303cd895bd9; transcript, command)
+- `f685e92c` orbiflow: Mini: a symmetry shifts the inks round, and "Any permutation" is gone (https://github.com/yaroslavvb/orbiflow/commit/f685e92c5aaf2061237e539704b9737279c8d188; transcript, command)
+
+### 1863. 19:24 · voice note · `n-1222-192437`
+
+Voice note: read back as built.
+Summary: The double torus unfolds at an angle: turn it first, and drop the last circular turn (features, fix)
+
+> when I'm unfolding the double torus, it looks at an angle. Okay, maybe it should rotate before unfolding. So, the very last bit of circular rotation— I think that's extraneous.
+
+Commits:
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; verdict, read-back)
+- `72c24409` orbiflow: The flat pillows and the cylinder end without a turn too (https://github.com/yaroslavvb/orbiflow/commit/72c24409f3c533224f695d03b4242fa76a6e940f; verdict, read-back)
+
+### 1864. 19:25 · voice note · `n-1222-192509`
+
+Voice note: read back as built.
+Summary: The triple torus looks ugly: its pants are stretched at the handle (look, fix)
+
+> the triple torus is a little ugly-looking, so— I like the pair of pants visualization, but it's stretched at the handle, so it should be nicer.
+
+Commits:
+- `ada39592` orbiflow: oo and ooo are smooth round bodies, and every hyperbolic surface that wears its print opens in it, straight onto the pattern (https://github.com/yaroslavvb/orbiflow/commit/ada3959259e2ed74a129701194ca440862fe9736; verdict, read-back)
+- `c6bcd805` orbiflow: Two notes of 22 December, on the unfolding of 22222 and on ooo's handles, are answered by the release (https://github.com/yaroslavvb/orbiflow/commit/c6bcd805840cb01c87a1ea3ceac016a40e53b35b; commit-body, message)
+
+### 1865. 19:42 · voice note · `n-1222-194227`
+
+Voice note: read back as built.
+Summary: The pants colouring with seven handles is very slow (speed, fix)
+
+> the pants coloring with 7 O's, it's actually super slow.
+
+### 1866. 20:16 · prompt · `p-06214447-1222-2016`
+
+Session: Claude Code, “Why the mini went offline: out of memory, its load mostly the requests run” (`06214447`, support): https://spacesheep.dev/sessions/claude-code/06214447-4be3-597c-94a5-562456a1caf9
+Summary: Asks why the mini is offline (eng, question)
+
+> Troubleshoot why Mini is offline.
+
+### 1867. 20:23 · voice note · `n-1222-202326`
+
+Voice note: read back as not built.
+Summary: On 432, reversing time moves only the sources; the fluid fails to run backwards (math, fix)
+
+> I tried 2, 3, 4, and I tried to do revert—do the reversal—and it says only the sources follow the tab reversal, so it failed to solve it.
+
+### 1868. 20:36 · prompt · `p-50e109eb-1222-2036`
+
+Session: Claude Code, “Claude on the Intel: Minimal Slow shorter, 8,141 lines to 6,976, then as sharp as the full app while it moves” (`50e109eb`, core): https://spacesheep.dev/sessions/claude-code/50e109eb-ac6a-5f4e-bea0-924c191073ec
+Summary: Says yes: bring Mini's backward-time fix into the main app (eng, steer)
+
+> yes, bring the fix into the main app
+
+Commits:
+- `58f277ac` orbiflow: The nozzles of the Jets that run backwards do not flicker (https://github.com/yaroslavvb/orbiflow/commit/58f277accbcc44d7f0f6f6977f7a5477936eb753; transcript, command)
+- `cfdc98fd` orbiflow: Build Orbiflow 58f277a with nozzles that stand still where time runs backwards (https://github.com/yaroslavvb/orbiflow/commit/cfdc98fda9e76771e389a74c082225efab1b2c00; transcript, command)
+- `df61f7d8` orbiflow: Say on which version the nozzles' wider browser run was made (https://github.com/yaroslavvb/orbiflow/commit/df61f7d8ad3d052671699fa4899301b012df9569; transcript, command)
+
+### 1869. 21:22 · prompt · `p-06214447-1222-2122`
+
+Session: Claude Code, “Why the mini went offline: out of memory, its load mostly the requests run” (`06214447`, support): https://spacesheep.dev/sessions/claude-code/06214447-4be3-597c-94a5-562456a1caf9
+Summary: Asks for the mini's state now (eng, question)
+
+> how about now, what's mini status
+
+### 1870. 22:05 · prompt · `p-9c814366-1222-2205`
+
+Session: Claude Code, “Claude on the mini: Orbiflow Mini written for its reader, the cut editor, custom twists and any permutation dropped” (`9c814366`, core): https://spacesheep.dev/sessions/claude-code/9c814366-0dfe-50a4-9751-93abac352099
+Summary: Says to run Chrome-heavy work on the lab machines or the M5: the mini is overloaded (eng, steer)
+
+> do compute heavy stuff with Chrome on lab machines or m5, mini is getting overloaded
+
+Commits:
+- `c10caf7d` orbiflow: The refactor of Orbiflow Mini in the records, and the faults that it found (https://github.com/yaroslavvb/orbiflow/commit/c10caf7d4747fa738a610e92f297e34365870c93; transcript, push)
+- `cda8c41d` orbiflow: Build Orbiflow Mini c10caf7d (https://github.com/yaroslavvb/orbiflow/commit/cda8c41d6389d8e3de04f7883bb8ee843a0cb659; transcript, command)
+
+### 1871. 22:05 · prompt · `p-ee1b2990-1222-2205`
+
+Session: Claude Code, “Claude on the mini: the requests run taken up after the restart, 21 requests live by morning” (`ee1b2990`, core): https://spacesheep.dev/sessions/claude-code/ee1b2990-d903-4569-8ac5-ced86eac1fd5
+Summary: Says to run Chrome-heavy work on the lab machines or the M5: the mini is overloaded (eng, steer)
+
+> do compute heavy stuff with Chrome on lab machines or m5, mini is getting overloaded
+
+Commits:
+- `ccc007af` orbiflow: An end at infinity fades on the painted figure, and the scissors have the page's own figure back (https://github.com/yaroslavvb/orbiflow/commit/ccc007afc65a0bcdbbcf8a54ed73467b2c261b01; transcript, push)
+- `3c8bfc28` orbiflow: The tests of two lanes know each other's newer code (https://github.com/yaroslavvb/orbiflow/commit/3c8bfc28f3d239c4b5cc9b94474ff597995d01e8; transcript, command)
+- `4b390f96` orbiflow: The requests of 22 December in the records: what was built, what is left, what is his to say (https://github.com/yaroslavvb/orbiflow/commit/4b390f96c906d9d9e24d0b4a046c728ab6389557; transcript, command)
+- `469683ac` orbiflow: The Clocks of a hyperbolic surface have the new ink too; a click with no press of its own stops Play after the page slept (https://github.com/yaroslavvb/orbiflow/commit/469683ac4199d18411f1921eba89ca5462b39866; transcript, command)
+- `dda91e37` orbiflow: Two checks: a quote that broke one, and ooo's sheet long enough on its way for another (https://github.com/yaroslavvb/orbiflow/commit/dda91e3751885db6c17e0af115e1c607f15e895f; transcript, command)
+- `66d0db70` orbiflow: The open ends' tints stay to the rim while a surface in the Scrolls or the Clocks moves (https://github.com/yaroslavvb/orbiflow/commit/66d0db70d1dd6295391e491a5752786c0bef837b; transcript, command)
+- `5513e795` orbiflow: Take the tints' longer list back out, and let two checks ask for what the page can give (https://github.com/yaroslavvb/orbiflow/commit/5513e7957853df4989c70479d65493ba3a35435b; transcript, command)
+- `8ce53022` orbiflow: Build Orbiflow 5513e79 with the requests of 22 December (https://github.com/yaroslavvb/orbiflow/commit/8ce530222c5ef8f72d30d09607fd025d226b0a3f; transcript, command)
+- `c6bcd805` orbiflow: Two notes of 22 December, on the unfolding of 22222 and on ooo's handles, are answered by the release (https://github.com/yaroslavvb/orbiflow/commit/c6bcd805840cb01c87a1ea3ceac016a40e53b35b; transcript, push)
+
+### 1872. 22:06 · prompt · `p-06214447-1222-2206`
+
+Session: Claude Code, “Why the mini went offline: out of memory, its load mostly the requests run” (`06214447`, support): https://spacesheep.dev/sessions/claude-code/06214447-4be3-597c-94a5-562456a1caf9
+Summary: A message to another session still hangs: make sure that session's server works (eng, fix)
+
+> This command is still hanging […] make sure this server works
+
+### 1873. 22:16 · prompt · `p-33d1b84f-1222-2216f`
+
+Session: Claude Code, “Tenet: jets that run forward and backward in time in one fluid, a tutorial and an app” (`33d1b84f`, core): https://spacesheep.dev/sessions/claude-code/33d1b84f-c757-5623-b7b5-e8c18368dc9e
+Summary: Says to run Chrome-heavy work on the lab machines or the M5: the mini is overloaded (eng, steer)
+
+> do compute heavy stuff with Chrome on lab machines or m5, mini is getting overloaded
 
