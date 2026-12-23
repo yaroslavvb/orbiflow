@@ -15,7 +15,7 @@
 import { request } from './loop.js';
 import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
-import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint } from './hyp-deep-zoom.js';
+import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { apply, mul, inv, fromDisc, tidy, straightStep, partStep, turnAbout, ORIGIN } from './hyp.js';
 import { funnelAt, funnelled } from './tree.js';
@@ -207,10 +207,8 @@ export function createPageCamera({ page, ask, parts }) {
     if (deep.mode !== 2) {
       const step = uhpBorelMotion(0, halfPlaneOf(a), halfPlaneOf(b));
       if (!step) return false;
-      deep.checkpoints = null;
       return moveStep({ ...step, allowExcursion: true }, 0, batch, true, sample);
     }
-    deep.checkpoints = null;
     takeHold(a, anew);
     const moved = moveStep({ ...straightStep(page.view.home, a, b), allowExcursion: true }, 0, batch, true, sample);
     letGo(anew);
@@ -396,8 +394,7 @@ export function createPageCamera({ page, ask, parts }) {
     request();
   }
 
-  // Past 16 times the picture has a camera of its own, the deep one (hyp-deep-zoom.js), which keeps checkpoints: a way in
-  // and back out again ends exactly where it began.
+  // Past 16 times the picture has a camera of its own, the deep one (hyp-deep-zoom.js).
 
   /** The picture is the same, seen from another frame: S brings it back to the old one. */
   function applyDeepShift(S_picToOld) {
@@ -413,45 +410,19 @@ export function createPageCamera({ page, ask, parts }) {
     forgetCam(m);
     page.view.moves++;
   }
-  function restoreDeepCheckpoint(cp) {
-    const m = page.view.m;
-    m.st.view = cp.view.slice();
-    m.st.root = cp.root;
-    if (cp.colorPerm && m.st.colorSym) m.st.colorPerm = cp.colorPerm.slice();
-    refreshView(m);
-    forgetCam(m);
-    page.view.moves++;
-  }
-  /** Go in at the view as it is: that is the first checkpoint, with what the chart needs on the way out (exitChart). */
+  /** Go in at the view as it is. */
   function enterDeep(W, H) {
-    const { deep, T_enter } = enterDeepFromChart(disc.hypGeom(), W, H, page.view.patLogZoom), st = page.view.m.st;
-    deep.checkpoints = [];
-    maybePushCheckpoint(deep, st.view, st.root, st.colorPerm);
-    deep.checkpoints[0].exitChart = { viewOffset: disc.viewOffset(), patLogZoom: page.view.patLogZoom };
+    const { deep, T_enter } = enterDeepFromChart(disc.hypGeom(), W, H, page.view.patLogZoom);
     applyDeepShift(T_enter);
     disc.setDeep(deep);
     return deep;
   }
-  /** One step of the deep camera `from`, by `part` about `at`; the picture goes with it. → the camera after it */
-  function moveDeep(from, part, checkpoints, at) {
-    const { deep, S_picToOld } = stepDeepZoom(from, at.W, at.H, part, at.ax, at.ay, at.RpxBase, at.SBase);
-    deep.checkpoints = checkpoints;
-    applyDeepShift(S_picToOld);
-    return deep;
-  }
-  /** Zoom the deep camera d by `by`, to logZ, about `at`: { ax, ay } on the screen, and the pane's sizes. → the camera after it */
-  function stepDeep(d, by, logZ, at) {
-    // (straight back past the last checkpoint: from that one, so that nothing drifts)
-    const last = d.checkpoints && d.checkpoints.length > 1 ? d.checkpoints[d.checkpoints.length - 1] : null;
-    if (by < 0 && last && logZ <= last.logZ) {
-      d.checkpoints.pop();
-      restoreDeepCheckpoint(last);
-      return moveDeep(last, logZ - last.logZ, d.checkpoints, at);
-    }
+  /** Zoom the deep camera d by `by` about `at`: { ax, ay } on the screen, and the pane's sizes; the picture goes with it. → the camera after it */
+  function stepDeep(d, by, at) {
     while (Math.abs(by) > 1e-12) {
-      const part = atMost(by, DEEP_STEP), st = page.view.m.st;
-      d = moveDeep(d, part, d.checkpoints, at);
-      if (part > 0) maybePushCheckpoint(d, st.view, st.root, st.colorPerm);
+      const part = atMost(by, DEEP_STEP), { deep, S_picToOld } = stepDeepZoom(d, at.W, at.H, part, at.ax, at.ay, at.RpxBase, at.SBase);
+      applyDeepShift(S_picToOld);
+      d = deep;
       by -= part;
     }
     return d;
@@ -465,37 +436,40 @@ export function createPageCamera({ page, ask, parts }) {
     disc.setZoom(page.view.patZoom);
   }
   function zoomDeep(logZ, x, y) {
-    const by = logZ - page.view.patLogZoom;
-    if (Math.abs(by) < 1e-11) return false;
+    if (Math.abs(logZ - page.view.patLogZoom) < 1e-11) return false;
+    // (the band goes along its own line as far as 16 times, zoomPlain, and is a picture like the others from there on)
+    if (!disc.deep() && page.view.chartKind === 'band' && page.view.patLogZoom < DEEP_ENTER_LOG_Z) zoomPlain(Math.exp(DEEP_ENTER_LOG_Z - page.view.patLogZoom), x, y);
     holdPose();
     const { width: W, height: H } = disc.rect(), RpxBase = disc.RpxBase(), SBase = disc.SBase();
     const ax = Number.isFinite(x) ? x : 0.5 * W, ay = Number.isFinite(y) ? y : 0.5 * H;
-    const d = disc.deep() || enterDeep(W, H), entry = d.checkpoints && d.checkpoints[0];
-    if (logZ > DEEP_EXIT_LOG_Z) {
-      const next = stepDeep(d, by, logZ, { W, H, ax, ay, RpxBase, SBase });
-      disc.setDeep(next);
-      page.view.patLogZoom = next.logZ;
-      page.view.patZoom = safeLinearZoom(next.logZ);
-    } else if (entry && entry.exitChart) {
-      restoreDeepCheckpoint(entry);
-      leaveDeep(entry.exitChart.patLogZoom, entry.exitChart.viewOffset);
-      const more = logZ - page.view.patLogZoom;
-      if (more < -1e-6) return zoomPattern(Math.exp(more), x, y, more);
+    const from = disc.deep() || enterDeep(W, H), to = Math.max(logZ, Math.min(from.logZ, DEEP_EXIT_LOG_Z)), out = to <= DEEP_EXIT_LOG_Z;
+    const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
+    if (out) {
+      const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = page.view.chartKind === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
+      applyDeepShift(at.T_exit);
+      leaveDeep(at.logZ, [at.viewOffX, at.viewOffY]);
+      // (the strip lies in the middle of the picture again, and the place is brought back under the pointer, as in zoomPlain)
+      const was = held && toBand(apply(inv(at.T_exit), held.p)), now = held && pointUnder(ax, ay, null);
+      if (was && now && Math.hypot(was[0] - now[0], was[1] - now[1]) > 1e-9) movePattern(was, now, true, true);
     } else {
-      const out = exitDeepToChart({ ...d, logZ }, W, H, RpxBase, SBase);
-      applyDeepShift(out.T_exit);
-      leaveDeep(out.logZ, [out.viewOffX, out.viewOffY]);
+      disc.setDeep(d);
+      page.view.patLogZoom = d.logZ;
+      page.view.patZoom = safeLinearZoom(d.logZ);
     }
     parts.meters.governor.suppressMotionAdaptation(1500);
     page.pane.sharpAnchor = null;
     disc.invalidateSharpAnchor();
     pane.setZoom(page.view.patZoom, { sync: false });
-    noteZoom(by, 0.5 * W - ax, 0.5 * H - ay);
+    // (the frame that comes out of it is drawn sharp: it stood in the camera's frame before, and the shutter would take the way between the two for the picture's)
+    noteZoom(out ? 0 : to - from.logZ, 0.5 * W - ax, 0.5 * H - ay);
     page.pane.scStale = true;
     page.pane.dirty2 = true;
     fluid.markDirty();
     page.view.movedAt = performance.now();
     request();
+    // (out of it at 15.5 times, and the rest of the way as any zoom goes)
+    const more = logZ - page.view.patLogZoom;
+    if (out && more < -1e-6) zoomPattern(Math.exp(more), x, y, more);
     return true;
   }
 

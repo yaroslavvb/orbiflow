@@ -14,7 +14,7 @@
 // Every incremental zoom/pan step multiplies m.st.view only by an O(1) matrix and re-folds via settleAll(),
 // so matrices never overflow or lose digits, and Time+Color / colorSym permutations stay exact forever.
 
-import { I3, mul, inv, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTranslate, bandPoint } from './hyp.js';
+import { I3, mul, inv, apply, turnAbout, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTranslate, bandPoint, halfTurn, unitPt } from './hyp.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
 
@@ -26,7 +26,6 @@ const DEEP_RIM_FACTOR = 16.0;
 const DEEP_RIM_EXIT_FACTOR = 14.0;
 const DEEP_MAX_LINEAR_ZOOM = 1e300;
 const DEEP_MAX_LOG_Z_EXP = Math.log(DEEP_MAX_LINEAR_ZOOM);
-const DEEP_CHECKPOINT_STEP = 1.0;
 
 /** Safe linear zoom number for legacy callers (caps at 1e300 so exp never becomes Infinity). */
 export const safeLinearZoom = (logZ) => (
@@ -112,8 +111,10 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
     }
     return { z: [u, v], p: fromDisc(u, v) };
   }
-  const tx = dx * d.ny - dy * d.nx;
-  const eps = d.h0Px - (dx * d.nx + dy * d.ny);
+  return byTheRim(d, dx * d.ny - dy * d.nx, d.h0Px - (dx * d.nx + dy * d.ny), allowRim);
+}
+/** The same of a camera near the rim, by the place's own two lengths: tx px along the rim from its nearest point, and eps px inside of it. */
+function byTheRim(d, tx, eps, allowRim) {
   const kap = d.kap > 0 ? d.kap : 0;
   const vRef = Math.max(1, d.vRefPx);
   if (d.mode === 1) {
@@ -235,8 +236,10 @@ export function deepPixelScale(d, W, H, px, py) {
   if (!d) return 1;
   if (d.mode === 2) return interiorScale(d);
   const dx = px - 0.5 * W, dy = py - 0.5 * H;
-  const tx = dx * d.ny - dy * d.nx;
-  const eps = d.h0Px - (dx * d.nx + dy * d.ny);
+  return rimScale(d, dx * d.ny - dy * d.nx, d.h0Px - (dx * d.nx + dy * d.ny));
+}
+/** The same of a camera near the rim, by the place's two lengths (byTheRim). */
+function rimScale(d, tx, eps) {
   const kap = d.kap > 0 ? d.kap : 0;
   if (d.mode === 1) {
     return Math.max(0.12, eps - 0.5 * kap * (tx * tx + eps * eps));
@@ -362,8 +365,8 @@ export function enterDeepFromChart(G, W, H, logZ) {
         T_enter,
       };
     }
-    // Align band edge to local UHP (same angle convention as disc: south pole -> (nx, -ny))
-    const phi = Math.atan2(nx, ny);
+    // Align band edge to local UHP: the band's own lower edge stands at the south pole, its upper one at the north
+    const phi = nearBot ? 0 : Math.PI;
     // In band coords, p_edge(x, y) maps to UHP rotated by phi and scaled by (kap * vRefBase / 2)
     const T_enter = mul(slideX(bx0), mul(rot(phi), ty(Math.log((kap * vRefBase) / 2))));
     return {
@@ -430,20 +433,45 @@ function fromOriginNoTurn(p) {
 }
 
 /**
- * Convert deep camera back to standard (viewOffX, viewOffY, T_exit) when logZ <= DEEP_EXIT_LOG_Z.
+ * What another chart has to open on to show what this picture has in its middle:
+ *   T      `q_old = T * q_new`: that place stands in the chart's own middle, the way up it stood here
+ *   scale  the CSS px to the plane's unit there
+ * Where the middle of the picture lies beyond the rim, or on it, it is the place a tenth of the picture inside of the rim.
+ */
+export function deepMiddle(d, W, H) {
+  const still = { T: I3.slice(), scale: interiorScale(d) };                // (mode 2: its frame stands in the middle, upright)
+  if (d.mode === 2) return still;
+  const at = middleFrame(d, Math.max(0.1 * Math.min(W, H), d.h0Px));
+  return at.T.every(Number.isFinite) ? at : still;                          // (a pointer beyond the rim leaves the plane behind, without end)
+}
+
+/**
+ * Of a camera near the rim, the place eps px inside of the rim's nearest point: { T: the motion that stands it in the middle of a
+ * frame that is as upright as the picture is (this camera's own stands on the rim, wherever on the screen that is), scale }.
+ */
+function middleFrame(d, eps) {
+  const at = byTheRim(d, 0, eps, true);
+  return { T: mul(at ? fromOriginNoTurn(at.p) : I3, rot(-Math.atan2(d.nx, d.ny))), scale: rimScale(d, 0, eps) };
+}
+
+/**
+ * Convert deep camera back to standard (viewOffX, viewOffY, T_exit) when logZ <= DEEP_EXIT_LOG_Z, at the zoom it stands at: its
+ * lengths (h0Px) are of that zoom, and with another they put the middle of the picture outside the plane. fitW: as wide as the
+ * picture is beside the card (chartGeom), in whose middle the disc and Klein's stand with no offset.
  * `q_old = T_exit * q_new` (so caller shifts m by inv(T_exit)).
  */
-export function exitDeepToChart(d, W, H, RpxBase, SBase) {
-  const z = Math.exp(d.logZ);
+export function exitDeepToChart(d, W, H, RpxBase, SBase, fitW = W) {
   if (d.chartId === UHP_ID) {
-    const T_exit = ty(Math.log((SBase * z) / Math.max(1, d.mode === 2 ? d.h0Px : d.vRefPx)));
-    return { logZ: d.logZ, zoom: z, viewOffX: 0, viewOffY: 0, T_exit };
+    // (the half-plane has no offset: its rim's height goes by its zoom, chart.js, and this is the zoom that leaves the rim where it stands)
+    const z = Math.max(1, 1 + (d.h0Px - 0.5 * H) / SBase);
+    return { logZ: Math.log(z), zoom: z, viewOffX: 0, viewOffY: 0, T_exit: ty(Math.log((SBase * z) / Math.max(1, d.mode === 2 ? d.h0Px : d.vRefPx))) };
   }
+  const z = Math.exp(d.logZ);
   const Rpx = RpxBase * z;
   const distC = Rpx - d.h0Px;
   const cx = 0.5 * W - distC * d.nx;
   const cy = 0.5 * H - distC * d.ny;
-  const viewOffX = (cx - 0.5 * W) / RpxBase;
+  const viewOffX = (cx - 0.5 * fitW) / RpxBase;
   const viewOffY = (cy - 0.5 * H) / RpxBase;
   if (d.mode === 2) {
     const u0 = (0.5 * W - cx) / Rpx, v0 = -(0.5 * H - cy) / Rpx;
@@ -452,8 +480,38 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase) {
   }
   const vRef = Math.max(1, d.vRefPx), onBand = d.chartId === BAND_ID;
   const k = d.chartId === KLEIN_ID ? Math.sqrt(0.5 * (1 / Rpx) * vRef) : vRef / (2 * (onBand ? SBase * z : Rpx));
-  const T_exit = inv(mul(rot(Math.atan2(d.nx, d.ny)), ty(Math.log(k))));
+  const T_exit = inv(mul(rot(onBand ? (d.nx + d.ny > 0 ? 0 : Math.PI) : Math.atan2(d.nx, d.ny)), ty(Math.log(k))));
   return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
+}
+
+/** The way to the nearest point of the rim, (nx, ny), turned by an angle. */
+function turnedBy(d, by) {
+  const c = Math.cos(by), s = Math.sin(by), x = d.nx * c + d.ny * s, y = d.ny * c - d.nx * s, l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
+
+/**
+ * What is upright in a chart turns against the plane's own slides: by this much of the way along the rim, in its distance from
+ * there, `deep` of the chart's units (from the rim to the middle of the disc: 1). By the rim all of it, along a radius nothing.
+ */
+function leanAt(chartId, deep) {
+  if (!(deep > 1e-12)) return chartId === KLEIN_ID ? 0 : 1;
+  if (chartId === BAND_ID) return deep / Math.tan(deep);
+  if (chartId === KLEIN_ID) return deep / Math.max(1e-9, 1 - deep) * (1 / Math.sqrt(deep * (2 - deep)) - 1);
+  return 2 * (1 - deep) / (2 - deep);
+}
+/**
+ * The rim after a zoom by f about the place (dx, dy) from the middle, for the camera inside, which does not see it and needs it on
+ * the way back out: { logH0, the logarithm of how far it is (a number at any depth), nx, ny, which way }, and { turn }, by how
+ * much the picture turns with the chart's upright. unit: px to the chart's own unit at a zoom of 1, its radius for the disc.
+ */
+function rimFarOff(d, f, dx, dy, unit) {
+  const was = Number.isFinite(d.logH0) ? d.logH0 : Math.log(Math.max(1, d.h0Px)), g = (1 - 1 / f) * Math.exp(-was);
+  const up = 1 - g * (dx * d.nx + dy * d.ny), along = g * (dx * d.ny - dy * d.nx);
+  const deep = d.chartId === UHP_ID ? 0 : Math.exp(was - d.logZ) / unit, bend = d.chartId === BAND_ID ? 0 : deep;
+  const [nx, ny] = turnedBy(d, Math.atan2(bend * along, 1 - bend * up));
+  const far = (2 * up - bend * (up * up + along * along)) / (1 + Math.hypot(bend * along, 1 - bend * up));
+  return { nx, ny, turn: along * leanAt(d.chartId, deep), logH0: was + Math.log(f) + Math.log(far) };
 }
 
 /**
@@ -483,22 +541,21 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
     const uShift = (1 - 1 / f) * (dx / (2 * sOld));
     const vShift = (1 - 1 / f) * (-dy / (2 * sOld));
     const r2S = uShift * uShift + vShift * vShift;
-    const S_picToOld = (r2S > 1e-30 && r2S < 0.999 && Number.isFinite(r2S))
-      ? fromOriginNoTurn([(2 * uShift) / (1 - r2S), (2 * vShift) / (1 - r2S), (1 + r2S) / (1 - r2S)])
-      : I3.slice();
-    // Track rim distance cleanly in case user zooms back out to near-rim mode:
-    const epsA = d.h0Px - (dx * d.nx + dy * d.ny);
-    const nextH0 = d.h0Px + (f - 1) * epsA;
+    const { turn, ...rim } = rimFarOff(d, f, dx, dy, Math.max(1, baseUnit));
     const next = {
       ...d,
-      h0Px: nextH0,
+      ...rim,
+      h0Px: Math.exp(Math.min(DEEP_MAX_LOG_Z_EXP, rim.logH0)),
       kap: kapNew,
       logZ: nextLogZ,
       logScalePx: nextLogScale,
       scalePx: nextScale,
     };
-    if (dLogZ < 0 && nextH0 <= DEEP_RIM_EXIT_FACTOR * mw && Number.isFinite(nextH0)) {
-      return promoteMode2To1(next, W, H, S_picToOld);
+    const S_picToOld = (r2S > 1e-30 && r2S < 0.999 && Number.isFinite(r2S))
+      ? mul(fromOriginNoTurn([(2 * uShift) / (1 - r2S), (2 * vShift) / (1 - r2S), (1 + r2S) / (1 - r2S)]), turnAbout(deepUnproject(next, W, H, px, py).p, turn))
+      : I3.slice();
+    if (dLogZ < 0 && next.h0Px <= DEEP_RIM_EXIT_FACTOR * mw) {
+      return heldAt(px, py, d, promoteMode2To1(next, S_picToOld), W, H);
     }
     return { deep: next, S_picToOld };
   }
@@ -509,53 +566,28 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   const tShift = (f - 1) * txA;
   const hRaw = d.h0Px + (f - 1) * epsA;
 
-  let nxNew = d.nx, nyNew = d.ny, hNew = hRaw, dTheta = 0;
-  if (d.mode === 1 || d.mode === 3) {
-    if (kapNew > 0) {
-      dTheta = Math.atan2(kapNew * tShift, 1 - kapNew * hRaw);
-      const c = Math.cos(dTheta), s = Math.sin(dTheta);
-      const nnx = d.nx * c + d.ny * s;
-      const nny = d.ny * c - d.nx * s;
-      const nl = Math.hypot(nnx, nny) || 1;
-      nxNew = nnx / nl;
-      nyNew = nny / nl;
-      hNew = rationalRimHeight(tShift, hRaw, kapNew);
-    }
+  let way = [d.nx, d.ny], hNew = hRaw, dTheta = 0;
+  if ((d.mode === 1 || d.mode === 3) && kapNew > 0) {
+    dTheta = Math.atan2(kapNew * tShift, 1 - kapNew * hRaw);
+    way = turnedBy(d, dTheta);
+    hNew = rationalRimHeight(tShift, hRaw, kapNew);
   }
 
-  // Compute exact O(1) hyperbolic motion S_picToOld mapping q_new -> q_old
-  let S_picToOld;
-  if (d.mode === 1) {
-    const kapOld = d.kap > 0 ? d.kap : 0;
-    const sigma = 0.5 * kapOld * vRef;
-    const halfD = 0.5 * dTheta;
-    let gA, gB, gC, gD;
-    if (sigma > 1e-12 && Math.abs(halfD) > 0) {
-      gA = Math.cos(halfD);
-      gD = gA;
-      const sH = Math.sin(halfD);
-      gB = sH / sigma;
-      gC = -sH * sigma;
-    } else {
-      gA = 1; gD = 1; gC = 0;
-      gB = tShift / (f * vRef);
-    }
-    const Grot = sl2ToO21(gA, gB, gC, gD);
-    S_picToOld = tidy(mul(Grot, ty(-dLogZ)));
-  } else if (d.mode === 3) {
-    // Klein mode 3: vertical scales as sqrt(f)
-    const sqR = Math.sqrt(Math.max(1, vRef));
-    const beta = kapNew > 0 ? (Math.sqrt(2 * kapNew) * tShift) / (Math.sqrt(f) * sqR) : 0;
-    S_picToOld = tidy(mul(uhpTranslate(beta), ty(-0.5 * dLogZ)));
-  } else {
-    // Band mode 4: horizontal band slide by tShift * kapNew, vertical dilation by f
-    S_picToOld = tidy(mul(slideX(tShift * kapNew), ty(-dLogZ)));
-  }
+  // Compute exact O(1) hyperbolic motion S_picToOld mapping q_new -> q_old. The local frame stands on the rim, sigma of it to
+  // the chart's own unit (enterDeepFromChart), and the zoom takes the nearest point of the rim along it: by the angle dTheta
+  // round the disc and Klein's disc, by a slide along the band. Seen from the local frame that is the motion with sigma
+  // taken out and put back; where sigma is nothing any more, a slide along the straight rim.
+  const own = d.mode === 3 ? 0.5 : 1, sigma = Math.pow(0.5 * Math.max(0, d.kap) * vRef, own);
+  let along;
+  if (!(sigma > 1e-12)) along = uhpTranslate(d.mode === 3 ? 0 : tShift / (f * vRef));
+  else if (d.mode === 4) { const h = 0.5 * tShift * kapNew; along = sl2ToO21(Math.cosh(h), Math.sinh(h) / sigma, Math.sinh(h) * sigma, Math.cosh(h)); }
+  else { const h = 0.5 * dTheta; along = sl2ToO21(Math.cos(h), Math.sin(h) / sigma, -Math.sin(h) * sigma, Math.cos(h)); }
+  const S_picToOld = tidy(mul(along, ty(-own * dLogZ)));
 
   const next = {
     ...d,
-    nx: nxNew,
-    ny: nyNew,
+    nx: way[0],
+    ny: way[1],
     h0Px: hNew,
     kap: kapNew,
     logZ: nextLogZ,
@@ -565,19 +597,29 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
 
   // Promote smoothly to interior tangent mode if the rim has moved > 4 * max(W, H) offscreen
   if (dLogZ > 0 && hNew > DEEP_RIM_FACTOR * mw) {
-    return promoteMode1To2(next, W, H, S_picToOld);
+    return heldAt(px, py, d, promoteMode1To2(next, S_picToOld), W, H);
   }
   return { deep: next, S_picToOld };
 }
 
-function promoteMode1To2(d, W, H, S_soFar) {
-  const cPt = deepUnproject(d, W, H, 0.5 * W, 0.5 * H, true);
-  const scalePx = Math.max(1, deepPixelScale(d, W, H, 0.5 * W, 0.5 * H));
-  const T = cPt ? fromOriginNoTurn(cPt.p) : I3.slice();
+/** A change of camera from d, with what stood at (px, py) there still: only round the middle of the picture do the two draw the plane alike. */
+function heldAt(px, py, d, { deep, S_picToOld: S }, W, H) {
+  const was = deepUnproject(d, W, H, px, py), at = deepUnproject(deep, W, H, px, py);
+  if (!was || !at) return { deep, S_picToOld: S };
+  // (slid in the frame that has the place near its middle, and by two half turns, which are as good for the shortest slide)
+  const slid = (a, b) => mul(halfTurn(unitPt([a[0] + b[0], a[1] + b[1], a[2] + b[2]])), halfTurn(unitPt(a)));
+  const held = at.p[2] < was.p[2] ? mul(S, slid(at.p, apply(inv(S), was.p))) : mul(slid(apply(S, at.p), was.p), S);
+  return { deep, S_picToOld: tidy(held) };
+}
+
+// (the interior camera, mode 2, has its frame in the middle of the picture, and upright)
+function promoteMode1To2(d, S_soFar) {
+  const { T, scale } = middleFrame(d, d.h0Px), scalePx = Math.max(1, scale);
   return {
     deep: {
       ...d,
       mode: 2,
+      logH0: Math.log(d.h0Px),
       logScalePx: Math.log(scalePx),
       scalePx,
     },
@@ -585,14 +627,12 @@ function promoteMode1To2(d, W, H, S_soFar) {
   };
 }
 
-function promoteMode2To1(d, W, H, S_soFar) {
+function promoteMode2To1(d, S_soFar) {
   const targetMode = d.chartId === KLEIN_ID ? 3 : d.chartId === BAND_ID ? 4 : 1;
   const cand = { ...d, mode: targetMode };
-  const cPt = deepUnproject(cand, W, H, 0.5 * W, 0.5 * H, true);
-  const T = cPt ? inv(fromOriginNoTurn(cPt.p)) : I3.slice();
   return {
     deep: cand,
-    S_picToOld: tidy(mul(S_soFar, T)),
+    S_picToOld: tidy(mul(S_soFar, inv(middleFrame(cand, cand.h0Px).T))),
   };
 }
 
@@ -754,31 +794,6 @@ export function bindDeepUniforms(gl, u, G) {
     else gl.uniform4f(u.uDeepRim, 0, 0, 0, 0);
   }
   return !!d;
-}
-
-/**
- * Push a reversible checkpoint onto `d.checkpoints` whenever |logZ - last.logZ| >= DEEP_CHECKPOINT_STEP.
- * Stores exact `(logZ, nx, ny, h0Px, kap, mode, scalePx, logScalePx, view, root, colorPerm)`.
- */
-export function maybePushCheckpoint(d, stView, stRoot, colorPerm = null) {
-  if (!d) return;
-  if (!d.checkpoints) d.checkpoints = [];
-  const last = d.checkpoints.length ? d.checkpoints[d.checkpoints.length - 1] : null;
-  if (last && Math.abs(d.logZ - last.logZ) < DEEP_CHECKPOINT_STEP) return;
-  d.checkpoints.push({
-    logZ: d.logZ,
-    nx: d.nx,
-    ny: d.ny,
-    h0Px: d.h0Px,
-    kap: d.kap,
-    mode: d.mode,
-    vRefPx: d.vRefPx,
-    logScalePx: d.logScalePx,
-    scalePx: d.scalePx,
-    view: stView ? stView.slice() : I3.slice(),
-    root: stRoot | 0,
-    colorPerm: colorPerm ? colorPerm.slice() : null,
-  });
 }
 
 /** Serialize deep camera state for URL hash sharing (`lz`, `dr`, `da`, `dm`, `dp`). */

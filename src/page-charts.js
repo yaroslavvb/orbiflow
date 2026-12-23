@@ -11,8 +11,8 @@
 import { request } from './loop.js';
 import { fence, forgetCam } from './model.js';
 import { takesTc } from './print-kinds.js';
-import { chartOf, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
-import { safeLinearZoom, exitDeepToChart } from './hyp-deep-zoom.js';
+import { chartOf, chartGeom, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
+import { DEEP_ENTER_LOG_Z, deepMiddle, safeLinearZoom } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom } from './euclid-chart.js';
@@ -123,15 +123,18 @@ export function createPageCharts({ page, ask, parts }) {
   /** Why a view in the view's card is gray, in few words; '' for one that can be taken. */
   const whyNotView = (chart) => (radialRefused(chart) ? 'Not with this print' : '');
 
-  /** The deep camera is of the chart it was gone into (hyp-deep-zoom.js): another chart opens at a zoom of its own. */
-  function leaveDeep() {
+  /**
+   * The deep camera is of the chart it was gone into (hyp-deep-zoom.js). The next one, `chart`, opens on the place that stood
+   * in the middle of the picture, as large there as it was, or as near to that as a zoom without the deep camera comes.
+   */
+  function leaveDeep(chart) {
     const deep = disc.deep();
     if (!deep) return;
-    const box = disc.rect();
-    const ex = exitDeepToChart({ ...deep, logZ: Math.min(deep.logZ, Math.log(16)) }, box.width, box.height, disc.RpxBase(), disc.SBase());
+    const { width, height } = disc.rect(), { T, scale } = deepMiddle(deep, width, height);
     disc.setDeep(null);
-    if (isKind('H')) { parts.camera.applyDeepShift(ex.T_exit); forgetCam(page.view.m); }
-    page.view.patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
+    if (isKind('H')) { parts.camera.applyDeepShift(T); forgetCam(page.view.m); }
+    page.view.patLogZoom = Math.max(0, Math.min(DEEP_ENTER_LOG_Z, Math.log(scale / chartGeom(chart, width, height).originScale)));
+    page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
     disc.setZoom(page.view.patZoom);
   }
   /** The zoom is brought between the new chart's two ends. */
@@ -168,7 +171,7 @@ export function createPageCharts({ page, ask, parts }) {
     syncLockY();
   }
   function takeHypChart(chart, changed, stood) {
-    if (changed) leaveDeep();
+    if (changed) leaveDeep(chart);
     if (changed && page.view.chartKind === 'band') leaveBand(chart);
     page.view.chartKind = chart;
     keepZoomWithin();

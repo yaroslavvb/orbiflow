@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  enterDeepFromChart, exitDeepToChart, stepDeepZoom,
+  enterDeepFromChart, exitDeepToChart, stepDeepZoom, deepMiddle,
   deepUnproject, deepProjectInto, deepDistRim, deepPixelScale,
   sl2ToO21, encodeDeepUrlParams, parseDeepUrlParams,
 } from '../src/hyp-deep-zoom.js';
@@ -206,4 +206,79 @@ test('URL encodeDeepUrlParams / parseDeepUrlParams round-trip at Z = 10^100', ()
   assert.ok(Math.abs(parsed.logZ - 230.258509) < 1e-5);
   assert.ok(Math.abs(parsed.dr * 423 - 380) < 1e-3);
   assert.deepEqual(parsed.dp, [1, 0, 2]);
+});
+
+// From Fri 18 to Tue 22 Dec 2026 the deep camera was a zoom about the pointer only near the rim of the Poincare disc. Where it
+// changed from its frame on the rim to the one in the middle of the picture, some 50 to 300 times in, the picture turned
+// by the angle at which the rim lay, up to half a turn; each notch in Klein's disc slid it by 10 px, and in the band by hundreds.
+test('each step of the deep camera is a zoom about the pointer: in every chart, near the rim and far inside, in and out', () => {
+  for (const [w, h] of [[W, H], [H, W]]) for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [fx, fy] of [[0, 0], [0.4, 0], [0, 0.5], [-0.5, -0.4], [0.7, 0.55]]) {
+    if (/uhp|band/.test(chart) && (fx || fy)) continue;                    // (they have no offset)
+    const RpxBase = 0.94 * Math.min(w, h) / 2, G = chartGeom(chart, w, h, 0, 16, w, -16 * fx * RpxBase, -16 * fy * RpxBase), ax = 0.35 * w, ay = 0.3 * h;
+    let { deep: d, T_enter } = enterDeepFromChart(G, w, h, Math.log(16));
+    for (const [sx, sy] of [[0.5, 0.5], [0.3, 0.3], [0.8, 0.6]]) {
+      const g = unproject(G, sx * w, sy * h), l = deepUnproject(d, w, h, sx * w, sy * h);
+      if (g) assert.ok(Math.hypot(...apply(T_enter, l.p).map((v, i) => v - g.p[i])) < 1e-9 * g.p[2], `${chart} ${w}x${h}: the camera goes in at another place`);
+    }
+    const modes = new Set([d.mode]);
+    for (let i = 0; i < 119; i++) {
+      const by = i < 60 ? 0.1 : -0.1, f = Math.exp(by), st = stepDeepZoom(d, w, h, by, ax, ay, RpxBase, G.SBase), back = inv(st.S_picToOld), s = [0, 0, 0];
+      for (const [dx, dy] of [[0, 0], [60, 0], [0, -60], [150, 100], [-120, 90]]) {
+        // (the place under the pointer itself stays, whichever camera it is. The camera inside draws the plane alike round the middle
+        // of the picture alone, and Klein's disc, which is no conformal chart, as one that is: so the rest moves as it takes over)
+        const tol = !dx && !dy ? 0.01 : st.deep.mode !== d.mode ? (chart === 'klein' ? 250 : 3) : d.mode === 2 ? 0.5 : 0.01;
+        const p = deepUnproject(d, w, h, ax + dx, ay + dy);
+        if (!p) continue;
+        deepProjectInto(st.deep, w, h, apply(back, p.p), s);
+        assert.ok(Math.hypot(s[0] - ax - f * dx, s[1] - ay - f * dy) < tol, `${chart} ${w}x${h} from ${fx},${fy} at ${Math.exp(st.deep.logZ).toFixed(0)} times, mode ${d.mode} to ${st.deep.mode}: what stood ${dx},${dy} px off the pointer went to ${(s[0] - ax).toFixed(1)},${(s[1] - ay).toFixed(1)}`);
+      }
+      d = st.deep; modes.add(d.mode);
+    }
+    assert.equal(modes.size, 2, `${chart}: both of its cameras were tried`);
+  }
+});
+
+// And another chart chosen out of it opened on another place: its lengths, which are of the deep zoom, were set against a
+// radius of sixteen times. Deep inside Klein's disc the place fell outside the plane, the picture was numbers near
+// 1e150, and the tab stood still for ten seconds a step.
+test('another chart opens on the place in the middle of a deep picture, upright and as large as it was, from every chart at every depth', () => {
+  const RpxBase = 0.94 * Math.min(W, H) / 2, J = [1, 1, -1], form = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
+  const seen = new Set();
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const from of [0, 0.5, 0.93, 0.999]) for (const [ax, ay] of [[600, 450], [900, 260], [330, 700], [600, 40], [600, 880]]) {
+    const off = /uhp|band/.test(chart) ? 0 : -16 * from * RpxBase, G = chartGeom(chart, W, H, chart === 'uhp' ? 0.3 : 0, 16, W, 0.6 * off, 0.8 * off);
+    let d = enterDeepFromChart(G, W, H, Math.log(16)).deep;
+    const onIt = !!deepUnproject(d, W, H, ax, ay);                          // (else the pointer is beyond the rim, and the zoom leaves the plane behind)
+    for (const to of [20, 420, 1e6, 1e30, 1e200, 1e300]) {
+      while (Math.log(to) - d.logZ > 1e-9) d = stepDeepZoom(d, W, H, Math.min(1, Math.log(to) - d.logZ), ax, ay, RpxBase, G.SBase).deep;
+      const { T, scale } = deepMiddle(d, W, H), at = `${chart} from ${from} about ${ax},${ay} at ${to} (mode ${d.mode})`, col = [0, 1, 2].map((i) => [T[i], T[i + 3], T[i + 6]]);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) assert.ok(Math.abs(form(col[i], col[j]) - (i === j ? J[i] : 0)) < 1e-9 * T[8] * T[8], `${at}: no motion of the plane`);
+      if (!onIt) continue;
+      seen.add(chart + d.mode);
+      // (the middle of the picture, or the nearest place inside of the rim by a tenth of it)
+      const back = d.mode === 2 ? 0 : Math.max(0, 0.1 * H - d.h0Px), mx = W / 2 - back * d.nx, my = H / 2 - back * d.ny;
+      const stood = deepUnproject(d, W, H, mx, my), now = apply(T, ORIGIN);
+      assert.ok(stood && Math.hypot(...now.map((v, i) => v - stood.p[i])) < 1e-8 * now[2], `${at}: another place in the middle`);
+      // ten px from the rim, and ten along it: that way in the new chart too, and as far where the chart is conformal (Klein's
+      // disc is not, but keeps these two ways)
+      for (const [dx, dy] of [[-10 * d.nx, -10 * d.ny], [10 * d.ny, -10 * d.nx]]) {
+        const p = apply(inv(T), deepUnproject(d, W, H, mx + dx, my + dy).p), k = chart === 'klein' ? Math.hypot(p[0], p[1]) : 10 / scale;
+        assert.ok(Math.hypot(p[0] - (k * dx) / 10, p[1] + (k * dy) / 10) < 0.1 * k, `${at}: ${dx.toFixed(1)},${dy.toFixed(1)} px off it stands (${p[0] / k}, ${p[1] / k})`);
+      }
+    }
+  }
+  for (const s of ['disc1', 'disc2', 'klein3', 'klein2', 'band2', 'uhp1', 'uhp2']) assert.ok(seen.has(s), `${s} was tried (${[...seen]})`);
+});
+
+test('zoomed out of a deep picture that a hand has slid or an address opened, the place under the pointer stays under it, beside the card too', () => {
+  // (fitW: the picture is as wide as this beside the card, which lies over it, and the disc stands in the middle of that)
+  for (const fitW of [W, 0.7 * W]) for (const chart of ['disc', 'klein', 'uhp']) for (const from of [0, 0.5, 0.95]) {
+    const z0 = 17, z1 = 15, geo = (z, x, y) => chartGeom(chart, W, H, 0, z, fitW, x, y), { RpxBase } = geo(z0, 0, 0), off = chart === 'uhp' ? 0 : -from * RpxBase;
+    const G = geo(z0, z0 * off * 0.6, z0 * off * 0.8), { deep } = enterDeepFromChart(G, W, H, Math.log(z0));
+    const [ax, ay] = [500, 380], was = deepUnproject(deep, W, H, ax, ay);
+    const { deep: at, S_picToOld } = stepDeepZoom(deep, W, H, Math.log(z1 / z0), ax, ay, RpxBase, G.SBase), out = exitDeepToChart(at, W, H, RpxBase, G.SBase, fitW);
+    const p = apply(inv(mul(S_picToOld, out.T_exit)), was.p), s = [0, 0, 0];
+    projectInto(geo(out.zoom, out.viewOffX * RpxBase, out.viewOffY * RpxBase), p, s);
+    assert.ok(Math.hypot(s[0] - ax, s[1] - ay) < 1e-3, `${chart} from ${from}, ${fitW} px wide: the place under the pointer went to ${s}`);
+    assert.ok(Math.abs(out.zoom - z1) < 1, `${chart}: at ${out.zoom} times`);
+  }
 });
