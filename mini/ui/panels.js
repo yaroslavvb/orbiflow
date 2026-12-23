@@ -1,3 +1,4 @@
+// What opens and shuts, one at a time, and the long press that opens some of it.
 import { el, neighbor, refresh } from './elements.js';
 import { icon } from './icons.js';
 
@@ -38,15 +39,12 @@ export function hold(key, open) {
       if (!e.repeat) open(true);
     },
   });
-  key.addEventListener(
-    'click',
-    (e) => {
-      if (!answered || !e.detail) return;
-      e.stopImmediatePropagation();
-      answered = false;
-    },
-    true,
-  );
+  function swallow(e) {
+    if (!answered || !e.detail) return;
+    e.stopImmediatePropagation();
+    answered = false;
+  }
+  key.addEventListener('click', swallow, true);
   return key;
 }
 
@@ -55,7 +53,7 @@ export function hold(key, open) {
 // fill }. It is filled when it opens and emptied when it shuts.
 export function panels({ state, preview }, clearNotice) {
   const sheet = el('section#sheet', { hidden: true, live: expire });
-  const card = el('section.nav-pop', { hidden: true, role: 'dialog' });
+  const card = el('section.card', { hidden: true, role: 'dialog' });
   let open, scene;
 
   function shut() {
@@ -68,14 +66,17 @@ export function panels({ state, preview }, clearNotice) {
     preview(-1);
     if (root === sheet) clearNotice();
   }
-  function show(panel, keyboard) {
+  // Put away whatever is open, and the notice with it.
+  function dismiss() {
     shut();
     clearNotice();
-    if (!panel) return;
+  }
+  function show(panel, keyboard) {
+    dismiss();
     const { root, id, key, title, fill } = panel;
     open = panel;
     scene = state.scene;
-    const close = el('button#close-sheet', icon('close'), { label: 'Close', onclick: leave });
+    const close = el('button#close', icon('close'), { label: 'Close', onclick: leave });
     root.replaceChildren(...fill(el('h2.row', title, close), close));
     Object.assign(root, { id, ariaLabel: title, hidden: false });
     key.ariaExpanded = true;
@@ -83,8 +84,8 @@ export function panels({ state, preview }, clearNotice) {
     root.scrollTop = 0;
     locate();
     if (!keyboard) return;
-    const chosen = '[aria-pressed=true], .nav-options [aria-checked=true]',
-      first = root === sheet ? 'button' : 'h2 ~ * :is(input, button)';
+    const chosen = '[aria-pressed=true], .options [aria-checked=true]';
+    const first = root === sheet ? 'button' : 'h2 ~ * :is(input, button)';
     (root.querySelector(chosen) ?? root.querySelector(first)).focus();
   }
   const toggle = (panel, keyboard) => (open === panel ? shut() : show(panel, keyboard));
@@ -132,7 +133,7 @@ export function panels({ state, preview }, clearNotice) {
   // screen.
   function locate() {
     const { bottom } = sheet.parentElement.firstChild.getBoundingClientRect();
-    card.style.setProperty('--nav-top', Math.min(bottom + 6, Math.max(8, innerHeight - 180)) + 'px');
+    card.style.setProperty('--top', Math.min(bottom + 6, Math.max(8, innerHeight - 180)) + 'px');
   }
   window.addEventListener('resize', locate);
   document.addEventListener('pointerdown', ({ target }) => {
@@ -147,9 +148,9 @@ export function panels({ state, preview }, clearNotice) {
     else return;
     event.preventDefault();
   });
-  // A sheet is about one surface. It goes with the surface, or with its key.
+  // A sheet is about one surface. It shuts when another comes or its key is hidden.
   function expire() {
     if (open?.root === sheet && (scene !== state.scene || open.key.hidden)) shut();
   }
-  return { sheet, card, show, menu, behind };
+  return { sheet, card, show, dismiss, menu, behind };
 }

@@ -1,21 +1,15 @@
-// The clock, the stopwatch, the meter and the hand of the page, against a
-// simulated screen that knows which pictures it missed.
+// timing.js, meter/skips.js, meter/screen.js, render/stopwatch.js and the governor of
+// shutter.js, against a simulated screen that knows which pictures it missed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pacing } from '../timing.js';
-import { account } from '../meter/skips.js';
-import { witness } from '../meter/screen.js';
-import { stopwatch } from '../render/stopwatch.js';
-import { sampling } from '../shutter.js';
-import { contacts } from '../input/contacts.js';
-import { trail } from '../input/trail.js';
 import { compute } from '../compute.js';
 import { total } from '../math.js';
-
-// Numbers at random that are the same in every run.
-function dice(seed) {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
+import { witness } from '../meter/screen.js';
+import { account } from '../meter/skips.js';
+import { stopwatch } from '../render/stopwatch.js';
+import { sampling } from '../shutter.js';
+import { pacing } from '../timing.js';
+import { dice } from './kit.js';
 
 let clock = 0;
 performance.now = () => clock;
@@ -34,18 +28,18 @@ function show({
   script = () => 1,
   stall = () => 0,
   active = () => true,
-  samples = 1,
+  instants = 1,
   sampler,
   safari = false,
 }) {
-  const T = 1000 / hz,
-    div = hz / 60,
-    pictures = [],
-    judged = [];
-  let query,
-    free = 0,
-    busy = 0,
-    waiting;
+  const T = 1000 / hz;
+  const div = hz / 60;
+  const pictures = [];
+  const judged = [];
+  let query;
+  let free = 0;
+  let busy = 0;
+  let waiting;
   const gl = {
     TIMEOUT_EXPIRED: 1,
     QUERY_RESULT: 2,
@@ -57,24 +51,24 @@ function show({
     getQueryParameter: ({ of }, what) => (what === 2 ? of.ms * 1e6 : of.done < clock),
   };
   for (const name of ['endQuery', 'deleteQuery', 'flush', 'deleteSync', 'getParameter']) gl[name] = () => 0;
-  const watch = stopwatch(gl),
-    pacer = pacing(),
-    meter = account(!safari, (frame) => {
-      judged.push(frame);
-      sampler?.observe(frame);
-    });
+  const watch = stopwatch(gl);
+  const pacer = pacing();
+  const meter = account(!safari, (frame) => {
+    judged.push(frame);
+    sampler?.observe(frame);
+  });
 
   function draw(now, beat) {
-    const n = pictures.length,
-      count = sampler?.choose(60) ?? samples,
-      picture = { ms: n < calm ? 5 : card(n, count), active: active(n), of: beat.refresh };
+    const n = pictures.length;
+    const count = sampler?.choose(60) ?? instants;
+    const picture = { ms: n < calm ? 5 : card(n, count), active: active(n), of: beat.refresh };
     const work = watch.time(() => {
       clock += script(n);
       picture.done = free = Math.max(free, clock) + picture.ms;
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    meter.picture({ now, beat, work, active: picture.active, exposure: { samples: count } });
+    meter.drawn({ now, beat, work, active: picture.active, exposure: { instants: count } });
     return picture;
   }
   // The browser takes it in the frame of this time, and shows it a refresh
@@ -87,9 +81,9 @@ function show({
     const frame = k * T;
     if (busy > frame + T || pictures.filter((p) => p.done > frame).length > 1) continue;
     clock = Math.max(frame + 0.3, busy) + stall(k);
-    const now = safari ? clock : frame,
-      beat = pacer.step(now);
-    watch.look(beat.refresh);
+    const now = safari ? clock : frame;
+    const beat = pacer.step(now);
+    watch.poll(beat.refresh);
     if (safari) waiting = beat.draw && draw(now, beat);
     meter.handed(beat, clock - now);
     if (waiting) take(waiting, frame);
@@ -163,18 +157,18 @@ test('a stop counts for what it cost, up to one second', () => {
 test('a graphics card that cannot carry six instants settles on fewer, and stops losing pictures', () => {
   for (const setup of [{ hz: 120 }, { hz: 60 }, { hz: 60, safari: true }])
     for (const card of [(_, n) => 4 + 2.2 * n, (_, n) => 3 + 3.5 * n]) {
-      const sampler = sampling(compute()),
-        { judged } = show({ ...setup, card, sampler });
-      const late = judged.slice(judged.length / 2),
-        counts = late.map(({ exposure }) => exposure.samples);
+      const sampler = sampling(compute());
+      const { judged } = show({ ...setup, card, sampler });
+      const late = judged.slice(judged.length / 2);
+      const counts = late.map(({ exposure }) => exposure.instants);
       assert.ok(Math.min(...counts) >= 3);
       assert.ok(counts.filter((n, i) => i && n !== counts[i - 1]).length <= 3);
       assert.ok(lostIn(late) <= 2);
     }
   // One with room for all six goes back to them soon after a slow picture.
-  const sampler = sampling(compute()),
-    { judged } = show({ hz: 120, card: (n, count) => (n % 600 === 400 ? 40 : 2) + 0.8 * count, sampler });
-  const counts = judged.map(({ exposure }) => exposure.samples);
+  const sampler = sampling(compute());
+  const { judged } = show({ hz: 120, card: (n, count) => (n % 600 === 400 ? 40 : 2) + 0.8 * count, sampler });
+  const counts = judged.map(({ exposure }) => exposure.instants);
   assert.ok(Math.min(...counts) < 6 && counts.filter((n) => n < 6).length < 0.2 * counts.length);
 });
 
@@ -182,9 +176,9 @@ test('every clock gives the same time to every picture, and a slow page is not a
   // Chrome gives the time of the refresh, WebKit that of its own late start.
   for (const hz of [60, 72, 75, 90, 100, 120, 144, 165, 240])
     for (const late of hz > 120 ? [0, 2] : [0, 4]) {
-      const pacer = pacing(),
-        random = dice(hz + late),
-        div = Math.round(hz / 60);
+      const pacer = pacing();
+      const random = dice(hz + late);
+      const div = Math.round(hz / 60);
       let last;
       for (let k = 0; k < 10 * hz; k++) {
         const beat = pacer.step(5000 + (k * 1000) / hz + late * random());
@@ -213,7 +207,7 @@ test('one skip takes one from the rate for a second, and half a skip begins one'
   const beat = (refresh) => ({ refresh, div: 2, hz: 120, drawHz: 60, nominalMs: 1000 / 120 });
   function draw(refresh) {
     const now = (refresh * 1000) / 120;
-    meter.picture({ now, beat: beat(refresh), active: true, work: { answered: true } });
+    meter.drawn({ now, beat: beat(refresh), active: true, work: { answered: true } });
     meter.handed(beat(refresh), 1);
   }
   for (let r = 0; r < 20; r += 2) draw(r);
@@ -243,14 +237,14 @@ test('one skip takes one from the rate for a second, and half a skip begins one'
 // Thirty pictures at 60 Hz. Say when the card is done with each, in ms after
 // its frame, and which ones move. Returns how many are lost.
 function thirty(done, active = () => true) {
-  const said = [],
-    meter = account(true, (frame) => said.push(frame)),
-    T = 1000 / 60;
+  const said = [];
+  const meter = account(true, (frame) => said.push(frame));
+  const T = 1000 / 60;
   for (let i = 0; i < 30; i++) {
-    const now = i * T,
-      beat = { refresh: i, div: 1, hz: 60, drawHz: 60, nominalMs: T };
+    const now = i * T;
+    const beat = { refresh: i, div: 1, hz: 60, drawHz: 60, nominalMs: T };
     const work = { answered: true, start: now, done: now + (done(i, T) ?? 9) };
-    meter.picture({ now, beat, active: active(i), work });
+    meter.drawn({ now, beat, active: active(i), work });
   }
   return lostIn(said);
 }
@@ -280,122 +274,54 @@ test('a late still picture costs nothing, and does not hide the moving one behin
     );
 });
 
-test('a hand that is heard unevenly moves the picture evenly', () => {
-  // WebKit begins its frames up to 4 ms after the refresh.
-  for (const late of [0, 4])
-    for (const rate of [30, 60, 75, 90, 120, 125]) {
-      const path = trail(),
-        pacer = pacing(),
-        random = dice(rate),
-        steps = [];
-      let heard = 0;
-      path.start(0, [0]);
-      for (let k = 1; k < 400; k++) {
-        const now = (k * 1000) / 60 + late * random(),
-          { at } = pacer.step(now);
-        for (let t; (t = ((heard + 1) * 1000) / rate + random()) <= now; heard++) path.add(t, [0.6 * t]);
-        const [[a], [b]] = path.read(at);
-        steps.push(b - a);
-      }
-      const off = steps.slice(20).map((x) => (x - 10) ** 2);
-      const rms = Math.sqrt(total(off) / off.length);
-      assert.ok(rms < (late ? 0.6 : 0.1), `${rate} events a second, up to ${late} ms late: off by ${rms} px`);
-      path.read();
-      assert.deepEqual(...path.read());
-    }
+test('a slow hand leaves some pictures still, and only a longer stop ends a motion', () => {
+  const late = (i, T) => (i === 17 ? 5 * T - 1 : null);
+  const pause = (n) => thirty(late, (i) => i < 15 - n || i > 14);
+  assert.deepEqual([5, 7].map(pause), [3, 0]);
 });
 
-// Fingers on a canvas, as [time, type, ...[id, x, y]], and what a picture at
-// every 60th of a second makes of them.
-function touch(events, until = 900) {
-  const heard = {},
-    canvas = {
-      addEventListener: (type, f) => (heard[type] = f),
-      getBoundingClientRect: () => ({ left: 0, top: 0 }),
-    };
-  const moves = [];
-  let move;
-  const hand = contacts(canvas, (m) => (move = m));
-  for (let now = 1000 / 60; now < until; now += 1000 / 60) {
-    while (events[0]?.[0] <= now) {
-      const [timeStamp, type, pointerId, clientX, clientY] = events.shift();
-      heard['pointer' + type]({ type: 'pointer' + type, timeStamp, pointerId, clientX, clientY, button: 0 });
+test('the browser may have a picture a third of its time late', () => {
+  function lost(ms) {
+    const said = [];
+    const meter = account(false, (picture) => said.push(picture));
+    const T = 1000 / 60;
+    let before;
+    for (let i = 0; i < 30; i++) {
+      const beat = { refresh: i, div: 1, hz: 60, drawHz: 60, nominalMs: T };
+      const work = { start: i * T, done: i * T + 2 };
+      if (before) before.answered = true;
+      meter.drawn({ now: i * T, beat, active: true, work });
+      meter.handed(beat, i === 20 ? ms : 1);
+      before = work;
     }
-    move = { from: [0, 0], to: [0, 0], scale: 1, angle: 0 };
-    hand.step(now, 1 / 60);
-    moves.push({ ...move, now, way: move.to[0] - move.from[0] });
+    meter.rest();
+    return lostIn(said);
   }
-  return moves;
-}
-const sweep = (rate, last, place) =>
-  Array.from({ length: Math.floor((last * rate) / 1000) }, (_, i) => place(((i + 0.7) * 1000) / rate));
-
-test('a picture goes on from the hand into the glide without a leap, at one pixel a millisecond', () => {
-  const drag = (rate, wait = 0) => [
-    [0, 'down', 1, 100, 100],
-    ...sweep(rate, 200, (t) => [t, 'move', 1, 100 + t, 100]),
-    [200, 'move', 1, 300, 100],
-    [200 + wait, 'up', 1, 300, 100],
-  ];
-  for (const rate of [60, 120, 240]) {
-    const steps = touch(drag(rate)).filter(({ now }) => now > 100 && now < 300);
-    for (const { way, now } of steps)
-      assert.ok(way > 11 && way < 20, `${rate} a second: ${way} px at ${now}`);
-  }
-  // A hand that rests before it lifts lets go of a still picture.
-  assert.ok(touch(drag(120, 90)).every(({ now, way }) => now < 320 || !way));
-  // One that only stops for a moment is followed as closely as before.
-  const go = (t) => Math.min(t, 150) + Math.max(0, t - 190);
-  let x = 0;
-  const pause = touch([
-    [0, 'down', 1, 100, 100],
-    ...sweep(120, 500, (t) => [t, 'move', 1, 100 + go(t), 100]).filter(([t]) => t < 150 || t > 190),
-  ]);
-  for (const { way, now } of pause) {
-    x += way;
-    if (now > 210 && now < 480) assert.ok(go(now) - x < 16, `${go(now) - x} px behind at ${now}`);
-  }
-  // Whoever asks for less motion gets the way of the finger, and no glide.
-  globalThis.matchMedia = () => ({ matches: true });
-  const whole = total(touch(drag(120)).map(({ way }) => way));
-  delete globalThis.matchMedia;
-  assert.ok(Math.abs(whole - 200) < 1e-9);
+  assert.deepEqual([5, 6, 13, 14].map(lost), [0, 0.5, 0.5, 1]);
 });
 
-test('two fingers side by side neither zoom nor turn, though one is heard before the other', () => {
-  // The second one lifts on the way, and nothing of the way is lost.
-  const both = (t) => [1, 2].map((id) => [t, 'move', id, 100 * id + 0.5 * t, 300]);
-  const events = [
-    [0, 'down', 1, 100, 300],
-    [0, 'down', 2, 200, 300],
-    ...sweep(120, 300, both).flat(),
-    [300, 'move', 1, 250, 300],
-    [300, 'up', 2, 350, 300],
-    ...sweep(120, 100, (t) => [300 + t, 'move', 1, 250 + 0.5 * t, 300]),
-    [400, 'move', 1, 300, 300],
-  ];
-  const moves = touch(events);
-  for (const { scale, angle, now, way } of moves) {
-    assert.ok(Math.abs(scale - 1) < 1e-9 && Math.abs(angle) < 1e-9);
-    if (now > 100 && now < 380) assert.ok(way > 6 && way < 11, `${way} px at ${now}`);
-  }
-  assert.ok(Math.abs(total(moves.map(({ way }) => way)) - 200) < 1e-9);
+test('a graphics card that never answers does not hold the account up', () => {
+  const said = [];
+  const meter = account(true, (picture) => said.push(picture));
+  const beat = { refresh: 0, div: 1, hz: 60, drawHz: 60, nominalMs: 16 };
+  for (let i = 0; i < 20; i++) meter.drawn({ now: 16 * i, beat, active: true, work: {} });
+  assert.equal(said.length, 12);
 });
 
 test('the screen has a word too, for as long as something moves', () => {
   // Every picture is in time. The screen says at some moments, each in seconds
   // and told 0.3 seconds later, that it left one refresh out.
   function hear(hz, moments, active = () => true) {
-    const said = [],
-      meter = account(true, (frame) => said.push(frame)),
-      div = hz / 60,
-      T = 1000 / hz;
+    const said = [];
+    const meter = account(true, (frame) => said.push(frame));
+    const div = hz / 60;
+    const T = 1000 / hz;
     for (let i = 0; i < 180; i++) {
-      const now = (i * 1000) / 60,
-        beat = { refresh: i * div, div, hz, drawHz: 60, nominalMs: T };
+      const now = (i * 1000) / 60;
+      const beat = { refresh: i * div, div, hz, drawHz: 60, nominalMs: T };
       for (const s of moments) if (Math.round(60 * (s + 0.3)) === i) meter.missed(1000 * s, 1);
       const work = { answered: true, start: now, done: now + 5 };
-      meter.picture({ now, beat, active: active(i), work });
+      meter.drawn({ now, beat, active: active(i), work });
     }
     meter.rest();
     return [said.at(-1).skips, lostIn(said), new Set(said.map(({ cause }) => cause).filter(Boolean))];
@@ -412,8 +338,8 @@ test('the screen has a word too, for as long as something moves', () => {
 
 test('the page listens to the screen that it is on, once it may', async () => {
   let time = 1000;
-  const sources = [],
-    heard = [];
+  const sources = [];
+  const heard = [];
   class EventSource {
     constructor(address) {
       Object.assign(this, { address, open: true });

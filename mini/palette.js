@@ -1,3 +1,4 @@
+// The colors of Jets, Clocks and Pebbles, and of the inks and places in the controls.
 export const COLORS = (
   '#0072B2 #D55E00 #009E73 #882E72 #E69F00 #56B4E9 #CC79A7 #8C6D1F ' +
   '#332288 #117733 #44AA99 #BB5566 #999933 #6699CC #994F00 #5D3A9B'
@@ -5,10 +6,11 @@ export const COLORS = (
 
 // A list of colors as a constant of a shader.
 const vec3 = (hex) => `vec3(${hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255)})`;
-export const inkList = (name, hexes) => `const vec3 ${name}[${hexes.length}] = vec3[](${hexes.map(vec3)});`;
+export const colorsGLSL = (name, hexes) =>
+  `const vec3 ${name}[${hexes.length}] = vec3[](${hexes.map(vec3)});`;
 
-// Two successive tones of a jet.
-const JET_INKS = [
+// The two tones of an ink. A jet lays them in turn, and Clocks mixes them.
+export const INKS = [
   { deep: [0.05, 0.47, 0.95], light: [0.2, 0.78, 1] }, // azure
   { deep: [0.98, 0.3, 0.1], light: [1, 0.62, 0.16] }, // vermilion
   { deep: [0, 0.66, 0.46], light: [0.42, 0.88, 0.5] }, // emerald
@@ -20,18 +22,4 @@ const JET_INKS = [
 ];
 // The inks of a symmetry with n colors, in the order of its action.
 const sequences = ['0', '01', '012', '0642', '03642', '036142', '0361472', '03614725'];
-export const palette = (n) => Array.from(sequences[n - 1], (i) => JET_INKS[i]);
-
-// The features take the inks in turn, in the order of the symbol. A symmetry
-// shifts these inks and never assigns a single one to a whole cell. An identity
-// assignment, or a timing alone, keeps them all.
-export function jetPalette({ features }, tc, jets) {
-  const colored = tc.walls.some((w) => w.shift),
-    inks = colored ? palette(tc.n) : JET_INKS;
-  return {
-    planes: colored ? tc.n : 1,
-    inkA: inks.flatMap((ink) => ink.deep),
-    inkB: inks.flatMap((ink) => ink.light),
-    slots: jets.map(({ feature, own }) => (features.indexOf(feature) + own) % inks.length),
-  };
-}
+export const palette = (n) => Array.from(sequences[n - 1], (i) => INKS[i]);

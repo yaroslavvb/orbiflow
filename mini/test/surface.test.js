@@ -1,0 +1,132 @@
+// surface.js, its folder and catalog.js. From a symbol to a cell and its group.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { catalog, famous } from '../catalog.js';
+import { homeOf } from '../fold.js';
+import {
+  I3,
+  TAU,
+  apply,
+  clamp,
+  compose,
+  cross,
+  dot,
+  flip,
+  matDiff,
+  mul,
+  range,
+  rotation,
+  total,
+} from '../math.js';
+import { surface } from '../surface.js';
+import { close } from './kit.js';
+
+test('each catalog entry supplies a coherent cell, inward maps and named generators', () => {
+  assert.equal(new Set(catalog).size, catalog.length);
+  const kinds = new Set();
+  for (const text of catalog) {
+    const { sig, kind, center, inradius, radius, vertices, walls, generators } = surface(text);
+    kinds.add(kind);
+    assert.equal(sig, text);
+    assert.ok(inradius > 0 && Number.isFinite(radius), sig);
+    assert.ok(vertices.flat().every(Number.isFinite), sig);
+    for (const g of generators) assert.ok(g.name && walls[g.wall], sig);
+    for (const { normal, inward, outward } of walls) {
+      const neighbor = apply(outward, center);
+      assert.ok(dot(normal, center) < 0 && dot(normal, neighbor) > 0, sig);
+      close(apply(inward, neighbor), center, sig, 1e-5);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['E', 'H', 'S']);
+});
+
+test('the famous surfaces are in the catalog, each in the book of its geometry', () => {
+  const symbols = (kind) => famous[kind].flatMap(([, , lines]) => lines.match(/[^ /-]+/g));
+  for (const kind of ['E', 'S', 'H'])
+    for (const sig of symbols(kind)) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
+  const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
+  assert.deepEqual(symbols('E').sort(), wallpapers.sort());
+  assert.equal(wallpapers.length, 17);
+});
+
+test('typed notation goes through the parser, including groups outside the menu', () => {
+  assert.equal(surface('∗∞∞∞').sig, '*iii');
+  assert.equal(surface('2,3,11').sig, '2.3.11');
+  assert.equal(surface('○').sig, 'o');
+  for (const text of ['', 'invalid', '23', '*238c', '2.3.100']) assert.throws(() => surface(text));
+  for (const text of ['.', '*.', '5.', '∗7•']) assert.throws(() => surface(text), /Rosettes/);
+  // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
+  for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞'])
+    assert.throws(() => surface(text), /Friezes/);
+  for (const text of ['*iii', '*23i', '23i']) assert.equal(surface(text).kind, 'H', text);
+});
+
+// Gauss and Bonnet give the area of a cell from how its outline turns, and Conway's
+// cost gives it from the symbol. A flat cell has area 2.
+test('every cell has the area that its symbol predicts', () => {
+  const closed = catalog.filter((sig) => !/[f_]/.test(sig));
+  for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
+    const { G, cost, walls, vertices } = surface(sig);
+    const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
+    const turns = ring.map(({ normal, to }, i) => {
+      const next = ring[(i + 1) % ring.length].normal;
+      return !to ? 0 : to.ideal ? Math.PI : Math.acos(clamp(G.form(normal, next), -1, 1));
+    });
+    const curved = (walls.length ? TAU : 2 * TAU) - total(turns);
+    assert.ok(Math.abs(curved - TAU * (2 - cost)) < 1e-6, sig);
+    const flat = total(vertices.map((p, i) => cross(p, vertices[(i + 1) % vertices.length])[2])) / 2;
+    assert.ok(G.curvature || Math.abs(flat - 2) < 1e-6, sig);
+  }
+});
+
+test('wall words recover the actual outward maps in the whole catalog', () => {
+  for (const sig of catalog) {
+    const { G, group, walls, generators } = surface(sig);
+    for (const [i, wall] of walls.entries()) {
+      const matrix = group.wallWords[i].reduce((m, letter) => {
+        const { matrix } = generators[Math.abs(letter) - 1];
+        return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
+      }, I3);
+      const scale = Math.max(...matrix.map(Math.abs));
+      assert.ok(matDiff(matrix, wall.outward) < 1e-5 * scale, sig + ' wall ' + i);
+    }
+  }
+});
+
+// The full app keeps a place as v=, in the convention of its geometry, and finds it
+// again in some tile. A mirrored camera on a sphere has none, nor one on a surface
+// without a border or a crosscap.
+test('a view that is saved for the full app comes back as it was', () => {
+  for (const sig of catalog) {
+    const scene = surface(sig);
+    const { G, world, viewOf, savedView } = scene;
+    for (const i of range(12)) {
+      const place = [world, G.lift(G.polar(0.26 * i, 2.4 * i)), rotation(i), flip(1, i % 2 ? 1 : -1)];
+      const pose = compose(...place);
+      const v = viewOf(pose);
+      if (v) close(homeOf(scene, savedView(v.numbers, v.turned)), homeOf(scene, pose), `${sig} ${i}`, 1e-5);
+      else assert.ok(G.hand(pose) < 0 && (G.curvature > 0 || scene.walls.every((w) => !w.what.flip)), sig);
+    }
+  }
+});
+
+// The fluid reads across a wall at the home of each texel. A home outside the page
+// answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
+test('the page of a surface holds its whole cell, funnels and lunes included', () => {
+  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
+    const scene = surface(sig);
+    const { G, low, span } = scene;
+    const homes = range(900).map((i) => {
+      const u = (i + 0.5) / 900;
+      const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
+      const home = homeOf(scene, G.lift(G.polar(far[G.kind], 2.399963 * i)));
+      return scene.project(apply(home, G.origin));
+    });
+    const outside = homes
+      .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')
+      .filter((z) => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
+    // A sphere without walls has no far side here.
+    if (sig === '1') assert.ok(outside.length < 150);
+    else assert.equal(outside.length, 0, sig);
+  }
+});

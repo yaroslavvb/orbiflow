@@ -1,3 +1,4 @@
+// The offsets of the clock, or of inks that shift in a ring, as linear equations.
 import { mod, range } from '../math.js';
 import { action } from './actions.js';
 
@@ -5,15 +6,11 @@ import { action } from './actions.js';
 // The coefficient of a generator is the offset that the relation gives
 // when that generator alone moves the clock by one tick. Count on a clock
 // of lcm(1, …, 12) ticks, so that the rows serve every period.
-const clock = { n: 1, m: 27720 };
-export function rowsOf({ gens, relations }, rev = []) {
-  const columns = gens.map((_, i) =>
-    action(
-      clock,
-      gens.map((_, j) => ({ c: 0, t: Number(i === j), r: rev[j] ?? 0 })),
-    ),
-  );
-  return relations.map((word) => columns.map((act) => act(word).t)).filter((row) => row.some(Boolean));
+export function rowsOf({ gens, relations }, rev) {
+  const zeros = gens.map(() => 0);
+  const clock = { n: 1, m: 27720, col: zeros, rev: rev ?? zeros };
+  const columns = gens.map((_, i) => action({ ...clock, time: zeros.with(i, 1) }));
+  return relations.map((word) => columns.map((act) => act(word).time)).filter((row) => row.some(Boolean));
 }
 
 // Solve for k unknowns modulo a prime power q. A row ends in its right
@@ -21,19 +18,19 @@ export function rowsOf({ gens, relations }, rev = []) {
 // eliminated from the other rows. If none exist, p divides every left hand
 // side and must divide the right ones too. Divide the whole system and
 // continue. An unknown that is never determined is zero.
-function eliminate(rows, k, p, q) {
+function solveModulo(rows, k, p, q) {
   if (q === 1) return Array(k).fill(0);
   const unit = (row) => row.findIndex((v, i) => i < k && v % p);
   const row = rows.find((r) => unit(r) >= 0);
   if (!row) {
     const divided = rows.map((r) => r.map((v) => v / p));
-    return divided.every((r) => Number.isInteger(r[k])) ? eliminate(divided, k, p, q / p) : null;
+    return divided.every((r) => Number.isInteger(r[k])) ? solveModulo(divided, k, p, q / p) : null;
   }
-  const i = unit(row),
-    inverse = range(q).find((v) => mod(v * row[i], q) === 1);
+  const i = unit(row);
+  const inverse = range(q).find((v) => mod(v * row[i], q) === 1);
   const others = rows.filter((r) => r !== row);
   const rest = others.map((r) => r.map((v, j) => mod(v - r[i] * inverse * row[j], q)));
-  const x = eliminate(rest, k, p, q);
+  const x = solveModulo(rest, k, p, q);
   return x?.with(i, mod(inverse * x.reduce((sum, v, j) => sum - row[j] * v, row[k]), q));
 }
 
@@ -54,7 +51,7 @@ export function fill(rows, pins, m) {
     ...row.map((v, i) => (pins[i] === null ? v : 0)),
     -row.reduce((sum, v, i) => sum + v * pins[i], 0),
   ]);
-  const parts = primePowers(m).map(([p, q]) => ({ q, x: eliminate(system, pins.length, p, q) }));
+  const parts = primePowers(m).map(([p, q]) => ({ q, x: solveModulo(system, pins.length, p, q) }));
   if (!parts.every(({ x }) => x)) return null;
   return pins.map((pin, i) => pin ?? range(m).find((v) => parts.every(({ q, x }) => v % q === x[i])));
 }
@@ -65,12 +62,6 @@ export const openOffsets = (rows, k, m, i) => range(m).filter((v) => fill(rows, 
 // Any nontrivial subgroup of Z/m contains an element of prime order.
 export const canShift = (rows, k, m) =>
   primePowers(m).some(([p]) => range(k).some((i) => fill(rows, pinned(k, i, m / p), m)));
-
-// The sizes of a palette or a clock in which some generator can shift.
-export function sizesOf(basis) {
-  const rows = rowsOf(basis);
-  return range(13).filter((n) => n > 1 && canShift(rows, basis.gens.length, n));
-}
 
 // The selected chip is fixed. Keep each other choice when compatible,
 // starting with nonzero settings to avoid losing deliberate edits.

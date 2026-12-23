@@ -1,29 +1,37 @@
+// What a word of generators does to the inks and the clock. A generator shifts n inks
+// and moves a clock of m ticks, (ink, tick) → (ink + shift, time ± tick). One that
+// reverses time negates every later offset. Links and controls hold an assignment in
+// columns, with an entry for each generator.
 import { mod } from '../math.js';
 import { evaluator } from '../words.js';
 
-// A generator shifts n inks and moves a clock of m ticks,
-// (ink, tick) → (c + ink, t ± tick). With r = 1 the clock runs backwards
-// and negates every later offset.
-const actions = (n, m) => ({
-  one: { c: 0, t: 0, r: 0 },
-  times: (a, b) => ({ c: mod(a.c + b.c, n), t: mod(a.t + (a.r ? -b.t : b.t), m), r: a.r ^ b.r }),
-  inverse: ({ c, t, r }) => ({ c: mod(-c, n), t: mod(r ? t : -t, m), r }),
-});
-export const action = ({ n, m }, images) => evaluator(actions(n, m), images);
-
-// Links and controls hold an assignment in columns, with an entry for each
-// generator.
-export const imagesOf = ({ col, time, rev }) => col.map((c, i) => ({ c, t: time[i], r: rev[i] }));
-export const columnsOf = (images) => ({
-  col: images.map((v) => v.c),
-  time: images.map((v) => v.t),
-  rev: images.map((v) => v.r),
+export function action({ n, m, col, time, rev }) {
+  const actions = {
+    one: { shift: 0, time: 0, reverse: 0 },
+    times: (a, b) => ({
+      shift: mod(a.shift + b.shift, n),
+      time: mod(a.time + (a.reverse ? -b.time : b.time), m),
+      reverse: a.reverse ^ b.reverse,
+    }),
+    inverse: ({ shift, time, reverse }) => ({
+      shift: mod(-shift, n),
+      time: mod(reverse ? time : -time, m),
+      reverse,
+    }),
+  };
+  const generators = col.map((shift, i) => ({ shift, time: time[i], reverse: rev[i] }));
+  return evaluator(actions, generators);
+}
+export const columnsOf = (actions) => ({
+  col: actions.map((v) => v.shift),
+  time: actions.map((v) => v.time),
+  rev: actions.map((v) => v.reverse),
 });
 
 export function verify({ gens, relations }, act) {
   for (const word of relations) {
-    const { c, t, r } = act(word);
-    const what = r ? 'time directions' : t ? 'time offsets' : c && 'colors';
+    const { shift, time, reverse } = act(word);
+    const what = reverse ? 'time directions' : time ? 'time offsets' : shift && 'colors';
     if (!what) continue;
     const names = new Set(word.map((l) => gens[Math.abs(l) - 1].name));
     throw Error(`No solution. The ${what} disagree around a loop through ${[...names].join(', ')}.`);

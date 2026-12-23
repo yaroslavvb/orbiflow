@@ -1,0 +1,124 @@
+/* A sheet: a list of choices, some facts about the view or Time + Color. */
+#sheet {
+  align-self: end;
+  width: 100%;
+  padding: 10px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  &:has([data-print]) {
+    width: 230px;
+    padding: 5px;
+  }
+  &:has([data-chart]) {
+    width: 240px;
+    padding: 5px;
+  }
+}
+.choices {
+  display: grid;
+  gap: 3px;
+  button {
+    height: var(--key);
+    padding: 0 10px;
+    color: var(--ink);
+  }
+  [data-print],
+  [data-chart] {
+    --ring: none;
+    justify-content: flex-start;
+    gap: 10px;
+    font-weight: 550;
+  }
+  /* A print is ticked before its name, a chart after it. */
+  [data-print]::before,
+  [data-chart][aria-pressed='true']::after {
+    content: '✓';
+    color: var(--accent);
+  }
+  [data-print]::before {
+    width: 12px;
+  }
+  [data-print][aria-pressed='false']::before {
+    visibility: hidden;
+  }
+  [data-chart]::after {
+    margin-left: auto;
+  }
+  svg {
+    width: 30px;
+    height: 30px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+  }
+  [aria-pressed='true'] svg {
+    background: var(--ground);
+    border-color: var(--accent);
+  }
+}
+.catalog {
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+  button {
+    padding: 0 1px;
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+}
+/* The short book: a round tab for each geometry and groups of keys, in the hues of
+   the full app. */
+.book {
+  [role='tablist'] {
+    justify-content: center;
+    gap: 14px;
+    padding-left: 36px;
+  }
+  .trays {
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 12px 0 4px;
+  }
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 51px);
+    gap: 5px;
+    padding: 7px;
+    border-radius: 16px;
+    background: hsl(var(--hue) 42% 17%);
+    box-shadow: inset 0 0 0 1px hsl(var(--hue) 55% 32%);
+  }
+  :is(.tray, [role='tablist']) button {
+    height: 46px;
+    border-radius: 13px;
+    background: hsl(var(--hue) 38% 27%);
+    color: hsl(var(--hue) 90% 90%);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    box-shadow: inset 0 0 0 1px hsl(var(--hue) 55% 41%);
+    &:is([aria-pressed='true'], [aria-selected='true']) {
+      background: hsl(var(--hue) 84% 70%);
+      color: hsl(var(--hue) 70% 7%);
+    }
+    @media (hover: hover) {
+      &:hover {
+        filter: brightness(1.15);
+      }
+    }
+  }
+  [role='tablist'] button {
+    width: 46px;
+    border-radius: 50%;
+  }
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin: 10px 8px;
+  font-size: 13px;
+}
+dd {
+  margin: 0;
+  text-align: right;
+}

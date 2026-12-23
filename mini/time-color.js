@@ -1,44 +1,17 @@
-// A Time + Color assignment. Each generator acts on a palette and a clock.
-// The link keeps the chosen generating set, the renderer the standard one.
-import { wallActions } from './fold.js';
-import { action, columnsOf, imagesOf, verify } from './time-color/actions.js';
+// Time + Color, the tc of a link. An assignment has n inks and m ticks of the
+// clock and says what each generator does to them: a shift `col` of the inks, an
+// offset in `time`, and in `rev` whether it reverses time. The link keeps the
+// chosen generating set, the renderer the standard one.
+import { wallActions } from './copies.js';
+import { action, columnsOf, verify } from './time-color/actions.js';
 import { fill, rowsOf } from './time-color/offsets.js';
+import { decode, encode } from './time-color/token.js';
 
-// A link spells an assignment in parts. In g1_c4.2.0.2_t2.r1.1.0 the second
-// generating set shifts four inks and a clock of two ticks, and r reverses it.
-// The number of colors or ticks stays in the link even when every shift is
-// zero.
-const encode = ({ set, n, m, col, time, rev }) =>
-  [
-    set && `g${set}`,
-    n > 1 && `c${n}.` + col.join('.'),
-    m > 1 && `t${m}.` + time.map((v, i) => (rev[i] ? 'r' + v : v)).join('.'),
-  ]
-    .filter(Boolean)
-    .join('_');
-
-const fields = {
-  g: (set) => ({ set }),
-  c: (n, col) => ({ n, col: col.map(Number) }),
-  t: (m, time) => ({
-    m,
-    time: time.map((v) => Number(v.replace('r', ''))),
-    rev: time.map((v) => Number(v[0] === 'r')),
-  }),
-};
-function decode(link) {
-  if (/(^|_)p/.test(link))
-    throw Error('Permutations of the colors are available in the full Orbiflow viewer.');
-  const a = {};
-  for (const [head, ...list] of link.split('_').map((part) => part.split('.')))
-    Object.assign(a, fields[head[0]]?.(Number(head.slice(1)), list));
-  // Every assignment has one spelling, so a part that was not read shows up.
-  if (encode(a) !== link) throw Error('Invalid Time + Color link.');
-  return a;
-}
+// The sheet edits an assignment with these.
+export { editors, openSizes } from './time-color/edits.js';
 
 const integer = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
-// An integer pins that generator. Null asks the solver to fill its value.
+// An integer pins that generator. Null asks for a value that fits the others.
 function column(values, k, modulus, name, rows) {
   if (values == null) return Array(k).fill(0);
   if (!Array.isArray(values) || values.length !== k)
@@ -54,18 +27,18 @@ function column(values, k, modulus, name, rows) {
 // A change of basis is a change of coordinates for both halves of the
 // assignment. Read from the accepted standard images, never a stale draft.
 export function inBasis(tc, gens, set) {
-  const act = action(tc, imagesOf(tc));
+  const act = action(tc);
   return { set, n: tc.n, m: tc.m, ...columnsOf(gens.map((g) => act(g.word))) };
 }
 
 // In a reversing word the signs of later time offsets depend on earlier
 // letters, so timing uses signed relations. Color always uses ordinary ones.
-export function solve(scene, input = '') {
-  const linked = typeof input === 'string',
-    a = linked ? decode(input) : input;
+export function assign(scene, input = '') {
+  const linked = typeof input === 'string';
+  const a = linked ? decode(input) : input;
   if (a?.constructor !== Object) throw Error('Invalid Time + Color assignment.');
-  const { n = 1, m = 1, set = 0 } = a,
-    { group } = scene;
+  const { n = 1, m = 1, set = 0 } = a;
+  const { group } = scene;
   if (!integer(n, 1, 8) || !integer(m, 1, 12)) throw Error('Choose 1–8 colours and 1–12 time divisions.');
   const basis = set === 0 ? group.basis : group.sets.find((_, i) => i === set);
   const k = basis?.gens.length;
@@ -79,18 +52,11 @@ export function solve(scene, input = '') {
   if (m === 1 && rev.some(Boolean)) throw Error('Reversing time needs at least two time divisions.');
   const col = column(a.col, k, n, 'colour', rowsOf(basis));
   const time = column(a.time, k, m, 'time', rowsOf(basis, rev));
-  const act = action({ n, m }, imagesOf({ col, time, rev }));
+  const act = action({ n, m, col, time, rev });
   verify(basis, act);
 
-  const standard = basis.standard.map(act);
-  const tc = { set, n, m, ...columnsOf(standard) };
-  const walls = group.wallWords
-    .map(action(tc, standard))
-    .map(({ c, t, r }) => ({ shift: c, time: t, reverse: r }));
-  return {
-    ...tc,
-    token: encode({ ...tc, col, time, rev }),
-    walls,
-    shifts: wallActions(scene, { ...tc, walls }),
-  };
+  // What it does in the standard set, and at each wall.
+  const tc = { set, n, m, ...columnsOf(basis.standard.map(act)) };
+  const walls = group.wallWords.map(action(tc));
+  return { ...tc, token: encode({ ...tc, col, time, rev }), shifts: wallActions(scene, { ...tc, walls }) };
 }

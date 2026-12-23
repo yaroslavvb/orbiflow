@@ -1,12 +1,17 @@
-// A touch screen goes with a smaller graphics card.
-export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-
-// Each stage owns a working default. Experiments list preferred alternatives
-// in order, with a cost estimate in FLOPs for this particular invocation.
+// A place to try other code for the stages of a picture that cost the most. Each goes
+// through run(stage, input, standard), and an experiment in main.js can prefer other ways:
+//   compute({ available, alternatives: { pressure: [{ flops, run }] } })
+// flops(input) estimates the FLOPs of a way, or gives Infinity where it does not apply.
+// The first that fits into what is available(stage, input) runs, as run(input, standard).
+//   grid        texels across the flow, from { scene, side }
+//   sheet       texels across the ink, from { scene, side, pixels, present }
+//   force, stir, pressure, advect, ink    a step of the fluid, see step() in fluid.js
+//   shutter     the instants of an exposure, from { pixels, suggested }
+//   display     device pixels to a CSS pixel, from { size, ratio }
 export function compute({ available = () => Infinity, alternatives = {} } = {}) {
   return (stage, input, standard) => {
     const limit = available(stage, input);
-    const choice = alternatives[stage]?.find((c) => c.flops(input) <= limit);
+    const choice = alternatives[stage]?.find((c) => c.flops(input) < limit);
     return choice ? choice.run(input, standard) : standard(input);
   };
 }

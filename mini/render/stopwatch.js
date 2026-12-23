@@ -17,21 +17,21 @@ export function stopwatch(gl) {
     return work;
   }
 
-  // Look at every refresh. The card takes the pictures in turn, so one is done
-  // as long after the one before as it took. Without a timer, or when the card
+  // Look at every refresh. The card takes the pictures in turn, so one begins when it
+  // is handed over or when the one before is done. Without a timer, or when the card
   // claims more time than there was, we know the last refresh it was busy at.
-  function look(refresh) {
-    const now = performance.now(),
-      broken = timer && gl.getParameter(timer.GPU_DISJOINT_EXT);
+  function poll(refresh) {
+    const now = performance.now();
+    const broken = timer && gl.getParameter(timer.GPU_DISJOINT_EXT);
     const answered = ({ work, query, fence }) =>
       now - work.start > 1000 ||
       (query
         ? broken || gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)
         : gl.clientWaitSync(fence, 0, 0) !== gl.TIMEOUT_EXPIRED);
     while (open.length && answered(open[0])) {
-      const { work, query, fence } = open.shift(),
-        begin = Math.max(free, work.start),
-        ms = query && !broken ? gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 : 0;
+      const { work, query, fence } = open.shift();
+      const begin = Math.max(free, work.start);
+      const ms = query && !broken ? gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 : 0;
       work.answered = true;
       if (ms > 0 && ms < now - begin + 2) Object.assign(work, { ms, done: (free = begin + ms) });
       gl.deleteQuery(query);
@@ -39,5 +39,5 @@ export function stopwatch(gl) {
     }
     for (const { work } of open) work.busy = refresh;
   }
-  return { time, look };
+  return { time, poll };
 }

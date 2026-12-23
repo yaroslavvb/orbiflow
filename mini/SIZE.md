@@ -1,20 +1,23 @@
 # The size of Orbiflow Mini
 
-The standalone viewer has **8,177 lines in 66 files**. Every runtime input is under this directory, and the browser loads one HTML file of about 160,000 characters.
+The whole viewer has **7,937 lines in 81 files** on 22 December 2026, about 1,000 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 154,000 characters.
 
-| Responsibility | Files | Lines |
+| Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
-| Signature, catalog, geometry and surfaces | 16 | 1,851 |
-| Names, relations and Time + Color | 9 | 1,037 |
-| Camera, paths, projections, shutter and input | 10 | 1,030 |
-| Four patterns, inks, marks and renderer | 14 | 1,479 |
-| Controls, styles, page, state and startup | 10 | 2,258 |
-| Frame record, timing, skips, compute selection and telemetry | 7 | 522 |
-| **Viewer** | **66** | **8,177** |
+| A symbol, its cell and its group: `surface`, `catalog` | 18 | 1,724 |
+| Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 369 |
+| Time + Color: `time-color` | 5 | 273 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 10 | 1,065 |
+| Prints and inks: `prints`, `palette`, `compute` | 11 | 1,140 |
+| Renderer: `render` | 5 | 424 |
+| Account of the skips, and the report: `meter` | 5 | 452 |
+| State, links and start: `main`, `viewer`, `page.html` | 6 | 408 |
+| Controls and styles: `ui` | 15 | 2,082 |
+| **Viewer** | **81** | **7,937** |
 
-The build script adds 52 lines and the three standalone test files add 661. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
+The build script adds 51 lines and `test/` about 2,600. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
-Run `npm run build` for the current count. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
+`npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
 ## How it got here
 
@@ -33,5 +36,7 @@ Run `npm run build` for the current count. [build.mjs](build.mjs) reads the comp
 | 22 Dec 2026 | 8,136 | 77,190 | What eight readers found in the time that runs backwards. Nozzles that stand still in the film, jets that meet their image at a mirror that turns time, and an atlas with no empty rows |
 | 22 Dec 2026 | 8,186 | 77,411 | A name starts its surface as it is typed, and a click on the top line counts from zero |
 | 22 Dec 2026 | 8,177 | 77,313 | The film without a pass for its nozzles |
+| 22 Dec 2026 | 7,730 | 72,447 | Three ideas fewer: cuts and twists set by hand, flat metrics of one’s own, and permutations of the colors that are no shift |
+| 22 Dec 2026 | 7,937 | 73,872 | A refactor for the reader. Every folder holds the private parts of the module it is named after, a state holds the things themselves in place of their ids, and names say what they mean. Of the 207 lines more, 139 are comments |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

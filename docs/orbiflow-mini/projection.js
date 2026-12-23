@@ -1,4 +1,4 @@
-// The parameterized viewer uses the same projection, stirring and advection.
+// What one texel of the fluid does: stirring, pressure and advection.
 export const projection = `vec2 fluxX(vec2 p) { return aspect.x * (flux(p+dx) - flux(p-dx)); }
 vec2 fluxY(vec2 p) { return aspect.y * (flux(p+dy) - flux(p-dy)); }
 float spin(vec2 p) { return 0.5 * (fluxX(p).y - fluxY(p).x) / (scale(p) * scale(p)); }

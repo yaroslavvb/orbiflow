@@ -1,16 +1,17 @@
-// Every feature of a surface carries jets. A jet starts beside its feature and
-// blows away from it, so a corner wears a flower and a cone a pinwheel.
-import { rebase } from '../../fold.js';
+// Every feature of a surface carries jets. A jet starts beside its feature and blows
+// away from it, so a corner wears a flower and a cone a pinwheel. The numbers are those
+// of the full app.
+import { identity } from '../../copies.js';
+import { fold, homeOf } from '../../fold.js';
 import { TAU, apply, clamp, compose, dot, flip, horo, minus, mul, rotation, sum, unit } from '../../math.js';
 
 // Whether a wall moves the inks or the clock.
-const moves = ({ shift, time, reverse }) => shift || time || reverse;
+const moves = ([shift, delay, way]) => shift || delay || way < 0;
 
-// The jets for a given radius of the nozzles.
-function layout({ G, kind, cost, walls, features }, tc, radius) {
-  const left = TAU / 4,
-    right = -left,
-    back = TAU / 2;
+function jetsOf({ G, kind, cost, walls, features }, tc, radius) {
+  const left = TAU / 4;
+  const right = -left;
+  const back = TAU / 2;
   const along = (frame, distance) => mul(frame, G.slide(distance));
   // From a frame of its feature a jet turns on the spot, steps out and then
   // turns its stream. Its own frame stands there and looks along the stream.
@@ -27,9 +28,9 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
   }
 
   function cone({ home, order }, i) {
-    const wedge = TAU / 2 / order,
-      r = slim(order),
-      turn = (i % 2 ? 0.75 : 0.25) * wedge;
+    const wedge = TAU / 2 / order;
+    const r = slim(order);
+    const turn = (i % 2 ? 0.75 : 0.25) * wedge;
     return [jet(home, turn, apart(r, wedge), 0.9, { radius: r, sway: 0.4, wander: 0.25 })];
   }
   // Run along a mirror, so that a jet and its image are one plume. A mirror
@@ -37,27 +38,27 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
   // keep to the middle. On a sphere the four petals of a right angle would
   // close into two, so spread them.
   function corner({ home, order }) {
-    const point = apply(home, G.origin),
-      wedge = TAU / 2 / order,
-      r = slim(order);
+    const point = apply(home, G.origin);
+    const wedge = TAU / 2 / order;
+    const r = slim(order);
     const [a, b] = ['from', 'to'].map((end) =>
       walls.findIndex((w) => w.what.type === 'mirror' && w[end] && G.dist(w[end], point) < 1e-3),
     );
-    const beside = [a, b].find((wall) => !moves(tc.walls[wall])),
-      alone = beside == null;
+    const beside = [a, b].find((wall) => !moves(tc.shifts[wall]));
+    const alone = beside == null;
     // The cell lies to the left of the first mirror and to the right of the
     // second. Look along one from its normal, for it may never end.
-    const look = ({ normal: [x, y, z] }, turn) => G.frame(point, sum(point, [x, y, G.sgn * z]), turn);
+    const look = ({ normal }, turn) => G.frame(point, sum(point, G.dual(normal)), turn);
     const mirror = beside === b ? mul(look(walls[b], right), flip(1, -1)) : look(walls[a], left);
-    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.25,
-      sway = Math.min(0.55, 0.42 * wedge + 0.12);
+    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.25;
+    const sway = Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
     return [jet(mirror, share * wedge, out, alone ? 0 : 0.2, { radius: r, sway })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(mul(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
-    const middle = mul(home, horo(0.25)),
-      sway = 0.3;
+    const middle = mul(home, horo(0.25));
+    const sway = 0.3;
     return [jet(middle, left, 0, back, { sway }), jet(middle, left, 0.3, 0, { sway })];
   }
   // On a sphere the frame of a line looks to its pole, and the line is an
@@ -86,8 +87,8 @@ function layout({ G, kind, cost, walls, features }, tc, radius) {
     return out.map((d, own) => jet(home, 0.4 + (own * TAU) / out.length, d, 1.75, { own }));
   }
 
-  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, halfFunnel, free },
-    ideal = { cone: cusp, corner: idealCorner };
+  const rules = { cone, corner, mirror: line, cross: line, port, round, funnel, halfFunnel, free };
+  const ideal = { cone: cusp, corner: idealCorner };
   return features.flatMap((feature, i) => {
     const rule = (feature.order === Infinity ? ideal : rules)[feature.kind];
     return rule(feature, i).map((nozzle) => ({ feature, ...nozzle }));
@@ -100,19 +101,19 @@ export function nozzles(scene, tc) {
   // funnels. A tube has no area of its own. Streams look about equally fast on
   // small and large surfaces.
   const flares = { funnel: 2.8, halfFunnel: 1.4 };
-  const area = features.reduce((sum, f) => sum + (flares[f.kind] ?? 0), TAU * Math.abs(cost - 2));
+  const area = features.reduce((all, f) => all + (flares[f.kind] ?? 0), TAU * Math.abs(cost - 2));
   const radius = {
-    H: cost === 2 ? 0.1 : clamp(0.056 * Math.sqrt(area / layout(scene, tc, 0).length), 0.012, 0.13),
+    H: cost === 2 ? 0.1 : clamp(0.056 * Math.sqrt(area / jetsOf(scene, tc, 0).length), 0.012, 0.13),
     E: 0.056,
     S: Math.min(0.052 * Math.sqrt(area), 0.092),
   }[kind];
-  const pace = { H: Math.min(1.85, (0.0477 / radius) ** 0.82), E: 1, S: Math.sqrt(0.0337 / radius) }[kind],
-    speed = 28 * radius * pace;
+  const pace = { H: Math.min(1.85, (0.0477 / radius) ** 0.82), E: 1, S: Math.sqrt(0.0337 / radius) }[kind];
+  const speed = 28 * radius * pace;
   // A push narrower than a hundredth of the cell or so would fall between the
   // texels of the flow, so widen its nozzle.
-  const jets = layout(scene, tc, radius).map((jet, rhythm) => {
-    const [x, y] = project(apply(rebase(scene, null, { matrix: jet.frame }).matrix, G.origin)),
-      least = (span[0] + span[1]) / 240 / (1 + (G.sgn * (x * x + y * y)) / 4);
+  const jets = jetsOf(scene, tc, radius).map((jet, rhythm) => {
+    const [x, y] = project(apply(homeOf(scene, jet.frame), G.origin));
+    const least = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
     const wide = clamp(least, jet.radius, 2.2 * jet.radius);
     return { ...jet, rhythm, radius: wide, push: speed ** 2 / (2 * jet.radius) };
   });
@@ -120,31 +121,31 @@ export function nozzles(scene, tc) {
   // there moves the clock or an ink, light it in their rhythm, without a push.
   const still = jets.filter(({ feature: { order, home } }) => {
     const depth = (wall) => Math.abs(dot(wall.normal, apply(home, G.origin)));
-    const here = tc.walls.filter((_, i) => depth(walls[i]) < 1e-6);
+    const here = tc.shifts.filter((_, i) => depth(walls[i]) < 1e-6);
     return isFinite(order) && !here.some(moves);
   });
   const lights = still.map((jet) => ({ ...jet, frame: jet.feature.home, radius: 1.1 * radius, push: 0 }));
   return [...jets, ...lights];
 }
 
-// Every copy of a jet within reach of the cell, as a place and a direction in
-// the disc, with the action of the walls on the way. No two stand in one place
-// but those of a light, which look nowhere, so that one of them is enough.
+// Every copy of a jet within reach of the cell, with a place and a direction in the
+// disc. No two stand in one place but those of a light, which look nowhere, so that
+// one of them is enough.
 export function copiesOf(scene, tc, { frame, radius }) {
-  const { G, walls, project } = scene,
-    reach = G.polar(4.5 * radius, 0)[0]; // where the shader stops, at d² = 20 r²
+  const { G, walls, project } = scene;
+  const reach = G.sine(4.5 * radius); // where the shader stops, at d² = 20 r²
   const point = (M) => apply(M, G.origin);
-  const copies = [rebase(scene, null, { matrix: frame }).matrix];
+  const copies = [homeOf(scene, frame)];
   for (const copy of copies)
-    for (const { matrix } of copies.length < 60 ? walls : []) {
-      const next = mul(matrix, copy);
+    for (const { inward } of copies.length < 60 ? walls : []) {
+      const next = mul(inward, copy);
       if (walls.some((w) => dot(w.normal, point(next)) > reach)) continue;
       if (!copies.some((M) => G.dist(point(M), point(next)) < radius / 2)) copies.push(next);
     }
   return copies.map((M) => {
-    const at = project(point(M)),
-      ahead = unit(minus(project(apply(M, G.polar(1e-3, 0))), at));
-    const { copy } = rebase(scene, tc, { matrix: M, copy: [0, 0, 1, 1] });
-    return { place: [...at, ...ahead], action: [...copy.slice(0, 3), G.hand(M)] };
+    const at = project(point(M));
+    const ahead = unit(minus(project(apply(M, G.polar(1e-3, 0))), at));
+    const { copy } = fold(scene, tc, { matrix: M, copy: identity });
+    return { place: [...at, ...ahead], copy: copy.with(3, G.hand(M)) };
   });
 }

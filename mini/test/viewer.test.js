@@ -1,69 +1,168 @@
+// viewer.js and its folder. A link, the view that it describes and what changes it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../build.mjs';
-import { catalog, famous } from '../catalog.js';
-import { surface } from '../surface.js';
-import { dot, apply } from '../math.js';
-import { decode, encode, update } from '../viewer/state.js';
+import { catalog } from '../catalog.js';
 import { prints } from '../prints.js';
-import { charts } from '../charts.js';
+import { viewer } from '../viewer.js';
+import { decode, encode, fullLink } from '../viewer/link.js';
+import { update } from '../viewer/state.js';
+import { close, load, stand } from './kit.js';
 
-test('the entire viewer is local, self-contained and within the line budget', async () => {
-  const { html, size, inputs } = await bundle();
-  assert.ok(
-    inputs.every((file) => !file.startsWith('/') && !file.includes('..') && !file.includes('node_modules')),
-  );
-  assert.ok(size.total < 10000, 'Orbiflow Mini stays small. Make room before you add more.');
-  assert.ok(html.includes(size.label));
-  assert.doesNotMatch(html, /<script[^>]+\bsrc=|<link[^>]+rel="stylesheet"|__SOURCE_SIZE__|__BUILD__/i);
-});
-
-test('the famous surfaces are in the catalog, each in the book of its geometry', () => {
-  const symbols = (kind) => famous[kind].flatMap(([, , lines]) => lines.match(/[^ /-]+/g));
-  for (const kind of ['E', 'S', 'H'])
-    for (const sig of symbols(kind)) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
-  const wallpapers = catalog.filter((sig) => surface(sig).kind === 'E');
-  assert.deepEqual(symbols('E').sort(), wallpapers.sort());
-  assert.equal(wallpapers.length, 17);
-});
-
-test('every menu surface can be encoded, revisited, and used with all four patterns', () => {
-  assert.equal(new Set(catalog).size, 126);
-  assert.equal(new Set(charts.map((c) => c.id)).size, 12);
-  assert.deepEqual(prints.map((p) => p.id).sort(), ['clocks', 'jets', 'pebbles', 'quotient']);
+test('every surface of the catalog can be linked, revisited and seen in every print and chart', () => {
   for (const sig of catalog) {
-    const state = update({}, decode('#k=' + sig), prints);
+    const state = load('#k=' + sig);
     const { scene } = state;
-    const address = encode(state);
-    const restored = update({}, decode(address), prints);
-    assert.deepEqual(restored.scene.walls, scene.walls, sig);
-    for (const { matrix, normal } of scene.walls) {
-      assert.ok(dot(normal, scene.center) < 0, sig);
-      assert.ok(apply(matrix, scene.center).every(Number.isFinite), sig);
-    }
+    assert.deepEqual(load(encode(state)).scene.walls, scene.walls, sig);
+    for (const { id } of state.charts) assert.equal(update(state, { chart: id }).chart.id, id);
     for (const print of prints) {
-      const next = update(state, { print: print.id }, prints);
-      assert.equal(next.field.id, print.id, sig);
+      const next = update(state, { print: print.id });
+      assert.equal(next.print.id, print.id, sig);
       assert.equal(next.scene, scene);
-      for (const values of Object.values(print.setup?.(scene, next.tc) ?? {}))
-        assert.ok([values].flat(Infinity).every(Number.isFinite), sig + ' ' + print.id);
-    }
-    for (const { id } of state.charts) {
-      const next = update(state, { chart: id }, prints);
-      assert.equal(next.projection.id, id);
+      const uniforms = Object.values(print.uniforms(scene, next.tc)).flat(Infinity);
+      assert.ok(uniforms.every(Number.isFinite), sig + ' ' + print.id);
     }
   }
 });
 
-test('invalid changes leave a valid view intact', () => {
-  const s = update({}, decode('#k=3333&chart=log&marks=1&paused=1'), prints);
-  const address = encode(s);
-  for (const patch of [{ sig: '3a3' }, { print: 'unknown' }, { chart: 'plane' }, { tc: 'garbled' }]) {
-    assert.throws(() => update(s, patch, prints));
-    assert.equal(encode(s), address);
-  }
-  assert.deepEqual(
-    update({}, decode('#k=o'), prints).places.map((p) => p.label),
-    ['o⁻', 'o⁺'],
+test('every setting of a view survives its link', () => {
+  const unusual = { print: 'clocks', chart: 'log', chartParam: 6.55, tc: 'c2.0.0.1', dir: 'mirror.1' };
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4, shutter: 35 });
+  const link = decode(encode(update(load('#k=*642'), unusual)));
+  for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
+  // The camera keeps its place in the pose, and a link of the full app has its own words for it.
+  const others = ['sig', 'tuned', 'pose', 'v', 'zoom', 'pan'];
+  assert.deepEqual(Object.keys(link).sort(), [...Object.keys(unusual), ...others].sort());
+});
+
+test('a camera and an assignment go round through the same link, and a usual value takes no room', () => {
+  const state = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
+  const { eye } = stand(state);
+  eye.turn([0.3, 0.2, 1], 1);
+  eye.expose(500, 1 / 60, () => 1);
+  const { matrix } = eye.pose();
+  const link = encode(state, eye.pose());
+  close(decode(link).pose.matrix, matrix, link);
+  assert.equal(encode(load(link), decode(link).pose), link);
+  assert.equal(load(link).tc.token, 't6.0.0.1');
+  assert.equal(encode(load('#k=o&rate=1&shutter=100&play=0')), '#k=o&print=jets&chart=plane');
+  // What is out of range is not taken.
+  const { rate, shutter, zoom, pan, pose } = decode('#k=o&rate=99&shutter=101&z=1e9&pan=1_x&camera=1_2');
+  assert.deepEqual([rate, shutter, zoom, pan, pose], [16, 100, undefined, undefined, undefined]);
+});
+
+test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {
+  const state = update(load('#k=*642&dir=mirror.1&chart=log&print=clocks&tc=c2.0.0.1'), { placeId: 'k1' });
+  const sphere = update(state, { sig: '532' });
+  assert.deepEqual([sphere.dir, sphere.placeId, sphere.place, sphere.tc.token], [null, null, undefined, '']);
+  assert.deepEqual([sphere.chart.id, sphere.print.id], ['globe', 'clocks']);
+  assert.equal(update(state, { sig: '*732' }).chart.id, 'log');
+  // What a link asks for has to be there.
+  assert.throws(() => load('#k=o&chart=band'), /View unavailable/);
+  assert.throws(() => load('#k=o&dir=orbit.2'), /No such trajectory/);
+});
+
+test('the full app gets the same view, in its own words, wherever this page stands', () => {
+  const state = load('#k=*642&shutter=35');
+  const pose = { ...stand(state).eye.pose(), zoom: 2, pan: [0.1, 0] };
+  const at = (href) => fullLink(state, pose, new URL(href));
+  const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
+  assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
+  assert.doesNotMatch(github, /camera|shutter/);
+  assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
+  assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
+});
+
+test('a reach follows the surface, until the user sets one', () => {
+  const reach = (state) => state.chart.setting.value;
+  const start = load('#k=*642&chart=log');
+  close(reach(start), 2);
+  close(reach(update(start, { sig: 'oo' })), 4.4);
+  close(reach(update(start, { sig: 'oooooo' })), 7.7);
+  const picked = update(start, { chartParam: 6.55 });
+  const away = update(picked, { chart: 'area' });
+  assert.doesNotMatch(encode(away), /reach=/);
+  const back = update(away, { sig: 'oo', chart: 'log' });
+  close(reach(back), 6.55);
+  close(reach(start), 2);
+  const reset = update(back, { chartParam: back.chart.setting.own });
+  assert.doesNotMatch(encode(reset), /reach=/);
+  close(reach(update(reset, { sig: '*642' })), 2);
+  close(reach(update(picked, decode('#k=*642&chart=log'))), 2);
+});
+
+// A viewer without a page. It notes what it tells the page.
+function open(hash, { configure = () => true } = {}) {
+  const told = [];
+  globalThis.location = { hash, search: '' };
+  globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
+  const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
+  const app = viewer(
+    canvas,
+    { configure },
+    {
+      rebuilt: () => told.push('rebuilt'),
+      changed: (complaint) => told.push(complaint),
+    },
   );
+  const complaint = app.open();
+  app.show();
+  let now = 1000;
+  const step = (ms) => app.step((now += ms), { at: now, dt: 1 / 60 }, () => 1);
+  return { app, complaint, told, step };
+}
+
+test('a change moves the link and the address, and one that fails moves nothing', () => {
+  const { app, told } = open('#k=*442&print=pebbles');
+  assert.match(location.hash, /k=\*442.*print=pebbles/);
+  app.change({ sig: '3333', chart: 'log' });
+  const link = app.link();
+  assert.equal(location.hash, link);
+  assert.match(link, /k=3333.*chart=log/);
+  const bad = [{ sig: '23' }, { print: 'none' }, { chart: 'plane' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
+  for (const patch of bad) {
+    assert.throws(() => app.change(patch));
+    assert.equal(app.link(), link);
+  }
+  assert.deepEqual(told, ['rebuilt', '', 'rebuilt', '']);
+});
+
+test('a graphics card that refuses a shader leaves the picture that it has', () => {
+  let works = true;
+  const configure = () => {
+    if (!works) throw Error('No shader.');
+    return true;
+  };
+  const { app } = open('#k=*442', { configure });
+  const link = app.link();
+  works = false;
+  assert.throws(() => app.change({ print: 'quotient' }), /No shader/);
+  assert.equal(app.state.print.id, 'jets');
+  assert.equal(app.link(), link);
+});
+
+test('an address that cannot be opened stays until something else is chosen', () => {
+  const bad = '#k=*442&tc=c2.1';
+  const { app, complaint, step } = open(bad);
+  assert.match(complaint, /different generator list.*Showing \*442/);
+  assert.equal(location.hash, bad);
+  step(10);
+  step(1000);
+  assert.equal(location.hash, bad);
+  app.change({ marks: true });
+  assert.equal(location.hash, app.link());
+  // A symbol that is none leads to the landing.
+  assert.match(open('#k=23').complaint, /constant-curvature.*Showing \*642/);
+});
+
+test('the address follows a hand once the view is at rest', () => {
+  const { app, step } = open('#k=*442');
+  const before = location.hash;
+  app.eye.shift(40, 0, 'drag');
+  assert.equal(step(10).action, 'drag');
+  app.told();
+  step(100);
+  assert.equal(location.hash, before);
+  step(300);
+  assert.notEqual(location.hash, before);
+  assert.equal(location.hash, app.link());
 });

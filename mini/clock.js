@@ -1,7 +1,7 @@
+// The clock of the pattern repeats after so many seconds. At pace 1 a turn or a slide
+// runs through its generator once in the same time. A link calls the pace its rate.
 import { clamp } from './math.js';
 
-// The pattern clock repeats after six seconds. At pace 1 a turn or a slide
-// runs through its generator once in the same time.
 export const PERIOD = 6;
 
 // Links keep two decimals of a pace, negative when it plays backwards. A

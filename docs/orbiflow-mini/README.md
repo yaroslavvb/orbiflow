@@ -33,7 +33,7 @@ Drag or scroll on a trackpad to pan. Pinch or use the wheel to zoom. Twist or us
 | [sources.js](sources.js) | `sources` → `sample` | Places the nozzles and wells once. Samples their colours, widths and impulses at a given time. |
 | [domain.js](domain.js) | `images`, `fold` | Reflects nearby jets across walls in JavaScript. Maps samples back inside the tile in the shader. |
 | [fluid.js](fluid.js) | `step` → `write` | Updates the velocity, pressure and dye fields. Exposes the dye texture to the display. |
-| [projection.js](projection.js) | `stir`, `jacobi`, `correct` | Defines the shader functions for stirring, pressure correction and dye transport shared with the generic viewer. |
+| [projection.js](projection.js) | `stir`, `jacobi`, `correct` | Defines the shader functions for stirring, pressure correction and dye transport. |
 | [gpu.js](gpu.js) | `field`, `pass` | Allocates textures and runs a fragment shader over a grid or the canvas. |
 | [gestures.js](gestures.js) | `gestures` → `apply` | Maps pointer, wheel and trackpad events to anchor positions, zoom and rotation. |
 | [camera.js](camera.js) | `move` → `exposure` | Turns gestures into a path of views. Each view has a centre, radius and transformation matrix. |
@@ -116,7 +116,7 @@ Changing the surface requires more than editing the corner orders. The placement
 
 ## What became smaller
 
-The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example uses ten JavaScript modules and specialises in the starting ∗642 view. The generic viewer imports `gestures.js`, `projection.js` and `gpu.js` directly.
+The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example uses ten JavaScript modules and specialises in the starting ∗642 view. The generic viewer has its own code in [`mini/`](../../mini/README.md) and imports nothing from here.
 
 - A fixed clock replaces refresh detection, input prediction and frame scheduling. A slow device can fall behind real time.
 - One velocity grid and one dye grid replace additional grids for deep zoom. You can zoom from 0.35× to 128×, with less detail at high magnification.

@@ -1,20 +1,20 @@
-// Only these two static pages can submit, and a replay, an override or
-// automation disqualifies the entire visit.
+// Where the report of a visit goes. Only the two pages below send one. A visit that a
+// program drives, or whose address asks for a replay or a test, sends nothing at all.
 const app = 'orbiflow-mini';
 const pages = {
   spacesheep: 'https://7af71966-39c9-4879-b3ff-f2dc1d227d9d.spacesheep.app/',
   'github-pages': `https://yaroslavvb.github.io/orbiflow/${app}/`,
 };
 const endpoint = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
-export const token = () =>
+export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, '0')).join('');
 
-// Short bursts of control changes are coalesced. A failed delivery
-// stays in memory with a bounded retry delay.
-export function transport({ env, allowed, customSend }) {
-  let queue = [],
-    timer,
-    delay = 1500;
+// Episodes that end within a second and a half go out together. One that does not
+// arrive is kept and sent again, each time later but within a minute.
+function transport(env, allowed) {
+  let queue = [];
+  let timer;
+  let delay = 1500;
   function schedule() {
     timer ??= setTimeout(flush, delay);
   }
@@ -23,10 +23,9 @@ export function transport({ env, allowed, customSend }) {
     timer = undefined;
     if (!allowed()) queue = [];
     while (queue.length) {
-      const episodes = queue.splice(0, 4),
-        body = JSON.stringify({ episodes });
-      if (customSend) customSend(endpoint, body);
-      else if (!leaving || !env.navigator.sendBeacon?.(endpoint, body))
+      const episodes = queue.splice(0, 4);
+      const body = JSON.stringify({ episodes });
+      if (!leaving || !env.navigator.sendBeacon?.(endpoint, body))
         env
           .fetch(endpoint, { method: 'POST', body, credentials: 'omit', keepalive: true })
           .then(({ status }) => {
@@ -48,18 +47,19 @@ export function transport({ env, allowed, customSend }) {
   return { send, flush: () => flush(true) };
 }
 
-export function destination(env, enabled, make = transport) {
-  const { location: loc = {}, navigator: nav } = env;
-  const host = Object.keys(pages).find((name) => loc.href?.startsWith(pages[name])) ?? 'local';
+export function destination(env) {
+  const { location: loc, navigator: nav } = env;
+  let allowed = true;
+  const host = Object.keys(pages).find((name) => loc.href.startsWith(pages[name])) ?? 'local';
   function check() {
-    const keys = [loc.search, loc.hash].flatMap((part) => [...new URLSearchParams(part?.slice(1)).keys()]);
-    if (nav?.webdriver || keys.some((key) => /^(lab|repro|skiplog)$/.test(key))) enabled = false;
-    return enabled;
+    const keys = [loc.search, loc.hash].flatMap((part) => [...new URLSearchParams(part.slice(1)).keys()]);
+    if (nav.webdriver || keys.some((key) => /^(lab|repro|skiplog)$/.test(key))) allowed = false;
+    return allowed;
   }
   const page = { app, host, producer: check() ? 'human' : 'agent' };
-  if (!enabled || host === 'local') return { page };
+  if (!allowed || host === 'local') return { page };
   page.origin = loc.origin;
-  page.deviceId = 'dev_' + token();
+  page.deviceId = 'dev_' + randomId();
   try {
     const { localStorage: storage } = env;
     if (storage.getItem('orbiflow.skipLog.disabled') === '1') return { page };
@@ -70,6 +70,6 @@ export function destination(env, enabled, make = transport) {
     /* blocked storage keeps an ephemeral id */
   }
   env.addEventListener('hashchange', check);
-  const { send, flush } = make({ env, allowed: () => enabled });
+  const { send, flush } = transport(env, () => allowed);
   return { page, flush, send: (entry) => check() && send(entry) };
 }

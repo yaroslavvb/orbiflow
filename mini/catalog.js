@@ -1,5 +1,5 @@
-// Public menu order. Symbols are the data. Every item takes the same
-// parser and geometry path as a signature typed in the search field.
+// The symbols of the whole catalog, in the order in which it shows them. Each is read
+// like one that somebody types.
 export const catalog = `
 *642 3333 *2223 *2222 *22222 *238 23i *23i 2222 oo *222 632 2*2 344 *732 442 o **
 *532 532 *432 432 *332 3*2 332 222 *225 * x 1 *33 *22 22 2*3 *223 223 *226 226
@@ -12,7 +12,7 @@ o33 o22 2223 22222 222222 *222222 2225 *2225 2233 *2233 23x xxx *22* 23* o**
   .trim()
   .split(/\s+/);
 
-// The famous ones, as in the short book of the full viewer. A group has a hue, a
+// The famous ones, as in the short book of the full app. A group has a hue, a
 // name and two lines of symbols, with a dash where a place stays free.
 export const famous = {
   E: [

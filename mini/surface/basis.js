@@ -1,6 +1,6 @@
-// A smaller generating set is offered only with a spelling for each
-// original generator. Translate both directions so a saved assignment
-// and every relation can be read in either set of coordinates.
+// Look for a smaller set of generators of the same group. It is offered only with a
+// spelling for each standard generator, so that an assignment and every relation can be
+// read in either set.
 import { I3, matDiff, mul } from '../math.js';
 import { describeIso } from '../motions.js';
 import { evaluator, letterName, reverse, substitute } from '../words.js';
@@ -17,13 +17,12 @@ const key = (M) => M.map((v) => Math.round(v * 1e5)).join();
 // the relations of the standard set.
 function spell(G, gens, targets) {
   const product = isometries(G, gens);
-  const letters = gens.flatMap(({ matrix }, i) => {
-    const back = G.inverse(matrix),
-      involution = matDiff(matrix, back) < 1e-7;
-    return [[i + 1, matrix], ...(involution ? [] : [[-i - 1, back]])];
-  });
-  const paths = [{ M: I3, word: [] }],
-    known = new Map([[key(I3), []]]);
+  const letters = gens.flatMap(({ matrix, what }, i) => [
+    [i + 1, matrix],
+    ...(what.order === 2 ? [] : [[-i - 1, G.inverse(matrix)]]),
+  ]);
+  const paths = [{ M: I3, word: [] }];
+  const known = new Map([[key(I3), []]]);
   function extend({ M, word }) {
     for (const [l, L] of letters) {
       const path = { M: mul(M, L), word: [...word, l] };
@@ -67,8 +66,8 @@ export function smallerBasis(G, { gens, relations }) {
   const parity = (word) => word.reduce((bits, l) => bits ^ (1 << (Math.abs(l) - 1)), 0);
   const span = (words, start) =>
     words.map(parity).reduce((s, v) => (s.includes(v) ? s : [...s, ...s.map((x) => x ^ v)]), start);
-  const product = isometries(G, gens),
-    even = span(relations, [0]);
+  const product = isometries(G, gens);
+  const even = span(relations, [0]);
   for (const words of candidates(gens)) {
     if (span(words, even).length < 2 ** gens.length) continue;
     const smaller = words.map((word, i) => {

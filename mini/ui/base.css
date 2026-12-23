@@ -1,0 +1,134 @@
+/* What every part of the page builds on. The style sheets of the parts come after it,
+   each beside its module.
+
+   A few colors, and three sizes that grow under a finger: a key of the
+   toolbar, a target in a card and a chip of Time + Color. */
+:root {
+  --ink: #ececf0;
+  --muted: #b4b4bd;
+  --line: #2f2f37;
+  --raised: #1e1e24;
+  --ground: #131317;
+  --accent: #3cb8ab;
+  --wash: #3cb8ab2e;
+  --warn: #ffb086;
+  --ring: inset 0 0 0 1.5px var(--accent);
+  --key: 42px;
+  --target: 34px;
+  --chip: 30px;
+  --right: max(8px, env(safe-area-inset-right));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+  color-scheme: dark;
+  accent-color: var(--accent);
+  @media (pointer: coarse) {
+    --key: 46px;
+    --target: 44px;
+    --chip: 36px;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: black;
+  color: var(--ink);
+  font:
+    14px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: none;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  cursor: grab;
+  &:active {
+    cursor: grabbing;
+  }
+}
+body > output:not(:empty) {
+  position: fixed;
+  inset: auto 1rem 4rem;
+  padding: 0.75rem;
+  background: #20161b;
+  color: white;
+  font: 15px system-ui;
+  overflow-wrap: anywhere;
+}
+
+/* A key looks the same everywhere. Where it stands gives it a size, and any
+   face it has there wins over the one under a pointer. */
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  &:is([aria-pressed='true'], [aria-expanded='true'], [aria-checked='true']) {
+    background: var(--wash);
+    color: var(--ink);
+    box-shadow: var(--ring);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.48;
+  }
+  @media (hover: hover) {
+    &:enabled:hover {
+      color: var(--ink);
+    }
+    &:where(:enabled:hover) {
+      background: var(--raised);
+    }
+  }
+}
+:is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+svg {
+  flex-shrink: 0;
+}
+
+/* A group of keys. The arrows move inside it. */
+.keys {
+  display: flex;
+  gap: 4px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Takes the room its neighbors leave. */
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+/* What only names or measures something else. */
+.muted {
+  color: var(--muted);
+}
+/* The name of a place or a motion, with the mark of its feature. */
+.name-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

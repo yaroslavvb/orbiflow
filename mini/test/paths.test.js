@@ -1,0 +1,84 @@
+// surface/paths.js, surface/places.js and names.js. What a camera can follow and stand
+// at, and what it is called.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { catalog } from '../catalog.js';
+import { PERIOD } from '../clock.js';
+import { I3, apply, det, dot, mul } from '../math.js';
+import { motionTitle, namesOf, placeName } from '../names.js';
+import { surface } from '../surface.js';
+import { close, same } from './kit.js';
+
+test('each generator has a path that runs through it once in a period', () => {
+  for (const sig of catalog) {
+    const { G, generators, paths, walls } = surface(sig);
+    assert.equal(new Set(paths.map((p) => p.id)).size, paths.length);
+    for (const [i, { name, what, matrix }] of generators.entries()) {
+      const path = paths.find((p) => p.generator === i);
+      assert.ok(path, sig + ' ' + name);
+      if (!what.flip) close(path.motion(PERIOD), matrix, sig + ' ' + name, 1e-6);
+      if (what.type !== 'mirror') continue;
+      const q = apply(path.motion(0.5), path.center);
+      assert.ok(!same(q, path.center, 1e-6) && same(apply(matrix, q), q, 1e-6), sig);
+    }
+    for (const { id, frame, center, motion } of paths) {
+      const label = sig + ' ' + id;
+      close([det(frame), ...apply(frame, G.origin)], [1, ...center], label, 1e-6);
+      assert.ok(same(motion(0), I3, 1e-6) && !same(motion(0.5), I3, 1e-6), label);
+      close(mul(motion(0.25), motion(0.25)), motion(0.5), label, 1e-6);
+      if (!id.startsWith('orbit.')) continue;
+      close(apply(motion(0.5), center), center, label, 1e-6);
+      const inside = walls.every((w) => dot(w.normal, center) <= 1e-5);
+      assert.ok(inside, label);
+    }
+  }
+});
+
+test('named paths centre on their features and distinguish repeated orders', () => {
+  for (const [sig, ids] of Object.entries({
+    '*642': ['orbit.6', 'orbit.4', 'orbit.2', 'mirror.0', 'mirror.1', 'mirror.2'],
+    733: ['orbit.7', 'orbit.3.0', 'orbit.3.1'],
+    '*iii': ['horo.0', 'horo.1', 'horo.2'],
+    '**': ['mirror.0', 'mirror.1', 'slide'],
+    oo: ['handle.0', 'handle.1'],
+  })) {
+    const { paths, vertices } = surface(sig);
+    const known = paths.map((p) => p.id);
+    for (const id of ids) assert.ok(known.includes(id), sig + ' ' + id);
+    if (sig !== '*642') continue;
+    for (const { id, center } of paths.filter((p) => p.id.startsWith('orbit.')))
+      assert.ok(
+        vertices.some((v) => same(center, v, 1e-6)),
+        id,
+      );
+  }
+});
+
+test('a motion is named after the places that it keeps, and no two have one name', () => {
+  for (const [sig, labels, first] of [
+    ['*642', '∗6–∗4 ∗6–∗2 ∗4–∗2', 'mirror'],
+    ['632', 'P6 Q3', '6-fold rotation'],
+    ['22x', 'Q2 ×', '2-fold rotation'],
+    ['o', 'o o′', 'translation'],
+    ['**', '∗₂ ∗₁ Slide', 'mirror'],
+  ]) {
+    const scene = surface(sig);
+    const names = namesOf(scene, scene.generators).map((name) => name.label);
+    assert.equal(names.join(' '), labels);
+    assert.equal(motionTitle(scene.generators[0].what), first);
+  }
+  assert.deepEqual(
+    surface('o').places.map((p) => p.label),
+    ['o⁻', 'o⁺'],
+  );
+  for (const sig of catalog) {
+    const scene = surface(sig);
+    for (const { gens } of scene.group.sets) {
+      const names = namesOf(scene, gens);
+      for (const { label, parts } of names) assert.equal(parts.map((p) => p.text).join(''), label);
+      const labels = new Set(names.map((name) => name.label));
+      assert.equal(labels.size, gens.length, sig + ' ' + [...labels]);
+    }
+    assert.equal(new Set(scene.places.map((p) => placeName(p).label)).size, scene.places.length, sig);
+  }
+});

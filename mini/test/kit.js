@@ -1,0 +1,123 @@
+// What the tests share. A view comes from a link, as on the page. Under it stand a
+// canvas and a hand, or a graphics card that only notes what it is asked to do.
+import assert from 'node:assert/strict';
+import { camera } from '../camera.js';
+import { compute } from '../compute.js';
+import { input } from '../input.js';
+import { account } from '../meter/skips.js';
+import { telemetry } from '../meter/telemetry.js';
+import { decode } from '../viewer/link.js';
+import { update } from '../viewer/state.js';
+
+// In CSS pixels, the laptop first. They are those of tools/lib/devices.mjs.
+export const screens = [
+  { width: 1705, height: 1082 },
+  { width: 1376, height: 894 },
+  { width: 1376, height: 900 },
+  { width: 443, height: 771 },
+  { width: 448, height: 875 },
+];
+export const example = { H: '*642', E: 'o', S: '*532' };
+export const load = (hash) => update({}, decode(hash));
+
+// Numbers and lists of them agree when they differ by a small part of their size.
+export const same = (a, b, error = 1e-8) =>
+  [a].flat().every((x, i) => Math.abs(x - [b].flat()[i]) <= error * (1 + Math.abs(x)));
+export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `${label} ${a} ≠ ${b}`);
+
+// Numbers at random that are the same in every run.
+export function dice(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+// The camera and the hand on a canvas. Time goes on by whole pictures, 60 a second.
+export function stand(state, { width, height } = screens[0]) {
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: width,
+    clientHeight: height,
+    getBoundingClientRect: () => ({ left: 10, top: 20 }),
+  });
+  const eye = camera(canvas, state, () => {});
+  const hand = input(canvas, state, eye);
+  eye.reset();
+  let now = 100;
+  function step(n = 1) {
+    while (n--) {
+      now += 1000 / 60;
+      eye.expose(now, 1 / 60, () => 6, { navigating: hand.step(now, 1 / 60) });
+    }
+  }
+  // An event at the middle of the canvas, or at so many pixels from it.
+  function send(type, { at: [x, y] = [0, 0], ...details } = {}) {
+    const event = Object.assign(new Event(type), { deltaX: 0, deltaY: 0, deltaMode: 0, ...details });
+    Object.assign(event, { clientX: 10 + width / 2 + x, clientY: 20 + height / 2 + y });
+    Object.defineProperty(event, 'timeStamp', { value: now });
+    canvas.dispatchEvent(event);
+  }
+  return { eye, step, send };
+}
+
+// The Jets of a link on a card that draws nothing. It tells of every pass by its
+// target and its inputs, and knows the constants of all and how many fields are in use.
+export function jets(hash, { seen = () => {}, run = compute() } = {}) {
+  const { scene, print, tc } = load(hash);
+  let live = 0;
+  const uniforms = {};
+  const gpu = {
+    field: (width, height, options) => (live++, { width, height, ...options, release: () => live-- }),
+    mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
+    pass(code, constants) {
+      Object.assign(uniforms, constants);
+      return (target, inputs) => seen(target, inputs);
+    },
+  };
+  const { advance } = print.create(gpu, scene, run, tc);
+  // One picture, with the cell so many pixels long.
+  const draw = ({ delta = 1 / 60, paused = false, pixels = 300 } = {}) =>
+    advance({ delta, view: { paused }, scale: pixels / Math.max(...scene.span) });
+  return { draw, scene, tc, uniforms, live: () => live };
+}
+
+export const github = 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/';
+export const space = 'https://7af71966-39c9-4879-b3ff-f2dc1d227d9d.spacesheep.app/';
+export const tick = 1000 / 60;
+// The record of one moving picture, as the page hands it to the account.
+export function record(id, now, hz = 60) {
+  return {
+    id,
+    now,
+    active: true,
+    action: 'pan',
+    beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60, refresh: Math.round((now * hz) / 1000) },
+    gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 },
+    cpuMs: 4,
+    work: { ms: 9, done: now + 9 },
+    step: 8,
+    exposure: { instants: 2, pixels: 8 },
+    view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
+  };
+}
+
+// A visit on a wire in memory.
+export function visit(url, { webdriver = false, disabled = false, status = () => 200 } = {}) {
+  const wire = [];
+  const env = Object.assign(new EventTarget(), {
+    fetch: async (_, { body }) => (wire.push(body), { status: status(wire.length) }),
+    location: new URL(url),
+    navigator: { webdriver },
+  });
+  if (disabled) env.localStorage = { getItem: (key) => (key === 'orbiflow.skipLog.disabled' ? '1' : null) };
+  const log = telemetry('12345678', env);
+  // The account judges each picture and passes it on, as on the page. The
+  // graphics card answers for one when the next is drawn.
+  const { drawn, handed, rest } = account(false, log.record);
+  let last;
+  function take(picture, ms = 0.5) {
+    if (last) last.work.answered = true;
+    drawn((last = picture));
+    handed(picture.beat, ms);
+    return picture;
+  }
+  const close = (reason) => (rest(), log.close(reason));
+  return { ...log, record: take, close, wire, env };
+}

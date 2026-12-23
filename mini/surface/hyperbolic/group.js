@@ -1,7 +1,7 @@
-// Generators of the group come straight from the gluing graph. Taking a
-// step and undoing the chosen route to its destination is a based loop.
-// The two sheets of a piece are distinct graph vertices, even for one
-// pair of pants. A final reflection accounts for a doubled boundary.
+// From the glued pieces to the faces of the cell. A generator of the group is a loop in
+// the gluing graph, which goes out by one route and comes back by the chosen one. The
+// two sheets of a piece are two vertices of that graph, even for one pair of pants. A
+// final reflection accounts for a doubled boundary.
 import { apply, flip, minus, sum, times } from '../../math.js';
 import { innermost } from './pieces.js';
 import { H, inverse, product, regular } from './plane.js';
@@ -31,15 +31,15 @@ export const beside = ({ piece, hand, map }) =>
 
 // Choose nearby lifts first to avoid cancellations along long cuffs.
 export function loops(base, doubled) {
-  const lifts = new Map(),
-    copies = [base],
-    group = [];
+  const lifts = new Map();
+  const copies = [base];
+  const group = [];
   const height = ({ piece, map }) => apply(map, piece.center)[2];
   while (copies.length) {
-    const copy = copies.pop(),
-      { piece, hand, map } = copy;
-    const sheet = piece[hand],
-      first = lifts.get(sheet);
+    const copy = copies.pop();
+    const { piece, hand, map } = copy;
+    const sheet = piece[hand];
+    const first = lifts.get(sheet);
     if (first) {
       group.push(product(map, inverse(first)));
       continue;
@@ -56,9 +56,9 @@ export function loops(base, doubled) {
   return group;
 }
 
-// In Klein coordinates the bisector between O and gO is a chord
-// ux+vy=r. Keep its exact interval in the unit disc, including cusps.
-function bisector(matrix) {
+// The wall between O and gO is a chord ux+vy=r of the Klein disc. Keep its
+// exact interval there, including cusps.
+function chord(matrix) {
   const m = regular(matrix);
   const s = Math.hypot(m[2], m[5]);
   return { m, u: m[2] / s, v: m[5] / s, r: s / (1 + m[8]) };
@@ -66,8 +66,8 @@ function bisector(matrix) {
 
 function visible(line, others) {
   const { u, v, r } = line;
-  let hi = Math.sqrt(2 / (1 + line.m[8])),
-    lo = -hi;
+  let hi = Math.sqrt(2 / (1 + line.m[8]));
+  let lo = -hi;
   for (const side of others) {
     if (side === line) continue;
     const slope = u * side.v - v * side.u;
@@ -94,33 +94,27 @@ function refine(current, candidates) {
     // Discard numerical residues of relations before dividing by the
     // displacement. This cut-off also bounds the smallest resolvable cell.
     if (!(m[8] > 1 + 1e-6)) continue;
-    const line = bisector(m);
+    const line = chord(m);
     if (!lines.some(same(line)) && visible(line, lines)) lines.push(line);
   }
   const boundary = lines.filter((line) => visible(line, lines));
   // A side and its mate are required together, even when a near-zero
   // overlap made just one of them survive the visibility tolerance.
   for (const line of boundary.slice()) {
-    const mate = bisector(inverse(line.m));
+    const mate = chord(inverse(line.m));
     if (!boundary.some(same(mate))) boundary.push(mate);
   }
   return boundary;
 }
 
-// Descend to the image whose origin is nearest the basepoint.
-export function fold(matrix, faces) {
+// Bring a frame to its image nearest the basepoint. A saved view can be 40 away, and
+// there the fold of the camera has lost its digits.
+export function descend(matrix, faces) {
   for (let steps = 0; steps < 256; steps++) {
-    let z = matrix[8],
-      best;
-    for (const m of faces) {
-      const d = m[8] * matrix[8] - m[2] * matrix[2] - m[5] * matrix[5];
-      if (d < z) {
-        best = m;
-        z = d;
-      }
-    }
-    if (z >= matrix[8] * (1 - 1e-9)) return regular(matrix);
-    matrix = product(inverse(best), matrix);
+    const heights = faces.map((m) => m[8] * matrix[8] - m[2] * matrix[2] - m[5] * matrix[5]);
+    const lowest = Math.min(...heights);
+    if (lowest >= matrix[8] * (1 - 1e-9)) return regular(matrix);
+    matrix = product(inverse(faces[heights.indexOf(lowest)]), matrix);
   }
   throw Error('Could not locate this view in the hyperbolic cell.');
 }
@@ -134,7 +128,7 @@ export function dirichlet(group) {
   for (let pass = 0; pass < 40; pass++) {
     if (!sides.length || sides.length > 256) break;
     const faces = sides.map((s) => s.m);
-    const remainders = group.map((g) => fold(g, faces));
+    const remainders = group.map((g) => descend(g, faces));
     const products = faces.flatMap((a) => faces.map((b) => product(a, b)));
     const next = refine(sides, [...remainders, ...products]);
     if (sides.length === next.length && next.every((s) => sides.some(same(s))))

@@ -7,69 +7,93 @@
 //
 // A refresh at which a picture was due and the old one stayed is lost. A skip
 // is as many lost refreshes as one picture stands for, and it counts as soon
-// as the first of them is lost. The rate is what is left of the last second.
+// as the first of them is lost. The fps are the pictures that the last second had.
 // Two numbers from one account cannot disagree.
 import { total } from '../math.js';
 
 const grace = 3; // the first steps of a motion are in neither number
 const tolerance = 0.32; // of a picture's time, by which the browser may have it late
 
-export function account(ahead, book) {
-  // The frame that takes a picture is its own, or the next if drawn ahead.
-  const next = ahead ? 1 : 0;
-  let waiting = [],
-    gaps = [],
-    told = [], // what the screen left out, by those who can see it
-    began = 0,
-    moved = 0,
-    before,
-    still = 0,
-    age = 0,
-    skips = 0,
-    unseen = 0, // those that only the screen could tell
-    room = 0, // what the newest skip still takes before another begins
-    opened = 0;
+// When a picture was due, how much later it can have come, in refreshes, and who
+// held it up. It came at the refresh after the frame that took it, if the card was
+// done by then. Nobody sees a delay inside a picture's own time, and a stall counts
+// for a second at most. At 60 Hz count in halves, for a panel may run at twice the
+// rate that the browser tells.
+function arrival({ now, beat, taken, work }, next) {
+  const { refresh, div, hz, nominalMs } = beat;
+  const parts = hz > 80 ? 1 : 2; // of a refresh
+  const after = (ms) => Math.ceil((parts * ms) / nominalMs) / parts;
+  const due = refresh + Math.max(div, next + 1);
+  const had = taken.refresh + 1 + Math.max(0, after(taken.ms - tolerance * div * nominalMs));
+  const done = work.done ? refresh + after(work.done - now) : (work.busy ?? refresh) + 1;
+  // After a long script the card is late too, and not to blame.
+  const slow = done > had && !(work.start - now > work.done - work.start);
+  return {
+    due,
+    over: Math.min(Math.max(due, had, done), refresh + hz) - due,
+    by: slow ? 'gpu' : 'handover',
+  };
+}
 
-  // The refresh at which a picture can have come. It is the one after the
-  // frame that took it, if the card was done by then. Nobody sees a delay
-  // inside a picture's own time, and a stall counts for a second at most. At
-  // 60 Hz count in halves, for a panel may run at twice the rate that the
-  // browser tells.
-  function judge(frame) {
-    const { now, beat, active, taken, work } = frame,
-      { refresh, div, hz, nominalMs } = beat,
-      parts = hz > 80 ? 1 : 2; // of a refresh
-    const after = (ms) => Math.ceil((parts * ms) / nominalMs) / parts;
-    const usual = refresh + Math.max(div, next + 1),
-      had = taken.refresh + 1 + Math.max(0, after(taken.ms - tolerance * div * nominalMs)),
-      done = work.done ? refresh + after(work.done - now) : (work.busy ?? refresh) + 1,
-      over = Math.min(Math.max(usual, had, done), refresh + hz) - usual;
+// How long each picture stood while something moved, and what was lost meanwhile.
+function motion() {
+  let before;
+  let still = 0;
+  let age = 0;
+  let began = 0;
+  let moved = 0;
+  let told = []; // what the screen left out, by those who can see it
+
+  // Their word comes up to a third of a second later. It counts if a picture of the
+  // motion was due at that moment.
+  function leftOut(slack) {
+    const out = told.filter((t) => t.at > began && t.at < moved + slack);
+    told = [];
+    return total(out.map((t) => t.refreshes));
+  }
+
+  function follow({ now, beat, active }, { due, over, by }) {
+    const { div, hz, nominalMs } = beat;
     // Nobody sees a still picture come late, but it can hold up the next one.
-    const behind = active ? over : Math.min(over, before?.behind ?? 0),
-      at = usual + behind;
+    const behind = active ? over : Math.min(over, before?.behind ?? 0);
+    const at = due + behind;
 
     // A slow hand leaves some pictures still. Only a longer stop ends a motion.
     still = active ? 0 : still + 1;
     const moving = still < 6 && before?.hz === hz;
     age = moving ? age + 1 : 0;
-    const ms = moving ? now - before.now : 0,
-      ticks = moving ? at - before.at : -1, // that the picture before stood
-      late = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
-    // The screen's own word comes up to a third of a second later. It counts if
-    // a picture of the motion was due at that moment.
     if (active) {
       if (age <= grace) began = now;
       moved = now;
     }
-    const out = told.filter((t) => t.at > began && t.at < moved + 3 * div * nominalMs),
-      lost = late + total(out.map((t) => t.refreshes)) / div;
-    told = [];
-    // After a long script the card is late too, and not to blame.
-    const slow = done > had && !(work.start - now > work.done - work.start),
-      page = behind > before?.behind ? (slow ? 'gpu' : 'handover') : 'clock',
-      cause = lost && (late ? page : 'screen');
+    const ms = moving ? now - before.now : 0;
+    const ticks = moving ? at - before.at : -1; // that the picture before stood
+    const late = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
+    const lost = late + leftOut(3 * div * nominalMs) / div;
+    const page = behind > before?.behind ? by : 'clock';
     before = still < 6 && { now, hz, at, behind };
+    return { ms, ticks, lost, cause: lost && (late ? page : 'screen'), idle: !before };
+  }
+  const missed = (at, refreshes) => told.push({ at, refreshes });
+  // The next picture is not late, whatever held it up.
+  function rest() {
+    before = null;
+  }
+  return { follow, missed, rest };
+}
 
+// The numbers of the status line, from what each picture lost.
+function ledger() {
+  let gaps, skips, unseen, room, opened;
+  function clear() {
+    gaps = [];
+    skips = 0;
+    unseen = 0; // those that only the screen could tell
+    room = 0; // what the newest skip still takes before another begins
+    opened = 0;
+  }
+  clear();
+  function enter({ now, beat }, { lost, cause, idle }) {
     if (now - opened > 1000) room = 0;
     const begun = Math.max(0, Math.ceil(lost - room - 1e-6)); // skips
     if (begun) opened = now;
@@ -77,21 +101,30 @@ export function account(ahead, book) {
     if (cause === 'screen') unseen += begun;
     room += begun - lost;
     gaps = [...gaps, { now, lost }].filter((gap) => gap.lost && now - gap.now < 1000);
-    const left = beat.drawHz - total(gaps.map((gap) => gap.lost)),
-      fps = before ? Math.max(0, Math.floor(left + 0.02)) : null;
-    book(Object.assign(frame, { ms, ticks, lost, cause, begun, skips, unseen, fps }));
+    const left = beat.drawHz - total(gaps.map((gap) => gap.lost));
+    return { begun, skips, unseen, fps: idle ? null : Math.max(0, Math.floor(left + 0.02)) };
   }
+  return { enter, clear };
+}
+
+export function account(ahead, book) {
+  // The frame that takes a picture is its own, or the next if drawn ahead.
+  const next = ahead ? 1 : 0;
+  const { follow, missed, rest: stop } = motion();
+  const { enter, clear } = ledger();
+  let waiting = [];
 
   // Judge the pictures in turn, each once the card has answered for it.
   function settle(all) {
     while (waiting.length && (all || waiting[0].work.answered || waiting.length > 8)) {
-      const frame = waiting.shift();
-      frame.taken ??= { refresh: frame.beat.refresh + next, ms: 0 };
-      judge(frame);
+      const picture = waiting.shift();
+      picture.taken ??= { refresh: picture.beat.refresh + next, ms: 0 };
+      const { idle, ...stood } = follow(picture, arrival(picture, next));
+      book(Object.assign(picture, stood, enter(picture, { idle, ...stood })));
     }
   }
-  function picture(frame) {
-    waiting.push(frame);
+  function drawn(picture) {
+    waiting.push(picture);
     settle();
   }
   // Told in every frame of the browser. The first one after a picture took it.
@@ -99,16 +132,10 @@ export function account(ahead, book) {
     const newest = waiting.at(-1);
     if (newest) newest.taken ??= { refresh, ms };
   }
-  // The page was hidden or built another picture. The next one is not late.
+  // The page was hidden, built new shaders or is solving. The next one is not late.
   function rest() {
     settle(true);
-    before = null;
+    stop();
   }
-  // Count from zero again.
-  function clear() {
-    gaps = [];
-    skips = unseen = room = 0;
-  }
-  const missed = (at, refreshes) => told.push({ at, refreshes });
-  return { picture, handed, missed, rest, clear };
+  return { drawn, handed, missed, rest, clear };
 }

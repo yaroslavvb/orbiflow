@@ -1,18 +1,18 @@
-// Peirce's square in units of one quarter-period. With modulus 1/√2 the
-// Jacobi nome is exp(-π). Six odd harmonics give cn and sn on a real
-// axis to better than float precision. Normalizing the pair cancels the
-// common Fourier coefficient, so no elliptic integral is needed at runtime.
+// Peirce's map from a square to the sphere, and back, in units of one quarter-period.
+// With modulus 1/√2 the Jacobi nome is exp(-π). Six odd harmonics give cn and sn on a
+// real axis to better than float precision. Normalizing the pair cancels the common
+// Fourier coefficient, so no elliptic integral is needed at runtime.
 const nome = Math.exp(-Math.PI);
 const harmonics = Array.from({ length: 6 }, (_, i) => {
-  const w = nome ** i,
-    p = nome * w * w;
+  const w = nome ** i;
+  const p = nome * w * w;
   return [w / (1 + p), w / (1 - p)];
 });
 
 function jacobi(t) {
   const a = (Math.PI * t) / 2;
-  let c = 0,
-    s = 0;
+  let c = 0;
+  let s = 0;
   harmonics.forEach(([u, v], i) => {
     c += u * Math.cos((2 * i + 1) * a);
     s += v * Math.sin((2 * i + 1) * a);
@@ -24,8 +24,8 @@ function jacobi(t) {
 // Stereographic projection of cn(K(1-x-iy)). Combining the complex
 // addition law with the projection cancels the poles at the four corners.
 export function toSphere([x, y]) {
-  const [u, s] = jacobi(1 - x),
-    [v, t] = jacobi(y);
+  const [u, s] = jacobi(1 - x);
+  const [v, t] = jacobi(y);
   const d = 1 + u * u * v * v;
   return [(2 * u * v) / d, (s * t * Math.sqrt((1 + u * u) * (1 + v * v))) / d, (v * v - u * u) / d];
 }

@@ -1,5 +1,5 @@
-// Conway notation. The defect contributed by a cone is 1−1/n, half
-// as much at a mirror corner. A cusp is the n → infinity limit.
+// Read a symbol in Conway's notation and add up its cost, which tells the geometry. A
+// cone costs 1−1/n and a mirror corner half as much. A cusp is the n → infinity limit.
 function ordersOf(s) {
   const pieces = /[.,]/.test(s) ? s.split(/[.,]/) : s.match(/\(\d+\)|./g) || [];
   return pieces.map((piece) => {
@@ -26,42 +26,37 @@ export function parseSignature(text) {
   if (/[.•·]$/.test(s)) throw Error('Rosettes are available in the full Orbiflow viewer.');
   if (s === '*238c') throw Error('Special colorings are available in the full Orbiflow viewer.');
   const count = (letter) => s.split(letter).length - 1;
-  const handles = count('o'),
-    cross = count('x'),
-    funnels = count('f');
+  const handles = count('o');
+  const cross = count('x');
+  const funnels = count('f');
   const [prefix, ...chunks] = s.replace(/[ox]/g, '').split('*');
   const orders = ordersOf(s === '1' ? '' : prefix.replaceAll('f', ''));
   const interrupted = s.includes('_');
   if (interrupted && (!chunks.length || chunks.slice(0, -1).some((t) => !t.endsWith('_'))))
     throw Error('Separate mirror segments with | followed by *.');
-  const segments = chunks.map((t) => ordersOf(interrupted ? t.replace(/_$/, '') : t));
-  const halfFunnelLayout = interrupted ? segments : [],
-    halfFunnels = halfFunnelLayout.length;
-  const mirrors = interrupted ? [segments.flat()] : segments;
+  const segments = chunks.map((t) => ordersOf(t.replace(/_$/, '')));
+  const corners = segments.flat();
+  const mirrors = interrupted ? 1 : segments.length;
+  const halfFunnels = interrupted ? segments.length : 0;
   const spell = (word) =>
     'o'.repeat(handles) +
       word(orders) +
       'f'.repeat(funnels) +
       segments.map((m) => '*' + word(m)).join(interrupted ? '_' : '') +
       'x'.repeat(cross) || '1';
-  const sig = spell(token),
-    type = spell((ns) => 'n'.repeat(ns.length));
+  const sig = spell(token);
+  const type = spell((ns) => 'n'.repeat(ns.length));
   const cost =
-    2 * handles +
-    cross +
-    funnels +
-    halfFunnels / 2 +
-    defect(orders) +
-    mirrors.reduce((v, m) => v + 1 + defect(m) / 2, 0);
+    2 * handles + cross + funnels + mirrors + halfFunnels / 2 + defect(orders) + defect(corners) / 2;
   const kind = !funnels && Math.abs(cost - 2) < 1e-10 ? 'E' : cost < 2 ? 'S' : 'H';
   if (kind !== 'H' && (halfFunnels || funnels)) throw Error('Funnels require a hyperbolic surface.');
-  // Exactly 24 symbols cost two: the seventeen wallpaper groups and, with
-  // an infinite order among them, the seven friezes.
-  const points = [orders, mirrors].flat(2);
+  // Without funnels exactly 24 symbols cost two, the seventeen wallpaper groups and,
+  // with an infinite order among them, the seven friezes.
+  const points = [...orders, ...corners];
   if (kind === 'E' && points.includes(Infinity))
     throw Error('Friezes are available in the full Orbiflow viewer.');
   // A sphere or a disc cannot have one special point, or two unequal ones.
   if (kind === 'S' && /^\*?nn?$/.test(type) && points[0] !== points[1])
     throw Error('This orbifold has no constant-curvature tiling.');
-  return { sig, type, kind, cost, orders, mirrors, cross, handles, funnels, halfFunnels, halfFunnelLayout };
+  return { sig, type, kind, cost, orders, corners, segments, mirrors, handles, cross, funnels, halfFunnels };
 }

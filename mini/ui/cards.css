@@ -1,0 +1,200 @@
+/* A card scrolls as a whole, rather than a list within it, so a single swipe
+   reaches every choice. */
+.card {
+  --ring: none;
+  top: var(--top);
+  max-height: calc(100dvh - var(--top) - var(--bottom));
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 10px 32px #0005;
+  @media (max-width: 350px) {
+    padding-inline: 8px;
+  }
+  h2 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-bottom: 8px;
+    padding: 6px 0;
+    background: var(--ground);
+    font-size: 15px;
+    font-weight: 620;
+    touch-action: pan-y;
+  }
+  button {
+    min-height: var(--target);
+    padding: 3px 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--raised);
+    &:is([aria-pressed='true'], [aria-checked='true']) {
+      background: var(--wash);
+      border-color: var(--accent);
+    }
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--accent);
+      }
+    }
+  }
+  #close {
+    width: var(--target);
+    background: none;
+  }
+  :focus-visible {
+    outline-offset: 1px;
+  }
+}
+.caption {
+  font-size: 13px;
+  font-weight: 520;
+}
+
+/* A slider with its name and its value, and the keys for its stops. */
+.slider {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  input {
+    width: 100%;
+    height: var(--target);
+    margin: 0;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .detent {
+    background: linear-gradient(var(--muted), var(--muted)) var(--detent) 87% / 1px 5px no-repeat;
+  }
+  output {
+    font-size: 13px;
+    text-align: right;
+  }
+}
+.stops button {
+  flex: 1;
+  padding-inline: 1px;
+  font-size: 13px;
+}
+#pace-stops {
+  @media (pointer: coarse) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.options {
+  flex-wrap: wrap;
+  button {
+    @media (max-width: 350px) {
+      padding-inline: 4px;
+    }
+  }
+}
+#charts button {
+  flex: 1;
+  min-width: 28px;
+  padding-inline: 1px;
+  @media (pointer: coarse) {
+    min-width: 22%;
+  }
+}
+
+.view-settings {
+  display: grid;
+  gap: 4px;
+  .side-by-side {
+    border-top: 1px solid var(--line);
+    padding-top: 9px;
+  }
+}
+.heading {
+  justify-content: space-between;
+  padding: 10px 0;
+}
+#reverse {
+  padding-inline: 12px;
+}
+/* A dial, and the options beside it. */
+.side-by-side {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  @media (max-width: 350px) {
+    gap: 8px;
+  }
+  .caption {
+    display: block;
+    margin-bottom: 7px;
+  }
+}
+.dial-box {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  output {
+    font-size: 12px;
+  }
+}
+.dial {
+  position: relative;
+  width: clamp(78px, 24vw, 96px);
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+  cursor: crosshair;
+  touch-action: none;
+}
+.dial-hand,
+.dial-tick {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 50%;
+  width: 50%;
+  height: 2px;
+  transform-origin: left center;
+  pointer-events: none;
+}
+.dial-tick::after {
+  content: '';
+  display: block;
+  width: 12%;
+  height: 2px;
+  margin-left: 85%;
+  background: #7c7c87;
+  border-radius: 2px;
+}
+.dial-hand {
+  width: 37%;
+  background: currentColor;
+  border-radius: 2px;
+  color: var(--accent);
+  transform: rotate(var(--angle));
+  .inherited > & {
+    color: var(--muted);
+  }
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+  }
+  &::before {
+    left: -4px;
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  &::after {
+    right: 0;
+    width: 6px;
+    height: 6px;
+    border: solid;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
+}

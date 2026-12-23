@@ -1,13 +1,22 @@
-// The record of one picture, begun before any work is submitted. The renderer
-// adds its dimensions and the work of the graphics card, and the account how
-// long the picture before it stood and what was lost.
-export function frame(state, shot, { hash, zoom, ...tick }) {
-  const { field, scene, marks, chart, paused, playing } = state;
+// The record of one picture. It goes from hand to hand, and each adds its part:
+//   viewer.js    id, now, beat, delta, time and action, its moment and what moved
+//   camera.js    views, smear, scale and size, for the shader, step, how many pixels it
+//                went, and exposure, its instants and the length of its blur in pixels
+//   here         uniforms, what the shader reads of the state, view, and whether it is
+//                active, with something that moves
+//   render.js    gpu, its sizes, solved, how far a solve is, and work, with its start.
+//                When the graphics card answers the stopwatch adds ms and done, or else
+//                busy, the last refresh at which it still ran
+//   main.js      cpuMs, and watched, whether the screen has a word too
+//   skips.js     taken, when the browser had it, ms and ticks, how long the one before
+//                stood, lost, cause, begun, skips, unseen and fps
+export function pictureOf(state, shot, { hash, zoom, ...tick }) {
+  const { print, scene, marks, chart, paused, playing } = state;
   return {
     ...tick,
     ...shot,
-    marks: { show: +marks, highlight: scene.generators[state.preview]?.wall ?? -1 },
-    active: !!((tick.delta && field.animated) || shot.step),
-    view: { sig: scene.sig, kind: scene.kind, print: field.id, chart, zoom, hash, paused, playing },
+    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1 },
+    active: !!((tick.delta && print.animated) || shot.step),
+    view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
   };
 }

@@ -1,0 +1,206 @@
+// camera.js and shutter.js. Where the viewer stands, and over what a picture is exposed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { charts } from '../charts.js';
+import { compute } from '../compute.js';
+import { apply, inv, mul, range, rotation } from '../math.js';
+import { sampling, shutter } from '../shutter.js';
+import { update } from '../viewer/state.js';
+import { close, example, load, stand } from './kit.js';
+
+const wide = { width: 1728, height: 963 };
+
+test('a chart change keeps the camera and reverse playback counts positive travel', () => {
+  const state = load('#k=*642&chart=disc');
+  const { eye } = stand(state);
+  eye.reset({ zoom: 2, pan: [0.2, -0.1] });
+  const before = eye.pose();
+  Object.assign(state, update(state, { chart: 'log', rate: -0.33, playing: true }));
+  eye.fitZoom();
+  assert.deepEqual(eye.pose(), before);
+  const back = eye.expose(200, 0.03, () => 6).step;
+  state.rate = 0.33;
+  assert.ok(back > 0.5 && Math.abs(eye.expose(230, 0.03, () => 6).step - back) < 0.05);
+});
+
+test('dial bearings move in screen coordinates after a turn on each geometry', () => {
+  for (const sig of Object.values(example))
+    for (const dir of [0, 45, 90, 180, 315]) {
+      const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
+      const { eye } = stand(state);
+      const frame = mul(state.scene.world, rotation(0.75));
+      eye.reset({ frame });
+      eye.expose(500, 0.01, () => 1);
+      const step = mul(inv(frame), eye.pose().matrix);
+      const d = Math.hypot(step[2], step[5]);
+      const angle = (dir * Math.PI) / 180;
+      assert.ok(d > 0);
+      close([step[2] / d, step[5] / d], [Math.cos(angle), Math.sin(angle)], sig);
+    }
+});
+
+test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
+  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4&shutter=0'));
+  for (let i = 0; i < 3600; i++) {
+    eye.expose(500 + i * 50, 0.05, () => 6);
+    assert.ok(eye.pose().matrix.every((x) => Math.abs(x) < 100));
+  }
+});
+
+test('the camera gives the pixels to a unit of length in the middle of each chart', () => {
+  for (const [hash, over] of [
+    ['#k=*642', 2],
+    ['#k=*642&chart=klein', 1],
+    ['#k=*532', 1],
+    ['#k=2222', 1],
+  ]) {
+    const { eye } = stand(load(hash));
+    const { scale } = eye.expose(0, 1 / 60, () => 1);
+    assert.ok(Math.abs((scale * over) / eye.view().radius - 1) < 1e-5, hash);
+  }
+});
+
+test('an exposure is one step long, behind the picture, with soft ends on a long step', () => {
+  const lens = shutter();
+  const at = (open = 1) => {
+    const { poses, pixels, gap } = lens.expose({ x: 99 }, open, 864, () => 4);
+    return { x: poses.map((p) => p.x), light: poses.map((p) => p.light), pixels, gap };
+  };
+  // At rest and with the shutter shut the view is sharp, where it stands.
+  assert.deepEqual(at(), { x: [99], light: [1], pixels: 0, gap: undefined });
+  lens.record({ at: (t) => ({ x: 10 * t }), pixels: 10 });
+  assert.deepEqual(at(0).x, [99]);
+  assert.deepEqual(at(0.5).x, [9.375, 8.125, 6.875, 5.625]);
+  // The first moving picture has its whole step, evenly, and no older pose.
+  let shot = at();
+  assert.deepEqual([shot.x, shot.light, shot.pixels], [[8.75, 6.25, 3.75, 1.25], [1, 1, 1, 1], 10]);
+  assert.deepEqual([shot.gap.at(0).x, shot.gap.at(1).x, shot.gap.pixels], [7.5, 10, 2.5]);
+  // A step of two 72nds of the height goes on over the whole step before.
+  lens.record({ at: (t) => ({ x: 10 + 24 * t }), pixels: 24 });
+  lens.record({ at: (t) => ({ x: 34 + 24 * t }), pixels: 24 });
+  shot = at();
+  assert.deepEqual([shot.x, shot.light, shot.pixels], [[52, 40, 28, 16], [0.25, 0.75, 0.75, 0.25], 48]);
+  // It never reaches further back than the picture came, nor by more than its
+  // own step when that brakes.
+  for (const [before, now] of [
+    [1, 24],
+    [96, 24],
+  ]) {
+    lens.record({ at: (t) => ({ x: before * t }), pixels: before });
+    lens.record({ at: (t) => ({ x: before + now * t }), pixels: now });
+    assert.ok(Math.abs(at().pixels - now * (1 + Math.min(before / now, now / before))) < 1e-9);
+  }
+  // A step is long from 4.8 px on a small screen, and from 15 px on a large one.
+  for (const [side, long] of [
+    [200, 346 / 72],
+    [3000, 15],
+  ]) {
+    const step = { at: () => ({}), pixels: 1.5 * long };
+    lens.record(step);
+    lens.record(step);
+    const { pixels } = lens.expose({}, 1, side, () => 4);
+    assert.ok(Math.abs(pixels - 1.5 * step.pixels) < 1e-9);
+  }
+  // The picture after a stop is sharp at once.
+  lens.record(null);
+  assert.deepEqual(at().x, [99]);
+});
+
+test('a moving picture has a blur of one step in every chart, and a stop is sharp', () => {
+  const { width, height } = wide;
+  const across = range(49).map((i) => (i + 0.5) / 49);
+  // A small chart in the middle of the screen or far to its side, and a close look.
+  for (const { id, kind } of charts)
+    for (const [zoom, pan] of [
+      [0.3, [0, 0]],
+      [0.3, [1.2, -0.6]],
+      [1, [0, 0]],
+      [4, [0, 0]],
+    ]) {
+      const state = load(`#k=${{ H: '*642', E: '2222', S: '332' }[kind]}&chart=${id}&play=1&rate=2`);
+      // Without walls the pose stays in one tile.
+      state.scene = { ...state.scene, walls: [] };
+      const {
+        chart,
+        scene: { G },
+      } = state;
+      const { eye } = stand(state, wide);
+      eye.reset({ zoom, pan });
+      const before = eye.view();
+      // A pattern with a clock asks for four instants, moving or not.
+      let shot = eye.expose(500, 1 / 60, (pixels, least) => least, { instants: 4 });
+      assert.equal(shot.views.length, 4);
+      // Carry the points of a dense grid through the chart, and find the step
+      // that four in five of them do not exceed.
+      const {
+        matrix,
+        center: [x, y],
+        radius,
+      } = eye.view();
+      const back = mul(G.inverse(before.matrix), matrix);
+      const ways = across
+        .flatMap((u) => across.map((v) => [(u * width - x) / radius, (y - v * height) / radius]))
+        .filter((z) => chart.edge(z) * radius > 2)
+        .map((z) => [z, chart.fromModel(apply(back, chart.toModel(z)))])
+        .map(([z, old]) => (old ? radius * Math.hypot(z[0] - old[0], z[1] - old[1]) : 0))
+        .sort((a, b) => a - b);
+      const step = ways[Math.floor(0.8 * ways.length)];
+      // Peirce repeats its square, and fromModel knows the first one only.
+      if (id !== 'peirce')
+        assert.ok(
+          shot.step > 0.7 * step && shot.step < 1.4 * step,
+          `${id} at ${zoom}: ${shot.step} for ${step}`,
+        );
+      for (let i = 1; i < 4; i++) shot = eye.expose(500 + 17 * i, 1 / 60, () => 2);
+      assert.ok(shot.exposure.pixels >= shot.step && shot.exposure.pixels <= 2 * shot.step + 1e-9, id);
+      state.playing = false;
+      shot = eye.expose(600, 1 / 60, () => 2);
+      assert.deepEqual([shot.views.length, shot.step, shot.exposure.pixels, shot.smear], [1, 0, 0, null]);
+    }
+});
+
+test('the lateness of a callback moves nothing, and a shut shutter draws', () => {
+  const states = [0, 3].map((late) => {
+    const { eye } = stand(load('#k=332&play=1&rate=4'), wide);
+    for (let i = 0; i < 9; i++) eye.expose(500 + 17 * i + late * (i % 2), 1 / 60, () => 2);
+    return eye.pose().matrix;
+  });
+  assert.deepEqual(...states);
+  const { eye } = stand(load('#k=332&play=1&rate=4&shutter=0'), wide);
+  const shot = eye.expose(500, 1 / 60, () => 2);
+  assert.deepEqual([shot.views.length, shot.smear], [1, null]);
+});
+
+test('the way sets the number of instants, and a tight graphics card lowers it for a while', () => {
+  const taps = sampling(compute());
+  const count = taps.choose;
+  assert.deepEqual(
+    [0.4, 6, 10, 30, 200].map((p) => count(p)),
+    [1, 1, 2, 5, 6],
+  );
+  assert.deepEqual([count(14, 6), count(0, 4)], [6, 4]);
+  assert.deepEqual(
+    [1000, 0, NaN].map((n) => sampling(() => n).choose(10)),
+    [6, 1, 2],
+  );
+  const beat = { dt: 1 / 60 };
+  const drawn = (instants, ms, cause) =>
+    taps.observe({ exposure: { instants }, work: { ms, done: ms }, cause, beat });
+  drawn(1, 40, 'gpu');
+  drawn(6, 14);
+  assert.equal(count(200), 6);
+  // Two answers for pictures that were already on their way count as one.
+  drawn(6, 16);
+  drawn(6, 16);
+  assert.equal(count(200), 4);
+  // Four took so long that five would not fit.
+  for (let i = 0; i < 999; i++) drawn(4, 12);
+  assert.equal(count(200), 4);
+  for (let i = 0; i < 120; i++) drawn(4, 9);
+  assert.equal(count(200), 6);
+  // Without a timer only a skip tells, whatever it is put down to.
+  drawn(6, undefined, 'clock');
+  drawn(4, undefined, 'handover');
+  drawn(3, undefined, 'clock');
+  assert.equal(count(200), 3);
+});

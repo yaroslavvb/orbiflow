@@ -1,5 +1,5 @@
-// Every symbol is drawn on the same 20-unit grid. A body is a path, or markup
-// where one path will not do.
+// The icons, each on a grid of 20 units. A body is a path, or markup where one path
+// will not do.
 import { TAU, range } from '../math.js';
 import { el } from './elements.js';
 
@@ -18,7 +18,7 @@ const draw = (body, size = 20) =>
 
 const rim = circle(7.6);
 const arrow = 'M16 7A7 7 0 1 0 16 13M16 2V7H11';
-const symbols = {
+const bodies = {
   book: 'M10 5.6C8.4 4.5 6.4 4 3.4 4.1v10.6c3-.1 5 .4 6.6 1.5 1.6-1.1 3.6-1.6 6.6-1.5V4.1c-3-.1-5 .4-6.6 1.5zM10 5.6v10.6',
   bricks:
     '<rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.2"/>' +
@@ -41,7 +41,7 @@ const symbols = {
   forward: flat('M5.25 3.75v12.5l10-6.25z'),
   backward: flat('M14.75 3.75v12.5l-10-6.25z'),
 
-  // The projections, each by its horizon and a triangle or a line in it.
+  // The charts, each by its horizon and a triangle or a line in it.
   disc:
     rim + line('M10 2.4A13.16 13.16 0 0 1 3.42 13.8A13.16 13.16 0 0 1 16.58 13.8A13.16 13.16 0 0 1 10 2.4'),
   klein: rim + line('M10 2.4 3.42 13.8h13.16z'),
@@ -58,7 +58,7 @@ const symbols = {
     line('M10 2.8 17.2 10 10 17.2 2.8 10zM10 2.8v14.4M2.8 10h14.4'),
   stereo: circle(5.6, 9.8) + line('M2 15.4h16M10 4.2 2.6 15.4M10 4.2 17.4 15.4'),
 };
-export const icon = (name, size) => draw(symbols[name] ?? '', size);
+export const icon = (name, size) => draw(bodies[name], size);
 
 function polygon(order) {
   const n = Math.min(order, 10);
@@ -84,11 +84,10 @@ export function featureIcon({ shape, order, colors: [first = 'currentColor', sec
   return draw(`<g stroke="${first}" stroke-width="1.9">${body[shape] ?? line(arrow)}</g>`, 18);
 }
 
-// The words of a name, in the colors of the features they come from, after
-// its symbol.
+// The words of a name, in the colors of the features they come from, after its icon.
 export function nameTag({ icon, parts }) {
   const words = parts.map(({ text, color }) =>
     color ? el('span', { style: 'color:' + color }, text) : text,
   );
-  return el('span.gen-chip', icon ? featureIcon(icon) : '', el('span', ...words));
+  return el('span.name-tag', icon ? featureIcon(icon) : '', el('span', ...words));
 }

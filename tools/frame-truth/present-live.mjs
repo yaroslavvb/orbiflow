@@ -43,7 +43,7 @@
 // may read the stream. What goes out: the displays' names, sizes and places, and when a frame was not shown.
 //
 // It was built on 4 Dec 2026 for the page's predecessor (animated-groups-fable, tools/frame-truth) and came here on
-// 22 Dec 2026. src/screen.js and mini/screen.js are the pages' ends of it.
+// 22 Dec 2026. src/screen.js and mini/meter/screen.js are the pages' ends of it.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

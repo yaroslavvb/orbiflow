@@ -1,6 +1,6 @@
-// A fundamental polygon gives a presentation without exploring a ball in
-// the group. Pair its sides, walk the cycles of vertices, then substitute
-// away the letters which are products of simpler motions.
+// Read the generators of the group and the relations between them off the cell. Pair
+// its sides, walk the cycles of vertices, then substitute away the letters which are
+// products of simpler motions.
 import { TAU, apply, clamp, matDiff, minus } from '../math.js';
 import { smallerBasis } from './basis.js';
 import { letterName, reverse, substitute } from '../words.js';
@@ -14,9 +14,9 @@ const ranks = ['mirror', 'roto', 'turn', 'limit', 'glide', 'slide'];
 function preference(corners) {
   const reversed = ['3,2,2', '10,2,2'].includes(String(corners.toSorted((a, b) => b - a)));
   return (a, b) => {
-    const [x, y] = [a.what, b.what],
-      length = (x.length ?? 0) - (y.length ?? 0),
-      distance = a.distance - b.distance;
+    const [x, y] = [a.what, b.what];
+    const length = (x.length ?? 0) - (y.length ?? 0);
+    const distance = a.distance - b.distance;
     const slope = (reversed ? -1 : 1) * (a.normal[0] - b.normal[0]);
     return (
       ranks.indexOf(x.type) - ranks.indexOf(y.type) ||
@@ -30,13 +30,13 @@ function preference(corners) {
 // The mate of a side is the one that leads back. Name one of the two, turning
 // counterclockwise or moving to the right, and give both a signed letter.
 function sidesOf(walls, center, corners) {
-  const sides = walls.map((w, wall) => ({ ...w, wall })),
-    named = [];
+  const sides = walls.map((w, wall) => ({ ...w, wall }));
+  const named = [];
   for (const a of sides) {
     if (a.mate) continue;
-    const error = (b) => matDiff(a.matrix, b.outward);
+    const error = (b) => matDiff(a.inward, b.outward);
     const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
-    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.matrix.map(Math.abs)))
+    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs)))
       throw Error('The edge pairings do not close.');
     a.mate = b;
     b.mate = a;
@@ -63,7 +63,7 @@ function relationsOf(G, sides, named) {
   // Order sides about the interior point. At a crossing the mate of
   // that side is now behind. Continue at its next side (previous
   // after reflection). No products of distant matrices are needed.
-  const ring = sides.toSorted((a, b) => a.bearing - b.bearing);
+  const ring = sides.toSorted((a, b) => a.azimuth - b.azimuth);
   const around = (side, dir) => ring.at((ring.indexOf(side) + dir) % ring.length);
   // Ideal corners and open ends have no angle and no finite circuit.
   const angle = (a, b) => Math.acos(clamp(-G.form(a.normal, b.normal), -1, 1));
@@ -71,9 +71,9 @@ function relationsOf(G, sides, named) {
   for (const start of ring) {
     if (visited.has(start) || angle(start, around(start, 1)) < 1e-5) continue;
     const word = [];
-    let side = start,
-      dir = 1,
-      sector = 0;
+    let side = start;
+    let dir = 1;
+    let sector = 0;
     do {
       const next = around(side, dir);
       visited.add(dir > 0 ? side : next);
@@ -96,8 +96,8 @@ function relationsOf(G, sides, named) {
 // separating cuff as a named motion, as in saved three-handle links.
 function cuffs(named, relations) {
   return relations.flatMap((word) => {
-    const letters = word.map(Math.abs),
-      lengths = letters.map((l) => named[l - 1].what.length);
+    const letters = word.map(Math.abs);
+    const lengths = letters.map((l) => named[l - 1].what.length);
     const equal = Math.max(...lengths) - Math.min(...lengths) < 1e-6;
     return word.length === 3 && equal ? [Math.max(...letters)] : [];
   });
@@ -116,22 +116,19 @@ function eliminate(gens, relations, wallWords, keep) {
     if (!relation) continue;
     const j = relation.findIndex((l) => Math.abs(l) === i);
     const rest = [...relation.slice(j + 1), ...relation.slice(0, j)];
-    // The letters after this one move up.
+    // The letters after this one move up, and the relation itself comes to nothing.
     const spelling = gens.map((_, k) => [k < i ? k + 1 : k]);
     spelling[i - 1] = substitute(relation[j] < 0 ? rest : reverse(rest), spelling);
     const rewrite = (word) => substitute(word, spelling);
-    relations = relations
-      .filter((w) => w !== relation)
-      .map(rewrite)
-      .filter((w) => w.length);
+    relations = relations.map(rewrite).filter((w) => w.length);
     wallWords = wallWords.map(rewrite);
     gens = gens.toSpliced(i - 1, 1);
   }
   return { gens, relations, wallWords };
 }
 
-export function presentation({ G, center }, walls, { sig, mirrors }) {
-  const { sides, named } = sidesOf(walls, center, mirrors.flat());
+export function presentation({ G, center, walls }, { sig, corners }) {
+  const { sides, named } = sidesOf(walls, center, corners);
   const all = relationsOf(G, sides, named);
   const { gens, relations, wallWords } = eliminate(
     named,
@@ -148,7 +145,7 @@ export function presentation({ G, center }, walls, { sig, mirrors }) {
   }));
   const basis = { gens: generators, standard: generators.map((g) => g.word), relations };
   // The search for a smaller set can take longer than all the rest. Wait until
-  // a link or the sheet asks for one.
+  // a link or the sheet of Time + Color asks for one.
   let sets;
   const group = {
     basis,

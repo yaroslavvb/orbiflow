@@ -1,9 +1,9 @@
+// Bundle the page into one HTML file, and count the lines that went into it.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = import.meta.dirname;
 const read = (path) => readFile(resolve(root, path), 'utf8');
 
 export async function sourceSize(inputs, load = read) {
@@ -27,22 +27,21 @@ export async function bundle(revision = 'standalone') {
     // Safari 16.4 and Chrome 111 need the nested style sheet flattened.
     supported: { nesting: false },
     minify: true,
-    legalComments: 'none',
     define: { __BUILD__: JSON.stringify(revision) },
   });
-  const inputs = Object.keys(metafile.inputs),
-    outside = inputs.find((file) => /^\.\.|node_modules/.test(file));
+  const { inputs } = metafile;
+  const outside = Object.keys(inputs).find((file) => /^\.\.|node_modules/.test(file));
   if (outside) throw Error('Outside standalone source: ' + outside);
   const asset = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text;
-  const size = await sourceSize(metafile.inputs);
+  const size = await sourceSize(inputs);
   const html = (await read('page.html'))
     .replace('/* CSS */', () => asset('.css'))
-    .replace('/* JS */', () => asset('.js').replaceAll('</script', '<\\/script'))
+    .replace('/* JS */', () => asset('.js'))
     .replaceAll('__SOURCE_SIZE__', size.label);
   return { html, size, inputs };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const { values } = parseArgs({ options: { out: { type: 'string' }, build: { type: 'string' } } });
   const target = values.out ?? resolve(root, 'dist/index.html');
   const { html, size } = await bundle(values.build);

@@ -1,0 +1,148 @@
+/* The sheet of Time + Color. */
+#tc-sheet {
+  --hair: inset 0 0 0 1px var(--line);
+  line-height: 1.3;
+  .name-tag {
+    white-space: nowrap;
+  }
+}
+:where(#tc-panel, .tc-foot) button {
+  flex: none;
+  min-width: var(--chip);
+  min-height: var(--chip);
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 13.5px;
+  box-shadow: var(--hair);
+}
+.tc-head {
+  margin-bottom: 8px;
+  gap: 6px;
+}
+.tc-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  background: var(--raised);
+  border-radius: 9px;
+  box-shadow: var(--hair);
+}
+.tc-tabs button,
+.tc-key {
+  min-height: max(32px, var(--chip));
+}
+.tc-tabs button {
+  border-radius: 8px;
+  font-weight: 600;
+  &[aria-selected='true'] {
+    background: var(--ground);
+    color: var(--ink);
+    box-shadow:
+      var(--hair),
+      0 1px 3px #0002;
+  }
+}
+.tc-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.tc-row {
+  min-height: 34px;
+  margin-bottom: 4px;
+}
+.tc-label,
+.tc-what,
+#tc-note {
+  font-size: 12.5px;
+}
+.tc-label {
+  flex: 0 0 66px;
+}
+.tc-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-gen {
+  min-height: 38px;
+  padding: 3px;
+  gap: 6px;
+  border-radius: 9px;
+  &:is(:hover, :focus-within) {
+    background: var(--raised);
+  }
+  @media (pointer: coarse) {
+    flex-wrap: wrap;
+  }
+}
+.tc-name {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.tc-chips {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#tc-sheet [aria-checked='true'] {
+  font-weight: 650;
+}
+[data-act='set'] {
+  gap: 2px;
+}
+[data-why] {
+  opacity: 0.45;
+}
+.tc-dir {
+  color: var(--muted);
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+}
+.tc-ink {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0004;
+}
+/* A few chips stand beside their generator. More go below it. */
+.tc-gen .tc-chips {
+  justify-content: flex-end;
+}
+.tc-gen:has([role='radio']:nth-child(4)) {
+  flex-wrap: wrap;
+  .tc-chips {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+/* Four have room beside the switch, except on a narrow phone. All switches then
+   keep to one column, and none jumps from under the hand. */
+@media (pointer: fine), (min-width: 400px) {
+  #tc-panel:has(.tc-dir + .tc-chips > :nth-child(4):last-child) .tc-gen {
+    flex-wrap: nowrap;
+    .tc-chips {
+      flex: 0 0 calc(4 * var(--chip) + 12px);
+      justify-content: flex-end;
+    }
+  }
+}
+.tc-foot {
+  min-height: 34px;
+  margin-top: 8px;
+}
+.tc-key {
+  padding: 0 12px;
+}
+#tc-note {
+  overflow-wrap: anywhere;
+  &.warn {
+    color: #f08a4b;
+  }
+}

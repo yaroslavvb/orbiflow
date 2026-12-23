@@ -1,0 +1,113 @@
+// A stand-in for WebGL 2, on which the renderer runs in Node. It draws nothing. But
+// it reads from the text of a program which uniforms its main() can reach, as a
+// driver lists them, and refuses a value that does not fit, a texture that is read
+// while it is drawn into, and more textures than a card may have.
+import assert from 'node:assert/strict';
+import { pictureOf } from '../viewer/picture.js';
+import { stand } from './kit.js';
+
+globalThis.devicePixelRatio = 2;
+const types = { float: 'FLOAT', int: 'INT', mat3: 'FLOAT_MAT3', sampler2D: 'SAMPLER_2D' };
+const lengths = { FLOAT_MAT3: 9, FLOAT_VEC2: 2, FLOAT_VEC3: 3, FLOAT_VEC4: 4 };
+function uniformsOf(source) {
+  const code = source.replace(/\/\/.*/g, '');
+  const words = (text) => text.match(/[A-Za-z_]\w*/g) ?? [];
+  const bare = (text) => (/\(/.test(text) ? bare(text.replace(/\([^()]*(\)|$)/g, '')) : text);
+  const reads = {};
+  for (const { 0: head, 1: name, 2: args, index } of code.matchAll(
+    /\w+\s+(?!if|for)(\w+)\(([^()]*)\)\s*\{/g,
+  )) {
+    let end = index + head.length;
+    for (let depth = 1; depth; end++) depth += { '{': 1, '}': -1 }[code[end]] ?? 0;
+    const body = code.slice(index + head.length, end);
+    // An argument or a variable hides a uniform of the same name.
+    const own = args.split(',').map((arg) => words(arg).at(-1));
+    for (const [, list] of body.matchAll(/\b(?:float|int|bool|[ib]?vec\d|mat\d) ([^;]*)/g))
+      own.push(
+        ...bare(list)
+          .split(',')
+          .map((variable) => words(variable)[0]),
+      );
+    (reads[name] ??= []).push(words(body).filter((word) => !own.includes(word)));
+  }
+  // Only a compiler knows which of two functions with one name is meant.
+  const reached = new Set(['main']);
+  for (const word of reached) if (reads[word]?.length === 1) reads[word][0].forEach((w) => reached.add(w));
+  const walls = code.match(/int MAX_WALLS = (\d+)/)?.[1];
+  const sizeOf = Function('text', 'MAX_WALLS', 'max', 'return eval(text)');
+  return [...code.matchAll(/uniform (\w+) ([^;]+);/g)]
+    .flatMap(([, type, names]) =>
+      [...names.matchAll(/(\w+)(?:\[([^\]]+)\])?/g)].map(([, name, size]) => ({
+        name,
+        type: types[type] ?? 'FLOAT_' + type.toUpperCase(),
+        size: size ? sizeOf(size, +walls, Math.max) : 1,
+      })),
+    )
+    .filter(({ name }) => reached.has(name));
+}
+
+export function screen() {
+  const canvas = { width: 300, height: 150 };
+  const live = {};
+  const bound = [];
+  let made = 0;
+  let program, target, unit;
+  function fill({ name, type, size }, value) {
+    const each = lengths[type] ?? 1;
+    assert.ok([...value].every(Number.isFinite), `${name} is not a number`);
+    assert.ok(
+      value.length % each === 0 && value.length <= each * size,
+      `${name} has ${value.length} numbers`,
+    );
+  }
+  const known = {
+    drawingBufferWidth: 1,
+    drawingBufferHeight: 1,
+    getExtension: (name) => (name.includes('timer') ? null : {}),
+    shaderSource: (shader, code) => (shader.code = code),
+    getShaderParameter: ({ code }) => !code.includes('broken'),
+    getShaderInfoLog: () => 'broken',
+    attachShader: (program, { code }) => (program.uniforms = uniformsOf(code)),
+    getProgramParameter: ({ uniforms }, what) => (what === 'ACTIVE_UNIFORMS' ? uniforms.length : true),
+    getActiveUniform: ({ uniforms }, i) => uniforms[i],
+    getUniformLocation: ({ uniforms }, name) => uniforms.find((u) => u.name === name),
+    useProgram: (next) => (program = next),
+    bindFramebuffer: (_, buffer) => (target = buffer),
+    framebufferTexture2D: (_, __, ___, texture) => (target.texture = texture),
+    activeTexture: (n) => (unit = n),
+    bindTexture: (_, texture) => (bound[unit] = texture),
+    uniform1i: (at, n) => (at.unit = n),
+    uniformMatrix3fv: (at, _, value) => fill(at, value),
+    drawArrays() {
+      const samplers = program.uniforms.filter((u) => u.type === 'SAMPLER_2D');
+      assert.ok(samplers.length <= 16, 'a card may have no more than 16 textures for a shader');
+      for (const { name, unit } of samplers)
+        assert.ok(!target?.texture || bound['TEXTURE0' + unit] !== target.texture, name + ' is drawn into');
+    },
+  };
+  for (const kind of ['Texture', 'Framebuffer', 'Shader', 'Program']) {
+    known['create' + kind] = () => (made++, (live[kind] = (live[kind] ?? 0) + 1), {});
+    // To delete a thing twice is no fault, and does nothing.
+    known['delete' + kind] = (object) => {
+      if (!object.deleted) live[kind]--;
+      object.deleted = true;
+    };
+  }
+  for (const n of ['1f', '1i', '2f', '3f', '4f']) known[`uniform${n}v`] = fill;
+  // A constant is its own name, and any other call does nothing.
+  const gl = new Proxy(known, {
+    get: (all, name) => all[name] ?? (/^[A-Z\d_]+$/.test(name) ? name : () => ({})),
+  });
+  canvas.getContext = () => gl;
+  return { canvas, made: () => made, live: () => ({ ...live }) };
+}
+
+// The view of a link, at rest or on its way, as a picture that is ready to draw.
+export function picture(state, moving = true) {
+  Object.assign(state, { playing: moving, rate: 16, marks: true, preview: 0 });
+  const { eye } = stand(state);
+  const shot = eye.expose(500, 1 / 60, (_, least = 1) => (moving ? 6 : least), {
+    instants: state.print.instants,
+  });
+  return pictureOf(state, shot, { delta: 1 / 60, time: 1, zoom: 1, hash: '' });
+}

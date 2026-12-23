@@ -10,24 +10,22 @@ const closest = (hz) => rates.reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - 
 // nothing, and draw at every div-th, as close to 60 a second as it gets. Each
 // moves time on by the same step, and a picture that comes late never leaps.
 export function pacing() {
-  let previous,
-    grid,
-    guess,
-    hz = 60,
-    refresh = 0,
-    due = 0,
-    waits = [];
+  let previous, grid, guess;
+  let hz = 60;
+  let refresh = 0;
+  let due = 0;
+  let waits = [];
 
   // A wait over a lost refresh counts as two, and late starts cancel in the
   // sum. When the page is held back only the shorter waits are single ones. A
   // new rate has to come out twice, and fit the waits as well as the old one.
   function learn(ms) {
     if (!(ms < 100) || waits.push(ms) < 31) return;
-    const sorted = waits.toSorted((a, b) => a - b),
-      single = sorted[7] < 0.6 * sorted[15] ? sorted[7] : sorted[15];
+    const sorted = waits.toSorted((a, b) => a - b);
+    const single = sorted[7] < 0.6 * sorted[15] ? sorted[7] : sorted[15];
     const next = closest((1000 * total(waits.map((x) => Math.round(x / single)))) / total(waits));
-    const off = (x) => Math.abs(x - Math.round(x)),
-      misfit = (rate) => total(waits.map((x) => off((x * rate) / 1000)));
+    const off = (x) => Math.abs(x - Math.round(x));
+    const misfit = (rate) => total(waits.map((x) => off((x * rate) / 1000)));
     if (next === guess && misfit(next) < misfit(hz) + 0.3) hz = next;
     guess = next;
     waits = [];
@@ -37,15 +35,13 @@ export function pacing() {
   // refresh, but WebKit the moment it began, which can be some milliseconds
   // later. The grid follows those late times only slowly.
   function count(now) {
-    const gone = ((now - grid) * hz) / 1000,
-      n = Math.floor(gone + 0.1),
-      late = now - grid - (n * 1000) / hz;
+    const gone = ((now - grid) * hz) / 1000;
     if (gone < hz) {
-      // A callback that comes far too early shows a faster screen.
-      const early = n === 0 && gone > 0.55;
-      if (early || (n > 0 && late < 0)) grid = now;
-      else if (n > 0) grid = now - 0.98 * late;
-      return early ? 1 : n;
+      // A callback that comes far too early counts too. It shows a faster screen.
+      const n = gone > 0.55 ? Math.max(1, Math.floor(gone + 0.1)) : 0;
+      const late = now - grid - (n * 1000) / hz;
+      if (n) grid = now - 0.98 * Math.max(0, late);
+      return n;
     }
     // A stall counts for a second at most, and after a rest a picture is due.
     grid = now;
@@ -58,12 +54,14 @@ export function pacing() {
       previous = grid = undefined;
       waits = [];
     },
+    // A beat: whether to draw, the time and the number of its refresh, the refreshes to
+    // a picture, those and the pictures in a second, ms to a refresh, s to a picture.
     step(now) {
       learn(now - previous);
       previous = now;
       refresh += count(now);
-      const div = Math.round(hz / 60),
-        draw = refresh >= due;
+      const div = Math.round(hz / 60);
+      const draw = refresh >= due;
       if (draw) due = refresh + div;
       return { draw, at: grid, refresh, div, hz, drawHz: hz / div, nominalMs: 1000 / hz, dt: div / hz };
     },
@@ -80,8 +78,8 @@ export function handover(draw, tell) {
   let waiting;
   function run() {
     if (!waiting) return;
-    const { now, beat } = waiting,
-      taken = () => tell(beat, performance.now() - now);
+    const { now, beat } = waiting;
+    const taken = () => tell(beat, performance.now() - now);
     waiting = null;
     if (ahead) taken();
     if (beat.draw) draw(now, beat);

@@ -1,5 +1,6 @@
+// Stones that lie close together. A point belongs to the nearest one.
 import { apply, times, unit } from '../math.js';
-import { COLORS, inkList } from '../palette.js';
+import { COLORS, colorsGLSL } from '../palette.js';
 
 // Put stones at the corners. On a torus several corners can be the same
 // point, so carry each stone along the side pairings to every copy of its
@@ -9,8 +10,8 @@ function sitesOf({ G, kind, world, center, walls, vertices }) {
   const at = (p) => sites.find((s) => G.dist(s.p, p) < 1e-5);
   const add = (p) => at(p) || sites.push({ p, stone: {}, hand: 1 });
   function spread({ p, stone, hand }) {
-    for (const { matrix, what } of walls) {
-      const mate = at(apply(matrix, p));
+    for (const { inward, what } of walls) {
+      const mate = at(apply(inward, p));
       if (!mate || mate.stone === stone) continue;
       Object.assign(mate, { stone, hand: what.flip ? -hand : hand });
       spread(mate);
@@ -27,7 +28,7 @@ function sitesOf({ G, kind, world, center, walls, vertices }) {
   sites.forEach(spread);
   if (new Set(sites.map((s) => s.stone)).size < 3) {
     add(center);
-    for (const { matrix } of walls) add(G.mix(center, apply(matrix, center), 0.5));
+    for (const { inward } of walls) add(G.mix(center, apply(inward, center), 0.5));
     sites.forEach(spread);
   }
   return sites;
@@ -35,23 +36,23 @@ function sitesOf({ G, kind, world, center, walls, vertices }) {
 
 // Match each feature to its point in the folded cell. Number unmatched
 // sites afterwards, so rotating the polygon's first vertex preserves hues.
-function setup(scene) {
+function uniforms(scene) {
   const { G, walls, features } = scene;
-  const sites = sitesOf(scene),
-    split = [];
+  const sites = sitesOf(scene);
+  const split = [];
   let next = 0;
   for (const feature of features) {
     const p = apply(feature.home, G.origin);
     const stone = sites.find((s) => G.dist(p, s.p) < 1e-4)?.stone;
     if (!stone || stone.front != null) continue;
-    stone.front = feature.fi;
-    next = Math.max(next, feature.fi + 1);
+    stone.front = feature.number;
+    next = Math.max(next, feature.number + 1);
     // An adjacent reflected copy of a cone gets a distinct ink. A point
     // on a mirror stays one stone across the join.
-    const meetsCopy = ({ matrix, what }) => {
-      const q = apply(matrix, p),
-        d = G.dist(p, q) / 2;
-      if (!what.flip || d < 1e-5 || (G.sgn > 0 && d >= Math.PI / 2)) return false;
+    const meetsCopy = ({ inward, what }) => {
+      const q = apply(inward, p);
+      const d = G.dist(p, q) / 2;
+      if (!what.flip || d < 1e-5 || (G.curvature > 0 && d >= Math.PI / 2)) return false;
       const middle = G.mix(p, q, 0.5);
       return sites.every((s) => G.dist(middle, s.p) >= d - 1e-5);
     };
@@ -73,9 +74,9 @@ function setup(scene) {
 export default {
   id: 'pebbles',
   name: 'Pebbles',
-  setup,
+  uniforms,
   glsl: `
-    ${inkList('stoneInk', COLORS)}
+    ${colorsGLSL('stoneInk', COLORS)}
     uniform vec4 stones[max(14, 2 * MAX_WALLS + 1)];
     uniform int stoneCount;
 
@@ -85,8 +86,8 @@ export default {
       for (int i = 0; i < stoneCount; i++) {
         vec3 site = stones[i].xyz;
         float d = curvature < 0. && site.z < 0.
-          ? 2. + log(max(1e-6, -dot(s.p, site))) / cellScale
-          : distanceTo(s.p, site) / cellScale;
+          ? 2. + log(max(1e-6, -dot(s.p, site))) / inradius
+          : distanceTo(s.p, site) / inradius;
         if (d < first) {
           third = second; second = first; first = d;
           ink = int(stones[i].w);
@@ -101,7 +102,7 @@ export default {
       gap -= .08 * size * (1. - smoothstep(0., .4 * size, third - second));
       float aa = max(1e-5, s.pixel);
       float rim = min(.023, aa);
-      int slot = s.parity>0. ? ink%${COLORS.length} : ink/${COLORS.length};
+      int slot = s.hand>0. ? ink%${COLORS.length} : ink/${COLORS.length};
       vec3 color = stoneInk[slot] * mix(.35, 1., smoothstep(0., rim + .5*aa, gap));
       return mix(paper, color, smoothstep(-.5*aa, .5*aa, gap));
     }

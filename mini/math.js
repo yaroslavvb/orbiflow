@@ -1,3 +1,4 @@
+// Numbers, vectors and matrices, and the three spaces that surfaces live in.
 export const TAU = 2 * Math.PI;
 export const clamp = (x, low, high) => Math.max(low, Math.min(x, high));
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -9,8 +10,8 @@ export const total = (list) => list.reduce((a, b) => a + b, 0);
 // Points are columns, transforms are row-major, and a line is the covector
 // that vanishes on it. One projective convention covers the plane z = 1, the
 // unit sphere and the upper sheet of the unit hyperboloid.
-export const ORIGIN = [0, 0, 1],
-  I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+export const ORIGIN = [0, 0, 1];
+export const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 export const sum = (a, b) => a.map((x, i) => x + b[i]);
 export const minus = (a, b) => a.map((x, i) => x - b[i]);
 export const times = (s, a) => a.map((x) => s * x);
@@ -31,8 +32,8 @@ export const apply = (m, [x, y, z]) => [
   m[6] * x + m[7] * y + m[8] * z,
 ];
 export function mul(a, b) {
-  const [u, v, w] = rows(a),
-    columns = transpose(b);
+  const [u, v, w] = rows(a);
+  const columns = transpose(b);
   return [...apply(columns, u), ...apply(columns, v), ...apply(columns, w)];
 }
 export const compose = (...matrices) => matrices.reduce(mul);
@@ -46,23 +47,28 @@ export function inv(m) {
 }
 
 export function rotation(angle) {
-  const c = Math.cos(angle),
-    s = Math.sin(angle);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
   return [c, -s, 0, s, c, 0, 0, 0, 1];
 }
 export const flip = (x, y) => [x, 0, 0, 0, y, 0, 0, 0, 1];
+// A step t along the horocycle through the pole. It keeps the ideal point TIP.
 export function horo(t) {
   const h = (t * t) / 2;
   return [1, t, t, -t, 1 - h, -h, t, h, 1 + h];
 }
+export const TIP = [0, -1, 1];
 
 // The three spaces are one construction. The curvature k enters through the
 // form x² + y² + k z², with the sine and cosine of the matching circle.
 function space(kind, k, sine, cosine) {
   const G = {
     kind,
-    sgn: k,
+    curvature: k,
+    sine,
     origin: ORIGIN,
+    // The direction across a line, from its covector, and back if the space is curved.
+    dual: ([x, y, z]) => [x, y, k * z],
     form: (a, b) => a[0] * b[0] + a[1] * b[1] + k * a[2] * b[2],
     norm: (p) => unit(p, k ? Math.sqrt(Math.abs(G.form(p, p))) : p[2]),
     polar(distance, angle) {
@@ -70,8 +76,8 @@ function space(kind, k, sine, cosine) {
       return [r * Math.cos(angle), r * Math.sin(angle), cosine(distance)];
     },
     dist(p, q) {
-      const v = minus(p, q),
-        chord = Math.sqrt(Math.max(0, G.form(v, v)));
+      const v = minus(p, q);
+      const chord = Math.sqrt(Math.max(0, G.form(v, v)));
       if (k > 0) return 2 * Math.atan2(chord, Math.hypot(...sum(p, q)));
       return k < 0 ? 2 * Math.asinh(chord / 2) : chord;
     },
@@ -86,15 +92,15 @@ function space(kind, k, sine, cosine) {
     // translation, which has to be carried back separately.
     inverse: ([a, b, x, c, d, y, u, v, w]) =>
       k ? [a, c, k * u, b, d, k * v, k * x, k * y, w] : [a, c, -a * x - c * y, b, d, -b * x - d * y, 0, 0, 1],
-    // In SO⁺(2,1) and its reflected copy this minor is det(M) times
-    // the positive time component. The full determinant loses precision
-    // on distant faces of very thin collars.
+    // 1, or −1 for a motion that turns the space over. On the hyperboloid this minor
+    // is det(M) times the last entry, which is positive. It keeps its digits at the
+    // distant walls of very thin collars, where the full determinant loses them.
     hand: (m) => Math.sign(k < 0 ? m[0] * m[4] - m[1] * m[3] : det(m)),
 
     // Reflection in the line n·p = 0, or in the line through two points. A
     // covector without unit length comes with its square.
     reflect: (n, square = 1) =>
-      [n[0], n[1], k * n[2]].flatMap((x, i) => n.map((y, j) => Number(i === j) - (2 * x * y) / square)),
+      G.dual(n).flatMap((x, i) => n.map((y, j) => Number(i === j) - (2 * x * y) / square)),
     mirror(p, q) {
       const n = cross(p, q);
       return G.reflect(n, G.form(n, n));
@@ -103,22 +109,22 @@ function space(kind, k, sine, cosine) {
     // Move the north pole to p without adding any rotation there.
     lift([x, y, z]) {
       if (k > 0 && z < -0.9999999) {
-        const a = Math.atan2(y, x),
-          r = Math.hypot(x, y);
+        const a = Math.atan2(y, x);
+        const r = Math.hypot(x, y);
         return compose(rotation(a), [z, 0, r, 0, 1, 0, -r, 0, z], rotation(-a));
       }
       const c = -k / (1 + z);
       return [1 + c * x * x, c * x * y, x, c * x * y, 1 + c * y * y, y, -k * x, -k * y, z];
     },
-    slide: (distance) => G.lift(G.polar(distance, 0)),
+    slide: (distance, angle = 0) => G.lift(G.polar(distance, angle)),
     // Stand at p and look toward another point, then turn by a further angle.
     frame(p, toward, turn = 0) {
       const A = G.lift(p);
       return mul(A, rotation(azimuth(apply(G.inverse(A), toward)) + turn));
     },
     translate(p, q) {
-      const A = G.lift(p),
-        B = G.inverse(A);
+      const A = G.lift(p);
+      const B = G.inverse(A);
       return compose(A, G.lift(apply(B, q)), B);
     },
     rotate(p, angle) {
@@ -130,8 +136,8 @@ function space(kind, k, sine, cosine) {
   };
   return G;
 }
-const same = (d) => d,
-  one = () => 1;
+const same = (d) => d;
+const one = () => 1;
 export const spaces = {
   S: space('S', 1, Math.sin, Math.cos),
   E: space('E', 0, same, one),

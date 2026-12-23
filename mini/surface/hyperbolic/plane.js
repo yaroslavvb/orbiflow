@@ -2,7 +2,7 @@
 import { compose, flip, mul, rotation, spaces } from '../../math.js';
 
 export const { H } = spaces;
-export const { inverse, slide } = H;
+export const { inverse, slide, dual } = H;
 
 // Compose large motions through their 2 × 2 disc representatives.
 // A disc map z → (a z + b)/(conj(b) z + conj(a)) has coefficients of
@@ -11,22 +11,22 @@ export const { inverse, slide } = H;
 function disc(m) {
   const sign = H.hand(m) || 1;
   const angle = Math.atan2(m[3] - sign * m[1], m[0] + sign * m[4]) / 2;
-  const c = Math.cos(angle),
-    s = Math.sin(angle),
-    h = Math.sqrt((1 + m[8]) / 2);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const h = Math.sqrt((1 + m[8]) / 2);
   return [h * c, h * s, (c * m[2] + s * m[5]) / (2 * h), (c * m[5] - s * m[2]) / (2 * h), sign];
 }
 export function product(m, n) {
   if (m[8] * n[8] < 100) return mul(m, n);
-  const [a, b, c, d, p] = disc(m),
-    [e, f, g, h, q] = disc(n);
+  const [a, b, c, d, p] = disc(m);
+  const [e, f, g, h, q] = disc(n);
   const u = a * e + c * g + p * (d * h - b * f);
   const v = b * e + d * g + p * (a * f - c * h);
   const x = a * g + c * e + p * (d * f - b * h);
   const y = b * g + d * e + p * (a * h - c * f);
   const k = p * q;
-  const aa = u * u - v * v,
-    bb = x * x - y * y;
+  const aa = u * u - v * v;
+  const bb = x * x - y * y;
   return [
     aa + bb,
     2 * k * (x * y - u * v),

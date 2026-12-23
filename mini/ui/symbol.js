@@ -1,0 +1,65 @@
+// The field for an orbifold symbol. A symbol opens its surface as soon as the last
+// letter is typed. Until then it may be on the way to a longer one, so only Enter or a
+// rest of the hand tells what is wrong with it.
+import { el } from './elements.js';
+
+export function symbolForm({ state, change }, { dismiss, error }, ...keys) {
+  let offered;
+  let doubt;
+  const field = el('input#symbol.grow', {
+    ariaLabel: 'Orbifold signature',
+    title: 'Cones 2–99 or i, mirrors s or *, handles o, crosscaps x, funnels f',
+    placeholder: '23i, s642, oo',
+    enterKeyHint: 'go',
+    autocapitalize: 'none',
+    autocomplete: 'off',
+    spellcheck: false,
+    maxLength: 40,
+    live() {
+      if (document.activeElement !== field) field.value = state.scene.sig;
+    },
+    // Select the symbol that stands there, to make room for a new one. Backspace edits
+    // it all the same.
+    onfocus() {
+      dismiss();
+      field.select();
+      offered = true;
+    },
+    onpointerdown: () => (offered = false),
+    onmouseup: (event) => offered && event.preventDefault(), // Safari would let it go
+    onkeydown({ key }) {
+      if (offered && key === 'Backspace') field.setSelectionRange(40, 40);
+      offered = false;
+    },
+    oninput: typed,
+    onblur: settle,
+  });
+
+  const complain = () => error(field.validationMessage);
+  function fault(message) {
+    clearTimeout(doubt);
+    field.setCustomValidity(message);
+    if (message) doubt = setTimeout(complain, 1000);
+  }
+  function typed() {
+    try {
+      change({ sig: field.value.trim() });
+      fault('');
+    } catch ({ message }) {
+      fault(message);
+    }
+  }
+  function settle() {
+    fault('');
+    error('');
+    field.value = state.scene.sig;
+    field.blur();
+  }
+  function onsubmit(event) {
+    event.preventDefault();
+    if (field.validity.valid) settle();
+    else complain();
+  }
+  const form = el('form.signature.row.grow', { onsubmit, noValidate: true }, field, ...keys);
+  return { form, settle };
+}

@@ -1,47 +1,43 @@
-// Compile a Conway signature into one cell of the tiling, the walls around it and
-// the group they generate.
-import { rebase } from './fold.js';
+// Compile a Conway signature into a scene: one cell of the tiling, the walls around
+// it, the group they generate, and all that the camera, the prints and the controls
+// need to know of it.
+import { homeOf } from './fold.js';
 import { spaces, total } from './math.js';
-import { placesOf } from './names.js';
-import { parseSignature } from './surface/signature.js';
-import { presentation } from './surface/presentation.js';
-import { cell, observerAt, orbit } from './surface/cell.js';
+import { cellOf } from './surface/cell.js';
 import { hyperbolic } from './surface/hyperbolic.js';
+import { pathsOf } from './surface/paths.js';
+import { placesOf } from './surface/places.js';
+import { presentation } from './surface/presentation.js';
+import { shaderOf } from './surface/shader.js';
+import { parseSignature } from './surface/signature.js';
 import { sphere } from './surface/sphere.js';
 import { wallpaper } from './surface/wallpaper.js';
 
-// Each geometry returns its named features, an opening view and a reader of
-// saved views. It gives either the outward side pairings of a cell or some
-// steps that generate the group.
+// Each geometry returns its named features, the opening view and a reader and a writer
+// of saved views. It gives either the faces of the cell, each as the motion over it to
+// a neighbor, or some steps that generate the group.
 const compilers = { S: sphere, E: wallpaper, H: hyperbolic };
 export function surface(text) {
-  const signature = parseSignature(text),
-    { sig, kind, cost } = signature;
-  const { center, steps, ...tile } = compilers[kind](signature);
-  const observer = observerAt(spaces[kind], center);
-  const { faces = orbit(observer, steps) } = tile,
-    { walls, vertices } = cell(observer, faces);
-  const { generators, group } = presentation(observer, walls, signature);
+  const signature = parseSignature(text);
+  const { sig, kind, cost } = signature;
+  const { center, steps, faces, ...rest } = compilers[kind](signature);
+  const cell = cellOf(spaces[kind], { center, steps, faces });
+  const { generators, group } = presentation(cell, signature);
   // Features are numbered, and also seen from the cell.
-  const features = tile.features.map((f, fi) => {
-    const { matrix } = rebase({ ...observer, walls }, null, { matrix: f.frame });
-    return { fi, ...f, home: matrix };
-  });
-  const radii = walls.length ? walls.map((w) => w.distance) : [1];
-  return {
-    ...tile,
-    ...observer,
+  const features = rest.features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) }));
+  const distances = cell.walls.length ? cell.walls.map((w) => w.distance) : [1];
+  const scene = {
+    ...rest,
+    ...cell,
     kind,
     sig,
     cost,
-    faces,
-    walls,
-    vertices,
-    scale: total(radii) / radii.length,
-    inradius: Math.min(...radii),
+    inradius: Math.min(...distances), // to the nearest wall
+    radius: total(distances) / distances.length, // to the walls, on average
     features,
     generators,
     group,
-    places: placesOf({ ...observer, sig, features, generators, walls }),
   };
+  const places = placesOf(scene);
+  return { ...scene, ...shaderOf(scene), places, paths: pathsOf({ ...scene, places }) };
 }

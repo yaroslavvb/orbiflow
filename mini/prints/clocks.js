@@ -1,19 +1,20 @@
-import { palette } from '../palette.js';
-
-// A scroll in the tangent plane. Its straight stem feeds a tapered
+// A scroll in every cell fills and drains once in a period, and so tells the time and
+// the ink of its copy. In the tangent plane its straight stem feeds a tapered
 // Archimedean spiral of 1.15 revolutions.
+import { INKS, palette } from '../palette.js';
+
 export default {
   id: 'clocks',
   name: 'Clocks',
   animated: true,
   instants: 4, // in an exposure, for the edge of the ink that moves through a scroll
-  setup: (scene, { n }) => ({
+  uniforms: (scene, { n }) => ({
     clockInks: palette(n).flatMap(({ deep, light }) => deep.map((v, k) => 0.3 * v + 0.7 * light[k])),
   }),
   glsl: `
-    uniform vec3 clockInks[8];
+    uniform vec3 clockInks[${INKS.length}];
     vec3 paint(Sample s) {
-      vec3 ink = clockInks[shifted(0,s.ink)];
+      vec3 ink = clockInks[shifted(0,s.shift)];
       vec2 p = s.xy * vec2(1.4, -1.4) + vec2(.183, .136);
       float pixel = max(1e-5, 1.4 * s.pixel);
 
@@ -32,7 +33,8 @@ export default {
       vec2 delta = p - r * vec2(-sin(t), cos(t));
       float d = length(delta);
 
-      // Approximate spiral arc length by integrating r + slope²/(2r).
+      // Approximate spiral arc length by integrating r + slope²/(2r). From the foot
+      // of the stem to the tip it is 4.792, and 5.115 with both round ends.
       float along = 1.05 + .5 * (t * (.81 + r) + slope * log(.81 / r));
       if (t == end) along += dot(delta, normalize(velocity));
       float stem = length(p - vec2(clamp(p.x, 0., 1.05), .81));

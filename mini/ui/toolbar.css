@@ -1,0 +1,218 @@
+/* The toolbar and its sheet at the right, a card over them, and one key that
+   stays at the bottom. */
+#dock,
+.card,
+.floating {
+  position: fixed;
+  right: var(--right);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#dock,
+.card {
+  width: 354px;
+  max-width: calc(100vw - var(--right) - max(8px, env(safe-area-inset-left)));
+}
+#dock > *,
+.card,
+.floating {
+  padding: 8px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #0003;
+}
+.floating {
+  bottom: var(--bottom);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--raised);
+    }
+  }
+}
+#dock {
+  --top: max(8px, env(safe-area-inset-top));
+  top: var(--top);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - var(--key) - 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  @media (max-width: 640px) {
+    width: 100%;
+  }
+  @media (max-width: 355px), (max-height: 460px) {
+    --key: 40px;
+  }
+}
+
+/* The fps and the skips. */
+#meter {
+  padding: 5px 6px 5px 3px;
+  margin-block: -5px;
+  gap: 7px;
+  font:
+    11px/16px ui-monospace,
+    Menlo,
+    monospace;
+  &:not(:empty)::before {
+    content: '';
+    margin-bottom: 3px;
+    width: 6px;
+    height: 6px;
+    background: #5dd494;
+    border-radius: 50%;
+  }
+  &[data-state='idle']::before {
+    background: var(--muted);
+  }
+  &[data-state='slow']::before {
+    background: var(--warn);
+  }
+}
+/* How far a solve has come, beside the key at the bottom, where no sheet lies. */
+#solve {
+  inset-inline: 0;
+  width: min(320px, 100vw - 2 * (var(--right) + var(--key) + 8px));
+  margin: auto;
+  padding: 5px 13px 7px;
+  font-size: 12.5px;
+  pointer-events: none;
+  progress {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    margin-top: 5px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 3px;
+    background: var(--raised);
+    &::-webkit-progress-bar {
+      background: var(--raised);
+    }
+    &::-webkit-progress-value {
+      background: var(--accent);
+    }
+    &::-moz-progress-bar {
+      background: var(--accent);
+    }
+  }
+}
+
+#toolbar {
+  padding-top: 5px;
+}
+h1 {
+  margin: 0 0 5px;
+  font-size: clamp(22px, 3.2vw, 28px);
+  line-height: 1.15;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  @media (max-height: 460px) {
+    margin: 1px 0 3px;
+    font-size: 16px;
+  }
+}
+#full-app {
+  margin-left: 0.6em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--accent);
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.bar {
+  gap: 6px;
+}
+.tools {
+  margin-top: 6px;
+  gap: 4px;
+}
+.bar button,
+.tools button,
+button.floating {
+  width: var(--key);
+  height: var(--key);
+}
+.tools button {
+  height: calc(var(--key) - 4px);
+}
+.bar > button,
+.floating {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+#marks {
+  margin-right: auto;
+}
+.signature {
+  gap: 0;
+  height: var(--key);
+  padding: 0 2px 0 11px;
+  border-radius: 8px;
+  background: var(--wash);
+  box-shadow: var(--ring);
+  /* What is typed is no symbol yet. */
+  &:invalid {
+    background: none;
+  }
+  &:focus-within {
+    box-shadow: inset 0 0 0 2px var(--ink);
+    #cost {
+      display: none;
+    }
+  }
+}
+#symbol {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+#cost {
+  font-size: 12px;
+  @media (max-width: 355px) {
+    display: none;
+  }
+}
+#book {
+  width: 37px;
+  height: calc(var(--key) - 5px);
+  border-radius: 6px;
+}
+#notice {
+  flex: none;
+  max-height: 6em;
+  overflow: auto;
+  color: var(--warn);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* What a sheet and a card begin with. */
+h2 {
+  justify-content: space-between;
+  margin: 0 0 4px;
+  padding: 0 0 4px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 600;
+}
+#close {
+  width: 36px;
+  height: 34px;
+}

@@ -1,3 +1,4 @@
+// Over what time a picture is exposed, and in how many instants.
 import { clamp, range } from './math.js';
 
 // A picture shows the way the view came since the picture before. That step is
@@ -29,13 +30,13 @@ export function shutter(curve = trapezoid) {
   // gap is the path from one instant to the next.
   function expose(pose, open, side, choose) {
     if (!last || !open) return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0 };
-    const { at, pixels, instants = 1 } = last,
-      long = clamp(side, 346, 1080) / 72,
-      alike = pixels && before ? Math.min(before.pixels / pixels, pixels / before.pixels) : 0,
-      soft = clamp(pixels / long - 1, 0, alike);
-    const steps = open * (1 + soft),
-      count = choose(steps * pixels, soft ? maxSamples : instants),
-      part = steps / count;
+    const { at, pixels, instants } = last;
+    const long = clamp(side, 346, 1080) / 72;
+    const alike = pixels && before ? Math.min(before.pixels / pixels, pixels / before.pixels) : 0;
+    const soft = clamp(pixels / long - 1, 0, alike);
+    const steps = open * (1 + soft);
+    const count = choose(steps * pixels, soft ? maxInstants : instants);
+    const part = steps / count;
     const poses = range(count).map((i) => {
       const ago = (i + 0.5) * part;
       return { ...(ago < 1 ? at(1 - ago) : before.at(2 - ago)), light: curve(ago / open, soft), ago };
@@ -48,29 +49,29 @@ export function shutter(curve = trapezoid) {
 
 // An instant for every six pixels of the way, and at least as many as a soft
 // end or a moving pattern needs. When the graphics card comes close to its
-// limit fewer stand further apart. More are tried again when they should fit,
-// each time later. The exposure keeps its length, and a live fluid its grid.
-export const maxSamples = 6;
+// limit fewer stand further apart, and the exposure keeps its length. More are tried
+// again when they should fit, and later each time that they do not.
+export const maxInstants = 6;
 export function sampling(run) {
-  let most = maxSamples,
-    climb = 1 / 30;
+  let most = maxInstants;
+  let climb = 1 / 30;
   return {
     choose(pixels, least = 1) {
       const suggested = Math.min(Math.max(Math.ceil(pixels / 6), least), Math.floor(most));
       const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
-      return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxSamples) : suggested;
+      return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxInstants) : suggested;
     },
     // The card answers some pictures later. Leave out what it says of those
     // that were drawn before the last change. Without a timer any skip may be
     // the card's.
-    observe({ exposure: { samples }, cause, work, beat }) {
-      const room = 850 * beat.dt;
-      if (samples < 2 || samples > most) return;
+    observe({ exposure: { instants }, cause, work, beat }) {
+      const room = 850 * beat.dt; // 85% of the time of a picture, in ms
+      if (instants < 2 || instants > most) return;
       if (work.done ? cause === 'gpu' || work.ms > room : cause) {
         // What three would not have saved says nothing about six.
-        if (most > 3 && !(work.ms * 3 > room * samples)) climb = Math.max(climb / 2, 1 / 3600);
-        most = Math.max(3, 0.7 * samples);
-      } else if (!(work.ms * (1 + 1 / samples) > room)) most = Math.min(maxSamples, most + climb);
+        if (most > 3 && !(work.ms * 3 > room * instants)) climb = Math.max(climb / 2, 1 / 3600);
+        most = Math.max(3, 0.7 * instants);
+      } else if (!(work.ms * (1 + 1 / instants) > room)) most = Math.min(maxInstants, most + climb);
     },
   };
 }

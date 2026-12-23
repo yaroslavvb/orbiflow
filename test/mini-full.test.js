@@ -1,0 +1,359 @@
+// Orbiflow Mini beside what stands outside its folder: the full app, whose links, inks and
+// charts it shares, the collector that takes its reports, and its old addresses. What needs
+// only Mini is in mini/test/.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { DEVICES } from '../tools/lib/devices.mjs';
+import { chartGeom, project, unproject } from '../src/chart.js';
+import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/fluid-domain.js';
+import { pantsColouring } from '../src/hyp-pieces.js';
+import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
+import { decode as readModel } from '../src/model.js';
+import { flatPantsAt } from '../src/pants-flat.js';
+import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
+import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
+import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature } from '../src/signature.js';
+import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
+import { PEIRCE_K, peirceToS2 } from '../src/sphere-chart.js';
+import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
+import { tcGens, tcGroup } from '../src/tc-kernel.js';
+import { TC_PERIOD, tcImages } from '../src/tc-store.js';
+import { locate } from '../src/tile-locate.js';
+import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
+import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
+import { catalog } from '../mini/catalog.js';
+import { charts } from '../mini/charts.js';
+import { PERIOD } from '../mini/clock.js';
+import { fold } from '../mini/fold.js';
+import { apply, compose, dot, inv, matDiff, mod } from '../mini/math.js';
+import clocks from '../mini/prints/clocks.js';
+import pebbles from '../mini/prints/pebbles.js';
+import quotient from '../mini/prints/quotient.js';
+import { surface } from '../mini/surface.js';
+import { assign } from '../mini/time-color.js';
+import { decode, encode, fullLink } from '../mini/viewer/link.js';
+import { update } from '../mini/viewer/state.js';
+import { close, github, jets, load, record, screens, space, stand, tick, visit } from '../mini/test/kit.js';
+
+// The same surface as the full app reads it.
+const reference = (sig, metric) => readModel(new URLSearchParams({ k: sig, ...metric }));
+// Where the camera of a link stands in the full app, seen from Mini's own cell.
+function standing(hash) {
+  const model = readModel(hash),
+    { M, Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
+  return M ?? Vi ?? inv(view);
+}
+
+test('the two apps have the same screens, period and symbols', () => {
+  assert.deepEqual(
+    screens,
+    DEVICES.filter((d) => d.host === 'pages').map((d) => d.viewport),
+  );
+  assert.equal(PERIOD, TC_PERIOD);
+  assert.deepEqual([SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY], [40, 'orbiflow.skipLog.disabled']);
+  for (const sig of catalog) {
+    const parsed = fullSignature(sig);
+    assert.ok(!parsed.rosette && !parsed.frieze, sig);
+  }
+  for (const { key, sig } of Object.values(FRIEZE_INFO))
+    for (const text of [key, sig]) assert.throws(() => surface(text), /Friezes/);
+  for (const sig of Object.keys(WALLPAPER_INFO)) assert.equal(surface(sig).kind, 'E', sig);
+});
+
+test('a link of the full app opens at the same place, and Full leads back to it', () => {
+  const flatAndSpherical = catalog.filter((sig) => surface(sig).kind !== 'H');
+  for (const hash of [
+    ...flatAndSpherical.map((sig) => '#k=' + sig),
+    '#k=*642&chart=log',
+    '#k=oo',
+    '#k=3333&p=01a.a23&c=2.63392_0_0&chart=log&v=1_-.25_1.14_1.49',
+    '#k=23x&p=01a&c=2.4_0_1_x0&v=0_1.6312854294_0.3283567691_1.783246655_f',
+    '#k=o&v=.25_-.5_.8',
+    '#k=**&v=-1.680952_0.1167876_0',
+    '#k=*532&v=0_0_0_1',
+    '#k=*532&v=0_.6_0_.8',
+  ]) {
+    const state = load(hash),
+      { eye } = stand(state);
+    eye.reset(decode(hash));
+    // Construct both models independently. Only the final camera matrices
+    // should agree, even when their internal domains have different shapes.
+    const pose = eye.pose();
+    close(pose.matrix, standing(hash), hash);
+    const there = fullLink({ ...state, shutter: 35 }, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
+    const { hash: link } = new URL(there);
+    if (state.scene.G.hand(pose.matrix) > 0) {
+      // The full app has more digits in its usual lengths.
+      close(standing(link), pose.matrix, link, 1e-5);
+      assert.match(link, /&v=.*&z=2&pan=0.1_0/);
+    }
+    assert.doesNotMatch(link, /camera|shutter/);
+    eye.reset({ dir: state.path.id });
+    assert.deepEqual(eye.pose().matrix, state.path.frame);
+  }
+});
+
+test('Peirce covers neighbouring squares, the poles and their shared edges', () => {
+  const chart = charts.find((c) => c.id === 'peirce');
+  for (let i = -16; i <= 16; ++i)
+    for (let j = -16; j <= 16; ++j) {
+      const x = i / 6,
+        y = j / 6;
+      const p = chart.toModel([x, y]);
+      close(p, peirceToS2(x * PEIRCE_K, y * PEIRCE_K), '', 4e-8);
+      close(p, chart.toModel(chart.fromModel(p)), '', 4e-8);
+    }
+});
+
+test('every radial chart maps the screen as the full app does', (t) => {
+  t.after(resetRadialParams);
+  for (const chart of RADIAL_CHARTS) {
+    const key = chart === 'soft' ? 'pull' : 'reach';
+    const { min, max } = RADIAL_RANGE[chart];
+    const state = load(`#k=*642&chart=${chart}&${key}=${max + 1}`);
+    assert.equal(load(encode(state)).chart.setting.value, max);
+    assert.equal(update(state, { chartParam: 0 }).chart.setting.value, min);
+    setRadialParam(chart, max);
+    for (const { viewport } of DEVICES) {
+      const G = chartGeom(chart, viewport.width, viewport.height);
+      const { eye } = stand(state, viewport);
+      const { center, radius } = eye.view();
+      assert.deepEqual(center, [G.cx, G.cy]);
+      close(radius, G.Rpx);
+      const q = state.chart.toModel([0.35, -0.4]);
+      close(q, unproject(G, G.cx + 0.35 * G.Rpx, G.cy + 0.4 * G.Rpx).p);
+      const [u, v] = state.chart.fromModel(q);
+      close([G.cx + u * G.Rpx, G.cy - v * G.Rpx], project(G, q));
+      eye.reset({ zoom: 32, pan: [16, -8] });
+      assert.equal(eye.pose().zoom, 8);
+      assert.deepEqual(eye.pose().pan, [4, -2]);
+    }
+  }
+});
+
+test('saved assignments keep the same ordered generators wherever the old list was unambiguous', () => {
+  for (const sig of catalog) {
+    const scene = surface(sig);
+    // The full app would list the slides of an exact square the other way round.
+    const domain = scrollLayoutDomain(reference(sig, sig === 'o' ? { e: '1.41421_0' } : {}));
+    const previous = tcGens(domain);
+    if (sig === 'oooo' || sig === 'ooooooo') {
+      const { faces } = tcGroup(domain);
+      const oldWalls = previous.map(({ M }) => {
+        const distances = faces.map((f) => matDiff(M, f));
+        return distances.indexOf(Math.min(...distances));
+      });
+      assert.ok(new Set(oldWalls).size < previous.length, sig);
+      assert.equal(scene.walls.length, 12 * sig.length - 6, sig);
+      const token = 'c2.' + previous.map((_, i) => (i === 1 ? 1 : 0)).join('.');
+      assert.throws(() => assign(scene, token), /generator list/);
+      continue;
+    }
+    assert.equal(scene.generators.length, previous.length, sig);
+    for (const [i, g] of scene.generators.entries()) {
+      // The full app has more digits in its usual lengths.
+      const scale = Math.max(...g.matrix.map(Math.abs));
+      assert.ok(matDiff(g.matrix, previous[i].M) < 1e-5 * scale, sig + ' ' + g.name);
+    }
+  }
+});
+
+test('walls agree with the original group metric, on every kind of surface', () => {
+  for (const sig of ['*532', '*642', '*iii', 'oo', '3333', 'o']) {
+    const { kind, center, G, walls } = surface(sig);
+    for (const { outward, inward, normal, distance } of walls) {
+      const other = apply(outward, center);
+      close(inward, invIso(kind, outward), sig);
+      close(2 * distance, gapOf(kind, center, other), sig);
+      close(dot(normal, G.mix(center, other, 0.5)), 0, sig);
+    }
+  }
+});
+
+test('mirrors that turn time round keep their order across a fold, a saved camera and the next wall', () => {
+  for (const [sig, token, chart] of [
+    ['*33', 'c2.1.1_t3.r1.r2', 'globe'],
+    ['**', 'c4.2.0.1_t6.r0.r1.3', 'plane'],
+    ['*iii', 'c2.1.0.1_t3.r1.r2.0', 'disc'],
+  ]) {
+    const state = load(`#k=${sig}&chart=${chart}&tc=${token}`);
+    const { scene, tc } = state;
+    const { G, center, world, generators } = scene;
+    const images = tcImages(tc, generators.length);
+    const home = { zoom: 1, pan: [0, 0], copy: [0, 0, 1, 1] };
+    const check = ({ copy: [shift, delay, way] }, expected) => {
+      assert.equal(mod(Math.round(shift * tc.n), tc.n), expected.p[0], sig);
+      assert.equal(way, valDir(expected), sig);
+      const off = delay - valTime(expected, tc.m, 0);
+      assert.ok(Math.abs(off - Math.round(off)) < 1e-8, sig);
+    };
+    for (const [i, j] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const [A, B] = [generators[i].matrix, generators[j].matrix];
+      const product = valMul(images[i], images[j], tc.m);
+      assert.notDeepEqual(product, valMul(images[j], images[i], tc.m));
+      check(fold(scene, tc, { ...home, matrix: compose(A, B, world) }), product);
+
+      // Stop in A, reload, then cross B. Exactly on the mirror the camera stays in A.
+      // Just beyond it the clock is A(B(time)), once only.
+      const first = fold(scene, tc, { ...home, matrix: compose(A, world) });
+      const saved = decode(encode(state, first)).pose;
+      check(saved, images[i]);
+      for (const t of [0.49, 0.5, 0.51]) {
+        const point = G.mix(center, apply(B, center), t);
+        const next = fold(scene, tc, { ...saved, matrix: G.translate(G.origin, point) });
+        check(next, t > 0.5 ? product : images[i]);
+        assert.deepEqual(fold(scene, tc, next).copy, next.copy, sig);
+      }
+    }
+  }
+});
+
+test('Jets and Clocks use Orbiflow’s inks, in its order for every color count', () => {
+  for (const token of ['', 'c3.0.0.0', 't2.0.0.1']) {
+    const { planes, slots, tones } = jets('#k=*642&tc=' + token).uniforms;
+    const inks = JET_INKS.flatMap(({ a, b }) => [...a, ...b]);
+    assert.deepEqual([planes, tones], [1, inks]);
+    assert.ok(new Set(slots).size >= 3);
+  }
+  for (let n = 2; n <= 8; ++n) {
+    const { uniforms, scene, tc } = jets(`#k=o&tc=c${n}.1.0`);
+    const { clockInks } = clocks.uniforms(scene, tc);
+    assert.equal(uniforms.planes, n);
+    for (let i = 0; i < n; ++i) {
+      const { a, b } = tcInk(n, i);
+      assert.deepEqual(uniforms.tones.slice(6 * i, 6 * i + 6), [...a, ...b]);
+      assert.deepEqual(clockInks.slice(3 * i, 3 * i + 3), clockInk(n, i));
+    }
+  }
+});
+
+test('Pebbles and Quotient use Orbiflow’s colors', () => {
+  for (const sig of catalog) {
+    const { stones } = pebbles.uniforms(surface(sig));
+    for (let i = 3; i < stones.length; i += 4) {
+      assert.ok(COLORS[stones[i] % COLORS.length]);
+      assert.ok(COLORS[Math.floor(stones[i] / COLORS.length)]);
+    }
+    const { cutCount, cutPlanes, homeHue } = quotient.uniforms(surface(sig));
+    assert.ok(QUOTIENT_PALETTE[homeHue]);
+    for (let i = 0; i < cutCount; i++) {
+      assert.ok(QUOTIENT_PALETTE[cutPlanes[4 * i + 3]], sig);
+      if (i) assert.ok(cutPlanes[4 * i + 2] <= cutPlanes[4 * i - 2], sig);
+    }
+  }
+});
+
+test('a Quotient sector can cross an original cut in any flat decomposition', () => {
+  for (const sig of ['2222', '*2222', '2*22']) {
+    const { flatHalf: h } = quotient.uniforms(surface(sig));
+    assert.ok(h > 0, sig);
+    for (const k of [-3.5, -2.7, -1.1, -0.8, 0.15, 0.99, 1.01, 2.7, 3.3]) {
+      const piece = Math.floor((k + 1) / 2) & 1;
+      assert.equal(flatPantsAt(reference(sig), [0, k * h]).piece, piece, sig);
+    }
+  }
+});
+
+test('hyperbolic Quotient hues follow the original cuts inside a fan sector', () => {
+  for (const sig of ['3333', 'oo']) {
+    const scene = surface(sig);
+    const model = reference(sig);
+    const { st, geo } = model,
+      base = scrollLayoutDomain(model);
+    const { cutCount, cutPlanes, homeHue } = quotient.uniforms(scene);
+    const hues = pantsColouring(st, geo.sides, QUOTIENT_PALETTE.length);
+    const origin = { y: base.domPants, par: 0, M: base.C0 };
+    const sampled = new Set();
+    for (const v of scene.vertices)
+      for (const t of [0.05, 0.3, 0.57, 0.79, 0.94]) {
+        const p = scene.G.mix(scene.center, v, t);
+        const tile = locate(geo, p, origin);
+        assert.ok(tile, sig);
+        let hue = homeHue;
+        for (let i = 0; i < 4 * cutCount; i += 4)
+          if (dot(p, cutPlanes.slice(i, i + 3)) > 0) hue = cutPlanes[i + 3];
+        assert.equal(hue, hues[tile.y], sig);
+        sampled.add(hue);
+      }
+    assert.ok(sampled.size > 1, sig);
+  }
+});
+
+test('the collector opens Orbiflow Mini for its tag and keeps the other viewer addresses', () => {
+  const app = 'orbiflow-mini';
+  for (const [url, host] of [
+    [github, 'github-pages'],
+    [space, 'spacesheep'],
+  ]) {
+    const log = visit(url);
+    for (let n = 0; n < 60; n++) log.record(record(n + 1, (n + (n > 40)) * tick), 0.5 + n / 60);
+    log.close();
+    assert.equal(log.wire.length, 1);
+    const result = normalizeIngestPayload(log.wire[0]);
+    assert.ok(result.ok, result.error);
+    const ep = rowToEpisode({ ...result.items[0].episode, id: 7 });
+    assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 60]);
+    const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
+    assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 2]);
+    // The collector keeps a zero for whatever is missing, and a reader would
+    // take it for a good result. So every number of motion has to be there.
+    const near = (key, value, from = ep) =>
+      assert.ok(Math.abs(from[key] - value) < 0.05, key + ' ' + from[key]);
+    for (const [key, value] of Object.entries({
+      intervalP50Ms: tick,
+      intervalP95Ms: tick,
+      intervalWorstMs: 2 * tick,
+      handoverUsualMs: 0.98,
+      handoverMaxMs: 1.48,
+      frameWorkUsualMs: 4,
+      frameWorkMaxMs: 4,
+      ghostStepPx: 8,
+      mprtBlurPx: 8,
+      scrollVelPx: 480,
+    }))
+      near(key, value);
+    for (const key of ['gpuMsP50', 'gpuMsP95', 'gpuMsMax']) near(key, 9, ep.gpuMetrics);
+    assert.equal(ep.reproUrls.githubPages, github + '#k=*642&print=jets&repro=7');
+    assert.equal(
+      ep.reproUrls.spacesheep,
+      'https://spacesheep.dev/@yaroslavvb/' + app + '#k=%2A642&print=jets&repro=7',
+    );
+    assert.equal(reproCliFor(ep.page, ep.id), '');
+  }
+  // At 120 Hz a picture can be late by half its time. The causes still have to
+  // add up to whole skips, or the collector drops them.
+  const log = visit(github);
+  for (let n = 0; n < 60; n++) {
+    const now = n * tick,
+      ms = n % 20 === 10 ? 20 : 9;
+    log.record({ ...record(n + 1, now, 120), work: { ms, done: now + ms } });
+  }
+  log.close();
+  const ep = rowToEpisode({ ...normalizeIngestPayload(log.wire[0]).items[0].episode, id: 8 });
+  assert.deepEqual([ep.skips, ep.causes, ep.lostPictures], [2, { gpu: 2 }, 1.5]);
+  assert.equal(buildReproUrls({ app: 'orbiflow' }).githubPages, 'https://yaroslavvb.github.io/orbiflow/');
+  assert.match(buildReproUrls({ app: 'cut' }).githubPages, /fenchel-nielsen-cut/);
+});
+
+test('the addresses of Minimal Slow lead to Orbiflow Mini and take the view along', () => {
+  for (const [name, to] of [
+    ['index.html', 'orbiflow-mini/'],
+    ['classic.html', 'orbiflow-mini/classic.html'],
+  ]) {
+    const old = new URL('../docs/orbiflow-minimal-slow/' + name, import.meta.url),
+      page = readFileSync(old, 'utf8');
+    let next;
+    const location = {
+      search: '?debug=1',
+      hash: '#k=*642&print=jets',
+      replace: (url) => (next = new URL(url, old)),
+    };
+    new Function('location', /<script>(.*)<\/script>/.exec(page)[1])(location);
+    assert.equal(next.href, new URL('../docs/' + to, import.meta.url).href + '?debug=1#k=*642&print=jets');
+    assert.ok(existsSync(new URL(next.pathname, next)), name);
+  }
+});

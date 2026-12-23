@@ -1,7 +1,7 @@
-// Report the moving pictures of a visit, once the account has judged them. The
-// bar and the shutter read the same pictures. Whatever nobody measured is left
-// out, for a zero would read as a good result.
-import { destination, token } from './delivery.js';
+// Report the moving pictures of a visit, once the account has judged them. The status
+// line and the shutter read the same pictures. Whatever nobody measured is left out,
+// for a zero would read as a good result.
+import { destination, randomId } from './delivery.js';
 import { total } from '../math.js';
 
 const systems = { iOS: /iPhone/, Android: /Android/, macOS: /Mac/, Windows: /Windows/, Linux: /Linux/ };
@@ -9,132 +9,138 @@ const browsers = { Edge: /Edg/, Firefox: /Firefox|FxiOS/, Chrome: /Chrome|CriOS/
 const motions = ['drag', 'wheel', 'zoom', 'turn', 'play'];
 
 function deviceInfo(env) {
-  const { navigator: nav = {}, screen } = env;
+  const { navigator: nav, screen } = env;
   const ua = (nav.userAgent ?? '').slice(0, 220);
   const named = (list) => Object.keys(list).find((name) => list[name].test(ua)) ?? '';
   const touch = !!(nav.maxTouchPoints || env.matchMedia?.('(pointer:coarse)').matches);
   // An iPad calls itself a Macintosh, but no Mac has a touch screen.
   const ipad = /iPad/.test(ua) || (touch && /Macintosh/.test(ua));
   const phone = /iPhone|Mobile/.test(ua) || (touch && Math.min(screen.width, screen.height) < 600);
-  const os = ipad ? 'iPadOS' : named(systems),
-    browser = named(browsers),
-    model = ipad ? 'iPad' : (ua.match(/Pixel [^;)]+?(?= Build|[;)])/)?.[0] ?? ''),
-    gpuClass = ipad ? 'tablet' : phone ? 'phone' : touch ? 'tablet' : 'desktop',
-    autoName = [model || os, browser].filter(Boolean).join(' · ');
+  const os = ipad ? 'iPadOS' : named(systems);
+  const browser = named(browsers);
+  const model = ipad ? 'iPad' : (ua.match(/Pixel [^;)]+?(?= Build|[;)])/)?.[0] ?? '');
+  const gpuClass = ipad ? 'tablet' : phone ? 'phone' : touch ? 'tablet' : 'desktop';
+  const autoName = [model || os, browser].filter(Boolean).join(' · ');
   return { ua, touch, os, browser, model, gpuClass, autoName };
 }
 
-// An episode keeps to one symbol, projection, pattern and grid of the flow.
+// Each key gets the value that its part of all measurements does not exceed.
+function spread(values, parts) {
+  const list = values.filter((x) => x > 0 && x < Infinity).sort((a, b) => a - b);
+  return Object.fromEntries(
+    Object.entries(parts).map(([key, part]) => [key, list[Math.ceil(part * list.length) - 1]]),
+  );
+}
+// What some pictures in a row amount to, under the names that the collector knows. It
+// drops any other without a word. They stand in collector/src/stats-ingest.js.
+function summary(pictures) {
+  const [first, last] = [pictures[0], pictures.at(-1)];
+  const { view, beat } = last;
+  const count = (test) => pictures.filter(test).length;
+  const of = (read, parts) => spread(pictures.map(read), parts);
+  const lost = pictures.filter((p) => p.lost);
+  const lostPictures = total(lost.map((p) => p.lost));
+  const ms = total(pictures.map((p) => Math.min(p.ms, 1000))); // as a stop counts
+  const due = 1000 / beat.drawHz;
+  const far = pictures.filter((p) => p.step >= 3);
+  const zooms = pictures.map((p) => p.view.zoom);
+  const actions = [...new Set(pictures.map((p) => p.action))].filter((a) => a !== 'ambient').slice(0, 16);
+  const causes = { clock: 0 };
+  for (const p of lost) causes[p.cause] = (causes[p.cause] ?? 0) + p.begun;
+  return {
+    ...view,
+    urlHash: view.hash,
+    startUrlHash: first.view.hash,
+    frames: pictures.length,
+    skips: total(pictures.map((p) => p.begun)),
+    totalSkips: last.skips,
+    lostPictures,
+    skipRule: 2, // a skip is one picture. skipRuns has the older count, of late runs
+    skipRuns: count((p, i) => p.lost && !pictures[i - 1]?.lost),
+    stood: {
+      hz: beat.hz,
+      by: [0, 1, 2, 3, 4].map((n) => count((p) => Math.min(4, Math.round(p.ticks)) === n)),
+      ms,
+    },
+    fps: beat.drawHz - (1000 * lostPictures) / (ms || 1),
+    fpsMotion: ms ? (1000 * count((p) => p.ticks > 0)) / ms : null,
+    hz: beat.hz,
+    pacerDiv: beat.div,
+    drawHz: beat.drawHz,
+    actions,
+    primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
+    // How the skips were found, by the times of the page. It cannot see what the
+    // screen did with a picture that was in time.
+    by: 'handover',
+    causes,
+    skipEvents: lost.slice(0, 12).map((p) => ({
+      tRelMs: p.now - first.now,
+      cause: p.cause,
+      n: p.begun,
+      lost: p.lost,
+      clockMs: p.ms,
+      handedMs: p.taken.ms,
+      gpuMs: p.work.ms,
+    })),
+    slowFrames: count((p) => p.ms > 1.5 * due),
+    verySlowFrames: count((p) => p.ms > 2 * due),
+    ...of((p) => p.ms, {
+      intervalP50Ms: 0.5,
+      intervalP95Ms: 0.95,
+      intervalP99Ms: 0.99,
+      intervalWorstMs: 1,
+    }),
+    ...of((p) => p.taken.ms, { handoverUsualMs: 0.5, handoverMaxMs: 1 }),
+    ...of((p) => p.cpuMs, { frameWorkUsualMs: 0.5, frameWorkMaxMs: 1 }),
+    // How far the picture goes from one to the next, and how long its blur is.
+    ...of((p) => p.step, { ghostStepPx: 1 }),
+    ...of((p) => p.exposure.pixels, { mprtBlurPx: 1 }),
+    ...of((p) => (1000 * p.step) / p.ms, { scrollVelPx: 1 }),
+    ghostSamples: pictures.length,
+    ghostMovingFrames: far.length,
+    ghostShutterFrames: far.filter((p) => p.exposure.pixels).length,
+    gpuMetrics: {
+      ...last.gpu,
+      source: 'mini',
+      timerSupported: pictures.some((p) => p.work.ms > 0),
+      gpuTimerSamples: count((p) => p.work.ms > 0),
+      ...of((p) => p.work.ms, { gpuMsP50: 0.5, gpuMsP95: 0.95, gpuMsMax: 1 }),
+      ...of((p) => p.exposure.instants, { shutTaps: 1 }),
+    },
+    diagnostics: {
+      skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },
+      ui: { pageTimingOnly: !last.watched, screenHz: beat.hz },
+      zoomRange: { start: zooms[0], min: Math.min(...zooms), max: Math.max(...zooms), end: view.zoom },
+    },
+  };
+}
+
+// An episode keeps to one symbol, chart, print and grid of the flow.
 // The sheet of ink follows the zoom, so it does not end one.
 const subject = ({ view, gpu }) => [view.sig, view.chart, view.print, gpu.simRes].join();
 
-export function telemetry(buildId, { enabled = true, env = globalThis, transport } = {}) {
-  const dest = destination(env, enabled, transport);
+export function telemetry(buildId, env = globalThis) {
+  const dest = destination(env);
   const device = deviceInfo(env);
-  const sessionId = token(),
-    history = [];
-  let episode;
+  const sessionId = randomId();
+  const history = [];
+  let episode; // a list of pictures, and when it began
 
-  // An episode is a list of pictures. Everything that goes on the wire is
-  // worked out from it once the episode is over.
   function seal(reason) {
     if (!episode) return;
-    const { start, frames } = episode,
-      [first, last] = [frames[0], frames.at(-1)];
-    const { view, beat } = last;
-    const durationMs = Math.round(last.now - first.now);
-    const count = (test) => frames.filter(test).length;
-    const lost = frames.filter((f) => f.lost),
-      ms = total(frames.map((f) => Math.min(f.ms, 1000))), // as a stop counts
-      lostPictures = total(lost.map((f) => f.lost)),
-      picture = 1000 / beat.drawHz,
-      far = frames.filter((f) => f.step >= 3),
-      zooms = frames.map((f) => f.view.zoom);
-    // Each key gets the value that its part of all measurements does not exceed.
-    function spread(read, parts) {
-      const list = frames.map(read).filter((x) => x > 0 && x < Infinity);
-      list.sort((a, b) => a - b);
-      return Object.fromEntries(
-        Object.entries(parts).map(([key, part]) => [key, list[Math.ceil(part * list.length) - 1]]),
-      );
-    }
-    const causes = { clock: 0 };
-    for (const f of lost) causes[f.cause] = (causes[f.cause] ?? 0) + f.begun;
-    const actions = [...new Set(frames.map((f) => f.action))].filter((a) => a !== 'ambient').slice(0, 16);
+    const { start, pictures } = episode;
+    const durationMs = Math.round(pictures.at(-1).now - pictures[0].now);
     const entry = {
       ...dest.page,
       buildId,
       sessionId,
-      sealId: sessionId + '_' + first.id,
+      sealId: sessionId + '_' + pictures[0].id,
       metricVersion: 2,
       ts: start + durationMs,
       durationMs,
       reason,
       device: { ...device, vp: env.innerWidth + 'x' + env.innerHeight, dpr: env.devicePixelRatio ?? 1 },
-      ...view,
-      urlHash: view.hash,
-      startUrlHash: first.view.hash,
-      frames: frames.length,
-      skips: total(frames.map((f) => f.begun)),
-      totalSkips: last.skips,
-      lostPictures,
-      skipRule: 2,
-      skipRuns: count((f, i) => f.lost && !frames[i - 1]?.lost),
-      stood: {
-        hz: beat.hz,
-        by: [0, 1, 2, 3, 4].map((n) => count((f) => Math.min(4, Math.round(f.ticks)) === n)),
-        ms,
-      },
-      fps: beat.drawHz - (1000 * lostPictures) / (ms || 1),
-      fpsMotion: ms ? (1000 * count((f) => f.ticks > 0)) / ms : null,
-      hz: beat.hz,
-      pacerDiv: beat.div,
-      drawHz: beat.drawHz,
-      actions,
-      primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
-      // The page knows its own times. What the display did with a picture that
-      // was in time it cannot see.
-      by: 'handover',
-      causes,
-      skipEvents: lost.slice(0, 12).map((f) => ({
-        tRelMs: f.now - first.now,
-        cause: f.cause,
-        n: f.begun,
-        lost: f.lost,
-        clockMs: f.ms,
-        handedMs: f.taken.ms,
-        gpuMs: f.work.ms,
-      })),
-      slowFrames: count((f) => f.ms > 1.5 * picture),
-      verySlowFrames: count((f) => f.ms > 2 * picture),
-      ...spread((f) => f.ms, {
-        intervalP50Ms: 0.5,
-        intervalP95Ms: 0.95,
-        intervalP99Ms: 0.99,
-        intervalWorstMs: 1,
-      }),
-      ...spread((f) => f.taken.ms, { handoverUsualMs: 0.5, handoverMaxMs: 1 }),
-      ...spread((f) => f.cpuMs, { frameWorkUsualMs: 0.5, frameWorkMaxMs: 1 }),
-      // How far the picture goes from one to the next, and how long its blur is.
-      ...spread((f) => f.step, { ghostStepPx: 1 }),
-      ...spread((f) => f.exposure.pixels, { mprtBlurPx: 1 }),
-      ...spread((f) => (1000 * f.step) / f.ms, { scrollVelPx: 1 }),
-      ghostSamples: frames.length,
-      ghostMovingFrames: far.length,
-      ghostShutterFrames: far.filter((f) => f.exposure.pixels).length,
-      gpuMetrics: {
-        ...last.gpu,
-        source: 'mini',
-        timerSupported: frames.some((f) => f.work.ms > 0),
-        gpuTimerSamples: count((f) => f.work.ms > 0),
-        ...spread((f) => f.work.ms, { gpuMsP50: 0.5, gpuMsP95: 0.95, gpuMsMax: 1 }),
-        ...spread((f) => f.exposure.samples, { shutTaps: 1 }),
-      },
-      diagnostics: {
-        skipBreakdown: { gpuBackpressure: causes.gpu ?? 0, displayExternal: causes.screen ?? 0 },
-        ui: { pageTimingOnly: !last.watched, screenHz: beat.hz },
-        zoomRange: { start: zooms[0], min: Math.min(...zooms), max: Math.max(...zooms), end: view.zoom },
-      },
+      ...summary(pictures),
     };
     episode = null;
     if (history.push(entry) > 40) history.shift();
@@ -143,16 +149,16 @@ export function telemetry(buildId, { enabled = true, env = globalThis, transport
 
   // Take a picture that the account has judged. At rest there is nothing to
   // report, and a long rest ends an episode.
-  function record({ views, uniforms, ...note }) {
-    const last = episode?.frames.at(-1);
-    if (!note.active) {
-      if (note.now - last?.now > 5000) seal('idle');
+  function record({ views, uniforms, ...picture }) {
+    const last = episode?.pictures.at(-1);
+    if (!picture.active) {
+      if (picture.now - last?.now > 5000) seal('idle');
       return;
     }
-    if (last && subject(last) !== subject(note)) seal('scene');
-    episode ??= { start: Date.now(), frames: [] };
-    episode.frames.push(note);
-    if (note.now - episode.frames[0].now >= 60000) seal('periodic');
+    if (last && subject(last) !== subject(picture)) seal('scene');
+    episode ??= { start: Date.now(), pictures: [] };
+    episode.pictures.push(picture);
+    if (picture.now - episode.pictures[0].now >= 60000) seal('periodic');
   }
 
   function close(reason) {

@@ -1,3 +1,4 @@
+// The two controls of the cards, a slider and a dial.
 import { bearingOf, clamp, mod } from '../math.js';
 import { el } from './elements.js';
 
@@ -8,8 +9,8 @@ const shortest = (angle) => mod(angle + 540, 360) - 180;
 // One mouse notch, or enough accumulated trackpad travel, moves one step. A
 // side-to-side slide moves in the direction of the thumb.
 function notches(move) {
-  let rest = 0,
-    last = 0;
+  let rest = 0;
+  let last = 0;
   return (e) => {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -27,11 +28,10 @@ function notches(move) {
 // nothing when it does not apply. A dragged thumb catches on a stop that is
 // near, but an arrow or a notch always takes one step.
 export function slider(id, read, update) {
-  let range,
-    dragging = false;
+  let dragging = false;
   const settle = () => (dragging = false);
-  const caption = el('span.path-lab.muted'),
-    output = el('output.path-out');
+  const caption = el('span.caption.muted');
+  const output = el('output');
   const input = el('input', {
     id,
     type: 'range',
@@ -41,8 +41,8 @@ export function slider(id, read, update) {
     onblur: settle,
     onkeydown: settle,
     oninput() {
-      const { stops = [], near } = range,
-        x = input.valueAsNumber;
+      const { stops = [], near } = read();
+      const x = input.valueAsNumber;
       const stop = dragging ? stops.find((s) => Math.abs(s - x) < near) : undefined;
       update(stop ?? x);
     },
@@ -53,7 +53,7 @@ export function slider(id, read, update) {
     if (input.value !== before) update(input.valueAsNumber);
   }
   function live() {
-    range = read();
+    const range = read();
     row.hidden = !range;
     if (!range) return;
     const { name, text, min, max, step = 1, value, title = '', detent } = range;
@@ -65,7 +65,7 @@ export function slider(id, read, update) {
     input.className = 'detent';
     input.style.setProperty('--detent', (100 * (detent - min)) / (max - min) + '%');
   }
-  const row = el('label.path-row', { onwheel: notches(step), live }, caption, input, output);
+  const row = el('label.slider', { onwheel: notches(step), live }, caption, input, output);
   return row;
 }
 
@@ -73,12 +73,11 @@ export function slider(id, read, update) {
 // angle the pointer sweeps. read() gives the angle to show, or null, and the
 // ticks on the rim. move() gets the new angle and the step that led there.
 export function dial(id, title, read, move, relative = false) {
-  const hand = el('span.dial-hand'),
-    output = el('output.dial-output.muted');
-  let face, value, drag;
+  const hand = el('span.dial-hand');
+  const output = el('output.muted');
+  let value, drag;
   function live() {
-    face = read();
-    const { angle, inherited = false, ticks } = face;
+    const { angle, inherited = false, ticks } = read();
     // Keep sub-degree turns during a drag. Only the caption rounds.
     value = mod(angle ?? 0, 360);
     hand.hidden = angle == null;
@@ -86,10 +85,8 @@ export function dial(id, title, read, move, relative = false) {
     ring.classList.toggle('inherited', inherited);
     ring.ariaValueNow = degrees(value);
     ring.ariaValueText = output.value = angle == null ? '—' : degrees(value) + '°';
-    ring.replaceChildren(
-      hand,
-      ...ticks.map((tick) => el('i.dial-tick', { style: `transform:rotate(${-tick}deg)` })),
-    );
+    const rim = ticks.map((tick) => el('i.dial-tick', { style: `transform:rotate(${-tick}deg)` }));
+    ring.replaceChildren(hand, ...rim);
   }
   function nudge(step) {
     if (!step) return;
@@ -98,13 +95,13 @@ export function dial(id, title, read, move, relative = false) {
   }
   function snap(angle) {
     const gap = (tick) => Math.abs(shortest(angle - tick));
-    const tick = face.ticks.reduce((a, b) => (gap(b) <= gap(a) ? b : a));
+    const tick = read().ticks.reduce((a, b) => (gap(b) <= gap(a) ? b : a));
     return gap(tick) <= 4 ? tick : angle;
   }
   function follow(e) {
     const r = ring.getBoundingClientRect();
-    const x = e.clientX - r.left - r.width / 2,
-      y = r.top + r.height / 2 - e.clientY;
+    const x = e.clientX - r.left - r.width / 2;
+    const y = r.top + r.height / 2 - e.clientY;
     const angle = Math.hypot(x, y) < 6 ? null : bearingOf([x, y]);
     if (angle != null) {
       if (!relative) move(snap(angle));
@@ -115,7 +112,7 @@ export function dial(id, title, read, move, relative = false) {
   function release(e) {
     if (e.pointerId === drag?.id) drag = null;
   }
-  const ring = el('div.nav-dial', {
+  const ring = el('div.dial', {
     id,
     live,
     role: 'slider',
@@ -153,5 +150,5 @@ export function dial(id, title, read, move, relative = false) {
   // The card can shut under the finger, which then lifts somewhere else.
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
     document.addEventListener(end, release);
-  return el('div.dial-wrap', ring, output);
+  return el('div.dial-box', ring, output);
 }

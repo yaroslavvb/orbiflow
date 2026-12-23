@@ -1,5 +1,6 @@
-// A trackpad already sends its momentum tail. Follow the trail of its pixel
-// deltas. Discrete wheel zoom and dial actions need a short glide.
+// The mouse wheel, the trackpad and, in Safari, its pinch and twist. A trackpad sends
+// its own momentum, so follow its trail. The notches of a wheel need a short glide, and
+// so do the zoom and the turn that a card asks for.
 import { clamp, minus } from '../math.js';
 import { trail } from './trail.js';
 import { locate, reducedMotion } from './contacts.js';
@@ -17,8 +18,8 @@ function wheelAction(e, sliding) {
   return e.deltaMode || [50, 53, 80, 120, 125].some((n) => e.deltaY % n === 0) ? 'zoom' : 'pan';
 }
 
-// One smooth increment of what is left per drawn frame. An exact final
-// increment keeps an optical zoom pinned under the pointer.
+// The part of what is left that one picture takes. The last one takes all of it, or
+// the glide would go on unseen for half a minute and hold up Play.
 function portion(left, dt) {
   const step = reducedMotion() ? left : left * -Math.expm1(-dt / 0.043);
   return Math.abs(left - step) < 1e-6 ? left : step;
@@ -41,16 +42,16 @@ export function wheel(canvas, emit, touch, midpoint) {
     if (touch.held() || gesture || t < quietEnd) return;
     touch.stop();
     const unit = [1, 16, canvas.clientHeight][e.deltaMode];
-    const x = e.deltaX * unit,
-      y = e.deltaY * unit;
+    const x = e.deltaX * unit;
+    const y = e.deltaY * unit;
     if (!x && !y) return;
-    const sliding = t <= slideEnd,
-      action = wheelAction(e, sliding);
+    const sliding = t <= slideEnd;
+    const action = wheelAction(e, sliding);
     slideEnd = action === 'pan' ? t + 120 : 0;
     pivot = locate(canvas, e);
     if (action === 'turn') left.turn += (y || x) * turnPerPixel;
     else if (action === 'zoom') {
-      const speed = e.ctrlKey && !e.deltaMode ? 0.01 : 0.002;
+      const speed = e.ctrlKey && !e.deltaMode ? 0.01 : 0.002; // a pinch comes as small steps with Ctrl
       left.zoom += clamp(-(y || x) * speed, -0.7, 0.7);
     } else {
       // The fingers went the way of the first event in the time before it.
@@ -72,8 +73,8 @@ export function wheel(canvas, emit, touch, midpoint) {
       gesture = { scale, rotation };
       pivot = e.clientX || e.clientY ? locate(canvas, e) : midpoint();
     } else if (gesture && type === 'gesturechange') {
-      const turn = ((rotation - gesture.rotation) * Math.PI) / 180,
-        zoom = Math.log(scale / gesture.scale);
+      const turn = ((rotation - gesture.rotation) * Math.PI) / 180;
+      const zoom = Math.log(scale / gesture.scale);
       if (Math.abs(turn) < Math.PI / 2) left.turn += turn;
       if (Math.abs(zoom) < 1.2) left.zoom += zoom;
       gesture = { scale, rotation };
@@ -84,16 +85,16 @@ export function wheel(canvas, emit, touch, midpoint) {
   }
 
   function step(now, dt) {
-    const [a, b] = slide.read(now),
-      [x, y] = minus(b, a),
-      zoom = portion(left.zoom, dt),
-      turn = portion(left.turn, dt),
-      pan = x || y;
+    const [a, b] = slide.read(now);
+    const [x, y] = minus(b, a);
+    const zoom = portion(left.zoom, dt);
+    const turn = portion(left.turn, dt);
+    const pan = x || y;
     if (!pan && !zoom && !turn) return !!gesture;
     left = { zoom: left.zoom - zoom, turn: left.turn - turn };
     const from = pan ? midpoint() : pivot;
     const to = [from[0] + x, from[1] + y];
-    emit({ from, to, scale: Math.exp(zoom), angle: turn }, pan ? 'wheel' : 'gesture');
+    emit({ from, to, scale: Math.exp(zoom), angle: turn }, 'wheel');
     return true;
   }
   function zoomBy(logScale) {

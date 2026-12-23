@@ -9,8 +9,8 @@ const at = (x, y) => [x, y, 1];
 const shift = (x, y) => E.lift(at(x, y));
 const turn = (p, n = 2) => E.rotate(p, TAU / n);
 // Mirrors along the lines of constant y and of constant x.
-const level = (y) => E.reflect([0, 1, -y]),
-  upright = (x) => E.reflect([1, 0, -x]);
+const level = (y) => E.reflect([0, 1, -y]);
+const upright = (x) => E.reflect([1, 0, -x]);
 const glide = (x, y) => mul(shift(x, 0), level(y));
 const mark = marker(E);
 
@@ -18,10 +18,10 @@ const mark = marker(E);
 // kaleidoscope is a triangle of area 2. For the turns alone it is a triangle
 // of area 1 with its mirror image. The observer is given in units of w and y.
 function triangle(orders, area, [u, v], parts = (...abc) => triangular(E, abc, orders, area === 2)) {
-  const right = orders[2] === 2,
-    slope = orders[0] === 4 ? 1 : Math.sqrt(3);
-  const w = Math.sqrt((right ? 2 : 1) * area * slope),
-    y = w / slope;
+  const right = orders[2] === 2;
+  const slope = orders[0] === 4 ? 1 : Math.sqrt(3);
+  const w = Math.sqrt((right ? 2 : 1) * area * slope);
+  const y = w / slope;
   return {
     center: at(u * w, v * y),
     opening: shift(w / 2, y / (orders[0] === 6 ? 3 : 2)),
@@ -29,10 +29,10 @@ function triangle(orders, area, [u, v], parts = (...abc) => triangular(E, abc, o
   };
 }
 
-// A cell without such a turn is two long and one high, or a square. A hair on
-// one side of a square puts its two directions in order.
-const wide = 1.41421,
-  high = 2 / wide;
+// Nothing fixes the shape of the others. They stand on whole coordinates or on a
+// square. A hair on one side of the square puts its two directions in order.
+const wide = 1.41421;
+const high = 2 / wide;
 const groups = {
   o: {
     center: at(0.137 * wide, 0.289 * high),
@@ -43,7 +43,6 @@ const groups = {
   2222: {
     center: at(0.542, 0.286),
     steps: [shift(2, 0), shift(0, 2), turn(at(1, 0))],
-    opening: shift(0.5, 0.5),
     flatHalf: 0.5,
     features: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)].map((p) => mark('cone', p, 2)),
   },
@@ -56,7 +55,6 @@ const groups = {
   '*x': {
     center: at(0.563, 0.578),
     steps: [level(0), glide(1, 1)],
-    opening: shift(0.5, 0.5),
     features: [mark('mirror', at(0, 0)), mark('cross', at(0, 1))],
   },
   xx: {
@@ -68,19 +66,16 @@ const groups = {
   '22*': {
     center: at(0.542, 0.572),
     steps: [level(0), turn(at(0, 1)), shift(2, 0)],
-    opening: shift(0.5, 0.5),
     features: [mark('cone', at(0, 1), 2), mark('cone', at(1, 1), 2), mark('mirror', at(0, 0))],
   },
   '22x': {
     center: at(0.542, 0.572),
     steps: [turn(at(0, 0)), glide(1, 1), shift(2, 0)],
-    opening: shift(0.5, 0.5),
     features: [mark('cone', at(0, 0), 2), mark('cone', at(1, 0), 2), mark('cross', at(0, 1))],
   },
   '2*22': {
     center: at(-0.612, 1.064),
     steps: [level(0), upright(0), turn(at(-1, 1))],
-    opening: shift(0.5, 0.5),
     flatHalf: 0.5,
     features: [mark('cone', at(1, 1), 2), mark('corner', at(0, 0), 2), mark('corner', at(2, 0), 2)],
   },
@@ -107,21 +102,18 @@ const groups = {
   })),
 };
 
-// A saved view is a translation and an angle x_y_a, then _f if reflected.
-function savedView(v) {
-  const [x, y, a, f] = v.split('_');
-  if (![x, y, a].every((t) => Number.isFinite(+t))) return;
-  return E.inverse(compose(shift(+x, +y), rotation(+a), flip(1, f === 'f' ? -1 : 1)));
+// A saved view is a translation and an angle.
+function savedView([x, y, a, ...rest], turned) {
+  if ([x, y, a].every(Number.isFinite))
+    return E.inverse(compose(shift(x, y), rotation(a), flip(1, turned && !rest.length ? -1 : 1)));
 }
-
 function viewOf(pose) {
-  const m = E.inverse(pose),
-    turned = m[0] * m[4] - m[1] * m[3] < 0;
-  return [m[2], m[5], Math.atan2(m[3], m[0])].map((x) => +x.toFixed(10)).join('_') + (turned ? '_f' : '');
+  const m = E.inverse(pose);
+  return { numbers: [m[2], m[5], Math.atan2(m[3], m[0])], turned: E.hand(m) < 0 };
 }
 
 export function wallpaper({ sig }) {
   // 236 and *263 are other spellings of 632 and *632.
   const key = sig.replace(/\d+/g, (run) => [...run].sort().reverse().join(''));
-  return { ...groups[key], savedView, viewOf };
+  return { opening: shift(0.5, 0.5), ...groups[key], savedView, viewOf };
 }
