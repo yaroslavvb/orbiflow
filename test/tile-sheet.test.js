@@ -11,6 +11,7 @@ import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { areaOf, normalsOf } from '../src/hyp-pieces.js';
 import { apply, mul, triArea } from '../src/hyp.js';
+import { radialR, radialDr, radialAcross, radialEnds } from '../src/radial-chart.js';
 import { sheetOf, sheetLevelFor, leastOn, levelMesh, SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS } from '../src/tile-sheet.js';
 
 /** Klein's quartic as the famous list opens it, the view of his note (its widths and its choices are in the address). */
@@ -126,6 +127,19 @@ test('every pixel is laid by the piece it lies in: no triangle is turned over by
     }
   }, [900]);
   assert.ok(asked > 3000 && inside > 300, `${asked} places, ${inside} of them in a piece of the copy`);
+});
+
+test('a line of the plane bends in a radial view by no more than the view\'s scale there, so the rule of the chords holds in it too', () => {
+  for (const [kind, reaches] of [[0, [2, 5, 9]], [1, [2, 6, 12]], [2, [2, 5, 8]], [3, [1, 2.5, 4]]]) for (const a of reaches) {
+    // (the point s along the line whose foot lies d from the middle, one px to the rim's radius)
+    const at = (d, s) => { const x = Math.sinh(s), y = Math.sinh(d) * Math.cosh(s), sh = Math.hypot(x, y), rho = Math.asinh(sh), r = radialR(kind, a, rho); return [(r * x) / sh, (r * y) / sh, rho]; };
+    for (let d = 0.01; d < 5; d *= 1.3) for (let s = 0; s < 5; s += 0.1) {
+      const h = 1e-3, p = at(d, s), q = at(d, s - h), r = at(d, s + h);
+      if (p[2] > (radialEnds(kind) ? a : 7)) continue;
+      const tx = r[0] - q[0], ty = r[1] - q[1], bend = Math.abs((q[0] + r[0] - 2 * p[0]) * ty - (q[1] + r[1] - 2 * p[1]) * tx) / (h * h * Math.hypot(tx, ty));
+      assert.ok(bend <= 1.01 * Math.max(radialDr(kind, a, p[2]), radialAcross(kind, a, p[2])), `view ${kind}, reach ${a}: a bend of ${bend} at ${p[2]}`);
+    }
+  }
 });
 
 test('a copy of a few pixels is the corners of its pieces and no more, and a larger one is never coarser', () => {

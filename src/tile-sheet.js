@@ -13,10 +13,11 @@
 // lines, then the bold ones. A copy's place is written once, and all the copies of one kind and one fineness are three draws.
 //
 // HOW FINE. A side of a piece is a line of the plane, and a chart that keeps angles bends it: a chord h long stands
-// off it by no more than k h² / 8 px where the picture has k px to the unit (on the disc and in the half-plane alike). So a sheet
-// has levels: at level 0 every side is one chord, at each next one no chord is longer than half the length before. The
-// painter gives a copy the first level whose chords stand off by less than a fifth of a pixel (sheetLevelFor); a copy of a
-// few pixels has the corners of its pieces and no more. What is drawn is the same picture at any level.
+// off it by no more than k h² / 8 px where the picture has k px to the unit (on the disc, in the half-plane, and in the
+// radial views too, though those keep no angles). So a sheet has levels: at level 0 every side is one chord, at each next
+// one no chord is longer than half the length before. The painter gives a copy the first level whose chords stand off by
+// less than a fifth of a pixel (sheetLevelFor); a copy of a few pixels has the corners of its pieces and no more. What is
+// drawn is the same picture at any level.
 //
 // The cutting. A piece is convex. Its corners are cut into triangles, a side that is halved halves the one triangle that has it, and
 // the inside is then cut anew so that no triangle's circle holds another corner (Delaunay's rule, in the plane's own
@@ -40,8 +41,9 @@ export const SHEET_STRIDE = 28;
 export const SHEET_INKS = 16, SHEET_LOOKS = 4;
 /** How far a chord may stand off the side it stands for, device px. */
 const OFF_PX = 0.2;
-/** No chord is ever cut shorter than this. */
+/** No chord is ever cut shorter than this, and no sheet has more levels. */
 const FINEST = 0.01;
+export const SHEET_LEVELS = 12;
 
 const sheets = new WeakMap();
 /** An entry's sheet (above), or null. */
@@ -84,7 +86,7 @@ function makeSheet(entry) {
   const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.P).concat(lines.flatMap((l) => [l.a, l.b]), round);
   return {
     inks, looks, pieces, lines, longest, straight,
-    most: longest > FINEST ? Math.ceil(Math.log2(longest / FINEST)) : 0,
+    most: longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(Math.log2(longest / FINEST))) : 0,
     // (how far it goes from its tile's place, by the names the painter's cull reads: chain-gl-insts.js, cullHypBall)
     bounds: { maxR, maxScaleMul: grow, expNegMaxR: 1 / grow, coshMaxR: top, sinhMaxR: Math.sinh(maxR) },
     hull: hullOf(corners),

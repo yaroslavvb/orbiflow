@@ -20,8 +20,10 @@ import { scaleMax } from './chart.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb } from './gl-math.js';
 import { toColor3, bindChartProgram, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
-import { SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, sheetOf, sheetLevelFor, leastOn, levelMesh } from './tile-sheet.js';
-import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
+import { SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, SHEET_LEVELS as LEVELS, sheetOf, sheetLevelFor, leastOn, levelMesh } from './tile-sheet.js';
+import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { radialEnds } from './radial-chart.js';
+import { deepPixelScale, deepViewRadius } from './hyp-deep-zoom.js';
 
 // A corner of a sheet (tile-sheet.js, emit), the place of its copy, and the inks. A copy that is a mirror image wears
 // the second of a corner's two inks.
@@ -120,26 +122,57 @@ void main() {
   o = vec4(vInk * a, a);
 }`;
 
-/** So many finenesses at most, for the numbering of a frame's groups (a side is at most 8 long, and never cut under a hundredth). */
-const LEVELS = 12;
 /** A tile whose copy has fewer px to the unit than this even where it is largest is not drawn; and how far out of the picture one may stand, px. */
 const LEAST_PX = 0.92, PAD_PX = 24;
 
 /**
- * How large a copy is drawn, as the bend of its sides goes by it: px to the unit at its nearest place, and never more
- * than any place of the picture has (mostPx). On the disc a chord stands off its side by r times the bound that
- * tile-sheet.js gives, r the way out from the middle, and r times the scale is most at r = 0.58, 0.385 of the middle's.
+ * What of the chart the picture holds: `most`, the largest scale that any place of it has, px to the unit, as the bend of
+ * a side goes by it; `seen`, the cosh of how far from its middle it goes (Infinity where the chart does). On the disc a chord
+ * stands off its side by r times the bound that tile-sheet.js gives, r the way out from the middle, and r times the scale
+ * is most at r = 0.58, 0.385 of the middle's. Zoomed in past 16 the picture is a window (hyp-deep-zoom.js).
  */
-const mostPx = (G) => (G.deep ? Infinity : G.chartId === DISC_ID ? 0.1925 * G.Rpx : G.chartId === UHP_ID ? G.y0 : G.chartId === BAND_ID ? G.S : G.chartId === KLEIN_ID ? G.Rpx : Infinity);
-const _far = [0, 0, 1];
-function nearPx(G, hull, T, most) {
-  if (G.chartId === UHP_ID) return Math.min(most, G.S / Math.max(1e-9, leastOn(hull, T[6] - G.sinA * T[0] - G.cosA * T[3], T[7] - G.sinA * T[1] - G.cosA * T[4], T[8] - G.sinA * T[2] - G.cosA * T[5], 0)));
-  if (G.chartId === BAND_ID) return G.S / Math.hypot(1, leastOn(hull, T[3], T[4], T[5], -1));
+function pictureOf(G) {
+  const { chartId, deep, W, H } = G;
+  if (deep) {
+    let most = 0;
+    for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) most = Math.max(most, deepPixelScale(deep, W, H, x * W, y * H));
+    return { most: 1.1 * most, seen: Math.cosh(deepViewRadius(deep, W, H)) };
+  }
+  if (chartId === RADIAL_ID) {
+    // (three of the radial views are largest in the middle, the equal-area one at its rim)
+    const seen = radialEnds(G.rk) ? Math.cosh(G.ra) : Infinity;
+    return { most: Math.max(roundPx(G, 1), seen < Infinity ? roundPx(G, seen) : 0), seen };
+  }
+  return { most: chartId === DISC_ID ? 0.1925 * G.Rpx : chartId === UHP_ID ? G.y0 : chartId === BAND_ID ? G.S : G.Rpx, seen: Infinity };
+}
+/** The scale at a height z over the middle: all a round chart's scale goes by. */
+const _at = [0, 0, 1], roundPx = (G, z) => { _at[0] = Math.sqrt(z * z - 1); _at[1] = 0; _at[2] = z; return scaleMax(G, _at); };
+/** How large a copy is drawn: px to the unit at its nearest place, or 0 where all of it lies outside the picture. */
+function nearPx(G, { hull, bounds }, T, { most, seen }) {
+  const { chartId, deep } = G;
+  if (!deep && chartId === UHP_ID) return Math.min(most, G.S / Math.max(1e-9, leastOn(hull, T[6] - G.sinA * T[0] - G.cosA * T[3], T[7] - G.sinA * T[1] - G.cosA * T[4], T[8] - G.sinA * T[2] - G.cosA * T[5], 0)));
+  if (!deep && chartId === BAND_ID) return G.S / Math.hypot(1, leastOn(hull, T[3], T[4], T[5], -1));
   const z = leastOn(hull, T[6], T[7], T[8], 1);
-  if (G.chartId === DISC_ID) return z < 2 ? most : (G.Rpx * Math.sqrt((z - 1) / (z + 1))) / (1 + z);
-  if (G.chartId === KLEIN_ID) return G.Rpx / z;
-  _far[0] = Math.sqrt(z * z - 1); _far[2] = z;
-  return scaleMax(G, _far);
+  if (z >= seen) return 0;
+  // (the window is a half-plane with its foot at the rim, one unit of it vRefPx; or, away from the rim, a disc about its own middle)
+  if (deep) return Math.min(most, deep.mode === 2 ? (2 * most) / (1 + z) : Math.max(1, deep.vRefPx) / Math.max(1e-9, leastOn(hull, T[6] - T[3], T[7] - T[4], T[8] - T[5], 0)));
+  if (chartId === DISC_ID) return z < 2 ? most : (G.Rpx * Math.sqrt((z - 1) / (z + 1))) / (1 + z);
+  if (chartId === KLEIN_ID) return G.Rpx / z;
+  // (a radial view: the equal-area one grows outward, to its rim)
+  return Math.max(roundPx(G, z), roundPx(G, Math.min(seen, Math.cosh(Math.acosh(Math.max(1, T[8])) + bounds.maxR))));
+}
+
+/** How fine the copy of a sheet at T is drawn: its level, or -1 where nothing of it is seen. */
+export function levelOf(frame, sheet, T, picture = pictureOf(frame.G)) {
+  const { G, fboDpr } = frame, { bounds, hull } = sheet;
+  let px = cullHypBall(frame, bounds, T, LEAST_PX, PAD_PX);
+  if (px < 0) return -1;
+  if (!(px > 0)) { _at[0] = T[2]; _at[1] = T[5]; _at[2] = T[8]; px = scaleMax(G, _at); }
+  // (first by the ball that holds it, which settles it for the thousands of small ones)
+  const level = sheetLevelFor(sheet, Math.min(px * bounds.maxScaleMul, picture.most) * fboDpr);
+  if (!level || !hull) return level;
+  px = nearPx(G, sheet, T, picture);
+  return px > 0 ? Math.min(level, sheetLevelFor(sheet, px * fboDpr)) : -1;
 }
 
 /** The buffer that is bound holds a sheet's corners (tile-sheet.js, emit); or its copies' places, one for each. */
@@ -192,26 +225,18 @@ export function createTileSheets() {
 
   /** Every tile in sight is put in its group, by its kind and by how fine it is wanted: how many are drawn. */
   function sortTiles(frame, layer, tiles, held) {
-    const { G, collar, fboDpr } = frame, back = collar.byPar | 0, { sheets, top } = layer, kinds = sheets.length, most = mostPx(G);
+    const { G, collar, fboDpr } = frame, back = collar.byPar | 0, { sheets, top } = layer, kinds = sheets.length, picture = pictureOf(G);
     if (group.length < tiles.length) group = new Int16Array(2 * tiles.length);
     if (counts.length !== kinds * LEVELS) { counts = new Int32Array(kinds * LEVELS); starts = new Int32Array(kinds * LEVELS); }
     counts.fill(0);
-    for (let k = 0; k < kinds; k++) if (sheets[k]) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], most < Infinity ? most * fboDpr : 0));
-    const p = [0, 0, 1];
+    for (let k = 0; k < kinds; k++) if (sheets[k]) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], picture.most * fboDpr));
     let n = 0;
     for (let i = 0; i < tiles.length; i++) {
       const t = tiles[i];
       group[i] = -1;
       if (!t || t.y < 0) continue;
-      const k = back && t.par ? t.y + back : t.y, sheet = k < kinds ? sheets[k] : null, T = sheet ? t.Mc || held(t, i) : null;
-      if (!T) continue;
-      const k0 = cullHypBall(frame, sheet.bounds, T, LEAST_PX, PAD_PX);
-      if (k0 < 0) continue;
-      // (first by the ball that holds it, which settles it for the thousands of small ones)
-      let px = k0;
-      if (!(px > 0)) { p[0] = T[2]; p[1] = T[5]; p[2] = T[8]; px = scaleMax(G, p); }
-      let level = sheetLevelFor(sheet, Math.min(px * sheet.bounds.maxScaleMul, most) * fboDpr);
-      if (level > 0 && sheet.hull && !G.deep) level = Math.min(level, sheetLevelFor(sheet, nearPx(G, sheet.hull, T, most) * fboDpr));
+      const k = back && t.par ? t.y + back : t.y, sheet = k < kinds ? sheets[k] : null, T = sheet ? t.Mc || held(t, i) : null, level = T ? levelOf(frame, sheet, T, picture) : -1;
+      if (level < 0) continue;
       group[i] = k * LEVELS + level;
       counts[group[i]]++;
       n++;

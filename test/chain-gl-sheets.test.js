@@ -9,11 +9,12 @@ import assert from 'node:assert/strict';
 import { makeModel, decode } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { chartGeom } from '../src/chart.js';
-import { mul } from '../src/hyp.js';
+import { apply, mul } from '../src/hyp.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { cullHypBall } from '../src/chain-gl-insts.js';
-import { createTileSheets } from '../src/chain-gl-sheets.js';
+import { createTileSheets, levelOf } from '../src/chain-gl-sheets.js';
+import { enterDeepFromChart, deepProjectInto, deepViewRadius } from '../src/hyp-deep-zoom.js';
 import { sheetOf } from '../src/tile-sheet.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
@@ -104,6 +105,37 @@ test('a copy is as fine as it is large: the far ones are the corners of their pi
   assert.ok(small > 0.5 * sheets.last().tiles, `${small} of ${sheets.last().tiles} copies are at the coarsest`);
   // (his card of 22 Dec: 1848 corners a copy whatever its size)
   assert.ok(sheets.last().corners < 300 * sheets.last().tiles, `${(sheets.last().corners / sheets.last().tiles).toFixed(0)} corners a copy`);
+});
+
+test('zoomed in past 16 a copy is as fine as it is large there, a tile that runs out to the rim too', () => {
+  for (const [name, model, print] of [CASES[2], CASES[3]]) for (const chart of ['disc', 'uhp', 'band']) for (const [zoom, dir] of [[24, 1.6], [300, 1.6]]) {
+    const m = model(), collar = print(m), W = 1212, H = 1082, { deep, T_enter } = enterDeepFromChart(chartGeom(chart, W, H), W, H, Math.log(zoom));
+    // (the hand has gone some way before it zoomed: to a place of the plane that lies `dir` round)
+    const f = frameOf(m, collar, { chart, R: 6.4, V: mul(T_enter, mul(turn(dir), mul(slide(1.1), turn(0.7 - dir)))) }), G = chartGeom(chart, W, H, 0, zoom, W, 0, 0, deep);
+    const back = collar.byPar | 0, entryOf = (t) => (t.y < 0 ? null : collar[back && t.par ? t.y + back : t.y]), sheets = createTileSheets(), { ctx } = card();
+    // (the walk goes as far as the window sees: page-scene-reach.js)
+    f.scene.tiles = f.scene.tiles.filter((t) => entryOf(t) && Math.acosh(Math.max(1, t.Mc[8])) < deepViewRadius(deep, W, H) + sheetOf(entryOf(t)).bounds.maxR);
+    assert.equal(sheets.draw(ctx, { ...f, G }), true);
+    // (the old mesh had 1848 corners to a copy of ∗842 and eleven thousand to one of 23∞, whatever its size)
+    const { corners, tiles } = sheets.last();
+    assert.ok(tiles > 0 && corners < 9e6, `${name}, ${chart} at ${zoom}, ${dir}: ${(corners / 1e6).toFixed(1)} million corners for ${tiles} copies`);
+    // no chord of a copy stands off its side by more than a quarter of a pixel where it is seen
+    const asked = [];
+    for (const t of f.scene.tiles) {
+      const T = t.Mc, sheet = sheetOf(entryOf(t)), level = levelOf({ ...f, G }, sheet, T);
+      if (level < 0 || sheet.pieces.length > 12 || (asked[level] = (asked[level] || 0) + 1) > 5) continue;       // (some copies of each fineness)
+      const h = sheet.longest / 2 ** level, out = [0, 0, 0], xy = (p) => { deepProjectInto(deep, W, H, p, out); return [out[0], out[1], out[2]]; };
+      for (const p of sheet.pieces) for (const e of p.rim) {
+        const n = Math.max(1, Math.ceil((e.len * (e.t1 - e.t0)) / h));
+        for (let i = 0; i < Math.min(n, 12); i++) {
+          const u = (q) => e.t0 + ((e.t1 - e.t0) * q) / n, a = xy(apply(T, e.side.at(u(i)))), b = xy(apply(T, e.side.at(u(i + 1)))), c = xy(apply(T, e.side.at(u(i + 0.5)))), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (!(c[0] > 0 && c[0] < W && c[1] > 0 && c[1] < H)) continue;
+          const off = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / (len || 1);
+          assert.ok(off < 0.25 / 2, `${name}, ${chart} at ${zoom}, ${dir}, level ${level}: a chord stands ${off.toFixed(2)} px off`);
+        }
+      }
+    }
+  }
 });
 
 test('a layer that is not laid by tiles, one with a strand that is no part of a sheet, the plane, and a card without the programs are left to the painter there was', () => {
