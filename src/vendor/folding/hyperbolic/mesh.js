@@ -147,22 +147,21 @@ export function needleRows(K, P, tri, N, fewest = 2) {
     let q = -1, qd = 1e-6;
     for (let i = 0; i < P.length; i++) { const d = Math.hypot(P[i][0] - xi[0], P[i][1] - xi[1]); if (d < qd) { qd = d; q = i; } }
     if (q < 0) continue;
-    // how many steps of the triangulation each vertex is from the corner's
-    const nb = new Map(), link = (a, b) => { if (!nb.has(a)) nb.set(a, []); nb.get(a).push(b); };
-    for (const t of tri) for (let e = 0; e < 3; e++) { link(t[e], t[(e + 1) % 3]); link(t[(e + 1) % 3], t[e]); }
-    const steps = new Map([[q, 0]]);
-    for (let Q = [q], h = 0; h < Q.length; h++) for (const b of nb.get(Q[h]) || []) if (!steps.has(b)) { steps.set(b, steps.get(Q[h]) + 1); Q.push(b); }
     // (the tile that folds, 22 steps: a mouth of seven points, so that its needle is round where the pillow is closed)
     let m = N >= 20 ? 6 : N >= 8 ? 4 : N >= 5 ? 2 : 1;
+    // how many steps of the triangulation each vertex is from the corner's, as far as that is m, and more beyond
+    const steps = new Int32Array(P.length).fill(m + 1), least = (t) => Math.min(steps[t[0]], steps[t[1]], steps[t[2]]);
+    steps[q] = 0;
+    for (let h = 0; h < m; h++) for (const t of tri) if (least(t) === h) for (const v of t) steps[v] = Math.min(steps[v], h + 1);
     // (the mouth may not hold another corner at infinity)
     const onRim = (i) => P[i][0] * P[i][0] + P[i][1] * P[i][1] >= 1 - 1e-12;
-    while (m > 1 && [...steps].some(([v, d]) => d === m && onRim(v))) m--;
+    while (m > 1 && steps.some((d, v) => d === m && onRim(v))) m--;
     const keep = [], seen = new Map();
     for (const t of tri) {
-      if (Math.min(steps.get(t[0]), steps.get(t[1]), steps.get(t[2])) >= m) { keep.push(t); continue; }
+      if (least(t) >= m) { keep.push(t); continue; }
       for (let e = 0; e < 3; e++) {
         const a = t[e], b = t[(e + 1) % 3];
-        if (steps.get(a) !== m || steps.get(b) !== m) continue;
+        if (steps[a] !== m || steps[b] !== m) continue;
         const key = a < b ? a + ',' + b : b + ',' + a;
         seen.set(key, (seen.get(key) || 0) + 1);
       }
@@ -332,11 +331,13 @@ function hingedPieces(O, D, tileHalves) {
 }
 /** The cell's fine mesh laid in every piece and cut along the tile's sides. -> { VX: its points, in the Klein disc, VP: the piece of each, T: its triangles, vertex(kx, ky, piece): the number of a point, made if it is new } */
 function cutToTile(fine, pieces, tileHalves) {
-  const weld = new Map(), VX = [], VP = [], T = [];
+  const weld = new Map(), VX = [], VP = [], T = [], older = [], step = (v) => Math.round(v * 1e9);
+  // (two points are one where they are the same in steps of 1e-9. weld: the last point of each number that their two make; older: the one before it of the same)
   const vertex = (kx, ky, piece) => {
-    const key = Math.round(kx * 1e9) + ',' + Math.round(ky * 1e9);
-    let id = weld.get(key);
-    if (id === undefined) { id = VX.length; weld.set(key, id); VX.push([kx, ky]); VP.push(piece); }
+    const x = step(kx), y = step(ky), key = 1048573 * x + y, last = weld.get(key);
+    let id = last;
+    while (id !== undefined && (step(VX[id][0]) !== x || step(VX[id][1]) !== y)) id = older[id];
+    if (id === undefined) { id = VX.length; weld.set(key, id); older.push(last); VX.push([kx, ky]); VP.push(piece); }
     return id;
   };
   const beyond = (p, h) => h[2] - h[0] * p[0] - h[1] * p[1] < -1e-12;
