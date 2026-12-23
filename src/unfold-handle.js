@@ -204,8 +204,12 @@ function buildBookScene(W, key, { bakePrint = true, chart = 'disc', fine = 1 } =
   const { D, O, cell } = W, k = cell.k;
   // (fine: how much finer than for Unfold, whose sheet is made anew at every step. The rows are the ones along a handle's tube)
   const mesh = foldMesh(W, Math.round(ringsFor(k) * Math.sqrt(fine)), Math.round(RINGS.rows * fine)), n = mesh.n;
+  // (a point of the second leaf is its twin on the first, mirrored)
   const recs = new Array(n);
-  for (let v = 0; v < n; v++) recs[v] = recOf(W, [mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], mesh.piece[v]);
+  mesh.twin.forEach((w, v) => {
+    const r = recs[v] = recOf(W, [mesh.U[3 * v], mesh.U[3 * v + 1], mesh.U[3 * v + 2]], 0);
+    if (w !== v) recs[w] = { ...r, x0: -r.x0, Z: -r.Z, dz: r.c < 0 ? 0 : -r.Z, piece: 1 };
+  });
   const seamOf = new Map();
   const edges = mesh.boundary.map((b) => {
     const m = b.piece.length, rs = new Array(m), open = b.kind === 'open', mirror = b.kind === 'mirror', seam = mirror || open ? -1 : b.hue;

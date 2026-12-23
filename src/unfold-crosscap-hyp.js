@@ -310,7 +310,7 @@ function bakePrintOf(W, size) {
   return bakeDiscs(Float64Array.from(out), box, size);
 }
 
-export function buildUnfoldCrosscapHyp(key) {
+export function buildUnfoldCrosscapHyp(key, { bare = false } = {}) {
   const W = crosscapHypWorld(key);
   if (!W) return null;
   const { kk, K, O, D, mesh, recOf } = W, n = mesh.n;
@@ -329,7 +329,7 @@ export function buildUnfoldCrosscapHyp(key) {
     label: String(W.orders[i % kk]), cls: i % kk, p: [0, 0, 0],
   }));
   let print;
-  try { print = bakePrintOf(W, bakeDiscSize(D)); } catch { print = null; }
+  try { print = bare ? null : bakePrintOf(W, bakeDiscSize(D)); } catch { print = null; }
   const scene = {
     id: key,
     group: { id: key, fold: 'crosscap', shape: 'cross-cap' },

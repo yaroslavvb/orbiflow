@@ -371,10 +371,20 @@ function foldingMesh(K, pieces, P, step = 0) {
     if (i === undefined) { i = pc.length; index.set(key, i); X.push(p[0], p[1], p[2]); pc.push(piece); }
     return i;
   };
+  const beyond = (p, m) => dot(p, m) < -1e-9;
   for (const piece of pieces) {
-    const W = F.P.map((p) => unit(app3(piece.M, p))), turned = det3(piece.M) < 0;
+    // (what is asked of each point of the cell is asked once, and not at each of the six triangles it is a corner of)
+    const W = F.P.map((p) => unit(app3(piece.M, p))), turned = det3(piece.M) < 0, within = W.map((p) => !halves.some((m) => beyond(p, m))), own = new Int32Array(W.length).fill(-1);
+    const number = (i) => (own[i] < 0 ? (own[i] = add(W[i], piece.index)) : own[i]);
     for (const t of F.tri) {
-      let q = turned ? [W[t[0]], W[t[2]], W[t[1]]] : [W[t[0]], W[t[1]], W[t[2]]];
+      const a = t[0], b = t[turned ? 2 : 1], c = t[turned ? 1 : 2];
+      if (within[a] && within[b] && within[c]) {
+        const i = number(a), j = number(b), k = number(c);
+        if (i !== j && j !== k && i !== k) tri.push(i, j, k);
+        continue;
+      }
+      let q = [W[a], W[b], W[c]];
+      if (halves.some((m) => q.every((p) => beyond(p, m)))) continue;
       for (const m of halves) {
         const d = q.map((p) => dot(p, m));
         if (d.every((x) => x >= -1e-9)) continue;
@@ -608,7 +618,7 @@ export function sphWorld(key) {
 }
 
 // ---- the scene -------------------------------------------------------------------------------------------------------
-export function buildUnfoldSph(key) {
+export function buildUnfoldSph(key, { bare = false } = {}) {
   const W = sphWorld(key);
   if (!W) return null;
   const { def, K, pieces, mesh, lines, fold, features } = W, n = mesh.n, x = [0, 0, 0];
@@ -623,7 +633,7 @@ export function buildUnfoldSph(key) {
   const cones = [];
   features.forEach((f, i) => { if (f) cones.push({ q: K.verts[i], cell: 0, h: fold.heightOf(K.verts[i], 0), order: f.order, onMirror: f.kind === 'corner', label: f.label, cls: i, p: [0, 0, 0] }); });
   let print = null;
-  try { print = printOf(W); } catch { print = null; }
+  try { print = bare ? null : printOf(W); } catch { print = null; }
   const scene = {
     id: key,
     group: { id: key, fold: def.cross ? 'projective' : fold.still ? 'disc' : 'hinge', shape: def.shape },
