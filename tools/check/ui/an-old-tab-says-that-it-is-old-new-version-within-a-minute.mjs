@@ -64,7 +64,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
   };
   for (const [id, frame, view, flows, moves] of [
     // (on the paper's sheet: in its print ooo is open in 8 s, and here it has to be on its way for 10)
-    ['laptop', false, 'k=ooo&coat=plane&print=jets&v=0.3_0.2_0.4&eye=0.381_-0.08_1_-2.664', true, Object.keys(MOVES)],
+    ['laptop', false, 'k=ooo&sv=figure&print=jets&v=0.3_0.2_0.4&eye=0.381_-0.08_1_-2.664', true, Object.keys(MOVES)],
     ['pixel-9', false, 'k=3333&print=pebbles&v=1_0.3_0.2_0.4', false, ['a hand on the pattern', 'Play']],
     ['ipad-frame', true, 'k=3333&print=waves&v=1_0.3_0.2_0.4', true, ['a hand on the pattern']],
     ['pixel-10-frame', true, 'k=22x&print=scrolls&v=0.3_0.2_0.4', false, ['a hand on the pattern']],

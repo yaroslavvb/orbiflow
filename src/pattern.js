@@ -910,7 +910,8 @@ function windowOf(geo, opts) {
         if (uhpCull.marksOnly) {
           // Fluid/Jets with marks overlay (no collars/ribbons): marks vanish below k = 11.25 px,
           // so prune tile walks, mirror segments, and features cleanly below ~8 px above the real axis.
-          const kFeat = 9.0, kTile = 8.0, featPad = 0.14;
+          // (`least`: but on to so few px where an open end's tint is told by its feature, page-scene-reach.js)
+          const kFeat = uhpCull.least || 9.0, kTile = uhpCull.least || 8.0, featPad = 0.14;
           uMaxDen = Math.min(uhpCull.maxDen, (S / kFeat) * Math.exp(featPad));
           uFeatSh = Math.sinh(featPad);
           const tileSlackR = maxHexR + 0.14;
