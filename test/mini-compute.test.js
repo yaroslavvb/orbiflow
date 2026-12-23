@@ -168,11 +168,12 @@ test('where time turns round, now and the moment on film add up to a turn of the
       filter:({ mipmaps })=>assert.ok(mipmaps,'only a field with mip levels can be shown'),
       field:(size,height,options)=>(live++, { size, height, ...options, release:()=>live-- }),
       pass:()=>(out,input)=>{
-        if (input.seconds) now = Math.round(60*input.seconds);
+        // Some passes work at the moment on film.
+        now = Math.max(now,Math.round(60*(input.seconds ?? 0)));
         taken.set(out,now);
         // The flow of a shot is pulled toward the one that was taken a tick ago.
         if (input.pull) assert.ok(Math.abs(now-taken.get(input.past)-720/input.phases)<1,hash);
-        if (input.gaps) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
+        if (input.nozzles) looks.push({ now, ...input, at:[input.inkBefore,input.inkAfter].map(shot=>taken.get(shot)) });
         if (input.phases) jets.push(input.phases);
         if (input.pull!=null) pulls.push(input.pull);
       },

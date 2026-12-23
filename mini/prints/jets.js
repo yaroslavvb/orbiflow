@@ -1,6 +1,7 @@
 import { jetPalette } from '../palette.js';
-import { atlas, fluid } from './fluid.js';
+import { fluid } from './fluid.js';
 import { copiesOf, nozzles } from './nozzles.js';
+import { atlas } from './stencils.js';
 
 // A jet mixes the two tones of its ink with white. A single atlas page
 // holds the mixture. With a page for each ink, the display mixes them.
@@ -26,10 +27,10 @@ const injection = (jets, copies) => `
   }
   // Turn one direction by another.
   vec2 turn(vec2 a, vec2 b) { return mat2(a,-a.y,a.x)*b; }
-  vec4 inject(vec2 p, bool ink) {
+  vec4 inject(vec2 p, vec4 value, bool ink) {
     vec2 xy = disc(fract(p*side)), clock = clockAt(p);
     float now = clock.y*seconds/PERIOD + clock.x, live = smoothstep(0.,.8,seconds);
-    vec4 value = ink ? textureLod(dye,p,0.) : vec4(flow(p),0.,0.), laid = vec4(0.);
+    vec4 laid = vec4(0.);
     for (int i = 0; i < ${copies}; i++) {
       int id = owners[i];
       vec4 jet = jets[id], action = actions[i];
@@ -37,8 +38,10 @@ const injection = (jets, copies) => `
       // and its image, seen from both sides of a wall.
       vec2 at = places[i].xy, delta = xy-at;
       float d2 = dot(delta,delta)*scale(p)*conformal(at);
-      // A copy that runs backwards shows a film, and its own jets stay silent.
-      if (d2 > 20.*jet.x*jet.x || action.z*clock.y < 0.) continue;
+      // A copy that runs backwards shows a film. Its own jets do not blow, but
+      // swallow the ink that comes to them.
+      bool drain = action.z*clock.y < 0.;
+      if (d2 > 20.*jet.x*jet.x || (drain && !ink)) continue;
       float k = float(rhythms[id]), time = action.z*now + action.y;
       // Inks take turns on a common clock, or the whole picture would beat from
       // one to the other.
@@ -60,7 +63,9 @@ const injection = (jets, copies) => `
       else if (colorIndex(action.x,slots[id]) != inkAt(p)) color = vec3(0.);
       float size = jet.x*(.34+.66*live)*(.8+.45*light+.28*dark);
       // A flat spot with a clean edge. A light is laid slowly.
-      laid += (jet.y>0. ? 90. : 8.)*dt*exp(-pow(d2/(1.7*size*size),2.))*vec4(color,1.);
+      float spot = (jet.y>0. ? 90. : 8.)*dt*exp(-pow(d2/(1.7*size*size),2.));
+      if (drain) value *= exp(-spot);
+      else laid += spot*vec4(color,1.);
     }
     // What several copies lay on one spot mixes by weight and then covers
     // the old ink. So a jet and its image agree on the wall between them.
