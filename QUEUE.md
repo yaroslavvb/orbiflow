@@ -551,6 +551,10 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 - **Draw prepares in every paced frame**, and keeps its graphics resources while another print is on.
 - **Draw's chip does not say what the graphics card had waiting** (the Clocks' and the Ripples' cards do since Mon
   14 Dec 2026, `504503a`): a Draw episode's `gpuQueueMs` is empty.
+- **A cannon's balls at the picture's edge.** They fly all over the piece, and a copy is said to reach no farther than its
+  things stand (`reachOf` in `src/draw-model.js`). So a ball goes out, or comes, some px inside the edge while its cannon
+  stands outside. Seen on Thu 24 Dec 2026 in a zoom on Riemann's sphere, where a ball is 20 px large; it is so in every
+  chart. Done when no ball goes or comes inside the picture.
 
 ### 30. More drawings of a surface
 
