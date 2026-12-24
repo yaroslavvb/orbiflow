@@ -67,9 +67,11 @@ export function* bodySheet(ends, tagOf, P) {
   const tags = new Map(), at = [], key = (e) => (e.kind === 'point' ? 'f' + e.cls : 's' + e.side);
   W.sides.forEach(({ type, cone }, s) => { if (cone >= 0) at.push({ kind: 'point', cls: cone }); if (type !== 'outer' && type !== 'inner') at.push({ kind: type, side: s }); });
   list.forEach((e, i) => tags.set(key(at[i]), tagOf(e)));
-  const reach = ballReach({ R: ball.R, ends: own }, HORN_LOG), { mouths, depth } = W, inStrip = (u) => mouths.some((m) => form(u, m.n) < Math.sinh(depth) - 1e-9);
-  /** On a round body, a spike or a neck a place goes straight out from the ball's middle, or in; in a handle's tube and on a cross-cap it goes where the sheet has it. */
-  const onto = (p, u, leaf) => { if (inStrip(u)) return sheet.stand(u, leaf); const v = [p[0] - ball.c[0], p[1] - ball.c[1], p[2] - ball.c[2]], l = Math.hypot(v[0], v[1], v[2]), k = l > 0 ? reach(scale(v, 1 / l)) / l : 1; return [ball.c[0] + k * v[0], ball.c[1] + k * v[1], ball.c[2] + k * v[2]]; };
+  const reach = ballReach({ R: ball.R, ends: own }, HORN_LOG), { mouths, depth, cell } = W, waists = W.sides.flatMap(({ type }, s) => (type === 'open' ? [cell.normals[s]] : []));
+  /** In a handle's tube, on a cross-cap, or beyond the waist of a funnel: there the figure is no height over the ball. */
+  const beside = (u) => mouths.some((m) => form(u, m.n) < Math.sinh(depth) - 1e-9) || waists.some((n) => form(u, n) < 1e-9);
+  /** On a round body, a spike or a neck a place goes straight out from the ball's middle, or in; and beside those it goes where the sheet has it. */
+  const onto = (p, u, leaf) => { if (beside(u)) return sheet.stand(u, leaf); const v = [p[0] - ball.c[0], p[1] - ball.c[1], p[2] - ball.c[2]], l = Math.hypot(v[0], v[1], v[2]), k = l > 0 ? reach(scale(v, 1 / l)) / l : 1; return [ball.c[0] + k * v[0], ball.c[1] + k * v[1], ball.c[2] + k * v[2]]; };
   return {
     scene: sheet.scene, pos: sheet.pos, onto, tagAt: (e) => tags.get(key(e)),
     crowns: list.flatMap((e, i) => { const end = e.kind === 'mirror' && ball.ends.find((x) => x.kind === 'crown' && x.c === e.c); return end ? [{ s: at[i].side, end }] : []; }),

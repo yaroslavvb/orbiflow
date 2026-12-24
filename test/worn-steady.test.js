@@ -134,17 +134,17 @@ function outline({ pos, tri }, axis, middle, size, N = 220) {
 }
 test('a handle, a mirror and a funnel beside a cross-cap leave the body by the neck that the bare figure has: the outline of the two is one', () => {
   const theme = { front: [1, 1, 1], back: [1, 1, 1], ink: [0, 0, 0], hi: [1, 1, 0], mirror: [1, 0, 0] }, N = 220;
-  for (const sig of ['ox', 'o2x', '2*x', '**x', 'ffx']) {
+  for (const sig of ['ox', 'o2x', '2*x', '**x', 'ffx', '3fx', 'o4fxx']) {
     const shape = wornShape(model(sig)), { pose } = shape.sheet, fig = createFigureMesh(), middle = shape.centre, size = 2.1 * shape.radius;
     fig.clear(); fig.lay(pose, {}, theme, { cuff: 0, coarse: false, printed: null, tubeLines: [] });
     const bare = { pos: Float64Array.from({ length: 3 * fig.pn }, (_, i) => fig.pverts[12 * ((i - (i % 3)) / 3) + (i % 3)]), tri: fig.pidx.slice(0, fig.pi) }, own = shape.mesh.at(1);
     for (const axis of [0, 1, 2]) {
       const [a, b] = [outline(own, axis, middle, size, N), outline(bare, axis, middle, size, N)];
       for (const { c, R } of fig.balls.map((x) => ({ c: x.c, R: x.R }))) { const [u, v] = [[1, 2], [0, 2], [0, 1]][axis]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.hypot(((x + 0.5) / N - 0.5) * size + middle[u] - c[u], ((y + 0.5) / N - 0.5) * size + middle[v] - c[v]) < R) b[y * N + x] = 1; }
-      // (beyond the bare figure by more than one dot anywhere? 220 of them across: one is four and a half of a picture of a thousand)
-      let beyond = 0;
-      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (a[y * N + x] && ![-1, 0, 1].some((q) => [-1, 0, 1].some((p) => b[(y + q) * N + x + p]))) beyond++;
-      assert.ok(beyond < 3, `${sig} along the axis ${axis}: ${beyond} dots of the painted figure stand out of the bare one`);
+      // (the one beyond the other by more than one dot anywhere? 220 of them across: one is four and a half of a picture of a thousand. And the other way round: a funnel's bell was laid flat on the ball, and gone)
+      const beyond = (one, two) => { let sum = 0; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (one[y * N + x] && ![-1, 0, 1].some((q) => [-1, 0, 1].some((p) => two[(y + q) * N + x + p]))) sum++; return sum; };
+      assert.ok(beyond(a, b) < 3, `${sig} along the axis ${axis}: ${beyond(a, b)} dots of the painted figure stand out of the bare one`);
+      assert.ok(beyond(b, a) < 3, `${sig} along the axis ${axis}: ${beyond(b, a)} dots of the bare figure stand out of the painted one`);
     }
   }
 });
