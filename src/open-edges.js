@@ -10,8 +10,9 @@
 // A line is as wide as so many pixels wherever it stands, and is drawn by the card between two points: of the mesh on its way, or of the flat tile, once for every copy.
 //
 //   edgesOf(border, seams, rim)   of an open sheet: its border (open-sheet.js), the number of the seam that each of its glued sides is one side of, and the few points that draw the
-//                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors }. The first two are each { ends: the numbers of two points to
-//                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; and how many sides the tile has, and how many of those are mirrors. Pure
+//                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors, goesOn }. The first two are each { ends: the numbers of two points to
+//                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; how many sides the tile has, and how many of those are mirrors; and whether the surface
+//                                 goes on over some of its border, which is neither: past the waist of a funnel, at a cusp. Pure
 //   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
@@ -35,7 +36,7 @@ export function edgesOf(border, seams, rim, near = null) {
   const by = (a, b) => { const out = []; for (let from = a, p = a, n = at.size; near && n-- > 0 && p !== b;) { const q = at.get(p)?.to; if (q === undefined) break; if (q !== b && !near(from, q) && p !== from) { out.push([from, p]); from = p; } p = q; if (p === b) out.push([from, b]); } return out.length ? out : [[a, b]]; };
   // (a side may be told in two stretches, one after the other: where the tile was put together of two)
   const glued = (b) => b.side >= 0 || b.mirror >= 0, own = border.filter((b, i) => { const a = border.at(i - 1); return glued(b) && (border.length < 2 || a.side !== b.side || a.mirror !== b.mirror); }), its = own.length ? own : border.filter(glued).slice(0, 1);
-  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening, sides: its.length, mirrors: its.filter((b) => b.mirror >= 0).length };
+  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening, sides: its.length, mirrors: its.filter((b) => b.mirror >= 0).length, goesOn: !border.every(glued) };
 }
 
 let look = null;
@@ -131,7 +132,7 @@ export function createEdgePass(gl, { p, u }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, copies); attr(3, 4, row, 0, 1); attr(4, 4, row, 16, 1); attr(5, 4, row, 32, 1);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
   gl.bindVertexArray(null);
-  const held = { opening: null, inks: null, flat: null, flatInks: null, plan: null, made: -1, over: false, count: 0 };
+  const held = { opening: null, inks: null, flat: null, flatInks: null, plan: null, made: -1, over: false, late: 1, count: 0 };
   let ends = new Float32Array(0);
 
   const inkOf = (look, kind, copy) => (kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
@@ -179,8 +180,8 @@ export function createEdgePass(gl, { p, u }) {
     end();
   }
 
-  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies. */
-  function onCopies(frame, shape, camera, made, over, plan = shape.copies) {
+  /** Round the copies, when the share `made` of them is made. over: they lie on the one sheet that has the whole print, and not each on its own; plan: which copies; late: how much there is yet of those that the opening had not planned. */
+  function onCopies(frame, shape, camera, made, over, plan = shape.copies, late = 1) {
     const { edges: { flat: list }, uv } = shape, n = list.kind.length, look = inksOf(frame.theme);
     if (!n) return;
     gl.bindVertexArray(flat);
@@ -195,11 +196,11 @@ export function createEdgePass(gl, { p, u }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
     }
-    if (held.plan !== plan || held.made !== made || held.over !== over) {
-      Object.assign(held, { plan, made, over, count: 0 });
+    if (held.plan !== plan || held.made !== made || held.over !== over || held.late !== late) {
+      Object.assign(held, { plan, made, over, late, count: 0 });
       const out = new Float32Array(12 * plan.count);
       for (let i = 1; i < plan.count; i++) {
-        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : 1;
+        const M = plan.at(i, made), left = shape.runsOut ? AWAY[plan.depth(i)] ?? 0 : i < shape.copies.count ? 1 : late;
         if (!M || !(left > 0)) continue;
         const size = Math.abs(M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]));
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
