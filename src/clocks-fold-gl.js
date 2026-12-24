@@ -26,6 +26,7 @@ import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas } from './gl-utils.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
+import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { mdot } from './hyp.js';
@@ -286,13 +287,7 @@ const PROGRAM = [[QUAD_VS, FOLD_FS, { wall: true, label: 'clocks-fold-gl' }]];
  */
 export const foldPainter = painterAhead({
   specs: PROGRAM, before: bakeStep, make: (gl, [P]) => createFoldPainter(gl, P),
-  // (as the scrolls go into the pane's shutter, and as the mirrors' lines go over a drawing there)
-  rehearse: [[false, true], [true, false]].map(([over, backed]) => (painter, gl) => onSmallPicture(gl, (dst) => painter.draw(dst, 2, 2, blank(over), backed))),
-});
-/** A picture two pixels wide, of a piece without walls: for a painter's first draw. */
-const blank = (over) => ({
-  set: { walls: [], N: 1, mul: [0], q: [0, 0, 1], fr: [[1, 0, 0], [0, 1, 0]], r: 1, cover: 0 }, G: { chartId: DISC_ID, cx: 1, cy: 1, Rpx: 1, y0: 0, S: 1, cosA: 1, sinA: 0 },
-  W: 2, H: 2, dark: false, bg: NO_GROUND, still: true, cls: NO_KINDS, expo: null, mirrors: false, over, seeds: { nx: 1, ny: 1, at: new Float32Array(12) }, ring: null,
+  rehearse: [(painter, gl) => onSmallPicture(gl, (dst) => painter.draw(dst, 2, 2, BLANK, true))],
 });
 const INK_DARK = [1, 1, 1], INK_LIGHT = [20 / 255, 30 / 255, 45 / 255];
 function createFoldPainter(gl, P) {
@@ -326,8 +321,9 @@ function createFoldPainter(gl, P) {
     const { set, G, dark, cls, still, bg, expo, over } = pic, F = tellSet(set), u = P.u;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-    // (over a picture that is there already: the lines' ink is given as so much of it)
-    if (over && dst) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    // (over a picture that is there already: the lines' ink is given as so much of it. The scrolls on their ground cover all of
+    // it, and go the same way: then both are one pipeline to the driver, and the first draw of the one is the other's too)
+    if (dst) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     gl.useProgram(P.prog); gl.bindVertexArray(vao); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, walls);
     kBuf = packKinds(cls, still, kBuf);
     const { nx, ny, at } = pic.seeds;
@@ -382,6 +378,11 @@ export function foldLines({ set, G, T, W, H, dark }) {
   return pic;
 }
 const NO_GROUND = [0, 0, 0], NO_KINDS = [{ back: false, part: 0, ink: [0, 0, 0], f0: 0, span: 0 }];
+/** A picture two pixels wide, of a piece without walls: for a painter's first draw. */
+const BLANK = {
+  set: { walls: [], N: 1, mul: [0], q: [0, 0, 1], fr: [[1, 0, 0], [0, 1, 0]], r: 1, cover: 0 }, G: { chartId: DISC_ID, cx: 1, cy: 1, Rpx: 1, y0: 0, S: 1, cosA: 1, sinA: 0 },
+  W: 2, H: 2, dark: false, bg: NO_GROUND, still: true, cls: NO_KINDS, expo: null, mirrors: false, over: false, seeds: { nx: 1, ny: 1, at: new Float32Array(12) }, ring: null,
+};
 
 /**
  * What the shader finds under the place (x, y) of the picture, css px, worked out here (for the tests): { home (the folding came to its end), kind, size
@@ -425,10 +426,11 @@ export function drawFold(gl, dst, w, h, pic, backed = !!pic && !pic.over) {
  */
 export function createFoldStage(under, redraw = null, lines = false) {
   let cv = null, g = null, painter = null, shown = false, up = false, fence = null, frames = 0;
-  // (the context too: in the print's first picture it stood 13 ms in the way, and up to 190)
+  // (the context too: in the print's first picture it stood 13 ms in the way, and up to 190. No first draw while the pattern
+  // moves: this canvas has the picture that stands, and the driver would have held those that move to build what they do not use)
   const made = programsAhead({
     context: open, specs: PROGRAM,
-    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { painter.draw(null, 2, 2, blank(false), false); }],
+    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive()) painter.draw(null, 2, 2, BLANK, false); }],
   });
   const here = () => made.ask(redraw) && painter;
   function open() {

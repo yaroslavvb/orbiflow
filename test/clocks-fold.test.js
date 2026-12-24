@@ -14,13 +14,14 @@ import { pieceFrames } from '../src/print-canvas.js';
 import { kindsAt } from '../src/clocks-paint.js';
 import { carrier } from '../src/chart-carrier.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
-import { canFold, canFoldPiece, foldAt, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
+import { canFold, canFoldPiece, drawFold, foldAt, foldLines, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
 import { packKinds } from '../src/clocks-ball-gl.js';
 import { SCREEN_TO_Q_GLSL } from '../src/domain-gl-shaders.js';
 import { mdot } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
 import { createClocksView } from '../src/clocks-view.js';
 import { shaderCompile } from '../src/shader-compile.js';
+import { loop } from '../src/loop.js';
 import { made } from './support/made.js';
 import { precoded } from '../tools/jets-list.mjs';
 
@@ -150,12 +151,13 @@ test('as many kinds of copy as an assignment can have are folded, each with its 
  * `tc`: an assignment on the surface; `bare`: a piece with no group to stand a scroll by.
  */
 function pageOf(t, sig, { chart = 'band', builds = true, tc = '', bare = false } = {}) {
-  const calls = { draws: 0, sent: 0 }, made = [], lost = new Set(), W = 900, H = 600;
+  const calls = { draws: 0, sent: 0, first: [] }, made = [], lost = new Set(), W = 900, H = 600;
   let view = null;
   t.after(() => view.setOn(false));
   const cardIn = (canvas) => new Proxy({
     canvas, isContextLost: () => lost.has(canvas), getExtension: () => null, getShaderParameter: () => true, ACTIVE_UNIFORMS: 0x8b86, getProgramParameter: (_p, what) => (what === 0x8b86 ? 0 : builds), getProgramInfoLog: () => 'no', getUniformLocation: (_p, name) => ({ name }), getUniformBlockIndex: () => 0,
-    drawArrays() { calls.draws++; }, drawArraysInstanced() { calls.draws++; calls.old = true; }, bufferData(_t, d) { calls.sent += d?.byteLength || 0; }, checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1,
+    enable() { this.blends = true; }, disable() { this.blends = false; },
+    drawArrays() { calls.draws++; const kind = (/clocks-(fold|lines)/.exec(canvas.className)?.[1] || 'pane') + (this.blends ? ', over what is there' : ''); if (!calls.first.includes(kind)) calls.first.push(kind); }, drawArraysInstanced() { calls.draws++; calls.old = true; }, bufferData(_t, d) { calls.sent += d?.byteLength || 0; }, checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1,
   }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/.test(k) ? 7 : (o[k] = () => ({}))) });
   const canvasOf = () => { const cv = { width: 300, height: 150, hidden: false, className: '', heard: {}, setAttribute() {}, addEventListener(type, f, o) { (this.heard[type] ||= []).push({ f, once: !!o?.once }); } }, gl = cardIn(cv), d2 = new Proxy({}, { get: () => () => {}, set: () => true }); return Object.assign(cv, { gl, getContext: (kind) => (kind === '2d' ? d2 : gl) }); };
   const globals = { document: { createElement: () => { const cv = canvasOf(); made.push(cv); return cv; } }, window: { devicePixelRatio: 1 }, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }), requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
@@ -196,6 +198,25 @@ test('on the page the picture is one draw of the card, at rest and into the pane
   assert.ok(said.copies > 1000 && said.drawn > 50 && said.dots > 100 && said.at.length === 400, JSON.stringify([said.copies, said.drawn, said.dots, said.at.length]));
   assert.deepEqual(P.pops, []);
   assert.ok(P.view.nearestAt(450, 300));
+});
+
+// (a program's first draw of each kind has the driver build a pipeline, and no picture of the page is shown meanwhile. A press under Play had this
+// painter make three, where the pictures that followed used one)
+test('under Play it makes the one first draw that the moving pictures need: the lines over a drawing are of the same kind, and its own canvas waits until the pattern stands', async (t) => {
+  t.mock.method(loop, 'isActive', () => true);
+  const P = pageOf(t, '*238'), { set, F } = clocksOf('*238'), G = chartGeom('band', P.W, P.H);
+  P.sync(); await settled();
+  assert.deepEqual(P.calls.first, ['pane, over what is there']);
+  assert.ok(P.view.paintMesh(P.pane.gl, {}, P.W, P.H));
+  assert.ok(drawFold(P.pane.gl, {}, P.W, P.H, foldLines({ set, G, T: F.toPieceM, W: P.W, H: P.H, dark: true })));
+  assert.deepEqual(P.calls.first, ['pane, over what is there']);
+  P.sync(); P.sync();                                    // (the first is the pane's own last picture of the motion)
+  assert.deepEqual(P.calls.first, ['pane, over what is there', 'fold'], 'the picture that stands');
+});
+test('and where nothing moves, both', async (t) => {
+  const P = pageOf(t, '*238');
+  P.sync(); await settled();
+  assert.deepEqual(P.calls.first.sort(), ['fold', 'pane, over what is there']);
 });
 
 // (whether the mirrors go with the scrolls is asked of the very scrolls that will be drawn: the two answers are one)
