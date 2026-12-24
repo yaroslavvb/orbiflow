@@ -142,21 +142,6 @@ export class TileSet {
     return this.addIdxXYZ(y, par, c0, c1, c2, near, 0);
   }
 
-  updateIdx(y, par, c0, c1, c2, oldIdx, newIdx) {
-    const k = 1 / (1 + c2), x = c0 * k, w = c1 * k;
-    const ix = Math.floor(x * TS_Q), iy = Math.floor(w * TS_Q), tag = y * 2 + par;
-    const g = this.gen, mask = this.mask, slotGen = this.slotGen, slotIx = this.slotIx, slotIy = this.slotIy, slotTag = this.slotTag, slotIdx = this.slotIdx;
-    let s = tsHash(ix, iy, tag) & mask;
-    while (slotGen[s] === g) {
-      if (slotIx[s] === ix && slotIy[s] === iy && slotTag[s] === tag && slotIdx[s] === oldIdx) {
-        slotIdx[s] = newIdx;
-        return true;
-      }
-      s = (s + 1) & mask;
-    }
-    return false;
-  }
-
   deleteAt(y, par, c0, c1, c2, idx) {
     const k = 1 / (1 + c2), x = c0 * k, w = c1 * k;
     const ix = Math.floor(x * TS_Q), iy = Math.floor(w * TS_Q), tag = y * 2 + par;
