@@ -6,6 +6,7 @@
 
 import { nowMs } from './browser.js';
 import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+import { turnsOf } from './first-draw.js';
 
 function getParallelExt(gl) {
   if (!gl || typeof gl.getExtension !== 'function') return null;
@@ -192,6 +193,8 @@ export function createShaderCompileManager({
   /**
    * Compile and link a batch of `[vsSrc, fsSrc, uboOpts]` program specs asynchronously
    * without blocking the browser UI thread.
+   * `firstDraws(idx, program)`: the draws by which the driver builds what the idx-th program draws with, as first-draw.js
+   * takes them (its turnsOf). They are made while the others still link, and the batch is done when the card is through with all.
    */
   function compileBatchAsync(gl, specs, {
     label = 'Compiling shaders',
@@ -201,6 +204,7 @@ export function createShaderCompileManager({
     pollIntervalMs = 16,
     allowItemError = false,
     isCancelled = null,
+    firstDraws = null,
     onItem = null,
     onDone = null,
     onError = null,
@@ -228,12 +232,35 @@ export function createShaderCompileManager({
     let cancelled = false;
     let resolvePromise = null;
     const promise = new Promise((resolve) => { resolvePromise = resolve; });
+    const turns = firstDraws ? turnsOf(gl) : null;
 
     function clearTimer() {
       if (timerId) {
         clearSchedule(timerId);
         timerId = 0;
       }
+    }
+
+    /** A program that linked: it is done when it has been drawn with, where it is to be. */
+    function take(idx, compiled) {
+      results[idx] = compiled;
+      const draws = turns ? firstDraws(idx, compiled) : [], last = draws.length - 1;
+      draws.forEach(({ draw, ...one }, i) => turns.add({
+        ...one,
+        draw() {
+          if (finished) return;
+          try { draw(); } finally { if (i === last) task.advance(1); }
+        },
+      }));
+      if (last < 0) task.advance(1);
+      if (typeof onItem === 'function') onItem(idx, compiled, null);
+    }
+
+    /** Whether the card is still at the first draws: the batch comes back in a moment, which the browser has for its own pictures. */
+    function drawing() {
+      if (!turns || !turns.busy()) return false;
+      scheduleNext(4);
+      return true;
     }
 
     function cleanupAll(deleteFinalized = true) {
@@ -344,6 +371,8 @@ export function createShaderCompileManager({
           }
         }
 
+        if (drawing()) return;
+
         // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking).
         const tFin = now();
         let anyReady = false;
@@ -366,10 +395,7 @@ export function createShaderCompileManager({
           staged.splice(i, 1);
           anyReady = true;
           try {
-            const compiled = finalizeStagedProgram(gl, entry.st);
-            results[entry.idx] = compiled;
-            task.advance(1);
-            if (typeof onItem === 'function') onItem(entry.idx, compiled, null);
+            take(entry.idx, finalizeStagedProgram(gl, entry.st));
           } catch (err) {
             if (!handleItemFailure(entry.idx, entry.st, err)) return;
           }
@@ -380,7 +406,7 @@ export function createShaderCompileManager({
         }
 
         if (staged.length === 0 && stageIdx >= list.length) {
-          completeAll();
+          if (!drawing()) completeAll();
           return;
         }
         scheduleNext(anyReady ? 0 : pollIntervalMs);
@@ -389,6 +415,7 @@ export function createShaderCompileManager({
 
       // Fallback when KHR_parallel_shader_compile is unavailable: compile one program per macrotask
       // (or a short time slice for tiny shaders) so the browser paints progress and processes input.
+      if (drawing()) return;
       const t0 = now();
       while (stageIdx < list.length) {
         if (checkAborted()) return;
@@ -396,10 +423,7 @@ export function createShaderCompileManager({
         let st = null;
         try {
           st = stageProgramSpec(gl, list[idx]);
-          const compiled = finalizeStagedProgram(gl, st);
-          results[idx] = compiled;
-          task.advance(1);
-          if (typeof onItem === 'function') onItem(idx, compiled, null);
+          take(idx, finalizeStagedProgram(gl, st));
         } catch (err) {
           if (!handleItemFailure(idx, st, err)) return;
         }
@@ -412,7 +436,7 @@ export function createShaderCompileManager({
           }
         }
       }
-      completeAll();
+      if (!drawing()) completeAll();
     }
 
     // Start staging immediately when parallel compile is available (submit is ~0.1 ms so GPU worker threads

@@ -86,7 +86,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
 | The meters and the telemetry | `vsync.js`, `clock-rate.js`, `card-pace.js` (is the graphics card through with each picture as soon as with the one before), `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
 | Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
-| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `gl-utils.js`, `shader-compile.js`, `gpu-monitor.js` | |
+| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `gl-utils.js`, `shader-compile.js`, `first-draw.js` (a program's first draw, made ahead), `gpu-monitor.js` | |
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
