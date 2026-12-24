@@ -1017,7 +1017,9 @@ stands and say so.
   and a tent a fifth of that (0.8, 1.5, 2.2); to an eye that follows the picture a tent is a smear twice as
   long, and an eye can follow at ×4. The numbers cannot say which he would rather see there. To look:
   `msoft=0` in the address gives the tent at every pace, `msoft=<from>,<whole>` any two sizes, `mblur=1` the
-  even step at every pace, `mblur=0` no shutter. Not his to decide, and not built yet: the fluid's shutter, still
+  even step at every pace, `mblur=0` no shutter. Since Wed 23 Dec 2026 the [Motion Blur Lab](blur-lab/README.md)
+  has these and other blurs beside each other on the Jets, at any speed and at 60 and 120 frames a second. Not his
+  to decide, and not built yet: the fluid's shutter, still
   an even step, takes the same soft end by the same look (the Jets at ×16 leave 10.4 jnd with it and 2.0 with
   a tent, and are counted since Sun 13 Dec 2026; `QUEUE.md`, item 17); the Ripples' (2.8) and Unfold's follow
   when their frames say so. (`REQUESTS.md`, the group "The ghost meter counts

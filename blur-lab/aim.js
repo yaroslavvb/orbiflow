@@ -12,7 +12,7 @@ import { blurOf, followOf, momentsFor, openOf, shapeOf } from './shutter.js';
  * with a `lead` of 0. Where a hand leads nobody knows what comes, and the smear ends where the pattern is now.
  */
 export function aim(shutter, { now, before = now, dot, moves, curve, ahead = false, lead = 0.5 }, look) {
-  const { k, unit, size } = look;
+  const { k, unit, size, page = size } = look;
   const steps = [now, before];
   const border = borderOf(look);
   const farthest = (flow) => {
@@ -24,7 +24,7 @@ export function aim(shutter, { now, before = now, dot, moves, curve, ahead = fal
   const speeds = steps.map((X, i) => speedAt(k, X, dotAt(i)));
   const step = Math.hypot(...speeds[0]) * unit;
   const [whole, last] = steps.map((X) => farthest(past(k, X)));
-  const blur = blurOf(shutter, { step, fast: whole, before: last * alike(k, steps, border), side: Math.min(...size), curve });
+  const blur = blurOf(shutter, { step, fast: whole, before: last * alike(k, steps, border), side: Math.min(...page), curve });
   const { length, soft } = shapeOf(blur);
   const stretch = length * (1 + soft);
   // Orbiflow's rule goes by how fast the picture is. The smear itself goes by the way past the eye.
@@ -49,7 +49,6 @@ export function aim(shutter, { now, before = now, dot, moves, curve, ahead = fal
     // hand has all but stopped, its last step is most of what is seen, and that must not smear the way of the one before.
     along: flows[ways[0] > 0.1 * ways[1] ? longer : 0],
     eye: [speeds[0][0] * unit, -speeds[0][1] * unit], // the way of the dot in pixels, y down
-    away: follow * stretch * Math.max(...speeds.map((v) => Math.hypot(...v))), // the eye goes no further meanwhile
   };
 }
 const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v);

@@ -1,10 +1,10 @@
-// Long sums, done a little at a time between the pictures, and kept.
-const slice = 2; // ms at a time
-const pause = 4; // ms between two of them
+// Long sums, done a little after each picture, where there is time until the next, and kept.
+const slice = 3; // ms at a time
 const room = 400; // so many answers are kept beside those that are wanted
+const afterPicture = (act) => requestAnimationFrame(() => setTimeout(act));
 
 /** `told` hears of new answers. */
-export function desk(told, { clock = () => performance.now(), later = setTimeout } = {}) {
+export function desk(told, { clock = () => performance.now(), later = afterPicture } = {}) {
   const known = new Map();
   let wants = [];
   let job;
@@ -32,7 +32,7 @@ export function desk(told, { clock = () => performance.now(), later = setTimeout
   function wait() {
     if (waits) return;
     waits = true;
-    later(work, pause);
+    later(work);
   }
   return {
     get: (key) => known.get(key),

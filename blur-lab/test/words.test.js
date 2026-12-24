@@ -17,6 +17,7 @@ test('a shutter has the name of its method, or that of its parts', () => {
   assert.equal(nameOf({ ...plain, blur: 0.35, crisp: 0.5, gap: 2 }), '0.35 frames · gap 2 px · crisp 50%');
   assert.equal(nameOf({ ...plain, blur: 'least', layer: 0.2 }), 'Just enough · sharp 20%');
   assert.equal(nameOf({ ...plain, blur: 1, follow: 'most' }), '1 frame · past the dot halfway');
+  assert.equal(nameOf({ ...method('today'), rate: 120 }), 'Orbiflow’s rule'); // for Orbiflow draws at 60
   assert.equal(frames(1), '1 frame');
 });
 

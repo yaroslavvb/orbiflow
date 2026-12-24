@@ -29,24 +29,25 @@ const memory = {
 
 const alert = document.querySelector('body > output');
 const known = location.hash.length > 1 ? location.hash : memory.get();
-const state = known ? read(known) : startFor([innerWidth, innerHeight]);
-const rules = {}; // what the shutters of the sides leave open, worked out
+const room = () => [innerWidth || screen.width, innerHeight || screen.height]; // a frame that is hidden has no size yet
+const state = known ? read(known) : startFor(room());
+const rules = { a: {}, b: {} }; // what the shutters of the sides leave open, worked out
 const used = {}; // and the shutters with that, as they are at this speed
 let live, model, controls, finding;
-let touched = false; // a hand has been on the picture
+let touched = !!memory.get('.touched'); // a hand has been on the picture, now or before
 let dragged = false; // and has moved it in "By hand"
 
 function boot() {
   const { body } = document;
   body.classList.toggle('bare', innerWidth < 1100 || isSmall() || memory.get('.panel') === 'closed');
   live = stage(document.querySelector('canvas'), state, { tell: hear, foot: () => controls?.bar.foot() ?? 84, rules });
-  model = numbers(state, live, fresh);
+  model = numbers(state, { look: live.look, hz: atRest, shown: live.hz }, fresh);
   const lab = {
-    ...{ state, used, live, model, change, sync, memory, link, anew },
+    ...{ state, used, live, hz: atRest, model, change, sync, memory, link, anew },
     consider: reckon,
-    restart: () => take({ ...startFor([innerWidth, innerHeight]), mine: state.mine }),
+    restart: () => take({ ...startFor(room()), mine: state.mine }),
     find: { start: find, press: () => finding?.press(), stop: () => finding?.stop() },
-    ...{ isNew: !known, touched: () => touched, dragged: () => dragged },
+    ...{ touched: () => touched, dragged: () => dragged },
   };
   controls = { panel: panel(lab), bar: bar(lab) };
   keyboard(lab, controls.bar);
@@ -55,7 +56,7 @@ function boot() {
     const said = alert.textContent;
     Object.assign(state, { sig: '*632', tc: '' });
     if (!open()) return; // this browser cannot draw at all, and says why
-    alert.textContent = said;
+    excuse(said);
   }
   reckon();
   sync();
@@ -64,7 +65,7 @@ function boot() {
 function sync() {
   const look = live.look();
   if (!look) return; // a frame that has no size yet
-  for (const side of ['a', 'b']) used[side] = settle(state, { ...state[side], rate: askedOf(state[side], live.hz()) }, look, rules[side]);
+  for (const side of ['a', 'b']) used[side] = settle(state, { ...state[side], rate: askedOf(state[side], calm) }, look, rules[side].asked);
   controls.panel.sync();
   controls.bar.sync();
 }
@@ -72,16 +73,22 @@ function sync() {
 // ---- what the live picture has to say
 
 let caught = false; // this press was for something else than a tap
+let answered = false; // and that was an answer to the finder
 function hear(news) {
   if (news.report) return controls?.bar.hear(news.report);
   if (news.hz) return suit(news.hz);
   if (news.lost) return lost();
+  // The way that a hand went is for Play and for Eye view. Until then the dots stay where it left them.
+  if (news.way !== undefined) state.angle = news.way;
+  if (news.felt || news.thrown || 'way' in news) dragged ||= state.kind === 'hand';
   if (news.changed) return reckon(), sync(), save();
   if (news.pressed) {
-    caught = !!finding || (state.kind === 'hand' && state.playing);
+    answered = !!finding;
+    caught = answered || (state.kind === 'hand' && state.playing && !state.eye);
     finding?.press();
     if (!touched) {
       touched = true;
+      memory.set(1, '.touched');
       sync();
     }
   }
@@ -89,18 +96,35 @@ function hear(news) {
   if (news.tapped) caught || change(state.view === 'both' ? { swap: !state.swap } : other());
   if (news.taken) change({ eye: false });
   if (news.felt) change({ speed: news.felt }, { quietly: true });
-  if (news.stopped || news.thrown) dragged ||= state.kind === 'hand';
   if (news.stopped) change({ playing: false });
-  if (news.thrown) change({ speed: news.thrown.speed, angle: Math.round(news.thrown.angle + 360) % 360, playing: true });
+  if (news.thrown && !answered) change({ ...news.thrown, playing: true });
 }
 const other = () => ({ view: state.view === 'a' ? 'b' : 'a', side: state.view === 'a' ? 'b' : 'a' });
 
+// A phone gives more refreshes while a finger moves. All that the panel says goes by the rate without one, or a key would
+// change or be gone under the finger that presses it.
+let calm = 60;
+let fingers = 0;
+let leaves; // a finger has gone a moment ago
+const atRest = () => calm;
+function touches(e) {
+  fingers = e.touches.length;
+  clearTimeout(leaves);
+  leaves = fingers ? 0 : setTimeout(left, 2000);
+}
+function left() {
+  leaves = 0;
+  suit(live.hz());
+}
+for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, touches, { capture: true, passive: true });
+
 // Side B goes by the screen as long as nobody has chosen it. On one screen it only goes up, and not once a finger has been
-// there: a phone gives more refreshes while one moves.
+// there.
 const suited = { on: '', hz: 0 };
 let fingered = false;
 addEventListener('pointerdown', (e) => (fingered ||= e.pointerType === 'touch'), true);
 function suit(hz) {
+  if (!fingers && !leaves) calm = hz;
   const on = screenNow();
   const better = on !== suited.on || (hz > suited.hz && !fingered);
   if (better) Object.assign(suited, { on, hz });
@@ -122,7 +146,7 @@ function lost() {
 
 // ---- what changes
 
-const paces = {}; // the speed that each motion had last
+let paces = {}; // the speed and the angle that each motion had last
 /** What the panel, the keys and the picture change. Only a pinch and another address set the state themselves. */
 function change(patch, { quietly } = {}) {
   const before = { ...state };
@@ -131,12 +155,16 @@ function change(patch, { quietly } = {}) {
   if (next.b && !quietly) next.auto ??= false;
   if (next.sig && !('tc' in next)) next.tc = surfaces.find((s) => s.sig === next.sig)?.tc ?? '';
   if (next.kind && next.kind !== state.kind) {
-    paces[state.kind] = state.speed;
+    const { speed, angle } = state;
+    paces[state.kind] = { speed, angle };
     next.playing ??= next.kind !== 'hand';
     // Half a turn a second is easy to follow.
-    next.speed ??= paces[next.kind] ?? (next.kind === 'spin' ? Math.PI * wheel * live.look().rim : state.speed);
+    const first = next.kind === 'spin' ? { speed: Math.PI * wheel * live.look().rim, angle: 0 } : { speed, angle };
+    const last = paces[next.kind] ?? first;
+    next.speed ??= last.speed;
+    next.angle ??= last.angle;
   }
-  if (next.speed) next.speed = speedOf(next.speed);
+  if ('speed' in next) next.speed = speedOf(next.speed || 0);
   if (next.playing) next.eye ??= false;
   Object.assign(state, next);
   if (differs('sig', 'tc')) reopen(before);
@@ -150,6 +178,8 @@ function change(patch, { quietly } = {}) {
 /** Take up a whole other state. */
 function take(next) {
   finding?.stop();
+  paces = {};
+  model.forget();
   const { sig, tc } = state;
   Object.assign(state, next);
   if (state.auto) state.b = besides(suited.hz || 60);
@@ -173,30 +203,49 @@ function open() {
 }
 /** Show another surface, or keep the one before where this is not for here. */
 function reopen({ sig, tc }) {
-  if (!open()) Object.assign(state, { sig, tc });
+  if (open()) return;
+  Object.assign(state, { sig, tc });
+  excuse(alert.textContent);
+}
+/** Say for a while why a surface is not for here. */
+function excuse(said) {
+  alert.textContent = said;
+  setTimeout(() => alert.textContent === said && (alert.textContent = ''), 10000);
 }
 
-/** Have worked out what the model says of all this. `beside` is what the pointer is on. */
-function reckon(beside) {
-  model.ask(beside);
-  for (const side of ['a', 'b']) rules[side] = model.rule(state[side]);
+let pointed = null; // what the pointer is on in the map: [speed, shutter]
+/** Have worked out what the model says of all this, and of what the pointer is on. */
+function reckon(on = pointed) {
+  pointed = on;
+  model.ask(pointed);
+  rule();
+}
+/** Take up what the shutters leave open. The answer is whether that has changed. */
+function rule() {
+  const before = JSON.stringify(rules);
+  for (const side of ['a', 'b']) rules[side] = { asked: model.rule(state[side]), live: model.rule(model.live(state[side])) };
+  return JSON.stringify(rules) !== before;
 }
 /** There are new answers. */
 function fresh() {
-  for (const side of ['a', 'b']) rules[side] = model.rule(state[side]);
-  live.change();
+  if (rule()) live.change();
   sync();
 }
 
 // ---- the numbers of one pair of eyes
 
 function find() {
-  const { side, view, kind, dot, speed, playing } = state;
-  const before = { view, kind, dot, speed, playing };
+  const { side, view, kind, dot, speed, playing, auto, eye } = state;
+  const before = { view, kind, dot, speed, playing, auto, eye, [side]: state[side] };
+  const was = { ...paces };
+  function back(patch) {
+    change({ ...before, ...patch });
+    paces = was;
+  }
   // Who tracks a slide sees no ghosts, so there the eye has to rest. On a wheel it need not.
   const spins = kind === 'spin' && dot === 'moves';
   const own = { ...state[side], follow: openIn(state[side]) === 'follow' ? 0 : state[side].follow };
-  change({ view: side, playing: true, [side]: own, auto: state.auto, ...(!spins && { kind: 'slide', dot: 'stays' }) });
+  change({ view: side, playing: true, [side]: own, auto, ...(!spins && { kind: 'slide', dot: 'stays' }) }, { quietly: true });
   const most = limitOf(state, live.look());
   finding = finder(spins ? [0.2, 0.35, 0.6, 1].map((part) => part * most) : [480, 960, 1920, 3840].map((v) => v / (isSmall() ? 2 : 1)), {
     side,
@@ -204,14 +253,14 @@ function find() {
     done(found) {
       finding = null;
       delete state.trial;
-      if (!found) return change({ ...before, [side]: own });
+      if (!found) return back();
       // The ghosts that they let pass at each speed. These hold for other shutters and motions too.
-      const shutter = { ...own, rate: rateOf(own, live.hz()) };
+      const shutter = { ...own, rate: rateOf(own, calm) };
       const mine = found.map(([speed, blur]) => {
         const seen = finish(judge({ ...state, speed }, { ...shutter, blur }, live.look()));
         return [speed, Math.max(0.1, Math.min(1000, counted(seen, state)))];
       });
-      change({ ...before, mine, [side]: { ...own, blur: 'least' } });
+      back({ auto: auto && side === 'a', mine, [side]: { ...own, blur: 'least' } });
       controls.bar.toggle(true);
       controls.panel.found(found);
     },
@@ -231,19 +280,19 @@ function find() {
 
 // ---- the address
 
-/** This view, for somebody else. The address of a frame is of no use to them. */
-const link = () => (framed ? home : location.origin + location.pathname) + write(state);
+/** This view, for another window. The address of a frame is of no use there. `whole`: with a side B that goes by the screen. */
+const link = (whole) => (framed ? home : location.origin + location.pathname) + write(whole ? { ...state, auto: false } : state);
 let waits;
-/** Keep it at once, and the address once nothing has changed for a moment. The browser draws its bar for each new one, and an
-    extension may read the whole page again, which costs a picture or two. */
+/** Keep it at once, and the address once nothing has changed for a moment and nothing is held. The browser draws its bar for
+    each new one, and an extension may read the whole page again, which costs a picture or two. */
 function save() {
   if (state.trial) return;
   memory.set(write(state));
   clearTimeout(waits);
-  waits = setTimeout(keep, 400);
+  waits = setTimeout(() => (fingers || document.querySelector(':active') ? save() : keep()), 400);
 }
 function keep() {
-  if (state.trial) return;
+  if (state.trial || !live) return; // before the start there is nothing yet, and an address would make the page an old one
   const now = write(state);
   if (now !== location.hash) attempt(() => history.replaceState(history.state, '', now));
   memory.set(now);

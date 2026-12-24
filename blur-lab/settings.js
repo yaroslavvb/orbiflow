@@ -2,7 +2,7 @@
 import { isBack, wheel } from './motion.js';
 import { plain } from './shutter.js';
 
-/** The surfaces on offer. The address takes any other that Orbiflow Mini can draw. */
+/** The surfaces on offer. The address takes any other of the plane and of the disc that Orbiflow Mini can draw. */
 export const surfaces = [
   { sig: '*632', name: '∗632', tc: '' },
   { sig: '*642', name: '∗642', tc: 'c2.0.0.1_t2.0.0.1' },
@@ -22,14 +22,14 @@ export const isSmall = ([w, h] = [innerWidth, innerHeight]) => Math.min(w, h) < 
  */
 export const methods = [
   { id: 'none', name: 'No blur', blur: 0, says: 'Every frame is sharp.' },
-  { id: 'none-crisp', name: 'No blur, crisp', on: 'flat', blur: 0, crisp: 1, says: 'Every frame is sharpened by what the screen will take from an eye that tracks.' },
+  { id: 'none-crisp', name: 'No blur, crisp', on: 'flat', blur: 0, crisp: 1, says: 'Every frame is sharp, and sharpened to make up for the blur that the screen adds while you track.' },
   { id: 'one', name: '1 frame', blur: 1, says: 'Blurred from one frame to the next, without a gap.' },
   { id: 'two', name: '2 frames', blur: 2, says: 'Twice as long, with soft ends.' },
-  { id: 'least', name: 'Just enough', blur: 'least', says: 'The least blur that hides the ghosts at this speed.' },
-  { id: 'least-crisp', name: 'Just enough, crisp', on: 'flat', blur: 'least', crisp: 2, says: 'A bit more blur, sharpened twice as much as the screen will take. Edges can get rims.' },
+  { id: 'least', name: 'Just enough', blur: 'least', says: 'The least blur that hides the ghosts at this speed, also from an eye that rests.' },
+  { id: 'least-crisp', name: 'Just enough, crisp', on: 'flat', blur: 'least', crisp: 2, says: 'More blur than Just enough, and Crisp at 200%. Edges can get rims.' },
   { id: 'half', name: 'Halfway', on: 'past', blur: 2, follow: 'most', says: 'Sharper at the dot, as far as that shows no ghosts to eyes at rest.' },
-  { id: 'eye', name: 'Sharp where I look', on: 'past', blur: 2, follow: 1, says: 'Blurs only what moves past the dot, or past your finger.' },
-  { id: 'eye-crisp', name: 'The same, crisp', on: 'past', blur: 2, follow: 1, crisp: 1, says: 'Sharp where I look, and sharpened by what the screen will take from an eye that tracks.' },
+  { id: 'eye', name: 'Sharp where I look', on: 'past', blur: 'least', follow: 1, says: 'Blurs only what moves past the dot, or past your finger.' },
+  { id: 'eye-crisp', name: 'Where I look, crisp', on: 'past', blur: 'least', follow: 1, crisp: 1, says: 'Sharp where I look, and sharpened to make up for the blur that the screen adds while you track.' },
   { id: 'today', name: 'Orbiflow today', rate: 60, blur: 'today', says: '60 fps, 1 frame of blur when slow and 2 when fast.' },
 ];
 const pick = ({ id, name, on, says, ...shutter }) => shutter;
@@ -154,9 +154,9 @@ export function read(hash) {
  * Where Orbiflow shows the same shutter on the same motion, and what to say of that. Null when it has no such shutter.
  * `look` and `hub` tell of the live picture.
  */
-export function inOrbiflow(shutter, blur, { sig, tc, kind, speed, angle }, { look, hub }) {
+export function inOrbiflow(shutter, blur, { sig, tc, kind, speed, angle, zoom }, { look, hub }) {
   const { rate, gap, follow, crisp, layer } = shutter;
-  if (gap || follow || crisp || layer || rate < 60) return null;
+  if (gap || follow || crisp || layer || rate < 60 || (kind === 'spin' && !hub.order)) return null;
   const keys = new URLSearchParams();
   if (rate > 60) keys.set('mrate', 'native');
   if (shutter.blur !== 'today') {
@@ -170,7 +170,7 @@ export function inOrbiflow(shutter, blur, { sig, tc, kind, speed, angle }, { loo
   const way = kind === 'spin' ? `&dir=orbit.${hub.order}${hub.alone ? '' : '.0'}` : look.k ? '' : `&dir=${Math.round(angle)}`;
   const back = kind === 'spin' && !isBack(angle) ? '-' : ''; // a wheel turns counterclockwise there
   return {
-    href: `https://yaroslavvb.github.io/orbiflow/?${keys}#k=${sig}&p=k0-k1-k2${tc && '&tc=' + tc}&c=&print=jets${way}&rate=${back}${pace}&play=1`,
+    href: `https://yaroslavvb.github.io/orbiflow/?${keys}#k=${sig}&p=k0-k1-k2${tc && '&tc=' + tc}&c=&print=jets${way}&rate=${back}${pace}${zoom === 1 ? '' : '&z=' + +zoom.toFixed(3)}&play=1`,
     says:
       wants > 16
         ? `The same blur in Orbiflow, which goes ${Math.round((100 * 16) / wants)}% as fast at the most.`
