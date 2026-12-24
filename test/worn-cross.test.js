@@ -213,6 +213,21 @@ test('beside its mirror, or on its middle line, a strip has the proportions of i
   }
 });
 
+test('a band whose two ends meet turned over is lit as one all the way round: no line across it is brighter than what lies beside it', () => {
+  for (const s of ['ix', 'fx', '*2x']) {
+    const { pos, tri, norm } = wornShape(model(s)).mesh.at(1), own = new Float64Array(pos.length), at = (i, A = pos) => [A[i], A[i + 1], A[i + 2]];
+    for (let t = 0; t < tri.length; t += 3) {
+      const v = [3 * tri[t], 3 * tri[t + 1], 3 * tri[t + 2]], [a, b, c] = v.map((i) => at(i)), n = mcross(a.map((x, k) => b[k] - x), a.map((x, k) => c[k] - x));
+      // (hyp.js, mcross: its last number is the other way about)
+      for (const i of v) { own[i] += n[0]; own[i + 1] += n[1]; own[i + 2] -= n[2]; }
+    }
+    // each point is lit by its own triangles, and by those across the seam
+    let off = 0;
+    for (let i = 0; i < pos.length; i += 3) { const a = at(i, own), b = at(i, norm), l = Math.hypot(...a); if (l > 1e-12) off = Math.max(off, Math.acos(Math.max(-1, Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l)))); }
+    assert.ok(off < 0.2, `${s}: a point is lit ${off.toFixed(2)} of a radian off its own triangles`);
+  }
+});
+
 test('what is all funnel wears its pattern: f f and f∗ in true size, every length of it right, and the band of f× by its glide', () => {
   for (const s of ['ff', 'f*', 'fx']) {
     const m = model(s), shape = wornShape(m), { pos, tri } = shape.mesh.at(1), L = m.st.cuts[1].len, P = (sh, i) => { const [x, y, z] = placeOf(sh, i); return [Math.atanh(x / z), Math.asinh(y)]; };

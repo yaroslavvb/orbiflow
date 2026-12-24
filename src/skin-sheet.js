@@ -20,7 +20,7 @@
 import { openEndsOf } from './rim.js';
 import { buildUnfold, canUnfold } from './unfold.js';
 import { crossKeyOf, crossPlaces, crossSheet } from './skin-cross.js';
-import { isOpenScene, isTubeKey, openKeyOf, openMap, openScene, tubePlaces, tubeSheet } from './skin-open.js';
+import { isOpenScene, isTubeKey, lightBand, openKeyOf, openMap, openScene, tubePlaces, tubeSheet } from './skin-open.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
@@ -154,7 +154,9 @@ function meshOf(sheet, at, map = null) {
   if (sheet.home.kind !== 'H') {
     // (an open plate has no inside: its front is the side toward the eye, the way out from a point far behind it)
     const { M, hyp } = sheet.scene, c = sheet.centre, plate = isOpenScene(sheet.scene) && (hyp.W.fold === 'disc' || hyp.W.fold === 'fan');
-    return keep(meshes, at, { tile: M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(M.tri) : Uint16Array.from(M.tri) }, plate ? [c[0], c[1] - 9 * sheet.radius, c[2]] : c, sheet.home.kind === 'E') });
+    const mesh = { tile: M.xy, ...lit({ pos: sheet.pos, tri: sheet.pos.length > 3 * 65535 ? Uint32Array.from(M.tri) : Uint16Array.from(M.tri) }, plate ? [c[0], c[1] - 9 * sheet.radius, c[2]] : c, sheet.home.kind === 'E') };
+    if (isOpenScene(sheet.scene) && hyp.W.name === 'ix') lightBand(mesh);
+    return keep(meshes, at, mesh);
   }
   const cutting = createSheet(sheet.scene, sheet.pos);
   cutting.cut(map.lines);
