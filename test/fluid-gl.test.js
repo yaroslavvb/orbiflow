@@ -29,7 +29,7 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_H_VS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
@@ -6048,6 +6048,39 @@ test('a pass that is not laid over a picture begins on an empty target, and a sc
     clearForcedKnobs();
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
+// Wed 23 Dec 2026: narrow jets take two steps of the flow to a frame, and their ink is laid in the second on what the first has just moved. The
+// push stood between the two, into another target, and the card stored the ink's picture and loaded it again.
+test('the ink of a frame of two steps is laid on in the pass that moved it, before the push', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, { INK_H_FS, INK_E_FS }] });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    const card = watchPasses(env.gl);
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    const narrow = { color: [0.2, 0.6, 0.9], radius: 0.012, dyeRadius: 0.012 };
+    for (const [sig, ink, jet] of [
+      ['*642', 'INK_H_FS', { kind: 'H', copies: [{ q: [0, 0, 1], v: [1.5, -0.5] }] }],
+      ['442', 'INK_E_FS', { kind: 'E', uv: [0.3, 0.6], v: [1.5, -0.5] }],
+    ]) {
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      for (let i = 0; i < 3; i++) {
+        card.take();
+        f.queueSplat({ ...jet, ...narrow });
+        f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high' });
+      }
+      const passes = card.take().map((p) => p.draws.map((d) => d.tag)), at = passes.findIndex((p) => p.includes(ink));
+      assert.equal(passes.filter((p) => p.includes('ADVECT_DYE_FS')).length, 2, `${sig}: two steps`);
+      assert.match(String(passes.filter((p) => p.includes(ink))), new RegExp(`^(ADVECT|MACCORMACK)_DYE_FS,${ink}$`), `${sig}: the ink in one pass with its moving`);
+      assert.deepEqual(passes[at + 1], ['BATCH_SPLAT_VEL_FS'], `${sig}: and the push after it, before the flow is worked out`);
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
     env.restore();
   }
 });
