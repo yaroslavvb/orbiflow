@@ -50,7 +50,7 @@ import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen } from './gl3-printed.js';
 import { clearOf } from './printed-unfold.js';
 import { createRailPass } from './open-rims.js';
-import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX } from './open-edges.js';
+import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
 import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
 import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
@@ -1017,6 +1017,19 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // Save the cameras actually painted. Interpolation scratch is reused
   // during the exposure, so replaying it later can give a different path.
   const exposureVP = Array.from({ length: MOST }, () => new Float32Array(16));
+  /**
+   * How far what is drawn over a printed figure stands out of its sheet, css px: the lines along the edges of one that opens by half their width, a mirror's rim by as much as it is thick. Its sheet alone said where
+   * things go in a turn, and so that part of a line stood there as six sharp copies, one for each moment of the exposure (found Thu 24 Dec 2026, by the check of a drag beside the light of 72 sharp pictures).
+   */
+  function standsOut() {
+    const { t, tile, shape } = torusUnfold ?? {}, rim = shape && (shape.opens ? shape.rails && t > 0 : shape.rims || fig.linesFrom >= 0) ? (RAIL * S.figurePx() * rectH) / Math.max(1, canvas.height) / Math.max(1e-6, radius) : 0;
+    const line = shape?.edges && (t < 1 || tile > 0) ? EDGE.own / 2 : 0;
+    return rim || line ? 1 + Math.max(rim, line) : 0;
+  }
+  /** What the matrix VP shows, moved by x and y of the picture (−1 … 1 across it). */
+  const movedBy = (VP, x, y) => { for (let i = 0; i < 16; i += 4) { VP[i] += x * VP[i + 3]; VP[i + 1] += y * VP[i + 3]; } };
+  /** The sheet where it is, and then moved corner-wise by as much as that, each time from where it was before. */
+  const ROUND_IT = [[0, 0], [1, 1], [0, -2], [-2, 0], [0, 2]];
   function drawHullScene(end, start, clear, scale, small, usePosePrev = false) {
     const u = blur.prog.u;
     if (printMotion) {
@@ -1024,14 +1037,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       // Keep the mesh at its painted Unfold time for both endpoints.
       end = printedHullCamera(printMotion.frame, end, printMotion.to);
       start = printedHullCamera(printMotion.frame, start, printMotion.from);
-    }
-    if (small) blur.hullSmall(end, start.VP, clear, scale);
-    else blur.hull(end, start.VP, usePosePrev && !printMotion, clear, scale);
-    if (printMotion) {
-      gl.uniform4f(u.uBall, 0, 0, 0, 0);
-      printMotion.draw();
+      const out = standsOut(), x = (2 * out) / Math.max(1, rectW), y = (2 * out) / Math.max(1, rectH);
+      for (let i = 0; i < (out ? ROUND_IT.length : 1); i++) {
+        const [dx, dy] = ROUND_IT[i];
+        movedBy(end.VP, dx * x, dy * y); movedBy(start.VP, dx * x, dy * y);
+        if (small) blur.hullSmall(end, start.VP, clear && !i, scale); else blur.hull(end, start.VP, false, clear && !i, scale);
+        gl.uniform4f(u.uBall, 0, 0, 0, 0);
+        printMotion.draw();
+      }
       return;
     }
+    if (small) blur.hullSmall(end, start.VP, clear, scale);
+    else blur.hull(end, start.VP, usePosePrev, clear, scale);
     drawHullSpheres(hullMesh, cachedBallDraws, prevBalls, true, usePosePrev, u);
     if (fig.pi > 0) { gl.uniform4f(u.uBall, 0, 0, 0, 0); gl.bindVertexArray(pvao); gl.drawElements(gl.TRIANGLES, fig.pi, gl.UNSIGNED_INT, 0); }
     drawHullSpheres(beadMesh, cachedBeads, prevBeads, false, usePosePrev, u);
