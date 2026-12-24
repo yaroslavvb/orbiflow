@@ -960,6 +960,16 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **`stepInParts`** (`src/fluid-gl-step.js`) adds only its first half to the fluid's own clock.
 - **The check "no ball with necks begins with a fade"** reads the figure three frames after Unfold is shut, while the ink of the way home still settles.
 
+### 52. What the mend of the traces in the Jets' black areas left
+
+`REQUESTS.md`, Wed 23 Dec 2026, 23:08 (Hub #560). Measured that night, but for the last:
+
+- **A sideways slide in the half-plane is 7 to 18 percent too bright.** Ink far out is read as the average of the middle of the piece, which is brighter than the piece (`src/fluid-shaders-parts-h.js`, line 186).
+- **A zoom in, on a disc larger than the window, lacks the light from past the window's edge**, a narrow band of 51 points of a thousand at 5 percent a picture. The box of `widen()` in `src/fluid-hyp-source.js` would take in the zoom's gain, for a little sharpness.
+- **The one picture in which a hand turns back** has a shorter exposure than the way that it made.
+- **On Riemann's sphere** a turn of 350 px a picture on 2222 is 361 points of a thousand off, as before.
+- **The other hyperbolic prints** take their smear from the picture at the end of the way too (`src/chain-gl.js`, `src/domain-gl.js`, `src/waves-gl.js`). That was read and not measured.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
