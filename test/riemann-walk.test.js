@@ -96,7 +96,7 @@ test('the copies of a generator are walked from the same places: with infinity i
   }
 });
 
-test('his dark sphere, drawn copy by copy (a browser without WebGL2): with infinity in the middle of the picture the Clocks have their scrolls at every zoom, on all seventeen groups', async (t) => {
+test('his dark sphere, drawn copy by copy (a browser without WebGL2): with infinity in the middle of the picture the Clocks have their scrolls at every zoom up to 8, on all seventeen groups (farther in the walk finds none large enough: far-in.test.js)', async (t) => {
   const { createClocksView } = await import('../src/clocks-view.js');
   const saved = globalThis.requestAnimationFrame;
   t.after(() => { if (saved === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = saved; });

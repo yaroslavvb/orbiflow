@@ -508,7 +508,9 @@ for (const [sig, subtype, programme] of [
     const mixed = draw(2, { zoomLogDelta: Math.log(2 / 1.823), deltaE: [1, 0, 0.025, 0] });
     assert.deepEqual(mixed.riemannView, previous);
     assert.ok(mixed.travel > 0 && mixed.zoomLogDelta > 0, 'plane motion and zoom both survive');
-    assert.ok(Math.abs(travel - (mixed.travel * disc.scaleE + 0.1 * disc.Rpx() + mixed.zoomLogDelta * Math.hypot(width, height) / 2)) < 0.001);
+    // (the turn goes no less far than the picture's corner does, and not as far as the ball's edge, which is outside at this zoom)
+    const corner = Math.hypot(width, height) / 2, turned = travel - mixed.travel * disc.scaleE - mixed.zoomLogDelta * corner;
+    assert.ok(turned >= 0.1 * corner && turned < 0.1 * disc.Rpx() - 1, `the turn is told as ${turned} px, where the corner goes ${0.1 * corner} and the edge ${0.1 * disc.Rpx()}`);
     assert.equal(draw(2), undefined, 'rest after a mixed movement is sharp');
     loop.resetOnLoad();
   } finally {

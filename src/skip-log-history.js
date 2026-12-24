@@ -71,9 +71,10 @@ export function hasVisualWarning(r) {
   if (readBands(d.jetMotion?.bands)?.longestSpanPx >= BAND_SPAN_LIMIT) return true;
   if (ribsFlagged(d.jetMotion?.ribs)) return true;
   if (readGround(d.jetMotion?.ground)?.raised >= GROUND_LIMIT) return true;
+  const marks = sanitizeGeneratorMarks(r.generatorMarks, r);
   return (validGhostScore(r.ghostMax) && r.ghostMax >= GHOST_COUNTED)
     || [r.fidGrade, r.fidWorstGrade].some(g => g === 'soft' || g === 'blurry')
-    || !!sanitizeGeneratorMarks(r.generatorMarks, r)?.empty;
+    || !!(marks?.empty || marks?.hidden);
 }
 
 function localRingWrap(r, d) {

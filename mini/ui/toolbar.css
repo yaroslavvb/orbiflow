@@ -130,9 +130,11 @@ small {
 .bar {
   gap: 6px;
 }
+/* Each under one of the three keys above, where its menu opens. */
 .tools {
-  margin-top: 6px;
-  gap: 6px;
+  justify-content: flex-end;
+  margin: 6px 2px 0;
+  gap: 10px;
 }
 .bar button {
   width: var(--key);
@@ -161,9 +163,6 @@ button.floating {
   border: 1px solid var(--line);
   border-radius: 10px;
   color: var(--ink);
-}
-#marks {
-  margin-right: auto;
 }
 .signature {
   gap: 0;

@@ -82,6 +82,7 @@
   }
 }
 .tc-name {
+  justify-content: start;
   padding: 0;
   background: none;
   box-shadow: none;

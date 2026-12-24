@@ -1,10 +1,9 @@
 // fluid-display-chart-shut.js — the exposure of a flat pattern in a chart that bends the plane (the projective disc, the
 // Riemann sphere, the ring): one pass that folds every moment into the piece, and the way the picture goes there.
 
-import { unprojectEuclid, projectEuclidInto, euclidScaleAt } from './euclid-chart.js';
+import { unprojectEuclid, projectEuclidInto, euclidScaleAt, riemannTurnPx } from './euclid-chart.js';
 import { deleteFbo } from './gl-utils.js';
 import { radialTravelPx } from './exposure.js';
-import { turnAngle } from './gl-math.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 import { setMeshUniforms, bindEuclidChartUniforms, bindFlatChild } from './fluid-display-uniforms.js';
 import { bindLinMipUniforms } from './fluid-display-mip.js';
@@ -39,7 +38,7 @@ export function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
     : 0;
   let travelPx = 0;
   if (euclidChartId === RIEMANN_ID && Array.isArray(before.riemannView) && before.riemannView.length === 9) {
-    travelPx = Math.max(travelPx, turnAngle(Ge.riemannView, before.riemannView) * Rpx * open);
+    travelPx = Math.max(travelPx, riemannTurnPx(Ge, before.riemannView, W, H) * open);
   }
   const Vp = before.Vi;
   if (Vp && Vi) {

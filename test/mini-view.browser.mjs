@@ -102,7 +102,7 @@ await probe(async (open) => {
   await page.click('.bag [data-sig="*642"]');
   await page.waitForFunction(() => mini.frame().view.sig === '*642');
   await page.click('#pause');
-  await page.click('#marks');
+  await page.keyboard.press('g');
   await page.click('#centre', { button: 'right' });
   assert.equal(await page.locator('.place').count(), 3);
   await page.locator('.place').first().click();
@@ -223,8 +223,10 @@ await probe(async (open) => {
         h = gl.drawingBufferHeight,
         shots = [];
       for (const link of links) {
+        // Tell of it at once. A view at rest can write its own address over this one before the
+        // browser does.
         location.hash = link;
-        await new Promise((resolve) => addEventListener('hashchange', resolve, { once: true }));
+        dispatchEvent(new Event('hashchange'));
         for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame);
         const pixels = new Uint32Array(w * h);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
@@ -276,7 +278,7 @@ await probe(async (open) => {
   await page.waitForFunction(() => window.mini?.frame()?.id > 3);
   assert.equal(new URL(page.url()).hash, old);
   assert.match(await page.innerText('#notice'), /generator list/);
-  await page.click('#marks');
+  await page.keyboard.press('g');
   await page.waitForFunction((old) => location.hash !== old, old);
   // On a desktop. The keyboard stays with the picture whichever key the mouse presses.
   const desk = await open('#k=*642&print=clocks', { running: true });
@@ -317,11 +319,15 @@ await probe(async (open) => {
   await has(() => mini.frame().view.paused);
   await desk.keyboard.press('Space');
   // With the keyboard on a key a letter is still a shortcut, and Space presses the key.
-  await desk.focus('#marks');
+  await desk.focus('#play');
   await desk.keyboard.press('g');
   await has(() => !/marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');
-  await has(() => /marks=1/.test(mini.link()) && !mini.frame().view.paused);
+  await has(() => mini.frame().view.playing && !mini.frame().view.paused);
+  await desk.keyboard.press('Space');
+  await has(() => !mini.frame().view.playing);
+  await desk.keyboard.press('g');
+  await has(() => /marks=1/.test(mini.link()));
   // Arrows choose the tabs of the book, and of Time + Color.
   await desk.focus('#book');
   await desk.keyboard.press('Enter');

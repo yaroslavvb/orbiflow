@@ -467,6 +467,12 @@ export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE) {
   path.closePath();
 }
 
+/** The same as its two halves, each a row of points: one that has no notch. */
+export function arrowHeadHalves(x, y, ux, uy, size) {
+  const at = (along, aside) => [x + size * (along * ux - aside * uy), y + size * (along * uy + aside * ux)];
+  return [0.44, -0.44].map((aside) => [at(0.58, 0), at(-0.46, aside), at(-0.20, 0)]);
+}
+
 /** An arrowhead at each place of `list`, [{ x, y, ux, uy, size }]. */
 export function arrowHeadsPath(path, list) {
   for (let i = 0; i < list.length; i++) {

@@ -110,8 +110,9 @@ export function createPageDraw2(deps, {
 
   // A scene list can contain rear-facing or culled marks. Only a fresh
   // painter can say whether this frame issued mark draw commands.
+  // (`drawn` 'hidden': it did, under a canvas that covers them: page-copies.js)
   function onGeneratorDraw(drawn, exposed = false, line = null) {
-    fstate.generatorDraw = drawn ? (exposed ? 'exposed' : 'sharp') : 'empty';
+    fstate.generatorDraw = drawn === 'hidden' ? drawn : drawn ? (exposed ? 'exposed' : 'sharp') : 'empty';
     fstate.generatorLine = drawn ? line : null;
   }
 

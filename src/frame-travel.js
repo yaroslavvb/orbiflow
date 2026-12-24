@@ -22,7 +22,7 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
       dtSec: f.dtSec, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
       sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
       peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-      riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
+      riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView, ballAt: disc.cx ? [disc.cx(), disc.cy()] : null,
       ringY: m?.st?.view?.[5] || 0,
       euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
       hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,

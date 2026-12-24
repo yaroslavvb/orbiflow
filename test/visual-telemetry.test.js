@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compactReportForStorage } from '../src/skip-log-format.js';
 import { createSkipLogger } from '../src/skip-log.js';
+import { hasVisualWarning } from '../src/skip-log-history.js';
 import { createSkipMeterAudit } from '../src/skip-meter-audit.js';
 import { returnMeasurement } from '../tools/jerk-daily/lib/return-reading.mjs';
 import { dailyReport, reportDetector, throughCollector, visit } from './support/visual-report.js';
@@ -43,6 +44,34 @@ for (const dark of [true, false]) test('generator ink survives a pan through the
     }
     assert.ok(Math.abs(full.popEvents[0].dInk) > 0.1);
     assert.equal(logger.flush('burst'), null);
+  } finally { logger.close(); }
+});
+
+// n-1223-125114. Episode 39637 told of 104 frames with the marks exposed that nobody could see: they lay under the
+// Clocks' own canvas (src/page-copies.js says so now).
+test('marks that lay under the print\'s own canvas reach the report as hidden frames and as a pop each way', () => {
+  const seen = visit({ sig: '*332', kind: 'S', print: 'clocks' }, { getGhostWindowMax: (since, opts) => seen.tracker.ghostWindowMax(since, opts) });
+  const { tracker, tick, logger, sync } = seen;
+  const frame = (drawn, stepPx) => {
+    const t = tick();
+    sync.frame('pattern', t);
+    tracker.observeGeneratorLine(t, null, drawn, '*332', 'clocks', 'globe');
+    tracker.sampleGhosting({ stepPx, dtMs: 1000 / 60, drawHz: 60, screenHz: 60, blurActive: stepPx > 0, blurTaps: 24, blurSteps: 1, generatorDraw: drawn, t });
+  };
+  try {
+    frame('sharp', 0);
+    tick(4000);                                                                // (it stands: the page draws nothing)
+    for (let i = 0; i < 30; i++) frame('hidden', 12);
+    frame('sharp', 0);
+    assert.equal(tracker.pops(), 2);
+    const ep = logger.flush('burst');
+    for (const e of [ep, throughCollector(ep), throughCollector(ep, true)]) {
+      assert.deepEqual(e.generatorMarks, { samples: 32, drawn: 2, empty: 0, sharp: 0, exposed: 0, ghostFrames: 0, hidden: 30 });
+      assert.equal(e.pops, 2);
+    }
+    assert.deepEqual(throughCollector(ep).popEvents.map((e) => [e.kind, e.direction, e.renderPathFrom, e.renderPathTo]),
+      [['generator-brightness-pop', 'drop', 'sharp', 'hidden'], ['generator-brightness-pop', 'restore', 'hidden', 'sharp']]);
+    assert.equal(hasVisualWarning({ ...ep, pops: 0, anomalies: [] }), true, 'hidden frames alone are a warning of the picture');
   } finally { logger.close(); }
 });
 

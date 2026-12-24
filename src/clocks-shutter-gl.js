@@ -50,6 +50,7 @@ uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short expo
 uniform vec2 uPixels;    // native backing pixels
 uniform float uSoft;     // the exposure's soft end, in steps (0: the even step); a short exposure has none
 uniform float uLit;      // 1: the picture that is read is kept as light, 0: as the screen has it (WebGL1)
+uniform float uLift;     // the marks' layer: what shows through it is taken to this power (COPY_LIFT_BY_NIGHT)
 varying vec2 vUv;
 // the exposure's light at u steps back from the frame's own moment: it rises over uSoft, holds to 1, falls to 1 + uSoft
 float shutW(float u) { return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0; }
@@ -65,7 +66,11 @@ vec4 stored(vec4 c) { return uLit < 0.5 ? vec4(clamp(lightOut(c.rgb), 0.0, 1.0),
 void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
-  if (uMode == -1) { gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)); return; }
+  if (uMode == -1) {
+    vec4 c = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y));
+    gl_FragColor = c.a > 0.0 ? c * ((1.0 - pow(1.0 - min(c.a, 1.0), uLift)) / c.a) : c;
+    return;
+  }
   // The picture put into light, in a texture of the same orientation that keeps it so.
   if (uMode == -3) { gl_FragColor = vec4(srgbToLin(texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)).rgb), 1.0); return; }
   // Sharp WebGL2 mesh copy for unblurred motion frames (keeps the GL layer active without 2D fallback).
@@ -221,10 +226,10 @@ export function globeExposure(taps, soft = 0) {
   return { groups, inner: Math.ceil(taps / groups) };
 }
 
-// Bounded upload region + motion-blurred resolution for the transparent sphere overlay (marks/names/rim).
+// Bounded upload region + motion-blurred resolution for the transparent sphere overlay (marks/names).
 // On a full-bleed retina laptop (3410x2164 = 7.38 MP), uploading the entire 2D canvas to WebGL2 every frame
 // stalls WebKit CoreGraphics readback for ~17 ms (dropping Scrolls/Clocks with marks=1 to 30 fps; n-1212-195231).
-// Circular sphere charts (globe=0, projdisc=3, lambert=4) clip all overlay ink to (cx, cy, R) plus the thin rim,
+// Circular sphere charts (globe=0, projdisc=3, lambert=4) clip all overlay ink to (cx, cy, R),
 // and shutter frames are motion-blurred over >= 1.5 CSS px (>= 3 device px), so downsampling > 1.2 MP HiDPI
 // overlays to 1x CSS pixels cuts upload bandwidth 4-8x while leaving rest frames at native 2x DPR.
 export function overlayUploadBounds(mode, W, H, w, h, geom) {
@@ -251,13 +256,23 @@ export function overlayUploadBounds(mode, W, H, w, h, geom) {
 }
 
 /**
+ * A mirror's line is 1.1 px wide. In a copy of the marks at a pixel to a CSS pixel a pixel of it has a part of the line's ink,
+ * and over a dark ground a part of the stored value is less than that part of the light: the marks of a ball that turned had
+ * 0.65 to 0.8 of the light that they have at rest. With what shows through the copy taken to this power they have 0.9 to 1 of
+ * it, and 1.1 on Peirce's square, whose marks stand on #c2 as a tile that was brought down once already. Over a light ground
+ * the two are alike.
+ */
+export const COPY_LIFT_BY_NIGHT = 1.3;
+
+/**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
  * picture is on it. `ready()`: it can draw now, and could not before.
  *   prepare(mesh)   whether it can draw, and nothing is being made of what lays its picture (`mesh`: that painter, of
  *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
  *     in the first picture of a sphere that turned they held it 65 ms, and up to 290
  *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, taps, soft })   true if the picture was drawn
- *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it)
+ *     (`soft`: the exposure's soft end, in steps; `taps` are laid over the whole of it. With `paintMesh` in place of a painted
+ *     `src`: `overlay`, the canvas of the marks, and `dark`, the theme it is seen in)
  *   hide()                                                                       the canvas put away
  *   isShown()
  */
@@ -430,6 +445,7 @@ export function createClocksShutter(under, ready = null) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1i(loc.uTex, 0);
     gl.uniform1i(loc.uMode, -1);
+    gl.uniform1f(loc.uLift, o.dark && ovW < vw ? COPY_LIFT_BY_NIGHT : 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

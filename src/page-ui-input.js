@@ -24,7 +24,6 @@ export function installPageInputListeners({ page, ask, parts, dom }) {
   pressesThatCatchPlay(all);
   pressesOnCardTabs(all);
   const { guestPress } = installBarKeys(all);
-  rightPressesOnWays(all);
   addressTyped(all);
   addressRead(all);
   installKeyboard(all, guestPress);
@@ -175,17 +174,6 @@ function pressesOnCardTabs({ page, parts: { layout: { cardsAreTabs, syncOpen } }
     ev.preventDefault(); ev.stopPropagation();
     page.choice.openCut = Number(card.dataset.cut); syncOpen();
   }, true);
-}
-
-/** A right press on a line of Play's list takes the pattern to what that line goes round. */
-function rightPressesOnWays({ parts, dom: { $ } }) {
-  if (!$('path-pop')) return;
-  $('path-pop').addEventListener('contextmenu', (ev) => {
-    const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null;
-    if (!b || !b.dataset.way) return;
-    ev.preventDefault();
-    parts.places.centreOnWayId(b.dataset.way);
-  });
 }
 
 /** Another address typed over the page's own, or gone back to: its options, then its surface, or else its view of this one. */

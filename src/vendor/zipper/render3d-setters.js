@@ -76,6 +76,15 @@ export function createSetters(pane, { invalidate }) {
     surf.posDirty = true; pane.content++;
     invalidate();
   }
+  /** The round holes cut into the sheet, [{ p: the middle, size }] (withCuts, render3d-shaders.js): a step of the same surface, as its points are. */
+  function setCuts(holes) {
+    if (!pane.cuts) return;
+    const now = new Float32Array(pane.cuts.length);
+    holes.slice(0, now.length / 4).forEach((h, i) => now.set([h.p[0], h.p[1], h.p[2], h.size], 4 * i));
+    if (now.every((v, i) => v === pane.cuts[i])) return;
+    pane.cuts.set(now); pane.content++;
+    invalidate();
+  }
   function setLines(lines) {
     const ref = pane.dashUnit || cam.tRadius || 1;
     const minDim = Math.min(pane.cssW, pane.cssH) || 500;
@@ -142,5 +151,5 @@ export function createSetters(pane, { invalidate }) {
     invalidate();
   }
 
-  return { setSurface, updatePositions, setLines, setMarkers, setStyle };
+  return { setSurface, updatePositions, setCuts, setLines, setMarkers, setStyle };
 }

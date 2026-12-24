@@ -1,5 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { CHART } from '../helpers/chart.mjs';
+import { SPHERE_CHART } from '../helpers/sphere-chart.mjs';
 
 // The view's card (src/view-pop.js): the views' key held. His typed ask of Sat 19 Dec 2026:
 //   "design a menu that pops up on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue
@@ -8,9 +10,9 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // long press), on the key and on a line of its list; every geometry and every view of it for what the card holds; and
 // every way a card of the page is put away (its key, Escape, a tap elsewhere, another card). A press is the list still.
 const card = (P) => P.evaluate(() => window.orbiflow.viewCard.state());
-/** The views the card has for a list's rows: on a hyperbolic surface the list's own, then the four radial views in their order (ui/the-radial-views.mjs). */
-const RADIAL = ['equi', 'log', 'area', 'soft'];
-const cardViews = (rows) => (rows.includes('disc') && rows.includes('klein') ? [...rows.filter((c) => !RADIAL.includes(c)), ...RADIAL] : rows);
+/** The views the card has for a list's rows: the list's own, and beside them those that the card alone offers, by the page's own lists (src/chart.js, src/sphere-chart.js). */
+const cardViews = (rows) => (rows.includes('disc') ? [...CHART.CHARTS_OFFERED, ...CHART.CHARTS_MORE]
+  : rows.includes('globe') ? SPHERE_CHART.sphereChartsFor(rows.includes('projdisc') ? 'centro' : 'noncentro') : rows);
 const list = (P) => P.evaluate(() => { const v = window.orbiflow.views(); return { open: v.open && !document.getElementById('views-note').hidden, now: v.now, rows: v.rows.map((r) => r.id) }; });
 const addressOf = (P) => P.evaluate(() => window.orbiflow.state().address);
 const rectOf = (P, sel) => P.evaluate((s) => {
@@ -148,7 +150,7 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
     l = await list(P); c = await card(P);
     want(c.open && !l.open, 'half a second after the hold the card is up and the list is not', { card: c.open, list: l.open });
     want(JSON.stringify(c.views.map((v) => v.id)) === JSON.stringify(cardViews(rows)) && c.views.every((v) => v.pic) && c.views.filter((v) => v.on).length === 1 && c.views.find((v) => v.on).id === 'disc',
-      'the card has the list\'s views and the four radial ones, each with its drawing, the one in front marked', c.views);
+      'the card has the list\'s views and its own beside them, each with its drawing, the one in front marked', c.views);
     want(c.turnShown && c.places.length === 3 && Math.abs(c.zoom - 1) < 1e-6 && c.zoomText === '1', 'it has the zoom at 1, the turn and the three places', { turn: c.turnShown, places: c.places, zoom: c.zoom, text: c.zoomText });
     want(await P.getAttribute('#views-key', 'aria-expanded') === 'true', 'its key says it is open');
     const st = await standing(P);
@@ -212,11 +214,11 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
 
     // (a line of the list held: that view comes in front, and its card opens)
     if (!l.open) await press(P, '#views-key', touch);
-    await hold(P, '#views-rows .views-row[data-view="klein"]', touch);
+    await hold(P, '#views-rows .views-row[data-view="log"]', touch);
     await rest(P).catch(() => {});
     l = await list(P); c = await card(P);
     const chart = await P.evaluate(() => window.orbiflow.state().chart);
-    want(c.open && !l.open && chart === 'klein' && c.now === 'klein' && (c.views.find((v) => v.on) || {}).id === 'klein',
+    want(c.open && !l.open && chart === 'log' && c.now === 'log' && (c.views.find((v) => v.on) || {}).id === 'log',
       'a held line of the list puts its view in front and opens the card', { card: c.open, list: l.open, chart, now: c.now });
 
     // (no two cards: Play's card, Reload's list and Time + Color each put it away, and it puts each of them away)

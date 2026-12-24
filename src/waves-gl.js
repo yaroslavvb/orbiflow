@@ -20,6 +20,7 @@
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
 
 import { PEIRCE_GLSL, SHEET_GLSL, sheetStep } from './sphere-chart.js';
+import { riemannTurnPx } from './euclid-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
@@ -1073,7 +1074,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-      return Math.max(dPan + dRot, turnAngle(rvNow, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
+      return Math.max(dPan + dRot, Ge && Ge.chartId === RIEMANN_ID ? riemannTurnPx(Ge, rvPrev, W, H) : 0);
     }
     const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
     setSphereUniforms(bu, Gs);

@@ -1484,8 +1484,9 @@ export function scene(model, R, opts = null) {
 /**
  * Local playable-generator lookup around a single hyperbolic point `pt` (used on hover/tap
  * when the full scene is stale or skipped, e.g. bare Jets in UHP, so hovering or clicking a
- * generator never triggers a full viewport scene walk). Returns `{ cones, corners, ideal }`
- * within `reach` of `pt`, or `null` if the local walk cannot complete and callers should fall back.
+ * generator never triggers a full viewport scene walk; and for how the mark at a point lies: commas.js, markHeadingAt).
+ * Returns `{ cones, corners, ideal }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
+ * the local walk cannot complete and callers should fall back.
  */
 export function playableNearH(model, pt, reach) {
   if (!model || model.kind !== 'H' || !model.geo || !model.st || model.st.elementary || !pt) return null;
@@ -1513,7 +1514,7 @@ export function playableNearH(model, pt, reach) {
           const py = m3 * cp[0] + m4 * cp[1] + m5 * cp[2];
           const pz = m6 * cp[0] + m7 * cp[1] + m8 * cp[2];
           if (pz * pz0 - px * px0 - py * py0 <= zNear) {
-            if (seenK.addXYZ(em.k, 0, px, py, pz, TileSet.slack(pz))) corners.push({ k: em.k, p: [px, py, pz] });
+            if (seenK.addXYZ(em.k, 0, px, py, pz, TileSet.slack(pz))) corners.push({ k: em.k, T: mul9(Ma, par === 0 ? em.cornerT0 : em.cornerT1), p: [px, py, pz] });
           }
           continue;
         }
@@ -1523,7 +1524,7 @@ export function playableNearH(model, pt, reach) {
           const py = m3 * P[0] + m4 * P[1] + m5 * P[2];
           const pz = m6 * P[0] + m7 * P[1] + m8 * P[2];
           if (pz * pz0 - px * px0 - py * py0 <= zNear) {
-            if (seenP.addXYZ(em.f, 0, px, py, pz, TileSet.slack(pz))) cones.push({ f: em.f, p: [px, py, pz] });
+            if (seenP.addXYZ(em.f, 0, px, py, pz, TileSet.slack(pz))) cones.push({ f: em.f, T: par === 1 ? mul9(Ma, em.T1) : em.T0 ? mul9(Ma, em.T0) : Ma.slice(), p: [px, py, pz] });
           }
         } else if (em.kind === CUSP) {
           const Xv = par === 0 ? em.X0 : em.X1;

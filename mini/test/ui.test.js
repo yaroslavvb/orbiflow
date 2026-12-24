@@ -20,7 +20,7 @@ test('every icon that the page asks for is drawn, and no two charts share one', 
   globalThis.document = { createRange: () => ({ createContextualFragment: (markup) => markup }) };
   t.after(() => delete globalThis.document);
   const asked = Array.from(read('.js').matchAll(/\bicon\('(\w+)'/g), ([, name]) => name);
-  assert.ok(asked.length > 8);
+  assert.ok(asked.length > 5);
   // One that is not there throws.
   asked.forEach((name) => icon(name));
   assert.equal(new Set(charts.map((c) => icon(c.id))).size, charts.length);

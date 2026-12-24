@@ -77,8 +77,11 @@ final class PageController: UIViewController, WKNavigationDelegate, UIGestureRec
     }
     view = page
 
-    // The address holds the whole view, so the app opens where it was left.
-    let link = probe?.link ?? UserDefaults.standard.string(forKey: "link") ?? ""
+    // The address holds the whole view, so the app opens where it was left. But not with the
+    // marks of the generators: only the G of a keyboard takes those off.
+    let last = UserDefaults.standard.string(forKey: "link")?
+      .replacingOccurrences(of: "&marks=1", with: "")
+    let link = probe?.link ?? last ?? ""
     page.load(URLRequest(url: URL(string: home + "#" + link) ?? URL(string: home)!))
     guard probe == nil else { return }
     watch = page.observe(\.url) { page, _ in

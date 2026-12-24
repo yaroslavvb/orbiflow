@@ -383,17 +383,25 @@ export function createFidelityTracker({
     return null;
   }
 
-  // Compare the ink of like strokes on successive paints, including the
-  // first settled picture after a pan. The thresholds are engineering
-  // safeguards against tiny variations, not human detection thresholds.
-  let previousLine = null;
+  // The generators on successive paints, by what their painter says of them
+  // (`path`: page-draw2.js) and by one line of theirs, if it has one to
+  // show. Where all of them go under a canvas that covers them, or come out
+  // from under it, that is one pop, however long the picture stood before.
+  // Otherwise compare the ink of like strokes, including the first settled
+  // picture after a pan. The thresholds are engineering safeguards against
+  // tiny variations, not human detection thresholds.
+  let previousMarks = null;
   function observeGeneratorLine(t, line, path, model, print, chart) {
-    const prev = previousLine;
-    previousLine = line ? { t, line, path, model, print, chart } : null;
+    const prev = previousMarks;
+    previousMarks = line || path === 'sharp' || path === 'exposed' || path === 'hidden' ? { t, line, path, model, print, chart } : null;
+    if (!previousMarks || !prev || prev.model !== model || prev.print !== print || prev.chart !== chart || !(t > prev.t)) return;
+    if ((path === 'hidden') !== (prev.path === 'hidden')) return noteVisualFault('generator-brightness-pop', {
+      t, score: 1, thresh: 0.5, pane: 'pattern', source: 'generators', channel: 'color',
+      direction: path === 'hidden' ? 'drop' : 'restore', renderPathFrom: prev.path, renderPathTo: path,
+    });
     // The first swipe can follow a long pause with the same sharp frame
     // still on screen. Do not bridge a gap between two moving frames.
-    if (!previousLine || !prev || prev.model !== model || prev.print !== print || prev.chart !== chart
-        || prev.line.kind !== line.kind || prev.line.dark !== line.dark || !(t > prev.t)
+    if (!line || !prev.line || prev.line.kind !== line.kind || prev.line.dark !== line.dark
         || (t - prev.t > 100 && !(prev.path === 'sharp' && path === 'exposed'))) return;
     const dInk = line.ink - prev.line.ink, score = Math.abs(dInk);
     const thresh = Math.max(0.10, 0.25 * Math.max(line.ink, prev.line.ink));
@@ -1125,7 +1133,7 @@ export function createFidelityTracker({
   function dropLooks() { looks.length = batches.length = 0; lastAppPop = null; lastLookedThrough = -Infinity; }
 
   function suppress(ms = 350, opts = null) {
-    if (!opts?.keepGeneratorLine) previousLine = null;
+    if (!opts?.keepGeneratorLine) previousMarks = null;
     const keepBlankWatch = Boolean(opts?.keepBlankWatch), t = nowFn();
     const until = t + Math.max(0, Number.isFinite(ms) ? ms : 350);
     suppressUntil = Math.max(suppressUntil, until);
@@ -1148,7 +1156,7 @@ export function createFidelityTracker({
   }
 
   function reset() {
-    previousLine = null;
+    previousMarks = null;
     generation += 1;
     // A tap resets the counters on the same picture. Ignore pre-reset
     // fences but keep the downsample as the next comparison's baseline.
@@ -1168,7 +1176,7 @@ export function createFidelityTracker({
   }
 
   function resetMetrics() {
-    previousLine = null;
+    previousMarks = null;
     aliasWindow++;
     dropPendingLooks(); dropLooks();
     glPipe.onSuppress(++suppressEpoch);

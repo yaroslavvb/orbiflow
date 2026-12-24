@@ -5,7 +5,8 @@ import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
-import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
+import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
+import { onBall } from './chart-common.js';
 import { apply } from './hyp.js';
 import { smooth, turnAngle } from './gl-math.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
@@ -620,15 +621,16 @@ export function psuToSO21Mat(g) {
   ];
 }
 
-function so3StepCenter(A, B) {
-  const q0 = B[6], q1 = B[7], q2 = B[8];
+/** The step of a ball from the view B to the view A: how far the place p of it goes (its middle as it is seen, or the picture's), and the turn. */
+function so3StepCenter(A, B, p = [0, 0, 1]) {
+  const [q0, q1, q2] = [0, 1, 2].map((i) => B[i] * p[0] + B[3 + i] * p[1] + B[6 + i] * p[2]);
   const rotRad = Math.atan2(
     A[3] * B[0] + A[4] * B[1] + A[5] * B[2] - (A[0] * B[3] + A[1] * B[4] + A[2] * B[5]),
     A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5],
   );
   return {
-    px: A[0] * q0 + A[1] * q1 + A[2] * q2,
-    py: A[3] * q0 + A[4] * q1 + A[5] * q2,
+    px: A[0] * q0 + A[1] * q1 + A[2] * q2 - p[0],
+    py: A[3] * q0 + A[4] * q1 + A[5] * q2 - p[1],
     pz: A[6] * q0 + A[7] * q1 + A[8] * q2,
     ang: turnAngle(A, B),
     rotRad,
@@ -648,7 +650,7 @@ export const chartDiscMask = (kind, chart, radius, width, height, fitW) => (roun
 export function computeCameraFidelityMotion({
   kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, Rpx = 0, scaleE = 1, zoom = 1, prevZoom = 1, deep = null, dtSec = 1 / 60,
   uhpAngle = 0, frameAccH = null, frameAccE = null, sphereView = null, prevSphereView = null,
-  peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null,
+  peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null, ballAt = null,
   ringY = 0, euclidSubtype = 'wallpaper', cellScale = 1, hadSlide = false, slideDelta = 0,
 } = {}) {
   const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1, safeDt = dtSec > 1e-6 ? dtSec : 1 / 60;
@@ -656,7 +658,7 @@ export function computeCameraFidelityMotion({
   const zoomRatio = safeZoom / safePrevZoom;
   const deepScale = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : Math.max(1, deep.vRefPx)) : 0;
   const effRpx = deepScale > 0 ? deepScale : (Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom);
-  let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0;
+  let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0, zoomReach = effRpx;
 
   if (kind === 'H') {
     if (frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12)) {
@@ -687,10 +689,13 @@ export function computeCameraFidelityMotion({
   } else if (kind === 'E') {
     const Ge = euclidChartGeom(chart, safeW, safeH, { subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW });
     if (chart === 'riemann') {
+      zoomReach = Math.min(effRpx, Math.hypot(safeW, safeH));
       if (riemannView && prevRiemannView) {
-        const step = so3StepCenter(riemannView, prevRiemannView);
+        // (the ball's middle, `ballAt`, is far outside a picture that was zoomed in a thousand times about a pointer: what counts is what is in the picture)
+        const ball = ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge;
+        const step = so3StepCenter(riemannView, prevRiemannView, onBall((0.5 * safeW - ball.cx) / Ge.Rpx, (ball.cy - 0.5 * safeH) / Ge.Rpx));
         dx = step.px * Ge.Rpx; dy = -step.py * Ge.Rpx; rotRad = step.rotRad;
-        flowPx = Math.max(Math.hypot(dx, dy), step.ang * Ge.Rpx);
+        flowPx = Math.max(Math.hypot(dx, dy), riemannTurnPx(ball, prevRiemannView, safeW, safeH));
         // In Play a rosette can turn *under* a stationary Riemann
         // sphere. Measure its signed equatorial arc for cadence only.
         // The camera's warp and the centre of the sphere stay fixed.
@@ -739,7 +744,7 @@ export function computeCameraFidelityMotion({
     flowPx = Math.max(Math.hypot(dx, dy), rotPx);
   }
 
-  const zoomPx = Math.abs(Math.log(Math.max(0.25, zoomRatio))) * Math.max(400, effRpx);
+  const zoomPx = Math.abs(Math.log(Math.max(0.25, zoomRatio))) * Math.max(400, zoomReach);
   const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, effRpx)) : 0;
   const speedPx = flowPx + zoomPx + slidePx;
   const rawWarpZoom = zoomRatio * warpScale;

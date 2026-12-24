@@ -14,7 +14,7 @@ import { PATH } from '../src/play-path.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { describeIso } from '../src/tc-group.js';
-import { createGenNamer, namedPlaces, namesOf, placeIcon } from '../src/gen-names.js';
+import { createGenNamer, namedPlaces, namesOf, placeIcon, KIND_WORDS, capital } from '../src/gen-names.js';
 import { findSpecialTarget } from '../src/centre-pop.js';
 import { mirrorUnder } from '../src/place-target.js';
 import { scene } from '../src/pattern.js';
@@ -444,7 +444,6 @@ test('page-address round-trip preserves named dir= trajectories across URL seria
       prints: ['chain', 'jets'],
       eye0: { az: 0, el: 0, zoom: 1, roll: 0 },
       flatChartOf: () => 'plane',
-      clampPatZoom: (z) => z,
       defaultTabOf: () => 'pattern',
     });
     assert.deepEqual(look.path, { rate: 4, dir });
@@ -583,13 +582,13 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
     }
     rig.ctrl.stopPlay();
 
-    // *2223's list: the four corners by their names, then the four sides, then its translation Slide
+    // *2223's list: the four corners by their names, then the four sides, then its translation
     // (until Thu 17 Dec 2026: Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3)
     if (sig === '*2223') {
       assert.deepEqual(ways.map((w) => w.id + ' ' + w.label), [
         'orbit.2.0 ∗2₁', 'orbit.2.1 ∗2₂', 'orbit.2.2 ∗2₃', 'orbit.3 ∗3',
         'mirror.0 ∗2₁–∗3', 'mirror.1 ∗2₁–∗2₂', 'mirror.2 ∗2₃–∗3', 'mirror.3 ∗2₂–∗2₃',
-        'slide Slide',
+        'slide Translation',
       ]);
       const o3 = seenMotion.find((x) => x.id === 'orbit.3');
       const o20 = seenMotion.find((x) => x.id === 'orbit.2.0');
@@ -602,7 +601,7 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
       const mB = seenMotion.find((x) => x.id === 'mirror.1');
       const sl = seenMotion.find((x) => x.id === 'slide');
       assert.ok(!mA.orbit && !mB.orbit && mA.F && mB.F, 'the sides ∗2₁–∗3 and ∗2₁–∗2₂ run along geodesics');
-      assert.ok(sl && !sl.orbit && sl.F, '*2223 Slide runs along translation geodesic');
+      assert.ok(sl && !sl.orbit && sl.F, '*2223: its translation runs along its geodesic');
       assert.ok(Math.abs(mA.dirDeg - mB.dirDeg) > 5, `∗2₁–∗3 (${mA.dirDeg}) and ∗2₁–∗2₂ (${mB.dirDeg}) have distinct directions`);
     }
   }
@@ -687,7 +686,7 @@ test('p-1921d119-1217-1148: Play\'s list, Reload\'s places and Time + Color\'s g
 // table above says what each name is on 64 surfaces; this asks of all of them what must hold of any name.
 test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of Play\'s list and of Reload\'s and every generator of Time + Color has a name of its own: a feature\'s, two features\', a ∗ or the word for its kind', () => {
   // (a way of Play's that is no generator: a move of the view, and a cut's line by its card's number)
-  const WORD = /^(Mirror|Turn|Rotoreflection|Slide|Glide|Horocycle)( \d+)?$/, VIEW = /^(Spin|Left|Right|CW|CCW)$/, CUT = /^Cut( \d+)?$/;
+  const WORD = new RegExp(`^(${Object.values(KIND_WORDS).map(capital).join('|')}|Horocycle)( \\d+)?$`), VIEW = /^(Spin|Left|Right|CW|CCW)$/, CUT = /^Cut( \d+)?$/;
   const bare = (s) => s.replace(/[′″‴]+$/, ''), handle = (s) => s.replace(/[⁻⁺]$/, '');
   let surfaces = 0, ways = 0, places = 0, gens = 0;
   const noGroup = [];
@@ -710,11 +709,21 @@ test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of P
     }
     const list = rig.ctrl.pathWays(), wl = list.map((w) => w.label);
     assert.equal(new Set(wl).size, wl.length, `${sig}: no two ways of Play's list have one name [${wl.join(' | ')}]`);
+    // (and none is told as another is: a reader of the screen hears what is told, and not the name. ooooooo had sixteen alike)
+    const told = list.map((w) => w.title);
+    assert.equal(new Set(told).size, told.length, `${sig}: no two ways of Play's list are told alike [${told.join(' | ')}]`);
     for (const w of list) {
       assert.ok(w.label && !/auto/i.test(w.label), `${sig} ${w.id}: a way has a name, and none is "Auto"`);
       assert.ok(VIEW.test(w.label) || CUT.test(w.label) || named(w.label), `${sig} ${w.id}: "${w.label}" is a feature's name, two of them, a ∗ or the word for its kind [${plNames.join(' ')}]`);
       const id = rig.ctrl.wayPlace(w.id);
       if (id !== null) assert.equal(w.label, (pl.find((x) => x.id === id) || {}).label, `${sig} ${w.id}: a way that is a place's own has the place's name`);
+      // (a name that no feature gives is the word for its kind, and what is said of the way says that word of it too: his note
+      //  of Wed 23 Dec 2026, 11:01, n-1223-110112. "Slide" is what the picture does, along a mirror, a cut or a strip)
+      const word = KIND_WORDS[w.name.kind], says = `${sig} ${w.id}: "${w.label}", told as "${w.title}"`;
+      if (word && !w.name.ends.length) assert.equal(bare(w.label).replace(/ \d+$/, ''), capital(word), says);
+      if (['turn', 'slide', 'glide', 'limit'].includes(w.name.kind)) assert.ok(w.title.startsWith(/^(turn|limit)$/.test(w.name.kind) ? 'Rotation about ' : capital(word)), says);
+      assert.ok(!/\bglide (?!reflection)|\bglide$|translation slide|horocycle/i.test(w.title + ' ' + w.label), says);
+      if (/\bslide\b/i.test(w.title)) assert.match(w.title, /^Slide (along (the mirror ∗|mirror \d|the cut$)|(left|right) along strip$)/, says);
       ways++;
     }
     if (!grp) continue;
@@ -874,7 +883,7 @@ test('a way keeps its number and its name, whatever was asked first and wherever
   }
 });
 
-test('n-1216-123314: orbifolds with translation generators expose Slide ways without duplicating handles or cuts, and run cleanly', () => {
+test('n-1216-123314: orbifolds with translation generators expose them as ways without duplicating handles or cuts, and run cleanly', () => {
   for (const [sig, expectedIds] of [
     ['*2223', ['slide']],
     ['2223', ['slide.0', 'slide.1']],
@@ -889,7 +898,7 @@ test('n-1216-123314: orbifolds with translation generators expose Slide ways wit
     const ways = rig.ctrl.pathWays();
     const slideWays = ways.filter((w) => w.id === 'slide' || w.id.startsWith('slide.'));
     assert.deepEqual(slideWays.map((w) => w.id), expectedIds, `${sig}: slide ids`);
-    assert.ok(slideWays.every((w) => /^Slide\b/.test(w.label) && w.name.icon.shape === 'slide'), `${sig}: slide labels and icon`);
+    assert.ok(slideWays.every((w) => /^Translation\b/.test(w.label) && w.name.icon.shape === 'slide'), `${sig}: their names and mark`);
     for (const w of slideWays) {
       assert.ok(Array.isArray(rig.ctrl.wayMatrix(w.id)), `${sig} ${w.id}: wayMatrix`);
       const transAlias = w.id.replace(/^slide/, 'trans');
@@ -906,7 +915,7 @@ test('n-1216-123314: orbifolds with translation generators expose Slide ways wit
       rig.ctrl.stopPlay();
     }
   }
-  // Handle surfaces and funnel surfaces do not emit duplicate Slide entries
+  // Handle surfaces and funnel surfaces do not list a translation twice
   for (const sig of ['o', 'oo', 'oiii', 'fff', 'ff', '22f', 'off']) {
     const ways = makeRig(sig, {}).ctrl.pathWays();
     assert.ok(!ways.some((w) => w.id === 'slide' || w.id.startsWith('slide.')), `${sig}: no duplicate slide way [${ways.map((w) => w.id).join(', ')}]`);

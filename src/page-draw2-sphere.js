@@ -13,6 +13,7 @@ import { isSheetChart } from './sphere-chart.js';
 import { ordersOf } from './scene-by-feature.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
+import { isFlow } from './print-kinds.js';
 import { density } from './browser.js';
 
 const NOOP_GPU = () => {};
@@ -74,7 +75,7 @@ export function createPageDraw2Sphere(deps, {
     if (base.nonFluidDraw) fstate.drewNonFluid2 = true;
     const tEnd = performance.now();
     finishRestTimer(rest, tEnd, base.fluidOn);
-    if (planSphereWarm(base, { marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
+    if (planSphereWarm(base, { flows: isFlow(f.print.kind), marks, canWarmMarks: !!disc.warmSphereMarks }, rest).marks) warmMarks(f, omitGen, drawOpts);
     warmPlay(rest, m);
     times.paint = tEnd - t2;
   }
@@ -142,18 +143,20 @@ export function createPageDraw2Sphere(deps, {
     wv.pile = cols.map((c, i) => ({ color: c, over: cols.filter((_, j) => j !== i && (cols.length === 3 ? (i + 1) % 3 === j : j > i)) }));
   }
 
-  /** The marks of the view at rest are made ahead, so that a turn that begins finds them. */
+  /** The marks of the view at rest are made ahead, so that a turn that begins finds them: all at once, or over a fluid, whose picture goes on meanwhile, a part at a time ('more'). */
   function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
     const box = disc.rect();
     const dpr = density();
-    // (on a flat chart a mark has the size that the chart gives it, and on a sheet that of the place it stands at: sphere-gl.js, sheetInk)
-    const stands = sphereChart === 'globe' ? '' : '|' + (isSheetChart(sphereChart) ? drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '') + '|' + patZoom.toFixed(3);
-    // (the zoom by halves: the marks of a zoomed globe are cut anew at each, sphere-gl.js)
-    const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${Math.round(patZoom * 2)}${stands}`;
+    // (on a sheet a mark has the size of the place it stands at: sphere-gl.js, sheetInk)
+    const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '';
+    // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
+    // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
+    const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
     if (!firstRestOf(warmKey)) return;
-    warmSoon(warmKey, () => {
-      try { if (disc.warmSphereMarks) disc.warmSphereMarks(drawOpts); } catch { /* ignore */ }
-    });
+    const make = () => {
+      try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
+    };
+    warmSoon(warmKey, make);
   }
 
   return { drawSphere, invalidateSphereCaches };

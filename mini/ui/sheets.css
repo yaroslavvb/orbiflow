@@ -1,6 +1,6 @@
-/* What stands under the toolbar: a list of choices, a card, some facts about the view or
-   Time + Color. It scrolls as a whole. A list takes no more room than it needs, and that
-   of Centre lies right under its key. */
+/* What stands under the toolbar: a list of choices, a card or Time + Color. It scrolls as a
+   whole. A list takes no more room than it needs, and that of Centre lies right under its
+   key. */
 #sheet {
   position: relative;
   align-self: end;
@@ -41,14 +41,6 @@
     }
   }
 }
-h2 {
-  justify-content: space-between;
-  margin: 0 0 4px;
-  padding: 0 0 4px 8px;
-  border-bottom: 1px solid var(--line);
-  font-size: 16px;
-  font-weight: 600;
-}
 :is(#close, #help) {
   width: 36px;
   height: 34px;
@@ -81,15 +73,4 @@ h2 {
   &[aria-pressed='true'] svg {
     border-color: var(--accent);
   }
-}
-dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-  margin: 10px 8px;
-  font-size: 13px;
-}
-dd {
-  margin: 0;
-  text-align: right;
 }
