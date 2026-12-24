@@ -151,12 +151,15 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
     let back = 0; const t0 = Date.now(), gone = blue(await sheet(page));
     while (Date.now() - t0 < 8000) { await waitFrames(page, 6); back = blue(await sheet(page)); if (Math.abs(back - quotient) < 0.05) break; await page.waitForTimeout(150); }
     ok(Math.abs(back - quotient) < 0.05, 'a WebGL context that is lost and comes back brings the print back on the sheet', `(blue ${pct(quotient)} before, ${pct(gone)} as it comes back, ${pct(back)} after ${Date.now() - t0} ms more)`);
-    // (a question to the card waits for all it has in hand: 14 ms of every frame with the Jets on *632, until the bake asked none. The renderer's own timer asks two a picture, of what is ready)
+    // (a question to the card waits for all it has in hand: 14 ms of every frame with the Jets on *632, until the bake asked none. The renderer's own timer asks two a picture, of what is ready.
+    // And since Thu 24 Dec 2026, when the figure itself began to open on the stage, the page's meter of pops looks at it there some seven times a second (canvas-probe.js, createCardLook). It asks what is
+    // bound, one thing right after the other, to bind it again, and that the browser answers by itself: its question about the framebuffer, which comes right behind the one about the other framebuffer, is
+    // not counted)
     await put('jets'); await page.waitForTimeout(800);
     const asked = await page.evaluate(async () => {
       const gl = document.getElementById('c3').getContext('webgl2'), P = WebGL2RenderingContext.prototype, was = P.getParameter, draws = () => window.orbiflow.stage.blurInfo().draws, before = draws();
-      let n = 0;
-      P.getParameter = function (k) { if (this === gl && [gl.VIEWPORT, gl.COLOR_CLEAR_VALUE, gl.FRAMEBUFFER_BINDING].includes(k)) n++; return was.call(this, k); };
+      let n = 0, last = 0;
+      P.getParameter = function (k) { if (this === gl) { if ([gl.VIEWPORT, gl.COLOR_CLEAR_VALUE].includes(k) || (k === gl.FRAMEBUFFER_BINDING && last !== gl.READ_FRAMEBUFFER_BINDING)) n++; last = k; } return was.call(this, k); };
       await new Promise((r) => setTimeout(r, 1200));
       P.getParameter = was;
       return { n, drawn: draws() - before };
@@ -189,7 +192,7 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
       let lit = 0, apart = 0;
       for (const [a, b] of pairs) { const p = ink(a), q = ink(b); if (Math.max(...p, ...q) > 60) lit++; if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 90) apart++; }
       return { n: pairs.length, lit, apart, reach };
-    }, sewnPlaces(sig, 3000));
+    }, await sewnPlaces(page, 3000));
     ok(r.lit > 10 && r.apart <= 0.04 * r.n, `${sig}: the Jets on the figure go on over the seams of its sheet`, `(of ${r.n} places on a seam ${r.lit} are lit and ${r.apart} differ from the other side; the disc's reach ${r.reach})`);
     await ctx.close();
   }

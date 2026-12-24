@@ -1,6 +1,7 @@
 import {
-  base, section, errors, ok, waitFrames, aboutRest, open, state, scissors, rest, pick, discAt, spikeAt, inked,
+  base, section, errors, ok, waitFrames, aboutRest, open, state, scissors, rest, pick, discAt, inked,
 } from '../harness.mjs';
+import { endAt } from '../helpers/end-at.mjs';
 import { gvPressZip } from '../helpers/gv-press.mjs';
 import { toyHelpers } from '../helpers/toy-helpers.mjs';
 
@@ -104,12 +105,14 @@ section('the toy: phone controls, cuts, and device state', async () => {
     // (the check waits for what it looks at: two frames after the tap were not always enough on a machine that runs
     // ten browsers at once, where this check failed in 2 whole runs of 19 on Sat 5 Dec 2026. What it says when it
     // fails tells where the tap went and where the point stood after it.)
+    // (the figure is the shape that is cut, in its pieces, since Thu 24 Dec 2026: a cone point is the point of it that its
+    // name stands by. Until then it was the tip of a spike on a ball)
     const which = [3, 2, 5];
     let a = null, f = -1;
-    for (const k of which) { a = await spikeAt(P, k); if (a) { f = k; break; } }
+    for (const k of which) { a = await endAt(P, 'f' + k); if (a) { f = k; break; } }
     if (a) { await P.touchscreen.tap(a[0], a[1]); await P.waitForFunction(() => window.orbiflow.state().sel.length === 1, null, { timeout: 4000 }).catch(() => null); await waitFrames(P, 2); }
-    const after = a ? await spikeAt(P, f) : null, sel3 = (await state(P)).sel;
-    ok(!!a && sel3.length === 1, 'a tap on a cone point of the figure lands on it', `(${sel3.join()}${sel3.length === 1 ? '' : a ? `; tapped the point f${f} at ${a.map((v) => v.toFixed(0)).join(', ')}; it stood at ${after ? after.map((v) => v.toFixed(0)).join(', ') : 'the far side'} after` : '; none of the three points faces the eye'})`);
+    const after = a ? await endAt(P, 'f' + f) : null, sel3 = (await state(P)).sel;
+    ok(!!a && sel3.length === 1, 'a tap on a cone point of the figure lands on it', `(${sel3.join()}${sel3.length === 1 ? '' : a ? `; tapped the point f${f} at ${a.map((v) => v.toFixed(0)).join(', ')}; it stood at ${after ? after.map((v) => v.toFixed(0)).join(', ') : 'the far side'} after` : '; none of the three points is in sight'})`);
     await P.evaluate(() => window.orbiflow.choose(null)); await waitFrames(P, 2);
   }
   // (his note, Thu 3 Dec 2026: "when I'm cutting things, you can remove the zip it up button. it should only be

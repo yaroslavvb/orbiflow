@@ -1,7 +1,8 @@
 import { MENU_IDS } from '../helpers/print-menu.mjs';
 import {
-  section, ok, waitFrames, settled, open, state, pickPrint, pick, discAt, spikeAt, snap, diff, spikeDirs, turned,
+  section, ok, waitFrames, settled, open, state, pickPrint, pick, discAt, snap, diff, rest,
 } from '../harness.mjs';
+import { pointOn, stands, turnedApart, pieceOf } from '../helpers/cut-shape.mjs';
 
 section('six cone points: taps on the surface, a cut of a cut', async () => {
   const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } });
@@ -10,12 +11,19 @@ section('six cone points: taps on the surface, a cut of a cut', async () => {
   await waitFrames(page, 2);
   let st = await state(page);
   ok(st.sig === '222222' && st.pieces[0].ends.length === 6, 'a chip opens another surface');
-  for (const f of [0, 1]) { const p = await spikeAt(page, f); await page.mouse.click(p[0], p[1]); }
+  // (until Thu 24 Dec 2026 the surface that is cut was a ball with six spikes. It is the page's own shape now, body-figure.js, and its cone points are tapped where they stand on that)
+  await rest(page);
+  const six0 = await stands(page);
+  for (const f of [0, 1]) { const p = await pointOn(page, 'f' + f); await page.mouse.click(p[0], p[1]); }
   st = await state(page);
-  ok(st.sel.join() === 'f0,f1' && st.canCut, 'taps on two spikes of the surface choose them');
-  const six0 = await spikeDirs(page);
+  ok(Object.keys(six0.names).join() === 'f0,f1,f2,f3,f4,f5' && st.sel.join() === 'f0,f1' && st.canCut, 'taps on two cone points of the surface choose them');
   await page.click('#cut'); await settled(page);
-  ok(turned(six0, await spikeDirs(page)) < 1e-4, 'and that Cut turns none of the six cone points either');
+  {
+    // (P and Q are of order 2: what the cut parts off is squeezed to the line from the one to the other, and the cut is a slit there, that opens like a mouth and draws its two corners together by a
+    //  hundredth of the figure's size: 0.34 of a degree between Q and R. Where a cut parts the figure in two no such line turns by more than 0.02: the section "a desktop + dragging")
+    const { turn, way } = turnedApart(six0, await stands(page));
+    ok(turn < 0.5 && way < 0.01, 'and that Cut turns none of the six cone points either', `(${turn.toFixed(4)} degrees at most; each goes ${way.toFixed(3)} of the figure's size)`);
+  }
   const id1 = (await state(page)).cuts[0].id;
   // now a carved cone point stands for its cut
   let a = await discAt(page, 0);
@@ -30,6 +38,10 @@ section('six cone points: taps on the surface, a cut of a cut', async () => {
   st = await state(page);
   ok(st.cuts.length === 2 && st.pieces.length === 3, 'the key C cuts: two cuts, three pieces');
   ok(st.cuts[1].parts.map((p) => p.join('')).sort().join('|') === '012|345', 'the second cut parts P Q R from S T U');
+  {
+    const s = await stands(page), on = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5'].map((k) => pieceOf(s, k)).join('');
+    ok(s.pieces.length === 2 && /^(000111|111000)$/.test(on) && s.pieces.every((p) => p.rims.length === 1) && Object.keys(s.numbers).length === 2, 'and so it stands on the surface: P Q R on the one piece and S T U on the other, each with its open neck, and both cuts have their numbers', `(on the pieces ${on}; ${s.pieces.map((p) => p.rims.length).join(' and ')} open)`);
+  }
   // his ask from the page's board, Sun 29 Nov 2026: "If the cut point has been used up and is no longer a valid feature, it should be grayed out like the other used features"
   ok(await page.evaluate(() => { const chips = [...document.querySelectorAll('.feat[data-cut]')], at = (k) => document.querySelector(`.feat[data-key="${k}"]`); return chips.length === 2 && chips[0].dataset.inside === '1' && !chips[1].dataset.inside && getComputedStyle(chips[0]).opacity === getComputedStyle(at('f0')).opacity && Number(getComputedStyle(chips[0]).opacity) < 0.7 && ['f0', 'f1', 'f2'].every((k) => at(k).dataset.inside === '1') && ['f3', 'f4', 'f5'].every((k) => !at(k).dataset.inside); }), 'the first cut is used up now (a pair of pants on either side): its chip is grayed like the carved cone points, that of the second cut is not');
   await page.evaluate(() => window.orbiflow.choose(null));

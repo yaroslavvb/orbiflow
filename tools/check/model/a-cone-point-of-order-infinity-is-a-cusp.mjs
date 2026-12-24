@@ -1,6 +1,7 @@
 import {
-  section, ok, waitFrames, settled, open, state, pickPrint, pick, spikeAt, snap, diff, inked, named, setRange,
+  section, ok, waitFrames, settled, open, state, pickPrint, pick, snap, diff, inked, named, setRange,
 } from '../harness.mjs';
+import { endAt } from '../helpers/end-at.mjs';
 
 section('∞ (his ask, Tue 1 Dec 2026: "implement the "infinity" symbol (maybe with an easier way to enter it)"): a cone point of order infinity is a cusp', async () => {
   const { page: C } = await open({ viewport: { width: 1280, height: 860 } }, 'k=23i', true);
@@ -54,9 +55,10 @@ section('∞ (his ask, Tue 1 Dec 2026: "implement the "infinity" symbol (maybe w
   let at = await inHoro(0);
   await C.mouse.click(at[0], at[1]); await waitFrames(C, 2);
   ok((await state(C)).sel.join() === 'f0', 'a tap inside a cusp\'s horocycle chooses the cusp');
+  // (the horns are those of the shape that the scissors cut; until Thu 24 Dec 2026 they were spikes on a ball)
   for (const f of [3, 1]) {
     if (!(await state(C)).sel.includes('f0')) { at = await inHoro(0); await C.mouse.click(at[0], at[1]); await waitFrames(C, 2); }
-    const sp = await spikeAt(C, f);
+    const sp = await endAt(C, 'f' + f);
     if (!sp) continue;
     await C.mouse.click(sp[0], sp[1]); await waitFrames(C, 2);
     if ((await state(C)).sel.length === 2) break;

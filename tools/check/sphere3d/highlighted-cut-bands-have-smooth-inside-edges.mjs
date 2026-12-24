@@ -1,219 +1,165 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, openBare, rest } from '../harness.mjs';
+import { stands, shapeOf } from '../helpers/cut-shape.mjs';
 
 // ---- n-1214-131537: highlighted ball/end cut bands have smooth inside edges ----
-// Every ball/end join (ports, necks, mirrors, open funnels, crowns, spikes, cusp horns,
-// crosscaps) seats its overlap skirt strictly behind the convex icosphere faces and
-// anti-aliases the inner band edge symmetrically in FS_BALL so polygonal sector chords
-// never sawtooth across the yellow ring.
+// Until Thu 24 Dec 2026 the figure that is cut was made of balls and necks, and the yellow band of a chosen end lay over a ball in teeth, where
+// the neck's skirt came through the ball's faces. The page has a meter of such teeth (src/cut-band-jagged.js), and this section went by it.
+// Now the page's own closed shape is cut (src/body-figure.js). It is one mesh, the band is a cuff along the rim of the cut, and there is no
+// ball for a neck to come through: the meter has nothing to look at there and says nothing. So the inside edge of every band is measured in
+// the picture itself: it has to be a smooth curve, to a part of a pixel, with no crack along it.
+
+/**
+ * The bands of the chosen side of a cut, looked at in the sharp picture. a, b: a point on either rim of the cut, in the stage's world, where the eye is nearest. Lines are laid across the band, from
+ * the gap into the figure, two pixels of the canvas from one another, and each tells where the band's inside edge is, to a part of a pixel. What is left of that when the smooth line through the places
+ * beside it is taken away is a tooth. -> [{ lines, half, bare, rms, max } for the band at a, and for the one at b], px of the canvas: half, how far the band goes to either side of its middle; bare, how
+ * many places along the edge have nothing of the figure
+ */
+const bandsAt = (page, a, b) => page.evaluate(([a, b]) => {
+  const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
+  o.width = c.width; o.height = c.height;
+  const g = o.getContext('2d', { willReadFrequently: true });
+  S.expose({ ...S.view }); g.drawImage(c, 0, 0);
+  const img = g.getImageData(0, 0, o.width, o.height).data, k = c.width / c.getBoundingClientRect().width, W = o.width, H = o.height;
+  // (how yellow a place is, red above blue; how much of the figure is there; and the same against its red, for the shade. The chosen band has .75 of that, the shape's gold inside .4, and its teal none)
+  const at = (x, y) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) return null;
+    let red = 0, blue = 0, cover = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const w = (i ? fx : 1 - fx) * (j ? fy : 1 - fy), q = 4 * ((y0 + j) * W + x0 + i); red += w * img[q]; blue += w * img[q + 2]; cover += w * img[q + 3]; }
+    return [red - blue, cover, (red - blue) / Math.max(1, red)];
+  };
+  const look = (from, to) => {
+    const p = S.project(from), q = S.project(to), l = Math.hypot(p.x - q.x, p.y - q.y) || 1, d = [(p.x - q.x) / l, (p.y - q.y) / l], u = [-d[1], d[0]], x0 = p.x * k, y0 = p.y * k;
+    const on = (s, t) => at(x0 + u[0] * s + d[0] * t, y0 + u[1] * s + d[1] * t);
+    /** Where the band's inside edge is on the line s: two pixels of the band, and then the figure's own teal behind it. (The line may meet the other band first, or this one's far wall: the gap or the gold inside is behind that) */
+    const edgeOn = (s) => {
+      let last = null, since = 0;
+      for (let t = -1.2 * l * k; t < 130 * k; t += 0.25) {
+        const v = on(s, t);
+        if (!v) return null;
+        if (since < 8) since = v[2] > 0.55 && v[1] > 245 ? since + 1 : 0;
+        else if (v[0] < 60) {
+          const inside = t - 0.25 * ((60 - v[0]) / Math.max(1e-6, last - v[0])), behind = on(s, inside + 3 * k);
+          if (behind && behind[0] < -8 && behind[1] > 245) return inside;
+          since = 0;
+        }
+        last = v[0];
+      }
+      return null;
+    };
+    // (either way until the edge is at its end: where it jumps, or 24 lines have none. The point it begins from may be at the very side of the figure, and the first lines meet nothing)
+    let edges = [];
+    for (const way of [1, -1]) for (let s = way < 0 ? -2 : 0, missed = 0, was = way < 0 && edges[0]?.[0] === 0 ? edges[0][1] : null; missed < (was === null ? 80 * k : 24) && Math.abs(s) < 600 * k; s += 2 * way) {
+      const inside = edgeOn(s);
+      if (inside === null) { missed++; continue; }
+      if (was !== null && Math.abs(inside - was) > 8 * (1 + missed)) break;
+      let bare = 0;
+      for (let t = inside - 2 * k; t < inside + 3 * k; t += 0.5) if (on(s, t)[1] < 245) bare++;
+      missed = 0; was = inside;
+      edges.push([s, inside, bare]);
+    }
+    edges.sort((e, f) => e[0] - f[0]);
+    if (edges.length < 20) return { lines: edges.length, bare: 0, rms: 0, max: 0, half: 0 };
+    // how far each place is off the smooth line through those beside it, a fifth of the band's half to either side: a parabola, by least squares. Told square to the edge
+    const half = (edges.at(-1)[0] - edges[0][0]) / 2, w = Math.max(24, 0.2 * half), off = [];
+    let bare = 0;
+    for (const [s, t, none] of edges) {
+      if (s - w < edges[0][0] || s + w > edges.at(-1)[0]) continue;
+      const M = Array.from({ length: 3 }, () => [0, 0, 0, 0]);
+      for (const [q, v] of edges) { const x = (q - s) / w; if (Math.abs(x) > 1) continue; const B = [1, x, x * x]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) M[i][j] += B[i] * B[j]; M[i][3] += B[i] * v; } }
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let q = i; q < 4; q++) M[j][q] -= f * M[i][q]; }
+      off.push((t - M[0][3] / M[0][0]) / Math.hypot(1, M[1][3] / M[1][1] / w)); bare += none;
+    }
+    return { lines: off.length, bare, half: Math.round(half), rms: +Math.sqrt(off.reduce((s, v) => s + v * v, 0) / Math.max(1, off.length)).toFixed(3), max: +Math.max(0, ...off.map(Math.abs)).toFixed(3) };
+  };
+  return [look(a, b), look(b, a)];
+}, [a, b]);
+
+/** For a handle the points that its two names mark, and for another cut a point of the rim of either piece, where the eye is nearest to the cut. */
+const rimsBy = (s, c) => {
+  if (s.names[c + '-']) return [s.names[c + '-'].x, s.names[c + '+'].x];
+  const x = s.numbers[c].x, off = (q) => Math.hypot(...q.map((v, k) => v - x[k]));
+  const near = s.pieces.map((p) => p.rims.flat().reduce((a, b) => (a && off(a) <= off(b) ? a : b), null)).filter(Boolean).sort((a, b) => off(a) - off(b));
+  return near.length > 1 ? near.slice(0, 2) : null;
+};
+/** The eye in front of the cut c, a third of a radian aside, and `tilt` above or below. choose: its ends are chosen, as a tap on them does. */
+async function facing(page, c, { zoom, tilt, choose = false }) {
+  const s = await stands(page);
+  await page.evaluate(([c, x, zoom, tilt, choose]) => {
+    const S = window.orbiflow.stage, d = x.map((v, k) => v - S.pose.centre[k]), el = Math.asin(d[2] / Math.hypot(...d));
+    if (choose) S.setPose(S.pose, { ...S.deco, selected: new Set([c, c + '-', c + '+']) });
+    S.view = { az: Math.atan2(-d[0], d[1]) + 0.35, el: el + (el > 0 ? -tilt : tilt), zoom, roll: 0 };
+    S.render(performance.now());
+  }, [c, s.numbers[c].x, zoom, tilt, choose]);
+  await page.waitForTimeout(150);
+  return bandsAt(page, ...rimsBy(await shapeOf(page), c));
+}
+/**
+ * Limits as they were for the bands on a ball: half a pixel of the canvas in the mean, and nine tenths at the most. No band was as wide then as a cut round the whole figure is now, up to 880 px to either
+ * side. Its edge has corners as every line of a mesh has, some 1.3 px there: from 500 px on, more than his handle has at 2.5 times, the most goes up with the width.
+ */
+const smooth = (bands, lines, most = 0.9) => bands.every((b) => b.lines >= lines && b.bare === 0 && b.rms < 0.5 && b.max < most * Math.max(1, b.half / 500));
+const say = (bands) => bands.map((b) => `${b.half} px to either side, ${b.rms} px off in the mean and ${b.max} at the most${b.lines < 60 ? `, ${b.lines} lines` : ''}${b.bare ? `, ${b.bare} bare` : ''}`).join(' and ');
+const sane = (page) => page.evaluate(() => { const m = window.orbiflow.stage.meshStats(), a = window.orbiflow.fidelity.get().anomalies.filter((x) => x.kind === 'cut-band-jagged').length; return { ok: m.nonFiniteVerts === 0 && m.glErr === 0 && a === 0, jagged: a }; });
+
 section('his note of Mon 14 Dec 2026, 13:15 (n-1214-131537): highlighted cut bands have smooth inside edges across every ball-end join', async () => {
   const err0 = errors.length;
-  const ready3 = (P) => P.waitForFunction(() => {
-    const s = window.orbiflow?.state?.();
-    return !!(s && s.sig && !s.moving && !s.settling && window.orbiflow?.stage?.pose);
-  }, null, { timeout: 15000 });
+  const HASH = 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&print=chain&marks=0&v=0_0.3863447319_0.5149846874_1.746038839&eye=-0.288_0.341_1_0.108&s=aA&tab=surface&coat=plane';
 
-  const HASH_MAIN = 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&print=chain&marks=0&v=0_0.3863447319_0.5149846874_1.746038839&eye=-0.288_0.341_1_0.108&s=aA&tab=surface&coat=plane';
-  const HASH_ZOOM = HASH_MAIN.replace('eye=-0.288_0.341_1_0.108', 'eye=-0.288_0.341_2.5_0.108');
-
-  // 1. Exact reported o** view (1x, 2.5x, coarse slider LOD) in both dark & light themes,
-  //    plus pixel-level 48-sector sawtooth & zero-crack probe at 2.5x zoom.
-  const themeChecks = [];
+  // 1. his o**, with both ends of its handle chosen by the address: as large as the page shows it, and 2.5 times
+  const themes = [];
   for (const scheme of ['dark', 'light']) {
-    const hash = scheme === 'light' ? `${HASH_MAIN}&theme=light` : HASH_MAIN;
-    const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0], { colorScheme: scheme }), hash);
-    await ready3(P);
+    const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0], { colorScheme: scheme }), HASH + (scheme === 'light' ? '&theme=light' : ''));
     await rest(P);
-    await P.waitForTimeout(250);
-    const main = await P.evaluate(() => ({
-      cutBand: window.orbiflow.stage.cutBandInfo(),
-      reported: window.orbiflow.skipLog.flush('marker')?.diagnostics.cutBands,
-      jagged: window.orbiflow.fidelity.get().anomalies.filter((a) => a.kind === 'cut-band-jagged').length,
-      mesh: window.orbiflow.stage.meshStats(),
-    }));
+    themes.push({ scheme, one: await facing(P, 'c1', { zoom: 1, tilt: 0.35 }), near: await facing(P, 'c1', { zoom: 2.5, tilt: 0.1 }), sane: await sane(P) });
     await ctx.close();
-
-    const zHash = scheme === 'light' ? `${HASH_ZOOM}&theme=light` : HASH_ZOOM;
-    const { ctx: zCtx, page: Z } = await openBare(contextOf(pickDevices('laptop')[0], { colorScheme: scheme }), zHash);
-    await ready3(Z);
-    await rest(Z);
-    await Z.waitForTimeout(250);
-    const zoomed = await Z.evaluate(() => {
-      const S = window.orbiflow.stage, c = S.canvas;
-      const o = document.createElement('canvas');
-      o.width = c.width; o.height = c.height;
-      const g = o.getContext('2d', { willReadFrequently: true });
-      S.expose({ ...S.view });
-      g.drawImage(c, 0, 0);
-      const img = g.getImageData(0, 0, o.width, o.height).data;
-      const dpr = c.width / c.getBoundingClientRect().width;
-      const sampleRGBA = (x, y) => {
-        const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
-        if (x0 < 0 || y0 < 0 || x0 + 1 >= o.width || y0 + 1 >= o.height) return [0, 0, 0, 0];
-        const out = [0, 0, 0, 0];
-        for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) {
-          const w = (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy);
-          const idx = 4 * ((y0 + dy) * o.width + (x0 + dx));
-          for (let k = 0; k < 4; k++) out[k] += img[idx + k] * w;
-        }
-        return out;
-      };
-      const piece = S.pose.pieces.find((q) => q.ends?.some((e) => e.kind === 'port' && S.deco.selected?.has(e.key)));
-      let best = { edges: 0, bare: 0, nTooth: 0, maxToothPx: 0, rmsToothPx: 0 };
-      for (const end of piece.ends.filter((e) => e.kind === 'port' && S.deco.selected?.has(e.key))) {
-        const [ax, ay, az] = end.dir;
-        let e1x = Math.abs(az) < 0.9 ? ay : 0, e1y = Math.abs(az) < 0.9 ? -ax : az, e1z = Math.abs(az) < 0.9 ? 0 : -ay;
-        const e1l = Math.hypot(e1x, e1y, e1z); e1x /= e1l; e1y /= e1l; e1z /= e1l;
-        const e2x = ay * e1z - az * e1y, e2y = az * e1x - ax * e1z, e2z = ax * e1y - ay * e1x;
-        const edges = [];
-        let bare = 0;
-        const N = 192;
-        for (let j = 0; j < N; j++) {
-          const ph = (2 * Math.PI * j) / N, cs = Math.cos(ph), sn = Math.sin(ph);
-          const ux = e1x * cs + e2x * sn, uy = e1y * cs + e2y * sn, uz = e1z * cs + e2z * sn;
-          const pt = (th) => {
-            const ca = Math.cos(th), sa = Math.sin(th);
-            return [piece.c[0] + piece.R * (ax * ca + ux * sa), piece.c[1] + piece.R * (ay * ca + uy * sa), piece.c[2] + piece.R * (az * ca + uz * sa)];
-          };
-          const p0 = S.project(pt(end.thB)), p1 = S.project(pt(end.thB + 0.06));
-          if (!p0 || !p1) continue;
-          const x0 = p0.x * dpr, y0 = p0.y * dpr, x1 = p1.x * dpr, y1 = p1.y * dpr;
-          const len = Math.hypot(x1 - x0, y1 - y0);
-          if (len < 10 || x0 < 40 || y0 < 40 || x0 > o.width - 40 || y0 > o.height - 40) continue;
-          const dx = (x1 - x0) / len, dy = (y1 - y0) / len;
-          const pre = sampleRGBA(x0 - dx * 6, y0 - dy * 6), post = sampleRGBA(x1 + dx * 6, y1 + dy * 6);
-          if (pre[3] < 250 || post[3] < 250 || pre[0] - pre[2] > -20 || post[0] - post[2] > -20) continue;
-          let peakY = -999, rayBare = 0;
-          const samples = [];
-          for (let s = -6; s <= len + 6; s += 0.25) {
-            const px = sampleRGBA(x0 + dx * s, y0 + dy * s);
-            if (px[3] < 245) rayBare++;
-            const yv = px[0] - px[2];
-            if (yv > peakY) peakY = yv;
-            samples.push([s, yv]);
-          }
-          if (peakY < 100) continue;
-          bare += rayBare;
-          const thr = (pre[0] - pre[2] + peakY) * 0.5;
-          let innerPos = null;
-          for (let i = 1; i < samples.length; i++) {
-            if (samples[i - 1][1] < thr && samples[i][1] >= thr) {
-              const [s0, y0v] = samples[i - 1], [s1, y1v] = samples[i];
-              innerPos = s0 + (s1 - s0) * (thr - y0v) / (y1v - y0v);
-              break;
-            }
-          }
-          if (innerPos !== null) edges.push({ j, innerPos });
-        }
-        let maxTooth = 0, sumSq = 0, nTooth = 0;
-        const byJ = new Map(edges.map((e) => [e.j, e.innerPos]));
-        for (const { j, innerPos } of edges) {
-          if (j % 4 !== 2) continue;
-          const L = byJ.get((j - 2 + N) % N), R = byJ.get((j + 2) % N);
-          if (L === undefined || R === undefined) continue;
-          const tooth = Math.abs(0.5 * (L + R) - innerPos);
-          if (tooth > maxTooth) maxTooth = tooth;
-          sumSq += tooth * tooth; nTooth++;
-        }
-        if (nTooth > best.nTooth) {
-          best = { edges: edges.length, bare, nTooth, maxToothPx: +maxTooth.toFixed(3), rmsToothPx: +Math.sqrt(sumSq / Math.max(1, nTooth)).toFixed(3) };
-        }
-      }
-      return {
-        cutBand: S.cutBandInfo(),
-        jagged: window.orbiflow.fidelity.get().anomalies.filter((a) => a.kind === 'cut-band-jagged').length,
-        best,
-      };
-    });
-    await zCtx.close();
-    themeChecks.push({ scheme, main, zoomed });
   }
+  ok(themes.every((t) => t.sane.ok && smooth(t.one, 60)), 'o** cut handle highlighted: the inside edges of both bands are smooth, dark and light, and the page counts no jagged band',
+    `(${themes.map((t) => `${t.scheme}: ${say(t.one)}`).join('; ')})`);
+  ok(themes.every((t) => smooth(t.near, 150)), 'rendered inner yellow edge at 2.5x zoom has zero hairline cracks and smooth sub-pixel contour in both themes',
+    `(${themes.map((t) => `${t.scheme}: ${say(t.near)}`).join('; ')})`);
 
-  ok(
-    themeChecks.every((t) => t.main.cutBand?.handleEnds === 2 && t.main.cutBand.jagged === 0 && t.main.jagged === 0
-      && t.main.reported?.handleEnds === 2 && t.main.reported.jagged === 0 && t.main.reported.selection === 'aA'
-      && t.zoomed.cutBand?.handleEnds > 0 && t.zoomed.cutBand.jagged === 0 && t.zoomed.jagged === 0
-      && t.main.mesh.nonFiniteVerts === 0 && t.main.mesh.glErr === 0),
-    'o** cut handle highlighted (1x and 2.5x, dark and light) reports zero cut-band-jagged anomalies',
-    `(${themeChecks.map((t) => `${t.scheme}: measured ends ${t.main.cutBand?.handleEnds}, reported ${t.main.reported?.handleEnds}, zoom ${t.zoomed.cutBand?.handleEnds}`).join('; ')})`,
-  );
-  ok(
-    themeChecks.every((t) => t.zoomed.best.nTooth >= 6 && t.zoomed.best.bare === 0
-      && t.zoomed.best.rmsToothPx < 0.5 && t.zoomed.best.maxToothPx < 0.9),
-    'rendered inner yellow edge at 2.5x zoom has zero hairline cracks and smooth sub-pixel contour in both themes',
-    `(${themeChecks.map((t) => `${t.scheme}: n=${t.zoomed.best.nTooth}, bare=${t.zoomed.best.bare}, rms=${t.zoomed.best.rmsToothPx}px, max=${t.zoomed.best.maxToothPx}px`).join('; ')})`,
-  );
-
-  // 2. Principle 0 sweep across all ball-end kinds and cut-highlighted 3D surfaces.
+  // 2. Principle 0: every kind of cut that has a band. Handles, cuts between two pieces, those on a cushion of six points, the neck of a crown. (The first cut of 234567 goes round its smallest
+  //    end, P and Q, and no eye has both of its bands well in sight)
   const SWEEP = [
-    ['o** mirror', 'k=o**&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_-0.226_4&tab=surface&coat=plane', 'mirror'],
-    ['o port', 'k=o&p=aA.bc&c=2.4_0_1_o0&tab=surface&coat=plane', 'port'],
-    ['oo port', 'k=oo&p=aAd.dbc.eEf&c=2_0_1_o0/2.4_0_2_o1&tab=surface&coat=plane', 'port'],
-    ['oxx crosscap', 'k=oxx&tab=surface&coat=plane', 'cross'],
-    ['3333 spike', 'k=3333&tab=surface&coat=plane', 'spike'],
-    ['222i cusp', 'k=222i&tab=surface&coat=plane', 'spike'],
-    ['222f funnel', 'k=222f&tab=surface&coat=plane', 'mirror'],
-    ['234567 cut', 'k=234567&p=01a.a2b.b3c.c45&c=2.4_0_1/2.4_0_2/2.4_0_3&tab=surface&coat=plane', 'cut'],
+    ['the cut of o**', HASH.replace('&s=aA', ''), ['c4']],
+    ['the handles of oo', 'k=oo&dec=1&tab=surface&coat=plane', ['c1', 'c2']],
+    ['those of ooo', 'k=ooo&dec=1&tab=surface&coat=plane', ['c1', 'c2', 'c3']],
+    ['that of oxx', 'k=oxx&dec=1&tab=surface&coat=plane', ['c1']],
+    ['the cut of 3333', 'k=3333&p=01a.a23&c=2.63392_0_1&dec=1&tab=surface&coat=plane', ['c1']],
+    ['the cuts of 234567', 'k=234567&p=01a.a2b.b3c.c45&c=2.4_0_1/2.4_0_2/2.4_0_3&dec=1&tab=surface&coat=plane', ['c2', 'c3']],
+    // (seen from the side. The mesh has few points round so thin a ring, and its corners are larger for that: 1.07 px)
+    ['the neck of 333*4', 'k=333*4&dec=1&tab=surface&coat=plane', ['c1'], 1.1, 1.3],
   ];
-  const sweepOut = [];
+  const wrong = [], most = { rms: 0, max: 0, bands: 0 };
   {
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), SWEEP[0][1]);
-    for (const [label, hash, kind] of SWEEP) {
+    for (const [label, hash, cuts, tilt = 0.2, limit = 0.9] of SWEEP) {
       await P.evaluate((h) => { location.hash = h; }, hash);
       await P.waitForTimeout(200);
-      await ready3(P);
-      const r = await P.evaluate((wantKind) => {
-        const S = window.orbiflow.stage;
-        let end = null;
-        for (const p of S.pose.pieces) {
-          for (const e of p.ends || []) {
-            if (wantKind === 'cut' ? (e.kind !== 'spike' && e.kind !== 'cross') : e.kind === wantKind) { end = e; break; }
-          }
-          if (end) break;
-        }
-        if (end) {
-          S.setPose(S.pose, { ...S.deco, selected: new Set([end.key]) });
-          const [dx, dy, dz] = end.dir;
-          S.view = { az: Math.atan2(dx, dz) + 0.55, el: Math.asin(Math.max(-0.85, Math.min(0.85, dy))) + 0.25, zoom: 1.8, roll: 0 };
-          S.render(performance.now());
-        }
-        return {
-          found: !!end,
-          cutBand: S.cutBandInfo(),
-          mesh: S.meshStats(),
-        };
-      }, kind);
-      await P.waitForTimeout(200);
-      const jagged = await P.evaluate(() => window.orbiflow.fidelity.get().anomalies.filter((a) => a.kind === 'cut-band-jagged').length);
-      sweepOut.push({ label, ...r, jagged });
+      await rest(P);
+      for (const c of cuts) {
+        const bands = await facing(P, c, { zoom: 1.8, tilt, choose: true });
+        for (const b of bands) { most.bands++; most.rms = Math.max(most.rms, b.rms); most.max = Math.max(most.max, b.max); }
+        if (!smooth(bands, 60, limit)) wrong.push(`${label}, ${c}: ${say(bands)}`);
+      }
+      const s = await sane(P);
+      if (!s.ok) wrong.push(`${label}: its mesh or its card is not sane, or ${s.jagged} jagged bands are counted`);
     }
     await ctx.close();
   }
-  ok(
-    sweepOut.every((s) => s.found && (s.cutBand?.jagged ?? 0) === 0 && s.jagged === 0 && s.mesh.nonFiniteVerts === 0 && s.mesh.glErr === 0),
-    'every highlighted ball-end kind across orbifold families stays smooth with zero cut-band-jagged hits',
-    `(${sweepOut.map((s) => `${s.label}: jagged=${s.jagged}`).join('; ')})`,
-  );
+  ok(!wrong.length && most.bands === 22, 'every highlighted band across orbifold families, of handles, of cuts between two pieces and of a crown\'s neck, has smooth inside edges', wrong.length ? wrong.join('; ') : `(${most.bands} bands: ${most.rms} px in the mean at the most, ${most.max} at the most)`);
 
-  // 3. Multi-device screen sweep (laptop, ipad-chrome, pixel-10) on o** at 1x & 1.8x zoom.
-  const devOut = [];
+  // 3. Multi-device screen sweep (laptop, ipad-chrome, pixel-10) on o** at 1.8x zoom.
+  const devices = [];
   for (const dev of pickDevices('laptop,ipad-chrome,pixel-10')) {
-    const { ctx, page: P } = await openBare(contextOf(dev), HASH_MAIN.replace('eye=-0.288_0.341_1_0.108', 'eye=-0.288_0.341_1.8_0.108'));
-    await ready3(P);
+    const { ctx, page: P } = await openBare(contextOf(dev), HASH);
     await rest(P);
-    await P.waitForTimeout(250);
-    const r = await P.evaluate(() => ({
-      cutBand: window.orbiflow.stage.cutBandInfo(),
-      jagged: window.orbiflow.fidelity.get().anomalies.filter((a) => a.kind === 'cut-band-jagged').length,
-      mesh: window.orbiflow.stage.meshStats(),
-    }));
-    devOut.push({ id: dev.id, ...r });
+    devices.push({ id: dev.id, bands: await facing(P, 'c1', { zoom: 1.8, tilt: 0.1 }), sane: await sane(P) });
     await ctx.close();
   }
-  ok(
-    devOut.every((d) => d.cutBand?.handleEnds > 0 && d.cutBand.jagged === 0 && d.jagged === 0 && d.mesh.nonFiniteVerts === 0 && d.mesh.glErr === 0),
-    'multi-device sweep (laptop, ipad-chrome, pixel-10) stays smooth with zero cut-band-jagged hits',
-    `(${devOut.map((d) => `${d.id}: measured ends ${d.cutBand?.handleEnds}, jagged=${d.jagged}`).join('; ')})`,
-  );
+  ok(devices.every((d) => d.sane.ok && smooth(d.bands, 40)), 'multi-device sweep (laptop, ipad-chrome, pixel-10): the bands stay smooth on every screen',
+    `(${devices.map((d) => `${d.id}: ${say(d.bands)}`).join('; ')})`);
   ok(errors.length === err0, 'no page or console errors across the cut-band sweep', `(${errors.length - err0} new errors)`);
 }, 5);

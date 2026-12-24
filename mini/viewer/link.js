@@ -73,7 +73,9 @@ export function encode(state, pose) {
     shutter,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
   };
-  return '#' + new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
+  const said = new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
+  // Spacesheep keeps a view in its own address bar, but not one with a star in it.
+  return '#' + String(said).replaceAll('*', '%2A');
 }
 
 // The full app stands one folder up on GitHub Pages, and has a space of its own

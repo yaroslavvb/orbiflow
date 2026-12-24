@@ -28377,3 +28377,21 @@ By principle:
 **Not tried.** His Mac's graphics card and its times, his iPads and phones, and Safari itself. The iPad app carries a copy of the page and has the new Jets when it is built again.
 
 **Waiting for his look** · on the laptop: [the pattern one lands on](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1) · [`*642`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets) · [`*532`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*532&print=jets) · [`o`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=o&print=jets) · [`2223`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=2223&print=jets) · [`532`, a ball of pinwheels](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=532&print=jets).
+
+## Thu 24 Dec 2026, about 15:05, typed, with a screenshot · Orbiflow Mini: links that keep the view, a start with time reversal, and another pass for beauty · Hub #568
+
+*"Do another pass of refactoring for beauty, and also keep in mind that right now it seems to drop the current view, I want the current view saved, so I can copy-paste the URL to give to somebody else. https://spacesheep.dev/@yaroslavvb/orbiflow-mini . Also, I want the default starting view to be with time reversal, and maybe precompute something so that when somebody opens it, it plays quickly. The starting view should be special and precomputed, this doesn't count against the line limit, but overall, try to make sure that the line count are not too large, however, the main goal is simplicity and lack of redundancy."* The screenshot has `*642` in the Jets, its third mirror turning time round with an offset of a half.
+
+### 1. A copied link keeps the view
+
+**What was wrong.** Spacesheep keeps the address of the page in its frame in its own bar, but only one that is made of letters, digits and a few signs. A star is none of them, and Mini wrote `k=*642`. So the bar stood still on every surface with a mirror in its symbol, the one that Mini starts with among them. After a change from `3333` to `*442` it even held the surface of before. On GitHub Pages the address was right.
+
+**Class.** Every address that Mini writes, on both hosts: 124 surfaces, every setting, the hand, Play, and the link to the full app.
+
+**Built.** The star is written as `%2A`, which every browser reads as a star. Links with a star in them open as before.
+
+**How it was checked.** Tried on the live space first: of `*642`, `3333`, `*442` and `*532` the bar kept `3333` alone. A unit test holds the address of every surface of the catalog, with its camera, to the signs that Spacesheep takes, and so every setting. After the release the same four were tried again there.
+
+By principle: 5, a reload and a copied link open the same view on both hosts.
+
+**Waiting for his look** · on the laptop: change something in [the space](https://spacesheep.dev/@yaroslavvb/orbiflow-mini), wait for the picture to rest, copy the address and open it elsewhere.

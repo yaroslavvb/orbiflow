@@ -10,13 +10,16 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 // The class: all that this program draws, on a hyperbolic surface and on a flat one: the figure in the Jets, turned; in the Quotient,
 // turned; and Unfold, with the copies that come out round the open tile, to the whole sheet. By count, and not by time: the ways
 // that it has drawn in once the Jets' figure has been turned, and at the end. A way is the slots it reads, what it draws into, and
-// whether it is laid over what is there.
+// whether it is laid over what is there, or as a depth alone.
+// (Since Thu 24 Dec 2026 every surface opens on the stage, and Unfold has two ways that no closed figure has: the last copies come up over what is there, and the depth of what comes as one thing is laid
+// first. The page draws in them ahead, in its first rest of half a second: gl3-printed.js, draw.first. So the press comes when it has had that rest, and what is counted are the ways that a picture was the
+// first to be drawn in)
 const watch = () => {
-  const P = WebGL2RenderingContext.prototype, W = window.__laid = { ways: [], draws: 0, sheets: 0 };
+  const P = WebGL2RenderingContext.prototype, W = window.__laid = { ways: [], met: [], draws: 0, sheets: 0 };
   const source = new WeakSet(), prints = new WeakSet(), slots = new Map([[null, new Set()]]);
-  let using = null, corners = null, onto = null, over = false;
+  let using = null, corners = null, onto = null, over = false, seen = true;
   const on = (name, first) => { const was = P[name]; P[name] = function (...a) { if (this.canvas.id === 'c3') first(this, ...a); return was.apply(this, a); }; };
-  on('shaderSource', (gl, s, src) => { if (/uniform bool uSheet, uCopies;[^]*vec4 printTile/.test(src)) source.add(s); });
+  on('shaderSource', (gl, s, src) => { if (/uniform bool uSheet, uCopies\b[^;]*;[^]*vec4 printTile/.test(src)) source.add(s); });
   on('attachShader', (gl, p, s) => { if (source.has(s)) prints.add(p); });
   on('useProgram', (gl, p) => { using = p; });
   on('bindVertexArray', (gl, v) => { corners = v; if (!slots.has(v)) slots.set(v, new Set()); });
@@ -25,13 +28,16 @@ const watch = () => {
   on('bindFramebuffer', (gl, target, f) => { if (target !== gl.READ_FRAMEBUFFER) onto = f; });
   on('enable', (gl, what) => { if (what === gl.BLEND) over = true; });
   on('disable', (gl, what) => { if (what === gl.BLEND) over = false; });
-  const drawn = (whole) => () => {
+  on('colorMask', (gl, ...m) => { seen = m.some(Boolean); });
+  const drawn = (gl, mode, ahead) => {
     if (!prints.has(using)) return;
-    const way = `slots ${[...slots.get(corners)].sort().join('') || 'none'} into ${onto ? 'the shutter' : 'the canvas'}${over ? ', laid over' : ''}`;
-    if (!W.ways.includes(way)) W.ways.push(way);
-    W.draws++; W.sheets += whole;
+    const way = `slots ${[...slots.get(corners)].sort().join('') || 'none'} into ${onto ? 'the shutter' : 'the canvas'}${over ? ', laid over' : ''}${seen ? '' : ', a depth alone'}`;
+    if (!W.ways.includes(way)) { W.ways.push(way); if (!ahead) W.met.push(way); }
+    if (!ahead) W.draws++;
+    W.sheets += +(mode === gl.TRIANGLE_STRIP);                    // (the whole sheet is the one strip there is)
   };
-  on('drawElements', drawn(0)); on('drawArrays', drawn(1));
+  // (what is drawn ahead is three corners in one place)
+  on('drawElements', (gl, mode) => drawn(gl, mode, false)); on('drawArrays', (gl, mode, from, count) => drawn(gl, mode, mode === gl.TRIANGLES && count === 3));
 };
 
 section('his ask of Wed 23 Dec 2026, 12:40 (hitches): a print chosen on the Surface, its first turn and Unfold find the program that paints the figure built', async () => {
@@ -51,21 +57,24 @@ section('his ask of Wed 23 Dec 2026, 12:40 (hitches): a print chosen on the Surf
         for (let i = 1; i <= 12; i++) { await page.mouse.move(x + 10 * i, y + 3 * i); await waitFrames(page, 1); }
         await page.mouse.up(); await drawn(1);
       };
-      const ways = () => page.evaluate(() => window.__laid.ways);
+      const met = () => page.evaluate(() => window.__laid.met);
       // (the figure stands for a moment, and then one frame of it goes through the shutter: gl3.js, warming)
       await page.waitForFunction(() => window.__laid.ways.some((w) => /shutter/.test(w)), null, { timeout: 90000 }).catch(() => {});
       await turned();
-      const jets = await ways();
+      const jets = await met();
       await page.evaluate(() => window.orbiflow.setPrint('quotient')); await drawn(1);
       await turned();
-      const quotient = await ways();
+      const quotient = await met();
+      // (the page's rest: till it has drawn ahead in both of the ways that Unfold has for itself)
+      await page.waitForFunction(() => ['laid over', 'a depth alone'].every((x) => window.__laid.ways.some((w) => w.endsWith(x))), null, { timeout: 30000 }).catch(() => {});
+      const ahead = await page.evaluate(() => window.__laid.ways.length - window.__laid.met.length);
       await page.click('#unf-open');
       const whole = await page.waitForFunction(() => window.__laid.sheets > 0, null, { timeout: 90000 }).then(() => true, () => false);
       await waitFrames(page, 4);
-      const end = await ways(), more = (now, before) => { const l = now.filter((w) => !before.includes(w)); return `${l.length}${l.length ? ': ' + l.join('; ') : ''}`; };
+      const end = await met(), more = (now, before) => { const l = now.filter((w) => !before.includes(w)); return `${l.length}${l.length ? ': ' + l.join('; ') : ''}`; };
       ok(jets.length === 2, `${key}: the Jets' figure, turned, is drawn onto the canvas and into the shutter's frames`, `(${jets.join('; ')})`);
       ok(quotient.length === jets.length, `${key}: the Quotient, chosen there and turned, is drawn in no way that is new`, `(new ${more(quotient, jets)})`);
-      ok(whole && end.length === quotient.length, `${key}: nor is Unfold, to the whole sheet`, `(new ${more(end, quotient)}; the whole sheet ${whole ? 'drawn' : 'not drawn'})`);
+      ok(whole && end.length === quotient.length, `${key}: nor is Unfold, to the whole sheet`, `(new ${more(end, quotient)}; ${ahead} drawn in ahead, at rest; the whole sheet ${whole ? 'drawn' : 'not drawn'})`);
     } finally { await ctx.close(); }
   }
   ok(errors.length === err0, 'and the page and its cards say no error', `(${errors.slice(err0).join(' | ') || 'none'})`);

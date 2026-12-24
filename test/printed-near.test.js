@@ -218,7 +218,8 @@ test('the stage has 2048 pixels while the figure alone reads it, and the screen\
   s.print.paint(true);
   assert.deepEqual([s.told.tile.width, s.told.resized, s.told.redraws], [2048, 1, 0], 'the picture the figure reads is as large');
   s.page.layout.decomposing = true; s.print.paint(false);
-  assert.deepEqual([density(), s.told.redraws], [screenDensity(), 1], 'with the scissors on it is in sight, and stands as it does there');
+  // (until Thu 24 Dec 2026 it had the screen's own pixels then: the shape stood bare. It keeps its print under the scissors now, and is to be as sharp there)
+  assert.deepEqual([px(), s.told.redraws], [2048, 1], 'with the scissors on it is drawn as the small pane has it, as fine as without them');
   s.page.layout.decomposing = false; s.print.paint(false);
   assert.equal(px(), 2048);
   s.page.print.kind = 'quotient'; s.print.reset('paint', 1);

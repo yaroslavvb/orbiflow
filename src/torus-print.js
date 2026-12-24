@@ -334,7 +334,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (toWarm && !due && resting()) warm();
     // (the Pattern stands there, and the stage has the edges alone over it, or nothing, until the way goes back from its end. The end is told twice, and in the Riemann sphere, where it has no edges, the
     // second gave the Pattern the chart and the zoom of the picture that the sheet had worn: the Jets stayed so)
-    if (page.print.torusMode === 'tiled' && frame?.tile === 1) return;
+    // (where the thumb has gone from the end and come back to it within one picture, the stage has been told of the way back, and the page has not changed panes: it is told of the end again. A walk by lot
+    // left the closed shape standing there, Thu 24 Dec 2026)
+    if (page.print.torusMode === 'tiled' && frame?.tile === 1) { if (told?.tile < 1) edgesOver(true, false); return; }
     if (frame) standShape();
     updateRoll();
     if (laid && !rule && lay()) onCellChange?.();
@@ -393,7 +395,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    *                  equidistant one all the same, and the Jets on oo broke along its seams)
    *   unread         a print that is a rule needs no picture
    *   whole          the companion pane draws the print (page-pane.js: the figures of an address with print=commas), which knows
-   *                  the whole of Poincaré's disc alone, and not how the stage stands
+   *                  the whole of Poincaré's disc alone, and not how the stage stands. A figure that opens is read off that one from the press on
+   *                  (until Thu 24 Dec 2026, 15:30, it had no picture to open in, and stood shut all the way)
    *   close          else only the figure reads it, and it comes as near as the farthest place read lets it. In Poincaré's disc: the equidistant one has more pixels along the radius, but not across it, and is no
    *                  true picture of angles. A ribbon is as wide in it whichever way it runs, and broke where two copies met.
    */
@@ -424,7 +427,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       return { way, opens: way === 'tile', from: s.from, mark: `${c.reach}|${c.lens}`, chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc', zoom: c.lens || 1, cell: c };
     }
     if (way === 'round') { const c = roundPicture(opening(), journey.tile); return { way, opens: true, mark: c.zoom, ...c }; }
-    const opens = way === 'pattern';
+    const opens = way === 'pattern' || (way === 'whole' && !!journey && (journey.t < 1 || journey.tile > 0) && !!opening());
     if (way === 'repeat' || (opens && shape.kappa === 0)) {
       const c = periodCell(model, kind) ?? (opens ? stripCell(model, kind) : null);
       // (a rosette as it stands, and all of it: where the page has it fill the window to the corners, the square stage would have less of it. It does not begin again beside itself)
@@ -440,7 +443,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { way, opens, mark: A, far, chart, zoom: 1, cell: { disc: true, chart, reach: equi ? A : 0, lens: 1 } };
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
-  const standsAs = (a, b) => a.way === b.way && a.chart === b.chart && a.mark === b.mark && a.pen?.[0] === b.pen?.[0] && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  const standsAs = (a, b) => a.way === b.way && a.opens === b.opens && a.chart === b.chart && a.mark === b.mark && a.pen?.[0] === b.pen?.[0] && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
   /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
   function wearGround() {
     tile = document.createElement('canvas');

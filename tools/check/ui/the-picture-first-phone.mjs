@@ -3,6 +3,7 @@ import {
   section, ok, waitFrames, aboutRest, open, state, pickPrint, pickWeave, checkedPrint, scissors, rest, pick, discAt,
   spikeAt,
 } from '../harness.mjs';
+import { endAt } from '../helpers/end-at.mjs';
 
 // ---- the picture first
 section('the picture first: phone', async () => {
@@ -133,7 +134,8 @@ section('the picture first: phone', async () => {
     await P.tap('#dec'); await P.waitForFunction(() => window.orbiflow.state().dec === true); await waitFrames(P, 2);
     const says = () => P.evaluate(() => ({ figure: document.getElementById('hint3').innerText.trim(), line: document.getElementById('sub3').innerText.trim() }));
     const asks = await says();
-    const sp2 = await spikeAt(P, 0);
+    // (with the scissors on the figure is the shape that they cut, since Thu 24 Dec 2026, in its print; until then they put the bare one there)
+    const sp2 = await endAt(P, 'f0');
     if (sp2) { await P.touchscreen.tap(sp2[0], sp2[1]); await P.waitForFunction(() => window.orbiflow.state().sel.join() === 'f0'); }
     const next = await says();
     ok(sp2 && (await state(P)).sel.join() === 'f0' && /^One pair of pants: nothing to cut$/.test(asks.line) && /^P\S* · nothing is left to cut$/.test(next.line) && asks.figure + next.figure === '' && (await P.evaluate(() => document.getElementById('cut').parentElement.id === 'stage3')), 'with Decompose pressed it does, Cut stands on the figure, and the line by the features says which one it is (24f is one pair of pants, with nothing to cut)', `("${asks.line}", then "${next.line}"; on the figure: "${asks.figure + next.figure}")`);
