@@ -530,6 +530,8 @@ export function createClocksView(deps) {
     },
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : on && ball.isShown() ? ball.taps() : 0),
+    /** Whether that canvas is up, blurred or sharp: nothing is seen through it, so the pane's own under it is not seen. */
+    covers: () => on && shutter.isShown(),
     shutterPasses: () => (ball.isShown() ? 1 : shutter.passes()),
     getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : on && fold.isShown() ? fold.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
     exposedMarks: () => on && own && baked > 0 && ownMarks,

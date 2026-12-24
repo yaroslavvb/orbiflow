@@ -9,16 +9,17 @@ const GHOST_RING = 1024;
 // The low two bits of each shutter sample hold movement and coverage.
 // Keep generator evidence in the same window, independently of the
 // cooldown on anomaly messages. A missing paint report is not an empty draw.
-const GHOST_MOVED = 1, GHOST_COVERED = 2, GEN_ON = 4, GEN_DRAWN = 8, GEN_EMPTY = 16, GEN_SHARP = 32, GEN_EXPOSED = 64, GEN_RISK = 128;
+const GHOST_MOVED = 1, GHOST_COVERED = 2, GEN_ON = 4, GEN_DRAWN = 8, GEN_EMPTY = 16, GEN_SHARP = 32, GEN_EXPOSED = 64, GEN_RISK = 128, GEN_HIDDEN = 256;
 function generatorFlags(draw, blur, counted) {
   if (!draw) return 0;
   if (draw === 'empty') return GEN_ON | GEN_EMPTY;
+  if (draw === 'hidden') return GEN_ON | GEN_HIDDEN;
   if (draw !== 'sharp' && draw !== 'exposed') return GEN_ON;
   const exposure = draw === 'exposed' ? GEN_EXPOSED : GEN_SHARP | (counted ? GEN_RISK : 0);
   return GEN_ON | GEN_DRAWN | (blur ? exposure : 0);
 }
 function newGeneratorCounts() {
-  return { samples: 0, drawn: 0, empty: 0, sharp: 0, exposed: 0, ghostFrames: 0 };
+  return { samples: 0, drawn: 0, empty: 0, sharp: 0, exposed: 0, ghostFrames: 0, hidden: 0 };
 }
 function addGeneratorSample(counts, flags) {
   counts.samples++;
@@ -27,9 +28,11 @@ function addGeneratorSample(counts, flags) {
   if (flags & GEN_SHARP) counts.sharp++;
   if (flags & GEN_EXPOSED) counts.exposed++;
   if (flags & GEN_RISK) counts.ghostFrames++;
+  if (flags & GEN_HIDDEN) counts.hidden++;
 }
-function generatorEvidence(counts) {
-  return counts.samples ? { generatorMarks: { ...counts } } : null;
+/** (`hidden` only where there were some: generator-marks.js) */
+function generatorEvidence({ hidden, ...counts }) {
+  return counts.samples ? { generatorMarks: { ...counts, ...(hidden ? { hidden } : null) } } : null;
 }
 function shutterWindow(movingFrames, shutterCoveredFrames) {
   return { movingFrames, shutterCoveredFrames,
@@ -39,7 +42,7 @@ function shutterWindow(movingFrames, shutterCoveredFrames) {
 function newGhostWindow() {
   return { samples: 0, ghostFrames: 0, maxScore: 0, maxStep: 0, maxCopies: 1, maxMprt: 0, maxVel: 0, moving: 0, covered: 0, generators: newGeneratorCounts() };
 }
-/** One draw taken into a window: its measures, its byte of flags (GHOST_* and GEN_*), and whether it counts as a ghost. */
+/** One draw taken into a window: its measures, its flags (GHOST_* and GEN_*), and whether it counts as a ghost. */
 function addGhostSample(w, score, step, copies, mprt, vel, flags, counted) {
   w.samples += 1;
   if (score > w.maxScore) w.maxScore = score;
@@ -63,7 +66,7 @@ export function createGhostWindows({ nowFn, spatial, recordAnomaly, severeIsPast
   const gSerialBuf = new Int32Array(GHOST_RING).fill(-1);
   const gScoreBuf = new Float32Array(GHOST_RING), gStepBuf = new Float32Array(GHOST_RING);
   const gCopiesBuf = new Float32Array(GHOST_RING).fill(1), gMprtBuf = new Float32Array(GHOST_RING);
-  const gVelBuf = new Float32Array(GHOST_RING), gFlagsBuf = new Uint8Array(GHOST_RING);
+  const gVelBuf = new Float32Array(GHOST_RING), gFlagsBuf = new Uint16Array(GHOST_RING);
   const ghostCheckpoints = new Map();
   let ghostSuppressUntil = -Infinity;
 

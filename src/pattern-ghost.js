@@ -31,7 +31,7 @@ export function createPatternGhost({
 }) {
   const { fidelity, syncMon } = meter;
 
-  /** What a frame drew of the generators, where its painter reports it ('sharp', 'exposed', 'empty', 'unknown'; else null), and whether marks ride sharp over the picture. */
+  /** What a frame drew of the generators, where its painter reports it ('sharp', 'exposed', 'empty', 'hidden' under a canvas of the print's, 'unknown'; else null), and whether marks ride sharp over the picture. */
   function marksOf(f, bInfo) {
     const { t, m, print, disc, fstate, blurNow, isFluidNow } = f;
     const uiSnap = getUiFlags(), marksShown = disc.marksShown?.() || null;

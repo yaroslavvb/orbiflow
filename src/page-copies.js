@@ -35,6 +35,9 @@ function layRound(disc, view, between = () => {}) {
     const r = paneDraw.call(disc, o);
     between(o);
     view.sync(o);
+    // (the group's marks on the pane's WebGL canvas, and the view's own canvas over it: nobody sees them, whatever their
+    // painter says. His note of Wed 23 Dec 2026, 12:51: "the generators disappear while I'm turning")
+    if (view.covers?.() && disc.isGlActive?.()) o?.onGeneratorDraw?.('hidden');
     return r;
   };
   // (on the sphere a view has a shutter of its own, clocks-shutter-gl.js: while it is on, the pane says so for it, so that

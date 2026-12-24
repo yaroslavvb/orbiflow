@@ -486,6 +486,7 @@ export function createDrawView(deps) {
       draw();
     },
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
+    covers: () => on && shutter.isShown(),                                      // (as the Clocks': clocks-view.js)
     shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /** On Riemann's sphere and the projective disc a drawing has no shutter yet: it stands sharp while it moves. */

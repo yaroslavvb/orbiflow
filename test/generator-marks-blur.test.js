@@ -9,6 +9,11 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
+import { createSphereCubemapPass } from '../src/sphere-gl.js';
+import { SPHERE_CHARTS } from '../src/sphere-chart.js';
+import { PRINTS, usesScrollLayout } from '../src/print-kinds.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
+import { createPageCopies } from '../src/page-copies.js';
 
 function makeGLMock() {
   let id = 1;
@@ -55,6 +60,7 @@ function make2DRecorder() {
     closePath: () => {},
     moveTo: () => {},
     lineTo: () => {},
+    bezierCurveTo: () => {},
     arc: () => {},
     rect: () => {},
     roundRect: () => {},
@@ -63,6 +69,7 @@ function make2DRecorder() {
     fillRect: () => {},
     setTransform: () => {},
     transform: () => {},
+    resetTransform: () => ops.push('wiped'),                                   // (print-canvas.js, wipe: the marks have gone through the print's shutter)
     setLineDash: () => {},
     drawImage: () => ops.push('drawImage'),
     fill: () => ops.push('fill'),
@@ -115,13 +122,91 @@ async function withMockDisc(t, gl, rec2d = null) {
     moveTo() {}
     lineTo() {}
     quadraticCurveTo() {}
+    bezierCurveTo() {}
     arc() {}
     rect() {}
     closePath() {}
+    addPath() {}
   };
   const { createDisc } = await import('../src/disc.js');
   return createDisc(makeCanvas(gl, rec2d));
 }
+
+/**
+ * ∗332 on a ball with one of the prints that lay their own copies, as the page has it: the pane, the wrapper round it
+ * (page-copies.js) and the print's own view with its shutter, on stand-ins for the card and the canvases. chain-gl's
+ * answer, whether it takes the marks of a turn, is the real one (sphere-gl.js). `pane(D)`: the pane made over first.
+ *   turn(w)   a frame of a ball that turns w radians a second, 0: at rest. { ops (what was drawn on #c2), told (what was
+ *             said of the marks, in order), way (how far the picture went, px), card (chain-gl's canvas is up), covered
+ *             (the print's own is up over it, which is opaque), shut (its shutter exposed the marks) }
+ */
+async function ballOf(t, print, chart, pane = () => {}) {
+  const gl = makeGLMock(), rec = make2DRecorder(), D = await withMockDisc(t, gl, rec), chain = D.getChainGL();
+  gl.canvas = new EventTarget();
+  for (const [k, v] of Object.entries({ requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}, getComputedStyle: () => ({ backgroundColor: 'rgb(19, 19, 23)' }) })) {
+    const was = globalThis[k];
+    t.after(() => { if (was === undefined) delete globalThis[k]; else globalThis[k] = was; });
+    globalThis[k] = v;
+  }
+  const pass = createSphereCubemapPass(gl, {}, {}), made = [];
+  globalThis.document.createElement = () => { const c = makeCanvas(gl); made.push(c); return c; };
+  let info = null;
+  chain.isReady = () => true;
+  chain.setVisible = (on) => { if (!on) info = null; };
+  chain.isActive = () => !!info;
+  chain.renderSphere = (a) => { info = pass.render({ ...a, lowTier: false }); return !!info; };
+  chain.blurInfo = () => ({ blurActive: !!info?.blurActive, blurTaps: info?.blurTaps || 0, marksInTex: info ? info.marksInTex !== false : true, drewCones: !!info });
+  pane(D);
+  const m = makeModel(parseSignature('*332')), canon = sceneSphere(m.st), base = baseFluidDomain(m);
+  const nothing = new Proxy({}, { get: () => () => null }), canvases = { c2: D.canvas, clocks: makeCanvas(gl), drawing: makeCanvas(gl) };
+  const parts = Object.fromEntries(['fluid', 'play', 'loop', 'meters', 'cuts', 'pick'].map((k) => [k, nothing]));
+  createPageCopies({
+    page: { print: { kind: print }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
+    parts: {
+      ...parts, disc: D, camera: { clocksCam: {} }, theme: { isDark: () => true }, pacer: { getConfig: () => ({ shutter: 1 }) },
+      layout: { shown2: () => true, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
+    },
+    dom: { $: (id) => canvases[id] || null, stage2: null },
+  });
+  const slides = ['peirce', 'lee', 'mercator'].includes(chart);
+  const turn = (w) => {
+    const told = [];
+    rec.ops.length = 0;
+    D.draw({
+      kind: 'S', sphereChart: chart, scene: canon, sphereCanonScene: canon, sphereView: m.st.view, peircePan: [0, 0],
+      colors: ['#4af', '#fa4', '#4fa'], orders: [3, 3, 2], collar: [], names: [null, null, null], fluid: true, dark: true, marks: true, rest: !w,
+      motion: w ? { kind: 'S', open: 1 / 60, step: 1 / 60, shutter: 1, omega: { wx: 0, wy: w, wz: 0, radPerSec: w }, peirceVel: slides ? [0.4 * w, 0] : null } : null,
+      onGeneratorDraw: (drawn, exposed) => told.push(drawn === 'hidden' ? drawn : !drawn ? 'empty' : exposed ? 'exposed' : 'sharp'),
+    });
+    const G = chart === 'globe' ? null : D.sphereGeom();
+    return { ops: rec.ops.slice(), told, way: (w / 60) * (G ? G.originScale || D.Rpx() / 2 : D.Rpx()), card: D.isGlActive(), covered: made.some((c) => /clocks-gl/.test(c.className) && !c.hidden), shut: D.renderPath() === '2d-blur' && D.blurInfo().marksInTex };
+  };
+  return turn;
+}
+/** Radians a second of a hand's turn, from a crawl to a flick: 0.3 to 45 px a frame on the globe here. */
+const TURNS = [0.05, 0.1, 0.2, 0.5, 1, 3, 9];
+
+test('where the print\'s own canvas covers the marks that the pane has laid on the card\'s, the page says that they are hidden', async (t) => {
+  // (the pane as it was from 17 to 23 Dec 2026: from three quarters of a pixel a frame on, the marks of a ball under any
+  // print of its own canvas went to the card's. Of the nine episodes of his note of Wed 23 Dec, 12:51, 39637 says of 109
+  // frames that 104 had them exposed)
+  const before = (D) => {
+    let card = false;
+    D.isGlActive = () => card;
+    D.draw = (o) => { D.kind = o.kind; D.sphereChart = o.sphereChart; card = !!o.motion; o.onGeneratorDraw(true, card); };
+  };
+  let covered = 0;
+  for (const print of PRINTS.filter(usesScrollLayout)) for (const chart of SPHERE_CHARTS) {
+    const turn = await ballOf(t, print, chart, before);
+    for (const w of [0, ...TURNS, 0]) {
+      const f = turn(w), at = `${print} on ${chart}, ${f.way.toFixed(1)} px a frame`;
+      if (f.covered) covered++;
+      // (where the print has no shutter, Draw as the ball turns in a map, its canvas is clear and the marks show through)
+      assert.deepEqual(f.told, !w ? ['sharp'] : f.covered ? ['exposed', 'hidden'] : ['exposed'], at);
+    }
+  }
+  assert.ok(covered > 60, `the print's canvas lay over the marks in ${covered} frames`);
+});
 
 test('euclid-draw invokes onGeneratorDraw across proj and riemann and honours skipRim / skipNames', (t) => {
   const prevPath = globalThis.Path2D;
