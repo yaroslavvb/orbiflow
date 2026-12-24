@@ -233,7 +233,7 @@ function hornLaw(nd, leaves, patterns, reaches) {
 
 /**
  * The cell twice over as a mesh (unfold-handle-mesh.js, foldMesh). A cusp's needle, and that of a mirror's corner at infinity, is cut off straight across where its horn
- * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off. It has fewer rings than
+ * ends. And a point of its rim is on its side to the last digit, so that the two leaves meet there: beside a needle the mesh has it a millionth off, and where it has two so, they are one. It has fewer rings than
  * Unfold's (it is cut finer where the figure asks for it: skin-smooth.js). `rows`: how many there are along each half of a handle's tube; `patterns`: hornLaw's.
  */
 export function cellMesh(W, needles, patterns, rows = 1) {
@@ -260,17 +260,22 @@ export function cellMesh(W, needles, patterns, rows = 1) {
     v.forEach((a, i) => { const b = v[(i + 1) % 3]; if (high[a] >= 0) out.push(a); if (high[a] * high[b] < 0) out.push(high[a] > 0 ? cut(a, b) : cut(b, a)); });
     for (let i = 2; i < out.length; i++) tri.push(out[0], out[i - 1], out[i]);
   }
-  for (const v of tri) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
+  const stands = [], one = [], placeOf = (v) => {
+    const u = uOf(v), [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
+    return a.d < 1e-5 * u[2] && a.d < 0.05 * b.d ? footOn(normals[a.s], u) : u;
+  }, whole = (v) => { while (one[v] !== v) v = one[v]; return v; };
+  for (const v of tri) if (!stands[v]) { stands[v] = placeOf(v); one[v] = v; }
+  tri.forEach((a, h) => { const b = tri[h % 3 === 2 ? h - 2 : h + 1], p = stands[a], q = stands[b]; if (Math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]) * p[2] * p[2] < 1e-5) one[Math.max(whole(a), whole(b))] = Math.min(whole(a), whole(b)); });
+  const left = [];
+  for (let t = 0; t < tri.length; t += 3) { const [a, b, c] = [whole(tri[t]), whole(tri[t + 1]), whole(tri[t + 2])]; if (a !== b && b !== c && c !== a) left.push(a, b, c); }
+  for (const v of left) if (to[v] === undefined) { to[v] = kept.length; kept.push(v); }
   const at = new Float64Array(3 * kept.length), X = new mesh.X.constructor(3 * kept.length), uv = new mesh.uv.constructor(2 * kept.length);
   kept.forEach((v, i) => {
-    let u = uOf(v);
-    const [a, b] = normals.map((n, s) => ({ s, d: Math.abs(form(u, n)) })).sort((x, y) => x.d - y.d);
-    if (a.d < 1e-5 * u[2] && a.d < 0.05 * b.d) u = footOn(normals[a.s], u);
-    const x = apply(W.A, u);
+    const u = stands[v], x = apply(W.A, u);
     if (piece[v]) x[0] = -x[0];
     at.set(u, 3 * i); X.set(x, 3 * i); uv[2 * i] = x[0] / (1 + x[2]); uv[2 * i + 1] = x[1] / (1 + x[2]);
   });
-  return { ...mesh, n: kept.length, X, U: at, uv, piece: mesh.piece.constructor.from(kept, (v) => piece[v]), tri: Uint32Array.from(tri, (v) => to[v]), ...(fade ? { fade: mesh.fade.constructor.from(kept, (v) => fade[v]) } : {}) };
+  return { ...mesh, n: kept.length, X, U: at, uv, piece: mesh.piece.constructor.from(kept, (v) => piece[v]), tri: Uint32Array.from(left, (v) => to[v]), ...(fade ? { fade: mesh.fade.constructor.from(kept, (v) => fade[v]) } : {}) };
 }
 
 /** The spikes of a ball, each with how far up it a point of the figure is: 0 at its foot, less outside, 1 at its tip (a cusp's: where its horn ends). */
