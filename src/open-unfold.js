@@ -56,16 +56,18 @@ const MOST = 40;
  * Do the copies of an open tile keep apart, as those of a pattern do? No middle of one lies nearer to another's than the tile's own middle lies to its border. A cut of his whose Length and Twist have been
  * pulled far draws the sheet that the closed shape is made of out in the pattern, ten and more from its middle, where a number has no digit left: three and four copies lay on one another there, and
  * some on no plane at all (ooo cut about a and b, half a turn round). Such a tile does not open here: the sheet of paper does (unfoldview.js).
+ * A few that stand twice are no harm. On oo with a Length of 7 two long ways to a copy at the very rim differ by more than the slack that knows them for one, and both lie where it is: 3 of its 325, 56 of
+ * the 545 of ××× with its Lengths at .05, where of the 700 of such a cut there are hundreds. Nor is a place that is a hundred-thousandth off the plane: that of ∗22∗ at 7, a thirtieth of a pixel.
  */
 function* keepApart({ plane, ring }, copies, rest) {
   const O = [0, 0, 1], n = ring.length, N = copies.count, at = new Float64Array(3 * N);
-  let room = Infinity;
+  let room = Infinity, twice = 0;
   ring.forEach((p, i) => { const q = ring[(i + 1) % n]; for (let k = 0; k < 8; k++) room = Math.min(room, plane.dist(O, plane.unit(p.map((v, c) => v + (k / 8) * (q[c] - v))))); });
   const least = Math.cosh(room);
   for (let i = 0; i < N; i++) {
     const g = copies.at(i, 1), [x, y, z] = [g[2], g[5], g[8]];
-    if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < 0.01 * z)) return false;
-    for (let j = 0; j < 3 * i; j += 3) if (!(z * at[j + 2] - x * at[j] - y * at[j + 1] > least)) return false;
+    if (!(z > 0.999 && Math.abs(z * z - x * x - y * y - 1) < 0.01 * z + 1e-4 * z * z)) return false;
+    for (let j = 0; j < 3 * i; j += 3) if (!(z * at[j + 2] - x * at[j] - y * at[j + 1] > least) && ++twice > N / 8) return false;
     at[3 * i] = x; at[3 * i + 1] = y; at[3 * i + 2] = z;
     if (!(i & 63)) yield* rest();
   }

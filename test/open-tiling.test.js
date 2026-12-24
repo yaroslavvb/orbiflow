@@ -3,7 +3,7 @@
 // own: what was held of those (test/double-copies.test.js, handle-shape.test.js, printed-unfold.test.js) is held here of surfaces of every kind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, refresh } from '../src/model.js';
+import { cutsOf, makeModel, refresh, setLen, setTw, settle } from '../src/model.js';
 import { I3, apply, det, mul } from '../src/three-planes.js';
 import { matDiff, rot, tx } from '../src/hyp.js';
 import { tilesNear } from '../src/tile-walk.js';
@@ -157,8 +157,9 @@ test('the picture draws back for them in one even pull, and has room for each by
 test('at the ends of its sliders a surface has an opening whose numbers a card can hold, or none', () => {
   for (const [len, tw, none] of [[0.05, -0.45, false], [7, 0.49, false], [12.5, 0.49, true]]) {
     const model = makeModel('oo'), say = console.error;
-    for (const c of Object.values(model.st.cuts)) Object.assign(c, { len, tw });
-    refresh(model);
+    // (as the page sets them: the place of the surface that is looked at stays near. Set behind its back, it lies so far out that the copies come to stand hundreds of times on one another, and there is none)
+    for (const { id } of cutsOf(model)) { setLen(model, id, len); setTw(model, id, tw); }
+    settle(model);
     console.error = () => {};
     try { while (makeSome(model, Infinity)); } finally { console.error = say; }
     const o = openOf(model);
