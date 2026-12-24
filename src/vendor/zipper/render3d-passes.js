@@ -5,7 +5,7 @@ import { SURFACE_GHOST, MOTIF_FILL_3D } from '../folding/palette.js';
 import { createPassPrograms } from '../../fluid-pass-gl.js';
 import { FOV_Y } from './render3d-camera.js';
 import {
-  SURF_VS, DEPTH_VS, DEPTH_FS, FULL_VS, EXPOSE_ADD_FS, EXPOSE_OUT_FS, SURF_FS, LINE_VS, LINE_FS, MARK_VS, MARK_FS,
+  SURF_VS, DEPTH_VS, DEPTH_FS, FULL_VS, EXPOSE_ADD_FS, EXPOSE_OUT_FS, SURF_FS, LINE_VS, LINE_FS, MARK_VS, MARK_FS, withCuts,
 } from './render3d-shaders.js';
 import { LINE_STRIDE, MARKER_STRIDE } from './render3d-lines.js';
 import { accumulateNormals, roundNormals, sortTriangles, probeSheets } from './render3d-mesh.js';
@@ -31,9 +31,10 @@ export function createPasses(pane, { fast }) {
     expo.float = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     pane.aniso = an && anMax > 1 ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(MAX_ANISO, anMax)] : null;
     const made = (list) => createPassPrograms(gl, list.map(([vs, fs]) => [vs, fs, { label: 'render3d' }]));
+    const sheet = [[SURF_VS, SURF_FS], [DEPTH_VS, DEPTH_FS]];
     card = {
       stencil, maxTex,
-      scene: made([[SURF_VS, SURF_FS], [DEPTH_VS, DEPTH_FS], [LINE_VS, LINE_FS], [MARK_VS, MARK_FS], ...(stencil ? [[FULL_VS, DEPTH_FS]] : [])]),
+      scene: made([...(pane.cuts ? sheet.map(withCuts) : sheet), [LINE_VS, LINE_FS], [MARK_VS, MARK_FS], ...(stencil ? [[FULL_VS, DEPTH_FS]] : [])]),
       shutter: made([[FULL_VS, EXPOSE_ADD_FS], [FULL_VS, EXPOSE_OUT_FS]]),
     };
   }
@@ -238,6 +239,7 @@ export function createPasses(pane, { fast }) {
     const { G } = pane;
     gl.useProgram(G.depthP.prog);
     gl.uniformMatrix4fv(G.depthP.u.uProj, false, Mc.proj); gl.uniformMatrix4fv(G.depthP.u.uView, false, Mc.view);
+    if (pane.cuts) gl.uniform4fv(G.depthP.u['uCut[0]'], pane.cuts);
     gl.disable(gl.BLEND); gl.colorMask(false, false, false, false);
     if (three) {
       // F: which way the FARTHEST sheet faces, into stencil bit 7. (The last fragment to pass GREATER is the
@@ -303,6 +305,7 @@ export function createPasses(pane, { fast }) {
     const u = G.surfP.u;
     gl.useProgram(G.surfP.prog);
     gl.uniformMatrix4fv(u.uProj, false, Mc.proj); gl.uniformMatrix4fv(u.uView, false, Mc.view);
+    if (pane.cuts) gl.uniform4fv(u['uCut[0]'], pane.cuts);
     if (!fr.materialBound) {
       bindMaterial(u, fr.pr, fr.sdfTex);
       fr.materialBound = true;

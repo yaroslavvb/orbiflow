@@ -343,5 +343,7 @@ export const FILES = [
   'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
   'fluid/black-stays-black-under-a-fast-scroll.mjs',
+  'unfold/zip-landing.mjs',
+  'unfold/zip-corners.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

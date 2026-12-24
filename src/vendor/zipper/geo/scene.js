@@ -9,21 +9,24 @@
 //   const { positions, indices, round } = S.finish();   // first full update, boundary welds applied; round: what stands on a ball
 //   S.update()  -> positions                        // every animation frame
 //   S.lines()   -> line specs for R.setLines        // built from the CURRENT positions, so rims ride the mesh
+//   S.cuts()    -> the round holes for R.setCuts      // what is cut into the mesh, wherever its cells are
 //
 // Conventions (the renderer's): a triangle's FRONT is the side from which it is counter-clockwise. Cells are wound
 // so the front is the outside of the body (the top of the flat patch). A tube half is wound to continue the cell it
 // grows from; on a cross-handle the two halves therefore meet front to back, which is the whole point.
 
-import { TAU, mod, cross, sub, norm, dot, scale, addScaled, len, smoother } from './vec.js';
+import { TAU, mod, cross, norm, dot, addScaled, smoother } from './vec.js';
 
 export class Scene {
   constructor() {
     this.count = 0;
     this.tris = [];
     this.updaters = [];
+    this.standing = [];         // the update functions of what stands still (still)
     this.lineFns = [];
     this.markerFns = [];
     this.coneFns = [];
+    this.cutFns = [];
     this.weldRings = [];        // vertex indices to weld by position after the first update
     this.balls = [];            // { from, to, c }: the vertices that stay on a ball, and its middle (onBall)
     this.positions = null;
@@ -33,15 +36,19 @@ export class Scene {
   tri(a, b, c) { this.tris.push(a, b, c); }
   quad(a, b, c, d) { this.tris.push(a, b, c, a, c, d); }
   onUpdate(fn) { this.updaters.push(fn); }
+  /** All that has been put in so far stands still: it is worked out once, and not at every update. */
+  still() { this.standing.push(...this.updaters.splice(0)); }
   addLines(fn) { this.lineFns.push(fn); }
   addMarkers(fn) { this.markerFns.push(fn); }
   addConeMarks(fn) { this.coneFns.push(fn); }
+  addCut(fn) { this.cutFns.push(fn); }
   weld(indices) { for (const i of indices) this.weldRings.push(i); }
   /** The vertices from .. to - 1 stay on the ball about c whatever moves: they are shaded as the ball is (render3d-mesh.js, roundNormals). */
   onBall(from, to, c) { this.balls.push({ from, to, c }); }
 
   finish() {
     this.positions = new Float32Array(3 * this.count);
+    for (const fn of this.standing) fn(this.positions);
     this.update();
     const idx = Uint32Array.from(this.tris);
     if (this.weldRings.length) {
@@ -76,6 +83,7 @@ export class Scene {
   lines() { return this.said(this.lineFns); }
   markers() { return this.said(this.markerFns); }
   coneMarks() { return this.said(this.coneFns); }
+  cuts() { return this.said(this.cutFns); }
   /** What such functions say of the scene as it stands: each gives one thing, an array of them, or nothing. */
   said(fns) { const out = []; for (const fn of fns) { const r = fn(this); if (Array.isArray(r)) out.push(...r); else if (r) out.push(r); } return out; }
 }
@@ -155,37 +163,18 @@ function tubeStations(curve, { from, meet, f, rt }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// HALF A TUBE, growing from a hole rim along a centre line. Two halves meet at the arc length `meet`: the zip.
-//   curve     bezier; W the unit normal of the plane it lies in (ring angle psi runs from U = W x T toward W)
-//   rt, f     tube radius and the radius of the fillet where the tube flares into the sheet (hole radius = rt + f)
-//   from      'A': grows from arc length 0 up to `meet`; 'B': from curve.length down to `meet`
-//   foot(c)   vertex index of the hole rim under column c (the cell's rim sample that ring angle 2 pi c / n lands on)
-//   grow()    0 .. 1, how far the half has grown
-//   orient    +1: front = (d/dpsi) x (d/dring); -1 the other side. Chosen by the caller to continue the cell.
-//   end       optional (c) -> { psi, back }: at the meeting end column c sits at ring angle psi (instead of 2 pi c / n)
-//             and stops `back` short of the meeting point. That leaves an eyelet where part of a rim is not zipped
-//             (the gaping case, Figure 8.9); the columns turn and shorten gradually along the tube.
-//   site      the site of the hole (sites.js). The fillet is a quarter circle standing on a FLAT sheet; on a ball the
-//             sheet falls away under it (by 0.026 at a handle's hole on the unit ball, a third of the fillet), and the
-//             tube met the ball in a ridge. So near the foot every point is moved by what the site's chart does to the
-//             flat sheet under it (its sag), in full up the fillet and fading out over two tube radii above it: the
-//             fillet then meets the ball tangentially along the hole's rim, and the arch above is as it was.
-// Rings: tubeStations above (how many follows from the bend of the centre line; fixed for the tube's life, so a zip
-// only moves vertices).
-export function addTubeHalf(scene, { curve, W, rt, f, n, from, meet, foot, grow, orient, end, site }) {
-  const L = curve.length, s0 = from === 'A' ? 0 : L, span = from === 'A' ? meet : meet - L, half = Math.abs(span);
-  const w = tubeStations(curve, { from, meet, f, rt }), m = w.length - 1;
-  const base = scene.alloc(m * n);
-  const idx = (k, c) => (k === 0 ? foot(mod(c, n)) : base + (k - 1) * n + mod(c, n));
-  for (let k = 0; k < m; k++) for (let c = 0; c < n; c++) {
-    const a = idx(k, c), b = idx(k, c + 1), d = idx(k + 1, c + 1), e = idx(k + 1, c);
-    if (orient > 0) { scene.tri(a, b, d); scene.tri(a, d, e); } else { scene.tri(a, d, b); scene.tri(a, e, d); }
-  }
+// THE WALL OF A TUBE HALF, a ring at a time: what addTubeHalf's rings are made of, and what the chart of a handle asks
+// one point at a time (charts.js). The numbers are addTubeHalf's.
+//   ring(s)               what the points at the arc length s of the centre line have in common
+//   put(ring, c, s, P, q) the point of that ring at the angle whose cosine is c and whose sine is s, into P[q .. q + 2]
+//   site   the site of the hole (sites.js). The fillet is a quarter circle standing on a FLAT sheet; on a ball the
+//          sheet falls away under it (by 0.026 at a handle's hole on the unit ball, a third of the fillet), and the
+//          tube met the ball in a ridge. So near the foot every point is moved by what the site's chart does to the
+//          flat sheet under it (its sag), in full up the fillet and fading out over two tube radii above it: the
+//          fillet then meets the ball tangentially along the hole's rim, and the arch above is as it was.
+export function tubeWall({ curve, W, rt, f, from, meet, site }) {
+  const L = curve.length, s0 = from === 'A' ? 0 : L, half = from === 'A' ? meet : L - meet;
   const flare = (z) => (z < f ? f - Math.sqrt(Math.max(0, f * f - (f - z) * (f - z))) : 0);
-  const ends = end ? Array.from({ length: n }, (_, c) => { const e = end(c), p0 = (TAU * c) / n; let d = e.psi - p0; d -= TAU * Math.round(d / TAU); return { d, back: e.back || 0 }; }) : null;
-  const dirSign = span >= 0 ? 1 : -1;
-  const cosC = new Float64Array(n), sinC = new Float64Array(n);
-  for (let c = 0; c < n; c++) { cosC[c] = Math.cos((TAU * c) / n); sinC[c] = Math.sin((TAU * c) / n); }
   // the foot on the ball: how far up the correction reaches, and the site's frame
   const fade = Math.min(2 * rt, 0.6 * (half - f)), reach = f + fade, { origin: O, e1: E1, e2: E2, n: N, R: SR } = site;
   // the foot's correction of the point just written at P[q], which lies at arc length sig from the foot: it moves by
@@ -198,28 +187,43 @@ export function addTubeHalf(scene, { curve, W, rt, f, n, from, meet, foot, grow,
     const rho = Math.hypot(x, y), a = rho / SR, h = b * SR * (Math.cos(a) - 1), r = b * (rho > 1e-12 ? (SR * Math.sin(a)) / rho - 1 : 0);
     P[q] += h * N[0] + r * (x * E1[0] + y * E2[0]); P[q + 1] += h * N[1] + r * (x * E1[1] + y * E2[1]); P[q + 2] += h * N[2] + r * (x * E1[2] + y * E2[2]);
   };
+  return {
+    ring(s) { const { p, t } = curve.at(s); return { p, U: cross(W, t), rho: rt + flare(s) + flare(L - s), sig: Math.abs(s - s0) }; },
+    put({ p, U, rho, sig }, c, s, P, q) {
+      const cu = rho * c, cw = rho * s;
+      P[q] = p[0] + cu * U[0] + cw * W[0]; P[q + 1] = p[1] + cu * U[1] + cw * W[1]; P[q + 2] = p[2] + cu * U[2] + cw * W[2];
+      if (sig < reach) toSheet(P, q, sig);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// HALF A TUBE, growing from a hole rim along a centre line. Two halves meet at the arc length `meet`: the zip.
+//   curve     bezier; W the unit normal of the plane it lies in (ring angle psi runs from U = W x T toward W)
+//   rt, f     tube radius and the radius of the fillet where the tube flares into the sheet (hole radius = rt + f)
+//   from      'A': grows from arc length 0 up to `meet`; 'B': from curve.length down to `meet`
+//   foot(c)   vertex index of the hole rim under column c (the cell's rim sample that ring angle 2 pi c / n lands on)
+//   grow()    0 .. 1, how far the half has grown
+//   orient    +1: front = (d/dpsi) x (d/dring); -1 the other side. Chosen by the caller to continue the cell.
+//   site      the site of the hole, which the foot is fitted to (tubeWall)
+// Rings: tubeStations above (how many follows from the bend of the centre line; fixed for the tube's life, so a zip
+// only moves vertices).
+export function addTubeHalf(scene, { curve, W, rt, f, n, from, meet, foot, grow, orient, site }) {
+  const L = curve.length, s0 = from === 'A' ? 0 : L, span = from === 'A' ? meet : meet - L;
+  const w = tubeStations(curve, { from, meet, f, rt }), m = w.length - 1, wall = tubeWall({ curve, W, rt, f, from, meet, site });
+  const base = scene.alloc(m * n);
+  const idx = (k, c) => (k === 0 ? foot(mod(c, n)) : base + (k - 1) * n + mod(c, n));
+  for (let k = 0; k < m; k++) for (let c = 0; c < n; c++) {
+    const a = idx(k, c), b = idx(k, c + 1), d = idx(k + 1, c + 1), e = idx(k + 1, c);
+    if (orient > 0) { scene.tri(a, b, d); scene.tri(a, d, e); } else { scene.tri(a, d, b); scene.tri(a, e, d); }
+  }
+  const cosC = new Float64Array(n), sinC = new Float64Array(n);
+  for (let c = 0; c < n; c++) { cosC[c] = Math.cos((TAU * c) / n); sinC[c] = Math.sin((TAU * c) / n); }
   scene.onUpdate((P) => {
     const g = Math.min(1, Math.max(0, grow()));
     for (let k = 1; k <= m; k++) {
-      const sk = s0 + span * g * w[k], along = w[k] * w[k];
-      if (!ends) {
-        // one frame for the whole ring
-        const { p, t } = curve.at(sk), U = cross(W, t), rho = rt + flare(sk) + flare(L - sk), sig = Math.abs(sk - s0), fix = sig < reach;
-        for (let c = 0; c < n; c++) {
-          const cu = rho * cosC[c], cw = rho * sinC[c], q = 3 * idx(k, c);
-          P[q] = p[0] + cu * U[0] + cw * W[0]; P[q + 1] = p[1] + cu * U[1] + cw * W[1]; P[q + 2] = p[2] + cu * U[2] + cw * W[2];
-          if (fix) toSheet(P, q, sig);
-        }
-        continue;
-      }
-      for (let c = 0; c < n; c++) {
-        const s = sk - dirSign * ends[c].back * along * along * g, psi = (TAU * c) / n + ends[c].d * along;
-        const { p, t } = curve.at(s), U = cross(W, t), rho = rt + flare(s) + flare(L - s);
-        const cu = rho * Math.cos(psi), cw = rho * Math.sin(psi), q = 3 * idx(k, c);
-        P[q] = p[0] + cu * U[0] + cw * W[0]; P[q + 1] = p[1] + cu * U[1] + cw * W[1]; P[q + 2] = p[2] + cu * U[2] + cw * W[2];
-        const sig = Math.abs(s - s0);
-        if (sig < reach) toSheet(P, q, sig);
-      }
+      const ring = wall.ring(s0 + span * g * w[k]);
+      for (let c = 0; c < n; c++) wall.put(ring, cosC[c], sinC[c], P, 3 * idx(k, c));
     }
   });
   return { end: (c) => idx(m, c) };
@@ -232,19 +236,18 @@ export function addTubeHalf(scene, { curve, W, rt, f, n, from, meet, foot, grow,
 //   shut  (e = 1):  radius rc t, height (1 - t^2)^2 (H + k cos 2 theta)     the cross-cap: the rim lies on the vertical
 //                   segment from H - k to H + k, each point of it met by FOUR rim points (two zipped pairs, crossing)
 // In between the two are blended; the surface is a graph over the sheet until the last instant, when it meets itself.
-export function addCrosscap(scene, { site, rc, rh, H, k, n, rim, progress, axis }) {
+/** The point (t, th) of that surface, shut so far (e: 0 .. 1), into P[q .. q + 2]; `cap`: { site, rc, rh, H, k, axis }. */
+export function putOnCap({ site, rc, rh, H, k, axis }, t, th, e, P, q) {
+  const rad = (1 - e) * (rh + (rc - rh) * t) + e * rc * t;
+  site.toWorld(rad * Math.cos(th), rad * Math.sin(th), e * Math.pow(1 - t * t, 1.6) * (H + k * crossProfile(th - axis)), P, q);
+}
+export function addCrosscap(scene, { cap, n, rim, progress }) {
   const m = 14, base = scene.alloc(m * n);
   const idx = (i, j) => (i === m ? rim(mod(j, n)) : base + i * n + mod(j, n));
   for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) scene.quad(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1));
   scene.onUpdate((P) => {
     const e = Math.min(1, Math.max(0, progress()));
-    for (let i = 0; i < m; i++) {
-      const t = i / m, g = Math.pow(1 - t * t, 1.6), rad = (1 - e) * (rh + (rc - rh) * t) + e * rc * t;
-      for (let j = 0; j < n; j++) {
-        const th = (TAU * j) / n;
-        site.toWorld(rad * Math.cos(th), rad * Math.sin(th), e * g * (H + k * crossProfile(th - axis)), P, 3 * idx(i, j));
-      }
-    }
+    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) putOnCap(cap, i / m, (TAU * j) / n, e, P, 3 * idx(i, j));
   });
   return { seam: (j) => idx(0, j) };
 }
@@ -278,19 +281,4 @@ export function ringCentre(scene, ring, n) {
 export function arrowHead(p, t, side, size) {
   const s = norm(side), back = addScaled(p, t, -0.45 * size);
   return Float32Array.from([...addScaled(back, s, 0.5 * size), ...addScaled(p, t, 0.55 * size), ...addScaled(back, s, -0.5 * size)]);
-}
-
-/**
- * An arrowhead on the ring at sample cm, pointing along the ring (sense +1: toward larger c). Its two barbs lie in
- * the plane of the ring's tangent and of `side`, the direction from the ring's centroid to the sample.
- * Returns null where the ring has collapsed (a zipped rim has no room for an arrow).
- */
-export function chevron(scene, ring, n, cm, sense, size) {
-  const p = scene.point(ring(mod(cm, n))), a = scene.point(ring(mod(cm - 1, n))), b = scene.point(ring(mod(cm + 1, n)));
-  let t = sub(b, a);
-  if (len(t) < 1e-6) return null;
-  t = scale(norm(t), sense);
-  let side = sub(p, ringCentre(scene, ring, n));
-  side = sub(side, scale(t, dot(side, t)));
-  return len(side) < 0.25 * size ? null : arrowHead(p, t, side, size);
 }

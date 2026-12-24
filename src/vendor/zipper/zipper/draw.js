@@ -8,6 +8,9 @@ import { mod, sub, scale, norm, dot, len } from '../geo/vec.js';
 import { ringCentre, arrowHead } from '../geo/scene.js';
 import { LINE_W } from '../geo/features.js';
 
+/** How wide the line of the pair is that is zipped next. */
+export const BOLD_W = LINE_W + 2.2;
+
 export function fracPoint(scene, ring, n, f) {
   const x = mod(f, 1) * n, j = Math.floor(x), w = x - j;
   const a = scene.point(ring(j % n));
@@ -25,7 +28,7 @@ export function arcPoints(scene, ring, n, f0, f1) {
   return Float32Array.from(pts);
 }
 
-/** An arrowhead at fraction f pointing along the ring (sense +1: toward larger fractions), whose middle is `centre`. Null where there is no room. */
+/** An arrowhead at fraction f pointing along the ring (sense +1: toward larger fractions), whose middle is `centre`: of that size, or smaller on a small ring. Null where there is no room. */
 function arrowAt(scene, ring, n, f, sense, size, centre) {
   const p = fracPoint(scene, ring, n, f), a = fracPoint(scene, ring, n, f - 0.6 / n), b = fracPoint(scene, ring, n, f + 0.6 / n);
   let t = sub(b, a);
@@ -33,24 +36,27 @@ function arrowAt(scene, ring, n, f, sense, size, centre) {
   t = scale(norm(t), sense);
   let side = sub(p, centre);
   side = sub(side, scale(t, dot(side, t)));
-  return len(side) < 1e-6 ? null : arrowHead(p, t, side, size);
+  return len(side) < 1e-6 ? null : arrowHead(p, t, side, Math.min(size, 0.75 * len(side)));
 }
 
+/** `edges` evenly on the stretch f0 .. f1 of a ring; color(e): the colour of an edge. */
+export const laid = (edges, f0, f1, color) => edges.map((e, k) => ({ id: e.id, s: e.s, f0: f0 + ((f1 - f0) * k) / edges.length, f1: f0 + ((f1 - f0) * (k + 1)) / edges.length, color: color(e) }));
+
+const longOf = (p) => { let l = 0; for (let i = 3; i < p.length; i += 3) l += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]); return l; };
 /**
- * Lines for a word laid round a ring.
+ * Lines for a word laid round a ring. An edge's own line says whose it is (edge: its id); its arrowhead's does not.
  *   edges   [{ id, s, f0, f1, color }]: s = +1 the arrow runs toward larger fractions, -1 the other way, 0 a free edge
- *   opts    { size, hot() -> id | null, arrows() }: the arrowheads' size, the zip drawn bolder, how much of the arrowheads is there
+ *   opts    { size, hot() -> id | null, heat(), arrows() }: the arrowheads' size, smaller on a short edge; the zip drawn bolder, and how
+ *           much bolder (0 .. 1); how much of the arrowheads is there
  */
-export function wordLines(scene, ring, n, edges, { size, hot = null, arrows = null }) {
-  const out = [], centre = ringCentre(scene, ring, n), h = hot ? hot() : null, aa = arrows ? arrows() : 1;
+export function wordLines(scene, ring, n, edges, { size, hot = null, heat = null, arrows = null }) {
+  const out = [], centre = ringCentre(scene, ring, n), h = hot ? hot() : null, bold = heat ? heat() : 1, aa = arrows ? arrows() : 1;
   for (const e of edges) {
     if (!(e.f1 - e.f0 > 1e-4)) continue;
-    const isHot = h !== null && e.id === h;
-    const w = e.s ? (isHot ? LINE_W + 2.2 : LINE_W) : LINE_W - 0.6;
-    out.push({ points: arcPoints(scene, ring, n, e.f0, e.f1), color: e.color, width: w, alpha: 1, xray: 0.4 });
+    const more = h !== null && e.id === h ? bold : 0, w = e.s ? LINE_W + (BOLD_W - LINE_W) * more : LINE_W - 0.6, points = arcPoints(scene, ring, n, e.f0, e.f1);
+    out.push({ edge: e.id, points, color: e.color, width: w, alpha: 1, xray: 0.4 });
     if (e.s && aa > 0.01) {
-      const span = (e.f1 - e.f0) * n;                       // in samples: a short arc gets a smaller arrowhead
-      const ch = arrowAt(scene, ring, n, (e.f0 + e.f1) / 2, e.s, Math.min(size, 0.02 + 0.028 * span) * (isHot ? 1.25 : 1), centre);
+      const ch = arrowAt(scene, ring, n, (e.f0 + e.f1) / 2, e.s, Math.min(size, 0.02 + 0.5 * longOf(points)) * (1 + 0.25 * more), centre);
       if (ch) out.push({ points: ch, color: e.color, width: w + 0.4, alpha: aa, xray: 0.4 });
     }
   }
