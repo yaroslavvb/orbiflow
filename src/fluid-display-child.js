@@ -16,7 +16,11 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
  * (warmStep, fluid-zoom-runtime.js). `asked`: the picture wants the window now. (Without asyncCompile it is made at once.)
  */
 function makeOn(ctx, z, asked) {
-  if (z && !z.isReady()) { if (ctx.asyncCompile) z.warmStep(1, asked); else z.pollReady(); }
+  if (z && !z.isReady()) {
+    if (ctx.asyncCompile) z.warmStep(1, asked); else z.pollReady();
+    // (a picture that it made was emptied through a viewport of its own size: the piece's next pass sets the viewport again)
+    ctx.setVp(0, 0);
+  }
   return z;
 }
 
