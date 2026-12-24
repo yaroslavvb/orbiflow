@@ -52,7 +52,8 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
    *  where so many have no room one under another two columns have, each view with its name and a finger's height as
    *  before, and the strip comes after that. Two columns too where the page would slide up by more than half the key for
    *  one: the key goes up with it, "3D globe" came to stand under the finger, and a second tap, or a hold after a tap,
-   *  chose the globe (∗532 on his Pixel 10, by 57 px; four views in Spacesheep's frame, by 61). */
+   *  chose the globe (∗532 on his Pixel 10, by 57 px; four views in Spacesheep's frame, by 61). A phone of 320 px has no
+   *  room for two names side by side: there it stays one column. */
   function chooseForm() {
     note.removeAttribute('data-form'); note.removeAttribute('data-drop'); note.removeAttribute('data-cols');
     formAt = flip(); formCould = hasStrip();
@@ -66,7 +67,8 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
     // (the prints' list is a drawer over this one in the page, and may be on its way out yet: its room is not counted)
     const prints = document.getElementById('print-menu'), room = getComputedStyle(prints).position === 'static' ? prints.getBoundingClientRect().height : 0;
     const over = (slid) => note.getBoundingClientRect().bottom - room - slid + 6 > window.innerHeight - footOf(document);
-    if (note.querySelectorAll('.views-row').length > 3 && over(Math.min(top, key.offsetHeight / 2))) note.dataset.cols = '2';
+    const names = [...note.querySelectorAll('.views-name')], cut = () => names.some((n) => n.scrollWidth > n.clientWidth);
+    if (names.length > 3 && over(Math.min(top, key.offsetHeight / 2))) { note.dataset.cols = '2'; if (cut()) note.removeAttribute('data-cols'); }
     if (over(top)) { note.removeAttribute('data-form'); note.removeAttribute('data-cols'); }
   }
 
