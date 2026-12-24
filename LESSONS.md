@@ -364,6 +364,13 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   at that screen's size.
 - **Say in the first line what was not tried.** Principle 11 has why.
 - A check of a colour names the ground it means: `orbiflow.shot()` lays the pane on white in both themes, and a check that looked for the theme's ground passed on a page that was all ground. It was seen because the check was run on main first.
+- **A check that takes any ink passes with the thing gone.** From 17 to 23 Dec 2026 the generators' marks over a ball that turned
+  under the Clocks lay on a canvas that the Clocks' own covered, until he said that they disappear. Three things had
+  said that all was well. The browser section on those marks asked for ink in the picture, and the scrolls have ink. The
+  marks' painter told the meter "drawn, exposed", which they were. And the sweep of 108 views that had looked at that very
+  canvas was a tool in no gate: the commit that hid the marks does not name it among its checks, and three days later it
+  was deleted as dead code. Ask for the light that the thing adds, the same motion with it and without
+  (`tools/check/helpers/marks-light.mjs`), and give a sweep its place among the sections.
 
 ## 3. Measuring motion
 

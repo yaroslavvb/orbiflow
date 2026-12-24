@@ -1,5 +1,5 @@
 import { section, errors, ok } from '../harness.mjs';
-import { stepped } from '../helpers/stepped.mjs';
+import { marksLight, marksSay, marksStay, steppedForMarks } from '../helpers/marks-light.mjs';
 
 section('his note of Sat 12 Dec 2026 on Scrolls 30 fps in laptop Safari and bounded marks overlay (n-1212-195231)', async () => {
   const err0 = errors.length;
@@ -7,6 +7,8 @@ section('his note of Sat 12 Dec 2026 on Scrolls 30 fps in laptop Safari and boun
   // Sweep spherical Scrolls and Clocks with generator marks on (marks=1) at laptop HiDPI (1705x1082 @ 2x = 3410x2164):
   // verify the bounded/downsampled sphere overlay composites cleanly into the shutter with no double sharp ghost on #c2,
   // visible blurred marks inside the sphere, 0 fidelity pops, and 0 WebGL/page errors.
+  // (visible: the marks add to a moving picture about the light that they add at rest. Until Thu 24 Dec 2026 this took any ink
+  // in the picture for theirs, the scrolls' own, and passed for six days on a build that hid them: marks-light.mjs)
   const cases = [
     ['*532 Scrolls globe dark (marks=1)', 'k=*532&print=scrolls&marks=1&v=-0.1662525_-0.8014687_0.552114_0.1586761&z=0.92&eye=2.855_-0.429_1_-2.475&rate=8'],
     ['*532 Scrolls globe light (marks=1)', 'k=*532&print=scrolls&marks=1&v=-0.1662525_-0.8014687_0.552114_0.1586761&z=0.92&eye=2.855_-0.429_1_-2.475&rate=8&theme=light'],
@@ -18,7 +20,7 @@ section('his note of Sat 12 Dec 2026 on Scrolls 30 fps in laptop Safari and boun
 
   const bad = [];
   for (const [label, hash] of cases) {
-    const { ctx, page } = await stepped(hash, 'laptop');
+    const { ctx, page } = await steppedForMarks(hash, 'laptop');
     const res = await page.evaluate(async () => {
       const f = window.orbiflow, S = window.__step;
       const c2 = document.getElementById('c2');
@@ -60,9 +62,11 @@ section('his note of Sat 12 Dec 2026 on Scrolls 30 fps in laptop Safari and boun
         copyPops: cl.pops,
       };
     });
+    // (the pops of the whole swipe are not asked for: the Scrolls count one of their own in it, the marks on or off)
+    const marks = { ...(await marksLight(page, hash.replace('&marks=1', ''), 'wheel')), pops: [] };
     await ctx.close();
-    if (!(res.shutter === 'own' && res.mesh && res.marksInTex && res.c2AlphaMax === 0 && res.ink > 0.01 && res.pops === 0 && res.copyPops === 0)) {
-      bad.push(`${label}: ${JSON.stringify(res)}`);
+    if (!(res.shutter === 'own' && res.mesh && res.marksInTex && res.c2AlphaMax === 0 && res.ink > 0.01 && res.pops === 0 && res.copyPops === 0 && marksStay(marks))) {
+      bad.push(`${marksSay(label, marks)}: ${JSON.stringify(res)}`);
     }
   }
 
