@@ -301,7 +301,7 @@ export function createTileSheets() {
   let counts = new Int32Array(0), starts = new Int32Array(0), goes = new Int16Array(0), drawn = null;
   // (mergeLevels: of each level of a kind that has copies, which it is, how many copies up to it, the least they all cost, and the first that goes with it)
   const at = new Int32Array(LEVELS), upTo = new Int32Array(LEVELS), least = new Float64Array(LEVELS), from = new Int32Array(LEVELS);
-  const listed = { n: 0, kind: new Int32Array(0), place: new Float64Array(0) }, one = new Float64Array(9), means = new WeakMap();
+  const one = new Float64Array(9), means = new WeakMap();
   const told = { tiles: 0, draws: 0, corners: 0 }, ink = new Float32Array(3 * SHEET_INKS), looks = new Float32Array(4 * SHEET_LOOKS);
 
   function free({ gl, cards }) {
@@ -320,19 +320,22 @@ export function createTileSheets() {
     layers.trim(key);
     return whole ? layer : null;
   }
-  /** The frame's list as numbers: of what kind each copy is (-1: of none that has a sheet), and where it stands. One that is kept so (stars-kept.js, Stars) as it is; and one of tiles copied. */
-  function listOf(frame, tiles, kinds) {
-    if (tiles.place) return tiles;
-    const { collar, model } = frame, back = collar.byPar | 0, C = model && model.geo ? model.geo.C : null, n = tiles.length;
-    if (listed.kind.length < n) { listed.kind = new Int32Array(2 * n); listed.place = new Float64Array(18 * n); }
-    for (let i = 0; i < n; i++) {
-      // (a tile that comes without the frame at its middle: a scene that was not walked by the tiler)
-      const t = tiles[i], k = t && t.y >= 0 ? (back && t.par ? t.y + back : t.y) : -1, T = k >= 0 && k < kinds ? t.Mc || (t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null) : null;
-      listed.kind[i] = T ? k : -1;
-      if (T) for (let c = 0; c < 9; c++) listed.place[9 * i + c] = T[c];
+  /**
+   * The frame's list as the painter goes over it, twice: how many copies it has, which sheet copy i has (`of`: by its kind; -1 for none), and where it
+   * stands. A list of tiles; or one of stars, which are kept as numbers (stars-kept.js, Stars).
+   */
+  function listOf({ collar, model }, tiles, of) {
+    if (tiles.place) {
+      const { n, kind, place } = tiles;
+      return { n, sheetAt: (i) => of[kind[i]], frameAt: (i) => { for (let c = 0, o = 9 * i; c < 9; c++) one[c] = place[o + c]; return one; } };
     }
-    listed.n = n;
-    return listed;
+    // (a tile that comes without the frame at its middle: a scene that was not walked by the tiler)
+    const back = collar.byPar | 0, C = model && model.geo ? model.geo.C : null, made = [], held = (t, i) => made[i] || (made[i] = t.M && C && C[t.y] ? mul(t.M, C[t.y]) : null);
+    return {
+      n: tiles.length,
+      sheetAt: (i) => { const t = tiles[i], k = !t || t.y < 0 ? -1 : back && t.par ? t.y + back : t.y; return k >= 0 && k < of.length ? of[k] : -1; },
+      frameAt: (i) => tiles[i].Mc || held(tiles[i], i),
+    };
   }
 
   /** A sheet at one fineness, on the card. */
@@ -371,7 +374,7 @@ export function createTileSheets() {
 
   /** Every copy in sight is put in its group, by its kind and by how fine it is wanted: how many are drawn. */
   function sortCopies(frame, layer, list) {
-    const { fboDpr } = frame, { sheets, of, cards, top } = layer, kinds = sheets.length, picture = pictureOf(frame), { kind, place } = list;
+    const { fboDpr } = frame, { sheets, cards, top } = layer, kinds = sheets.length, picture = pictureOf(frame);
     if (group.length < list.n) group = new Int16Array(2 * list.n);
     if (counts.length !== kinds * LEVELS) { counts = new Int32Array(kinds * LEVELS); starts = new Int32Array(kinds * LEVELS); goes = new Int16Array(kinds * LEVELS); }
     counts.fill(0);
@@ -379,11 +382,8 @@ export function createTileSheets() {
     for (let k = 0; k < kinds; k++) top[k] = Math.max(top[k], sheetLevelFor(sheets[k], mostOf(picture, sheets[k]) * fboDpr));
     let n = 0;
     for (let i = 0; i < list.n; i++) {
-      const k = kind[i] < 0 ? -1 : of[kind[i]];
+      const k = list.sheetAt(i), T = k < 0 ? null : list.frameAt(i), level = T ? levelOf(frame, sheets[k], T, picture) : -1;
       group[i] = -1;
-      if (k < 0) continue;
-      for (let c = 0; c < 9; c++) one[c] = place[9 * i + c];
-      const level = levelOf(frame, sheets[k], one, picture);
       if (level < 0) continue;
       group[i] = k * LEVELS + level;
       counts[group[i]]++;
@@ -398,11 +398,7 @@ export function createTileSheets() {
     const { gl, sheetInstVbo } = ctx, G = frame.isUhp ? frame.G : null;
     for (let g = 0, at = 0; g < counts.length; g++) { starts[g] = at; at += counts[g]; }
     if (places.length < 9 * n) places = new Float32Array(Math.max(2 * places.length, 9 * n));
-    for (let i = 0; i < list.n; i++) {
-      if (group[i] < 0) continue;
-      for (let c = 0; c < 9; c++) one[c] = list.place[9 * i + c];
-      writeInstMat3(places, starts[goes[group[i]]]++, one, G);
-    }
+    for (let i = 0; i < list.n; i++) if (group[i] >= 0) writeInstMat3(places, starts[goes[group[i]]]++, list.frameAt(i), G);
     for (let g = 0; g < counts.length; g++) starts[g] -= counts[g];
     gl.bindBuffer(gl.ARRAY_BUFFER, sheetInstVbo);
     if (room < places.length) { room = places.length; gl.bufferData(gl.ARRAY_BUFFER, places.byteLength, gl.DYNAMIC_DRAW); }
@@ -434,7 +430,7 @@ export function createTileSheets() {
     const layer = layerOf(gl, collar, tiles.stars);
     if (!layer) return false;
     drawn = layer;
-    const list = listOf(frame, tiles, layer.of.length), n = sortCopies(frame, layer, list);
+    const list = listOf(frame, tiles, layer.of), n = sortCopies(frame, layer, list);
     told.tiles = n; told.draws = told.corners = 0;
     if (!n) return true;
     sendPlaces(ctx, frame, list, n);
