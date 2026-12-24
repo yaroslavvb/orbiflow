@@ -183,3 +183,17 @@ test('the canvas of the sphere\'s own shutter, hidden while nothing moves, is lo
   hidden = { width: 300, height: 150 }; assert.equal(ahead(), 0, 'one of another size will be made anew before it is seen');
   hidden = null; assert.equal(ahead(), 0);
 });
+
+test('looks that do not come, because their pane was hidden in the meantime, are not waited for for good', (t) => {
+  let now = 1000, armed = null;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => { armed = { fn, at: now + ms }; return 1; });
+  let polled = 0;
+  const { lookSoon } = createCanvasProbes({ looker: {}, getDisc: () => ({ hasGlProbePending: () => true, pollGlProbe: () => void polled++ }), isShown2: () => false, isInTick: () => false }, {
+    fidelity: createFidelityTracker(), sample() {}, readBack() {}, printKind: () => '', isMobile: () => false, isIdleMobile: () => false,
+  });
+  lookSoon();
+  for (let n = 0; n < 100 && armed; n++) { const { fn, at } = armed; armed = null; now = at; fn(); }
+  assert.deepEqual([armed, polled], [null, 0]);
+  assert.ok(now < 2200, `it gave up after ${now - 1000} ms`);
+});

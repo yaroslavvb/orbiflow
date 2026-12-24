@@ -128,7 +128,9 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     if (!timers.tail) armProbeTimer('tail', 60, tail);
   }
   function tail() {
-    if (performance.now() - lookedAt >= 50) { looker.close?.(); if (isWaiting()) runNonFluidProbe(); else return; }
+    const since = performance.now() - lookedAt;
+    // (one that is not there a second after the last was asked for does not come: its pane is hidden, or another painter draws there)
+    if (since >= 50) { looker.close?.(); if (isWaiting() && since < 1000) runNonFluidProbe(); else return; }
     armProbeTimer('tail', 50, tail);
   }
 
