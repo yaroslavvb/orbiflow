@@ -17,7 +17,9 @@
  */
 export const ownScreen = () => {
   let now = 0, looks = 0, next = 1, rafs = [], drew = false, at = 0, dice = 1, frameT = 0;
-  const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel;
+  const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel, later = window.setTimeout.bind(window);
+  // (the machine's own time, for what does not go by this screen: the card, and a worker)
+  S.breathe = (ms) => new Promise((r) => { later(r, ms); });
   const spent = () => 0.005 * Math.min(1200, looks);
   performance.now = () => { looks++; return now + spent(); };
   const go = (t) => { now = Math.max(t, now + spent()); looks = 0; };

@@ -29,7 +29,15 @@ section('the meter looks at a picture that moves and the page never waits for it
         // (which frame the picture on a small canvas is of: one small canvas drawn on another hands it on)
         const of = new WeakMap(), small = (c) => !!c && c.width <= 256 && c.height <= 256;
         const isGlLayer = (c) => !!c && c.tagName === 'CANVAS' && (c.classList?.contains?.('clocks-gl') || c.classList?.contains?.('waves-gl'));
-        S.refresh = (...a) => { W.frame++; return refresh(...a); };
+        // (a worker reads a look 45 ms of the machine's time after it came, and a page that draws faster than a screen shows has
+        // four on their way before the first is read, where the meter lets the worker go for good: it is waited for)
+        const post = Worker.prototype.postMessage, heard = new Set();
+        let out = 0;
+        Worker.prototype.postMessage = function (m, ...a) {
+          if (m instanceof ImageBitmap) { out++; if (!heard.has(this)) { heard.add(this); this.addEventListener('message', () => { out--; }); } }
+          return post.call(this, m, ...a);
+        };
+        S.refresh = async (...a) => { W.frame++; for (let i = 0; i < 200 && out > 1; i++) await S.breathe(5); return refresh(...a); };
         G.drawImage = function (src, ...a) { if (isGlLayer(src) && a.length <= 4) W.gl2d++; if (small(this.canvas)) of.set(this.canvas, small(src) && of.has(src) ? of.get(src) : W.frame); return draw.call(this, src, ...a); };
         G.getImageData = function (...a) { if (of.has(this.canvas)) { W.here++; if (W.frame - of.get(this.canvas) < 3) W.young.push(W.frame - of.get(this.canvas)); } return get.apply(this, a); };
         GL.readPixels = function (x, y, w, h, f, t, to, ...a) { if (typeof to !== 'number' && w * h > 1) W.whole.push(`${w} by ${h}`); return read.call(this, x, y, w, h, f, t, to, ...a); };
@@ -37,7 +45,7 @@ section('the meter looks at a picture that moves and the page never waits for it
         const s = await S.go({ P, ms: 1500, webkit });
         S.up();
         for (let i = 0; i < 10; i++) await S.refresh(P, { webkit });
-        Object.assign(G, { drawImage: draw, getImageData: get }); GL.readPixels = read; S.refresh = refresh;
+        Object.assign(G, { drawImage: draw, getImageData: get }); GL.readPixels = read; S.refresh = refresh; Worker.prototype.postMessage = post;
         return { ...W, pictures: s.pictures, errs: s.errs };
       }, { id, P, webkit: !!vendor });
       // (a worker answers in its own time)

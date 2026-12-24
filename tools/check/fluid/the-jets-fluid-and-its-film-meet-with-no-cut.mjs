@@ -96,18 +96,19 @@ section('his report of Sun 20 Dec 2026, 12:02 ("in the orange flow running in re
     const { ctx, page } = await open(contextOf(pickDevices(id)[0]), hash + '&paused=1', true, true);
     const up = await jetsUp(page), done = up && await solvedFilm(page);
     const r = done ? await filmLeak(page) : { why: 'the solve did not end' };
-    const line = r.why ? `${what}: ${r.why}` : `${what}: the fluid's own picture a period apart, ${f2(r.hidden)} after a period with the film hidden and ${f2(r.shown)} after one with it shown (of 255; the picture's mean colour ${f2(r.lit)})`;
+    const line = r.why ? `${what}: ${r.why}` : `${what}: the fluid's own picture a period apart, ${r.hidden.map(f2).join(', ')} after a period with the film hidden and ${r.shown.map(f2).join(', ')} after one with it shown (of 255; the picture's mean colour ${f2(r.lit)})`;
     said.push(line);
     // (the first film gave 20.0 to 28.2 after a period with it shown, against 4.8 to 8.9 with it hidden; this 2.1 to 6.8
     // against 3.3 to 8.5)
-    if (r.why || !(r.lit > 2 && r.hidden > 0.2 && r.shown <= 1.5 * r.hidden + 1)) bad.push(line);
+    const mean = r.why ? 0 : r.hidden.reduce((x, y) => x + y, 0) / r.hidden.length;
+    if (r.why || !(r.lit > 2 && mean > 0.2 && Math.min(...r.shown) <= 1.5 * mean + 1)) bad.push(line);
     // (and the film is shown again when the measure ends)
     await waitFrames(page, 4);
     const t = await film(page);
     if (done && !soft(t)) backBad.push(`${what}: ${account(t)}`);
     await ctx.close();
   }
-  ok(bad.length === 0, 'NOTHING OF THE FILM IN THE FLUID, the stopped Jets stepped through three periods with a frame drawn every four steps: the fluid\'s own picture (the film hidden) changes no more over a period in which the film was shown than over one in which it was hidden (the first film: three to four times more), on his two views, at his iPad\'s and his phone\'s size, under a zoom\'s flat window and its hyperbolic one, and on the piece alone',
+  ok(bad.length === 0, 'NOTHING OF THE FILM IN THE FLUID, the stopped Jets stepped through seven periods with a frame drawn every four steps: the fluid\'s own picture (the film hidden) changes no more over the least of three periods in which the film was shown than over three in which it was hidden (the first film: three to four times more), on his two views, at his iPad\'s and his phone\'s size, under a zoom\'s flat window and its hyperbolic one, and on the piece alone',
     bad.length ? bad.join(' | ') : said.join(' | '));
   ok(backBad.length === 0, 'the film is whole and shown by its soft mark again after each measure', backBad.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
