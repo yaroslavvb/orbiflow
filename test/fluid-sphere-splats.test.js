@@ -14,6 +14,7 @@ import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP } from '../src/fluid-sphere-shaders.js';
 import { SPLAT_VEL_SPEC, SPLAT_DYE_SPEC } from '../src/fluid-sphere-step-shaders.js';
+import { createSphereFolds } from '../src/fluid-sphere-folds.js';
 import { createSphereSplats } from '../src/fluid-sphere-splats.js';
 
 const SPHERES = [...FAMOUS.entries.map((e) => e.ascii), '*22(99)', '22(40)', '2*(30)'].filter((s) => makeModel(parseSignature(s)).kind === 'S');
@@ -26,7 +27,7 @@ const apply = (g, p) => [g[0] * p[0] + g[1] * p[1] + g[2] * p[2], g[3] * p[0] + 
 const back = (g, p) => [g[0] * p[0] + g[3] * p[1] + g[6] * p[2], g[1] * p[0] + g[4] * p[1] + g[7] * p[2], g[2] * p[0] + g[5] * p[1] + g[8] * p[2]];
 
 /** What is laid of a list of splats, pass by pass: { of: 'push' | 'ink', packets: [{ copies: [{ p, v }], r, hard }] }. */
-function laidOf(domain, splats) {
+function laidOf(domain, splats, isFloat = true) {
   const now = {}, passes = [];
   const keep = (u, v) => { now[u] = v.slice ? v.slice() : v; };
   const gl = { useProgram() {}, uniform1i: keep, uniform3fv: keep, uniform4fv: keep };
@@ -34,7 +35,7 @@ function laidOf(domain, splats) {
   const cube = (res) => ({ res, read: { attach: () => 0 }, write: {}, swap() {} });
   const ball = { domain, simRes: SIM, dyeRes: DYE, velCube: cube(SIM), dyeCube: cube(DYE) };
   const lay = createSphereSplats(gl, ball, {
-    folds: { simTable: () => ({}), dyeTable: () => ({}), bindState() {} },
+    folds: { ...createSphereFolds(gl, ball, { formats: { isFloat } }), simTable: () => ({}), dyeTable: () => ({}), bindState() {} },
     programs: { sim: () => ({ splatVelP: { prog: 'push', u: names } }), dye: () => ({ splatDyeP: { prog: 'ink', u: names } }) },
     targets: {
       blitCube: (_to, { prog }) => {
@@ -194,4 +195,9 @@ test('a piece with no other copies of itself has no walls, and takes every spot'
   const d = buildFluidDomain(makeModel(parseSignature('1')));
   const copies = [[0, 0, -1], [0, 0, 1], [1, 0, 0]].map((p) => ({ p, v: [0, 0, 0] }));
   assert.equal(count(laidOf(d, [{ kind: 'S', copies, color: [1, 1, 1], radius: 0.05, dyeRadius: 0.02 }])), 6);
+});
+
+test('a card that draws in bytes brings no texel home, and there every copy is laid', () => {
+  const m = makeModel(parseSignature('432')), d = buildFluidDomain(m), splats = jetPackets(buildJets(m, d), 0.4, 1 / 60);
+  assert.deepEqual(laidOf(d, splats, false), allOf(d, splats));
 });

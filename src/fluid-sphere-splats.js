@@ -63,7 +63,8 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
    * the step. `velPace`: how much faster than time the flow carries (sphereChartPace).
    */
   function layQueue(pkts, isVel, mrtW, velPace) {
-    const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes, walls = wallsOf(ball.domain);
+    const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes;
+    const walls = folds.bringsHome ? wallsOf(ball.domain) : [];   // (else a texel feels the copy it lies under)
     let nPkts = 0, nCopies = 0, nListed = 0;
     for (let i = 0; i < pkts.length; i++) {
       const pkt = pkts[i];
