@@ -316,9 +316,10 @@ export function createFrameLoop(initialOpts = {}) {
    * As later(), for what has to come although the pictures leave no time over: a step that has had no turn for `withinMs`
    * takes one of its own, and the next one that it asks for (by answering true) waits as long at most. On a screen of 120 Hz a
    * turn is a beat without a picture, and where one picture in sixteen comes a beat late there are none: a picture drawn the
-   * slow way for want of this very work would have stayed slow for as long as it moved (24 Dec 2026).
+   * slow way for want of this very work would have stayed slow for as long as it moved (24 Dec 2026). `ownMs`: how long a turn of its
+   * own may be, where that is not as long as the others: it may cost a picture however short it is, and many short ones cost many.
    */
-  function soon(key, fn, withinMs = 50, budgetMs) {
+  function soon(key, fn, withinMs = 50, budgetMs, ownMs) {
     const k = String(key);
     const turn = (remainingMs) => {
       notOverdue(k);
@@ -328,7 +329,7 @@ export function createFrameLoop(initialOpts = {}) {
     };
     const ownTurn = () => {
       let more = false;
-      try { more = turn(budgetMs || defaultSlackBudgetMs); } catch (err) { reportErr(err); }
+      try { more = turn(ownMs || budgetMs || defaultSlackBudgetMs); } catch (err) { reportErr(err); }
       if (!more && slackByKey.get(k)?.fn === turn) cancelLater(k);
     };
     const wait = () => { notOverdue(k); overdue.set(k, setTimeout(ownTurn, withinMs)); };
@@ -652,7 +653,7 @@ export const loop = createFrameLoop();
 export const request = (reason) => loop.request(reason);
 export const later = (keyOrFn, fnOrBudget, maybeBudget) => loop.later(keyOrFn, fnOrBudget, maybeBudget);
 export const afterPicture = (key, fn, budgetMs) => loop.afterPicture(key, fn, budgetMs);
-export const soon = (key, fn, withinMs, budgetMs) => loop.soon(key, fn, withinMs, budgetMs);
+export const soon = (key, fn, withinMs, budgetMs, ownMs) => loop.soon(key, fn, withinMs, budgetMs, ownMs);
 export const cancelLater = (key) => loop.cancelLater(key);
 /**
  * Whether the browser's frame of time `t` is a picture's turn, by the page's one pacer: for all that draws beside the

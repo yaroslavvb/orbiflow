@@ -10,20 +10,20 @@
 // A line is as wide as so many pixels wherever it stands, and is drawn by the card between two points: of the mesh on its way, or of the flat tile, once for every copy.
 //
 //   edgesOf(border, seams, rim)   of an open sheet: its border (open-sheet.js), the number of the seam that each of its glued sides is one side of, and the few points that draw the
-//                                 border of a copy, in turn (null: all of them do) -> { opening, flat }, each { ends: the numbers of two points to a stretch, kind: the stretch's
-//                                 seam (0 …), or −1, a mirror }. Pure
+//                                 border of a copy, in turn (null: all of them do) -> { opening, flat, sides, mirrors }. The first two are each { ends: the numbers of two points to
+//                                 a stretch, kind: the stretch's seam (0 …), or −1, a mirror }; and how many sides the tile has, and how many of those are mirrors. Pure
 //   createEdgePass(gl, program)   -> { onSheet, onCopies, comes, first }, what gl3-printed.js calls when the print is drawn
 
 import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
 
-const MIRROR = -1;
+export const MIRROR = -1;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those. */
 export const WIDE = Object.freeze({ own: 2.8, copy: 1.1, copyMirror: 1.5 });
 /** The cut's line is all there when so much of the way is made. */
 const COMES = 0.05;
 /** How much is left of the edges of a tile that runs out to the rim, by how many tiles lie between it and the first; and beyond. */
-const AWAY = [1, 1, 0.55, 0.25, 0.1];
+export const AWAY = Object.freeze([1, 1, 0.55, 0.25, 0.1]);
 
 export function edgesOf(border, seams, rim, near = null) {
   // (the stretch that begins at a point; a stretch's own last point begins the next)
@@ -33,7 +33,9 @@ export function edgesOf(border, seams, rim, near = null) {
   const opening = list([...at].map(([a, { to }]) => [a, to]));
   // (on the globe an edge that is long goes by the points it has on the figure, as its tile does)
   const by = (a, b) => { const out = []; for (let from = a, p = a, n = at.size; near && n-- > 0 && p !== b;) { const q = at.get(p)?.to; if (q === undefined) break; if (q !== b && !near(from, q) && p !== from) { out.push([from, p]); from = p; } p = q; if (p === b) out.push([from, b]); } return out.length ? out : [[a, b]]; };
-  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening };
+  // (a side may be told in two stretches, one after the other: where the tile was put together of two)
+  const glued = (b) => b.side >= 0 || b.mirror >= 0, own = border.filter((b, i) => { const a = border.at(i - 1); return glued(b) && (border.length < 2 || a.side !== b.side || a.mirror !== b.mirror); }), its = own.length ? own : border.filter(glued).slice(0, 1);
+  return { opening, flat: rim ? list(rim.flatMap((a, i) => by(a, rim[(i + 1) % rim.length]))) : opening, sides: its.length, mirrors: its.filter((b) => b.mirror >= 0).length };
 }
 
 let look = null;

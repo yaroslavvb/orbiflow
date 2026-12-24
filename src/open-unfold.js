@@ -19,13 +19,14 @@
 //        edges, uv its border's stretches and where its points lie in the flat picture (open-edges.js); runsOut: the tile itself goes out to the rim
 //        whole()   on a hyperbolic surface, the copies that the picture shows at the end, whose middle is not the tile's (open-copies.js, about)
 //        shut      { closed, unit }: where its points are when it is shut, in the mesh's own units times `unit` (gl3-printed.js, sheetOnScreen)
-//        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept
+//        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept; partsIn: the same in steps
 //        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js)
 
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
 import { createRails } from './open-rims.js';
 import { landedOf } from './open-landed.js';
+import { exactOf } from './open-exact.js';
 import { isPainted, placesOf, sheetKeyOf } from './skin-sheet.js';
 import { LANDS, TURN_COST, discView, groundOf, nearestCopy, nearestFlat, printedUnfold, turnIn } from './printed-unfold.js';
 import { figureOf, giveFigure, isDiscShape, printedShape } from './printed-shapes.js';
@@ -81,11 +82,11 @@ function* copiesOf(o) {
   const { plane, size, pole } = o;
   if (!plane.kappa) {
     const c = yield* o.copiesTo(FAR_FLAT / (SPREAD * size));
-    return { count: c.count, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
+    return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: (i, tile) => c.at(i, tile / LANDED) };
   }
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, about: c.about, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, about: c.about, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: COPIES_S + Math.min(1.6, Math.max(0, Math.log(size))) };
 }
 /** So many seconds the copies take, and one more for every time that the picture is drawn back by a factor of e while they come. */
 const COPIES_S = 3;
@@ -182,7 +183,7 @@ export function* makeOpen(model, pole = 1) {
   yield* rest();
   // (the sheet is cut once for both discs, where the places it was cut by are still the figure's. One that he has slid far may have more points when it is opened than it is known by: body-open.js)
   const told = w && (figure?.record(model) ?? w).mesh.at(1).places, other = opened.get(formOf(model, 1 - pole)), sheet = told && other?.told === told ? other.sheet : null;
-  const o = w ? yield* openParts(paperOf(w), { pole: model.kind === 'H' ? pole : 1, sheet, rest }) : null;
+  const o = w ? yield* openParts(paperOf(w), { pole: model.kind === 'H' ? pole : 1, sheet, rest, exact: model.kind === 'H' ? exactOf(model, w.home) : null }) : null;
   if (!o) { keep(opened, form, null); return; }
   const { plane } = o, O = [0, 0, 1], near = (g) => plane.dist(O, plane.unit(apply(g, O)));
   // (the motions that turn nothing over: the ways across its sides, and two that do one after the other)
@@ -271,7 +272,7 @@ export function openShape(model, w, same = true, pole = 1) {
   const V = mul(st.view, home), { stand = 0, centre = [0, 0, 0], radius = 1, ends } = w, near = !same ? V : H ? nearestCopy(V, o.steps, stand) : S ? nearestOn(V, o.steps, stand) : nearestFlat(V, o.steps, [0, 0], 0), turn = H ? turnIn(near) : S ? turnOn(near) : Math.atan2(near[3], near[0]);
   const shape = {
     id: w.id, kappa: w.kappa, pole: o.pole, opens: true, side: o.outward ? 1 : 2, closed: w, mesh: o.mesh, start: o.start, stand, centre, out: radius * o.unit, trim: o.trim, leans: !!o.turn3, turn, home, near, alike: () => same,
-    flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home),
+    flat: o.flat, copies: o.copies, ends, fades: !!o.left, runsOut: !!o.left, rails: o.rails, edges: o.edges, comma: o.comma, turns: !!o.turnOver, uv: o.uv, shut: o.shut, partsOf: (rule) => partsOf(o, rule, home), partsIn: (rule) => wear(o, rule, home, createRest()),
     from: o.plane.inv(home), wide: o.wide, broad: o.broad, reach: o.reach, seenIn: (cell) => mul(pictureOf(cell), cell?.own ? I3 : cell?.seen ?? near),
   };
   if (H) return { ...shape, view: near, whole: () => (o.left ? o.copies : o.copies.about([-near[6], -near[7], near[8]])), camera: (tile) => discView(near, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, near[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed };

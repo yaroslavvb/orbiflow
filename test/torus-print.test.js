@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { torusCell } from '../src/torus-print.js';
+import { createTorusPrint, torusCell } from '../src/torus-print.js';
+import { createBodyFigure } from '../src/body-figure.js';
+import { density } from '../src/browser.js';
+import { whole } from '../src/in-steps.js';
+import { makeOpen } from '../src/open-unfold.js';
+import { giveFigure } from '../src/printed-shapes.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { tcSigOf } from '../src/fluid-domain.js';
@@ -82,4 +87,26 @@ test('a two-colour translation closes on the colour period for Jets, leaving Vor
     assert.ok(Math.abs(area(torusCell(m,'jets')) / area(before) - 2) < 1e-8);
     assert.deepEqual(torusCell(m, 'chain'), before);
   } finally { tcClear(); }
+});
+
+test('the picture has as many pixels in the scissors\' small pane as in the large one that it opens in, and the screen\'s own once the Pattern stands in front', () => {
+  // (xxxx opens with the scissors on. The small pane's pixels to a CSS pixel stayed as it was unfolded: a picture 6745 px wide where 2048 were meant, of which the card gave a part, and the print
+  // stood half as large again on the tile. And at the end the Pattern itself kept the figure's pixels, a tenth fewer than the screen has)
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  const m = makeModel('oo'), page = { view: { m, chartKind: 'disc' }, print: { kind: 'pebbles', cut: 'own', torusMode: 'paint' }, layout: { decomposing: true, mainTab: 'surface' }, pane: {} };
+  const box = { left: 0, top: 0, width: 334, height: 328 }, sides = { getBoundingClientRect: () => box, querySelectorAll: () => [] };
+  const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 1100 };
+  const print = createTorusPrint({ stage, stage2: sides, disc, page, isDark: () => true }), wide = () => Math.round(density() * box.width);
+  whole(makeOpen(m));
+  giveFigure(m, createBodyFigure(m));
+  print.reset('paint', 1); print.paint();
+  const many = wide();
+  assert.ok(many > 2 * box.width, `${many} px in the small pane`);
+  // (Unfold puts the scissors away, and the figure opens at once)
+  page.layout.decomposing = false; box.width = box.height = 1100;
+  print.unfold({ t: 1, tile: 0 }); print.paint();
+  assert.equal(wide(), many, 'as many in the large one');
+  print.unfold({ t: 0, tile: 1 });
+  page.print.torusMode = 'tiled'; print.reset('tiled', 1);
+  assert.equal(density(), 1, 'and the Pattern has the screen\'s own');
 });

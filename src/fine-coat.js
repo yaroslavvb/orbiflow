@@ -3,8 +3,8 @@
 // While anything moves the figure is read off one picture of the print, drawn anew in every frame (torus-print.js). Once the page has
 // stood still for a moment the print is painted a few times more, each time about another place of the surface and from nearer by
 // (fine-pictures.js says where, and has the numbers), one picture at a time in the page's spare time, and the figure is read off all
-// of them. It turns so too, and opens so (Unfold). As soon as the print is another one it is read off the one picture again, and
-// the others come anew at the next rest.
+// of them. It turns so too, and opens so (Unfold): from the press till the sheet is as good as flat, when the one picture, of the tile alone, is as
+// sharp as the screen. As soon as the print is another one it is read off the one picture again, and the others come anew at the next rest.
 //
 //   createFineCoat({ stage, page, busy, subject, paint, tell }) -> {
 //     behind()       the print looks another way now, or runs: what was painted is no good any more. It comes again at the next rest
@@ -13,7 +13,7 @@
 //     drop()         none are wanted: the card has its room back
 //   }
 //     subject()      the figure as it stands: null where none is to be read so; else { model, key, mesh, made(), open(), side }. key: what the
-//                    places on it go by; made(): the closed mesh in parts (skin-print.js, skinParts); open(): the opened one's, or null as long as that is not made
+//                    places on it go by; made(): the closed mesh in parts (skin-print.js, skinParts); open(): the opened one's, { mesh, parts() in steps }, or null as long as that is not made
 //     paint(p, k, back)  paints the k-th picture, seen from p.from and p.lens times nearer, and hands it to the stage. back: and then what the stage showed before
 //     tell()         the stage is to be told anew
 
@@ -71,6 +71,11 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     const closed = places && (yield* fineParts(it.model, made, places.pictures));
     return closed && { key: it.key, root: it.model.st.root, side: it.side, px, closed, open: null, opened: null, painted: 0, blur: places.blur, one: places.one };
   }
+  function* openFor(model, sheet, pictures) {
+    const made = yield* sheet.parts();
+    yield;
+    return yield* fineParts(model, made, pictures, true);
+  }
   /** One turn of the page's spare time. true: there is more to do. */
   function turn(left = SPARE) {
     const it = subject();
@@ -100,11 +105,11 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     }
     if (!on) { on = true; tell(); }
     // And the figure that opens is read off them as well, once it is made.
-    const mesh = it.open();
-    if (mesh && set.opened !== mesh) {
-      set.going ??= fineParts(it.model, mesh, pictures.map(({ from, lens }) => ({ from: seenNow(it.model, from, set.root), lens })), true);
-      const { done, value } = set.going.next();
-      if (done) { set.going = null; set.opened = mesh; set.open = value; }
+    const sheet = it.open();
+    if (sheet && set.opened !== sheet.mesh) {
+      if (set.going?.mesh !== sheet.mesh) set.going = { mesh: sheet.mesh, go: openFor(it.model, sheet, pictures.map(({ from, lens }) => ({ from: seenNow(it.model, from, set.root), lens }))) };
+      const { done, value } = set.going.go.next();
+      if (done) { set.going = null; set.opened = sheet.mesh; set.open = value; }
       return !done;
     }
     return false;
@@ -114,6 +119,6 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
     of: (key, open) => (!on || set?.key !== key ? null : open ? set.open : set.closed),
     drop() { clearTimeout(timer); timer = 0; steps = set = null; if (on) { on = false; tell(); } stage.setFine?.(0, null); },
     /** For the checks: how many pictures there are and are painted, and how many of the screen's pixels one of theirs has, with them and with the one alone. */
-    state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, blur: set?.blur ?? null, one: set?.one ?? null }),
+    state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, opens: !!set?.open, blur: set?.blur ?? null, one: set?.one ?? null }),
   };
 }

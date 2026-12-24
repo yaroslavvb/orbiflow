@@ -27,10 +27,10 @@ import { createSheet } from './skin-cut.js';
 import { cellOf, frontOf, skinMap } from './skin-map.js';
 import { createRelaxer } from './skin-relax.js';
 import { geometry, isGeoStale } from './tree.js';
-import { buildUnfoldBook } from './unfold-handle.js';
+import { buildUnfoldBook, buildUnfoldHandle } from './unfold-handle.js';
+import { canUnfoldHandle } from './unfold-handle-cell.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
-import { canUnfoldCrosscapHyp } from './unfold-crosscap-hyp.js';
-import { buildUnfold, canUnfold, mapUnfold } from './unfold.js';
+import { canUnfold, mapUnfold } from './unfold.js';
 
 /** An edge of the sheet is no longer than this in the pattern, where halving it twice can see to that (skin-sheet.js, LONGEST). */
 const LONGEST = 0.2;
@@ -61,10 +61,15 @@ export function crossKeyOf(m) {
 /** One mirror with corners and one cross-cap, and nothing else: the page's figure is a band. */
 const isBand = ({ st }) => st.X === 1 && st.B === 1 && !st.orders.length && !st.H && !st.F && st.crowns.length === 1 && st.crowns[0].corners.length > 0;
 
+/**
+ * How fine the sheet of a surface with handles is made: a handle's tube has twice as many points round it as there are rings, and so many rows up each half. It is as round then as the rest of the figure, to two thirds of a dot
+ * where that is 500 dots across; and with a third of the points that Unfold's own closed sheet has, which stands still, a slider's step takes a third of the time.
+ */
+const TUBE = { rings: 20, rows: 32 };
+
 /** Unfold's closed sheet with a front and a back, by its key. */
 function foldOf(key) {
-  if (!canUnfoldCrosscapHyp(key)) return buildUnfold(key, { bare: true });
-  const book = buildUnfoldBook(key, { bakePrint: false });
+  const book = canUnfoldHandle(key) ? buildUnfoldHandle(key, { bare: true, ...TUBE }) : buildUnfoldBook(key, { bare: true });
   if (book) mapUnfold(book, 1);
   return book;
 }
@@ -121,9 +126,10 @@ function rimOf(tri, n, leafOf) {
 }
 
 /**
- * What is sewn to what on a book's sheet (unfold-handle.js): a cell and its mirror image over the hinge, so two leaves. -> { sewn, mirrors, still, feet }.
+ * What is sewn to what on a book's sheet (unfold-handle.js): a cell and its mirror image over the hinge, so two leaves. -> { sewn, mirrors, crossed, creases, still, feet }.
  * Over a seam the two leaves meet point for point. A handle's cuff meets the other one of the same handle on the same leaf, where the figure has them in one place. A cross-cap's side meets the other leaf's
- * the other way along: what stands s from its one end there, stands s from the other end here. feet: by the cell's side, each mirror's two edges, from the corner before it to the one after.
+ * the other way along: what stands s from its one end there, stands s from the other end here. crossed: the points of each cross-cap's line; creases: those of every other line of the pattern that the sheet is folded or
+ * sewn along, the seams, the hinge and the waists of its handles. feet: by the cell's side, each mirror's two edges, from the corner before it to the one after.
  */
 function sewnOf({ U, piece, pos, tri }, scene) {
   const { cell } = scene.hyp.handle.W, { sides, normals: N } = cell, k = sides.length, n = piece.length, hinge = cell.hinge, uAt = (i) => U.subarray(3 * i, 3 * i + 3);
@@ -156,6 +162,8 @@ function sewnOf({ U, piece, pos, tri }, scene) {
     }
     if (a.length > 1) sewn.push({ a, b, turn: turn || 1, s: p.s });
   };
+  /** The points of a side, each once, in the order that they have along it. */
+  const inTurn = (g, at) => [...new Set(g.edges.flatMap((e) => [e.a, e.b]))].sort((i, j) => at(i) - at(j));
   const onLine = (x, y) => Math.abs(x - y), spot = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], inSpace = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), none = { edges: [] };
   for (const g of groups.values()) {
     const { s, leaf, type } = g;
@@ -167,15 +175,19 @@ function sewnOf({ U, piece, pos, tri }, scene) {
       feet.get(s)[leaf] = { points: points.slice().sort((i, j) => way * (at(i) - at(j))), along: way * (at(g.edges[0].b) - at(g.edges[0].a)) > 0 ? 1 : -1 };
     } else if (type === 'cuff') {
       const o = [...groups.values()].find((h) => h.type === 'cuff' && h.s > s && h.unit === g.unit && h.leaf === leaf);
-      if (o) sew(g, o, spot, spot, inSpace, 1e-4);
+      if (o) { creases.push(inTurn(g, at)); sew(g, o, spot, spot, inSpace, 1e-4); }
     } else if (type === 'cross') {
       if (leaf) continue;
       const both = far(end((s + k - 1) % k, s)) + far(end(s, (s + 1) % k));
-      crossed.push([...new Set(g.edges.flatMap((e) => [e.a, e.b]))].sort((i, j) => at(i) - at(j)));
+      crossed.push(inTurn(g, at));
       sew(g, groups.get(s + '/1') || none, (i) => both - at(i), at, onLine, 1e-6);
     } else if (type === 'open') for (const e of g.edges) { still.add(e.a); still.add(e.b); }
-    else if (!leaf) { creases.push([...new Set(g.edges.flatMap((e) => [e.a, e.b]))].sort((i, j) => at(i) - at(j))); sew(g, groups.get(s + '/1') || none, at, at, onLine, 1e-6); }
+    else if (!leaf) { creases.push(inTurn(g, at)); sew(g, groups.get(s + '/1') || none, at, at, onLine, 1e-6); }
   }
+  // (the hinge is no side with a rim: the leaves hang together there, and its points have triangles of both)
+  const leaves = new Uint8Array(n), far = along(hinge);
+  for (let t = 0; t < tri.length; t += 3) { const l = 1 << leafOf(tri[t], tri[t + 1], tri[t + 2]); for (let q = 0; q < 3; q++) leaves[tri[t + q]] |= l; }
+  creases.push(Array.from(leaves.keys()).filter((i) => leaves[i] === 3).sort((i, j) => far(uAt(i)) - far(uAt(j))));
   return { sewn, mirrors, crossed, creases, still, feet };
 }
 

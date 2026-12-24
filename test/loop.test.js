@@ -298,6 +298,9 @@ test('what has to come has a turn of its own where the pictures leave no time ov
     did.length = 0; beats(16, LATE); assert.deepEqual(did, ['new']);
     lp.soon('from within', () => { lp.soon('from within', () => { did.push('second'); }); });
     beats(16, LATE); assert.deepEqual(did, ['new', 'second'], 'a step that asks for another under its own name');
+    // (how long a turn may be is told to it: one of its own costs a picture all the same, and may be let be longer than what a picture leaves over)
+    did.length = 0; lp.soon('long', (ms) => { did.push(ms); }, 50, undefined, 8); beats(16, LATE);
+    lp.soon('short', (ms) => { did.push(ms); }); beats(16, LATE); assert.deepEqual(did, [8, DEFAULT_SLACK_BUDGET_MS]);
     lp.soon('closed', () => { did.push('closed'); }); lp.close();
     t.mock.timers.tick(1000); assert.equal(did.includes('closed'), false);
   } finally {

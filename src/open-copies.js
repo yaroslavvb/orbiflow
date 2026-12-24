@@ -5,9 +5,10 @@
 // Ring after ring they make the pattern. One plan for every surface: until 24 Dec 2026 there were three, of the flat pillows, of the bent ones
 // and of the two handled surfaces, and every other surface had the paper sheet's.
 //
-//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, about }
+//   openCopies({ plane, sides, mirrors, ring, reach, most }, rest)  in steps (in-steps.js)  -> { count, at, landed, depth, cover, far, steps, capped, about }
 //        ring           points round the tile's border, as places of the tile's own frame (its middle at the origin)
 //        reach          how far from the middle the copies have to come: a distance of the plane
+//        meant(g, p)    the motion that g is meant to be, to the last digit (open-exact.js); p: the place of the tile that it leaves nearest the middle
 //        at(i, share)   where copy i stands when `share` of all of them are made: a matrix, null until it leaves. (On its way over a mirror it is no
 //                       motion of the plane but the picture of one in space, seen from above: three-planes.js, partWay). One that hangs on a copy that is on its way goes with it
 //        landed(share)  how many of them are at rest by then: they are told in the order that they come to it, the tile itself first
@@ -15,7 +16,8 @@
 //        cover(share)   how far from the middle those at rest cover the plane by then
 //        far(share)     how far out they reach that have set off by then
 //        steps          when the copies of each turn come, [{ t0, t1, far }] in shares of the way, and how far out they and those before them reach
-//        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth }: for a picture that has its middle there
+//        capped         they end before `reach`, for there are `most` of them
+//        about(mid)     all of them at rest, and with them those that are nearest the place `mid`, { count, at, depth, capped }: for a picture that has its middle there
 //   createOpenCopies(…)                  the same at once
 //   waysOf(plane, sides, mirrors, ring)  -> the ways out of the tile, [{ g, seam, key, mirror, over, way(share) }]: seam, the number of the two sides that are one on the surface
 //   seamsOf(plane, sides, ways, ring)    -> that number for each of the sides
@@ -91,6 +93,35 @@ function paceOf(plane, { mirror, way }, few) {
   return (u) => { const l = smooth(u) * by[N]; let k = 1; while (k < N && by[k] < l) k++; return from + ((1 - from) * (k - 1 + (l - by[k - 1]) / (by[k] - by[k - 1]))) / N; };
 }
 
+/** The points round a tile stand no farther apart than this; and of a tile with a long border so many are asked first. */
+const STEP = 0.3, FIRST = 48;
+/**
+ * How near to the picture's middle a copy comes, and how far from it: (g) -> [near, far, the place of it that comes nearest]. The ring has the two ends alone of a side that is straight, and what is
+ * nearest of a tile that comes in from the rim is the middle of its long side more often than not: by its corners it was taken to be out of the picture, and there was a gap (on xxxx).
+ */
+function spanOf(plane, ring, reach) {
+  const n = ring.length, round = [], O = [0, 0, 1];
+  let left = STEP;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % n], long = plane.dist(p, q), parts = Math.floor(long / STEP);
+    left += long;
+    if (left < STEP) return;
+    left = 0;
+    for (let k = 0; k <= parts; k++) { const f = k / (parts + 1); round.push(k ? plane.unit(p.map((v, c) => v + f * (q[c] - v))) : p); }
+  });
+  // (a border that is long is asked at every so many of them, and all of them only where it may be that one comes near enough)
+  const N = round.length, by = Math.max(1, Math.ceil(N / FIRST)), half = Math.floor(by / 2) + 1, off = (by * STEP) / 2 + 0.1, first = new Float64Array(Math.ceil(N / by)), away = (g, p) => plane.dist(O, plane.unit(apply(g, p)));
+  return (g) => {
+    let near = away(g, O), far = near, at = O, best = -1;
+    for (let k = 0; k < first.length; k++) { const d = first[k] = away(g, round[k * by]); if (d < near) { near = d; at = round[k * by]; best = k; } if (d > far) far = d; }
+    if (by === 1) return [near, far, at];
+    const beside = (k) => { for (let c = 1; c < 2 * half; c++) { const p = round[(k * by - half + c + N) % N], d = away(g, p); if (d < near) { near = d; at = p; } } };
+    if (best >= 0) beside(best);
+    if (near > reach) for (let k = 0; k < first.length && near > reach; k++) if (first[k] - off <= reach) beside(k);
+    return [near, far, at];
+  };
+}
+
 /**
  * When each copy comes: the tile's own neighbours side by side, and then ring after ring, each a little faster than the one before (TIMING). Sets t0 and t1 of each, in shares of all the
  * way, and puts them in the order that they come to rest. -> [{ t0, t1, copies }], the turns
@@ -111,9 +142,8 @@ function planned(copies, ways) {
   return turns;
 }
 
-export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, rest) {
-  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / 48))));
-  const span = (g) => { let near = plane.dist(O, plane.unit(apply(g, O))), far = near; for (const p of few) { const d = plane.dist(O, plane.unit(apply(g, p))); if (d < near) near = d; if (d > far) far = d; } return [near, far]; };
+export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, meant = (g) => g }, rest) {
+  const ways = waysOf(plane, sides, mirrors, ring), seen = createSeen(plane), O = [0, 0, 1], few = ring.filter((_, i) => !(i % Math.max(1, Math.floor(ring.length / FIRST)))), span = spanOf(plane, ring, reach);
   const copies = [{ g: I3, depth: 0, pair: -1, near: 0, far: span(I3)[1] }], heap = [], over = [];
   seen(O);
   // (the nearest first: a heap by `near`)
@@ -124,8 +154,8 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, 
       const g = mul(parent.g, w.g);
       if (plane.kappa > 0 && g[8] > 1e5) return;                              // (so far out a tile is no pixel, and its numbers are worn)
       if (seen(plane.unit(apply(g, O)))) return;
-      const [near, far] = span(g);
-      if (near <= reach) push({ g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
+      const [near, far, at] = span(g);
+      if (near <= reach) push({ g: meant(g, at) ?? g, near, far, parent, pair, depth: parent.depth + 1 }); else over.push({ g });
     });
   }
   expand(copies[0]);
@@ -172,7 +202,7 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700 }, 
       c.done = true;
       for (const w of ways) { const g = mul(c.g, w.g); if (!(plane.kappa > 0 && g[8] > 1e5) && !seen(plane.unit(apply(g, O)))) { const next = off({ g }); over.push(next); push(next); } }
     }
-    return (gathered = { mid, count: copies.length + more.length, at: (i) => (i < copies.length ? copies[i].g : more[i - copies.length]), depth: (i) => copies[i]?.depth ?? Infinity });
+    return (gathered = { mid, count: copies.length + more.length, at: (i) => (i < copies.length ? copies[i].g : more[i - copies.length]), depth: (i) => copies[i]?.depth ?? Infinity, capped: heap.length > 0 && heap[0].near <= reach });
   }
-  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), steps, about };
+  return { count: N, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), steps, capped: beyond < reach, about };
 }

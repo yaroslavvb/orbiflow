@@ -331,7 +331,6 @@ function overAxis(X, tri, least) {
 function* petals(plane, figure, rest) {
   const { near, pinch } = figure;
   let { X, tri } = figure, n0 = X.length / 3, low = 0, high = 0;
-  const long = (e) => plane.dist(figure.places[e.a], figure.places[e.b]);
   for (let i = 2; i < X.length; i += 3) { low = Math.min(low, X[i]); high = Math.max(high, X[i]); }
   const tall = high - low;
   if (!(low < -0.12 * tall && high > 0.12 * tall)) return no('one leaf');
@@ -339,13 +338,13 @@ function* petals(plane, figure, rest) {
   yield* rest();
   // (one sheet all round is cut in two first. Not a band, which the axis of the eye goes through the hole of: it has no middle to be cut from, and opens as it is)
   if (!two && overAxis(X, tri, 0.3 * high) < 0) return no('no middle');
-  let mates = yield* matesOf(tri, n0, rest), cuts = aloneOf(tri, mates), glued = yield* gluedOf(X, cuts, near, pinch, figure.folded ? figure.standard : null, figure.known, rest, long);
+  let mates = yield* matesOf(tri, n0, rest), cuts = aloneOf(tri, mates), glued = yield* gluedOf(X, cuts, near, pinch, figure.folded ? figure.standard : null, figure.known, rest);
   if (!two) {
     const half = yield* halved(plane, figure, cuts, glued, tall, rest);
     if (!half) return no('no front and back');
     ({ X, tri } = figure = half); n0 = X.length / 3; two = yield* sidesOfEye(plane, figure, tall, rest);
     if (!two) return no('no front and back');
-    mates = yield* matesOf(tri, n0, rest); cuts = aloneOf(tri, mates); glued = yield* gluedOf(X, cuts, near, pinch, null, figure.known, rest, long);
+    mates = yield* matesOf(tri, n0, rest); cuts = aloneOf(tri, mates); glued = yield* gluedOf(X, cuts, near, pinch, null, figure.known, rest);
   }
   // what lies beside each triangle where the sheet is cut
   const beside = new Map();
@@ -513,9 +512,9 @@ function runsBy(motion, loop) {
 }
 
 function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
-  const { closed, places, tri } = sheet, edges = sheet.edges ?? aloneOf(tri, yield* matesOf(tri, places.length, rest)), long = (e) => plane.dist(places[e.a], places[e.b]), found = sheet.about ? null : yield* gluedOf(closed, edges, near, pinch, null, known, rest, long), about = new Map(edges.map((e) => [e, sheet.about ? sheet.about.get(3 * e.f + e.k) : found.get(e)]).filter(([, o]) => o)), next = new Map(edges.map((e) => [e.a, e]));
+  const { closed, places, tri } = sheet, edges = sheet.edges ?? aloneOf(tri, yield* matesOf(tri, places.length, rest)), found = sheet.about ? null : yield* gluedOf(closed, edges, near, pinch, null, known, rest), about = new Map(edges.map((e) => [e, sheet.about ? sheet.about.get(3 * e.f + e.k) : found.get(e)]).filter(([, o]) => o)), next = new Map(edges.map((e) => [e.a, e]));
   yield* rest();
-  const sum = (list) => list.reduce((s, e) => s + long(e), 0), c = middleOfPlaces(plane, places);
+  const long = (e) => plane.dist(places[e.a], places[e.b]), sum = (list) => list.reduce((s, e) => s + long(e), 0), c = middleOfPlaces(plane, places);
   // (two motions are one where they carry three places of the tile alike)
   const three = [c, places[edges[0].a], places[edges[Math.floor(edges.length / 3)].a], places[edges[Math.floor((2 * edges.length) / 3)].a]], same = (g, h) => three.every((p) => plane.dist(plane.unit(apply(g, p)), plane.unit(apply(h, p))) < 2e-3);
   const sides = [], mirrors = [], border = [], done = new Set(), over = [], along = [], rounds = [];
@@ -535,15 +534,20 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
       const isRim = (e) => rails.some((r) => fromLine([closed[3 * e.a], closed[3 * e.a + 1], closed[3 * e.a + 2]], r) + fromLine([closed[3 * e.b], closed[3 * e.b + 1], closed[3 * e.b + 2]], r) < 3e-3 * (near / NEAR));
       let line = null;
       for (const e of own) {
-        const rim = isRim(e), last = border[border.length - 1], l = long(e);
-        if (line && last === line && rim === line.rim && (!rim || l < 1e-6 || Math.abs(plane.off(places[e.b], line.l)) < FITS * l)) { line.edges.push(e); line.to = e.b; if (rim && (plane.kappa >= 0 || plane.dist(places[line.from], places[e.b]) < Math.PI / 2)) line.l = plane.line(places[line.from], places[e.b]); continue; }
-        border.push(line = { from: e.a, to: e.b, side: -1, mirror: -1, rim, edges: [e], l: rim && l > 1e-6 ? plane.line(places[e.a], places[e.b]) : [0, 0, 0] });
+        // (a sharp corner of a closed plate is round, and a little off its rail there: what goes on along the mirror's own line is that mirror's. ∗632 and ∗442 had a gap in their red so)
+        const on = isRim(e), last = border[border.length - 1], l = long(e), straightOn = line && last === line && line.rim && (l < 1e-6 || Math.abs(plane.off(places[e.b], line.l)) < FITS * l);
+        if (line && last === line && (line.rim ? straightOn : !on)) {
+          line.edges.push(e); line.to = e.b;
+          if (on) { line.sure = e.b; if (plane.kappa >= 0 || plane.dist(places[line.from], places[e.b]) < Math.PI / 2) line.l = plane.line(places[line.from], places[e.b]); }
+          continue;
+        }
+        border.push(line = { from: e.a, to: e.b, sure: e.b, side: -1, mirror: -1, rim: on, edges: [e], l: on && l > 1e-6 ? plane.line(places[e.a], places[e.b]) : [0, 0, 0] });
       }
     }
   }
   // (a loop may have begun in the middle of a mirror)
   // (on the sphere it may go half round, or all round: its line is told by the point of it that stands the most across from where it begins)
-  const across = (r) => (plane.kappa < 0 ? r.edges.map((e) => places[e.b]).reduce((m, p) => (Math.abs(plane.dot(places[r.from], p)) < Math.abs(plane.dot(places[r.from], m)) ? p : m)) : places[r.to]);
+  const across = (r) => (plane.kappa < 0 ? r.edges.map((e) => places[e.b]).reduce((m, p) => (Math.abs(plane.dot(places[r.from], p)) < Math.abs(plane.dot(places[r.from], m)) ? p : m)) : places[r.sure]);
   for (const r of border) if (r.rim) { const a = places[r.from], b = across(r); if (plane.dist(a, b) > 1e-6) r.mirror = note(mirrors, onto(plane, a, b, a, b, -1), r.edges); }
   // (the border as one round of its points, where it is one)
   return { sides, mirrors, border: border.map(({ from, to, side, mirror, spare = [0, 0], edges: own }) => ({ from, to, side, mirror, spare, length: sum(own), points: [own[0].a, ...own.map((e) => e.b)] })), over, along, round: rounds.length === 1 && rounds[0][rounds[0].length - 1].b === rounds[0][0].a ? rounds[0].map((e) => e.a) : null };

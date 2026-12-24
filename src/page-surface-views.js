@@ -261,15 +261,15 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   // ends, or the figure on its way apart or together. His yes of Wed 23 Dec 2026)
   // (since his note of that night, 23:06, every closed shape that can be cut as it stands is: it comes apart along its cuts, in its print, with its names and its points to tap, and with
   // the loop on it. What is left to the bare figure are the shapes that cannot: page-body.js)
-  const figureKeeps = () => parts.body.has() || (page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m));
-  const keepPrintOnDec = () => page.layout.decomposing && page.layout.mainTab === 'surface' && !!printedShape(page.view.m) && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps());
+  const figureKeeps = () => page.choice.sel.length < 2 && !page.figure.phases.length && wornUnderScissors(page.view.m);
+  const keepPrintOnDec = () => page.layout.decomposing && !!printedShape(page.view.m) && (parts.body.has() || (page.layout.mainTab === 'surface' && !print.unpainted && (!isPainted(printedShape(page.view.m)) || figureKeeps())));
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, getModel: () => page.view.m, isDark: parts.theme.isDark, asCut: parts.body.pose,
     figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
-    // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh: torus-print.js)
-    bare: () => print.unpainted && !guests.unfNow()?.onTorus(),
+    // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)
+    bare: () => print.unpainted && !parts.body.has() && !guests.unfNow()?.onTorus(),
     redraw: () => { parts.print.syncTorus(); meters.markViewSwitch(); page.pane.dirty3 = true; request(); },
     changed: () => { if (page.view.m && !page.figure.addrQuiet) parts.url.address(); },
     swapped: () => {
