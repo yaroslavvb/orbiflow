@@ -206,13 +206,16 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
     return look2d(ctx2d, disc, source, isHypDisc, isWavesNow);
   }
 
-  /** The stage's own colour, that the Clocks and the Scrolls stand on, as CSS says it and as [r, g, b]. Asked once a second: the page may have to lay itself out for it. */
+  /**
+   * The stage's own colour, that the Clocks and the Scrolls stand on, as CSS says it and as [r, g, b]. Asked once a second, since the
+   * page may have to lay itself out for it, and anew for every view: a switch of the theme changes it.
+   */
   let ground = { at: -Infinity, css: '', rgb: null };
   function stageGround(host) {
-    const now = performance.now();
-    if (host && typeof getComputedStyle === 'function' && (ground.host !== host || !(now - ground.at < 1000))) {
+    const now = performance.now(), generation = fidelity.canvasGeneration();
+    if (host && typeof getComputedStyle === 'function' && (ground.host !== host || ground.generation !== generation || !(now - ground.at < 1000))) {
       const css = groundOf(host);
-      ground = { host, at: now, css, rgb: /^rgb/.test(css) ? css.match(/[\d.]+/g).slice(0, 3).map(Number) : null };
+      ground = { host, generation, at: now, css, rgb: /^rgb/.test(css) ? css.match(/[\d.]+/g).slice(0, 3).map(Number) : null };
     }
     return ground;
   }

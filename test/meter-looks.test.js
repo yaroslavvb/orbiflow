@@ -109,14 +109,14 @@ test('both ways of looking at the Clocks see them on the stage\'s own ground, an
   const had = globalThis.getComputedStyle; let css = 'rgb(10, 20, 30)';
   globalThis.getComputedStyle = () => ({ backgroundColor: css });
   t.after(() => { if (had) globalThis.getComputedStyle = had; else delete globalThis.getComputedStyle; });
-  const told = [], asked = [], bytes = new Uint8Array(4096); let come = [], drawn = true;
+  const told = [], asked = [], bytes = new Uint8Array(4096), pane = { width: 900, height: 900, parentElement: { parentElement: null } }; let come = [], drawn = true;
   const make = () => {
     const meter = createPageMeter({
       rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0, looker: { look: (paint, done) => asked.push(done) > 0, lookAt: assert.fail },
       getModel: () => ({ kind: 'H' }), getPrint: () => ({ kind: 'clocks' }), getFluid: () => null,
       getDisc: () => ({ isGlActive: () => drawn, hasGlProbePending: () => come.length > 0, pollGlProbe: () => ({ results: come.splice(0) }) }),
       isShown2: () => true, isInTick: () => false, activeChart: () => 'disc', fluidy: () => false,
-      getC2El: () => ({ width: 900, height: 900, parentElement: { parentElement: null } }),
+      getC2El: () => pane,
     });
     meter.fidelity.sampleCanvasPixels = (pixels) => told.push([...pixels.slice(0, 4)]);
     return meter;
@@ -130,6 +130,8 @@ test('both ways of looking at the Clocks see them on the stage\'s own ground, an
   probe([0, 0, 0, 0]); probe([100, 100, 100, 128]); probe([200, 90, 80, 255]);
   assert.deepEqual(told.splice(0), [[10, 20, 30, 255], [105, 110, 115, 255], [200, 90, 80, 255]]);
   probe([0, 0, 0, 0], 'kagome'); assert.deepEqual(told.splice(0), [[0, 0, 0, 0]], 'the others fill their pane');
+  css = 'rgb(240, 250, 248)'; meter.fidelity.suppress(450); probe([0, 0, 0, 0]);
+  assert.deepEqual(told.splice(0), [[240, 250, 248, 255]], 'the other theme has another ground, from its first look on');
   css = 'color(srgb 0.1 0.2 0.3)'; meter = make(); probe([0, 0, 0, 0]); assert.deepEqual(told.splice(0), [[0, 0, 0, 0]], 'a colour that it cannot read is no ground');
   // a look on its way to the page's canvas, and two of the card's behind it, in the same bytes
   css = 'rgb(10, 20, 30)'; meter = make(); drawn = false;
