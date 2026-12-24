@@ -298,6 +298,8 @@ test('the mirrors and the lines over the print go as far to the edge as it does,
       asked++;
       assert.ok(has(half(a, b)), `${said}: a stretch of mirror is not listed at ${scaleMax(G, a).toFixed(1)} px a unit`);
     }
+    // (and few that lie past the end: with the corners they had been 24,000 on ∗642, half of them there)
+    assert.ok(segs.length <= 1.7 * asked, `${said}: ${segs.length} stretches are listed, and ${asked} show`);
     // (a line runs nearest the band's own at the foot of the line that crosses both)
     const known = new Set(lines.flatMap((l) => [near(l.n), near(l.n.map((c) => -c))]));
     if (chart === 'band') for (const l of whole.lines) {

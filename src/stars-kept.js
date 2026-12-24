@@ -42,8 +42,8 @@ const MOST_ORDER = 12, STAR_REACH = 1.35;
  * The arm of a tile, beyond where its outline is cut off at a cusp (tile-walk.js, cuspArms), is looked for where a unit has so many px and more, and is
  * in the picture where some of it is so many px wide there. (Without the second, 23∞ on the band had 18,000 tiles with the view as far down a cusp as it
  * may go, and ∞∞∞ 75 million corners; now 10,000 and 45, where the tiler had 13,000 and 34 and left a bare half-disc. Narrower arms are nothing but
- * their lines, one over another, and where they are not listed the print's own colour stands: at 0.2 px a pale half-disc 14 px high at the cusp's foot, and at
- * this 2 px, which nobody finds.)
+ * their lines, one over another, and where they are not listed the print's own colour stands: at 0.2 px a pale spot 14 px high at the cusp's foot, and at
+ * this one of 4 px.)
  */
 const ARM_PX = 3, ARM_WIDE = 0.03;
 /** How much wider than the picture its window is taken, px: a hand's next step may show it. */

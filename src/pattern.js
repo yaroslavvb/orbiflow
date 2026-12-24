@@ -910,12 +910,13 @@ export function windowOf(geo, opts) {
         if (uhpCull.marksOnly) {
           // Fluid/Jets with marks overlay (no collars/ribbons): marks vanish below k = 11.25 px,
           // so prune tile walks, mirror segments, and features cleanly below ~8 px above the real axis.
-          // (linesTo: where the mirrors and the lines over a print that is laid by tiles end instead, for that goes on nearer the edge)
+          // (linesTo: where the mirrors and the lines over a print that is laid by tiles end instead, for that goes on nearer the edge.
+          // There is no room for more than that needs: with as much as the others have, half of 24,000 stretches on ∗642's band lay past the end)
           const kFeat = 9.0, kTile = uhpCull.linesTo || 8.0, featPad = 0.14;
           uMaxDen = Math.min(uhpCull.maxDen, (S / kFeat) * Math.exp(featPad));
           uFeatSh = Math.sinh(featPad);
           const tileSlackR = maxHexR + 0.14;
-          uTileMaxDen = (S / kTile) * Math.exp(tileSlackR);
+          uTileMaxDen = (S / kTile) * Math.exp(uhpCull.linesTo ? 0.6 * maxHexR : tileSlackR);
           uTileSh = Math.sinh(tileSlackR);
         } else if (ciValid) {
           const kMin = ci.is2D ? 0.90 : 1.01;
@@ -946,7 +947,7 @@ export function windowOf(geo, opts) {
         idealMaxDen = S / 1.8;
         const segSlackR = maxHexR + 0.10;
         uSegMaxDen = uhpCull.marksOnly
-          ? Math.min(uTileMaxDen, (S / (uhpCull.linesTo || 7.5)) * Math.exp(segSlackR))
+          ? Math.min(uTileMaxDen, uhpCull.linesTo ? (1.05 * S) / uhpCull.linesTo : (S / 7.5) * Math.exp(segSlackR))
           : Math.min(uTileMaxDen, (S / 0.45) * Math.exp(segSlackR));
         uSegSh = Math.sinh(segSlackR);
         if (uhpCull.band) {
