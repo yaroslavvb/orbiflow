@@ -9,7 +9,7 @@
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll } (read whole, or set whole)
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
-//   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now (null for the unpainted surface)
+//   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
 //   S.card()                  the class of the graphics card (device-profile.js)
@@ -364,14 +364,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     request();
   };
-  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false;
+  let tileWidth = 0, tileHeight = 0, tileSide = 0, fluidInk = false, tileLate = null;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
     tileSide = source ? source.width : 0;
     fluidInk = fluidTile(source);
-    if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
+    // (veiled: nobody sees the figure, and under the Jets each picture was sent to the card all the same, with its mipmaps, until Wed 23 Dec 2026. The
+    //  canvas keeps its picture, and is taken as the veil lifts, below. The fluid's own does not, and is taken at once)
+    if (veiled && uploadTorus && source && !fluidInk) tileLate = source; else takeTile(source);
   };
+  function takeTile(source) {
+    tileLate = null;
+    if (uploadTorus || (source && ensureGl() && uploadTorus)) uploadTorus(source);   // (a picture that comes first makes the stage's programs)
+  }
   /** The class of the graphics card (device-profile.js), for one who chooses the size of a picture it is handed (plan-surface.js). */
   S.card = () => { ensureGl(); return stage3GpuClass; };
   let skinWorld = null;
@@ -1117,7 +1123,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const moving = easeFrame() || stillWheeling || !!run;
     cam = matrices();
     if (veiled) {
-      // (the sheet over the figure is seen through this camera: unfoldview.js, syncEye. It is told where the eye
+      // (the sheet over the figure is seen through this camera: unfoldview.js, aimEye. It is told where the eye
       // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
       // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
       // where the eye was.)
@@ -1215,7 +1221,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     on = !!on;
     if (veiled === on) return;
     veiled = on; aliasEpoch++;
-    if (!on) { viewSet = true; request(); }
+    if (!on) { if (tileLate) takeTile(tileLate); viewSet = true; request(); }
   };
   S.veiled = () => ({ on: veiled, frames: veiledFrames });
   // Sample only on request, from a settled sharp Surface. Never compare
