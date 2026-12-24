@@ -84,3 +84,9 @@ test('the figure in front goes with the opening: its frame is known again, for e
     assert.ok(openOf(m, pole) && shape && shape.view.every(Number.isFinite), `disc ${pole}`);
   }
 });
+
+test('a surface that has nothing to cut has no figure of the scissors\' own, and to ask for one is no fault', () => {
+  // (on Thu 24 Dec an address with the scissors on opened *642 for each of these: the page takes that up where a surface cannot be made)
+  for (const name of ['237', '642', '23i', 'iii', '22f']) assert.equal(createBodyFigure(model(name)), null, name);
+  for (const name of ['23x', '222f', '2223']) assert.ok(createBodyFigure(model(name)), name);
+});

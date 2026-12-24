@@ -559,6 +559,8 @@ export function fits(body, model) {
  * model far from that reference has it laid on itself: else each of its points would be drawn out and slid along by every cut at each step of a slider.
  */
 export function bodyFor(model) {
+  // (a pair of pants with nothing to cut on it, as 237 is, and 22f, whose one pair of pants is squeezed onto its waist: the scissors have nothing to show there)
+  if (!Object.keys(model.st.cuts).length || (model.st.pants.length === 1 && model.geo.hex[0].flat)) return null;
   const base = closedBody(model), like = base && likeCut(base.home, model);
   if (!like) return null;
   const { st, geo } = base.home;
