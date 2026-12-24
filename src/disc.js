@@ -143,7 +143,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.renderPath = ROWS.folding.path;
     drew.domainOpts = domOpts;
     drew.domainInfo = domRes;
-    marksOver = null;
+    marksOver = null; marksOnly = false;
     if (chainGL && chainGL.invalidateSharpAnchor) chainGL.invalidateSharpAnchor();
     if (chainGL && chainGL.setVisible) chainGL.setVisible(true);
   };
