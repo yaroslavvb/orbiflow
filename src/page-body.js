@@ -1,0 +1,90 @@
+// page-body.js — the shape on the page is the one that the scissors cut (body-figure.js): when a surface gets it, and what the page and the stage tell each other of it.
+//
+//   parts.body.take(look)         the surface on the page has the figure it is cut on, if it needs one, with the cuts it shows. true: the print has to be laid on it anew.
+//                                 look: what an address asks (page-address.js), while it is taken up: the page's own layout is still the one before
+//   parts.body.changed(before)    a cut was made, or one was joined. before: the model as it was, { kind, st, geo }
+//   parts.body.has()              is the surface shown on such a figure?
+//   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
+//
+// A surface needs one while the scissors are on, and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
+// no drawing of the page's is made for that. It is kept by the model's state, which a slider changes in place and a cut replaces.
+
+import { createBodyFigure } from './body-figure.js';
+import { figureOf, giveFigure, homeShape, ownShape } from './printed-shapes.js';
+import { standing } from './gl3-printed.js';
+import { rayAt } from './gl3-pick.js';
+
+/** Pieces apart are seen with so much more room round them. */
+const ROOM = 1.05;
+/** So near a rim, px, a tap means the end that it is of. */
+const NEAR = { mouse: 14, touch: 24 };
+
+export function createPageBody({ page, parts }) {
+  const none = new WeakSet();
+  let shown = null, poses = null;
+
+  function take(look = null) {
+    const m = page.view.m, { tab, dec } = look ?? { tab: page.layout.mainTab, dec: page.layout.decomposing };
+    if (!m || m.kind !== 'H') { shown = null; return false; }
+    // (it has a cut to show on it, or has not the drawing that it opens with)
+    if (!figureOf(m) && !none.has(m.st) && !page.print.unpainted && tab === 'surface' && (dec || ownShape(m) !== homeShape(m))) {
+      const figure = createBodyFigure(m);
+      if (figure) { giveFigure(m, figure); parts.surfaceViews.drawn(); } else none.add(m.st);
+    }
+    const figure = figureOf(m);
+    if (figure && dec) figure.cutAs(m);
+    const now = figure ? figure.cut : null, anew = now !== shown;
+    shown = now;
+    return anew && !!now;
+  }
+  function changed(before) {
+    const m = page.view.m, figure = figureOf(before);
+    if (figure && figure.after(before, m)) giveFigure(m, figure);
+  }
+
+  /** The drawing `pose` (gl3-model.js, posedAs) while the surface is shown on its figure. */
+  function pose(p) {
+    const m = page.view.m, figure = figureOf(m);
+    if (!figure || !p || p.model !== figure.id) return p;
+    const { decomposing } = page.layout, { sel } = page.choice;
+    figure.loopAbout(m, decomposing && sel.length === 2 ? sel : []);
+    const wide = decomposing && figure.cuts.length ? ROOM : 1;
+    if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
+    return poses.pose;
+  }
+  function named(figure) {
+    // (r, u, e: how the figure's own frame stands in the stage's world)
+    const { r, u, e } = standing(figure.stance), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]), back = (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]);
+    let hides = null, step = -1;
+    /** An end as the page's cuts name it. */
+    const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: q.key, c: q.c });
+    return {
+      pieces: [], tubes: [],
+      /** The names of its ends and the numbers of its cuts, as the eye sees them: gl3-names.js, place. */
+      marks: (cam) => figure.marks(back(cam.f.map((v) => -v))).map((q) => ({ ...q, x: out(q.x), at: out(q.at), end: q.number && !q.whole ? null : endOf(q) })),
+      /** What hides them: the figure itself, coarse. */
+      shade() {
+        if (step !== figure.step) {
+          const s = figure.hides(), pos = hides?.pos.length === s.pos.length ? hides.pos : new Float32Array(s.pos.length);
+          for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) pos[i + k] = r[k] * s.pos[i] + u[k] * s.pos[i + 1] + e[k] * s.pos[i + 2];
+          hides = { ...s, pos, scratch: null }; step = figure.step;
+        }
+        return hides;
+      },
+      /** The end that a tap at x, y of the picture means, or null: the one whose rim is near it, else the one whose part of the figure is there. */
+      hit(x, y, { cam, rectW, rectH, fov, project, touch }) {
+        const way = rayAt(x, y, cam, rectW, rectH, fov), h = figure.hit(back(cam.eye), back(way)), deep = h ? h.t + 0.12 * figure.size : Infinity;
+        let best = null, least = touch ? NEAR.touch : NEAR.mouse;
+        for (const rim of figure.rims()) for (const p of rim.points) {
+          const at = out(p), q = project(at), far = cam.eye.reduce((s, v, i) => s + (at[i] - v) * way[i], 0);
+          if (!q || far > deep) continue;
+          const d = Math.hypot(q.x - x, q.y - y);
+          if (d < least) { least = d; best = rim; }
+        }
+        return best ? endOf(best) : h && !h.none ? endOf(h) : null;
+      },
+    };
+  }
+
+  return { take, changed, pose, has: () => !!figureOf(page.view.m) };
+}

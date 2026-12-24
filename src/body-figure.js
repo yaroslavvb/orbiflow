@@ -1,0 +1,252 @@
+// body-figure.js — the closed shape of a surface as the page shows it and cuts it: whole, or with its cuts open and the pieces a little apart.
+//
+// His ask of Wed 23 Dec 2026, 23:06: "Right now, if I'm looking at O's, the translation ones, it just jumps to a completely different shape. … the Fenchel–Nielsen
+// cut thing looks good, but it uses a different shape than default. Ideally, use the same shape, and the cut functionality works with it."
+//
+// Until then the scissors put the page's bare figure in place of oo's and ooo's smooth shapes as soon as two ends were chosen, and any other cut than those a surface
+// opens with had no smooth shape at all. Now the shape he looks at is the one that is cut. Its mesh is opened along the cuts (body-cut.js), a slider moves the pattern
+// on it (body-map.js), and a cut of his own opens on it where the loop lay.
+//
+// The figure goes with the page's surface through all he does to it. The printed pass (gl3-printed.js) asks it for `record`, as it asks printed-unfold.js for a shape
+// that is not cut; the stage tells it how far the cuffs are out (stand), and asks it for the colours of the cuffs, for the marks, and for what a tap meets.
+// Pure: no DOM, no WebGL.
+//
+//   printedNow(model, cell)    the shape that wears its print now: the figure's, or the one a surface has with no cut (printed-unfold.js)
+//   createBodyFigure(model)    -> figure, or null where the surface has no closed shape in a hyperbolic pattern (body-map.js, bodyFor)
+//     record(model)            the shape for the printed pass, with the places the model has now
+//     cutAs(model)             its cuts are those the model shows: at once while it is closed, and else on their way
+//     after(before, model)     the model has been cut another way: the body goes on from where it is
+//     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
+//     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer
+
+import { I3, inv, mul } from './hyp.js';
+import { bodyAfter, bodyFor, fits, placesOf } from './body-map.js';
+import { cutBody, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreadOf } from './body-cut.js';
+import { dressed } from './body-print.js';
+import { wornShape, PAINTED } from './skin-sheet.js';
+import { figureOf } from './printed-shapes.js';
+import { printedUnfold, turnIn } from './printed-unfold.js';
+
+/** So long a cut takes to open, or to close, ms. */
+const OPENS = 900;
+/** The loop about two chosen ends is drawn in dashes: how long one is, and the gap after it, in radii of the body. */
+const DASH = 0.1, GAP = 0.055;
+/** A tap means an end that lies so near, in the pattern; farther from all of them it means none. */
+const NEAR_END = 1.15;
+
+export const printedNow = (model, cell) => figureOf(model)?.record(model) ?? printedUnfold(model, cell);
+
+const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** Everything of a model that the places of its points go by; a slide of the pattern is none of it. */
+const wordOf = ({ st }) => `${st.root}|${st.pants.map((p) => p.map((e) => [e.f, e.c, e.s].join('.')).join()).join(';')}|${Object.entries(st.cuts).map(([c, x]) => [c, x.len, x.tw].join(':')).join()}`;
+
+/** For each of the points `at` the number of the mesh's point nearest to it. */
+function nearestOf({ X, n }, at) {
+  return at.map(([x, y, z]) => {
+    let best = 0, least = Infinity;
+    for (let i = 0; i < n; i++) { const d = (X[3 * i] - x) ** 2 + (X[3 * i + 1] - y) ** 2 + (X[3 * i + 2] - z) ** 2; if (d < least) { least = d; best = i; } }
+    return best;
+  });
+}
+/** The mesh with few points, for what stands behind it (render3d-mesh.js, hiddenBehind): one for each little box of space. -> { of: the mesh's points it has, tri } */
+function coarse({ X, n, tri, piece }, box) {
+  const cells = new Map(), of = [], to = new Int32Array(n), out = [];
+  for (let i = 0; i < n; i++) {
+    const key = (((Math.floor(X[3 * i] / box) + 512) * 1024 + Math.floor(X[3 * i + 1] / box) + 512) * 1024 + Math.floor(X[3 * i + 2] / box) + 512) * 64 + piece[i];
+    if (!cells.has(key)) { cells.set(key, of.length); of.push(i); }
+    to[i] = cells.get(key);
+  }
+  for (let j = 0; j < tri.length; j += 3) { const a = to[tri[j]], b = to[tri[j + 1]], c = to[tri[j + 2]]; if (a !== b && b !== c && c !== a) out.push(a, b, c); }
+  return { of: Int32Array.from(of), tri: Uint32Array.from(out) };
+}
+
+export function createBodyFigure(model) {
+  let body = bodyFor(model);
+  if (!body) return null;
+  const { base } = body, { home, size, id = PAINTED.H } = base, round = !!base.id, worn = round ? null : wornShape(home), lined = !!(worn?.rails?.length || worn?.seams?.length);
+  /** How it stands in the stage's world (gl3-printed.js, standing). */
+  const stance = round ? { id, stand: base.stand } : { id, start: worn.start };
+  // The mesh that is shown: opened along the cuts `open`. `pos` is where its points stand, and `step` says that they have moved; `token` is another when they have come to rest elsewhere.
+  let cut = null, open = [], pos = null, norm = null, step = 0, token = {}, stood = '', apart = 0;
+  /** A cut on its way: { from, to: the cuts that are open before and after, at: when it began (−1: with the next picture), done: 0 to 1 }. */
+  let way = null, shade = null, lines = null, loop = null, loopFor = '';
+  let said = '', m = null, toHome = null, parts = null, latest = model;
+
+  /** The mesh is opened along these cuts, and maybe along others that stay closed. */
+  function lay(cuts) {
+    if (cut && cut.of === body && cuts.every((c) => cut.cuts.includes(c))) return;
+    cut = Object.assign(cutBody(body, latest, { cuts }), { of: body, spreads: new Map(), named: null, held: null });
+    pos = Float32Array.from(cut.X); norm = Float32Array.from(cut.N);
+    step++; token = {}; stood = said = ''; shade = lines = parts = null; loopFor = ''; loop = null;
+  }
+  lay([]);
+
+  /** The model's places on the mesh, where they are not those of the last call. */
+  function tell(now) {
+    latest = now;
+    const word = wordOf(now);
+    if (word === said && m) return;
+    said = word;
+    const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n) });
+    toHome = h; parts = null; loopFor = '';
+    m = { pos, norm, uv, tri: cut.tri, body: token, step };
+  }
+  function record(now) {
+    tell(now);
+    const view = mul(now.st.view, toHome), mesh = m;
+    const shape = {
+      id, kappa: 1, mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
+      partsOf(rule) {
+        if (parts?.rule !== rule) { const d = dressed(cut, now, rule); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
+        return parts.made;
+      },
+    };
+    if (round) return { ...shape, ...stance };
+    // (how far from the middle of its flat picture the farthest place lies: each piece of the pattern is told at the copy of it that is nearest there)
+    if (!m.wide) { let r = 0; for (let i = 0; i < m.uv.length; i += 2) r = Math.max(r, m.uv[i] ** 2 + m.uv[i + 1] ** 2); m.wide = Math.sqrt(r); }
+    return { ...shape, ...stance, front: 'up', camera: () => I3, sheet: worn.sheet, centre: worn.centre, radius: worn.radius, wide: m.wide, reach: 2 * Math.atanh(Math.min(1 - 1e-12, m.wide)), from: inv(toHome),
+      get rails() { return drawnLines().rails; }, get seams() { return drawnLines().seams; }, get ends() { return drawnLines().ends; } };
+  }
+
+  // ---- where it stands
+
+  /** How the points stand apart with these of its cuts open. */
+  function spread(cuts) { const word = cuts.join(); if (!cut.spreads.has(word)) cut.spreads.set(word, cuts.length === cut.cuts.length ? cut.open : spreadOf(cut, { cuts })); return cut.spreads.get(word); }
+  const union = (a, b) => [...new Set([...a, ...b])].sort((x, y) => x - y);
+  function cutAs(now) {
+    const cuts = shownCuts(now.st), from = open.filter((c) => now.st.cuts[c]);
+    latest = now;
+    if (open.join() === cuts.join()) return;
+    // (every cut of the one and of the other: what is open in only one of them opens or closes, where they stand open at all)
+    lay(union(from, cuts));
+    way = apart && from.join() !== cuts.join() ? { from, to: cuts, at: -1, done: 0 } : null;
+    open = cuts; stood = '';
+  }
+  function stand(share, at) {
+    if (way) {
+      if (way.at < 0) way.at = at;
+      way.done = smooth((at - way.at) / OPENS);
+      if (at - way.at >= OPENS) way = null;
+    }
+    const word = `${share}|${way ? way.done : ''}`;
+    if (word === stood) return !!way;
+    const rest = !way && (share === 0 || share === 1), { X } = cut, A = way ? spread(way.from).D : null, B = share ? spread(open).D : null, b = way ? share * way.done : share, a = way ? share - b : 0;
+    if (A && B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + a * A[i] + b * B[i]; else if (B) for (let i = 0; i < pos.length; i++) pos[i] = X[i] + b * B[i]; else pos.set(X);
+    stood = word; apart = share; step++; lines = null;
+    // (what the stage has laid of it, the lines on it among them, is good till this is another)
+    if (rest || lined || loop) token = {};
+    if (m) { m.step = step; m.body = token; }
+    return !!way;
+  }
+  /** A mirror's rim, a line where a cross-cap passes through itself, and an end that fades: each stands with its piece. */
+  function drawnLines() {
+    if (lines) return lines;
+    const { rails = [], seams = [], ends = [] } = worn, off = (p, i) => p.map((v, k) => v + pos[3 * i + k] - cut.X[3 * i + k]);
+    cut.held ??= { rails: rails.map((l) => nearestOf(cut, l.points)), seams: seams.map((l) => nearestOf(cut, l.points)), ends: nearestOf(cut, ends.map((e) => e.at)) };
+    const with_ = (all, held) => all.map((l, j) => ({ ...l, points: l.points.map((p, k) => off(p, held[j][k])) }));
+    return (lines = { rails: with_(rails, cut.held.rails), seams: with_(seams, cut.held.seams), ends: ends.map((e, j) => ({ ...e, at: off(e.at, cut.held.ends[j]) })) });
+  }
+
+  // ---- what is seen on it
+
+  /** The cuffs: which triangles, in what colour, and how much of each is there. */
+  function cuffs(theme, chosen) {
+    if (!apart || !cut.sides.length) return [];
+    return cut.sides.map((x) => {
+      const now = open.includes(x.c), before = way ? way.from.includes(x.c) : now, share = now === before ? +now : now ? smooth(1.6 * way.done) : 1 - smooth(1.6 * way.done - 0.6);
+      return { first: 3 * x.from, count: 3 * x.count, share: share * smooth(1.4 * apart), rgb: chosen(x.key) ? theme.hi || theme.ink : theme.ink };
+    }).filter((x) => x.share > 0.002);
+  }
+  /**
+   * The names of the ends and the numbers of the cuts, for the eye `eye` (a way, in the body's own frame): [{ key, c, s, f, number, whole, x, at }], x the point it marks, at
+   * where it stands. A name keeps its place on the body as the eye goes round; a number goes round its cut and stands where the cut is nearest the eye.
+   */
+  function marks(eye) {
+    const at3 = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], off = (x, out, d) => x.map((v, k) => v + d * size * out[k]);
+    // (a cut between two pairs of pants has no name, but its number)
+    cut.named ??= namesOn(cut).filter((q) => q.key !== 'c' + q.c);
+    const names = cut.named.map((q) => { const x = at3(q.point); return { key: q.key, c: q.c, s: q.s, f: q.f, x, at: off(x, q.out, 0.085) }; });
+    const numbers = (apart ? numbersOn(cut, { eye }) : []).filter((q) => open.includes(q.c)).map((q) => {
+      const [a, b] = q.points.map(at3), x = a.map((v, k) => (v + b[k]) / 2);
+      // (a cut between two pairs of pants is an end of each, and is chosen by its number: `whole`. One round a handle has two ends with names of their own)
+      const whole = cut.sides.some((y) => y.key === 'c' + q.c);
+      return { key: whole ? 'c' + q.c : 'w' + q.c, c: q.c, number: true, whole, x, at: off(x, q.out, 0.02) };
+    });
+    return [...names, ...numbers];
+  }
+  /** The body with few points, for hiding what stands behind it. */
+  function hides() {
+    if (!shade) {
+      const piece = new Uint8Array(cut.n);
+      cut.tri.forEach((i, j) => { piece[i] = cut.open.piece[(j - (j % 3)) / 3]; });
+      shade = { ...coarse({ X: cut.X, n: cut.n, tri: cut.tri, piece }, 0.055 * size), step: -1 };
+      shade.pos = new Float32Array(3 * shade.of.length);
+    }
+    if (shade.step !== step) { shade.of.forEach((i, k) => { for (let q = 0; q < 3; q++) shade.pos[3 * k + q] = pos[3 * i + q]; }); shade.step = step; }
+    return { pos: shade.pos, n: shade.of.length, tri: shade.tri, m: shade.tri.length / 3 };
+  }
+  /** What the ray `way` from the point `from` meets: the end it means, { c, s } or { f }, how far off (0: on the cuff or by it), or null where it meets nothing or nothing of an end. */
+  function hit(from, ray) {
+    const h = hitOn(cut, pos, from, ray);
+    if (!h) return null;
+    const e = endAt(cut, h.tri, h.at), band = cut.band[h.tri], side = band >= 0 ? cut.sides[band] : null;
+    if (side) return { key: side.key, c: side.c, s: side.key.endsWith('-') ? 0 : side.key.endsWith('+') ? 1 : undefined, t: h.t };
+    if (!(e.off < NEAR_END)) return { t: h.t, none: true };
+    return { key: e.key, c: e.c, f: e.f, s: e.key.endsWith('-') ? 0 : e.key.endsWith('+') ? 1 : undefined, t: h.t };
+  }
+  /** The rims of its open cuts where they stand, some 48 points of each: [{ key, c, s, points }]. */
+  function rims() {
+    if (!apart) return [];
+    return cut.sides.filter((x) => open.includes(x.c)).map((x) => { const every = Math.max(1, Math.floor(x.rim.length / 48)); return { key: x.key, c: x.c, s: x.key.endsWith('-') ? 0 : x.key.endsWith('+') ? 1 : undefined, points: x.rim.filter((_, k) => k % every === 0).map((i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]) }; });
+  }
+  /** The loop that Cut would cut along, in dashes, each [[x, y, z], …]; [] where the page has no such cut. */
+  function loopAbout(now, ends) {
+    tell(now);
+    const word = ends.length === 2 ? `${said}|${ends.map((e) => JSON.stringify(e)).join()}` : '';
+    if (word !== loopFor) { loopFor = word; loop = ends.length === 2 ? loopOn(cut, now, ends) : null; token = {}; if (m) m.body = token; }
+    return loop;
+  }
+  /** Those dashes where the pieces stand now. */
+  function dashes() {
+    if (!loop) return [];
+    const { tri } = cut, n = loop.tri.length, P = Array.from({ length: n + 1 }, (_, k) => { const j = loop.tri[k % n], w = 3 * (k % n); return [0, 1, 2].map((q) => { let x = 0; for (let c = 0; c < 3; c++) x += loop.at[w + c] * pos[3 * tri[3 * j + c] + q]; return x; }); });
+    const at = [0];
+    for (let k = 1; k <= n; k++) at.push(at[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]));
+    const all = at[n], count = Math.max(4, Math.round(all / ((DASH + GAP) * size))), each = all / count, dash = (each * DASH) / (DASH + GAP), out = [];
+    const point = (s, k) => { const u = (s - at[k]) / Math.max(1e-12, at[k + 1] - at[k]); return P[k].map((v, q) => v + u * (P[k + 1][q] - v)); };
+    for (let d = 0, k = 0; d < count; d++) {
+      const from = d * each, to = from + dash, line = [];
+      while (k < n - 1 && at[k + 1] <= from) k++;
+      line.push(point(from, k));
+      // (as fine as a dash needs, and no finer: the line has a point on every edge it goes over)
+      for (let e = k + 1, last = from; e < n && at[e] < to; e++) if (at[e] - last > 0.012 * size) { line.push(P[e]); last = at[e]; }
+      let e = k; while (e < n - 1 && at[e + 1] <= to) e++;
+      line.push(point(to, e));
+      out.push(line);
+    }
+    return out;
+  }
+
+  /** The model has been cut another way, or one of its cuts was joined: every point of the body keeps its place in the pattern. before: the model as it was, { ...model }. false: there is no body for it. */
+  function after(before, now) {
+    latest = now;
+    // (it stands open where it stood open, and what is new of it opens: cutAs)
+    if (!fits(body, now)) {
+      const next = bodyAfter(body, before, now) || bodyFor(now);
+      if (!next) return false;
+      body = next; cut = null; way = null;
+    }
+    cutAs(now);
+    if (!cut) lay(open);
+    return true;
+  }
+
+  const figure = {
+    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, after,
+    /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
+    fits: (now) => fits(body, now),
+    get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },
+    get cut() { return cut; },
+  };
+  return figure;
+}

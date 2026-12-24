@@ -122,6 +122,7 @@ void main() {
   if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
+    ${printed ? 'if (uCuff.a > 0.) { if (dot(n, uEye - vWorld) < 0.) n = -n; o = vec4(shade(uCuff.rgb, n, vWorld), 1.)*uCuff.a; return; }' : ''}
     vec4 tile = ${printed ? 'printTile()' : skinned ? 'torusSkin(vCol.rg)' : 'torusInk(vCol.rg)'};
     bool front = ${printed ? 'uSide > 0 ? (uCopies || uSheet || gl_FrontFacing) == (uSide == 1) : (uCopies || uSheet) ? uFrame.z < 0.5 && !uWithin : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
     base = mix(front ? uFront : uBack, tile.rgb, tile.a);

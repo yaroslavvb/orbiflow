@@ -1,0 +1,29 @@
+// body-print.js — a cut body dressed in the live print, as the printed pass draws a mesh: in parts, each told where the way of its places begins.
+//
+// The Surface asks a print that is a rule (the Quotient, the Pants: skin-print.js) for each of its pixels. skinParts gets a mesh ready for that from its places in one
+// sheet: it looks for the hexagon that each triangle lies in, and sorts the triangles by it. A cut body (body-cut.js) is in such parts already, and its points are
+// told in the frames of their hexagons (body-map.js, inHexagons), where numbers are short. So a step of a slider asks for no sheet and sorts nothing: the places in
+// their hexagons are the ones the card wants, and each hexagon has one beginning.
+//
+// Pure: no DOM, no WebGL.
+//
+//   dressed(cut, model, rule, places) -> { tri, places, parts, cuffs }
+//        parts   [{ part, first, count, start }], as gl3-printed.js draws them (drawParts): the triangles that wear the print. tri is cut.tri itself, and all have their
+//                places in one row, three numbers a point (part: 0)
+//        cuffs   the same for the cuffs, each with its side (cut.sides). They are white; what lies under them is there for a cuff that comes and goes softly
+//        rule    skinPrint(model, …) of the model as it stands; places: the row of the step before, to be filled again (none, or another body's: there is a new one)
+
+import { mul } from './hyp.js';
+import { inHexagons, standOn } from './body-map.js';
+import { skinStart } from './skin-print.js';
+
+export function dressed(cut, model, rule, places = null) {
+  if (places?.length !== 3 * cut.n) places = new Float32Array(3 * cut.n);
+  const { at, home } = standOn(cut, model), starts = new Map(), all = cut.hexagons.map(({ side, y, par, tile, from, count }) => {
+    const key = 2 * y + par;
+    if (!starts.has(key)) starts.set(key, skinStart(rule, mul(home, at(tile)), model.geo.hex[y].centre));
+    return { side, part: 0, first: 3 * from, count: 3 * count, start: starts.get(key) };
+  });
+  places.set(inHexagons(cut, model));
+  return { tri: cut.tri, places, parts: all.filter((x) => x.side < 0), cuffs: all.filter((x) => x.side >= 0) };
+}

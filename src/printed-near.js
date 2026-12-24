@@ -10,8 +10,8 @@
 // nearest the middle, and the picture is drawn only as large as those reach: oo 2.5 to 2.7, ooo 4.1 to 4.5. (Not where the
 // copies differ, by an assignment of colours and times: torus-print.js asks.)
 //
-//   nearCopies(model, rule, mesh, home)   -> { tri, places, parts: [{ first, count, start, from, at }], reach }
-//        the mesh in parts, as skinParts lays it (from: where a part's places begin), its triangles sorted by the copy they are
+//   nearCopies(model, rule, mesh, home, ready)   -> { tri, places, parts: [{ first, count, start, from, at }], reach }
+//        the mesh in parts, as skinParts lays it (ready: it is in parts already, as a shape that is cut is: body-figure.js) (from: where a part's places begin), its triangles sorted by the copy they are
 //        read off. at: from the part's own frame to the model's home frame, at that copy. reach: how far from the middle of
 //        the picture, as the view stands, the farthest of them lies
 //
@@ -24,8 +24,8 @@ import { skinParts } from './skin-print.js';
 /** The copies that are asked, by how far from the middle of the picture they stand. More are sought where one of the hexagons has none so near. */
 const FAR = [3.6, 4.6, 5.6, 6.6];
 
-export function nearCopies(model, rule, mesh, home) {
-  const made = skinParts(rule, mesh, home), { tri, places } = made, back = inv(model.st.view);
+export function nearCopies(model, rule, mesh, home, ready = null) {
+  const made = ready || skinParts(rule, mesh, home), { tri, places } = made, back = inv(model.st.view);
   const key = (y, side) => 2 * y + side, wanted = made.parts.map(({ start }) => key(start.at[0], start.at[2] & 1));
   let by = null;
   for (const R of FAR) {

@@ -54,6 +54,7 @@ import { createPagePick } from './page-pick.js';
 import { createPageLayout, wholeWindow } from './page-layout.js';
 import { createPageGuests } from './page-guests.js';
 import { createPageWords } from './page-words.js';
+import { createPageBody } from './page-body.js';
 import { createPageCuts } from './page-cuts.js';
 import { createPagePlaces } from './page-places.js';
 import { createPageTimeColor } from './page-time-color.js';
@@ -175,6 +176,7 @@ parts.aim = createFunnelAim({
   page,
 });
 parts.words = createPageWords(all);
+parts.body = createPageBody(all);
 parts.print = createPagePrint(all);
 parts.cuts = createPageCuts(all);
 parts.layout = createPageLayout(all);
