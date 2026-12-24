@@ -1073,7 +1073,7 @@ function radialReachOver(G, least) {
  */
 function lineReachOver(G, p0, v0, least) {
   const { chartId, S, Rpx } = G;
-  if (!(least > 0)) return [-Infinity, Infinity];
+  if (!(least > 0) || G.deep) return [-Infinity, Infinity];                   // (the deep camera's frame is not the chart's)
   if (chartId === RADIAL_ID) return reachOfCosh(p0[2], v0[2], radialReachOver(G, least));
   if (chartId === UHP_ID) return reachOfCosh(p0[2] - G.sinA * p0[0] - G.cosA * p0[1], v0[2] - G.sinA * v0[0] - G.cosA * v0[1], S / least);
   if (chartId === BAND_ID) return reachOfCosh(p0[1], v0[1], Math.sqrt((S / least) ** 2 - 1));

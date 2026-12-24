@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, shift, pan, fence, settle } from '../src/model.js';
 import { scene, setSceneDefer } from '../src/pattern.js';
-import { chartGeom, project, unproject } from '../src/chart.js';
+import { chartGeom, project, unproject, viewRadius } from '../src/chart.js';
+import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { apply, inv, mul, mdot, rot, tx, unitPt, fromDisc } from '../src/hyp.js';
 import {
@@ -228,6 +229,22 @@ test('a line\'s arrows are looked for where one is large enough to be drawn and 
       if (['disc', 'uhp', 'klein', 'band'].includes(chart)) assert.ok(tried <= 3 * placed + 8 * lines.length, `${sig}, ${chart}, zoom ${zoom}: ${tried} places tried for ${placed} arrows on ${lines.length} lines (all along them: ${before})`);
     }
   }
+  // (past 16 times the lines stand in the frame of the deep camera, where the chart's own sizes say nothing: all of a line is tried)
+  const m = makeModel('xxx'), far = chartGeom('band', 1376, 894, 0, 17);
+  shift(m, mul(rot(3.6), tx(1.2)));
+  const { deep, T_enter } = enterDeepFromChart(far, 1376, 894, Math.log(17));
+  shift(m, inv(T_enter));
+  const G = chartGeom('band', 1376, 894, 0, 17, 1376, 0, 0, deep), sc = scene(m, viewRadius(G)), anchors = getHypLineAnchors(sc, m);
+  let placed = 0;
+  for (const l of sc.lines) {
+    const { q, stepL } = anchors.get(l) || {};
+    if (!q) continue;
+    const spec = hypArrowSpec(hypBasePx(G), stepL, 85), at = [G, { W: 1376, H: 894, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isBand: true }, l.n, l.orient || 1, spec, hypLinePhase(l.n, q, spec.periodH).s0];
+    const opts = markArrowOpts('H', G, 0, 6.2, 1.1), all = hypLineArrowPlacements(...at, { ...opts, leastScale: 0 });
+    assert.deepEqual(hypLineArrowPlacements(...at, opts), all, 'xxx, band, zoom 17');
+    placed += all.length;
+  }
+  assert.ok(placed > 0, 'an arrow of the deep camera');
 });
 
 test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface features across all hyperbolic charts (incl. band and radials)', () => {
