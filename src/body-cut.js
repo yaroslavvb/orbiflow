@@ -29,13 +29,14 @@
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
 //   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
-//   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of it that is nearest (off: how far)
+//   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of that piece that is nearest (off: how far, in the pattern)
 
-import { apply, I3, inv, mcross, mdot, mul, tx, unitLn, unitPt } from './hyp.js';
+import { apply, dist, horoDist, I3, inv, mcross, mdot, mul, tx, unitLn, unitPt } from './hyp.js';
 import { findArc } from './carve.js';
 import { keyOf, stepOf } from './tree.js';
-import { createKnife, sidesOver } from './body-mesh.js';
-import { createTiles, finish, inHexagons, isJoint, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
+import { createKnife } from './body-mesh.js';
+import { finish, inHexagons, isJoint, ON_LINE, SLIPPED, trueMotion } from './body-map.js';
+import { createTiles, sidesOver } from './body-tiles.js';
 
 /** How far the pieces stand apart, and how wide a cuff is: in radii of the body. */
 export const GAP = 0.12, CUFF = 0.045;
@@ -136,7 +137,7 @@ function fromRims({ n, tri, X }, node, sides, wide) {
 }
 
 export function cutBody(body, model, { cuts = shownCuts(model.st), gap = GAP, cuff = CUFF } = {}) {
-  const { tiles, ref: { st, geo }, base, twin } = body, wide = cuff * base.size, knife = createKnife(body), triTile = Array.from(body.triTile);
+  const { tiles, ref: { st, geo }, base, twin } = body, wide = cuff * base.size, knife = createKnife({ ...body, weld: twin }), triTile = Array.from(body.triTile);
   const sides = cuts.flatMap((c) => geo.sides[c].map(({ y, i }, s) => ({ c: Number(c), s, y, i, key: keyOf(st.pants[y][i]) })));
   // the two rims of a cut, point for point; and what stays together when the cuts are open: a point of one is another on either side of it (its `node`)
   const node = Int32Array.from(twin);
@@ -308,12 +309,14 @@ export function standAt({ X }, { D }, apart, out = new Float32Array(X.length)) {
 
 /** The rim of any end of the surface that has one (a mirror, a cross-cap, a funnel's waist), or the point it ends in: the points' numbers. */
 function pointsOfEnd(cut, y, i) {
-  const { ref: { geo } } = cut, E = geo.hex[y].end[i], out = [];
-  if (E.kind === 'cuff') return rimOf(cut, { y, i }).map((p) => p.i);
+  const { ref: { st, geo } } = cut, H = geo.hex[y], E = H.end[i];
+  if (E.kind === 'cuff') return rimOf(cut, { y, i, c: Number(st.pants[y][i].c) }).map((p) => p.i);
+  // (two cone points of order 2 and their cut are a segment, with no point of the body of its own: they are at the ends of that cut, and there with the hexagon beyond it.
+  // A cusp is as near as its horocycle is small: a pair of pants may have two, or three)
+  const beyond = H.flat ? geo.nb[y][0].find((r) => !geo.hex[r.y].flat) : null, X = E.kind === 'cusp' ? E.X : E.P, to = beyond ? apply(inv(beyond.M), X) : X;
   let best = -1, least = Infinity;
-  eachPointOf(cut, y, (k, q) => { const d = E.kind === 'cusp' ? -q[2] : -mdot(q, E.P); if (d < least) { least = d; best = k; } });
-  if (best >= 0) out.push(best);
-  return out;
+  eachPointOf(cut, beyond ? beyond.y : y, (k, q, par) => { const d = -mdot(q, to); if (d < least && (!beyond || par === beyond.par)) { least = d; best = k; } });
+  return best < 0 ? [] : [best];
 }
 
 /** What an eye sees of the body with its pieces apart, coarsely: is there any of it before or behind the place x? */
@@ -408,13 +411,35 @@ export function hitOn({ tri }, positions, from, way) {
   return best;
 }
 
+/** How many hexagons are looked at for the nearest end: the ends of a piece are not far. */
+const LOOKED_AT = 600;
+/**
+ * The end of its piece that a point of the body is nearest to, at the shares `at` of the corners of the triangle j. A curve that is not shown is no end, and the page's Cut does not take it for one: so
+ * the way goes on over it, from hexagon to hexagon, the nearest first, to a cone point, a cusp, a mirror, a cross-cap, a funnel, or a side of a cut that is open. (From a cusp the way is
+ * counted to its horocycle of length 1: carve.js)
+ */
 export function endAt(cut, j, at) {
-  const { tiles: { list }, triTile, tri, P, ref: { st, geo } } = cut, t = list[triTile[j]], v = [0, 1, 2].map((k) => 3 * tri[3 * j + k]), H = geo.hex[t.y];
-  const p = [0, 1, 2].map((k) => at[0] * P[v[0] + k] + at[1] * P[v[1] + k] + at[2] * P[v[2] + k]), l = Math.sqrt(-mdot(p, p)), q = apply(inv(t.M), p.map((x) => x / l));
-  let best = 0, least = Infinity;
-  H.end.forEach((E, i) => { const d = E.kind === 'cuff' ? Math.abs(Math.asinh(mdot(q, E.n))) : E.kind === 'cusp' ? Math.max(0, 3 - Math.acosh(Math.max(1, q[2]))) : Math.acosh(Math.max(1, -mdot(q, E.P))); if (d < least) { least = d; best = i; } });
-  const e = st.pants[t.y][best], side = cut.sides && cut.sides.find((x) => x.y === t.y && x.i === best);
-  return { piece: cut.open ? cut.open.pieceOf[t.y] : 0, y: t.y, i: best, key: keyOf(e), c: e.c, f: e.f, s: side ? side.s : e.s, off: least };
+  const { tiles: { list }, triTile, tri, P, ref: { st, geo } } = cut, own = list[triTile[j]], v = [0, 1, 2].map((k) => 3 * tri[3 * j + k]), shown = new Set(cut.cuts || []);
+  const p = [0, 1, 2].map((k) => at[0] * P[v[0] + k] + at[1] * P[v[1] + k] + at[2] * P[v[2] + k]), l = Math.sqrt(-mdot(p, p)), q = apply(inv(own.M), p.map((x) => x / l));
+  const tiles = createTiles(geo, own.y, own.par), todo = [{ t: 0, far: 0 }], seen = new Set([0]);
+  let best = null, off = Infinity;
+  for (let count = 0; todo.length && count < LOOKED_AT; count++) {
+    // (the nearest of those that are left; it is no farther than the farthest of its sides that the point is beyond)
+    const { t, far } = todo.splice(todo.reduce((k, x, i) => (x.far < todo[k].far ? i : k), 0), 1)[0], { y, M } = tiles.list[t], x = apply(inv(M), q);
+    if (far > off) break;
+    geo.hex[y].end.forEach((E, i) => {
+      const { c } = st.pants[y][i];
+      if (c !== undefined && isJoint(st.cuts[c]) && !shown.has(Number(c))) return;
+      const d = E.kind === 'cuff' ? Math.abs(Math.asinh(mdot(x, E.n))) : E.kind === 'cusp' ? Math.max(0, horoDist(x, E.X)) : dist(x, E.P);
+      if (d < off - 1e-12) { off = d; best = { y, i }; }
+    });
+    for (const { id, via } of tiles.next(t)) {
+      if (seen.has(id) || via.mirror !== undefined || via.cross !== undefined || (via.cut !== undefined && shown.has(Number(via.cut)))) continue;
+      seen.add(id); todo.push({ t: id, far: Math.asinh(Math.max(0, tiles.beyond(id, q))) });
+    }
+  }
+  const e = st.pants[best.y][best.i], side = cut.sides && cut.sides.find((x) => x.y === best.y && x.i === best.i);
+  return { piece: cut.open ? cut.open.pieceOf[own.y] : 0, ...best, key: keyOf(e), c: e.c, f: e.f, s: side ? side.s : e.s, off };
 }
 
 // ---- the loop about two ends --------------------------------------------------------------------------------------------

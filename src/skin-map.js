@@ -308,6 +308,7 @@ function through({ m, src, T, keep }, U, out) {
  *   place(U, piece, out)   the point U of the cell (its own coordinates, on the hyperboloid) on the piece `piece` of the tile → its place in the pattern's
  *                          home frame (the page's world with the view taken off): one lift for the whole sheet, so that neighbours on it are neighbours there
  *   patchOf(U)             which patch the point lies in: the index into `patches`
+ *   standing(piece, q)     the motion that the patch q is laid with on that piece
  *   lines                  the cuts between the patches, as lines of the cell: the map has a crease along them
  *   ends                   the front's ends, each with the cell's it goes to (`to`)
  *   fit                    how the ends were matched: given back as `as`, the same surface at another Length or Twist is laid the same way, whatever
@@ -474,5 +475,5 @@ export function skinMap(model, scene, prefer = () => 0, as = null) {
     return out;
   }
   const crowns = ends.map((e, i) => (e.kind === 'crown' ? parted(e, cell.ends[at[i]], turn).j : null));
-  return { place, patchOf, patches, lines, turn, fit: { at, turn, crowns }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
+  return { place, patchOf, patches, standing: (piece, q) => lifts[piece].at[q], lines, turn, fit: { at, turn, crowns }, ends: ends.map((e, i) => ({ ...e, to: cell.ends[at[i]] })) };
 }

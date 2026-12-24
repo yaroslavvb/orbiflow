@@ -244,8 +244,18 @@ function tellIn(at, st, as, ids) {
     if (hasTwist(x)) x.tw = wrapTw(was.tw - sides[c].reduce((s, q) => s + (where[q.y].over ? 0.5 : 0), 0));
   }
   out.view = I3.slice();
-  const g = geometry(out), r = st.root, { y, turn, over } = where[r], i = st.pants[r].findIndex((e) => e.c !== undefined), E = geo.hex[y].end[turn[i]];
+  const g = geometry(out), r = st.root, { y, turn, over } = where[r], i = st.pants[r].findIndex((e) => e.c !== undefined);
+  if (i < 0) return { st: out, root: mul(nearestOf(geo, y), ontoEnds(g.hex[r], geo.hex[y], turn, over)) };
+  const E = geo.hex[y].end[turn[i]];
   return { st: out, root: mulAll(nearestOf(geo, y), E.K, over ? tx(E.len / 2) : I3, inv(g.hex[r].end[i].K)) };
+}
+/**
+ * The motion of one hexagon onto another that has the same ends, for a surface that is one pair of pants with no cut and no rim (237, iii): its cone points and its cusps are three
+ * vectors, and the motion takes the one's three to the other's. turn: which end of B each of A's is; over: A's front is B's back.
+ */
+function ontoEnds(A, B, turn, over) {
+  const at = (E) => (E.kind === 'cusp' ? E.X : E.P), columns = (V) => [0, 1, 2].flatMap((k) => V.map((v) => v[k])), from = columns(A.end.map(at)), to = columns(turn.map((k) => (over ? apply(B.refl[0], at(B.end[k])) : at(B.end[k])))), [a, b, c, d, e, f, g, h, i] = from, D = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  return mul(to, [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d].map((v) => v / D));
 }
 
 /** Where the front hexagon of the pants y lies in the picture, of its copies one near the middle: the one the tree of pants leads to may lie far beyond a long cut, and a motion from there has lost its last digits. */
