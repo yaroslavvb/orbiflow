@@ -163,7 +163,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     print.scrollFrame = look?.scrollFrame || null;
     print.theta = look ? look.theta : new Array(n).fill(0);
     print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
-    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: the page's own figure is bare, page-surface-views.js)
+    const cutting = look ? look.dec : page.layout.decomposing;               // (the scissors are on: a painted figure comes in the print of the cuts, the Pebbles, below)
     const targetTab = look ? look.tab : (page.layout.tabForBad && m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
     if (look && look.named) {
       print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;

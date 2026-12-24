@@ -24,7 +24,7 @@ import { createCanvasBytes } from './canvas-bytes.js';
 import { engineDraws, inksCopies, isFlow, takesTc, turnsBands, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
 import { tcSigOf } from './fluid-domain.js';
-import { skinParts, skinPrint } from './skin-print.js';
+import { ROWS, skinParts, skinPrint } from './skin-print.js';
 import { nearCopies, reachOf } from './printed-near.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
 import { countOf } from './open-count.js';
@@ -197,9 +197,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** The Quotient and the Pants are worn as a rule (skin-print.js), which the stage asks for each of its own pixels: nothing is
    *  drawn off the screen for them. The rule is the one of now: the theme, the Pants' cut and the sliders each make another. */
+  // (one whose table is longer than what the card holds, more than thirty pairs of pants, is worn as a picture)
+  const ruleOf = (model, kind) => { const made = skinPrint(model, kind, { cut: page.print.cut, dark: isDark() }); return made && made.rows <= ROWS ? made : null; };
   function dress() {
     const print = page.print;
-    rule = cell && print.torusMode && !plain() ? skinPrint(page.view.m, print.kind, { cut: print.cut, dark: isDark() }) : null;
+    rule = cell && print.torusMode && !plain() ? ruleOf(page.view.m, print.kind) : null;
     stage.setSkin?.(rule, cell?.home ?? null);
     return !!rule;
   }
@@ -455,7 +457,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (omits()) onLines();
     lined = false;
     const model = page.view.m, on = mode && printedShape(model), id = isBare(mode) && isPainted(on) && !journey && !figureOf(model) ? '' : on, painted = mode === 'paint', printKind = page.print.kind;
-    const ruled = !!id && !!skinPrint(model, printKind, { cut: page.print.cut, dark: isDark() }), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
+    const ruled = !!id && !!ruleOf(model, printKind), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     shape = cell ? own || printedNow(model, cell) : null;
     // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has no shape of its own: the stage knows it by its cell)

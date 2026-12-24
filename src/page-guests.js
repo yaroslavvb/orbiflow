@@ -91,7 +91,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    *   nothing to unfold     the bare sphere and the bare plane: one tile is all of the surface, and no copy is made
    *   no tile               a surface that is all funnel (ff, 22f): what is left of it without its funnels has no area
    *   no tiling             a bad orbifold: no pattern has it for its surface
-   *   not made yet          the rest
+   *   not made yet          the rest: none that is known since Thu 24 Dec 2026
    * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
    * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
    * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
