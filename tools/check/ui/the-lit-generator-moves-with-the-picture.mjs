@@ -67,3 +67,25 @@ section('his note of Wed 23 Dec 2026, 17:29 ("I can see clear ghosting … The o
   }
   ok(errors.length === err0, 'and the page says no error', errors.slice(err0).join(' | ').slice(0, 300));
 });
+
+// What a turn brings in is looked for once more when it is over, between two pictures, and one more picture is asked for to show it. Over
+// Jets that are held still that is the only one, and in the joined tree of Thu 24 Dec 2026 it was asked for and never drawn: of ∗642 on the
+// band 404 copies stood where one that is lit then has 483. (In the plane and the disc nothing was missing: there the list reaches farther than the window.)
+section('a generator lit over Jets that are held still has all of its copies when Play has stopped, though nothing else is drawn any more', async () => {
+  const err0 = errors.length, { ctx, page } = await stepped('k=*642&chart=band&print=jets&marks=0', 'ipad-chrome');
+  const got = await page.evaluate(async () => {
+    const S = window.__step, fn = window.orbiflow, copies = () => { const c = fn.tc().over.copies; return c ? c.marks + c.lines : 0; }, out = [];
+    const pin = async () => { [...document.querySelectorAll('#tc-pop .tc-gen')].find((g) => /mirror/i.test(g.querySelector('.tc-what').textContent)).querySelector('.tc-name').click(); await S.frames(12); await S.breathe(); };
+    fn.tcCard('color'); await S.frames(12); await S.breathe(); await pin(); if (!fn.tc().over.on) await pin();
+    fn.setPrintPaused(true); await S.frames(40);
+    for (const n of [47, 83]) {
+      fn.path.set({ dir: 'orbit.6', rate: 4 }); fn.goOn(true); await S.frames(n); fn.goOn(false); await S.frames(40); await S.breathe(); await S.frames(6);
+      const o = { held: fn.state().printPaused, on: fn.tc().over.on, stands: copies() };
+      await pin(); await pin(); out.push({ ...o, anew: copies() });
+    }
+    return out;
+  });
+  await ctx.close();
+  ok(got.every((g) => g.held && g.on && g.anew > 200 && Math.abs(g.stands - g.anew) <= 2), 'as many as one that is lit then', JSON.stringify(got));
+  ok(errors.length === err0, 'and the page says no error', errors.slice(err0).join(' | ').slice(0, 300));
+});

@@ -26,7 +26,7 @@ import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, fl
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { openShutter } from './lit-exposure.js';
-import { riemannLineRadius } from './euclid-chart.js';
+import { riemannLineRadius, projectEuclid } from './euclid-chart.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
@@ -514,10 +514,10 @@ export function createTcOverlay(deps) {
     const ball = kind === 'E' && disc.euclidChart === 'riemann' && typeof disc.unitAt === 'function';
     const mid = fromPic([0, 0, 1]), globe = ball ? geomOf(disc, 'euclidGeom') : null;
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
-    const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) : reach;
+    const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) * Math.sqrt(Math.max(1, globe.zoom / 8)) : reach;
     const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
     return {
-      at: (x) => { const q = toPicModel(x), s = ball && !(disc.unitAt(q) < 1e9) ? null : disc.toScreen(q); if (s) s[2] = q; return s; },
+      at: (x) => { const q = toPicModel(x), s = globe ? projectEuclid(globe, q) : disc.toScreen(q); if (!s || (globe && !(s[2] > 1e-9 && Number.isFinite(s[0] + s[1])))) return null; s[2] = q; return s; },
       toPic: toPicModel,
       /** A direction at a point of the picture, as the generators' frame has it. */
       fromPic: (v) => { const x = apply3(from, v); return hi ? apply3(hi, x) : x; },
@@ -602,13 +602,16 @@ export function createTcOverlay(deps) {
         if (!turned || deps.defer) return was;
       }
     }
-    // (the middle of the picture, and not of a ball that was zoomed in about a pointer: that has its own half a million px outside it)
+    // (the middle of the picture, and not of a ball or a disc that was zoomed in about a pointer: that has its own outside the window, a
+    // ball's half a million px)
     const pv = typeof disc.paintView === 'function' ? disc.paintView() : null, seen = mp.limb && typeof disc.middle === 'function' ? disc.middle() : null;
-    const midX = seen ? seen[0] : pv ? pv.cx : W / 2, midY = seen ? seen[1] : pv ? pv.cy : H / 2;
+    const at0 = seen || (pv ? [pv.cx, pv.cy] : [W / 2, H / 2]), [midX, midY] = at0[0] >= 0 && at0[0] <= W && at0[1] >= 0 && at0[1] <= H ? at0 : [W / 2, H / 2];
     const mid = kind === 'S' ? grp.p0 : ((mp.plane || mp.limb) && mp.back([midX, midY])) || mp.mid, at = mp.at(mid) || [midX, midY];
     // (the lines of the plane are told outright, farther out than the picture shows; everything else by the walk)
     const flatReach = mp.globe ? mp.lineReach + set.step : mp.reach * 1.3 + set.step;
-    const flat = fig.line && !fig.wall && kind === 'E' ? flatCopies(grp, fig.line, mp.mid, flatReach, fig.lineDir) : [];
+    // (far in on the ball most of them pass beside the window: there those alone that come near what it shows)
+    const lines = fig.line && !fig.wall && kind === 'E', about = lines && mp.globe && mp.globe.zoom > 8 ? planeShown(mp, W, H) : { o: mp.mid, reach: flatReach - set.step };
+    const flat = lines && about ? flatCopies(grp, fig.line, about.o, about.reach + set.step, fig.lineDir) : [];
     const walked = fig.centre || fig.way || fig.horo || fig.wall || (fig.line && kind !== 'E');
     const most = fig.wall && kind === 'E' && !mp.globe && disc.euclidChart !== 'ring' ? 2400 : MOST;
     if (walked && !(walk.grp === grp && walk.key === key && walk.most === most)) {
@@ -626,6 +629,13 @@ export function createTcOverlay(deps) {
     // (`whole`: all of a round picture is in the window, and a turn brings nothing into it)
     const G = kind === 'H' ? geomOf(disc, 'hypGeom') : null, whole = !!G && roundRim(kind, G.chart) && G.cx >= G.Rpx && G.cy >= G.Rpx && G.cx + G.Rpx <= W && G.cy + G.Rpx <= H;
     return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, whole, ...stepOn(mid, at), least: list.cut ? list.least : 0, ...found });
+  }
+  /** What the window of Riemann's sphere shows of the plane, as far out as lines are drawn: about which point of it, and how far from that; null: all of it lies farther out. */
+  function planeShown(mp, W, H) {
+    const at = [];
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) { const x = mp.back([(W * i) / 8, (H * j) / 6]); if (x && Math.hypot(x[0], x[1]) <= mp.lineReach) at.push(x); }
+    const o = at.length && [0, 1].map((k) => at.reduce((sum, x) => sum + x[k], 0) / at.length);
+    return o && { o, reach: 1.25 * Math.max(...at.map((x) => Math.hypot(x[0] - o[0], x[1] - o[1]))) };
   }
   function lookAgain() {
     if (shown) shown.looking = false;

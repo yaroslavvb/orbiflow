@@ -221,3 +221,25 @@ test('the copies that a turn brings in come on a screen of 120 Hz whose pictures
   for (let i = 0; i < 10; i++) { turn(Math.PI / 80); over.frame(t += 8, null, true); }
   assert.equal(asked.length, 1, 'and once more when it has gone on');
 });
+
+test('a lit glide has its lines near the plane\'s infinity as well, whichever way they run there', () => {
+  const [W, H] = LAPTOP, far = infinityOf(BALL), glide = (w) => w.type === 'glide';
+  for (const sig of ['22x', 'xx', '*x']) for (const [zoom, off] of [[60, 24], [300, 14], [1000, 10]]) {
+    const seen = Array.from({ length: 8 }, (_, k) => {
+      const a = (2 * Math.PI * (k + 0.3)) / 8, at = [far[0] + (off / 508.5) * Math.cos(a), far[1] + (off / 508.5) * Math.sin(a)];
+      const G = () => ({ ...standing(LAPTOP, zoom, BALL, at), W, H }), b = lit(sig, ballPane(G), glide);
+      return b.pen.rows('stroke').filter((r) => r.some(([x, y]) => x > 0 && x < W && y > 0 && y < H)).length;
+    });
+    assert.ok(seen.every((n) => n >= 2), `${sig} at ${zoom} times, ${off} px of zoom 1 from infinity on eight sides: ${seen} lines`);
+  }
+});
+
+test('a lit mark is as large where a disc was zoomed in about a pointer, far from its own middle', () => {
+  const [W, H] = LAPTOP, zoom = 8, m = makeModel('2223'), pane = chartPane(m, 'disc', { W, H, zoom }), size = (dx, dy) => {
+    const G = { ...pane.hypGeom(), cx: W / 2 + dx, cy: H / 2 + dy }, back = (x, y) => pane.toPoint(x - dx, y - dy), disc = new Proxy(pane, { get: (t, k) => (k === 'hypGeom' ? () => G : k === 'paintView' ? () => ({ cx: G.cx, cy: G.cy }) : k === 'toPoint' ? back : k === 'toScreen' ? (q) => { const s = t.toScreen(q); return s && [s[0] + dx, s[1] + dy]; } : t[k]) });
+    const b = lit('2223', disc, (w) => w.type === 'turn' && w.order === 2, LAPTOP, m), wide = b.pen.rows('fill').filter((r) => r.length > 2 && r.every(([x, y]) => x > 0 && x < W && y > 0 && y < H)).map((r) => Math.hypot(Math.max(...r.map((p) => p[0])) - Math.min(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1])) - Math.min(...r.map((p) => p[1]))));
+    return Math.max(...wide);
+  };
+  const out = size(-0.86 * pane.hypGeom().Rpx, 0);
+  assert.ok(out > 10, `the largest by its rim is ${out.toFixed(1)} px from corner to corner`);
+});
