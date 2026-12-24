@@ -2030,7 +2030,7 @@ test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promp
     fitMain: () => {},
     onEndPatternStreak: () => {},
   });
-  const engine = { getGlContext: () => ({ gl, emptyVao: { id: 1 } }) };
+  const emptyVao = { id: 1 }, engine = { getGlContext: () => ({ gl, emptyVao }) };   // (the same one each time, as the fluid gives it)
   meter.ensureFidelityGlAttached(engine);
   await meterMade();
   meter.ensureFidelityGlAttached(engine);
