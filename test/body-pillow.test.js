@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, mul } from '../src/hyp.js';
 import { AREA, modelOf } from '../src/flat.js';
-import { decode, doCut, doJoin, encode, makeModel, setLen, setTw } from '../src/model.js';
+import { decode, doCut, doJoin, encode, makeModel, preview, setLen, setTw } from '../src/model.js';
 import { createBodyFigure, wordOf } from '../src/body-figure.js';
 import { asItOpens, isPillow } from '../src/body-pillow.js';
 import { figureOf, giveFigure, printedShape } from '../src/printed-shapes.js';
@@ -62,6 +62,18 @@ test('a cut about any two of its points opens there, as wide everywhere, and the
     p.figure.stand(0, 1e6);
     const shut = p.shape().mesh.at(1).pos, home = pillow().shape().mesh.at(1).pos;
     for (let i = 0; i < home.length; i++) assert.ok(Math.abs(shut[i] - home[i]) < 1e-6, `${says}: closed`);
+  }
+});
+
+test('the loop about any two of its points closes, however the pillow stands and is told', () => {
+  // (from 02.13 at 2.83 and a quarter turn the loop about the first two lies along points of the seam: told by the last digit of either copy it ended there, and the page threw)
+  for (const e of ['01.32_2_0_0', '02.13_2.82843_0.25_0', '03.12_2_0_0', '01.32_4.1_0.37_0', '13.02_0.9_-0.5_0']) for (const [a, b] of PAIRS) {
+    const { m, figure } = pillow(`k=2222&e=${e}`), can = preview(m, { f: a }, { f: b }).ok, loop = figure.loopAbout(m, [{ f: a }, { f: b }]);
+    assert.equal(!!loop, can, `${e}, ${a} and ${b}`);
+    if (!loop) continue;
+    const { pos } = figure.record(m).mesh.at(1), { tri } = figure.cut, at = (k) => [0, 1, 2].map((q) => [0, 1, 2].reduce((s, c) => s + loop.at[3 * k + c] * pos[3 * tri[3 * loop.tri[k] + c] + q], 0));
+    const P = loop.tri.map((_, k) => at(k));
+    assert.ok(P.every((p, k) => Math.hypot(...p.map((v, q) => v - P[(k + 1) % P.length][q])) < 0.15 * figure.size), `${e}, ${a} and ${b}: it goes from triangle to triangle, and back to where it began`);
   }
 });
 

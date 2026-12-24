@@ -175,8 +175,9 @@ function* cutBy(mark, pause) {
   return keep(cuts, word, cut);
 }
 /** The closed curve f = 0 on the mesh, its triangles in turn: { tri, at: the shares of each one's corners where the curve comes into it }; null where there is none. */
-function curveOn({ tri, twin }, f) {
-  const mates = new Map(), up = (v) => f[v] >= 0, after = (k) => (k % 3 === 2 ? k - 2 : k + 1), crosses = (k) => up(tri[k]) !== up(tri[after(k)]), out = { tri: [], at: [] };
+function curveOn({ tri, twin }, own) {
+  // (both copies of a point of the seam are told alike: by the last digit the one may lie above the line and the other below)
+  const f = Float64Array.from(twin, (t) => own[t]), mates = new Map(), up = (v) => f[v] >= 0, after = (k) => (k % 3 === 2 ? k - 2 : k + 1), crosses = (k) => up(tri[k]) !== up(tri[after(k)]), out = { tri: [], at: [] };
   for (let k = 0; k < tri.length; k++) { const key = pairOf(twin[tri[k]], twin[tri[after(k)]]); mates.set(key, [...(mates.get(key) ?? []), k]); }
   const begin = tri.findIndex((_, k) => crosses(k));
   for (let k = begin, steps = 0; k >= 0 && steps < tri.length; steps++) {
