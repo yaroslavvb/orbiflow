@@ -27492,17 +27492,18 @@ By principle:
 
 **Waiting for his look** · the app Orbiflow Mini on the M4 iPad: two fingers on the glass, two on the trackpad, a flick, and Play at ×4 beside the full app.
 
-**His verdict** · Thu 24 Dec 2026, 13:11, typed, of build `e39ef26e`: gone. *"Feels right"*
+**His verdict** · Thu 24 Dec 2026, 13:11:39, typed: gone. *"Feels right"* In the minute before he had pinched, turned and dragged `o∗23` in the Jets (episode 41363, which does not tell the glass from the trackpad). By then the app was build `cfecafa1`, on the iPad since 12:40. Its hand, blur and timing are the code of `e39ef26e`, and the twenty gestures come out the same in both. Its Jets are newer (Hub #562), and nobody has recorded the iPad's screen with them.
 
-**What the iPad had reported of that build by then.** 29 episodes from 08:36 to 12:41, 4.8 minutes in all: one finger, Play, Time + Color, all four prints and twelve surfaces. None has two fingers in it, on the glass or on the trackpad, so for those there is his word alone. By the app's own count:
+**What the app itself counted** in his hands:
 
-| Build | What went on | Pictures | Lost | In a thousand |
-| --- | --- | ---: | ---: | ---: |
-| `3f437be5` | his hand on the picture, or Play | 16,946 | 72 | 4.2 |
-| `e39ef26e` | the same | 24,298 | 80 | 3.3 |
-| `e39ef26e` | another surface was chosen | 8,373 | 55 | 6.6 |
+| Build | What went on | Pictures | Of them moving | Lost | In a thousand |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `3f437be5` | one finger, or Play | 16,946 | 13,584 | 72 | 4.2 |
+| `e39ef26e` | one finger, or Play | 24,298 | 10,082 | 80 | 3.3 |
+| `e39ef26e` | another surface was chosen | 8,373 | 603 | 55 | 6.6 |
+| `cfecafa1` | the minute with a pinch, a turn and a drag | 7,200 | 386 | 1 | 0.1 |
 
-The two builds count by different rules, so the first two rows cannot be held against each other, and neither count sees all that the screen misses. 30 of the 80 were lost in five seconds on `o∗23`, just after he had brought the app back to the front (episode 41123, 18 of them held up by the graphics chip). An hour and a half later the same surface lost one in 44 seconds. Nobody has looked into that stretch.
+`3f437be5` counted by another rule than the builds after it, so its row cannot be held against theirs, and no count of the app sees all that the screen misses. 30 of the 80 were lost in five seconds on `o∗23`, just after he had brought the app back to the front (episode 41123, 18 of them held up by the graphics chip). An hour and a half later the same surface lost one in 44 seconds. Nobody has looked into that stretch.
 
 ## Wed 23 Dec 2026, about 23:15, typed · Orbiflow Mini: is its time reversal the right algorithm, and what Tenet can give it · Hub #562
 
