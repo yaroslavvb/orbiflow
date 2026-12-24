@@ -115,12 +115,23 @@ test('a band with four corners and more is whole at the shortest Lengths, and ev
 
 test('a band opens at its shortest Lengths too: the search for the copies of its tile comes to an end', () => {
   // (the way over a side goes sixteen and more far there, and its numbers have given out. The page made such an opening without end, a slice of it in every picture. Where the tile itself has no digit left
-  // it does not open into the Pattern: the sheet of paper does, open-unfold.js, keepApart)
+  // it does not open into the Pattern: the sheet of paper does, open-unfold.js, sideBySide)
   for (const [sig, len, opens] of [['*22222x', 1.3, true], ['*234x', 0.6, true], ['*25i3ix', 0.6, false]]) {
     const m = long(sig, len), steps = makeOpen(m), till = process.cpuUsage().user + 12e6;
     let done = false;
     while (!done && process.cpuUsage().user < till) done = steps.next().done;
     assert.ok(done && (openOf(m) || !opens), `${sig} with its Lengths at ${len}`);
+  }
+});
+
+test('where the numbers of a tile have given out there is no opening, and nothing throws', () => {
+  // (which Length it is depends on the last digits of the machine: in Chrome it was ∗25∞3∞× at .6 whose side carried no place of the tile to a place of the plane, and in Node it is ∗∞3∞2∞× at .66. At .63 that
+  // one opened as a tile without a place)
+  for (let len = 0.6; len < 0.72; len += 0.01) {
+    const m = long('*i3i2ix', len), name = `∗∞3∞2∞× with its Lengths at ${len.toFixed(2)}`;
+    assert.doesNotThrow(() => { for (const _ of makeOpen(m)); }, name);
+    const o = openOf(m);
+    assert.ok(!o || (o.places.every(Number.isFinite) && Number.isFinite(o.reach) && o.copies.count > 1), name);
   }
 });
 
