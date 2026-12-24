@@ -65,6 +65,12 @@ test('all the way it is one sheet: the same triangles, none of which shrinks to 
   }
 });
 
+// (Until Thu 24 Dec 2026 a digit's last place said which side a rosette's plate shows, for a flat plate holds nothing: under Plain ∗• and its like went from teal to sand at the press.)
+test('a plate shows on its way the side that it showed closed: its outside, also where it is quite flat', () => {
+  for (const name of ['*.', '*3.', '*6.', '*ii', '*22i', '*333', '*642', '*iiii', '3*2']) assert.equal(shapeOf(opening(name).model).side, 1, name);
+  for (const name of ['3.', '6.', 'ii']) assert.equal(shapeOf(opening(name).model).side, 2, `${name}, a cone or a tube, which is cut and shows its inside`);
+});
+
 // His yes of Wed 23 Dec 2026, to the pillows' flaps coming toward him.
 test('every ball with cone points opens toward the eye: the tile shows its inside, and half open its flaps stand nearer than its middle', () => {
   for (const name of ['2222', '333', '442', '632', '3333', '237', '2223', 'oo', 'ooo']) {

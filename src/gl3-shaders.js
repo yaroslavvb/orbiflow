@@ -130,7 +130,7 @@ void figure() {
     float edge = pow(1.0 - clamp(dot(n, normalize(uEye - vWorld)), 0.0, 1.0), 2.5);
     float dark = 1.0 - smoothstep(0.07, 0.45, max(base.r, max(base.g, base.b)));
     lit += vec3(0.65, 0.83, 1.0) * tile.a * dark * (0.055 * max(dot(n, uLight), 0.0) + 0.21 * edge);
-    ${printed ? 'vec3 ink = openInk(base); o = vec4(mix(lit, ink, 1.0 - uRoll.y), 1.0)*printed*endLeft(vWorld);' : 'o = vec4(lit, 1.0);'}
+    ${printed ? 'vec3 ink = openInk(base); o = vec4(paled(mix(lit, ink, 1.0 - uRoll.y)), 1.0)*printed*endLeft(vWorld);' : 'o = vec4(lit, 1.0);'}
     return;
   }
   else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }

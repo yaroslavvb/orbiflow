@@ -245,14 +245,19 @@ function rimOf(plane, O, P) {
   return out;
 }
 
-/** Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. */
+/**
+ * Is the front of the sheet's triangles the outside of the closed figure? By the volume they enclose. A flat plate (∗n•) encloses none: its outside is the side that it shows the eye, as the page's own figure has
+ * it, along the third axis that it is told in. (Until Thu 24 Dec 2026 a digit's last place said it there, and under Plain the plate changed from the one colour to the other at the press)
+ */
 function outwardOf(X, tri) {
-  let v = 0;
+  let v = 0, up = 0, far = 0;
+  for (let i = 0; i < X.length; i++) far = Math.max(far, Math.abs(X[i]));
   for (let t = 0; t < tri.length; t += 3) {
     const a = 3 * tri[t], b = 3 * tri[t + 1], c = 3 * tri[t + 2];
     v += X[a] * (X[b + 1] * X[c + 2] - X[b + 2] * X[c + 1]) - X[a + 1] * (X[b] * X[c + 2] - X[b + 2] * X[c]) + X[a + 2] * (X[b] * X[c + 1] - X[b + 1] * X[c]);
+    up += (X[b] - X[a]) * (X[c + 1] - X[a + 1]) - (X[b + 1] - X[a + 1]) * (X[c] - X[a]);
   }
-  return v > 0;
+  return Math.abs(v) > 1e-3 * far ** 3 ? v > 0 : up > 0;
 }
 /** What the closed figure has of each point, where an end of it runs on for ever and fades (rim.js); null where none does. */
 function* leftOf({ ends, world }, closed, rest) {

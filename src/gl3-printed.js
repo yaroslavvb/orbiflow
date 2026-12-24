@@ -15,6 +15,7 @@ import { GLOBE_LIGHT_GLSL } from './sphere-gl-shaders.js';
 import { globeLightInk, rimInk } from './marks.js';
 import { liftOf, skinParts, skinStart } from './skin-print.js';
 import { WHOLE } from './open-shape.js';
+import { fadeCol } from './gl3-mesh.js';
 import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { beyondInk } from './open-beyond.js';
@@ -270,6 +271,8 @@ uniform int uEnds, uEndPart;
 uniform vec4 uEndAt[ENDS], uEndWay[ENDS];
 // (so much of the bare figure is to stand over this one: gl3.js, bareLeft. Where that is half gone itself the two would be there twice)
 uniform float uOver;
+uniform vec4 uPale;                                       // the colour that a flat surface's end pales into under Plain, and how far
+vec3 paled(vec3 c) { return mix(c, uPale.rgb, uPale.a*(1. - min(1., vT.x))); }
 float endLeft(vec3 p) {
   if (uEndPart == 0) return 1.;
   float left = uEnds < 0 && vT.x < .998 ? vT.x : 1.;
@@ -379,6 +382,8 @@ const GATHERS = 0.5;
  * shows its other side here and there: so the tile comes over the figure in the first hundredth of the way, and goes as it shuts. (The bare figures have the same: gl3.js, bareLeft)
  */
 const SHUT_TILL = 0.02;
+/** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
+const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
   const x = plain && shape.opens && shape.turns && shape.closed?.figure ? 1 - (1 - t) / SHUT_TILL : 0;
   return x > 0 ? x * x * (3 - 2 * x) : 0;
@@ -573,7 +578,10 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       put(u.uAxes, axes);
       if (u.uCentre) gl.uniform3fv(u.uCentre, at);
       put(u.uPlace, way);
-      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fading = ends.length > 0 || (opens && shape.fades && t > 1 - WHOLE);
+      const ends = t === 1 ? (shape.ends || []).slice(0, ENDS) : [], fades = opens && shape.fades && t > 1 - WHOLE;
+      // (under Plain a flat surface's end pales into the page's own colour and stays solid, and what lies behind it does not show through. As it opens it begins as that)
+      const pales = fades && plain && !f.kappa, fading = !pales && (ends.length > 0 || fades);
+      if (pales) gl.uniform4f(u.uPale, ...fadeCol(theme), PALE);
       const all = () => {
         if (worn) drawParts(dress(m, shape, wear.rule), ({ start }) => wear.from(u, start));
         else if (frame.fine && sharp?.sound(frame.fine.pictures.length)) {
@@ -609,6 +617,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
         gl.uniform1i(u.uEndPart, 0);
       }
       if (shut) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0); }
+      if (pales) gl.uniform4f(u.uPale, 0, 0, 0, 0);
       const cuffs = (t === 1 && theme && shape.figure?.cuffs(theme, chosen)) || [];
       if (cuffs.length) {
         gl.bindVertexArray(vao);
