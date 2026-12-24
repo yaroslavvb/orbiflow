@@ -675,6 +675,9 @@ export function bloomLevels(dev, s) {
   return bloomLevels;
 }
 
+/** The least size of a tablet's moving picture under a long smear, from level 1 on (movingScale, fluid-quality.js, says when). */
+const FAR_LEAST = 0.62;
+
 /**
  * The least size a moving picture of the hyperbolic plane may have: a rule with memory, as the fixture of the tools
  * has it. The last answer is s.leastShutScale, and the engine stores the new one where it stored it. Of the frame's
@@ -685,10 +688,12 @@ export function bloomLevels(dev, s) {
  * fluid-quality.js), so that the picture is whole again before its shutter closes. ("When it stops scrolling …
  * the thickness jumps", 8 Dec 2026, 12:40.) A tablet of the strongest class gives up some in the wide half-plane
  * alone. Under a hand that lifts while the picture goes on, the part grows back a little at a time.
+ *
+ * Two values: leastShutScale, and farShutScale, the least size under a long smear (FAR_LEAST), which remembers nothing.
  */
-export function movingLeastNext(dev, s) {
+export function movingLeastNext(dev, s, out) {
   const { isPhone, gpuClass } = dev;
-  const { currentDomain, shut, wideTabletUhpShut, activeMovingTouch, mAlphaR, tierR, wPx, hPx } = s;
+  const { currentDomain, shut, wideTabletUhpShut, activeMovingTouch, playOrPaintR, mAlphaR, tierR, wPx, hPx } = s;
   let { leastShutScale } = s;
         const hyp = currentDomain.kind === 'H';
         let least = 1.0;
@@ -701,7 +706,11 @@ export function movingLeastNext(dev, s) {
           const back = least - leastShutScale;
           leastShutScale = back <= 0.02 ? least : leastShutScale + 0.35 * back;
         }
-  return leastShutScale;
+  out.leastShutScale = leastShutScale;
+  // (not of BASE. His iPad lost 16 % of its pictures under a finger on the band at level 1, and 6 % on the disc, 16 to
+  // 23 Dec 2026: the picture and the first two of the shutter's passes are most of such a frame, and both go by this size)
+  out.farShutScale = shut && hyp && !playOrPaintR && gpuClass === 'tablet_high' && tierR >= 1 ? FAR_LEAST : 1.0;
+  return out;
 }
 
 /**
@@ -1122,12 +1131,13 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:1990-2001',
     dev: 'devNow',
     when: 'frame',
-    reads: ['currentDomain', 'currentDomain.kind', 'shut', 'wideTabletUhpShut', 'activeMovingTouch', 'mAlphaR', 'tierR', 'wPx', 'hPx', 'leastShutScale'],
+    reads: ['currentDomain', 'currentDomain.kind', 'shut', 'wideTabletUhpShut', 'activeMovingTouch', 'playOrPaintR', 'mAlphaR', 'tierR', 'wPx', 'hPx', 'leastShutScale'],
     edges: {
       currentDomain: [{ kind: 'H' }, { kind: 'E' }, { kind: 'S' }],
       shut: [true, false],
       wideTabletUhpShut: [false, true],
       activeMovingTouch: [false, true],
+      playOrPaintR: [false, true],
       mAlphaR: [0, 0.14, 0.145, 0.15, 0.16, 0.19, 0.195, 0.20, 0.21, 0.42, 0.54, 0.55, 0.56, 0.69, 0.70, 0.71, 1],
       tierR: [0, 1, 2, 3],
       wPx: [1340, 1350, 1360],

@@ -354,6 +354,33 @@ test('a moving picture is drawn smaller by its smear alone, and is whole before 
   assert.equal(movingScale(50, 1), 1, 'no smaller picture asked for');
 });
 
+// His iPad under a finger at level 1 lost 16 % of its pictures on the band and 6 % on the disc, where the smear is 100 to
+// 800 px long (16 to 23 Dec 2026).
+test('under a long smear the moving picture goes on down to its far size, by the smear alone', () => {
+  for (const [least, far] of [[0.78, 0.62], [0.68, 0.62], [1, 0.62]]) {
+    for (let px = 0; px <= 10; px += 0.25) assert.equal(movingScale(px, least, far), movingScale(px, least), `${px} px of smear: as without it`);
+    for (const px of [60, 100, 800]) assert.ok(Math.abs(movingScale(px, least, far) - far) < 1e-12, `${px} px of smear: ${far}`);
+    for (const px of [12, 58]) assert.ok(Math.abs(movingScale(px, least, far) - (px < 30 ? least : far)) < 0.003, `${px} px of smear: no corner at either end`);
+    // (a picture that glides loses a twentieth of its pace a frame: the size then grows back by no more in a frame than it does
+    // under the short smears, which is what stood before)
+    let long = 0, short = 0;
+    for (let px = 900; px > 0.5; px *= 0.946) {
+      const by = movingScale(px * 0.946, least, far) - movingScale(px, least, far);
+      assert.ok(by >= -1e-12, `never smaller for a shorter smear (${px.toFixed(1)} px)`);
+      if (px > 10 / 0.946) long = Math.max(long, by); else short = Math.max(short, by);
+    }
+    if (least < 1) assert.ok(long <= short + 1e-3, `a frame of the glide changes the size by ${long.toFixed(4)} at most over 10 px of smear, and by ${short.toFixed(4)} under it`);
+  }
+  // (where the middle of the picture goes less far, the second part goes by that: a turn about it leaves the size where it was)
+  for (const px of [24, 60, 400]) {
+    assert.equal(movingScale(px, 0.78, 0.62, 0), movingScale(px, 0.78));
+    assert.equal(movingScale(px, 0.78, 0.62, 10), movingScale(px, 0.78));
+    assert.equal(movingScale(px, 0.78, 0.62, px / 3), Math.min(movingScale(px, 0.78), movingScale(px / 3, 0.78, 0.62)));
+  }
+  // (a phone and a desk hand no far size, and one that is no less than the least changes nothing)
+  for (const px of [0, 5, 20, 60, 400]) for (const far of [undefined, 1, 0.78]) assert.equal(movingScale(px, 0.78, far), movingScale(px, 0.78));
+});
+
 test('n-1206-201950: Pixel 10 UHP child plan covers upper 76% width-to-width and keeps UHP as sharp as disc across 444, 3333, 23i, *642 with/without tc', async () => {
   const { decode } = await import('../src/model.js');
   const { buildFluidDomain, picToDomMatrix, tcSigOf } = await import('../src/fluid-domain.js');

@@ -105,8 +105,10 @@ function dyeResUpdated(args) {
 // movingLeastNext intentionally diverged from df5c945 for n-1205-164909: on tablet_high hyperbolic
 // charts (wPx*hPx > 1.35e6, mAlphaR > 0.20), activeMovingTouch now shares the smooth 0.78 shutter scale ramp
 // with inertial fling/wheel instead of holding 1.0 (3.25 Mpx) during touch drag and snapping on release.
+// Its second value, the least size under a long smear, is of Wed 23 Dec 2026 and has no old line: a tablet of the strongest
+// class at a lowered level, and no other device, nor any at level 0, nor under Play or the brush.
 function movingLeastNextUpdated(args) {
-  const { currentDomain, shut, wideTabletUhpShut, activeMovingTouch, isPhone, mAlphaR, tierR, gpuClassNow, wPx, hPx } = args;
+  const { currentDomain, shut, wideTabletUhpShut, activeMovingTouch, playOrPaintR, isPhone, mAlphaR, tierR, gpuClassNow, wPx, hPx } = args;
   let { leastShutScale } = args;
   const hyp = currentDomain.kind === 'H';
   let least = 1.0;
@@ -119,7 +121,7 @@ function movingLeastNextUpdated(args) {
     const back = least - leastShutScale;
     leastShutScale = back <= 0.02 ? least : leastShutScale + 0.35 * back;
   }
-  return leastShutScale;
+  return { leastShutScale, farShutScale: gpuClassNow === 'tablet_high' && tierR >= 1 && shut && hyp && !playOrPaintR ? 0.62 : 1.0 };
 }
 
 proveLevers(test, {
