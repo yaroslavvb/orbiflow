@@ -600,11 +600,17 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       }
       all();
       if (fading) {
-        // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's)
+        // (over what stands behind, and of each end only what is nearest the eye, as gl3.js, paint, has the bare figure's. But of an end as wide as its tube both walls, the far one first, which is seen from
+        // inside: else that was there at a stroke, behind the near one, as far as it had not begun to pale itself)
+        const walls = ends.some((x) => x.wide) ? [gl.FRONT, gl.BACK] : [0];
         gl.uniform1i(u.uEndPart, 2);
         gl.depthFunc(gl.LEQUAL);
-        gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
+        for (const other of walls) {
+          if (other) { gl.enable(gl.CULL_FACE); gl.cullFace(other); }
+          gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); all(); gl.disable(gl.BLEND);
+        }
+        gl.disable(gl.CULL_FACE);
         gl.depthFunc(gl.LESS);
         gl.uniform1i(u.uEndPart, 0);
       }
