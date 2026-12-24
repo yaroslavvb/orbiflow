@@ -11,7 +11,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrawView } from '../src/draw-view.js';
+import { createPageCopies } from '../src/page-copies.js';
+import { foldedItems, makeElement } from '../src/draw-model.js';
+import { setFramesAhead } from '../src/ahead.js';
 import { pageSrc } from './support/page-src.js';
+import { lay } from './_draw-helpers.js';
 
 const stand = () => {
   const asked = [], cancelled = [], framed = [];
@@ -54,6 +58,90 @@ test('a frame in which Draw drew nothing that moves is no frame to the meters, a
   assert.equal(idles(), 0, 'and no motion of its own had begun');
 });
 
+/** A browser that gives its frames when it is told to: `beat()` is one, and `t` the time that it says. */
+function browser(t) {
+  let asked = [];
+  const timeline = { currentTime: 1000 }, given = {
+    document: { timeline, createElement: () => ({ getContext: () => ctx }) },
+    requestAnimationFrame: (fn) => asked.push(fn), cancelAnimationFrame: () => {}, Path2D: function () { return ctx; },
+  };
+  for (const key of Object.keys(given)) {
+    const had = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value: given[key], configurable: true, writable: true });
+    t.after(() => { if (had) Object.defineProperty(globalThis, key, had); else delete globalThis[key]; });
+  }
+  setFramesAhead(false);
+  t.after(() => setFramesAhead(true));
+  return { timeline, beat() { timeline.currentTime += 1000 / 60; for (const fn of asked.splice(0)) fn(timeline.currentTime); return timeline.currentTime; } };
+}
+const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+const plain = { kind: 'E', euclidChart: 'plane', rect: () => ({ width: 800, height: 600, left: 0, top: 0 }), unitAt: () => 0.01, toScreen: (p) => [400 + 100 * p[0], 300 - 100 * p[1]], toPoint: (x, y) => [(x - 400) / 100, (300 - y) / 100, 1] };
+
+/**
+ * A print that moves by itself, while the pane draws in every fifth beat: of a pattern at rest (a painter has come, a mark is lit),
+ * or of one that moves, which the page's loop has then counted. The page's loop runs before the print's in the beat, or after it.
+ */
+const DRAWS = [['first', false], ['first', true], ['last', false], ['last', true]];
+function frames(b, told, view, order, moves, paneDraws) {
+  for (let i = 0; i < 4; i++) b.beat();
+  told.frames.length = 0;
+  const want = [];
+  for (let i = 0; i < 20; i++) {
+    const at = b.timeline.currentTime + 1000 / 60, draws = i % 5 === 2;
+    const pane = () => { if (!draws) return; if (moves) { told.counted = at; told.frames.push(at); } paneDraws(); };
+    if (order === 'first') { b.timeline.currentTime = at; pane(); b.timeline.currentTime = at - 1000 / 60; }
+    assert.equal(b.beat(), at);
+    if (order === 'last') pane();
+    want.push(at);
+  }
+  return want;
+}
+
+test('a picture that the pane makes while Draw goes on by itself is a frame of Draw\'s own, and no beat stands empty', (t) => {
+  for (const [order, moves] of DRAWS) {
+    const b = browser(t), told = { frames: [], idles: 0, counted: 0 }, { m, base } = lay('2222');
+    const wheel = { ...makeElement('E', 'wheel', [0.1, 0.1, 1], [1, 0, 0], { r: 0.2, speed: 1 }), id: 1 };
+    const view = createDrawView({
+      canvas: { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx }, isShown: () => true, pictureDue: () => true, paneAnimating: () => false,
+      requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame: () => {},
+      onFrame: (at) => told.frames.push(at), onIdle: () => { told.idles++; },
+      onPaneFrame: (at) => { if (told.counted === at) return false; told.frames.push(at); return true; },
+      getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => plain,
+      getItems: (fr) => ({ items: foldedItems({ items: [wheel] }, fr.set, fr.locate), rev: 1 }), getPicked: () => null, onSet: () => {}, dark: () => true,
+    });
+    view.setOn(true);
+    const want = frames(b, told, view, order, moves, () => view.sync({ kind: 'E', rest: !moves }));
+    assert.deepEqual([...new Set(told.frames)], want, `the page's loop ${order}, the pattern ${moves ? 'moves' : 'at rest'}`);
+    assert.equal(told.idles, 0);
+    view.setOn(false);
+  }
+});
+
+test('and one that it makes while the Clocks go on by themselves is told to the page\'s meters once', (t) => {
+  for (const [order, moves] of DRAWS) {
+    const b = browser(t), told = { frames: [], idles: 0, counted: 0 }, { m, base } = lay('2222'), nothing = new Proxy({}, { get: () => () => null });
+    const canvas = { hidden: true, width: 0, height: 0, style: {}, getContext: () => ctx }, disc = { ...plain, draw() {}, moving: () => false, prepareGL() {}, prepareAhead() {}, getChainGL: () => null };
+    const { clocksView } = createPageCopies({
+      page: { print: { kind: 'clocks' }, view: { m }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
+      parts: {
+        ...Object.fromEntries(['fluid', 'play', 'cuts', 'pick'].map((k) => [k, nothing])), disc, camera: { clocksCam: {} }, theme: { isDark: () => true }, pane: {},
+        pacer: { getConfig: () => ({ shutter: 1 }) }, layout: { shown2: () => false, patternNeeded: () => true },
+        timeColor: { scrollBase: () => base, clocksPlan: () => null }, loop: { asSeen: (draw) => draw(), noteOwnFrame() {} },
+        meters: {
+          recordFrame: (pane, at) => { assert.equal(pane, 'pattern'); told.frames.push(at); }, endStreak: () => { told.idles++; }, getLastActiveAt: () => told.counted,
+          governor: { tier: 0 }, meter: { noteGpuMetrics() {} }, fidelity: nothing, getSkipLog: () => null,
+        },
+      }, dom: { $: (id) => (id === 'clocks' ? canvas : null), stage2: null },
+    });
+    clocksView.setOn(true);
+    const want = frames(b, told, clocksView, order, moves, () => clocksView.sync({ kind: 'E', rest: !moves }));
+    assert.deepEqual([...new Set(told.frames)], want, `the page's loop ${order}, the pattern ${moves ? 'moves' : 'at rest'}`);
+    if (order === 'first') assert.equal(told.frames.length, want.length, 'and none of them twice');
+    assert.equal(told.idles, 0);
+    clocksView.setOn(false);
+  }
+});
+
 test('the page hands the prints with a loop of their own its clock and its meters: the Clocks and Draw alike', () => {
   const page = pageSrc();
   const part = (start, end) => { const i = page.indexOf(start); assert.ok(i > 0, start); return page.slice(i, page.indexOf(end, i)); };
@@ -66,6 +154,6 @@ test('the page hands the prints with a loop of their own its clock and its meter
   for (const [create, view] of [['createClocksView', 'clocksView'], ['createDrawView', 'drawView']]) {
     const wiring = part(`${create}({`, '\n});');
     assert.match(wiring, /^create\w+\(\{\s*\.\.\.asked,/, `${create}: the page's clock`);
-    assert.ok(wiring.includes(`onFrame: ownFrame(() => ${view}),`), `${create}: its own motion is counted`);
+    assert.ok(wiring.includes(`onFrame: ownFrame(() => ${view}), onPaneFrame: paneFrame,`), `${create}: its own motion is counted, in the pane's pictures of it too`);
   }
 });

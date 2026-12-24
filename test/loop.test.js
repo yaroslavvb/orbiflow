@@ -305,6 +305,33 @@ test('what has to come has a turn of its own where the pictures leave no time ov
   }
 });
 
+// Found while the fixes of 23 Dec 2026 stood together: the telemetry's report is asked for by a timer, and waited for a beat without a picture.
+// On 120 Hz there is none while pictures come late, and a minute of such a motion was one report, made as the page was put away.
+test('what a timer calls for comes within a second or so even where every beat draws a picture, and once', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const BEAT = 1000 / 120, h = makeHarness(0), did = [];
+  const pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', now: h.now }), { maxClockHz: 120 });
+  const lp = createFrameLoop({ ...h.opts, pacer, beforeFrame: (at) => { const s = pacer.step(at); return { run: s.draw, pace: s, keepGoing: true }; } });
+  let at = 0;
+  const beats = (n, gaps) => { for (let i = 0; i < n; i++) { const ms = gaps[i % gaps.length] * BEAT; at += ms; h.advance(ms); t.mock.timers.tick(ms); h.stepFrame(at); h.flushFrameEnd(); } };
+  const LATE = [...new Array(15).fill(2), 3];                           // (every callback a picture, one in sixteen a beat late)
+  const report = () => { did.push('report'); };
+  try {
+    lp.request('play');
+    beats(120, [1]);
+    assert.equal(pacer.div(), 2);
+    lp.afterPicture('report', report, 0.5);
+    beats(4, [1]); assert.deepEqual(did, ['report'], 'where a beat has no picture, it comes on that beat');
+    did.length = 0; beats(32, LATE);
+    lp.afterPicture('report', report, 0.5);
+    beats(32, LATE); assert.deepEqual(did, [], 'where none has, half a second is no reason to stand in a picture\'s way');
+    beats(48, LATE); assert.deepEqual(did, ['report']);
+    beats(120, [1]); assert.deepEqual(did, ['report'], 'and it does not come a second time when there is a beat to spare');
+  } finally {
+    lp.close();
+  }
+});
+
 test('loop.js later() supports continuation slices returning true', async () => {
   const h = makeHarness(0);
   const lp = createFrameLoop({ ...h.opts, perf: createPerf({ now: h.now }) });

@@ -880,7 +880,8 @@ export function createSkipLogger(deps = {}) {
 
   // A report is one piece of work, 3 to 17 ms of the page's thread, and a timer comes at any moment of a frame: on his Pixel
   // one such report in six cost a picture, on visitors' devices one in twelve (the telemetry of 12 to 23 Dec 2026). So a timer
-  // only says that one is due, and the page has it made right after a picture, when the next is furthest off (report, below).
+  // only says that one is due, and the page has it made right after a picture, when the next is furthest off (report, below),
+  // and a second later at the latest (loop.js, afterPicture).
   function reportSoon(reason) {
     if (typeof deps.onReportDue !== 'function' || isHidden()) { flush(reason); return; }
     due = reason;

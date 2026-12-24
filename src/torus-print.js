@@ -14,7 +14,7 @@ import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialViewDraws } from './plan-views.js';
-import { coatPixels } from './plan-surface.js';
+import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { begunLate } from './rhythm.js';
 import { createCanvasBytes } from './canvas-bytes.js';
@@ -110,7 +110,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No style/label overlays, extra solver step or page screenshot, and no pixel read back but in WebKit (canvas-bytes.js).
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, onPaint = () => {}, busy = () => false, ownChart = () => '', drawApart = null }) {
+// isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, busy = () => false, ownChart = () => '', drawApart = null }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -327,6 +328,17 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
   const standsAs = (a, b) => a.way === b.way && a.mark === b.mark && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
+  function wearGround() {
+    tile = document.createElement('canvas');
+    ctx = tile.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    tile.width = tile.height = 8;
+    ctx.fillStyle = coatGround(page.print.kind, isDark());
+    ctx.fillRect(0, 0, 8, 8);
+    stage.setTorusTile?.(tile);
+    drawnAt++;
+  }
   function reset(mode, patZoom) {
     clearTimeout(going);
     zoom = patZoom;
@@ -342,7 +354,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const bare = dress() || !cell || !painted;
     // (a slider that is drawn slowly makes a new drawing in every second or third frame: what the card has for its picture stays)
     late.drop(!bare && isFlow(printKind));
-    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; }
+    if (bare) { stage.setTorusTile?.(null); tile = ctx = null; } else if (isAwaited()) wearGround();
     if (cell && painted) {
       if (isDiscShape(id) && (!isPainted(id) || (shape.figure && !own)) && !rule) standNear();
       if (lay(true)) { worn = laid; cell = laid.cell; }
@@ -418,7 +430,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /** The figure as it is read so: closed, on the hyperbolic plane, with a print that is a picture and the same in every copy. */
   function subject() {
     const { print, view: { m: model } } = page;
-    if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || !alike(model)) return null;
+    if (!shape || rule || !tile || !worn || shape.kappa !== 1 || print.torusMode !== 'paint' || paneDraws() || !drawApart || isAwaited() || !alike(model)) return null;
     if (journey && (journey.t < 1 || journey.tile > 0)) return null;
     const mesh = shape.mesh.at(1);
     return {

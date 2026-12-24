@@ -4,7 +4,8 @@
 // it was, to the pixel; and no picture is finer than the canvas it goes to.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coatPixels, momentSize } from '../src/plan-surface.js';
+import fs from 'node:fs';
+import { coatGround, coatPixels, momentSize } from '../src/plan-surface.js';
 import { GPU_CLASSES } from '../src/device-profile.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -36,4 +37,10 @@ test('the stage off the screen has the most pixels its texture takes on the lapt
   assert.equal(coatPixels(undefined), 0);
   // (no more than a picture that the device draws anyway: its own screen's Pattern)
   for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
+});
+
+test('a figure without a picture yet wears the ground that its print begins on: black under the Jets in the dark, as the stage has it', () => {
+  const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
+  assert.match(css, /\[data-theme="dark"\] \.stage-disc\[data-print="jets"\]\[data-programme="jets"\] \{ background-color: #000; \}/);
+  assert.deepEqual(['jets', 'waves', 'weave'].map((print) => [coatGround(print, true), coatGround(print, false)]), [['#000000', '#ffffff'], ['#141418', '#ffffff'], ['#141418', '#ffffff']]);
 });

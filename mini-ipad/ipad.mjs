@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build Orbiflow Mini into the app, sign it, install it on the attached iPad and open it.
+// Build Orbiflow Mini into the app, sign it, install it on the iPad and open it.
 //
 //   node ipad.mjs                         build, install and open
 //   node ipad.mjs --probe probes/rate.js  then run a script in the page and print what it says
@@ -7,15 +7,13 @@
 //     --keep                              use the app that is on the iPad
 //     --seconds 60                        how long a probe may take
 //
-// The iPad needs its cable, developer mode and an unlocked screen. The signing team is that
-// of Xcode's account, or TEAM in the environment. No id of a device or a team stands here.
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// The iPad needs developer mode and an unlocked screen. The signing team is that of Xcode's
+// account, or TEAM in the environment. No id of it stands here.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { attached, run } from './device.mjs';
 
-const here = import.meta.dirname;
 const bundle = 'com.yaroslavvb.orbiflow-mini';
 const { values: say } = parseArgs({
   options: {
@@ -25,19 +23,7 @@ const { values: say } = parseArgs({
     seconds: { type: 'string', default: '60' },
   },
 });
-const run = (command, ...args) =>
-  execFileSync(command, args, { cwd: here, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'inherit'] });
 
-function attached() {
-  const file = join(mkdtempSync(join(tmpdir(), 'ipad-')), 'devices.json');
-  run('xcrun', 'devicectl', 'list', 'devices', '--json-output', file);
-  const { devices } = JSON.parse(readFileSync(file, 'utf8')).result;
-  const ipads = devices.filter(
-    ({ hardwareProperties: h, connectionProperties: c }) => h.deviceType === 'iPad' && c.transportType === 'wired',
-  );
-  if (ipads.length !== 1) throw Error(`${ipads.length} iPads on a cable, not one`);
-  return { udid: ipads[0].hardwareProperties.udid, model: ipads[0].hardwareProperties.marketingName };
-}
 function team() {
   if (process.env.TEAM) return process.env.TEAM;
   const known = run('defaults', 'read', 'com.apple.dt.Xcode', 'IDEProvisioningTeamByIdentifier');

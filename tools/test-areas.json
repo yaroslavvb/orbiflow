@@ -699,6 +699,7 @@
     "**/*.md",
     "docs/**",
     "mini/**",
+    "mini-ipad/**",
     "tenet/**",
     "blur-lab/**",
     "test/**",

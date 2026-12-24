@@ -1,84 +1,106 @@
-// Over what time a picture is exposed, and in how many instants.
+// Over what time a picture is exposed, and where the view was meanwhile.
 import { pictureHz } from './clock.js';
 import { clamp, range } from './math.js';
 
-// A picture shows the way the view came since the picture before. That step is
-// the shortest exposure that leaves no standing copies of a pattern that jumps
-// from picture to picture, and a longer one only blurs. No eye can follow a
-// long step, though, and an eye at rest sees where it begins and ends. So a
-// step of more than a 72nd of the shorter side of the screen, taken as 346 to
-// 1080 px, fades at both ends. It goes on into the step before, and from
-// twice that length over all of it, or less when the two are not alike.
+// A picture shows the way the view came in the last 60th of a second, or since the picture
+// before when that is longer ago. At 60 pictures a second this step is the shortest
+// exposure that leaves no standing copies of a pattern that jumps from picture to picture,
+// and a longer one only blurs. At 120 it takes in two pictures. Motion then looks as soft
+// as at 60, and a picture that the screen leaves out leaves no gap.
+//
+// No eye can follow a long step, though, and an eye at rest sees where it begins and ends.
+// So a step of more than a 72nd of the shorter side of the screen, taken as 346 to 1080 px,
+// fades at both ends. It goes on into the step before, and from twice that length over all
+// of it, or less when the two are not alike.
 //
 // The curve is the light at x steps back, when `soft` steps of the one before
 // are added. Any other curve works too, with no change elsewhere.
 const trapezoid = (x, soft) => Math.min(1, x / soft, (1 + soft - x) / soft);
 
 export function shutter(curve = trapezoid) {
-  let last, before;
+  let moves = []; // the newest first, enough of them for two steps at 120 pictures a second
   function clear() {
-    last = before = null;
+    moves = [];
   }
-  // Once for every picture. A move is the path of the pose from the picture
-  // before, as t runs from 0 to 1, and its length in pixels. Without one the
-  // view stands still, and is sharp at once.
+  // Once for every picture. A move is the path of the pose from the picture before, as t
+  // runs from 0 to 1, its length in pixels, the seconds that it took, and how many instants
+  // show what else moves. A view that stands still is sharp at once.
   function record(move) {
-    before = last;
-    last = move;
+    moves = [move, ...moves].slice(0, 4);
   }
-  // The instants of an exposure, from now back: their poses, how many steps ago
-  // they are and their light. The shutter can be open for a part of the time. A
-  // gap is the path from one instant to the next, and tells whether the light fades there.
+  // The walls can take the view home to another tile. The moves that led to it go along.
+  function follow(home) {
+    moves = moves.map(({ at, ...move }) => ({ ...move, at: (t) => home(at(t)) }));
+  }
+  // Where the view was so many seconds ago, or so many pixels, and how far it came since.
+  function poseAt(ago, unit = 'dt') {
+    for (const move of moves) {
+      if (ago < move[unit]) return move.at(1 - ago / move[unit]);
+      ago -= move[unit];
+    }
+    return moves.at(-1).at(0);
+  }
+  function waySince(ago) {
+    let way = 0;
+    for (const { pixels, dt } of moves) {
+      way += pixels * clamp(ago / dt, 0, 1);
+      ago -= dt;
+    }
+    return way;
+  }
+  // An exposure from now back. The shutter can be open for a part of the time. The light goes
+  // through five places, or through as many as there are instants to draw. It rises from
+  // nothing, falls back to it, and goes straight from one place to the next. An exposure that
+  // is hardly soft has the same light all the way, up to halfway to the next place.
+  //
+  // A view that moves needs only the instant in the middle, and the last of the passes that
+  // follow takes the other places from that. Those before it spread the light around a place,
+  // each over five that are three or five times as close, until they are `close` enough.
   function expose(pose, open, side, choose) {
-    if (!last || !open) return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0 };
-    const { at, pixels, instants } = last;
+    const [now] = moves;
+    if (!open || !(now?.pixels || now?.instants))
+      return { poses: [{ ...pose, light: 1, ago: 0 }], pixels: 0 };
+    const step = Math.max(1 / 60, now.dt);
+    const pixels = now.pixels && waySince(step);
+    const before = waySince(2 * step) - pixels;
     const long = clamp(side, 346, 1080) / 72;
-    const alike = pixels && before ? Math.min(before.pixels / pixels, pixels / before.pixels) : 0;
+    const alike = pixels && before ? Math.min(before / pixels, pixels / before) : 0;
     const soft = clamp(pixels / long - 1, 0, alike);
+    const fades = soft > 0.07;
     const steps = open * (1 + soft);
-    const count = choose(steps * pixels, soft ? maxInstants : instants);
-    // The light of a soft exposure rises from nothing and falls back to it, evenly from
-    // one instant to the next. With an odd number of them one stands at the top. One that
-    // is hardly soft has the same light all the way.
-    const fades = soft > 0.25;
-    const part = steps / (fades ? count + 1 : count);
-    const poses = range(count).map((i) => {
-      const ago = (i + (fades ? 1 : 0.5)) * part;
-      return { ...(ago < 1 ? at(1 - ago) : before.at(2 - ago)), light: curve(ago / open, soft), ago };
+    const way = steps * pixels;
+    const count = choose(way, now.instants || 1);
+    const stops = count > 1 ? count : 5;
+    const parts = stops + (fades ? 1 : 0);
+    const places = range(stops).map((i) => {
+      const x = ((i + (fades ? 1 : 0.5)) * steps) / parts;
+      return { ...(pixels ? poseAt(x * step) : pose), light: curve(x / open, soft), ago: x * step };
     });
-    const gap = { at: (t) => at(1 - part * (1 - t)), pixels: part * pixels, fades };
-    return { poses, pixels: steps * pixels, gap };
+    function passes(close) {
+      const list = [];
+      if (count === 1 && way > close) {
+        const [a, b, middle, c, d] = places;
+        const from = [a, b, c, d];
+        list.push({ to: middle, from, share: from.map((place) => place.light / middle.light) });
+      }
+      const share = fades ? [1 / 3, 2 / 3, 2 / 3, 1 / 3] : [1, 1, 1, 1];
+      for (let apart = way / parts; apart > close;) {
+        apart /= fades ? 3 : 5;
+        const from = [poseAt(way / 2 - 2 * apart, 'pixels')];
+        list.unshift({ to: poseAt(way / 2, 'pixels'), from, share });
+      }
+      return list;
+    }
+    return { poses: count > 1 ? places : [places[2]], pixels: way, passes };
   }
-  return { clear, record, expose };
+  return { clear, record, follow, expose };
 }
 
-// An instant for every six pixels of the way, or ten where there is half the time, and at
-// least as many as a soft end or a moving pattern needs. When the graphics card comes close to its
-// limit fewer stand further apart, and the exposure keeps its length. More are tried
-// again when they should fit, and later each time that they do not.
-// At 120 pictures a second a step is half as long, and three stand as close.
-const apart = pictureHz > 60 ? 10 : 6;
+// How many instants of an exposure are drawn. A pattern can ask for more than one, for what
+// moves in it by itself.
 export const maxInstants = pictureHz > 60 ? 3 : 5;
-export function sampling(run) {
-  let most = maxInstants;
-  let climb = 1 / 30;
-  return {
-    choose(pixels, least = 1) {
-      const suggested = Math.min(Math.max(Math.ceil(pixels / apart), least), Math.floor(most));
-      const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
-      return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxInstants) : suggested;
-    },
-    // The card answers some pictures later. Leave out what it says of those
-    // that were drawn before the last change. Without a timer any skip may be
-    // the card's.
-    observe({ exposure: { instants }, cause, work, beat }) {
-      const room = 850 * beat.dt; // 85% of the time of a picture, in ms
-      if (instants < 2 || instants > most) return;
-      if (work.done ? cause === 'gpu' || work.ms > room : cause) {
-        // What three would not have saved says nothing about five.
-        if (most > 3 && !(work.ms * 3 > room * instants)) climb = Math.max(climb / 2, 1 / 3600);
-        most = Math.max(3, 0.7 * instants);
-      } else if (!(work.ms * (1 + 1 / instants) > room)) most = Math.min(maxInstants, most + climb);
-    },
-  };
-}
+export const counting = (run) => (pixels, asked) => {
+  const suggested = Math.min(asked, maxInstants);
+  const n = run('shutter', { pixels, suggested }, (w) => w.suggested);
+  return Number.isFinite(n) ? clamp(Math.floor(n), 1, maxInstants) : suggested;
+};

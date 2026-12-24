@@ -76,11 +76,21 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (gm) parts.meters.meter.noteGpuMetrics(gm, t);
     parts.meters.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
   };
+  /**
+   * A frame in which the pane drew, where a view was to draw its own things moving on. The page's loop counts the pictures of a
+   * moving pattern and no other: one of a pattern at rest (a painter has come, a mark is lit) is the view's own to the meters.
+   * Uncounted, it stood in them as a beat with no picture and a skip. False where the loop has counted it, and the motion is its.
+   */
+  const paneFrame = (t) => {
+    if (paintingTorus() || parts.meters.getLastActiveAt() === t) return false;
+    parts.meters.recordFrame('pattern', t);
+    return true;
+  };
   const redraw = (why) => { page.pane.dirty2 = true; request(why); };
 
   const clocksView = createClocksView({
     ...asked, canvas: $('clocks'),
-    onFrame: ownFrame(() => clocksView),
+    onFrame: ownFrame(() => clocksView), onPaneFrame: paneFrame,
     shutterFrames: () => parts.pacer.getConfig().shutter, getTier: () => parts.meters.governor.tier,
     // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
     copyCheck: (aligned, eligible) => parts.meters.fidelity.noteCopyCheck(aligned, eligible),
@@ -102,7 +112,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const drawStore = (() => { try { const s = window.localStorage; s.getItem('orbiflow.draw.tool'); return s; } catch { return null; } })();
   const drawView = createDrawView({
     ...asked, canvas: $('drawing'),
-    onFrame: ownFrame(() => drawView),                                          // (its wheels and balls move while the pattern stands)
+    onFrame: ownFrame(() => drawView), onPaneFrame: paneFrame,                  // (its wheels and balls move while the pattern stands)
     redraw: () => redraw('draw'),
     getItems: (fr) => drawUi.itemsFor(fr), getPicked: () => drawUi.picked(), getPickedCopy: () => drawUi.pickedCopy(), onSet: () => drawUi.onSet(),
   });
@@ -126,7 +136,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // thing at a time, and none while anything moves, by itself or by a hand: the card is held by every program it has not met,
   // 20 to 200 ms, and with it each picture of the page. Under Play the press itself has them made. Not what is two presses
   // away, and nothing while the Surface is in front: the painters of the copies have a WebGL2 context each, and a phone has
-  // little room.
+  // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
   const STILL_MS = 1000;
   const up = { kind: '', chart: '', print: '' };
   let aheadTimer = 0, due = [];

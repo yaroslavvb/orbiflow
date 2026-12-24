@@ -23,9 +23,9 @@ export async function bundle(revision = 'standalone') {
     bundle: true,
     write: false,
     format: 'esm',
-    target: 'es2022',
-    // Safari 16.4 and Chrome 111 need the nested style sheet flattened.
-    supported: { nesting: false },
+    // The oldest browsers that it runs in. They need the nested style sheet flattened, and
+    // Safari its own name for user-select.
+    target: ['es2022', 'safari16.4', 'chrome111'],
     minify: true,
     define: { __BUILD__: JSON.stringify(revision) },
   });

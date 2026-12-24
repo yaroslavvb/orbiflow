@@ -4,7 +4,8 @@
 //   node test/mini-backwards.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { apply, dot, range } from '../mini/math.js';
-import { solve } from '../mini/prints/jets/film.js';
+import { PERIOD, pictureHz } from '../mini/clock.js';
+import { periods } from '../mini/prints/jets/film.js';
 import { load } from '../mini/test/kit.js';
 import { probe } from './mini-probe.mjs';
 
@@ -24,13 +25,14 @@ const views = [
 ];
 
 // The light at each point in 36 readings, a quarter of a second apart, once it
-// is solved. The fluid takes one step when it is made, then those of the solve
-// and one in every picture.
+// is solved. The fluid has taken the steps of the solve then, and takes one in
+// every picture after it.
 function read({ pairs, stride, solve }) {
-  const steps = () => 1 + solve + mini.frame().id;
+  let last; // the picture that ended the solve
+  const steps = () => solve + mini.frame().id - last;
   draw(2);
   for (let left = 400; mini.frame().solved < 1; left--)
-    if (left) draw();
+    if (left) last = draw().id - 1;
     else return { error: 'it is never solved' };
   while (steps() % stride) draw();
   const gl = document.querySelector('canvas').getContext('webgl2'),
@@ -62,6 +64,7 @@ function read({ pairs, stride, solve }) {
   return { start, light, error: gl.getError() };
 }
 
+const solve = periods.ink * PERIOD * pictureHz;
 await probe(async (open) => {
   const failed = [];
   for (const view of views) {

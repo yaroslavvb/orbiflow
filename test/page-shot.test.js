@@ -1,0 +1,31 @@
+// page-shot.test.js: the Pattern as a picture (src/page-shot.js) for a Surface that wears it. The still draws what was due and took the
+// mark away with it: a figure put up in that very frame had no picture to wear, and stood bare until something else asked for one.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPageShot } from '../src/page-shot.js';
+import { createPageState } from '../src/page-state.js';
+
+/** The still of a page with nothing on its stage: what it drew, and whether the loop has a picture to draw after it. */
+function still({ worn, due }) {
+  const page = createPageState(), had = globalThis.document, did = [];
+  Object.assign(page.print, { torusMode: worn });
+  page.pane.dirty2 = due;
+  const g = { fillRect() {}, drawImage() {}, getImageData: () => ({ data: [] }) };
+  globalThis.document = { createElement: () => ({ getContext: () => g }) };
+  try {
+    const { shot } = createPageShot({
+      page, stage2: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 8, height: 8 }), querySelectorAll: () => [] }, pane: {}, paneBridge: { on: false, stale: false },
+      disc: { namesPending: () => false, marksOver: () => false, redrawGL() {} }, fluid: { stepForShot() {}, setOverlayDirty() {} }, fluidy: () => false, isDark: () => true,
+      flushSlide: () => null, ensureGeoFresh() {}, paneBuild() {}, pageFidelity: { sampleNonFluidFidelity() {} },
+    }, { fstate: {}, last: { dark: true }, lodGov: {}, resetLodGov: () => false, isFluidBare: () => false, draw2: () => { did.push('drawn'); }, draw2BareFluid() {} });
+    shot();
+  } finally { globalThis.document = had; }
+  return [did, page.pane.dirty2];
+}
+
+test('a still of the Pattern leaves the Surface that wears it the picture that was due', () => {
+  assert.deepEqual(still({ worn: 'paint', due: true }), [['drawn'], true]);
+  assert.deepEqual(still({ worn: 'paint', due: false }), [[], false], 'and none where none was due');
+  for (const worn of ['', 'plane', 'tiled']) assert.deepEqual(still({ worn, due: true }), [['drawn'], false], `the Surface: ${worn || 'its own figure'}`);
+});

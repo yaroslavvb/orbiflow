@@ -332,7 +332,7 @@ out vec4 o;
   o = shaded * (edge * uBlendWeight);
 }`;
 
-/** The passes the three windows have alike, in the order assignZoomCoreProgs takes them. */
+/** The passes the three windows have alike, in the order zoomPasses (fluid-zoom-step.js) takes them. */
 export const SPHERE_ZOOM_PASSES = [
   SPHERE_ZOOM_SHIFT_INIT_FS, SPHERE_ZOOM_CURL_FS, SPHERE_ZOOM_VORTICITY_CASCADE_FS, SPHERE_ZOOM_DIV_FS,
   SPHERE_ZOOM_PRESSURE_FS, SPHERE_ZOOM_GRAD_SUB_FS, SPHERE_ZOOM_ADVECT_VEL_FS, SPHERE_ZOOM_ADVECT_DYE_FS,

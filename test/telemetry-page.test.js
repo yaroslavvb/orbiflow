@@ -7,8 +7,16 @@
 // that name back, which is what the second test is for. And the page reports by itself from both of its hosts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from '../src/skip-log.js';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
 import { pageSrc } from './support/page-src.js';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -73,4 +81,25 @@ test('the page starts its telemetry as Orbiflow, and not as the page it came fro
   const m = /\binitTelemetry\(\{\s*app:\s*'([^']+)'/.exec(src);
   assert.ok(m, 'the page calls initTelemetry({ app: ... })');
   assert.equal(m[1], 'orbiflow');
+});
+
+// A report is made right after a picture (skip-log.js, reportSoon). Found while the telemetry's fixes were joined (24 Dec 2026): on a screen of
+// 120 Hz with one picture in sixteen a beat late there is no such moment, and the page that had something to tell sent its first report and no other.
+test('a page goes on reporting on a screen of 120 Hz where every beat that comes brings a late picture', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'telemetry-page-')), env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  try {
+    const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+    assert.equal(build.status, 0, build.stderr);
+    const BEAT = 1000 / 120, beats = (n, gaps) => Array.from({ length: n }, (_, i) => ({ act: 'rest', ms: gaps[i % gaps.length] * BEAT }));
+    const tell = { act: 'run', js: 'return { reports: o.skipLog.list().map((e) => e.reason), skips: o.sync.get().skips, beatsToAPicture: o.motion.get().div }' };
+    const walk = { id: 'late', device: 'laptop', person: true, address: '#k=632&print=jets', theme: 'dark',
+      steps: [...beats(360, [1]), tell, ...beats(960, [...new Array(15).fill(2), 3]), tell] };
+    const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk });
+    assert.equal(fell, undefined);
+    const [light, late] = lines.filter((l) => l.startsWith('  gives {')).map((l) => JSON.parse(l.slice(8)));
+    assert.deepEqual([light.beatsToAPicture, late.beatsToAPicture], [2, 2], 'or nothing is tried here');
+    assert.ok(late.skips >= light.skips + 20, `late pictures are skips: ${light.skips}, then ${late.skips}`);
+    assert.ok(late.reports.length >= light.reports.length + 2, `what it has told after 16 seconds of them: ${late.reports}`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

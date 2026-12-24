@@ -1616,9 +1616,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not
-  // waited for, before the next. The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and
-  // are linked beside the rest. (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at
-  // while the Pattern alone is up is another than the figure's. A fence that has not been passed in five seconds is given up.)
+  // waited for, before the next. (WebKit hands a fence over only when its card's process has come to it: there the page stands for
+  // as long as a first draw takes, 150 to 220 ms for the print's on a Mac that never saw it, and hardly at all for the rest.)
+  // The programs are begun as soon as nothing is left to ask, those of the surface at hand first, and are linked beside the rest.
+  // (torus: it is one, and may wear a rule. The canvas keeps the size it has: the one it stands at while the Pattern alone is up is
+  // another than the figure's. A fence that has not been passed in five seconds is given up.)
   const fences = createGpuFenceTracker(gl, { staleMs: 5000 });
   const inTurn = (work) => {
     if (glFailed) return false;

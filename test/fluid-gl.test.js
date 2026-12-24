@@ -12,6 +12,7 @@ import {
   FLUID_SHADERS,
 } from '../src/fluid-gl.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { loop as pageLoop } from '../src/loop.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
@@ -985,6 +986,38 @@ test('general hyperbolic Ripples queue the next search promptly while liquid sim
     }
   } finally {
     resetFlags();
+    env.restore();
+  }
+});
+
+// (On a screen of 120 Hz whose pictures come late no time is left over between them: the ink kept the walls of the surface before the slider, 24 Dec 2026.)
+test('the piece under a slider is made within a time, whether or not the pictures leave any over', (t) => {
+  const env = createMockWebGL2Env(), prevWin = globalThis.window, asked = [];
+  t.mock.method(pageLoop, 'soon', (key, fn, withinMs) => { asked.push({ key, fn, withinMs }); return () => {}; });
+  t.mock.method(pageLoop, 'later', (key) => { asked.push({ key }); return () => {}; });
+  try {
+    resetFlags();
+    globalThis.window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
+    for (const [sig, print] of [['oo', 'jets'], ['3333', 'waves'], ['ff', 'jets']]) {
+      const m = makeModel(parseSignature(sig));
+      const loop = createFluidLoop({
+        canvas: env.overlayCanvas,
+        getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => print,
+        getChartKind: () => 'disc', getUhpAngle: () => 0, isDark: () => false, isShown2: () => true, isDecomposing: () => true,
+        getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop() {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
+        request() {},
+      });
+      loop.applyOnLoad();
+      for (let w = 0; w < 8; w++) loop.stepAndRender(1 / 60);
+      asked.length = 0;
+      setLen(m, 1, 2.01);
+      loop.ensureDomain(true);
+      assert.deepEqual(asked.map(({ key, withinMs }) => [key, withinMs]), [['fluid.domain', 50]], `${sig} ${print}`);
+      for (let j = 0; j < 4 && asked[0].fn(); j++);
+      assert.equal(loop.getDomainKey(), domainShapeKey(m), `${sig} ${print}: and its slices make it`);
+    }
+  } finally {
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     env.restore();
   }
 });
@@ -4409,7 +4442,7 @@ test('iPad tablet_high 4*2 plane keeps fboPasses <= 32 across 1x, shutter pan, a
       });
     }
     assert.equal(deletedFbos, delAfterSetDomain, 'zero Frame-1..5 FBO resize reallocations when chart: plane is passed to setDomain');
-    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'warmInitial2DPso allocates shutter FBOs at canvas scale instead of 2x2');
+    assert.equal(texDims.some(([w, h]) => w === 2 && h === 2), false, 'the targets of the shutter are made at the size of the picture, never at 2x2 first');
     assert.equal(fTab.stats().zoomActive, false, 'zoomGL stays off at 1x on 4*2 tablet_high');
     assert.ok(fTab.getGpuMetrics().fboPasses <= 32, `1x 4*2 tablet_high fboPasses <= 32 (got ${fTab.getGpuMetrics().fboPasses})`);
 

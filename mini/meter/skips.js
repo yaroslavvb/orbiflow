@@ -12,14 +12,13 @@
 import { total } from '../math.js';
 
 const grace = 3; // the first steps of a motion are in neither number
-const tolerance = 0.32; // of a picture's time, by which the browser may have it late
 
 // When a picture was due, how much later it can have come, in refreshes, and who
 // held it up. It came at the refresh after the frame that took it, if the card was
 // done by then. Nobody sees a delay inside a picture's own time, and a stall counts
 // for a second at most. At 60 Hz count in halves, for a panel may run at twice the
 // rate that the browser tells.
-function arrival({ now, beat, taken, work }, next) {
+function arrival({ now, beat, taken, work }, next, tolerance) {
   const { refresh, div, hz, nominalMs } = beat;
   const parts = hz > 80 ? 1 : 2; // of a refresh
   const after = (ms) => Math.ceil((parts * ms) / nominalMs) / parts;
@@ -107,7 +106,8 @@ function ledger() {
   return { enter, clear };
 }
 
-export function account(ahead, book) {
+// A picture is in time until the browser has it late by this part of its time.
+export function account(ahead, book, tolerance) {
   // The frame that takes a picture is its own, or the next if drawn ahead.
   const next = ahead ? 1 : 0;
   const { follow, missed, rest: stop } = motion();
@@ -119,7 +119,7 @@ export function account(ahead, book) {
     while (waiting.length && (all || waiting[0].work.answered || waiting.length > 8)) {
       const picture = waiting.shift();
       picture.taken ??= { refresh: picture.beat.refresh + next, ms: 0 };
-      const { idle, ...stood } = follow(picture, arrival(picture, next));
+      const { idle, ...stood } = follow(picture, arrival(picture, next, tolerance));
       book(Object.assign(picture, stood, enter(picture, { idle, ...stood })));
     }
   }

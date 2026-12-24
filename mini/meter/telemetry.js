@@ -1,6 +1,6 @@
 // Report the moving pictures of a visit, once the account has judged them. The status
-// line and the shutter read the same pictures. Whatever nobody measured is left out,
-// for a zero would read as a good result.
+// line reads the same pictures. Whatever nobody measured is left out, for a zero would
+// read as a good result.
 import { destination, randomId } from './delivery.js';
 import { total } from '../math.js';
 
@@ -12,7 +12,7 @@ const browsers = {
   Chrome: /Chrome|CriOS/,
   Safari: /Safari/,
 };
-const motions = ['drag', 'wheel', 'zoom', 'turn', 'play'];
+const motions = ['drag', 'pinch', 'wheel', 'zoom', 'turn', 'play'];
 
 function deviceInfo(env) {
   const { navigator: nav, screen } = env;
@@ -30,9 +30,10 @@ function deviceInfo(env) {
   return { ua, touch, os, browser, model, gpuClass, autoName };
 }
 
-// Each key gets the value that its part of all measurements does not exceed.
+// Each key gets the value that its part of all measurements does not exceed. A minute has
+// some thousands of each, and an array of doubles sorts them within the time of a picture.
 function spread(values, parts) {
-  const list = values.filter((x) => x > 0 && x < Infinity).sort((a, b) => a - b);
+  const list = Float64Array.from(values.filter((x) => x > 0 && x < Infinity)).sort();
   return Object.fromEntries(
     Object.entries(parts).map(([key, part]) => [key, list[Math.ceil(part * list.length) - 1]]),
   );
@@ -156,7 +157,7 @@ export function telemetry(buildId, env = globalThis) {
 
   // Take a picture that the account has judged. At rest there is nothing to
   // report, and a long rest ends an episode.
-  function record({ views, uniforms, ...picture }) {
+  function record({ views, uniforms, smear, ...picture }) {
     const last = episode?.pictures.at(-1);
     if (!picture.active) {
       if (picture.now - last?.now > 5000) seal('idle');

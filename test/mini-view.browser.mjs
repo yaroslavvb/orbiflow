@@ -113,14 +113,16 @@ await probe(async (open) => {
   assert.equal(await page.getAttribute('#play', 'aria-pressed'), 'false');
   await page.keyboard.press('Escape');
   await page.click('#play');
-  await page.waitForFunction(() => mini.frame().exposure.instants > 1);
+  await page.waitForFunction(() => mini.frame().exposure.pixels > 1);
   const frame = await page.evaluate(() => mini.frame());
   assert.ok(frame.view.paused && frame.view.playing);
   assert.equal(frame.uniforms.show, 1);
   assert.ok(frame.exposure.pixels >= frame.step && frame.exposure.pixels <= 2 * frame.step + 1e-9);
-  // The address waits for the view to come to rest.
+  // The address follows a choice, and then waits for the view to come to rest.
+  await page.waitForFunction(() => location.hash.includes('play=1'));
   const address = page.url();
-  await page.waitForFunction((id) => mini.frame().id > id + 30, frame.id);
+  const { id } = await page.evaluate(() => mini.frame());
+  await page.waitForFunction((id) => mini.frame().id > id + 30, id);
   assert.equal(page.url(), address);
   assert.match(await page.innerText('#meter'), /^\d+ fps\* · \d+ skips?$/);
   await page.hover('#meter');
@@ -135,7 +137,7 @@ await probe(async (open) => {
   await page.click('#play');
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);
-  await page.waitForFunction(() => mini.frame().view.zoom > 1 && mini.frame().exposure.instants === 1);
+  await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
   await page.click('#view', { button: 'right' });
   await page.click('#view-card [data-view="log"]');
   assert.equal(await page.inputValue('#reach'), '2');
@@ -175,6 +177,8 @@ await probe(async (open) => {
   await page.click('[data-act=n][data-val="4"]');
   await page.click('[data-act=col][data-gen="0"][data-val="2"]');
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
+  // The address follows once nothing has changed for a moment.
+  await page.waitForFunction(() => location.hash === mini.link());
   await page.reload();
   await page.waitForFunction(() => window.mini?.frame()?.id > 8);
   assert.match(await page.evaluate(() => mini.link()), /c4\.2.*_t2.0.0.1/);
@@ -237,21 +241,21 @@ await probe(async (open) => {
     }, links);
     assert.ok(grains < 20, `${k}: ${grains} pixels of ${print} do not turn with it`);
   }
-  // On the real clock every picture goes one equal step. None is drawn inside
-  // a frame, and the browser and the graphics card answer for each.
+  // On the real clock every picture goes one equal step, once Play has its pace. None is
+  // drawn inside a frame, and the browser and the graphics card answer for each.
   await page.evaluate(() =>
     mini.change({ sig: '2222', print: 'pebbles', rate: 4, playing: true, paused: false }),
   );
   const flow = await page.evaluate(async () => {
     const seen = new Map();
     let inside = 0;
-    for (let n = 0; n < 90; n++) {
+    for (let n = 0; n < 120; n++) {
       const now = await new Promise(requestAnimationFrame),
         picture = mini.frame();
       inside += picture.now === now;
       seen.set(picture.id, picture);
     }
-    const all = [...seen.values()].slice(5, -9);
+    const all = [...seen.values()].slice(30, -9);
     return {
       inside,
       steps: all.map((p) => p.step),
@@ -273,7 +277,7 @@ await probe(async (open) => {
   assert.equal(new URL(page.url()).hash, old);
   assert.match(await page.innerText('#notice'), /generator list/);
   await page.click('#marks');
-  assert.notEqual(new URL(page.url()).hash, old);
+  await page.waitForFunction((old) => location.hash !== old, old);
   // On a desktop. The keyboard stays with the picture whichever key the mouse presses.
   const desk = await open('#k=*642&print=clocks', { running: true });
   desk.setDefaultTimeout(10000);

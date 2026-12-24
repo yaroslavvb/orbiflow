@@ -323,7 +323,7 @@ const {
   }),
 });
 
-/** The passes the three windows have alike, in the order assignZoomCoreProgs takes them. */
+/** The passes the three windows have alike, in the order zoomPasses (fluid-zoom-step.js) takes them. */
 export const HYP_ZOOM_PASSES = [
   HYP_ZOOM_SHIFT_INIT_FS, HYP_ZOOM_CURL_FS, HYP_ZOOM_VORTICITY_CASCADE_FS, HYP_ZOOM_DIV_FS, HYP_ZOOM_PRESSURE_FS,
   HYP_ZOOM_GRAD_SUB_FS, HYP_ZOOM_ADVECT_VEL_FS, HYP_ZOOM_ADVECT_DYE_FS, HYP_ZOOM_MACCORMACK_DYE_FS,

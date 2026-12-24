@@ -8,6 +8,7 @@
 //                                        the Pattern's own painters, on a square stage, and the figure reads it there
 //                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
 //                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
+//   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
 //
 // His note of Tue 22 Dec 2026, 12:04, at the laptop: "I'm looking at OOO, and when I'm rotating, the surface gets pixelated
 // a little bit, and it's visible, so it's just the pixelation on the border between black and white. Maybe the quality could
@@ -40,6 +41,9 @@ const MOMENT = Object.freeze({
  */
 const COAT = Object.freeze({ desktop_high: 2048 });
 export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuClass] || 0);
+
+/** The Jets' dark ground is black (page.css, .stage-disc), and their first pictures are nothing else: a figure in it shows no step as they come. */
+export const coatGround = (print, dark) => (!dark ? '#ffffff' : print === 'jets' ? '#000000' : '#141418');
 
 /** The picture of one of several moments, [across, down] in px, for a canvas of w by h px that is cw by ch CSS px: never finer than the canvas. */
 export function momentSize(gpuClass, w, h, cw = w, ch = h) {

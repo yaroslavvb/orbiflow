@@ -234,7 +234,7 @@ const {
   }),
 });
 
-/** The passes the three windows have alike, in the order assignZoomCoreProgs takes them. */
+/** The passes the three windows have alike, in the order zoomPasses (fluid-zoom-step.js) takes them. */
 export const ZOOM_PASSES = [
   ZOOM_SHIFT_INIT_FS, ZOOM_CURL_FS, ZOOM_VORTICITY_CASCADE_FS, ZOOM_DIV_FS, ZOOM_PRESSURE_FS, ZOOM_GRAD_SUB_FS,
   ZOOM_ADVECT_VEL_FS, ZOOM_ADVECT_DYE_FS, ZOOM_MACCORMACK_DYE_FS,

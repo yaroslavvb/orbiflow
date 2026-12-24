@@ -22,7 +22,7 @@ import { createWavesGL } from './waves-gl.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob, knobDefs, onKnobsChange } from './knobs.js';
-import { request as defaultRequest, later as defaultLater, cancelLater as defaultCancelLater } from './loop.js';
+import { request as defaultRequest, soon as defaultSoon, cancelLater as defaultCancelLater } from './loop.js';
 import { deviceView } from './device-profile.js';
 import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js';
 import { createLoopState } from './fluid-loop-state.js';
@@ -57,6 +57,7 @@ const STILL_MS = 500;
  * `deps`:
  *   canvas, stage2, fluidBarEl, fluidBtns
  *   getModel(), getPrintKind(), getChartKind(), getUhpAngle(), isDark(), isShown2(), isDecomposing()
+ *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
  *                     of its own (waves-gl.js): the engine rests
@@ -154,7 +155,8 @@ export function createFluidLoop(deps) {
 
   const host = {
     perf, spans, reqFrame, isPrintPaused,
-    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? defaultLater : null),
+    // (at 120 Hz with late pictures there is no time over, and the ink of a surface under a slider would keep the old one's walls: loop.js, soon)
+    scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? (key, fn, budgetMs) => defaultSoon(key, fn, 50, budgetMs) : null),
     unscheduleLater: typeof deps.cancelLater === 'function' ? deps.cancelLater : (typeof window !== 'undefined' ? defaultCancelLater : null),
   };
   const ask = { inkMode, isWaves, pencilHere, styledJets, isFluidPrint, isClocksOverlay, usesFluidLayer, overlayEngaged, isJetsOn, turnWanted, engineLive };
@@ -416,11 +418,11 @@ export function createFluidLoop(deps) {
 
   /**
    * Whether what the pattern shows is to stand for now: the print that comes has programs to be made yet, for some 0.3 to 3 s on a card
-   * that never saw them, and an empty picture in its place would be a flash. (As the page opens there is nothing yet; and behind the
-   * Surface nobody sees it, who would find the old print there as he turns to the pattern.)
+   * that never saw them, and an empty picture in its place would be a flash. (As the page opens there is nothing yet; and behind a
+   * Surface that does not wear the print, nor is about to, nobody sees it, who would find the old one there as he turns to the pattern.)
    */
   function oldStands() {
-    if (!deps.isShown2() || deps.stage2?.dataset.print === undefined) return false;
+    if (!(deps.isShown2() || deps.isToBeWorn?.()) || deps.stage2?.dataset.print === undefined) return false;
     const kind = deps.getModel()?.kind;
     return !(isWaves() ? wavesGL.isProgramReady(kind) : fluidGL.isShadersReady(kind));
   }

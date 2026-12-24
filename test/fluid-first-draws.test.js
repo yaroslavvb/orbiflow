@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
+import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
@@ -32,13 +33,33 @@ const STEP = {
   H: [Math.cosh(0.06), 0, Math.sinh(0.06), 0, 1, 0, Math.sinh(0.06), 0, Math.cosh(0.06)],
 };
 
-/** The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links none. */
-function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
+/** The passes drawn through a viewport that is not their picture's size, as they are drawn. (A first draw is made in a corner, and asks nothing of it.) */
+function watchViewports(gl) {
+  const sizes = new Map(), laid = new Map(), astray = [];
+  let prog = null, tex = null, fbo = null, view = '', clipped = false;
+  const over = (name, told) => { const was = gl[name]; gl[name] = (...a) => { told(...a); return was(...a); }; };
+  over('useProgram', (p) => { prog = p; });
+  over('bindTexture', (_target, t) => { tex = t; });
+  over('texImage2D', (_target, _level, _internal, w, h) => { sizes.set(tex, `${w} by ${h}`); });
+  over('bindFramebuffer', (_target, f) => { fbo = f; });
+  over('framebufferTexture2D', (_target, at, _kind, t) => { if (at === gl.COLOR_ATTACHMENT0) laid.set(fbo, t); });
+  over('viewport', (_x, _y, w, h) => { view = `${w} by ${h}`; });
+  over('enable', (what) => { if (what === gl.SCISSOR_TEST) clipped = true; });
+  over('disable', (what) => { if (what === gl.SCISSOR_TEST) clipped = false; });
+  over('drawArrays', () => { const own = sizes.get(laid.get(fbo)); if (own && own !== view && !clipped) astray.push(`${prog.tag}: ${own} through ${view}`); });
+  return astray;
+}
+
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs]));
+
+/** The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links none; phone: it is a phone's. */
+function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false } = {}) {
+  if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
-  // (what the page has up: its print, whether the pattern is in sight, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, told: [] }, stage2 = { dataset: {} };
+  // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, figure: false, told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS],
+    shaders: [FLUID_SHADERS, FILM],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -55,7 +76,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
   const draw = gl.drawArrays;
   gl.drawArrays = (...a) => { if (!onto) painted++; draw(...a); };
-  const canvas = mountCanvas(gl), watch = watchFirstDraws(gl);
+  const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
   // (the page is larger than the picture's budget: what is made before the first picture, at the page's size, is not what a drag draws in)
   canvas.overlayCanvas.width = 4 * W; canvas.overlayCanvas.height = 4 * H;
@@ -65,7 +86,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
   };
   const loop = createFluidLoop({
     canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart,
-    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
+    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
@@ -96,7 +117,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
     },
     /** The same piece in another chart. */
     turnTo(chart) { at.chart = chart; at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null; },
-    /** n frames, and what each asked of the card: draws on the canvas, programs begun, links and targets asked after, targets made, and first draws. `move`: the hand's step in each. */
+    /** n frames, and what each asked of the card: draws on the canvas, programs begun, links and targets asked after, targets made, first draws, and passes astray (watchViewports). `move`: the hand's step in each. */
     frames(n, { move = false, playing = false, zoom = null } = {}) {
       const out = [];
       watch.take();
@@ -111,25 +132,26 @@ function visit({ khr = true, card = 'Apple M4', refuses = false } = {}) {
         }
         const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : null);
         inFrame = false;
-        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, first: watch.take() });
+        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, first: watch.take(), astray: astray.splice(0) });
       }
       return out;
     },
     ahead: () => watch.take(),
     shut: () => loop.wasShut(),
-    restore() { tcClear(); resetFlags(); setKnobs(Object.fromEntries(Object.keys(tierPreset(0)).map((name) => [name, null]))); canvas.restore(); },
+    restore() { tcClear(); resetFlags(); setKnobs(Object.fromEntries(Object.keys(tierPreset(0)).map((name) => [name, null]))); canvas.restore(); if (phone) delete globalThis.screen; },
   };
 }
 /**
  * No frame of a running picture draws with anything for the first time, begins two programs or asks after more than `links` links;
  * and it asks a target's status only as the picture stands, or as `targets` allows. `window`: the picture is drawn with a window of finer ink, whose
  * programs are made beside the frames: each is drawn with first in a corner of a small picture, one in a frame. As the picture stands (`still`) so is
- * what a slider will draw with.
+ * what a slider will draw with. And each pass goes through a viewport of its own picture's size.
  */
 function holds(name, frames, { window = false, still = false, links: mostLinks = 1, targets: mostTargets = 0 } = {}) {
-  frames.forEach(({ drew, painted, begun, links, targets, first }, i) => {
+  frames.forEach(({ drew, painted, begun, links, targets, first, astray }, i) => {
     const at = `${name}, frame ${i}: `, told = first.map(({ prog, into }) => `${prog.tag} into ${into}`).join(', ');
     assert.ok(drew, at + 'is drawn');
+    assert.deepEqual(astray, [], at + 'a pass goes through the viewport of another picture');
     assert.equal(painted, 1, at + `lays ${painted} pictures on the canvas`);     // (the painted scene, with its glow)
     assert.ok(begun <= 1, at + `begins ${begun} programs`);
     assert.ok(links <= mostLinks, at + `asks after ${links} links`);
@@ -201,6 +223,22 @@ test('another surface, in another geometry too, has it as well when it is shown;
   } finally { v.restore(); }
 });
 
+test('a flat surface that has stood for a moment has begun all that the first hyperbolic one after it waits for', async () => {
+  // (the light of the ink was on no list: from 2222 to oo the Jets waited for that one program, 0.3 s and more on a card that never saw
+  //  it, however long the pillow had stood)
+  for (const [sig, chart] of [['2222', 'plane'], ['*442', 'riemann'], ['∞×', 'ring']]) {
+    const v = visit();
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(24);
+      const was = v.events.programsCompiled;
+      await v.open('oo', 'disc');
+      assert.equal(v.events.programsCompiled - was, 0, `from ${sig} in ${chart} to oo: programs that are begun by the letter`);
+      holds(`oo after ${sig}`, v.frames(6), { still: true });
+    } finally { v.restore(); }
+  }
+});
+
 test('what only a slider or a cut draws with is drawn with where the picture stands, now and then, and both find it there', async () => {
   const v = visit(), names = (list) => list.map(({ prog, into }) => `${prog.tag} into ${into}`);
   try {
@@ -235,13 +273,13 @@ test('what stood before another print, or a surface of another geometry, stands 
       const stood = v.stage.print;
       v.at.told.length = 0; v.ahead();
       v.put(put);
-      assert.ok(v.loop.isAwaited(), what + ' has programs to be made');
+      assert.deepEqual([v.loop.isAwaited(), v.stage.held], [true, '1'], what + ' has programs to be made');
       assert.deepEqual(v.frames(2).map(({ drew, painted }) => [drew, painted]), [[false, 0], [false, 0]], what);
       await shaderCompile.whenIdle();
       assert.deepEqual([v.stage.print, v.at.told], [stood, []], what + ': the programs are there, and no picture yet');
       if (stood === 'jets') assert.deepEqual(v.ahead().filter(({ into }) => into === 'canvas'), [], what + ': none is drawn with on the canvas that holds the picture');
       const [{ drew, painted }] = v.frames(1);
-      assert.deepEqual([drew, painted, v.loop.isAwaited(), v.stage.print], [true, 1, false, 'jets'], what);
+      assert.deepEqual([drew, painted, v.loop.isAwaited(), v.stage.held, v.stage.print], [true, 1, false, '0', 'jets'], what);
       assert.deepEqual(v.at.told, ['the pane is put away', 'the picture is there'], what + ': what stood before goes in the frame of the picture');
     }
     v.put({ sig: '2345', chart: 'disc' });
@@ -258,7 +296,7 @@ test('a print that is taken back before its picture, or that the card will not h
       v.put({ print: 'jets' });
       assert.deepEqual([v.stage.print, v.loop.isAwaited()], ['weave', true], sig);
       if (refuses) { await shaderCompile.whenIdle(); assert.equal(v.frames(1)[0].drew, false, sig); } else v.put({ print: 'pebbles' });
-      assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.loop.isActive()], [refuses ? 'jets' : 'pebbles', false, refuses], sig);
+      assert.deepEqual([v.stage.print, v.loop.isAwaited(), v.stage.held, v.loop.isActive()], [refuses ? 'jets' : 'pebbles', false, '0', refuses], sig);
       await shaderCompile.whenIdle();
     } finally { v.restore(); }
   }
@@ -274,6 +312,24 @@ test('a print that is taken back before its picture, or that the card will not h
     await shaderCompile.whenIdle();
     for (let i = 0; i < 200 && v.loop.state().compiling; i++) await new Promise((done) => setTimeout(done, 10));
     assert.deepEqual([v.frames(1)[0].drew, v.loop.apiSlice().fluid().awaited], [true, false]);
+  } finally { v.at.shown = true; v.restore(); }
+});
+
+test('a figure that is still to come and will wear the print waits for the first picture too', async () => {
+  // (it is made in steps, and until it stands the pattern is neither in sight nor worn: page-print.js, takeUp. A letter that came in those steps put a figure up
+  //  without a picture, 24 Dec 2026)
+  const v = visit();
+  try {
+    v.at.print = 'weave';
+    v.put({ sig: '3333', chart: 'disc' });
+    Object.assign(v.at, { shown: false, figure: true });
+    for (const [what, put] of [['the Jets for the Weave', { print: 'jets' }], ['a flat surface', { sig: '632', chart: 'plane' }], ['a ball', { sig: '*532', chart: 'globe' }]]) {
+      const stood = v.stage.print;
+      v.put(put);
+      assert.deepEqual([v.loop.isAwaited(), v.frames(1)[0].drew, v.stage.print], [true, false, stood], what);
+      await shaderCompile.whenIdle();
+      assert.deepEqual([v.frames(1)[0].drew, v.loop.isAwaited(), v.stage.print], [true, false, 'jets'], what + ': its picture is drawn, out of sight as it is');
+    }
   } finally { v.at.shown = true; v.restore(); }
 });
 
@@ -363,6 +419,25 @@ test('a zoom has its window made beside the frames, one program or one of its pi
         assert.ok([...zooming, ...zoomed].reduce((n, { first }) => n + first.length, 0) >= 4, name + ' has a window of finer ink');
       } finally { v.restore(); }
     }
+  }
+});
+
+test('the film of a time reversal is drawn whole in the frames that make a window\'s pictures', async () => {
+  // (a picture is emptied as it is made, through a viewport of its own size, and a pass of the piece sets the viewport only where the last
+  //  that it knows of was another. Until Thu 24 Dec 2026 nobody told it of these, and the film went into a sixteenth of its picture: in the
+  //  half-plane on a phone half of the ink was gone from the screen for one picture, a tenth of a second after the chart was opened)
+  for (const [phone, sig, chart, tc, look] of [
+    [true, '*642', 'disc', 'c2.0.0.1_t2.r0.0.1', (v) => { v.turnTo('uhp'); return v.frames(60); }],
+    [false, '442', 'plane', 't2.0.r0', async (v) => { v.frames(4, { zoom: 4 }); await new Promise((done) => setTimeout(done, 200)); return v.frames(60); }],
+  ]) {
+    const v = visit({ phone }), name = `${sig} with ${tc}`, films = () => v.events.drawsByTag.get('film show') || 0;
+    try {
+      await v.open(sig, chart, { tc, load: true });
+      for (let i = 0; i < 600 && films() < 2; i++) v.frames(1);                // (one is its first draw, in a corner)
+      const was = films(), frames = await look(v);
+      assert.ok(films() - was >= 60 && frames.some(({ made }) => made), name + ' shows its film while it makes a window');
+      assert.deepEqual(frames.flatMap(({ astray }, i) => astray.map((what) => `picture ${i}, ${what}`)), [], name);
+    } finally { v.restore(); }
   }
 });
 

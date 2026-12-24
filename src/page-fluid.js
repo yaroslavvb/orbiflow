@@ -37,6 +37,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isDark: parts.theme.isDark,
     getTier: () => (parts.meters ? parts.meters.governor.tier : 0),
     isShown2: () => parts.layout.patternNeeded(),
+    isToBeWorn: () => print.torusMode === 'coming',
     isDecomposing: () => page.layout.decomposing,
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,

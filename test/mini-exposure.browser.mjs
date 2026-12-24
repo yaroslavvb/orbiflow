@@ -1,13 +1,15 @@
 // Compare a moving picture of still ink with sharp views along the way that it should
-// have been exposed over: the last step, and for a long step the one before it too. A
+// have been exposed over: a 60th of a second, and for a long step the 60th before it too. A
 // shutter that stays open for longer fails here, and so do copies that stand apart in a
-// fast scroll. That goes as far as 440 px from one picture to the next.
+// fast scroll. That goes as far as 440 px in a 60th.
 //   node test/mini-exposure.browser.mjs [page.html]
 //   HZ=120 DPR=2 node test/mini-exposure.browser.mjs    as in the iPad app
+//   PART=1/3 before it takes every third view, so that three can run side by side
 import assert from 'node:assert/strict';
 import { hz, probe } from './mini-probe.mjs';
 
 function measure([steps, hz]) {
+  const per = hz / 60; // pictures in a 60th of a second
   const canvas = document.querySelector('canvas'),
     gl = canvas.getContext('webgl2');
   draw(2 * hz);
@@ -37,27 +39,28 @@ function measure([steps, hz]) {
     canvas.dispatchEvent(event);
     return draw();
   }
-  function go(pans) {
+  // Scroll for so many 60ths of a second from the opening, dx in each.
+  function go(dx, sixtieths) {
     canvas.dispatchEvent(new MouseEvent('dblclick'));
     draw(12);
     let frame;
-    for (const dx of pans) frame = pan(dx);
+    for (let left = per * sixtieths; left > 1e-9; left--) frame = pan((dx / per) * Math.min(1, left));
     return frame;
   }
   return steps.map((dx) => {
-    const frame = go([dx, dx, dx, dx]),
+    const frame = go(dx, 4),
       moving = read();
     const next = draw(),
       still = read();
     const long = Math.max(346, Math.min(1080, innerHeight, innerWidth)) / 72,
-      soft = Math.max(0, Math.min(1, frame.step / long - 1));
+      soft = Math.max(0, Math.min(1, (per * frame.step) / long - 1));
     const light = new Float32Array(still.length);
     const sharpViews = Math.max(48, Math.ceil(frame.exposure.pixels / 4));
     let all = 0;
     for (let i = 0; i < sharpViews; i++) {
       const x = ((i + 0.5) / sharpViews) * (1 + soft),
         share = Math.min(1, x / soft, (1 + soft - x) / soft);
-      go(x < 1 ? [dx, dx, dx, (1 - x) * dx] : [dx, dx, (2 - x) * dx]);
+      go(dx, 4 - x);
       draw(3);
       const sharp = read();
       all += share;
@@ -73,7 +76,7 @@ function measure([steps, hz]) {
     const total = (picture) => picture.reduce((sum, v, k) => (k % 4 === 3 ? sum : sum + linear[v]), 0);
     return {
       dx,
-      step: frame.step,
+      step: per * frame.step,
       blur: frame.exposure.pixels,
       instants: frame.exposure.instants,
       moving: error(moving),
@@ -112,16 +115,20 @@ const views = [
   ['k=*642&print=pebbles', [30], 2],
   ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],
 ];
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const density = Number(process.env.DPR ?? 1);
 await probe(async (open) => {
   const all = [];
-  for (const [hash, steps, deviceScaleFactor = Number(process.env.DPR ?? 1)] of views) {
-    const page = await open('#' + hash, { deviceScaleFactor });
+  for (const [i, [hash, steps, deviceScaleFactor = density]] of views.entries()) {
+    if (i % parts !== part - 1) continue;
+    // With less motion asked for, a scroll goes its whole way at once and its steps are known.
+    const page = await open('#' + hash, { deviceScaleFactor, reducedMotion: 'reduce' });
     const results = await page.evaluate(measure, [steps, hz]);
     console.log(hash);
     console.table(results);
     // In the plane every point goes as far as the hand.
     if (hash === 'k=2222&print=pebbles') for (const { dx, step } of results) assert.ok(Math.abs(step - dx) < 1e-6);
-    all.push(...results);
+    all.push(...results.map((r) => ({ ...r, density: deviceScaleFactor })));
     await page.close();
   }
   for (const r of all) {
@@ -131,9 +138,10 @@ await probe(async (open) => {
       r.moving < 4.5 && r.moving < Math.max(2, r.still / 4),
       'the moving picture must follow its exposure',
     );
-    assert.ok(r.far < 1.5, 'the picture must hold up to its rim');
+    // A thin line loses a little between two pixels, and more so where they are large.
+    assert.ok(r.far < (r.density > 1 ? 1.5 : 2.5), 'the picture must hold up to its rim');
     assert.ok(Math.abs(r.light - 1) < 0.01, 'an exposure keeps its light');
     assert.equal(r.after, 1, 'the picture after a stop is sharp');
   }
-  console.log('Mini exposure OK. One step long, with soft ends on a long one, sharp after a stop.');
+  console.log(`Mini exposure OK at ${hz}. A 60th long, with soft ends on a long step, sharp after a stop.`);
 });

@@ -1,10 +1,10 @@
 // Where the hand was at the time of a picture. The browser reports it at times of its
 // own, and some while later. One picture would get two reports and the next one three.
 // So keep its last marks, and read its place at an even distance behind them.
-import { mix, near } from '../math.js';
+import { blend, minus, mix, near, sum, times } from '../math.js';
 
-// A mark has a time and a place, a list of numbers.
-export function trail() {
+// A mark has a time and a place, a list of numbers, in pixels. Keep those of the last `kept` ms.
+export function trail(kept = 100) {
   let marks = [];
   let shown, heard, before; // what was read last, the newest mark then, and when that was
   let lag = 0;
@@ -26,18 +26,19 @@ export function trail() {
     const b = marks.find((m) => m.t > t) ?? marks.at(-1);
     const a = marks.findLast((m) => m.t <= t) ?? b;
     const part = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
-    return { t: Math.min(t, b.t), place: a.place.map((x, i) => mix(x, b.place[i], part)) };
+    return { t: Math.min(t, b.t), place: blend(a.place, b.place, part) };
   }
   return {
     marks: () => marks,
     start(t, place) {
       marks = [(heard = shown = { t, place })];
+      lag = 0;
     },
     add(t, place) {
       // Two fingers of one report come one after the other.
       if (marks.at(-1).t === t) marks.pop();
       marks.push({ t, place });
-      while (marks.length > 2 && marks[1].t <= t - 70) marks.shift();
+      while (marks.length > 2 && marks[1].t <= t - kept) marks.shift();
     },
     // The way from the place that was read last to the one for a picture at
     // this time, or to the end, and how long the hand took for it.
@@ -48,6 +49,40 @@ export function trail() {
       [heard, before] = [last, now];
       shown = markAt(Math.max(from.t, now - lag));
       return [from.place, shown.place, shown.t - from.t];
+    },
+  };
+}
+
+// A way goes across and down in pixels, by an angle and in log scale. How far that takes a
+// point out in a corner of the screen.
+export const still = [0, 0, 0, 0];
+export const pixels = ([x, y, angle, zoom]) => Math.hypot(x, y, 800 * angle, 800 * zoom);
+
+// The picture comes after the hand through two stages, and each holds back a part of the
+// way. So the picture starts, stops and turns round softly, and its steps are even where
+// the reports of the hand are not.
+export function follower() {
+  let stages = [still, still]; // the way that is still to go
+  const left = () => sum(...stages);
+  const clear = () => (stages = [still, still]);
+  return {
+    left,
+    clear,
+    rests: () => !pixels(left()),
+    // Take a further way, and tell how much of it all the picture shows after so many ms. A
+    // stage lets two thirds of its way go in the time `slow`.
+    step(way, ms, slow) {
+      const part = -Math.expm1(-ms / slow);
+      const waiting = sum(stages[0], way);
+      const through = times(part, waiting);
+      const next = sum(stages[1], through);
+      const shown = times(part, next);
+      stages = [minus(waiting, through), minus(next, shown)];
+      // The last thousandth of a pixel goes at once, or this would never end.
+      const rest = left();
+      if (pixels(rest) > 1e-3) return shown;
+      clear();
+      return sum(shown, rest);
     },
   };
 }

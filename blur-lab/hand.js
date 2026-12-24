@@ -14,7 +14,7 @@ const slack = { mouse: 5, touch: 10, pen: 5 }; // px that a press may move and s
 /** `catches` tells whether a press alone stops the pattern. Otherwise only a hand that moves takes it. */
 export function hand(canvas, { catches, pressed, tapped, thrown, zoomed }) {
   const points = new Map();
-  const [path, scroll] = [trail(), trail()];
+  const [path, scroll] = [trail(70), trail(70)];
   const wheels = createWheelReader();
   let pen; // a pen has the picture for itself, for the palm rests beside it
   let spread = 0;

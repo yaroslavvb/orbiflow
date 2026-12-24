@@ -1,10 +1,11 @@
 // Where the viewer stands, and the way that the view came since the last picture.
 import { courseOf, depthOf, fence, headingOf } from './camera/course.js';
+import { pace } from './camera/pace.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { ORIGIN, apply, bearingOf, clamp, minus, mix, mul, sum, times } from './math.js';
+import { ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -14,21 +15,20 @@ function openingOf(scene, v) {
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
 }
 
-// What takes one view to another. The point q of the model that the lens shows now
-// was back·q when the move began, seen through the old lens. As much later it is forth·q.
-function changeOf(G, from, to) {
-  const lens = ({ center, radius }) => [...center, radius];
-  const back = mul(G.inverse(from.matrix), to.matrix);
-  return { lens: lens(to), old: lens(from), back, forth: G.inverse(back) };
-}
-// How many pixels that takes the picture along, at one of the fastest points of
-// the part of the screen that the chart covers. The very fastest may lie on a
-// seam of the chart.
+// Where the point q of the model that one view shows is in another.
+const turnOf = (G, view, other) => mul(G.inverse(other.matrix), view.matrix);
+// How many pixels the picture went from one view to the next, at one of the fastest points
+// of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
+// go over all of the map.
 const spots = [0.1, 0.3, 0.5, 0.7, 0.9];
-function travel({ lens: [cx, cy, radius], old, back }, { edge, toModel, fromModel }, [width, height]) {
-  function across(c, size, beyond) {
-    const r = edge(beyond) < 0 ? radius : Infinity;
-    return spots.map((u) => mix(Math.max(0, c - r), Math.min(size, c + r), u));
+function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
+  const { center, radius } = view;
+  const [cx, cy] = center;
+  const back = turnOf(G, view, old);
+  function across(c, size, before, after) {
+    const start = edge(before) < 0 ? Math.max(0, c - radius) : 0;
+    const end = edge(after) < 0 ? Math.min(size, c + radius) : size;
+    return spots.map((u) => mix(start, end, u));
   }
   function way([x, y]) {
     const z = [(x - cx) / radius, (cy - y) / radius];
@@ -37,11 +37,13 @@ function travel({ lens: [cx, cy, radius], old, back }, { edge, toModel, fromMode
     const point = toModel(z);
     const [now, then] = [point, apply(back, point)].map(fromModel);
     const [u, v] = then ? sum(z, minus(then, now)) : z;
-    return Math.hypot(old[0] + old[2] * u - x, old[1] - old[2] * v - y);
+    return Math.hypot(old.center[0] + old.radius * u - x, old.center[1] - old.radius * v - y);
   }
-  const ys = across(cy, height, [0, 2]);
-  const ways = across(cx, width, [2, 0]).flatMap((x) => ys.flatMap((y) => way([x, y])));
-  return ways.sort((a, b) => a - b)[Math.floor(0.8 * ways.length)] ?? 0;
+  const ys = across(cy, height, [0, 2], [0, -2]);
+  const all = across(cx, width, [-2, 0], [2, 0]).flatMap((x) => ys.flatMap((y) => way([x, y])));
+  const usual = all.sort((a, b) => a - b)[all.length >> 1];
+  const ways = all.filter((far) => far <= 10 * usual);
+  return ways[Math.floor(0.88 * ways.length)] ?? 0;
 }
 
 // The matrix of a pose leads from the chart into the cell, and its copy
@@ -51,12 +53,13 @@ function travel({ lens: [cx, cy, radius], old, back }, { edge, toModel, fromMode
 // counterclockwise since it started.
 export function camera(canvas, state, changed) {
   const blur = shutter();
+  const play = pace();
   let pose;
-  let followed; // the path of that course, or null once a hand has moved the view
+  let followed; // the path of that course, or null until there is one
+  let carried; // whether a hand has moved the view since
   let move;
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
-  let lastInput = 0;
   const zoomFor = (z) => clamp(z, ...(state.chart.zoom ?? zoomRange));
   const startOf = (chart) => (chart.fits ? 1 / (state.scene.radius * 3.4) : 1);
   function panFor([x, y], zoom) {
@@ -113,6 +116,7 @@ export function camera(canvas, state, changed) {
     };
     pose.course = mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
     followed = null;
+    play.clear();
     resize();
     refit();
     changed('reset');
@@ -129,7 +133,7 @@ export function camera(canvas, state, changed) {
     const at = (t) => step(before(t), t);
     const end = fold(scene, tc, at(1));
     if (![...end.matrix, ...end.pan].every(Number.isFinite)) return false;
-    if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, start.matrix))) return false;
+    if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, view().matrix))) return false;
     move = { action, ...move, at, end };
     return true;
   }
@@ -138,7 +142,7 @@ export function camera(canvas, state, changed) {
       const M = at(t);
       return { ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) };
     };
-    edit(carry, action);
+    return edit(carry, action);
   }
   function turn(point, angle) {
     transform((t) => state.scene.G.rotate(point, t * angle), 'turn');
@@ -161,50 +165,83 @@ export function camera(canvas, state, changed) {
     };
     edit(magnify, 'zoom');
   }
-  // The way along the path from here. After the hand it may be that of another copy.
-  function heading() {
-    if (followed !== state.path) pose.course = courseOf(state, pose);
-    followed = state.path;
-    return headingOf(state, pose.course);
-  }
-  // Where the path leads from the middle of the view, or null if it only turns there.
+  // Where the path leads from the middle of the view, or null if it only turns there. After
+  // the hand it may be that of another copy.
   function bearing() {
-    const [x, y] = apply(heading()(0.001 * pose.way), ORIGIN);
+    const course = followed === state.path && !carried ? pose.course : courseOf(state, pose);
+    const [x, y] = apply(headingOf(state, course)(0.001 * pose.way), ORIGIN);
     return Math.hypot(x, y) < 1e-8 ? null : bearingOf([x, y]);
+  }
+
+  // Take the step of Play. It goes on under the hand, which carries its line along. When the
+  // hand has gone, another copy of the path may lie nearer.
+  function playOn(dt, navigating) {
+    const turns = followed !== state.path || (carried && !navigating);
+    const course = turns ? courseOf(state, view()) : view().course;
+    [followed, carried] = [state.path, navigating && carried];
+    const along = headingOf(state, course);
+    const { G } = state.scene;
+    const seconds = dt * exactRate(state.rate) * pose.way;
+    const [before, after] = play.step(G, dt, seconds, along, turns);
+    // What is left of another way moves the view off the line, as a hand does.
+    const go = (p, t) => {
+      const M = before(t);
+      return { ...p, matrix: compose(p.matrix, M, after(t)), course: mul(course, M) };
+    };
+    if (edit(go, 'play', fence)) return;
+    pose.way *= -1;
+    followed = null;
+    play.clear();
   }
 
   // Take the step to the next picture, by the hand or along the path, and expose it.
   // When the view stands still the pattern itself may move, and says how many
   // instants show that.
-  function expose(now, dt, choose, { navigating, instants } = {}) {
+  function expose(dt, choose, { navigating, instants } = {}) {
     const { scene, chart } = state;
-    if (move) lastInput = now;
-    else if (state.playing && !navigating && now - lastInput > 100) {
-      const along = heading();
-      const seconds = dt * exactRate(state.rate) * pose.way;
-      const go = (p, t) => ({ ...p, matrix: mul(p.matrix, along(t * seconds)) });
-      if (!edit(go, 'play', fence)) pose.way *= -1;
-    }
-    const motion = (at) => changeOf(scene.G, view(at(0)), view(at(1)));
-    const step = move ? travel(motion(move.at), chart, size) : 0;
+    if (state.playing) playOn(dt, navigating);
+    else play.clear();
+    const { G } = scene;
+    const step = move ? travel(G, view(move.at(0)), view(move.at(1)), chart, size) : 0;
+    const start = pose;
+    blur.record({ at: move?.at ?? (() => start), pixels: step, dt, instants });
     if (move) {
-      blur.record({ at: move.at, pixels: step, instants });
       const crossed = move.end.copy !== pose.copy;
       pose = move.end;
-      if (move.action !== 'play') followed = null;
+      if (crossed) {
+        const { matrix, copy } = pose;
+        const home = mul(matrix, G.inverse(move.at(1).matrix));
+        blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
+      }
+      if (move.action !== 'play') carried = true;
       else if (crossed) pose.course = courseOf(state, pose, Infinity);
       changed(move.action);
       move = null;
-    } else blur.record(instants && { at: () => pose, pixels: 0, instants });
-    const { poses, pixels, gap } = blur.expose(pose, state.shutter / 100, Math.min(...size), choose);
-    // The last part of the way from one instant to the next.
-    const over = (part) => motion((t) => gap.at(1 + part * (t - 1)));
+    }
+    const { poses, pixels, passes } = blur.expose(pose, state.shutter / 100, Math.min(...size), choose);
+    // A pass takes light from other places of the way. There the model stood elsewhere behind
+    // the lens. Where the lens itself was another, a lens as far off on the other side shows
+    // what was seen there where it is now.
+    function pass({ to, from, share }) {
+      const { center, radius, matrix } = view(to);
+      const others = from.map(view);
+      return {
+        share,
+        places: from.length,
+        lens: [...center, radius],
+        lenses: others.flatMap(({ center: c, radius: r }) => [
+          ...center.map((x, i) => x + (x - c[i]) * (radius / r)),
+          radius ** 2 / r,
+        ]),
+        turns: others.map((other) => turnOf(G, other, { matrix })),
+      };
+    }
     // How long a thousandth of the radius is in the middle of the chart.
-    const near = scene.G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
+    const near = G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
     return {
       views: poses.map(view),
       step,
-      smear: step && gap ? { ...gap, over } : null,
+      smear: passes ? (close) => passes(close).map(pass) : null,
       exposure: { instants: poses.length, pixels },
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,

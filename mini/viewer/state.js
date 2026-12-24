@@ -3,7 +3,7 @@
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts, tune } from '../charts.js';
 import { PERIOD, roundRate } from '../clock.js';
-import { TAU, clamp } from '../math.js';
+import { TAU, apply, clamp } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -20,11 +20,14 @@ const offers = (scene) => ({
   prints: prints.map((p) => (p.nameFor ? { ...p, name: p.nameFor(scene) } : p)),
 });
 
-// A dial angle is measured in the viewer's frame, after any pan or turn.
-const bearing = ({ G, radius }, degrees) => ({
-  bearing: degrees,
-  motion: (seconds) => G.slide((4 * radius * seconds) / PERIOD, (degrees * TAU) / 360),
-});
+// A dial angle is measured in the viewer's frame, after any pan or turn. Go that way as fast
+// as along the path that Play takes unasked, where that one leads anywhere.
+function bearing(scene, degrees) {
+  const { G, radius } = scene;
+  const [start, end] = [0, 1e-3].map((t) => apply(pathOf({ scene }).motion(t), G.origin));
+  const speed = 1e3 * G.dist(start, end) || (4 * radius) / PERIOD;
+  return { bearing: degrees, motion: (seconds) => G.slide(speed * seconds, (degrees * TAU) / 360) };
+}
 // A mirror triangle opens on a corner. Its glide moves through the pattern
 // even when the first orbit would just turn about the center.
 function pathOf({ scene, dir }) {

@@ -11,7 +11,8 @@ section('his note of Sat 12 Dec 2026, 08:30, from the iPad ("It\'s jerky"; its t
     const r = await P.evaluate(async ({ sig, chart, tc }) => {
       const S = window.__step, sum = (f) => ({ programs: f.reduce((n, x) => n + x.programs, 0), most: Math.max(...f.map((x) => x.framebuffers)) });
       const out = { quiet: 0 }, made = () => { const f = window.orbiflow.fluid(); return f.ready && !f.compiling; };
-      for (let still = 0; still < 45 && out.quiet < 600; out.quiet++) { const f = await S.frame(); still = f.programs || f.framebuffers || !made() ? 0 : still + 1; }
+      // (over a second: the page's own meter makes one small program a second after the first picture)
+      for (let still = 0; still < 75 && out.quiet < 600; out.quiet++) { const f = await S.frame(); still = f.programs || f.framebuffers || !made() ? 0 : still + 1; }
       S.hand = S.strokes();
       out.drag = sum(await S.frames(40, () => S.hand()));
       S.pointer('pointerup', 0.5, 0.55);

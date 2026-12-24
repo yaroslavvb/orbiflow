@@ -30,7 +30,7 @@
 // there is to draw, a frame by each of its ways, and the loop.
 
 import { apply3, mul3 } from './tc-group.js';
-import { fix0, clock, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, deepKey, exposeSphere } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -466,11 +466,9 @@ export function createClocksView(deps) {
   const tick = (t) => {
     raf = 0;
     if (!on) { endIdleAnim(); return; }
-    // Only skip this tick when sync() already drew in the *same* animation frame (not a prior frame
-    // where loop ran after tick in ahead.js's flush, which otherwise drops a frame when zooming/motion stops: n-1212-195919).
-    const frameT = clock(), hasTimeline = typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number';
     const stale = isGeoStale(deps.getModel?.());
-    if (hasTimeline ? frameT === syncedAt : Math.abs(frameT - syncedAt) < 4) { syncedAt = -Infinity; idleAnimating = false; }
+    // (the pane has drawn them in this frame: their own motion goes on in its picture where it stood, and ends where the pane moves)
+    if (inThisFrame(syncedAt)) { syncedAt = -Infinity; idleAnimating &&= !!deps.onPaneFrame?.(t); }
     else if (baked > 0) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
@@ -521,9 +519,12 @@ export function createClocksView(deps) {
     /** What one press can ask of this view on the surface that is up, made before it (page-copies.js). `laid`: its print is up, and the press can be a change of chart. */
     prepareAhead(laid) {
       const disc = deps.getDisc();
-      if (disc.kind === 'S') { shutter.prepare(meshOf(disc.canvas)); return; }   // (the canvas here has no size before its first picture)
-      clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
-      if (disc.kind === 'H') fold.prepare(disc);
+      if (disc.kind !== 'S') clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
+      // (each of the three below has a WebGL context of its own. Chrome on Android keeps eight, and for a ninth it takes away the one drawn
+      // with longest ago: that was the Jets', dead until a reload. There each is opened by the first picture that asks for it)
+      if (/Android/i.test(globalThis.navigator?.userAgent)) return;
+      if (disc.kind === 'S') shutter.prepare(meshOf(disc.canvas));             // (the canvas here has no size before its first picture)
+      else if (disc.kind === 'H') fold.prepare(disc);
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();
     },
     /** What the pane is about to draw (its scene): whether it has left the mirrors' lines to this view. */

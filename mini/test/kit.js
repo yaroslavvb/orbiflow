@@ -7,6 +7,7 @@ import { input } from '../input.js';
 import { compose, inv } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
+import { tolerance } from '../timing.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 
@@ -36,52 +37,101 @@ export function dice(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-// The camera and the hand on a canvas. Time goes on by whole pictures, 60 a second.
-export function stand(state, { width, height } = screens[0]) {
+// The camera and the hand on a canvas. Time goes on by whole pictures, 60 a second or as
+// many as asked for.
+export function stand(state, { width, height } = screens[0], { hz = 60, aim = () => {} } = {}) {
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: width,
     clientHeight: height,
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
   const eye = camera(canvas, state, () => {});
-  const hand = input(canvas, state, eye);
+  const hand = input(canvas, state, eye, { reset() {}, aim });
   eye.reset();
   let now = 100;
+  // Take so many pictures, and give what the camera says of the last one.
   function step(n = 1) {
+    let shot;
     while (n--) {
-      now += 1000 / 60;
-      eye.expose(now, 1 / 60, () => 6, { navigating: hand.step(now, 1 / 60) });
+      now += 1000 / hz;
+      shot = eye.expose(1 / hz, () => 6, { navigating: hand.step(now, 1 / hz) });
     }
+    return shot;
   }
   // An event at the middle of the canvas, or at so many pixels from it.
-  function send(type, { at: [x, y] = [0, 0], ...details } = {}) {
+  function send(type, { at: [x, y] = [0, 0], time = now, ...details } = {}) {
     const event = Object.assign(new Event(type), { deltaX: 0, deltaY: 0, deltaMode: 0, ...details });
     Object.assign(event, { clientX: 10 + width / 2 + x, clientY: 20 + height / 2 + y });
-    Object.defineProperty(event, 'timeStamp', { value: now });
+    Object.defineProperty(event, 'timeStamp', { value: time });
     canvas.dispatchEvent(event);
   }
-  return { eye, hand, step, send };
+  // What fingers do from now on, as [ms, type, id, x, y], and then so many ms more. An event
+  // is 8 ms old before the page hears of it, as on an iPad. It gives what the camera says of
+  // every picture, and when that was.
+  function play(events, more = 0, pointerType = 'touch') {
+    const shots = [];
+    const start = now;
+    const list = [...events];
+    const end = list.at(-1)[0] + 8 + more;
+    while (now - start < end) {
+      while (list.length && list[0][0] + 8 <= now - start + 1000 / hz) {
+        const [ms, type, pointerId, ...at] = list.shift();
+        send('pointer' + type, { pointerId, pointerType, button: 0, at, time: start + ms });
+      }
+      shots.push({ ...step(), ms: now - start });
+    }
+    return shots;
+  }
+  return { eye, hand, step, send, play };
+}
+// Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
+// of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels
+// and at whole ms.
+export function fingers(ways, lifts, rate = 120) {
+  const events = ways.flatMap((way, i) => {
+    const lift = [lifts].flat()[i] ?? [lifts].flat()[0];
+    const times = Array.from({ length: Math.ceil((lift * rate) / 1000) }, (_, k) =>
+      Math.floor((k * 1000) / rate),
+    );
+    const say = (ms, type) => [ms, type, i + 1, ...way(ms).map((x) => Math.round(2 * x) / 2)];
+    return [...times.map((ms) => say(ms, ms ? 'move' : 'down')), say(lift, 'up')];
+  });
+  return events.sort((a, b) => a[0] - b[0]);
 }
 
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
 // target and its inputs, and knows the constants of all and how many fields are in use.
+// Nothing may use a field that was given back.
 export function jets(hash, { seen = () => {}, run = compute() } = {}) {
   const { scene, print, tc } = load(hash);
   let live = 0;
   const uniforms = {};
   const gpu = {
-    field: (width, height, options) => (live++, { width, height, ...options, release: () => live-- }),
+    field(width, height, options) {
+      const own = { live: true }; // a copy of the field shares it
+      return (live++, { width, height, ...options, own, release: () => (live--, (own.live = false)) });
+    },
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
     pass(code, constants) {
       Object.assign(uniforms, constants);
-      return (target, inputs) => seen(target, inputs);
+      const [, name] = code.match(/pack\((.*),turn\)/) ?? [];
+      return (target, inputs) => {
+        for (const { own } of [target, ...Object.values(inputs)].filter(Boolean))
+          assert.ok(own?.live ?? true, name);
+        seen(target, inputs, name);
+      };
     },
   };
   const { advance } = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, pixels = 300 } = {}) =>
-    advance({ delta, view: { paused }, scale: pixels / Math.max(...scene.span) });
-  return { draw, scene, tc, uniforms, live: () => live };
+  const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
+    const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });
+    assert.ok(shot.dye.own.live, 'the picture is gone');
+    return shot;
+  };
+  // As many as a new sheet of ink takes.
+  const settle = (picture) => [1, 2].map(() => draw(picture)).at(-1);
+  return { draw, settle, scene, tc, uniforms, live: () => live };
 }
 
 export const github = 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/';
@@ -116,7 +166,7 @@ export function visit(url, { webdriver = false, disabled = false, status = () =>
   const log = telemetry('12345678', env);
   // The account judges each picture and passes it on, as on the page. The
   // graphics card answers for one when the next is drawn.
-  const { drawn, handed, rest } = account(false, log.record);
+  const { drawn, handed, rest } = account(false, log.record, tolerance);
   let last;
   function take(picture, ms = 0.5) {
     if (last) last.work.answered = true;

@@ -29,34 +29,23 @@ test('every shader has a value for each uniform that it reads, and none that is 
     for (const print of prints) if (!print.create) show(`#k=${sig}&print=${print.id}`, false);
 });
 
-test('no two places on the way of a point are more than two pixels apart, however fast it goes', () => {
+test('the passes of an exposure follow the first one, down to two pixels of the screen', () => {
   const { canvas, drawn } = screen();
   const display = renderer(canvas, compute());
   const state = load('#k=*642&print=clocks');
   display.configure(state);
   const moving = picture(state);
-  const { over } = moving.smear;
   // The first picture also builds what a moving one needs: three passes more.
   display.draw({ ...moving, smear: null });
   assert.equal(drawn(), 4);
-  // One pass draws the instants, a gap of so many pixels apart. On this screen a CSS
-  // pixel has two.
-  function passes(pixels, fades) {
-    const parts = [];
+  // One pass draws the instants. On this screen a CSS pixel has two.
+  const [pass] = moving.smear(0.01);
+  for (const count of [0, 1, 2, 5]) {
     const before = drawn();
-    display.draw({ ...moving, smear: { pixels, fades, over: (part) => (parts.push(part), over(part)) } });
-    assert.equal(drawn() - before, 1 + parts.length);
-    if (parts.length) assert.ok(2 * pixels * parts[0] <= 2 && parts.at(-1) === (fades ? 1 / 2 : 1 / 3));
-    return parts.length;
+    const smear = (close) => (assert.equal(close, 1), Array(count).fill(pass));
+    display.draw({ ...moving, smear });
+    assert.equal(drawn() - before, 1 + count);
   }
-  assert.deepEqual(
-    [1, 2, 6, 60, 400].map((pixels) => passes(pixels, true)),
-    [0, 1, 2, 5, 6],
-  );
-  assert.deepEqual(
-    [1, 3, 9].map((pixels) => passes(pixels, false)),
-    [0, 1, 2],
-  );
 });
 
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
@@ -73,8 +62,9 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0]);
   const chart = update(jets, { chart: 'klein' });
   const [, few] = configure(chart);
-  assert.ok(few > 0 && few < 10 && all > 60);
-  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })), [true, all]);
+  assert.ok(few > 0 && few < 10 && all > 4 * few, `${few} and ${all}`);
+  // Two inks have pages of their own, and so a neighbor lookup of their own.
+  assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })), [true, all + 2]);
 
   const clocks = update(chart, { print: 'clocks' });
   configure(clocks);

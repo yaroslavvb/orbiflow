@@ -4,7 +4,7 @@ import { account } from '../mini/meter/skips.js';
 import { stopwatch } from '../mini/render/stopwatch.js';
 import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
-import { ahead, handover } from '../mini/timing.js';
+import { ahead, handover, tolerance } from '../mini/timing.js';
 import { aim } from './aim.js';
 import { carry, exp, move, still } from './flow.js';
 import { governor } from './governor.js';
@@ -40,7 +40,7 @@ export function stage(canvas, state, { tell, foot, rules }) {
   const best = bestRate();
   const watch = stopwatch(paint.gl);
   const room = governor();
-  const meter = account(ahead, book);
+  const meter = account(ahead, book, tolerance);
   let scene, tc, look;
   let hub; // the corner or the cone of the highest order, about which a wheel turns
   let rider; // the dot that rides on the pattern, in the conformal picture

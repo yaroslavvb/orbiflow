@@ -4,6 +4,7 @@
   position: fixed;
   right: var(--right);
   user-select: none;
+  touch-action: none; /* or a finger here drags the page while the keys of the screen are up */
   -webkit-tap-highlight-color: transparent;
 }
 #dock > *,
@@ -39,8 +40,10 @@
   }
 }
 
-/* The fps and the skips. */
+/* The fps and the skips. Every skip changes them, and on a layer of their own that paints
+   nothing else. With the whole toolbar it could cost an iPad the next picture too. */
 #meter {
+  will-change: transform;
   padding: 5px 6px 5px 3px;
   margin-block: -5px;
   gap: 7px;

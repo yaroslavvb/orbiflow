@@ -86,7 +86,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
 | The meters and the telemetry | `vsync.js`, `clock-rate.js` (how fast the browser's frame clock beats, and the screen), `covered-clock.js` (the beats of a window that another one covers, kept from it), `card-pace.js` (is the graphics card through with each picture as soon as with the one before), `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
 | Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
-| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `in-steps.js` (what takes long, made in steps), `gl-utils.js`, `shader-compile.js`, `programs-ahead.js` (a painter's programs, made between two pictures and never in one), `first-draw.js` (a program's first draw, made ahead), `gpu-monitor.js` | |
+| Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `in-steps.js` (what takes long, made in steps), `gl-utils.js`, `shader-compile.js`, `programs-ahead.js` (a painter's programs, made between two pictures, or at once where the picture would take longer without them), `first-draw.js` (a program's first draw, made ahead), `gpu-monitor.js` | |
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 
 Written by a build step, never by hand: `cards-data.js` (from `cards/`), `famous-data.js` (from `data/`),
@@ -119,7 +119,8 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A chart**: its number in `chart-ids.js`, its name and its projection in the chart file of its geometry, what is
   asked of it by name in `chart-kinds.js`; `views-note.js` has its words.
 - **A painter with programs of its own**: `programs-ahead.js` makes them. A picture asks for them, and is drawn without them
-  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`).
+  until they are there; what one press can bring is begun before it (`prepareAhead`, in `page-copies.js` and `disc.js`), and
+  on Android never one that opens a WebGL context of its own: Chrome keeps eight there.
 - **A piece of state**: one line in `page-state.js`, in the record it belongs to. A write to a name that is not there
   throws.
 - **A question about the state** that two files ask: `page-ask.js`.

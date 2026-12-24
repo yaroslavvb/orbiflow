@@ -18,7 +18,12 @@ section('his notes of Fri 11 Dec 2026, 10:23, and Sat 12 Dec, 08:30: a frame tha
   const press = (id) => (page) => page.evaluate((id) => document.getElementById(id).click(), id);
   const down = (id) => (page) => page.evaluate((id) => window.__screen.down(id), id);
   const wait = (page, ms, P) => page.evaluate(async ({ ms, P }) => { for (let t = 0; t < ms; t += P) await window.__screen.refresh(P); }, { ms, P });
-  const zipOpen = async (page, P) => { await press('unf-open')(page); await wait(page, 900, P); };   // (the one key, with Zip it up chosen: gk=zip in the address)
+  // (the one key, with Zip it up chosen: gk=zip in the address. The patch comes when the card has made its programs, in the machine's own
+  // time, which a screen that goes by the check's clock does not give it)
+  const zipOpen = async (page, P) => {
+    await press('unf-open')(page); await wait(page, 900, P);
+    for (let i = 0; i < 100 && await page.evaluate(() => window.orbiflow.zip.state().busy); i++) { await page.waitForTimeout(20); await wait(page, P, P); }
+  };
   const thrown = (id) => (page, P) => page.evaluate(async ({ id, P }) => { const S = window.__screen; S.down(id); await S.go({ P, ms: 160 }); S.up(); }, { id, P });
   const VIEWS = [
     { name: 'the pattern, a hand (his drag)', hash: HIS_JETS, start: down('c2') },
@@ -26,7 +31,7 @@ section('his notes of Fri 11 Dec 2026, 10:23, and Sat 12 Dec, 08:30: a frame tha
     { name: 'the pattern, thrown', hash: 'k=3333&print=chain&marks=0', start: thrown('c2'), ms: 700 },
     { name: 'the surface, a hand', hash: 'k=3333&print=jets&tab=surface', start: down('c3') },
     { name: 'the Clocks at rest', hash: 'k=3333&print=clocks&marks=0', start: async () => {}, line: false },
-    { name: 'a generator drawn over the pattern', hash: 'k=*632&print=clocks', start: async (page, P) => { await page.evaluate(() => window.orbiflow.tcCard('time')); await wait(page, 300, P); await page.evaluate(() => document.querySelector('.tc-gen[data-gen="0"] .tc-name').click()); }, line: false },
+    { name: 'a generator drawn over the pattern', hash: 'k=*632&print=clocks', start: async (page, P) => { await page.evaluate(() => window.orbiflow.tcCard('time')); await wait(page, 300, P); await page.evaluate(() => document.querySelector('.tc-gen[data-gen="0"] .tc-name').click()); await wait(page, 300, P); }, line: false },
     { name: 'Unfold', hash: 'k=2222&print=chain&tab=surface', start: async (page, P) => { await press('unf-open')(page); await wait(page, 700, P); } },
     { name: 'Zip it up, a step', hash: 'k=33o&tab=surface&gk=zip', start: async (page, P) => { await zipOpen(page, P); await press('zip-next')(page); }, ms: 600 },
     { name: 'Zip it up, a hand', hash: 'k=33o&tab=surface&gk=zip', start: async (page, P) => { await zipOpen(page, P); await down('zipc')(page); } },

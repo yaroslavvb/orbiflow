@@ -12,7 +12,14 @@ export const fix0 = (kind, q) => (kind === 'H' ? onH(q) : q);
 
 // (the frame's own time, the same for everything drawn in it, so that the colour moves on by one frame's worth at
 // every frame however long the frame's work took: his note of Fri 11 Dec 2026, 11:48, "visible jerkiness")
-export const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : nowMs());
+const onTimeline = () => typeof document !== 'undefined' && !!document.timeline && typeof document.timeline.currentTime === 'number';
+export const clock = () => (onTimeline() ? document.timeline.currentTime : nowMs());
+/**
+ * Whether a picture made at `at` (its clock()) is of this very frame. A print with a loop of its own asks it of the pane's last
+ * picture, and draws nothing over that one. The pane's of the frame before is no picture of this frame: the page's loop can run
+ * after the print's, and a print that left out the next one stood still for it (n-1212-195919, the end of a zoom).
+ */
+export const inThisFrame = (at) => (onTimeline() ? clock() === at : Math.abs(clock() - at) < 4);
 
 /** Cached computed background colour lookup behind a canvas parent chain. */
 function createGroundBehind(canvas) {

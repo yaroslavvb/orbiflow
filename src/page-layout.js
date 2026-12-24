@@ -53,8 +53,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
   const both = () => !workEl || !wideMq || (wideMq.matches && page.layout.decomposing && !shortSide());
   const shown2 = () => both() || page.layout.mainTab === 'pattern';
   const shown3 = () => both() || page.layout.mainTab === 'surface';
-  /** The pattern is painted: it is in sight, or the Surface wears it. */
-  const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled';
+  /** The pattern is painted: it is in sight, or the Surface wears it, or waits for its first picture to wear (page-print.js, takeUp). */
+  const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled' || (print.torusMode === 'coming' && fluid.isAwaited());
   const defaultTabOf = (model) => (model && model.kind === 'B' ? 'surface' : 'pattern');
   /** The famous orbifolds' sheet lies over the pattern, as it does on a phone: a strip at its edge is no sight of it.
    *  (The ⓘ's card lets the pattern through, by his word of Sat 5 Dec 2026, 23:40, and hides nothing.) */

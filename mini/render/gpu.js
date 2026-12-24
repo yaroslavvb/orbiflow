@@ -1,6 +1,8 @@
 // An owner of programs, textures and buffers, which releases them together.
 // The display has one and so does the memory of a print. A field can go
 // earlier, when another takes its place.
+import { pictureHz } from '../clock.js';
+
 const triangle = `#version 300 es
 out vec2 uv;
 void main() {
@@ -18,7 +20,10 @@ vec3 lightOf(vec3 c) { return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04
 vec3 colorOf(vec3 l) { return mix(l*12.92,1.055*pow(l,vec3(1./2.4))-.055,step(.0031308,l)); }
 `;
 
-const options = { alpha: false, antialias: false, powerPreference: 'high-performance' };
+// WebKit fills the alpha of an opaque canvas anew for every picture, and holds it while we
+// draw. That took a tenth of the time at 120 pictures a second. Ours is one in any case.
+const alpha = pictureHz > 60;
+const options = { alpha, antialias: false, powerPreference: 'high-performance' };
 export function gpu(canvas) {
   const gl = canvas.getContext('webgl2', options);
   if (!gl?.getExtension('EXT_color_buffer_float'))
